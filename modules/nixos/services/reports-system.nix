@@ -267,13 +267,16 @@
                 group = "Productivity";
                 path = "/version";
                 interval = "5m";
-                # Text body is "<service> <version>": proves the build
-                # metadata is stamped and the binary serving is reports-system.
+                # JSON body: gatus sends no Accept header, so /version
+                # negotiates application/json (the "<service> <version>"
+                # text form needs a browser Accept header). git_commit is
+                # omitempty upstream, so only an unstamped build lacks it.
                 conditions = [
                   "[STATUS] == 200"
-                  "[BODY] == pat(reports-system *)"
+                  "[BODY] == pat(*\"service\":\"reports-system\"*)"
+                  "[BODY] == pat(*\"version\":\"*\"git_commit\":\"*)"
                 ];
-                alert = "Reports app version probe broken, /version no longer names reports-system. Check: systemctl status reports-system, journalctl -u reports-system -n 50.";
+                alert = "Reports app version probe broken, /version no longer names reports-system or its build metadata is unstamped. Check: systemctl status reports-system, journalctl -u reports-system -n 50.";
               }
             ];
             homepage = {
