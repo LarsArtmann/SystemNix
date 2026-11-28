@@ -187,6 +187,10 @@ case "$method:${url#"$SIGNOZ_URL"}" in
 esac
 STUB_CURL
 chmod +x "$STUB_DIR/bin/clickhouse-client" "$STUB_DIR/bin/curl"
+# The nix build sandbox has no /usr/bin/env: point both shebangs at this bash.
+for stub in "$STUB_DIR/bin/clickhouse-client" "$STUB_DIR/bin/curl"; do
+  sed -i "1c#!$BASH" "$stub"
+done
 
 # ── fixture: the live store of 2026-11-28, before the change ─────────────
 # engine_full as read from system.tables. Old state: metrics 60 days, traces
