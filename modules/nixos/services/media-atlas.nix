@@ -19,7 +19,7 @@
 #      services.immich.apiKeys.media-atlas-hub and minted by the shared
 #      root converger immich-api-key-provision (scopes asset.read/view/
 #      statistics + tag.read + library.read).
-#   4. Fleet layer ON the upstream-owned units: harden bounds (serve 1G /
+#   4. Fleet layer ON the upstream-owned units: harden bounds (serve 6G /
 #      poll+lane 512M / umap 2G), ioTier.background (NOT on umap — its
 #      idle-class nightly knobs come from upstream), onFailure toasts,
 #      the postgresql + key-provision dependency edges on the serve unit.
@@ -436,8 +436,18 @@
               # own mkDefault strict/read-only — equal values merge clean,
               # and strict (vs the old full) is the upstream contract:
               # StateDirectory keeps the journal + key files writable.
+              # 2026-11-29: the old 1G bound (MemoryHigh 800 MiB) sat below the
+              # unit's own start working set. The start replays the whole
+              # ~934 MB journal and that read is charged to this cgroup: live,
+              # the cgroup pinned at the high mark (memory.peak 861 MB,
+              # memory.events high 16735, swap peak 1.29 GB, 4.9 GB swapped out
+              # and 3.6 GB back in) and the journal's pages evicted again (file
+              # 33 MB at rest), so every restart re-read it cold from the QLC
+              # at BE/6 (2026-11-28 16:23-17:31: seven starts killed at the
+              # 10-min TimeoutStartSec, hub down 68 min). Peak demand is RSS +
+              # swap ≈ 2.1 GB plus the journal (it grows ~20 MB/day).
               (harden {
-                MemoryMax = "1G";
+                MemoryMax = "6G";
                 ProtectSystem = "strict";
                 ProtectHome = "read-only";
               })
