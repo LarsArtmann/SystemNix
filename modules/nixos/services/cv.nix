@@ -1270,8 +1270,18 @@
           serviceConfig = lib.mkMerge [
             {
               Type = "oneshot";
+              # .backup rewrites every page: 6 s to 3 min on a quiet night, and
+              # 03:00-03:30 is the box's storm hour (the 5 min default killed
+              # the 2026-11-28 run mid-write).
+              TimeoutStartSec = "30min";
               ExecStart = pkgs.writeShellScript "cv-backup" ''
                 set -euo pipefail
+                # A copy is a backup only once it is complete: a run killed
+                # mid-write (2026-11-28: a 224 MB file and its hot journal
+                # became the "newest" backup) must leave nothing under a
+                # restore's name.
+                trap 'rm -f -- "''${dst:-}".part "''${dst:-}".part-journal "''${sdst:-}".part "''${sdst:-}".part-journal' EXIT
+                trap 'exit 143' INT TERM
                 db="/var/lib/cv/data/pipeline.sqlite"
                 store="/var/lib/cv/data/credentials-store/credentials.db"
                 ts=$(date +%Y%m%dT%H%M%S)
@@ -1279,8 +1289,9 @@
                   echo "cv-backup: no pipeline.sqlite yet — nothing to back up"
                 else
                   dst="${backupDir}/pipeline-$ts.sqlite"
-                  ${lib.getExe pkgs.sqlite} "$db" ".backup '$dst'"
-                  chmod 600 "$dst"
+                  ${lib.getExe pkgs.sqlite} "$db" ".backup '$dst.part'"
+                  chmod 600 "$dst.part"
+                  mv -f -- "$dst.part" "$dst"
                   # 14-day retention (pocket-id-backup pattern): the online
                   # .backup rewrites every page, so nothing is shared between
                   # nights — without pruning the pool dir grows forever.
@@ -1296,8 +1307,9 @@
                 # the WAL writer.
                 if [ -f "$store" ]; then
                   sdst="${backupDir}/credentials-$ts.sqlite"
-                  ${lib.getExe pkgs.sqlite} "file:$store?mode=ro" ".backup '$sdst'"
-                  chmod 600 "$sdst"
+                  ${lib.getExe pkgs.sqlite} "file:$store?mode=ro" ".backup '$sdst.part'"
+                  chmod 600 "$sdst.part"
+                  mv -f -- "$sdst.part" "$sdst"
                   find "${backupDir}" -name "credentials-*.sqlite" -mtime +14 -delete
                   echo "cv-backup: wrote $sdst"
                 else
