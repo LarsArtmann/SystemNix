@@ -45,7 +45,7 @@
       # Never or-true state mutations: every caller checks the status.
       http() {
         local method="$1" path="$2" body="''${3:-}"
-        local args=(--silent --max-time 15 -o "$RESP" -w "%{http_code}" -X "$method")
+        local args=(--silent --max-time "''${HTTP_MAX_TIME:-15}" -o "$RESP" -w "%{http_code}" -X "$method")
         if [ -n "$body" ]; then
           args+=(-H "Content-Type: application/json" -d "$body")
         fi
@@ -466,7 +466,10 @@
               continue
             fi
             echo "  Updating in place: $SLUG (''${IDS[0]})"
-            http PUT "$DASH_PATH/''${IDS[0]}" "$(cat "$dash_file")"
+            # A large spec (ai-meter: 127 KB) takes longer than the shared 15 s
+            # under load: the server accepted the PUT and the client still
+            # reported HTTP 000 (2026-11-28).
+            HTTP_MAX_TIME=120 http PUT "$DASH_PATH/''${IDS[0]}" "$(cat "$dash_file")"
             if ok; then
               echo "  OK dashboard updated: $SLUG (HTTP $HTTP_STATUS)"
             else

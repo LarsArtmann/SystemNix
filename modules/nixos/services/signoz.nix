@@ -870,14 +870,25 @@ in
                       fi
                       ts="$(date -u +%Y%m%dT%H%M%SZ)"
                       dst="${chBackupDir}/clickhouse-$ts"
+                      # A run dir is a backup only once the server finished
+                      # writing it, so the BACKUP lands under a name that
+                      # no restore or retention pass mistakes for one.
+                      tmp="$dst.incomplete"
+                      rm -rf -- "${chBackupDir}"/clickhouse-*.incomplete
+                      trap 'rm -rf -- "$tmp"' EXIT
+                      trap 'exit 143' INT TERM
                       # The BACKUP executes INSIDE the server process; this
-                      # unit only triggers it and owns the exit code.
-                      ${config.services.clickhouse.package}/bin/clickhouse-client --query "BACKUP ALL EXCEPT DATABASES system, INFORMATION_SCHEMA, information_schema TO File('$dst')"
+                      # unit only triggers it and owns the exit code. A good
+                      # run takes 101-257 s, so the client's 300 s receive
+                      # timeout gave up on every storm night (exit 159 on 3
+                      # of 8 nights); 1500 s stays under the unit's 30 min.
+                      ${config.services.clickhouse.package}/bin/clickhouse-client --receive_timeout=1500 --query "BACKUP ALL EXCEPT DATABASES system, INFORMATION_SCHEMA, information_schema TO File('$tmp')"
+                      mv -- "$tmp" "$dst"
                       touch ${chBackupDir}/.last_success
                       # Retention: keep the 3 newest run dirs (UTC-timestamp
                       # names sort lexicographically; tail reads all input —
                       # no head-SIGPIPE under pipefail).
-                      find ${chBackupDir} -maxdepth 1 -type d -name 'clickhouse-*' | sort -r | tail -n +4 | xargs -r rm -rf --
+                      find ${chBackupDir} -maxdepth 1 -type d -name 'clickhouse-*' ! -name '*.incomplete' | sort -r | tail -n +4 | xargs -r rm -rf --
                       echo "clickhouse-db-backup: wrote $dst"
                     '';
                     ReadWritePaths = [ chBackupDir ];

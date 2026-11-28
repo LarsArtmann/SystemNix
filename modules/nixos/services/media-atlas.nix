@@ -458,6 +458,13 @@
               # stall behind transcription storms the way an idle-class job may.
               ioTier.background
               (serviceOneshotDefaults { })
+              # One tick walks every asset and every smart_search row with no
+              # checkpoint: 3-5 min on a quiet night, and upstream's 10 min
+              # ceiling killed 7 of 14 runs inside the 02:00-03:30 storm
+              # window (2026-11-21..28). mkForce: upstream sets the value plain.
+              {
+                TimeoutStartSec = lib.mkForce "40min";
+              }
             ];
           };
 

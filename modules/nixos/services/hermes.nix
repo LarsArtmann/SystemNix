@@ -188,7 +188,7 @@
           # #2/#3 FAILED tree_converged, find returned empty in a debug
           # run). Name the drift axis that tripped it before touching the
           # guard: which entry is stray, or which root stat is off.
-          echo "hermes-perms: guard-drift probe: stray='${"stray:-none"}' root=$(stat -c '%U:%G %a' ${cfg.stateDir} 2>/dev/null)"
+          echo "hermes-perms: guard-drift probe: stray=''${stray:-none} root=$(stat -c '%U:%G %a' ${cfg.stateDir} 2>/dev/null)"
 
           echo "hermes-perms: fixing ownership and permissions in ${cfg.stateDir}"
           # Never chown -R the whole stateDir: the read-only projects bind
@@ -976,7 +976,10 @@
               # (BE/7 + Nice 10) keeps it behind the gateway warmup, desktop
               # login, and every foreground workload, without the starvation
               # tail of the idle class.
-              TimeoutStartSec = "10min";
+              # 45 min: the find walks took up to 9m24s when they passed, and
+              # the 10 min ceiling killed 4 of 9 runs under IO storms
+              # (2026-11-21..28); the unit has no trigger, so nothing retries it.
+              TimeoutStartSec = "45min";
             }
             ioTier.build
           ];

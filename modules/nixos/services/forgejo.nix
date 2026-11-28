@@ -1238,7 +1238,14 @@ _: {
             {
               Type = "oneshot";
               User = "root";
-              ExecStart = "${pkgs.btrbk}/bin/btrbk -c /etc/btrbk/forgejo.conf clean /mnt/pool/backups/forgejo-subvol";
+              # The config's btrfs-progs-sudo backend shells out through
+              # "sudo -n <cmd>" even as root, and a plain ExecStart gives the
+              # unit no sudo wrapper: exit 10 every night ("sudo: command not
+              # found") since 2026-10-11, first seen in the journal 2026-11-21.
+              script = ''
+                export PATH=/run/wrappers/bin:$PATH
+                exec ${pkgs.btrbk}/bin/btrbk -c /etc/btrbk/forgejo.conf clean /mnt/pool/backups/forgejo-subvol
+              '';
               TimeoutStartSec = "2h";
             }
           ];
