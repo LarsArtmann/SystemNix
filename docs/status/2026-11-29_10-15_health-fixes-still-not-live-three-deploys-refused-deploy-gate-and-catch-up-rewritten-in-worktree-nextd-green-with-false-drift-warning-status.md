@@ -225,3 +225,22 @@ Six hours after the 04:55 report nothing new is live: generation 1034 still runs
 ## Evidence files
 
 All under `~/.cache/healthcheck/`: `deploy1.log`, `deploy2.log`, `guard-60min.txt`, `guard-24h.txt`, `nextd-ticks-7d.log`, `nextd-since-restart.log`, `nextd-verify{,2}.log`, `nextd-mutate.log`, `nextd-mut-055718/`, `blueman-journal.txt`, `triage2/*.txt` (six subagent evidence files), `wt6-harness4.log`, `wt6-hch.log`, `fresh-manual.sh`, `wt6-apply.nix`, `wt6-validate.sh`, `wt6-validate{,2,3}.log`, `wt6-eval.{json,err}`, `wt6-fixture.log`, `wt6-dpselftest.log`, `wt6-negative.{json,err}`.
+
+---
+
+## Addendum 10:35: the validation chain finished while this report was written
+
+`~/.cache/healthcheck/wt6-validate3.log` (fired 10:20 on the repaired worktree):
+
+| Step | Result |
+| --- | --- |
+| toplevel eval of evo-x2 | **rc 0** in 212 s: drv `rdf74js90…-nixos-system-evo-x2-…drv`; assertions **2826 total, 0 failing** (2819 at `62d587446`; the six generated catch-up assertions and the guard pin replace the two root-only ones, the rest are other sessions' commits in `fd0954f80`) |
+| landed values | `btrbk-root` / `btrbk-projects` / `btrbk-pool` each run `[btrbk-freshness-exec --name <unit> --slot 23:00/23:10/23:45 --snapshot-dir … --prefix … (--target-dir … \| --no-target), btrbk-admission --name <unit>]`; root's prefixes are `@` and `@home-hermes`, pool's are the eight service basenames; timers `btrbk-{root,projects,pool}-catchup` at `00..22:15/25/45:00`, `Unit` = the service, wanted by `timers.target`, `Persistent=false`; `media-atlas-lane-join` and `-poll-embeddings` both `40min`; `paperless-triage` wants `network-online.target` and `ai-meter.service` only, `ExecCondition` = `paperless-triage-export-guard`; the blueman drop-in is in `home-manager.users.lars.xdg.configFile`; `btrbk-data` and `btrbk-forgejo` unchanged (admission only) |
+| `deploy-pipeline-selftest` (nix sandbox) | **rc 0** |
+| `service-health-check` check (shipped artifact, harness + mutation suite) | **rc 0**, 138 PASS lines, every mutation leg killed |
+| `btrbk-freshness-fixture` | **rc 1**: the wiring guards for all three legs passed and the first three cases passed (`both-subvolumes-served`, `second-subvolume-missing`, `pool-send-died`); the fourth fails on a typo of mine in the fixture, not in the script: the case names its snapshot `@.20261128T0215` and expects `03:15` in the line. The script prints `02:15` for it (host probe at 10:33). The cases after it were not reached. Fix: one token in `fixtures-storage.nix`, then rebuild |
+| negative eval (leg loses its freshness leg, timer loses `wantedBy`) | **not run**: my installable expression was syntactically wrong (`.#nixosConfigurations.evo-x2.extendModules { … }` is not an attribute path); rc 1 in 1 s |
+
+So b2 and b3 move to: eval green with the designed values, two of three checks green, one fixture one token from green, one negative proof still owed. Nothing else changed: still unported, undeployed, unproven on the host. Work stopped here per your order.
+
+Correction 10:3x to d12: the daemon was not idle, only slow under load — it committed the first version of this report a few minutes after 10:29 (HEAD at that point: `6147ad022` for this file's first commit); this addendum is the only uncommitted part.
