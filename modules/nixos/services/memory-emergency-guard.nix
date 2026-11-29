@@ -2097,6 +2097,21 @@ _: {
       };
 
       config = lib.mkIf cfg.enable {
+        # scripts/deploy.sh's trip-recency gate reads this guard's last-trip
+        # file as its first evidence (deploy_trip_recency_gate, 2026-11-29:
+        # three deploys were refused by the 15 s journal read timing out on a
+        # loaded box while the real answer sat in the file). Pin the literal
+        # on both sides: a renamed state dir must fail eval here instead of
+        # silently sending every deploy through the journal fallback.
+        assertions = [
+          {
+            assertion = lib.hasInfix ''local last_trip_file="''${1:-${stateDir}/last-trip}"'' (
+              builtins.readFile ../../../scripts/deploy.sh
+            );
+            message = "memory-emergency-guard.nix: scripts/deploy.sh's trip-recency gate must read ${stateDir}/last-trip (LAST_TRIP_FILE here); the literal drifted";
+          }
+        ];
+
         systemd = {
           tmpfiles.rules = [
             (mkStateDir textfileDir "1777" "nobody" "nogroup")

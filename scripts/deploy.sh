@@ -354,13 +354,55 @@ deploy_pressure_gate() {
   fi
 }
 
+# refuse_trip_recent <evidence>: a guard trip inside the last 60 min means
+# the current calm reading is not evidence (freeze #5), so the deploy needs
+# the SECOND explicit token — =1 forced a switch into io PSI avg60 98.9%
+# minutes after this gate had refused the same deploy (freeze #40, WDT
+# death 9 min later). Both evidence paths of deploy_trip_recency_gate end
+# here.
+refuse_trip_recent() {
+  echo "✗ memory-emergency-guard tripped inside the last 60 min ($1) — episodic IO-storm window (freeze #5 class)"
+  echo "  Current PSI may be a dip between trips; deploying now races the storm."
+  echo "  Wait for ≥60 min without a trip, or override:"
+  echo "  A trip-recent window demands the SECOND explicit token (freeze #40:"
+  echo "  =1 forced a switch into io PSI avg60 98.9%, WDT death 9 min later —"
+  echo "  the same deploy this gate had refused 4 min prior):"
+  echo "    DEPLOY_FORCE_PRESSURE=2 nix run .#deploy"
+  if [ "$(force_level)" != "2" ]; then
+    exit 12
+  fi
+  echo "  DEPLOY_FORCE_PRESSURE=2 set — proceeding into a trip-recent window against the freeze-#40 evidence"
+}
+
+# deploy_trip_recency_gate [last-trip-file]: the optional argument is a
+# fixture path for scripts/test-deploy-pipeline.sh; a deploy passes nothing
+# and reads the guard's own state file.
 deploy_trip_recency_gate() {
   echo "=== Guard trip-recency gate (freeze #5 doctrine, 2026-09-20) ==="
   # The pressure gate above samples PSI at deploy ENTRY only. Freeze #5
   # taught that episodic storms oscillate: a deploy entering during a PSI dip
   # still died 9s into activation (2026-09-20 14:08: Zone-6 trips #650-653
   # bracketed a deploy that passed the point-in-time gate). Guard trips in
-  # the last hour mean the current reading is NOT evidence of calm. A
+  # the last hour mean the current reading is NOT evidence of calm.
+  #
+  # Evidence path 1, the last-trip file (2026-11-29). The guard writes the
+  # epoch of its latest trip to this file and fsyncs it BEFORE its journal
+  # line, for every zone (memory-emergency-guard.nix, LAST_TRIP_FILE — the
+  # eval-time pin in that module ties this literal to the guard's stateDir),
+  # so "now minus that epoch" answers the 60 min question without touching
+  # the journal. A readable, all-digit file read with a working clock is
+  # trusted; a trip dated in the future (the clock moved back) counts as
+  # recent — the gate fails closed.
+  # Why: the journal read below is a scan of the whole 60 min window across a
+  # 7 GB journal, and on a loaded box (load 110-140, io PSI 5-17%) it took
+  # longer than its 15 s bound three times on 2026-11-29 (04:41, 05:54,
+  # 06:00, two sessions) — each deploy had spent 27-60 min in the battery
+  # and was then refused as "UNVERIFIABLE" while the real answer (last trip
+  # 03:05) sat in this file.
+  #
+  # Evidence path 2, the journal: only when the file is missing, unreadable
+  # or not a number (no trip since provisioning, a wiped state dir, a torn
+  # write), or when the clock itself cannot be read. A
   # timed-out journal read FAILS CLOSED (freeze #22); other journal-read
   # failures degrade to the pressure gate (unchanged legacy behavior).
   # grep -c prints 0 and exits 1 on no matches — `|| true` keeps that a pass;
@@ -369,6 +411,29 @@ deploy_trip_recency_gate() {
   # a 124 (timeout) into grep's partial-output count — a timed-out mid-storm
   # read counted as ZERO trips, fail-open under the exact condition this gate
   # exists for (freeze #22). A timeout now refuses (fail-closed).
+  local last_trip_file="${1:-/var/lib/memory-emergency-guard/last-trip}"
+  local file_trip_epoch="" file_trip_age="" now_epoch=""
+  if [ -r "$last_trip_file" ]; then
+    file_trip_epoch=$(tr -d '[:space:]' <"$last_trip_file" 2>/dev/null || true)
+    case "$file_trip_epoch" in
+    '' | *[!0-9]*) file_trip_epoch="" ;;
+    esac
+  fi
+  if [ -n "$file_trip_epoch" ]; then
+    now_epoch=$(date +%s 2>/dev/null) || now_epoch=""
+    case "$now_epoch" in
+    '' | *[!0-9]*) now_epoch="" ;;
+    esac
+  fi
+  if [ -n "$now_epoch" ]; then
+    file_trip_age=$((now_epoch - file_trip_epoch))
+    if [ "$file_trip_age" -lt 3600 ]; then
+      refuse_trip_recent "${file_trip_age}s ago, read from $last_trip_file"
+    else
+      echo "  OK (no guard trips in the last 60 min: the last one was ${file_trip_age}s ago, read from $last_trip_file)"
+    fi
+    return 0
+  fi
   journal_out=""
   journal_rc=0
   journal_out=$(timeout 15 journalctl -u memory-emergency-guard --since "-60 min" --no-pager 2>/dev/null) && journal_rc=0 || journal_rc=$?
@@ -393,17 +458,7 @@ deploy_trip_recency_gate() {
   # do not match.
   zone6_recent=$(grep -cE 'MEMORY EMERGENCY (action taken|IO-PAUSE \(trip)' <<<"$journal_out" || true)
   if [ "${zone6_recent:-0}" -ge 1 ]; then
-    echo "✗ memory-emergency-guard tripped ${zone6_recent}× in the last 60 min — episodic IO-storm window (freeze #5 class)"
-    echo "  Current PSI may be a dip between trips; deploying now races the storm."
-    echo "  Wait for ≥60 min without a trip, or override:"
-    echo "  A trip-recent window demands the SECOND explicit token (freeze #40:"
-    echo "  =1 forced a switch into io PSI avg60 98.9%, WDT death 9 min later —"
-    echo "  the same deploy this gate had refused 4 min prior):"
-    echo "    DEPLOY_FORCE_PRESSURE=2 nix run .#deploy"
-    if [ "$(force_level)" != "2" ]; then
-      exit 12
-    fi
-    echo "  DEPLOY_FORCE_PRESSURE=2 set — proceeding into a trip-recent window against the freeze-#40 evidence"
+    refuse_trip_recent "${zone6_recent} trips in the last 60 min of journal"
   else
     echo "  OK (no guard trips in the last 60 min)"
   fi
@@ -428,12 +483,6 @@ fi
 phase "Pre-Deploy Validation ==="
 if nix run .#pre-deploy-check; then
   echo ""
-  phase "Resetting failed units ==="
-  # Clear start-limit-hit state so switch-to-configuration can restart changed units.
-  # Without this, units that crash-looped at boot block activation with exit code 4.
-  sudo systemctl reset-failed 2>/dev/null || true
-  systemctl --user reset-failed 2>/dev/null || true
-
   # Wedged switch-to-configuration detection (2026-08-18 incident):
   # nixpkgs' Rust switch-to-configuration can complete all activation work,
   # print its final report, and then HANG forever (missed dbus JobRemoved
@@ -642,6 +691,20 @@ if nix run .#pre-deploy-check; then
 
   echo ""
   deploy_trip_recency_gate
+
+  echo ""
+  phase "Resetting failed units ==="
+  # Clear start-limit-hit state so switch-to-configuration can restart changed units.
+  # Without this, units that crash-looped at boot block activation with exit code 4.
+  # Placed AFTER the last pre-switch gate (moved 2026-11-29): it used to run
+  # right behind the validation battery, so a deploy that a later gate refused
+  # had already cleared every failed state for nothing — two refusals on
+  # 2026-11-29 (27 and 60 min in) each turned chronic units into "first
+  # failure" again and hid eight nightly units whose non-zero exit codes were
+  # still standing. The checker's episode ledger survives a reset since the
+  # same day; this keeps the two layers independent.
+  sudo systemctl reset-failed 2>/dev/null || true
+  systemctl --user reset-failed 2>/dev/null || true
 
   echo ""
   echo "=== Quiescence advisory (deploy-vs-executor, 2026-10-25 gen-949; 2026-11-15) ==="

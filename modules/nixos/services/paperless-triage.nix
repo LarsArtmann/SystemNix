@@ -98,6 +98,27 @@ _: {
         chmod 0400 ${runtimeEnvFile}
       '';
 
+      # First ExecCondition leg of the sweep: while the nightly document
+      # exporter (paperless-exporter.service, 01:30) holds the paperless
+      # stack down for its consistent copy, a tick is skipped (exit 1 =
+      # skipped, not failed; the 5 min timer offers the next one). The
+      # exporter conflicts with paperless-web and restarts the stack when
+      # it ends, so a sweep that pulled web up mid-export stopped the
+      # exporter 60 s into its 80 s run (4 nights of 2026-11-25..28: the
+      # export was marked successful and no full copy had completed since
+      # 11-24). Any other state of the exporter unit, including "not
+      # found" in the VM test, lets the sweep proceed.
+      exportGuard = pkgs.writeShellApplication {
+        name = "paperless-triage-export-guard";
+        runtimeInputs = [ pkgs.systemd ];
+        text = ''
+          if systemctl is-active --quiet paperless-exporter.service; then
+            echo "paperless-triage: paperless-exporter.service holds the stack down; sweep skipped, the next tick retries"
+            exit 1
+          fi
+        '';
+      };
+
       sweepEnvironment = {
         PAPERLESS_BASE_URL = "http://127.0.0.1:${toString paperlessPort}";
         VERDICT_BASE_URL = verdictBaseUrl;
@@ -718,17 +739,19 @@ _: {
         # --- Sweep oneshot + timer --------------------------------------------
         systemd.services.paperless-triage = {
           description = "paperless-triage - confidence gate sweep in front of paperless-gpt";
+          # paperless-web is ordered but deliberately NOT pulled in
+          # (2026-11-29): paperless-scheduler (multi-user.target) already
+          # brings web up at boot, and a tick that pulled web in during the
+          # nightly export stopped the exporter through its Conflicts=
+          # (4 of 8 nights, 7-60 s into an 80 s copy). The preStart probe
+          # below still waits for web when it is on its way up.
           after = [
             "network-online.target"
             "paperless-web.service"
             "paperless-triage-token.service"
           ]
           ++ lib.optionals aiMeterEnabled [ "ai-meter.service" ];
-          wants = [
-            "network-online.target"
-            "paperless-web.service"
-          ]
-          ++ lib.optionals aiMeterEnabled [ "ai-meter.service" ];
+          wants = [ "network-online.target" ] ++ lib.optionals aiMeterEnabled [ "ai-meter.service" ];
           requires = [ "paperless-triage-token.service" ];
           inherit onFailure;
           startLimitBurst = 5;
@@ -743,6 +766,7 @@ _: {
               Group = cfg.group;
               StateDirectory = "paperless-triage";
               StateDirectoryMode = "0700";
+              ExecCondition = lib.getExe exportGuard;
               ExecStart = lib.getExe sweepScript;
               EnvironmentFile = [
                 runtimeEnvFile

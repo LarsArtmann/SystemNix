@@ -623,5 +623,21 @@ expect "l2 the next single failure is acute again: exit 0" "$rc" 0
 out_has "l3 PENDING" "alternator.service (failed, timer retry pending)"
 expect "l4 no popup from a unit that never fails twice in a row" "$(popups)" 0
 
+echo "## a blanket reset-failed (every deploy clears it) reads as clean, not as a new episode"
+reset
+daemon_down system chronic-daemon.service
+run
+expect "m1 FAILED at once: exit 1" "$rc" 1
+expect "m2 one popup" "$(popups)" 1
+recover system chronic-daemon.service
+run
+expect "m3 the reset reads as clean: exit 0" "$rc" 0
+out_has "m4 and the open episode is still reported" "OPEN EPISODES: 1 unit(s) failed within the last 6h"
+daemon_down system chronic-daemon.service
+run
+expect "m5 failed again inside the episode: exit 1" "$rc" 1
+out_has "m6 and listed as failed again" "chronic-daemon.service (failed)"
+expect "m7 no second popup: the episode was already notified" "$(popups)" 1
+
 echo
 echo "ALL PASS: service-health-check classifier, episode ledger and desktop dedup"

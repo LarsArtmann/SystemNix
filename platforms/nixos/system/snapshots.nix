@@ -437,24 +437,152 @@ let
     '';
   };
 
-  # btrbk-root freshness leg (2026-11-28): the nightly slot of the root
-  # snapshot + pool send, once per timer fire. The NixOS btrbk timer keeps
-  # this slot; the catch-up timer below offers the same service between
-  # slots, and this leg decides whether an offer is owed.
-  btrbkRootSlot = "23:00";
+  # ── btrbk catch-up (2026-11-28, generalized to every leg 2026-11-29) ──
+  # A nightly btrbk slot is one offer a day, and the admission gate
+  # refuses it during a storm or inside the guard-trip window. Root was
+  # refused eight nights in a row (2026-11-20..27) and one guard trip at
+  # 23:06 on 2026-11-28 also took projects (23:10) and pool (23:45): a
+  # refusal is a clean skip, so nothing retried until the next night.
+  # Each leg below gets a catch-up timer that offers the same service once
+  # an hour, and a freshness ExecCondition leg decides whether an offer is
+  # owed. btrbk-data is deliberately not a leg: its send is held back by
+  # the EIO gate (btrbkDataGate) until the /data repair, and btrbk-forgejo
+  # already has three slots a day plus a Gatus freshness check.
+  # instance = the services.btrbk.instances key; the unit is btrbk-<instance>.
+  # minute = the catch-up timer's minute of every hour 00..22.
+  btrbkCatchupLegs = [
+    {
+      instance = "root";
+      minute = "15";
+    }
+    {
+      instance = "projects";
+      minute = "25";
+    }
+    {
+      instance = "pool";
+      minute = "45";
+    }
+  ];
+
+  # The nightly slot of an instance. Its onCalendar must be a plain
+  # "HH:MM": the freshness leg compares against one wall-clock instant a
+  # day, so anything else is an eval error here, never a nightly skip.
+  btrbkInstanceSlot =
+    instance:
+    let
+      calendar = config.services.btrbk.instances.${instance}.onCalendar;
+    in
+    lib.throwIfNot (builtins.match "[0-9]{2}:[0-9]{2}" calendar != null)
+      "snapshots.nix: the btrbk catch-up needs a plain HH:MM onCalendar on instance ${instance} (got ${calendar})"
+      calendar;
+
+  # What a catch-up leg checks, read from the instance's own settings so
+  # the freshness leg cannot drift from btrbk: the basenames of every
+  # subvolume the instance snapshots (btrbk names a snapshot
+  # `<basename>.<timestamp>`, received subvols keep the name), the one
+  # snapshot dir, and the one directory the subvolumes are sent to (null
+  # for a snapshot-only instance).
+  btrbkInstanceShape =
+    instance:
+    let
+      volumes = lib.attrValues (config.services.btrbk.instances.${instance}.settings.volume or { });
+      snapshotDirs = lib.unique (lib.catAttrs "snapshot_dir" volumes);
+      subvols = lib.flatten (map (volume: lib.attrValues (volume.subvolume or { })) volumes);
+      targets = lib.unique (lib.catAttrs "target" subvols);
+      prefixes = map (path: lib.last (lib.splitString "/" path)) (
+        lib.flatten (map (volume: lib.attrNames (volume.subvolume or { })) volumes)
+      );
+    in
+    lib.throwIfNot (builtins.length snapshotDirs == 1)
+      "snapshots.nix: btrbk instance ${instance} must declare exactly one snapshot_dir (the catch-up freshness leg reads it)"
+      {
+        prefixes = lib.unique prefixes;
+        snapshotDir = builtins.head snapshotDirs;
+        targetDir =
+          lib.throwIf (builtins.length targets > 1)
+            "snapshots.nix: btrbk instance ${instance} sends to more than one target (${lib.concatStringsSep ", " targets}); the catch-up freshness leg supports one"
+            (if targets == [ ] then null else builtins.head targets);
+      };
+
   # In-tree script (btrbkDataGate precedent) so the fixture executes the
   # same bytes the unit runs. Full contract in the script header
-  # (scripts/btrbk-root-freshness.sh): exit 0 = the most recent nightly slot
-  # is not served (no root snapshot or no received pool backup stamped at
-  # or after it), exit 1 = served, skip the run.
-  btrbkRootFreshness = pkgs.writeShellApplication {
-    name = "btrbk-root-freshness";
+  # (scripts/btrbk-freshness.sh): exit 0 = the most recent nightly slot is
+  # not served (some subvolume has no snapshot, or no received pool
+  # backup, stamped at or after it), exit 1 = served or the unit's last
+  # run failed, exit 64 = usage error.
+  btrbkFreshnessScript = pkgs.writeShellApplication {
+    name = "btrbk-freshness";
     runtimeInputs = [
       pkgs.coreutils
-      pkgs.findutils
+      pkgs.systemd
     ];
-    text = builtins.readFile ../../../scripts/btrbk-root-freshness.sh;
+    text = builtins.readFile ../../../scripts/btrbk-freshness.sh;
   };
+  # The ExecCondition leg itself. A usage error (64) escalates to 255 so
+  # it fails the unit (OnFailure) instead of masquerading as a skip — the
+  # btrbkAdmission contract.
+  btrbkFreshness = pkgs.writeShellApplication {
+    name = "btrbk-freshness-exec";
+    runtimeInputs = [ btrbkFreshnessScript ];
+    text = ''
+      set -uo pipefail
+      rc=0
+      btrbk-freshness "$@" || rc=$?
+      case "$rc" in
+        0) exit 0 ;;
+        1) exit 1 ;;
+        *) exit 255 ;;
+      esac
+    '';
+  };
+
+  # The ExecCondition of a catch-up leg: two legs, in this order; every
+  # leg must pass for the run to start and a non-zero exit skips it
+  # cleanly.
+  #   1. freshness: is the most recent nightly slot served? The nightly
+  #      fire is owed unless a catch-up already served that night; an
+  #      hourly offer is owed only while a night went unserved.
+  #   2. PSI/memory admission (see btrbkAdmission).
+  btrbkCatchupConditions =
+    instance:
+    let
+      unit = "btrbk-${instance}";
+      shape = btrbkInstanceShape instance;
+      targetArg = if shape.targetDir == null then "--no-target" else "--target-dir ${shape.targetDir}";
+    in
+    [
+      "${lib.getExe btrbkFreshness} --name ${unit} --slot ${btrbkInstanceSlot instance} --snapshot-dir ${shape.snapshotDir} ${
+        lib.concatStringsSep " " (map (prefix: "--prefix ${prefix}") shape.prefixes)
+      } ${targetArg}"
+      "${lib.getExe btrbkAdmission} --name ${unit}"
+    ];
+
+  # Only legs whose instance exists take a timer and an assertion
+  # (projects is gated by projectsSubvolArmed).
+  btrbkArmedCatchupLegs = lib.filter (
+    leg: config.services.btrbk.instances ? ${leg.instance}
+  ) btrbkCatchupLegs;
+
+  # The catch-up timer of a leg (see the timers block below).
+  btrbkCatchupTimer =
+    leg:
+    let
+      unit = "btrbk-${leg.instance}";
+    in
+    {
+      name = "${unit}-catchup";
+      value = {
+        description = "Offer ${unit} a run every hour while its last nightly slot went unserved";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnCalendar = "*-*-* 00..22:${leg.minute}:00";
+          AccuracySec = "1min";
+          Persistent = false;
+          Unit = "${unit}.service";
+        };
+      };
+    };
 
   # One unit's ExecCondition text, whether it is a single command or a
   # list of legs (the audits in lib/default.nix read Exec* the same way).
@@ -507,9 +635,9 @@ in
       # This closes the #1 data-loss risk: all snapshots used to live on the
       # single QLC NVMe that dies with the machine. Offsite leg is covered by
       # the user's Google Photos/Drive (see the 3-drive repurposing plan doc).
-      # The slot is shared with the catch-up timer's freshness leg
-      # (btrbkRootSlot): move the night here and both follow.
-      onCalendar = btrbkRootSlot;
+      # The slot is read back by the catch-up leg (btrbkInstanceSlot): it
+      # must stay a plain "HH:MM".
+      onCalendar = "23:00";
       snapshotOnly = false;
       settings = {
         # LOCAL retention ~1/4 of the old policy (was 14d 4w, user decision
@@ -834,23 +962,10 @@ in
           ioTier.background
           {
             TimeoutStartSec = "24h";
-            # Two legs, in this order; every leg must pass for the run to
-            # start and any non-zero exit skips the run cleanly.
-            #   1. btrbk-root-freshness: is the most recent nightly slot
-            #      served (root snapshot AND received pool backup stamped at
-            #      or after it)? The nightly fire is owed unless a catch-up
-            #      already served that night; the catch-up timer's slots
-            #      (btrbk-root-catchup, every 30 min) are owed only while a
-            #      night went unserved. One slot a night was refused eight
-            #      nights in a row (2026-11-20..27) and nothing retried
-            #      until the next 23:00: root snapshot and pool copy went 12
-            #      days stale.
-            #   2. PSI/memory admission (see btrbkAdmission): refuse during a
-            #      storm or inside the guard-trip recency window.
-            ExecCondition = [
-              "${lib.getExe btrbkRootFreshness} --slot ${btrbkRootSlot}"
-              "${lib.getExe btrbkAdmission} --name btrbk-root"
-            ];
+            # Two ExecCondition legs, freshness then admission
+            # (btrbkCatchupConditions); full rationale there and in
+            # scripts/btrbk-freshness.sh.
+            ExecCondition = btrbkCatchupConditions "root";
             # btrbk-data oom lesson (2026-08-21): a full-tree send charges its
             # page cache to this unit's cgroup — root re-sends are live since
             # the 2026-09-12 snapshot-loss scenario, so the same 20.6G class
@@ -908,9 +1023,10 @@ in
           ioTier.background
           {
             TimeoutStartSec = "1h";
-            # PSI/memory admission (see btrbkAdmission): refuse during a storm
-            # or inside the guard-trip recency window — skip, don't fail.
-            ExecCondition = "${lib.getExe btrbkAdmission} --name btrbk-pool";
+            # Two ExecCondition legs, freshness then admission
+            # (btrbkCatchupConditions): the catch-up timer offers this
+            # service hourly while a night went unserved.
+            ExecCondition = btrbkCatchupConditions "pool";
             # Same treatment as btrbk-data (the nightly walk over services/*
             # charges page cache to this cgroup): throttle early, never become
             # the oomd victim. A snapshot-only run never approaches 4G — the
@@ -957,9 +1073,11 @@ in
             # precedent: DAS-realistic throughput under concurrent load can
             # be slow); nightly incrementals finish in minutes.
             TimeoutStartSec = "24h";
-            # PSI/memory admission (see btrbkAdmission): refuse during a storm
-            # or inside the guard-trip recency window — skip, don't fail.
-            ExecCondition = "${lib.getExe btrbkAdmission} --name btrbk-projects";
+            # Two ExecCondition legs, freshness then admission
+            # (btrbkCatchupConditions): the catch-up timer offers this
+            # service hourly while a night went unserved (13 days of refused
+            # nights ended on 2026-11-28 with both btrfs-verify units red).
+            ExecCondition = btrbkCatchupConditions "projects";
             # btrbk-data oom lesson: send page cache is charged to this
             # cgroup — throttle early instead of becoming an oomd victim.
             MemoryHigh = "4G";
@@ -1684,23 +1802,16 @@ in
     # 2026-11-28: the root snapshot + pool send had one slot a night, and
     # the admission gate refused it eight nights in a row (storms and guard
     # trips cluster on the 23:00 maintenance pile-up). A refusal is a clean
-    # skip, so nothing retried until the next 23:00. The catch-up timer
-    # offers the same service every 30 minutes: btrbk-root-freshness
-    # (ExecCondition leg 1) turns an offer into a no-op once the night is
-    # served, and the admission gate (leg 2) still decides every run.
-    # 00..22 keeps the offers out of the nightly btrbk cluster (23:00-23:50
-    # and pool-clean's After= hold); Persistent=false keeps a boot from
-    # firing into the boot storm, the next half hour offers again.
-    timers.btrbk-root-catchup = {
-      description = "Offer btrbk-root a run every 30 minutes while the last nightly slot went unserved";
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnCalendar = "*-*-* 00..22:15/30:00";
-        AccuracySec = "1min";
-        Persistent = false;
-        Unit = "btrbk-root.service";
-      };
-    };
+    # skip, so nothing retried until the next 23:00. Since 2026-11-29 every
+    # leg in btrbkCatchupLegs gets a catch-up timer (generated at the end of
+    # this block) that offers the same service once an hour: the freshness
+    # leg (ExecCondition leg 1) turns an offer into a no-op once the night
+    # is served and stands down while the unit's last run failed, and the
+    # admission gate (leg 2) still decides every run. 00..22 keeps the
+    # offers out of the nightly btrbk cluster (23:00-23:50 and pool-clean's
+    # After= hold); Persistent=false keeps a boot from firing into the boot
+    # storm, the next hour offers again. The minutes are staggered (15, 25,
+    # 45) so the legs rarely stream together.
 
     # Root-space floor sweep (10-02 outage class): 5-min cadence keeps the
     # >90% -> prune latency far below the growth rates that produced two
@@ -1716,6 +1827,10 @@ in
         Persistent = true;
       };
     };
+  }
+  // {
+    # The btrbk catch-up timers (btrbkCatchupLegs).
+    timers = builtins.listToAttrs (map btrbkCatchupTimer btrbkArmedCatchupLegs);
   };
 
   # Integration-registry entry (2026-10-28): backup-freshness check for the
@@ -1787,32 +1902,46 @@ in
           or extend the exception list here WITH the reason.
         '';
       }
+    ]
+    ++ (map (
+      leg:
+      let
+        unit = "btrbk-${leg.instance}";
+        conditions = lib.toList (config.systemd.services.${unit}.serviceConfig.ExecCondition or "");
+      in
       {
         assertion =
-          let
-            legs = lib.toList (config.systemd.services.btrbk-root.serviceConfig.ExecCondition or [ ]);
-          in
-          builtins.length legs == 2
-          && lib.hasInfix "btrbk-root-freshness" (builtins.elemAt legs 0)
-          && lib.hasInfix "btrbk-admission" (builtins.elemAt legs 1);
+          builtins.length conditions == 2
+          && lib.hasInfix "btrbk-freshness" (builtins.elemAt conditions 0)
+          && lib.hasInfix "--name ${unit} " (builtins.elemAt conditions 0)
+          && lib.hasInfix "btrbk-admission --name ${unit}" (builtins.elemAt conditions 1);
         message = ''
-          snapshots.nix: btrbk-root.service must run exactly two ExecCondition legs in this order:
-          btrbk-root-freshness (is the nightly slot served?), then btrbk-admission.
-          Without the freshness leg every btrbk-root-catchup offer makes a second
-          snapshot (each one pins extents for two days); without the admission
-          leg a storm-timed send is the ungated-churn freeze class.
+          snapshots.nix: ${unit}.service must run exactly two ExecCondition legs in this order:
+          btrbk-freshness --name ${unit} (is the nightly slot served?), then
+          btrbk-admission --name ${unit}. Without the freshness leg every catch-up
+          offer makes another snapshot (each one pins extents for two days) and
+          a failed run is retried hourly; without the admission leg a storm-timed
+          send is the ungated-churn freeze class.
         '';
       }
+    ) btrbkArmedCatchupLegs)
+    ++ (map (
+      leg:
+      let
+        unit = "btrbk-${leg.instance}";
+        timer = "${unit}-catchup";
+      in
       {
         assertion =
-          (config.systemd.timers ? btrbk-root-catchup)
-          && (config.systemd.timers.btrbk-root-catchup.timerConfig.Unit or null == "btrbk-root.service")
-          && builtins.elem "timers.target" (config.systemd.timers.btrbk-root-catchup.wantedBy or [ ]);
+          (config.systemd.timers ? ${timer})
+          && (config.systemd.timers.${timer}.timerConfig.Unit or null == "${unit}.service")
+          && builtins.elem "timers.target" (config.systemd.timers.${timer}.wantedBy or [ ]);
         message = ''
-          snapshots.nix: btrbk-root-catchup.timer must exist, trigger btrbk-root.service and be
-          wanted by timers.target. Without it a refused 23:00 is not retried until the next night
-          (the 2026-11-20..27 eight-night starvation: root snapshot and pool copy 12 days stale).
+          snapshots.nix: ${unit}-catchup.timer must exist, trigger ${unit}.service and be
+          wanted by timers.target. Without it a refused nightly slot is not retried
+          until the next night (root: the 2026-11-20..27 eight-night starvation;
+          projects: 13 days stale on 2026-11-29).
         '';
       }
-    ];
+    ) btrbkArmedCatchupLegs);
 }

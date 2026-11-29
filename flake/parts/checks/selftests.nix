@@ -1181,6 +1181,15 @@
                       default = { };
                     };
                   }
+                  # The guard pins scripts/deploy.sh's last-trip literal through
+                  # `config.assertions` (a NixOS option, absent outside NixOS).
+                  {
+                    options.assertions = lib.mkOption {
+                      type = lib.types.listOf lib.types.anything;
+                      internal = true;
+                      default = [ ];
+                    };
+                  }
                   guardModule
                   {
                     services.memory-emergency-guard = {
@@ -1197,6 +1206,16 @@
             in
             pkgs.runCommand "memory-emergency-guard-host-shape-build" { } ''
               test -x ${guardExe}
+              ${
+                if lib.all (assertion: assertion.assertion) hostShape.config.assertions then
+                  ""
+                else
+                  throw "memory-emergency-guard host shape has a failing assertion: ${
+                    lib.concatMapStringsSep "; " (assertion: assertion.message) (
+                      lib.filter (assertion: !assertion.assertion) hostShape.config.assertions
+                    )
+                  }"
+              }
               grep -q -x -F 'SACRIFICE_UNITS=""' ${guardExe} || { echo "FAIL: sacrifice list is not the empty host shape"; exit 1; }
               grep -q -x -F 'SOCKET_UNITS=""' ${guardExe} || { echo "FAIL: socket list is not the empty host shape"; exit 1; }
               grep -q -x -F 'IO_PAUSE_ENABLE="''${IO_PAUSE_ENABLE:-true}"' ${guardExe} || { echo "FAIL: ioPause is not baked on"; exit 1; }

@@ -888,6 +888,27 @@ in
     ];
   };
 
+  # blueman-applet autostart (xdg-autostart-generator: Restart=no) starts with
+  # graphical-session.target, before the compositor's display exists, and
+  # Gtk dies at once ("'NoneType' object has no attribute
+  # 'prepend_search_path'"): 20 of 20 starts from 2026-11-22 to 11-28 ended
+  # in that traceback, the unit sat failed until the next deploy reset it (a
+  # permanent member of the health-check popups), and the tray icon never
+  # ran. Started once the session is up, the applet runs (10 s probe,
+  # 2026-11-29). The generator unit cannot be edited in place; this drop-in
+  # is read on top of it (live-verified: DropInPaths names it) and lets the
+  # applet retry until the display exists.
+  xdg.configFile."systemd/user/app-blueman@autostart.service.d/10-retry-until-display.conf".text = ''
+    [Unit]
+    # The first attempts of a login race the compositor; give them two minutes.
+    StartLimitIntervalSec=120
+    StartLimitBurst=24
+
+    [Service]
+    Restart=on-failure
+    RestartSec=5s
+  '';
+
   # Nightly go-cqrs-lite benchmark gate (2026-09-21, T18b follow-up):
   # verifies the committed benchmark baseline inside a quiet window. The
   # wrapped gate refuses loud machines (load + noise gates) and never

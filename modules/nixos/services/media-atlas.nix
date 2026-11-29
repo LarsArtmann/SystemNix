@@ -506,6 +506,16 @@
               # seconds-walk-should-not-stall reasoning as the poll unit.
               ioTier.background
               (serviceOneshotDefaults { })
+              # One run walks every asset's metadata (`atlas pull
+              # --with-lanes`, idempotent): 3-8 min on a calm night, and
+              # upstream's 10 min ceiling killed 5 of 8 runs
+              # (2026-11-22..29), the last one at 14,000 assets and page 16
+              # with the walk still progressing. Same class and value as
+              # media-atlas-poll-embeddings. mkForce: upstream sets the
+              # value plain.
+              {
+                TimeoutStartSec = lib.mkForce "40min";
+              }
             ];
           };
 

@@ -8,7 +8,7 @@
 # and the use-before-set probe-batch bug nearly shipped live
 # (GATUS_SERVICE_METRIC_PORTS must be computed BEFORE the batch).
 #
-# Six groups:
+# Eight groups:
 #   A  manifest sed parse — normal / empty / single-unit JSON shapes
 #   B  stamp key semantics — stable per tracked tree, mutation-sensitive,
 #      untracked-blind; 12h expiry window honored by the find expression
@@ -25,6 +25,10 @@
 #      transaction (REAL function text under the deploy's set-flags), the
 #      budget argument survives the multi-unit form, and the batch stays
 #      out of the per-unit loop (tripwire)
+#   H  trip-recency gate (2026-11-29) — the guard's last-trip file answers
+#      the 60 min question without a journal read (REAL function text: fresh,
+#      boundary, old and future trips at every force level; missing and non-
+#      numeric files fall back to the journal stub; mutation negative)
 #   G  boot-entry anchor (2026-11-25 gen-1030 revert) — the third anchor
 #      leg on the REAL function text: preferred entry boots the running
 #      toplevel -> ok; another generation -> unanchored; glob-only or
@@ -255,11 +259,12 @@ io_psi_avg10=50 disk_busy=50 eval "$band_cond" && bad "50/50 must NOT trip tier 
 legacy_sites=$(grep -c 'DEPLOY_FORCE_PRESSURE:-0}" != "1"' "$DEPLOY_SH" || true)
 assert_eq "no legacy != 1 override sites remain" "$legacy_sites" "0"
 
-# Trip-recency =2 escalation (freeze #40, 2026-11-07): the zone-6 branch of
-# deploy_trip_recency_gate must demand the SECOND explicit token (=2) and
-# never accept =1; the journal-timeout branch stays =1 territory.
+# Trip-recency =2 escalation (freeze #40, 2026-11-07): the refusal that both
+# evidence paths of deploy_trip_recency_gate share (refuse_trip_recent) must
+# demand the SECOND explicit token (=2) and never accept =1; the
+# journal-timeout branch stays =1 territory.
 assert_contains "zone-6 branch names freeze #40 in its =2 close-out" "$(grep -c 'trip-recent window against the freeze-#40 evidence' "$DEPLOY_SH")" "1"
-trip_block=$(awk '/^  zone6_recent=/,/^  else$/' "$DEPLOY_SH")
+trip_block=$(sed -n '/^refuse_trip_recent() {/,/^}/p' "$DEPLOY_SH")
 if grep -q 'DEPLOY_FORCE_PRESSURE=1 nix run' <<<"$trip_block"; then
   bad "zone-6 branch must not offer the =1 escape"
 else
@@ -275,6 +280,7 @@ if grep -q 'force_level)" != "2"' <<<"$trip_block"; then
 else
   bad "zone-6 branch lost the =2 veto condition"
 fi
+assert_eq "both evidence paths refuse through the shared function" "$(grep -c '^ *refuse_trip_recent "' "$DEPLOY_SH")" "2"
 assert_contains "journal-timeout branch stays =1 territory" "$(grep -c 'DEPLOY_FORCE_PRESSURE=1 nix run' "$DEPLOY_SH")" "2"
 
 # The trip count must see BOTH action-line shapes (2026-11-26): with ioPause
@@ -475,6 +481,135 @@ fi
 assert_eq "boot_entry_anchor_status is consulted at the repair, its re-check and the final assertion" "$(grep -c 'boot_entry_anchor_status "\$cur_system"' "$DEPLOY_SH")" "3"
 assert_contains "final boot-entry assertion exits 14 (reboot-revertible class)" "$(sed -n '/UNANCHORED (boot entry)/,/esac/p' "$DEPLOY_SH")" "exit 14"
 rm -rf "$boot_shim" "$boot_esp"
+
+# ---------------------------------------------------------------------------
+echo "H. trip-recency gate, last-trip file fast path (REAL function text)"
+
+# The guard writes the epoch of its latest trip to its last-trip file BEFORE
+# its journal line, so the file answers "any trip in the last 60 min"
+# without a journal read (three deploys on 2026-11-29 were refused by the
+# 15 s journal read timing out on a loaded box while the real answer sat in
+# the file). The REAL force_level, refuse_trip_recent and
+# deploy_trip_recency_gate run against a fixture file, a stubbed clock
+# (date +%s) and a stubbed journalctl that records whether it was asked.
+gate_fns=$(
+  sed -n '/^force_level() {/,/^}/p' "$DEPLOY_SH"
+  sed -n '/^refuse_trip_recent() {/,/^}/p' "$DEPLOY_SH"
+  sed -n '/^deploy_trip_recency_gate() {/,/^}/p' "$DEPLOY_SH"
+)
+if [ "$(grep -c '^deploy_trip_recency_gate() {' <<<"$gate_fns")" = 1 ] &&
+  [ "$(grep -c '^refuse_trip_recent() {' <<<"$gate_fns")" = 1 ] &&
+  [ "$(grep -c '^force_level() {' <<<"$gate_fns")" = 1 ]; then
+  ok "gate functions extractable verbatim"
+else
+  bad "gate functions not extracted verbatim"
+fi
+assert_contains "the gate's default evidence file is the guard's last-trip file (memory-emergency-guard.nix pins the same path at eval time)" \
+  "$(grep -c 'local last_trip_file="${1:-/var/lib/memory-emergency-guard/last-trip}"' "$DEPLOY_SH")" "1"
+
+scratch_gate=$(mktemp -d)
+mkdir -p "$scratch_gate/bin"
+cat >"$scratch_gate/bin/date" <<'STUB'
+#!/bin/sh
+[ "${STUB_DATE_FAIL:-0}" = 1 ] && exit 9
+[ "$*" = "+%s" ] || {
+  echo "date stub: unexpected args [$*]" >&2
+  exit 9
+}
+echo "$STUB_NOW"
+STUB
+cat >"$scratch_gate/bin/journalctl" <<'STUB'
+#!/bin/sh
+echo called >>"$STUB_JOURNAL_CALLS"
+printf '%s\n' "$STUB_JOURNAL"
+STUB
+chmod +x "$scratch_gate/bin/date" "$scratch_gate/bin/journalctl"
+NOW_GATE=1795932000
+
+# run_gate <epoch | ABSENT | raw text> <force level or -> <journal text> [<date fails: 1>]
+# sets G_RC, G_CALLED (was journalctl asked?), G_OUT.
+run_gate() {
+  local file="$scratch_gate/last-trip" calls="$scratch_gate/calls"
+  local envcmd=(env)
+  rm -f "$file" "$calls"
+  if [ "$1" != ABSENT ]; then printf '%s' "$1" >"$file"; fi
+  if [ "$2" = "-" ]; then envcmd+=(-u DEPLOY_FORCE_PRESSURE); else envcmd+=(DEPLOY_FORCE_PRESSURE="$2"); fi
+  if [ "${4:-0}" = 1 ]; then envcmd+=(STUB_DATE_FAIL=1); fi
+  G_RC=0
+  G_OUT=$(
+    cd "$scratch_gate" && "${envcmd[@]}" STUB_NOW="$NOW_GATE" STUB_JOURNAL_CALLS="$calls" STUB_JOURNAL="$3" PATH="$scratch_gate/bin:$PATH" \
+      bash -c "${gate_fns}"$'\n''deploy_trip_recency_gate "$1"' _ "$file" 2>&1
+  ) || G_RC=$?
+  G_CALLED=no
+  if [ -f "$calls" ]; then G_CALLED=yes; fi
+  return 0
+}
+# expect_gate <desc> <want-rc> <journal asked? yes|no> <text the output must carry>
+expect_gate() {
+  local good=1
+  if [ "$G_RC" -ne "$2" ]; then good=0; fi
+  if [ "$G_CALLED" != "$3" ]; then good=0; fi
+  if [[ "$G_OUT" != *"$4"* ]]; then good=0; fi
+  if [ "$good" = 1 ]; then
+    ok "$1"
+  else
+    bad "$1 (rc=$G_RC want $2; journal asked=$G_CALLED want $3; out: $(tail -n +2 <<<"$G_OUT" | tr '\n' '|'))"
+  fi
+}
+
+run_gate $((NOW_GATE - 600)) "-" ""
+expect_gate "a trip 600 s ago refuses at level 0 without a journal read" 12 no "tripped inside the last 60 min (600s ago"
+run_gate $((NOW_GATE - 600)) 1 ""
+expect_gate "a recent trip still refuses at level 1 (the =2-only class)" 12 no "DEPLOY_FORCE_PRESSURE=2 nix run"
+run_gate $((NOW_GATE - 600)) 2 ""
+expect_gate "level 2 proceeds into a trip-recent window" 0 no "proceeding into a trip-recent window"
+run_gate $((NOW_GATE - 3599)) "-" ""
+expect_gate "boundary: 3599 s ago is inside the window" 12 no "3599s ago"
+run_gate $((NOW_GATE - 3600)) "-" ""
+expect_gate "boundary: 3600 s ago is outside the window" 0 no "the last one was 3600s ago"
+run_gate $((NOW_GATE - 86400)) "-" ""
+expect_gate "a day-old trip passes without a journal read" 0 no "read from $scratch_gate/last-trip"
+run_gate $((NOW_GATE + 300)) "-" ""
+expect_gate "a trip dated in the future fails closed" 12 no "read from $scratch_gate/last-trip"
+run_gate ABSENT "-" ""
+expect_gate "no file: the journal is read; a clean journal passes" 0 yes "OK (no guard trips in the last 60 min)"
+run_gate ABSENT "-" "$trip_io"
+expect_gate "no file: the journal is read; its trip line refuses" 12 yes "1 trips in the last 60 min of journal"
+run_gate garbage "-" ""
+expect_gate "a non-numeric file falls back to the journal" 0 yes "OK (no guard trips in the last 60 min)"
+run_gate " $((NOW_GATE - 600))
+" "-" ""
+expect_gate "a whitespace-padded epoch is still an epoch" 12 no "600s ago"
+run_gate $((NOW_GATE - 600)) "-" "$trip_io" 1
+expect_gate "an unreadable clock falls back to the journal (its trip line refuses)" 12 yes "1 trips in the last 60 min of journal"
+
+# Mutation negative: with the fast path disabled, the fresh-file case is
+# judged by the (clean) journal stub and passes — the legs above see the
+# file path. Anchor-guarded.
+mutated_gate=$(
+  grep -c 'if false; then' <<<"$(sed 's/if \[ -n "$file_trip_epoch" \]; then/if false; then/' <<<"$gate_fns")" || true
+)
+if [ "$mutated_gate" = 1 ]; then ok "mutation anchor hit (fast path disabled)"; else bad "mutation anchor missed"; fi
+(
+  gate_fns=$(sed 's/if \[ -n "$file_trip_epoch" \]; then/if false; then/' <<<"$gate_fns")
+  run_gate $((NOW_GATE - 600)) "-" ""
+  expect_gate "mutation: fast path disabled, the fresh-file case slips through the journal" 0 yes "OK (no guard trips in the last 60 min)"
+)
+# The blanket reset-failed runs AFTER the last pre-switch gate and BEFORE
+# the switch (moved 2026-11-29): a deploy that a later gate refuses must not
+# clear every failed state first (two refusals on 2026-11-29 did).
+reset_line=$(grep -n '^  phase "Resetting failed units ==="' "$DEPLOY_SH" | tail -n 1 | cut -d: -f1)
+last_gate_line=$(grep -n '^  deploy_trip_recency_gate$' "$DEPLOY_SH" | tail -n 1 | cut -d: -f1)
+switch_line=$(grep -n 'nh_output="$(nh os switch' "$DEPLOY_SH" | head -n 1 | cut -d: -f1)
+if [ -n "$reset_line" ] && [ -n "$last_gate_line" ] && [ -n "$switch_line" ] &&
+  [ "$reset_line" -gt "$last_gate_line" ] && [ "$reset_line" -lt "$switch_line" ]; then
+  ok "blanket reset-failed sits after the last pre-switch gate and before the switch"
+else
+  bad "blanket reset-failed must sit after the last pre-switch gate and before the switch (reset@$reset_line gate@$last_gate_line switch@$switch_line)"
+fi
+assert_eq "two blanket reset sites remain (pre-switch, and the exit-4 path)" "$(grep -c '^ *sudo systemctl reset-failed 2>/dev/null' "$DEPLOY_SH")" "2"
+
+rm -rf "$scratch_gate"
 
 # ---------------------------------------------------------------------------
 echo

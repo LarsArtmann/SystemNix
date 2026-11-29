@@ -520,59 +520,107 @@
               ''
           );
 
-        # 2026-11-28 (the eight-night btrbk-root starvation): the first
-        # ExecCondition leg of btrbk-root.service decides whether an offer
-        # from btrbk-root-catchup.timer is owed. A night is served when a
-        # root snapshot AND a received pool backup are stamped at or after
-        # the most recent nightly slot. Pure filesystem plus a pinned clock
-        # (--now): no stubs. Covers both legs served, a pool send that died
-        # after the snapshot, nothing there, an unparseable name, a catch-up
-        # that served the night, the slot boundary from both sides (23:30
-        # with and without tonight's run, 00:20 next day), the usage exit,
-        # and a MUTATION NEGATIVE: a copy with the pool leg dropped must
-        # SKIP the pool-died case the real script reports as owed, while a
-        # comment-only control reports it like the real script. The
-        # let-guards pin the WIRING on evo-x2: both ExecCondition legs in
-        # order on btrbk-root.service, and the catch-up timer aiming at it
+        # 2026-11-28 (the eight-night btrbk-root starvation), generalized
+        # 2026-11-29 to every catch-up leg: the first ExecCondition leg of a
+        # btrbk service with a catch-up timer decides whether an hourly
+        # offer is owed. A nightly slot is served when EVERY subvolume of
+        # the leg has a snapshot stamped at or after it and, for a sending
+        # leg, a received pool backup stamped at or after it; a unit whose
+        # last run FAILED stands down (one alert per failure, not one an
+        # hour). Pure filesystem plus a pinned clock (--now) and a systemctl
+        # stub (SYSTEMCTL): no other stubs. Covers a sending leg (one and
+        # two subvolumes), a snapshot-only leg (--no-target), nothing there,
+        # a pool send that died after the snapshot, a catch-up that served
+        # the night, unparseable names, the slot boundary from both sides
+        # (23:30 with and without tonight's run, 00:20 next day), the usage
+        # exits, the failed-unit stand-down, and three MUTATION NEGATIVES
+        # (pool leg dropped, only the first subvolume checked, stand-down
+        # dropped): each mutant must flip the verdict of its case, while a
+        # comment-only control gives the real verdict. The let-guards pin
+        # the WIRING on evo-x2 for every leg: both ExecCondition legs in
+        # order with the leg's own --name, the arguments derived from the
+        # instance settings, and the catch-up timer aiming at the unit
         # (the stray-attrname class: an unwired leg guards nothing).
-        btrbk-root-freshness-fixture =
+        btrbk-freshness-fixture =
           let
             cfg = inputs.self.nixosConfigurations.evo-x2.config;
-            legs = lib.toList (cfg.systemd.services.btrbk-root.serviceConfig.ExecCondition or [ ]);
-            catchup = cfg.systemd.timers.btrbk-root-catchup or null;
-            wiringGuards =
+            # What the freshness leg of a unit must carry (an independent
+            # oracle for the derivation from the instance settings).
+            expectedArgs = {
+              btrbk-root = [
+                "--slot 23:00"
+                "--prefix @ "
+                "--target-dir /mnt/pool/backups/root"
+              ]
+              ++ lib.optionals (cfg.services.hermes.enable or false) [ "--prefix @home-hermes " ];
+              btrbk-projects = [
+                "--slot 23:10"
+                "--prefix projects "
+                "--target-dir /mnt/pool/backups/projects-subvol"
+              ];
+              btrbk-pool = [
+                "--slot 23:45"
+                "--no-target"
+              ]
+              ++ map (sub: "--prefix ${lib.last (lib.splitString "/" sub)} ") (
+                builtins.attrNames cfg.services.btrbk.instances.pool.settings.volume."/mnt/pool".subvolume
+              );
+            };
+            legGuard =
+              unit:
+              let
+                conditions = lib.toList (cfg.systemd.services.${unit}.serviceConfig.ExecCondition or [ ]);
+                catchup = cfg.systemd.timers."${unit}-catchup" or null;
+                freshness = builtins.elemAt conditions 0;
+              in
               lib.throwIfNot
                 (
-                  builtins.length legs == 2
-                  && lib.hasInfix "btrbk-root-freshness" (builtins.elemAt legs 0)
-                  && lib.hasInfix "btrbk-admission" (builtins.elemAt legs 1)
+                  builtins.length conditions == 2
+                  && lib.hasInfix "btrbk-freshness-exec --name ${unit} " freshness
+                  && lib.all (arg: lib.hasInfix arg freshness) expectedArgs.${unit}
+                  && lib.hasInfix "btrbk-admission --name ${unit}" (builtins.elemAt conditions 1)
                 )
-                "btrbk-root-freshness-fixture: btrbk-root.service must run two ExecCondition legs in this order: btrbk-root-freshness, then btrbk-admission"
+                "btrbk-freshness-fixture: ${unit}.service must run two ExecCondition legs in this order, the first with ${
+                  lib.concatStringsSep " / " expectedArgs.${unit}
+                }: btrbk-freshness, then btrbk-admission --name ${unit}"
                 (
                   lib.throwIfNot
                     (
                       catchup != null
-                      && catchup.timerConfig.Unit or null == "btrbk-root.service"
+                      && catchup.timerConfig.Unit or null == "${unit}.service"
                       && builtins.elem "timers.target" (catchup.wantedBy or [ ])
+                      && lib.hasInfix " 00..22:" (catchup.timerConfig.OnCalendar or "")
+                      && lib.hasSuffix ":00" catchup.timerConfig.OnCalendar
                     )
-                    "btrbk-root-freshness-fixture: btrbk-root-catchup.timer must exist, trigger btrbk-root.service and be wanted by timers.target"
+                    "btrbk-freshness-fixture: ${unit}-catchup.timer must exist, trigger ${unit}.service, be wanted by timers.target and keep its offers out of the 23 h nightly cluster (OnCalendar 00..22)"
                     true
                 );
+            wiringGuards = map legGuard [
+              "btrbk-root"
+              "btrbk-projects"
+              "btrbk-pool"
+            ];
           in
           builtins.deepSeq wiringGuards (
-            pkgs.runCommand "btrbk-root-freshness-fixture"
+            pkgs.runCommand "btrbk-freshness-fixture"
               {
                 nativeBuildInputs = with pkgs; [
                   bash
                   coreutils-full
                   findutils
+                  gnugrep
                 ];
               }
               ''
                 set -euo pipefail
                 scratch=$(mktemp -d)
                 mkdir -p "$scratch/snap" "$scratch/pool"
-                GATE=${root}/scripts/btrbk-root-freshness.sh
+                GATE=${root}/scripts/btrbk-freshness.sh
+
+                # systemctl stand-in: prints the state the case asks for.
+                stub="$scratch/systemctl-stub"
+                printf '#!/bin/sh\n[ "''${STUB_FAIL:-0}" = 1 ] && exit 1\necho "''${STUB_STATE:-inactive}"\n' > "$stub"
+                chmod +x "$stub"
 
                 # One shared clock for the fixture and the gate: the gate's
                 # slot arithmetic runs in the builder's zone, the pinned
@@ -588,82 +636,212 @@
                 serve() {
                   mkdir -p "$scratch/snap/$1" "$scratch/pool/$2"
                 }
-                # run_leg <label> <now> <want-rc> <script> <line the output must carry>
-                run_leg() {
-                  rc=0
-                  capt=$(bash "$4" --now "$2" --snapshot-dir "$scratch/snap" --target-dir "$scratch/pool" 2>&1) || rc=$?
-                  if [ "$rc" -ne "$3" ]; then
-                    echo "FAIL $1: rc=$rc (want $3): $capt"
+                # snaponly <snapshot name>
+                snaponly() {
+                  mkdir -p "$scratch/snap/$1"
+                }
+                # judge <label> <want-rc> <captured output> <rc> <line the output must carry>
+                judge() {
+                  if [ "$4" -ne "$2" ]; then
+                    echo "FAIL $1: rc=$4 (want $2): $3"
                     exit 1
                   fi
-                  if ! grep -qF -- "$5" <<< "$capt"; then
-                    echo "FAIL $1: output lacks [$5]: $capt"
+                  if ! grep -qF -- "$5" <<< "$3"; then
+                    echo "FAIL $1: output lacks [$5]: $3"
                     exit 1
                   fi
                   echo "PASS $1"
                 }
+                # run_leg <label> <script> <now> <want-rc> <must-carry> [gate args...]
+                run_leg() {
+                  local label="$1" script="$2" now="$3" want="$4" must="$5"
+                  shift 5
+                  rc=0
+                  capt=$(SYSTEMCTL="$stub" bash "$script" --now "$now" --snapshot-dir "$scratch/snap" "$@" 2>&1) || rc=$?
+                  judge "$label" "$want" "$capt" "$rc" "$must"
+                }
+                # run_state <label> <script> <STUB_STATE> <STUB_FAIL> <want-rc> <must-carry> [gate args...]
+                run_state() {
+                  local label="$1" script="$2" state="$3" stub_fail="$4" want="$5" must="$6"
+                  shift 6
+                  rc=0
+                  capt=$(SYSTEMCTL="$stub" STUB_STATE="$state" STUB_FAIL="$stub_fail" bash "$script" --now "$NOW_MORNING" --snapshot-dir "$scratch/snap" "$@" 2>&1) || rc=$?
+                  judge "$label" "$want" "$capt" "$rc" "$must"
+                }
+                # run_usage <label> <want-rc> [gate args...]
+                run_usage() {
+                  local label="$1" want="$2"
+                  shift 2
+                  rc=0
+                  SYSTEMCTL="$stub" bash "$GATE" --now "$NOW_MORNING" --snapshot-dir "$scratch/snap" "$@" > /dev/null 2>&1 || rc=$?
+                  if [ "$rc" -ne "$want" ]; then
+                    echo "FAIL $label: rc=$rc (want $want)"
+                    exit 1
+                  fi
+                  echo "PASS $label"
+                }
+
+                # The three leg shapes of evo-x2: root (two subvolumes, both
+                # sent to the pool), projects (one subvolume, sent), pool
+                # (snapshot-only, several subvolumes).
+                ROOT=(--name btrbk-root --slot 23:00 --prefix @ --prefix @home-hermes --target-dir "$scratch/pool")
+                PROJECTS=(--name btrbk-projects --slot 23:10 --prefix projects --target-dir "$scratch/pool")
+                POOL=(--name btrbk-pool --slot 23:45 --prefix immich --prefix paperless --no-target)
 
                 reset
                 serve "@.20261127T2300" "@.20261127T2300"
-                run_leg both-served "$NOW_MORNING" 1 "$GATE" "the nightly slot 2026-11-27 23:00 is served"
+                serve "@home-hermes.20261127T2300" "@home-hermes.20261127T2300"
+                run_leg both-subvolumes-served "$GATE" "$NOW_MORNING" 1 \
+                  "SKIP: btrbk-root - @ snapshot 2026-11-27 23:00, @ pool backup 2026-11-27 23:00; @home-hermes snapshot 2026-11-27 23:00, @home-hermes pool backup 2026-11-27 23:00: the nightly slot 2026-11-27 23:00 is served" \
+                  "''${ROOT[@]}"
+
+                reset
+                serve "@.20261127T2300" "@.20261127T2300"
+                run_leg second-subvolume-missing "$GATE" "$NOW_MORNING" 0 \
+                  "RUN OWED: btrbk-root - @ snapshot 2026-11-27 23:00, @ pool backup 2026-11-27 23:00; @home-hermes snapshot none, @home-hermes pool backup none: the nightly slot 2026-11-27 23:00 is not served (1 of 2 subvolumes)" \
+                  "''${ROOT[@]}"
 
                 reset
                 serve "@.20261127T2300" "@.20261126T2300"
-                run_leg pool-send-died "$NOW_MORNING" 0 "$GATE" "RUN OWED: btrbk-root - root snapshot 2026-11-27 23:00, pool backup 2026-11-26 23:00"
+                serve "@home-hermes.20261127T2300" "@home-hermes.20261127T2300"
+                run_leg pool-send-died "$GATE" "$NOW_MORNING" 0 \
+                  "RUN OWED: btrbk-root - @ snapshot 2026-11-27 23:00, @ pool backup 2026-11-26 23:00" \
+                  "''${ROOT[@]}"
 
                 reset
-                run_leg nothing-there "$NOW_MORNING" 0 "$GATE" "root snapshot none, pool backup none"
+                snaponly "@.20261128T0315"
+                serve "@home-hermes.20261128T0315" "@home-hermes.20261128T0315"
+                run_leg one-pool-copy-missing "$GATE" "$NOW_MORNING" 0 \
+                  "@ snapshot 2026-11-28 03:15, @ pool backup none" \
+                  "''${ROOT[@]}"
 
                 reset
-                mkdir -p "$scratch/snap/@.manual" "$scratch/pool/@.20261127T2300"
-                run_leg unparseable-name "$NOW_MORNING" 0 "$GATE" "root snapshot none, pool backup 2026-11-27 23:00"
+                run_leg nothing-there "$GATE" "$NOW_MORNING" 0 \
+                  "@ snapshot none, @ pool backup none; @home-hermes snapshot none, @home-hermes pool backup none" \
+                  "''${ROOT[@]}"
 
                 reset
                 serve "@.20261128T0315" "@.20261128T0315"
-                run_leg catchup-served-the-night "$NOW_MORNING" 1 "$GATE" "root snapshot 2026-11-28 03:15"
+                serve "@home-hermes.20261128T0315" "@home-hermes.20261128T0315"
+                run_leg catchup-served-the-night "$GATE" "$NOW_MORNING" 1 \
+                  "@ snapshot 2026-11-28 03:15, @ pool backup 2026-11-28 03:15" \
+                  "''${ROOT[@]}"
+
+                reset
+                mkdir -p "$scratch/snap/@.manual" "$scratch/pool/@.20261127T2300"
+                serve "@home-hermes.20261127T2300" "@home-hermes.20261127T2300"
+                run_leg unparseable-name-ignored "$GATE" "$NOW_MORNING" 0 \
+                  "@ snapshot none, @ pool backup 2026-11-27 23:00" \
+                  "''${ROOT[@]}"
 
                 reset
                 serve "@.20261127T2300" "@.20261127T2300"
-                run_leg tonight-not-served "$NOW_AFTER_SLOT" 0 "$GATE" "the nightly slot 2026-11-28 23:00 is not served"
-                run_leg past-midnight-tonight-missed "$NOW_PAST_MIDNIGHT" 0 "$GATE" "the nightly slot 2026-11-28 23:00 is not served"
+                serve "@home-hermes.20261127T2300" "@home-hermes.20261127T2300"
+                run_leg tonight-not-served "$GATE" "$NOW_AFTER_SLOT" 0 \
+                  "the nightly slot 2026-11-28 23:00 is not served" "''${ROOT[@]}"
+                run_leg past-midnight-tonight-missed "$GATE" "$NOW_PAST_MIDNIGHT" 0 \
+                  "the nightly slot 2026-11-28 23:00 is not served" "''${ROOT[@]}"
 
                 reset
                 serve "@.20261128T2307" "@.20261128T2307"
-                run_leg nightly-ran-late "$NOW_AFTER_SLOT" 1 "$GATE" "the nightly slot 2026-11-28 23:00 is served"
-                run_leg past-midnight-same-state "$NOW_PAST_MIDNIGHT" 1 "$GATE" "the nightly slot 2026-11-28 23:00 is served"
+                serve "@home-hermes.20261128T2307" "@home-hermes.20261128T2307"
+                run_leg nightly-ran-late "$GATE" "$NOW_AFTER_SLOT" 1 \
+                  "the nightly slot 2026-11-28 23:00 is served" "''${ROOT[@]}"
+                run_leg past-midnight-same-state "$GATE" "$NOW_PAST_MIDNIGHT" 1 \
+                  "the nightly slot 2026-11-28 23:00 is served" "''${ROOT[@]}"
 
-                rc=0
-                bash "$GATE" --now abc --snapshot-dir "$scratch/snap" --target-dir "$scratch/pool" > /dev/null 2>&1 || rc=$?
-                if [ "$rc" -ne 64 ]; then
-                  echo "FAIL usage: rc=$rc (want 64)"
-                  exit 1
-                fi
-                echo "PASS usage"
+                reset
+                serve "projects.20261128T2312" "projects.20261128T2312"
+                run_leg projects-served "$GATE" "$NOW_PAST_MIDNIGHT" 1 \
+                  "SKIP: btrbk-projects - projects snapshot 2026-11-28 23:12, projects pool backup 2026-11-28 23:12: the nightly slot 2026-11-28 23:10 is served" \
+                  "''${PROJECTS[@]}"
 
-                # Mutation negative: a copy that no longer looks at the
+                reset
+                serve "projects.20261128T2312" "projects.20261127T2310"
+                run_leg projects-pool-died "$GATE" "$NOW_PAST_MIDNIGHT" 0 \
+                  "RUN OWED: btrbk-projects - projects snapshot 2026-11-28 23:12, projects pool backup 2026-11-27 23:10: the nightly slot 2026-11-28 23:10 is not served (1 of 1 subvolumes)" \
+                  "''${PROJECTS[@]}"
+
+                reset
+                snaponly "immich.20261128T2346"
+                snaponly "paperless.20261128T2346"
+                run_leg snapshot-only-served "$GATE" "$NOW_PAST_MIDNIGHT" 1 \
+                  "SKIP: btrbk-pool - immich snapshot 2026-11-28 23:46; paperless snapshot 2026-11-28 23:46: the nightly slot 2026-11-28 23:45 is served" \
+                  "''${POOL[@]}"
+
+                reset
+                snaponly "immich.20261128T2346"
+                run_leg snapshot-only-one-subvolume-missing "$GATE" "$NOW_PAST_MIDNIGHT" 0 \
+                  "RUN OWED: btrbk-pool - immich snapshot 2026-11-28 23:46; paperless snapshot none: the nightly slot 2026-11-28 23:45 is not served (1 of 2 subvolumes)" \
+                  "''${POOL[@]}"
+
+                reset
+                run_usage usage-no-target-mode 64 --name btrbk-root --slot 23:00 --prefix @ --prefix @home-hermes
+                run_usage usage-both-target-modes 64 "''${ROOT[@]}" --no-target
+                run_usage usage-bad-now 64 --name x --slot 23:00 --prefix @ --no-target --now abc
+                run_usage usage-bad-slot 64 --name x --slot 25:99 --prefix @ --no-target
+                run_usage usage-no-prefix 64 --name x --slot 23:00 --no-target
+                run_usage usage-unknown-option 64 --name x --slot 23:00 --prefix @ --no-target --bogus
+
+                reset
+                run_state stand-down-while-failed "$GATE" failed 0 1 \
+                  "SKIP: btrbk-root - its last run FAILED (OnFailure toasted): the catch-up stands down" \
+                  "''${ROOT[@]}"
+                run_state stand-down-inactive-offered "$GATE" inactive 0 0 "RUN OWED" "''${ROOT[@]}"
+                run_state stand-down-activating-offered "$GATE" activating 0 0 "RUN OWED" "''${ROOT[@]}"
+                run_state stand-down-unreadable-state-offered "$GATE" "" 1 0 "RUN OWED" "''${ROOT[@]}"
+
+                # Mutation negative 1: a copy that no longer looks at the
                 # pool leg must SKIP the pool-died state (rc 1) the real
                 # script reports as owed. Anchor-guarded: the copy must
                 # differ from the gate, or the leg says nothing.
                 mutated="$scratch/freshness-pool-leg-dropped.sh"
-                sed 's/served "[$]target_epoch"/true/' "$GATE" > "$mutated"
-                if ! grep -qF '&& true; then' "$mutated"; then
-                  echo "FAIL mutation-negative: the sed anchor did not hit"
+                sed 's/if ! served "$target_epoch"; then/if false; then/' "$GATE" > "$mutated"
+                if ! grep -qF 'if false; then' "$mutated"; then
+                  echo "FAIL mutation-negative: the pool-leg sed anchor did not hit"
                   exit 1
                 fi
                 reset
                 serve "@.20261127T2300" "@.20261126T2300"
-                run_leg mutation-pool-leg-dropped-skips "$NOW_MORNING" 1 "$mutated" "is served"
+                serve "@home-hermes.20261127T2300" "@home-hermes.20261127T2300"
+                run_leg mutation-pool-leg-dropped-skips "$mutated" "$NOW_MORNING" 1 "is served" "''${ROOT[@]}"
 
-                # Comment-only control: same case, real verdict.
+                # Mutation negative 2: a copy that checks only the first
+                # subvolume must SKIP the second-subvolume-missing case.
+                mutated="$scratch/freshness-first-subvolume-only.sh"
+                sed 's/for prefix in "''${PREFIXES\[@\]}"; do/for prefix in "''${PREFIXES[0]}"; do/' "$GATE" > "$mutated"
+                if ! grep -qF 'for prefix in "''${PREFIXES[0]}"; do' "$mutated"; then
+                  echo "FAIL mutation-negative: the first-subvolume sed anchor did not hit"
+                  exit 1
+                fi
+                reset
+                serve "@.20261127T2300" "@.20261127T2300"
+                run_leg mutation-first-subvolume-only-skips "$mutated" "$NOW_MORNING" 1 "is served" "''${ROOT[@]}"
+
+                # Mutation negative 3: a copy without the stand-down must
+                # OFFER the failed-unit case.
+                mutated="$scratch/freshness-stand-down-dropped.sh"
+                sed 's/= "failed" \]/= "never-failed" ]/' "$GATE" > "$mutated"
+                if ! grep -qF '= "never-failed" ]' "$mutated"; then
+                  echo "FAIL mutation-negative: the stand-down sed anchor did not hit"
+                  exit 1
+                fi
+                reset
+                run_state mutation-stand-down-dropped-offers "$mutated" failed 0 0 "RUN OWED" "''${ROOT[@]}"
+
+                # Comment-only control: same case as mutation 1, real verdict.
                 control="$scratch/freshness-comment-control.sh"
-                sed 's|^# btrbk-root-freshness: first ExecCondition leg|# btrbk-root-freshness (comment-only control): first ExecCondition leg|' "$GATE" > "$control"
+                sed 's|^# btrbk-freshness: first ExecCondition leg|# btrbk-freshness (comment-only control): first ExecCondition leg|' "$GATE" > "$control"
                 if ! grep -qF '(comment-only control)' "$control"; then
                   echo "FAIL control: the comment sed anchor did not hit"
                   exit 1
                 fi
-                run_leg comment-control-owes "$NOW_MORNING" 0 "$control" "RUN OWED"
+                reset
+                serve "@.20261127T2300" "@.20261126T2300"
+                serve "@home-hermes.20261127T2300" "@home-hermes.20261127T2300"
+                run_leg comment-control-owes "$control" "$NOW_MORNING" 0 "RUN OWED" "''${ROOT[@]}"
 
-                echo "PASS: btrbk-root-freshness fixture (served, pool died, empty, unparseable, catch-up, slot boundary, usage, mutation-negative, control, ExecCondition + timer wiring)" > $out
+                echo "PASS: btrbk-freshness fixture (sending leg, two subvolumes, snapshot-only, pool died, empty, unparseable, catch-up, slot boundary, usage, stand-down, three mutation negatives, control, ExecCondition + timer wiring of every leg)" > $out
               ''
           );
 
