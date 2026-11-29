@@ -148,6 +148,10 @@
             # swallowing its stderr.
             if ! ssh_chmod_err=$(chmod 0700 "$ssh_dir" 2>&1); then
               echo "hermes-perms: chmod 0700 on $ssh_dir failed: $ssh_chmod_err (mode now $(stat -c '%a' "$ssh_dir"))"
+              echo "probe g-s: $(chmod g-s "$ssh_dir" 2>&1 || true) mode=$(stat -c '%a' "$ssh_dir")"
+              echo "probe 2770: $(chmod 2770 "$ssh_dir" 2>&1 || true)"
+              echo "probe 0700-after-g-s: $(chmod 0700 "$ssh_dir" 2>&1 || true) mode=$(stat -c '%a' "$ssh_dir")"
+              echo "probe caps: $(grep '^CapEff\|^CapBnd' /proc/self/status | tr '\n' ' ')"
             fi
             chmod g-s "$ssh_dir" 2>/dev/null || true
             ssh_mode=$(stat -c '%a' "$ssh_dir" 2>/dev/null)
