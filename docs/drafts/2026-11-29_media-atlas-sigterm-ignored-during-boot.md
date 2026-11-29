@@ -13,7 +13,7 @@ Every stop that lands while `atlas serve` is between `atlas up` and `atlas ready
 16:36:05.653 media-atlas.service: State 'stop-sigterm' timed out. Killing.
 ```
 
-The same pair at 10:57:45, 16:46:12, 16:57:47, 17:12:55 and 17:24:31. A hub that is up stops in 5 to 6 s (`Stopping` 16:23:19.450, `Stopped` 16:23:25.266), so the signal is handled once `serve` reaches its wait.
+The same pair at 10:57:45, 16:46:12, 16:57:47, 17:12:55 and 17:24:31, and earlier ones on 2026-11-24 at 21:45 and on 2026-11-25 at 09:10 and 11:18. A hub that is up stops in 5 to 6 s (`Stopping` 16:23:19.450, `Stopped` 16:23:25.266), so the signal is handled once `serve` reaches its wait.
 
 ## Root cause (source)
 
