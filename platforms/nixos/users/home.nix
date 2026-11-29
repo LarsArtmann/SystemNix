@@ -27,6 +27,8 @@ let
     ".cache/goimports"
     ".cache/go"
     ".cache/go-build"
+    ".cache/go-mod"
+    ".cache/golangci-lint"
     ".local/share/pnpm/store"
     ".cache/pnpm"
     ".local/state/pnpm"
@@ -478,19 +480,20 @@ in
     file = {
       ".cache/goimports".source = config.lib.file.mkOutOfStoreSymlink "/mnt/buildcache/goimports";
       ".cache/go".source = config.lib.file.mkOutOfStoreSymlink "/mnt/buildcache/go";
-      # .cache/go-build is NO LONGER an HM symlink (2026-11-05): the three
-      # Go caches moved to Samsung subvols mounted AT their paths by
-      # hot-user-caches (go-build/go-mod/golangci-lint). The symlink had to
-      # go IN THE SAME CHANGE: systemd canonicalizes mount units through
-      # symlinks, so the new automount materialized inside the buildcache
-      # autofs while it existed (mnt-buildcache-go\x2dbuild.automount, the
-      # 2026-09-20 exit-4 class — full history in hot-user-caches.nix). Go's
-      # DEFAULT cache location now sits on the Samsung directly, so
-      # env-less processes are covered by the mount itself instead of a
-      # symlink. scripts/lib/buildcache-reap-names.sh keeps go-build listed
-      # for the displaced-cache reaps (see the activation block below); the
-      # session env keeps explicit GOCACHE/GOMODCACHE/GOLANGCI_LINT_CACHE
-      # values (repointed) for the direnv/fish guards to probe.
+      ".cache/go-build".source = config.lib.file.mkOutOfStoreSymlink "/mnt/buildcache/go-build";
+      # The three Go caches are HM out-of-store symlinks into the buildcache
+      # mount again (2026-11-29, owner directive: /mnt/buildcache is THE
+      # standard Go cache for every project). The 2026-11-05 detour mounted
+      # Samsung subvols AT these paths (hot-user-caches); it is fully
+      # reversed in the same change here, in hot-user-caches.nix and in
+      # disko/samsung-tlc.nix, because a symlink at a path that also has a
+      # mount unit makes systemd canonicalize the unit INTO the buildcache
+      # autofs (mnt-buildcache-go\x2dbuild.automount, the 2026-09-20 exit-4
+      # class). Env-less processes are covered by the symlinks; the session
+      # env keeps explicit GOCACHE/GOMODCACHE/GOLANGCI_LINT_CACHE values for
+      # the direnv/fish guards to probe.
+      ".cache/go-mod".source = config.lib.file.mkOutOfStoreSymlink "/mnt/buildcache/go-mod";
+      ".cache/golangci-lint".source = config.lib.file.mkOutOfStoreSymlink "/mnt/buildcache/golangci-lint";
       # pnpm 11 ignores npm_config_* env vars AND .npmrc for store-dir, so the
       # store is redirected via symlink at its default location instead —
       # mechanism-independent, survives pnpm config-scheme changes.
