@@ -1,4 +1,4 @@
-# Status 2026-11-29 21:20: the root-disk storm was two storms; the CRM one is root-caused with its fix in tree, the second is live right now; the throttle alarm fired into a wall of warnings and nothing measures swap per unit
+# Status 2026-11-29 21:20: the root-disk storm was two storms; the CRM one is root-caused with its fix in tree, the second is live right now; the throttle warning's line is exceeded a thousand-fold by five units at once and nothing measures swap per unit
 
 Written at the owner's order ("FULL COMPREHENSIVE & DETAILED STATUS UPDATE"). It continues the
 17:00 report of this session
@@ -286,9 +286,10 @@ next start.
    9,294 at 14:50), nothing routes a firing to a row or a fix, and it does not look at swap.
    Mitigation today: the one-off probe in `docs/agents/stability.md` "Unit-budget thrash".
    Fix: f3, f7, f28.
-3. **Swap traffic per unit is exported nowhere.** Severity: the bytes that made this storm
-   (72.5M swap pages in 35 minutes) are invisible as swap on every dashboard. Root cause: no
-   reader of `pswpin`/`pswpout`/`memory.swap.*` (exhaustive `git grep`). Fix: f3.
+3. **Swap traffic per unit is exported nowhere.** Severity: the quantity that made this storm
+   (36.07M swap pages written and up to 36.48M read in 35 minutes) is invisible as swap on
+   every dashboard. Root cause: no reader of `pswpin`/`pswpout`/`memory.swap.*` (exhaustive
+   `git grep`). Fix: f3.
 4. **Every surface calls swap traffic disk IO.** systemd ("written to disk"), `/proc/<pid>/io`,
    the guard's IO-TOP. Severity: it sent three investigations down the disk path. Fix: f6 and
    the probe written in `docs/agents/stability.md`.
