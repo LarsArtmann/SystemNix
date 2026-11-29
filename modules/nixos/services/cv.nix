@@ -1260,7 +1260,7 @@
         # (data/pipeline.sqlite) is irreplaceable. Online SQLite backup
         # (safe against the live WAL writer) onto the mirrored pool.
         systemd.services.cv-backup = {
-          description = "CV pipeline SQLite backup (online .backup)";
+          description = "CV pipeline + analytics SQLite backup (online .backup)";
           after = [
             "cv-server.service"
             "cv-backup-dir.service"
@@ -1291,7 +1291,7 @@
                 # mid-write (2026-11-28: a 224 MB file and its hot journal
                 # became the "newest" backup) must leave nothing under a
                 # restore's name.
-                trap 'rm -f -- "''${dst:-}".part "''${dst:-}".part-journal "''${sdst:-}".part "''${sdst:-}".part-journal' EXIT
+                trap 'rm -f -- "''${dst:-}".part "''${dst:-}".part-journal "''${sdst:-}".part "''${sdst:-}".part-journal "''${adst:-}".part "''${adst:-}".part-journal' EXIT
                 trap 'exit 143' INT TERM
                 db="/var/lib/cv/data/pipeline.sqlite"
                 store="/var/lib/cv/data/credentials-store/credentials.db"
@@ -1325,6 +1325,18 @@
                   echo "cv-backup: wrote $sdst"
                 else
                   echo "cv-backup: no credentials store yet — skipped"
+                fi
+                # Analytics DB (enabled 2026-11-29): the ATS analysis history
+                # is written only here — the event journal cannot rebuild it.
+                if [ -f "/var/lib/cv/data/analytics.db" ]; then
+                  adst="${backupDir}/analytics-$ts.db"
+                  ${lib.getExe pkgs.sqlite} "file:/var/lib/cv/data/analytics.db?mode=ro" ".backup '$adst.part'"
+                  chmod 600 "$adst.part"
+                  mv -f -- "$adst.part" "$adst"
+                  find "${backupDir}" -name "analytics-*.db" -mtime +14 -delete
+                  echo "cv-backup: wrote $adst"
+                else
+                  echo "cv-backup: no analytics DB yet — skipped"
                 fi
               '';
               ReadWritePaths = [
