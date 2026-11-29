@@ -964,7 +964,14 @@
               # owned by others (CAP_FOWNER), traversal of the 2770 state
               # dirs (CAP_DAC_OVERRIDE) — same capability needs as the old
               # root-prefixed ExecStartPre (+fixPermissionsScript).
-              CapabilityBoundingSet = "CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER";
+              # CAP_FSETID (added 2026-11-29): kernel 7.x DENIES chmod that
+              # clears a directory's setgid bit when the caller is outside
+              # the file's group without CAP_FSETID — VM-proven live:
+              # converge_ssh's `chmod 0700` on the seeded 2770 .ssh died
+              # "Operation not permitted", then `chmod g-s` stripped the
+              # setgid and left the dir 770 (group-writable — the exact
+              # OpenSSH-breaking mode the converge exists to prevent).
+              CapabilityBoundingSet = "CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_FSETID";
               ProtectHome = false;
               ReadWritePaths = [ cfg.stateDir ];
             })

@@ -6,8 +6,11 @@
 #   3. extraDomains feeds the render — anti-phantom: a variant with
 #      extraDomains = [] must produce a DIFFERENT config derivation; a dead
 #      option (the pre-2026-09-30 state) renders byte-identically
-#   4. tracking_mode stays METADATA_ONLY until the owner flips it (M09 gate
-#      — an agent must never be able to flip this by accident)
+#   4. tracking_mode is the trackingMode option (owner decision 2026-11-29:
+#      evo-x2 runs FULL, rpi3-dns keeps the METADATA_ONLY module default) —
+#      the rendered YAML, the enum (NO_TRACK and typos fail at eval), the
+#      anti-phantom variant and the decrypt rung warning are pinned so an
+#      agent can never move the dial by accident
 #   5. journal WAL enabled (owner decision 2026-10-07): journal_enabled
 #      true + DSN inside the StateDirectory — koanf's CWD-relative default
 #      would follow WorkingDirectory, but the absolute pin survives any
@@ -159,6 +162,35 @@ let
         }
       ];
     }).config.systemd.services.dnsblockd.serviceConfig.ExecStart;
+
+  # mkForce: the host PINS its rung at plain priority (dns-blocker-config.nix)
+  # — every variant below replaces it instead of conflicting with it.
+  trackingModeExec =
+    (inputs.self.nixosConfigurations.evo-x2.extendModules {
+      modules = [ { services.dns-blocker.trackingMode = pkgs.lib.mkForce "METADATA_AND_DNS"; } ];
+    }).config.systemd.services.dnsblockd.serviceConfig.ExecStart;
+
+  # A rung the enum rejects fails when the option value is forced, so a bad
+  # dial dies at eval instead of as a startup failure of the sole resolver.
+  trackingModeOptionEvalFails =
+    value:
+    !(builtins.tryEval (
+      builtins.isString
+        (inputs.self.nixosConfigurations.evo-x2.extendModules {
+          modules = [ { services.dns-blocker.trackingMode = pkgs.lib.mkForce value; } ];
+        }).config.services.dns-blocker.trackingMode
+    )).success;
+
+  decryptRungWarnings =
+    mode:
+    builtins.filter (w: pkgs.lib.hasInfix "trackingMode" w)
+      (inputs.self.nixosConfigurations.evo-x2.extendModules {
+        modules = [
+          { services.dns-blocker.gatewayEnabled = pkgs.lib.mkForce true; }
+          { services.dns-blocker.gatewayDecryptDomains = [ "example.com" ]; }
+          { services.dns-blocker.trackingMode = pkgs.lib.mkForce mode; }
+        ];
+      }).config.warnings;
 
   # gate-timeout-audit pattern: force the variant's assertions and require
   # the one named by the message infix to be among the FAILED ones (message
@@ -499,6 +531,39 @@ let
       ];
       msg = "any-range rejection assertion does not fire";
     }
+    # ── Tracking rung (owner decision 2026-11-29: evo-x2 FULL) ──
+    {
+      ok = evox2.services.dns-blocker.trackingMode == "FULL";
+      msg = "evo-x2 must run the FULL tracking rung (owner decision 2026-11-29) — lowering it is an owner decision, never a fix";
+    }
+    {
+      ok = rpi3.services.dns-blocker.trackingMode == "METADATA_ONLY";
+      msg = "rpi3-dns must keep the METADATA_ONLY module default (the failover peer was not part of the 2026-11-29 decision)";
+    }
+    {
+      ok = trackingModeExec != exec;
+      msg = "trackingMode no longer feeds the rendered config (phantom-option regression: a re-hardcoded literal would still pass the YAML assert)";
+    }
+    {
+      ok = trackingModeOptionEvalFails "NO_TRACK";
+      msg = "trackingMode enum accepts NO_TRACK (upstream journal_needs_tracking rejects it at startup and the WAL is pinned on here)";
+    }
+    {
+      ok = trackingModeOptionEvalFails "EVERYTHING";
+      msg = "trackingMode enum accepts an unknown rung (a typo must die at eval, not as a startup failure of the sole resolver)";
+    }
+    {
+      ok = !(trackingModeOptionEvalFails "METADATA_AND_DNS_AND_HEADERS");
+      msg = "trackingMode enum rejects a valid upstream rung (false-positive guard)";
+    }
+    {
+      ok = (decryptRungWarnings "METRICS_ONLY") != [ ];
+      msg = "decrypt overlay at METRICS_ONLY raises no rung warning (upstream gateway_decrypt_tracking_rung must be mirrored)";
+    }
+    {
+      ok = (decryptRungWarnings "FULL") == [ ];
+      msg = "decrypt overlay at FULL still raises the rung warning (false-positive guard)";
+    }
     # ── Decrypt overlay (ADR-0021, owner enablement 2026-11-07) ──
     {
       ok =
@@ -672,7 +737,7 @@ else
       assert cfg["dns_rate_limit_per_sec"] == 50, "dns_rate_limit_per_sec drifted"
       assert cfg["dns_rate_limit_burst"] == 100, "dns_rate_limit_burst drifted"
       assert any("systemnix-extra" in p for p in cfg["dns_blocklists"]), "systemnix-extra blocklist missing from dns_blocklists"
-      assert cfg["tracking_mode"] == "METADATA_ONLY", "tracking_mode must stay METADATA_ONLY until the owner flips it"
+      assert cfg["tracking_mode"] == "FULL", "tracking_mode must stay FULL on evo-x2 (owner decision 2026-11-29: full tracking) — an agent never lowers it"
       assert cfg["journal_enabled"] is True, "journal WAL must stay enabled on the host (owner decision 2026-10-07, dnsblockd T354 precondition)"
       assert cfg["journal_dsn"] == "/var/lib/dnsblockd/journal.db", "journal DSN must stay inside the StateDirectory (koanf default is CWD-relative)"
       assert "policies" not in cfg, "host config must omit the policies key while the list is empty (optionalAttrs guard)"

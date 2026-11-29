@@ -73,6 +73,13 @@ in
       dnsRateLimitPerSec = 50;
       dnsRateLimitBurst = 100;
 
+      # Owner decision 2026-11-29 ("full tracking"): the top rung. Every row
+      # carries its queried domain (30d retention), and HTTP flows through the
+      # dnsblockd listeners also store request headers (secrets redacted) and
+      # request/response bodies up to 1 MiB each. rpi3-dns keeps the module
+      # default. Decision memo: docs/services/dnsblockd-tracking-dial.md
+      trackingMode = "FULL";
+
       # Household device registry — named attribution in Top Clients,
       # per-device pause, device-scoped temp-allows. Inventory 2026-09-30
       # (/proc/net/arp + repo knowledge). CORRECTED 2026-10-28: this comment

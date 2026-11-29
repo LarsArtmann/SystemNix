@@ -298,7 +298,7 @@ _: {
             # must be re-allowed over and over (deep-dive 2026-09-30, finding
             # #1: the only gap in the config that actively loses data, daily).
             allowlist_path = "/var/lib/dnsblockd/allowlist";
-            tracking_mode = "METADATA_ONLY"; # # TODO why not log all!???????
+            tracking_mode = cfg.trackingMode;
             tracking_db_path = "/var/lib/dnsblockd/tracking.db";
             # Operator WAL (CQRS journal) — owner-enabled 2026-10-07 (the
             # evo-x2 enablement decision from the 2026-10-06 WAL landing's
@@ -593,6 +593,42 @@ _: {
             (bearer token) captures the same stacks from a RUNNING instance.
             Owner-gated: leaving it off costs one restart per wedge diagnosis
             and nothing else.
+          '';
+        };
+
+        trackingMode = mkOption {
+          type = types.enum [
+            "METRICS_ONLY"
+            "METADATA_ONLY"
+            "METADATA_AND_DNS"
+            "METADATA_AND_DNS_AND_HEADERS"
+            "FULL"
+            "BLOCKS_ONLY"
+          ];
+          default = "METADATA_ONLY";
+          description = ''
+            Upstream `tracking_mode` rung (internal/tracking/mode.go): what each
+            stored request row carries. Each rung adds to the one before it.
+            METADATA_ONLY: method, path, client IP, user agent.
+            METADATA_AND_DNS: + queried domain and blocklist category, which
+            lights up Top Domains, Query Log, the client page's per-domain
+            history, Likely-Broken Sites and device × domain.
+            METADATA_AND_DNS_AND_HEADERS: + HTTP request headers, with auth,
+            cookie and CSRF values stored as [REDACTED]. FULL: + request and
+            response bodies, each capped at upstream `max_payload_bytes`
+            (default 1 MiB). BLOCKS_ONLY sits beside the ladder: blocked events
+            only. Headers and bodies exist only on HTTP flows through the
+            dnsblockd listeners (block page, temp-allow proxy, decrypted
+            overlay flows); DNS rows carry neither.
+            The rung does not keep domain names off disk for DNS rows: at the
+            locked upstream rev the DNS observer persists the queried domain
+            at every rung and only the HTTP middleware and the dashboard read
+            APIs consult it, so a lower rung hides domains in the dashboard
+            instead of not storing them. Rows stay in the local tracking.db
+            under upstream retention (30d). NO_TRACK is not selectable: this
+            wrapper pins journal_enabled = true and upstream rejects that pair
+            at startup (journal_needs_tracking). A privacy stance per host,
+            moved only on an owner decision.
           '';
         };
 
@@ -1344,9 +1380,8 @@ _: {
             # validation.go validateGatewayDecryptRules — the overlay is
             # meaningless outside an armed gateway with a TLS listener, and
             # device scoping must name declared devices; caps keep the
-            # bounded-memory posture). Tracking-rung rule NOT mirrored:
-            # this wrapper pins tracking_mode = METADATA_ONLY (render item
-            # 4), which already satisfies upstream's warning threshold.
+            # bounded-memory posture). Tracking-rung rule: mirrored as a
+            # warning below, advisory like upstream's gateway_decrypt_tracking_rung.
             assertion =
               (
                 cfg.gatewayDecryptDomains == [ ]
@@ -1519,17 +1554,21 @@ _: {
         # mode is degradation, not crash: encrypted-DNS bypass traffic simply
         # escapes the capture, and CA-terminated gateway HTTPS simply breaks
         # untrusting clients loudly).
-        warnings = lib.optionals cfg.gatewayEnabled (
-          (lib.optional (!cfg.gatewayBlockExternalDoh) ''
-            services.dns-blocker: gateway_enabled with gateway_block_external_doh=false — configured devices can route encrypted DNS around the lie and bypass the capture entirely; the DNS-tier preset costs nothing, enable it.
-          '')
-          ++ (lib.optional (!cfg.proxyTLSPassthrough) ''
-            services.dns-blocker: gateway_enabled with proxy_tls_passthrough=false — gateway HTTPS is L7-terminated on your CA, so every client must trust the dnsblockd CA or the site breaks loudly (the splice default avoids this).
-          '')
-          ++ (lib.optional (cfg.dnsIPv6Enabled && cfg.gatewayIpv6 == null) ''
-            services.dns-blocker: gateway_enabled with dns_ipv6_enabled but no gateway_ipv6 — AAAA answers empty NOERROR while lying and dual-stack clients pay happy-eyeballs latency per connection; set gateway_ipv6 to lie v6 too.
-          '')
-        );
+        warnings =
+          lib.optionals cfg.gatewayEnabled (
+            (lib.optional (!cfg.gatewayBlockExternalDoh) ''
+              services.dns-blocker: gateway_enabled with gateway_block_external_doh=false — configured devices can route encrypted DNS around the lie and bypass the capture entirely; the DNS-tier preset costs nothing, enable it.
+            '')
+            ++ (lib.optional (!cfg.proxyTLSPassthrough) ''
+              services.dns-blocker: gateway_enabled with proxy_tls_passthrough=false — gateway HTTPS is L7-terminated on your CA, so every client must trust the dnsblockd CA or the site breaks loudly (the splice default avoids this).
+            '')
+            ++ (lib.optional (cfg.dnsIPv6Enabled && cfg.gatewayIpv6 == null) ''
+              services.dns-blocker: gateway_enabled with dns_ipv6_enabled but no gateway_ipv6 — AAAA answers empty NOERROR while lying and dual-stack clients pay happy-eyeballs latency per connection; set gateway_ipv6 to lie v6 too.
+            '')
+          )
+          ++ (lib.optional (cfg.gatewayDecryptDomains != [ ] && cfg.trackingMode == "METRICS_ONLY") ''
+            services.dns-blocker: gateway_decrypt_domains set with trackingMode = "METRICS_ONLY" — below METADATA_ONLY a decrypted flow records no URL-level truth at all; raise trackingMode or decrypt knowingly blind (upstream gateway_decrypt_tracking_rung, ADR-0021).
+          '');
 
         # lib.mkMerge, NOT `{ … } // (lib.mkIf …)`: `//` is a SHALLOW merge,
         # so the conditional allowlist-backup leg's `services.<unit>` keys
