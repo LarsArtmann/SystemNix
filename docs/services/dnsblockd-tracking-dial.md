@@ -46,9 +46,9 @@ About 0.5 GB of bodies per day, dominated by the dashboard's own page and by Pro
 
 ## Verify after the deploy that carries it
 
-1. The running config carries the rung: `rg -o '"tracking_mode":"[A-Z_]+"' "$(tr -d '\0' < /proc/"$(pgrep -x dnsblockd)"/cmdline | sed 's/.* -c //')"` prints `"tracking_mode":"FULL"`.
+1. The running config carries the rung: `rg -o '"tracking_mode":"[A-Z_]+"' "$(tr '\0' ' ' < /proc/"$(pgrep -x dnsblockd)"/cmdline | sed 's/.* -c //' | sed 's/ *$//')"` prints `"tracking_mode":"FULL"` (checked against the live process while it still answered `METADATA_ONLY`).
 2. DNS answers again after the restart (the restart pays the known `server_init` cost — gate section in `dnsblockd.md`).
-3. New rows land at the persisted rung `5`: `sqlite3 'file:/var/lib/dnsblockd/tracking.db?mode=ro' "select tracking_mode, http_method = 'DNS', domain != '', count(*) from request_tracks where rowid > (select max(rowid) from request_tracks) - 2000 group by 1, 2, 3"` → a `5|1|1|…` row (DNS) and a `5|0|1|…` row (HTTP).
+3. New rows land at the persisted rung `5`: `sqlite3 'file:/var/lib/dnsblockd/tracking.db?mode=ro' "select tracking_mode, http_method = 'DNS', domain != '', count(*) from request_tracks where rowid > (select max(rowid) from request_tracks) - 2000 group by 1, 2, 3"` → DNS rows appear as `5|1|1|…` and no `2|…` rung remains among new rows (while live still ran `METADATA_ONLY` the same query answered `2|1|1|…` and `2|0||…`).
 4. The client page shows per-domain history instead of the "Domains are not recorded" notice.
 
 ## Dialling back

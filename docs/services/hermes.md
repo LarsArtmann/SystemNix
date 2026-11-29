@@ -216,7 +216,7 @@ into OnFailure alerting. Space from the old dir frees as `@` snapshots expire
   for four days. Fixed by exec-preserving chmod (`u=rwX,g=rwX,o=`) plus a
   heal for already-stripped binaries; regression-tested in the VM test.
 - **RestrictSUIDSGID no-op'd the dirs walk + the 770 .ssh underconverge
-  (2026-11-29, VM-proben)**: `harden{}`'s default `RestrictSUIDSGID=true`
+  (2026-11-29, VM-proven)**: `harden{}`'s default `RestrictSUIDSGID=true`
   seccomp-blocks any chmod whose REQUESTED mode carries a setuid/setgid
   bit — so the walk's `chmod 2770` on every state dir EPERM'd silently
   under `|| true` (probe-proven in the VM), and once a dir's mode drifted
