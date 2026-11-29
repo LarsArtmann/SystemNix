@@ -79,7 +79,10 @@ let
       pass =
         hasReachability
         || (
-          (envValue "PROBE_ENABLED") == "0" && hook == null && !(lib.hasInfix "CAP_NET_RAW" caps)
+          # (the pre-float module does not know the variable at all)
+          (envValue "PROBE_ENABLED") == null
+          && hook == null
+          && !(lib.hasInfix "CAP_NET_RAW" caps)
         );
     }
   ];
