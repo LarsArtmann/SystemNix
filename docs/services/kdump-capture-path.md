@@ -44,6 +44,8 @@ Retention: `kdump-retention` keeps the 2 newest entries, 20 G cap, boot + weekly
 
 After the next reboot (both legs are boot-time): `echo c | sudo tee /proc/sysrq-trigger`, wait for the box to return (budget: the capture boot races the 90 s hardware watchdog; the VM needed 8 s), then `/var/crash` must contain a directory with `vmcore-dmesg.txt` whose last lines carry the panic, and `/var/lib/systemd-pstore` must hold a dump with a long uptime stamp (or the pstore `FILE=` lines must be in the journal of the boot after the crash). Before that reboot: `nix run .#pre-reboot-check` section 12 must pass.
 
+**Proven by a real panic on 2026-11-29 (freeze #67); the deliberate crash is no longer needed.** Boot `56ba232e` panicked at 14:16:45 (`Kernel panic - not syncing: hung_task: blocked tasks`). The capture boot `40396d10` lived 23 s, wrote `/var/crash/20261129-141702/vmcore-dmesg.txt` (the crashed kernel's panic line and call trace, world-readable) at uptime 16.6 s, archived 15 EFI pstore records under `/var/lib/systemd/pstore/1795958206/001/`, and the box was back at 14:17:49. Two things that cut showed: the capture boot is a FULL boot of the booting generation (it had started postgresql, pocket-id, immich, the paperless migration bootstrap and monitor365 from generation `26.11.20261121.2786a2a` before the reboot; decision row in `docs/todo/stability.md`), and `scripts/crash-triage.sh` proposed family `C combined` for a cut whose dump says otherwise: read the dump first.
+
 ## Rules
 
 - `kexec_crash_loaded = 1` proves that the image is loaded and nothing else. It read 1 through four cuts that captured nothing.
