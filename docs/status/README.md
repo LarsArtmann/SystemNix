@@ -1,3 +1,22 @@
+## Live pool addendum (2026-11-29 02:4x)
+
+New live report: `2026-11-29_02-13_window-closeout-seven-task-window-20261123-29.md`
+— full-pass closeout of the seven-task window 2026-11-23 → 29 (one review-fix,
+five 5-item batches, one incident regression = 27 dispatched items; dedup ran
+CLEAN: the 2026-11-23 17-32 closeout ends at 16:50, before this window's first
+completion at 18:09). Headlines: 23 items landed and verified at HEAD, one is
+mechanics behind an owner decision, three are owner-blocked by design. The
+window's "Polkit Agent Slot" check is live since gen-1034 and green by
+construction (a root system unit asking `systemctl --user`), found while the
+DMS shell had been down since 2026-11-28 16:26:34 (start-limit after 30 failed
+starts) with the agent name unowned: 2 new rows. Regression task 000001a21b854
+re-proven (43 h, two 30-minute-wall deaths, one dead-letter). Ticks: the
+unanchored-system row + two library twins the window left open (4 flips via
+`scripts/tick-todo-rows.sh`); 3 new rows + 1 `[watch]` library row; 8 CHANGELOG
+entries; README/FEATURES Gatus count 298/323/133 → 327 and port 9110 → 9410
+corrected; `2026-11-24_07-51_task-000001a20c17-redispatch-verify-8099-poller.md`
+archived. Band drift fresh: 0 reprioritized facts (journal holds none).
+
 ## Live pool addendum (2026-11-23 20-1x)
 
 New live report: `2026-11-23_17-32_window-closeout-five-task-window-20261122-23.md`
