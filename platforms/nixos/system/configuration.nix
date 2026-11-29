@@ -1507,12 +1507,15 @@ in
       # DISABLED: route-health-monitor evicts the eno1 default route on transient
       # ISP probe failures (2s timeout to 1.1.1.1), pinning traffic to WiFi-only.
       # Also ECMP would split packets over the metered phone hotspot.
-      # Use services.wifi-failover instead: carrier-based standby failover (no
-      # probes, no ECMP) — deletes the pinned eno1 default route on carrier loss
-      # so the NM WiFi route (metric 100) takes over, restores it when the cable
-      # returns. Without it, pulling the cable blackholes ALL traffic: kernel
-      # routes are NOT removed on carrier loss, so the metric-0 static default
-      # outranks the connected wlan0 route forever.
+      # Use services.wifi-failover instead: standby failover, one default route
+      # at a time (no ECMP). Cable carrier trigger: deletes the pinned eno1
+      # default route on carrier loss so the NM WiFi route (metric 100) takes
+      # over, restores it when the cable returns (without it, pulling the cable
+      # blackholes ALL traffic: kernel routes are NOT removed on carrier loss,
+      # so the metric-0 static default outranks the connected wlan0 route
+      # forever). Uplink reachability trigger (2026-11-29): 30 s of silence
+      # from two targets through eno1 AND a verified fallback demote the pinned
+      # route; a 2 s blip never does. Runbook: docs/services/wifi-failover.md.
       dual-wan.enable = false;
 
       wifi-failover.enable = true;

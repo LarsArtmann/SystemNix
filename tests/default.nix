@@ -116,6 +116,9 @@ in
   llama-chat-accelerator = import ./test-llama-chat-accelerator.nix { inherit pkgs inputs system; };
   mail-relay = makeTest (import ./test-mail-relay.nix { inherit pkgs; });
   wifi-failover = makeTest (import ./test-wifi-failover.nix { inherit inputs; });
+  # Pure-eval pin for the delegation layer (gateway feed, reachability
+  # trigger, 5 GiB cadence, desktop hook argv) on both sides of the lock float.
+  wifi-failover-delegation = import ./test-wifi-failover-delegation.nix { inherit pkgs inputs; };
   miniflux = makeTest (import ./test-miniflux.nix { inherit pkgs; });
   architecture-catalog = makeTest (import ./test-architecture-catalog.nix { inherit pkgs; });
   hot-db = makeTest (import ./test-hot-db.nix { inherit pkgs; });
