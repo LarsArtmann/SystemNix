@@ -142,18 +142,16 @@
             ssh_dir="${cfg.stateDir}/.ssh"
             [ -d "$ssh_dir" ] || return 0
             find "$ssh_dir" -xdev -type f -exec chmod u=rwX,g=,o= {} + 2>/dev/null || true
-            # 2026-11-24 instrumentation: the VM test observed the dir left
-            # at 770 after this converge (setgid stripped but group-write
-            # kept) — capture WHY the 0700 chmod underconverges instead of
-            # swallowing its stderr.
+            # Strip the dir setgid FIRST (2026-11-29, VM-proven): chmod 0700
+            # on a STILL-SETGID dir fails EPERM in this sandbox even with
+            # CAP_FSETID, and the then-following g-s left the dir at 770
+            # (group-writable — the exact OpenSSH-breaking mode this
+            # converge exists to prevent). setgid off, the numeric chmod
+            # converges cleanly.
+            chmod g-s "$ssh_dir" 2>/dev/null || true
             if ! ssh_chmod_err=$(chmod 0700 "$ssh_dir" 2>&1); then
               echo "hermes-perms: chmod 0700 on $ssh_dir failed: $ssh_chmod_err (mode now $(stat -c '%a' "$ssh_dir"))"
-              echo "probe g-s: $(chmod g-s "$ssh_dir" 2>&1 || true) mode=$(stat -c '%a' "$ssh_dir")"
-              echo "probe 2770: $(chmod 2770 "$ssh_dir" 2>&1 || true)"
-              echo "probe 0700-after-g-s: $(chmod 0700 "$ssh_dir" 2>&1 || true) mode=$(stat -c '%a' "$ssh_dir")"
-              echo "probe caps: $(grep '^CapEff\|^CapBnd' /proc/self/status | tr '\n' ' ')"
             fi
-            chmod g-s "$ssh_dir" 2>/dev/null || true
             ssh_mode=$(stat -c '%a' "$ssh_dir" 2>/dev/null)
             if [ "$ssh_mode" != "700" ]; then
               echo "hermes-perms: .ssh underconverged: mode=$ssh_mode owner=$(stat -c '%U:%G' "$ssh_dir")"
@@ -968,14 +966,15 @@
               # owned by others (CAP_FOWNER), traversal of the 2770 state
               # dirs (CAP_DAC_OVERRIDE) — same capability needs as the old
               # root-prefixed ExecStartPre (+fixPermissionsScript).
-              # CAP_FSETID (added 2026-11-29): kernel 7.x DENIES chmod that
-              # clears a directory's setgid bit when the caller is outside
-              # the file's group without CAP_FSETID — VM-proven live:
-              # converge_ssh's `chmod 0700` on the seeded 2770 .ssh died
-              # "Operation not permitted", then `chmod g-s` stripped the
-              # setgid and left the dir 770 (group-writable — the exact
-              # OpenSSH-breaking mode the converge exists to prevent).
+              # CAP_FSETID: chown/chgrp recovery on foreign-gid entries.
               CapabilityBoundingSet = "CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_FSETID";
+              # This unit's JOB is setting the setgid bit back on every
+              # drifted state dir (chmod 2770 walk) — harden{}'s default
+              # RestrictSUIDSGID=true seccomp-filtered exactly that call
+              # into a silent EPERM no-op (VM-proven 2026-11-29: probe
+              # `chmod 2770` died "Operation not permitted" under the
+              # filter), so every drift became a permanent heal-path loop.
+              RestrictSUIDSGID = lib.mkForce false;
               ProtectHome = false;
               ReadWritePaths = [ cfg.stateDir ];
             })
