@@ -559,6 +559,15 @@ run_case scrub exit-widened scrub-exit-contract fail 'SuccessExitStatus != \[ 1 
 run_case scrub catchup-restored scrub-exit-contract fail 'Persistent must be false' \
   'sed:platforms/nixos/system/snapshots.nix:s|Persistent = lib.mkForce false;|Persistent = lib.mkForce true;|'
 
+# ── snapshots timer contract: the 2026-11-29 shallow-merge regression (freeze #67) ──
+# Assertion class: both fire in the evo-x2 toplevel eval itself, so no deploy can
+# carry a dropped timer or a catch-up scrub timer. The flake-check contract
+# above was already red when the 2026-11-29 13:45 deploy went through.
+eval_case scrub declared-timer-dropped fail 'timers this module declares are missing from the evaluated' \
+  'sed:platforms/nixos/system/snapshots.nix:s|timers.root-prune-guard = {|timers.root-prune-guard-disabled = {|'
+eval_case scrub scrub-persistent-restored fail 'the scrub timer must stay Persistent=false' \
+  'sed:platforms/nixos/system/snapshots.nix:s|Persistent = lib.mkForce false;|Persistent = lib.mkForce true;|'
+
 # ── bridge-exit-contract: the 2026-10-07 deploy-exit-4 fix must resist drift ──
 # Eval-guard class (scrub-exit-contract shape): the guard fires as a throwIfNot
 # eval error, so the FAIL marker IS the guard's own message. fastflowlm@ is

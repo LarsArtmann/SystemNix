@@ -55,6 +55,7 @@
             "btrfs-scrub@-.service"
             "btrfs-scrub@data.service"
             "btrfs-scrub@mnt-pool.service"
+            "btrfs-scrub@mnt-hot.service"
             "fastflowlm.socket"
             "fastflowlm.service"
             "llama-chat.service"

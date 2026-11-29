@@ -307,17 +307,35 @@ let
       pkgs.coreutils
       pkgs.gawk
       pkgs.systemd
+      pkgs.util-linux
     ];
     text = ''
       set -euo pipefail
       mnt="''${1:?usage: btrfs-scrub-guard <mountpoint>}"
       defer_log="${scrubDeferLog}"
+      lock="/run/lock/btrfs-scrub.lock"
+      lock_wait="''${SCRUB_LOCK_WAIT:-43200}"
       defer() {
         echo "btrfs-scrub: deferring scrub of $mnt — $1"
         mkdir -p "$(dirname "$defer_log")"
         echo "$(date +%s) $mnt" >> "$defer_log"
         exit 0
       }
+
+      # One scrub at a time (2026-11-29, freeze #67). The instances share one
+      # weekly slot and After= orders only their start jobs, so four
+      # full-filesystem readers began in the same second and the kernel
+      # hung-task panic took the box. Wait here for the running scrub: the
+      # lock rides on fd 9 into the btrfs waiter below and is released when
+      # that exits. The guards run AFTER the wait so a queued scrub is
+      # re-checked at its real start, not at its timer fire. Exit 2 (never a
+      # tolerated exit) when the lock cannot be opened: a silent skip would
+      # read as a scrub that ran.
+      true>>"$lock" 2>/dev/null || exit 2
+      exec 9>"$lock"
+      if ! flock -w "$lock_wait" 9; then
+        defer "another scrub still holds $lock after ''${lock_wait}s"
+      fi
 
       # Guard 0 (same doctrine as btrfs-balance-*): never scrub under IO or
       # zram pressure — a manual balance at 99% IO PSI froze the machine
@@ -1241,13 +1259,15 @@ in
       "btrfs-scrub@".serviceConfig.ReadWritePaths = [ "/var/lib/btrfs-health" ];
 
       # ── freeze-7 remaining half: no boot catch-up, no stampede ────────────
-      # All three instances share ONE weekly calendar slot; without ordering,
-      # systemd starts them as one transaction of three concurrent
-      # full-device readers (the 2026-08-31 16:34 freeze stacking class).
-      # Serial chain: root first (root fs integrity outranks data), then
-      # /data, then the pool. After= alone orders only when both units are
-      # live in the same transaction — an already-finished or guard-deferred
-      # predecessor satisfies it instantly, so a lone scrub never waits.
+      # All instances share ONE weekly calendar slot; without ordering,
+      # systemd starts them as one transaction of concurrent full-device
+      # readers (the 2026-08-31 16:34 freeze stacking class).
+      # Start order: root first (root fs integrity outranks data), then
+      # /data, then the pool, then /mnt/hot. After= orders only the START
+      # jobs: the template is Type=simple, so a predecessor satisfies it the
+      # moment it forks, and on 2026-11-29 13:45:54 every instance began in
+      # the same second (freeze #67). What keeps the RUNS apart is the lock
+      # the guard script takes before its checks.
       # overrideStrategy = asDropin renders these as instance-level drop-ins;
       # a full instance unit file would SHADOW the template (no ExecStart).
       "btrfs-scrub@data" = {
@@ -1257,6 +1277,10 @@ in
       "btrfs-scrub@mnt\\x2dpool" = {
         overrideStrategy = "asDropin";
         after = [ "btrfs-scrub@data.service" ];
+      };
+      "btrfs-scrub@mnt\\x2dhot" = {
+        overrideStrategy = "asDropin";
+        after = [ "btrfs-scrub@mnt\\x2dpool.service" ];
       };
 
       # ── btrbk clean + prune: garbled-receive GC + retention prune ──────────
@@ -1827,11 +1851,19 @@ in
         Persistent = true;
       };
     };
-  }
-  // {
-    # The btrbk catch-up timers (btrbkCatchupLegs).
-    timers = builtins.listToAttrs (map btrbkCatchupTimer btrbkArmedCatchupLegs);
   };
+
+  # The btrbk catch-up timers (btrbkCatchupLegs) arrive through imports so the
+  # module system merges them into the systemd.timers set above. They used to
+  # be appended as `systemd = { ... } // { timers = ...; }`, and a plain //
+  # REPLACES the whole left-hand timers set: on 2026-11-29 that dropped eight
+  # timers (root-prune-guard, btrbk-pool-clean, the scrub Persistent=false
+  # pin, ...), the deploy restarted the scrub timers, the catch-up scrubs
+  # stacked and the box panicked (freeze #67). The assertion at the end of
+  # this file pins the set.
+  imports = [
+    { systemd.timers = builtins.listToAttrs (map btrbkCatchupTimer btrbkArmedCatchupLegs); }
+  ];
 
   # Integration-registry entry (2026-10-28): backup-freshness check for the
   # projects subvol btrbk leg. Layer none (no vHost — not a web service).
@@ -1943,5 +1975,47 @@ in
           projects: 13 days stale on 2026-11-29).
         '';
       }
-    ) btrbkArmedCatchupLegs);
+    ) btrbkArmedCatchupLegs)
+    ++ [
+      (
+        let
+          # Every timer the systemd block above declares by hand. A timer added
+          # there must be listed here too: this list is the proof that the
+          # merge kept it.
+          declaredTimers = [
+            "btrfs-scrub@"
+            "rust-cache-projects-links"
+            "btrfs-verify-snapshots"
+            "btrfs-verify-pool-backups"
+            "pool-metrics"
+            "projects-subvol-backup-metrics"
+            "btrbk-pool-clean"
+            "root-prune-guard"
+          ];
+          missingTimers = lib.filter (name: !(config.systemd.timers ? ${name})) declaredTimers;
+        in
+        {
+          assertion = missingTimers == [ ];
+          message = ''
+            snapshots.nix: timers this module declares are missing from the evaluated
+            systemd.timers: ${lib.concatStringsSep ", " missingTimers}. On 2026-11-29 a
+            shallow merge at the end of the systemd block dropped
+            root-prune-guard, btrbk-pool-clean and the scrub timer's
+            Persistent=false pin in one deploy, and the catch-up scrubs that
+            unleashed panicked the box (freeze #67). Never merge the generated
+            catch-up timers into the set with //.
+          '';
+        }
+      )
+      {
+        assertion = config.systemd.timers."btrfs-scrub@".timerConfig.Persistent == false;
+        message = ''
+          snapshots.nix: the scrub timer must stay Persistent=false. A Persistent timer
+          that gets restarted catches up at once, and a deploy restarts it whenever
+          its unit changes: on 2026-11-29 13:45:54 that started four scrubs in one
+          second and the box panicked at 14:16:52 (freeze #67). A missed weekly
+          window waits for the next one; the staleness stays Gatus-visible.
+        '';
+      }
+    ];
 }

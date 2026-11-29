@@ -1,69 +1,56 @@
-# dnsblockd Tracking-Dial Decision Memo (owner: Lars)
+# dnsblockd Tracking Dial — decision record (owner: Lars)
 
-**Status:** OPEN — prepared by the max-adoption plan (M09), never to be flipped by an agent.
-**The dial:** `tracking_mode` in the wrapper render block (`modules/nixos/services/dns-blocker.nix`, beside `temp_allowlist_path`).
+**Status:** DECIDED 2026-11-29 — owner: "I want dnsblockd in full tracking enabled mode" → evo-x2 runs `FULL`.
+**The dial:** `services.dns-blocker.trackingMode` — enum option in `modules/nixos/services/dns-blocker.nix` (module default `METADATA_ONLY`), set per host in `platforms/nixos/system/dns-blocker-config.nix`. Until 2026-11-29 it was a hardcoded `METADATA_ONLY` literal in the render block.
+**Guard:** `tests/test-dns-blocker-render.nix` (check `dns-blocker-render`) pins the rendered rung on both hosts, the enum rejections (`NO_TRACK`, unknown rungs), the anti-phantom variant and the decrypt rung warning.
 
-## The decision in one line
+## Decision history
 
-Stay on `METADATA_ONLY` (current) or move to `METADATA_AND_DNS` so the dashboard's
-domain analytics light up. This is a privacy stance, not a technical one — both modes
-are fully functional at the deployed binary.
+| Date          | evo-x2 rung     | Why                                                                                                                      |
+| ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| to 2026-11-28 | `METADATA_ONLY` | wrapper pin since the 2026-09-30 max-adoption wave (M09): a privacy stance that kept every per-domain dashboard surface dark |
+| 2026-11-29    | `FULL`          | owner decision, taken from the client-page notice "Domains are not recorded in this tracking mode"                        |
 
-## What each mode stores (source: `internal/tracking/mode.go`, v0.9.3)
+rpi3-dns keeps the module default: the failover peer was not part of the decision (an SD-card host with its own write budget — raise it only on its own owner decision).
+
+## What each mode stores (source: `internal/tracking/mode.go`, lock rev `1bdb26e9`)
 
 | Mode                           | Metadata (method, path, IP, user agent) | DNS domain + category | HTTP headers | Payloads |
 | ------------------------------ | --------------------------------------- | --------------------- | ------------ | -------- |
-| `METADATA_ONLY` (current)      | ✅                                      | ❌                    | ❌           | ❌       |
-| `METADATA_AND_DNS` (proposed)  | ✅                                      | ✅                    | ❌           | ❌       |
+| `METRICS_ONLY`                 | ❌                                      | ❌                    | ❌           | ❌       |
+| `METADATA_ONLY` (to 2026-11-28) | ✅                                      | ❌                    | ❌           | ❌       |
+| `METADATA_AND_DNS`             | ✅                                      | ✅                    | ❌           | ❌       |
 | `METADATA_AND_DNS_AND_HEADERS` | ✅                                      | ✅                    | ✅           | ❌       |
-| `FULL`                         | ✅                                      | ✅                    | ✅           | ✅       |
+| `FULL` (since 2026-11-29)      | ✅                                      | ✅                    | ✅           | ✅       |
 
-Both rows above the proposal exist but are **not on the table** — they add header/
-payload capture with no dashboard feature we use today requiring them.
+Each rung adds to the one above it; `BLOCKS_ONLY` (blocked events only) sits beside the ladder. `NO_TRACK` is not selectable in this wrapper: the journal WAL is pinned on and upstream rejects that pair at startup (`journal_needs_tracking`).
 
-## What METADATA_AND_DNS unlocks (currently data-starved)
+## Where the rung is actually enforced
 
-- **Top Domains** — the dashboard's headline table; needs the domain on each track row
-- **Query Log** — per-domain drill-down
-- **Likely-Broken Sites** — false-positive detection: which blocked domains do
-  household devices keep retrying (the bulk-allow workflow's input)
-- **Day maps / domain analytics** — per-day domain breakdown
-- **Device × domain attribution** — with the device registry now declared, "which
-  device queried what" becomes answerable (rows carry device id + domain)
+- **DNS rows are NOT gated.** `internal/server/dns_observer.go` (`dispatchTrackCommand`) sets `cmd.Domain` on every query and `internal/tracking/service.go` (`toCreateRequestTrackParams`) persists it; `IncludesDNS()` is consulted only by the HTTP middleware (`populateDNSInfo`) and by the dashboard read APIs. **Live 2026-11-29, read-only on `tracking.db`** (`mode=ro`): of the newest 200,000 rows, all written at the persisted rung `2` = `METADATA_ONLY`, all 130,669 DNS rows carry a domain and none of the 69,331 HTTP rows do. The notice "stores no domain names" was therefore never true for DNS rows, and `METADATA_ONLY` → `METADATA_AND_DNS` changes what the dashboard shows, not what lands on disk. Upstream fix: `docs/todo/upstream.md` → "dnsblockd: gate DNS-row domains on the tracking rung, or correct the client-page notice".
+- **HTTP rows are gated** — the block page, the temp-allow proxy, decrypted overlay flows, and the dashboard and stats listener's own traffic. `METADATA_AND_DNS_AND_HEADERS` adds request headers with auth, cookie, CSRF and client-IP values replaced by `[REDACTED]` (`internal/validation/headers.go`); `FULL` adds request and response bodies, each truncated at `max_payload_bytes` (upstream default 1 MiB — the wrapper renders no cap).
 
-## What it does NOT store
+## Cost of `FULL` on this host
 
-- No HTTP headers, no request/response payloads (two full rungs below `FULL`)
-- Domain names land ONLY in the local SQLite (`/var/lib/dnsblockd/tracking.db`),
-  root-readable, never exported (OTel spans carry no domain payload today)
-- The `BLOCKS_ONLY` alternative (blocked events only) was considered and rejected:
-  it starves Top Domains of allowed-domain data — the most valuable rows
+HTTP row profile of the same 200,000-row window (15.3 h, 2026-11-29 01:31 → 16:52), bodies from `response_size_bytes`:
 
-## Cost
+| Path             | Rows  | Avg body | Payload per day |
+| ---------------- | ----- | -------- | --------------- |
+| `/readyz`        | 58,641 | 450 B   | ~40 MB          |
+| `/metrics`       | 3,168 | 37 KB    | ~190 MB         |
+| `/dashboard`     | 1,817 | 87 KB    | ~250 MB         |
+| `/health`        | 1,798 | 9 KB     | ~25 MB          |
+| everything else  | 3,907 | —        | ~20 MB          |
 
-- Disk: one domain string per track row. Retention bounds everything (defaults,
-  hourly cleanup): **tracks 30d, aggregated metrics 90d, block-rate trend 365d**
-- The tracking.db hot-tier migration (docs/todo/storage.md) already accounts for growth
+About 0.5 GB of bodies per day, dominated by the dashboard's own page and by Prometheus scrape bodies. Projection, not a measurement: the journal sidecar mirrors every committed batch, so budget ~1 GB/day raw and ~30 GB at 30-day steady state across both DBs, before zstd (the subvol is `compress=zstd:3`; 332 GB free on 2026-11-29). Re-measure with `df -h /var/lib/dnsblockd` a day after the deploy.
 
-## Prepared flip (NOT applied — the owner applies or sanctions it)
+## Verify after the deploy that carries it
 
-```nix
-# modules/nixos/services/dns-blocker.nix, render block:
--  tracking_mode = "METADATA_ONLY";
-+  tracking_mode = "METADATA_AND_DNS";
-```
+1. The running config carries the rung: `rg -o '"tracking_mode":"[A-Z_]+"' "$(tr -d '\0' < /proc/"$(pgrep -x dnsblockd)"/cmdline | sed 's/.* -c //')"` prints `"tracking_mode":"FULL"`.
+2. DNS answers again after the restart (the restart pays the known `server_init` cost — gate section in `dnsblockd.md`).
+3. New rows land at the persisted rung `5`: `sqlite3 'file:/var/lib/dnsblockd/tracking.db?mode=ro' "select tracking_mode, http_method = 'DNS', domain != '', count(*) from request_tracks where rowid > (select max(rowid) from request_tracks) - 2000 group by 1, 2, 3"` → a `5|1|1|…` row (DNS) and a `5|0|1|…` row (HTTP).
+4. The client page shows per-domain history instead of the "Domains are not recorded" notice.
 
-**Two coupled edits required with the flip:**
+## Dialling back
 
-1. `tests/test-dns-blocker-render.nix` asserts `tracking_mode == "METADATA_ONLY"`
-   as an owner-gate regression guard — the flip must update that assertion in the
-   same commit (the assertion is the guard, not an obstacle).
-2. Verify after deploy: dashboard Top Domains populates within minutes;
-   `GET /health` stays green; `tracking.db` growth stays within retention cleanup.
-
-## Recommendation (agent's, non-binding)
-
-Flip it. The marginal privacy cost is domain names in a local, root-only,
-30-day-bounded SQLite on a single-user household server — and the entire
-household-intelligence layer the v0.9.x line was built around is dark without it.
-Revisit if the server ever gains untrusted LAN residents.
+One owner decision, three coupled edits in one change: `trackingMode` in `platforms/nixos/system/dns-blocker-config.nix`, the eval-level `FULL` leg and the YAML assert in `tests/test-dns-blocker-render.nix`. `METADATA_AND_DNS` keeps every per-domain surface lit and drops headers and bodies.

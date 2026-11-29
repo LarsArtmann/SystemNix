@@ -1903,6 +1903,10 @@ _: {
             "btrfs-scrub@-.service"
             "btrfs-scrub@data.service"
             "btrfs-scrub@mnt-pool.service"
+            # The /mnt/hot instance joined autoScrub on 2026-10-28 and was
+            # never listed: on 2026-11-29 it was the scrub this list could
+            # not name.
+            "btrfs-scrub@mnt-hot.service"
             # Per-boot RECOVERY READERS (freeze-6 rule (b), 2026-09-18 —
             # landed 2026-10-13 after the freeze-28 report re-verified the
             # rule had sat unlanded for six weeks): both units re-fire into
