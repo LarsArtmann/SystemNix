@@ -1798,11 +1798,11 @@
         "vision-review-agent-src": "vision-review-agent-src"
       },
       "locked": {
-        "lastModified": 1795894240,
-        "narHash": "sha256-gP4xqRKCfPOEHq5ZaMWHCqhcNCU0GH8KkDwP7jD8oY8=",
+        "lastModified": 1795981683,
+        "narHash": "sha256-6wkFlnyJmPj2MysjYFiJ0B2q5t9h6DCFGiFEdz++TTI=",
         "ref": "refs/heads/master",
-        "rev": "8364dd79ccc8119b8de10fd09aa71f2b51e42359",
-        "revCount": 2008,
+        "rev": "af0395af06195fd9c8a00999f7d194778368f0b2",
+        "revCount": 2009,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/file-and-image-renamer"
       },
