@@ -107,6 +107,9 @@ in
             mkfs.btrfs -f -L tlc /dev/vdb
           fi
           udevadm settle
+          # /mnt is a tmpfiles-created dir and tmpfiles runs after
+          # local-fs.target (which this unit precedes): create it here.
+          mkdir -p /mnt
           mount /dev/disk/by-label/tlc /mnt
           mkdir -p /mnt/users/lars/cache
           btrfs subvolume create /mnt/users/lars/cache/nix
