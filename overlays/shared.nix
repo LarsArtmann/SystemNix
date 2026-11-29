@@ -8,6 +8,16 @@
     buildGo125Module = prev.buildGo126Module;
     go_1_25 = prev.go_1_26;
 
+    # TEMPORARY compat shim (2026-11-29): nixpkgs 78cc855 makes
+    # hardware.sane require passthru.saneBackendNames on every extra
+    # backend, but its own brscan5 module still ships the package without
+    # it, so hardware.sane.brscan5.enable failed every toplevel eval after
+    # lock wave 642188bca. Same store path, one added attribute. Drop when
+    # nixpkgs ships the passthru on brscan5.
+    brscan5 = prev.brscan5 // {
+      saneBackendNames = [ "brother5" ];
+    };
+
     pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
       (_final: prev: {
         catppuccin = prev.catppuccin.overridePythonAttrs (_old: {

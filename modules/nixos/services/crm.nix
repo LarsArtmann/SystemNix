@@ -95,35 +95,67 @@
       # ledger's size; exit 0 PASS (or SKIP while the unit is not
       # running), 2 ALARM, 1 operational failure.
       crmMemoryBudgetCheck = pkgs.writeText "crm-memory-budget-check.py" ''
+        import json
         import os
         import sys
+        import time
 
-        MIB = 1024 * 1024
-        # Measured 2026-11-29 (deployed binary, cold reflink copy of the
-        # ledger, 6G budget): boot plus the first minute peak at 3.2G for
-        # a 1.54G ledger, so 2.5x leaves ~20% headroom.
+        MIB = 1024.0 * 1024
+        # Measured 2026-11-29 (deployed binary, cold reflink copy of the ledger,
+        # 6G cap): boot plus the first minute peak at 3.2G for a 1.54G ledger, so
+        # 2.5x leaves ~20% headroom.
         PEAK_PER_LEDGER = 2.5
-        # A healthy run reads 0 for both. The 1 GiB run accumulated 36.5M
-        # reads + 36.1M writes of 4 KB in 35 min.
+        # A healthy run reads 0 for both. The 1 GiB run accumulated 36.5M reads +
+        # 36.1M writes of 4 KB in 35 min.
         HIGH_EVENTS_ALARM = 100
         SWAP_PAGES_ALARM = 10000
+        # Storage traffic per second averaged over the window since the previous
+        # run: a healthy cold start moves ~1.4G (2.4 MB/s across a 10 min window),
+        # the 1 GiB run moved 288G in 35 min (about 140 MB/s).
+        IO_RATE_ALARM_MB = 20
+        MIN_WINDOW_SECONDS = 60
+
+
+        def read_text(path):
+            with open(path) as handle:
+                return handle.read()
 
 
         def read_bytes_or_none(path):
-            with open(path) as handle:
-                text = handle.read().split()[0]
+            text = read_text(path).split()[0]
             if text == "max":
                 return None
             return int(text)
 
 
         def memory_stat(cgroup, name):
-            with open(os.path.join(cgroup, "memory.stat")) as handle:
-                for line in handle:
-                    key, _, value = line.partition(" ")
-                    if key == name:
-                        return int(value)
+            for line in read_text(os.path.join(cgroup, "memory.stat")).splitlines():
+                key, _, value = line.partition(" ")
+                if key == name:
+                    return int(value)
             return 0
+
+
+        def io_devices(cgroup):
+            devices = []
+            for line in read_text(os.path.join(cgroup, "io.stat")).splitlines():
+                device = line.split()[0] if line.split() else ""
+                if device and not device.startswith("#") and device not in devices:
+                    devices.append(device)
+            return devices
+
+
+        def storage_bytes(cgroup, device):
+            total = 0
+            for line in read_text(os.path.join(cgroup, "io.stat")).splitlines():
+                fields = line.split()
+                if not fields or fields[0] != device:
+                    continue
+                for field in fields[1:]:
+                    key, _, value = field.partition("=")
+                    if key in ("rbytes", "wbytes"):
+                        total += int(value)
+            return total
 
 
         def gib(value):
@@ -137,7 +169,42 @@
             sys.exit(2)
 
 
-        def main(ledger, cgroup):
+        def window_rate(state_path, cgroup):
+            """Average storage MB/s since the previous run, or None without a baseline."""
+            now = time.time()
+            try:
+                zram = read_text("/sys/block/zram0/dev").strip()
+            except OSError:
+                zram = None
+            current = sum(storage_bytes(cgroup, device) for device in io_devices(cgroup))
+            swap_io = storage_bytes(cgroup, zram) if zram else 0
+
+            previous = None
+            if os.path.exists(state_path):
+                try:
+                    with open(state_path) as handle:
+                        previous = json.load(handle)
+                except (OSError, ValueError):
+                    previous = None
+
+            os.makedirs(os.path.dirname(state_path), exist_ok=True)
+            temporary = state_path + ".new"
+            with open(temporary, "w") as handle:
+                handle.write(json.dumps({"ts": now, "bytes": current}))
+            os.replace(temporary, state_path)
+
+            if not isinstance(previous, dict) or "ts" not in previous or "bytes" not in previous:
+                return current, swap_io, None
+
+            elapsed = now - float(previous["ts"])
+            moved = current - int(previous["bytes"])
+            if elapsed < MIN_WINDOW_SECONDS or moved < 0:
+                return current, swap_io, None
+
+            return current, swap_io, moved / MIB / elapsed
+
+
+        def main(ledger, cgroup, state_path):
             if not os.path.isdir(cgroup):
                 print("PASS memory budget: crm-server is not running, nothing to size (crm-liveness owns the outage)")
                 return 0
@@ -150,13 +217,14 @@
             anon = memory_stat(cgroup, "anon")
             file_cache = memory_stat(cgroup, "file")
             swap_pages = memory_stat(cgroup, "pswpin") + memory_stat(cgroup, "pswpout")
-            with open(os.path.join(cgroup, "memory.events")) as handle:
-                events = dict(line.split() for line in handle)
+            events = dict(line.split() for line in read_text(os.path.join(cgroup, "memory.events")).splitlines())
             high_events = int(events.get("high", 0))
+            storage, swap_io, rate = window_rate(state_path, cgroup)
 
+            rate_text = "no baseline yet (first run after a start)" if rate is None else "%.1f MB/s" % rate
             state = (
                 "ledger %s, budget %s, need %s (%.1fx ledger), anon %s, file cache %s, "
-                "memory.high events %d, swap pages %d"
+                "memory.high events %d, swap pages %d, storage %s (%s through zram), window rate %s"
                 % (
                     gib(ledger_bytes),
                     gib(budget) if budget is not None else "unlimited",
@@ -166,6 +234,9 @@
                     gib(file_cache),
                     high_events,
                     swap_pages,
+                    gib(storage),
+                    gib(swap_io),
+                    rate_text,
                 )
             )
 
@@ -194,6 +265,13 @@
                     raise_budget,
                 )
 
+            if rate is not None and rate >= IO_RATE_ALARM_MB:
+                alarm(
+                    "storage traffic is %s over the last window (alarm at %d MB/s): the journal is being "
+                    "re-read or swapped instead of served from the page cache (%s)" % (rate_text, IO_RATE_ALARM_MB, state),
+                    raise_budget,
+                )
+
             if high_events > 0:
                 print("WARN   %d memory.high events since start (alarm at %d)" % (high_events, HIGH_EVENTS_ALARM))
 
@@ -204,8 +282,8 @@
             return 0
 
 
-        if len(sys.argv) != 2:
-            print("usage: crm-memory-budget-check.py <ledger.db>")
+        if len(sys.argv) != 3:
+            print("usage: crm-memory-budget-check.py <ledger.db> <state-file>")
             sys.exit(1)
 
         try:
@@ -213,6 +291,7 @@
                 main(
                     sys.argv[1],
                     "/sys/fs/cgroup/system.slice/crm-server.service",
+                    sys.argv[2],
                 )
             )
         except OSError as error:
@@ -589,7 +668,9 @@
           # swap ping-pong, root disk pinned) while every journal-reading
           # alarm stayed on its own question. This one reads the unit's
           # cgroup: ledger size against memory.high, the memory.high
-          # event counter and the cgroup's swap traffic.
+          # event counter, the cgroup's swap pages and its storage
+          # traffic per window (state file under ~/.local/state/crm/, the
+          # journal-growth alarm's directory).
           crm-alarm-memory-budget = {
             description = "Kith CRM memory-budget alarm (ledger must fit the unit's budget; no throttling, no swap ping-pong)";
             inherit onFailure;
@@ -599,7 +680,7 @@
                 User = user;
                 Group = group;
                 ExecStart = [
-                  "${pkgs.python3}/bin/python3 ${crmMemoryBudgetCheck} ${stateDir}/ledger.db"
+                  "${pkgs.python3}/bin/python3 ${crmMemoryBudgetCheck} ${stateDir}/ledger.db /home/${user}/.local/state/crm/memory-budget.state"
                 ];
               }
               (serviceOneshotDefaults { })
