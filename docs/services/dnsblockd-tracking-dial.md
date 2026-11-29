@@ -1,6 +1,7 @@
 # dnsblockd Tracking Dial — decision record (owner: Lars)
 
 **Status:** DECIDED 2026-11-29 — owner: "I want dnsblockd in full tracking enabled mode" → evo-x2 runs `FULL`.
+**Live state (2026-11-29):** in tree (`1d55d8fe`), NOT LIVE — gen-1035 still runs `METADATA_ONLY`. The deploy that would carry it is blocked by the dnsblockd build break at lock rev `1bdb26e` (`docs/todo/upstream.md` → "drop the explicit `github.com/a-h/templ` import").
 **The dial:** `services.dns-blocker.trackingMode` — enum option in `modules/nixos/services/dns-blocker.nix` (module default `METADATA_ONLY`), set per host in `platforms/nixos/system/dns-blocker-config.nix`. Until 2026-11-29 it was a hardcoded `METADATA_ONLY` literal in the render block.
 **Guard:** `tests/test-dns-blocker-render.nix` (check `dns-blocker-render`) pins the rendered rung on both hosts, the enum rejections (`NO_TRACK`, unknown rungs), the anti-phantom variant and the decrypt rung warning.
 
