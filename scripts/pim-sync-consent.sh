@@ -230,7 +230,7 @@ open_url() {
 }
 
 consent() {
-  local name=$1 grant=$2 calendar=() token key email url log pid waited rc
+  local name=$1 grant=$2 calendar=() token key email url hint log pid waited rc
   if [ "$grant" = calendar ]; then
     calendar=(--calendar)
     token="$name-calendar.json"
@@ -258,6 +258,16 @@ consent() {
     sed -n '1,40p' "$log" >&2
     die "pim-sync auth printed no consent URL for $name ($grant)"
   fi
+
+  # Google opens the consent page on the account the browser used last. On
+  # 2026-11-29 that granted three of the four tokens to the other account
+  # while every line here named the right one. login_hint pins the page to
+  # the intended account; the state check on the redirect is unaffected.
+  hint=$(printf '%s' "$email" | jq -sRr @uri)
+  case $url in
+    *\?*) url="$url&login_hint=$hint" ;;
+    *) url="$url?login_hint=$hint" ;;
+  esac
 
   printf 'pim-sync-consent: %s (%s grant): consent as %s\n' "$name" "$grant" "$email"
   printf '%s\n' "$url" > "$work/url.txt"
