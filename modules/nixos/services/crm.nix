@@ -89,6 +89,136 @@
         vendorHash = "sha256-QwestxHhJbeLN/89YC8ZbMaS/WTQSTncdpE/3K5J4Qk=";
       };
       twentyEnabled = config.services.twenty.enable or false;
+      # crm-alarm-memory-budget body: the ledger must fit the unit's
+      # cgroup budget, because the journal's page cache is charged to
+      # crm-server itself. Reads only the unit's cgroup files and the
+      # ledger's size; exit 0 PASS (or SKIP while the unit is not
+      # running), 2 ALARM, 1 operational failure.
+      crmMemoryBudgetCheck = pkgs.writeText "crm-memory-budget-check.py" ''
+        import os
+        import sys
+
+        MIB = 1024 * 1024
+        # Measured 2026-11-29 (deployed binary, cold reflink copy of the
+        # ledger, 6G budget): boot plus the first minute peak at 3.2G for
+        # a 1.54G ledger, so 2.5x leaves ~20% headroom.
+        PEAK_PER_LEDGER = 2.5
+        # A healthy run reads 0 for both. The 1 GiB run accumulated 36.5M
+        # reads + 36.1M writes of 4 KB in 35 min.
+        HIGH_EVENTS_ALARM = 100
+        SWAP_PAGES_ALARM = 10000
+
+
+        def read_bytes_or_none(path):
+            with open(path) as handle:
+                text = handle.read().split()[0]
+            if text == "max":
+                return None
+            return int(text)
+
+
+        def memory_stat(cgroup, name):
+            with open(os.path.join(cgroup, "memory.stat")) as handle:
+                for line in handle:
+                    key, _, value = line.partition(" ")
+                    if key == name:
+                        return int(value)
+            return 0
+
+
+        def gib(value):
+            return "%.2fG" % (value / (1024.0 ** 3))
+
+
+        def alarm(summary, fix):
+            print("ALARM memory budget: " + summary)
+            print("WHY   " + summary)
+            print("FIX   " + fix)
+            sys.exit(2)
+
+
+        def main(ledger, cgroup):
+            if not os.path.isdir(cgroup):
+                print("PASS memory budget: crm-server is not running, nothing to size (crm-liveness owns the outage)")
+                return 0
+
+            ledger_bytes = os.path.getsize(ledger)
+            high = read_bytes_or_none(os.path.join(cgroup, "memory.high"))
+            hard = read_bytes_or_none(os.path.join(cgroup, "memory.max"))
+            budget = high if high is not None else hard
+            need = int(ledger_bytes * PEAK_PER_LEDGER)
+            anon = memory_stat(cgroup, "anon")
+            file_cache = memory_stat(cgroup, "file")
+            swap_pages = memory_stat(cgroup, "pswpin") + memory_stat(cgroup, "pswpout")
+            with open(os.path.join(cgroup, "memory.events")) as handle:
+                events = dict(line.split() for line in handle)
+            high_events = int(events.get("high", 0))
+
+            state = (
+                "ledger %s, budget %s, need %s (%.1fx ledger), anon %s, file cache %s, "
+                "memory.high events %d, swap pages %d"
+                % (
+                    gib(ledger_bytes),
+                    gib(budget) if budget is not None else "unlimited",
+                    gib(need),
+                    PEAK_PER_LEDGER,
+                    gib(anon),
+                    gib(file_cache),
+                    high_events,
+                    swap_pages,
+                )
+            )
+
+            raise_budget = (
+                "raise MemoryMax in modules/nixos/services/crm.nix (harden derives memory.high "
+                "at 80% of it) and deploy; keep crm-server stopped until then if the root disk is pinned"
+            )
+
+            if budget is not None and need > budget:
+                alarm(
+                    "the ledger needs %s but the unit's budget is %s (%s)" % (gib(need), gib(budget), state),
+                    raise_budget,
+                )
+
+            if high_events >= HIGH_EVENTS_ALARM:
+                alarm(
+                    "%d memory.high events since start: the unit is throttling against its budget (%s)"
+                    % (high_events, state),
+                    raise_budget,
+                )
+
+            if swap_pages >= SWAP_PAGES_ALARM:
+                alarm(
+                    "%d swap pages since start: the unit's heap is ping-ponging through zram (%s)"
+                    % (swap_pages, state),
+                    raise_budget,
+                )
+
+            if high_events > 0:
+                print("WARN   %d memory.high events since start (alarm at %d)" % (high_events, HIGH_EVENTS_ALARM))
+
+            if swap_pages > 0:
+                print("WARN   %d swap pages since start (alarm at %d)" % (swap_pages, SWAP_PAGES_ALARM))
+
+            print("PASS memory budget: " + state)
+            return 0
+
+
+        if len(sys.argv) != 2:
+            print("usage: crm-memory-budget-check.py <ledger.db>")
+            sys.exit(1)
+
+        try:
+            sys.exit(
+                main(
+                    sys.argv[1],
+                    "/sys/fs/cgroup/system.slice/crm-server.service",
+                )
+            )
+        except OSError as error:
+            print("FAIL memory budget: %s" % error)
+            sys.exit(1)
+      '';
     in
     {
       # T13 (2026-11-13 contacts plan): the Stalwart → Kith people
@@ -206,18 +336,17 @@
 
         systemd.services = {
           # Fleet layer over the upstream unit: onFailure alerting and
-          # the SystemNix-owned harden bound (the fleet bound is
-          # DELIBERATELY above the upstream mkDefault "1G": the budget
-          # must be sized against the LIVE journal, which only this
-          # deployment knows — crm-alarm-memory-budget watches the
-          # margin). The journal's page cache is charged to this unit:
-          # the 2026-11-29 boot (1.54 GB ledger, 1 GiB cap) thrashed for
-          # 13 min — 36.9M zram swap-ins + 36.1M swap-outs in 35 min,
-          # every scan re-read from the QLC root disk, the root disk
-          # pinned at 100% busy — and the by-phone index rebuild, which
-          # runs under the caller's 3s context, never completed. Same
-          # binary, same cold copy, 6G: engine composed in 34-50 s,
-          # zero memory.high events, zero swap pages, peak 3.2G.
+          # the SystemNix-owned harden bound. The fleet bound is
+          # DELIBERATELY above the upstream mkDefault "1G": only this
+          # deployment knows the LIVE journal size, and the journal's
+          # page cache is charged to the unit. 2026-11-29: the 1.54 GB
+          # ledger under the 1 GiB cap thrashed for the whole run (13 min
+          # to compose the engine, 36.5M reads + 36.1M writes of 4 KB in
+          # 35 min = zram swap ping-pong plus re-reads, the QLC root
+          # disk pinned at 100% busy). Same binary on a cold copy with
+          # 6G: engine composed in 34-50 s, zero memory.high events,
+          # zero swap pages, peak 3.2G. crm-alarm-memory-budget watches
+          # the margin.
           crm-server = {
             inherit onFailure;
             serviceConfig = lib.mkMerge [
@@ -391,16 +520,20 @@
             ];
           };
 
-          # Alarm trio (docs/ops/ALARMS.md is the unit-shaped source of
-          # truth — keep both sides in sync): by-phone storm watch every
+          # Alarm set (docs/ops/ALARMS.md in the crm repo is the
+          # unit-shaped source of truth for the four journal-reading
+          # checks — keep both sides in sync): by-phone storm watch every
           # 10 minutes, journal-growth watch nightly, projection-lag
-          # (read-model freshness) watch every 10 minutes. The checks are
+          # (read-model freshness) watch every 10 minutes, and the
+          # SystemNix-owned memory-budget watch every 10 minutes (the
+          # ledger versus the fleet harden bound above). The checks are
           # read-only, exit 0 clean / 2 ALARM / 1 operational failure;
           # onFailure relays BOTH alarm and failure (any non-zero rc) to
           # the host's failure unit, and the journal line distinguishes
-          # them. Scripts run from the working checkout (the blessed path
-          # in ALARMS.md); growth keeps its state file under
-          # ~/.local/state/crm/ (XDG state convention, lars-owned).
+          # them. The journal-reading scripts run from the working
+          # checkout (the blessed path in ALARMS.md); growth keeps its
+          # state file under ~/.local/state/crm/ (XDG state convention,
+          # lars-owned).
           crm-alarm-byphone = {
             description = "Kith CRM by-phone storm alarm (>=5 5xx or >=20 >2.5s per 10 min)";
             inherit onFailure;
@@ -443,6 +576,26 @@
                 Group = group;
                 ExecStart = [
                   "/run/current-system/sw/bin/python3 /home/lars/projects/crm/scripts/projection-lag-check.py"
+                ];
+              }
+              (serviceOneshotDefaults { })
+            ];
+          };
+
+          # Memory-budget watch (2026-11-29): the 1 GiB cap under a
+          # 1.54 GB journal thrashed crm-server for its whole run (zram
+          # swap ping-pong, root disk pinned) while every journal-reading
+          # alarm stayed on its own question. This one reads the unit's
+          # cgroup: ledger size against memory.high, the memory.high
+          # event counter and the cgroup's swap traffic.
+          crm-alarm-memory-budget = {
+            description = "Kith CRM memory-budget alarm (ledger must fit the unit's budget; no throttling, no swap ping-pong)";
+            inherit onFailure;
+            serviceConfig = lib.mkMerge [
+              {
+                Type = "oneshot";
+                ExecStart = [
+                  "${pkgs.python3}/bin/python3 ${crmMemoryBudgetCheck} ${stateDir}/ledger.db"
                 ];
               }
               (serviceOneshotDefaults { })
@@ -509,6 +662,17 @@
 
         systemd.timers.crm-alarm-projection-lag = {
           description = "Kith CRM projection-lag alarm schedule (every 10 min)";
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnBootSec = "10min";
+            OnUnitActiveSec = "10min";
+            AccuracySec = "1min";
+            Persistent = true;
+          };
+        };
+
+        systemd.timers.crm-alarm-memory-budget = {
+          description = "Kith CRM memory-budget alarm schedule (every 10 min)";
           wantedBy = [ "timers.target" ];
           timerConfig = {
             OnBootSec = "10min";
