@@ -75,12 +75,16 @@ let
     niri_aw_watcher_late 0
     system_gatus_endpoints_in_error_long 0
     # bank-sync sync-health surface (mirrors the "Bank-Sync Sync Health"
-    # endpoint in gatus-config.nix): errors counter zero + last-sync
-    # timestamp present (that metric only renders after a successful sync —
-    # its absence is exactly the never-synced outage class).
-    # HELP bank_sync_sync_errors_total Total number of failed sync cycles.
-    # TYPE bank_sync_sync_errors_total counter
-    bank_sync_sync_errors_total 0
+    # registry check in bank-sync.nix): per-provider failure streak zero +
+    # last-sync timestamp present (that metric only renders after a
+    # successful sync — its absence is exactly the never-synced outage
+    # class). HELP trap carries the bare match text
+    # "bank_sync_sync_consecutive_failures{provider="wise"} 0 ..." so an
+    # unanchored value glob phantom-greens on the comment — only the
+    # line-anchored form survives.
+    # HELP bank_sync_sync_consecutive_failures Consecutive failed sync cycles per provider (trap: bank_sync_sync_consecutive_failures{provider="wise"} 0 must never satisfy an anchored glob)
+    # TYPE bank_sync_sync_consecutive_failures gauge
+    bank_sync_sync_consecutive_failures{provider="wise"} 0
     # HELP bank_sync_last_sync_timestamp_seconds Unix timestamp of last successful sync.
     # TYPE bank_sync_last_sync_timestamp_seconds gauge
     bank_sync_last_sync_timestamp_seconds 1760000000
@@ -199,6 +203,65 @@ let
     system_health_collector_errors 0
   '';
 
+  # bank-sync mutation bodies for the "Bank-Sync Sync Health" legs. All
+  # three carry the HELP trap, and the tail sentinel follows the checked
+  # lines (gatus trims the trailing whitespace, so a trailing-\n anchor
+  # cannot match the last line).
+  # "recovered" is the 2026-11-28 incident on :8097 reduced to its three
+  # metrics: the error COUNTER latched at 4 while the streak had returned
+  # to 0 and the last sync was fresh — the old "errors_total 0" condition
+  # could never pass it again, the production conditions must.
+  mockBankSyncRecovered = pkgs.writeText "mock-metrics-banksync-recovered.prom" ''
+    # HELP bank_sync_sync_errors_total Total number of failed sync cycles.
+    # TYPE bank_sync_sync_errors_total counter
+    bank_sync_sync_errors_total 4
+    # HELP bank_sync_sync_consecutive_failures Consecutive failed sync cycles per provider (trap: bank_sync_sync_consecutive_failures{provider="wise"} 0 must never satisfy an anchored glob)
+    # TYPE bank_sync_sync_consecutive_failures gauge
+    bank_sync_sync_consecutive_failures{provider="wise"} 0
+    # HELP bank_sync_last_sync_timestamp_seconds Unix timestamp of last successful sync.
+    # TYPE bank_sync_last_sync_timestamp_seconds gauge
+    bank_sync_last_sync_timestamp_seconds 1760000000
+    # Production tail sentinel — see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
+  # One failed cycle: the streak reads 1 (the last-sync line is still there
+  # from the cycle before — the streak, not the timestamp, is what fires).
+  mockBankSyncFailing = pkgs.writeText "mock-metrics-banksync-failing.prom" ''
+    # HELP bank_sync_sync_errors_total Total number of failed sync cycles.
+    # TYPE bank_sync_sync_errors_total counter
+    bank_sync_sync_errors_total 5
+    # HELP bank_sync_sync_consecutive_failures Consecutive failed sync cycles per provider (trap: bank_sync_sync_consecutive_failures{provider="wise"} 0 must never satisfy an anchored glob)
+    # TYPE bank_sync_sync_consecutive_failures gauge
+    bank_sync_sync_consecutive_failures{provider="wise"} 1
+    # HELP bank_sync_last_sync_timestamp_seconds Unix timestamp of last successful sync.
+    # TYPE bank_sync_last_sync_timestamp_seconds gauge
+    bank_sync_last_sync_timestamp_seconds 1760000000
+    # Production tail sentinel — see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
+  # The streak value line is gone while its HELP trap still carries the
+  # match text: only a degenerated (unanchored) glob would go green here.
+  mockBankSyncAbsent = pkgs.writeText "mock-metrics-banksync-absent.prom" ''
+    # HELP bank_sync_sync_errors_total Total number of failed sync cycles.
+    # TYPE bank_sync_sync_errors_total counter
+    bank_sync_sync_errors_total 0
+    # HELP bank_sync_sync_consecutive_failures Consecutive failed sync cycles per provider (trap: bank_sync_sync_consecutive_failures{provider="wise"} 0 must never satisfy an anchored glob)
+    # TYPE bank_sync_sync_consecutive_failures gauge
+    # HELP bank_sync_last_sync_timestamp_seconds Unix timestamp of last successful sync.
+    # TYPE bank_sync_last_sync_timestamp_seconds gauge
+    bank_sync_last_sync_timestamp_seconds 1760000000
+    # Production tail sentinel — see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
   mockMetricsServer = pkgs.writeShellApplication {
     name = "mock-metrics-server";
     runtimeInputs = [ pkgs.python3 ];
@@ -210,6 +273,9 @@ let
           "/metrics-fs-90": open("${mockFs90}").read(),
           "/metrics-fs-100": open("${mockFs100}").read(),
           "/metrics-chronic-10": open("${mockChronic10}").read(),
+          "/metrics-banksync-recovered": open("${mockBankSyncRecovered}").read(),
+          "/metrics-banksync-failing": open("${mockBankSyncFailing}").read(),
+          "/metrics-banksync-absent": open("${mockBankSyncAbsent}").read(),
       }
       class H(http.server.BaseHTTPRequestHandler):
           def do_GET(self):
@@ -351,12 +417,56 @@ in
             ];
           }
           {
-            name = "[TEST] Bank-Sync sync health (errors zero + ever synced)";
+            # "Bank-Sync Sync Health" (bank-sync.nix registry check)
+            # production conditions verbatim against the HEALTHY mock.
+            name = "[TEST] Bank-Sync sync health (streak zero + ever synced)";
             url = "http://127.0.0.1:9400/metrics";
             interval = "5s";
             conditions = [
               "[STATUS] == 200"
-              "[BODY] == pat(*bank_sync_sync_errors_total 0*)"
+              "[BODY] == pat(*\nbank_sync_sync_consecutive_failures{provider=\"wise\"} 0\n*)"
+              "[BODY] == pat(*bank_sync_last_sync_timestamp_seconds*)"
+            ];
+          }
+          {
+            # REGRESSION (2026-11-28): the production check read the monotonic
+            # bank_sync_sync_errors_total as a level and latched red for 11 h
+            # AFTER recovery — the counter stood at 4 while every cycle
+            # succeeded. This recovered body must be GREEN under the
+            # production conditions.
+            name = "[TEST] Bank-Sync sync health green after a recovered cycle";
+            url = "http://127.0.0.1:9400/metrics-banksync-recovered";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\nbank_sync_sync_consecutive_failures{provider=\"wise\"} 0\n*)"
+              "[BODY] == pat(*bank_sync_last_sync_timestamp_seconds*)"
+            ];
+          }
+          {
+            # MUTATION (expected RED, see testScript): one failed cycle
+            # (streak 1) must trip the production conditions — the failing
+            # leg is not vacuous.
+            name = "[TEST-RED] Bank-Sync sync health fires on streak 1";
+            url = "http://127.0.0.1:9400/metrics-banksync-failing";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\nbank_sync_sync_consecutive_failures{provider=\"wise\"} 0\n*)"
+              "[BODY] == pat(*bank_sync_last_sync_timestamp_seconds*)"
+            ];
+          }
+          {
+            # MUTATION (expected RED, see testScript): the streak line is
+            # GONE (metric renamed/vanished) while the HELP trap still
+            # carries the match text — the anchored form must stay red
+            # instead of phantom-greening on the comment.
+            name = "[TEST-RED] Bank-Sync sync health fires when the streak is absent";
+            url = "http://127.0.0.1:9400/metrics-banksync-absent";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\nbank_sync_sync_consecutive_failures{provider=\"wise\"} 0\n*)"
               "[BODY] == pat(*bank_sync_last_sync_timestamp_seconds*)"
             ];
           }

@@ -55,7 +55,7 @@ reset_env() {
   DISCORDSYNC_API_UP=false
   CV_METRICS="cv_autoapply_passes cv_autoapply_pass_errors"
   CV_ENDPOINT_UP=false
-  BANKSYNC_METRICS="bank_sync_last_sync_timestamp_seconds bank_sync_sync_errors_total"
+  BANKSYNC_METRICS="bank_sync_last_sync_timestamp_seconds bank_sync_sync_consecutive_failures"
   BANKSYNC_UP=false
   FORGEJO_SCAN_FAILED=false
   POCKET_ID_SCAN_FAILED=false
@@ -175,7 +175,7 @@ reset_env
 cat >"$METRICS_FILE" <<'EOF'
 node_textfile_scrape_error 0
 EOF
-metrics_gate_classify_absence "bank_sync_sync_errors_total"
+metrics_gate_classify_absence "bank_sync_sync_consecutive_failures"
 expect "warn" "bank-sync metric absent while :8097 down → WARN (gatus owns the outage alerting)"
 metrics_gate_classify_absence "bank_sync_last_sync_timestamp_seconds"
 expect "warn" "second bank-sync metric absent while :8097 down → WARN"
@@ -186,7 +186,7 @@ BANKSYNC_UP=true
 cat >"$METRICS_FILE" <<'EOF'
 node_textfile_scrape_error 0
 EOF
-metrics_gate_classify_absence "bank_sync_sync_errors_total"
+metrics_gate_classify_absence "bank_sync_sync_consecutive_failures"
 expect "fail" "bank-sync metric absent while :8097 UP → hard FAIL (endpoint up means the metric truly vanished)"
 
 echo "=== Fixture H: stale-loan aggregation — ≤3 warn individually, >3 collapse into one summary ==="

@@ -1015,7 +1015,7 @@ DISCORDSYNC_METRICS="discordsync_projection_dlq_legacy_depth discordsync_project
 # correct visibility; pool-usb-recovery now converges the inactive class.)
 # Read by the sourced metrics-gate.sh.
 # shellcheck disable=SC2034
-BANKSYNC_METRICS="bank_sync_last_sync_timestamp_seconds bank_sync_sync_errors_total"
+BANKSYNC_METRICS="bank_sync_last_sync_timestamp_seconds bank_sync_sync_consecutive_failures"
 
 # Forgejo mirror journal-scan metrics: the collector emits the errors_30m/
 # erroring pair ONLY when its bounded journalctl scan succeeds — on scan

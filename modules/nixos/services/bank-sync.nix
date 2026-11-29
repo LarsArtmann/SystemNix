@@ -1111,14 +1111,24 @@
                 }
                 # Sync-health probe: the dashboard check above stays GREEN
                 # while every sync cycle fails (the 2026-08 invisible-outage
-                # class). This endpoint pattern-matches /metrics instead:
-                # sync_errors_total must be zero AND at least one successful
-                # sync must have ever happened (the last-sync timestamp
-                # metric only renders after a success). Gatus cannot compute
-                # timestamp AGE — a stale-sync (synced once, then scheduler
-                # died silently) needs PromQL; covered by the sync_total
-                # delta in post-deploy checks until Prometheus alerting
-                # lands here.
+                # class). This endpoint pattern-matches /metrics instead: the
+                # latest cycle must not have failed AND at least one successful
+                # sync must have ever happened (the last-sync timestamp metric
+                # only renders after a success). The failing leg reads the
+                # per-provider failure STREAK, never bank_sync_sync_errors_total:
+                # that counter only grows within a process, so "errors_total 0"
+                # meant "no cycle has failed since the daemon started" and one
+                # transient failure latched this alert red until the next
+                # restart (2026-11-28: one failed cycle in the gen-1034 DNS
+                # outage, recovered 16:41, still firing 11 h later with the
+                # streak at 0). The streak drops back to 0 on the next good
+                # cycle and is re-seeded from the event history when the daemon
+                # restarts mid-outage. Anchored value-line form: a HELP/TYPE
+                # comment can never satisfy it. One condition per configured
+                # provider. Gatus cannot compute timestamp AGE — a stale-sync
+                # (synced once, then scheduler died silently) needs PromQL;
+                # covered by the sync_total delta in post-deploy checks until
+                # Prometheus alerting lands here.
                 {
                   name = "Bank-Sync Sync Health";
                   group = "Finance";
@@ -1126,10 +1136,10 @@
                   interval = "5m";
                   conditions = [
                     "[STATUS] == 200"
-                    "[BODY] == pat(*bank_sync_sync_errors_total 0*)"
+                    "[BODY] == pat(*\nbank_sync_sync_consecutive_failures{provider=\"wise\"} 0\n*)"
                     "[BODY] == pat(*bank_sync_last_sync_timestamp_seconds*)"
                   ];
-                  alert = "Bank-Sync syncs are failing (or never succeeded) while the dashboard stays green — the August invisible-outage class. Check: journalctl -u bank-sync -n 100, then curl localhost:8097/metrics and read bank_sync_sync_errors_total + bank_sync_last_sync_timestamp_seconds.";
+                  alert = "Bank-Sync syncs are failing (or never succeeded) while the dashboard stays green — the August invisible-outage class. Check: journalctl -u bank-sync -n 100, then curl localhost:8097/metrics and read bank_sync_sync_consecutive_failures + bank_sync_last_sync_timestamp_seconds.";
                 }
                 # SCA approval-pending sentinel: bank_sync_sca_approval_pending
                 # flips to 1 while any balance waits on a Wise SCA approval —
