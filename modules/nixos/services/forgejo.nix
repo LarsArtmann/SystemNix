@@ -1206,17 +1206,19 @@ _: {
           '';
         };
 
-        assertions = lib.optionals dedicated [
-          {
-            assertion = config.fileSystems ? "/mnt/hot";
-            message = "services.forgejo.dedicatedSubvolume requires the /mnt/hot Samsung-toplevel mount (hardware-configuration.nix) — forgejo-subvol-bootstrap creates the subvol through it.";
-          }
-        ] ++ [
-          {
-            assertion = runnerCacheTrim.targetBytes < runnerCacheTrim.limitBytes;
-            message = "services.forgejo.runnerCacheTrim: targetBytes (${toString runnerCacheTrim.targetBytes}) must be below limitBytes (${toString runnerCacheTrim.limitBytes}).";
-          }
-        ];
+        assertions =
+          lib.optionals dedicated [
+            {
+              assertion = config.fileSystems ? "/mnt/hot";
+              message = "services.forgejo.dedicatedSubvolume requires the /mnt/hot Samsung-toplevel mount (hardware-configuration.nix) — forgejo-subvol-bootstrap creates the subvol through it.";
+            }
+          ]
+          ++ [
+            {
+              assertion = runnerCacheTrim.targetBytes < runnerCacheTrim.limitBytes;
+              message = "services.forgejo.runnerCacheTrim: targetBytes (${toString runnerCacheTrim.targetBytes}) must be below limitBytes (${toString runnerCacheTrim.limitBytes}).";
+            }
+          ];
 
         # 8h btrbk leg freshness collector (fail-closed): reads the newest
         # COMPLETED received subvol pool-side and emits forgejo_subvol_backup_*
@@ -1782,7 +1784,9 @@ _: {
         # the unit). Deliberately NOT a boot or deploy unit: the walk is too
         # heavy to ride every switch.
         systemd.services."${runnerCacheUnit}-cache-trim" = {
-          description = "Keep the runner cache tree under ${toString (runnerCacheTrim.limitBytes / (1024 * 1024 * 1024))} GiB (evicts oldest job state and cache entries)";
+          description = "Keep the runner cache tree under ${
+            toString (runnerCacheTrim.limitBytes / (1024 * 1024 * 1024))
+          } GiB (evicts oldest job state and cache entries)";
           unitConfig = {
             RequiresMountsFor = [ runnerCacheRoot ];
             ConditionPathExists = subvolMigratedCondition;
