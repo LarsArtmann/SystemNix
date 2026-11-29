@@ -5,7 +5,7 @@
 # The tree holds everything host-mode CI jobs cache on the buildcache SSD:
 # the runner's Go build + module caches and npm cache, plus the job state
 # roots of repos that point their own state at it (eventcatalog-hub: shared
-# caches + per-run dirs). Nothing bounded it: 93 GiB on 2026-11-29, on a
+# caches + per-run dirs). Nothing bounded it: 94 GiB on 2026-11-29, on a
 # 220 GiB disk shared with the standard Go caches.
 #
 # Policy, after one metadata pass over the tree:
@@ -16,9 +16,9 @@
 #     1. job state   per-run dirs (run-*)
 #     2. npm         _cacache + _npx of a cache root, wholesale
 #     3. go build    one <shard>/<id>-a index entry or <id>-d data file
-#     4. go module   one module version (download files + extracted tree);
-#                    golang.org/toolchain stays (a re-download is ~100 MiB
-#                    per job that needs it); cache/vcs clones last
+#     4. go module   one module version (download files + extracted tree)
+#                    or one cache/vcs clone; golang.org/toolchain stays
+#                    (a re-download is ~100 MiB per job that needs it)
 #   A unit is evictable only when its newest file is older than MIN_AGE, so
 #   fresh CI output is never touched. Anything the classifier does not
 #   recognise is counted, reported and never deleted.

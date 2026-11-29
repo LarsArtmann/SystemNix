@@ -146,12 +146,25 @@ assert_gone_to_floor() {
     exists "$r/gf-logs/1.log" && exists "$r/stray.bin"
 }
 
-# assert_evicted: every unit older than a day is gone, whatever its class.
+# assert_evicted: every unit older than a day is gone, whatever its class;
+# the fresh entry, locks, toolchain and unclassified files stand.
 assert_evicted() {
   local r=$1
   local at=$r/gomodcache/cache/download
-  assert_gone_to_floor "$r" && gone "$at/example.com/a/@v/v1.1.0.zip" &&
-    exists "$at/example.com/a/@v/v1.1.0.lock" && gone "$r/gomodcache/example.com/a@v1.1.0"
+  gone "$r/ec-hub/run-1" && gone "$r/ec-hub/run-2" &&
+    gone "$r/npm/_cacache" && gone "$r/npm/_npx" && exists "$r/npm/_logs/2026-11-29.log" &&
+    gone "$r/gocache/ab/$A64-a" && gone "$r/gocache/ab/$A64-d" &&
+    exists "$r/gocache/cd/$B64-d" && exists "$r/gocache/cd/$B64-a" &&
+    gone "$r/ec-hub/gocache-shared/ab/$A64-d" && gone "$r/ec-hub/gocache-shared/ab/$A64-a" &&
+    exists "$r/gocache/README" && exists "$r/gocache/trim.txt" &&
+    gone "$at/example.com/a/@v/v1.0.0.zip" && exists "$at/example.com/a/@v/v1.0.0.lock" &&
+    gone "$r/gomodcache/example.com/a@v1.0.0" &&
+    gone "$at/example.com/a/@v/v1.1.0.zip" && exists "$at/example.com/a/@v/v1.1.0.lock" &&
+    gone "$r/gomodcache/example.com/a@v1.1.0" &&
+    exists "$at/example.com/a/@v/list" && exists "$at/example.com/a/@v" &&
+    exists "$at/golang.org/toolchain/@v/v0.0.1-go1.27.1.linux-amd64.zip" &&
+    exists "$r/gomodcache/golang.org/toolchain@v0.0.1-go1.27.1.linux-amd64/bin/go" &&
+    exists "$r/gf-logs/1.log" && exists "$r/stray.bin"
 }
 
 BASE=$(mktemp -d)

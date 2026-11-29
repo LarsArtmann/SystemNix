@@ -447,12 +447,13 @@ automatically.
   `ci-runner-cache-trim-selftest` and `ci-runner-cache-trim-rendered`).
 - **Policy:** one metadata walk sizes the tree (each inode once). Over the
   limit, whole units are evicted oldest first until the floor is reached, in
-  the order job state (`run-*` dirs; the newest one always stays) → npm
-  (`_cacache` + `_npx`) → Go build cache entries (`<shard>/<id>-a` + `-d`,
-  orphans included) → Go module versions (zip + extracted tree; Go
-  toolchains stay). A unit is evictable only when its newest file is at
-  least a day old, so the last day of CI output is never touched. Anything
-  the classifier does not recognise is counted as `other` and never deleted.
+  the order job state (`run-*` dirs) → npm (`_cacache` + `_npx`) → Go build
+  cache files (each `<shard>/<id>-a` index entry and `<id>-d` data file on
+  its own) → Go module versions (zip + extracted tree) and `cache/vcs`
+  clones. Go toolchains stay: a re-download costs ~100 MiB per job that
+  needs one. A unit is evictable only when its newest file is at least a
+  day old, so the last day of CI output is never touched. Anything the
+  classifier does not recognise is counted as `other` and never deleted.
 - **In-flight safety:** nothing is deleted while the runner cgroup holds
   more than one process (a job is running); the run logs `deferred` and the
   next tick retries. The same applies in an io-storm window
