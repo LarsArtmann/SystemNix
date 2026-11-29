@@ -45,6 +45,8 @@
 #   CI_CACHE_PLAN_FILE=                  eviction plan, one unit per line
 #   CI_CACHE_DRY_RUN=0                   1 = plan only, delete nothing
 #   CI_CACHE_LOCK_FILE=                  flock target (none when unset)
+#   CI_CACHE_MAX_IO_PSI=45               skip while io "some avg10" is at or above this (0 = never skip)
+#   CI_CACHE_PSI_FILE=/proc/pressure/io  pressure source (fixtures substitute one)
 
 set -euo pipefail
 
@@ -73,11 +75,13 @@ PROM_FILE=${CI_CACHE_PROM_FILE:-}
 PLAN_FILE=${CI_CACHE_PLAN_FILE:-}
 DRY_RUN=${CI_CACHE_DRY_RUN:-0}
 LOCK_FILE=${CI_CACHE_LOCK_FILE:-}
+MAX_IO_PSI=${CI_CACHE_MAX_IO_PSI:-45}
+PSI_FILE=${CI_CACHE_PSI_FILE:-/proc/pressure/io}
 ROOT=${ROOT%/}
 MOUNT=${MOUNT%/}
 
-for setting in "$LIMIT" "$TARGET" "$MIN_AGE" "$IDLE_PROCS"; do
-  [[ $setting =~ ^[0-9]+$ ]] || die "byte and second settings must be non-negative integers"
+for setting in "$LIMIT" "$TARGET" "$MIN_AGE" "$IDLE_PROCS" "$MAX_IO_PSI"; do
+  [[ $setting =~ ^[0-9]+$ ]] || die "byte, second and pressure settings must be non-negative integers"
 done
 [ "$TARGET" -lt "$LIMIT" ] || die "target ($TARGET) must be below the limit ($LIMIT)"
 [ "$IDLE_PROCS" -ge 1 ] || die "the idle process count must be at least 1"
@@ -109,6 +113,23 @@ runner_busy() {
     [ -r "$BUSY_CGROUP" ] &&
     [ "$(wc -l <"$BUSY_CGROUP")" -gt "$IDLE_PROCS" ]
 }
+
+# The inventory walk is a full-disk reader of its own (1.3M inodes on a
+# DRAM-less USB SSD). The box's storm signal is io "some avg10" at or above
+# ~45 (docs/agents/stability.md, Build-Storm Runbook), so a run in that
+# window waits for a calm one instead of piling on.
+io_psi() {
+  [ -r "$PSI_FILE" ] || {
+    echo 0
+    return
+  }
+  awk '/^some / { split($2, field, "="); print field[2] + 0 }' "$PSI_FILE"
+}
+PSI=$(io_psi)
+if [ "$MAX_IO_PSI" != 0 ] && awk -v psi="$PSI" -v ceiling="$MAX_IO_PSI" 'BEGIN { exit !(psi >= ceiling) }'; then
+  log "io pressure some avg10=$PSI is at or above $MAX_IO_PSI (storm window), run deferred to the next tick"
+  exit 0
+fi
 
 NOW=$(date +%s)
 CUTOFF=$((NOW - MIN_AGE))

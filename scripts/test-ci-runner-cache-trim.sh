@@ -105,7 +105,8 @@ run_trim() {
   shift 2
   RC=0
   OUT=$(env -u CI_CACHE_BUSY_CGROUP -u CI_CACHE_PLAN_FILE -u CI_CACHE_PROM_FILE -u CI_CACHE_DRY_RUN \
-    CI_CACHE_ROOT="$r" CI_CACHE_MOUNT="$mnt" "$@" bash "$SCRIPT" 2>&1) || RC=$?
+    CI_CACHE_ROOT="$r" CI_CACHE_MOUNT="$mnt" CI_CACHE_PSI_FILE="$BASE/pressure-calm" \
+    "$@" bash "$SCRIPT" 2>&1) || RC=$?
 }
 
 exists() { [ -e "$1" ]; }
@@ -147,6 +148,9 @@ assert_evicted() {
 BASE=$(mktemp -d)
 trap 'rm -rf "$BASE"' EXIT
 MNT=$(mount_of "$BASE")
+# Every leg runs in a calm io window unless it brings its own pressure
+# source: the real /proc/pressure/io would defer the legs during a storm.
+printf 'some avg10=0.42 avg60=1.00 avg300=2.00 total=0\n' >"$BASE/pressure-calm"
 
 # ── Leg 0: settings and mount guards refuse before touching anything ──
 R="$BASE/guards"
@@ -264,7 +268,22 @@ run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((50 * K)) CI_CACHE_TARGET_BYTES=$((4
   pass "leg6 heavy pressure: fresh entry and newest run dir survive, rc 0" ||
   fail "leg6: rc=$RC $OUT"
 
-# ── Leg 7: the lock keeps a second run out ──
+# ── Leg 7: an io-storm window defers the run before the walk ──
+R="$BASE/storm"
+build_fixture "$R"
+printf 'some avg10=91.50 avg60=80.00 avg300=40.00 total=0\nfull avg10=30.00 avg60=20.00 avg300=10.00 total=0\n' >"$BASE/pressure-storm"
+run_trim "$R" "$MNT" CI_CACHE_PSI_FILE="$BASE/pressure-storm" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K))
+[ "$RC" = 0 ] && grep -q "io pressure some avg10=91.5 is at or above 45 (storm window), run deferred" <<<"$OUT" &&
+  ! grep -q "inventory walk" <<<"$OUT" && assert_intact "$R" &&
+  pass "leg7 storm window: no walk, nothing touched, rc 0" || fail "leg7 storm: rc=$RC $OUT"
+run_trim "$R" "$MNT" CI_CACHE_PSI_FILE="$BASE/pressure-calm" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K))
+[ "$RC" = 0 ] && grep -q "inventory walk finished" <<<"$OUT" && assert_evicted "$R" &&
+  pass "leg7 calm window runs the eviction" || fail "leg7 calm: rc=$RC $OUT"
+run_trim "$R" "$MNT" CI_CACHE_PSI_FILE="$BASE/pressure-storm" CI_CACHE_MAX_IO_PSI=0 CI_CACHE_LIMIT_BYTES=$((900 * K)) CI_CACHE_TARGET_BYTES=$((800 * K))
+[ "$RC" = 0 ] && grep -q "within cap" <<<"$OUT" &&
+  pass "leg7 pressure gate can be switched off" || fail "leg7 gate off: rc=$RC $OUT"
+
+# ── Leg 8: the lock keeps a second run out ──
 R="$BASE/lock"
 build_fixture "$R"
 LOCK="$BASE/trim.lock"
@@ -275,7 +294,7 @@ run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((
 flock -u 7
 exec 7>&-
 [ "$RC" = 0 ] && grep -q "another trim holds" <<<"$OUT" && assert_intact "$R" &&
-  pass "leg7 held lock skips the run" || fail "leg7: rc=$RC $OUT"
+  pass "leg8 held lock skips the run" || fail "leg8: rc=$RC $OUT"
 
 echo
 if [ "$FAILURES" = 0 ]; then
