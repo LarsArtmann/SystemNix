@@ -172,9 +172,13 @@
   services.printing.enable = true;
   services.printing.drivers = [ pkgs.gutenprint ];
 
-  # Enable SANE for scanning (Canon PIXMA MG2500 scanner, Brother ADS-1800W)
+  # Enable SANE for scanning (Canon PIXMA MG2500 scanner, Brother ADS-1800W).
+  # sane-backends itself must NOT be listed in extraBackends: enable already
+  # installs it (hardware.sane.backends-package), and since nixpkgs 78cc855
+  # every extra backend must carry passthru.saneBackendNames, which the
+  # package itself does not: the old line failed every toplevel eval after
+  # the 2026-11-29 lock wave (642188bca).
   hardware.sane.enable = true;
-  hardware.sane.extraBackends = [ pkgs.sane-backends ];
   # Brother ADS-1800W (USB): not in sane-backends, all four USB interfaces are
   # vendor-proprietary (no IPP-USB, so no eSCL route) — requires brscan5.
   hardware.sane.brscan5.enable = true;
