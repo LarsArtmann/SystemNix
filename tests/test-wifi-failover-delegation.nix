@@ -80,9 +80,7 @@ let
         hasReachability
         || (
           # (the pre-float module does not know the variable at all)
-          (envValue "PROBE_ENABLED") == null
-          && hook == null
-          && !(lib.hasInfix "CAP_NET_RAW" caps)
+          (envValue "PROBE_ENABLED") == null && hook == null && !(lib.hasInfix "CAP_NET_RAW" caps)
         );
     }
   ];
@@ -94,12 +92,36 @@ let
   '';
   # <event> <urgency> <expire ms>
   hookCases = [
-    [ "failover" "normal" "30000" ]
-    [ "usage" "normal" "10000" ]
-    [ "restore" "normal" "15000" ]
-    [ "outage-over" "normal" "15000" ]
-    [ "outage" "critical" "0" ]
-    [ "fallback-lost" "critical" "0" ]
+    [
+      "failover"
+      "normal"
+      "30000"
+    ]
+    [
+      "usage"
+      "normal"
+      "10000"
+    ]
+    [
+      "restore"
+      "normal"
+      "15000"
+    ]
+    [
+      "outage-over"
+      "normal"
+      "15000"
+    ]
+    [
+      "outage"
+      "critical"
+      "0"
+    ]
+    [
+      "fallback-lost"
+      "critical"
+      "0"
+    ]
   ];
   hookCheck =
     if !hasReachability then
@@ -124,9 +146,7 @@ let
             exit 1
           fi
         }
-        ${
-          lib.concatStringsSep "\n" (map (c: "expect ${lib.concatStringsSep " " c}") hookCases)
-        }
+        ${lib.concatStringsSep "\n" (map (c: "expect ${lib.concatStringsSep " " c}") hookCases)}
       '';
 in
 if broken != [ ] then
