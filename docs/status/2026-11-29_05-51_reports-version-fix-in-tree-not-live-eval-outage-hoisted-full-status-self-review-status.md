@@ -162,3 +162,21 @@ Intake note: one new queue row was minted (row 3) and no row was closed. The hea
 - §f.9 HARVESTED onto two existing rows that already name the unit; nothing appended.
 - §f.1, 2, 4, 5, 7, 8, 10, 11, 14, 15: deliberately not harvested, reasons in the table. Questions are not tasks.
 - §f.12, 13, 16: deliberately not harvested, reasons in the table.
+
+## Re-dispatch verification (2026-11-29 06:02, second claim of the task)
+
+The queue re-claimed the task after the first run's deadline. The verdict was recorded first this time (05:57:48, on the new channel), everything else second.
+
+1. **Footers and queue surfaces.** The fix landed in heuristic daemon commits (`313f1ccaa`, `5e4f82cd9`), which carry no footer by construction. The §f.3 row "gatus-pattern-lint: reject a pat( pattern anchored at the body start (the 2026-11-29 Reports version class)" is now on both surfaces with one title; the §f.6 row carries its UPDATE stamp on both surfaces.
+2. **Live spot-check at 06:02:50, HEAD `16f76193b`.**
+   - `git show HEAD:modules/nixos/services/reports-system.nix` lines 274-278: the two JSON conditions, as in `5e4f82cd9`.
+   - Loopback `GET /version`: `200`, 163 bytes, identical to the 00:04 capture (`cmp`).
+   - `/run/current-system` is `c25v4icr…` and the newest profile is `system-1034-link`: the fix is not live.
+   - `journalctl -u gatus` since 11-28 16:40: one initial Discord alert and one initial custom alert for `endpoint=Reports version`, no resolved line.
+3. **Source §f sweep.** This dispatch was minted by the incident, not by a report. The 05:51 report's own §f dispositions are in its harvest log and were completed in this run.
+4. **Footer.** On the commit that carries this section.
+5. **BLOCKED reasons.** None on this item.
+
+Verdict: verified, verdict unchanged (fixed in tree, not live).
+
+One slip in this run: the two queue rows landed twice (identical adjacent lines, same write second). The duplicates were removed with a guarded delete and each surface counted back to one. The cause of the double append was not found.
