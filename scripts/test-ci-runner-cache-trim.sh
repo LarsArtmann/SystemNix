@@ -44,7 +44,7 @@ mount_of() {
 }
 
 # Layout, classes and sizes in KiB (files counted once per inode):
-#   state   ec-hub/run-1 280/3 files (OLD)   ec-hub/run-2 256/1 (MID, newest)
+#   state   ec-hub/run-1 280/3 files (OLD)   ec-hub/run-2 256/1 (MID)
 #   npm     npm 19/3 (OLD): _cacache 17 + _npx 2
 #   gocache gocache/ab/<A> 33/2 (OLD)         gocache/cd/<B> 33/2 (FRESH)
 #           ec-hub/gocache-shared/ab/<A> 65/2 (MID)
@@ -125,24 +125,33 @@ assert_intact() {
     exists "$r/gomodcache/example.com/a@v1.1.0/x.go"
 }
 
-assert_evicted() {
+# assert_gone_to_floor: the 800K/200K run of leg 2. Everything older than a
+# day went except the younger module version: state and npm first, then the
+# older build cache files, then modules oldest first.
+assert_gone_to_floor() {
   local r=$1
   local at=$r/gomodcache/cache/download
-  gone "$r/ec-hub/run-1" && exists "$r/ec-hub/run-2/site/blob.bin" &&
+  gone "$r/ec-hub/run-1" && gone "$r/ec-hub/run-2" &&
     gone "$r/npm/_cacache" && gone "$r/npm/_npx" && exists "$r/npm/_logs/2026-11-29.log" &&
     gone "$r/gocache/ab/$A64-a" && gone "$r/gocache/ab/$A64-d" &&
     exists "$r/gocache/cd/$B64-d" && exists "$r/gocache/cd/$B64-a" &&
     gone "$r/ec-hub/gocache-shared/ab/$A64-d" && gone "$r/ec-hub/gocache-shared/ab/$A64-a" &&
     exists "$r/gocache/README" && exists "$r/gocache/trim.txt" &&
-    gone "$at/example.com/a/@v/v1.0.0.zip" && gone "$at/example.com/a/@v/v1.0.0.info" &&
-    gone "$at/example.com/a/@v/v1.0.0.mod" && gone "$at/example.com/a/@v/v1.0.0.ziphash" &&
-    exists "$at/example.com/a/@v/v1.0.0.lock" && exists "$at/example.com/a/@v/v1.1.0.lock" &&
-    gone "$at/example.com/a/@v/v1.1.0.zip" &&
-    gone "$r/gomodcache/example.com/a@v1.0.0" && gone "$r/gomodcache/example.com/a@v1.1.0" &&
+    gone "$at/example.com/a/@v/v1.0.0.zip" && exists "$at/example.com/a/@v/v1.0.0.lock" &&
+    gone "$r/gomodcache/example.com/a@v1.0.0" &&
+    exists "$at/example.com/a/@v/v1.1.0.zip" && exists "$r/gomodcache/example.com/a@v1.1.0/x.go" &&
     exists "$at/example.com/a/@v/list" && exists "$at/example.com/a/@v" &&
     exists "$at/golang.org/toolchain/@v/v0.0.1-go1.27.1.linux-amd64.zip" &&
     exists "$r/gomodcache/golang.org/toolchain@v0.0.1-go1.27.1.linux-amd64/bin/go" &&
     exists "$r/gf-logs/1.log" && exists "$r/stray.bin"
+}
+
+# assert_evicted: every unit older than a day is gone, whatever its class.
+assert_evicted() {
+  local r=$1
+  local at=$r/gomodcache/cache/download
+  assert_gone_to_floor "$r" && gone "$at/example.com/a/@v/v1.1.0.zip" &&
+    exists "$at/example.com/a/@v/v1.1.0.lock" && gone "$r/gomodcache/example.com/a@v1.1.0"
 }
 
 BASE=$(mktemp -d)
@@ -189,21 +198,19 @@ build_fixture "$R"
 FAKE_IDLE="$BASE/cgroup-idle.procs"
 echo 123 >"$FAKE_IDLE"
 PROM="$BASE/order.prom"
-run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((200 * K)) \
   CI_CACHE_BUSY_CGROUP="$FAKE_IDLE" CI_CACHE_PROM_FILE="$PROM"
-[ "$RC" = 0 ] && grep -qE "^  evict state +1 units, 1\.09 MiB$" <<<"$OUT" &&
+[ "$RC" = 0 ] && grep -qE "^  evict state +2 units, 2\.09 MiB$" <<<"$OUT" &&
   grep -qE "^  evict npm +1 units, 76\.00 KiB$" <<<"$OUT" &&
   grep -qE "^  evict gocache +2 units, 392\.00 KiB$" <<<"$OUT" &&
-  grep -qE "^  evict mod +2 units, 184\.00 KiB$" <<<"$OUT" &&
-  grep -q "freed on $MNT" <<<"$OUT" && assert_evicted "$R" &&
-  pass "leg2 eviction order state, npm, gocache, mod; newest run dir, fresh entry, locks and toolchain stay" ||
+  grep -qE "^  evict mod +1 units, 92\.00 KiB$" <<<"$OUT" &&
+  grep -q "freed on $MNT" <<<"$OUT" && assert_gone_to_floor "$R" &&
+  pass "leg2 eviction order state, npm, gocache, mod, oldest first; fresh entry, younger module, locks and toolchain stay" ||
   fail "leg2: rc=$RC $OUT"
-[ "$(stat -c %h "$R/ec-hub/run-2/site/blob.bin")" = 1 ] &&
-  pass "leg2 newest run dir untouched" || fail "leg2 newest run dir altered"
 grep -q "^ci_runner_cache_bytes 3563520$" "$PROM" &&
-  grep -q "^ci_runner_cache_after_bytes 1748992$" "$PROM" &&
-  grep -q "^ci_runner_cache_evicted_bytes 1814528$" "$PROM" &&
-  grep -q "^ci_runner_cache_evicted_files 20$" "$PROM" &&
+  grep -q "^ci_runner_cache_after_bytes 794624$" "$PROM" &&
+  grep -q "^ci_runner_cache_evicted_bytes 2768896$" "$PROM" &&
+  grep -q "^ci_runner_cache_evicted_files 16$" "$PROM" &&
   grep -q "^ci_runner_cache_over_limit 0$" "$PROM" &&
   grep -q "^ci_runner_cache_deferred 0$" "$PROM" &&
   grep -q '^ci_runner_cache_class_bytes{class="state"} 2195456$' "$PROM" &&
@@ -214,15 +221,15 @@ grep -q "^ci_runner_cache_bytes 3563520$" "$PROM" &&
   grep -q '^ci_runner_cache_class_bytes{class="other"} 20480$' "$PROM" &&
   pass "leg2 prom totals exact" || fail "leg2 prom file: $(grep -v '^#' "$PROM" | tr '\n' ' ')"
 
-# ── Leg 3: dry run plans exactly what leg 2 deleted and touches nothing ──
+# ── Leg 3: dry run plans exactly and touches nothing ──
 R="$BASE/dry"
 build_fixture "$R"
 PLAN="$BASE/dry.plan"
-run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((50 * K)) CI_CACHE_TARGET_BYTES=$((40 * K)) \
   CI_CACHE_DRY_RUN=1 CI_CACHE_PLAN_FILE="$PLAN"
-[ "$RC" = 0 ] && grep -q "the plan evicts 1.73 MiB in 20 files, nothing deleted" <<<"$OUT" &&
+[ "$RC" = 0 ] && grep -q "the plan evicts 2.73 MiB in 21 files, nothing deleted" <<<"$OUT" &&
   assert_intact "$R" && pass "leg3 dry run leaves the tree intact" || fail "leg3: rc=$RC $OUT"
-EXPECTED_PLAN=$(printf '%s\n' "state${T}ec-hub/run-1" "npm${T}npm" \
+EXPECTED_PLAN=$(printf '%s\n' "state${T}ec-hub/run-1" "state${T}ec-hub/run-2" "npm${T}npm" \
   "gocache${T}gocache/ab/$A64" "gocache${T}ec-hub/gocache-shared/ab/$A64" \
   "mod${T}D${T}gomodcache/cache/download/example.com/a${T}v1.0.0" "mod${T}X${T}gomodcache/example.com/a@v1.0.0" \
   "mod${T}D${T}gomodcache/cache/download/example.com/a${T}v1.1.0" "mod${T}X${T}gomodcache/example.com/a@v1.1.0")
@@ -236,7 +243,7 @@ build_fixture "$R"
 FAKE_BUSY="$BASE/cgroup-busy.procs"
 printf '123\n456\n' >"$FAKE_BUSY"
 PROM="$BASE/busy.prom"
-run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((50 * K)) CI_CACHE_TARGET_BYTES=$((40 * K)) \
   CI_CACHE_BUSY_CGROUP="$FAKE_BUSY" CI_CACHE_PROM_FILE="$PROM"
 [ "$RC" = 0 ] &&
   grep -q "runner busy after the walk (2 processes in its cgroup), eviction deferred, nothing deleted" <<<"$OUT" &&
@@ -249,13 +256,13 @@ build_fixture "$R"
 find "$R" -type f -exec touch -d "@$FRESH" {} +
 touch -h -d "@$FRESH" "$R/ec-hub/run-1/link"
 PROM="$BASE/fresh.prom"
-run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((50 * K)) CI_CACHE_TARGET_BYTES=$((40 * K)) \
   CI_CACHE_PROM_FILE="$PROM"
 [ "$RC" = 0 ] && grep -q "no unit is older than 86400s" <<<"$OUT" && assert_intact "$R" &&
   grep -q "^ci_runner_cache_over_limit 1$" "$PROM" && grep -q "^ci_runner_cache_deferred 0$" "$PROM" &&
   pass "leg5 all-fresh tree: nothing evicted, over_limit reported, rc 0" || fail "leg5: rc=$RC $OUT"
 
-# ── Leg 6: everything evictable goes, the newest run dir still stands ──
+# ── Leg 6: everything older than a day goes, fresh and pinned stand ──
 R="$BASE/pressure"
 build_fixture "$R"
 PROM="$BASE/pressure.prom"
@@ -263,20 +270,20 @@ run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((50 * K)) CI_CACHE_TARGET_BYTES=$((4
   CI_CACHE_PROM_FILE="$PROM"
 [ "$RC" = 0 ] && grep -q "still over the cap after eviction" <<<"$OUT" &&
   assert_evicted "$R" && exists "$R/gocache/cd/$B64-d" &&
-  grep -q "^ci_runner_cache_after_bytes 1748992$" "$PROM" &&
+  grep -q "^ci_runner_cache_after_bytes 700416$" "$PROM" &&
   grep -q "^ci_runner_cache_over_limit 1$" "$PROM" &&
-  pass "leg6 heavy pressure: fresh entry and newest run dir survive, rc 0" ||
+  pass "leg6 heavy pressure: fresh entry, locks and toolchain survive, rc 0" ||
   fail "leg6: rc=$RC $OUT"
 
 # ── Leg 7: an io-storm window defers the run before the walk ──
 R="$BASE/storm"
 build_fixture "$R"
 printf 'some avg10=91.50 avg60=80.00 avg300=40.00 total=0\nfull avg10=30.00 avg60=20.00 avg300=10.00 total=0\n' >"$BASE/pressure-storm"
-run_trim "$R" "$MNT" CI_CACHE_PSI_FILE="$BASE/pressure-storm" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K))
+run_trim "$R" "$MNT" CI_CACHE_PSI_FILE="$BASE/pressure-storm" CI_CACHE_LIMIT_BYTES=$((50 * K)) CI_CACHE_TARGET_BYTES=$((40 * K))
 [ "$RC" = 0 ] && grep -q "io pressure some avg10=91.5 is at or above 45 (storm window), run deferred" <<<"$OUT" &&
   ! grep -q "inventory walk" <<<"$OUT" && assert_intact "$R" &&
   pass "leg7 storm window: no walk, nothing touched, rc 0" || fail "leg7 storm: rc=$RC $OUT"
-run_trim "$R" "$MNT" CI_CACHE_PSI_FILE="$BASE/pressure-calm" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K))
+run_trim "$R" "$MNT" CI_CACHE_PSI_FILE="$BASE/pressure-calm" CI_CACHE_LIMIT_BYTES=$((50 * K)) CI_CACHE_TARGET_BYTES=$((40 * K))
 [ "$RC" = 0 ] && grep -q "inventory walk finished" <<<"$OUT" && assert_evicted "$R" &&
   pass "leg7 calm window runs the eviction" || fail "leg7 calm: rc=$RC $OUT"
 run_trim "$R" "$MNT" CI_CACHE_PSI_FILE="$BASE/pressure-storm" CI_CACHE_MAX_IO_PSI=0 CI_CACHE_LIMIT_BYTES=$((900 * K)) CI_CACHE_TARGET_BYTES=$((800 * K))
@@ -308,7 +315,7 @@ build_fixture "$R"
 LOCK="$BASE/trim.lock"
 exec 7>"$LOCK"
 flock -n 7
-run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((50 * K)) CI_CACHE_TARGET_BYTES=$((40 * K)) \
   CI_CACHE_LOCK_FILE="$LOCK"
 flock -u 7
 exec 7>&-

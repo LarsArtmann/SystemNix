@@ -13,7 +13,7 @@
 #   if total <= LIMIT: nothing to do
 #   else evict whole units, class by class, oldest (newest file mtime)
 #   first, until total <= TARGET:
-#     1. job state   per-run dirs (run-*); the newest one always stays
+#     1. job state   per-run dirs (run-*)
 #     2. npm         _cacache + _npx of a cache root, wholesale
 #     3. go build    one <shard>/<id>-a index entry or <id>-d data file
 #     4. go module   one module version (download files + extracted tree);
@@ -238,16 +238,12 @@ END {
   evicted = 0
   efiles = 0
   if (over) {
-    newest = ""
-    for (k in ub)
-      if (index(k, "state" SUBSEP) == 1 && (newest == "" || um[k] > um[newest])) newest = k
     need = total - target
     for (ci = 1; ci <= 4 && need > 0; ci++) {
       delete list
       for (k in ub) {
         if (index(k, nc[ci] SUBSEP) != 1) continue
         if (now - um[k] < min_age) continue
-        if (k == newest) continue
         list[sprintf("%012d\t%s", int(um[k]), k)] = 1
       }
       n = 0
