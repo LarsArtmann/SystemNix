@@ -53,6 +53,12 @@ stopped until the next deploy.
   (`/nix/store/zxq1qm17kvdsylyl6jrm69x40a2kl5i8-nixos-system-evo-x2-27.05.20261127.78cc855.drv`,
   16:43:35); `nix fmt -- --fail-on-change` clean; `checks.x86_64-linux.statix` and
   `.deadnix` rc 0.
+- Final proof at the committed HEAD `f96fc7429` (17:05 to 17:06, fresh worktree): toplevel
+  eval rc 0 (`/nix/store/ncakcg7gwn5kl7i6c9qi8a3cqpdwx953-nixos-system-evo-x2-27.05.20261127.78cc855.drv`),
+  `crm-server` `MemoryMax` 10G and `MemoryHigh` 8,589,934,592, the alarm's `ExecStart` with
+  its state file, `hardware.sane.extraBackends` = brscan5 at its unchanged store path.
+- `bash scripts/check-todo-system.sh` after the row edits: rc 0, "TODO queue/library structure
+  clean"; this report is not in its unharvested list.
 - The alarm script's seven branches run against fixture cgroups (PASS, SKIP, two throttling and
   swap alarms, budget alarm, storage-rate alarm, short window, counter reset, missing ledger).
 - Deploy logs: `2026-11-29_13-02-08.log` and `2026-11-29_15-22-50.log`, both rc 12 "memory
@@ -258,6 +264,9 @@ questions in §g are not rows.
 - `~/.cache/io-diag/repro.sh`, `repro/{b,b2,c1}/obs.txt|journal.txt|requests.txt`: the four
   sandbox runs.
 - `~/.cache/io-diag/alarm-src.py`: the alarm script as embedded in `crm.nix`.
-- `~/.cache/io-diag/eval-wt.log`, `wt/top-base.err`, `wt/top-fix.out`, `wt/targeted.out`:
-  toplevel eval red at pure HEAD, green with the fix, and the unit settings.
+- `~/.cache/io-diag/eval-wt.log`: the first toplevel eval with the raw `saneBackendNames`
+  error; `~/.cache/io-diag/eval-final.log`: the green toplevel eval at HEAD `f96fc7429` and
+  the evaluated unit settings. The worktree's own `top-base.err` / `top-fix.out` /
+  `targeted.out` went with the worktree when it was removed; their content is the numbers in
+  the Scope line.
 - `~/.cache/crm-diag/`: the parallel session's workspace (read, not written).

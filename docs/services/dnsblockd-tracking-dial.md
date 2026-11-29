@@ -17,7 +17,6 @@ rpi3-dns keeps the module default: the failover peer was not part of the decisio
 
 | Mode                           | Metadata (method, path, IP, user agent) | DNS domain + category | HTTP headers | Payloads |
 | ------------------------------ | --------------------------------------- | --------------------- | ------------ | -------- |
-| `METRICS_ONLY`                 | ❌                                      | ❌                    | ❌           | ❌       |
 | `METADATA_ONLY` (to 2026-11-28) | ✅                                      | ❌                    | ❌           | ❌       |
 | `METADATA_AND_DNS`             | ✅                                      | ✅                    | ❌           | ❌       |
 | `METADATA_AND_DNS_AND_HEADERS` | ✅                                      | ✅                    | ✅           | ❌       |
