@@ -482,6 +482,15 @@ _: {
               assertion = cfg.host == "127.0.0.1" || cfg.host == "::1";
               message = "services.llama-rag.host must be loopback. Expose via reverse proxy if you need remote access.";
             }
+            {
+              # Self-pin for the leak collector (2026-11-29): read the RENDERED
+              # unit, so a later merge or override stripping the cap fails eval
+              # instead of re-arming the standing false positive.
+              assertion = lib.hasInfix "CAP_SYS_PTRACE" (
+                toString config.systemd.services.llama-rag-leak-metrics.serviceConfig.CapabilityBoundingSet
+              );
+              message = "llama-rag-leak-metrics: CapabilityBoundingSet lost CAP_SYS_PTRACE - ss -p cannot map the ${cfg.user}-owned listener pids, so the collector counts every healthy server as a leak (llama_rag_leaks_present 1, Gatus 'llama.cpp Leaked Instances' standing RED)";
+            }
           ];
 
           systemd.services.llama-rag-model-fetch = {
@@ -596,7 +605,14 @@ _: {
               {
                 Type = "oneshot";
                 ExecStart = leakMetricsScript;
-                CapabilityBoundingSet = "CAP_FOWNER CAP_DAC_OVERRIDE";
+                # CAP_SYS_PTRACE (2026-11-29): `ss -tlnp` resolves a socket to
+                # its pid through /proc/<pid>/fd, and the servers run as
+                # cfg.user while this unit is root. A uid mismatch is waived
+                # only for CAP_SYS_PTRACE, so without it the healthy listener
+                # printed no users:(...) and every module-owned server read as
+                # leaked: leaks_present 1 in 1157 of 1159 active 5-min buckets
+                # (2026-11-20..29), 0 only while the unit was down.
+                CapabilityBoundingSet = "CAP_FOWNER CAP_DAC_OVERRIDE CAP_SYS_PTRACE";
                 TimeoutStartSec = "1min";
               }
               ioTier.background

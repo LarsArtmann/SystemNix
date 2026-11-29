@@ -1187,6 +1187,11 @@ in
 
                       if [ "$delta" -gt "$THRESHOLD" ]; then
                         echo "WARNING: /data grew $delta_human in 24h (threshold: 5G)"
+                        # The baseline advances on every run, this one too: an
+                        # exit before the write froze it on 2026-11-16, and
+                        # every later night reported the same 12-day delta as
+                        # "in 24h".
+                        printf '%s' "$current_bytes" > "$STATE_FILE"
                         exit 1
                       else
                         echo "Growth: $delta_human in 24h (under 5G threshold)"
