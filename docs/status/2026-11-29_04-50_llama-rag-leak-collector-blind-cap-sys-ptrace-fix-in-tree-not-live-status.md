@@ -14,6 +14,8 @@
 - **Why it fired at 17:00 on 11-28:** the unit came back at 16:25 (generation 1034 activation) after being dark since boot.
 - **Live state (unprivileged):** the `llama-embeddings.service` cgroup holds exactly one process, PID 2756327, listening on `127.0.0.1:8848` since 17:04:42. The textfile reads `llama_rag_leaked_instances 1`, `leaks_present 1`, `scrape_errors 0`.
 - **Mechanism A/B:** the same `ss` 7.3.0 binary names the uid-1000 listener's pid for a uid-1000 reader and for no reader lacking the cap (`readlink /proc/2756327/fd/5` denied under `unshare -U -r`, `socket:[55499847]` as lars). Listeners owned by uid 0, 64707, 979, 964 show no pid to lars.
+- **Collector's live capability set (captured 04:50:00.272, `/proc/<pid>/status`):** the unit's `ss` child (pid 988614) ran as uid 0 with `CapEff`, `CapPrm` and `CapBnd` all `000000000000000a` (DAC_OVERRIDE + FOWNER, bit 19 unset) and `NoNewPrivileges 1`. Its `pgrep` child (pid 988905) and the script show the same set.
+- **The deployed script, run by a reader that can read the fd table:** the generation 1034 store script with only its output directory redirected, run as uid 1000 (the server's uid), writes `llama_rag_leaked_instances 0`, `llama_rag_leaks_present 0`, `llama_rag_scrape_errors 0`. Same script, same binaries, same sockets: the verdict flips on fd readability alone.
 - **Ruled out:** the generation 1034 iproute2 bump (7.2.0 to 7.3.0). Output format identical. The collector unit body is unchanged since generation 995 (2026-11-10). The iproute2 `ss` reads `/proc/<pid>/fd/` (strace).
 - **Journal on 11-26 07:15:** a `systemctl start llama-rag-leak-metrics` plus the timer run wrote 0 while the unit was active, then 07:20 wrote 1 again. Not explained (26 such transitional samples exist); it does not change the picture.
 
@@ -39,7 +41,7 @@ No explicit commit by this session; the auto-commit daemon swept the four files 
 ## b) Partially done
 
 1. **Live proof of the fix.** Not possible from this shell: `sudo -n true` exits 1 (no new privileges). The fix is on disk in git only.
-2. **Live capture of the collector's `CapEff`.** My poll loop for the 04:45 and 04:50 runs caught nothing (`SECONDS` unset in the tool shell, then the 04:50 loop had not been read). The claim "collector lacks bit 19" rests on the unit file, not on a `/proc` reading by this run.
+2. **Live capture of the collector's `CapEff`.** Done at 04:50:00 (see Evidence). The first poll loop (04:45) caught nothing: `SECONDS` is empty in the tool shell. An earlier version of this file said the capture had failed; corrected in this revision.
 
 ## c) Not started
 
@@ -54,6 +56,8 @@ No explicit commit by this session; the auto-commit daemon swept the four files 
 3. **Several wasted ClickHouse queries** (unknown column `time_unix_nano`, unaliased joins, `printf '%04X'` unsupported in the tool shell, `env` blocked in yolo mode, `SECONDS` empty). About six round trips lost.
 4. **Wall-clock gap.** The first dispatch (2026-11-28 17:07) ended without a verdict; the second arrived 11 hours later. One observation is not one run.
 5. **The edit went through the tool shell edit tools and was parsed in the next call, not the same call** (the AGENTS rule for eval-forced files). The change was one token, parse passed.
+6. **Run 2's full verdict went to the wrong file.** At 04:40 `tq verdict --file /tmp/tq-verdict-80321477.json` was used: the first dispatch's path, no run behind it. The live file (`675860665`) then got an interim at 04:41 and the final at 04:50. The stray 2,931-byte file is still in `/tmp`.
+7. **This report was first written from a stale reading.** At 04:49:57 the 04:50 capture had not run yet and its line read as a failure. The first version went into the daemon commit `17c94bc48`; this revision corrects it.
 
 ## e) What we should improve
 
@@ -66,7 +70,7 @@ No explicit commit by this session; the auto-commit daemon swept the four files 
 
 ## f) Next (ordered; 1 to 3 close this incident)
 
-1. Owner: deploy (`nix run .#deploy`, or `scripts/deploy-when-quiescent.sh --fire`). The last attempt (11-28 17:40) was blocked at pre-deploy by `attribute 'signoz-retention' missing` at `flake/parts/checks/selftests.nix:489`; fix that first if it still stands.
+1. Deploy: in flight since 04:45:28 (`/var/log/systemnix-deploys/2026-11-29_04-45-28.log`, started by another session, entry gates green, pre-deploy validation running at 04:59). The 11-28 17:40 attempt was blocked at pre-deploy by `attribute 'signoz-retention' missing` at `flake/parts/checks/selftests.nix:489`.
 2. After the deploy: a collector run shows `CapEff=000000000000800a` in `/proc/<pid>/status`.
 3. After the deploy: `llama-rag-leaks.prom` reads `llama_rag_leaks_present 0` while `llama-embeddings.service` is active, and the Gatus check is green within 15 minutes.
 4. Close the `docs/todo/ai-stack.md` watch row "Post-deploy llama-rag verification chain" on both surfaces once 2 and 3 hold.
@@ -81,7 +85,7 @@ No explicit commit by this session; the auto-commit daemon swept the four files 
 13. `journalctl -u llama-rag-leak-metrics`: log the raw verdict per run (pids seen, pids mapped) so the next diagnosis does not need the store.
 14. Re-check `docs/todo/services.md:22` (berth-patterns live verification cluster, `[blocked:deploy]`) after the deploy; it expects `leaks present=0`.
 15. FEATURES.md line 121 still says llama-rag is "BROKEN / re-disabled 2026-09-18"; stale since 2026-10-10.
-16. `docs/status/tasks/2026-11-29_03-59_task-000001a222e6d3232c597e13569900000000.md` was modified at session start by another session; not read by this run.
+16. `docs/status/tasks/2026-11-29_03-59_task-000001a222e6d3232c597e13569900000000.md` is the Bank-Sync Sync Health closeout (another incident, another session); read in part for its verdict and ask conventions.
 17. The deploy process seen running at 04:49 (`depl…` bash, PID 715598) is foreign; whoever owns it should re-check the boot-entry anchor after it.
 18. Uncommitted foreign edits at 04:49: `docs/todo/monitoring.md`, `tests/test-ai-meter.nix`.
 19. io PSI `some` sat at 30 to 40 percent during the 11-28 evening and 8 percent at 04:39; the deploy gates read it at fire time.
