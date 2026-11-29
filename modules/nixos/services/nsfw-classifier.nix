@@ -128,7 +128,9 @@
             # upstream-default) nsfw-classifier group.
             user = lib.mkDefault "lars";
             group = lib.mkDefault "users";
-            modelsDir = lib.mkDefault "/home/lars/projects/nsfw-classifier/models";
+            # The weights live on /data (2026-11-29); the repo's `models` is
+            # a symlink to them, so the old path resolves too.
+            modelsDir = lib.mkDefault "/data/models/nsfw-classifier/models";
             protectHome = false;
             # Old-lock tolerance the upstream default lacks: `?` on the
             # ROCm package keeps a pre-2026-10-15 lock evaluating on the
