@@ -221,6 +221,8 @@ Before my build, the FOD output paths keyed by the three got hashes (`X0q2Dlin�
 
 ## §g Three questions I cannot answer myself
 
+> **Resolved by events (annotated 2026-11-29 05:40; see §i, §j and the 05:18 close-out report).** Question 1 is moot: a parallel session's 16:01 deploy landed generation 1034 and the frozen snapshot is obsolete. Question 2 was never answered and was not needed: I fired nothing. Question 3 is done: the re-measure is upstream at `46da16c` and the consumer shim was dropped on 2026-11-29.
+
 1. **Deploy origin.** Do I fire from the frozen, fully built snapshot `6ad1f8253` (every eval and the whole build passed there; it excludes the ai-meter options another session is iterating on), or from the live HEAD once it is green (carries everything, but any eval-relevant commit by the other sessions during the ~21-minute battery voids §11)?
 2. **Pressure token.** Your two attempts used `DEPLOY_FORCE_PRESSURE=2` at io PSI ~45 % / disk ~101 % / 15–17 guard trips per hour. Now: io PSI avg10 23.5 %, avg60 30.4 %, disk busy not re-sampled, 4 trips in the last 60 min. Do I use `=2` again as you did, or wait for a calm window (the next lock wave can re-stale the FODs while waiting)?
 3. **timesheets upstream.** May I commit the re-measure locally in `~/projects/timesheets` (a parallel session has uncommitted test edits there; the daemon would batch both into one commit), or is that strictly your push-time step?

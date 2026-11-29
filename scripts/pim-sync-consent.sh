@@ -94,14 +94,14 @@ while [ "$#" -gt 0 ]; do
 done
 
 declare -A account_email=(
-  [personal]=lartyhd@gmail.com
-  [work]=lars@helpless.ai
+  ["personal"]=lartyhd@gmail.com
+  ["work"]=lars@helpless.ai
 )
 declare -A token_key=(
-  [personal.json]=pim_sync_token_personal
-  [work.json]=pim_sync_token_work
-  [personal-calendar.json]=pim_sync_token_personal_calendar
-  [work-calendar.json]=pim_sync_token_work_calendar
+  ["personal.json"]=pim_sync_token_personal
+  ["work.json"]=pim_sync_token_work
+  ["personal-calendar.json"]=pim_sync_token_personal_calendar
+  ["work-calendar.json"]=pim_sync_token_work_calendar
 )
 
 if [ -n "$account" ]; then
