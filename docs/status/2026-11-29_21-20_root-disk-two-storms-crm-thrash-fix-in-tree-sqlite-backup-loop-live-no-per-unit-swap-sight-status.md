@@ -429,6 +429,13 @@ next start.
 
 **Intake balance:** 2 queue rows minted this session, 2 closed.
 
+**NOW block:** its first bullet now points at the `[blocked:user]` row above (the block had
+nine bullets, it has ten, the cap).
+
+**TODO gate** (`bash scripts/check-todo-system.sh`, 21:36): rc 0, "TODO queue/library structure
+clean"; its three WARN lines are the standing ones (3567 open rows against a cap of 3555, 133
+entry drifts, 99 unharvested reports) and none names this session's rows or reports.
+
 **Lesson written:** `docs/agents/stability.md` "Unit-budget thrash" (probe set);
 `docs/services/crm.md` "Traps" (corrected tonight). The standing-warning trap is written here
 and in the new monitoring row, not yet in `docs/agents/monitoring.md` (f20).

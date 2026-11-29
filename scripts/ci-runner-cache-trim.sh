@@ -1,0 +1,367 @@
+#!/usr/bin/env bash
+# ci-runner-cache-trim: keep the forgejo runner's cache tree under a size cap.
+# Runbook: docs/services/forgejo.md ("Runner cache cap")
+#
+# The tree holds everything host-mode CI jobs cache on the buildcache SSD:
+# the runner's Go build + module caches and npm cache, plus the job state
+# roots of repos that point their own state at it (eventcatalog-hub: shared
+# caches + per-run dirs). Nothing bounded it: 93 GiB on 2026-11-29, on a
+# 220 GiB disk shared with the standard Go caches.
+#
+# Policy, after one metadata pass over the tree:
+#   total = disk usage of the tree, each inode counted once
+#   if total <= LIMIT: nothing to do
+#   else evict whole units, class by class, oldest (newest file mtime)
+#   first, until total <= TARGET:
+#     1. job state   per-run dirs (run-*); the newest one always stays
+#     2. npm         _cacache + _npx of a cache root, wholesale
+#     3. go build    one <shard>/<action-id> entry pair (-a + -d)
+#     4. go module   one module version (download files + extracted tree);
+#                    golang.org/toolchain stays (a re-download is ~100 MiB
+#                    per job that needs it)
+#   A unit is evictable only when its newest file is older than MIN_AGE, so
+#   fresh CI output is never touched. Anything the classifier does not
+#   recognise is counted, reported and never deleted.
+#
+# Nothing is deleted while the runner cgroup holds more than IDLE_PROCS
+# processes (a job is running): the run is deferred to the next tick.
+#
+# Deletion is rm / find -delete, not trash: the data is rebuildable cache and
+# a trash copy would fill the very volume being capped (the buildcache-gc
+# doctrine). Exit codes: 0 = ran, nothing to do, or deferred (busy);
+# 1 = real error (bad setting, mount missing, inventory walk failed).
+#
+# Standalone + repo-file-backed so the fixture
+# (checks.ci-runner-cache-trim-selftest) executes the SAME text the timer
+# runs. Environment, defaults matching the unit:
+#   CI_CACHE_ROOT=/mnt/buildcache/ci-runner-cache
+#   CI_CACHE_MOUNT=/mnt/buildcache       ROOT must sit on this mount
+#   CI_CACHE_LIMIT_BYTES=53687091200     50 GiB
+#   CI_CACHE_TARGET_BYTES=42949672960    40 GiB, the hysteresis floor
+#   CI_CACHE_MIN_AGE_SECONDS=86400
+#   CI_CACHE_BUSY_CGROUP=                cgroup.procs of the runner unit
+#   CI_CACHE_IDLE_PROCS=1
+#   CI_CACHE_PROM_FILE=                  textfile collector output
+#   CI_CACHE_PLAN_FILE=                  eviction plan, one unit per line
+#   CI_CACHE_DRY_RUN=0                   1 = plan only, delete nothing
+#   CI_CACHE_LOCK_FILE=                  flock target (none when unset)
+
+set -euo pipefail
+
+log() { echo "ci-runner-cache-trim: $*"; }
+die() {
+  echo "ci-runner-cache-trim: ERROR: $*" >&2
+  exit 1
+}
+
+gib() {
+  awk -v bytes="$1" 'BEGIN { printf "%.2f", bytes / 1073741824 }'
+}
+
+ROOT=${CI_CACHE_ROOT:-/mnt/buildcache/ci-runner-cache}
+MOUNT=${CI_CACHE_MOUNT:-/mnt/buildcache}
+LIMIT=${CI_CACHE_LIMIT_BYTES:-53687091200}
+TARGET=${CI_CACHE_TARGET_BYTES:-42949672960}
+MIN_AGE=${CI_CACHE_MIN_AGE_SECONDS:-86400}
+BUSY_CGROUP=${CI_CACHE_BUSY_CGROUP:-}
+IDLE_PROCS=${CI_CACHE_IDLE_PROCS:-1}
+PROM_FILE=${CI_CACHE_PROM_FILE:-}
+PLAN_FILE=${CI_CACHE_PLAN_FILE:-}
+DRY_RUN=${CI_CACHE_DRY_RUN:-0}
+LOCK_FILE=${CI_CACHE_LOCK_FILE:-}
+ROOT=${ROOT%/}
+MOUNT=${MOUNT%/}
+
+for setting in "$LIMIT" "$TARGET" "$MIN_AGE" "$IDLE_PROCS"; do
+  [[ $setting =~ ^[0-9]+$ ]] || die "byte and second settings must be non-negative integers"
+done
+[ "$TARGET" -lt "$LIMIT" ] || die "target ($TARGET) must be below the limit ($LIMIT)"
+[ "$IDLE_PROCS" -ge 1 ] || die "the idle process count must be at least 1"
+
+[ -d "$ROOT" ] || die "root is not a directory: $ROOT"
+[ ! -L "$ROOT" ] || die "root must not be a symlink: $ROOT"
+case "$ROOT" in
+"$MOUNT"/*) ;;
+*)
+  die "root ($ROOT) must be a directory below the mount ($MOUNT), never the mount itself"
+  ;;
+esac
+# A dead automount leaves a shadow directory on the root filesystem: same
+# path, empty or stale content, and deleting there is meaningless at best.
+grep -qs " $MOUNT " /proc/mounts || die "$MOUNT is not a mountpoint, refusing to touch a shadow directory"
+[ "$(stat -c %d "$ROOT")" = "$(stat -c %d "$MOUNT")" ] || die "$ROOT is not on the $MOUNT filesystem"
+
+if [ -n "$LOCK_FILE" ]; then
+  exec 9>"$LOCK_FILE"
+  flock -n 9 || {
+    log "another trim holds $LOCK_FILE, exiting"
+    exit 0
+  }
+fi
+
+# The idle daemon is one process; a running job adds the job process tree.
+runner_busy() {
+  [ -n "$BUSY_CGROUP" ] &&
+    [ -r "$BUSY_CGROUP" ] &&
+    [ "$(wc -l <"$BUSY_CGROUP")" -gt "$IDLE_PROCS" ]
+}
+
+NOW=$(date +%s)
+CUTOFF=$((NOW - MIN_AGE))
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/ci-runner-cache-trim.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+
+# stdin: device, inode, 512-byte blocks, mtime, path relative to ROOT (the
+# path is last so it may contain any character). stdout: the eviction plan,
+# one "class<TAB>key[<TAB>key2]" line per unit. sf: human summary,
+# mf: machine-readable totals.
+read -r -d '' PLAN_AWK <<'AWK' || true
+function join(c, from, to,    s, i) {
+  if (to < from) return ""
+  s = c[from]
+  for (i = from + 1; i <= to; i++) s = s "/" c[i]
+  return s
+}
+function classify(path,    n, c, i, j, last, ver, id, module) {
+  n = split(path, c, "/")
+  if (n < 2) return "other\t\t"
+  for (i = 1; i <= 2 && i < n; i++)
+    if (c[i] ~ /^run-/) return "state\t" join(c, 1, i) "\t"
+  for (i = 2; i < n; i++)
+    if (c[i] ~ /^_(cacache|npx|update-notifier-last-checked)$/)
+      return "npm\t" join(c, 1, i - 1) "\t"
+  if (c[n - 1] ~ /^[0-9a-f][0-9a-f]$/ && c[n] ~ /^[0-9a-f]{64}-[ad]$/) {
+    id = c[n]
+    sub(/-[ad]$/, "", id)
+    return "gocache\t" join(c, 1, n - 1) "/" id "\t"
+  }
+  for (i = 1; i <= 2 && i < n; i++)
+    if (index(c[i], "@") > 0) {
+      if (index(c[i], "golang.org/toolchain@") == 1) return "keep\t\t"
+      return "mod\t" join(c, 1, i - 1) "\t" c[i]
+    }
+  for (j = 2; j < n; j++)
+    if (c[j] == "@v") {
+      last = 0
+      for (i = 1; i < j; i++)
+        if (c[i] == "cache" && c[i + 1] == "download") last = i
+      if (last == 0) break
+      if (c[last + 2] == "sumdb") return "keep\t\t"
+      if (j == n - 1 && c[n] ~ /\.[a-z]+$/) {
+        if (c[n] ~ /\.lock$/) return "keep\t\t"
+        module = join(c, last + 2, j - 1)
+        if (module == "golang.org/toolchain") return "keep\t\t"
+        ver = c[n]
+        sub(/\.[a-z]+$/, "", ver)
+        return "mod\t" join(c, 1, last - 1) "\t" module "@" ver
+      }
+      break
+    }
+  return "other\t\t"
+}
+{
+  path = $0
+  sub(/^[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t/, "", path)
+  if (seen[$1 ":" $2]++) next
+  bytes = $3 * 512
+  total += bytes
+  files++
+  cls = classify(path)
+  split(cls, f, "\t")
+  cl = f[1]
+  cb[cl] += bytes
+  cf[cl]++
+  if (cl == "other" || cl == "keep") next
+  k = cl SUBSEP f[2] SUBSEP f[3]
+  ub[k] += bytes
+  uf[k]++
+  if ($4 > um[k]) um[k] = $4
+}
+END {
+  gib = 1073741824
+  nc[1] = "state"; nc[2] = "npm"; nc[3] = "gocache"; nc[4] = "mod"; nc[5] = "keep"; nc[6] = "other"
+  printf "inventory: %.2f GiB in %d files, each inode once\n", total / gib, files > sf
+  for (i = 1; i <= 6; i++)
+    printf "  %-8s %8.2f GiB  %d files\n", nc[i], cb[nc[i]] / gib, cf[nc[i]] > sf
+  over = (total > limit) ? 1 : 0
+  evicted = 0
+  efiles = 0
+  if (over) {
+    newest = ""
+    for (k in ub)
+      if (index(k, "state" SUBSEP) == 1 && (newest == "" || um[k] > um[newest])) newest = k
+    need = total - target
+    for (ci = 1; ci <= 4 && need > 0; ci++) {
+      delete list
+      for (k in ub) {
+        if (index(k, nc[ci] SUBSEP) != 1) continue
+        if (now - um[k] < min_age) continue
+        if (k == newest) continue
+        list[sprintf("%012d\t%s", int(um[k]), k)] = 1
+      }
+      n = 0
+      b = 0
+      PROCINFO["sorted_in"] = "@ind_str_asc"
+      for (e in list) {
+        if (need <= 0) break
+        k = substr(e, index(e, "\t") + 1)
+        split(k, f, SUBSEP)
+        print f[1] "\t" f[2] "\t" f[3]
+        evicted += ub[k]
+        efiles += uf[k]
+        need -= ub[k]
+        n++
+        b += ub[k]
+      }
+      delete PROCINFO["sorted_in"]
+      printf "  evict %-8s %d units, %.2f GiB\n", nc[ci], n, b / gib > sf
+    }
+  }
+  after = total - evicted
+  printf "total=%d\nover=%d\nevicted=%d\nevicted_files=%d\nafter=%d\nafter_over=%d\n", total, over, evicted, efiles, after, (after > limit) ? 1 : 0 > mf
+  for (i = 1; i <= 6; i++) printf "class_%s=%d\n", nc[i], cb[nc[i]] > mf
+}
+AWK
+
+log "start: root=$ROOT cap=$(gib "$LIMIT") GiB, floor=$(gib "$TARGET") GiB, min age ${MIN_AGE}s"
+
+if runner_busy; then
+  log "runner busy ($(wc -l <"$BUSY_CGROUP") processes in its cgroup), run deferred"
+  DEFERRED=1
+  write_prom
+  exit 0
+fi
+DEFERRED=0
+
+log "inventory walk started at $(date +%T)"
+find "$ROOT" -xdev -type f -printf '%D\t%i\t%b\t%T@\t%P\n' 2>"$WORK/find.err" |
+  awk -v now="$NOW" -v min_age="$MIN_AGE" -v limit="$LIMIT" -v target="$TARGET" \
+    -v sf="$WORK/summary" -v mf="$WORK/metrics" "$PLAN_AWK" >"$WORK/victims" ||
+  {
+    cat "$WORK/find.err" >&2
+    die "inventory walk failed"
+  }
+[ -s "$WORK/find.err" ] && {
+  cat "$WORK/find.err" >&2
+  die "inventory walk reported errors"
+}
+cat "$WORK/summary" >&2
+log "inventory walk finished at $(date +%T)"
+
+mval() { sed -n "s/^$1=//p" "$WORK/metrics"; }
+TOTAL=$(mval total)
+OVER=$(mval over)
+EVICTED=$(mval evicted)
+EFILES=$(mval evicted_files)
+AFTER=$(mval after)
+AFTER_OVER=$(mval after_over)
+
+write_prom() {
+  [ -n "$PROM_FILE" ] || return 0
+  local tmp
+  tmp=$(mktemp "$PROM_FILE.XXXXXX")
+  {
+    echo "# HELP ci_runner_cache_bytes Disk usage of the forgejo runner cache tree at the start of the last trim run, in bytes, each inode once"
+    echo "# TYPE ci_runner_cache_bytes gauge"
+    echo "ci_runner_cache_bytes ${TOTAL:-0}"
+    echo "# HELP ci_runner_cache_after_bytes Disk usage of the forgejo runner cache tree after the last trim run, in bytes"
+    echo "# TYPE ci_runner_cache_after_bytes gauge"
+    echo "ci_runner_cache_after_bytes ${AFTER:-0}"
+    echo "# HELP ci_runner_cache_limit_bytes Configured size cap of the forgejo runner cache tree, in bytes"
+    echo "# TYPE ci_runner_cache_limit_bytes gauge"
+    echo "ci_runner_cache_limit_bytes $LIMIT"
+    echo "# HELP ci_runner_cache_over_limit Whether the forgejo runner cache tree was still above its cap when the last trim run ended"
+    echo "# TYPE ci_runner_cache_over_limit gauge"
+    echo "ci_runner_cache_over_limit ${AFTER_OVER:-1}"
+    echo "# HELP ci_runner_cache_deferred Whether the last trim run deleted nothing because a CI job was running"
+    echo "# TYPE ci_runner_cache_deferred gauge"
+    echo "ci_runner_cache_deferred $DEFERRED"
+    echo "# HELP ci_runner_cache_evicted_bytes Disk usage removed by the last trim run, in bytes"
+    echo "# TYPE ci_runner_cache_evicted_bytes gauge"
+    echo "ci_runner_cache_evicted_bytes ${EVICTED:-0}"
+    echo "# HELP ci_runner_cache_evicted_files Files removed by the last trim run"
+    echo "# TYPE ci_runner_cache_evicted_files gauge"
+    echo "ci_runner_cache_evicted_files ${EFILES:-0}"
+    echo "# HELP ci_runner_cache_class_bytes Disk usage of the forgejo runner cache tree by class at the start of the last trim run, in bytes"
+    echo "# TYPE ci_runner_cache_class_bytes gauge"
+    for cls in state npm gocache mod keep other; do
+      echo "ci_runner_cache_class_bytes{class=\"$cls\"} $(mval "class_$cls")"
+    done
+    echo "# HELP ci_runner_cache_trim_time_seconds Unix time of the last trim run start"
+    echo "# TYPE ci_runner_cache_trim_time_seconds gauge"
+    echo "ci_runner_cache_trim_time_seconds $NOW"
+  } >"$tmp"
+  chmod 644 "$tmp"
+  mv -f "$tmp" "$PROM_FILE"
+}
+``****
+
+if [ "$OVER" = 0 ]; then
+  log "within cap: $(gib "$TOTAL") GiB <= $(gib "$LIMIT") GiB, nothing to evict"
+  write_prom
+  exit 0
+fi
+
+if [ ! -s "$WORK/victims" ]; then
+  log "WARN over the cap ($(gib "$TOTAL") GiB > $(gib "$LIMIT") GiB) and no unit is older than ${MIN_AGE}s: nothing evicted, the next tick retries"
+  write_prom
+  exit 0
+fi
+
+if [ -n "$PLAN_FILE" ]; then
+  cp "$WORK/victims" "$PLAN_FILE"
+fi
+if [ "$DRY_RUN" = 1 ]; then
+  log "dry run over the cap ($(gib "$TOTAL") GiB > $(gib "$LIMIT") GiB): plan would evict $(gib "$EVICTED") GiB in $EFILES files, nothing deleted"
+  exit 0
+fi
+
+# Re-checked after the walk, which can take minutes: a job that started
+# during it must never lose files under its hands.
+if runner_busy; then
+  log "runner busy after the walk, eviction deferred, nothing deleted"
+  DEFERRED=1
+  write_prom
+  exit 0
+fi
+
+apply_victims() {
+  local cutoff_ref="$WORK/cutoff" class key key2 module version count=0
+  touch -d "@$CUTOFF" "$cutoff_ref"
+  : >"$WORK/gocache-paths"
+  while IFS=$'\t' read -r class key key2; do
+    case "$class" in
+    state)
+      # Age-filtered on purpose: a file that appeared in the dir after the
+      # walk survives, and a dir that still holds one is left in place.
+      find "$ROOT/$key" -xdev -depth ! -newer "$cutoff_ref" \( -type f -o -type l \) -delete
+      find "$ROOT/$key" -xdev -depth -type d -empty -delete
+      ;;
+    npm)
+      rm -rf -- "$ROOT/$key/_cacache" "$ROOT/$key/_npx"
+      ;;
+    gocache)
+      printf '%s\0' "$ROOT/$key-a" "$ROOT/$key-d" >>"$WORK/gocache-paths"
+      ;;
+    mod)
+      module=${key2%@*}
+      version=${key2##*@}
+      rm -rf -- "$ROOT/$key/$key2"
+      find "$ROOT/$key/cache/download/$module/@v" -maxdepth 1 -type f -name "$version.*" ! -name "$version.lock" -delete
+      ;;
+    esac
+    count=$((count + 1))
+  done <"$WORK/victims"
+  xargs -0 -r rm -f -- <"$WORK/gocache-paths"
+  echo "$count"
+}
+
+USED_BEFORE=$(df -B1 --output=used "$MOUNT" | tail -n1 | tr -dc '0-9')
+EVICTED_UNITS=$(apply_victims)
+USED_AFTER=$(df -B1 --output=used "$MOUNT" | tail -n1 | tr -dc '0-9')
+log "evicted $EVICTED_UNITS units: $(gib "$EVICTED") GiB in $EFILES files planned, $(gib "$((USED_BEFORE - USED_AFTER))") GiB freed on $MOUNT"
+if [ "$AFTER_OVER" = 1 ]; then
+  log "WARN still over the cap after eviction ($(gib "$AFTER") GiB > $(gib "$LIMIT") GiB): the rest is younger than ${MIN_AGE}s or pinned, the next tick retries"
+fi
+write_prom
+log "done at $(date +%T)"
