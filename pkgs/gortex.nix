@@ -3,9 +3,9 @@
   stdenvNoCC,
   fetchurl,
 }:
-# Gortex (zzet/gortex) — code-intelligence engine: indexes repositories into a
-# queryable knowledge graph (tree-sitter AST, call graph, impact/blast radius)
-# and serves it to the CLI and to MCP clients from ONE per-user daemon.
+# Gortex (zzet/gortex): code-intelligence engine. It indexes repositories into
+# a queryable knowledge graph (tree-sitter AST, call graph, impact/blast
+# radius) and serves it to the CLI and to MCP clients from ONE per-user daemon.
 #
 # PACKAGED AS THE UPSTREAM RELEASE BINARY, not a source build: the tarball is
 # the artifact `gortex install` downloads, a static ELF with no interpreter
@@ -45,8 +45,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     install -Dm755 gortex $out/bin/gortex
     install -Dm644 LICENSE.md $out/share/licenses/gortex/LICENSE.md
 
-    # Runs the pinned binary inside the sandbox: proves it is the claimed
-    # version AND that it still executes with no loader or libraries.
+    # Runs the pinned binary inside the sandbox. Proves it is the claimed
+    # version, and that it still executes with no loader or libraries.
     version_output=$($out/bin/gortex version)
     [[ "$version_output" == "gortex v${finalAttrs.version}"* ]] || {
       echo "gortex: unexpected version output: $version_output" >&2
