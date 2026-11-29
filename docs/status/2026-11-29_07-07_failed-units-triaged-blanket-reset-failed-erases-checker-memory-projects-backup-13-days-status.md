@@ -10,9 +10,9 @@ line "12 unrelated units are failed … Not touched."
 **Verified in this session (commands run, artifacts read):**
 
 - `date` at report time: `2026-11-29 07:16:25 CET`. `git rev-parse --short HEAD`: `b3bb993e8`
-  (daemon commit 07:16:23). The tree was clean at 07:16; this session's own edits rode the
-  daemon commits `30c93dc7a` (07:13:40) and `b3bb993e8` (07:16:23), each batched with another
-  session's files.
+  (daemon commit 07:16:23). At the last edit (07:24) HEAD was `592e5a0d5`. The tree was clean
+  at 07:16; this session's own edits rode the daemon commits `30c93dc7a` (07:13:40),
+  `b3bb993e8` (07:16:23) and `592e5a0d5` (07:20:28), each batched with another session's files.
 - Live system: `/run/current-system` is `c25v4icr…`, equal to `system-1034-link` (2026-11-28
   16:59); boot `56ba232e…` unchanged since 10:46 on 11-28. `systemctl list-units --state=failed`
   at 07:16: `forgejo-restore-drill`, `inboxclean-sync`, `service-health-check`.
@@ -195,7 +195,7 @@ run ended the same way. Two weeks without a completed restore drill.
 7. **Mechanical reads go to flash subagents.** The owner's directive stands; this turn ignored it.
 8. **Write the lesson when learned.** The WAIT state is not a reason to delay a two-line memory.
 
-## f) NEXT (ordered by impact; 24 items, not padded to 50)
+## f) NEXT (ordered by impact; 23 items, not padded to 50)
 
 | # | Task | Impact | Effort | Class | Harvested to |
 | --- | --- | --- | --- | --- | --- |
@@ -277,7 +277,16 @@ exception of the queue header. Open queue rows at 07:16: 3568 (cap 3555).
 discipline": a cleared `failed` flag is not a recovery; read `ExecMainStatus`; the checker's
 ledger and `reset-failed`; `systemctl cat` cannot see a store-path script.
 
-**TODO gate:** see the line below (filled in after the run).
+**TODO gate:** `bash scripts/check-todo-system.sh` after the harvest (07:19-07:24,
+`~/.cache/fodfix-20261128/todo-gate5.log`): rc 0, "OK: TODO queue/library structure clean".
+WARNs, all three older than this session: open queue rows 3568 over the cap 3555 (+13),
+133 queue/library drifts (unchanged by the retag), 97 unharvested §f-bearing reports
+(unchanged; this report is not among them).
+
+**Noticed in the shared tree at 07:20, not mine and not read:** another session has
+`AGENTS.md`, `CHANGELOG.md`, `docs/agents/shell-devtools.md` and `docs/todo/ai-stack.md`
+open (modified, uncommitted); earlier `platforms/nixos/secrets/pim-sync.yaml`. This session's
+`AGENTS.md` bullet is committed (`b3bb993e8`).
 
 ## Evidence files
 

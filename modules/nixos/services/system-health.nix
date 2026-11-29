@@ -406,7 +406,8 @@ _: {
           # a background job writing "<status> <count>" to its WALK_DIR
           # file while the rest of the collector proceeds; results are
           # consumed after `wait` (the oomd block, the LAST launcher).
-          # Worst case = the longest single budget (60s), not the sum.
+          # Worst case = the longest single budget (90s, the pocket-id
+          # walk), not the sum.
           walk_journal() {
             local outfile="$1" unit="$2" since="$3" pattern="$4" budget="$5"
             local count="" status=0
@@ -861,6 +862,11 @@ _: {
           # Continuous cover where deploy-time smoke has none. Same journal
           # doctrine as oomd/forgejo/pma: --since window + timeout ceiling +
           # journalctl exit<=1 both valid + fail-closed scrape_errors.
+          # Budget is 1.5x the standard 60s walk (2026-11-29): the former
+          # 30s cap timed out (status 124) 9 to 33 times a day on a
+          # CPU/IO-starved box, with no lock storm behind it, and chained
+          # timeouts turned "Pocket ID SQLite Health" red fail-closed; the
+          # walk itself needs about a quarter second of CPU on a quiet box.
           collect_pocket_id_busy=${lib.boolToString cfg.collectPocketIdBusy}
           POCKET_ID_BUSY_EVENTS_24H=""
           POCKET_ID_BUSY_OVER=""
@@ -870,7 +876,7 @@ _: {
             # Parallel walk (walk_journal); consumed after the `wait` in the
             # oomd block.
             POCKET_ID_WALK_LAUNCHED=1
-            walk_journal "$WALK_DIR/pocket-id" pocket-id.service "-24h" "database is locked" 30 &
+            walk_journal "$WALK_DIR/pocket-id" pocket-id.service "-24h" "database is locked" 90 &
           fi
 
           # === PapDashboard ingest success-count (2026-08-18 sweep ask) ===
