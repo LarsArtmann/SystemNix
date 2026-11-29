@@ -100,7 +100,10 @@ for f in "${files[@]}"; do
   # hard-killed units never run an untrapped EXIT); with a trap, an
   # ordinary timeout/TERM exit cleans up.
   if grep -qE 'mktemp' <(code) && grep -qE 'textfile_collectors|textfileDir' "$f"; then
-    if ! grep -qE "trap ['\"].*rm -f" <(code); then
+    # rm -rf counts: mktemp -d sites trap with rm -rf (a DIRECTORY needs
+    # -r); the detector used to accept only `rm -f` and false-FAILED the
+    # forgejo-backup dump leg (2026-11-29, blocked an unrelated commit).
+    if ! grep -qE "trap ['\"].*rm -(rf|f)" <(code); then
       echo "FAIL [$rel] C: mktemp'd .prom tmp without EXIT trap (kill leaves .prom.XXXXXX litter; add trap 'rm -f \"\$TMP\"' EXIT):"
       grep -nE 'mktemp' "$f" | head -1 | sed 's/^/  /'
       fail=1
