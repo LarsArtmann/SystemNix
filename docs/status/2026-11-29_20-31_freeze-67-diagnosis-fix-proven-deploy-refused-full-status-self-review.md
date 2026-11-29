@@ -4,6 +4,50 @@
 request (20:31). Diagnosis, fix in tree, proof in frozen worktrees, one gated deploy attempt.
 All times CET. Clock: `date` → `2026-11-29 20:31:39 CET`.
 
+## Update 2026-11-29 22:25 (resumed on the owner's go; fix still NOT LIVE)
+
+The owner released the wait with "keep going until everything works" (21:25). Live is still
+gen-1035. Actions of the resumed session, in order:
+
+1. **21:35, question 1 taken: the four scrub timers are stopped by hand.**
+   `sudo systemctl stop 'btrfs-scrub@-.timer' 'btrfs-scrub@data.timer' 'btrfs-scrub@mnt-pool.timer'
+   'btrfs-scrub@mnt-hot.timer'`, rc 0. All four read `inactive`, `list-timers` shows no next elapse,
+   the four scrub services are `inactive`. A switch restarts them with `Persistent=false`. If no
+   deploy lands they stay stopped until the next switch or boot.
+2. **22:20, the same stopgap for the reboot case:** the four
+   `stamp-btrfs-scrub@{,-data,mnt-pool,mnt-hot}.timer` files under `/var/lib/systemd/timers/` are
+   dated `2026-11-30 00:00:01`, so a boot on the unfixed generation finds no overdue weekly window
+   (next elapse from the stamp: Monday 2026-12-07). Without it a reboot before 00:00 would have
+   re-enabled the timers with `Persistent=true`.
+3. **21:56 and 21:59: two runaway database copies of another session stopped** (the NOW-block row
+   "Root disk pinned since 15:57:57 …"): pid 1713451, `sqlite3 file:/var/lib/dnsblockd/tracking.db
+   ?mode=ro .backup /home/lars/tmp-dnsblockd-repro/tracking.db`, session-160, started 15:57:58,
+   2,452 GB written by 21:52, 86 MB/s and `nvme0n1` 94 % busy in a 10 s sample just before the stop.
+   Its successor pid 1206666 (same command line, `tr2.db`) started 21:57:05 and had written 36.7 GB
+   when it was stopped at 21:59. After both: `nvme0n1` 5 % busy, io PSI some avg10 0.95 (was 11–17).
+   The partial copies under `~/tmp-dnsblockd-repro/` are left for that session. A 2.5 h guard stops
+   further copies of exactly that command (`~/.cache/crash-20261129/backup-loop-guard.sh`, its log
+   `backup-loop-guard.log` beside it).
+4. **New trips:** zone-6 #13946 at 22:10:42 and #13947 at 22:19:35, both "NO eligible headless
+   tree matched" (movers: `system.slice` 327–354 MB/s, `dnsblockd.service` 100 MB/s,
+   `overview.service` 61–70 MB/s, `session-366.scope` 59–67 MB/s; loadavg 290 at 22:18, memory PSI
+   some avg10 97 % at 22:18:48). The trip-recency gate refuses a deploy until 23:19:35 at the earliest.
+5. **22:07: patient deploy watcher armed** (`~/.cache/crash-20261129/patient-deploy.sh`): fires
+   `nix run .#deploy` from the proven worktree when the last trip is at least 61 min old, io PSI some
+   avg10 is below 15 and loadavg-1 below 45; at most 3 attempts, deadline 01:07; never forced. Logs:
+   `patient-deploy.log`, `patient-deploy-attempt-N.log`.
+6. **Failed units (read-only triage, 21:40):** `post-crash-calm-gate` refused at 15:18:05 (exit 1,
+   60 min max wait; `llama-embeddings` stayed down with it); `journal-serve` start-limit-hit at
+   14:18:46 (exit 69 during the dnsblockd outage; `Restart=always`, never retried since);
+   `signoz-provision` exit 1 at 14:25:05 ("Provisioning FAILED: 1 errors"); `crm-liveness`,
+   `crm-alarm-projection-lag`, `pim-sync` and `service-health-check` are timer runs that failed at
+   21:27–21:39, not crash leftovers; `inboxclean-sync` and `browser-history-agent` recovered on their
+   own. A switch starts `post-crash-calm-gate` and `journal-serve` again (both wanted by
+`multi-user.target`); `signoz-provision` is wanted by `signoz.service`, so it only runs when that
+unit restarts or somebody starts it.
+
+The outcome of the deploy and its live verification follows in the next update block.
+
 ## Headline
 
 - **Cause (proven, not inferred):** a one-line config regression at 12:14 (`2d7803a77`) deleted the

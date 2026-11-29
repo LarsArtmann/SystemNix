@@ -149,6 +149,26 @@ _: {
       # The v13 forgejo-runner module's state layout (single instance dir;
       # the gitea-runner nested StateDirectory list is gone with the module).
       runnerStateDir = "/var/lib/forgejo-runner/${hostName}";
+      # Runner cache tree on the buildcache SSD: the runner's Go build and
+      # module caches, npm's cache, and the job state roots repos point at
+      # it. Bounded by the cache-trim unit below.
+      runnerCacheMount = config.services.buildcache.mountPoint or "/mnt/buildcache";
+      runnerCacheRoot = "${runnerCacheMount}/ci-runner-cache";
+      runnerCacheTrim = config.services.forgejo.runnerCacheTrim;
+      runnerCacheUnit = "forgejo-runner-${utils.escapeSystemdPath hostName}";
+      # Single source of truth: the committed script (shellcheck'd by
+      # pre-commit, fixture-tested by checks.ci-runner-cache-trim-selftest).
+      runnerCacheTrimScript = pkgs.writeShellApplication {
+        name = "forgejo-runner-cache-trim";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.findutils
+          pkgs.gawk
+          pkgs.util-linux
+        ];
+        text = builtins.readFile ../../../scripts/ci-runner-cache-trim.sh;
+      };
+      textfileDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
 
       inherit
         (import ./_forgejo-scripts.nix {
@@ -323,6 +343,40 @@ _: {
             unit's third phase. Repos still marked as pull mirrors are
             refused loudly — run forgejo-flip@<name>.service first.
           '';
+        };
+
+        # Size cap for the runner cache tree (2026-11-29, owner directive:
+        # "like 50 GB, auto clean"). The tree had no bound and reached
+        # 93 GiB on the 220 GiB cache SSD it shares with the standard Go
+        # caches. One metadata walk per timed run sizes it; over the limit,
+        # whole units go in the order job state > npm > go build cache > go
+        # module, oldest first, never anything younger than minAgeSeconds
+        # and never while a CI job runs. Body and policy:
+        # scripts/ci-runner-cache-trim.sh.
+        services.forgejo.runnerCacheTrim = {
+          limitBytes = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 50 * 1024 * 1024 * 1024;
+            description = "Disk usage in bytes at which the runner cache tree counts as over its cap.";
+          };
+          targetBytes = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 40 * 1024 * 1024 * 1024;
+            description = "Disk usage in bytes a trim evicts down to once the tree is over limitBytes (the hysteresis floor).";
+          };
+          minAgeSeconds = lib.mkOption {
+            type = lib.types.ints.unsigned;
+            default = 86400;
+            description = "A cache unit is evictable only when its newest file is at least this old, so the last day of CI output is never touched.";
+          };
+          calendar = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [
+              "*-*-* 06:00:00"
+              "*-*-* 18:00:00"
+            ];
+            description = "OnCalendar entries of the trim timer.";
+          };
         };
       };
 
@@ -1157,6 +1211,11 @@ _: {
             assertion = config.fileSystems ? "/mnt/hot";
             message = "services.forgejo.dedicatedSubvolume requires the /mnt/hot Samsung-toplevel mount (hardware-configuration.nix) — forgejo-subvol-bootstrap creates the subvol through it.";
           }
+        ] ++ [
+          {
+            assertion = runnerCacheTrim.targetBytes < runnerCacheTrim.limitBytes;
+            message = "services.forgejo.runnerCacheTrim: targetBytes (${toString runnerCacheTrim.targetBytes}) must be below limitBytes (${toString runnerCacheTrim.limitBytes}).";
+          }
         ];
 
         # 8h btrbk leg freshness collector (fail-closed): reads the newest
@@ -1445,7 +1504,7 @@ _: {
           # generation deployed before `migrate-forgejo-subvol.sh finalize`
           # (observed live 2026-10-06, boots -3..0).
           unitConfig.RequiresMountsFor = lib.optionals dedicated [ stateDir ] ++ [
-            "/mnt/buildcache/ci-runner-cache"
+            "${runnerCacheRoot}"
           ];
           unitConfig.ConditionPathExists = subvolMigratedCondition;
           # Host-mode CI jobs inherit the runner's PATH — the hub workflow
@@ -1494,15 +1553,15 @@ _: {
               # drain is never cut to SIGKILL.
               TimeoutStopSec = "120s";
               Environment = [
-                "GOMODCACHE=/mnt/buildcache/ci-runner-cache/gomodcache"
-                "GOCACHE=/mnt/buildcache/ci-runner-cache/gocache"
-                "npm_config_cache=/mnt/buildcache/ci-runner-cache/npm"
+                "GOMODCACHE=${runnerCacheRoot}/gomodcache"
+                "GOCACHE=${runnerCacheRoot}/gocache"
+                "npm_config_cache=${runnerCacheRoot}/npm"
               ];
               # The v13 module no longer sets ProtectSystem=strict (the
               # gitea-actions-runner module did); kept as inert armor for a
               # future sandbox re-add — the cache env needs the exemption
               # either way (run 99 EROFS precedent).
-              ReadWritePaths = [ "/mnt/buildcache/ci-runner-cache" ];
+              ReadWritePaths = [ "${runnerCacheRoot}" ];
               ExecStartPre = lib.mkForce [
                 ("+" + lib.getExe genRunnerToken)
                 ("+" + lib.getExe provisionRunner)
@@ -1515,9 +1574,9 @@ _: {
                   "+"
                   + pkgs.writeShellScript "forgejo-provision-runner-cache" ''
                     install -d -o root -g gitea-runner-cache -m 2770 \
-                      /mnt/buildcache/ci-runner-cache \
-                      /mnt/buildcache/ci-runner-cache/ec-hub \
-                      /mnt/buildcache/ci-runner-cache/gf-logs 2>/dev/null || true
+                      ${runnerCacheRoot} \
+                      ${runnerCacheRoot}/ec-hub \
+                      ${runnerCacheRoot}/gf-logs 2>/dev/null || true
                     # The chgrp -R/chmod -R repair walks used to live HERE
                     # (inside TimeoutStartSec=3min). Under the 2026-11-14 IO
                     # storm (PSI 99) the walk starved, the start timed out,
@@ -1676,7 +1735,7 @@ _: {
         systemd.services."forgejo-runner-${utils.escapeSystemdPath hostName}-cache-repair" = {
           description = "Repair ci-runner-cache group ownership (stale DynamicUser-uid files) — decoupled from the runner start chain";
           unitConfig = {
-            RequiresMountsFor = [ "/mnt/buildcache/ci-runner-cache" ];
+            RequiresMountsFor = [ "${runnerCacheRoot}" ];
             ConditionPathExists = subvolMigratedCondition;
           };
           serviceConfig = {
@@ -1688,18 +1747,18 @@ _: {
               # offender via -quit; clean trees pay one metadata scan and
               # skip). Old-uid entries elsewhere (gomodcache et al) stay
               # tolerated read-only hits, as before.
-              if ! find /mnt/buildcache/ci-runner-cache/ec-hub \
-                     /mnt/buildcache/ci-runner-cache/gf-logs \
+              if ! find ${runnerCacheRoot}/ec-hub \
+                     ${runnerCacheRoot}/gf-logs \
                      \( ! -group gitea-runner-cache \) -print -quit 2>/dev/null | grep -q .; then
                 echo "forgejo-runner-cache-repair: job state roots group-clean — no walk needed"
                 exit 0
               fi
               chgrp -R gitea-runner-cache \
-                /mnt/buildcache/ci-runner-cache/ec-hub \
-                /mnt/buildcache/ci-runner-cache/gf-logs 2>/dev/null || true
+                ${runnerCacheRoot}/ec-hub \
+                ${runnerCacheRoot}/gf-logs 2>/dev/null || true
               chmod -R g+rwX \
-                /mnt/buildcache/ci-runner-cache/ec-hub \
-                /mnt/buildcache/ci-runner-cache/gf-logs 2>/dev/null || true
+                ${runnerCacheRoot}/ec-hub \
+                ${runnerCacheRoot}/gf-logs 2>/dev/null || true
             ''}";
             TimeoutStartSec = "30min";
           };
@@ -1712,6 +1771,74 @@ _: {
             OnBootSec = "10min";
             OnUnitActiveSec = "15min";
             AccuracySec = "1min";
+          };
+        };
+
+        # Size cap for the runner cache tree (2026-11-29). One metadata walk
+        # per run (1.3M inodes, minutes at the idle IO tier), then eviction
+        # by scripts/ci-runner-cache-trim.sh. Twice a day so a burst of hub
+        # runs cannot sit over the cap for long; Persistent covers a tick
+        # missed while the mount was dead (the mount gates condition-skip
+        # the unit). Deliberately NOT a boot or deploy unit: the walk is too
+        # heavy to ride every switch.
+        systemd.services."${runnerCacheUnit}-cache-trim" = {
+          description = "Keep the runner cache tree under ${toString (runnerCacheTrim.limitBytes / (1024 * 1024 * 1024))} GiB (evicts oldest job state and cache entries)";
+          unitConfig = {
+            RequiresMountsFor = [ runnerCacheRoot ];
+            ConditionPathExists = subvolMigratedCondition;
+            # A dead automount leaves a shadow dir on the QLC root: the trim
+            # must never run against that.
+            ConditionPathIsMountPoint = runnerCacheMount;
+          };
+          startLimitBurst = 3;
+          startLimitIntervalSec = 300;
+          inherit onFailure;
+          environment = {
+            CI_CACHE_ROOT = runnerCacheRoot;
+            CI_CACHE_MOUNT = runnerCacheMount;
+            CI_CACHE_LIMIT_BYTES = toString runnerCacheTrim.limitBytes;
+            CI_CACHE_TARGET_BYTES = toString runnerCacheTrim.targetBytes;
+            CI_CACHE_MIN_AGE_SECONDS = toString runnerCacheTrim.minAgeSeconds;
+            # system.slice/<unit> is where systemd places a system service
+            # without an explicit Slice=; the file is absent while the
+            # runner is down, which reads as idle.
+            CI_CACHE_BUSY_CGROUP = "/sys/fs/cgroup/system.slice/${runnerCacheUnit}.service/cgroup.procs";
+            CI_CACHE_PROM_FILE = "${textfileDir}/ci-runner-cache.prom";
+            CI_CACHE_LOCK_FILE = "/run/forgejo-runner-cache-trim.lock";
+          };
+          serviceConfig = lib.mkMerge [
+            {
+              Type = "oneshot";
+              # root: the tree mixes root, group and dead DynamicUser uids,
+              # and the read-only module dirs need CAP_DAC_OVERRIDE to
+              # unlink from.
+              User = "root";
+              # Metadata-bound on the DRAM-less USB SSD: a cold pass under
+              # load took over 15 min for 1.1M of the 1.3M inodes.
+              TimeoutStartSec = "2h";
+            }
+            (harden {
+              # awk holds one inode key per file (1.3M entries).
+              MemoryMax = "1G";
+              ReadWritePaths = [
+                runnerCacheRoot
+                textfileDir
+              ];
+              CapabilityBoundingSet = "CAP_DAC_OVERRIDE CAP_FOWNER";
+            })
+            ioTier.maintenance
+            (serviceOneshotDefaults { })
+          ];
+          script = "exec ${lib.getExe runnerCacheTrimScript}";
+        };
+
+        systemd.timers."${runnerCacheUnit}-cache-trim" = {
+          description = "Twice-daily runner cache size cap";
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnCalendar = runnerCacheTrim.calendar;
+            Persistent = true;
+            RandomizedDelaySec = "10m";
           };
         };
 
@@ -1733,10 +1860,10 @@ _: {
             # component, so an undeclared parent lands root:root 0755 and the
             # runner's group-writable children become unwritable (2026-10-16
             # run 98: Go build cache init died against the 755 parent)
-            "d /mnt/buildcache/ci-runner-cache 2770 root gitea-runner-cache - -"
-            "d /mnt/buildcache/ci-runner-cache/gomodcache 0770 root gitea-runner-cache - -"
-            "d /mnt/buildcache/ci-runner-cache/gocache 0770 root gitea-runner-cache - -"
-            "d /mnt/buildcache/ci-runner-cache/npm 0770 root gitea-runner-cache - -"
+            "d ${runnerCacheRoot} 2770 root gitea-runner-cache - -"
+            "d ${runnerCacheRoot}/gomodcache 0770 root gitea-runner-cache - -"
+            "d ${runnerCacheRoot}/gocache 0770 root gitea-runner-cache - -"
+            "d ${runnerCacheRoot}/npm 0770 root gitea-runner-cache - -"
           ]
           ++ lib.mapAttrsToList (
             name: path: "L+ /var/lib/forgejo/custom/public/assets/css/${name} - - - - ${path}"

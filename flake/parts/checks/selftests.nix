@@ -492,6 +492,52 @@
             touch $out
           '';
 
+        # Forgejo runner cache size cap (2026-11-29): the eviction planner
+        # decides what tens of GiB of CI cache lose, so a wrong class, order
+        # or age gate would delete warm cache or leave the cap unenforced.
+        # Leg 1 runs the repo text, leg 2 the RENDERED wrapper the timer
+        # execs, after asserting the call-site contract.
+        ci-runner-cache-trim-selftest = pkgs.runCommand "ci-runner-cache-trim-selftest" { } ''
+          export PATH="${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${pkgs.gawk}/bin:${pkgs.util-linux}/bin:${pkgs.gnugrep}/bin:${pkgs.bash}/bin"
+          scratch=$(mktemp -d)
+          cp ${root}/scripts/ci-runner-cache-trim.sh "$scratch/ci-runner-cache-trim.sh"
+          cp ${root}/scripts/test-ci-runner-cache-trim.sh "$scratch/test-ci-runner-cache-trim.sh"
+          bash "$scratch/test-ci-runner-cache-trim.sh"
+          touch $out
+        '';
+
+        ci-runner-cache-trim-rendered =
+          let
+            services = inputs.self.nixosConfigurations.evo-x2.config.systemd.services;
+            trimUnit = lib.findFirst (
+              name: lib.hasInfix "forgejo-runner-" name && lib.hasSuffix "-cache-trim" name
+            ) null (lib.attrNames services);
+            trim = services.${trimUnit};
+            # Call-site contract: the cap, floor and age gate must reach the
+            # script as numeric strings (a bare var or an empty string
+            # renders differently and fails here), and the wrapper must be
+            # what the unit execs.
+            contract =
+              assert lib.isString trimUnit && trimUnit != null;
+              assert trim.environment.CI_CACHE_LIMIT_BYTES == "53687091200";
+              assert trim.environment.CI_CACHE_TARGET_BYTES == "42949672960";
+              assert trim.environment.CI_CACHE_MIN_AGE_SECONDS == "86400";
+              assert lib.hasPrefix "exec " trim.serviceConfig.ExecStart;
+              builtins.substring 5 (-1) trim.serviceConfig.ExecStart;
+          in
+          pkgs.runCommand "ci-runner-cache-trim-rendered" { } ''
+            export PATH="${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${pkgs.gawk}/bin:${pkgs.util-linux}/bin:${pkgs.gnugrep}/bin:${pkgs.bash}/bin"
+            trim="${contract}"
+            [ -x "$trim" ] || { echo "FAIL: the trim unit does not exec an executable wrapper: $trim"; exit 1; }
+            # The wrapper must carry its own runtimeInputs: a dropped gawk
+            # from the writeShellApplication would die on the timer even
+            # though the harness PATH here masks it.
+            grep -q '/gawk[^/ ]*/bin' "$trim" \
+              || { echo "FAIL: rendered trim wrapper lacks its own gawk runtimeInput"; exit 1; }
+            CI_CACHE_TRIM_SCRIPT="$trim" bash ${root}/scripts/test-ci-runner-cache-trim.sh
+            touch $out
+          '';
+
         # signoz-retention (2026-11-28): the metrics/traces/logs TTL converger
         # against stubbed curl + clickhouse-client. Leg 1: the repo text.
         signoz-retention-selftest = pkgs.runCommand "signoz-retention-selftest" { } ''
