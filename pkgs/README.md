@@ -1,6 +1,6 @@
 # Custom Packages
 
-Custom Nix package definitions used across SystemNix. All packages are built via overlays in `flake.nix` and exposed as flake outputs.
+Custom Nix package definitions used across SystemNix. All packages are built via overlays in `overlays/` and exposed as flake outputs.
 
 ## Packages
 
@@ -11,7 +11,7 @@ Custom Nix package definitions used across SystemNix. All packages are built via
 | [aw-watcher-utilization](#aw-watcher-utilization) | Python   | All      | ActivityWatch system utilization watcher |
 | [netwatch](#netwatch)                             | Rust     | Linux    | Real-time network diagnostics TUI        |
 | [openaudible](#openaudible)                       | AppImage | Linux    | Audible audiobook manager                |
-|                 [gortex](#gortex)                 |Go        |Linux     |Code graph CLI with an MCP server         |
+| [gortex](#gortex)                                 | Go       | Linux    | Code graph CLI with an MCP server        |
 
 > **Note:** The following tools are provided via upstream flake input overlays — no local package file needed:
 > dnsblockd, emeet-pixyd, monitor365, file-and-image-renamer, golangci-lint-auto-configure,
@@ -66,9 +66,10 @@ Code-intelligence engine by [zzet/gortex](https://github.com/zzet/gortex): it in
 - **Platform:** Linux only (x86_64)
 - **Install:** `environment.systemPackages` in `platforms/nixos/system/configuration.nix`
 - **Rule:** never run `gortex install` or `gortex init` on this host; the Crush MCP is declared per project (`docs/agents/shell-devtools.md`)
+
 ## Adding a New Package
 
 1. Create `pkgs/<name>.nix` (or `pkgs/<name>/` directory with `package.nix`)
-2. Add an overlay in `flake.nix` (follow existing patterns)
-3. Add to the `packages` attrset in the `perSystem` block
+2. Add an overlay in `overlays/shared.nix` (Linux-only packages inside its `isLinux` block) or `overlays/linux.nix` (flake-input packages)
+3. Add it to the `packages` output in `flake/parts/packages.nix` (`inherit (pkgs) <name>`; Linux-only names go in the `isLinux` block)
 4. Add to the appropriate overlay list (shared or Linux-only)
