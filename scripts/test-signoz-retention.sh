@@ -192,6 +192,17 @@ for stub in "$STUB_DIR/bin/clickhouse-client" "$STUB_DIR/bin/curl"; do
   sed -i "1c#!$BASH" "$stub"
 done
 
+# Shadow curl and clickhouse-client with FUNCTIONS, not PATH: the rendered
+# writeShellApplication wrapper prepends its runtimeInputs to PATH at its own
+# start, so a PATH-first stub loses to the real binaries inside it (the
+# store-client leg ran the REAL clickhouse-client until 2026-11-29). BASH_ENV
+# is sourced by every non-interactive bash, the wrapper included; a function
+# beats any PATH lookup.
+cat >"$STUB_DIR/env.sh" <<STUB_ENV
+curl() { "$STUB_DIR/bin/curl" "$@"; }
+clickhouse-client() { "$STUB_DIR/bin/clickhouse-client" "$@"; }
+STUB_ENV
+
 # ── fixture: the live store of 2026-11-28, before the change ─────────────
 # engine_full as read from system.tables. Old state: metrics 60 days, traces
 # 15 days, logs 15 days; the reduced rollups and the metric catalog 30 days.
@@ -241,7 +252,7 @@ run_retention() {
   local state=$1
   shift
   RUN_RC=0
-  env STUB_STATE="$state" STUB_LIB="$STUB_DIR/lib.sh" SIGNOZ_URL="http://signoz.test" \
+  env STUB_STATE="$state" STUB_LIB="$STUB_DIR/lib.sh" BASH_ENV="$STUB_DIR/env.sh" SIGNOZ_URL="http://signoz.test" \
     DB_METRICS=signoz_metrics DB_TRACES=signoz_traces DB_LOGS=signoz_logs \
     RETENTION_DAYS_METRICS=90 RETENTION_DAYS_TRACES=90 RETENTION_DAYS_LOGS=90 \
     SIGNOZ_RETENTION_POLL_SECONDS=0 SIGNOZ_RETENTION_WAIT_SECONDS=0 \
