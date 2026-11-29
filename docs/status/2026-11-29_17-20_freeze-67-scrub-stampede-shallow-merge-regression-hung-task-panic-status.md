@@ -112,7 +112,23 @@ throw `sane-backends-1.4.0 … does not set passthru.saneBackendNames` for
 `hardware.sane.extraBackends = [ pkgs.sane-backends ]` (`platforms/nixos/system/networking.nix:177`).
 Every eval-case in the harness on HEAD fails for that reason, not for the audit under test.
 
-DEPLOY_OUTCOME_PLACEHOLDER
+## e) State: live vs in tree (re-read 2026-11-29 20:31)
+
+**NOT LIVE.** Live is still gen-1035: `/etc/systemd/system/btrfs-scrub@.timer` reads `Persistent=true`,
+none of the seven timers exists, the live scrub guard has no lock and the live churn list names three
+scrubs. One gated deploy was tried, from the frozen worktree `cc8f1f1db` + fix (toplevel built
+rc=0 there, evidence files carried along for the pre-vacuum gate), at 17:17:53 after the
+trip-recency window cleared: **refused rc=12 by the pressure gate**: "I/O PSI some avg10 = 21.45%
+(>= 20%) WITH disk busy = 101.1% (>= 20%)", top stalled cgroup
+`app.slice/crm-diag-v3p-patchedlib-base.scope` (not this session's work). Not forced, not retried.
+Two later attempts by other sessions from the shared tree (17:21:47 and 18:23:32) both exited 1 in
+the pre-deploy battery on four stale vendorHashes (kith-crm, papdashboard, visionreviewd, buildflow),
+so they carried nothing live either.
+
+Until a deploy lands, all four scrub timers fire at `Mon 2026-11-30 00:00:00` on the live config with
+neither the `Persistent=false` pin nor the lock; the scrub guard's PSI/zram/btrbk check is the only
+thing that can keep them from starting together. Full state and next steps:
+`docs/status/2026-11-29_20-31_freeze-67-diagnosis-fix-proven-deploy-refused-full-status-self-review.md`.
 
 ## f) Follow-ups (self-harvested at authoring time)
 
