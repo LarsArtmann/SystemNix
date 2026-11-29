@@ -1,0 +1,53 @@
+# media-atlas issue draft: SIGTERM is not honoured while serve is still booting
+
+Title: SIGTERM during the boot window is not honoured: a stop of a starting hub always ends in the 90 s SIGKILL
+
+---
+
+## Symptom
+
+Every stop that lands while `atlas serve` is between `atlas up` and `atlas ready` runs into systemd's stop timeout. Unit journal, 2026-11-28, seven of seven, each exactly 90 s:
+
+```
+16:34:35.646 media-atlas.service: start operation timed out. Terminating.
+16:36:05.653 media-atlas.service: State 'stop-sigterm' timed out. Killing.
+```
+
+The same pair at 10:57:45, 16:46:12, 16:57:47, 17:12:55 and 17:24:31, and one explicit stop at about 17:01 that ended the same way. A hub that is up stops in 5 to 6 s (`Stopping` 16:23:19.450, `Stopped` 16:23:25.266), so the signal is handled once `serve` reaches its wait.
+
+## Root cause (source)
+
+At `84b9bb3` (same at `02f6f1a`):
+
+```go
+// internal/cli/serve.go:45
+ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+// internal/cli/serve.go:60
+sys, err := bootSystem(ctx, cfg.DB) // blocks for the whole boot window
+// internal/cli/serve.go:66, :73, :86 run unconditionally afterwards
+service, closeEvents, serr := newHubService(cfg, sys, logger)
+errCh, err := service.Start()
+daemon.NotifyReady(logger)
+// internal/cli/serve.go:97
+select {
+case <-ctx.Done():
+```
+
+SIGTERM only cancels `ctx`. Nothing reads the context before the `select` at `serve.go:98`, so a signal that arrives during `bootSystem` changes nothing until the boot ends on its own. Then the HTTP server is still built and started and READY is still sent for a process that is being stopped. `daemon.NotifyStopping` goes out at `serve.go:106`, after that. The SIGKILL skips the deferred `GracefulClose` (`serve.go:64`), so those stops are crash-like for the journal.
+
+Whether `system.New` and `sys.Start` return early on a cancelled context is inside go-cqrs-lite and was not measured. The journal shows the process ran the full 90 s each time.
+
+## Fix
+
+**Return from `serve` as soon as the signal context is cancelled, before anything else is started.**
+
+- [ ] After `bootSystem` returns, check `ctx.Err()` and return without building or starting the service; the deferred `closeSystemGracefully` still runs, bounded by `shutdownGrace` (10 s, `serve.go:120`)
+- [ ] Run `bootSystem` behind a `select` against `ctx.Done()`, so a stop during the boot returns in milliseconds and the abandoned boot ends with the process
+- [ ] Send `daemon.NotifyStopping` when the signal arrives, not after the service drain
+
+## To verify
+
+- [ ] A SIGTERM between `atlas up` and `atlas ready` (a boot stub that sleeps, or the hub fixture on a large database) exits within `shutdownGrace` and leaves no `stop-sigterm timed out` line
+- [ ] A stop after ready keeps the current 5 s drain
+
+💘 Generated with Crush (glm-5.4)
