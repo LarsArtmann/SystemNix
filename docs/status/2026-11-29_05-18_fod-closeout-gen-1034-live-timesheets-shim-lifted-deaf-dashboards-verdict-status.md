@@ -44,7 +44,7 @@
 2. **Facts given to a cheaper model must be marked verified or remembered.** My digest contained two errors ("with no float involved"; `doCheck = false` as part of the shim). The instruction to cross-check against sources caught both.
 3. **The control's preconditions were not asserted.** My first control restored the files from the main tree's HEAD (which had moved past my edits) and so still contained the drop; and the path parse failed; the output was a 500-line garbage diff. A one-line assertion ("worktree status shows only `README.md`") would have refused to run.
 4. **State the decision boundary before acting.** When the message was "keep going until everything works", I decided late and silently to deploy nothing without the owner's token. One sentence up front ("I will not use `DEPLOY_FORCE_PRESSURE`; I will fire `nix run .#deploy` only if the entry gate passes on its own, or not at all") would have made the choice visible.
-5. **At 06:14 I asked one question too many.** The deploy-origin question was over-asked: the tree had already moved 34 commits; a frozen-snapshot deploy would have been superseded within hours.
+5. **At 06:14 I asked one question too many.** The deploy-origin question was over-asked: the frozen snapshot was hours behind a tree that other sessions kept committing to (34 commits past it by 11:18), so a snapshot deploy would have been superseded within hours.
 6. **Harvest the observations of a log I already paid for.** I read the 16:01 deploy log at 04:3x and noticed `compgen: command not found` in passing; I only followed it up now.
 
 ### What I can still improve (concrete)
@@ -130,7 +130,7 @@ The list stops at 18 on purpose: the instruction was to report this session's ru
 | 5 | Deploy HEAD once the entry gate passes on its own; re-verify profile, boot entry on both ESPs, mirror, and the seven services | High | S | Deploy | the deploying session; no row |
 | 6 | After that deploy: confirm the timesheets unit still runs `r7a99q33…` (the drop is derivation-identical) and that the dashboards line is no longer a SKIP | Medium | S | Verification | with 1 and 5 |
 | 7 | Decide BuildFlow in SystemNix: accept the zero-scan no-op, or fix the provider scope, the hint text, and a zero-file guard upstream | Medium | S or M | Decision | `[decision]` row in `docs/todo/upstream.md` |
-| 8 | The two units still failed at 05:36 (`inboxclean-sync`, `nix-build-cleanup`), and the ten that recovered on their own: read their rows and journal lines | High | M | Bug | rows exist by name; owners' |
+| 8 | The two units still failed at 05:36 (`inboxclean-sync`, `nix-build-cleanup`), and the ten no longer failed at 05:36 (I did not reset them; who did is unknown): read their rows and journal lines | High | M | Bug | rows exist by name; owners' |
 | 9 | Re-prove HEAD (toplevel eval, all-systems flake check) right before the next switch | High | S | Verification | the deploying session |
 | 10 | Add `pre-deploy-check` to the first probe in `AGENTS.md`'s deploy-flock rule | Medium | S | Documentation | proposed (§e.5); not harvested |
 | 11 | Add a packaged-bash leg to the selftests of every script that `apps.nix` packages | Medium | M | Quality | proposed (§e.1); not harvested |
