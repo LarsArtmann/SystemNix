@@ -45,6 +45,10 @@
         # integration module must be co-imported or the option stays
         # undeclared and the whole driver eval fails.
         (import ../modules/nixos/services/integration.nix { }).flake.nixosModules.integration
+        {
+          options.users.primaryUser = lib.mkOption { type = lib.types.str; };
+          users.primaryUser = "lars";
+        }
       ];
 
       services.wifi-failover = {
