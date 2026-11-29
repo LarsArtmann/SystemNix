@@ -292,4 +292,10 @@ in
       };
     };
   };
+
+  programs.fish.interactiveShellInit = ''
+    if set -q SSH_CONNECTION; and not set -q ZELLIJ; and not set -q TMUX; and not set -q NO_ZELLIJ; and type -q zellij
+        zellij attach --create ssh
+    end
+  '';
 }

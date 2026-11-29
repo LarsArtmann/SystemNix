@@ -52,6 +52,21 @@ let
       PYEOF
     '';
   };
+
+  # Ten minutes of unanswered keepalives, the server's own window
+  # (ClientAliveInterval 300 x ClientAliveCountMax 2), before a LAN session
+  # is given up: an uplink failover is not a dead connection.
+  lanKeepaliveSeconds = 30;
+  lanKeepaliveMisses = 20;
+  evo-x2-ssh-host = {
+    hostname = "192.168.1.150";
+    user = "lars";
+    serverAliveInterval = lanKeepaliveSeconds;
+    serverAliveCountMax = lanKeepaliveMisses;
+    extraOptions = {
+      TCPKeepAlive = "yes";
+    };
+  };
 in
 {
   ssh-config = {
@@ -62,15 +77,10 @@ in
         hostname = "192.168.1.100";
         user = "root";
       };
-      "evo-x2" = {
-        hostname = "192.168.1.150";
-        user = "lars";
-        serverAliveInterval = 60;
-        serverAliveCountMax = 3;
-        extraOptions = {
-          TCPKeepAlive = "yes";
-        };
-      };
+      "evo-x2" = evo-x2-ssh-host;
+      # The same host typed as its address: ssh matches Host patterns
+      # against what was typed, so each spelling needs its own block.
+      "192.168.1.150" = evo-x2-ssh-host;
       "private-cloud-hetzner-0" = {
         hostname = "37.27.217.205";
         user = "root";
