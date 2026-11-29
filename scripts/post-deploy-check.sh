@@ -2693,8 +2693,11 @@ if systemctl cat home-lars-projects.mount >/dev/null 2>&1; then
     if grep -q '^projects_subvol_backup_scrape_errors 0$' "$_pj_prom" 2>/dev/null; then
       if grep -q '^projects_subvol_backup_fresh 1$' "$_pj_prom" 2>/dev/null; then
         report_pass "Projects subvol - backup freshness metric green"
+      elif grep -q '^projects_subvol_backup_incomplete_receives [1-9]' "$_pj_prom" 2>/dev/null; then
+        report_pass "Projects subvol - receive in flight (fresh=0 is honest until it completes; gatus pages if it stalls)"
       else
-        report_pass "Projects subvol - collector healthy (fresh=0 is expected until the first 23:10 send post-cutover)"
+        _pj_age=$(sed -n 's/^projects_subvol_backup_last_age_seconds //p' "$_pj_prom" 2>/dev/null)
+        report_warn "Projects subvol - no completed pool receive inside 36h (newest is ${_pj_age:-?}s old; journalctl -u btrbk-projects and -u projects-subvol-backup-metrics — gatus owns steady-state paging)"
       fi
     else
       report_fail "Projects subvol - collector textfile missing/degraded ($_pj_prom; check journalctl -u projects-subvol-backup-metrics — absent the first 5min post-switch, re-run then)"

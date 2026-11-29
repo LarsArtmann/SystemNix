@@ -26,8 +26,13 @@ pass() { echo "PASS $*"; }
 # btrfs stub: `property get -ts PATH ro` reads a sidecar <PATH>.ro (a file
 # NEXT TO the subvolume, so it never counts as a tree entry). No sidecar =
 # complete (ro=true), the shape a finished receive has.
-cat >"$scratch/btrfs" <<'EOF'
-#!/usr/bin/env bash
+# The stub needs an ABSOLUTE interpreter: a nix build sandbox has no
+# /usr/bin/env (the check failed exactly there on 2026-11-29 — the stub
+# would not run, every candidate read as incomplete, and the age assertion
+# caught it). Pin this bash's own path into the shebang.
+{
+  printf '#!%s\n' "$(command -v bash)"
+  cat <<'EOF'
 [ "${1:-}" = property ] && [ "${2:-}" = get ] && [ "${3:-}" = -ts ] || {
   echo "stub-btrfs: unsupported argv" >&2
   exit 2
@@ -39,6 +44,7 @@ else
   printf 'ro=true\n'
 fi
 EOF
+} >"$scratch/btrfs"
 chmod +x "$scratch/btrfs"
 
 now=$(date +%s)
@@ -143,9 +149,10 @@ expect_absent "projects_subvol_backup_fresh 1" "missing-target"
 pass "missing target publishes scrape_errors 1 and no fresh metric"
 
 # --- 7. no temp files left behind --------------------------------------
-if ls -A "$tf" | grep -q '^\.projects'; then
-  fail "collector left a hidden temp file in the textfile dir"
-fi
+for leftover in "$tf"/.projects*; do
+  [ -e "$leftover" ] || continue
+  fail "collector left a hidden temp file in the textfile dir: $leftover"
+done
 pass "no hidden temp files left in the textfile dir"
 
 # --- 8. usage contract --------------------------------------------------

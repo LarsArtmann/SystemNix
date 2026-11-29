@@ -99,13 +99,13 @@ build_fixture() {
   mk "$r/stray.bin" 1 "$OLD"
 }
 
-# run_trim <root> <mount> [ENV=VALUE ...]: stdout+stderr, rc in RC.
+# run_trim <root> <mount> [ENV=VALUE ...]: sets OUT (stdout+stderr) and RC.
 run_trim() {
   local r=$1 mnt=$2
   shift 2
   RC=0
-  env -u CI_CACHE_BUSY_CGROUP -u CI_CACHE_PLAN_FILE -u CI_CACHE_PROM_FILE -u CI_CACHE_DRY_RUN \
-    CI_CACHE_ROOT="$r" CI_CACHE_MOUNT="$mnt" "$@" bash "$SCRIPT" 2>&1 || RC=$?
+  OUT=$(env -u CI_CACHE_BUSY_CGROUP -u CI_CACHE_PLAN_FILE -u CI_CACHE_PROM_FILE -u CI_CACHE_DRY_RUN \
+    CI_CACHE_ROOT="$r" CI_CACHE_MOUNT="$mnt" "$@" bash "$SCRIPT" 2>&1) || RC=$?
 }
 
 exists() { [ -e "$1" ]; }
@@ -151,23 +151,23 @@ MNT=$(mount_of "$BASE")
 # ── Leg 0: settings and mount guards refuse before touching anything ──
 R="$BASE/guards"
 build_fixture "$R"
-OUT=$(run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=1000 CI_CACHE_TARGET_BYTES=1000)
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=1000 CI_CACHE_TARGET_BYTES=1000
 [ "$RC" = 1 ] && grep -q "must be below the limit" <<<"$OUT" &&
   pass "leg0 target below limit is enforced" || fail "leg0 target/limit guard: rc=$RC $OUT"
-OUT=$(run_trim "$R" "$BASE/notamount" CI_CACHE_LIMIT_BYTES=1000)
+run_trim "$R" "$BASE/notamount" CI_CACHE_LIMIT_BYTES=1000
 [ "$RC" = 1 ] && grep -q "not a mountpoint" <<<"$OUT" && assert_intact "$R" &&
   pass "leg0 unmounted path refused, nothing touched" || fail "leg0 mount guard: rc=$RC $OUT"
-OUT=$(run_trim "$MNT" "$MNT" CI_CACHE_LIMIT_BYTES=1000)
+run_trim "$MNT" "$MNT" CI_CACHE_LIMIT_BYTES=1000
 [ "$RC" = 1 ] && grep -q "never the mount itself" <<<"$OUT" &&
   pass "leg0 root equal to the mount refused" || fail "leg0 root=mount guard: rc=$RC $OUT"
-OUT=$(run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=abc)
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=abc
 [ "$RC" = 1 ] && grep -q "non-negative integers" <<<"$OUT" &&
   pass "leg0 non-numeric setting refused" || fail "leg0 numeric guard: rc=$RC $OUT"
 
 # ── Leg 1: under the cap only measures ──
 R="$BASE/under"
 build_fixture "$R"
-OUT=$(run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((1000 * K)) CI_CACHE_TARGET_BYTES=$((800 * K)))
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((1000 * K)) CI_CACHE_TARGET_BYTES=$((800 * K))
 [ "$RC" = 0 ] && grep -q "within cap" <<<"$OUT" && assert_intact "$R" &&
   grep -qE "^inventory: 3\.40 MiB in 34 files, each inode once$" <<<"$OUT" &&
   grep -qE "^  state +2\.09 MiB +4 files$" <<<"$OUT" &&
@@ -185,8 +185,8 @@ build_fixture "$R"
 FAKE_IDLE="$BASE/cgroup-idle.procs"
 echo 123 >"$FAKE_IDLE"
 PROM="$BASE/order.prom"
-OUT=$(run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
-  CI_CACHE_BUSY_CGROUP="$FAKE_IDLE" CI_CACHE_PROM_FILE="$PROM")
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
+  CI_CACHE_BUSY_CGROUP="$FAKE_IDLE" CI_CACHE_PROM_FILE="$PROM"
 [ "$RC" = 0 ] && grep -qE "^  evict state +1 units, 1\.09 MiB$" <<<"$OUT" &&
   grep -qE "^  evict npm +1 units, 0\.07 MiB$" <<<"$OUT" &&
   grep -qE "^  evict gocache +2 units, 0\.38 MiB$" <<<"$OUT" &&
@@ -214,8 +214,8 @@ grep -q "^ci_runner_cache_bytes 3563520$" "$PROM" &&
 R="$BASE/dry"
 build_fixture "$R"
 PLAN="$BASE/dry.plan"
-OUT=$(run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
-  CI_CACHE_DRY_RUN=1 CI_CACHE_PLAN_FILE="$PLAN")
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
+  CI_CACHE_DRY_RUN=1 CI_CACHE_PLAN_FILE="$PLAN"
 [ "$RC" = 0 ] && grep -q "the plan evicts 1.73 MiB in 20 files, nothing deleted" <<<"$OUT" &&
   assert_intact "$R" && pass "leg3 dry run leaves the tree intact" || fail "leg3: rc=$RC $OUT"
 EXPECTED_PLAN=$(printf '%s\n' "state${T}ec-hub/run-1${T}" "npm${T}npm${T}" \
@@ -231,8 +231,8 @@ build_fixture "$R"
 FAKE_BUSY="$BASE/cgroup-busy.procs"
 printf '123\n456\n' >"$FAKE_BUSY"
 PROM="$BASE/busy.prom"
-OUT=$(run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
-  CI_CACHE_BUSY_CGROUP="$FAKE_BUSY" CI_CACHE_PROM_FILE="$PROM")
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
+  CI_CACHE_BUSY_CGROUP="$FAKE_BUSY" CI_CACHE_PROM_FILE="$PROM"
 [ "$RC" = 0 ] &&
   grep -q "runner busy after the walk (2 processes in its cgroup), eviction deferred, nothing deleted" <<<"$OUT" &&
   assert_intact "$R" && grep -q "^ci_runner_cache_deferred 1$" "$PROM" &&
@@ -244,8 +244,8 @@ build_fixture "$R"
 find "$R" -type f -exec touch -d "@$FRESH" {} +
 touch -h -d "@$FRESH" "$R/ec-hub/run-1/link"
 PROM="$BASE/fresh.prom"
-OUT=$(run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
-  CI_CACHE_PROM_FILE="$PROM")
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
+  CI_CACHE_PROM_FILE="$PROM"
 [ "$RC" = 0 ] && grep -q "no unit is older than 86400s" <<<"$OUT" && assert_intact "$R" &&
   grep -q "^ci_runner_cache_over_limit 1$" "$PROM" && grep -q "^ci_runner_cache_deferred 0$" "$PROM" &&
   pass "leg5 all-fresh tree: nothing evicted, over_limit reported, rc 0" || fail "leg5: rc=$RC $OUT"
@@ -254,8 +254,8 @@ OUT=$(run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYT
 R="$BASE/pressure"
 build_fixture "$R"
 PROM="$BASE/pressure.prom"
-OUT=$(run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((50 * K)) CI_CACHE_TARGET_BYTES=$((40 * K)) \
-  CI_CACHE_PROM_FILE="$PROM")
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((50 * K)) CI_CACHE_TARGET_BYTES=$((40 * K)) \
+  CI_CACHE_PROM_FILE="$PROM"
 [ "$RC" = 0 ] && grep -q "still over the cap after eviction" <<<"$OUT" &&
   assert_evicted "$R" && exists "$R/gocache/cd/$B64-d" &&
   grep -q "^ci_runner_cache_after_bytes 1748992$" "$PROM" &&
@@ -269,8 +269,8 @@ build_fixture "$R"
 LOCK="$BASE/trim.lock"
 exec 7>"$LOCK"
 flock -n 7
-OUT=$(run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
-  CI_CACHE_LOCK_FILE="$LOCK")
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
+  CI_CACHE_LOCK_FILE="$LOCK"
 flock -u 7
 exec 7>&-
 [ "$RC" = 0 ] && grep -q "another trim holds" <<<"$OUT" && assert_intact "$R" &&

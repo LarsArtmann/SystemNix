@@ -213,6 +213,31 @@
               touch $out
             '';
 
+        # subvol backup freshness collector selftest (2026-11-29): the
+        # partial-receive phantom. `btrfs receive` writes into the FINAL
+        # subvolume name, so mtime + entry count alone read an in-flight
+        # backup as fresh (live 2026-11-29: projects fresh=1 mid-stream).
+        # The fixture stubs `btrfs property get ... ro` through a sidecar
+        # and pins: complete-only selection, partial counted not described,
+        # stale-complete age honesty, the content floor, the fail-closed
+        # missing target, and the usage contract.
+        subvol-backup-freshness-selftest =
+          pkgs.runCommand "subvol-backup-freshness-selftest"
+            {
+              nativeBuildInputs = with pkgs; [
+                bash
+                coreutils
+                gnugrep
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              cp ${root}/scripts/subvol-backup-freshness.sh "$scratch/subvol-backup-freshness.sh"
+              cp ${root}/scripts/test-subvol-backup-freshness.sh "$scratch/test-subvol-backup-freshness.sh"
+              ${pkgs.bash}/bin/bash "$scratch/test-subvol-backup-freshness.sh"
+              touch $out
+            '';
+
         # crash-triage fixture selftest (2026-10-28, stability plan
         # M10/F39): stub-journalctl world encoding the double-crash night
         # — reset-reason attribution to the NEXT boot, full-count
