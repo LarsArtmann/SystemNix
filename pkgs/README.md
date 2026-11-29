@@ -70,6 +70,6 @@ Code-intelligence engine by [zzet/gortex](https://github.com/zzet/gortex): it in
 ## Adding a New Package
 
 1. Create `pkgs/<name>.nix` (or `pkgs/<name>/` directory with `package.nix`)
-2. Add an overlay in `overlays/shared.nix` (Linux-only packages inside its `isLinux` block) or `overlays/linux.nix` (flake-input packages)
+2. Add an overlay in `overlays/shared.nix` (Linux-only packages inside its `isLinux` block) or `overlays/linux.nix`
 3. Add it to the `packages` output in `flake/parts/packages.nix` (`inherit (pkgs) <name>`; Linux-only names go in the `isLinux` block)
 4. Add to the appropriate overlay list (shared or Linux-only)
