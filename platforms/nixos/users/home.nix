@@ -704,13 +704,13 @@ in
       # Build caches on the USB SSD — run nix run .#migrate-buildcache BEFORE
       # the first deploy so the target dirs exist and the symlinked sources
       # (~/.cache/goimports, ~/.cache/go) have been moved aside.
-      # Go caches on the Samsung hot tier (2026-11-05, hot-user-caches
-      # automounts at Go's default/adjacent paths) — the USB buildcache keeps
-      # pnpm/playwright/npm/pip only. Explicit values so the direnv/fish
-      # dead-mount guards keep probing the SAME vars.
-      GOCACHE = "/home/lars/.cache/go-build";
-      GOMODCACHE = "/home/lars/.cache/go-mod";
-      GOLANGCI_LINT_CACHE = "/home/lars/.cache/golangci-lint";
+      # The Go caches are back on the USB buildcache (2026-11-29, owner
+      # directive: /mnt/buildcache is THE standard Go cache for every
+      # project; the 2026-11-05 Samsung detour is reversed). Explicit values
+      # so the direnv/fish dead-mount guards keep probing the SAME vars.
+      GOCACHE = "/mnt/buildcache/go-build";
+      GOMODCACHE = "/mnt/buildcache/go-mod";
+      GOLANGCI_LINT_CACHE = "/mnt/buildcache/golangci-lint";
       PIP_CACHE_DIR = "/mnt/buildcache/pip";
       PLAYWRIGHT_BROWSERS_PATH = "/mnt/buildcache/playwright";
       # npm reads npm_config_* env vars as .npmrc settings. pnpm 11 does NOT

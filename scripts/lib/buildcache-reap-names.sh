@@ -23,7 +23,7 @@
 # code has used the standard name across its whole history; env_guard
 # exonerated) — most consistent with the 2026-11-03-proven agent-session
 # export class (hand-invented short cache names in tool-created commands).
-BUILDCACHE_REAP_CACHE_DIRS="goimports go go-build gobuild gocache gomod pnpm"
+BUILDCACHE_REAP_CACHE_DIRS="goimports go go-build go-mod golangci-lint gobuild gocache gomod pnpm"
 # .npm (2026-10-10): env-less npm's DEFAULT cache location — the last
 # real-dir fallback from the 2026-09-22 sweep; converged onto
 # /mnt/buildcache/npm via the home.nix HM out-of-store symlink.
