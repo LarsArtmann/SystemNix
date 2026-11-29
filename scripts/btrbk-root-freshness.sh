@@ -41,71 +41,71 @@ UNIT="btrbk-root"
 GLOB='@.*'
 
 usage() {
-    echo "usage: btrbk-root-freshness [--snapshot-dir DIR] [--target-dir DIR] [--slot HH:MM] [--now EPOCH]" >&2
-    echo "  exit 0 = run owed, exit 1 = skip (nightly slot served), exit 64 = usage error" >&2
-    exit 64
+  echo "usage: btrbk-root-freshness [--snapshot-dir DIR] [--target-dir DIR] [--slot HH:MM] [--now EPOCH]" >&2
+  echo "  exit 0 = run owed, exit 1 = skip (nightly slot served), exit 64 = usage error" >&2
+  exit 64
 }
 
 while [ "$#" -gt 0 ]; do
-    case "$1" in
-        --snapshot-dir)
-            [ "$#" -ge 2 ] || usage
-            SNAPSHOT_DIR=$2
-            shift 2
-            ;;
-        --target-dir)
-            [ "$#" -ge 2 ] || usage
-            TARGET_DIR=$2
-            shift 2
-            ;;
-        --slot)
-            [ "$#" -ge 2 ] || usage
-            SLOT=$2
-            shift 2
-            ;;
-        --now)
-            [ "$#" -ge 2 ] || usage
-            NOW=$2
-            shift 2
-            ;;
-        *)
-            usage
-            ;;
-    esac
+  case "$1" in
+  --snapshot-dir)
+    [ "$#" -ge 2 ] || usage
+    SNAPSHOT_DIR=$2
+    shift 2
+    ;;
+  --target-dir)
+    [ "$#" -ge 2 ] || usage
+    TARGET_DIR=$2
+    shift 2
+    ;;
+  --slot)
+    [ "$#" -ge 2 ] || usage
+    SLOT=$2
+    shift 2
+    ;;
+  --now)
+    [ "$#" -ge 2 ] || usage
+    NOW=$2
+    shift 2
+    ;;
+  *)
+    usage
+    ;;
+  esac
 done
 if [ -z "$NOW" ]; then
-    NOW=$(date +%s)
+  NOW=$(date +%s)
 fi
 case "$NOW" in
-    '' | *[!0-9]*)
-        echo "btrbk-root-freshness: --now wants an epoch, got '$NOW'" >&2
-        exit 64
-        ;;
+'' | *[!0-9]*)
+  echo "btrbk-root-freshness: --now wants an epoch, got '$NOW'" >&2
+  exit 64
+  ;;
 esac
 
 # Prints the creation epoch of the newest "@.<timestamp>" entry of a
 # directory. Prints nothing and fails when there is none, or when its name
 # does not carry a parseable timestamp: unknown is never served.
 newest_epoch() {
-    local dir="$1" latest name stamp
-    latest="$(find "$dir" -maxdepth 1 -mindepth 1 -type d -name "$GLOB" 2>/dev/null | sort | tail -n 1)" || latest=""
-    [ -n "$latest" ] || return 1
-    name="$(basename "$latest")"
-    stamp="${name#*.}"
-    case "$stamp" in
-        [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9]) ;;
-        *) return 1 ;;
-    esac
-    date -d "${stamp:0:4}-${stamp:4:2}-${stamp:6:2} ${stamp:9:2}:${stamp:11:2}:00" +%s 2>/dev/null || return 1
+  local dir="$1" latest name stamp
+  latest="$(find "$dir" -maxdepth 1 -mindepth 1 -type d -name "$GLOB" 2>/dev/null | sort | tail -n 1)" || latest=""
+  [ -n "$latest" ] || return 1
+  name="$(basename "$latest")"
+  stamp="${name#*.}"
+  case "$stamp" in
+  [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9]) ;;
+  *) return 1 ;;
+  esac
+  date -d "${stamp:0:4}-${stamp:4:2}-${stamp:6:2} ${stamp:9:2}:${stamp:11:2}:00" +%s 2>/dev/null || return 1
 }
 
 # The most recent nightly slot at or before NOW (wall clock, DST-safe).
 today=$(date -d "@$NOW" +%Y-%m-%d)
 slot_today=$(date -d "$today $SLOT" +%s)
 if [ "$NOW" -ge "$slot_today" ]; then
-    slot=$slot_today
+  slot=$slot_today
 else
-    slot=$(date -d "$today yesterday $SLOT" +%s)
+  slot=$(date -d "$today yesterday $SLOT" +%s)
 fi
 
 snapshot_epoch=""
@@ -115,22 +115,22 @@ target_epoch="$(newest_epoch "$TARGET_DIR")" || target_epoch=""
 
 # served <epoch>: known, and stamped at or after the slot.
 served() {
-    [ -n "$1" ] && [ "$1" -ge "$slot" ]
+  [ -n "$1" ] && [ "$1" -ge "$slot" ]
 }
 
 # when <epoch>: one leg's newest entry for the journal line.
 when() {
-    if [ -z "$1" ]; then
-        printf 'none'
-    else
-        date -d "@$1" '+%Y-%m-%d %H:%M'
-    fi
+  if [ -z "$1" ]; then
+    printf 'none'
+  else
+    date -d "@$1" '+%Y-%m-%d %H:%M'
+  fi
 }
 
 slot_text=$(date -d "@$slot" '+%Y-%m-%d %H:%M')
 if served "$snapshot_epoch" && served "$target_epoch"; then
-    echo "SKIP: $UNIT - root snapshot $(when "$snapshot_epoch"), pool backup $(when "$target_epoch"): the nightly slot $slot_text is served"
-    exit 1
+  echo "SKIP: $UNIT - root snapshot $(when "$snapshot_epoch"), pool backup $(when "$target_epoch"): the nightly slot $slot_text is served"
+  exit 1
 fi
 echo "RUN OWED: $UNIT - root snapshot $(when "$snapshot_epoch"), pool backup $(when "$target_epoch"): the nightly slot $slot_text is not served"
 exit 0

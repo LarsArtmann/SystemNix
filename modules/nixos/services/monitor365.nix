@@ -518,21 +518,23 @@
           # agent-side screenshots collector is disabled (the three-way arm
           # in the agent's sse_sync). deviceId must equal the agent's
           # settings.device.id — both default to the hostname.
-          services.monitor365-graphical-helper =
-            {
-              enable = true;
-              deviceId = config.networking.hostName;
-            }
-            # Clipboard runs inside the session (the agent cannot reach the
-            # Wayland socket). The option exists only on monitor365 revs that
-            # ship the helper clipboard; older pins fall back to screenshots
-            # and window titles only.
-            // lib.optionalAttrs (
-              options ? services.monitor365-graphical-helper
-              && options.services.monitor365-graphical-helper ? enableClipboard
-            ) {
-              enableClipboard = true;
-            };
+          services.monitor365-graphical-helper = {
+            enable = true;
+            deviceId = config.networking.hostName;
+          }
+          # Clipboard runs inside the session (the agent cannot reach the
+          # Wayland socket). The option exists only on monitor365 revs that
+          # ship the helper clipboard; older pins fall back to screenshots
+          # and window titles only.
+          //
+            lib.optionalAttrs
+              (
+                options ? services.monitor365-graphical-helper
+                && options.services.monitor365-graphical-helper ? enableClipboard
+              )
+              {
+                enableClipboard = true;
+              };
           # The upstream helper unit declares PartOf= but no WantedBy, so it
           # never started (observed inactive since 2026-11-23). Harmless once
           # the pinned monitor365 rev carries the same fix.

@@ -171,7 +171,8 @@ let
           services.ai-meter = {
             enable = true;
             clients.vmtest.user = "root";
-          } // settings;
+          }
+          // settings;
         }
       ];
     }).config.sops.templates."ai-meter-config".content;
@@ -227,14 +228,8 @@ let
   # price) updates it; an unintended one fails here, before the VM boots.
   defaultRenderHash = "__HASH__";
 
-  renderChecks =
-    (map (
-      a:
-      if a.assertion then
-        null
-      else
-        throw "ai-meter module render: ${a.message}"
-    ) [
+  renderChecks = (
+    map (a: if a.assertion then null else throw "ai-meter module render: ${a.message}") [
       {
         assertion = strippedRender == defaultRender;
         message = "the new fields must be the only difference between the default and the full render";
@@ -244,12 +239,18 @@ let
         message = "the default render is no longer byte-identical to the pre-options render";
       }
       {
-        assertion = !lib.hasInfix "quota_source" defaultRender && !lib.hasInfix "quota_provider" defaultRender;
+        assertion =
+          !lib.hasInfix "quota_source" defaultRender && !lib.hasInfix "quota_provider" defaultRender;
         message = "the default render must carry no quota_source and no quota_provider";
       }
       {
         assertion = builtins.all (
-          up: !(up ? quota_provider) && (!(up ? admission) || (!(up.admission ? priority_aging_seconds) && !(up.admission ? interactive_reserve)))
+          up:
+          !(up ? quota_provider)
+          && (
+            !(up ? admission)
+            || (!(up.admission ? priority_aging_seconds) && !(up.admission ? interactive_reserve))
+          )
         ) defaultConfig.upstreams;
         message = "no default upstream may carry quota_provider, priority_aging_seconds or interactive_reserve";
       }
@@ -258,22 +259,24 @@ let
         message = "no default client may carry a priority";
       }
       {
-        assertion = defaultConfig.clients == [
-          {
-            name = "vmtest";
-            key_file = "/run/ai-meter-keys/config/vmtest";
-          }
-        ];
+        assertion =
+          defaultConfig.clients == [
+            {
+              name = "vmtest";
+              key_file = "/run/ai-meter-keys/config/vmtest";
+            }
+          ];
         message = "the default client entry must be exactly name and key_file";
       }
       {
-        assertion = fullConfig.clients == [
-          {
-            name = "vmtest";
-            key_file = "/run/ai-meter-keys/config/vmtest";
-            priority = "interactive";
-          }
-        ];
+        assertion =
+          fullConfig.clients == [
+            {
+              name = "vmtest";
+              key_file = "/run/ai-meter-keys/config/vmtest";
+              priority = "interactive";
+            }
+          ];
         message = "a client with priority set must render it third, after name and key_file";
       }
       {
@@ -281,27 +284,31 @@ let
         message = "upstreams.zai.quotaProvider must render as quota_provider on the zai upstream";
       }
       {
-        assertion = upstreamByName.zai.admission.priority_aging_seconds == 45
-        && upstreamByName.zai.admission.interactive_reserve == 2
-        && upstreamByName.zai.admission.max_concurrency == 8
-        && upstreamByName.zai.admission.quota_reset_utc_offset_hours == 8;
+        assertion =
+          upstreamByName.zai.admission.priority_aging_seconds == 45
+          && upstreamByName.zai.admission.interactive_reserve == 2
+          && upstreamByName.zai.admission.max_concurrency == 8
+          && upstreamByName.zai.admission.quota_reset_utc_offset_hours == 8;
         message = "priorityAgingSeconds and interactiveReserve must land inside the zai admission block beside its existing keys";
       }
       {
-        assertion = !builtins.any (name: upstreamByName.${name} ? quota_provider) (
-          builtins.attrNames (removeAttrs upstreamByName [ "zai" ])
-        );
+        assertion =
+          !builtins.any (name: upstreamByName.${name} ? quota_provider) (
+            builtins.attrNames (removeAttrs upstreamByName [ "zai" ])
+          );
         message = "no other upstream may carry a quota_provider";
       }
       {
-        assertion = fullConfig.quota_source == {
-          url = "http://127.0.0.1:8791";
-          poll_seconds = 20;
-          stale_seconds = 400;
-        };
+        assertion =
+          fullConfig.quota_source == {
+            url = "http://127.0.0.1:8791";
+            poll_seconds = 20;
+            stale_seconds = 400;
+          };
         message = "quota_source must render url (the quotaboard default), poll_seconds and stale_seconds";
       }
-    ]);
+    ]
+  );
 
   # The full render minus what the proxy input locked in flake.lock does not
   # know yet (quota_source and quota_provider: uncommitted in the ai-meter

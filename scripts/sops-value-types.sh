@@ -17,32 +17,32 @@ usage() {
 host=evo-x2
 while [ "$#" -gt 0 ]; do
   case $1 in
-    --host)
-      [ "$#" -ge 2 ] || {
-        usage
-        exit 64
-      }
-      host=$2
-      shift 2
-      ;;
-    -h | --help)
-      usage
-      exit 0
-      ;;
-    *)
+  --host)
+    [ "$#" -ge 2 ] || {
       usage
       exit 64
-      ;;
+    }
+    host=$2
+    shift 2
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    usage
+    exit 64
+    ;;
   esac
 done
 
 for tool in jq sops ssh-to-age sudo; do
-  command -v "$tool" > /dev/null || {
+  command -v "$tool" >/dev/null || {
     echo "sops-value-types: $tool is not on PATH" >&2
     exit 69
   }
 done
-sudo -n true 2> /dev/null || {
+sudo -n true 2>/dev/null || {
   echo "sops-value-types: passwordless sudo is required to derive the age identity from the host key" >&2
   exit 77
 }
@@ -63,8 +63,8 @@ work=$XDG_RUNTIME_DIR/sops-value-types.$$
 trap 'rm -rf -- "$work"' EXIT
 mkdir -m 700 "$work"
 
-nix eval --impure --json --expr "let c = (builtins.getFlake (toString ./.)).nixosConfigurations.$host.config; in builtins.attrValues (builtins.mapAttrs (name: s: { inherit name; file = toString s.sopsFile; key = if s.key != \"\" then s.key else name; format = s.format; }) c.sops.secrets)" > "$work/secrets.json" \
-  || {
+nix eval --impure --json --expr "let c = (builtins.getFlake (toString ./.)).nixosConfigurations.$host.config; in builtins.attrValues (builtins.mapAttrs (name: s: { inherit name; file = toString s.sopsFile; key = if s.key != \"\" then s.key else name; format = s.format; }) c.sops.secrets)" >"$work/secrets.json" ||
+  {
     echo "sops-value-types: the host config did not evaluate" >&2
     exit 70
   }
@@ -79,7 +79,7 @@ for file in "${files[@]}"; do
     bad=$((bad + 1))
     continue
   fi
-  if ! sops -d --output-type json "$file" > "$work/plain.json" 2> "$work/decrypt.err"; then
+  if ! sops -d --output-type json "$file" >"$work/plain.json" 2>"$work/decrypt.err"; then
     echo "DECRYPT FAIL    $file"
     bad=$((bad + 1))
     continue
