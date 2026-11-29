@@ -85,6 +85,7 @@
             file-and-image-renamer
             crush-daily
             fastflowlm
+            gortex
             ;
           paperless-gpt = pkgs.callPackage (root + "/pkgs/paperless-gpt.nix") {
             src = inputs.paperless-gpt-src;

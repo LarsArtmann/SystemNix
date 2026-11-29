@@ -24,8 +24,8 @@
 #
 # Bump protocol: change `version`, set `hash` to the digest GitHub prints for
 # the new `gortex_linux_amd64.tar.gz` asset, then re-verify `gortex version`
-# and one `initialize` handshake over `gortex mcp` (the build asserts the
-# version itself; a dynamically linked release would fail the sandbox run).
+# and one MCP `initialize` handshake over `gortex mcp` (the build asserts
+# the version itself; a dynamically linked release fails the sandbox run).
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "gortex";
   version = "0.64.11";

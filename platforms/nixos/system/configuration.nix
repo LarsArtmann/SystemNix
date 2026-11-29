@@ -418,6 +418,16 @@ in
       (pkgs.callPackage ../../../pkgs/qmd-gpu.nix {
         qmd = inputs.qmd.packages.${pkgs.stdenv.hostPlatform.system}.default;
       })
+      # gortex: code-intelligence engine (knowledge graph over a repo: callers,
+      # impact, dataflow) from the upstream release binary (pkgs/gortex.nix).
+      # Global CLI; also the binary Crush spawns for the `gortex` MCP server,
+      # which is declared per project in that project's .crushrc (CV,
+      # profileagent), never globally. Evaluation trial since 2026-11-29.
+      # No systemd unit: `gortex mcp` and the CLI start the per-user daemon
+      # on demand (state lives under ~/.gortex, nothing in the repo). NEVER
+      # run `gortex install` or `gortex init` here (they write hooks, skills
+      # and AGENTS.md edits into repos and ~/.claude).
+      pkgs.gortex
       # Partitioning for user-run sudo migration scripts (sgdisk). NOT in the
       # system env before 2026-08-22 — the first migrate-clickhouse-xfs.sh
       # prepare run died at "sgdisk: command not found" after stopping the
