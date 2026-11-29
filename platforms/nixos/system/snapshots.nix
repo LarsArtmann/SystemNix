@@ -309,6 +309,9 @@ let
       pkgs.systemd
       pkgs.util-linux
     ];
+    # The script ends in `exec btrfs scrub start -B "$mnt"`: `-B` is "do not
+    # background" (btrfs-progs 7.3). That process waits for the scrub and exits
+    # with its status, so fd 9 and the lock stay held until the scrub is over.
     text = ''
       set -euo pipefail
       mnt="''${1:?usage: btrfs-scrub-guard <mountpoint>}"

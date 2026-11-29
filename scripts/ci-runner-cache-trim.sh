@@ -15,10 +15,10 @@
 #   first, until total <= TARGET:
 #     1. job state   per-run dirs (run-*); the newest one always stays
 #     2. npm         _cacache + _npx of a cache root, wholesale
-#     3. go build    one <shard>/<action-id> entry pair (-a + -d)
+#     3. go build    one <shard>/<id>-a index entry or <id>-d data file
 #     4. go module   one module version (download files + extracted tree);
 #                    golang.org/toolchain stays (a re-download is ~100 MiB
-#                    per job that needs it)
+#                    per job that needs it); cache/vcs clones last
 #   A unit is evictable only when its newest file is older than MIN_AGE, so
 #   fresh CI output is never touched. Anything the classifier does not
 #   recognise is counted, reported and never deleted.
@@ -166,6 +166,14 @@ function classify(path,    n, c, i, first, ver, id, module, full) {
     sub(/-[ad]$/, "", id)
     return "gocache\t" join(c, 1, n - 1) "/" id "\t"
   }
+  # VCS cache of a module cache (<modcache>/cache/vcs): one bare git repo
+  # per <hash>, with <hash>.info and <hash>.lock beside it.
+  for (i = 1; i < n - 1; i++)
+    if (c[i] == "cache" && c[i + 1] == "vcs") {
+      id = (n >= i + 3) ? c[i + 2] : c[n]
+      if (n == i + 2) sub(/\.(info|lock)$/, "", id)
+      return "mod\tvcs/" id "\tV\t" join(c, 1, i - 1) "/cache/vcs/" id "\t"
+    }
   # Module download tree: <modcache>/cache/download/<module>/@v/<version>.<ext>.
   # The first cache/download pair is the modcache's own; a module path may
   # repeat both names further down.
@@ -319,8 +327,9 @@ apply_victims() {
   touch -d "@$CUTOFF" "$cutoff_ref"
   : >"$WORK/gocache-paths"
   EVICTED_UNITS=0
-  # mod lines carry three fields: a = D (download files of one version) or
-  # X (the extracted tree), b = path below ROOT, c = version (D only).
+  # mod lines carry three fields: a = D (download files of one version), X
+  # (the extracted tree) or V (a cache/vcs clone), b = path below ROOT,
+  # c = version (D only).
   while IFS=$'\t' read -r class a b c; do
     case "$class" in
     state)
@@ -344,6 +353,10 @@ apply_victims() {
         ;;
       X)
         rm -rf -- "${ROOT:?}/${b:?}"
+        ;;
+      V)
+        rm -rf -- "${ROOT:?}/${b:?}"
+        rm -f -- "${ROOT:?}/$b.info" "${ROOT:?}/$b.lock"
         ;;
       esac
       ;;

@@ -224,6 +224,43 @@ Ledger row #67: `docs/agents/stability.md`.
    if it is among the measured drivers, (B) stop the churn list on the Nth consecutive no-match
    trip (N?), or (C) leave the ratified 2026-10-28 table as it is?
 
+## h) Harvest log (2026-11-29 22:30, resumed session)
+
+**HARVESTED**, new rows on both surfaces (queue one-liner + library entry; five new queue rows,
+over the intake cap of three under its incident exception):
+
+| §f item | Row (library) |
+| ------- | ------------- |
+| 17 | `docs/todo/pipeline.md` → "Pre-commit lint: reject a shallow `// { … }` merge on a `systemd`/`services`/`timers` key inside one module's config literal" |
+| 11, 12, 30 | `docs/todo/stability.md` → "Autopsy tooling reads the kernel dump: `crash-triage.sh` takes its verdict from `vmcore-dmesg.txt` and labels the capture boot; `boot-evidence-pull.sh` renders the dump's tail" |
+| 14, 18 | `docs/todo/pipeline.md` → "Mirror every freeze-class `throwIfNot` in `flake/parts/checks/selftests.nix` into `config.assertions` of the module it guards (scrub lock first)" |
+| 15 | `docs/todo/stability.md` → "Scrub guard: add a guard-trip-recency check before a scrub starts (`maintenance-entry-gate`, the btrbk admission precedent)" |
+| 22 | `docs/todo/stability.md` → "Eval-pin scrub coverage of the guard lists: every `btrfs-scrub@<mount>.service` instance must be in `ioChurnUnits` and in `agent-unit-control.units`" |
+
+**HARVESTED**, `UPDATE` clauses on existing library rows (their queue one-liners are pointers and
+stay as they are): 10 → "`kernel.hung_task_panic`: keep 1 or relax" (the seven earlier
+`0x00080800` cuts are an open audit); 13 → "Zone-6 trips that match NO pausable tree …" (trips
+#13946/#13947; the truthful-alert half needs no ruling); 19 → pipeline "Encode the post-lock-wave
+enumeration gate …" (the eval half); 20, 21 → pipeline "Run the FULL `nix flake check` … once
+off-peak" (the scrub-guard VM test was unbuildable; sweep the others); 26, 32 → "Owner decision:
+scrub catch-up slot for the canceled `/` + `/data` scrubs" (four weeks deferred, `--limit`);
+29 → "Make hangs leave a dump …" (512M saved the kernel log, no image).
+
+**Closed in this session, no row:** 3 (stopgap, update block actions 1–2), 9 (gate run 21:46 and
+22:10: rc 0, WARN 99 unharvested §f-bearing reports, ratchet +12 → +16 before the last rows),
+24 (read-only triage, action 6), 25, 27, 28, 31 (done 22:3x: `journalctl -q` clause in AGENTS.md,
+scrub stamps dated, `-B` comment at the `exec` line, hung-task call-trace shape in the stability
+autopsy list).
+
+**NOT HARVESTED**, with the reason: 4 and 35 (foreign: the stale vendorHashes belong to the
+sessions that floated the lock; the `crm-server` row in `docs/todo/stability.md` carries the
+state); 5, 6, 7 (owner questions §g, rows exist); 16 (nothing to dispatch: author 12:14:52 and
+committer 12:20:47 of `2d7803a77` differ, as do their identities, and `/tmp/nix-check.log` is gone,
+so how the hook was passed is not established); 34 (below the intake bar: the deploy log's tail
+already prints the refusal class).
+
+**Pending the deploy:** 1, 2, 8, 23, 33, 36.
+
 ## Probes of record
 
 ```

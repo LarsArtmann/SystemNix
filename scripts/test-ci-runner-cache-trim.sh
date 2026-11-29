@@ -283,6 +283,25 @@ run_trim "$R" "$MNT" CI_CACHE_PSI_FILE="$BASE/pressure-storm" CI_CACHE_MAX_IO_PS
 [ "$RC" = 0 ] && grep -q "within cap" <<<"$OUT" &&
   pass "leg7 pressure gate can be switched off" || fail "leg7 gate off: rc=$RC $OUT"
 
+# ── Leg 7b: a VCS clone of a module cache is one unit, repo plus sidecars ──
+R="$BASE/vcs"
+VCS="$R/gomodcache/cache/vcs"
+V1=$(printf '%064d' 4)
+V2=$(printf '%064d' 5)
+mkdir -p "$VCS/$V1"
+mk "$VCS/$V1/HEAD" 1 "$OLD"
+mk "$VCS/$V1/config" 1 "$OLD"
+mk "$VCS/$V1.info" 1 "$OLD"
+mk "$VCS/$V1.lock" 1 "$OLD"
+mk "$VCS/$V2.info" 1 "$OLD"
+run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((4 * K)) CI_CACHE_TARGET_BYTES=$((2 * K))
+[ "$RC" = 0 ] && grep -qE "^  mod +20\.00 KiB +5 files$" <<<"$OUT" &&
+  grep -qE "^  evict mod +1 units, 16\.00 KiB$" <<<"$OUT" &&
+  gone "$VCS/$V1" && gone "$VCS/$V1.info" && gone "$VCS/$V1.lock" && exists "$VCS/$V2.info" &&
+  exists "$R/gomodcache/cache/vcs" &&
+  pass "leg7b old vcs clone evicted as one unit (repo, .info, .lock); its neighbour stays" ||
+  fail "leg7b: rc=$RC $OUT"
+
 # ── Leg 8: the lock keeps a second run out ──
 R="$BASE/lock"
 build_fixture "$R"

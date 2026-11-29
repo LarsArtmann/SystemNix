@@ -427,6 +427,54 @@ SSD, unsnapshotted). DynamicUser can't own tmpfiles dirs → static group
 `RequiresMountsFor /mnt/buildcache/ci-runner-cache` keeps the runner off the
 QLC root (loud Gatus, never shadow-dir churn).
 
+## Runner cache cap (2026-11-29)
+
+The tree above had no bound and reached 94.19 GiB in 1,064,551 files on the
+220 GiB SSD it shares with the standard Go caches, whose 90% watermark GC
+then wipes `go-build`. Composition that day: 70 GiB Go build caches (62 of
+them the hub's `ec-hub/gocache-shared`), 16 GiB in nine `run-*` dirs, 6 GiB
+modules, 0.6 GiB npm. Owner directive: cap it at about 50 GB and clean it
+automatically.
+
+- **Options:** `services.forgejo.runnerCacheTrim`: `limitBytes` (50 GiB),
+  `targetBytes` (40 GiB, the floor a trim evicts down to), `minAgeSeconds`
+  (86400), `calendar` (06:00 and 18:00).
+- **Unit:** `forgejo-runner-evo\x2dx2-cache-trim.service` + timer, root,
+  idle IO tier, mount-gated (`RequiresMountsFor` the tree,
+  `ConditionPathIsMountPoint /mnt/buildcache`, so a dead automount's shadow
+  dir is never "trimmed"). Body and policy: `scripts/ci-runner-cache-trim.sh`
+  (fixture `scripts/test-ci-runner-cache-trim.sh`, checks
+  `ci-runner-cache-trim-selftest` and `ci-runner-cache-trim-rendered`).
+- **Policy:** one metadata walk sizes the tree (each inode once). Over the
+  limit, whole units are evicted oldest first until the floor is reached, in
+  the order job state (`run-*` dirs; the newest one always stays) → npm
+  (`_cacache` + `_npx`) → Go build cache entries (`<shard>/<id>-a` + `-d`,
+  orphans included) → Go module versions (zip + extracted tree; Go
+  toolchains stay). A unit is evictable only when its newest file is at
+  least a day old, so the last day of CI output is never touched. Anything
+  the classifier does not recognise is counted as `other` and never deleted.
+- **In-flight safety:** nothing is deleted while the runner cgroup holds
+  more than one process (a job is running); the run logs `deferred` and the
+  next tick retries. The same applies in an io-storm window
+  (`/proc/pressure/io` `some avg10` ≥ 45): the walk of a million inodes is
+  its own IO class and waits for a calm window.
+- **Cost:** the walk is metadata-bound on the DRAM-less USB SSD: 30 s warm,
+  over 15 min cold under load. That is why it is a timer unit and not a
+  deploy or boot unit.
+- **Metrics:** `ci-runner-cache.prom` in the textfile collector dir:
+  `ci_runner_cache_bytes`, `ci_runner_cache_after_bytes`,
+  `ci_runner_cache_over_limit`, `ci_runner_cache_deferred`,
+  `ci_runner_cache_evicted_bytes`, `ci_runner_cache_class_bytes{class=…}`,
+  `ci_runner_cache_trim_time_seconds`. No Gatus condition rides on them;
+  the disk-level "Build Cache Usage" check stays the alert.
+- **By hand:** `sudo env CI_CACHE_DRY_RUN=1 CI_CACHE_PLAN_FILE=/tmp/plan
+  bash scripts/ci-runner-cache-trim.sh` prints the plan and deletes nothing;
+  drop the two variables to apply it. The cap is soft between ticks: a
+  burst of hub runs (each leaves 4-5 GiB of state plus build cache) can
+  overshoot for up to half a day.
+- **Not covered:** `/mnt/buildcache/ec-hub` (the hub's default state root
+  for non-CI runs) is outside the tree.
+
 ## Hub workflow first-run hardening (2026-10-16)
 
 The hub `build.yml` had NEVER executed on the forgejo host runner (queued
