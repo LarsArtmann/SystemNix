@@ -108,6 +108,7 @@ runner_busy() {
 
 NOW=$(date +%s)
 CUTOFF=$((NOW - MIN_AGE))
+DEFERRED=0
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/ci-runner-cache-trim.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
@@ -223,65 +224,34 @@ END {
 }
 AWK
 
-log "start: root=$ROOT cap=$(gib "$LIMIT") GiB, floor=$(gib "$TARGET") GiB, min age ${MIN_AGE}s"
-
-if runner_busy; then
-  log "runner busy ($(wc -l <"$BUSY_CGROUP") processes in its cgroup), run deferred"
-  DEFERRED=1
-  write_prom
-  exit 0
-fi
-DEFERRED=0
-
-log "inventory walk started at $(date +%T)"
-find "$ROOT" -xdev -type f -printf '%D\t%i\t%b\t%T@\t%P\n' 2>"$WORK/find.err" |
-  awk -v now="$NOW" -v min_age="$MIN_AGE" -v limit="$LIMIT" -v target="$TARGET" \
-    -v sf="$WORK/summary" -v mf="$WORK/metrics" "$PLAN_AWK" >"$WORK/victims" ||
-  {
-    cat "$WORK/find.err" >&2
-    die "inventory walk failed"
-  }
-[ -s "$WORK/find.err" ] && {
-  cat "$WORK/find.err" >&2
-  die "inventory walk reported errors"
-}
-cat "$WORK/summary" >&2
-log "inventory walk finished at $(date +%T)"
-
 mval() { sed -n "s/^$1=//p" "$WORK/metrics"; }
-TOTAL=$(mval total)
-OVER=$(mval over)
-EVICTED=$(mval evicted)
-EFILES=$(mval evicted_files)
-AFTER=$(mval after)
-AFTER_OVER=$(mval after_over)
 
 write_prom() {
   [ -n "$PROM_FILE" ] || return 0
-  local tmp
+  local tmp cls
   tmp=$(mktemp "$PROM_FILE.XXXXXX")
   {
     echo "# HELP ci_runner_cache_bytes Disk usage of the forgejo runner cache tree at the start of the last trim run, in bytes, each inode once"
     echo "# TYPE ci_runner_cache_bytes gauge"
-    echo "ci_runner_cache_bytes ${TOTAL:-0}"
+    echo "ci_runner_cache_bytes $TOTAL"
     echo "# HELP ci_runner_cache_after_bytes Disk usage of the forgejo runner cache tree after the last trim run, in bytes"
     echo "# TYPE ci_runner_cache_after_bytes gauge"
-    echo "ci_runner_cache_after_bytes ${AFTER:-0}"
+    echo "ci_runner_cache_after_bytes $AFTER"
     echo "# HELP ci_runner_cache_limit_bytes Configured size cap of the forgejo runner cache tree, in bytes"
     echo "# TYPE ci_runner_cache_limit_bytes gauge"
     echo "ci_runner_cache_limit_bytes $LIMIT"
     echo "# HELP ci_runner_cache_over_limit Whether the forgejo runner cache tree was still above its cap when the last trim run ended"
     echo "# TYPE ci_runner_cache_over_limit gauge"
-    echo "ci_runner_cache_over_limit ${AFTER_OVER:-1}"
+    echo "ci_runner_cache_over_limit $AFTER_OVER"
     echo "# HELP ci_runner_cache_deferred Whether the last trim run deleted nothing because a CI job was running"
     echo "# TYPE ci_runner_cache_deferred gauge"
     echo "ci_runner_cache_deferred $DEFERRED"
     echo "# HELP ci_runner_cache_evicted_bytes Disk usage removed by the last trim run, in bytes"
     echo "# TYPE ci_runner_cache_evicted_bytes gauge"
-    echo "ci_runner_cache_evicted_bytes ${EVICTED:-0}"
+    echo "ci_runner_cache_evicted_bytes $EVICTED"
     echo "# HELP ci_runner_cache_evicted_files Files removed by the last trim run"
     echo "# TYPE ci_runner_cache_evicted_files gauge"
-    echo "ci_runner_cache_evicted_files ${EFILES:-0}"
+    echo "ci_runner_cache_evicted_files $EFILES"
     echo "# HELP ci_runner_cache_class_bytes Disk usage of the forgejo runner cache tree by class at the start of the last trim run, in bytes"
     echo "# TYPE ci_runner_cache_class_bytes gauge"
     for cls in state npm gocache mod keep other; do
@@ -294,41 +264,12 @@ write_prom() {
   chmod 644 "$tmp"
   mv -f "$tmp" "$PROM_FILE"
 }
-``****
-
-if [ "$OVER" = 0 ]; then
-  log "within cap: $(gib "$TOTAL") GiB <= $(gib "$LIMIT") GiB, nothing to evict"
-  write_prom
-  exit 0
-fi
-
-if [ ! -s "$WORK/victims" ]; then
-  log "WARN over the cap ($(gib "$TOTAL") GiB > $(gib "$LIMIT") GiB) and no unit is older than ${MIN_AGE}s: nothing evicted, the next tick retries"
-  write_prom
-  exit 0
-fi
-
-if [ -n "$PLAN_FILE" ]; then
-  cp "$WORK/victims" "$PLAN_FILE"
-fi
-if [ "$DRY_RUN" = 1 ]; then
-  log "dry run over the cap ($(gib "$TOTAL") GiB > $(gib "$LIMIT") GiB): plan would evict $(gib "$EVICTED") GiB in $EFILES files, nothing deleted"
-  exit 0
-fi
-
-# Re-checked after the walk, which can take minutes: a job that started
-# during it must never lose files under its hands.
-if runner_busy; then
-  log "runner busy after the walk, eviction deferred, nothing deleted"
-  DEFERRED=1
-  write_prom
-  exit 0
-fi
 
 apply_victims() {
-  local cutoff_ref="$WORK/cutoff" class key key2 module version count=0
+  local cutoff_ref="$WORK/cutoff" class key key2 module version
   touch -d "@$CUTOFF" "$cutoff_ref"
   : >"$WORK/gocache-paths"
+  EVICTED_UNITS=0
   while IFS=$'\t' read -r class key key2; do
     case "$class" in
     state)
@@ -346,18 +287,70 @@ apply_victims() {
     mod)
       module=${key2%@*}
       version=${key2##*@}
-      rm -rf -- "$ROOT/$key/$key2"
-      find "$ROOT/$key/cache/download/$module/@v" -maxdepth 1 -type f -name "$version.*" ! -name "$version.lock" -delete
+      rm -rf -- "${ROOT:?}/${key:?}/${key2:?}"
+      if [ -d "$ROOT/$key/cache/download/$module/@v" ]; then
+        find "$ROOT/$key/cache/download/$module/@v" -maxdepth 1 -type f -name "$version.*" ! -name "$version.lock" -delete
+      fi
       ;;
     esac
-    count=$((count + 1))
+    EVICTED_UNITS=$((EVICTED_UNITS + 1))
   done <"$WORK/victims"
   xargs -0 -r rm -f -- <"$WORK/gocache-paths"
-  echo "$count"
 }
 
+log "start: root=$ROOT cap=$(gib "$LIMIT") GiB, floor=$(gib "$TARGET") GiB, min age ${MIN_AGE}s"
+log "inventory walk started at $(date +%T)"
+find "$ROOT" -xdev -type f -printf '%D\t%i\t%b\t%T@\t%P\n' 2>"$WORK/find.err" |
+  awk -v now="$NOW" -v min_age="$MIN_AGE" -v limit="$LIMIT" -v target="$TARGET" \
+    -v sf="$WORK/summary" -v mf="$WORK/metrics" "$PLAN_AWK" >"$WORK/victims" || {
+  cat "$WORK/find.err" >&2
+  die "inventory walk failed"
+}
+if [ -s "$WORK/find.err" ]; then
+  cat "$WORK/find.err" >&2
+  die "inventory walk reported errors"
+fi
+cat "$WORK/summary" >&2
+log "inventory walk finished at $(date +%T)"
+
+TOTAL=$(mval total)
+OVER=$(mval over)
+EVICTED=$(mval evicted)
+EFILES=$(mval evicted_files)
+AFTER=$(mval after)
+AFTER_OVER=$(mval after_over)
+
+if [ "$OVER" = 0 ]; then
+  log "within cap: $(gib "$TOTAL") GiB <= $(gib "$LIMIT") GiB, nothing to evict"
+  write_prom
+  exit 0
+fi
+
+if [ ! -s "$WORK/victims" ]; then
+  log "WARN over the cap ($(gib "$TOTAL") GiB > $(gib "$LIMIT") GiB) and no unit is older than ${MIN_AGE}s: nothing evicted, the next tick retries"
+  write_prom
+  exit 0
+fi
+
+if [ -n "$PLAN_FILE" ]; then
+  cp "$WORK/victims" "$PLAN_FILE"
+fi
+if [ "$DRY_RUN" = 1 ]; then
+  log "dry run over the cap ($(gib "$TOTAL") GiB > $(gib "$LIMIT") GiB): the plan evicts $(gib "$EVICTED") GiB in $EFILES files, nothing deleted"
+  exit 0
+fi
+
+# Re-checked after the walk, which can take minutes: a job that started
+# during it must never lose files under its hands.
+if runner_busy; then
+  log "runner busy after the walk ($(wc -l <"$BUSY_CGROUP") processes in its cgroup), eviction deferred, nothing deleted"
+  DEFERRED=1
+  write_prom
+  exit 0
+fi
+
 USED_BEFORE=$(df -B1 --output=used "$MOUNT" | tail -n1 | tr -dc '0-9')
-EVICTED_UNITS=$(apply_victims)
+apply_victims
 USED_AFTER=$(df -B1 --output=used "$MOUNT" | tail -n1 | tr -dc '0-9')
 log "evicted $EVICTED_UNITS units: $(gib "$EVICTED") GiB in $EFILES files planned, $(gib "$((USED_BEFORE - USED_AFTER))") GiB freed on $MOUNT"
 if [ "$AFTER_OVER" = 1 ]; then
