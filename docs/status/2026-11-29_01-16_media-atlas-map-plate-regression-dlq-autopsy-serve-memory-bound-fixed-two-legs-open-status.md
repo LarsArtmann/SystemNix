@@ -43,8 +43,10 @@ The five killed starts of 16:24-17:24 never got that far (memory peaks 227-417 M
 
 ## 5. Not fixed
 
-- Leg A, IO half: the cold journal read at BE/6 inside boot and deploy IO storms. On BFQ with many default-priority queues the unit's share was under 1.3 MB/s. Raising the IO class moves a 1% share to about 2%, so it is not a fix; the module's `ioTier.background` carries an explicit design comment and was left alone. The start timeout was left at upstream's 10 min on purpose: the unit is wanted by `multi-user.target`, and a longer notify start holds the boot transaction for longer.
-- Leg B: `GET /` failing under IO storms while the hub is up. The first dead attempt (session `70bd7e69`) read the upstream source and attributed it to a full read-model scan per plate request; that reading was not repeated here. It needs a change in `media-atlas` and a ruling on the open `[watch]` row for the 1 s response-time budget.
+- Leg A, IO half: the cold journal read at BE/6 inside boot and deploy IO storms. On BFQ with many default-priority queues the unit's share was under 1.3 MB/s. Raising the IO class moves a 1% share to about 2%, so it is not a fix; the module's `ioTier.background` carries an explicit design comment and was left alone. The start timeout was left at upstream's 10 min on purpose: the unit is wanted by `multi-user.target`, and a longer notify start holds the boot transaction for longer. Filed upstream as LarsArtmann/media-atlas#2 (the read before READY) and #3 (SIGTERM not honoured during that window).
+- Leg B: `GET /` failing under IO storms while the hub is up. The first dead attempt (session `70bd7e69`) read the upstream source and attributed it to a full read-model scan per plate request; that reading was repeated here before filing (LarsArtmann/media-atlas#1). It needs a change in `media-atlas` and a ruling on the open `[watch]` row for the 1 s response-time budget.
+- Sibling, same family: the nightly `atlas poll-embeddings` unit, six of its last ten starts killed at the 10-min limit (LarsArtmann/media-atlas#4).
+- The four filing drafts are in `docs/drafts/2026-11-29_media-atlas-*.md`.
 - Expect the page again on a boot or deploy inside an IO storm until both legs are addressed.
 
 ## 6. How the earlier attempts died
