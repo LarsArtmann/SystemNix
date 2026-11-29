@@ -23,7 +23,7 @@ Last ten starts of the nightly `media-atlas-poll-embeddings` unit, from systemd'
 
 Six of ten hit the 10-min start limit. A run moves 8 to 12 GB of reads and 6 to 10 GB of writes (block IO, swap traffic included), and every run ends at the same 411 MB peak RSS. The 03:02 run on 11-28 is a different shape: 7 s of CPU and almost no IO, so it waited on something else and was not looked at further.
 
-A second run around 03:10 happens every night. On 11-25 and 11-27 it is the one that finished; on 11-28 and 11-29 both timed out.
+A second run between 03:02 and 03:27 happens every night. On 11-25 and 11-27 it is the one that finished; on 11-28 and 11-29 both timed out.
 
 ## Root cause (source)
 

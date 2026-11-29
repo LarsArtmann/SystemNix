@@ -6,7 +6,7 @@ Title: `GET /` fails with 500 whenever the asset scan is slow: the plate scans t
 
 ## Symptom
 
-`GET /` (the map plate) answered 500 on 165 of 19,755 requests between 2026-11-24 12:00 and 2026-11-29 04:30 on the production hub (build `02f6f1a`). Every one of them is a request that ran 3 to 11 s before failing: 103 at about 5 s, 47 at about 10 s, none under 3 s. Two probers hit the page, one on loopback and one through the vHost, and the two clusters are their deadlines, so the store did not reject these requests, the client gave up on them. The one line the journal holds for this class says so: `ERROR atlas: render page error="context canceled"` (2026-11-26 12:40:46, a 10.08 s request). In a quiet window the same request takes 55 to 71 ms (2026-11-29 00:38).
+`GET /` (the map plate) answered 500 on 165 of 19,755 requests between 2026-11-24 12:00 and 2026-11-29 04:30 on the production hub (build `02f6f1a`). Every one of them is a request that ran 3 to 11 s before failing: 103 at about 5 s, 47 at about 10 s, none under 3 s. Two probers hit the page, one on loopback and one through the vHost; the clusters match their deadlines, and the one logged error names the cause: `ERROR atlas: render page error="context canceled"` (2026-11-26 12:40:46, a 10.08 s request). In a quiet window the same request takes 55 to 71 ms (2026-11-29 00:38).
 
 Counted from `journalctl -u media-atlas`: `method=GET path=/ status=500`, durations rounded to seconds. Per day: 33 (11-24), 23, 1, 38, 70 (11-28).
 

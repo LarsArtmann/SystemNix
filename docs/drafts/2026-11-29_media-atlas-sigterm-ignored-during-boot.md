@@ -6,14 +6,14 @@ Title: SIGTERM during the boot window is not honoured: a stop of a starting hub 
 
 ## Symptom
 
-Every stop that lands while `atlas serve` is between `atlas up` and `atlas ready` runs into systemd's stop timeout. Unit journal, 2026-11-28, seven of seven, each exactly 90 s:
+Every stop that lands while `atlas serve` is between `atlas up` and `atlas ready` runs into systemd's stop timeout. Unit journal, 2026-11-28: six start-timeout terminations, each followed 90 s later by the kill, plus one explicit stop at about 17:01 that ended the same way. One pair:
 
 ```
 16:34:35.646 media-atlas.service: start operation timed out. Terminating.
 16:36:05.653 media-atlas.service: State 'stop-sigterm' timed out. Killing.
 ```
 
-The same pair at 10:57:45, 16:46:12, 16:57:47, 17:12:55 and 17:24:31, and one explicit stop at about 17:01 that ended the same way. A hub that is up stops in 5 to 6 s (`Stopping` 16:23:19.450, `Stopped` 16:23:25.266), so the signal is handled once `serve` reaches its wait.
+The same pair at 10:57:45, 16:46:12, 16:57:47, 17:12:55 and 17:24:31. A hub that is up stops in 5 to 6 s (`Stopping` 16:23:19.450, `Stopped` 16:23:25.266), so the signal is handled once `serve` reaches its wait.
 
 ## Root cause (source)
 

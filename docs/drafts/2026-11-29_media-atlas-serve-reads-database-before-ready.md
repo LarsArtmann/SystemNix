@@ -47,6 +47,8 @@ if err := sys.Start(ctx); err != nil {                            // :325
 
 Not pinned: which call inside `system.New` and `sys.Start` does the read. Checked in the vendored library: `System.Start` hands off to `projHost.Start` (`system/v4/system_lifecycle.go:58`), and the sqlite engine carries the Map ADT, so checkpoints are engine-backed (`system/v4/checkpoint.go`, `resolveCheckpointStore`). A projection resuming from a stored checkpoint should not need 880 MB, which points at the constructor rebuilding something over the existing collections. That is a guess until one start is profiled.
 
+`ROADMAP.md` already lists go-daemon's deferrable-READY ("F3") as a future adoption. That would hide the window from systemd; the read itself stays.
+
 ## Ask
 
 **Profile one start first; the fix depends on which call it is.**
