@@ -103,13 +103,8 @@ in
           mount /dev/disk/by-label/tlc /mnt
           mkdir -p /mnt/users/lars/cache
           btrfs subvolume create /mnt/users/lars/cache/nix
-          # The 2026-11-05 go-cache relocation trio (go-build existed on the
-          # live disk since 2026-09-20 undeclared; go-mod + golangci-lint
-          # are new) — the disko cross-assertions require every module
-          # entry to exist in the provisioning pass.
-          btrfs subvolume create /mnt/users/lars/cache/go-build
-          btrfs subvolume create /mnt/users/lars/cache/go-mod
-          btrfs subvolume create /mnt/users/lars/cache/golangci-lint
+          # The Go caches are not hot-tier subvols any more (2026-11-29:
+          # back on /mnt/buildcache), so the provisioning pass creates none.
           umount /mnt
         '';
       };
@@ -163,21 +158,13 @@ in
     machine.succeed("touch /home/lars/.cache/nix/alive && test -f /home/lars/.cache/nix/alive")
     machine.succeed("test -f /mnt/hot/users/lars/cache/nix/alive")
 
-    # 7. The 2026-11-05 go-cache trio (relocation regression guard): same
-    # automount shape as nix, write-through lands on the hot subvols, and
-    # the mount-timeout posture carries. Unit names use systemd escaping
-    # (go\x2dbuild); the Python driver needs the doubled backslash. The
-    # 2026-09-20 HM-symlink blocker class is guarded at eval time by the
-    # module's disko cross-assertions.
-    machine.succeed("timeout 30 ls /home/lars/.cache/go-build/ >/dev/null")
-    machine.wait_for_unit("home-lars-.cache-go\\x2dbuild.mount", timeout=60)
-    machine.succeed("findmnt -n -o FS_TYPE /home/lars/.cache/go-build | grep -q btrfs")
-    machine.succeed("timeout 30 ls /home/lars/.cache/go-mod/ >/dev/null")
-    machine.succeed("timeout 30 ls /home/lars/.cache/golangci-lint/ >/dev/null")
-    machine.succeed("findmnt -n -o FS_TYPE /home/lars/.cache/go-mod | grep -q btrfs")
-    machine.succeed("findmnt -n -o FS_TYPE /home/lars/.cache/golangci-lint | grep -q btrfs")
-    machine.succeed("touch /home/lars/.cache/go-mod/alive && test -f /mnt/hot/users/lars/cache/go-mod/alive")
-    machine.succeed("touch /home/lars/.cache/golangci-lint/alive && test -f /mnt/hot/users/lars/cache/golangci-lint/alive")
-    machine.succeed("systemctl show home-lars-.cache-go\\x2dbuild.mount -p TimeoutStartUSec | grep -q 90000000")
+    # 7. The Go caches are NOT mounted here (2026-11-29: back on
+    # /mnt/buildcache behind home.nix HM symlinks). A mount unit at one of
+    # these paths alongside the symlink is the 2026-09-20 exit-4 class
+    # (systemd canonicalizes the unit into the buildcache autofs).
+    machine.succeed("! findmnt -n -o TARGET | grep -qx '/home/lars/.cache/go-build'")
+    machine.succeed("! findmnt -n -o TARGET | grep -qx '/home/lars/.cache/go-mod'")
+    machine.succeed("! findmnt -n -o TARGET | grep -qx '/home/lars/.cache/golangci-lint'")
+    machine.succeed("! systemctl list-unit-files --no-legend | grep -q 'home-lars-.cache-go'")
   '';
 }
