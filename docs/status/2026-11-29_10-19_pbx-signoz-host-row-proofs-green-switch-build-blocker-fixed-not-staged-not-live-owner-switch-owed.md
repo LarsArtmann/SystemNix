@@ -205,3 +205,29 @@ NOT HARVESTED deliberately — #1 (this session's next action, not a queue item)
 - pbx `38fe6956` is on origin (someone pushed between 05:42 and 10:17; this session never pushes).
 - All pbx commits of this feature are the daemon's `chore: auto-commit … (heuristic)`; `git log -- <paths>` finds them by path.
 - SystemNix worktree at report time: five foreign in-flight files plus one untracked 10:14 status report (other sessions, active now).
+
+---
+
+## Addendum 2026-11-29 15:3x cet (follow-up session, after the owner's "finish your tasks" and the paste-backs) — RESOLVED: the row is live
+
+The title's "not staged, not live, owner switch owed" is history. State at 15:17 cet:
+
+| What | Evidence (all read this session from evo-x2, user `lars`, no ssh to pbx) |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The owner switched | pbx deploy-status JSON: revision `4635822c`, closure `rbmann0qja4v93ziiv8sg25p5gd3z9cs`, written 2026-11-29 11:57:48Z (the token was read from the standard secrets file inside a script and never printed) |
+| The row exists | `POST https://signoz.home.lan/api/v2/infra_monitoring/hosts` (15 min window, 15:07 cet) → `total: 2`: `evo-x2.home.lan active`, **`pbx.artmann.tech active`** |
+| All four Hosts-table families arrive | ClickHouse `signoz_metrics.time_series_v4`, 15:00 cet bucket: `system.cpu.time` 32 rows, `system.memory.usage` 6, `system.cpu.load_average.15m` 1, `system.filesystem.usage` 3 under `host.name = pbx.artmann.tech`; 21 `system.*` families in all (cpu, load, memory, disk, filesystem, network, paging) |
+| First sample | `signoz_metrics.samples_v4`: first raw `system.cpu.load_average.15m` sample 12:57:50 cet — two seconds after the status file |
+| Stream continuity | 273 samples 12:57:50 → 15:17 cet, one gap of 300 s (14:15:50 → 14:20:50): the evo-x2 reboot (the box was 0.8 h up at 15:05) took the receiver down; the agent resumed on its own |
+| The owner's readback (pasted) | `opentelemetry-collector` active, zero warning lines in 15 min, freeswitch/coturn/telnyx-webhooks active; verify-live 98 pass / 0 fail / 9 warned / 13 skipped |
+| verify-live arm | `PBX_VERIFY_ONLY="signoz host row" bash tests/installer/verify-live.sh` from the operator box → `PASS signoz host row pbx.artmann.tech active`, rc=0 |
+
+- **§f #1–#4 done.** Staging reached FRESH on the fourth pass (rc=0), `nix run .#deploy` printed all guards green, and the DEPLOYED ledger block sits at the pbx CHANGELOG tail with the FEATURES deploy-state paragraph re-pointed (docs-numbers' deploy-state arm: `rbmann0q…` matches).
+- **§f #5 done, then undone — the item was wrong.** The SKIP-while-absent leg keyed on a local `systemctl cat opentelemetry-collector`; verify-live runs on the OPERATOR box, so the leg SKIPped the arm right after the switch (the owner's readback shows the SKIP line). Removed the same day; the arm's comment now records why no local guard belongs there. Lesson: an arm's skip condition must be evaluated where the arm runs.
+- **§f #10, #11, #12 harvested** (addendum on the 14:15 report; two AGENTS.md notes in pbx). **§f #17 done:** the scratch dir went to the trash after the last probe.
+- **Q1 answered by action:** the owner's own `nixos-rebuild switch --flake .#pbx` built and activated `rbmann0q` from `4635822c` — all of master, other sessions' work included; the root restage-and-gate staged (`3m827y8p`) was a proof, never the activated artifact.
+- **Q2 closed:** the live label is `pbx.artmann.tech`; the ask was the row, a short name was never requested (pbx row `signozhostlabel` struck). Re-open as a new ask if wanted.
+- **Q3 still open** (SystemNix `docs/todo/monitoring.md` decision row, text updated): the "before the switch it fires from birth" option is moot now; what remains is whether the rule is wanted and whether evo-x2 gets the same one.
+- **Two staging facts worth remembering (now in pbx AGENTS.md "STAGING MECHANICS"):** every commit on master moves the toplevel (docs-only daemon commits made three restage passes say STALE), and a reboot of evo-x2 wiped both `/tmp` staging roots (`/tmp/pbx-toplevel-current` relinked to `rbmann0q` after `4635822c` re-evaluated outPath-identically; `/tmp/pbx-toplevel-root` stays absent until the next train).
+- **Foreign drift fixed on sight:** pbx `docs-numbers` was red on four "81 invariants" claims (FEATURES ×1, AGENTS ×3) after another session's 12:44 `gates-contract` pin (`review-unitlist-contract`, 81 → 82); bumped to the derived 82. That pin also put `opentelemetry-collector` into `scripts/review/system.sh`'s health-snapshot list.
+- **Not verified:** the agent's restart count and RSS on pbx (no ssh from the assistant; the `signozagentrss` row reads them in a week through `scripts/review/mesh.sh`).

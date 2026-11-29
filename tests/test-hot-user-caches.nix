@@ -90,6 +90,13 @@ in
           Type = "oneshot";
           User = "root";
         };
+        # No default deps: with them this oneshot orders After=sysinit.target,
+        # which needs systemd-tmpfiles-setup, which needs local-fs.target,
+        # which needs this unit. systemd breaks that cycle by DELETING the
+        # tmpfiles job, so step 1's tripwire failed on every run (seen at
+        # cc8f1f1db, 2026-11-29). Same rule as docs/agents/systemd.md for a
+        # oneshot that must precede a mount.
+        unitConfig.DefaultDependencies = false;
         path = [
           pkgs.btrfs-progs
           pkgs.util-linux
