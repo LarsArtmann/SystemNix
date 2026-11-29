@@ -45,7 +45,7 @@ No explicit commit by this session; the auto-commit daemon swept the four files 
 
 ## c) Not started
 
-1. Deploy.
+1. Deploy. Attempted by another session at 04:45:28 and stopped at the pre-switch gate (Run 3 below).
 2. Post-deploy proof (three checks below).
 3. Status report in the `docs/status/tasks/` closeout shape (this file is the plain status form).
 
@@ -102,6 +102,14 @@ No explicit commit by this session; the auto-commit daemon swept the four files 
 1. **Who deploys?** The fix needs root; this shell has none. Do you run the deploy, or may a dispatch arm the quiescent-deploy watcher itself (the open decision row in `docs/todo/pipeline.md`)?
 2. **Is the deploy seen running at 04:49 (PID 715598) yours, and should it carry this fix?** If it started before `62d587446` (04:34:48) was HEAD, it may not include it.
 3. **Should I write the `docs/status/tasks/` closeout form for this task with the `Task-Queue-ID` footer and commit it?** The session rule forbids committing unless you say so; the daemon would sweep it otherwise.
+
+## Run 3 (2026-11-29 04:58 to 05:15 CET): deploy blocked, task parked on an owner question
+
+- The queue dispatched this task a third time with a new verdict file; the run-2 file was consumed by then. Boot unchanged (`56ba232e`), generation 1034, textfile still `leaks_present 1` (04:55 run), cgroup still PID 2756327 on `:8848`.
+- **A deploy by another session (04:45:28, `/var/log/systemnix-deploys/2026-11-29_04-45-28.log`) carried the fix and did not switch.** Pre-deploy battery: 153 passed, 11 warnings, 0 failed, in 1612 s. Stopped at the pre-switch guard-trip recency gate: "the 15s journalctl read TIMED OUT — guard-trip recency UNVERIFIABLE", exit code 12 at 05:12:57. Load average 123 at 05:14.
+- **Owner question parked:** `tq ask`, question `3e2a6cfaa1bcb757` (expires 2026-12-02 05:15): who deploys; answer `deployed` (this task verifies the live check and closes) or `close` (close as fixed-in-tree, deploy pending). Reason: three runs in 12 hours, the last two 32 minutes apart; no agent shell has root.
+- **Verdict:** `blocked`, reason `deploy-pending-root`, file `/tmp/tq-verdict-1436266984.json`.
+- **Post-deploy proof, three parts:** a collector run with `CapEff=000000000000800a`; `llama_rag_leaks_present 0` in the textfile while `llama-embeddings.service` is active; `gatus-alert-relay` logs `endpoint="AI/llama.cpp Leaked Instances" state=resolved` (its trigger line is 11-28 17:00:24).
 
 ## Harvest record
 
