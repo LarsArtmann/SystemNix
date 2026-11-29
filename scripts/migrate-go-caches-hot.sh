@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+# RETIRED 2026-11-29: REVERSED. The Go caches are back on /mnt/buildcache
+# (owner directive; see docs/agents/storage.md "The Go caches are back on
+# /mnt/buildcache"). Do not run prepare/finalize: they describe the
+# 2026-11-05 Samsung layout that no longer exists in the config.
+# reclaim-usb still refuses on its own (its gate requires all three live
+# caches on the Samsung device).
+#
 # migrate-go-caches-hot — one-time relocation of the three Go caches
 # (go-build, go-mod, golangci-lint) from the USB buildcache SSD
 # (/mnt/buildcache) onto the Samsung TLC hot tier (users/lars/cache/*
