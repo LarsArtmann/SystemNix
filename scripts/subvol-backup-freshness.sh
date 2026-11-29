@@ -116,12 +116,26 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-for required in DIR PREFIX MAX_AGE MIN_ENTRIES TF_DIR; do
-  if [ -z "${!required}" ]; then
-    echo "subvol-backup-freshness: missing --$(printf '%s' "$required" | tr '[:upper:]' '[:lower:]' | tr '_' '-')" >&2
-    exit 64
-  fi
-done
+[ -n "$DIR" ] || {
+  echo "subvol-backup-freshness: missing --dir" >&2
+  exit 64
+}
+[ -n "$PREFIX" ] || {
+  echo "subvol-backup-freshness: missing --prefix" >&2
+  exit 64
+}
+[ -n "$MAX_AGE" ] || {
+  echo "subvol-backup-freshness: missing --max-age" >&2
+  exit 64
+}
+[ -n "$MIN_ENTRIES" ] || {
+  echo "subvol-backup-freshness: missing --min-entries" >&2
+  exit 64
+}
+[ -n "$TF_DIR" ] || {
+  echo "subvol-backup-freshness: missing --textfile-dir" >&2
+  exit 64
+}
 require_number --max-age "$MAX_AGE"
 require_number --min-entries "$MIN_ENTRIES"
 if [ -n "$NOW" ]; then

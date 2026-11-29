@@ -455,6 +455,23 @@ let
     '';
   };
 
+  # Subvol backup freshness collector (2026-11-29) — the shared body of the
+  # projects and forgejo collectors. Completeness is the subvolume's OWN
+  # read-only flag, never its mtime or its listing: `btrfs receive` writes
+  # into the final name, so an in-flight receive carries a fresh mtime and
+  # thousands of entries (live 2026-11-29: projects read fresh=1 while the
+  # stream was still running). Contract + fixture:
+  # scripts/subvol-backup-freshness.sh,
+  # checks.x86_64-linux.subvol-backup-freshness-selftest.
+  subvolBackupFreshness = pkgs.writeShellApplication {
+    name = "subvol-backup-freshness";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.btrfs-progs
+    ];
+    text = builtins.readFile ../../../scripts/subvol-backup-freshness.sh;
+  };
+
   # ── btrbk catch-up (2026-11-28, generalized to every leg 2026-11-29) ──
   # A nightly btrbk slot is one offer a day, and the admission gate
   # refuses it during a storm or inside the guard-trip window. Root was
@@ -1106,10 +1123,14 @@ in
       };
 
       # Nightly btrbk leg freshness collector (fail-closed, forgejo
-      # forgejo-subvol-backup-metrics precedent): reads the newest RECEIVED
-      # subvol pool-side and emits projects_subvol_backup_* — the Gatus
-      # check on the integration entry below fails on absence of fresh=1
-      # (no phantom greens; scrape failure writes only scrape_errors 1).
+      # forgejo-subvol-backup-metrics precedent): reads the newest COMPLETED
+      # RECEIVED subvol pool-side and emits projects_subvol_backup_* — the
+      # Gatus check on the integration entry below fails on absence of
+      # fresh=1 (no phantom greens; scrape failure writes only
+      # scrape_errors 1). Completion is the subvolume's read-only flag, so
+      # an in-flight receive can never page green (2026-11-29 live: fresh=1
+      # mid-stream). Body + fixture: scripts/subvol-backup-freshness.sh —
+      # the forgejo collector runs the same script.
       # Threshold 36h = the nightly 23:10 cadence + one missed slot
       # tolerated (forgejo's 12h = 8h cadence + half — rescaled for 24h).
       # Receive/snapshot names are btrbk basename-form `projects.<date>`
@@ -1126,51 +1147,21 @@ in
           (serviceOneshotDefaults { })
           (harden {
             # mktemp+rename over a possible foreign-owned leftover in the
-            # sticky 1777 textfile dir (audit-textfile-tmp pattern).
+            # sticky 1777 textfile dir (audit-textfile-tmp pattern). The
+            # script's `btrfs property get` reads the subvolume's ro flag
+            # and needs nothing beyond these caps (proven under this
+            # bounding set inside the unit sandbox, 2026-11-29).
             CapabilityBoundingSet = "CAP_FOWNER CAP_DAC_READ_SEARCH";
             ReadWritePaths = [ "/var/lib/prometheus-node-exporter/textfile_collectors" ];
           })
         ];
-        path = [
-          pkgs.coreutils
-          pkgs.gnugrep
-        ];
         script = ''
-          set -euo pipefail
-          dir=/mnt/pool/backups/projects-subvol
-          tf=/var/lib/prometheus-node-exporter/textfile_collectors
-          tmp=$(mktemp "$tf/projects-subvol.XXXXXX")
-          chmod 644 "$tmp"
-          trap 'rm -f "$tmp"' EXIT
-
-          if [ ! -d "$dir" ]; then
-            echo "projects-subvol-backup-metrics: $dir missing (btrbk target never created?)" >&2
-            # scrape error — the fresh metric is deliberately ABSENT so the
-            # Gatus check fails (fail-closed absence class).
-            printf '# projects subvol backup metrics\nprojects_subvol_backup_scrape_errors 1\n' > "$tmp"
-            mv "$tmp" "$tf/projects_subvol_backup.prom" 2>/dev/null || echo "warn: publish failed (foreign-owned leftover?)" >&2
-            exit 0
-          fi
-
-          newest=$(ls -1 "$dir" | grep -E '^projects\.' | sort | tail -1 || true)
-          now=$(date +%s)
-          if [ -n "$newest" ] && [ -d "$dir/$newest" ]; then
-            recv=$(stat -c %Y "$dir/$newest")
-            age=$(( now - recv ))
-            # Content floor (forgejo 2026-10-11 phantom classes): an EMPTY
-            # subvol snapshot and a guard-killed partial receive both carry
-            # fresh mtimes. The live tree holds 300+ top-level repos; 0-49
-            # entries = not a usable backup.
-            entries=$( (ls -1 "$dir/$newest" 2>/dev/null || true) | wc -l )
-            entries=$(( entries + 0 ))
-            if [ "$age" -lt 129600 ] && [ "$entries" -ge 50 ]; then fresh=1; else fresh=0; fi
-            printf '# projects subvol backup metrics\nprojects_subvol_backup_scrape_errors 0\nprojects_subvol_backup_last_age_seconds %s\nprojects_subvol_backup_top_level_entries %s\nprojects_subvol_backup_fresh %s\n' "$age" "$entries" "$fresh" >> "$tmp"
-          else
-            # Leg never completed a receive: fresh=0 pages (by design until
-            # the first 23:10 slot after cutover).
-            printf '# projects subvol backup metrics\nprojects_subvol_backup_scrape_errors 0\nprojects_subvol_backup_last_age_seconds -1\nprojects_subvol_backup_fresh 0\n' >> "$tmp"
-          fi
-          mv "$tmp" "$tf/projects_subvol_backup.prom" 2>/dev/null || echo "warn: publish failed (foreign-owned leftover?)" >&2
+          exec ${subvolBackupFreshness}/bin/subvol-backup-freshness \
+            --dir /mnt/pool/backups/projects-subvol \
+            --prefix projects \
+            --max-age 129600 \
+            --min-entries 50 \
+            --textfile-dir /var/lib/prometheus-node-exporter/textfile_collectors
         '';
       };
 

@@ -53,7 +53,8 @@ mount_of() {
 #   other   README, trim.txt, npm/_logs, gf-logs/1.log, stray.bin: 5/5
 #   total   870 KiB in 34 files
 build_fixture() {
-  local r=$1 at=$r/gomodcache/cache/download version epoch
+  local r=$1 version epoch
+  local at=$r/gomodcache/cache/download
   mkdir -p "$at/example.com/a/@v" "$at/golang.org/toolchain/@v"
   for version in v1.0.0 v1.1.0; do
     [ "$version" = v1.0.0 ] && epoch=$OLD || epoch=$MID
@@ -111,7 +112,8 @@ exists() { [ -e "$1" ]; }
 gone() { [ ! -e "$1" ]; }
 
 assert_intact() {
-  local r=$1 at=$r/gomodcache/cache/download
+  local r=$1
+  local at=$r/gomodcache/cache/download
   exists "$r/ec-hub/run-1/site/blob.bin" && exists "$r/ec-hub/run-1/site/hl-again" &&
     exists "$r/ec-hub/run-1/link" && exists "$r/ec-hub/run-2/site/blob.bin" &&
     exists "$r/npm/_cacache/content-v2/sha512/ab/cd/aaaa" && exists "$r/npm/_npx/abc/x.js" &&
@@ -123,7 +125,8 @@ assert_intact() {
 }
 
 assert_evicted() {
-  local r=$1 at=$r/gomodcache/cache/download
+  local r=$1
+  local at=$r/gomodcache/cache/download
   gone "$r/ec-hub/run-1" && exists "$r/ec-hub/run-2/site/blob.bin" &&
     gone "$r/npm/_cacache" && gone "$r/npm/_npx" && exists "$r/npm/_logs/2026-11-29.log" &&
     gone "$r/gocache/ab/$A64-a" && gone "$r/gocache/ab/$A64-d" &&
