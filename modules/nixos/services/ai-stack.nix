@@ -86,8 +86,8 @@ _: {
           })
           # Wrapper that bakes in LD_LIBRARY_PATH for ROCm runtime libs so the
           # standalone llama.cpp server can use the GPU on Strix Halo. With the
-          # 512 MiB BIOS carveout (GTT-first, 2026-09-02) model weights land in
-          # GTT (= system RAM) — amdgpu migrates/falls back automatically. Without
+          # 1 GiB BIOS carveout (the board's floor, GTT-first, 2026-09-05) model
+          # weights land in GTT (= system RAM) — amdgpu migrates/falls back automatically. Without
           # this + the session-level HSA env vars below, llama-server cannot
           # detect gfx1150 and falls back to CPU — zero GPU usage.
           (pkgs.writeShellApplication {
@@ -119,6 +119,7 @@ _: {
 
               exec llama-server-rocm \
                 -m "$MODEL" \
+                --alias "gemma-4-12b-qat-uncensored" \
                 --mmproj "$MMPROJ" \
                 --spec-draft-model "$MTP" \
                 --spec-type draft-mtp \
@@ -138,7 +139,7 @@ _: {
         # (llama-server, hipblas-bench, custom HIP code) launched from an
         # interactive shell detects the gfx1150 GPU. Without HSA_OVERRIDE_GFX_VERSION,
         # ROCm does not officially support gfx1150 (RDNA 3.5 / Strix Halo) and
-        # silently falls back to CPU — the GTT-backed GPU (512 MiB carveout +
+        # silently falls back to CPU — the GTT-backed GPU (1 GiB carveout +
         # system-RAM GTT) stays unused.
         # HSA_ENABLE_SDMA=0 avoids SDMA hang bugs on gfx11 APUs.
         environment.sessionVariables = rocmEnv;
