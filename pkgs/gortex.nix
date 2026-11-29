@@ -35,6 +35,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     hash = "sha256-3BNyVNgfodymo9tCOfLTwEXbvKZrCweHC05RLSVqK8c=";
   };
 
+  # The tarball is flat (gortex, LICENSE.md, README.md at its root).
+  sourceRoot = ".";
   dontConfigure = true;
   dontBuild = true;
   dontStrip = true;
