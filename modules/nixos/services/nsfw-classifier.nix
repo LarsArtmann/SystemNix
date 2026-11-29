@@ -9,7 +9,7 @@
 # file layers ONLY the SystemNix-specific concerns, per the
 # DiscordSync/Monitor365 pattern (docs/agents/integration-registry.md):
 #   - port from the central registry, lars/user + live-checkout pinning
-#     (protectHome = false, modelsDir under ~/projects)
+#     (protectHome = false; modelsDir points at /data/models since 2026-11-29)
 #   - post-crash calm-gate ordering (freeze #40-#48 recovery-boot storm)
 #   - ~/projects mount gating (Samsung subvol shadow-mount class)
 #   - onFailure alert routing + ioTier (BFQ)
@@ -32,8 +32,8 @@
 # (DEFAULT_SERVER_URLS, pairingTokenFromReadyz) for the client half of the
 # contract.
 #
-# Models are NOT in the store (multi-GB, gitignored): the unit reads the
-# live checkout at services.nsfw-classifier.modelsDir read-only — the same
+# Models are NOT in the store (multi-GB, gitignored): modelsDir defaults to
+# /data/models/nsfw-classifier/models (2026-11-29), read-only — the same
 # live-checkout contract as the extension load path. That is also why the
 # unit runs as services.nsfw-classifier.user (the default checkout sits
 # under a 0700 home).

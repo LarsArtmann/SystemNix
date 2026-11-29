@@ -7,6 +7,7 @@
 
 - [BTRFS (evo-x2): layout, snapshots, pinning doctrine, scrub/balance/GC](#btrfs-evo-x2)
 - [BTRFS & Filesystems gotchas](#btrfs--filesystems)
+- [Hourly btrbk catch-up legs](#hourly-btrbk-catch-up-legs-2026-11-29)
 - [HDD Backup Pool & DAS Topology](#hdd-backup-pool--das-topology-evo-x2-2026-08-17)
 - [Offsite Borg (Hetzner StorageBox)](#offsite-borg-hetzner-storagebox-dormant-until-go-live)
 - [Build Cache SSD (`/mnt/buildcache`)](#build-cache-ssd-mntbuildcache)
@@ -89,6 +90,15 @@ Deletes that free IMMEDIATELY (no snapshot leg): `/nix` (Samsung, unsnapshotted 
 - **`trash` cannot trash from under `/mnt/pool/backups/` as `lars` (2026-11-29, rc=74):** `backups` is its own subvolume (its `st_dev` differs from the pool toplevel) with a `root:root 0755` root, so no `.Trash-1000` can be created there, and the home trash is another volume; the file stays where it was. Never park scratch files on the pool: a stray one needs an exact-path `rm` (declare that rule break).
 - **`du -x` silently skips an idle automount stub (2026-11-03):** while an `x-systemd.automount` mount (e.g. `@cache-home`) is unmounted, its stub's autofs superblock carries a DIFFERENT `st_dev`, so `du -x` excludes the entire tree and under-reports the parent (a `~/.cache`-less `du -x /home` read as 94G while the real total was ~213G). Touch the mountpoint (plain `du -sh <mnt>` triggers the automount) BEFORE any `-x` walk that should include it.
 - **One metadata-heavy operation at a time, then settle (2026-11-28, WDT reset 10:43:28):** an async `btrfs subvolume delete` (prints `(no-commit)`, continues in kernel threads for minutes, invisible to cgroup IO accounting), a `chmod -R` and a mass unlink of ~500k files were stacked at IO PSI 35-40%; the box watchdog-reset 7 minutes in with a purge half-done (reset reason `0x02000800`, cause unproven, conditions self-made). Rule: subvolume delete, recursive chmod/chown and mass unlink each count as a heavy op; wait for IO PSI avg60 <20 AND no `memory-emergency-guard` trip for 15 min before the next; abort the batch on the first new trip; an interrupted tool call on this box means re-pin the boot id before reading anything. `du` is an upper bound on btrfs (`.Trash-1000`: 7.3G du, 0.3G real, extents reflink-shared). Never leave a watcher that must outlive a reboot as a transient unit (the `btrbk-calm-trigger` died at the Nov-25 reboot).
+
+## Hourly btrbk catch-up legs (2026-11-29)
+
+`platforms/nixos/system/snapshots.nix` arms one catch-up leg per btrbk instance that has a nightly slot (root minute 15, projects 25, pool 45): `btrbk-<instance>-catchup.timer` fires hourly at the leg's minute from 00 to 22 and offers `btrbk-<instance>.service`. Each nightly unit runs two `ExecCondition` legs in a fixed order, pinned by generated assertions:
+
+1. `btrbk-freshness --name <instance>` (`scripts/btrbk-freshness.sh`): exit 0 when tonight's slot is owed on any subvolume prefix (AND across prefixes of one volume), exit 1 (skip) when served. Without it every hourly offer makes another snapshot, and each snapshot pins extents for two days.
+2. `btrbk-admission --name <instance>`: the storm-timed send gate.
+
+Rules: the freshness script stands down (exit 1) while the nightly unit is FAILED, so a failed send is not retried hourly (bounded alerts); a usage error is exit 64 and escalates to a failure, never a silent skip; unparseable snapshot names are ignored. `btrbk-data` and `btrbk-forgejo` are deliberately not legs (the data gate is by design EIO-bound; forgejo has three slots a day plus a Gatus check). Adding an instance with a `onCalendar` slot therefore needs no new wiring; verify with `nix build .#checks.x86_64-linux.btrbk-freshness-fixture` and `systemctl list-timers | grep catch-up`.
 
 ## HDD Backup Pool & DAS Topology (evo-x2, 2026-08-17)
 
