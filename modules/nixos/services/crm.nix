@@ -206,13 +206,22 @@
 
         systemd.services = {
           # Fleet layer over the upstream unit: onFailure alerting and
-          # the SystemNix-owned harden bound (the upstream mkDefaults
-          # hold the same values; this keeps the fleet bound explicit and
-          # registry-auditable).
+          # the SystemNix-owned harden bound (the fleet bound is
+          # DELIBERATELY above the upstream mkDefault "1G": the budget
+          # must be sized against the LIVE journal, which only this
+          # deployment knows — crm-alarm-memory-budget watches the
+          # margin). The journal's page cache is charged to this unit:
+          # the 2026-11-29 boot (1.54 GB ledger, 1 GiB cap) thrashed for
+          # 13 min — 36.9M zram swap-ins + 36.1M swap-outs in 35 min,
+          # every scan re-read from the QLC root disk, the root disk
+          # pinned at 100% busy — and the by-phone index rebuild, which
+          # runs under the caller's 3s context, never completed. Same
+          # binary, same cold copy, 6G: engine composed in 34-50 s,
+          # zero memory.high events, zero swap pages, peak 3.2G.
           crm-server = {
             inherit onFailure;
             serviceConfig = lib.mkMerge [
-              (harden { MemoryMax = lib.mkForce "1G"; })
+              (harden { MemoryMax = lib.mkForce "6G"; })
               (serviceDefaults { })
               # Pairs with the binary's GracefulClose(30s) (crm 26b8ffd+,
               # 2026-11-21): the old unbounded Close overran systemd's 90s
