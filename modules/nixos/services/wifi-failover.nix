@@ -33,12 +33,6 @@
     let
       cfg = config.services.wifi-failover;
 
-      # True once the locked collection module declares the reachability
-      # trigger. The lock before the float that carries it renders the
-      # carrier-only unit, so this tree stays evaluable on both sides of that
-      # float. Remove the guard with the float.
-      hasReachability = options.services.wifi-failover ? reachabilityCheck;
-
       # Root reaches the desktop session only through the machined user bus
       # proxy (docs/agents/systemd.md): sd-bus ignores a foreign
       # XDG_RUNTIME_DIR, and the direct user bus is not connectable from a
@@ -104,12 +98,10 @@
           # Fleet gateway truth (platforms/nixos/system/local-network.nix);
           # plain priority — the upstream null default never contests it.
           gateway = config.networking.local.gateway;
-        }
-        # Uplink reachability trigger (owner ruling 2026-11-29): defaults for
-        # the probe (1.1.1.1 + 9.9.9.9, fail over after 30 s of silence,
-        # promote back after 120 s of answers), the 5 GiB usage cadence and
-        # the desktop hook.
-        // lib.optionalAttrs hasReachability {
+          # Uplink reachability trigger (owner ruling 2026-11-29): defaults for
+          # the probe (1.1.1.1 + 9.9.9.9, fail over after 30 s of silence,
+          # promote back after 120 s of answers), the 5 GiB usage cadence and
+          # the desktop hook.
           reachabilityCheck.enable = true;
           fallbackUsageAlertBytes = 5 * 1024 * 1024 * 1024;
           alertCommand = "${desktopAlert}/bin/wifi-failover-desktop-alert";
