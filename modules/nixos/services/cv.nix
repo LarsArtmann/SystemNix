@@ -897,12 +897,23 @@
               model = "syn:large:text";
               base_url = "http://127.0.0.1:${toString ports.ai-meter}/v1/synthetic";
             };
+            # Optional libsql analytics DB — the ATS analysis/analytics
+            # surface. While unset, boot logs "Running without database"
+            # and /health carries a benign "not configured" warn; a file:
+            # DSN uses the embedded sqlite driver (no Turso account) and
+            # lives beside pipeline.sqlite. A CONFIGURED but unreachable DB
+            # panics boot in production (crash-only doctrine), so the path
+            # must stay writable by the cv user.
+            database.url = "file:/var/lib/cv/data/analytics.db";
             # Absolute state-dir path: the default (data/graphrag.sqlite) is
             # CWD-relative, which happens to resolve correctly today but only
-            # because WorkingDirectory = /var/lib/cv. Pin it so graphrag can
-            # be enabled later without a relative-path surprise (module is
-            # disabled by default; the key is inert until then).
+            # because WorkingDirectory = /var/lib/cv.
             graphrag.store_dsn = "/var/lib/cv/data/graphrag.sqlite";
+            # GraphRAG: vector + knowledge-graph retrieval over tracked jobs
+            # and the CV. The offline deterministic hash embedder is the
+            # default (no API key, no egress). The index is built on demand:
+            # POST /api/graphrag/index (API-key guarded) or `cv rag index`.
+            graphrag.enabled = true;
             # Operator sign-in via Pocket ID (native OIDC, Layer 1 — moved
             # off protectedVHost 2026-09-13 per the docs/agents/sso-dns.md double-auth
             # doctrine): the locked /admin access card renders the provider
