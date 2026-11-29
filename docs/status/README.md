@@ -1,3 +1,18 @@
+## Live pool addendum (2026-11-29 10:3x)
+
+Two reports on the wifi-failover reachability trigger (the hotspot takes over
+on a dead ISP while the cable stays in). `2026-11-29_05-28_lan-ssh-drops-and-hotspot-fallback-diagnosed-reachability-trigger-landed-upstream-locally-unpushed-vm-legs-open-status.md`
+is the diagnosis and first landing (its (f) is harvested by the addendum at its
+end). `2026-11-29_10-14_wifi-failover-reachability-trigger-hardened-state-machine-check-green-vm-stopped-at-a-test-bug-upstream-already-pushed-lock-not-floated-status.md` is the
+continuation: the daemon's crash on the first silent round fixed and proven by a
+new mocked state-machine check (11 scenarios), loose reverse-path filtering
+added, the 12-leg VM test green through leg 6 where a test-side substring
+match stopped it, seven eval-level checks green on the pushed upstream HEAD
+`ab98948`, and the SystemNix delegation layer plus its check green on both
+sides of the lock float. Open: legs 7 to 12 of the VM test, the negative
+harness, `nix flake check`, both CHANGELOGs, the lock float, the deploy. Three
+rows in `docs/todo/services.md`; no queue row minted.
+
 ## Live pool addendum (2026-11-29 02:4x)
 
 New live report: `2026-11-29_02-13_window-closeout-seven-task-window-20261123-29.md`

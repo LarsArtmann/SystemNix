@@ -186,3 +186,15 @@ Direct follow-ups of this session are marked **D**; the rest is roadmap fuel fro
 1. **Push and history.** nixos-modules has 7 local heuristic commits (nothing pushed). Do you want them squashed or reworded first, who pushes, and once the VM legs are green do you want me to float the SystemNix lock? I tried: nothing; pushing needs your explicit ask.
 2. **"It's not the same IP".** Which address did you mean: the LAN address you SSH to (`192.168.1.150`), or the box's public exit address? I assumed the LAN address; the reachability trigger keeps it stable. A stable public address is a different requirement. I tried: the journal shows the hotspot subnet (`10.72.44.35`), which fits the LAN reading but does not prove it.
 3. **No fallback present.** When the ISP is dead and the hotspot is off, do you want a desktop alert (today the daemon only writes a `HOLD:` journal line)? I tried: the runbook and the todo library hold no ruling on it.
+
+## Addendum (2026-11-29 10:3x, continuation session)
+
+Section (f) is accounted for row by row in `docs/status/2026-11-29_10-14_wifi-failover-reachability-trigger-hardened-state-machine-check-green-vm-stopped-at-a-test-bug-upstream-already-pushed-lock-not-floated-status.md`
+("Harvest note"). Three items live in `docs/todo/services.md` (push, float,
+deploy and verify `[blocked:push]`; journal-marker alerting beyond the
+desktop `[decision]`; SSH keepalive window plus zellij `[decision]`); no
+queue row was minted. Row 11 of (f) is done (`docs/todo/monitoring.md`
+corrected, the source task report annotated). The "deliberately not
+harvested" note above is superseded, not rewritten. Its headline is stale in
+one respect: nixos-modules `origin/master` moved to `ab98948` at 07:42:51,
+so the upstream work is pushed (not by the session that wrote it).
