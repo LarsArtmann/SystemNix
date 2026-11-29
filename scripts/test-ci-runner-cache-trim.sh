@@ -49,9 +49,9 @@ mount_of() {
 #   gocache gocache/ab/<A> 33/2 (OLD)         gocache/cd/<B> 33/2 (FRESH)
 #           ec-hub/gocache-shared/ab/<A> 65/2 (MID)
 #   mod     example.com/a@v1.0.0 23/5 (OLD)   example.com/a@v1.1.0 23/5 (MID)
-#   keep    golang.org/toolchain 130/4 (OLD), 2 lock files, list: 133/6
+#   keep    golang.org/toolchain 130/4 (OLD), 2 lock files, list: 133/7
 #   other   README, trim.txt, npm/_logs, gf-logs/1.log, stray.bin: 5/5
-#   total   870 KiB in 34 files
+#   total   870 KiB (3.40 MiB) in 35 files
 build_fixture() {
   local r=$1 version epoch
   local at=$r/gomodcache/cache/download
@@ -154,10 +154,10 @@ build_fixture "$R"
 run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=1000 CI_CACHE_TARGET_BYTES=1000
 [ "$RC" = 1 ] && grep -q "must be below the limit" <<<"$OUT" &&
   pass "leg0 target below limit is enforced" || fail "leg0 target/limit guard: rc=$RC $OUT"
-run_trim "$R" "$BASE/notamount" CI_CACHE_LIMIT_BYTES=1000
+run_trim "$R" "$BASE" CI_CACHE_LIMIT_BYTES=1000 CI_CACHE_TARGET_BYTES=500
 [ "$RC" = 1 ] && grep -q "not a mountpoint" <<<"$OUT" && assert_intact "$R" &&
-  pass "leg0 unmounted path refused, nothing touched" || fail "leg0 mount guard: rc=$RC $OUT"
-run_trim "$MNT" "$MNT" CI_CACHE_LIMIT_BYTES=1000
+  pass "leg0 root below a non-mountpoint refused, nothing touched" || fail "leg0 mount guard: rc=$RC $OUT"
+run_trim "$MNT" "$MNT" CI_CACHE_LIMIT_BYTES=1000 CI_CACHE_TARGET_BYTES=500
 [ "$RC" = 1 ] && grep -q "never the mount itself" <<<"$OUT" &&
   pass "leg0 root equal to the mount refused" || fail "leg0 root=mount guard: rc=$RC $OUT"
 run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=abc
@@ -169,13 +169,13 @@ R="$BASE/under"
 build_fixture "$R"
 run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((1000 * K)) CI_CACHE_TARGET_BYTES=$((800 * K))
 [ "$RC" = 0 ] && grep -q "within cap" <<<"$OUT" && assert_intact "$R" &&
-  grep -qE "^inventory: 3\.40 MiB in 34 files, each inode once$" <<<"$OUT" &&
+  grep -qE "^inventory: 3\.40 MiB in 35 files, each inode once$" <<<"$OUT" &&
   grep -qE "^  state +2\.09 MiB +4 files$" <<<"$OUT" &&
-  grep -qE "^  npm +0\.07 MiB +3 files$" <<<"$OUT" &&
-  grep -qE "^  gocache +0\.51 MiB +6 files$" <<<"$OUT" &&
-  grep -qE "^  mod +0\.18 MiB +10 files$" <<<"$OUT" &&
-  grep -qE "^  keep +0\.52 MiB +6 files$" <<<"$OUT" &&
-  grep -qE "^  other +0\.02 MiB +5 files$" <<<"$OUT" &&
+  grep -qE "^  npm +76\.00 KiB +3 files$" <<<"$OUT" &&
+  grep -qE "^  gocache +524\.00 KiB +6 files$" <<<"$OUT" &&
+  grep -qE "^  mod +184\.00 KiB +10 files$" <<<"$OUT" &&
+  grep -qE "^  keep +532\.00 KiB +7 files$" <<<"$OUT" &&
+  grep -qE "^  other +20\.00 KiB +5 files$" <<<"$OUT" &&
   pass "leg1 under cap: every class measured exactly, hardlink once, nothing evicted" ||
   fail "leg1: rc=$RC $OUT"
 
@@ -188,9 +188,9 @@ PROM="$BASE/order.prom"
 run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((300 * K)) \
   CI_CACHE_BUSY_CGROUP="$FAKE_IDLE" CI_CACHE_PROM_FILE="$PROM"
 [ "$RC" = 0 ] && grep -qE "^  evict state +1 units, 1\.09 MiB$" <<<"$OUT" &&
-  grep -qE "^  evict npm +1 units, 0\.07 MiB$" <<<"$OUT" &&
-  grep -qE "^  evict gocache +2 units, 0\.38 MiB$" <<<"$OUT" &&
-  grep -qE "^  evict mod +2 units, 0\.18 MiB$" <<<"$OUT" &&
+  grep -qE "^  evict npm +1 units, 76\.00 KiB$" <<<"$OUT" &&
+  grep -qE "^  evict gocache +2 units, 392\.00 KiB$" <<<"$OUT" &&
+  grep -qE "^  evict mod +2 units, 184\.00 KiB$" <<<"$OUT" &&
   grep -q "freed on $MNT" <<<"$OUT" && assert_evicted "$R" &&
   pass "leg2 eviction order state, npm, gocache, mod; newest run dir, fresh entry, locks and toolchain stay" ||
   fail "leg2: rc=$RC $OUT"
@@ -218,9 +218,10 @@ run_trim "$R" "$MNT" CI_CACHE_LIMIT_BYTES=$((800 * K)) CI_CACHE_TARGET_BYTES=$((
   CI_CACHE_DRY_RUN=1 CI_CACHE_PLAN_FILE="$PLAN"
 [ "$RC" = 0 ] && grep -q "the plan evicts 1.73 MiB in 20 files, nothing deleted" <<<"$OUT" &&
   assert_intact "$R" && pass "leg3 dry run leaves the tree intact" || fail "leg3: rc=$RC $OUT"
-EXPECTED_PLAN=$(printf '%s\n' "state${T}ec-hub/run-1${T}" "npm${T}npm${T}" \
-  "gocache${T}gocache/ab/$A64${T}" "gocache${T}ec-hub/gocache-shared/ab/$A64${T}" \
-  "mod${T}gomodcache${T}example.com/a@v1.0.0" "mod${T}gomodcache${T}example.com/a@v1.1.0")
+EXPECTED_PLAN=$(printf '%s\n' "state${T}ec-hub/run-1" "npm${T}npm" \
+  "gocache${T}gocache/ab/$A64" "gocache${T}ec-hub/gocache-shared/ab/$A64" \
+  "mod${T}D${T}gomodcache/cache/download/example.com/a${T}v1.0.0" "mod${T}X${T}gomodcache/example.com/a@v1.0.0" \
+  "mod${T}D${T}gomodcache/cache/download/example.com/a${T}v1.1.0" "mod${T}X${T}gomodcache/example.com/a@v1.1.0")
 [ "$(cat "$PLAN")" = "$EXPECTED_PLAN" ] &&
   pass "leg3 plan is the exact unit list in eviction order" ||
   fail "leg3 plan: $(tr '\t' '|' <"$PLAN" | tr '\n' ' ')"

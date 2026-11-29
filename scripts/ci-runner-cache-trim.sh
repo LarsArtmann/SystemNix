@@ -118,7 +118,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 # stdin: device, inode, 512-byte blocks, mtime, path relative to ROOT (the
 # path is last so it may contain any character). stdout: the eviction plan,
-# one "class<TAB>key[<TAB>key2]" line per unit. sf: human summary,
+# one "class<TAB>key" line per unit (mod units: one line per part). sf: human summary,
 # mf: machine-readable totals.
 read -r -d '' PLAN_AWK <<'AWK' || true
 function join(c, from, to,    s, i) {
@@ -132,7 +132,7 @@ function hsize(b) {
   if (b >= 1048576) return sprintf("%.2f MiB", b / 1048576)
   return sprintf("%.2f KiB", b / 1024)
 }
-function classify(path,    n, c, i, j, last, ver, id, module) {
+function classify(path,    n, c, i, first, ver, id, module, full) {
   n = split(path, c, "/")
   if (n < 2) return "other\t\t"
   for (i = 1; i <= 2 && i < n; i++)
@@ -145,27 +145,33 @@ function classify(path,    n, c, i, j, last, ver, id, module) {
     sub(/-[ad]$/, "", id)
     return "gocache\t" join(c, 1, n - 1) "/" id "\t"
   }
-  for (i = 1; i <= 2 && i < n; i++)
-    if (index(c[i], "@") > 0) {
-      if (index(c[i], "golang.org/toolchain@") == 1) return "keep\t\t"
-      return "mod\t" join(c, 1, i - 1) "\t" c[i]
-    }
-  for (j = 2; j < n; j++)
-    if (c[j] == "@v") {
-      last = 0
-      for (i = 1; i < j; i++)
-        if (c[i] == "cache" && c[i + 1] == "download") last = i
-      if (last == 0) break
-      if (c[last + 2] == "sumdb") return "keep\t\t"
-      if (j == n - 1 && c[n] ~ /\.[a-z]+$/) {
-        if (c[n] ~ /\.lock$/) return "keep\t\t"
-        module = join(c, last + 2, j - 1)
-        if (module == "golang.org/toolchain") return "keep\t\t"
-        ver = c[n]
-        sub(/\.[a-z]+$/, "", ver)
-        return "mod\t" join(c, 1, last - 1) "\t" module "@" ver
-      }
+  # Module download tree: <modcache>/cache/download/<module>/@v/<version>.<ext>.
+  # The first cache/download pair is the modcache's own; a module path may
+  # repeat both names further down.
+  first = 0
+  for (i = 1; i < n - 1; i++)
+    if (c[i] == "cache" && c[i + 1] == "download") {
+      first = i
       break
+    }
+  if (first > 0) {
+    if (c[first + 2] == "sumdb" || c[n] == "list") return "keep\t\t"
+    if (c[n - 1] != "@v" || n - 1 < first + 4 || c[n] !~ /\.[a-z]+$/) return "other\t\t"
+    if (c[n] ~ /\.lock$/) return "keep\t\t"
+    module = join(c, first + 2, n - 2)
+    ver = c[n]
+    sub(/\.[a-z]+$/, "", ver)
+    if (module == "golang.org/toolchain") return "keep\t\t"
+    return "mod\t" c[n - 2] "@" ver "\tD\t" join(c, 1, first - 1) "/cache/download/" module "\t" ver
+  }
+  # Extracted module tree: <modcache>/<module>/<name>@<version>/...
+  for (i = 1; i < n; i++)
+    if (c[i] ~ /@v[0-9]/) {
+      full = join(c, 1, i)
+      module = full
+      sub(/@v.*$/, "", module)
+      if (module ~ /(^|\/)golang\.org\/toolchain$/) return "keep\t\t"
+      return "mod\t" c[i] "\tX\t" full "\t"
     }
   return "other\t\t"
 }
@@ -182,13 +188,19 @@ function classify(path,    n, c, i, j, last, ver, id, module) {
   cb[cl] += bytes
   cf[cl]++
   if (cl == "other" || cl == "keep") next
-  k = cl SUBSEP f[2] SUBSEP f[3]
+  k = cl SUBSEP f[2]
   ub[k] += bytes
   uf[k]++
   if ($4 > um[k]) um[k] = $4
+  if (cl == "mod") {
+    spec = f[3] "\t" f[4] (f[5] == "" ? "" : "\t" f[5])
+    if (!((k, spec) in havespec)) {
+      havespec[k, spec] = 1
+      uspec[k] = uspec[k] spec "\n"
+    }
+  }
 }
 END {
-  gib = 1073741824
   nc[1] = "state"; nc[2] = "npm"; nc[3] = "gocache"; nc[4] = "mod"; nc[5] = "keep"; nc[6] = "other"
   printf "inventory: %s in %d files, each inode once\n", hsize(total), files > sf
   for (i = 1; i <= 6; i++)
@@ -216,7 +228,14 @@ END {
         if (need <= 0) break
         k = substr(e, index(e, "\t") + 1)
         split(k, f, SUBSEP)
-        print f[1] "\t" f[2] "\t" f[3]
+        if (f[1] == "mod") {
+          ns = split(uspec[k], sp, "\n")
+          delete specs
+          for (x = 1; x < ns; x++) specs[sp[x]] = 1
+          for (spec in specs) print "mod\t" spec
+        } else {
+          print f[1] "\t" f[2]
+        }
         evicted += ub[k]
         efiles += uf[k]
         need -= ub[k]
@@ -275,31 +294,37 @@ write_prom() {
 }
 
 apply_victims() {
-  local cutoff_ref="$WORK/cutoff" class key key2 module version
+  local cutoff_ref="$WORK/cutoff" class a b c
   touch -d "@$CUTOFF" "$cutoff_ref"
   : >"$WORK/gocache-paths"
   EVICTED_UNITS=0
-  while IFS=$'\t' read -r class key key2; do
+  # mod lines carry three fields: a = D (download files of one version) or
+  # X (the extracted tree), b = path below ROOT, c = version (D only).
+  while IFS=$'\t' read -r class a b c; do
     case "$class" in
     state)
       # Age-filtered on purpose: a file that appeared in the dir after the
       # walk survives, and a dir that still holds one is left in place.
-      find "$ROOT/$key" -xdev -depth ! -newer "$cutoff_ref" \( -type f -o -type l \) -delete
-      find "$ROOT/$key" -xdev -depth -type d -empty -delete
+      find "$ROOT/$a" -xdev -depth ! -newer "$cutoff_ref" \( -type f -o -type l \) -delete
+      find "$ROOT/$a" -xdev -depth -type d -empty -delete
       ;;
     npm)
-      rm -rf -- "$ROOT/$key/_cacache" "$ROOT/$key/_npx"
+      rm -rf -- "$ROOT/$a/_cacache" "$ROOT/$a/_npx"
       ;;
     gocache)
-      printf '%s\0' "$ROOT/$key-a" "$ROOT/$key-d" >>"$WORK/gocache-paths"
+      printf '%s\0' "$ROOT/$a-a" "$ROOT/$a-d" >>"$WORK/gocache-paths"
       ;;
     mod)
-      module=${key2%@*}
-      version=${key2##*@}
-      rm -rf -- "${ROOT:?}/${key:?}/${key2:?}"
-      if [ -d "$ROOT/$key/cache/download/$module/@v" ]; then
-        find "$ROOT/$key/cache/download/$module/@v" -maxdepth 1 -type f -name "$version.*" ! -name "$version.lock" -delete
-      fi
+      case "$a" in
+      D)
+        if [ -d "$ROOT/$b/@v" ]; then
+          find "$ROOT/$b/@v" -maxdepth 1 -type f -name "$c.*" ! -name "$c.lock" -delete
+        fi
+        ;;
+      X)
+        rm -rf -- "${ROOT:?}/${b:?}"
+        ;;
+      esac
       ;;
     esac
     EVICTED_UNITS=$((EVICTED_UNITS + 1))
@@ -361,7 +386,7 @@ fi
 USED_BEFORE=$(df -B1 --output=used "$MOUNT" | tail -n1 | tr -dc '0-9')
 apply_victims
 USED_AFTER=$(df -B1 --output=used "$MOUNT" | tail -n1 | tr -dc '0-9')
-log "evicted $EVICTED_UNITS units: $(hsize "$EVICTED") in $EFILES files planned, $(hsize "$((USED_BEFORE - USED_AFTER))") freed on $MOUNT"
+log "evicted $EVICTED_UNITS cache parts: $(hsize "$EVICTED") in $EFILES files planned, $(hsize "$((USED_BEFORE - USED_AFTER))") freed on $MOUNT"
 if [ "$AFTER_OVER" = 1 ]; then
   log "WARN still over the cap after eviction ($(hsize "$AFTER") > $(hsize "$LIMIT")): the rest is younger than ${MIN_AGE}s or pinned, the next tick retries"
 fi
