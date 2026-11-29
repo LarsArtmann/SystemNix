@@ -30,7 +30,19 @@ resolves unchanged). Plan of record:
   via the `projects-subvol-backup-metrics` collector (5min timer,
   fail-closed), Gatus check on the `services.integration.projects-subvol`
   entry, per-prefix verify legs in `btrfs-verify-pool-backups` +
-  `btrfs-verify-snapshots` (mount-unit gated, hermes pattern).
+  `btrfs-verify-snapshots` (mount-unit gated, hermes pattern). The
+  collector describes only COMPLETED receives: it requires the received
+  subvolume's own `ro=true` flag, because `btrfs receive` writes into the
+  final name and a partial one carries a fresh mtime and thousands of
+  entries (2026-11-29 live: fresh=1 mid-stream). An in-flight receive is
+  reported as `projects_subvol_backup_incomplete_receives`. Body:
+  `scripts/subvol-backup-freshness.sh` (shared with the forgejo leg).
+- **Catch-up**: each nightly leg (root/projects/pool) also has an hourly
+  `btrbk-<instance>-catchup.timer` (00..22) whose first `ExecCondition`
+  asks `btrbk-freshness` whether the current night is already served, so
+  a refused night (IO storm, or a memory-guard trip inside 60 min) is
+  retried instead of waiting 24 h. A FAILED nightly unit stands its
+  catch-up down.
 - **Writer gating**: every unit touching `~/projects` carries
   `RequiresMountsFor=/home/lars/projects` (fail loud, never shadow-write):
   projects-management-automation, pma-daemon-watchdog,

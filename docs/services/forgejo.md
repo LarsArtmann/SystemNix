@@ -216,7 +216,9 @@ per owner (the flip-rollout tracking numbers; census results land here at gate G
 
 `services.forgejo.dedicatedSubvolume` (true since 2026-09-30) mounts the Samsung-TLC
 subvol `hot/forgejo` AT `/var/lib/forgejo` (Set-B: own 8h btrbk leg to
-`/mnt/pool/backups/forgejo-subvol`, freshness Gatus `forgejo_subvol_backup_fresh`).
+`/mnt/pool/backups/forgejo-subvol`, freshness Gatus `forgejo_subvol_backup_fresh`;
+collector body shared with the projects leg — completion is the received subvolume's
+`ro=true` flag, never its mtime, and `_incomplete_receives` names an in-flight stream).
 Migration runbook: `scripts/migrate-forgejo-subvol.sh` header (prepare → build → finalize →
 deploy; abort path included). **Early-deploy safety:** the family condition-gates on the
 `.subvol-migrated` marker that `finalize` writes INTO the subvol — a deploy landing before

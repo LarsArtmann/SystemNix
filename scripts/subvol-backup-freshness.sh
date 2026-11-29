@@ -59,60 +59,60 @@ require_value() {
 
 require_number() {
   case "${2:-}" in
-    "" | *[!0-9]*)
-      echo "subvol-backup-freshness: $1 requires a non-negative integer" >&2
-      exit 64
-      ;;
+  "" | *[!0-9]*)
+    echo "subvol-backup-freshness: $1 requires a non-negative integer" >&2
+    exit 64
+    ;;
   esac
 }
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --dir)
-      require_value "$1" "${2:-}"
-      DIR="$2"
-      shift 2
-      ;;
-    --prefix)
-      require_value "$1" "${2:-}"
-      PREFIX="$2"
-      shift 2
-      ;;
-    --max-age)
-      require_value "$1" "${2:-}"
-      MAX_AGE="$2"
-      shift 2
-      ;;
-    --min-entries)
-      require_value "$1" "${2:-}"
-      MIN_ENTRIES="$2"
-      shift 2
-      ;;
-    --textfile-dir)
-      require_value "$1" "${2:-}"
-      TF_DIR="$2"
-      shift 2
-      ;;
-    --prom-name)
-      require_value "$1" "${2:-}"
-      PROM_NAME="$2"
-      shift 2
-      ;;
-    --now)
-      require_value "$1" "${2:-}"
-      NOW="$2"
-      shift 2
-      ;;
-    --btrfs)
-      require_value "$1" "${2:-}"
-      BTRFS_BIN="$2"
-      shift 2
-      ;;
-    --help | -h) usage ;;
-    *)
-      echo "subvol-backup-freshness: unknown argument: $1" >&2
-      exit 64
-      ;;
+  --dir)
+    require_value "$1" "${2:-}"
+    DIR="$2"
+    shift 2
+    ;;
+  --prefix)
+    require_value "$1" "${2:-}"
+    PREFIX="$2"
+    shift 2
+    ;;
+  --max-age)
+    require_value "$1" "${2:-}"
+    MAX_AGE="$2"
+    shift 2
+    ;;
+  --min-entries)
+    require_value "$1" "${2:-}"
+    MIN_ENTRIES="$2"
+    shift 2
+    ;;
+  --textfile-dir)
+    require_value "$1" "${2:-}"
+    TF_DIR="$2"
+    shift 2
+    ;;
+  --prom-name)
+    require_value "$1" "${2:-}"
+    PROM_NAME="$2"
+    shift 2
+    ;;
+  --now)
+    require_value "$1" "${2:-}"
+    NOW="$2"
+    shift 2
+    ;;
+  --btrfs)
+    require_value "$1" "${2:-}"
+    BTRFS_BIN="$2"
+    shift 2
+    ;;
+  --help | -h) usage ;;
+  *)
+    echo "subvol-backup-freshness: unknown argument: $1" >&2
+    exit 64
+    ;;
   esac
 done
 
@@ -175,8 +175,8 @@ while IFS= read -r name; do
   [ -n "$name" ] || continue
   [ -d "${DIR}/${name}" ] || continue
   case "$name" in
-    "$PREFIX".*) ;;
-    *) continue ;;
+  "$PREFIX".*) ;;
+  *) continue ;;
   esac
   if ro=$("$BTRFS_BIN" property get -ts "${DIR}/${name}" ro 2>/dev/null) && [ "$ro" = "ro=true" ]; then
     complete="$name"
