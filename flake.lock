@@ -9935,11 +9935,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795712211,
-        "narHash": "sha256-M2R8Cy7hvE9QHR+yoIizRm8E6NsWF2bTj6indO66Ubk=",
+        "lastModified": 1795933302,
+        "narHash": "sha256-VL4ZxMGvc1xhE0GupXueeZLBO/DlB5YxH0D947Opj/g=",
         "owner": "LarsArtmann",
         "repo": "nixos-modules",
-        "rev": "c71453a079452ad6e45832a3240f0f3318c66dfd",
+        "rev": "ab98948356cd4a0597ceb24e74f4ba1e820154ab",
         "type": "github"
       },
       "original": {

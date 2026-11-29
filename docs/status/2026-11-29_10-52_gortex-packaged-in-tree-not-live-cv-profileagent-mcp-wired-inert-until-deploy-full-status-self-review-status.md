@@ -185,7 +185,7 @@
 
 ## Harvest log
 
-- HARVESTED into `docs/todo/ai-stack.md` (ten rows, all citing this report): f1 + f2 as `[blocked:deploy]`, f3 to f5 and f8 and the qmd check as `[ready]` library rows, f6, f7 and the lifecycle question as `[decision]`, the cleanup as `[blocked:deploy]`.
-- HARVESTED into `docs/todo/upstream.md` (one row, `[blocked:push]`): the v0.64.11 defect list.
+- HARVESTED into `docs/todo/ai-stack.md` (13 rows, each citing this report): f1 + f2 and f16 + f17 as `[blocked:deploy]`; f3, f4, f5, f8, f14 and f15 as `[ready]` library rows; f6, f7 and f11 + f22 as `[decision]`; f13 and f19 as `[watch]`.
+- HARVESTED into `docs/todo/upstream.md` (one row, `[blocked:push]`): f25, the v0.64.11 defect list.
 - Queue rows deliberately NOT minted: `TODO_LIST.md` intake control allows at most three new queue rows per session and requires as many closures; this session closed none. The `[ready]` library rows say so in their text.
-- NOT HARVESTED on purpose: f18 (`FEATURES.md` 30 versus 55; no owning domain library for doc-count re-stamps, fix on sight by the next docs-gates pass), f20 and f21 (lessons into crush-config and `AGENTS.md`; owner commit), f29 and f30 (fleet worktrees, history rewrite; owner say-so), f22 to f24 and f27 (ROADMAP fuel until the trial criteria in g2 exist).
+- NOT HARVESTED on purpose: f9 (token accounting; ROADMAP fuel until the criteria in g2 exist), f10 (the harness belongs in crush-config; owner commit), f18 (`FEATURES.md` 30 versus 55; no owning domain library for doc-count re-stamps, fix on sight by the next docs-gates pass), f20 and f21 (lessons into crush-config and `AGENTS.md`; owner commit), f23 (depends on f3), f24, f26, f27 and f28 (ROADMAP fuel until the trial criteria exist), f29 and f30 (fleet worktrees, history rewrite; owner say-so).
