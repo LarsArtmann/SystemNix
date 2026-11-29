@@ -185,8 +185,10 @@ while IFS= read -r name; do
   incomplete=$((incomplete + 1))
 done < <(ls -1 "$DIR" | sort -r || true)
 
-if [ -n "$complete" ]; then
-  age=$((now - $(stat -c %Y "${DIR}/${complete}")))
+# A candidate that vanishes between the listing and stat is btrbk's own
+# prune; that is not a reason to fail the unit (and not a completed backup).
+if [ -n "$complete" ] && recv=$(stat -c %Y "${DIR}/${complete}" 2>/dev/null); then
+  age=$((now - recv))
   entries=$(ls -1 "${DIR}/${complete}" 2>/dev/null | wc -l)
   entries=$((entries + 0))
   if [ "$age" -lt "$MAX_AGE" ] && [ "$entries" -ge "$MIN_ENTRIES" ]; then
