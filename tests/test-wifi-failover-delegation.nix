@@ -25,7 +25,7 @@ let
   envValue =
     name:
     let
-      hits = builtins.filter (e: lib.hasPrefix "${name}=") env;
+      hits = builtins.filter (e: lib.hasPrefix "${name}=" e) env;
     in
     if hits == [ ] then null else lib.removePrefix "${name}=" (builtins.head hits);
   hasReachability = host.options.services.wifi-failover ? reachabilityCheck;
