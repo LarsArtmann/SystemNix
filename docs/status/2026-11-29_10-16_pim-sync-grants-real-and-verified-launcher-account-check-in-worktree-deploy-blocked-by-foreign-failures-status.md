@@ -103,4 +103,6 @@
 - **CLOSED:** no queue row. **MINTED:** no queue row (intake: 0 minted, 0 closed).
 - **NOT HARVESTED, on purpose:** f.1 to f.3 and f.5 are steps of the existing flip pair; f.4, f.12 are owner questions (g.1, g.3); f.8, f.9, f.16, f.17, f.18 and f.21 have rows; f.10 rides the next module edit; f.13 and f.14 are the pim-sync repo's; f.15 has no agent step; f.19 and f.20 name other sessions' or other repos' findings; f.22 is ROADMAP fuel; f.23 is closed.
 - **Also fixed with this report:** the runbook's "five `wrote` lines" sentence (b.3).
-- **Commits:** none by hand. The daemon carries the report and the row edits.
+- **Gate:** rc 0, structure clean (`~/.cache/pim/todo-gate-1016.log`, 10:3x). Open queue rows 3568 against the ratchet cap 3555 (3565 at the 04:31 report; this report minted none). Title drifts 133, as before. Unharvested §f-bearing reports 97, as before; this report is cited by its rows and is not flagged.
+- **Commits:** none by hand. The daemon carried the report and the row edits (HEAD `fc458c120` at 10:37:28 shows all five files clean).
+- **Live state at the close of this report (10:37):** generation 1034, `pim-sync.service` still skipped by the gate, no deploy running, the other session's armed watcher alive and waiting for a clean tree.

@@ -195,3 +195,12 @@ No commit was made by this session. Items 2–5 rode three heuristic daemon comm
 - No secret, token or key value appears in this report, the scratch dir or any committed file. The agent needs no credential: the lane is plaintext inside the WireGuard tunnel.
 
 **Harvest note:** §f deliberately NOT harvested at authoring time — owner instruction "THEN WAIT FOR INSTRUCTIONS". This section is the harvest source.
+
+---
+
+**Addendum 2026-11-29 (non-destructive, written by the follow-up session; full account: `docs/status/2026-11-29_10-19_pbx-signoz-host-row-proofs-green-switch-build-blocker-fixed-not-staged-not-live-owner-switch-owed.md`):**
+
+- **Scope-table row 7 is WRONG.** The path `nix path-info` confirmed on cache.nixos.org was a Go 1.26 build from a different nixpkgs instance. The project's own derivation of `opentelemetry-collector-contrib` (default Go builder = 1.27 in pbx's pinned nixpkgs `a7868a72`) does not compile (`github.com/cockroachdb/swiss: undefined: hashFn`, x86_64 and aarch64 alike) — a switch build would have died on it. Fixed in `hosts/pbx/signoz-host-metrics.nix`: the package is taken from a package set whose `buildGoModule` is the Go 1.26 one; the aarch64 cross-build then passed.
+- **The title's "unproven" and "agent-written" are outdated.** The contract check is wired (`signoz-host-metrics-contract`, 16 invariants, negative legs proven), the VM boot test is wired and green (`signoz-host-metrics-wiring`), and every "NOT verified here" bullet about the unit under systemd, the contract test, formatting and the pbx gates is closed by the 10-19 report.
+- **Still true:** not live. No staging run, no switch (owner-only), pbx absent from the Hosts table (10:17 CET).
+- **§f harvest:** f5 (verify-live arm SKIPs while the unit is absent from the host), f10 (this addendum), f11/f12 (two AGENTS.md notes in pbx) landed 2026-11-29.
