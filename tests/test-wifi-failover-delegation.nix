@@ -37,7 +37,7 @@ let
   cases = [
     {
       name = "gateway-no-longer-fed-from-networking.local.gateway";
-      pass = envValue "GW" == host.config.networking.local.gateway;
+      pass = (envValue "GW") == host.config.networking.local.gateway;
     }
     {
       name = "fallback-interface-no-longer-trusted";
@@ -49,11 +49,11 @@ let
     }
     {
       name = "reachability-trigger-not-enabled";
-      pass = !hasReachability || envValue "PROBE_ENABLED" == "1";
+      pass = !hasReachability || (envValue "PROBE_ENABLED") == "1";
     }
     {
       name = "usage-alert-cadence-is-not-5GiB";
-      pass = !hasReachability || envValue "USAGE_ALERT_BYTES" == toString usageCadence;
+      pass = !hasReachability || (envValue "USAGE_ALERT_BYTES") == toString usageCadence;
     }
     {
       name = "alert-hook-is-not-the-desktop-hook-executable";
@@ -79,7 +79,7 @@ let
       pass =
         hasReachability
         || (
-          envValue "PROBE_ENABLED" == "0" && hook == null && !(lib.hasInfix "CAP_NET_RAW" caps)
+          (envValue "PROBE_ENABLED") == "0" && hook == null && !(lib.hasInfix "CAP_NET_RAW" caps)
         );
     }
   ];
