@@ -790,29 +790,28 @@ lib.filterAttrs (_: v: v != null) {
   # registry vHost timesheets.home.lan; the CLI writes the same SQLite event
   # store via --db — this PATH binary and the unit share one store path;
   # runbook docs/services/timesheets.md). NON-FOLLOWER input (own nixpkgs
-  # lock) — "upstream-baked vendorHash stays valid at branch tip" held only
-  # while upstream re-measured after go.sum changes; it did not (shim
-  # below). 2026-11-12:
+  # lock) — "upstream-baked vendorHash stays valid at branch tip" holds only
+  # while upstream re-measures after every go.sum change (2026-11-28: it had
+  # not; see the drop-stamp below). 2026-11-12:
   # doCheck=false — upstream's event-replay test suite fails in-sandbox at
   # tip (proof5-final.log, [FAILED] 423.280s); and rev 0304e2ae is
   # EVAL-DEAD here (upstream deleted go.sum; mkPreparedSource filesets
   # over it). Re-enable checks when the suite is sandbox-safe.
-  # vendorHash shim ADDED (2026-11-28, BOTH surfaces with the `package`
-  # default in modules/nixos/services/timesheets.nix — the SAME
-  # overrideAttrs on both, so ONE derivation): the 02:28 daemon lock float
-  # (ba3437f5b) moved timesheets 2697de8b → f22a31a, where upstream's bake
-  # 5HuSKGky (2026-11-22, 1819c6e) predates its go.sum change d3b759d
-  # (2026-11-27 18:40) and no longer reproduces; spec 5HuSKGky, got
-  # VD4UNBfk (first-hand pre-deploy §11, 2026-11-28_02-58-16.log and
-  # _03-47-10.log — same got twice). No *.nix site here carries the stale
-  # literal (it lives upstream), so fod-hash-diff.sh could not place this
-  # one; the literal below was verified byte-for-byte against the log. Drop
-  # when the lock moves past an upstream rev baking the got hash (the
-  # owner-push half is queued in docs/todo/upstream.md); re-add ONLY via
-  # nix-hash-fix evidence, never by hand.
+  # vendorHash shim DROPPED (2026-11-29; BOTH surfaces together — this one
+  # and the `package` default in modules/nixos/services/timesheets.nix, the
+  # SAME overrideAttrs on both, so ONE derivation). It was added 2026-11-28
+  # after the 02:28 daemon lock float (ba3437f5b) moved timesheets
+  # 2697de8b → f22a31a, where upstream's bake 5HuSKGky (2026-11-22, 1819c6e)
+  # predates its go.sum change d3b759d (2026-11-27 18:40): spec 5HuSKGky,
+  # got VD4UNBfk (first-hand pre-deploy §11, 2026-11-28_02-58-16.log and
+  # _03-47-10.log — same got twice). The blanket float to 46da16c reached an
+  # upstream rev that bakes VD4UNBfk itself, and upstream's go-modules
+  # derivation at that rev is byte-identical with and without the consumer
+  # line (a5gb1vsl…-timesheet-46da16c-go-modules.drv, first-hand A/B
+  # 2026-11-29), so the line had become a no-op. Re-add ONLY via nix-hash-fix
+  # evidence, never by hand.
   timesheets = inputs.timesheets.packages.${system}.default.overrideAttrs {
     doCheck = false;
-    vendorHash = "sha256-VD4UNBfkTb1SJtkWlzpHZ2Wtymag+7jx7Vujtoi5B6c=";
   };
   # todo-list-ai TEMPORARILY DROPPED (2026-10-03, null → filtered by the
   # null-safe guard below): the 2026-10-01 root-nixpkgs bump moved its

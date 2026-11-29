@@ -1213,5 +1213,17 @@ run_case aimeter embeddings-upstream-dropped ai-meter-alert-promql fail \
 run_case aimeter embeddings-comment-control ai-meter-alert-promql pass '' \
   'sed:modules/nixos/services/_signoz-alerts.nix:s|^    # calls themselves are the signal. The denominator is clamped at four calls$|    # calls themselves are the signal. The denominator is clamped at four calls (control)|'
 
+# The llama-rag leak collector's CAP_SYS_PTRACE (2026-11-29): the collector
+# is root, the module's servers run as the primary user, and `ss -tlnp` maps
+# a socket to its pid through /proc/<pid>/fd - unreadable across uids without
+# the cap, so the healthy listener printed no pid and counted as a leak
+# (Gatus "llama.cpp Leaked Instances" standing RED whenever the unit was up).
+# The module pins the cap on the RENDERED unit: leg 1 strips it and the
+# toplevel eval must throw the pin, leg 2 is the comment-only control.
+eval_case ragleak cap-stripped fail 'CapabilityBoundingSet lost CAP_SYS_PTRACE' \
+  'sed:modules/nixos/services/llama-rag.nix:s/CAP_DAC_OVERRIDE CAP_SYS_PTRACE/CAP_DAC_OVERRIDE/'
+eval_case ragleak comment-control pass - \
+  'append:modules/nixos/services/llama-rag.nix:# ragleak control'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
