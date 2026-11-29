@@ -119,20 +119,6 @@
                   "nodiscard"
                 ];
               };
-              # cv-go (2026-11-29): the CV project's per-project Go caches
-              # (CV scripts/go-env.sh points GOCACHE/GOMODCACHE/TMPDIR/lint
-              # here). It sat as a plain dir inside the unsnapshotted @cache-home
-              # on the QLC root and grew to 54G (30G build cache + 17G tmp).
-              # Created on the live disk by hand; live wiring is the
-              # hot-user-caches automount.
-              "/users/lars/cache/cv-go" = {
-                mountpoint = "/home/lars/.cache/cv-go";
-                mountOptions = [
-                  "compress=zstd"
-                  "noatime"
-                  "nodiscard"
-                ];
-              };
               # Live subvols created OUT-OF-BAND (migrate scripts, not disko)
               # — declared here so a reinstall/rescue re-provision recreates
               # them; mount wiring + +C (nodatacow, inexpressible in disko)

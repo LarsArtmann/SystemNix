@@ -151,18 +151,6 @@ _: {
               subvol = "users/${primaryUser}/cache/golangci-lint";
               mountPoint = "/home/${primaryUser}/.cache/golangci-lint";
             };
-            # cv-go (2026-11-29): the CV project's per-project Go caches
-            # (CV scripts/go-env.sh: GOCACHE, GOMODCACHE, TMPDIR, lint, GOPATH).
-            # It sat as a plain dir inside @cache-home on the QLC root and grew
-            # to 54G. Unlike go-build it also carries work products (the e2e
-            # pipeline.sqlite, logs, playwright browsers): same exposure as
-            # before (unsnapshotted, no btrbk leg), nothing is lost by the
-            # move. The automount SHADOWS whatever stays in the @cache-home
-            # dir, so the old dir is deleted BEFORE the first activation.
-            cv-go = {
-              subvol = "users/${primaryUser}/cache/cv-go";
-              mountPoint = "/home/${primaryUser}/.cache/cv-go";
-            };
           };
         };
       };

@@ -199,8 +199,8 @@ done
 # is sourced by every non-interactive bash, the wrapper included; a function
 # beats any PATH lookup.
 cat >"$STUB_DIR/env.sh" <<STUB_ENV
-curl() { "$STUB_DIR/bin/curl" "$@"; }
-clickhouse-client() { "$STUB_DIR/bin/clickhouse-client" "$@"; }
+curl() { "$STUB_DIR/bin/curl" "\$@"; }
+clickhouse-client() { "$STUB_DIR/bin/clickhouse-client" "\$@"; }
 STUB_ENV
 
 # ── fixture: the live store of 2026-11-28, before the change ─────────────
