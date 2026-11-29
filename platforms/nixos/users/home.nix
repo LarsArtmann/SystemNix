@@ -18,6 +18,36 @@ let
   # buildcache-usb-recovery step 2.5; never keep a private name copy here).
   reapNames = import ../../../lib/buildcache-cache-names.nix lib;
 
+  # Host-local AI wiring read by programs.crush-config.extraRc below. The
+  # `or {}` keeps this file evaluable on hosts that do not import the
+  # modules; the optionalString helpers keep a disabled service from
+  # contributing rc statements (a failing statement aborts the whole load).
+  aiMeter = osConfig.services.ai-meter or { };
+  llamaChat = osConfig.services.llama-chat or { };
+  aiMeterEnabled = aiMeter.enable or false;
+  llamaChatEnabled = llamaChat.enable or false;
+
+  # The local chat brain as crush sees it. Port, served model id and context
+  # window come from the module itself, so a model swap in configuration.nix
+  # moves the crush entry with it instead of leaving a stale id behind.
+  #
+  # --discover-models false is LOAD-BEARING: llama-chat is socket-activated,
+  # and crush probes /v1/models at session start whenever a custom provider
+  # has no models listed or opts in (internal/config/discovery.go). That
+  # probe would trigger the 23.4 GB iGPU cold load every time a session
+  # opens. Declaring the model here shows the exact served id without
+  # touching the socket; the load starts on the first real completion.
+  crushLocalChatProvider = lib.optionalString llamaChatEnabled ''
+    provider add llama-chat --type llamacpp --base-url "http://127.0.0.1:${toString llamaChat.port}/v1" --discover-models false
+    model add llama-chat/${llamaChat.alias} --name "Local llama.cpp (${llamaChat.alias})" --context-window ${toString llamaChat.ctxSize} --default-max-tokens 8192
+  '';
+
+  # Same provider, metered: later statements win, so this swaps only the base
+  # URL and the auth path when the proxy is healthy (see the gate below).
+  crushLocalChatMeteredProvider = lib.optionalString llamaChatEnabled ''
+    provider add llama-chat --base-url "http://127.0.0.1:${toString aiMeter.port}/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"
+  '';
+
   # Every home.file mkOutOfStoreSymlink into /mnt/buildcache (see home.file
   # below). The reap inventories in scripts/lib/buildcache-reap-names.sh
   # MUST cover all of them — a symlink added without a reap entry recreates
@@ -203,7 +233,8 @@ in
   # The repo owns the renderer and the machine-independent set (provider key
   # wiring, glm-5.3-flash + glm-5.4 model declarations, gopls/oxlint
   # paths); ONLY host-coupled values live here: the host-managed golangci
-  # wrapper command (exists only on this machine). The qmd MCP is NOT wired
+  # wrapper command (exists only on this machine), the ai-meter endpoints and
+  # the local llama.cpp chat entry. The qmd MCP is NOT wired
   # here anymore (2026-10-09): it is project-scoped to ~/projects/CV via
   # that repo's own .crushrc, so every other Crush session spawns without it.
   #
@@ -233,31 +264,41 @@ in
     # rides the NATIVE genai transport through the proxy (genai.go
     # adapter, 2026-10-17 — NOT OpenAI-compat; the adapter handles the
     # protocol).
-    extraRc = lib.mkIf ((osConfig.services.ai-meter or { }).enable or false) ''
-      # Reachability gate: the proxy answers /health on its own port (live
-      # 2026-11-27: 200 on 8107, admin plane on 8108). While the meter is
-      # down the two providers keep the direct URL and raw key that
-      # crush_key gave them (unmetered, but alive) instead of every call
-      # failing on a dead loopback port. `if` only: a failing statement
-      # aborts the WHOLE config load.
-      if [ -f /run/ai-meter-keys/crush ] && curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:${toString osConfig.services.ai-meter.port}/health" 2>/dev/null; then
-        provider add zai --base-url "http://127.0.0.1:${toString osConfig.services.ai-meter.port}/v1/zai" --api-key "$(cat /run/ai-meter-keys/crush)" --disable false
-        provider add gemini --base-url "http://127.0.0.1:${toString osConfig.services.ai-meter.port}/v1/gemini" --api-key "$(cat /run/ai-meter-keys/crush)" --disable false
-        # Small slot (summarization/compaction), host-scoped and inside the
-        # meter guard: an unset slot resolves from PICKER-PERSISTED store
-        # state (crush load.go resolveSelectedModels — rc slot > store >
-        # catalog default), which had drifted to hyper/deepseek-v4.1-flash
-        # (charm-cloud OAuth, un-metered). Pinning zai's flash tier keeps
-        # summarization cheap and non-thinking; it sits inside the meter
-        # block so its base URL is the metered one whenever the meter is up.
-        # Non-thinking is a wire fact, not a declaration: on v0.102.0 a
-        # request built from the SMALL slot carries neither "thinking" nor
-        # "reasoning_effort", whatever the slot line or the model
-        # declaration says (captured for glm-4.7-flash with and without
-        # --think; crush-config docs/testing.md "Wire capture").
-        # Large stays per-project (.crushrc slot lines; picker store elsewhere).
-        model small zai/glm-4.7-flash
-      fi
+    extraRc = ''
+      # Local llama.cpp chat brain (services.llama-chat): the same on-demand
+      # socket InboxClean, paperless-triage and browser-history call. Declared
+      # direct first so it survives a meter outage; the metered repoint below
+      # overrides only when the proxy answers.
+      ${crushLocalChatProvider}
+      ${lib.optionalString aiMeterEnabled ''
+        # Reachability gate: the proxy answers /health on its own port (live
+        # 2026-11-27: 200 on 8107, admin plane on 8108). While the meter is
+        # down the providers keep the direct URL and raw key that crush_key
+        # gave them (unmetered, but alive) instead of every call failing on a
+        # dead loopback port. `if` only: a failing statement aborts the WHOLE
+        # config load.
+        if [ -f /run/ai-meter-keys/crush ] && curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:${toString aiMeter.port}/health" 2>/dev/null; then
+          provider add zai --base-url "http://127.0.0.1:${toString aiMeter.port}/v1/zai" --api-key "$(cat /run/ai-meter-keys/crush)" --disable false
+          provider add gemini --base-url "http://127.0.0.1:${toString aiMeter.port}/v1/gemini" --api-key "$(cat /run/ai-meter-keys/crush)" --disable false
+          # Local chat brain through the meter too: same provider id, so only
+          # the base URL and auth path change (later statements win).
+          ${crushLocalChatMeteredProvider}
+          # Small slot (summarization/compaction), host-scoped and inside the
+          # meter guard: an unset slot resolves from PICKER-PERSISTED store
+          # state (crush load.go resolveSelectedModels — rc slot > store >
+          # catalog default), which had drifted to hyper/deepseek-v4.1-flash
+          # (charm-cloud OAuth, un-metered). Pinning zai's flash tier keeps
+          # summarization cheap and non-thinking; it sits inside the meter
+          # block so its base URL is the metered one whenever the meter is up.
+          # Non-thinking is a wire fact, not a declaration: on v0.102.0 a
+          # request built from the SMALL slot carries neither "thinking" nor
+          # "reasoning_effort", whatever the slot line or the model
+          # declaration says (captured for glm-4.7-flash with and without
+          # --think; crush-config docs/testing.md "Wire capture").
+          # Large stays per-project (.crushrc slot lines; picker store elsewhere).
+          model small zai/glm-4.7-flash
+        fi
+      ''}
     '';
   };
 
