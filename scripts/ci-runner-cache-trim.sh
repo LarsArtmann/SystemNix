@@ -54,8 +54,12 @@ die() {
   exit 1
 }
 
-gib() {
-  awk -v bytes="$1" 'BEGIN { printf "%.2f", bytes / 1073741824 }'
+hsize() {
+  awk -v bytes="$1" 'BEGIN {
+    if (bytes >= 1073741824) printf "%.2f GiB", bytes / 1073741824
+    else if (bytes >= 1048576) printf "%.2f MiB", bytes / 1048576
+    else printf "%.2f KiB", bytes / 1024
+  }'
 }
 
 ROOT=${CI_CACHE_ROOT:-/mnt/buildcache/ci-runner-cache}
@@ -123,6 +127,11 @@ function join(c, from, to,    s, i) {
   for (i = from + 1; i <= to; i++) s = s "/" c[i]
   return s
 }
+function hsize(b) {
+  if (b >= 1073741824) return sprintf("%.2f GiB", b / 1073741824)
+  if (b >= 1048576) return sprintf("%.2f MiB", b / 1048576)
+  return sprintf("%.2f KiB", b / 1024)
+}
 function classify(path,    n, c, i, j, last, ver, id, module) {
   n = split(path, c, "/")
   if (n < 2) return "other\t\t"
@@ -181,9 +190,9 @@ function classify(path,    n, c, i, j, last, ver, id, module) {
 END {
   gib = 1073741824
   nc[1] = "state"; nc[2] = "npm"; nc[3] = "gocache"; nc[4] = "mod"; nc[5] = "keep"; nc[6] = "other"
-  printf "inventory: %.2f GiB in %d files, each inode once\n", total / gib, files > sf
+  printf "inventory: %s in %d files, each inode once\n", hsize(total), files > sf
   for (i = 1; i <= 6; i++)
-    printf "  %-8s %8.2f GiB  %d files\n", nc[i], cb[nc[i]] / gib, cf[nc[i]] > sf
+    printf "  %-8s %10s  %d files\n", nc[i], hsize(cb[nc[i]]), cf[nc[i]] > sf
   over = (total > limit) ? 1 : 0
   evicted = 0
   efiles = 0
@@ -215,7 +224,7 @@ END {
         b += ub[k]
       }
       delete PROCINFO["sorted_in"]
-      printf "  evict %-8s %d units, %.2f GiB\n", nc[ci], n, b / gib > sf
+      printf "  evict %-8s %d units, %s\n", nc[ci], n, hsize(b) > sf
     }
   }
   after = total - evicted
@@ -298,7 +307,7 @@ apply_victims() {
   xargs -0 -r rm -f -- <"$WORK/gocache-paths"
 }
 
-log "start: root=$ROOT cap=$(gib "$LIMIT") GiB, floor=$(gib "$TARGET") GiB, min age ${MIN_AGE}s"
+log "start: root=$ROOT cap=$(hsize "$LIMIT"), floor=$(hsize "$TARGET"), min age ${MIN_AGE}s"
 log "inventory walk started at $(date +%T)"
 find "$ROOT" -xdev -type f -printf '%D\t%i\t%b\t%T@\t%P\n' 2>"$WORK/find.err" |
   awk -v now="$NOW" -v min_age="$MIN_AGE" -v limit="$LIMIT" -v target="$TARGET" \
@@ -321,13 +330,13 @@ AFTER=$(mval after)
 AFTER_OVER=$(mval after_over)
 
 if [ "$OVER" = 0 ]; then
-  log "within cap: $(gib "$TOTAL") GiB <= $(gib "$LIMIT") GiB, nothing to evict"
+  log "within cap: $(hsize "$TOTAL") <= $(hsize "$LIMIT"), nothing to evict"
   write_prom
   exit 0
 fi
 
 if [ ! -s "$WORK/victims" ]; then
-  log "WARN over the cap ($(gib "$TOTAL") GiB > $(gib "$LIMIT") GiB) and no unit is older than ${MIN_AGE}s: nothing evicted, the next tick retries"
+  log "WARN over the cap ($(hsize "$TOTAL") > $(hsize "$LIMIT")) and no unit is older than ${MIN_AGE}s: nothing evicted, the next tick retries"
   write_prom
   exit 0
 fi
@@ -336,7 +345,7 @@ if [ -n "$PLAN_FILE" ]; then
   cp "$WORK/victims" "$PLAN_FILE"
 fi
 if [ "$DRY_RUN" = 1 ]; then
-  log "dry run over the cap ($(gib "$TOTAL") GiB > $(gib "$LIMIT") GiB): the plan evicts $(gib "$EVICTED") GiB in $EFILES files, nothing deleted"
+  log "dry run over the cap ($(hsize "$TOTAL") > $(hsize "$LIMIT")): the plan evicts $(hsize "$EVICTED") in $EFILES files, nothing deleted"
   exit 0
 fi
 
@@ -352,9 +361,9 @@ fi
 USED_BEFORE=$(df -B1 --output=used "$MOUNT" | tail -n1 | tr -dc '0-9')
 apply_victims
 USED_AFTER=$(df -B1 --output=used "$MOUNT" | tail -n1 | tr -dc '0-9')
-log "evicted $EVICTED_UNITS units: $(gib "$EVICTED") GiB in $EFILES files planned, $(gib "$((USED_BEFORE - USED_AFTER))") GiB freed on $MOUNT"
+log "evicted $EVICTED_UNITS units: $(hsize "$EVICTED") in $EFILES files planned, $(hsize "$((USED_BEFORE - USED_AFTER))") freed on $MOUNT"
 if [ "$AFTER_OVER" = 1 ]; then
-  log "WARN still over the cap after eviction ($(gib "$AFTER") GiB > $(gib "$LIMIT") GiB): the rest is younger than ${MIN_AGE}s or pinned, the next tick retries"
+  log "WARN still over the cap after eviction ($(hsize "$AFTER") > $(hsize "$LIMIT")): the rest is younger than ${MIN_AGE}s or pinned, the next tick retries"
 fi
 write_prom
 log "done at $(date +%T)"
