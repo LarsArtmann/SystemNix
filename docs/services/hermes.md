@@ -215,6 +215,22 @@ into OnFailure alerting. Space from the old dir frees as `@` snapshots expire
   self-installed pyright/bash-language-server died with `PermissionError`
   for four days. Fixed by exec-preserving chmod (`u=rwX,g=rwX,o=`) plus a
   heal for already-stripped binaries; regression-tested in the VM test.
+- **RestrictSUIDSGID no-op'd the dirs walk + the 770 .ssh underconverge
+  (2026-11-29, VM-proben)**: `harden{}`'s default `RestrictSUIDSGID=true`
+  seccomp-blocks any chmod whose REQUESTED mode carries a setuid/setgid
+  bit — so the walk's `chmod 2770` on every state dir EPERM'd silently
+  under `|| true` (probe-proven in the VM), and once a dir's mode drifted
+  it could never re-converge → the heal path ran on every start forever.
+  The `.ssh` converge had its own order bug: `chmod 0700` on a
+  STILL-SETGID dir fails EPERM in this sandbox even with CAP_FSETID
+  (CapEff `0x1b` proven), and the then-following `chmod g-s` stripped only
+  the setgid bit, leaving 770 group-writable (the exact OpenSSH-breaking
+  mode the converge exists to prevent). Fixes: `RestrictSUIDSGID =
+  mkForce false` on `hermes-perms-heal` (its JOB is setting setgid bits),
+  and `converge_ssh` now strips setgid BEFORE the numeric chmod.
+  Regression-pinned by the 6b Case A `stat %a == 700` assert (was failing
+  at 770); the guard-drift probe line now names the drifted axis
+  (stray entry or root stat) on every heal-path run.
 
 ## Bump cadence & pin policy (decision 2026-11-24, closes the 08-21 §f.2/§f.23/§f.26 row)
 
