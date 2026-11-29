@@ -113,8 +113,9 @@ stopped until the next deploy.
 ## a) FULLY DONE
 
 - **Mechanism, with numbers.** `harden { MemoryMax = "1G" }` gives `MemoryHigh` 819 MiB. The
-  unit's memory peak was 821.5M, i.e. it sat on the throttle line for its whole run. With a
-  1.44 GiB journal charged to the same cgroup, every scan was a cold scan.
+  unit's memory peak was 821.5M: it reached the throttle line, and the swap volumes show it
+  stayed there. With a 1.44 GiB journal charged to the same cgroup, every scan was a cold
+  scan.
 - **The timeline of the 35-minute run.** 14:18:04 start, 14:20:04 "composing engine", 14:33:09
   "engine composed" (784,911 ms). 14:33:16 to 14:33:26 five by-phone 500s, 14:33:41 "phone
   index ready". 14:33 to 14:43 by-phone at 121 per minute, all 200, average rising from 5 ms to
@@ -125,8 +126,10 @@ stopped until the next deploy.
   `FindContacts(ctx)` under the first caller's request context. A caller that times out
   cancels the scan, no snapshot is stored, and the next poll starts a new scan. The error line
   in the journal is that code path: `typed reader scan contact-views: context canceled`.
-- **Why it recurs on boots.** Before the reset, the 14:12 restart (after the 13:28 deploy)
-  served by-phone at 0.7 ms with no failures; after the 14:17 boot the unit thrashed. The
+- **Why it recurs on boots.** Before the reset by-phone was served without failures: 0.7 ms
+  average from 14:01 to 14:05 and, after the 14:12 restart that followed the 13:28 deploy,
+  121 per minute all 200 (48 to 75 ms average) until the reset. After the 14:17 boot the unit
+  thrashed. The
   earlier reports of the same shape (62.96 GB in 17 min on the freeze-#52/#53 boot, 207.4 GB
   in 50 min on the 2026-11-19 recovery boot) are this class.
 - **A/B on cold reflink copies, deployed binary, sandbox user unit.** 6G cap: engine composed
@@ -138,8 +141,8 @@ stopped until the next deploy.
 - **A finding of its own.** After "ledger crm listening" the server burns CPU and grows its
   heap with zero requests: run c3 (no client) consumed 3 min 22 s of CPU in the 22 s before it
   was stopped, anon 128 MB to 1,456 MB and still rising. With the by-phone poll the heap
-  reached 1.9 GiB and the run 11 to 19 CPU-minutes; the 30 s graceful close timed out each
-  time. In production this phase is throttled to `CPUQuota=200%`.
+  reached 1.9 GiB and the run 11 to 19 CPU-minutes; the 30 s graceful close timed out in the
+  two runs that reached it. In production this phase is throttled to `CPUQuota=200%`.
 - **Fix 1, `modules/nixos/services/crm.nix`:** `MemoryMax = "10G"` through `harden` (evaluated:
   `MemoryHigh` 8,589,934,592 = 8 GiB). 10G is the verified 6G plus growth headroom; the
   ledger grows about 9 MB/day.
