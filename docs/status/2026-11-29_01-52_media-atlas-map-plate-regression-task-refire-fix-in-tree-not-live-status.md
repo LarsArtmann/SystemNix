@@ -59,7 +59,7 @@ Owner step, in a quiet window: deploy, then read the restarted unit's cgroup: `m
 
 ## Re-dispatch protocol (docs/CONTRIBUTING.md)
 
-1. Footers and queue surfaces: the autopsy's fix carries `7ee8dfa0c`. The ready pair "media-atlas: pre-ready wait ... find what blocks READY" (`TODO_LIST.md` + `docs/todo/services.md`) is open on both surfaces with one title; its ask is half answered by the autopsy and section 3. Not edited by this run (see §f.1).
+1. Footers and queue surfaces: the autopsy's fix carries `7ee8dfa0c`. The ready pair "media-atlas: pre-ready wait ... find what blocks READY" (`TODO_LIST.md` + `docs/todo/services.md`) is open on both surfaces with one title; its ask is half answered by the autopsy and section 3, so this run appended one UPDATE sentence to both rows (same text, title unchanged) naming what is fixed and what remains.
 2. Live spot-check: section 2, six probes on the host, not the tree.
 3. Source §f sweep, scope: the autopsy report's three §f items only (item-derived). §f.1 and §f.2 were recorded as deliberately not harvested with their reasons; §f.3 is queued (`docs/todo/pipeline.md`, "Locate the ~30-minute context deadline", open). Clean.
 4. Footer: on the commit that carries this report.
@@ -67,5 +67,5 @@ Owner step, in a quiet window: deploy, then read the restarted unit's cgroup: `m
 
 ## §f Follow-ups
 
-- §f.1 The ready pair should carry the autopsy's finding in its text (memory half fixed in tree at `7ee8dfa0c`, not live; remaining: deploy, the restart measurement, the cold read, the statement inside `bootSystem`/`newHubService`). Deliberately not harvested as a new row: the pair exists and its title still describes the work; the re-stamp is a text edit for a session that has a quiet tree, this run left it alone to stay inside the 30-minute wall.
+- §f.1 The ready pair now carries the autopsy's finding in its text (one UPDATE sentence on `TODO_LIST.md` and `docs/todo/services.md`: memory half fixed in tree at `7ee8dfa0c`, not live; remaining: the deploy, the restart measurement, the cold read, the statement inside `bootSystem` or `newHubService`). Not harvested as a new row: the pair exists and its title still describes the work, and the deploy is its first remaining step.
 - §f.2 `/health/ready` answers 200 for the memo window while an engine can still fail, and READY is sent before any engine probe has passed (`serve.go:86`). Upstream, owner of the media-atlas repo; deliberately not harvested here (a row to change another repository is not agent-actionable in this queue).
