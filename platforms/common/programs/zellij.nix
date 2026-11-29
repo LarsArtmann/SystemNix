@@ -36,6 +36,8 @@ in
       default_shell = "fish";
       default_layout = "default";
       default_mode = "normal";
+      # An SSH login lands here unasked: no "what's new" screen in its way.
+      show_release_notes = false;
 
       # Scrollback
       scrollback_lines = 10000;
