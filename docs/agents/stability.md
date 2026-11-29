@@ -8,6 +8,7 @@
 - [Hardware Instability (post-crash, evo-x2) — freezes #1..#7 + #28, guard zones, defense-in-depth](#hardware-instability-post-crash-evo-x2)
 - [Crash Autopsy — Family Discriminator (entry points)](#crash-autopsy--family-discriminator-entry-points-2026-10-28)
 - [IO-PSI Storm Attribution — live probe set](#io-psi-storm-attribution--live-probe-set-2026-11-03)
+- [Unit-budget thrash — bytes that never reach the disk](#unit-budget-thrash--bytes-that-never-reach-the-disk-2026-11-29)
 - [Journal Retention & Pre-Vacuum Evidence Gate (2026-10-13)](#journal-retention--pre-vacuum-evidence-gate-2026-10-13)
 - [Agent-Initiated SIGSTOP — Standing Rule (REVOCATION doctrine, 2026-10-07)](#agent-initiated-sigstop--standing-rule-revocation-doctrine-2026-10-07)
 - [Memory-Emergency-Guard engineering lessons (2026-11-26)](#memory-emergency-guard-engineering-lessons-2026-11-26)
@@ -212,6 +213,24 @@ Codified from the 2026-10-15 85–96 % storm attribution (one pass named `crush 
    ```
 
    (`cancelled_write_bytes` is ignored deliberately: it nets out FS-level reclaim, not demand.) Cross-check per-pid deltas against the diskstats-throughput trap from the SIGSTOP doctrine: a wedged device (~4 MB/s) can hold some-avg10 at 30–45 at NEAR-ZERO throughput — if probe 1 shows high PSI but probe 2/3 show no writer, suspect device-level wedging (BTRFS metadata, fsync storms), not a process.
+
+## Unit-budget thrash — bytes that never reach the disk (2026-11-29)
+
+A unit's storage bytes are not disk bytes when the unit is over its cgroup memory budget. File pages a unit reads are charged to its cgroup together with its heap; once the sum passes `memory.high` the kernel throttles the unit and reclaims inside it, and with `vm.swappiness=100` that means zram: the heap goes out to swap and is faulted back, page by page. Each swap-in and swap-out is one 4 KB block IO on `zram0`, so `/proc/<pid>/io`, `io.stat`, the guard's IO-TOP sample and a `Consumed … read from disk … written to disk` line all show hundreds of GB that the disks never saw, while the re-reads that do hit the disk are small random IOs on a device that sits 100% busy at a few MB/s. First case: `crm-server`, a 1.54 GB SQLite journal under a 1 GiB cap (`MemoryHigh` 819 MiB), 150.4G read + 137.5G written in 35 min against 14.6 GB of real writes on the whole root disk in that boot. Mechanism, A/B and fix: [docs/services/crm.md](../services/crm.md) "Traps".
+
+**Read the budget before reading the bytes.** For any unit with large read/write figures:
+
+```bash
+u=/sys/fs/cgroup/system.slice/<unit>.service
+cat $u/memory.events          # `high` > 0 and growing: the unit is throttling on its own budget
+grep -E '^(anon|file|pswpin|pswpout) ' $u/memory.stat   # swap pages since start; `file` is its page cache
+cat $u/memory.high $u/memory.max
+awk '{split($2,r,"="); split($3,w,"="); print $1, r[2]/2^30 "G read", w[2]/2^30 "G written"}' $u/io.stat   # per DEVICE; zram0's major:minor is in /sys/block/zram0/dev
+```
+
+- `pswpin`/`pswpout` (pages) times 4096 beside the unit's byte totals is the share that is swap traffic; the `zram0` line of `io.stat` shows it per device.
+- The per-pid probe set above ranks such a unit at the top with a rate that is real for the CPU (zram compresses and decompresses every page) and invisible to every disk. Read `/proc/diskstats` for the backing device before calling it a disk storm.
+- A budget below the unit's working set (a file it scans, plus its heap) turns every scan into a cold scan. Size `MemoryMax` so that `memory.high` (80% of it through `harden`) clears the file plus the heap with room to grow; the `memory-watermark-audit` ratio (MemoryHigh ≥ 50% of MemoryMax) cannot see this class.
 
 ## Build-Storm Runbook (symptom → attribution → containment, 2026-11-06)
 
