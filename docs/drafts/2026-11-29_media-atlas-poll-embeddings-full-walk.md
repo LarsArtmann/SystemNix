@@ -8,18 +8,18 @@ Title: `atlas poll-embeddings` walks every asset and every smart_search row each
 
 Last ten starts of the nightly `media-atlas-poll-embeddings` unit, from systemd's accounting:
 
-| Start      | Wall    | CPU    | Peak RSS | Swap peak | Read    | Written | Timed out at 10 min |
-| ---------- | ------- | ------ | -------- | --------- | ------- | ------- | ------------------- |
-| 11-25 02:05 | 10 min  | 48 s   | 410.8 MB | 1.1 GB    | 7.8 GB  | 5.8 GB  | yes                 |
+| Start       | Wall     | CPU     | Peak RSS | Swap peak | Read    | Written | Timed out at 10 min |
+| ----------- | -------- | ------- | -------- | --------- | ------- | ------- | ------------------- |
+| 11-25 02:05 | 10 min   | 48 s    | 410.8 MB | 1.1 GB    | 7.8 GB  | 5.8 GB  | yes                 |
 | 11-25 03:27 | 3 m 08 s | 1 m 07 s | 411.7 MB | 1.4 GB    | 9.8 GB  | 6.2 GB  |                     |
 | 11-26 02:26 | 3 m 18 s | 1 m 21 s | 411.5 MB | 1.5 GB    | 10.9 GB | 6.9 GB  |                     |
-| 11-26 03:08 | 5 m 24 s | 59 s   | 411.6 MB | 1.3 GB    | 7.0 GB  | 6.2 GB  |                     |
-| 11-27 02:21 | 10 min  | 1 m 14 s | 411.2 MB | 1.3 GB    | 8.9 GB  | 6.8 GB  | yes                 |
+| 11-26 03:08 | 5 m 24 s | 59 s    | 411.6 MB | 1.3 GB    | 7.0 GB  | 6.2 GB  |                     |
+| 11-27 02:21 | 10 min   | 1 m 14 s | 411.2 MB | 1.3 GB    | 8.9 GB  | 6.8 GB  | yes                 |
 | 11-27 03:16 | 4 m 01 s | 1 m 27 s | 411.1 MB | 1.5 GB    | 12.2 GB | 10.4 GB |                     |
-| 11-28 02:28 | 10 min  | 2 m 07 s | 410.9 MB | 1.5 GB    | 10.9 GB | 7.4 GB  | yes                 |
-| 11-28 03:02 | 10 min  | 7 s    | 410.8 MB | 74 MB     | 1.5 GB  | 77 MB   | yes                 |
-| 11-29 02:09 | 10 min  | 1 m 04 s | 411.6 MB | 1.7 GB    | 11.2 GB | 7.2 GB  | yes                 |
-| 11-29 03:10 | 10 min  | 1 m 12 s | 411.9 MB | 1.6 GB    | 12.1 GB | 7.4 GB  | yes                 |
+| 11-28 02:28 | 10 min   | 2 m 07 s | 410.9 MB | 1.5 GB    | 10.9 GB | 7.4 GB  | yes                 |
+| 11-28 03:02 | 10 min   | 7 s     | 410.8 MB | 74 MB     | 1.5 GB  | 77 MB   | yes                 |
+| 11-29 02:09 | 10 min   | 1 m 04 s | 411.6 MB | 1.7 GB    | 11.2 GB | 7.2 GB  | yes                 |
+| 11-29 03:10 | 10 min   | 1 m 12 s | 411.9 MB | 1.6 GB    | 12.1 GB | 7.4 GB  | yes                 |
 
 Six of ten hit the 10-min start limit. A run moves 8 to 12 GB of reads and 6 to 10 GB of writes (block IO, swap traffic included), and every run ends at the same 411 MB peak RSS. The 03:02 run on 11-28 is a different shape: 7 s of CPU and almost no IO, so it waited on something else and was not looked at further.
 
@@ -27,7 +27,7 @@ A second run between 03:02 and 03:27 happens every night. On 11-25 and 11-27 it 
 
 ## Root cause (source)
 
-At `84b9bb3`:
+At `30dedf1` (master when this was filed; the same lines in the local clone's `84b9bb3`):
 
 ```go
 // internal/cli/pull_embedding_join.go:47 (joinEmbeddings)

@@ -12,10 +12,10 @@ Counted from `journalctl -u media-atlas`: `method=GET path=/ status=500`, durati
 
 ## Root cause (source)
 
-At `84b9bb3` (the same two calls at the deployed `02f6f1a`):
+At `30dedf1` (master when this was filed; the deployed `02f6f1a` and the local clone's `84b9bb3` carry the same calls at other lines):
 
 ```go
-// internal/cli/serve_ui.go:154 (registerHome)
+// internal/cli/serve_ui.go:103 (registerHome)
 records, err := scanAssets(r.Context(), sys)
 if err != nil {
 	http.Error(w, "read model unavailable", http.StatusInternalServerError)
@@ -30,7 +30,7 @@ records, err := metaengine.NewReader[domain.AssetRecord](sys.MetaEngine(), domai
 	Scan(ctx, metaengine.WithLimit(domain.ScanLimit))
 ```
 
-The page needs four counters (assets, with embedding, with coords, lanes: `serve_ui.go:161-189`). To get them it loads and decodes every asset record on every request, up to `ScanLimit = 100000` (`internal/domain/domain.go:29`), for about 15.5k assets. Any stall of the read model longer than the client's deadline fails the page, and the error branch logs nothing, so the request log carries the status and never the cause. `/api/assets` has the same shape (`internal/cli/serve_api.go:42-47`). `/status` scans too and keeps serving on error (`serve_status.go:114`).
+The page needs four counters (assets, with embedding, with coords, lanes: `serve_ui.go:110-146`). To get them it loads and decodes every asset record on every request, up to `ScanLimit = 100000` (`internal/domain/domain.go:29`), for about 15.5k assets. Any stall of the read model longer than the client's deadline fails the page, and the error branch logs nothing, so the request log carries the status and never the cause. `/api/assets` has the same shape (`internal/cli/serve_api.go:33-38`). `/status` scans too and keeps serving on error (`serve_status.go:104`).
 
 ## What is already handled on the deployment side
 

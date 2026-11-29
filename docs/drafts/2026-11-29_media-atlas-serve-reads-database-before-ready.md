@@ -8,42 +8,42 @@ Title: `atlas serve` reads most of the database before it reports ready: 20 s id
 
 `atlas serve` logs `atlas up` at once and then nothing until `atlas ready`. systemd's accounting for that window, 2026-11-28:
 
-| Start              | Outcome                          | CPU   | Peak RSS | Read from disk |
-| ------------------ | -------------------------------- | ----- | -------- | -------------- |
-| 10:47:45 (boot)    | killed at the 10-min start limit | 1.5 s | 819.8 MB | 880.7 MB       |
-| 10:59:25           | ready after 3 m 52 s             |       |          |                |
-| 16:24:35 (deploy)  | killed at the limit              | 2.7 s | 227.8 MB | 577.2 MB       |
-| 16:36:12           | killed at the limit              | 2.1 s | 236.4 MB | 453.6 MB       |
-| 16:47:47           | killed at the limit              | 2.5 s | 337.7 MB | 430.7 MB       |
-| 16:59:25           | stopped mid-boot, exit after 3 m 35 s | 0.5 s | 92 MB    | 114.5 MB       |
-| 17:02:55           | killed at the limit              | 3.6 s | 417.3 MB | 888.1 MB       |
-| 17:14:31           | killed at the limit              | 2.4 s | 339.8 MB | 571.8 MB       |
-| 17:26:09           | ready after 5 m 33 s             |       |          |                |
+| Start             | Outcome                               | CPU   | Peak RSS | Read from disk |
+| ----------------- | ------------------------------------- | ----- | -------- | -------------- |
+| 10:47:45 (boot)   | killed at the 10-min start limit      | 1.5 s | 819.8 MB | 880.7 MB       |
+| 10:59:25          | ready after 3 m 52 s                  |       |          |                |
+| 16:24:35 (deploy) | killed at the limit                   | 2.7 s | 227.8 MB | 577.2 MB       |
+| 16:36:12          | killed at the limit                   | 2.1 s | 236.4 MB | 453.6 MB       |
+| 16:47:47          | killed at the limit                   | 2.5 s | 337.7 MB | 430.7 MB       |
+| 16:59:25          | stopped mid-boot, exit after 3 m 35 s | 0.5 s | 92 MB    | 114.5 MB       |
+| 17:02:55          | killed at the limit                   | 3.6 s | 417.3 MB | 888.1 MB       |
+| 17:14:31          | killed at the limit                   | 2.4 s | 339.8 MB | 571.8 MB       |
+| 17:26:09          | ready after 5 m 33 s                  |       |          |                |
 
 The 16:23 restart was down for 68 minutes. The two boots on 2026-11-25 lost 19 and 14 minutes the same way. Reference on an idle disk: 2026-11-24 23:34:27 to 23:34:53, 26.5 s, 860.8 MB read.
 
 Cgroup of the instance started 17:26, read 7 h later: `memory.peak` 861 MB, `memory.swap.peak` 1.29 GB, `memory.events high 16735`, 4.9 GB swapped out and 3.6 GB swapped in. At rest the same process holds 87 MB.
 
-Inventory about 15.5k assets. Build `02f6f1a`; `system/v4 v4.16.0`, `metaengine/sqliteengine/v4 v4.6.0` (vendored at `84b9bb3`).
+Inventory about 15.5k assets. Build `02f6f1a`; `system/v4 v4.16.0`, `metaengine/sqliteengine/v4 v4.6.0` (vendored at `30dedf1`).
 
 ## Root cause (source)
 
-The whole window is `bootSystem`, at `84b9bb3` (same at `02f6f1a`):
+At `30dedf1` (master when this was filed; the deployed `02f6f1a` and the local clone's `84b9bb3` carry the same calls at other lines). The whole window is `bootSystem`:
 
 ```go
-// internal/cli/serve.go:57
+// internal/cli/serve.go:56
 logger.Info("atlas up", "addr", cfg.Addr, "db", cfg.DB, "build", buildStamp())
-// internal/cli/serve.go:60
+// internal/cli/serve.go:59
 sys, err := bootSystem(ctx, cfg.DB)
 ```
 
 ```go
-// internal/cli/serve.go:315 (bootSystem)
-sys, cerr := cqrsstore.Compose(ctx, domain.RegisterDomain(), dsn) // :320, system.New
-if err := sys.Start(ctx); err != nil {                            // :325
+// internal/cli/serve.go:294 (bootSystem)
+sys, cerr := cqrsstore.Compose(ctx, domain.RegisterDomain(), dsn) // :299, system.New
+if err := sys.Start(ctx); err != nil {                            // :304
 ```
 
-`atlas up` is only a log line. The listener starts at `serve.go:73` and `daemon.NotifyReady` is sent at `serve.go:86`, after `newHubService` and `service.Start()`, so systemd sees a process that does IO for the whole window and reports nothing.
+`atlas up` is only a log line. The listener starts at `serve.go:72` and `daemon.NotifyReady` is sent at `serve.go:85`, after `newHubService` and `service.Start()`, so systemd sees a process that does IO for the whole window and reports nothing.
 
 Not pinned: which call inside `system.New` and `sys.Start` does the read. Checked in the vendored library: `System.Start` hands off to `projHost.Start` (`system/v4/system_lifecycle.go:58`), and the sqlite engine carries the Map ADT, so checkpoints are engine-backed (`system/v4/checkpoint.go`, `resolveCheckpointStore`). A projection resuming from a stored checkpoint should not need 880 MB, which points at the constructor rebuilding something over the existing collections. That is a guess until one start is profiled.
 
