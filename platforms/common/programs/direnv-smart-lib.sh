@@ -182,10 +182,10 @@ _bf_agent_cache_guard() {
     esac
     base=${val#"$HOME/.cache/"}
     case $base in
-    # Blessed names: go-build/go-mod/golangci-lint are hot-user-caches
-    # Samsung automounts (2026-11-05 — NOT symlinks, so the -L exemption
-    # below cannot save them; the name list is their only shield),
-    # go/goimports/pnpm are HM out-of-store symlinks onto the mount,
+    # Blessed names: go-build/go-mod/golangci-lint/go/goimports/pnpm are
+    # HM out-of-store symlinks onto /mnt/buildcache (the name list stays
+    # their shield during a dead mount, when the link is dangling and a
+    # real dir may sit in its place),
     # gopls+nix stay NVMe by design (home.nix comment: LSP/nix-eval
     # latency sensitivity).
     go-build | go-mod | golangci-lint | go | goimports | gopls | nix | pnpm) continue ;;
