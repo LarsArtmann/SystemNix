@@ -889,7 +889,7 @@
                   "[BODY] == pat(*\nbuildcache_mounted *)"
                   "[BODY] == pat(*\nbuildcache_usage_over_threshold 0*)"
                 ];
-                alert = "Build cache SSD exceeds 85% - the 240 GB drive is filling. Prune: cargo clean in monitor365; pnpm store prune; rm old Playwright browsers; go clean -cache. The ci-runner-cache tree is root-only and the largest single entry (93G on 2026-11-29) - size it with sudo du.";
+                alert = "Build cache SSD exceeds 85% - the 240 GB drive is filling. Prune: pnpm store prune; rm old Playwright browsers; go clean -cache. The forgejo runner cache tree (ci-runner-cache) is capped at 50 GiB by its twice-daily cache-trim timer (services.forgejo.runnerCacheTrim): read ci_runner_cache_over_limit and that timer's journal before sizing the tree by hand.";
               }
               {
                 name = "Pool Mounted";
