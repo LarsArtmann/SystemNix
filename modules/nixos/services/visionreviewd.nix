@@ -53,7 +53,7 @@
           # (docs/todo/upstream.md).
           package = lib.mkDefault (
             inputs.vision-review-agent.packages.${pkgs.stdenv.hostPlatform.system}.visionreviewd.overrideAttrs {
-              vendorHash = "sha256-aZvJkjsYaB+S3i/FDGskbwqTm/5gkzK1H/ZCYHRncFU=";
+              vendorHash = "sha256-2HW+8B2d/Z7Fp6+1n7v0hkm+1L9pNdJnyc9lxwL4PpU=";
               doCheck = false;
             }
           );

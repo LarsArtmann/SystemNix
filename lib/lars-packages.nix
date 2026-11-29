@@ -162,7 +162,7 @@ lib.filterAttrs (_: v: v != null) {
   # owner's; see docs/todo/pipeline.md (buildflow float row) for the handoff.
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-LjlMRBlV5TstJr7T8MEWrZ5gzQSb3hg7PspdMTxBdaY=";
+      "sha256-PIIOKnJHxme1iSB3WWr2TCJ3pRLO9Jt6WUYXK3t9+Fk=";
   # cvagent — git-history→CV-facts CLI (Code-To-CV-Agent): scan/mesh commands,
   # PATH consumer + the cvagent.nix scan+mesh timer. Upstream flakes
   # packages.default with its own baked vendorHash (no follows into it).
@@ -444,7 +444,7 @@ lib.filterAttrs (_: v: v != null) {
   # 2piQtqwo.
   journal =
     flakePkgShim inputs.journal "default"
-      "sha256-2piQtqwofrGHq5IsRjyH5MFQasYLZikjE50O0+WQV6c=";
+      "sha256-mWjMu81saAtXBE022XNMuIMejfJvv9rgOUxYyRcXY3w=";
   # library-policy shim DROPPED (2026-10-09): its drop condition ("lock
   # moves past an upstream-fixed rev") is met — the lock holds 5d2a670,
   # whose flake bakes vendorHash Qey6w74G… (the same "got" hash the stale

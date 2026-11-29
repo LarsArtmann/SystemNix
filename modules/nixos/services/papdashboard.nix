@@ -116,7 +116,7 @@
       papdashboardPkg =
         inputs.papdashboard.packages.${pkgs.stdenv.hostPlatform.system}.server.overrideAttrs
           {
-            vendorHash = "sha256-fFrbr8eh5oxb1VQhgObtfu6hupp+AK9Nc0bkI6vsBOY=";
+            vendorHash = "sha256-jHCuUqPjHEUTYRSEiG5QV3KJFd0opLbBNYJOlPyS2H0=";
           };
 
       checkEnv = mkSecretCheck pkgs {
