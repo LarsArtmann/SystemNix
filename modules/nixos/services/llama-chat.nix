@@ -200,8 +200,9 @@ _: {
         # Single-quoted for systemd: the unit parser strips bare double
         # quotes and word-splits the JSON into separate argv entries
         # (2026-10-10 deploy: llama-server received "{e" and exited 1).
-        + lib.optionalString (cfg.thinkingDefault != null)
-          " --chat-template-kwargs '{\"enable_thinking\":${if cfg.thinkingDefault then "true" else "false"}}'"
+        +
+          lib.optionalString (cfg.thinkingDefault != null)
+            " --chat-template-kwargs '{\"enable_thinking\":${if cfg.thinkingDefault then "true" else "false"}}'"
         + lib.optionalString (cfg.extraArgs != [ ]) (
           " " + lib.concatMapStringsSep " " lib.escapeShellArg cfg.extraArgs
         );

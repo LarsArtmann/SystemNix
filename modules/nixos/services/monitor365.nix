@@ -819,6 +819,12 @@
                 Type = "oneshot";
                 User = "monitor365-server";
                 Group = "monitor365-server";
+                # The pool backup dir lives under the agent user's storage
+                # dir, so the copy needs to traverse a directory it does not
+                # own; its "other" bits do not survive between activations
+                # (cp: "cannot stat … Permission denied", 3 of 8 nights to
+                # 2026-11-28). The group bits do, in both 0750 and 0711.
+                SupplementaryGroups = [ "monitor365" ];
                 TimeoutStartSec = "60min";
                 # Backup-busy gate — the real ordering (see the block
                 # comment above and poolCopyGuardScript). Lifecycle key:

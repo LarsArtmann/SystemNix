@@ -900,6 +900,12 @@ in
     };
     Service = {
       Type = "oneshot";
+      # Exit 3 is quiet-window-run's "no quiet window before the deadline":
+      # the bench was SKIPPED on a loud night (load never under 5), not
+      # failed. It ended 4 of 7 nights that way and none since 11-21 ran.
+      SuccessExitStatus = 3;
+      # The script's own deadline is 3 h; the bound covers the bench after it.
+      TimeoutStartSec = "4h";
       ExecStart =
         let
           nightlyBench = pkgs.writeShellApplication {

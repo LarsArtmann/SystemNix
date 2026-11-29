@@ -467,6 +467,9 @@ in
               ignoredFailedServices = [
                 "session-*"
                 "user@*"
+                # The checker's own failed state is the previous run's report
+                # (exit 1 while something is down), not a service down.
+                "service-health-check.service"
               ];
               # `|| true`: writeShellApplication runs with errexit — a bare
               # failing check_service kills the script before the FAILED
@@ -493,17 +496,29 @@ in
                   export XDG_RUNTIME_DIR
 
                   STATE_DIR="$HOME/.cache/service-health-check"
-                  # Failure ledger: one file per failed unit, "<strikes> <failure epoch>".
+                  # Episode ledger: one file per unit that failed, named "<scope>:<unit>",
+                  # holding "<strikes> <failure epoch> <recovered epoch or -> <notified or ->".
                   LEDGER_DIR="$STATE_DIR/failures"
-                  NOTIFY_STATE="$STATE_DIR/last-notified-failed"
                   # A first failure older than this is FAILED without a second run: nothing
                   # retried it for a day, so its retry is not what the next hours bring.
                   ACUTE_MAX_AGE_SECONDS=86400
+                  # An episode stays open until the unit has been clean for this long. A unit
+                  # that fails again inside the window belongs to the episode already
+                  # notified and does not pop up a second time.
+                  EPISODE_GRACE_SECONDS=21600
                   mkdir -p "$LEDGER_DIR"
+                  # The set hash the previous checker version kept; the ledger replaces it.
+                  rm -f "$STATE_DIR/last-notified-failed"
 
-                  FAILED=""
+                  # Member lines of the report, "\n"-joined. A unit whose episode was not
+                  # notified yet is news and comes first; one already notified is still failed.
+                  NEW_MEMBERS=""
+                  KNOWN_MEMBERS=""
                   # Space-delimited unit ids already in FAILED (exact-token membership test).
                   FAILED_UNITS=""
+                  # Space-delimited "<scope>:<unit>" keys in FAILED, the units the report
+                  # decides about.
+                  FAILED_KEYS=""
                   PENDING=""
                   # Space-delimited "<scope>:<unit>" keys examined this run; a ledger file
                   # whose key is absent here belongs to a unit that is no longer failed.
@@ -512,8 +527,15 @@ in
                   TOTAL=0
                   NOW_EPOCH="$(date +%s)"
 
+                  # fail <ledger key> <member line>: the unit is FAILED. Its ledger entry
+                  # says whether this episode was already notified.
                   fail() {
-                      FAILED="$FAILED\n  $1"
+                      record_load "$1"
+                      if [ "$r_notified" = y ]; then
+                          KNOWN_MEMBERS="$KNOWN_MEMBERS\n$2"
+                      else
+                          NEW_MEMBERS="$NEW_MEMBERS\n$2"
+                      fi
                   }
 
                   pend() {
@@ -546,6 +568,59 @@ in
                       fi
                   }
 
+                  # A ledger write that fails costs one check cycle of classification (the
+                  # next run starts from the stale file), never the report.
+                  ledger_write() {
+                      if printf '%s\n' "$2" > "$1.tmp" && mv -f "$1.tmp" "$1"; then
+                          return 0
+                      fi
+                      echo "WARN: could not update the episode ledger for $1" >&2
+                  }
+
+                  # record_load <key>: the ledger entry of one unit in r_strikes, r_epoch,
+                  # r_recovered and r_notified. A missing or damaged entry reads as a new
+                  # episode: no strikes, never recovered, never notified.
+                  record_load() {
+                      local file="$LEDGER_DIR/$1"
+                      r_strikes=0
+                      r_epoch="-"
+                      r_recovered="-"
+                      r_notified="-"
+                      [ -f "$file" ] || return 0
+                      read -r r_strikes r_epoch r_recovered r_notified < "$file" || true
+                      case "$r_strikes" in
+                          "" | *[!0-9]*)
+                              r_strikes=0
+                              r_epoch="-"
+                              r_recovered="-"
+                              r_notified="-"
+                              ;;
+                      esac
+                      case "$r_epoch" in
+                          "" | *[!0-9]*) r_epoch="-" ;;
+                      esac
+                      case "$r_recovered" in
+                          "" | *[!0-9]*) r_recovered="-" ;;
+                      esac
+                      if [ "$r_notified" != "y" ]; then
+                          r_notified="-"
+                      fi
+                  }
+
+                  record_save() {
+                      ledger_write "$LEDGER_DIR/$1" "$r_strikes $r_epoch $r_recovered $r_notified"
+                  }
+
+                  # record_bump <key> <failure epoch or ->: one more strike for a failure
+                  # not seen before, and the unit is failing again, so it is not recovering.
+                  record_bump() {
+                      if [ "$2" != "$r_epoch" ]; then
+                          r_strikes=$((r_strikes + 1))
+                          r_epoch="$2"
+                      fi
+                      r_recovered="-"; record_save "$1"
+                  }
+
                   check_service() {
                       TOTAL=$((TOTAL + 1))
                       # Retry up to 3 times with 2s pauses: services may be restarting during
@@ -557,7 +632,9 @@ in
                           sleep 2
                       done
                       FAILED_UNITS="$FAILED_UNITS $1.service"
-                      fail "$1.service"
+                      FAILED_KEYS="$FAILED_KEYS system:$1.service"
+                      OBSERVED="$OBSERVED system:$1.service"
+                      fail "system:$1.service" "$1.service"
                       return 1
                   }
 
@@ -574,7 +651,9 @@ in
                           return 0
                       fi
                       FAILED_UNITS="$FAILED_UNITS $1.service"
-                      fail "$1.service"
+                      FAILED_KEYS="$FAILED_KEYS system:$1.service"
+                      OBSERVED="$OBSERVED system:$1.service"
+                      fail "system:$1.service" "$1.service"
                       return 1
                   }
 
@@ -592,74 +671,49 @@ in
                   # systemd keeps no failure count, and its timestamps cannot rebuild one:
                   # after a retry both LastTriggerUSec and InactiveEnterTimestamp belong to
                   # the newest run, and a sub-second run shares the trigger's second. So the
-                  # count lives here: a failure epoch not seen before is one more strike.
+                  # count lives in the ledger: a failure epoch not seen before is one more
+                  # strike.
                   classify_failure() {
                       local scope="$1" unit="$2" label="$3"
-                      local trigger failed_at failed_epoch ledger strikes seen_epoch retry_owed trigger_unit
-                      OBSERVED="$OBSERVED $scope:$unit"
+                      local key trigger failed_at parsed failed_epoch retry_owed trigger_unit
+                      key="$scope:$unit"
+                      OBSERVED="$OBSERVED $key"
                       FAILED_UNITS="$FAILED_UNITS $unit"
                       trigger="$(unit_prop "$scope" "$unit" TriggeredBy)" || true
-                      if [ -z "$trigger" ]; then
-                          fail "$unit ($label)"
-                          return 0
-                      fi
                       retry_owed=false
-                      # TriggeredBy is a space-separated list: any active trigger owes a retry.
                       while IFS= read -r trigger_unit; do
+                          # TriggeredBy is a space-separated list: any active trigger owes
+                          # a retry.
                           if [ -n "$trigger_unit" ] && unit_active "$scope" "$trigger_unit"; then
                               retry_owed=true
                               break
                           fi
                       done <<< "$(printf '%s' "$trigger" | tr ' ' '\n')"
-                      if [ "$retry_owed" = false ]; then
-                          fail "$unit ($label)"
-                          return 0
-                      fi
                       failed_at="$(unit_prop "$scope" "$unit" InactiveEnterTimestamp)" || true
                       # An empty timestamp parses as midnight today, which is a plausible
-                      # lie: fail closed instead.
-                      if [ -z "$failed_at" ]; then
-                          fail "$unit ($label)"
+                      # lie: fail closed instead. Epoch 0 stands for an unknown failure time:
+                      # older than any age cap, it is FAILED at once.
+                      failed_epoch=0
+                      if [ -n "$failed_at" ]; then
+                          parsed="$(date -d "$failed_at" +%s 2>/dev/null)" || parsed=""
+                          if [ -n "$parsed" ]; then
+                              failed_epoch="$parsed"
+                          fi
+                      fi
+                      record_load "$key"
+                      if [ "$retry_owed" = false ]; then
+                          record_bump "$key" "$failed_epoch"
+                          FAILED_KEYS="$FAILED_KEYS $key"
+                          fail "$key" "$unit ($label)"
                           return 0
                       fi
-                      failed_epoch="$(date -d "$failed_at" +%s 2>/dev/null)" || true
-                      if [ -z "$failed_epoch" ]; then
-                          fail "$unit ($label)"
-                          return 0
-                      fi
-                      ledger="$LEDGER_DIR/$scope:$unit"
-                      strikes=0
-                      seen_epoch=""
-                      if [ -f "$ledger" ]; then
-                          read -r strikes seen_epoch < "$ledger" || {
-                              strikes=0
-                              seen_epoch=""
-                          }
-                      fi
-                      case "$strikes" in
-                          "" | *[!0-9]*)
-                              strikes=0
-                              seen_epoch=""
-                              ;;
-                      esac
-                      if [ "$failed_epoch" != "$seen_epoch" ]; then
-                          strikes=$((strikes + 1))
-                          ledger_write "$ledger" "$strikes $failed_epoch"
-                      fi
-                      if [ "$strikes" -eq 1 ] && [ "$NOW_EPOCH" -lt $((failed_epoch + ACUTE_MAX_AGE_SECONDS)) ]; then
+                      record_bump "$key" "$failed_epoch"
+                      if [ "$r_strikes" -eq 1 ] && [ "$NOW_EPOCH" -lt $((failed_epoch + ACUTE_MAX_AGE_SECONDS)) ]; then
                           pend "$unit ($label, timer retry pending)"
                       else
-                          fail "$unit ($label)"
+                          FAILED_KEYS="$FAILED_KEYS $key"
+                          fail "$key" "$unit ($label)"
                       fi
-                  }
-
-                  # A ledger that cannot be written costs one check cycle of classification
-                  # (the next run starts from the stale file), never the report.
-                  ledger_write() {
-                      if printf '%s\n' "$2" > "$1.tmp" && mv -f "$1.tmp" "$1"; then
-                          return 0
-                      fi
-                      echo "WARN: could not update the failure ledger for $1" >&2
                   }
 
                   # Every failed service of one manager that no check above already covered.
@@ -699,63 +753,108 @@ in
                   # === Dynamic: every failed user service ===
                   sweep_failed user "user, failed"
 
-                  # A ledger entry whose unit is no longer failed had a successful run: its
-                  # next failure starts a new episode.
+                  # A ledger entry whose unit is no longer failed had a successful run: the
+                  # streak count starts over. The episode itself stays open until the unit
+                  # has been clean for the grace period, because a unit that fails again
+                  # inside it is the episode already notified.
                   for ledger in "$LEDGER_DIR"/*; do
                       [ -e "$ledger" ] || continue
                       case " $OBSERVED " in
-                          *" $(basename "$ledger") "*) ;;
-                          *) rm -f "$ledger" || true ;;
+                          *" $(basename "$ledger") "*)
+                              ;;
+                          *)
+                              record_load "$(basename "$ledger")"
+                              if [ "$r_recovered" = "-" ]; then
+                                  r_strikes=0
+                                  r_recovered="$NOW_EPOCH"
+                                  record_save "$(basename "$ledger")"
+                                  if [ "$r_notified" = "y" ]; then
+                                      echo "RECOVERED: $(basename "$ledger") is no longer failed (notified in this episode)"
+                                  fi
+                              elif [ "$NOW_EPOCH" -ge $((r_recovered + EPISODE_GRACE_SECONDS)) ]; then
+                                  rm -f "$ledger" || true
+                                  echo "EPISODE CLOSED: $(basename "$ledger") stayed clean for $((EPISODE_GRACE_SECONDS / 3600))h"
+                              fi
+                              ;;
                       esac
                   done
 
-                  # === Report ===
-                  # Desktop notification, once per distinct set of FAILED units (owner
-                  # directive 2026-11-24: never the same "Health Check: services down"
-                  # notification stacked). The state file holds the member lines of the last
-                  # notified set, which tells a NEW failure (popup, listing the whole current
-                  # set) from a member recovering (journal only: good news is not a critical
-                  # popup). The unit still exits 1 on every failing tick (journal + OnFailure
-                  # + deploy exit-4 semantics unchanged).
-                  if [ -n "$FAILED" ]; then
-                      current="$(echo -e "$FAILED" | sort)"
-                      notified="$(cat "$NOTIFY_STATE" 2>/dev/null || true)"
-                      new_failure=false
+                  # Each space-delimited key of a list on its own line.
+                  each_key() {
+                      printf '%s' "$1" | tr ' ' '\n'
+                  }
+
+                  # Each member of a "\n"-joined list on its own line, indented two spaces.
+                  indented() {
                       while IFS= read -r member; do
                           [ -n "$member" ] || continue
-                          if ! grep -qxF -- "$member" <<< "$notified"; then
-                              new_failure=true
+                          echo "  $member"
+                      done <<< "$(printf '%b' "$1")"
+                  }
+
+                  # === Report ===
+                  # Desktop notification, once per failed unit per episode (owner directive
+                  # 2026-11-24: never the same "Health Check: services down" notification
+                  # stacked). The unit's ledger entry says whether this episode was already
+                  # notified; a member that merely recovers is journal-only (good news is not
+                  # a critical popup), and a member that re-fails inside the grace period is
+                  # the same episode. The unit still exits 1 on every failing tick (journal +
+                  # OnFailure + deploy exit-4 semantics unchanged).
+                  FAILED="$NEW_MEMBERS$KNOWN_MEMBERS"
+                  unnotified=""
+                  while IFS= read -r key; do
+                      [ -n "$key" ] || continue
+                      record_load "$key"
+                      if [ "$r_notified" != "y" ]; then
+                          unnotified="$unnotified $key"
+                      fi
+                  done <<< "$(each_key "$FAILED_KEYS")"
+                  if [ -n "$FAILED" ]; then
+                      if [ -n "$unnotified" ]; then
+                          body="$(indented "$NEW_MEMBERS")"
+                          if [ -n "$KNOWN_MEMBERS" ]; then
+                              body="$body
+                    already notified, still failed:
+                  $(indented "$KNOWN_MEMBERS")"
                           fi
-                      done <<< "$current"
-                      if [ "$new_failure" = true ]; then
-                          notify-send -u critical "Health Check: services down" "$(echo -e "$FAILED")" 2>/dev/null || true
-                          echo "NOTIFIED: a failed unit that was not notified before"
+                          notify-send -u critical "Health Check: services down" "$body" 2>/dev/null || true
+                          echo "NOTIFIED: failed unit(s) not notified in their episode:$unnotified"
                       else
-                          echo "NOTIFY-SKIPPED: every failed unit was already notified (desktop dedup)"
+                          echo "NOTIFY-SKIPPED: every failed unit was already notified in its episode (desktop dedup)"
                       fi
-                      printf '%s\n' "$current" > "$NOTIFY_STATE"
-                      echo "FAILED:$(echo -e "$FAILED")"
-                      if [ -n "$PENDING" ]; then
-                          echo -e "PENDING (first failure, retry owed on its trigger, its own OnFailure hook alerted):$PENDING"
-                      fi
-                      if [ -n "$GATED" ]; then
-                          echo -e "GATED (expected down):$GATED"
-                      fi
-                      exit 1
+                      while IFS= read -r key; do
+                          [ -n "$key" ] || continue
+                          record_load "$key"
+                          r_notified="y"
+                          r_recovered="-"
+                          record_save "$key"
+                      done <<< "$(each_key "$FAILED_KEYS")"
+                      echo "FAILED:$(indented "$FAILED")"
                   else
-                      if [ -f "$NOTIFY_STATE" ]; then
-                          rm -f "$NOTIFY_STATE"
-                          echo "RECOVERED: failure set cleared (dedup state reset)"
-                      fi
-                      echo "OK: $TOTAL/$TOTAL critical services active, no failed services"
                       if [ -n "$PENDING" ]; then
-                          echo -e "PENDING (first failure, retry owed on its trigger, its own OnFailure hook alerted):$PENDING"
+                          echo "OK: $TOTAL/$TOTAL critical services active, no chronic failure (first failures below are pending their retry)"
+                      else
+                          echo "OK: $TOTAL/$TOTAL critical services active, no failed services"
                       fi
-                      if [ -n "$GATED" ]; then
-                          echo -e "GATED (expected down):$GATED"
-                      fi
-                      exit 0
                   fi
+                  open_episodes=0
+                  for ledger in "$LEDGER_DIR"/*; do
+                      [ -e "$ledger" ] || continue
+                      open_episodes=$((open_episodes + 1))
+                  done
+                  if [ -n "$PENDING" ]; then
+                      echo -e "PENDING (first failure, retry owed on its trigger, its own OnFailure hook alerted):$PENDING"
+                  fi
+                  if [ -n "$GATED" ]; then
+                      echo -e "GATED (expected down):$GATED"
+                  fi
+                  if [ "$open_episodes" -gt 0 ] && [ -z "$FAILED" ]; then
+                      echo "OPEN EPISODES: $open_episodes unit(s) failed within the last $((EPISODE_GRACE_SECONDS / 3600))h and are clean now (a re-failure inside that window is not notified again)"
+                  fi
+                  if [ -n "$FAILED" ]; then
+                      exit 1
+                  fi
+                  exit 0
                 '';
               };
             in
