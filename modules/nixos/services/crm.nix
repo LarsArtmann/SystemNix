@@ -343,14 +343,16 @@
           # ledger under the 1 GiB cap thrashed for the whole run (13 min
           # to compose the engine, 36.5M reads + 36.1M writes of 4 KB in
           # 35 min = zram swap ping-pong plus re-reads, the QLC root
-          # disk pinned at 100% busy). Same binary on a cold copy with
-          # 6G: engine composed in 34-50 s, zero memory.high events,
-          # zero swap pages, peak 3.2G. crm-alarm-memory-budget watches
-          # the margin.
+          # disk pinned at 100% busy). Same binary on a cold copy with a
+          # 6G cap: engine composed in 34-50 s, zero memory.high events,
+          # zero swap pages, peak 3.2G. 10G is that verified cap plus
+          # growth headroom (the ledger grows ~9 MB/day; the throttle
+          # line sits at 80% = 8G); crm-alarm-memory-budget alarms once
+          # the ledger needs more than that.
           crm-server = {
             inherit onFailure;
             serviceConfig = lib.mkMerge [
-              (harden { MemoryMax = lib.mkForce "6G"; })
+              (harden { MemoryMax = lib.mkForce "10G"; })
               (serviceDefaults { })
               # Pairs with the binary's GracefulClose(30s) (crm 26b8ffd+,
               # 2026-11-21): the old unbounded Close overran systemd's 90s
@@ -594,6 +596,8 @@
             serviceConfig = lib.mkMerge [
               {
                 Type = "oneshot";
+                User = user;
+                Group = group;
                 ExecStart = [
                   "${pkgs.python3}/bin/python3 ${crmMemoryBudgetCheck} ${stateDir}/ledger.db"
                 ];
