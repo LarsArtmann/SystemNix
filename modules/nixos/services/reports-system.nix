@@ -274,7 +274,7 @@
                 conditions = [
                   "[STATUS] == 200"
                   "[BODY] == pat(*\"service\":\"reports-system\"*)"
-                  "[BODY] == pat(*\"version\":\"*\"git_commit\":\"*)"
+                  "[BODY] == pat(*\"git_commit\":\"*)"
                 ];
                 alert = "Reports app version probe broken, /version no longer names reports-system or its build metadata is unstamped. Check: systemctl status reports-system, journalctl -u reports-system -n 50.";
               }

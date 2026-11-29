@@ -62,7 +62,7 @@ Restore procedure (as root):
 | ------------------ | ---------- | -------- | ---------------------------------------------------------- |
 | Reports live       | `/live`    | 30s      | process up, vHost reachable                                |
 | Reports ready      | `/ready`   | 60s      | the database check passes: readiness answers 503 when it fails, and the body must name the service (`"service":"reports-system"`) |
-| Reports version    | `/version` | 5m       | build metadata is stamped and the serving binary is reports-system (JSON body names the service, carries `version` + `git_commit`) |
+| Reports version    | `/version` | 5m       | build metadata is stamped and the serving binary is reports-system (JSON body names the service and carries `git_commit`, which an unstamped build omits) |
 
 ## Troubleshooting
 
