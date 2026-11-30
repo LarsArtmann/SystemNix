@@ -1185,7 +1185,7 @@ _: {
                     "[BODY] != pat(*btrfs_scrub_incomplete_unexplained 1\n*)"
                     "[BODY] == pat(*\nbtrfs_scrub_incomplete_unexplained *)"
                   ];
-                  alerts = discordAlert "BTRFS scrub is incomplete (never started or interrupted) with NO record of what ended or deferred it: no open memory-guard churn window, no boot since the scrub began, and no scrub-guard deferral of that mount in the last 10 days — a silently wedged scrub. (A crash-cut or policy-deferred scrub stays green here; weeks without a finished scrub page as 'BTRFS Scrub Staleness'.) Check 'btrfs scrub status /' and '/data', the btrfs-scrub@ timers, and the memory-emergency-guard journal for recent trips.";
+                  alerts = discordAlert "BTRFS scrub is incomplete (never started or interrupted) with NO record of what ended or deferred it: no open memory-guard churn window, no boot since the scrub began, and no scrub-guard deferral of that mount in the last 10 days — a silently wedged scrub. (A crash-cut or policy-deferred scrub stays green here; an interrupted or long-unscrubbed mount pages as 'BTRFS Scrub Staleness'.) Check 'btrfs scrub status /' and '/data', the btrfs-scrub@ timers, and the memory-emergency-guard journal for recent trips.";
                 })
                 (mkHttpCheck {
                   name = "BTRFS Scrub Staleness";
@@ -1198,18 +1198,25 @@ _: {
                   # scrub timers dropped Persistent=false, a missed window no
                   # longer catch-ups at boot. 10-day budget = weekly cadence
                   # + storm-era grace; a RUNNING scrub counts as fresh.
-                  # Labels are slash-sanitized (root/data) because gatus
-                  # pat() globs cannot match a literal slash.
+                  # Labels are slash-sanitized (root/data/mnt_hot) because
+                  # gatus pat() globs cannot match a literal slash. mnt_hot
+                  # joined 2026-11-30: from then on the Incomplete check
+                  # stays green on an explained interruption of that mount
+                  # and no other check watched the tier (its stale gauge had
+                  # been emitted and inert). A detached Samsung removes the
+                  # line and fails this check, same as root and data.
                   conditions = [
                     "[STATUS] == 200"
                     "[BODY] != pat(*\nbtrfs_scrub_stale{mount=\"root\"} 1\n*)"
                     "[BODY] == pat(*\nbtrfs_scrub_stale{mount=\"root\"} *)"
                     "[BODY] != pat(*\nbtrfs_scrub_stale{mount=\"data\"} 1\n*)"
                     "[BODY] == pat(*\nbtrfs_scrub_stale{mount=\"data\"} *)"
+                    "[BODY] != pat(*\nbtrfs_scrub_stale{mount=\"mnt_hot\"} 1\n*)"
+                    "[BODY] == pat(*\nbtrfs_scrub_stale{mount=\"mnt_hot\"} *)"
                     "[BODY] != pat(*\nbtrfs_scrub_staleness_parse_errors 1\n*)"
                     "[BODY] == pat(*\nbtrfs_scrub_staleness_parse_errors *)"
                   ];
-                  alerts = discordAlert "BTRFS scrub coverage is dark: no scrub has FINISHED on / or /data within the 10-day budget (weekly cadence + storm grace). Guard-deferred windows no longer catch up at boot (Persistent=false since 2026-10-01) — check 'btrfs scrub status /' and '/data', the btrfs-scrub@ timers ('systemctl list-timers btrfs-scrub@*'), and the memory-emergency-guard journal for sustained IO storms. If the storm has drained, 'sudo systemctl start btrfs-scrub@-.service btrfs-scrub@data.service' re-arms coverage.";
+                  alerts = discordAlert "BTRFS scrub coverage is dark: no scrub has FINISHED on /, /data or /mnt/hot within the 10-day budget (weekly cadence + storm grace), or the last scrub on one of them was interrupted (the collector counts an interrupted or never-started scrub as stale at once). Guard-deferred windows no longer catch up at boot (Persistent=false since 2026-10-01) — check 'btrfs scrub status /' and '/data' and '/mnt/hot', the btrfs-scrub@ timers ('systemctl list-timers btrfs-scrub@*'), and the memory-emergency-guard journal for sustained IO storms. If the storm has drained, 'sudo systemctl start btrfs-scrub@-.service btrfs-scrub@data.service btrfs-scrub@mnt-hot.service' re-arms coverage (one scrub runs at a time and the scrub guard re-checks pressure at each start).";
                 })
                 (mkHttpCheck {
                   name = "BTRFS Emergency Reserve";

@@ -367,8 +367,8 @@ let
           # has completed — a never-started /mnt/hot would page
           # incomplete_unexplained on day one while the first weekly window
           # simply has not arrived yet. After first completion this branch
-          # never fires again. stale=1 is honest (it IS unscrubbed) and inert:
-          # the gatus stale checks are root/data-literal.
+          # never fires again. stale=1 is honest (it IS unscrubbed); the gatus
+          # Staleness check pages on it (mnt_hot leg, 2026-11-30).
           if [ "$scrub_mnt" = "/mnt/hot" ] && echo "$scrub_out" | grep -q 'no scrub.*started'; then
             echo "btrfs_scrub_status{mount=\"mnt_hot\"} 0"
             echo "btrfs_scrub_errors_total{mount=\"mnt_hot\"} 0"
