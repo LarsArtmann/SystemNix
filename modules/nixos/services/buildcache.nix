@@ -910,7 +910,7 @@
                   "[BODY] != pat(*ci_runner_cache_over_limit 1\n*)"
                   "[BODY] == pat(*\nci_runner_cache_over_limit 0*)"
                 ];
-                alert = "The forgejo runner cache (/mnt/buildcache/ci-runner-cache) stayed over its 50 GiB cap after a trim run - hub CI runs keep growing it and nothing older than a day is left to evict. Read: journalctl -u 'forgejo-runner-evo\\x2dx2-cache-trim.service' and the ci_runner_cache_class_bytes lines in the node exporter metrics. Fix: raise services.forgejo.runnerCacheTrim.limitBytes, or clear pinned trees by hand after checking what owns them.";
+                alert = "The forgejo runner cache (/mnt/buildcache/ci-runner-cache) stayed over its 50 GiB cap after a trim run - hub CI runs keep growing it and nothing older than a day is left to evict. Read: journalctl -u 'forgejo-runner-evo*cache-trim.service' and the ci_runner_cache_class_bytes lines in the node exporter metrics. Fix: raise services.forgejo.runnerCacheTrim.limitBytes, or clear pinned trees by hand after checking what owns them.";
               }
               {
                 name = "Pool Mounted";
