@@ -311,7 +311,54 @@ let
         scrub_parse_errors=0
         scrub_total_errors=0
         scrub_all_finished=1
-        scrub_incomplete=0
+        # ── Recorded causes for an incomplete scrub (2026-11-30) ──────────
+        # freeze #67 (2026-11-29 14:16:45) cut the stampede scrubs and
+        # every mount reported "interrupted" afterwards, so
+        # incomplete_unexplained paged "silently wedged" for a state the
+        # system had on record. An incomplete scrub is EXPLAINED while the
+        # newest record of what ended or deferred it is younger than one
+        # coverage budget (the btrfs_scrub_stale budget: weekly cadence +
+        # storm grace):
+        #   (a) a boot after the scrub began — a crash or shutdown cut it;
+        #   (b) a scrub-guard deferral of the same mount logged after the
+        #       scrub began — the next weekly window answered by policy.
+        # No record, or one older than the budget, is the wedge class.
+        scrub_unexplained=0
+        scrub_budget_seconds=864000
+        scrub_now=$(date +%s)
+        scrub_boot_epoch=$(awk '/^btime/ {print $2}' /proc/stat 2>/dev/null) || scrub_boot_epoch=0
+        case "''${scrub_boot_epoch:-0}" in
+          '''|*[!0-9]*) scrub_boot_epoch=0 ;;
+        esac
+        scrub_defer_log="${stateDir}/scrub-deferrals.log"
+        # True when a record explains the incomplete LAST scrub of
+        # $scrub_mnt (the two recorded causes above). Reads
+        # $scrub_started_raw: this mount's "Scrub started/resumed:" line.
+        scrub_interruption_has_record() {
+          local mnt_start="" mnt_defer_last=0 last_record=0
+          if [ -n "$scrub_started_raw" ]; then
+            mnt_start=$(date -d "$scrub_started_raw" +%s 2>/dev/null) || mnt_start=""
+            case "$mnt_start" in
+              ""|*[!0-9]*) mnt_start="" ;;
+            esac
+          fi
+          if [ -f "$scrub_defer_log" ]; then
+            mnt_defer_last=$(awk -v m="$scrub_mnt" '$2 == m && $1 ~ /^[0-9]+$/ && $1 + 0 > best { best = $1 + 0 } END { print best + 0 }' "$scrub_defer_log" 2>/dev/null) || mnt_defer_last=0
+            case "$mnt_defer_last" in
+              ""|*[!0-9]*) mnt_defer_last=0 ;;
+            esac
+          fi
+          if [ -n "$mnt_start" ] && [ "$scrub_boot_epoch" -gt 0 ] && [ "$mnt_start" -lt "$scrub_boot_epoch" ]; then
+            last_record="$scrub_boot_epoch"
+          fi
+          if [ "$mnt_defer_last" -gt 0 ] && { [ -z "$mnt_start" ] || [ "$mnt_defer_last" -gt "$mnt_start" ]; }; then
+            last_record="$mnt_defer_last"
+          fi
+          if [ "$last_record" -gt 0 ] && [ "$scrub_now" -ge "$last_record" ] && [ $(( scrub_now - last_record )) -le "$scrub_budget_seconds" ]; then
+            return 0
+          fi
+          return 1
+        }
         for scrub_mnt in / /data /mnt/hot; do
           scrub_out=$(timeout 30 btrfs scrub status "$scrub_mnt" 2>/dev/null) || continue
           # /mnt/hot adoption (2026-10-28, projects-subvol plan B11): per-mount
@@ -387,7 +434,7 @@ let
             scrub_last_completed=$(date -d "$scrub_started_raw" +%s 2>/dev/null) || scrub_last_completed=""
             if [ -n "$scrub_last_completed" ]; then
               scrub_age=$(( $(date +%s) - scrub_last_completed ))
-              if [ "$scrub_age" -gt 864000 ]; then scrub_stale_v=1; else scrub_stale_v=0; fi
+              if [ "$scrub_age" -gt "$scrub_budget_seconds" ]; then scrub_stale_v=1; else scrub_stale_v=0; fi
             else
               # Unparseable date on a FINISHED scrub — surface loudly; the
               # gatus parse-errors leg fails rather than trusting 0.
@@ -410,12 +457,18 @@ let
           fi
           # Never-started (0) or interrupted (3) = an incomplete LAST scrub.
           # RUNNING (1) is deliberately NOT incomplete — the old composite
-          # red the whole check during every scrub run.
+          # red the whole check during every scrub run. Incomplete WITH a
+          # record of what ended or deferred it is expected; without one it
+          # is the wedge class the composite pages on.
+          scrub_mnt_incomplete=0
           if echo "$scrub_out" | grep -q 'no scrub.*started'; then
-            scrub_incomplete=1
+            scrub_mnt_incomplete=1
           fi
           if echo "$scrub_out" | grep -q 'Status:.*interrupted'; then
-            scrub_incomplete=1
+            scrub_mnt_incomplete=1
+          fi
+          if [ "$scrub_mnt_incomplete" -eq 1 ] && ! scrub_interruption_has_record; then
+            scrub_unexplained=1
           fi
         done
         if [ "$scrub_all_finished" -eq 1 ] && [ "$scrub_total_errors" -eq 0 ]; then
@@ -482,7 +535,7 @@ let
           echo "btrfs_scrub_errors_present 0"
         fi
 
-        if [ "$scrub_incomplete" -eq 1 ] && [ "$SCRUB_DEFERRED" -eq 0 ]; then
+        if [ "$scrub_unexplained" -eq 1 ] && [ "$SCRUB_DEFERRED" -eq 0 ]; then
           echo "btrfs_scrub_incomplete_unexplained 1"
         else
           echo "btrfs_scrub_incomplete_unexplained 0"
