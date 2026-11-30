@@ -48,6 +48,19 @@ unit restarts or somebody starts it.
 
 The outcome of the deploy and its live verification follows in the next update block.
 
+## Update 2026-11-30 02:40 (deploy outcome)
+
+**LIVE: generation 1036** (`gagbaqkxid5gz81dbz4sabsq6752q1r6`), the frozen worktree `cc8f1f1db` + fix,
+switched 2026-11-30 00:00:10, deploy rc=0 at 00:10:48. Verified read-only at 01:34: seven timers
+present, `Persistent=false`, `flock -w` once in the live guard, four scrub units in the churn list,
+`current-system` == profile `system-1036`, boot entry on the running system. The activation itself
+ended exit 4 (four midnight timer jobs failed during it); deploy.sh repaired the profile anchor and
+the boot entry. The switch restarted the scrub timers ten seconds after their Monday elapse, so they
+fired: one scrub ran (`/`, 343 of 527 GiB, no errors), three waited on the lock, and the guard's
+zone-1 trip #13960 stopped all four at 02:20:54. Caveats, the two foreign post-deploy FAILs and the
+open owner questions are in
+`docs/status/2026-11-30_01-40_freeze-67-fix-live-gen-1036-verified-one-scrub-running-pins-root-disk-owner-rulings-status.md`.
+
 ## Headline
 
 - **Cause (proven, not inferred):** a one-line config regression at 12:14 (`2d7803a77`) deleted the
@@ -174,7 +187,7 @@ Ledger row #67: `docs/agents/stability.md`.
 ## f) Next (ordered; first three are tonight)
 
 1. **Deploy the fix through the gated path before 00:00.** Proven tree: `cd ~/.cache/crash-20261129/wt3 && nix run .#deploy` (toplevel already built rc=0; evidence files on board for §15). Or from the shared tree once the four vendorHashes are repaired (HEAD carries the same five files).
-2. **Verify live** with `bash ~/.cache/crash-20261129/post-deploy-verify.sh`: seven timers present, `Persistent=false`, four drop-ins, `flock lines: 1`, `btrfs-scrub@mnt-hot.service` in the churn list, zero scrub starts in the switch.
+2. **Verify live** with `bash ~/.cache/crash-20261129/post-deploy-verify.sh`: seven timers present, `Persistent=false`, three drop-ins (`data`, `mnt\x2dhot`, `mnt\x2dpool`; the earlier "four" was wrong), `flock lines: 1`, `btrfs-scrub@mnt-hot.service` in the churn list, zero scrub starts in the switch.
 3. **If no deploy can land before 00:00:** decide tonight's scrub window (question 1).
 4. Repair the four stale vendorHashes (kith-crm, papdashboard, visionreviewd, buildflow) so the shared tree deploys again.
 5. Decide `kernel.hung_task_panic` (question 2).
