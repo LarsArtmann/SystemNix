@@ -1169,18 +1169,23 @@ _: {
                   group = "Filesystem";
                   url = "http://localhost:${toString nodePort}/metrics";
                   interval = "10m";
-                  # The never-finished/interrupted leg, EXCLUDING the
-                  # guard-deferred class: memory-emergency-guard stops scrub
-                  # units on any trip (never restarts them) — while its
-                  # churn window is open (btrfs_scrub_deferred_by_guard 1)
-                  # an incomplete scrub is EXPECTED. A RUNNING scrub is also
-                  # not incomplete (the old check red during every run).
+                  # The never-finished/interrupted leg, EXCLUDING every
+                  # state the system has on record: an incomplete scrub is
+                  # EXPECTED while the memory-emergency-guard churn window
+                  # is open (btrfs_scrub_deferred_by_guard 1), or while a
+                  # boot after the scrub began (a crash or shutdown cut it)
+                  # or a scrub-guard deferral of that mount (the next weekly
+                  # window answered by policy) is younger than 10 days —
+                  # freeze #67's crash-cut scrubs paged as wedged for a week
+                  # before 2026-11-30. A RUNNING scrub is also not
+                  # incomplete (the old check red during every run). Dark
+                  # coverage is the Staleness check's job, not this one.
                   conditions = [
                     "[STATUS] == 200"
                     "[BODY] != pat(*btrfs_scrub_incomplete_unexplained 1\n*)"
                     "[BODY] == pat(*\nbtrfs_scrub_incomplete_unexplained *)"
                   ];
-                  alerts = discordAlert "BTRFS scrub is incomplete (never started or interrupted) WITHOUT a guard deferral — a silently wedged scrub, not the memory-guard churn-stop class (that sets btrfs_scrub_deferred_by_guard 1 and this check stays green). Check 'btrfs scrub status /' and '/data', memory-emergency-guard journal for recent trips; the next weekly autoScrub window retries.";
+                  alerts = discordAlert "BTRFS scrub is incomplete (never started or interrupted) with NO record of what ended or deferred it: no open memory-guard churn window, no boot since the scrub began, and no scrub-guard deferral of that mount in the last 10 days — a silently wedged scrub. (A crash-cut or policy-deferred scrub stays green here; weeks without a finished scrub page as 'BTRFS Scrub Staleness'.) Check 'btrfs scrub status /' and '/data', the btrfs-scrub@ timers, and the memory-emergency-guard journal for recent trips.";
                 })
                 (mkHttpCheck {
                   name = "BTRFS Scrub Staleness";

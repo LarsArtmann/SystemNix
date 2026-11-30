@@ -904,6 +904,7 @@
                 -e "s#/var/lib/prometheus-node-exporter/textfile_collectors#$FIX/textfile#g" \
                 -e "s#/var/lib/btrfs-health#$FIX/state-root#g" \
                 -e "s#/var/lib/memory-emergency-guard/churn-stopped#$FIX/churn-stopped#g" \
+                -e "s#/proc/stat#$FIX/proc-stat#g" \
                 ${collector} > "$FIX/out/run.sh"
               chmod +x "$FIX/out/run.sh"
               bash -n "$FIX/out/run.sh"
@@ -916,6 +917,8 @@
                 case "$kind" in
                   finished-old) d="11 days ago" ;;
                   running) d="10 minutes ago" ;;
+                  interrupted-old) d="12 days ago" ;;
+                  interrupted-now) d="30 minutes ago" ;;
                 esac
                 case "$kind" in
                   unparseable)
@@ -924,6 +927,8 @@
                     printf 'UUID:             f\nScrub device:     /dev/fixture (devid 1)\nScrub started:    Never started\n' > "$f" ;;
                   running)
                     printf 'UUID:             f\nScrub device:     /dev/fixture (devid 1)\nScrub started:    %s\nStatus:           running\nDuration:         0:01:23 (still running)\n' "$(ctime "$d")" > "$f" ;;
+                  interrupted*)
+                    printf 'UUID:             f\nScrub device:     /dev/fixture (devid 1)\nScrub started:    %s\nStatus:           interrupted\nDuration:         0:31:07\n' "$(ctime "$d")" > "$f" ;;
                   *)
                     printf 'UUID:             f\nScrub device:     /dev/fixture (devid 1)\nScrub %s:    %s\nStatus:           finished\nDuration:         0:02:15\nTotals:           scrubbed 3.00 GiB with 0 errors\n' "$verb" "$(ctime "$d")" > "$f" ;;
                 esac
@@ -1011,6 +1016,76 @@
               expect "deferred_total still numeric garbage-safe" 'btrfs_scrub_deferred_total [0-9]+\$'
               expect "last_deferred garbage-safe" 'btrfs_scrub_last_deferred_seconds [0-9]+\$'
               rm -f "$FIX/state-root/scrub-deferrals.log"
+
+              # ── Recorded-cause legs for the incomplete composite (2026-11-30,
+              # freeze #67: a crash-cut scrub paged "silently wedged" for a
+              # week). The boot epoch comes from the redirected /proc/stat ──
+              NOW_EPOCH=$(date +%s)
+              echo "=== Run H: root interrupted BEFORE this boot, no ledger ==="
+              printf 'cpu  1 1\nbtime %s\n' "$((NOW_EPOCH - 3600))" > "$FIX/proc-stat"
+              write_fixture root.txt interrupted
+              write_fixture data.txt finished-fresh
+              run_collector
+              expect "crash-cut root scrub is EXPLAINED by the boot" 'btrfs_scrub_incomplete_unexplained 0$'
+
+              echo "=== Run I: root interrupted AFTER the boot, no ledger, no churn window ==="
+              printf 'cpu  1 1\nbtime %s\n' "$((NOW_EPOCH - 7200))" > "$FIX/proc-stat"
+              write_fixture root.txt interrupted-now
+              run_collector
+              expect "interrupted after boot with no record stays UNEXPLAINED (wedge)" 'btrfs_scrub_incomplete_unexplained 1$'
+              expect "root status gauge untouched (3)" 'btrfs_scrub_status\{mount="/"\} 3$'
+
+              echo "=== Run J: same wedge, ledger entry for ANOTHER mount only ==="
+              printf '%s /data\n' "$((NOW_EPOCH - 600))" > "$FIX/state-root/scrub-deferrals.log"
+              run_collector
+              expect "another mount's deferral does not explain this mount" 'btrfs_scrub_incomplete_unexplained 1$'
+
+              echo "=== Run K: same wedge, scrub-guard deferral of THIS mount after the scrub began ==="
+              printf '%s /data\n%s /\n' "$((NOW_EPOCH - 600))" "$((NOW_EPOCH - 300))" > "$FIX/state-root/scrub-deferrals.log"
+              run_collector
+              expect "a policy deferral of the mount logged after the start EXPLAINS it" 'btrfs_scrub_incomplete_unexplained 0$'
+
+              echo "=== Run L: boot explanation OLDER than the 10-day budget ==="
+              rm -f "$FIX/state-root/scrub-deferrals.log"
+              printf 'cpu  1 1\nbtime %s\n' "$((NOW_EPOCH - 864001))" > "$FIX/proc-stat"
+              write_fixture root.txt interrupted-old
+              run_collector
+              expect "a boot older than the budget no longer explains it" 'btrfs_scrub_incomplete_unexplained 1$'
+
+              echo "=== Run M: deferral record for this mount after the start but OLDER than the budget ==="
+              printf 'cpu  1 1\nbtime 0\n' > "$FIX/proc-stat"
+              printf '%s /\n' "$((NOW_EPOCH - 864001))" > "$FIX/state-root/scrub-deferrals.log"
+              run_collector
+              expect "a deferral older than the budget no longer explains it" 'btrfs_scrub_incomplete_unexplained 1$'
+
+              echo "=== Run N: guard churn window open -> the existing leg still explains it ==="
+              rm -f "$FIX/state-root/scrub-deferrals.log"
+              printf 'cpu  1 1\nbtime %s\n' "$((NOW_EPOCH - 7200))" > "$FIX/proc-stat"
+              write_fixture root.txt interrupted-now
+              printf '%s\nbtrfs-scrub@-.service\n' "$NOW_EPOCH" > "$FIX/churn-stopped"
+              run_collector
+              expect "deferred_by_guard 1" 'btrfs_scrub_deferred_by_guard 1$'
+              expect "guard churn window explains the interruption" 'btrfs_scrub_incomplete_unexplained 0$'
+              rm -f "$FIX/churn-stopped"
+
+              echo "=== Mutation negative: budget neutered in a COPY must flip the explained leg ==="
+              printf 'cpu  1 1\nbtime %s\n' "$((NOW_EPOCH - 3600))" > "$FIX/proc-stat"
+              write_fixture root.txt interrupted
+              sed 's/scrub_budget_seconds=864000$/scrub_budget_seconds=0/' "$FIX/out/run.sh" > "$FIX/out/run-mut.sh"
+              if [ "$(grep -c 'scrub_budget_seconds=0$' "$FIX/out/run-mut.sh")" = "1" ]; then
+                echo "PASS: mutation anchor found exactly once"
+              else
+                echo "FAIL: mutation anchor drifted (anchored sed matched $(grep -c 'scrub_budget_seconds=0$' "$FIX/out/run-mut.sh")x)"
+                FAILS=$((FAILS+1))
+              fi
+              chmod +x "$FIX/out/run-mut.sh"
+              "$FIX/out/run-mut.sh" >"$FIX/out/mut.log" 2>&1 || true
+              expect "neutered budget fails the explained leg (fixture is not vacuous)" 'btrfs_scrub_incomplete_unexplained 1$'
+              echo "=== Control: comment-only copy behaves like the real collector ==="
+              sed 's/recorded causes/recorded causesX/' "$FIX/out/run.sh" > "$FIX/out/run-ctl.sh"
+              chmod +x "$FIX/out/run-ctl.sh"
+              "$FIX/out/run-ctl.sh" >"$FIX/out/ctl.log" 2>&1 || true
+              expect "control: comment-only copy still explains the crash-cut scrub" 'btrfs_scrub_incomplete_unexplained 0$'
 
               if [ "$FAILS" -gt 0 ]; then
                 echo "FAIL: $FAILS assertion(s) failed; last btrfs.prom:"
