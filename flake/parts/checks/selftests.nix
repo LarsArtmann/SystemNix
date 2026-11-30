@@ -498,7 +498,7 @@
         # Leg 1 runs the repo text, leg 2 the RENDERED wrapper the timer
         # execs, after asserting the call-site contract.
         ci-runner-cache-trim-selftest = pkgs.runCommand "ci-runner-cache-trim-selftest" { } ''
-          export PATH="${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${pkgs.gawk}/bin:${pkgs.util-linux}/bin:${pkgs.gnugrep}/bin:${pkgs.bash}/bin"
+          export PATH="${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${pkgs.gawk}/bin:${pkgs.util-linux}/bin:${pkgs.gnugrep}/bin:${pkgs.gnused}/bin:${pkgs.bash}/bin"
           scratch=$(mktemp -d)
           cp ${root}/scripts/ci-runner-cache-trim.sh "$scratch/ci-runner-cache-trim.sh"
           cp ${root}/scripts/test-ci-runner-cache-trim.sh "$scratch/test-ci-runner-cache-trim.sh"
@@ -523,7 +523,9 @@
               assert trim.environment.CI_CACHE_LIMIT_BYTES == "53687091200";
               assert trim.environment.CI_CACHE_TARGET_BYTES == "42949672960";
               assert trim.environment.CI_CACHE_MIN_AGE_SECONDS == "86400";
-              lib.trim trim.serviceConfig.ExecStart;
+              # NixOS renders ExecStart with one trailing space; substring keeps
+              # the store context (a bare string would not put the script in the sandbox).
+              builtins.substring 0 (builtins.stringLength trim.serviceConfig.ExecStart - 1) trim.serviceConfig.ExecStart;
           in
           pkgs.runCommand "ci-runner-cache-trim-rendered" { } ''
             export PATH="${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${pkgs.gawk}/bin:${pkgs.util-linux}/bin:${pkgs.gnugrep}/bin:${pkgs.gnused}/bin:${pkgs.bash}/bin"
