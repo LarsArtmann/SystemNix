@@ -262,3 +262,30 @@ journalctl -q -u memory-emergency-guard --since "2026-11-29 21:10" -g 'IO-TOP \(
 sudo sh -c 'grep -o "init=[^ ]*" /boot/loader/entries/*d7d33254*'     # = the running system
 cat /var/lib/memory-emergency-guard/io-pause-nomatch.count  # 10 at 01:42; io-pause-nomatch.fired = 00:54:05: IO-PAUSE latched disarmed
 ```
+
+## Close-out update 2026-11-30 03:00
+
+- **Question 1 (the running scrub) is moot:** the guard's zone-1 trip #13960 ("I/O churn units only",
+  top io `system-btrfs\x2dscrub.slice` +103 GB) stopped all four scrub units at 02:20:54. The root scrub
+  read 343 of 527 GiB in 2 h 20 min, no errors; the three lock waiters never started a kernel scrub and
+  logged a deferral. All four timers are `active waiting`, next elapse Monday 2026-12-07 00:00.
+- **Close-out done:** CHANGELOG carries the two freeze-#67 entries; the 17:20 report §e has a LIVE
+  update, the 20:31 report has the deploy-outcome block and the corrected drop-in count (three);
+  the stale "Scrub timers `Persistent = false` + serialize(/stagger) the three scrubs" pair is ticked
+  on both surfaces; worktrees `wt2` and `wt3` are removed. TODO gate (WARN-only, rc 0): ratchet +17
+  (3572 open rows against cap 3555; other sessions minted two since the 22:10 reading), 3 DRIFT lines.
+- **Failed units at 02:45, triaged read-only, none from this work:** `signoz-provision` exit 1 at
+  00:01:40 (every run since 14:25 Nov 29, existing rows); `inboxclean-sync` exit 75, Gmail 429
+  user-rate limit (transient, since 11-28); `paperless-exporter` exit 1, `FileNotFoundError` on one
+  source PDF under `/mnt/pool/services/paperless/media/documents/originals/2023/…`; `pim-sync` exit 1,
+  Google People API 400 + CardDAV `PROPFIND` 403; `llama-chat.service` failed 02:06:29 because another
+  session (`AI-Speed-Test`) issued `systemctl start` and `stop` for it in the same second; and
+  `service-health-check` exits 1 by design while those are failed.
+- **The two unread deploy logs:** `2026-11-29_23-53-54.log` is another session's attempt that exited
+  13 (flock holder) after 42 s; `2026-11-30_00-35-28.log` is another session's attempt from HEAD
+  `edc77c065` whose `nh os switch` failed at 00:43:22 on the `dnsblockd` derivation build (stale
+  vendorHash class), config NOT activated. Running system is still generation 1036, profile
+  `system-1036`.
+- **Still waiting on the owner:** questions 2 and 3 (`kernel.hung_task_panic`, guard zone-6 first
+  rung), scrub slot/`--limit`, capture-boot scope, ratification of the containment actions, and the
+  five TODO rows and AGENTS.md sentence.
