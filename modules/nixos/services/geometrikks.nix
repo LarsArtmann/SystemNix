@@ -20,6 +20,7 @@
         harden
         ioTier
         mkPoolDirUnit
+        serviceDefaults
         serviceOneshotDefaults
         onFailure
         serviceTypes
@@ -539,6 +540,13 @@
             assertion = cfg.oidc.allowedUsers != [ ];
             message = "services.geometrikks.oidc.allowedUsers must be non-empty — upstream refuses to start OIDC without an allow list";
           }
+          {
+            # Self-pin (2026-11-29 outage): read the RENDERED unit, so a
+            # later merge or override dropping the restart policy fails eval
+            # instead of leaving the daemon dead after its next OOM kill.
+            assertion = (config.systemd.services.geometrikks.serviceConfig.Restart or "no") == "always";
+            message = "geometrikks.service: Restart must stay always - without it an OOM kill (OOMPolicy=stop) leaves the unit dead until the next deploy (2026-11-29 22:14 to 00:00 outage)";
+          }
         ];
 
         users.users.geometrikks = {
@@ -690,6 +698,20 @@
                   AmbientCapabilities = "CAP_DAC_READ_SEARCH";
                   CapabilityBoundingSet = "CAP_DAC_READ_SEARCH";
                 })
+                # Restart policy (2026-11-29 outage): the kernel OOM killer took
+                # one worker during a system-wide memory storm, OOMPolicy=stop
+                # stopped the unit, and Restart=no (the systemd default) left
+                # it dead for 1h46m until the next deploy restarted it.
+                # 10s + RestartSteps is the heavy-start backoff pattern
+                # (llama-rag / fastflowlm): a start reads ~2.2 GB and peaks at
+                # 2.4 GB, so flat 5s retries under a storm would spend the
+                # 5-per-300s start limit in about a minute and wedge the unit
+                # until the next deploy.
+                (serviceDefaults { RestartSec = "10s"; })
+                {
+                  RestartSteps = 5;
+                  RestartMaxDelaySec = "15min";
+                }
                 ioTier.background
                 {
                   User = "geometrikks";

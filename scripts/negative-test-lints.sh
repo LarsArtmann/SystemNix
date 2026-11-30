@@ -1234,5 +1234,16 @@ eval_case ragleak cap-stripped fail 'CapabilityBoundingSet lost CAP_SYS_PTRACE' 
 eval_case ragleak comment-control pass - \
   'append:modules/nixos/services/llama-rag.nix:# ragleak control'
 
+# The geometrikks restart policy (2026-11-29 outage): the kernel OOM killer
+# took one worker during a system-wide memory storm, OOMPolicy=stop stopped
+# the unit, and Restart=no (the systemd default) left it dead for 1h46m
+# until the next deploy (gatus "GeoMetrikks down", 22:19). The module pins
+# Restart=always on the RENDERED unit: leg 1 drops the restart defaults and
+# the toplevel eval must throw the pin, leg 2 is the comment-only control.
+eval_case restartpolicy restart-defaults-dropped fail 'geometrikks.service: Restart must stay always' \
+  'sed:modules/nixos/services/geometrikks.nix:s|^                (serviceDefaults { RestartSec = "10s"; })$||'
+eval_case restartpolicy comment-control pass - \
+  'append:modules/nixos/services/geometrikks.nix:# restartpolicy control'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
