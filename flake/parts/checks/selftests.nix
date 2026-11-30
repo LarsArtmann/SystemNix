@@ -515,20 +515,22 @@
             trim = services.${trimUnit};
             # Call-site contract: the cap, floor and age gate must reach the
             # script as numeric strings (a bare var or an empty string
-            # renders differently and fails here), and the wrapper must be
-            # what the unit execs.
+            # renders differently and fails here). ExecStart is the unit
+            # script NixOS derives from `script`; the wrapper path is read
+            # out of that script below.
             contract =
               assert lib.isString trimUnit && trimUnit != null;
               assert trim.environment.CI_CACHE_LIMIT_BYTES == "53687091200";
               assert trim.environment.CI_CACHE_TARGET_BYTES == "42949672960";
               assert trim.environment.CI_CACHE_MIN_AGE_SECONDS == "86400";
-              assert lib.hasPrefix "exec " trim.serviceConfig.ExecStart;
-              builtins.substring 5 (-1) trim.serviceConfig.ExecStart;
+              trim.serviceConfig.ExecStart;
           in
           pkgs.runCommand "ci-runner-cache-trim-rendered" { } ''
-            export PATH="${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${pkgs.gawk}/bin:${pkgs.util-linux}/bin:${pkgs.gnugrep}/bin:${pkgs.bash}/bin"
-            trim="${contract}"
-            [ -x "$trim" ] || { echo "FAIL: the trim unit does not exec an executable wrapper: $trim"; exit 1; }
+            export PATH="${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${pkgs.gawk}/bin:${pkgs.util-linux}/bin:${pkgs.gnugrep}/bin:${pkgs.gnused}/bin:${pkgs.bash}/bin"
+            unit_script="${contract}"
+            trim=$(sed -n 's|^exec \(.*-forgejo-runner-cache-trim/bin/forgejo-runner-cache-trim\)$|\1|p' "$unit_script")
+            [ -n "$trim" ] && [ -x "$trim" ] \
+              || { echo "FAIL: the trim unit does not exec its writeShellApplication wrapper: '$trim' (unit script $unit_script)"; exit 1; }
             # The wrapper must carry its own runtimeInputs: a dropped gawk
             # from the writeShellApplication would die on the timer even
             # though the harness PATH here masks it.
