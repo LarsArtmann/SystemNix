@@ -151,6 +151,15 @@ Source filter and per-site home beacons key on them). Plan + traps:
 
 ## Monitoring
 
+- **Restart policy (2026-11-30)**: `Restart=always`, `RestartSec=10s` with
+  `RestartSteps=5` / `RestartMaxDelaySec=15min` (heavy-start backoff: one
+  start costs about 2.2 GB of disk reads and a 2.4 GB memory peak). Before
+  that the unit rendered with systemd's default `Restart=no`: the kernel OOM
+  killer took one worker during the 2026-11-29 22:10-22:20 memory storm,
+  `OOMPolicy=stop` stopped the unit, and it stayed dead 1h46m until the
+  gen-1036 switch (gatus "GeoMetrikks down" at 22:19). The module
+  self-asserts the policy on the rendered unit; negative legs:
+  `CASES=restartpolicy bash scripts/negative-test-lints.sh`.
 - Gatus "GeoMetrikks" (`/health/ready`, registry check — liveness only; the
   ingestion is verified via the UI's live tail).
 - `geometrikks.service` in system-health `monitoredServices` (registry
