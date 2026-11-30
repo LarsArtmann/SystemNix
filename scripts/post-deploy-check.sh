@@ -859,13 +859,20 @@ check_local "OpenSEO" "3002" "/" "200" "<html" 2>/dev/null || true
 
 check_local "SearXNG" "8889" "/healthz" "200" 2>/dev/null || true
 
-# SearXNG: functional search test (HTML mode - JSON API is disabled by design).
-# Write to file then grep - avoids pipefail SIGPIPE trap on large HTML bodies.
+# SearXNG: functional search tests (HTML UI + JSON API, the latter enabled
+# 2026-11-30 for agent consumption; a 403 here means formats reverted to html-only).
+# Write to file then grep - avoids pipefail SIGPIPE trap on large bodies.
 if [ -n "$PORT_SEARXNG" ] && curl -s --compressed --max-time 10 -o /tmp/.smoke-searx "http://localhost:${PORT_SEARXNG}/search?q=test" 2>/dev/null; then
   if grep -qi 'article\|<h4\|result-default' /tmp/.smoke-searx 2>/dev/null; then
     report_pass "SearXNG - functional search returns results"
   else
     report_fail "SearXNG - search returned no results (engine init may have failed at boot)"
+  fi
+  if curl -s --compressed --max-time 10 -o /tmp/.smoke-searx-json "http://localhost:${PORT_SEARXNG}/search?q=test&format=json" 2>/dev/null \
+    && grep -q '"results"' /tmp/.smoke-searx-json 2>/dev/null; then
+    report_pass "SearXNG - JSON API (format=json) returns results"
+  else
+    report_fail "SearXNG - JSON API failed (search.formats may have reverted to html-only)"
   fi
 else
   report_skip "SearXNG - search endpoint not reachable"
