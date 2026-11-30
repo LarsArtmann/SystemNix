@@ -22,8 +22,8 @@ Continues `docs/status/2026-11-29_20-31_freeze-67-diagnosis-fix-proven-deploy-re
    (`/`) runs since 00:00:11 and three instances wait on `/run/lock/btrfs-scrub.lock`. But one scrub
    alone keeps `nvme0n1` at 100 % busy (io PSI some avg60 45–56 %, load 35–48, eight zone-6 trips
    between 00:54 and 01:39; the four read in detail stopped nothing; the 01:33 trip names the scrub
-   the top mover at
-   66 of 67 MB/s; since 00:54:05 the guard's IO-PAUSE action is latched disarmed again). `btrfs scrub status /`: 219 of 527 GiB, 39 MiB/s, ETA 03:50, no errors so far.
+   the top mover at 66 of 67 MB/s; since 00:54:05 the guard's IO-PAUSE action is latched disarmed
+   again). `btrfs scrub status /`: 219 of 527 GiB, 39 MiB/s, ETA 03:50, no errors so far.
    The next queued instance (`/data`) takes the lock when `/` finishes. All of this runs under
    `kernel.hung_task_panic = 1`. Nothing was stopped: the instruction was report, then wait.
 

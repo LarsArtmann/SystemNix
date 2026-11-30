@@ -164,6 +164,8 @@ _: {
           pkgs.coreutils
           pkgs.findutils
           pkgs.gawk
+          pkgs.gnugrep
+          pkgs.gnused
           pkgs.util-linux
         ];
         text = builtins.readFile ../../../scripts/ci-runner-cache-trim.sh;

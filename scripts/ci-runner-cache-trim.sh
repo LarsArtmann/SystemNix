@@ -64,6 +64,12 @@ hsize() {
   }'
 }
 
+# Fail with the tool's name, not with a bare "command not found" on a timer
+# run: the unit's PATH is exactly its runtimeInputs.
+for tool in awk find grep sed stat df touch mktemp wc xargs flock; do
+  command -v "$tool" >/dev/null 2>&1 || die "tool '$tool' is missing from PATH"
+done
+
 ROOT=${CI_CACHE_ROOT:-/mnt/buildcache/ci-runner-cache}
 MOUNT=${CI_CACHE_MOUNT:-/mnt/buildcache}
 LIMIT=${CI_CACHE_LIMIT_BYTES:-53687091200}

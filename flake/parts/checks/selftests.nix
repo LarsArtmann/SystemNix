@@ -531,11 +531,20 @@
             trim=$(sed -n 's|^exec \(.*-forgejo-runner-cache-trim/bin/forgejo-runner-cache-trim\)$|\1|p' "$unit_script")
             [ -n "$trim" ] && [ -x "$trim" ] \
               || { echo "FAIL: the trim unit does not exec its writeShellApplication wrapper: '$trim' (unit script $unit_script)"; exit 1; }
-            # The wrapper must carry its own runtimeInputs: a dropped gawk
-            # from the writeShellApplication would die on the timer even
-            # though the harness PATH here masks it.
-            grep -q '/gawk[^/ ]*/bin' "$trim" \
-              || { echo "FAIL: rendered trim wrapper lacks its own gawk runtimeInput"; exit 1; }
+            # The wrapper must carry every tool the script calls: a dropped
+            # input from the writeShellApplication dies on the timer even
+            # though the harness PATH here masks it (the first build of this
+            # check found grep and sed missing exactly that way).
+            for tool in coreutils findutils gawk gnugrep gnused util-linux; do
+              grep -q "/[^/ ]*-${tool}[^/ ]*/bin" "$trim" \
+                || { echo "FAIL: rendered trim wrapper lacks its own $tool runtimeInput"; exit 1; }
+            done
+            # With no PATH of its own, the wrapper still runs on its inputs
+            # and stops at the script's first guard with the script's own
+            # message, not at "command not found".
+            bare=$(env -i PATH=/nonexistent "$trim" 2>&1) || bare_rc=$?
+            echo "$bare" | grep -q "ERROR: root is not a directory: /mnt/buildcache/ci-runner-cache" \
+              || { echo "FAIL: wrapper without an inherited PATH does not reach the script: rc=$bare_rc $bare"; exit 1; }
             CI_CACHE_TRIM_SCRIPT="$trim" bash ${root}/scripts/test-ci-runner-cache-trim.sh
             touch $out
           '';
