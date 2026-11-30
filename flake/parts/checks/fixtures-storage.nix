@@ -1013,8 +1013,8 @@
               echo "=== Run G: garbage ledger values -> 0 (not a poisoned metric) ==="
               printf 'garbage line\n\n' > "$FIX/state-root/scrub-deferrals.log"
               run_collector
-              expect "deferred_total still numeric garbage-safe" 'btrfs_scrub_deferred_total [0-9]+\$'
-              expect "last_deferred garbage-safe" 'btrfs_scrub_last_deferred_seconds [0-9]+\$'
+              expect "deferred_total still numeric garbage-safe" 'btrfs_scrub_deferred_total [0-9]+$'
+              expect "last_deferred garbage-safe" 'btrfs_scrub_last_deferred_seconds [0-9]+$'
               rm -f "$FIX/state-root/scrub-deferrals.log"
 
               # ── Recorded-cause legs for the incomplete composite (2026-11-30,
