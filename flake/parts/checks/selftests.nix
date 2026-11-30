@@ -536,7 +536,7 @@
             # though the harness PATH here masks it (the first build of this
             # check found grep and sed missing exactly that way).
             for tool in coreutils findutils gawk gnugrep gnused util-linux; do
-              grep -q "/[^/ ]*-${tool}[^/ ]*/bin" "$trim" \
+              grep -q "/[^/ ]*-''${tool}[^/ ]*/bin" "$trim" \
                 || { echo "FAIL: rendered trim wrapper lacks its own $tool runtimeInput"; exit 1; }
             done
             # With no PATH of its own, the wrapper still runs on its inputs
