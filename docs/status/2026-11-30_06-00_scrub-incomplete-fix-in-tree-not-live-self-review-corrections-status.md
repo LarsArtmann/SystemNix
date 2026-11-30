@@ -50,7 +50,7 @@ report surfaced three wrong statements in my own close-out; one is corrected in 
 | 4 | Fixture legs H-N, a budget-mutation negative and a comment-only control; `/proc/stat` redirected like the other paths | `flake/parts/checks/fixtures-storage.nix`, `dcafeb8cb` |
 | 5 | Two older fixture legs that could never pass (anchor written `\$` inside single quotes in a Nix string) fixed | `403738b95`; run 1 showed them failing with every new leg green |
 | 6 | Docs: `docs/agents/storage.md` scrub-monitoring sentence; one CHANGELOG entry | `dcafeb8cb` |
-| 7 | Task report with the footer in its body, plus the correction block appended at 06:00 | `5add3236c`, `aae1162d6`; the correction is uncommitted in the working tree at 06:00 and will be swept by the daemon |
+| 7 | Task report with the footer in its body, plus the correction block appended at 06:00 | `5add3236c`, `aae1162d6`; the correction block landed with `53d96e625` (06:02:38, a daemon batch with seven foreign files) |
 | 8 | Verdict `blocked` / `in-tree-not-live` recorded on both dispatch paths (2406 bytes each) | `/tmp/tq-verdict-4293577413.json`, `/tmp/tq-verdict-591634265.json`, 05:03:56 |
 | 9 | Gates I ran by hand because the daemon bypassed the hook: parse after every edit; `nix fmt -- <3 files>` traversed 3, 0 changed; `statix`, `deadnix`, `gatus-pattern-lint` rc 0 (05:01:30) | `~/.cache/scrub-incomplete-20261130/{fmt,lints2}.log` |
 
@@ -101,7 +101,9 @@ report surfaced three wrong statements in my own close-out; one is corrected in 
    pre-commit hook ran. I compensated with the targeted gates (a9) but the full walk never ran. Mitigation: none
    needed for the change itself as far as the fixture shows; the process hole stays (e1, e2).
 6. **No footer-bearing commit.** Attribution in `git log` is missing for this dispatch. The hook refused my commit
-   on two foreign links; I did not bypass it. Workaround until fixed: the footer in the report body and the verdict.
+   on two foreign links; I did not bypass it. The same hook would have refused the five code and doc commits
+   too, so this is a new confirmed instance of the daemon-past-failing-hooks class (`docs/todo/pipeline.md`
+   rows 198 and 259). Workaround until fixed: the footer in the report body and the verdict.
 7. **The shared tree's hook is unusable for docs-carrying commits since Nov 29 21:31.** `scripts/check-doc-links.sh`
    rc 1 at 05:52 on `docs/todo/stability.md:469` (links `../docs/status/…`, one `docs/` too many) and a link to a
    `docs/agents/systemd.md` anchor the checker cannot find although the heading exists at line 128. Every session
@@ -172,7 +174,7 @@ report surfaced three wrong statements in my own close-out; one is corrected in 
 | 3 | Make the Staleness alert text say it also fires on an interrupted scrub; fix my parenthetical in the Incomplete text | Medium | S | Documentation | new, not harvested |
 | 4 | Port the "ledger older than the scrub start" leg; add mutations for boot leg, ledger leg, per-mount strictness; anchor-guard the control | Medium | S | Quality | new, not harvested |
 | 5 | Fix the two links that block the hook: `docs/todo/stability.md:469` path, `scripts/check-doc-links.sh` anchor rule | High | S | Bug | not checked |
-| 6 | Land a footer-bearing commit for this dispatch once the hook passes | Medium | S | Process | none |
+| 6 | Land a footer-bearing commit for this dispatch once the hook passes | Medium | S | Process | `docs/todo/pipeline.md` rows 198, 259 (the class) |
 | 7 | Run `nix flake check --no-build --all-systems` on a calm box for HEAD with `403738b95` | Medium | M | Quality | none |
 | 8 | `docs/agents/stability.md:61`: name boot and ledger as discriminators | Low | S | Documentation | none |
 | 9 | Durable record for guard-stopped and cancelled scrubs (`ExecStopPost` ledger line), then count `aborted` | Medium | M | Feature | new |
@@ -182,12 +184,12 @@ report surfaced three wrong statements in my own close-out; one is corrected in 
 | 13 | Repair the stale vendorHash FODs so deploys build again (`scripts/fod-hash-diff.sh <log> --apply`) | Critical | M | Bug | exists (pipeline, services) |
 | 14 | Fix the two foreign `dead-guard-lint` findings | Medium | S | Quality | not checked |
 | 15 | Scrub slot ruling: Monday 00:00 is never calm (catch-up slot, `--limit`, calm-window admission) | High | M | Decision | `docs/todo/stability.md` decision rows |
-| 16 | Rule whether a fix dispatch may deploy (g1) | High | S | Decision | `docs/todo/pipeline.md` open half |
+| 16 | Rule whether a fix dispatch may deploy (g1) | High | S | Decision | `docs/todo/pipeline.md:487` (decision, open) |
 | 17 | Rule the verdict value for "fixed in tree, deploy open" (I used `in-tree-not-live`; the precedent was `deploy-pending-root`) | Low | S | Decision | `docs/todo/pipeline.md:486` |
 | 18 | Harvest this f) into `TODO_LIST.md` and the domain libraries, within the three-row cap | Medium | S | Process | not harvested, by instruction |
 | 19 | Scrub guard: trip-recency check before a scrub starts (a queued instance started at 02:20:54 right after the guard stop and was saved only by the PSI check) | Medium | S-M | Bug | `docs/todo/stability.md` row (maintenance-entry-gate) |
 | 20 | Dashboard tile for the scrub record ages (last ledger entry per mount, boot) | Low | M | Feature | new |
-| 21 | Link check scoped to staged files (e4) | High | S-M | Process | not checked |
+| 21 | Link check scoped to staged files (e4) | High | S-M | Process | none found; the landing-past-hooks class is `docs/todo/pipeline.md` 198, 259 |
 | 22 | Fix prompt states the wall and the deploy rule (go-taskqueue) | Medium | S | Process | other repo |
 | 23 | Session-start probe as the first step of every dispatch (habit; maybe in the fix prompt) | Low | S | Process | none |
 | 24 | Re-run `tests/test-scrub-guard.nix` and the negative harness scrub legs at the next off-peak (carried from the 03:17 report) | Low | M | Quality | carried, not mine |
@@ -199,7 +201,8 @@ rows. Items 2, 3, 4, 8, 9, 10 and 20 name their target library (`monitoring.md` 
 
 ## g) Questions I cannot answer myself
 
-1. **Deploy.** Should the next session (or I, on your word) make this fix live with its own
+1. **Deploy.** Row `docs/todo/pipeline.md:487` ("May a fix dispatch put its own deploy in motion?") is still
+   open, so for this fix: should the next session, or I on your word, make it live with its own
    `scripts/deploy-when-quiescent.sh --fire` as soon as a deploy builds, knowing it sweeps every other session's
    in-flight work (llama-chat wiring, dnsblockd tracking), or should it ride your next train? I neither tried nor
    asked the queue; the last attempt by another session died on the dnsblockd build at 00:43.
@@ -214,9 +217,9 @@ rows. Items 2, 3, 4, 8, 9, 10 and 20 name their target library (`monitoring.md` 
 
 ## Probes of record (05:51-06:00)
 
-- HEAD `d656b26a6` at 06:00:10; dirty: four foreign files (`TODO_LIST.md`, `docs/todo/desktop.md`,
-  `docs/todo/monitoring.md`, a wifi-failover status report) and my task-report annotation. None of the foreign
-  edits are mine.
+- At 06:03 HEAD is `53d96e625`, which carries this report and the task-report annotation in a daemon batch
+  with seven foreign files; the tree is clean. The content of my five changed files is unchanged since
+  `403738b95`. HEAD at the 06:00:10 pin was `d656b26a6`.
 - Boot id `854ac6dc-1bd1-494e-9a69-6cd07d227b15`, uptime 56,057 s at 05:51.
 - Box at 05:51: io PSI some avg10 19.32, load 24.05 (another session active); MemAvailable and SwapFree not read
   at that point.
