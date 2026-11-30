@@ -212,12 +212,14 @@ pressure evicted experts.
   pins it. Symptom to recognise: `llama-chat-idle.service` FAILED with
   `Is a directory` in its journal line.
 - **An external bench harness can leave the sockets dead (2026-11-30):** the
-  AI-Speed-Test harness (`~/projects/AI-Speed-Test`, `llm_bench`) frees the
-  iGPU before each run with `sudo systemctl stop llama-chat.service
+  AI-Speed-Test harness (`~/projects/AI-Speed-Test`, `llm_bench`) runs `sudo
+  systemctl stop llama-chat.service
   llama-embeddings.service llama-rag-model-fetch.service llama-vlm-cap.service
-  llama-chat.socket llama-vlm-cap.socket llama-vlm-e4b.socket` and does not
-  restore them (01:42, 01:56 and 02:06 that night; both llama-vlm sockets
-  stayed closed until 07:46 and `visionreviewd` logged connection errors).
+  llama-chat.socket llama-vlm-cap.socket llama-vlm-e4b.socket` and leaves them
+  stopped (01:42:24, 01:56:00 and 02:06:29 that night; the issuing PWD was
+  read on the 02:06 pair only, and the harness code was not read). Both
+  llama-vlm sockets stayed closed from 01:56 to 07:46 while `visionreviewd`
+  skipped every pass with `model endpoint unhealthy` WARNs against :8128.
   Symptom: `llama-chat.service` `Result=signal`, `ExecMainStatus=15`, about
   0.3 s after its start line (the stop landed inside the ExecStartPre psi
   gate: `Control process exited, code=killed, status=15/TERM`), the socket
