@@ -130,6 +130,19 @@ neither the `Persistent=false` pin nor the lock; the scrub guard's PSI/zram/btrb
 thing that can keep them from starting together. Full state and next steps:
 `docs/status/2026-11-29_20-31_freeze-67-diagnosis-fix-proven-deploy-refused-full-status-self-review.md`.
 
+**Update 2026-11-30 02:40: LIVE.** The paragraphs above are the 20:31 state and stay as written. A
+gate-respecting watcher deployed the frozen worktree `cc8f1f1db` + fix: generation 1036
+(`gagbaqkxid5gz81dbz4sabsq6752q1r6`), switched 2026-11-30 00:00:10, deploy rc=0 at 00:10:48 (the
+activation itself ended exit 4 on four midnight timer jobs; deploy.sh repaired the profile and the
+boot entry). Verified read-only at 01:34: the seven timers exist, the scrub timer reads
+`Persistent=false`, the live guard holds `flock -w` on `/run/lock/btrfs-scrub.lock`, all four scrub
+units are in the churn lists, `current-system` equals profile `system-1036`, the boot entry names the
+running system. The switch restarted the scrub timers ten seconds after their Monday elapse, so they
+fired: one scrub ran (`/`, 343 of 527 GiB read, no errors) while the three others waited on the lock,
+and the guard's zone-1 trip #13960 stopped all four units at 02:20:54 (the waiters deferred on the
+pressure check). Full report, including the deploy caveats and the open owner questions:
+`docs/status/2026-11-30_01-40_freeze-67-fix-live-gen-1036-verified-one-scrub-running-pins-root-disk-owner-rulings-status.md`.
+
 ## f) Follow-ups (self-harvested at authoring time)
 
 - **Closed:** `docs/todo/stability.md` → "Make kdump capture one cut" (both surfaces ticked; the
