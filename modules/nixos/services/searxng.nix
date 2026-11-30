@@ -117,7 +117,11 @@ _: {
               default_lang = "auto";
               # Favicons next to results for a polished UI.
               favicon_resolver = "duckduckgo";
-              formats = [ "html" ];
+              # JSON API enabled 2026-11-30 (owner ruling closing the 2026-11-24
+              # decision row): agent search consumption (hermes / MCP wrappers)
+              # polls /search?format=json. External access stays SSO-gated
+              # (protectedVHost); the JSON surface is LAN-readable.
+              formats = [ "html" "json" ];
               ban_time_on_fail = 5;
               max_ban_time_on_fail = 120;
             };
