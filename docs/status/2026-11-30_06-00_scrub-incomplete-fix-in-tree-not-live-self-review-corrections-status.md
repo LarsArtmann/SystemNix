@@ -227,3 +227,12 @@ rows. Items 2, 3, 4, 8, 9, 10 and 20 name their target library (`monitoring.md` 
 - Gatus: no new transition for either scrub check since Nov 29 15:04:09; both still failing.
 - Evidence: `~/.cache/scrub-incomplete-20261130/` (fixture-run1/2/3, lints, lints2, fmt, linkcheck,
   gatus-check-history, gatus-all-initial logs; `h/harness.sh`; verdict files).
+
+## Correction, appended 2026-11-30 07:40 by the Staleness dispatch (original text left in place)
+
+Section d items 1 and 10 and section f items 12 and 15 rest on "the Staleness check was green before the crash". It was not: gatus
+keeps a triggered alert's state across restarts (sqlite storage), which is why no alert line appears at the restarts; the uptime API
+gives the endpoint 0.07 percent uptime over 30 days, and no scrub unit started between Nov 22 20:51 and Nov 29 13:45:54. So there is
+no "finished scrub after Nov 19" to explain, the decision row's "stale since Sep 21/28" premise is not stale, and f12 reduces to a root
+read of `btrfs scrub status` for the exact date. Evidence:
+`docs/status/tasks/2026-11-30_07-37_task-000001a2278d04eeaa5413e1da1600000000.md`.
