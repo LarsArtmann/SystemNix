@@ -892,6 +892,27 @@
                 alert = "Build cache SSD exceeds 85% - the 240 GB drive is filling. Prune: pnpm store prune; rm old Playwright browsers; go clean -cache. The forgejo runner cache tree (ci-runner-cache) is capped at 50 GiB by its twice-daily cache-trim timer (services.forgejo.runnerCacheTrim): read ci_runner_cache_over_limit and that timer's journal before sizing the tree by hand.";
               }
               {
+                # The cap's own signal. ci_runner_cache_over_limit is written
+                # at the end of every trim run: 1 means the walk found the tree
+                # over the cap and could not evict enough (everything left is
+                # younger than min-age or pinned). A failed or never-run trim
+                # alerts through the unit's onFailure and the mount check above;
+                # this check covers the run that succeeds and still loses.
+                name = "CI Runner Cache Cap";
+                group = "Filesystem";
+                url = "http://localhost:${toString config.services.prometheus.exporters.node.port}/metrics";
+                # Two trim runs pass between probes, so one min-age-bound
+                # over-cap run does not page.
+                interval = "6h";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*\nci_runner_cache_trim_time_seconds *)"
+                  "[BODY] != pat(*ci_runner_cache_over_limit 1\n*)"
+                  "[BODY] == pat(*\nci_runner_cache_over_limit 0*)"
+                ];
+                alert = "The forgejo runner cache (/mnt/buildcache/ci-runner-cache) stayed over its 50 GiB cap after a trim run - hub CI runs keep growing it and nothing older than a day is left to evict. Read: journalctl -u 'forgejo-runner-evo\\x2dx2-cache-trim.service' and the ci_runner_cache_class_bytes lines in the node exporter metrics. Fix: raise services.forgejo.runnerCacheTrim.limitBytes, or clear pinned trees by hand after checking what owns them.";
+              }
+              {
                 name = "Pool Mounted";
                 group = "Filesystem";
                 url = "http://localhost:${toString config.services.prometheus.exporters.node.port}/metrics";

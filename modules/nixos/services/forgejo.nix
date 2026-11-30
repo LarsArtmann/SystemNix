@@ -40,6 +40,7 @@ _: {
         runtimeInputs = [
           pkgs.coreutils
           pkgs.btrfs-progs
+          pkgs.findutils
         ];
         text = builtins.readFile ../../../scripts/subvol-backup-freshness.sh;
       };
