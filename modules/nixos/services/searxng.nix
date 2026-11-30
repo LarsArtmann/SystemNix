@@ -121,7 +121,10 @@ _: {
               # decision row): agent search consumption (hermes / MCP wrappers)
               # polls /search?format=json. External access stays SSO-gated
               # (protectedVHost); the JSON surface is LAN-readable.
-              formats = [ "html" "json" ];
+              formats = [
+                "html"
+                "json"
+              ];
               ban_time_on_fail = 5;
               max_ban_time_on_fail = 120;
             };
