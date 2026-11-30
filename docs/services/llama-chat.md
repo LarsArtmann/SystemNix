@@ -211,3 +211,20 @@ pressure evicted experts.
   helper now exports the executable path; `tests/test-llama-chat-accelerator.nix`
   pins it. Symptom to recognise: `llama-chat-idle.service` FAILED with
   `Is a directory` in its journal line.
+- **An external bench harness can leave the sockets dead (2026-11-30):** the
+  AI-Speed-Test harness (`~/projects/AI-Speed-Test`, `llm_bench`) frees the
+  iGPU before each run with `sudo systemctl stop llama-chat.service
+  llama-embeddings.service llama-rag-model-fetch.service llama-vlm-cap.service
+  llama-chat.socket llama-vlm-cap.socket llama-vlm-e4b.socket` and does not
+  restore them (01:42, 01:56 and 02:06 that night; both llama-vlm sockets
+  stayed closed until 07:46 and `visionreviewd` logged connection errors).
+  Symptom: `llama-chat.service` `Result=signal`, `ExecMainStatus=15`, about
+  0.3 s after its start line (the stop landed inside the ExecStartPre psi
+  gate: `Control process exited, code=killed, status=15/TERM`), the socket
+  `inactive/dead`, nothing listening on :8850, :8127 or :8128. Fix: `sudo
+  systemctl start llama-chat.socket llama-vlm-cap.socket llama-vlm-e4b.socket`
+  (a listening socket is inert until the first request). Name the actor
+  before calling it a unit bug: `sudo journalctl _COMM=sudo --since <window>
+  | grep 'systemctl .*llama'` prints the stop and the PWD that issued it.
+  After any deploy, verify the listener instead of assuming the switch
+  restarted it.
