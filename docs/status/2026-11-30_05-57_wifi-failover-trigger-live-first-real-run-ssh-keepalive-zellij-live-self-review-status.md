@@ -33,7 +33,9 @@ at 05:49 (the daemon commits this report and the doc edits after it), nixos-modu
 03:39); who pushed nixos-modules at 14:43, moved the lock at 15:00 and deployed at 13:46 (the
 reflog says `update by push` from this clone, nothing more); why generation 1036 still carries the
 `ab98948` daemon; SystemNix `nix flake check --no-build` on the live tree (rc 1 at 12:25 on
-2026-11-29 on the foreign `scrub-exit-contract`; the re-run was still going at writing); the
+2026-11-29 on the foreign `scrub-exit-contract`; rc 1 again at about 06:00 on 2026-11-30, stopped
+at the 17th check `signoz-query-lint` on the foreign missing store path `...-dashboards`,
+`final-flakecheck.log`; not retried); the
 `CARGO_HOME=/mnt/rust-cache/cargo ... dead mount?` warning that fish prints in agent shells; any
 other session's work.
 
@@ -78,7 +80,10 @@ failed or timed out` line exists in that window, so the hook exited 0 each time.
    `docs/todo/services.md` "After the next deploy that rebuilds the wifi-failover unit".
 3. **SystemNix `nix flake check --no-build`.** Red at 12:25 on 2026-11-29 on `scrub-exit-contract`
    (thrown while evaluating `modules/transposition.nix`, after the foreign commit `2d7803a77`);
-   the re-run on the live tree was still going at writing. Not this session's change.
+   the re-run on the live tree at about 06:00 on 2026-11-30 also ended rc 1: it stopped at the
+   17th check, `signoz-query-lint`, because the store path `...-dashboards` is not valid (the SigNoz
+   dashboards render, `~/.cache/wifi-failover/final-flakecheck.log`). Neither failure is this
+   session's change; not retried, and the earlier `scrub-exit-contract` failure was not reached.
 4. **Upstream CHANGELOG entry and TODO edits** are on disk, uncommitted at writing (the daemon
    commits within minutes).
 5. **Status README addendum and the 10-14 annotation**: the annotation exists, the README
@@ -112,7 +117,8 @@ failed or timed out` line exists in that window, so the hook exited 0 each time.
 | 11 | The library row said "deploy waits for the owner's go" while another session deployed at 13:46, pushed at 14:43 and moved the lock at 15:00; the row was stale for 16 hours | low | no re-read of the row against live state before stopping | rewritten today |
 
 **Noticed, not mine, not investigated:** generation 1036 carries the `ab98948` daemon although the
-lock is on `6dcf649`; `scrub-exit-contract` was red at 12:25 on 2026-11-29; the box rebooted at
+lock is on `6dcf649`; `scrub-exit-contract` was red at 12:25 on 2026-11-29 and the dashboards store
+path is missing at about 06:00 on 2026-11-30; the box rebooted at
 14:18 on 2026-11-29 (new boot id); fish warns about an unreachable `/mnt/rust-cache/cargo` in agent
 shells; two old zellij sessions (`main`, `adventurous-cymbal`) sit EXITED in the cache.
 
@@ -138,7 +144,7 @@ shells; two old zellij sessions (`main`, `adventurous-cymbal`) sit EXITED in the
 | 1 | Hand-run the hook once and confirm the desktop notice | High | S | Verification | `docs/todo/services.md` `[blocked:user]` (the rewritten deploy row) |
 | 2 | After a deploy that rebuilds the unit, confirm `resume_at_start` is in the live script | High | S | Verification | `docs/todo/services.md` `[blocked:deploy]` |
 | 3 | Confirm or veto the release-notes switch-off and the unchanged server keepalive; say whether the two old zellij sessions may be deleted | Medium | S | Decision | `docs/todo/desktop.md` `[decision]` |
-| 4 | Read the SystemNix `nix flake check --no-build` result on the live tree; if `scrub-exit-contract` is still red, it belongs to the session that owns `2d7803a77` | Medium | S | Bug (foreign) | deliberately not harvested: not this session's change, and an owner of that commit exists |
+| 4 | Read: the SystemNix `nix flake check --no-build` re-run ended rc 1 at about 06:00 on 2026-11-30 at the 17th check on the missing dashboards store path (before `scrub-exit-contract`). Open: why that store path is missing; a full pass of the check | Medium | S | Bug (foreign) | deliberately not harvested: not this session's change, and an owner of that commit exists |
 | 5 | Watch for the first live `usage` notice above 5 GiB | Low | S | Verification | `docs/todo/monitoring.md` `[watch]` |
 | 6 | VM-level negative leg for the eviction table assertion | Medium | M | Quality | nixos-modules `TODO_LIST.md` |
 | 7 | Add the trigger's terms to `docs/DOMAIN_LANGUAGE.md` | Low | S | Documentation | `TODO_LIST.md` `[ready]` + `docs/todo/services.md` twin |
