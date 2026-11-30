@@ -523,7 +523,7 @@
               assert trim.environment.CI_CACHE_LIMIT_BYTES == "53687091200";
               assert trim.environment.CI_CACHE_TARGET_BYTES == "42949672960";
               assert trim.environment.CI_CACHE_MIN_AGE_SECONDS == "86400";
-              trim.serviceConfig.ExecStart;
+              lib.trim trim.serviceConfig.ExecStart;
           in
           pkgs.runCommand "ci-runner-cache-trim-rendered" { } ''
             export PATH="${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${pkgs.gawk}/bin:${pkgs.util-linux}/bin:${pkgs.gnugrep}/bin:${pkgs.gnused}/bin:${pkgs.bash}/bin"
