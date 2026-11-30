@@ -1824,8 +1824,12 @@ _: {
               TimeoutStartSec = "2h";
             }
             (harden {
-              # awk holds one inode key per file (1.3M entries).
-              MemoryMax = "1G";
+              # The walk peaked at 0.3-0.5 GB for 356k files under the unit
+              # sandbox (2026-11-30); the tree has reached 1.3M inodes, so the
+              # ceiling leaves ~3x headroom and throttle, not kill, is the
+              # first response.
+              MemoryHigh = "1G";
+              MemoryMax = "4G";
               ReadWritePaths = [
                 runnerCacheRoot
                 textfileDir
