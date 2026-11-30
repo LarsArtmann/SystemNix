@@ -10,7 +10,7 @@
 - [D-state-safe job timeouts for boot-critical oneshots](#d-state-safe-job-timeouts-for-boot-critical-oneshots-2026-09-29)
 - [BFQ I/O Priority Tiers](#bfq-io-priority-tiers-evo-x2)
 - [Activation, profile anchoring & deploy exit codes](#activation-profile-anchoring--deploy-exit-codes)
-- [ExecCondition, Wants and blanket reset-failed](#execcondition-wants-and-blank-reset-failed-2026-11-29)
+- [ExecCondition, Wants and blanket reset-failed](#execcondition-wants-and-blanket-reset-failed-2026-11-29)
 - [Boot mirror (Samsung 2nd boot disk)](#boot-mirror-samsung-2nd-boot-disk)
 - [Docker & Containers](#docker--containers)
 
