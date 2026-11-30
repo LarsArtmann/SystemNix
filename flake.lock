@@ -1353,11 +1353,11 @@
         "templ-src": "templ-src"
       },
       "locked": {
-        "lastModified": 1795949385,
-        "narHash": "sha256-vwZ2DPjGzMMUkVamQjQJxjM062/mHFmV1reiSBLWOQg=",
+        "lastModified": 1795991268,
+        "narHash": "sha256-ya9mdqHP8/jeoGGOj1sBckvtPzfa5UEe5E4NyOt8QGU=",
         "ref": "refs/heads/master",
-        "rev": "1bdb26e9932493a9f287b852abd3eee6d2480b72",
-        "revCount": 3479,
+        "rev": "38e68025ad9a62c3a83dae3dcb09dddb0e1a0aa3",
+        "revCount": 3482,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/dnsblockd"
       },
