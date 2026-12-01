@@ -591,8 +591,9 @@
                       && builtins.elem "timers.target" (catchup.wantedBy or [ ])
                       && lib.hasInfix " 00..22:" (catchup.timerConfig.OnCalendar or "")
                       && lib.hasSuffix ":00" catchup.timerConfig.OnCalendar
+                      && catchup.timerConfig.OnBootSec or null == "10min"
                     )
-                    "btrbk-freshness-fixture: ${unit}-catchup.timer must exist, trigger ${unit}.service, be wanted by timers.target and keep its offers out of the 23 h nightly cluster (OnCalendar 00..22)"
+                    "btrbk-freshness-fixture: ${unit}-catchup.timer must exist, trigger ${unit}.service, be wanted by timers.target, keep its offers out of the 23 h nightly cluster (OnCalendar 00..22) and carry the boot-settled offer (OnBootSec 10min)"
                     true
                 );
             wiringGuards = map legGuard [

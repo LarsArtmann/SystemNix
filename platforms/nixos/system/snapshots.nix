@@ -622,6 +622,7 @@ let
         wantedBy = [ "timers.target" ];
         timerConfig = {
           OnCalendar = "*-*-* 00..22:${leg.minute}:00";
+          OnBootSec = "10min";
           AccuracySec = "1min";
           Persistent = false;
           Unit = "${unit}.service";
@@ -1836,9 +1837,11 @@ in
     # is served and stands down while the unit's last run failed, and the
     # admission gate (leg 2) still decides every run. 00..22 keeps the
     # offers out of the nightly btrbk cluster (23:00-23:50 and pool-clean's
-    # After= hold); Persistent=false keeps a boot from firing into the boot
-    # storm, the next hour offers again. The minutes are staggered (15, 25,
-    # 45) so the legs rarely stream together.
+    # After= hold); Persistent=false keeps a boot from replaying a missed
+    # hourly elapse; OnBootSec=10min offers an unserved night about ten
+    # minutes after a boot instead of at the next wall-clock hour (pool,
+    # 2026-12-01: 51 minutes after the 03:54 boot). The minutes are
+    # staggered (15, 25, 45) so the legs rarely stream together.
 
     # Root-space floor sweep (10-02 outage class): 5-min cadence keeps the
     # >90% -> prune latency far below the growth rates that produced two
@@ -1970,12 +1973,16 @@ in
         assertion =
           (config.systemd.timers ? ${timer})
           && (config.systemd.timers.${timer}.timerConfig.Unit or null == "${unit}.service")
-          && builtins.elem "timers.target" (config.systemd.timers.${timer}.wantedBy or [ ]);
+          && builtins.elem "timers.target" (config.systemd.timers.${timer}.wantedBy or [ ])
+          && lib.hasInfix "OnBootSec=10min" (config.systemd.units.${timer}.text or "");
         message = ''
           snapshots.nix: ${unit}-catchup.timer must exist, trigger ${unit}.service and be
           wanted by timers.target. Without it a refused nightly slot is not retried
           until the next night (root: the 2026-11-20..27 eight-night starvation;
-          projects: 13 days stale on 2026-11-29).
+          projects: 13 days stale on 2026-11-29). It must also render OnBootSec=10min:
+          without the boot-settled offer an unserved night waits for the next
+          wall-clock hour after a boot (pool: 51 min on 2026-12-01, the 04:10
+          Backup Freshness alert).
         '';
       }
     ) btrbkArmedCatchupLegs)
