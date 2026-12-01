@@ -77,12 +77,20 @@
       # RE-STALE 2026-11-24 nixpkgs-root float wave: spec Dr4pv45p, got
       # KSxVMeWU (first-hand keep-going,
       # ~/.cache/gtd-pipeline/toplevel-build3.log).
+      # RE-STALE 2026-12-01 (lock cc3d9a4): agent spec /fTVZ9v0, got
+      # P1XU5kS8 (first-hand keep-going, ~/.cache/deploy-wt/build3.log); the
+      # agent hash lives in upstream's flake.nix, so this is a consumer shim
+      # until upstream bakes the got value.
       serverPkg =
         inputs.browser-history.packages.${pkgs.stdenv.hostPlatform.system}.browser-history-server.overrideAttrs
           {
             vendorHash = "sha256-vSJZvXr6X6M4vz0E8ZQV/SVu9UwokD9G3l+r2rxQwIc=";
           };
-      agentPkg = inputs.browser-history.packages.${pkgs.stdenv.hostPlatform.system}.browser-history-agent;
+      agentPkg =
+        inputs.browser-history.packages.${pkgs.stdenv.hostPlatform.system}.browser-history-agent.overrideAttrs
+          {
+            vendorHash = "sha256-P1XU5kS8mkCuznibSNJH0ywj+tZkbbswnxxu/nLKVHg=";
+          };
       primaryUser = config.users.primaryUser or "lars";
       sopsEnvPath = config.sops.templates."browser-history-env".path;
 

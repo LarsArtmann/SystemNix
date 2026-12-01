@@ -86,7 +86,7 @@ for name, path, old, new in MUTANTS:
     source.write_text(original.replace(old, new))
     code, output = run_suite()
     source.write_text(original)
-    failed = [line.split()[1] for line in output.splitlines() if line.startswith("--- FAIL")]
+    failed = [line.split()[2] for line in output.splitlines() if line.startswith("--- FAIL")]
     verdict = "killed" if code != 0 else "SURVIVED"
     print(f"{verdict:9} {name}: {', '.join(failed) or output.strip().splitlines()[-1][:120]}")
     if code == 0:
