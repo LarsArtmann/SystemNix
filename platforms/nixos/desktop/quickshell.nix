@@ -130,14 +130,19 @@ in
     # store symlink in the snippets dir (listed by the ":s" picker next to
     # the ones saved at runtime). No secrets in here: store paths are
     # world-readable. Runtime-saved snippets stay unmanaged.
-    home.file = lib.mapAttrs' (
-      name: _:
-      lib.nameValuePair ".local/share/snippets/${name}" {
-        source = ./snippets/${name};
-      }
-    ) (lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".txt" name) (
-      builtins.readDir ./snippets
-    ));
+    home.file =
+      lib.mapAttrs'
+        (
+          name: _:
+          lib.nameValuePair ".local/share/snippets/${name}" {
+            source = ./snippets/${name};
+          }
+        )
+        (
+          lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".txt" name) (
+            builtins.readDir ./snippets
+          )
+        );
 
     # quotaboard — AI coding-plan quota dashboard (github:LarsArtmann/
     # quotaboard): user service on the registry port + DMS bar widget.
