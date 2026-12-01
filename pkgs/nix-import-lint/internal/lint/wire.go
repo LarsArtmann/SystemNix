@@ -174,9 +174,12 @@ func (a *analysis) discoveryEvidence(rule config.Discovery) []string {
 	return problems
 }
 
+// namesDirectory says whether the file names dir as a path. A reference
+// to a directory that no longer exists still names it: the missing
+// directory is its own finding.
 func namesDirectory(set refs.Set, dir string) bool {
 	for _, r := range set.Refs {
-		if (r.Kind == refs.Dir || r.Kind == refs.File) && r.To == dir {
+		if r.To == dir && (r.Kind == refs.Dir || r.Kind == refs.File || r.Kind == refs.Missing) {
 			return true
 		}
 	}

@@ -64,7 +64,7 @@ type Declaration struct {
 
 var (
 	headerPattern  = regexp.MustCompile(`^` + Tool + `:\s*(.*)$`)
-	fieldPattern   = regexp.MustCompile(`^([a-z][a-z-]*):\s*(.*)$`)
+	fieldPattern   = regexp.MustCompile(`(?i)^([a-z][a-z-]*):\s*(.*)$`)
 	knownFields    = []string{"reason", "lift", "since", "until"}
 	placeholders   = []string{"todo", "tbd", "wip", "xxx", "fixme", "n/a", "none", "because", "reason", "see above"}
 	normalizedTool = strings.ReplaceAll(Tool, "-", "")
@@ -98,12 +98,15 @@ func Find(file string, toks []nixlex.Token, now time.Time) []Declaration {
 // Status classifies the declaration as judged on the day it was found.
 func (d Declaration) Status() Status { return d.status }
 
+// field is one `key: value` comment line of a declaration.
+type field struct{ key, value string }
+
 // fields reads the `key: value` comment lines directly below the header.
 // A second header ends the block, and a line shaped like a field is read
 // even when its key is unknown, so a misspelling is reported rather than
 // silently dropped.
-func fields(toks []nixlex.Token, header int) map[string]string {
-	out := map[string]string{}
+func fields(toks []nixlex.Token, header int) []field {
+	var out []field
 	line := toks[header].Start.Line
 	for _, t := range toks[header+1:] {
 		if t.Kind != nixlex.KindComment || !t.Line || t.Start.Line != line+1 {
@@ -117,34 +120,43 @@ func fields(toks []nixlex.Token, header int) map[string]string {
 		if m == nil {
 			return out
 		}
-		if _, seen := out[m[1]]; seen {
-			out["="+m[1]] = m[2]
-		} else {
-			out[m[1]] = m[2]
-		}
+		out = append(out, field{key: strings.ToLower(m[1]), value: strings.TrimSpace(m[2])})
 		line++
 	}
 	return out
 }
 
-func judge(file string, line int, kind string, fields map[string]string, now time.Time) Declaration {
+func judge(file string, line int, kind string, fields []field, now time.Time) Declaration {
 	d := Declaration{File: file, Line: line}
 	var problems []string
 	if kind != IntentionalOrphan {
 		problems = append(problems, fmt.Sprintf("unknown directive %q: the only directive is `%s`", kind, IntentionalOrphan))
 	}
-	for key := range fields {
-		if !known(key) {
-			problems = append(problems, fmt.Sprintf("unknown field %q (fields: %s)", key, strings.Join(knownFields, ", ")))
-		}
-	}
-	d.Reason, problems = require("reason", fields["reason"], minReasonRunes, problems)
-	d.Lift, problems = require("lift", fields["lift"], minLiftRunes, problems)
-	d.Since, problems = date("since", fields["since"], true, now, problems)
-	d.Until, problems = date("until", fields["until"], false, now, problems)
+	values, problems := collect(fields, problems)
+	d.Reason, problems = require("reason", values["reason"], minReasonRunes, problems)
+	d.Lift, problems = require("lift", values["lift"], minLiftRunes, problems)
+	d.Since, problems = date("since", values["since"], true, now, problems)
+	d.Until, problems = date("until", values["until"], false, now, problems)
 	d.Problems = problems
 	d.status = classify(d.Until, problems, now)
 	return d
+}
+
+// collect keeps the value of every well-formed field and reports an
+// unknown key or a key given twice.
+func collect(fields []field, problems []string) (map[string]string, []string) {
+	values := map[string]string{}
+	for _, f := range fields {
+		switch _, seen := values[f.key]; {
+		case !known(f.key):
+			problems = append(problems, fmt.Sprintf("unknown field %q (fields: %s)", f.key, strings.Join(knownFields, ", ")))
+		case seen:
+			problems = append(problems, fmt.Sprintf("field %q is given twice", f.key))
+		default:
+			values[f.key] = f.value
+		}
+	}
+	return values, problems
 }
 
 func classify(until string, problems []string, now time.Time) Status {
