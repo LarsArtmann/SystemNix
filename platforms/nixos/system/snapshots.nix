@@ -1998,10 +1998,10 @@ in
             "btrfs-verify-snapshots"
             "btrfs-verify-pool-backups"
             "pool-metrics"
-            "projects-subvol-backup-metrics"
             "btrbk-pool-clean"
             "root-prune-guard"
-          ];
+          ]
+          ++ lib.optional projectsSubvolArmed "projects-subvol-backup-metrics";
           missingTimers = lib.filter (name: !(config.systemd.timers ? ${name})) declaredTimers;
         in
         {
