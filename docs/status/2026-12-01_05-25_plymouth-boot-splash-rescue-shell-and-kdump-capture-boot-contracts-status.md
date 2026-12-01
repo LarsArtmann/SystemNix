@@ -108,7 +108,9 @@ Plymouth skipped` line and no `Initramfs unpacking failed`, and `capture-boot-me
 `MemAvailable` is read against 62808 kB. If the unpack fails there: `boot.crashDump.reservedMemory
 = "640M"` funds it (128 MiB of 124 GiB), or `boot.plymouth.enable = false` in the module.
 
-## Follow-ups (harvested into the domain libraries, library-only rows)
+## §f Follow-ups
+
+**Harvest log:** both follow-ups landed as library-only rows that cite this report (`docs/todo/desktop.md`, `docs/todo/stability.md`); none went into the queue, because `[blocked:deploy]` and `[watch]` rows are not harvested by the pool (the routing rules at the top of `TODO_LIST.md`). Nothing was left deliberately unharvested.
 
 - `docs/todo/desktop.md`: verify splash, SDDM hand-over and the journal line on the first boot
   that carries the module (`[blocked:deploy]`).

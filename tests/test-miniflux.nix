@@ -89,6 +89,12 @@ in
       services.pocket-id-config.enable = true;
       services.pocket-id-config.provision.enable = true;
 
+      # miniflux.service hangs off late-applications.target in production
+      # (the 2026-10-26 boot-critical-chain trim; test-cv pattern): the VM
+      # imports only the module, so nothing pulls the unit and step 1 fails
+      # "inactive, no pending jobs". Pull it via multi-user.target.
+      systemd.services.miniflux.wantedBy = lib.mkForce [ "multi-user.target" ];
+
       # sops mock: point the admin-credentials secret at a plain etc file so
       # CREATE_ADMIN has real content (an empty mock file would make miniflux
       # refuse to start — ADMIN_USERNAME/ADMIN_PASSWORD are mandatory).
