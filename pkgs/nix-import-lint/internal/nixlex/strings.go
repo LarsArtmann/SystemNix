@@ -43,9 +43,8 @@ func (l *lexer) doubleQuoted() {
 	var lit strings.Builder
 	var parts []Part
 	closed := false
-	for l.off < len(l.src) {
-		c := l.src[l.off]
-		switch {
+	for !closed && l.off < len(l.src) {
+		switch c := l.src[l.off]; {
 		case c == '"':
 			l.advance()
 			closed = true
@@ -57,9 +56,6 @@ func (l *lexer) doubleQuoted() {
 			parts = append(parts, l.interpolation())
 		default:
 			lit.WriteByte(l.advance())
-		}
-		if closed {
-			break
 		}
 	}
 	parts = flush(parts, &lit)

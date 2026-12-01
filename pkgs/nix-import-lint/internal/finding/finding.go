@@ -121,9 +121,9 @@ func WriteText(w io.Writer, report Report) error {
 		writeFinding(out, f)
 	}
 	if len(rest) > 0 {
-		out.printf("already in the tree, not caused by this commit (%d):\n", len(rest))
+		out.write(fmt.Sprintf("already in the tree, not caused by this commit (%d):\n", len(rest)))
 		for _, f := range rest {
-			out.printf("  %s  [%s] %s\n", where(f), f.Rule, f.Message)
+			out.write(fmt.Sprintf("  %s  [%s] %s\n", where(f), f.Rule, f.Message))
 		}
 	}
 	writeVerdict(out, report, len(rest))
@@ -144,12 +144,12 @@ func WriteJSON(w io.Writer, report Report) error {
 }
 
 func writeFinding(out *writer, f Finding) {
-	out.printf("%s  [%s]\n", where(f), f.Rule)
-	out.printf("  %s\n", f.Message)
+	out.write(fmt.Sprintf("%s  [%s]\n", where(f), f.Rule))
+	out.write("  " + f.Message + "\n")
 	for _, e := range f.Evidence {
-		out.printf("  - %s\n", e)
+		out.write("  - " + e + "\n")
 	}
-	out.printf("  fix: %s\n", strings.ReplaceAll(f.Fix, "\n", "\n       "))
+	out.write("  fix: " + strings.ReplaceAll(f.Fix, "\n", "\n       ") + "\n")
 }
 
 func writeVerdict(out *writer, report Report, rest int) {
@@ -158,13 +158,13 @@ func writeVerdict(out *writer, report Report, rest int) {
 		verdict = "FAIL"
 	}
 	if report.Scope == ScopeStaged {
-		out.printf("nix-import-lint %s (staged): %d finding(s) this commit must fix, %d already in the tree\n",
-			verdict, len(report.Findings)-rest, rest)
+		out.write(fmt.Sprintf("nix-import-lint %s (staged): %d finding(s) this commit must fix, %d already in the tree\n",
+			verdict, len(report.Findings)-rest, rest))
 		return
 	}
 	s := report.Summary
-	out.printf("nix-import-lint %s: %d finding(s) in %d .nix files (%d used, %d intentional orphans, %d orphans)\n",
-		verdict, len(report.Findings), s.Files, s.Used, s.IntentionalOrphans, s.Orphans)
+	out.write(fmt.Sprintf("nix-import-lint %s: %d finding(s) in %d .nix files (%d used, %d intentional orphans, %d orphans)\n",
+		verdict, len(report.Findings), s.Files, s.Used, s.IntentionalOrphans, s.Orphans))
 }
 
 func where(f Finding) string {
@@ -181,8 +181,10 @@ type writer struct {
 	err error
 }
 
-func (out *writer) printf(format string, args ...any) {
+// write writes text and remembers the first failed write: a report that
+// never reached the reader must not look like a pass.
+func (out *writer) write(text string) {
 	if out.err == nil {
-		_, out.err = fmt.Fprintf(out.w, format, args...)
+		_, out.err = io.WriteString(out.w, text)
 	}
 }

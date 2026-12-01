@@ -135,21 +135,19 @@ func readChange(r *record) (stagedChange, error) {
 	}
 	change := stagedChange{Path: string(field), Kind: kind}
 	if kind == Renamed || kind == Copied {
-		var err error
-		if change, err = readFrom(r, change); err != nil {
-			return stagedChange{}, err
-		}
+		return readRename(r, change)
 	}
 	return change, nil
 }
 
-// readFrom reads the path a rename or copy starts from.
-func readFrom(r *record, change stagedChange) (stagedChange, error) {
+// readRename reads the second path of a rename or copy, the one the file
+// has now; the path read first is where it comes from.
+func readRename(r *record, change stagedChange) (stagedChange, error) {
 	field, ok := r.take()
 	if !ok {
 		return stagedChange{}, fmt.Errorf("git printed a truncated rename: %q", r.out)
 	}
-	change.From = string(field)
+	change.From, change.Path = change.Path, string(field)
 	return change, nil
 }
 

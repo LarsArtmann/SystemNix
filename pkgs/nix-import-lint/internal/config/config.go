@@ -6,6 +6,7 @@ package config
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -162,9 +163,9 @@ func stripComments(src []byte) []byte {
 		case c == '"':
 			s.inString = !s.inString
 			s.out.WriteByte(c)
-		case !s.inString && c == '/' && s.followed_by('/'):
+		case !s.inString && c == '/' && s.followedBy('/'):
 			s.lineToEnd()
-		case !s.inString && c == '/' && s.followed_by('*'):
+		case !s.inString && c == '/' && s.followedBy('*'):
 			s.block()
 		default:
 			s.out.WriteByte(c)
