@@ -85,6 +85,12 @@
             }
             (harden {
               MemoryMax = "512M";
+              # read-only, not the harden default `true`: with /home fully
+              # hidden the ReadWritePaths below grant nothing (rehearsed
+              # 2026-12-01 under the real sandbox: `mkdir: cannot create
+              # directory '/home'` even with HOME fixed). read-only keeps the
+              # rest of /home visible and the listed carve-outs writable.
+              ProtectHome = "read-only";
               ReadWritePaths = [
                 "${primaryHome}/projects/tracking-papers/docs"
                 "${primaryHome}/.local/state/tracking-papers"

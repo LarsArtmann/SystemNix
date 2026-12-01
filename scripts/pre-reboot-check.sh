@@ -162,6 +162,48 @@ kdump_next_boot_entry() {
   return 0
 }
 
+# fstab_mount_verdict <mount point> <fstab options>
+# boot-critical: /, /nix, /boot (or below), or the x-initrd.mount option — a
+# failed mount here IS an unbootable system, so it stays Required by design.
+# optional: `nofail`, or `noauto` without x-systemd.automount (no unit is
+# generated for it at all). required: everything else — systemd-fstab-generator
+# wires the mount, or with x-systemd.automount the automount unit, as
+# Requires=local-fs.target, so ONE refusing automount is emergency mode with
+# no Desktop (evo-x2, nine boots 2026-11-30/12-01: HM symlinks sat at the
+# non-nofail go-cache automount paths, "Mount path ... is not canonical").
+# Mirrors mount-boot-safety-audit at eval time; §14 reads it per fstab line.
+fstab_mount_verdict() {
+  local mountpoint="$1" options="$2"
+  case "$mountpoint" in
+    / | /nix | /boot | /boot/*)
+      echo boot-critical
+      return 0
+      ;;
+  esac
+  case ",$options," in
+    *,x-initrd.mount,*)
+      echo boot-critical
+      return 0
+      ;;
+    *,nofail,*)
+      echo optional
+      return 0
+      ;;
+  esac
+  case ",$options," in
+    *,noauto,*)
+      case ",$options," in
+        *,x-systemd.automount,*) ;;
+        *)
+          echo optional
+          return 0
+          ;;
+      esac
+      ;;
+  esac
+  echo required
+}
+
 if [ "${1:-}" = "selftest" ]; then
   # Pure leg: no root, no hardware — runs in the nix flake check sandbox.
   selftest_fails=0
@@ -276,12 +318,36 @@ ConditionPathExists=/proc/vmcore"
     echo "FAIL: entry resolver gave '$kd_entry' (expected the +tries preferred entry)"
     selftest_fails=$((selftest_fails + 1))
   fi
+  # Mount-point verdicts (§14), pure table: boot-critical stays Required by
+  # design, `nofail` (anywhere in the list) is optional, `noauto` alone is
+  # optional ONLY without x-systemd.automount — the exact hole that let
+  # generations 1027-1036 pass the pre-deploy "mount safety" check while
+  # their go-cache automounts were Required by local-fs.target.
+  selftest_mount() {
+    local expected="$1" got
+    got="$(fstab_mount_verdict "$2" "$3")"
+    if [ "$got" != "$expected" ]; then
+      echo "FAIL: mount verdict($2 $3) = '$got', expected '$expected'"
+      selftest_fails=$((selftest_fails + 1))
+    fi
+  }
+  selftest_mount boot-critical / "subvol=@,compress=zstd,commit=300"
+  selftest_mount boot-critical /nix "subvol=nix,x-initrd.mount"
+  selftest_mount boot-critical /boot "fmask=0077,dmask=0077"
+  selftest_mount optional /mnt/buildcache "nofail,x-systemd.automount,x-systemd.device-timeout=2s"
+  selftest_mount optional /home/lars/.cache/nix "noauto,x-systemd.automount,x-systemd.idle-timeout=10min,nofail"
+  selftest_mount optional /mnt/btrfs-root "noauto,x-systemd.idle-timeout=10min"
+  selftest_mount required /home/lars/.cache/go-build "noauto,x-systemd.automount,x-systemd.mount-timeout=90s"
+  selftest_mount required /data "compress=zstd:3,commit=300"
+  selftest_mount optional /boot-mirror "fmask=0077,dmask=0077,nofail"
+  selftest_mount required /mnt/pool "compress=zstd,commit=300,x-systemd.device-bound"
   if [ "$selftest_fails" -ne 0 ]; then
     echo "pre-reboot-check trigger-verdict selftest: $selftest_fails FAIL"
     exit 1
   fi
   echo "pre-reboot-check trigger-verdict selftest OK (12 state pairs)"
   echo "pre-reboot-check kdump-capture-contract selftest OK (13 verdict cases + 2 parser legs)"
+  echo "pre-reboot-check mount-point-verdict selftest OK (10 verdict cases)"
   exit 0
 fi
 
@@ -893,6 +959,58 @@ elif awk -v b="$BLESS_TS" -v m="$MULTI_TS" 'BEGIN { exit !(b > m) }'; then
   pass "previous boot blessed AFTER multi-user (end-of-boot contract holds); newest entry already blessed — counter re-arms on the next deploy's fresh entry"
 else
   fail "previous boot blessed BEFORE multi-user reached (${BLESS_TS}s < ${MULTI_TS}s) — the booted generation predates the 2026-10-28 boot-complete drop-in, so the tries counter is being stripped ~11s in and the auto-rollback is neutered; deploy the current tree before rebooting"
+fi
+
+# 14. Mount points of the generation the reboot boots — a SYMLINK at a mount
+#     point is the 2026-11-30/12-01 emergency-boot class (nine boots of
+#     evo-x2): Home Manager symlinks sat at the retired go-cache automount
+#     paths, systemd refused them ("Mount path ... is not canonical (contains
+#     a symlink)"), local-fs.target failed and no Desktop ever appeared. A
+#     mount without `nofail` (or, with x-systemd.automount, its automount
+#     unit) is Required by local-fs.target, so a symlink there BLOCKS; with
+#     `nofail` it only costs the mount. Read from the generation the reboot
+#     actually boots (§12's entry), so a stale symlink under an old
+#     generation is caught before it is too late.
+echo ""
+echo "14. Mount points of the generation the reboot boots"
+REBOOT_FSTAB=""
+if [ -n "${KDUMP_TOPLEVEL:-}" ] && [ -f "$KDUMP_TOPLEVEL/etc/fstab" ]; then
+REBOOT_FSTAB="$KDUMP_TOPLEVEL/etc/fstab"
+elif [ -n "${PROFILE_TARGET:-}" ] && [ -f "$PROFILE_TARGET/etc/fstab" ]; then
+REBOOT_FSTAB="$PROFILE_TARGET/etc/fstab"
+elif [ -f /etc/fstab ]; then
+REBOOT_FSTAB=/etc/fstab
+fi
+if [ -z "$REBOOT_FSTAB" ]; then
+warn "no fstab of the next generation readable — mount points not audited"
+else
+echo "  reading: $REBOOT_FSTAB"
+REQUIRED_MOUNTS=""
+while read -r SPEC MOUNTPOINT FSTYPE OPTS _; do
+  [ -n "${MOUNTPOINT:-}" ] || continue
+  case "$SPEC" in
+    \#*) continue ;;
+  esac
+  MOUNT_VERDICT="$(fstab_mount_verdict "$MOUNTPOINT" "${OPTS:-}")"
+  if [ "$MOUNT_VERDICT" = "required" ]; then
+    REQUIRED_MOUNTS="$REQUIRED_MOUNTS $MOUNTPOINT"
+  fi
+  if [ -L "$MOUNTPOINT" ]; then
+    case "$MOUNT_VERDICT" in
+      required)
+        fail "symlink at REQUIRED mount point $MOUNTPOINT — systemd refuses to mount there at boot, local-fs.target fails and the boot ends in emergency mode with no Desktop (2026-11-30/12-01: nine boots). Remove the symlink, or deploy a generation whose fstab no longer declares the mount, before rebooting"
+        ;;
+      *)
+        warn "symlink at boot-optional mount point $MOUNTPOINT — the mount is lost at boot, the boot itself is not"
+        ;;
+    esac
+  fi
+done < <(awk '$0 !~ /^[[:space:]]*#/ && NF >= 4 { print $1, $2, $3, $4 }' "$REBOOT_FSTAB" 2>/dev/null || true)
+if [ -n "$REQUIRED_MOUNTS" ]; then
+  warn "REQUIRED mount(s) in the next generation (one failed mount = emergency mode):$REQUIRED_MOUNTS — a generation built with mount-boot-safety-audit carries none outside the boot chain"
+else
+  pass "every non-boot-critical mount of the next generation is boot-optional (nofail), none carries a symlink"
+fi
 fi
 
 echo ""

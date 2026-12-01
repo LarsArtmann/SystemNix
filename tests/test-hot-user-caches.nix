@@ -188,6 +188,10 @@ in
           "x-systemd.automount"
         ];
       };
+      # The control's mount point must exist before its (Required) automount
+      # is armed, otherwise local-fs.target fails and the node boots into
+      # emergency mode before the wiring can be read.
+      systemd.services.hot-fmt.preStart = "mkdir -p /home/lars/.cache/bare";
     };
   };
 
