@@ -429,6 +429,7 @@ _: {
             OnCalendar = "*-*-* 02:45:00";
             RandomizedDelaySec = "10min";
             Persistent = true;
+            OnBootSec = "10min";
           };
         };
 

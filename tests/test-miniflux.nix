@@ -12,7 +12,9 @@
 #   4. The backup chain lands dumps on a REAL mounted pool (virtualisation
 #      fileSystems — the plain fileSystems vanish trap, test-cv 2026-09-02):
 #      the mount-gated dir oneshot creates the postgres-owned leaf, pg_dump
-#      writes a PGDMP-magic artifact, and the timer exists.
+#      writes a PGDMP-magic artifact, and the timer carries the Persistent
+#      catch-up PLUS a boot-settled second trigger (a catch-up that fires
+#      before the DAS enumerates is lost with its stamp already written).
 #   5. The declarative Pocket ID account link (miniflux-oidc-setup):
 #      auto-resolves the single Pocket ID user's id (== OIDC sub) from a
 #      fixture SQLite, converges users.openid_connect_id, is idempotent on
@@ -171,6 +173,16 @@ in
     )
     assert magic == "PGDMP", f"artifact is not a pg_dump custom file, magic: {magic!r}"
     machine.succeed("systemctl list-timers | grep -q miniflux-backup")
+    timer = machine.succeed("systemctl cat miniflux-backup.timer")
+    assert "Persistent=true" in timer, (
+        "a non-persistent nightly timer never catches up after a boot that "
+        "happens after the scheduled time"
+    )
+    assert "OnBootSec=10min" in timer, (
+        "the Persistent catch-up fires before the DAS enumerates and a run lost "
+        "to the mount's device timeout is never replayed: the pool-resident "
+        "timer needs a boot-settled second trigger"
+    )
 
     # 5. Declarative Pocket ID account link (auto mode: one user per side)
     machine.wait_for_unit("miniflux-oidc-setup.service", timeout=120)

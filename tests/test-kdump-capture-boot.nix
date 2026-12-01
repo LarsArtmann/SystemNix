@@ -55,9 +55,6 @@ in
       imports = [
         capturePath
         bootSplash
-        # The capture boot's own journal is the only trace of what its units
-        # did; the default volatile journal drops it at the forced reboot.
-        { services.journald.settings.Journal.Storage = "persistent"; }
       ];
       boot.crashDump.reservedMemory = pkgs.lib.mkForce "384M";
     };

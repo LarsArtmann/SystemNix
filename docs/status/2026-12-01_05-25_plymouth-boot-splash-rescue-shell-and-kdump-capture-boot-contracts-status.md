@@ -37,7 +37,7 @@ first commit `d9a37067e`; every intermediate state of the file rode a heuristic 
 ## Verified here (logs under `~/.cache/plymouth/`)
 
 - Eval, real tree: `nix eval --impure --json --expr` over `nixosConfigurations.evo-x2.config`
-  rc 0 at 05:02 (`eval1.json`): toplevel `drvPath` evaluated, so every assertion ran including
+  rc 0 at 05:02 and again after the formatter pass at 05:35 (`eval1.json`, `eval1.final.json`): toplevel `drvPath` evaluated, so every assertion ran including
   the three new ones; `system.extraDependencies` holds the gate derivation; rendered drop-ins:
   `rescue.service` / `emergency.service` `ExecStartPre=` + `ExecStartPre=-…/plymouth --wait quit`
   (system and initrd), `ConditionPathExists=!/proc/vmcore` on `plymouth-quit`, `plymouth-start`,
@@ -51,6 +51,11 @@ first commit `d9a37067e`; every intermediate state of the file rode a heuristic 
   at 05:29 to 05:32 (`neg.log`): `guard-dropped` (system guards stripped) and
   `unprefixed-quit-line` (nixpkgs' `plymouth quit --wait` put back in front of upstream's line)
   both throw their assertion marker.
+- Tree-wide `checks.x86_64-linux.statix` and `.deadnix` rc 0 at 05:34 (`lints.log`); the
+  pre-commit shell audits on the touched files: nullglob fail=0 (8 pre-existing warnings, none in
+  `boot-splash.nix`), serviceconfig-merge fail=0, shellcheck clean on `negative-test-lints.sh`;
+  `nix fmt -- --fail-on-change` on every touched file: 0 changed after one alejandra pass on the
+  module.
 - Gate built: `/nix/store/ppcral6pww6xi6wmjsry4k9vkrkmq0id-plymouth-capture-boot-guard` (first
   attempt failed: the builder wrote no `$out`; fixed with `touch "$out"`). Its shell loop was
   also run by hand against the package: the shipped units equal the module's lists.
@@ -63,7 +68,8 @@ first commit `d9a37067e`; every intermediate state of the file rode a heuristic 
   reserved …)` before the unpack, `Freeing initrd memory: 65452K`, the sysctl guard's skip lines
   reach kmsg at 7.4 to 8.5 s; `MemTotal 448064 kB`, `MemAvailable 62808 kB` at uptime 16.62 s.
 - VM `checks.x86_64-linux.kdump-capture-boot` (`nix build .#checks.x86_64-linux.kdump-capture-boot --no-link -L`),
-  final run 05:23 to 05:26 rc 0, 0 failed subtests (`vmtest4.log`):
+  final run 05:34 to 05:38 rc 0, 0 failed subtests (`vmtest5.log`; two earlier runs after the
+  node's journal override was dropped agree, `vmtest3.log`, `vmtest4.log`):
   - node `splash` (fixed + boot-splash, 384M reservation): main boot starts `Show Plymouth Boot
     Screen` at 1.4 s, quits at 9.5 s, reaches multi-user.target, `systemctl cat` shows the guard
     and the `-` line, `/var/lib/plymouth/boot-duration` is non-empty (plymouthd ran through to
@@ -71,7 +77,7 @@ first commit `d9a37067e`; every intermediate state of the file rode a heuristic 
     panic line, `capture-boot-dmesg.txt` with no `Initramfs unpacking failed`, no `Started …
     Plymouth` line, and the guard's trail `Forward Password Requests to Plymouth skipped, unmet
     condition check ConditionPathExists=!/proc/vmcore`; capture-boot `MemTotal 330804 kB,
-    MemAvailable 239828 kB` (node `fixed` at 256M: `202160 kB, 113396 kB`).
+    MemAvailable 241488 kB` (node `fixed` at 256M in the same run: `202572 kB, 108880 kB`).
   - The run before, with `splash` at the default 256M (`vmtest.log`, rc 1): `/var/crash` empty.
     A debug run with the capture kernel's console on serial (`dbg.log`) shows why:
     `Memory: 148388K/262164K available (… 106468K reserved …)`, `Freeing initrd memory: 35096K`,
