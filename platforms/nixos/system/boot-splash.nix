@@ -141,7 +141,7 @@ in
   ];
 
   boot.initrd.systemd = lib.mkMerge [
-    (lib.genAttrs initrdPlymouthUnits (name: { services.${name} = skipInCaptureBoot; }))
+    { services = lib.genAttrs initrdPlymouthUnits (_: skipInCaptureBoot); }
     {
       paths.systemd-ask-password-plymouth = skipInCaptureBoot;
 
