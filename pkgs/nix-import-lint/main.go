@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/larsartmann/systemnix/nix-import-lint/internal/config"
@@ -38,6 +39,27 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	opts, err := parse(args, stderr)
+	if err != nil {
+		return exitError
+	}
+	if opts.version {
+		return emit(stdout, "nix-import-lint "+finding.Version+"\n")
+	}
+	result, err := analyse(opts)
+	if err != nil {
+		return emit(stderr, "nix-import-lint: "+err.Error()+"\n")
+	}
+	switch {
+	case opts.explain != "":
+		return explain(stdout, result, opts.explain)
+	case opts.listIntentional:
+		return emit(stdout, register(result))
+	}
+	return report(stdout, stderr, result, opts.format)
+}
+
+func parse(args []string, stderr io.Writer) (options, error) {
 	var opts options
 	flags := flag.NewFlagSet("nix-import-lint", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -48,52 +70,29 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags.BoolVar(&opts.listIntentional, "list-intentional", false, "print the register of intentional orphans, then exit")
 	flags.BoolVar(&opts.version, "version", false, "print the version")
 	if err := flags.Parse(args); err != nil {
-		return exitError
-	}
-	if opts.version {
-		fmt.Fprintln(stdout, "nix-import-lint", finding.Version)
-		return exitClean
+		return opts, err
 	}
 	if opts.format != "text" && opts.format != "json" {
-		fmt.Fprintf(stderr, "nix-import-lint: unknown -format %q (text or json)\n", opts.format)
-		return exitError
+		return opts, fmt.Errorf("unknown -format %q (text or json)", opts.format)
 	}
-	result, code := analyse(opts, stderr)
-	if result == nil {
-		return code
-	}
-	switch {
-	case opts.explain != "":
-		return explain(stdout, stderr, result, opts.explain)
-	case opts.listIntentional:
-		return listIntentional(stdout, result)
-	}
-	return report(stdout, stderr, result, opts.format)
+	return opts, nil
 }
 
-func analyse(opts options, stderr io.Writer) (*lint.Result, int) {
+func analyse(opts options) (*lint.Result, error) {
 	root, cfgPath, err := locate(opts)
 	if err != nil {
-		fmt.Fprintf(stderr, "nix-import-lint: %v\n", err)
-		return nil, exitError
+		return nil, err
 	}
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "nix-import-lint: %v\n", err)
-		return nil, exitError
+		return nil, err
 	}
-	result, err := lint.Run(lint.Options{Root: root, Config: cfg, ConfigName: filepath.Base(cfgPath), Now: time.Now()})
-	if err != nil {
-		fmt.Fprintf(stderr, "nix-import-lint: %v\n", err)
-		return nil, exitError
-	}
-	return result, exitClean
+	return lint.Run(lint.Options{Root: root, Config: cfg, ConfigName: filepath.Base(cfgPath), Now: time.Now()})
 }
 
 // locate resolves the repository root and the configuration file.
 func locate(opts options) (root, cfgPath string, err error) {
-	root = opts.root
-	if root == "" {
+	if root = opts.root; root == "" {
 		if root, err = findRoot(); err != nil {
 			return "", "", err
 		}
@@ -121,21 +120,21 @@ func findRoot() (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("no %s found in the working directory or any ancestor: run from the repository, or pass -root", config.FileName)
+			return "", fmt.Errorf("no %s in the working directory or any ancestor: run from the repository, or pass -root", config.FileName)
 		}
 		dir = parent
 	}
 }
 
 func report(stdout, stderr io.Writer, result *lint.Result, format string) int {
+	var err error
 	if format == "json" {
-		if err := finding.WriteJSON(stdout, result.Report); err != nil {
-			fmt.Fprintf(stderr, "nix-import-lint: %v\n", err)
-			return exitError
-		}
-	} else if err := finding.WriteText(stdout, result.Report); err != nil {
-		fmt.Fprintf(stderr, "nix-import-lint: %v\n", err)
-		return exitError
+		err = finding.WriteJSON(stdout, result.Report)
+	} else {
+		err = finding.WriteText(stdout, result.Report)
+	}
+	if err != nil {
+		return emit(stderr, "nix-import-lint: "+err.Error()+"\n")
 	}
 	if result.Report.OK {
 		return exitClean
@@ -143,29 +142,34 @@ func report(stdout, stderr io.Writer, result *lint.Result, format string) int {
 	return exitFindings
 }
 
-func explain(stdout, stderr io.Writer, result *lint.Result, path string) int {
+func explain(stdout io.Writer, result *lint.Result, path string) int {
 	lines, err := result.Explain(filepath.ToSlash(path))
 	if err != nil {
-		fmt.Fprintf(stderr, "nix-import-lint: %v\n", err)
-		return exitError
+		return emit(stdout, "nix-import-lint: "+err.Error()+"\n")
 	}
-	for _, line := range lines {
-		fmt.Fprintln(stdout, line)
-	}
-	return exitClean
+	return emit(stdout, strings.Join(lines, "\n")+"\n")
 }
 
-func listIntentional(stdout io.Writer, result *lint.Result) int {
+func register(result *lint.Result) string {
 	if len(result.Report.Intentional) == 0 {
-		fmt.Fprintln(stdout, "no intentional orphans")
-		return exitClean
+		return "no intentional orphans\n"
 	}
+	var sb strings.Builder
 	for _, o := range result.Report.Intentional {
 		until := ""
 		if o.Until != "" {
 			until = "  until " + o.Until
 		}
-		fmt.Fprintf(stdout, "%s  since %s%s\n  reason: %s\n  lift: %s\n", o.Path, o.Since, until, o.Reason, o.Lift)
+		fmt.Fprintf(&sb, "%s  since %s%s\n  reason: %s\n  lift: %s\n", o.Path, o.Since, until, o.Reason, o.Lift)
+	}
+	return sb.String()
+}
+
+// emit writes text and turns a failed write into an error exit: a report
+// that never reached the reader must not look like a pass.
+func emit(w io.Writer, text string) int {
+	if _, err := io.WriteString(w, text); err != nil {
+		return exitError
 	}
 	return exitClean
 }

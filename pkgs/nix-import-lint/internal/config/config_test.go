@@ -50,8 +50,8 @@ func TestLoad_Rejects(t *testing.T) {
 		src  string
 		want string
 	}{
-		{"not json", `{ "entrypoints": [ },`, "not valid JSON"},
-		{"unknown shape", `{ "entrypoint": [] }`, ""},
+		{"not json", `{ "entrypoints": [ },`, "not a valid configuration"},
+		{"unknown shape", `{ "entrypoint": [] }`, `unknown field "entrypoint"`},
 		{"discovery without declaredIn", `{"discovery":[{"dir":"a"}]}`, `no "declaredIn"`},
 		{"discovery dir empty", `{"discovery":[{"declaredIn":"flake.nix"}]}`, `no "dir"`},
 		{"declaredIn not nix", `{"discovery":[{"dir":"a","declaredIn":"README.md"}]}`, "is not a .nix file"},

@@ -63,8 +63,12 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 	var cfg Config
-	if err := json.Unmarshal(stripComments(raw), &cfg); err != nil {
-		return Config{}, fmt.Errorf("%s: not valid JSON: %v", path, err)
+	decoder := json.NewDecoder(bytes.NewReader(stripComments(raw)))
+	// An unknown key is a typo that would configure nothing, so it is an
+	// error rather than a silent default.
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&cfg); err != nil {
+		return Config{}, fmt.Errorf("%s: not a valid configuration: %v", path, err)
 	}
 	if len(cfg.Entrypoints) == 0 {
 		cfg.Entrypoints = []string{"flake.nix"}
