@@ -31,6 +31,7 @@ type options struct {
 	format          string
 	explain         string
 	listIntentional bool
+	census          bool
 	version         bool
 }
 
@@ -55,6 +56,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return explain(stdout, result, opts.explain)
 	case opts.listIntentional:
 		return emit(stdout, register(result))
+	case opts.census:
+		return emit(stdout, census(result))
 	}
 	return report(stdout, stderr, result, opts.format)
 }
@@ -68,6 +71,7 @@ func parse(args []string, stderr io.Writer) (options, error) {
 	flags.StringVar(&opts.format, "format", "text", "output format: text or json")
 	flags.StringVar(&opts.explain, "explain", "", "print why PATH is used or unused, then exit")
 	flags.BoolVar(&opts.listIntentional, "list-intentional", false, "print the register of intentional orphans, then exit")
+	flags.BoolVar(&opts.census, "census", false, "print every .nix file with the source of each reference to it, then exit")
 	flags.BoolVar(&opts.version, "version", false, "print the version")
 	if err := flags.Parse(args); err != nil {
 		return opts, err
@@ -161,6 +165,18 @@ func register(result *lint.Result) string {
 			until = "  until " + o.Until
 		}
 		fmt.Fprintf(&sb, "%s  since %s%s\n  reason: %s\n  lift: %s\n", o.Path, o.Since, until, o.Reason, o.Lift)
+	}
+	return sb.String()
+}
+
+func census(result *lint.Result) string {
+	var sb strings.Builder
+	for _, row := range result.Census() {
+		state := "UNUSED"
+		if row.Used {
+			state = "used"
+		}
+		fmt.Fprintf(&sb, "%-6s %s  <-  %s\n", state, row.Path, strings.Join(row.Reasons, " | "))
 	}
 	return sb.String()
 }

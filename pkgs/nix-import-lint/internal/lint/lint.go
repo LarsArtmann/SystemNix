@@ -130,6 +130,30 @@ func (r *Result) Explain(path string) ([]string, error) {
 // Used reports whether an entrypoint reaches path.
 func (r *Result) Used(path string) bool { return r.a.used[path] }
 
+// CensusRow is one .nix file with every reason it is used.
+type CensusRow struct {
+	Path    string
+	Used    bool
+	Reasons []string
+}
+
+// Census lists every .nix file with the source and kind of each incoming
+// edge. It is how a reader audits the linter itself: a file that is used
+// only through a script mention, a dynamic import or a discovery rule is
+// a file the static reading knows little about.
+func (r *Result) Census() []CensusRow {
+	var rows []CensusRow
+	for _, f := range r.a.inv.Files {
+		row := CensusRow{Path: f.Path, Used: r.a.used[f.Path]}
+		for _, e := range r.a.graph.Importers(f.Path) {
+			row.Reasons = append(row.Reasons, source(e)+" ("+e.How+")")
+		}
+		slices.Sort(row.Reasons)
+		rows = append(rows, row)
+	}
+	return rows
+}
+
 func (a *analysis) report() finding.Report {
 	report := finding.Report{
 		Tool: "nix-import-lint", Version: finding.Version, OK: len(a.findings) == 0,
