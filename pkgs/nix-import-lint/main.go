@@ -7,6 +7,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -43,19 +44,22 @@ func main() {
 
 func run(args []string, stdout, stderr io.Writer) int {
 	opts, err := parse(args, stderr)
-	if err != nil {
-		return exitError
+	switch {
+	case errors.Is(err, flag.ErrHelp):
+		return exitClean
+	case err != nil:
+		return fail(stderr, "nix-import-lint: "+err.Error()+"\n")
 	}
 	if opts.version {
 		return emit(stdout, "nix-import-lint "+finding.Version+"\n")
 	}
 	result, err := analyse(opts)
 	if err != nil {
-		return emit(stderr, "nix-import-lint: "+err.Error()+"\n")
+		return fail(stderr, "nix-import-lint: "+err.Error()+"\n")
 	}
 	listing, err := listing(result, opts)
 	if err != nil {
-		return emit(stderr, "nix-import-lint: "+err.Error()+"\n")
+		return fail(stderr, "nix-import-lint: "+err.Error()+"\n")
 	}
 	if listing != "" {
 		return emit(stdout, listing)
@@ -161,7 +165,7 @@ func report(stdout, stderr io.Writer, result *lint.Result, format string) int {
 		err = finding.WriteText(stdout, result.Report)
 	}
 	if err != nil {
-		return emit(stderr, "nix-import-lint: "+err.Error()+"\n")
+		return fail(stderr, "nix-import-lint: "+err.Error()+"\n")
 	}
 	if result.Report.OK {
 		return exitClean
@@ -203,4 +207,11 @@ func emit(w io.Writer, text string) int {
 		return exitError
 	}
 	return exitClean
+}
+
+// fail writes an error message and exits with the no-verdict code whatever
+// the write does.
+func fail(w io.Writer, text string) int {
+	_, _ = io.WriteString(w, text)
+	return exitError
 }
