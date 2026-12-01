@@ -36,46 +36,34 @@ type Inventory struct {
 type entry struct{ value fs.FileInfo }
 
 // Load lists root. exclude names .nix paths to skip; scriptGlobs match the
-// non-Nix files whose text may reference .nix files.
+// non-Nix files whose text may reference .nix files. A pattern that does
+// not compile is an error before anything is listed.
 func Load(root string, exclude, scriptGlobs []string) (*Inventory, error) {
+	if err := compileAll(exclude); err != nil {
+		return nil, err
+	}
+	if err := compileAll(scriptGlobs); err != nil {
+		return nil, err
+	}
 	tracked, untracked, err := list(root)
 	if err != nil {
 		return nil, err
 	}
 	inv := &Inventory{Root: root, nix: map[string]bool{}, stat: map[string]entry{}}
 	for _, p := range tracked {
-		inv.nix[p] = true
-		if strings.HasSuffix(p, ".nix") {
-			skip, err := glob.MatchAny(exclude, p)
-			if err != nil {
-				return nil, err
-			}
-			if !skip {
-				inv.Files = append(inv.Files, File{Path: p})
-			}
+		if err := inv.add(p, false, exclude); err != nil {
+			return nil, err
 		}
 	}
 	for _, p := range untracked {
-		if strings.HasSuffix(p, ".nix") {
-			skip, err := glob.MatchAny(exclude, p)
-			if err != nil {
-				return nil, err
-			}
-			if !skip {
-				inv.Files = append(inv.Files, File{Path: p, Untracked: true})
-				inv.nix[p] = true
-			}
+		if err := inv.add(p, true, exclude); err != nil {
+			return nil, err
 		}
 	}
-	for p := range union(tracked, untracked) {
-		if ok, err := glob.MatchAny(scriptGlobs, p); err != nil {
-			return nil, err
-		} else if ok {
-			inv.Scripts = append(inv.Scripts, p)
-		}
+	if err := inv.collectScripts(tracked, untracked, scriptGlobs); err != nil {
+		return nil, err
 	}
 	slices.SortFunc(inv.Files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
-	slices.Sort(inv.Scripts)
 	return inv, nil
 }
 
@@ -105,6 +93,53 @@ func (inv *Inventory) Read(rel string) ([]byte, error) {
 	return os.ReadFile(filepath.Join(inv.Root, filepath.FromSlash(rel)))
 }
 
+// add records a .nix path the exclusions do not match.
+func (inv *Inventory) add(p string, untracked bool, exclude []string) error {
+	if !strings.HasSuffix(p, ".nix") {
+		return nil
+	}
+	skip, err := glob.MatchAny(exclude, p)
+	if err != nil || skip {
+		return err
+	}
+	inv.Files = append(inv.Files, File{Path: p, Untracked: untracked})
+	inv.nix[p] = true
+	return nil
+}
+
+func (inv *Inventory) collectScripts(tracked, untracked []string, scriptGlobs []string) error {
+	seen := map[string]bool{}
+	for _, group := range [][]string{tracked, untracked} {
+		for _, p := range group {
+			seen[p] = true
+		}
+	}
+	paths := make([]string, 0, len(seen))
+	for p := range seen {
+		paths = append(paths, p)
+	}
+	slices.Sort(paths)
+	for _, p := range paths {
+		ok, err := glob.MatchAny(scriptGlobs, p)
+		if err != nil {
+			return err
+		}
+		if ok {
+			inv.Scripts = append(inv.Scripts, p)
+		}
+	}
+	return nil
+}
+
+func compileAll(patterns []string) error {
+	for _, p := range patterns {
+		if _, err := glob.Compile(p); err != nil {
+			return fmt.Errorf("bad pattern %q: %w", p, err)
+		}
+	}
+	return nil
+}
+
 // list returns tracked and untracked-not-ignored paths, slash-separated.
 func list(root string) (tracked, untracked []string, err error) {
 	if _, err := os.Stat(filepath.Join(root, ".git")); err != nil {
@@ -112,7 +147,7 @@ func list(root string) (tracked, untracked []string, err error) {
 		return paths, nil, err
 	}
 	if tracked, err = gitFiles(root, "ls-files", "-z", "--cached"); err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("root %s is a git checkout, but its tracked files could not be listed: %w", root, err)
 	}
 	untracked, err = gitFiles(root, "ls-files", "-z", "--others", "--exclude-standard")
 	if err != nil {
@@ -138,14 +173,16 @@ func gitFiles(root string, args ...string) ([]string, error) {
 // gitOutput runs git in root and returns what it printed.
 func gitOutput(root string, args ...string) ([]byte, error) {
 	cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
-	var out bytes.Buffer
+	var out, stderr bytes.Buffer
 	cmd.Stdout = &out
+	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("git %s failed in %s: %w: %s", strings.Join(args, " "), root, err, strings.TrimSpace(stderr.String()))
 	}
 	return out.Bytes(), nil
 }
 
+// walk lists every file below root, skipping any directory named .git.
 func walk(root string) ([]string, error) {
 	var paths []string
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -166,15 +203,4 @@ func walk(root string) ([]string, error) {
 		return nil
 	})
 	return paths, err
-}
-
-func union(a, b []string) map[string]bool {
-	out := make(map[string]bool, len(a)+len(b))
-	for _, p := range a {
-		out[p] = true
-	}
-	for _, p := range b {
-		out[p] = true
-	}
-	return out
 }

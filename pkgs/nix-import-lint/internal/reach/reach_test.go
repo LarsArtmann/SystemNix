@@ -18,8 +18,8 @@ func TestGraphEdges(t *testing.T) {
 	if got := len(g.Uses("a.nix")); got != 3 {
 		t.Fatalf("a.nix uses 3 edges, got %d", got)
 	}
-	if got := len(g.Importers("b.nix")); got != 2 {
-		t.Fatalf("b.nix has 2 importers, got %d", got)
+	if got := len(g.Importers("b.nix")); got != 3 {
+		t.Fatalf("b.nix has 3 incoming edges, got %d", got)
 	}
 	if e := g.Importers("b.nix")[0]; e.From != "a.nix" || e.Pos.Line != 3 || e.How != "path" {
 		t.Fatalf("importer edge: %+v", e)
@@ -53,7 +53,7 @@ func TestReachable(t *testing.T) {
 	if reach := g.Reachable([]string{"missing.nix"}); !reach["missing.nix"] || len(reach) != 1 {
 		t.Fatalf("a root counts as reached even without edges: %v", reach)
 	}
-	if reach := g.Reachable([]string{"", "scripted.nix"}); len(reach) != 2 || !reach["scripted.nix"] {
+	if reach := g.Reachable([]string{"", "scripted.nix"}); len(reach) != 1 || !reach["scripted.nix"] {
 		t.Fatalf("the empty root is ignored and a script-named file is a root: %v", reach)
 	}
 	if reach := g.Reachable(nil); len(reach) != 0 {

@@ -47,7 +47,7 @@ b.nix  [NIL001 orphan-file]
   nothing imports this file
   fix: import it, or declare it intentional:
        # reason: x
-nix-import-lint FAIL: 2 finding(s) in 2 .nix files (1 used, 0 intentional orphans, 0 orphans)
+nix-import-lint FAIL: 2 finding(s) in 2 .nix files (1 used, 0 intentional orphans, 1 orphans)
 `
 	if sb.String() != want {
 		t.Fatalf("text report:\n got %q\nwant %q", sb.String(), want)
@@ -110,8 +110,9 @@ func TestWriteJSON(t *testing.T) {
 	t.Parallel()
 	report := Report{
 		Tool: "nix-import-lint", Version: Version, Scope: ScopeTree, OK: false,
-		Summary:  Summary{Files: 2, Used: 1, Orphans: 1},
-		Findings: []Finding{{Rule: UntrackedFile, Path: "u.nix", Message: "untracked", Fix: "git add", InDiff: true}},
+		Summary:     Summary{Files: 2, Used: 1, Orphans: 1},
+		Findings:    []Finding{{Rule: UntrackedFile, Path: "u.nix", Message: "untracked", Fix: "git add", InDiff: true}},
+		Intentional: []IntentionalOrphan{},
 	}
 	var sb strings.Builder
 	if err := WriteJSON(&sb, report); err != nil {

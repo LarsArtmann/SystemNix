@@ -69,26 +69,34 @@ func Staged(root string) (*Commit, error) {
 func parseStatus(out []byte) (*Commit, error) {
 	commit := &Commit{Changes: map[string]Change{}}
 	fields := bytes.Split(out, []byte{0})
-	for i := 0; i+1 < len(fields); {
+	if len(fields) > 0 && len(fields[len(fields)-1]) == 0 {
+		fields = fields[:len(fields)-1]
+	}
+	for i := 0; i < len(fields); {
 		status := fields[i]
 		i++
 		if len(status) == 0 {
-			continue
+			return nil, fmt.Errorf("git printed an empty change status: %q", out)
+		}
+		if i >= len(fields) {
+			return nil, fmt.Errorf("git printed a change without a path: %q", out)
 		}
 		letter := status[0]
 		p := string(fields[i])
 		i++
-		if letter == 'R' || letter == 'C' {
-			if i >= len(fields) {
-				return nil, fmt.Errorf("git printed a truncated rename: %q", out)
-			}
-			commit.Removed = append(commit.Removed, p)
-			p = string(fields[i])
-			i++
-		}
 		change, err := changeOf(letter)
 		if err != nil {
 			return nil, err
+		}
+		if change == Renamed || change == Copied {
+			if i >= len(fields) {
+				return nil, fmt.Errorf("git printed a truncated rename: %q", out)
+			}
+			if change == Renamed {
+				commit.Removed = append(commit.Removed, p)
+			}
+			p = string(fields[i])
+			i++
 		}
 		if change == Deleted {
 			commit.Removed = append(commit.Removed, p)

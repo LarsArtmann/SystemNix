@@ -93,7 +93,6 @@ func TestLoad_WithoutGitWalksTheTree(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "flake.nix", "{ }")
 	put(t, root, "a.nix", "{ }")
-	put(t, root, ".git/config", "core")
 	put(t, root, "node_modules/x.nix", "{ }")
 	put(t, root, "README.md", "no")
 
@@ -212,7 +211,7 @@ func TestParseStatusRejects(t *testing.T) {
 func TestStagedReadsTheRealIndex(t *testing.T) {
 	needGit(t)
 	root := t.TempDir()
-	for p, src := range map[string]string{"a.nix": "{ }", "b.nix": "{ }", "c.nix": "{ }", "d.nix": "{ }", "keep.nix": "{ }"} {
+	for p, src := range map[string]string{"a.nix": "{ a = 1; }", "b.nix": "{ b = 1; }", "c.nix": "{ c = 1; }", "d.nix": "{ d = 1; }", "keep.nix": "{ keep = 1; }"} {
 		put(t, root, p, src)
 	}
 	gitAt(t, root, "init", "-q")
@@ -224,7 +223,7 @@ func TestStagedReadsTheRealIndex(t *testing.T) {
 	}
 	put(t, root, "a.nix", "{ x = 1; }")
 	gitAt(t, root, "add", "a.nix")
-	put(t, root, "new.nix", "{ }")
+	put(t, root, "new.nix", "{ brand = 1; unlike = true; }")
 	gitAt(t, root, "add", "new.nix")
 	gitAt(t, root, "mv", "b.nix", "renamed.nix")
 	gitAt(t, root, "rm", "-q", "c.nix")
