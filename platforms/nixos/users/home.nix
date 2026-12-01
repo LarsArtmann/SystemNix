@@ -79,6 +79,30 @@ let
     ) buildcacheSymlinkPaths
   );
 
+  # 2026-12-01: an HM out-of-store symlink and a fileSystems mount point must
+  # never share a path, and no mount may sit below such a symlink. The live
+  # shape: generations 1034-1036 carried automounts AT
+  # /home/lars/.cache/{go-build,go-mod,golangci-lint} while this file
+  # symlinked the same paths into /mnt/buildcache. systemd refuses an
+  # automount on a symlinked path ("not canonical"), and because those units
+  # were Requires=local-fs.target every boot ended in the emergency shell
+  # (nine boots, 2026-11-30 .. 2026-12-01). Eval-asserted below.
+  buildcacheSymlinkAbsPaths = map (path: "${config.home.homeDirectory}/${path}") buildcacheSymlinkPaths;
+  buildcacheSymlinkMountCollisions = lib.concatMap (
+    mountPoint:
+    map (
+      symlinkPath:
+      "fileSystems.${mountPoint} shares its path with (or sits below) the home.nix buildcache symlink "
+      + "${symlinkPath}: systemd refuses an automount on a symlinked path and a mount there "
+      + "lands on the symlink target inside the cache autofs (the 2026-11-30 emergency-boot class, "
+      + "nine boots). Move the mount or the symlink; the two cannot coexist."
+    ) (
+      builtins.filter (
+        symlinkPath: mountPoint == symlinkPath || lib.hasPrefix "${symlinkPath}/" mountPoint
+      ) buildcacheSymlinkAbsPaths
+    )
+  ) (lib.attrNames (osConfig.fileSystems or { }));
+
   # Niri session manager app lists + invariant checker — single source of
   # truth lives in ./niri-session-manager-apps.nix (also consumed by the
   # pure-eval CI guard test tests/test-niri-session-config.nix). The TOML
@@ -635,13 +659,27 @@ in
     # the reaps (any reappearing real dir would abort checkLinkTargets and
     # fail home-manager-lars → exit-4 activation class; found 2026-10-07).
     activation.migrate-buildcache-fallback-caches = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
-      if ${pkgs.util-linux}/bin/mountpoint -q /mnt/buildcache; then
+      # Real-filesystem gate (2026-12-01). An armed automount point IS a
+      # mount point (autofs): `mountpoint -q` answered yes for an absent
+      # cache SSD, and the first mkdir then died on the autofs trigger
+      # ("No such device"; home-manager-lars.service failed at the 03:46 boot
+      # of 2026-12-01). Read the fstype of the top-most mount from
+      # /proc/self/mountinfo: a text read never walks into an autofs trigger.
+      fs_type_at() {
+        awk -v t="$1" '$5 == t { f = ""; for (i = 6; i < NF; i++) if ($i == "-") { f = $(i + 1); break } } END { print f }' /proc/self/mountinfo
+      }
+      mounted_real() {
+        local t
+        t=$(fs_type_at "$1")
+        [ -n "$t" ] && [ "$t" != "autofs" ]
+      }
+      if mounted_real /mnt/buildcache; then
         mkdir -p /mnt/buildcache/pnpm-cache /mnt/buildcache/pnpm-state
       fi
-      if ${pkgs.util-linux}/bin/mountpoint -q /mnt/rust-cache; then
+      if mounted_real /mnt/rust-cache; then
         mkdir -p /mnt/rust-cache/cargo/registry
       fi
-      if ${pkgs.util-linux}/bin/mountpoint -q /mnt/buildcache || ${pkgs.util-linux}/bin/mountpoint -q /mnt/rust-cache; then
+      if mounted_real /mnt/buildcache || mounted_real /mnt/rust-cache; then
         # chmod before rm (2026-10-28 boot review): go writes its toolchain
         # trees under ~/.cache/gomod with read-only dirs (0555) — `go` sets
         # them itself — and rm -rf as the OWNER cannot unlink inside a 0555
@@ -1266,6 +1304,7 @@ in
           + "scripts/lib/buildcache-reap-names.sh — add it to the matching "
           + "reap list or the dead-mount real-dir reap cannot converge it"
         ) buildcacheReapMissing
+        ++ buildcacheSymlinkMountCollisions
       );
 
   # Qt settings for consistency with GTK.

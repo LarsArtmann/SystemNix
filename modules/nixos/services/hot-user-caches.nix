@@ -30,6 +30,13 @@
 # The mount shadows any pre-existing directory content at the mount point
 # (the ClickHouse shadow-dir class): move old cache content aside BEFORE the
 # first activation — it is regenerable cache, not state.
+# `nofail` arrives through mkFilesystem's default (bootCritical = false): the
+# generated .automount unit is then only WANTED by local-fs.target, so a
+# refusing automount (a symlink at the mount point, a missing subvol) costs
+# the cache, never the boot. Without it the unit is REQUIRED and one failure
+# is emergency mode with no Desktop (evo-x2, nine boots 2026-11-30/12-01:
+# HM symlinks sat at the retired go-cache mount points). Pinned by
+# mount-boot-safety-audit and the hot-user-caches VM test.
 # Caches must never join a btrbk leg (snapshot churn); the users/ tree has
 # no legs — keep it that way when adding entries.
 #

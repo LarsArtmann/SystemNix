@@ -804,6 +804,18 @@ eval_case mountnofail boot-critical-misuse fail 'mount-boot-safety-audit' \
 eval_case mountnofail comment-control pass '' \
   'append:platforms/nixos/system/snapshots.nix:# negative-test immunity control'
 
+# ── home.nix: mount point vs HM buildcache symlink (2026-12-01) ──
+# The other half of the nine emergency-mode boots: home.nix symlinks
+# ~/.cache/{go-build,go-mod,golangci-lint} into /mnt/buildcache, and a
+# fileSystems entry at (or below) one of those paths cannot coexist with it
+# (systemd refuses an automount on a symlinked path; the deployed
+# generations 1034-1036 still carried the retired go-cache mounts). The
+# mutation re-adds the 2026-11-05 go-build entry to hot-user-caches: the
+# toplevel eval must throw the collision. (The module's own disko cross-guard
+# fires beside it, which is fine: this leg greps for the collision marker.)
+eval_case hmsymlinkmount go-build-mount-readded fail 'shares its path with \(or sits below\) the home.nix buildcache symlink' \
+  'sed:modules/nixos/services/hot-user-caches.nix:s|^\(            # ~/tmp (2026-10-26): agent scratch.*\)$|            go-build = {\n              subvol = "users/${primaryUser}/cache/go-build";\n              mountPoint = "/home/${primaryUser}/.cache/go-build";\n            };\n\1|'
+
 # ── vhost⇒registry blind-spot audit (2026-10-25 §f.3) ──
 # A hand-rolled caddy vHost with no services.integration entry is
 # invisible to every registry fan-out (tile/gatus/OIDC) — the class that
