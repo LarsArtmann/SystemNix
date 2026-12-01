@@ -100,6 +100,13 @@ _: {
       };
 
       config = lib.mkIf config.services.immich.enable {
+        assertions = [
+          {
+            assertion = lib.hasInfix "OnBootSec=10min" config.systemd.units."immich-db-backup.timer".text;
+            message = "immich-db-backup.timer: OnBootSec must stay 10min - without it the Persistent catch-up fires at timers.target before the DAS enumerates, and a run lost behind the pool mount's device timeout is never replayed (2026-12-01: 29 h stale dump)";
+          }
+        ];
+
         services = {
           immich = {
             port = ports.immich;
@@ -346,6 +353,7 @@ _: {
               OnCalendar = "*-*-* 01:00:00";
               Persistent = true;
               RandomizedDelaySec = "10m";
+              OnBootSec = "10min";
             };
           };
           timers.immich-api-key-provision = lib.mkIf (cfg.apiKeys != { }) {

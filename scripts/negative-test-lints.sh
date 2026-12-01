@@ -1304,5 +1304,10 @@ eval_case minifluxbootsettle onbootsec-dropped fail 'miniflux-backup.timer: OnBo
 eval_case minifluxbootsettle comment-control pass - \
   'append:modules/nixos/services/miniflux.nix:# minifluxbootsettle control'
 
+eval_case immichbootsettle onbootsec-dropped fail 'immich-db-backup.timer: OnBootSec must stay 10min' \
+  'sed:modules/nixos/services/immich.nix:s|^              OnBootSec = "10min";$||'
+eval_case immichbootsettle comment-control pass - \
+  'append:modules/nixos/services/immich.nix:# immichbootsettle control'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
