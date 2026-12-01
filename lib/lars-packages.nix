@@ -225,7 +225,7 @@ lib.filterAttrs (_: v: v != null) {
   # deploy attempt (drv cqrs-lint-35856a7…-go-modules, hash mismatch).
   cqrs-lint =
     flakePkgShim inputs.go-cqrs-lite "cqrs-lint"
-      "sha256-Wb4haJX30rrZ8p+gI8IVO9M9zIjOJenDDiZqaxU6Q2g=";
+      "sha256-b7Ye635bEa4C9m3GZhpeLRX5Byuiaw4Q4jUhhDj6E8o=";
   # docs-gates — the docs-health battery gates (freshness / annotate /
   # routing / cadence / strike) as one stdlib-only multi-call binary;
   # packages.default = the binary + the five legacy-name wrappers

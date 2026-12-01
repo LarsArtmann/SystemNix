@@ -114,7 +114,7 @@ func (a *analysis) wireDiscovery() {
 		for _, f := range files {
 			a.graph.Add(rule.DeclaredIn, f, nixlex.Pos{}, "discovery rule for "+rule.Dir)
 		}
-		a.discovered += len(files)
+		a.stats.Discovered += len(files)
 	}
 }
 

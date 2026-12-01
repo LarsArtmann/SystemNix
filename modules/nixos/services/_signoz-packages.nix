@@ -66,7 +66,7 @@ let
       # RE-STALE 2026-11-27 lock wave to b1f271a: spec rYGPHPNb, got VA/pHhxy
       # — the frontend lockfile gained @signozhq/ui 0.4.1-rc.2
       # (ERR_PNPM_NO_OFFLINE_TARBALL), first-hand empty-hash probe.
-      hash = "sha256-VA/pHhxyxFvCbPKjyV5Exe02iNkSeYGsMx5mNcX2OHA=";
+      hash = "sha256-zGcqSi8ZoAQAOmylj0OJNfMeGpVBWZc+XyuubWLVGg0=";
     };
 
     nativeBuildInputs = [

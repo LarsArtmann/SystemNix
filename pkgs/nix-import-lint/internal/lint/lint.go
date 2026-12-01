@@ -71,7 +71,6 @@ type analysis struct {
 	findings       []finding.Finding
 	intentional    []finding.IntentionalOrphan
 	stats          finding.Summary
-	discovered     int
 	scope          string
 }
 

@@ -208,14 +208,14 @@ func TestOrphansAndTheirEvidence(t *testing.T) {
 func TestOrphanCarriesTheConfiguredHint(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, false, map[string]string{
-		"flake.nix":      `{ }`,
-		"tests/test.nix": `{ }`,
-		"pkgs/tool.nix":  `{ }`,
+		"flake.nix":        `{ }`,
+		"tests/test-x.nix": `{ }`,
+		"pkgs/tool.nix":    `{ }`,
 	})
 	res := f.check(false, func(c *config.Config) {
 		c.FixHints = []config.FixHint{{Glob: "tests/test-*.nix", Hint: "register it in tests/default.nix"}}
 	})
-	if got := byPath(res, "tests/test.nix").Fix; !strings.HasPrefix(got, "register it in tests/default.nix, or declare it intentional:\n") {
+	if got := byPath(res, "tests/test-x.nix").Fix; !strings.HasPrefix(got, "register it in tests/default.nix, or declare it intentional:\n") {
 		t.Fatalf("tests/test.nix fix: %q", got)
 	}
 	if got := byPath(res, "pkgs/tool.nix").Fix; !strings.HasPrefix(got, "import it from the file that needs it, delete it, or declare it intentional:\n") {
@@ -256,7 +256,7 @@ func TestDeclarationOnAUsedFileIsStale(t *testing.T) {
 	})
 	res := f.check(false)
 	f.wantRules(res, "NIL002 shorty.nix", "NIL002 x.nix")
-	x := f.finding(res, "NIL002")
+	x := byPath(res, "x.nix")
 	if x.Line != 1 || !strings.Contains(x.Message, "something uses it") || x.Fix != "delete the declaration" {
 		t.Fatalf("stale declaration finding: %+v", x)
 	}
@@ -790,7 +790,7 @@ func TestStagedScope(t *testing.T) {
 		f.write("a.nix", "{ x = 1; }")
 		f.git("add", "a.nix")
 		res := f.check(true)
-		f.wantRules(res, "NIL001 n.nix", "NIL001 o.nix")
+		f.wantRules(res, "NIL001 n.nix", "NIL006 n.nix", "NIL001 o.nix")
 		if !res.Report.OK || res.Report.Scope != finding.ScopeStaged {
 			t.Fatalf("the commit touches a used file only, so it passes: %+v", res.Report)
 		}
@@ -814,7 +814,11 @@ func TestStagedScope(t *testing.T) {
 	t.Run("a removal widens the judgment", func(t *testing.T) {
 		f := newFixture(t, true, base)
 		f.git("rm", "-q", "z.nix")
-		f.wantRules(f.check(true), "NIL005 flake.nix")
+		res := f.check(true)
+		f.wantRules(res, "NIL005 flake.nix", "NIL001 o.nix")
+		if res.Report.OK || !res.Report.Findings[0].InDiff || !res.Report.Findings[1].InDiff {
+			t.Fatalf("a removal makes the commit answer for every finding, the older orphan included: %+v", res.Report.Findings)
+		}
 	})
 	t.Run("an untracked file referenced by a staged file blocks", func(t *testing.T) {
 		f := newFixture(t, true, map[string]string{"flake.nix": `{ }`})
