@@ -64,6 +64,9 @@ in
         # daily btrbk snapshots + CoW journaling consistency).
         "commit=300"
       ];
+      # The root filesystem: a failed mount here IS an unbootable system,
+      # so it stays Required by local-fs.target (no `nofail`).
+      bootCritical = true;
     };
     # /nix on the Samsung 970 EVO Plus 1TB (by-id
     # nvme-Samsung_SSD_970_EVO_Plus_1TB_S4EWNX0RA01856V — nvme1n1 on the 2026-09-05
@@ -86,6 +89,7 @@ in
         "space_cache=v2"
       ];
       neededForBoot = true;
+      bootCritical = true;
     };
     "/data" = mkFilesystem {
       device = "/dev/disk/by-uuid/046ea663-da55-48b7-b516-0dcdb87ba710";
@@ -128,6 +132,7 @@ in
         "fmask=0077"
         "dmask=0077"
       ];
+      bootCritical = true;
     };
     # Mirrored BTRFS pool (data+metadata raid1) on the two recovered Toshiba
     # MG08ACA16TE 16TB HDDs (USB DAS, created 2026-08-16 from the dead

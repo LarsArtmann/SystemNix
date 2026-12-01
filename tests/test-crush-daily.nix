@@ -117,6 +117,10 @@ in
           assertion = config.services.integration.crush-daily.backup.maxAgeHours == 25;
           message = "a daily timer needs a >24h freshness ceiling or it alerts every day";
         }
+        {
+          assertion = config.systemd.timers.crush-daily-backup.timerConfig.OnBootSec or null == "10min";
+          message = "the pool-resident backup timer needs a boot-settled trigger: the Persistent catch-up fires at timers.target, before the DAS enumerates, fails with 'dependency' and is never replayed";
+        }
       ];
     };
 
@@ -146,6 +150,11 @@ in
     assert "Persistent=true" in timer, (
       "a non-persistent daily timer never catches up after a boot that "
       "happens after the scheduled time"
+    )
+    assert "OnBootSec=10min" in timer, (
+      "the Persistent catch-up fires before the DAS enumerates and a run lost "
+      "to the mount's device timeout is never replayed: the pool-resident "
+      "timer needs a boot-settled second trigger"
     )
 
     # ---- 3. schedule mode serves the health endpoint ----

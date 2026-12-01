@@ -3,6 +3,11 @@ fsArgs@{
   device,
   fsType,
   options ? [ ],
+  # true only for mounts the system cannot boot without (/, /nix, /boot).
+  # Every other mount gets `nofail` added: without it systemd-fstab-generator
+  # wires the mount (or its automount) as Requires=local-fs.target, so one
+  # failing cache mount drops the whole Desktop into emergency mode.
+  bootCritical ? false,
   ...
 }:
 let
@@ -100,10 +105,19 @@ if violations != [ ] then
     mkFilesystem: invalid mount options for ${fsType} on ${device}:
       ${violationMsg}''
 else
-  # Pass through any extra fileSystems attrs the caller set (neededForBoot,
-  # depends, format, …) — the `…` pattern would otherwise SILENTLY DROP them
-  # (a future `mkFilesystem { neededForBoot = true; … }` must not be ignored).
-  fsArgs
+  removeAttrs fsArgs [
+    "bootCritical"
+    "device"
+    "fsType"
+    "options"
+  ]
   // {
-    inherit device fsType options;
+    inherit device fsType;
+    # Pass through any extra fileSystems attrs the caller set (neededForBoot,
+    # depends, format, ...) — the `…` pattern would otherwise SILENTLY DROP them
+    # (a future `mkFilesystem { neededForBoot = true; … }` must not be ignored).
+    # `nofail` is boot-optional by default (2026-12-01: nine emergency-mode
+    # boots, the HM-symlink-at-an-automount-path class on evo-x2); only a
+    # bootCritical mount may stay without it.
+    options = if bootCritical || builtins.elem "nofail" options then options else options ++ [ "nofail" ];
   }

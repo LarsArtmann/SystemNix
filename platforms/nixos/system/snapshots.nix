@@ -47,6 +47,13 @@ let
         "noauto"
         "x-systemd.automount"
         "x-systemd.idle-timeout=10min"
+        # nofail: without it the generated .automount unit is
+        # Requires=local-fs.target, so one failing automount (a symlink at
+        # the mount point, a missing subvol) drops the Desktop into
+        # emergency mode. With it the unit is only Wanted (2026-12-01:
+        # nine emergency-mode boots, the HM-symlink-at-an-automount-path
+        # class; asserted by mount-boot-safety-audit).
+        "nofail"
       ];
     };
   }) cacheSubvolumes;
@@ -654,6 +661,8 @@ in
         "noauto"
         "x-systemd.automount"
         "x-systemd.idle-timeout=10min"
+        # nofail: boot-optional like cacheFileSystems above.
+        "nofail"
       ];
     };
   }

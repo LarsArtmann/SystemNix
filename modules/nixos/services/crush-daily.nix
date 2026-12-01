@@ -81,6 +81,10 @@ _: {
           unitConfig.RequiresMountsFor = [ "/mnt/pool" ];
         };
 
+        systemd.timers.crush-daily-backup = lib.mkIf (cfg.backup.enable && poolBackup) {
+          timerConfig.OnBootSec = "10min";
+        };
+
         systemd.services.crush-daily = {
           inherit onFailure;
           path = [ pkgs.crush ];
