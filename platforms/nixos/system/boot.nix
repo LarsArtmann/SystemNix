@@ -115,7 +115,9 @@ in
 
     # Verbose boot — surface activation errors on console instead of silent
     # hang. (boot.initrd.verbose removed 2026-11-06: nixpkgs dropped Scripted
-    # stage 1, the option is a loadErrorAssertion now.)
+    # stage 1, the option is a loadErrorAssertion now.) Since 2026-12-01 the
+    # Plymouth splash (boot-splash.nix) covers tty1 until plymouth-quit: the
+    # log is one keypress away, Esc (plymouth's details view) or Ctrl+Alt+F2.
     consoleLogLevel = 7;
 
     # ── kdump crash capture (2026-08-22 freeze forensics) ────────────────

@@ -2114,6 +2114,12 @@
                 echo "FAIL: pre-reboot-check §11 no longer feeds live unit state to the trigger verdict"
                 exit 1
               fi
+              # §14 (2026-12-01): the mount-point verdict table above is only
+              # worth something while the fstab loop feeds it live mount points.
+              if ! grep -q 'fstab_mount_verdict "$MOUNTPOINT"' ${root}/scripts/pre-reboot-check.sh; then
+                echo "FAIL: pre-reboot-check §14 no longer feeds fstab mount points to the mount-point verdict"
+                exit 1
+              fi
               touch $out
             '';
 

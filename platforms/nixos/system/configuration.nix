@@ -47,6 +47,7 @@ in
     # ESSENTIAL MODULES FOR FUNCTIONAL DESKTOP
     ./boot.nix
     ./boot-mirror.nix # Samsung 2nd boot disk: /boot-mirror ESP mirror + boot-mirror-sync
+    ./boot-splash.nix # Plymouth boot splash + rescue/emergency console hand-over, kept out of the kdump capture boot
     # Re-armed 2026-09-29 ~23:40: migrate-journal-hot.sh prepare completed
     # (subvol created, exact-copy verify passed). Run finalize after the deploy
     # carrying this import mounts /var/log/journal.

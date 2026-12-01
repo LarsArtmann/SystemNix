@@ -11,7 +11,9 @@
 # zombie mounts -> quiet-window advisories (incl. the exit-4 predictor: failed
 # units whose unit FILES changed) -> GC anchoring of boot entries (§10) ->
 # boot mirror (§11: tree parity AND an armed path trigger) -> crash-capture
-# contract of the generation the reboot boots (§12).
+# contract of the generation the reboot boots (§12) -> mount points of that
+# generation carry no symlink and are boot-optional outside the boot chain
+# (§14, the 2026-11-30 nine-emergency-boots class).
 #
 # Run: nix run .#pre-reboot-check   (self-elevates to root; /boot is root-only)
 # Exit: 0 = safe to reboot (warnings allowed), 1 = REBOOT BLOCKED (fix first).
@@ -975,42 +977,42 @@ echo ""
 echo "14. Mount points of the generation the reboot boots"
 REBOOT_FSTAB=""
 if [ -n "${KDUMP_TOPLEVEL:-}" ] && [ -f "$KDUMP_TOPLEVEL/etc/fstab" ]; then
-REBOOT_FSTAB="$KDUMP_TOPLEVEL/etc/fstab"
+  REBOOT_FSTAB="$KDUMP_TOPLEVEL/etc/fstab"
 elif [ -n "${PROFILE_TARGET:-}" ] && [ -f "$PROFILE_TARGET/etc/fstab" ]; then
-REBOOT_FSTAB="$PROFILE_TARGET/etc/fstab"
+  REBOOT_FSTAB="$PROFILE_TARGET/etc/fstab"
 elif [ -f /etc/fstab ]; then
-REBOOT_FSTAB=/etc/fstab
+  REBOOT_FSTAB=/etc/fstab
 fi
 if [ -z "$REBOOT_FSTAB" ]; then
-warn "no fstab of the next generation readable — mount points not audited"
+  warn "no fstab of the next generation readable — mount points not audited"
 else
-echo "  reading: $REBOOT_FSTAB"
-REQUIRED_MOUNTS=""
-while read -r SPEC MOUNTPOINT FSTYPE OPTS _; do
-  [ -n "${MOUNTPOINT:-}" ] || continue
-  case "$SPEC" in
-    \#*) continue ;;
-  esac
-  MOUNT_VERDICT="$(fstab_mount_verdict "$MOUNTPOINT" "${OPTS:-}")"
-  if [ "$MOUNT_VERDICT" = "required" ]; then
-    REQUIRED_MOUNTS="$REQUIRED_MOUNTS $MOUNTPOINT"
-  fi
-  if [ -L "$MOUNTPOINT" ]; then
-    case "$MOUNT_VERDICT" in
-      required)
-        fail "symlink at REQUIRED mount point $MOUNTPOINT — systemd refuses to mount there at boot, local-fs.target fails and the boot ends in emergency mode with no Desktop (2026-11-30/12-01: nine boots). Remove the symlink, or deploy a generation whose fstab no longer declares the mount, before rebooting"
-        ;;
-      *)
-        warn "symlink at boot-optional mount point $MOUNTPOINT — the mount is lost at boot, the boot itself is not"
-        ;;
+  echo "  reading: $REBOOT_FSTAB"
+  REQUIRED_MOUNTS=""
+  while read -r SPEC MOUNTPOINT FSTYPE OPTS _; do
+    [ -n "${MOUNTPOINT:-}" ] || continue
+    case "$SPEC" in
+      \#*) continue ;;
     esac
+    MOUNT_VERDICT="$(fstab_mount_verdict "$MOUNTPOINT" "${OPTS:-}")"
+    if [ "$MOUNT_VERDICT" = "required" ]; then
+      REQUIRED_MOUNTS="$REQUIRED_MOUNTS $MOUNTPOINT"
+    fi
+    if [ -L "$MOUNTPOINT" ]; then
+      case "$MOUNT_VERDICT" in
+        required)
+          fail "symlink at REQUIRED mount point $MOUNTPOINT — systemd refuses to mount there at boot, local-fs.target fails and the boot ends in emergency mode with no Desktop (2026-11-30/12-01: nine boots). Remove the symlink, or deploy a generation whose fstab no longer declares the mount, before rebooting"
+          ;;
+        *)
+          warn "symlink at boot-optional mount point $MOUNTPOINT — the mount is lost at boot, the boot itself is not"
+          ;;
+      esac
+    fi
+  done < <(awk '$0 !~ /^[[:space:]]*#/ && NF >= 4 { print $1, $2, $3, $4 }' "$REBOOT_FSTAB" 2>/dev/null || true)
+  if [ -n "$REQUIRED_MOUNTS" ]; then
+    warn "REQUIRED mount(s) in the next generation (one failed mount = emergency mode):$REQUIRED_MOUNTS — a generation built with mount-boot-safety-audit carries none outside the boot chain"
+  else
+    pass "every non-boot-critical mount of the next generation is boot-optional (nofail), none carries a symlink"
   fi
-done < <(awk '$0 !~ /^[[:space:]]*#/ && NF >= 4 { print $1, $2, $3, $4 }' "$REBOOT_FSTAB" 2>/dev/null || true)
-if [ -n "$REQUIRED_MOUNTS" ]; then
-  warn "REQUIRED mount(s) in the next generation (one failed mount = emergency mode):$REQUIRED_MOUNTS — a generation built with mount-boot-safety-audit carries none outside the boot chain"
-else
-  pass "every non-boot-critical mount of the next generation is boot-optional (nofail), none carries a symlink"
-fi
 fi
 
 echo ""

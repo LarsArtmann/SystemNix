@@ -75,9 +75,22 @@ let
     modules = [
       hotUserCachesModule
       {
-        _module.check = false;
-        users.primaryUser = "lars";
-        services.hot-user-caches.enable = true;
+        # The NixOS options the module writes to, declared bare: an
+        # undeclared option is dropped silently, and fileSystems is exactly
+        # the output under test.
+        options.users.primaryUser = lib.mkOption { type = lib.types.str; };
+        options.assertions = lib.mkOption {
+          type = lib.types.listOf lib.types.unspecified;
+          default = [ ];
+        };
+        options.fileSystems = lib.mkOption {
+          type = lib.types.attrsOf lib.types.unspecified;
+          default = { };
+        };
+        config = {
+          users.primaryUser = "lars";
+          services.hot-user-caches.enable = true;
+        };
       }
     ];
     specialArgs = { inherit lib; };
