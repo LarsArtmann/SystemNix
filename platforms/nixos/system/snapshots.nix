@@ -1974,7 +1974,7 @@ in
           (config.systemd.timers ? ${timer})
           && (config.systemd.timers.${timer}.timerConfig.Unit or null == "${unit}.service")
           && builtins.elem "timers.target" (config.systemd.timers.${timer}.wantedBy or [ ])
-          && lib.hasInfix "OnBootSec=10min" (config.systemd.units.${timer}.text or "");
+          && lib.hasInfix "OnBootSec=10min" config.systemd.units.${timer}.timer.text;
         message = ''
           snapshots.nix: ${unit}-catchup.timer must exist, trigger ${unit}.service and be
           wanted by timers.target. Without it a refused nightly slot is not retried
