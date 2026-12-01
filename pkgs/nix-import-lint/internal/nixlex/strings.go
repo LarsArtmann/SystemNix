@@ -94,8 +94,8 @@ func (l *lexer) indented() {
 	}
 }
 
-// indentedEscape consumes a `''` pair inside an indented string: an
-// escape (''', ''$, ''\) or the closing quotes. It reports whether the
+// indentedEscape consumes a `”` pair inside an indented string: an
+// escape (”', ”$, ”\) or the closing quotes. It reports whether the
 // string is closed.
 func (l *lexer) indentedEscape(lit *strings.Builder) (closed bool) {
 	third := l.peek(2)
