@@ -126,10 +126,10 @@ func TestComments(t *testing.T) {
 	}{
 		{"hash inside string is not a comment", `x = "# not a comment"; # real one`, []string{" real one"}},
 		{"hash inside indented string", "x = ''\n  # not a comment\n'';\n# real", []string{" real"}},
-		{"two on one line", `# one\n# two`, []string{" one", " two"}},
+		{"two on one line", "# one\n# two", []string{" one", " two"}},
 		{"block comment", `/* one */ x = 1; /* two */`, []string{" one ", " two "}},
 		{"nested block comment", `/* outer /* inner */ still outer */`, []string{" outer /* inner */ still outer "}},
-		{"hash inside interpolation", `x = "${ "# inner" }"; # after`, []string{" inner", " after"}},
+		{"hash inside interpolation is string text", `x = "${ "# inner" }"; # after`, []string{" after"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
