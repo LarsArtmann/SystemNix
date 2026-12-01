@@ -1039,11 +1039,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795948512,
-        "narHash": "sha256-K9Qu7sMaVi+hTkzk6yrAVCuq0TyyBAJqsg5qxVnUX9U=",
+        "lastModified": 1796105431,
+        "narHash": "sha256-td2G+qOKWA2mOgdhHOBCZdZnQtgvLMc3aQZSZ9n085Q=",
         "ref": "refs/heads/master",
-        "rev": "c9e4d149c50cf98cee0cc1b73f18accc5df46d3d",
-        "revCount": 590,
+        "rev": "2a5128b2d1899a0be5deaa5d84eb1afb21f4b2b0",
+        "revCount": 592,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crush-config"
       },
@@ -1682,11 +1682,11 @@
         "samber-do-auditlog": "samber-do-auditlog_5"
       },
       "locked": {
-        "lastModified": 1796095208,
+        "lastModified": 1796097143,
         "narHash": "sha256-hzMxcp51Px6wj1eYFWZxbPaPL/KHaDUsnLbbXujk89c=",
         "ref": "refs/heads/master",
-        "rev": "2768e6553e92865bb85cb6291264e0a4103e6aec",
-        "revCount": 1950,
+        "rev": "94c25a0a9e14d86c96a260f30bf2a0840e2a737e",
+        "revCount": 1952,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/erraudit"
       },
@@ -8606,11 +8606,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1796094159,
-        "narHash": "sha256-uDO2ZbBUojQMqZ12ppMdZibzQTmslWe/9Qc6LccUR5c=",
+        "lastModified": 1796102679,
+        "narHash": "sha256-bEvpjvWxmQkwXaIkyG7ReIPaGHSDmwiBQub4bD8Fhiw=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "852213abbd40657eec186d6c7a0da26693eaeeac",
+        "rev": "6927ebcce48c17407b9075f990d9755983cf714d",
         "type": "github"
       },
       "original": {
@@ -9355,11 +9355,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796094536,
-        "narHash": "sha256-tasuRcawppvRulINmMn8ef0Gr3geV3Pz/hrcW3n0sfg=",
+        "lastModified": 1796097184,
+        "narHash": "sha256-ODt8fCTzG7Ijfja5S9j9Ea9Gle0XJrbeVRwuCG58ut8=",
         "owner": "LnL7",
         "repo": "nix-darwin",
-        "rev": "52ea026fe67e8232a44b4f1a548477732bfbe621",
+        "rev": "1722c669c27ac41528d73e4933f4bbede026f34b",
         "type": "github"
       },
       "original": {
@@ -10300,11 +10300,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796093507,
-        "narHash": "sha256-+1RwK2cTNNHYOOPTzri3btj090t7D4+9NEc/J2d64AY=",
+        "lastModified": 1796105648,
+        "narHash": "sha256-F5kipiyEI25xkwfMNmbyAofIyeuZ1gsYR0voP5oMCQg=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "b42dace72592e11e434b021bacac0b3a4755bd01",
+        "rev": "a067970fd0a4222b304542d4faa88dc2759504a6",
         "type": "github"
       },
       "original": {
@@ -10994,11 +10994,11 @@
         "samber-do-auditlog": "samber-do-auditlog_13"
       },
       "locked": {
-        "lastModified": 1796096427,
-        "narHash": "sha256-eI+xu0RfzEj0M63Yi19+Bi9H7jKoJUZnPPkffLC61bQ=",
+        "lastModified": 1796097024,
+        "narHash": "sha256-pO9YHtTxgcxKndBWxIvlhezK6KsgjEJIj10AVvifGz8=",
         "ref": "refs/heads/master",
-        "rev": "6cefa375305e839058bac64b9ad577334fdf1025",
-        "revCount": 4380,
+        "rev": "56d56f091fcb0b686290d4d99611f49ef2e7676f",
+        "revCount": 4381,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/projects-management-automation"
       },
@@ -11757,11 +11757,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795846038,
-        "narHash": "sha256-qLFN5yY7lU1k0bEXR2i8qOHBXH1tDteDNyrYsR4Whqc=",
+        "lastModified": 1796103433,
+        "narHash": "sha256-d6FT6TL95Du22oNEXodB16rwPScXVrhljBei2EWKHKs=",
         "ref": "refs/heads/master",
-        "rev": "2a78b9941d6984b75ab5883ddf65cb7c3cb0b492",
-        "revCount": 96,
+        "rev": "f834d0b0aedf4706ea5f590a43bf677c18cad173",
+        "revCount": 98,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/summit-planner"
       },
@@ -12202,11 +12202,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795962560,
-        "narHash": "sha256-y75EDNTOGn/HgFTvMCSFsh3ZNc4nv8w0TaPJKvxebZw=",
+        "lastModified": 1796099739,
+        "narHash": "sha256-ahSm25FcND1ODyCVqqYGHiO+/LyDPZjsTfJp6cvi/bo=",
         "ref": "refs/heads/main",
-        "rev": "4560bedbc62ad3432119beaa6b04149fbdef48ef",
-        "revCount": 363,
+        "rev": "494711485a9cb7c3b273f3ffcf2fe5cf3cc0d883",
+        "revCount": 372,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/tracking-papers"
       },
