@@ -159,7 +159,7 @@ func (x *extractor) fromString(t nixlex.Token) {
 	switch {
 	case !lead.IsInterp:
 		if rootPath(lead.Literal) && strings.HasSuffix(lead.Literal, "/") {
-			x.add(DirDynamic, t.Start, lead.Literal, path.Clean(lead.Literal))
+			x.add(DirDynamic, t.Start, lead.Literal, path.Clean(strings.TrimPrefix(lead.Literal, "/")))
 		}
 	case x.alias(lead.Interp):
 		x.tail(t, parts[1:], "")
