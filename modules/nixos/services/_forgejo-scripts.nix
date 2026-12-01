@@ -1593,6 +1593,7 @@ in
       DB="''${FORGEJO_DB:-${stateDir}/data/forgejo.db}"
       STALE_FILE="''${FORGEJO_KNOWN_STALE:-/home/${primaryUser}/.local/state/forgejo-mirror-reconcile/known-stale.txt}"
       WINDOW="''${FORGEJO_DEAD_WINDOW:-86400}"
+      SYNC_INTERVAL="''${FORGEJO_MIRROR_SYNC_INTERVAL:-7200}"
       TF_DIR="''${FORGEJO_MIRROR_HEALTH_TEXTFILE_DIR:-/var/lib/prometheus-node-exporter/textfile_collectors}"
 
       publish() {
@@ -1629,18 +1630,28 @@ in
         exit 0
       fi
 
+      persistence_bar=$(( WINDOW / SYNC_INTERVAL - 1 ))
+      if (( persistence_bar < 2 )); then
+        persistence_bar=2
+      fi
       dead=0
-      while IFS= read -r n; do
-        [[ -n "$n" ]] || continue
-        grep -ixqF "$n" "$STALE_FILE" && continue
-        dead=$((dead + 1))
-        echo "  dead candidate: $n (syncs failing 24h+, not known-stale)"
+      flaky=0
+      while read -r failures name; do
+        [[ -n "$name" ]] || continue
+        grep -ixqF "$name" "$STALE_FILE" && continue
+        if (( failures >= persistence_bar )); then
+          dead=$((dead + 1))
+          echo "  dead candidate: $name ($failures failed syncs in 24h, not known-stale)"
+        else
+          flaky=$((flaky + 1))
+          echo "  flaky candidate: $name ($failures failed sync(s) in 24h, below the persistence bar of $persistence_bar, not known-stale)"
+        fi
       done < <(printf '%s\n' "$rows" \
         | grep "Failed to update mirror repository '" \
         | grep -v " repository wiki '" \
         | cut -d"'" -f2 \
         | while IFS= read -r p; do basename "$p" .git; done \
-        | sort -u)
+        | sort | uniq -c)
 
       # Prune-notice class (2026-10-16 full notices review): `remote prune`
       # failures write Type=1 rows "Failed to prune mirror repository
@@ -1663,6 +1674,7 @@ in
         echo "# forgejo mirror health metrics"
         echo "forgejo_mirror_health_scrape_errors 0"
         echo "forgejo_mirror_dead_candidates $dead"
+        echo "forgejo_mirror_health_flaky_candidates $flaky"
         echo "forgejo_mirror_health_prune_candidates $prune"
       } | publish
     '';
