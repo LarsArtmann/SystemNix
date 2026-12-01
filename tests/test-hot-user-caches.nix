@@ -243,8 +243,10 @@ in
 
     # 5. Production posture: the .mount carries x-systemd.mount-timeout
     # (90000000 µs = 90s) so even a pathological future mount job fails
-    # fast instead of parking autofs waiters forever.
-    machine.succeed("systemctl show home-lars-.cache-nix.mount -p TimeoutStartUSec | grep -q 90000000")
+    # fast instead of parking autofs waiters forever. systemd 262 exposes a
+    # mount unit's start timeout as TimeoutUSec (there is no TimeoutStartUSec
+    # property on mount units) and prints it human-readable: 1min 30s.
+    machine.succeed("systemctl show home-lars-.cache-nix.mount -p TimeoutUSec --value | grep -qx '1min 30s'")
 
     # 6. Writes land on the hot-disk subvolume (the mount is live, not a
     # shadow of the underlying @ dir).

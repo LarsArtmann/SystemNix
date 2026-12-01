@@ -9,14 +9,18 @@
 #   Esc          toggles plymouth's details view (the console log on tty1)
 #   Ctrl+Alt+F2  the kernel console (console=tty2 in boot.nix)
 #
-# Three contracts ride along, each pinned at eval time further down:
+# Two contracts ride along, each pinned at eval time further down:
 #
 #  1. rescue.service and emergency.service start with OR without a splash.
-#     nixpkgs' plymouth module rewrites their ExecStartPre as an UNPREFIXED
-#     `${plymouth} quit --wait` (preStartQuitFixup in nixos' plymouth.nix).
 #     Upstream ships `ExecStartPre=-plymouth --wait quit` because the splash
 #     is optional: a failing ExecStartPre fails the unit, and a failed unit
-#     is no shell. The `-` is restored here, for the system and the initrd.
+#     is no shell. nixpkgs' plymouth module rewrites the line as an
+#     UNPREFIXED `plymouth quit --wait` (preStartQuitFixup), flag after the
+#     command. Measured on plymouth 26.134.222 with no daemon running:
+#     `plymouth quit --wait` exits 1, `plymouth --wait quit` exits 0. So the
+#     nixpkgs line fails the shell in every boot that never showed a splash
+#     (the kdump capture boot, a plymouthd that failed to start). Upstream's
+#     exact line is restored here, for the system and for the initrd.
 #
 #  2. The kdump capture boot never runs plymouth. boot.crashDump kexec-loads
 #     THIS initrd and THIS system and boots them into rescue.target inside a
@@ -29,12 +33,6 @@
 #     carries ConditionPathExists=!/proc/vmcore. The unit list is checked
 #     against the package at build time (the gate further down): a unit
 #     added upstream fails the build instead of slipping through.
-#
-#  3. A deploy never re-runs the boot-only oneshots on the live desktop.
-#     Their unit files change on every plymouth bump, switch-to-configuration
-#     restarts active (exited) oneshots whose file changed, and `plymouth
-#     quit` with no daemon must not be able to fail an activation (the
-#     exit-4 / unanchored-profile class).
 {
   config,
   lib,
@@ -53,7 +51,7 @@ let
   plymouthClient = lib.getExe' config.boot.plymouth.package "plymouth";
 
   quitSplashBeforeShell = {
-    serviceConfig.ExecStartPre = lib.mkForce [ "" "-${plymouthClient} quit --wait" ];
+    serviceConfig.ExecStartPre = lib.mkForce [ "" "-${plymouthClient} --wait quit" ];
   };
 
   # The units nixpkgs' plymouth module wires in each context (the wantedBy
@@ -88,6 +86,11 @@ let
   guardedUnitNames = systemPlymouthUnits ++ initrdPlymouthUnits;
 
   isGuarded = unit: (unit.unitConfig.ConditionPathExists or [ ]) == "!${captureBootMarker}";
+
+  quitsSplashFirst = unit: unit.serviceConfig.ExecStartPre == [
+    ""
+    "-${plymouthClient} --wait quit"
+  ];
 
   # Contract 2, build-time half: the package ships no unit this module does
   # not know about.
@@ -134,9 +137,6 @@ in
       services = {
         rescue = quitSplashBeforeShell;
         emergency = quitSplashBeforeShell;
-        plymouth-quit.restartIfChanged = false;
-        plymouth-quit-wait.restartIfChanged = false;
-        plymouth-read-write.restartIfChanged = false;
       };
     }
   ];
@@ -171,16 +171,13 @@ in
       message = "boot-splash: an initrd plymouth unit lost its ConditionPathExists=!${captureBootMarker} drop-in (platforms/nixos/system/boot-splash.nix). The kdump capture boot kexec-loads this very initrd; restore the drop-in.";
     }
     {
-      assertion =
-        lib.all (
-          unit: unit.serviceConfig.ExecStartPre == [ "" "-${plymouthClient} quit --wait" ]
-        ) [
-          config.systemd.services.rescue
-          config.systemd.services.emergency
-          config.boot.initrd.systemd.services.rescue
-          config.boot.initrd.systemd.services.emergency
-        ];
-      message = "boot-splash: rescue.service / emergency.service must run `-${plymouthClient} quit --wait` with the `-` prefix. nixpkgs ships it unprefixed; without the splash running (kdump capture boot, a plymouthd that failed to start) an unprefixed ExecStartPre failure is a unit without a shell (platforms/nixos/system/boot-splash.nix).";
+      assertion = lib.all quitsSplashFirst [
+        config.systemd.services.rescue
+        config.systemd.services.emergency
+        config.boot.initrd.systemd.services.rescue
+        config.boot.initrd.systemd.services.emergency
+      ];
+      message = "boot-splash: rescue.service / emergency.service must run `-${plymouthClient} --wait quit`, upstream's line. nixpkgs ships `plymouth quit --wait` unprefixed; that form exits 1 whenever no splash is running (measured, plymouth 26.134.222), and a failed ExecStartPre is a unit without a shell (platforms/nixos/system/boot-splash.nix).";
     }
   ];
 }
