@@ -1278,9 +1278,8 @@ run_case aimeter embeddings-comment-control ai-meter-alert-promql pass '' \
 run_case aimeter reserve-past-concurrency ai-meter-vm fail \
   'interactiveReserve \(8\) must be between 0 and max_concurrency-1' \
   'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { interactiveReserve = 8; });|'
-run_case aimeter reserve-negative ai-meter-vm fail \
-  'interactiveReserve \(-1\) must be between 0 and max_concurrency-1' \
-  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { interactiveReserve = -1; });|'
+# No leg for a negative reserve: the option's type (ints.unsigned) refuses
+# it before any assertion runs; the assertion only ever sees 0 and up.
 run_case aimeter stale-below-poll ai-meter-vm fail \
   'quotaSource.staleSeconds \(10\) must be at least pollSeconds' \
   'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { quotaSource = newOptions.quotaSource // { staleSeconds = 10; }; });|'
