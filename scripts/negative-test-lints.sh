@@ -866,6 +866,19 @@ eval_case bootcomplete after-edge-regression fail 'boot-contract-audit' \
 eval_case bootcomplete dropin-deleted fail 'boot-contract-audit' \
   'sed:platforms/nixos/system/boot.nix:s|^      After = \[ "multi-user.target" \];$|      After = [ ];|'
 
+# ── boot-splash contracts: the splash, the rescue shell, the kdump capture
+# boot (platforms/nixos/system/boot-splash.nix) ──
+# Assertion contracts (no check derivation): the toplevel eval is the
+# enforcement surface. Leg 1 strips the system-side capture-boot guards: the
+# kdump capture boot would start plymouth inside its 512 MiB kernel. Leg 2
+# re-adds nixpkgs' unprefixed `plymouth quit --wait` in front of upstream's
+# line: that form exits 1 with no daemon, and a failed ExecStartPre is a
+# rescue shell that never starts (measured 2026-12-01, plymouth 26.134.222).
+eval_case bootsplash guard-dropped fail 'boot-splash: a system plymouth unit lost its' \
+  'sed:platforms/nixos/system/boot-splash.nix:s|^    { services = lib.genAttrs systemPlymouthUnits (_: skipInCaptureBoot); }$|    { services = { }; }|'
+eval_case bootsplash unprefixed-quit-line fail 'boot-splash: rescue.service / emergency.service must run' \
+  'sed:platforms/nixos/system/boot-splash.nix:s|^    serviceConfig.ExecStartPre = lib.mkForce \[$|    serviceConfig.ExecStartPre = lib.mkForce [ "/run/current-system/sw/bin/plymouth quit --wait"|'
+
 # ── pastebot-parity-audit: the clipboard/snippets picker surface ──
 # Assertion audit (modules/nixos/desktop/pastebot-parity-audit.nix) — the
 # enforcement surface is the toplevel eval. Three legs mirroring the real

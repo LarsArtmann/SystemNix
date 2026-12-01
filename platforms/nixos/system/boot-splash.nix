@@ -51,7 +51,10 @@ let
   plymouthClient = lib.getExe' config.boot.plymouth.package "plymouth";
 
   quitSplashBeforeShell = {
-    serviceConfig.ExecStartPre = lib.mkForce [ "" "-${plymouthClient} --wait quit" ];
+    serviceConfig.ExecStartPre = lib.mkForce [
+      ""
+      "-${plymouthClient} --wait quit"
+    ];
   };
 
   # The units nixpkgs' plymouth module wires in each context (the wantedBy
@@ -87,10 +90,12 @@ let
 
   isGuarded = unit: (unit.unitConfig.ConditionPathExists or [ ]) == "!${captureBootMarker}";
 
-  quitsSplashFirst = unit: unit.serviceConfig.ExecStartPre == [
-    ""
-    "-${plymouthClient} --wait quit"
-  ];
+  quitsSplashFirst =
+    unit:
+    unit.serviceConfig.ExecStartPre == [
+      ""
+      "-${plymouthClient} --wait quit"
+    ];
 
   # Contract 2, build-time half: the package ships no unit this module does
   # not know about.
@@ -164,9 +169,7 @@ in
     }
     {
       assertion =
-        lib.all (
-          name: isGuarded config.boot.initrd.systemd.services.${name}
-        ) initrdPlymouthUnits
+        lib.all (name: isGuarded config.boot.initrd.systemd.services.${name}) initrdPlymouthUnits
         && isGuarded config.boot.initrd.systemd.paths.systemd-ask-password-plymouth;
       message = "boot-splash: an initrd plymouth unit lost its ConditionPathExists=!${captureBootMarker} drop-in (platforms/nixos/system/boot-splash.nix). The kdump capture boot kexec-loads this very initrd; restore the drop-in.";
     }

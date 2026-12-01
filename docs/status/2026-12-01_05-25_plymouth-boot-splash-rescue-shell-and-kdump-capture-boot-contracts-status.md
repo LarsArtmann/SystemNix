@@ -109,7 +109,7 @@ Plymouth skipped` line and no `Initramfs unpacking failed`, and `capture-boot-me
 - `cache.nixos.org` did not resolve twice (SERVFAIL on `dualstack.n.sni.global.fastly.net`,
   04:3x and 05:02); a `nix shell` during the first window fell back to source builds.
 - Audit `allow` lists are defaults, not bases: defining `services.io-tier-coverage-audit.allow`
-  from another module replaced the whole census (79 false offenders) until the two entries moved
+  from another module replaced the whole census (the whole default census, 82 units, as false offenders) until the two entries moved
   into the list in the audit module.
 - `services.journald.extraConfig` is a hard assertion failure in this nixpkgs;
   `services.journald.settings.Journal.Storage` replaces it.
