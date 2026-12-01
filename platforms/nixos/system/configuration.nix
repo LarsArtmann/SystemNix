@@ -42,6 +42,15 @@ in
     ../../common/packages/base.nix
     ../../common/packages/fonts.nix
     ../../common/locale.nix
+    # Shared cross-platform environment variables. Darwin has imported this
+    # file since the platform split; NixOS never did, so every value in it
+    # (DO_NOT_TRACK=1 above all) was declared but never deployed — proven
+    # 2026-12-01: neither the evaluated environment.variables nor any
+    # generation's /etc/set-environment carried DO_NOT_TRACK, and crush kept
+    # resolving data.charm.land for its PostHog batch. EDITOR and PAGER here
+    # lose to the programs.nano / programs.less priority overrides, which is
+    # intended (those modules own the deployed value).
+    ../../common/environment/variables.nix
     # Include hardware configuration - essential for NixOS to boot
     ../hardware/hardware-configuration.nix
     # ESSENTIAL MODULES FOR FUNCTIONAL DESKTOP
