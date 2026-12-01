@@ -14,6 +14,15 @@ import (
 // Version is the tool's version, reported in every output.
 const Version = "1.0.0"
 
+// A scope names what a run judged.
+const (
+	// ScopeTree is the whole tree: every finding fails the run.
+	ScopeTree = "tree"
+	// ScopeStaged is the commit in the git index: only a finding the
+	// commit can have caused fails the run.
+	ScopeStaged = "staged"
+)
+
 // Rule is one check with its stable identity.
 type Rule struct {
 	ID   string `json:"id"`
@@ -45,6 +54,10 @@ type Finding struct {
 	Message  string   `json:"message"`
 	Fix      string   `json:"fix"`
 	Evidence []string `json:"evidence,omitempty"`
+	// InDiff is set in the staged scope: the commit changes the file, or
+	// removes a path, or references an untracked file. Only such a finding
+	// fails the run there.
+	InDiff bool `json:"inDiff,omitempty"`
 }
 
 // Summary counts what the run saw.
@@ -61,6 +74,7 @@ type Summary struct {
 type Report struct {
 	Tool        string              `json:"tool"`
 	Version     string              `json:"version"`
+	Scope       string              `json:"scope"`
 	OK          bool                `json:"ok"`
 	Summary     Summary             `json:"summary"`
 	Findings    []Finding           `json:"findings"`
@@ -94,27 +108,26 @@ func Sort(findings []Finding) {
 	})
 }
 
-// WriteText renders the report for a person: every finding as a block,
-// then one verdict line.
+// WriteText renders the report for a person: every finding that fails the
+// run as a block, the others as one line each, then one verdict line.
 func WriteText(w io.Writer, report Report) error {
-	var sb strings.Builder
+	out := &writer{w: w}
+	var rest []Finding
 	for _, f := range report.Findings {
-		fmt.Fprintf(&sb, "%s  [%s]\n", where(f), f.Rule)
-		fmt.Fprintf(&sb, "  %s\n", f.Message)
-		for _, e := range f.Evidence {
-			fmt.Fprintf(&sb, "  - %s\n", e)
+		if report.Scope == ScopeStaged && !f.InDiff {
+			rest = append(rest, f)
+			continue
 		}
-		fmt.Fprintf(&sb, "  fix: %s\n", indent(f.Fix))
+		writeFinding(out, f)
 	}
-	verdict := "OK"
-	if !report.OK {
-		verdict = "FAIL"
+	if len(rest) > 0 {
+		out.printf("already in the tree, not caused by this commit (%d):\n", len(rest))
+		for _, f := range rest {
+			out.printf("  %s  [%s] %s\n", where(f), f.Rule, f.Message)
+		}
 	}
-	s := report.Summary
-	fmt.Fprintf(&sb, "nix-import-lint %s: %d finding(s) in %d .nix files (%d used, %d intentional orphans, %d orphans)\n",
-		verdict, len(report.Findings), s.Files, s.Used, s.IntentionalOrphans, s.Orphans)
-	_, err := io.WriteString(w, sb.String())
-	return err
+	writeVerdict(out, report, len(rest))
+	return out.err
 }
 
 // WriteJSON renders the report for a machine.
@@ -130,6 +143,30 @@ func WriteJSON(w io.Writer, report Report) error {
 	return enc.Encode(report)
 }
 
+func writeFinding(out *writer, f Finding) {
+	out.printf("%s  [%s]\n", where(f), f.Rule)
+	out.printf("  %s\n", f.Message)
+	for _, e := range f.Evidence {
+		out.printf("  - %s\n", e)
+	}
+	out.printf("  fix: %s\n", strings.ReplaceAll(f.Fix, "\n", "\n       "))
+}
+
+func writeVerdict(out *writer, report Report, rest int) {
+	verdict := "OK"
+	if !report.OK {
+		verdict = "FAIL"
+	}
+	if report.Scope == ScopeStaged {
+		out.printf("nix-import-lint %s (staged): %d finding(s) this commit must fix, %d already in the tree\n",
+			verdict, len(report.Findings)-rest, rest)
+		return
+	}
+	s := report.Summary
+	out.printf("nix-import-lint %s: %d finding(s) in %d .nix files (%d used, %d intentional orphans, %d orphans)\n",
+		verdict, len(report.Findings), s.Files, s.Used, s.IntentionalOrphans, s.Orphans)
+}
+
 func where(f Finding) string {
 	if f.Line == 0 {
 		return f.Path
@@ -137,4 +174,15 @@ func where(f Finding) string {
 	return fmt.Sprintf("%s:%d:%d", f.Path, f.Line, f.Col)
 }
 
-func indent(s string) string { return strings.ReplaceAll(s, "\n", "\n       ") }
+// writer remembers the first failed write: a report that never reached
+// the reader must not look like a pass.
+type writer struct {
+	w   io.Writer
+	err error
+}
+
+func (out *writer) printf(format string, args ...any) {
+	if out.err == nil {
+		_, out.err = fmt.Fprintf(out.w, format, args...)
+	}
+}

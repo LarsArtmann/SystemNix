@@ -22,7 +22,6 @@ type File struct {
 	Path      string // repository-relative, slash-separated
 	Untracked bool   // on disk but not in the git index
 }
-
 // Inventory is the file set plus a cached view of what exists.
 type Inventory struct {
 	Root    string
@@ -82,14 +81,7 @@ func Load(root string, exclude, scriptGlobs []string) (*Inventory, error) {
 func (inv *Inventory) IsNix(rel string) bool { return inv.nix[rel] }
 
 // Untracked reports whether rel is on disk but outside the git index.
-func (inv *Inventory) Untracked(rel string) bool {
-	for _, f := range inv.Files {
-		if f.Path == rel {
-			return f.Untracked
-		}
-	}
-	return false
-}
+// It is linear in the file count; prefer File.Unmarshal during a walk.
 
 // Stat reports whether rel exists as a file or a directory.
 func (inv *Inventory) Stat(rel string) (file, dir bool) {
@@ -131,19 +123,28 @@ func list(root string) (tracked, untracked []string, err error) {
 }
 
 func gitFiles(root string, args ...string) ([]string, error) {
+	out, err := gitOutput(root, args...)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, p := range bytes.Split(out, []byte{0}) {
+		if len(p) > 0 {
+			paths = append(paths, string(p))
+		}
+	}
+	return paths, nil
+}
+
+// gitOutput runs git in root and returns what it printed.
+func gitOutput(root string, args ...string) ([]byte, error) {
 	cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil {
 		return nil, err
 	}
-	var paths []string
-	for _, p := range bytes.Split(out.Bytes(), []byte{0}) {
-		if len(p) > 0 {
-			paths = append(paths, string(p))
-		}
-	}
-	return paths, nil
+	return out.Bytes(), nil
 }
 
 func walk(root string) ([]string, error) {
