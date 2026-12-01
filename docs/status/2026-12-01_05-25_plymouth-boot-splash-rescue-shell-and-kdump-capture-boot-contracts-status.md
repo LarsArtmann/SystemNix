@@ -2,8 +2,9 @@
 
 **Scope.** One owner request in one session: "Add plymounth for emergency recovery". It became
 `platforms/nixos/system/boot-splash.nix` (evo-x2 only), two audit allowlist entries, a third node
-in the kdump VM test, a bullet block in `docs/agents/systemd.md`, a CHANGELOG entry, this report
-and two library rows. **Nothing is deployed.** The change is live only after `nix run .#deploy`
+in the kdump VM test, a `bootsplash` group in `scripts/negative-test-lints.sh`, a bullet block in
+`docs/agents/systemd.md`, two rules in `docs/services/kdump-capture-path.md`, a FEATURES row, a
+CHANGELOG entry, this report and two library rows. **Nothing is deployed.** The change is live only after `nix run .#deploy`
 AND the next boot. Pins: nixpkgs lock `e713fda5` at the last evals (it moved twice during the
 session from `78cc855f`; plymouth stayed `26.134.222` at store path `bhlwjrvf`); SystemNix HEAD
 is whatever the auto-commit daemon batched (`git log -- platforms/nixos/system/boot-splash.nix`,
@@ -46,6 +47,10 @@ first commit `d9a37067e`; every intermediate state of the file rode a heuristic 
 - Negative probe: `extendModules` with one system guard and one initrd guard forced to
   `/proc/whatever` and `rescue.service`'s `ExecStartPre` forced elsewhere: rc 1, the three
   "boot-splash:" assertions fire (`eval2.err`).
+- Negative-test harness, `CASES=bootsplash bash scripts/negative-test-lints.sh`: 2 passed, 0 failed
+  at 05:29 to 05:32 (`neg.log`): `guard-dropped` (system guards stripped) and
+  `unprefixed-quit-line` (nixpkgs' `plymouth quit --wait` put back in front of upstream's line)
+  both throw their assertion marker.
 - Gate built: `/nix/store/ppcral6pww6xi6wmjsry4k9vkrkmq0id-plymouth-capture-boot-guard` (first
   attempt failed: the builder wrote no `$out`; fixed with `touch "$out"`). Its shell loop was
   also run by hand against the package: the shipped units equal the module's lists.
