@@ -60,6 +60,7 @@ type Ref struct {
 	Pos  nixlex.Pos
 	Text string // as written
 	To   string // repository-relative slash path, or a bare filename for Name
+	Via  string // "path" for a path literal, "string" for a string joined onto the root
 }
 
 // Site is a readDir or listFilesRecursive call: a directory whose entries
@@ -73,8 +74,9 @@ type Site struct {
 
 // Set is everything one file references.
 type Set struct {
-	Refs  []Ref
-	Sites []Site
+	Refs   []Ref
+	Sites  []Site
+	Tokens []nixlex.Token
 }
 
 // FS answers what exists in the repository, by repository-relative slash path.
@@ -101,6 +103,7 @@ type extractor struct {
 	dir     string
 	fs      FS
 	aliases []string
+	via     string
 	set     Set
 }
 
@@ -111,11 +114,14 @@ type extractor struct {
 func Extract(filePath string, src []byte, aliases []string, fs FS) (Set, []nixlex.Problem) {
 	toks, problems := nixlex.Lex(src, "readDir", "listFilesRecursive")
 	x := &extractor{file: filePath, dir: path.Dir(filePath), fs: fs, aliases: aliases}
+	x.set.Tokens = toks
 	for _, t := range toks {
 		switch t.Kind {
 		case nixlex.KindPath:
+			x.via = "path"
 			x.fromPath(t)
 		case nixlex.KindString:
+			x.via = "string"
 			x.fromString(t)
 		}
 	}
@@ -288,7 +294,7 @@ func (x *extractor) alias(expr string) bool { return slices.Contains(x.aliases, 
 func (x *extractor) anchored(prev [2]string) bool { return prev[1] == "+" && x.alias(prev[0]) }
 
 func (x *extractor) add(kind Kind, pos nixlex.Pos, text, to string) {
-	x.set.Refs = append(x.set.Refs, Ref{Kind: kind, Pos: pos, Text: text, To: to})
+	x.set.Refs = append(x.set.Refs, Ref{Kind: kind, Pos: pos, Text: text, To: to, Via: x.via})
 }
 
 func interpolated(parts []nixlex.Part) bool {
