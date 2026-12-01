@@ -815,6 +815,8 @@ eval_case mountnofail comment-control pass '' \
 # fires beside it, which is fine: this leg greps for the collision marker.)
 eval_case hmsymlinkmount go-build-mount-readded fail 'shares its path with \(or sits below\) the home.nix buildcache symlink' \
   'sed:modules/nixos/services/hot-user-caches.nix:s|^\(            # ~/tmp (2026-10-26): agent scratch.*\)$|            go-build = {\n              subvol = "users/${primaryUser}/cache/go-build";\n              mountPoint = "/home/${primaryUser}/.cache/go-build";\n            };\n\1|'
+eval_case hmsymlinkmount comment-control pass '' \
+  'append:platforms/nixos/users/home.nix:# negative-test immunity control'
 
 # ── vhost⇒registry blind-spot audit (2026-10-25 §f.3) ──
 # A hand-rolled caddy vHost with no services.integration entry is

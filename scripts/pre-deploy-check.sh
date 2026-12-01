@@ -326,9 +326,15 @@ if [ "$SECTION10_ONLY" != true ] && [ "$SECTION11_ONLY" != true ] && [ "$SECTION
     pass "No container runtime reintroduced (docker=$DOCKER_ENABLED)"
   fi
 
-  # 4. Check mount options for nofail on non-critical mounts
+  # 4. Check mount options for nofail on non-critical mounts.
+  # 2026-12-01: `noauto` is no longer accepted alone. With x-systemd.automount
+  # the generated .automount unit is still wired Requires=local-fs.target, so
+  # a refusing automount (an HM symlink at the mount point) fails local-fs.target
+  # and the boot ends in emergency mode: nine such boots on 2026-11-30/12-01,
+  # and this check passed all three generations carrying them. The eval-time
+  # mount-boot-safety-audit is the primary gate; this is its deploy-time echo.
   echo ""
-  echo "4. Mount safety (non-root mounts need nofail or noauto)"
+  echo "4. Mount safety (non-boot-critical mounts need nofail)"
   MOUNTS=$(nix eval .#nixosConfigurations.evo-x2.config.fileSystems --json 2>/dev/null | jq -r 'to_entries[] | select(.key != "/" and .key != "/boot" and .key != "/nix") | "\(.key)=\(.value.options | join(","))"' 2>/dev/null || echo "")
   if [ -z "$MOUNTS" ]; then
     warn "Could not evaluate mount options"
@@ -336,10 +342,12 @@ if [ "$SECTION10_ONLY" != true ] && [ "$SECTION11_ONLY" != true ] && [ "$SECTION
     while IFS= read -r line; do
       MOUNT=$(echo "$line" | cut -d= -f1)
       OPTS=$(echo "$line" | cut -d= -f2-)
-      if echo "$OPTS" | grep -qE "nofail|noauto"; then
-        pass "$MOUNT has nofail/noauto"
+      if echo ",$OPTS," | grep -q ",nofail,"; then
+        pass "$MOUNT has nofail"
+      elif echo ",$OPTS," | grep -q ",noauto," && ! echo ",$OPTS," | grep -q ",x-systemd.automount,"; then
+        pass "$MOUNT is noauto without automount (no boot unit is generated)"
       else
-        fail "$MOUNT missing nofail/noauto — boot will emergency if mount fails"
+        fail "$MOUNT missing nofail — the mount (or its automount) is Requires=local-fs.target, so a failed mount means emergency mode at boot"
       fi
     done <<<"$MOUNTS"
   fi
