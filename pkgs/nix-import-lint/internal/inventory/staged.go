@@ -68,43 +68,89 @@ func Staged(root string) (*Commit, error) {
 // rename or copy the old path first.
 func parseStatus(out []byte) (*Commit, error) {
 	commit := &Commit{Changes: map[string]Change{}}
-	fields := bytes.Split(out, []byte{0})
-	if len(fields) > 0 && len(fields[len(fields)-1]) == 0 {
-		fields = fields[:len(fields)-1]
-	}
-	for i := 0; i < len(fields); {
-		status := fields[i]
-		i++
-		if len(status) == 0 {
-			return nil, fmt.Errorf("git printed an empty change status: %q", out)
-		}
-		if i >= len(fields) {
-			return nil, fmt.Errorf("git printed a change without a path: %q", out)
-		}
-		letter := status[0]
-		p := string(fields[i])
-		i++
-		change, err := changeOf(letter)
+	for r := newRecord(out); r.more(); {
+		change, err := readChange(r)
 		if err != nil {
 			return nil, err
 		}
-		if change == Renamed || change == Copied {
-			if i >= len(fields) {
-				return nil, fmt.Errorf("git printed a truncated rename: %q", out)
-			}
-			if change == Renamed {
-				commit.Removed = append(commit.Removed, p)
-			}
-			p = string(fields[i])
-			i++
+		switch change.Kind {
+		case Deleted:
+			commit.Removed = append(commit.Removed, change.Path)
+		case Renamed:
+			commit.Removed = append(commit.Removed, change.From)
 		}
-		if change == Deleted {
-			commit.Removed = append(commit.Removed, p)
-		}
-		commit.Changes[p] = change
+		commit.Changes[change.Path] = change.Kind
 	}
 	slices.Sort(commit.Removed)
 	return commit, nil
+}
+
+// stagedChange is one record of the staged diff.
+type stagedChange struct {
+	Path string // the path now
+	Kind Change
+	From string // the path a rename or copy starts from; "" otherwise
+}
+
+// record walks the NUL-separated fields of one git output.
+type record struct {
+	out    []byte
+	fields [][]byte
+	next   int
+}
+
+// newRecord drops the empty field behind the trailing NUL.
+func newRecord(out []byte) *record {
+	fields := bytes.Split(out, []byte{0})
+	if last := len(fields) - 1; last >= 0 && len(fields[last]) == 0 {
+		fields = fields[:last]
+	}
+	return &record{out: out, fields: fields}
+}
+
+func (r *record) more() bool { return r.next < len(r.fields) }
+
+// take returns the next field; ok is false when there is none.
+func (r *record) take() (field []byte, ok bool) {
+	if !r.more() {
+		return nil, false
+	}
+	field = r.fields[r.next]
+	r.next++
+	return field, true
+}
+
+func readChange(r *record) (stagedChange, error) {
+	status, _ := r.take()
+	if len(status) == 0 {
+		return stagedChange{}, fmt.Errorf("git printed an empty change status: %q", r.out)
+	}
+	kind, err := changeOf(status[0])
+	if err != nil {
+		return stagedChange{}, err
+	}
+	field, ok := r.take()
+	if !ok {
+		return stagedChange{}, fmt.Errorf("git printed a change without a path: %q", r.out)
+	}
+	change := stagedChange{Path: string(field), Kind: kind}
+	if kind == Renamed || kind == Copied {
+		var err error
+		if change, err = readFrom(r, change); err != nil {
+			return stagedChange{}, err
+		}
+	}
+	return change, nil
+}
+
+// readFrom reads the path a rename or copy starts from.
+func readFrom(r *record, change stagedChange) (stagedChange, error) {
+	field, ok := r.take()
+	if !ok {
+		return stagedChange{}, fmt.Errorf("git printed a truncated rename: %q", r.out)
+	}
+	change.From = string(field)
+	return change, nil
 }
 
 func changeOf(letter byte) (Change, error) {

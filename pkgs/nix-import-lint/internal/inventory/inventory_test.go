@@ -197,6 +197,8 @@ func TestParseStatusRejects(t *testing.T) {
 		{"unmerged path", []byte("U\x00both.nix\x00"), "unmerged path"},
 		{"unknown status", []byte("Q\x00x.nix\x00"), "unknown change status"},
 		{"truncated rename", []byte("R100\x00old.nix\x00"), "truncated rename"},
+		{"empty change status", []byte("\x00x.nix\x00"), "empty change status"},
+		{"change without a path", []byte("M\x00"), "change without a path"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

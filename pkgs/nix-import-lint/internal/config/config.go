@@ -84,6 +84,19 @@ func Load(path string) (Config, error) {
 
 // Validate reports every defect, one per line.
 func (c Config) Validate() error {
+	problems := c.discoveryProblems()
+	problems = appendPatterns(problems, c.ScriptGlobs, "bad scriptGlobs pattern")
+	problems = appendPatterns(problems, c.Exclude, "bad exclude pattern")
+	problems = c.hintProblems(problems)
+	problems = c.entrypointProblems(problems)
+	if len(problems) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(problems, "\n"))
+}
+
+// discoveryProblems validates the discovery rules, one problem per rule.
+func (c Config) discoveryProblems() []string {
 	var problems []string
 	for _, d := range c.Discovery {
 		switch {
@@ -96,8 +109,10 @@ func (c Config) Validate() error {
 		}
 		problems = appendPatterns(problems, d.Exclude, fmt.Sprintf("discovery %s: bad exclude pattern", d.Dir))
 	}
-	problems = appendPatterns(problems, c.ScriptGlobs, "bad scriptGlobs pattern")
-	problems = appendPatterns(problems, c.Exclude, "bad exclude pattern")
+	return problems
+}
+
+func (c Config) hintProblems(problems []string) []string {
 	for _, h := range c.FixHints {
 		if h.Glob == "" || h.Hint == "" {
 			problems = append(problems, "fixHints: every entry needs a \"glob\" and a \"hint\"")
@@ -105,15 +120,16 @@ func (c Config) Validate() error {
 		}
 		problems = appendPatterns(problems, []string{h.Glob}, fmt.Sprintf("fixHints %s: bad glob", h.Glob))
 	}
+	return problems
+}
+
+func (c Config) entrypointProblems(problems []string) []string {
 	for _, e := range c.Entrypoints {
 		if e == "" {
 			problems = append(problems, `entrypoints: an entry is empty`)
 		}
 	}
-	if len(problems) == 0 {
-		return nil
-	}
-	return fmt.Errorf("%s", strings.Join(problems, "\n"))
+	return problems
 }
 
 // Hint returns the repair instruction for path, or the generic one.
@@ -138,37 +154,64 @@ func appendPatterns(problems []string, patterns []string, label string) []string
 // stripComments removes `//` and `/* */` comments outside strings and
 // keeps every newline so error positions stay right.
 func stripComments(src []byte) []byte {
-	var out bytes.Buffer
-	inString := false
-	for i := 0; i < len(src); i++ {
-		c := src[i]
-		switch {
-		case inString && c == '\\':
-			out.WriteByte(c)
-			if i+1 < len(src) {
-				i++
-				out.WriteByte(src[i])
-			}
+	s := &stripper{src: src}
+	for s.at < len(src) {
+		switch c := src[s.at]; {
+		case s.inString && c == '\\':
+			s.escaped()
 		case c == '"':
-			inString = !inString
-			out.WriteByte(c)
-		case !inString && c == '/' && i+1 < len(src) && src[i+1] == '/':
-			for i < len(src) && src[i] != '\n' {
-				i++
-			}
-			out.WriteByte('\n')
-		case !inString && c == '/' && i+1 < len(src) && src[i+1] == '*':
-			i += 2
-			for i+1 < len(src) && (src[i] != '*' || src[i+1] != '/') {
-				if src[i] == '\n' {
-					out.WriteByte('\n')
-				}
-				i++
-			}
-			i++
+			s.inString = !s.inString
+			s.out.WriteByte(c)
+		case !s.inString && c == '/' && s.followed_by('/'):
+			s.lineToEnd()
+		case !s.inString && c == '/' && s.followed_by('*'):
+			s.block()
 		default:
-			out.WriteByte(c)
+			s.out.WriteByte(c)
 		}
+		s.at++
 	}
-	return out.Bytes()
+	return s.out.Bytes()
+}
+
+// stripper is the state of one pass of stripComments.
+type stripper struct {
+	src      []byte
+	out      bytes.Buffer
+	at       int
+	inString bool
+}
+
+// followedBy says whether the byte after the current one is c.
+func (s *stripper) followedBy(c byte) bool {
+	return s.at+1 < len(s.src) && s.src[s.at+1] == c
+}
+
+// escaped copies a backslash and the byte it escapes.
+func (s *stripper) escaped() {
+	s.out.WriteByte(s.src[s.at])
+	if s.at+1 < len(s.src) {
+		s.at++
+		s.out.WriteByte(s.src[s.at])
+	}
+}
+
+// lineToEnd drops a `//` comment up to its newline, which it keeps.
+func (s *stripper) lineToEnd() {
+	for s.at < len(s.src) && s.src[s.at] != '\n' {
+		s.at++
+	}
+	s.out.WriteByte('\n')
+}
+
+// block drops a `/* */` comment and keeps every newline inside it.
+func (s *stripper) block() {
+	s.at += 2
+	for s.at+1 < len(s.src) && (s.src[s.at] != '*' || s.src[s.at+1] != '/') {
+		if s.src[s.at] == '\n' {
+			s.out.WriteByte('\n')
+		}
+		s.at++
+	}
+	s.at++
 }
