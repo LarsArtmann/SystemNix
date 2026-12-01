@@ -1309,5 +1309,16 @@ eval_case immichbootsettle onbootsec-dropped fail 'immich-db-backup.timer: OnBoo
 eval_case immichbootsettle comment-control pass - \
   'append:modules/nixos/services/immich.nix:# immichbootsettle control'
 
+# The btrbk catch-up timers' boot-settled offer (2026-12-01, stale pool leg):
+# the box was off across the 23:45 slot, and after the 03:54 boot the first
+# catch-up offer waited for the next wall-clock hour (04:45, 51 min). The
+# module pins OnBootSec=10min on the RENDERED catch-up timers of every leg:
+# leg 1 drops the line and the toplevel eval must throw the pin, leg 2 is the
+# comment-only control.
+eval_case btrbkcatchupbootsettle onbootsec-dropped fail 'must also render OnBootSec=10min' \
+  'sed:platforms/nixos/system/snapshots.nix:s|^          OnBootSec = "10min";$||'
+eval_case btrbkcatchupbootsettle comment-control pass - \
+  'append:platforms/nixos/system/snapshots.nix:# btrbkcatchupbootsettle control'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]

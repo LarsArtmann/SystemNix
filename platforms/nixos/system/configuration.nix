@@ -711,6 +711,15 @@ in
         # (phase-5-identical API call, 8h + sync_on_commit) and verified
         # flowing; phase 5 stays idempotent.
         "ERP-Command-Event-Query-Flow-Graph"
+        # Native-since-inception (2026-12-01): the repo was local-only
+        # before (auto-commit daemon, no remotes). Created PRIVATE via SSH
+        # push-to-create, GitHub twin created PRIVATE and pushed by hand.
+        # Only .github/dependabot.yml (no workflow files), so the
+        # repo-scoped sync PAT suffices (pim-sync precedent). Push mirror
+        # NOT hand-attached; phase 5 attaches it (8h + sync_on_commit) on
+        # the next deploy — until then the twins are kept in sync by
+        # dual-push (touchbase precedent).
+        "lead-engine"
       ];
       immich = {
         enable = true;
