@@ -117,6 +117,7 @@ let
       echo "Add each one to the unit list in platforms/nixos/system/boot-splash.nix (ConditionPathExists=!${captureBootMarker})." >&2
       exit 1
     fi
+    touch "$out"
   '';
 in
 {

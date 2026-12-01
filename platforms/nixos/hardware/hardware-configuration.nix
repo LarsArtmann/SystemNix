@@ -25,6 +25,17 @@ in
         "thunderbolt"
         "usbhid"
         "sdhci_pci"
+        # USB mass storage, so the DAS enclosure's disks exist BEFORE the
+        # first automount trigger (2026-12-01 boot-log audit of 19 boots):
+        # the bridge answers at +0.4 s, but as an on-demand module usb-storage
+        # only bound at +5.6 .. +12.5 s (once +84 s) through udev coldplug,
+        # after buildcache-init, rust-cache-init and the HM activation had
+        # already pulled /mnt/buildcache and /mnt/rust-cache with their 2 s
+        # device timeout (boots 2026-11-30 14:21 and 2026-11-28 lost both
+        # cache SSDs for the whole boot). Root never needs it: the store and
+        # root are NVMe; this only moves the enumeration ahead of its users.
+        "usb-storage"
+        "uas"
       ];
       kernelModules = [ "amdgpu" ];
     };

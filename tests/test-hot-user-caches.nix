@@ -209,6 +209,7 @@ in
   };
 
   testScript = ''
+    import datetime
     import time
 
     machine.start(allow_reboot=True)
@@ -237,8 +238,8 @@ in
     # autofs_wait forever). Tight timeout: the mount is instant when
     # nothing serializes in front of it.
     machine.succeed("timeout 30 ls /home/lars/.cache/nix/ >/dev/null")
-    machine.wait_for_unit("home-lars-.cache-nix.mount", timeout=60)
-    machine.succeed("findmnt -n -o FS_TYPE /home/lars/.cache/nix | grep -q btrfs")
+    machine.wait_for_unit("home-lars-.cache-nix.mount", timeout=datetime.timedelta(seconds=60))
+    machine.succeed("findmnt -n -o FSTYPE /home/lars/.cache/nix | grep -q btrfs")
 
     # 5. Production posture: the .mount carries x-systemd.mount-timeout
     # (90000000 µs = 90s) so even a pathological future mount job fails
@@ -296,7 +297,7 @@ in
             break
     else:
         raise RuntimeError("machine did not come back with a new boot id after the reboot")
-    machine.wait_for_unit("multi-user.target", timeout=180)
+    machine.wait_for_unit("multi-user.target", timeout=datetime.timedelta(seconds=180))
     machine.succeed("systemctl is-active --quiet local-fs.target")
     machine.succeed("test -L /home/lars/.cache/nix")
     machine.fail("systemctl is-active --quiet home-lars-.cache-nix.automount")

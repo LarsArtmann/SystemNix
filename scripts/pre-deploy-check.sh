@@ -351,6 +351,29 @@ if [ "$SECTION10_ONLY" != true ] && [ "$SECTION11_ONLY" != true ] && [ "$SECTION
       fi
     done <<<"$MOUNTS"
   fi
+  # 4a. Advisory on the RUNNING generation (never fails: a deploy is the way
+  # out of that state). Its fstab may still Require non-nofail mounts, and a
+  # symlink at one of them means the NEXT reboot is emergency mode
+  # (2026-11-30/12-01: nine boots of generations 1034-1036 with HM symlinks
+  # at their go-cache automount paths). `nix run .#pre-reboot-check` §14
+  # blocks on that state before a planned reboot.
+  RUNNING_FSTAB="/run/current-system/etc/fstab"
+  if [ -r "$RUNNING_FSTAB" ]; then
+    running_required=0
+    while read -r _spec mp _fstype opts _rest; do
+      [ -n "${mp:-}" ] || continue
+      case ",${opts:-}," in *,nofail,*) continue ;; esac
+      case "$mp" in / | /nix | /boot | /boot/*) continue ;; esac
+      case ",${opts:-}," in *,x-initrd.mount,*) continue ;; esac
+      running_required=$((running_required + 1))
+      if [ -L "$mp" ]; then
+        warn "running generation: symlink at REQUIRED mount point $mp — a reboot right now ends in emergency mode (the 2026-11-30 class); this deploy must replace the fstab before the next reboot, then run: nix run .#pre-reboot-check"
+      fi
+    done < <(awk '$0 !~ /^[[:space:]]*#/ && NF >= 4 { print $1, $2, $3, $4 }' "$RUNNING_FSTAB" 2>/dev/null || true)
+    if [ "$running_required" -gt 0 ]; then
+      warn "running generation still Requires $running_required non-boot-critical mount(s) (one failed mount = emergency mode); the tree under deploy carries mount-boot-safety-audit and none"
+    fi
+  fi
 
   # 4b. ClickHouse XFS data mount prerequisite: if the to-be-deployed config
   # declares fileSystems."/var/lib/clickhouse", the labeled fs must already
