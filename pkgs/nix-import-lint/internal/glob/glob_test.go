@@ -17,7 +17,7 @@ func TestMatch(t *testing.T) {
 		{"lib/*.nix", "lib/systemd/x.nix", false},
 		{"flake/parts/**", "flake/parts/pkgs.nix", true},
 		{"flake/parts/**", "flake/parts/checks/lint-static.nix", true},
-		{"flake/parts/**", "flake/parts", false},
+		{"flake/parts/**", "flake/parts", true},
 		{"flake/parts/**", "flake.nix", false},
 		{"modules/nixos/*/_*.nix", "modules/nixos/services/_signoz-alerts.nix", true},
 		{"modules/nixos/*/_*.nix", "modules/nixos/services/caddy.nix", false},

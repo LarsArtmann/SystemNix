@@ -88,6 +88,7 @@ func Find(file string, toks []nixlex.Token, now time.Time) []Declaration {
 				File:     file,
 				Line:     t.Start.Line,
 				Problems: []string{fmt.Sprintf("malformed directive %q: expected `# %s: %s`", text, Tool, IntentionalOrphan)},
+				status:   Invalid,
 			})
 		}
 	}
@@ -151,10 +152,10 @@ func require(key, value string, min int, problems []string) (string, []string) {
 	switch {
 	case value == "":
 		problems = append(problems, fmt.Sprintf("field %q is missing", key))
-	case utf8.RuneCountInString(value) < min:
-		problems = append(problems, fmt.Sprintf("field %q is too short (%d characters, at least %d): say why, not just that", key, utf8.RuneCountInString(value), min))
 	case placeholder(value):
 		problems = append(problems, fmt.Sprintf("field %q is a placeholder (%q), not a %s", key, value, key))
+	case utf8.RuneCountInString(value) < min:
+		problems = append(problems, fmt.Sprintf("field %q is too short (%d characters, at least %d): say why, not just that", key, utf8.RuneCountInString(value), min))
 	}
 	return value, problems
 }
@@ -186,10 +187,22 @@ func placeholder(value string) bool {
 	return false
 }
 
+// nearMiss says whether a comment is an attempt at a directive: it names
+// the tool (in any dash or case spelling) and goes on with a colon or the
+// directive kind. Prose that merely mentions the tool is not an attempt.
 func nearMiss(text string) bool {
-	compact := strings.ToLower(text)
+	compact := normalize(text)
+	if !strings.HasPrefix(compact, normalizedTool) {
+		return false
+	}
+	rest := compact[len(normalizedTool):]
+	return strings.HasPrefix(rest, ":") || strings.HasPrefix(rest, normalize(IntentionalOrphan))
+}
+
+func normalize(s string) string {
+	compact := strings.ToLower(s)
 	for _, c := range []string{"-", "_", " "} {
 		compact = strings.ReplaceAll(compact, c, "")
 	}
-	return strings.HasPrefix(compact, normalizedTool)
+	return compact
 }
