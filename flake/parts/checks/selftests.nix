@@ -525,7 +525,9 @@
               assert trim.environment.CI_CACHE_MIN_AGE_SECONDS == "86400";
               # NixOS renders ExecStart with one trailing space; substring keeps
               # the store context (a bare string would not put the script in the sandbox).
-              builtins.substring 0 (builtins.stringLength trim.serviceConfig.ExecStart - 1) trim.serviceConfig.ExecStart;
+              builtins.substring 0 (
+                builtins.stringLength trim.serviceConfig.ExecStart - 1
+              ) trim.serviceConfig.ExecStart;
           in
           pkgs.runCommand "ci-runner-cache-trim-rendered" { } ''
             export PATH="${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${pkgs.gawk}/bin:${pkgs.util-linux}/bin:${pkgs.gnugrep}/bin:${pkgs.gnused}/bin:${pkgs.bash}/bin"

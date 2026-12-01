@@ -24,11 +24,20 @@
 # and a main-boot watermark (307 MiB) that is harmless in the main boot and
 # fatal in the capture boot. The capture boot runs under EFI so the
 # efi_pstore backend exists, exactly like the host.
+#
+#   node `splash` is `fixed` plus platforms/nixos/system/boot-splash.nix
+#                 (Plymouth). The capture kernel kexec-loads the SAME initrd,
+#                 so this node proves the splash's two contracts against the
+#                 real capture path: the main boot runs plymouth and still
+#                 reaches multi-user.target, and the capture boot (where
+#                 every plymouth unit is conditioned on !/proc/vmcore) still
+#                 lands the dump inside the 256 MiB kernel.
 { pkgs, ... }:
 let
   capturePath =
     (import ../modules/nixos/services/kdump-capture-path.nix { }).flake.nixosModules.kdump-capture-path;
   captureUnits = import ../modules/nixos/services/_kdump-capture-units.nix;
+  bootSplash = import ../platforms/nixos/system/boot-splash.nix;
 in
 {
   name = "kdump-capture-boot";
@@ -36,6 +45,13 @@ in
   nodes = {
     fixed.imports = [ capturePath ];
     broken.imports = [ captureUnits ];
+    # The capture boot's own journal is the only trace of what its units
+    # did; the default volatile journal drops it at the forced reboot.
+    splash.imports = [
+      capturePath
+      bootSplash
+      { services.journald.extraConfig = "Storage=persistent"; }
+    ];
   };
 
   defaults = {
@@ -87,6 +103,28 @@ in
         fixed.succeed("test -s /var/crash/%s/capture-boot-meminfo.txt" % dump)
         fixed.log("capture-boot memory: " + fixed.succeed("grep -E 'MemTotal|MemAvailable' /var/crash/%s/capture-boot-meminfo.txt | tr '\\n' ' '" % dump).strip())
         fixed.succeed("grep -rq 'sysrq triggered crash' /var/lib/systemd/pstore/")
+
+    with subtest("splash: plymouth ran in the main boot, guarded against the capture boot"):
+        splash.wait_for_unit("multi-user.target")
+        splash.succeed("grep -q splash /proc/cmdline")
+        splash.succeed("systemctl cat plymouth-quit.service | grep -q 'ConditionPathExists=!/proc/vmcore'")
+        splash.succeed("systemctl cat rescue.service | grep -q -- 'ExecStartPre=-.*plymouth --wait quit'")
+        # Written by plymouthd when it quits after the system was initialised:
+        # proof the daemon ran the whole main boot, not that a unit was merely enabled.
+        splash.succeed("test -s /var/lib/plymouth/boot-duration")
+
+    with subtest("splash: with plymouth in the initrd the panic is still captured"):
+        crash_cycle(splash)
+        splash.wait_for_unit("multi-user.target")
+        dump = splash.succeed("ls -1 /var/crash | tail -1").strip()
+        splash.succeed("test -s /var/crash/%s/vmcore-dmesg.txt" % dump)
+        splash.succeed("grep -q 'sysrq triggered crash' /var/crash/%s/vmcore-dmesg.txt" % dump)
+        splash.succeed("test -s /var/crash/%s/capture-boot-meminfo.txt" % dump)
+        splash.log("capture-boot memory (splash): " + splash.succeed("grep -E 'MemTotal|MemAvailable' /var/crash/%s/capture-boot-meminfo.txt | tr '\\n' ' '" % dump).strip())
+        # Evidence, not a verdict: the capture boot's journal only survives
+        # when journald flushed before the forced reboot.
+        splash.log("capture boot plymouth lines: " + splash.execute("journalctl -b -1 --no-pager -o short 2>/dev/null | grep -i plymouth | head -12")[1].strip()[:900])
+        splash.succeed("grep -rq 'sysrq triggered crash' /var/lib/systemd/pstore/")
 
     with subtest("broken: without the module the capture boot dies and nothing is captured"):
         crash_cycle(broken)

@@ -96,11 +96,16 @@ let
     specialArgs = { inherit lib; };
   };
   hotUserCachesFileSystems = hotUserCachesEval.config.fileSystems;
-  hotUserCachesSubvols = lib.mapAttrsToList (_name: cache: cache.subvol) hotUserCachesEval.config.services.hot-user-caches.caches;
+  hotUserCachesSubvols = lib.mapAttrsToList (
+    _name: cache: cache.subvol
+  ) hotUserCachesEval.config.services.hot-user-caches.caches;
   hotUserCachesMountPoints = lib.attrNames hotUserCachesFileSystems;
 
   common = {
-    imports = [ ./test-helpers.nix hotUserCachesModule ];
+    imports = [
+      ./test-helpers.nix
+      hotUserCachesModule
+    ];
 
     users.primaryUser = "lars";
     users.users.lars.isNormalUser = true;

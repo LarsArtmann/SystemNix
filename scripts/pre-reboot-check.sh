@@ -177,31 +177,31 @@ kdump_next_boot_entry() {
 fstab_mount_verdict() {
   local mountpoint="$1" options="$2"
   case "$mountpoint" in
-    / | /nix | /boot | /boot/*)
-      echo boot-critical
-      return 0
-      ;;
+  / | /nix | /boot | /boot/*)
+    echo boot-critical
+    return 0
+    ;;
   esac
   case ",$options," in
-    *,x-initrd.mount,*)
-      echo boot-critical
-      return 0
-      ;;
-    *,nofail,*)
+  *,x-initrd.mount,*)
+    echo boot-critical
+    return 0
+    ;;
+  *,nofail,*)
+    echo optional
+    return 0
+    ;;
+  esac
+  case ",$options," in
+  *,noauto,*)
+    case ",$options," in
+    *,x-systemd.automount,*) ;;
+    *)
       echo optional
       return 0
       ;;
-  esac
-  case ",$options," in
-    *,noauto,*)
-      case ",$options," in
-        *,x-systemd.automount,*) ;;
-        *)
-          echo optional
-          return 0
-          ;;
-      esac
-      ;;
+    esac
+    ;;
   esac
   echo required
 }
@@ -991,7 +991,7 @@ else
   while read -r SPEC MOUNTPOINT FSTYPE OPTS _; do
     [ -n "${MOUNTPOINT:-}" ] || continue
     case "$SPEC" in
-      \#*) continue ;;
+    \#*) continue ;;
     esac
     MOUNT_VERDICT="$(fstab_mount_verdict "$MOUNTPOINT" "${OPTS:-}")"
     if [ "$MOUNT_VERDICT" = "required" ]; then
@@ -999,12 +999,12 @@ else
     fi
     if [ -L "$MOUNTPOINT" ]; then
       case "$MOUNT_VERDICT" in
-        required)
-          fail "symlink at REQUIRED mount point $MOUNTPOINT — systemd refuses to mount there at boot, local-fs.target fails and the boot ends in emergency mode with no Desktop (2026-11-30/12-01: nine boots). Remove the symlink, or deploy a generation whose fstab no longer declares the mount, before rebooting"
-          ;;
-        *)
-          warn "symlink at boot-optional mount point $MOUNTPOINT — the mount is lost at boot, the boot itself is not"
-          ;;
+      required)
+        fail "symlink at REQUIRED mount point $MOUNTPOINT — systemd refuses to mount there at boot, local-fs.target fails and the boot ends in emergency mode with no Desktop (2026-11-30/12-01: nine boots). Remove the symlink, or deploy a generation whose fstab no longer declares the mount, before rebooting"
+        ;;
+      *)
+        warn "symlink at boot-optional mount point $MOUNTPOINT — the mount is lost at boot, the boot itself is not"
+        ;;
       esac
     fi
   done < <(awk '$0 !~ /^[[:space:]]*#/ && NF >= 4 { print $1, $2, $3, $4 }' "$REBOOT_FSTAB" 2>/dev/null || true)

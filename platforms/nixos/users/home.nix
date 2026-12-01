@@ -87,20 +87,24 @@ let
   # automount on a symlinked path ("not canonical"), and because those units
   # were Requires=local-fs.target every boot ended in the emergency shell
   # (nine boots, 2026-11-30 .. 2026-12-01). Eval-asserted below.
-  buildcacheSymlinkAbsPaths = map (path: "${config.home.homeDirectory}/${path}") buildcacheSymlinkPaths;
+  buildcacheSymlinkAbsPaths = map (
+    path: "${config.home.homeDirectory}/${path}"
+  ) buildcacheSymlinkPaths;
   buildcacheSymlinkMountCollisions = lib.concatMap (
     mountPoint:
-    map (
-      symlinkPath:
-      "fileSystems.${mountPoint} shares its path with (or sits below) the home.nix buildcache symlink "
-      + "${symlinkPath}: systemd refuses an automount on a symlinked path and a mount there "
-      + "lands on the symlink target inside the cache autofs (the 2026-11-30 emergency-boot class, "
-      + "nine boots). Move the mount or the symlink; the two cannot coexist."
-    ) (
-      builtins.filter (
-        symlinkPath: mountPoint == symlinkPath || lib.hasPrefix "${symlinkPath}/" mountPoint
-      ) buildcacheSymlinkAbsPaths
-    )
+    map
+      (
+        symlinkPath:
+        "fileSystems.${mountPoint} shares its path with (or sits below) the home.nix buildcache symlink "
+        + "${symlinkPath}: systemd refuses an automount on a symlinked path and a mount there "
+        + "lands on the symlink target inside the cache autofs (the 2026-11-30 emergency-boot class, "
+        + "nine boots). Move the mount or the symlink; the two cannot coexist."
+      )
+      (
+        builtins.filter (
+          symlinkPath: mountPoint == symlinkPath || lib.hasPrefix "${symlinkPath}/" mountPoint
+        ) buildcacheSymlinkAbsPaths
+      )
   ) (lib.attrNames (osConfig.fileSystems or { }));
 
   # Niri session manager app lists + invariant checker — single source of

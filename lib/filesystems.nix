@@ -119,5 +119,6 @@ else
     # `nofail` is boot-optional by default (2026-12-01: nine emergency-mode
     # boots, the HM-symlink-at-an-automount-path class on evo-x2); only a
     # bootCritical mount may stay without it.
-    options = if bootCritical || builtins.elem "nofail" options then options else options ++ [ "nofail" ];
+    options =
+      if bootCritical || builtins.elem "nofail" options then options else options ++ [ "nofail" ];
   }

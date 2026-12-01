@@ -27,8 +27,7 @@
 # Negative-tested in scripts/negative-test-lints.sh (group mountnofail);
 # the boot proof is the hot-user-caches VM test (symlink at a mount point,
 # reboot must still reach multi-user.target).
-_:
-{
+_: {
   flake.nixosModules.mount-boot-safety-audit =
     {
       lib,
@@ -45,7 +44,8 @@ _:
         "/"
         "/nix"
         "/boot"
-      ] ++ lib.optional (efiSysMountPoint != null) efiSysMountPoint;
+      ]
+      ++ lib.optional (efiSysMountPoint != null) efiSysMountPoint;
 
       hasOption = option: fs: builtins.elem option (fs.options or [ ]);
 
@@ -55,7 +55,8 @@ _:
         || (fs.neededForBoot or false)
         || hasOption "x-initrd.mount" fs;
 
-      isBootOptional = fs: hasOption "nofail" fs || (hasOption "noauto" fs && !hasOption "x-systemd.automount" fs);
+      isBootOptional =
+        fs: hasOption "nofail" fs || (hasOption "noauto" fs && !hasOption "x-systemd.automount" fs);
 
       mountPoints = lib.attrNames config.fileSystems;
 
@@ -72,7 +73,9 @@ _:
         let
           fs = config.fileSystems.${mountPoint};
         in
-        "  ${mountPoint} (${fs.fsType or "?"} on ${fs.device or "?"}, options: ${lib.concatStringsSep "," (fs.options or [ ])})"
+        "  ${mountPoint} (${fs.fsType or "?"} on ${fs.device or "?"}, options: ${
+            lib.concatStringsSep "," (fs.options or [ ])
+          })"
       ) offenderNames;
     in
     {

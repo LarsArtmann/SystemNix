@@ -107,32 +107,39 @@ let
           depends = [ "/mnt/pool" ];
         };
       in
-        builtins.all (d: builtins.elem d fs.depends) [ "/mnt/pool" ]
-      ))
+      builtins.all (d: builtins.elem d fs.depends) [ "/mnt/pool" ]
+    ))
 
-      # 2026-12-01 (nine emergency-mode boots): `nofail` is the DEFAULT for
-      # every mount, so a failing mount can never fail local-fs.target.
-      (assertEquals "nofail_defaulted" [
+    # 2026-12-01 (nine emergency-mode boots): `nofail` is the DEFAULT for
+    # every mount, so a failing mount can never fail local-fs.target.
+    (assertEquals "nofail_defaulted"
+      [
         "noatime"
         "nofail"
-      ] (mkFilesystem {
+      ]
+      (mkFilesystem {
         device = "/dev/test";
         fsType = "ext4";
         options = [ "noatime" ];
-      }).options)
+      }).options
+    )
 
-      # A mount without options gets exactly [ "nofail" ].
-      (assertEquals "no_options_get_nofail" [ "nofail" ] (mkFilesystem {
+    # A mount without options gets exactly [ "nofail" ].
+    (assertEquals "no_options_get_nofail" [ "nofail" ]
+      (mkFilesystem {
         device = "/dev/test";
         fsType = "ext4";
-      }).options)
+      }).options
+    )
 
-      # An explicit `nofail` is never duplicated, wherever the caller put it.
-      (assertEquals "nofail_not_duplicated" [
+    # An explicit `nofail` is never duplicated, wherever the caller put it.
+    (assertEquals "nofail_not_duplicated"
+      [
         "nofail"
         "noatime"
         "commit=300"
-      ] (mkFilesystem {
+      ]
+      (mkFilesystem {
         device = "/dev/test";
         fsType = "ext4";
         options = [
@@ -140,15 +147,18 @@ let
           "noatime"
           "commit=300"
         ];
-      }).options)
+      }).options
+    )
 
-      # Boot-critical mounts (/, /nix, /boot) stay exactly as declared: a
-      # failed mount there IS an unbootable system and must stay Required by
-      # local-fs.target.
-      (assertEquals "boot_critical_stays_bare" [
+    # Boot-critical mounts (/, /nix, /boot) stay exactly as declared: a
+    # failed mount there IS an unbootable system and must stay Required by
+    # local-fs.target.
+    (assertEquals "boot_critical_stays_bare"
+      [
         "subvol=@"
         "compress=zstd"
-      ] (mkFilesystem {
+      ]
+      (mkFilesystem {
         device = "/dev/test";
         fsType = "btrfs";
         options = [
@@ -156,20 +166,21 @@ let
           "compress=zstd"
         ];
         bootCritical = true;
-      }).options)
+      }).options
+    )
 
-      # The flag is a helper argument, never a fileSystems attribute: it must
-      # not leak into the module system (it would be rejected as an unknown
-      # option at eval time).
-      (assertEquals "boot_critical_flag_not_leaked" false
-        (builtins.hasAttr "bootCritical" (mkFilesystem {
-          device = "/dev/test";
-          fsType = "btrfs";
-          options = [ "subvol=@" ];
-          bootCritical = true;
-        }))
-      )
-    ];
+    # The flag is a helper argument, never a fileSystems attribute: it must
+    # not leak into the module system (it would be rejected as an unknown
+    # option at eval time).
+    (assertEquals "boot_critical_flag_not_leaked" false (
+      builtins.hasAttr "bootCritical" (mkFilesystem {
+        device = "/dev/test";
+        fsType = "btrfs";
+        options = [ "subvol=@" ];
+        bootCritical = true;
+      })
+    ))
+  ];
 
   failures = builtins.filter (r: !r.passed) results;
 in
