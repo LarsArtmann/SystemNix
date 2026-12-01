@@ -34,8 +34,6 @@ type Inventory struct {
 
 type entry struct{ value fs.FileInfo }
 
-const missing = "\x00missing"
-
 // Load lists root. exclude names .nix paths to skip; scriptGlobs match the
 // non-Nix files whose text may reference .nix files.
 func Load(root string, exclude, scriptGlobs []string) (*Inventory, error) {
