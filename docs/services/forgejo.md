@@ -171,6 +171,26 @@ scrape error = red). Expect ONE red cycle right after the first deploy carrying 
 stale file does not exist until the first reconcile run completes — deploy.sh's post-switch sync
 start publishes it within minutes).
 
+**Persistence bar (added 2026-12-01, in tree, deploy pending): the check's first live firing was a false
+positive.** The `notice` table records failures only (a successful sync writes nothing), so "fails
+persistently" is read as a count. Every mirror syncs every 2h (the re-interval converger's target; all
+486 `mirror.interval` rows read 2h on 2026-12-01), so a mirror failing EVERY sync writes 12 notices
+per 24h window. A repo is a **dead candidate** only when its failed syncs in the window reach the bar
+`WINDOW / SYNC_INTERVAL - 1` (= 11; `FORGEJO_DEAD_WINDOW` and `FORGEJO_MIRROR_SYNC_INTERVAL` override
+both — the fixture uses two slots per window). Fewer failures mean syncs succeeded in between: the repo
+is a **flaky candidate**, journaled as `flaky candidate: <name> (<n> failed sync(s) in 24h, below the
+persistence bar of 11, not known-stale)` and counted in `forgejo_mirror_health_flaky_candidates`
+(advisory value, no Gatus condition, written in the same atomic publish as the dead line). Before the
+bar ONE failed sync paged for 24h under the text "failing every sync for 24h+": on 2026-12-01 04:45 the
+check flagged ten healthy mirrors (httputil, prompt-registry, encore, fluffball, hornbach-productbackbone,
+nsfw-classifier, projects-management-automation, taskwarrior at 04:31/05:00; artmann-technologies-design-system,
+go-etag at 12:30), each with exactly one `Could not resolve host: github.com` failure from the
+emergency-boot morning's DNS gaps, each synced clean at its next slot. Cost of the bar: a truly dead
+mirror pages about 22h after its first failure (the window), which is what the alert text always
+claimed; transient failures stay visible in the flaky line and the journal. Without a deploy the red
+clears by itself as the notices age out of the window (last one at 12:30 on 2026-12-01). Record:
+[docs/status/tasks/2026-12-01_20-25_task-000001a22fb5b21d5822b8d5cc4c00000000.md](../status/tasks/2026-12-01_20-25_task-000001a22fb5b21d5822b8d5cc4c00000000.md).
+
 Note: the notices table accumulates one row per failed sync. The 2026-09-18 frozen-mirror flood
 (~1.6k rows/day) is GONE — the frozen mirrors were resolved via reconcile and the live census
 (2026-10-16, full-table review) reads **102 rows total** (2026-08-17 → today, all Type=1, zero
@@ -195,8 +215,8 @@ advisory (the remote-prune-failure class leaves the fetch fresh, no data loss). 
 UI → Site Administration → Monitor → Notices has a purge; with 102 rows it is cosmetic — the 22
 August empty-reason rows + the 08-21 migrate-credential one-off are the purge-safe set.
 
-**forgejo-mirror-health "DB not readable" — red-from-birth, FIXED in-tree 2026-10-16 (deploy
-pending):** the unit runs as root but `harden{}` bounded it to `CAP_FOWNER` only; root WITHOUT
+**forgejo-mirror-health "DB not readable" — red-from-birth, FIXED in-tree 2026-10-16 and deployed
+(the live unit file renders the CAP pair, read 2026-12-01):** the unit runs as root but `harden{}` bounded it to `CAP_FOWNER` only; root WITHOUT
 `CAP_DAC_READ_SEARCH` cannot traverse forgejo's 0700 StateDirectory, so EVERY 5-min run since
 2026-09-18 (ship day, e71362b4) printed "DB not readable" and emitted
 `forgejo_mirror_health_scrape_errors 1` — Gatus "Forgejo Dead Mirror Candidates" never had a
