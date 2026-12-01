@@ -112,7 +112,7 @@ let
   # RE-STALE 2026-11-27 lock wave to rev 92583fe: spec R0nm9HFa, got
   # 7hR35BnA — the regenerated sonic-go126 patch (go.sum context moved)
   # plus the moved graph, first-hand `nix build .#signoz-otel-collector`.
-  collectorVendorHash = "sha256-7hR35BnA2D9UHyIuGcBfbB9LbxSBfEVZ4fbIRKj7NKQ=";
+  collectorVendorHash = "sha256-qX+jGkxQkB1R8gfQvCUW3vVo4Kb+XNrZXVYD75Ebobc=";
 
   # The standalone signoz-schema-migrator binary is GONE upstream (rev
   # 92583fe): cmd/signozschemamigrator is a library package now and the
