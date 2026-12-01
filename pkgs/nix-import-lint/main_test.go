@@ -63,16 +63,14 @@ func TestExitCodes(t *testing.T) {
 			exitFindings, "dead.nix  [NIL001 orphan-file]", ""},
 		{"dangling", map[string]string{"flake.nix": `{ x = import ./gone.nix; }`}, nil,
 			exitFindings, "[NIL005 dangling-reference]", ""},
-		{"missing configuration", map[string]string{config.FileName: ""}, nil,
-			exitError, "", "no such file"},
+		{"no nix files under the root", map[string]string{config.FileName: `{"entrypoints": ["flake.nix"]}`, "README.md": "x"}, nil,
+			exitError, "", "no .nix files under"},
 		{"unknown configuration key", map[string]string{config.FileName: `{"entrypoint": ["flake.nix"]}`}, nil,
 			exitError, "", `unknown field "entrypoint"`},
 		{"entrypoint missing", map[string]string{"flake.nix": "{ }", config.FileName: `{"entrypoints": ["gone.nix"]}`}, []string{"-config", config.FileName},
 			exitError, "", "entrypoint gone.nix is not a .nix file"},
 		{"help", map[string]string{"flake.nix": "{ }"}, []string{"-h"},
 			exitClean, "", "Usage of nix-import-lint:"},
-		{"no nix files at all", map[string]string{config.FileName: `{"entrypoints": ["flake.nix"]}`, "README.md": "x"}, nil,
-			exitError, "", "entrypoint flake.nix is not a .nix file"},
 		{"unknown format", map[string]string{"flake.nix": "{ }"}, []string{"-format", "yaml"},
 			exitError, "", `unknown -format "yaml"`},
 		{"unknown flag", map[string]string{"flake.nix": "{ }"}, []string{"-strict"},
@@ -101,6 +99,22 @@ func TestExitCodes(t *testing.T) {
 				t.Fatalf("stderr lacks %q:\n%s", tc.err, errOut)
 			}
 		})
+	}
+}
+
+func TestMissingConfigurationIsNoVerdict(t *testing.T) {
+	root := repo(t, map[string]string{"flake.nix": "{ }"})
+	code, _, errOut := cli(t, root)
+	if code != exitError || !strings.Contains(errOut, "no "+config.FileName+" in the working directory or any ancestor") {
+		t.Fatalf("without -root the configuration is searched upwards: code %d, stderr %q", code, errOut)
+	}
+	code, _, errOut = cli(t, root, "-root", root)
+	if code != exitError || !strings.Contains(errOut, config.FileName+": no such file") {
+		t.Fatalf("code %d, stderr %q", code, errOut)
+	}
+	code, _, errOut = cli(t, root, "-root", filepath.Join(root, "flake.nix"))
+	if code != exitError || !strings.Contains(errOut, "is this the repository root?") {
+		t.Fatalf("a file as root is no repository: code %d, stderr %q", code, errOut)
 	}
 }
 
