@@ -1,0 +1,195 @@
+// Package declaration reads the intentional-orphan declaration a Nix file
+// carries in its comments and judges whether it says enough.
+//
+// A declaration is a header line followed by field lines, each a `#`
+// comment on its own consecutive line:
+//
+//	# nix-import-lint: intentional-orphan
+//	# reason: <what the file is for and why nothing may import it>
+//	# lift: <the observable that ends this status>
+//	# since: YYYY-MM-DD
+//	# until: YYYY-MM-DD   (optional; re-review is forced once it passes)
+//
+// The linter refuses a silent near-miss: a header spelled differently, an
+// unknown field or a one-word reason is reported, never ignored.
+package declaration
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/larsartmann/systemnix/nix-import-lint/internal/nixlex"
+)
+
+// Tool is the directive namespace: what a comment must name to be one.
+const Tool = "nix-import-lint"
+
+// IntentionalOrphan is the only directive kind.
+const IntentionalOrphan = "intentional-orphan"
+
+// Status judges a declaration as a whole.
+type Status uint8
+
+const (
+	// Valid is complete and in force.
+	Valid Status = iota
+	// Invalid is malformed or incomplete; Problems says how.
+	Invalid
+	// Expired is complete but past its `until` date.
+	Expired
+)
+
+const (
+	minReasonRunes = 20
+	minLiftRunes   = 10
+	dateLayout     = "2006-01-02"
+)
+
+// Declaration is one directive block found in one file.
+type Declaration struct {
+	File   string
+	Line   int // header line
+	Reason string
+	Lift   string
+	Since  string
+	Until  string
+	// Problems lists every defect when Status is Invalid.
+	Problems []string
+	status   Status
+}
+
+var (
+	headerPattern  = regexp.MustCompile(`^` + Tool + `:\s*(.*)$`)
+	fieldPattern   = regexp.MustCompile(`^([a-z][a-z-]*):\s*(.*)$`)
+	knownFields    = []string{"reason", "lift", "since", "until"}
+	placeholders   = []string{"todo", "tbd", "wip", "xxx", "fixme", "n/a", "none", "because", "reason", "see above"}
+	normalizedTool = strings.ReplaceAll(Tool, "-", "")
+)
+
+// Find returns every directive block in the file's comment tokens, in
+// source order. now is the date `since` and `until` are judged against.
+func Find(file string, toks []nixlex.Token, now time.Time) []Declaration {
+	var out []Declaration
+	for i, t := range toks {
+		if t.Kind != nixlex.KindComment || !t.Line {
+			continue
+		}
+		text := strings.TrimSpace(t.Text)
+		if m := headerPattern.FindStringSubmatch(text); m != nil {
+			out = append(out, judge(file, t.Start.Line, m[1], fields(toks, i), now))
+			continue
+		}
+		if nearMiss(text) {
+			out = append(out, Declaration{
+				File:     file,
+				Line:     t.Start.Line,
+				Problems: []string{fmt.Sprintf("malformed directive %q: expected `# %s: %s`", text, Tool, IntentionalOrphan)},
+			})
+		}
+	}
+	return out
+}
+
+// Status classifies the declaration as judged on the day it was found.
+func (d Declaration) Status() Status { return d.status }
+
+// fields reads the `key: value` comment lines directly below the header.
+func fields(toks []nixlex.Token, header int) map[string]string {
+	out := map[string]string{}
+	line := toks[header].Start.Line
+	for _, t := range toks[header+1:] {
+		if t.Kind != nixlex.KindComment || !t.Line || t.Start.Line != line+1 {
+			return out
+		}
+		m := fieldPattern.FindStringSubmatch(strings.TrimSpace(t.Text))
+		if m == nil {
+			return out
+		}
+		out[m[1]] = strings.TrimSpace(m[2])
+		line++
+	}
+	return out
+}
+
+func judge(file string, line int, kind string, fields map[string]string, now time.Time) Declaration {
+	d := Declaration{File: file, Line: line}
+	var problems []string
+	if kind != IntentionalOrphan {
+		problems = append(problems, fmt.Sprintf("unknown directive %q: the only directive is `%s`", kind, IntentionalOrphan))
+	}
+	for key := range fields {
+		if !known(key) {
+			problems = append(problems, fmt.Sprintf("unknown field %q (fields: %s)", key, strings.Join(knownFields, ", ")))
+		}
+	}
+	d.Reason, problems = require("reason", fields["reason"], minReasonRunes, problems)
+	d.Lift, problems = require("lift", fields["lift"], minLiftRunes, problems)
+	d.Since, problems = date("since", fields["since"], true, now, problems)
+	d.Until, problems = date("until", fields["until"], false, now, problems)
+	d.Problems = problems
+	d.status = classify(d.Until, problems, now)
+	return d
+}
+
+func classify(until string, problems []string, now time.Time) Status {
+	if len(problems) > 0 {
+		return Invalid
+	}
+	if day, err := time.Parse(dateLayout, until); err == nil && now.After(day.AddDate(0, 0, 1)) {
+		return Expired
+	}
+	return Valid
+}
+
+func known(key string) bool { return slices.Contains(knownFields, key) }
+
+func require(key, value string, min int, problems []string) (string, []string) {
+	switch {
+	case value == "":
+		problems = append(problems, fmt.Sprintf("field %q is missing", key))
+	case utf8.RuneCountInString(value) < min:
+		problems = append(problems, fmt.Sprintf("field %q is too short (%d characters, at least %d): say why, not just that", key, utf8.RuneCountInString(value), min))
+	case placeholder(value):
+		problems = append(problems, fmt.Sprintf("field %q is a placeholder (%q), not a %s", key, value, key))
+	}
+	return value, problems
+}
+
+func date(key, value string, mandatory bool, now time.Time, problems []string) (string, []string) {
+	if value == "" {
+		if mandatory {
+			problems = append(problems, fmt.Sprintf("field %q is missing", key))
+		}
+		return "", problems
+	}
+	parsed, err := time.Parse(dateLayout, value)
+	if err != nil {
+		return value, append(problems, fmt.Sprintf("field %q is %q, expected %s", key, value, dateLayout))
+	}
+	if key == "since" && parsed.After(now) {
+		problems = append(problems, fmt.Sprintf("field %q is %s, which is in the future", key, value))
+	}
+	return value, problems
+}
+
+func placeholder(value string) bool {
+	lower := strings.ToLower(strings.TrimSuffix(value, "."))
+	for _, p := range placeholders {
+		if lower == p {
+			return true
+		}
+	}
+	return false
+}
+
+func nearMiss(text string) bool {
+	compact := strings.ToLower(text)
+	for _, c := range []string{"-", "_", " "} {
+		compact = strings.ReplaceAll(compact, c, "")
+	}
+	return strings.HasPrefix(compact, normalizedTool)
+}

@@ -226,7 +226,7 @@ let
   # evaluated through the same renderModule with the same stubs). Any
   # intended change to the rendered defaults (an upstream, a client field, a
   # price) updates it; an unintended one fails here, before the VM boots.
-  defaultRenderHash = "__HASH__";
+  defaultRenderHash = "2a4fd58684027d43115091ac235c7b26bee71ce9f47e67f102765232fd12d1c3";
 
   renderChecks = map (a: if a.assertion then null else throw "ai-meter module render: ${a.message}") [
     {
