@@ -73,8 +73,12 @@
               ExecStart = lib.getExe app;
               User = primaryUser;
               # systemd does not export HOME for system services; WeasyPrint
-              # (fontconfig/Pango) needs one. %h resolves to the User= home.
-              Environment = [ "HOME=%h" ];
+              # (fontconfig/Pango) needs one. NEVER `%h`: in a system unit the
+              # specifier resolves to the home of the user running systemd
+              # (root), not the User= account — the 2026-11-30 first fire
+              # died on `mkdir: cannot create directory '/root'` (exit 1
+              # before rendering). Static path, like every sibling unit.
+              Environment = [ "HOME=${primaryHome}" ];
               # generator + WeasyPrint + print-safe (<=600s printer wait)
               # + release loop (<=600s): the 5min oneshot floor is too short.
               TimeoutStartSec = "25min";

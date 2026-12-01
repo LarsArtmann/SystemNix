@@ -783,6 +783,27 @@ eval_case tcpcheck connected-stripped fail 'tcp:// checks must carry explicit' \
 eval_case usertmpguard tmp-subvol-undeclared fail 'is not declared in disko/samsung-tlc.nix' \
   'sed:disko/samsung-tlc.nix:/^              "\/users\/lars\/tmp" = {$/,/^              };$/d'
 
+# ── mount-boot-safety-audit (2026-12-01): every non-boot-critical mount is
+# boot-optional (`nofail`). The motivating bug is the nine emergency-mode
+# boots of 2026-11-30/12-01 on evo-x2: a non-nofail automount at
+# /home/lars/.cache/go-build refused to start (an HM symlink sat at the
+# path) and, being Requires=local-fs.target, took local-fs.target down:
+# emergency.target instead of the Desktop.
+# Leg 1 drops the `nofail` of every 8-space-indicated mount in snapshots.nix
+# (@cache-home, /mnt/btrfs-root, the hermes home). Leg 2 is the exact hole
+# the pre-deploy "mount safety" check had: `noauto` + `x-systemd.automount`
+# WITHOUT `nofail` (the generated automount is still Required by
+# local-fs.target). Leg 3 bypasses the mkFilesystem default by declaring a
+# cache mount bootCritical. Leg 4 is the comment immunity control.
+eval_case mountnofail nofail-dropped fail 'mount-boot-safety-audit: non-boot-critical fileSystems entry without' \
+  'sed:platforms/nixos/system/snapshots.nix:/^        "nofail"$/d'
+eval_case mountnofail noauto-automount-hole fail 'mount-boot-safety-audit' \
+  'sed:platforms/nixos/system/snapshots.nix:/^        # nofail: boot-optional like cacheFileSystems above.$/{n;s/^        "nofail"$/        "x-systemd.device-timeout=5s"/}'
+eval_case mountnofail boot-critical-misuse fail 'mount-boot-safety-audit' \
+  'sed:modules/nixos/services/hot-user-caches.nix:s|^            inherit (cfg) device;$|            inherit (cfg) device;\n            bootCritical = true;|'
+eval_case mountnofail comment-control pass '' \
+  'append:platforms/nixos/system/snapshots.nix:# negative-test immunity control'
+
 # ── vhost⇒registry blind-spot audit (2026-10-25 §f.3) ──
 # A hand-rolled caddy vHost with no services.integration entry is
 # invisible to every registry fan-out (tile/gatus/OIDC) — the class that

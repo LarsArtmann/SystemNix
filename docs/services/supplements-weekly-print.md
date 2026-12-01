@@ -30,7 +30,7 @@ Tracking-papers TODO #2 ("W\<nn+1\> sheet exists before Sunday") sat open since 
 ## Safety rails
 
 - **Dry-run before ink, always** — the unit cannot send a page that failed the gray-flood guard or the raster validation.
-- **`harden {}` + `MemoryMax 512M` + `ReadWritePaths`** limited to the repo docs dir, the staging dir, and `~/.cache/fontconfig`; `HOME=%h` because WeasyPrint's fontconfig needs a home (systemd does not export it).
+- **`harden {}` + `MemoryMax 512M` + `ReadWritePaths`** limited to the repo docs dir, the staging dir, and `~/.cache/fontconfig`; `HOME=${primaryHome}` (static) because WeasyPrint's fontconfig needs a home (systemd does not export it). **Never `HOME=%h`**: in a system unit `%h` resolves to the home of the user running systemd (`/root`), not the `User=` account — the 2026-11-30 first fire died on `mkdir: cannot create directory '/root'` before rendering anything.
 - **`TimeoutStartSec = 25min`** — generator + WeasyPrint + up to 600 s printer wait + up to 600 s release loop exceed the 5 min oneshot floor.
 - **`User = primaryUser`** — CUPS USB access runs as the user; `after/wants cups.service`.
 - **print-safe itself** re-validates the raster against its own header and retries up to 5× (the 2026-11-10 imagetoraster crash hardening); it records requested/validated/completed/failed into the print-log ledger best-effort (`PRINT_LOG_BIN` → PATH → `~/.local/bin/print-log`; absent ledger = logging skipped, printing unaffected).
@@ -44,4 +44,4 @@ Tracking-papers TODO #2 ("W\<nn+1\> sheet exists before Sunday") sat open since 
 
 - `systemctl list-timers supplements-weekly-print.timer` — next elapse Monday 00:00, `Persistent` shown in the rendered unit.
 - Rehearsal without ink on the host: `PRINT_SUPPLEMENTS_DRY_RUN=1 nix run ~/projects/tracking-papers#print-supplements-weekly` — rc 0, W<current> detected, PDF < 1.5 MiB, MD row appended, no paper.
-- First live fire: Monday 2026-11-30 00:00 — check `docs/printer-log.md` for the outcome row and the paper tray.
+- First live fire: Monday 2026-11-30 00:00 — **FAILED** (exit 1 in 0.6 s, `mkdir: cannot create directory '/root'`): the unit shipped with `HOME=%h`, which is `/root` for a system unit. The onFailureP0 Discord alert did fire. Fixed 2026-12-01 (`HOME=${primaryHome}`, same shape as every sibling unit); the W49 sheet was printed by hand that day. Re-verify on the next fire: Monday 2026-12-07 00:00.
