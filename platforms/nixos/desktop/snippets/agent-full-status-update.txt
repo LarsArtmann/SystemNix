@@ -1,0 +1,9 @@
+What did you forget? What could you have done better? What could you still improve?
+
+FULL COMPREHENSIVE & DETAILED STATUS UPDATE! RIGHT NOW! THEN WAIT FOR INSTRUCTIONS!
+INCLUDE WORK: a) FULLY DONE; b) PARTAILLY DONE c) NOT STARTED; d) TOTALLY FUCKED UP! e) WHAT WE SHOULD IMPROVE! f) Up to 50 things we should get done next! g) Ask me up to 3 questions, that you CAN **NOT** figure out yourself!
+
+Run: date (cli) to get the current date-time;
+THEN: Write a full status report at docs/status/<YYYY-MM-DD_HH-MM_WELL-NAMED>.md.
+
+DO NOT RESEARCH OTHER STUFF UNRELATED TO WHAT YOU DID. Just report based on this current sessions run and what you noticed.

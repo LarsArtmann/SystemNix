@@ -59,7 +59,7 @@ in
         # did; the default volatile journal drops it at the forced reboot.
         { services.journald.settings.Journal.Storage = "persistent"; }
       ];
-      boot.crashDump.reservedMemory = "384M";
+      boot.crashDump.reservedMemory = pkgs.lib.mkForce "384M";
     };
   };
 
@@ -132,8 +132,11 @@ in
         # The failure mode this node was sized against.
         splash.fail("grep -q 'Initramfs unpacking failed' /var/crash/%s/capture-boot-dmesg.txt" % dump)
         splash.log("capture-boot memory (splash): " + splash.succeed("grep -E 'MemTotal|MemAvailable' /var/crash/%s/capture-boot-meminfo.txt | tr '\\n' ' '" % dump).strip())
-        # Evidence, not a verdict: depends on which capture-boot lines reach kmsg.
-        splash.log("capture boot plymouth lines: " + splash.execute("grep -i plymouth /var/crash/%s/capture-boot-dmesg.txt | head -8" % dump)[1].strip()[:900])
+        # The guard's trail in the capture boot: systemd skips the system-side
+        # plymouth units and the skip reaches kmsg (the initrd-side skip of
+        # "Show Plymouth Boot Screen" goes to the initrd journal instead).
+        splash.succeed("grep -q 'Requests to Plymouth.*skipped, unmet condition check ConditionPathExists=!/proc/vmcore' /var/crash/%s/capture-boot-dmesg.txt" % dump)
+        splash.fail("grep -q -E 'Started (Show Plymouth|Forward Password Requests to Plymouth)' /var/crash/%s/capture-boot-dmesg.txt" % dump)
         splash.succeed("grep -rq 'sysrq triggered crash' /var/lib/systemd/pstore/")
 
     with subtest("broken: without the module the capture boot dies and nothing is captured"):
