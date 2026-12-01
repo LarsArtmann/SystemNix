@@ -446,8 +446,74 @@ func TestDirectoryImportReachesOnlyDefaultNix(t *testing.T) {
 func TestDynamicImportNeedsTheFilename(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, false, map[string]string{
-		"flake.nix":     `{ n = "svc.nix"; d = import ./modules/${n}; }`,
+		"flake.nix":     `{ n = "c.nix"; d = import ./modules/${n}; }`,
 		"modules/a.nix": "{ }",
+		"modules/b.nix": "{ }",
+		"modules/c.nix": "{ }",
+	})
+	res := f.check(false)
+	f.wantRules(res, "NIL001 modules/a.nix", "NIL001 modules/b.nix")
+	got := evidenceOf(byPath(res, "modules/a.nix"))
+	if !strings.Contains(got, `flake.nix:1 imports a file of modules dynamically (./modules/)`) {
+		t.Fatalf("orphan evidence explains the dynamic import: %q", got)
+	}
+	if !res.Used("modules/c.nix") {
+		t.Fatal("c.nix is used: its name appears as a string literal")
+	}
+}
+
+func TestDynamicPathInItsFirstSegment(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, false, map[string]string{
+		"flake.nix": `{ n = "x.nix"; d = import ./${n}; }`,
+		"x.nix":     "{ }",
+		"y.nix":     "{ }",
+	})
+	res := f.check(false)
+	f.wantRules(res, "NIL001 y.nix")
+	if !res.Used("x.nix") {
+		t.Fatal("./${n} is a dynamic import of the current directory")
+	}
+}
+
+func TestScriptMentionIsARootAndDocsNeverCount(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, false, map[string]string{
+		"flake.nix":    `{ }`,
+		"a.nix":        `{ imports = [ ./a-child.nix ]; }`,
+		"a-child.nix":  `{ }`,
+		"b.nix":        `{ }`,
+		"scripts/x.sh": "#!/bin/sh\nnix-instantiate --parse \"$root/a.nix\"\n",
+		"README.md":    "The file b.nix is documented here.",
+	})
+	res := f.check(false, func(c *config.Config) { c.ScriptGlobs = []string{"scripts/*.sh"} })
+	f.wantRules(res, "NIL001 b.nix")
+	if res.Report.Summary.ScriptReferences != 1 || res.Report.Summary.Used != 3 {
+		t.Fatalf("a.nix and what it imports are used through the script: %+v", res.Report.Summary)
+	}
+}
+
+func TestEnumerationIsNotAnImport(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, false, map[string]string{
+		"flake.nix":     `{ l = builtins.readDir ./modules; }`,
+		"modules/a.nix": "{ }",
+	})
+	res := f.check(false)
+	f.wantRules(res, "NIL001 modules/a.nix")
+	if got := evidenceOf(byPath(res, "modules/a.nix")); !strings.Contains(got, "flake.nix:1 enumerates modules at run time (readDir)") {
+		t.Fatalf("orphan evidence names the enumeration: %q", got)
+	}
+}
+
+func TestDiscoveryRule(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"flake.nix": `{ lib, ... }:
+let files = lib.filterAttrs (n: v: v == "regular" && lib.hasSuffix ".nix" n && !(lib.hasPrefix "_" n)) (builtins.readDir ./modules);
+in { imports = map (f: ./modules/${f}) (lib.attrNames files); }
+`,
+		"modules/a.nix":       "{ }",
 		"modules/b.nix":       "{ }",
 		"modules/_x.nix":      "{ }",
 		"modules/sub/c.nix":   "{ }",
