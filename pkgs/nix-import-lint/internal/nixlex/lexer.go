@@ -101,38 +101,55 @@ func (l *lexer) run(stopAtBrace bool) {
 	depth := 0
 	for l.off < len(l.src) {
 		c := l.src[l.off]
-		switch {
-		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
+		switch c {
+		case ' ', '\t', '\r', '\n':
 			l.advance()
-		case c == '#':
+		case '#':
 			l.lineComment()
-		case c == '/' && l.peek(1) == '*':
-			l.blockComment()
-		case c == '"':
+		case '"':
 			l.doubleQuoted()
-		case c == '\'' && l.peek(1) == '\'':
-			l.indented()
-		case c == '<':
+		case '\'':
+			if l.peek(1) == '\'' {
+				l.indented()
+			} else {
+				l.operator()
+			}
+		case '<':
 			if !l.lookupPath() {
 				l.operator()
 			}
-		case c == '}' && stopAtBrace && depth == 0:
-			l.advance()
-			l.raw("}")
-			return
-		case c == '.' && (l.peek(1) == '/' || (l.peek(1) == '.' && l.peek(2) == '/')):
-			l.dottedPath()
-		case c == '/' && isPathChar(l.peek(1)):
-			l.pathFrom(l.pos(), true, true)
-		case isLetter(c) || c == '_' || isDigit(c):
-			l.word()
-		default:
-			if c == '{' {
-				depth++
-			} else if c == '}' {
-				depth--
+		case '}':
+			if stopAtBrace && depth == 0 {
+				l.advance()
+				l.raw("}")
+				return
 			}
+			depth--
 			l.operator()
+		case '{':
+			depth++
+			l.operator()
+		case '.':
+			if l.peek(1) == '/' || (l.peek(1) == '.' && l.peek(2) == '/') {
+				l.dottedPath()
+			} else {
+				l.operator()
+			}
+		case '/':
+			switch {
+			case l.peek(1) == '*':
+				l.blockComment()
+			case isPathChar(l.peek(1)):
+				l.pathFrom(l.pos(), true, true)
+			default:
+				l.operator()
+			}
+		default:
+			if isLetter(c) || c == '_' || isDigit(c) {
+				l.word()
+			} else {
+				l.operator()
+			}
 		}
 	}
 }
@@ -286,20 +303,39 @@ func (l *lexer) word() {
 	if l.uri() {
 		return
 	}
-	for l.off < len(l.src) && isPathChar(l.src[l.off]) {
-		l.advance()
-	}
-	if l.peek(0) == '/' {
+	l.identifier()
+	if l.peek(0) == '/' && (isPathChar(l.peek(1)) || (l.peek(1) == '$' && l.peek(2) == '{')) {
 		l.pathFrom(start, false, false)
 		return
 	}
-	for l.off < len(l.src) && isIdentChar(l.src[l.off]) {
-		l.advance()
-	}
 	text := string(l.src[start.Offset:l.off])
 	l.raw(text)
-	if _, wanted := l.watch[text]; wanted {
-		l.emit(Token{Kind: KindIdent, Start: start, End: l.pos(), Text: text})
+	if last := text[strings.LastIndexByte(text, '.')+1:]; watched(l.watch, last) {
+		l.emit(Token{Kind: KindIdent, Start: start, End: l.pos(), Text: last})
+	}
+}
+
+// identifier consumes `name`, `name'` and dotted selections such as
+// inputs.self or builtins.readDir as one word.
+func (l *lexer) identifier() {
+	for isIdentChar(l.peek(0)) {
+		l.advance()
+	}
+	for {
+		if l.peek(0) != '.' {
+			return
+		}
+		i := 1
+		for isIdentChar(l.peek(i)) {
+			i++
+		}
+		if i == 1 {
+			return
+		}
+		for i > 0 {
+			l.advance()
+			i--
+		}
 	}
 }
 
@@ -307,16 +343,17 @@ func (l *lexer) pathFrom(start Pos, absolute, dotted bool) {
 	if absolute {
 		l.advance()
 	}
-	dynamic := false
 	for {
 		for isPathChar(l.peek(0)) {
 			l.advance()
 		}
 		if l.peek(0) == '/' && l.peek(1) == '$' && l.peek(2) == '{' {
 			l.advance()
+			cut := l.off
 			l.interpolation()
-			dynamic = true
-			break
+			l.raw(string(l.src[start.Offset:cut]))
+			l.emit(Token{Kind: KindPath, Start: start, End: l.pos(), Text: string(l.src[start.Offset:cut]), Dynamic: true, Absolute: absolute, Dotted: dotted})
+			return
 		}
 		if l.peek(0) == '/' {
 			l.advance()
@@ -326,7 +363,7 @@ func (l *lexer) pathFrom(start Pos, absolute, dotted bool) {
 	}
 	text := string(l.src[start.Offset:l.off])
 	l.raw(text)
-	l.emit(Token{Kind: KindPath, Start: start, End: l.pos(), Text: text, Dynamic: dynamic, Absolute: absolute, Dotted: dotted})
+	l.emit(Token{Kind: KindPath, Start: start, End: l.pos(), Text: text, Absolute: absolute, Dotted: dotted})
 }
 
 func (l *lexer) uri() bool {
@@ -437,6 +474,11 @@ func (l *lexer) emit(t Token) { l.toks = append(l.toks, t) }
 
 func isLetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 func isDigit(c byte) bool  { return c >= '0' && c <= '9' }
+
+func watched(set map[string]struct{}, name string) bool {
+	_, ok := set[name]
+	return ok
+}
 
 func isPathChar(c byte) bool {
 	return isLetter(c) || isDigit(c) || c == '.' || c == '_' || c == '-' || c == '+'

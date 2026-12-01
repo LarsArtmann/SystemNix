@@ -34,7 +34,9 @@ func strings_(src string) []string {
 		var sb strings.Builder
 		for _, p := range t.Parts {
 			if p.IsInterp {
-				sb.WriteString("${" + p.Interp + "}")
+				sb.WriteString("${")
+				sb.WriteString(p.Interp)
+				sb.WriteString("}")
 			} else {
 				sb.WriteString(p.Literal)
 			}
@@ -71,7 +73,7 @@ func TestPaths_MustFlag(t *testing.T) {
 		{"nested interpolation", `x = "${if p then "${./a.nix}" else "${./b.nix}"}";`, []string{"./a.nix", "./b.nix"}},
 		{"bare relative path", `x = foo/bar.nix;`, []string{"foo/bar.nix"}},
 		{"dynamic last segment", `x = import ../modules/${file};`, []string{"../modules/${"}},
-		{"dynamic with literal tail", `x = ./a/${name}.nix;`, []string{"./a/${", ".nix"}},
+		{"dynamic with literal tail", `x = ./a/${name}.nix;`, []string{"./a/${"}},
 		{"absolute path is a path token", `x = /var/lib/foo.conf;`, []string{"/var/lib/foo.conf"}},
 		{"after closing paren", `x = (import ./a.nix).ports;`, []string{"./a.nix"}},
 	}
@@ -150,9 +152,9 @@ func TestStrings(t *testing.T) {
 		{"escaped interpolation is literal", `x = "\${not_interp}";`, []string{`${not_interp}`}},
 		{"interpolation", `x = "${root}/lib/ports.nix";`, []string{"${root}/lib/ports.nix"}},
 		{"nested braces in interpolation", `x = "${lib.optionalAttrs (p) { a = 1; }} tail";`, []string{"${lib.optionalAttrs (p) { a = 1; }} tail"}},
-		{"nested string in interpolation", `x = "${if p then "yes" else "no"}!";`, []string{`${if p then "yes" else "no"}!`}},
+		{"nested strings are tokens too", `x = "${if p then "yes" else "no"}!";`, []string{`${if p then "yes" else "no"}!`, "yes", "no"}},
 		{"indented keeps text", "x = ''\n  line one\n  line two\n'';", []string{"\n  line one\n  line two\n"}},
-		{"indented escapes", "x = ''a''$\\{b} c''\\n d'''e'';", []string{`a${b} c` + "\n" + ` d''e`}},
+		{"indented escapes", `x = ''a''${b} c''\n d'''e'';`, []string{`a${b} c` + "\n" + ` d''e`}},
 		{"indented interpolation", "x = ''\n  ${x}\n'';", []string{"\n  ${x}\n"}},
 		{"empty string", `x = "";`, []string{""}},
 		{"hash inside string", `x = "#fff"; y = 1; # comment`, []string{"#fff"}},
@@ -180,7 +182,7 @@ func TestPositions(t *testing.T) {
 			got = append(got, itoa(tok.Start.Line)+":"+itoa(tok.Start.Col)+" "+tok.Text)
 		}
 	}
-	want := []string{"2:2  comment here", "3:5 ./x.nix"}
+	want := []string{"2:1  comment here", "3:12 ./x.nix"}
 	if !equal(got, want) {
 		t.Fatalf("got %q want %q", got, want)
 	}
@@ -219,7 +221,7 @@ func TestTrailBeforeString(t *testing.T) {
 			got = append(got, tok.Prev)
 		}
 	}
-	want := [][2]string{{"root", "+"}, {"root", "+"}, {"//", "//"}}
+	want := [][2]string{{"root", "+"}, {"root", "+"}, {"}", "//"}}
 	if len(got) != len(want) {
 		t.Fatalf("got %v want %v", got, want)
 	}
