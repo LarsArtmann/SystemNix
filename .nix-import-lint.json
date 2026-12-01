@@ -1,0 +1,41 @@
+{
+  // nix-import-lint: every .nix file must be reachable from an entrypoint
+  // or carry an `# nix-import-lint: intentional-orphan` block that says why.
+  // Run: `nix run .#nix-import-lint`. Enforced by
+  // checks.x86_64-linux.nix-import-lint and the pre-commit hook.
+
+  // Everything must be reachable from these files.
+  "entrypoints": ["flake.nix"],
+
+  // Directories whose .nix files are imported at run time by the
+  // readDir-and-filter loop over `moduleDirs` in flake.nix. A static
+  // reading cannot follow that loop, so it is declared here and
+  // cross-checked against the code: flake.nix must still name the
+  // directory, must still call readDir, and every exclusion must appear
+  // there as a string literal (rule NIL007).
+  "discovery": [
+    { "dir": "modules/nixos/services", "exclude": ["_*.nix"], "declaredIn": "flake.nix" },
+    { "dir": "modules/nixos/desktop", "exclude": ["_*.nix"], "declaredIn": "flake.nix" }
+  ],
+
+  // Non-Nix files that may name .nix files: a script that evaluates or
+  // copies a file is a legitimate consumer of it. Docs never count.
+  "scriptGlobs": [
+    "scripts/**/*.sh",
+    ".githooks/*",
+    ".github/workflows/*.yml",
+    ".github/workflows/*.yaml"
+  ],
+
+  // Expressions that evaluate to the repository root inside strings
+  // ("${root}/lib/x.nix", root + "/lib/x.nix").
+  "rootAliases": ["root", "self", "inputs.self"],
+
+  // Where an orphan below a path is wired in; the first match wins.
+  "fixHints": [
+    { "glob": "flake/parts/**", "hint": "add one ./flake/parts/... line to the `imports` list in flake.nix (part files are imported explicitly, nothing discovers them)" },
+    { "glob": "modules/nixos/*/_*.nix", "hint": "`_`-prefixed files are skipped by the module auto-discovery: import it from the module or check that owns it" },
+    { "glob": "tests/test-*.nix", "hint": "register it in tests/default.nix" },
+    { "glob": "pkgs/*.nix", "hint": "callPackage it where it is consumed (flake/parts/packages.nix, a service module, or a check)" }
+  ]
+}

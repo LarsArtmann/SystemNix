@@ -2,12 +2,17 @@
 // files of the repository, and the text of a script into the .nix paths it
 // names.
 //
-// Three reference kinds exist because Nix offers three ways to name a file:
-// a path literal (./lib/x.nix), a string joined onto the flake root
-// (root + "/lib/x.nix", "${root}/lib/x.nix") and an interpolated path whose
-// last segment is computed at run time (../services/${file}). The third
-// cannot name one file, so it records the directory and the bare filename
-// strings of the repository supply the candidates.
+// Nix offers several ways to name a file, and every one is read:
+//
+//   - a path literal: ./lib/x.nix, ../lib, foo/bar.nix
+//   - a string joined onto the repository root: root + "/lib/x.nix",
+//     "${root}/lib/x.nix"
+//   - a string joined onto a bound directory: fixture = root + "/tests";
+//     "${fixture}/sample.nix"
+//   - an interpolated path whose last segment is computed at run time:
+//     ../services/${file}. That one cannot name a single file, so it
+//     records the directory, and the bare filename strings of the
+//     repository supply the candidates.
 package refs
 
 import (
@@ -60,7 +65,7 @@ type Ref struct {
 	Pos  nixlex.Pos
 	Text string // as written
 	To   string // repository-relative slash path, or a bare filename for Name
-	Via  string // "path" for a path literal, "string" for a string joined onto the root
+	Via  string // "path" for a path literal, "string" for anything built from strings
 }
 
 // Site is a readDir or listFilesRecursive call: a directory whose entries
@@ -99,12 +104,12 @@ func (m MapFS) Stat(rel string) (bool, bool) {
 }
 
 type extractor struct {
-	file    string
-	dir     string
-	fs      FS
-	aliases []string
-	via     string
-	set     Set
+	dir      string
+	fs       FS
+	aliases  []string
+	via      string
+	set      Set
+	bindings map[string][]string
 }
 
 // Extract lists what the file at filePath (repository-relative) references.
@@ -113,123 +118,216 @@ type extractor struct {
 // file's reference list is incomplete.
 func Extract(filePath string, src []byte, aliases []string, fs FS) (Set, []nixlex.Problem) {
 	toks, problems := nixlex.Lex(src, "readDir", "listFilesRecursive")
-	x := &extractor{file: filePath, dir: path.Dir(filePath), fs: fs, aliases: aliases}
+	x := &extractor{dir: path.Dir(filePath), fs: fs, aliases: aliases, bindings: map[string][]string{}}
 	x.set.Tokens = toks
+	x.bind(toks)
 	for _, t := range toks {
 		switch t.Kind {
 		case nixlex.KindPath:
 			x.via = "path"
-			x.fromPath(t)
+			x.add(t.Start, x.fromPath(t)...)
 		case nixlex.KindString:
 			x.via = "string"
-			x.fromString(t)
+			x.add(t.Start, x.fromString(t)...)
 		}
 	}
 	x.findSites(toks)
 	return x.set, problems
 }
 
-func (x *extractor) fromPath(t nixlex.Token) {
+func (x *extractor) fromPath(t nixlex.Token) []Ref {
 	rel, inside := x.resolve(t.Text)
 	if !inside {
-		return
+		return nil
 	}
 	if t.Dynamic {
-		x.add(DirDynamic, t.Start, t.Text, rel)
-		return
+		return []Ref{{Kind: DirDynamic, Text: t.Text, To: rel}}
 	}
 	if t.Absolute {
-		return
+		return nil
 	}
 	file, dir := x.fs.Stat(rel)
 	switch {
 	case file:
-		x.add(File, t.Start, t.Text, rel)
+		return []Ref{{Kind: File, Text: t.Text, To: rel}}
 	case dir:
-		x.add(Dir, t.Start, t.Text, rel)
+		return []Ref{{Kind: Dir, Text: t.Text, To: rel}}
 	case t.Dotted:
-		x.add(Missing, t.Start, t.Text, rel)
+		return []Ref{{Kind: Missing, Text: t.Text, To: rel}}
 	}
+	return nil
 }
 
-func (x *extractor) fromString(t nixlex.Token) {
+func (x *extractor) fromString(t nixlex.Token) []Ref {
 	parts := t.Parts
 	if len(parts) == 0 {
-		return
+		return nil
 	}
 	if !interpolated(parts) {
-		x.literal(t, parts[0].Literal)
-		return
+		return x.literal(t, parts[0].Literal)
 	}
 	lead := parts[0]
 	switch {
 	case !lead.IsInterp:
 		if rootPath(lead.Literal) && strings.HasSuffix(lead.Literal, "/") {
-			x.add(DirDynamic, t.Start, lead.Literal, path.Clean(strings.TrimPrefix(lead.Literal, "/")))
+			return []Ref{{Kind: DirDynamic, Text: lead.Literal, To: path.Clean(strings.TrimPrefix(lead.Literal, "/"))}}
 		}
-	case x.alias(lead.Interp):
-		x.tail(t, parts[1:], "")
+		return nil
+	case len(x.bases(lead.Interp)) > 0:
+		return x.tail(t, parts[1:], x.bases(lead.Interp))
 	default:
-		if base, ok := x.pathBase(lead.Tokens); ok {
-			x.tail(t, parts[1:], base)
-		}
+		return nil
 	}
 }
 
-// literal classifies a string without interpolations. A string is only a
-// repository path when it resolves; one that does not resolve is reported
-// as Missing only when the tokens before it tie it to the repository root
-// (root + "/x"), because a bare "/x" string may belong to any tree.
-func (x *extractor) literal(t nixlex.Token, text string) {
+// literal classifies a string without interpolations. A string is a
+// repository path when it resolves below one of its bases: the repository
+// root for root + "/x", a bound directory for dir + "/x", or nothing for a
+// bare "/x", which may belong to any tree. A string that resolves below no
+// base is reported as Missing only when a base exists.
+func (x *extractor) literal(t nixlex.Token, text string) []Ref {
 	if !rootPath(text) {
 		if bareName(text) {
-			x.add(Name, t.Start, text, text)
+			return []Ref{{Kind: Name, Text: text, To: text}}
 		}
-		return
+		return nil
 	}
-	rel := strings.TrimPrefix(text, "/")
-	file, dir := x.fs.Stat(rel)
-	switch {
-	case file:
-		x.add(File, t.Start, text, rel)
-	case dir:
-		x.add(Dir, t.Start, text, rel)
-	case x.anchored(t.Prev):
-		x.add(Missing, t.Start, text, rel)
+	bases := x.concatBases(t.Prev)
+	refs := x.below(bases, strings.TrimPrefix(text, "/"), t.Start, text)
+	if len(bases) > 0 && len(refs) == 0 {
+		return []Ref{{Kind: Missing, Text: text, To: path.Join(bases[0], strings.TrimPrefix(text, "/"))}}
 	}
+	return refs
 }
 
-// tail handles the parts after a leading interpolation that names a base
-// directory (the repository root for an alias, otherwise the directory of
-// the interpolated path).
-func (x *extractor) tail(t nixlex.Token, rest []nixlex.Part, base string) {
+// tail handles the parts after a leading interpolation that names base
+// directories (the repository root for an alias, the bound directories of
+// a name, the directory of an interpolated path).
+func (x *extractor) tail(t nixlex.Token, rest []nixlex.Part, bases []string) []Ref {
 	if len(rest) == 0 {
-		return
+		return nil
 	}
-	if !interpolated(rest) {
-		x.staticTail(t, rest, base)
-		return
-	}
-	if lead := rest[0]; !lead.IsInterp && strings.HasSuffix(lead.Literal, "/") {
-		x.add(DirDynamic, t.Start, lead.Literal, path.Join(base, strings.TrimPrefix(lead.Literal, "/")))
-	}
-}
-
-func (x *extractor) staticTail(t nixlex.Token, rest []nixlex.Part, base string) {
 	var text strings.Builder
 	for _, p := range rest {
 		text.WriteString(p.Literal)
 	}
-	rel := path.Join(base, strings.TrimPrefix(text.String(), "/"))
-	file, dir := x.fs.Stat(rel)
-	switch {
-	case file:
-		x.add(File, t.Start, text.String(), rel)
-	case dir:
-		x.add(Dir, t.Start, text.String(), rel)
-	default:
-		x.add(Missing, t.Start, text.String(), rel)
+	if interpolated(rest) {
+		if lead := rest[0]; !lead.IsInterp && strings.HasSuffix(lead.Literal, "/") {
+			var out []Ref
+			for _, base := range bases {
+				out = append(out, Ref{Kind: DirDynamic, Text: lead.Literal, To: path.Join(base, strings.TrimPrefix(lead.Literal, "/"))})
+			}
+			return out
+		}
+		return nil
 	}
+	if len(bases) > 0 {
+		name := strings.TrimPrefix(text.String(), "/")
+		refs := x.below(bases, name, t.Start, text.String())
+		if len(refs) == 0 {
+			return []Ref{{Kind: Missing, Text: text.String(), To: path.Join(bases[0], name)}}
+		}
+		return refs
+	}
+	return nil
+}
+
+// below resolves name below every base that has it.
+func (x *extractor) below(bases []string, name string, pos nixlex.Pos, text string) []Ref {
+	var out []Ref
+	for _, base := range bases {
+		rel := path.Join(base, name)
+		file, dir := x.fs.Stat(rel)
+		switch {
+		case file:
+			out = append(out, Ref{Kind: File, Pos: pos, Text: text, To: rel})
+		case dir:
+			out = append(out, Ref{Kind: Dir, Pos: pos, Text: text, To: rel})
+		}
+	}
+	return out
+}
+
+// bases lists the directories an interpolation expression may evaluate to.
+func (x *extractor) bases(expr string) []string {
+	if x.alias(expr) {
+		return []string{""}
+	}
+	if bound, ok := x.bindings[expr]; ok {
+		return bound
+	}
+	return nil
+}
+
+// concatBases lists the directories a `+` concatenation may hang off: the
+// token before the `+` must be a root alias, a bound name or a path.
+func (x *extractor) concatBases(prev [2]string) []string {
+	if prev[1] != "+" {
+		return nil
+	}
+	if bases := x.bases(prev[0]); len(bases) > 0 {
+		return bases
+	}
+	if !strings.HasPrefix(prev[0], "./") && !strings.HasPrefix(prev[0], "../") {
+		return nil
+	}
+	rel, inside := x.resolve(prev[0])
+	if !inside {
+		return nil
+	}
+	if _, dir := x.fs.Stat(rel); dir {
+		return []string{rel}
+	}
+	return nil
+}
+
+// bind records every binding whose value is one path or one root-anchored
+// string: `fixture = root + "/tests";` makes ${fixture} a known base.
+func (x *extractor) bind(toks []nixlex.Token) {
+	for i, t := range toks {
+		if t.Kind != nixlex.KindBind || strings.Contains(t.Text, ".") {
+			continue
+		}
+		value, ok := x.singleValue(toks[i+1:])
+		if !ok {
+			continue
+		}
+		var refs []Ref
+		switch value.Kind {
+		case nixlex.KindPath:
+			refs = x.fromPath(value)
+		case nixlex.KindString:
+			x.via = "string"
+			refs = x.fromString(value)
+		}
+		for _, r := range refs {
+			if r.Kind == File || r.Kind == Dir {
+				x.bindings[t.Text] = appendUnique(x.bindings[t.Text], r.To)
+			}
+		}
+	}
+}
+
+// singleValue returns the value of a binding when it is exactly one path
+// or string token, ignoring the tokens nested inside a string.
+func (x *extractor) singleValue(rest []nixlex.Token) (nixlex.Token, bool) {
+	end := slices.IndexFunc(rest, func(t nixlex.Token) bool { return t.Kind == nixlex.KindOp && t.Text == ";" })
+	if end < 0 {
+		return nixlex.Token{}, false
+	}
+	var top []nixlex.Token
+	for _, t := range rest[:end] {
+		nested := slices.ContainsFunc(top, func(s nixlex.Token) bool {
+			return s.Kind == nixlex.KindString && s.Start.Offset < t.Start.Offset && t.Start.Offset < s.End.Offset
+		})
+		if !nested {
+			top = append(top, t)
+		}
+	}
+	if len(top) == 1 && (top[0].Kind == nixlex.KindPath || top[0].Kind == nixlex.KindString) {
+		return top[0], true
+	}
+	return nixlex.Token{}, false
 }
 
 func (x *extractor) findSites(toks []nixlex.Token) {
@@ -267,18 +365,6 @@ func (x *extractor) dirOperand(t nixlex.Token) (string, bool) {
 	return rel, dir
 }
 
-func (x *extractor) pathBase(toks []nixlex.Token) (string, bool) {
-	if len(toks) != 1 || toks[0].Kind != nixlex.KindPath || toks[0].Dynamic || toks[0].Absolute || !toks[0].Dotted {
-		return "", false
-	}
-	rel, inside := x.resolve(toks[0].Text)
-	if !inside {
-		return "", false
-	}
-	_, dir := x.fs.Stat(rel)
-	return rel, dir
-}
-
 // resolve makes text repository-relative to this file. inside is false for
 // a path that climbs out of the repository.
 func (x *extractor) resolve(text string) (rel string, inside bool) {
@@ -291,19 +377,23 @@ func (x *extractor) resolve(text string) (rel string, inside bool) {
 
 func (x *extractor) alias(expr string) bool { return slices.Contains(x.aliases, expr) }
 
-func (x *extractor) anchored(prev [2]string) bool { return prev[1] == "+" && x.alias(prev[0]) }
+func (x *extractor) add(pos nixlex.Pos, refs ...Ref) {
+	for _, r := range refs {
+		r.Pos = pos
+		r.Via = x.via
+		x.set.Refs = append(x.set.Refs, r)
+	}
+}
 
-func (x *extractor) add(kind Kind, pos nixlex.Pos, text, to string) {
-	x.set.Refs = append(x.set.Refs, Ref{Kind: kind, Pos: pos, Text: text, To: to, Via: x.via})
+func appendUnique(list []string, value string) []string {
+	if slices.Contains(list, value) {
+		return list
+	}
+	return append(list, value)
 }
 
 func interpolated(parts []nixlex.Part) bool {
-	for _, p := range parts {
-		if p.IsInterp {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(parts, func(p nixlex.Part) bool { return p.IsInterp })
 }
 
 var (

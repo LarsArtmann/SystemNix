@@ -28,7 +28,10 @@ const (
 	KindString
 	// KindIdent is an identifier the caller asked to watch.
 	KindIdent
-	// KindOp is one of the few operators callers need: `{`, `}`, `+`.
+	// KindBind is an identifier directly followed by `=`: the name of a
+	// let binding or attribute being defined.
+	KindBind
+	// KindOp is one of the few operators callers need: `{`, `}`, `+`, `;`.
 	KindOp
 )
 
@@ -313,6 +316,19 @@ func (l *lexer) word() {
 	if last := text[strings.LastIndexByte(text, '.')+1:]; watched(l.watch, last) {
 		l.emit(Token{Kind: KindIdent, Start: start, End: l.pos(), Text: last})
 	}
+	if l.assigns() {
+		l.emit(Token{Kind: KindBind, Start: start, End: l.pos(), Text: text})
+	}
+}
+
+// assigns reports whether the identifier just consumed is followed by a
+// single `=`, which makes it the name of a binding or attribute.
+func (l *lexer) assigns() bool {
+	i := 0
+	for c := l.peek(i); c == ' ' || c == '\t' || c == '\n' || c == '\r'; c = l.peek(i) {
+		i++
+	}
+	return l.peek(i) == '=' && l.peek(i+1) != '='
 }
 
 // identifier consumes `name`, `name'` and dotted selections such as
@@ -419,7 +435,7 @@ func (l *lexer) operator() {
 		l.advance()
 	}
 	l.raw(text)
-	if text == "{" || text == "}" || text == "+" {
+	if text == "{" || text == "}" || text == "+" || text == ";" {
 		l.emit(Token{Kind: KindOp, Start: start, End: l.pos(), Text: text})
 	}
 }
