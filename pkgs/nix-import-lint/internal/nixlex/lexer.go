@@ -123,7 +123,7 @@ func (l *lexer) run(stopAtBrace bool) {
 		case c == '.' && (l.peek(1) == '/' || (l.peek(1) == '.' && l.peek(2) == '/')):
 			l.dottedPath()
 		case c == '/' && isPathChar(l.peek(1)):
-			l.pathFrom(l.pos(), true)
+			l.pathFrom(l.pos(), true, true)
 		case isLetter(c) || c == '_' || isDigit(c):
 			l.word()
 		default:
