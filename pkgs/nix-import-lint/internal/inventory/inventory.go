@@ -22,6 +22,7 @@ type File struct {
 	Path      string // repository-relative, slash-separated
 	Untracked bool   // on disk but not in the git index
 }
+
 // Inventory is the file set plus a cached view of what exists.
 type Inventory struct {
 	Root    string
@@ -31,6 +32,7 @@ type Inventory struct {
 	stat    map[string]entry
 }
 
+// entry is a cached stat result; a nil value means the path does not exist.
 type entry struct{ value fs.FileInfo }
 
 // Load lists root. exclude names .nix paths to skip; scriptGlobs match the
@@ -79,9 +81,6 @@ func Load(root string, exclude, scriptGlobs []string) (*Inventory, error) {
 
 // IsNix reports whether rel is a listed .nix file.
 func (inv *Inventory) IsNix(rel string) bool { return inv.nix[rel] }
-
-// Untracked reports whether rel is on disk but outside the git index.
-// It is linear in the file count; prefer File.Unmarshal during a walk.
 
 // Stat reports whether rel exists as a file or a directory.
 func (inv *Inventory) Stat(rel string) (file, dir bool) {

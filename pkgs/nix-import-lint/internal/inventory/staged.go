@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 )
 
 // Change is what the git index does to a path, relative to HEAD.
@@ -116,14 +115,4 @@ func changeOf(letter byte) (Change, error) {
 		return 0, fmt.Errorf("the git index has an unmerged path: resolve the conflict, then run again")
 	}
 	return 0, fmt.Errorf("git printed an unknown change status %q", letter)
-}
-
-func gitOutput(root string, args ...string) ([]byte, error) {
-	cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	if err := cmd.Run(); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
 }
