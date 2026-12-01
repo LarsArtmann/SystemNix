@@ -239,6 +239,13 @@ _: {
             assertion = !cfg.oidcLink.enable || enableOidc;
             message = "services.miniflux.oidcLink.enable requires the Pocket ID OIDC stack (services.pocket-id-config.enable + provision.enable) — there is no Pocket ID sub to link without it.";
           }
+          {
+            # Self-pin (2026-12-01 stale dump): read the RENDERED timer, so a
+            # later edit dropping the boot-settled trigger fails eval instead
+            # of silently consuming the next post-outage catch-up.
+            assertion = (config.systemd.timers.miniflux-backup.timerConfig.OnBootSec or null) == "10min";
+            message = "miniflux-backup.timer: OnBootSec must stay 10min - without it the Persistent catch-up fires at timers.target before the DAS enumerates, and a run lost behind the pool mount's device timeout is never replayed (2026-12-01: 26 h stale dump)";
+          }
         ];
 
         # Static system user, NOT DynamicUser: postgres peer auth must resolve

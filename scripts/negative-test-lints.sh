@@ -1293,5 +1293,16 @@ eval_case restartpolicy restart-defaults-dropped fail 'geometrikks.service: Rest
 eval_case restartpolicy comment-control pass - \
   'append:modules/nixos/services/geometrikks.nix:# restartpolicy control'
 
+# The miniflux-backup boot-settled trigger (2026-12-01 stale dump): the box
+# was off across the 02:45 window, the Persistent catch-up fired at 03:49:36
+# behind an unmounted pool, never started the service, and the stamp was
+# consumed (26 h stale at 05:35). The module pins OnBootSec=10min on the
+# RENDERED timer: leg 1 drops the line and the toplevel eval must throw the
+# pin, leg 2 is the comment-only control.
+eval_case minifluxbootsettle onbootsec-dropped fail 'miniflux-backup.timer: OnBootSec must stay 10min' \
+  'sed:modules/nixos/services/miniflux.nix:s|^            OnBootSec = "10min";$||'
+eval_case minifluxbootsettle comment-control pass - \
+  'append:modules/nixos/services/miniflux.nix:# minifluxbootsettle control'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
