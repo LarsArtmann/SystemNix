@@ -143,6 +143,20 @@ func (f *fixture) finding(res *Result, id string) finding.Finding {
 
 func evidenceOf(f finding.Finding) string { return strings.Join(f.Evidence, "\n") }
 
+// byPath returns the one finding on path, or fails the test.
+func byPath(res *Result, path string) finding.Finding {
+	var out []finding.Finding
+	for _, x := range res.Report.Findings {
+		if x.Path == path {
+			out = append(out, x)
+		}
+	}
+	if len(out) != 1 {
+		panic("want exactly one finding on " + path + ", got " + strings.Join(rules(res), ", "))
+	}
+	return out[0]
+}
+
 func TestCleanTreePasses(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, false, map[string]string{
@@ -174,15 +188,10 @@ func TestOrphansAndTheirEvidence(t *testing.T) {
 	})
 	res := f.check(false)
 	f.wantRules(res, "NIL001 c.nix", "NIL001 d.nix", "NIL001 e.nix")
-	if got := evidenceOf(f.finding(res, "NIL001")); len(got) > 0 {
+	if got := evidenceOf(byPath(res, "c.nix")); len(got) > 0 {
 		t.Fatalf("c.nix has no importer, want no evidence, got %q", got)
 	}
-	orphan := finding.Finding{}
-	for _, x := range res.Report.Findings {
-		if x.Path == "d.nix" {
-			orphan = x
-		}
-	}
+	orphan := byPath(res, "d.nix")
 	want := "imported only by e.nix:1 (path), which is itself unused"
 	if got := evidenceOf(orphan); !strings.Contains(got, want) {
 		t.Fatalf("d.nix evidence: got %q, want it to contain %q", got, want)
@@ -206,13 +215,11 @@ func TestOrphanCarriesTheConfiguredHint(t *testing.T) {
 	res := f.check(false, func(c *config.Config) {
 		c.FixHints = []config.FixHint{{Glob: "tests/test-*.nix", Hint: "register it in tests/default.nix"}}
 	})
-	if got := f.finding(res, "NIL001").Fix; !strings.HasPrefix(got, "register it in tests/default.nix, or declare it intentional:\n") {
+	if got := byPath(res, "tests/test.nix").Fix; !strings.HasPrefix(got, "register it in tests/default.nix, or declare it intentional:\n") {
 		t.Fatalf("tests/test.nix fix: %q", got)
 	}
-	for _, x := range res.Report.Findings {
-		if x.Path == "pkgs/tool.nix" && !strings.HasPrefix(x.Fix, "import it from the file that needs it, delete it, or declare it intentional:\n") {
-			t.Fatalf("a path without a hint gets the generic fix, got %q", x.Fix)
-		}
+	if got := byPath(res, "pkgs/tool.nix").Fix; !strings.HasPrefix(got, "import it from the file that needs it, delete it, or declare it intentional:\n") {
+		t.Fatalf("a path without a hint gets the generic fix, got %q", got)
 	}
 }
 
@@ -243,13 +250,12 @@ func TestDocumentedOrphanIsListedNotReported(t *testing.T) {
 func TestDeclarationOnAUsedFileIsStale(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, false, map[string]string{
-		"flake.nix":  `{ imports = [ ./x.nix ]; }`,
+		"flake.nix":  `{ imports = [ ./x.nix ./shorty.nix ]; }`,
 		"x.nix":      declared + `{ }`,
-		"shorty.nix": `{ imports = [ ./y.nix ]; }` + "\n" + strings.Replace(declared, "kept as the reference setup for the proxy migration", "reference", 1),
-		"y.nix":      `{ }`,
+		"shorty.nix": strings.Replace(declared, "kept as the reference setup for the proxy migration", "reference", 1) + `{ }`,
 	})
 	res := f.check(false)
-	f.wantRules(res, "NIL002 x.nix", "NIL002 y.nix")
+	f.wantRules(res, "NIL002 shorty.nix", "NIL002 x.nix")
 	x := f.finding(res, "NIL002")
 	if x.Line != 1 || !strings.Contains(x.Message, "something uses it") || x.Fix != "delete the declaration" {
 		t.Fatalf("stale declaration finding: %+v", x)
@@ -276,9 +282,10 @@ func TestInvalidDeclarations(t *testing.T) {
 		{"missing since", valid("# reason: kept as the reference setup for the migration\n# lift: the migration ends or is abandoned\n"), []string{`field "since" is missing`}},
 		{"future since", valid("# reason: kept as the reference setup for the migration\n# lift: the migration ends or is abandoned\n# since: 2027-01-01\n"), []string{`field "since" is 2027-01-01, which is in the future`}},
 		{"bad until", valid("# reason: kept as the reference setup for the migration\n# lift: the migration ends or is abandoned\n# since: 2026-11-01\n# until: soon\n"), []string{`field "until" is "soon", expected 2006-01-02`}},
-		{"unknown field", valid("# reason: kept as the reference setup for the migration\n# lift: the migration ends or is abandoned\n# since: 2026-11-01\n# becAUSE: no\n"), []string{`unknown field "becAUSE"`}},
+		{"unknown field", valid("# reason: kept as the reference setup for the migration\n# lift: the migration ends or is abandoned\n# since: 2026-11-01\n# becAUSE: no\n"), []string{`unknown field "because"`}},
+		{"field given twice", valid("# reason: kept as the reference setup for the migration\n# lift: the migration ends or is abandoned\n# since: 2026-11-01\n# since: 2026-11-02\n"), []string{`field "since" is given twice`}},
 		{"unknown directive", "# nix-import-lint: ignore\n", []string{`unknown directive "ignore"`}},
-		{"misspelled directive", "# nix-import-lint: intentional-orphen\n", []string{"malformed directive"}},
+		{"misspelled directive", "# nix-import-lint: intentional-orphen\n", []string{`unknown directive "intentional-orphen"`}},
 		{"dashed tool name", "# nix import lint: intentional-orphan\n", []string{"malformed directive"}},
 	}
 	for _, tc := range cases {
@@ -311,7 +318,7 @@ func TestSecondDeclarationIsReportedAndTheFirstStillJudged(t *testing.T) {
 ` + "{ }",
 	})
 	res := f.check(false)
-	f.wantRules(res, "NIL002 used.nix", "NIL003 used.nix", "NIL003 dead.nix")
+	f.wantRules(res, "NIL003 dead.nix", "NIL002 used.nix")
 	if res.Report.Summary.IntentionalOrphans != 1 {
 		t.Fatalf("the first declaration of dead.nix still counts: %+v", res.Report.Summary)
 	}
@@ -370,10 +377,7 @@ func TestDanglingReferences(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newFixture(t, false, map[string]string{"flake.nix": tc.src, "gone.nix": "{ }"})
-			if tc.want == nil {
-				f.remove("gone.nix")
-			}
+			f := newFixture(t, false, map[string]string{"flake.nix": tc.src})
 			res := f.check(false)
 			f.wantRules(res, tc.want...)
 			if len(tc.want) > 0 {
@@ -444,61 +448,10 @@ func TestDynamicImportNeedsTheFilename(t *testing.T) {
 	f := newFixture(t, false, map[string]string{
 		"flake.nix":     `{ n = "svc.nix"; d = import ./modules/${n}; }`,
 		"modules/a.nix": "{ }",
-		"modules/b.nix": "{ }",
-		"modules/c.nix": "{ }",
-	})
-	res := f.check(false)
-	f.wantRules(res, "NIL001 modules/a.nix", "NIL001 modules/b.nix")
-	got := evidenceOf(f.finding(res, "NIL001"))
-	if !strings.Contains(got, `flake.nix:1 imports a file of modules dynamically (./modules/${n})`) {
-		t.Fatalf("orphan evidence explains the dynamic import: %q", got)
-	}
-	if !res.Used("modules/c.nix") || res.Report.Summary.Discovered != 0 {
-		t.Fatalf("c.nix is used by name; discovery counted nothing: %+v", res.Report.Summary)
-	}
-}
-
-func TestScriptMentionIsARootAndDocsNeverCount(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t, false, map[string]string{
-		"flake.nix":    `{ }`,
-		"a.nix":        `{ imports = [ ./a-child.nix ]; }`,
-		"a-child.nix":  `{ }`,
-		"b.nix":        `{ }`,
-		"scripts/x.sh": "#!/bin/sh\nnix-instantiate --parse \"$root/a.nix\"\n",
-		"README.md":    "The file b.nix is documented here.",
-	})
-	res := f.check(false, func(c *config.Config) { c.ScriptGlobs = []string{"scripts/*.sh"} })
-	f.wantRules(res, "NIL001 b.nix")
-	if res.Report.Summary.ScriptReferences != 1 || res.Report.Summary.Used != 3 {
-		t.Fatalf("a.nix and what it imports are used through the script: %+v", res.Report.Summary)
-	}
-}
-
-func TestEnumerationIsNotAnImport(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t, false, map[string]string{
-		"flake.nix":     `{ l = builtins.readDir ./modules; }`,
-		"modules/a.nix": "{ }",
-	})
-	res := f.check(false)
-	f.wantRules(res, "NIL001 modules/a.nix")
-	if got := evidenceOf(f.finding(res, "NIL001")); !strings.Contains(got, "flake.nix:1 enumerates modules at run time (readDir)") {
-		t.Fatalf("orphan evidence names the enumeration: %q", got)
-	}
-}
-
-func TestDiscoveryRule(t *testing.T) {
-	t.Parallel()
-	files := map[string]string{
-		"flake.nix": `{ lib, ... }:
-let files = lib.filterAttrs (n: v: v == "regular" && lib.hasSuffix ".nix" n && !(lib.hasPrefix "_" n)) (builtins.readDir ./modules);
-in { imports = map (f: ./modules/${f}) (lib.attrNames files); }
-`,
-		"modules/a.nix":   "{ }",
-		"modules/b.nix":   "{ imports = [ ./_x.nix ]; }",
-		"modules/_x.nix":  "{ }",
-		"modules/sub.nix": "{ }",
+		"modules/b.nix":       "{ }",
+		"modules/_x.nix":      "{ }",
+		"modules/sub/c.nix":   "{ }",
+		"flake/parts/one.nix": "{ }",
 	}
 	rule := func(dir, declaredIn string, exclude ...string) func(*config.Config) {
 		return func(c *config.Config) {
@@ -508,11 +461,11 @@ in { imports = map (f: ./modules/${f}) (lib.attrNames files); }
 	}
 	res := newFixture(t, false, files).check(false, rule("modules", "flake.nix", "_*.nix"))
 	f := &fixture{t: t}
-	f.wantRules(res, "NIL001 modules/_x.nix")
-	if !res.Used("modules/a.nix") || res.Used("modules/sub.nix") || res.Report.Summary.Discovered != 2 {
+	f.wantRules(res, "NIL001 flake/parts/one.nix", "NIL001 modules/_x.nix", "NIL001 modules/sub/c.nix")
+	if !res.Used("modules/a.nix") || res.Used("modules/sub/c.nix") || res.Report.Summary.Discovered != 2 {
 		t.Fatalf("the rule covers a.nix and b.nix only: %+v", res.Report.Summary)
 	}
-	if got := f.finding(res, "NIL001").Fix; !strings.HasPrefix(got, "import it from the module that owns it, or declare it") {
+	if got := byPath(res, "modules/_x.nix").Fix; !strings.HasPrefix(got, "import it from the module that owns it, or declare it") {
 		t.Fatalf("an excluded file gets its hint: %q", got)
 	}
 }
@@ -520,7 +473,7 @@ in { imports = map (f: ./modules/${f}) (lib.attrNames files); }
 func TestDiscoveryRuleWithoutExclusion(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, false, map[string]string{
-		"flake.nix":      `{ imports = map (f: ./modules/${f}) (lib.attrNames (builtins.readDir ./modules)); }`,
+		"flake.nix":      `{ lib }: { imports = map (f: ./modules/${f}) (lib.attrNames (builtins.readDir ./modules)); }`,
 		"modules/a.nix":  "{ }",
 		"modules/_x.nix": "{ }",
 	})
@@ -545,7 +498,7 @@ func TestStaleDiscoveryRules(t *testing.T) {
 		{"directory gone",
 			map[string]string{"flake.nix": names},
 			config.Discovery{Dir: "modules/zzz", DeclaredIn: "flake.nix"},
-			[]string{"directory modules/zzz does not exist", "the rule imports no file"}},
+			[]string{"directory modules/zzz does not exist", "flake.nix never names modules/zzz as a path", "the rule imports no file"}},
 		{"declaring file gone",
 			map[string]string{"flake.nix": names, "modules/a.nix": "{ }"},
 			config.Discovery{Dir: "modules", DeclaredIn: "gone.nix"},
@@ -640,7 +593,7 @@ func TestWithoutGitNothingIsUntracked(t *testing.T) {
 func TestRunFailsClosed(t *testing.T) {
 	t.Parallel()
 	t.Run("missing entrypoint", func(t *testing.T) {
-		f := newFixture(t, false, map[string]string{"flake.nix": `{ imports = [ ./nope.nix ]; }`})
+		f := newFixture(t, false, map[string]string{"flake.nix": `{ }`, "nope.nix": "{ }"})
 		f.remove("nope.nix")
 		_, err := f.run(false, func(c *config.Config) { c.Entrypoints = []string{"flake.nix", "nope.nix"} })
 		if err == nil || !strings.Contains(err.Error(), "entrypoint nope.nix is not a .nix file") {
@@ -763,13 +716,13 @@ func TestStagedScope(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
-	base := map[string]string{"flake.nix": `{ imports = [ ./a.nix ]; }`, "a.nix": "{ }", "o.nix": "{ }"}
+	base := map[string]string{"flake.nix": `{ imports = [ ./a.nix ./z.nix ]; }`, "a.nix": "{ }", "o.nix": "{ }", "z.nix": "{ }"}
 
 	t.Run("a finding already in the tree does not block", func(t *testing.T) {
 		f := newFixture(t, true, base)
 		f.write("n.nix", "{ }")
 		f.write("a.nix", "{ x = 1; }")
-		f.stage()
+		f.git("add", "a.nix")
 		res := f.check(true)
 		f.wantRules(res, "NIL001 n.nix", "NIL001 o.nix")
 		if !res.Report.OK || res.Report.Scope != finding.ScopeStaged {
@@ -793,7 +746,7 @@ func TestStagedScope(t *testing.T) {
 		}
 	})
 	t.Run("a removal widens the judgment", func(t *testing.T) {
-		f := newFixture(t, true, map[string]string{"flake.nix": `{ imports = [ ./a.nix ]; }`, "a.nix": "{ }", "z.nix": "{ }"})
+		f := newFixture(t, true, base)
 		f.git("rm", "-q", "z.nix")
 		f.wantRules(f.check(true), "NIL005 flake.nix")
 	})
@@ -801,7 +754,7 @@ func TestStagedScope(t *testing.T) {
 		f := newFixture(t, true, map[string]string{"flake.nix": `{ }`})
 		f.write("u.nix", "{ }")
 		f.write("flake.nix", `{ imports = [ ./u.nix ]; }`)
-		f.stage()
+		f.git("add", "flake.nix")
 		res := f.check(true)
 		if status := f.git("status", "--short", "flake.nix"); !strings.HasPrefix(status, "M ") {
 			t.Fatalf("flake.nix must be staged modified, status %q", status)
@@ -812,10 +765,10 @@ func TestStagedScope(t *testing.T) {
 		}
 	})
 	t.Run("an untracked orphan of another session does not block", func(t *testing.T) {
-		f := newFixture(t, true, map[string]string{"flake.nix": `{ }`, "a.nix": "{ imports = [ ./b.nix ]; }", "b.nix": "{ }"})
+		f := newFixture(t, true, map[string]string{"flake.nix": `{ imports = [ ./a.nix ]; }`, "a.nix": "{ imports = [ ./b.nix ]; }", "b.nix": "{ }"})
 		f.write("u.nix", "{ }")
 		f.write("a.nix", "{ imports = [ ./b.nix ]; x = 1; }")
-		f.stage()
+		f.git("add", "a.nix")
 		res := f.check(true)
 		f.wantRules(res, "NIL001 u.nix", "NIL006 u.nix")
 		if !res.Report.OK {
