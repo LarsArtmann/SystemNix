@@ -12,6 +12,10 @@
 system:
 let
   flakePkg = input: (input.packages.${system} or { }).default or null;
+  # flakePkgNamed: a named (non-default) package of a flake input, or null
+  # when the locked rev does not expose it yet (filtered out below), so a
+  # consumer edit can land before the input's re-lock.
+  flakePkgNamed = input: attr: (input.packages.${system} or { }).${attr} or null;
   # flakePkgShim: consumer-side vendorHash shim (attrset overrideAttrs form
   # — .override does NOT exist on upstream-flake packages). 2026-10-15
   # fleet wave: the overnight master-tracking lock float re-staled ~22
@@ -226,6 +230,15 @@ lib.filterAttrs (_: v: v != null) {
   cqrs-lint =
     flakePkgShim inputs.go-cqrs-lite "cqrs-lint"
       "sha256-b7Ye635bEa4C9m3GZhpeLRX5Byuiaw4Q4jUhhDj6E8o=";
+  # The three sibling CLIs of cqrs-lint under go-cqrs-lite cmd/<name>/v4,
+  # packaged upstream as packages.cqrs-gen / cqrs-upgrade / cqrs-bench
+  # (flake.nix `mkCli`, 2026-12-01). No vendorHash shim: these resolve to
+  # null until the go-cqrs-lite lock moves past that flake.nix change; after
+  # the re-lock, add a shim ONLY via nix-hash-fix evidence, never by hand
+  # (the cqrs-lint history above is the pattern).
+  cqrs-gen = flakePkgNamed inputs.go-cqrs-lite "cqrs-gen";
+  cqrs-upgrade = flakePkgNamed inputs.go-cqrs-lite "cqrs-upgrade";
+  cqrs-bench = flakePkgNamed inputs.go-cqrs-lite "cqrs-bench";
   # docs-gates — the docs-health battery gates (freshness / annotate /
   # routing / cadence / strike) as one stdlib-only multi-call binary;
   # packages.default = the binary + the five legacy-name wrappers
