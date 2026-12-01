@@ -78,6 +78,30 @@ type analysis struct {
 // could not read: an unreadable or unlexable file, a missing entrypoint,
 // an invalid configuration or an empty file set is an error.
 func Run(opts Options) (*Result, error) {
+	inv, err := load(opts)
+	if err != nil {
+		return nil, err
+	}
+	a := newAnalysis(opts, inv)
+	if err := a.extract(); err != nil {
+		return nil, err
+	}
+	if err := a.wire(); err != nil {
+		return nil, err
+	}
+	a.judge()
+	if opts.Staged {
+		if err := a.markStaged(); err != nil {
+			return nil, err
+		}
+	}
+	finding.Sort(a.findings)
+	return &Result{Report: a.report(), a: a}, nil
+}
+
+// load validates the options and lists the repository. It is the gate that
+// keeps a run from passing on input it does not understand.
+func load(opts Options) (*inventory.Inventory, error) {
 	if err := opts.Config.Validate(); err != nil {
 		return nil, fmt.Errorf("invalid configuration: %w", err)
 	}
@@ -93,29 +117,16 @@ func Run(opts Options) (*Result, error) {
 			return nil, fmt.Errorf("entrypoint %s is not a .nix file under %s", e, opts.Root)
 		}
 	}
-	a := &analysis{
+	return inv, nil
+}
+
+func newAnalysis(opts Options, inv *inventory.Inventory) *analysis {
+	return &analysis{
 		cfg: opts.Config, cfgName: opts.ConfigName, now: opts.Now, inv: inv,
 		sets: map[string]refs.Set{}, decls: map[string][]declaration.Declaration{},
 		graph: reach.New(), names: map[string]bool{}, dynamic: map[string][]dynamicRef{},
 		scriptMentions: map[string][]string{}, scope: finding.ScopeTree,
 	}
-	if err := a.extract(); err != nil {
-		return nil, err
-	}
-	a.wireReferences()
-	if err := a.wireScripts(); err != nil {
-		return nil, err
-	}
-	a.wireDiscovery()
-	a.used = a.graph.Reachable(append(slices.Clone(opts.Config.Entrypoints), a.scriptRoots...))
-	a.judge()
-	if opts.Staged {
-		if err := a.markStaged(); err != nil {
-			return nil, err
-		}
-	}
-	finding.Sort(a.findings)
-	return &Result{Report: a.report(), a: a}, nil
 }
 
 // Explain returns why path is used or unused, one line per reason.

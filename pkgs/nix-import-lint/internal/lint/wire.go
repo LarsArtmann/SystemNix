@@ -3,6 +3,7 @@ package lint
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/larsartmann/systemnix/nix-import-lint/internal/config"
@@ -35,6 +36,18 @@ func (a *analysis) extract() error {
 	if len(unreadable) > 0 {
 		return fmt.Errorf("the reference list of %d file(s) is unknown, so no verdict is possible:\n%s", len(unreadable), strings.Join(unreadable, "\n"))
 	}
+	return nil
+}
+
+// wire connects every reference, script mention and discovery rule, then
+// marks what an entrypoint reaches.
+func (a *analysis) wire() error {
+	a.wireReferences()
+	if err := a.wireScripts(); err != nil {
+		return err
+	}
+	a.wireDiscovery()
+	a.used = a.graph.Reachable(append(slices.Clone(a.cfg.Entrypoints), a.scriptRoots...))
 	return nil
 }
 
