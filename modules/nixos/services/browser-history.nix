@@ -80,7 +80,7 @@
       serverPkg =
         inputs.browser-history.packages.${pkgs.stdenv.hostPlatform.system}.browser-history-server.overrideAttrs
           {
-            vendorHash = "sha256-KSxVMeWU6YuLZ2NkjCfcVjmkEZeS+Lu+GdCmEWcyG58=";
+            vendorHash = "sha256-vSJZvXr6X6M4vz0E8ZQV/SVu9UwokD9G3l+r2rxQwIc=";
           };
       agentPkg = inputs.browser-history.packages.${pkgs.stdenv.hostPlatform.system}.browser-history-agent;
       primaryUser = config.users.primaryUser or "lars";

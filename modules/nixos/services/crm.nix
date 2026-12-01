@@ -86,7 +86,7 @@
       # FOD class (module proxy re-resolves dep content): drop only when
       # upstream bakes QwestxHh (paste-upstream → push → re-lock).
       crmPkg = inputs.crm.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
-        vendorHash = "sha256-UfQaI2z8GJl+wgi6M/x4XiKzEhJZ+UpKdn7MF1xUZG4=";
+        vendorHash = "sha256-SGpORmsW6vOHfMOl0XWVTMFGMU9IyCIiFcQC1Pkrv+0=";
       };
       twentyEnabled = config.services.twenty.enable or false;
       # crm-alarm-memory-budget body: the ledger must fit the unit's

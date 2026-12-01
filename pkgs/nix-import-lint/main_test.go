@@ -112,9 +112,9 @@ func TestMissingConfigurationIsNoVerdict(t *testing.T) {
 	if code != exitError || !strings.Contains(errOut, config.FileName+": no such file") {
 		t.Fatalf("code %d, stderr %q", code, errOut)
 	}
-	code, _, errOut = cli(t, root, "-root", filepath.Join(root, "flake.nix"))
-	if code != exitError || !strings.Contains(errOut, "is this the repository root?") {
-		t.Fatalf("a file as root is no repository: code %d, stderr %q", code, errOut)
+	code, _, errOut = runIn(t, map[string]string{"flake.nix": "{ }"}, "-root", "flake.nix")
+	if code != exitError || !strings.Contains(errOut, "not a directory") {
+		t.Fatalf("a file as root holds no repository: code %d, stderr %q", code, errOut)
 	}
 }
 
