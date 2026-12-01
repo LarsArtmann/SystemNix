@@ -439,11 +439,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796140097,
-        "narHash": "sha256-UJLavQgoSbCqKFOkAJIxr+Qwe+iLXsQNXhJPkT+oGwM=",
+        "lastModified": 1796148906,
+        "narHash": "sha256-I4dk8Z6CZN8GuMyOedhts8IZLO0RRif2M0pcfLbtJdc=",
         "ref": "refs/heads/master",
-        "rev": "b3b80202eb7b488fbb5f18a5407e91ec36a2d2ba",
-        "revCount": 2091,
+        "rev": "1d0ea764ab648cb255c597c4dac118382bc233ec",
+        "revCount": 2096,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/browser-history"
       },
@@ -849,17 +849,17 @@
     "cqrs-htmx_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1793869559,
-        "narHash": "sha256-OFmL/bAPyxFEITHoRR/O8LczAfOg/7Q4tgGQG8degQE=",
+        "lastModified": 1796014635,
+        "narHash": "sha256-W0dIDwVb5zAkfFOl1DqKu0GFQvIa0mWOHDMvn8THBJA=",
         "owner": "LarsArtmann",
         "repo": "cqrs-htmx",
-        "rev": "3c544dc9aba1dc9ec008e532f1992b84314e7d1a",
+        "rev": "240ea1b9881a894a0458f4664d9a11947f2c10e7",
         "type": "github"
       },
       "original": {
         "owner": "LarsArtmann",
         "repo": "cqrs-htmx",
-        "rev": "3c544dc9aba1dc9ec008e532f1992b84314e7d1a",
+        "rev": "240ea1b9881a894a0458f4664d9a11947f2c10e7",
         "type": "github"
       }
     },

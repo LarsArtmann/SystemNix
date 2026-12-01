@@ -31,6 +31,9 @@ let
   };
 
   buildGoModule = pkgs.buildGoModule.override { go = pkgs.go_1_26; };
+  # The collector rev 850fd2d declares go >= 1.27.0 in its go.mod; the
+  # Go-1.26 toolchain stops in configurePhase (GOTOOLCHAIN=local).
+  collectorBuildGoModule = pkgs.buildGoModule.override { go = pkgs.go_1_27; };
 
   # SigNoz frontend: pnpm 10 workspace (engines pin ">=10 <11"), rolldown-vite
   # (npm-aliased as "vite"), built to a static dist served by the Go binary
@@ -117,7 +120,7 @@ let
   # the signoz-collector preStart already invokes). Do not resurrect a
   # subPackages entry for it — `no Go files in …/cmd/signozschemamigrator`
   # failed the 2026-11-27 deploy wave.
-  otelCollector = buildGoModule {
+  otelCollector = collectorBuildGoModule {
     pname = "signoz-otel-collector";
     version = collectorVersion;
     src = collectorSrcPatched;
