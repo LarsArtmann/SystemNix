@@ -142,20 +142,20 @@ func kill(t *testing.T, root string, m mutant) {
 }
 
 // suite runs the test suite of the copy, without this package's self-checks,
-// and returns its output.
+// and returns its output. The packages are listed and named explicitly:
+// the module root holds no package of its own.
 func suite(root string) (string, error) {
 	pkgs, err := output(exec.Command("go", "list", "./..."), root)
 	if err != nil {
 		return pkgs, err
 	}
-	var tested []string
+	tested := []string{"test", "-count=1", "-short"}
 	for _, pkg := range strings.Fields(pkgs) {
 		if !strings.HasSuffix(pkg, "/internal/selftest") {
 			tested = append(tested, pkg)
 		}
 	}
-	out, err := output(exec.Command("go", "test", "-count=1", "-short"), root)
-	return out, err
+	return output(exec.Command("go", tested...), root)
 }
 
 // output runs cmd below root with the child marker set and returns what it
