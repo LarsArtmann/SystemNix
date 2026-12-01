@@ -1270,6 +1270,27 @@ run_case aimeter embeddings-upstream-dropped ai-meter-alert-promql fail \
 run_case aimeter embeddings-comment-control ai-meter-alert-promql pass '' \
   'sed:modules/nixos/services/_signoz-alerts.nix:s|^    # calls themselves are the signal. The denominator is clamped at four calls$|    # calls themselves are the signal. The denominator is clamped at four calls (control)|'
 
+# The ai-meter module's four config assertions (2026-12-01) refuse at eval
+# what the proxy would refuse at start. Each leg overrides ONE option on
+# the VM node, on top of the full option set the node already sets, so the
+# render checks in the test file stay green and the module's own message is
+# the only failure.
+run_case aimeter reserve-past-concurrency ai-meter-vm fail \
+  'interactiveReserve \(8\) must be between 0 and max_concurrency-1' \
+  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { interactiveReserve = 8; });|'
+run_case aimeter reserve-negative ai-meter-vm fail \
+  'interactiveReserve \(-1\) must be between 0 and max_concurrency-1' \
+  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { interactiveReserve = -1; });|'
+run_case aimeter stale-below-poll ai-meter-vm fail \
+  'quotaSource.staleSeconds \(10\) must be at least pollSeconds' \
+  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { quotaSource = newOptions.quotaSource // { staleSeconds = 10; }; });|'
+run_case aimeter provider-without-source ai-meter-vm fail \
+  'needs services.ai-meter.quotaSource.enable = true' \
+  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { quotaSource = newOptions.quotaSource // { enable = false; }; });|'
+run_case aimeter provider-on-ungated-upstream ai-meter-vm fail \
+  'only allowed on an upstream with an admission block' \
+  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { upstreams = newOptions.upstreams // { llama-chat.quotaProvider = "zai"; }; });|'
+
 # The llama-rag leak collector's CAP_SYS_PTRACE (2026-11-29): the collector
 # is root, the module's servers run as the primary user, and `ss -tlnp` maps
 # a socket to its pid through /proc/<pid>/fd - unreadable across uids without

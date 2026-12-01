@@ -67,11 +67,12 @@ func TestExtract(t *testing.T) {
 		{"string joined onto a bound directory", `let fixture = root + "/lib"; in auditWith "${fixture}/ports.nix";`, []string{"directory:lib", "file:lib/ports.nix"}},
 		{"literal joined onto a bound directory", `let d = ../lib; in x = d + "/ports.nix";`, []string{"directory:lib", "file:lib/ports.nix"}},
 		{"literal joined onto a path", `x = ../lib + "/ports.nix";`, []string{"directory:lib", "file:lib/ports.nix"}},
-		{"bound directory bound by an alias string", `let fixture = "${root}/lib"; in "${fixture}/ports.nix";`, []string{"file:lib/ports.nix"}},
+		{"bound directory bound by an alias string", `let fixture = "${root}/lib"; in "${fixture}/ports.nix";`, []string{"directory:lib", "file:lib/ports.nix"}},
 		{"missing file below a bound directory", `let fixture = root + "/lib"; in "${fixture}/gone.nix";`, []string{"directory:lib", "missing:lib/gone.nix"}},
 		{"binding with a computed value is not a base", `let fixture = a + b; in "${fixture}/ports.nix";`, nil},
-		{"binding shadowed later resolves below both", `let d = ../lib; d = ./modules; in x = d + "/ports.nix";`, []string{"directory:lib", "directory:modules", "file:lib/ports.nix"}},
+		{"binding shadowed later resolves below both", `let d = ../lib; d = ./modules; in x = d + "/ports.nix";`, []string{"directory:lib", "missing:tests/modules", "file:lib/ports.nix"}},
 		{"attribute named like a binding above a nested string", `attr = { inner = "${x}"; }; y = attr + "/ports.nix";`, nil},
+		{"a file binding is not a directory base", `let pkg = import ../lib/ports.nix { }; in x = "${pkg}/bin/tool";`, []string{"file:lib/ports.nix"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

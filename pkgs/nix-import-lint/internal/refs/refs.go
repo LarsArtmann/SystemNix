@@ -176,8 +176,25 @@ func (x *extractor) fromString(t nixlex.Token) []Ref {
 	case len(x.bases(lead.Interp)) > 0:
 		return x.tail(t, parts[1:], x.bases(lead.Interp))
 	default:
+		if base, ok := x.pathBase(lead.Tokens); ok {
+			return x.tail(t, parts[1:], []string{base})
+		}
 		return nil
 	}
+}
+
+// pathBase returns the directory of an interpolation that is exactly one
+// path literal: "${./lib}/ports.nix".
+func (x *extractor) pathBase(toks []nixlex.Token) (string, bool) {
+	if len(toks) != 1 || toks[0].Kind != nixlex.KindPath || toks[0].Dynamic || toks[0].Absolute || !toks[0].Dotted {
+		return "", false
+	}
+	rel, inside := x.resolve(toks[0].Text)
+	if !inside {
+		return "", false
+	}
+	_, dir := x.fs.Stat(rel)
+	return rel, dir
 }
 
 // literal classifies a string without interpolations. A string is a
@@ -193,9 +210,14 @@ func (x *extractor) literal(t nixlex.Token, text string) []Ref {
 		return nil
 	}
 	bases := x.concatBases(t.Prev)
-	refs := x.below(bases, strings.TrimPrefix(text, "/"), t.Start, text)
-	if len(bases) > 0 && len(refs) == 0 {
-		return []Ref{{Kind: Missing, Text: text, To: path.Join(bases[0], strings.TrimPrefix(text, "/"))}}
+	anchored := len(bases) > 0
+	if !anchored {
+		bases = []string{""}
+	}
+	name := strings.TrimPrefix(text, "/")
+	refs := x.below(bases, name, t.Start, text)
+	if anchored && len(refs) == 0 {
+		return []Ref{{Kind: Missing, Text: text, To: path.Join(bases[0], name)}}
 	}
 	return refs
 }
@@ -281,8 +303,10 @@ func (x *extractor) concatBases(prev [2]string) []string {
 	return nil
 }
 
-// bind records every binding whose value is one path or one root-anchored
-// string: `fixture = root + "/tests";` makes ${fixture} a known base.
+// bind records every binding whose value is one directory path or one
+// root-anchored directory string: `fixture = root + "/tests";` makes
+// ${fixture} a known base. A file never becomes a base: a name bound to a
+// module or a package is a value, not a directory.
 func (x *extractor) bind(toks []nixlex.Token) {
 	for i, t := range toks {
 		if t.Kind != nixlex.KindBind || strings.Contains(t.Text, ".") {
@@ -301,7 +325,7 @@ func (x *extractor) bind(toks []nixlex.Token) {
 			refs = x.fromString(value)
 		}
 		for _, r := range refs {
-			if r.Kind == File || r.Kind == Dir {
+			if r.Kind == Dir {
 				x.bindings[t.Text] = appendUnique(x.bindings[t.Text], r.To)
 			}
 		}
@@ -309,7 +333,8 @@ func (x *extractor) bind(toks []nixlex.Token) {
 }
 
 // singleValue returns the value of a binding when it is exactly one path
-// or string token, ignoring the tokens nested inside a string.
+// or string token (a `+` between the tokens still counts: root + "/x" is
+// one string), ignoring the tokens nested inside a string.
 func (x *extractor) singleValue(rest []nixlex.Token) (nixlex.Token, bool) {
 	end := slices.IndexFunc(rest, func(t nixlex.Token) bool { return t.Kind == nixlex.KindOp && t.Text == ";" })
 	if end < 0 {
@@ -317,6 +342,9 @@ func (x *extractor) singleValue(rest []nixlex.Token) (nixlex.Token, bool) {
 	}
 	var top []nixlex.Token
 	for _, t := range rest[:end] {
+		if t.Kind == nixlex.KindOp && t.Text == "+" {
+			continue
+		}
 		nested := slices.ContainsFunc(top, func(s nixlex.Token) bool {
 			return s.Kind == nixlex.KindString && s.Start.Offset < t.Start.Offset && t.Start.Offset < s.End.Offset
 		})
