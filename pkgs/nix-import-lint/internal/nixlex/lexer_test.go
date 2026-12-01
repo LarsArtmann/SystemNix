@@ -73,6 +73,8 @@ func TestPaths_MustFlag(t *testing.T) {
 		{"nested interpolation", `x = "${if p then "${./a.nix}" else "${./b.nix}"}";`, []string{"./a.nix", "./b.nix"}},
 		{"bare relative path", `x = foo/bar.nix;`, []string{"foo/bar.nix"}},
 		{"dynamic last segment", `x = import ../modules/${file};`, []string{"../modules/${"}},
+		{"dynamic first segment", "x = import ./${name};", []string{"./${"}},
+		{"dynamic whole path", "x = import ${./a.nix};", []string{"./a.nix"}},
 		{"dynamic with literal tail", `x = ./a/${name}.nix;`, []string{"./a/${"}},
 		{"absolute path is a path token", `x = /var/lib/foo.conf;`, []string{"/var/lib/foo.conf"}},
 		{"after closing paren", `x = (import ./a.nix).ports;`, []string{"./a.nix"}},

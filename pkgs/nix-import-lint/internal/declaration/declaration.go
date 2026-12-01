@@ -99,6 +99,9 @@ func Find(file string, toks []nixlex.Token, now time.Time) []Declaration {
 func (d Declaration) Status() Status { return d.status }
 
 // fields reads the `key: value` comment lines directly below the header.
+// A second header ends the block, and a line shaped like a field is read
+// even when its key is unknown, so a misspelling is reported rather than
+// silently dropped.
 func fields(toks []nixlex.Token, header int) map[string]string {
 	out := map[string]string{}
 	line := toks[header].Start.Line
@@ -106,11 +109,19 @@ func fields(toks []nixlex.Token, header int) map[string]string {
 		if t.Kind != nixlex.KindComment || !t.Line || t.Start.Line != line+1 {
 			return out
 		}
-		m := fieldPattern.FindStringSubmatch(strings.TrimSpace(t.Text))
+		text := strings.TrimSpace(t.Text)
+		if headerPattern.MatchString(text) {
+			return out
+		}
+		m := fieldPattern.FindStringSubmatch(text)
 		if m == nil {
 			return out
 		}
-		out[m[1]] = strings.TrimSpace(m[2])
+		if _, seen := out[m[1]]; seen {
+			out["="+m[1]] = m[2]
+		} else {
+			out[m[1]] = m[2]
+		}
 		line++
 	}
 	return out
