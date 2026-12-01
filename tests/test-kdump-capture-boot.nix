@@ -50,7 +50,7 @@ in
     splash.imports = [
       capturePath
       bootSplash
-      { services.journald.extraConfig = "Storage=persistent"; }
+      { services.journald.settings.Journal.Storage = "persistent"; }
     ];
   };
 
