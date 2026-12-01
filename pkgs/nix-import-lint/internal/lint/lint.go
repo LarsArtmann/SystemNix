@@ -97,12 +97,15 @@ func Run(opts Options) (*Result, error) {
 	a.used = a.graph.Reachable(append(slices.Clone(opts.Config.Entrypoints), a.scriptRoots...))
 	a.judge()
 	finding.Sort(a.findings)
-	return &Result{Report: a.report()}, nil
+	return &Result{Report: a.report(), a: a}, nil
 }
 
 // Explain returns why path is used or unused, one line per reason.
 func (r *Result) Explain(path string) ([]string, error) {
-	a := r.a
+	a := r.analysis()
+	if a == nil {
+		return nil, fmt.Errorf("the result carries no analysis")
+	}
 	if !a.inv.IsNix(path) {
 		return nil, fmt.Errorf("%s is not a .nix file of this repository", path)
 	}
@@ -118,7 +121,7 @@ func (r *Result) Explain(path string) ([]string, error) {
 	for _, e := range importers {
 		lines = append(lines, fmt.Sprintf("  used by %s (%s)", source(e), e.How))
 	}
-	for _, d := range r.a.dynamic[dir(path)] {
+	for _, d := range a.dynamic[dir(path)] {
 		lines = append(lines, fmt.Sprintf("  %s:%d imports a file of %s dynamically (%s)", d.file, d.pos.Line, dir(path), d.text))
 	}
 	for _, e := range a.graph.Uses(path) {
@@ -128,7 +131,10 @@ func (r *Result) Explain(path string) ([]string, error) {
 }
 
 // Used reports whether an entrypoint reaches path.
-func (r *Result) Used(path string) bool { return r.a.used[path] }
+func (r *Result) Used(path string) bool {
+	a := r.analysis()
+	return a != nil && a.used[path]
+}
 
 // CensusRow is one .nix file with every reason it is used.
 type CensusRow struct {
@@ -142,10 +148,14 @@ type CensusRow struct {
 // only through a script mention, a dynamic import or a discovery rule is
 // a file the static reading knows little about.
 func (r *Result) Census() []CensusRow {
+	a := r.analysis()
+	if a == nil {
+		return nil
+	}
 	var rows []CensusRow
-	for _, f := range r.a.inv.Files {
-		row := CensusRow{Path: f.Path, Used: r.a.used[f.Path]}
-		for _, e := range r.a.graph.Importers(f.Path) {
+	for _, f := range a.inv.Files {
+		row := CensusRow{Path: f.Path, Used: a.used[f.Path]}
+		for _, e := range a.graph.Importers(f.Path) {
 			row.Reasons = append(row.Reasons, source(e)+" ("+e.How+")")
 		}
 		slices.Sort(row.Reasons)
@@ -153,6 +163,10 @@ func (r *Result) Census() []CensusRow {
 	}
 	return rows
 }
+
+// analysis returns what explains the report, or nil for a Result that
+// was not produced by Run.
+func (r *Result) analysis() *analysis { return r.a }
 
 func (a *analysis) report() finding.Report {
 	report := finding.Report{
@@ -336,20 +350,19 @@ func (a *analysis) judgeDeclarations(f inventory.File, used bool) {
 	if len(decls) > 1 {
 		a.findings = append(a.findings, finding.New(finding.DeclarationInvalid, f.Path, decls[1].Line, 1,
 			fmt.Sprintf("the file carries %d intentional-orphan declarations; one is enough", len(decls)), "delete every declaration but the first"))
-		return
 	}
-	if len(decls) != 1 {
+	if len(decls) == 0 {
 		return
 	}
 	d := decls[0]
 	switch {
+	case used:
+		a.findings = append(a.findings, finding.New(finding.DeclarationStale, f.Path, d.Line, 1,
+			"the file declares itself an intentional orphan, but something uses it", "delete the declaration", a.usage(f.Path)...))
 	case d.Status() == declaration.Invalid:
 		a.stats.Orphans++
 		a.findings = append(a.findings, finding.New(finding.DeclarationInvalid, f.Path, d.Line, 1,
 			"the file is an orphan and its declaration does not say enough", "complete the declaration: every field must state a fact a reader can check", d.Problems...))
-	case used:
-		a.findings = append(a.findings, finding.New(finding.DeclarationStale, f.Path, d.Line, 1,
-			"the file declares itself an intentional orphan, but something uses it", "delete the declaration", a.usage(f.Path)...))
 	case d.Status() == declaration.Expired:
 		a.stats.Orphans++
 		a.findings = append(a.findings, finding.New(finding.DeclarationExpired, f.Path, d.Line, 1,
