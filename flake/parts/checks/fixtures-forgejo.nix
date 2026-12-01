@@ -482,30 +482,48 @@
               STALE="$FIX/known-stale.txt"
               export FORGEJO_KNOWN_STALE="$STALE"
               printf 'darkblocks\ndialogueswebinterface\n' > "$STALE"
+              export FORGEJO_DEAD_WINDOW=7200
+              export FORGEJO_MIRROR_SYNC_INTERVAL=3600
 
               : > "$FIX/notices"
               export STUB_SQLITE_OUT="$FIX/notices"
               run "$HEALTH"; need_rc health-clean 0
               grep -q '^forgejo_mirror_dead_candidates 0$' "$TF/forgejo_mirror_health.prom" \
                 || { echo "FAIL health-clean: prom missing dead_candidates 0"; exit 1; }
+              grep -q '^forgejo_mirror_health_flaky_candidates 0$' "$TF/forgejo_mirror_health.prom" \
+                || { echo "FAIL health-clean: prom missing flaky_candidates 0"; cat "$TF/forgejo_mirror_health.prom"; exit 1; }
 
               cat > "$FIX/notices" <<NOTICESEOF
               Failed to update mirror repository '/var/lib/forgejo/data/gitea-repositories/lars/SystemNix.git': fatal: repository not found
+              Failed to update mirror repository '/var/lib/forgejo/data/gitea-repositories/lars/SystemNix.git': fatal: repository not found
+              Failed to update mirror repository '/var/lib/forgejo/data/gitea-repositories/lars/DarkBlocks.git': fatal: repository not found
               Failed to update mirror repository '/var/lib/forgejo/data/gitea-repositories/lars/DarkBlocks.git': fatal: repository not found
               Failed to update mirror repository wiki '/var/lib/forgejo/data/gitea-repositories/lars/SomeRepo.git.wiki': fatal: repository not found
               Failed to delete repository '/var/lib/forgejo/data/gitea-repositories/lars/Other.git': unrelated notice type text
               NOTICESEOF
               run "$HEALTH"; need_rc health-dead 0; need_has health-dead "dead candidate: SystemNix"
               grep -q '^forgejo_mirror_dead_candidates 1$' "$TF/forgejo_mirror_health.prom" \
-                || { echo "FAIL health-dead: expected exactly 1 candidate (DarkBlocks stale-subtracted, wiki+foreign ignored)"; cat "$TF/forgejo_mirror_health.prom"; exit 1; }
+                || { echo "FAIL health-dead: expected exactly 1 candidate (2 failed syncs = persistent; DarkBlocks stale-subtracted, wiki+foreign ignored)"; cat "$TF/forgejo_mirror_health.prom"; exit 1; }
+              grep -q '^forgejo_mirror_health_flaky_candidates 0$' "$TF/forgejo_mirror_health.prom" \
+                || { echo "FAIL health-dead: flaky_candidates must be 0 (DarkBlocks stale-subtracted, nothing transient)"; cat "$TF/forgejo_mirror_health.prom"; exit 1; }
               grep -q '^forgejo_mirror_health_prune_candidates 0$' "$TF/forgejo_mirror_health.prom" \
                 || { echo "FAIL health-dead: prune_candidates must be present (0, no prune notices)"; cat "$TF/forgejo_mirror_health.prom"; exit 1; }
+
+              cat > "$FIX/notices" <<NOTICESEOF
+              Failed to update mirror repository '/var/lib/forgejo/data/gitea-repositories/lars/SystemNix.git': fatal: unable to access 'https://github.com/LarsArtmann/SystemNix.git/': Could not resolve host: github.com
+              NOTICESEOF
+              run "$HEALTH"; need_rc health-flaky 0; need_has health-flaky "flaky candidate: SystemNix"
+              grep -q '^forgejo_mirror_dead_candidates 0$' "$TF/forgejo_mirror_health.prom" \
+                || { echo "FAIL health-flaky: one failed sync in the window must NOT be a dead candidate"; cat "$TF/forgejo_mirror_health.prom"; exit 1; }
+              grep -q '^forgejo_mirror_health_flaky_candidates 1$' "$TF/forgejo_mirror_health.prom" \
+                || { echo "FAIL health-flaky: expected exactly 1 flaky candidate"; cat "$TF/forgejo_mirror_health.prom"; exit 1; }
 
               # prune-notice class: parse + known-stale subtraction (the
               # update-notice grep is blind to "Failed to prune ...")
               cat > "$FIX/notices" <<NOTICESEOF
               Failed to prune mirror repository (lars/auto-deduplicate) references: error: could not read Password for 'https://token@github.com': terminal prompts disabled
               Failed to prune mirror repository (lars/DarkBlocks) references: error: could not read Password for 'https://token@github.com': terminal prompts disabled
+              Failed to update mirror repository '/var/lib/forgejo/data/gitea-repositories/lars/SystemNix.git': fatal: repository not found
               Failed to update mirror repository '/var/lib/forgejo/data/gitea-repositories/lars/SystemNix.git': fatal: repository not found
               NOTICESEOF
               run "$HEALTH"; need_rc health-prune 0; need_has health-prune "prune candidate: auto-deduplicate"
