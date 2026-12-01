@@ -47,9 +47,11 @@ in
     # (DO_NOT_TRACK=1 above all) was declared but never deployed — proven
     # 2026-12-01: neither the evaluated environment.variables nor any
     # generation's /etc/set-environment carried DO_NOT_TRACK, and crush kept
-    # resolving data.charm.land for its PostHog batch. EDITOR and PAGER here
-    # lose to the programs.nano / programs.less priority overrides, which is
-    # intended (those modules own the deployed value).
+    # resolving data.charm.land for its PostHog batch. Side effects, both
+    # checked at eval: EDITOR becomes micro (micro is installed in
+    # common/packages/base.nix; programs.nano only mkDefaults nano) and
+    # NIX_PATH becomes the file's deliberate flake-only mkForce value. PAGER
+    # stays less (same value, programs.less is weaker).
     ../../common/environment/variables.nix
     # Include hardware configuration - essential for NixOS to boot
     ../hardware/hardware-configuration.nix
