@@ -126,7 +126,7 @@ in
   };
 
   systemd = lib.mkMerge [
-    (lib.genAttrs systemPlymouthUnits (_: skipInCaptureBoot))
+    { services = lib.genAttrs systemPlymouthUnits (_: skipInCaptureBoot); }
     {
       paths.systemd-ask-password-plymouth = skipInCaptureBoot;
 
@@ -153,6 +153,13 @@ in
   ];
 
   system.extraDependencies = [ captureBootGuardGate ];
+
+  # Each sends one unix-socket request to plymouthd and reads no file:
+  # there is nothing to tier.
+  services.io-tier-coverage-audit.allow = [
+    "plymouth-quit"
+    "plymouth-quit-wait"
+  ];
 
   assertions = [
     {
