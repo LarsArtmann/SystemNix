@@ -159,7 +159,7 @@
       "inputs": {
         "flake-parts": "flake-parts_17",
         "gogenfilter": "gogenfilter_17",
-        "nixpkgs": "nixpkgs_11",
+        "nixpkgs": "nixpkgs_12",
         "treefmt-nix": [
           "treefmt-nix"
         ]
@@ -429,6 +429,7 @@
         ],
         "go-retry": "go-retry_2",
         "go-sse": "go-sse_2",
+        "hardware-identity": "hardware-identity",
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -438,11 +439,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796003999,
-        "narHash": "sha256-/LawF4JrjmPRLVRR00B68MeAxT6dpvuqotGeYDaddl4=",
+        "lastModified": 1796140097,
+        "narHash": "sha256-UJLavQgoSbCqKFOkAJIxr+Qwe+iLXsQNXhJPkT+oGwM=",
         "ref": "refs/heads/master",
-        "rev": "cc3d9a4765b391611c98ce4d49d645c231d5cd39",
-        "revCount": 2085,
+        "rev": "b3b80202eb7b488fbb5f18a5407e91ec36a2d2ba",
+        "revCount": 2091,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/browser-history"
       },
@@ -1008,7 +1009,7 @@
         "go-nix-helpers": [
           "go-nix-helpers"
         ],
-        "nixpkgs": "nixpkgs",
+        "nixpkgs": "nixpkgs_2",
         "nixpkgs-dprint": "nixpkgs-dprint"
       },
       "locked": {
@@ -1137,7 +1138,7 @@
         ],
         "go-humanize-linter": "go-humanize-linter_2",
         "go-nix-helpers": "go-nix-helpers_5",
-        "nixpkgs": "nixpkgs_2",
+        "nixpkgs": "nixpkgs_3",
         "project-discovery-daemon": "project-discovery-daemon",
         "project-discovery-sdk": "project-discovery-sdk_4",
         "treefmt-nix": [
@@ -1227,7 +1228,7 @@
         "go-retry": "go-retry_4",
         "go-sse": "go-sse_4",
         "gogenfilter": "gogenfilter_8",
-        "nixpkgs": "nixpkgs_3",
+        "nixpkgs": "nixpkgs_4",
         "samber-do-auditlog": "samber-do-auditlog_3",
         "templ-cli": "templ-cli",
         "templ-components": "templ-components_4",
@@ -1458,7 +1459,7 @@
       "inputs": {
         "erraudit": "erraudit_7",
         "git-hooks": "git-hooks_4",
-        "nixpkgs": "nixpkgs_15"
+        "nixpkgs": "nixpkgs_16"
       },
       "locked": {
         "lastModified": 1795479445,
@@ -6126,7 +6127,7 @@
         "flake-utils": [
           "flake-utils"
         ],
-        "nixpkgs": "nixpkgs_6"
+        "nixpkgs": "nixpkgs_7"
       },
       "locked": {
         "lastModified": 1795672738,
@@ -8454,6 +8455,26 @@
       }
     },
     "hardware-identity": {
+      "inputs": {
+        "monitor365-ui-sdk": "monitor365-ui-sdk",
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1796136625,
+        "narHash": "sha256-QCuS3U7JN0FwhOxBa6SbiO8+dqv2LoDJmTnVKBUagVI=",
+        "owner": "LarsArtmann",
+        "repo": "hardware-identity",
+        "rev": "ddb90b9317b5f1a1c85fba708e68a493a66038c2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "repo": "hardware-identity",
+        "rev": "ddb90b9317b5f1a1c85fba708e68a493a66038c2",
+        "type": "github"
+      }
+    },
+    "hardware-identity_2": {
       "flake": false,
       "locked": {
         "lastModified": 1791673576,
@@ -8822,7 +8843,7 @@
           "git-hooks"
         ],
         "go-nix-helpers": "go-nix-helpers_11",
-        "nixpkgs": "nixpkgs_8",
+        "nixpkgs": "nixpkgs_9",
         "treefmt-nix": [
           "treefmt-nix"
         ]
@@ -8848,7 +8869,7 @@
           "flake-parts"
         ],
         "go-nix-helpers": "go-nix-helpers_12",
-        "nixpkgs": "nixpkgs_9"
+        "nixpkgs": "nixpkgs_10"
       },
       "locked": {
         "lastModified": 1795376026,
@@ -8882,7 +8903,7 @@
           "go-paperless"
         ],
         "httputil": "httputil_4",
-        "nixpkgs": "nixpkgs_10",
+        "nixpkgs": "nixpkgs_11",
         "templ-components": "templ-components_6"
       },
       "locked": {
@@ -9125,9 +9146,9 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "hardware-identity": "hardware-identity",
+        "hardware-identity": "hardware-identity_2",
         "mic-monitor": "mic-monitor",
-        "monitor365-ui-sdk": "monitor365-ui-sdk",
+        "monitor365-ui-sdk": "monitor365-ui-sdk_2",
         "nixpkgs": [
           "nixpkgs-hermes"
         ],
@@ -9160,6 +9181,23 @@
       "locked": {
         "lastModified": 1795480041,
         "narHash": "sha256-FyWylK4Nb2QUOyCgSk9fhl5Cx5zy4+5+GBv4DagzWwY=",
+        "owner": "LarsArtmann",
+        "repo": "monitor365-ui-sdk",
+        "rev": "dab7337925b1b8d9302ea20da27512a0a4fa43be",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "ref": "v0.4.0",
+        "repo": "monitor365-ui-sdk",
+        "type": "github"
+      }
+    },
+    "monitor365-ui-sdk_2": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795480041,
+        "narHash": "sha256-FyWylK4Nb2QUOyCgSk9fhl5Cx5zy4+5+GBv4DagzWwY=",
         "ref": "refs/tags/v0.4.0",
         "rev": "dab7337925b1b8d9302ea20da27512a0a4fa43be",
         "revCount": 74,
@@ -9172,7 +9210,7 @@
         "url": "ssh://git@github.com/LarsArtmann/monitor365-ui-sdk"
       }
     },
-    "monitor365-ui-sdk_2": {
+    "monitor365-ui-sdk_3": {
       "flake": false,
       "locked": {
         "lastModified": 1794669879,
@@ -9861,11 +9899,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "lastModified": 1795234589,
+        "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
         "type": "github"
       },
       "original": {
@@ -9989,6 +10027,22 @@
     },
     "nixpkgs_12": {
       "locked": {
+        "lastModified": 1795234589,
+        "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_13": {
+      "locked": {
         "lastModified": 1795911899,
         "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
         "owner": "NixOS",
@@ -10003,7 +10057,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_13": {
+    "nixpkgs_14": {
       "locked": {
         "lastModified": 1792773339,
         "narHash": "sha256-rZLrzrC6i+jnTAlvPZHogKDulY7WWDEv9hJeHieO7Zw=",
@@ -10019,7 +10073,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_14": {
+    "nixpkgs_15": {
       "locked": {
         "lastModified": 1795085501,
         "narHash": "sha256-S5keGWzaKpuXo9MNoIC2FfTIuTyTnx8P4NhYJMEsTLI=",
@@ -10035,7 +10089,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_15": {
+    "nixpkgs_16": {
       "locked": {
         "lastModified": 1795234589,
         "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
@@ -10051,7 +10105,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_16": {
+    "nixpkgs_17": {
       "locked": {
         "lastModified": 1769188852,
         "narHash": "sha256-aBAGyMum27K7cP5OR7BMioJOF3icquJMZDDgk6ZEg1A=",
@@ -10067,7 +10121,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_17": {
+    "nixpkgs_18": {
       "locked": {
         "lastModified": 1795761588,
         "narHash": "sha256-lyvlcjA/bJySrgwKiEoIYFNkDJM6aOck6/9gGRm9He4=",
@@ -10083,7 +10137,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_18": {
+    "nixpkgs_19": {
       "locked": {
         "lastModified": 1795085501,
         "narHash": "sha256-S5keGWzaKpuXo9MNoIC2FfTIuTyTnx8P4NhYJMEsTLI=",
@@ -10099,7 +10153,23 @@
         "type": "github"
       }
     },
-    "nixpkgs_19": {
+    "nixpkgs_2": {
+      "locked": {
+        "lastModified": 1795911899,
+        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_20": {
       "locked": {
         "lastModified": 1792773339,
         "narHash": "sha256-rZLrzrC6i+jnTAlvPZHogKDulY7WWDEv9hJeHieO7Zw=",
@@ -10115,23 +10185,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_2": {
-      "locked": {
-        "lastModified": 1795761588,
-        "narHash": "sha256-lyvlcjA/bJySrgwKiEoIYFNkDJM6aOck6/9gGRm9He4=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs_20": {
+    "nixpkgs_21": {
       "locked": {
         "lastModified": 1795234589,
         "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
@@ -10165,11 +10219,11 @@
     },
     "nixpkgs_4": {
       "locked": {
-        "lastModified": 1792773339,
-        "narHash": "sha256-rZLrzrC6i+jnTAlvPZHogKDulY7WWDEv9hJeHieO7Zw=",
+        "lastModified": 1795761588,
+        "narHash": "sha256-lyvlcjA/bJySrgwKiEoIYFNkDJM6aOck6/9gGRm9He4=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "3ec636362e1816bc2f0888fa0fa2c69f1bc9e504",
+        "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
         "type": "github"
       },
       "original": {
@@ -10197,6 +10251,22 @@
     },
     "nixpkgs_6": {
       "locked": {
+        "lastModified": 1792773339,
+        "narHash": "sha256-rZLrzrC6i+jnTAlvPZHogKDulY7WWDEv9hJeHieO7Zw=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "3ec636362e1816bc2f0888fa0fa2c69f1bc9e504",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_7": {
+      "locked": {
         "lastModified": 1795085501,
         "narHash": "sha256-S5keGWzaKpuXo9MNoIC2FfTIuTyTnx8P4NhYJMEsTLI=",
         "owner": "NixOS",
@@ -10211,7 +10281,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_7": {
+    "nixpkgs_8": {
       "locked": {
         "lastModified": 1792773339,
         "narHash": "sha256-rZLrzrC6i+jnTAlvPZHogKDulY7WWDEv9hJeHieO7Zw=",
@@ -10227,7 +10297,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_8": {
+    "nixpkgs_9": {
       "locked": {
         "lastModified": 1794537146,
         "narHash": "sha256-Wpz/7x/YWnDIBu7yj6ixe8j6fIMsidd9Y+o1PqPF3iM=",
@@ -10240,22 +10310,6 @@
         "owner": "NixOS",
         "repo": "nixpkgs",
         "rev": "d5cc6833999746cffdfe0598f7bc801a57b887a9",
-        "type": "github"
-      }
-    },
-    "nixpkgs_9": {
-      "locked": {
-        "lastModified": 1795234589,
-        "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
         "type": "github"
       }
     },
@@ -10535,7 +10589,7 @@
         "go-nix-helpers": "go-nix-helpers_18",
         "go-output": "go-output_14",
         "gogenfilter": "gogenfilter_22",
-        "nixpkgs": "nixpkgs_14",
+        "nixpkgs": "nixpkgs_15",
         "project-discovery-sdk": "project-discovery-sdk_10",
         "project-discovery-sdk-daemon": "project-discovery-sdk-daemon",
         "samber-do-auditlog": "samber-do-auditlog_11",
@@ -11109,7 +11163,7 @@
         "flake-utils": [
           "flake-utils"
         ],
-        "nixpkgs": "nixpkgs_16"
+        "nixpkgs": "nixpkgs_17"
       },
       "locked": {
         "lastModified": 1786919312,
@@ -11160,7 +11214,7 @@
         "go-nix-helpers": [
           "go-nix-helpers"
         ],
-        "nixpkgs": "nixpkgs_17"
+        "nixpkgs": "nixpkgs_18"
       },
       "locked": {
         "lastModified": 1795944673,
@@ -11250,7 +11304,7 @@
         "nix-ssh-config": "nix-ssh-config",
         "nixos-hardware": "nixos-hardware",
         "nixos-modules": "nixos-modules",
-        "nixpkgs": "nixpkgs_12",
+        "nixpkgs": "nixpkgs_13",
         "nixpkgs-hermes": "nixpkgs-hermes",
         "nixpkgs-llama-rag": "nixpkgs-llama-rag",
         "nsfw-classifier": "nsfw-classifier",
@@ -11726,7 +11780,7 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "monitor365-ui-sdk": "monitor365-ui-sdk_2",
+        "monitor365-ui-sdk": "monitor365-ui-sdk_3",
         "nixpkgs": [
           "nixpkgs"
         ]
@@ -11751,7 +11805,7 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "nixpkgs": "nixpkgs_18",
+        "nixpkgs": "nixpkgs_19",
         "treefmt-nix": [
           "treefmt-nix"
         ]
@@ -11816,7 +11870,7 @@
     "templ": {
       "inputs": {
         "gitignore": "gitignore_2",
-        "nixpkgs": "nixpkgs_5",
+        "nixpkgs": "nixpkgs_6",
         "version": "version_2"
       },
       "locked": {
@@ -11837,7 +11891,7 @@
     "templ-cli": {
       "inputs": {
         "gitignore": "gitignore",
-        "nixpkgs": "nixpkgs_4",
+        "nixpkgs": "nixpkgs_5",
         "version": "version"
       },
       "locked": {
@@ -12045,7 +12099,7 @@
     "templ_2": {
       "inputs": {
         "gitignore": "gitignore_3",
-        "nixpkgs": "nixpkgs_7",
+        "nixpkgs": "nixpkgs_8",
         "version": "version_3"
       },
       "locked": {
@@ -12066,7 +12120,7 @@
     "templ_3": {
       "inputs": {
         "gitignore": "gitignore_4",
-        "nixpkgs": "nixpkgs_13",
+        "nixpkgs": "nixpkgs_14",
         "version": "version_4"
       },
       "locked": {
@@ -12121,7 +12175,7 @@
     "templ_6": {
       "inputs": {
         "gitignore": "gitignore_5",
-        "nixpkgs": "nixpkgs_19",
+        "nixpkgs": "nixpkgs_20",
         "version": "version_5"
       },
       "locked": {
@@ -12144,7 +12198,7 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "nixpkgs": "nixpkgs_20",
+        "nixpkgs": "nixpkgs_21",
         "treefmt-nix": [
           "treefmt-nix"
         ]
