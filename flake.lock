@@ -1353,11 +1353,11 @@
         "templ-src": "templ-src"
       },
       "locked": {
-        "lastModified": 1796005241,
-        "narHash": "sha256-6O3oHLEhCefhFDY29WLb2EFGFcK0fnMk3v6B2ZeHa18=",
+        "lastModified": 1796132312,
+        "narHash": "sha256-38efESOXl/CKBZXxIgoESlF9VLiPe0O45HFA9go1+4I=",
         "ref": "refs/heads/master",
-        "rev": "9dace06ba6ada8d41c58e29e55b0129c274ed9ce",
-        "revCount": 3491,
+        "rev": "cf502e9904a84842c9d789ed5b78e9bf526891fb",
+        "revCount": 3493,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/dnsblockd"
       },
@@ -9085,11 +9085,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795929748,
-        "narHash": "sha256-XV2aZp4KRElMgiNbTd7+Brc4KnRj0I+8LwkMj30IAaU=",
+        "lastModified": 1796005242,
+        "narHash": "sha256-K+qQvmN1eVLQGAx5bhCU1dPtlE6WrD0LGmb+PkYsbb4=",
         "ref": "refs/heads/master",
-        "rev": "474be5645581862b4e7649ab84851be5b000de70",
-        "revCount": 458,
+        "rev": "15d7cac3395d77d178d4f51048b826f2ca60ce38",
+        "revCount": 509,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/media-atlas"
       },
