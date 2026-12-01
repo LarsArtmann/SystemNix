@@ -26,12 +26,18 @@
 # efi_pstore backend exists, exactly like the host.
 #
 #   node `splash` is `fixed` plus platforms/nixos/system/boot-splash.nix
-#                 (Plymouth). The capture kernel kexec-loads the SAME initrd,
-#                 so this node proves the splash's two contracts against the
-#                 real capture path: the main boot runs plymouth and still
-#                 reaches multi-user.target, and the capture boot (where
-#                 every plymouth unit is conditioned on !/proc/vmcore) still
-#                 lands the dump inside the 256 MiB kernel.
+#                 (Plymouth), with a 384M crashkernel. The capture kernel
+#                 kexec-loads the SAME initrd, so this node proves the
+#                 splash's contracts against the real capture path: the main
+#                 boot runs plymouth and still reaches multi-user.target,
+#                 and the capture boot (every plymouth unit conditioned on
+#                 !/proc/vmcore) still lands the dump. Sizing is measured,
+#                 not chosen: at the default 256M the splash initramfs (95 MB
+#                 unpacked + 36 MB image against `Memory: 148388K
+#                 available`) dies with `Initramfs unpacking failed: write
+#                 error` before /init runs (2026-12-01). evo-x2 keeps 512 MiB
+#                 for a 137 MiB initramfs; its first capture after the splash
+#                 is watched (docs/todo/stability.md).
 { pkgs, ... }:
 let
   capturePath =
@@ -45,13 +51,16 @@ in
   nodes = {
     fixed.imports = [ capturePath ];
     broken.imports = [ captureUnits ];
-    # The capture boot's own journal is the only trace of what its units
-    # did; the default volatile journal drops it at the forced reboot.
-    splash.imports = [
-      capturePath
-      bootSplash
-      { services.journald.settings.Journal.Storage = "persistent"; }
-    ];
+    splash = {
+      imports = [
+        capturePath
+        bootSplash
+        # The capture boot's own journal is the only trace of what its units
+        # did; the default volatile journal drops it at the forced reboot.
+        { services.journald.settings.Journal.Storage = "persistent"; }
+      ];
+      boot.crashDump.reservedMemory = "384M";
+    };
   };
 
   defaults = {
@@ -69,10 +78,10 @@ in
   };
 
   testScript = ''
-    def crash_cycle(machine):
+    def crash_cycle(machine, reservation):
         machine.wait_for_unit("multi-user.target")
         machine.succeed("test \"$(cat /sys/kernel/kexec_crash_loaded)\" = 1")
-        machine.succeed("grep -q crashkernel=256M /proc/cmdline")
+        machine.succeed("grep -q crashkernel=%s /proc/cmdline" % reservation)
         machine.execute("echo c > /proc/sysrq-trigger", check_return=False, check_output=False)
         machine.wait_for_shutdown()
         machine.start()
@@ -95,7 +104,7 @@ in
         broken.fail("grep -q crash_kexec_post_notifiers /proc/cmdline")
 
     with subtest("fixed: the panic is captured"):
-        crash_cycle(fixed)
+        crash_cycle(fixed, "256M")
         fixed.wait_for_unit("multi-user.target")
         dump = fixed.succeed("ls -1 /var/crash | tail -1").strip()
         fixed.succeed("test -s /var/crash/%s/vmcore-dmesg.txt" % dump)
@@ -114,20 +123,21 @@ in
         splash.succeed("test -s /var/lib/plymouth/boot-duration")
 
     with subtest("splash: with plymouth in the initrd the panic is still captured"):
-        crash_cycle(splash)
+        crash_cycle(splash, "384M")
         splash.wait_for_unit("multi-user.target")
         dump = splash.succeed("ls -1 /var/crash | tail -1").strip()
         splash.succeed("test -s /var/crash/%s/vmcore-dmesg.txt" % dump)
         splash.succeed("grep -q 'sysrq triggered crash' /var/crash/%s/vmcore-dmesg.txt" % dump)
         splash.succeed("test -s /var/crash/%s/capture-boot-meminfo.txt" % dump)
+        # The failure mode this node was sized against.
+        splash.fail("grep -q 'Initramfs unpacking failed' /var/crash/%s/capture-boot-dmesg.txt" % dump)
         splash.log("capture-boot memory (splash): " + splash.succeed("grep -E 'MemTotal|MemAvailable' /var/crash/%s/capture-boot-meminfo.txt | tr '\\n' ' '" % dump).strip())
-        # Evidence, not a verdict: the capture boot's journal only survives
-        # when journald flushed before the forced reboot.
-        splash.log("capture boot plymouth lines: " + splash.execute("journalctl -b -1 --no-pager -o short 2>/dev/null | grep -i plymouth | head -12")[1].strip()[:900])
+        # Evidence, not a verdict: depends on which capture-boot lines reach kmsg.
+        splash.log("capture boot plymouth lines: " + splash.execute("grep -i plymouth /var/crash/%s/capture-boot-dmesg.txt | head -8" % dump)[1].strip()[:900])
         splash.succeed("grep -rq 'sysrq triggered crash' /var/lib/systemd/pstore/")
 
     with subtest("broken: without the module the capture boot dies and nothing is captured"):
-        crash_cycle(broken)
+        crash_cycle(broken, "256M")
         broken.wait_for_unit("multi-user.target")
         broken.succeed("test -z \"$(ls -1 /var/crash)\"")
         broken.log("pstore archive after the unfixed crash: " + broken.execute("ls -R /var/lib/systemd/pstore")[1].strip()[:300])
