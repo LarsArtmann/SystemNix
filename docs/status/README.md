@@ -1,3 +1,16 @@
+## Live pool addendum (2026-12-01 05:1x)
+
+One report on the nine emergency-mode boots of 2026-11-30/12-01 ("the symlinks to the DAS make my
+Desktop unbootable"). `2026-12-01_05-10_nine-emergency-boots-hm-symlink-vs-required-automount-nofail-hardening-status.md`:
+all 19 retained boots read; every failed boot shows the same chain (HM build-cache symlinks at the
+non-`nofail` go-cache automount paths of generations 1027-1036 → systemd refuses the automount →
+`local-fs.target` fails → emergency mode), with the DAS attached in three of the nine. Hardened in
+tree (`nofail` default in `mkFilesystem`, `mount-boot-safety-audit`, the `home.nix`
+mountPoint-vs-HM-symlink assertion, `pre-reboot-check` §14, `hot-user-caches` VM test green with a
+symlink planted at a mount point); live is still gen-1035 (deploy lane blocked upstream), guarded by
+§14. Also found: `post-crash-calm-gate` holds `multi-user.target` for about an hour on every boot
+(decision row). 3 rows ticked, 3 library rows added, no queue row minted.
+
 ## Live pool addendum (2026-11-30 06:0x)
 
 One report on the wifi-failover reachability trigger and the SSH login change. `2026-11-30_05-57_wifi-failover-trigger-live-first-real-run-ssh-keepalive-zellij-live-self-review-status.md`: the trigger is live on evo-x2 since generation 1035 (2026-11-29 13:46, another session's deploy) and ran for real on 2026-11-30 (HOLD 03:38:02, demotion 03:39:33, 3.3 GB through wlan0 over 6753 s, eno1 carrier lost 03:44:48 and back 05:30:06 resumed demoted, promotion 05:32:06); the client keepalive is 30 s x 20 and an interactive SSH login lands in the `ssh` zellij session, both live; the collection is green on `6dcf649` (13-leg VM test, 12-scenario state-machine check, 90-case harness, both flake checks, CI) and the SystemNix checks are green on that lock. Open: the desktop notice was never seen, the running daemon is still the `ab98948` script, three decisions are put to the owner (section g). Harvest: one queue row (DOMAIN_LANGUAGE terms) with its twin, three library-only rows (services, desktop, monitoring), three items recorded as not harvested; the 10-14 report carries its answers at its end.
