@@ -165,6 +165,10 @@
             "taskchampion-sync-server"
             "visionreviewd"
             "wifi-failover"
+            # ── plymouth control calls (boot-splash.nix): each sends one
+            #    unix-socket request to the splash daemon and reads no file.
+            "plymouth-quit"
+            "plymouth-quit-wait"
           ];
           description = ''
             Boot-gated (wantedBy multi-user/graphical) units exempt from the

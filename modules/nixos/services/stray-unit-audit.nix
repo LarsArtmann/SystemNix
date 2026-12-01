@@ -146,6 +146,7 @@
             "systemd-udevd"
             "systemd-update-utmp"
             "xfs_scrub_all"
+            "plymouth-start" # wanted in the initrd only; its system-side entry (nixpkgs plymouth.nix) just pins restartIfChanged = false
             # ── SystemNix units started ONLY outside the unit graph:
             #    deploy.sh post-switch blocks, udev SYSTEMD_WANTS, or
             #    runbook-manual runs (deploy-restart-audit's is-enabled/

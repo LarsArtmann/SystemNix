@@ -154,13 +154,6 @@ in
 
   system.extraDependencies = [ captureBootGuardGate ];
 
-  # Each sends one unix-socket request to plymouthd and reads no file:
-  # there is nothing to tier.
-  services.io-tier-coverage-audit.allow = [
-    "plymouth-quit"
-    "plymouth-quit-wait"
-  ];
-
   assertions = [
     {
       assertion =
