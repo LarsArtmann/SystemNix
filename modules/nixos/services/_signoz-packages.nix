@@ -14,21 +14,16 @@ let
   src = inputs.signoz-src;
   collectorSrc = inputs.signoz-collector-src;
 
-  # go_1_25 was removed from nixpkgs (EOL 2026-09). go_1_26 needs the
-  # source patches below: the pinned revs' transitive bytedance/sonic
-  # v1.14.x does not compile on Go >= 1.26 (undefined GoMapIterator —
-  # sonic added Go 1.26 support in v1.15.0). The patches bump
-  # sonic + loader in go.mod/go.sum; with proxyVendor = true the
-  # committed vendor/ tree is bypassed and the FOD downloads the patched
-  # graph. Drop the patches when the pinned SigNoz revs move and carry a
-  # Go-1.26-compatible sonic on their own.
-  # `name` is REQUIRED since the 2026-09-17 nixpkgs bump: applyPatches
-  # now throws when src is a fetched flake tree (attrset without a name).
-  collectorSrcPatched = pkgs.applyPatches {
-    name = "signoz-otel-collector-${collectorVersion}-patched";
-    src = collectorSrc;
-    patches = [ ./patches/signoz-collector-sonic-go126.patch ];
-  };
+  # go_1_25 was removed from nixpkgs (EOL 2026-09). Until 2026-12-01 the
+  # pinned collector revs needed a source patch: their transitive
+  # bytedance/sonic v1.14.x does not compile on Go >= 1.26 (undefined
+  # GoMapIterator; sonic added Go 1.26 support in v1.15.0). The pinned rev
+  # 850fd2d carries sonic v1.15.5 and loader v0.5.3 on its own (go 1.27.0
+  # in its go.mod), so the collector needs no patch any more; the old patch
+  # stopped applying on 2026-12-01 and failed the toplevel in patchPhase.
+  # Re-add one (regenerated against the new rev, never hand-edited) only
+  # if a future pin carries a sonic older than v1.15.0 again.
+  collectorSrcPatched = collectorSrc;
   srcPatched = pkgs.applyPatches {
     name = "signoz-${version}-patched";
     inherit src;
