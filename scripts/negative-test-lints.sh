@@ -1346,7 +1346,11 @@ eval_case btrbkcatchupbootsettle comment-control pass - \
 # needs a .git directory, which the copy lacks: that rule is proven by the
 # Go tests (internal/lint staged_test.go) and the pre-commit leg.
 # Every mutation was dry-run against the binary on a scratch copy first
-# (2026-12-02): each trips exactly its own rule.
+# (2026-12-02): each trips its own rule. The declaration and dangling-target
+# legs build their own file under lib/ instead of editing a real declared one:
+# a path spelled in a sed:/append: word below is a SCRIPT MENTION, and the
+# linter counts a mention as a use (NIL002 on the declared file — the first
+# version of this group did exactly that to the three real declarations).
 run_case niximportlint orphan-part-file nix-import-lint fail 'NIL001 orphan-file' \
   'sed:flake.nix:s|^\(\s*\)\./flake/parts/checks/research-index\.nix$||'
 run_case niximportlint declaration-on-used-file nix-import-lint fail 'NIL002 declaration-stale' \
@@ -1355,11 +1359,19 @@ run_case niximportlint declaration-on-used-file nix-import-lint fail 'NIL002 dec
   'append:lib/ports.nix:# lift: aaaaaaaaaaaaaaaaaa' \
   'append:lib/ports.nix:# since: 2026-01-01'
 run_case niximportlint declaration-too-short-lift nix-import-lint fail 'NIL003 declaration-invalid' \
-  'sed:templates/go-flake-parts/flake.nix:s|# lift: .*|# lift: x|'
+  'append:lib/zz-nil003.nix:{ }' \
+  'append:lib/zz-nil003.nix:# nix-import-lint: intentional-orphan' \
+  'append:lib/zz-nil003.nix:# reason: aaaaaaaaaaaaaaaaaaaaaaaaaa' \
+  'append:lib/zz-nil003.nix:# lift: x' \
+  'append:lib/zz-nil003.nix:# since: 2026-01-01'
 run_case niximportlint declaration-expired nix-import-lint fail 'NIL004 declaration-expired' \
-  'sed:tests/exec-start-paths.nix:s|until: 2027-01-02|until: 2020-01-01|'
+  'append:lib/zz-nil004.nix:# nix-import-lint: intentional-orphan' \
+  'append:lib/zz-nil004.nix:# reason: aaaaaaaaaaaaaaaaaaaaaaaaaa' \
+  'append:lib/zz-nil004.nix:# lift: aaaaaaaaaaaaaaaaaa' \
+  'append:lib/zz-nil004.nix:# since: 2026-01-01' \
+  'append:lib/zz-nil004.nix:# until: 2020-01-01'
 run_case niximportlint dangling-import-target nix-import-lint fail 'NIL005 dangling-reference' \
-  'sed:tests/test-oauth2-proxy.nix:s|\./mock-sops\.nix|./mock-sops-missing.nix|'
+  'append:lib/zz-nil005.nix:{ x = import ./zz-nil005-missing.nix; }'
 run_case niximportlint discovery-rule-drifted nix-import-lint fail 'NIL007 discovery-stale' \
   'sed:.nix-import-lint.json:s|modules/nixos/desktop|modules/nixos/nothing|'
 run_case niximportlint comment-control nix-import-lint pass - \
