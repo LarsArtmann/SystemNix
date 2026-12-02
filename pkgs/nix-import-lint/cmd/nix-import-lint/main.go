@@ -177,7 +177,7 @@ func register(result *lint.Result) string {
 	if len(result.Report.Intentional) == 0 {
 		return "no intentional orphans\n"
 	}
-	var sb strings.Builder
+	lines := make([]string, 0, 3*len(result.Report.Intentional))
 	for _, o := range result.Report.Intentional {
 		until := ""
 		if o.Until != "" {
@@ -192,8 +192,9 @@ func register(result *lint.Result) string {
 }
 
 func census(result *lint.Result) string {
-	lines := make([]string, 0, len(result.Census()))
-	for _, row := range result.Census() {
+	rows := result.Census()
+	lines := make([]string, 0, len(rows))
+	for _, row := range rows {
 		state := "UNUSED"
 		if row.Used {
 			state = "used"
