@@ -49,7 +49,21 @@ let
   files = cfg.xdg.configFile;
   rc = files."crush/crushrc".text;
 
-  agentDocFiles = lib.filterAttrs (n: _: lib.hasPrefix "crush/" n && n != "crush/crushrc") files;
+  # Agent context = the installed files minus the module's own RENDERED
+  # configuration. crush.json joined crushrc at the 2026-12-02 upstream tip
+  # (5f1129013) and turned this case red on a wiring that was intact: the
+  # filter had assumed crushrc was the only rendered file.
+  renderedConfigFiles = [
+    "crush/crushrc"
+    "crush/crush.json"
+  ];
+  agentDocFiles = lib.filterAttrs (
+    n: _: lib.hasPrefix "crush/" n && !(builtins.elem n renderedConfigFiles)
+  ) files;
+
+  # "Installed from the repo": every agent-context entry's source lies in the
+  # locked input, so a copy or a stub cannot satisfy the case.
+  fromRepo = n: lib.hasPrefix inputs.crush-config.outPath (toString files.${n}.source);
 
   # The exact phase-2 regression: the agent-context install vanishes (e.g.
   # someone reverts the module to crushrc-only). The checker must notice.
@@ -60,13 +74,15 @@ let
 
   cases = [
     {
+      # Asserts the contract the case is named for, nothing about what else
+      # the module may render beside it (the 2026-11-25 lesson on this file:
+      # a text or shape assumption about the upstream module turns red at the
+      # next lock bump without any consumer regression).
       name = "agent-context-installed-from-repo";
       pass =
         agentDocFiles ? "crush/AGENTS.md"
-        && lib.all (n: lib.hasPrefix "crush/references/" n) (
-          builtins.attrNames (builtins.removeAttrs agentDocFiles [ "crush/AGENTS.md" ])
-        )
-        && builtins.length (builtins.attrNames agentDocFiles) > 2;
+        && builtins.length (builtins.attrNames agentDocFiles) > 2
+        && lib.all fromRepo (builtins.attrNames agentDocFiles);
     }
     {
       name = "installed-agents-md-is-the-real-guidelines";
