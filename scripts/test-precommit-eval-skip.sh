@@ -193,10 +193,18 @@ solo overlays/linux.nix '{ }: { }'
 expect run "G8c overlays/*.nix forces the leg" "G8c overlays diff wrongly skipped the leg"
 solo systems/evo-x2.nix '{ }: { }'
 expect run "G8d systems/*.nix forces the leg" "G8d systems diff wrongly skipped the leg"
+# G8e-G8g: the remaining roots, each staged alone.
+solo platforms/nixos/system/configuration.nix '{ }: { }'
+expect run "G8e platforms/**.nix forces the leg" "G8e platforms diff wrongly skipped the leg"
+solo flake/parts/packages.nix '{ }: { }'
+expect run "G8f flake/**.nix forces the leg" "G8f flake/ diff wrongly skipped the leg"
+solo flake.nix '{ }: { }'
+expect run "G8g flake.nix forces the leg" "G8g flake.nix diff wrongly skipped the leg"
 
 # G9: the eval-PARSED file outside the directory roots — CONTENT edit runs.
-printf 'BUILDCACHE_REAP_CACHE_DIRS="go-build rust-target"\n' >"$SCRATCH/scripts/lib/buildcache-reap-names.sh"
-git -C "$SCRATCH" add scripts/lib/buildcache-reap-names.sh
+# solo: with G8g's flake.nix still staged this leg passed with the root
+# dropped (2026-12-02 mutation matrix).
+solo scripts/lib/buildcache-reap-names.sh 'BUILDCACHE_REAP_CACHE_DIRS="go-build rust-target"'
 expect run "G9 buildcache-reap-names.sh content edit forces the leg (eval-parsed)" "G9 eval-parsed .sh edit wrongly skipped the leg"
 
 git -C "$SCRATCH" commit -qm evalroots >/dev/null 2>&1 || true
