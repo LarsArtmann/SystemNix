@@ -49,41 +49,41 @@ func runIn(t *testing.T, files map[string]string, args ...string) (int, string, 
 }
 
 var exitCodeCases = []struct {
-		name  string
-		files map[string]string
-		args  []string
-		code  int
-		want  string // in stdout
-		err   string // in stderr
-	}{
-		{"clean tree", map[string]string{"flake.nix": `{ imports = [ ./lib.nix ]; }`, "lib.nix": "{ }"}, nil,
-			exitClean, "nix-import-lint OK: 0 finding(s) in 2 .nix files (2 used, 0 intentional orphans, 0 orphans)\n", ""},
-		{"orphan", map[string]string{"flake.nix": `{ }`, "dead.nix": "{ }"}, nil,
-			exitFindings, "dead.nix  [NIL001 orphan-file]", ""},
-		{"dangling", map[string]string{"flake.nix": `{ x = import ./gone.nix; }`}, nil,
-			exitFindings, "[NIL005 dangling-reference]", ""},
-		{"no nix files under the root", map[string]string{config.FileName: `{"entrypoints": ["flake.nix"]}`, "README.md": "x"}, nil,
-			exitError, "", "no .nix files under"},
-		{"unknown configuration key", map[string]string{config.FileName: `{"entrypoint": ["flake.nix"]}`}, nil,
-			exitError, "", `unknown field "entrypoint"`},
-		{"entrypoint missing", map[string]string{"flake.nix": "{ }", config.FileName: `{"entrypoints": ["gone.nix"]}`}, []string{"-config", config.FileName},
-			exitError, "", "entrypoint gone.nix is not a .nix file"},
-		{"help", map[string]string{"flake.nix": "{ }"}, []string{"-h"},
-			exitClean, "", "Usage of nix-import-lint:"},
-		{"unknown format", map[string]string{"flake.nix": "{ }"}, []string{"-format", "yaml"},
-			exitError, "", `unknown -format "yaml"`},
-		{"unknown flag", map[string]string{"flake.nix": "{ }"}, []string{"-strict"},
-			exitError, "", "flag provided but not defined"},
-		{"unexpected argument", map[string]string{"flake.nix": "{ }"}, []string{"lib.nix"},
-			exitError, "", `unexpected argument "lib.nix"`},
-		{"version", map[string]string{"flake.nix": "{ }"}, []string{"-version"},
-			exitClean, "nix-import-lint " + finding.Version + "\n", ""},
-		{"explain a file outside the inventory", map[string]string{"flake.nix": "{ }"}, []string{"-explain", "README.md"},
-			exitError, "", "README.md is not a .nix file"},
-		{"staged without git", map[string]string{"flake.nix": "{ }"}, []string{"-staged"},
-			exitError, "", "not a git checkout"},
-		{"root without configuration", map[string]string{"flake.nix": "{ }", config.FileName: cleanConfig}, []string{"-root", "lib"},
-			exitError, "", "no such file"},
+	name  string
+	files map[string]string
+	args  []string
+	code  int
+	want  string // in stdout
+	err   string // in stderr
+}{
+	{"clean tree", map[string]string{"flake.nix": `{ imports = [ ./lib.nix ]; }`, "lib.nix": "{ }"}, nil,
+		exitClean, "nix-import-lint OK: 0 finding(s) in 2 .nix files (2 used, 0 intentional orphans, 0 orphans)\n", ""},
+	{"orphan", map[string]string{"flake.nix": `{ }`, "dead.nix": "{ }"}, nil,
+		exitFindings, "dead.nix  [NIL001 orphan-file]", ""},
+	{"dangling", map[string]string{"flake.nix": `{ x = import ./gone.nix; }`}, nil,
+		exitFindings, "[NIL005 dangling-reference]", ""},
+	{"no nix files under the root", map[string]string{config.FileName: `{"entrypoints": ["flake.nix"]}`, "README.md": "x"}, nil,
+		exitError, "", "no .nix files under"},
+	{"unknown configuration key", map[string]string{config.FileName: `{"entrypoint": ["flake.nix"]}`}, nil,
+		exitError, "", `unknown field "entrypoint"`},
+	{"entrypoint missing", map[string]string{"flake.nix": "{ }", config.FileName: `{"entrypoints": ["gone.nix"]}`}, []string{"-config", config.FileName},
+		exitError, "", "entrypoint gone.nix is not a .nix file"},
+	{"help", map[string]string{"flake.nix": "{ }"}, []string{"-h"},
+		exitClean, "", "Usage of nix-import-lint:"},
+	{"unknown format", map[string]string{"flake.nix": "{ }"}, []string{"-format", "yaml"},
+		exitError, "", `unknown -format "yaml"`},
+	{"unknown flag", map[string]string{"flake.nix": "{ }"}, []string{"-strict"},
+		exitError, "", "flag provided but not defined"},
+	{"unexpected argument", map[string]string{"flake.nix": "{ }"}, []string{"lib.nix"},
+		exitError, "", `unexpected argument "lib.nix"`},
+	{"version", map[string]string{"flake.nix": "{ }"}, []string{"-version"},
+		exitClean, "nix-import-lint " + finding.Version + "\n", ""},
+	{"explain a file outside the inventory", map[string]string{"flake.nix": "{ }"}, []string{"-explain", "README.md"},
+		exitError, "", "README.md is not a .nix file"},
+	{"staged without git", map[string]string{"flake.nix": "{ }"}, []string{"-staged"},
+		exitError, "", "not a git checkout"},
+	{"root without configuration", map[string]string{"flake.nix": "{ }", config.FileName: cleanConfig}, []string{"-root", "lib"},
+		exitError, "", "no such file"},
 }
 
 func TestExitCodes(t *testing.T) {

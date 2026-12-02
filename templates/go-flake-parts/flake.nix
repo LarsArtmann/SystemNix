@@ -1,3 +1,8 @@
+# nix-import-lint: intentional-orphan
+# reason: scaffold that a new Go project copies; nothing in this repository may import it
+# lift: templates/ leaves this repository, or a discovery rule in .nix-import-lint.json names templates/ as roots
+# since: 2026-06-08
+
 {
   description = "REPLACE_ME — short description of what this project does";
 

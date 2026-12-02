@@ -1,3 +1,9 @@
+# nix-import-lint: intentional-orphan
+# reason: emits evo-x2's Exec* store paths as JSON for a host-side check; its only caller was the justfile recipe removed in 4077b1f
+# lift: a flake check proves every ExecStart path is a regular executable file, or the file is deleted
+# since: 2026-06-17
+# until: 2027-01-02
+
 {
   flake,
   lib,

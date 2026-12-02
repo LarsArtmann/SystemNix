@@ -1,3 +1,8 @@
+# nix-import-lint: intentional-orphan
+# reason: disabled VM test (oauth2-proxy needs a live OIDC provider at startup); kept as the reference for mocking pocket-id-config options and forcing ExecStartPre away
+# lift: a mock OIDC provider in the VM harness, and the test registered in tests/default.nix
+# since: 2026-08-02
+
 # VM test for the oauth2-proxy forward-auth module.
 #
 # DISABLED — not registered in tests/default.nix because oauth2-proxy requires
