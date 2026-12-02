@@ -450,7 +450,6 @@ else
     fi
 fi
 
-NIL_LEG_SENTINEL_UNUSED=1
 
 # Shellcheck on staged .sh files + extensionless hook scripts (.githooks/*).
 # The .githooks glob closes the permanently-unlinted surface: hook scripts
