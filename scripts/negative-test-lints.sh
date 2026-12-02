@@ -379,7 +379,7 @@ build_case() {
 
 # ── green controls: pristine copy, every touched check must build ──
 if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]]; then
-  for check in signoz-query-lint gatus-pattern-lint module-shape-lint binary-coverage-lint dead-guard-lint with-pkgs-lint gitleaks-coverage-selftest scrub-exit-contract bridge-exit-contract doc-counts research-index btrbk-data-gate-fixture; do
+  for check in signoz-query-lint gatus-pattern-lint module-shape-lint binary-coverage-lint dead-guard-lint with-pkgs-lint gitleaks-coverage-selftest scrub-exit-contract bridge-exit-contract doc-counts research-index btrbk-data-gate-fixture nix-import-lint; do
     dir=$(make_copy "pristine-$check")
     out=$(build_check "$dir" "$check") || status=$? || true
     status=${status:-0}
@@ -1339,6 +1339,33 @@ eval_case btrbkcatchupbootsettle onbootsec-dropped fail 'must also render OnBoot
   'sed:platforms/nixos/system/snapshots.nix:s|^          OnBootSec = "10min";$||'
 eval_case btrbkcatchupbootsettle comment-control pass - \
   'append:platforms/nixos/system/snapshots.nix:# btrbkcatchupbootsettle control'
+
+# ── niximportlint: import-graph gate (pkgs/nix-import-lint, checks.nix-import-lint) ──
+# Every rule the linter can see in a git-tracked copy must fail its own check
+# with its NIL marker (never an eval accident). NIL006 (untracked .nix file)
+# needs a .git directory, which the copy lacks: that rule is proven by the
+# Go tests (internal/lint staged_test.go) and the pre-commit leg.
+# Every mutation was dry-run against the binary on a scratch copy first
+# (2026-12-02): each trips exactly its own rule.
+run_case niximportlint orphan-part-file nix-import-lint fail 'NIL001 orphan-file' \
+  'sed:flake.nix:s|^\(\s*\)\./flake/parts/checks/research-index\.nix$||'
+run_case niximportlint declaration-on-used-file nix-import-lint fail 'NIL002 declaration-stale' \
+  'append:lib/ports.nix:# nix-import-lint: intentional-orphan' \
+  'append:lib/ports.nix:# reason: aaaaaaaaaaaaaaaaaaaaaaaaaa' \
+  'append:lib/ports.nix:# lift: aaaaaaaaaaaaaaaaaa' \
+  'append:lib/ports.nix:# since: 2026-01-01'
+run_case niximportlint declaration-too-short-lift nix-import-lint fail 'NIL003 declaration-invalid' \
+  'sed:templates/go-flake-parts/flake.nix:s|# lift: .*|# lift: x|'
+run_case niximportlint declaration-expired nix-import-lint fail 'NIL004 declaration-expired' \
+  'sed:tests/exec-start-paths.nix:s|until: 2027-01-02|until: 2020-01-01|'
+run_case niximportlint dangling-import-target nix-import-lint fail 'NIL005 dangling-reference' \
+  'sed:tests/test-oauth2-proxy.nix:s|\./mock-sops\.nix|./mock-sops-missing.nix|'
+run_case niximportlint discovery-rule-drifted nix-import-lint fail 'NIL007 discovery-stale' \
+  'sed:.nix-import-lint.json:s|modules/nixos/desktop|modules/nixos/nothing|'
+run_case niximportlint comment-control nix-import-lint pass - \
+  'append:lib/ports.nix:# niximportlint control'
+run_case niximportlint config-comment-control nix-import-lint pass - \
+  'append:.nix-import-lint.json:// niximportlint control'
 
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
