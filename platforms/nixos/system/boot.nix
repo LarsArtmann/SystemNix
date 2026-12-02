@@ -487,7 +487,7 @@ in
     "kernel.panic" = 10; # Auto-reboot 10s after kernel panic. The capture boot gets the same value through kdump-capture-boot-sysctl (it skips the sysctl bag). Was 30 (time to photograph a stack trace).
     "kernel.softlockup_panic" = 1; # Panic on soft lockup (CPU stuck in kernel with interrupts disabled)
     "kernel.watchdog_thresh" = 20; # Soft lockup detection threshold in seconds (default: 10, raised to avoid GPU compute false positives)
-    "kernel.hung_task_panic" = 1; # Panic when a task is stuck in D state for too long
+    "kernel.hung_task_panic" = 0; # 0 since 2026-12-02 (freeze #68): the detector still logs the blocked task and its call trace, but a 120 s D-state wait is no longer a panic. Both panics it ever raised here (#67: a scrub in a transaction wait; #68: a writeback kworker on the USB build cache) hit a box that was serving at ms latency, and #68's capture boot then sat in emergency mode until the owner pressed the power button. CPU lockups stay with softlockup_panic, nmi_watchdog=panic and the 90 s hardware watchdog; a storage hang with the scheduler alive now only leaves the "blocked for more than 120 seconds" kernel lines.
     "kernel.hung_task_timeout_secs" = 120; # Hung task timeout (default: 120 = 2 min)
     "vm.panic_on_oom" = 0; # Don't panic on OOM — let cgroup limits + systemd-oomd handle it
 
@@ -708,7 +708,8 @@ in
   #   CONSECUTIVE recovery-boot deaths). 90s gives transient wedges (btrfs
   #   delayed-refs reclaim storms, short IO livelocks) a window to clear
   #   WITHOUT a reset, breaking the reset->amplifier->reset cycle. Still <
-  #   hung_task 120s, so the WDT remains the dominant reset path. Cost: genuine
+  #   hung_task 120s, so the WDT remained the dominant reset path (since
+  #   2026-12-02 hung_task only logs, kernel.hung_task_panic=0). Cost: genuine
   #   full hangs now mean up to ~90s unresponsive before reset (was 30s).
   #   Counter-evidence recorded honestly in docs/agents/stability.md: every
   #   documented WDT death was a multi-minute livelock that 90s would NOT have
