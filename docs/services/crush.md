@@ -19,10 +19,17 @@ models, LSPs, and the verification workflow for changing any of it.
   hyper's OAuth state lives there (self-rotating, by design). Never manage or
   symlink this file; never put static keys back into it
 - **Catalog**: `~/.local/share/crush/providers.json` — auto-updated by crush;
-  provider definitions (base_url, model lists) merge with config ("yours win")
+  provider definitions (base_url, model lists) merge with config ("yours win");
+  a config-declared model REPLACES the catalog entry of the same id whole, no
+  field overlay (`configureProviders`, `internal/config/load.go`). A failed
+  refresh falls back to this cache, and with no cache to the embedded catalog
+  (v3.4.6 in crush v0.104.0)
 - **Deleted on purpose**: user-level `~/.config/crush/crush.json` (2026-08-31).
-  Do NOT recreate it — config split-brain, and crush logs a merge warning when
-  both exist
+  Do NOT recreate it by hand — config split-brain, and crush logs a merge
+  warning when both exist. The one legitimate file is the module-GENERATED
+  `~/.config/crush/crush.json` of the crush-config tree (the model
+  re-declarations; locked 2026-12-02, deploy pending): an HM-owned store
+  symlink, never hand-written
 
 ## Current Providers
 
