@@ -169,8 +169,9 @@ git -C "$SCRATCH" commit -qm doc >/dev/null 2>&1 || true
 # G5-G8d: eval-relevant paths run the leg. Each case stages ONE file into an
 # otherwise empty index (the helper commits what came before): the guard
 # classifies the WHOLE staged set, so cases that only add to a shared index
-# are hollow — until 2026-12-02 G6, G7 and G8 passed with lib, flake.lock and
-# pkgs deleted from the array, on the strength of G5's still-staged module.
+# are hollow — until 2026-12-02 the suite passed with lib, pkgs, overlays,
+# systems or the reap-names file deleted from the array, on the strength of
+# G5's still-staged module (measured; flake.lock sat in the same shared index).
 solo() {
   git -C "$SCRATCH" commit -qm "$1" >/dev/null 2>&1 || true
   fixture "$1" "$2"
