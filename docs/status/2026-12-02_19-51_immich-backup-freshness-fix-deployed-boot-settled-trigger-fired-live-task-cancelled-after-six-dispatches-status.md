@@ -21,7 +21,7 @@
 - The sibling deploy rows (miniflux, crush-daily, btrbk catch-up) were not read back on the live timers.
 - `docs/services/immich.md` was not re-read for this report; whether its backup bullet still describes the pre-deploy state is open.
 
-**Pinned revs:** probes and row reads at `664c44539`; report written at `ff494b600`.
+**Pinned revs:** probes and row reads at `664c44539`; report written at `ff494b600`. The harvest edits of this report (the report, three queue files, the record) are uncommitted at report time.
 
 ## Headline
 
@@ -42,7 +42,7 @@ The reported error is fixed at every layer that matters: the alert is green sinc
 
 - **Verify gate.** The two checks that failed on garbage-collected store paths evaluate again, and that is all that is proven. The paths have no garbage-collection root: the next `nix-gc.timer` run can remove them and the gate is red again for every dispatched task. Remains open: the full walk at a pinned rev, and the durable fix (the two open GC-flap rows). Blocker: the walk does not fit a run's budget under load. Effort: M (walk) plus M (durable fix).
 - **Footer protocol for this task's last two runs.** Section e of the record rode `723b890f2` without a footer; the empty footer commit meant to carry it lost the ref lock (`cannot lock ref 'HEAD'`, daemon batch `1fe672036` landed mid-hook, 07:31:02) and was not retried before the run's cut. Remains open: one footer-bearing landing for the 07:05 run, or the decision that the two existing ones suffice. Blocker: a hook run of 2.5 to 6.5 minutes against a daemon sweep every 5 to 6 minutes. Effort: S.
-- **The record's section e, mistake 7** says a footer commit carried the section; the daemon batch did. Corrected by annotation in this report's harvest (the file itself still carries the wrong sentence unless that edit landed).
+- **The record's section e, mistake 7** says a footer commit carried the section; the daemon batch did. Corrected in this report's harvest: item 8 appended under the mistake list (uncommitted at report time; the harness forbids an unsolicited commit, the auto-commit daemon picks the file up).
 - **The queue's state for the task.** `cancelled` since 14:57:44, attempts 1 of 2. The work is done and live; the queue never recorded a completion. Remains open: whether `cancelled` is the wanted terminal state. Blocker: owner or queue side. Effort: S.
 
 ## c) NOT STARTED
@@ -81,8 +81,8 @@ Ranked by impact. Each item names its surface.
 1. Tick the immich deploy row with the read-back and drop its NOW pointer. High / S / Documentation. Done in this report's harvest (library row `docs/todo/services.md`, pointer in `TODO_LIST.md`).
 2. Annotate record section e's mistake 7. Medium / S / Documentation. Done in this harvest.
 3. Read back the three sibling deploy rows on the live timers (`grep '^OnBootSec=' /etc/systemd/system/<timer>` for `miniflux-backup`, `crush-daily-backup`, `btrbk-*-catchup`) and tick each. High / S / Documentation. Existing rows, owned by their tasks; not ticked here because not read back here.
-4. Correct "expect ONE run at activation" in the sibling deploy rows and the runbooks to "fires 10 to 20 minutes after the next boot, not at a switch", and rule on a switch-settled leg. High / S / Documentation. New queue row + library twin (`docs/todo/storage.md`), harvested now.
-5. Trace why the restarted timer did not elapse at 07:58:03 (systemd 262.2, `systemd.timer(5)` against the source). Medium / M / Bug. Rides item 4's row.
+4. Correct "expect ONE run at activation" in the sibling deploy rows and the runbooks to "fires 10 to 20 minutes after the next boot, not at a switch". High / S / Documentation. New queue row + library twin (`TODO_LIST.md` + `docs/todo/storage.md`), harvested now; the switch-settled ruling is question 1 in (g).
+5. Trace why the restarted timer did not elapse at 07:58:03 (systemd 262.2, `systemd.timer(5)` against the source). Medium / M / Bug. Not harvested as its own row: item 4's row names the untraced non-elapse; the trace belongs to the class row's helper pass if a switch-settled leg is ever wanted.
 6. Durable fix for the GC-class flap: reference the two sources as strings under the flake source, or root their copies. High / M / Bug. Existing rows in `TODO_LIST.md` + `docs/todo/pipeline.md` ("Commit hook's flake check failed while dashboards were being edited", "Wrap the GC-class flake-check flap"); this report is their new evidence.
 7. Run one full `nix flake check --no-build --keep-going` from an owner shell at a pinned rev and record the verdict. High / M / Quality. Not harvested: it needs a budget no dispatched run has; the existing row "Local execution path for the CI-only gates" is the nearest home.
 8. Decide the terminal state of task `000001a22f95ae1f5ab094a49be000000000` (cancelled with the fix live). Medium / S / Process. Not harvested: owner or queue side.
@@ -106,8 +106,8 @@ Ranked by impact. Each item names its surface.
 ## Harvest log (§f, at authoring time)
 
 - **Ticked, library only:** "Deploy the immich-db-backup boot-settled trigger and read it back from the live timer" (`docs/todo/services.md`), with the read-back (live timer text, the 14:51:46 fire, the no-fire at the 07:58:03 switch). The NOW bullet in `TODO_LIST.md` that pointed at it loses the immich clause (a bullet is a pointer and leaves with its row).
-- **New, queue row + library twin:** "Boot-settled dump triggers do not fire at a switch: correct the activation-run expectation in the deploy rows and runbooks, and rule on a switch-settled leg" (`[decision]`, `TODO_LIST.md` under storage + `docs/todo/storage.md`; items 4, 5, 14).
-- **Annotated:** record section e, mistake 7.
+- **New, queue row + library twin:** "Boot-settled dump triggers do not fire at a switch: correct the "ONE run at activation" expectation in the four deploy rows and the runbooks" (`[ready]`, `TODO_LIST.md` next to the class row + `docs/todo/storage.md` next to its twin; items 4, 5 and 14). The ruling on a switch-settled leg is a question, not a task: it stays in (g).1.
+- **Annotated:** record section e, mistake 7 (item 8 appended under it with the correction).
 - **Existing rows, this report as evidence, no edit:** the two GC-flap rows, the class row, "Close the re-fire protocol step-4 footer gap".
 - **Deliberately not harvested:** items 7 to 13 and 15 to 18, each with its reason above.
 - **Queue rows minted from this record: 1.**
