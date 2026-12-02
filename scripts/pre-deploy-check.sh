@@ -514,20 +514,19 @@ pap_section16() {
   echo "16. PapDashboard tile icons resolve in the pinned pack (coverage + existence)"
   PAP_EVAL_ERR=$(mktemp)
   PAP_ENV=""
-  # BOTH env surfaces: the environment OPTION attrset (the pre-delegation
-  # home of PAP_ICONS_DIR) AND serviceConfig.Environment (the K=V list where
-  # the upstream module's port/dbPath/iconsDir options land since the
-  # 2026-11-08 F3 delegation — unit render proven identical, only the
-  # option surface moved; scanner follows the contract, not the detail).
+  # ONE eval for BOTH surfaces (the environment OPTION attrset and the
+  # serviceConfig.Environment K=V list where the upstream module's
+  # port/dbPath/iconsDir options land since the 2026-11-08 F3 delegation).
+  # Two evals let the second one fail under tree churn (rc=102) and get
+  # swallowed as `[]`, which rendered a healthy icon pack as "not wired"
+  # and blocked the 2026-12-02 deploy.
   PAP_ENV=$(
-    {
-      nix eval --json .#nixosConfigurations.evo-x2.config.systemd.services.papdashboard.environment 2>"$PAP_EVAL_ERR" || true
-      nix eval --json .#nixosConfigurations.evo-x2.config.systemd.services.papdashboard.serviceConfig.Environment 2>/dev/null || echo '[]'
-    } | jq -s '
-        (.[0] // {}) as $env
-        | (.[1] // []) as $listenv
+    nix eval --json '.#nixosConfigurations.evo-x2.config.systemd.services.papdashboard | { environment: (.environment // {}), listenv: (.serviceConfig.Environment // []) }' 2>"$PAP_EVAL_ERR" |
+      jq '
+        .environment as $env
+        | .listenv as $listenv
         | $env * ($listenv | map(if test("=") then capture("^(?<k>[^=]+)=(?<v>.*)") | {(.k): .v} else empty end) | add // {})
-      '
+      ' || true
   )
   if [ -n "$PAP_ENV" ]; then
     PAP_ICONS_DIR_VAL=$(printf '%s' "$PAP_ENV" | jq -r '."PAP_ICONS_DIR" // empty')
