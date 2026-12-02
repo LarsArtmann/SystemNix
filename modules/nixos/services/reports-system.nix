@@ -11,17 +11,23 @@
 #   - port from the central registry
 #   - the sops env template (legacy session/JWT keys; identity needs none)
 #   - publicOrigin, which binds passkeys to the real origin
+#   - the Pocket ID OIDC provider: registry `oidc` entry (the client Pocket
+#     ID provisions) + the provider YAML the app reads via --config, both
+#     rendered from ONE binding so they cannot desync
 #   - onFailure alert routing, Restart defaults, ioTier
 #   - nightly backup of ALL state stores to the HDD pool
 #   - integration-registry entry (vHost, Gatus checks, tile, backup
 #     freshness, system-health metrics)
 #
-# - Binds 127.0.0.1:${ports.reports-system}. The registry vHost is Layer 2
-#   protected (oauth2-proxy for external clients, LAN bypass). The app's own
-#   identity is PASSKEY-FIRST (cqrs-htmx usermgmt: WebAuthn, with TOTP and
-#   OAuth2/OIDC as optional upstream add-ons), so external clients
-#   authenticate twice: gateway, then a passkey. No OAuth2 provider is
-#   configured here, so Pocket ID is NOT a native sign-in button.
+# - Binds 127.0.0.1:${ports.reports-system}. The registry vHost stays Layer 2
+#   protected (oauth2-proxy for external clients, LAN bypass) because
+#   registration is still open (no account exists yet, so anyone who reaches
+#   the app could claim the bootstrap administrator). The app ALSO speaks
+#   native OIDC: Pocket ID is a sign-in button on its login page, wired below
+#   as a public PKCE client. External clients therefore authenticate twice
+#   (gateway, then Pocket ID or a passkey) — not a loop, but the flip to
+#   vHost.layer = "plain" is the right end state once the first account
+#   exists (docs/todo/services.md).
 #   (Supersedes "has its own login and no OIDC": OIDC sign-in buttons
 #   arrived with the cqrs-htmx identity migration, deployed 2026-11-29.)
 # - publicOrigin MUST be the real origin: it is the WebAuthn rpid and the
@@ -65,6 +71,40 @@
       backupDir = "/mnt/pool/backups/reports-system";
       serviceUnit = "reports-system.service";
       secretsFile = ../../../platforms/nixos/secrets/reports-system.yaml;
+
+      # ── Native Pocket ID sign-in ──────────────────────────────────────
+      # ONE binding feeds both halves of the OAuth2 client: the registry
+      # `oidc` entry Pocket ID provisions, and the provider block the app
+      # reads from its config file. The `{provider}` path segment, the app's
+      # providers map key and the registered callback cannot drift.
+      pocketIdOn = config.services.pocket-id-config.enable or false;
+      oidcProviderKey = "pocket-id";
+      oidcClientId = "reports-system";
+      oidcCallbackUrl = "https://reports.${config.networking.domain}/auth/oauth/${oidcProviderKey}/callback";
+
+      # A PUBLIC client (PKCE S256, RFC 7636 / OAuth 2.1): Pocket ID stores
+      # no secret for it and this service holds none, so there is no
+      # credential to bridge through LoadCredential and nothing for the
+      # rotation timer to desync (the fleet's browser-history/forgejo bridge
+      # units exist only because those clients are confidential). The app
+      # sends the S256 challenge on every flow regardless of client type, so
+      # the code exchange stays injection-safe without a secret.
+      reportsConfigFile = (pkgs.formats.yaml { }).generate "reports-system-config.yaml" {
+        identity.oauth2.providers = lib.optionalAttrs pocketIdOn {
+          ${oidcProviderKey} = {
+            client_id = oidcClientId;
+            client_type = "public";
+            redirect_url = oidcCallbackUrl;
+            scopes = [
+              "openid"
+              "email"
+              "profile"
+            ];
+            issuer_url = "https://auth.${config.networking.domain}";
+          };
+        };
+      };
+      configPath = "/etc/reports-system/config.yaml";
     in
     {
       imports = [
@@ -97,6 +137,19 @@
           # Passkeys are bound to this origin (rpid + the only origin allowed
           # to assert); the upstream default names reports.example.com.
           publicOrigin = "https://reports.${config.networking.domain}";
+          # The provider map is the ONE thing that cannot ride the
+          # environment: Viper resolves env only for keys it already knows
+          # (a default, a config-file entry, or an explicit BindEnv), and
+          # identity.oauth2.providers has no default. Hence a config FILE;
+          # every REPORTS_* env var still wins over anything in it.
+          extraArgs = [ "--config" configPath ];
+        };
+
+        # Mode 0444: the file carries no secret (the client is public), and
+        # the service reads /etc through ProtectSystem=strict anyway.
+        environment.etc."reports-system/config.yaml" = {
+          mode = "0444";
+          source = reportsConfigFile;
         };
 
         # Both secrets are agent-generated random values (runbook). Root-
@@ -127,6 +180,9 @@
 
         systemd.services.reports-system = {
           inherit onFailure;
+          # The provider file is not env-driven, so a change to it must
+          # restart the unit (systemd does not watch /etc for us).
+          restartTriggers = [ reportsConfigFile ];
           serviceConfig = lib.mkMerge [
             # ProtectSystem must equal the upstream value ("strict"): both
             # sides are mkDefault, and two different values at one priority
@@ -243,13 +299,25 @@
 
         # Service-integration registry entry: fans out to the Caddy vHost
         # (protected), the Gatus checks, the dashboard tile, backup
-        # freshness, and system-health metrics.
+        # freshness, system-health metrics, and the Pocket ID client.
         services.integration = lib.optionalAttrs (options ? services.integration) {
           reports-system = {
             enable = true;
             inherit (cfg) port;
             subdomain = "reports";
             vHost.layer = "protected";
+            # The public PKCE client the app's own login page uses. Pocket ID
+            # only provisions it when its own module is enabled; the provider
+            # YAML above is what gates the button, so a host without an IdP
+            # gets neither.
+            oidc = {
+              name = "Reports";
+              clientId = oidcClientId;
+              launchURL = "https://reports.${config.networking.domain}";
+              callbackURLs = [ oidcCallbackUrl ];
+              pkceEnabled = true;
+              isPublic = true;
+            };
             checks = [
               {
                 name = "Reports live";
