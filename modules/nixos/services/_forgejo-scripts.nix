@@ -1009,6 +1009,18 @@ in
   # credential — the same secret forgejo already holds for pull
   # migrations. Wired as phase 3 of forgejo-github-sync behind
   # services.forgejo.canonicalRepos (default [] = this script never runs).
+  #
+  # Discovery (FORGEJO_AUTO_PUSH_MIRRORS=1, services.forgejo.autoPushMirrors):
+  # the hand-maintained list is the drift class of 2026-12-02 — three repos
+  # went forgejo-native by push-to-create with a GitHub twin and nobody
+  # listed them, so their GitHub side went stale for 8 days while forgejo
+  # looked healthy. After the list pass the script walks every native repo
+  # of the primary user and attaches a push mirror to each one that has a
+  # GitHub twin and no push mirror yet. "Twin" must be PROVEN by shared
+  # history (one side's default-branch head is an object the other side
+  # has): a same-named GitHub repo with no commit in common is refused and
+  # reported, never pushed to — a push mirror force-pushes, so attaching
+  # one to an unrelated repo would destroy it.
   pushMirrorScript = pkgs.writeShellApplication {
     name = "forgejo-push-mirror";
     runtimeInputs = [
@@ -1021,40 +1033,29 @@ in
       FORGEJO_TOKEN="''${FORGEJO_TOKEN:-}"
       GITHUB_TOKEN="''${GITHUB_TOKEN:-}"
       GITHUB_USER="''${GITHUB_USER:-}"
+      GITHUB_API="''${FORGEJO_GITHUB_API:-https://api.github.com}"
       REPOS="''${FORGEJO_CANONICAL_REPOS:-}"
+      AUTO="''${FORGEJO_AUTO_PUSH_MIRRORS:-0}"
+      FAILED=0
 
       if [[ -z "$FORGEJO_TOKEN" || -z "$GITHUB_TOKEN" || -z "$GITHUB_USER" ]]; then
         echo "Error: FORGEJO_TOKEN / GITHUB_TOKEN / GITHUB_USER must all be set" >&2
         exit 1
       fi
-      if [[ -z "$REPOS" ]]; then
+      if [[ -z "$REPOS" && "$AUTO" != "1" ]]; then
         echo "forgejo-push-mirror: canonicalRepos empty — nothing to do"
         exit 0
       fi
 
-      read -r -a repos <<< "$REPOS"
-      FAILED=0
-      for name in "''${repos[@]}"; do
-        repo=$(curl -sf --compressed \
-          -H "Authorization: token $FORGEJO_TOKEN" \
-          "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/$name") || {
-          echo "✗ $name: not found on forgejo (canonicalRepos drift? create it natively or flip it)" >&2
-          FAILED=1
-          continue
-        }
-        if [[ "$(echo "$repo" | jq -r '.mirror')" == "true" ]]; then
-          echo "✗ $name: still a PULL mirror — refusing (flip first: sudo systemctl start forgejo-flip@$name.service)" >&2
-          FAILED=1
-          continue
-        fi
-        existing=$(curl -sf --compressed \
-          -H "Authorization: token $FORGEJO_TOKEN" \
-          "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/$name/push_mirrors" \
-          | jq 'length') || existing=0
-        if [[ "$existing" != "0" ]]; then
-          echo "✓ $name: push mirror already attached"
-          continue
-        fi
+      fj_get() { curl -sf --compressed -H "Authorization: token $FORGEJO_TOKEN" "$@"; }
+      fj_code() { curl -s -o /dev/null -w "%{http_code}" -H "Authorization: token $FORGEJO_TOKEN" "$@"; }
+      gh_get() { curl -sf --compressed -H "Authorization: token $GITHUB_TOKEN" "$@"; }
+      gh_code() { curl -s -o /dev/null -w "%{http_code}" -H "Authorization: token $GITHUB_TOKEN" "$@"; }
+
+      # Attaches the GitHub push mirror for one repo name owned by the
+      # primary user. Prints the outcome; returns 1 when the POST failed.
+      attach() {
+        local name="$1" why="$2" code
         code=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
           -H "Authorization: token $FORGEJO_TOKEN" \
           -H "Content-Type: application/json" \
@@ -1065,13 +1066,330 @@ in
             --arg password "$GITHUB_TOKEN" \
             '{remote_address: $remote, remote_username: $username, remote_password: $password, interval: "8h", sync_on_commit: true}')")
         if [[ "$code" == "200" || "$code" == "201" ]]; then
-          echo "✓ $name: push mirror attached (interval 8h, sync_on_commit)"
-        else
-          echo "✗ $name: push mirror POST failed (HTTP $code)" >&2
-          FAILED=1
+          echo "✓ $name: push mirror attached ($why; interval 8h, sync_on_commit)"
+          return 0
         fi
-      done
+        echo "✗ $name: push mirror POST failed (HTTP $code)" >&2
+        return 1
+      }
+
+      # Head commit of a repo's default branch: "<fj|gh> <owner> <name>".
+      default_head() {
+        local side="$1" owner="$2" name="$3" repo branch
+        if [[ "$side" == "fj" ]]; then
+          repo=$(fj_get "$FORGEJO_URL/api/v1/repos/$owner/$name") || return 1
+          branch=$(jq -r '.default_branch // empty' <<< "$repo")
+          [[ -n "$branch" ]] || return 1
+          fj_get "$FORGEJO_URL/api/v1/repos/$owner/$name/branches/$branch" | jq -r '.commit.id // empty'
+        else
+          repo=$(gh_get "$GITHUB_API/repos/$owner/$name") || return 1
+          branch=$(jq -r '.default_branch // empty' <<< "$repo")
+          [[ -n "$branch" ]] || return 1
+          gh_get "$GITHUB_API/repos/$owner/$name/git/ref/heads/$branch" | jq -r '.object.sha // empty'
+        fi
+      }
+
+      if [[ -n "$REPOS" ]]; then
+        read -r -a repos <<< "$REPOS"
+        for name in "''${repos[@]}"; do
+          repo=$(fj_get "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/$name") || {
+            echo "✗ $name: not found on forgejo (canonicalRepos drift? create it natively or flip it)" >&2
+            FAILED=1
+            continue
+          }
+          if [[ "$(jq -r '.mirror' <<< "$repo")" == "true" ]]; then
+            echo "✗ $name: still a PULL mirror — refusing (flip first: sudo systemctl start forgejo-flip@$name.service)" >&2
+            FAILED=1
+            continue
+          fi
+          existing=$(fj_get "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/$name/push_mirrors" | jq 'length') || existing=0
+          if [[ "$existing" != "0" ]]; then
+            echo "✓ $name: push mirror already attached"
+            continue
+          fi
+          attach "$name" "canonicalRepos" || FAILED=1
+        done
+      fi
+
+      if [[ "$AUTO" == "1" ]]; then
+        echo "forgejo-push-mirror: discovering native repos without a push mirror"
+        page=1
+        while :; do
+          listing=$(fj_get "$FORGEJO_URL/api/v1/repos/search?limit=50&page=$page&private=true") || {
+            echo "✗ discovery: repo search page $page failed" >&2
+            FAILED=1
+            break
+          }
+          while IFS= read -r name; do
+            [[ -n "$name" ]] || continue
+            pms=$(fj_get "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/$name/push_mirrors" | jq 'length') || pms=0
+            if [[ "$pms" != "0" ]]; then
+              continue
+            fi
+            if [[ "$(gh_code "$GITHUB_API/repos/$GITHUB_USER/$name")" != "200" ]]; then
+              echo "· $name: native, no GitHub twin — forgejo-only, nothing to forward"
+              continue
+            fi
+            fhead=$(default_head fj "$FORGEJO_OWNER" "$name") || fhead=""
+            ghead=$(default_head gh "$GITHUB_USER" "$name") || ghead=""
+            verdict="no shared history"
+            if [[ -n "$fhead" && -n "$ghead" ]]; then
+              if [[ "$fhead" == "$ghead" ]]; then
+                verdict="same default-branch head"
+              elif [[ "$(fj_code "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/$name/git/commits/$ghead")" == "200" ]]; then
+                verdict="forgejo holds the GitHub head (forgejo ahead)"
+              elif [[ "$(gh_code "$GITHUB_API/repos/$GITHUB_USER/$name/git/commits/$fhead")" == "200" ]]; then
+                verdict="GitHub holds the forgejo head (GitHub ahead)"
+              fi
+            fi
+            if [[ "$verdict" == "no shared history" ]]; then
+              echo "✗ $name: GitHub twin shares no commit with the forgejo repo — NOT attaching a push mirror (it force-pushes; resolve by hand)" >&2
+              continue
+            fi
+            attach "$name" "discovered: $verdict" || FAILED=1
+          done < <(jq -r \
+            --arg owner "$FORGEJO_OWNER" \
+            '.data[]
+              | select(
+                  .mirror == false
+                  and .fork == false
+                  and .empty == false
+                  and .archived == false
+                  and .owner.login == $owner)
+              | .name' <<< "$listing")
+          if [[ "$(jq '.data | length' <<< "$listing")" -lt 50 ]]; then
+            break
+          fi
+          page=$((page + 1))
+        done
+      fi
+
       exit "$FAILED"
+    '';
+  };
+
+  # GitHub -> Forgejo back-pull for NATIVE repos that carry a GitHub push
+  # mirror (2026-12-02, "sync in both directions").
+  #
+  # WHY THIS EXISTS: a forgejo push mirror is one-way and force-pushes, so
+  # on a native repo every commit that lands on GitHub FIRST (a clone whose
+  # origin is still GitHub, a web edit, a merged dependabot PR) is invisible
+  # to forgejo until the next push-mirror tick DELETES it. The forgejo->github
+  # direction had 26 in-sync repos on 2026-12-02; the reverse direction had
+  # no mechanism at all.
+  #
+  # Contract, per native repo with a github.com push mirror:
+  #   - branch heads equal on both sides            -> nothing to do
+  #   - GitHub head is a DESCENDANT of forgejo's    -> fast-forward forgejo
+  #                                                    (non-forced git push)
+  #   - forgejo head is a descendant of GitHub's    -> forgejo ahead: trigger
+  #                                                    the push mirror now
+  #   - neither (diverged)                          -> REPORT, exit 1, no write
+  #   - branch exists only on GitHub                -> REPORT only (creating
+  #                                                    it would resurrect every
+  #                                                    branch deleted on forgejo)
+  # Never force-pushes, never deletes a ref, never touches pull mirrors or
+  # repos without a GitHub push mirror. The residual window is the time
+  # between a GitHub-side push and the next run (timer: 10 min) during which
+  # a forgejo-side commit's sync_on_commit push can still overwrite it.
+  backPullScript = pkgs.writeShellApplication {
+    name = "forgejo-back-pull";
+    runtimeInputs = [
+      pkgs.curl
+      pkgs.jq
+      pkgs.gitMinimal
+      pkgs.coreutils
+      pkgs.gawk
+    ];
+    text = ''
+      FORGEJO_URL="${forgejoUrl}"
+      FORGEJO_OWNER="${primaryUser}"
+      FORGEJO_TOKEN="''${FORGEJO_TOKEN:-}"
+      GITHUB_TOKEN="''${GITHUB_TOKEN:-}"
+      GITHUB_HOST="''${FORGEJO_BACKPULL_GITHUB_HOST:-github.com}"
+      CACHE_DIR="''${FORGEJO_BACKPULL_CACHE:-$HOME/.cache/forgejo-back-pull}"
+      DRY_RUN="''${FORGEJO_BACKPULL_DRY_RUN:-0}"
+
+      if [[ -z "$FORGEJO_TOKEN" || -z "$GITHUB_TOKEN" ]]; then
+        echo "Error: FORGEJO_TOKEN / GITHUB_TOKEN must both be set" >&2
+        exit 1
+      fi
+
+      # Credentials travel as git config from the ENVIRONMENT (never in a
+      # URL, a remote config or argv). Global/system gitconfig is dropped:
+      # an insteadOf rewrite in the user's config would redirect these
+      # transfers.
+      b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+      export GIT_CONFIG_GLOBAL=/dev/null
+      export GIT_CONFIG_SYSTEM=/dev/null
+      export GIT_CONFIG_NOSYSTEM=1
+      export GIT_TERMINAL_PROMPT=0
+      export GIT_CONFIG_COUNT=2
+      export GIT_CONFIG_KEY_0="http.https://$GITHUB_HOST/.extraheader"
+      export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(b64 "x-access-token:$GITHUB_TOKEN")"
+      export GIT_CONFIG_KEY_1="http.$FORGEJO_URL/.extraheader"
+      export GIT_CONFIG_VALUE_1="AUTHORIZATION: basic $(b64 "$FORGEJO_OWNER:$FORGEJO_TOKEN")"
+
+      fj_get() { curl -sf --compressed -H "Authorization: token $FORGEJO_TOKEN" "$@"; }
+
+      mkdir -p "$CACHE_DIR"
+      NATIVE=$(mktemp)
+      trap 'rm -f "$NATIVE"' EXIT
+
+      page=1
+      while :; do
+        listing=$(fj_get "$FORGEJO_URL/api/v1/repos/search?limit=50&page=$page&private=true") || {
+          echo "✗ repo search page $page failed — aborting (nothing was written)" >&2
+          exit 1
+        }
+        jq -r \
+          --arg owner "$FORGEJO_OWNER" \
+          '.data[]
+            | select(
+                .mirror == false
+                and .fork == false
+                and .empty == false
+                and .archived == false
+                and .owner.login == $owner)
+            | .name' <<< "$listing" >> "$NATIVE"
+        if [[ "$(jq '.data | length' <<< "$listing")" -lt 50 ]]; then
+          break
+        fi
+        page=$((page + 1))
+      done
+
+      connected=0 in_sync=0 pulled=0 ahead=0 diverged=0 gh_only=0
+      FAILED=0
+
+      while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        full="$FORGEJO_OWNER/$name"
+        remote=$(fj_get "$FORGEJO_URL/api/v1/repos/$full/push_mirrors" \
+          | jq -r --arg prefix "https://$GITHUB_HOST/" \
+              '[.[] | select(.remote_address | startswith($prefix)) | .remote_address] | first // empty') || remote=""
+        [[ -n "$remote" ]] || continue
+        connected=$((connected + 1))
+        rel="''${remote#https://$GITHUB_HOST/}"
+        rel="''${rel%.git}"
+        gh_repo="https://$GITHUB_HOST/$rel.git"
+
+        if ! fj_refs=$(timeout 90 git ls-remote --heads "$FORGEJO_URL/$full.git"); then
+          echo "✗ $full: forgejo ref listing failed" >&2
+          FAILED=1
+          continue
+        fi
+        if ! gh_refs=$(timeout 90 git ls-remote --heads "$gh_repo"); then
+          echo "✗ $full: GitHub ref listing failed ($rel)" >&2
+          FAILED=1
+          continue
+        fi
+
+        drift=()
+        while read -r fsha ref; do
+          branch="''${ref#refs/heads/}"
+          gsha=$(awk -v r="$ref" '$2 == r { print $1; exit }' <<< "$gh_refs")
+          [[ -n "$gsha" ]] || continue
+          [[ "$gsha" == "$fsha" ]] && continue
+          drift+=("$branch")
+        done < <(sort -k2 <<< "$fj_refs")
+        only_gh=$(awk 'NR == FNR { f[$2] = 1; next } ($2 in f) || $2 !~ /^refs\/heads\// { next } { n++ } END { print n + 0 }' <<< "$fj_refs" - <<< "$gh_refs")
+        gh_only=$((gh_only + only_gh))
+        if [[ ''${#drift[@]} -eq 0 ]]; then
+          in_sync=$((in_sync + 1))
+          [[ "$only_gh" -eq 0 ]] || echo "· $full: in sync; $only_gh branch(es) exist only on GitHub (report only)"
+          continue
+        fi
+
+        cache="$CACHE_DIR/''${full//\//__}.git"
+        [[ -d "$cache" ]] || git init --bare -q "$cache"
+        if ! git -C "$cache" fetch -q --prune "$FORGEJO_URL/$full.git" '+refs/heads/*:refs/remotes/fj/*' \
+          || ! git -C "$cache" fetch -q --prune "$gh_repo" '+refs/heads/*:refs/remotes/gh/*'; then
+          echo "✗ $full: fetch into the sync cache failed — repo skipped, nothing written" >&2
+          FAILED=1
+          continue
+        fi
+
+        for branch in "''${drift[@]}"; do
+          fhead=$(git -C "$cache" rev-parse --verify -q "refs/remotes/fj/$branch") || continue
+          ghead=$(git -C "$cache" rev-parse --verify -q "refs/remotes/gh/$branch") || continue
+          if git -C "$cache" merge-base --is-ancestor "$fhead" "$ghead"; then
+            if [[ "$DRY_RUN" == "1" ]]; then
+              echo "→ $full: $branch is behind GitHub by a fast-forward — dry run, not pushed"
+              continue
+            fi
+            if git -C "$cache" push -q "$FORGEJO_URL/$full.git" "$ghead:refs/heads/$branch"; then
+              echo "✓ $full: fast-forwarded $branch from GitHub (''${ghead:0:10})"
+              pulled=$((pulled + 1))
+            else
+              echo "✗ $full: forgejo rejected the fast-forward of $branch (branch moved or protected)" >&2
+              FAILED=1
+            fi
+          elif git -C "$cache" merge-base --is-ancestor "$ghead" "$fhead"; then
+            ahead=$((ahead + 1))
+            curl -s -o /dev/null -X POST -H "Authorization: token $FORGEJO_TOKEN" \
+              "$FORGEJO_URL/api/v1/repos/$full/push_mirrors-sync" || true
+            echo "→ $full: $branch is ahead of GitHub — push-mirror sync triggered"
+          else
+            diverged=$((diverged + 1))
+            echo "✗ $full: $branch DIVERGED (forgejo ''${fhead:0:10} and GitHub ''${ghead:0:10} share no line) — not touching it; reconcile by hand" >&2
+            FAILED=1
+          fi
+        done
+      done < "$NATIVE"
+
+      echo "forgejo-back-pull: $connected GitHub-connected native repo(s): $in_sync in sync, $pulled branch(es) fast-forwarded from GitHub, $ahead ahead of GitHub (push sync triggered), $diverged diverged, $gh_only GitHub-only branch(es) (report only)"
+      exit "$FAILED"
+    '';
+  };
+
+  # Stale git lock files in forgejo's bare repos (2026-12-02).
+  #
+  # WHY THIS EXISTS: an interrupted or concurrent git process leaves
+  # objects/info/commit-graph(.lock|s/commit-graph-chain.lock) behind, and
+  # from then on EVERY mirror sync of that repo dies with "Unable to create
+  # ... .lock: File exists". Forgejo then runs its broken-refs prune without
+  # the fetch's credential helper and reports the sync SUCCESSFUL (v15.0.10,
+  # runbook "FALSIFIED + ROOT-CAUSED 2026-11-24") — the mirror is silently
+  # stale with the notice table as the only signal. Four locks aged 10 days
+  # to 4 months were live on 2026-12-02 (golangci-lint, DynamicMinecraftNetwork,
+  # terraform-diagrams-aggregator, auto-deduplicate); the runbook's fix was
+  # "one owner sudo line" per lock.
+  #
+  # A lock is stale when its mtime is older than FORGEJO_LOCK_MIN_AGE_MIN
+  # (360: a commit-graph write takes seconds even on a 3 GB repo) AND no git
+  # process references that repository. Anything younger is left alone.
+  lockCleanScript = pkgs.writeShellApplication {
+    name = "forgejo-commit-graph-lock-clean";
+    runtimeInputs = [
+      pkgs.findutils
+      pkgs.coreutils
+      pkgs.procps
+    ];
+    text = ''
+      REPO_ROOT="''${FORGEJO_REPO_ROOT:-${stateDir}/repositories}"
+      MIN_AGE_MIN="''${FORGEJO_LOCK_MIN_AGE_MIN:-360}"
+      removed=0 skipped=0
+
+      [[ -d "$REPO_ROOT" ]] || { echo "forgejo-commit-graph-lock-clean: $REPO_ROOT missing — nothing to do"; exit 0; }
+      while IFS= read -r -d "" lock; do
+        # <repo>.git/objects/info/... -> the repository root
+        repo_dir="''${lock%%/objects/info/*}"
+        if pgrep -f -- "''${repo_dir}" > /dev/null; then
+          skipped=$((skipped + 1))
+          echo "· lock in use, left alone: $lock"
+          continue
+        fi
+        if rm -f -- "$lock"; then
+          removed=$((removed + 1))
+          echo "✓ removed stale lock: $lock"
+        else
+          echo "✗ could not remove: $lock" >&2
+        fi
+      done < <(find "$REPO_ROOT" -type f -name '*.lock' \
+        \( -path '*/objects/info/*.lock' -o -path '*/objects/info/*/*.lock' \) \
+        -mmin +"$MIN_AGE_MIN" -print0 2>/dev/null)
+
+      echo "forgejo-commit-graph-lock-clean: removed $removed stale lock(s), $skipped in use"
     '';
   };
 

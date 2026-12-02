@@ -45,6 +45,7 @@
                 gnused
                 gnugrep
                 jq
+                git
               ];
             }
             ''
@@ -145,6 +146,32 @@
               inject ${lib.getExe forgejoScripts.branchProtectScript} "$PROTECT"
               VERIFY="$FIX/forgejo-post-flip-verify"
               inject ${lib.getExe forgejoScripts.postFlipVerifyScript} "$VERIFY"
+              BACKPULL="$FIX/forgejo-back-pull"
+              inject ${lib.getExe forgejoScripts.backPullScript} "$BACKPULL"
+              LOCKC="$FIX/forgejo-commit-graph-lock-clean"
+              inject ${lib.getExe forgejoScripts.lockCleanScript} "$LOCKC"
+
+              # ---- git stub: rewrites the two forgejo/github HTTP origins
+              # of the back-pull script to local bare repos under $FIX
+              # (fj/ and gh/), then execs the REAL git — the script's
+              # ls-remote parsing, ancestry verdicts and non-forced push run
+              # against genuine repositories.
+              cat > "$STUB_BIN/git" <<'STUBEOF'
+              #!''${pkgs.bash}/bin/bash
+              real=git
+              args=()
+              for a in "''${@}"; do
+                case "$a" in
+                  http://localhost:3000/*) a="$FIX/fj/''${a#http://localhost:3000/}" ;;
+                  https://github.com/*) a="$FIX/gh/''${a#https://github.com/}" ;;
+                esac
+                args+=("$a")
+              done
+              exec "$FIX/real-bin/git" "''${args[@]}"
+              STUBEOF
+              chmod +x "$STUB_BIN/git"
+              mkdir -p "$FIX/real-bin"
+              ln -s ${lib.getExe pkgs.git} "$FIX/real-bin/git"
 
               export FORGEJO_TOKEN=fxtok GITHUB_TOKEN=gxtok GITHUB_USER=LarsArtmann
               rc=0; capt=""
@@ -184,6 +211,134 @@
               printf 404 > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_push-ghost.GET.code"
               run "$PUSH"; need_rc push-ghost 1; need_has push-ghost "not found on forgejo"
               unset FORGEJO_CANONICAL_REPOS
+
+              # ============ push-mirror discovery (2026-12-02) ============
+              SEARCH=localhost_3000_api_v1_repos_search_limit_50_page_1_private_true
+              SEARCH2=localhost_3000_api_v1_repos_search_limit_50_page_2_private_true
+              mkrepo() { printf 200 > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_$1.GET.code"; printf '{"mirror":false,"fork":false,"empty":false,"archived":false,"default_branch":"main"}' > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_$1.GET.body"; }
+              headfile() { # $1 = repo, $2 = side (fj|gh), $3 = sha ; default-branch head lookups
+                if [ "$2" = fj ]; then k=localhost_3000_api_v1_repos_lars_$1_branches_main
+                else k=api.github.com_repos_LarsArtmann_$1; printf '{"default_branch":"main"}' > "$STUB_HTTP/$k.body"; k=api.github.com_repos_LarsArtmann_$1_git_ref_heads_main; fi
+                printf 200 > "$STUB_HTTP/$k.GET.code"; printf '{"commit":{"id":"%s"},"object":{"sha":"%s"}}' "$3" "$3" > "$STUB_HTTP/$k.body"; }
+              twin() { printf 200 > "$STUB_HTTP/api.github.com_repos_LarsArtmann_$1.GET.code"; printf '{"default_branch":"main"}' > "$STUB_HTTP/api.github.com_repos_LarsArtmann_$1.body"; }
+              commit_ok() { printf 200 > "$STUB_HTTP/$1.GET.code"; printf '{}' > "$STUB_HTTP/$1.body"; }
+              printf 201 > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_disc-same_push_mirrors.POST.code"
+              printf 201 > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_disc-ahead_push_mirrors.POST.code"
+              printf 200 > "$STUB_HTTP/localhost_3000_api_v1_repos_search_limit_50_page_2_private_true.GET.code"
+              printf '{"data":[]}' > "$STUB_HTTP/localhost_3000_api_v1_repos_search_limit_50_page_2_private_true.body"
+              for r in disc-same disc-ahead disc-unrelated disc-only; do mkrepo "$r"; printf '[]' > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_$r_push_mirrors.GET.body"; done
+              # disc-same: identical heads -> twin proven -> attach
+              twin disc-same; headfile disc-same fj aaaa; headfile disc-same gh aaaa
+              # disc-ahead: forgejo ahead (GitHub head is an object forgejo has) -> attach
+              twin disc-ahead; headfile disc-ahead fj bbbb; headfile disc-ahead gh aaaa
+              commit_ok localhost_3000_api_v1_repos_lars_disc-ahead_git_commits_aaaa
+              # disc-unrelated: same name, no shared commit -> REFUSED, no POST
+              twin disc-unrelated; headfile disc-unrelated fj cccc; headfile disc-unrelated gh dddd
+              # disc-only: no GitHub twin (404) -> forgejo-only, no POST
+              headfile disc-only fj eeee
+              cat > "$STUB_HTTP/$SEARCH.GET.body" <<'JSON'
+              {"data":[
+                {"name":"disc-same","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}},
+                {"name":"disc-ahead","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}},
+                {"name":"disc-unrelated","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}},
+                {"name":"disc-only","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}},
+                {"name":"disc-pull","mirror":true,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}},
+                {"name":"disc-org","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"someone"}},
+                {"name":"disc-has","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}}
+              ]}
+              JSON
+              printf 200 > "$STUB_HTTP/$SEARCH.GET.code"
+              export FORGEJO_CANONICAL_REPOS="" FORGEJO_AUTO_PUSH_MIRRORS=1
+              run "$PUSH"; need_rc discovery 0
+              need_has discovery "disc-same: push mirror attached (discovered: same default-branch head"
+              need_has discovery "disc-ahead: push mirror attached (discovered: forgejo holds the GitHub head"
+              need_has discovery "disc-unrelated: GitHub twin shares no commit"
+              need_has discovery "disc-only: native, no GitHub twin"
+              [ -f "$STUB_STATE/req.localhost_3000_api_v1_repos_lars_disc-unrelated_push_mirrors.POST.1.json" ] && { echo "FAIL discovery: unrelated twin got a POST"; exit 1; }
+              [ -f "$STUB_STATE/req.localhost_3000_api_v1_repos_lars_disc-only_push_mirrors.POST.1.json" ] && { echo "FAIL discovery: twinless repo got a POST"; exit 1; }
+              # A failed search page fails the run (never a silent no-op).
+              printf 500 > "$STUB_HTTP/$SEARCH.GET.code"
+              run "$PUSH"; need_rc discovery-search-fail 1; need_has discovery-search-fail "repo search page 1 failed"
+              unset FORGEJO_CANONICAL_REPOS FORGEJO_AUTO_PUSH_MIRRORS
+
+              # ============ back-pull (both-way sync, reverse leg) ============
+              export FORGEJO_BACKPULL_CACHE="$FIX/bp-cache"
+              BP=localhost_3000_api_v1_repos_lars_bp-repo_push_mirrors
+              printf 200 > "$STUB_HTTP/$SEARCH.GET.code"
+              printf '{"data":[{"name":"bp-repo","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}}]}' > "$STUB_HTTP/$SEARCH.GET.body"
+              printf 200 > "$STUB_HTTP/$BP.GET.code"
+              printf '[{"remote_address":"https://github.com/LarsArtmann/bp-repo.git"}]' > "$STUB_HTTP/$BP.body"
+              mkrepo() { :; }
+              export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+              seed() {
+                rm -rf "$FIX/fj" "$FIX/gh" "$FIX/bp-cache" "$FIX/wt"; mkdir -p "$FIX/fj/lars" "$FIX/gh/LarsArtmann" "$FIX/wt"
+                git -C "$FIX/wt" init -q -b main
+                git -C "$FIX/wt" -c commit.gpgsign=false commit -q --allow-empty -m base
+                git clone -q --bare "$FIX/wt" "$FIX/fj/lars/bp-repo.git"
+                git clone -q --bare "$FIX/fj/lars/bp-repo.git" "$FIX/gh/LarsArtmann/bp-repo.git"
+              }
+              # 1. in sync -> nothing written
+              seed; run "$BACKPULL"; need_rc bp-in-sync 0; need_has bp-in-sync "1 in sync, 0 branch(es) fast-forwarded"
+              # 2. GitHub ahead by a fast-forward -> forgejo is fast-forwarded
+              git -C "$FIX/wt" -c commit.gpgsign=false commit -q --allow-empty -m "github first"
+              git -C "$FIX/wt" push -q "$FIX/gh/LarsArtmann/bp-repo.git" main
+              run "$BACKPULL"; need_rc bp-ff 0; need_has bp-ff "fast-forwarded main from GitHub"
+              [ "$(git -C "$FIX/fj/lars/bp-repo.git" rev-parse main)" = "$(git -C "$FIX/gh/LarsArtmann/bp-repo.git" rev-parse main)" ] || { echo "FAIL bp-ff: forgejo main not fast-forwarded"; exit 1; }
+              run "$BACKPULL"; need_rc bp-ff-settled 0; need_has bp-ff-settled "1 in sync, 0 branch(es) fast-forwarded"
+              # 3. forgejo ahead -> push-mirror sync triggered, GitHub untouched
+              seed
+              git -C "$FIX/wt" -c commit.gpgsign=false commit -q --allow-empty -m "forgejo first"
+              git -C "$FIX/wt" push -q "$FIX/fj/lars/bp-repo.git" main
+              before=$(git -C "$FIX/gh/LarsArtmann/bp-repo.git" rev-parse main)
+              run "$BACKPULL"; need_rc bp-ahead 0; need_has bp-ahead "ahead of GitHub (push sync triggered)"
+              [ "$(git -C "$FIX/gh/LarsArtmann/bp-repo.git" rev-parse main)" = "$before" ] || { echo "FAIL bp-ahead: back-pull wrote to GitHub"; exit 1; }
+              [ -f "$STUB_STATE/req.localhost_3000_api_v1_repos_lars_bp-repo_push_mirrors-sync.POST.1.json" ] || { echo "FAIL bp-ahead: push-mirror sync was not triggered"; exit 1; }
+              # 4. diverged -> exit 1, both sides untouched
+              seed
+              git -C "$FIX/wt" -c commit.gpgsign=false commit -q --allow-empty -m "forgejo side"
+              git -C "$FIX/wt" push -q "$FIX/fj/lars/bp-repo.git" main
+              git -C "$FIX/wt" -c commit.gpgsign=false reset -q --hard HEAD~1
+              git -C "$FIX/wt" -c commit.gpgsign=false commit -q --allow-empty -m "github side"
+              git -C "$FIX/wt" push -q "$FIX/gh/LarsArtmann/bp-repo.git" main
+              fbefore=$(git -C "$FIX/fj/lars/bp-repo.git" rev-parse main); gbefore=$(git -C "$FIX/gh/LarsArtmann/bp-repo.git" rev-parse main)
+              run "$BACKPULL"; need_rc bp-diverged 1; need_has bp-diverged "DIVERGED"
+              [ "$(git -C "$FIX/fj/lars/bp-repo.git" rev-parse main)" = "$fbefore" ] && [ "$(git -C "$FIX/gh/LarsArtmann/bp-repo.git" rev-parse main)" = "$gbefore" ] || { echo "FAIL bp-diverged: a diverged ref was rewritten"; exit 1; }
+              # 5. a GitHub-only branch is reported, never created on forgejo
+              seed
+              git -C "$FIX/wt" push -q "$FIX/gh/LarsArtmann/bp-repo.git" main:feature-x
+              run "$BACKPULL"; need_rc bp-gh-only 0; need_has bp-gh-only "1 branch(es) exist only on GitHub (report only)"
+              git -C "$FIX/fj/lars/bp-repo.git" show-ref --verify -q refs/heads/feature-x && { echo "FAIL bp-gh-only: GitHub-only branch was created on forgejo"; exit 1; }
+              # 6. credentials never appear in a git argv
+              rm -f "$STUB_STATE/git-argv"; sed -i 's#\t*real=git#\tprintf "%s\\n" "$*" >> "$STUB_STATE/git-argv"; real=git#' "$STUB_BIN/git"
+              seed; run "$BACKPULL"; need_rc bp-argv 0
+              grep -q "$GITHUB_TOKEN" "$STUB_STATE/git-argv" && { echo "FAIL bp-argv: GitHub token in git argv"; exit 1; }
+              grep -q "$FORGEJO_TOKEN" "$STUB_STATE/git-argv" && { echo "FAIL bp-argv: forgejo token in git argv"; exit 1; }
+              # 7. a failed ref listing fails the run (never a silent in-sync)
+              seed; rm -rf "$FIX/gh"
+              run "$BACKPULL"; need_rc bp-ls-fail 1; need_has bp-ls-fail "GitHub ref listing failed"
+              unset FORGEJO_BACKPULL_CACHE
+
+              # ============ stale lock cleaner ============
+              export FORGEJO_REPO_ROOT="$FIX/lockroot"
+              R1="$FIX/lockroot/lars/old.git"; R2="$FIX/lockroot/lars/fresh.git"; R3="$FIX/lockroot/lars/busy.git"
+              for r in "$R1" "$R2" "$R3"; do mkdir -p "$r/objects/info/commit-graphs" "$r/objects/info"; done
+              touch -d '2 days ago' "$R1/objects/info/commit-graph.lock"
+              touch -d '2 days ago' "$R1/objects/info/commit-graphs/commit-graph-chain.lock"
+              touch "$R2/objects/info/commit-graph.lock"
+              touch -d '2 days ago' "$R3/objects/info/commit-graph.lock"
+              mkdir -p "$R3/refs/heads"; touch -d '2 days ago' "$R3/refs/heads/main.lock"
+              sleep 300 "$R3" & BUSY=$!
+              sleep 0.2
+              run "$LOCKC"; need_rc lock 0; need_has lock "removed 2 stale lock(s), 1 in use"
+              [ ! -e "$R1/objects/info/commit-graph.lock" ] && [ ! -e "$R1/objects/info/commit-graphs/commit-graph-chain.lock" ] || { echo "FAIL lock: stale lock survived"; exit 1; }
+              [ -e "$R2/objects/info/commit-graph.lock" ] || { echo "FAIL lock: a fresh lock was removed"; exit 1; }
+              [ -e "$R3/objects/info/commit-graph.lock" ] || { echo "FAIL lock: a lock of a busy repo was removed"; exit 1; }
+              [ -e "$R3/refs/heads/main.lock" ] || { echo "FAIL lock: a refs lock (not the commit-graph class) was removed"; exit 1; }
+              kill "$BUSY" 2>/dev/null; wait "$BUSY" 2>/dev/null
+              run "$LOCKC"; need_rc lock-idle 0; need_has lock-idle "removed 1 stale lock(s), 0 in use"
+              [ ! -e "$R3/objects/info/commit-graph.lock" ] || { echo "FAIL lock-idle: the lock survived once the repo went idle"; exit 1; }
+              run "$LOCKC"; need_rc lock-clean 0; need_has lock-clean "removed 0 stale lock(s)"
+              unset FORGEJO_REPO_ROOT
 
               # ============ flip (M06) ============
               BASE=gh_repos_LarsArtmann_flip-pilot.body

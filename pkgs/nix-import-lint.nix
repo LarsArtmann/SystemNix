@@ -21,7 +21,8 @@ buildGo126Module {
   # go test ./... runs in the build: the table tests, the house-rule
   # self-check (internal/selftest) and the mutation proof (every mutant
   # must be killed by a failing test) are build-time verified. The default
-  # checkPhase tests only subPackages (cmd/, 0.1 s), so ./... is added.
+  # checkPhase tests only subPackages (cmd/, 0.1 s), so ./... is added. The
+  # mutation proof makes a rebuild cost about 26 s in the sandbox.
   doCheck = true;
   checkFlags = [ "./..." ];
 

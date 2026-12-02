@@ -195,6 +195,8 @@ _: {
         avatarSyncScript
         mirrorStarredScript
         pushMirrorScript
+        backPullScript
+        lockCleanScript
         releaseShadowScript
         branchProtectScript
         postFlipVerifyScript
@@ -345,6 +347,25 @@ _: {
             (8h interval, sync-on-commit) attached idempotently by the sync
             unit's third phase. Repos still marked as pull mirrors are
             refused loudly — run forgejo-flip@<name>.service first.
+          '';
+        };
+
+        # Auto-attach push mirrors to native repos the list above missed
+        # (2026-12-02). Three repos went forgejo-native with a GitHub twin
+        # and were never listed, so their GitHub side went stale for eight
+        # days while forgejo reported a healthy sync. With this on, the
+        # push-mirror phase walks every native repo of the primary user
+        # and attaches a mirror to each one that has a GitHub twin proven by
+        # shared history (a same-named repo with no commit in common is
+        # refused and reported). Org namespaces stay out of scope (the
+        # phase is user-keyed; scripts/forgejo-attach-org-push-mirrors.sh).
+        services.forgejo.autoPushMirrors = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Attach a GitHub push mirror to every native repo of the primary
+            user that has a history-proven GitHub twin and no push mirror
+            yet. The explicit canonicalRepos list still runs first.
           '';
         };
 
@@ -721,10 +742,11 @@ _: {
                 # the next 6h timer run.
                 TimeoutStartSec = "2h";
               }
-              # Phase 5, gated: with canonicalRepos = [] (default) the phase
-              # is absent; a non-empty list runs forgejo-push-mirror after the
-              # avatar sync, which refuses any repo still marked mirror==true.
-              (lib.mkIf (cfg.canonicalRepos != [ ]) {
+              # Phase 5, gated: with canonicalRepos = [] (default) and
+              # autoPushMirrors off the phase is absent; otherwise it runs
+              # forgejo-push-mirror after the avatar sync, which refuses any
+              # repo still marked mirror==true.
+              (lib.mkIf (cfg.canonicalRepos != [ ] || cfg.autoPushMirrors) {
                 Environment = [
                   # QUOTED: an unquoted Environment= value is parsed as
                   # space-separated assignments, so FOO=a b c assigns only
@@ -733,6 +755,7 @@ _: {
                   # (gogenfilter's push mirror was never attached because of
                   # this; root-caused 2026-10-31).
                   "FORGEJO_CANONICAL_REPOS=\"${lib.concatStringsSep " " cfg.canonicalRepos}\""
+                  "FORGEJO_AUTO_PUSH_MIRRORS=${if cfg.autoPushMirrors then "1" else "0"}"
                 ];
                 ExecStart = [
                   (lib.getExe pushMirrorScript)
@@ -764,6 +787,105 @@ _: {
               # runs take minutes (listing + reconcile probes + interval GETs).
               OnUnitActiveSec = "1h";
               Unit = "forgejo-github-sync.service";
+              Persistent = true;
+            };
+          };
+
+          # GitHub -> Forgejo back-pull for native repos with a GitHub push
+          # mirror: fast-forwards forgejo to GitHub-side commits, reports
+          # divergence, never force-pushes (script header: the contract). Ten
+          # minutes bound the window in which a GitHub-first commit can be
+          # overwritten by a forgejo-side commit's sync_on_commit push.
+          services.forgejo-back-pull = {
+            description = "Fast-forward native Forgejo repos to GitHub-side commits (both-way sync, reverse leg)";
+            after = [
+              "forgejo.service"
+              "forgejo-generate-token.service"
+              "network-online.target"
+            ];
+            wants = [ "network-online.target" ];
+            requires = [ "forgejo.service" ];
+            inherit onFailure;
+            unitConfig.RequiresMountsFor = lib.optionals dedicated [ stateDir ];
+            unitConfig.ConditionPathExists = subvolMigratedCondition;
+            # Timer-driven oneshot: the timer IS the retry mechanism.
+            startLimitBurst = 5;
+            startLimitIntervalSec = 300;
+            restartTriggers = [ (lib.getExe backPullScript) ];
+            path = [
+              pkgs.curl
+              pkgs.jq
+              pkgs.gitMinimal
+            ];
+            serviceConfig = lib.mkMerge [
+              {
+                Type = "oneshot";
+                User = primaryUser;
+                EnvironmentFile = [
+                  config.sops.templates."forgejo-sync.env".path
+                  "-${stateDir}/.admin-token.env"
+                ];
+                # Ref listings for ~40 repos plus a fetch of every drifted
+                # one; in-sync repos cost two ls-remote calls each.
+                TimeoutStartSec = "30min";
+              }
+              (serviceOneshotDefaults { })
+              (harden {
+                ProtectHome = false;
+                ProtectSystem = false;
+                MemoryMax = "1G";
+              })
+              ioTier.background
+            ];
+          };
+
+          timers.forgejo-back-pull = {
+            description = "Fast-forward native Forgejo repos to GitHub-side commits";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnBootSec = "5m";
+              OnUnitActiveSec = "10m";
+              Unit = "forgejo-back-pull.service";
+              Persistent = true;
+            };
+          };
+
+          # Stale git lock files in forgejo's bare repos (script header:
+          # the silently-stale-mirror class). Runs as the forgejo user on
+          # the state dir itself, so it carries the family's subvol gate.
+          services.forgejo-commit-graph-lock-clean = {
+            description = "Remove stale git lock files from Forgejo repositories";
+            after = [ "forgejo.service" ];
+            wants = [ "forgejo.service" ];
+            inherit onFailure;
+            unitConfig.RequiresMountsFor = lib.optionals dedicated [ stateDir ];
+            unitConfig.ConditionPathExists = subvolMigratedCondition;
+            # Timer-driven oneshot: the timer IS the retry mechanism.
+            startLimitBurst = 5;
+            startLimitIntervalSec = 300;
+            restartTriggers = [ (lib.getExe lockCleanScript) ];
+            serviceConfig = lib.mkMerge [
+              {
+                Type = "oneshot";
+                User = "forgejo";
+                Group = "forgejo";
+              }
+              (serviceOneshotDefaults { })
+              (harden {
+                ReadWritePaths = [ "${stateDir}/repositories" ];
+              })
+              ioTier.background
+            ];
+            script = lib.getExe lockCleanScript;
+          };
+
+          timers.forgejo-commit-graph-lock-clean = {
+            description = "Periodic stale git lock removal in Forgejo repositories";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnBootSec = "15m";
+              OnUnitActiveSec = "1h";
+              Unit = "forgejo-commit-graph-lock-clean.service";
               Persistent = true;
             };
           };
@@ -1885,6 +2007,8 @@ _: {
           reconcileMirrorsScript
           mirrorStarredScript
           pushMirrorScript
+          backPullScript
+          lockCleanScript
           releaseShadowScript
           branchProtectScript
           postFlipVerifyScript
@@ -2035,7 +2159,12 @@ _: {
         # phase (listing guard, reconcile error) must page through unit state.
         services.system-health = lib.optionalAttrs (options ? services.system-health) {
           extraMonitoredServices = lib.mkAfter (
-            [ "forgejo-github-sync" ] ++ lib.optionals dedicated [ "forgejo-restore-drill" ]
+            [
+              "forgejo-github-sync"
+              "forgejo-back-pull"
+              "forgejo-commit-graph-lock-clean"
+            ]
+            ++ lib.optionals dedicated [ "forgejo-restore-drill" ]
           );
         };
       };
