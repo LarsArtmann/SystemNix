@@ -2762,10 +2762,13 @@ if [ -e "$CRUSH_RC" ]; then
   smoke_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   # --expect-live, not --expect-model: the catalog lists a disabled
   # provider's models too, so the old assertion passed with zai disabled
-  # (found 2026-11-27). glm-5.4 is hand-declared (non-catalog), so its
-  # listing does prove the load.
+  # (found 2026-11-27). glm-5.4 joined the catalog with catwalk #794
+  # (2026-12-01; delivered by the provider cache, crush v0.104.0 embeds
+  # v3.4.6 without it), so its listing no longer proves the declaration
+  # either: it only proves the model exists for zai, which keeps a lost
+  # declaration (slot falls back to glm-5.2) visible.
   if bash "$smoke_dir/crush-rc-test.sh" --expect-live zai --expect-live gemini --expect-model zai/glm-5.4 >/tmp/.smoke-crush-rc.log 2>&1; then
-    report_pass "Crush - isolated rc load OK, zai + gemini configured, glm-5.4 declared"
+    report_pass "Crush - isolated rc load OK, zai + gemini configured, glm-5.4 listed"
   else
     report_fail "Crush - isolated rc load FAILED (see /tmp/.smoke-crush-rc.log tail: $(tail -3 /tmp/.smoke-crush-rc.log | tr '\n' ' '))"
   fi

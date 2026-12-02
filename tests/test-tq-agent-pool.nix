@@ -212,7 +212,7 @@ let
         && lib.hasInfix "--verify" systemnixInvocation
         && lib.hasInfix "SystemNix=nix flake check --no-build" systemnixInvocation
         && lib.hasInfix "--model zai/glm-5.3-flash" flashInvocation
-        && lib.hasInfix "model large zai/glm-5.4 --think --reasoning-effort xhigh" (
+        && lib.hasInfix "model large zai/glm-5.4 --think --reasoning-effort max" (
           builtins.readFile ../.crushrc
         );
     }
