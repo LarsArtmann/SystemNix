@@ -4,6 +4,7 @@
 package finding
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -101,8 +102,8 @@ func Sort(findings []Finding) {
 		if c := strings.Compare(a.Path, b.Path); c != 0 {
 			return c
 		}
-		if a.Line != b.Line {
-			return a.Line - b.Line
+		if c := cmp.Compare(a.Line, b.Line); c != 0 {
+			return c
 		}
 		return strings.Compare(a.Rule.ID, b.Rule.ID)
 	})

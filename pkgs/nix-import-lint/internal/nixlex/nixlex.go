@@ -9,7 +9,10 @@
 // or reports a live one.
 package nixlex
 
-import "slices"
+import (
+	"cmp"
+	"slices"
+)
 
 // Kind says what a Token is.
 type Kind uint8
@@ -92,6 +95,6 @@ func Lex(src []byte, watch ...string) ([]Token, []Problem) {
 		l.watch[name] = struct{}{}
 	}
 	l.run(false)
-	slices.SortStableFunc(l.toks, func(a, b Token) int { return a.Start.Offset - b.Start.Offset })
+	slices.SortStableFunc(l.toks, func(a, b Token) int { return cmp.Compare(a.Start.Offset, b.Start.Offset) })
 	return l.toks, l.unsafe
 }

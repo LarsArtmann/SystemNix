@@ -183,21 +183,27 @@ func register(result *lint.Result) string {
 		if o.Until != "" {
 			until = "  until " + o.Until
 		}
-		sb.WriteString(fmt.Sprintf("%s  since %s%s\n  reason: %s\n  lift: %s\n", o.Path, o.Since, until, o.Reason, o.Lift))
+		lines = append(lines,
+			fmt.Sprintf("%s  since %s%s", o.Path, o.Since, until),
+			"  reason: "+o.Reason,
+			"  lift: "+o.Lift)
 	}
-	return sb.String()
+	return strings.Join(lines, "\n") + "\n"
 }
 
 func census(result *lint.Result) string {
-	var sb strings.Builder
+	lines := make([]string, 0, len(result.Census()))
 	for _, row := range result.Census() {
 		state := "UNUSED"
 		if row.Used {
 			state = "used"
 		}
-		sb.WriteString(fmt.Sprintf("%-6s %s  <-  %s\n", state, row.Path, strings.Join(row.Reasons, " | ")))
+		lines = append(lines, fmt.Sprintf("%-6s %s  <-  %s", state, row.Path, strings.Join(row.Reasons, " | ")))
 	}
-	return sb.String()
+	if len(lines) == 0 {
+		return ""
+	}
+	return strings.Join(lines, "\n") + "\n"
 }
 
 // emit writes text and turns a failed write into an error exit: a report
