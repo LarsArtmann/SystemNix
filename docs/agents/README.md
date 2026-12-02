@@ -17,7 +17,7 @@ is the subject/date/refresh-trigger index (M16, caddy edge plan 2026-10-25).
 
 | File                      | Scope                                                                     |
 | ------------------------- | ------------------------------------------------------------------------- |
-| `nix-flakes.md`           | Flake updates, lock/pin policy, Nix & nixpkgs gotchas, packaging notes    |
+| `nix-flakes.md`           | Flake updates, lock/pin policy, Nix & nixpkgs gotchas, packaging notes, the nix-import-lint orphan-file rule    |
 | `go-ecosystem.md`         | LarsArtmann Go repos, GOPRIVATE, go floors, vendorHash, CI deploy keys    |
 | `integration-registry.md` | Adding a Service checklist, gate helpers, consuming upstream modules      |
 | `systemd.md`              | Unit gotchas, activation/deploy semantics, BFQ tiers, boot mirror, Docker |

@@ -638,7 +638,7 @@ _Counts computed from code; re-verify with `rg` / `ls` before citing._
 | Category               | Count | How to verify                                                                          |
 | ---------------------- | ----- | -------------------------------------------------------------------------------------- |
 | NixOS service modules  | 55    | `ls modules/nixos/services/*.nix modules/nixos/desktop/*.nix \| grep -v '/_' \| wc -l` |
-| Custom packages        | 30    | 15 mkLarsPackages + 8 pkgs/ + 7 flake-input overlays                                   |
+| Custom packages        | 56    | `#packages.x86_64-linux` (2026-12-02); 21 `pkgs/*.nix` build files beside `mkLarsPackages` and the flake-input overlays (`ls pkgs/*.nix`) |
 | Gatus health endpoints | 100   | `grep -c 'name = "' modules/nixos/services/gatus-config.nix`                           |
 | Sops secret files      | 16    | `ls platforms/nixos/secrets/*.yaml \| wc -l`                                           |
 | DMS plugins            | 13    | 13 SystemNix (`ls pkgs/dms-plugins/ \| grep -v '^_'`)                                  |

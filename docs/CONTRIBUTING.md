@@ -109,6 +109,10 @@ statix fix .                         # Auto-fix linting issues
 deadnix --fail --no-lambda-pattern-names .  # Check for dead code
 ```
 
+## Adding Any New `.nix` File
+
+Create the file AND its `import` in one batch (2026-12-02). The auto-commit daemon sweeps an untracked `.nix` file within minutes, `pkgs/nix-import-lint` then fails the tree check (NIL001, an orphan file), and the pre-commit leg refuses every hand-made commit that carries one. A file that nothing may import carries an `intentional-orphan` declaration (`# nix-import-lint: intentional-orphan` with `reason:`, `lift:`, `since:`); see `pkgs/nix-import-lint/README.md`.
+
 ## Adding a New NixOS Service
 
 Services are self-contained flake-parts modules in `modules/nixos/services/` (or `modules/nixos/desktop/` for desktop environment config):

@@ -53,7 +53,7 @@ SystemNix/
 ├── flake.nix                    # Main entry point with flake-parts
 ├── modules/nixos/services/     # 118 NixOS service modules (auto-discovered by filename)
 ├── modules/nixos/desktop/      # 13 desktop modules (auto-discovered)
-├── pkgs/                        # Custom packages (fastflowlm, systemd-graph, dms-plugins/ with 13 widgets + 2 community)
+├── pkgs/                        # Custom packages (fastflowlm, systemd-graph, nix-import-lint, dms-plugins/ with 13 widgets + 2 community)
 ├── overlays/                    # Shared + Linux-only overlays (callPackage + flake-input overlays)
 ├── lib/                         # 15 files exporting 13+ helpers (harden, ports, mkDockerServiceFactory, ...)
 ├── platforms/
