@@ -43,24 +43,25 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+var loadRejectsCases = []struct {
+	name string
+	src  string
+	want string
+}{
+	{"not json", `{ "entrypoints": [ },`, "not a valid configuration"},
+	{"unknown shape", `{ "entrypoint": [] }`, `unknown field "entrypoint"`},
+	{"discovery without declaredIn", `{"discovery":[{"dir":"a"}]}`, `no "declaredIn"`},
+	{"discovery dir empty", `{"discovery":[{"declaredIn":"flake.nix"}]}`, `no "dir"`},
+	{"declaredIn not nix", `{"discovery":[{"dir":"a","declaredIn":"README.md"}]}`, "is not a .nix file"},
+	{"bad exclude pattern", `{"exclude":["[a"]}`, "bad exclude pattern"},
+	{"bad script glob", `{"scriptGlobs":["a/["]}`, "bad scriptGlobs pattern"},
+	{"fix hint without hint", `{"fixHints":[{"glob":"a/**"}]}`, `needs a "glob" and a "hint"`},
+	{"empty entrypoint", `{"entrypoints":[""]}`, "an entry is empty"},
+}
+
 func TestLoad_Rejects(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name string
-		src  string
-		want string
-	}{
-		{"not json", `{ "entrypoints": [ },`, "not a valid configuration"},
-		{"unknown shape", `{ "entrypoint": [] }`, `unknown field "entrypoint"`},
-		{"discovery without declaredIn", `{"discovery":[{"dir":"a"}]}`, `no "declaredIn"`},
-		{"discovery dir empty", `{"discovery":[{"declaredIn":"flake.nix"}]}`, `no "dir"`},
-		{"declaredIn not nix", `{"discovery":[{"dir":"a","declaredIn":"README.md"}]}`, "is not a .nix file"},
-		{"bad exclude pattern", `{"exclude":["[a"]}`, "bad exclude pattern"},
-		{"bad script glob", `{"scriptGlobs":["a/["]}`, "bad scriptGlobs pattern"},
-		{"fix hint without hint", `{"fixHints":[{"glob":"a/**"}]}`, `needs a "glob" and a "hint"`},
-		{"empty entrypoint", `{"entrypoints":[""]}`, "an entry is empty"},
-	}
-	for _, tc := range cases {
+	for _, tc := range loadRejectsCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			file := filepath.Join(t.TempDir(), FileName)

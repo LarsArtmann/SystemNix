@@ -63,60 +63,61 @@ func TestFind_Until(t *testing.T) {
 	}
 }
 
+var findInvalidCases = []struct {
+	name string
+	src  string
+	want string
+}{
+	{
+		"no fields",
+		"# nix-import-lint: intentional-orphan\n{ }\n",
+		`field "reason" is missing`,
+	},
+	{
+		"one-word reason",
+		"# nix-import-lint: intentional-orphan\n# reason: tmp\n# lift: wire it into flake.nix next week\n# since: 2026-12-01\n",
+		`field "reason" is too short`,
+	},
+	{
+		"placeholder lift",
+		"# nix-import-lint: intentional-orphan\n# reason: a helper that no module imports while the migration runs\n# lift: TODO\n# since: 2026-12-01\n",
+		`field "lift" is a placeholder ("TODO")`,
+	},
+	{
+		"misspelled field",
+		"# nix-import-lint: intentional-orphan\n# resaon: a helper that no module imports while the migration runs\n# lift: wire it into flake.nix next week\n# since: 2026-12-01\n",
+		`unknown field "resaon"`,
+	},
+	{
+		"unknown directive kind",
+		"# nix-import-lint: orphan\n# reason: a helper that no module imports while the migration runs\n# lift: wire it into flake.nix next week\n# since: 2026-12-01\n",
+		`unknown directive "orphan"`,
+	},
+	{
+		"malformed header",
+		"# nix-import-lint intentional-orphan\n",
+		"malformed directive",
+	},
+	{
+		"misspelled tool name",
+		"# niximportlint: intentional-orphan\n",
+		"malformed directive",
+	},
+	{
+		"bad since",
+		"# nix-import-lint: intentional-orphan\n# reason: a helper that no module imports while the migration runs\n# lift: wire it into flake.nix next week\n# since: 2026-13-40\n",
+		`field "since" is "2026-13-40", expected 2006-01-02`,
+	},
+	{
+		"since in the future",
+		"# nix-import-lint: intentional-orphan\n# reason: a helper that no module imports while the migration runs\n# lift: wire it into flake.nix next week\n# since: 2027-01-01\n",
+		`field "since" is 2027-01-01, which is in the future`,
+	},
+}
+
 func TestFind_Invalid(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name string
-		src  string
-		want string
-	}{
-		{
-			"no fields",
-			"# nix-import-lint: intentional-orphan\n{ }\n",
-			`field "reason" is missing`,
-		},
-		{
-			"one-word reason",
-			"# nix-import-lint: intentional-orphan\n# reason: tmp\n# lift: wire it into flake.nix next week\n# since: 2026-12-01\n",
-			`field "reason" is too short`,
-		},
-		{
-			"placeholder lift",
-			"# nix-import-lint: intentional-orphan\n# reason: a helper that no module imports while the migration runs\n# lift: TODO\n# since: 2026-12-01\n",
-			`field "lift" is a placeholder ("TODO")`,
-		},
-		{
-			"misspelled field",
-			"# nix-import-lint: intentional-orphan\n# resaon: a helper that no module imports while the migration runs\n# lift: wire it into flake.nix next week\n# since: 2026-12-01\n",
-			`unknown field "resaon"`,
-		},
-		{
-			"unknown directive kind",
-			"# nix-import-lint: orphan\n# reason: a helper that no module imports while the migration runs\n# lift: wire it into flake.nix next week\n# since: 2026-12-01\n",
-			`unknown directive "orphan"`,
-		},
-		{
-			"malformed header",
-			"# nix-import-lint intentional-orphan\n",
-			"malformed directive",
-		},
-		{
-			"misspelled tool name",
-			"# niximportlint: intentional-orphan\n",
-			"malformed directive",
-		},
-		{
-			"bad since",
-			"# nix-import-lint: intentional-orphan\n# reason: a helper that no module imports while the migration runs\n# lift: wire it into flake.nix next week\n# since: 2026-13-40\n",
-			`field "since" is "2026-13-40", expected 2006-01-02`,
-		},
-		{
-			"since in the future",
-			"# nix-import-lint: intentional-orphan\n# reason: a helper that no module imports while the migration runs\n# lift: wire it into flake.nix next week\n# since: 2027-01-01\n",
-			`field "since" is 2027-01-01, which is in the future`,
-		},
-	}
-	for _, tc := range cases {
+	for _, tc := range findInvalidCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			got := find(tc.src)

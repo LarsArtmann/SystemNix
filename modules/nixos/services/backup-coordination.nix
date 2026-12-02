@@ -31,8 +31,9 @@ _: {
       metricsScript = pkgs.writeShellApplication {
         name = "backup-health-metrics";
         runtimeInputs = [
-          pkgs.coreutils
-          pkgs.findutils
+        pkgs.coreutils
+        pkgs.findutils
+        pkgs.gnugrep
         ];
         text = ''
           OUT="${textfileDir}/backups.prom"
@@ -61,24 +62,39 @@ _: {
                 MAX_AGE="${toString backup.maxAgeHours}"
                 SCAN_DIRS="${scanDirs}"
                 # || true handles: find exit non-zero (dir missing), head SIGPIPE
+                MTIME=0
                 if [ "$SCAN_DIRS" = "1" ]; then
                   # Snapshot-tree leg (btrbk receives + snapshot dirs): the
-                  # entries are SUBVOLUME DIRECTORIES, not files, and every
-                  # fresh send/receive adds a NEW entry — so the newest-entry
-                  # mtime IS the freshness signal (a received subvol preserves
-                  # its source snapshot timestamps, i.e. the true backup
-                  # point, not the receive wall clock).
-                  LATEST="$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%T@\t%p\n' 2>/dev/null | sort -rn | head -1 | cut -f2 || true)"
-                else
-                  LATEST="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$PATTERN" -printf '%T@\t%p\n' 2>/dev/null | sort -rn | head -1 | cut -f2 || true)"
+                  # entries are SUBVOLUME DIRECTORIES, not files. btrbk names
+                  # every one of them "<subvolume>.<YYYYMMDDTHHMM>" when it
+                  # is created, and that name time is the freshness signal: a
+                  # btrfs snapshot inherits mtime, ctime and birth time of
+                  # its source root directory, so the newest-entry mtime only
+                  # says when a source's top-level listing last changed (the
+                  # pool row read 24 h old the morning after a clean 23:45
+                  # run, 2026-12-02). Entries without a btrbk timestamp keep
+                  # the newest-entry mtime.
+                  NAME_TIME="$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | grep -oE '[0-9]{8}T[0-9]{4}$' | sort -r | head -1 || true)"
+                  if [ -n "$NAME_TIME" ]; then
+                    MTIME="$(date -d "''${NAME_TIME:0:4}-''${NAME_TIME:4:2}-''${NAME_TIME:6:2} ''${NAME_TIME:9:2}:''${NAME_TIME:11:2}:00" +%s 2>/dev/null || echo 0)"
+                  fi
                 fi
-                if [ -n "$LATEST" ] && [ -e "$LATEST" ]; then
-                  MTIME="$(stat -c %Y "$LATEST" 2>/dev/null || echo 0)"
+                if [ "$MTIME" -eq 0 ]; then
+                  # No btrbk-named entry (or a file leg): newest-entry mtime.
+                  if [ "$SCAN_DIRS" = "1" ]; then
+                    LATEST="$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%T@\t%p\n' 2>/dev/null | sort -rn | head -1 | cut -f2 || true)"
+                  else
+                    LATEST="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$PATTERN" -printf '%T@\t%p\n' 2>/dev/null | sort -rn | head -1 | cut -f2 || true)"
+                  fi
+                  if [ -n "$LATEST" ] && [ -e "$LATEST" ]; then
+                    MTIME="$(stat -c %Y "$LATEST" 2>/dev/null || echo 0)"
+                  fi
+                fi
+                if [ "$MTIME" -ne 0 ]; then
                   AGE_HOURS=$(( (NOW - MTIME) / 3600 ))
                   HEALTHY=1
                   [ "$AGE_HOURS" -gt "$MAX_AGE" ] && HEALTHY=0
                 else
-                  MTIME=0
                   AGE_HOURS=999
                   HEALTHY=0
                 fi
@@ -125,9 +141,10 @@ _: {
                   default = false;
                   description = ''
                     Scan first-level SUBDIRECTORIES instead of files (btrbk
-                    received-snapshot and snapshot-dir legs: every fresh send
-                    lands a new subvolume directory, so the newest-entry mtime
-                    is the freshness signal).
+                    received-snapshot and snapshot-dir legs: the btrbk
+                    timestamp in the newest entry name is the freshness
+                    signal; entries without one fall back to the newest-entry
+                    mtime).
                   '';
                 };
                 maxAgeHours = lib.mkOption {
