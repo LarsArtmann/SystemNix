@@ -22,11 +22,11 @@
 
 The cqrs-htmx identity stack needs **no schema secret**: sessions are cookie-backed (`REPORTS_IDENTITY_SESSION_SECURE=true`, issued behind the TLS proxy) and passkeys carry their own key material.
 
-`sops` file `platforms/nixos/secrets/reports-system.yaml` still carries two LEGACY keys, `reports_system_session_secret` and `reports_system_jwt_secret`, rendered by the template `reports-system-env` (owner root, mode 0400) into `services.reports-system.environmentFile` as `REPORTS_SECURITY_SESSION_SECRET` / `REPORTS_SECURITY_JWT_SECRET`. The 0.26 identity migration removed both config keys upstream, so the server ignores them: they are dead weight awaiting removal (row in `docs/todo/services.md`), and their absence no longer stops startup.
+`sops` file `platforms/nixos/secrets/reports-system.yaml` still carries two LEGACY keys, `reports_system_session_secret` and `reports_system_jwt_secret`, rendered by the template `reports-system-env` (owner root, mode 0400) into `services.reports-system.environmentFile` as `REPORTS_SECURITY_SESSION_SECRET` / `REPORTS_SECURITY_JWT_SECRET`. The 0.26 identity migration removed both config keys upstream, so the server ignores them: they are dead weight (candidates for removal together with the template entries), and their absence no longer stops startup.
 
 API tokens for scripts stay DISABLED until `REPORTS_IDENTITY_TOKEN_PEPPER` (32+ chars) is delivered through the same environment file — the pepper has no shipped default, so it reaches the config only through that binding.
 
-Rotation: the values are never typed on a command line. Follow `.crush/skills/sops-secret-management/SKILL.md` for the recipe; the safe pattern is:
+Rotation (only meaningful while those two legacy keys stay in the file — nothing reads them): the values are never typed on a command line. Follow `.crush/skills/sops-secret-management/SKILL.md` for the recipe; the safe pattern is:
 
 ```bash
 VALUE=$(openssl rand -hex 32)  # runtime variable, never an inline literal
@@ -35,6 +35,27 @@ SOPS_AGE_KEY=$(sudo cat /etc/ssh/ssh_host_ed25519_key | ssh-to-age -private-key)
 ```
 
 Rotation restarts `reports-system.service` automatically (`restartUnits` on both secrets and the template).
+
+## Native Pocket ID sign-in (not wired)
+
+The app can offer Pocket ID as a sign-in button (`identity.oauth2.providers` upstream, lazy OIDC discovery, `/auth/oauth/<provider>/begin` + `/callback`). Nothing is configured, so the login page shows passkeys only. Two constraints if it is ever enabled:
+
+- A provider **cannot** be declared through `REPORTS_*` env vars: Viper only reads env for keys it already knows, and a provider map has no default. It needs a YAML file passed as `services.reports-system.extraArgs = [ "--config" "/etc/reports-system/config.yaml" ]` (env still wins for every key both sides define):
+
+  ```yaml
+  identity:
+    oauth2:
+      providers:
+        pocketid:
+          client_id: "<Pocket ID client id>"
+          client_secret_env: "REPORTS_OAUTH2_POCKETID_SECRET"
+          redirect_url: "https://reports.home.lan/auth/oauth/pocketid/callback"
+          scopes: ["openid", "email", "profile"]
+          issuer_url: "https://auth.home.lan"
+  ```
+
+  The client secret rides the same sops env template (`restartUnits` already covers it).
+- With native OIDC the `protected` registry layer double-auths (gateway, then the app). Decide the gateway question FIRST: `vHost.layer = "plain"` makes the app the only gate, `protected` keeps external SSO — see [../agents/forward-auth.md](../agents/forward-auth.md).
 
 ## First run after deploy
 
