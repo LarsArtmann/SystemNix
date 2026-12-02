@@ -417,31 +417,40 @@ if [ "${NIX_IMPORT_LINT_SKIP:-0}" = "1" ]; then
     log_info "NIX_IMPORT_LINT_SKIP=1 — skipping nix-import-lint."
 elif [ "$(uname -s)" = "Darwin" ]; then
     log_info "macOS: nix-import-lint is a Linux-only package — skipping (checks.x86_64-linux gates the tree)."
-elif ! git diff --cached --name-only | grep -qvE '\.(md|html|txt)$'; then
-    log_info "Docs-only commit — skipping nix-import-lint."
-elif ! command -v nix-import-lint >/dev/null 2>&1; then
-    log_error "nix-import-lint is not on PATH. Build it and re-run the commit from the devShell:"
-    log_error "  nix build .#nix-import-lint && nix develop -c git commit ..."
-    log_error "Bypass (not recommended): NIX_IMPORT_LINT_SKIP=1 git commit ..."
-    all_passed=false
 else
-    log_info "Running nix-import-lint on the staged scope..."
-    NIL_LOG=$(mktemp)
-    nix-import-lint -root . -staged >"$NIL_LOG" 2>&1
-    nil_rc=$?
-    if [ "$nil_rc" -eq 0 ]; then
-        tail -1 "$NIL_LOG"
-    else
-        cat "$NIL_LOG"
-        if [ "$nil_rc" -eq 1 ]; then
-            log_error "nix-import-lint: this commit leaves .nix files nothing imports (NIL001) or breaks a declaration/reference. Import the file, or declare it with a 'nix-import-lint: intentional-orphan' block (see pkgs/nix-import-lint/README.md)."
-        else
-            log_error "nix-import-lint could not reach a verdict (exit $nil_rc) — refusing the commit (fail closed)."
-        fi
+    # Captured, then judged: a `producer | grep -q` pipe dies of SIGPIPE on a
+    # large staged set under pipefail (AGENTS.md, 2026-11-27).
+    NIL_STAGED=$(git diff --cached --name-only)
+    if [ -z "$NIL_STAGED" ]; then
+        log_info "Nothing staged — skipping nix-import-lint."
+    elif ! grep -qvE '\.(md|html|txt)$' <<<"$NIL_STAGED"; then
+        log_info "Docs-only commit — skipping nix-import-lint."
+    elif ! command -v nix-import-lint >/dev/null 2>&1; then
+        log_error "nix-import-lint is not on PATH. Build it and re-run the commit from the devShell:"
+        log_error "  nix build .#nix-import-lint && nix develop -c git commit ..."
+        log_error "Bypass (not recommended): NIX_IMPORT_LINT_SKIP=1 git commit ..."
         all_passed=false
+    else
+        log_info "Running nix-import-lint on the staged scope..."
+        NIL_LOG=$(mktemp)
+        nix-import-lint -root . -staged >"$NIL_LOG" 2>&1
+        nil_rc=$?
+        if [ "$nil_rc" -eq 0 ]; then
+            tail -1 "$NIL_LOG"
+        else
+            cat "$NIL_LOG"
+            if [ "$nil_rc" -eq 1 ]; then
+                log_error "nix-import-lint: this commit leaves .nix files nothing imports (NIL001) or breaks a declaration/reference. Import the file, or declare it with a 'nix-import-lint: intentional-orphan' block (see pkgs/nix-import-lint/README.md)."
+            else
+                log_error "nix-import-lint could not reach a verdict (exit $nil_rc) — refusing the commit (fail closed)."
+            fi
+            all_passed=false
+        fi
+        rm -f "$NIL_LOG"
     fi
-    rm -f "$NIL_LOG"
 fi
+
+NIL_LEG_SENTINEL_UNUSED=1
 
 # Shellcheck on staged .sh files + extensionless hook scripts (.githooks/*).
 # The .githooks glob closes the permanently-unlinted surface: hook scripts
