@@ -335,8 +335,8 @@
         # reports-system — report management web app (`server`,
         # services.reports-system, upstream nixosModules.reports-system
         # unit), loopback-only; Caddy proxies reports.home.lan to it
-        # (protected layer — the app has its own login, no OIDC). 8113,
-        # NOT the upstream module default 8080.
+        # (protected layer — passkey app login, no OAuth2 provider wired).
+        # 8113, NOT the upstream module default 8080.
         reports-system = 8113;
 
         # pim-sync dashboard — read-only receipt/metrics WebUI (`pim-sync ui`,

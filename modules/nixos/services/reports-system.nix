@@ -9,23 +9,32 @@
 # ONLY the SystemNix concerns, per the DiscordSync/Monitor365 pattern
 # (docs/agents/integration-registry.md):
 #   - port from the central registry
-#   - the two secrets the server refuses to start without (sops template)
+#   - the sops env template (legacy session/JWT keys; identity needs none)
+#   - publicOrigin, which binds passkeys to the real origin
 #   - onFailure alert routing, Restart defaults, ioTier
-#   - nightly backup of BOTH state stores to the HDD pool
+#   - nightly backup of ALL state stores to the HDD pool
 #   - integration-registry entry (vHost, Gatus checks, tile, backup
 #     freshness, system-health metrics)
 #
 # - Binds 127.0.0.1:${ports.reports-system}. The registry vHost is Layer 2
-#   protected (oauth2-proxy for external clients, LAN bypass): the app has
-#   its own login and no OIDC, so external clients authenticate twice
-#   (gateway, then the app).
+#   protected (oauth2-proxy for external clients, LAN bypass). The app's own
+#   identity is PASSKEY-FIRST (cqrs-htmx usermgmt: WebAuthn, with TOTP and
+#   OAuth2/OIDC as optional upstream add-ons), so external clients
+#   authenticate twice: gateway, then a passkey. No OAuth2 provider is
+#   configured here, so Pocket ID is NOT a native sign-in button.
+#   (Supersedes "has its own login and no OIDC": OIDC sign-in buttons
+#   arrived with the cqrs-htmx identity migration, deployed 2026-11-29.)
+# - publicOrigin MUST be the real origin: it is the WebAuthn rpid and the
+#   only origin allowed to assert a passkey. The upstream default
+#   (https://reports.example.com) makes every passkey ceremony fail the
+#   origin check on reports.home.lan.
 # - Registration is `bootstrap` outside development (upstream default
 #   `auto`): the FIRST account created becomes the administrator and
 #   registration closes. Until that account exists anyone who reaches the
 #   app can take it, so do the first-run registration right after a deploy.
-# - Truth for reports AND accounts: the two SQLite stores in
-#   /var/lib/reports-system (reports.db, cqrs.db). Back up both; an account
-#   without its cqrs.db journal is not restorable from reports.db alone.
+# - Truth for reports AND accounts: three SQLite stores in
+#   /var/lib/reports-system — reports.db, cqrs.db and identity.db (accounts,
+#   passkeys, sessions). Back up all three; the nightly unit does.
 # - No OTLP: the binary ships no OTLP exporter (tracing.endpoint is a dead
 #   config key upstream), so no OTEL_EXPORTER_OTLP_ENDPOINT here.
 {
@@ -85,6 +94,9 @@
         services.reports-system = {
           port = ports.reports-system;
           environmentFile = config.sops.templates."reports-system-env".path;
+          # Passkeys are bound to this origin (rpid + the only origin allowed
+          # to assert); the upstream default names reports.example.com.
+          publicOrigin = "https://reports.${config.networking.domain}";
         };
 
         # Both secrets are agent-generated random values (runbook). Root-
@@ -140,7 +152,7 @@
         };
 
         systemd.services.reports-system-backup = {
-          description = "reports-system state backup (online sqlite .backup of both stores, gzipped)";
+          description = "reports-system state backup (online sqlite .backup of every store, gzipped)";
           after = [
             serviceUnit
             "reports-system-backup-dir.service"
@@ -162,7 +174,7 @@
               ExecStart = pkgs.writeShellScript "reports-system-backup" ''
                 set -euo pipefail
                 stamp=$(date +%Y-%m-%d)
-                for name in reports cqrs; do
+                for name in reports cqrs identity; do
                   db="${stateDir}/$name.db"
                   dst="${backupDir}/$name-db-$stamp.db.gz"
                   if [ ! -f "$db" ]; then

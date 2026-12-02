@@ -4,22 +4,27 @@
 
 ## What it is
 
-`reports-system` is a report management web app (Go, templ/HTMX) with its own login and **no OIDC**. Binary `server`, unit `reports-system.service`, system user `reports-system`, state under `/var/lib/reports-system`.
+`reports-system` is a report management web app (Go, templ/HTMX) whose own identity is **passkey-first** (cqrs-htmx usermgmt: WebAuthn), with TOTP and OAuth2/OIDC as optional upstream add-ons — **no provider is configured here**, so there is no Pocket ID sign-in button. Binary `server`, unit `reports-system.service`, system user `reports-system`, state under `/var/lib/reports-system`.
 
 ## Architecture
 
 | Piece   | Value                                                                                                          |
 | ------- | -------------------------------------------------------------------------------------------------------------- |
 | Listen  | `127.0.0.1:8113` (`lib/ports.nix` `reports-system`; the upstream module default is 8080, overridden here)       |
-| vHost   | `https://reports.home.lan`, registry layer **protected**: oauth2-proxy forward auth for clients outside the LAN, LAN bypass. Because the app has no OIDC, external clients authenticate twice (gateway, then the app's own login). |
+| vHost   | `https://reports.home.lan`, registry layer **protected**: oauth2-proxy forward auth for clients outside the LAN, LAN bypass. External clients therefore authenticate twice (gateway, then the app's own passkey sign-in). |
+| Origin  | `services.reports-system.publicOrigin = https://reports.<domain>` — the WebAuthn rpid and the only origin allowed to assert a passkey. Leaving the upstream default (`https://reports.example.com`) makes every passkey ceremony fail the origin check. |
 | Runs as | system user `reports-system` (`StateDirectory = reports-system`); SystemNix hardening on top (`harden`, `MemoryMax = 1G`, `ProtectSystem = "strict"`, `ioTier.background`, `onFailure` alert routing) |
-| Truth   | two SQLite stores in `/var/lib/reports-system`: `reports.db` and `cqrs.db` (accounts and sessions live in the cqrs journal) |
+| Truth   | three SQLite stores in `/var/lib/reports-system`: `reports.db` (reports), `cqrs.db` (report event journal) and `identity.db` (accounts, passkeys, sessions) |
 | Backup  | `reports-system-backup.timer`, nightly 03:25 local + up to 5 min random delay, `Persistent`                     |
 | Monitoring | three Gatus checks (see below); NOT in signoz-coverage: the binary ships no OTLP exporter (upstream `tracing.endpoint` is a dead config key) |
 
 ## Secrets
 
-`sops` file `platforms/nixos/secrets/reports-system.yaml` with keys `reports_system_session_secret` and `reports_system_jwt_secret` (each a random 64 hex chars, minimum 32). They are rendered by the sops template `reports-system-env` (owner root, mode 0400) into `services.reports-system.environmentFile`; systemd (PID 1) reads it as `EnvironmentFile` and injects `REPORTS_SECURITY_SESSION_SECRET` and `REPORTS_SECURITY_JWT_SECRET` into the service process, so the service user never needs file access. Without them the server refuses to start ("session secret must be at least 32 characters").
+The cqrs-htmx identity stack needs **no schema secret**: sessions are cookie-backed (`REPORTS_IDENTITY_SESSION_SECURE=true`, issued behind the TLS proxy) and passkeys carry their own key material.
+
+`sops` file `platforms/nixos/secrets/reports-system.yaml` still carries two LEGACY keys, `reports_system_session_secret` and `reports_system_jwt_secret`, rendered by the template `reports-system-env` (owner root, mode 0400) into `services.reports-system.environmentFile` as `REPORTS_SECURITY_SESSION_SECRET` / `REPORTS_SECURITY_JWT_SECRET`. The 0.26 identity migration removed both config keys upstream, so the server ignores them: they are dead weight awaiting removal (row in `docs/todo/services.md`), and their absence no longer stops startup.
+
+API tokens for scripts stay DISABLED until `REPORTS_IDENTITY_TOKEN_PEPPER` (32+ chars) is delivered through the same environment file — the pepper has no shipped default, so it reaches the config only through that binding.
 
 Rotation: the values are never typed on a command line. Follow `.crush/skills/sops-secret-management/SKILL.md` for the recipe; the safe pattern is:
 
@@ -35,16 +40,17 @@ Rotation restarts `reports-system.service` automatically (`restartUnits` on both
 
 Registration is the upstream default `auto`, which resolves to `bootstrap` outside development (`services.reports-system.registration`, upstream options `auto|open|bootstrap|closed`): exactly ONE account can register, it becomes the administrator, and registration then closes (403 `REGISTRATION_CLOSED`; `/auth/register` answers a 303 redirect to the login page).
 
-Until that account exists, anyone who can reach the app can take the admin account. So the first-run step after a deploy is: open https://reports.home.lan and register the owner account immediately.
+Until that account exists, anyone who can reach the app can take the admin account. So the first-run step after a deploy is: open https://reports.home.lan and register the owner account immediately — with a PASSKEY, since that is the only sign-in method wired here. A passkey can only be created from `https://reports.home.lan` itself: the rpid comes from `publicOrigin`, so a visit through another hostname (or a plain-http port-forward) fails the WebAuthn origin check.
 
 ## State and backups
 
-Truth: `reports.db` and `cqrs.db` in `/var/lib/reports-system`. Reports live in `reports.db`; accounts and sessions live in the `cqrs.db` journal. Both must be restored together, a restore of only one store is not supported.
+Truth: `reports.db`, `cqrs.db` and `identity.db` in `/var/lib/reports-system`. Reports live in `reports.db`; the report event journal in `cqrs.db`; accounts, passkeys and sessions in `identity.db`. They are one truth: restore them together (a reports restore without `identity.db` loses every login, a `cqrs.db` without `reports.db` splits the read model from its journal).
 
 Backup: `reports-system-backup.timer` fires nightly at 03:25 local time plus up to 5 minutes random delay, `Persistent`. The `reports-system-backup` oneshot runs as the service user, takes an online sqlite `.backup` of each store (3 attempts, `.timeout 30000`), gates on `PRAGMA quick_check`, gzips, and writes:
 
 - `/mnt/pool/backups/reports-system/reports-db-<YYYY-MM-DD>.db.gz`
 - `/mnt/pool/backups/reports-system/cqrs-db-<YYYY-MM-DD>.db.gz`
+- `/mnt/pool/backups/reports-system/identity-db-<YYYY-MM-DD>.db.gz`
 
 Retention 14 days. The registry entry declares backup freshness (pattern `*-db-*.db.gz`, max age 25 h). The directory is created by `reports-system-backup-dir` (owned by `reports-system`, mode 0750) and the backup unit requires the pool mount (`RequiresMountsFor`).
 
@@ -52,8 +58,8 @@ Restore procedure (as root):
 
 1. `systemctl stop reports-system`
 2. Remove leftover sidecars of the old stores (`/var/lib/reports-system/*.db-wal`, `*.db-shm`) if present, so none of them is applied to the restored files
-3. `gunzip -c /mnt/pool/backups/reports-system/reports-db-<date>.db.gz > /var/lib/reports-system/reports.db` and likewise `cqrs-db-<date>.db.gz` into `/var/lib/reports-system/cqrs.db` (same backup date for both)
-4. `chown reports-system:reports-system` both files, `chmod 0600`
+3. `gunzip -c /mnt/pool/backups/reports-system/reports-db-<date>.db.gz > /var/lib/reports-system/reports.db`, likewise `cqrs-db-<date>.db.gz` into `cqrs.db` and `identity-db-<date>.db.gz` into `identity.db` (same backup date for all three)
+4. `chown reports-system:reports-system` the three files, `chmod 0600`
 5. `systemctl start reports-system`, then confirm `/ready` answers 200
 
 ## Monitoring
@@ -67,8 +73,9 @@ Restore procedure (as root):
 ## Troubleshooting
 
 - `journalctl -u reports-system -n 50` is the first look.
-- "session secret must be at least 32 characters": the sops secrets are missing or short. Check the rendered template and the two keys in the sops file; rotating/fixing them restarts the unit automatically.
-- Missing `REPORTS_SECURITY_*` variables (the environment file did not render): same look, same fix.
+- A missing or unreadable environment file no longer stops the server (the identity stack needs no secret); it only disables API tokens. A non-empty `REPORTS_IDENTITY_TOKEN_PEPPER` of fewer than 32 characters does fail startup.
+- Passkey ceremonies failing with an origin/rp-id error: `publicOrigin` does not name the hostname the browser shows. Fix the option, deploy, then re-enroll (passkeys bound to the old rpid are useless).
+- `journalctl -u reports-system` naming an empty `identity.oauth2.providers.<name>.client_secret_env`: a provider was configured without its secret in the environment file.
 - 403 `REGISTRATION_CLOSED` on register (and a 303 from `/auth/register` to the login page) is NOT an error: registration is closed because the administrator account already exists. To admit further accounts set the upstream option `services.reports-system.registration` to `open` (new accounts are viewers) and deploy; `closed` admits nobody.
 - For application bugs: fix UPSTREAM in `/home/lars/projects/testing` with tests, never patched in SystemNix (see `docs/agents/integration-registry.md`, section "Consuming LarsArtmann Flakes").
 
@@ -85,4 +92,4 @@ Restore procedure (as root):
 
 - [timesheets.md](./timesheets.md) and [invoices-dashboard.md](./invoices-dashboard.md): sibling loopback-behind-protected-vHost services with the same nightly sqlite dump shape
 - [../agents/integration-registry.md](../agents/integration-registry.md): how the vHost/checks/tile/backup fan-out works
-- [../agents/data-ownership.md](../agents/data-ownership.md) — the two-store truth classification
+- [../agents/data-ownership.md](../agents/data-ownership.md) — the store truth classification (`reports.db` + `cqrs.db` + `identity.db`, one truth)
