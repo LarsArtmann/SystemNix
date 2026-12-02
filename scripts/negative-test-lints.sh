@@ -139,19 +139,25 @@ apply_mutations() {
   for mut in "$@"; do
     case "$mut" in
     appendg:*)
-      # appendg:<glob>:<line> — append to the ONE file the glob matches.
+      # appendg:<glob>:<line> — append to the ONE file the glob matches; when
+      # nothing matches yet, the file is created under the glob's literal
+      # name (brackets stripped: zz-x[3].nix creates zz-x3.nix).
       # For nix-import-lint cases: a path spelled literally in this script is a
       # script mention and the linter counts a mention as a use (NIL002 on the
       # declared file). A glob with a bracket keeps the real name out of the
       # script text.
-      local f pattern
+      local f pattern matched
       pattern="${mut#appendg:}"
       pattern="${pattern%%:*}"
-      f=$(compgen -G "$dir/$pattern" | head -1)
-      if [ -z "$f" ] || [ "$(compgen -G "$dir/$pattern" | wc -l)" -ne 1 ]; then
-        echo "  harness: appendg glob '$pattern' must match exactly one file in $dir" >&2
+      matched=$(compgen -G "$dir/$pattern" | wc -l)
+      case "$matched" in
+      0) f="$dir/${pattern//[\[\]]/}" ;;
+      1) f=$(compgen -G "$dir/$pattern" | head -1) ;;
+      *)
+        echo "  harness: appendg glob '$pattern' matches $matched files in $dir, expected one" >&2
         return 1
-      fi
+        ;;
+      esac
       printf '%s\n' "${mut#appendg:*:}" >>"$f"
       ;;
     append:*)
@@ -1377,13 +1383,13 @@ run_case niximportlint declaration-on-used-file nix-import-lint fail 'NIL002 dec
   'append:lib/ports.nix:# lift: aaaaaaaaaaaaaaaaaa' \
   'append:lib/ports.nix:# since: 2026-01-01'
 run_case niximportlint declaration-too-short-lift nix-import-lint fail 'NIL003 declaration-invalid' \
-  'append:lib/zz-nil003.nix:{ }' \
+  'appendg:lib/zz-nil00[3].nix:{ }' \
   'appendg:lib/zz-nil00[3].nix:# nix-import-lint: intentional-orphan' \
   'appendg:lib/zz-nil00[3].nix:# reason: aaaaaaaaaaaaaaaaaaaaaaaaaa' \
   'appendg:lib/zz-nil00[3].nix:# lift: x' \
   'appendg:lib/zz-nil00[3].nix:# since: 2026-01-01'
 run_case niximportlint declaration-expired nix-import-lint fail 'NIL004 declaration-expired' \
-  'append:lib/zz-nil004.nix:# nix-import-lint: intentional-orphan' \
+  'appendg:lib/zz-nil00[4].nix:# nix-import-lint: intentional-orphan' \
   'appendg:lib/zz-nil00[4].nix:# reason: aaaaaaaaaaaaaaaaaaaaaaaaaa' \
   'appendg:lib/zz-nil00[4].nix:# lift: aaaaaaaaaaaaaaaaaa' \
   'appendg:lib/zz-nil00[4].nix:# since: 2026-01-01' \
