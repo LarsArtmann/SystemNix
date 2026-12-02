@@ -11,6 +11,7 @@
       pkgs,
       system,
       lib,
+      self',
       ...
     }:
     {
@@ -37,6 +38,7 @@
             ]
             ++ [
               (mkLarsPackages system).buildflow
+              self'.packages.nix-import-lint
             ];
           # Battery-class admission gate (2026-10-28 §7.1b, stability plan
           # M3/F16): a `nix` wrapper FIRST on PATH refuses build/shell/

@@ -110,6 +110,12 @@
           gatusAlertRelay = pkgs.callPackage (root + "/pkgs/gatus-alert-relay.nix") {
             src = lib.sources.cleanSource (root + "/pkgs/gatus-alert-relay");
           };
+          # nix-import-lint — in-tree Go source (pkgs/nix-import-lint/),
+          # stdlib only. Flags .nix files nothing imports (NIL001..NIL007);
+          # run by checks.nix-import-lint and the pre-commit hook (-staged).
+          nix-import-lint = pkgs.callPackage (root + "/pkgs/nix-import-lint.nix") {
+            src = lib.sources.cleanSource (root + "/pkgs/nix-import-lint");
+          };
           freebsd-zfs-vm = import (root + "/pkgs/freebsd-zfs-vm.nix") { inherit pkgs; };
           # Native GeoMetrikks (uv2nix + bun frontend; the Docker→native
           # migration pilot — see docs/planning/2026-09-29_*GEOMETRIKKS*).
