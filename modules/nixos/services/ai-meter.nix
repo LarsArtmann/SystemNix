@@ -277,7 +277,7 @@
             // lib.optionalAttrs (client.priority != null) {
               inherit (client) priority;
             }
-            // optionalAttrs (client.routing != null) {
+            // lib.optionalAttrs (client.routing != null) {
               routing.local_first = {
                 inherit (client.routing.localFirst) local fallback;
                 max_prompt_tokens = client.routing.localFirst.maxPromptTokens;

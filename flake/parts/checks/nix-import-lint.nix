@@ -17,7 +17,12 @@
 { root, ... }:
 {
   perSystem =
-    { pkgs, lib, self', ... }:
+    {
+      pkgs,
+      lib,
+      self',
+      ...
+    }:
     {
       # Linux-only: the package sits in the isLinux block of
       # flake/parts/packages.nix (gatus-alert-relay precedent), so on
