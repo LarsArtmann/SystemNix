@@ -179,6 +179,10 @@ expect run "G7 flake.lock forces the leg" "G7 lock diff wrongly skipped the leg"
 fixture pkgs/dms-plugins/x.nix '{ }'
 git -C "$SCRATCH" add pkgs/dms-plugins/x.nix
 expect run "G8 pkgs/ nested root forces the leg" "G8 pkgs diff wrongly skipped the leg"
+# G8b: tests/ is imported by flake/parts/checks/vm-tests.nix (2026-12-02 miss).
+fixture tests/test-foo.nix '{ }: { }'
+git -C "$SCRATCH" add tests/test-foo.nix
+expect run "G8b tests/*.nix forces the leg (imported by the checks)" "G8b tests diff wrongly skipped the leg"
 
 # G9: the eval-PARSED file outside the directory roots — CONTENT edit runs.
 printf 'BUILDCACHE_REAP_CACHE_DIRS="go-build rust-target"\n' >"$SCRATCH/scripts/lib/buildcache-reap-names.sh"

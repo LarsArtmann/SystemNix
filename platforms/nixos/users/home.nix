@@ -636,6 +636,77 @@ in
         exec golangci-lint-langserver "$@"
       '';
       ".local/bin/golangci-lint-lsp-wrapper".executable = true;
+
+      # nix flake-update/lock attribution shim (nix-international-telephony#6,
+      # 2026-12-02): ~/.local/bin/nix shadows the system nix via the
+      # sessionPath prepend above and appends ONE line (timestamp, pid, cwd,
+      # argv, six-level pid:comm:args parent chain) per `nix flake update|lock`
+      # call to ~/.local/state/nix-flake-update.log — the forensics trail for
+      # the unattributed lock-sweeper waves — then execs the real nix found on
+      # PATH (fallback /run/current-system/sw/bin/nix). Log failures are
+      # swallowed and every non-matching call passes through untouched, so the
+      # wrapper can never break a nix call; unlike the REMOVED 2026-10-14
+      # no-heavy-builds shim it gates nothing. Reversible by dropping
+      # ~/.local/bin from PATH (remove the sessionPath entry or this block).
+      ".local/bin/nix".text = ''
+        #!/usr/bin/env bash
+        set -u
+
+        log_file="$HOME/.local/state/nix-flake-update.log"
+
+        log_invocation() {
+          local ts argv chain p ppid comm args i
+          ts="$(date --iso-8601=seconds)" || return 0
+          argv="$*"
+          argv="''${argv//$'\n'/ }"
+          chain=""
+          p="$$"
+          i=0
+          while [ "$i" -lt 6 ]; do
+            comm="$(cat "/proc/$p/comm" 2>/dev/null)" || break
+            args="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" || args=""
+            args="''${args% }"
+            args="''${args//$'\n'/ }"
+            [ "''${#args}" -gt 200 ] && args="''${args:0:200}"
+            chain="$chain ''${p}:''${comm}:''${args}"
+            ppid="$(awk -F':' '/^PPid/{gsub(/ |\t/, "", $2); print $2}' "/proc/$p/status" 2>/dev/null)" || break
+            [ -n "$ppid" ] || break
+            p="$ppid"
+            i=$((i + 1))
+          done
+          mkdir -p "''${log_file%/*}" 2>/dev/null || true
+          printf '%s pid=%s cwd=%s argv=[%s] chain=[%s ]\n' "$ts" "$$" "$PWD" "$argv" "$chain" >> "$log_file" 2>/dev/null || true
+        }
+
+        argv=("$@")
+        n="''${#argv[@]}"
+        i=0
+        while [ "$i" -lt "$n" ]; do
+          case "''${argv[$i]}" in
+            -*) i=$((i + 1)) ;;
+            *) break ;;
+          esac
+        done
+        if [ "''${argv[$i]:-}" = "flake" ] && { [ "''${argv[$((i + 1))]:-}" = "update" ] || [ "''${argv[$((i + 1))]:-}" = "lock" ]; }; then
+          log_invocation "$@" || true
+        fi
+
+        self="$(readlink -f "$0" 2>/dev/null)"
+        real_nix="/run/current-system/sw/bin/nix"
+        if [ -n "$self" ]; then
+          while IFS= read -r dir; do
+            [ -n "$dir" ] || continue
+            [ -x "$dir/nix" ] || continue
+            cand="$(readlink -f "$dir/nix" 2>/dev/null)" || continue
+            if [ "$cand" != "$self" ]; then
+              real_nix="$dir/nix"
+              break
+            fi
+          done < <(printf '%s\n' "$PATH" | tr ':' '\n')
+        fi
+        exec "$real_nix" "$@"
+      '';
+      ".local/bin/nix".executable = true;
     };
     # Jan AI (v0.8.x, Tauri): data folder on /data. Jan reads `data_folder`
     # from settings.json (set to /data/ai/models/jan) and rejects model paths

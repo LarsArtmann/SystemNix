@@ -30,6 +30,14 @@ EVAL_RELEVANT_PATHS=(
   # Found 2026-11-10 evening while a sibling's systems/evo-x2.nix edit
   # was in flight: both consumers were blind to it.
   systems
+  # tests/ = the NixOS VM tests and the eval-time wiring checks that
+  # flake/parts/checks/vm-tests.nix imports (`import ./tests { ... }`) — a
+  # tests/*.nix edit can throw at eval exactly like a module edit. Third
+  # miss of this class, 2026-12-02: the pre-commit hook judged a commit that
+  # changed tests/test-crush-config.nix (an eval-time check) eval-irrelevant
+  # and skipped its flake-check leg, the same afternoon that check had kept
+  # the whole walk red.
+  tests
   # scripts/lib/buildcache-reap-names.sh is the one file outside the directory
   # roots whose CONTENT can fail a --no-build eval: lib/buildcache-cache-names.nix
   # readFile+regex PARSES it and throws on a missing/malformed assignment
