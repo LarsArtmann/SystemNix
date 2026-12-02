@@ -142,7 +142,10 @@
           # (a default, a config-file entry, or an explicit BindEnv), and
           # identity.oauth2.providers has no default. Hence a config FILE;
           # every REPORTS_* env var still wins over anything in it.
-          extraArgs = [ "--config" configPath ];
+          extraArgs = [
+            "--config"
+            configPath
+          ];
         };
 
         # Mode 0444: the file carries no secret (the client is public), and
