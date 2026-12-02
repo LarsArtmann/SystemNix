@@ -24,36 +24,40 @@ const (
 	maxFuncLines = 30
 )
 
+// houseRules collects the violations found while walking the module tree.
+type houseRules []string
+
+func (hr *houseRules) inspect(path string, d fs.DirEntry, err error) error {
+	switch {
+	case err != nil:
+		return err
+	case d.IsDir():
+		if d.Name() == ".git" {
+			return fs.SkipDir
+		}
+		return nil
+	}
+	name, _ := filepath.Rel(moduleRoot, path)
+	switch filepath.Ext(name) {
+	case ".go":
+		*hr = append(*hr, goFile(filepath.ToSlash(name))...)
+	case ".md":
+		if line := firstNonASCII(name); line > 0 {
+			*hr = append(*hr, nonASCII(name, line))
+		}
+	}
+	return nil
+}
+
 func TestHouseRules(t *testing.T) {
 	if moduleRoot == "" {
 		t.Fatal("go.mod was not found above the working directory")
 	}
-	var violations []string
-	inspect := func(path string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir():
-			if d.Name() == ".git" {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		name, _ := filepath.Rel(moduleRoot, path)
-		switch filepath.Ext(name) {
-		case ".go":
-			violations = append(violations, goFile(filepath.ToSlash(name))...)
-		case ".md":
-			if line := firstNonASCII(name); line > 0 {
-				violations = append(violations, nonASCII(name, line))
-			}
-		}
-		return nil
-	}
-	if err := filepath.WalkDir(moduleRoot, inspect); err != nil {
+	var rules houseRules
+	if err := filepath.WalkDir(moduleRoot, rules.inspect); err != nil {
 		t.Fatal(err)
 	}
-	for _, violation := range violations {
+	for _, violation := range rules {
 		t.Error(violation)
 	}
 }

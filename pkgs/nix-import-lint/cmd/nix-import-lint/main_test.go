@@ -48,8 +48,7 @@ func runIn(t *testing.T, files map[string]string, args ...string) (int, string, 
 	return cli(t, repo(t, files), args...)
 }
 
-func TestExitCodes(t *testing.T) {
-	cases := []struct {
+var exitCodeCases = []struct {
 		name  string
 		files map[string]string
 		args  []string
@@ -85,8 +84,10 @@ func TestExitCodes(t *testing.T) {
 			exitError, "", "not a git checkout"},
 		{"root without configuration", map[string]string{"flake.nix": "{ }", config.FileName: cleanConfig}, []string{"-root", "lib"},
 			exitError, "", "no such file"},
-	}
-	for _, tc := range cases {
+}
+
+func TestExitCodes(t *testing.T) {
+	for _, tc := range exitCodeCases {
 		t.Run(tc.name, func(t *testing.T) {
 			code, out, errOut := runIn(t, tc.files, tc.args...)
 			if code != tc.code {

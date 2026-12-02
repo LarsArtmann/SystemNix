@@ -33,13 +33,11 @@ func summary(src string) []string {
 	return out
 }
 
-func TestExtract(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name string
-		src  string
-		want []string
-	}{
+var extractCases = []struct {
+	name string
+	src  string
+	want []string
+}{
 		{"path to file", `x = import ../lib/ports.nix;`, []string{"file:lib/ports.nix"}},
 		{"path to directory", `x = import ../lib;`, []string{"directory:lib"}},
 		{"bare relative path to file", `x = lib/ports.nix;`, nil},
@@ -73,8 +71,11 @@ func TestExtract(t *testing.T) {
 		{"binding shadowed later resolves below both", `let d = ../lib; d = ./modules; in x = d + "/ports.nix";`, []string{"directory:lib", "missing:tests/modules", "file:lib/ports.nix"}},
 		{"attribute named like a binding above a nested string", `attr = { inner = "${x}"; }; y = attr + "/ports.nix";`, nil},
 		{"a file binding is not a directory base", `let pkg = import ../lib/ports.nix { }; in x = "${pkg}/bin/tool";`, []string{"file:lib/ports.nix"}},
-	}
-	for _, tc := range cases {
+}
+
+func TestExtract(t *testing.T) {
+	t.Parallel()
+	for _, tc := range extractCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			if got := summary(tc.src); !equal(got, tc.want) {
@@ -103,13 +104,11 @@ func TestExtract_Position(t *testing.T) {
 	}
 }
 
-func TestSites(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name string
-		src  string
-		want []Site
-	}{
+var siteCases = []struct {
+	name string
+	src  string
+	want []Site
+}{
 		{
 			"static operand",
 			`names = builtins.attrNames (builtins.readDir ../lib);`,
@@ -130,8 +129,11 @@ func TestSites(t *testing.T) {
 			`x = lib.readFile ./a.nix;`,
 			nil,
 		},
-	}
-	for _, tc := range cases {
+}
+
+func TestSites(t *testing.T) {
+	t.Parallel()
+	for _, tc := range siteCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			set, _ := Extract("tests/shared.nix", []byte(tc.src), aliases, tree)
