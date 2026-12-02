@@ -11,6 +11,7 @@
 - [Three silent-failure traps (2026-10-28 float)](#three-silent-failure-traps-2026-10-28-float)
 - [Misattributed FOD hashes and duplicate surfaces (2026-11-06)](#misattributed-fod-hashes-and-duplicate-surfaces-2026-11-06-float)
 - [flake/parts structure (2026-10-09)](#flakeparts-structure-2026-10-09)
+- [nix-import-lint: no unreferenced .nix file (2026-12-02)](#nix-import-lint-no-unreferenced-nix-file-2026-12-02)
 - [Cross-platform eval coverage](#cross-platform-eval-coverage-2026-09-28)
 - [flake-check memory profile + targeted-eval alternative](#flake-check-memory-profile--the-targeted-eval-alternative-2026-10-12)
 - [Nix & Nixpkgs gotchas](#nix--nixpkgs)
@@ -113,6 +114,21 @@ The 4023-line flake.nix was split into flake-parts modules (2026-10-09). flake.n
 **Verification doctrine for output-preserving splits:** drvPath fingerprint parity against a pinned-baseline git worktree with the SAME flake.lock copied into both sides (isolating the refactor as the only variable) — packages/devShells/former hosts were byte-identical; drvs embedding the flake SOURCE path differ BY DESIGN (the tree content changed, so whole-tree source store hashes rehash — verify via name-set diff of the etc-derivation store paths: zero names appearing/vanishing means no package changed anywhere). Full evidence: `docs/status/2026-10-09_21-58_flake-split-perSystem-extraction.md`.
 
 **Downstream consumers to remember:** the pre-commit formatter memo's content key covers `flake/parts/*.nix` since 2026-10-09 (`scripts/lib/precommit-eval-cache.sh` — the formatter moved there, so the key had to follow; `precommit-eval-cache-selftest` pins it). The Linux-only gating blocks (rule 1 below) live in `flake/parts/{apps,devshells,packages}.nix`.
+
+## nix-import-lint: no unreferenced .nix file (2026-12-02)
+
+`pkgs/nix-import-lint` (Go, standard library only) fails the tree when a `.nix` file is reachable from nothing: `checks.x86_64-linux.nix-import-lint` runs it over the whole flake source, the pre-commit hook runs it with `-staged` on hand-made commits. Rules NIL001-NIL007, the declaration grammar, the configuration keys and the model limits: `pkgs/nix-import-lint/README.md`.
+
+**Rules of work that follow:**
+
+- **Create a new `.nix` file and its reference in ONE batch.** The flake source is the tracked set and the daemon commits within minutes: a part file that exists before its `./flake/parts/...` line in `flake.nix` is a committed NIL001 (2026-12-02, the linter's own two wiring files).
+- **A file nothing may import gets a declaration, not a `discovery` rule:** `# nix-import-lint: intentional-orphan` with `reason`, `lift`, `since` and an optional `until` (README). The moment something uses it, NIL002 asks for the declaration to go.
+- **A `discovery` rule is for a directory imported at run time** (`readDir` loop). It names the directory, its exclusions and the file that does the reading; when that code changes, NIL007 fires on `.nix-import-lint.json`.
+- **A path spelled in a file under `scriptGlobs` (`scripts/**/*.sh`, `.githooks/*`, workflows) is a use.** `scripts/negative-test-lints.sh` is such a file: naming a real declared `.nix` path in a mutation word made it "used" (NIL002) and turned the tree red twice on 2026-12-02. For files a test creates, address them through the bracketed `appendg:` word.
+- **The package is Linux-only** (`isLinux` block of `flake/parts/packages.nix`, like gatus-alert-relay): the check is `lib.optionalAttrs isLinux`, the devShell entry `lib.optionals isLinux`, and the hook skips on macOS.
+- **`buildGoModule` tests only `subPackages` by default.** With `subPackages = [ "cmd/..." ]` the `checkPhase` ran one package for 0.1 s; `checkFlags = [ "./..." ]` makes the build run all 11 (house rules and the mutation proof included, about 35 s).
+- **A non-Nix file a module references can be untracked without the working-tree sweep seeing it.** `platforms/nixos/secrets/nix-email.yaml` (sops-encrypted, referenced three times by `nix-email.nix`) sat untracked since 2026-09-15 because `.gitignore`'s `secrets*` swallowed it; the tree check (tracked set) is what catches that class. `git add -f` a new sops file under `platforms/*/secrets/` explicitly.
+- By hand: `nix run .#nix-import-lint`, `nix-import-lint -explain <path>`, `-list-intentional`, `-census`. Negative tests: `CASES=niximportlint bash scripts/negative-test-lints.sh`.
 
 ## flake-check memory profile + the targeted-eval alternative (2026-10-12)
 
