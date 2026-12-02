@@ -57,29 +57,30 @@ func comments(src string) []string {
 	return out
 }
 
+var pathMustFlagCases = []struct {
+	name string
+	src  string
+	want []string
+}{
+	{"dotted file", `imports = [ ./a.nix ./b/c.nix ];`, []string{"./a.nix", "./b/c.nix"}},
+	{"parent dir", `x = import ../../lib/default.nix;`, []string{"../../lib/default.nix"}},
+	{"directory import", `x = import ./lib;`, []string{"./lib"}},
+	{"callPackage", `foo = pkgs.callPackage ./pkgs/foo.nix { };`, []string{"./pkgs/foo.nix"}},
+	{"self dir", `root = ./.;`, []string{"./."}},
+	{"in interpolation", `x = "${./lib}/ports.nix";`, []string{"./lib"}},
+	{"nested interpolation", `x = "${if p then "${./a.nix}" else "${./b.nix}"}";`, []string{"./a.nix", "./b.nix"}},
+	{"bare relative path", `x = foo/bar.nix;`, []string{"foo/bar.nix"}},
+	{"dynamic last segment", `x = import ../modules/${file};`, []string{"../modules/${"}},
+	{"dynamic first segment", "x = import ./${name};", []string{"./${"}},
+	{"dynamic whole path", "x = import ${./a.nix};", []string{"./a.nix"}},
+	{"dynamic with literal tail", `x = ./a/${name}.nix;`, []string{"./a/${"}},
+	{"absolute path is a path token", `x = /var/lib/foo.conf;`, []string{"/var/lib/foo.conf"}},
+	{"after closing paren", `x = (import ./a.nix).ports;`, []string{"./a.nix"}},
+}
+
 func TestPaths_MustFlag(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name string
-		src  string
-		want []string
-	}{
-		{"dotted file", `imports = [ ./a.nix ./b/c.nix ];`, []string{"./a.nix", "./b/c.nix"}},
-		{"parent dir", `x = import ../../lib/default.nix;`, []string{"../../lib/default.nix"}},
-		{"directory import", `x = import ./lib;`, []string{"./lib"}},
-		{"callPackage", `foo = pkgs.callPackage ./pkgs/foo.nix { };`, []string{"./pkgs/foo.nix"}},
-		{"self dir", `root = ./.;`, []string{"./."}},
-		{"in interpolation", `x = "${./lib}/ports.nix";`, []string{"./lib"}},
-		{"nested interpolation", `x = "${if p then "${./a.nix}" else "${./b.nix}"}";`, []string{"./a.nix", "./b.nix"}},
-		{"bare relative path", `x = foo/bar.nix;`, []string{"foo/bar.nix"}},
-		{"dynamic last segment", `x = import ../modules/${file};`, []string{"../modules/${"}},
-		{"dynamic first segment", "x = import ./${name};", []string{"./${"}},
-		{"dynamic whole path", "x = import ${./a.nix};", []string{"./a.nix"}},
-		{"dynamic with literal tail", `x = ./a/${name}.nix;`, []string{"./a/${"}},
-		{"absolute path is a path token", `x = /var/lib/foo.conf;`, []string{"/var/lib/foo.conf"}},
-		{"after closing paren", `x = (import ./a.nix).ports;`, []string{"./a.nix"}},
-	}
-	for _, tc := range cases {
+	for _, tc := range pathMustFlagCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			if got := paths(tc.src); !equal(got, tc.want) {

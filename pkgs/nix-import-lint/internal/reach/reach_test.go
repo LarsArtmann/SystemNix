@@ -29,8 +29,8 @@ func TestGraphEdges(t *testing.T) {
 	}
 }
 
-func TestReachable(t *testing.T) {
-	t.Parallel()
+// graphForReach builds a graph with a cycle through the flake and an island.
+func graphForReach() *Graph {
 	g := New()
 	g.Add("flake.nix", "a.nix", nixlex.Pos{}, "path")
 	g.Add("flake.nix", "b.nix", nixlex.Pos{}, "path")
@@ -39,6 +39,12 @@ func TestReachable(t *testing.T) {
 	g.Add("c.nix", "a.nix", nixlex.Pos{}, "path")
 	g.Add("island.nix", "isle.nix", nixlex.Pos{}, "path")
 	g.Add("", "scripted.nix", nixlex.Pos{}, "named by x.sh")
+	return g
+}
+
+func TestReachable(t *testing.T) {
+	t.Parallel()
+	g := graphForReach()
 
 	reach := g.Reachable([]string{"flake.nix"})
 	want := []string{"a.nix", "b.nix", "c.nix", "flake.nix"}
