@@ -29,7 +29,7 @@ models, LSPs, and the verification workflow for changing any of it.
 | Provider      | Key source              | Notes                                                                                                                                                                                                       |
 | ------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `synthetic`   | sops `crush-daily.yaml` | injected since 2026-08-18                                                                                                                                                                                   |
-| `zai`         | sops `crush.yaml`       | `glm-5.4` (flagship, hand-declared via `model add`, NOT in the catalog; thinks only where the slot says `--think`) + `glm-5.3-flash` (catalog model with reasoning levels)                                                                                      |
+| `zai`         | sops `crush.yaml`       | `glm-5.4` (flagship; in charm's catalog since catwalk #794, 2026-12-01, delivered by the provider cache because crush v0.104.0 still embeds v3.4.6 without it) + `glm-5.3-flash` (catalog model, part of the embedded catalog). crush-config re-declares both, which REPLACES the catalog entry of the same id: deployed = rc `model add` with GLM-5.4 toggleable and without effort levels; the `crush.json` record in tree keeps the catalog's reasoning and changes only the working window (see [Default Models](#default-models)) |
 | `gemini`      | sops `crush.yaml`       |                                                                                                                                                                                                             |
 | `minimax`     | sops `crush.yaml`       | **DISABLED** 2026-08-31: Token Plan exhausted (2056). `providers.minimax.disabled = true` in the crush-config repo; key stays rendered. Re-enable = flip the flag                                           |
 | `kimi-coding` | sops `crush.yaml`       | **REMOVED** 2026-10-27 (owner: do not use anymore): sops key + ai-meter upstream + extraRc repoint dropped; crush-config provider declaration removal pending push + lock bump (renders keyless until then) |
@@ -44,26 +44,43 @@ catalog default. The rc statements are therefore the only durable pins.
 | Slot    | Scope            | Model                                            | Why                                                                                                                                                                            |
 | ------- | ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `small` | host (all repos) | `zai/glm-4.7-flash`                              | Summarization/compaction only; cheap, non-thinking, inside the ai-meter. Pinned in `platforms/nixos/users/home.nix` (`extraRc`, meter-guarded)                                   |
-| `large` | per repo         | SystemNix: `zai/glm-5.4 --think` @ `xhigh`       | The repo every incident-minted fix task targets — flagship tier. Repo-owned line in `.crushrc` (kept out of the tq managed block; see below)                                    |
+| `large` | per repo         | SystemNix: `zai/glm-5.4 --think` @ `max`         | The repo every incident-minted fix task targets — flagship tier. Repo-owned line in `.crushrc` (kept out of the tq managed block; see below). `max` is the model's top catalog level                                    |
 | `large` | per repo         | CV + go-taskqueue: `zai/glm-5.3-flash` @ `xhigh` | Backlog harvesting — cheap tier; pinned by the `.crushrc` tq-bootstrap managed block (`tq bootstrap --model …`), which re-renders on every deploy. On the wire: thinking ENABLED, effort max (the catalog's default level; see below)                               |
 
 **Thinking and effort are decided by the slot line and the model's reasoning
 levels, never by the `model add` declaration** (wire-captured 2026-11-25,
 crush v0.102.0, mock endpoint; eleven rows in crush-config `docs/testing.md`
-"Wire capture"):
+"Wire capture"; the glm-5.4 catalog-record rows 2026-12-02, v0.104.0):
 
-| Model          | Slot  | Slot flags               | Thinking | Effort                            |
-| -------------- | ----- | ------------------------ | -------- | --------------------------------- |
-| glm-5.4        | large | none                     | disabled | absent                            |
-| glm-5.4        | large | `--think`                | enabled  | absent (the model has no levels)  |
-| glm-5.3-flash  | large | none, or `--think`       | enabled  | max                               |
+| Model                               | Slot  | Slot flags                                    | Thinking | Effort                           |
+| ----------------------------------- | ----- | --------------------------------------------- | -------- | -------------------------------- |
+| glm-5.4, rc declaration             | large | none                                          | disabled | absent                           |
+| glm-5.4, rc declaration             | large | `--think`                                     | enabled  | absent (the model has no levels) |
+| glm-5.4, catalog record             | large | none, or `--think`                            | enabled  | max                              |
+| glm-5.4, catalog record             | large | `--reasoning-effort low` / `high`             | enabled  | low / high                       |
+| glm-5.4, catalog record             | large | `--reasoning-effort xhigh` (not one of them)  | enabled  | max (falls back to the default)  |
+| glm-5.3-flash                       | large | none, or `--think`                            | enabled  | max                              |
 | glm-5.3-flash  | large | `--reasoning-effort low` | enabled  | low                               |
 | glm-4.7-flash  | small | none, or `--think`       | absent   | absent                            |
 
-- A model WITHOUT reasoning levels (glm-5.4 as declared here) thinks only
+- A model WITHOUT reasoning levels (glm-5.4 under the deployed rc
+  declaration) thinks only
   where the slot line says `--think`; `model add ... --thinking always` is
   parsed and never applied, and the legacy `--can-reason true` even
   overwrites an earlier `--thinking` value (`internal/shellconfig/model.go`).
+- glm-5.4's CATALOG record (catwalk #794: thinking always, levels low/high/
+  max, default max) has no off switch: every slot shape sends thinking
+  enabled, `--reasoning-effort low` and `high` pick a level, and any other
+  value goes out as `max`. That is why the repo line says `max`: `xhigh` was
+  never a level of this model, it only read as one while the declaration had
+  none.
+- A slot is never rejected, and that cuts both ways. An effort the model
+  does not have is replaced by its default, and a slot whose model is UNKNOWN
+  to the catalog in effect falls back silently to z.ai's catalog default
+  (`glm-5.2`): reproduced 2026-12-02 by blocking the catalog fetch in an
+  isolated load, where the embedded v3.4.6 catalog has no glm-5.4 and the same
+  slot line that sends glm-5.4 with the cache sent glm-5.2. Assert which
+  entity served a request, never that the load passed.
 - A model WITH reasoning levels (glm-5.3-flash, from charm's catalog) always
   sends thinking enabled; the slot's `--reasoning-effort` picks the level
   (default max). So the pool line `@ xhigh` above sends effort MAX and
@@ -138,8 +155,10 @@ makes old plaintext residue in session DBs inert.
    pricier default is a real, observed failure mode)
 5. For a project `.crushrc` (e.g. SystemNix's):
    `EXTRA="$(cat .crushrc)" bash scripts/crush-rc-test.sh --expect-model zai/glm-5.4`
-   — proves the model is declared AND the slot line parses (the candidate rc is
-   appended to the global one, so merges are exercised). The managed block is
+   — proves the candidate rc loads next to the global one and that the model
+   is listable. Since catwalk #794 the catalog lists glm-5.4 too, so this no
+   longer proves the declaration; which model and effort a request really
+   carries is step 6. The managed block is
    re-rendered by `tq bootstrap`, so edit
    `modules/nixos/services/tq-agent-pool.nix` (and its test) for block-level
    changes; SystemNix's slot line lives outside the block on purpose.
@@ -264,7 +283,7 @@ interactively with `crush --continue` when the pass ends — review, ask follow-
   `--yolo` (auto-accept everything), `-` (pipe extra evidence via stdin, e.g.
   `journalctl -u x -n 500 | crush-debug -`).
 - The seeded prompt forbids deploying: fixes land in the flake, you run `nix run .#deploy` after review.
-- Sessions inherit SystemNix's `.crushrc` (glm-5.4 `--think` @ xhigh: thinking comes from the SLOT line, the declaration cannot carry it; bash/edit allowlisted) — the auto pass
+- Sessions inherit SystemNix's `.crushrc` (glm-5.4 `--think` @ max: thinking comes from the SLOT line under the deployed declaration, the declaration cannot carry it; bash/edit allowlisted) — the auto pass
   needs no yolo.
 - Evidence dirs may contain log secrets (flm echoes request bodies to journald); user-only perms,
   newest 20 kept.
