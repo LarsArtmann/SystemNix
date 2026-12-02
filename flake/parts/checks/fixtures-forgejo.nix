@@ -54,7 +54,7 @@
               STUB_BIN="$FIX/stub-bin"; mkdir -p "$STUB_BIN"
               STUB_HTTP="$FIX/http"; mkdir -p "$STUB_HTTP"
               STUB_STATE="$FIX/state"; mkdir -p "$STUB_STATE"
-              export STUB_HTTP STUB_STATE
+              export FIX STUB_HTTP STUB_STATE
 
               # ---- curl stub: METHOD+URL keyed responses under
               # $STUB_HTTP; per-key sequential counters serve
@@ -157,7 +157,7 @@
               # ls-remote parsing, ancestry verdicts and non-forced push run
               # against genuine repositories.
               cat > "$STUB_BIN/git" <<'STUBEOF'
-              #!''${pkgs.bash}/bin/bash
+              #!${pkgs.bash}/bin/bash
               real=git
               args=()
               for a in "''${@}"; do
@@ -218,15 +218,15 @@
               mkrepo() { printf 200 > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_$1.GET.code"; printf '{"mirror":false,"fork":false,"empty":false,"archived":false,"default_branch":"main"}' > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_$1.GET.body"; }
               headfile() { # $1 = repo, $2 = side (fj|gh), $3 = sha ; default-branch head lookups
                 if [ "$2" = fj ]; then k=localhost_3000_api_v1_repos_lars_$1_branches_main
-                else k=api.github.com_repos_LarsArtmann_$1; printf '{"default_branch":"main"}' > "$STUB_HTTP/$k.body"; k=api.github.com_repos_LarsArtmann_$1_git_ref_heads_main; fi
-                printf 200 > "$STUB_HTTP/$k.GET.code"; printf '{"commit":{"id":"%s"},"object":{"sha":"%s"}}' "$3" "$3" > "$STUB_HTTP/$k.body"; }
-              twin() { printf 200 > "$STUB_HTTP/api.github.com_repos_LarsArtmann_$1.GET.code"; printf '{"default_branch":"main"}' > "$STUB_HTTP/api.github.com_repos_LarsArtmann_$1.body"; }
-              commit_ok() { printf 200 > "$STUB_HTTP/$1.GET.code"; printf '{}' > "$STUB_HTTP/$1.body"; }
+                else k=api.github.com_repos_LarsArtmann_$1; printf '{"default_branch":"main"}' > "$STUB_HTTP/$k.GET.body"; k=api.github.com_repos_LarsArtmann_$1_git_ref_heads_main; fi
+                printf 200 > "$STUB_HTTP/$k.GET.code"; printf '{"commit":{"id":"%s"},"object":{"sha":"%s"}}' "$3" "$3" > "$STUB_HTTP/$k.GET.body"; }
+              twin() { printf 200 > "$STUB_HTTP/api.github.com_repos_LarsArtmann_$1.GET.code"; printf '{"default_branch":"main"}' > "$STUB_HTTP/api.github.com_repos_LarsArtmann_$1.GET.body"; }
+              commit_ok() { printf 200 > "$STUB_HTTP/$1.GET.code"; printf '{}' > "$STUB_HTTP/$1.GET.body"; }
               printf 201 > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_disc-same_push_mirrors.POST.code"
               printf 201 > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_disc-ahead_push_mirrors.POST.code"
               printf 200 > "$STUB_HTTP/localhost_3000_api_v1_repos_search_limit_50_page_2_private_true.GET.code"
               printf '{"data":[]}' > "$STUB_HTTP/localhost_3000_api_v1_repos_search_limit_50_page_2_private_true.body"
-              for r in disc-same disc-ahead disc-unrelated disc-only; do mkrepo "$r"; printf '[]' > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_$r_push_mirrors.GET.body"; done
+              for r in disc-same disc-ahead disc-unrelated disc-only; do mkrepo "$r"; printf '[]' > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_''${r}_push_mirrors.GET.body"; done
               # disc-same: identical heads -> twin proven -> attach
               twin disc-same; headfile disc-same fj aaaa; headfile disc-same gh aaaa
               # disc-ahead: forgejo ahead (GitHub head is an object forgejo has) -> attach
@@ -267,7 +267,7 @@
               printf 200 > "$STUB_HTTP/$SEARCH.GET.code"
               printf '{"data":[{"name":"bp-repo","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}}]}' > "$STUB_HTTP/$SEARCH.GET.body"
               printf 200 > "$STUB_HTTP/$BP.GET.code"
-              printf '[{"remote_address":"https://github.com/LarsArtmann/bp-repo.git"}]' > "$STUB_HTTP/$BP.body"
+              printf '[{"remote_address":"https://github.com/LarsArtmann/bp-repo.git"}]' > "$STUB_HTTP/$BP.GET.body"
               mkrepo() { :; }
               export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
               seed() {
@@ -327,14 +327,15 @@
               touch "$R2/objects/info/commit-graph.lock"
               touch -d '2 days ago' "$R3/objects/info/commit-graph.lock"
               mkdir -p "$R3/refs/heads"; touch -d '2 days ago' "$R3/refs/heads/main.lock"
-              sleep 300 "$R3" & BUSY=$!
+              mkfifo "$R3/hold.fifo"
+              bash -c 'read -r -d "" _ < "$0/hold.fifo"' "$R3" & BUSY=$!
               sleep 0.2
               run "$LOCKC"; need_rc lock 0; need_has lock "removed 2 stale lock(s), 1 in use"
               [ ! -e "$R1/objects/info/commit-graph.lock" ] && [ ! -e "$R1/objects/info/commit-graphs/commit-graph-chain.lock" ] || { echo "FAIL lock: stale lock survived"; exit 1; }
               [ -e "$R2/objects/info/commit-graph.lock" ] || { echo "FAIL lock: a fresh lock was removed"; exit 1; }
               [ -e "$R3/objects/info/commit-graph.lock" ] || { echo "FAIL lock: a lock of a busy repo was removed"; exit 1; }
               [ -e "$R3/refs/heads/main.lock" ] || { echo "FAIL lock: a refs lock (not the commit-graph class) was removed"; exit 1; }
-              kill "$BUSY" 2>/dev/null; wait "$BUSY" 2>/dev/null
+              kill "$BUSY" 2>/dev/null || true; wait "$BUSY" 2>/dev/null || true
               run "$LOCKC"; need_rc lock-idle 0; need_has lock-idle "removed 1 stale lock(s), 0 in use"
               [ ! -e "$R3/objects/info/commit-graph.lock" ] || { echo "FAIL lock-idle: the lock survived once the repo went idle"; exit 1; }
               run "$LOCKC"; need_rc lock-clean 0; need_has lock-clean "removed 0 stale lock(s)"

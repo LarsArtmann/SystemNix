@@ -1226,9 +1226,11 @@ in
       export GIT_TERMINAL_PROMPT=0
       export GIT_CONFIG_COUNT=2
       export GIT_CONFIG_KEY_0="http.https://$GITHUB_HOST/.extraheader"
-      export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(b64 "x-access-token:$GITHUB_TOKEN")"
+      GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(b64 "x-access-token:$GITHUB_TOKEN")"
+      export GIT_CONFIG_VALUE_0
       export GIT_CONFIG_KEY_1="http.$FORGEJO_URL/.extraheader"
-      export GIT_CONFIG_VALUE_1="AUTHORIZATION: basic $(b64 "$FORGEJO_OWNER:$FORGEJO_TOKEN")"
+      GIT_CONFIG_VALUE_1="AUTHORIZATION: basic $(b64 "$FORGEJO_OWNER:$FORGEJO_TOKEN")"
+      export GIT_CONFIG_VALUE_1
 
       fj_get() { curl -sf --compressed -H "Authorization: token $FORGEJO_TOKEN" "$@"; }
 
@@ -1269,7 +1271,7 @@ in
               '[.[] | select(.remote_address | startswith($prefix)) | .remote_address] | first // empty') || remote=""
         [[ -n "$remote" ]] || continue
         connected=$((connected + 1))
-        rel="''${remote#https://$GITHUB_HOST/}"
+        rel="''${remote#https://"$GITHUB_HOST"/}"
         rel="''${rel%.git}"
         gh_repo="https://$GITHUB_HOST/$rel.git"
 
@@ -1292,7 +1294,8 @@ in
           [[ "$gsha" == "$fsha" ]] && continue
           drift+=("$branch")
         done < <(sort -k2 <<< "$fj_refs")
-        only_gh=$(awk 'NR == FNR { f[$2] = 1; next } ($2 in f) || $2 !~ /^refs\/heads\// { next } { n++ } END { print n + 0 }' <<< "$fj_refs" - <<< "$gh_refs")
+        only_gh=$(awk 'NR == FNR { f[$2] = 1; next } ($2 in f) || $2 !~ /^refs\/heads\// { next } { n++ } END { print n + 0 }' \
+          <(printf '%s\n' "$fj_refs") <(printf '%s\n' "$gh_refs"))
         gh_only=$((gh_only + only_gh))
         if [[ ''${#drift[@]} -eq 0 ]]; then
           in_sync=$((in_sync + 1))
