@@ -200,6 +200,9 @@ solo flake/parts/packages.nix '{ }: { }'
 expect run "G8f flake/**.nix forces the leg" "G8f flake/ diff wrongly skipped the leg"
 solo flake.nix '{ }: { }'
 expect run "G8g flake.nix forces the leg" "G8g flake.nix diff wrongly skipped the leg"
+# G8h: disko/ is imported by flake.nix and by tests/test-disko-layout.nix.
+solo disko/samsung-tlc.nix '{ }: { }'
+expect run "G8h disko/*.nix forces the leg" "G8h disko diff wrongly skipped the leg"
 
 # G9: the eval-PARSED file outside the directory roots — CONTENT edit runs.
 # solo: with G8g's flake.nix still staged this leg passed with the root

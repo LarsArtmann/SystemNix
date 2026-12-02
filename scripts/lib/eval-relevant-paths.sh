@@ -38,6 +38,12 @@ EVAL_RELEVANT_PATHS=(
   # and skipped its flake-check leg, the same afternoon that check had kept
   # the whole walk red.
   tests
+  # disko/ = the disk layout, imported by flake.nix
+  # ("flake.diskoConfigurations.samsung-tlc = import ./disko/samsung-tlc.nix")
+  # and by tests/test-disko-layout.nix — the same class as tests/, found the
+  # same day by asking the import-graph linter (`nix-import-lint -census`)
+  # which USED files sit outside the roots above: this was the only one.
+  disko
   # scripts/lib/buildcache-reap-names.sh is the one file outside the directory
   # roots whose CONTENT can fail a --no-build eval: lib/buildcache-cache-names.nix
   # readFile+regex PARSES it and throws on a missing/malformed assignment

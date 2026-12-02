@@ -671,7 +671,17 @@
                     "${lib.getExe ssoIdentityScript} ${ssoAdminEmail}"
                   ]
                 );
-                TimeoutStartSec = "3min";
+                # 10min (was 3min, 2026-12-02): this budget covers the
+                # ExecStartPre chain above, whose identity heal opens the
+                # 11 GB DuckDB cold. Measured after the 14:28 crash boot:
+                # 2m43s, 2m30s, 1m51s, 51s when the chain completed; 3min was
+                # overrun in 4 of 7 starts that afternoon and 17 times since
+                # 2026-10-01 (8 in a row 2026-11-28 16:27-16:52), each overrun
+                # killing the chain and restarting it from scratch. Three in a
+                # row (15:06-15:15) turned one wedge restart into the
+                # 13-minute outage behind the "Monitor365 UI not serving"
+                # alert.
+                TimeoutStartSec = "10min";
                 # Restart=always + RestartSec=5 are ALREADY set upstream — the
                 # storm wedge was NOT a missing restart policy; it was the
                 # start-limit trap below parking the unit failed after 5 rapid
@@ -1278,6 +1288,17 @@
               # The 10s timeout matches the DuckDB pool acquire timeout.
               HTTP_CODE=$(curl -sf -m 10 -o /dev/null -w "%{http_code}" "$SERVER_HEALTH" 2>/dev/null || echo "000")
               if [ "$HTTP_CODE" != "200" ]; then
+                # Startup grace: a probe that is refused or slow while the
+                # start is this young is a server still opening its DB, not a
+                # wedge. An unreadable timestamp falls through to the restart.
+                STARTED_AT=$(systemctl show -p ActiveEnterTimestamp --value monitor365-server.service 2>/dev/null || true)
+                STARTED_EPOCH=$(date -d "$STARTED_AT" +%s 2>/dev/null || echo 0)
+                case "$STARTED_EPOCH" in ''|*[!0-9]*) STARTED_EPOCH=0 ;; esac
+                START_AGE=$(( $(date +%s) - STARTED_EPOCH ))
+                if [ "$START_AGE" -lt "$STARTUP_GRACE_SECS" ]; then
+                  echo "monitor365-server-watchdog: /health not answering yet (HTTP $HTTP_CODE), server started ''${START_AGE}s ago — inside the ''${STARTUP_GRACE_SECS}s startup grace, not restarting"
+                  exit 0
+                fi
                 echo "monitor365-server-watchdog: health check failed (HTTP $HTTP_CODE) — restarting server"
                 systemctl restart monitor365-server.service || true
                 exit 0
