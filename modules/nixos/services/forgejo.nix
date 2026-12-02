@@ -837,6 +837,7 @@ _: {
               })
               ioTier.background
             ];
+            script = lib.getExe backPullScript;
           };
 
           timers.forgejo-back-pull = {
