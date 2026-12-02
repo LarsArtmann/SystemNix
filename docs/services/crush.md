@@ -60,14 +60,14 @@ crush v0.102.0, mock endpoint; eleven rows in crush-config `docs/testing.md`
 | glm-5.4, catalog record             | large | `--reasoning-effort low` / `high`             | enabled  | low / high                       |
 | glm-5.4, catalog record             | large | `--reasoning-effort xhigh` (not one of them)  | enabled  | max (falls back to the default)  |
 | glm-5.3-flash                       | large | none, or `--think`                            | enabled  | max                              |
-| glm-5.3-flash  | large | `--reasoning-effort low` | enabled  | low                               |
-| glm-4.7-flash  | small | none, or `--think`       | absent   | absent                            |
+| glm-5.3-flash                       | large | `--reasoning-effort low`                      | enabled  | low                              |
+| glm-4.7-flash                       | small | none, or `--think`                            | absent   | absent                           |
 
 - A model WITHOUT reasoning levels (glm-5.4 under the deployed rc
-  declaration) thinks only
-  where the slot line says `--think`; `model add ... --thinking always` is
-  parsed and never applied, and the legacy `--can-reason true` even
-  overwrites an earlier `--thinking` value (`internal/shellconfig/model.go`).
+  declaration) thinks only where the slot line says `--think`; `model add
+  ... --thinking always` is parsed and never applied, and the legacy
+  `--can-reason true` even overwrites an earlier `--thinking` value
+  (`internal/shellconfig/model.go`).
 - glm-5.4's CATALOG record (catwalk #794: thinking always, levels low/high/
   max, default max) has no off switch: every slot shape sends thinking
   enabled, `--reasoning-effort low` and `high` pick a level, and any other
