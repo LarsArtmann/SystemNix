@@ -15,8 +15,11 @@ lsp add statix --disabled true
 # always` does NOT reach the request, and `--can-reason true` additionally
 # rewrites `--thinking` to `toggleable` (internal/shellconfig/model.go). The
 # block sits at EOF, so an outside-the-block slot line is never overridden.
-# GLM-5.4 = z.ai Loop-Transformer flagship; xhigh = max effort on this box.
-model large zai/glm-5.4 --think --reasoning-effort xhigh
+# GLM-5.4 = z.ai Loop-Transformer flagship; max = full effort, its top level.
+# `max`, not `xhigh`: the catalog record (catwalk #794) has levels low/high/
+# max, and an effort outside them never reaches the wire as written (v0.104.0
+# capture 2026-12-02: `xhigh` and a bogus value both went out as `max`).
+model large zai/glm-5.4 --think --reasoning-effort max
 # >>> tq bootstrap (managed) >>>
 permissions allow view ls grep glob edit multiedit write bash fetch download todos
 option metrics false
