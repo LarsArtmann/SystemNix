@@ -652,7 +652,7 @@ in
         #!/usr/bin/env bash
         set -u
 
-        log_file="$HOME/.local/state/nix-flake-update.log"
+        log_file="''${HOME:-}/.local/state/nix-flake-update.log"
 
         log_invocation() {
           local ts argv chain p ppid comm args i
@@ -702,7 +702,7 @@ in
               real_nix="$dir/nix"
               break
             fi
-          done < <(printf '%s\n' "$PATH" | tr ':' '\n')
+          done < <(printf '%s\n' "''${PATH:-}" | tr ':' '\n')
         fi
         exec "$real_nix" "$@"
       '';

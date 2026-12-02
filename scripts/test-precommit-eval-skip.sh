@@ -166,23 +166,33 @@ git -C "$SCRATCH" add modules/readme.md
 expect eval-irrelevant-skip "G4 .md under modules/ skips (docs carve-out)" "G4 eval-root docs-type wrongly forced the leg"
 git -C "$SCRATCH" commit -qm doc >/dev/null 2>&1 || true
 
-# G5-G8: eval-relevant paths run the leg.
-fixture modules/nixos/services/foo.nix '{ }: { }'
-git -C "$SCRATCH" add modules/nixos/services/foo.nix
+# G5-G8d: eval-relevant paths run the leg. Each case stages ONE file into an
+# otherwise empty index (the helper commits what came before): the guard
+# classifies the WHOLE staged set, so cases that only add to a shared index
+# are hollow — until 2026-12-02 G6, G7 and G8 passed with lib, flake.lock and
+# pkgs deleted from the array, on the strength of G5's still-staged module.
+solo() {
+  git -C "$SCRATCH" commit -qm "$1" >/dev/null 2>&1 || true
+  fixture "$1" "$2"
+  git -C "$SCRATCH" add "$1"
+}
+
+solo modules/nixos/services/foo.nix '{ }: { }'
 expect run "G5 modules/**.nix forces the leg" "G5 module diff wrongly skipped the leg"
-fixture lib/ports.nix '{ }'
-git -C "$SCRATCH" add lib/ports.nix
+solo lib/ports.nix '{ }'
 expect run "G6 lib/*.nix forces the leg" "G6 lib diff wrongly skipped the leg"
-fixture flake.lock '{}'
-git -C "$SCRATCH" add flake.lock
+solo flake.lock '{}'
 expect run "G7 flake.lock forces the leg" "G7 lock diff wrongly skipped the leg"
-fixture pkgs/dms-plugins/x.nix '{ }'
-git -C "$SCRATCH" add pkgs/dms-plugins/x.nix
+solo pkgs/dms-plugins/x.nix '{ }'
 expect run "G8 pkgs/ nested root forces the leg" "G8 pkgs diff wrongly skipped the leg"
 # G8b: tests/ is imported by flake/parts/checks/vm-tests.nix (2026-12-02 miss).
-fixture tests/test-foo.nix '{ }: { }'
-git -C "$SCRATCH" add tests/test-foo.nix
+solo tests/test-foo.nix '{ }: { }'
 expect run "G8b tests/*.nix forces the leg (imported by the checks)" "G8b tests diff wrongly skipped the leg"
+# G8c/G8d: overlays/ and systems/ joined the array on 2026-11-10 without a leg.
+solo overlays/linux.nix '{ }: { }'
+expect run "G8c overlays/*.nix forces the leg" "G8c overlays diff wrongly skipped the leg"
+solo systems/evo-x2.nix '{ }: { }'
+expect run "G8d systems/*.nix forces the leg" "G8d systems diff wrongly skipped the leg"
 
 # G9: the eval-PARSED file outside the directory roots — CONTENT edit runs.
 printf 'BUILDCACHE_REAP_CACHE_DIRS="go-build rust-target"\n' >"$SCRATCH/scripts/lib/buildcache-reap-names.sh"
