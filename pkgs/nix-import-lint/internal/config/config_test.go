@@ -7,11 +7,7 @@ import (
 	"testing"
 )
 
-func TestLoad(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	file := filepath.Join(dir, FileName)
-	src := `{
+var defaultConfigSrc = `{
   // entrypoints default to flake.nix
   "scriptGlobs": ["scripts/**/*.sh"], /* block comment */
   "discovery": [
@@ -19,7 +15,12 @@ func TestLoad(t *testing.T) {
   ],
   "fixHints": [{ "glob": "flake/parts/**", "hint": "add one imports line to flake.nix" }]
 }`
-	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+
+func TestLoad(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	file := filepath.Join(dir, FileName)
+	if err := os.WriteFile(file, []byte(defaultConfigSrc), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := Load(file)
