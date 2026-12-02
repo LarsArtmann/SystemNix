@@ -502,7 +502,12 @@
                 if [ -d "$debug/.fingerprint" ]; then
                   while IFS= read -r -d ''' fp; do
                     stem=$(basename "$fp")
-                    if ! compgen -G "$debug/deps/$stem.*" >/dev/null && ! compgen -G "$debug/$stem.*" >/dev/null; then
+                    # compgen -G is programmable completion, compiled out of
+                    # nixpkgs' plain bash ("command not found" inverted to a
+                    # match by the negation, deleting LIVE fingerprints), so
+                    # probe the globs with an array instead.
+                    local -a art=("$debug"/deps/"$stem".* "$debug"/"$stem".*)
+                    if [ ! -e "''${art[0]}" ] && [ ! -e "''${art[1]}" ]; then
                       rm -rf -- "$fp"
                     fi
                   done < <(find "$debug/.fingerprint" -mindepth 1 -maxdepth 1 -type d -mtime "+$age" -print0)
@@ -558,7 +563,8 @@
               if [ -d "$debug/.fingerprint" ]; then
                 while IFS= read -r -d ''' fp; do
                   stem="''${fp##*/}"
-                  if ! compgen -G "$debug/deps/$stem.*" >/dev/null && ! compgen -G "$debug/$stem.*" >/dev/null; then
+                  local -a art=("$debug"/deps/"$stem".* "$debug"/"$stem".*)
+                  if [ ! -e "''${art[0]}" ] && [ ! -e "''${art[1]}" ]; then
                     rm -rf -- "$fp"
                     orphan_fps=$((orphan_fps + 1))
                   fi

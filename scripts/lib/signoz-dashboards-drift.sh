@@ -29,7 +29,12 @@ systemnix_signoz_dashboards_drift() {
   local dashboards_dir="${1:-/etc/signoz/dashboards}"
   local fetch="${2:-systemnix_signoz_api_get}"
   local dash_list dash_count
-  if ! compgen -G "${dashboards_dir}/*.json" >/dev/null; then
+  # compgen -G is programmable completion, which nixpkgs' plain bash compiles
+  # out (only bash-interactive has it): under the deployed interpreter it is
+  # "command not found", which `!` turns into "no dashboard files" and skips
+  # this whole verdict (live 2026-12-02). Expand the glob through an array.
+  local -a dash_files=("${dashboards_dir}"/*.json)
+  if [ ! -e "${dash_files[0]}" ]; then
     report_skip "SigNoz dashboards - no dashboard files in ${dashboards_dir}"
     return 0
   fi

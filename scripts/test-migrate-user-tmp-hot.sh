@@ -332,7 +332,9 @@ ln -s "$SUBVOL_F" "$SRC_F"
 printf '/mnt/hot\n/mnt/pool\n%s\n' "$SRC_F" >"$MOUNTPOINT_LIST"
 printf '%s %s\n' / /dev/qlc-part "$SRC_F" /dev/samsung-subvol >"$FINDMNT_MAP"
 if bash "$SCRIPT_UNDER_TEST" --dry-run shadow-cleanup >/dev/null 2>&1; then
-  if compgen -G "$SCRATCH/pool-backup/tmp-shadow-final-*" >/dev/null; then
+  # compgen -G is programmable completion, absent from nixpkgs' plain bash.
+  glob_shadow_archives=("$SCRATCH"/pool-backup/tmp-shadow-final-*)
+  if [ -e "${glob_shadow_archives[0]}" ]; then
     fail "shadow-cleanup: dry-run wrote an archive"
   else
     ok "shadow-cleanup: dry-run no mutation"

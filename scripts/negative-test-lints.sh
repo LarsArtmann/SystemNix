@@ -149,10 +149,19 @@ apply_mutations() {
       local f pattern matched
       pattern="${mut#appendg:}"
       pattern="${pattern%%:*}"
-      matched=$(compgen -G "$dir/$pattern" | wc -l)
+      # compgen -G is programmable completion, compiled out of the plain bash
+      # that runs this harness under nix flake check ("command not found", so
+      # every appendg case silently took the no-match branch): expand the glob
+      # with a loop instead, keeping only real files.
+      local -a gmatches=()
+      local g
+      for g in "$dir"/$pattern; do
+        [ -e "$g" ] && gmatches+=("$g")
+      done
+      matched=${#gmatches[@]}
       case "$matched" in
       0) f="$dir/${pattern//[\[\]]/}" ;;
-      1) f=$(compgen -G "$dir/$pattern" | head -1) ;;
+      1) f="${gmatches[0]}" ;;
       *)
         echo "  harness: appendg glob '$pattern' matches $matched files in $dir, expected one" >&2
         return 1

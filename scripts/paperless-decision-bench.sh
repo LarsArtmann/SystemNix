@@ -166,7 +166,8 @@ sniff_kind() {
 
 stage_image() {
   local token="$1" id="$2" out="${WORK_DIR}/images/${2}"
-  if compgen -G "${out}.jpg" >/dev/null || compgen -G "${out}.png" >/dev/null; then
+  # compgen -G is programmable completion, absent from nixpkgs' plain bash.
+  if [ -e "${out}.jpg" ] || [ -e "${out}.png" ]; then
     find "$out.jpg" "$out.png" -maxdepth 0 2>/dev/null | head -1
     return 0
   fi

@@ -52,6 +52,18 @@
         HTTP_STATUS=$(curl "''${args[@]}" "$SIGNOZ_URL$path") || HTTP_STATUS=000
       }
 
+      # A body passed as a command-line argument hits Linux's 128 KiB
+      # per-argument limit (MAX_ARG_STRLEN): the ai-meter spec is 131 KB, so
+      # curl died "argument list too long" before sending anything (HTTP 000,
+      # with the preceding GET's body still sitting in $RESP) and that
+      # dashboard never converged. Stream the file through stdin instead.
+      http_file() {
+        local method="$1" path="$2" file="$3"
+        HTTP_STATUS=$(curl --silent --max-time "''${HTTP_MAX_TIME:-120}" -o "$RESP" -w "%{http_code}" \
+          -X "$method" -H "Content-Type: application/json" --data-binary "@$file" \
+          "$SIGNOZ_URL$path") || HTTP_STATUS=000
+      }
+
       ok() { [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; }
 
       fail() {
@@ -466,10 +478,7 @@
               continue
             fi
             echo "  Updating in place: $SLUG (''${IDS[0]})"
-            # A large spec (ai-meter: 127 KB) takes longer than the shared 15 s
-            # under load: the server accepted the PUT and the client still
-            # reported HTTP 000 (2026-11-28).
-            HTTP_MAX_TIME=120 http PUT "$DASH_PATH/''${IDS[0]}" "$(cat "$dash_file")"
+            HTTP_MAX_TIME=120 http_file PUT "$DASH_PATH/''${IDS[0]}" "$dash_file"
             if ok; then
               echo "  OK dashboard updated: $SLUG (HTTP $HTTP_STATUS)"
             else
@@ -486,7 +495,7 @@
             ok || fail "delete duplicate $extra (HTTP $HTTP_STATUS)"
           done
           echo "  Creating: $SLUG"
-          http POST "$DASH_PATH" "$(cat "$dash_file")"
+          http_file POST "$DASH_PATH" "$dash_file"
           if ok; then
             echo "  OK dashboard created: $SLUG (HTTP $HTTP_STATUS)"
           else

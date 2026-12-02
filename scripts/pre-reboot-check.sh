@@ -427,16 +427,28 @@ else
   elif [ -f "$BOOT_DIR/loader/entries/$DEFAULT_ENTRY" ]; then
     pass "default entry present: $DEFAULT_ENTRY"
   else
-    # loader.conf(5) allows entry-ID GLOBS in 'default' — expand before declaring it dead
+    # loader.conf(5) allows entry-ID GLOBS in 'default' — expand before declaring it dead.
+    # Two shapes must resolve: an unrenamed `<name>.conf`, and a boot-counting
+    # `<name>+<tries>[-<attempts>].conf` (systemd-boot renames an entry that has not
+    # completed a boot while 'default' keeps the plain name). compgen -G cannot be
+    # used: programmable completion is compiled out of nixpkgs' plain bash, which is
+    # what runs this script, so the expansion goes through a nullglob loop.
+    ENTRY_STEM="${DEFAULT_ENTRY%.conf}"
     mapfile -t GLOB_MATCHES < <(
-      compgen -G "$BOOT_DIR/loader/entries/$DEFAULT_ENTRY"
-      compgen -G "$BOOT_DIR/loader/entries/$DEFAULT_ENTRY.conf"
+      shopt -s nullglob
+      for f in \
+        "$BOOT_DIR"/loader/entries/"$ENTRY_STEM".conf \
+        "$BOOT_DIR"/loader/entries/"$ENTRY_STEM"+[0-9]*.conf \
+        "$BOOT_DIR"/loader/entries/"$ENTRY_STEM" \
+        "$BOOT_DIR"/loader/entries/$DEFAULT_ENTRY; do
+        [ -f "$f" ] && printf '%s\n' "$f"
+      done | sort -u
     )
     if [ "${#GLOB_MATCHES[@]}" -eq 1 ]; then
       DEFAULT_ENTRY="$(basename "${GLOB_MATCHES[0]}")"
-      pass "default glob resolved to one entry: $DEFAULT_ENTRY"
+      pass "default entry resolved to one entry: $DEFAULT_ENTRY"
     elif [ "${#GLOB_MATCHES[@]}" -gt 1 ]; then
-      warn "default glob matches ${#GLOB_MATCHES[@]} entries — systemd-boot sorts by version; auditing ALL strictly (§3)"
+      warn "default resolves to ${#GLOB_MATCHES[@]} entries — systemd-boot sorts by version; auditing ALL strictly (§3)"
       DEFAULT_ENTRY=""
     else
       fail "default entry file missing: $DEFAULT_ENTRY"
