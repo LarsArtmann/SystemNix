@@ -433,8 +433,8 @@ else
     else
         log_info "Running nix-import-lint on the staged scope..."
         NIL_LOG=$(mktemp)
-        nix-import-lint -root . -staged >"$NIL_LOG" 2>&1
-        nil_rc=$?
+        nil_rc=0
+        nix-import-lint -root . -staged >"$NIL_LOG" 2>&1 || nil_rc=$?
         if [ "$nil_rc" -eq 0 ]; then
             tail -1 "$NIL_LOG"
         else
