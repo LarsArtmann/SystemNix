@@ -78,7 +78,7 @@ build_check() {
 }
 
 # run_case <group> <name> <check> <expect: fail|pass> <marker-regex> <mutation...>
-# Mutation words: append:<file>:<line> | sed:<file>:<expr>
+# Mutation words: append:<file>:<line> | appendg:<glob>:<line> | sed:<file>:<expr>
 run_case() {
   local group="$1" name="$2" check="$3" expect="$4" marker="$5"
   shift 5
@@ -138,6 +138,22 @@ apply_mutations() {
   local mut
   for mut in "$@"; do
     case "$mut" in
+    appendg:*)
+      # appendg:<glob>:<line> — append to the ONE file the glob matches.
+      # For nix-import-lint cases: a path spelled literally in this script is a
+      # script mention and the linter counts a mention as a use (NIL002 on the
+      # declared file). A glob with a bracket keeps the real name out of the
+      # script text.
+      local f pattern
+      pattern="${mut#appendg:}"
+      pattern="${pattern%%:*}"
+      f=$(compgen -G "$dir/$pattern" | head -1)
+      if [ -z "$f" ] || [ "$(compgen -G "$dir/$pattern" | wc -l)" -ne 1 ]; then
+        echo "  harness: appendg glob '$pattern' must match exactly one file in $dir" >&2
+        return 1
+      fi
+      printf '%s\n' "${mut#appendg:*:}" >>"$f"
+      ;;
     append:*)
       local f="${mut#append:}"
       f="${dir}/${f%%:*}"
@@ -1351,6 +1367,8 @@ eval_case btrbkcatchupbootsettle comment-control pass - \
 # a path spelled in a sed:/append: word below is a SCRIPT MENTION, and the
 # linter counts a mention as a use (NIL002 on the declared file — the first
 # version of this group did exactly that to the three real declarations).
+# The file-building legs therefore create their file under a bracketed glob
+# (appendg) and never spell its name.
 run_case niximportlint orphan-part-file nix-import-lint fail 'NIL001 orphan-file' \
   'sed:flake.nix:s|^\(\s*\)\./flake/parts/checks/research-index\.nix$||'
 run_case niximportlint declaration-on-used-file nix-import-lint fail 'NIL002 declaration-stale' \
@@ -1360,16 +1378,16 @@ run_case niximportlint declaration-on-used-file nix-import-lint fail 'NIL002 dec
   'append:lib/ports.nix:# since: 2026-01-01'
 run_case niximportlint declaration-too-short-lift nix-import-lint fail 'NIL003 declaration-invalid' \
   'append:lib/zz-nil003.nix:{ }' \
-  'append:lib/zz-nil003.nix:# nix-import-lint: intentional-orphan' \
-  'append:lib/zz-nil003.nix:# reason: aaaaaaaaaaaaaaaaaaaaaaaaaa' \
-  'append:lib/zz-nil003.nix:# lift: x' \
-  'append:lib/zz-nil003.nix:# since: 2026-01-01'
+  'appendg:lib/zz-nil00[3].nix:# nix-import-lint: intentional-orphan' \
+  'appendg:lib/zz-nil00[3].nix:# reason: aaaaaaaaaaaaaaaaaaaaaaaaaa' \
+  'appendg:lib/zz-nil00[3].nix:# lift: x' \
+  'appendg:lib/zz-nil00[3].nix:# since: 2026-01-01'
 run_case niximportlint declaration-expired nix-import-lint fail 'NIL004 declaration-expired' \
   'append:lib/zz-nil004.nix:# nix-import-lint: intentional-orphan' \
-  'append:lib/zz-nil004.nix:# reason: aaaaaaaaaaaaaaaaaaaaaaaaaa' \
-  'append:lib/zz-nil004.nix:# lift: aaaaaaaaaaaaaaaaaa' \
-  'append:lib/zz-nil004.nix:# since: 2026-01-01' \
-  'append:lib/zz-nil004.nix:# until: 2020-01-01'
+  'appendg:lib/zz-nil00[4].nix:# reason: aaaaaaaaaaaaaaaaaaaaaaaaaa' \
+  'appendg:lib/zz-nil00[4].nix:# lift: aaaaaaaaaaaaaaaaaa' \
+  'appendg:lib/zz-nil00[4].nix:# since: 2026-01-01' \
+  'appendg:lib/zz-nil00[4].nix:# until: 2020-01-01'
 run_case niximportlint dangling-import-target nix-import-lint fail 'NIL005 dangling-reference' \
   'append:lib/zz-nil005.nix:{ x = import ./zz-nil005-missing.nix; }'
 run_case niximportlint discovery-rule-drifted nix-import-lint fail 'NIL007 discovery-stale' \
