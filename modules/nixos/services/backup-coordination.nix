@@ -31,9 +31,9 @@ _: {
       metricsScript = pkgs.writeShellApplication {
         name = "backup-health-metrics";
         runtimeInputs = [
-        pkgs.coreutils
-        pkgs.findutils
-        pkgs.gnugrep
+          pkgs.coreutils
+          pkgs.findutils
+          pkgs.gnugrep
         ];
         text = ''
           OUT="${textfileDir}/backups.prom"

@@ -67,6 +67,24 @@ func TestWriteTextClean(t *testing.T) {
 	}
 }
 
+// renderText writes the report and returns the text, failing on an error.
+func renderText(t *testing.T, report Report) string {
+	t.Helper()
+	var sb strings.Builder
+	if err := WriteText(&sb, report); err != nil {
+		t.Fatal(err)
+	}
+	return sb.String()
+}
+
+// checkReportText fails when the rendered report is not the wanted text.
+func checkReportText(t *testing.T, report Report, want, label string) {
+	t.Helper()
+	if got := renderText(t, report); got != want {
+		t.Fatalf(label+":\n got %q\nwant %q", got, want)
+	}
+}
+
 func TestWriteTextStaged(t *testing.T) {
 	t.Parallel()
 	mine := dangling
@@ -76,10 +94,6 @@ func TestWriteTextStaged(t *testing.T) {
 		Summary:  Summary{Files: 2, Used: 1, Orphans: 1},
 		Findings: []Finding{mine, orphan},
 	}
-	var sb strings.Builder
-	if err := WriteText(&sb, report); err != nil {
-		t.Fatal(err)
-	}
 	want := `a.nix:7:19  [NIL005 dangling-reference]
   references gone.nix, which does not exist
   - as written: ./gone.nix
@@ -88,22 +102,14 @@ already in the tree, not caused by this commit (1):
   b.nix  [NIL001 orphan-file] nothing imports this file
 nix-import-lint FAIL (staged): 1 finding(s) this commit must fix, 1 already in the tree
 `
-	if sb.String() != want {
-		t.Fatalf("staged report:\n got %q\nwant %q", sb.String(), want)
-	}
+	checkReportText(t, report, want, "staged report")
 	report.OK = true
 	report.Findings = []Finding{orphan}
-	sb.Reset()
-	if err := WriteText(&sb, report); err != nil {
-		t.Fatal(err)
-	}
 	want = `already in the tree, not caused by this commit (1):
   b.nix  [NIL001 orphan-file] nothing imports this file
 nix-import-lint OK (staged): 0 finding(s) this commit must fix, 1 already in the tree
 `
-	if sb.String() != want {
-		t.Fatalf("staged report with nothing owed:\n got %q\nwant %q", sb.String(), want)
-	}
+	checkReportText(t, report, want, "staged report with nothing owed")
 }
 
 func TestWriteJSON(t *testing.T) {
