@@ -36,9 +36,13 @@
               jq
               sqlc
             ]
+            # Linux-only: the package is not built on darwin (see
+            # flake/parts/packages.nix); the pre-commit leg skips there.
+            ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+              self'.packages.nix-import-lint
+            ]
             ++ [
               (mkLarsPackages system).buildflow
-              self'.packages.nix-import-lint
             ];
           # Battery-class admission gate (2026-10-28 §7.1b, stability plan
           # M3/F16): a `nix` wrapper FIRST on PATH refuses build/shell/

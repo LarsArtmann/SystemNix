@@ -277,6 +277,12 @@
             // lib.optionalAttrs (client.priority != null) {
               inherit (client) priority;
             }
+            // optionalAttrs (client.routing != null) {
+              routing.local_first = {
+                inherit (client.routing.localFirst) local fallback;
+                max_prompt_tokens = client.routing.localFirst.maxPromptTokens;
+              };
+            }
           ) cfg.clients;
           upstreams = upstreamsRendered;
           costs = lib.mapAttrs (_: cost: {
@@ -388,6 +394,18 @@
       # these.
       gatedUpstreams = builtins.filter (up: up ? admission) upstreams;
       gatedNames = map (up: up.name) gatedUpstreams;
+      # Ported from the ai-meter flake's module (nix/nixos-module.nix):
+      # a price is USD per 1M tokens, one type for a cost row's three fields.
+      price = lib.types.oneOf [
+        lib.types.int
+        lib.types.float
+      ];
+      routedClients = map (client: client.routing.localFirst) (
+        builtins.filter (client: client.routing != null && client.routing.localFirst != null) (
+          lib.attrValues cfg.clients
+        )
+      );
+      upstreamNames = map (up: up.name) upstreams;
       providerUpstreams = builtins.attrNames (
         lib.filterAttrs (_: extra: extra.quotaProvider != null) upstreamExtras
       );
@@ -395,6 +413,21 @@
       # The proxy refuses each of these at start; a module assertion refuses
       # them at eval, before the unit is ever built.
       assertions = [
+        {
+          assertion = builtins.all (client: client.routing == null || client.routing.localFirst != null) (
+            lib.attrValues cfg.clients
+          );
+          message = "services.ai-meter.clients.<name>.routing needs a routing.localFirst block: without one it renders nothing the proxy could route by";
+        }
+        {
+          assertion = builtins.all (
+            first:
+            builtins.elem first.local upstreamNames
+            && builtins.elem first.fallback upstreamNames
+            && first.local != first.fallback
+          ) routedClients;
+          message = "services.ai-meter.clients.<name>.routing.localFirst: local and fallback must name two different configured upstreams; the proxy refuses to start otherwise";
+        }
         {
           assertion =
             cfg.interactiveReserve == null
@@ -502,6 +535,57 @@
                     the config: the proxy then treats the client as background.
                   '';
                 };
+                routing = lib.mkOption {
+                  type = lib.types.nullOr (
+                    lib.types.submodule {
+                      options = {
+                        localFirst = lib.mkOption {
+                          type = lib.types.nullOr (
+                            lib.types.submodule {
+                              options = {
+                                local = lib.mkOption {
+                                  type = lib.types.str;
+                                  description = ''
+                                    The upstream the client's base URL names: its
+                                    calls arrive under /v1/<local>/.
+                                  '';
+                                };
+                                fallback = lib.mkOption {
+                                  type = lib.types.str;
+                                  description = ''
+                                    The upstream that serves instead: a call goes
+                                    here when the local one has no free slot or
+                                    the prompt is over maxPromptTokens.
+                                  '';
+                                };
+                                maxPromptTokens = lib.mkOption {
+                                  type = lib.types.ints.positive;
+                                  description = ''
+                                    The prompt estimate over which a call goes to
+                                    the fallback (roughly four characters to a
+                                    token).
+                                  '';
+                                };
+                              };
+                            }
+                          );
+                          default = null;
+                          description = ''
+                            Local-first routing: the client keeps calling
+                            /v1/<local>/ and the proxy sends the fallback instead
+                            when the prompt is over the limit or the local gate
+                            has no free slot.
+                          '';
+                        };
+                      };
+                    }
+                  );
+                  default = null;
+                  description = ''
+                    The client's call-routing policy. null leaves every call on
+                    the upstream its path names.
+                  '';
+                };
               };
             }
           );
@@ -599,17 +683,17 @@
             lib.types.submodule {
               options = {
                 input = lib.mkOption {
-                  type = lib.types.float;
+                  type = price;
                   default = 0.0;
                   description = "USD per 1M prompt tokens.";
                 };
                 output = lib.mkOption {
-                  type = lib.types.float;
+                  type = price;
                   default = 0.0;
                   description = "USD per 1M completion tokens.";
                 };
                 cachedInput = lib.mkOption {
-                  type = lib.types.float;
+                  type = price;
                   default = 0.0;
                   description = "USD per 1M cached prompt tokens (subset of prompt).";
                 };

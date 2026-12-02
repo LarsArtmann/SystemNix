@@ -17,16 +17,21 @@
 { root, ... }:
 {
   perSystem =
-    { pkgs, self', ... }:
+    { pkgs, lib, self', ... }:
     {
-      checks.nix-import-lint =
-        pkgs.runCommandNoCC "nix-import-lint-check"
-          {
-            nativeBuildInputs = [ self'.packages.nix-import-lint ];
-          }
-          ''
-            nix-import-lint -root ${root}
-            touch $out
-          '';
+      # Linux-only: the package sits in the isLinux block of
+      # flake/parts/packages.nix (gatus-alert-relay precedent), so on
+      # aarch64-darwin there is no package to build.
+      checks = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+        nix-import-lint =
+          pkgs.runCommandNoCC "nix-import-lint-check"
+            {
+              nativeBuildInputs = [ self'.packages.nix-import-lint ];
+            }
+            ''
+              nix-import-lint -root ${root}
+              touch $out
+            '';
+      };
     };
 }

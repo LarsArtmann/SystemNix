@@ -411,9 +411,12 @@ fi
 # untracked files a changed file imports); the tree-wide sweep is
 # checks.nix-import-lint. Docs-only commits skip. A missing binary refuses:
 # the daemon commits with --no-verify, so only hand-made commits reach here,
-# and each of those has a devShell. Bypass: NIX_IMPORT_LINT_SKIP=1.
+# and each of those has a devShell (Linux only: the package is not built on
+# darwin). Bypass: NIX_IMPORT_LINT_SKIP=1.
 if [ "${NIX_IMPORT_LINT_SKIP:-0}" = "1" ]; then
     log_info "NIX_IMPORT_LINT_SKIP=1 — skipping nix-import-lint."
+elif [ "$(uname -s)" = "Darwin" ]; then
+    log_info "macOS: nix-import-lint is a Linux-only package — skipping (checks.x86_64-linux gates the tree)."
 elif ! git diff --cached --name-only | grep -qvE '\.(md|html|txt)$'; then
     log_info "Docs-only commit — skipping nix-import-lint."
 elif ! command -v nix-import-lint >/dev/null 2>&1; then
