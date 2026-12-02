@@ -8627,11 +8627,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1796214421,
-        "narHash": "sha256-vVZv2bmMlLW5UyoKIkEt9At8pIjcyLKjq6kOzVcMRdA=",
+        "lastModified": 1796216398,
+        "narHash": "sha256-Q1I9ou4vLMYWMWxA0iGeDnel8abmXF9wknk+s35g1r0=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "bfaea996aab680d9b711a92e1a3ca937a088a52c",
+        "rev": "4b6c7d73e4db5c22eafdb6f5e48b076f8eab3d48",
         "type": "github"
       },
       "original": {

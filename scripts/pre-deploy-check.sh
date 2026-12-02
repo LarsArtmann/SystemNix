@@ -521,8 +521,9 @@ pap_section16() {
   # swallowed as `[]`, which rendered a healthy icon pack as "not wired"
   # and blocked the 2026-12-02 deploy.
   PAP_ENV=$(
-    nix eval --json '.#nixosConfigurations.evo-x2.config.systemd.services.papdashboard | { environment: (.environment // {}), listenv: (.serviceConfig.Environment // []) }' 2>"$PAP_EVAL_ERR" |
-      jq '
+    nix eval --json .#nixosConfigurations.evo-x2.config.systemd.services.papdashboard \
+      --apply 's: { environment = s.environment or {}; listenv = s.serviceConfig.Environment or []; }' 2>"$PAP_EVAL_ERR" |
+      jq -e '
         .environment as $env
         | .listenv as $listenv
         | $env * ($listenv | map(if test("=") then capture("^(?<k>[^=]+)=(?<v>.*)") | {(.k): .v} else empty end) | add // {})
