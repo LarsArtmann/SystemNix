@@ -1371,6 +1371,30 @@ eval_case btrbkcatchupbootsettle onbootsec-dropped fail 'must also render OnBoot
 eval_case btrbkcatchupbootsettle comment-control pass - \
   'append:platforms/nixos/system/snapshots.nix:# btrbkcatchupbootsettle control'
 
+# ── storage-collector option ranges (storage ledger budgets, 2026-12-03) ──
+# The ledger options are guarded on the NixOS side by their TYPES alone
+# (ints.positive in the collector's flake module), while the collector's
+# module/CLI parity tests only prove that every flag and option EXISTS. The
+# daemon's clap ranges are real (deployed 0.2.0 binary, live 2026-12-03:
+# `--dir-size-per-root-secs 0` and `--dir-size-global-timeout-secs 0` exit 2
+# "invalid value '0' ... is not in 1.."), so a type loosened to ints.int would
+# pass the eval and the daemon would exit 2 into Restart=always at deploy.
+# Legs 1-3 set each wall-clock budget to 0, leg 4 the refresh cadence: the
+# toplevel eval must throw the option's own type error (marker = the option
+# name plus the type text, never a bare option name). Leg 5 is the psi gate,
+# which has NO clap range: the module is deliberately stricter there. Leg 6
+# is the comment-only control.
+eval_case storagedirsize per-root-zero fail 'dirSizePerRootSecs. is not of type .positive integer' \
+  'sed:modules/nixos/services/storage-collector.nix:s|dirSizePerRootSecs = lib.mkDefault 60;|dirSizePerRootSecs = lib.mkDefault 0;|'
+eval_case storagedirsize global-timeout-zero fail 'dirSizeGlobalTimeoutSecs. is not of type .positive integer' \
+  'sed:modules/nixos/services/storage-collector.nix:s|dirSizeGlobalTimeoutSecs = lib.mkDefault 300;|dirSizeGlobalTimeoutSecs = lib.mkDefault 0;|'
+eval_case storagedirsize interval-cycles-zero fail 'dirSizeIntervalCycles. is not of type .positive integer' \
+  'sed:modules/nixos/services/storage-collector.nix:s|dirSizeIntervalCycles = lib.mkDefault 20;|dirSizeIntervalCycles = lib.mkDefault 0;|'
+eval_case storagedirsize psi-gate-zero fail 'dirSizePsiMaxBp. is not of type .positive integer' \
+  'sed:modules/nixos/services/storage-collector.nix:s|dirSizePsiMaxBp = lib.mkDefault 1000;|dirSizePsiMaxBp = lib.mkDefault 0;|'
+eval_case storagedirsize comment-control pass - \
+  'append:modules/nixos/services/storage-collector.nix:# storagedirsize control'
+
 # ── niximportlint: import-graph gate (pkgs/nix-import-lint, checks.nix-import-lint) ──
 # Every rule the linter can see in a git-tracked copy must fail its own check
 # with its NIL marker (never an eval accident). NIL006 (untracked .nix file)
