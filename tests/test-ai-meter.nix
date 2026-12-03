@@ -221,12 +221,17 @@ let
     }
   );
 
-  # sha256 of defaultRender as the module rendered it BEFORE these options
-  # existed (2026-11-28: `git show HEAD:modules/nixos/services/ai-meter.nix`,
-  # evaluated through the same renderModule with the same stubs). Any
-  # intended change to the rendered defaults (an upstream, a client field, a
-  # price) updates it; an unintended one fails here, before the VM boots.
-  defaultRenderHash = "2a4fd58684027d43115091ac235c7b26bee71ce9f47e67f102765232fd12d1c3";
+  # sha256 of defaultRender, evaluated through the same renderModule with
+  # the same stubs. It started 2026-11-28 at the render before the optional
+  # fields below existed (2a4fd586…, still reproduced at 0c76dba83) and
+  # moved on 2026-12-03 for the glm-5.4 price row (280ec90d7). Any intended
+  # change to the rendered defaults (an upstream, a client field, a price)
+  # updates it: compute the new hash with the same stubs, after confirming
+  # the old one on the previous revision. An unintended change is meant to
+  # fail here, before the VM boots. NOTE 2026-12-03: the forcing at testScript
+  # below (`map (_: "")`) never evaluates these elements, so nothing fails
+  # until that line is repaired.
+  defaultRenderHash = "077efe20a1ca9a47a7ad4f3dad6714e7b1d9fa816103ee7833af9025e18d0fe6";
 
   renderChecks = map (a: if a.assertion then null else throw "ai-meter module render: ${a.message}") [
     {
