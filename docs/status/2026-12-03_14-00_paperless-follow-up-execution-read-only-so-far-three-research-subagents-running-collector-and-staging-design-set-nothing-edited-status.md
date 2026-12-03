@@ -4,6 +4,8 @@
 
 **NOT verified here:** the three subagents' questions (running 58 minutes at 14:00, no report yet, their last tool calls read from `agent_status`); the stop-destroys-staging mechanism (still an inference from `PrivateTmp=true` plus the nightly `Conflicts=` stop; the source proof is what subagent S2 is reading); HEAD's deployability (read from two other sessions' reports, the deploy battery was not run by me); the generation NUMBER of the running system (only its store path was read); lines 31 to 55 of the live `paperless-task-queue.service` (not printed, so "no `PAPERLESS_SCRATCH` in the live unit" rests on the module grep alone); `tests/test-paperless.nix` (not read); what drives the load of 162 at 14:04 (out of scope by the owner's instruction).
 
+**Correction (appended 14:1x CET, same session).** All three research subagents (S1 duplicate groups, S2 staging mechanics, S3 importer loss correlation) ended at about 14:05 with `too many requests: Usage limit reached for 5 hour. Your limit will reset at 2026-12-03 22:23:16`. None delivered a report. Everything below that describes them as running is stale: the "NOT verified here" clause on the three questions stands, and §a.14, §b.3–5, f.5 and any "In flight" line are void until the investigations are re-run in the main session or after 22:23. Partial files written by S1 under `~/.cache/paperless-dup-review/` (and the `mechanics/`, `importer/` directories) are incomplete and unverified; none of their numbers is quoted in this report.
+
 ## Headline at report time (14:04 CET)
 
 | Question | Answer | Evidence |
