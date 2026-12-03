@@ -940,6 +940,11 @@ in
     # rustCacheProjects above). rust-cache-init creates the directories after
     # the mount is up.
     rust-cache.rustProjects = rustCacheProjects;
+    # The links unit hard-requires the cache mount, so a boot where the USB
+    # SSD enumerates past its device timeout fails that job with result
+    # 'dependency' seconds before rust-cache-usb-recovery lands (2026-12-01
+    # 03:46, 2026-12-02 14:41); the same recovery then re-converges it.
+    rust-cache.afterRecoveryUnits = lib.optional projectsSubvolArmed "rust-cache-projects-links.service";
   };
 
   systemd = {

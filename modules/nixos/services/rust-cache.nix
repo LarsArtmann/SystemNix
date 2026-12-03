@@ -99,6 +99,19 @@
           '';
         };
 
+        afterRecoveryUnits = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = ''
+            Units rust-cache-usb-recovery starts in the same transaction as
+            rust-cache-init and rust-cache-metrics once the mount is back
+            and verified. For consumers whose boot job hard-requires the
+            mount: on a boot where the SSD enumerates past its device
+            timeout that job dies with result 'dependency' seconds before
+            the recovery lands, and nothing else re-runs it.
+          '';
+        };
+
         usageThresholdPercent = lib.mkOption {
           type = lib.types.int;
           default = 85;
@@ -319,8 +332,9 @@
               exit 1
             fi
 
-            # 5. Re-provision dirs and refresh metrics now.
-            systemctl start rust-cache-init.service rust-cache-metrics.service
+            # 5. Re-provision dirs and refresh metrics now, together with
+            #    every registered follow-up unit (afterRecoveryUnits).
+            systemctl start rust-cache-init.service rust-cache-metrics.service ${lib.concatStringsSep " " cfg.afterRecoveryUnits}
 
             echo "rust-cache recovered: $(findmnt -n -t btrfs -o SOURCE -- "$mnt")"
           '';
