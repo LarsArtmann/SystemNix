@@ -69,12 +69,26 @@
                   -w) wcode="$2"; shift 2 ;;
                   -d) data=1; payload="$2"; shift 2 ;;
                   --data-binary) data=1; payload="$2"; shift 2 ;;
-                  -sf|-s|-f|-k|-L|--compressed) case "$1" in *f*) fail=1;; esac; shift ;;
+                  -s*|-f*|-k|-L|--compressed) case "$1" in *f*) fail=1;; esac; shift ;;
                   -H|--connect-timeout|--max-time) shift 2 ;;
                   http*) url="$1"; shift ;;
                   *) shift ;;
                 esac
               done
+              # Transport-failure knob (2026-12-02): while $STUB_STATE/netfail
+              # is > 0, every api.github.com call dies with exit
+              # $STUB_STATE/netfailcode (default 35) BEFORE the per-key
+              # counters, so a retried call still reads the same numbered
+              # response. One failing call = one decrement.
+              case "$url" in https://api.github.com*) ;; *) nofail=1 ;; esac
+              if [ -z "''${nofail:-}" ] && [ -f "$STUB_STATE/netfail" ] && [ "$(cat "$STUB_STATE/netfail")" -gt 0 ]; then
+                echo $(( $(cat "$STUB_STATE/netfail") - 1 )) > "$STUB_STATE/netfail"
+                code=35
+                [ -f "$STUB_STATE/netfailcode" ] && code=$(cat "$STUB_STATE/netfailcode")
+                echo "curl: ($code) stubbed transport failure" >&2
+                [ -n "$wcode" ] && printf 000
+                exit "$code"
+              fi
               # --data-binary @file (avatar POST payload): capture content
               case "$payload" in @*) [ -f "''${payload#@}" ] && payload=$(cat "''${payload#@}") ;; esac
               [ -n "$data" ] && [ "$method" = GET ] && method=POST
@@ -150,6 +164,18 @@
               inject ${lib.getExe forgejoScripts.backPullScript} "$BACKPULL"
               LOCKC="$FIX/forgejo-commit-graph-lock-clean"
               inject ${lib.getExe forgejoScripts.lockCleanScript} "$LOCKC"
+              # The WAN gate exactly as the module builds it for a consumer,
+              # with a 6s budget and a 1s poll so the budget legs stay fast.
+              WANGATE="$FIX/fx-wait-wan"
+              inject ${
+                lib.getExe (
+                  forgejoScripts.wanGateScript {
+                    serviceName = "fx";
+                    budgetSec = 6;
+                    intervalSec = 1;
+                  }
+                )
+              } "$WANGATE"
 
               # ---- git stub: rewrites the two forgejo/github HTTP origins
               # of the back-pull script to local bare repos under $FIX
@@ -160,13 +186,22 @@
               #!${pkgs.bash}/bin/bash
               real=git
               args=()
+              gh=0
               for a in "''${@}"; do
                 case "$a" in
                   http://localhost:3000/*) a="$FIX/fj/''${a#http://localhost:3000/}" ;;
-                  https://github.com/*) a="$FIX/gh/''${a#https://github.com/}" ;;
+                  https://github.com/*) gh=1; a="$FIX/gh/''${a#https://github.com/}" ;;
                 esac
                 args+=("$a")
               done
+              # Transport-failure knob (2026-12-02): while
+              # $STUB_STATE/gitnetfail is > 0, a GitHub-side call dies with
+              # git's "Could not resolve host" text BEFORE reaching real git.
+              if [ "$gh" = 1 ] && [ -f "$STUB_STATE/gitnetfail" ] && [ "$(cat "$STUB_STATE/gitnetfail")" -gt 0 ]; then
+                echo $(( $(cat "$STUB_STATE/gitnetfail") - 1 )) > "$STUB_STATE/gitnetfail"
+                echo "fatal: unable to access 'https://github.com/': Could not resolve host: github.com" >&2
+                exit 128
+              fi
               exec "$FIX/real-bin/git" "''${args[@]}"
               STUBEOF
               chmod +x "$STUB_BIN/git"
@@ -256,6 +291,14 @@
               need_has discovery "disc-only: native, no GitHub twin"
               [ -f "$STUB_STATE/req.localhost_3000_api_v1_repos_lars_disc-unrelated_push_mirrors.POST.1.json" ] && { echo "FAIL discovery: unrelated twin got a POST"; exit 1; }
               [ -f "$STUB_STATE/req.localhost_3000_api_v1_repos_lars_disc-only_push_mirrors.POST.1.json" ] && { echo "FAIL discovery: twinless repo got a POST"; exit 1; }
+              # GitHub unreachable mid-discovery (transport failure, retries
+              # spent) FAILS the run — it is never read as "no twin", and
+              # nothing is attached in that run.
+              printf 99 > "$STUB_STATE/netfail"
+              FORGEJO_NET_TRIES=2 FORGEJO_NET_BACKOFF=0 run "$PUSH"; need_rc discovery-unreachable 1
+              need_has discovery-unreachable "discovery: GitHub unreachable"
+              [ -f "$STUB_STATE/req.localhost_3000_api_v1_repos_lars_disc-same_push_mirrors.POST.2.json" ] && { echo "FAIL discovery-unreachable: a POST went out in an unreachable run"; exit 1; }
+              rm -f "$STUB_STATE/netfail"
               # A failed search page fails the run (never a silent no-op).
               printf 500 > "$STUB_HTTP/$SEARCH.GET.code"
               run "$PUSH"; need_rc discovery-search-fail 1; need_has discovery-search-fail "repo search page 1 failed"
@@ -316,6 +359,38 @@
               # 7. a failed ref listing fails the run (never a silent in-sync)
               seed; rm -rf "$FIX/gh"
               run "$BACKPULL"; need_rc bp-ls-fail 1; need_has bp-ls-fail "GitHub ref listing failed"
+              # (still ONE attempt: a missing path is not network-class, so
+              # net_git reports it final and no backoff is spent)
+              grep -q "retry" <<<"$capt" && { echo "FAIL bp-ls-fail: a final failure was retried"; exit 1; }
+              # 8. a transient GitHub failure (name not resolved) is retried,
+              #    not reported: two dead calls, then the real listing
+              seed; printf 2 > "$STUB_STATE/gitnetfail"
+              FORGEJO_NET_TRIES=3 FORGEJO_NET_BACKOFF=0 run "$BACKPULL"; need_rc bp-netretry 0; need_has bp-netretry "1 in sync"
+              need_has bp-netretry "GitHub ref listing LarsArtmann/bp-repo failed (exit 128), retry 1/2"
+              [ "$(cat "$STUB_STATE/gitnetfail")" = 0 ] || { echo "FAIL bp-netretry: knob not decremented"; exit 1; }
+              # 9. retries exhausted: the listing failure surfaces as in leg 7
+              seed; printf 99 > "$STUB_STATE/gitnetfail"
+              FORGEJO_NET_TRIES=2 FORGEJO_NET_BACKOFF=0 run "$BACKPULL"; need_rc bp-netexhaust 1; need_has bp-netexhaust "GitHub ref listing failed"
+              [ "$(cat "$STUB_STATE/gitnetfail")" = 97 ] || { echo "FAIL bp-netexhaust: expected exactly 2 attempts, got $((99 - $(cat "$STUB_STATE/gitnetfail")))"; exit 1; }
+              # 10. one exhausted retry ends the backoff for the WHOLE run: the
+              #     next repo's listing gets one attempt, not its own backoff
+              #     (44 repos times 75s would outrun the unit's ceiling).
+              seed; git clone -q --bare "$FIX/fj/lars/bp-repo.git" "$FIX/fj/lars/bp-repo2.git"
+              cat > "$STUB_HTTP/$SEARCH.GET.body" <<'JSON'
+              {"data":[
+                {"name":"bp-repo","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}},
+                {"name":"bp-repo2","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}}
+              ]}
+              JSON
+              printf 200 > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_bp-repo2_push_mirrors.GET.code"
+              printf '[{"remote_address":"https://github.com/LarsArtmann/bp-repo2.git"}]' > "$STUB_HTTP/localhost_3000_api_v1_repos_lars_bp-repo2_push_mirrors.GET.body"
+              printf 99 > "$STUB_STATE/gitnetfail"
+              FORGEJO_NET_TRIES=2 FORGEJO_NET_BACKOFF=0 run "$BACKPULL"; need_rc bp-breaker 1
+              need_has bp-breaker "GitHub ref listing LarsArtmann/bp-repo failed 2 time(s) (exit 128) — later calls in this run get one attempt"
+              need_has bp-breaker "GitHub ref listing LarsArtmann/bp-repo2 failed (exit 128) — offline since the retry before this one"
+              [ "$(cat "$STUB_STATE/gitnetfail")" = 96 ] || { echo "FAIL bp-breaker: expected 2 + 1 attempts, got $((99 - $(cat "$STUB_STATE/gitnetfail")))"; exit 1; }
+              rm -f "$STUB_STATE/gitnetfail"
+              printf '{"data":[{"name":"bp-repo","mirror":false,"fork":false,"empty":false,"archived":false,"owner":{"login":"lars"}}]}' > "$STUB_HTTP/$SEARCH.GET.body"
               unset FORGEJO_BACKPULL_CACHE
 
               # ============ stale lock cleaner ============
@@ -566,6 +641,49 @@
               printf 200 > "$STUB_HTTP/$GH_ORGS.2.code"
               printf '{"message":"bad credentials"}' > "$STUB_HTTP/$GH_ORGS.2.body"
               run "$MIRROR"; need_rc mirror-orgfail 1; need_has mirror-orgfail "org listing"
+
+              # ============ GitHub transport retry + WAN gate (2026-12-02) ============
+              # The GitHub calls ride net_retry (netRetryPrelude): a transport
+              # failure (curl 6 name not resolved, 35 TLS; git 128 "Could not
+              # resolve host") is retried with backoff, an HTTP error body is
+              # an answer. The counter state below continues the three mirror
+              # runs above (user repos .4, orgs .3).
+              printf 200 > "$STUB_HTTP/$GH_USER_REPOS.4.code"; printf '[]' > "$STUB_HTTP/$GH_USER_REPOS.4.body"
+              printf 200 > "$STUB_HTTP/$GH_ORGS.3.code"; printf '[]' > "$STUB_HTTP/$GH_ORGS.3.body"
+              printf 2 > "$STUB_STATE/netfail"; printf 6 > "$STUB_STATE/netfailcode"
+              FORGEJO_NET_TRIES=3 FORGEJO_NET_BACKOFF=0 run "$MIRROR"; need_rc mirror-netretry 0
+              need_has mirror-netretry "GitHub API GET https://api.github.com/user/repos?visibility=all&affiliation=owner&per_page=100&page=1 failed (exit 6), retry 1/2"
+              need_has mirror-netretry "retry 2/2"
+              [ "$(cat "$STUB_STATE/netfail")" = 0 ] || { echo "FAIL mirror-netretry: knob not decremented"; exit 1; }
+              # retries exhausted: ONE closing line and exit 1, never curl's bare 35
+              printf 99 > "$STUB_STATE/netfail"; printf 35 > "$STUB_STATE/netfailcode"
+              FORGEJO_NET_TRIES=2 FORGEJO_NET_BACKOFF=0 run "$MIRROR"; need_rc mirror-netexhaust 1
+              need_has mirror-netexhaust "Error: GitHub API GET https://api.github.com/user/repos?visibility=all&affiliation=owner&per_page=100&page=1 failed 2 time(s) (exit 35)"
+              [ "$(cat "$STUB_STATE/netfail")" = 97 ] || { echo "FAIL mirror-netexhaust: expected exactly 2 attempts, got $((99 - $(cat "$STUB_STATE/netfail")))"; exit 1; }
+              # an HTTP error body is an answer (exit 0): the array guard
+              # fires at once and nothing is retried
+              rm -f "$STUB_STATE/netfail" "$STUB_STATE/netfailcode"
+              before=$(cat "$STUB_STATE/n.$GH_USER_REPOS")
+              printf 200 > "$STUB_HTTP/$GH_USER_REPOS.$((before + 1)).code"; printf '{"message":"rate limited"}' > "$STUB_HTTP/$GH_USER_REPOS.$((before + 1)).body"
+              FORGEJO_NET_TRIES=3 FORGEJO_NET_BACKOFF=0 run "$MIRROR"; need_rc mirror-netanswer 1; need_has mirror-netanswer "did not return an array"
+              after=$(cat "$STUB_STATE/n.$GH_USER_REPOS")
+              [ "$after" = $((before + 1)) ] || { echo "FAIL mirror-netanswer: an HTTP error was retried ($before -> $after calls)"; exit 1; }
+              rm -f "$STUB_STATE/netfail" "$STUB_STATE/netfailcode"
+              # WAN gate: reachable at once; two dead probes absorbed; budget
+              # spent -> one closing line and exit 1. Any HTTP status counts
+              # as reachable (the probe is unauthenticated by design).
+              printf 200 > "$STUB_HTTP/api.github.com_.GET.code"
+              run "$WANGATE"; need_rc wan-ok 0; need_has wan-ok "fx: GitHub reachable (HTTP 200"
+              printf 2 > "$STUB_STATE/netfail"; printf 35 > "$STUB_STATE/netfailcode"
+              run "$WANGATE"; need_rc wan-flaky 0
+              need_has wan-flaky "fx: GitHub not reachable yet (curl exit 35)"
+              need_has wan-flaky "fx: GitHub reachable (HTTP 200"
+              printf 99 > "$STUB_STATE/netfail"
+              run "$WANGATE"; need_rc wan-dead 1
+              need_has wan-dead "fx: GitHub unreachable after 6s (last curl exit 35)"
+              rm -f "$STUB_STATE/netfail" "$STUB_STATE/netfailcode"
+              printf 404 > "$STUB_HTTP/api.github.com_.GET.code"
+              run "$WANGATE"; need_rc wan-404 0; need_has wan-404 "fx: GitHub reachable (HTTP 404"
 
               # ============ reconcile (pair-keyed, org-aware) ============
               export XDG_STATE_HOME="$FIX/xdgstate"; rm -rf "$XDG_STATE_HOME"; mkdir -p "$XDG_STATE_HOME"

@@ -11,19 +11,30 @@
 # sat exactly against its own TimeoutStartSec=2min, and searxng's 3min was
 # marginal against the (now) 180s mkDnsGate budget.
 #
-# Floors (budget + margin):
+# Floors (budget + margin), one row per gate class:
 #   -wait-oidc (300s budget) → TimeoutStartSec ≥ 6min
 #   -wait-dns  (180s budget) → TimeoutStartSec ≥ 4min
+#   -wait-wan  (900s budget) → TimeoutStartSec ≥ 18min
 #
-# Detection is by gate-script NAME in ExecStartPre ("<service>-wait-oidc" /
-# "<service>-wait-dns" — the naming convention of lib/default.nix helpers and
-# the discordsync clone). "infinity" passes. A missing/unparseable
+# Detection is by gate-script NAME in ExecStartPre ("<service>-wait-<class>" —
+# the naming convention of lib/default.nix helpers, the discordsync clone and
+# forgejo.nix's WAN gate). A unit carrying several gates owes the strictest
+# floor. "infinity" passes. A missing/unparseable
 # TimeoutStartSec fails the assertion — an explicit ceiling above the floor is
 # required, deliberately NOT relying on the global DefaultTimeoutStartSec.
 #
 # Negative test (extendModules + force a violation, expect the assertion):
 #   nix eval --impure --expr 'let f = builtins.getFlake (toString /home/lars/projects/SystemNix); in f.nixosConfigurations.evo-x2.extendModules { modules = [{ systemd.services.discordsync.serviceConfig.TimeoutStartSec = lib.mkForce "2min"; }]; }' \
 #     --apply 'x: x.config.assertions'   # must contain the gate-timeout message
+# Harness legs: scripts/negative-test-lints.sh, CASES=gatetimeout.
+#
+# -wait-wan (2026-12-02): a DNS gate passes as soon as dnsblockd answers
+# locally; on the 14:41 boot it did at 14:46:29 while every upstream query
+# still failed, so forgejo-github-sync and forgejo-back-pull started into a
+# dead WAN and spent a run, their later phases and an OnFailure page each on
+# curl exit 35 / "Could not resolve host". The WAN gate polls
+# DNS → TCP → TLS to api.github.com for up to 900s; this floor is what keeps
+# a consumer from being killed while it waits.
 {
   flake.nixosModules.gate-timeout-audit =
     {
@@ -32,8 +43,26 @@
       ...
     }:
     let
-      floorOidcSec = 360;
-      floorDnsSec = 240;
+      # One row per gate class: the script-name suffix, the TimeoutStartSec
+      # floor its consumer must exceed (wait budget + margin) and the label
+      # the assertion prints.
+      gateClasses = [
+        {
+          suffix = "-wait-oidc";
+          floorSec = 360;
+          label = "6min (OIDC gate budget 300s)";
+        }
+        {
+          suffix = "-wait-dns";
+          floorSec = 240;
+          label = "4min (DNS gate budget 180s)";
+        }
+        {
+          suffix = "-wait-wan";
+          floorSec = 1080;
+          label = "18min (WAN gate budget 900s)";
+        }
+      ];
 
       unitSuffixes = {
         s = 1;
@@ -86,36 +115,38 @@
 
       hasWaitSuffix = svc: suffix: lib.any (e: lib.hasInfix suffix e) (execStartPreStrings svc);
 
+      # Every gate class the unit's ExecStartPre names; non-empty by filter.
+      gatesOf = svc: lib.filter (gate: hasWaitSuffix svc gate.suffix) gateClasses;
+
+      # A unit carrying several gates owes the strictest floor among them.
+      strictest =
+        gates:
+        lib.foldl' (acc: gate: if gate.floorSec > acc.floorSec then gate else acc) (lib.head gates) (
+          lib.tail gates
+        );
+
       gateAudits =
         let
-          gateUnits = lib.filterAttrs (
-            _name: svc: hasWaitSuffix svc "-wait-oidc" || hasWaitSuffix svc "-wait-dns"
-          ) config.systemd.services;
+          gateUnits = lib.filterAttrs (_name: svc: gatesOf svc != [ ]) config.systemd.services;
         in
         lib.mapAttrsToList (
           name: svc:
           let
-            isOidc = hasWaitSuffix svc "-wait-oidc";
-            isDns = hasWaitSuffix svc "-wait-dns";
-            floorSec =
-              if isOidc then
-                floorOidcSec
-              else if isDns then
-                floorDnsSec
-              else
-                0;
-            floorLabel = if isOidc then "6min (OIDC gate budget 300s)" else "4min (DNS gate budget 180s)";
+            gates = gatesOf svc;
+            floor = strictest gates;
+            gateNames = lib.concatStringsSep " + " (map (gate: gate.suffix) gates);
             timeout = effectiveTimeout svc;
             seconds = parseSystemdSeconds timeout;
+            isInfinity = lib.isString timeout && lib.trim timeout == "infinity";
           in
           {
-            assertion = seconds != null && seconds >= floorSec;
+            # "infinity" is never killed mid-gate, so it satisfies every floor
+            # (the header contract; until 2026-12-02 the code failed it).
+            assertion = isInfinity || (seconds != null && seconds >= floor.floorSec);
             message =
-              "systemd.services.${name} has a startup gate (${
-                if isOidc then "-wait-oidc" else "-wait-dns"
-              }) but its TimeoutStartSec is "
+              "systemd.services.${name} has a startup gate (${gateNames}) but its TimeoutStartSec is "
               + "${if timeout == null then "not set" else "'${timeout}'"}"
-              + " — must be ≥ ${floorLabel}, or systemd kills the unit mid-gate on slow boots (2026-08-31 class: dnsblockd needs ~2min at boot). See modules/nixos/services/gate-timeout-audit.nix";
+              + " — must be ≥ ${floor.label}, or systemd kills the unit mid-gate on slow boots (2026-08-31 class: dnsblockd needs ~2min at boot). See modules/nixos/services/gate-timeout-audit.nix";
           }
         ) gateUnits;
     in

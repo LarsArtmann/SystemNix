@@ -18,8 +18,162 @@ let
   # nixosModules.hermes evaluates without error (the deliver script and unit
   # are only wired when hermes is enabled — see forgejo.nix).
   hermesCfg = config.services.hermes or { };
+  # Shared retry for every call these scripts make to GitHub (2026-12-02).
+  # writeShellApplication runs under errexit, so a bare `response=$(curl ...)`
+  # dying on ONE blip (curl 6 = name not resolved, 35 = TLS handshake failed)
+  # ended the whole run with curl's own exit code: every later phase skipped
+  # and an OnFailure page sent for a network hiccup (sync exit 6 at 12:35,
+  # exit 35 at 14:47 and 16:47; back-pull lost 1 and 4 of 44 repos at 18:39
+  # and 19:31 — dnsblockd's DoT forwarder dials time out in bursts all day).
+  # net_retry contract:
+  #   exit 0  success; the command's stdout is printed
+  #   exit 22 a FINAL answer, never retried (curl -f on an HTTP error, or a
+  #           git failure whose stderr names no transport reason)
+  #   exit 1  transport failure after NET_TRIES attempts
+  # An HTTP error body without -f is still exit 0: the callers' array guards
+  # turn those into their own loud failures, unretried.
+  # Once one call has spent its whole backoff the host is evidently offline:
+  # every later call of that run gets ONE attempt instead of its own (44
+  # repos times 75s would outrun the unit's own ceiling), and the first
+  # success ends that state. The prelude needs bash and coreutils only.
+  netRetryPrelude = ''
+    NET_TRIES="''${FORGEJO_NET_TRIES:-5}"
+    NET_BACKOFF="''${FORGEJO_NET_BACKOFF:-5}"
+    # Every caller runs net_retry inside a command substitution, so a shell
+    # variable cannot carry the offline state across calls: it lives in a
+    # file that exists while the host is offline.
+    NET_DOWN_FILE=$(mktemp)
+    rm -f "$NET_DOWN_FILE"
+    # git exits 128 for a refused login and for a dead name alike: these
+    # stderr signatures are the transport-class ones worth another attempt.
+    NET_GIT_TRANSIENT='Could not resolve host|Could not connect|timed out|Connection refused|Connection reset|Connection closed|SSL|TLS|RPC failed|unexpected disconnect|early EOF|Network is unreachable|Unable to connect|hung up unexpectedly|Received HTTP code 5|returned error: 5[0-9][0-9]|Empty reply|Failure when receiving data|framing layer'
+
+    # net_attempt <cmd> [args...]: ONE attempt, the retry's classification
+    # point. Every command but git passes straight through. Git states its
+    # reason on stderr only, so that stream is captured and read: a failure
+    # that names no transport reason (login refused, repository gone) is
+    # reported as exit 22, so no backoff is spent on it. `timeout <n> git`
+    # is the same call; its exit 124 stays a transport failure.
+    net_attempt() {
+      case "''${1:-} ''${3:-}" in
+        "git "* | "timeout git") ;;
+        *)
+          "$@"
+          return
+          ;;
+      esac
+      local stdout_file stderr_file stderr_text rc=0
+      stdout_file=$(mktemp)
+      stderr_file=$(mktemp)
+      "$@" >"$stdout_file" 2>"$stderr_file" || rc=$?
+      stderr_text=$(cat "$stderr_file")
+      if [[ "$rc" -eq 128 ]] && [[ ! "$stderr_text" =~ $NET_GIT_TRANSIENT ]]; then
+        rc=22
+      fi
+      cat "$stderr_file" >&2
+      cat "$stdout_file"
+      rm -f "$stdout_file" "$stderr_file"
+      return "$rc"
+    }
+
+    # net_retry <what> <cmd> [args...]: runs cmd through net_attempt with
+    # stdout captured and retries transport failures with a doubling pause
+    # (capped at 60s). <what> names the call in the journal — never put a
+    # secret in it.
+    net_retry() {
+      local what="$1"
+      shift
+      local try=1 pause="$NET_BACKOFF" out rc=0
+      while :; do
+        rc=0
+        out=$(net_attempt "$@") || rc=$?
+        if [[ "$rc" -eq 0 ]]; then
+          rm -f "$NET_DOWN_FILE"
+          printf '%s\n' "$out"
+          return 0
+        fi
+        if [[ "$rc" -eq 22 ]]; then
+          printf '%s\n' "$out"
+          return 22
+        fi
+        if [[ -e "$NET_DOWN_FILE" ]]; then
+          echo "Error: $what failed (exit $rc) — offline since the retry before this one; one attempt, not waiting again" >&2
+          return 1
+        fi
+        if [[ "$try" -ge "$NET_TRIES" ]]; then
+          : > "$NET_DOWN_FILE"
+          echo "Error: $what failed $NET_TRIES time(s) (exit $rc) — later calls in this run get one attempt" >&2
+          return 1
+        fi
+        echo "· $what failed (exit $rc), retry $try/$((NET_TRIES - 1)) in ''${pause}s" >&2
+        sleep "$pause"
+        try=$((try + 1))
+        pause=$((pause * 2))
+        [[ "$pause" -gt 60 ]] && pause=60
+      done
+    }
+  '';
+
+  # gh_fetch for the scripts that list on the GitHub API.
+  ghFetchPrelude = netRetryPrelude + ''
+    # gh_fetch <url>: GitHub API GET under the sync token (no -f).
+    gh_fetch() {
+      local url="$1"
+      net_retry "GitHub API GET $url" curl -sS --compressed --connect-timeout 15 --max-time 120 \
+        -H "Authorization: token $GITHUB_TOKEN" "$url"
+    }
+  '';
+
 in
 {
+  # "<service>-wait-wan": the ExecStartPre gate for units that talk to GitHub
+  # (2026-12-02). A DNS gate passes as soon as dnsblockd answers locally; on
+  # the 14:41 boot it did at 14:46:29 while every upstream query still
+  # failed, so forgejo-github-sync and forgejo-back-pull started into a dead
+  # WAN and spent a run, their later phases and an OnFailure page each. The
+  # gate polls DNS → TCP → TLS to the GitHub API and lets the unit start at
+  # the first answer; when the budget is spent it fails the unit with one
+  # line instead. ANY HTTP status counts as reachable: the probe is
+  # unauthenticated on purpose (no secret in a root ExecStartPre) and must
+  # not depend on GitHub's API quota. gate-timeout-audit.nix floors every
+  # consumer's TimeoutStartSec at budgetSec + margin — a non-default budget
+  # has to move that floor too. Blips DURING a run are the scripts' own job
+  # (net_retry above).
+  wanGateScript =
+    {
+      serviceName,
+      budgetSec ? 900,
+      intervalSec ? 5,
+    }:
+    pkgs.writeShellApplication {
+      name = "${serviceName}-wait-wan";
+      runtimeInputs = [ pkgs.curl ];
+      text = ''
+        BUDGET=${toString budgetSec}
+        INTERVAL=${toString intervalSec}
+        start=$SECONDS
+        deadline=$((start + BUDGET))
+        last_log=$((start - 60))
+        while :; do
+          rc=0
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 15 \
+            https://api.github.com/) || rc=$?
+          if [[ "$rc" -eq 0 ]]; then
+            echo "${serviceName}: GitHub reachable (HTTP ''${code}; DNS → TCP → TLS verified) after $((SECONDS - start))s"
+            exit 0
+          fi
+          if (( SECONDS >= deadline )); then
+            echo "${serviceName}: GitHub unreachable after ''${BUDGET}s (last curl exit $rc) — not starting; the timer retries" >&2
+            exit 1
+          fi
+          if (( SECONDS - last_log >= 60 )); then
+            last_log=$SECONDS
+            echo "${serviceName}: GitHub not reachable yet (curl exit $rc), $((deadline - SECONDS))s of budget left"
+          fi
+          sleep "$INTERVAL"
+        done
+      '';
+    };
   # Listing endpoint: GET /user/repos?visibility=all&affiliation=owner.
   # The previous endpoint (GET /users/$USER/repos?type=all) only ever returned
   # PUBLIC repos — private repos were never auto-mirrored (only the two in the
@@ -45,7 +199,7 @@ in
       pkgs.gnugrep
       pkgs.gawk
     ];
-    text = ''
+    text = ghFetchPrelude + ''
       REPOS_FILE=$(mktemp)
       ORGS_FILE=$(mktemp)
       trap 'rm -f "$REPOS_FILE" "$ORGS_FILE"' EXIT
@@ -89,8 +243,7 @@ in
 
       page=1
       while true; do
-        response=$(curl -s --compressed -H "Authorization: token $GITHUB_TOKEN" \
-          "https://api.github.com/user/repos?visibility=all&affiliation=owner&per_page=100&page=$page")
+        response=$(gh_fetch "https://api.github.com/user/repos?visibility=all&affiliation=owner&per_page=100&page=$page")
         gh_list_guard "$response" "GitHub repo listing (page $page)"
         echo "$response" | jq -r --arg owner "$FORGEJO_OWNER" \
           '.[] | "\($owner)|\(.name)|\(.clone_url)|\(.private)|\(.description // "")"' >> "$REPOS_FILE"
@@ -103,8 +256,7 @@ in
       # namespace; private org repos appear when the token has access.
       page=1
       while true; do
-        response=$(curl -s --compressed -H "Authorization: token $GITHUB_TOKEN" \
-          "https://api.github.com/user/orgs?per_page=100&page=$page")
+        response=$(gh_fetch "https://api.github.com/user/orgs?per_page=100&page=$page")
         gh_list_guard "$response" "GitHub org listing (page $page)"
         echo "$response" | jq -r '.[].login' >> "$ORGS_FILE"
         [[ $(echo "$response" | jq 'length') -lt 100 ]] && break
@@ -117,8 +269,7 @@ in
         echo "Fetching repositories for GitHub org: $org"
         page=1
         while true; do
-          response=$(curl -s --compressed -H "Authorization: token $GITHUB_TOKEN" \
-            "https://api.github.com/orgs/$org/repos?type=all&per_page=100&page=$page")
+          response=$(gh_fetch "https://api.github.com/orgs/$org/repos?type=all&per_page=100&page=$page")
           gh_list_guard "$response" "GitHub org repo listing: $org (page $page)"
           echo "$response" | jq -r --arg owner "$org" \
             '.[] | "\($owner)|\(.name)|\(.clone_url)|\(.private)|\(.description // "")"' >> "$REPOS_FILE"
@@ -275,7 +426,7 @@ in
       pkgs.gnugrep
       pkgs.gawk
     ];
-    text = ''
+    text = ghFetchPrelude + ''
       FORGEJO_URL="${forgejoUrl}"
       FORGEJO_OWNER="${primaryUser}"
       FORGEJO_TOKEN="''${FORGEJO_TOKEN:-}"
@@ -330,8 +481,7 @@ in
       # (the mirror script's listing sources; org-inclusive since 2026-10-02).
       page=1
       while true; do
-        response=$(curl -s --compressed -H "Authorization: token $GITHUB_TOKEN" \
-          "https://api.github.com/user/repos?visibility=all&affiliation=owner&per_page=100&page=$page")
+        response=$(gh_fetch "https://api.github.com/user/repos?visibility=all&affiliation=owner&per_page=100&page=$page")
         n=$(echo "$response" | jq -r 'if type == "array" then length else -1 end') || n=""
         [[ -z "$n" || "$n" == "-1" ]] && { echo "Error: GitHub listing failed: $(echo "$response" | jq -r '.message // "unknown"')"; exit 1; }
         echo "$response" | jq -r '.[] | "\(.owner.login)/\(.name)"' | tr '[:upper:]' '[:lower:]' >> "$CANONICAL"
@@ -341,8 +491,7 @@ in
 
       page=1
       while true; do
-        response=$(curl -s --compressed -H "Authorization: token $GITHUB_TOKEN" \
-          "https://api.github.com/user/orgs?per_page=100&page=$page")
+        response=$(gh_fetch "https://api.github.com/user/orgs?per_page=100&page=$page")
         n=$(echo "$response" | jq -r 'if type == "array" then length else -1 end') || n=""
         [[ -z "$n" || "$n" == "-1" ]] && { echo "Error: GitHub org listing failed: $(echo "$response" | jq -r '.message // "unknown"')"; exit 1; }
         echo "$response" | jq -r '.[].login' | tr '[:upper:]' '[:lower:]' >> "$ORGS"
@@ -355,8 +504,7 @@ in
         [[ -z "$org" ]] && continue
         page=1
         while true; do
-          response=$(curl -s --compressed -H "Authorization: token $GITHUB_TOKEN" \
-            "https://api.github.com/orgs/$org/repos?type=all&per_page=100&page=$page")
+          response=$(gh_fetch "https://api.github.com/orgs/$org/repos?type=all&per_page=100&page=$page")
           n=$(echo "$response" | jq -r 'if type == "array" then length else -1 end') || n=""
           [[ -z "$n" || "$n" == "-1" ]] && { echo "Error: GitHub org repo listing failed ($org): $(echo "$response" | jq -r '.message // "unknown"')"; exit 1; }
           echo "$response" | jq -r --arg org "$org" '.[] | "\($org)/\(.name)"' | tr '[:upper:]' '[:lower:]' >> "$CANONICAL"
@@ -705,7 +853,7 @@ in
       pkgs.jq
       pkgs.coreutils
     ];
-    text = ''
+    text = ghFetchPrelude + ''
       FORGEJO_URL="${forgejoUrl}"
       FORGEJO_TOKEN="''${FORGEJO_TOKEN:-}"
       GITHUB_TOKEN="''${GITHUB_TOKEN:-}"
@@ -862,8 +1010,7 @@ in
       # carries avatar_url, no per-org GitHub GET needed.
       page=1
       while true; do
-        response=$(curl -s --compressed -H "Authorization: token $GITHUB_TOKEN" \
-          "https://api.github.com/user/orgs?per_page=100&page=$page")
+        response=$(gh_fetch "https://api.github.com/user/orgs?per_page=100&page=$page")
         gh_list_guard "$response" "GitHub org listing (page $page)"
         echo "$response" | jq -r '.[] | "\(.login)|\(.avatar_url // "")"' >> "$ORGS_FILE"
         [[ $(echo "$response" | jq 'length') -lt 100 ]] && break
@@ -879,8 +1026,7 @@ in
       if [[ "$SYNC_USER" == "false" || "$SYNC_USER" == "0" || "$SYNC_USER" == "no" ]]; then
         echo "User avatar sync skipped (FORGEJO_AVATAR_SYNC_USER=$SYNC_USER) — OIDC (Pocket ID) owns it"
       else
-        response=$(curl -s --compressed -H "Authorization: token $GITHUB_TOKEN" \
-          "https://api.github.com/user")
+        response=$(gh_fetch "https://api.github.com/user") || response=""
         USER_URL=$(echo "$response" | jq -r '.avatar_url // empty' || true)
         if [[ -z "$USER_URL" ]]; then
           echo "  warn: GitHub /user listing failed: $(echo "$response" | jq -r '.message // "unknown"' 2>/dev/null | head -1) — orgs already synced; retried next run"
@@ -904,8 +1050,9 @@ in
       pkgs.curl
       pkgs.jq
       pkgs.gh
+      pkgs.coreutils
     ];
-    text = ''
+    text = ghFetchPrelude + ''
       STARRED_FILE=$(mktemp)
       trap 'rm -f "$STARRED_FILE"' EXIT
 
@@ -940,8 +1087,7 @@ in
 
       page=1
       while true; do
-        response=$(curl -s --compressed -H "Authorization: token $GITHUB_TOKEN" \
-          "https://api.github.com/users/$GITHUB_USER/starred?per_page=100&page=$page")
+        response=$(gh_fetch "https://api.github.com/users/$GITHUB_USER/starred?per_page=100&page=$page")
         echo "$response" | jq -r '.[] | "\(.full_name)|\(.clone_url)|\(.description // "")"' >> "$STARRED_FILE"
         [[ $(echo "$response" | jq 'length') -lt 100 ]] && break
         page=$((page + 1))
@@ -1026,8 +1172,9 @@ in
     runtimeInputs = [
       pkgs.curl
       pkgs.jq
+      pkgs.coreutils
     ];
-    text = ''
+    text = netRetryPrelude + ''
       FORGEJO_URL="${forgejoUrl}"
       FORGEJO_OWNER="${primaryUser}"
       FORGEJO_TOKEN="''${FORGEJO_TOKEN:-}"
@@ -1049,8 +1196,18 @@ in
 
       fj_get() { curl -sf --compressed -H "Authorization: token $FORGEJO_TOKEN" "$@"; }
       fj_code() { curl -s -o /dev/null -w "%{http_code}" -H "Authorization: token $FORGEJO_TOKEN" "$@"; }
-      gh_get() { curl -sf --compressed -H "Authorization: token $GITHUB_TOKEN" "$@"; }
-      gh_code() { curl -s -o /dev/null -w "%{http_code}" -H "Authorization: token $GITHUB_TOKEN" "$@"; }
+      # GitHub GETs ride net_retry (netRetryPrelude): a transport failure is
+      # final only after its backoff, -f's HTTP error (exit 22) at once.
+      gh_get() {
+        local url="$1"
+        net_retry "GitHub API GET $url" curl -sfS --compressed --connect-timeout 15 --max-time 120 \
+          -H "Authorization: token $GITHUB_TOKEN" "$url"
+      }
+      gh_code() {
+        local url="$1"
+        net_retry "GitHub API GET $url" curl -sS -o /dev/null -w "%{http_code}" --connect-timeout 15 --max-time 120 \
+          -H "Authorization: token $GITHUB_TOKEN" "$url"
+      }
 
       # Attaches the GitHub push mirror for one repo name owned by the
       # primary user. Prints the outcome; returns 1 when the POST failed.
@@ -1120,13 +1277,22 @@ in
             FAILED=1
             break
           }
+          unreachable=0
           while IFS= read -r name; do
             [[ -n "$name" ]] || continue
             pms=$(fj_get "$FORGEJO_URL/api/v1/repos/$FORGEJO_OWNER/$name/push_mirrors" | jq 'length') || pms=0
             if [[ "$pms" != "0" ]]; then
               continue
             fi
-            if [[ "$(gh_code "$GITHUB_API/repos/$GITHUB_USER/$name")" != "200" ]]; then
+            # An unreachable GitHub is NOT "no twin": a blip here would
+            # silently skip the attach for this run. Fail the run instead.
+            if ! code=$(gh_code "$GITHUB_API/repos/$GITHUB_USER/$name"); then
+              echo "✗ discovery: GitHub unreachable — stopping here, nothing attached for the rest of this run" >&2
+              FAILED=1
+              unreachable=1
+              break
+            fi
+            if [[ "$code" != "200" ]]; then
               echo "· $name: native, no GitHub twin — forgejo-only, nothing to forward"
               continue
             fi
@@ -1157,6 +1323,9 @@ in
                   and .archived == false
                   and .owner.login == $owner)
               | .name' <<< "$listing")
+          if [[ "$unreachable" == 1 ]]; then
+            break
+          fi
           if [[ "$(jq '.data | length' <<< "$listing")" -lt 50 ]]; then
             break
           fi
@@ -1201,7 +1370,7 @@ in
       pkgs.coreutils
       pkgs.gawk
     ];
-    text = ''
+    text = netRetryPrelude + ''
       FORGEJO_URL="${forgejoUrl}"
       FORGEJO_OWNER="${primaryUser}"
       FORGEJO_TOKEN="''${FORGEJO_TOKEN:-}"
@@ -1280,7 +1449,10 @@ in
           FAILED=1
           continue
         fi
-        if ! gh_refs=$(timeout 90 git ls-remote --heads "$gh_repo"); then
+        # Transport failures (name not resolved, TLS, timeout) are retried by
+        # net_retry first; what surfaces here is final (backoff spent, or
+        # git said why: auth refused, repository gone).
+        if ! gh_refs=$(net_retry "GitHub ref listing $rel" timeout 90 git ls-remote --heads "$gh_repo"); then
           echo "✗ $full: GitHub ref listing failed ($rel)" >&2
           FAILED=1
           continue
@@ -1306,7 +1478,7 @@ in
         cache="$CACHE_DIR/''${full//\//__}.git"
         [[ -d "$cache" ]] || git init --bare -q "$cache"
         if ! git -C "$cache" fetch -q --prune "$FORGEJO_URL/$full.git" '+refs/heads/*:refs/remotes/fj/*' \
-          || ! git -C "$cache" fetch -q --prune "$gh_repo" '+refs/heads/*:refs/remotes/gh/*'; then
+          || ! net_retry "GitHub fetch $rel" git -C "$cache" fetch -q --prune "$gh_repo" '+refs/heads/*:refs/remotes/gh/*'; then
           echo "✗ $full: fetch into the sync cache failed — repo skipped, nothing written" >&2
           FAILED=1
           continue

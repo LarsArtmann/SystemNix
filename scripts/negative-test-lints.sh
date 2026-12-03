@@ -1458,5 +1458,22 @@ run_case niximportlint comment-control nix-import-lint pass - \
 run_case niximportlint config-comment-control nix-import-lint pass - \
   'append:.nix-import-lint.json:// niximportlint control'
 
+# ── gatetimeout: startup gate × TimeoutStartSec floor (gate-timeout-audit.nix) ──
+# The audit existed since 2026-08-31 without one harness leg. A consumer
+# whose TimeoutStartSec sits below its gate class's floor is killed by
+# systemd MID-GATE on a slow boot. Leg 1: the WAN gate (900s budget, 18min
+# floor) on forgejo-back-pull with a 5min ceiling; leg 2: the DNS gate class
+# (4min floor) on discordsync with a 2min ceiling — the original 2026-08-31
+# class; leg 3 is the comment-only control. Both seds are range-anchored on
+# the unit's opening line so they cannot hit a neighbour's identical line.
+eval_case gatetimeout wan-floor fail \
+  'forgejo-back-pull has a startup gate \(-wait-wan\) but its TimeoutStartSec is .5min. — must be ≥ 18min' \
+  'sed:modules/nixos/services/forgejo.nix:/services\.forgejo-back-pull = {/,/^          };/s|^                TimeoutStartSec = "30min";$|                TimeoutStartSec = "5min";|'
+eval_case gatetimeout dns-floor fail \
+  'discordsync has a startup gate \(-wait-dns\) but its TimeoutStartSec is .2min. — must be ≥ 4min' \
+  'sed:modules/nixos/services/discordsync.nix:/systemd\.services\.discordsync = {/,/^        };/s|^              TimeoutStartSec = "6min";$|              TimeoutStartSec = "2min";|'
+eval_case gatetimeout comment-control pass - \
+  'append:modules/nixos/services/forgejo.nix:# gatetimeout control'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]

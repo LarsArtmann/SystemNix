@@ -196,6 +196,7 @@ _: {
         mirrorStarredScript
         pushMirrorScript
         backPullScript
+        wanGateScript
         lockCleanScript
         releaseShadowScript
         branchProtectScript
@@ -249,6 +250,37 @@ _: {
         serviceName = "forgejo";
         hostname = "auth.${config.networking.domain}";
       };
+
+      # GitHub reachability gate (2026-12-02) for the two timer units that
+      # talk to GitHub. A DNS gate is not enough: on the 14:41 boot dnsblockd
+      # answered at 14:46:29 while every upstream query still failed (DoT
+      # forwarder dials timing out), so forgejo-github-sync started 13s
+      # later and died on curl exit 35 — every later phase skipped and a page
+      # sent. Same contract as lib/default.nix's mkDnsGate (after/wants =
+      # network-online + dnsblockd, a root ExecStartPre named
+      # "<service>-wait-<class>"); gate-timeout-audit.nix floors every
+      # consumer's TimeoutStartSec at 18min for this class, so the gate's
+      # 900s budget can never be cut off by the unit's own ceiling.
+      # Module-local on purpose — lib/default.nix is imported by every eval:
+      # this moves next to mkDnsGate once a second module needs it.
+      mkWanGate =
+        serviceName:
+        let
+          gate = wanGateScript { inherit serviceName; };
+        in
+        {
+          after = [
+            "network-online.target"
+            "dnsblockd.service"
+          ];
+          wants = [
+            "network-online.target"
+            "dnsblockd.service"
+          ];
+          serviceConfig.ExecStartPre = [ "+${lib.getExe gate}" ];
+        };
+      githubSyncWanGate = mkWanGate "forgejo-github-sync";
+      backPullWanGate = mkWanGate "forgejo-back-pull";
 
       # Notifications (issues, PRs, mirrors) ride the central Postfix
       # null-client relay. Without the relay, the mailer block stays empty →
@@ -690,9 +722,9 @@ _: {
             after = [
               "forgejo.service"
               "forgejo-generate-token.service"
-              "network-online.target"
-            ];
-            wants = [ "network-online.target" ];
+            ]
+            ++ githubSyncWanGate.after;
+            inherit (githubSyncWanGate) wants;
             requires = [ "forgejo.service" ];
             inherit onFailure;
             unitConfig.RequiresMountsFor = lib.optionals dedicated [ stateDir ];
@@ -742,6 +774,9 @@ _: {
                 # the next 6h timer run.
                 TimeoutStartSec = "2h";
               }
+              # GitHub reachability gate: the unit starts only once GitHub
+              # answers DNS → TCP → TLS (root ExecStartPre, 900s budget).
+              { ExecStartPre = githubSyncWanGate.serviceConfig.ExecStartPre; }
               # Phase 5, gated: with canonicalRepos = [] (default) and
               # autoPushMirrors off the phase is absent; otherwise it runs
               # forgejo-push-mirror after the avatar sync, which refuses any
@@ -801,9 +836,9 @@ _: {
             after = [
               "forgejo.service"
               "forgejo-generate-token.service"
-              "network-online.target"
-            ];
-            wants = [ "network-online.target" ];
+            ]
+            ++ backPullWanGate.after;
+            inherit (backPullWanGate) wants;
             requires = [ "forgejo.service" ];
             inherit onFailure;
             unitConfig.RequiresMountsFor = lib.optionals dedicated [ stateDir ];
@@ -825,10 +860,15 @@ _: {
                   config.sops.templates."forgejo-sync.env".path
                   "-${stateDir}/.admin-token.env"
                 ];
-                # Ref listings for ~40 repos plus a fetch of every drifted
+                # 18min of this ceiling is the WAN gate's floor (900s
+                # budget + margin, gate-timeout-audit.nix); the rest covers
+                # ref listings for ~40 repos plus a fetch of every drifted
                 # one; in-sync repos cost two ls-remote calls each.
                 TimeoutStartSec = "30min";
               }
+              # GitHub reachability gate: the unit starts only once GitHub
+              # answers DNS → TCP → TLS (root ExecStartPre, 900s budget).
+              { ExecStartPre = backPullWanGate.serviceConfig.ExecStartPre; }
               (serviceOneshotDefaults { })
               (harden {
                 ProtectHome = false;

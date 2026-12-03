@@ -513,91 +513,106 @@ pap_section16() {
   echo ""
   echo "16. PapDashboard tile icons resolve in the pinned pack (coverage + existence)"
   PAP_EVAL_ERR=$(mktemp)
-  PAP_ENV=""
-  # ONE eval for BOTH surfaces (the environment OPTION attrset and the
+  # ONE lazy eval returns EVERY surface this gate reads: is the module
+  # enabled, the unit's environment (the environment OPTION attrset and the
   # serviceConfig.Environment K=V list where the upstream module's
-  # port/dbPath/iconsDir options land since the 2026-11-08 F3 delegation).
-  # Two evals let the second one fail under tree churn (rc=102) and get
-  # swallowed as `[]`, which rendered a healthy icon pack as "not wired"
-  # and blocked the 2026-12-02 deploy.
-  PAP_ENV=$(
-    nix eval --json .#nixosConfigurations.evo-x2.config.systemd.services.papdashboard \
-      --apply 's: { environment = s.environment or {}; listenv = s.serviceConfig.Environment or []; }' 2>"$PAP_EVAL_ERR" |
-      jq -e '
-        .environment as $env
-        | .listenv as $listenv
-        | $env * ($listenv | map(if test("=") then capture("^(?<k>[^=]+)=(?<v>.*)") | {(.k): .v} else empty end) | add // {})
-      ' || true
-  )
-  if [ -n "$PAP_ENV" ]; then
-    PAP_ICONS_DIR_VAL=$(printf '%s' "$PAP_ENV" | jq -r '."PAP_ICONS_DIR" // empty')
-    if [ -z "$PAP_ICONS_DIR_VAL" ]; then
-      fail "papdashboard unit has NO PAP_ICONS_DIR — the icon pack is not wired into the to-be-deployed config (stale module? partial revert?)"
-    elif [ ! -d "$PAP_ICONS_DIR_VAL" ]; then
-      # Derived-but-never-realized class, FOURTH occurrence (2026-10-23,
-      # 2026-10-27, 2026-11-05, 2026-11-12): eval derives the subset path but
-      # no build has realized it (new tiles => new subset drv; the running
-      # generation only anchors the OLD path). Realize it here instead of
-      # blocking — it is a cheap runCommand (~40 file copies, seconds) — and
-      # fail loudly only if the realize itself breaks (hash mismatch, broken
-      # iconPackSrc). 2026-11-12 root cause of the realize failing on a
-      # HEALTHY build: `nix build <bare out-path>` only works when the drv is
-      # already registered in the store DB ("don't know how to build these
-      # paths" otherwise); building the flake attrpath evaluates the drv and
-      # realizes it in one step, regardless of registration state.
-      if nix build --no-link .#nixosConfigurations.evo-x2.config.services.papdashboard.iconsDir >/dev/null 2>&1 && [ -d "$PAP_ICONS_DIR_VAL" ]; then
-        warn "PAP_ICONS_DIR was derived but never realized — built the subset on the fly via the flake attr ($PAP_ICONS_DIR_VAL); recurring class, see 2026-11-05 + 2026-11-12 status"
-      else
-        fail "PAP_ICONS_DIR $PAP_ICONS_DIR_VAL does not exist as a directory (realize via .#nixosConfigurations.evo-x2.config.services.papdashboard.iconsDir failed — run that nix build by hand for the real error)"
-      fi
-    else
-      PAP_ICON_NAMES=$(
-        {
-          nix eval --json .#nixosConfigurations.evo-x2.config.services.papdashboard.dashboard.groups --apply 'gs: builtins.concatMap (g: map (t: t.icon or null) g.tiles) gs' 2>/dev/null || true
-          nix eval --json .#nixosConfigurations.evo-x2.config.services.papdashboard.extraTiles --apply 'ts: map (t: t.icon or null) ts' 2>/dev/null || true
-        } | jq -r '.[]'
-      )
-      # Coverage arm (2026-10-18): every tile yields exactly one stream entry
-      # (its icon or null) — so the line count IS the tile count, and
-      # pack+URL == tiles is the deploy-time mirror of the runtime icons_ok.
-      pap_tiles_total=$(printf '%s\n' "$PAP_ICON_NAMES" | grep -c '.') || true
-      pap_pack_total=0
-      pap_url_total=0
-      pap_missing=0
-      while IFS= read -r pap_icon; do
-        { [ -z "$pap_icon" ] || [ "$pap_icon" = "null" ]; } && continue
-        case "$pap_icon" in
-        http://* | https://*)
-          pap_url_total=$((pap_url_total + 1))
-          continue
-          ;;
-        esac
-        pap_pack_total=$((pap_pack_total + 1))
-        if [ ! -f "$PAP_ICONS_DIR_VAL/$pap_icon" ]; then
-          fail "tile icon '$pap_icon' not in the pack subset $PAP_ICONS_DIR_VAL (build gate should have caught this — investigate the pin)"
-          pap_missing=$((pap_missing + 1))
-        fi
-      done <<EOF
-$PAP_ICON_NAMES
-EOF
-      pap_with_icon=$((pap_pack_total + pap_url_total))
-      if [ "$pap_tiles_total" -eq 0 ]; then
-        fail "rendered config carries ZERO tiles/icons — the tile-logo capability is dropped from the to-be-deployed config (the 2026-10-17 regression class this gate exists for)"
-      elif [ "$pap_with_icon" -ne "$pap_tiles_total" ]; then
-        fail "tile-icon coverage $pap_with_icon/$pap_tiles_total (pack $pap_pack_total + URL $pap_url_total) — $((pap_tiles_total - pap_with_icon)) tile(s) fall back to monograms; the capability is partially dropped (2026-10-17 class)"
-      elif [ "$pap_pack_total" -eq 0 ] && [ "$pap_url_total" -eq 0 ]; then
-        fail "rendered config carries ZERO tile icons — the tile-logo capability is dropped from the to-be-deployed config (the 2026-10-17 regression class this gate exists for)"
-      elif [ "$pap_missing" -eq 0 ]; then
-        pass "all $pap_tiles_total tiles carry icons ($pap_pack_total pack + $pap_url_total URL); all $pap_pack_total pack icons exist in $PAP_ICONS_DIR_VAL"
-      fi
-    fi
-  elif grep -q "does not provide attribute" "$PAP_EVAL_ERR" && grep -q "papdashboard" "$PAP_EVAL_ERR"; then
-    warn "papdashboard not rendered (module disabled) — icon inventory skipped"
-  else
-    fail "papdashboard §16 eval failed — NOT the known disabled shape; refusing to blind-skip (raw error follows):"
-    tail -5 "$PAP_EVAL_ERR"
+  # port/dbPath/iconsDir options land since the 2026-11-08 F3 delegation),
+  # and the icon of every tile. Its failure is never interpreted: a probe
+  # that failed is a FAILED gate with its raw error. Both earlier shapes
+  # swallowed one (2026-12-02): a second eval died `|| echo '[]'` and a
+  # healthy icon pack read as "not wired"; a probe whose error text merely
+  # contained "does not provide attribute" read as "module disabled" and
+  # skipped — a false green. "Disabled" is now a VALUE this eval returns.
+  # Only these attr paths are forced (the config attrset stays lazy). The
+  # eval keeps the flake reference `.#` (tracked-files view of this tree): a
+  # relative `path:.` in builtins.getFlake is refused by this nix even under
+  # --impure ("uses a relative path").
+  local pap_json
+  if ! pap_json=$(
+    nix eval --json .#nixosConfigurations.evo-x2 --apply '
+      n:
+      let
+        config = n.config;
+        svc = config.services.papdashboard;
+        unit = config.systemd.services.papdashboard or null;
+        pairs = builtins.filter (e: builtins.match "[^=]+=.+" e != null) (unit.serviceConfig.Environment or [ ]);
+      in {
+        enable = svc.enable;
+        environment = (unit.environment or { }) // builtins.listToAttrs (
+          map (e: let m = builtins.match "([^=]+)=(.*)" e; in { name = builtins.elemAt m 0; value = builtins.elemAt m 1; }) pairs
+        );
+        icons = builtins.concatMap (g: map (t: t.icon or null) g.tiles) svc.dashboard.groups
+          ++ map (t: t.icon or null) svc.extraTiles;
+      }
+    ' 2>"$PAP_EVAL_ERR"
+  ); then
+    fail "papdashboard §16 eval failed — refusing to blind-skip (raw error follows):"
+    tail -8 "$PAP_EVAL_ERR"
+    rm -f "$PAP_EVAL_ERR"
+    return
+  fi
+  if [ "$(jq -r '.enable' <<<"$pap_json")" != "true" ]; then
+    warn "papdashboard not rendered (services.papdashboard.enable is not true) — icon inventory skipped"
+    rm -f "$PAP_EVAL_ERR"
+    return
   fi
   rm -f "$PAP_EVAL_ERR"
+  PAP_ICONS_DIR_VAL=$(jq -r '.environment.PAP_ICONS_DIR // empty' <<<"$pap_json")
+  if [ -z "$PAP_ICONS_DIR_VAL" ]; then
+    fail "papdashboard unit has NO PAP_ICONS_DIR — the icon pack is not wired into the to-be-deployed config (stale module? partial revert?)"
+  elif [ ! -d "$PAP_ICONS_DIR_VAL" ]; then
+    # Derived-but-never-realized class, FOURTH occurrence (2026-10-23,
+    # 2026-10-27, 2026-11-05, 2026-11-12): eval derives the subset path but
+    # no build has realized it (new tiles => new subset drv; the running
+    # generation only anchors the OLD path). Realize it here instead of
+    # blocking — it is a cheap runCommand (~40 file copies, seconds) — and
+    # fail loudly only if the realize itself breaks (hash mismatch, broken
+    # iconPackSrc). 2026-11-12 root cause of the realize failing on a
+    # HEALTHY build: `nix build <bare out-path>` only works when the drv is
+    # already registered in the store DB ("don't know how to build these
+    # paths" otherwise); building the flake attrpath evaluates the drv and
+    # realizes it in one step, regardless of registration state.
+    if nix build --no-link .#nixosConfigurations.evo-x2.config.services.papdashboard.iconsDir >/dev/null 2>&1 && [ -d "$PAP_ICONS_DIR_VAL" ]; then
+      warn "PAP_ICONS_DIR was derived but never realized — built the subset on the fly via the flake attr ($PAP_ICONS_DIR_VAL); recurring class, see 2026-11-05 + 2026-11-12 status"
+    else
+      fail "PAP_ICONS_DIR $PAP_ICONS_DIR_VAL does not exist as a directory (realize via .#nixosConfigurations.evo-x2.config.services.papdashboard.iconsDir failed — run that nix build by hand for the real error)"
+    fi
+  else
+    # One stream entry per tile (its icon or null) — the line count IS the
+    # tile count, and pack+URL == tiles is the deploy-time mirror of the
+    # runtime icons_ok.
+    PAP_ICON_NAMES=$(jq -r '.icons[]' <<<"$pap_json")
+    pap_tiles_total=$(printf '%s\n' "$PAP_ICON_NAMES" | grep -c '.') || true
+    pap_pack_total=0
+    pap_url_total=0
+    pap_missing=0
+    while IFS= read -r pap_icon; do
+      { [ -z "$pap_icon" ] || [ "$pap_icon" = "null" ]; } && continue
+      case "$pap_icon" in
+      http://* | https://*)
+        pap_url_total=$((pap_url_total + 1))
+        continue
+        ;;
+      esac
+      pap_pack_total=$((pap_pack_total + 1))
+      if [ ! -f "$PAP_ICONS_DIR_VAL/$pap_icon" ]; then
+        fail "tile icon '$pap_icon' not in the pack subset $PAP_ICONS_DIR_VAL (build gate should have caught this — investigate the pin)"
+        pap_missing=$((pap_missing + 1))
+      fi
+    done <<EOF
+$PAP_ICON_NAMES
+EOF
+    pap_with_icon=$((pap_pack_total + pap_url_total))
+    if [ "$pap_tiles_total" -eq 0 ]; then
+      fail "rendered config carries ZERO tiles/icons — the tile-logo capability is dropped from the to-be-deployed config (the 2026-10-17 regression class this gate exists for)"
+    elif [ "$pap_with_icon" -ne "$pap_tiles_total" ]; then
+      fail "tile-icon coverage $pap_with_icon/$pap_tiles_total (pack $pap_pack_total + URL $pap_url_total) — $((pap_tiles_total - pap_with_icon)) tile(s) fall back to monograms; the capability is partially dropped (2026-10-17 class)"
+    elif [ "$pap_pack_total" -eq 0 ] && [ "$pap_url_total" -eq 0 ]; then
+      fail "rendered config carries ZERO tile icons — the tile-logo capability is dropped from the to-be-deployed config (the 2026-10-17 regression class this gate exists for)"
+    elif [ "$pap_missing" -eq 0 ]; then
+      pass "all $pap_tiles_total tiles carry icons ($pap_pack_total pack + $pap_url_total URL); all $pap_pack_total pack icons exist in $PAP_ICONS_DIR_VAL"
+    fi
+  fi
 }
 
 # §18 body shared by the --section-18-only cheap loop and the full battery
@@ -664,19 +679,18 @@ fi
 # values, the rendered unit Environment (PAP_FED_*), and the
 # LoadCredential→sops-secret pair — the "merge carried the values, dropped
 # the feature" class §16 exists for, applied to federation. Same
-# anti-blind-skip discipline: only the exact module-disabled shape may
-# SKIP; any other eval failure fails LOUD.
+# anti-blind-skip discipline: no eval failure is ever read as a SKIP.
 pap_section22() {
   echo ""
   echo "22. PapDashboard federation wiring (primary posture, key delivery, peer shape)"
   local fed_json env_json lc_json sops_declared
   if ! fed_json=$(nix eval --json .#nixosConfigurations.evo-x2.config.services.papdashboard.federation \
     --apply 'f: { enable = f.enable; role = f.role; peerUrl = f.peerUrl; nodeId = f.nodeId; keyFile = f.keyFile; }' 2>"/tmp/pap-fed-eval.err"); then
-    if grep -q "does not provide attribute" "/tmp/pap-fed-eval.err" && grep -q "papdashboard" "/tmp/pap-fed-eval.err"; then
-      warn "papdashboard not rendered (module disabled) — federation wiring check skipped"
-      return
-    fi
-    fail "papdashboard federation eval failed — NOT the known disabled shape; refusing to blind-skip (raw error follows):"
+    # No "module disabled" skip: services.papdashboard.federation is a
+    # DECLARED option that evaluates while the module is off, so a failed
+    # probe is exactly that (the text-matched skip §16 used to carry turned a
+    # broken probe into a false green, 2026-12-02).
+    fail "papdashboard federation eval failed — refusing to blind-skip (raw error follows):"
     sed 's/^/    /' "/tmp/pap-fed-eval.err"
     return
   fi
