@@ -38,8 +38,6 @@ let
       p5 = lib.strings.substring 20 12 h;
     in
     "${p1}-${p2}-${p3}-${p4}-${p5}";
-
-  syncEncryptionSecret = builtins.hashString "sha256" "taskchampion-sync-encryption-systemnix";
 in
 {
   programs.taskwarrior = {
@@ -93,11 +91,15 @@ in
           url = "https://tasks.home.lan";
           client_id = deriveUuid machineSeed;
         };
-        encryption_secret = syncEncryptionSecret;
       };
     };
 
-    extraConfig = ''
+    # The sync encryption secret is per-host private material (sops on
+    # NixOS) and is never written into the generated taskrc, which lives in
+    # the world-readable store. NixOS renders it as an included fragment.
+    extraConfig = lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+      include /run/secrets/taskwarrior-sync-config
+    '' + ''
       # Catppuccin Mocha color theme (xterm-256 palette)
       color.title=on color0
       color.header=on color0
