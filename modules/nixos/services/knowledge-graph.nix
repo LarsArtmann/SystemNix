@@ -54,6 +54,17 @@
         # the Caddy vHost (Layer 2 protected, STATIC root — no port, no
         # daemon), the Gatus checks and the dashboard tile. No backup (a
         # store path), no OTel (no process), no OIDC (Layer 2 owns auth).
+        # Platform catalog row (the registry mirror that outlives
+        # dns-local.nix): informational, no port — nothing listens.
+        services.catalog = lib.optionalAttrs (options ? services.catalog) {
+          knowledge-graph = {
+            subdomain = "knowledge";
+            port = null;
+            description = "knowledge-graph — static web view of the JSON-LD knowledge graph (Layer 2 protected file_server, no daemon)";
+            healthPath = "/";
+          };
+        };
+
         services.integration = lib.optionalAttrs (options ? services.integration) {
           knowledge-graph = {
             subdomain = "knowledge";
@@ -61,9 +72,9 @@
             vHost.root = toString cfg.package;
             # No port: static file_server, so the check is an ABSOLUTE URL
             # exercising the real path (dnsblockd TLS + caddy + LAN bypass
-            # + the store root). The graph payload is served as a hashed
-            # Framework data file; pin its presence so an empty-artifact
-            # build (dotgen failed open) cannot read healthy.
+            # + the store root). The title is pinned by the build (the
+            # index page rendered); an empty graph cannot get here because
+            # dotgen refuses to produce one.
             checks = [
               {
                 name = "Knowledge Graph";
