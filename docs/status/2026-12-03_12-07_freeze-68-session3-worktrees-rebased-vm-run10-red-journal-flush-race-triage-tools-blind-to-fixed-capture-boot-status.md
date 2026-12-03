@@ -1,5 +1,7 @@
 # 2026-12-03 12:07 — Freeze #68, third session: worktrees rebased onto HEAD, VM run 10 red on a real capture-artifact defect (journal flush race), triage tools found blind to the fixed capture boot; NOTHING ported, deployed or rebooted
 
+**ANNOTATION 2026-12-03:** the "journal flush race" inference below is superseded for freeze #68: the capture boot went to emergency mode (local-fs.target failed) and kdump-save never ran. See docs/services/kdump-capture-path.md.
+
 **Scope line.** This report covers ONE continued session run: the work between 2026-12-03 10:44 and 12:08 CET, after the owner's third instruction (the generic "READ … Keep going until everything works"). Diagnosis and the two earlier reports stay with `2026-12-02_16-53_…` and `2026-12-03_07-19_…`. Every number below comes from a command that ran in this session; commands and artifacts are named. **Nothing in the shared tree was edited by this session except this report file.** All code sits UNCOMMITTED in two detached worktrees under `~/.cache/systemnix-forensics/2026-12-02_14-28_freeze/` (`wt` and `wt-triage`), both moved this session from base `44e70810c` to `1a5c8e2a3`. Repo HEAD at report time: `b9df0a22c` (`git rev-parse --short HEAD`, 12:07:49; it was `1a5c8e2a3` at 10:44:41; the tree was clean at both reads).
 
 **Verified here (command → result):**

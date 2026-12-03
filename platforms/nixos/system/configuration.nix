@@ -1284,7 +1284,13 @@ in
       taskchampion-config.enable = true;
       display-manager-config.enable = true;
       audio-config.enable = true;
-      smart-audio.enable = true;
+      # Disabled 2026-12-03 (owner decision): focus-following routing flipped
+      # the HDMI profile on every focus change while gaming on the TV, tearing
+      # down the sink each time (node churn 57->74->97) and dropping audio.
+      # Audio is now pinned to the DP-2 sink (hdmi-stereo-extra2, LG TV) via
+      # WirePlumber's persisted default; re-enable only if focus-following
+      # routing is wanted again.
+      smart-audio.enable = false;
       focus-new-windows.enable = true;
       shutdown-overlay.enable = true;
       offline-banner.enable = true;
