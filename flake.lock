@@ -10,11 +10,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796311016,
-        "narHash": "sha256-KCdt7IB6n1FCpUiZF7zT487TZBSTneanu4n86Hq9zVw=",
+        "lastModified": 1796322200,
+        "narHash": "sha256-16fpH9gE58bXd2wSBDqQQFg88ZWwLaYqYcI4R3WSqZY=",
         "ref": "refs/heads/master",
-        "rev": "f0ca54129b194ab431468e0bd4530295ec6f8c6d",
-        "revCount": 345,
+        "rev": "4b4de60d61717fa23c222d8e05492fbd27318767",
+        "revCount": 346,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/ai-meter"
       },
@@ -217,11 +217,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796308921,
-        "narHash": "sha256-Glj+0P4QopnUQ4BpfLR5SW/UX5sv5FnG8yAj4zempcI=",
+        "lastModified": 1796322167,
+        "narHash": "sha256-KIMIeK3M8e48JVeGPKNr5/c9v9sUUVFnHQZCz1yrPjE=",
         "ref": "refs/heads/master",
-        "rev": "d4f1bedb0244c2a038a1e0961092f84cde66fe45",
-        "revCount": 261,
+        "rev": "389921da7c02b3cdffad27896e831f8055c1c14e",
+        "revCount": 266,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/audiblesync"
       },
@@ -271,11 +271,11 @@
         "wise-go": "wise-go"
       },
       "locked": {
-        "lastModified": 1796318005,
-        "narHash": "sha256-DXuWek1MIhaOow3/jBvkQoxsUhy+5K0OX7gYihQ9EcM=",
+        "lastModified": 1796321967,
+        "narHash": "sha256-D3wkfnColRMl6EHGGwRZ4Uz1vU92nB9Hg+2mrodSK8Q=",
         "ref": "refs/heads/master",
-        "rev": "d33acea1f7de502ac54c94d89c28bfd89b758e32",
-        "revCount": 2776,
+        "rev": "e8a1751a08da7e3ca14679432ac4362397f9902b",
+        "revCount": 2779,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/bank-sync"
       },
@@ -439,11 +439,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796313847,
-        "narHash": "sha256-YDq0gWYg3aOk69O2n9IUBUJQazlMsCNnTsRxwKep8RM=",
+        "lastModified": 1796322380,
+        "narHash": "sha256-G/+t6ow3C9V3ZN55z2yg0Bvshw1zB0lAtijOzQluts8=",
         "ref": "refs/heads/master",
-        "rev": "eb7b2d9a2fdc497d069f4bddf84f5b6a1d7c54d7",
-        "revCount": 2116,
+        "rev": "e40814c066a8d5c1fd39eda5d429e196f6117ed4",
+        "revCount": 2122,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/browser-history"
       },
@@ -1013,11 +1013,11 @@
         "nixpkgs-dprint": "nixpkgs-dprint"
       },
       "locked": {
-        "lastModified": 1796318143,
-        "narHash": "sha256-5/NHI/sSAsmqrVUmsGdD4vBmW2FkITeIz2xEVGbskGw=",
+        "lastModified": 1796325401,
+        "narHash": "sha256-Z6ZQGKXXrQm/FPET2ZJ5JO1cSgHMpketU07xgqX2u5E=",
         "ref": "refs/heads/master",
-        "rev": "34e16388087d5bcef54e9bdb6ba7a64a504109a9",
-        "revCount": 1716,
+        "rev": "dcc85ea1713f18852d5c7a2c1c2c61e9379cac4e",
+        "revCount": 1720,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crm"
       },
@@ -1040,11 +1040,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796315618,
-        "narHash": "sha256-h3A03ezP7agDhk3aeDCVPZ2APyTz68SlSa29sLc7r10=",
+        "lastModified": 1796319964,
+        "narHash": "sha256-gv+Sr+fIrJmmTjhfDzHuNxuVbDsaAQYhqQZQqy/HEmg=",
         "ref": "refs/heads/master",
-        "rev": "3c3e8426e55bf15d6273507feae5e9e7451e5c86",
-        "revCount": 660,
+        "rev": "779d143b2474c0f82562a13a3a7c2b0fc1a82b72",
+        "revCount": 661,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crush-config"
       },
@@ -1117,11 +1117,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796292271,
-        "narHash": "sha256-yLFE6Jac7eQk6F0JNkT14P38IQpz//2vgBGJsKnokco=",
+        "lastModified": 1796325161,
+        "narHash": "sha256-3TYw4H+c7bdThdi0kY6CRs7iwOBjR+8SpUIPIp944f0=",
         "ref": "refs/heads/master",
-        "rev": "b09c2f2f2bb0992c2df48a54a841397b7a187d70",
-        "revCount": 11592,
+        "rev": "4ce873cd50621ebf798551573f15269b7e416b37",
+        "revCount": 11593,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/CV"
       },
@@ -1163,11 +1163,11 @@
     "dank-qml-common": {
       "flake": false,
       "locked": {
-        "lastModified": 1796265944,
-        "narHash": "sha256-0o5UPXYgpc6/eJxk4KyLmEVaKO9x36ClacrPNNG3HSU=",
+        "lastModified": 1796317234,
+        "narHash": "sha256-Leql6NwwbWNy1bXOtsNTiUS1qrtZKDxi9njWsqGejHg=",
         "owner": "duxlabs-dev",
         "repo": "dux-qml-common",
-        "rev": "9f8b07877a5e105ba6939cb529044c2b81721adf",
+        "rev": "f87f159f4ab32bf4ed24a75a77e1d822834094f2",
         "type": "github"
       },
       "original": {
@@ -1188,11 +1188,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796311724,
-        "narHash": "sha256-jKTyYf+X0qw4cdT4cmhiDDEZW4aR2lldz7BmGAYZy6g=",
+        "lastModified": 1796323597,
+        "narHash": "sha256-EuF6xxn9CVRraFUnnKo0bb36wv5erxdED0WkO0r+UGc=",
         "owner": "AvengeMedia",
         "repo": "DankMaterialShell",
-        "rev": "57fdf73b57136ae15a36cb1e9dedb4e41a7d9551",
+        "rev": "b0e43fdab42c77b737cd649811c1f12292bf3af2",
         "type": "github"
       },
       "original": {
@@ -1354,11 +1354,11 @@
         "templ-src": "templ-src"
       },
       "locked": {
-        "lastModified": 1796312521,
-        "narHash": "sha256-Ev5sGnh/l4DLWaV1xTshBdYoApVvDtEddMaLyCzi42Y=",
+        "lastModified": 1796326606,
+        "narHash": "sha256-Cb5IoLr6JbNx0E9R+xUADTen740vIBAJ0rl3gySRgHs=",
         "ref": "refs/heads/master",
-        "rev": "93776d0cfad4dff81a31f031ec07769054f75813",
-        "revCount": 3565,
+        "rev": "814323ef67e4d8102eeee1c1fca93778d428505b",
+        "revCount": 3571,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/dnsblockd"
       },
@@ -4434,11 +4434,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796311464,
-        "narHash": "sha256-2uvl5hfYzHe71FIECqAQgAx35+cH77a/ra/Siw5gOpw=",
+        "lastModified": 1796326517,
+        "narHash": "sha256-kA+8OnHohVhWA7vW7cDxuabqlFChZ8ppHTZkmGK4sOI=",
         "owner": "LarsArtmann",
         "repo": "go-cqrs-lite",
-        "rev": "2040b55f2772236bfb0c59b728a313d4b96e29cd",
+        "rev": "24df183be34ba5f83485f97f9df716336ec669d5",
         "type": "github"
       },
       "original": {
@@ -6023,11 +6023,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796310017,
-        "narHash": "sha256-c8/BeZmaqQ8j/Y7LHV+76S/P3phmZequXzmH3Mh+wqY=",
+        "lastModified": 1796323657,
+        "narHash": "sha256-IoGdD44b95iFalXbD2yElzIAkOx+TWwN/hiuDmYQ5kQ=",
         "owner": "LarsArtmann",
         "repo": "go-health-dashboard",
-        "rev": "7b1dd9af7e47f7bb50492ffe5ca6c2b73541239b",
+        "rev": "242f0b3a803387eae389f862b19518a90df4fd98",
         "type": "github"
       },
       "original": {
@@ -8627,11 +8627,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1796319492,
-        "narHash": "sha256-imi1gPg8RW90yuS+K2fRt8dmyKaJXamMDrUDZLxsRUg=",
+        "lastModified": 1796322741,
+        "narHash": "sha256-Uhz/VRR3B+b19WiHdNWhQCSXIqLIczAl/2680hk4Obo=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "2cc503de3baef60d9c6c95d38826086bb55303bd",
+        "rev": "2294f7974bbc8521b12533719f1c7894b58c2fec",
         "type": "github"
       },
       "original": {
@@ -8795,11 +8795,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796318754,
-        "narHash": "sha256-XapoQbOm7X9noa2FcdXJZOG0sbUtEqPTStqRq2Zyr1c=",
+        "lastModified": 1796325792,
+        "narHash": "sha256-/mh1UHtPvQgJd6lQSrRI12hPYxHKdoSyX/UmosIK0Jc=",
         "ref": "refs/heads/master",
-        "rev": "dcf856e8be9ee4377c103a4c4b67b8f4c137e45c",
-        "revCount": 2256,
+        "rev": "dee905f7990c0b50191d6525975bed586b971330",
+        "revCount": 2268,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/InboxClean"
       },
@@ -8932,11 +8932,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796309555,
-        "narHash": "sha256-V9rX4LLLwWVxUM72ph1m483kEM6KZgn5ReJ+qkG5a18=",
+        "lastModified": 1796319942,
+        "narHash": "sha256-4Yhim1iblmCI8VG/O7tCXCyzBpTIsR5IRj+J+pO0sHA=",
         "ref": "refs/heads/master",
-        "rev": "650303cf8d6c90de20c8a005c82eab50ff80e40f",
-        "revCount": 495,
+        "rev": "34e427cfd8ea0c7cf84319adc35b11db32143dc9",
+        "revCount": 496,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/knowledge-graph"
       },
@@ -9131,11 +9131,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796309531,
-        "narHash": "sha256-N/0zvWF2l+udJYB8TIxnF2JU9XOfTw2S0IQagg1uSSk=",
+        "lastModified": 1796319366,
+        "narHash": "sha256-8mSv7NVdA5XA+28InZDO+zI+butfSDYyB1E+MQ+gT1I=",
         "ref": "refs/heads/master",
-        "rev": "fd533e7081d7d94321f7b7cf46256c7f18f89023",
-        "revCount": 514,
+        "rev": "2f98d566f0fcb975c1ce037b3d785993e3062183",
+        "revCount": 515,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/media-atlas"
       },
@@ -9276,11 +9276,11 @@
         "samber-do-auditlog": "samber-do-auditlog_8"
       },
       "locked": {
-        "lastModified": 1796287426,
-        "narHash": "sha256-4QYJzu3CPi4V57f2wbIDzYHNlMUDRAJ8W8iyva1ULg4=",
+        "lastModified": 1796325260,
+        "narHash": "sha256-Moe/oTQjULX4c2klGR/H823FbPc7e8WDny4OH5Bu+fs=",
         "ref": "refs/heads/master",
-        "rev": "bbbe3e47495c730ca7ece931b4f806d28bf6374e",
-        "revCount": 1237,
+        "rev": "b7a3c05bd1baf2d9481ad88689e4002d37307830",
+        "revCount": 1244,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/mr-sync"
       },
@@ -9441,11 +9441,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796312889,
-        "narHash": "sha256-iNgFLKeyIotCBDDVvPa63AOKCCjXqShWm9h6KhIxm6U=",
+        "lastModified": 1796322242,
+        "narHash": "sha256-08TG9ZPyO7kWPPHEUmcGWC/SB6KRDz5h/3G0EE7CXQA=",
         "owner": "LarsArtmann",
         "repo": "nix-email",
-        "rev": "6a162b14cb957a56b8c1ab1f361076fda292bf54",
+        "rev": "84e1cc6128e3c0e1168d915e1dc3461d6a8404a1",
         "type": "github"
       },
       "original": {
@@ -10052,11 +10052,11 @@
     },
     "nixpkgs_12": {
       "locked": {
-        "lastModified": 1795085501,
-        "narHash": "sha256-S5keGWzaKpuXo9MNoIC2FfTIuTyTnx8P4NhYJMEsTLI=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "0bb8272318b4ca41bf0edc6224df3e3e3046b70d",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
         "type": "github"
       },
       "original": {
@@ -10395,11 +10395,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796316435,
-        "narHash": "sha256-QJfuAL7UfTn5fcqW9poG2EUt24B9uTG25CRgSbsuxWo=",
+        "lastModified": 1796325455,
+        "narHash": "sha256-S2EKCnapBb4xmKPZct8WtcWf1sEttYJcdsIzHdywZmg=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "7ff832f390204044c3cb28b77314de7897b35fcb",
+        "rev": "dbda16d6e3c8afc417e201ceea6a3d8b1b686a52",
         "type": "github"
       },
       "original": {
@@ -10701,11 +10701,11 @@
         "project-discovery-sdk": "project-discovery-sdk_12"
       },
       "locked": {
-        "lastModified": 1796311645,
-        "narHash": "sha256-qF+fUKsd4R7CCDxDOM+ruPqXfCiQwxHaO7svHG15sWA=",
+        "lastModified": 1796322509,
+        "narHash": "sha256-ZVBorOfe/Rj9UrG4o0RJ9S39OpsQ4HsjTSp6edzPoDI=",
         "ref": "refs/heads/master",
-        "rev": "8407a76c0e3e62135f7336704df97468e3291b87",
-        "revCount": 445,
+        "rev": "ff4a1aca573e64332861fa8e5743d53e9aa48a91",
+        "revCount": 447,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/project-discovery-daemon"
       },
@@ -11233,11 +11233,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796315093,
-        "narHash": "sha256-IArmnDzszVZ7wDkFbS+GN9hHBa3i/m8PWOf8Hi2Gd18=",
+        "lastModified": 1796322463,
+        "narHash": "sha256-5MkyI14/l6bQjtWyp+3pEApCugisaRfuqSj5DQ8mqAY=",
         "ref": "refs/heads/master",
-        "rev": "4ffe329d6c537f47074ba073a3cb0873748f4bd9",
-        "revCount": 523,
+        "rev": "e3a3805b7395829141301053fabe9a539cfbddbc",
+        "revCount": 525,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/quotaboard"
       },
@@ -11258,11 +11258,11 @@
         "nixpkgs": "nixpkgs_19"
       },
       "locked": {
-        "lastModified": 1796317093,
-        "narHash": "sha256-CMFgW9JJON2ZuB9Gb4mtKjbxruK8a2Tfc71TTH79bZY=",
+        "lastModified": 1796322510,
+        "narHash": "sha256-rr6HdGUDkXJcuZYgNyY5zYasEmdTy5J+2mg3ixFPwF0=",
         "ref": "refs/heads/master",
-        "rev": "f7e974cb1239c275cb9c5024fbea0353884ccd2c",
-        "revCount": 573,
+        "rev": "42cdd0cf6f312455adb5e0e2d54f4393228310b5",
+        "revCount": 575,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/testing"
       },
@@ -11727,11 +11727,11 @@
     "signoz-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1796319053,
-        "narHash": "sha256-NWAgYNTdEhVXzNbbfNuSMatdIr30uwOC+TT0K61hz5Y=",
+        "lastModified": 1796319909,
+        "narHash": "sha256-tT0tkiQquohqoldDiu7B18b+nt83B0qNQuaoqxuzd6c=",
         "owner": "SigNoz",
         "repo": "signoz",
-        "rev": "9cc5050ba83517691e33d05b35a00367bbd0a09c",
+        "rev": "084a127beea6ef40b47668d77866dca3d8d39877",
         "type": "github"
       },
       "original": {
@@ -12298,11 +12298,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796152364,
-        "narHash": "sha256-RdIpjuKGVG57hBBBKQtSwLrDvsTinD1hzqORjpOJsvA=",
+        "lastModified": 1796325132,
+        "narHash": "sha256-VSWWaVu7/9HIiI29QJzVrk3itZypRv7FqGi5ClY+Y4w=",
         "ref": "refs/heads/main",
-        "rev": "60c5e6b13f2fe521bb602cdbd80938fbbc2e5e38",
-        "revCount": 430,
+        "rev": "98fbe7d04ba1530a38b6a9d112d649e8f9a8fba9",
+        "revCount": 431,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/tracking-papers"
       },
