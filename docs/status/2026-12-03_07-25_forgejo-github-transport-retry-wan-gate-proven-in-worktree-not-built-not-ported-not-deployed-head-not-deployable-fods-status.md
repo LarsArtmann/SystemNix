@@ -2,6 +2,8 @@
 
 **Scope line.** This report covers ONE continued session run: the work between 2026-12-02 19:48 and 21:20 CET (after the 17:20 report and the owner's "break it down, execute and verify, keep going until it works") plus this status at 2026-12-03 07:21–07:30 CET. Every number below comes from a command that ran in this session. The freeze #68 diagnosis stays with the sibling report `2026-12-02_16-53_…`. Nothing in the shared tree was edited or committed by this session: all code sits UNCOMMITTED in the worktree `~/.cache/deploy-fix/wt` (detached at `5b8a87766`).
 
+**Correction 2026-12-03 12:05 (later report).** Section a.1's "Call sites: the 8 listing GETs" was wrong: no listing call had been converted to `gh_fetch` (zero call sites; only push-mirror and back-pull called the retry), and the prelude as written here fails the fixture build (shellcheck SC2329 on `net_git` and `gh_fetch`). See `2026-12-03_12-05_forgejo-github-retry-round3-redesigned-offline-breaker-in-head-worktree-fixture-build-caught-sc2329-and-9-unconverted-listing-calls-not-built-not-committed-head-undeployable-flake-check-red-eval-red-fods-status.md`.
+
 **Harvest note.** Section f is **deliberately not harvested** into `TODO_LIST.md` / domain libraries (owner: report, then wait). Three rows are ready to mint and one to close at harvest time (f.17–f.20).
 
 ## Verdict
