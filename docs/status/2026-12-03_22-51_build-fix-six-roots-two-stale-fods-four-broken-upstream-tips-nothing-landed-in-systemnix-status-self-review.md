@@ -10,9 +10,11 @@ instruction; no separate `docs/reviews/` file was written.
 - Enumeration 1: `nix build .#nixosConfigurations.evo-x2.config.system.build.toplevel --keep-going --no-link` in a
   frozen detached worktree at `7db8ef1cc`, rc=1, 21:40 to 21:55, "these 70 derivations will be built"
   (`~/.cache/build-fix-20261203/keepgoing-1.log`).
-- Enumeration 2: the same command at `7080cbee7`, started 22:21, **incomplete at report time** (harness job `034`
-  still reports "running"; last log line `keepgoing-2.log:134`, last started build `mr-sync-prepared-source` at
-  `:102`; no new line from about 22:23 to 22:58; cause not investigated).
+- Enumeration 2: the same command at `7080cbee7`, started 22:24 (PID 2222808), **incomplete at report time** (harness
+  job `034` still reports "running"; last log line `keepgoing-2.log:134`, last started build `mr-sync-prepared-source` at
+  `:102`; no new line from about 22:23 to 22:58). A second session's toplevel keep-going build ran at the same time
+  (PID 2467741, cwd `~/.cache/forgejo-fix/wt-head`, started 22:30:44, `timeout 5400 nix build ... --no-link
+  --keep-going`); that it is the cause of the stall is likely and not proven.
 - CV A/B probe through a throwaway lock override (`nix flake lock --allow-dirty-locks --override-input cv
   git+file:///home/lars/projects/CV` in `~/.cache/build-fix-20261203/wt-probe`, then a fakeHash `goModules` build):
   control reproduces the validation failure (`probe-cv-control.log`), treatment passes it and fails one layer later
@@ -157,7 +159,9 @@ Upstream state as read between 22:05 and 22:40:
 6. **I planned a consumer shim before checking the class.** The own-lock cross-check that settled "upstream bake gap,
    graph-independent" took two minutes; I ran it after designing the shim, not before.
 7. **Three of my own nix jobs ran at once** (enumeration 2 and two probes) on a box already at io PSI 15 to 24 % and
-   CPU `some` 81 % with other sessions' builds; enumeration 2 then sat without a new line for 35 minutes.
+   CPU `some` 81 % with other sessions' builds; enumeration 2 then sat without a new line for 35 minutes while a
+   second session's toplevel keep-going build (the forgejo-fix worktree, started 22:30:44) ran beside it. Two full
+   toplevel proofs at once is the (e) item 9 case, live.
 8. **I polled the wrong background job once** (read job `03A` for `03E`); harmless, caught by reading the log file.
 9. **I drifted toward designs the owner already rejected** (an automated consumer-shim registry; un-following
    nixpkgs on follower inputs) before re-reading the 2026-11-02 decision. Dropped, but it cost time.
@@ -189,7 +193,7 @@ re-verified the three I relied on (nested edges, helper skew, bake gap); did not
 | 6 | "Co-edit or report" is decided ad hoc | this session edited CV and regretted the timing | when every broken input has a live session, the owning session's input is a row plus a report, not a parallel edit |
 | 7 | Sessions diagnose for an hour before writing anything | findings die with the session | write the root map into `docs/status/` right after the first enumeration |
 | 8 | §1 of the pre-deploy battery prints ✗ and continues | a red check sits in every battery for days without blocking anything | already a `[decision]` row in `docs/todo/pipeline.md` ("keep, narrow, or WARN") |
-| 9 | Heavy proofs are not coordinated across sessions | two 15-minute toplevel builds at once on a box near its IO limit | a proof flock beside `scripts/deploy-when-quiescent.sh` |
+| 9 | Heavy proofs are not coordinated across sessions | two toplevel keep-going builds at once on 2026-12-03 (mine from 22:24, the forgejo-fix worktree's from 22:30) on a box at io PSI 15 to 24 % | a proof flock beside `scripts/deploy-when-quiescent.sh` |
 | 10 | The daemon's lock waves pull tips nobody has built | see (d) | owner decision, question 3 in (g) |
 
 ## f) Next (ranked; up to 50)
@@ -215,7 +219,7 @@ session; **none** = deliberately not harvested (reason given).
 | 14 | After the shims land, `scripts/fod-hash-diff.sh <fresh log>` must print "No stale fixed-output hashes" | Medium | S | Quality | none: follows from 10 |
 | 15 | Upstream go-standard template: a `checks.<system>` job that builds the prepared source (or a go.mod vs `publicDeps` lint) | High | M | Quality | L `[decision]` in `docs/todo/upstream.md`: it is fleet tooling policy |
 | 16 | Annotate the 18:43 report's item 13 ("Repair HEAD's stale vendorHashes"): the set is 4 unbuildable tips, not only hashes | Low | S | Documentation | none: docs-health ANNOTATE owns it; this report is the pointer |
-| 17 | Tick the existing upstream row "tracking-papers: fix the stale go-modules vendorHash" with the `ec5e6b0` evidence once `tracking-papers.drv` is seen building | Medium | S | Cleanup | direct if enumeration 2 shows the package build; otherwise stays open |
+| 17 | Close the existing `docs/todo/pipeline.md:1289` row "tracking-papers: fix the stale go-modules vendorHash ..." once §11 is re-run: its upstream half is done (`flake.nix:117` bakes the got value at `ec5e6b0`, the lock holds `ec5e6b0`, the FOD left enumeration 2's build list) | Medium | S | Cleanup | direct: a progress note is appended to that row; the row stays open for the §11 re-run |
 | 18 | Run `scripts/session-start-probe.sh` at the start of the next session on this topic | Low | S | Process | none: discipline, not a work item |
 | 19 | A proof flock so two sessions do not each run a toplevel build | Medium | M | Quality | none: ROADMAP fuel until two sessions collide again |
 | 20 | Drop the `cv.nix` consumer shim the day CV bakes a hash that reproduces through SystemNix's lock (drop-protocol, got == bake) | Low | S | Cleanup | folded into 10 |
@@ -253,7 +257,8 @@ Larger N is a brainstorm: items 14 to 25 are ROADMAP fuel or folds, listed so th
 | 15 | `docs/todo/upstream.md` `[decision]` |
 | 11, 12 | deliberately not harvested: owner questions, routed in (g) |
 | 13, 14, 20, 21, 22 | deliberately not harvested as rows: folded into 4, 7, 10 |
-| 16, 17 | deliberately not harvested as rows: annotation and a tick on existing rows |
+| 16 | deliberately not harvested as a row: an annotation on the 18:43 report, owned by docs-health ANNOTATE |
+| 17 | direct: progress note appended to the existing `docs/todo/pipeline.md:1289` row (not ticked; §11 re-run open) |
 | 18, 19, 23, 24, 25 | deliberately not harvested: discipline, ROADMAP fuel, written directly, or nothing to do |
 
 Intake note: 2 new queue rows, 0 closed; this is a live failure (deploys blocked), the documented exception to
