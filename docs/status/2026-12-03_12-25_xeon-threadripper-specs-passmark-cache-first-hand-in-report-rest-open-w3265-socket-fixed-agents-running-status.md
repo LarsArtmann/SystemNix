@@ -298,3 +298,20 @@ Still open from 06:01 and not repeated as questions: the evo-x2 power mode and t
   agent files).
 - Not mine, untouched: everything else in both repos; SystemNix HEAD moved from `c4b3ec3b1` (06:01)
   to `f66e4069e` through eight other sessions' status reports today.
+
+## Addendum (12:45 CET, after the first version was committed as `2b20f573c`)
+
+- Two sub-agents ended their turns with interim notes (akiko-xeon-prices-platform: 48 calls, $0.06;
+  athena-tr-xeon-benchmarks: 47 calls, $0.06) and reported that 8 and 9 background fetch batches
+  respectively were still in flight. The batches keep landing: `agents/tr-xeon-benchmarks.md` grew
+  from 24 lines (12:14) to 13.3 KB (12:44, rebuilt through `report.sh`), `agents/tr-prices-platform.md`
+  from 15.5 KB (12:21) to 18.5 KB (12:42). I have not read the new content; nothing of it is verified.
+- `geraldo-tr-prices-platform` is still running (51 min, 39 calls, $0.06), currently on EU board prices.
+- Agent spend so far: $0.18 for the three agents, plus the in-flight fetch batches, which the status
+  view does not price.
+- The agents wrote scratch files into the cache root (`report.sh`, `gold.md`, `check_cm.sh`,
+  `check_rank.sh`); the directory holds 11 MB before cleanup.
+- `reports` HEAD is now `ff40a2d` (12:36:25): the W-3265 socket correction is committed. The file is
+  still not dprint-formatted and still half-integrated.
+- `SystemNix` HEAD is now `2b20f573c` (12:41:27), which committed the first version of this report.
+- Still waiting for the owner's instructions. No follow-up was sent to any agent.
