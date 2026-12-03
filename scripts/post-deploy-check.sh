@@ -2974,6 +2974,24 @@ else
   report_skip "Architecture Catalog - not deployed (enable services.architecture-catalog)"
 fi
 
+# --- §15b Knowledge Graph (knowledge.<domain>) ---
+# Static Layer 2 vHost served straight from the Nix store path of the site
+# derivation: no unit, no sync, no freshness collector. Staleness equals the
+# flake lock rev, so the only thing to prove is the serving path (DNS +
+# Caddy file_server + the baked title marker). Gated on DNS because the
+# module carries no unit file to gate on.
+echo ""
+echo "=== Knowledge Graph ==="
+if getent hosts "knowledge.$DOMAIN" >/dev/null 2>&1; then
+  if curl -s --compressed --max-time 10 "https://knowledge.$DOMAIN/" 2>/dev/null | grep -q '<title>Knowledge Graph</title>'; then
+    report_pass "Knowledge Graph - served index carries the Knowledge Graph title marker"
+  else
+    report_fail "Knowledge Graph - served index lacks the title marker (probe which path served it: curl -sk https://knowledge.$DOMAIN/ | head -20)"
+  fi
+else
+  report_skip "Knowledge Graph - not deployed (enable services.knowledge-graph)"
+fi
+
 # --- §16 Offsite Borg (dormant until go-live; services.offsite-borg) ---
 # The units only exist once the owner flips enable; gate on the deployed
 # unit file. Verifies the wiring surfaces the monitoring chain rides: the
