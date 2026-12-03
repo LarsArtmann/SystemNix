@@ -93,14 +93,85 @@ kdump_unit_has_condition() {
   return 1
 }
 
+# kdump_unit_line_has <unit text> <key> <value>
+# True when a `<Key>=...` line of the text lists <value> among its words
+# (whitespace-normalized like kdump_unit_has_condition). A unit carries
+# several Before=/WantedBy= entries on one line, so a whole-line compare
+# cannot see one of them.
+kdump_unit_line_has() {
+  local text="$1" key="$2" value="$3" line w
+  local -a words values
+  while IFS= read -r line; do
+    read -r -a words <<<"$line" || true
+    [ "${#words[@]}" -gt 0 ] || continue
+    # `Key=v1 v2` and `Key = v1 v2` are the same line to systemd.
+    case "${words[0]}" in
+    "$key="*) values=("${words[0]#*=}" "${words[@]:1}") ;;
+    "$key")
+      case "${words[1]-}" in
+      "=") values=("${words[@]:2}") ;;
+      "="*) values=("${words[1]#=}" "${words[@]:2}") ;;
+      *) continue ;;
+      esac
+      ;;
+    *) continue ;;
+    esac
+    for w in "${values[@]}"; do
+      [ "$w" = "$value" ] && return 0
+    done
+  done <<<"$text"
+  return 1
+}
+
+# kdump_unit_bool <unit text> <key> <true|false>
+# True when the text carries `<key>=<value>` with the boolean the key must
+# have. systemd reads yes/true/1/on and no/false/0/off alike, and NixOS renders
+# unitConfig booleans as true/false (VM-seen 2026-12-02: a `yes`-only leg
+# failed against the real unit).
+kdump_unit_bool() {
+  local text="$1" key="$2" want="$3" line v
+  local -a words
+  while IFS= read -r line; do
+    read -r -a words <<<"$line" || true
+    [ "${#words[@]}" -gt 0 ] || continue
+    case "${words[0]}" in
+    "$key="*) v="${words[0]#*=}" ;;
+    "$key")
+      case "${words[1]-}" in
+      "=") v="${words[2]-}" ;;
+      "="*) v="${words[1]#=}" ;;
+      *) continue ;;
+      esac
+      ;;
+    *) continue ;;
+    esac
+    case "$v" in
+    yes | true | 1 | on) v=true ;;
+    no | false | 0 | off) v=false ;;
+    *) return 1 ;;
+    esac
+    [ "$v" = "$want" ]
+    return $?
+  done <<<"$text"
+  return 1
+}
+
 # kdump_capture_verdict <kernel options line> <systemd-sysctl unit + drop-in text>
 #                       <kdump-capture-boot-sysctl.service text> <kdump-save.service text>
+#                       <kdump-capture-deadman.service text>
 # Prints `disabled` when the options carry no crashkernel= (nothing to capture
 # with, the contract does not apply), else the space-separated broken legs,
 # else `ok`. An EMPTY unit text = the unit file is missing; an EMPTY options
 # line = unreadable (its two legs are then not judged).
+#
+# Since 2026-12-02 (freeze #68) the contract also covers WHERE the save runs:
+# a capture boot is a boot of the booting generation against the current
+# disks, its mount chain can fail and isolate everything into emergency mode.
+# kdump-save must be wanted by and ordered before local-fs.target, and both
+# it and the deadman must survive that isolation (DefaultDependencies=no,
+# IgnoreOnIsolate=yes); the deadman returns a capture boot that could not save.
 kdump_capture_verdict() {
-  local options="$1" sysctl_text="$2" capture_text="$3" save_text="$4" verdict=""
+  local options="$1" sysctl_text="$2" capture_text="$3" save_text="$4" deadman_text="${5:-}" verdict=""
   if [ -n "$options" ]; then
     case " $options " in
     *" crashkernel="*) ;;
@@ -116,7 +187,21 @@ kdump_capture_verdict() {
   fi
   kdump_unit_has_condition "$sysctl_text" 'ConditionPathExists=!/proc/vmcore' || verdict="$verdict no-sysctl-condition"
   kdump_unit_has_condition "$capture_text" 'ConditionPathExists=/proc/vmcore' || verdict="$verdict no-capture-sysctl-unit"
-  kdump_unit_has_condition "$save_text" 'ConditionPathExists=/proc/vmcore' || verdict="$verdict no-save-unit"
+  if ! kdump_unit_has_condition "$save_text" 'ConditionPathExists=/proc/vmcore'; then
+    verdict="$verdict no-save-unit"
+  else
+    kdump_unit_line_has "$save_text" WantedBy local-fs.target &&
+      kdump_unit_line_has "$save_text" Before local-fs.target || verdict="$verdict save-not-early"
+    kdump_unit_bool "$save_text" DefaultDependencies false &&
+      kdump_unit_bool "$save_text" IgnoreOnIsolate true || verdict="$verdict save-stops-on-isolate"
+  fi
+  if [ -z "$deadman_text" ]; then
+    verdict="$verdict no-deadman-unit"
+  else
+    kdump_unit_has_condition "$deadman_text" 'ConditionPathExists=/proc/vmcore' || verdict="$verdict deadman-condition"
+    kdump_unit_bool "$deadman_text" DefaultDependencies false &&
+      kdump_unit_bool "$deadman_text" IgnoreOnIsolate true || verdict="$verdict deadman-stops-on-isolate"
+  fi
   verdict="${verdict# }"
   echo "${verdict:-ok}"
 }
@@ -267,7 +352,7 @@ if [ "${1:-}" = "selftest" ]; then
   # until 2026-11-25: two panics, zero evidence, kexec_crash_loaded reading 1.
   selftest_kdump() {
     local expected="$1" got
-    got="$(kdump_capture_verdict "$2" "$3" "$4" "$5")"
+    got="$(kdump_capture_verdict "$2" "$3" "$4" "$5" "${6:-}")"
     if [ "$got" != "$expected" ]; then
       echo "FAIL: kdump verdict($2) = '$got', expected '$expected'"
       selftest_fails=$((selftest_fails + 1))
@@ -278,20 +363,61 @@ if [ "${1:-}" = "selftest" ]; then
 ConditionPathExists=!/proc/vmcore"
   kd_capture="[Unit]
 ConditionPathExists=/proc/vmcore"
+  # The save unit as it was until 2026-12-02 (wanted by rescue.target) and as
+  # the freeze-#68 fix ships it; the deadman is new that day.
   kd_save="[Unit]
 ConditionPathExists=/proc/vmcore"
+  kd_save_early="[Unit]
+Before=local-fs.target
+ConditionPathExists=/proc/vmcore
+DefaultDependencies=false
+IgnoreOnIsolate=true
+[Install]
+WantedBy=local-fs.target"
+  kd_deadman="[Unit]
+After=systemd-journald.service
+ConditionPathExists=/proc/vmcore
+DefaultDependencies=false
+IgnoreOnIsolate=true
+[Service]
+Environment=KDUMP_DEADMAN_DELAY=300
+[Install]
+WantedBy=sysinit.target"
   selftest_kdump disabled "init=/nix/store/off-nixos-system-evo-x2-1/init loglevel=7" "$kd_sysctl" "" ""
-  selftest_kdump ok "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "$kd_save"
-  selftest_kdump no-post-notifiers "init=/nix/store/fixed-nixos-system-evo-x2-1/init crashkernel=512M loglevel=7" "$kd_sysctl" "$kd_capture" "$kd_save"
-  selftest_kdump no-sysctl-condition "$kd_opts_fixed" "[Unit]" "$kd_capture" "$kd_save"
-  selftest_kdump no-capture-sysctl-unit "$kd_opts_fixed" "$kd_sysctl" "" "$kd_save"
-  selftest_kdump no-save-unit "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" ""
-  selftest_kdump "no-post-notifiers no-sysctl-condition no-capture-sysctl-unit no-save-unit" "crashkernel=512M" "" "" ""
-  selftest_kdump no-sysctl-condition "$kd_opts_fixed" "$kd_capture" "$kd_capture" "$kd_save"
-  selftest_kdump no-capture-sysctl-unit "$kd_opts_fixed" "$kd_sysctl" "$kd_sysctl" "$kd_save"
-  selftest_kdump no-save-unit "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "# ConditionPathExists=/proc/vmcore"
-  selftest_kdump disabled "xcrashkernel=512M" "$kd_sysctl" "$kd_capture" "$kd_save"
-  selftest_kdump no-post-notifiers "crashkernel=512M crash_kexec_post_notifiers_bogus" "$kd_sysctl" "$kd_capture" "$kd_save"
+  selftest_kdump ok "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "$kd_save_early" "$kd_deadman"
+  selftest_kdump no-post-notifiers "init=/nix/store/fixed-nixos-system-evo-x2-1/init crashkernel=512M loglevel=7" "$kd_sysctl" "$kd_capture" "$kd_save_early" "$kd_deadman"
+  selftest_kdump no-sysctl-condition "$kd_opts_fixed" "[Unit]" "$kd_capture" "$kd_save_early" "$kd_deadman"
+  selftest_kdump no-capture-sysctl-unit "$kd_opts_fixed" "$kd_sysctl" "" "$kd_save_early" "$kd_deadman"
+  selftest_kdump no-save-unit "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "" "$kd_deadman"
+  selftest_kdump "no-post-notifiers no-sysctl-condition no-capture-sysctl-unit no-save-unit no-deadman-unit" "crashkernel=512M" "" "" "" ""
+  selftest_kdump no-sysctl-condition "$kd_opts_fixed" "$kd_capture" "$kd_capture" "$kd_save_early" "$kd_deadman"
+  selftest_kdump no-capture-sysctl-unit "$kd_opts_fixed" "$kd_sysctl" "$kd_sysctl" "$kd_save_early" "$kd_deadman"
+  selftest_kdump no-save-unit "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "# ConditionPathExists=/proc/vmcore" "$kd_deadman"
+  selftest_kdump disabled "xcrashkernel=512M" "$kd_sysctl" "$kd_capture" "$kd_save" ""
+  selftest_kdump no-post-notifiers "crashkernel=512M crash_kexec_post_notifiers_bogus" "$kd_sysctl" "$kd_capture" "$kd_save_early" "$kd_deadman"
+  # Where the save runs (freeze #68): the rescue.target unit (late AND
+  # isolate-able), a late unit that survives isolation, a save that an
+  # emergency isolation stops, a missing deadman, a deadman that would also
+  # reboot a normal boot (no /proc/vmcore condition), one isolation stops.
+  selftest_kdump "save-not-early save-stops-on-isolate" "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "$kd_save" "$kd_deadman"
+  selftest_kdump save-not-early "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "${kd_save_early/Before=local-fs.target/Before=rescue.target}" "$kd_deadman"
+  selftest_kdump save-stops-on-isolate "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "${kd_save_early/IgnoreOnIsolate=true/}" "$kd_deadman"
+  selftest_kdump save-stops-on-isolate "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "${kd_save_early/DefaultDependencies=false/DefaultDependencies=yes}" "$kd_deadman"
+  selftest_kdump no-deadman-unit "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "$kd_save_early" ""
+  selftest_kdump deadman-condition "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "$kd_save_early" "${kd_deadman/ConditionPathExists=/proc/vmcore/ConditionPathExists=/nonexistent}"
+  selftest_kdump deadman-stops-on-isolate "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "$kd_save_early" "${kd_deadman/IgnoreOnIsolate=true/IgnoreOnIsolate=no}"
+  # Spacing, several values on one line and the yes/no spellings of the two
+  # booleans must still read as present.
+  selftest_kdump ok "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "[Unit]
+Before = sysinit.target local-fs.target other.target
+ConditionPathExists=/proc/vmcore
+DefaultDependencies = no
+IgnoreOnIsolate=yes
+[Install]
+WantedBy=multi-user.target local-fs.target" "$kd_deadman"
+  selftest_kdump save-stops-on-isolate "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "${kd_save_early/DefaultDependencies=false/DefaultDependencies=on}" "$kd_deadman"
+  selftest_kdump deadman-stops-on-isolate "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "$kd_save_early" "${kd_deadman/IgnoreOnIsolate=true/IgnoreOnIsolate=0}"
+  selftest_kdump deadman-stops-on-isolate "$kd_opts_fixed" "$kd_sysctl" "$kd_capture" "$kd_save_early" "${kd_deadman/DefaultDependencies=false/DefaultDependencies=bogus}"
   # Parser legs (the table reads no file): the unit reader folds the drop-in
   # dir into the unit text and reads a missing unit as empty; the entry
   # resolver falls back from §1's unresolved default glob to loader.conf
@@ -348,7 +474,7 @@ ConditionPathExists=/proc/vmcore"
     exit 1
   fi
   echo "pre-reboot-check trigger-verdict selftest OK (12 state pairs)"
-  echo "pre-reboot-check kdump-capture-contract selftest OK (13 verdict cases + 2 parser legs)"
+  echo "pre-reboot-check kdump-capture-contract selftest OK (23 verdict cases + 2 parser legs)"
   echo "pre-reboot-check mount-point-verdict selftest OK (10 verdict cases)"
   exit 0
 fi
@@ -874,7 +1000,8 @@ else
     KDUMP_SYSCTL_TEXT="$(kdump_read_unit "$KDUMP_TOPLEVEL/etc/systemd/system" systemd-sysctl.service)"
     KDUMP_CAPTURE_TEXT="$(kdump_read_unit "$KDUMP_TOPLEVEL/etc/systemd/system" kdump-capture-boot-sysctl.service)"
     KDUMP_SAVE_TEXT="$(kdump_read_unit "$KDUMP_TOPLEVEL/etc/systemd/system" kdump-save.service)"
-    KDUMP_VERDICT="$(kdump_capture_verdict "$KDUMP_OPTIONS" "$KDUMP_SYSCTL_TEXT" "$KDUMP_CAPTURE_TEXT" "$KDUMP_SAVE_TEXT")"
+    KDUMP_DEADMAN_TEXT="$(kdump_read_unit "$KDUMP_TOPLEVEL/etc/systemd/system" kdump-capture-deadman.service)"
+    KDUMP_VERDICT="$(kdump_capture_verdict "$KDUMP_OPTIONS" "$KDUMP_SYSCTL_TEXT" "$KDUMP_CAPTURE_TEXT" "$KDUMP_SAVE_TEXT" "$KDUMP_DEADMAN_TEXT")"
     if [ "$KDUMP_VERDICT" = "disabled" ]; then
       pass "kdump disabled in the next generation (no crashkernel= on its options) - capture contract not applicable"
     else
@@ -912,10 +1039,25 @@ else
             fail "kdump-save.service in $KDUMP_GEN lacks ConditionPathExists=/proc/vmcore - nothing selects it for the capture boot, so the vmcore-dmesg evidence is never written"
           fi
           ;;
+        save-not-early)
+          fail "kdump-save.service in $KDUMP_GEN is no longer wanted by and ordered before local-fs.target - a capture boot whose mount chain fails never reaches the save (freeze #68, 2026-12-02: emergency mode until the power button)"
+          ;;
+        save-stops-on-isolate)
+          fail "kdump-save.service in $KDUMP_GEN lacks DefaultDependencies=no or IgnoreOnIsolate=yes - an emergency isolation of the capture boot stops the save before it writes the dump"
+          ;;
+        no-deadman-unit)
+          fail "kdump-capture-deadman.service missing in $KDUMP_GEN - nothing returns a capture boot that cannot save its dump: PID1 keeps petting the hardware watchdog from a rescue or emergency shell (freeze #68 sat 612 s in emergency mode)"
+          ;;
+        deadman-condition)
+          fail "kdump-capture-deadman.service in $KDUMP_GEN lacks ConditionPathExists=/proc/vmcore - it would also run in a NORMAL boot and reboot it"
+          ;;
+        deadman-stops-on-isolate)
+          fail "kdump-capture-deadman.service in $KDUMP_GEN lacks DefaultDependencies=no or IgnoreOnIsolate=yes - an emergency isolation of the capture boot stops the one unit that must return the box"
+          ;;
         esac
       done
       if [ "$KDUMP_VERDICT" = "ok" ]; then
-        pass "kdump capture contract holds in $KDUMP_GEN (crash_kexec_post_notifiers, systemd-sysctl conditioned on !/proc/vmcore, capture-sysctl + save units conditioned on /proc/vmcore)"
+        pass "kdump capture contract holds in $KDUMP_GEN (crash_kexec_post_notifiers, systemd-sysctl conditioned on !/proc/vmcore, capture-sysctl + save units conditioned on /proc/vmcore, save before local-fs.target, deadman present; both survive an emergency isolation)"
       fi
       # Advisory: the RUNNING kernel keeps the pre-fix path until this reboot.
       # Said only when the next generation really carries the fix - otherwise

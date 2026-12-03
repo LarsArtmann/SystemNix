@@ -910,6 +910,28 @@ eval_case bootsplash guard-dropped fail 'boot-splash: a system plymouth unit los
 eval_case bootsplash unprefixed-quit-line fail 'boot-splash: rescue.service / emergency.service must run' \
   'sed:platforms/nixos/system/boot-splash.nix:s|^    serviceConfig.ExecStartPre = lib.mkForce \[$|    serviceConfig.ExecStartPre = lib.mkForce [ "/run/current-system/sw/bin/plymouth quit --wait"|'
 
+# ── kdump-capture-path: where the capture boot saves, and that it always
+# returns (modules/nixos/services/kdump-capture-path.nix, freeze #68,
+# 2026-12-02) ──
+# Assertion contracts: the evo-x2 toplevel eval is the enforcement surface.
+# A capture boot is a boot of the BOOTING generation against the current
+# disks; when its mount chain fails, emergency mode isolates the boot. Each
+# leg breaks one pinned unit key of the capture-side units and must make the
+# eval throw the assertion's text; the control proves the eval is green
+# without a mutation.
+eval_case kdumpcapture save-back-on-rescue-target fail 'kdump-capture-path: kdump-save must stay wanted by and ordered before local-fs.target' \
+  'sed:modules/nixos/services/_kdump-capture-units.nix:s|wantedBy = \[ "local-fs.target" \];|wantedBy = [ "rescue.target" ];|'
+eval_case kdumpcapture units-stop-on-isolate fail 'kdump-capture-path: kdump-capture-deadman must stay wanted by sysinit.target' \
+  'sed:modules/nixos/services/_kdump-capture-units.nix:s|IgnoreOnIsolate = true;|IgnoreOnIsolate = false;|'
+eval_case kdumpcapture capture-condition-lost fail 'kdump-capture-path: kdump-save must stay wanted by and ordered before local-fs.target' \
+  'sed:modules/nixos/services/_kdump-capture-units.nix:s|ConditionPathExists = "/proc/vmcore";|ConditionPathExists = "/proc/vmcore2";|'
+# The capture boot archives pstore before the save: drop the ordering and
+# the records may never reach the dump (VM runs 13-19, 2026-12-03).
+eval_case kdumpcapture save-races-pstore fail 'kdump-capture-path: kdump-save must stay wanted by and ordered before local-fs.target, after systemd-remount-fs.service and systemd-pstore.service' \
+  'sed:modules/nixos/services/_kdump-capture-units.nix:s|"systemd-pstore.service"$|"systemd-tmpfiles-setup.service"|'
+eval_case kdumpcapture comment-control pass '' \
+  'sed:modules/nixos/services/_kdump-capture-units.nix:s|# kdump-retention above bounds what lands here.|# kdump-retention above bounds what lands here (control).|'
+
 # ── pastebot-parity-audit: the clipboard/snippets picker surface ──
 # Assertion audit (modules/nixos/desktop/pastebot-parity-audit.nix) — the
 # enforcement surface is the toplevel eval. Three legs mirroring the real

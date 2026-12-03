@@ -186,9 +186,15 @@ report_warn() {
 # evidence, and prints one `kdump-capture:` summary line.
 #
 # The verdict table is pure and lives here (no scripts/lib/ twin to drift
-# from); scripts/test-post-deploy-kdump.sh drives the REAL section through
-# the section-only runner below, over these env-overridable surfaces.
+# from). No fixture harness drives the section end to end (the
+# scripts/test-post-deploy-kdump.sh this comment named from 2026-11-25 to
+# 2026-12-02 never existed); `--section-26-only` runs it alone, and the
+# surfaces it reads are env-overridable.
 KDUMP_CURRENT_SYSTEM="${KDUMP_CURRENT_SYSTEM:-/run/current-system}"
+# The BOOTING generation: the loaded crash image boots ITS capture-side
+# units, so a deployed kdump-save or deadman is live only once the booted
+# and the deployed generation carry the same ones.
+KDUMP_BOOTED_SYSTEM="${KDUMP_BOOTED_SYSTEM:-/run/booted-system}"
 KDUMP_CRASH_LOADED_FILE="${KDUMP_CRASH_LOADED_FILE:-/sys/kernel/kexec_crash_loaded}"
 KDUMP_CMDLINE_FILE="${KDUMP_CMDLINE_FILE:-/proc/cmdline}"
 KDUMP_CRASH_DIR="${KDUMP_CRASH_DIR:-/var/crash}"
@@ -211,14 +217,84 @@ kdump_unit_has_condition() {
   return 1
 }
 
+# kdump_unit_line_has <unit text> <key> <value>
+# True when a `<Key>=...` line of the text lists <value> among its words
+# (`Key=v1 v2` and `Key = v1 v2` are one line to systemd). A unit carries
+# several Before=/WantedBy= entries on one line, so a whole-line compare
+# cannot see one of them.
+kdump_unit_line_has() {
+  local text="$1" key="$2" value="$3" line w
+  local -a words values
+  while IFS= read -r line; do
+    read -r -a words <<<"$line" || true
+    [ "${#words[@]}" -gt 0 ] || continue
+    case "${words[0]}" in
+    "$key="*) values=("${words[0]#*=}" "${words[@]:1}") ;;
+    "$key")
+      case "${words[1]-}" in
+      "=") values=("${words[@]:2}") ;;
+      "="*) values=("${words[1]#=}" "${words[@]:2}") ;;
+      *) continue ;;
+      esac
+      ;;
+    *) continue ;;
+    esac
+    for w in "${values[@]}"; do
+      [ "$w" = "$value" ] && return 0
+    done
+  done <<<"$text"
+  return 1
+}
+
+# kdump_unit_bool <unit text> <key> <true|false>
+# True when the text carries `<key>=<value>` with the boolean the key must
+# have. systemd reads yes/true/1/on and no/false/0/off alike, and NixOS renders
+# unitConfig booleans as true/false (VM-seen 2026-12-02: a `yes`-only leg
+# failed against the real unit).
+kdump_unit_bool() {
+  local text="$1" key="$2" want="$3" line v
+  local -a words
+  while IFS= read -r line; do
+    read -r -a words <<<"$line" || true
+    [ "${#words[@]}" -gt 0 ] || continue
+    case "${words[0]}" in
+    "$key="*) v="${words[0]#*=}" ;;
+    "$key")
+      case "${words[1]-}" in
+      "=") v="${words[2]-}" ;;
+      "="*) v="${words[1]#=}" ;;
+      *) continue ;;
+      esac
+      ;;
+    *) continue ;;
+    esac
+    case "$v" in
+    yes | true | 1 | on) v=true ;;
+    no | false | 0 | off) v=false ;;
+    *) return 1 ;;
+    esac
+    [ "$v" = "$want" ]
+    return $?
+  done <<<"$text"
+  return 1
+}
+
 # kdump_capture_verdict <kernel-params text> <systemd-sysctl unit + drop-in text>
 #                       <kdump-capture-boot-sysctl.service text> <kdump-save.service text>
+#                       <kdump-capture-deadman.service text>
 # Prints `disabled` when the kernel-params carry no crashkernel= (nothing to
 # capture with, the contract does not apply), else the space-separated broken
 # legs, else `ok`. An EMPTY unit text = the unit file is missing; an EMPTY
 # kernel-params text = unreadable (its two legs are then not judged).
+#
+# Since 2026-12-02 (freeze #68) the contract also covers WHERE the save runs:
+# a capture boot is a boot of the booting generation against the current
+# disks, its mount chain can fail and isolate everything into emergency mode.
+# kdump-save must be wanted by and ordered before local-fs.target, and both
+# it and the deadman must survive that isolation (DefaultDependencies=no,
+# IgnoreOnIsolate=yes); the deadman returns a capture boot that could not save.
 kdump_capture_verdict() {
-  local params="$1" sysctl_text="$2" capture_text="$3" save_text="$4" verdict=""
+  local params="$1" sysctl_text="$2" capture_text="$3" save_text="$4" deadman_text="${5:-}" verdict=""
   if [ -n "$params" ]; then
     case " $params " in
     *" crashkernel="*) ;;
@@ -234,7 +310,21 @@ kdump_capture_verdict() {
   fi
   kdump_unit_has_condition "$sysctl_text" 'ConditionPathExists=!/proc/vmcore' || verdict="$verdict no-sysctl-condition"
   kdump_unit_has_condition "$capture_text" 'ConditionPathExists=/proc/vmcore' || verdict="$verdict no-capture-sysctl-unit"
-  kdump_unit_has_condition "$save_text" 'ConditionPathExists=/proc/vmcore' || verdict="$verdict no-save-unit"
+  if ! kdump_unit_has_condition "$save_text" 'ConditionPathExists=/proc/vmcore'; then
+    verdict="$verdict no-save-unit"
+  else
+    kdump_unit_line_has "$save_text" WantedBy local-fs.target &&
+      kdump_unit_line_has "$save_text" Before local-fs.target || verdict="$verdict save-not-early"
+    kdump_unit_bool "$save_text" DefaultDependencies false &&
+      kdump_unit_bool "$save_text" IgnoreOnIsolate true || verdict="$verdict save-stops-on-isolate"
+  fi
+  if [ -z "$deadman_text" ]; then
+    verdict="$verdict no-deadman-unit"
+  else
+    kdump_unit_has_condition "$deadman_text" 'ConditionPathExists=/proc/vmcore' || verdict="$verdict deadman-condition"
+    kdump_unit_bool "$deadman_text" DefaultDependencies false &&
+      kdump_unit_bool "$deadman_text" IgnoreOnIsolate true || verdict="$verdict deadman-stops-on-isolate"
+  fi
   verdict="${verdict# }"
   echo "${verdict:-ok}"
 }
@@ -309,6 +399,8 @@ kdump_newest_entry() {
   [ -d "$dir" ] || return 0
   if [ "$2" = "pstore" ]; then
     sel=(-mindepth 1 -maxdepth 2 -type d)
+  elif [ "$2" = "deadman" ]; then
+    sel=(-mindepth 1 -maxdepth 1 -name 'deadman-*.txt')
   else
     sel=(-mindepth 1 -maxdepth 1 \( -type d -o -name 'vmcore*' \))
   fi
@@ -318,9 +410,11 @@ kdump_newest_entry() {
 
 kdump_capture_contract_section() {
   local unit_dir="$KDUMP_CURRENT_SYSTEM/etc/systemd/system"
-  local params loaded_raw loaded=0 cmdline="" sysctl_text="" capture_text="" save_text="" verdict="" reservation=""
+  local params loaded_raw loaded=0 cmdline="" sysctl_text="" capture_text="" save_text="" deadman_text="" verdict="" reservation=""
   local boot_epoch crash_since crash_newest="" pstore_newest="" evidence="" deploy_ok=no staged=no
   local crash_epoch=0 pstore_epoch=0 crash_path="" pstore_path="" panic_lines="" panic_text=""
+  local kdump_unit booted_dir same_units=yes
+  local deadman_newest="" deadman_epoch=0 deadman_path=""
   local -a opts legs
 
   loaded_raw="$(cat "$KDUMP_CRASH_LOADED_FILE" 2>/dev/null || true)"
@@ -350,7 +444,8 @@ kdump_capture_contract_section() {
   sysctl_text="$(kdump_read_unit "$unit_dir" systemd-sysctl.service)"
   capture_text="$(kdump_read_unit "$unit_dir" kdump-capture-boot-sysctl.service)"
   save_text="$(kdump_read_unit "$unit_dir" kdump-save.service)"
-  verdict="$(kdump_capture_verdict "$params" "$sysctl_text" "$capture_text" "$save_text")"
+  deadman_text="$(kdump_read_unit "$unit_dir" kdump-capture-deadman.service)"
+  verdict="$(kdump_capture_verdict "$params" "$sysctl_text" "$capture_text" "$save_text" "$deadman_text")"
   read -r -a opts <<<"$params" || true
   for opt in "${opts[@]}"; do
     case "$opt" in
@@ -384,11 +479,26 @@ kdump_capture_contract_section() {
         report_fail "kdump save unit - kdump-save.service in $KDUMP_CURRENT_SYSTEM lacks ConditionPathExists=/proc/vmcore: nothing selects it for the capture boot, so the vmcore-dmesg evidence is never written"
       fi
       ;;
+    save-not-early)
+      report_fail "kdump save unit - kdump-save.service in $KDUMP_CURRENT_SYSTEM is no longer wanted by and ordered before local-fs.target: a capture boot whose mount chain fails never reaches the save (freeze #68, 2026-12-02: emergency mode until the power button)"
+      ;;
+    save-stops-on-isolate)
+      report_fail "kdump save unit - kdump-save.service in $KDUMP_CURRENT_SYSTEM lacks DefaultDependencies=no or IgnoreOnIsolate=yes: an emergency isolation of the capture boot stops the save before it writes the dump"
+      ;;
+    no-deadman-unit)
+      report_fail "kdump deadman - kdump-capture-deadman.service missing in $KDUMP_CURRENT_SYSTEM: nothing returns a capture boot that cannot save its dump, PID1 keeps petting the hardware watchdog from a rescue or emergency shell (freeze #68 sat 612 s in emergency mode)"
+      ;;
+    deadman-condition)
+      report_fail "kdump deadman - kdump-capture-deadman.service in $KDUMP_CURRENT_SYSTEM lacks ConditionPathExists=/proc/vmcore: it would also run in a NORMAL boot and reboot it"
+      ;;
+    deadman-stops-on-isolate)
+      report_fail "kdump deadman - kdump-capture-deadman.service in $KDUMP_CURRENT_SYSTEM lacks DefaultDependencies=no or IgnoreOnIsolate=yes: an emergency isolation of the capture boot stops the one unit that must return the box"
+      ;;
     esac
   done
   if [ "$verdict" = "ok" ]; then
     deploy_ok=yes
-    report_pass "kdump capture contract - deployed generation carries every leg (crash_kexec_post_notifiers, systemd-sysctl conditioned on !/proc/vmcore, capture-sysctl + save units conditioned on /proc/vmcore)"
+    report_pass "kdump capture contract - deployed generation carries every leg (crash_kexec_post_notifiers, systemd-sysctl conditioned on !/proc/vmcore, capture-sysctl + save units conditioned on /proc/vmcore, save before local-fs.target, deadman present; both survive an emergency isolation)"
   fi
 
   # (3) live or staged: the RUNNING kernel decides whether the fix is already
@@ -400,7 +510,7 @@ kdump_capture_contract_section() {
     cmdline="$(cat "$KDUMP_CMDLINE_FILE" 2>/dev/null || true)"
     case " $cmdline " in
     *" crash_kexec_post_notifiers "*)
-      report_pass "kdump capture path - live in this boot (crash_kexec_post_notifiers on /proc/cmdline)"
+      report_pass "kdump capture path (kernel cmdline) - live in this boot (crash_kexec_post_notifiers on /proc/cmdline)"
       ;;
     *)
       if [ "$deploy_ok" = yes ]; then
@@ -411,6 +521,27 @@ kdump_capture_contract_section() {
       fi
       ;;
     esac
+  fi
+
+  # (3b) The capture-side units are the other half of "live", and the cmdline
+  # above says nothing about them: the LOADED crash image boots the BOOTING
+  # generation's kdump-save and deadman until the next reboot. Live only when
+  # the booted generation carries the same unit texts as the deployed one.
+  booted_dir="$KDUMP_BOOTED_SYSTEM/etc/systemd/system"
+  if [ "$deploy_ok" != yes ]; then
+    report_warn "kdump capture-side units - not judged: the deployed generation lacks the contract (FAILs above), so the booted generation cannot match it"
+  elif [ ! -d "$booted_dir" ]; then
+    report_warn "kdump capture-side units - $booted_dir unreadable: cannot tell whether the loaded crash image already boots the deployed kdump-save and deadman"
+  else
+    for kdump_unit in kdump-save.service kdump-capture-deadman.service; do
+      [ "$(kdump_read_unit "$booted_dir" "$kdump_unit")" = "$(kdump_read_unit "$unit_dir" "$kdump_unit")" ] || same_units=no
+    done
+    if [ "$same_units" = yes ]; then
+      report_pass "kdump capture-side units - live in this boot's crash image (booted and deployed generation carry the same kdump-save and kdump-capture-deadman)"
+    else
+      staged=yes
+      report_warn "kdump capture-side units - STAGED: the loaded crash image still boots the booting generation's kdump-save and deadman, the deployed ones differ; live at the next boot (a deploy does not reload the crash image)"
+    fi
   fi
 
   # (4) evidence, informational. A dump is written in the CAPTURE boot, which
@@ -441,6 +572,13 @@ kdump_capture_contract_section() {
   esac
   if [ "$evidence" = "none" ]; then
     report_pass "kdump evidence - no capture since the boot before this one (newest /var/crash entry: ${crash_path:-none}; no pstore archive since this boot)"
+  fi
+  # A deadman census is evidence too: the capture boot could not save its
+  # dump and the deadman had to return the box.
+  deadman_newest="$(kdump_newest_entry "$KDUMP_CRASH_DIR" deadman)"
+  [ -z "$deadman_newest" ] || { read -r deadman_epoch deadman_path <<<"$deadman_newest" || true; }
+  if [ "$deadman_epoch" -gt "$crash_since" ] 2>/dev/null; then
+    report_warn "kdump deadman census - NEW since the boot before this one: $deadman_path (the capture boot could not save its dump; the deadman returned the box); triage: scripts/crash-triage.sh"
   fi
   echo "kdump-capture: loaded=$loaded staged=$staged deploy_ok=$deploy_ok"
 }

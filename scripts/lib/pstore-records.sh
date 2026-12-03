@@ -65,6 +65,16 @@
 #   main-kernel-panic-captured   the log is the main kernel's (a Panic# or
 #                                Oops# record with long uptime stamps)
 #   none                         the next boot archived no pstore dump
+#
+# Capture-boot detection and the crash-dir census (freeze #68, 2026-12-02):
+# a boot whose KERNEL command line carries elfcorehdr= is the kdump capture
+# kernel's boot - kexec-ed after a panic-class cut of the PREVIOUS boot, it
+# belongs to that crash's evidence chain and is never a second crash.  What
+# the crash left sits in the crash dir under the capture boot: kdump-save
+# writes <YYYYmmdd-HHMMSS>/vmcore-dmesg.txt, a deadman unit that could not
+# save writes a flat deadman-<YYYYmmdd-HHMMSS>.txt.  The stamp in the NAME
+# (local time) must fall inside the capture boot's window, because the dir
+# holds history from older crashes too.
 
 PSTORE_CAPTURE_PAGES_MAX=2000000
 PSTORE_MAIN_UPTIME_MIN=600
@@ -537,6 +547,97 @@ pstore_fact() { # <key=value block> <key> -> value on stdout ('' and rc 1 when a
   return 1
 }
 
+# --- capture-boot detection + crash-dir census (shared) -----------------------
+# Used by crash-triage.sh (end-kind + dump= field) and boot-evidence-pull.sh
+# (capture line + dump/deadman rendering).  Pure bash + coreutils date, so
+# the fixture selftests below run them unchanged.
+
+pstore_kernel_cmdline() { # <boot id> -> the kernel "Command line:" line, or '' (never fails)
+  # The read stops at the first "Command line:" line of the boot's kernel
+  # log.  Never `producer | grep -q` as a verdict under pipefail: grep exits
+  # at the first match, the producer dies of SIGPIPE, and a MATCH reads as a
+  # miss (live-caught in crash-triage 2026-10-28) - the line is captured
+  # into a variable and pattern-tested by the caller instead.  A failed read
+  # stays '' and reads as "not a capture boot", never as a verdict.
+  local jc l cmdline=''
+  jc=$(pstore_journalctl_cmd)
+  while IFS= read -r l; do
+    case "$l" in
+    "Command line: "*) cmdline=$l; break ;;
+    esac
+  done < <("$jc" -b "$1" -k --no-pager -o cat 2>/dev/null)
+  printf '%s' "$cmdline"
+  return 0
+}
+
+pstore_boot_is_capture() { # <boot id> -> rc 0 when the boot is the kdump capture kernel's boot
+  local cmdline
+  cmdline=$(pstore_kernel_cmdline "$1")
+  case "$cmdline" in
+  *"elfcorehdr="*) return 0 ;;
+  *) return 1 ;;
+  esac
+}
+
+pstore_crash_stamp_epoch() { # <YYYYmmdd-HHMMSS> -> epoch s ('' when not a stamp); GNU date parses the SPLIT form only, so the name is reassembled first; no zone suffix = the system's local zone, the same frame the --list-boots stamps are parsed in
+  local e=''
+  case "$1" in
+  [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9])
+    e=$(date -d "${1:0:4}-${1:4:2}-${1:6:2} ${1:9:2}:${1:11:2}:${1:13:2}" +%s 2>/dev/null) || e=''
+    ;;
+  esac
+  printf '%s' "$e"
+  return 0
+}
+
+pstore_crash_in_window() { # <stamp-epoch> <lo> <hi> -> rc 0 when inside the window (an unparseable stamp is never inside)
+  [ -n "$1" ] && [ -n "$2" ] && [ -n "$3" ] || return 1
+  [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]
+}
+
+pstore_crash_saved_dump() { # <crash-dir> <lo> <hi> -> NAME of the NEWEST dump dir with a NON-EMPTY vmcore-dmesg.txt inside the window, or '' (an empty file is a failed save, never "saved"; the glob is sorted, so the last match is the newest)
+  local d name hit=''
+  for d in "$1"/*/; do
+    [ -d "$d" ] || continue
+    name=${d%/}
+    name=${name##*/}
+    [ -s "$d/vmcore-dmesg.txt" ] || continue
+    pstore_crash_in_window "$(pstore_crash_stamp_epoch "$name")" "$2" "$3" || continue
+    hit=$name
+  done
+  printf '%s' "$hit"
+  return 0
+}
+
+pstore_crash_deadman() { # <crash-dir> <lo> <hi> -> PATH of the NEWEST flat deadman note inside the window, or ''
+  local f name hit=''
+  for f in "$1"/deadman-*.txt; do
+    [ -e "$f" ] || continue
+    name=${f##*/}
+    name=${name#deadman-}
+    name=${name%.txt}
+    pstore_crash_in_window "$(pstore_crash_stamp_epoch "$name")" "$2" "$3" || continue
+    hit=$f
+  done
+  printf '%s' "$hit"
+  return 0
+}
+
+pstore_archive_dir_in_window() { # <archive-root> <lo> <hi> -> NAME of the NEWEST /var/lib/systemd-pstore/<epoch> dir whose NAME (epoch seconds of the crash) is inside the window and that holds files, or '' (an absent root is silent: no archive, no claim)
+  local d name hit=""
+  for d in "$1"/[0-9]*/; do
+    [ -d "$d" ] || continue
+    name=${d%/}
+    name=${name##*/}
+    case "$name" in *[!0-9]) continue ;; esac
+    [ -n "$(ls -A "$d" 2>/dev/null)" ] || continue
+    pstore_crash_in_window "$name" "$2" "$3" || continue
+    hit=$name
+  done
+  printf '%s' "$hit"
+  return 0
+}
+
 # shellcheck disable=SC2034  # read by the sourcing scripts
 PSTORE_RECORDS_LOADED=1
 
@@ -683,6 +784,77 @@ JSONL
   block=$(pstore_facts_for 0)
   check "old-systemd: record read from MESSAGE" grep -qx 'records=1' <<<"$block"
   check "old-systemd: capture kernel by uptime" grep -qx 'basis=uptime-short' <<<"$block"
+
+  # Capture-boot detection (freeze #68): the stub answers the -k query from
+  # a fixture file, so each leg pins one command-line shape.
+  cat >"$tmp/cmdline.capture" <<'CMD'
+Command line: elfcorehdr=0x36000000 init=/nix/store/init irqpoll maxcpus=1 reset_devices 1
+systemd[1]: Reached target Emergency Mode.
+CMD
+  cat >"$tmp/cmdline.plain" <<'CMD'
+Command line: BOOT_IMAGE=/boot/vmlinuz root=/dev/md0 crashkernel=512M nmi_watchdog=panic
+CMD
+  : >"$tmp/cmdline.empty"
+  export PSTORE_STUB_FILE=cmdline.capture
+  check "capture: elfcorehdr on the command line detected" pstore_boot_is_capture 0
+  check "capture: query shaped -b <id> -k --no-pager -o cat" \
+    grep -qxF -- '-b 0 -k --no-pager -o cat' "$tmp/calls"
+  export PSTORE_STUB_FILE=cmdline.plain
+  if pstore_boot_is_capture 0; then
+    echo "FAIL: capture: a plain command line must not read as a capture boot"
+    failures=$((failures + 1))
+  fi
+  export PSTORE_STUB_FILE=cmdline.empty
+  if pstore_boot_is_capture 0; then
+    echo "FAIL: capture: an empty read must not read as a capture boot"
+    failures=$((failures + 1))
+  fi
+
+  # Crash-dir census (freeze #68): saved dump and deadman note must fall
+  # INSIDE the window (the dir holds history from older crashes).
+  lo=$(date -d '2026-12-02 14:28:00' +%s)
+  hi=$(date -d '2026-12-02 14:40:00' +%s)
+  mkdir -p "$tmp/crash/20261202-142854" "$tmp/crash/20261129-141702"
+  printf '[ 12345.678901] INFO: task kworker blocked for more than 122 seconds.\n[ 12345.679000] Kernel panic - not syncing: hung_task: blocked tasks\n' \
+    >"$tmp/crash/20261202-142854/vmcore-dmesg.txt"
+  printf 'older crash vmcore\n' >"$tmp/crash/20261129-141702/vmcore-dmesg.txt"
+  check "crash: saved dump inside the window" \
+    test "$(pstore_crash_saved_dump "$tmp/crash" "$lo" "$hi")" = 20261202-142854
+  check "crash: older crash outside the window stays out" \
+    test -z "$(pstore_crash_saved_dump "$tmp/crash" 1 2)"
+  mkdir -p "$tmp/crash.empty/20261202-142900"
+  : >"$tmp/crash.empty/20261202-142900/vmcore-dmesg.txt"
+  check "crash: an EMPTY vmcore-dmesg.txt is never saved" \
+    test -z "$(pstore_crash_saved_dump "$tmp/crash.empty" "$lo" "$hi")"
+  printf 'capture boot could not save\n' >"$tmp/crash/deadman-20261202-142900.txt"
+  printf 'too old\n' >"$tmp/crash/deadman-20261129-120000.txt"
+  check "crash: deadman inside the window" \
+    test "$(pstore_crash_deadman "$tmp/crash" "$lo" "$hi")" = "$tmp/crash/deadman-20261202-142900.txt"
+  check "crash: deadman outside the window stays out" \
+    test -z "$(pstore_crash_deadman "$tmp/crash" 1 2)"
+  check "crash: missing crash dir answers empty" \
+    test -z "$(pstore_crash_saved_dump "$tmp/crash.missing" "$lo" "$hi")"
+  check "crash: stamp epoch parses (split form)" \
+    test "$(pstore_crash_stamp_epoch '20261202-142854')" = "$(date -d '2026-12-02 14:28:54' +%s)"
+  check "crash: non-stamp name yields empty" test -z "$(pstore_crash_stamp_epoch 'garbage')"
+  # Newest match, and the pstore archive dir the capture boot writes itself.
+  mkdir -p "$tmp/crash/20261202-143500"
+  printf 'later crash vmcore\n' >"$tmp/crash/20261202-143500/vmcore-dmesg.txt"
+  check "crash: two dumps in the window answer the NEWEST" \
+    test "$(pstore_crash_saved_dump "$tmp/crash" "$lo" "$hi")" = 20261202-143500
+  printf 'later deadman\n' >"$tmp/crash/deadman-20261202-143600.txt"
+  check "crash: two deadman notes answer the NEWEST" \
+    test "$(pstore_crash_deadman "$tmp/crash" "$lo" "$hi")" = "$tmp/crash/deadman-20261202-143600.txt"
+  mkdir -p "$tmp/pstore/1796294123/001" "$tmp/pstore/1796294100/001" "$tmp/pstore/1796294150" "$tmp/pstore/notanumber"
+  : >"$tmp/pstore/1796294123/001/dmesg-efi_pstore-1"
+  : >"$tmp/pstore/1796294100/001/dmesg-efi_pstore-1"
+  alo=$((1796294100 - 60))
+  ahi=$((alo + 300))
+  check "archive: newest non-empty epoch dir in the window" \
+    test "$(pstore_archive_dir_in_window "$tmp/pstore" "$alo" "$ahi")" = 1796294123
+  check "archive: an empty epoch dir is no archive" test -z "$(pstore_archive_dir_in_window "$tmp/pstore" $((ahi)) $((ahi + 300)))"
+  check "archive: outside the window is out" test -z "$(pstore_archive_dir_in_window "$tmp/pstore" 1 2)"
+  check "archive: absent root is silent" test -z "$(pstore_archive_dir_in_window "$tmp/pstore.missing" "$alo" "$ahi")"
 
   # JSON escapes: a quote, a tab and a newline inside one FILE value.  The
   # \uXXXX path goes through printf '%b' '\U...', which bash only turns

@@ -244,7 +244,13 @@
         # censuses (the F35 anti-truncation rule), discriminator branch
         # proposals, un-evidenced-crashed-boot sweep, vacuum clock, and
         # since 2026-11-26 the kdump= verdict per boot (EFI-pstore records
-        # of the next boot, decoded by the shared pstore library).
+        # of the next boot, decoded by the shared pstore library).  Since
+        # freeze #68 (2026-12-02) also: the kdump capture boot detected
+        # from elfcorehdr= on its own kernel command line (end-kind
+        # [capture-boot], never a second crash), the dump= census over
+        # CRASH_DIR (saved / deadman / emergency / no-capture-boot inside
+        # the capture boot's window), and the +2 kdump= fallback when
+        # only the boot after the capture boot holds the pstore dump.
         crash-triage-selftest =
           pkgs.runCommand "crash-triage-selftest"
             {

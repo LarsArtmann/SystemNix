@@ -49,6 +49,26 @@
 # journal line of the 10 minutes after the cut.  The library's
 # PSTORE_JOURNALCTL seam is what the selftest stubs.
 #
+# Since freeze #68 (2026-12-02) the section also says whether the PULLED
+# boot itself is the kdump capture boot (elfcorehdr= on its kernel
+# command line), retries a zero-record capture boot against the boot
+# AFTER it (the capture boot reboots -f within seconds and usually
+# persists no journal, so the pstore import can land one boot later),
+# and renders what the capture window left in CRASH_DIR (the last 80
+# lines of a saved vmcore-dmesg.txt, or the first 40 lines of a deadman
+# note) via the CRASH_DIR seam.
+#
+# When the next boot is a NORMAL boot (kdump-save saves and reboots -f
+# before /var/log/journal is mounted, so the capture boot is invisible
+# and the next boot archived nothing), the section is decided by census
+# over [cut - 60 s, cut + BEP_NOJOURNAL_WINDOW_S]: a dump directory
+# whose capture-boot-journal.txt carries "kdump-save: wrote" is
+# "capture SAVED (by the crash-dir census)", a pstore archive directory
+# under PSTORE_ARCHIVE_ROOT (default /var/lib/systemd-pstore, which
+# kdump-save runs after) is "capture ARCHIVED (by the pstore-archive
+# census)" and cites it.  Selftest seam: a per-boot records fixture
+# (records.<boot-id>.jsonl) of the stub journalctl.
+#
 # Each pull first runs scripts/boot-evidence-scratch-gc.sh (quiet,
 # fail-soft) to reclaim scratch leaked by prior killed sessions —
 # age+holder-gated, so a concurrent pull's fresh scratch is never touched.
@@ -56,6 +76,18 @@ set -euo pipefail
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TASKS_DIR="$REPO_ROOT/docs/status/tasks"
+# Crash-dir census (freeze #68): what the capture boot left for the crash
+# before it (a saved vmcore-dmesg.txt, or a deadman note) lives here.
+CRASH_DIR="${CRASH_DIR:-/var/crash}"
+# Same association window as crash-triage.sh: the artifact's stamp (parsed
+# from its NAME as local time) must fall inside
+# [capture boot start - 60 s, capture boot end + 60 s], because the dir
+# holds history from older crashes too.
+BEP_CRASH_WINDOW_S=60
+# The journal-less capture boot (2026-12-03) may land its dump up to this
+# many seconds after the cut; same value as NOJOURNAL_WINDOW_S in
+# crash-triage.sh.
+BEP_NOJOURNAL_WINDOW_S=900
 
 # The pstore + kdump capture decoding lives in scripts/lib/pstore-records.sh,
 # resolved RELATIVE TO THIS SCRIPT: the flake check copies the script and its
@@ -448,7 +480,9 @@ bep_kdump_verdict() {
   # kdump capture line(s) on stdout. Pure.
   # The kdump-save JOURNAL lines decide; only their absence is read against
   # the pstore token, and a token of `none` never becomes "no crash".
-  local state="$1" text="$2" token="$3" fetch="$4" n
+  local state="$1" text="$2" token="$3" fetch="$4" n census_line archive_dir
+  archive_dir=$(pstore_archive_dir_in_window "${PSTORE_ARCHIVE_ROOT:-/var/lib/systemd-pstore}" "${cap_lo:-0}" "${cap_hi:-0}")
+  census_line=$(printf '%s\n' "$text" | head -n 1)
   case "$state" in
   saved | failed)
     n=$(printf '%s\n' "$text" | grep -c '')
@@ -463,6 +497,9 @@ bep_kdump_verdict() {
     printf '%s\n' "$text"
     printf '%s\n' '```'
     ;;
+  census-saved)
+    printf 'kdump: capture SAVED (by the crash-dir census): the capture boot left no journal, but the dump directory it wrote carries the line "%s" in its own copy of its journal.\n' "$census_line"
+    ;;
   none)
     case "$fetch:$token" in
     error:*)
@@ -476,6 +513,10 @@ bep_kdump_verdict() {
     *:main-kernel-panic-captured)
       printf 'kdump: capture UNKNOWN: the pstore dump is the panic text of the main kernel, but no kdump-save journal line exists in the %s min after the cut (the capture boot may not have persisted its journal; read /var/crash as root before concluding the vmcore-dmesg is missing).\n' \
         "$BEP_KDUMP_WINDOW_MIN"
+      ;;
+    *:archived-in-capture-boot)
+      printf 'kdump: capture ARCHIVED (by the pstore-archive census): no kdump-save line and no dump directory were found for this cut, but the capture boot archived the EFI pstore records itself under %s/%s (readable pstore dump, no vmcore-dmesg.txt).\n' \
+        "${PSTORE_ARCHIVE_ROOT:-/var/lib/systemd-pstore}" "$archive_dir"
       ;;
     *)
       printf 'kdump: capture UNKNOWN: no kdump-save journal line in the %s min after the cut and no pstore dump was archived by the next boot (token=%s). Expected after a clean shutdown or a cut that took no panic path; when the ledger calls this boot a crash, read /var/crash and /var/lib/systemd/pstore as root before concluding nothing was captured.\n' \
@@ -498,10 +539,37 @@ bep_kdump_verdict() {
   return 0
 }
 
+bep_render_dump_files() {
+  # <dump-file or ''> <deadman-file or ''> <nothing-reason>: the kdump dump
+  # section under the pstore section (what the capture boot's window left
+  # in CRASH_DIR).  Pure: reads only its arguments/files, so the selftest
+  # drives it with fixture paths.
+  local dump="$1" deadman="$2" nothing="$3"
+  if [ -n "$dump" ]; then
+    printf '%s\n' '## kdump dump (last 80 lines of vmcore-dmesg.txt)'
+    printf '\n'
+    printf '%s\n' '```'
+    tail -n 80 "$dump"
+    printf '%s\n' '```'
+  fi
+  if [ -n "$deadman" ]; then
+    printf '%s\n' "## kdump deadman (first 40 lines of ${deadman##*/})"
+    printf '\n'
+    printf '%s\n' '```'
+    head -n 40 "$deadman"
+    printf '%s\n' '```'
+  fi
+  if [ -z "$dump" ] && [ -z "$deadman" ]; then
+    printf 'kdump dump census: none (%s).\n' "$nothing"
+  fi
+  return 0
+}
+
 bep_render_pstore() {
-  # <next-boot-id or ''> <facts-block> <records-listing-file> <kdump-text>:
-  # pstore section on stdout. Pure: reads only its arguments/files.
-  local next="$1" facts="$2" records="$3" kdump="$4"
+  # <next-boot-id or ''> <facts-block> <records-listing-file> <kdump-text>
+  # <capture-flag> <answered-by-note>: pstore section on stdout. Pure:
+  # reads only its arguments/files.
+  local next="$1" facts="$2" records="$3" kdump="$4" capture_flag="$5" answered_by="$6"
   local fetch n fetch_err
   fetch=$(pstore_fact "$facts" fetch || true)
   n=$(pstore_fact "$facts" records || true)
@@ -514,8 +582,12 @@ Records: journalctl -b <next boot> -o json SYSLOG_IDENTIFIER=systemd-pstore, the
 kdump: the journal of the $BEP_KDUMP_WINDOW_MIN min after the cut, matched on the two lines kdump-save.service prints ("kdump-save: wrote /var/crash/" = saved, "kdump-save: vmcore-dmesg FAILED" = failed; modules/nixos/services/_kdump-capture-units.nix).
 An empty read is never evidence: records=0 means "that boot archived no dump", never "no crash".
 Next boot: ${next:-NONE (this is the newest boot in the journal)}
+kdump capture boot (the pulled boot itself carries elfcorehdr= on its kernel command line): $capture_flag
 EOF
   printf '%s\n' "$facts"
+  if [ -n "$answered_by" ]; then
+    printf 'pstore records answered by the boot AFTER the capture boot (%s): the capture boot archived none, and since the 2026-12-02 reboot -f capture path it usually persists no journal at all, so the import lands one boot later.\n' "$answered_by"
+  fi
   if [ "$fetch" = error ]; then
     printf 'pstore read FAILED: %s (fetch=error: the journal could not be read; the token above is the zero-record default and NOT a "no dump" answer).\n' \
       "${fetch_err:-journalctl exited non-zero}"
@@ -530,12 +602,16 @@ EOF
 }
 
 bep_pstore_live() (
-  # <next-boot-id or ''> <journal-cut-ts>: pstore section on stdout. The one
-  # impure pstore function: it reads the journal (through the library seam,
-  # which the selftest stubs). Subshell body: the parse globals and the
+  # <next-boot-id or ''> <journal-cut-ts> <pulled-boot-id>: pstore section
+  # plus kdump dump census on stdout. The one impure pstore function: it
+  # reads the journal (through the library seam, which the selftest stubs)
+  # and the CRASH_DIR census. Subshell body: the parse globals and the
   # scratch-dir EXIT trap stay scoped (same bash 5.3 hazard as bep_render).
   # Never fails: every read state renders as text, the pull goes on.
-  local next="$1" cut="$2" tmp jsonl fetch=nonext fetch_err='' facts kdump_state=nonext kdump_text='' range until token
+  local next="$1" cut="$2" pulled="$3" tmp jsonl fetch=nonext fetch_err='' facts kdump_state=nonext kdump_text='' range until token
+  local next_is_capture=no answered_by='' capture_flag='no'
+  local boots_txt next_line next2 jc ts1 ts2 cap_lo='' cap_hi=''
+  local dump_file='' dump_name='' archive_dir='' census_line='' cut_epoch='' deadman_file='' nothing_reason='the boot after this one is not a kdump capture boot (no kexec: no capture window to match CRASH_DIR against)'
   if [ -z "${PSTORE_RECORDS_LOADED:-}" ]; then
     printf '## %s\n\npstore: helper library MISSING at %s, so this section was NOT read (re-run the pull from a tree that carries scripts/lib/pstore-records.sh). An unread section is not a "no dump" answer.\n' \
       "$BEP_PSTORE_HEADING" "$BEP_PSTORE_LIB"
@@ -545,7 +621,15 @@ bep_pstore_live() (
   trap 'rm -rf "$tmp"' EXIT
   : >"$tmp/records"
   facts=$'token=none\nfetch=nonext'
+  # Capture-boot status straight from the pulled boot's own kernel command
+  # line (the library helper reads through the same PSTORE_JOURNALCTL seam).
+  if [ -n "$pulled" ] && pstore_boot_is_capture "$pulled"; then
+    capture_flag='yes (elfcorehdr= on its kernel command line)'
+  fi
   if [ -n "$next" ]; then
+    if pstore_boot_is_capture "$next"; then
+      next_is_capture=yes
+    fi
     if jsonl=$(pstore_journal_fetch "$next" 2>"$tmp/fetch.err"); then
       fetch=ok
     else
@@ -555,6 +639,20 @@ bep_pstore_live() (
       fetch_err=$(head -n 1 "$tmp/fetch.err")
     fi
     pstore_jsonl_parse <<<"$jsonl"
+    # The capture boot reboots -f within seconds and usually persists NO
+    # journal, so its pstore import can land in the boot AFTER it (freeze
+    # #68 shape): a zero-record capture-boot answer is retried there, and
+    # the section says which boot answered.  A FAILED read is never an
+    # answer and is never retried.
+    if [ "$next_is_capture" = yes ] && [ "$fetch" = ok ] && [ "$PSTORE_N" -eq 0 ]; then
+      jc=$(pstore_journalctl_cmd)
+      boots_txt=$("$jc" --list-boots --no-pager --quiet 2>/dev/null) || boots_txt=''
+      next2=$(printf '%s\n' "$boots_txt" | awk -v id="$next" '$2 == id {f=1; next} f {print $2; exit}')
+      if [ -n "$next2" ] && jsonl=$(pstore_journal_fetch "$next2" 2>"$tmp/fetch.err"); then
+        pstore_jsonl_parse <<<"$jsonl"
+        answered_by=$next2
+      fi
+    fi
     facts=$(
       pstore_facts
       printf 'fetch=%s\n' "$fetch"
@@ -579,9 +677,67 @@ bep_pstore_live() (
       kdump_text=$(head -n 1 "$tmp/kdump.err")
     fi
   fi
+  # What the capture boot's window left in CRASH_DIR. Two window shapes:
+  #  - the next boot IS the capture boot (2026-12-02 shape, it persisted a
+  #    journal): its own [start - 60 s, end + 60 s]; a running capture
+  #    boot has no end and therefore no window yet;
+  #  - the next boot is a NORMAL boot (the path since 2026-12-03: the
+  #    capture boot saves and reboots -f before /var/log/journal is
+  #    mounted, so it leaves no journal): the pulled boot's own
+  #    [cut - 60 s, cut + BEP_NOJOURNAL_WINDOW_S].
+  if [ -n "$next" ]; then
+    if [ "$next_is_capture" = yes ]; then
+      jc=$(pstore_journalctl_cmd)
+      boots_txt=$("$jc" --list-boots --no-pager --quiet 2>/dev/null) || boots_txt=''
+      next_line=$(printf '%s\n' "$boots_txt" | awk -v id="$next" '$2 == id {print; exit}')
+      if [ -n "$next_line" ]; then
+        ts1=$(printf '%s\n' "$next_line" | awk '{print $4, $5}')
+        ts2=$(printf '%s\n' "$next_line" | awk '{print $8, $9}')
+        # Zone names dropped: both stamps parse in the system's local zone,
+        # one frame with the artifact stamps (the nix sandbox has no tzdata).
+        ts1=$(date -d "$ts1" +%s 2>/dev/null) || ts1=''
+        ts2=$(date -d "$ts2" +%s 2>/dev/null) || ts2=''
+        [ -n "$ts1" ] && cap_lo=$((ts1 - BEP_CRASH_WINDOW_S))
+        [ -n "$ts2" ] && cap_hi=$((ts2 + BEP_CRASH_WINDOW_S))
+      fi
+    else
+      cut_epoch=$(date -d "$cut" +%s 2>/dev/null) || cut_epoch=''
+      [ -n "$cut_epoch" ] && cap_lo=$((cut_epoch - BEP_CRASH_WINDOW_S))
+      [ -n "$cut_epoch" ] && cap_hi=$((cut_epoch + BEP_NOJOURNAL_WINDOW_S))
+      nothing_reason="no dump directory and no deadman note of the capture window [cut - ${BEP_CRASH_WINDOW_S} s, cut + ${BEP_NOJOURNAL_WINDOW_S} s] in $CRASH_DIR (the boot after this one is no visible kdump capture boot: no kexec, or a capture boot that left no journal and wrote nothing)"
+    fi
+    if [ -n "$cap_lo" ] && [ -n "$cap_hi" ]; then
+      dump_name=$(pstore_crash_saved_dump "$CRASH_DIR" "$cap_lo" "$cap_hi")
+      [ -n "$dump_name" ] && dump_file="$CRASH_DIR/$dump_name/vmcore-dmesg.txt"
+      deadman_file=$(pstore_crash_deadman "$CRASH_DIR" "$cap_lo" "$cap_hi")
+      if [ -z "$dump_file" ] && [ -z "$deadman_file" ] && [ "$next_is_capture" = yes ]; then
+        nothing_reason="no dump directory and no deadman note of the capture window in $CRASH_DIR"
+      fi
+    elif [ "$next_is_capture" = yes ] && [ -n "$cap_lo" ]; then
+      nothing_reason='the capture boot is still running (no window end yet)'
+    elif [ "$next_is_capture" = yes ]; then
+      nothing_reason='the capture boot window could not be read from the journal'
+    fi
+  fi
   token=$(pstore_fact "$facts" token || true)
+  # A saved dump carries its capture boot's own journal copy. When the
+  # capture boot left no journal, that copy is the ONLY place the
+  # kdump-save line exists: it turns the journal's "no line" (and a pstore
+  # `none`, the capture boot archived the records itself) into SAVED.
+  # The pstore archive dir the capture boot wrote is cited the same way.
+  if [ -n "$dump_name" ] && grep -q 'kdump-save: wrote' "$CRASH_DIR/$dump_name/capture-boot-journal.txt" 2>/dev/null; then
+    census_line=$(grep -m1 'kdump-save: wrote' "$CRASH_DIR/$dump_name/capture-boot-journal.txt" 2>/dev/null || true)
+    [ "$kdump_state" = none ] && kdump_state=census-saved && kdump_text=$census_line
+    [ "$token" = none ] && token=archived-in-capture-boot
+    answered_by="census: $CRASH_DIR/$dump_name/capture-boot-journal.txt (the capture boot left no journal of its own)"
+  fi
+  archive_dir=$(pstore_archive_dir_in_window "${PSTORE_ARCHIVE_ROOT:-/var/lib/systemd-pstore}" "${cap_lo:-0}" "${cap_hi:-0}")
+  if [ -n "$archive_dir" ] && [ "$token" = none ]; then
+    token=archived-in-capture-boot
+  fi
   kdump_text=$(bep_kdump_verdict "$kdump_state" "$kdump_text" "$token" "$fetch")
-  bep_render_pstore "$next" "$facts" "$tmp/records" "$kdump_text"
+  bep_render_pstore "$next" "$facts" "$tmp/records" "$kdump_text" "$capture_flag" "$answered_by"
+  bep_render_dump_files "$dump_file" "$deadman_file" "$nothing_reason"
 )
 
 bep_render() (
@@ -1085,16 +1241,30 @@ CHSTUB
   {
     printf '#!%s\n' "$BASH"
     cat <<'JCTL'
-# Stub journalctl of the selftest (boot-evidence-pull.sh): the records query and the kdump range each answer from a fixture file.
+# Stub journalctl of the selftest (boot-evidence-pull.sh): the boot index, the kernel command-line read, the records query and the kdump range each answer from a fixture file (records and cmdline keyed per boot id when a per-id fixture exists).
 printf '%s\n' "$*" >>"$BEP_STUB_DIR/jctl.calls"
-case " $* " in
+q=$*
+b=''
+while [ $# -gt 0 ]; do
+  case "$1" in -b) b=$2; break ;; esac
+  shift
+done
+case " $q " in
+*' --list-boots '*)
+  cat "$BEP_STUB_DIR/boots.txt"
+  ;;
+*' -k '*)
+  f="$BEP_STUB_DIR/cmdline.$b"; [ -r "$f" ] || f="$BEP_STUB_DIR/cmdline.plain"
+  cat "$f"
+  ;;
 *' --since '*)
   [ -z "${BEP_STUB_FAIL_RANGE:-}" ] || { echo "stub journalctl: range unreadable" >&2; exit 1; }
   cat "$BEP_STUB_DIR/kdump.range"
   ;;
 *' -o json '*)
   [ -z "${BEP_STUB_FAIL_JSON:-}" ] || { echo "stub journalctl: boot unreadable" >&2; exit 1; }
-  cat "$BEP_STUB_DIR/records.jsonl"
+  f="$BEP_STUB_DIR/records.$b.jsonl"; [ -r "$f" ] || f="$BEP_STUB_DIR/records.jsonl"
+  cat "$f"
   ;;
 *)
   echo "stub journalctl: unexpected query: $*" >&2
@@ -1107,6 +1277,14 @@ JCTL
   # Scoped to the selftest subshell on purpose: the stub must not outlive it.
   # shellcheck disable=SC2031
   export PSTORE_JOURNALCTL="$tmp/bin/journalctl" PSTORE_ARCHIVE_ROOT=''
+  # The crash-dir census of the pstore section must answer from fixture
+  # dirs, never from the host /var/crash.
+  mkdir -p "$tmp/crash"
+  CRASH_DIR="$tmp/crash"
+  # Kernel command-line fixtures: the plain shape (not a capture boot) is
+  # the default answer of the -k branch.
+  printf '%s\n' 'Command line: BOOT_IMAGE=/boot/vmlinuz root=/dev/md0 crashkernel=512M' >"$tmp/stub/cmdline.plain"
+  : >"$tmp/stub/boots.txt"
 
   # Records + kdump SAVED: the shape of a working capture path.  The main
   # kernel's long uptime stamps are the dump, and kdump-save.service wrote
@@ -1123,7 +1301,7 @@ JSONL
 2026-11-25T11:06:07+01:00 evo-x2 systemd[1]: kdump-save.service: Deactivated successfully.
 RANGE
   : >"$tmp/stub/jctl.calls"
-  bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" >"$tmp/pstore-saved.md"
+  bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-saved.md"
   check "pstore: heading" grep -qF '## pstore (EFI) crash dump and kdump capture line (read from the next boot)' "$tmp/pstore-saved.md"
   check "pstore: next boot cited" grep -qF 'Next boot: 0737ecd796a143208516dbcff4e46e07' "$tmp/pstore-saved.md"
   check "pstore: library fields rendered" grep -qxF 'token=main-kernel-panic-captured' "$tmp/pstore-saved.md"
@@ -1138,13 +1316,17 @@ RANGE
   check "pstore: exactly one kdump journal line listed" test "$(sed -n '/^kdump: capture SAVED/,$p' "$tmp/pstore-saved.md" | grep -c 'kdump-save: wrote')" = 1
   check "pstore: records query = next boot + validated selector" grep -qxF -- '--quiet --no-pager -b 0737ecd796a143208516dbcff4e46e07 -o json SYSLOG_IDENTIFIER=systemd-pstore' "$tmp/stub/jctl.calls"
   check "pstore: kdump range = cut .. cut + 10 min" grep -qxF -- '--quiet --no-pager -o short-iso --since 2026-11-25 11:05:51 --until 2026-11-25 11:15:51' "$tmp/stub/jctl.calls"
-  check "pstore: exactly two journal reads" test "$(grep -c '' "$tmp/stub/jctl.calls")" = 2
+  # Reads per pstore section: the pulled boot's cmdline, the next boot's
+  # cmdline, the next boot's records, the kdump range (the next boot is no
+  # capture boot here, so no boot index and no +2 retry).
+  check "pstore: exactly four journal reads" test "$(grep -c '' "$tmp/stub/jctl.calls")" = 4
+  check "pstore: pulled boot is no capture boot" grep -qxF 'kdump capture boot (the pulled boot itself carries elfcorehdr= on its kernel command line): no' "$tmp/pstore-saved.md"
 
   # No records: the next boot archived nothing (clean shutdown class).  The
   # section says so and the call is not an error.
   : >"$tmp/stub/records.jsonl"
   printf '%s\n' '2026-11-25T11:06:05+01:00 evo-x2 systemd[1]: Reached target Multi-User System.' >"$tmp/stub/kdump.range"
-  bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" >"$tmp/pstore-none.md"
+  bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-none.md"
   check "pstore none: token none" grep -qxF 'token=none' "$tmp/pstore-none.md"
   check "pstore none: records=0" grep -qxF 'records=0' "$tmp/pstore-none.md"
   check "pstore none: section says what zero means" grep -qF 'records=0 means "that boot archived no dump", never "no crash"' "$tmp/pstore-none.md"
@@ -1160,7 +1342,7 @@ RANGE
 {"SYSLOG_IDENTIFIER":"systemd-pstore","FILE":"Panic#1 Part1\n<0>[   13.064395] Kernel panic - not syncing: System is deadlocked on memory\n","MESSAGE":"PStore dmesg-efi_pstore-179560116501001 moved to /var/lib/systemd/pstore/1795601165/001/dmesg-efi_pstore-179560116501001"}
 JSONL
   : >"$tmp/stub/kdump.range"
-  bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" >"$tmp/pstore-capoom.md"
+  bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-capoom.md"
   check "pstore cap-OOM: token" grep -qxF 'token=capture-kernel-OOM' "$tmp/pstore-capoom.md"
   check "pstore cap-OOM: pages_ram" grep -qxF 'pages_ram=131118' "$tmp/pstore-capoom.md"
   check "pstore cap-OOM: deadlocked" grep -qxF 'deadlocked=1' "$tmp/pstore-capoom.md"
@@ -1170,32 +1352,36 @@ JSONL
   # ran and could not write the dmesg.  The verdict must come from that
   # line, never from the pstore token (here the capture-kernel OOM shape).
   printf '%s\n' '2026-11-25T11:06:05+01:00 evo-x2 kdump-save-start[467]: kdump-save: vmcore-dmesg FAILED (rc=1) - check pstore as fallback' >"$tmp/stub/kdump.range"
-  bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" >"$tmp/pstore-kdump-failed.md"
+  bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-kdump-failed.md"
   check "pstore kdump-failed: verdict from the journal line" grep -qF 'kdump: capture FAILED: kdump-save.service ran but vmcore-dmesg FAILED' "$tmp/pstore-kdump-failed.md"
   check "pstore kdump-failed: the line is listed" grep -qF 'kdump-save: vmcore-dmesg FAILED (rc=1) - check pstore as fallback' "$tmp/pstore-kdump-failed.md"
   check "pstore kdump-failed: never SAVED" bash -c "! grep -q 'kdump: capture SAVED' '$tmp/pstore-kdump-failed.md'"
 
   # No next boot (the pulled boot is the newest one): nothing to ask.
   : >"$tmp/stub/jctl.calls"
-  bep_pstore_live "" "2026-11-25 11:05:51" >"$tmp/pstore-nonext.md"
+  bep_pstore_live "" "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-nonext.md"
   check "pstore nonext: next boot NONE" grep -qF 'Next boot: NONE (this is the newest boot in the journal)' "$tmp/pstore-nonext.md"
   check "pstore nonext: fetch=nonext" grep -qxF 'fetch=nonext' "$tmp/pstore-nonext.md"
   check "pstore nonext: kdump UNKNOWN names the missing next boot" grep -qF 'kdump: capture UNKNOWN: no next boot in the journal' "$tmp/pstore-nonext.md"
-  check "pstore nonext: journal never asked" test ! -s "$tmp/stub/jctl.calls"
+  # Only the pulled boot's own command-line read happens: no next boot, so
+  # no records query and no kdump range.
+  check "pstore nonext: only the pulled cmdline was asked" test "$(grep -c '' "$tmp/stub/jctl.calls")" = 1
+  check "pstore nonext: that read is the -k query" \
+    grep -qxF -- '-b 8b31b428b94e49048dfa2c47573dcb82 -k --no-pager -o cat' "$tmp/stub/jctl.calls"
 
   # Unreadable journal: NOT an answer.  Each failed read surfaces as its own
   # error and nothing renders as a "no dump" claim.  The kdump range fixture
   # is emptied first, so a read that SUCCEEDS here finds no line.
   : >"$tmp/stub/kdump.range"
-  BEP_STUB_FAIL_JSON=1 BEP_STUB_FAIL_RANGE=1 bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" >"$tmp/pstore-error.md"
+  BEP_STUB_FAIL_JSON=1 BEP_STUB_FAIL_RANGE=1 bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-error.md"
   check "pstore error: fetch=error" grep -qxF 'fetch=error' "$tmp/pstore-error.md"
   check "pstore error: records read failure surfaced" grep -qF 'pstore read FAILED: stub journalctl: boot unreadable' "$tmp/pstore-error.md"
   check "pstore error: kdump read failure surfaced" grep -qF 'kdump: capture UNKNOWN: the journal read for the 10 min after the cut FAILED (stub journalctl: range unreadable)' "$tmp/pstore-error.md"
   check "pstore error: never claims no dump" bash -c "! grep -q 'archived no pstore dump' '$tmp/pstore-error.md'"
-  BEP_STUB_FAIL_RANGE=1 bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" >"$tmp/pstore-error-range.md"
+  BEP_STUB_FAIL_RANGE=1 bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-error-range.md"
   check "pstore error-range: records still read" grep -qxF 'fetch=ok' "$tmp/pstore-error-range.md"
   check "pstore error-range: kdump read failure surfaced" grep -qF 'kdump: capture UNKNOWN: the journal read for the 10 min after the cut FAILED (stub journalctl: range unreadable)' "$tmp/pstore-error-range.md"
-  BEP_STUB_FAIL_JSON=1 bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" >"$tmp/pstore-error-json.md"
+  BEP_STUB_FAIL_JSON=1 bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-error-json.md"
   check "pstore error-json: kdump line read anyway" grep -qF 'kdump: capture UNKNOWN: no kdump-save journal line in the 10 min after the cut, and the pstore read FAILED' "$tmp/pstore-error-json.md"
 
   # kdump line states that the stub legs above do not reach: the FAILED
@@ -1211,6 +1397,92 @@ JSONL
   check "kdump none over a main-kernel dump: UNKNOWN, not FAILED" grep -qF 'kdump: capture UNKNOWN: the pstore dump is the panic text of the main kernel' <<<"$kd"
   kd=$(bep_kdump_verdict none '' capture-kernel-panicked ok)
   check "kdump none over a capture-kernel panic: FAILED" grep -qF 'kdump: capture FAILED: no kdump-save journal line in the 10 min after the cut and the pstore dump is the panic of the capture kernel itself (token=capture-kernel-panicked' <<<"$kd"
+
+  # Freeze-#68 legs (2026-12-02): the NEXT boot is the kdump capture boot
+  # (elfcorehdr= on its own kernel command line), it answers zero records,
+  # and the boot AFTER it holds the main kernel's panic - the section must
+  # name that +2 boot.  The capture window holds the saved dump of the
+  # crashed boot, rendered as the last 80 lines of vmcore-dmesg.txt.
+  cat >"$tmp/stub/boots.txt" <<'BOOTS'
+-2 bbbb1111bbbb1111bbbb1111bbbb1111 Tue 2026-11-24 20:46:44 CET Wed 2026-11-25 08:57:47 CET
+-1 cafebabecafebabecafebabecafebabe Wed 2026-11-25 08:58:54 CET Wed 2026-11-25 09:00:10 CET
+ 0 deadbeefdeadbeefdeadbeefdeadbeef Wed 2026-11-25 09:00:11 CET Wed 2026-11-25 09:10:00 CET
+BOOTS
+  printf '%s\n' 'Command line: elfcorehdr=0x36000000 init=/nix/store/init irqpoll maxcpus=1 reset_devices 1' \
+    >"$tmp/stub/cmdline.cafebabecafebabecafebabecafebabe"
+  : >"$tmp/stub/records.cafebabecafebabecafebabecafebabe.jsonl"
+  cat >"$tmp/stub/records.deadbeefdeadbeefdeadbeefdeadbeef.jsonl" <<'JSONL'
+{"SYSLOG_IDENTIFIER":"systemd-pstore","FILE":"Panic#1 Part1\n<0>[ 86412.400000] Kernel panic - not syncing: stub main-kernel panic behind the capture boot\n","MESSAGE":"PStore dmesg-efi_pstore-179580000001001 moved to /var/lib/systemd/pstore/1795800000/001/dmesg-efi_pstore-179580000001001"}
+JSONL
+  mkdir -p "$tmp/crash/20261125-090000"
+  cp "$fixture_dir/d9dee340-vmcore-dmesg.txt" "$tmp/crash/20261125-090000/vmcore-dmesg.txt"
+  bep_pstore_live cafebabecafebabecafebabecafebabe "2026-11-25 08:57:47" bbbb1111bbbb1111bbbb1111bbbb1111 >"$tmp/pstore-capwin.md"
+  check "capwin: pulled boot says capture boot: no" grep -qxF 'kdump capture boot (the pulled boot itself carries elfcorehdr= on its kernel command line): no' "$tmp/pstore-capwin.md"
+  check "capwin: the +2 boot answered and is named" grep -qF 'pstore records answered by the boot AFTER the capture boot (deadbeefdeadbeefdeadbeefdeadbeef)' "$tmp/pstore-capwin.md"
+  check "capwin: token from the +2 records" grep -qxF 'token=main-kernel-panic-captured' "$tmp/pstore-capwin.md"
+  check "capwin: dump tail heading" grep -qF '## kdump dump (last 80 lines of vmcore-dmesg.txt)' "$tmp/pstore-capwin.md"
+  check "capwin: last line of the dump rendered" grep -qxF '<0>[ 12345.680100] CPU: 3 PID: 1 Comm: systemd Not tainted 7.3.6 #1-NixOS' "$tmp/pstore-capwin.md"
+  check "capwin: panic line rendered" grep -qxF '<0>[ 12345.680000] Kernel panic - not syncing: hung_task: blocked tasks' "$tmp/pstore-capwin.md"
+  # tail -n 80, not cat: the fixture has 86 lines, its first 6 are cut.
+  check "capwin: dump head truncated (filler 01 gone)" \
+    bash -c "! grep -qF 'filler line 01 ' '$tmp/pstore-capwin.md'"
+  check "capwin: dump tail kept (filler 05 there)" \
+    grep -qF 'filler line 05 ' "$tmp/pstore-capwin.md"
+  check "capwin: boot index asked for the +2 id" \
+    grep -qxF -- '--list-boots --no-pager --quiet' "$tmp/stub/jctl.calls"
+
+  # The PULLED boot itself is the capture boot, and an empty crash dir
+  # renders the one-line neither-answer.
+  mkdir -p "$tmp/crash-none"
+  CRASH_DIR="$tmp/crash-none" bep_pstore_live cafebabecafebabecafebabecafebabe "2026-11-25 08:57:47" cafebabecafebabecafebabecafebabe >"$tmp/pstore-pulled-cap.md"
+  check "pulled-cap: capture boot yes line" grep -qxF 'kdump capture boot (the pulled boot itself carries elfcorehdr= on its kernel command line): yes (elfcorehdr= on its kernel command line)' "$tmp/pstore-pulled-cap.md"
+  check "pulled-cap: neither dump nor deadman renders the census line" \
+    grep -qF 'kdump dump census: none (no dump directory and no deadman note of the capture window in' "$tmp/pstore-pulled-cap.md"
+
+  # A deadman note inside the window renders its first lines instead.
+  mkdir -p "$tmp/crash-dead"
+  printf 'capture boot could not save the dump\ncrash kernel never started\n' >"$tmp/crash-dead/deadman-20261125-090030.txt"
+  CRASH_DIR="$tmp/crash-dead" bep_pstore_live cafebabecafebabecafebabecafebabe "2026-11-25 08:57:47" bbbb1111bbbb1111bbbb1111bbbb1111 >"$tmp/pstore-deadman.md"
+  check "deadman: heading names the file" grep -qF '## kdump deadman (first 40 lines of deadman-20261125-090030.txt)' "$tmp/pstore-deadman.md"
+  check "deadman: body rendered" grep -qxF 'capture boot could not save the dump' "$tmp/pstore-deadman.md"
+  check "deadman: no dump heading" bash -c "! grep -q '## kdump dump' '$tmp/pstore-deadman.md'"
+
+  # The journal-less capture boot (the path since 2026-12-03): the NEXT
+  # boot is a normal one that archived no record (the capture boot archived
+  # them itself), and the dump sits in the pulled boot's own window
+  # [cut - 60 s, cut + 900 s] with the kdump-save line only in its copy of
+  # the capture boot's journal.  The census must turn that into SAVED and
+  # render the dump tail.
+  mkdir -p "$tmp/crash-nojournal/20261125-110600" "$tmp/pstore-nojournal/1795601151/001"
+  cp "$fixture_dir/d9dee340-vmcore-dmesg.txt" "$tmp/crash-nojournal/20261125-110600/vmcore-dmesg.txt"
+  printf '%s\n' 'Nov 25 11:06:05 evo-x2 systemd[1]: Finished Platform Persistent Storage Archival.' 'Nov 25 11:06:05 evo-x2 kdump-save-start[467]: kdump-save: wrote /var/crash/20261125-110600/vmcore-dmesg.txt' >"$tmp/crash-nojournal/20261125-110600/capture-boot-journal.txt"
+  : >"$tmp/pstore-nojournal/1795601151/001/dmesg-efi_pstore-1"
+  CRASH_DIR="$tmp/crash-nojournal" PSTORE_ARCHIVE_ROOT="$tmp/pstore-nojournal" bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-nojournal.md"
+  check "nojournal: SAVED by the census" grep -qF 'kdump: capture SAVED (by the crash-dir census)' "$tmp/pstore-nojournal.md"
+  check "nojournal: the kdump-save line is quoted" grep -qF 'kdump-save: wrote /var/crash/20261125-110600/vmcore-dmesg.txt' "$tmp/pstore-nojournal.md"
+  check "nojournal: dump tail rendered" grep -qF '## kdump dump (last 80 lines of vmcore-dmesg.txt)' "$tmp/pstore-nojournal.md"
+  check "nojournal: never UNKNOWN" bash -c "! grep -q 'kdump: capture UNKNOWN' '$tmp/pstore-nojournal.md'"
+  # Same world without the dump's journal copy: the pstore archive dir the
+  # capture boot wrote still rules out "nothing was captured".
+  cut_epoch=$(date -d '2026-11-25 11:05:51' +%s)
+  # No kdump-save line exists anywhere in this world.
+  : >"$tmp/stub/kdump.range"
+  mkdir -p "$tmp/crash-nojournal-bare/20261125-110600" "$tmp/pstore-bare/$cut_epoch/001"
+  cp "$fixture_dir/d9dee340-vmcore-dmesg.txt" "$tmp/crash-nojournal-bare/20261125-110600/vmcore-dmesg.txt"
+  : >"$tmp/pstore-bare/$cut_epoch/001/dmesg-efi_pstore-1"
+  # The next boot archived nothing itself: with kdump-save ordered after
+  # systemd-pstore the capture boot took the records. A per-boot empty
+  # records fixture answers for boot A; removed again for the next leg.
+  boot_a=0737ecd796a143208516dbcff4e46e07
+  : >"$tmp/stub/records.$boot_a.jsonl"
+  CRASH_DIR="$tmp/crash-nojournal-bare" PSTORE_ARCHIVE_ROOT="$tmp/pstore-bare" bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-bare.md"
+  check "bare: dump rendered without a journal copy" grep -qF '## kdump dump (last 80 lines of vmcore-dmesg.txt)' "$tmp/pstore-bare.md"
+  check "bare: ARCHIVED verdict names the archive dir" grep -qF "kdump: capture ARCHIVED (by the pstore-archive census)" "$tmp/pstore-bare.md"
+  check "bare: archive dir is cited" grep -qF "/$cut_epoch " "$tmp/pstore-bare.md"
+  rm -f "$tmp/stub/records.$boot_a.jsonl"
+  # Outside the window is history: nothing renders and nothing is claimed.
+  CRASH_DIR="$tmp/crash" PSTORE_ARCHIVE_ROOT='' bep_pstore_live 0737ecd796a143208516dbcff4e46e07 "2026-11-25 11:05:51" 8b31b428b94e49048dfa2c47573dcb82 >"$tmp/pstore-outside.md"
+  check "outside: no dump from an older crash" grep -qF 'kdump dump census: none (no dump directory and no deadman note of the capture window [cut - 60 s' "$tmp/pstore-outside.md"
 
   # Write path: refuses to overwrite an existing evidence file.
   printf 'existing\n' >"$tmp/target.md"
@@ -1269,6 +1541,8 @@ BOOTS
   check "e2e: behind-tail verdict in the file" grep -qF 'Verdict: alive-behind.' "$tmp/e2e/evidence.md"
   check "e2e: death window = journal cut -> next boot" grep -qF 'Window: 1795601151000000000 -> 1795601211000000000 epoch-ns UTC' "$tmp/e2e/evidence.md"
   check "e2e: pstore section read the NEXT boot by id" grep -qF 'Next boot: 0737ecd796a143208516dbcff4e46e07' "$tmp/e2e/evidence.md"
+  check "e2e: pulled boot is no capture boot" grep -qxF 'kdump capture boot (the pulled boot itself carries elfcorehdr= on its kernel command line): no' "$tmp/e2e/evidence.md"
+  check "e2e: no capture window census line" grep -qF 'kdump dump census: none (no dump directory and no deadman note of the capture window [cut - 60 s, cut + 900 s]' "$tmp/e2e/evidence.md"
   check "e2e: capture-kernel token decoded" grep -qxF 'token=capture-kernel-OOM' "$tmp/e2e/evidence.md"
   check "e2e: kdump SAVED line in the file" grep -qF 'kdump: capture SAVED:' "$tmp/e2e/evidence.md"
   check "e2e: census counts the fixture" grep -qF -- '- oom-lines: 11' "$tmp/e2e/evidence.md"
@@ -1431,9 +1705,11 @@ main() {
     bep_scratch pstore_sect_path "${XDG_CACHE_HOME:-$HOME/.cache}/boot-evidence/pstore.XXXXXX"
     ch_status=$(bep_ch_fetch "$lo_ns" "$hi_ns" "$tail_n" "$ch_out" "$ch_err" "$ch_ctl")
     bep_render_ch "$lo_ns" "$hi_ns" "$tail_n" "$ch_status" "$ch_out" "$ch_ctl" >"$ch_sect_path"
-    # pstore dump + kdump capture line of the NEXT boot. Fails soft by
-    # design: every read state (none, error, no next boot) renders as text.
-    bep_pstore_live "$BEP_NEXT_ID" "$BEP_LAST_TS" >"$pstore_sect_path"
+    # pstore dump + kdump capture line of the NEXT boot, plus the capture
+    # boot status of the PULLED boot and its CRASH_DIR census. Fails soft
+    # by design: every read state (none, error, no next boot) renders as
+    # text.
+    bep_pstore_live "$BEP_NEXT_ID" "$BEP_LAST_TS" "$BEP_ID" >"$pstore_sect_path"
     bep_render "$BEP_DUMP" "$id8" "$BEP_ID" "$BEP_FIRST_TS" "$BEP_LAST_TS" "$ch_sect_path" "$pstore_sect_path" | bep_write "$out"
     ;;
   esac
