@@ -14,6 +14,7 @@ _: {
         #!${pkgs.python3.interpreter}
         import json
         import os
+        import selectors
         import subprocess
         import sys
         import time
@@ -31,7 +32,13 @@ _: {
             print("[smart-audio] FATAL: invalid SMART_AUDIO_OUTPUTS JSON", file=sys.stderr)
             sys.exit(1)
 
-        DEBOUNCE_SEC = 0.5
+        # A focus change must stay put for SETTLE_SEC before the profile is
+        # switched, and two switches are kept COOLDOWN_SEC apart. Every
+        # switch tears the HDMI sink down and re-creates it, so a pointer
+        # merely crossing the outputs must not flip the audio (2026-12-03:
+        # 46 switches in 14 days, several of them 3 s apart).
+        SETTLE_SEC = float(os.environ.get("SMART_AUDIO_SETTLE_SEC", "1.0"))
+        SWITCH_COOLDOWN_SEC = float(os.environ.get("SMART_AUDIO_COOLDOWN_SEC", "2.0"))
 
         device_id = None
         device_name = ""
