@@ -18,10 +18,17 @@
 #   - IO-domain gauges (PSI bp, disk in-flight, btrfs metadata fill,
 #     zram fill) into the node_exporter textfile dir — the 2026-09-18/19
 #     IO-audit observability surface.
+#   - Storage ledger: storage_collector_dir_bytes{path} gauges, the
+#     recursive byte totals of residue trees no unprivileged reader can
+#     see (monitor365-server's state dir: the 2026-11-03 owner du read
+#     145G where the agent-side du read 3.9G). PSI-gated and time-budgeted
+#     by the crate.
 #
 # The service module (options: intervalSecs, warnPercent, clearPercent,
 # removalCycles, textfile, skipFsTypes, trackFsTypes, maxFileMb,
-# keepFiles, dataDir) lives in the storage-collector flake.
+# keepFiles, dataDir, dirSizes, dirSizeIntervalCycles, dirSizePsiMaxBp,
+# dirSizePerRootSecs, dirSizeGlobalTimeoutSecs) lives in the
+# storage-collector flake.
 {
   inputs,
   ...
@@ -41,6 +48,14 @@
       historyRepo = "/mnt/pool/backups/restic-storage-history";
       historyPasswordFile = "/var/lib/restic-storage-history/password";
       historyMarker = "${historyRepo}/.last_success";
+      # Ledger roots: service-owned trees an unprivileged du cannot enter.
+      # Read from the monitor365-server module's own option so a state-dir
+      # move (the relocation decision in docs/todo/storage.md) carries the
+      # gauge along instead of leaving it on an empty leftover directory.
+      ledgerRoots = lib.optional (
+        options ? services.monitor365-server
+      ) config.services.monitor365-server.stateDir;
+      ledgerOn = cfg.dirSizes != [ ];
       historyPasswordSetup = pkgs.writeShellApplication {
         name = "restic-storage-history-password-setup";
         runtimeInputs = [ pkgs.coreutils ];
@@ -160,6 +175,19 @@
           # btrfs metadata fill, zram fill, health) — see the I/O Stall
           # Rate + Storage Collector Health checks in gatus-config.nix.
           textfile = lib.mkDefault "${textfileDir}/storage-collector.prom";
+          # Storage ledger budgets are pinned here rather than inherited:
+          # they encode the owner's constraint for this host ("never add IO
+          # pressure to a restrained server"), and an upstream default
+          # change must not loosen them silently.
+          #   psi 1000 bp   no walk while io PSI some avg10 is >= 10 %
+          #   per-root 60 s one tree's walk stops and publishes a flagged
+          #                 partial total
+          #   global 300 s  the whole refresh republishes the previous totals
+          dirSizes = lib.mkDefault ledgerRoots;
+          dirSizeIntervalCycles = lib.mkDefault 20;
+          dirSizePsiMaxBp = lib.mkDefault 1000;
+          dirSizePerRootSecs = lib.mkDefault 60;
+          dirSizeGlobalTimeoutSecs = lib.mkDefault 300;
         };
 
         systemd.services.storage-collector.serviceConfig = {
@@ -168,8 +196,18 @@
           # restart the daemon's final rename lands on a foreign-owned
           # .prom — CAP_FOWNER is the house fix. The crate writes a
           # pid-unique tmp so the tmp itself never collides.
-          AmbientCapabilities = [ "CAP_FOWNER" ];
-          CapabilityBoundingSet = [ "CAP_FOWNER" ];
+          #
+          # Ledger: the daemon is a DynamicUser, so a ledger root it cannot
+          # enter comes back unreadable (bytes 0, errors 1) and DROPS OUT
+          # of the published set, leaving no series at all. That is the
+          # same blind spot the gauge exists to close, so the read-only
+          # door travels with dirSizes: CAP_DAC_READ_SEARCH bypasses the
+          # read/search checks only (no DAC_OVERRIDE). AmbientCapabilities
+          # grants it and CapabilityBoundingSet keeps it reachable; both
+          # follow dirSizes so a host without a ledger keeps the smaller
+          # grant (capability-grant-audit).
+          AmbientCapabilities = [ "CAP_FOWNER" ] ++ lib.optionals ledgerOn [ "CAP_DAC_READ_SEARCH" ];
+          CapabilityBoundingSet = [ "CAP_FOWNER" ] ++ lib.optionals ledgerOn [ "CAP_DAC_READ_SEARCH" ];
           # ProtectSystem=strict upstream: the textfile dir must be
           # writable next to the StateDirectory.
           ReadWritePaths = [ textfileDir ];
@@ -350,6 +388,15 @@
         #   3. Freshness sidecar below: the textfile gauges going stale was
         #      INVISIBLE — the health check owns the gauge VALUE, nothing
         #      owned the gauge AGE.
+        #   4. Background IO tier (2026-12-03, with the storage ledger): the
+        #      ledger walk is the daemon's one bulk-IO leg (recursive
+        #      metadata over the ledger roots). BE/6 puts it under desktop
+        #      and database traffic on the QLC's BFQ queue, below the crate's
+        #      PSI gate and budgets, and it is what keeps the daemon off the
+        #      io-tier-coverage-audit allowlist. The tier's values are read
+        #      off the ioTier helper (backup.nix precedent): this literal
+        #      and the capability block above are merged by the parser, so a
+        #      second `serviceConfig = ioTier.background` line cannot exist.
         systemd.services.storage-collector = {
           startLimitBurst = 8;
           startLimitIntervalSec = 300;
@@ -357,6 +404,8 @@
             RestartSec = lib.mkDefault "30s";
             TimeoutStopSec = "60s";
             ProtectKernelLogs = lib.mkForce false;
+            IOSchedulingClass = ioTier.background.IOSchedulingClass;
+            IOSchedulingPriority = ioTier.background.IOSchedulingPriority;
           };
         };
 

@@ -161,7 +161,6 @@
             "indexer-web"
             "openseo"
             "overview"
-            "storage-collector"
             "taskchampion-sync-server"
             "visionreviewd"
             "wifi-failover"
