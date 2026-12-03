@@ -315,3 +315,21 @@ Still open from 06:01 and not repeated as questions: the evo-x2 power mode and t
   still not dprint-formatted and still half-integrated.
 - `SystemNix` HEAD is now `2b20f573c` (12:41:27), which committed the first version of this report.
 - Still waiting for the owner's instructions. No follow-up was sent to any agent.
+
+## Addendum 2 (17:05 CET, written with the 16:50 status report)
+
+- **Correction of the cost line in the 12:45 addendum** ("Agent spend so far: $0.18 for the three
+  agents, plus the in-flight fetch batches, which the status view does not price") and of the title's
+  "agents running": `agent_status` at 16:50 shows the three round-1 agents at $0.31, $0.27 and $0.19
+  ($0.77), with 54, 50 and 49 tool calls, last written 13:32, 14:02 and 14:07. They were woken by
+  their own in-flight background searches after the 12:45 addendum had called two of them finished.
+  With the search helpers they spawned (about $0.09 certain, $0.04 unattributed) and the three
+  round-2 agents ($0.06, all dead on "Usage limit reached for 5 hour", reset 22:23:16 CET), today's
+  spend is about $0.92 to $0.96. The 12:50 estimate for three more agents ("about $0.15 to 0.30")
+  was wrong by the same mechanism.
+- **The agent files grew after the 12:26 full read** (from 103, 70 and 156 lines to 112, 103 and 165).
+  The new rows (Threadripper coolers, Xeon wall power, Xeon Cinebench) are unread in full and
+  unverified.
+- **The report is unchanged since 12:36** (`reports` HEAD `ff40a2d`): still half-integrated, still not
+  dprint-formatted. Prices and benchmark scores are in hand first-hand now; see
+  `2026-12-03_16-50_xeon-threadripper-prices-benchmarks-first-hand-in-hand-report-still-half-integrated-round2-agents-dead-usage-limit-status.md`.
