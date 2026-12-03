@@ -340,9 +340,10 @@
         reports-system = 8113;
 
         # pim-sync dashboard — read-only receipt/metrics WebUI (`pim-sync ui`,
-        # upstream nixosModules.pim-sync dashboard unit), NetBird-mesh bind
-        # on evo-x2 with bearer-token auth (upstream eval assertion refuses
-        # non-loopback without a token). 8111, NOT the upstream default
+        # upstream nixosModules.pim-sync dashboard unit), loopback bind on
+        # evo-x2 behind Caddy (https://pimsync.<domain>) with bearer-token
+        # login (upstream eval assertion refuses non-loopback without a
+        # token). 8111, NOT the upstream default
         # 8099: inboxclean owns 8099 on this host — the collision would
         # have failed the ui unit's bind at the pim-sync flip.
         pim-sync-ui = 8111;

@@ -13,7 +13,7 @@
 # This file layers ONLY the SystemNix-specific concerns: the explicit
 # package pin (upstream's package option has NO default — bank-sync/index
 # pattern), onFailure Discord routing, and the integration-registry +
-# catalog entries (headless: subdomain/port null, vHost.layer "none").
+# catalog entries (dashboard vHost pimsync.<domain> + dashboard tile).
 #
 # DEPLOYMENT STATE (2026-11-27): ENABLED in tree, DRY-RUN only
 # (enable = true, live = false in configuration.nix). The Google-side
@@ -47,7 +47,7 @@
       ...
     }:
     let
-      inherit (import ../../../lib/default.nix lib) ioTier onFailure;
+      inherit (import ../../../lib/default.nix lib) ioTier onFailure ports;
       cfg = config.services.pim-sync;
 
       # Fail fast with an actionable message while the sops scaffold still
@@ -189,7 +189,8 @@
           # Unconditional catalog entry (ADR-008): "what exists" — declared
           # and pre-wired here but runs nowhere until the owner-gated flip.
           services.catalog.pim-sync = {
-            subdomain = null;
+            # vHost of the read-only dashboard (2026-12-03).
+            subdomain = "pimsync";
             description = "Google People ↔ Stalwart CardDAV contacts sync (dry-run timer; Stalwart single truth)";
           };
         }
@@ -282,35 +283,46 @@
                 # ioTier.background (BE/6): the ui unit is boot-gated
                 # (multi-user.target), so io-tier-coverage-audit demands a
                 # fragment — the dashboard reads small textfiles on 15s pollers,
-                # textbook background class.
-                # Bind address is the NetBird IP: start after the daemon so
-                # the first start does not fail on a missing address and lean
-                # on Restart=on-failure. wants (not requires): a detached
-                # NetBird degrades to bind retries, never a dead dependency.
-                after = [ "netbird-evox2.service" ];
-                wants = [ "netbird-evox2.service" ];
+                # textbook background class. The bind is LOOPBACK (2026-12-03):
+                # Caddy proxies localhost:<port> for the pimsync.<domain> vHost
+                # and the upstream option takes one address, so the former
+                # NetBird-IP bind (and its ordering behind netbird) is gone.
                 serviceConfig = lib.mkMerge [
                   ioTier.background
                   { ExecStartPre = [ (lib.getExe uiTokenCheck) ]; }
                 ];
               };
 
-          # Registry fan-out: no vHost/subdomain/port (no HTTP surface —
-          # outbound Google + Stalwart DAV calls only), so the tile
-          # coverage assertion is N/A and no DNS entry is needed. Health
-          # signals: unit state via system-health (monitored) now;
-          # metricsFile + a Gatus freshness check on
+          # Registry fan-out (2026-12-03): the entry describes the DASHBOARD,
+          # not the sync timer. `pim-sync-ui` binds loopback on pim-sync-ui;
+          # Caddy serves it at https://pimsync.<domain>. Layer "protected":
+          # LAN clients land on the dashboard's own token login, external
+          # clients pass oauth2-proxy first. The Gatus probe reads /login, the
+          # one page an anonymous request gets (every other path answers 303
+          # to browsers and 401 to API callers).
+          # Health signals for the SYNC timer: unit state via system-health
+          # (monitored) now; metricsFile + a Gatus freshness check on
           # pimsync_leg_last_success_unix land at the live flip (dry-run
           # never settles last_success — 0 = never — so a freshness check
           # would red permanently under the dry-run posture).
           services.integration = lib.optionalAttrs (options ? services.integration) {
             pim-sync = {
               unit = "pim-sync.service";
-              subdomain = null;
-              port = null;
-              vHost.layer = "none";
-              checks = [ ];
+              subdomain = "pimsync";
+              port = ports.pim-sync-ui;
+              vHost.layer = "protected";
+              checks = [
+                {
+                  name = "pim-sync-dashboard";
+                  path = "/login";
+                }
+              ];
               monitored = true;
+              homepage = {
+                name = "pim-sync";
+                description = "Contacts sync Google ↔ Stalwart: run receipts and mesh health (read-only)";
+                icon = "google-contacts.png";
+              };
             };
           };
         })

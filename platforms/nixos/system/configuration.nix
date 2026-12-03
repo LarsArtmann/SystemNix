@@ -1101,16 +1101,18 @@ in
       pim-sync.enable = true;
       pim-sync.live = false;
       # Dashboard fleet rows (2026-11-19 plan B3; owner ruling 2026-11-18
-      # fleet-ON): NetBird bind + sops-owned bearer token, so the flip
-      # exposes the dashboard over the mesh with auth REQUIRED by the
-      # upstream module's assertion (non-loopback without authTokenFile
-      # refuses eval). Port is pim-sync-ui (8111), NOT the upstream default
-      # 8099 — inboxclean owns 127.0.0.1:8099 on this host (lib/ports.nix).
+      # fleet-ON): loopback bind + sops-owned bearer token. 2026-12-03: the
+      # bind moved from the NetBird IP to loopback because the dashboard is
+      # served at https://pimsync.<domain> (services.integration.pim-sync in
+      # the wrapper) and Caddy proxies localhost:<port>; the token stays,
+      # it is the dashboard's own login. Port is pim-sync-ui (8111), NOT the
+      # upstream default 8099 — inboxclean owns 127.0.0.1:8099 on this host
+      # (lib/ports.nix).
       # Token-rotation ruling (2026-11-19): rotation = restart-on-sops-
       # redeploy; sops.nix restartUnits bounces pim-sync-ui.service, which
       # re-reads the file at boot — no SIGHUP/hot-reload build.
       pim-sync.dashboard = {
-        addr = "100.112.252.86:${toString ports.pim-sync-ui}";
+        addr = "127.0.0.1:${toString ports.pim-sync-ui}";
         authTokenFile = "/run/secrets/pim-sync/ui-token";
       };
       # Per-project crush session DBs → Samsung TLC (/mnt/hot). Structural

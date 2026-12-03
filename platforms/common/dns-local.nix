@@ -48,6 +48,8 @@
     "ai-meter"
     "quotaboard"
     "reports"
+    "pimsync"
+    "summit-planner"
   ];
 
   # Public hosts living UNDER the split-horizon cloud zone. dnsblockd is
