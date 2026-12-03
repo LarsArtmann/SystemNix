@@ -33,7 +33,7 @@
   src,
   dotgen,
   bunDepsHash ? "sha256-+CWtLQvnoPvUcBiBegEC6qejX2ZXt13hTjV4x3rjKn4=",
-  frameworkCacheHash ? "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  frameworkCacheHash ? "sha256-oL5qZLaQDBTukpr+8C5mPF3TBAMzCPL1nAczIJvh09g=",
 }:
 let
   inherit (pkgs) lib;
