@@ -153,6 +153,20 @@ _: {
             return True
 
 
+        def device_profile():
+            """Profile PipeWire has ACTIVE on the HDMI card (its Profile param
+            lists only the current one), or None when the card is gone."""
+            for obj in pw_dump():
+                props = obj.get("info", {}).get("props", {})
+                if (
+                    obj.get("type") == "PipeWire:Interface:Device"
+                    and props.get("device.name", "") == device_name
+                ):
+                    active = obj.get("info", {}).get("params", {}).get("Profile") or []
+                    return active[0].get("name") if active else None
+            return None
+
+
         def find_sink_id(sink_name):
             for obj in pw_dump():
                 if obj.get("type") != "PipeWire:Interface:Node":
@@ -180,12 +194,6 @@ _: {
             if target_output not in OUTPUT_MAP or target_output == current_output:
                 return
 
-            now = time.time()
-            if now - last_switch < DEBOUNCE_SEC:
-                # Wait out the debounce instead of dropping the switch:
-                # rapid focus changes must still end on the final target.
-                time.sleep(DEBOUNCE_SEC - (now - last_switch))
-
             if not resolve_device():
                 log("ERROR: HDMI device not present in PipeWire - cannot switch")
                 return
@@ -199,17 +207,23 @@ _: {
                 log(f"WARNING: profile '{profile_name}' not in profile map")
                 return
 
-            log(f"Switching to {target_output} (device={device_id} profile={profile_name})")
-            r = subprocess.run(
-                ["wpctl", "set-profile", str(device_id), str(profile_idx)],
-                capture_output=True, text=True,
-            )
-            if r.returncode != 0:
-                detail = (r.stderr or r.stdout or "").strip()
-                log(f"ERROR: wpctl set-profile rc={r.returncode}: {detail}")
-                return
+            if device_profile() == profile_name:
+                # Already there. Re-applying the profile tears the sink down
+                # for nothing, which every daemon start used to do.
+                log(f"Profile already {profile_name}; keeping the sink")
+            else:
+                log(f"Switching to {target_output} (device={device_id} profile={profile_name})")
+                r = subprocess.run(
+                    ["wpctl", "set-profile", str(device_id), str(profile_idx)],
+                    capture_output=True, text=True,
+                )
+                if r.returncode != 0:
+                    detail = (r.stderr or r.stdout or "").strip()
+                    log(f"ERROR: wpctl set-profile rc={r.returncode}: {detail}")
+                    return
 
-            time.sleep(0.3)
+                time.sleep(0.3)
+
             sink_node = find_sink_id(sink_name)
             if sink_node is None:
                 time.sleep(0.5)
