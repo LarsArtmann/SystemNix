@@ -169,3 +169,61 @@ Ranked by impact. Impact: Critical / High / Medium / Low. Effort: S (<30 min) / 
 **Q3. Which effort do you want where no slot line says otherwise?** SystemNix's line says `max` (what `xhigh` effectively did, wire-proven); your local `forks/catwalk/.crushrc` calls `high` your "Personal default effort for GLM-5.4". Under the catalog record the default is `max`, so after the change an unflagged slot runs at `max`. If `high` is the one you want by default, say so and the SystemNix line, the fork's rc and the hand-off row change together.
 
 **State: WAITING for instructions. Nothing in this report is pushed, floated or deployed.**
+
+## Addendum 2026-12-03 18:20: continued on the owner's "repeat until done", Q1-Q3 answered by execution
+
+**HARVESTED.** This addendum opens no new item: the deploy leg is the row
+"Deploy the crush GLM-5.4 + `--think` wave and verify convergence" in
+`docs/todo/services.md` (battery (e) and (f) added), the price leg is the row
+above it (crush half now in tree), the 2026-12-02 17-21 report carries its
+`NOT HARVESTED at authoring time` line, and `docs/CONTRIBUTING.md` rule 6
+holds the two lessons.
+
+- **Answers taken.** Q1 yes (GLM-5.4 is no longer special-cased), Q2: the
+  parallel session had stopped on its own wait order, so its finished design
+  was built on, Q3 `max` (the catalog default, so no slot line needs to say
+  it). The owner's go-signal after the questions was read as approval of
+  the recommendations; if Q1 is meant differently, the retired record is
+  one commit away.
+- **crush-config (ported to the main tree, uncommitted at 18:20).** Module:
+  `glm54Model`, `declaredWindow`, `zaiCatalogWindows` and the
+  `model.id != "glm-5.4"` filter are gone; `declaredModels = zaiCappedModels`.
+  Render: glm-5.4 at 400000 with `thinking: always`, levels low/high/max,
+  default max, pricing 1.4 / 4.4 / cache_hit 0.26 (the snapshot the parallel
+  session refreshed after catwalk #813 merged); a null cap declares nothing.
+  `module-render-defaults`: policy jq without the GLM-5.4 clauses, a fourth
+  mutant (the retired toggleable record) must fail, null-cap assertion
+  `models == []`. Harness `crush-wire-capture.sh`: `catalog_report` defined
+  before its first call and provider-scoped (the first version said "knows
+  glm-5.4" because the model sat under `aihubmix` in the seeded cache); m9
+  now prints "no provider cache in the scratch data dir", m10 "provider zai
+  has no glm-5.4 (it is known under: aihubmix)", m11 passes. Docs: AGENTS,
+  README, FEATURES, TODO_LIST, docs/testing.md (table re-captured through
+  `--json-config`; the pricing-mirror row ticked).
+- **Proofs, each on a detached worktree at the named rev.** At `9bfa060`
+  and again at `3c3e842`: `nix build --no-link --keep-going` of `format`,
+  the four `module-render-*` checks, `scripts-shellcheck`,
+  `scripts-verify`, `zai-catalog-check`, `no-broken-internal-links`,
+  `references-exist`, `agents-md-valid`, `secrets-scan`,
+  `status-archive-consistent` all exit 0. Wire, v0.104.0, mock, catalog
+  seeded from the host cache, through the rendered default: glm-5.4 large
+  none / `--think` = enabled + max, `--reasoning-effort high` / `low` =
+  high / low, glm-5.4 small = absent / absent, glm-5.3 large = enabled +
+  max, glm-5.2 large = enabled + xhigh, glm-5.3-flash large = enabled +
+  max, small = absent / absent (9 of 9, logs
+  `~/.cache/glm54-catwalk/w3-*.log`). A full `nix flake check` on the first
+  worktree failed only `hook-fixtures` (a timing leg, under the load of
+  parallel builds); the same check passed alone in the next worktree and on
+  the untouched main tree.
+- **Races met.** crush-config HEAD moved three times under the work
+  (5f11290 to 348c6d7 to 9bfa060 to 3c3e842): the parallel session landed
+  the same doc renames and a dedicated `zai-catalog-check`, so its versions
+  were kept and my duplicate fixture block in `scripts-verify` dropped.
+  The patch was re-applied with `git apply --3way` twice; the port is the
+  `3c3e842`-based patch applied in one command onto a clean, unchanged
+  tree.
+- **Not done.** No push, no `nix flake update crush-config`, no deploy
+  (SystemNix `~/.config/crush/crush.json` still absent). The parallel
+  session's open owner questions stand (cap scope for `zhipu-coding` and
+  `aihubmix`; 400K vs the 200K/120K trial). Worktrees `cc-wt` to `cc-wt3`
+  are removed; `cc-wt4` is removed after the port.

@@ -247,6 +247,19 @@ first edit of any `docs/planning/` plan:
      python/sed pass asserting the marker lands exactly once), then commit
      immediately — never leave an edited doc uncommitted across another
      session's doc sweep.
+6. **A negative test runs as ONE atomic command, and a resumed session
+   re-pins every repo it touches** (2026-12-03, GLM-5.4 record session).
+   A neuter-eval-restore cycle written as separate tool calls leaves the
+   shared tree carrying the neutered state whenever a call is interrupted
+   (auto-background, a context reset): put copy, mutate, evaluate, restore
+   and the restore PROOF (`cmp` with the pre-edit copy) in one shell
+   command with `trap ... EXIT` doing the restore. After any pause, before
+   the next write: `git rev-parse --short HEAD` + `git status --short` in
+   EVERY repo on the path (here and upstream inputs), `git log` since your
+   last pin, and re-read each target file - the pause cost this session a
+   stale premise twice in one repo (HEAD moved 5f11290 -> 348c6d7 -> 9bfa060
+   -> 3c3e842 while the work sat in a detached worktree, and two doc
+   rewrites had to be 3-way merged).
 
 ## Verification
 

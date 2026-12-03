@@ -70,6 +70,17 @@ crush v0.102.0, mock endpoint; eleven rows in crush-config `docs/testing.md`
 | glm-5.3-flash                       | large | `--reasoning-effort low`                      | enabled  | low                              |
 | glm-4.7-flash                       | small | none, or `--think`                            | absent   | absent                           |
 
+- In tree vs deployed for GLM-5.4: the DEPLOYED declaration is still the
+  rc one (toggleable, no levels; `~/.config/crush/crush.json` does not exist
+  on evo-x2, read 2026-12-03), so outside a repo with a slot line (the
+  picker's default large slot `zai/glm-5.4`, no flags) a request goes out
+  `thinking: disabled`. crush-config since 2026-12-03 declares every z.ai
+  model at min(catalog window, 400K) as its catalog record, GLM-5.4
+  included (thinking always, levels low/high/max, default max, priced 1.4 /
+  4.4 / cache_hit 0.26): after that lock floats and deploys, the same
+  no-flag slot sends enabled + max and the repo line's `--think` is
+  redundant. The deploy-wave row in `docs/todo/services.md` carries the
+  probe.
 - A model WITHOUT reasoning levels (glm-5.4 under the deployed rc
   declaration) thinks only where the slot line says `--think`; `model add
   ... --thinking always` is parsed and never applied, and the legacy
@@ -290,7 +301,7 @@ interactively with `crush --continue` when the pass ends — review, ask follow-
   `--yolo` (auto-accept everything), `-` (pipe extra evidence via stdin, e.g.
   `journalctl -u x -n 500 | crush-debug -`).
 - The seeded prompt forbids deploying: fixes land in the flake, you run `nix run .#deploy` after review.
-- Sessions inherit SystemNix's `.crushrc` (glm-5.4 `--think` @ max: thinking comes from the SLOT line under the deployed declaration, the declaration cannot carry it; bash/edit allowlisted) — the auto pass
+- Sessions inherit SystemNix's `.crushrc` (glm-5.4 `--think` @ max: thinking comes from the SLOT line under the deployed declaration; redundant once crush-config's catalog-verbatim GLM-5.4 record is deployed; bash/edit allowlisted) — the auto pass
   needs no yolo.
 - Evidence dirs may contain log secrets (flm echoes request bodies to journald); user-only perms,
   newest 20 kept.

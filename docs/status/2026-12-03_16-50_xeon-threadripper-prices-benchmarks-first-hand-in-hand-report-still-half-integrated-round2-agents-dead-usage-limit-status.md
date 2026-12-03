@@ -458,3 +458,30 @@ belongs in the crush-config repo by commit, not in a queue.
 - Agent spend displayed at 16:50: today about $0.92 to $0.96 (round 1 $0.77 plus helpers, round 2
   $0.06); yesterday's EPYC work at least $0.15 more.
 - Waiting for the owner's instructions. No agent follow-ups sent; no edits to the report.
+
+## Addendum (18:15 CET 2026-12-03): report pass done
+
+Owner instruction at about 17:30: "Is the report superb and fully done? If not get it done!" The wait is over;
+the report was completed without agents.
+
+- `reports` report: 753 lines, formatted (`buildflow -s dprint-format --fix`, a re-check prints no finding),
+  `check-tables.sh` clean. All afternoon first-hand data is in: 4.2 Cinebench (19 Threadripper rows with
+  per-row provenance and a source-quality paragraph), 4.3 Geekbench 6 (19 Threadripper, 10 Xeon), 6.1 prices
+  (16 Xeon, 18 Threadripper rows, sold ranges and asking with listing counts and lock flags), 6.2 boards,
+  memory and coolers per platform plus which memory each socket takes, 6.3 a second build table (11
+  Threadripper and Xeon builds), 6.4 power, 7 traps, 8 decision guide, 9 verdict, 10, 11, Appendix A and B.
+- New first-hand reads this pass: cputronic Geekbench 6 for 16 Threadripper parts; TechSpot 1950X and 2990WX
+  power pages, Ars Technica 3970X, Phoronix 3960X/3970X and 7970X/7980X, two ServeTheHome forum threads;
+  orbitbymicah's DDR5 and DDR4-32GB pages; hardwarehoard's price index (six LGA3647 boards); Arctic's shop
+  (Freezer 4U-M Rev. 2, EUR 64.99); Wikipedia's AMD chipset list (TRX40 UDIMM, TRX50/WRX80/WRX90 RDIMM).
+- Guru3D's 7980X page answered 403 to the main session; that one power row stays agent-read and says so.
+- Fixes found while writing: 7980X has 256 MB L3 (not 128), PRO 5995WX has no listed launch price, the 1950X
+  is not in Wikipedia's Threadripper tables (its row comes from cpu-monkey, without a launch price).
+- Still open, listed in the report's section 10: stock Xeon Cinebench (none exists on the aggregators; HWBOT
+  records are overclocked), sold medians for Xeon and Threadripper, board prices for TRX40, W790 and LGA4189,
+  coolers for the Intel sockets, wall power of a single-socket Xeon, a measured two-socket result, the host's
+  power mode, amd.com first-hand, the HTML twin.
+- The three owner questions stand unanswered; the report states both power-mode columns and keeps the AMD
+  spec note, so neither answer blocks it.
+- Cache `~/.cache/epyc-395-report/` still holds the evidence (now also `ram-rows.sh`, `ram-filter.sh`,
+  `ram-rows.txt`, `raw/r3-*`); trash it once the owner has read the report.

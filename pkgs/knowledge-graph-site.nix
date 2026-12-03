@@ -106,10 +106,12 @@ pkgs.stdenv.mkDerivation {
     dotgen -format dot
 
     cd observable
-    tar -xf ${bunDeps}
-    # The Framework CLI directly: `bun run build` does not put the tarball's
-    # node_modules/.bin on PATH inside the sandbox.
-    bun ./node_modules/@observablehq/framework/dist/bin/observable.js build
+    mkdir node_modules
+    tar -xf "${bunDeps}" -C node_modules
+    chmod -R u+w ./node_modules
+    # The sandbox has no /usr/bin/env: point package bins at the store node.
+    patchShebangs node_modules
+    bun run build
     runHook postBuild
   '';
 
@@ -120,8 +122,8 @@ pkgs.stdenv.mkDerivation {
     runHook postInstall
   '';
 
-  # The pages are pre-rendered HTML plus hashed JS/data assets: nothing to
-  # strip, and patching would break Framework's content-hashed filenames.
+  # The pages are pre-rendered HTML plus content-hashed JS/data assets:
+  # nothing to strip, and patching would fight Framework's hashed filenames.
   dontFixup = true;
 
   meta = {
