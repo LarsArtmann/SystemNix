@@ -156,10 +156,11 @@
           # balance or no resource package" (verified 2026-10-17; coding
           # endpoint returned 200 for glm-5.3 and glm-5.3-flash, general
           # 1113). This also matches crush's built-in zai provider default.
-          # The plan covers exactly glm-5.3 + glm-5.3-flash (older ids
-          # auto-route; docs.z.ai/devpack/overview); concurrency is
-          # unpublished ("Max > Pro > Lite", dynamically adjusted); the
-          # admission block below is how the proxy lives with that.
+          # The plan covers glm-5.4, glm-5.3 and glm-5.3-flash (older ids
+          # auto-route; docs.z.ai/devpack/overview, checked 2026-12-03);
+          # concurrency is unpublished ("Max > Pro > Lite", dynamically
+          # adjusted); the admission block below is how the proxy lives
+          # with that.
           base_url = "https://api.z.ai/api/coding/paas/v4";
           api_key = "${config.sops.placeholder.ai-meter-zai-key}";
           # Admission control (the ai-meter repository, internal/meter/admission.go). z.ai names no
@@ -701,28 +702,27 @@
             }
           );
           default = {
-            # PAYG reference prices (docs.z.ai/guides/overview/pricing,
-            # verified 2026-10-17). NOTE: both models are covered by the
-            # GLM Coding Plan (Max Yearly), which bills credits, not
-            # tokens — real marginal spend is $0. These entries are
-            # deliberate REFERENCE costs (what the traffic would cost
-            # pay-as-you-go), chosen by the owner 2026-10-17 for
-            # visibility; spend panels therefore overstate real
-            # subscription spend by design. glm-5.3-flash mirrors the
-            # crushrc model declaration (crush-config model add
-            # zai/glm-5.3-flash --price-input 0.15 --price-output 0.5
-            # --price-cache-hit 0.03). Extend per model as consumers adopt
-            # them; unknown models meter tokens exactly and cost $0.
-            # glm-5.4 (crushrc declaration 2026-11-24): deliberately NO row
-            # yet. z.ai has not published PAYG pricing (the Model API itself
-            # is pending a security assessment) and invented prices are
-            # banned. Adding the row IS the backfill: the ledger stores
-            # tokens only and ai-meter replays it at the current table on
-            # every start, so the restart that ships the row prices every
-            # earlier glm-5.4 call, and the dashboard's spend-rate queries
-            # (derived from this table) redraw their whole history. Add the
-            # crushrc --price-* flags in the same wave, once
-            # docs.z.ai/guides/overview/pricing lists the model.
+            # PAYG reference prices (docs.z.ai/guides/overview/pricing;
+            # glm-5.3 and glm-5.3-flash verified 2026-10-17, glm-5.4
+            # 2026-12-03). NOTE: all three models are covered by the GLM
+            # Coding Plan (Max Yearly), which bills credits, not tokens:
+            # real marginal spend is $0. These entries are deliberate
+            # REFERENCE costs (what the traffic would cost pay-as-you-go),
+            # chosen by the owner 2026-10-17 for visibility; spend panels
+            # therefore overstate real subscription spend by design.
+            # glm-5.3-flash mirrors the crush-config model record (the
+            # pricing block of the generated crush.json). Extend per model
+            # as consumers adopt them; unknown models meter tokens exactly
+            # and cost $0.
+            # A row that lands after its model was first used IS the
+            # backfill (glm-5.4: in use from 2026-11-24, same price row
+            # as glm-5.3, published by z.ai by 2026-12-03): the ledger
+            # stores tokens only and ai-meter replays it at the current
+            # table on every start, so the restart that ships the row
+            # prices every earlier call of that model, and the dashboard's
+            # spend-rate queries (derived from this table) redraw their
+            # whole history. Invented prices are banned: a model without
+            # a published price gets no row.
             "glm-5.3" = {
               input = 1.4;
               output = 4.4;
@@ -732,6 +732,11 @@
               input = 0.15;
               output = 0.5;
               cachedInput = 0.03;
+            };
+            "glm-5.4" = {
+              input = 1.4;
+              output = 4.4;
+              cachedInput = 0.26;
             };
           };
           description = "Per-model cost table (USD per 1M tokens), applied to the WHOLE ledger at every start: adding or changing a row restates all earlier usage. Tokens are always exact; cost only for known models.";
