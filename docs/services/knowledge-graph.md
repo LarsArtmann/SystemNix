@@ -15,18 +15,18 @@ generation names; nothing on disk can drift from the config.
 
 ## Integration surfaces
 
-| Surface        | Where                                                                                 | Notes                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| flake input    | `flake.nix` (`knowledge-graph`, `git+ssh://git@github.com/LarsArtmann/knowledge-graph`) | master-tracking float; non-follower class (own nixpkgs lock)                             |
-| lock follows   | infra-follows group: `flake-parts` + `treefmt-nix` follow root                        | `nixpkgs` deliberately NOT followed, `lib/lock-audit.nix` `deliberate` row                |
-| CLIs on PATH   | `lib/lars-packages.nix` (`knowledge-graph = flakePkg inputs.knowledge-graph`)         | `packages.default` is dotgen and also carries `search`, `linklint`, `commandlint`          |
-| site package   | `pkgs/knowledge-graph-site.nix`                                                       | dotgen → `artifacts/knowledge-graph.json` → `bun run build` → `observable/dist`            |
-| service module | `modules/nixos/services/knowledge-graph.nix` (`services.knowledge-graph`)             | enabled in `platforms/nixos/system/configuration.nix`                                      |
-| DNS            | `platforms/common/dns-local.nix` (`knowledge`)                                        | asserted against the registry entry at eval                                               |
-| vHost          | registry entry, `vHost.layer = "protected"`, `vHost.root = <store path>`              | Layer 2: oauth2-proxy forward-auth for external clients, LAN bypass                        |
-| dashboard tile | registry `homepage` ("Knowledge Graph", Development)                                  | icon is the site's own favicon, shipped through `homepage.iconFile`                        |
-| Gatus          | registry `checks`: `Knowledge Graph` (5m)                                             | absolute URL, status + `<title>` + response time                                           |
-| CI auth        | `NIX_DEPLOY_KEYS_BUNDLE_2` needs an `@REPO knowledge-graph` key                       | owner step, see below                                                                      |
+| Surface        | Where                                                                                   | Notes                                                                             |
+| -------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| flake input    | `flake.nix` (`knowledge-graph`, `git+ssh://git@github.com/LarsArtmann/knowledge-graph`) | master-tracking float; non-follower class (own nixpkgs lock)                      |
+| lock follows   | infra-follows group: `flake-parts` + `treefmt-nix` follow root                          | `nixpkgs` deliberately NOT followed, `lib/lock-audit.nix` `deliberate` row        |
+| CLIs on PATH   | `lib/lars-packages.nix` (`knowledge-graph = flakePkg inputs.knowledge-graph`)           | `packages.default` is dotgen and also carries `search`, `linklint`, `commandlint` |
+| site package   | `pkgs/knowledge-graph-site.nix`                                                         | dotgen → `artifacts/knowledge-graph.json` → `bun run build` → `observable/dist`   |
+| service module | `modules/nixos/services/knowledge-graph.nix` (`services.knowledge-graph`)               | enabled in `platforms/nixos/system/configuration.nix`                             |
+| DNS            | `platforms/common/dns-local.nix` (`knowledge`)                                          | asserted against the registry entry at eval                                       |
+| vHost          | registry entry, `vHost.layer = "protected"`, `vHost.root = <store path>`                | Layer 2: oauth2-proxy forward-auth for external clients, LAN bypass               |
+| dashboard tile | registry `homepage` ("Knowledge Graph", Development)                                    | icon is the site's own favicon, shipped through `homepage.iconFile`               |
+| Gatus          | registry `checks`: `Knowledge Graph` (5m)                                               | absolute URL, status + `<title>` + response time                                  |
+| CI auth        | `NIX_DEPLOY_KEYS_BUNDLE_2` needs an `@REPO knowledge-graph` key                         | owner step, see below                                                             |
 
 Not present by design: no `lib/ports.nix` entry (no listener), no systemd
 unit, no backup (a store path), no OTel (no process), no OIDC client (Layer 2
