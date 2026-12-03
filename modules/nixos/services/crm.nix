@@ -102,13 +102,25 @@
 
         MIB = 1024.0 * 1024
         # Measured 2026-11-29 (deployed binary, cold reflink copy of the ledger,
-        # 6G cap): boot plus the first minute peak at 3.2G for a 1.54G ledger, so
-        # 2.5x leaves ~20% headroom.
-        PEAK_PER_LEDGER = 2.5
-        # A healthy run reads 0 for both. The 1 GiB run accumulated 36.5M reads +
+        # 6G cap): boot plus the first minute peak at 3.2G for a 1.54G ledger.
+        # Raised 2.5 -> 3.0 on 2026-12-03 per the parallel session's CV-replay
+        # measurement (2.5 GiB heap = ~2.7x the then-ledger), queued in
+        # docs/todo/stability.md (the deploy-pending crm row).
+        PEAK_PER_LEDGER = 3.0
+        # A healthy run reads 0. The 1 GiB run accumulated 36.5M reads +
         # 36.1M writes of 4 KB in 35 min.
         HIGH_EVENTS_ALARM = 100
-        SWAP_PAGES_ALARM = 10000
+        # Swap traffic RATE per second over the window since the previous run,
+        # NOT the cumulative pswin+pswpout count: that count grows forever on
+        # this box (the kernel parks the unit's cold pages in zram with no
+        # cgroup pressure at all) and crossed the old fixed 10000-page threshold
+        # ~2h after every start — the 2026-12-02..03 ten-minute false-alarm
+        # storm (178k pages at 33h uptime while the budget stayed green:
+        # MemoryPeak 3.38G, memory.high events 0). Measured healthy rate ~1.5
+        # pages/s (178k pages over 33h); the 2026-11-29 thrash ran ~34k pages/s
+        # (72.6M pages in 35 min), so 1000 sits ~600x above healthy and fires
+        # within one 10-min window on a real thrash.
+        SWAP_RATE_ALARM_PAGES_PER_SECOND = 1000
         # Storage traffic per second averaged over the window since the previous
         # run: a healthy cold start moves ~1.4G (2.4 MB/s across a 10 min window),
         # the 1 GiB run moved 288G in 35 min (about 140 MB/s).
@@ -169,8 +181,8 @@
             sys.exit(2)
 
 
-        def window_rate(state_path, cgroup):
-            """Average storage MB/s since the previous run, or None without a baseline."""
+        def window_rate(state_path, cgroup, swap_pages):
+            """Storage MB/s and swap pages/s since the previous run; a rate is None without a baseline."""
             now = time.time()
             try:
                 zram = read_text("/sys/block/zram0/dev").strip()
@@ -190,18 +202,24 @@
             os.makedirs(os.path.dirname(state_path), exist_ok=True)
             temporary = state_path + ".new"
             with open(temporary, "w") as handle:
-                handle.write(json.dumps({"ts": now, "bytes": current}))
+                handle.write(json.dumps({"ts": now, "bytes": current, "swap_pages": swap_pages}))
             os.replace(temporary, state_path)
 
             if not isinstance(previous, dict) or "ts" not in previous or "bytes" not in previous:
-                return current, swap_io, None
+                return current, swap_io, None, None
 
             elapsed = now - float(previous["ts"])
             moved = current - int(previous["bytes"])
             if elapsed < MIN_WINDOW_SECONDS or moved < 0:
-                return current, swap_io, None
+                return current, swap_io, None, None
 
-            return current, swap_io, moved / MIB / elapsed
+            swap_rate = None
+            if isinstance(previous.get("swap_pages"), int):
+                swap_moved = swap_pages - int(previous["swap_pages"])
+                if swap_moved >= 0:
+                    swap_rate = swap_moved / elapsed
+
+            return current, swap_io, moved / MIB / elapsed, swap_rate
 
 
         def main(ledger, cgroup, state_path):
@@ -219,12 +237,13 @@
             swap_pages = memory_stat(cgroup, "pswpin") + memory_stat(cgroup, "pswpout")
             events = dict(line.split() for line in read_text(os.path.join(cgroup, "memory.events")).splitlines())
             high_events = int(events.get("high", 0))
-            storage, swap_io, rate = window_rate(state_path, cgroup)
+            storage, swap_io, rate, swap_rate = window_rate(state_path, cgroup, swap_pages)
 
             rate_text = "no baseline yet (first run after a start)" if rate is None else "%.1f MB/s" % rate
+            swap_rate_text = "no rate baseline yet" if swap_rate is None else "%.1f pages/s" % swap_rate
             state = (
                 "ledger %s, budget %s, need %s (%.1fx ledger), anon %s, file cache %s, "
-                "memory.high events %d, swap pages %d, storage %s (%s through zram), window rate %s"
+                "memory.high events %d, swap pages %d (%s), storage %s (%s through zram), window rate %s"
                 % (
                     gib(ledger_bytes),
                     gib(budget) if budget is not None else "unlimited",
@@ -234,6 +253,7 @@
                     gib(file_cache),
                     high_events,
                     swap_pages,
+                    swap_rate_text,
                     gib(storage),
                     gib(swap_io),
                     rate_text,
@@ -243,6 +263,11 @@
             raise_budget = (
                 "raise MemoryMax in modules/nixos/services/crm.nix (harden derives memory.high "
                 "at 80% of it) and deploy; keep crm-server stopped until then if the root disk is pinned"
+            )
+            swap_rate_fix = (
+                "if memory.high events or need > budget above point at the budget, raise MemoryMax in "
+                "modules/nixos/services/crm.nix and deploy; with the budget green this rate is a "
+                "re-read/rebuild loop, not a size problem (crm repo docs/ops/ALARMS.md swap-storm entry)"
             )
 
             if budget is not None and need > budget:
@@ -258,11 +283,11 @@
                     raise_budget,
                 )
 
-            if swap_pages >= SWAP_PAGES_ALARM:
+            if swap_rate is not None and swap_rate >= SWAP_RATE_ALARM_PAGES_PER_SECOND:
                 alarm(
-                    "%d swap pages since start: the unit's heap is ping-ponging through zram (%s)"
-                    % (swap_pages, state),
-                    raise_budget,
+                    "%.0f swap pages/s over the last window: the unit's heap is ping-ponging through zram (%s)"
+                    % (swap_rate, state),
+                    swap_rate_fix,
                 )
 
             if rate is not None and rate >= IO_RATE_ALARM_MB:
@@ -274,9 +299,6 @@
 
             if high_events > 0:
                 print("WARN   %d memory.high events since start (alarm at %d)" % (high_events, HIGH_EVENTS_ALARM))
-
-            if swap_pages > 0:
-                print("WARN   %d swap pages since start (alarm at %d)" % (swap_pages, SWAP_PAGES_ALARM))
 
             print("PASS memory budget: " + state)
             return 0
@@ -668,9 +690,14 @@
           # swap ping-pong, root disk pinned) while every journal-reading
           # alarm stayed on its own question. This one reads the unit's
           # cgroup: ledger size against memory.high, the memory.high
-          # event counter, the cgroup's swap pages and its storage
-          # traffic per window (state file under ~/.local/state/crm/, the
-          # journal-growth alarm's directory).
+          # event counter, the cgroup's swap-page RATE per window and its
+          # storage traffic per window (state file under
+          # ~/.local/state/crm/, the journal-growth alarm's directory).
+          # 2026-12-03: the swap check moved from the cumulative
+          # pswin+pswpout count to that window rate — the count grows
+          # forever here (zram parks the unit's cold pages with no cgroup
+          # pressure) and false-fired every 10 min from ~2h after the
+          # 2026-12-02 start.
           crm-alarm-memory-budget = {
             description = "Kith CRM memory-budget alarm (ledger must fit the unit's budget; no throttling, no swap ping-pong)";
             inherit onFailure;

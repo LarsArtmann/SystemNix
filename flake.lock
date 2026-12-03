@@ -900,6 +900,23 @@
     "cqrs-htmx_5": {
       "flake": false,
       "locked": {
+        "lastModified": 1794012335,
+        "narHash": "sha256-oi4+F1dCq2Xe3jFD7PhOY67L3P2fiy0d6GPG65woGPQ=",
+        "owner": "LarsArtmann",
+        "repo": "cqrs-htmx",
+        "rev": "32dbc009fa7cfb9e6004393e446775149f6eaaf1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "repo": "cqrs-htmx",
+        "rev": "32dbc009fa7cfb9e6004393e446775149f6eaaf1",
+        "type": "github"
+      }
+    },
+    "cqrs-htmx_6": {
+      "flake": false,
+      "locked": {
         "lastModified": 1793843602,
         "narHash": "sha256-+x5eGWfAZVdhTHxqQ1+r/hE4uxlAoVE5E6U5fnmcerE=",
         "owner": "LarsArtmann",
@@ -914,7 +931,7 @@
         "type": "github"
       }
     },
-    "cqrs-htmx_6": {
+    "cqrs-htmx_7": {
       "flake": false,
       "locked": {
         "lastModified": 1791836627,
@@ -931,7 +948,7 @@
         "type": "github"
       }
     },
-    "cqrs-htmx_7": {
+    "cqrs-htmx_8": {
       "flake": false,
       "locked": {
         "lastModified": 1794079247,
@@ -948,7 +965,7 @@
         "type": "github"
       }
     },
-    "cqrs-htmx_8": {
+    "cqrs-htmx_9": {
       "flake": false,
       "locked": {
         "lastModified": 1791339067,
@@ -1098,6 +1115,7 @@
     "cv": {
       "inputs": {
         "art-dupl": "art-dupl_2",
+        "cqrs-htmx": "cqrs-htmx_5",
         "flake-parts": [
           "flake-parts"
         ],
@@ -1117,11 +1135,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796326833,
-        "narHash": "sha256-HKYRxFS2q1ZUYkNjG+rkL7P6qvYsM1Y57dpHMBOIllY=",
+        "lastModified": 1796339543,
+        "narHash": "sha256-E2OInIMRPhVydLPD8M+F3bpnzSyu91C8FIE5Jn0FM50=",
         "ref": "refs/heads/master",
-        "rev": "5c6c573aaf13db396dc3c8be261997ff21f8d2d5",
-        "revCount": 11594,
+        "rev": "84b4b6da55213e99e093327e6574fa7cf5dfd380",
+        "revCount": 11595,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/CV"
       },
@@ -1205,7 +1223,7 @@
     "discordsync": {
       "inputs": {
         "art-dupl": "art-dupl_3",
-        "cqrs-htmx": "cqrs-htmx_5",
+        "cqrs-htmx": "cqrs-htmx_6",
         "flake-parts": [
           "flake-parts"
         ],
@@ -1298,7 +1316,7 @@
       "inputs": {
         "art-dupl-src": "art-dupl-src_2",
         "brandid-lint-src": "brandid-lint-src",
-        "cqrs-htmx": "cqrs-htmx_6",
+        "cqrs-htmx": "cqrs-htmx_7",
         "flake-parts": [
           "flake-parts"
         ],
@@ -8888,7 +8906,7 @@
     },
     "journal": {
       "inputs": {
-        "cqrs-htmx": "cqrs-htmx_7",
+        "cqrs-htmx": "cqrs-htmx_8",
         "flake-parts": [
           "flake-parts"
         ],
@@ -10458,7 +10476,7 @@
     },
     "overview": {
       "inputs": {
-        "cqrs-htmx": "cqrs-htmx_8",
+        "cqrs-htmx": "cqrs-htmx_9",
         "flake-parts": [
           "flake-parts"
         ],
