@@ -97,60 +97,62 @@ in
     # The sync encryption secret is per-host private material (sops on
     # NixOS) and is never written into the generated taskrc, which lives in
     # the world-readable store. NixOS renders it as an included fragment.
-    extraConfig = lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
-      include /run/secrets/taskwarrior-sync-config
-    '' + ''
-      # Catppuccin Mocha color theme (xterm-256 palette)
-      color.title=on color0
-      color.header=on color0
-      color.footnote=on color0
-      color.message=on color0
-      color.error=on color0
-      color.debug=on color0
+    extraConfig =
+      lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+        include /run/secrets/taskwarrior-sync-config
+      ''
+      + ''
+        # Catppuccin Mocha color theme (xterm-256 palette)
+        color.title=on color0
+        color.header=on color0
+        color.footnote=on color0
+        color.message=on color0
+        color.error=on color0
+        color.debug=on color0
 
-      color.overdue=color203
-      color.due.today=color222
-      color.due=color222
-      color.scheduled=color115
-      color.active=color147
-      color.recurring=color183
-      color.blocked=color203
-      color.blocking=color216
+        color.overdue=color203
+        color.due.today=color222
+        color.due=color222
+        color.scheduled=color115
+        color.active=color147
+        color.recurring=color183
+        color.blocked=color203
+        color.blocking=color216
 
-      color.tagged=on color238
-      color.tag.none=
-      color.project.none=
+        color.tagged=on color238
+        color.tag.none=
+        color.project.none=
 
-      color.uda.priority.H=color203
-      color.uda.priority.M=color222
-      color.uda.priority.L=color115
+        color.uda.priority.H=color203
+        color.uda.priority.M=color222
+        color.uda.priority.L=color115
 
-      color.summary.background=on color236
-      color.summary.bar=on color75
-      color.history.add=color115
-      color.history.done=color115
-      color.history.delete=color203
+        color.summary.background=on color236
+        color.summary.bar=on color75
+        color.history.add=color115
+        color.history.done=color115
+        color.history.delete=color203
 
-      color.burndown.pending=color75
-      color.burndown.done=color115
-      color.burndown.started=color216
+        color.burndown.pending=color75
+        color.burndown.done=color115
+        color.burndown.started=color216
 
-      color.sync.added=color115
-      color.sync.changed=color222
-      color.sync.rejected=color203
+        color.sync.added=color115
+        color.sync.changed=color222
+        color.sync.rejected=color203
 
-      color.calendar.today=color232 on color222
-      color.calendar.due=color232 on color203
-      color.calendar.overdue=color232 on color203
-      color.calendar.weekend=color244
-      color.calendar.holiday=color183
+        color.calendar.today=color232 on color222
+        color.calendar.due=color232 on color203
+        color.calendar.overdue=color232 on color203
+        color.calendar.weekend=color244
+        color.calendar.holiday=color183
 
-      color.report.minimal.filter=on color242
-      color.report.next.filter=on color242
-      color.report.agent.filter=on color242
+        color.report.minimal.filter=on color242
+        color.report.next.filter=on color242
+        color.report.agent.filter=on color242
 
-      color.alternate=on color238
-    '';
+        color.alternate=on color238
+      '';
   };
 
   systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {

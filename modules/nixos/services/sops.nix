@@ -807,7 +807,7 @@ in
               owner = primaryUser;
               group = "users";
               mode = "0400";
-              content = ''sync.encryption_secret=${config.sops.placeholder.taskchampion_sync_encryption_secret}'';
+              content = "sync.encryption_secret=${config.sops.placeholder.taskchampion_sync_encryption_secret}";
             };
           }
           // lib.optionalAttrs (svcEnabled "bank-sync") {
