@@ -10,16 +10,21 @@
 #   2. Observable Framework (`bun run build`) renders the three pages that
 #      read that artifact into `observable/dist`.
 #
-# bun node_modules come from a fixed-output derivation (tar of node_modules,
-# the geometrikks.nix shape: `--ignore-scripts`, store refs scrubbed). Bun's
-# version is SystemNix's nixpkgs one, so a bun bump can re-hash the FOD:
-# refresh `bunDepsHash` via the got-hash loop. A source or lockfile change
-# floats the flake input and rebuilds without touching any hash.
+# Both stages are fixed-output derivations:
+#   - bun node_modules: a tar of node_modules (the geometrikks.nix shape:
+#     `--ignore-scripts`, store refs scrubbed), keyed by `bunDepsHash`;
+#   - the site itself (`siteHash`): Observable Framework resolves bare and
+#     `npm:`/`pnpm:` imports against the npm registry on floating ranges, so
+#     the build needs network.
+# A source change floats the flake input and rebuilds without touching a
+# hash; a bun bump, an upstream lockfile change, or a new release of a
+# registry-resolved package re-hashes one of them (got-hash loop).
 {
   pkgs,
   src,
   dotgen,
   bunDepsHash ? "sha256-+CWtLQvnoPvUcBiBegEC6qejX2ZXt13hTjV4x3rjKn4=",
+  siteHash ? "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 }:
 let
   bunDeps = pkgs.stdenv.mkDerivation {
@@ -125,6 +130,16 @@ pkgs.stdenv.mkDerivation {
   # The pages are pre-rendered HTML plus content-hashed JS/data assets:
   # nothing to strip, and patching would fight Framework's hashed filenames.
   dontFixup = true;
+
+  # Observable Framework resolves the pages' bare imports (d3, htl, ...) and
+  # `npm:`/`pnpm:` imports against the npm registry at build time, outside
+  # node_modules and on floating version ranges — so this stage needs
+  # network and is a fixed-output derivation. A new upstream release of any
+  # resolved package changes the content hash and fails the build loudly
+  # (refresh `siteHash` via the got-hash loop, and diff the site).
+  outputHashMode = "recursive";
+  outputHashAlgo = "sha256";
+  outputHash = siteHash;
 
   meta = {
     description = "Knowledge Graph static web view (Observable Framework build of the dotgen artifact)";
