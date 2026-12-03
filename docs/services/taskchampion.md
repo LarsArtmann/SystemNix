@@ -15,7 +15,8 @@ Sync endpoint for Taskwarrior clients (`task sync` against the taskchampion prot
 
 - **Snapshots** — `snapshot.versions = 100; snapshot.days = 14` (nixpkgs option): the server keeps sync history for point-in-time recovery; clients can roll back operations.
 - **Unit limits** — deliberately tight StartLimit (3/60s): the sync server is small (`harden{}` + serviceDefaults, no custom MemoryMax — upstream defaults hold); rapid restarts indicate a data problem, not a flaky boot.
-- **Auth model** — the server itself has no auth; taskwarrior client credentials are managed in-app (`task sync init`), and EXTERNAL access is gated by the protected vHost only. LAN is open.
+- **Auth model** — the server itself has no auth; EXTERNAL access is gated by the protected vHost only. LAN is open.
+- **Encryption secret** — `sync.encryption_secret` is CLIENT-side only (the server stores ciphertext and holds no key). It is a random 64-hex value in sops (`platforms/nixos/secrets/taskwarrior.yaml`, key `taskchampion_sync_encryption_secret`), rendered by sops-nix as the taskrc fragment `/run/secrets/taskwarrior-sync-config` (`lars:users` 0400) and pulled in through an `include` line that `platforms/common/programs/taskwarrior.nix` emits on NixOS, so the value never lands in the world-readable store copy of `taskrc`. Rotated 2026-12-03: until then it was a hash of a string committed to this public repo, so the old value must be treated as public (the server held 0 clients / 0 versions at rotation, so nothing encrypted with it existed). Every non-NixOS client (macOS, Android) needs this same value; read it with `task show sync.encryption_secret` on evo-x2 and enter it on the client by hand, never into a repo file, doc, or commit. Rotation = `sops set` the key + deploy; every client must be updated before its next sync.
 - **Adding it to monitoring surfaces** — because there is no registry entry, any new tile/check/vHost change is a hand-edit in `caddy.nix` + `gatus-config.nix` (the registry-era pattern would fold it in via `services.integration.taskchampion` — optional cleanup, not required).
 
 ## Restore (verified 2026-11-17)
@@ -30,4 +31,4 @@ The state dir `/var/lib/taskchampion-sync-server/` (one 24 KB SQLite file, `task
 ## Related
 
 - [oauth2-proxy.md](./oauth2-proxy.md) — the forward-auth layer gating external access
-- Taskwarrior usage: `task sync` after configuring the server URL in `~/.taskrc` (`.taskrc` `sync.server.url=https://tasks.<domain>` + credentials from `task sync init`)
+- Taskwarrior client (NixOS): `programs.taskwarrior` (home-manager, `platforms/common/programs/taskwarrior.nix`) writes `~/.config/task/home-manager-taskrc` with `sync.server.url=https://tasks.<domain>` and a per-machine `sync.server.client_id`; the encryption secret comes from the included sops fragment (see "Auth model"). `task sync` is the only command needed. macOS gets the same taskrc minus the secret include (no sops on darwin): set `sync.encryption_secret` there by hand before the first sync.
