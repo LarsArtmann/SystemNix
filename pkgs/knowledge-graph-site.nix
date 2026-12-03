@@ -24,7 +24,7 @@
   src,
   dotgen,
   bunDepsHash ? "sha256-+CWtLQvnoPvUcBiBegEC6qejX2ZXt13hTjV4x3rjKn4=",
-  siteHash ? "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  siteHash ? "sha256-sSrEHNEbKiANPaOSLtv0QB5yyzymUP+m0pzaLRbo/lc=",
 }:
 let
   bunDeps = pkgs.stdenv.mkDerivation {
