@@ -166,7 +166,7 @@ lib.filterAttrs (_: v: v != null) {
   # owner's; see docs/todo/pipeline.md (buildflow float row) for the handoff.
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-PIIOKnJHxme1iSB3WWr2TCJ3pRLO9Jt6WUYXK3t9+Fk=";
+      "sha256-NuwwzShSAvHEOK803ZhIZWdfHsoCEagU938mVWzHPUQ=";
   # cvagent — git-history→CV-facts CLI (Code-To-CV-Agent): scan/mesh commands,
   # PATH consumer + the cvagent.nix scan+mesh timer. Upstream flakes
   # packages.default with its own baked vendorHash (no follows into it).
@@ -295,7 +295,7 @@ lib.filterAttrs (_: v: v != null) {
   # Lz02VQ9A (first-hand keep-going, ~/.cache/gtd-pipeline/toplevel-build3.log).
   erraudit =
     flakePkgShim inputs.erraudit "default"
-      "sha256-Lz02VQ9ALl1shV7wdkcqs36l7E4NOFD9aPzQ98P0g0I=";
+      "sha256-EM2+PmlzU447sfu2WkwRDTTKQWe5di/s6MtIBh6APh4=";
   # vendorHash shim DROPPED (2026-10-07 wave — drop-protocol,
   # docs/agents/nix-flakes.md): upstream 74baca53 ALREADY bakes the got
   # hash G0hMfZId… (first-hand keep-going enumeration,
