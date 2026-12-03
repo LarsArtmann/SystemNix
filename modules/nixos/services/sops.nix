@@ -313,6 +313,14 @@ in
                 restartUnits = [ "bank-sync.service" ];
               } [ "encryption_key" ]
             )
+            // lib.optionalAttrs (svcEnabled "taskchampion-config") (
+              # Client-side TaskChampion encryption secret. The server holds
+              # no key; every client needs this same value.
+              (mkSecrets "taskwarrior.yaml" {
+                owner = primaryUser;
+                group = "users";
+              } [ "taskchampion_sync_encryption_secret" ])
+            )
             // lib.optionalAttrs (svcEnabled "file-and-image-renamer") (
               mkKeyedSecrets "crush-daily.yaml"
                 {
@@ -789,6 +797,17 @@ in
                 ZAI_API_KEY = config.sops.placeholder.zai_api_key;
                 SYNTHETIC_API_KEY = config.sops.placeholder.synthetic_api_key;
               };
+            };
+          }
+          // lib.optionalAttrs (svcEnabled "taskchampion-config") {
+            # Rendered as a taskrc fragment and pulled in through `include`,
+            # so the secret never lands in the world-readable store copy of
+            # taskrc. No restartUnits: `task` reads it on every invocation.
+            "taskwarrior-sync-config" = {
+              owner = primaryUser;
+              group = "users";
+              mode = "0400";
+              content = ''sync.encryption_secret=${config.sops.placeholder.taskchampion_sync_encryption_secret}'';
             };
           }
           // lib.optionalAttrs (svcEnabled "bank-sync") {
