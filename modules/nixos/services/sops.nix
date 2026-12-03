@@ -313,10 +313,12 @@ in
                 restartUnits = [ "bank-sync.service" ];
               } [ "encryption_key" ]
             )
-            // lib.optionalAttrs (svcEnabled "taskchampion-config") (mkSecrets "taskwarrior.yaml" {
+            // lib.optionalAttrs (svcEnabled "taskchampion-config") (
+              mkSecrets "taskwarrior.yaml" {
                 owner = primaryUser;
                 group = "users";
-              } [ "taskchampion_sync_encryption_secret" ])
+              } [ "taskchampion_sync_encryption_secret" ]
+            )
             // lib.optionalAttrs (svcEnabled "file-and-image-renamer") (
               mkKeyedSecrets "crush-daily.yaml"
                 {
@@ -648,7 +650,7 @@ in
               # on any host key until go-live pins it). All root-owned: the
               # borg job runs as root. Rotation restarts the job unit; the
               # borg-env template carries the BORG_REPO target.
-              mkSecrets "borg.yaml"
+              (mkSecrets "borg.yaml"
                 {
                   owner = "root";
                   group = "root";
@@ -657,10 +659,23 @@ in
                 }
                 [
                   "borg_password"
-                  "borg_ssh_key"
                   "borg_known_hosts"
                   "borg_repo"
                 ]
+              )
+              // (mkKeyedSecrets "borg.yaml"
+                {
+                  owner = "root";
+                  group = "root";
+                  mode = "0400";
+                }
+                {
+                  # The raw value of the borg_ssh_key key sits off the consumer
+                  # path: the borg-ssh-key template below owns
+                  # /run/secrets/borg_ssh_key, newline-terminated.
+                  borg_ssh_key_raw = "borg_ssh_key";
+                }
+              )
             );
 
           templates = {
@@ -1150,6 +1165,23 @@ in
               content = lib.generators.toKeyValue { } {
                 BORG_REPO = config.sops.placeholder.borg_repo;
               };
+            };
+            # The StorageBox key the job, the key pre-flight and the restore
+            # drill read, always newline-terminated: OpenSSH refuses a private
+            # key file whose last line is not newline-terminated with a bare
+            # "Load key: invalid format", and the stored borg_ssh_key value
+            # has no final newline (stored 2026-11-03 through sops --set from a
+            # sed-stripped value). The plain render failed every fire from
+            # go-live to 2026-12-03 while a probe harness that re-added the
+            # newline passed ("auth rc=0", 2026-11-04). One more newline on an
+            # already-terminated value is harmless.
+            "borg-ssh-key" = {
+              path = "/run/secrets/borg_ssh_key";
+              owner = "root";
+              group = "root";
+              mode = "0400";
+              restartUnits = [ "borgbackup-job-hetzner.service" ];
+              content = "${config.sops.placeholder.borg_ssh_key_raw}\n";
             };
           };
         };

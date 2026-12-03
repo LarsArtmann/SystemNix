@@ -96,6 +96,8 @@
                 services.offsite-borg.enable = true;
                 sops.templates."borg-env".content = "BORG_REPO=x";
                 sops.templates."borg-env".path = lib.mkOverride 50 "/run/secrets/rendered/borg-env-DRIFT";
+                sops.templates."borg-ssh-key".content = "x\n";
+                sops.templates."borg-ssh-key".path = "/run/secrets/borg_ssh_key";
               }
             ];
 

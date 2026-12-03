@@ -206,6 +206,10 @@ in
         # /run/secrets-rendered path (audit-textfile-tmp rule).
         envPath = config.sops.templates."borg-env".path;
 
+        # The job's ssh, the key pre-flight and the restore drill all read
+        # this file: the borg-ssh-key template, newline-terminated.
+        sshKeyPath = config.sops.templates."borg-ssh-key".path;
+
         # Fail fast with the go-live pointer while the repo target is still
         # the placeholder (google-sync-config-check pattern) — without this,
         # a go-live deploy with an unfilled secret degrades into an opaque
@@ -226,18 +230,34 @@ in
         # the fix. ssh-keygen runs the same parser as the job's ssh, so this
         # pre-flight gates exactly what gated the real connection.
         keyCheck = pkgs.writeShellScript "borg-offsite-key-check" ''
-          key=/run/secrets/borg_ssh_key
-          if ! ${pkgs.openssh}/bin/ssh-keygen -y -P "" -f "$key" > /dev/null 2>&1; then
-            echo "offsite-borg: the sops secret borg_ssh_key is not a loadable private key."
-            echo "No archive leaves this host until it is replaced (the job cannot authenticate)."
-            echo "Fix: generate a key with ssh-keygen -t ed25519, install its public half on the"
-            echo "StorageBox (install-ssh-key), store the private half in the borg_ssh_key secret,"
+          key=${sshKeyPath}
+          if ! err="$(${pkgs.openssh}/bin/ssh-keygen -y -P "" -f "$key" 2>&1 >/dev/null)"; then
+            echo "offsite-borg: the sops secret borg_ssh_key is not a loadable private key ($err)."
+            echo "No archive leaves this host until it loads (the job cannot authenticate)."
+            echo "The rendered file is newline-terminated by the borg-ssh-key template, so the stored bytes are unusable."
+            echo "Fix: store a complete OpenSSH private key file in the borg_ssh_key secret (docs/agents/secrets.md,"
+            echo "never a key on a command line), install its public half on the StorageBox (install-ssh-key),"
             echo "then nix run .#deploy."
             exit 1
           fi
         '';
       in
       {
+        # OpenSSH refuses a private key file whose last line is not
+        # newline-terminated (10.6: "Load key: invalid format"), which cost
+        # every fire from go-live to 2026-12-03. Every evo-x2 build evaluates
+        # this, so a template that drops the newline fails the deploy build
+        # itself. The path is pinned because the restore drill reads it as a
+        # literal.
+        assertions = [
+          {
+            assertion =
+              lib.hasSuffix "\n" config.sops.templates."borg-ssh-key".content
+              && sshKeyPath == "/run/secrets/borg_ssh_key";
+            message = "offsite-borg: the borg-ssh-key sops template must end its content with a newline and own /run/secrets/borg_ssh_key (OpenSSH 10.6 refuses a key file without a final newline)";
+          }
+        ];
+
         # nixpkgs borgbackup module owns the job unit + timer (init-on-first-run,
         # create + prune + compact, idle IO/CPU scheduling, ssh in unit PATH).
         services.borgbackup.jobs.hetzner = {
@@ -255,7 +275,7 @@ in
             # (port 22 is SCP/SFTP; blueprint protocol table), and the
             # ssh-keyscan -p 23 known_hosts pin is [host]:23-shaped, so a
             # default-port connect would refuse on the host-key lookup anyway.
-            BORG_RSH = "ssh -p 23 -i /run/secrets/borg_ssh_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/secrets/borg_known_hosts";
+            BORG_RSH = "ssh -p 23 -i ${sshKeyPath} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/secrets/borg_known_hosts";
             # Borg's chunk cache/config live on the Samsung hot tier — multi-GB
             # caches on @ would be pinned pool-side by btrbk snapshots forever
             # (emergency-reserve pinning doctrine). Cache loss is harmless

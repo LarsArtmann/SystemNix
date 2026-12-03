@@ -1927,6 +1927,12 @@
             };
             svc = sys.config.systemd.services.borgbackup-job-hetzner.serviceConfig;
             envTemplate = sys.config.sops.templates."borg-env".path;
+            keyTemplate = sys.config.sops.templates."borg-ssh-key";
+            # The job's environment (BORG_RSH among it) lands on the unit's
+            # environment attrset; a serviceConfig.Environment line is the
+            # other place it could render.
+            jobUnit = sys.config.systemd.services.borgbackup-job-hetzner;
+            borgRsh = (jobUnit.environment.BORG_RSH or (toString svc.Environment));
             # Exec* lines render as a single string today; tolerate a
             # list in case nixpkgs' borgbackup module ever merges its
             # own Exec entries.
@@ -1939,6 +1945,16 @@
               # the job failed nine nights on an unloadable stored key with a
               # bare "invalid format"; this leg names the secret and the fix).
               assert lib.hasInfix "borg-offsite-key-check" (execLines svc.ExecStartPre);
+              # The key file must be newline-terminated and the job must read
+              # exactly that file: OpenSSH 10.6 refuses a private key whose
+              # last line lacks the newline with the bare "invalid format"
+              # (the stored value has none; every fire failed from go-live to
+              # 2026-12-03 while a probe that re-added the newline passed).
+              assert keyTemplate.path == "/run/secrets/borg_ssh_key";
+              assert lib.hasSuffix "\n" keyTemplate.content;
+              assert sys.config.sops.secrets.borg_ssh_key_raw.path != keyTemplate.path;
+              assert lib.hasInfix "-i ${keyTemplate.path} " borgRsh;
+              assert !lib.hasInfix "/run/secrets/borg_ssh_key_raw" borgRsh;
               # writeShellScript single-file drv: ExecStartPre must route to
               # the flat store file. lib.getExe AND lib.getExe' render
               # <file>/bin/<name>, which 203/EXECs every start (the nine-night
@@ -1956,7 +1972,7 @@
           in
           builtins.deepSeq renderGuards (
             pkgs.runCommand "offsite-borg-positive-render-check" { } ''
-              echo "offsite-borg positive-path render OK (BE/6 + tripwire + marker + borg-env)" > $out
+              echo "offsite-borg positive-path render OK (BE/6 + tripwire + marker + borg-env + newline-terminated key)" > $out
             ''
           );
 
