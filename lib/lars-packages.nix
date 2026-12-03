@@ -166,7 +166,7 @@ lib.filterAttrs (_: v: v != null) {
   # owner's; see docs/todo/pipeline.md (buildflow float row) for the handoff.
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-NuwwzShSAvHEOK803ZhIZWdfHsoCEagU938mVWzHPUQ=";
+      "sha256-wVTiFFY4rWv4mWQVt1jzgMD8dJq+9ahP7AF1iJeIwPc=";
   # cvagent — git-history→CV-facts CLI (Code-To-CV-Agent): scan/mesh commands,
   # PATH consumer + the cvagent.nix scan+mesh timer. Upstream flakes
   # packages.default with its own baked vendorHash (no follows into it).
