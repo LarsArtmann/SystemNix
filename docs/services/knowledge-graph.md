@@ -1,0 +1,136 @@
+# knowledge-graph (static web view at knowledge.<domain>)
+
+**Deployed 2026-12-03.** `github:LarsArtmann/knowledge-graph` is a schema.org
+JSON-LD knowledge graph of people, organizations and places. This integration
+serves two things from ONE flake input:
+
+- the static web view at **https://knowledge.home.lan** (three Observable
+  Framework pages over the graph artifact `dotgen` renders), and
+- the project's Go CLIs on PATH: `dotgen`, `search`, `linklint`, `commandlint`.
+
+There is **no daemon, port, state directory or sync unit**. The site is a Nix
+store path (`pkgs/knowledge-graph-site.nix`) that Caddy serves read-only via
+`file_server`. Every served byte is reproducible from the commit the
+generation names; nothing on disk can drift from the config.
+
+## Integration surfaces
+
+| Surface        | Where                                                                                 | Notes                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| flake input    | `flake.nix` (`knowledge-graph`, `git+ssh://git@github.com/LarsArtmann/knowledge-graph`) | master-tracking float; non-follower class (own nixpkgs lock)                             |
+| lock follows   | infra-follows group: `flake-parts` + `treefmt-nix` follow root                        | `nixpkgs` deliberately NOT followed, `lib/lock-audit.nix` `deliberate` row                |
+| CLIs on PATH   | `lib/lars-packages.nix` (`knowledge-graph = flakePkg inputs.knowledge-graph`)         | `packages.default` is dotgen and also carries `search`, `linklint`, `commandlint`          |
+| site package   | `pkgs/knowledge-graph-site.nix`                                                       | dotgen → `artifacts/knowledge-graph.json` → `bun run build` → `observable/dist`            |
+| service module | `modules/nixos/services/knowledge-graph.nix` (`services.knowledge-graph`)             | enabled in `platforms/nixos/system/configuration.nix`                                      |
+| DNS            | `platforms/common/dns-local.nix` (`knowledge`)                                        | asserted against the registry entry at eval                                               |
+| vHost          | registry entry, `vHost.layer = "protected"`, `vHost.root = <store path>`              | Layer 2: oauth2-proxy forward-auth for external clients, LAN bypass                        |
+| dashboard tile | registry `homepage` ("Knowledge Graph", Development)                                  | icon is the site's own favicon, shipped through `homepage.iconFile`                        |
+| Gatus          | registry `checks`: `Knowledge Graph` (5m)                                             | absolute URL, status + `<title>` + response time                                           |
+| CI auth        | `NIX_DEPLOY_KEYS_BUNDLE_2` needs an `@REPO knowledge-graph` key                       | owner step, see below                                                                      |
+
+Not present by design: no `lib/ports.nix` entry (no listener), no systemd
+unit, no backup (a store path), no OTel (no process), no OIDC client (Layer 2
+owns auth), no sops secret.
+
+## Architecture
+
+```
+flake input (locked rev)
+  └─ packages.x86_64-linux.dotgen  ──► PATH (dotgen, search, linklint, commandlint)
+  └─ src ──► pkgs/knowledge-graph-site.nix
+               1. dotgen -format dot        → artifacts/knowledge-graph.json
+               2. observable: bun deps FOD  → node_modules tar (frozen lockfile)
+               3. bun run build             → dist/
+             = /nix/store/<hash>-knowledge-graph-site
+                   └─ Caddy file_server, knowledge.<domain> (Layer 2 protected)
+```
+
+Stage 1 is the upstream single-source rule (knowledge-graph ADR-0006): the Go
+loader owns the corpus, the web view never parses JSON-LD itself.
+
+## Ops
+
+- **URL**: LAN/VPN **https://knowledge.home.lan** (LAN bypasses forward-auth;
+  external clients authenticate through Pocket ID).
+- **Sensitivity**: the graph carries family birth dates and addresses. It sits
+  behind the same Layer 2 as every other private `home.lan` surface. Do not
+  move the entry to `vHost.layer = "plain"`, and do not publish it outside the
+  LAN; upstream's own public-view decision (knowledge-graph TODO-046 D1) is
+  still open.
+- **CLIs**: `dotgen` must run FROM a corpus checkout root (it scans
+  CWD-relative `Person/`, `Organization/`, … and rejects an empty graph);
+  `search "query"` runs the offline semantic search over a built index. See
+  the upstream `AGENTS.md`.
+
+## Updating content
+
+The served site is built from the **locked git rev**, so it is stale by design
+between floats. To publish corpus or page changes:
+
+```bash
+# in the knowledge-graph checkout: commit + push to origin/master
+cd /home/lars/projects/SystemNix
+nix flake update knowledge-graph        # targeted float; NEVER a bare `nix flake lock`
+nix run .#deploy
+```
+
+Then verify (see Deploy). A float that lands on a rev whose go.sum moved can
+re-stale the dotgen vendorHash under its own pins; that is the
+vendorHash-drift class below.
+
+## Deploy
+
+1. Targeted float only (command above). Confirm the lock moved by reading the
+   rev, never by the command's exit code:
+   `python3 -c "import json;print(json.load(open('flake.lock'))['nodes']['knowledge-graph']['locked']['rev'])"`
+2. `nix run .#deploy` in a quiescent window (house deploy discipline).
+3. Post-deploy:
+   - `readlink /run/current-system` equals the newest `system-N-link`.
+   - `curl -s https://knowledge.home.lan/ | grep -c '<title>Knowledge Graph</title>'`
+     prints `1` (from the LAN; external goes through the SSO redirect).
+   - Gatus shows `Knowledge Graph` green.
+   - `dotgen -h` resolves on PATH in a NEW shell.
+
+## vendorHash drift class
+
+NON-FOLLOWER on nixpkgs, so a root nixpkgs bump cannot re-hash the dotgen
+go-modules FOD. It re-stales in two cases: (a) the input floats to a rev whose
+`go.sum` moved, (b) upstream's own nixpkgs pin moves. Fix upstream (bake the
+true hash, push) rather than adding a consumer-side shim in
+`lib/lars-packages.nix`; a shim is the last resort and follows the house
+nix-hash-fix evidence rule.
+
+The bun deps FOD in `pkgs/knowledge-graph-site.nix` (`bunDepsHash`) is a
+different class: it is keyed by SystemNix's `pkgs.bun` AND upstream's
+`observable/bun.lock`. A bun bump or a lockfile float changes the got hash;
+refresh it via the got-hash loop (set the placeholder, read `got:` from the
+build log, paste it).
+
+## CI auth (owner step)
+
+The input is a private repo fetched over `git+ssh`. Local deploys use the
+owner's ssh agent. CI needs a read-only deploy key appended to
+`NIX_DEPLOY_KEYS_BUNDLE_2` under an `@REPO knowledge-graph` header
+(`docs/agents/go-ecosystem.md` "Bundle recipe"). Until that lands, CI jobs that
+evaluate the flake fail on the fetch; local evals and deploys are unaffected.
+
+## Gotchas
+
+- **A green `observable build` is not a rendered page** (upstream
+  WP-22): a Framework `js` block that fails to compile is baked into the page
+  as an inline error cell with exit 0. The Gatus check pins the `<title>` of
+  the built index; after touching upstream pages, also grep the built store
+  path for `SyntaxError`.
+- **`dotgen` refuses an empty graph**: a source that loses its corpus
+  directories fails the site build instead of shipping an empty site. That is
+  the intended guard; do not add `-allow-empty`.
+- **No freshness metric**: unlike architecture-catalog there is no sync unit
+  to go stale silently; staleness equals the lock rev and is visible in
+  `flake.lock`.
+
+## Related
+
+- `docs/services/architecture-catalog.md`: the other static Layer 2 vHost
+  (timer-synced state dir instead of a store path).
+- `docs/agents/integration-registry.md`: registry conventions.
+- Upstream: `docs/adr/0006-single-source-graph-data.md` in knowledge-graph.

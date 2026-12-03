@@ -8,14 +8,21 @@
 # packages only (no nixosModules), so SystemNix authors the unit here and
 # consumes inputs.summit-planner.packages.<system>.default.
 #
-# Deployment contract (2026-11-21):
-#   - LOOPBACK-ONLY by design: the app's WebAuthn posture is RPID
-#     `localhost` + origin `http://localhost:<port>`, and its
-#     guardLocalRequest refuses non-loopback Host headers. There is NO
-#     vHost, NO DNS row, NO dashboard tile — the owner browses
-#     http://localhost:7612 from the evo-x2 desktop. A LAN/reverse-proxy
-#     deployment needs upstream changes first (-rpid/-origin flags exist;
-#     the guard relaxation does not).
+# Deployment contract (originally loopback-only 2026-11-21; LAN vHost by
+# owner directive 2026-12-03 — "ALL services accessible to me"):
+#   - SERVED AT https://summit-planner.home.lan (Caddy plain vHost, Layer
+#     0/1: the app owns auth via its WebAuthn passkeys — forward-auth
+#     would double-auth). The WebAuthn posture rides the same flags: RPID
+#     + origin = the vHost name, -secure true for the TLS-terminated
+#     cookies. Upstream's guardLocalRequest FOLLOWS that posture (guard
+#     allowlist derived from -rpid/-origin, upstream 2026-12-03) — the
+#     DNS-rebinding + CSRF checks now accept the vHost name and refuse
+#     everything else. The unit still binds 127.0.0.1 only; Caddy is the
+#     LAN door (proxyTo, wildcard cert).
+#   - RPID change invalidates the pre-2026-12-03 passkey: identity.db was
+#     reset at the cutover and the passkey re-registered at the new origin
+#     (lost passkey = stop unit, delete identity.db, re-register —
+#     planner DB never touched).
 #   - STATE ADOPTED IN PLACE (crm doctrine): the unit runs as the primary
 #     user against the app's own default data dir
 #     ~/.config/summit-planner/ — the pre-deploy dev database is adopted
@@ -45,6 +52,9 @@
       cfg = config.services.summit-planner;
       user = config.users.primaryUser;
       group = "users";
+      subdomain = "summit-planner";
+      publicHost = "${subdomain}.${config.networking.domain}";
+      publicOrigin = "https://${publicHost}";
       # The LIVE data directory (home, NOT StateDirectory — the crm
       # adopt-in-place standing decision; the dev DB is the seed data).
       stateDir = "/home/${user}/.config/summit-planner";
@@ -55,7 +65,7 @@
     in
     {
       options.services.summit-planner = {
-        enable = lib.mkEnableOption "summit-planner, the local conference planner web app (loopback-only)";
+        enable = lib.mkEnableOption "summit-planner, the conference planner web app (passkey-gated, served at ${subdomain} vHost)";
 
         port = lib.mkOption {
           type = lib.types.port;
@@ -69,9 +79,9 @@
         # nixosModules.catalog (auto-discovered; VM tests must co-import).
         {
           services.catalog.summit-planner = {
-            subdomain = null;
+            subdomain = subdomain;
             inherit (cfg) port;
-            description = "summit-planner — conference-attendance & budget planner (passkey-gated, loopback-only by design: WebAuthn RPID localhost + non-loopback Host guard)";
+            description = "summit-planner — conference-attendance & budget planner (passkey-gated, its own WebAuthn identity — NOT Pocket ID SSO)";
             healthPath = "/healthz";
           };
         }
@@ -80,29 +90,36 @@
       config = lib.mkIf cfg.enable {
         services.integration.summit-planner = lib.optionalAttrs (options ? services.integration) {
           enable = true;
-          subdomain = null;
+          subdomain = subdomain;
           inherit (cfg) port;
           unit = "summit-planner.service";
-          # No vHost exists: loopback-only app (see header). Tile coverage
-          # is subdomain-gated, so no homepage tile and no opt-out flag.
-          vHost.layer = "none";
+          # Plain layer (0/1): the app's passkey login owns entry — a
+          # forward-auth shell would double-auth. The unit binds loopback
+          # only; Caddy is the LAN door (wildcard cert, proxyTo).
+          vHost.layer = "plain";
           monitored = true;
           checks = [
             {
               name = "summit-planner";
               group = "Productivity";
               # /healthz is PUBLIC (200 ok / 503 when the cqrs system is
-              # unhealthy) and accepts loopback Host headers — the one
-              # probe surface that needs no session.
+              # unhealthy) and the guard passes loopback Host headers —
+              # the one probe surface that needs no session.
               path = "/healthz";
               interval = "1m";
               conditions = [
                 "[STATUS] == 200"
                 "[RESPONSE_TIME] < 500"
               ];
-              alert = "summit-planner down — conference planner unreachable on loopback (http://localhost:${toString cfg.port})";
+              alert = "summit-planner down — conference planner unreachable (${publicHost})";
             }
           ];
+          homepage = {
+            name = "Summit Planner";
+            group = "Productivity";
+            description = "Conference attendance & budget (passkey-gated)";
+            icon = "google-calendar.png";
+          };
           backup = {
             directory = backupDir;
             filePattern = "*.db";
@@ -137,7 +154,12 @@
               # (observed live 2026-11-22, chmodded once by hand) — force the
               # private mode at every (re)creation instead.
               UMask = "0077";
-              ExecStart = "${pkg}/bin/summit-planner -addr 127.0.0.1:${toString cfg.port} -db ${stateDir}/summit-planner.db -identity-db ${stateDir}/identity.db";
+              # WebAuthn posture = the public vHost (RPID must equal the
+              # browser's host; -secure for the TLS-terminated cookies).
+              # The upstream guard allowlist derives from these same
+              # flags, so this one line is both the identity posture and
+              # the boundary posture.
+              ExecStart = "${pkg}/bin/summit-planner -addr 127.0.0.1:${toString cfg.port} -db ${stateDir}/summit-planner.db -identity-db ${stateDir}/identity.db -rpid ${publicHost} -origin ${publicOrigin} -secure true";
             }
           ];
         };

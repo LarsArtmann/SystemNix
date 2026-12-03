@@ -1975,14 +1975,14 @@ in
         enable = true;
       };
 
-      # summit-planner — local single-user conference-attendance & budget
-      # planner (Go + go-cqrs-lite, passkey-gated). Loopback-only by
-      # design: the app's WebAuthn posture is RPID localhost and its
-      # guard refuses non-loopback Host headers, so the owner browses
-      # http://localhost:7612 on this desktop (no vHost/tile). Runs as
-      # the primary user against the adopted-in-place
-      # ~/.config/summit-planner data (crm doctrine; the dev DB is the
-      # seed data). Runbook: docs/services/summit-planner.md.
+      # summit-planner — conference-attendance & budget planner (Go +
+      # go-cqrs-lite, passkey-gated). Served LAN-wide at
+      # https://summit-planner.home.lan (owner directive 2026-12-03: ALL
+      # services reachable); the unit binds loopback, Caddy is the door,
+      # and the app's own WebAuthn passkeys own auth. Runs as the primary
+      # user against the adopted-in-place ~/.config/summit-planner data
+      # (crm doctrine; the dev DB is the seed data). Runbook:
+      # docs/services/summit-planner.md.
       summit-planner = {
         enable = true;
       };
@@ -2181,6 +2181,16 @@ in
       # push carries it into CI. No port, no daemon — one niced oneshot +
       # timer. Runbook: docs/services/architecture-catalog.md.
       catalog-inventory-sync = {
+        enable = true;
+      };
+
+      # Knowledge Graph — static web view of github:LarsArtmann/knowledge-graph
+      # at knowledge.<domain>: a Nix store path (dotgen + Observable Framework
+      # built from the locked flake rev) served by Caddy file_server behind
+      # Layer 2. No daemon, port or state; content moves only with push →
+      # lock float → deploy. Puts the dotgen/search CLIs on PATH as well.
+      # Runbook: docs/services/knowledge-graph.md.
+      knowledge-graph = {
         enable = true;
       };
 

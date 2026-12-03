@@ -1,0 +1,91 @@
+# Runbook: docs/services/knowledge-graph.md
+#
+# knowledge-graph — static web view of github:LarsArtmann/knowledge-graph
+# at knowledge.<domain>.
+#
+# There is NO daemon, port, state directory or sync unit: the site is a Nix
+# store path (pkgs/knowledge-graph-site.nix builds dotgen + the Observable
+# Framework site from the locked flake rev) that Caddy serves read-only via
+# file_server. Content therefore updates only through push → lock float →
+# deploy, which is the point: every served byte is reproducible from the
+# commit the generation names.
+#
+#   - Layer 2 PROTECTED (oauth2-proxy forward-auth for external clients,
+#     LAN bypass) — the graph carries family birth dates and addresses, so
+#     it gets the same posture as every other private home.lan surface.
+#   - No `unit` and not `monitored`: nothing runs, so system-health has no
+#     unit to watch; the Gatus checks own liveness.
+#   - The dotgen/search CLIs ride the same flake input onto PATH
+#     (lib/lars-packages.nix).
+{ inputs, ... }:
+{
+  flake.nixosModules.knowledge-graph =
+    {
+      config,
+      options,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.services.knowledge-graph;
+      domain = config.networking.domain;
+      # The tile shows the mark the site itself declares (Observable's
+      # favicon, observable/src/observable.png), so tab and tile agree.
+      tileIcon = "knowledge-graph.png";
+    in
+    {
+      options.services.knowledge-graph = {
+        enable = lib.mkEnableOption "Knowledge Graph static web view (knowledge.<domain>)";
+
+        package = lib.mkOption {
+          type = lib.types.package;
+          default = pkgs.callPackage ../../../pkgs/knowledge-graph-site.nix {
+            src = inputs.knowledge-graph;
+            dotgen = inputs.knowledge-graph.packages.${pkgs.system}.dotgen;
+          };
+          defaultText = lib.literalExpression "pkgs.callPackage ./pkgs/knowledge-graph-site.nix (locked knowledge-graph input)";
+          description = "Site derivation: the directory Caddy serves (Observable Framework build of the dotgen artifact)";
+        };
+      };
+
+      config = lib.mkIf cfg.enable {
+        # Service-integration registry entry: ONE declaration fans out to
+        # the Caddy vHost (Layer 2 protected, STATIC root — no port, no
+        # daemon), the Gatus checks and the dashboard tile. No backup (a
+        # store path), no OTel (no process), no OIDC (Layer 2 owns auth).
+        services.integration = lib.optionalAttrs (options ? services.integration) {
+          knowledge-graph = {
+            subdomain = "knowledge";
+            vHost.layer = "protected";
+            vHost.root = toString cfg.package;
+            # No port: static file_server, so the check is an ABSOLUTE URL
+            # exercising the real path (dnsblockd TLS + caddy + LAN bypass
+            # + the store root). The graph payload is served as a hashed
+            # Framework data file; pin its presence so an empty-artifact
+            # build (dotgen failed open) cannot read healthy.
+            checks = [
+              {
+                name = "Knowledge Graph";
+                group = "Development";
+                url = "https://knowledge.${domain}/";
+                interval = "5m";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*<title>Knowledge Graph</title>*)"
+                  "[RESPONSE_TIME] < 2000"
+                ];
+              }
+            ];
+            homepage = {
+              name = "Knowledge Graph";
+              group = "Development";
+              description = "JSON-LD knowledge graph of people, organizations and places";
+              icon = tileIcon;
+              iconFile = "${inputs.knowledge-graph}/observable/src/observable.png";
+            };
+          };
+        };
+      };
+    };
+}

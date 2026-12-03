@@ -195,7 +195,7 @@ drift red. Regenerate after any registry change:
 | browser-history | history | 8087 | plain | browser-history | 3 | /mnt/pool/backups/browser-history |
 | browser-history-agent | — | — | none | browser-history-agent | — | — |
 | btrfs-balance-watch | — | — | none | btrfs-balance-watch | 1 | — |
-| buildcache | — | — | none | buildcache | 4 | — |
+| buildcache | — | — | none | buildcache | 5 | — |
 | caddy | — | — | none | caddy | — | — |
 | crm | crm | 8091 | — | — | — | — |
 | crm-server | crm | 8091 | plain | crm-server | 1 | /mnt/pool/backups/crm |
@@ -251,7 +251,7 @@ drift red. Regenerate after any registry change:
 | pbx | — | — | — | — | — | — |
 | pbx-backup-pull | — | — | none | pbx-backup-pull | — | /mnt/pool/backups/pbx |
 | pbx-lens | — | — | — | — | — | — |
-| pim-sync | — | — | none | pim-sync.service | — | — |
+| pim-sync | pimsync | 8111 | protected | pim-sync.service | 1 | — |
 | pocket-id | auth | — | none | pocket-id | 2 | /mnt/pool/backups/pocket-id |
 | pool-recovery | — | — | none | pool-recovery | 1 | — |
 | pool-smart-metrics | — | — | none | pool-smart-metrics | 3 | — |

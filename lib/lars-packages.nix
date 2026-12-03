@@ -410,6 +410,14 @@ lib.filterAttrs (_: v: v != null) {
   # (sha256-/OE8Z7by…, via its own buildflow nix-hash-fix). Re-add ONLY via
   # nix-hash-fix evidence.
   invoices = flakePkg inputs.invoices;
+  # knowledge-graph — graph generator + semantic search CLIs (dotgen,
+  # search, linklint, commandlint; packages.default is dotgen). The same
+  # flake input feeds the static site at knowledge.<domain>
+  # (modules/nixos/services/knowledge-graph.nix). NON-FOLLOWER input (own
+  # nixpkgs lock): the dotgen vendorHash is validated against upstream's
+  # own locked nixpkgs (first-hand: go-modules FOD built clean through its
+  # own pins at input declaration, 2026-12-03, rev 957f954).
+  knowledge-graph = flakePkg inputs.knowledge-graph;
   # io-surface: the I/O surface manifest gate CLI (init/check/render/lint;
   # fleet I/O-BOM gate, InboxClean pilot consumer). NON-FOLLOWER input (own
   # nixpkgs lock, no follows): upstream-baked vendorHash staled under the

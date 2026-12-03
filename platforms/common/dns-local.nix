@@ -50,6 +50,7 @@
     "reports"
     "pimsync"
     "summit-planner"
+    "knowledge"
   ];
 
   # Public hosts living UNDER the split-horizon cloud zone. dnsblockd is

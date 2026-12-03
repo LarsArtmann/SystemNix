@@ -1,6 +1,6 @@
 # summit-planner
 
-Local single-user conference-attendance & budget planner (Go +
+Single-user conference-attendance & budget planner (Go +
 go-cqrs-lite + cqrs-htmx identity bundle) at
 `github:LarsArtmann/summit-planner` (PRIVATE; checkout
 `/home/lars/projects/summit-planner`). The planner journal
@@ -18,14 +18,15 @@ Deployed 2026-11-21.
 | Surface | Value                                                                                                                                                                                                                                                                                                                                                                                         |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unit    | `summit-planner.service` (system, `User=lars`, group `users`)                                                                                                                                                                                                                                                                                                                                 |
-| Port    | `ports.summit-planner` = 7612 — **loopback only** (`127.0.0.1:7612`)                                                                                                                                                                                                                                                                                                                          |
-| URL     | `http://localhost:7612` (from the evo-x2 desktop; `127.0.0.1` in the address bar FAILS WebAuthn — RPID is `localhost`, browse the `localhost` spelling)                                                                                                                                                                                                                                       |
-| vHost   | **NONE — loopback-only by design.** The app's WebAuthn posture is RPID `localhost` + origin `http://localhost:7612`, and `guardLocalRequest` refuses non-loopback Host headers. A LAN/reverse-proxy deployment needs upstream changes first (`-rpid`/`-origin` flags exist; the guard relaxation does not)                                                                                    |
-| Auth    | Built-in passkeys (identity satellite, NOT Pocket ID): first visit bootstraps registration, then it closes (MaxUsers 1). Lost passkey: stop unit → delete `identity.db` → restart → re-register; the planner DB is never touched                                                                                                                                                              |
+| Port    | `ports.summit-planner` = 7612 — unit binds `127.0.0.1:7612` only; Caddy is the LAN door                                                                                                                                                                                                                                                                                                       |
+| URL     | **`https://summit-planner.home.lan`** (owner directive 2026-12-03: ALL services LAN-reachable) — passkeys work there; `http://localhost:7612` stays usable from the desktop console (loopback spellings always pass the guard)                                                                                                                                                                 |
+| vHost   | `summit-planner.home.lan`, layer `plain` (app's own passkey auth — forward-auth would double-auth). WebAuthn posture: RPID = vHost name, origin = the https URL, `-secure true` (TLS via Caddy wildcard cert). Upstream `guardLocalRequest` FOLLOWS that posture (allowlist derived from `-rpid`/`-origin`, upstream 2026-12-03) — DNS-rebinding + CSRF checks accept the vHost name, refuse the rest |
+| Auth    | Built-in passkeys (identity satellite, NOT Pocket ID): first visit bootstraps registration, then it closes (MaxUsers 1). Lost passkey: stop unit → delete `identity.db` → restart → re-register; the planner DB is never touched. The 2026-12-03 RPID cutover invalidated the localhost-era passkey — identity.db was reset at the cutover and the passkey re-registered at the new origin         |
 | State   | `~/.config/summit-planner/` — `summit-planner.db` (journal + projections; adopted in place from the 2026-11-19/20 dev use, NO /var/lib migration — crm doctrine) + `identity.db` (created on first registration). A legacy pre-cqrs file is renamed aside by the app itself, never deleted                                                                                                    |
 | Gatus   | "summit-planner" on `/healthz` (public: 200 ok / 503 when the cqrs system is unhealthy), 1m                                                                                                                                                                                                                                                                                                   |
 | Backup  | `summit-planner-backup.timer` 03:55 nightly — WAL-safe sqlite snapshots (backup API) of BOTH dbs → `/mnt/pool/backups/summit-planner/{summit-planner,identity}-YYYY-MM-DD.db` (planner 0644, identity 0600 — passkey/session bearer material), 30-day retention. An absent `identity.db` (no passkey registered yet) is a skip-with-note, not a failure; a missing planner DB refuses the run |
-| Catalog | `services.catalog.summit-planner` (subdomain null, port 7612, healthPath `/healthz`)                                                                                                                                                                                                                                                                                                          |
+| Catalog | `services.catalog.summit-planner` (subdomain `summit-planner`, port 7612, healthPath `/healthz`)                                                                                                                                                                                                                                                                                              |
+| Tile    | PapDashboard "Summit Planner" (Productivity group, google-calendar icon) → https://summit-planner.home.lan                                                                                                                                                                                                                                                                                    |
 
 ## Package input
 
@@ -45,8 +46,11 @@ First-hand probe: built green from the remote ref at `8573311`
   Exclusion rules live in `internal/rules` upstream (Africa/Virtual/
   PyTorch filtered + pruned on re-seed).
 - **WebAuthn origin discipline:** the browser MUST use the
-  `http://localhost:7612` spelling; `127.0.0.1` fails every ceremony with
-  a cryptic browser error (RPID mismatch).
+  `https://summit-planner.home.lan` spelling (the RPID); every other
+  origin fails every ceremony with a cryptic browser error. The guard
+  refuses foreign Host/Origin headers by the same posture (403), so a
+  rebinding attempt that spools another LAN name into Caddy's upstream
+  never reaches the app.
 - **CI auth:** the private input rides the deploy-keys bundle recipe
   (`docs/agents/go-ecosystem.md` → "Bundle recipe") — summit-planner's
   read-only deploy key must be present in `NIX_DEPLOY_KEYS_BUNDLE_2` or

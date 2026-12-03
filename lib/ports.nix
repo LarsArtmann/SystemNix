@@ -229,10 +229,9 @@
         # (mr-sync dashboard).
         mr-sync = 7331;
 
-        # summit-planner — local single-user conference-attendance & budget
-        # planner (services.summit-planner), loopback-only by design (the
-        # app's WebAuthn posture is RPID localhost and its guard refuses
-        # non-loopback Host headers, so there is NO vHost). 7612 is the
+        # summit-planner — conference-attendance & budget planner
+        # (services.summit-planner). The unit binds 127.0.0.1 (loopback);
+        # Caddy serves it LAN-wide at summit-planner.home.lan. 7612 is the
         # tool's own default port.
         summit-planner = 7612;
 
