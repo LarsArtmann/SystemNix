@@ -174,11 +174,17 @@ let
             if lib.versionAtLeast relayCfg.services.stalwart.package.version "1.0" then "host" else "address";
         in
         relay.${relayAddressKey} == "smtp.resend.com"
-        && relay.authUsername == "resend"
-        && relay.authSecret."@type" == "File"
-        && relay.authSecret.filePath == "/run/credentials/stalwart.service/mail-server-relay"
+        # The nix-email input (6a162b14) nests the relay credentials under
+        # `auth` (a Basic object: username + secret) — the flat
+        # authUsername/authSecret keys are gone from the generated object
+        # (live-probed 2026-12-03; every deploy battery's §1 failed on the
+        # stale flat shape for a day before this was read).
+        && relay.auth."@type" == "Basic"
+        && relay.auth.username == "resend"
+        && relay.auth.secret."@type" == "File"
+        && relay.auth.secret.filePath == "/run/credentials/stalwart.service/mail-server-relay"
       )
-      "generated MtaRoute relay object missing or wrong (expected smarthost Relay with authUsername + File authSecret)"
+      "generated MtaRoute relay object missing or wrong (expected smarthost Relay with Basic auth: username + File secret)"
     )
 
     (throwIfNot (
