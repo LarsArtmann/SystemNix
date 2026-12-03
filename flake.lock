@@ -3876,8 +3876,8 @@
       "original": {
         "owner": "LarsArtmann",
         "repo": "go-cqrs-lite",
-        "rev": "6f8dd604c48c9d75bcf3ccfbd8e2d66715d47914",
-        "type": "github"
+        "type": "github",
+        "ref": "master"
       }
     },
     "go-cqrs-lite-benchkit": {

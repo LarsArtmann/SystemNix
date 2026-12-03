@@ -354,7 +354,11 @@ _: {
             proc = subprocess.Popen(
                 ["niri", "msg", "--json", "event-stream"],
                 stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                # Line buffering keeps the pipe readable right when select()
+                # reports it; a block-buffered reader could sit on a buffered
+                # event while the fd looks idle.
+                bufsize=1,
                 text=True,
             )
 
@@ -423,6 +427,26 @@ _: {
           '';
         };
 
+        settleSeconds = lib.mkOption {
+          type = lib.types.numbers.positive;
+          default = 1.0;
+          description = ''
+            How long focus must rest on another output, unchanged, before the
+            HDMI profile follows it. Each switch tears the sink down and
+            re-creates it, so a pointer merely crossing the outputs must not
+            flip the audio.
+          '';
+        };
+
+        cooldownSeconds = lib.mkOption {
+          type = lib.types.numbers.nonnegative;
+          default = 2.0;
+          description = ''
+            Minimum gap between two profile switches, so alternating focus
+            cannot rebuild the sink faster than it can settle.
+          '';
+        };
+
         outputs = lib.mkOption {
           type = lib.types.attrsOf (
             lib.types.submodule {
@@ -476,6 +500,8 @@ _: {
           environment = {
             SMART_AUDIO_DEVICE_NAME = cfg.deviceName;
             SMART_AUDIO_OUTPUTS = builtins.toJSON cfg.outputs;
+            SMART_AUDIO_SETTLE_SEC = toString cfg.settleSeconds;
+            SMART_AUDIO_COOLDOWN_SEC = toString cfg.cooldownSeconds;
           };
 
           serviceConfig = {
