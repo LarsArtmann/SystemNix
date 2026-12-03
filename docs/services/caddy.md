@@ -17,7 +17,7 @@ registry fan-out and hand-written entries share them):
 | --------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `plainVHost`                | TLS + `reverse_proxy` — no auth here (native OIDC or LAN-only)                   | forgejo, paperless, rss, geo, health, auth, cache, dnsblock pair, cv, index, nsfw, graph, timers(static)                    |
 | `protectedVHost`            | `@external not remote_ip <lan>` → forward-auth + proxy; LAN bypasses auth        | dash, signoz, seo (hand-rolled GSC-callback exemption), tasks, banksync, tq, and every registry `layer = "protected"` entry |
-| `renderVHost`/`staticVHost` | registry entries with `vHost.root` → `file_server` (layer semantics still apply) | architecture-catalog (`catalog`), systemd-timer-monitor (`timers`)                                                          |
+| `renderVHost`/`staticVHost` | registry entries with `vHost.root` → `file_server` (layer semantics still apply) | architecture-catalog (`catalog`), systemd-timer-monitor (`timers`), knowledge-graph (`knowledge`, protected)                |
 
 Hand-written vHosts still live in `homeLanVHosts` (caddy.nix): `:80` redirect,
 catch-alls (unknown `*.home.lan` / `*.larsartmann.cloud` → branded 404 page), `auth`
