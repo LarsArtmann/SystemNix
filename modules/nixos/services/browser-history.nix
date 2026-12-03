@@ -340,6 +340,8 @@
 
           systemd.services.browser-history = {
             inherit onFailure;
+            # d2: the /docs architecture page renders its diagram through the d2 CLI
+            path = [ pkgs.d2 ];
             restartTriggers = [ serverPkg ];
             startLimitBurst = 3;
             startLimitIntervalSec = 600;

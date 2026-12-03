@@ -279,12 +279,13 @@ _: {
 
 
         def on_event(line):
+            """Track niri state; return the output focus now points at, or None."""
             global workspace_outputs
 
             try:
                 event = json.loads(line)
             except json.JSONDecodeError:
-                return
+                return None
 
             etype = next(iter(event), None)
 
@@ -295,9 +296,8 @@ _: {
                         workspace_outputs[wid] = ws.get("output", "")
 
             if etype in FOCUS_EVENTS or etype in ("WorkspacesChanged", "WindowsChanged"):
-                target = focused_output()
-                if target:
-                    switch_audio(target)
+                return focused_output()
+            return None
 
 
         def main():
@@ -358,10 +358,46 @@ _: {
                 text=True,
             )
 
-            for line in proc.stdout:
-                line = line.strip()
-                if line:
-                    on_event(line)
+            # Settle loop. A target is switched to only after it has been the
+            # focused output, unchanged, for SETTLE_SEC; events keep draining
+            # meanwhile (a sleeping reader would back the stream up). After a
+            # switch the next one waits out SWITCH_COOLDOWN_SEC, since each
+            # one rebuilds the sink.
+            pending_target = None
+            pending_since = 0.0
+            selector = selectors.DefaultSelector()
+            selector.register(proc.stdout, selectors.EVENT_READ)
+
+            while True:
+                timeout = None
+                if pending_target is not None:
+                    timeout = max(0.0, pending_since + SETTLE_SEC - time.time())
+
+                if not selector.select(timeout):
+                    target, pending_target = pending_target, None
+                    remaining = last_switch + SWITCH_COOLDOWN_SEC - time.time()
+                    if remaining > 0:
+                        pending_target = target
+                        pending_since = time.time() + remaining - SETTLE_SEC
+                        continue
+                    confirmed = focused_output()
+                    if confirmed != target:
+                        log(f"Not switching to {target}: focus is now {confirmed}")
+                        continue
+                    switch_audio(target)
+                    continue
+
+                line = proc.stdout.readline()
+                if not line:
+                    break
+                target = on_event(line.strip()) if line.strip() else None
+                if (
+                    target
+                    and target != current_output
+                    and target != pending_target
+                ):
+                    pending_target = target
+                    pending_since = time.time()
 
             rc = proc.wait()
             log(f"Event stream ended (rc={rc})")

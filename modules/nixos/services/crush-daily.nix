@@ -87,7 +87,11 @@ _: {
 
         systemd.services.crush-daily = {
           inherit onFailure;
-          path = [ pkgs.crush ];
+          # d2: the /docs architecture page renders its diagram through the d2 CLI
+          path = [
+            pkgs.crush
+            pkgs.d2
+          ];
           startLimitBurst = 3;
           startLimitIntervalSec = 60;
 
