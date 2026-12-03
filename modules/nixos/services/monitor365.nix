@@ -672,15 +672,16 @@
                   ]
                 );
                 # 10min (was 3min, 2026-12-02): this budget covers the
-                # ExecStartPre chain above, whose identity heal (create-admin)
-                # opens the multi-GB DuckDB cold. Measured after the 14:28
-                # crash boot: 2m43s, 2m30s, 1m51s, 51s when the chain
-                # completed; 3min was overrun in 4 of 8 starts that afternoon
-                # and 17 times in the journal retained since 2026-11-25
-                # (8 in a row 2026-11-28 16:27-16:52), each overrun killing
-                # the chain and restarting it from scratch. Three in a row
-                # (15:06-15:15) turned one wedge restart into the 13-minute
-                # outage behind the "Monitor365 UI not serving" and
+                # ExecStartPre chain above, and its identity heal
+                # (create-admin) opens the multi-GB DuckDB cold. Measured on
+                # the 14:41 boot after the 14:28 crash: 164s, 149s, 111s and
+                # 51s when the chain completed; the 3min budget killed 4 of 8
+                # starts that afternoon at the 180s mark, and 17 starts in
+                # the journal retained since 2026-11-26 (8 in a row
+                # 2026-11-28 16:27-16:52), each kill discarding the chain's
+                # work and restarting it from scratch. Three in a row
+                # (15:06-15:15) turned one watchdog restart into the
+                # 13-minute outage behind the "Monitor365 UI not serving" and
                 # "Monitor365 Bootstrap" alerts.
                 TimeoutStartSec = "10min";
                 # Restart=always + RestartSec=5 are ALREADY set upstream — the
@@ -1298,7 +1299,9 @@
                 # An unreadable timestamp falls through to the restart.
                 STARTUP_GRACE_SECS=300
                 STARTED_AT=$(systemctl show -p ActiveEnterTimestamp --value monitor365-server.service 2>/dev/null || true)
-                STARTED_EPOCH=$(date -d "$STARTED_AT" +%s 2>/dev/null || echo 0)
+                # `date -d ""` is today's midnight, not an error: an empty reading must not reach date
+                STARTED_EPOCH=""
+                case "$STARTED_AT" in ""|n/a) ;; *) STARTED_EPOCH=$(date -d "$STARTED_AT" +%s 2>/dev/null || true) ;; esac
                 case "$STARTED_EPOCH" in *[!0-9]*|"") STARTED_EPOCH=0 ;; esac
                 START_AGE=$(( $(date +%s) - STARTED_EPOCH ))
                 if [ "$START_AGE" -lt "$STARTUP_GRACE_SECS" ]; then

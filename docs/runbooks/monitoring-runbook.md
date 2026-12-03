@@ -160,8 +160,9 @@ When an alert fires, find the service name below and follow the steps.
 
 ### Monitor365 UI not serving — WASM dashboard missing
 
-- **Root cause:** Server package missing UI artifacts (wrong package)
-- **Fix:** Verify `cfg.server.package = pkgs.monitor365-server` in module config
+- **Check:** `GET /ui/` every 5min, alert after 3 failures in a row (about 15 min down). The usual cause is the server being down or still starting, not a missing dashboard (2026-12-02: the start chain overran `TimeoutStartSec=3min` four times in a row; the budget is 10min since)
+- **First look:** `journalctl -u monitor365-server --grep "start-pre operation timed out|Failed with result"` and follow "Monitor365 server down" above
+- **If `/ui/` fails while the server is up:** Verify `cfg.server.package = pkgs.monitor365-server` in module config
 
 ### Overview dashboard down — project stats unavailable
 
