@@ -3,30 +3,41 @@
 # Caddy file_server at knowledge.<domain>; runbook
 # docs/services/knowledge-graph.md).
 #
-# Build = two stages, both hermetic:
+# Build = one Go stage and one Observable Framework stage:
 #   1. dotgen (the flake's own Go package) renders the graph artifact
 #      `artifacts/knowledge-graph.json` from the committed JSON-LD corpus
 #      (ADR-0006 upstream: one Go pipeline feeds every surface).
 #   2. Observable Framework (`bun run build`) renders the three pages that
 #      read that artifact into `observable/dist`.
 #
-# Both stages are fixed-output derivations:
-#   - bun node_modules: a tar of node_modules (the geometrikks.nix shape:
-#     `--ignore-scripts`, store refs scrubbed), keyed by `bunDepsHash`;
-#   - the site itself (`siteHash`): Observable Framework resolves bare and
-#     `npm:`/`pnpm:` imports against the npm registry on floating ranges, so
-#     the build needs network.
-# A source change floats the flake input and rebuilds without touching a
-# hash; a bun bump, an upstream lockfile change, or a new release of a
-# registry-resolved package re-hashes one of them (got-hash loop).
+# Framework resolves the pages' bare imports (d3, htl, ...) and its
+# `npm:`/`pnpm:` imports against the npm registry on FLOATING version ranges
+# (`npm:htl@latest`), outside node_modules. A site build that goes to the
+# registry is neither hermetic nor reproducible (four builds, four hashes;
+# and it dies with EAI_AGAIN whenever this host's resolver hiccups). So the
+# network touch is isolated in two fixed-output derivations and the site
+# itself builds OFFLINE in the sandbox:
+#
+#   bunDeps          node_modules from observable/bun.lock (frozen), tarred
+#   frameworkCache   Framework's resolved-import cache, produced by one
+#                    networked `observable build` whose only kept output is
+#                    `src/.observablehq/cache`
+#   site             sandboxed: both caches in, no network, deterministic
+#
+# A source change floats the flake input and rebuilds the site without
+# touching a hash. A bun bump, an upstream lockfile change, a new release of
+# a registry-resolved package, or a new import in the pages re-hashes one of
+# the two caches (got-hash loop).
 {
   pkgs,
   src,
   dotgen,
   bunDepsHash ? "sha256-+CWtLQvnoPvUcBiBegEC6qejX2ZXt13hTjV4x3rjKn4=",
-  siteHash ? "sha256-sSrEHNEbKiANPaOSLtv0QB5yyzymUP+m0pzaLRbo/lc=",
+  frameworkCacheHash ? "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 }:
 let
+  inherit (pkgs) lib;
+
   bunDeps = pkgs.stdenv.mkDerivation {
     name = "knowledge-graph-observable-bun-deps";
     dontUnpack = true;
@@ -89,24 +100,13 @@ let
     outputHashAlgo = "sha256";
     outputHash = bunDepsHash;
   };
-in
-pkgs.stdenv.mkDerivation {
-  name = "knowledge-graph-site";
-  inherit src;
 
-  nativeBuildInputs = [
-    pkgs.bun
-    pkgs.nodejs
-    dotgen
-  ];
-
-  buildPhase = ''
-    runHook preBuild
+  # Everything a Framework run needs before `bun run build`: the graph
+  # artifact, node_modules, a CA store for Node, telemetry off.
+  prepareFramework = ''
     export HOME="$TMPDIR"
     export XDG_CACHE_HOME="$TMPDIR/cache"
     export BUN_INSTALL_CACHE_DIR="$TMPDIR/bun-cache"
-    # The sandbox has no system CA store: Node needs one for the registry
-    # fetches below, and Framework's telemetry never leaves the build.
     export NODE_EXTRA_CA_CERTS="${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
     export OBSERVABLE_TELEMETRY_DISABLE="true"
 
@@ -120,6 +120,63 @@ pkgs.stdenv.mkDerivation {
     chmod -R u+w ./node_modules
     # The sandbox has no /usr/bin/env: point package bins at the store node.
     patchShebangs node_modules
+  '';
+
+  frameworkCache = pkgs.stdenv.mkDerivation {
+    name = "knowledge-graph-framework-cache";
+    inherit src;
+    nativeBuildInputs = [
+      pkgs.bun
+      pkgs.nodejs
+      dotgen
+    ];
+
+    buildPhase = ''
+      runHook preBuild
+    ''
+    + prepareFramework
+    + ''
+      bun run build
+      runHook postBuild
+    '';
+
+    installPhase = ''
+      runHook preInstall
+      # Keep ONLY Framework's resolved-import cache; the rendered dist is
+      # thrown away (it is the site derivation's output).
+      test -d src/.observablehq/cache
+      tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
+        -cf "$out" -C src/.observablehq/cache .
+      runHook postInstall
+    '';
+
+    outputHashMode = "recursive";
+    outputHashAlgo = "sha256";
+    outputHash = frameworkCacheHash;
+  };
+in
+pkgs.stdenv.mkDerivation {
+  name = "knowledge-graph-site";
+  inherit src;
+
+  nativeBuildInputs = [
+    pkgs.bun
+    pkgs.nodejs
+    dotgen
+  ];
+
+  buildPhase = ''
+    runHook preBuild
+  ''
+  + prepareFramework
+  + ''
+    # Pre-resolved imports: with the cache in place Framework does not
+    # contact the registry, so this stage is offline. A new import that is
+    # not in the cache fails here (fetch failed) instead of floating the
+    # build; fix = refresh frameworkCacheHash.
+    mkdir -p src/.observablehq/cache
+    tar -xf "${frameworkCache}" -C src/.observablehq/cache
+    chmod -R u+w src/.observablehq/cache
     bun run build
     runHook postBuild
   '';
@@ -135,18 +192,12 @@ pkgs.stdenv.mkDerivation {
   # nothing to strip, and patching would fight Framework's hashed filenames.
   dontFixup = true;
 
-  # Observable Framework resolves the pages' bare imports (d3, htl, ...) and
-  # `npm:`/`pnpm:` imports against the npm registry at build time, outside
-  # node_modules and on floating version ranges — so this stage needs
-  # network and is a fixed-output derivation. A new upstream release of any
-  # resolved package changes the content hash and fails the build loudly
-  # (refresh `siteHash` via the got-hash loop, and diff the site).
-  outputHashMode = "recursive";
-  outputHashAlgo = "sha256";
-  outputHash = siteHash;
+  passthru = {
+    inherit bunDeps frameworkCache;
+  };
 
   meta = {
     description = "Knowledge Graph static web view (Observable Framework build of the dotgen artifact)";
-    platforms = pkgs.lib.platforms.linux;
+    platforms = lib.platforms.linux;
   };
 }
