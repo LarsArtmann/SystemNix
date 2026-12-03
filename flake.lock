@@ -1188,11 +1188,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796282362,
-        "narHash": "sha256-xL84K+Rz4KvT1ttm7Ilnt1o/qFpZGkForuA4fHwVbRE=",
+        "lastModified": 1796294206,
+        "narHash": "sha256-E+Jhy5FBa8cSooq8p/c6hdWhC1VUkV0gGIznuAQrYKo=",
         "owner": "AvengeMedia",
         "repo": "DankMaterialShell",
-        "rev": "ae8b899372eb5eb6ad7246f29de540e9ebd48bb5",
+        "rev": "9a130a4721c998198c6138c1e127f6ee14239b42",
         "type": "github"
       },
       "original": {
@@ -8501,11 +8501,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795765376,
-        "narHash": "sha256-8OFGhv2FutUkm6BW6wRx2fhWtjWC+lJg+8kcTXGXJwk=",
+        "lastModified": 1796289682,
+        "narHash": "sha256-cdBdte2louIvdYwL0VC+vDIcvOmC3GqbhcRYLMZcras=",
         "owner": "schembriaiden",
         "repo": "helium-browser-nix-flake",
-        "rev": "449c7ce94f72f551faa9ed7f6ccb350a8f4d1487",
+        "rev": "4c3bc1540f3b8974194d95809b235af6ff540bfd",
         "type": "github"
       },
       "original": {
@@ -8627,11 +8627,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1796267612,
-        "narHash": "sha256-PRWhUNWu0MlI+bAuMRgzIA/LzJLYuZ7yc1f2AhrEzwM=",
+        "lastModified": 1796294947,
+        "narHash": "sha256-oICFvYXNHGQJXe/uB9VbR7R1Og9gOicxO+4tXkM0tX0=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "280668aab53fb4e919e7cef83e61535182af1cac",
+        "rev": "fe20f2304ffc242edbde833c25c0ddee45fc530e",
         "type": "github"
       },
       "original": {
@@ -10354,11 +10354,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796283181,
-        "narHash": "sha256-73828Xw9b12vWpJpPWilwgvjPeKHtovw0oKpHtlgOJU=",
+        "lastModified": 1796295357,
+        "narHash": "sha256-IuxuMiorFQBwVrq5+Jl1zXvJgRu4e2dtfBph1v9hmlY=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "77cc35facd1545b4c7143058f6bce7f0021cc48c",
+        "rev": "649dee8440486ee42ff81ff5161576b03f104059",
         "type": "github"
       },
       "original": {
@@ -11668,11 +11668,11 @@
     "signoz-collector-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1796122106,
-        "narHash": "sha256-QqlTaLmcMeGD5Vk8JtDdPP0uoVjho5NTyszIeginnVM=",
+        "lastModified": 1796295912,
+        "narHash": "sha256-z55EhgG6RWiv/vcpZORVBaMBsiiFT85/GcCR6YKyv4A=",
         "owner": "SigNoz",
         "repo": "signoz-otel-collector",
-        "rev": "6627b57751aa9091978ed76178adb898663dce54",
+        "rev": "756319c661ad39c01229fad92996ee7175a7bc94",
         "type": "github"
       },
       "original": {
