@@ -105,6 +105,10 @@ pkgs.stdenv.mkDerivation {
     export HOME="$TMPDIR"
     export XDG_CACHE_HOME="$TMPDIR/cache"
     export BUN_INSTALL_CACHE_DIR="$TMPDIR/bun-cache"
+    # The sandbox has no system CA store: Node needs one for the registry
+    # fetches below, and Framework's telemetry never leaves the build.
+    export NODE_EXTRA_CA_CERTS="${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+    export OBSERVABLE_TELEMETRY_DISABLE="true"
 
     # dotgen scans the CWD-relative corpus directories and rejects an empty
     # graph, so a broken source fails here instead of shipping an empty site.
