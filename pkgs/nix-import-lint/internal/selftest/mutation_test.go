@@ -150,7 +150,7 @@ func suite(root string) (string, error) {
 		return pkgs, err
 	}
 	tested := []string{"test", "-count=1", "-short"}
-	for _, pkg := range strings.Fields(pkgs) {
+	for pkg := range strings.FieldsSeq(pkgs) {
 		if !strings.HasSuffix(pkg, "/internal/selftest") {
 			tested = append(tested, pkg)
 		}
@@ -217,7 +217,7 @@ func copyFile(src, dst string, d fs.DirEntry) error {
 // failingTests lists the tests a run failed, one per line of output.
 func failingTests(out string) string {
 	var names []string
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		if strings.HasPrefix(line, "--- FAIL") {
 			names = append(names, strings.Fields(line)[2])
 		}

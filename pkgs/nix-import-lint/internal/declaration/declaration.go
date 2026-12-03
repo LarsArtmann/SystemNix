@@ -202,12 +202,7 @@ func date(key, value string, mandatory bool, now time.Time, problems []string) (
 
 func placeholder(value string) bool {
 	lower := strings.ToLower(strings.TrimSuffix(value, "."))
-	for _, p := range placeholders {
-		if lower == p {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(placeholders, lower)
 }
 
 // nearMiss says whether a comment is an attempt at a directive: it names

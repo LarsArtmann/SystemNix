@@ -313,14 +313,10 @@ in
                 restartUnits = [ "bank-sync.service" ];
               } [ "encryption_key" ]
             )
-            // lib.optionalAttrs (svcEnabled "taskchampion-config") (
-              # Client-side TaskChampion encryption secret. The server holds
-              # no key; every client needs this same value.
-              (mkSecrets "taskwarrior.yaml" {
+            // lib.optionalAttrs (svcEnabled "taskchampion-config") (mkSecrets "taskwarrior.yaml" {
                 owner = primaryUser;
                 group = "users";
               } [ "taskchampion_sync_encryption_secret" ])
-            )
             // lib.optionalAttrs (svcEnabled "file-and-image-renamer") (
               mkKeyedSecrets "crush-daily.yaml"
                 {
