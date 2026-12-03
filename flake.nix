@@ -665,6 +665,20 @@
       url = "git+ssh://git@github.com/LarsArtmann/index?ref=refs/heads/master";
     };
 
+    # knowledge-graph — schema.org JSON-LD knowledge graph of people,
+    # organizations and places; its Go generator (dotgen) renders the graph
+    # and the Observable Framework site. Consumed for (1) the dotgen/search
+    # CLIs on PATH (lib/lars-packages.nix) and (2) the static site served
+    # at knowledge.<domain> from the Nix store (pkgs/knowledge-graph-site.nix,
+    # modules/nixos/services/knowledge-graph.nix; runbook
+    # docs/services/knowledge-graph.md). NON-FOLLOWER on nixpkgs: the
+    # dotgen vendorHash is validated against upstream's own locked nixpkgs
+    # (deliberate list in lib/lock-audit.nix); flake-parts + treefmt-nix
+    # are eval-only and followed below.
+    knowledge-graph = {
+      url = "git+ssh://git@github.com/LarsArtmann/knowledge-graph?ref=refs/heads/master";
+    };
+
     # go-taskqueue — projects-aware task work queue + agent pool (tq CLI).
     # 2026-09-17: interim git+file FLIPPED to github:?ref=master — the push
     # backlog landed on origin (master = 1c48478, incl. the vendorHash fix
@@ -1534,6 +1548,8 @@
     invoices.inputs.flake-parts.follows = "flake-parts";
     invoices.inputs.treefmt-nix.follows = "treefmt-nix";
     invoices.inputs.git-hooks.follows = "git-hooks";
+    knowledge-graph.inputs.flake-parts.follows = "flake-parts";
+    knowledge-graph.inputs.treefmt-nix.follows = "treefmt-nix";
     file-and-image-renamer.inputs.go-nix-helpers.follows = "go-nix-helpers";
     file-and-image-renamer.inputs.nixpkgs.follows = "nixpkgs";
     flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
