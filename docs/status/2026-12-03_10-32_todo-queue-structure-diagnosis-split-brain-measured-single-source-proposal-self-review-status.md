@@ -157,7 +157,7 @@ Ranked by impact. "Coverage" names the open row or plan task that already holds 
 | 22 | Verify and close the open row "scripts/backlog-flow.sh: one command for the inflow and drain tables" (the script ran rc 0 twice today) | Low | S | Cleanup | that row |
 | 23 | Reconcile the two tag parsers (ready 2,452 against 2,471; untagged 434 against 404) | Low | S | Quality | none |
 | 24 | Bank the awk create-on-reference trap in the AGENTS.md quote-scrutiny bullet | Low | S | Documentation | none |
-| 25 | Move the library index table from `TODO_LIST.md:1260` to the top of the file | Low | S | Documentation | none |
+| 25 | Move the library index table from its place after about 1,260 queue rows (`TODO_LIST.md:1263` at `599d597`) to the top of the file | Low | S | Documentation | none |
 | 26 | Gate summary line: print the WARN counts, or exit non-zero above a threshold | Low | S | Quality | none |
 | 27 | `## Prioritized` sections: make them the pool's second tier or delete them | Low | M | Decision | none |
 | 28 | Re-rank the NOW block once items 1 and 2 are ruled | Low | S | Process | n/a |
@@ -190,4 +190,8 @@ Self-harvest at authoring time, under the intake rule (at most 3 new queue rows 
 
 ## Post-write verification
 
-Filled in after the gate and the formatter ran; see the lines below.
+- Edited rows: `TODO_LIST.md:1242` and `docs/todo/pipeline.md:251`, `:1243` each remain one physical line with one appended UPDATE clause; the edits changed no line count (`TODO_LIST.md` 4,122 lines, `docs/todo/pipeline.md` 1,285).
+- Formatter: `nix fmt -- <this file>` printed "formatted 1 files (0 changed)". The two row files were deliberately not passed to it: a reformat of a shared 1.6 MB file is not this session's call.
+- Commits: no manual commit and no amend (harness contract). The auto-commit daemon landed the first version of this report as `6b6e875` at 10:53 (it still carried the pre-correction join digits of D6), the corrected version as `25fe9e3` at 11:02, and the three row annotations as `599d597` at 11:11. `6b6e875` also carries another session's four-line change to a different status report.
+- Gate after the edits (`bash scripts/check-todo-system.sh`, HEAD `599d597`): rc 0; ratchet WARN unchanged (3,580 against 3,555); drift WARNs unchanged at 133, so the new citation in the queue row is matched by its library twin; unharvested 113, the earlier set plus two reports of other sessions (`2026-12-03_07-19_…`, `2026-12-03_10-43_…`); this report is not listed, because it carries this harvest log and is cited by three rows.
+- One more slip while verifying: a typed `${PIPESTATUS[0]}` in the tool shell (documented in AGENTS.md as unsupported); the formatter's own output line is the evidence used above.
