@@ -11,7 +11,8 @@
 #      the rendered YAML, the enum (NO_TRACK and typos fail at eval), the
 #      anti-phantom variant and the decrypt rung warning are pinned so an
 #      agent can never move the dial by accident
-#   5. journal WAL enabled (owner decision 2026-10-07): journal_enabled
+#   5. journal WAL enabled on evo-x2 (owner decision 2026-10-07; rpi3-dns
+#      opts out, owner decision 2026-12-03, pinned at eval level): journal_enabled
 #      true + DSN inside the StateDirectory — koanf's CWD-relative default
 #      would follow WorkingDirectory, but the absolute pin survives any
 #      future WorkingDirectory change
@@ -546,7 +547,7 @@ let
     }
     {
       ok = trackingModeOptionEvalFails "NO_TRACK";
-      msg = "trackingMode enum accepts NO_TRACK (upstream journal_needs_tracking rejects it at startup and the WAL is pinned on here)";
+      msg = "trackingMode enum accepts NO_TRACK (upstream journal_needs_tracking rejects it at startup and the WAL is on by default here)";
     }
     {
       ok = trackingModeOptionEvalFails "EVERYTHING";
@@ -668,6 +669,28 @@ let
     {
       ok = !rpi3.services.dns-blocker.gatewayEnabled && evox2.services.dns-blocker.gatewayEnabled;
       msg = "gateway asymmetry changed: the lie is evo-x2-only — a lying failover peer would flip-flop the household between capture and truth with VRRP (docs/services/dnsblockd.md gateway section)";
+    }
+    {
+      ok = !rpi3.services.dns-blocker.journal.enable && evox2.services.dns-blocker.journal.enable;
+      msg = "journal asymmetry changed: evo-x2 runs the operator WAL (owner decision 2026-10-07) and rpi3-dns does not (owner decision 2026-12-03: no WAL on the SD card)";
+    }
+    {
+      ok =
+        let
+          evo = evox2.systemd.services.dnsblockd.serviceConfig;
+          pi = rpi3.systemd.services.dnsblockd.serviceConfig;
+        in
+        evo.MemoryMax == "4G"
+        && builtins.elem "GOMEMLIMIT=3GiB" evo.Environment
+        && pi.MemoryMax == "768M"
+        && builtins.elem "GOMEMLIMIT=576MiB" pi.Environment;
+      msg = "dnsblockd memory envelope changed: evo-x2 renders 4G with GOMEMLIMIT=3GiB, rpi3-dns 768M with 576MiB (three quarters of its ceiling, on 1 GB of RAM)";
+    }
+    {
+      ok =
+        rpi3.boot.kernelPackages.kernel.stdenv.buildPlatform.system == "x86_64-linux"
+        && rpi3.boot.kernelPackages.kernel.stdenv.hostPlatform.system == "aarch64-linux";
+      msg = "rpi3-dns kernel is no longer cross-compiled: the vendor kernel must build on x86_64 for aarch64 (the build host is evo-x2; its emulated aarch64 build was never run)";
     }
   ];
 

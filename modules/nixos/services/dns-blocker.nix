@@ -38,6 +38,30 @@ _: {
         ports
         ;
 
+      goMemLimit =
+        ceiling:
+        let
+          match = builtins.match "([0-9]+)(K|M|G|T)?" ceiling;
+          suffix = builtins.elemAt match 1;
+          multiplier =
+            {
+              "" = 1;
+              K = 1024;
+              M = 1024 * 1024;
+              G = 1024 * 1024 * 1024;
+              T = 1024 * 1024 * 1024 * 1024;
+            }
+            .${if suffix == null then "" else suffix};
+          bytes = builtins.fromJSON (builtins.elemAt match 0) * multiplier * 3 / 4;
+          whole = size: bytes - (bytes / size) * size == 0;
+        in
+        if whole 1073741824 then
+          "${toString (bytes / 1073741824)}GiB"
+        else if whole 1048576 then
+          "${toString (bytes / 1048576)}MiB"
+        else
+          "${toString bytes}B";
+
       categoriesJSON = pkgs.writeText "dnsblockd-categories.json" (builtins.toJSON cfg.categories);
 
       # Idempotent helper to attach the block IP to the configured interface.
@@ -310,7 +334,7 @@ _: {
             # The DSN is absolute: the koanf default is CWD-relative.
             # Inspect: `dnsblockd journal status|replay|verify -c <this
             # file>` (read-only open, safe against the live DB).
-            journal_enabled = true;
+            journal_enabled = cfg.journal.enable;
             journal_dsn = "/var/lib/dnsblockd/journal.db";
             # Journal-flood control: the first 500 messages per message+level
             # pass unsampled, then 1-in-100. Guards the blocked-domain burst
@@ -626,9 +650,41 @@ _: {
             APIs consult it, so a lower rung hides domains in the dashboard
             instead of not storing them. Rows stay in the local tracking.db
             under upstream retention (30d). NO_TRACK is not selectable: this
-            wrapper pins journal_enabled = true and upstream rejects that pair
-            at startup (journal_needs_tracking). A privacy stance per host,
+            wrapper enables the journal by default and upstream rejects that
+            pair at startup (journal_needs_tracking); the enum stays closed
+            on hosts that disable the journal too. A privacy stance per host,
             moved only on an owner decision.
+          '';
+        };
+
+        journal = {
+          enable = mkOption {
+            type = types.bool;
+            default = true;
+            description = ''
+              Upstream `journal_enabled`: the operator write-ahead log that
+              records every command, event and query beside the tracking
+              tables. Enabled by the owner decision of 2026-10-07. Disable
+              it per host where the state directory sits on flash media the
+              WAL would wear (rpi3-dns, owner decision 2026-12-03): a
+              failover peer whose analytics nobody reads loses only the
+              journal, and every analytics path stays on evo-x2.
+            '';
+          };
+        };
+
+        memoryMax = mkOption {
+          type = types.str;
+          default = "4G";
+          description = ''
+            The unit's memory ceiling, in the vocabulary of the `harden`
+            helper (a number of bytes, or one with K, M, G, T). The cgroup's
+            soft watermark is 80 % of it and Go's GOMEMLIMIT 75 %, so the
+            collector tightens before the cgroup throttles and the ceiling
+            stays the limit it never reaches. Lower it per host to what the
+            machine can spare: the live heap is about 370 MiB with the full
+            blocklist set (evo-x2, 2026-12-04), and a 1 GB host such as
+            rpi3-dns has nothing like the default to give.
           '';
         };
 
@@ -1815,7 +1871,7 @@ _: {
                   in
                   lib.mkMerge [
                     (harden {
-                      MemoryMax = "4G";
+                      MemoryMax = cfg.memoryMax;
                       ProtectSystem = "strict";
                       CapabilityBoundingSet = [ "CAP_NET_BIND_SERVICE" ];
                       AmbientCapabilities = [ "CAP_NET_BIND_SERVICE" ];
@@ -1884,7 +1940,7 @@ _: {
                       # GOMEMLIMIT, Go's default GOGC=100 doesn't trigger GC until
                       # heap doubles (~1.2G from 600M base), but MemoryMax kills first.
                       Environment = [
-                        "GOMEMLIMIT=3GiB"
+                        "GOMEMLIMIT=${goMemLimit cfg.memoryMax}"
                         # Full goroutine dump on SIGQUIT (kill -QUIT) — the
                         # 2026-08-27 stats-API wedge healed before a dump could
                         # be taken; "all" ensures every goroutine's stack lands

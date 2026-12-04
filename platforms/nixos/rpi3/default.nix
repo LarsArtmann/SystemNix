@@ -3,6 +3,8 @@
   pkgs,
   lib,
   nix-ssh-config,
+  nixos-hardware,
+  inputs,
   ...
 }:
 let
@@ -19,6 +21,22 @@ let
     ;
   interface = "eth0";
   domain = "home.lan";
+  # nixos-hardware's Pi 3 profile builds its vendor kernel through this
+  # host's own pkgs. On evo-x2 that is an aarch64 compile under binfmt
+  # emulation (never run here, so its cost is unmeasured); the same
+  # expression through an x86_64 to aarch64 cross pkgs set compiles
+  # natively (75 min for the kernel under load, 2026-12-04). Source,
+  # defconfig and patches are identical because hostPlatform is aarch64
+  # in both; U-Boot builds from the same set for the same reason. The
+  # kernel can then only be built on x86_64 Linux, the one builder this
+  # host has.
+  kernelPkgs = import inputs.nixpkgs.outPath {
+    system = "x86_64-linux";
+    crossSystem = "aarch64-linux";
+  };
+  pi3Kernel = kernelPkgs.callPackage "${nixos-hardware}/raspberry-pi/common/kernel.nix" {
+    rpiVersion = 3;
+  };
 in
 {
   imports = [
@@ -32,13 +50,21 @@ in
   system.stateVersion = "25.11";
 
   boot = {
+    kernelPackages = kernelPkgs.linuxPackagesFor pi3Kernel;
     tmp.cleanOnBoot = true;
     initrd.availableKernelModules = [
       "usbhid"
       "usb_storage"
       "vc4"
     ];
-    zfs.forceImportRoot = false;
+    supportedFilesystems.zfs = lib.mkForce false;
+  };
+
+  hardware.enableRedistributableFirmware = lib.mkForce false;
+
+  hardware.raspberry-pi.firmware.uboot = {
+    enable = true;
+    package = kernelPkgs.ubootRaspberryPiAarch64;
   };
 
   image.baseName = "nixos-rpi3-dns";
@@ -59,6 +85,11 @@ in
       ];
     };
     defaultGateway = gateway;
+    timeServers = [
+      "162.159.200.1"
+      "162.159.200.123"
+      "216.239.35.0"
+    ];
     firewall = {
       enable = true;
       allowedTCPPorts = [
@@ -70,6 +101,12 @@ in
   };
 
   services.sops-config.enable = true;
+
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50;
+    algorithm = "lz4";
+  };
 
   services = {
     openssh = {
@@ -107,6 +144,8 @@ in
         "tls://9.9.9.9:853"
       ];
       tempAllowAll = false;
+      journal.enable = false;
+      memoryMax = "768M";
 
       # Local DNS records — mirror evo-x2 for LAN consistency.
       # On failover, clients query rpi3 and get the same home.lan records.

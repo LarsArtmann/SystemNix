@@ -28,6 +28,42 @@
             }/bin/${name}";
             meta.description = description;
           };
+          rpi3BootstrapExpr = ''
+            let
+              flake = builtins.getFlake (toString ./.);
+              lib = flake.inputs.nixpkgs.lib;
+              host = flake.nixosConfigurations.rpi3-dns;
+              firstBoot = host.extendModules {
+                modules = [
+                  {
+                    services.dns-failover.enable = lib.mkForce false;
+                    services.dns-blocker.enable = lib.mkForce false;
+                    services.sops-config.enable = lib.mkForce false;
+                  }
+                ];
+              };
+            in
+            firstBoot.config.system.build.sdImage
+          '';
+          mkSdImageApp = name: description: buildCommand: linkName: {
+            type = "app";
+            program = "${
+              pkgs.writeShellApplication {
+                inherit name;
+                runtimeInputs = [
+                  pkgs.coreutils
+                  pkgs.git
+                  pkgs.nix
+                ];
+                text = ''
+                  cd "$(git rev-parse --show-toplevel)"
+                  ${buildCommand}
+                  echo "✓ image: $(readlink -f "${linkName}")"
+                '';
+              }
+            }/bin/${name}";
+            meta.description = description;
+          };
         in
         {
           validate = mkApp "validate" "Validate flake without building" [ pkgs.nix ] (
@@ -83,6 +119,39 @@
             pkgs.util-linux # flock — concurrent-deploy guard (T13)
             pkgs.procps # ps/pgrep — wedged switch_to-configuration detection
           ] (root + "/scripts/deploy.sh");
+          rpi3-image =
+            mkSdImageApp "rpi3-image"
+              "Build the full rpi3-dns SD image into result-rpi3-dns (its VRRP secret decrypts only once the Pi's host key is a sops recipient; use rpi3-bootstrap-image for a first boot)"
+              "nix build --out-link ${lib.escapeShellArg "result-rpi3-dns"} .#nixosConfigurations.rpi3-dns.config.system.build.sdImage"
+              "result-rpi3-dns";
+          rpi3-bootstrap-image =
+            mkSdImageApp "rpi3-bootstrap-image"
+              "Build the first-boot rpi3-dns SD image into result-rpi3-dns-bootstrap: the host config with DNS failover, the DNS blocker and sops off, so no secret is needed before the Pi's host key is registered"
+              "nix build --impure --out-link ${lib.escapeShellArg "result-rpi3-dns-bootstrap"} --expr ${lib.escapeShellArg rpi3BootstrapExpr}"
+              "result-rpi3-dns-bootstrap";
+          rpi3-flash =
+            mkApp "rpi3-flash"
+              "Write an rpi3-dns SD image to the inserted SD card (plan only with --dry-run; SD cards only; mounted or swapped cards are refused; the written bytes are read back)"
+              [
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.udev # udevadm
+                pkgs.util-linux # lsblk, findmnt, blockdev
+              ]
+              (root + "/scripts/rpi3-flash.sh");
+          deploy-rpi3 =
+            mkApp "deploy-rpi3"
+              "Deploy rpi3-dns to the Pi over SSH: build on this host, copy the closure, switch there, probe the result"
+              [
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.nix
+                pkgs.nixos-rebuild
+                pkgs.openssh
+              ]
+              (root + "/scripts/rpi3-deploy.sh");
           migrate-rust-cache =
             mkApp "migrate-rust-cache"
               "One-time setup of the dedicated Rust cache SSD (/mnt/rust-cache, second SanDisk SDSSDA240G): format btrfs, mount, and move rust/sccache/cargo off /mnt/buildcache. Run BEFORE the first deploy of services.rust-cache"
