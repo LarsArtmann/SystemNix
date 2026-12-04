@@ -68,7 +68,7 @@ The inbound hub API key and its root provisioner were retired on 2026-12-04 (Sys
 
 **Auth model (until upstream media-atlas lands its OIDC milestone):** passkeys only, registration is OPEN, exactly ONE account slot (`hub.auth.maxUsers = 1`, set by the module since the evening of 2026-12-04, equal to upstream's default), and the admin panel opens only for the admin e-mail. On the new build anonymous `/api/*`, `/events*`, `/thumb/*` and `/metrics` answer 401.
 
-**Not deployed yet:** production still runs the API-key build `atlas-15d7cac` with `--api-key-file /var/lib/media-atlas/hub-api-key`, and the flake lock still points at media-atlas `2f98d56`. Everything below takes effect with the first deploy that carries the floated lock.
+**Not deployed yet:** production still runs the API-key build `atlas-15d7cac` with `--api-key-file /var/lib/media-atlas/hub-api-key`. The in-tree lock points at media-atlas `4741720a` since 2026-12-04 23:09 (HEAD `f142c093e`), but that revision does not build yet: its package fails two upstream tests (`TestCLIDocsMatchGeneratedTree`, `TestEndpointsListingCoversEveryRouteGated`; row "media-atlas: TestCLIDocsMatchGeneratedTree" in `docs/todo/upstream.md`). Everything below takes effect with the first deploy that carries a lock past media-atlas `19141c5`. The first deploy that ships it also flips the page for every session that fires one: any `nix run .#deploy` from a green tree carries the switch, not only this session's.
 
 **Interim exposure and its mitigation, in order (owner):**
 
