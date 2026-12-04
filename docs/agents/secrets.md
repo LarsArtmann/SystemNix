@@ -6,6 +6,7 @@
 ## Index
 
 - [Sops + Age workflow](#sops--age)
+- [Consumer guards and new hosts](#consumer-guards-and-new-hosts)
 - [Crush Provider Keys (never in the auth store)](#crush-provider-keys-never-in-the-auth-store)
 - [Secret Leak Incident (2026-08-18) + history purge runbook](#secret-leak-incident-2026-08-18--history-purge-pending-manual-push)
 
@@ -34,6 +35,27 @@ SOPS_AGE_KEY=$(sudo cat /etc/ssh/ssh_host_ed25519_key | ssh-to-age -private-key)
 - **`sops-key-audit.nix` (2026-09-05) makes missing sops keys an EVAL-TIME failure** — the 2026-09-04 incident (db_token declared on master, key absent from browser-history.yaml) blocked every deploy at ACTIVATION (after a full build, the worst moment). sops encrypts VALUES but keeps key NAMES plaintext, so a pure `builtins.readFile` + top-level-line scan needs no age key. Scope: top-level keys only (nested `key = "a.b"` skipped), string-typed sopsFiles skipped (runtime paths like `/run/secrets/sops-nix-age-key` — quickshell.nix; `builtins.tryEval` CANNOT catch the pure-eval absolute-path error, and `builtins.toFile` returns a STRING not a path, so the negative-test fixture must be a real tracked file). Negative test: `tests/test-sops-key-audit.nix` (missing key fires, present passes, nested skipped, runtime skipped)
 - **sops CIPHERTEXT-PRESERVATION (verified experimentally 2026-09-11): a value's ENC blob changes IFF its plaintext changes** — unchanged values' blobs AND the `age:` data-key stanza survive both `sops --set` and editor saves. Consequence: `git log -p` on a sops file is a sanctioned NO-SUDO rotation verifier — a single-blob diff dates AND proves a surgical value replacement (this confirmed the 2026-09-06 Pocket ID SMTP paste via `467983e8`). Inventory the file's FULL top-level key list BEFORE citing "only key X changed" (a 3-name grep of a 6-key file makes the claim load-bearing on a subset)
 - See `.crush/skills/sops-secret-management/SKILL.md` for full workflow
+
+## Consumer guards and new hosts
+
+**The rule (2026-12-04, rpi3-dns): a secrets block is declared only when its consumer is enabled.** Every `sops.secrets` and `sops.templates` block in `modules/nixos/services/sops.nix` carries `lib.optionalAttrs (svcEnabled "<service>")` (the file's idiom for the guard bullet above; the user-session `crush.yaml` block is guarded by `builtins.hasAttr primaryUser config.users.users`). sops-nix installs ALL of a host's declared secrets in ONE transaction: a host that cannot decrypt one declared file ends up with NONE installed, and boot can hang. Consequences:
+
+- Never un-guard a block to make a host eval: the host without the consumer must not declare the secret, so it never needs the file.
+- Never add a host as a `.sops.yaml` recipient to give it a missing secret, and never make a new host carry the evo-x2 key: a recipient gets the WHOLE file.
+- rpi3-dns is the shape to copy (see [rpi3-dns "Secrets"](../services/rpi3-dns.md#secrets)): a scoped FIRST creation rule in `.sops.yaml` (rules match first to last) naming exactly the two files it consumes (`dns-failover`, `dnsblockd-certs`); the general rule below stays untouched.
+
+**Adding a host:**
+
+1. Derive its age key from the host SSH key on the host (`ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub`), add it as an anchor in `.sops.yaml` with a rederive comment (a reinstall mints a new host key).
+2. Add the scoped FIRST rule naming only the files the host needs.
+3. Re-encrypt each touched file: `SOPS_AGE_KEY=… sops updatekeys -y <file>`.
+4. Prove the value ciphertexts and MAC identical before/after, then prove the host decrypts with its own host key.
+
+**Proof obligations before deploying a shared-module change:** snapshot every OTHER host's full `sops.secrets` + `sops.templates` definitions before and after (normalised, `cmp` equal: evo-x2 parity was 88 secrets, 31 templates, 0 failing assertions) and run `scripts/sops-value-types.sh --host <host>`. The snapshot is what catches eval regressions (it flagged the `?` trap below as an evo-x2 eval failure); a change that silently adds or drops declarations on any host must fail here, not at deploy.
+
+**Nix `?` trap:** `config.users.users ? primaryUser` tests for the LITERAL attribute name `primaryUser` and is false everywhere. The user name is in a variable: use `builtins.hasAttr primaryUser config.users.users`.
+
+Operational safety is unchanged (age key in RAM only and never printed, never sops behind sudo, never a secret value on a command line): the Sops + Age bullets above. Evidence: `docs/status/2026-12-04_21-18_rpi3-dns-sops-consumer-guards-proven-evo-x2-parity-pi-decrypts-both-files-deploy-1-in-flight-niri-desktop-mapped-only-status-self-review.md`; the change landed 2026-12-04, deploy state in that report.
 
 ## Crush Provider Keys (never in the auth store)
 
