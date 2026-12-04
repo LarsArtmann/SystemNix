@@ -19,9 +19,9 @@
 #          body was mirrored from gatus-config.nix and never fired at
 #          authoring time.
 #
-#   Leg C  wiring pins: post-deploy-check.sh must source both libs and
+#   Leg C  wiring pins: post-deploy-check.sh must source every lib and
 #          carry no inline definitions (a re-inline would silently orphan
-#          legs A/B from the file deploys actually run).
+#          legs A/B/D from the file deploys actually run).
 #
 # Run directly or via the post-deploy-probe-selftest flake check.
 set -uo pipefail
@@ -31,6 +31,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$here/lib/unit-enabled-probe.sh"
 # shellcheck source=lib/pap-ingest-probe.sh disable=SC1091
 source "$here/lib/pap-ingest-probe.sh"
+# shellcheck source=lib/media-atlas-auth-gate-probe.sh disable=SC1091
+source "$here/lib/media-atlas-auth-gate-probe.sh"
 
 PASS_CNT=0
 FAIL_CNT=0
@@ -222,6 +224,78 @@ PY
   assert_eq "resolve skips unreadable files" "${pap_ingest_key:-}" "alpha"
 fi
 
+# ── Leg D: media-atlas auth gate probe matrix ──────────────────────────────
+if ! command -v python3 >/dev/null 2>&1; then
+  bad "python3 required for the fixture media-atlas server"
+else
+  start_gate_fixture() { # start_gate_fixture <portfile> <page-status> <page-body> <api-status>
+    rm -f "$1"
+    python3 - "$1" "$2" "$3" "$4" <<'PY' &
+import http.server, sys
+
+portfile, page_status, page_body, api_status = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/":
+            body = page_body.encode()
+            self.send_response(int(page_status))
+        else:
+            body = b""
+            self.send_response(int(api_status))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+with open(portfile, "w") as f:
+    f.write(str(srv.server_port))
+srv.handle_request()
+srv.handle_request()
+PY
+  }
+
+  gate_leg() { # gate_leg <desc> <page-status> <page-body> <api-status> <want-rc> <needle>
+    local desc="$1" page_status="$2" page_body="$3" api_status="$4" want_rc="$5" needle="$6"
+    local portfile="$WORK/gate-port" port rc
+    start_gate_fixture "$portfile" "$page_status" "$page_body" "$api_status"
+    if ! wait_portfile "$portfile"; then
+      bad "gate $desc: fixture server never reported its port"
+      return
+    fi
+    port="$(cat "$portfile")"
+    media_atlas_auth_gate_probe "http://127.0.0.1:$port" 10
+    rc=$?
+    assert_eq "gate $desc rc" "$rc" "$want_rc"
+    assert_contains "gate $desc verdict prefix" "${media_atlas_auth_gate_verdict:-}" "media-atlas auth gate: "
+    assert_contains "gate $desc verdict needle" "${media_atlas_auth_gate_verdict:-}" "$needle"
+    assert_eq "gate $desc page status global" "${media_atlas_auth_gate_page_status:-}" "$page_status"
+    assert_eq "gate $desc api status global" "${media_atlas_auth_gate_api_status:-}" "$api_status"
+    wait # reap the fixture server
+  }
+
+  gate_leg "gate closed" 200 "MediaAtlas login" 401 0 "401"
+  assert_eq "gate PASS leaves page status 200" "${media_atlas_auth_gate_page_status:-}" "200"
+  assert_eq "gate PASS leaves api status 401" "${media_atlas_auth_gate_api_status:-}" "401"
+  gate_leg "foreign page body" 200 "OtherApp" 401 1 "lacks the MediaAtlas marker"
+  gate_leg "page redirect" 303 "MediaAtlas login" 401 1 "login page returned 303"
+  gate_leg "page 500" 500 "MediaAtlas login" 401 1 "login page returned 500"
+  gate_leg "api open" 200 "MediaAtlas login" 200 1 "OPEN"
+  gate_leg "api 500" 200 "MediaAtlas login" 500 1 "anonymous /api/assets returned 500"
+
+  # Transport leg: a port a python3 one-liner bound and released, so nothing
+  # listens there and curl reports 000.
+  GATE_DEAD_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+  media_atlas_auth_gate_probe "http://127.0.0.1:$GATE_DEAD_PORT" 10
+  rc=$?
+  assert_eq "gate transport rc" "$rc" 1
+  assert_contains "gate transport verdict" "${media_atlas_auth_gate_verdict:-}" "login page returned 000"
+  assert_eq "gate transport page status" "${media_atlas_auth_gate_page_status:-}" "000"
+fi
+
 # ── Leg C: wiring pins against the deployed-artifact copy ─────────────────
 PC="$here/post-deploy-check.sh"
 if [ ! -r "$PC" ]; then
@@ -230,8 +304,10 @@ if [ ! -r "$PC" ]; then
 fi
 assert_contains "post-deploy-check sources unit-enabled-probe" "$(cat "$PC")" 'lib/unit-enabled-probe.sh'
 assert_contains "post-deploy-check sources pap-ingest-probe" "$(cat "$PC")" 'lib/pap-ingest-probe.sh'
+assert_contains "post-deploy-check sources media-atlas-auth-gate-probe" "$(cat "$PC")" 'lib/media-atlas-auth-gate-probe.sh'
 if grep -q '^unit_enabled() {' "$PC"; then bad "post-deploy-check re-inlined unit_enabled (orphans leg A from the deployed file)"; else ok; fi
 if grep -q '^pap_ingest_post() {' "$PC"; then bad "post-deploy-check re-inlined pap_ingest_post (orphans leg B from the deployed file)"; else ok; fi
+if grep -q '^media_atlas_auth_gate_probe() {' "$PC"; then bad "post-deploy-check re-inlined media_atlas_auth_gate_probe (orphans leg D from the deployed file)"; else ok; fi
 
 echo "post-deploy probe fixtures: $PASS_CNT passed, $FAIL_CNT failed"
 if [ "$FAIL_CNT" -gt 0 ]; then exit 1; fi

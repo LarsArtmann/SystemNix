@@ -678,6 +678,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/service-sanity-sweep.sh"
 # diagnosis, not a bare "probe failed").
 # shellcheck source=scripts/lib/pap-ingest-probe.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/pap-ingest-probe.sh"
+# Shared media-atlas auth gate probe (fixture-tested by the same fixture
+# script): anonymous / must be the login page, anonymous /api/assets 401.
+# shellcheck source=scripts/lib/media-atlas-auth-gate-probe.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/media-atlas-auth-gate-probe.sh"
 # Shared storage-history §19 smoke logic (fixture-tested by
 # scripts/test-storage-history-smoke.sh and the
 # storage-history-smoke-selftest flake check — the freshness verdicts feed
@@ -2521,6 +2525,62 @@ if [ "${#PLAIN_VHOSTS[@]}" -gt 0 ]; then
 else
   echo -e "${YELLOW}SKIP${NC} no plain vHosts derived"
   SKIP=$((SKIP + 1))
+fi
+
+# --- media-atlas auth gate (2026-12-04 session-login switch) ---
+# Why: the hub's own session login is the single auth gate on the plain map
+# vHost (no forward-auth above it), so an open hub is the plan's risk R1: the
+# machine API would answer anonymous callers. While the RUNNING hub is still
+# the API-key build (a deploy that predates the switch) this block skips, so
+# such a deploy cannot fail on it.
+echo ""
+echo "=== media-atlas auth gate ==="
+media_atlas_port=""
+for entry in "${PLAIN_VHOSTS[@]}"; do
+  case "$entry" in
+  "map.$DOMAIN|"*) media_atlas_port="${entry#*|}" ;;
+  esac
+done
+if [ -z "$media_atlas_port" ]; then
+  report_skip "media-atlas auth gate: no plain vHost map.$DOMAIN derived"
+else
+  if ! backend_listening "$media_atlas_port"; then
+    report_skip "media-atlas auth gate: backend :$media_atlas_port not listening (hub still starting?)"
+  else
+    # The session-login build is the only one started with --auth-public-url;
+    # the API-key build has no login page, so its verdict would be noise.
+    media_atlas_exec=0
+    media_atlas_exec_start="$(systemctl show media-atlas.service -p ExecStart --value)" || media_atlas_exec=$?
+    if [ "$media_atlas_exec" -ne 0 ] || ! printf '%s' "$media_atlas_exec_start" | grep -q -- '--auth-public-url'; then
+      report_skip "media-atlas auth gate: the running hub is still the API-key build (session-login switch not deployed)"
+    else
+      media_atlas_gate_rc=1
+      # The probe sets the four media_atlas_auth_gate_* globals (SC2154).
+      media_atlas_auth_gate_page_status=""
+      media_atlas_auth_gate_verdict=""
+      for media_atlas_attempt in 1 2 3; do
+        media_atlas_gate_rc=0
+        media_atlas_auth_gate_probe "https://map.$DOMAIN" "$VHOST_PROBE_TIMEOUT" || media_atlas_gate_rc=$?
+        # Retry only while the hub answers nothing or a 5xx (post-restart
+        # warm-up); a 3xx or a 2xx on the API path is wrong but final.
+        case "$media_atlas_auth_gate_page_status" in
+        000 | 5*)
+          if [ "$media_atlas_attempt" -lt 3 ]; then
+            echo "  attempt $media_atlas_attempt/3: login page $media_atlas_auth_gate_page_status, retrying in 20s (hub warm-up)"
+            sleep 20
+            continue
+          fi
+          ;;
+        esac
+        break
+      done
+      if [ "$media_atlas_gate_rc" -eq 0 ]; then
+        report_pass "$media_atlas_auth_gate_verdict"
+      else
+        report_fail "$media_atlas_auth_gate_verdict"
+      fi
+    fi
+  fi
 fi
 
 # --- System & Desktop Checks ---

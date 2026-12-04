@@ -2245,6 +2245,7 @@
         # system reached THROUGH a symlink (the trailing-slash trap), plus
         # wiring pins so a re-inline of either function in
         # post-deploy-check.sh orphans the legs loudly.
+        # Since 2026-12-04 the battery also carries the media-atlas auth gate probe matrix (Leg D) and its library.
         post-deploy-probe-selftest =
           pkgs.runCommand "post-deploy-probe-selftest"
             {
@@ -2263,6 +2264,7 @@
               mkdir -p "$scratch/lib"
               cp ${root}/scripts/post-deploy-check.sh "$scratch/post-deploy-check.sh"
               cp ${root}/scripts/lib/pap-ingest-probe.sh "$scratch/lib/pap-ingest-probe.sh"
+              cp ${root}/scripts/lib/media-atlas-auth-gate-probe.sh "$scratch/lib/media-atlas-auth-gate-probe.sh"
               cp ${root}/scripts/lib/unit-enabled-probe.sh "$scratch/lib/unit-enabled-probe.sh"
               cp ${root}/scripts/test-post-deploy-probe-fixtures.sh "$scratch/test-post-deploy-probe-fixtures.sh"
               # /usr/bin/env does not exist in the sandbox.

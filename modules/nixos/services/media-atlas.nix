@@ -252,6 +252,9 @@
                 publicUrl = "https://${subdomain}.${config.networking.domain}";
                 # The one account the admin panel opens for.
                 adminEmail = "lars@larsartmann.cloud";
+                # One account slot, upstream's default, set here so the
+                # runbook's cap is a site value, not a bump-able default.
+                maxUsers = 1;
               };
             })
           ];
@@ -549,8 +552,13 @@
                   fi
                   # 14-day retention (browser-history/cv pattern); the
                   # online .backup rewrites every page, nothing shared
-                  # between nights.
-                  find "$backup_dir" \\( -name "atlas-*.db" -o -name "identity-*.db" \\) -mtime +14 -delete
+                  # between nights. No grouped escaped-parenthesis
+                  # pattern: an indented string keeps a backslash
+                  # literal, so the grouped form reached bash with two
+                  # backslashes and broke the syntax check at build
+                  # time (2026-12-04).
+                  find "$backup_dir" -name "atlas-*.db" -mtime +14 -delete
+                  find "$backup_dir" -name "identity-*.db" -mtime +14 -delete
                   echo "media-atlas-backup: wrote $dst"
                 '';
                 ReadWritePaths = [ "/mnt/pool/backups/media-atlas" ];
