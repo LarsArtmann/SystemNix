@@ -26,6 +26,6 @@ documented parallel-session churn class; all eval guards green at the pinned rev
 10 min (the deployed binary still holds the old cumulative check). It is failing, not silenced: it
 re-alarms on a real thrash (memory.high events, budget line, rate).
 
-**Follow-ups:** stability.md deploy row got an UPDATE 2026-12-04 (this fix rides that deploy). No new
-TODO row — deliberately: the existing deploy-pending row owns delivery + verification. CRM-repo
+**Follow-ups:** stability.md deploy row got an UPDATE 2026-12-04 (this fix rides that deploy); no new
+TODO row — deliberately, the existing deploy-pending row owns delivery + verification; CRM-repo
 `docs/ops/ALARMS.md` needs no edit (its swap-storm entry is already rate-based).
