@@ -807,6 +807,58 @@ across the switch (`pgrep -f act_runner` before/after) and
 `journalctl -u buildcache-usb-recovery --since -10min` must show
 `buildcache healthy (/mnt/buildcache) - no teardown` instead of a mount stop.
 
+## GitHub transport retry + offline breaker (2026-12-04, `ba563c3f8`)
+
+`forgejo-github-sync` and `forgejo-back-pull` used to die with curl's exit
+code on ONE name-resolution or TLS blip (exit 6 and 35 in the unit journal;
+dnsblockd's DoT forwarder dials time out in bursts — measured 12-02: 40
+bursts, the ten longest 106 s to 701 s). Every later phase was skipped and
+OnFailure paged for a hiccup.
+
+| Piece | Where | Behaviour |
+| ----- | ----- | --------- |
+| `net_retry <what> <cmd>…` | `netRetryPrelude` in `_forgejo-scripts.nix` | 5 attempts (`FORGEJO_NET_TRIES`), pause 5 s doubling to 60 s (`FORGEJO_NET_BACKOFF`), 75 s span. Exit 0 = answer, 22 = final (never retried), 1 = transport failure after the last attempt |
+| `net_attempt` | same | Only `git …` / `timeout N git …` are classified: exit 128 whose stderr names no transport reason (login refused, repo gone) becomes 22; a `timeout` kill (124) stays retryable |
+| `gh_fetch <url>` | `ghFetchPrelude` | GitHub API GET on `net_retry`; used by all nine listing calls (mirror-github ×3, reconcile ×3, avatar-sync ×2, mirror-starred ×1) |
+| Offline breaker | `net_retry` | After one call spends its whole backoff, every later call of that run gets ONE attempt; the first success ends it. State lives in a temp FILE: every caller runs `net_retry` inside `$(…)`, so a shell variable was always lost (caught by the `bp-breaker` fixture leg) |
+| WAN gate | `forgejo-*-wait-wan` (`ExecStartPre`, `+` prefix) | Polls `https://api.github.com/` every 5 s for up to 900 s; any HTTP status counts as reachable; one closing line on exit 1 |
+| Unit ceilings | `forgejo.nix` | sync `TimeoutStartSec=2h`, back-pull `30min`; `gate-timeout-audit` knows the `-wait-wan` class (floor 18 min) |
+
+**What a retry can and cannot do.** The 75 s span rides out blips, not the
+measured multi-minute bursts. A burst longer than that still fails the run,
+now with ONE named line (`Error: GitHub API GET … failed 5 time(s) (exit 6) —
+later calls in this run get one attempt`) instead of a bare exit code, and
+back-pull stops spending 75 s per repo (44 × 75 s outran its ceiling).
+
+**Reading the journal:** `journalctl -u forgejo-github-sync --since -1d |
+grep -E 'GitHub reachable|retry [0-9]+/|offline since|later calls'`. Healthy
+= `forgejo-github-sync: GitHub reachable (HTTP 200` then no retry lines. A
+`retry 1/4` line followed by a green run is the retry working. A `later
+calls` line means a burst outlasted the span: the root cause is dnsblockd,
+not forgejo.
+
+**Knobs for a manual run:** `sudo systemd-run --wait -p Environment=FORGEJO_NET_TRIES=9 …`
+is not wired; the env names exist for the fixture legs. Change the defaults
+in the prelude and rebuild the fixture.
+
+**Build traps met here (cost one failed build):** `writeShellApplication`
+runs shellcheck with optional checks on, so SC2329 ("function is never
+invoked") fails the build — a function passed only as an argument counts as
+unused; and a unit wrapper's PATH is runtimeInputs + coreutils, no grep/awk
+(the fixture sandbox has both and hides it). Build the script derivation
+FIRST (`nix build .#checks.x86_64-linux.forgejo-scripts-fixture`), then
+write harnesses.
+
+Fixture legs (`forgejo-scripts-fixture`): `bp-netretry`, `bp-netexhaust`,
+`bp-ls-fail`, `bp-breaker`, `mirror-netretry`, `mirror-netexhaust`,
+`mirror-netanswer`, `wan-ok`, `wan-flaky`, `wan-dead`, `wan-404`. Negative
+legs: `CASES=gatetimeout bash scripts/negative-test-lints.sh` (wan-floor,
+dns-floor, comment-control).
+
+Open: breaker reset after a success and a `timeout`-killed git call have no
+dedicated leg; the reconcile stale probe (`gh api`) still cannot separate
+404 from a transport blip (blip = one report-only run).
+
 ### Reliability posture (2026-11-24 "make it more reliable" wave)
 
 The availability model is convergence, not redundancy: ONE runner unit on
