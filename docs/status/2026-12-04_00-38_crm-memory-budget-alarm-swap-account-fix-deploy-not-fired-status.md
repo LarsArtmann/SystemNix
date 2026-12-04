@@ -23,8 +23,8 @@ line; toplevel eval rc 0 from a detached worktree at `111dab36c` (shared-tree at
 documented parallel-session churn class; all eval guards green at the pinned rev).
 
 **Deploy NOT fired** — the owner runs `nix run .#deploy`; until then the alarm unit keeps failing every
-10 min (the deployed binary still holds the old cumulative check). It is failing, not silenced: it
-re-alarms on a real thrash (memory.high events, budget line, rate).
+10 min (deployed binary still holds the old check). It is failing, not silenced: it re-alarms on a real
+thrash (memory.high events, budget line, rate).
 
 **Follow-ups:** stability.md deploy row got an UPDATE 2026-12-04 (this fix rides that deploy); no new
 TODO row — deliberately, the deploy-pending row owns delivery + verification; crm-repo ALARMS.md needs
