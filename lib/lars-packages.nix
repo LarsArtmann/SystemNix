@@ -772,9 +772,13 @@ lib.filterAttrs (_: v: v != null) {
   # twin (projects-management-automation.nix) moved in the same pass. Drop
   # when upstream bakes the got hash; re-add ONLY via nix-hash-fix evidence,
   # never by hand.
-  projects-management-automation =
-    flakePkgShim inputs.projects-management-automation "default"
-      "sha256-X0q2DlindNThmOeZBK9xWoSq0UznmjEgKSzecfPRPw8=";
+  # vendorHash shim DROPPED (2026-12-04 lock wave): the float moved pma
+  # 319450c → 8e19606, whose upstream flake bakes the measured got
+  # BGV3VltJ… (flake.nix:121; first-hand keep-going, got == bake,
+  # ~/.cache/build-fix-20261203/proof-2.log:226-228). Module twin
+  # (projects-management-automation.nix) un-shimmed in the same pass.
+  # Re-add ONLY via nix-hash-fix evidence, never by hand.
+  projects-management-automation = flakePkg inputs.projects-management-automation;
   # vendorHash shim DROPPED (2026-10-07 wave — drop-protocol,
   # docs/agents/nix-flakes.md): upstream 613725e7 ALREADY bakes the got
   # hash wH3k7WiK… (first-hand keep-going enumeration,

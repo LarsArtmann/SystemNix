@@ -132,11 +132,13 @@
           # pre-deploy §11, 2026-11-28_02-58-16.log and _03-47-10.log). NOT
           # drop-safe: got ≠ the upstream bake at 71795cc9 (flake.nix:121).
           # Twin surface in lib/lars-packages.nix moved in the same pass.
-          package =
-            inputs.projects-management-automation.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs
-              {
-                vendorHash = "sha256-X0q2DlindNThmOeZBK9xWoSq0UznmjEgKSzecfPRPw8=";
-              };
+          # vendorHash shim DROPPED (2026-12-04 lock wave): upstream 8e19606
+          # bakes the measured got BGV3VltJ… (flake.nix:121; first-hand
+          # keep-going, got == bake,
+          # ~/.cache/build-fix-20261203/proof-2.log:226-228). Twin surface
+          # in lib/lars-packages.nix un-shimmed in the same pass. Re-add
+          # ONLY via nix-hash-fix evidence, never by hand.
+          package = inputs.projects-management-automation.packages.${pkgs.stdenv.hostPlatform.system}.default;
           user = primaryUser;
           group = "users";
           home = "/home/${primaryUser}";

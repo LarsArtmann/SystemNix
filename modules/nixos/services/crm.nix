@@ -88,8 +88,11 @@
       # RE-STALE 2026-12-03 lock wave to 8668f376 (first-hand keep-going
       # evidence, ~/.cache/build-fix-20261203/probe-2.log:88-90): spec
       # pcWcJixv, got xM7dLiQ5; applied with scripts/fod-hash-diff.sh.
+      # RE-STALE 2026-12-04 lock wave to e28800cd (first-hand keep-going,
+      # ~/.cache/build-fix-20261203/proof-2.log:209-211): spec xM7dLiQ5, got
+      # g3YmwYiu; applied with scripts/fod-hash-diff.sh.
       crmPkg = inputs.crm.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
-        vendorHash = "sha256-xM7dLiQ5Pf9Iul6e5XsfgvaGHadRLqMMJlmBnc3dStw=";
+        vendorHash = "sha256-g3YmwYiuzT4B03AeeCXan3s+8k8kfT/cdlEA1yZDSQQ=";
       };
       twentyEnabled = config.services.twenty.enable or false;
       # crm-alarm-memory-budget body: the ledger must fit the unit's
