@@ -214,4 +214,8 @@ Applied in the same pass as this report (rows are single physical lines; edits b
   upstream); UPDATE on the media-atlas row ((f).4, (f).18) and on the crm row ((f).3); new `[blocked:push]` row (f).2.
 - Deliberately not harvested: (f).5 and (f).10 are already rows; (f).16 folds into (f).1; (f).19 and (f).20 are habits.
 - Net queue effect of the whole session: 2 rows minted by the first part, 2 closed here, 1 minted here.
-- TODO gate result after the batch: see the last line of this record once the batch ran.
+- TODO gate after the batch: `bash scripts/check-todo-system.sh` rc=0, "OK: TODO queue/library structure clean" (03:2x); its
+  three WARNs are the pre-existing classes and do not name this report (open queue rows 3585 over cap 3555, 133 entry
+  drifts, 124 unharvested §f reports; this report is cited by its rows).
+- The daemon committed the batch and the first version of this file as `65b04159a` (03:28:02). Foreign uncommitted files
+  seen at 03:30, not mine: `TODO_LIST.md` (1 line changed after that commit) and `docs/todo/services.md`.
