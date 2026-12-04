@@ -173,9 +173,9 @@ tracking-papers `ec5e6b04` (lock equal).
 | 8 | Re-measure or drop the cv consumer shim at the new CV locked rev (drop-safety test: upstream bake equals got) | High | S | Cleanup | pipeline row 1294 |
 | 9 | Deploy only after (f).6, with the anchor checks | High | M | Ops | pipeline row 1294 |
 | 10 | Owner decision: prove-before-float gate for lock waves | High | M | Decision | existing `[decision]` row |
-| 11 | `scripts/toplevel-roots.sh`: independent roots + output validity from one keep-going log | Medium | S | Tooling | pipeline, new |
-| 12 | templ check before push in templ repos (`templ generate` check mode in the gate or hook) | Medium | S | Quality | pipeline, new |
-| 13 | `docs/agents/shell-devtools.md`: awk `ENVIRON`, awk `close`, `env`/`xargs` blocked in yolo, `nix-store --valid-path` does not exist, `nix path-info --store /nix/store` is not a store URL | Medium | S | Documentation | queue, new |
+| 11 | `scripts/toplevel-roots.sh`: independent roots + output validity from one keep-going log | Medium | S | Tooling | pipeline, new (library-only: the session's mint cap of 3 queue rows was reached) |
+| 12 | templ check before push in templ repos (`templ generate` check mode in the gate or hook) | Medium | S | Quality | pipeline, new (library-only, mint cap reached) |
+| 13 | `docs/agents/shell-devtools.md`: awk `ENVIRON`, awk `close`, `env`/`xargs` blocked in yolo, `nix-store --valid-path` does not exist, `nix path-info --store /nix/store` is not a store URL | Medium | S | Documentation | pipeline, new (library-only, mint cap reached) |
 | 14 | Remove the probe worktree `~/.cache/build-fix-20261203/probe` when this work ends (dirty throwaway lock) | Low | S | Cleanup | pipeline row UPDATE |
 | 15 | Re-run §11 (`bash scripts/pre-deploy-check.sh --section-11-only`) once the three FODs build, then tick the tracking-papers row | Medium | S | Ops | pipeline row 1289 UPDATE |
 | 16 | PMA: the templ gap (go build passes on stale generated code) is the same gate; decide together with (f).1 | Medium | S | Bug | folded into (f).1 |
@@ -207,10 +207,11 @@ Applied in the same pass as this report (rows are single physical lines; edits b
 - Queue, minted (the session's third and last new row): (f).1 "PMA: make the build gate pass library-only root modules".
 - `docs/todo/pipeline.md`: both ticked rows' library twins; UPDATE on "Prove and deploy once the four unbuildable upstream
   tips build (CV, mr-sync, crm, media-atlas)" (now three tips, (f).6 to (f).9, (f).14); UPDATE on the tracking-papers row
-  ((f).15); new `[ready]` twin of (f).1; new rows (f).11 and (f).12.
+  ((f).15); new `[ready]` twin of (f).1; four new `[ready]` library-only rows, each marked "queue twin owed, mint cap
+  reached 2026-12-04": (f).11, (f).12, (f).13 and (f).17.
 - `docs/todo/upstream.md`: ticked "go-cqrs-lite: re-bake the cqrs-bench vendorHash ..." (done upstream), "mr-sync: add the
   four templ-components module paths to publicDeps ..." (closed, fixed differently), "CV: land the publicDeps entry ..." (done
-  upstream); UPDATE on the media-atlas row ((f).4, (f).18) and on the crm row ((f).3); new `[blocked:push]` row (f).2 and
-  new row (f).17.
+  upstream); UPDATE on the media-atlas row ((f).4, (f).18) and on the crm row ((f).3); new `[blocked:push]` row (f).2.
 - Deliberately not harvested: (f).5 and (f).10 are already rows; (f).16 folds into (f).1; (f).19 and (f).20 are habits.
+- Net queue effect of the whole session: 2 rows minted by the first part, 2 closed here, 1 minted here.
 - TODO gate result after the batch: see the last line of this record once the batch ran.
