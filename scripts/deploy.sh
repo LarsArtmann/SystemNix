@@ -66,10 +66,12 @@ deploy_restart() {
 # plate" paged; same kill shape 11-20 23:13 and 11-23 05:07). One
 # transaction bounces the hub once (systemd 262 probe: two transactions
 # restarted a unit that Requires= both TWICE, one transaction restarted it
-# once). Same per-unit is-enabled gate as the loop.
+# once). Same per-unit is-enabled gate as the loop. The inbound hub-key
+# provisioner left the batch on 2026-12-04 (retired with the hub API key;
+# the hub logs in by session now).
 restart_media_atlas_provisioners() {
   local provisioner units=()
-  for provisioner in immich-api-key-provision media-atlas-pg-ro media-atlas-key-provision; do
+  for provisioner in immich-api-key-provision media-atlas-pg-ro; do
     if timeout 10 systemctl is-enabled --quiet "$provisioner.service" 2>/dev/null; then
       units+=("$provisioner")
     fi
@@ -1034,13 +1036,11 @@ if nix run .#pre-deploy-check; then
   # media-atlas-pg-ro: idempotent read-only grant converger (media_atlas
   # role on the immich DB; the immich-api-key-provision pattern) —
   # re-runs converge grants + default privileges + the smart_search
-  # fingerprint echo.
-  # media-atlas-key-provision: idempotent API-key converger for the hub
-  # (inbound hub-api-key once + outbound Immich key, file-first reconcile)
-  # — re-runs converge after DB restores and re-render the key files.
-  #   media-atlas-pg-ro, media-atlas-key-provision and immich-api-key-provision
-  #   left this loop on 2026-11-25: one transaction in
-  #   restart_media_atlas_provisioners (separate restarts bounce the hub twice).
+  # fingerprint echo. The inbound hub-key provisioner was retired with the
+  # hub API key on 2026-12-04 (the hub logs in by session now).
+  #   media-atlas-pg-ro and immich-api-key-provision left this loop on
+  #   2026-11-25: one transaction in restart_media_atlas_provisioners
+  #   (separate restarts bounce the hub twice).
   # media-atlas-backup-dir: mount-gated pool leaf creator for the nightly
   # journal dump dir (cv-backup-dir pattern; C10.3).
   # rust-cache-projects-links: idempotent ~/projects/<p>/target symlink

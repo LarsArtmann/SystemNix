@@ -140,10 +140,11 @@
         journalServe = 8484;
 
         # media-atlas (MediaAtlas federation hub) — `atlas serve` systemd unit
-        # binds loopback ONLY; the hub's own single API key (OQ-5) gates /api,
-        # /events and /thumb, so the registry vHost (map.home.lan, plain layer —
-        # caddy-side auth would double-gate) fronts it TLS-only. Dev instances
-        # squat 8491/8492 by convention; production takes the next free 84xx.
+        # binds loopback ONLY; the hub's own session login gates /api, /events,
+        # /thumb and /metrics, so the registry vHost (map.home.lan, plain
+        # layer — caddy-side auth would double-gate) fronts it TLS-only. Dev
+        # instances squat 8491/8492 by convention; production takes the next
+        # free 84xx.
         media-atlas = 8493;
 
         # Immich machine-learning service (the hub dials it for text-query

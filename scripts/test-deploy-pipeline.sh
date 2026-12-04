@@ -363,14 +363,14 @@ run_fn() { # $1 = the call, $2 = the enabled unit set; logs reset per call
     SLOW="${SLOW:-}" ENABLED="${2:-}" bash -c "$batch_src"$'\n'"$1"
 }
 
-hub_out=$(run_fn 'restart_media_atlas_provisioners' "immich-api-key-provision media-atlas-pg-ro media-atlas-key-provision")
+hub_out=$(run_fn 'restart_media_atlas_provisioners' "immich-api-key-provision media-atlas-pg-ro")
 assert_eq "hub enabled: exactly one restart transaction" "$(wc -l <"$RESTART_LOG")" "1"
-assert_eq "hub enabled: the transaction carries all three provisioners" "$(cat "$RESTART_LOG")" "restart immich-api-key-provision.service media-atlas-pg-ro.service media-atlas-key-provision.service"
-assert_eq "hub enabled: three gated probes, then ONE restart at the default budget" "$(cat "$BUDGET_LOG")" "$(printf '10\n10\n10\n120')"
-assert_contains "hub enabled: the echo names the batch" "$hub_out" "Restarting provisioners (one transaction): immich-api-key-provision media-atlas-pg-ro media-atlas-key-provision"
+assert_eq "hub enabled: the transaction carries both provisioners" "$(cat "$RESTART_LOG")" "restart immich-api-key-provision.service media-atlas-pg-ro.service"
+assert_eq "hub enabled: two gated probes, then ONE restart at the default budget" "$(cat "$BUDGET_LOG")" "$(printf '10\n10\n120')"
+assert_contains "hub enabled: the echo names the batch" "$hub_out" "Restarting provisioners (one transaction): immich-api-key-provision media-atlas-pg-ro"
 
-run_fn 'restart_media_atlas_provisioners' "immich-api-key-provision media-atlas-pg-ro" >/dev/null
-assert_eq "hub disabled: only the enabled members, still one transaction" "$(cat "$RESTART_LOG")" "restart immich-api-key-provision.service media-atlas-pg-ro.service"
+run_fn 'restart_media_atlas_provisioners' "immich-api-key-provision" >/dev/null
+assert_eq "hub disabled: only the enabled members, still one transaction" "$(cat "$RESTART_LOG")" "restart immich-api-key-provision.service"
 
 none_out=$(run_fn 'restart_media_atlas_provisioners')
 assert_eq "nothing enabled: no restart issued" "$(wc -l <"$RESTART_LOG")" "0"
@@ -394,14 +394,25 @@ assert_eq "batch: success path stays silent" "$batch_out" ""
 slow_out=$(SLOW=1 run_fn 'deploy_restart unit-a unit-b 1')
 assert_contains "batch rc-124 path warns with every unit name" "$slow_out" "unit-a.service unit-b.service not active after 1s"
 
-# Tripwire: back in the per-unit loop the hub bounces twice again.
+# Tripwire: back in the per-unit loop the hub bounces twice again, and a
+# provisioner missing from the one-transaction batch (or the retired
+# hub-key provisioner back in it) changes the bounce count the same way.
 loop_line=$(grep -A1 -m1 '^  phase "Provisioner convergence' "$DEPLOY_SH" | tail -1)
-for unit in immich-api-key-provision media-atlas-pg-ro media-atlas-key-provision; do
+batch_line=$(grep -m1 '^  for provisioner in immich-api-key-provision' "$DEPLOY_SH" | tr ';' ' ')
+for unit in immich-api-key-provision media-atlas-pg-ro; do
   case " $loop_line " in
   *" $unit "*) bad "$unit is back in the per-unit loop (bounces the hub twice)" ;;
   *) ok "$unit stays out of the per-unit loop" ;;
   esac
+  case " $batch_line " in
+  *" $unit "*) ok "$unit is in the one-transaction batch" ;;
+  *) bad "$unit missing from the one-transaction batch" ;;
+  esac
 done
+case " $batch_line " in
+  *" media-atlas-key-provision "*) bad "the retired media-atlas-key-provision is back in the batch" ;;
+  *) ok "the retired media-atlas-key-provision stays out of the batch" ;;
+esac
 assert_contains "the batch runs after the loop" "$(grep -c '^  restart_media_atlas_provisioners$' "$DEPLOY_SH")" "1"
 rm -f "$RESTART_LOG" "$BUDGET_LOG"
 

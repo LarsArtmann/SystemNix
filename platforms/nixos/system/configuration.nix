@@ -775,10 +775,11 @@ in
       # immich DB (smart_search) + Immich external-library read access to
       # the DiscordSync archive (ADR-061 runbook). hub.enable adds the L25
       # serve unit: atlas serve on loopback 8493 behind map.home.lan (plain
-      # layer — the hub's own API key is the one auth gate), key provisioner
-      # mints inbound hub key + outbound Immich key (tag.read + library.read
-      # included). Deploy = owner action in an IO-quiet window; seed the
-      # production journal first via the repo's docs/deploy/flip-card.md.
+      # layer — the hub's own session login is the one auth gate); the shared
+      # immich-api-key-provision converger mints the outbound Immich key
+      # (tag.read + library.read included). Deploy = owner action in an
+      # IO-quiet window; seed the production journal first via the repo's
+      # docs/deploy/flip-card.md.
       # Runbook: docs/services/media-atlas.md
       media-atlas = {
         enable = true;

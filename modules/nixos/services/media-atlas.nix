@@ -4,6 +4,11 @@
 # (nix/nixos-module.nix in LarsArtmann/media-atlas — the `atlas serve`
 # unit shape, the nightly timer family with its ordering semantics, the
 # hub user), imported via inputs.media-atlas.nixosModules.default.
+# Milestone M11 of the media-atlas auth-migration plan (its
+# docs/planning/2026-12-03_15-52_SUPERB-cqrs-htmx-setup-auth-migration-plan.md)
+# was EXECUTED here on 2026-12-04 by the SystemNix build-fix session; its
+# Pocket ID half (the hub.auth.oidc values, the client registration) waits
+# for the upstream OIDC milestone and is a row in docs/todo/services.md.
 # SystemNix layers ONLY site specifics:
 #   1. media_atlas PG role with READ-ONLY access to the immich DB
 #      (smart_search embeddings for the hub's vector store) — converged by
@@ -13,23 +18,27 @@
 #      archive (DiscordSync ADR-061 external-library runbook): the immich
 #      user joins the discordsync group for DAC read, and
 #      BindReadOnlyPaths enforces RO at the namespace level.
-#   3. The media-atlas-key-provision converger that mints the INBOUND hub
-#      API key (idempotent, secret only ever in a 0400 file under the
-#      state dir); the OUTBOUND Immich key is DECLARED via
+#   3. Session-login site values (hub.auth.publicUrl + the owner e-mail):
+#      the hub's own login (passkeys now, Pocket ID OIDC once upstream
+#      lands it) replaced the INBOUND hub API key and its provisioner on
+#      2026-12-04. The OUTBOUND Immich key is DECLARED via
 #      services.immich.apiKeys.media-atlas-hub and minted by the shared
 #      root converger immich-api-key-provision (scopes asset.read/view/
 #      statistics + tag.read + library.read).
 #   4. Fleet layer ON the upstream-owned units: harden bounds (serve 6G /
 #      poll+lane 512M / umap 2G), ioTier.background (NOT on umap — its
 #      idle-class nightly knobs come from upstream), onFailure toasts,
-#      the postgresql + key-provision dependency edges on the serve unit.
-#   5. The pool journal-DB backup family (dbBackup) + restic extraPaths +
-#      the integration registry fan-out (map.home.lan, plain layer — the
-#      hub's own API key is the single auth gate).
+#      the postgresql + immich-key-provision dependency edges on the serve
+#      unit.
+#   5. The pool journal-DB backup family (dbBackup: atlas.db and the
+#      identity store) + restic extraPaths + the integration registry
+#      fan-out (map.home.lan, plain layer — the hub's own session login is
+#      the single auth gate).
 # Upstream-option surface (services.media-atlas.hub.*): enable, package,
-# user, group, port, apiKeyFile, immich.{url,mlUrl,mlModel,keyFile},
-# pollEmbeddings, umapNightly (incl. fitProgram), laneJoin — all declared
-# UPSTREAM; this layer sets the site values and never re-declares them.
+# user, group, port, auth.{publicUrl,adminEmail,maxUsers,oidc.*},
+# immich.{url,mlUrl,mlModel,keyFile}, pollEmbeddings, umapNightly (incl.
+# fitProgram), laneJoin — all declared UPSTREAM; this layer sets the site
+# values and never re-declares them.
 { inputs, ... }:
 {
   flake.nixosModules.media-atlas =
@@ -60,12 +69,17 @@
         else
           "${config.services.discordsync.dataDir}/attachments";
 
-      # The hub's state (journal DB + both key files) — systemd
-      # StateDirectory=media-atlas owns creation/permissions for the serve
-      # unit; the key provisioner install -d's it the same way so the
-      # FIRST boot converges before the service starts.
+      # The hub's state (journal DB, identity.db + the outbound Immich key)
+      # — systemd StateDirectory=media-atlas owns creation/permissions for
+      # the serve unit; immich-api-key-provision installs the same directory
+      # before the hub's FIRST boot so the key exists when serve reads it.
       stateDirName = "media-atlas";
       stateDir = "/var/lib/${stateDirName}";
+
+      # The registry vHost and the session login's public URL share one
+      # name: the hub derives its passkey RP ID from the URL, so a second
+      # spelling of the subdomain would be a split brain.
+      subdomain = "map";
 
       # Root converger: idempotent read-only grants for the hub role. Peer
       # auth on the local socket means the LOGIN role is only usable by the
@@ -150,48 +164,6 @@
           echo "media-atlas-archive-perms: converged group-read on the archive tree"
         '';
       };
-
-      # INBOUND hub-key converger only (generated once; rotation = delete
-      # the file + restart this unit — the serve unit restarts via
-      # try-restart below). The OUTBOUND Immich key (immich-key, scopes
-      # asset.read/view/statistics + tag.read for the NSFW lane join +
-      # library.read for scan-status checks) moved onto the shared Immich
-      # converger `immich-api-key-provision` via
-      # services.immich.apiKeys.media-atlas-hub (declared in the hub
-      # config block below) — same key name, same plain-token file path,
-      # so an existing file + api_key row converge as a no-op.
-      keyProvision = pkgs.writeShellApplication {
-        name = "media-atlas-key-provision";
-        runtimeInputs = [
-          pkgs.coreutils
-          pkgs.gnugrep
-          pkgs.util-linux
-          pkgs.systemd
-        ];
-        text = ''
-          set -euo pipefail
-          state="${stateDir}"
-          hubkey="$state/hub-api-key"
-
-          install -d -o ${cfg.user} -g ${cfg.user} -m 0750 "$state"
-
-          if [ -s "$hubkey" ]; then
-            echo "media-atlas-key-provision: hub API key present (rotation = rm the file + restart this unit)"
-            exit 0
-          fi
-          token=$(openssl rand -base64 32 | tr -d '/+=')
-          case "$token" in
-            *[!A-Za-z0-9]*) echo "media-atlas-key-provision: FAIL generated hub key contains unexpected characters" >&2; exit 1 ;;
-          esac
-          tmp=$(mktemp "$state/.hub-api-key.XXXXXX")
-          printf '%s' "$token" > "$tmp"
-          chown ${cfg.user}:${cfg.user} "$tmp"
-          chmod 0400 "$tmp"
-          mv -f "$tmp" "$hubkey"
-          echo "media-atlas-key-provision: minted hub API key"
-          systemctl try-restart media-atlas.service || true
-        '';
-      };
     in
     {
       # The generic hub contract (serve unit, nightly timers, hub user)
@@ -200,7 +172,7 @@
       imports = [ inputs.media-atlas.nixosModules.default ];
 
       options.services.media-atlas = {
-        enable = lib.mkEnableOption "MediaAtlas site layer: read-only Postgres role on the immich DB (smart_search) for the hub, optional Immich external-library read access to the DiscordSync archive, the API-key provisioner, pool journal backups, and the fleet layer over the upstream hub units (services.media-atlas.hub.* — declared by inputs.media-atlas.nixosModules.default)";
+        enable = lib.mkEnableOption "MediaAtlas site layer: read-only Postgres role on the immich DB (smart_search) for the hub, optional Immich external-library read access to the DiscordSync archive, the session-login site values, pool journal backups, and the fleet layer over the upstream hub units (services.media-atlas.hub.* — declared by inputs.media-atlas.nixosModules.default)";
 
         database.name = lib.mkOption {
           type = lib.types.str;
@@ -255,17 +227,34 @@
         # Immich URLs). Set under the site gate so a bare hub.enable on an
         # enable=false host stays an assertion error instead of half-site.
         (lib.mkIf cfg.enable {
-          services.media-atlas.hub = {
-            package = atlasPkg;
-            inherit (cfg) user;
-            group = cfg.user;
-            port = ports.media-atlas;
-            immich = {
-              url = "http://127.0.0.1:${toString (config.services.immich.port or 2283)}";
-              mlUrl = "http://127.0.0.1:${toString ports.immich-ml}";
-            };
-            umapNightly.fitProgram = umapFitProgram;
-          };
+          services.media-atlas.hub = lib.mkMerge [
+            {
+              package = atlasPkg;
+              inherit (cfg) user;
+              group = cfg.user;
+              port = ports.media-atlas;
+              immich = {
+                url = "http://127.0.0.1:${toString (config.services.immich.port or 2283)}";
+                mlUrl = "http://127.0.0.1:${toString ports.immich-ml}";
+              };
+              umapNightly.fitProgram = umapFitProgram;
+            }
+            # The session-login options exist upstream only from media-atlas
+            # `19141c5`. Guarded, so this consumer still evaluates against a
+            # lock that predates that rev: an unguarded reference would fail
+            # every evo-x2 eval from the commit until the next lock wave, and
+            # the float is a separate, proven step.
+            (lib.optionalAttrs (options ? services.media-atlas.hub && options.services.media-atlas.hub ? auth) {
+              auth = {
+                # A hostname, never an IP: the hub derives its passkey RP ID
+                # and its OIDC redirect URL from this value and refuses to
+                # start without it on its loopback bind.
+                publicUrl = "https://${subdomain}.${config.networking.domain}";
+                # The one account the admin panel opens for.
+                adminEmail = "lars@larsartmann.cloud";
+              };
+            })
+          ];
         })
 
         (lib.mkIf cfg.enable {
@@ -355,8 +344,8 @@
 
           # Declare the OUTBOUND Immich key onto the shared Immich converger
           # (same key name "media-atlas-hub (nix-managed)", same plain-token
-          # file path, same scopes as the retired leg of
-          # media-atlas-key-provision — existing file + row converge as a
+          # file path, same scopes the retired media-atlas-key-provision unit
+          # minted before it moved here — existing file + row converge as a
           # no-op, so the migration is seamless).
           services.immich.apiKeys.media-atlas-hub = {
             permissions = [
@@ -370,36 +359,6 @@
             owner = cfg.user;
             group = cfg.user;
             restartUnits = [ "media-atlas.service" ];
-          };
-
-          systemd.services.media-atlas-key-provision = lib.mkIf hubCfg.enable {
-            description = "MediaAtlas inbound hub-key provisioner (idempotent converger; the outbound Immich key lives on immich-api-key-provision)";
-            after = [
-              "postgresql.service"
-              "media-atlas-pg-ro.service"
-            ];
-            wants = [ "postgresql.service" ];
-            # multi-user-wanted (pg-ro pattern): every deploy re-converges the
-            # keys; boot-time run covers DB-restore healing.
-            wantedBy = [ "multi-user.target" ];
-            # Keys must exist before the hub reads them at first start.
-            before = [ "media-atlas.service" ];
-            inherit onFailure;
-            serviceConfig = lib.mkMerge [
-              {
-                Type = "oneshot";
-                RemainAfterExit = true;
-                ExecStart = lib.getExe keyProvision;
-                TimeoutStartSec = "2min";
-                # Root BY DESIGN (pg-ro/discordsync-provision pattern): peer
-                # auth psql via runuser; no secret exists to authenticate with.
-                NoNewPrivileges = false;
-                ProtectSystem = "strict";
-                PrivateTmp = true;
-                ReadWritePaths = [ stateDir ];
-              }
-              ioTier.background
-            ];
           };
         })
 
@@ -416,18 +375,15 @@
             inherit onFailure;
             after = [
               "postgresql.service"
-              "media-atlas-key-provision.service"
               "immich-api-key-provision.service"
             ];
             wants = [ "postgresql.service" ];
-            # The provisioner must have converged (it owns the key files the
-            # serve flags point at); if it failed, onFailure pages instead of
-            # the hub flapping on a missing key file. immich-api-key-provision
-            # renders the outbound Immich key the same way — hard ordering
-            # (not just wants) so a failed converger never boots a hub with a
-            # half-key set.
+            # immich-api-key-provision renders the outbound Immich key the
+            # serve flags point at, so it must have converged before the hub
+            # starts; if it failed, onFailure pages instead of the hub flapping
+            # on a missing key file. Hard ordering (not just wants) so a failed
+            # converger never boots a hub on a missing key.
             requires = [
-              "media-atlas-key-provision.service"
               "immich-api-key-provision.service"
             ];
             serviceConfig = lib.mkMerge [
@@ -570,16 +526,31 @@
                     echo "media-atlas-backup: no atlas.db yet — nothing to back up"
                     exit 0
                   fi
-                  dst="/mnt/pool/backups/media-atlas/atlas-$(date +%Y-%m-%d).db"
+                  backup_dir=/mnt/pool/backups/media-atlas
+                  stamp=$(date +%Y-%m-%d)
+                  dst="$backup_dir/atlas-$stamp.db"
                   # -readonly: a read-write open of the live WAL database
                   # can create/replace the -shm/-wal sidecars while the hub
                   # is down, poisoning the next hub start with
                   # SQLITE_READONLY (the 2026-09-22 uid-drift class).
                   ${lib.getExe pkgs.sqlite} -readonly "$db" ".backup '$dst'"
+                  # The identity store (accounts, passkeys, sessions) is the
+                  # one hub file a re-pull from Immich cannot rebuild. It
+                  # appears with the hub's first start on a session-login
+                  # build, so its absence is a skip, not a failure.
+                  identity="${stateDir}/identity.db"
+                  if [ -f "$identity" ]; then
+                    identity_dst="$backup_dir/identity-$stamp.db"
+                    ${lib.getExe pkgs.sqlite} -readonly "$identity" ".backup '$identity_dst'"
+                    # Credential and session material: owner-only, whatever
+                    # the unit's umask would have given the new file.
+                    chmod 0600 "$identity_dst"
+                    echo "media-atlas-backup: wrote $identity_dst"
+                  fi
                   # 14-day retention (browser-history/cv pattern); the
                   # online .backup rewrites every page, nothing shared
                   # between nights.
-                  find /mnt/pool/backups/media-atlas -name "atlas-*.db" -mtime +14 -delete
+                  find "$backup_dir" \\( -name "atlas-*.db" -o -name "identity-*.db" \\) -mtime +14 -delete
                   echo "media-atlas-backup: wrote $dst"
                 '';
                 ReadWritePaths = [ "/mnt/pool/backups/media-atlas" ];
@@ -607,14 +578,14 @@
           ];
 
           # Service-integration registry entry: fans out to the Caddy vHost
-          # (map.home.lan, PLAIN layer — the hub's own API key is the single
-          # auth gate (OQ-5); oauth2-proxy forward-auth would double-gate),
+          # (map.home.lan, PLAIN layer — the hub's own session login is the
+          # single auth gate; oauth2-proxy forward-auth would double-gate),
           # the Gatus checks, and the dashboard tile.
           services.integration = lib.optionalAttrs (options ? services.integration) {
             "media-atlas" = {
               enable = true;
               inherit (hubCfg) port;
-              subdomain = "map";
+              inherit subdomain;
               vHost.layer = "plain";
               checks = [
                 {
@@ -636,19 +607,18 @@
                   conditions = [ "[CONNECTED] == true" ];
                 }
                 {
-                  name = "MediaAtlas map plate";
+                  # Anonymous visitors land on the login page; it carries
+                  # the product name and an error shell would not.
+                  name = "MediaAtlas login page";
                   group = "Media";
                   path = "/";
                   interval = "60s";
                   conditions = [
                     "[STATUS] == 200"
                     "[RESPONSE_TIME] < 1000"
-                    # Functional, not just liveness: every plate carries the
-                    # "Map · MediaAtlas" title (the templ page head) — an
-                    # error shell would not.
                     "[BODY] == pat(*MediaAtlas*)"
                   ];
-                  alert = "MediaAtlas map down — the federation hub at map.home.lan is unreachable. Check: systemctl status media-atlas, journalctl -u media-atlas -n 50.";
+                  alert = "MediaAtlas down — the federation hub at ${subdomain}.${config.networking.domain} does not serve its login page. Check: systemctl status media-atlas, journalctl -u media-atlas -n 50.";
                 }
                 {
                   # C10.2: the nightlies' last-success stamps (poll 02:00,
@@ -697,11 +667,11 @@
           assertions = [
             {
               # The upstream module gates its units on hub.enable alone; the
-              # site layer (key provisioner the serve unit hard-requires,
-              # PG role, site option values) hangs off media-atlas.enable —
-              # keep the old coupling explicit.
+              # site layer (session-login site values, the Immich-key
+              # provisioner the serve unit hard-requires, the PG role) hangs
+              # off media-atlas.enable — keep the old coupling explicit.
               assertion = !cfg.hub.enable || cfg.enable;
-              message = "services.media-atlas.hub.enable requires services.media-atlas.enable (the site layer provides the key provisioner the serve unit requires).";
+              message = "services.media-atlas.hub.enable requires services.media-atlas.enable (the site layer provides the auth.publicUrl the serve unit requires and the Immich-key provisioner it hard-requires).";
             }
             {
               assertion = !hubCfg.umapNightly.enable || cfg.hub.enable;
