@@ -40,6 +40,7 @@ Two test-side repairs: `/etc` is read-only in these VMs, so cycles 2 and 3 of th
 
 - `pre-deploy-check.sh --section-11-only`: three attempts, each void for a reason outside this work: two stale go-modules FODs from a parallel lock wave (`cqrs-bench`, `cv`), then "eval-relevant tree MUTATED", then rc 102 `contents have changed` during a parallel session's edits.
 - `scripts/deploy-when-quiescent.sh --fire`: first firing refused rc 12 at 00:09 by the IO gate (PSI some avg10 37 % with disk 102 % busy). IO PSI avg10 stayed at 25 to 69 % for the following hour; the IO comes from the task pool (`tq agent-pool`) and several parallel `crush -y` sessions. A retry loop (every 10 min, up to 3 h, fires only below 15 %) was left running; its log is `~/.cache/systemnix-forensics/2026-12-02_14-28_freeze/s3/deploy-fire3.log`.
+- **Outcome 05:08 CET:** the retry loop ran its full 3 h and the deploy fired twice more, refused both times: 02:51 rc 12 (memory-emergency-guard tripped 2652 s earlier), 03:08 rc 12 (PSI 24.5 % with disk 104 % busy). From 03:18 to 05:08 IO PSI avg10 read 76 to 99 % on every poll; the box sat in a storm the whole time. Not deployed. Worktrees `wt` and `wt-triage` removed at the end (ported, patches in `~/.cache/systemnix-kdump-68-backup/`).
 - Consequence: the capture units, the gate legs, the triage tools' config side and `kernel.hung_task_panic = 0` are IN TREE and NOT LIVE. Scripts on disk are live the moment they are run from the tree (triage tools, gate sections).
 
 ## f. Still open
