@@ -265,7 +265,7 @@
       # re-resolves dep content from the module proxy. Drop only when
       # upstream bakes ujduA/qF (paste-upstream → push → re-lock).
       cvPkg = inputs.cv.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
-        vendorHash = "sha256-vcdFrB8j1WgHhQf+yEDYnwbnPlWCysGIcNRBL/2R6OE=";
+        vendorHash = "sha256-qGc+NBwbffddLkZ3+LKNVxzoQ5L8VVAF2tt4FChXfdU=";
       };
     in
     {

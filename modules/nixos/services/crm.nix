@@ -92,7 +92,7 @@
       # ~/.cache/build-fix-20261203/proof-2.log:209-211): spec xM7dLiQ5, got
       # g3YmwYiu; applied with scripts/fod-hash-diff.sh.
       crmPkg = inputs.crm.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
-        vendorHash = "sha256-g3YmwYiuzT4B03AeeCXan3s+8k8kfT/cdlEA1yZDSQQ=";
+        vendorHash = "sha256-sE2pBty/4468jMDUsawDkyjCjrtmTpQ1oq59Xe6eJPo=";
       };
       twentyEnabled = config.services.twenty.enable or false;
       # crm-alarm-memory-budget body: the ledger must fit the unit's
