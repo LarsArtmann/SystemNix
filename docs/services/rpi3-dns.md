@@ -102,14 +102,13 @@ zero `Voltage normalised` lines. The sysfs flag
 raspberrypi-hwmon driver) reads 1 at every sample, 12 of 12 in one window,
 because the driver latches the firmware's sticky undervoltage bit (bit 16 of
 `RPI_FIRMWARE_GET_THROTTLED`, polled every 2 s): it is a "has occurred" bit.
-Judge the power state by counting kernel lines, one `detected` and zero
-`normalised` per boot means the detector latched in every window since boot;
-do not treat the flag's 1 as a present undervoltage.
-
-Unverified: whether the 6.18.65 kernel carries this driver revision (the
-provenance was read from torvalds master only). There is no `vcgencmd` on the
-Pi; `nix shell nixpkgs#libraspberrypi -c vcgencmd get_throttled` would read
-the raw bits (`0x1` now against `0x10000` since boot) and settle it. Proposed,
+Judge the power state by counting kernel lines: one `detected` and zero
+`normalised` per boot means the detector latched in every window since boot,
+do not treat the flag's 1 as a present undervoltage. Unverified: whether the
+6.18.65 kernel carries this driver revision (the provenance was read from
+torvalds master only). There is no `vcgencmd` on the Pi;
+`nix shell nixpkgs#libraspberrypi -c vcgencmd get_throttled` would read the
+raw bits (`0x1` now against `0x10000` since boot) and settle it: proposed,
 never run. The Pi was powered from evo-x2's USB at bring-up; the owner power
 cycled it between 19:29 and 20:05 after a possible power fix and the detector
 reported the same picture. 51 °C was measured at 19:29.
@@ -120,7 +119,7 @@ reported the same picture. 51 °C was measured at 19:29.
   NTP jump, so `uptime` lies (it showed 29 days) and the journal holds two
   clock domains. Date-qualify journal reads across the jump.
 - The Pi kernel has no PSI (`/proc/pressure/*` absent in the bootstrap image).
-- The mini-UART console driver fails to probe (`-EINVAL`); whether `ttyAMA0`
+  The mini-UART console driver fails to probe (`-EINVAL`); whether `ttyAMA0`
   works is untested. HDMI shows the text console.
 - The bootstrap image's resolv.conf names 127.0.0.1 first while nothing
   listens on 53 yet (every lookup fails once, then falls back to 9.9.9.9).
@@ -147,8 +146,8 @@ reported the same picture. 51 °C was measured at 19:29.
   `lib.optionalAttrs (svcEnabled "<service>")`, so a host without the
   consumer neither declares the secret nor needs to decrypt the file. New
   blocks must carry the guard of their consumer.
-- The Pi's sops age identity is derived from
-  `/etc/ssh/ssh_host_ed25519_key` via `ssh-to-age`. The public key
+- The Pi's sops age identity is derived from `/etc/ssh/ssh_host_ed25519_key`
+  via `ssh-to-age`. The public key
   `age1avvpvy5kky6vu40sp4rq268k3st7mselxzkmyr43848med2l9u9s432k3q` sits in
   `.sops.yaml` as `&rpi3-dns`; the comment there explains the rederive: a new
   installation mints a new host key, so re-derive the anchor, replace it, and
