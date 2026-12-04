@@ -91,6 +91,9 @@
       # RE-STALE 2026-12-04 lock wave to e28800cd (first-hand keep-going,
       # ~/.cache/build-fix-20261203/proof-2.log:209-211): spec xM7dLiQ5, got
       # g3YmwYiu; applied with scripts/fod-hash-diff.sh.
+      # RE-STALE 2026-12-04 lock wave to 9b0666b2 (first-hand keep-going,
+      # ~/.cache/build-fix-20261203/proof-4.log:271-273): spec g3YmwYiu, got
+      # sE2pBty/; applied with scripts/fod-hash-diff.sh.
       crmPkg = inputs.crm.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
         vendorHash = "sha256-sE2pBty/4468jMDUsawDkyjCjrtmTpQ1oq59Xe6eJPo=";
       };

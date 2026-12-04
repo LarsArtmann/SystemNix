@@ -1,7 +1,7 @@
 # rpi3-dns: DNS failover node runbook
 
-**Host config:** `systems/rpi3-dns.nix` + `platforms/nixos/rpi3/default.nix` (the platform module is the meat: kernel, dns-blocker, dns-failover, sops)
-**Scripts:** `scripts/rpi3-flash.sh` (writes an SD card, app `nix run .#rpi3-flash`), `scripts/rpi3-deploy.sh` (deploys over SSH, app `nix run .#deploy-rpi3`)
+**Host config:** `systems/rpi3-dns.nix` + `platforms/nixos/rpi3/default.nix` (kernel, dns-blocker, dns-failover, sops)
+**Scripts:** `scripts/rpi3-flash.sh` (SD card writer, app `nix run .#rpi3-flash`), `scripts/rpi3-deploy.sh` (deploy over SSH, app `nix run .#deploy-rpi3`)
 **Secrets surface:** `modules/nixos/services/sops.nix` (consumer guards), `.sops.yaml` (recipient rules)
 **Created:** 2026-12-04, from the five `docs/status/2026-12-04_*rpi3-dns*` reports; the 21-18 report is the latest word wherever they disagree
 
@@ -164,10 +164,9 @@ reported the same picture. 51 °C was measured at 19:29.
 ### Flash a new card
 
 ```bash
-nix run .#rpi3-image            # full image; its VRRP secret decrypts only
-                                # once the Pi's host key is a sops recipient
-nix run .#rpi3-bootstrap-image  # first-boot image: DNS failover, blocker and
-                                # sops OFF, so no secret is needed up front
+nix run .#rpi3-image            # full image; its VRRP secret decrypts only once
+                                # the Pi's host key is a sops recipient
+nix run .#rpi3-bootstrap-image  # first-boot image: sops OFF, no secret needed up front
 nix run .#rpi3-flash -- <image> [device-by-id] [--yes] [--dry-run]
 ```
 
@@ -197,9 +196,9 @@ nix run .#deploy-rpi3 -- [switch|boot|test|build|dry-activate] [flake-url]
 
 Builds on this host, copies the closure over SSH to `root@<piIP>` (the
 address comes from the config, one source of truth; `RPI3_TARGET=user@host`
-overrides), switches, and then runs a post-switch probe (unit states,
-`MemoryCurrent`, resolv.conf, two `dig` answers, NTP). The flake attribute is
-`rpi3-dns`; `.#pi3` does not exist. The raw equivalent:
+overrides), switches, then runs a post-switch probe (unit states,
+`MemoryCurrent`, resolv.conf, two `dig` answers, NTP). The flake attribute
+is `rpi3-dns`; `.#pi3` does not exist. The raw equivalent:
 
 ```bash
 nixos-rebuild switch --flake <tree>#rpi3-dns \

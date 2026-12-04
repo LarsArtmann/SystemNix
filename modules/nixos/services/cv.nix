@@ -264,6 +264,9 @@
       # Same rev-independent class as the 2026-11-14 entry — the FOD
       # re-resolves dep content from the module proxy. Drop only when
       # upstream bakes ujduA/qF (paste-upstream → push → re-lock).
+      # RE-STALE 2026-12-04 lock wave to ad887fe (first-hand keep-going,
+      # ~/.cache/build-fix-20261203/proof-4.log:177-179): spec vcdFrB8j, got
+      # qGc+NBwb; applied with scripts/fod-hash-diff.sh.
       cvPkg = inputs.cv.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
         vendorHash = "sha256-qGc+NBwbffddLkZ3+LKNVxzoQ5L8VVAF2tt4FChXfdU=";
       };
