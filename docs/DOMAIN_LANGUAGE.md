@@ -10,6 +10,7 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | -------------------- | ----------------------------------------------------------------------------------------------------------- |
 | **SystemNix**        | Cross-platform Nix flake managing macOS (nix-darwin) + NixOS configurations declaratively                   |
 | **evo-x2**           | NixOS host — AMD Ryzen AI Max+ 395 (Strix Halo), 128 GB RAM, x86_64-linux                                   |
+| **rpi3-dns**         | Raspberry Pi 3, aarch64-linux, 192.168.1.151, 886 MiB usable RAM, 30 G SD card; DNS failover peer of evo-x2         |
 | **Lars-MacBook-Air** | macOS host — Apple Silicon, aarch64-darwin                                                                  |
 | **primaryUser**      | The main user account: `lars` on NixOS, `larsartmann` on macOS. Referenced via `config.users.primaryUser`   |
 | **domain**           | The local DNS domain: `home.lan`. All services are subdomains (`immich.home.lan`, `forgejo.home.lan`, etc.) |
@@ -25,6 +26,10 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Blocklist**       | A curated list of domains to block (ads, trackers, malware). ~4M+ entries across 23 lists (realized mapping 4,296,867 domains, verified 2026-10-01) |
 | **Local zone**      | DNS entries for `*.home.lan` — resolved locally by dnsblockd, not forwarded upstream                                                                |
 | **Local subdomain** | An explicitly listed hostname in `dnsLocal.localSubdomains`. Required because dnsblockd's sdns resolver does NOT support wildcard records           |
+| **DNS failover peer** | Second dnsblockd instance on rpi3-dns that clients fall back to: same blocklists and zones, but not a second evo-x2 (no gateway lie, no journal)    |
+| **keepalived**        | VRRP that moves the virtual DNS address 192.168.1.53 between evo-x2 (priority 100, MASTER, eno1) and rpi3-dns (50, BACKUP, noPreempt, eth0)                |
+| **Gateway asymmetry** | The DNS lie / decrypt overlay (`gatewayEnabled`) is evo-x2-only, so a lying failover peer would flip-flop the household between capture and truth   |
+| **SD card discipline** | No write-heavy state on the Pi's SD card: the dnsblockd journal is off there (`services.dns-blocker.journal.enable = false`)                       |
 
 ## SSO / Authentication
 
