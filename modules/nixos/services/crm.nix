@@ -85,6 +85,9 @@
       # flake.nix:169 at the locked rev), got QwestxHh. The rev-independent
       # FOD class (module proxy re-resolves dep content): drop only when
       # upstream bakes QwestxHh (paste-upstream → push → re-lock).
+      # RE-STALE 2026-12-03 lock wave to 8668f376 (first-hand keep-going
+      # evidence, ~/.cache/build-fix-20261203/probe-2.log:88-90): spec
+      # pcWcJixv, got xM7dLiQ5; applied with scripts/fod-hash-diff.sh.
       crmPkg = inputs.crm.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
         vendorHash = "sha256-xM7dLiQ5Pf9Iul6e5XsfgvaGHadRLqMMJlmBnc3dStw=";
       };
