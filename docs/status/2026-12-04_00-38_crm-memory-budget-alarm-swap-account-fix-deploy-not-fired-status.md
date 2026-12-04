@@ -22,10 +22,8 @@ LIVE cgroup: first-run PASS rc0, healthy 1.5 pages/s PASS rc0, 1332 pages/s ALAR
 line; toplevel eval rc 0 from a detached worktree at `111dab36c` (shared-tree attempt died rc=102, the
 documented parallel-session churn class; all eval guards green at the pinned rev).
 
-**Deploy NOT fired** — the owner runs `nix run .#deploy`; until then the alarm unit keeps failing every
-10 min (deployed binary still holds the old check). It is failing, not silenced: it re-alarms on a real
-thrash (memory.high events, budget line, rate).
+**Deploy NOT fired** — the owner runs `nix run .#deploy`; until then the alarm unit keeps failing every 10
+min (deployed binary still holds the old check); it is failing, not silenced — it re-alarms on a real thrash.
 
 **Follow-ups:** stability.md deploy row got an UPDATE 2026-12-04 (this fix rides that deploy); no new
-TODO row — deliberately, the deploy-pending row owns delivery + verification; crm-repo ALARMS.md needs
-no edit (its swap-storm entry is already rate-based).
+TODO row — deliberately, the deploy-pending row owns delivery + verification; crm ALARMS.md needs no edit.
