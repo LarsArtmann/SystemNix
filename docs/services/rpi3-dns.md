@@ -4,7 +4,7 @@
 **Scripts:** `scripts/rpi3-flash.sh` (SD card writer, app `nix run .#rpi3-flash`), `scripts/rpi3-deploy.sh` (deploy over SSH, app `nix run .#deploy-rpi3`)
 **Created:** 2026-12-04, from the five `docs/status/2026-12-04_*rpi3-dns*` reports; the 21-18 report is the latest word wherever they disagree
 
-**STATE at writing (2026-12-04 21:18):** the Pi ran the bootstrap toplevel (`rjmh5gvr…-nixos-system-rpi3-dns-sd-card-27.05.20261201.c555305`); deploy 1 was in flight, outcome unrecorded in these sources. The sops consumer guards, the `.sops.yaml` Pi rule and the re-encrypted secret files existed only in the worktree `/home/lars/.cache/rpi3/wt`, not on master.
+**STATE at writing (2026-12-04 21:18):** the Pi ran the bootstrap toplevel (`rjmh5gvr…-nixos-system-rpi3-dns-sd-card-27.05.20261201.c555305`); deploy 1 (2026-12-04 21:13) died at 21:19 rc=255 before building anything: `nixos-rebuild --build-host localhost` ssh-es to `lars@localhost`, which is not key-authorized on evo-x2; the build host flag was dropped from `scripts/rpi3-deploy.sh` so the closure builds locally. The sops consumer guards, the `.sops.yaml` Pi rule and the re-encrypted secret files existed only in the worktree `/home/lars/.cache/rpi3/wt`, not on master.
 
 ## Role
 
@@ -152,7 +152,7 @@ attribute is `rpi3-dns`; `.#pi3` does not exist. Raw equivalent:
 
 ```bash
 nixos-rebuild switch --flake <tree>#rpi3-dns \
-  --target-host root@192.168.1.151 --build-host localhost --no-write-lock-file
+  --target-host root@192.168.1.151 --no-write-lock-file
 ```
 
 ### Verify after a deploy
