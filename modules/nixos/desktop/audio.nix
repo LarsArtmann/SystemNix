@@ -45,6 +45,19 @@ _: {
 
         # Realtime scheduling for audio
         security.rtkit.enable = true;
+
+        # PipeWire's module-rt asks rtkit-daemon for RT. With autologin the
+        # user manager starts in the same ~150 ms as rtkit-daemon (both are
+        # ordered after dbus), so on some boots the request lands before the
+        # daemon owns its bus name and every audio thread stays SCHED_NORMAL
+        # with no error logged (2026-12-02 14:42 boot; the Dec 01 boot, where
+        # PipeWire started 10 s after rtkit, got RT). An rlimit on the user
+        # manager is the fallback module-rt uses when rtkit is unreachable.
+        systemd.services."user@${toString config.users.users.${config.users.primaryUser}.uid}".serviceConfig = {
+          LimitRTPRIO = 95;
+          LimitNICE = -19;
+          LimitMEMLOCK = "infinity";
+        };
       };
     };
 }
