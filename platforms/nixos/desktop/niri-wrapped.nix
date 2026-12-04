@@ -400,7 +400,11 @@ in
         };
 
         warp-mouse-to-focus.enable = true;
+        # niri-flake renders this node only when enable is true; without it
+        # the setting is dropped silently and focus never followed the mouse
+        # (that was the case until 2026-12-03).
         focus-follows-mouse = {
+          enable = true;
           max-scroll-amount = "10%";
         };
         workspace-auto-back-and-forth = true;

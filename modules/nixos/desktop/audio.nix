@@ -31,13 +31,14 @@ _: {
           # pre-crash PCI address `alsa_card.pci-0000_c5_00.1`, which became
           # `c6` in the 2026-08-31 post-crash renumber, so the rule matched
           # NOTHING since then; (2) with `device.restore-profile = false`, any
-          # future match would re-apply the priorities on every device event.
-          # smart-audio (the former focus-driven profile router) was DISABLED
-          # 2026-12-03: its switches tore down the HDMI sink on every focus
-          # change (audible dropouts while gaming on the TV). The HDMI profile
-          # is now static (hdmi-stereo-extra2, the DP-2 TV sink), kept by
-          # WirePlumber's default restore-profile on device events. Manual
-          # monitor-audio flips stay possible via `wpctl set-profile`.
+          # future match would re-apply the priorities on every device event
+          # and fight smart-audio (services.smart-audio), which is the SOLE
+          # HDMI profile router: it resolves the card by NAME at runtime and
+          # switches profiles on focus, with a settle window and cooldown
+          # since 2026-12-03 because every switch tears the sink down.
+          # Profile state restoration stays at the WirePlumber default
+          # (restore-profile on), which re-applies the last choice on device
+          # events instead of a static priority.
         };
 
         # Pulseaudio disabled (conflicts with pipewire)
