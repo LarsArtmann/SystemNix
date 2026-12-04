@@ -21,10 +21,11 @@ from the sops template `dns-failover-env` (`VRRP_AUTH_PASSWORD`, root:root
 It is deliberately NOT a second evo-x2. The asymmetry is pinned by the render
 test since 2026-10-28 (see `docs/services/dnsblockd.md`):
 
-- No gateway/DNS lie: `gatewayEnabled` stays false, the filter proxy stays off.
-  A filtered name during failover is a connection failure, not a block page.
+- No gateway/DNS lie: `gatewayEnabled` stays false, the filter proxy stays
+  off. A filtered name during failover is a connection failure, not a block
+  page.
 - No dnsblockd journal (`journal.enable = false`): no WAL on the SD card.
-- `dnsRateLimitPerSec = 0` (unlimited), so a failover never throttles every
+- `dnsRateLimitPerSec = 0` (unlimited): a failover never throttles every
   client during an evo-x2 outage.
 - Different block IP: blocked names answer with 192.168.1.151 (the Pi's own
   address) instead of evo-x2's .200, so a client can tell which resolver
@@ -56,10 +57,10 @@ still open at writing).
 - `btop`, `dig` and crush in `environment.systemPackages`. Firewall: 22/tcp,
   53/tcp, 53/udp (keepalived adds its own `openFirewall`).
 - Host key fingerprints (verify at first contact; `~/.ssh/known_hosts` on
-  evo-x2 is a regular file, not home-manager managed):
-  - ED25519 `SHA256:TBpNBHIamwSdXbU34PgCCNRtc4NJEjUTXBBXFBTjm7M`
-  - RSA `SHA256:lNVYhg8tBraI0QmYEun3rfPW4x7GCzM20jFmG8be1cs`
-  - MLDSA `SHA256:bWmk/Zuj94ZS6skkbW27md9dkdZLMauQK6J5HbVWbN4`
+  evo-x2 is a regular file, not home-manager managed): ED25519
+  `SHA256:TBpNBHIamwSdXbU34PgCCNRtc4NJEjUTXBBXFBTjm7M`, RSA
+  `SHA256:lNVYhg8tBraI0QmYEun3rfPW4x7GCzM20jFmG8be1cs`, MLDSA
+  `SHA256:bWmk/Zuj94ZS6skkbW27md9dkdZLMauQK6J5HbVWbN4`.
 - Time: systemd-timesyncd against 162.159.200.1, 162.159.200.123 and
   216.239.35.0; it synchronized within the first boot.
 

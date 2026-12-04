@@ -1030,11 +1030,11 @@
         "nixpkgs-dprint": "nixpkgs-dprint"
       },
       "locked": {
-        "lastModified": 1796332725,
-        "narHash": "sha256-GnyoV6T0vvFFEg3isRuFMYi/3RRO0zXOprkSBKsWuoM=",
+        "lastModified": 1796418386,
+        "narHash": "sha256-Vgh62IlBlV/cibpOWqmiJmW3erH455SHOyiNq2NvWdg=",
         "ref": "refs/heads/master",
-        "rev": "8668f376fe774084d4d84da99c1dab94a5942e02",
-        "revCount": 1734,
+        "rev": "9b0666b21932ca3fd43a9064f443b8c7e174359e",
+        "revCount": 1764,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crm"
       },
@@ -1135,11 +1135,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796339543,
-        "narHash": "sha256-E2OInIMRPhVydLPD8M+F3bpnzSyu91C8FIE5Jn0FM50=",
+        "lastModified": 1796411795,
+        "narHash": "sha256-orFA7NYJjvYVetCH76/lf4DXj/3N/imhNzK2HBz0oWg=",
         "ref": "refs/heads/master",
-        "rev": "84b4b6da55213e99e093327e6574fa7cf5dfd380",
-        "revCount": 11595,
+        "rev": "ad887fe6573fa66edb4c94def60d3d3756ecf274",
+        "revCount": 11607,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/CV"
       },
@@ -4452,11 +4452,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796336069,
-        "narHash": "sha256-Mvq36LCzWWaFV1cG/aCbMVNT+JDpaVbithSxsUWMv+0=",
+        "lastModified": 1796411466,
+        "narHash": "sha256-06SpQkZi5f9L8E3L97lB55olKomJ77oAnK2wW1nTvDs=",
         "owner": "LarsArtmann",
         "repo": "go-cqrs-lite",
-        "rev": "901f4f6040150b5c05e1155c64331d6bbe330db2",
+        "rev": "20ca839fa69e4aac40c80ecc4eb49409f317d96f",
         "type": "github"
       },
       "original": {
@@ -9149,11 +9149,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796319366,
-        "narHash": "sha256-8mSv7NVdA5XA+28InZDO+zI+butfSDYyB1E+MQ+gT1I=",
+        "lastModified": 1796411641,
+        "narHash": "sha256-iS91LeinjE462DtiQWhxjiFvl2bitcf7Xa01iQBjAOI=",
         "ref": "refs/heads/master",
-        "rev": "2f98d566f0fcb975c1ce037b3d785993e3062183",
-        "revCount": 515,
+        "rev": "4741720a14033edf177cc620f7984f7ab524c9f6",
+        "revCount": 536,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/media-atlas"
       },
@@ -9295,11 +9295,11 @@
         "templ-components": "templ-components_8"
       },
       "locked": {
-        "lastModified": 1796335080,
-        "narHash": "sha256-7Gnnm23022pDnJlZkIvFWv4QRPP/894T169oTZgiW9k=",
+        "lastModified": 1796413796,
+        "narHash": "sha256-Rq3cyLFgm9WEWd4/13Y7hOwZC0m+gUoCtOJPd8yPLFk=",
         "ref": "refs/heads/master",
-        "rev": "d934902e029d927a263b79fe76cd0bc69ac9880c",
-        "revCount": 1252,
+        "rev": "31df3b276cef0731e77740babb86ff125687c60e",
+        "revCount": 1272,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/mr-sync"
       },
@@ -11108,11 +11108,11 @@
         "samber-do-auditlog": "samber-do-auditlog_13"
       },
       "locked": {
-        "lastModified": 1796230765,
-        "narHash": "sha256-uzfH4a+GyAVDGq10vx4PTQ1R+xIckpOC7y3J6HKORRI=",
+        "lastModified": 1796374016,
+        "narHash": "sha256-Fn/bReHPHsgaSDxr2Ny6N43f2jesCDlRdvqKpOZTYXI=",
         "ref": "refs/heads/master",
-        "rev": "319450c89f3223a16e8c9b08856380225e1f1bcb",
-        "revCount": 4384,
+        "rev": "8e1960621fbd684457d18ae3aeca7bdface91471",
+        "revCount": 4385,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/projects-management-automation"
       },
@@ -12334,11 +12334,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796330567,
-        "narHash": "sha256-CFY/qxQ6x3B+3C0J3hIJiD44SBTbncs0lBBnx+DkS8E=",
+        "lastModified": 1796367314,
+        "narHash": "sha256-/0TKCB9O1yyC6YJ4mCFHPBQkQu4mN9XxQjZCqdegLWU=",
         "ref": "refs/heads/main",
-        "rev": "ec5e6b04913b7d2c1f29cf6639c270ea59b5b688",
-        "revCount": 432,
+        "rev": "a57ac345eda576326ab27be91ebb931cc59b279c",
+        "revCount": 435,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/tracking-papers"
       },
