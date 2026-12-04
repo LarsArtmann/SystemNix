@@ -3876,8 +3876,8 @@
       "original": {
         "owner": "LarsArtmann",
         "repo": "go-cqrs-lite",
-        "type": "github",
-        "rev": "6f8dd604c48c9d75bcf3ccfbd8e2d66715d47914"
+        "rev": "6f8dd604c48c9d75bcf3ccfbd8e2d66715d47914",
+        "type": "github"
       }
     },
     "go-cqrs-lite-benchkit": {
@@ -11872,11 +11872,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796316459,
-        "narHash": "sha256-PMbI6wwIL/PeQUfGds+aXtegwVQx+3iypcOfwzZzndo=",
+        "lastModified": 1796373044,
+        "narHash": "sha256-fBjA/91gjbTer3AT8Z6iqshSGu3Qy44rJAmQ0wMfQ8k=",
         "ref": "refs/heads/master",
-        "rev": "40cdc820bff07c501404fe76eb1d7018692644eb",
-        "revCount": 142,
+        "rev": "fc876efe8f6f18baf7b40dffa668e5545ea58342",
+        "revCount": 148,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/summit-planner"
       },
