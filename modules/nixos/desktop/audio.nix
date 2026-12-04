@@ -55,9 +55,7 @@ _: {
         # PipeWire started 10 s after rtkit, got RT). Two guards: order the
         # user manager after rtkit, and give it the rlimit that is the
         # fallback module-rt uses when rtkit is unreachable.
-        systemd.services."user@${
-          toString config.users.users.${config.users.primaryUser}.uid
-        }" = {
+        systemd.services."user@${toString config.users.users.${config.users.primaryUser}.uid}" = {
           after = [ "rtkit-daemon.service" ];
           wants = [ "rtkit-daemon.service" ];
           serviceConfig = {
