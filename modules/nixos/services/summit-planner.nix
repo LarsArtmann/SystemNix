@@ -23,6 +23,17 @@
 #     reset at the cutover and the passkey re-registered at the new origin
 #     (lost passkey = stop unit, delete identity.db, re-register —
 #     planner DB never touched).
+#   - POCKET ID SSO (owner directive 2026-12-04 "make it work with
+#     OAuth"): in-app OIDC beside the passkeys — the login page offers
+#     "Sign in with PocketID"; the first successful login provisions the
+#     single user (MaxUsers 1) and is promoted super_admin by the gate.
+#     The client registers through services.integration.<name>.oidc; its
+#     secret reaches the unit via LoadCredential (the pocket-id
+#     client-secrets dir is 0750 pocket-id, unreadable for User=lars) and
+#     the launcher hands the app the CREDENTIAL path — the value never
+#     rides argv or an env file. No secret = passkeys only, logged.
+#     Startup is OIDC-gated (mkOidcGate): the app does discovery once at
+#     boot and refuses to start behind a dead auth.home.lan.
 #   - STATE ADOPTED IN PLACE (crm doctrine): the unit runs as the primary
 #     user against the app's own default data dir
 #     ~/.config/summit-planner/ — the pre-deploy dev database is adopted
@@ -47,9 +58,44 @@
         serviceOneshotDefaults
         onFailure
         ioTier
+        mkOidcGate
         ports
         ;
       cfg = config.services.summit-planner;
+      domain = config.networking.domain;
+      oidcGate = mkOidcGate {
+        inherit pkgs domain;
+        serviceName = subdomain;
+      };
+      oidcIssuer = "https://auth.${domain}";
+      # Secret hand-off: ExecStart runs as the primary user, the pocket-id
+      # secret only as root — systemd copies it into the unit's credentials
+      # directory (LoadCredential), and this launcher forwards the PATH.
+      # A missing secret (client not provisioned yet) degrades to the
+      # passkey-only posture instead of crash-looping.
+      launch = pkgs.writeShellScript "summit-planner-launch" ''
+        set -euo pipefail
+        args=(
+          -addr 127.0.0.1:${toString cfg.port}
+          -db ${stateDir}/summit-planner.db
+          -identity-db ${stateDir}/identity.db
+          -rpid ${publicHost}
+          -origin ${publicOrigin}
+          -secure true
+        )
+        secret="''${CREDENTIALS_DIRECTORY:-/dev/null}/pocket-id-secret"
+        if [ -s "$secret" ]; then
+          args+=(
+            -oidc-issuer ${oidcIssuer}
+            -oidc-client-id ${subdomain}
+            -oidc-client-secret-file "$secret"
+          )
+          echo "summit-planner: Pocket ID sign-in enabled (${oidcIssuer})"
+        else
+          echo "summit-planner: Pocket ID client secret absent — passkeys only until the client is provisioned" >&2
+        fi
+        exec ${pkg}/bin/summit-planner "''${args[@]}"
+      '';
       user = config.users.primaryUser;
       group = "users";
       subdomain = "summit-planner";
@@ -81,7 +127,7 @@
           services.catalog.summit-planner = {
             subdomain = subdomain;
             inherit (cfg) port;
-            description = "summit-planner — conference-attendance & budget planner (passkey-gated, its own WebAuthn identity — NOT Pocket ID SSO)";
+            description = "summit-planner — conference-attendance & budget planner (Pocket ID SSO + passkeys)";
             healthPath = "/healthz";
           };
         }
@@ -97,6 +143,17 @@
           # forward-auth shell would double-auth. The unit binds loopback
           # only; Caddy is the LAN door (wildcard cert, proxyTo).
           vHost.layer = "plain";
+          # Native OIDC (Layer 1): the app runs the authorization-code +
+          # PKCE flow against Pocket ID itself. Callback must match the
+          # app's derived redirect byte-for-byte (<origin>/auth/oauth/
+          # PocketID/callback).
+          oidc = {
+            name = "Summit Planner";
+            clientId = subdomain;
+            launchURL = publicOrigin;
+            callbackURLs = [ "${publicOrigin}/auth/oauth/PocketID/callback" ];
+            pkceEnabled = true;
+          };
           monitored = true;
           checks = [
             {
@@ -117,7 +174,7 @@
           homepage = {
             name = "Summit Planner";
             group = "Productivity";
-            description = "Conference attendance & budget (passkey-gated)";
+            description = "Conference attendance & budget (Pocket ID or passkey)";
             icon = "google-calendar.png";
           };
           backup = {
@@ -129,7 +186,8 @@
 
         systemd.services.summit-planner = {
           description = "summit-planner — local conference planner web app";
-          after = [ "network.target" ];
+          after = oidcGate.after;
+          wants = oidcGate.wants;
           wantedBy = [ "multi-user.target" ];
           inherit onFailure;
           startLimitBurst = 5;
@@ -154,12 +212,22 @@
               # (observed live 2026-11-22, chmodded once by hand) — force the
               # private mode at every (re)creation instead.
               UMask = "0077";
+              # OIDC discovery at startup goes to auth.<domain> over TLS
+              # signed by the internal CA: point Go at the system pool.
+              SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
+              # The OIDC gate's own budget is 300 s (mkOidcGate).
+              TimeoutStartSec = "6min";
+              # Read by systemd (root) from Pocket ID's 0750 secrets dir.
+              LoadCredential = [
+                "pocket-id-secret:${config.services.pocket-id.dataDir}/client-secrets/${subdomain}"
+              ];
               # WebAuthn posture = the public vHost (RPID must equal the
               # browser's host; -secure for the TLS-terminated cookies).
               # The upstream guard allowlist derives from these same
-              # flags, so this one line is both the identity posture and
-              # the boundary posture.
-              ExecStart = "${pkg}/bin/summit-planner -addr 127.0.0.1:${toString cfg.port} -db ${stateDir}/summit-planner.db -identity-db ${stateDir}/identity.db -rpid ${publicHost} -origin ${publicOrigin} -secure true";
+              # flags, so the launcher's flag block is both the identity
+              # posture and the boundary posture. It appends the OIDC
+              # flags when the Pocket ID credential is present.
+              ExecStart = launch;
             }
           ];
         };

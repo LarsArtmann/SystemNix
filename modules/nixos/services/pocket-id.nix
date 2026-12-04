@@ -681,6 +681,8 @@ _: {
               geometrikks = [ "geometrikks@geometrikks-oidc-env:/var/lib/geometrikks-oidc/oidc.env" ];
               paperless = [ "paperless-web@paperless-oidc-setup:/var/lib/paperless-oidc/pocket-id.env" ];
               dnsblockd = [ "dnsblockd@dnsblockd-oidc-secret:/var/lib/dnsblockd-oidc/client-secret.env" ];
+              # LoadCredential reads the secret file at unit start: a plain restart reloads it.
+              summit-planner = [ "summit-planner.service" ];
             };
             description = ''
               Client ID -> consumer units to restart after rotating that
