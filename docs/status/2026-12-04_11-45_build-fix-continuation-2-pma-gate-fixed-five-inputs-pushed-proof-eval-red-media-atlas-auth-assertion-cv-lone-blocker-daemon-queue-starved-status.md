@@ -171,4 +171,4 @@ Applied right after this file was written (library-only where the queue cap of t
 - `docs/todo/pipeline.md`, UPDATE on "Prove and deploy once the four unbuildable upstream tips build (CV, mr-sync, crm, media-atlas)".
 - Deliberately not queued: f.22 and f.23 (storm attribution and admission belong to the stability library and need an owner decision), f.32 (other sessions' units).
 
-TODO gate result: pending at authoring; the line below is updated once the gate ran.
+TODO gate result: `bash scripts/check-todo-system.sh` rc=0 at 11:49:14, `OK: TODO queue/library structure clean` (`gate-1145.log`); the WARN lines are the standing ones (124 unharvested §f-bearing reports, none of them this file). Applied by `harvest-1145.sh` in one batch: `TODO_LIST.md` 1 line changed, `docs/todo/pipeline.md` 8 lines added and 2 changed. No hand commit; the daemon sweeps the three files.

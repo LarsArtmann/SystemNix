@@ -52,16 +52,20 @@ _: {
         # ordered after dbus), so on some boots the request lands before the
         # daemon owns its bus name and every audio thread stays SCHED_NORMAL
         # with no error logged (2026-12-02 14:42 boot; the Dec 01 boot, where
-        # PipeWire started 10 s after rtkit, got RT). An rlimit on the user
-        # manager is the fallback module-rt uses when rtkit is unreachable.
+        # PipeWire started 10 s after rtkit, got RT). Two guards: order the
+        # user manager after rtkit, and give it the rlimit that is the
+        # fallback module-rt uses when rtkit is unreachable.
         systemd.services."user@${
           toString config.users.users.${config.users.primaryUser}.uid
-        }".serviceConfig =
-          {
+        }" = {
+          after = [ "rtkit-daemon.service" ];
+          wants = [ "rtkit-daemon.service" ];
+          serviceConfig = {
             LimitRTPRIO = 95;
             LimitNICE = -19;
             LimitMEMLOCK = "infinity";
           };
+        };
       };
     };
 }
