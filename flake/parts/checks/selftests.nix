@@ -2584,6 +2584,16 @@
             mkdir -p "$HELIUM_PROFILE_DIR"
             fail() { echo "FAIL: helium-open-selftest: $*" >&2; exit 1; }
             run() { local rc=0; "$@" >"$fx/out" 2>&1 || rc=$?; echo "$rc"; }
+            expect() {
+              local want="$1" message="$2" got
+              shift 2
+              got=$(run "$@")
+              if [ "$got" != "$want" ]; then
+                echo "exit $got, wanted $want. Output and fake log:" >&2
+                cat "$fx/out" "$FAKE_LOG" >&2
+                fail "$message"
+              fi
+            }
             bash -c 'exec -a "helium --ozone-platform-hint=auto" perl -e "sleep 600"' &
             owner=$!
             export FAKE_OWNER_PID=$owner
@@ -2593,32 +2603,32 @@
             ln -sf "$(uname -n)-$owner" "$lock"
 
             : >"$FAKE_LOG"
-            [ "$(run "${heliumOpen { }}/bin/helium-open" "$fx/report.html")" -eq 0 ] || fail "a 6 s acknowledgement must succeed"
+            expect 0 "a 6 s acknowledgement must succeed" "${heliumOpen { }}/bin/helium-open" "$fx/report.html"
             [ "$(grep -c '^delegate ' "$FAKE_LOG")" -eq 1 ] || fail "a healthy delegation must launch exactly once"
             grep -q systemctl "$FAKE_LOG" && fail "a healthy delegation must not touch helium.service" || true
             grep -q "launcher output line" "$fx/out" && fail "launcher output must not reach the caller on success" || true
 
             : >"$FAKE_LOG"
-            [ "$(run "${heliumOpen { delegateCeilingSeconds = 5; }}/bin/helium-open" "$fx/report.html")" -eq 0 ] || fail "the 5 s ceiling run must still converge"
+            expect 0 "the 5 s ceiling run must still converge" "${heliumOpen { delegateCeilingSeconds = 5; }}/bin/helium-open" "$fx/report.html"
             grep -q -- '--user restart helium.service' "$FAKE_LOG" || fail "the 5 s ceiling must take the restart path on a 6 s acknowledgement"
 
             export FAKE_DELAY=0
             rm -f "$lock" "$FAKE_REPLACED"
             : >"$FAKE_LOG"
-            [ "$(run "${heliumOpen { }}/bin/helium-open" "$fx/report.html")" -eq 0 ] || fail "no owner: service start then delegation must succeed"
+            expect 0 "no owner: service start then delegation must succeed" "${heliumOpen { }}/bin/helium-open" "$fx/report.html"
             grep -q -- '--user start helium.service' "$FAKE_LOG" || fail "no owner must start helium.service"
             [ -L "$lock" ] || fail "the service start must produce a singleton owner"
 
             rm -f "$lock"
             : >"$FAKE_LOG"
-            [ "$(run "${heliumOpen { startWaitSeconds = 1; systemd = fakeSystemd false; }}/bin/helium-open" "$fx/report.html")" -eq 1 ] || fail "no owner and no start must give up with exit 1"
+            expect 1 "no owner and no start must give up with exit 1" "${heliumOpen { startWaitSeconds = 1; systemd = fakeSystemd false; }}/bin/helium-open" "$fx/report.html"
             grep -q '^delegate ' "$FAKE_LOG" && fail "no owner must never launch a browser from the caller's scope" || true
             grep -q "started no browser within 1s" "$fx/out" || fail "the give-up must say what it waited for"
 
             ln -sf "$(uname -n)-$owner" "$lock"
             export FAKE_DELAY=30
             : >"$FAKE_LOG"
-            [ "$(run "${heliumOpen { delegateCeilingSeconds = 2; }}/bin/helium-open" "$fx/report.html")" -eq 0 ] || fail "a wedged owner must be replaced and the url delivered"
+            expect 0 "a wedged owner must be replaced and the url delivered" "${heliumOpen { delegateCeilingSeconds = 2; }}/bin/helium-open" "$fx/report.html"
             grep -q -- '--user restart helium.service' "$FAKE_LOG" || fail "a wedged owner must restart helium.service"
             [ "$(grep -c '^delegate ' "$FAKE_LOG")" -eq 2 ] || fail "the replacement must delegate exactly once more"
             grep -q "did not acknowledge within 2s" "$fx/out" || fail "the replacement must be reported"
@@ -2626,7 +2636,7 @@
             rm -f "$FAKE_REPLACED"
             export FAKE_STAY_WEDGED=1
             : >"$FAKE_LOG"
-            [ "$(run "${heliumOpen { delegateCeilingSeconds = 2; replaceWaitSeconds = 1; }}/bin/helium-open" "$fx/report.html")" -eq 1 ] || fail "still unreachable must give up with exit 1"
+            expect 1 "still unreachable must give up with exit 1" "${heliumOpen { delegateCeilingSeconds = 2; replaceWaitSeconds = 1; }}/bin/helium-open" "$fx/report.html"
             grep -q "unreachable even after helium.service restart" "$fx/out" || fail "the final give-up must name the journal command"
 
             echo "helium-open selftest OK"
