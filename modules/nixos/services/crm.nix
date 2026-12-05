@@ -94,9 +94,12 @@
       # RE-STALE 2026-12-04 lock wave to 9b0666b2 (first-hand keep-going,
       # ~/.cache/build-fix-20261203/proof-4.log:271-273): spec g3YmwYiu, got
       # sE2pBty/; applied with scripts/fod-hash-diff.sh.
-      crmPkg = inputs.crm.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
-        vendorHash = "sha256-sE2pBty/4468jMDUsawDkyjCjrtmTpQ1oq59Xe6eJPo=";
-      };
+      # DROPPED 2026-12-05 at fbc165c+ (first-hand FOD evidence through this
+      # consumption path, ~/.cache/deploy-unfree-fix/fod-build.log:261-263):
+      # spec sE2pBty/, got xek6ggzA == the hash upstream bakes since c9e60ab,
+      # so the shim would only duplicate it. Re-add ONLY via first-hand FOD
+      # evidence.
+      crmPkg = inputs.crm.packages.${pkgs.stdenv.hostPlatform.system}.default;
       twentyEnabled = config.services.twenty.enable or false;
       # crm-alarm-memory-budget body: the ledger must fit the unit's
       # cgroup budget, because the journal's page cache is charged to
