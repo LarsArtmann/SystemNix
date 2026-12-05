@@ -376,24 +376,42 @@
                 ];
                 alert = "PMA health endpoint reports not-ready — the auto-commit daemon or discovery daemon is failing. The process may be alive but non-functional. Check: journalctl -u projects-management-automation -n 50";
               }
-              # Commit-backlog age: the ONLY check that catches a silently
+              # Commit-backlog age: the check meant to catch a silently
               # degraded committer (process healthy, commits not landing).
               # The 2026-08-22..09-02 blackout ran 11 days with healthz
               # green because nothing watched change AGE. /backlog serves
               # {"max_age_seconds": N}; alert when the oldest uncommitted
-              # change exceeds 24h. NOTE: requires pma >= the version with
-              # the /backlog endpoint — on older binaries this check fails
-              # on [STATUS] != 200, which is itself the deploy reminder.
+              # change exceeds 24h.
+              #
+              # What a failure actually is (gatus 5.38.0, live-verified
+              # 2026-12-05): a client timeout fails ONLY [STATUS] (0) == 200,
+              # because the [BODY] condition passes on an empty body. And on
+              # this host max_age_seconds is always 0: pma computes the
+              # snapshot with `git status` on its configured watch path
+              # (/home/lars/projects, not a repository), so until pma
+              # computes it per repo this check can fail on transport or on
+              # a 404 (binary predates /backlog) only. The 2026-12-04
+              # 20:38..21:43 and 22:03..22:23 alerts were that: the daemon
+              # was stalled (PMA Daemon Health red over the same windows)
+              # and the old text claimed a 24h backlog. Upstream fix row:
+              # docs/todo/upstream.md.
+              #
+              # client.timeout: gatus defaults to 10 s, and every poll pays
+              # a cold snapshot (the daemon caches 5 min, this interval is
+              # 5 min), which forks git. Pin 60 s so a storm-slowed answer
+              # still completes; a daemon that cannot answer at all is the
+              # PMA Daemon Health page.
               {
                 name = "PMA Commit Backlog";
                 group = "Monitoring";
                 url = "http://127.0.0.1:${toString ports.pma-health}/backlog";
                 interval = "5m";
+                client.timeout = "60s";
                 conditions = [
                   "[STATUS] == 200"
                   "[BODY].max_age_seconds < 86400"
                 ];
-                alert = "PMA commit backlog exceeds 24h — uncommitted changes are piling up while the daemon looks healthy. Check: pma service backlog (CLI), journalctl -u projects-management-automation | grep -E 'fallback|failed'. If the endpoint 404s, the running binary predates /backlog: redeploy pma.";
+                alert = "PMA commit-backlog guard failed, NOT proof of a 24h backlog: /backlog unanswered (stalled daemon, PMA Daemon Health fires too; 404 = old binary) or the oldest uncommitted change hit 24h. Runbook: docs/services/projects-management-automation.md. Check: pma service backlog, journalctl -u projects-management-automation -n 50";
               }
             ];
           };
