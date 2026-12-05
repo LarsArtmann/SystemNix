@@ -111,7 +111,9 @@
     aged_deletion = machine.succeed("date -d '5 hours ago' +%Y-%m-%dT%H:%M:%S").strip()
     fresh_deletion = machine.succeed("date +%Y-%m-%dT%H:%M:%S").strip()
     machine.succeed("install -d -m 700 /tmp/.Trash-1234/files /tmp/.Trash-1234/info")
-    machine.succeed("echo aged > /tmp/.Trash-1234/files/aged.2")
+    # the payload is a tree with a READ-ONLY subdirectory: the Go module cache
+    # layout that blocked an owner-side purge of the live hoard (2026-12-05)
+    machine.succeed("mkdir -p /tmp/.Trash-1234/files/aged.2/ro && echo x > /tmp/.Trash-1234/files/aged.2/ro/f && chmod -R a-w /tmp/.Trash-1234/files/aged.2/ro")
     machine.succeed(f"printf '[Trash Info]\\nPath=aged\\nDeletionDate={aged_deletion}\\n' > /tmp/.Trash-1234/info/aged.2.trashinfo")
     # deleted just now, but its payload carries a 5h-old mtime
     machine.succeed("echo fresh > /tmp/.Trash-1234/files/fresh.1 && touch -m -d '5 hours ago' /tmp/.Trash-1234/files/fresh.1")
