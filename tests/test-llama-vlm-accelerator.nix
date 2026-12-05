@@ -25,7 +25,7 @@ let
 
   # Co-import: the module declares services.gatus-coverage-audit.allowPorts.
   gatusCoverageModule =
-    (import ../modules/nixos/services/gatus-coverage-audit.nix { }).flake.nixosModules.gatus-coverage-audit;
+    (import ../modules/nixos/services/gatus-coverage-audit.nix { inherit inputs; }).flake.nixosModules.gatus-coverage-audit;
 
   primaryUserStub = {
     options.users.primaryUser = lib.mkOption { type = lib.types.str; };
