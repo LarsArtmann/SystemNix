@@ -67,11 +67,43 @@ let
       fi
     done
 
+    # trash-cli parks the trash for /tmp entries ON the tmpfs (/tmp/.Trash-<uid>:
+    # its same-filesystem rule), so trashing a /tmp entry frees nothing and the
+    # dotfile skip above never reaches the dir. Left alone it grows for the
+    # whole boot: 35 GiB at the 2026-09-17 90%-full alert, 9.0 GiB of the 38 GiB
+    # that fired the 2026-12-04 one, and 88% of a freshly swept /tmp the
+    # morning after. A reboot discards it identically, so it gets the same
+    # grace as every other /tmp entry, judged by trash-cli's own DeletionDate
+    # (the moved file keeps its old mtime). Only files/<name> and
+    # info/<name>.trashinfo of a datable entry go: the trash dir, an entry
+    # that cannot be dated, and a late one stay.
+    purged=0
+    now_epoch=$(date +%s)
+    trash_cutoff=$((now_epoch - THRESHOLD_MIN * 60))
+    for trashinfo in /tmp/.Trash-*/info/*.trashinfo; do
+      [ -f "$trashinfo" ] && [ ! -L "$trashinfo" ] || continue
+      trash_root=''${trashinfo%/info/*}
+      # never resolve a user-planted link: both parents must be real dirs
+      [ -L "$trash_root" ] && continue
+      [ -L "$trash_root/files" ] && continue
+      deleted_at=$(sed -n 's/^DeletionDate=//p' -- "$trashinfo" 2>/dev/null || true)
+      deleted_epoch=$(date -d "$deleted_at" +%s 2>/dev/null) || deleted_epoch=0
+      [ "$deleted_epoch" -gt 0 ] 2>/dev/null || continue
+      [ "$deleted_epoch" -lt "$trash_cutoff" ] || continue
+      trashed=''${trashinfo##*/}
+      trashed=''${trashed%.trashinfo}
+      if rm -rf --one-file-system -- "$trash_root/files/$trashed" "$trashinfo" 2>/dev/null; then
+        purged=$((purged + 1))
+      else
+        echo "tmp-cleanup WARN: could not purge trash entry $trashinfo (permission/IO, foreign-owned residue class)" >&2
+      fi
+    done
+
     after_kb=$(du -skx /tmp 2>/dev/null | cut -f1 || true)
     after_kb=''${after_kb:-0}
     freed_kb=$((before_kb - after_kb))
     freed_human=$(numfmt --to=iec --suffix=B "$((freed_kb * 1024))" 2>/dev/null || echo "''${freed_kb}KB")
-    echo "tmp-cleanup: removed $removed stale entries, freed $freed_human from /tmp"
+    echo "tmp-cleanup: removed $removed stale entries, purged $purged aged trash entries, freed $freed_human from /tmp"
   '';
 in
 {
@@ -201,7 +233,7 @@ in
       };
 
       tmp-cleanup = {
-        description = "Remove stale entries in /tmp older than 4 hours";
+        description = "Remove stale entries in /tmp older than 4 hours + aged tmpfs trash";
         timerConfig = {
           OnBootSec = "5min";
           OnUnitActiveSec = "4h";
@@ -1095,7 +1127,7 @@ in
       };
 
       tmp-cleanup = {
-        description = "Remove stale top-level entries in /tmp untouched for >4h";
+        description = "Remove stale top-level entries in /tmp untouched for >4h + the on-tmpfs trash";
         inherit onFailure;
         serviceConfig = lib.mkMerge [
           (harden {

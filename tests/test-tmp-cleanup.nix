@@ -19,6 +19,12 @@
 #      private /tmp fail (the forgejo "open /tmp/forgejo-clone-credentials-N:
 #      no such file or directory" signature). This is the live repro the
 #      incident report could only infer from correlation.
+#   3. Tmpfs trash (the 2026-12-04 "/tmp TmpFS Usage" alert, second occurrence
+#      of the 2026-09-17 class): trash-cli parks /tmp trash ON the tmpfs and
+#      the dotfile skip preserved it forever. An entry deleted more than the
+#      grace period ago must be purged (files/ + info/ pair) even when the
+#      trash dir is FOREIGN-owned; a late one and an undatable one must
+#      survive. Age is trash-cli's DeletionDate, never the payload's mtime.
 { pkgs }:
 {
   name = "tmp-cleanup";
@@ -35,6 +41,15 @@
       # The module resolves config.users.users.<primaryUser>.uid at eval
       # time — root exists in every VM; the default "lars" does not.
       users.primaryUser = "root";
+
+      # Foreign owner for the tmpfs-trash fixture: the real trash dir is the
+      # primary user's 0700 dir, so the purge must ride the unit's
+      # CAP_DAC_OVERRIDE, which a root-owned fixture would never exercise.
+      users.users.trashowner = {
+        isSystemUser = true;
+        group = "trashowner";
+      };
+      users.groups.trashowner = { };
 
       # scheduled-tasks references the host-overlay package
       # pkgs.nur.repos.charmbracelet.crush (crush-update-providers unit);
@@ -86,6 +101,37 @@
     machine.succeed("test -e /tmp/.dotfile-aged")     # dotfiles are protected
     # THE regression assertion: maximally stale, still alive.
     machine.succeed(f"test -e {priv_fixture}")
+
+    # ---- Scenario 1b: the real unit purges AGED tmpfs trash and nothing else ----
+    # (Scenario 1 ran with no trash dir at all: the arm is a no-op there.)
+    # trash-cli's same-fs rule parks /tmp trash ON the tmpfs; the dotfile skip
+    # preserved it forever (35 GiB hoard at the 2026-09-17 alert, 9.0 GiB of
+    # the 38 GiB at the 2026-12-04 one). Age is trash-cli's DeletionDate,
+    # never the payload mtime (a trashed file keeps its old one).
+    aged_deletion = machine.succeed("date -d '5 hours ago' +%Y-%m-%dT%H:%M:%S").strip()
+    fresh_deletion = machine.succeed("date +%Y-%m-%dT%H:%M:%S").strip()
+    machine.succeed("install -d -m 700 /tmp/.Trash-1234/files /tmp/.Trash-1234/info")
+    machine.succeed("echo aged > /tmp/.Trash-1234/files/aged.2")
+    machine.succeed(f"printf '[Trash Info]\\nPath=aged\\nDeletionDate={aged_deletion}\\n' > /tmp/.Trash-1234/info/aged.2.trashinfo")
+    # deleted just now, but its payload carries a 5h-old mtime
+    machine.succeed("echo fresh > /tmp/.Trash-1234/files/fresh.1 && touch -m -d '5 hours ago' /tmp/.Trash-1234/files/fresh.1")
+    machine.succeed(f"printf '[Trash Info]\\nPath=fresh\\nDeletionDate={fresh_deletion}\\n' > /tmp/.Trash-1234/info/fresh.1.trashinfo")
+    # no DeletionDate at all: cannot be judged, must stay
+    machine.succeed("echo undated > /tmp/.Trash-1234/files/undated.3 && touch -m -d '5 hours ago' /tmp/.Trash-1234/files/undated.3")
+    machine.succeed("printf '[Trash Info]\\nPath=undated\\n' > /tmp/.Trash-1234/info/undated.3.trashinfo")
+    # the whole trash dir belongs to another user, 0700 like trash-cli leaves it
+    machine.succeed("chown -R trashowner:trashowner /tmp/.Trash-1234")
+
+    machine.succeed("systemctl start tmp-cleanup.service")
+
+    machine.fail("test -e /tmp/.Trash-1234/files/aged.2")          # aged: payload gone
+    machine.fail("test -e /tmp/.Trash-1234/info/aged.2.trashinfo") # ...with its record
+    machine.succeed("test -e /tmp/.Trash-1234/files/fresh.1")      # a late deletion survives
+    machine.succeed("test -e /tmp/.Trash-1234/info/fresh.1.trashinfo")
+    machine.succeed("test -e /tmp/.Trash-1234/files/undated.3")    # so does an undatable one
+    machine.succeed("test -e /tmp/.Trash-1234/info/undated.3.trashinfo")
+    machine.succeed("test -d /tmp/.Trash-1234")                    # the trash dir itself stays
+    machine.succeed("journalctl -u tmp-cleanup.service | grep -- 'purged 1 aged trash entries'")
 
     # ---- Scenario 2: mechanism — deleting a PrivateTmp backing dir kills /tmp in the namespace ----
     pid = machine.succeed("systemctl show -p MainPID --value private-tmp-probe.service").strip()
