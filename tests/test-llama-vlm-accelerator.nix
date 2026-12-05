@@ -18,6 +18,7 @@
 }:
 let
   lib = inputs.nixpkgs.lib;
+  ports = (import ../lib/ports.nix).ports;
 
   llamaVlmModule =
     (import ../modules/nixos/services/llama-vlm.nix { }).flake.nixosModules.llama-vlm;
@@ -50,8 +51,8 @@ let
           services.llama-vlm = {
             enable = true;
             servers.dummy = {
-              port = 18137;
-              backendPort = 18138;
+              port = ports.llama-vlm-e4b;
+              backendPort = ports.llama-vlm-e4b-backend;
               modelPath = "/tmp/model.gguf";
               mmprojPath = "/tmp/mmproj.gguf";
               extraArgs = [
