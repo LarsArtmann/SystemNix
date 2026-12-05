@@ -2551,6 +2551,88 @@
             ''
           );
 
+        # helium-open fixture selftest (2026-12-05): the delegating client
+        # runs against a fake browser, a fake systemctl and a fake
+        # SingletonLock owner. Pins the fix for the false-wedge restarts
+        # (a slow but healthy acknowledgement must not restart the
+        # browser), shows the pre-fix ceiling taking the restart path, and
+        # covers the start, give-up and unreachable paths.
+        helium-open-selftest =
+          let
+            fakeHelium = pkgs.writeShellScriptBin "helium" ''
+              echo "delegate $*" >>"$FAKE_LOG"
+              if [ -e "$FAKE_REPLACED" ] && [ -z "''${FAKE_STAY_WEDGED:-}" ]; then
+                exit 0
+              fi
+              echo "launcher output line" >&2
+              exec sleep "$FAKE_DELAY"
+            '';
+            fakeSystemd = createOwner: pkgs.writeShellScriptBin "systemctl" ''
+              echo "systemctl $*" >>"$FAKE_LOG"
+              if [ "$2" = restart ]; then
+                : >"$FAKE_REPLACED"
+              elif [ "$2" = start ] && [ "${if createOwner then "1" else "0"}" = 1 ]; then
+                ln -s "$(uname -n)-$FAKE_OWNER_PID" "$HELIUM_PROFILE_DIR/SingletonLock"
+              fi
+            '';
+            heliumOpen = args: pkgs.callPackage (root + "/pkgs/helium-open.nix") (args // { systemd = fakeSystemd true; });
+          in
+          pkgs.runCommand "helium-open-selftest" { nativeBuildInputs = [ pkgs.bash ]; } ''
+            export PATH="${fakeHelium}/bin:$PATH"
+            fx=$(mktemp -d)
+            export FAKE_LOG="$fx/log" FAKE_REPLACED="$fx/replaced" HELIUM_PROFILE_DIR="$fx/profile"
+            mkdir -p "$HELIUM_PROFILE_DIR"
+            fail() { echo "FAIL: helium-open-selftest: $*" >&2; exit 1; }
+            run() { local rc=0; "$@" >"$fx/out" 2>&1 || rc=$?; echo "$rc"; }
+            bash -c 'exec -a "helium --ozone-platform-hint=auto" sleep 600' &
+            owner=$!
+            export FAKE_OWNER_PID=$owner
+            trap 'kill $owner 2>/dev/null || true' EXIT
+            lock="$HELIUM_PROFILE_DIR/SingletonLock"
+            export FAKE_DELAY=6
+            ln -sf "$(uname -n)-$owner" "$lock"
+
+            : >"$FAKE_LOG"
+            [ "$(run "${heliumOpen { }}/bin/helium-open" "$fx/report.html")" -eq 0 ] || fail "a 6 s acknowledgement must succeed"
+            [ "$(grep -c '^delegate ' "$FAKE_LOG")" -eq 1 ] || fail "a healthy delegation must launch exactly once"
+            grep -q systemctl "$FAKE_LOG" && fail "a healthy delegation must not touch helium.service" || true
+            grep -q "launcher output line" "$fx/out" && fail "launcher output must not reach the caller on success" || true
+
+            : >"$FAKE_LOG"
+            [ "$(run "${heliumOpen { delegateCeilingSeconds = 5; }}/bin/helium-open" "$fx/report.html")" -eq 0 ] || fail "the 5 s ceiling run must still converge"
+            grep -q -- '--user restart helium.service' "$FAKE_LOG" || fail "the 5 s ceiling must take the restart path on a 6 s acknowledgement"
+
+            export FAKE_DELAY=0
+            rm -f "$lock" "$FAKE_REPLACED"
+            : >"$FAKE_LOG"
+            [ "$(run "${heliumOpen { }}/bin/helium-open" "$fx/report.html")" -eq 0 ] || fail "no owner: service start then delegation must succeed"
+            grep -q -- '--user start helium.service' "$FAKE_LOG" || fail "no owner must start helium.service"
+            [ -L "$lock" ] || fail "the service start must produce a singleton owner"
+
+            rm -f "$lock"
+            : >"$FAKE_LOG"
+            [ "$(run "${heliumOpen { startWaitSeconds = 1; systemd = fakeSystemd false; }}/bin/helium-open" "$fx/report.html")" -eq 1 ] || fail "no owner and no start must give up with exit 1"
+            grep -q '^delegate ' "$FAKE_LOG" && fail "no owner must never launch a browser from the caller's scope" || true
+            grep -q "started no browser within 1s" "$fx/out" || fail "the give-up must say what it waited for"
+
+            ln -sf "$(uname -n)-$owner" "$lock"
+            export FAKE_DELAY=30
+            : >"$FAKE_LOG"
+            [ "$(run "${heliumOpen { delegateCeilingSeconds = 2; }}/bin/helium-open" "$fx/report.html")" -eq 0 ] || fail "a wedged owner must be replaced and the url delivered"
+            grep -q -- '--user restart helium.service' "$FAKE_LOG" || fail "a wedged owner must restart helium.service"
+            [ "$(grep -c '^delegate ' "$FAKE_LOG")" -eq 2 ] || fail "the replacement must delegate exactly once more"
+            grep -q "did not acknowledge within 2s" "$fx/out" || fail "the replacement must be reported"
+
+            rm -f "$FAKE_REPLACED"
+            export FAKE_STAY_WEDGED=1
+            : >"$FAKE_LOG"
+            [ "$(run "${heliumOpen { delegateCeilingSeconds = 2; replaceWaitSeconds = 1; }}/bin/helium-open" "$fx/report.html")" -eq 1 ] || fail "still unreachable must give up with exit 1"
+            grep -q "unreachable even after helium.service restart" "$fx/out" || fail "the final give-up must name the journal command"
+
+            echo "helium-open selftest OK"
+            touch $out
+          '';
+
       };
     };
 }
