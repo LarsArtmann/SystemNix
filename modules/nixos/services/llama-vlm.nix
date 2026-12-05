@@ -18,11 +18,22 @@
 # `config.services.llama-vlm` recurses through `_module.freeformType`
 # (live incident 2026-09-19).
 #
-# CPU-only by design: the ROCm llama.cpp path on this host has a history of
-# post-load 94%-CPU spins (llama-rag freeze #5, 2026-09-18). These servers
-# run CPU inference; llama-server picks CPU when the model cannot offload.
-# If the spin signature ever appears HERE (high single-thread CPU after
-# load, /health 503), stop the units — do not let them burn cores.
+# Where the model runs — `accelerator` (2026-12-05; owner directive
+# 2026-11-27: "ALL AI models should be ran on iGPU or NPU and NEVER on the
+# CPU", the llama-chat precedent of 2026-11-28):
+#   cpu    the historical posture and the default: the plain llama.cpp
+#          build, model in page cache.
+#   igpu   the HIP build with every layer in GTT (`--gpu-layers all
+#          --load-mode none --parallel 1`, llama-chat's exact flags), the
+#          render group + strict device cgroup of the other ROCm units.
+# The ROCm path has a wedge history here (post-load 94%-CPU spins,
+# llama-rag freeze #5, 2026-09-18), so an igpu flip rides on a sandbox
+# soak of BOTH models plus a real vision request first
+# (`scripts/llama-rag-soak.sh --mode chat --server-arg=--mmproj ...`).
+# GTT is not charged to the unit's cgroup: MemoryMax bounds host memory
+# only, never the model copy. If the spin signature ever appears HERE
+# (high single-thread CPU after load, /health 503), stop the units — do
+# not let them burn cores.
 #
 # Idle TTL: a per-instance timer stops the backend when its journal has no
 # "processing task" lines for ≥ keepAlive AND the backend has been active
@@ -50,6 +61,12 @@ _: {
         ;
       inherit ((import ./_llama-idle-activity.nix { inherit lib pkgs; })) templateActivity;
       inherit (config.users) primaryUser;
+
+      # ROCm helpers. Lazy: forced only while accelerator == "igpu", so the
+      # cpu posture and the standalone-module tests never build the HIP
+      # package.
+      rocm = (import ../../../lib/default.nix lib).rocm { inherit pkgs; };
+      onIgpu = cfg.accelerator == "igpu";
 
       serverType = lib.types.submodule {
         options = {
@@ -117,6 +134,17 @@ _: {
             (toString s.backendPort)
             "-c"
             (toString s.context)
+          ]
+          # iGPU offload (header narrative): llama-chat's flags. `--parallel 1`
+          # removes the concurrent-GPUVM-allocation path of the 2026-11-25
+          # request-time wedge; overlapping bridges queue instead.
+          ++ lib.optionals onIgpu [
+            "--gpu-layers"
+            "all"
+            "--load-mode"
+            "none"
+            "--parallel"
+            "1"
           ]
           ++ lib.optionals (s.mmprojPath != null) [
             "--mmproj"
@@ -204,7 +232,20 @@ _: {
       options.services.llama-vlm = {
         enable = lib.mkEnableOption "llama.cpp vision-language servers (socket-activated)";
 
-        package = lib.mkPackageOption pkgs "llama-cpp" { };
+        accelerator = lib.mkOption {
+          type = lib.types.enum [
+            "cpu"
+            "igpu"
+          ];
+          default = "cpu";
+          description = "Where every server's model runs. cpu: the plain llama.cpp build in page cache. igpu: the HIP/ROCm build with every layer in GTT on the Strix Halo iGPU.";
+        };
+
+        package = lib.mkOption {
+          type = lib.types.package;
+          default = if onIgpu then rocm.llamaCppHip else pkgs.llama-cpp;
+          description = "llama.cpp package. Defaults to the build that matches accelerator; set only to pin a specific build.";
+        };
 
         servers = lib.mkOption {
           type = lib.types.attrsOf serverType;
@@ -282,6 +323,15 @@ _: {
               # idle-stop.
               # NO network-online.target: local-model backend with no outbound
               # at start (network-online sweep 2026-10-17).
+              # ROCm runtime env for the HIP build (the llama-chat unit shape).
+              environment = lib.mkIf onIgpu (
+                lib.mkMerge [
+                  rocm.env
+                  {
+                    LD_LIBRARY_PATH = rocm.makeLdLibraryPath lib;
+                  }
+                ]
+              );
               serviceConfig = lib.mkMerge [
                 {
                   Type = "exec";
@@ -319,6 +369,12 @@ _: {
                 }
                 (harden { })
                 ioTier.background
+              ]
+              ++ lib.optionals onIgpu [
+                rocm.deviceCgroup
+                {
+                  SupplementaryGroups = [ "render" ];
+                }
               ];
               startLimitBurst = 5;
               startLimitIntervalSec = 300;

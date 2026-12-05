@@ -1594,11 +1594,13 @@ in
       # 2026-09-18/19 Immich audit sessions. Public ports 8127 (verdict model)
       # and 8128 (caption model), OpenAI-compatible at /v1/chat/completions.
       # E4B needs max_tokens >= 2500 (chain-of-thought); nsfwcaption is a pure
-      # captioner. Models are CPU-inference only — see llama-vlm.nix header
-      # for the ROCm wedge history and the soak-test rule before killing any
-      # manual server.
+      # captioner. accelerator = "igpu" since 2026-12-05 (both models in
+      # GTT on the HIP build, llama-chat's flags; sandbox-soaked, real vision
+      # request probed) — see the llama-vlm.nix header for the ROCm wedge
+      # history and the soak-test rule before killing any manual server.
       llama-vlm = {
         enable = true;
+        accelerator = "igpu";
         servers = {
           e4b = {
             port = ports.llama-vlm-e4b;
