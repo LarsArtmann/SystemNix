@@ -270,15 +270,13 @@
         # Fix: the mount writable for the unit + the login shell's caches and
         # flags (printenv GO*: same four values), so the gate measures the
         # tree, not a read-only cache. With a writable cache the gate passes
-        # in ~15s and the daemon commits right after. Second definition of
-        # RequiresMountsFor: list options append, the /home/lars/projects line
-        # above stays as is. Gated on the MOUNT being declared, same hasAttr
-        # pattern as above: a ReadWritePaths entry whose mount is absent
-        # aborts the unit's namespace setup (226/NAMESPACE, see
-        # buildcache.nix "gate the MOUNT, not the path").
-        systemd.services.projects-management-automation.unitConfig.RequiresMountsFor =
-          lib.optionals (builtins.hasAttr "/mnt/buildcache" config.fileSystems)
-            [ "/mnt/buildcache" ];
+        # in ~15s and the daemon commits right after. /mnt/buildcache rides
+        # the RequiresMountsFor list above (appended there; a second
+        # definition of the attribute would be a duplicate-definition error).
+        # Gated on the MOUNT being declared, same hasAttr pattern as above:
+        # a ReadWritePaths entry whose mount is absent aborts the unit's
+        # namespace setup (226/NAMESPACE, see buildcache.nix "gate the MOUNT,
+        # not the path").
         systemd.services.projects-management-automation.serviceConfig = lib.mkMerge [
           {
             Type = lib.mkForce "exec";
