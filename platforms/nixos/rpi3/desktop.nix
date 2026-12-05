@@ -113,6 +113,10 @@ in
       command = niriLogin;
     };
   };
+  # greetd is wanted by graphical.target, which nothing reaches on this host
+  # (no display-manager service, default target stays multi-user), so the
+  # compositor never started after the first deploy. Anchor it lower instead.
+  systemd.services.greetd.wantedBy = [ "multi-user.target" ];
 
   programs = {
     niri = {
