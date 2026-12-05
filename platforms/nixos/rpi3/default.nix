@@ -219,6 +219,7 @@ in
   };
 
   environment.systemPackages = [
+    pkgs.btop
     pkgs.dig
     pkgs.nur.repos.charmbracelet.crush
   ];

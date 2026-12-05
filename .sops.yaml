@@ -1,12 +1,21 @@
 keys:
   - &evo-x2 age133ckftlye8snhzga95fnl4np7npjry90qr3g84ya0kddctecx5hsx9uyh6
-  # rpi3-dns age key — generate via: sudo cat /etc/ssh/ssh_host_ed25519_key | ssh-to-age
-  # Then add: - &rpi3-dns age1<KEY>
-  # Required for rpi3 to decrypt dns-failover.yaml
+  # rpi3-dns: ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub, run on the Pi.
+  # A new installation of the Pi mints a new host key: re-derive this anchor,
+  # replace it here and run `sops updatekeys` on the two files below.
+  - &rpi3-dns age1avvpvy5kky6vu40sp4rq268k3st7mselxzkmyr43848med2l9u9s432k3q
 
 creation_rules:
+  # The DNS failover node holds exactly two files: the VRRP password and the
+  # dnsblockd CA (it signs block pages while evo-x2 is down). It is a
+  # recipient of nothing else. This rule must stay first: the first matching
+  # rule wins.
+  - path_regex: ^platforms/nixos/secrets/(dns-failover|dnsblockd-certs)\.yaml$
+    key_groups:
+      - age:
+          - *evo-x2
+          - *rpi3-dns
   - path_regex: ^platforms/nixos/secrets/[^/]+\.yaml$
     key_groups:
       - age:
           - *evo-x2
-          # - *rpi3-dns  # Uncomment when rpi3 age key is added above

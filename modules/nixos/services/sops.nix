@@ -72,9 +72,12 @@ in
           age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
           gnupg.sshKeyPaths = [ ];
 
+          # Each block is guarded by the service or account that consumes it:
+          # a host without the consumer neither declares the secret nor needs
+          # to decrypt its file (rpi3-dns decrypts two files only).
           secrets =
             { }
-            //
+            // lib.optionalAttrs (svcEnabled "forgejo") (
               mkSecrets "secrets.yaml"
                 {
                   owner = primaryUser;
@@ -87,7 +90,8 @@ in
                   "github_token"
                   "github_user"
                 ]
-            //
+            )
+            // lib.optionalAttrs (svcEnabled "pocket-id") (
               mkSecrets "pocket-id.yaml"
                 {
                   owner = "pocket-id";
@@ -99,7 +103,8 @@ in
                   "pocket_id_static_api_key"
                   "pocket_id_smtp_password"
                 ]
-            // {
+            )
+            // lib.optionalAttrs (svcEnabled "oauth2-proxy") {
               oauth2_proxy_client_secret = {
                 sopsFile = lib.path.append secretsDir "pocket-id.yaml";
                 owner = "oauth2-proxy";
@@ -113,7 +118,7 @@ in
                 restartUnits = [ "oauth2-proxy.service" ];
               };
             }
-            // {
+            // lib.optionalAttrs (svcEnabled "immich") {
               immich_oauth_client_secret = {
                 sopsFile = lib.path.append secretsDir "pocket-id.yaml";
                 owner = "immich";
@@ -121,7 +126,7 @@ in
                 restartUnits = [ "immich-server.service" ];
               };
             }
-            // {
+            // lib.optionalAttrs (svcEnabled "paperless") {
               paperless_admin_password = {
                 sopsFile = lib.path.append secretsDir "paperless.yaml";
                 # Root-owned: paperless-scheduler reads it via systemd
@@ -144,6 +149,8 @@ in
                 sopsFile = lib.path.append secretsDir "dnsblockd-certs.yaml";
                 mode = "0400";
               };
+            }
+            // lib.optionalAttrs (svcEnabled "caddy") {
               dnsblockd_server_cert = {
                 sopsFile = lib.path.append secretsDir "dnsblockd-certs.yaml";
                 owner = "caddy";
@@ -225,7 +232,7 @@ in
             # never persists the keys back. No restartUnits: read
             # interactively at crush session start. hyper stays store-owned
             # (OAuth refresh state, self-rotating — not a static key).
-            //
+            // lib.optionalAttrs (builtins.hasAttr primaryUser config.users.users) (
               mkSecrets "crush.yaml"
                 {
                   owner = primaryUser;
@@ -237,6 +244,7 @@ in
                   "gemini_api_key"
                   "minimax_api_key"
                 ]
+            )
             // lib.optionalAttrs (svcEnabled "audible-sync") (
               # The CI-proven minimal audible-cli auth shape: adp_token +
               # device_private_key — stable device credentials with NO
@@ -678,512 +686,513 @@ in
               )
             );
 
-          templates = {
-            "forgejo-sync.env" = {
-              owner = primaryUser;
-              group = "users";
-              content = lib.generators.toKeyValue { } {
-                GITHUB_TOKEN = config.sops.placeholder.github_token;
-                GITHUB_USER = config.sops.placeholder.github_user;
+          templates =
+            lib.optionalAttrs (svcEnabled "forgejo") {
+              "forgejo-sync.env" = {
+                owner = primaryUser;
+                group = "users";
+                content = lib.generators.toKeyValue { } {
+                  GITHUB_TOKEN = config.sops.placeholder.github_token;
+                  GITHUB_USER = config.sops.placeholder.github_user;
+                };
               };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "hermes") {
-            "hermes-env" = {
-              owner = "hermes";
-              group = "hermes";
-              mode = "0400";
-              restartUnits = [ "hermes.service" ];
-              content = lib.generators.toKeyValue { } {
-                DISCORD_BOT_TOKEN = config.sops.placeholder.hermes_discord_bot_token;
-                GLM_API_KEY = config.sops.placeholder.hermes_glm_api_key;
-                MINIMAX_API_KEY = config.sops.placeholder.hermes_minimax_api_key;
-                XIAOMI_API_KEY = config.sops.placeholder.hermes_xiaomi_api_key;
-                FAL_KEY = config.sops.placeholder.hermes_fal_key;
-                FIRECRAWL_API_KEY = config.sops.placeholder.hermes_firecrawl_api_key;
-                HERMES_GITHUB_READ_TOKEN = config.sops.placeholder.hermes_github_read_token;
+            }
+            // lib.optionalAttrs (svcEnabled "hermes") {
+              "hermes-env" = {
+                owner = "hermes";
+                group = "hermes";
+                mode = "0400";
+                restartUnits = [ "hermes.service" ];
+                content = lib.generators.toKeyValue { } {
+                  DISCORD_BOT_TOKEN = config.sops.placeholder.hermes_discord_bot_token;
+                  GLM_API_KEY = config.sops.placeholder.hermes_glm_api_key;
+                  MINIMAX_API_KEY = config.sops.placeholder.hermes_minimax_api_key;
+                  XIAOMI_API_KEY = config.sops.placeholder.hermes_xiaomi_api_key;
+                  FAL_KEY = config.sops.placeholder.hermes_fal_key;
+                  FIRECRAWL_API_KEY = config.sops.placeholder.hermes_firecrawl_api_key;
+                  HERMES_GITHUB_READ_TOKEN = config.sops.placeholder.hermes_github_read_token;
+                };
               };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "cvagent") {
-            # AI key for the cvagent timer's --ai extraction. OPENAI_API_KEY
-            # (not CVAGENT_-prefixed) is read directly by cvagent, outside
-            # the koanf namespace — the CVAGENT_* env trap does not apply.
-            "cvagent-env" = {
-              owner = primaryUser;
-              group = "users";
-              mode = "0400";
-              restartUnits = [ "cvagent-scan.service" ]; # renamed with the 2026-11-08 upstream delegation (combined scan+mesh unit)
-              content = lib.generators.toKeyValue { } {
-                OPENAI_API_KEY = config.sops.placeholder.cvagent_ai_api_key;
+            }
+            // lib.optionalAttrs (svcEnabled "cvagent") {
+              # AI key for the cvagent timer's --ai extraction. OPENAI_API_KEY
+              # (not CVAGENT_-prefixed) is read directly by cvagent, outside
+              # the koanf namespace — the CVAGENT_* env trap does not apply.
+              "cvagent-env" = {
+                owner = primaryUser;
+                group = "users";
+                mode = "0400";
+                restartUnits = [ "cvagent-scan.service" ]; # renamed with the 2026-11-08 upstream delegation (combined scan+mesh unit)
+                content = lib.generators.toKeyValue { } {
+                  OPENAI_API_KEY = config.sops.placeholder.cvagent_ai_api_key;
+                };
               };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "projects-management-automation") {
-            # No AI provider keys by default: the daemon's provider chain runs
-            # against the local FastFlowLM (OPENAI_BASE_URL in
-            # projects-management-automation.nix). MINIMAX_API_KEY lived here
-            # until 2026-09-02: minimax's Token Plan exhausted (429 billing
-            # state) on 2026-08-22 and the dead-first-provider burned ~3,800
-            # failed commits over 11 days while the local provider sat unused
-            # behind a stale go-commit pin. Do not re-add external provider
-            # keys here without a fallback plan (heuristic fallback + the
-            # "PMA Commit Health" gatus check catch this class now).
-            "pma-env" = {
-              owner = primaryUser;
-              group = "users";
-              restartUnits = [ "projects-management-automation.service" ];
-              content = "";
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "monitor365-server") {
-            "monitor365-server-env" = {
-              owner = "monitor365-server";
-              group = "monitor365-server";
-              restartUnits = [ "monitor365-server.service" ];
-              content = lib.generators.toKeyValue { } {
-                MONITOR365_SERVER__JWT_SECRET = config.sops.placeholder.server_jwt_secret;
-                # Behind Caddy every request arrives from 127.0.0.1; without
-                # proxy-header trust the per-IP rate limiters collapse ALL
-                # clients into one 10/60s bucket and a normal SSO login trips
-                # 429s on /v1/auth/* (live 2026-10-25). Caddy sends
-                # X-Forwarded-For; trust it so buckets key per real client IP.
-                MONITOR365_SERVER__TRUST_PROXY_HEADERS = "true";
+            }
+            // lib.optionalAttrs (svcEnabled "projects-management-automation") {
+              # No AI provider keys by default: the daemon's provider chain runs
+              # against the local FastFlowLM (OPENAI_BASE_URL in
+              # projects-management-automation.nix). MINIMAX_API_KEY lived here
+              # until 2026-09-02: minimax's Token Plan exhausted (429 billing
+              # state) on 2026-08-22 and the dead-first-provider burned ~3,800
+              # failed commits over 11 days while the local provider sat unused
+              # behind a stale go-commit pin. Do not re-add external provider
+              # keys here without a fallback plan (heuristic fallback + the
+              # "PMA Commit Health" gatus check catch this class now).
+              "pma-env" = {
+                owner = primaryUser;
+                group = "users";
+                restartUnits = [ "projects-management-automation.service" ];
+                content = "";
               };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "openseo") {
-            "openseo-env" = {
-              owner = "root";
-              group = "root";
-              mode = "0400";
-              restartUnits = [ "openseo.service" ];
-              content = lib.generators.toKeyValue { } (
-                {
-                  DATAFORSEO_API_KEY = config.sops.placeholder.dataforseo_api_key;
-                }
-                // lib.optionalAttrs config.services.openseo.googleSearchConsole.enable {
-                  GOOGLE_CLIENT_ID = config.sops.placeholder.google_client_id;
-                  GOOGLE_CLIENT_SECRET = config.sops.placeholder.google_client_secret;
-                  BETTER_AUTH_SECRET = config.sops.placeholder.better_auth_secret;
-                }
-                // lib.optionalAttrs config.services.openseo.aiFeatures.enable {
-                  OPENROUTER_API_KEY = config.sops.placeholder.openrouter_api_key;
-                }
-              );
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "crush-daily") {
-            "crush-daily-env" = {
-              owner = primaryUser;
-              group = "users";
-              mode = "0400";
-              restartUnits = [ "crush-daily.service" ];
-              content = lib.generators.toKeyValue { } {
-                CRUSH_DAILY_LLM_API_KEY = config.sops.placeholder.synthetic_api_key;
+            }
+            // lib.optionalAttrs (svcEnabled "monitor365-server") {
+              "monitor365-server-env" = {
+                owner = "monitor365-server";
+                group = "monitor365-server";
+                restartUnits = [ "monitor365-server.service" ];
+                content = lib.generators.toKeyValue { } {
+                  MONITOR365_SERVER__JWT_SECRET = config.sops.placeholder.server_jwt_secret;
+                  # Behind Caddy every request arrives from 127.0.0.1; without
+                  # proxy-header trust the per-IP rate limiters collapse ALL
+                  # clients into one 10/60s bucket and a normal SSO login trips
+                  # 429s on /v1/auth/* (live 2026-10-25). Caddy sends
+                  # X-Forwarded-For; trust it so buckets key per real client IP.
+                  MONITOR365_SERVER__TRUST_PROXY_HEADERS = "true";
+                };
               };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "crush-daily") {
-            # quotaboard (2026-11-03): the AI-quota dashboard's provider keys
-            # are the SAME subscription keys the rest of the machine already
-            # holds — crush.yaml zai_api_key (the GLM coding-plan key) and
-            # crush-daily.yaml synthetic_api_key (endpoint-verified pre-copy
-            # for cv_openaicompat_api_key, sops.nix cv block). No new owner
-            # secret needed; this template just re-renders both into one
-            # user-readable EnvironmentFile. Guarded by the synthetic_api_key
-            # provisioning condition itself (svcEnabled "crush-daily"):
-            # quotaboard is a HOME service (quickshell.nix) svcEnabled cannot
-            # see, and the desktop always enables it — but rpi3-dns runs
-            # neither, and its toplevel eval died on the missing placeholder
-            # (found 2026-11-05 by the standalone rpi3-dns eval). The
-            # template renders exactly where its key material exists. No
-            # restartUnits: those target SYSTEM units; the home-level
-            # quotaboard.service picks the env up on HM switch or re-login.
-            "quotaboard-env" = {
-              owner = primaryUser;
-              group = "users";
-              mode = "0400";
-              content = lib.generators.toKeyValue { } {
-                ZAI_API_KEY = config.sops.placeholder.zai_api_key;
-                SYNTHETIC_API_KEY = config.sops.placeholder.synthetic_api_key;
+            }
+            // lib.optionalAttrs (svcEnabled "openseo") {
+              "openseo-env" = {
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                restartUnits = [ "openseo.service" ];
+                content = lib.generators.toKeyValue { } (
+                  {
+                    DATAFORSEO_API_KEY = config.sops.placeholder.dataforseo_api_key;
+                  }
+                  // lib.optionalAttrs config.services.openseo.googleSearchConsole.enable {
+                    GOOGLE_CLIENT_ID = config.sops.placeholder.google_client_id;
+                    GOOGLE_CLIENT_SECRET = config.sops.placeholder.google_client_secret;
+                    BETTER_AUTH_SECRET = config.sops.placeholder.better_auth_secret;
+                  }
+                  // lib.optionalAttrs config.services.openseo.aiFeatures.enable {
+                    OPENROUTER_API_KEY = config.sops.placeholder.openrouter_api_key;
+                  }
+                );
               };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "taskchampion-config") {
-            # Rendered as a taskrc fragment and pulled in through `include`,
-            # so the secret never lands in the world-readable store copy of
-            # taskrc. No restartUnits: `task` reads it on every invocation.
-            "taskwarrior-sync-config" = {
-              owner = primaryUser;
-              group = "users";
-              mode = "0400";
-              content = "sync.encryption_secret=${config.sops.placeholder.taskchampion_sync_encryption_secret}";
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "bank-sync") {
-            "bank-sync-env" = {
-              owner = "bank-sync";
-              group = "bank-sync";
-              mode = "0400";
-              restartUnits = [ "bank-sync.service" ];
-              content = lib.generators.toKeyValue { } {
-                BANK_SYNC_WISE_API_KEY = config.sops.placeholder.wise_api_key;
-                # Mercury stays unconfigured (empty env var → provider
-                # skipped by `sync/canary --provider all`) until the owner
-                # pastes a read-only token from app.mercury.com/settings/tokens.
-                BANK_SYNC_MERCURY_API_KEY = config.sops.placeholder.mercury_api_key;
-                BANK_SYNC_SECURITY_ENCRYPTION_KEY = config.sops.placeholder.encryption_key;
+            }
+            // lib.optionalAttrs (svcEnabled "crush-daily") {
+              "crush-daily-env" = {
+                owner = primaryUser;
+                group = "users";
+                mode = "0400";
+                restartUnits = [ "crush-daily.service" ];
+                content = lib.generators.toKeyValue { } {
+                  CRUSH_DAILY_LLM_API_KEY = config.sops.placeholder.synthetic_api_key;
+                };
               };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "gatus-config") {
-            "gatus-env" = {
-              owner = "root";
-              group = "root";
-              # gatus-alert-relay reads the SAME env file (DISCORD_WEBHOOK_URL
-              # is its upstream) — a webhook rotation must restart it too.
-              restartUnits = [
-                "gatus.service"
-                "gatus-alert-relay.service"
-              ];
-              content = lib.generators.toKeyValue { } (
-                {
-                  DISCORD_WEBHOOK_URL = config.sops.placeholder.discord_alert_webhook_url;
-                }
-                // lib.optionalAttrs (svcEnabled "papdashboard") {
-                  # Bearer key for the PapDashboard ingest custom alerting provider.
-                  PAPDASHBOARD_INGEST_KEY = config.sops.placeholder.papdashboard_api_key;
-                }
-                // lib.optionalAttrs (svcEnabled "cv-server") {
-                  # X-API-Key for the "CV Funnel Freshness" check: the same
-                  # secret the cv-scan timer authenticates with, so gatus
-                  # reads the guarded sse-stats endpoint.
-                  CV_API_KEY = config.sops.placeholder.cv_api_key;
-                }
-                //
-                  lib.optionalAttrs
-                    (svcEnabled "inboxclean" && (config.services.inboxclean.paperless.enable or false))
-                    {
-                      # Paperless REST token for the "InboxClean Paperless
-                      # Archive Auth" check — the SAME secret inboxclean-sync
-                      # uploads attachments with, so the check fails exactly
-                      # when the archiving credential is dead (401) or the
-                      # API is unreachable.
-                      PAPERLESS_TOKEN = config.sops.placeholder.paperless_api_token;
-                    }
-              );
-            };
-          }
-          # P0 failure notifier (notify-failure-p0@, platforms
-          # scheduled-tasks.nix): the shared Discord alert webhook, rendered
-          # into a DEDICATED one-key template — same doctrine as
-          # tq-agent-pool-env: the unit fires for arbitrary failing units, so
-          # sharing gatus-env would leak every other service's secret into
-          # each notification's process environment. Gated on BOTH the unit
-          # existing (platform layer) and the secret being declared (hosts
-          # without signoz/gatus/discordsync/papdashboard have neither).
-          //
-            lib.optionalAttrs
-              (
-                config.systemd.services ? "notify-failure-p0@" && config.sops.secrets ? "discord_alert_webhook_url"
-              )
-              {
-                "notify-failure-p0-env" = {
-                  owner = "root";
-                  group = "root";
-                  mode = "0400";
-                  content = lib.generators.toKeyValue { } {
+            }
+            // lib.optionalAttrs (svcEnabled "crush-daily") {
+              # quotaboard (2026-11-03): the AI-quota dashboard's provider keys
+              # are the SAME subscription keys the rest of the machine already
+              # holds — crush.yaml zai_api_key (the GLM coding-plan key) and
+              # crush-daily.yaml synthetic_api_key (endpoint-verified pre-copy
+              # for cv_openaicompat_api_key, sops.nix cv block). No new owner
+              # secret needed; this template just re-renders both into one
+              # user-readable EnvironmentFile. Guarded by the synthetic_api_key
+              # provisioning condition itself (svcEnabled "crush-daily"):
+              # quotaboard is a HOME service (quickshell.nix) svcEnabled cannot
+              # see, and the desktop always enables it — but rpi3-dns runs
+              # neither, and its toplevel eval died on the missing placeholder
+              # (found 2026-11-05 by the standalone rpi3-dns eval). The
+              # template renders exactly where its key material exists. No
+              # restartUnits: those target SYSTEM units; the home-level
+              # quotaboard.service picks the env up on HM switch or re-login.
+              "quotaboard-env" = {
+                owner = primaryUser;
+                group = "users";
+                mode = "0400";
+                content = lib.generators.toKeyValue { } {
+                  ZAI_API_KEY = config.sops.placeholder.zai_api_key;
+                  SYNTHETIC_API_KEY = config.sops.placeholder.synthetic_api_key;
+                };
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "taskchampion-config") {
+              # Rendered as a taskrc fragment and pulled in through `include`,
+              # so the secret never lands in the world-readable store copy of
+              # taskrc. No restartUnits: `task` reads it on every invocation.
+              "taskwarrior-sync-config" = {
+                owner = primaryUser;
+                group = "users";
+                mode = "0400";
+                content = "sync.encryption_secret=${config.sops.placeholder.taskchampion_sync_encryption_secret}";
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "bank-sync") {
+              "bank-sync-env" = {
+                owner = "bank-sync";
+                group = "bank-sync";
+                mode = "0400";
+                restartUnits = [ "bank-sync.service" ];
+                content = lib.generators.toKeyValue { } {
+                  BANK_SYNC_WISE_API_KEY = config.sops.placeholder.wise_api_key;
+                  # Mercury stays unconfigured (empty env var → provider
+                  # skipped by `sync/canary --provider all`) until the owner
+                  # pastes a read-only token from app.mercury.com/settings/tokens.
+                  BANK_SYNC_MERCURY_API_KEY = config.sops.placeholder.mercury_api_key;
+                  BANK_SYNC_SECURITY_ENCRYPTION_KEY = config.sops.placeholder.encryption_key;
+                };
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "gatus-config") {
+              "gatus-env" = {
+                owner = "root";
+                group = "root";
+                # gatus-alert-relay reads the SAME env file (DISCORD_WEBHOOK_URL
+                # is its upstream) — a webhook rotation must restart it too.
+                restartUnits = [
+                  "gatus.service"
+                  "gatus-alert-relay.service"
+                ];
+                content = lib.generators.toKeyValue { } (
+                  {
                     DISCORD_WEBHOOK_URL = config.sops.placeholder.discord_alert_webhook_url;
-                  };
-                };
-              }
-          // lib.optionalAttrs (svcEnabled "papdashboard") {
-            "papdashboard-env" = {
-              owner = "root";
-              group = "root";
-              mode = "0400";
-              restartUnits = [ "papdashboard.service" ];
-              content = lib.generators.toKeyValue { } {
-                PAP_API_KEY = config.sops.placeholder.papdashboard_api_key;
-                # Insights go to their OWN Discord channel; raw Gatus alerts
-                # stay on the shared discord_alert_webhook_url channel.
-                PAP_DISCORD_WEBHOOK = config.sops.placeholder.papdashboard_insights_webhook_url;
+                  }
+                  // lib.optionalAttrs (svcEnabled "papdashboard") {
+                    # Bearer key for the PapDashboard ingest custom alerting provider.
+                    PAPDASHBOARD_INGEST_KEY = config.sops.placeholder.papdashboard_api_key;
+                  }
+                  // lib.optionalAttrs (svcEnabled "cv-server") {
+                    # X-API-Key for the "CV Funnel Freshness" check: the same
+                    # secret the cv-scan timer authenticates with, so gatus
+                    # reads the guarded sse-stats endpoint.
+                    CV_API_KEY = config.sops.placeholder.cv_api_key;
+                  }
+                  //
+                    lib.optionalAttrs
+                      (svcEnabled "inboxclean" && (config.services.inboxclean.paperless.enable or false))
+                      {
+                        # Paperless REST token for the "InboxClean Paperless
+                        # Archive Auth" check — the SAME secret inboxclean-sync
+                        # uploads attachments with, so the check fails exactly
+                        # when the archiving credential is dead (401) or the
+                        # API is unreachable.
+                        PAPERLESS_TOKEN = config.sops.placeholder.paperless_api_token;
+                      }
+                );
               };
-            };
-          }
-          # tq agent pool PapDashboard bridge (dead letters + budget
-          # exhaustion → alerts). DELIBERATELY a dedicated template rendering
-          # ONLY this key: the pool unit's environment is inherited by the
-          # headless crush agents it spawns (arbitrary payloads), so sharing
-          # papdashboard-env (PAP_DISCORD_WEBHOOK) or gatus-env would leak
-          # other services' secrets into every agent process tree.
-          // lib.optionalAttrs (svcEnabled "tq-agent-pool") {
-            "tq-agent-pool-env" = {
-              owner = "root";
-              group = "root";
-              mode = "0400";
-              restartUnits = [ "tq-agent-pool.service" ];
-              content = lib.generators.toKeyValue { } {
-                TQ_PAP_API_KEY = config.sops.placeholder.papdashboard_api_key;
-              };
-            };
-            # tq-api-env: the write-API token shared by the three consumers
-            # systemd injects it for — tq-api itself (auth), gatus-alert-relay
-            # (incident sink auth) and caddy (problems.<domain> beacon route
-            # header_up). Root-owned 0400 in all three cases: only PID 1 and
-            # root services read it; tq-api's lars user gets it via
-            # EnvironmentFile injection, never the file.
-            "tq-api-env" = {
-              owner = "root";
-              group = "root";
-              mode = "0400";
-              restartUnits = [
-                "tq-api.service"
-                "gatus-alert-relay.service"
-                "caddy.service"
-              ];
-              content = lib.generators.toKeyValue { } {
-                TQ_API_TOKEN = config.sops.placeholder.tq_api_token;
-              };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "discordsync") {
-            "discordsync-env" = {
-              owner = "discordsync";
-              group = "discordsync";
-              mode = "0400";
-              # The Immich lookup pair (IMMICH_URL/IMMICH_API_KEY) moved OUT
-              # of this template 2026-10-25 — the provisioner oneshot renders
-              # it into its own 0400 env file (direct api_key table insert;
-              # see discordsync.nix). The verify unit reads that file too, so
-              # no conditional restartUnits here anymore.
-              restartUnits = [ "discordsync.service" ];
-              content = lib.generators.toKeyValue { } {
-                DISCORD_TOKEN = config.sops.placeholder.discordsync_discord_token;
-                TURSO_URL = config.sops.placeholder.discordsync_turso_url;
-                TURSO_AUTH_TOKEN = config.sops.placeholder.discordsync_turso_auth_token;
-                # Self-alerting: the binary POSTs critical errors to this Discord webhook.
-                # Sourced from the shared signoz.yaml secret (always decrypted alongside).
-                DISCORDSYNC_WEBHOOK_URL = config.sops.placeholder.discord_alert_webhook_url;
-              };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "dns-failover") {
-            "dns-failover-env" = {
-              # Explicit owner: sops-nix's template assertions interpolate
-              # `owner` into the message even when the assertion PASSES —
-              # a null owner crashes `nix eval --json …config.assertions`.
-              # uid/gid default to 0, so root:root preserves semantics.
-              owner = "root";
-              group = "root";
-              mode = "0400";
-              content = lib.generators.toKeyValue { } {
-                VRRP_AUTH_PASSWORD = config.sops.placeholder.vrrp_auth_password;
-              };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "cv-server") {
-            "cv-env" = {
-              owner = "cv";
-              group = "cv";
-              mode = "0400";
-              restartUnits = [
-                "cv-server.service"
-                "cv-agent.service"
-              ];
-              content = lib.generators.toKeyValue { } (
+            }
+            # P0 failure notifier (notify-failure-p0@, platforms
+            # scheduled-tasks.nix): the shared Discord alert webhook, rendered
+            # into a DEDICATED one-key template — same doctrine as
+            # tq-agent-pool-env: the unit fires for arbitrary failing units, so
+            # sharing gatus-env would leak every other service's secret into
+            # each notification's process environment. Gated on BOTH the unit
+            # existing (platform layer) and the secret being declared (hosts
+            # without signoz/gatus/discordsync/papdashboard have neither).
+            //
+              lib.optionalAttrs
+                (
+                  config.systemd.services ? "notify-failure-p0@" && config.sops.secrets ? "discord_alert_webhook_url"
+                )
                 {
-                  # Guards mutating/admin API routes (X-API-Key header).
-                  # Read/rotate: sudo sops platforms/nixos/secrets/cv.yaml
-                  CV_API_KEY = config.sops.placeholder.cv_api_key;
-                  # Agent brain (2026-11-02): z.ai GLM coding-plan key
-                  # (cv_agent_api_key, copied from crush.yaml zai_api_key —
-                  # endpoint auth verified pre-copy). Defaults pre-wire
-                  # provider/model/base_url (openaicompat / glm-5.3-flash /
-                  # https://api.z.ai/api/coding/paas/v4) — this ONE var
-                  # enables the brain (CV runbook docs/operations/
-                  # cv-agent-timer.md prerequisite 1).
-                  CV_AGENT_API_KEY = config.sops.placeholder.cv_agent_api_key;
-                  # 2026-09-08 runbook addendum: real z.ai latency + 429
-                  # backpressure live-validated over the 1038-app store —
-                  # 120s default is too tight for a full pass.
-                  CV_AGENT_TIMEOUT = "300s";
-                  # openaicompat chat (2026-11-02, owner order): the Synthetic
-                  # key (cv_openaicompat_api_key, copied from crush-daily.yaml
-                  # synthetic_api_key). Binds to openaicompat.api_key via
-                  # bindSpecialEnvVars (accepts both OPENAICOMPAT_API_KEY and
-                  # CV_OPENAICOMPAT_API_KEY; canonical = unprefixed, matches
-                  # the llmsetup name). cv.nix carries base_url +
-                  # chat.model=syn:large:text; HealthCheck is wiring-only
-                  # (zero network calls), so enabled+keyed adds no warn row.
-                  OPENAICOMPAT_API_KEY = config.sops.placeholder.cv_openaicompat_api_key;
-                  # D5.1 citizenship carve-out (defense-market funnel):
-                  # comma-joined ISO-3166 alpha-2 ("de") — SÜG/NATO-bearing
-                  # rows stop categorical-skipping for obtainable regimes.
-                  # Empty value = carve-out off (every clearance demand
-                  # keeps skipping); CV parses it leniently either way.
-                  CV_EVALUATION_CITIZENSHIPS = config.sops.placeholder.cv_evaluation_citizenships;
-                  # CRM sync activation (2026-09-28 prep, live 2026-10-02):
-                  # the value is the crm-server -api-token — declared as the
-                  # crm_api_token secret in modules/nixos/services/crm.nix
-                  # (encrypted in platforms/nixos/secrets/crm.yaml with the
-                  # host age PUBLIC key — the bank-sync-encryption pattern —
-                  # instead of cv.yaml, which needs the host PRIVATE key /
-                  # sudo to modify; same value, different file). Runbook:
-                  # crm repo docs/ops/CV-SYNC.md "Running it under systemd".
-                  CV_CRM_API_KEY = config.sops.placeholder.crm_api_token;
-                  # Funnel reply-loop mailbox (2026-10-27; rotated
-                  # 2026-11-10): the Stalwart JMAP APP PASSWORD for
-                  # pipeline.mailbox (username
-                  # applications@larsartmann.cloud; account provisioned in
-                  # the pbx-artmann hosts/pbx/mail.nix plan). Plain
-                  # passwords are DEAD under the pbx OIDC flip — mint/rotate
-                  # app passwords via admin JMAP (x:AppPassword/set), never
-                  # webadmin password-set. Rotation: mint → sops set →
-                  # restart/deploy (doctrine comment atop this file; CV plan
-                  # doc §3). The poller self-enables once the account
-                  # answers JMAP.
+                  "notify-failure-p0-env" = {
+                    owner = "root";
+                    group = "root";
+                    mode = "0400";
+                    content = lib.generators.toKeyValue { } {
+                      DISCORD_WEBHOOK_URL = config.sops.placeholder.discord_alert_webhook_url;
+                    };
+                  };
                 }
-                // lib.optionalAttrs cvMailboxStaged {
-                  CV_PIPELINE_MAILBOX_PASSWORD = config.sops.placeholder.cv_pipeline_mailbox_password;
-                }
-              );
-            };
-
-            # Store master key, SCOPED (2026-11-09, SUPERB plan P6): the key
-            # used to live in cv-env, which cv-scan and cv-agent also read —
-            # neither ever calls the credentials store, so the key was
-            # over-exposed. Only cv-server and cv-relogin boot the store;
-            # they and only they get this template.
-            "cv-store-key-env" = {
-              owner = "cv";
-              group = "cv";
-              mode = "0400";
-              restartUnits = [
-                "cv-server.service"
-                "cv-relogin.service"
-              ];
-              content = lib.generators.toKeyValue { } {
-                # go-credentials-store master key (2026-11-06): env-wins
-                # over the master-key-v1.b64 state-file fallback. CV boots
-                # the store fail-closed when CV_CREDENTIALS_STORE_ENABLED=1
-                # and NO usable key resolves.
-                CREDENTIALS_MASTER_KEY_V1 = config.sops.placeholder.cv_credentials_master_key;
-              };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "attic-config") {
-            # RS256 (RSA PEM PKCS1), NOT HS256 — the nixpkgs atticd module reads
-            # ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64. Generate with:
-            #   openssl genrsa -traditional 4096 | base64 -w0
-            # root-owned: atticd is a DynamicUser (see secrets block above).
-            "attic-env" = {
-              owner = "root";
-              group = "root";
-              mode = "0400";
-              restartUnits = [ "atticd.service" ];
-              content = lib.generators.toKeyValue { } {
-                ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64 = config.sops.placeholder.attic_token_rs256_secret_base64;
-              };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "browser-history") {
-            # Legacy v1 hex env token. The server keeps it as break-glass
-            # (v1 env path = anonymous attribution); remote (non-co-located)
-            # agents fall back to it too. The CO-LOCATED agent gets a real
-            # user-attributed bh_ DB token via the
-            # browser-history-agent-token-provision oneshot instead — the two
-            # values MUST differ (resolveAgentAuth checks the env path first;
-            # equal values short-circuit to anonymous). Root-owned: consumers
-            # read it via systemd EnvironmentFile (PID 1, root).
-            "browser-history-env" = {
-              owner = "root";
-              group = "root";
-              mode = "0400";
-              restartUnits = [
-                "browser-history.service"
-              ];
-              content = lib.generators.toKeyValue { } {
-                BROWSER_HISTORY_AGENT_TOKEN = config.sops.placeholder.browser_history_agent_token;
-              };
-            };
-          }
-          // lib.optionalAttrs (svcEnabled "mail-relay") {
-            # SASL password map for the Postfix null client, rendered as a
-            # postfix-readable texthash source ([host]:port user:password —
-            # smtp_sasl_password_maps syntax). texthash (not hash:) reads
-            # this file LIVE at lookup time: no postmap step that would
-            # never re-run on secret rotation. The smtp client daemon runs
-            # as mail_owner (postfix) and is NOT chrooted (nixpkgs master.cf
-            # renders "-"), hence postfix:postfix 0400.
-            "mail-relay-sasl" = {
-              owner = "postfix";
-              group = "postfix";
-              mode = "0400";
-              restartUnits = [ "postfix.service" ];
-              content = "[${config.services.mail-relay.relayHost}]:${toString config.services.mail-relay.relayPort} ${config.services.mail-relay.smtpUsername}:${config.sops.placeholder.mail_relay_password}";
-            };
-          }
-          //
-            lib.optionalAttrs
-              (svcEnabled "inboxclean" && (config.services.inboxclean.paperless.enable or false))
-              {
-                # PAPERLESS_TOKEN for InboxClean's attachment archiving.
-                # Root-owned ON PURPOSE: systemd reads EnvironmentFile as PID 1
-                # (mail-relay-sasl rationale), the service user never needs it.
-                # Rotation restarts BOTH units so the next sync tick re-reads.
-                "inboxclean-paperless-env" = {
-                  owner = "root";
-                  group = "root";
-                  mode = "0400";
-                  restartUnits = [
-                    "inboxclean-web.service"
-                    "inboxclean-sync.service"
-                  ];
-                  content = ''
-                    PAPERLESS_TOKEN=${config.sops.placeholder.paperless_api_token}
-                    PAPERLESS_DECRYPT_PASSWORD=${config.sops.placeholder.paperless_decrypt_password}
-                  '';
+            // lib.optionalAttrs (svcEnabled "papdashboard") {
+              "papdashboard-env" = {
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                restartUnits = [ "papdashboard.service" ];
+                content = lib.generators.toKeyValue { } {
+                  PAP_API_KEY = config.sops.placeholder.papdashboard_api_key;
+                  # Insights go to their OWN Discord channel; raw Gatus alerts
+                  # stay on the shared discord_alert_webhook_url channel.
+                  PAP_DISCORD_WEBHOOK = config.sops.placeholder.papdashboard_insights_webhook_url;
                 };
-              }
-          // lib.optionalAttrs (svcEnabled "dns-blocker") {
-            # Retired 2026-08-21: the Bearer token (DNSBLOCKD_AUTH_TOKEN) was
-            # dropped in favor of OIDC SSO as the only dashboard credential.
-            # When Pocket ID grows machine credentials, provision them here.
-          }
-          // lib.optionalAttrs (svcEnabled "offsite-borg") {
-            # Offsite Borg repo target (user@<storagebox-host>:backups/evo-x2).
-            # Root-owned: systemd injects it as EnvironmentFile into the borg
-            # job unit, where it overrides the unit's placeholder BORG_REPO.
-            # The go-live tripwire greps this rendered file for PLACEHOLDER.
-            "borg-env" = {
-              owner = "root";
-              group = "root";
-              mode = "0400";
-              restartUnits = [ "borgbackup-job-hetzner.service" ];
-              content = lib.generators.toKeyValue { } {
-                BORG_REPO = config.sops.placeholder.borg_repo;
+              };
+            }
+            # tq agent pool PapDashboard bridge (dead letters + budget
+            # exhaustion → alerts). DELIBERATELY a dedicated template rendering
+            # ONLY this key: the pool unit's environment is inherited by the
+            # headless crush agents it spawns (arbitrary payloads), so sharing
+            # papdashboard-env (PAP_DISCORD_WEBHOOK) or gatus-env would leak
+            # other services' secrets into every agent process tree.
+            // lib.optionalAttrs (svcEnabled "tq-agent-pool") {
+              "tq-agent-pool-env" = {
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                restartUnits = [ "tq-agent-pool.service" ];
+                content = lib.generators.toKeyValue { } {
+                  TQ_PAP_API_KEY = config.sops.placeholder.papdashboard_api_key;
+                };
+              };
+              # tq-api-env: the write-API token shared by the three consumers
+              # systemd injects it for — tq-api itself (auth), gatus-alert-relay
+              # (incident sink auth) and caddy (problems.<domain> beacon route
+              # header_up). Root-owned 0400 in all three cases: only PID 1 and
+              # root services read it; tq-api's lars user gets it via
+              # EnvironmentFile injection, never the file.
+              "tq-api-env" = {
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                restartUnits = [
+                  "tq-api.service"
+                  "gatus-alert-relay.service"
+                  "caddy.service"
+                ];
+                content = lib.generators.toKeyValue { } {
+                  TQ_API_TOKEN = config.sops.placeholder.tq_api_token;
+                };
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "discordsync") {
+              "discordsync-env" = {
+                owner = "discordsync";
+                group = "discordsync";
+                mode = "0400";
+                # The Immich lookup pair (IMMICH_URL/IMMICH_API_KEY) moved OUT
+                # of this template 2026-10-25 — the provisioner oneshot renders
+                # it into its own 0400 env file (direct api_key table insert;
+                # see discordsync.nix). The verify unit reads that file too, so
+                # no conditional restartUnits here anymore.
+                restartUnits = [ "discordsync.service" ];
+                content = lib.generators.toKeyValue { } {
+                  DISCORD_TOKEN = config.sops.placeholder.discordsync_discord_token;
+                  TURSO_URL = config.sops.placeholder.discordsync_turso_url;
+                  TURSO_AUTH_TOKEN = config.sops.placeholder.discordsync_turso_auth_token;
+                  # Self-alerting: the binary POSTs critical errors to this Discord webhook.
+                  # Sourced from the shared signoz.yaml secret (always decrypted alongside).
+                  DISCORDSYNC_WEBHOOK_URL = config.sops.placeholder.discord_alert_webhook_url;
+                };
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "dns-failover") {
+              "dns-failover-env" = {
+                # Explicit owner: sops-nix's template assertions interpolate
+                # `owner` into the message even when the assertion PASSES —
+                # a null owner crashes `nix eval --json …config.assertions`.
+                # uid/gid default to 0, so root:root preserves semantics.
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                content = lib.generators.toKeyValue { } {
+                  VRRP_AUTH_PASSWORD = config.sops.placeholder.vrrp_auth_password;
+                };
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "cv-server") {
+              "cv-env" = {
+                owner = "cv";
+                group = "cv";
+                mode = "0400";
+                restartUnits = [
+                  "cv-server.service"
+                  "cv-agent.service"
+                ];
+                content = lib.generators.toKeyValue { } (
+                  {
+                    # Guards mutating/admin API routes (X-API-Key header).
+                    # Read/rotate: sudo sops platforms/nixos/secrets/cv.yaml
+                    CV_API_KEY = config.sops.placeholder.cv_api_key;
+                    # Agent brain (2026-11-02): z.ai GLM coding-plan key
+                    # (cv_agent_api_key, copied from crush.yaml zai_api_key —
+                    # endpoint auth verified pre-copy). Defaults pre-wire
+                    # provider/model/base_url (openaicompat / glm-5.3-flash /
+                    # https://api.z.ai/api/coding/paas/v4) — this ONE var
+                    # enables the brain (CV runbook docs/operations/
+                    # cv-agent-timer.md prerequisite 1).
+                    CV_AGENT_API_KEY = config.sops.placeholder.cv_agent_api_key;
+                    # 2026-09-08 runbook addendum: real z.ai latency + 429
+                    # backpressure live-validated over the 1038-app store —
+                    # 120s default is too tight for a full pass.
+                    CV_AGENT_TIMEOUT = "300s";
+                    # openaicompat chat (2026-11-02, owner order): the Synthetic
+                    # key (cv_openaicompat_api_key, copied from crush-daily.yaml
+                    # synthetic_api_key). Binds to openaicompat.api_key via
+                    # bindSpecialEnvVars (accepts both OPENAICOMPAT_API_KEY and
+                    # CV_OPENAICOMPAT_API_KEY; canonical = unprefixed, matches
+                    # the llmsetup name). cv.nix carries base_url +
+                    # chat.model=syn:large:text; HealthCheck is wiring-only
+                    # (zero network calls), so enabled+keyed adds no warn row.
+                    OPENAICOMPAT_API_KEY = config.sops.placeholder.cv_openaicompat_api_key;
+                    # D5.1 citizenship carve-out (defense-market funnel):
+                    # comma-joined ISO-3166 alpha-2 ("de") — SÜG/NATO-bearing
+                    # rows stop categorical-skipping for obtainable regimes.
+                    # Empty value = carve-out off (every clearance demand
+                    # keeps skipping); CV parses it leniently either way.
+                    CV_EVALUATION_CITIZENSHIPS = config.sops.placeholder.cv_evaluation_citizenships;
+                    # CRM sync activation (2026-09-28 prep, live 2026-10-02):
+                    # the value is the crm-server -api-token — declared as the
+                    # crm_api_token secret in modules/nixos/services/crm.nix
+                    # (encrypted in platforms/nixos/secrets/crm.yaml with the
+                    # host age PUBLIC key — the bank-sync-encryption pattern —
+                    # instead of cv.yaml, which needs the host PRIVATE key /
+                    # sudo to modify; same value, different file). Runbook:
+                    # crm repo docs/ops/CV-SYNC.md "Running it under systemd".
+                    CV_CRM_API_KEY = config.sops.placeholder.crm_api_token;
+                    # Funnel reply-loop mailbox (2026-10-27; rotated
+                    # 2026-11-10): the Stalwart JMAP APP PASSWORD for
+                    # pipeline.mailbox (username
+                    # applications@larsartmann.cloud; account provisioned in
+                    # the pbx-artmann hosts/pbx/mail.nix plan). Plain
+                    # passwords are DEAD under the pbx OIDC flip — mint/rotate
+                    # app passwords via admin JMAP (x:AppPassword/set), never
+                    # webadmin password-set. Rotation: mint → sops set →
+                    # restart/deploy (doctrine comment atop this file; CV plan
+                    # doc §3). The poller self-enables once the account
+                    # answers JMAP.
+                  }
+                  // lib.optionalAttrs cvMailboxStaged {
+                    CV_PIPELINE_MAILBOX_PASSWORD = config.sops.placeholder.cv_pipeline_mailbox_password;
+                  }
+                );
+              };
+
+              # Store master key, SCOPED (2026-11-09, SUPERB plan P6): the key
+              # used to live in cv-env, which cv-scan and cv-agent also read —
+              # neither ever calls the credentials store, so the key was
+              # over-exposed. Only cv-server and cv-relogin boot the store;
+              # they and only they get this template.
+              "cv-store-key-env" = {
+                owner = "cv";
+                group = "cv";
+                mode = "0400";
+                restartUnits = [
+                  "cv-server.service"
+                  "cv-relogin.service"
+                ];
+                content = lib.generators.toKeyValue { } {
+                  # go-credentials-store master key (2026-11-06): env-wins
+                  # over the master-key-v1.b64 state-file fallback. CV boots
+                  # the store fail-closed when CV_CREDENTIALS_STORE_ENABLED=1
+                  # and NO usable key resolves.
+                  CREDENTIALS_MASTER_KEY_V1 = config.sops.placeholder.cv_credentials_master_key;
+                };
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "attic-config") {
+              # RS256 (RSA PEM PKCS1), NOT HS256 — the nixpkgs atticd module reads
+              # ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64. Generate with:
+              #   openssl genrsa -traditional 4096 | base64 -w0
+              # root-owned: atticd is a DynamicUser (see secrets block above).
+              "attic-env" = {
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                restartUnits = [ "atticd.service" ];
+                content = lib.generators.toKeyValue { } {
+                  ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64 = config.sops.placeholder.attic_token_rs256_secret_base64;
+                };
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "browser-history") {
+              # Legacy v1 hex env token. The server keeps it as break-glass
+              # (v1 env path = anonymous attribution); remote (non-co-located)
+              # agents fall back to it too. The CO-LOCATED agent gets a real
+              # user-attributed bh_ DB token via the
+              # browser-history-agent-token-provision oneshot instead — the two
+              # values MUST differ (resolveAgentAuth checks the env path first;
+              # equal values short-circuit to anonymous). Root-owned: consumers
+              # read it via systemd EnvironmentFile (PID 1, root).
+              "browser-history-env" = {
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                restartUnits = [
+                  "browser-history.service"
+                ];
+                content = lib.generators.toKeyValue { } {
+                  BROWSER_HISTORY_AGENT_TOKEN = config.sops.placeholder.browser_history_agent_token;
+                };
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "mail-relay") {
+              # SASL password map for the Postfix null client, rendered as a
+              # postfix-readable texthash source ([host]:port user:password —
+              # smtp_sasl_password_maps syntax). texthash (not hash:) reads
+              # this file LIVE at lookup time: no postmap step that would
+              # never re-run on secret rotation. The smtp client daemon runs
+              # as mail_owner (postfix) and is NOT chrooted (nixpkgs master.cf
+              # renders "-"), hence postfix:postfix 0400.
+              "mail-relay-sasl" = {
+                owner = "postfix";
+                group = "postfix";
+                mode = "0400";
+                restartUnits = [ "postfix.service" ];
+                content = "[${config.services.mail-relay.relayHost}]:${toString config.services.mail-relay.relayPort} ${config.services.mail-relay.smtpUsername}:${config.sops.placeholder.mail_relay_password}";
+              };
+            }
+            //
+              lib.optionalAttrs
+                (svcEnabled "inboxclean" && (config.services.inboxclean.paperless.enable or false))
+                {
+                  # PAPERLESS_TOKEN for InboxClean's attachment archiving.
+                  # Root-owned ON PURPOSE: systemd reads EnvironmentFile as PID 1
+                  # (mail-relay-sasl rationale), the service user never needs it.
+                  # Rotation restarts BOTH units so the next sync tick re-reads.
+                  "inboxclean-paperless-env" = {
+                    owner = "root";
+                    group = "root";
+                    mode = "0400";
+                    restartUnits = [
+                      "inboxclean-web.service"
+                      "inboxclean-sync.service"
+                    ];
+                    content = ''
+                      PAPERLESS_TOKEN=${config.sops.placeholder.paperless_api_token}
+                      PAPERLESS_DECRYPT_PASSWORD=${config.sops.placeholder.paperless_decrypt_password}
+                    '';
+                  };
+                }
+            // lib.optionalAttrs (svcEnabled "dns-blocker") {
+              # Retired 2026-08-21: the Bearer token (DNSBLOCKD_AUTH_TOKEN) was
+              # dropped in favor of OIDC SSO as the only dashboard credential.
+              # When Pocket ID grows machine credentials, provision them here.
+            }
+            // lib.optionalAttrs (svcEnabled "offsite-borg") {
+              # Offsite Borg repo target (user@<storagebox-host>:backups/evo-x2).
+              # Root-owned: systemd injects it as EnvironmentFile into the borg
+              # job unit, where it overrides the unit's placeholder BORG_REPO.
+              # The go-live tripwire greps this rendered file for PLACEHOLDER.
+              "borg-env" = {
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                restartUnits = [ "borgbackup-job-hetzner.service" ];
+                content = lib.generators.toKeyValue { } {
+                  BORG_REPO = config.sops.placeholder.borg_repo;
+                };
+              };
+              # The StorageBox key the job, the key pre-flight and the restore
+              # drill read, always newline-terminated: OpenSSH refuses a private
+              # key file whose last line is not newline-terminated with a bare
+              # "Load key: invalid format", and the stored borg_ssh_key value
+              # has no final newline (stored 2026-11-03 through sops --set from a
+              # sed-stripped value). The plain render failed every fire from
+              # go-live to 2026-12-03 while a probe harness that re-added the
+              # newline passed ("auth rc=0", 2026-11-04). One more newline on an
+              # already-terminated value is harmless.
+              "borg-ssh-key" = {
+                path = "/run/secrets/borg_ssh_key";
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                restartUnits = [ "borgbackup-job-hetzner.service" ];
+                content = "${config.sops.placeholder.borg_ssh_key_raw}\n";
               };
             };
-            # The StorageBox key the job, the key pre-flight and the restore
-            # drill read, always newline-terminated: OpenSSH refuses a private
-            # key file whose last line is not newline-terminated with a bare
-            # "Load key: invalid format", and the stored borg_ssh_key value
-            # has no final newline (stored 2026-11-03 through sops --set from a
-            # sed-stripped value). The plain render failed every fire from
-            # go-live to 2026-12-03 while a probe harness that re-added the
-            # newline passed ("auth rc=0", 2026-11-04). One more newline on an
-            # already-terminated value is harmless.
-            "borg-ssh-key" = {
-              path = "/run/secrets/borg_ssh_key";
-              owner = "root";
-              group = "root";
-              mode = "0400";
-              restartUnits = [ "borgbackup-job-hetzner.service" ];
-              content = "${config.sops.placeholder.borg_ssh_key_raw}\n";
-            };
-          };
         };
       };
     };

@@ -692,6 +692,23 @@ let
         && rpi3.boot.kernelPackages.kernel.stdenv.hostPlatform.system == "aarch64-linux";
       msg = "rpi3-dns kernel is no longer cross-compiled: the vendor kernel must build on x86_64 for aarch64 (the build host is evo-x2; its emulated aarch64 build was never run)";
     }
+    {
+      ok =
+        let
+          piSecrets = rpi3.sops.secrets;
+          expected = [
+            "dnsblockd_ca_cert"
+            "dnsblockd_ca_key"
+            "vrrp_auth_password"
+          ];
+          names = builtins.attrNames piSecrets;
+          ownerKnown = owner: owner == null || owner == "root" || rpi3.users.users ? owner;
+        in
+        builtins.length names == builtins.length expected
+        && builtins.all (n: builtins.elem n expected) names
+        && builtins.all (s: ownerKnown s.owner) (builtins.attrValues piSecrets);
+      msg = "rpi3-dns declares a secret outside its two decryptable files, or one whose owner does not exist there: sops-nix installs every secret in one transaction, so the DNS failover would come up with none (2026-12-04)";
+    }
   ];
 
   failed = builtins.filter (c: !c.ok) checks;

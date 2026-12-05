@@ -50,7 +50,6 @@ ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" true ||
 nixos-rebuild "$ACTION" \
   --flake "${FLAKE}#rpi3-dns" \
   --target-host "$TARGET" \
-  --build-host localhost \
   --no-write-lock-file
 
 if [ "$ACTION" = "switch" ]; then
