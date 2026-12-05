@@ -2575,7 +2575,7 @@
                 ln -s "$(uname -n)-$FAKE_OWNER_PID" "$HELIUM_PROFILE_DIR/SingletonLock"
               fi
             '';
-            heliumOpen = args: pkgs.callPackage (root + "/pkgs/helium-open.nix") (args // { systemd = fakeSystemd true; });
+            heliumOpen = args: pkgs.callPackage (root + "/pkgs/helium-open.nix") ({ systemd = fakeSystemd true; } // args);
           in
           pkgs.runCommand "helium-open-selftest" { nativeBuildInputs = [ pkgs.bash pkgs.perl ]; } ''
             export PATH="${fakeHelium}/bin:$PATH"

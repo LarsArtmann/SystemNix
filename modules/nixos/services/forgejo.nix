@@ -1819,6 +1819,7 @@ _: {
         # coverage assertion (config.assertions) keeps this row honest.
         services.buildcache.recoveryRestartUnits = [
           "forgejo-runner-${utils.escapeSystemdPath hostName}.service"
+          "projects-management-automation.service"
         ];
 
         # Keep-alive (2026-10-27, owner directive "the runner should just
