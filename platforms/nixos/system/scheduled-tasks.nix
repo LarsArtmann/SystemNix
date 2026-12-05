@@ -86,7 +86,11 @@ let
       # never resolve a user-planted link: both parents must be real dirs
       [ -L "$trash_root" ] && continue
       [ -L "$trash_root/files" ] && continue
+      # An empty value must never reach date: GNU date reads an empty string
+      # as midnight today (exit 0), which would date an undated entry.
       deleted_at=$(sed -n 's/^DeletionDate=//p' -- "$trashinfo" 2>/dev/null || true)
+      deleted_at=''${deleted_at//[[:space:]]/}
+      [ -n "$deleted_at" ] || continue
       deleted_epoch=$(date -d "$deleted_at" +%s 2>/dev/null) || deleted_epoch=0
       [ "$deleted_epoch" -gt 0 ] 2>/dev/null || continue
       [ "$deleted_epoch" -lt "$trash_cutoff" ] || continue
