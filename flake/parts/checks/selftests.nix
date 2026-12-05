@@ -2577,14 +2577,14 @@
             '';
             heliumOpen = args: pkgs.callPackage (root + "/pkgs/helium-open.nix") (args // { systemd = fakeSystemd true; });
           in
-          pkgs.runCommand "helium-open-selftest" { nativeBuildInputs = [ pkgs.bash ]; } ''
+          pkgs.runCommand "helium-open-selftest" { nativeBuildInputs = [ pkgs.bash pkgs.perl ]; } ''
             export PATH="${fakeHelium}/bin:$PATH"
             fx=$(mktemp -d)
             export FAKE_LOG="$fx/log" FAKE_REPLACED="$fx/replaced" HELIUM_PROFILE_DIR="$fx/profile"
             mkdir -p "$HELIUM_PROFILE_DIR"
             fail() { echo "FAIL: helium-open-selftest: $*" >&2; exit 1; }
             run() { local rc=0; "$@" >"$fx/out" 2>&1 || rc=$?; echo "$rc"; }
-            bash -c 'exec -a "helium --ozone-platform-hint=auto" sleep 600' &
+            bash -c 'exec -a "helium --ozone-platform-hint=auto" perl -e "sleep 600"' &
             owner=$!
             export FAKE_OWNER_PID=$owner
             trap 'kill $owner 2>/dev/null || true' EXIT
