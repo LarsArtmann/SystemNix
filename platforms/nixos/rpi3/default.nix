@@ -222,7 +222,13 @@ in
     pkgs.btop
     pkgs.dig
     pkgs.nur.repos.charmbracelet.crush
+    pkgs.tree
   ];
+
+  # The evo-x2 shortcut `t` (platforms/common/programs/shell-aliases.nix)
+  # lives in home-manager config; root on this host has no home-manager, so
+  # the same alias is repeated here for the system shells.
+  programs.bash.shellAliases.t = "tree -h -L 2 -C --dirsfirst";
 
   systemd = {
     timers.crush-update-providers = {
