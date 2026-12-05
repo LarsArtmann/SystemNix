@@ -1,0 +1,166 @@
+# Pin for the llama-vlm accelerator switch (pure eval, no VM; 2026-12-05
+# iGPU flip of the two vision servers).
+#
+# services.llama-vlm.accelerator decides where every vision model runs.
+# "igpu" moves each layer into GTT through the HIP build; the unit shape
+# that keeps it working is llama-chat's: the render group + strict device
+# cgroup (a non-root unit reaches /dev/kfd, never the NPU node), the ROCm
+# runtime env, and `--gpu-layers all --load-mode none --parallel 1`. This
+# check makes each half a tested invariant per server, and pins that "cpu"
+# stays the old unit: no GPU flag, no render group, no device policy.
+#
+# A MINIMAL nixosSystem, not evo-x2 (test-llama-chat-accelerator.nix
+# rationale).
+{
+  pkgs,
+  inputs,
+  system,
+}:
+let
+  lib = inputs.nixpkgs.lib;
+
+  llamaVlmModule =
+    (import ../modules/nixos/services/llama-vlm.nix { }).flake.nixosModules.llama-vlm;
+
+  primaryUserStub = {
+    options.users.primaryUser = lib.mkOption { type = lib.types.str; };
+    config.users.primaryUser = "lars";
+  };
+
+  eval =
+    extra:
+    (lib.nixosSystem {
+      inherit system;
+      modules = [
+        llamaVlmModule
+        primaryUserStub
+        # psi-wait-gate lives in the SystemNix overlay, not in plain nixpkgs.
+        {
+          nixpkgs.pkgs = pkgs.extend (
+            _final: prev: {
+              psi-wait-gate = prev.runCommand "psi-wait-gate-stub" { } ''
+                mkdir -p $out/bin
+                touch $out/bin/psi-wait-gate
+              '';
+            }
+          );
+        }
+        {
+          system.stateVersion = "26.11";
+          services.llama-vlm = {
+            enable = true;
+            servers.dummy = {
+              port = 18137;
+              backendPort = 18138;
+              modelPath = "/tmp/model.gguf";
+              mmprojPath = "/tmp/mmproj.gguf";
+              extraArgs = [
+                "--alias"
+                "dummy"
+              ];
+            };
+          };
+        }
+        extra
+      ];
+    }).config;
+
+  igpu = eval { services.llama-vlm.accelerator = "igpu"; };
+  cpu = eval { };
+
+  igpuUnit = igpu.systemd.services.llama-vlm-dummy;
+  cpuUnit = cpu.systemd.services.llama-vlm-dummy;
+  igpuExec = igpuUnit.serviceConfig.ExecStart;
+  cpuExec = cpuUnit.serviceConfig.ExecStart;
+
+  hasAllow =
+    sc: needle: builtins.any (entry: lib.hasPrefix needle (toString entry)) (sc.DeviceAllow or [ ]);
+
+  cases = [
+    {
+      name = "igpu: ExecStart lost --gpu-layers all";
+      pass = lib.hasInfix " --gpu-layers all " igpuExec;
+    }
+    {
+      name = "igpu: ExecStart lost --load-mode none";
+      pass = lib.hasInfix " --load-mode none " igpuExec;
+    }
+    {
+      name = "igpu: ExecStart lost --parallel 1";
+      pass = lib.hasInfix " --parallel 1 " igpuExec;
+    }
+    {
+      name = "igpu: ExecStart lost --mmproj (the vision projector)";
+      pass = lib.hasInfix " --mmproj /tmp/mmproj.gguf " igpuExec;
+    }
+    {
+      name = "igpu: GPU flags must precede the server's own extraArgs";
+      pass = (lib.stringLength (builtins.head (lib.splitString " --gpu-layers " igpuExec))) < (lib.stringLength (builtins.head (lib.splitString " --alias dummy" igpuExec)));
+    }
+    {
+      name = "igpu: no render group — /dev/kfd is unreachable for a non-root unit";
+      pass = igpuUnit.serviceConfig.SupplementaryGroups or [ ] == [ "render" ];
+    }
+    {
+      name = "igpu: device policy is not strict";
+      pass = igpuUnit.serviceConfig.DevicePolicy or "" == "strict";
+    }
+    {
+      name = "igpu: /dev/kfd missing from DeviceAllow";
+      pass = hasAllow igpuUnit.serviceConfig "/dev/kfd";
+    }
+    {
+      name = "igpu: char-drm missing from DeviceAllow";
+      pass = hasAllow igpuUnit.serviceConfig "char-drm";
+    }
+    {
+      name = "igpu: HSA_OVERRIDE_GFX_VERSION missing from the unit environment";
+      pass = igpuUnit.environment.HSA_OVERRIDE_GFX_VERSION or "" == "11.5.1";
+    }
+    {
+      name = "igpu: HSA_ENABLE_SDMA missing from the unit environment";
+      pass = igpuUnit.environment.HSA_ENABLE_SDMA or "" == "0";
+    }
+    {
+      name = "igpu: LD_LIBRARY_PATH no longer names the ROCm runtime";
+      pass = lib.hasInfix "rocm-runtime" (igpuUnit.environment.LD_LIBRARY_PATH or "");
+    }
+    {
+      name = "igpu: package is not the HIP build (forked from llama-chat's)";
+      pass = igpu.services.llama-vlm.package.outPath == (pkgs.llama-cpp.override { rocmSupport = true; }).outPath;
+    }
+    {
+      name = "igpu: MemoryMax no longer rendered";
+      pass = igpuUnit.serviceConfig.MemoryMax == "24G";
+    }
+    {
+      name = "cpu: ExecStart grew GPU flags";
+      pass = !(lib.hasInfix "--gpu-layers" cpuExec || lib.hasInfix "--load-mode" cpuExec || lib.hasInfix "--parallel" cpuExec);
+    }
+    {
+      name = "cpu: unit gained a render group";
+      pass = cpuUnit.serviceConfig.SupplementaryGroups or [ ] == [ ];
+    }
+    {
+      name = "cpu: unit gained a device policy";
+      pass = !(cpuUnit.serviceConfig ? DevicePolicy);
+    }
+    {
+      name = "cpu: unit gained ROCm environment";
+      pass = !(cpuUnit.environment ? HSA_OVERRIDE_GFX_VERSION) && !(cpuUnit.environment ? LD_LIBRARY_PATH);
+    }
+    {
+      name = "cpu: package is no longer the plain llama.cpp build";
+      pass = cpu.services.llama-vlm.package == pkgs.llama-cpp;
+    }
+  ];
+
+  broken = map (c: c.name) (builtins.filter (c: !c.pass) cases);
+in
+if broken == [ ] then
+  pkgs.runCommand "llama-vlm-accelerator-render-test" { } "touch $out"
+else
+  pkgs.runCommand "llama-vlm-accelerator-render-test" { } ''
+    echo "llama-vlm accelerator render test FAILED for: ${lib.concatStringsSep ", " broken}"
+    exit 1
+  ''

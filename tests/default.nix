@@ -114,6 +114,7 @@ in
   inboxclean-paperless = import ./test-inboxclean-paperless.nix { inherit pkgs inputs system; };
   bank-sync-paperless = import ./test-bank-sync-paperless.nix { inherit pkgs inputs system; };
   llama-chat-accelerator = import ./test-llama-chat-accelerator.nix { inherit pkgs inputs system; };
+  llama-vlm-accelerator = import ./test-llama-vlm-accelerator.nix { inherit pkgs inputs system; };
   mail-relay = makeTest (import ./test-mail-relay.nix { inherit pkgs; });
   wifi-failover = makeTest (import ./test-wifi-failover.nix { inherit inputs; });
   # Pure-eval pin for the delegation layer (gateway feed, reachability
