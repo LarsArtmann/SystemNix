@@ -390,11 +390,11 @@
               # snapshot with `git status` on its configured watch path
               # (/home/lars/projects, not a repository), so until pma
               # computes it per repo this check can fail on transport or on
-              # a 404 (binary predates /backlog) only. The 2026-12-04
-              # 20:38..21:43 and 22:03..22:23 alerts were that: the daemon
-              # was stalled (PMA Daemon Health red over the same windows)
-              # and the old text claimed a 24h backlog. Upstream fix row:
-              # docs/todo/upstream.md.
+              # a 404 (binary predates /backlog) only. The 2026-12-04 20:53
+              # and 22:13 alerts (resolved 21:48 and 22:28) were that: the
+              # daemon was stalled (PMA Daemon Health red over the same
+              # windows) and the old text claimed a 24h backlog. Upstream
+              # fix row: docs/todo/upstream.md.
               #
               # client.timeout: gatus defaults to 10 s, and every poll pays
               # a cold snapshot (the daemon caches 5 min, this interval is
