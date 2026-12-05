@@ -121,6 +121,10 @@
     # no DeletionDate at all: cannot be judged, must stay
     machine.succeed("echo undated > /tmp/.Trash-1234/files/undated.3 && touch -m -d '5 hours ago' /tmp/.Trash-1234/files/undated.3")
     machine.succeed("printf '[Trash Info]\\nPath=undated\\n' > /tmp/.Trash-1234/info/undated.3.trashinfo")
+    # a dot-named record: the glob * skips dotfiles, so the arm needs its own
+    # pattern for them (found in the live hoard 2026-12-05: a .dockerignore)
+    machine.succeed("echo dot > /tmp/.Trash-1234/files/.dot-aged.4")
+    machine.succeed(f"printf '[Trash Info]\\nPath=.dot-aged\\nDeletionDate={aged_deletion}\\n' > /tmp/.Trash-1234/info/.dot-aged.4.trashinfo")
     # the whole trash dir belongs to another user, 0700 like trash-cli leaves it
     machine.succeed("chown -R trashowner:trashowner /tmp/.Trash-1234")
 
@@ -132,8 +136,10 @@
     machine.succeed("test -e /tmp/.Trash-1234/info/fresh.1.trashinfo")
     machine.succeed("test -e /tmp/.Trash-1234/files/undated.3")    # so does an undatable one
     machine.succeed("test -e /tmp/.Trash-1234/info/undated.3.trashinfo")
+    machine.fail("test -e /tmp/.Trash-1234/files/.dot-aged.4")           # a dot-named aged entry goes too
+    machine.fail("test -e /tmp/.Trash-1234/info/.dot-aged.4.trashinfo")
     machine.succeed("test -d /tmp/.Trash-1234")                    # the trash dir itself stays
-    machine.succeed("journalctl -u tmp-cleanup.service | grep -- 'purged 1 aged trash entries'")
+    machine.succeed("journalctl -u tmp-cleanup.service | grep -- 'purged 2 aged trash entries'")
 
     # ---- Scenario 2: mechanism — deleting a PrivateTmp backing dir kills /tmp in the namespace ----
     pid = machine.succeed("systemctl show -p MainPID --value private-tmp-probe.service").strip()

@@ -76,11 +76,12 @@ let
     # grace as every other /tmp entry, judged by trash-cli's own DeletionDate
     # (the moved file keeps its old mtime). Only files/<name> and
     # info/<name>.trashinfo of a datable entry go: the trash dir, an entry
-    # that cannot be dated, and a late one stay.
+    # that cannot be dated, and a late one stay. A dot-named record gets its
+    # own glob, because * skips dotfiles.
     purged=0
     now_epoch=$(date +%s)
     trash_cutoff=$((now_epoch - THRESHOLD_MIN * 60))
-    for trashinfo in /tmp/.Trash-*/info/*.trashinfo; do
+    for trashinfo in /tmp/.Trash-*/info/*.trashinfo /tmp/.Trash-*/info/.*.trashinfo; do
       [ -f "$trashinfo" ] && [ ! -L "$trashinfo" ] || continue
       trash_root=''${trashinfo%/info/*}
       # never resolve a user-planted link: both parents must be real dirs
