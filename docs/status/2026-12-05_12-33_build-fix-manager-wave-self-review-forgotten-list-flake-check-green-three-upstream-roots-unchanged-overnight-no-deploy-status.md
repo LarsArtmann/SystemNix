@@ -161,4 +161,8 @@ Short list; details in section e: a rendered-scripts syntax gate (would have cau
 
 ## Harvest record
 
-Thirteen library-only rows appended from this report at 12:59 (queue mint cap and open-row ratchet reached, so no queue twins): `docs/todo/pipeline.md` six (rendered-scripts check, section 11 hole, port decision, negative-test backlog, Leg C pins, calm trigger), `docs/todo/services.md` four (warm-up budget, plan note, containment decision, post-deploy verification bundle), `docs/todo/security.md` one (live reachability probes), `docs/todo/upstream.md` two (daemon lock-and-shim batching, vendorHash shim sweep). each cites this file. The TODO gate result is appended below as the last line of this record.
+Thirteen library-only rows appended from this report at 12:59 (queue mint cap and open-row ratchet reached, so no queue twins): `docs/todo/pipeline.md` six (rendered-scripts check, section 11 hole, port decision, negative-test backlog, Leg C pins, calm trigger), `docs/todo/services.md` four (warm-up budget, plan note, containment decision, post-deploy verification bundle), `docs/todo/security.md` one (live reachability probes), `docs/todo/upstream.md` two (daemon lock-and-shim batching, vendorHash shim sweep). Each cites this file.
+
+Closed while the report was written: f.12, the lock-with-shims ordering rule, is a third bullet in `docs/agents/nix-flakes.md` (13:04).
+
+TODO gate after this report's harvest (13:01 to 13:04): rc 0, `OK: TODO queue/library structure clean`, 3 WARN lines, all unchanged from yesterday (3588 open queue rows against the ratchet cap 3555; 133 queue/library pairing drifts; 127 reports with an f section not harvested).
