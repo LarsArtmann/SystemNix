@@ -257,6 +257,28 @@
         systemd.services.projects-management-automation.unitConfig.RequiresMountsFor =
           lib.optionals (builtins.hasAttr "/home/lars/projects" config.fileSystems)
             [ "/home/lars/projects" ];
+
+        # Go caches for the build gate (2026-12-05): the gate (pma-daemon
+        # buildgate.go runStep) runs `go build` + `go vet` with GOWORK=off and
+        # the unit env, which carries no GO* vars, so Go used its defaults:
+        # GOCACHE=$HOME/.cache/go-build. On this host that is a home-manager
+        # symlink into /mnt/buildcache/go-build, and upstream's
+        # ProtectSystem=strict left that mount read-only inside the sandbox:
+        # 9213 gate runs since 2026-12-04 22:00 died with
+        # `open /home/lars/.cache/go-build/<id>-d: read-only file system`
+        # (journalctl -u projects-management-automation), every commit held.
+        # Fix: the mount writable for the unit + the login shell's caches and
+        # flags (printenv GO*: same four values), so the gate measures the
+        # tree, not a read-only cache. With a writable cache the gate passes
+        # in ~15s and the daemon commits right after. Second definition of
+        # RequiresMountsFor: list options append, the /home/lars/projects line
+        # above stays as is. Gated on the MOUNT being declared, same hasAttr
+        # pattern as above: a ReadWritePaths entry whose mount is absent
+        # aborts the unit's namespace setup (226/NAMESPACE, see
+        # buildcache.nix "gate the MOUNT, not the path").
+        systemd.services.projects-management-automation.unitConfig.RequiresMountsFor =
+          lib.optionals (builtins.hasAttr "/mnt/buildcache" config.fileSystems)
+            [ "/mnt/buildcache" ];
         systemd.services.projects-management-automation.serviceConfig = lib.mkMerge [
           {
             Type = lib.mkForce "exec";
@@ -312,6 +334,18 @@
               # wins). Registry: lib/ports.nix pma-health = 9420.
               "PMA_HEALTH_LISTEN_ADDR=127.0.0.1:${toString ports.pma-health}"
             ];
+          }
+          {
+            ReadWritePaths = lib.optionals (builtins.hasAttr "/mnt/buildcache" config.fileSystems)
+              [ "/mnt/buildcache" ];
+            # mkAfter so these land after upstream's raw Environment list
+            # (later wins, same mechanism as the entries above).
+            Environment = lib.mkIf (builtins.hasAttr "/mnt/buildcache" config.fileSystems) (lib.mkAfter [
+              "GOCACHE=/mnt/buildcache/go-build"
+              "GOMODCACHE=/mnt/buildcache/go-mod"
+              "GOEXPERIMENT=jsonv2"
+              "GOPRIVATE=github.com/larsartmann/*,github.com/LarsArtmann/*"
+            ]);
           }
           ioTier.build
         ];
