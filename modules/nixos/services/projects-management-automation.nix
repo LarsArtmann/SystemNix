@@ -255,8 +255,11 @@
         # beneath it. Conditional on the mount being declared (VM/test hosts
         # unaffected; clickhouse hasAttr pattern).
         systemd.services.projects-management-automation.unitConfig.RequiresMountsFor =
-          lib.optionals (builtins.hasAttr "/home/lars/projects" config.fileSystems)
-            [ "/home/lars/projects" ];
+          lib.optionals (builtins.hasAttr "/home/lars/projects" config.fileSystems) [ "/home/lars/projects" ]
+          # buildcache mount for the gate's Go caches (2026-12-05, see the
+          # comment below): same mount-gated append. One definition only:
+          # a second one is a duplicate-attribute error in Nix.
+          ++ lib.optionals (builtins.hasAttr "/mnt/buildcache" config.fileSystems) [ "/mnt/buildcache" ];
 
         # Go caches for the build gate (2026-12-05): the gate (pma-daemon
         # buildgate.go runStep) runs `go build` + `go vet` with GOWORK=off and
@@ -334,16 +337,19 @@
             ];
           }
           {
-            ReadWritePaths = lib.optionals (builtins.hasAttr "/mnt/buildcache" config.fileSystems)
-              [ "/mnt/buildcache" ];
+            ReadWritePaths = lib.optionals (builtins.hasAttr "/mnt/buildcache" config.fileSystems) [
+              "/mnt/buildcache"
+            ];
             # mkAfter so these land after upstream's raw Environment list
             # (later wins, same mechanism as the entries above).
-            Environment = lib.mkIf (builtins.hasAttr "/mnt/buildcache" config.fileSystems) (lib.mkAfter [
-              "GOCACHE=/mnt/buildcache/go-build"
-              "GOMODCACHE=/mnt/buildcache/go-mod"
-              "GOEXPERIMENT=jsonv2"
-              "GOPRIVATE=github.com/larsartmann/*,github.com/LarsArtmann/*"
-            ]);
+            Environment = lib.mkIf (builtins.hasAttr "/mnt/buildcache" config.fileSystems) (
+              lib.mkAfter [
+                "GOCACHE=/mnt/buildcache/go-build"
+                "GOMODCACHE=/mnt/buildcache/go-mod"
+                "GOEXPERIMENT=jsonv2"
+                "GOPRIVATE=github.com/larsartmann/*,github.com/LarsArtmann/*"
+              ]
+            );
           }
           ioTier.build
         ];
