@@ -45,6 +45,13 @@
 # only. After a chat PASS, probe a real completion against --port yourself
 # before trusting the build.
 #
+# Blind spot (2026-12-05): an IDLE spin passes as PASS. SPIN needs /health to
+# stay dark, and a ROCr AsyncEventsLoop busy-spin (rocm-systems#12674: one
+# thread at 100% of a core while the GPU context sits idle, every request
+# answered) keeps /health at 200. ROCm 7.2.3/7.2.4 do not spin; a float onto
+# the 7.14 line would. Read the cpu_delta lines of a PASS yourself until the
+# idle leg exists (docs/todo/ai-stack.md row "Add an idle-spin leg ...").
+#
 # The llama-rag module must be DISABLED while soaking (default guard; the
 # candidate binds a scratch port, but a concurrent real server on the GPU
 # invalidates the CPU baseline). Run INSIDE a quiet-IO window: the guard
