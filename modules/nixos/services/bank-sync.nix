@@ -1186,6 +1186,14 @@
                 # windowing (single blips reset on recovery, streaks re-seed
                 # after restart) so gatus only pattern-matches the text —
                 # no PromQL for a ratio-over-time condition.
+                # The check has a SECOND failure mode: the /metrics scrape
+                # itself failing (timeout / non-200), which says nothing
+                # about syncs. 2026-12-04 06:43 it fired three probes in a
+                # row during the IO/thermal storm with every cycle green
+                # and the streak at 0, and a one-cause text ("sustained
+                # provider outage") sent the responder after an outage that
+                # did not exist. The alert names both causes and how to
+                # tell them apart (docs/services/bank-sync.md).
                 {
                   name = "Bank-Sync Sync Sustained";
                   group = "Finance";
@@ -1195,7 +1203,7 @@
                     "[STATUS] == 200"
                     "[BODY] == pat(*\nbank_sync_sync_sustained_failure 0\n*)"
                   ];
-                  alert = "Bank-Sync: syncs failing >= 4 consecutive cycles (~1h) — sustained provider outage behind a green dashboard. Check journalctl -u bank-sync -n 100 and read bank_sync_sync_consecutive_failures per provider on /metrics.";
+                  alert = "Bank-Sync sustained-failure sentinel is red; two possible causes, tell them apart before acting. (1) GAUGE: bank_sync_sync_sustained_failure is 1, syncs failing >= 4 consecutive cycles (~1h), a sustained provider outage behind a green dashboard; check journalctl -u bank-sync -n 100 and read bank_sync_sync_consecutive_failures per provider on /metrics. (2) SCRAPE: the /metrics request itself failed (timeout or non-200); the exporter was starved (IO/thermal-storm class) and no sync failed; its cgroup also sits pinned at the 410M MemoryHigh throttle under load. SCRAPE is the verdict when the streak reads 0 once the endpoint answers and the sibling /metrics checks (Sync Health, SCA Tokenless Streak) went red in the same minutes; the 2026-12-04 06:43 case: all three fired together with every cycle green. Procedure: docs/services/bank-sync.md.";
                 }
               ];
               homepage = {
