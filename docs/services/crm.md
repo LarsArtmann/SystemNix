@@ -17,9 +17,10 @@ auth/OIDC flags, the DNS gate, portable hardening) lives upstream at
 `crm/nix/nixos-module.nix`, imported via `inputs.crm.nixosModules.default`
 (floats on `?ref=refs/heads/master` since 2026-11-13; last verified rev
 `f6ccd43`). `modules/nixos/services/crm.nix` layers only site
-specifics: the vendorHash shim, primary-user identity, the sops API-token
-template, the Pocket ID client-secret bridge, pool backups, alarms, and
-the catalog + integration fan-out.
+specifics: the vendorHash shim ledger (no override live since 2026-12-05;
+re-add only on first-hand FOD evidence), primary-user identity, the sops
+API-token template, the Pocket ID client-secret bridge, pool backups,
+alarms, and the catalog + integration fan-out.
 
 ## Surfaces
 
@@ -140,7 +141,17 @@ Flip ladder (plan graph T5 → T9 → T13 — books must exist first):
   page (the journal persists auth-on).
 - **The package builds from the PUSHED tip** of `github:LarsArtmann/crm`
   (flake input). Unpushed local commits are NOT deployed — push, then
-  `nix flake lock --update-input crm`, then deploy.
+  `nix flake update crm` (the bare-argument form; `nix flake lock
+  --update-input crm` silently no-ops on this nix), then deploy.
+- **Unfree package (2026-12-05)**: crm is private, so its package meta is
+  honestly `licenses.unfree` (since `bd1c8c4`). The allowance has to ship in
+  crm's own flake (`config.allowUnfree = true` in its `perSystem` nixpkgs
+  import, the journal pattern); a consumer cannot grant it, and every rev
+  WITHOUT it refuses to evaluate in any pure eval: SystemNix's battery then
+  dies at step 1 with `Refusing to evaluate package 'kith-crm-…' … unfree
+  license`. Never float the `crm` lock into that range (`bd1c8c4` up to the
+  rev that carries the allowance). Mechanism and the proof recipe for an
+  unpushed upstream fix: `docs/agents/go-ecosystem.md` (unfree paragraph).
 - **CV-mirror view-key split (2026-10-27 → REPAIRED 2026-11-08)**: the branded-id era
   left 1,993 deal + 178 company view rows keyed `StreamMarker:<ulid>` while /rest echoed
   and looked up bare ids — every CV-stored link 404'd, re-links re-found the same ghost,
