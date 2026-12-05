@@ -45,6 +45,7 @@ in
     ../../common/locale.nix
     ../system/local-network.nix
     ../system/primary-user.nix
+    ./desktop.nix
   ];
 
   system.stateVersion = "25.11";

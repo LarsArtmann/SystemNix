@@ -232,7 +232,20 @@ in
             # never persists the keys back. No restartUnits: read
             # interactively at crush session start. hyper stays store-owned
             # (OAuth refresh state, self-rotating — not a static key).
-            // lib.optionalAttrs (builtins.hasAttr primaryUser config.users.users) (
+            #
+            # Guard (2026-12-05): NOT "a primary user exists". rpi3-dns gets
+            # a `lars` user for its desktop but must never decrypt AI keys
+            # (owner policy: the Pi is recipient of exactly two sops files),
+            # and sops-nix installs all declared secrets in one transaction,
+            # so one undecryptable file would also drop its DNS failover
+            # secrets. The host-visible consumer is the AI desktop stack:
+            # quotaboard-env (below) renders zai_api_key and is gated on
+            # services.crush-daily, as is the crush-daily.yaml sibling. The
+            # Pi runs neither (its crush-update-providers timer needs no
+            # key). The HM crushrc only reads these files when they exist
+            # (crush_key disables an unprovisioned provider), so a host
+            # without them keeps a working crush.
+            // lib.optionalAttrs (svcEnabled "crush-daily") (
               mkSecrets "crush.yaml"
                 {
                   owner = primaryUser;
