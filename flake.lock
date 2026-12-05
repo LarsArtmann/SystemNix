@@ -12334,11 +12334,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796367314,
-        "narHash": "sha256-/0TKCB9O1yyC6YJ4mCFHPBQkQu4mN9XxQjZCqdegLWU=",
+        "lastModified": 1796421577,
+        "narHash": "sha256-7fOjj2hbk2eY1uaKoCt3Z/nlZqxHyinpHIvOeAJjwSY=",
         "ref": "refs/heads/main",
-        "rev": "a57ac345eda576326ab27be91ebb931cc59b279c",
-        "revCount": 435,
+        "rev": "523b5fe57caa67f069d32543ab782e47cf785373",
+        "revCount": 436,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/tracking-papers"
       },
