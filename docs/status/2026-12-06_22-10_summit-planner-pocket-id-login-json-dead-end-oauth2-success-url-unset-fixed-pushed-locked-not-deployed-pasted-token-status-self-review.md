@@ -18,7 +18,7 @@ The session token the owner pasted into this chat is valid until 2026-12-07 19:2
 | --- | --- |
 | Root cause, read from the library | `usermgmt/v4@v4.20.0/oauth2_http.go:40-71`: the callback calls `setSessionCookie`, then `http.Redirect` only when `oauth2SuccessURL != ""`, else `writeJSON(w, 200, resp)`. The field is documented at `http.go:91-98`. summit-planner's `handlerCfg` (`internal/identity/identity.go:203-214` before the fix) set neither URL |
 | Fix | `internal/identity/identity.go:218-219`: `OAuth2SuccessURL: "/"`, `OAuth2ErrorURL: "/login"`. Commit `ea1176f` (daemon-swept 20:20:11, heuristic message) |
-| The landing matches the passkey flow | `loginpage/v4@v4.16.0/handler.go:249` (`Redirect: safeRedirectPath(config.Redirect)`), fed from `setup.go:350` with `LoginRedirect: "/"` (`identity.go:216-217`) |
+| The landing matches the passkey flow | `loginpage/v4@v4.16.0/handler.go:249` (`Redirect: safeRedirectPath(config.Redirect)`), fed from `setup.go:350` with `LoginRedirect: "/"` (`identity.go:224` at `ea1176f`) |
 | Regression test | `TestOIDCAddsFederatedLogin`, `identity_test.go:369-387`: a parameter-less callback must answer 302 to `/login?error=…` |
 | Mutation proof | Detached worktree at `ea1176f`. Fix present: `ok`. Reverse hunk applied: `--- FAIL: TestOIDCAddsFederatedLogin` with `identity_test.go:380: failed callback: want 302 to the login page, got 400 body: {"error":"code and state query parameters are required"}`. Forward hunk applied: `ok`. Worktree clean and removed |
 | Suite | `go test ./... -count=1`: all packages ok (go1.27.4), run on the fix and again after the lint edits |
@@ -68,7 +68,7 @@ The session token the owner pasted into this chat is valid until 2026-12-07 19:2
 | 22:09 | Live unit still the 13:35:52 binary: the defect is live, 8 h 33 min and counting | journal |
 
 The owner found the defect 5 h 51 min after it went live. Nothing monitored it: the gatus check
-probes `/healthz`, which is public and was green the whole time.
+probes `/healthz` (runbook row), a public route that never touches the sign-in flow.
 
 ## a) FULLY DONE
 
@@ -119,8 +119,9 @@ probes `/healthz`, which is public and was green the whole time.
 
 ## d) TOTALLY FUCKED UP
 
-1. **Live defect: the SSO path dead-ends and prints the session token into the page.** Every
-   Pocket ID login since 13:35:52 today ends on raw JSON at the callback URL. Severity: the
+1. **Live defect: the SSO path dead-ends and prints the session token into the page.** By the
+   code the live binary runs, every Pocket ID login since 13:35:52 today ends on raw JSON at the
+   callback URL (one instance observed, the owner's). Severity: the
    feature is unusable as shipped, and the page shows a bearer token, which is how it reached this
    chat. Root cause: two unset fields. Mitigation: reload the site root (the cookie is set). Fix:
    `ea1176f`, one deploy away.
@@ -229,4 +230,5 @@ wait for the owner's go-ahead before they are routed (queue rule: close as many 
 - Two commits of mine are test-only and were unpushed at 21:59 (`3dfcda5`, `ee2620f`); the push
   automation carries them. They are not in the SystemNix lock and do not change the binary.
 - The authorization code and the `state` value in the pasted URL were consumed by the request that
-  produced the JSON. They are not reproduced here and neither is the token.
+  produced the JSON (the callback redeemed the code; a replay of either is refused by design, which
+  I did not re-read). They are not reproduced here and neither is the token.
