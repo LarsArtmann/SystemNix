@@ -734,13 +734,89 @@ let
       msg = "greetd lost its multi-user.target anchor: this host never reaches graphical.target, and an unanchored greetd restart-looped 622 times";
     }
     {
+      # The session greetd starts, read from the REAL wrapper (the store
+      # path of the command), not from the module source. The first stage-1
+      # wrapper ran dbus-run-session -- niri-session: the private bus address
+      # outlived the session in the user manager's environment, the lars
+      # user bus could not come up again (deploy exit 4) and greetd
+      # restart-looped 622 times.
+      ok =
+        let
+          session = builtins.readFile rpi3.services.greetd.settings.default_session.command;
+        in
+        pkgs.lib.hasInfix "WLR_RENDERER=pixman" session
+        && pkgs.lib.hasInfix "/bin/labwc" session
+        && !pkgs.lib.hasInfix "dbus-run-session" session
+        && !pkgs.lib.hasInfix "niri" session;
+      msg = "rpi3-dns greetd session wrapper drifted: it must export WLR_RENDERER=pixman and run /bin/labwc — dbus-run-session (it poisoned the lars user bus: deploy exit 4, 622 greetd restarts) and niri (no outputs on the Pi) must stay out of it";
+    }
+    {
       # foot is a home-manager user package on the Pi (desktop.nix
       # programs.foot), NOT a systemPackages entry: the leg reads the HM
-      # user config, the option that really exists.
+      # user config, the option that really exists. labwc is pinned through
+      # systemd.packages, where it ships labwc-session.target (the autostart
+      # binds graphical-session.target to it); niri must stay off.
       ok =
-        rpi3.programs.niri.enable
-        && rpi3.home-manager.users.${rpi3.users.primaryUser}.programs.foot.enable;
-      msg = "rpi3-dns must keep the stage 1 desktop (niri enabled, foot installed)";
+        !rpi3.programs.niri.enable
+        && rpi3.home-manager.users.${rpi3.users.primaryUser}.programs.foot.enable
+        && builtins.any (p: (p.pname or "") == "labwc") rpi3.systemd.packages;
+      msg = "rpi3-dns must keep its labwc desktop: niri off, the labwc package in systemd.packages (it ships labwc-session.target), foot installed via home-manager";
+    }
+    {
+      # Every process the session starts lives in this slice: past its
+      # MemoryMax the kernel kills a session process (Helium carries the
+      # highest OOM score) instead of pushing the resolver out to swap.
+      ok =
+        let
+          slice = rpi3.systemd.slices."user-1000";
+        in
+        toString slice.sliceConfig.MemoryMax == "310M"
+        && toString slice.sliceConfig.MemorySwapMax == "0"
+        && slice.unitConfig.Slice == "user.slice";
+      msg = "rpi3-dns session slice user-1000 drifted: MemoryMax must stay 310M with MemorySwapMax 0 under user.slice — an uncapped session pushes the resolver out to swap instead of losing a browser";
+    }
+    {
+      # helium.service must stay the first casualty of the slice: its ceiling
+      # sits under the slice ceiling, it takes no swap, it carries the
+      # highest OOM score and it runs without its GPU process. A limit not
+      # written as <n>M does not compare (the relation fails).
+      ok =
+        let
+          heliumUnit =
+            rpi3.home-manager.users.${rpi3.users.primaryUser}.systemd.user.services.helium.serviceConfig;
+          # The integer in front of M, or null for any other unit.
+          megabytes =
+            limit:
+            let
+              m = builtins.match "([0-9]+)M.*" (toString limit);
+            in
+            if m == null then null else pkgs.lib.toInt (builtins.head m);
+          unitMegs = megabytes heliumUnit.MemoryMax;
+          sliceMegs = megabytes rpi3.systemd.slices."user-1000".sliceConfig.MemoryMax;
+        in
+        toString heliumUnit.MemoryMax == "260M"
+        && toString heliumUnit.MemorySwapMax == "0"
+        && toString heliumUnit.OOMScoreAdjust == "900"
+        && pkgs.lib.hasInfix "--disable-gpu" (builtins.head heliumUnit.ExecStart)
+        && unitMegs != null
+        && sliceMegs != null
+        && unitMegs <= sliceMegs;
+      msg = "rpi3-dns helium.service lost its memory envelope: MemoryMax 260M (never above the session slice), MemorySwapMax 0, OOMScoreAdjust 900 and --disable-gpu — an uncapped browser is what took the Pi down";
+    }
+    {
+      # Only the gtk portal is installed (labwc's own portal config wants
+      # the wlr backend, which is not here): this box runs no GNOME session,
+      # so the gnome portal has nothing to serve and must not creep back in.
+      ok =
+        !builtins.any (p: (p.pname or "") == "xdg-desktop-portal-gnome") rpi3.xdg.portal.extraPortals;
+      msg = "rpi3-dns xdg.portal.extraPortals must stay free of xdg-desktop-portal-gnome: this box runs no GNOME session (keyring off, gtk portal only)";
+    }
+    {
+      # The slice is named user-1000 by a literal uid in desktop.nix (reading
+      # the user's uid into the attribute name yields null), so the user's
+      # real uid is what ties the session to that slice.
+      ok = rpi3.users.users.${rpi3.users.primaryUser}.uid == 1000;
+      msg = "rpi3-dns primary user must keep uid 1000: the session slice is named user-1000 after it (an allocated uid would leave the real session outside the cap)";
     }
   ];
 
