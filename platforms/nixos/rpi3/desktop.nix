@@ -32,8 +32,9 @@ let
         pkgs.coreutils
       ]
     }
+    exec 2> >(tee /dev/stderr | systemd-cat --identifier=niri-session)
     status=0
-    dbus-run-session -- ${lib.getExe' niriPackage "niri-session"} || status=$?
+    ${lib.getExe' niriPackage "niri-session"} || status=$?
     echo "niri session ended with status $status, restarting in 30s" >&2
     sleep 30
     exit $status
