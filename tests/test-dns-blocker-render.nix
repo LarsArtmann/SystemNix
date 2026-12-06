@@ -49,6 +49,11 @@
 #      is pinned by the green check dnsblockd-block-listener
 #      (flake/parts/checks/dnsblockd-guards.nix). This fixture is red on
 #      purpose until the gateway ruling, so a leg inside it enforces nothing.
+#  12. rpi3-dns desktop legs (2026-12-06, stage 1 desktop): greetd keeps its
+#      multi-user.target anchor (nothing reaches graphical.target here; an
+#      unanchored greetd restart-looped 622 times) and the stage 1 desktop
+#      stays pinned (niri enabled, foot installed via home-manager, which
+#      is why the leg reads the HM user config, not systemPackages).
 # Content checks grep the REAL rendered YAML, realized through the ExecStart
 # string context — not a reconstruction of the generator.
 {

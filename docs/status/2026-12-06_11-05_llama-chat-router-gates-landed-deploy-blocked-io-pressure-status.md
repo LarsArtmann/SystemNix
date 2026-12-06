@@ -171,7 +171,16 @@ those commits plus this session's gate work.
     same quoting context (`/nix/store/65hbxwqy…-grep-probe`) — the pattern renders
     verbatim and an `unloaded` body matches as intended.
 
-18. **Patient deploy waiter armed** (`~/.cache/systemnix-deploy-wait/wait-and-deploy.sh`,
+18. **The catalogue leg executed against the LIVE unit (skip path).** Sourcing
+    `scripts/lib/llama-chat-catalogue.sh` in the host shell with
+    `PORT_LLAMA_CHAT=8850` and running `check_llama_chat_catalogue` prints
+    `SKIP llama-chat router - unit is not in router mode (no readable --models-preset in its ExecStart)`
+    against today's pre-router unit, and the parser step alone yields an empty
+    preset — i.e. the `systemctl show … -p ExecStart --value` rendering parses as
+    designed on the real host, which is the half the fixtures cannot prove (§d.3).
+    It proves the skip path only: the PASS path still needs the deployed router.
+
+19. **Patient deploy waiter armed** (`~/.cache/systemnix-deploy-wait/wait-and-deploy.sh`,
     session scratch by design — a tracked file would itself dirty the tree the
     gate needs clean). It fires only after 3 consecutive polls of: clean
     `git status --porcelain`, io PSI `some avg10 < 12`, no deploy holder; it
@@ -250,7 +259,8 @@ those commits plus this session's gate work.
    stays unverified and the router is unproven in production.
 
 3. **Two of my three gates are fixture-green and live-unproven.** The post-deploy
-   leg has never seen a real `/v1/models`. Its nine legs prove the CODE's verdict
+   leg has executed against the live unit only far enough to SKIP correctly (§a.18);
+   it has never seen a real `/v1/models`. Its nine legs prove the CODE's verdict
    mapping, not that the deployed unit's `ExecStart` parses the way I assume on
    the live host (the lib reads `systemctl show … -p ExecStart --value`, whose
    `{ path=… ; argv[]=… }` rendering I only verified through `nix eval`, not
