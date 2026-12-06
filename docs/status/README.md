@@ -1,3 +1,18 @@
+## Live pool addendum (2026-12-07 00:1x)
+
+One report on the media-atlas parse error and what its verification legs exposed.
+`2026-12-07_00-14_media-atlas-parse-error-fixed-in-one-semicolon-but-the-head-now-renders-an-unstartable-hub-oidc-flag-without-a-credential-status-self-review.md`:
+the `auth` binding of the session-login block ended its `//`-merge with `)` instead of `);`, which killed
+every eval and the pasted deploy; the one-character fix is in `03a127ad5` (unpushed), both NixOS hosts
+evaluate again, and CI's failure was attributed to the private-input PAT, not this module. The second
+pass found the tree is not green: `deadnix` is red on an unused `oidcProviderKey`, and the same block now
+renders `--auth-oidc-client-secret-file ${CREDENTIALS_DIRECTORY}/pocket-id-secret` on the serve `ExecStart`
+with **no** `LoadCredential` on the unit and **no** Pocket ID client row — upstream reads that file at
+assembly (`internal/identity/oidc.go:192,222`), so the next deploy of HEAD installs a hub that cannot
+start. The live unit is unaffected (no `--auth-oidc-*` flags yet). Harvest: library row
+`docs/todo/services.md:1354` corrected in place (its "flags accepted and ignored" premise died with the
+OIDC landing); zero queue rows minted; three owner questions in section g.
+
 ## Live pool addendum (2026-12-01 05:1x)
 
 One report on the nine emergency-mode boots of 2026-11-30/12-01 ("the symlinks to the DAS make my
