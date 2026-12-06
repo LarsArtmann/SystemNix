@@ -73,7 +73,7 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **DankMaterialShell (DMS)** | Quickshell-based desktop shell. Replaces Waybar, Dunst, wlogout, swaylock, and rofi           |
 | **Quickshell**              | QtQuick desktop shell framework. DMS is built on it                                           |
 | **niri**                    | Scrollable-tiling Wayland compositor. Primary WM on evo-x2                                    |
-| **Helium**                  | Ungoogled Chromium fork (Chromium 150). Primary browser. NOT Electron — a full Chromium build |
+| **Helium**                  | Ungoogled Chromium fork (Chromium 158). Primary browser. NOT Electron — a full Chromium build |
 
 ## Observability
 
