@@ -842,6 +842,7 @@ _: {
                 ExecStart = "${bridgeConn}/bin/llama-chat-proxy-conn";
                 StandardInput = "socket";
                 StandardOutput = "socket";
+                StandardError = "journal";
                 # socat bridge exits 143 on any planned stop (idle TTL, unit
                 # churn, memory-guard sacrifice, shutdown) — without this
                 # every planned stop parks the bridge FAILED and exit-4s a
