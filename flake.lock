@@ -1030,11 +1030,11 @@
         "nixpkgs-dprint": "nixpkgs-dprint"
       },
       "locked": {
-        "lastModified": 1796481428,
-        "narHash": "sha256-OPW3CsmzVINTjxXVdq9vjLom9A5DTvFaINPwHahhPmc=",
+        "lastModified": 1796529825,
+        "narHash": "sha256-+1sH9tyrGOWOiivPtjApZZGRw77iACLWpfS7FFTNpPw=",
         "ref": "refs/heads/master",
-        "rev": "bd1c8c438c2752dbc11fe1c7dae1a16b711f80c2",
-        "revCount": 1795,
+        "rev": "97e646f5bf03e37a82be178458a8cc8798a19064",
+        "revCount": 1805,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crm"
       },
@@ -4359,17 +4359,17 @@
     "go-cqrs-lite_3": {
       "flake": false,
       "locked": {
-        "lastModified": 1795710269,
-        "narHash": "sha256-LHI7C5X8CcsMcpukjbgv4bS75BlBJiH0f86eW6eRZE0=",
+        "lastModified": 1796411466,
+        "narHash": "sha256-06SpQkZi5f9L8E3L97lB55olKomJ77oAnK2wW1nTvDs=",
         "owner": "LarsArtmann",
         "repo": "go-cqrs-lite",
-        "rev": "d0a91edaa690ac0e01350e1d0e0106310c8c4c56",
+        "rev": "20ca839fa69e4aac40c80ecc4eb49409f317d96f",
         "type": "github"
       },
       "original": {
         "owner": "LarsArtmann",
         "repo": "go-cqrs-lite",
-        "rev": "d0a91edaa690ac0e01350e1d0e0106310c8c4c56",
+        "rev": "20ca839fa69e4aac40c80ecc4eb49409f317d96f",
         "type": "github"
       }
     },
