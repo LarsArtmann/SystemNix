@@ -96,10 +96,10 @@ with `lars` logged in (`reloading user units for lars...`), both rc 0; greetd `N
 The SD image's `systemd.services.expand-root-partition` computes the partition number with `lsblk -npo MAJ:MIN | awk -F: '{print $2}'`.
 util-linux 2.42.4 pads that single column to the header width, so the value arrives as `179:2  ` (two trailing blanks)
 and `sfdisk` answers `failed to parse partition number`. Every fresh card boots with a 2.4 GB root. Diagnosed with its
-mechanism in the 2026-12-04 19-25 status report §a 4; the fix (an override that strips the blanks) is pending in
-`platforms/nixos/rpi3/default.nix`.
-
-Until it lands, grow by hand after the first boot (live 2026-12-04 16:02, run ON the Pi; it asserts partNum 2 and the
+mechanism in the 2026-12-04 19-25 status report §a 4. The fix is in tree since 2026-12-06: `platforms/nixos/rpi3/default.nix`
+overrides the unit's `ExecStart` with the upstream script plus `tr -d '[:space:]'` (negative test group `sdimage`). It is NOT
+yet proven on a fresh card: the next image or deploy plus a reboot on an ungrown card is the proof. Until then, grow by
+hand after the first boot (live 2026-12-04 16:02, run ON the Pi; it asserts partNum 2 and the
 expected geometry first):
 
 ```bash

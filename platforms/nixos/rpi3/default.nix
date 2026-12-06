@@ -45,6 +45,9 @@ let
   # stripped. Lift when nixpkgs strips the padding itself (then drop this
   # script and the ExecStart force below).
   expandRootPartition = pkgs.writeShellScript "expand-root-partition" ''
+    # Upstream's unit script runs under set -e; writeShellScript adds none,
+    # so without it a failed sfdisk would be masked by resize2fs.
+    set -e
     rootPart=$(${lib.getExe' pkgs.util-linux "findmnt"} -n -o SOURCE /)
     bootDevice=$(${lib.getExe' pkgs.util-linux "lsblk"} -npo PKNAME "$rootPart")
     partNum=$(${lib.getExe' pkgs.util-linux "lsblk"} -npo MAJ:MIN "$rootPart" \
