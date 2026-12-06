@@ -577,7 +577,10 @@
               if [ -d "$debug/.fingerprint" ]; then
                 while IFS= read -r -d ''' fp; do
                   stem="''${fp##*/}"
-                  local -a art=("$debug"/deps/"$stem".* "$debug"/"$stem".*)
+                  # no `local` here: this pass is top-level script code, not a
+                  # function (2026-12-06: the runtime died with "local: can only
+                  # be used in a function", so pass 2 never ran).
+                  art=("$debug"/deps/"$stem".* "$debug"/"$stem".*)
                   if [ ! -e "''${art[0]}" ] && [ ! -e "''${art[1]}" ]; then
                     rm -rf -- "$fp"
                     orphan_fps=$((orphan_fps + 1))
