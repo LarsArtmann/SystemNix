@@ -149,7 +149,7 @@ Sums: 180 + 162 + 222 + 204 = 768 minutes.
 
 **T20.** Rows, status report, marker, gate, push.
 
-## 6. Level 2: 96 micro-tasks, 12 minutes or less each
+## 6. Level 2: 97 micro-tasks, 12 minutes or less each
 
 Each task's minutes are the exact sum of its micro-tasks. A micro-task is laid out as: check the premise, do, verify, record.
 
@@ -190,10 +190,11 @@ Each task's minutes are the exact sum of its micro-tasks. A micro-task is laid o
 | T06.4 | After the next deploy: live file and a throwaway-profile `chrome://policy` read | 8 | policy row reads OK |
 | T06.5 | Tick the LNA row on both surfaces; annotate the decrypt-overlay verify row | 6 | rows agree |
 | T07.1 | Read `flake/parts/checks/ai-meter-guards.nix` (how it reads the evo-x2 config) | 8 | the accessor is quoted in the task |
-| T07.2 | New `flake/parts/checks/browser-policy-guards.nix`: KeePassXC `settings.passkeys == true` and `passkeysFallback == true`, no `policy` key under any extension id, one LNA entry ending in `/32=public` | 16 | parse in the same batch as the edit |
-| T07.3 | One imports line at `flake.nix:1909` (in the worktree; parse in the same batch) | 6 | parse clean |
-| T07.4 | `nix build .#checks.x86_64-linux.browser-policy-guards -L` in the worktree | 12 | build green |
-| T07.5 | Mutate locally (reintroduce the wrapper), rebuild, restore | 6 | the check fails, then is green again |
+| T07.2 | New `flake/parts/checks/browser-policy-guards.nix`, part 1: `settings.passkeys == true` and `passkeysFallback == true` for KeePassXC, and no `policy` key under any extension id | 8 | parse in the same batch as the edit |
+| T07.3 | Same file, part 2: one Local Network Access entry ending in `/32=public` | 8 | parse in the same batch as the edit |
+| T07.4 | One imports line at `flake.nix:1909` (in the worktree; parse in the same batch) | 6 | parse clean |
+| T07.5 | `nix build .#checks.x86_64-linux.browser-policy-guards -L` in the worktree | 12 | build green |
+| T07.6 | Mutate locally (reintroduce the wrapper), rebuild, restore | 6 | the check fails, then is green again |
 | T08.1 | CHANGELOG: new entry for the fix, the assertion and the LNA change; one correction clause on the 2026-10-05 entry | 10 | both entries read correctly |
 | T08.2 | `docs/agents/desktop.md` bullet: fixed in tree at `<rev>`, deployed at `<generation>` | 6 | bullet no longer says "INERT" without the fix |
 | T08.3 | `FEATURES.md` KeePassXC row back to ✅ with the corrected note | 4 | row reads ✅ |
