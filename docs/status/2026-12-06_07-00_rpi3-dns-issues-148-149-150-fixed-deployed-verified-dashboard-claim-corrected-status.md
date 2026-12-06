@@ -115,7 +115,8 @@ On the Pi, 06:51: `nixos-fw` accepts tcp 22, 53, 80, 443 and udp 53; listeners a
 `qjfncp558…`, the one the imperative install used. Then `nix profile remove glow` as root: 1 package removed, 0 kept,
 `/root/.nix-profile/bin` gone, and a login shell still resolves the system `glow`.
 
-Issues: #148 and #150 closed as completed, #149 as not planned, each with one comment carrying this evidence.
+Issues: #148 and #150 closed as completed, #149 as not planned, each with a comment carrying this evidence (#148
+already had one comment from before).
 
 ## Decisions taken without the three answers
 
@@ -124,8 +125,9 @@ Issues: #148 and #150 closed as completed, #149 as not planned, each with one co
    from `261997f4e` at 02:49), so the stale private copy no longer reverts master. The deploy ran from a frozen
    worktree at a named rev, with no deploy in flight on evo-x2.
 3. **Power (old question 3): unchanged, deployed anyway.** This boot still shows one `Undervoltage detected` line,
-   zero `Voltage normalised`, hwmon flag 1. Five deploys ran today in that state, and this one did not restart
-   dnsblockd: its 76 KB written to disk by the activation are the whole write.
+   zero `Voltage normalised`, hwmon flag 1. Three switches ran on that card since the boot (generations 3, 4 and 5)
+   in the same state, and this one did not restart dnsblockd. The activation itself wrote 76 KB to disk; the closure
+   copy is not in that figure.
 
 ## a) Fully done
 
@@ -184,8 +186,9 @@ Issues: #148 and #150 closed as completed, #149 as not planned, each with one co
 1. **Should the Pi's stats listener get a credential?** Any local user on the Pi can use its admin API today. I would
    mint a random bearer token at first start into a root-only env file. It adds a unit to the start path of the DNS
    failover peer, so I did not do it unasked.
-2. **May the Pi be rebooted for item f 3?** It has run 37 hours on generation 2 while generations 3 to 6 were switched
-   in. A reboot is the only way to prove the firewall lines across a boot.
+2. **May the Pi be rebooted for item f 3?** It has run about 16 hours on generation 2 (boot around 15:18 on
+   2026-12-05, read from `/proc/uptime`) while generations 3 to 6 were switched in. A reboot is the only way to prove
+   the firewall lines across a boot.
 3. **Is the power supply still the USB port?** Every boot latches the undervoltage flag.
 
 ## Harvest log (§f, at authoring time)
