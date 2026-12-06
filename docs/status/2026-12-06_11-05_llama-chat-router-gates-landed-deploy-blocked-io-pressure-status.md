@@ -134,11 +134,24 @@ those commits plus this session's gate work.
     gate exists for the 2026-08-22 freeze class and `sdb` writeback is the
     freeze #68 family.
 
-15. **Manifest-loader fixture re-run with the live manifest** —
-    `bash scripts/test-integration-manifest-loader.sh /etc/systemnix/integration-manifest.json`
-    → `8 passed, 0 failed`, and a direct source probe prints
-    `PORT_LLAMA_CHAT=8850`. The battery now resolves the port from eval truth
-    rather than a literal (run after §a.2, which is the order §d.8(c) criticises).
+15. **A long-red flake check found and repaired.** Building
+    `checks.x86_64-linux.integration-manifest-loader-selftest` (because this
+    session edited the loader) showed it was RED, and had been from its birth,
+    for two independent reasons:
+    (a) the fixture resolves its loader as `dirname($0)/lib/…`, but a
+    single-file store copy lands at `/nix/store/<name>.sh`, so it sourced
+    `/nix/store/lib/integration-manifest-loader.sh` — xtrace in the sandbox
+    showed `bash: line 6: /nix/store/lib/…: No such file or directory` and every
+    leg failed; (b) `jq` was not a build input, so `m_port` would have resolved
+    empty anyway. Both fixed (`nativeBuildInputs = [ bash jq ]`, scripts copied
+    as a tree into a scratch dir, stderr folded into `$out` so a silent death
+    keeps its reason) plus the fixture's `budget=(20|30)` allowlist replaced with
+    a derivation from the manifest's own max timeout — the allowlist went red the
+    moment a 60 s check (`projects-management-automation/checks[1]`) entered the
+    generation. Rebuild: **green**, output `8 passed, 0 failed`
+    (`/nix/store/rphjd3bf…-integration-manifest-loader-selftest`).
+    `nix flake check --no-build` never BUILDS a check, which is why a
+    permanently-red one stays invisible to every eval-only gate.
 
 16. **Patient deploy waiter armed** (`~/.cache/systemnix-deploy-wait/wait-and-deploy.sh`,
     session scratch by design — a tracked file would itself dirty the tree the
@@ -257,7 +270,15 @@ those commits plus this session's gate work.
    the script header *and* queued the PSI gap in the repo script rather than only
    working around it locally.
 
-8. **What I forgot / could have done better:** (a) I never probed whether the
+8. **I had a "fixture green" claim ready while the CHECK that runs that fixture
+   was red.** I ran `scripts/test-integration-manifest-loader.sh` on the host and
+   wrote it up as evidence, then discovered the flake check wrapping the same
+   fixture had been failing since it was written (see §a.15). The lesson is not
+   "run the script" — it is "run the DELIVERING layer": a fixture that passes on
+   my PATH says nothing about the sandbox/check that is supposed to enforce it.
+   I only caught it because I happened to build checks I had touched.
+
+9. **What I forgot / could have done better:** (a) I never probed whether the
    router contract script would pass against the LIVE unit file rendering (only
    the scratch units of the previous session); (b) I did not add the model-health
    collector even though the design is one `stat` loop, because I judged deploy
@@ -302,7 +323,11 @@ those commits plus this session's gate work.
    because InboxClean's prompts are tuned to 32k + thinking-off, and Bonsai thinks
    at `xhigh` by default. That is a policy, not a coincidence; write it down
    where consumers read it.
-10. **Make the runbook's model table authoritative** (id, path, ctx, preset
+10. **Build the checks you touch, not just eval them.** The repo's fast gate is
+    `nix flake check --no-build`, which cannot see an always-red check. The
+    pre-commit hook should build the checks whose inputs a commit touches (or at
+    a minimum any check added/changed in the diff), as a bounded extra leg.
+11. **Make the runbook's model table authoritative** (id, path, ctx, preset
     quirks, measured load cost) instead of prose scattered across three bullets.
 
 ---

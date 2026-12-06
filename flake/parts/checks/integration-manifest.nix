@@ -188,6 +188,20 @@
       # resolution) pinned by fixture — runs the selftest against the
       # repo loader + the real generation manifest so the tested
       # artifacts are the bytes the battery sources, never a copy.
+      #
+      # This check was RED FROM ITS BIRTH until 2026-12-06, and both causes are
+      # now fixed and pinned here:
+      #   1. the fixture resolves its loader as `dirname($0)/lib/…`, but a
+      #      single-file store copy lands at /nix/store/<name>.sh, so the
+      #      loader was sourced from /nix/store/lib/… and every leg failed with
+      #      "No such file or directory" (xtrace found it, 2026-12-06);
+      #   2. jq is a REQUIRED input — the loader reads the manifest with it, so
+      #      without jq every m_port resolves empty and leg 4 fails.
+      # The scripts are copied as a tree (scripts/ + scripts/lib/) exactly like
+      # the other fixture checks, and stderr folds into $out so a silent death
+      # keeps its reason instead of showing an empty output file.
+      # `nix flake check --no-build` never BUILDS a check, which is how an
+      # always-red one stays invisible to every gate that only evaluates.
       checks.integration-manifest-loader-selftest =
         let
           host = inputs.self.nixosConfigurations.evo-x2;
@@ -195,12 +209,19 @@
         in
         pkgs.runCommand "integration-manifest-loader-selftest"
           {
-            nativeBuildInputs = [ pkgs.bash ];
+            nativeBuildInputs = [
+              pkgs.bash
+              pkgs.jq
+            ];
           }
           ''
-            bash ${root + "/scripts/test-integration-manifest-loader.sh"} ${manifest} > $out
-            tail -1 $out | grep -q "0 failed" || {
-              cat $out >&2
+            scratch=$(mktemp -d)
+            mkdir -p "$scratch/scripts/lib"
+            cp ${root}/scripts/test-integration-manifest-loader.sh "$scratch/scripts/test-integration-manifest-loader.sh"
+            cp ${root}/scripts/lib/integration-manifest-loader.sh "$scratch/scripts/lib/integration-manifest-loader.sh"
+            TMPDIR="$scratch" ${pkgs.bash}/bin/bash "$scratch/scripts/test-integration-manifest-loader.sh" ${manifest} > $out 2>&1 || true
+            ${pkgs.coreutils}/bin/tail -1 $out | ${pkgs.gnugrep}/bin/grep -q "0 failed" || {
+              ${pkgs.coreutils}/bin/cat $out >&2
               echo "integration-manifest-loader-selftest: fixture legs failed" >&2
               exit 1
             }
