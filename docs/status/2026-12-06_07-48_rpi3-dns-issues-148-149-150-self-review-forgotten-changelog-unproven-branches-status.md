@@ -28,7 +28,8 @@ sections a to g, then wait.
    Pi's block page is reachable, `glow` is declarative, the deploy probe grew two lines. No entry. Still not written:
    this turn was report, then wait.
 2. **The routing-table read, in full and first.** `docs/agents/integration-registry.md` has 285 lines. I read lines
-   1 to 60, at 21:15, after the module was already edited. The gate-helper and flake-consumption sections are unread.
+   1 to 60, around 21:00, hours after the module was already edited. The gate-helper and flake-consumption sections
+   are unread.
 3. **The manifest-bridge rule against my own probe.** The 60 lines I did read say scripts take eval truth from
    `/etc/systemd`-era `/etc/systemnix/integration-manifest.json`, not from `nix eval`, which "measures the tree" and
    "costs 30-90s per invocation". I then added a second `nix eval` to `scripts/rpi3-deploy.sh`. The manifest carries
@@ -59,11 +60,12 @@ sections a to g, then wait.
 ## What I could have done better
 
 - **Read the body first.** At 17:2x I read status codes on `.151:80` and concluded the LAN would get an open
-  dashboard. One `grep -o '<title>'` on the same response gives "Domain Blocked". From that reading I designed a token
-  provisioner for about three hours (18:06 report, §f items 3, 4, 7, 9) before the body check at 18:5x ended it.
-- **Stop a known-red build.** I learned from a todo row at about 20:50 that the render fixture is red on purpose, while
-  my build of it was already running. It ran 37 minutes to print the ten legs that row predicts. The right move was
-  `job_kill`, then the green check.
+  dashboard. One `grep -o '<title>'` on the same response gives "Domain Blocked". From that reading the token
+  provisioner plan was written up (18:06 report, §f items 3, 4, 7, 9) and stayed the plan until the body check at
+  18:5x ended it.
+- **Stop a known-red build.** Minutes after starting the second build of the render fixture I read the todo row that
+  says it is red on purpose. I let it run to the end: 37 minutes, to print the ten legs that row predicts. The right
+  move was `job_kill`, then the green check.
 - **Finish the evo-x2 proof.** The toplevel eval failed on a foreign assertion (`buildcache` naming
   `projects-management-automation`). The repo's documented safe pattern is a throwaway `extendModules` that neutralizes
   exactly that assertion. I dismissed it because of a 12-minute eval and settled for option-level proof on the host that
@@ -84,7 +86,9 @@ sections a to g, then wait.
 - **Small ones the tools caught:** `rm -f` in a probe (house rule: never), `env` and `xargs` as guarded names losing
   whole command lines, a heredoc that swallowed its `||` line (`bash -n`), two edits sent to the wrong file, a boot-time
   one-liner sent to the Pi unencoded, twice.
-- **Time.** 16:11 to 07:48 across three stretches for a change of about 230 lines. The first real edit came at 21:05.
+- **Time.** 16:11 to 07:48 across three stretches for a change of about 230 lines. After the 18:45 restart the
+  module, host and test files were edited within about half an hour; the wait on the red fixture and the slow evals
+  under a loaded box took the rest.
 
 ## What I can still improve
 
@@ -140,16 +144,16 @@ Every item of §f 1 to 25. None was started in this turn: the instruction was re
 ## d) TOTALLY FUCKED UP
 
 1. **The 18:06 security claim.** "Opening 80/443 would put an unauthenticated dashboard on the LAN" was false, read
-   off status codes. Corrected in place at 07:15 with a banner and an inline note. It cost about three hours of design
-   and sent the owner a question (§g 1 of that report) that had no substance.
+   off status codes. Corrected in place at about 07:15 with a banner and an inline note. It shaped that report, sent
+   the owner a question (§g 1 of it) that had no substance, and ended 95 minutes later with the body check.
 2. **A deploy started on an empty check.** Disclosed in the 07:00 report; the switch log shows one clean activation,
    so nothing collided. It should not have needed luck.
 3. **37 minutes on a build whose failure I could have named in advance.**
 4. **Two wrong numbers in a report** ("five deploys", "37 hours"), fixed within the hour.
 5. **House-rule and tooling slips,** all caught: `rm -f`, `env`, `xargs`, the heredoc, the wrong-file edits, the
    unencoded one-liners.
-6. **The first stretch's pacing.** The earlier report already carried this lesson; the second stretch repeated a
-   softer version: 70 minutes between resume and port, 25 of them waiting on evals I could have run once.
+6. **The first stretch's pacing, repeated.** The earlier report already carried this lesson. The second stretch
+   needed 55 minutes between resume and port, about eight of them waiting on evals I could have run once.
 
 ## e) WHAT WE SHOULD IMPROVE
 
