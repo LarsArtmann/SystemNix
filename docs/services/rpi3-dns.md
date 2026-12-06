@@ -47,6 +47,26 @@ owner question was still open).
 
 ## Known defects
 
+### greetd autologin: the session wrapper must not use `dbus-run-session` (fixed 2026-12-06)
+
+The first stage-1 wrapper (generation 4, live 2026-12-05 19:20) ran `dbus-run-session -- niri-session`. `niri-session`
+imports its whole environment into the user manager (`systemctl --user import-environment`, no list), so the address of
+that private bus (`unix:path=/tmp/dbus-…`) landed in the `lars` manager's environment block and outlived the session.
+Every later start of that user's dbus-broker inherited the dead address and exited at once (`dbus-broker-launch … ERROR
+launcher_connect … No such file or directory`), so the `lars` user bus could not come up while the manager lived. Two
+effects, both live from 19:20 until the fix:
+
+- `nix run .#deploy-rpi3` ended with `Error: Failed to subscribe to systemd dbus messages` for `lars`, `warning: user
+  activation for lars failed`, exit 4 (two runs: 19:35 and 20:41). The system part of each switch had completed.
+- The session's own `systemctl --user start niri.service` could not start the compositor, so greetd restarted every
+  32 s: 622 restarts by 02:15.
+
+Fix `261997f4e`: the wrapper runs `niri-session` directly (the greetd session already carries the real bus address)
+and copies the session's stderr into the journal (`exec 2> >(tee /dev/stderr | systemd-cat --identifier=niri-session)`).
+Live repair when it recurs: `systemctl stop greetd.service` ends the loop, the `lars` manager exits with the session and
+the block is gone; the next switch starts greetd again. Proof: switch at 02:39:32 from a stopped greetd, then 02:49:26
+with `lars` logged in (`reloading user units for lars...`), both rc 0; greetd `NRestarts=0` since.
+
 ### expand-root-partition fails: grow the root partition by hand
 
 The SD image's `systemd.services.expand-root-partition` computes the partition number with `lsblk -npo MAJ:MIN | awk -F: '{print $2}'`.
@@ -155,6 +175,12 @@ nixos-rebuild switch --flake <tree>#rpi3-dns \
   --target-host root@192.168.1.151 --no-write-lock-file
 ```
 
+Exit code 4 with `warning: user activation for <user> failed` means the system part of the switch completed and only that
+user's unit reload failed; `status=4/NOPERMISSION` is systemd's name for the exit code, not a permission problem. First
+look: that user's manager environment (`DBUS_SESSION_BUS_ADDRESS` must be `unix:path=/run/user/<uid>/bus`) and
+`journalctl -u nixos-rebuild-switch-to-configuration.service` plus the journal window around it on the Pi. The
+post-switch probe does not run after a failed switch, and `rpi3-deploy.sh` keeps no log.
+
 ### Verify after a deploy
 
 ```bash
@@ -165,11 +191,15 @@ dig +short home.lan @127.0.0.1
 dig +short example.com @127.0.0.1
 systemctl show dnsblockd -p MemoryCurrent
 journalctl -k | grep -i voltage
+systemctl show greetd -p NRestarts --value
+journalctl -t niri-session -n 20
 ```
 
 Reads: `MemoryCurrent` against the 768M `MemoryMax` envelope (GOMEMLIMIT is 576MiB, 75 % of the ceiling); keepalived
 reports BACKUP; the voltage grep shows one `detected` and zero `normalised` per boot (see the defect section for what
-that means). `btop` is installed for watching the box.
+that means). `btop` is installed for watching the box. greetd's `NRestarts` is 0 unless the session keeps dying (each
+restart is one compositor start that failed; 32 s between them while the wrapper defect above was live), and
+`journalctl -t niri-session` holds the session wrapper's stderr.
 
 ### Return the failover address to evo-x2 (proposed, not yet executed)
 
@@ -193,10 +223,27 @@ ssh -n -o BatchMode=yes -o StrictHostKeyChecking=yes root@192.168.1.151 \
 Root on the Pi is reachable by key, so most Pi-side work needs no sudo at all, which sidesteps the
 dead-sudo-in-agent-shells rule.
 
-## Planned: niri desktop
+`systemctl --user -M lars@ …` goes through the user's bus and starts its broker on demand, so it is not a read when that
+broker is down (2026-12-05: two such probes each produced a failed broker start). Read a user manager over its private
+socket instead: `setpriv --reuid=1000 --regid=100 --init-groups env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user
+show-environment`. Reads work on that path; `start` and `busctl --user` are refused from it (`Operation not
+permitted`), so a unit is started as the user over SSH (`ssh lars@192.168.1.151`, key-authorized) or by the session
+itself.
 
-The owner wants the full niri desktop on this Pi; mapped but NOT implemented. The 21-18 report's Appendix A lists the
-evo-x2 stack, three ordered stages for the Pi (session with display manager, then DMS, then niri config and theme) and
-the risks: DMS alone wants a 4G MemoryMax against 886 MiB of RAM, Helium is x86-only, `silent-sddm` on aarch64 and
-`niri-unstable` aarch64 coverage are unverified. Until stage 1 lands, HDMI shows the text console. When desktop and DNS
-compete for RAM, DNS wins.
+## niri desktop
+
+The owner wants the full niri desktop on this Pi. Stage 1 is `platforms/nixos/rpi3/desktop.nix`: the `lars` account,
+greetd autologin without a greeter (`niri-session` for the primary user, anchored at `multi-user.target`), niri with a
+minimal config, foot, PipeWire and the gtk portal. It has been live since 2026-12-06 02:39 (generation 5, `261997f4e`).
+Stages 2 and 3 (DMS, then niri config and theme) are mapped but not implemented. The 21-18 report's Appendix A lists the
+evo-x2 stack and the risks: DMS alone wants a 4G MemoryMax against 886 MiB of RAM, Helium is x86-only, `silent-sddm` on
+aarch64 and `niri-unstable` aarch64 coverage are unverified. When desktop and DNS compete for RAM, DNS wins.
+
+**State at 2026-12-06 03:04: the session is stable, niri has no outputs.** greetd starts the session for `lars`,
+`niri.service` runs (80 MB, no restarts), and `niri msg outputs` answers `{}`. niri 26.04 rejects software EGL devices
+outright (`src/backend/tty.rs:784-790` in the v26.04 source: "Software EGL devices … are rejected for now"), and the
+Pi's `card0` comes up as one: `failed to initialize renderer, falling back to primary gpu: software EGL renderers are
+skipped`, then `error adding primary node device … no allocator available for device` (lines 885-890), so the DRM device
+is never added. Mesa 26.3.1 on the Pi ships `vc4_dri.so`; why the EGL device is software anyway was not determined. HDMI
+keeps the text console. The way out (a patched niri that allows software rendering, another compositor, or greetd off)
+is the owner's call: the `docs/todo/desktop.md` row "niri on the Pi has no outputs".
