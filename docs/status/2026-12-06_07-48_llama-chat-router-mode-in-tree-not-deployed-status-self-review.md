@@ -341,6 +341,20 @@ the next `docs-health` HARVEST candidates (`docs/todo/ai-stack.md` /
 `docs/todo/services.md`); the rest are ROADMAP fuel unless a deploy window
 promotes them.
 
+**HARVESTED 2026-12-06 (same day, follow-up session):** item 11 → three
+`negative-test-lints.sh` legs, group `llamachat`, proven 4/4 (three fail legs +
+comment control). Item 10 → `scripts/lib/llama-chat-catalogue.sh` + a call in
+`scripts/post-deploy-check.sh` (reads the preset path from the unit's own
+ExecStart, so the ids cannot drift) with nine fixture legs in
+`scripts/test-llama-chat-catalogue.sh` and `checks.llama-chat-catalogue-selftest`.
+Item 12 → one `[ready]` row in `docs/todo/ai-stack.md`. Item 9 (+20) → folded
+into the existing `llama-chat-side leak/health collector` row as an UPDATE, since
+router mode widened that row to model health. Item 16 → runbook bullet "Calling
+a router-mode backend". Item 18 → `docs/agents/monitoring.md` (MainPID is the
+weightless router; the model is its child) and `docs/agents/systemd.md` (gate and
+condition placement for router units). Item 28 → `~/.cache/llama-router-probe/`
+trashed. Still open: 1-8 (blocked on the deploy), 13-15, 17, 19-27, 29-50.
+
 ---
 
 ## g) Questions I cannot answer myself

@@ -1240,6 +1240,20 @@
       # generated files carry ZERO dead-API calls; narHash from lock
       # history 0f6af1a46). Re-float when upstream regenerates its templ
       # files for 0.3.1100 (their freshness gate should force it).
+      # UPDATE 2026-12: re-floated - lock rolled b7f8615 -> 20ca839f
+      # (DeriveDeployment compile fix) -> c9e60ab -> bd1c8c4 -> fbc165c
+      # -> 97e646f5. bd1c8c4 (2026-12-05 15:37) set extraMeta.license =
+      # unfree while its own perSystem nixpkgs instance (already
+      # re-instantiated for the templ pin) carried no config.allowUnfree
+      # -> every consumer's eval died in nixpkgs check-meta ("unfree
+      # license"); NO consumer escape exists in pure eval (--option
+      # allow-unfree no-op, NIXPKGS_ALLOW_UNFREE unread). FIXED
+      # upstream at 97e646f by adding config.allowUnfree = true to
+      # that instance; 97e646f5 is the first buildable rev since
+      # bd1c8c4 (fbc165c last unbuildable). DURABLE RULE: a LarsArtmann
+      # crate that declares an unfree extraMeta.license MUST
+      # instantiate its OWN nixpkgs with config.allowUnfree = true; a
+      # consumer cannot grant that in pure eval - the fix belongs upstream.
       url = "git+ssh://git@github.com/LarsArtmann/crm?ref=refs/heads/master";
     };
 
