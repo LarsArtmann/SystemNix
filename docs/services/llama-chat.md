@@ -1,21 +1,33 @@
 # llama-chat — InboxClean's chat agent brain
 
-Socket-activated llama-server (llama.cpp) serving Lars's abliterated
-Qwen3.6 35B-A3B MoE with native tool calls, OpenAI-compatible at
-`127.0.0.1:8850/v1` — on the iGPU (HIP build, all 41 layers in GTT) since
+Socket-activated llama.cpp in **router mode** (since 2026-12-06), serving
+Lars's abliterated Qwen3.6 35B-A3B MoE with native tool calls, OpenAI-compatible
+at `127.0.0.1:8850/v1` — on the iGPU (HIP build, all 41 layers in GTT) since
 2026-11-28, CPU before that. On-demand since 2026-11-18 (freeze-41 report item 30,
 the module's sanctioned return path after the Nov 2-3 freeze chain retired
 the always-on posture): a public systemd socket (`llama-chat.socket`,
 Accept=true) owns :8850, each client connection spawns a per-connection
 socat bridge (`llama-chat@<conn>.service`) that dials the private backend
-(`llama-chat.service`, :8851), and the backend's 23.4 GB cold load is
-**psi-wait-gated** — it waits for io-PSI calm (≤30%, up to 15 min) before
-mapping the model, so a first request under an IO storm queues in the
-socket backlog (slow answer, never a refused one). An idle TTL (60 min
-without bridge traffic) unloads the model; the next connection reloads
-it. Nothing cold-loads at boot or at deploy anymore — the
-`llama-chat-ensure` convergence timer is retired with the always-on
-posture (the socket IS the convergence).
+(`llama-chat.service`, :8851). An idle TTL (60 min without bridge traffic)
+stops the backend; the next connection restarts it.
+
+**The backend is the router, and the router holds no weights.** It parses an
+INI preset (`/nix/store/…-llama-chat-models.ini`, generated from
+`services.llama-chat.{modelPath,alias,ctxSize,thinkingDefault}` plus
+`router.models`) and spawns one child `llama-server` per model that a request
+NAMES, so `/v1/models`, `/health`, `/props`, `/metrics` and the web UI answer
+in milliseconds whether or not anything is loaded. Measured on this box
+(llama.cpp 1.1.0 b1b770d, scratch unit, 2026-12-06): router start 1.5 s,
+RSS 211-220 MB, catalogue listed with every model `unloaded`; the first
+completion naming a model pays the cold load and then answers (0.5B GPU
+model: 37 s end-to-end including generation); `--sleep-idle-seconds`
+unloads a model after the idle window while four listing probes across 32 s
+left it asleep; reload from sleep 5.9 s. The psi-wait-gate moved out of the
+backend's `ExecStartPre` into the bridge, because the router is not what maps
+23.4 GB — the child is, and only a request can spawn one: a bridge whose
+request could trigger a load waits for io-PSI calm and keeps waiting to its
+1800 s deadline (queue, never refuse); a bridge whose models are all loaded
+dials straight through.
 
 ## Why this shape
 
@@ -169,17 +181,38 @@ pressure evicted experts.
   /v1/chat/completions (llama-server accepts the field — 1.0.0 README + binary
   param table). `thinkingDefault = null` omits the flag and lets the template
   decide.
-- Dashboard tiles must not warm the backend: the tile probes
+- Probes and the router (2026-12-06): `/health`, `/props`, `/v1/models` and
+  `/metrics` are EXEMPT from the child's idle timer, so none of them can keep
+  weights resident — the 2026-11-28 hazard ("a probe that reaches :8850 is a
+  load") is gone in this posture. The dashboard tile still probes
   `https://llama.<domain>/healthz`, which Caddy answers itself
-  (`vHost.probePaths`, 2026-11-28). Before that, PapDashboard's 30 s probe to
-  `/` spawned a bridge every sweep, the idle check counted it as traffic, and
-  the 60-min TTL never fired. A probe that reaches :8850 is a load, not a
-  health check.
-- Verify: `curl :8850/v1/models` must list the alias (first request after
-  an idle unload pays the cold load — watch `systemctl status
-  llama-chat@*.service` for live bridges and `journalctl -u llama-chat -n 50`
-  for load/wedge signatures, the freeze-#5 class: 94% single-thread CPU
-  spin after the vocab warning).
+  (`vHost.probePaths`); that date is kept as history: PapDashboard's 30 s
+  probe to `/` used to spawn a bridge every sweep, the idle check counted it
+  as traffic, and the 60-min TTL never fired.
+- Verify: `curl :8850/v1/models` lists every configured id with
+  `status.value` `unloaded`/`loaded`/`sleeping` (`substring "status"` in the
+  JSON). The unit's `ExecStartPost` start contract asserts exactly that:
+  every preset id appears AND nothing is loaded at start. Watch
+  `systemctl status llama-chat@*.service` for live bridges and
+  `journalctl -u llama-chat -n 50` for load/wedge signatures (the freeze-#5
+  class: 94% single-thread CPU spin after the vocab warning).
+- Adding a model (2026-12-06): one option, no restart of anything else, no
+  port:
+  ```nix
+  services.llama-chat.router.models."bonsai-2.5-27b-q2_0" = {
+    path = "/data/models/llm/Ternary-Bonsai-2.5-27B-GGUF/Ternary-Bonsai-2.5-27B-Q2_0.gguf";
+    ctxSize = 32768;                # preset key `c`, pins the load measurement
+    preset = { min-p = 0; };        # raw INI keys: long llama-server option names
+  };
+  ```
+  The attribute name IS the API model id. `router.modelsMax` (default 1) caps
+  how many models may be resident at once — 1 is deliberate: the weights live
+  in GTT and are NOT charged to `MemoryMax`, so two 23.4 GB models would sit
+  beside each other with nothing but physical RAM stopping them.
+  `router.cacheDir` must stay a private empty directory (it is
+  `LLAMA_CACHE`): with the default cache the router published 9 previously
+  downloaded GGUFs, each loadable by anything reaching the socket.
+  Bonsai is configured but **not yet soaked** on this box.
 - The 23.4 GB expert pool lives in page cache (charged to the unit on a
   cold cache); measured idle-serving footprint ~32.3 GB (weights + ~8.9 GB
   anon KV/compute), so `memoryMax = "48G"` and harden derives

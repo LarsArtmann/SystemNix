@@ -4,7 +4,20 @@
 #
 #   llama-chat.socket   127.0.0.1:8850  (public, Accept=true)
 #   llama-chat@.service                (per-connection socat bridge → :8851)
-#   llama-chat.service                 (backend, private :8851, model resident)
+#   llama-chat.service                 (backend, private :8851, ROUTER mode)
+#
+# ROUTER MODE since 2026-12-06 (`router.enable`, default true): the backend is
+# a weightless llama.cpp router — it parses an INI preset and spawns one child
+# llama-server per model a request NAMES, so the unit serves a catalogue
+# instead of one GGUF and /v1/models, /health, /props, /metrics answer in
+# milliseconds with nothing mapped. Every one of those endpoints is EXEMPT
+# from the child's idle timer, so no probe can warm a model; a load happens
+# only for a request that names it. `router.models` adds a model with no
+# second port and no unit restart; `router.enable = false` restores the
+# single-model posture as the rollback path (the pre-2026-12-06 shape).
+# Consequence for the storm guard: the router never maps 23.4 GB, so the
+# psi-wait-gate moved from this unit's ExecStartPre into the bridge, in front
+# of the request that can spawn a child (see bridgeGate below).
 #
 # ON-DEMAND since 2026-11-18 (freeze-41 report item 30 — this module's
 # sanctioned return path): the freeze #41-#44 chain (Nov 2-3, 5 WDT cuts)
@@ -236,14 +249,13 @@ _: {
         "[${name}]\n"
         + lib.concatStrings (lib.mapAttrsToList (k: v: "${k} = ${iniScalar v}\n") attrs)
         + "\n";
-      primaryPreset =
-        {
-          model = cfg.modelPath;
-          c = cfg.ctxSize;
-        }
-        // lib.optionalAttrs (cfg.thinkingDefault != null) {
-          chat-template-kwargs = ''{"enable_thinking":${iniScalar cfg.thinkingDefault}}'';
-        };
+      primaryPreset = {
+        model = cfg.modelPath;
+        c = cfg.ctxSize;
+      }
+      // lib.optionalAttrs (cfg.thinkingDefault != null) {
+        chat-template-kwargs = ''{"enable_thinking":${iniScalar cfg.thinkingDefault}}'';
+      };
       extraPresets = lib.mapAttrs (
         _id: m:
         {
@@ -256,7 +268,8 @@ _: {
       # reuses cfg.alias would silently vanish — asserted against below.
       modelPresets = {
         ${cfg.alias} = primaryPreset;
-      } // extraPresets;
+      }
+      // extraPresets;
       modelsIni = pkgs.writeText "llama-chat-models.ini" (
         "version = 1\n\n"
         + iniSection "*" {
@@ -324,22 +337,22 @@ _: {
       # queue-never-refuse behaviour the single-model posture got from a
       # refusing ExecStartPre plus this TCP retry loop.
       bridgeGate = lib.optionalString cfg.router.enable ''
-          all_loaded() {
-            local body
-            body=$(curl -sf --max-time 5 "http://$host:$port/v1/models") || return 1
-            ! grep -q '"value":"\(unloaded\|sleeping\)"' <<<"$body"
-          }
-          if ! all_loaded; then
-            until ${lib.getExe pkgs.psi-wait-gate} --name llama-chat-request --psi-max 30 --max-wait-sec 900 --on-exhausted refuse; do
-              if [ "$SECONDS" -ge "$deadline" ]; then
-                echo "llama-chat-proxy: io pressure never calmed within 1800 s; not cold-loading a model into a storm" >&2
-                exit 1
-              fi
-              # An exhausted gate returns at once; without this the bridge
-              # would spin the gate for the whole deadline.
-              sleep 15
-            done
-          fi
+        all_loaded() {
+          local body
+          body=$(curl -sf --max-time 5 "http://$host:$port/v1/models") || return 1
+          ! grep -q '"value":"\(unloaded\|sleeping\)"' <<<"$body"
+        }
+        if ! all_loaded; then
+          until ${lib.getExe pkgs.psi-wait-gate} --name llama-chat-request --psi-max 30 --max-wait-sec 900 --on-exhausted refuse; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "llama-chat-proxy: io pressure never calmed within 1800 s; not cold-loading a model into a storm" >&2
+              exit 1
+            fi
+            # An exhausted gate returns at once; without this the bridge
+            # would spin the gate for the whole deadline.
+            sleep 15
+          done
+        fi
       '';
       bridgeConn = pkgs.writeShellApplication {
         name = "llama-chat-proxy-conn";
@@ -350,18 +363,18 @@ _: {
           pkgs.psi-wait-gate
         ];
         text = ''
-          host="${cfg.host}"
-          port="${toString cfg.backendPort}"
-          deadline=$((SECONDS + 1800))
-          until (exec 3<>"/dev/tcp/$host/$port") 2>/dev/null; do
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "llama-chat-proxy: backend $host:$port not reachable within 1800 s (psi-wait-gate holding a 23.4 GB cold load?)" >&2
-              exit 1
-            fi
-            sleep 1
-          done
-        ${bridgeGate}
-          exec ${lib.getExe' pkgs.socat "socat"} - "TCP:$host:$port"
+            host="${cfg.host}"
+            port="${toString cfg.backendPort}"
+            deadline=$((SECONDS + 1800))
+            until (exec 3<>"/dev/tcp/$host/$port") 2>/dev/null; do
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "llama-chat-proxy: backend $host:$port not reachable within 1800 s (psi-wait-gate holding a 23.4 GB cold load?)" >&2
+                exit 1
+              fi
+              sleep 1
+            done
+          ${bridgeGate}
+            exec ${lib.getExe' pkgs.socat "socat"} - "TCP:$host:$port"
         '';
       };
 
@@ -651,9 +664,7 @@ _: {
           systemd.services.llama-chat = {
             description = "llama.cpp chat server (${cfg.alias}${
               if cfg.router.enable then " + router catalogue" else ""
-            }, ${
-              if onIgpu then "iGPU" else "CPU"
-            }, native tool calls — backend, socket-activated)";
+            }, ${if onIgpu then "iGPU" else "CPU"}, native tool calls — backend, socket-activated)";
             # ON-DEMAND (2026-11-18, freeze-41 item 30): deliberately NOT
             # wantedBy anything — the public socket owns activation. History:
             # the always-on posture rode late-applications.target (itself the
@@ -670,8 +681,10 @@ _: {
             # Every catalogue entry is a start condition: a preset whose GGUF
             # vanished skips the unit instead of publishing a model that fails
             # on first use (repeated Condition* directives are ANDed).
-            unitConfig.ConditionPathExists =
-              [ cfg.modelPath ] ++ lib.mapAttrsToList (_id: m: m.path) cfg.router.models;
+            unitConfig.ConditionPathExists = [
+              cfg.modelPath
+            ]
+            ++ lib.mapAttrsToList (_id: m: m.path) cfg.router.models;
 
             # ROCm runtime env for the HIP build — the llama-rag unit shape:
             # the HSA vars plus the path of the dlopen'ed ROCm libs.
@@ -724,7 +737,9 @@ _: {
                   # single-model posture. In the ROUTER posture the router maps
                   # nothing at start, so the same gate lives in the bridge, in
                   # front of the request that can spawn a load.
-                  ExecStartPre = lib.mkIf (!cfg.router.enable) "${lib.getExe pkgs.psi-wait-gate} --name llama-chat --psi-max 30 --max-wait-sec 900 --on-exhausted refuse";
+                  ExecStartPre =
+                    lib.mkIf (!cfg.router.enable)
+                      "${lib.getExe pkgs.psi-wait-gate} --name llama-chat --psi-max 30 --max-wait-sec 900 --on-exhausted refuse";
                   # Single-model: gate budget (15 min) + cold page-in + probe
                   # budget below (the 23.4 GB load measured ~8.3 min cold under
                   # concurrent IO). Router: /health and the catalogue answer in
