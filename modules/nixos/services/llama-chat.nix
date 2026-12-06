@@ -678,13 +678,12 @@ _: {
             # binder (host assertion) + local GGUF + loopback probe — `lo` is
             # up before multi-user on every boot (redis/postgres bind loopback
             # with no network gating).
-            # Every catalogue entry is a start condition: a preset whose GGUF
-            # vanished skips the unit instead of publishing a model that fails
-            # on first use (repeated Condition* directives are ANDed).
-            unitConfig.ConditionPathExists = [
-              cfg.modelPath
-            ]
-            ++ lib.mapAttrsToList (_id: m: m.path) cfg.router.models;
+            # Only the PRIMARY GGUF is a start condition. InboxClean's brain
+            # must not go dark because a secondary catalogue entry was deleted
+            # to reclaim disk: the router still lists an extra whose file is
+            # gone, and only a request naming it fails (the start contract
+            # checks the listing, not the bytes).
+            unitConfig.ConditionPathExists = cfg.modelPath;
 
             # ROCm runtime env for the HIP build — the llama-rag unit shape:
             # the HSA vars plus the path of the dlopen'ed ROCm libs.
