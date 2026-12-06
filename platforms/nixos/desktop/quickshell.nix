@@ -13,6 +13,11 @@ let
   cfg = config.programs.systemnix-quickshell;
   theme = import ../../common/theme.nix;
   inherit (import ../../../lib/default.nix lib) ports;
+
+  # Registered DMS plugins; the bar layout below looks its plugin entries up
+  # here so a renamed or retired plugin fails eval instead of leaving a silent
+  # hole in the bar.
+  registeredPlugins = config.programs.dank-material-shell.plugins;
 in
 {
   imports = [
@@ -240,6 +245,43 @@ in
 
         showWorkspaceApps = true;
         maxWorkspaceIcons = 5;
+
+        # The bar layout of this host. It outranks the quotaboard home module's
+        # mkDefault layout (which lists built-ins plus its own widget only), so
+        # this is the one place that decides which plugin pills the bar shows:
+        # an installed and enabled plugin is on the bar only when listed here.
+        barConfigs = [
+          {
+            id = "default";
+            name = "Main Bar";
+            enabled = true;
+            position = 0;
+            screenPreferences = [ "all" ];
+            showOnLastDisplay = true;
+            leftWidgets = [
+              "launcherButton"
+              "workspaceSwitcher"
+              "focusedWindow"
+            ];
+            centerWidgets = [
+              "music"
+              "clock"
+              "weather"
+            ];
+            rightWidgets = [
+              "systemTray"
+              "clipboard"
+              "cpuUsage"
+              "memUsage"
+              "notificationButton"
+              "battery"
+            ]
+            ++ map (name: if registeredPlugins ? ${name} then name else throw "DMS bar: '${name}' is not a registered plugin") barPluginWidgets
+            ++ [
+              "controlCenterButton"
+            ];
+          }
+        ];
       };
 
       # SystemNix DMS plugins — declaratively installed via DMS's plugin system.
