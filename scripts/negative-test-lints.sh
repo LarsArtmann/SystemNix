@@ -1494,5 +1494,74 @@ eval_case llamachat empty-model-id fail 'attribute names are the /v1/models ids 
 eval_case llamachat comment-control pass - \
   'append:platforms/nixos/system/configuration.nix:# llamachat control'
 
+# ── sdimage: the Pi's root partition grows itself (platforms/nixos/rpi3,
+# 2026-12-06) ──
+# nixpkgs' sd-image unit hands sfdisk a blank-padded partition number and
+# every fresh card stayed at 2.4 GB; the Pi module forces a corrected
+# ExecStart. The check is the unit's own rpi3-dns eval (never a toplevel):
+# the script behind ExecStart must pipe the number through tr, keep the
+# sfdisk/resize2fs grow steps and stay a oneshot. Leg 2 removes the tr pipe
+# in a throwaway copy (the upstream shape) and the check must fail.
+sdimage_check() {
+  local dir="$1" path status=0
+  path=$(nix build --impure --no-link --print-out-paths \
+    --expr "(builtins.getFlake \"path:$dir\").nixosConfigurations.\"rpi3-dns\".config.systemd.services.expand-root-partition.serviceConfig.ExecStart" 2>&1) || {
+    say "FAIL [sdimage]: ExecStart script did not build/eval: $(grep -m2 -E 'error:' <<<"$path")"
+    return 1
+  }
+  local script
+  script=$(cat "$path")
+  if ! grep -qF "| $(dirname "$(dirname "$path")")" /dev/null; then :; fi
+  if ! grep -q "MAJ:MIN.*tr -d '\[:space:\]'" <<<"$script"; then
+    say "FAIL [sdimage]: expand-root-partition must strip blanks from the lsblk partition number"
+    status=1
+  fi
+  if ! grep -qF 'sfdisk" -N"$partNum" --no-reread "$bootDevice"' <<<"$script" \
+    || ! grep -qF 'resize2fs" "$rootPart"' <<<"$script" \
+    || ! grep -qF '^set -e' <<<"$script" \
+    || grep -q 'exit 0' <<<"$script"; then
+    say "FAIL [sdimage]: expand-root-partition must still grow the partition and the filesystem"
+    status=1
+  fi
+  local unit
+  unit=$(nix eval --impure --json \
+    --expr "let s = (builtins.getFlake \"path:$dir\").nixosConfigurations.\"rpi3-dns\".config.systemd.services.expand-root-partition; in [ s.serviceConfig.Type s.unitConfig.ConditionPathExists ]" 2>&1) \
+    || unit='["eval-error"]'
+  if [ "$unit" != '["oneshot","/nix-path-registration"]' ]; then
+    say "FAIL [sdimage]: expand-root-partition must stay upstream's oneshot (got $unit)"
+    status=1
+  fi
+  return "$status"
+}
+
+if [ -z "$FILTER" ] || [[ ",$FILTER," == *,sdimage,* ]]; then
+  dir=$(make_copy "sdimage-pristine")
+  if out=$(sdimage_check "$dir" 2>&1); then
+    say "PASS [sdimage/override-present]: Pi expand-root-partition strips the partition number blanks and still grows"
+    passed=$((passed + 1))
+  else
+    say "FAIL [sdimage/override-present]: the override's contract is not met:"
+    sed 's/^/    /' <<<"$out"
+    failed=$((failed + 1))
+  fi
+  dir=$(make_copy "sdimage-tr-dropped")
+  if apply_mutations "$dir" \
+    "sed:platforms/nixos/rpi3/default.nix:s#^      | \${lib.getExe' pkgs.coreutils \"tr\"} -d '\[:space:\]')\$#      )#"; then
+    if out=$(sdimage_check "$dir" 2>&1); then
+      say "FAIL [sdimage/tr-dropped]: check stayed green without the tr pipe (marker: must strip blanks from the lsblk partition number)"
+      failed=$((failed + 1))
+    elif grep -q 'must strip blanks from the lsblk partition number' <<<"$out"; then
+      say "PASS [sdimage/tr-dropped]: check failed with the expected marker"
+      passed=$((passed + 1))
+    else
+      say "FAIL [sdimage/tr-dropped]: check failed but without the blank-stripping marker:"
+      sed 's/^/    /' <<<"$out"
+      failed=$((failed + 1))
+    fi
+  else
+    failed=$((failed + 1))
+  fi
+fi
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]

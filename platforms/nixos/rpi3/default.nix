@@ -286,7 +286,7 @@ in
           ExecStart = "${lib.getExe' pkgs.util-linux "logger"} -t crush-update-providers -p user.err 'Crush provider update failed — check journalctl -u crush-update-providers'";
         };
       };
-  # Upstream's `script` sets this too; the force replaces it (see
+      # Upstream's `script` sets this too; the force replaces it (see
       # expandRootPartition above).
       expand-root-partition.serviceConfig.ExecStart = lib.mkForce "${expandRootPartition}";
     };
