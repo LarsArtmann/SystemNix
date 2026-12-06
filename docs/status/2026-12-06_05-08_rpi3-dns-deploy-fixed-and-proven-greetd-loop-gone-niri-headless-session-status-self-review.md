@@ -228,3 +228,9 @@ conclusion: the logind-race theory, the "it would be ECONNREFUSED" doubt, the sy
    old commits in a tree the daemon rewrites every few minutes looks too risky to me to want.
 
 No third question: everything else I need is a command away.
+
+## Harvest log (§f, added 2026-12-06 21:25)
+
+- HARVESTED at authoring: f4 became the queue row "rpi3-deploy.sh: on a failed switch print a triage block and keep one log per attempt" (`TODO_LIST.md`, `docs/todo/services.md`); f1 became the `[decision]` row "niri on the Pi has no outputs" (`docs/todo/desktop.md`).
+- Closed since: f1 by the owner's ruling of 2026-12-06 10:10 (any UI that works and runs Helium; row ticked); f2 answered on 2026-12-06 (the kernel's `3fc00000.v3d` component never probes, so Mesa's vc4 driver aborts: docs/status/2026-12-06_20-28_rpi3-desktop-labwc-helium-in-tree-pi-hung-eight-hours-by-uncapped-browser-test-status-self-review.md §a1); f10 closed (`37706ada2` changed two non-nixpkgs nodes, §a9 there); f7 half done (the voltage grep read one line at boot +35 s, the sops line is still unread); f14 recorded as the `printf --` bullet in this repo's `AGENTS.md`.
+- NOT HARVESTED on purpose: f3, f8 and f12 are void or covered by the labwc desktop in tree since `ce51202bf` (the session wrapper no longer uses `dbus-run-session`; a fixture leg for it is in progress); f16, f17, f18 and f23 belong to other sessions that hold their own rows; f15 is still the owner's open question about commits; f5, f6, f9, f11, f13 and f19 to f24 are low-value and recorded here only.

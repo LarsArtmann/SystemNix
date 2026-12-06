@@ -69,7 +69,7 @@ scripts/               # Shell operational scripts (zero Python since 2026-10-15
 | ------ | ------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | macOS  | `Lars-MacBook-Air` | aarch64-darwin | 24GB RAM, 256GB SSD (90%+ full)                                                                                                                                    |
 | NixOS  | `evo-x2`           | x86_64-linux   | 128GB RAM (8×16GB Samsung LPDDR5X-8000, soldered), AMD Ryzen AI Max+ 395 (BIOS EVO-X2 1.11, 2025-10-17) — 1 GiB VRAM carveout (BIOS floor), GTT-first (2026-09-05) |
-| NixOS  | `rpi3-dns`        | aarch64-linux  | Raspberry Pi 3, 885 MiB RAM, 192.168.1.151: dnsblockd + keepalived DNS failover BACKUP behind the `.53` VIP on evo-x2, stage 1 niri desktop; deploy `nixos-rebuild --target-host root@192.168.1.151` |
+| NixOS  | `rpi3-dns`        | aarch64-linux  | Raspberry Pi 3, 885 MiB RAM, 192.168.1.151: dnsblockd + keepalived DNS failover BACKUP behind the `.53` VIP on evo-x2, labwc desktop with a memory-capped Helium (in tree 2026-12-06, not deployed); deploy `nix run .#deploy-rpi3` (`nixos-rebuild --target-host root@192.168.1.151`) |
 
 ---
 

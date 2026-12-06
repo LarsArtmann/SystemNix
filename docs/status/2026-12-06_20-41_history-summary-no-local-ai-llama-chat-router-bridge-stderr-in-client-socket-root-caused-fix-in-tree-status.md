@@ -53,15 +53,15 @@ bridge … see whether the gate prints anything at all") is answered by the 19:2
 
 - `modules/nixos/services/llama-chat.nix` (`5ec1158e1`): `StandardError = "journal";` on the
   `llama-chat@` template. Bridge output, gate verdicts included, goes to the instance journal.
-- `tests/test-llama-chat-accelerator.nix` (`09527292a`, `9f4fbce8b`): two pins (bridge stderr routed
+- `tests/test-llama-chat-accelerator.nix` (`09527292a`, `47267463e`): two pins (bridge stderr routed
   to the journal; `MaxConnections` at least 64). Also corrected the `--parallel 1` needle, which had
   left this check red since the router wave: the router command line ends with the flag and the needle
   demanded a trailing space (pristine `e5fceca54` build: `FAILED for: igpu: ExecStart lost --parallel 1`).
 - `docs/services/llama-chat.md` (`6e33b3360`): Operations bullet "A bridge's stderr reaches the
   CLIENT", with the ten-second probe and its storm caveat.
-- `docs/services/browser-history.md`: the "always-on … instant first token" claim about llama-chat
+- `docs/services/browser-history.md` (`47267463e`): the "always-on … instant first token" claim about llama-chat
   replaced by the on-demand truth, the 5-min deadline and the 502 signature.
-- `TODO_LIST.md` + `docs/todo/ai-stack.md`: the two existing rows corrected in place (see §e).
+- `TODO_LIST.md` (`d71013aa5`) + `docs/todo/ai-stack.md` (`c57e09beb`): the two existing rows corrected in place (see §e).
 
 ## §d. Verification
 
