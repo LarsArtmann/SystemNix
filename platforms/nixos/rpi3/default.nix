@@ -51,7 +51,7 @@ let
       | ${lib.getExe pkgs.gawk} -F: '{print $2}' \
       | ${lib.getExe' pkgs.coreutils "tr"} -d '[:space:]')
 
-    echo ",+, | ${lib.getExe' pkgs.util-linux "sfdisk"} -N"$partNum" --no-reread "$bootDevice"
+    echo ",+," | ${lib.getExe' pkgs.util-linux "sfdisk"} -N"$partNum" --no-reread "$bootDevice"
     ${lib.getExe' pkgs.parted "partprobe"}
     ${lib.getExe' pkgs.e2fsprogs "resize2fs"} "$rootPart"
   '';
