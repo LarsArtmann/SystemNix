@@ -1505,7 +1505,10 @@ eval_case llamachat comment-control pass - \
 sdimage_check() {
   local dir="$1" path status=0
   path=$(nix build --impure --no-link --print-out-paths \
-    --expr "(builtins.getFlake \"path:$dir\").nixosConfigurations.\"rpi3-dns\".config.systemd.services.expand-root-partition.serviceConfig.ExecStart" 2>&1) || {
+  # The flake prints its input-pin trace on every eval: stderr stays out of
+  # the captured output or the path/JSON would be unparsable.
+  path=$(nix build --impure --no-link --print-out-paths \
+    --expr "(builtins.getFlake \"path:$dir\").nixosConfigurations.\"rpi3-dns\".config.systemd.services.expand-root-partition.serviceConfig.ExecStart" 2>/dev/null) || {
     say "FAIL [sdimage]: ExecStart script did not build/eval: $(grep -m2 -E 'error:' <<<"$path")"
     return 1
   }
@@ -1525,7 +1528,7 @@ sdimage_check() {
   fi
   local unit
   unit=$(nix eval --impure --json \
-    --expr "let s = (builtins.getFlake \"path:$dir\").nixosConfigurations.\"rpi3-dns\".config.systemd.services.expand-root-partition; in [ s.serviceConfig.Type s.unitConfig.ConditionPathExists ]" 2>&1) \
+    --expr "let s = (builtins.getFlake \"path:$dir\").nixosConfigurations.\"rpi3-dns\".config.systemd.services.expand-root-partition; in [ s.serviceConfig.Type s.unitConfig.ConditionPathExists ]" 2>/dev/null) \
     || unit='["eval-error"]'
   if [ "$unit" != '["oneshot","/nix-path-registration"]' ]; then
     say "FAIL [sdimage]: expand-root-partition must stay upstream's oneshot (got $unit)"
