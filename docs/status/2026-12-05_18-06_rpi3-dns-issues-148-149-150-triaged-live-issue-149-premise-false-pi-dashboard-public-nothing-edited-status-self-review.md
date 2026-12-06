@@ -5,6 +5,8 @@
 #148 (firewall drops TCP 80/443). The other nine open issues are not rpi3-dns items.
 **Report describes HEAD:** `9e19ff220` (auto-commit 18:00).
 
+**CORRECTED 2026-12-06 (follow-up: `docs/status/2026-12-06_07-00_rpi3-dns-issues-148-149-150-fixed-deployed-verified-dashboard-claim-corrected-status.md`):** the "Consequence" under "What the Pi's listener serves" is WRONG. The 200 answers from `192.168.1.151:80` were the block page, which that listener returns for every path, `/dashboard` included. The dashboard and admin API sit on the loopback stats listener (`127.0.0.1:9090`), read by response body on the Pi. Opening 80/443 therefore exposes no dashboard, and no dashboard credential was built: §f items 3, 4, 9 and the token half of item 7 are void, and question 1 in §g is void. What stands of the finding: the stats listener has no credential for LOCAL users (a `[decision]` row in `docs/todo/services.md`).
+
 ## Scope
 
 **Verified in this session (each a fresh command, 16:11 to 18:06):**
@@ -85,6 +87,9 @@ has no token option; the Bearer token was retired 2026-08-21, `modules/nixos/ser
 unauthenticated dashboard and admin API on the LAN: DNS query history readable, allowlist editable. evo-x2
 resolves through the Pi first, so that history includes evo-x2's queries. Opening the ports is still right
 for the block page, but it needs a credential on the dashboard in the same change.
+
+**CORRECTED 2026-12-06:** false, see the banner at the top. Every 200 above is the block page; the dashboard is on
+`127.0.0.1:9090`.
 
 Disclosure: the one POST above was shaped like a mutation. It was refused with 403 and no `allowlist` file
 existed in `/var/lib/dnsblockd` after it (listing taken in the same probe).
@@ -251,7 +256,9 @@ More than twenty real items did not come out of this session. This list is compl
    lists a proper supply as critical before any deploy. Deploy-4 went ahead regardless. If the supply is
    still the USB port, do you still want a deploy that restarts dnsblockd on that card?
 
-## Harvest note
+## Harvest log (§f, 2026-12-06)
 
-Section (f) is deliberately **not** harvested into `TODO_LIST.md` or the domain libraries: the instruction for
-this turn was the report, then wait, and items 11 to 21 change with the answers to the three questions.
+Resolved by the follow-up report `docs/status/2026-12-06_07-00_rpi3-dns-issues-148-149-150-fixed-deployed-verified-dashboard-claim-corrected-status.md`:
+items 1, 2, 5, 6, 7 (written-out `dnsBlockResponse`), 8, 10 to 18 and 20 DONE; items 3, 4, 9 and the token half of
+7 VOID (corrected claim); item 19 MOOT (the other Pi session deployed from master); item 12 became that report's
+verification table; item 21 is this log. Item 18 is HARVESTED into `docs/todo/upstream.md`.
