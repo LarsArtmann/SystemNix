@@ -276,3 +276,34 @@ pressure evicted experts.
   | grep 'systemctl .*llama'` prints the stop and the PWD that issued it.
   After any deploy, verify the listener instead of assuming the switch
   restarted it.
+- **A bridge's stderr reaches the CLIENT unless the unit routes it away
+  (2026-12-06, the second half of the router-mode outage):**
+  `StandardInput`/`StandardOutput = "socket"` leave `StandardError` at its
+  default, which is the stdout stream, so everything a bridge prints before
+  `exec socat` opens the client's HTTP response. The dial-and-relay bridge
+  never printed on that path. Router mode put the `psi-wait-gate` into the
+  bridge (`bridgeGate`), and the gate prints a verdict on EVERY path
+  (`OK: llama-chat-request — admitted after 1 check(s)…`, `WAIT: …`), so every
+  request that found the presets `unloaded` or `sleeping` opened with a text
+  line where the status line belongs, on a calm box as much as in a storm:
+  Caddy 502 on `llama.home.lan` (18:34 report §d.1), and any strict HTTP
+  client fails the same way. Live 19:24 on gen 1041: a raw `GET /health`
+  through `:8850` returned `OK: llama-chat-request — admitted after 1
+  check(s), 0s (IO PSI some avg10=2.19% < 30%)` ahead of `HTTP/1.1 200 OK`.
+  It also explains that report's "the bridges print nothing": the journal
+  never saw the verdicts. Fix: `StandardError = "journal"` on the
+  `llama-chat@` template, pinned by `tests/test-llama-chat-accelerator.nix`.
+  The first half of the outage is the `MaxConnections = 4` ceiling: four
+  bridges parked in that gate (up to 1800 s each, and they keep waiting after
+  their client disconnects) got every further client RESET
+  (`llama-chat.socket: Too many incoming connections (4), dropping
+  connection` → ai-meter `upstream unreachable … connection reset by peer`);
+  the ceiling is 64 since gen 1041 (19:23). Probe, ten seconds and no model
+  load, but only on a calm box (at io PSI some avg10 30 or more the probe's
+  own bridge parks for up to 1800 s): `curl -si --max-time 60
+  http://127.0.0.1:8850/health | head -1` must print `HTTP/1.1 200 OK`; after
+  the fix the verdict lines sit in `journalctl -u 'llama-chat@*'`. Consumers
+  read both halves as one symptom: browser-history's `/summary` logs
+  `Failed to create stream … 502 … upstream unreachable`. `llama-vlm-<name>@`
+  and `fastflowlm@` carry the same `StandardOutput = "socket"` shape and stay
+  silent on their normal path, so the hazard is latent there.
