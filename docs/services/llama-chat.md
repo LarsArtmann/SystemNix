@@ -213,6 +213,19 @@ pressure evicted experts.
   `LLAMA_CACHE`): with the default cache the router published 9 previously
   downloaded GGUFs, each loadable by anything reaching the socket.
   Bonsai is configured but **not yet soaked** on this box.
+- Calling a router-mode backend (2026-12-06): the request MUST name a model —
+  `"model": "<id>"` in the `/v1/chat/completions` body — and the id is exactly
+  the preset section name. A request naming an id the preset does not carry (or
+  whose GGUF file was deleted) fails as that ONE request; the unit stays active
+  and `/health` stays green, which is the posture change the old single-model
+  unit did not have (it failed at start instead). `GET /props` likewise needs
+  `?model=<id>`; a bare `GET /props` answers **400** in router mode. Listings
+  are unconditional: every configured model appears with a `status.value` of
+  `unloaded`, `loaded` or `sleeping`, so a consumer that reads `data[]` and
+  ignores `status` still works. Consumer ids did not change — the primary id
+  stays `qwen3.6-35b-a3b-aggressive`, which is what InboxClean's `LLM_MODEL`,
+  crush's `llama-chat/<alias>` and ai-meter's `llama-chat` upstream already
+  point at.
 - The 23.4 GB expert pool lives in page cache (charged to the unit on a
   cold cache); measured idle-serving footprint ~32.3 GB (weights + ~8.9 GB
   anon KV/compute), so `memoryMax = "48G"` and harden derives
