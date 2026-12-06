@@ -718,6 +718,22 @@ let
         && builtins.all (s: ownerKnown s.owner) (builtins.attrValues piSecrets);
       msg = "rpi3-dns declares a secret outside its two decryptable files, or one whose owner does not exist there: sops-nix installs every secret in one transaction, so the DNS failover would come up with none (2026-12-04)";
     }
+    {
+      # greetd rides graphical.target upstream, which nothing reaches here
+      # (no display-manager service): before the multi-user anchor it
+      # restart-looped 622 times after the first desktop deploy.
+      ok = builtins.elem "multi-user.target" rpi3.systemd.services.greetd.wantedBy;
+      msg = "greetd lost its multi-user.target anchor: this host never reaches graphical.target, and an unanchored greetd restart-looped 622 times";
+    }
+    {
+      # foot is a home-manager user package on the Pi (desktop.nix
+      # programs.foot), NOT a systemPackages entry: the leg reads the HM
+      # user config, the option that really exists.
+      ok =
+        rpi3.programs.niri.enable
+        && rpi3.home-manager.users.${rpi3.users.primaryUser}.programs.foot.enable;
+      msg = "rpi3-dns must keep the stage 1 desktop (niri enabled, foot installed)";
+    }
   ];
 
   failed = builtins.filter (c: !c.ok) checks;
