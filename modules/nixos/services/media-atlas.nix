@@ -6,9 +6,10 @@
 # hub user), imported via inputs.media-atlas.nixosModules.default.
 # Milestone M11 of the media-atlas auth-migration plan (its
 # docs/planning/2026-12-03_15-52_SUPERB-cqrs-htmx-setup-auth-migration-plan.md)
-# was EXECUTED here on 2026-12-04 by the SystemNix build-fix session; its
-# Pocket ID half (the hub.auth.oidc values, the client registration) waits
-# for the upstream OIDC milestone and is a row in docs/todo/services.md.
+# was EXECUTED here: the session-login half on 2026-12-04, its Pocket ID
+# half (the hub.auth.oidc values, the client registration, the secret
+# credential) on 2026-12-06 once upstream had landed OIDC (media-atlas
+# `4741720`, in this lock).
 # SystemNix layers ONLY site specifics:
 #   1. media_atlas PG role with READ-ONLY access to the immich DB
 #      (smart_search embeddings for the hub's vector store) — converged by
@@ -18,10 +19,10 @@
 #      archive (DiscordSync ADR-061 external-library runbook): the immich
 #      user joins the discordsync group for DAC read, and
 #      BindReadOnlyPaths enforces RO at the namespace level.
-#   3. Session-login site values (hub.auth.publicUrl + the owner e-mail):
-#      the hub's own login (passkeys now, Pocket ID OIDC once upstream
-#      lands it) replaced the INBOUND hub API key and its provisioner on
-#      2026-12-04. The OUTBOUND Immich key is DECLARED via
+#   3. Session-login site values (hub.auth.publicUrl + the owner e-mail +
+#      the Pocket ID OIDC triple): the hub's own login (Pocket ID primary,
+#      passkeys beside it) replaced the INBOUND hub API key and its
+#      provisioner on 2026-12-04. The OUTBOUND Immich key is DECLARED via
 #      services.immich.apiKeys.media-atlas-hub and minted by the shared
 #      root converger immich-api-key-provision (scopes asset.read/view/
 #      statistics + tag.read + library.read).
@@ -33,7 +34,9 @@
 #   5. The pool journal-DB backup family (dbBackup: atlas.db and the
 #      identity store) + restic extraPaths + the integration registry
 #      fan-out (map.home.lan, plain layer — the hub's own session login is
-#      the single auth gate).
+#      the single auth gate) + the Pocket ID client row (native OIDC, the
+#      registry's `oidc` field: Layer 1) with its secret handed to the
+#      serve unit through a systemd credential.
 # Upstream-option surface (services.media-atlas.hub.*): enable, package,
 # user, group, port, auth.{publicUrl,adminEmail,maxUsers,oidc.*},
 # immich.{url,mlUrl,mlModel,keyFile}, pollEmbeddings, umapNightly (incl.
