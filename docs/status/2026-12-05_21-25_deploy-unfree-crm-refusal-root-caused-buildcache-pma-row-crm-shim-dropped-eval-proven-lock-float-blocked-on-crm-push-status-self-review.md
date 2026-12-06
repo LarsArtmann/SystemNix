@@ -1,7 +1,7 @@
 # Deploy repair 2026-12-05 evening → 2026-12-06 morning: unfree crm refusal root-caused and fixed upstream, lock floated, keep-going leaves ONE media-atlas root
 
-**Session:** 2026-12-05 ~18:10 → 21:25 CET, then a resumed turn 2026-12-06 05:04 → 06:40 (the owner approved the crm push); one agent session, prompt "fix" with a pasted battery that died at step 1 (`nix flake check --no-build`, `Refusing to evaluate package 'kith-crm-bd1c8c4…' … unfree license`)
-**SystemNix HEAD at report time:** `37706ada2` + this report (my own edits were committed by the auto-commit daemon, none by hand; the only hand commit is crm `97e646f`, owner-approved)
+**Session:** 2026-12-05 ~18:10 → 21:25 CET, then a resumed turn 2026-12-06 05:04 → 06:45 (the owner approved the crm push); one agent session, prompt "fix" with a pasted battery that died at step 1 (`nix flake check --no-build`, `Refusing to evaluate package 'kith-crm-bd1c8c4…' … unfree license`)
+**SystemNix HEAD at report time:** `cf4718fb7` (this report + the queue row are in it; the `docs/todo/pipeline.md` row edits waited for the next daemon cycle). My own edits were committed by the auto-commit daemon, none by hand; the only hand commit is crm `97e646f`, owner-approved
 **Scope:** the deploy path only. Nothing outside it was researched.
 
 ## Headline
