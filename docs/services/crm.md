@@ -149,8 +149,9 @@ Flip ladder (plan graph T5 → T9 → T13 — books must exist first):
   import, the journal pattern); a consumer cannot grant it, and every rev
   WITHOUT it refuses to evaluate in any pure eval: SystemNix's battery then
   dies at step 1 with `Refusing to evaluate package 'kith-crm-…' … unfree
-  license`. Never float the `crm` lock into that range (`bd1c8c4` up to the
-  rev that carries the allowance). Mechanism and the proof recipe for an
+  license`. Never float the `crm` lock into that range (`bd1c8c4` through
+  `fbc165c`); `97e646f` carries the allowance and is the first buildable rev
+  of the era. Mechanism and the proof recipe for an
   unpushed upstream fix: `docs/agents/go-ecosystem.md` (unfree paragraph).
 - **CV-mirror view-key split (2026-10-27 → REPAIRED 2026-11-08)**: the branded-id era
   left 1,993 deal + 178 company view rows keyed `StreamMarker:<ulid>` while /rest echoed
