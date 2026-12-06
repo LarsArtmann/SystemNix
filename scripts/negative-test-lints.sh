@@ -1521,8 +1521,9 @@ sdimage_check() {
     say "FAIL [sdimage]: expand-root-partition must strip blanks from the lsblk partition number"
     status=1
   fi
-  if ! grep -qF 'sfdisk" -N"$partNum" --no-reread "$bootDevice"' <<<"$script" \
-    || ! grep -qF 'resize2fs" "$rootPart"' <<<"$script" \
+  if ! grep -qF 'sfdisk -N"$partNum" --no-reread "$bootDevice"' <<<"$script" \
+    || ! grep -qF 'resize2fs "$rootPart"' <<<"$script" \
+    || ! grep -qF 'set -e' <<<"$script" \
     || ! bash -n "$path" 2>/dev/null; then
     say "FAIL [sdimage]: expand-root-partition must still grow the partition and the filesystem"
     status=1
