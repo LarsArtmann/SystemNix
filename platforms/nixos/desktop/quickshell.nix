@@ -282,7 +282,10 @@ in
               "notificationButton"
               "battery"
             ]
-            ++ map (name: if registeredPlugins ? ${name} then name else throw "DMS bar: '${name}' is not a registered plugin") barPluginWidgets
+            ++ map (
+              name:
+              if registeredPlugins ? ${name} then name else throw "DMS bar: '${name}' is not a registered plugin"
+            ) barPluginWidgets
             ++ [
               "controlCenterButton"
             ];
