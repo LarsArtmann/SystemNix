@@ -71,9 +71,20 @@ if [ -n "$REAL_MANIFEST" ] && [ -r "$REAL_MANIFEST" ]; then
     ok "leg4 real manifest resolves pocket-id=1411" || bad "leg4 pocket-id wrong: $out"
   grep -q "m=9421" <<<"$out" &&
     ok "leg4 real manifest resolves monitor365-metrics=9421" || bad "leg4 monitor365-metrics wrong: $out"
-  grep -qE "budget=(20|30)" <<<"$out" &&
-    ok "leg4 budget stays at floor or raises (got $(grep -oE 'budget=[0-9]+' <<<"$out"))" ||
-    bad "leg4 budget nonsensical: $out"
+  # Budget contract: the loader never goes BELOW the caller's floor and takes the
+  # manifest's largest check timeout when that is bigger. Derive the expectation
+  # from the same manifest instead of allowlisting numbers — the `(20|30)`
+  # allowlist this replaces went red the moment a 60 s check
+  # (projects-management-automation/checks[1]) entered the generation, which is
+  # the fixture aging rather than the loader breaking (found 2026-12-06 while
+  # building the check for an unrelated change).
+  _want_budget="$(jq -r '[.. | objects | select(has("timeout")) | .timeout | sub("s$";"") | tonumber] | if length == 0 then 20 else ([20, max] | max) end' <"$REAL_MANIFEST" 2>/dev/null || echo 20)"
+  case "$_want_budget" in
+  '' | *[!0-9]*) _want_budget=20 ;;
+  esac
+  grep -qE "budget=${_want_budget}([^0-9]|$)" <<<"$out" &&
+    ok "leg4 budget stays at floor or raises (got $(grep -oE 'budget=[0-9]+' <<<"$out"), manifest max ${_want_budget}s)" ||
+    bad "leg4 budget wrong (expected ${_want_budget}s): $out"
 else
   note "SKIP: leg4 (no real manifest passed — pass a built integration-manifest path as arg 1)"
 fi
