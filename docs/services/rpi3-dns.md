@@ -22,6 +22,13 @@ It is deliberately NOT a second evo-x2. The asymmetry is pinned by the render te
 - `dnsRateLimitPerSec = 0` (unlimited): a failover never throttles every client during an evo-x2 outage.
 - Different block IP: blocked names answer with 192.168.1.151 (the Pi's own address) instead of evo-x2's .200, so a
   client can tell which resolver answered.
+- Block page on that address: `dnsBlockResponse = "zero_ip"` is upstream's name for the ADDRESS answer (never
+  0.0.0.0), so a browser that asked for a blocked name lands on `192.168.1.151:80`, or `:443` for HTTPS (certificate
+  signed by the dnsblockd CA). That listener serves the block page and its visitor forms only, where a visitor can
+  allow the name for their own device; the dashboard and admin API are on the loopback stats listener
+  (`127.0.0.1:9090`), and the operator panel is `dnsblock.home.lan` on evo-x2. Read the listener's status codes with
+  care: it answers 200 with the block-page HTML for every path, `/dashboard` included (verified on the host
+  2026-12-05).
 - Local zones mirror evo-x2 (home.lan wildcard and records, the cloud alias zone as records plus forwarding), DoT
   forwarders 1.1.1.1 and 9.9.9.9 on :853, DNSSEC on, IPv6 answering off.
 
@@ -38,8 +45,11 @@ owner question was still open).
 - Root filesystem 30 G (after the manual grow below; 2.0 G used at 21:18). About 886 MiB usable RAM
   (`MemTotal 906856 kB`; 885 MiB total, 486 MiB free at 21:18). zram swap 50 %, lz4.
 - Root SSH by key only (`PermitRootLogin prohibit-password`, `PasswordAuthentication no`; keys: lars and lars-evo-x2).
-  No `lars` account at bring-up. `btop`, `dig` and crush in `environment.systemPackages`. Firewall: 22/tcp, 53/tcp+udp
-  (keepalived adds `openFirewall`). systemd-timesyncd against 162.159.200.1, 162.159.200.123, 216.239.35.0,
+  No `lars` account at bring-up. `btop`, `dig`, `glow`, `tree` and crush in `environment.systemPackages` (`glow` is
+  declared, issue #150; before that it existed only as an imperative add to root's profile, 2026-12-05). Firewall:
+  22/tcp, 53/tcp+udp (keepalived adds `openFirewall`) and 80/443 tcp, which the dns-blocker module opens for its
+  block-page listener (issue #148: until 2026-12-06 the Pi bound `.151:80/443` and dropped both).
+  systemd-timesyncd against 162.159.200.1, 162.159.200.123, 216.239.35.0,
   synchronized in the first boot.
 - Host key fingerprints (verify at first contact; `~/.ssh/known_hosts` on evo-x2 is a regular file, not home-manager
   managed): ED25519 `SHA256:TBpNBHIamwSdXbU34PgCCNRtc4NJEjUTXBBXFBTjm7M`, RSA
@@ -104,7 +114,10 @@ between 19:29 and 20:05 after a possible power fix and the detector reported the
 ### Smaller quirks
 
 - The clock starts at the image epoch (2026-11-05 14:25:21) until the first NTP jump, so `uptime` lies (it showed
-  29 days) and the journal holds two clock domains: date-qualify journal reads across the jump.
+  29 days) and the journal holds two clock domains: date-qualify journal reads across the jump. The boot stamp in
+  utmp keeps the pre-jump time as well, so `uptime` and `who -b` stay wrong for the whole boot: on the 2026-12-05
+  15:18 boot `uptime` read 63 minutes high all day (`up 15:24` against `/proc/uptime` 14:21:33 at 05:39:38 the next
+  morning, `who -b` saying 14:14). Read `/proc/uptime` for the real uptime.
 - No PSI on the Pi kernel (`/proc/pressure/*` absent in the bootstrap image). The mini-UART console driver fails to
   probe (`-EINVAL`); whether `ttyAMA0` works is untested. HDMI shows the text console.
 - The bootstrap image's resolv.conf names 127.0.0.1 first while nothing listens on 53 yet (each lookup fails once, then
@@ -167,7 +180,8 @@ nix run .#deploy-rpi3 -- [switch|boot|test|build|dry-activate] [flake-url]
 ```
 
 Builds on this host, copies the closure over SSH to `root@<piIP>` (one source of truth; `RPI3_TARGET=user@host`
-overrides), switches, then probes unit states, `MemoryCurrent`, resolv.conf, two `dig` answers and NTP. The flake
+overrides), switches, then probes unit states, `MemoryCurrent`, resolv.conf, two `dig` answers and NTP, and finally
+the block-page listener: its two ports in `nixos-fw` and a block page fetched from the listener's own address. The flake
 attribute is `rpi3-dns`; `.#pi3` does not exist. Raw equivalent:
 
 ```bash
@@ -193,13 +207,24 @@ systemctl show dnsblockd -p MemoryCurrent
 journalctl -k | grep -i voltage
 systemctl show greetd -p NRestarts --value
 journalctl -t niri-session -n 20
+iptables -S nixos-fw | grep -E -- '--dport (80|443) '
+```
+
+From a LAN client, for the block page:
+
+```bash
+dig +short doubleclick.net @192.168.1.151        # 192.168.1.151: the address answer
+curl -s -H 'Host: doubleclick.net' http://192.168.1.151/ | grep -o '<title>[^<]*'
 ```
 
 Reads: `MemoryCurrent` against the 768M `MemoryMax` envelope (GOMEMLIMIT is 576MiB, 75 % of the ceiling); keepalived
 reports BACKUP; the voltage grep shows one `detected` and zero `normalised` per boot (see the defect section for what
 that means). `btop` is installed for watching the box. greetd's `NRestarts` is 0 unless the session keeps dying (each
 restart is one compositor start that failed; 32 s between them while the wrapper defect above was live), and
-`journalctl -t niri-session` holds the session wrapper's stderr.
+`journalctl -t niri-session` holds the session wrapper's stderr. The `iptables` line must show the two block-page ports
+(`--dport 80 ` and `--dport 443 `): without them the Pi resolves blocked names to an address no client can reach.
+The `curl` must print `Domain Blocked`. A dashboard title from that port would mean the admin surface moved onto the
+LAN-facing listener, where the Pi has no credential for it.
 
 ### Return the failover address to evo-x2 (proposed, not yet executed)
 

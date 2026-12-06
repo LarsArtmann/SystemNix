@@ -30,6 +30,9 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **keepalived**      | VRRP that moves the virtual DNS address 192.168.1.53 between evo-x2 (priority 100, MASTER, eno1) and rpi3-dns (50, BACKUP, noPreempt, eth0)         |
 | **Gateway asymmetry** | The DNS lie / decrypt overlay (`gatewayEnabled`) is evo-x2-only, so a lying failover peer would flip-flop the household between capture and truth |
 | **SD card discipline** | No write-heavy state on the Pi's SD card: the dnsblockd journal is off there (`services.dns-blocker.journal.enable = false`)                     |
+| **Block-IP mode**    | `dnsBlockResponse = "zero_ip"`: upstream's historical name for the ADDRESS answer. A blocked name resolves to the host's block IP (`.200` on evo-x2, `.151` on rpi3-dns), never to 0.0.0.0, and that answer sends the browser to the block page |
+| **Block-page listener** | dnsblockd's HTTP/HTTPS listener on the block IP (`blockPort`/`blockTLSPort`, 80/443). Serves the block page and its visitor forms only; the module opens both ports in the firewall (`openFirewall`) |
+| **Stats listener**   | dnsblockd's second listener, pinned to `127.0.0.1`: dashboard, `/stats` and the admin API. The operator panel is `dnsblock.home.lan` on evo-x2; rpi3-dns has none |
 
 ## SSO / Authentication
 

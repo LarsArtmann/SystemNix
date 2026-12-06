@@ -8,6 +8,18 @@
 # scoped filter proxy (ADR-0018): opted-in domains resolve to the block IP and
 # the L7 proxy serves the real upstream with the classifier script injected.
 #
+# Two listeners, two audiences. The block listener (blockIP:blockPort and
+# :blockTLSPort) serves ONLY the block page and its visitor form endpoints
+# (/api/allow|revoke|report|csp-report). The dashboard and admin API sit on
+# the stats listener, whose address this module pins to 127.0.0.1. Opening the
+# block ports in a firewall therefore exposes no admin surface.
+#
+# dnsBlockResponse "zero_ip" is upstream's historical name for the ADDRESS
+# answer: blocked names resolve to blockIP, never to 0.0.0.0, and that answer
+# is the only thing that sends a browser to the block page. Both hosts run it
+# (checks.dnsblockd-block-listener pins that); under "nxdomain" nothing ever
+# reaches the block listener.
+#
 # Blocklist files are fetched at eval time (pkgs.fetchurl) and passed directly
 # to dnsblockd via the dns_blocklists config key — dnsblockd parses them natively
 # at startup and hot-reloads them on interval. The dnsblockd process subcommand
@@ -582,13 +594,29 @@ _: {
         blockPort = mkOption {
           type = types.port;
           default = 80;
-          description = "Port for dnsblockd HTTP server";
+          description = "TCP port of the block-page HTTP listener on blockIP";
         };
 
         blockTLSPort = mkOption {
           type = types.port;
           default = 443;
-          description = "Port for dnsblockd HTTPS server (self-signed cert)";
+          description = ''
+            TCP port of the block-page HTTPS listener on blockIP. Its
+            certificate is signed by the block-page CA (caCert, caKey), so it
+            validates only on devices that enrolled that CA and a visit to the
+            bare blockIP always warns.
+          '';
+        };
+
+        openFirewall = mkOption {
+          type = types.bool;
+          default = true;
+          description = ''
+            Open blockPort and blockTLSPort (TCP) in networking.firewall.
+            The listener binds the specific blockIP, so a host firewall
+            without them turns every block page into a connection timeout.
+            Leave on unless the host lists the ports itself.
+          '';
         };
 
         statsPort = mkOption {
@@ -898,9 +926,11 @@ _: {
           ];
           default = "zero_ip";
           description = ''
-            DNS response type for blocked domains.
-            `zero_ip` returns the block IP (allows block-page HTTP serving).
-            `nxdomain` returns NXDOMAIN (faster, but no block page).
+            DNS response for blocked names. `zero_ip` is upstream's historical
+            name for the ADDRESS answer: the name resolves to blockIP (never to
+            0.0.0.0), which is what sends a browser to the block-page listener.
+            `nxdomain` returns NXDOMAIN: faster, no block page, and nothing ever
+            connects to blockIP.
           '';
         };
 
@@ -1369,6 +1399,11 @@ _: {
       };
 
       config = lib.mkIf cfg.enable {
+        networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall (
+          lib.optional (cfg.blockPort > 0) cfg.blockPort
+          ++ lib.optional (cfg.blockTLSPort > 0) cfg.blockTLSPort
+        );
+
         assertions = [
           {
             assertion = cfg.allowedNetworks != [ ];
@@ -1605,13 +1640,17 @@ _: {
           }
         ];
 
-        # Gateway advisory warnings (upstream nix assertions.nix carries the
-        # same two as lib.optional warnings — advisory because the failure
-        # mode is degradation, not crash: encrypted-DNS bypass traffic simply
-        # escapes the capture, and CA-terminated gateway HTTPS simply breaks
-        # untrusting clients loudly).
+        # Advisory warnings, advisory because the failure mode is degradation,
+        # not crash. First: an address-less block answer leaves the block-page
+        # listener without traffic. The gateway ones (upstream nix
+        # assertions.nix carries the same two as lib.optional warnings):
+        # encrypted-DNS bypass traffic simply escapes the capture, and
+        # CA-terminated gateway HTTPS simply breaks untrusting clients loudly.
         warnings =
-          lib.optionals cfg.gatewayEnabled (
+          lib.optional (cfg.dnsBlockResponse == "nxdomain") (
+            "services.dns-blocker: dnsBlockResponse is \"nxdomain\": blocked names get no address, so no client is ever sent to the block-page listener on ${cfg.blockIP}:${toString cfg.blockPort}; its open ports serve nothing."
+          )
+          ++ lib.optionals cfg.gatewayEnabled (
             (lib.optional (!cfg.gatewayBlockExternalDoh) ''
               services.dns-blocker: gateway_enabled with gateway_block_external_doh=false — configured devices can route encrypted DNS around the lie and bypass the capture entirely; the DNS-tier preset costs nothing, enable it.
             '')

@@ -132,6 +132,14 @@ in
       blockIPPrefix = 24;
       statsPort = ports.dns-blocker-stats;
 
+      # Block-IP mode is what this host is built for: "zero_ip" is upstream's
+      # name for the ADDRESS answer, so blocked names resolve to blockIP and a
+      # browser lands on the block page on :80 and :443 (the module opens both
+      # in the firewall). Those ports serve the block page only: the dashboard
+      # and admin API are on the loopback stats listener, and the operator panel
+      # is dnsblock.home.lan on evo-x2.
+      dnsBlockResponse = "zero_ip";
+
       inherit (blocklists)
         blocklists
         whitelist
@@ -222,6 +230,7 @@ in
   environment.systemPackages = [
     pkgs.btop
     pkgs.dig
+    pkgs.glow
     pkgs.nur.repos.charmbracelet.crush
     pkgs.tree
   ];

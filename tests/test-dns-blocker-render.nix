@@ -45,6 +45,10 @@
 #      every decrypt assertion fires on its matching violation, and the LNA
 #      browser policy (the lie IP reclassified public — fixes the PNA block
 #      class for splice AND decrypt) stays pinned in both policy dirs.
+#  11. NOT here: block-page listener reachability (issues #148/#149, 2026-12-05)
+#      is pinned by the green check dnsblockd-block-listener
+#      (flake/parts/checks/dnsblockd-guards.nix). This fixture is red on
+#      purpose until the gateway ruling, so a leg inside it enforces nothing.
 # Content checks grep the REAL rendered YAML, realized through the ExecStart
 # string context — not a reconstruction of the generator.
 {

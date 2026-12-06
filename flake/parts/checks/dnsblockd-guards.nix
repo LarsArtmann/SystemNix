@@ -158,5 +158,97 @@
       checks.blocklist-fetches = import (root + "/platforms/common/blocklist-fetches.nix") {
         inherit pkgs;
       };
+
+      # Block-page listener contract (SystemNix issues #148 and #149, 2026-12-05).
+      # Green on purpose, so its legs enforce: the dns-blocker-render fixture is
+      # red until the gateway ruling and a leg inside it proves nothing.
+      #   address answer : both hosts pin dnsBlockResponse "zero_ip", which is
+      #                    upstream's name for the ADDRESS answer (blockIP),
+      #                    never 0.0.0.0
+      #   listener       : the REAL evo-x2 render listens on that answer, and
+      #                    the dashboard stays on the loopback stats listener
+      #   firewall       : rpi3-dns accepts blockPort and blockTLSPort (it bound
+      #                    .151:80/443 and dropped both, 2026-12-04 to 2026-12-06), the
+      #                    openFirewall opt-out removes them, and the opening
+      #                    adds no port to the ruleset of evo-x2
+      #   ghost listener : "nxdomain" warns that nothing reaches the listener
+      checks.dnsblockd-block-listener =
+        let
+          evo = inputs.self.nixosConfigurations.evo-x2.config;
+          rpi = inputs.self.nixosConfigurations.rpi3-dns.config;
+          piBlocker = rpi.services.dns-blocker;
+          firewallWithoutOpening =
+            host:
+            (inputs.self.nixosConfigurations.${host}.extendModules {
+              modules = [ { services.dns-blocker.openFirewall = false; } ];
+            }).config.networking.firewall.allowedTCPPorts;
+          # The ghost-listener state: an address-less block answer sends no
+          # client to the block page, and the module must say so.
+          nxdomainWarnings =
+            builtins.filter (w: lib.hasInfix "block-page listener" w)
+              (inputs.self.nixosConfigurations.rpi3-dns.extendModules {
+                modules = [
+                  { services.dns-blocker.dnsBlockResponse = lib.mkForce "nxdomain"; }
+                ];
+              }).config.warnings;
+          checks = [
+            {
+              ok =
+                evo.services.dns-blocker.dnsBlockResponse == "zero_ip" && piBlocker.dnsBlockResponse == "zero_ip";
+              msg = "both hosts must answer blocked names with their block IP (dnsBlockResponse zero_ip): it is the ADDRESS answer, and anything else leaves the block-page listener without traffic";
+            }
+            {
+              ok =
+                builtins.elem piBlocker.blockPort rpi.networking.firewall.allowedTCPPorts
+                && builtins.elem piBlocker.blockTLSPort rpi.networking.firewall.allowedTCPPorts;
+              msg = "rpi3-dns drops its own block-page listener: the firewall must accept blockPort and blockTLSPort, or the address blocked names resolve to answers nothing";
+            }
+            {
+              ok =
+                let
+                  closed = firewallWithoutOpening "rpi3-dns";
+                in
+                !builtins.elem piBlocker.blockPort closed && !builtins.elem piBlocker.blockTLSPort closed;
+              msg = "openFirewall = false must leave blockPort and blockTLSPort out of the firewall: the option has to change the render";
+            }
+            {
+              ok = evo.networking.firewall.allowedTCPPorts == firewallWithoutOpening "evo-x2";
+              msg = "the firewall opening added by the module changed the ruleset of evo-x2: the host already lists the block ports, so they must deduplicate into it and add no WAN-facing port";
+            }
+            {
+              ok = nxdomainWarnings != [ ];
+              msg = "dnsBlockResponse nxdomain must warn that nothing reaches the block-page listener (the ghost-listener state)";
+            }
+          ];
+          failed = builtins.filter (c: !c.ok) checks;
+          failureLines = builtins.concatStringsSep "\n" (map (c: "echo ' - ${c.msg}'") failed);
+        in
+        if failed != [ ] then
+          pkgs.runCommand "dnsblockd-block-listener" { } ''
+            echo "dnsblockd block-listener contract failures:"
+            ${failureLines}
+            exit 1
+          ''
+        else
+          pkgs.runCommand "dnsblockd-block-listener"
+            {
+              # The REAL rendered config, realized through the ExecStart string
+              # context.
+              exec = evo.systemd.services.dnsblockd.serviceConfig.ExecStart;
+            }
+            ''
+              CFG="''${exec#* -c }"
+              [ -f "$CFG" ] || { echo "rendered config not realized: $CFG"; exit 1; }
+              ${pkgs.python3}/bin/python3 - "$CFG" <<'PYEOF'
+              import json, sys
+
+              cfg = json.load(open(sys.argv[1]))
+              assert cfg["dns_block_response"] == "zero_ip", "dns_block_response must stay zero_ip on the host: it is the ADDRESS answer (the block IP), not 0.0.0.0"
+              assert cfg["listen_addr"] == cfg["dns_block_ip"], "the block page must listen on the address blocked names resolve to, or that answer is unreachable"
+              assert cfg["stats_addr"] == "127.0.0.1", "dashboard and admin API must stay on the loopback stats listener; the block ports serve the block page only"
+              print("dnsblockd block-listener: address answer, listener address, loopback stats listener OK")
+              PYEOF
+              touch "$out"
+            '';
     };
 }
