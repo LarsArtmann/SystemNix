@@ -274,13 +274,34 @@
                 # A hostname, never an IP: the hub derives its passkey RP ID
                 # and its OIDC redirect URL from this value and refuses to
                 # start without it on its loopback bind.
-                publicUrl = "https://${subdomain}.${config.networking.domain}";
-                # The one account the admin panel opens for.
+                publicUrl = hubPublicUrl;
+                # The one account the admin panel opens for. It must equal
+                # the e-mail of the owner's Pocket ID identity: the first
+                # Pocket ID login provisions the single account with the
+                # claim's e-mail, and the panel authorizer matches on it.
                 adminEmail = "lars@larsartmann.cloud";
                 # One account slot, upstream's default, set here so the
                 # runbook's cap is a site value, not a bump-able default.
                 maxUsers = 1;
-              };
+              }
+              // (
+                lib.optionalAttrs (oidcEnabled && options.services.media-atlas.hub.auth ? oidc) {
+                  oidc = {
+                    issuer = "https://auth.${config.networking.domain}";
+                    clientId = oidcClientId;
+                    # systemd expands ${CREDENTIALS_DIRECTORY} on the
+                    # ExecStart command line (systemd.exec(5), Credentials;
+                    # braces are REQUIRED: a bare $CREDENTIALS_DIRECTORY/x
+                    # parses as one variable NAME and expands to nothing —
+                    # probed live on systemd 262). The upstream module
+                    # renders this value straight into
+                    # --auth-oidc-client-secret-file, so the flag names the
+                    # LoadCredential copy on the serve unit below and the
+                    # secret never lands on disk a second time.
+                    clientSecretFile = "\${CREDENTIALS_DIRECTORY}/pocket-id-secret";
+                  };
+                }
+              )
             })
           ];
         })
