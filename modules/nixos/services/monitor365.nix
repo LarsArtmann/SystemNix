@@ -903,6 +903,14 @@
             # in the 2026-10-27 22:04 force-run). 0711 = owner rwx (agent
             # unchanged), everyone else traverse-only.
             "d ${agentStoragePath} 0711 monitor365 monitor365 - -"
+            # 2026-12-06: the `d` line above never fixed the LIVE dir — it only
+            # modes a directory it CREATES, and the upstream agent's
+            # `ExecStartPre = mkdir -p` (UMask=0077) already created this one
+            # 0700, so every tmpfiles run since has been a no-op and the copy
+            # unit still could not traverse it (monitor365-pool-copy EACCES
+            # 2026-12-06 03:29:03). `z` re-modes a path that EXISTS, so both
+            # lines are needed; `z` (never `Z`) leaves the tree below alone.
+            "z ${agentStoragePath} 0711 monitor365 monitor365 - -"
             "d ${poolBackupDir} 0750 monitor365-server monitor365-server - -"
             # Flight-recorder diagnostics cap (2026-11-20, sync-failure JSON
             # spam observed 2026-10-21 era with NO rotation policy): the agent
