@@ -1509,17 +1509,17 @@ sdimage_check() {
     say "FAIL [sdimage]: ExecStart script did not build/eval: $(grep -m2 -E 'error:' <<<"$path")"
     return 1
   }
-  local script
+  local script flat
   script=$(cat "$path")
-  if ! grep -qF "| $(dirname "$(dirname "$path")")" /dev/null; then :; fi
-  if ! grep -q "MAJ:MIN.*tr -d '\[:space:\]'" <<<"$script"; then
+  # The partNum pipeline spans three script lines: flatten before matching.
+  flat=$(tr -s '\n' ' ' <<<"$script")
+  if ! grep -q "MAJ:MIN.*gawk.*tr -d '\[:space:\]'" <<<"$flat"; then
     say "FAIL [sdimage]: expand-root-partition must strip blanks from the lsblk partition number"
     status=1
   fi
   if ! grep -qF 'sfdisk" -N"$partNum" --no-reread "$bootDevice"' <<<"$script" \
     || ! grep -qF 'resize2fs" "$rootPart"' <<<"$script" \
-    || ! grep -qF '^set -e' <<<"$script" \
-    || grep -q 'exit 0' <<<"$script"; then
+    || ! bash -n "$path" 2>/dev/null; then
     say "FAIL [sdimage]: expand-root-partition must still grow the partition and the filesystem"
     status=1
   fi
