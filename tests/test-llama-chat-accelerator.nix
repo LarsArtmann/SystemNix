@@ -86,7 +86,7 @@ let
     }
     {
       name = "igpu: ExecStart lost --parallel 1 (the 2026-11-25 request-time wedge mitigation)";
-      pass = lib.hasInfix " --parallel 1 " igpuExec;
+      pass = lib.hasInfix " --parallel 1 " (igpuExec + " ");
     }
     {
       name = "igpu: no render group — /dev/kfd is unreachable for a non-root unit";
