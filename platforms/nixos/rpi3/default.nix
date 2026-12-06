@@ -37,6 +37,24 @@ let
   pi3Kernel = kernelPkgs.callPackage "${nixos-hardware}/raspberry-pi/common/kernel.nix" {
     rpiVersion = 3;
   };
+  # nixpkgs' sd-image `expand-root-partition` takes the partition number
+  # from `lsblk -npo MAJ:MIN | awk -F: '{print $2}'`. util-linux 2.42 pads
+  # that column to the header width, so the value is `179:2  ` and sfdisk
+  # refuses `-N"2  "` (`failed to parse partition number`, journal of
+  # 2026-11-05 14:25). Every other line is upstream's; only blanks are
+  # stripped. Lift when nixpkgs strips the padding itself (then drop this
+  # script and the ExecStart force below).
+  expandRootPartition = pkgs.writeShellScript "expand-root-partition" ''
+    rootPart=$(${lib.getExe' pkgs.util-linux "findmnt"} -n -o SOURCE /)
+    bootDevice=$(${lib.getExe' pkgs.util-linux "lsblk"} -npo PKNAME "$rootPart")
+    partNum=$(${lib.getExe' pkgs.util-linux "lsblk"} -npo MAJ:MIN "$rootPart" \
+      | ${lib.getExe pkgs.gawk} -F: '{print $2}' \
+      | ${lib.getExe' pkgs.coreutils "tr"} -d '[:space:]')
+
+    echo ",+, | ${lib.getExe' pkgs.util-linux "sfdisk"} -N"$partNum" --no-reread "$bootDevice"
+    ${lib.getExe' pkgs.parted "partprobe"}
+    ${lib.getExe' pkgs.e2fsprogs "resize2fs"} "$rootPart"
+  '';
 in
 {
   imports = [
