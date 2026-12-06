@@ -156,6 +156,14 @@ let
       name = "idle-activity helper exports the derivation root instead of the executable — every idle check stops its backend";
       pass = lib.hasSuffix "/bin/template-activity-since" idleActivityHelper.templateActivity;
     }
+    {
+      name = "bridge: stderr is not routed to the journal, so with StandardOutput=socket it inherits the client socket and the router gate's verdict line opens the HTTP response (ai-meter 502, llama.home.lan 502; live 2026-12-06)";
+      pass = igpu.systemd.services."llama-chat@".serviceConfig.StandardError or "" == "journal";
+    }
+    {
+      name = "socket: MaxConnections is back under 64, so gate-parked bridges exhaust the ceiling and systemd resets every further client (live 2026-12-06)";
+      pass = (igpu.systemd.sockets.llama-chat.socketConfig.MaxConnections or 0) >= 64;
+    }
   ];
 
   broken = map (c: c.name) (builtins.filter (c: !c.pass) cases);
