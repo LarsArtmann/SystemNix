@@ -83,6 +83,28 @@
       # name: the hub derives its passkey RP ID from the URL, so a second
       # spelling of the subdomain would be a split brain.
       subdomain = "map";
+      hubPublicUrl = "https://${subdomain}.${config.networking.domain}";
+
+      # Pocket ID SSO (owner directive 2026-12-06). The hub speaks native
+      # OIDC through its cqrs-htmx identity bundle — Layer 1: the vHost
+      # stays plain, no forward-auth above it. Three things must name the
+      # client identically and never drift: the Pocket ID client row, the
+      # secret FILE the provisioner writes (client-secrets/<clientId>) and
+      # the hub's --auth-oidc-client-id flag. One binding serves all three.
+      # The provider key is the hub's own constant (identity.ProviderKey in
+      # media-atlas) and is baked into its callback path: a fact about the
+      # binary, not a free choice here.
+      oidcClientId = "media-atlas";
+      oidcProviderKey = "pocket-id";
+
+      # Same gate as the gatus/miniflux enableOidc: the client exists only
+      # where the provisioner runs. Off would mean no oidc values, no
+      # credential and no client row — the hub would run passkey-only,
+      # which upstream ships with OPEN registration; the assertion at the
+      # bottom of this module refuses that posture on a hub host.
+      oidcEnabled =
+        (config.services.pocket-id-config.enable or false)
+        && (config.services.pocket-id-config.provision.enable or false);
 
       # Root converger: idempotent read-only grants for the hub role. Peer
       # auth on the local socket means the LOGIN role is only usable by the
