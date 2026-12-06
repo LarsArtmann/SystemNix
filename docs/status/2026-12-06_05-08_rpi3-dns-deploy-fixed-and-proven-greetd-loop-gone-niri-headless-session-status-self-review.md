@@ -29,7 +29,9 @@ status report (00:16), "all fixed?", this report.
   `deploy-7.log`); seven further Pi probes (`~/.cache/rpi3-fix/probe{10..21}.sh`); niri v26.04 `src/backend/tty.rs`
   lines 500-900; `scripts/tick-todo-rows.sh` (dry-run, then `--apply`); `scripts/check-todo-system.sh` (rc 0, 03:13).
 - At report time: `date`; `git rev-parse`/`status`/`log` for the session's files; `scripts/session-start-probe.sh`
-  (05:10, rc 0); one Pi reading at 05:08:28; the `printf --` test in the agent shell (three forms).
+  (05:10, rc 0); four Pi readings (05:08, 05:32, 05:36, 05:39: current system, units, DNS, memory, `/proc/uptime`,
+  `journalctl --list-boots`, the boot's first NTP entry, `uptime`, `who -b`); the `printf --` test in the agent shell
+  (three forms).
 
 **NOT verified here:**
 
@@ -58,8 +60,8 @@ status report (00:16), "all fixed?", this report.
 | 21:31 | Session starts. |
 | 00:16 | First report: root cause found, nothing edited. |
 | 02:03 | Second half starts ("all fixed?"). |
-| 02:15 | greetd stopped on the Pi; the `lars` user manager exits with the session. |
 | 02:13 (committed) | Fix `261997f4e`: wrapper without `dbus-run-session`, stderr into the journal. |
+| 02:15 | greetd stopped on the Pi; the `lars` user manager exits with the session. |
 | 02:39:32-02:39:49 | Deploy from the worktree, rc 0. greetd starts the fixed session at 02:39:48. |
 | 02:49:26-02:49:46 | Second switch from master, `lars` logged in, rc 0. |
 | 03:04 to 03:15 | Docs, CHANGELOG, queue rows, addendum. |
@@ -69,7 +71,7 @@ status report (00:16), "all fixed?", this report.
 
 | Where | Reading |
 | ----- | ------- |
-| Pi system | generation 5, `nn02n4z5myyzjdymkn8rasjsf867bkn3`, up 49,824 s (no reboot since 12-05 14:15) |
+| Pi system | generation 5, `nn02n4z5myyzjdymkn8rasjsf867bkn3`, `/proc/uptime` 49,824 s (booted 12-05 15:18:04) |
 | greetd | active, `NRestarts=0` |
 | niri | running, RSS 14,476 KiB (cgroup 80 MB at 03:04), zero "session ended" lines since 02:39 |
 | failed units (Pi) | none, system and `lars` |
@@ -100,6 +102,10 @@ status report (00:16), "all fixed?", this report.
    WARN.
 9. **`AGENTS.md`** (`a8580b2f9`): the agent-shell `printf --` trap, probed live in three forms before it was written.
 10. **Housekeeping:** the worktree `~/.cache/rpi3-fix/wt` is removed; the session-start probe ran (late, 05:10).
+11. **The Pi's boot time is settled** and the runbook says so: booted 2026-12-05 15:18:04 (`/proc/uptime` at four
+    readings; first NTP contact 15:18:38 in the journal). `uptime` on the Pi reads 63 minutes high for this whole boot
+    (`up 15:24` against `/proc/uptime` 14:21:33 at 05:39:38): its boot stamp in utmp carries the pre-NTP clock
+    (`who -b`: 14:14, the previous shutdown's time).
 
 ## b) PARTIALLY DONE
 
@@ -146,8 +152,10 @@ status report (00:16), "all fixed?", this report.
    compared against a `.drv` path, then against a toplevel the store had already collected. Caught before any
    conclusion; the switch output was the evidence in the end.
 7. **`scripts/session-start-probe.sh` was skipped twice** and ran 2.5 hours into the session, at report time.
+8. **The first draft of this report said "no reboot since 12-05 14:15"**, from the Pi's `uptime`. Wrong by an hour:
+   that command reads a boot stamp written before the first NTP step. Caught by comparing three `/proc/uptime`
+   readings against it, three probes later; the draft may already be in a daemon commit.
 8. **Observed, not caused:** evo-x2 has 12 failed units (list above). `nix-check.yml` has failed its last 100 runs.
-
 *What I forgot:* to read generated files before inserting them; the session-start probe; the CI failure classes; the
 source-report sweep behind the row I closed; that RSS and cgroup memory are different numbers (my 03:15 summary said
 "about 80 MB"; the process RSS is 14 MB, the cgroup 80 MB).

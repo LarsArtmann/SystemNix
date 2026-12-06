@@ -173,29 +173,39 @@ _: {
       # accepts that field on /v1/chat/completions; 1.0.0 README + the
       # binary's param table). `thinkingDefault = null` omits the flag and
       # leaves the template's own default in charge.
-      execStart =
-        "${llamaServer}"
-        + " -m ${cfg.modelPath}"
-        + " --alias ${cfg.alias}"
-        + " --host ${cfg.host}"
+      # Arguments shared by both postures. iGPU offload (header narrative):
+      # every layer resident in GTT, and the load path pinned away from the
+      # mmap upload that carries the llama.cpp #19482 ROCr spin —
+      # `--load-mode auto` already resolves to none on iGPUs, but that
+      # resolution rides on HIP's integrated flag, so it is spelled out here.
+      # --parallel 1: one inference slot. The 2026-11-25 request-time wedge
+      # on the pinned embeddings build spun in
+      # amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu with four slots taken at
+      # once while /health stayed 200; serializing removes the
+      # concurrent-GPUVM-alloc path. Concurrent requests queue instead of
+      # interleaving — at iGPU speed a queued turn waits seconds.
+      # In the router posture these ride on the ROUTER's command line and are
+      # inherited by every child instance (verified: a child's own argv in
+      # /v1/models carries --n-gpu-layers/--load-mode/--parallel from here).
+      sharedArgs =
+        " --host ${cfg.host}"
         # Backend binds the PRIVATE port (one proxy hop behind the public
         # socket, llama-vlm pattern): cfg.port is served by
         # systemd.sockets.llama-chat, never by llama-server itself.
         + " --port ${toString cfg.backendPort}"
-        + " --ctx-size ${toString cfg.ctxSize}"
         + " --threads ${toString cfg.threads}"
-        # iGPU offload (header narrative): every layer resident in GTT, and
-        # the load path pinned away from the mmap upload that carries the
-        # llama.cpp #19482 ROCr spin — `--load-mode auto` already resolves
-        # to none on iGPUs, but that resolution rides on HIP's integrated
-        # flag, so it is spelled out here.
-        # --parallel 1: one inference slot. The 2026-11-25 request-time
-        # wedge on the pinned embeddings build spun in
-        # amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu with four slots taken at
-        # once while /health stayed 200; serializing removes the
-        # concurrent-GPUVM-alloc path. Concurrent requests queue instead of
-        # interleaving — at iGPU speed a queued turn waits seconds.
         + lib.optionalString onIgpu " --gpu-layers ${cfg.gpuLayers} --load-mode none --parallel 1"
+        + lib.optionalString (cfg.extraArgs != [ ]) (
+          " " + lib.concatMapStringsSep " " lib.escapeShellArg cfg.extraArgs
+        );
+
+      # Single-model posture (router.enable = false): one process, one GGUF,
+      # loaded before the port serves. Kept as the rollback path.
+      singleExecStart =
+        "${llamaServer}"
+        + " -m ${cfg.modelPath}"
+        + " --alias ${cfg.alias}"
+        + " --ctx-size ${toString cfg.ctxSize}"
         + " --jinja"
         # Single-quoted for systemd: the unit parser strips bare double
         # quotes and word-splits the JSON into separate argv entries
@@ -203,18 +213,139 @@ _: {
         +
           lib.optionalString (cfg.thinkingDefault != null)
             " --chat-template-kwargs '{\"enable_thinking\":${if cfg.thinkingDefault then "true" else "false"}}'"
-        + lib.optionalString (cfg.extraArgs != [ ]) (
-          " " + lib.concatMapStringsSep " " lib.escapeShellArg cfg.extraArgs
-        );
+        + sharedArgs;
+
+      # ---- router posture (default since 2026-12-06) ---------------------
+      # ONE weightless front process (the router) owns the backend port and
+      # spawns a child llama-server per model that a request NAMES, so a
+      # single unit serves a catalogue instead of one GGUF. Facts measured on
+      # this box (llama.cpp 1.1.0 b1b770d, iGPU, scratch unit):
+      #   - router start 1.5 s, RSS 211 MB, ZERO weights mapped; /v1/models
+      #     lists every preset immediately with status "unloaded";
+      #   - the first completion naming a model loads it (0.5B GPU cold load
+      #     plus generation 37 s end-to-end) and then answers;
+      #   - --sleep-idle-seconds unloads the model, and /health, /props,
+      #     /v1/models, /metrics are EXEMPT from the idle timer (4 listing
+      #     probes across 32 s left the model asleep); reload from sleep 5.9 s.
+      # Model ids are the preset SECTION NAMES, so cfg.alias keeps
+      # InboxClean's LLM_MODEL contract, and a second model is one option
+      # entry away (router.models) with no unit restart.
+      iniScalar = v: if builtins.isBool v then (if v then "true" else "false") else toString v;
+      iniSection =
+        name: attrs:
+        "[${name}]\n"
+        + lib.concatStrings (lib.mapAttrsToList (k: v: "${k} = ${iniScalar v}\n") attrs)
+        + "\n";
+      primaryPreset =
+        {
+          model = cfg.modelPath;
+          c = cfg.ctxSize;
+        }
+        // lib.optionalAttrs (cfg.thinkingDefault != null) {
+          chat-template-kwargs = ''{"enable_thinking":${iniScalar cfg.thinkingDefault}}'';
+        };
+      extraPresets = lib.mapAttrs (
+        _id: m:
+        {
+          model = m.path;
+          c = m.ctxSize;
+        }
+        // m.preset
+      ) cfg.router.models;
+      # `//` keeps the LEFT side on a key collision, so an extra model that
+      # reuses cfg.alias would silently vanish — asserted against below.
+      modelPresets = {
+        ${cfg.alias} = primaryPreset;
+      } // extraPresets;
+      modelsIni = pkgs.writeText "llama-chat-models.ini" (
+        "version = 1\n\n"
+        + iniSection "*" {
+          # A private (empty) LLAMA_CACHE keeps the HF download cache out of
+          # the listing: with the default cache the router published 9
+          # previously downloaded models, every one of them loadable by
+          # anything that can reach the socket. The router owns the preset,
+          # so presets stay the only catalogue.
+          dedup-cache-models = true;
+          load-on-startup = false;
+          jinja = true;
+        }
+        + lib.concatStrings (lib.mapAttrsToList iniSection modelPresets)
+      );
+      routerExecStart =
+        "${llamaServer}"
+        + " --models-preset ${modelsIni}"
+        + " --models-max ${toString cfg.router.modelsMax}"
+        + " --sleep-idle-seconds ${toString cfg.router.sleepIdleSeconds}"
+        + sharedArgs;
+
+      execStart = if cfg.router.enable then routerExecStart else singleExecStart;
+
+      # Start contract for the router posture, same doctrine as the old /health
+      # retry (2026-10-08): "started" means the unit does what it advertises.
+      # /health answers instantly here (nothing maps weights), so the contract
+      # moves to the catalogue: every configured id must be listed, and NOTHING
+      # may be loaded at start — a preset with load-on-startup, or a model the
+      # router auto-loaded, would put the at-deploy cold load back.
+      presetIdChecks = lib.concatMapStrings (id: ''
+        grep -qF '"id":"${id}"' <<<"$body" || { echo "llama-chat: model '${id}' is missing from the router listing" >&2; exit 1; }
+      '') (builtins.attrNames modelPresets);
+      routerStartContract = pkgs.writeShellApplication {
+        name = "llama-chat-router-contract";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.curl
+          pkgs.gnugrep
+        ];
+        text = ''
+          base="http://${cfg.host}:${toString cfg.backendPort}"
+          curl -sf --max-time 3 --retry 60 --retry-delay 1 --retry-all-errors "$base/health" >/dev/null
+          body=$(curl -sf --max-time 5 "$base/v1/models")
+          ${presetIdChecks}
+          if grep -qF '"value":"loaded"' <<<"$body"; then
+            echo "llama-chat: the router reports a LOADED model at startup; it must start weightless" >&2
+            exit 1
+          fi
+        '';
+      };
 
       # Per-connection bridge (llama-vlm pattern): the public socket hands
       # each accepted connection's fd to one of these; it waits for the
-      # backend to become reachable (the psi-gated cold load can take
-      # minutes) and then pipes bytes. Starting a bridge starts the backend
-      # (wants/after below) — that IS the on-demand activation.
+      # backend to become reachable and then pipes bytes. Starting a bridge
+      # starts the backend (wants/after below) — that IS the on-demand
+      # activation.
+      #
+      # psi-wait-gate, router posture: the router maps no weights, each CHILD
+      # does, and only a request can spawn one — so the storm guard moves off
+      # the backend's ExecStartPre and into the request path. A connection
+      # that cannot trigger a load (every model already loaded; /v1/models and
+      # /health are exempt from the child's idle timer) dials straight
+      # through. Otherwise it waits for io-PSI calm and KEEPS waiting up to the
+      # 1800 s bridge deadline instead of refusing: that reproduces the
+      # queue-never-refuse behaviour the single-model posture got from a
+      # refusing ExecStartPre plus this TCP retry loop.
+      bridgeGate = lib.optionalString cfg.router.enable ''
+          all_loaded() {
+            local body
+            body=$(curl -sf --max-time 5 "http://$host:$port/v1/models") || return 1
+            ! grep -q '"value":"\(unloaded\|sleeping\)"' <<<"$body"
+          }
+          if ! all_loaded; then
+            until ${lib.getExe pkgs.psi-wait-gate} --name llama-chat-request --psi-max 30 --max-wait-sec 900 --on-exhausted refuse; do
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "llama-chat-proxy: io pressure never calmed within 1800 s; not cold-loading a model into a storm" >&2
+                exit 1
+              fi
+            done
+          fi
+      '';
       bridgeConn = pkgs.writeShellApplication {
         name = "llama-chat-proxy-conn";
-        runtimeInputs = [ pkgs.coreutils ];
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.curl
+          pkgs.gnugrep
+          pkgs.psi-wait-gate
+        ];
         text = ''
           host="${cfg.host}"
           port="${toString cfg.backendPort}"
@@ -226,6 +357,7 @@ _: {
             fi
             sleep 1
           done
+        ${bridgeGate}
           exec ${lib.getExe' pkgs.socat "socat"} - "TCP:$host:$port"
         '';
       };
@@ -381,6 +513,100 @@ _: {
           description = "Idle TTL: stop the backend after this much time with no bridge traffic. Longer than llama-vlm's because the 23.4 GB reload is the most expensive on the host (~110 GB reads cold).";
         };
 
+        router = {
+          enable = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = ''
+              Serve a CATALOGUE instead of one GGUF (llama.cpp router mode,
+              2026-12-06): one weightless front process owns the backend port
+              and spawns a child llama-server for the model a request names.
+              /v1/models lists every configured model with its status
+              (unloaded/loaded/sleeping) without mapping a single weight.
+              false restores the single-model unit (the 2025-11 posture) as a
+              rollback path.
+            '';
+          };
+          modelsMax = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 1;
+            description = ''
+              Maximum simultaneously loaded models (LRU unload, llama.cpp
+              --models-max). 1 keeps the iGPU posture deterministic: weights
+              live in GTT and are NOT charged to MemoryMax (2026-11-28 soak:
+              ~27 GB in GTT while the cgroup peaked at 5.2 GB), so the 48G
+              ceiling bounds nothing here — physical RAM and ttm.pages_limit
+              are the only real caps.
+            '';
+          };
+          sleepIdleSeconds = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 3600;
+            description = ''
+              Unload the loaded model after this many seconds without
+              inference (llama.cpp --sleep-idle-seconds). /health, /props,
+              /v1/models and /metrics do NOT reset the timer, so no probe can
+              keep 23.4 GB resident. The next request reloads it (measured
+              reload from sleep 5.9 s for a 0.5B model; the 23.4 GB Qwen pays
+              a full cold load). 3600 = the keepAlive default, i.e. no change
+              to how long weights stay resident.
+            '';
+          };
+          cacheDir = lib.mkOption {
+            type = lib.types.str;
+            default = "/var/lib/llama-chat";
+            description = ''
+              LLAMA_CACHE for the router, created as the unit's StateDirectory.
+              It must stay a private, EMPTY directory: the router also
+              publishes every model in the default cache (measured: 9
+              previously downloaded GGUFs appeared next to the curated
+              presets, each one loadable by anything that can reach the
+              socket).
+            '';
+          };
+          models = lib.mkOption {
+            type = lib.types.attrsOf (
+              lib.types.submodule {
+                options = {
+                  path = lib.mkOption {
+                    type = lib.types.str;
+                    description = "Absolute path to the GGUF. Costs nothing until a request names this model id.";
+                  };
+                  ctxSize = lib.mkOption {
+                    type = lib.types.int;
+                    default = 8192;
+                    description = "Per-model context (preset key `c`). Pinning it keeps the router's load measurement at that context instead of letting --fit pick the largest that fits.";
+                  };
+                  preset = lib.mkOption {
+                    type = lib.types.attrsOf (
+                      lib.types.oneOf [
+                        lib.types.bool
+                        lib.types.int
+                        lib.types.float
+                        lib.types.str
+                      ]
+                    );
+                    default = { };
+                    description = ''
+                      Raw preset keys for this model's INI section: long
+                      llama-server option names WITHOUT the leading dashes,
+                      e.g. { chat-template-kwargs = "{\"enable_thinking\":false}"; temp = 1.0; }.
+                      Format reference: docs/preset.md upstream.
+                    '';
+                  };
+                };
+              }
+            );
+            default = { };
+            description = ''
+              Additional models, id → spec. The attribute name IS the model id
+              reported by /v1/models and named in requests. One entry is the
+              whole cost of adding a model: no unit restart, no second port,
+              no memory until it is asked for.
+            '';
+          };
+        };
+
         user = lib.mkOption {
           type = lib.types.str;
           default = primaryUser;
@@ -401,12 +627,30 @@ _: {
               assertion = cfg.host == "127.0.0.1" || cfg.host == "::1";
               message = "services.llama-chat.host must be loopback. Expose via reverse proxy if you need remote access.";
             }
+            {
+              # modelPresets joins with `//`, which keeps the LEFT side on a key
+              # collision: an extra model reusing cfg.alias would silently never
+              # be published, and InboxClean's LLM_MODEL would point at the wrong
+              # weights.
+              assertion = !(builtins.hasAttr cfg.alias cfg.router.models);
+              message = "services.llama-chat.router.models must not reuse the primary model id (${cfg.alias}) — it is the id InboxClean's LLM_MODEL and crush's provider model name point at.";
+            }
+            {
+              assertion = lib.all (m: lib.hasPrefix "/" m.path) (lib.attrValues cfg.router.models);
+              message = "services.llama-chat.router.models.*.path must be absolute: the router resolves relative paths against the unit's working directory, not the model tree.";
+            }
+            {
+              assertion = lib.all (id: id != "") (lib.attrNames cfg.router.models);
+              message = "services.llama-chat.router.models attribute names are the /v1/models ids and must be non-empty.";
+            }
           ];
 
           systemd.services.llama-chat = {
-            description = "llama.cpp chat server (${cfg.alias}, ${
+            description = "llama.cpp chat server (${cfg.alias}${
+              if cfg.router.enable then " + router catalogue" else ""
+            }, ${
               if onIgpu then "iGPU" else "CPU"
-            } MoE, native tool calls — backend, socket-activated)";
+            }, native tool calls — backend, socket-activated)";
             # ON-DEMAND (2026-11-18, freeze-41 item 30): deliberately NOT
             # wantedBy anything — the public socket owns activation. History:
             # the always-on posture rode late-applications.target (itself the
@@ -420,18 +664,27 @@ _: {
             # binder (host assertion) + local GGUF + loopback probe — `lo` is
             # up before multi-user on every boot (redis/postgres bind loopback
             # with no network gating).
-            unitConfig.ConditionPathExists = cfg.modelPath;
+            # Every catalogue entry is a start condition: a preset whose GGUF
+            # vanished skips the unit instead of publishing a model that fails
+            # on first use (repeated Condition* directives are ANDed).
+            unitConfig.ConditionPathExists =
+              [ cfg.modelPath ] ++ lib.mapAttrsToList (_id: m: m.path) cfg.router.models;
 
             # ROCm runtime env for the HIP build — the llama-rag unit shape:
             # the HSA vars plus the path of the dlopen'ed ROCm libs.
-            environment = lib.mkIf onIgpu (
-              lib.mkMerge [
-                rocm.env
-                {
-                  LD_LIBRARY_PATH = rocm.makeLdLibraryPath lib;
-                }
-              ]
-            );
+            environment = lib.mkMerge [
+              (lib.mkIf onIgpu (
+                lib.mkMerge [
+                  rocm.env
+                  {
+                    LD_LIBRARY_PATH = rocm.makeLdLibraryPath lib;
+                  }
+                ]
+              ))
+              (lib.mkIf cfg.router.enable {
+                LLAMA_CACHE = cfg.router.cacheDir;
+              })
+            ];
 
             serviceConfig = lib.mkMerge (
               [
@@ -464,12 +717,21 @@ _: {
                   # proceed admitted a 9 G read 7 s before that cut; exhaustion
                   # fails the unit, restart backoff retries, bridges keep
                   # queuing in the socket backlog. 15-min gate.
-                  ExecStartPre = "${lib.getExe pkgs.psi-wait-gate} --name llama-chat --psi-max 30 --max-wait-sec 900 --on-exhausted refuse";
-                  # Gate budget (15 min) + cold page-in + probe budget below:
-                  # the 23.4 GB load measured ~8.3 min cold under concurrent IO.
-                  TimeoutStartSec = "35min";
+                  # psi-wait-gate: guards the cold page-in at start in the
+                  # single-model posture. In the ROUTER posture the router maps
+                  # nothing at start, so the same gate lives in the bridge, in
+                  # front of the request that can spawn a load.
+                  ExecStartPre = lib.mkIf (!cfg.router.enable) "${lib.getExe pkgs.psi-wait-gate} --name llama-chat --psi-max 30 --max-wait-sec 900 --on-exhausted refuse";
+                  # Single-model: gate budget (15 min) + cold page-in + probe
+                  # budget below (the 23.4 GB load measured ~8.3 min cold under
+                  # concurrent IO). Router: /health and the catalogue answer in
+                  # seconds; the cold load happens inside a client request.
+                  TimeoutStartSec = if cfg.router.enable then "5min" else "35min";
                   TimeoutStopSec = "2min";
                   ExecStart = execStart;
+                  # LLAMA_CACHE must exist and be writable before the router
+                  # scans it; StateDirectory creates and owns it.
+                  StateDirectory = lib.mkIf cfg.router.enable "llama-chat";
                   # Start contract (2026-10-08, same doctrine as the daemon
                   # socket contract): "started" means /health serves 200, not
                   # just that execve succeeded. llama-server binds its listener
@@ -482,7 +744,11 @@ _: {
                   # TimeoutStartSec: 240 exhausted at exactly 8min on the
                   # 2026-10-12 boot (page-in starved by the IO storm), wasting
                   # the 8min load and forcing a full remap on the restart.
-                  ExecStartPost = "${lib.getExe pkgs.curl} -sf --max-time 3 --retry 400 --retry-delay 2 --retry-all-errors http://${cfg.host}:${toString cfg.backendPort}/health";
+                  ExecStartPost =
+                    if cfg.router.enable then
+                      "${lib.getExe routerStartContract}"
+                    else
+                      "${lib.getExe pkgs.curl} -sf --max-time 3 --retry 400 --retry-delay 2 --retry-all-errors http://${cfg.host}:${toString cfg.backendPort}/health";
                 }
                 # harden derives MemoryHigh (the throttle watermark) as 80% of
                 # the MemoryMax ARGUMENT — calling `harden {}` bare merges its

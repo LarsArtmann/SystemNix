@@ -1746,6 +1746,26 @@ in
       # Rollback = "cpu".
       llama-chat.accelerator = "igpu";
 
+      # Second brain on the SAME unit, zero cost until a request names it:
+      # llama.cpp router mode (2026-12-06) keeps the router weightless and
+      # spawns a child llama-server for whichever model a request names, so
+      # adding a model is one option entry — no second port, no resident
+      # weights, and an idle model is unloaded by --sleep-idle-seconds.
+      # Bonsai is a ternary 27B reasoning model (7.7 GB at Q2_0, 262K native
+      # context); the model card's serving recipe is -ngl 99 -fa on -c 32768
+      # and it thinks by default (xhigh effort), so there is no thinking
+      # override here — that one is Qwen3.6-specific. NOT soaked on this box
+      # yet: the first real load rides the next deploy window.
+      llama-chat.router.models."bonsai-2.5-27b-q2_0" = {
+        path = "/data/models/llm/Ternary-Bonsai-2.5-27B-GGUF/Ternary-Bonsai-2.5-27B-Q2_0.gguf";
+        ctxSize = 32768;
+        preset = {
+          # llama.cpp's default min-p (0.05) truncates this model's
+          # distribution; the card pins 0 alongside temp 1.0.
+          min-p = 0;
+        };
+      };
+
       file-and-image-renamer = {
         enable = true;
         watchPaths = [
