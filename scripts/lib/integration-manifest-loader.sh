@@ -56,6 +56,7 @@ PORT_SIGNOZ=""
 PORT_NODEEXPORTER=""
 PORT_LLM_EMBED=""
 PORT_LLM_RERANK=""
+PORT_LLAMA_CHAT=""
 PORT_DNSBLOCK_STATS=""
 if [ "$MANIFEST_OK" = true ]; then
   PORT_POCKET_ID="$(m_port pocket-id)" || true
@@ -70,6 +71,7 @@ if [ "$MANIFEST_OK" = true ]; then
   PORT_NODEEXPORTER="$(m_port signoz-node-exporter)" || true
   PORT_LLM_EMBED="$(m_port llama-embeddings)" || true
   PORT_LLM_RERANK="$(m_port llama-reranker)" || true
+  PORT_LLAMA_CHAT="$(m_port llama-chat)" || true
   PORT_DNSBLOCK_STATS="$(m_port dns-blocker-stats)" || true
 
   # vHost probe budget from the same truth Gatus uses (plan T6): the max
