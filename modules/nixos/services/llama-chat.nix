@@ -335,6 +335,9 @@ _: {
                 echo "llama-chat-proxy: io pressure never calmed within 1800 s; not cold-loading a model into a storm" >&2
                 exit 1
               fi
+              # An exhausted gate returns at once; without this the bridge
+              # would spin the gate for the whole deadline.
+              sleep 15
             done
           fi
       '';

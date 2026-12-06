@@ -155,7 +155,7 @@ status report (00:16), "all fixed?", this report.
 8. **The first draft of this report said "no reboot since 12-05 14:15"**, from the Pi's `uptime`. Wrong by an hour:
    that command reads a boot stamp written before the first NTP step. Caught by comparing three `/proc/uptime`
    readings against it, three probes later; the draft may already be in a daemon commit.
-8. **Observed, not caused:** evo-x2 has 12 failed units (list above). `nix-check.yml` has failed its last 100 runs.
+9. **Observed, not caused:** evo-x2 has 12 failed units (list above). `nix-check.yml` has failed its last 100 runs.
 *What I forgot:* to read generated files before inserting them; the session-start probe; the CI failure classes; the
 source-report sweep behind the row I closed; that RSS and cgroup memory are different numbers (my 03:15 summary said
 "about 80 MB"; the process RSS is 14 MB, the cgroup 80 MB).
