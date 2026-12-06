@@ -23,9 +23,14 @@ let
   llamaVlmModule =
     (import ../modules/nixos/services/llama-vlm.nix { }).flake.nixosModules.llama-vlm;
 
-  # Co-import: the module declares services.gatus-coverage-audit.allowPorts.
-  gatusCoverageModule =
-    (import ../modules/nixos/services/gatus-coverage-audit.nix { inherit inputs; }).flake.nixosModules.gatus-coverage-audit;
+  # Stub: the module declares services.gatus-coverage-audit.allowPorts, and the
+  # real audit module pulls the whole nixos-modules flake into the eval.
+  gatusCoverageStub = {
+    options.services.gatus-coverage-audit.allowPorts = lib.mkOption {
+      type = lib.types.listOf lib.types.int;
+      default = [ ];
+    };
+  };
 
   primaryUserStub = {
     options.users.primaryUser = lib.mkOption { type = lib.types.str; };
@@ -38,7 +43,7 @@ let
       inherit system;
       modules = [
         llamaVlmModule
-        gatusCoverageModule
+        gatusCoverageStub
         primaryUserStub
         # psi-wait-gate lives in the SystemNix overlay, not in plain nixpkgs.
         {
