@@ -14,6 +14,12 @@ let
   theme = import ../../common/theme.nix;
   inherit (import ../../../lib/default.nix lib) ports;
 
+  # Plugin pills the bar shows, in display order, between the battery and the
+  # control center button.
+  barPluginWidgets = [
+    "systemnix-camera"
+    "quotaboard"
+  ];
   # Registered DMS plugins; the bar layout below looks its plugin entries up
   # here so a renamed or retired plugin fails eval instead of leaving a silent
   # hole in the bar.

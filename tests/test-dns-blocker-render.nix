@@ -49,11 +49,19 @@
 #      is pinned by the green check dnsblockd-block-listener
 #      (flake/parts/checks/dnsblockd-guards.nix). This fixture is red on
 #      purpose until the gateway ruling, so a leg inside it enforces nothing.
-#  12. rpi3-dns desktop legs (2026-12-06, stage 1 desktop): greetd keeps its
-#      multi-user.target anchor (nothing reaches graphical.target here; an
-#      unanchored greetd restart-looped 622 times) and the stage 1 desktop
-#      stays pinned (niri enabled, foot installed via home-manager, which
-#      is why the leg reads the HM user config, not systemPackages).
+#  12. rpi3-dns desktop legs (2026-12-06, labwc replaced niri): greetd keeps
+#      its multi-user.target anchor (nothing reaches graphical.target here; an
+#      unanchored greetd restart-looped 622 times); the session wrapper is read
+#      from its real store path (WLR_RENDERER=pixman, /bin/labwc, neither
+#      dbus-run-session — it poisoned the user bus and broke every deploy —
+#      nor niri); niri stays off while the labwc package
+#      (systemd.packages), foot (a home-manager option, hence the HM user
+#      config, not systemPackages) and a gnome-portal-free portal list are
+#      pinned; the session slice named after uid 1000 (MemoryMax 310M,
+#      MemorySwapMax 0, under user.slice) and helium.service (MemoryMax 260M,
+#      MemorySwapMax 0, OOM score 900, --disable-gpu, ceiling under the
+#      slice's) are pinned so the browser dies first and the resolver is
+#      never pushed out to swap.
 # Content checks grep the REAL rendered YAML, realized through the ExecStart
 # string context — not a reconstruction of the generator.
 {
