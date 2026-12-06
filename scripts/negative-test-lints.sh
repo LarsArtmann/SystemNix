@@ -1502,9 +1502,10 @@ eval_case llamachat comment-control pass - \
 # the script behind ExecStart must pipe the number through tr, keep the
 # sfdisk/resize2fs grow steps and stay a oneshot. Leg 2 removes the tr pipe
 # in a throwaway copy (the upstream shape) and the check must fail.
+# The flake prints its input-pin trace on every eval: stderr stays out of
+# the captured output or the path and JSON would be unparsable.
 sdimage_check() {
   local dir="$1" path status=0
-  path=$(nix build --impure --no-link --print-out-paths \
   # The flake prints its input-pin trace on every eval: stderr stays out of
   # the captured output or the path/JSON would be unparsable.
   path=$(nix build --impure --no-link --print-out-paths \
