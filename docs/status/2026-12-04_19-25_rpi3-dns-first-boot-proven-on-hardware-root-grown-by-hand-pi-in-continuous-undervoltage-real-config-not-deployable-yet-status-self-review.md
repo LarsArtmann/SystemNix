@@ -1,5 +1,11 @@
 # rpi3-dns: first boot proven on hardware, root grown by hand, Pi in continuous undervoltage, real config not deployable yet (status + self-review)
 
+**Annotation (2026-12-06):** four claims below are stale; the newer truth lives in the 07-50 report (`docs/status/2026-12-06_07-50_rpi3-dns-deployed-desktop-stage1-live-t-tree-crush-guard-niri-renderer-fallback-pi-resets-gateway-ruling-open-status-self-review.md`, cited as "07-50") and the runbook `docs/services/rpi3-dns.md`.
+- Line 1 title "real config not deployable yet" → deployed on its own config since 2026-12-05, deploy 3 completed, generation 4 current → 07-50 a) 2 and a) 10, runbook "Deploy".
+- Line 25 "16 secrets from 6 files, 2 templates" → the Pi declares exactly 3 secrets (`dnsblockd_ca_cert`, `dnsblockd_ca_key`, `vrrp_auth_password`) plus the `dns-failover-env` template → runbook "Secrets", 07-50 a) 4 and a) 6.
+- Lines 21 and 105 "`1` in 12 of 12 samples" (title "continuous undervoltage") → the sysfs flag is a latched sticky "has occurred" bit, not proof of continuous undervoltage → runbook "The undervoltage flag is a sticky bit, not a voltmeter", 07-50 c).
+- Lines 107, 136 and 171 "The bootstrap image does not expand its root partition" / "every fresh card stays at 2.4 GB" → fixed in tree since 2026-12-06 (`platforms/nixos/rpi3/default.nix` ExecStart override strips the lsblk blanks, negative test group `sdimage`), not yet proven on a fresh card → runbook "expand-root-partition fails: grow the root partition by hand".
+
 **Session:** 2026-12-04 14:03 to 19:29 CET. Fourth session of the rpi3-dns bring-up (predecessors: the 01-05, 05-18 and 11-53 reports of the same day).
 **Report time:** `date` printed `2026-12-04 19:25:10 CET`.
 **Repo HEAD at report time:** `9c9b5fdd0` (tree clean, 0 dirty files).

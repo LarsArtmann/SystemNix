@@ -147,7 +147,7 @@ closure:
    this closure, so the daemon should resume committing Go repos; prove it with
    `journalctl -q -u projects-management-automation.service --since -2h | rg 'project=/home/lars/projects/(crm|go-)'`.
 
-## §g. Why the deploy is not running yet
+## §g. Why the deploy had to wait
 
 The guard tripped at 12:11:09 (io PSI some avg60 32-53 %, disk busy > 90 %, a
 `usb-storage` task in D state — the freeze-#68 shape), and `deploy.sh`'s
@@ -209,3 +209,98 @@ queue lines (intake control: no new rows without closing one):
   flake inputs. Until `NIX_GITHUB_RO_TOKEN` is provisioned, CI is not a gate (plan v6
   T02, already a NOW bullet).
 
+
+## §i. The deploy ran: gen 1040, rc 0, both anchors, 29 minutes
+
+A fire-check belt ran before the switch (trip age >= 3600 s, no live deploy holder)
+and the deploy started 13:28:10 at HEAD `c0115286f`, finishing 13:57:25 with
+`deploy rc=0`. It re-triggered the trip gate once more on the way in (12:27:47), so
+the scheduled 13:28 start was the first compliant window; the earlier 12:11 trip was
+caused by the dry-run battery itself (see §b), which is the cost of dry-running a
+50-minute gate outside the deploy.
+
+Structure of the run: battery 13:28 → ~13:33 (fast this time: the FOD set was already
+realised and receipted by the 11:01 dry run, so §11 was minutes, not 50), build
+seconds (the toplevel was pre-built at 13:13:55), switch ~13:36, boot-entry anchor
+`✓` at line 595, provisioner restarts and `dnsblockd` reload, post-deploy smoke
+finishing 13:57.
+
+## §j. Post-deploy verification (each read from the live unit, not from the tree)
+
+| Claim | Command | Result |
+| --- | --- | --- |
+| profile anchored | `readlink /nix/var/nix/profiles/system-1040-link` vs `readlink /run/current-system` | both `8rm2iz9f6barji8338k0rqv5xkwxh7dd-nixos-system-evo-x2-27.05.20261201.c555305` |
+| boot entry anchored | deploy log line 595 | `✓ Boot-entry anchored: the loader's preferred entry boots the running system` |
+| crm at the fixed rev | `systemctl show crm-server -p ExecStart` | `kith-crm-97e646f5bf03e37a82be178458a8cc8798a19064` |
+| crm memory cap raised | `systemctl show crm-server -p MemoryMax` | `10737418240` (10 GiB; was 1 GiB live) |
+| media-atlas flipped | `systemctl show media-atlas -p ExecStart` | `…-atlas-36dadcb/bin/atlas serve --auth-public-url https://map.home.lan --auth-max-users 1` |
+| atlas auth gate CLOSED | probe lib against `https://map.home.lan` | page 200 with the `MediaAtlas` marker, anonymous `/api/assets` 401 |
+| `z` tmpfiles rule works | `stat -c %a /mnt/pool/services/monitor365` | `711` (was `700`) |
+| pool copy unblocked | `sudo systemctl start monitor365-pool-copy` | `Result=success`, `ExecMainStatus=0`, 7.35 GB copied, "off-NVMe leg fresh" |
+| rust-cache-gc fix deployed | `bash -n` + grep on the live `ExecStart` script | only the two in-function `local`s remain |
+| crm alarm fixed live | `journalctl -u crm-alarm-memory-budget` 14:03:11 | `PASS memory budget: … need 4.31G (3.0x ledger) … swap pages 0 (0.0 pages/s)` |
+| PMA Go-commit hold gone | `journalctl -u projects-management-automation` | `committed via heuristic fallback project=/home/lars/projects/nsfw-classifier hash=ee066da3…` at 14:07:31 |
+
+**Owner action still outstanding, in order:** register the passkey on
+`https://map.home.lan` (one account slot, open registration), then delete
+`/var/lib/media-atlas/hub-api-key`.
+
+## §k. Regression this deploy exposed: llama-chat router mode starves its own socket
+
+The deploy's own smoke caught it (four FAILs), and it is a real user-facing break,
+not smoke noise:
+
+```
+FAIL llama-chat router - /v1/models unreachable on the manifest port
+FAIL llama.home.lan → 502 (auth gateway BROKEN - check oauth2-proxy)
+```
+
+Diagnosis, all read from the live units: `llama-chat.service` runs the new
+`atlas`-wave router build listening on `127.0.0.1:8851` and answers `/v1/models`
+itself (200, both presets `"status":{"value":"unloaded"}`). The public socket
+`llama-chat.socket` (8850, `Accept=yes`) hands each connection to a
+`llama-chat@<conn>.service` bridge, and the bridge now sits in `psi-wait-gate`
+(`--psi-max 30`) BEFORE it dials, because router mode moved the storm guard into the
+request path. The socket's `MaxConnections = 4` was sized for bridges that dial and
+exit immediately ("beyond that, connections queue in the backlog, never refused" —
+false in this posture). Live at 14:04: `MaxConnections=4`, `NConnections=4`,
+`RefusedConnections` climbing, io PSI some avg10 85.94 % / avg60 80.88 %, and a
+client gets `curl: (56) Recv failure: Connection reset by peer` immediately instead
+of queueing. A manual run of the same bridge binary shows the intended behaviour
+(`WAIT: llama-chat-request — IO PSI some avg10=89.97% >= 30% … queued clients keep
+waiting`), so the bridge is fine; the socket is the failure surface.
+
+Fix landed in tree and proven (`nix build` rc 0, 14:07:35):
+`MaxConnections = 64` with a comment that corrects the false premise. **Not
+deployed** — it rides the next switch. Still owed (and the reason a row was minted):
+the gate threshold. On this box io PSI `some avg10` sits above 30 % for most of a
+working day, so every read-only request (`/v1/models`, `/health`, which can never
+spawn a 23.4 GB load) queues behind a gate meant for model-spawning calls. Either
+raise `--psi-max` or make the gate endpoint-aware; that is the ADR-010 author's call,
+not a silent retune.
+
+Other smoke FAILs, triaged and not mine: `bank-sync` (:8097 unreachable, `/metrics`
+unreachable, sync errors, `banksync.home.lan` 502, and its `bank-sync-readiness-gate`
+ExecStartPost exit 1 at 13:39) is the chronic bank-sync failure tracked in its own
+runbook; `pim-sync` exit 1 at 13:39:40 is the known revoked Google token; the two CV
+render legs are marked `STORM-SUSPECT` by the smoke itself at io avg60 78 %; and
+`tq-agent-pool` was in `stop-sigterm` (33 tracked agents draining under its 45-minute
+stop timeout) when read at 14:09, i.e. a graceful drain, not a crash.
+
+## §l. Self-review
+
+The battery dry-run was the right call and still cost a full trip window: it both
+found the §11 tree-mutation race and caused the 12:11 trip that pushed the deploy an
+hour. Dry-running a 50-minute gate outside the deploy is only worth it when the gate
+is likely to fail; next time, check whether a parallel session is committing first.
+
+Two fixes (rust-cache-gc, monitor365 `z`) and one mitigation (MaxConnections) came out
+of reading journals the smoke did not mention, which is where the value was: the
+`local`-outside-function bug had killed that unit for 9 hours and the EACCES had been
+"fixed" by a no-op tmpfiles rule since 2026-10-27.
+
+Not done, deliberately: no `DEPLOY_FORCE_PRESSURE` token, no live drop-in hack for the
+llama socket (the permanent fix is in tree and a `/run` override would have masked it
+while leaving the same 502, because a queued request still times out in caddy), no
+retune of `--psi-max` without the author's call, and no row minted for items that
+already had one (§h).

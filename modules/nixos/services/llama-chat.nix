@@ -812,12 +812,20 @@ _: {
             listenStreams = [ "${cfg.host}:${toString cfg.port}" ];
             socketConfig = {
               Accept = true;
-              # Four concurrent bridges. cpu: llama-server defaults to 4
-              # slots, so this caps the bridges below the slot count —
-              # beyond that, connections queue in the backlog (slow answer,
-              # never refused). igpu: the unit runs --parallel 1, so requests
-              # past the first queue INSIDE llama-server instead.
-              MaxConnections = 4;
+              # Raised from 4 on 2026-12-06 (maxConnections=64, systemd's own
+              # default): the old "4 bridges cap the pipeline below
+              # llama-server's 4 slots, the rest queue in the backlog, never
+              # refused" premise was TRUE only while a bridge dialled the
+              # backend immediately and exited with the connection. Router
+              # mode put a BLOCKING psi-wait-gate in front of that dial, so a
+              # bridge now lives for as long as the gate waits (up to 1800 s):
+              # four queued clients exhausted the socket and every further
+              # connection was RESET by systemd, which is exactly the 502 the
+              # 2026-12-06 deploy's own smoke caught on llama.home.lan (live:
+              # MaxConnections=4, NConnections=4, RefusedConnections climbing,
+              # io PSI some avg10 85-90 %). Queued bridges are cheap asleep
+              # bash/socat processes, so let them queue instead of refusing.
+              MaxConnections = 64;
             };
           };
 

@@ -1,80 +1,161 @@
-# Stage 1 of a minimal niri desktop on the Raspberry Pi 3 (aarch64, 885 MiB RAM).
+# Desktop of the Raspberry Pi 3 (aarch64, 885 MiB RAM): labwc and Helium.
 #
 # Scope: one user, a Wayland compositor started by greetd, a terminal, audio,
-# portals and fonts. Deliberately absent: DankMaterialShell, Quickshell,
-# Helium, steam and every AI tool (their footprint or their x86-only builds
-# do not fit a box whose first job is DNS failover). evo-x2's desktop monolith
+# portals, fonts and a memory-capped Helium. Deliberately absent:
+# DankMaterialShell, Quickshell, steam and every AI tool (their footprint does
+# not fit a box whose first job is DNS failover). evo-x2's desktop monolith
 # (platforms/nixos/system/configuration.nix) is never imported; the pieces
 # reused here are copied on purpose and kept small.
 {
   config,
   lib,
   pkgs,
+  inputs,
   nix-ssh-config,
   ...
 }:
 let
   primaryUser = config.users.primaryUser;
-  niriPackage = config.programs.niri.package;
+  # Pinned, not allocated: the session slice below is named after it.
+  uid = 1000;
+  system = pkgs.stdenv.hostPlatform.system;
+
+  helium =
+    inputs.helium.packages.${system}.default
+      or (throw "the helium flake has no browser for ${system}: the Pi desktop needs packages.${system}.default");
+
+  # On this box a cold start takes tens of seconds, so every wait is longer
+  # than on evo-x2.
+  heliumOpen = pkgs.callPackage ../../../pkgs/helium-open.nix {
+    delegateCeilingSeconds = 40;
+    startWaitSeconds = 120;
+    replaceWaitSeconds = 120;
+  };
+
+  labwc = pkgs.labwc;
+
   commonAliases = (import ../../common/programs/shell-aliases.nix { }).commonShellAliases;
   # keepassxc is not installed on the Pi, so its shortcut would only error.
   shellAliases = removeAttrs commonAliases [ "kop" ];
 
+  profileBin = "${config.home-manager.users.${primaryUser}.home.profileDirectory}/bin";
+
   # greetd re-runs this whenever the session ends. The sleep keeps a compositor
   # that dies at startup from turning into a tight CPU loop on a 1 GB box.
-  niriLogin = pkgs.writeShellScript "niri-autologin" ''
-    export PATH=/run/current-system/sw/bin:${
-      lib.makeBinPath [
-        niriPackage
-        pkgs.dbus
-        pkgs.systemd
-        pkgs.procps
-        pkgs.coreutils
+  session = pkgs.writeShellScript "labwc-autologin" ''
+    export PATH="${
+      lib.concatStringsSep ":" [
+        profileBin
+        "/run/current-system/sw/bin"
+        (lib.makeBinPath [
+          labwc
+          pkgs.systemd
+          pkgs.dbus
+          pkgs.procps
+          pkgs.coreutils
+        ])
       ]
-    }
-    exec 2> >(tee /dev/stderr | systemd-cat --identifier=niri-session)
+    }"
+    export XDG_CURRENT_DESKTOP=labwc XDG_SESSION_DESKTOP=labwc XDG_SESSION_TYPE=wayland
+    export WLR_RENDERER=pixman
+    exec 2> >(tee /dev/stderr | systemd-cat --identifier=labwc-session)
     status=0
-    ${lib.getExe' niriPackage "niri-session"} || status=$?
-    echo "niri session ended with status $status, restarting in 30s" >&2
+    ${lib.getExe labwc} || status=$?
+    echo "labwc session ended with status $status, restarting in 30s" >&2
     sleep 30
     exit $status
   '';
 
-  niriConfig = ''
-    input {
-        keyboard {
-            xkb { layout "us"; }
-        }
-    }
+  # The browser runs without its GPU process and with one renderer: every
+  # process it does not start is memory the DNS resolver keeps.
+  heliumFlags = [
+    "--disable-gpu"
+    "--renderer-process-limit=1"
+    "--disable-back-forward-cache"
+    "--disk-cache-size=67108864"
+    "--js-flags=--max-old-space-size=128"
+    "--no-first-run"
+    "--no-default-browser-check"
+  ];
 
-    // No mode is forced: niri picks the monitor's preferred one.
-    output "HDMI-A-1" {
-        scale 1
-    }
+  # Everything the session starts must stay inside this slice: past its
+  # MemoryMax the kernel kills a session process (Helium carries the highest
+  # OOM score) instead of pushing the resolver out to swap.
+  sessionSlice = "user-${toString uid}";
 
-    spawn-at-startup "foot"
+  labwcRc = ''
+    <?xml version="1.0"?>
+    <labwc_config>
+      <core>
+        <decoration>server</decoration>
+        <gap>0</gap>
+        <adaptiveSync>no</adaptiveSync>
+        <allowTearing>no</allowTearing>
+        <xwaylandPersistence>no</xwaylandPersistence>
+      </core>
+      <theme>
+        <name>edge</name>
+        <cornerRadius>0</cornerRadius>
+        <dropShadows>no</dropShadows>
+        <font place="ActiveWindow">
+          <name>DejaVu Sans</name>
+          <size>10</size>
+        </font>
+      </theme>
+      <windowRules>
+        <windowRule identifier="helium" serverDecoration="yes">
+          <action name="Maximize" />
+        </windowRule>
+      </windowRules>
+      <menu>
+        <showIcons>no</showIcons>
+      </menu>
+      <keyboard>
+        <default />
+        <keybind key="W-Return">
+          <action name="Execute" command="foot" />
+        </keybind>
+        <keybind key="W-b">
+          <action name="Execute" command="systemctl --user start helium.service" />
+        </keybind>
+        <keybind key="Super_L" onRelease="yes">
+          <action name="ShowMenu">
+            <menu>root-menu</menu>
+          </action>
+        </keybind>
+      </keyboard>
+    </labwc_config>
+  '';
 
-    // VideoCore IV is GLES 2.1 class: every frame it can skip matters.
-    animations {
-        off
-    }
+  labwcMenu = ''
+    <?xml version="1.0"?>
+    <openbox_menu>
+      <menu id="root-menu">
+        <item label="Helium">
+          <action name="Execute" command="systemctl --user start helium.service" />
+        </item>
+        <item label="Terminal">
+          <action name="Execute" command="foot" />
+        </item>
+        <separator />
+        <item label="Reconfigure">
+          <action name="Reconfigure" />
+        </item>
+        <item label="Log out">
+          <action name="Exit" />
+        </item>
+      </menu>
+    </openbox_menu>
+  '';
 
-    // Blur is opt-in per window in niri and no window declares it here.
-    layout {
-        gaps 4
-        focus-ring {
-            off
-        }
-        border {
-            off
-        }
-    }
+  labwcAutostart = pkgs.writeShellScript "labwc-autostart" ''
+    systemctl --user import-environment WAYLAND_DISPLAY DISPLAY
+    systemctl --user --no-block start labwc-session.target
+    foot &
+  '';
 
-    binds {
-        Mod+T hotkey-overlay-title="Open a Terminal: foot" { spawn "foot"; }
-        Mod+Shift+E { quit; }
-        Mod+Shift+Slash { show-hotkey-overlay; }
-    }
+  labwcShutdown = pkgs.writeShellScript "labwc-shutdown" ''
+    systemctl --user stop graphical-session.target
   '';
 in
 {
@@ -83,6 +164,7 @@ in
 
   users.users.${primaryUser} = {
     isNormalUser = true;
+    inherit uid;
     description = "Lars";
     # No password hash: login is by SSH key or the greetd autologin below.
     hashedPassword = "!";
@@ -104,14 +186,14 @@ in
   # which matters with ~285 MiB free. Aliases land in /etc/bashrc only.
   programs.bash.shellAliases = shellAliases;
 
-  # greetd without a greeter: it starts the niri session for the primary user
+  # greetd without a greeter: it starts the session for the primary user
   # directly, so no greeter process (SDDM, tuigreet) ever holds RAM, and it
   # comes back by itself when the compositor exits.
   services.greetd = {
     enable = true;
     settings.default_session = {
       user = primaryUser;
-      command = niriLogin;
+      command = session;
     };
   };
   # greetd is wanted by graphical.target, which nothing reaches on this host
@@ -119,16 +201,25 @@ in
   # compositor never started after the first deploy. Anchor it lower instead.
   systemd.services.greetd.wantedBy = [ "multi-user.target" ];
 
-  programs = {
-    niri = {
-      enable = true;
-      # Nautilus is the gnome portal's file chooser; the gtk portal does that
-      # job with far less weight.
-      useNautilus = false;
+  # labwc ships the user target that ties graphical-session.target to it.
+  systemd.packages = [ labwc ];
+
+  systemd.slices.${sessionSlice} = {
+    unitConfig.Slice = "user.slice";
+    sliceConfig = {
+      MemoryHigh = "250M";
+      MemoryMax = "310M";
+      MemorySwapMax = 0;
     };
   };
 
-  # The keyring only serves the Secret portal, which nothing uses in stage 1.
+  security.polkit.enable = true;
+
+  # The bits and pieces every graphical session needs (xdg-utils, graphics,
+  # PipeWire); the entries this box does not want are forced off below.
+  services.graphical-desktop.enable = true;
+
+  # The keyring only serves the Secret portal, which nothing uses here.
   services.gnome.gnome-keyring.enable = lib.mkForce false;
 
   # PipeWire plus WirePlumber (on by default with it). ALSA is kept for the
@@ -145,19 +236,15 @@ in
   # would start it.
   services.speechd.enable = lib.mkForce false;
 
+  programs.dconf.enable = true;
+
   xdg.portal = {
+    enable = true;
     extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
-    # Same ordering fix as evo-x2: the portal backends must not come up before
-    # the compositor exists, or live activation races them.
+    # labwc's own portal config prefers the wlr backend, which is not
+    # installed here; the gtk portal serves every interface this box uses.
+    config.labwc.default = [ "gtk" ];
   };
-  systemd.user.units."xdg-desktop-portal-gtk.service.d/after-niri.conf".text = ''
-    [Unit]
-    After=niri.service
-  '';
-  systemd.user.units."xdg-desktop-portal-gnome.service.d/after-niri.conf".text = ''
-    [Unit]
-    After=niri.service
-  '';
 
   fonts = {
     # The display-manager defaults add Noto CJK and emoji (hundreds of MiB on
@@ -177,10 +264,71 @@ in
     home = {
       enableNixpkgsReleaseCheck = false;
       stateVersion = "25.11";
-      packages = [ pkgs.git ];
+      packages = [
+        pkgs.git
+        pkgs.grim
+        helium
+        heliumOpen
+      ];
     };
 
-    xdg.configFile."niri/config.kdl".text = niriConfig;
+    xdg.configFile = {
+      "labwc/rc.xml".text = labwcRc;
+      "labwc/menu.xml".text = labwcMenu;
+      "labwc/autostart".source = labwcAutostart;
+      "labwc/shutdown".source = labwcShutdown;
+    };
+
+    # The packaged entry would run a second, uncapped browser; every launch
+    # goes through helium.service instead.
+    xdg.desktopEntries.helium = {
+      name = "Helium";
+      genericName = "Web Browser";
+      exec = "helium-open %U";
+      icon = "helium";
+      terminal = false;
+      categories = [
+        "Network"
+        "WebBrowser"
+      ];
+      mimeType = [
+        "text/html"
+        "text/xml"
+        "application/xhtml+xml"
+        "x-scheme-handler/http"
+        "x-scheme-handler/https"
+      ];
+    };
+
+    xdg.mimeApps = {
+      enable = true;
+      defaultApplications = {
+        "text/html" = [ "helium.desktop" ];
+        "application/xhtml+xml" = [ "helium.desktop" ];
+        "x-scheme-handler/http" = [ "helium.desktop" ];
+        "x-scheme-handler/https" = [ "helium.desktop" ];
+      };
+    };
+
+    systemd.user.services.helium = {
+      Unit = {
+        Description = "Helium browser";
+        After = [ "graphical-session.target" ];
+        PartOf = [ "graphical-session.target" ];
+        StartLimitBurst = 4;
+        StartLimitIntervalSec = 600;
+      };
+      Service = {
+        Type = "simple";
+        ExecStart = "${lib.getExe helium} ${lib.concatStringsSep " " heliumFlags}";
+        Restart = "on-failure";
+        RestartSec = 10;
+        OOMScoreAdjust = 900;
+        MemoryHigh = "190M";
+        MemoryMax = "260M";
+        MemorySwapMax = 0;
+      };
+    };
 
     programs.foot = {
       enable = true;
