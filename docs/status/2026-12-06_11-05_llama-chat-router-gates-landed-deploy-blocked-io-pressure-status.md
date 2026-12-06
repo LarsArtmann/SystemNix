@@ -153,7 +153,25 @@ those commits plus this session's gate work.
     `nix flake check --no-build` never BUILDS a check, which is why a
     permanently-red one stays invisible to every eval-only gate.
 
-16. **Patient deploy waiter armed** (`~/.cache/systemnix-deploy-wait/wait-and-deploy.sh`,
+16. **ADR-010 written** (`docs/adr/010-llama-chat-router-mode.md`) — the
+    failure-semantics change (start-time → request-time) is an architectural
+    decision, so it is recorded with the alternatives it rejects (second unit,
+    unit-per-model fan-out, Ollama, manual swap, `modelsMax > 1`) and the
+    accepted negatives (catalogue exposure, `modelsMax = 1` = eviction, Gatus
+    proving the router rather than the brain).
+
+17. **Two spacing-fragile JSON patterns hardened** in `llama-chat.nix` while
+    reviewing the new request-path gate: the bridge's `all_loaded()` matched
+    `"value":"unloaded"` exactly, and the start contract matched
+    `"value":"loaded"` exactly. A serializer change emitting `"value": "loaded"`
+    would have made the gate read "everything is loaded" (letting a 23.4 GB cold
+    load into a storm) and made the contract silently stop failing on a
+    loaded-at-rest start. Both are now `[[:space:]]*`-tolerant EREs; rendering and
+    shellcheck proven in a standalone `writeShellApplication` probe built from the
+    same quoting context (`/nix/store/65hbxwqy…-grep-probe`) — the pattern renders
+    verbatim and an `unloaded` body matches as intended.
+
+18. **Patient deploy waiter armed** (`~/.cache/systemnix-deploy-wait/wait-and-deploy.sh`,
     session scratch by design — a tracked file would itself dirty the tree the
     gate needs clean). It fires only after 3 consecutive polls of: clean
     `git status --porcelain`, io PSI `some avg10 < 12`, no deploy holder; it
@@ -203,13 +221,12 @@ those commits plus this session's gate work.
 6. qemu VM test for the router unit (row minted).
 7. Model-health collector implementation (row updated).
 8. `--models-memory-margin` evaluation on GTT.
-9. ADR / decision record for router mode.
-10. Bonsai as a selectable model in crush-config (`~/.config/crush`).
-11. Catalogue publication to the integration manifest (chose preset-reading
+9. Bonsai as a selectable model in crush-config (`~/.config/crush`).
+10. Catalogue publication to the integration manifest (chose preset-reading
     instead — see §d.4).
-12. The upstream `charmbracelet/crush` schema-description PR (researched and
+11. The upstream `charmbracelet/crush` schema-description PR (researched and
     ready to draft, not filed).
-13. Full `nix flake check --no-build --all-systems` at a quiet window.
+12. Full `nix flake check --no-build --all-systems` at a quiet window.
 
 ---
 
@@ -283,7 +300,10 @@ those commits plus this session's gate work.
    the scratch units of the previous session); (b) I did not add the model-health
    collector even though the design is one `stat` loop, because I judged deploy
    risk higher — defensible, but it leaves the accepted regression §d.1 of the
-   07-48 report open; (c) I ran `scripts/test-integration-manifest-loader.sh` with the live
+   07-48 report open; (b2) I found the bridge gate's exactly-spaced JSON match
+   only by reading the new code at the END of the session — a gate whose
+   recognition silently stops matching is worse than no gate, and I had read
+   past it once already (§a.17 fixes it); (c) I ran `scripts/test-integration-manifest-loader.sh` with the live
    manifest only AFTER writing the first draft of this report: 8/8 legs pass and
    `PORT_LLAMA_CHAT` resolves to 8850 — but I added the port BEFORE running the
    loader's own fixture, which is the order the repo's doctrine forbids.
@@ -353,7 +373,7 @@ those commits plus this session's gate work.
 | 15  | Record the "preset is the only catalogue truth" decision in row + runbook                                       | Medium   | S      | Docs        |
 | 16  | Add Bonsai as a selectable model in crush-config                                                                | Medium   | S      | Config      |
 | 17  | Model-level SigNoz/Gatus signal so "unit green" stops standing in for "brain works"                             | Medium   | M      | Monitoring  |
-| 18  | ADR for router mode (failure-semantics change)                                                                  | Medium   | S      | Docs        |
+| 18  | ~~ADR for router mode~~ — DONE §a.16 (`docs/adr/010-llama-chat-router-mode.md`)                                  | Medium   | S      | Docs        |
 | 19  | Owner decision on the LAN-open catalogue (§g)                                                                   | Medium   | S      | Security    |
 | 20  | Publish the catalogue to the integration manifest for dashboard consumers                                       | Medium   | M      | Feature     |
 | 21  | `--models-memory-margin` measurement on GTT; adopt only if it behaves                                           | Medium   | M      | Feature     |
