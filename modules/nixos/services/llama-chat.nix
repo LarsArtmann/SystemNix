@@ -314,7 +314,7 @@ _: {
           curl -sf --max-time 3 --retry 60 --retry-delay 1 --retry-all-errors "$base/health" >/dev/null
           body=$(curl -sf --max-time 5 "$base/v1/models")
           ${presetIdChecks}
-          if grep -qF '"value":"loaded"' <<<"$body"; then
+          if grep -qE '"value"[[:space:]]*:[[:space:]]*"loaded"' <<<"$body"; then
             echo "llama-chat: the router reports a LOADED model at startup; it must start weightless" >&2
             exit 1
           fi
@@ -340,7 +340,11 @@ _: {
         all_loaded() {
           local body
           body=$(curl -sf --max-time 5 "http://$host:$port/v1/models") || return 1
-          ! grep -q '"value":"\(unloaded\|sleeping\)"' <<<"$body"
+          # Spacing-tolerant on purpose: llama.cpp's JSON is compact today, and a
+          # serializer change must not silently disable this gate by never
+          # matching (a gate that stops recognising `unloaded` reads as
+          # "everything is loaded" and lets a 23.4 GB cold load into a storm).
+          ! grep -qE '"value"[[:space:]]*:[[:space:]]*"(unloaded|sleeping)"' <<<"$body"
         }
         if ! all_loaded; then
           until ${lib.getExe pkgs.psi-wait-gate} --name llama-chat-request --psi-max 30 --max-wait-sec 900 --on-exhausted refuse; do

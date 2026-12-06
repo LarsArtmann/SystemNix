@@ -1,10 +1,18 @@
 # rpi3-dns: DNS failover node runbook
 
-**Host config:** `systems/rpi3-dns.nix` + `platforms/nixos/rpi3/default.nix` (kernel, dns-blocker, dns-failover, sops)
+**Host config:** `systems/rpi3-dns.nix` + `platforms/nixos/rpi3/default.nix` (kernel, dns-blocker, dns-failover, sops, desktop stage 1)
 **Scripts:** `scripts/rpi3-flash.sh` (SD card writer, app `nix run .#rpi3-flash`), `scripts/rpi3-deploy.sh` (deploy over SSH, app `nix run .#deploy-rpi3`)
-**Created:** 2026-12-04, from the five `docs/status/2026-12-04_*rpi3-dns*` reports; the 21-18 report is the latest word wherever they disagree
+**Created:** 2026-12-04, from the five `docs/status/2026-12-04_*rpi3-dns*` reports; the 2026-12-06 07-50 report (`docs/status/2026-12-06_07-50_rpi3-dns-deployed-desktop-stage1-live-t-tree-crush-guard-niri-renderer-fallback-pi-resets-gateway-ruling-open-status-self-review.md`) is the latest word wherever they disagree
 
 **STATE at writing (2026-12-04 21:18):** the Pi ran the bootstrap toplevel (`rjmh5gvr…-nixos-system-rpi3-dns-sd-card-27.05.20261201.c555305`); deploy 1 (2026-12-04 21:13) died at 21:19 rc=255 before building anything: `nixos-rebuild --build-host localhost` ssh-es to `lars@localhost`, which is not key-authorized on evo-x2; the build host flag was dropped from `scripts/rpi3-deploy.sh` so the closure builds locally. The sops consumer guards, the `.sops.yaml` Pi rule and the re-encrypted secret files existed only in the worktree `/home/lars/.cache/rpi3/wt`, not on master.
+
+**STATE at 2026-12-06 07:50 (from the 07-50 report):** generation 4 is live (deploy 5, `261997f4e`: the greetd anchor and
+the wrapper fix); the current boot is `f461d3b4…`, up since 2026-12-05 13:25. dnsblockd is active: 23 blocklists,
+2,160,110 domains loaded, `MemoryCurrent` 445,599,744 B against the `MemoryMax` 805,306,368 B (`768M`) cap. keepalived is
+BACKUP (evo-x2 is MASTER on `.53`). zram is 442 MiB (50 %, lz4), 123 MiB in use with the desktop idle. Desktop stage 1 is
+up (`niri.service` for `lars`, RSS 14,476 kB, no restarts; `HDMI-A-1` connected, enabled, dpms On, fb 1920x1080), but the
+picture on the monitor is unverified and the Pi has reset at least four times without a known cause (defect below; power
+supply suspected, owner question open).
 
 ## Role
 
@@ -45,12 +53,18 @@ owner question was still open).
 - Root filesystem 30 G (after the manual grow below; 2.0 G used at 21:18). About 886 MiB usable RAM
   (`MemTotal 906856 kB`; 885 MiB total, 486 MiB free at 21:18). zram swap 50 %, lz4.
 - Root SSH by key only (`PermitRootLogin prohibit-password`, `PasswordAuthentication no`; keys: lars and lars-evo-x2).
-  No `lars` account at bring-up. `btop`, `dig`, `glow`, `tree` and crush in `environment.systemPackages` (`glow` is
+  No `lars` account at bring-up (one exists since desktop stage 1, 2026-12-05: uid 1000, wheel/video/audio, SSH keys
+  same as root, see niri desktop below). `btop`, `dig`, `glow`, `tree` and crush in `environment.systemPackages` (`glow` is
   declared, issue #150; before that it existed only as an imperative add to root's profile, 2026-12-05). Firewall:
   22/tcp, 53/tcp+udp (keepalived adds `openFirewall`) and 80/443 tcp, which the dns-blocker module opens for its
   block-page listener (issue #148: until 2026-12-06 the Pi bound `.151:80/443` and dropped both).
   systemd-timesyncd against 162.159.200.1, 162.159.200.123, 216.239.35.0,
   synchronized in the first boot.
+- `t` and `tree` (live 2026-12-06): `pkgs.tree` for the command and the evo-x2 shortcut
+  `t = "tree -h -L 2 -C --dirsfirst"` for root and `lars` alike. Root gets it from `programs.bash.shellAliases` in
+  `default.nix` (root has no home-manager), `lars` from the same common-aliases module (with `kop` removed, its
+  keepassxc is not installed); aliases land in `/etc/bashrc`. Verified live: `t is aliased to ...` and
+  `/run/current-system/sw/bin/tree` present.
 - Host key fingerprints (verify at first contact; `~/.ssh/known_hosts` on evo-x2 is a regular file, not home-manager
   managed): ED25519 `SHA256:TBpNBHIamwSdXbU34PgCCNRtc4NJEjUTXBBXFBTjm7M`, RSA
   `SHA256:lNVYhg8tBraI0QmYEun3rfPW4x7GCzM20jFmG8be1cs`, MLDSA `SHA256:bWmk/Zuj94ZS6skkbW27md9dkdZLMauQK6J5HbVWbN4`.
@@ -59,7 +73,7 @@ owner question was still open).
 
 ### greetd autologin: the session wrapper must not use `dbus-run-session` (fixed 2026-12-06)
 
-The first stage-1 wrapper (generation 4, live 2026-12-05 19:20) ran `dbus-run-session -- niri-session`. `niri-session`
+The first stage-1 wrapper (generation 3, live 2026-12-05 19:20) ran `dbus-run-session -- niri-session`. `niri-session`
 imports its whole environment into the user manager (`systemctl --user import-environment`, no list), so the address of
 that private bus (`unix:path=/tmp/dbus-…`) landed in the `lars` manager's environment block and outlived the session.
 Every later start of that user's dbus-broker inherited the dead address and exited at once (`dbus-broker-launch … ERROR
@@ -111,6 +125,18 @@ detector latched in every window since boot. Unverified: whether the 6.18.65 ker
 since boot) and settle it: proposed, never run. The Pi ran on evo-x2's USB power at bring-up; the owner power cycled it
 between 19:29 and 20:05 after a possible power fix and the detector reported the same picture. 51 °C measured at 19:29.
 
+### The Pi resets without a known cause (open, power supply suspected)
+
+Boot ids in order: `b27401a6…` (the owner power-cycled between 19:29 and 20:05 that evening) ended 2026-12-04 23:00:02;
+`0023a66a…` ended 23:40:49; `ff7904f3…` from 23:40:49; `441f9624…` (uptime 8 h when read at 2026-12-05 09:23);
+`f461d3b4…` from 2026-12-05 13:25, still current at the 07-50 report. At least four resets, cause unknown: no OOM lines
+in the journal (grep count 0) and journald reports `uncleanly shut down`. Two of the resets line up with closure
+imports (heavy SD write plus LAN traffic), the others do not. The owner flagged the power problem; it is NOT fixed, and
+the open owner question is which PSU and cable are connected and whether the closure copy may double as a watched
+stress test. Deploy 2 died inside this window (see Deploy). Forensics are handicapped: the Pi's journal is truncated on
+every read (`system@000661d7….journal~ is truncated, ignoring file`) and the clock jumps at boot, so the next reset
+needs another source (pstore, a serial console, or the evo-x2 side of the ssh session).
+
 ### Smaller quirks
 
 - The clock starts at the image epoch (2026-11-05 14:25:21) until the first NTP jump, so `uptime` lies (it showed
@@ -138,6 +164,11 @@ between 19:29 and 20:05 after a possible power fix and the detector reported the
 - Every secrets file block in `modules/nixos/services/sops.nix` is wrapped in `lib.optionalAttrs (svcEnabled "<service>")`,
   so a host without the consumer neither declares the secret nor decrypts the file. New blocks must carry the guard of
   their consumer.
+- The `crush.yaml` block (the three AI provider keys) is guarded by the `crush-daily` service being enabled
+  (`lib.optionalAttrs (svcEnabled "crush-daily")`), NOT by a primary user existing (narrowed 2026-12-05, daemon commit
+  `08cddc897`, it was `builtins.hasAttr primaryUser config.users.users`). That matters now that the Pi HAS a `lars`
+  user for its desktop: it still declares exactly its three secrets plus the `dns-failover-env` template and no AI keys
+  (proven by snapshot parity, `parity-crushguard.json`).
 - The Pi's sops age identity is derived from `/etc/ssh/ssh_host_ed25519_key` via `ssh-to-age`; the public key
   `age1avvpvy5kky6vu40sp4rq268k3st7mselxzkmyr43848med2l9u9s432k3q` sits in `.sops.yaml` as `&rpi3-dns`, with a comment
   on the rederive: a new installation mints a new host key, so re-derive the anchor, replace it, and run
@@ -176,24 +207,32 @@ Do not boot a card that fails the read-back.
 ### Deploy
 
 ```bash
-nix run .#deploy-rpi3 -- [switch|boot|test|build|dry-activate] [flake-url]
-```
-
-Builds on this host, copies the closure over SSH to `root@<piIP>` (one source of truth; `RPI3_TARGET=user@host`
-overrides), switches, then probes unit states, `MemoryCurrent`, resolv.conf, two `dig` answers and NTP, and finally
-the block-page listener: its two ports in `nixos-fw` and a block page fetched from the listener's own address. The flake
-attribute is `rpi3-dns`; `.#pi3` does not exist. Raw equivalent:
-
-```bash
-nixos-rebuild switch --flake <tree>#rpi3-dns \
+nixos-rebuild switch --flake /home/lars/projects/SystemNix#rpi3-dns \
   --target-host root@192.168.1.151 --no-write-lock-file
 ```
+
+The command every deploy so far has actually run (raw line, on evo-x2). NEVER add `--build-host localhost`:
+nixos-rebuild then ssh-es to `lars@localhost`, which is not key-authorized on evo-x2, and the deploy dies rc=255 before
+building anything (deploy 1, 2026-12-04 21:19). The flag was removed from `scripts/rpi3-deploy.sh`, local build is the
+default. The flake attribute is `rpi3-dns`; `.#pi3` does not exist.
+
+`scripts/rpi3-deploy.sh` (`nix run .#deploy-rpi3 -- [switch|boot|test|build|dry-activate] [flake-url]`) wraps the same
+move and adds a post-switch probe: unit states, `MemoryCurrent`, resolv.conf, two `dig` answers and NTP, and finally the
+block-page listener (its two ports in `nixos-fw`, and a block page fetched from the listener's own address;
+`RPI3_TARGET=user@host` overrides the target). That probe has never run live: all five deploys ran the raw line above,
+and the script keeps no log (run the script for the next deploy so its own bugs surface).
+
+Deploy outcomes so far: 1 rc=255 (the build-host flag, nothing built); 2 broke mid store copy (`error: write of 4096
+bytes: Broken pipe`, 2026-12-04 23:44:45) because the Pi reset under the closure copy (reset defect above); 3 rc=255,
+the ssh exit status of the activation step, while the activation itself completed (generation 2 current,
+`is-system-running` = running); 4 and 5 rc=0, deploy 5 carrying the greetd anchor and the wrapper fix (the stage-1
+aarch64 build fetched 270 paths from cache and compiled nothing).
 
 Exit code 4 with `warning: user activation for <user> failed` means the system part of the switch completed and only that
 user's unit reload failed; `status=4/NOPERMISSION` is systemd's name for the exit code, not a permission problem. First
 look: that user's manager environment (`DBUS_SESSION_BUS_ADDRESS` must be `unix:path=/run/user/<uid>/bus`) and
 `journalctl -u nixos-rebuild-switch-to-configuration.service` plus the journal window around it on the Pi. The
-post-switch probe does not run after a failed switch, and `rpi3-deploy.sh` keeps no log.
+post-switch probe does not run after a failed switch.
 
 ### Verify after a deploy
 
@@ -257,18 +296,55 @@ itself.
 
 ## niri desktop
 
-The owner wants the full niri desktop on this Pi. Stage 1 is `platforms/nixos/rpi3/desktop.nix`: the `lars` account,
-greetd autologin without a greeter (`niri-session` for the primary user, anchored at `multi-user.target`), niri with a
-minimal config, foot, PipeWire and the gtk portal. It has been live since 2026-12-06 02:39 (generation 5, `261997f4e`).
-Stages 2 and 3 (DMS, then niri config and theme) are mapped but not implemented. The 21-18 report's Appendix A lists the
-evo-x2 stack and the risks: DMS alone wants a 4G MemoryMax against 886 MiB of RAM, Helium is x86-only, `silent-sddm` on
-aarch64 and `niri-unstable` aarch64 coverage are unverified. When desktop and DNS compete for RAM, DNS wins.
+The owner wants the full niri desktop on this Pi. Stage 1 is `platforms/nixos/rpi3/desktop.nix`, imported from
+`platforms/nixos/rpi3/default.nix`. It has been live since 2026-12-06 02:39 (generation 4, `261997f4e`; deploys 4 and 5,
+both rc=0). What it contains:
 
-**State at 2026-12-06 03:04: the session is stable, niri has no outputs.** greetd starts the session for `lars`,
-`niri.service` runs (80 MB, no restarts), and `niri msg outputs` answers `{}`. niri 26.04 rejects software EGL devices
-outright (`src/backend/tty.rs:784-790` in the v26.04 source: "Software EGL devices … are rejected for now"), and the
-Pi's `card0` comes up as one: `failed to initialize renderer, falling back to primary gpu: software EGL renderers are
-skipped`, then `error adding primary node device … no allocator available for device` (lines 885-890), so the DRM device
-is never added. Mesa 26.3.1 on the Pi ships `vc4_dri.so`; why the EGL device is software anyway was not determined. HDMI
-keeps the text console. The way out (a patched niri that allows software rendering, another compositor, or greetd off)
-is the owner's call: the `docs/todo/desktop.md` row "niri on the Pi has no outputs".
+- The `lars` account (uid 1000, wheel/video/audio, SSH keys same as root) with `hashedPassword = "!"`: no password, so
+  sudo and polkit prompts cannot authenticate; access is SSH by key (root or `lars`) or the greetd autologin.
+- greetd with NO greeter: it autologins `lars` straight into `niri-session` through a wrapper script. The wrapper copies
+  the session's stderr into the journal (`journalctl -t niri-session`) and, when the session ends, sleeps 30 s before
+  exiting, so a compositor that dies at startup cannot become a tight CPU loop; greetd then starts it again. (The 07-50
+  report still words this as `dbus-run-session niri-session`; the deployed code and the wrapper fix `261997f4e` say
+  plain `niri-session`, the `dbus-run-session` variant was the defect fixed above.)
+- niri 26.04 from nixpkgs with a minimal config: output `HDMI-A-1` (scale 1, no forced mode), animations off, gaps 4
+  with focus ring and border off, `spawn-at-startup "foot"`, and the binds `Mod+T` (spawn foot) and `Mod+Shift+E`
+  (quit); `Mod+Shift+Slash` shows the hotkey overlay. `Mod+Shift+E` is a 30 s logout, not a stop: the wrapper waits and
+  greetd restarts the session (whether that is the wanted logout on a single-user box is an open owner question).
+- foot as the terminal (DejaVu Sans Mono size 11, bash, pad 6x6); bash over fish, an interactive fish costs more RAM per
+  window.
+- PipeWire plus WirePlumber, ALSA only: the Pulse and JACK compat layers are forced off, ALSA stays for the HDMI sink;
+  rtkit with it.
+- The xdg portal with the gtk portal only, plus `After=niri.service` drop-ins on the portal units so the backends never
+  come up before the compositor.
+- polkit-gnome as the session's polkit agent.
+- DejaVu fonts only: default font packages off, no emoji font.
+- gnome-keyring and speechd forced off (nothing uses them in stage 1).
+
+**Trap: `systemd.services.greetd.wantedBy = [ "multi-user.target" ]` is REQUIRED.** nixpkgs wants greetd by
+`graphical.target` (`greetd.nix:167`), and this host never reaches graphical.target: it has no display-manager service,
+so the default target stays multi-user. Without the anchor a switch does not start greetd (deploy 4 left it enabled but
+never started). Before the fix the Pi's journal showed `restart counter is at 622` from the window where greetd ran with
+a session that could not come up; a fixture leg pinning the anchor is proposed so that class cannot return.
+
+**Known limits (all open):**
+
+- The picture on the monitor is UNVERIFIED. The Pi's Mesa vc4 driver has no GLES 3 (ZINK fails too: `Couldn't get V3D
+  IDENT0`), so niri logs `failed to initialize renderer, falling back to primary gpu: software EGL renderers are
+  skipped`, then `error adding primary node device … no allocator available for device`, and the DRM device is never
+  added; niri 26.04 rejects software EGL devices outright (`src/backend/tty.rs:784-790` in the v26.04 source: "Software
+  EGL devices … are rejected for now"). The compositor is alive and holds the Wayland socket, and per the 07-50 report
+  `HDMI-A-1` is connected, enabled, dpms On with a 1920x1080 framebuffer (that supersedes the 2026-12-06 03:04 reading
+  of `niri msg outputs` = `{}`), but nobody has looked at the monitor, and no `foot` process exists although the config
+  says `spawn-at-startup "foot"`. Mesa 26.3.1 on the Pi ships `vc4_dri.so`; why the EGL device is software anyway was
+  not determined.
+- `xwayland-satellite` is missing (`error spawning xwayland-satellite`): no X11 apps until it is added.
+- The way out (accept the fallback path if a desktop is actually visible, a GLES 2.1 capable compositor such as
+  cage/labwc/sway, or greetd off) is the owner's call: the `docs/todo/desktop.md` row "niri on the Pi has no outputs"
+  (its `niri msg outputs` = `{}` claim needs the HDMI-A-1 update).
+
+Stages 2 and 3 (DMS, then the rest of the niri config and theme) are mapped but not implemented; part of stage 3 is
+already inside stage 1 (animations and blur off, the `HDMI-A-1` output, the foot bind). The 21-18 report's Appendix A
+lists the evo-x2 stack and the risks: DMS alone wants a 4G MemoryMax against 886 MiB of RAM, Helium is x86-only,
+`silent-sddm` on aarch64 and `niri-unstable` aarch64 coverage are unverified. When desktop and DNS compete for RAM, DNS
+wins.
