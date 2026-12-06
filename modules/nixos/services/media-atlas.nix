@@ -284,24 +284,22 @@
                 # runbook's cap is a site value, not a bump-able default.
                 maxUsers = 1;
               }
-              // (
-                lib.optionalAttrs (oidcEnabled && options.services.media-atlas.hub.auth ? oidc) {
-                  oidc = {
-                    issuer = "https://auth.${config.networking.domain}";
-                    clientId = oidcClientId;
-                    # systemd expands ${CREDENTIALS_DIRECTORY} on the
-                    # ExecStart command line (systemd.exec(5), Credentials;
-                    # braces are REQUIRED: a bare $CREDENTIALS_DIRECTORY/x
-                    # parses as one variable NAME and expands to nothing —
-                    # probed live on systemd 262). The upstream module
-                    # renders this value straight into
-                    # --auth-oidc-client-secret-file, so the flag names the
-                    # LoadCredential copy on the serve unit below and the
-                    # secret never lands on disk a second time.
-                    clientSecretFile = "\${CREDENTIALS_DIRECTORY}/pocket-id-secret";
-                  };
-                }
-              )
+              // (lib.optionalAttrs (oidcEnabled && options.services.media-atlas.hub.auth ? oidc) {
+                oidc = {
+                  issuer = "https://auth.${config.networking.domain}";
+                  clientId = oidcClientId;
+                  # systemd expands ${CREDENTIALS_DIRECTORY} on the
+                  # ExecStart command line (systemd.exec(5), Credentials;
+                  # braces are REQUIRED: a bare $CREDENTIALS_DIRECTORY/x
+                  # parses as one variable NAME and expands to nothing —
+                  # probed live on systemd 262). The upstream module
+                  # renders this value straight into
+                  # --auth-oidc-client-secret-file, so the flag names the
+                  # LoadCredential copy on the serve unit below and the
+                  # secret never lands on disk a second time.
+                  clientSecretFile = "\${CREDENTIALS_DIRECTORY}/pocket-id-secret";
+                };
+              });
             })
           ];
         })
