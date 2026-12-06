@@ -18,7 +18,7 @@ sections a to g, then wait.
   for its own fix this morning. Mine is missing.
 - **Worse than needed:** the proof of the shared module on evo-x2 stops at option level, the five negative legs ran
   only on the pre-rebase tree, and the new deploy probe was exercised on its happy path only.
-- **Process failures:** one wrong security claim that cost three hours of design, one deploy started with a broken
+- **Process failures:** one wrong security claim that shaped the first report, one deploy started with a broken
   pre-check, two report numbers written from memory and corrected afterwards.
 - **Open for the owner:** three questions in §g.
 
@@ -31,7 +31,7 @@ sections a to g, then wait.
    1 to 60, around 21:00, hours after the module was already edited. The gate-helper and flake-consumption sections
    are unread.
 3. **The manifest-bridge rule against my own probe.** The 60 lines I did read say scripts take eval truth from
-   `/etc/systemd`-era `/etc/systemnix/integration-manifest.json`, not from `nix eval`, which "measures the tree" and
+   `/etc/systemnix/integration-manifest.json`, not from `nix eval`, which "measures the tree" and
    "costs 30-90s per invocation". I then added a second `nix eval` to `scripts/rpi3-deploy.sh`. The manifest carries
    neither `blockIP` nor the 80/443 ports and the script already evaluated `piIP` that way, so the source was
    defensible; the trade-off is written down nowhere.
