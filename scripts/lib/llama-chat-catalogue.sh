@@ -1,0 +1,73 @@
+# llama-chat router catalogue assertion (2026-12-06) — sourced by
+# scripts/post-deploy-check.sh and pinned by
+# scripts/test-llama-chat-catalogue.sh (flake check
+# llama-chat-catalogue-selftest), so every verdict leg is fixture-proven
+# instead of proven once on a live deploy.
+#
+# Why the deploy can assert the catalogue at all: llama.cpp router mode answers
+# /v1/models in milliseconds without mapping a single weight (measured 2026-12-06:
+# router start 1.5 s, RSS ~220 MB, every model `unloaded`), so a post-deploy
+# probe touches no GGUF. Both halves of the contract are asserted:
+#   (1) every preset section the RUNNING unit names appears in the listing —
+#       the ids are read from the preset file the unit's own ExecStart names, so
+#       a hardcoded id list cannot pass while the unit serves something else;
+#   (2) nothing is LOADED at rest (`load-on-startup = false`) — a boot that maps
+#       23.4 GB is the freeze #40/#43 seed.
+#
+# Requires from the sourcing script: PORT_LLAMA_CHAT (integration manifest),
+# report_pass/report_fail/report_skip, and systemctl/curl/sed/grep on PATH.
+# shellcheck shell=bash disable=SC2034  # sourced, never executed
+
+check_llama_chat_catalogue() {
+  if ! systemctl list-unit-files 'llama-chat*' --no-legend 2>/dev/null | grep -q llama-chat; then
+    report_skip "llama-chat router - unit absent from systemd"
+    return 0
+  fi
+  if [ -z "${PORT_LLAMA_CHAT:-}" ]; then
+    report_skip "llama-chat router - port unresolvable (integration manifest absent or drifted)"
+    return 0
+  fi
+
+  local preset ids total listing missing id
+  # ExecStart renders as `{ path=… ; argv[]=… ; … }`, so the arg value ends at
+  # the next space or `;` — hence the excluded characters in the class.
+  preset="$(systemctl show llama-chat -p ExecStart --value 2>/dev/null |
+    sed -n 's/.*--models-preset \([^; ][^; ]*\).*/\1/p' | head -1)"
+  if [ -z "$preset" ] || [ ! -r "$preset" ]; then
+    report_skip "llama-chat router - unit is not in router mode (no readable --models-preset in its ExecStart)"
+    return 0
+  fi
+
+  ids="$(sed -n 's/^\[\([^]]*\)\]$/\1/p' "$preset" | grep -v '^\*$' || true)"
+  total="$(printf '%s\n' "$ids" | grep -c . || true)"
+  if [ "$total" -eq 0 ]; then
+    report_fail "llama-chat router - the preset the unit names has no model sections (generated INI empty: services.llama-chat.{modelPath,alias} unmet?)"
+    return 0
+  fi
+
+  listing="$(curl -s --max-time 15 "http://127.0.0.1:${PORT_LLAMA_CHAT}/v1/models" 2>/dev/null || true)"
+  if [ -z "$listing" ]; then
+    report_fail "llama-chat router - /v1/models unreachable on the manifest port (journalctl -u llama-chat -n 30)"
+    return 0
+  fi
+
+  # Dots in an id are regex-escaped; the separator is spaced-lenient because
+  # llama.cpp's JSON is compact today and a serializer change must not read as
+  # a missing model. The listing is a few KB, so the pipes stay far below the
+  # SIGPIPE window that makes `producer | grep -q` lie under pipefail.
+  missing=""
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
+    if ! printf '%s' "$listing" | grep -qE "\"id\"[[:space:]]*:[[:space:]]*\"${id//./\\.}\""; then
+      missing="$missing $id"
+    fi
+  done <<<"$ids"
+
+  if [ -n "$missing" ]; then
+    report_fail "llama-chat router - preset model(s) absent from /v1/models:$missing"
+  elif printf '%s' "$listing" | grep -qE '"value"[[:space:]]*:[[:space:]]*"loaded"'; then
+    report_fail "llama-chat router - a model is LOADED at rest (load-on-startup must be false: a boot that maps 23.4 GB is the freeze #40/#43 seed)"
+  else
+    report_pass "llama-chat router - /v1/models lists all ${total} preset model(s), none loaded"
+  fi
+}

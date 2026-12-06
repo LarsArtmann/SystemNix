@@ -111,6 +111,30 @@
           touch $out
         '';
 
+        # llama-chat router catalogue assertion (2026-12-06): the post-deploy
+        # battery's catalogue leg asserts that every preset section the RUNNING
+        # unit names appears in /v1/models and that nothing is loaded at rest.
+        # Fixture-pinned here because the battery runs once per deploy — a
+        # verdict leg that is wrong reads as a green (or a red) nobody
+        # questions. Nine legs, including the model-missing one that no other
+        # check can see: the unit is healthy, /health answers, and only the
+        # consumer naming that model fails.
+        llama-chat-catalogue-selftest = pkgs.runCommand "llama-chat-catalogue-selftest" {
+          nativeBuildInputs = [
+            pkgs.bash
+            pkgs.coreutils
+            pkgs.gnugrep
+            pkgs.gnused
+          ];
+        } ''
+          scratch=$(mktemp -d)
+          mkdir -p "$scratch/scripts/lib"
+          cp ${root}/scripts/lib/llama-chat-catalogue.sh "$scratch/scripts/lib/llama-chat-catalogue.sh"
+          cp ${root}/scripts/test-llama-chat-catalogue.sh "$scratch/scripts/test-llama-chat-catalogue.sh"
+          TMPDIR="$scratch" ${pkgs.bash}/bin/bash "$scratch/scripts/test-llama-chat-catalogue.sh"
+          touch $out
+        '';
+
         # usb-flap-metrics collector fixture selftest (2026-10-24): state
         # resume, delta math, rolling-window pruning, threshold flip, and
         # the fail-closed probe, driven through a stub journalctl against

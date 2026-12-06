@@ -784,6 +784,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/integration-manifest-loader.sh"
 # shellcheck source=scripts/lib/signoz-dashboards-drift.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/signoz-dashboards-drift.sh"
 
+# llama-chat router catalogue (fixture-tested by
+# scripts/test-llama-chat-catalogue.sh + the llama-chat-catalogue-selftest
+# flake check).
+# shellcheck source=scripts/lib/llama-chat-catalogue.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/llama-chat-catalogue.sh"
+
 # --- Infrastructure ---
 check_local "Caddy metrics" "2019" "/metrics" "200" "" 2>/dev/null || true
 check "Caddy HTTP redirect" "http://dash.$DOMAIN" "301" "" 2>/dev/null || true
@@ -1222,50 +1228,12 @@ else
   report_skip "llama.cpp RAG - service disabled (units absent from systemd)"
 fi
 
-# llama-chat router catalogue (2026-12-06): router mode answers /v1/models in
-# milliseconds without mapping a single weight, so the deploy can assert BOTH
-# halves of the catalogue contract without touching a GGUF: every preset
-# section the RUNNING unit names must appear in the listing, and nothing may be
-# LOADED at rest (`load-on-startup = false`; a boot that maps 23.4 GB is the
-# freeze #40/#43 seed). The ids are read from the preset file the unit's own
-# ExecStart names, so this cannot drift from the config — a hardcoded id list
-# would stay green while the unit served something else. The port comes from
-# the integration manifest (no literals, no fallback: absent = SKIP).
-if ! systemctl list-unit-files 'llama-chat*' --no-legend 2>/dev/null | grep -q llama-chat; then
-  report_skip "llama-chat router - unit absent from systemd"
-elif [ -z "$PORT_LLAMA_CHAT" ]; then
-  report_skip "llama-chat router - port unresolvable (integration manifest absent or drifted)"
-else
-  _lc_preset="$(systemctl show llama-chat -p ExecStart --value 2>/dev/null |
-    sed -n 's/.*--models-preset \([^; ][^; ]*\).*/\1/p' | head -1)"
-  if [ -z "$_lc_preset" ] || [ ! -r "$_lc_preset" ]; then
-    report_skip "llama-chat router - unit is not in router mode (no readable --models-preset in its ExecStart)"
-  else
-    _lc_ids="$(sed -n 's/^\[\([^]]*\)\]$/\1/p' "$_lc_preset" | grep -v '^\*$' || true)"
-    _lc_total="$(printf '%s\n' "$_lc_ids" | grep -c . || true)"
-    if [ "$_lc_total" -eq 0 ]; then
-      report_fail "llama-chat router - the preset the unit names has no model sections (generated INI empty: services.llama-chat.{modelPath,alias} unmet?)"
-    else
-      _lc_listing="$(curl -s --max-time 15 "http://127.0.0.1:${PORT_LLAMA_CHAT}/v1/models" 2>/dev/null || true)"
-      _lc_missing=""
-      while IFS= read -r _lc_id; do
-        [ -n "$_lc_id" ] || continue
-        if ! printf '%s' "$_lc_listing" | grep -qE "\"id\"[[:space:]]*:[[:space:]]*\"${_lc_id//./\\.}\""; then
-          _lc_missing="$_lc_missing $_lc_id"
-        fi
-      done <<<"$_lc_ids"
-      if [ -z "$_lc_listing" ]; then
-        report_fail "llama-chat router - /v1/models unreachable on the manifest port (journalctl -u llama-chat -n 30)"
-      elif [ -n "$_lc_missing" ]; then
-        report_fail "llama-chat router - preset model(s) absent from /v1/models:$_lc_missing"
-      elif printf '%s' "$_lc_listing" | grep -qE '"value"[[:space:]]*:[[:space:]]*"loaded"'; then
-        report_fail "llama-chat router - a model is LOADED at rest (load-on-startup must be false: a boot that maps 23.4 GB is the freeze #40/#43 seed)"
-      else
-        report_pass "llama-chat router - /v1/models lists all ${_lc_total} preset model(s), none loaded"
-      fi
-    fi
-  fi
-fi
+# llama-chat router catalogue (2026-12-06): the assertion lives in a
+# sourced lib (scripts/lib/llama-chat-catalogue.sh) so its verdict legs are
+# fixture-pinned by checks.llama-chat-catalogue-selftest instead of proven
+# once on a live deploy. Reads the preset the RUNNING unit names, so it
+# cannot drift from the config.
+check_llama_chat_catalogue
 
 # / redirects to the Pocket ID login (302) since OAuth2 is configured -
 # probe /health instead, the same endpoint the agent's ExecStartPre gates on.
