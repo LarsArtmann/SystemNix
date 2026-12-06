@@ -40,8 +40,8 @@ let
   # nixpkgs' sd-image `expand-root-partition` takes the partition number
   # from `lsblk -npo MAJ:MIN | awk -F: '{print $2}'`. util-linux 2.42 pads
   # that column to the header width, so the value is `179:2  ` and sfdisk
-  # refuses `-N"2  "` (`failed to parse partition number`, journal of
-  # 2026-11-05 14:25). Every other line is upstream's; only blanks are
+  # refuses `-N"2  "` (`failed to parse partition number`, journal of the
+  # 2026-12-04 diagnosis). Every other line is upstream's; only blanks are
   # stripped. Lift when nixpkgs strips the padding itself (then drop this
   # script and the ExecStart force below).
   expandRootPartition = pkgs.writeShellScript "expand-root-partition" ''
