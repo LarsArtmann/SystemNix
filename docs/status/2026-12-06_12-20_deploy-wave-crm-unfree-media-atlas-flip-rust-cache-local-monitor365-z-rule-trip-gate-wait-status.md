@@ -304,3 +304,24 @@ llama socket (the permanent fix is in tree and a `/run` override would have mask
 while leaving the same 502, because a queued request still times out in caddy), no
 retune of `--psi-max` without the author's call, and no row minted for items that
 already had one (§h).
+
+## §m. AMENDMENT (2026-12-06 18:34): §k's root cause was wrong
+
+§k called the 502 a `MaxConnections = 4` saturation caused by a `psi-wait-gate` holding
+four bridges under io PSI > 30 %. The 18:34 re-test contradicts the causal claim: with io
+PSI `some avg10` 20.79 (below the 30 % threshold), `llama-chat.service` listening on
+127.0.0.1:8851 and the socket at `NConnections=0`, two probes were enough to take
+`NConnections` back to 4 and every request still failed instantly
+(`curl: (56) Recv failure: Connection reset by peer`, `llama.home.lan` 502). The latched
+bridges are `SubState=running`, `ExecMainStatus=0`, and produce ZERO journal output,
+while the same binary run by hand prints
+`WAIT: llama-chat-request — IO PSI some avg10=89.97% >= 30% … queued clients keep waiting`.
+So saturation is a symptom and the delta is unit-side (the two dependencies the router
+gate added: `curl` and `psi-wait-gate`), not pressure and not the connection ceiling.
+
+`MaxConnections = 64` (committed `ce51202bf`, builds rc 0) stays as a correctness fix for
+the "beyond that, connections queue in the backlog, never refused" comment it disproves,
+but it is explicitly NOT the fix for the outage; the outage needs the gate split-test and
+the endpoint-aware gate. Full correction and the 50-item follow-up list:
+`docs/status/2026-12-06_18-34_deploy-gen1040-outcome-llama-router-socket-outage-self-review-status.md`
+§d.1 and §f.
