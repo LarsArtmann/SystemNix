@@ -778,8 +778,10 @@ in
       # layer — the hub's own session login is the one auth gate); the shared
       # immich-api-key-provision converger mints the outbound Immich key
       # (tag.read + library.read included). Deploy = owner action in an
-      # IO-quiet window; seed the production journal first via the repo's
-      # docs/deploy/flip-card.md.
+      # IO-quiet window: past media-atlas 19141c5 it flips the hub to the
+      # session login, so register the passkey right after the switch. The
+      # journal seed (the repo's docs/deploy/flip-card.md) is done since
+      # gen 979.
       # Runbook: docs/services/media-atlas.md
       media-atlas = {
         enable = true;

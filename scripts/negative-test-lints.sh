@@ -1475,5 +1475,24 @@ eval_case gatetimeout dns-floor fail \
 eval_case gatetimeout comment-control pass - \
   'append:modules/nixos/services/forgejo.nix:# gatetimeout control'
 
+# ── llamachat: router-catalogue assertions (llama-chat.nix router mode, 2026-12-06) ──
+# The router's model id IS the preset section name, so three shapes fail
+# silently instead of loudly unless an assertion catches them: an extra model
+# reusing the primary id (modelPresets joins with `//`, so the left side wins
+# and the extra is never published while InboxClean's LLM_MODEL points at the
+# wrong weights), a relative path (the router resolves it against the unit's
+# working directory, not the model tree), and an empty id. All three are
+# config.assertions, so the toplevel eval — the same one every deploy build
+# runs — is where they fire. Mutations target the bonsai entry in
+# configuration.nix; the fourth leg is the comment-only control.
+eval_case llamachat primary-id-reused fail 'must not reuse the primary model id' \
+  'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.router\.models\."bonsai-2\.5-27b-q2_0" = {|llama-chat.router.models."qwen3.6-35b-a3b-aggressive" = {|'
+eval_case llamachat relative-path fail 'router\.models\.\*\.path must be absolute' \
+  'sed:platforms/nixos/system/configuration.nix:s|path = "/data/models/llm/Ternary-Bonsai|path = "data/models/llm/Ternary-Bonsai|'
+eval_case llamachat empty-model-id fail 'attribute names are the /v1/models ids and must be non-empty' \
+  'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.router\.models\."bonsai-2\.5-27b-q2_0" = {|llama-chat.router.models."" = {|'
+eval_case llamachat comment-control pass - \
+  'append:platforms/nixos/system/configuration.nix:# llamachat control'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]

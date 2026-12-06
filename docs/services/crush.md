@@ -201,8 +201,17 @@ makes old plaintext residue in session DBs inert.
   `internal/shellconfig/model.go`) — tier lists come from the catalog or
   crush's default handling; `--reasoning-effort` is an unvalidated string
   (`xhigh` works, the usage text's `low|medium|high` is aspirational)
-- `discover_models` defaults to TRUE — llama.cpp/ollama-class providers need
-  no hand-maintained model lists
+- `discover_models` has NO unconditional default (corrected 2026-12-06): for a
+  CUSTOM provider, discovery runs when its model list is EMPTY, and an explicit
+  value overrides that (crush `internal/config/discovery.go`,
+  `wanted := len(pc.Models) == 0`; the inline probe is capped at 3 s). The
+  `default=true` in crush's own JSON-schema description and Go doc tag is
+  wrong for a provider that declares models — see the queued upstream PR in
+  `docs/todo/services.md`. Consequence here: the ad-hoc `llamacpp` provider
+  (:8899) declares nothing, so it discovers whatever that launcher serves; the
+  `llama-chat` provider declares its model AND sets `--discover-models false`,
+  because a discovery probe would start a 23.4 GB cold load and abandon it at
+  the 3 s cap
 - Session DBs (`~/.{config,local/share}/crush/.crush/crush.db`) snapshot
   provider configs per session: store-era keys sit there until rotation;
   crushrc-injected keys are never snapshotted
