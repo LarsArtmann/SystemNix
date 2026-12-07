@@ -35,6 +35,11 @@ let
   #   reproduce under OUR followed nixpkgs graph, or because upstream is
   #   stale at the locked rev. Both are visible as `specified … got …` on the
   #   package's go-modules FOD.
+  # - Two re-stale drivers, and they are not interchangeable: an input that
+  #   FOLLOWS our nixpkgs re-stales when the root pin moves, a non-follower
+  #   re-stales when its own lock moves. Expect the whole consumer family to
+  #   re-probe after any root pin move; "a root float broke it" is only a
+  #   valid diagnosis for the follower class.
   # - Every hash passed here is a first-hand probe AT THE LOCKED REV. The
   #   per-wave spec/got trail belongs in git history and the deploy logs, not
   #   in this file.
@@ -57,6 +62,11 @@ let
     if pkg == null then null else pkg.overrideAttrs { vendorHash = hash; };
 in
 lib.filterAttrs (_: v: v != null) {
+  # A fork, and it pins its own templ generation upstream (build-tagged
+  # tools.go running `go run …/cmd/templ`), which is why the floating nixpkgs
+  # templ CLI can no longer emit code the runtime rejects. The source-rename
+  # shim that used to live here existed only because bare `templ generate`
+  # claimed a hand-written *_templ.go name — do not bring it back.
   art-dupl = flakePkg inputs.art-dupl;
   branching-flow =
     flakePkgShim inputs.branching-flow "default"
