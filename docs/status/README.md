@@ -1,3 +1,18 @@
+## Live pool addendum (2026-12-07 16:10, ad-hoc `nh os switch` fix session)
+
+One report on the pasted `nh os switch` failure: the rc=102 was a **`buildflow --fix` eval race** by a
+parallel session (writer found by `/proc` cwd census, exit 09:38:53), and the deploy block underneath it
+was **three upstream-red tips** at their locked revs. Landed: `branching-flow` vendorHash re-pinned and
+re-verified; two `browser-history` FOD hashes re-pinned; CV's go.sum drift reproduced (`templ generate`
+first, then `go mod tidy` drops exactly 168 module-graph lines) and committed on branch
+`fix/go-sum-tidy-20261207`; and an **interim lock rollback** of `cv`/`browser-history`/`media-atlas` to the
+revs the host already runs (proven from the deployed units' `ExecStart`) so the tree evaluates green again
+without any push. NOT deployed: a trip-age-gated waiter is armed (guard trip recency, not just tree
+quiescence, is the gate that refused at 14:54). Four of my own mistakes are in the report, the worst a
+false green from `go build ./... | head` (head's exit code) plus a `~/.cache/` worktree that silently
+disables the repo's `go.work` sibling replaces.
+`2026-12-07_16-10_nh-switch-rc102-was-a-buildflow-fix-eval-race-real-block-three-upstream-red-tips-cv-tidy-prepared-interim-lock-rollback-deploy-armed-status-self-review.md`.
+
 ## Live pool addendum (2026-12-07 15:14, AI-module review, continuation)
 
 One report on continuing the AI-module review. `2026-12-07_15-14_ai-review-follow-up-dead-guard-per-site-fixes-journal-glob-cap-check-gated-gatus-backslash-coedit-self-lit-eval-fuse-guard-sim-broken-status-self-review.md`:
