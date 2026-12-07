@@ -812,6 +812,23 @@ run_case pathcoercion gatus-pattern gatus-pattern-lint fail \
 run_case pathcoercion gatus-fixture-control gatus-pattern-lint pass '' \
   'append:modules/nixos/zz-pathcoercion (negative test fixture).txt:created by harness'
 
+# ── aimodels: services.ai-models.paths is read-only by construction ──
+# ai-models.nix derives every AI directory from baseDir and creates each
+# one with a tmpfiles rule built from paths' own values, so `paths` is
+# declared readOnly with a default. The module system counts that default
+# as the first definition, and a second one throws at eval
+# (lib/modules.nix throwReadOnly): the module's guarantee that no consumer
+# can be pointed at a directory its tmpfiles rules do not create. The leg
+# adds exactly that consumer beside the line that enables the module on
+# evo-x2; the comment-only leg is the control. Both ride the full toplevel
+# eval, the same one every deploy build runs. The throw names the option
+# itself (`services.ai-models.paths', never the `gguf' leaf) and lists the
+# module default beside the consumer's definition.
+eval_case aimodels gguf-overridden fail 'The option .services\.ai-models\.paths. is read-only, but it.s set multiple times' \
+  'sed:platforms/nixos/system/configuration.nix:s|^      ai-models.enable = true;$|      ai-models.enable = true;\n      ai-models.paths.gguf = "/tmp/not-created";|'
+eval_case aimodels comment-control pass '' \
+  'append:platforms/nixos/system/configuration.nix:# aimodels control'
+
 # bare "expected a string but found null" that named no entry (2026-11-26).
 eval_case iconfile mark-under-own-name pass - \
   'sed:modules/nixos/services/miniflux.nix:s|^              icon = "miniflux.png";$|              icon = "miniflux.png";\n              iconFile = ../../../assets/monitor365-logo.svg;|'
