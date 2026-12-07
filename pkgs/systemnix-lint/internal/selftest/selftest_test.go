@@ -91,14 +91,14 @@ func TestCasesAreWellFormed(t *testing.T) {
 	}
 }
 
-type failing struct{ err error }
+type closedPipe struct{ err error }
 
-func (f failing) Write([]byte) (int, error) { return 0, f.err }
+func (w closedPipe) Write([]byte) (int, error) { return 0, w.err }
 
 // TestCheckReportsAFailedWrite: lines nobody read are no proof.
 func TestCheckReportsAFailedWrite(t *testing.T) {
 	t.Parallel()
-	if code := Check(failing{errors.New("closed pipe")}, Cases); code != finding.ExitError {
+	if code := Check(closedPipe{errors.New("closed pipe")}, Cases); code != finding.ExitError {
 		t.Fatalf("exit code %d, want %d", code, finding.ExitError)
 	}
 }

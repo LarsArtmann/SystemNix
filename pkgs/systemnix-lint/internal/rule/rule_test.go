@@ -23,8 +23,8 @@ type fake struct {
 	err      error
 }
 
-func (f fake) Name() string                        { return f.name }
-func (f fake) Describe() string                    { return "a rule written for the test" }
+func (f fake) Name() string                           { return f.name }
+func (f fake) Describe() string                       { return "a rule written for the test" }
 func (f fake) Run(Context) ([]finding.Finding, error) { return f.findings, f.err }
 
 // newRegistry is a registry that holds a rule under every name.

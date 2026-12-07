@@ -244,18 +244,18 @@ func git(t *testing.T, dir string, args ...string) {
 	}
 }
 
-type failing struct{ err error }
+type closedPipe struct{ err error }
 
-func (f failing) Write([]byte) (int, error) { return 0, f.err }
+func (w closedPipe) Write([]byte) (int, error) { return 0, w.err }
 
 // TestAFailedWriteIsAnErrorExit: a report that never reached the reader
 // must not look like a pass.
 func TestAFailedWriteIsAnErrorExit(t *testing.T) {
 	t.Chdir(t.TempDir())
-	if code := execute(nil, failing{errors.New("closed pipe")}, &strings.Builder{}, nil); code != finding.ExitError {
+	if code := execute(nil, closedPipe{errors.New("closed pipe")}, &strings.Builder{}, nil); code != finding.ExitError {
 		t.Fatalf("a report that could not be written exits %d, want %d", code, finding.ExitError)
 	}
-	if code := execute(nil, &strings.Builder{}, failing{errors.New("closed pipe")}, nil); code != finding.ExitClean {
+	if code := execute(nil, &strings.Builder{}, closedPipe{errors.New("closed pipe")}, nil); code != finding.ExitClean {
 		t.Fatalf("stderr is not written on a clean run, so its failure must not matter: exit %d", code)
 	}
 }

@@ -76,10 +76,10 @@ type Finding struct {
 	Line int    `json:"line,omitempty"`
 	Col  int    `json:"col,omitempty"`
 	// Message states the defect, never a suspected cause.
-	Message   string     `json:"message"`
-	Fix       string     `json:"fix"`
-	Evidence  []string   `json:"evidence,omitempty"`
-	Severity  Severity   `json:"severity"`
+	Message    string     `json:"message"`
+	Fix        string     `json:"fix"`
+	Evidence   []string   `json:"evidence,omitempty"`
+	Severity   Severity   `json:"severity"`
 	Confidence Confidence `json:"confidence"`
 	// InDiff is set in the staged scope: the commit changes the file, or
 	// causes the finding another way. Only such a finding fails the run
@@ -111,9 +111,9 @@ func Sort(findings []Finding) {
 
 // Report is the whole result of one run.
 type Report struct {
-	Tool    string    `json:"tool"`
-	Version string    `json:"version"`
-	Scope   string    `json:"scope"`
+	Tool    string `json:"tool"`
+	Version string `json:"version"`
+	Scope   string `json:"scope"`
 	// Rules is how many rules ran. A report of zero rules prints no
 	// verdict: nothing was judged.
 	Rules    int       `json:"rules"`
