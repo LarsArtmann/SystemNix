@@ -2511,6 +2511,7 @@
             condWords = lib.splitString " " (lib.head svc.ExecCondition);
             gate = lib.head condWords;
             gateArgs = lib.tail condWords;
+            publisher = lib.head (lib.splitString " " (lib.head (svc.ExecStopPost or [ ])));
             expectedArgs = [
               host.sops.secrets.pim_sync_oauth_client_secret.path
               host.sops.templates."pim-sync-dav-env".path
@@ -2541,12 +2542,11 @@
                               lib.throwIfNot (svc.SuccessExitStatus == lib.optionals (!live) [ 3 ])
                                 "pim-sync-secret-gate-selftest: SuccessExitStatus must be [ 3 ] under dry-run and empty when live"
                                 (
-                                  # 2026-12-07: the DAV host is pinned on this host (the upstream default was the telephony vhost, 403 on every PROPFIND), and when metrics are enabled they must reach BOTH readers (the dashboard unit and, through the ExecStopPost publisher, node-exporter). `metricsFile` is an optional upstream option ("" = disabled), so the metrics legs hold only in the ENABLED shape: a test must never force an optional feature on the host, and this one blocked every .nix commit while the feature was still off (2026-12-07).
+                                  # 2026-12-07: the DAV host is pinned on this host (the upstream default was the telephony vhost, 403 on every PROPFIND), and the leg metrics must reach BOTH readers: the ui unit, and node-exporter through the ExecStopPost publisher. evo-x2's contract is the ENABLED shape, because an unset metricsFile is what emptied the dashboard: these pins are unconditional and configuration.nix sets the option in the same change.
                                   let
                                     metrics = host.services.pim-sync.metricsFile;
                                     uiSvc = host.systemd.services.pim-sync-ui.serviceConfig;
                                     collectorDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
-                                    metricsOff = metrics == "";
                                   in
                                   lib.throwIfNot
                                     (
@@ -2555,27 +2555,27 @@
                                     )
                                     "pim-sync-secret-gate-selftest: PIMSYNC_DAV_URL must be pinned to https://mail.artmann.tech on evo-x2"
                                     (
-                                      lib.throwIfNot
-                                        (
-                                          metricsOff
-                                          || (
-                                            lib.elem "PIMSYNC_METRICS=${metrics}" svc.Environment
-                                            && lib.elem "PIMSYNC_METRICS=${metrics}" uiSvc.Environment
-                                          )
-                                        )
-                                        "pim-sync-secret-gate-selftest: with metricsFile set, PIMSYNC_METRICS must be set on the sync unit AND the ui unit"
+                                      lib.throwIfNot (metrics != "")
+                                        "pim-sync-secret-gate-selftest: evo-x2 must set services.pim-sync.metricsFile: without it the sync reports no legs and the dashboard says \"nothing observed yet\""
                                         (
                                           lib.throwIfNot
                                             (
-                                              metricsOff
-                                              || (
-                                                lib.length svc.ExecStopPost == 1
-                                                && lib.hasSuffix "/bin/pim-sync-metrics-publish" (lib.head svc.ExecStopPost)
-                                                && lib.elem "-${collectorDir}" svc.ReadWritePaths
-                                              )
+                                              lib.elem "PIMSYNC_METRICS=${metrics}" svc.Environment
+                                              && lib.elem "PIMSYNC_METRICS=${metrics}" uiSvc.Environment
                                             )
-                                            "pim-sync-secret-gate-selftest: with metricsFile set, the metrics publisher must be the sync unit's ExecStopPost and the collector dir must be writable"
-                                            true
+                                            "pim-sync-secret-gate-selftest: PIMSYNC_METRICS must be set on the sync unit AND the ui unit"
+                                            (
+                                              lib.throwIfNot
+                                                (
+                                                  lib.length (svc.ExecStopPost or [ ]) == 1
+                                                  && lib.hasSuffix "/bin/pim-sync-metrics-publish ${metrics} ${collectorDir}" (
+                                                    lib.head (svc.ExecStopPost or [ ])
+                                                  )
+                                                  && lib.elem "-${collectorDir}" svc.ReadWritePaths
+                                                )
+                                                "pim-sync-secret-gate-selftest: the metrics publisher must be the sync unit's only ExecStopPost (snapshot path, then collector dir) and the collector dir must be writable"
+                                                true
+                                            )
                                         )
                                     )
                                 )
@@ -2589,6 +2589,8 @@
               gate=${gate}
               fail() { echo "FAIL: pim-sync-secret-gate-selftest: $*" >&2; exit 1; }
               run() { local rc; "$gate" "$@" >"$fx/out" 2>&1 && rc=0 || rc=$?; echo "$rc"; }
+              rc_of() { local rc; "$@" >"$fx/out" 2>&1 && rc=0 || rc=$?; echo "$rc"; }
+              publisher=${publisher}
               fx=$(mktemp -d)
               for n in client dav tok1 tok2 tok3 tok4; do printf '{"ok":true}\n' > "$fx/$n"; done
               real=( "$fx/client" "$fx/dav" "$fx/tok1" "$fx/tok2" "$fx/tok3" "$fx/tok4" )
@@ -2612,7 +2614,33 @@
 
               [ "$(run)" -eq 0 ] || fail "an empty file list is vacuously fine (exit 0)"
 
-              echo "pim-sync secret gate OK (0 run, 1 skip, 255 fail; six materials gated; exit-3 tolerance dry-run only)"
+              # Metrics publisher: the REAL store script against fixture dirs
+              # (the unit hands it the snapshot path, then the collector dir).
+              pub="$fx/pub"
+              mkdir -p -m 1777 "$pub/dst"
+              publish() { rc_of "$publisher" "$@"; }
+              : > "$pub/src"
+              [ "$(publish "$pub/src" "$pub/dst")" -eq 0 ] || fail "an empty snapshot must not fail the unit (exit 0)"
+              [ ! -e "$pub/dst/pim-sync.prom" ] || fail "an empty snapshot must not publish a file"
+              [ "$(publish "$pub/absent" "$pub/dst")" -eq 0 ] || fail "an absent snapshot must not fail the unit (exit 0)"
+              printf 'pimsync_leg_changes{leg="contacts-in",account="personal"} 0\n' > "$pub/src"
+              chmod 600 "$pub/src"
+              [ "$(publish "$pub/src" "$pub/nodir")" -eq 0 ] || fail "a missing collector dir must not fail the unit (exit 0)"
+              grep -q "collector dir missing: $pub/nodir" "$fx/out" || fail "a missing collector dir must be named"
+              [ "$(publish "$pub/src" "$pub/dst")" -eq 0 ] || fail "a written snapshot must publish (exit 0)"
+              [ "$(head -n 1 "$pub/dst/pim-sync.prom")" = "$(cat "$pub/src")" ] || fail "the published file must start with the snapshot"
+              grep -q '^# HELP pimsync_metrics_published_unix ' "$pub/dst/pim-sync.prom" || fail "the publish stamp must carry a HELP line"
+              grep -q '^# TYPE pimsync_metrics_published_unix gauge$' "$pub/dst/pim-sync.prom" || fail "the publish stamp must be declared a gauge"
+              grep -q '^pimsync_metrics_published_unix [0-9]\+$' "$pub/dst/pim-sync.prom" || fail "the published file must stamp its publish time"
+              [ "$(grep -c . "$pub/dst/pim-sync.prom")" -eq 4 ] || fail "the published file must be the snapshot plus HELP, TYPE and the stamp"
+              [ "$(stat -c %a "$pub/dst/pim-sync.prom")" = 644 ] || fail "the published file must be 0644 (the collector runs as nobody)"
+              [ "$(ls -A "$pub/dst")" = pim-sync.prom ] || fail "no temp file may stay behind"
+              printf 'pimsync_leg_changes{leg="contacts-in",account="personal"} 17\n' > "$pub/src"
+              [ "$(publish "$pub/src" "$pub/dst")" -eq 0 ] || fail "a second run must publish (exit 0)"
+              grep -q ' 17$' "$pub/dst/pim-sync.prom" || fail "a newer snapshot must replace the older one"
+              [ "$(ls -A "$pub/dst" | grep -c .)" -eq 1 ] || fail "a second run must leave exactly one file"
+
+              echo "pim-sync secret gate OK (0 run, 1 skip, 255 fail; six materials gated; exit-3 tolerance dry-run only; metrics publisher copies, stamps, publishes 0644)"
               touch $out
             ''
           );

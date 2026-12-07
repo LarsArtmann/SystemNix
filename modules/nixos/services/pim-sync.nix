@@ -28,9 +28,9 @@
 # pim-sync 429367a; that vhost is the telephony app and answers every
 # PROPFIND with 403 "invalid or missing CSRF token" (921 failed runs,
 # 2026-12-03..06). The default has been mail.artmann.tech since 429367a
-# (locked 2026-12-07). NOT yet set on this host: an explicit davUrl pin and
-# metricsFile, so the ExecStopPost publisher below is inert and the
-# dashboard's leg panel stays empty until the host block sets both.
+# (locked 2026-12-07). configuration.nix pins davUrl to mail.artmann.tech
+# and sets metricsFile: the two host options the sync needs before its
+# legs report anything. Live state per host: docs/services/pim-sync.md.
 #
 # sops wiring landed 2026-11-10 as the flip scaffold (audible-sync
 # precedent): platforms/nixos/secrets/pim-sync.yaml + the guarded
@@ -145,14 +145,18 @@
       # 0600 for the dashboard (the ui unit reads it as pim-sync), but the
       # node-exporter textfile collector runs as nobody. This copies the file
       # into the collector dir as 0644 on every run (ExecStopPost, so a failed
-      # run still publishes what the legs reported). mktemp + mv in the same
-      # dir: atomic, and the sticky 1777 dir lets only the owner rename a file.
+      # run still publishes what the legs reported) and stamps the copy with
+      # its publish time: a snapshot is replaced, never removed, so without a
+      # stamp a published file outlives the timer that wrote it. mktemp + mv
+      # in the same dir: atomic, and the sticky 1777 dir lets only the owner
+      # rename a file. Both paths are arguments, so the built script runs
+      # against fixture dirs in checks.pim-sync-secret-gate-selftest.
       metricsPublisher = pkgs.writeShellApplication {
         name = "pim-sync-metrics-publish";
         runtimeInputs = [ pkgs.coreutils ];
         text = ''
-          src=${cfg.metricsFile}
-          dstDir=${metricsCollectorDir}
+          src=$1
+          dstDir=$2
           [ -s "$src" ] || {
             echo "pim-sync: no metrics to publish ($src empty or absent — the run died before any leg reported)" >&2
             exit 0
@@ -165,6 +169,11 @@
           trap 'rm -f "$tmp"' EXIT
           chmod 644 "$tmp"
           cat "$src" > "$tmp"
+          {
+            echo "# HELP pimsync_metrics_published_unix Unix timestamp of the last copy of the sync's leg metrics into this file. Advances on every sync run that wrote a snapshot, dry or live, green or failed."
+            echo "# TYPE pimsync_metrics_published_unix gauge"
+            echo "pimsync_metrics_published_unix $(date +%s)"
+          } >> "$tmp"
           mv -f "$tmp" "$dstDir/pim-sync.prom"
           echo "pim-sync: published metrics to $dstDir/pim-sync.prom"
         '';
@@ -304,15 +313,13 @@
               # there means writes were refused).
               SuccessExitStatus = lib.mkIf (!cfg.live) [ 3 ];
               # Metrics: the collector dir is writable ONLY when the sync
-              # writes metrics (upstream option, "" = disabled).
-              ExecStopPost = lib.mkIf (cfg.metricsFile != "") [ (lib.getExe metricsPublisher) ];
+              # writes metrics (upstream option, "" = disabled). Upstream's
+              # module exports PIMSYNC_METRICS to this unit and to the ui
+              # unit itself; checks.pim-sync-secret-gate-selftest pins both.
+              ExecStopPost = lib.mkIf (cfg.metricsFile != "") [
+                "${lib.getExe metricsPublisher} ${cfg.metricsFile} ${metricsCollectorDir}"
+              ];
               ReadWritePaths = lib.mkIf (cfg.metricsFile != "") [ "-${metricsCollectorDir}" ];
-              # The sync writes the JSONL the dashboard's leg panels read, so
-              # BOTH units carry the path (contract: checks.pim-sync-secret-
-              # gate-selftest demands it on each side).
-              Environment = lib.mkIf (cfg.metricsFile != "") (
-                lib.mkAfter [ "PIMSYNC_METRICS=${cfg.metricsFile}" ]
-              );
             };
           };
 
@@ -337,12 +344,6 @@
                   ioTier.background
                   {
                     ExecStartPre = [ (lib.getExe uiTokenCheck) ];
-                    # Reader half of the metrics contract: the dashboard unit
-                    # renders the leg panels from the same file the sync
-                    # writes (see the Environment note on the sync unit).
-                    Environment = lib.mkIf (cfg.metricsFile != "") (
-                      lib.mkAfter [ "PIMSYNC_METRICS=${cfg.metricsFile}" ]
-                    );
                   }
                 ];
               };
@@ -355,12 +356,14 @@
           # one page an anonymous request gets (every other path answers 303
           # to browsers and 401 to API callers).
           # Health signals for the SYNC timer: unit state via system-health
-          # (monitored) now; metricsFile + this publisher feed the dashboard's
-          # leg panels and Prometheus (pim-sync.prom in the textfile dir,
-          # 2026-12-07). A Gatus freshness check on
-          # pimsync_leg_last_success_unix lands at the live flip (dry-run
-          # never settles last_success — 0 = never — so a freshness check
-          # would red permanently under the dry-run posture).
+          # (monitored) now; metricsFile + the wrapper's publisher feed the
+          # dashboard's leg panels and Prometheus (pim-sync.prom in the
+          # textfile dir, 2026-12-07). The published file carries two clocks:
+          # pimsync_metrics_published_unix says the timer still runs (it
+          # advances on every run); pimsync_leg_last_success_unix says a leg
+          # went green and stays 0 until the live flip, because a dry-run
+          # never settles it. A freshness check on the first holds under
+          # dry-run; one on the second only after it.
           services.integration = lib.optionalAttrs (options ? services.integration) {
             pim-sync = {
               unit = "pim-sync.service";

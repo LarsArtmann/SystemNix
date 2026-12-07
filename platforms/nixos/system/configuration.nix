@@ -1090,8 +1090,9 @@ in
       # publishing status "In production" (testing tokens die after 7 days
       # — InboxClean lesson; console-only, the Desktop client has no gcloud
       # API), (2) per-account browser consent tokens (4 clicks). DONE
-      # agent-side: the pbx DAV account + app password (2026-11-18) and
-      # the dashboard bearer token (2026-11-27).
+      # agent-side: the Stalwart DAV account + app password on
+      # mail.artmann.tech (2026-11-18) and the dashboard bearer token
+      # (2026-11-27).
       # enable = true is SAFE while those keys are still PLACEHOLDER
       # because the wrapper adds an ExecCondition secret gate: the unit is
       # SKIPPED (inactive, no failure, no OnFailure) until every material
@@ -1103,6 +1104,17 @@ in
       # docs/planning/2026-11-04_19-35_pim-sync-systemnix-integration-wave.md
       pim-sync.enable = true;
       pim-sync.live = false;
+      # DAV host, pinned rather than inherited (2026-12-07): the
+      # upstream default named the telephony vhost (pbx.artmann.tech)
+      # until pim-sync 429367a, which answers every PROPFIND with 403
+      # (CSRF rejection; 921 failed runs). The sync's Stalwart account
+      # lives on the mail vhost.
+      pim-sync.davUrl = "https://mail.artmann.tech";
+      # Leg metrics (2026-12-07): upstream's option defaults to off,
+      # and with it off the dashboard at pimsync.<domain> reports
+      # "nothing observed yet" however the timer runs. The wrapper's
+      # ExecStopPost publisher copies each snapshot on for Prometheus.
+      pim-sync.metricsFile = "/var/lib/pim-sync/metrics.prom";
       # Dashboard fleet rows (2026-11-19 plan B3; owner ruling 2026-11-18
       # fleet-ON): loopback bind + sops-owned bearer token. 2026-12-03: the
       # bind moved from the NetBird IP to loopback because the dashboard is
