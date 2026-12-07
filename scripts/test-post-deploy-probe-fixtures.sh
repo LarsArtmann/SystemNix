@@ -641,6 +641,20 @@ if grep -q '^media_atlas_auth_gate_probe() {' "$PC"; then bad "post-deploy-check
 assert_contains "post-deploy-check calls the Pocket ID door probe" "$(cat "$PC")" 'media_atlas_oidc_probe "https://map.$DOMAIN" "$VHOST_PROBE_TIMEOUT" "https://auth.$DOMAIN" "media-atlas" "pocket-id"'
 if grep -q '^media_atlas_oidc_probe() {' "$PC"; then bad "post-deploy-check re-inlined media_atlas_oidc_probe (orphans leg E from the deployed file)"; else ok; fi
 
+oidc_call_site="$(sed -n '/^ *media_atlas_oidc_rc=/,/^ *report_fail "\$media_atlas_oidc_verdict"$/p' "$PC")"$'\n'"fi"
+oidc_call_grade() { # <probe-exit-code>: the report line the call site prints
+  (
+    DOMAIN="home.lan"
+    VHOST_PROBE_TIMEOUT=1
+    media_atlas_oidc_probe() { media_atlas_oidc_verdict="stub verdict"; return "$1"; }
+    report_pass() { printf 'PASS %s\n' "$1"; }
+    report_fail() { printf 'FAIL %s\n' "$1"; }
+    eval "$oidc_call_site"
+  )
+}
+assert_eq "door call site: a healthy probe prints PASS (the 2026-12-07 22:28 deploy printed the healthy verdict behind FAIL)" "$(oidc_call_grade 0)" "PASS stub verdict"
+assert_eq "door call site: a failing probe prints FAIL" "$(oidc_call_grade 1)" "FAIL stub verdict"
+
 echo "post-deploy probe fixtures: $PASS_CNT passed, $FAIL_CNT failed"
 if [ "$FAIL_CNT" -gt 0 ]; then exit 1; fi
 exit 0
