@@ -13,7 +13,7 @@ _: {
       ...
     }:
     let
-      inherit (import ../../../lib/default.nix lib) rocm;
+      inherit (import ../../../lib/default.nix lib) rocm ports;
 
       rocmSupport = rocm { inherit pkgs; };
       rocmEnv = rocmSupport.env;
@@ -120,7 +120,7 @@ _: {
               MODEL="''${MODEL_DIR}/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf"
               MMPROJ="''${MODEL_DIR}/mmproj-Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf"
               MTP="''${MODEL_DIR}/mtp-gemma-4-12B-it.gguf"
-              PORT="''${LLAMACPP_PORT:-8899}"
+              PORT="''${LLAMACPP_PORT:-${toString ports.llamacpp}}"
               HOST="''${LLAMACPP_HOST:-127.0.0.1}"
               CTX="''${LLAMACPP_CTX:-131072}"
               SLOTS="''${LLAMACPP_SLOTS:-1}"
