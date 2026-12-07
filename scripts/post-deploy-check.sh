@@ -680,6 +680,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/service-sanity-sweep.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/pap-ingest-probe.sh"
 # Shared media-atlas auth gate probe (fixture-tested by the same fixture
 # script): anonymous / must be the login page, anonymous /api/assets 401.
+# The same lib carries the Pocket ID door probe (the sign-in button must
+# redirect to Pocket ID with the registered client, and Pocket ID must
+# accept the request).
 # shellcheck source=scripts/lib/media-atlas-auth-gate-probe.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/media-atlas-auth-gate-probe.sh"
 # Shared storage-history §19 smoke logic (fixture-tested by
@@ -2545,7 +2548,9 @@ fi
 # vHost (no forward-auth above it), so an open hub is the plan's risk R1: the
 # machine API would answer anonymous callers. While the RUNNING hub is still
 # the API-key build (a deploy that predates the switch) this block skips, so
-# such a deploy cannot fail on it.
+# such a deploy cannot fail on it. The Pocket ID door probe follows the gate
+# on a closed hub: a passkey-only hub answers the sign-in button with a 500
+# (2026-12-06), which a closed gate alone does not show.
 echo ""
 echo "=== media-atlas auth gate ==="
 media_atlas_port=""
@@ -2591,6 +2596,29 @@ else
         report_pass "$media_atlas_auth_gate_verdict"
       else
         report_fail "$media_atlas_auth_gate_verdict"
+      fi
+
+      # The Pocket ID door (2026-12-07): the hub is a Layer 1 app whose ONLY
+      # working sign-in is Pocket ID, so a closed gate is not enough — the
+      # sign-in the owner clicks must work too. Only a hub started with
+      # --auth-oidc-issuer renders it, and its verdict says something only
+      # on a hub whose gate is closed (the probe would repeat the gate's
+      # failure). The issuer is Pocket ID's address; the client id and the
+      # provider key are the registry row the module provisions.
+      if [ "$media_atlas_gate_rc" -ne 0 ]; then
+        report_skip "media-atlas Pocket ID door: not probed while the auth gate fails (verdict above)"
+      elif ! printf '%s' "$media_atlas_exec_start" | grep -q -- '--auth-oidc-issuer'; then
+        report_skip "media-atlas Pocket ID door: the running hub has no --auth-oidc-issuer flag (the Pocket ID wiring is not in this generation)"
+      else
+        media_atlas_oidc_rc=1
+        # The probe sets the nine media_atlas_oidc_* globals (SC2154).
+        media_atlas_oidc_verdict=""
+        media_atlas_oidc_probe "https://map.$DOMAIN" "$VHOST_PROBE_TIMEOUT" "https://auth.$DOMAIN" "media-atlas" "pocket-id" || media_atlas_oidc_rc=$?
+        if [ "$media_atlas_oidc_rc" -eq 0 ]; then
+          report_pass "$media_atlas_oidc_verdict"
+        else
+          report_fail "$media_atlas_oidc_verdict"
+        fi
       fi
     fi
   fi
