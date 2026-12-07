@@ -13,7 +13,6 @@
 # Hosts: evo-x2 + rpi3-dns (NixOS) + Lars-MacBook-Air (darwin — imports no
 # NixOS service modules, so it legitimately contributes zero deployments
 # today; the `or {}` guards keep that a LIVE fact, not an assumption).
-# zfs-vm is EXCLUDED: a VM test scaffold is not a deployment location.
 #
 # Fourth host, CURATED (not evaled): pbx.artmann.tech. It is not a SystemNix
 # host — the deployment lives in the private pbx-artmann flake — so its

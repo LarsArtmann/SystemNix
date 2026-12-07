@@ -1967,10 +1967,6 @@
             ;
         };
 
-        nixosConfigurations."zfs-vm" = import ./systems/zfs-vm.nix {
-          inherit inputs;
-        };
-
         nixosConfigurations."rpi3-dns" = import ./systems/rpi3-dns.nix {
           inherit
             inputs
