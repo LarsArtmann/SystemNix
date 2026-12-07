@@ -580,7 +580,8 @@ if declare -F run_leg_e >/dev/null && command -v sed >/dev/null 2>&1; then
   # The register POST sent first, before the door is proven.
   mut_register_first() {
     local line
-    line="$(grep -m1 '^  media_atlas_oidc_register_status=' "$1")"
+    # The curl line, not the globals reset above it (which starts the same).
+    line="$(grep -m1 '^  media_atlas_oidc_register_status="$(curl ' "$1")"
     sed -i "/^  media_atlas_oidc_verdict=\"media-atlas Pocket ID door: probe did not run\"$/a\\
 $line" "$1"
   }
