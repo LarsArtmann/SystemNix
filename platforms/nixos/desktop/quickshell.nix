@@ -175,6 +175,17 @@ in
       # 2026-11-06 float rollback (misattributed to upstream vendoring).
       # services.quotaboard.package comes from the home module itself, which
       # closes over the flake input and ships the ldflags-stamped package.
+      #
+      # SHIM RE-ADDED 2026-12-07: upstream's nix/vendorHash.nix regressed to
+      # lib.fakeHash (the 2026-11-19 recurrence) on the 2026-12-06/07 lock
+      # wave, so the input's package cannot build as-is. got hash is
+      # first-hand from the keep-going toplevel enumeration
+      # (~/.cache/lc-deploy/build3.log). Drop when upstream bakes it again.
+      package = lib.mkForce (
+        (quotaboard.packages.${pkgs.stdenv.hostPlatform.system}.quotaboard).overrideAttrs {
+          vendorHash = "sha256-8UpdkYm1EsdH2Ut7M7gBcIYvdrpxrrmLSkqRDfhOcrM=";
+        }
+      );
     };
 
     # ALWAYS-ON, not session-scoped (2026-11-25): the upstream home module
