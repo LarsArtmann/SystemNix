@@ -363,6 +363,11 @@
         # default, registered so the eval-enforced port registry is the
         # owner of record (cvagent-dashboard precedent).
         audiblesync = 8481;
+
+        # infra-health — loopback HTTP health bridge for infrastructure
+        # that speaks no HTTP (services.infra-health): Gatus and the
+        # PapDashboard dots read /postgres and /redis off this port.
+        infra-health = 8114;
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (
