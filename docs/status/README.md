@@ -1,3 +1,19 @@
+## Live pool addendum (2026-12-07 10:2x)
+
+One report on burning 697 lines of shim archaeology out of `lib/lars-packages.nix`.
+`2026-12-07_10-27_lars-packages-nix-comment-burndown-909-to-212-lines-status-self-review.md`:
+909 → 212 lines, every binding and `vendorHash` literal intact, the shim doctrine
+stated once on `flakePkgShim` instead of re-dated per entry, and proof it is
+comment-only (comment-stripped source identical to the pre-cleanup file; all 31
+packages resolve to the same `drvPath`; parse/alejandra/statix/deadnix clean).
+Two doc corrections came out of it: the `docs/agents/nix-flakes.md:85` sentence
+that cited the deleted tq comments now points at the doctrine block, and
+`AGENTS.md`'s formatter line now says `--fail-on-change` goes AFTER the paths.
+The rewrite landed as heuristic daemon commits (`75b24d1f7`, `93458803e`), so the
+deletion's provenance is this report, not a real commit message. Harvest: zero
+SystemNix rows (the CI reds it triaged are owned by `TODO_LIST.md` 1646/1736/1102/1151;
+the wider burndown waits on the owner ruling in section g).
+
 ## Live pool addendum (2026-12-07 01:0x)
 
 One report on deleting the Crush `ci-probe` hook, written the same session as a

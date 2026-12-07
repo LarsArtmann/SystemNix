@@ -40,7 +40,7 @@ let
 
   # The derivation the unit runs (the ai-meter flake input's package), so
   # the restatement leg starts the real binary by hand.
-  aiMeterExe = pkgs.lib.getExe inputs.ai-meter.packages.${pkgs.system}.ai-meter;
+  aiMeterExe = pkgs.lib.getExe inputs.ai-meter.packages.${pkgs.stdenv.hostPlatform.system}.ai-meter;
   aiMeterFlakeOutput = import ../modules/nixos/services/ai-meter.nix { inherit inputs; };
   aiMeterModule = aiMeterFlakeOutput.flake.nixosModules.ai-meter;
 

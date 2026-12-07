@@ -26,10 +26,17 @@ note=${3:-instance-?}
 ts=$(date +"%Y-%m-%d %H:%M %Z")
 short=$(git rev-parse --short HEAD 2>/dev/null || echo "no-git")
 
-marker_re='^\*\*EXECUT(ING|ED) '
-anchor_re='\*\*(Created|Written):\*\*'
-line_start="**EXECUTING (instance ${note}, ${ts}, HEAD \`${short}\`):** executing (see AGENTS.md plan-execution tombstone)"
-line_done="**EXECUTED (instance ${note}, ${ts}, HEAD \`${short}\`):** execution finished"
+# Bullet-form headers ("- **Created:** …") are the common shape since 2026-12;
+# both regexes tolerate the leading list marker, and the inserted tombstone
+# line keeps the same marker so the plan's markdown list stays intact.
+marker_re='^(- )?\*\*EXECUT(ING|ED) '
+anchor_re='^(- )?\*\*(Created|Written):\*\*'
+prefix=''
+if grep -qE -- '^- \*\*(Created|Written):' "$plan" || grep -qE -- '^- \*\*EXECUT(ING|ED) ' "$plan"; then
+  prefix='- '
+fi
+line_start="${prefix}**EXECUTING (instance ${note}, ${ts}, HEAD \`${short}\`):** executing (see AGENTS.md plan-execution tombstone)"
+line_done="${prefix}**EXECUTED (instance ${note}, ${ts}, HEAD \`${short}\`):** execution finished"
 
 if grep -qE "$marker_re" "$plan"; then
   tmp=$(mktemp)

@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-07 09:41
 - **Created:** 2026-12-07 09:41
+- **EXECUTING (instance crush-manager-2026-12-07, 2026-12-07 11:06 CET, HEAD `048606129`):** executing (see AGENTS.md plan-execution tombstone)
 - **Status:** `PLANNED` — not started, no execution marker. Start with `scripts/plan-marker.sh <this-file> start "<note>"` and commit the marker FIRST (plan-execution tombstone rule).
 - **Scope:** `SystemNix` (fleet side) + `nixos-modules` collection repo (the domain-layout half).
 - **Authority:** owner directives this session: "be more Nix-native", "be more domain-oriented including file layout", "should we extract tests into Go / CUE / Zig".
