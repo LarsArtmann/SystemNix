@@ -313,3 +313,18 @@ pressure evicted experts.
   `Failed to create stream … 502 … upstream unreachable`. `llama-vlm-<name>@`
   and `fastflowlm@` carry the same `StandardOutput = "socket"` shape and stay
   silent on their normal path, so the hazard is latent there.
+- **"llama-chat does not work in Crush" — two stacked causes, both fixed in
+  tree 2026-12-07 (deploy pending):** (1) the stderr-before-status-line
+  corruption above (ai-meter answered `502 … malformed HTTP status code
+  "llama-chat-request"` because the gate's verdict arrived before
+  `HTTP/1.1 200 OK`), and (2) the gate ran on EVERY connection because the
+  whole-catalogue `all_loaded()` test saw the permanently-unloaded `bonsai`
+  preset as "cold", then under io-PSI pressure `--max-wait-sec 900
+  --on-exhausted refuse` failed the request outright. The fix keys the cold
+  test on the PRIMARY model id via `jq` (unreadable → treat as cold, the safe
+  direction) and waits 180 s then proceeds. The backend itself was never
+  broken: a real completion through `:8850` → `200 OK`, `predicted_per_second
+  49.69`, cold load 1 m 37 s. Reproduce the stderr half with the deployed
+  binary A/B: `socat TCP-LISTEN:<port>,fork,reuseaddr EXEC:<bridge>,stderr` —
+  `,stderr` mimics systemd's socket-stderr default. Evidence:
+  [the 2026-12-07 report](../status/2026-12-07_10-20_llama-chat-broken-in-crush-two-stacked-causes-embeddings-were-gpu-not-cpu-old-build-retired-status.md).
