@@ -44,7 +44,9 @@ _: {
         "127.0.0.1:${toString config.services.postgresql.port}"
       ];
       redisFlags = lib.concatMapStrings (target: " -redis ${lib.escapeShellArg target}") redisTargets;
-      postgresFlags = lib.concatMapStrings (target: " -postgres ${lib.escapeShellArg target}") postgresTargets;
+      postgresFlags = lib.concatMapStrings (
+        target: " -postgres ${lib.escapeShellArg target}"
+      ) postgresTargets;
     in
     {
       options.services.infra-health = {

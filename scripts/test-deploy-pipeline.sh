@@ -410,8 +410,8 @@ for unit in immich-api-key-provision media-atlas-pg-ro; do
   esac
 done
 case " $batch_line " in
-  *" media-atlas-key-provision "*) bad "the retired media-atlas-key-provision is back in the batch" ;;
-  *) ok "the retired media-atlas-key-provision stays out of the batch" ;;
+*" media-atlas-key-provision "*) bad "the retired media-atlas-key-provision is back in the batch" ;;
+*) ok "the retired media-atlas-key-provision stays out of the batch" ;;
 esac
 assert_contains "the batch runs after the loop" "$(grep -c '^  restart_media_atlas_provisioners$' "$DEPLOY_SH")" "1"
 rm -f "$RESTART_LOG" "$BUDGET_LOG"

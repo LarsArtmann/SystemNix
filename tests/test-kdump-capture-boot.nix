@@ -86,7 +86,7 @@ let
       ${pkgs.coreutils}/bin/rm -f "$flag/sleep-3"
     fi
   '';
-  lib = pkgs.lib;
+  inherit (pkgs) lib;
 in
 {
   name = "kdump-capture-boot";

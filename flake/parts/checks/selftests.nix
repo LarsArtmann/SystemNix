@@ -119,21 +119,24 @@
         # questions. Nine legs, including the model-missing one that no other
         # check can see: the unit is healthy, /health answers, and only the
         # consumer naming that model fails.
-        llama-chat-catalogue-selftest = pkgs.runCommand "llama-chat-catalogue-selftest" {
-          nativeBuildInputs = [
-            pkgs.bash
-            pkgs.coreutils
-            pkgs.gnugrep
-            pkgs.gnused
-          ];
-        } ''
-          scratch=$(mktemp -d)
-          mkdir -p "$scratch/scripts/lib"
-          cp ${root}/scripts/lib/llama-chat-catalogue.sh "$scratch/scripts/lib/llama-chat-catalogue.sh"
-          cp ${root}/scripts/test-llama-chat-catalogue.sh "$scratch/scripts/test-llama-chat-catalogue.sh"
-          TMPDIR="$scratch" ${pkgs.bash}/bin/bash "$scratch/scripts/test-llama-chat-catalogue.sh"
-          touch $out
-        '';
+        llama-chat-catalogue-selftest =
+          pkgs.runCommand "llama-chat-catalogue-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.gnused
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/lib/llama-chat-catalogue.sh "$scratch/scripts/lib/llama-chat-catalogue.sh"
+              cp ${root}/scripts/test-llama-chat-catalogue.sh "$scratch/scripts/test-llama-chat-catalogue.sh"
+              TMPDIR="$scratch" ${pkgs.bash}/bin/bash "$scratch/scripts/test-llama-chat-catalogue.sh"
+              touch $out
+            '';
 
         # usb-flap-metrics collector fixture selftest (2026-10-24): state
         # resume, delta math, rolling-window pruning, threshold flip, and
@@ -1962,7 +1965,7 @@
             # environment attrset; a serviceConfig.Environment line is the
             # other place it could render.
             jobUnit = sys.config.systemd.services.borgbackup-job-hetzner;
-            borgRsh = (jobUnit.environment.BORG_RSH or (toString svc.Environment));
+            borgRsh = jobUnit.environment.BORG_RSH or (toString svc.Environment);
             # Exec* lines render as a single string today; tolerate a
             # list in case nixpkgs' borgbackup module ever merges its
             # own Exec entries.
@@ -2543,33 +2546,36 @@
                                     uiSvc = host.systemd.services.pim-sync-ui.serviceConfig;
                                     collectorDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
                                   in
-                                  lib.throwIfNot (
-                                    lib.elem "PIMSYNC_DAV_URL=https://mail.artmann.tech" svc.Environment
-                                    && host.services.pim-sync.davUrl == "https://mail.artmann.tech"
-                                  )
+                                  lib.throwIfNot
+                                    (
+                                      lib.elem "PIMSYNC_DAV_URL=https://mail.artmann.tech" svc.Environment
+                                      && host.services.pim-sync.davUrl == "https://mail.artmann.tech"
+                                    )
                                     "pim-sync-secret-gate-selftest: PIMSYNC_DAV_URL must be pinned to https://mail.artmann.tech on evo-x2"
                                     (
-                                      lib.throwIfNot (
-                                        metrics != ""
-                                        && lib.elem "PIMSYNC_METRICS=${metrics}" svc.Environment
-                                        && lib.elem "PIMSYNC_METRICS=${metrics}" uiSvc.Environment
-                                      )
+                                      lib.throwIfNot
+                                        (
+                                          metrics != ""
+                                          && lib.elem "PIMSYNC_METRICS=${metrics}" svc.Environment
+                                          && lib.elem "PIMSYNC_METRICS=${metrics}" uiSvc.Environment
+                                        )
                                         "pim-sync-secret-gate-selftest: PIMSYNC_METRICS must be set on the sync unit AND the ui unit"
                                         (
-                                          lib.throwIfNot (
-                                            lib.length svc.ExecStopPost == 1
-                                            && lib.hasSuffix "/bin/pim-sync-metrics-publish" (lib.head svc.ExecStopPost)
-                                            && lib.elem "-${collectorDir}" svc.ReadWritePaths
-                                          )
+                                          lib.throwIfNot
+                                            (
+                                              lib.length svc.ExecStopPost == 1
+                                              && lib.hasSuffix "/bin/pim-sync-metrics-publish" (lib.head svc.ExecStopPost)
+                                              && lib.elem "-${collectorDir}" svc.ReadWritePaths
+                                            )
                                             "pim-sync-secret-gate-selftest: the metrics publisher must be the sync unit's ExecStopPost and the collector dir must be writable"
                                             true
                                         )
                                     )
                                 )
+                            )
                         )
                     )
-                )
-);
+                );
           in
           builtins.deepSeq contractGuards (
             pkgs.runCommand "pim-sync-secret-gate-selftest" { nativeBuildInputs = [ pkgs.coreutils ]; } ''
@@ -2620,81 +2626,105 @@
               echo "launcher output line" >&2
               exec sleep "$FAKE_DELAY"
             '';
-            fakeSystemd = createOwner: pkgs.writeShellScriptBin "systemctl" ''
-              echo "systemctl $*" >>"$FAKE_LOG"
-              if [ "$2" = restart ]; then
-                : >"$FAKE_REPLACED"
-              elif [ "$2" = start ] && [ "${if createOwner then "1" else "0"}" = 1 ]; then
-                ln -s "$(uname -n)-$FAKE_OWNER_PID" "$HELIUM_PROFILE_DIR/SingletonLock"
-              fi
-            '';
-            heliumOpen = args: pkgs.callPackage (root + "/pkgs/helium-open.nix") ({ systemd = fakeSystemd true; } // args);
+            fakeSystemd =
+              createOwner:
+              pkgs.writeShellScriptBin "systemctl" ''
+                echo "systemctl $*" >>"$FAKE_LOG"
+                if [ "$2" = restart ]; then
+                  : >"$FAKE_REPLACED"
+                elif [ "$2" = start ] && [ "${if createOwner then "1" else "0"}" = 1 ]; then
+                  ln -s "$(uname -n)-$FAKE_OWNER_PID" "$HELIUM_PROFILE_DIR/SingletonLock"
+                fi
+              '';
+            heliumOpen =
+              args: pkgs.callPackage (root + "/pkgs/helium-open.nix") ({ systemd = fakeSystemd true; } // args);
           in
-          pkgs.runCommand "helium-open-selftest" { nativeBuildInputs = [ pkgs.bash pkgs.perl ]; } ''
-            export PATH="${fakeHelium}/bin:$PATH"
-            fx=$(mktemp -d)
-            export FAKE_LOG="$fx/log" FAKE_REPLACED="$fx/replaced" HELIUM_PROFILE_DIR="$fx/profile"
-            mkdir -p "$HELIUM_PROFILE_DIR"
-            fail() { echo "FAIL: helium-open-selftest: $*" >&2; exit 1; }
-            run() { local rc=0; "$@" >"$fx/out" 2>&1 || rc=$?; echo "$rc"; }
-            expect() {
-              local want="$1" message="$2" got
-              shift 2
-              got=$(run "$@")
-              if [ "$got" != "$want" ]; then
-                echo "exit $got, wanted $want. Output and fake log:" >&2
-                cat "$fx/out" "$FAKE_LOG" >&2
-                fail "$message"
-              fi
+          pkgs.runCommand "helium-open-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.perl
+              ];
             }
-            bash -c 'exec -a "helium --ozone-platform-hint=auto" perl -e "sleep 600"' &
-            owner=$!
-            export FAKE_OWNER_PID=$owner
-            trap 'kill $owner 2>/dev/null || true' EXIT
-            lock="$HELIUM_PROFILE_DIR/SingletonLock"
-            export FAKE_DELAY=6
-            ln -sf "$(uname -n)-$owner" "$lock"
+            ''
+              export PATH="${fakeHelium}/bin:$PATH"
+              fx=$(mktemp -d)
+              export FAKE_LOG="$fx/log" FAKE_REPLACED="$fx/replaced" HELIUM_PROFILE_DIR="$fx/profile"
+              mkdir -p "$HELIUM_PROFILE_DIR"
+              fail() { echo "FAIL: helium-open-selftest: $*" >&2; exit 1; }
+              run() { local rc=0; "$@" >"$fx/out" 2>&1 || rc=$?; echo "$rc"; }
+              expect() {
+                local want="$1" message="$2" got
+                shift 2
+                got=$(run "$@")
+                if [ "$got" != "$want" ]; then
+                  echo "exit $got, wanted $want. Output and fake log:" >&2
+                  cat "$fx/out" "$FAKE_LOG" >&2
+                  fail "$message"
+                fi
+              }
+              bash -c 'exec -a "helium --ozone-platform-hint=auto" perl -e "sleep 600"' &
+              owner=$!
+              export FAKE_OWNER_PID=$owner
+              trap 'kill $owner 2>/dev/null || true' EXIT
+              lock="$HELIUM_PROFILE_DIR/SingletonLock"
+              export FAKE_DELAY=6
+              ln -sf "$(uname -n)-$owner" "$lock"
 
-            : >"$FAKE_LOG"
-            expect 0 "a 6 s acknowledgement must succeed" "${heliumOpen { }}/bin/helium-open" "$fx/report.html"
-            [ "$(grep -c '^delegate ' "$FAKE_LOG")" -eq 1 ] || fail "a healthy delegation must launch exactly once"
-            grep -q systemctl "$FAKE_LOG" && fail "a healthy delegation must not touch helium.service" || true
-            grep -q "launcher output line" "$fx/out" && fail "launcher output must not reach the caller on success" || true
+              : >"$FAKE_LOG"
+              expect 0 "a 6 s acknowledgement must succeed" "${heliumOpen { }}/bin/helium-open" "$fx/report.html"
+              [ "$(grep -c '^delegate ' "$FAKE_LOG")" -eq 1 ] || fail "a healthy delegation must launch exactly once"
+              grep -q systemctl "$FAKE_LOG" && fail "a healthy delegation must not touch helium.service" || true
+              grep -q "launcher output line" "$fx/out" && fail "launcher output must not reach the caller on success" || true
 
-            : >"$FAKE_LOG"
-            expect 0 "the 5 s ceiling run must still converge" "${heliumOpen { delegateCeilingSeconds = 5; }}/bin/helium-open" "$fx/report.html"
-            grep -q -- '--user restart helium.service' "$FAKE_LOG" || fail "the 5 s ceiling must take the restart path on a 6 s acknowledgement"
+              : >"$FAKE_LOG"
+              expect 0 "the 5 s ceiling run must still converge" "${
+                heliumOpen { delegateCeilingSeconds = 5; }
+              }/bin/helium-open" "$fx/report.html"
+              grep -q -- '--user restart helium.service' "$FAKE_LOG" || fail "the 5 s ceiling must take the restart path on a 6 s acknowledgement"
 
-            export FAKE_DELAY=0
-            rm -f "$lock" "$FAKE_REPLACED"
-            : >"$FAKE_LOG"
-            expect 0 "no owner: service start then delegation must succeed" "${heliumOpen { }}/bin/helium-open" "$fx/report.html"
-            grep -q -- '--user start helium.service' "$FAKE_LOG" || fail "no owner must start helium.service"
-            [ -L "$lock" ] || fail "the service start must produce a singleton owner"
+              export FAKE_DELAY=0
+              rm -f "$lock" "$FAKE_REPLACED"
+              : >"$FAKE_LOG"
+              expect 0 "no owner: service start then delegation must succeed" "${heliumOpen { }}/bin/helium-open" "$fx/report.html"
+              grep -q -- '--user start helium.service' "$FAKE_LOG" || fail "no owner must start helium.service"
+              [ -L "$lock" ] || fail "the service start must produce a singleton owner"
 
-            rm -f "$lock"
-            : >"$FAKE_LOG"
-            expect 1 "no owner and no start must give up with exit 1" "${heliumOpen { startWaitSeconds = 1; systemd = fakeSystemd false; }}/bin/helium-open" "$fx/report.html"
-            grep -q '^delegate ' "$FAKE_LOG" && fail "no owner must never launch a browser from the caller's scope" || true
-            grep -q "started no browser within 1s" "$fx/out" || fail "the give-up must say what it waited for"
+              rm -f "$lock"
+              : >"$FAKE_LOG"
+              expect 1 "no owner and no start must give up with exit 1" "${
+                heliumOpen {
+                  startWaitSeconds = 1;
+                  systemd = fakeSystemd false;
+                }
+              }/bin/helium-open" "$fx/report.html"
+              grep -q '^delegate ' "$FAKE_LOG" && fail "no owner must never launch a browser from the caller's scope" || true
+              grep -q "started no browser within 1s" "$fx/out" || fail "the give-up must say what it waited for"
 
-            ln -sf "$(uname -n)-$owner" "$lock"
-            export FAKE_DELAY=30
-            : >"$FAKE_LOG"
-            expect 0 "a wedged owner must be replaced and the url delivered" "${heliumOpen { delegateCeilingSeconds = 2; }}/bin/helium-open" "$fx/report.html"
-            grep -q -- '--user restart helium.service' "$FAKE_LOG" || fail "a wedged owner must restart helium.service"
-            [ "$(grep -c '^delegate ' "$FAKE_LOG")" -eq 2 ] || fail "the replacement must delegate exactly once more"
-            grep -q "did not acknowledge within 2s" "$fx/out" || fail "the replacement must be reported"
+              ln -sf "$(uname -n)-$owner" "$lock"
+              export FAKE_DELAY=30
+              : >"$FAKE_LOG"
+              expect 0 "a wedged owner must be replaced and the url delivered" "${
+                heliumOpen { delegateCeilingSeconds = 2; }
+              }/bin/helium-open" "$fx/report.html"
+              grep -q -- '--user restart helium.service' "$FAKE_LOG" || fail "a wedged owner must restart helium.service"
+              [ "$(grep -c '^delegate ' "$FAKE_LOG")" -eq 2 ] || fail "the replacement must delegate exactly once more"
+              grep -q "did not acknowledge within 2s" "$fx/out" || fail "the replacement must be reported"
 
-            rm -f "$FAKE_REPLACED"
-            export FAKE_STAY_WEDGED=1
-            : >"$FAKE_LOG"
-            expect 1 "still unreachable must give up with exit 1" "${heliumOpen { delegateCeilingSeconds = 2; replaceWaitSeconds = 1; }}/bin/helium-open" "$fx/report.html"
-            grep -q "unreachable even after helium.service restart" "$fx/out" || fail "the final give-up must name the journal command"
+              rm -f "$FAKE_REPLACED"
+              export FAKE_STAY_WEDGED=1
+              : >"$FAKE_LOG"
+              expect 1 "still unreachable must give up with exit 1" "${
+                heliumOpen {
+                  delegateCeilingSeconds = 2;
+                  replaceWaitSeconds = 1;
+                }
+              }/bin/helium-open" "$fx/report.html"
+              grep -q "unreachable even after helium.service restart" "$fx/out" || fail "the final give-up must name the journal command"
 
-            echo "helium-open selftest OK"
-            touch $out
-          '';
+              echo "helium-open selftest OK"
+              touch $out
+            '';
 
       };
     };

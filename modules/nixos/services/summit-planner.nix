@@ -125,7 +125,7 @@
         # nixosModules.catalog (auto-discovered; VM tests must co-import).
         {
           services.catalog.summit-planner = {
-            subdomain = subdomain;
+            inherit subdomain;
             inherit (cfg) port;
             description = "summit-planner — conference-attendance & budget planner (Pocket ID SSO + passkeys)";
             healthPath = "/healthz";
@@ -136,7 +136,7 @@
       config = lib.mkIf cfg.enable {
         services.integration.summit-planner = lib.optionalAttrs (options ? services.integration) {
           enable = true;
-          subdomain = subdomain;
+          inherit subdomain;
           inherit (cfg) port;
           unit = "summit-planner.service";
           # Plain layer (0/1): the app's passkey login owns entry — a
@@ -186,8 +186,8 @@
 
         systemd.services.summit-planner = {
           description = "summit-planner — local conference planner web app";
-          after = oidcGate.after;
-          wants = oidcGate.wants;
+          inherit (oidcGate) after;
+          inherit (oidcGate) wants;
           wantedBy = [ "multi-user.target" ];
           inherit onFailure;
           startLimitBurst = 5;

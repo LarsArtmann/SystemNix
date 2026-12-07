@@ -18,10 +18,9 @@
 }:
 let
   lib = inputs.nixpkgs.lib;
-  ports = (import ../lib/ports.nix).ports;
+  inherit ((import ../lib/ports.nix)) ports;
 
-  llamaVlmModule =
-    (import ../modules/nixos/services/llama-vlm.nix { }).flake.nixosModules.llama-vlm;
+  llamaVlmModule = (import ../modules/nixos/services/llama-vlm.nix { }).flake.nixosModules.llama-vlm;
 
   # Stub: the module declares services.gatus-coverage-audit.allowPorts, and the
   # real audit module pulls the whole nixos-modules flake into the eval.
@@ -106,7 +105,9 @@ let
     }
     {
       name = "igpu: GPU flags must precede the server's own extraArgs";
-      pass = (lib.stringLength (builtins.head (lib.splitString " --gpu-layers " igpuExec))) < (lib.stringLength (builtins.head (lib.splitString " --alias dummy" igpuExec)));
+      pass =
+        (lib.stringLength (builtins.head (lib.splitString " --gpu-layers " igpuExec)))
+        < (lib.stringLength (builtins.head (lib.splitString " --alias dummy" igpuExec)));
     }
     {
       name = "igpu: no render group — /dev/kfd is unreachable for a non-root unit";
@@ -138,7 +139,9 @@ let
     }
     {
       name = "igpu: package is not the HIP build (forked from llama-chat's)";
-      pass = igpu.services.llama-vlm.package.outPath == (pkgs.llama-cpp.override { rocmSupport = true; }).outPath;
+      pass =
+        igpu.services.llama-vlm.package.outPath == (pkgs.llama-cpp.override { rocmSupport = true; })
+        .outPath;
     }
     {
       name = "igpu: MemoryMax no longer rendered";
@@ -146,7 +149,12 @@ let
     }
     {
       name = "cpu: ExecStart grew GPU flags";
-      pass = !(lib.hasInfix "--gpu-layers" cpuExec || lib.hasInfix "--load-mode" cpuExec || lib.hasInfix "--parallel" cpuExec);
+      pass =
+        !(
+          lib.hasInfix "--gpu-layers" cpuExec
+          || lib.hasInfix "--load-mode" cpuExec
+          || lib.hasInfix "--parallel" cpuExec
+        );
     }
     {
       name = "cpu: unit gained a render group";
@@ -158,7 +166,8 @@ let
     }
     {
       name = "cpu: unit gained ROCm environment";
-      pass = !(cpuUnit.environment ? HSA_OVERRIDE_GFX_VERSION) && !(cpuUnit.environment ? LD_LIBRARY_PATH);
+      pass =
+        !(cpuUnit.environment ? HSA_OVERRIDE_GFX_VERSION) && !(cpuUnit.environment ? LD_LIBRARY_PATH);
     }
     {
       name = "cpu: package is no longer the plain llama.cpp build";

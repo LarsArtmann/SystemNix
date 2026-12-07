@@ -563,7 +563,10 @@ pstore_kernel_cmdline() { # <boot id> -> the kernel "Command line:" line, or '' 
   jc=$(pstore_journalctl_cmd)
   while IFS= read -r l; do
     case "$l" in
-    "Command line: "*) cmdline=$l; break ;;
+    "Command line: "*)
+      cmdline=$l
+      break
+      ;;
     esac
   done < <("$jc" -b "$1" -k --no-pager -o cat 2>/dev/null)
   printf '%s' "$cmdline"

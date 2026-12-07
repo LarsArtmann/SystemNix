@@ -814,8 +814,7 @@ let
       # Only the gtk portal is installed (labwc's own portal config wants
       # the wlr backend, which is not here): this box runs no GNOME session,
       # so the gnome portal has nothing to serve and must not creep back in.
-      ok =
-        !builtins.any (p: (p.pname or "") == "xdg-desktop-portal-gnome") rpi3.xdg.portal.extraPortals;
+      ok = !builtins.any (p: (p.pname or "") == "xdg-desktop-portal-gnome") rpi3.xdg.portal.extraPortals;
       msg = "rpi3-dns xdg.portal.extraPortals must stay free of xdg-desktop-portal-gnome: this box runs no GNOME session (keyring off, gtk portal only)";
     }
     {

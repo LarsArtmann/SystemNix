@@ -32,7 +32,7 @@ let
     replaceWaitSeconds = 120;
   };
 
-  labwc = pkgs.labwc;
+  inherit (pkgs) labwc;
 
   commonAliases = (import ../../common/programs/shell-aliases.nix { }).commonShellAliases;
   # keepassxc is not installed on the Pi, so its shortcut would only error.
