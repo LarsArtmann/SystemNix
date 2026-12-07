@@ -1,0 +1,91 @@
+# SEV1 bridge batch, continuation: fix still not live, the lost autopsy transcript recovered from the crush DB, PID forensics and the bridge freshness design in flight, calm window missed
+
+**Date:** 2026-12-07 22:35 CET · **Host:** evo-x2 · **Task:** `Task-Queue-ID: 000001a24b5a0f5cc4f7bde7d54900000000` (the five-row stability batch closed at 17:07; this is the continuation after the generic "break it down, execute and verify" instruction) · **Predecessor:** the 17:07 close-out report (`2026-12-07_17-07_sev1-bridge-batch-…`), its section f list is the work order here. Everything below is from this continuation's own run (19:26 to 22:35); nothing unrelated was researched.
+
+**Verdict at writing:** nothing new on master yet from this continuation. One worktree holds two uncommitted docs edits (this report and its README line, plus the harvest log on the 11:12 report); they land as one footer commit right after writing. Two read-only research subagents have been running 39 minutes (the box is in an IO storm again). Item 4 has a new evidence source and a measured negative result; the bridge freshness gap is located with the pattern to copy.
+
+---
+
+## a) FULLY DONE
+
+1. **Batch re-verified intact on master** (at `9aa907425`, 22:0x): the fix is at `modules/nixos/services/sev1-escalation.nix:138` (`[ -r "$1" ] || return 0` plus `|| true` on the awk), no commit has touched the module since `00e918d30`; four rows still `[x]` on TODO_LIST, the PID row still `[ ]`; 8 footer commits on master.
+2. **Deploy state measured, not assumed.** The fix is NOT live: `/run/current-system` is `pf53kp2sy6f…` = `system-1041-link`, installed 2026-12-06 19:23:52, and the live script `/nix/store/bg30n00vca9a75cgci8awz4y3pki4jws-sev1-bridge-check/bin/sev1-bridge-check` (lines 52 to 55) still carries the unguarded `prom_value`. Today's deploy logs (`/var/log/systemnix-deploys/`): the owner-forced `DEPLOY_FORCE_PRESSURE=2` run started 16:06:15 ended exit 1 after 5093 s with "149 passed, 13 warnings, 1 failed" (the guard had tripped 993 s before the battery read it, and "eval-relevant tree MUTATED during §11 (ab59bcd to 8e8b1f8), the FOD verdict is void"); the 18:21:31 attempt ended exit 12 after 1351 s (io PSI some avg10 40.16 % with disk busy 81.2 %, most stalled cgroup `session-16636.scope` at 59.2 %); five short-lived attempts followed 18:19 to 18:42 (224 to 1118 bytes of log each; contents not read).
+3. **f.9, README half: closed by its owner, not by me.** The targeted probe `nix eval --raw .#checks.x86_64-linux.doc-counts.drvPath` on master (20 s) prints the drv path with no throw; README now says 335 Gatus health checks. The other half closed while I worked: `docs/services/infra-health.md` is tracked on master (daemon commit `f8bdba54f`, 21:35), and `scripts/check-doc-links.sh` in the worktree at master `1905eb4d7` prints `OK: no broken relative links or anchors in living docs` (22:5x). The living-docs link check is green again, so this report's commit runs the full hook instead of the measured bypass its two predecessors needed.
+4. **f.8: harvest log added to the 11:12 in-flight report** (one paragraph under "Harvest state", mapping f.1 to f.18 to their commits, rows or "settled without a row"). Measured before and after: the gate warns 141 unharvested reports in both runs, and the 11:12 report is in neither UNHARVESTED list, because the queue row of f.11 cites it. The pointer documents the mapping; it changes no count.
+5. **c.2 / f.18: `dry/dry.sh` trashed** (`trash-list` shows the entry). `dry2.sh` and `splice.sh` stay.
+6. **Session start probe run** (19:37): 3 of 8 workflows green (a red workflow is not a gate); 3588 open queue rows (2461 `[ready]`), net +13 in 7 days; 11 failed units at probe time (`service-health-check.service` among them); pool tasks of the last 7 days: 39 (cancelled 18, completed 10, dead 10, pending 1).
+7. **Item 4: the evidence source the blocked rows named is found.** The 2026-11-02 autopsy session survives in the project crush DB `.crush/crush.db` (14.3 GB, 7,905 sessions, 704,318 messages): session `96c7c4de-edf4-4a58-a4cf-26e436a20e88`, title "Crash Cause Analysis and Report", 11:37:18 to 12:28:01, 119 messages, first user message "Why did we crash? Write a report!". Dumped and flattened to `~/.cache/tq-000001a24b5a/c1/autopsy-96c7c4de.txt` (474 KB).
+8. **f.4: the gap is located, with the pattern to copy.** A Gatus endpoint "SEV1 Escalation Bridge" already exists (`modules/nixos/services/system-health.nix`, about lines 3187 to 3210, interval 2m): `[STATUS] == 200`, `[BODY] == pat(*\nsev1_bridge_runs_total *)`, `[BODY] != pat(*sev1_bridge_alerts_active [1-9]\n*)`. That is presence, not freshness: node_exporter serves the textfile's last content forever, so a bridge that dies leaves the endpoint green. The house pattern for exactly this phantom-green class sits in the same file: mtime composites `GUARD_FRESH`, `NIRI_FRESH`, `THERMAL_GUARD_FRESH`, `PSI_FRESH` (lines 1274 to 1340, 300 s budget), emitted as `system_*_metrics_fresh` gauges (lines 2118 to 2135) and consumed by Gatus pats (lines 3487 to 3516).
+
+## b) PARTIALLY DONE
+
+1. **Item 4 (PID 302440).** Three facts are measured:
+   - The autopsy session never ran the recipe: its own text (11:5x) says "which unit? Unknown, could be llama-chat restarted (via ensure timer until 08:48) or llama-embeddings", and its self-review lists "One `cat /proc/302440/cgroup` (impossible now, reboot) or a journal lookup (`journalctl -b -1 _PID=302440`) ... I didn't do it."
+   - No tool output anywhere in the DB captured that PID before the crash: zero messages contain `302440` before 11:47:45 on 2026-11-02 (indexed windows 2026-10-30 03:00 to 11-01 00:00, 1429 messages, and 11-01 00:00 to 11-08 00:00). The dump of all 203 tool results of that week that mention it is on disk (`hits-tools.txt`); the ones I read (2026-11-02 11:47 to 15:01) are TODO-row greps or the one 11:26:58 journal line, the later ones are unread.
+   - The leaked-instance collector cannot help: it exports a count only (`llama_rag_leaked_instances`, `modules/nixos/services/llama-rag.nix:308`), no PID labels.
+   So the attribution has to be indirect. PID arithmetic so far: `pid_max` is 4194304; at 11:26:58 a fresh `memory-emergency-guard-check[209778]` puts the counter at about 209.8k, so 302440 was allocated in an earlier wrap cycle than that reading, and it cannot be younger than the cycle that also holds `crm-server[2476434]`. A read-only forensic subagent (`glm-5.4`, 23 tool calls at writing) is reconstructing the counter over time from guard-check PIDs in that night's tool outputs, to bound the start time and name the unit. Verdict pending.
+2. **f.4 design.** A read-only research subagent (`glm-5.4`, 45 tool calls at writing) is answering: does the failed-unit checker (`service-health-check.timer`, `OnCalendar=*:0/15` plus up to 5 min jitter) catch a oneshot that fails every 10 s; what does `notify-failure@` do on a unit failing every 10 s; the smallest freshness change and its negative test. My own reading (a.8) already fixes the shape: an mtime composite for `sev1-bridge.prom` (the bridge rewrites it every run, 10 s period, so 3 minutes is 18 missed runs) emitted as `system_sev1_bridge_metrics_fresh`, plus two pats on the existing endpoint, plus legs in the freshness selftest. Not written yet.
+3. **The rest of the VM suite (17:07 report b.2, f.6).** Still not run. The calm window was there: 19:37 load 17.2, io PSI some avg10 2.20 %, MemAvailable 55.6 GB. I spent it on the forensic dump. At 21:55 the storm was back (io PSI 51 %); at 22:35 load 132 / 157 / 143, io PSI 78.7 %.
+4. **This report.** Written in the worktree `~/.cache/tq-000001a24b5a/c1/wt` (at master `1905eb4d7`), landing as one footer commit together with the harvest log and the README line, through the full pre-commit hook (the link check is green again, a.3).
+
+## c) NOT STARTED
+
+1. f.4 implementation: the gauge, the two Gatus pats, the selftest legs, the row tick on both surfaces.
+2. Item 4 close-out: tick the four rows with the evidence, or re-tag them (see f.5).
+3. f.5, post-deploy verification of `sev1-bridge.service` (needs a deploy).
+4. The three owner decisions of the 17:07 report (deploy path, DISARMED latch semantics, VM-test cadence). Unchanged, repeated in g.
+5. Sibling row "Guard VM-test scenarios for the new IO-PAUSE DISARMED counter" (TODO_LIST row 212): untouched, not part of this batch.
+6. Trash the scratch directory `~/.cache/tq-000001a24b5a/` (evidence cited by two reports stays for now); remove the `c1/wt` worktree after landing.
+
+## d) TOTALLY FUCKED UP (also the answer to "what did you forget, what could you have done better")
+
+1. **I missed the calm window.** The probe at 19:37 showed the first calm box in days and I used it for a sqlite dump and helper scripts instead of firing `tests/test-memory-emergency-guard.nix` in the background first. The 17:07 report had named that test as the next VM run. By 21:55 the io PSI was back at 51 % and rising.
+2. **I dispatched two subagents into a dead proxy.** Both died on their first step: `Post "http://127.0.0.1:8107/v1/zai/chat/completions": dial tcp 127.0.0.1:8107: connect: connection refused` (8107 is `ai-meter`, `lib/ports.nix:292`). One `ss -ltn` before the fan-out would have shown it. Re-sent at 21:55 once the port listened again; both run now, 39 minutes in.
+3. **A schema comment sent me to zero.** `crush.db` says `created_at` is "Unix timestamp in milliseconds"; the data is in SECONDS (`min` 1766369591 = 2025-12-22). My first windowed query multiplied by 1000 and returned 0 rows for a window that holds most of the autopsy session's 119 messages. Caught only because I decoded the epoch back with `date` (the standing rule) and refused the empty read.
+4. **An ambiguous dump.** `sqlite3 -cmd ".separator '\t'"` writes a literal backslash-t, the same two characters JSON uses for a tab inside `parts`, so the first transcript dump could not be split and was re-dumped as JSON. One wasted round trip under load.
+5. **A sloppy anchored grep raised a false alarm.** `grep '^prom_value()'` on master's module printed nothing (the function sits at 10 spaces of indent inside the Nix string) and for one step I believed the fix had been reverted. I re-grepped unanchored before writing a word; it was intact. The scare cost a minute; reporting it would have cost trust.
+6. **The f.8 pointer changes nothing measurable.** I wrote the line first and ran the gate's before and after second (141 and 141). Checking the UNHARVESTED list first would have told me the report was already covered by citation. Kept anyway for the mapping.
+7. **Latency.** Three hours of wall time for what is, by content, about 40 minutes of work: the 16:06 forced deploy's own battery took 85 minutes on the same box, tool calls stretch under load, and the two subagents have been running 39 minutes for questions I expected to take ten.
+
+## e) WHAT WE SHOULD IMPROVE
+
+1. **A calm-window trigger for the VM suite.** "Run in the first io-calm window" fails as long as a human or an agent has to notice the window. A gate like `scripts/deploy-when-quiescent.sh --probe` (io PSI below 20 % for 5 minutes) that fires one VM test and stops at the first guard trip would have used today's window without me. The cadence decision is owner question g.3.
+2. **Probe the model path before a fan-out.** One line in the subagent rules: `ss -ltn | grep :8107` before dispatch; a refused local proxy kills every agent at its first step.
+3. **The crush DB is a forensic source, and its schema comment lies.** Two facts for `docs/agents/stability.md` (Crash Autopsy) once this is confirmed by the subagent's result: before declaring a boot's evidence gone, query the project `.crush/crush.db` for tool outputs of that day's sessions (indexed by `created_at`, which is in seconds); the journal of boot `7b12c3db` is vacuumed, its transcripts are not.
+4. **Presence pats are phantom-green by construction.** "SEV1 Escalation Bridge" checks that `sev1_bridge_runs_total` exists, which a dead bridge satisfies. Every Gatus endpoint over a textfile collector should carry a `_metrics_fresh` pat; the bridge is one known hole, a sweep for the others is a candidate row.
+5. **The failed-unit checker samples every 15 minutes with up to 5 minutes of jitter** against a unit that fails every 10 s and is itself in the failed list today; a bridge that fails every run is probably caught at sample time, but a bridge that silently stops being scheduled is not. The freshness gauge covers both (pending the subagent's answer on part one).
+6. **A pre-deploy battery of 85 minutes cannot pass the tree-mutation check on a tree the daemon commits to every few minutes** (the 16:06 forced deploy: "eval-relevant tree MUTATED during §11"). The battery needs a frozen source or a narrower mutation window; not this batch's, named here because it blocks the deploy path of the fix (g.1).
+7. **The hook was red for every hook-abiding commit on master** until `docs/services/infra-health.md` landed (21:35). Until then every honest commit was a measured bypass, which is exactly the pattern the gate A/B row exists to police. Resolved by its owner while this continuation ran; the lesson for the next missing-link class is the same as for `doc-counts`: a repo-wide commit fuse needs an owner hint in the hook output, not a silent red.
+
+## f) NEXT
+
+**Harvest log (at authoring time).** f.4 is the existing queue row "Alert when the SEV1 bridge itself stops running" (TODO_LIST + `docs/todo/monitoring.md`): execution pending, nothing to mint. f.5 depends on the forensic verdict and edits existing rows. Deliberately NOT HARVESTED: f.8 and f.9 (runbook facts and a sweep idea; this task's three-row budget was spent by `3e51ed3c8` and this continuation closes no row yet), f.6 to f.7 and f.10 to f.12 (existing rows or other sessions own them).
+
+1. **Owner:** deploy path for the bridge fix (rides the guard round-3 wave, or a dedicated forced deploy from a frozen worktree). I did not deploy.
+2. **Owner:** DISARMED latch semantics (row "How long does an IO-PAUSE DISARMED alert stay latched after a storm?", `docs/todo/stability.md`).
+3. **Owner:** VM-test cadence (row "Cadence for the VM tests", `docs/todo/pipeline.md`).
+4. Land this report, the harvest log and the README line as one footer commit; re-record the verdict (`tq verdict --file …`).
+5. Item 4: read the forensic report; if the unit is PROVEN or LIKELY, tick the four rows (TODO_LIST rows 221 and 3386, both `docs/todo/stability.md` twins) with the evidence and the confidence label; if CANNOT ATTRIBUTE, propose re-tagging the two queue rows from `[ready]` to `[decision]` so the pool stops re-dispatching a question the evidence cannot answer.
+6. f.4: write `system_sev1_bridge_metrics_fresh` (mtime composite on `sev1-bridge.prom`, 180 s), add the two pats to the existing Gatus endpoint, add stale, fresh and missing legs to the freshness selftest, tick the row on both surfaces.
+7. First calm window: `nix build .#checks.x86_64-linux.test-memory-emergency-guard` (the guard VM test), then the rest of the suite the 17:07 report lists; stop at the first guard trip.
+8. After the next deploy: `journalctl -u sev1-bridge.service` shows no `Failed with result` and `sev1_bridge_runs_total` keeps climbing (clause is on the guard round-3 row).
+9. Done by its owner while this continuation ran: the `infra-health.md` runbook landed (`f8bdba54f`), the link check is green, the bypasses end here.
+10. Remove the `c1/wt` worktree after landing; trash `~/.cache/tq-000001a24b5a/` when the raw outputs of the two reports are no longer wanted (keep `guard-boot0-raw.txt` while the guard-side VM row is open).
+11. Sibling row, untouched: "Guard VM-test scenarios for the new IO-PAUSE DISARMED counter" (TODO_LIST row 212).
+12. Runbook facts to add once confirmed: crush DB timestamps are seconds; the transcript-recovery recipe (e.3).
+13. Candidate row after this task's budget frees: sweep Gatus endpoints over textfile collectors for presence-only pats without a `_metrics_fresh` partner (e.4).
+14. Ratchet: 3588 open queue rows against the 3555 cap (WARN only); this continuation is net 0 so far.
+15. CHANGELOG hygiene: the prune pass moves the four ticked rows; the bridge fix has its entry.
+16. The pre-deploy battery's tree-mutation check versus a committing daemon (e.6): for the deploy sessions, not this batch.
+
+## g) QUESTIONS FOR THE OWNER
+
+1. **Deploy path for the bridge fix.** It is in tree since 15:08 and still not live: the 16:06 forced deploy died after 85 minutes on the tree-mutation check, the 18:21 attempt on the pressure gate. Should it ride the guard round-3 wave, or do you want a dedicated `DEPLOY_FORCE_PRESSURE=2` deploy from a frozen worktree sooner? I will not force a deploy on my own.
+2. **DISARMED latch semantics.** Today `IO-PAUSE DISARMED` clears only when a later zone-6 trip matches a pausable tree. Should it clear when the storm drains instead, or is "latched until the guard proved it can act again" the intended meaning?
+3. **VM-test cadence.** The sev1 VM test was red for 29 days because VM tests only run in calm windows that nobody watches for, and CI is red. Nightly local run, weekly owner-triggered run, or a cheap always-on subset (bridge, guard, sev1: under 5 minutes) fired by a calm-window gate?
+
+---
+
+**Box state at writing (22:35):** boot `9d597963` (up 5 d 7 h), load 132.4 / 156.7 / 142.6, io PSI some avg10 78.7 %, MemAvailable about 60 GiB, running generation `pf53kp2sy6f…` (unchanged), master `1905eb4d7`. No deploy, no systemctl mutation, no push; this continuation's writes are the one trashed scratch file, `~/.cache/tq-000001a24b5a/c1/` and the worktree named in b.4.
+
+**Evidence on disk (session cache, not committed):** `~/.cache/tq-000001a24b5a/c1/`: `autopsy-96c7c4de.jsonl` and `.txt` (the 11:37 to 12:28 autopsy session, 119 messages), `hits-tools.jsonl` and `hits-tools.txt` (203 tool results of that week mentioning the PID), `gate-before.txt` and `gate-after.txt` (TODO gate around the harvest log, 141 and 141), `dump.sh` and `flatten.sh` (the sqlite-to-text helpers), `item4/` (the forensic subagent's working directory).

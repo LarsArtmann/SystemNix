@@ -1,3 +1,17 @@
+## Live pool addendum (2026-12-07 22:35, SEV1 bridge batch continuation)
+
+One CONTINUATION report on task `000001a24b5a0f5cc4f7bde7d54900000000` (nothing new on master before its own commit):
+`2026-12-07_22-35_sev1-batch-continuation-fix-still-not-live-autopsy-transcript-recovered-from-crush-db-pid-forensics-in-flight-bridge-freshness-gap-located-calm-window-missed-status-self-review.md`:
+the bridge fix is in tree and still not live (generation `system-1041` of 2026-12-06 19:23; today's forced deploy died on the
+tree-mutation check after 85 minutes, the 18:21 attempt on the pressure gate). The 2026-11-02 freeze #39 autopsy transcript is
+recovered from the project crush DB (session `96c7c4de`, 119 messages): it never ran `journalctl -b -1 _PID=302440`, and no tool
+output before the crash captured that PID, so the attribution is indirect; a read-only forensic subagent is bounding the start time
+from the kernel PID counter. The existing Gatus endpoint "SEV1 Escalation Bridge" checks presence of `sev1_bridge_runs_total`, not
+freshness: the phantom-green class, with the house mtime-composite pattern to copy. `dry/dry.sh` trashed; the README Gatus stamp was
+closed by its owner; the 11:12 report got its harvest log (in this commit); the `infra-health.md` runbook landed at 21:35, so the
+link check is green and this commit runs the full hook. Missed: the 19:37 calm window for the VM suite.
+Same three owner questions (deploy path, DISARMED latch, VM cadence).
+
 ## Live pool addendum (2026-12-07 17:07, SEV1 bridge batch close-out)
 
 One CLOSE-OUT report on task `000001a24b5a0f5cc4f7bde7d54900000000` (five stability rows): 4 of 5 landed.

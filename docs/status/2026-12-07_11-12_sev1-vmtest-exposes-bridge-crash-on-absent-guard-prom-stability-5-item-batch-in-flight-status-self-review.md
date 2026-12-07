@@ -73,6 +73,8 @@
 
 **Harvest state:** this report mints no queue row and ticks none. The queue's intake rule allows at most three new rows per session and only when at least as many are closed; this session has closed zero, and the owner asked me to stop after this report. Every genuinely new follow-up below is marked TO HARVEST and lands with the close-out commit of the item that caused it; everything else points at a row that already exists.
 
+**Harvest log (added 2026-12-07 by the close-out session; the text below is the 11:12 snapshot and stays as written):** HARVESTED by commit `00e918d30`: f.2 (CHANGELOG line), f.3 (`prom_value` contract and the scenario 12 pointer in `docs/agents/stability.md`), f.4 (verify clause on the guard round-3 row), f.14 (module header lists); by `efcbb2e8b`: f.5; by `756a99e79`: f.6; by `842fe8523`: f.8; by `3e51ed3c8`: f.10 (the `[decision]` row "How long does an IO-PAUSE DISARMED alert stay latched after a storm?" in `docs/todo/stability.md`, which also keeps f.15 visible) and f.11 (the queue row "Alert when the SEV1 bridge itself stops running"). f.1 landed with `00e918d30`. f.7 is BLOCKED, its evidence gap is recorded on the four rows (`a8f5af969`). f.12 and f.13 are settled without a row (section a of the close-out report). f.9, f.16, f.17 and f.18 point at existing rows or housekeeping and mint nothing. Close-out report: `docs/status/2026-12-07_17-07_sev1-bridge-batch-landed-four-of-five-pid-blocked-hook-bypass-measured-twin-executor-status-self-review.md`.
+
 **The batch (existing rows, all five still open):**
 
 1. Item 1: scrub the seven em-dash lines, add the scenario-4 regression pin, VM run 2 in wt1, tick both surfaces, one footer commit. (existing row)
