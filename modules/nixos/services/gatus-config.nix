@@ -681,14 +681,6 @@ _: {
                   alerts = discordAlert "Paperless Gotenberg down — Office-to-PDF conversions will fail until it recovers";
                 })
                 {
-                  name = "Redis";
-                  group = "Infrastructure";
-                  url = "tcp://127.0.0.1:${toString ports.redis}";
-                  interval = "60s";
-                  conditions = [ "[CONNECTED] == true" ];
-                  alerts = discordAlert "Redis down — Immich ML pipeline and caching broken";
-                }
-                {
                   name = "NATS JetStream";
                   group = "Infrastructure";
                   url = "tcp://127.0.0.1:${toString ports.nats}";

@@ -1308,6 +1308,9 @@ in
       # Gate on gatus' Discord webhook: boot-window alert storms, SEV1
       # parent-incident mute, flap collapse, re-arm guard (T-007).
       gatus-alert-relay.enable = true;
+      # HTTP health for PostgreSQL + Redis (neither speaks HTTP): the Gatus
+      # "PostgreSQL"/"Redis" checks and the PapDashboard dots read it.
+      infra-health.enable = true;
       website-deploy-monitor.enable = true;
       multi-wm.enable = true;
       # Review-only systemd tooling (LAN bypass, no auth) — disabled by

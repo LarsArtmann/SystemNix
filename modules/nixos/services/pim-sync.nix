@@ -15,16 +15,20 @@
 # pattern), onFailure Discord routing, and the integration-registry +
 # catalog entries (dashboard vHost pimsync.<domain> + dashboard tile).
 #
-# DEPLOYMENT STATE (2026-11-27): ENABLED in tree, DRY-RUN only
-# (enable = true, live = false in configuration.nix). The Google-side
-# sops keys are still PLACEHOLDER, so the unit carries an ExecCondition
-# gate (secretGate below): while any material is a placeholder the unit
-# is SKIPPED (systemd "condition failed" — inactive, no failure state,
-# no OnFailure), which is what makes the unconditional enable safe.
-# Upstream has NO idle no-op: discoverAccounts ERRORS on an empty
-# tokensDir (cmd/pim-sync/sync.go:359), so a gate-less enable would fail
-# every 5min, ride OnFailure into an alert storm, and trip the
-# failed-unit exit-4 deploy trap (dmarc-monitor class).
+# DEPLOYMENT STATE (2026-12-07): ENABLED, DRY-RUN (enable = true, live =
+# false in configuration.nix), all sops material REAL. The unit carries an
+# ExecCondition gate (secretGate below): while any material is a
+# placeholder the unit is SKIPPED (systemd "condition failed" — inactive,
+# no failure state, no OnFailure). Upstream has NO idle no-op:
+# discoverAccounts ERRORS on an empty tokensDir (cmd/pim-sync/sync.go:359),
+# so a gate-less enable would fail every 5min, ride OnFailure into an alert
+# storm, and trip the failed-unit exit-4 deploy trap (dmarc-monitor class).
+#
+# DAV host (2026-12-07): the DAV base URL is pinned HERE to
+# https://mail.artmann.tech. The upstream default was pbx.artmann.tech until
+# pim-sync 429367a; that vhost is the telephony app and answers every
+# PROPFIND with 403 "invalid or missing CSRF token" (921 failed runs,
+# 2026-12-03..06). An upstream default is a fleet fact: pin it per host.
 #
 # sops wiring landed 2026-11-10 as the flip scaffold (audible-sync
 # precedent): platforms/nixos/secrets/pim-sync.yaml + the guarded
@@ -49,6 +53,7 @@
     let
       inherit (import ../../../lib/default.nix lib) ioTier onFailure ports;
       cfg = config.services.pim-sync;
+      metricsCollectorDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
 
       # Fail fast with an actionable message while the sops scaffold still
       # holds PLACEHOLDER values (the module ships disabled for exactly
@@ -80,9 +85,9 @@
             echo "pim-sync: sops material still PLACEHOLDER: $1" >&2
             echo "pim-sync: Go-live checklist (docs/services/pim-sync.md):" >&2
             echo "pim-sync:   1. Owner: GCP project -> People API + OAuth Desktop client, publishing status IN PRODUCTION (~/projects/pim-sync docs/oauth-setup.md)" >&2
-            echo "pim-sync:   2. Owner: paste the client secret JSON into platforms/nixos/secrets/pim-sync.yaml key pim_sync_oauth_client_secret (sops editor, never a command line)" >&2
-            echo "pim-sync:   3. Owner: dedicated Stalwart DAV account for bot:pim-sync on pbx.artmann.tech -> pim_sync_stalwart_dav_user / pim_sync_stalwart_dav_pass" >&2
-            echo "pim-sync:   4. Owner: consents (pim-sync auth --account personal|work [--calendar]) -> paste token JSONs into pim_sync_token_*" >&2
+            echo "pim-sync:   2. Owner: the OAuth client JSON reaches sops ONLY via scripts/pim-sync-consent.sh --client-json (it encrypts into pim_sync_oauth_client_secret; never a command line)" >&2
+            echo "pim-sync:   3. Owner: dedicated Stalwart DAV account for bot:pim-sync on mail.artmann.tech -> pim_sync_stalwart_dav_user / pim_sync_stalwart_dav_pass" >&2
+            echo "pim-sync:   4. Owner: consents via scripts/pim-sync-consent.sh (wraps pim-sync auth --account personal|work [--calendar]); it writes the token seeds AND re-seeds the runtime copies" >&2
             echo "pim-sync:   5. Redeploy (nix run .#deploy); dry-run timer first, then live=true + maxChanges cap." >&2
             echo "pim-sync:   6. Dashboard token: openssl rand -hex 32 into sops key pim_sync_ui_token (editor, never a command line); redeploy — the restart re-reads it (ruling 2026-11-19)." >&2
             exit 1
@@ -131,6 +136,34 @@
             echo "pim-sync: Owner: openssl rand -hex 32 into sops key pim_sync_ui_token (editor, never a command line), then redeploy — the restart re-reads it (ruling 2026-11-19)." >&2
             exit 1
           fi
+        '';
+      };
+
+      # Metrics publisher (2026-12-07): the sync writes PIMSYNC_METRICS as
+# 0600 for the dashboard (the ui unit reads it as pim-sync), but the
+# node-exporter textfile collector runs as nobody. This copies the file
+# into the collector dir as 0644 on every run (ExecStopPost, so a failed
+# run still publishes what the legs reported). mktemp + mv in the same
+# dir: atomic, and the sticky 1777 dir lets only the owner rename a file.
+      metricsPublisher = pkgs.writeShellApplication {
+        name = "pim-sync-metrics-publish";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = ''
+          src=${cfg.metricsFile}
+          dstDir=${metricsCollectorDir}
+          [ -s "$src" ] || {
+            echo "pim-sync: no metrics to publish ($src empty or absent — the run died before any leg reported)" >&2
+            exit 0
+          }
+          [ -d "$dstDir" ] || {
+            echo "pim-sync: collector dir missing: $dstDir — metrics stay in $src" >&2
+            exit 0
+          }
+          tmp="$(mktemp "$dstDir/pim-sync.prom.XXXXXX")"
+          chmod 644 "$tmp"
+          cat "$src" > "$tmp"
+          mv -f "$tmp" "$dstDir/pim-sync.prom"
+          echo "pim-sync: published metrics to $dstDir/pim-sync.prom"
         '';
       };
 
@@ -267,6 +300,10 @@
               # every 5 minutes. Live keeps exit 3 a FAILURE (a cap abort
               # there means writes were refused).
               SuccessExitStatus = lib.mkIf (!cfg.live) [ 3 ];
+              # Metrics: the collector dir is writable ONLY when the sync
+              # writes metrics (upstream option, "" = disabled).
+              ExecStopPost = lib.mkIf (cfg.metricsFile != "") [ (lib.getExe metricsPublisher) ];
+              ReadWritePaths = lib.mkIf (cfg.metricsFile != "") [ metricsCollectorDir ];
             };
           };
 
@@ -301,8 +338,10 @@
           # one page an anonymous request gets (every other path answers 303
           # to browsers and 401 to API callers).
           # Health signals for the SYNC timer: unit state via system-health
-          # (monitored) now; metricsFile + a Gatus freshness check on
-          # pimsync_leg_last_success_unix land at the live flip (dry-run
+          # (monitored) now; metricsFile + this publisher feed the dashboard's
+          # leg panels and Prometheus (pim-sync.prom in the textfile dir,
+          # 2026-12-07). A Gatus freshness check on
+          # pimsync_leg_last_success_unix lands at the live flip (dry-run
           # never settles last_success — 0 = never — so a freshness check
           # would red permanently under the dry-run posture).
           services.integration = lib.optionalAttrs (options ? services.integration) {
