@@ -14,7 +14,6 @@ type Config struct {
 	Postgres       []string
 	Redis          []string
 	ProbeTimeout   time.Duration
-	Now            func() time.Time
 }
 
 func targets(kind string, addresses []string) []probe.Target {

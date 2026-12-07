@@ -100,7 +100,8 @@ media_atlas_query_param() {
 # media_atlas_url_unescape <value>: decodes `+` and %XX (form encoding) in
 # pure bash, so an issuer's rejection text reaches the operator readable.
 media_atlas_url_unescape() {
-  local s="${1//+/ }" out="" i=0 n=${#s} c h
+  local s="${1//+/ }"
+  local out="" i=0 n=${#s} c h
   while [ "$i" -lt "$n" ]; do
     c="${s:$i:1}"
     if [ "$c" = "%" ] && [ "$((i + 2))" -lt "$n" ]; then

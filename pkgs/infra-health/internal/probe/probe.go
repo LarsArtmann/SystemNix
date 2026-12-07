@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -103,15 +104,14 @@ type Outcome struct {
 
 func RunAll(ctx context.Context, targets []Target) []Outcome {
 	outcomes := make([]Outcome, len(targets))
-	var done = make([]struct{}, len(targets))
+	var pending sync.WaitGroup
+	pending.Add(len(targets))
 	for i, target := range targets {
 		go func(index int, t Target) {
+			defer pending.Done()
 			outcomes[index] = Outcome{Target: t, Err: t.Run(ctx)}
-			done <- struct{}{}
 		}(i, target)
 	}
-	for range targets {
-		<-done
-	}
+	pending.Wait()
 	return outcomes
 }
