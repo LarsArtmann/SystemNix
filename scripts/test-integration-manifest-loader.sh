@@ -66,11 +66,20 @@ grep -q "rc=1" <<<"$out" &&
 
 # --- leg 4: real generation manifest ------------------------------------------
 if [ -n "$REAL_MANIFEST" ] && [ -r "$REAL_MANIFEST" ]; then
-  out="$(fresh_shell "$REAL_MANIFEST" 'echo "p=$PORT_POCKET_ID budget=$VHOST_PROBE_TIMEOUT m=$PORT_M365_METRICS"')"
+  out="$(fresh_shell "$REAL_MANIFEST" 'echo "p=$PORT_POCKET_ID budget=$VHOST_PROBE_TIMEOUT m=$PORT_M365_METRICS i=$PORT_INFRA_HEALTH"')"
   grep -q "p=1411" <<<"$out" &&
     ok "leg4 real manifest resolves pocket-id=1411" || bad "leg4 pocket-id wrong: $out"
   grep -q "m=9421" <<<"$out" &&
     ok "leg4 real manifest resolves monitor365-metrics=9421" || bad "leg4 monitor365-metrics wrong: $out"
+  # The infra-health bridge port resolves by NAME (the §27 smoke target).
+  # Expected value comes from the same manifest, never a literal here.
+  _want_bridge="$(jq -r '.ports["infra-health"] // empty' <"$REAL_MANIFEST" 2>/dev/null || true)"
+  if [ -n "$_want_bridge" ]; then
+    grep -qE "i=${_want_bridge}([^0-9]|$)" <<<"$out" &&
+      ok "leg4 real manifest resolves infra-health=${_want_bridge}" || bad "leg4 infra-health port wrong (expected ${_want_bridge}): $out"
+  else
+    bad "leg4 real manifest carries no ports.infra-health entry: $REAL_MANIFEST"
+  fi
   # Budget contract: the loader never goes BELOW the caller's floor and takes the
   # manifest's largest check timeout when that is bigger. Derive the expectation
   # from the same manifest instead of allowlisting numbers — the `(20|30)`

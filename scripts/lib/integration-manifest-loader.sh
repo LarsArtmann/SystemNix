@@ -58,6 +58,7 @@ PORT_LLM_EMBED=""
 PORT_LLM_RERANK=""
 PORT_LLAMA_CHAT=""
 PORT_DNSBLOCK_STATS=""
+PORT_INFRA_HEALTH=""
 if [ "$MANIFEST_OK" = true ]; then
   PORT_POCKET_ID="$(m_port pocket-id)" || true
   PORT_DISCORDSYNC="$(m_port discordsync-api)" || true
@@ -73,6 +74,7 @@ if [ "$MANIFEST_OK" = true ]; then
   PORT_LLM_RERANK="$(m_port llama-reranker)" || true
   PORT_LLAMA_CHAT="$(m_port llama-chat)" || true
   PORT_DNSBLOCK_STATS="$(m_port dns-blocker-stats)" || true
+  PORT_INFRA_HEALTH="$(m_port infra-health)" || true
 
   # vHost probe budget from the same truth Gatus uses (plan T6): the max
   # client.timeout across all checks, never BELOW the caller's floor.
