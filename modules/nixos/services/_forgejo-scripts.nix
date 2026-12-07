@@ -1468,10 +1468,10 @@ in
         while read -r fsha ref; do
           branch="''${ref#refs/heads/}"
           # dead-guard-ok: awk exits 0 with NO output when the ref is absent
-          # on GitHub — the branch-exists-only-on-forgejo case the guard
-          # handles. A FAILED awk must abort the script instead: `|| true`
-          # would leave $gsha empty for every branch and the whole report
-          # would read "in sync" (false green).
+          # on GitHub — the forgejo-only branch the guard below skips. A
+          # FAILED awk must abort the script instead: `|| true` would leave
+          # $gsha empty for every branch and the whole report would read
+          # "in sync" (false green).
           gsha=$(awk -v r="$ref" '$2 == r { print $1; exit }' <<< "$gh_refs") # dead-guard-ok
           [[ -n "$gsha" ]] || continue
           [[ "$gsha" == "$fsha" ]] && continue

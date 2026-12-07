@@ -42,8 +42,8 @@ func TestRunPassesItsOwnCases(t *testing.T) {
 	if lines := strings.Count(text, "\n"); lines != len(Cases)+1 {
 		t.Fatalf("%d lines for %d cases:\n%s", lines, len(Cases), text)
 	}
-	if strings.Contains(text, "FAIL") || !strings.Contains(text, " 0 failed\n") {
-		t.Fatalf("a passing harness prints no FAIL:\n%s", text)
+	if strings.HasPrefix(text, "FAIL ") || strings.Contains(text, "\nFAIL ") || !strings.HasSuffix(text, " 0 failed\n") {
+		t.Fatalf("a passing harness prints no failing case:\n%s", text)
 	}
 }
 

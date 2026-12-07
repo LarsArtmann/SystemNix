@@ -1194,9 +1194,18 @@ _: {
                 if [ -n "$new_paused" ]; then
                   old_epoch=0
                   old_lines=""
+                  # Both captures degrade (`|| x=""`), never abort: the
+                  # `2>/dev/null` already says the file may be gone again
+                  # before awk opens it (the -f test is not a lock), and
+                  # under errexit a bare `x=$(awk …)` on that race exits the
+                  # guard AFTER this trip's SIGSTOPs and BEFORE the file
+                  # that lists them is written — the resume path SIGCONTs
+                  # exactly the pgids it reads back from this file, so the
+                  # frozen groups would never be released (dead-guard lint
+                  # finding, 2026-12-07).
                   if [ -f "$PAUSE_FILE" ]; then
-                    old_epoch=$(awk 'NR == 1 {print $1}' "$PAUSE_FILE" 2>/dev/null)
-                    old_lines=$(awk 'NR > 1 {print}' "$PAUSE_FILE" 2>/dev/null)
+                    old_epoch=$(awk 'NR == 1 {print $1}' "$PAUSE_FILE" 2>/dev/null) || old_epoch=""
+                    old_lines=$(awk 'NR > 1 {print}' "$PAUSE_FILE" 2>/dev/null) || old_lines=""
                   fi
                   [ "''${old_epoch:-0}" -gt 0 ] 2>/dev/null || old_epoch="$now"
                   {
