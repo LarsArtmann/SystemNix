@@ -2568,7 +2568,8 @@
                                 )
                         )
                     )
-                );
+                )
+);
           in
           builtins.deepSeq contractGuards (
             pkgs.runCommand "pim-sync-secret-gate-selftest" { nativeBuildInputs = [ pkgs.coreutils ]; } ''
