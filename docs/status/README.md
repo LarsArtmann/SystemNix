@@ -1,3 +1,19 @@
+## Live pool addendum (2026-12-07 15:14, AI-module review, continuation)
+
+One report on continuing the AI-module review. `2026-12-07_15-14_ai-review-follow-up-dead-guard-per-site-fixes-journal-glob-cap-check-gated-gatus-backslash-coedit-self-lit-eval-fuse-guard-sim-broken-status-self-review.md`:
+the two lint findings the review had un-masked are green (`dead-guard-lint`, `journal-glob-lint`, both built rc=0). The six
+dead-guard sites were decided per site from the code after a baseline: one was real (the memory guard could exit under
+errexit between its SIGSTOPs and the file the resume path reads; now `|| x=""`), five carry `# dead-guard-ok` with the
+reason on the line (errexit is ignored inside a function called on the left of `||` or as an `if` condition). The Gatus
+cap alert's `journalctl` glob is gone (38 s for three lines against 1.4 s for the exact unit name) and the cap check now
+exists only where its trim timer does. Built: the three ai-stack wrappers, the mint script and the five touched scripts;
+guard-sim 14/14 scenarios + 4/4 unit legs against the rebuilt guard; evo-x2 failing assertions `[]`. Two defects of my
+own are in the report: a five-minute fleet-wide eval break from a stray `]` that the daemon committed (`865a4f0c8`), and
+`nix run .#guard-sim -- host` cannot build a not-yet-built guard (rc=2), so the documented pre-deploy gate does not run
+after an edit to the guard. A parallel session corrected my first alert text (a backslash in a Gatus alert fails
+`gatus-alert-text-audit`). NOT deployed; negative-test harness, `nix flake check` and the ai-meter VM test not re-run in
+this continuation. Harvest: nothing minted by instruction (report-then-wait); the rows to add first are in its section f.
+
 ## Live pool addendum (2026-12-07 14:22, superb plan execution: one gate binary)
 
 One report on the first execution pass of the Nix-native / domain-layout plan: two of its three
