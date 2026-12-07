@@ -1,3 +1,35 @@
+## Live pool addendum (2026-12-07 11:22, rpi3 dnsblockd telemetry cut)
+
+One report on executing the rpi3-dns dnsblockd boot/perf plan:
+`2026-12-07_11-22_rpi3-dnsblockd-telemetry-cut-mapping-file-verdict-status-self-review.md`:
+four costs removed and DEPLOYED to the Pi (generation `1i6jvf40…`, `dig` verified after the restart:
+blocked name → the block IP, unblocked → real answers, local zone OK): the OTLP export to a collector that
+does not exist, the 60 s freshness observer whose textfile has no reader here, a boot-time `nix-gc`
+catch-up, and a 104 MB `unbound.conf` (artifact 182 MB → 83 MB). The plan's own headline optimization was
+REFUTED by its proof step: the 86 MB `mapping.json` is load-bearing (a probe over all 2 160 110 production
+domains found 3 596 where the runtime tree names a different source, plus 8 phantom labels), so it stays
+and the cheaper-format task is queued upstream with that probe as its spec. Also refuted: the session's own
+first CPU read-back (4 230 → 245 ms) was BURST PHASE — twelve 10 s windows after the deploy show a ~25 ms
+baseline plus silent 4 s bursts, corrected in the runbook and the plan rather than deleted. GC's 70 s win
+needs the next boot and is unmeasured; the Pi is deliberately not rebooted from a session. Two PRE-EXISTING
+tree-gate breakages from live sessions block `nix flake check` for everyone (a darwin asset with a space in
+its name; a gitignored `netbird-rpi3.yaml` reference) — reported, not fixed, and NOT yet filed as rows.
+Harvest: no queue row minted, one existing wedge row re-scoped with the Pi evidence, one new upstream row.
+Three owner questions in its section g.
+
+## Live pool addendum (2026-12-07 11:12, stability 5-item batch)
+
+One IN-FLIGHT report on task `000001a24b5a0f5cc4f7bde7d54900000000`: the first VM run of the sev1
+bridge test found a live crash.
+`2026-12-07_11-12_sev1-vmtest-exposes-bridge-crash-on-absent-guard-prom-stability-5-item-batch-in-flight-status-self-review.md`:
+since the IO-PAUSE DISARMED condition shipped (`85de08098`, 2026-11-07) the sev1 bridge exits 2 whenever
+the guard's prom file is absent (awk's exit status under `set -e`), so `MEMORY GUARD DEAD` cannot fire
+for that case. Root cause reproduced on the host; the fix (`prom_value` returns empty for a missing
+file) is written and host-verified in a detached worktree, NOT VM-verified, NOT landed. 0 of 5 batch
+items committed; the report carries a resume block and three owner questions (deploy path, DISARMED
+latch semantics, VM-test cadence). Harvest: nothing minted, nothing ticked; TO-HARVEST follow-ups are
+named in its section f.
+
 ## Live pool addendum (2026-12-07 11:13, media-atlas Pocket ID)
 
 One report on the media-atlas ⇄ Pocket ID wiring: proven in tree, not live.
