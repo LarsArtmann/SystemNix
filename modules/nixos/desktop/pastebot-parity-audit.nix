@@ -115,7 +115,7 @@
           in
           if builtins.pathExists file then builtins.fromJSON (builtins.readFile file) else null;
 
-      show = value: if value == null then "(none)" else toString value;
+      showOrNone = value: if value == null then "(none)" else toString value;
 
       # ---- assertions -------------------------------------------------------
       userAssertions =
@@ -209,8 +209,8 @@
                 {
                   assertion = literal == null || manifest == null || literal == manifestTrigger;
                   message = ''
-                    pastebot-parity-audit: the pinned trigger '${show literal}' for
-                    '${spec.plugin}' disagrees with its manifest '${show manifestTrigger}' for
+                    pastebot-parity-audit: the pinned trigger '${showOrNone literal}' for
+                    '${spec.plugin}' disagrees with its manifest '${showOrNone manifestTrigger}' for
                     user '${user}'. The manifest is readable now — drop the literal, or
                     correct it to the plugin's real trigger.'';
                 }
@@ -225,7 +225,7 @@
                   assertion = manifest == null || manifestId == spec.plugin;
                   message = ''
                     pastebot-parity-audit: '${spec.plugin}'s plugin.json declares id
-                    '${show manifestId}' but it is registered under the key
+                    '${showOrNone manifestId}' but it is registered under the key
                     '${spec.plugin}' for user '${user}'. DMS keys the enabled flag it writes
                     by manifest id, so a mismatch leaves the plugin silently switched off
                     while the bind still fires.

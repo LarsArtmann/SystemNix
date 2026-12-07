@@ -201,3 +201,86 @@ already have rows. Until then this report adds to the unharvested-§f WARN count
    through: `--psi-file "''${LLAMA_CHAT_PSI_FILE:-/proc/pressure/io}"`. Nothing sets that variable
    outside the harness. Alternative: no seam and no end-to-end proof of the two branches that wait. I
    would take the seam; it is production code shaped for a test, so it is your call.
+
+## Addendum 2026-12-07 11:19 CET: the four facts that moved after the snapshot (HEAD `1cd003a1c` at addendum time)
+
+The session was cut right after the report was written, so the gaps named in the scope line are closed here,
+by appendix and not by rewriting the snapshot. Commands run in this pass: `date`, `readlink`, `git rev-parse`,
+`git log`, `git status`, `git diff --stat`, `nix-instantiate --parse`, `grep`/`sed`/`tail` of the deploy log,
+`cat /proc/pressure/io`, `ss -ltnp`, `journalctl -u 'llama-chat*' --since '2026-12-07 09:00'`, and ONE
+`GET /health` through `127.0.0.1:8850` (bash `/dev/tcp`, 11:19:28). Nothing else was read, built or edited.
+
+1. **§b.4 and §f.1 answered: the 11:02 deploy was REFUSED, nothing switched.** `deploy exited code=1 at
+   2026-12-07 11:13:32 after 650s` with 5 pre-deploy failures, two causes. (a) Steps 19 (sops gate) and 22
+   (papdashboard federation) print `syntax error, unexpected ':', expecting ';' at
+   modules/nixos/desktop/pastebot-parity-audit.nix:158:36`: another session's uncommitted edit in the shared
+   tree (` M` at 11:14). Steps 1 (`nix flake check --no-build`) and 2 (`evo-x2` evaluation) print the ✗ and
+   no error text. (b) Step 11: toplevel `--dry-run` exit 102, nix `store path … contents have changed`, tree
+   `c3a016a` → `c3a016a*` because a parallel session's edit landed during the dry-run. That is the documented
+   class; its answer is `scripts/deploy-when-quiescent.sh --fire`, not a retry. The attempt's ENTRY gates had
+   printed OK (io PSI some avg10 4.66 %, last guard trip 9121 s earlier). `pastebot-parity-audit.nix` parses
+   again (`nix-instantiate --parse` rc 0 at about 11:16, mtime 11:14:10, still ` M` at 11:19); no eval was
+   run in this pass, so "parses" is all that is claimed.
+2. **The outage is CONFIRMED open by a direct probe, no longer inferred.** Live generation unchanged:
+   `/run/current-system` = `pf53kp2sy6f…` = `system-1041-link`. At 11:19:28 `GET /health` on
+   `127.0.0.1:8850` returned, as its FIRST line, `OK: llama-chat-request — admitted after 1 check(s), 0s
+   (IO PSI some avg10=21.04% < 30%)`, then `HTTP/1.1 200 OK`, `Server: llama.cpp`, `{"status":"ok"}`. The
+   gate's verdict line sits before the status line, so the response is not HTTP and a client rejects it (the
+   `llama.home.lan` 502). The gate passed in 0 s at PSI 21 %, so this half does not need a storm. The stderr
+   fix `5ec1158e1` and the 180 s gate `b09876c20` are both still undeployed. Probed once, on `/health`.
+3. **The box is calm right now.** io PSI some avg10/avg60/avg300 = 2.64 / 6.86 / 14.27 at 11:17 (21.04 /
+   16.36 / 14.69 at 11:19). No `psi-wait-gate` process is running (`pgrep -af psi-wait-gate` matched the
+   probing shell twice and nothing else). The router listens on `127.0.0.1:8851` (pid 154627, started
+   10:50:56, "router mode"), the systemd socket on `127.0.0.1:8850`. `journalctl -u 'llama-chat*' --since
+   '2026-12-07 09:00'` returned 28 lines, the first at 10:50:56: one bridge instance at 10:50:57
+   (`llama-chat@403-3671544-…`, deactivated successfully after 588 ms, 1003 B out), then `llama-chat-idle`
+   every 5 minutes to 11:15:33. Why that read starts at 10:50:56 was not investigated.
+4. **The worktree is exactly as §b.1 and §b.2 describe** (`~/.cache/llama-fix/wt` at `2261511b9`):
+   `llama-chat.nix` 883 lines, `git diff --stat` = 60 deletions, `grep -c bridgeHelpers` = 0;
+   `_llama-chat-bridge.nix` untracked, 378 lines. This report was swept by the auto-commit daemon at 11:16
+   into `79ede8d09`; that is not a commit by this session.
+
+Effect on §f: item 1 is done (verdict above). Item 2 is half answered: under calm PSI the response is
+corrupted before any wait, and the storm half (parking) was last measured on the evening of 2026-12-06.
+Item 28 has a new instance: a tree that moves under the dry-run refused a switch, and a foreign parse error
+refused two more checks of the same battery.
+
+## §h. The twelve self-review questions, one line each
+
+The owner asked the first three; the rest are the standing list, answered for this session only.
+
+1. **What did you forget?** To verify the insert (§d.2); to leave a claim on the shared surface before
+   designing (§d.3); that "fix" on a deploy log means "make the live box right", so the first deliverable was
+   a switch carrying the one-line stderr fix, not a design; and to re-probe the endpoint before writing
+   "outage still open" into a headline (done in addendum 2).
+2. **What is stupid that we do anyway?** A gate that runs before the first request byte; socket-activated
+   templates with `StandardInput/Output=socket` and no `StandardError` (the deployed `llama-chat@.service`,
+   and `llama-vlm@`/`fastflowlm@` as I read them before `b09876c20`, whose diff I did not read); an
+   activation that reports exit 4 because a 30-minute timer fired inside its window; a shared tree in which
+   one session's uncommitted parse error refuses the other sessions' deploys (addendum 1).
+3. **What could you have done better?** The order. Probe, read `docs/todo`, get the stderr fix switched,
+   then design the gate. I designed first and the box stayed broken.
+4. **What could you still improve?** §f items 4 to 24.
+5. **Did you lie?** Not deliberately. Two readings were wrong while I held them and are corrected in §d.5.
+   Claims that rest on reading rather than a run say so where they stand (§a.6 caveat, §f.11, §f.37).
+6. **How can we be less stupid?** §e, plus one mechanical guard, proposed and not prototyped: an eval-time
+   assertion that every socket-activated template sets `StandardError`.
+7. **Ghost systems?** None created in the shared tree. Would-be ghost: `_llama-chat-bridge.nix` exists in
+   the worktree with nothing importing it (an unfinished edit). Seen in passing: the post-deploy smoke
+   reports a parked or corrupting bridge as "unreachable on the manifest port" (§f.22).
+8. **Scope creep?** Yes: the Gmail client source and the sops rename reads for rows `docs/todo` already
+   tracked (§d.4), and a 41-item §f that reaches into chronic rows because "up to 50" was asked.
+9. **Did we remove something useful?** Nothing in the shared tree. In the worktree the old 60-line bridge
+   block is gone and its replacement is missing: an incomplete edit, to be restored from `HEAD` before the
+   rebase, not a removal.
+10. **Split brains?** Two in play, neither landed twice: the bridge wait policy exists as ADR-010 (900 s,
+    refuse), as the inline 07:01–10:07 commits (180 s, proceed) and as my worktree draft (900 s, refuse),
+    and only one can win (§g.2); the classifier's verdict table restates router semantics that live in
+    upstream source at `b1b770d` and drifts on a bump (§f.21).
+11. **Tests?** None written. The accelerator test pins stderr and `MaxConnections`; nothing asserts that
+    `/v1/models` passes under storm while a load request waits, which is the behaviour that failed. First
+    tests to write: §f.7 to §f.9.
+12. **Were inherited claims re-verified?** Three were re-read from source (router semantics, the switch
+    tool's exit-4 block, psi-wait-gate's flags). For the 20:41 report's stderr root cause the deployed unit
+    file was read last night (no `StandardError` line); the corrupted response itself was first observed in
+    addendum 2.
