@@ -1,6 +1,7 @@
 # SUPERB — rpi3-dns: stop paying for work nobody consumes, then trace the boot
 
 **Created:** 2026-12-07 02:51 CET · **Status:** PROPOSED (not executing; an executor must run
+**EXECUTING (instance crush-rpi3-perf, 2026-12-07 10:24 CET, HEAD `75b24d1f7`):** executing (see AGENTS.md plan-execution tombstone)
 `scripts/plan-marker.sh docs/planning/2026-12-07_02-51_SUPERB-rpi3-dnsblockd-boot-performance-and-observability.md start`
 and commit the marker BEFORE the first edit)
 **Session baseline:** `0ce8d9bb2` · **Working tree:** dirty with `M modules/nixos/services/signoz.nix` (foreign
