@@ -1,3 +1,16 @@
+## Live pool addendum (2026-12-07 11:13, media-atlas Pocket ID)
+
+One report on the media-atlas ⇄ Pocket ID wiring: proven in tree, not live.
+`2026-12-07_11-13_media-atlas-pocket-id-oidc-wiring-proven-in-tree-not-live-door-still-500-probe-and-fixture-suite-landed-status.md`:
+the hub's OIDC values, `LoadCredential`, registry row, rotation map and two assertions are in HEAD and
+eval-proven at `64cc8c988` (frozen worktree, rendered unit file read); the door is still dead on the host
+(generation 1041 runs the passkey-only `atlas-36dadcb`, `/auth/oauth/pocket-id/begin` answered 500 at
+02:27, 05:38 from a second device and 11:11 to the production probe, client `media-atlas` not provisioned).
+Landed beside it: `media_atlas_oidc_probe` with an issuer-acceptance leg and a mutation-proof register leg,
+its post-deploy caller, and a fixture battery of 16 legs plus 4 mutation legs (209 passed, 0 failed, 77 s).
+Not done: deploy, live verification, the negative-test group, check builds, all docs. Harvest: nothing
+minted by instruction (report-then-wait); the rows to add are listed in its section f.
+
 ## Live pool addendum (2026-12-07 11-09, AI-module review)
 
 One report on reviewing the three `ai-*` service modules and the two gate defects the review exposed.

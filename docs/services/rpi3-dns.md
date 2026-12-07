@@ -167,14 +167,24 @@ dnsblockd.service"* — the observer left the generation. After the switch:
 | `otlp_endpoint` in the live config | `localhost:4318` (no listener) | **key absent** |
 | `dnsblockd-otel-observer` unit files | 1 service + 1 timer, firing every 60 s | **0**, timer `inactive`, `CPUUsageNSec` unset |
 | `nix-gc.timer` | `Persistent` unset→yes, next elapse from a missed boot window | `OnCalendar=*-*-* 04:30:00`, `Persistent` off |
-| dnsblockd unit CPU, identical 90 s window | **4 230 ms** (4.7 % of a core) | **245 ms** (0.27 %) |
+| dnsblockd unit CPU, 90 s window | 4 230 ms (**a burst window, see below**) | 245 ms (**a quiet window**) |
 | `processed` artifact | 182 MB (mapping + 104 MB `unbound.conf`) | **83 MB**, `mapping.json` only |
 
-Caveat, stated rather than smoothed: the two 90 s windows are the same method but not a controlled experiment — the
-before window ran on a 10 h process, the after one on a process restarted a minute earlier, and the exporter is the
-only functional change inside that unit. A 24 h re-read is the confirmation; the direction is unambiguous either way
-(245 ms in 90 s cannot hide a 4.2 s consumer). The mapping parse itself is UNCHANGED by design: `extras_and_validation`
-still reads 24 875 ms, because the file is load-bearing (§ below).
+**The CPU row is NOT an improvement and must not be quoted as one.** A follow-up probe ten minutes after the deploy
+sampled twelve 10 s windows of the same unit: `23, 490, 3587, 22, 26, 31, 25, 25, 23, 25, 25, 25` ms. The unit has a
+**~25 ms per 10 s baseline (0.25 % of a core) plus silent multi-second bursts** (two windows summed 4.1 s), with no
+journal line correlating to the burst and no retention/checkpoint/cleanup log at all. The 4 230 ms "before" window
+landed on bursts; the 245 ms "after" window did not. The honest reading: **turning the OTLP export off did not change
+this unit's CPU regime**, and the lifetime average agrees (274.4 s over 36 130 s = 0.76 % before; 106.5 s over ~1 010 s
+after, both dominated by the startup parse). What the export removal buys is correctness — a goroutine and a span
+encoder that could never deliver anything — not a measurable CPU figure. The 3 % of a core that DID disappear belongs to
+the separate `dnsblockd-otel-observer` unit, whose `CPUUsageNSec` was ~1.9 s per 60 s fire.
+
+**What is still unexplained, and why it matters:** those silent 4 s bursts are the same magnitude as a third of the
+boot's `listeners_start`. Nothing on this host can attribute them (`/proc/pressure/*` does not exist on the vendor
+kernel, no `perf`, `pprof` off), which is precisely the argument for plan tasks T8 (a boot/steady trace) and T9
+(pprof). The mapping parse itself is UNCHANGED by design: `extras_and_validation` still reads 24 875 ms, because the
+file is load-bearing (§ below).
 
 **Stats-API wedge seen at generation 4, gone at generation 7:** `/health` and `/metrics` on the loopback stats
 API **hung** at generation 4 this morning (0 bytes after 45 s and 25 s) while both answer in under 4 ms on

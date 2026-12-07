@@ -477,12 +477,17 @@ units: dnsblockd-otel-observer.timer, dnsblockd.service"*.
 | `otlp_endpoint` in the live rendered config | `localhost:4318`, nothing listening | **key absent** |
 | `dnsblockd-otel-observer` | service + timer, 60 s cadence, ~1.9 s CPU/fire | **0 unit files**, timer `inactive`, `CPUUsageNSec` unset |
 | `nix-gc.timer` | `Persistent` on, fired 00:48 to catch up | `OnCalendar=*-*-* 04:30:00`, `Persistent` off |
-| dnsblockd unit CPU, identical 90 s window | **4 230 ms** (4.7 % of a core) | **245 ms** (0.27 %) |
+| dnsblockd unit CPU, 90 s window | 4 230 ms (a BURST window) | 245 ms (a QUIET window) |
 | `dns-blocker-processed` | 182 MB | **83 MB** (`mapping.json` alone) |
 
-Not a controlled experiment, and labeled as such in the runbook: the before window ran on a 10 h process, the after
-window on one restarted a minute earlier, and a 24 h re-read is the confirmation. The exporter is the only
-functional change inside that unit, and 245 ms in 90 s cannot hide a 4.2 s consumer.
+**REFUTED by the follow-up probe, and left standing as a warning.** Ten minutes after the deploy the same unit was
+sampled in twelve 10 s windows: `23, 490, 3587, 22, 26, 31, 25, 25, 23, 25, 25, 25` ms. The unit runs a **~25 ms per
+10 s baseline (0.25 % of a core) plus silent multi-second bursts** that no journal line explains, so the 4 230 ms
+"before" landed on bursts and the 245 ms "after" did not. **T1 did not change this unit's CPU regime** — its value is
+correctness (a goroutine and a span encoder that can never deliver), while the 3 % of a core that really disappeared
+belongs to the separate observer unit. Any future before/after on this host needs ≥10 windows on each side, or it is
+measuring burst phase, not change. This planning file is the only place in the corpus that still carries the wrong
+number in a table, on purpose: the table shows what a single window can do to a conclusion.
 
 **Not measured, and why:** T3's payoff is a BOOT measurement (`nix-gc.service` 70.354 s → absent), so it needs the
 next boot. The unit-level contract is proven (`Persistent` off, `OnCalendar` 04:30) and the Pi is deliberately not
