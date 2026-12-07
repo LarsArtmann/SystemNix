@@ -25,9 +25,13 @@ unloads a model after the idle window while four listing probes across 32 s
 left it asleep; reload from sleep 5.9 s. The psi-wait-gate moved out of the
 backend's `ExecStartPre` into the bridge, because the router is not what maps
 23.4 GB — the child is, and only a request can spawn one: a bridge whose
-request could trigger a load waits for io-PSI calm and keeps waiting to its
-1800 s deadline (queue, never refuse); a bridge whose models are all loaded
-dials straight through.
+PRIMARY model is cold waits up to 180 s for io-PSI calm and then PROCEEDS
+(`--on-exhausted proceed`, the waiting gate's own "never refuse" contract; the
+bridge's own 1800 s deadline still bounds the whole connection); a bridge whose
+primary model is already loaded dials straight through. The cold test is keyed
+on the primary model id, not "is ANY preset unloaded": with the `bonsai`
+catalogue entry permanently unloaded, the old whole-catalogue test made EVERY
+connection pay the gate (2026-12-07).
 
 ## Why this shape
 
@@ -292,7 +296,9 @@ pressure evicted experts.
   check(s), 0s (IO PSI some avg10=2.19% < 30%)` ahead of `HTTP/1.1 200 OK`.
   It also explains that report's "the bridges print nothing": the journal
   never saw the verdicts. Fix: `StandardError = "journal"` on the
-  `llama-chat@` template, pinned by `tests/test-llama-chat-accelerator.nix`.
+  `llama-chat@` template, pinned by `tests/test-llama-chat-accelerator.nix`
+  (in tree 2026-12-07, deploy pending; the same line landed on `llama-vlm-<name>@`
+  and `fastflowlm@` where the hazard was latent).
   The first half of the outage is the `MaxConnections = 4` ceiling: four
   bridges parked in that gate (up to 1800 s each, and they keep waiting after
   their client disconnects) got every further client RESET
