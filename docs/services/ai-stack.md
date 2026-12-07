@@ -127,4 +127,6 @@ Notebook scratch belongs in `/data/ai/workspaces` ([ai-models.md](ai-models.md))
 - **Nothing here is a service**: no gatus check, no dashboard tile, no
   probe. A broken wrapper shows up only when someone runs it.
 - **The 2026-12-07 review corrections** (honest `rocmSupport` binding, the `paths.jan` root,
-  `gpu-python` usage guard, port from `ports.llamacpp`) are in tree; deployment is a separate step (report §c.5).
+  `gpu-python` usage guard, port from `ports.llamacpp`) are live since generation 1042
+  (switched 2026-12-07 21:58; `/run/current-system/sw/bin/llamacpp-server` renders
+  `PORT="${LLAMACPP_PORT:-8899}"` from the registry).
