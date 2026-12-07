@@ -115,11 +115,34 @@ Both checks build green: `nix build .#checks.x86_64-linux.llama-chat-accelerator
 
 ## §b. Partially done
 
-1. **flake.lock still carries the `nixpkgs-llama-rag` node.** The input is gone from `flake.nix` and nothing references it, but the lock node was not pruned (`nix flake lock` / `nix flake update` will drop it). Until then a reader sees a lock entry with no matching input.
-2. **The tree-eval re-verification after the input removal did not complete.** `nix eval …toplevel.drvPath` died `rc=102 store path … contents have changed … Make sure files do not change during evaluation` — the documented shared-tree churn class (another session committed 4 times during the eval). An eval **before** the input removal was green (`02dc63n5…`), and the two targeted evals after the module migration were green, but the combination "input removed + lock unpruned" has no single green toplevel eval behind it yet.
-3. **The 24× storm-time CPU burn of `llama-embeddings` is unexplained.** Candidates: GPU contention with llama-vlm's captioner child (`gpu_busy_percent` read 100 at that moment) and the known ROCm/HIP spin class (llama.cpp #19482 family). The 2026-11-25 request-time wedge had the same shape (main thread spinning in `amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu`, GPU 1 %). This is a hypothesis, **not** measured.
-4. **`fastflowlm@` has no test pin** for its new `StandardError` line (it has no render test of its own; `tests/test-fastflowlm-idle.nix` exercises the idle checker against evo-x2's config, and flm is disabled there so the template may not render).
-5. **The durable, fleet-wide guard is not built**: an eval-time audit "`StandardOutput = "socket"` without `StandardError`" belongs in the `nixos-modules` collection's `systemd-shape-audit` (a locked input; not editable from here without a separate upstream change). Today the guarantee is three hand-written lines plus two test cases.
+1. **The tree-eval re-verification is GREEN, but only from a frozen worktree.**
+   Two direct evals of the live tree died `rc=102 store path … contents have changed
+   … Make sure files do not change during evaluation` — the documented shared-tree
+   churn class (another session committed four times during the sessions). The
+   documented workaround settled it: `git worktree add --detach ~/.cache/lc-verify/wt
+   HEAD` (HEAD `340f2dabd`, which contains every edit below) evaluated clean →
+   `/nix/store/jncyy5rjyq2fxzlr8sf0sq47bmb0m64q-nixos-system-evo-x2-27.05.20261201.c555305.drv`.
+   An eval **before** the input removal was also green (`02dc63n5…`), so the whole
+   wave (module migration + input removal + audit edits) is eval-proven.
+2. **flake.lock is clean — the node pruned itself.** `nix flake lock` produced no
+   diff because the lock was already pruned: `env jq -r '.nodes | keys[]' flake.lock`
+   lists no `nixpkgs-llama-rag` node and `nodes.root.inputs` has no entry for it. The
+   daemon commit that took the `flake.nix` edit (`58e212e99`, 10:11) carried the pruned
+   lock with it.
+3. **The 24× storm-time CPU burn of `llama-embeddings` is unexplained.** Candidates:
+   GPU contention with llama-vlm's captioner child (`gpu_busy_percent` read 100 at that
+   moment) and the known ROCm/HIP spin class (llama.cpp #19482 family). The 2026-11-25
+   request-time wedge had the same shape (main thread spinning in
+   `amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu`, GPU 1 %). This is a hypothesis, **not**
+   measured.
+4. **`fastflowlm@` has no test pin** for its new `StandardError` line (it has no render
+   test of its own; `tests/test-fastflowlm-idle.nix` exercises the idle checker against
+   evo-x2's config, and flm is disabled there so the template may not render).
+5. **The durable, fleet-wide guard is not built**: an eval-time audit
+   "`StandardOutput = "socket"` without `StandardError`" belongs in the
+   `nixos-modules` collection's `systemd-shape-audit` (a locked input; not editable
+   from here without a separate upstream change). Today the guarantee is three
+   hand-written lines plus two test cases.
 6. **Docs are not updated** except this report (see §c.5).
 7. **Nothing is deployed**, so the owner's symptom is unchanged in production.
 
@@ -174,8 +197,8 @@ Ordered by impact. `[D]` = needs the deploy window, `[O]` = owner decision.
 8. `[D]` Prove paperless RAG indexing works against the 1.1.0 embeddings server (its consumer path, not `/health`).
 9. `[D]` Confirm `llama-reranker` stayed inert (still `inactive`) after the migration.
 10. `[D]` Soak `bge-reranker-v2-m3` on 1.1.0 before anyone flips `reranker.enable` (documented, not done).
-11. Prune `flake.lock` (`nix flake lock`) and prove one green toplevel eval afterwards.
-12. Re-run `nix flake check --no-build --all-systems` once the tree is quiescent; capture the log to `~/.cache/` first (one eval, N reads).
+11. Re-run `nix flake check --no-build --all-systems` once the tree is quiescent; capture the log to `~/.cache/` first (one eval, N reads).
+12. Make "eval from a frozen worktree" the standing verification step in this repo's session discipline (`git worktree add --detach ~/.cache/<topic>/wt HEAD`, eval there, remove with `--force`): two direct evals of the live tree died `rc=102` today and the worktree settled it in one pass.
 13. Investigate the 24× storm-time CPU burn: per-thread CPU samples of `llama-embeddings` during a storm, joined with `gpu_busy_percent` and the llama-vlm child's activity.
 14. Add an idle-spin leg to `scripts/llama-rag-soak.sh` (already a `[ready]` row) — today's PASS cannot see a ROCr idle spin.
 15. Extract `mkBridgeUnit` (socket + args + `SuccessExitStatus` + `StandardError=journal`) and convert all three call sites.

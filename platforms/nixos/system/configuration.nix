@@ -1353,10 +1353,9 @@ in
           # go in the asset file, not the dashboard. "toOverwrite" (rather than
           # trustedSiteDirectives) keeps the @@ exceptions scoped to the requests
           # they name instead of disabling uBO on those sites.
-          "3rdparty".extensions."cjpalhdlnbpafiamejdnhcphjbkeiagm".toOverwrite.filters =
-            builtins.filter (line: line != "") (
-              lib.splitString "\n" (builtins.readFile ../assets/ublock-custom-filters.txt)
-            );
+          "3rdparty".extensions."cjpalhdlnbpafiamejdnhcphjbkeiagm".toOverwrite.filters = builtins.filter (
+            line: line != ""
+          ) (lib.splitString "\n" (builtins.readFile ../assets/ublock-custom-filters.txt));
         };
         chromiumExtensions =
           let

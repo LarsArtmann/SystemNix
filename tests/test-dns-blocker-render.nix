@@ -790,7 +790,7 @@ let
       ok =
         let
           heliumUnit =
-            rpi3.home-manager.users.${rpi3.users.primaryUser}.systemd.user.services.helium.serviceConfig;
+            rpi3.home-manager.users.${rpi3.users.primaryUser}.systemd.user.services.helium.Service;
           # The integer in front of M, or null for any other unit.
           megabytes =
             limit:
