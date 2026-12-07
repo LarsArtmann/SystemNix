@@ -163,3 +163,34 @@ Flip ladder (plan graph T5 → T9 → T13 — books must exist first):
   projection replay re-forks prefixed views for every marker-form journal stream until the
   crm fold normalizes stream keys — use the surgical-rekey pattern (or fix the fold) before
   any `crm-reset-projections` replay.**
+- **"I won that deal, but `/deals?stage=won` shows none" is the CV sync
+  un-winning hand-won deals, not a lost write (diagnosed 2026-12-07).**
+  crm's `twentyTransitionDeal` (`internal/machineapi/twenty.go:1151` at
+  the deployed `97e646f`, same logic at HEAD) reopens and re-stages ANY
+  closed deal whose `/rest` PATCH carries an open stage, whoever closed it;
+  the contract in crm `docs/ops/CV-SYNC.md` ("a new CV event that maps to
+  an open stage" reopens) has no "closed by a person" case. `verified` from
+  the journal (read-only stream reads): SOLCOM job 1085341, deal
+  `01M76ERVNJJ5DBY7PN4401FFWT` (end client INNIO), won 2026-11-26 08:41:30
+  by the user, reopened 2026-12-02 15:09:08 by `bot:cv-pipeline` and
+  re-staged `qualified` with reason `cv sync: evaluated`, the same CV stage
+  word it had carried since 2026-11-12 (`inferred`: the CV store was not
+  read), re-won by hand 2026-12-06 19:41:49. NTT DATA "Lead Cloud Platform
+  Architect für GCP", deal `01M7XVJZ1JTYHZ3NPWPM04KX9K`, won 2026-12-03
+  13:27, reopened 2026-12-06 13:38 by the bot into `negotiation`, still
+  open there at 2026-12-07 01:50. Two of the three user `deal.won` events
+  in the journal (scan of 1,661,579 deal events) were undone this way, so
+  INNIO sat outside the Won view for four days after a hand win. The page
+  is not empty now: the deployed binary on a reflink copy of the ledger
+  (plus WAL, no-auth, scratch loopback port, `systemd-run --user` with
+  `MemoryMax` + `RuntimeMaxSec`) renders the Won column with count 1, but
+  the board card (`internal/httpapi/deals.templ:128`) names the deal's
+  company (the agency, Solcom Austria GmbH) and contact and never the end
+  client, so the string INNIO appears nowhere on that page (it is the
+  deal's `end_client_id`, rendered on the detail page only). Recipe:
+  `scripts/journal-receipts.py Deal <ulid>`; a `deal.reopened` by
+  `bot:cv-pipeline` after a user `deal.won` is this trap. Open (owner
+  decisions against crm's "CV owns pipeline truth" standing decision,
+  nothing changed in either repo): let the CV sync reopen only a close it
+  made itself (`CloseReason` prefixed `cv sync:`) so a person's won/lost
+  stands, and show the end client on the board card.
