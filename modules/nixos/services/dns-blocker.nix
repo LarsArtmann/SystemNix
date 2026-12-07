@@ -646,12 +646,17 @@ _: {
             scheme; dnsblockd strips an optional `http://` itself).
 
             `null` renders NO `otlp_endpoint` key, which disables span export
-            on that host. Use it where no collector listens: the exporter
-            otherwise retries a connection that can never succeed, which costs
-            a permanently-running goroutine, ~6% of a core on a Pi 3 (measured
-            2026-12-07: the exporter goroutine held 1926 of the process's CPU
-            ticks at 400 s uptime) and every span buffered for a sink that does
-            not exist. On evo-x2 the collector is local, so the default costs
+            on that host. Use it where no collector listens: every export then
+            fails, so the work is pure waste — a goroutine that keeps retrying
+            a connection that can never succeed, plus every span encoded and
+            buffered for a sink that does not exist. Measured on rpi3-dns
+            2026-12-07, whose `ss -ltn` showed zero listeners on 4318: over the
+            first 400 s of uptime the exporter goroutine held 1926 of the
+            process's CPU ticks against the main goroutine's 2115. No
+            steady-state share is claimed — the unit's own CPU is bursty (0.76%
+            of a core averaged over 10 h, 4.7% inside a 90 s window), so what is
+            provable is the boot window and the certainty that nothing can ever
+            be delivered. On evo-x2 the collector is local, so the default costs
             nothing there; a host that WANTS traces from a remote collector
             sets that endpoint explicitly instead of leaving this pointed at a
             loopback nobody listens on.
@@ -669,12 +674,15 @@ _: {
               node_exporter textfile collector.
 
               Turn it OFF where nothing scrapes that directory. The unit is not
-              free: 12.1 s wall / 1.8 s CPU / 8.8 MB read per fire, a ~20% duty
-              cycle plus ~3% of a core (measured on rpi3-dns 2026-12-07), and on
-              a host without the textfile collector it spends all of it writing
-              a file no reader opens. The same host's stats API also wedges (the
-              2026-08-27 / 2026-09-06 class), so every sample there fails closed
-              and the artifact carries only `observer_ok 0`.
+              free: 12.1 s wall / ~1.9 s CPU / 8.8 MB read per fire at a 60 s
+              interval, i.e. a ~20% duty cycle and roughly 3% of a core
+              continuously (rpi3-dns 2026-12-07 — its `CPUUsageNSec` for the
+              one-shot run; the unit is separate, so this cost never appears in
+              dnsblockd's own counters), and on a host without the textfile
+              collector it spends all of it writing a file no reader opens. That
+              host's stats API also wedges intermittently (the 2026-08-27 /
+              2026-09-06 class), so those samples fail closed and the artifact
+              carries only `observer_ok 0`.
             '';
           };
         };

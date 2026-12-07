@@ -147,11 +147,14 @@ minutes carry both full parses. Anything quoting a CPU percentage from a fresh b
 **Three costs removed from the render (2026-12-07, `otelEndpoint = null`, `otelObserver.enable = false`,
 `nix.gc` off the boot path — see the module options):**
 
-- the OTLP exporter retried a loopback collector that does not exist (`ss -ltn` showed **0 listeners on 4318**):
-  its goroutine held **1926 of 400 s** of CPU ticks against the main goroutine's 2115, ~6% of one core forever;
-- `dnsblockd-otel-observer` fired every 60 s (12.1 s wall, 1.8 s CPU, 8.8 MB of SD reads) into
-  `/var/lib/prometheus-node-exporter/textfile_collectors` — and this host's node_exporter runs **without** the
-  textfile collector, so the file had no reader. Re-arm it only in the change that adds the collector;
+- the OTLP exporter retried a loopback collector that does not exist (`ss -ltn` showed **0 listeners on 4318**), so
+  no export could ever succeed: its goroutine held **1926 of the first 400 s** of CPU ticks against the main
+  goroutine's 2115. No steady-state share is claimed — the unit's CPU is bursty (`CPUUsageNSec` 274.4 s over
+  36 130 s = 0.76% averaged, 4 230 ms inside a 90 s window = 4.7%);
+- `dnsblockd-otel-observer` fired every 60 s (12.1 s wall, ~1.9 s CPU, 8.8 MB of SD reads) into
+  `/var/lib/prometheus-node-exporter/textfile_collectors` — a SEPARATE unit, so that ~3% of a core never appeared in
+  dnsblockd's own counters, and this host's node_exporter runs **without** the textfile collector, so the file had no
+  reader. Re-arm it only in the change that adds the collector;
 - a `persistent = true` nix-gc timer whose window was missed fires at boot; it now runs at a fixed 04:30 with
   `persistent = false`.
 

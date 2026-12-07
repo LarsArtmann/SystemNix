@@ -185,7 +185,7 @@ drift red. Regenerate after any registry change:
      checks.registry-matrix-drift; regenerate: nix build .#registry-matrix --print-out-paths -->
 | Service | Subdomain | Port | Layer | Unit | Checks | Backup |
 | ------- | --------- | ---- | ------ | ---- | ------ | ------ |
-| ai-meter | — | 8107 | protected | ai-meter | 4 | — |
+| ai-meter | ai-meter | 8107 | protected | ai-meter | 4 | — |
 | alerts | alerts | — | — | — | — | — |
 | architecture-catalog | catalog | — | protected | architecture-catalog-sync | 3 | — |
 | audiblesync | audiblesync | 8481 | protected | audiblesync | 2 | /mnt/pool/backups/audiblesync |
@@ -221,13 +221,14 @@ drift red. Regenerate after any registry change:
 | indexer-web | index | 8105 | protected | indexer-web | 2 | — |
 | invoices-dashboard | invoices | 8110 | protected | invoices-dashboard | 2 | /mnt/pool/backups/invoices |
 | journal-serve | journal | 8484 | protected | journal-serve | 1 | — |
+| knowledge-graph | knowledge | — | protected | knowledge-graph | 1 | — |
 | lan-nic-watchdog | — | — | none | lan-nic-watchdog | — | — |
 | llama-chat | llama | 8850 | protected | llama-chat | — | — |
 | llama-embeddings | — | — | none | llama-embeddings | — | — |
 | llama-rag | — | — | none | llama-rag | 3 | — |
 | mail-relay | — | — | none | postfix | 3 | — |
 | mail-server | — | — | — | — | — | — |
-| media-atlas | map | 8493 | plain | media-atlas | 4 | /mnt/pool/backups/media-atlas |
+| media-atlas | map | 8493 | plain | media-atlas | 5 | /mnt/pool/backups/media-atlas |
 | miniflux | rss | 8101 | plain | miniflux | 2 | /mnt/pool/backups/miniflux |
 | monitor365 | — | — | none | monitor365 | 2 | — |
 | monitor365-server | monitor | 3001 | none | monitor365-server | 5 | /var/lib/monitor365-server |

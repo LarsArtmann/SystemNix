@@ -207,23 +207,26 @@ in
       # 2026-12-07, boot f461d3b4, generation 4):
       #
       #   otlpEndpoint = null — there is no OTLP collector here (`ss -ltn`
-      #   showed 0 listeners on 4318), so the exporter retried a loopback
-      #   connection that could never succeed: its goroutine held 1926 of the
-      #   process's CPU ticks at 400 s uptime against the main goroutine's
-      #   2115, i.e. ~6% of one core burned forever on a 1 GB box serving 184
-      #   queries in 9.5 min as the BACKUP peer. Exporting to evo-x2 instead
-      #   is the open alternative (plan Q1) — it would put LAN traffic on the
-      #   boot path of a host whose DNS must answer with the LAN down.
+      #   showed 0 listeners on 4318), so every export fails: the goroutine keeps
+      #   retrying a connection that can never succeed and every span is encoded
+      #   for a sink that does not exist. Over the first 400 s of uptime it held
+      #   1926 of the process's CPU ticks against the main goroutine's 2115 (no
+      #   steady-state percentage is claimed: the unit measures 0.76% of a core
+      #   averaged over 10 h and 4.7% inside a 90 s window, i.e. bursty). The
+      #   alternative is exporting to evo-x2 (plan Q1) — that would put LAN
+      #   traffic on the boot path of a host whose DNS must answer with the LAN
+      #   down, and it moves work ONTO a 1 GB box rather than off it.
       #
       #   otelObserver.enable = false — the observer writes
       #   /var/lib/prometheus-node-exporter/textfile_collectors, and this
       #   host's node_exporter runs WITHOUT the textfile collector (see the
       #   prometheus.exporters.node block below: "no textfile directory"), so
-      #   its output had no reader. It cost 12.1 s wall / 1.8 s CPU / 8.8 MB
-      #   of SD reads per fire at a 60 s interval. Re-arm it in the same change
-      #   that adds the collector, never before: with the stats API wedged
-      #   (plan T7) every sample fails closed and the file only ever carries
-      #   `observer_ok 0`, which is a fleet-wide false red.
+      #   its output had no reader. It cost 12.1 s wall / ~1.9 s CPU / 8.8 MB
+      #   of SD reads per fire at a 60 s interval — a separate unit, so ~3% of a
+      #   core that never shows up in dnsblockd's own counters. Re-arm it in the
+      #   same change that adds the collector, never before: while the stats API
+      #   wedges (plan T7, seen intermittently) samples fail closed and the file
+      #   only ever carries `observer_ok 0`, which is a fleet-wide false red.
       otelEndpoint = null;
       otelObserver.enable = false;
 

@@ -235,10 +235,11 @@
             }
             {
               # 2026-12-07 measurements: the OTLP exporter goroutine held 1926
-              # CPU ticks of 400 s uptime against the main goroutine's 2115
-              # (~6% of one core) chasing a loopback collector that does not
-              # exist, and the freshness observer cost 12.1 s wall / 1.8 s CPU /
-              # 8.8 MB of SD reads per minute writing a file whose textfile
+              # CPU ticks of the first 400 s of uptime against the main
+              # goroutine's 2115, chasing a loopback collector that does not
+              # exist (no steady-state share is claimed — the unit's CPU is
+              # bursty), and the freshness observer costs 12.1 s wall / ~1.9 s
+              # CPU / 8.8 MB of SD reads per minute writing a file whose textfile
               # collector is not enabled on this host.
               ok =
                 piBlocker.otelEndpoint == null

@@ -450,3 +450,17 @@ spike. Pushing or rebasing their tree from here would be a foreign-history rewri
 **This supersedes three of this plan's tasks:** T10 (single-pass mmap-ready blob) = their L2a→L4a,
 T19 (per-list timing) = their L2/L3 ladder, T11 (cheaper mapping format) is adjacent to their L7 study (which
 priced the compact set but never the mapping file). T11 stays ours and stays open; T10/T19 are theirs.
+
+### 11.4 Corrections to §1 after 10 h of live measurement (same day, generation 7)
+
+Three numbers in §1 were measured inside a fresh boot and read as steady state. Corrected against the live unit
+at 10 h uptime (`CPUUsageNSec` 274 395 420 000 over 36 130 s; `MemoryCurrent` 393 674 752; `NRestarts=0`):
+
+| Claim in §1 | Correction |
+|---|---|
+| "dnsblockd burns ~24 % of one Pi core" | **0.76 % of a core** averaged over 10 h. The 24 % was the boot window (both full parses and startup). A 90 s window measures 4 230 ms = **4.7 %**, so the unit's CPU is bursty, not steady. Any single-sample CPU percentage from a fresh boot is a startup figure |
+| the exporter goroutine is "~6 % of a core forever" | The tick ratio (1926 vs 2115) is a **first-400-seconds** figure. No steady-state share is claimed: at 10 h the top threads hold 5 500–6 500 ticks each over 36 130 s. The honest justification for `otelEndpoint = null` is that no export can ever succeed, not a CPU number |
+| "`/health` and `/metrics` hang" (§1.5) | True **at generation 4**, false at generation 7: both answer `200` in 16 ms / 28 ms. The wedge is intermittent, so the observer's value is precisely the intermittent case — which is why re-arming it belongs with the textfile collector and the T7 root-cause, not before |
+
+The observer's cost stands as measured and is **not** part of dnsblockd's counters: it is a separate unit, and its
+one-shot `CPUUsageNSec` reads ~1.9 s per fire at a 60 s interval, i.e. roughly 3 % of a core continuously.
