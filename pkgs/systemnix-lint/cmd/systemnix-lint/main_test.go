@@ -201,7 +201,7 @@ func TestStagedScopeFromTheCommandLine(t *testing.T) {
 		t.Fatalf("code %d, out %q", code, out)
 	}
 	code, out, _ = cli(t, root, []rule.Rule{emitting("fail", failing("b.nix"))}, "-staged")
-	want = "already in the tree, not caused by this commit (1):\n  b.nix  [SELFTEST probe] a defect that must block\n"
+	want = "already in the tree, not caused by this commit (1):\n  b.nix:1:1  [SELFTEST probe] a defect that must block\n"
 	if code != finding.ExitClean || !strings.Contains(out, want) {
 		t.Fatalf("code %d, out %q", code, out)
 	}

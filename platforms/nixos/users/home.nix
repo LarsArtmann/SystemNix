@@ -745,7 +745,12 @@ in
       }
       mounted_real() {
         local t
-        t=$(fs_type_at "$1")
+        # dead-guard-ok: awk prints nothing (exit 0) when no mount matches,
+        # and that IS the "not mounted" answer the test below handles. Every
+        # caller runs this function inside an `if` condition, where errexit
+        # is ignored in the whole body, so a failed read degrades the same
+        # way (proven with bash 2026-12-07).
+        t=$(fs_type_at "$1") # dead-guard-ok
         [ -n "$t" ] && [ "$t" != "autofs" ]
       }
       if mounted_real /mnt/buildcache; then

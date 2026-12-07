@@ -1135,9 +1135,14 @@
               # empty cycles.
               AUDIO_PROM_DIR="/var/lib/prometheus-node-exporter/textfile_collectors"
               AUDIO_PROM="$AUDIO_PROM_DIR/monitor365-audio.prom"
+              # All three captures are best-effort, like the curl: the unit
+              # script runs `bash -e`, so a bare `X=$(printf | awk)` would
+              # end the watchdog on a failed pipeline. An absent metric
+              # prints nothing either way, and that path (no fresh export)
+              # is what the stale-export rule pages on.
               AS_METRICS=$(curl -sf -m 5 "$AGENT_METRICS" 2>/dev/null || true)
-              AS_COUNT=$(printf '%s\n' "$AS_METRICS" | awk '$1 == "collector_collection_duration_count{collector=\"audio_stream\"}" { print int($2) }')
-              AS_SUM=$(printf '%s\n' "$AS_METRICS" | awk '$1 == "collector_collection_duration_sum{collector=\"audio_stream\"}" { print $2 }')
+              AS_COUNT=$(printf '%s\n' "$AS_METRICS" | awk '$1 == "collector_collection_duration_count{collector=\"audio_stream\"}" { print int($2) }') || AS_COUNT=""
+              AS_SUM=$(printf '%s\n' "$AS_METRICS" | awk '$1 == "collector_collection_duration_sum{collector=\"audio_stream\"}" { print $2 }') || AS_SUM=""
               # Unique tmp per run (mktemp) + rename: the textfile dir is a
               # sticky 1777 dir, a fixed .tmp name collides with stale
               # foreign-owned leftovers (textfile-tmp audit class A2).

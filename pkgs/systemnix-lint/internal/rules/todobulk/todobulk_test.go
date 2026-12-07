@@ -46,7 +46,7 @@ var legs = []leg{
 	{name: "ticked rows never count", repo: queue(adds(51, "x", 1)),
 		code: finding.ExitClean},
 	{name: "removed rows never offset added ones, and a small addition passes",
-		repo: queue(removeHead(), adds(3, " ", 1)),
+		repo: queue(removeHead, adds(3, " ", 1)),
 		code: finding.ExitClean},
 	{name: "two adds of 30 rows each are 60 staged rows and fail",
 		repo: queue(adds(30, " ", 1), adds(30, " ", 31)),

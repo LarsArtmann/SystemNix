@@ -430,7 +430,7 @@ fi
 # toplevel eval, so the pristine copy must eval green. Also pulled in by
 # CASES=memory / CASES=inputpin so the audit's group never runs without
 # its control.
-if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,memory,* ]] || [[ ",$FILTER," == *,inputpin,* ]] || [[ ",$FILTER," == *,tilecoverage,* ]] || [[ ",$FILTER," == *,iconfile,* ]] || [[ ",$FILTER," == *,vhostregistry,* ]] || [[ ",$FILTER," == *,caddy,* ]] || [[ ",$FILTER," == *,usertmpguard,* ]] || [[ ",$FILTER," == *,tcpcheck,* ]]; then
+if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,memory,* ]] || [[ ",$FILTER," == *,inputpin,* ]] || [[ ",$FILTER," == *,tilecoverage,* ]] || [[ ",$FILTER," == *,iconfile,* ]] || [[ ",$FILTER," == *,vhostregistry,* ]] || [[ ",$FILTER," == *,caddy,* ]] || [[ ",$FILTER," == *,usertmpguard,* ]] || [[ ",$FILTER," == *,tcpcheck,* ]] || [[ ",$FILTER," == *,mediaatlasoidc,* ]]; then
   dir=$(make_copy "pristine-toplevel-eval")
   out=$(eval_toplevel "$dir") || status=$? || true
   status=${status:-0}
@@ -1527,6 +1527,31 @@ eval_case llamachat empty-model-id fail 'attribute names are the /v1/models ids 
   'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.router\.models\."bonsai-2\.5-27b-q2_0" = {|llama-chat.router.models."" = {|'
 eval_case llamachat comment-control pass - \
   'append:platforms/nixos/system/configuration.nix:# llamachat control'
+
+# ── mediaatlasoidc: the hub's Pocket ID wiring assertions (media-atlas.nix,
+# 2026-12-06) ──
+# Three surfaces must describe ONE OAuth client or every sign-in fails at
+# runtime with no eval symptom: the hub's --auth-oidc-* values, the secret
+# file the provisioner writes, and the provisioned Pocket ID client row
+# (id, PKCE, callback). The coherence assertion pins the row as LITERALS,
+# so it must also catch a mutation that moves the shared binding (the drift
+# the single-binding design exists to prevent). Legs: hub issuer drifted,
+# client id renamed on BOTH sides, PKCE disabled on the row, provider key
+# renamed (the callback path drifts with it), and the passkey-only posture
+# (upstream ships it with open registration). All are config.assertions, so
+# the toplevel eval is where they fire; the last leg is the comment control.
+eval_case mediaatlasoidc issuer-drifted fail 'Pocket ID wiring is incoherent' \
+  'sed:modules/nixos/services/media-atlas.nix:s|issuer = "https://auth\.|issuer = "https://id.example"; # "https://auth.|'
+eval_case mediaatlasoidc client-id-renamed-both-sides fail 'Pocket ID wiring is incoherent' \
+  'sed:modules/nixos/services/media-atlas.nix:s|oidcClientId = "media-atlas";|oidcClientId = "media-atlas-drifted";|'
+eval_case mediaatlasoidc pkce-disabled fail 'Pocket ID wiring is incoherent' \
+  'sed:modules/nixos/services/media-atlas.nix:s|^ *pkceEnabled = true;|                  pkceEnabled = false;|'
+eval_case mediaatlasoidc provider-key-renamed fail 'Pocket ID wiring is incoherent' \
+  'sed:modules/nixos/services/media-atlas.nix:s|oidcProviderKey = "pocket-id";|oidcProviderKey = "pocketid";|'
+eval_case mediaatlasoidc hub-passkey-only fail 'needs Pocket ID provisioning' \
+  'sed:modules/nixos/services/media-atlas.nix:s|(config.services.pocket-id-config.provision.enable or false);|false;|'
+eval_case mediaatlasoidc comment-control pass - \
+  'append:modules/nixos/services/media-atlas.nix:# mediaatlasoidc control'
 
 # ── sdimage: the Pi's root partition grows itself (platforms/nixos/rpi3,
 # 2026-12-06) ──
