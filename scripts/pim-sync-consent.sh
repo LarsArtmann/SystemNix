@@ -21,6 +21,12 @@
 # tmpfs, edits it as data and encrypts it again, and replaces the file only
 # when every untouched value, every written value and the recipient set are
 # proven identical.
+#
+# --reseed is the step AFTER the deploy that rendered fresh seeds. The sync
+# seeds a token only into an EMPTY slot (upstream module: once state holds a
+# token, state owns it), so a host that already ran keeps its dead runtime
+# copies through every deploy (2026-12-07: four expired tokens sat there
+# byte-identical to their seeds' predecessors).
 set -euo pipefail
 
 die() {
@@ -31,15 +37,20 @@ die() {
 usage() {
   cat <<'USAGE'
 usage: pim-sync-consent.sh [--client-json <file>] [--account personal|work] [--secret-file <file>] [--no-browser] [--pim-sync <bin>]
+       pim-sync-consent.sh --reseed
 
   --client-json <file>  validate this GCP Desktop client JSON and ingest it into sops first
   --account <name>      only this account's two grants (default: personal and work)
   --secret-file <file>  read the client JSON from this file instead of sops
   --no-browser          print each consent URL instead of opening it
   --pim-sync <bin>      pim-sync binary (default: the flake input's package)
+  --reseed              copy the four rendered token seeds over the runtime token
+                        copies; run it after the deploy that rendered them
 
 PIM_SYNC_SOPS_FILE overrides the sops file (test runs against a scratch copy);
-PIM_SYNC_CONSENT_TIMEOUT bounds each consent in seconds (default 600).
+PIM_SYNC_CONSENT_TIMEOUT bounds each consent in seconds (default 600);
+PIM_SYNC_SEED_DIR and PIM_SYNC_TOKENS_DIR override the two token directories
+(default /var/lib/pim-sync-seed and /var/lib/pim-sync/tokens; test runs only).
 
 Every consent needs a browser ON THIS HOST (the redirect goes to its loopback
 interface). personal = lartyhd@gmail.com, work = lars@helpless.ai.
@@ -51,6 +62,9 @@ account=
 secret_file=
 no_browser=false
 pim_sync_bin=
+reseed=false
+seed_dir=${PIM_SYNC_SEED_DIR:-/var/lib/pim-sync-seed}
+tokens_dir=${PIM_SYNC_TOKENS_DIR:-/var/lib/pim-sync/tokens}
 consent_timeout=${PIM_SYNC_CONSENT_TIMEOUT:-600}
 sops_file=${PIM_SYNC_SOPS_FILE:-platforms/nixos/secrets/pim-sync.yaml}
 sops_rule_path=platforms/nixos/secrets/pim-sync.yaml
@@ -82,6 +96,10 @@ while [ "$#" -gt 0 ]; do
     pim_sync_bin=$2
     shift 2
     ;;
+  --reseed)
+    reseed=true
+    shift
+    ;;
   -h | --help)
     usage
     exit 0
@@ -112,6 +130,12 @@ fi
 for name in "${accounts[@]}"; do
   [ -n "${account_email[$name]:-}" ] || die "unknown account '$name' (personal or work)"
 done
+
+if $reseed; then
+  if [ -n "$account$client_json$secret_file$pim_sync_bin" ] || $no_browser; then
+    die "--reseed copies token files and takes none of the consent flags"
+  fi
+fi
 
 [ -n "${XDG_RUNTIME_DIR:-}" ] || die "XDG_RUNTIME_DIR is unset: no tmpfs for the plaintext work dir"
 work=$XDG_RUNTIME_DIR/pim-sync-consent.$$
@@ -297,7 +321,43 @@ consent() {
   ingest_json "$key" "$work/tokens/$token"
 }
 
+# reseed_tokens copies each rendered seed over the runtime copy. Two guards:
+# the rendered seed must equal what sops holds (a host that has not deployed
+# the latest consent still renders the previous token, and copying that over
+# would look like a re-seed while changing nothing), and every copy is
+# verified by bytes afterwards. Only file names are printed.
+reseed_tokens() {
+  local name key seed runtime seed_sha sops_sha plain changed=0
+  sudo -n true 2>/dev/null || die "passwordless sudo is required: the token files belong to pim-sync (mode 0600)"
+  need_sops
+  plain=$(sops -d --output-type json "$sops_file") || die "cannot decrypt $sops_file"
+  for name in personal.json work.json personal-calendar.json work-calendar.json; do
+    key=${token_key[$name]}
+    seed=$seed_dir/$name
+    runtime=$tokens_dir/$name
+    [ -e "$seed" ] || die "seed missing: $seed (the module renders the seeds at activation; is pim-sync enabled and deployed?)"
+    seed_sha=$(sudo -n sha256sum "$seed" | cut -d' ' -f1)
+    sops_sha=$(printf '%s' "$plain" | jq -j --arg key "$key" '.[$key]' | sha256sum | cut -d' ' -f1)
+    [ "$seed_sha" = "$sops_sha" ] ||
+      die "the rendered seed $name is not what $sops_file holds for $key: this host has not deployed the latest consent yet. Deploy (nix run .#deploy), then run --reseed again."
+    if sudo -n cmp -s -- "$seed" "$runtime"; then
+      echo "pim-sync-consent: $name already matches its seed"
+      continue
+    fi
+    sudo -n install -m 600 -o pim-sync -g pim-sync "$seed" "$runtime"
+    sudo -n cmp -s -- "$seed" "$runtime" || die "$runtime still differs from its seed after install"
+    changed=$((changed + 1))
+    echo "pim-sync-consent: re-seeded $runtime from its seed (verified by bytes, value not shown)"
+  done
+  echo "pim-sync-consent: $changed of ${#token_key[@]} token files re-seeded. The next timer run picks them up, or start one now: sudo systemctl start pim-sync.service"
+}
+
 cd "$(dirname "$0")/.." || exit 1
+
+if $reseed; then
+  reseed_tokens
+  exit 0
+fi
 
 if [ -z "$pim_sync_bin" ]; then
   pim_sync_bin=$(nix build --no-link --print-out-paths --impure --expr \
@@ -329,4 +389,4 @@ for name in "${accounts[@]}"; do
   consent "$name" calendar
 done
 
-echo "pim-sync-consent: done. Next: deploy, then review the first dry-run in the journal (docs/services/pim-sync.md)."
+echo "pim-sync-consent: done. Next: deploy (it renders the fresh seeds), then $0 --reseed (the sync seeds only empty slots, so a host that already ran keeps its old runtime tokens otherwise), then review the first dry-run in the journal (docs/services/pim-sync.md)."
