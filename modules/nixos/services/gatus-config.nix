@@ -49,7 +49,6 @@ _: {
       relayEnabled = config.services.gatus-alert-relay.enable or false;
       relayPort = config.services.gatus-alert-relay.port or ports.gatusAlertRelay;
       infraHealthEnabled = config.services.infra-health.enable or false;
-      infraHealthBase = "http://127.0.0.1:${toString config.services.infra-health.port}";
       discordWebhookUrl =
         if relayEnabled then "http://127.0.0.1:${toString relayPort}/hook" else "$DISCORD_WEBHOOK_URL";
 
@@ -1743,34 +1742,11 @@ _: {
               ++ mailChecks
               ++ onpremChecks
               ++ cvChecks
-              # PostgreSQL and Redis speak no HTTP: services.infra-health
-              # probes them (SSLRequest / PING) and answers 200 or a 503
-              # naming the failing target. Without the bridge Redis falls
-              # back to a bare TCP connect on the Immich instance.
-              ++ lib.optionals infraHealthEnabled [
-                (mkHttpCheck {
-                  name = "PostgreSQL";
-                  group = "Infrastructure";
-                  url = "${infraHealthBase}/postgres";
-                  interval = "60s";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*ok*)"
-                  ];
-                  alerts = discordAlert "PostgreSQL is not accepting connections — every database-backed service (Immich, Paperless, Forgejo, Pocket ID) is failing or stalling. Check: journalctl -u postgresql -n 50";
-                })
-                (mkHttpCheck {
-                  name = "Redis";
-                  group = "Infrastructure";
-                  url = "${infraHealthBase}/redis";
-                  interval = "60s";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*ok*)"
-                  ];
-                  alerts = discordAlert "Redis is down — the check body names the instance: Immich's (ML pipeline and caching broken) or Paperless's (document task queue stalled). Check: journalctl -u redis-immich -u redis-paperless -n 50";
-                })
-              ]
+              # PostgreSQL and Redis speak no HTTP. With services.infra-health
+              # enabled its registry entry owns both checks (SSLRequest and
+              # PING through the bridge, every instance). Without the bridge
+              # Redis falls back to a bare TCP connect on the Immich instance
+              # and PostgreSQL has no check.
               ++ lib.optionals (!infraHealthEnabled) [
                 {
                   name = "Redis";

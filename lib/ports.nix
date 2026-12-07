@@ -44,6 +44,12 @@
 
         immich = 2283;
         redis = 6379;
+        # PostgreSQL's listening port: the nixpkgs default of
+        # services.postgresql.settings.port, which this repo does not
+        # override. Registered like cvagent-dashboard (an upstream default
+        # the registry owns): the infra-health bridge dials it as an
+        # outbound probe target, so the port-registry audit must know it.
+        postgresql = 5432;
 
         paperless = 2892;
         tika = 9998;
@@ -369,8 +375,6 @@
         # PapDashboard dots read /postgres and /redis off this port.
         infra-health = 8114;
 
-        # TODO figure out what this does do!
-        infra-health2 = 5432;
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (

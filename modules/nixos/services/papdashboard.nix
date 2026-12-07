@@ -136,8 +136,8 @@
 
       # Probe URLs for the PostgreSQL and Redis tiles: neither speaks HTTP,
       # so services.infra-health answers for them (200 = every target
-      # healthy, 503 = at least one down). Without the bridge the tiles stay
-      # navigation-only and render without a dot.
+      # healthy, 503 = at least one down). Without the bridge the tiles are
+      # not probed and render without a dot.
       infraHealthUrl =
         path:
         if config.services.infra-health.enable or false then
@@ -432,7 +432,7 @@
                 href = lib.mkOption {
                   type = lib.types.nullOr lib.types.str;
                   default = null;
-                  description = "Link target; also the default probe URL (omit for decorative tiles)";
+                  description = "Link target; also the default probe URL when set. Omit it for a monitored-only tile (not clickable, probed through checkUrl) or for a tile that is not probed";
                 };
                 description = lib.mkOption {
                   type = lib.types.nullOr lib.types.str;
@@ -562,7 +562,7 @@
                           href = lib.mkOption {
                             type = lib.types.nullOr lib.types.str;
                             default = null;
-                            description = "Link target; probed server-side when set (omit for navigation-only tiles)";
+                            description = "Link target; also the default probe URL when set. Omit it for a monitored-only tile (not clickable, probed through checkUrl) or for a tile that is not probed";
                           };
                           description = lib.mkOption {
                             type = lib.types.nullOr lib.types.str;
@@ -602,10 +602,11 @@
                     checkUrl = "http://127.0.0.1:${toString ports.caddy-metrics}/metrics";
                     icon = "caddy.png";
                   }
-                  # PostgreSQL and Redis have no page to link to: the tiles
-                  # exist for navigation and carry a live dot through the
-                  # services.infra-health bridge (see infraHealthUrl). Gatus
-                  # owns the alerting on the same routes.
+                  # PostgreSQL and Redis have no page to link to: both are
+                  # monitored-only tiles (no href, not clickable) and carry
+                  # a live dot through the services.infra-health bridge (see
+                  # infraHealthUrl). Gatus owns the alerting on the same
+                  # routes.
                   {
                     name = "PostgreSQL";
                     description = "Database Server";
@@ -666,7 +667,7 @@
                     icon = "prometheus.png";
                   }
                   # dnsblockd and EMEET PIXY tiles REMOVED 2026-10-17: both
-                  # were probe-only/decorative halves of tiles that exist
+                  # were unlinked, probe-only halves of tiles that exist
                   # elsewhere. dnsblockd merged into the DNS Blocker tile
                   # (registry-owned since 2026-10-25, dns-blocker.nix
                   # homepage); EMEET PIXY arrives via the

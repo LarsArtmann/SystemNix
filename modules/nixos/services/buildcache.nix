@@ -56,12 +56,15 @@
 
       # The forgejo runner cache-trim unit's name exactly as systemd spells
       # it (`evo-x2` becomes `evo\x2dx2`), read back from the declared
-      # timers: forgejo.nix composes that name from the host name, and the
-      # operator command in the "CI Runner Cache Cap" alert must never drift
-      # from it. Null when no such timer is declared. A glob is no substitute
-      # for the exact name in that command: a pattern as the unit argument
-      # matches no journal index and read 38 s for three lines against 1.4 s
-      # (2026-12-07), which is why journal-glob-lint rejects it.
+      # timers: forgejo.nix composes that name from the host name, so nothing
+      # here keeps a private copy of it. Null when no such timer is declared
+      # — the "CI Runner Cache Cap" check exists only then. The name itself
+      # cannot go into that check's alert text (its backslash fails
+      # gatus-alert-text-audit, see the check), so the alert points at
+      # `systemctl list-timers` instead. A glob as the unit argument of a
+      # journal read matches no journal index: 38 s for three lines against
+      # 1.4 s for the exact name (2026-12-07), which is why journal-glob-lint
+      # rejects it.
       runnerCacheTrimService =
         let
           # systemd.timers is keyed by the unit name WITHOUT its suffix.
@@ -935,7 +938,8 @@
               # form (forgejo-runner-evo\x2dx2-cache-trim) and a backslash in a
               # Gatus alert description crash-loops the whole config
               # (2026-10-12 incident, guarded by gatus-alert-text-audit). The
-              # exact name stays in runnerCacheTrimService above for commands.
+              # exact name is read from the declared timers in
+              # runnerCacheTrimService above, which also gates this check.
               alert = "The forgejo runner cache (/mnt/buildcache/ci-runner-cache) stayed over its 50 GiB cap after a trim run - hub CI runs keep growing it and nothing older than a day is left to evict. Read: that unit's journal (systemctl list-timers 'forgejo-runner-*cache-trim.timer' names it) plus the ci_runner_cache_class_bytes lines in the node exporter metrics. Fix: raise services.forgejo.runnerCacheTrim.limitBytes, or clear pinned trees by hand after checking what owns them.";
             }
             ++ [
