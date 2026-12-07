@@ -21,7 +21,15 @@
 #
 #   Leg C  wiring pins: post-deploy-check.sh must source every lib and
 #          carry no inline definitions (a re-inline would silently orphan
-#          legs A/B/D from the file deploys actually run).
+#          legs A/B/D/E from the file deploys actually run).
+#
+#   Leg E  media-atlas Pocket ID door probe matrix
+#          (media_atlas_oidc_probe in the same lib): one python3 process
+#          plays the hub AND Pocket ID, records every request, and pins
+#          each failure class of the sign-in the owner clicks (dead
+#          button, wrong client, drifted callback, missing PKCE, a
+#          request Pocket ID rejects, open registration) plus the order
+#          of the legs: no register POST behind a broken door.
 #
 # Run directly or via the post-deploy-probe-selftest flake check.
 set -uo pipefail
@@ -296,6 +304,245 @@ PY
   assert_eq "gate transport page status" "${media_atlas_auth_gate_page_status:-}" "000"
 fi
 
+# ── Leg E: media-atlas Pocket ID door probe matrix ─────────────────────────
+# One python3 process plays both sides: the hub (login page, begin route,
+# register route) and the issuer (authorize endpoint). Every request is
+# recorded in a hits file, so each leg also pins WHICH requests the probe
+# sent: the register POST is never sent behind a door that already failed,
+# and Pocket ID is asked only after the hub's redirect carried the
+# registered client and callback.
+if ! command -v python3 >/dev/null 2>&1; then
+  bad "python3 required for the fixture media-atlas servers"
+else
+  # start_oidc_fixture <portfile> <stopfile> <hitsfile> <page-body>
+  #   <begin-status> <begin-location-file> <register-status>
+  #   <issuer-status> <issuer-location-file> <register-body-file>
+  # Both redirect targets are read from their file at request time: they
+  # embed the ports the servers only know once they listen.
+  start_oidc_fixture() {
+    rm -f "$1"
+    python3 - "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}" <<'PY' >"$WORK/oidc-fixture.log" 2>&1 &
+import http.server, os, sys, threading, time
+
+(portfile, stopfile, hits, page_body, begin_status, begin_location_file,
+ register_status, issuer_status, issuer_location_file, register_body_file) = sys.argv[1:11]
+last = [time.time()]
+
+
+def located(name):
+    with open(name) as f:
+        return f.read() or None
+
+
+class Quiet:
+    def log_message(self, *a):
+        pass
+
+    def note(self):
+        last[0] = time.time()
+        with open(hits, "a") as f:
+            f.write("%s %s\n" % (self.command, self.path))
+
+
+class Hub(Quiet, http.server.BaseHTTPRequestHandler):
+    def reply(self, status, body=b"", location=None):
+        self.send_response(int(status))
+        if location:
+            self.send_header("Location", location)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    def do_GET(self):
+        self.note()
+        if self.path == "/":
+            self.reply(200, page_body.encode())
+        elif self.path == "/auth/oauth/pocket-id/begin":
+            self.reply(begin_status, location=located(begin_location_file))
+        else:
+            self.reply(404)
+
+    def do_POST(self):
+        self.note()
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        with open(register_body_file, "wb") as f:
+            f.write(body)
+        self.reply(register_status)
+
+
+class Issuer(Quiet, http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.note()
+        self.send_response(int(issuer_status))
+        location = located(issuer_location_file)
+        if location:
+            self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+hub = http.server.HTTPServer(("127.0.0.1", 0), Hub)
+hub.timeout = 0.2
+issuer = http.server.HTTPServer(("127.0.0.1", 0), Issuer)
+threading.Thread(target=issuer.serve_forever, daemon=True).start()
+with open(portfile, "w") as f:
+    f.write("%s %s\n" % (hub.server_port, issuer.server_port))
+deadline = time.time() + 60
+while time.time() < deadline and time.time() - last[0] < 20 and not os.path.exists(stopfile):
+    hub.handle_request()
+issuer.shutdown()
+issuer.server_close()
+hub.server_close()
+PY
+  }
+
+  # Pure-bash helpers of the lib, pinned on their own before the legs use them.
+  assert_eq "query param: last value wins" "$(media_atlas_query_param 'https://a.b/cb?state=s&error=invalid_request&error_description=This+client+requires+PKCE%2C+but+no+code_challenge+was+provided.' error_description)" 'This+client+requires+PKCE%2C+but+no+code_challenge+was+provided.'
+  assert_eq "query param: first of two" "$(media_atlas_query_param 'https://a.b/cb?error=one&error=two' error)" 'one'
+  assert_eq "query param: absent" "$(media_atlas_query_param 'https://a.b/interaction?interaction=x' error)" ''
+  assert_eq "query param: no query string" "$(media_atlas_query_param 'https://a.b/interaction' error)" ''
+  assert_eq "unescape: form and percent" "$(media_atlas_url_unescape 'The+redirect_uri+%27https%3A%2F%2Fevil.example%2Fcb%27+is+not+registered.')" "The redirect_uri 'https://evil.example/cb' is not registered."
+  assert_eq "unescape: comma and plain text survive" "$(media_atlas_url_unescape 'requires+PKCE%2C+but+no+code_challenge')" 'requires PKCE, but no code_challenge'
+  assert_eq "unescape: literal percent stays" "$(media_atlas_url_unescape '100%25+sure%')" '100% sure%'
+
+  # oidc_encoded <url>: a callback the way Go's url.Values.Encode() writes it.
+  oidc_encoded() {
+    local r="${1//:/%3A}"
+    printf '%s' "${r//\//%2F}"
+  }
+
+  # oidc_begin_location <mode> <hub-base> <issuer-base>: the begin route's
+  # redirect for one leg. `ok` is Pocket ID's authorization request with the
+  # registered client, callback and PKCE; every other mode breaks one thing
+  # (none = no Location header at all).
+  oidc_begin_location() {
+    local mode="$1" hub="$2" issuer="$3" query red
+    red="$(oidc_encoded "$hub/auth/oauth/pocket-id/callback")"
+    query="client_id=media-atlas&redirect_uri=$red&response_type=code&scope=openid%20profile%20email&state=0123456789abcdef0123456789abcdef&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
+    case "$mode" in
+    ok)
+      printf '%s/authorize?%s' "$issuer" "$query"
+      ;;
+    wrong-host)
+      printf '%s/authorize?%s' "${issuer/127.0.0.1/localhost}" "$query"
+      ;;
+    wrong-client)
+      printf '%s/authorize?%s' "$issuer" "${query/client_id=media-atlas/client_id=another-app}"
+      ;;
+    drifted-redirect)
+      printf '%s/authorize?%s' "$issuer" "${query/redirect_uri=$red/redirect_uri=$(oidc_encoded "$hub/auth/oauth/pocket-id/other")}"
+      ;;
+    no-pkce)
+      printf '%s/authorize?%s' "$issuer" "${query/&code_challenge=*/}"
+      ;;
+    none) ;;
+    esac
+  }
+
+  # oidc_issuer_location <mode> <issuer-base> <hub-base>: what the fixture
+  # issuer answers to the replayed authorization request (none = no
+  # Location header). The two error shapes are Pocket ID's live wording
+  # (probed 2026-12-07).
+  oidc_issuer_location() {
+    local mode="$1" issuer="$2" hub="$3"
+    case "$mode" in
+    interaction)
+      printf '%s/interaction?interaction=11111111-2222-3333-4444-555555555555' "$issuer"
+      ;;
+    unknown-client)
+      printf '%s/interaction/error?error=The+requested+OAuth+2.0+Client+does+not+exist.' "$issuer"
+      ;;
+    unregistered-callback)
+      printf '%s/interaction/error?error=The+redirect_uri+%%27%s%%27+is+not+registered+for+this+client.' "$issuer" "$(oidc_encoded "$hub/auth/oauth/pocket-id/callback")"
+      ;;
+    oauth-error)
+      printf '%s/auth/oauth/pocket-id/callback?error=invalid_request&error_description=This+client+requires+PKCE%%2C+but+no+code_challenge+was+provided.&state=0123456789abcdef0123456789abcdef' "$hub"
+      ;;
+    none | down) ;;
+    esac
+  }
+
+  # oidc_leg <desc> <want-rc> <verdict-needle> <button:yes|no> <begin-status>
+  #   <begin-mode> <issuer-status> <issuer-mode> <register-status>
+  #   <issuer-requests-wanted> <register-requests-wanted>
+  oidc_leg() {
+    local desc="$1" want_rc="$2" needle="$3" button="$4" begin_status="$5" begin_mode="$6"
+    local issuer_status="$7" issuer_mode="$8" register_status="$9" want_issuer="${10}" want_register="${11}"
+    local portfile="$WORK/oidc-ports" stopfile="$WORK/oidc-stop" hits="$WORK/oidc-hits"
+    local begin_file="$WORK/oidc-begin" issuer_file="$WORK/oidc-issuer" page_body pid rc
+    local hport iport hub issuer
+    case "$button" in
+    yes) page_body='<a href="/auth/oauth/pocket-id/begin">Sign in</a>' ;;
+    *) page_body='MediaAtlas login' ;;
+    esac
+    rm -f "$stopfile"
+    : >"$begin_file"
+    : >"$issuer_file"
+    start_oidc_fixture "$portfile" "$stopfile" "$hits" "$page_body" "$begin_status" "$begin_file" "$register_status" "$issuer_status" "$issuer_file" "$WORK/oidc-register-body"
+    pid=$!
+    if ! wait_portfile "$portfile"; then
+      : >"$stopfile"
+      bad "oidc $desc: fixture servers never reported their ports"
+      return
+    fi
+    read -r hport iport <"$portfile"
+    hub="http://127.0.0.1:$hport"
+    issuer="http://127.0.0.1:$iport"
+    if [ "$issuer_mode" = down ]; then
+      # A port python3 bound and released, so nothing listens there: the
+      # issuer is unreachable (curl reports 000).
+      issuer="http://127.0.0.1:$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+    fi
+    printf '%s' "$(oidc_begin_location "$begin_mode" "$hub" "$issuer")" >"$begin_file"
+    printf '%s' "$(oidc_issuer_location "$issuer_mode" "http://127.0.0.1:$iport" "$hub")" >"$issuer_file"
+    : >"$hits"
+    rc=0
+    media_atlas_oidc_probe "$hub" 10 "$issuer" media-atlas pocket-id || rc=$?
+    : >"$stopfile"
+    wait "$pid"
+    assert_eq "oidc $desc rc" "$rc" "$want_rc"
+    assert_contains "oidc $desc verdict prefix" "${media_atlas_oidc_verdict:-}" "media-atlas Pocket ID door: "
+    assert_contains "oidc $desc verdict needle" "${media_atlas_oidc_verdict:-}" "$needle"
+    assert_eq "oidc $desc button global" "${media_atlas_oidc_page_has_button:-}" "$button"
+    assert_eq "oidc $desc issuer requests" "$(grep -c '^GET /authorize' "$hits")" "$want_issuer"
+    assert_eq "oidc $desc register requests" "$(grep -c '^POST /auth/register' "$hits")" "$want_register"
+  }
+
+  oidc_leg "door open" 0 "Pocket ID accepts the authorization request" yes 302 ok 302 interaction 404 1 1
+  assert_eq "oidc door open issuer status global" "${media_atlas_oidc_issuer_status:-}" 302
+  assert_eq "oidc door open register status global" "${media_atlas_oidc_register_status:-}" 404
+  assert_contains "oidc door open begin location global" "${media_atlas_oidc_begin_location:-}" '/authorize?client_id=media-atlas&redirect_uri=http%3A%2F%2F127.0.0.1%3A'
+  assert_contains "oidc door open issuer location global" "${media_atlas_oidc_issuer_location:-}" '/interaction?interaction='
+  # The register POST must stay unable to create an account on a hub with
+  # open registration (there it would take the single account slot): its
+  # body is not valid JSON, so that hub's handler rejects it before any
+  # service call.
+  assert_eq "register probe body is the invalid-JSON sentinel" "$(cat "$WORK/oidc-register-body" 2>/dev/null)" '{'
+  if python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$WORK/oidc-register-body" 2>/dev/null; then
+    bad "register probe body parses as JSON: an open hub could register the sender"
+  else
+    ok
+  fi
+  oidc_leg "issuer renders its sign-in page directly (200)" 0 "registration closed" yes 302 ok 200 none 404 1 1
+  oidc_leg "passkey-only page: no button" 1 "links no Pocket ID sign-in" no 302 ok 302 interaction 404 0 0
+  oidc_leg "page 500" 1 "login page returned 500" no 500 none 302 none 404 0 0
+  oidc_leg "dead button (begin 500)" 1 "sign-in door is BROKEN" yes 500 none 302 interaction 404 0 0
+  oidc_leg "begin 302 without Location" 1 "answered 302 without a Location header" yes 302 none 302 interaction 404 0 0
+  oidc_leg "begin to another host" 1 "instead of the issuer's authorize endpoint" yes 302 wrong-host 302 interaction 404 0 0
+  oidc_leg "wrong client id" 1 "carries no client_id=media-atlas" yes 302 wrong-client 302 interaction 404 0 0
+  oidc_leg "drifted callback" 1 "registered callback drifted" yes 302 drifted-redirect 302 interaction 404 0 0
+  oidc_leg "no PKCE" 1 "carries no PKCE S256 challenge" yes 302 no-pkce 302 interaction 404 0 0
+  oidc_leg "Pocket ID: unknown client" 1 "rejects the authorization request: The requested OAuth 2.0 Client does not exist." yes 302 ok 302 unknown-client 404 1 0
+  oidc_leg "Pocket ID: callback not registered" 1 "rejects the authorization request: The redirect_uri 'http://127.0.0.1:" yes 302 ok 302 unregistered-callback 404 1 0
+  assert_contains "oidc callback-not-registered decodes the callback" "${media_atlas_oidc_verdict:-}" "/auth/oauth/pocket-id/callback' is not registered for this client."
+  oidc_leg "Pocket ID: OAuth error redirect" 1 "rejects the authorization request (invalid_request): This client requires PKCE, but no code_challenge was provided." yes 302 ok 303 oauth-error 404 1 0
+  oidc_leg "Pocket ID unreachable" 1 "Pocket ID answered 000 to the authorization request" yes 302 ok 000 down 404 0 0
+  oidc_leg "Pocket ID answers 500" 1 "Pocket ID answered 500 to the authorization request" yes 302 ok 500 none 404 1 0
+  oidc_leg "registration open (400)" 1 "POST /auth/register answered 400" yes 302 ok 302 interaction 400 1 1
+  oidc_leg "registration answers 201" 1 "POST /auth/register answered 201" yes 302 ok 302 interaction 201 1 1
+fi
+
 # ── Leg C: wiring pins against the deployed-artifact copy ─────────────────
 PC="$here/post-deploy-check.sh"
 if [ ! -r "$PC" ]; then
@@ -308,6 +555,8 @@ assert_contains "post-deploy-check sources media-atlas-auth-gate-probe" "$(cat "
 if grep -q '^unit_enabled() {' "$PC"; then bad "post-deploy-check re-inlined unit_enabled (orphans leg A from the deployed file)"; else ok; fi
 if grep -q '^pap_ingest_post() {' "$PC"; then bad "post-deploy-check re-inlined pap_ingest_post (orphans leg B from the deployed file)"; else ok; fi
 if grep -q '^media_atlas_auth_gate_probe() {' "$PC"; then bad "post-deploy-check re-inlined media_atlas_auth_gate_probe (orphans leg D from the deployed file)"; else ok; fi
+assert_contains "post-deploy-check calls the Pocket ID door probe" "$(cat "$PC")" 'media_atlas_oidc_probe "https://map.$DOMAIN" "$VHOST_PROBE_TIMEOUT" "https://auth.$DOMAIN" "media-atlas" "pocket-id"'
+if grep -q '^media_atlas_oidc_probe() {' "$PC"; then bad "post-deploy-check re-inlined media_atlas_oidc_probe (orphans leg E from the deployed file)"; else ok; fi
 
 echo "post-deploy probe fixtures: $PASS_CNT passed, $FAIL_CNT failed"
 if [ "$FAIL_CNT" -gt 0 ]; then exit 1; fi
