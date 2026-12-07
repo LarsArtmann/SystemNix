@@ -104,6 +104,18 @@ func TestRunRejectsBadInput(t *testing.T) {
 	}
 }
 
+func TestNewLoggerEncodings(t *testing.T) {
+	var textOutput, jsonOutput bytes.Buffer
+	newLogger("text", &textOutput).Info("listening", "addr", "127.0.0.1:1")
+	newLogger("json", &jsonOutput).Info("listening", "addr", "127.0.0.1:1")
+	if !strings.Contains(textOutput.String(), "msg=listening addr=127.0.0.1:1") {
+		t.Fatalf("text encoding: %q", textOutput.String())
+	}
+	if !strings.Contains(jsonOutput.String(), `"msg":"listening","addr":"127.0.0.1:1"`) {
+		t.Fatalf("json encoding: %q", jsonOutput.String())
+	}
+}
+
 func TestServeStopsWhenItsContextIsCancelled(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

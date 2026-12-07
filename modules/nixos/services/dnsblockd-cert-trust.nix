@@ -52,8 +52,12 @@ _: {
             postures. Policy verified: LocalNetworkAccessIpAddressSpaceOverrides
             (Chrome 130+; CGNAT 100.64.0.0/10 is classified LOCAL by
             Chromium — moving the block IP there does NOT dodge LNA).
-            Emitted into both /etc/chromium and /etc/helium policy dirs
-            (Helium keeps the Chromium policy path; an unused dir is inert).
+            Emitted into /etc/chromium/policies/managed only: that is the
+            directory Helium reads (Chromium policy_paths.cc picks
+            /etc/chromium/policies for non-branded builds; confirmed from
+            the installed binary's strings on 2026-12-06). A twin under
+            /etc/helium/policies was emitted until 2026-12-07 and was read
+            by nothing.
             Firefox needs nothing: it does not enforce LNA.
           '';
         };
@@ -128,13 +132,12 @@ _: {
         # Chromium-side LNA fix for the DNS lie (see the option): public
         # origins resolving to the LAN block IP would otherwise lose every
         # subresource to the LNA permission block. Managed-policy JSONs are
-        # read at browser start; both fork dirs ship because Helium keeps
-        # the Chromium path but an alternate fork dir is inert if unused.
+        # read at browser start. Only the /etc/chromium policy dir is
+        # written: Helium reads that path (compile-time constant for
+        # non-branded builds), so a twin under /etc/helium/policies would
+        # be read by nothing.
         environment.etc = lib.mkIf (cfg.localNetworkAccessOverrides != [ ]) {
           "chromium/policies/managed/dnsblockd-lna.json".text = builtins.toJSON {
-            LocalNetworkAccessIpAddressSpaceOverrides = cfg.localNetworkAccessOverrides;
-          };
-          "helium/policies/managed/dnsblockd-lna.json".text = builtins.toJSON {
             LocalNetworkAccessIpAddressSpaceOverrides = cfg.localNetworkAccessOverrides;
           };
         };

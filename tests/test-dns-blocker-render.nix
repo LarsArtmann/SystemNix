@@ -44,7 +44,9 @@
 #      the flow-only variant renders NO gateway_decrypt_* key (anti-phantom),
 #      every decrypt assertion fires on its matching violation, and the LNA
 #      browser policy (the lie IP reclassified public — fixes the PNA block
-#      class for splice AND decrypt) stays pinned in both policy dirs.
+#      class for splice AND decrypt) stays pinned in the one dir Helium reads
+#      (/etc/chromium/policies/managed); its dead /etc/helium/policies twin
+#      (never read, dropped 2026-12-07) must stay absent.
 #  11. NOT here: block-page listener reachability (issues #148/#149, 2026-12-05)
 #      is pinned by the green check dnsblockd-block-listener
 #      (flake/parts/checks/dnsblockd-guards.nix). This fixture is red on
@@ -637,20 +639,16 @@ let
       # LNA browser policy pin: without the override, Chromium browsers lose
       # every lied subresource (the 2026-11-07 github-assets PNA class) in
       # splice AND decrypt postures — cert trust alone does not fix it.
+      # Only /etc/chromium is written (Helium reads that path; the dead
+      # /etc/helium twin was dropped 2026-12-07), and the entry must be the
+      # CIDR form: Chromium 158 rejects the bare "<ip>=public".
       ok =
-        (
-          evox2.environment.etc ? "chromium/policies/managed/dnsblockd-lna.json"
-          &&
-            pkgs.lib.hasInfix "=public"
-              evox2.environment.etc."chromium/policies/managed/dnsblockd-lna.json".text
-        )
-        && (
-          evox2.environment.etc ? "helium/policies/managed/dnsblockd-lna.json"
-          &&
-            pkgs.lib.hasInfix "=public"
-              evox2.environment.etc."helium/policies/managed/dnsblockd-lna.json".text
-        );
-      msg = "LNA address-space override policy missing — Chromium (Helium) browsing breaks under the lie for splice AND decrypt postures";
+        (evox2.environment.etc ? "chromium/policies/managed/dnsblockd-lna.json")
+        &&
+          pkgs.lib.hasInfix "/32=public"
+            evox2.environment.etc."chromium/policies/managed/dnsblockd-lna.json".text
+        && !(evox2.environment.etc ? "helium/policies/managed/dnsblockd-lna.json");
+      msg = "LNA address-space override policy missing or malformed (it must be the CIDR form under /etc/chromium/policies/managed, with no /etc/helium twin) — Chromium (Helium) browsing breaks under the lie for splice AND decrypt postures";
     }
     # ── rpi3-dns parity (secondary host, same module) ──
     {
@@ -789,8 +787,7 @@ let
       # written as <n>M does not compare (the relation fails).
       ok =
         let
-          heliumUnit =
-            rpi3.home-manager.users.${rpi3.users.primaryUser}.systemd.user.services.helium.Service;
+          heliumUnit = rpi3.home-manager.users.${rpi3.users.primaryUser}.systemd.user.services.helium.Service;
           # The integer in front of M, or null for any other unit.
           megabytes =
             limit:

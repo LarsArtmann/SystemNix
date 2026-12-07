@@ -71,12 +71,12 @@ func parseConfig(arguments []string, output io.Writer) (config, error) {
 	return parsed, nil
 }
 
-func newLogger(encoding string) *slog.Logger {
+func newLogger(encoding string, output io.Writer) *slog.Logger {
 	handlerOptions := &slog.HandlerOptions{Level: slog.LevelInfo}
 	if encoding == "json" {
-		return slog.New(slog.NewJSONHandler(os.Stderr, handlerOptions))
+		return slog.New(slog.NewJSONHandler(output, handlerOptions))
 	}
-	return slog.New(slog.NewTextHandler(os.Stderr, handlerOptions))
+	return slog.New(slog.NewTextHandler(output, handlerOptions))
 }
 
 // run parses the command line and serves until ctx is cancelled.
@@ -89,7 +89,7 @@ func run(ctx context.Context, arguments []string, output io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", parsed.listen, err)
 	}
-	return serve(ctx, listener, parsed, newLogger(parsed.logEncoding))
+	return serve(ctx, listener, parsed, newLogger(parsed.logEncoding, os.Stderr))
 }
 
 // serve answers on listener until ctx is cancelled, then stops accepting

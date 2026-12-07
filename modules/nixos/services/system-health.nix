@@ -2074,6 +2074,38 @@ _: {
             echo "# TYPE system_helium_duplicate_instance gauge"
             echo "system_helium_duplicate_instance ''${HELIUM_DUP}"
 
+            # === Passkey chain (2026-12-07) ===
+            # Helium offers KeePassXC passkeys only while the managed policy in
+            # extra.json carries the wrapper-free shape (the 2026-10-05 to
+            # 2026-12-06 inert-policy class: a "policy" key Chromium drops).
+            # The policy line is the only one Gatus alerts on; the two vault
+            # lines are informational, because KeePassXC is closed most of the
+            # day by choice.
+            PASSKEY_POLICY_OK=0
+            if [ -r /etc/chromium/policies/managed/extra.json ] \
+              && jq -e '.["3rdparty"].extensions.oboonakemofpalcgghocfoadofidjkkk.settings.passkeys == true
+                        and ((.["3rdparty"].extensions.oboonakemofpalcgghocfoadofidjkkk | has("policy")) | not)' \
+                     /etc/chromium/policies/managed/extra.json > /dev/null 2>&1; then
+              PASSKEY_POLICY_OK=1
+            fi
+            echo "# HELP system_helium_passkey_policy_ok 1 if /etc/chromium/policies/managed/extra.json hands KeePassXC-Browser its passkey settings without a policy wrapper (0 = the managed policy is inert again and Helium falls back to its native passkey flow)"
+            echo "# TYPE system_helium_passkey_policy_ok gauge"
+            echo "system_helium_passkey_policy_ok ''${PASSKEY_POLICY_OK}"
+            KEEPASSXC_RUNNING=0
+            if pgrep -x keepassxc > /dev/null 2>&1; then
+              KEEPASSXC_RUNNING=1
+            fi
+            echo "# HELP system_keepassxc_running 1 if a KeePassXC main process is alive (informational, no alert: the vault is closed most of the day by choice)"
+            echo "# TYPE system_keepassxc_running gauge"
+            echo "system_keepassxc_running ''${KEEPASSXC_RUNNING}"
+            KEEPASSXC_PROXY=0
+            if pgrep -x keepassxc-proxy > /dev/null 2>&1; then
+              KEEPASSXC_PROXY=1
+            fi
+            echo "# HELP system_keepassxc_proxy_alive 1 if at least one keepassxc-proxy native-messaging helper is alive, i.e. a browser extension is connected to KeePassXC (informational, no alert)"
+            echo "# TYPE system_keepassxc_proxy_alive gauge"
+            echo "system_keepassxc_proxy_alive ''${KEEPASSXC_PROXY}"
+
             echo "# HELP system_current_system_profiled 1 if /run/current-system matches a numbered nix profile generation (deployed via nix run .#deploy), 0 if manually activated (reboot would revert to the last real generation)"
             echo "# TYPE system_current_system_profiled gauge"
             echo "system_current_system_profiled ''${SYSTEM_PROFILED}"

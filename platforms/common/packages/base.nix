@@ -82,7 +82,7 @@ let
               ]
             }" \
             --add-flags "--ozone-platform-hint=auto" \
-            --add-flags "--enable-features=VaapiVideoDecoder,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder,VaapiIgnoreDriverChecks,UseMultiPlaneFormatForHardwareVideo,WebAuthenticationHybridTransport" \
+            --add-flags "--enable-features=VaapiVideoDecoder,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder,VaapiIgnoreDriverChecks,UseMultiPlaneFormatForHardwareVideo" \
             --add-flags "--ignore-gpu-blocklist" \
             --add-flags "--disable-gpu-watchdog" \
             --add-flags "--disable-background-timer-throttling" \
@@ -117,6 +117,10 @@ let
           # chrome://extensions. Helium's ungoogled-chromium base already strips Google
           # telemetry, and Helium anonymizes Chrome Web Store requests via its own proxy,
           # so the privacy tradeoff of allowing background networking is acceptable.
+          # WebAuthenticationHybridTransport was REMOVED from --enable-features
+          # (2026-12-07): the feature does not exist in Chromium 158 (no such
+          # name in device/fido/public/features.cc at tag 158.0.8127.88), so the
+          # entry was ignored. Hybrid (phone QR) passkey transport is on by default.
           #
           # --enable-zero-copy was REMOVED (2026-08-22) to test whether it causes
           # display hotplug crashes. If removing it prevents the crashes,

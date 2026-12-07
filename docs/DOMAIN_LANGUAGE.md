@@ -68,19 +68,20 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 
 ## Desktop
 
-| Term                        | Definition                                                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| **DankMaterialShell (DMS)** | Quickshell-based desktop shell. Replaces Waybar, Dunst, wlogout, swaylock, and rofi           |
-| **Quickshell**              | QtQuick desktop shell framework. DMS is built on it                                           |
-| **niri**                    | Scrollable-tiling Wayland compositor. Primary WM on evo-x2                                    |
-| **Helium**                  | Ungoogled Chromium fork (Chromium 158). Primary browser. NOT Electron — a full Chromium build |
+| Term                         | Definition                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| **DankMaterialShell (DMS)**  | Quickshell-based desktop shell. Replaces Waybar, Dunst, wlogout, swaylock, and rofi           |
+| **Quickshell**               | QtQuick desktop shell framework. DMS is built on it                                           |
+| **niri**                     | Scrollable-tiling Wayland compositor. Primary WM on evo-x2                                    |
+| **Helium**                   | Ungoogled Chromium fork (Chromium 158). Primary browser. NOT Electron — a full Chromium build |
+| **Managed extension policy** | A Chromium policy for one extension, written under "3rdparty".extensions."<id>" in /etc/chromium/policies/managed. Helium reads that directory only, and the entries there are the policies themselves: a nested "policy" wrapper is dropped and the extension sees nothing. |
 
 ## Observability
 
 | Term                  | Definition                                                                          |
 | --------------------- | ----------------------------------------------------------------------------------- |
 | **SigNoz**            | OpenTelemetry-native observability platform. Traces, metrics, logs                  |
-| **Gatus**             | Automated health check monitor. 320 endpoints (2026-11-25), Discord alerts on failure |
+| **Gatus**             | Automated health check monitor. 335 endpoints (2026-12-07), Discord alerts on failure |
 | **system-health**     | Prometheus textfile collector for systemd state, memory, GPUActive, DuckDB pressure |
 | **Post-deploy check** | Functional smoke test that verifies services work (not just that they're alive)     |
 | **Incident pipeline** | go-taskqueue ADR-0021 flow: error reports (`POST /api/v1/errors`, token-gated) become `error.observed` facts on `incident:<fingerprint>` streams; the pool's sweeper mints prio-120 (first) / prio-150 (regression) agent fix tasks |

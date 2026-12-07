@@ -1398,6 +1398,25 @@ _: {
                   alerts = discordAlert "More than ONE main-profile Helium instance is running — LevelDB contention + split history (2026-11-08 class). Recovery: pgrep -f 'helium --ozone-platform-hint', kill strays by EXPLICIT PID (keep the SingletonLock owner: readlink ~/.config/net.imput.helium/SingletonLock), then journalctl --user -u helium.service -n 30";
                 })
                 (mkHttpCheck {
+                  name = "Helium Passkey Policy";
+                  group = "Monitoring";
+                  # 2026-12-07: the KeePassXC-Browser passkey policy in
+                  # /etc/chromium/policies/managed/extra.json was inert for two
+                  # months (a "policy" wrapper that Chromium's config-directory
+                  # loader drops). The verdict is pre-computed in system-health
+                  # (pat() can't numeric-compare); only the policy line is
+                  # alerted on. KeePassXC is closed most of the day by choice,
+                  # so the vault lines (system_keepassxc_running,
+                  # system_keepassxc_proxy_alive) carry no condition here.
+                  url = "http://localhost:${toString nodePort}/metrics";
+                  interval = "60s";
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[BODY] == pat(*\nsystem_helium_passkey_policy_ok 1\n*)"
+                  ];
+                  alerts = discordAlert "Helium's KeePassXC passkey policy is inert: /etc/chromium/policies/managed/extra.json no longer hands KeePassXC-Browser its settings (a policy wrapper came back or the policy was dropped). Check the file and the browser-policy-shape assertion; until it is fixed, passkeys fall back to Helium's native flow.";
+                })
+                (mkHttpCheck {
                   name = "Niri Crash Loop";
                   group = "Monitoring";
                   url = "http://localhost:${toString nodePort}/metrics";

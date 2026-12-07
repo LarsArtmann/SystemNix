@@ -7,7 +7,7 @@
   ...
 }:
 let
-  inherit (import ../../../lib/default.nix lib) ports;
+  inherit (import ../../../lib/default.nix lib) ports extensionIds;
   theme = import ../../common/theme.nix;
 
   # Website-fleet sites reviewed by visionreviewd: site name → live URL.
@@ -1353,7 +1353,7 @@ in
         # cancelled. Requires extension >= 1.10.2 (managed-settings race fix
         # #2969); 1.10.4.1 is live.
         extraChromiumPolicies = {
-          "3rdparty".extensions."oboonakemofpalcgghocfoadofidjkkk".settings = {
+          "3rdparty".extensions."${extensionIds.keePassXcBrowser}".settings = {
             passkeys = true;
             passkeysFallback = true;
           };
@@ -1376,9 +1376,9 @@ in
           [
             # Privacy / Content Blocking
             (ext "cjpalhdlnbpafiamejdnhcphjbkeiagm" "uBlock Origin")
-            # Secrets — ID must stay in sync with allowed_origins in
-            # platforms/common/programs/keepassxc.nix (native messaging)
-            (ext "oboonakemofpalcgghocfoadofidjkkk" "KeePassXC-Browser")
+            # Secrets. The id is shared with the managed passkey policy above
+            # and the native-messaging manifest (lib/extension-ids.nix).
+            (ext extensionIds.keePassXcBrowser "KeePassXC-Browser")
             # Productivity
             (ext "chphlpgkkbolifaimnlloiipkdnihall" "OneTab")
             # Time Tracking

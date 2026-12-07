@@ -22,6 +22,8 @@ in
     onFailureP0
     ;
   serviceTypes = import ./types.nix lib;
+  # Browser extension ids shared by several consumers (lib/extension-ids.nix).
+  extensionIds = import ./extension-ids.nix;
 
   # Release-verified port handoff for `+`-privileged ExecStartPre use (the
   # berth pattern; see ./port-guard.nix for the full contract). Callers:

@@ -4,6 +4,7 @@
   ...
 }:
 let
+  inherit ((import ../../../lib/default.nix lib)) extensionIds;
   keepassxcPkg = pkgs.keepassxc;
 
   # Native messaging manifest for Helium browser extension.
@@ -17,7 +18,7 @@ let
     description = "KeePassXC integration with native messaging support";
     path = "${keepassxcPkg}/bin/keepassxc-proxy";
     type = "stdio";
-    allowed_origins = [ "chrome-extension://oboonakemofpalcgghocfoadofidjkkk/" ];
+    allowed_origins = [ "chrome-extension://${extensionIds.keePassXcBrowser}/" ];
   };
 in
 {
