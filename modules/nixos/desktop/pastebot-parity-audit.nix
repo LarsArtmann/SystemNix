@@ -185,13 +185,14 @@
                 {
                   assertion = registered;
                   message = ''
-                    pastebot-parity-audit: the paste-snippets DMS launcher plugin is not
+                    pastebot-parity-audit: the '${spec.plugin}' DMS launcher plugin is not
                     registered for user '${user}' (programs.dank-material-shell.plugins lacks
-                    the '${spec.plugin}' key). Without it the '${bind}' picker is dead.
+                    that key), so the '${bind}' picker is dead.
                     Fix: restore programs.dms-paste.enable in
                     platforms/nixos/desktop/quickshell.nix (the dms-paste home module wires
-                    the registration), or update this audit if the plugin was deliberately
-                    retired.'';
+                    the registration), or — for one of the rev-pinned community plugins —
+                    restore its `plugins.<key>` entry there. Update this audit instead if
+                    the picker was deliberately retired.'';
                 }
               ]
               ++ lib.optionals registered [

@@ -143,7 +143,7 @@ Effort: ~15 h. Outcome: the eval surface stops growing per service; new services
 | ID | WS | Task | Impact | Effort | Value | Depends on | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T00 | W0 | Unblock CI: private-input read-only PAT + deploy keys (owner), history-secret purge (owner) | blocks all | 90 | 5 | — | `nix-check.yml` green on master |
-| T01 | W1 | Delete dead diverged `scripts/doc-freshness-check.sh` (VERIFIED: no caller) | 51% | 30 | 3 | — | `rg -n doc-freshness-check` finds only archived plans; `bash -n` clean on remaining scripts |
+| T01 | W1 | **DONE 2026-12-07** — dead `scripts/doc-freshness-check.sh` deleted (`79ede8d09`) | 51% | 30 | 3 | — | ✅ `rg -n doc-freshness-check` finds docs only; `doc-counts.nix` still wired at `flake.nix:1903` |
 | T02 | W1 | Single-source the buildcache lists: expose `buildcacheDirs` in the manifest bridge; derive `KNOWN_CACHE_ENTRIES` in `das-link-recovery-check.sh` from it + the 7 benign residents (WARN-skip when absent); prove parity; retire the parity script, its pre-commit leg and its selftest leg | 51% | 90 | 4 | — | manifest carries `buildcacheDirs`; parity script gone; `bash scripts/das-link-recovery-check.sh --selftest` green without it |
 | T03 | W1→W2 | ~~Retire two shell twins~~ **DISPROVED**: they are sole implementations, wired to pre-commit + CI, with no Nix equivalent. Absorbed into T04-T12 as an input, not a deletion | — | 0 | 5 | T05 | nothing deleted; the two gates appear in T04's inventory with their four rule classes each |
 | T04 | W2 | Rule inventory: for each of the 10 gates, write input, output, severity, exit contract, and the negative fixture needed | 64% | 30 | 3 | — | a 10-row table checked into `pkgs/systemnix-lint/README.md` |
@@ -164,7 +164,7 @@ Effort: ~15 h. Outcome: the eval surface stops growing per service; new services
 | T19 | W4 | Extend `lib/types.nix` `serviceTypes` with the 7 submodules; no consumer changes yet | 79% | 90 | 5 | T17 | `nix eval .#nixosConfigurations.evo-x2…drvPath` green; types documented |
 | T20 | W4 | Pilot the typed surface on 3 modules (miniflux, ai-meter, geometrikks) | 79% | 100 | 4 | T19 | the 3 modules declare typed options; rendered config unchanged (diff the built unit texts) |
 | T21 | W4 | Retire the text-scan exemption for the pilot modules; document the pattern in `docs/agents/integration-registry.md` | 79% | 60 | 4 | T20 | `port-registry-audit` allowlist shrinks by the pilot's rows |
-| T22 | W5 | Derive DNS subdomains from the registry (`dns-blocker-config.nix`, `rpi3/default.nix`, `platforms/common/dns-local.nix` become one source) | 80% | 100 | 5 | T19 | zone render byte-identical on both hosts; assertion for subdomain existence deleted |
+| T22 | W5 | Derive DNS subdomains from the registry. **Narrowed 2026-12-07 by measurement:** the file-level single source ALREADY exists — all four consumers (`dns-blocker-config.nix:34`, `rpi3/default.nix:13`, `caddy.nix:536`, `integration.nix:46`) `import ../../../platforms/common/dns-local.nix`. The real gap is that the 52-name list is hand-kept: `integration.nix:582` asserts only registry ⊆ list, so an entry that is NOT registry-backed (an exempt subdomain) is undeclared and invisible. Ask: derive the list from `services.integration` subdomains plus an explicit, justified `exemptSubdomains` list | 80% | 100 | 5 | T19 | zone render byte-identical on both hosts; list size == registry + exempts, asserted |
 | T23 | W5 | Derive health-dashboard `remotes` from the registry | 80% | 60 | 4 | T22 | dashboard config diff is empty |
 | T24 | W5 | Move the ~8 hand-written vHosts in `caddy.nix` into registry entries | 80% | 90 | 4 | T19 | Caddyfile diff empty; `integration.nix` tile-coverage assertion still green |
 | T25 | W6 | Directory-per-module discovery on `flake.nix:1774` + `nix-import-lint` discovery rule | 95% | 100 | 4 | T11 | `services/<name>/default.nix` resolves; filename-uniqueness constraint lifted; NIL rules updated in the same commit |
@@ -184,9 +184,9 @@ Effort: ~15 h. Outcome: the eval surface stops growing per service; new services
 | S01 | T00 | List every failing CI job and its first error line | 3-line cause list per red workflow |
 | S02 | T00 | Draft the token/keys checklist for the owner (no values, placeholders only) | checklist posted in the report |
 | S03 | T00 | Re-run one red workflow after the secret lands | run green or a new concrete error |
-| S04 | T01 | Re-confirm no caller: `rg -n doc-freshness-check` across repo | only archived plan hits |
-| S05 | T01 | `trash scripts/doc-freshness-check.sh` (never `rm`) | file gone via `trash-list` |
-| S06 | T01 | Re-check `check-doc-links`/pre-commit reference nothing to it | commit passes |
+| S04 | T01 | **DONE** — `rg -n doc-freshness-check` re-confirmed: docs/history only | docs-only hits remain |
+| S05 | T01 | **DONE** — `trash scripts/doc-freshness-check.sh` | file gone |
+| S06 | T01 | **DONE** — nothing referenced it in `check-doc-links` or the pre-commit legs | commit clean |
 | S07 | T02 | **DONE** — 3-way diff of the keepers (mount-side / home-side / KNOWN) | measured: 5 shared, 7 mount-only, 4 reap-only |
 | S08 | T02 | Add `buildcacheDirs` to `lib/integration-manifest.nix` + its shape selftest | manifest fixture green |
 | S09 | T02 | Derive `KNOWN_CACHE_ENTRIES` in `das-link-recovery-check.sh` from the manifest, WARN-skip when absent | script runs with and without the manifest |
@@ -238,7 +238,7 @@ Effort: ~15 h. Outcome: the eval surface stops growing per service; new services
 | S55 | T20 | Pilot geometrikks | unit text diff empty |
 | S56 | T21 | Shrink `port-registry-audit` allowlist by pilot rows | allowlist diff |
 | S57 | T21 | Document the pattern | `docs/agents/integration-registry.md` section |
-| S58 | T22 | Diff the three DNS sources to prove they are one list | 3-way diff |
+| S58 | T22 | **DONE** — all four consumers import one file; measured the hand-list vs registry asymmetry instead of a 3-way diff | finding recorded in the T22 row |
 | S59 | T22 | Generate subdomains from the registry in `dns-blocker-config.nix` | rendered zone byte-identical |
 | S60 | T22 | Point `rpi3/default.nix` at the same derivation | render identical |
 | S61 | T22 | Delete `dns-local.nix` hand list + its assertion | host evals green |

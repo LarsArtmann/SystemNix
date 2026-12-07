@@ -10,7 +10,10 @@ _: {
     let
       cfg = config.services.shutdown-overlay;
 
-      shutdownOverlayShell = ./shutdown-overlay;
+      # A store-path STRING, not the bare path: restartTriggers fingerprints its
+      # value, and a bare path resolves inside the whole flake source, so every
+      # unrelated commit would restart the overlay.
+      shutdownOverlayShell = "${./shutdown-overlay}";
     in
     {
       options.services.shutdown-overlay = {

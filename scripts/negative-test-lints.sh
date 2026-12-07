@@ -970,7 +970,7 @@ eval_case pastebot bind-repointed fail 'pastebot-parity-audit: niri bind' \
 # Leg 3: disable the dms-paste module (the home module registers the
 # plugin) — the ':s' trigger dies while the Mod+Shift+C bind still points
 # at it; only the plugin assertion catches this shape.
-eval_case pastebot plugin-dropped fail 'pastebot-parity-audit: the paste-snippets DMS launcher plugin' \
+eval_case pastebot plugin-dropped fail 'pastebot-parity-audit: the .paste-snippets. DMS launcher plugin is not' \
   'sed:platforms/nixos/desktop/quickshell.nix:s|programs.dms-paste.enable = true;|programs.dms-paste.enable = false;|'
 # Leg 4: drop the SECOND clipboard entrypoint (Alt+C) — the primary bind is
 # untouched, so only a per-bind pin notices that one way into the picker died.
