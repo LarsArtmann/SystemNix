@@ -19,7 +19,9 @@
 # (production: the published https URL; the selftest: a fixture server).
 # The wiring in post-deploy-check.sh is separate; the selftest
 # (scripts/test-post-deploy-probe-fixtures.sh, Leg D) drives this SAME
-# function against a fixture HTTP server.
+# function against a fixture HTTP server. The Pocket ID door probe further
+# down (media_atlas_oidc_probe, Leg E) takes its issuer URL, client id and
+# provider key the same way.
 
 media_atlas_auth_gate_probe() { # media_atlas_auth_gate_probe <base-url> <timeout-seconds>
   # Always issues BOTH requests, then evaluates. Returns 0 = gate closed,
@@ -74,6 +76,63 @@ media_atlas_oidc_has_param() {
   return 1
 }
 
+# media_atlas_query_param <url> <name> — the raw (still percent-encoded)
+# value of one query parameter, "" when the URL has no such parameter.
+media_atlas_query_param() {
+  local query="${1#*\?}" pair
+  if [ "$query" = "$1" ]; then
+    return 0
+  fi
+  query="${query%%#*}"
+  while [ -n "$query" ]; do
+    pair="${query%%&*}"
+    if [ "$pair" = "$query" ]; then query=""; else query="${query#*&}"; fi
+    case "$pair" in
+    "$2="*)
+      printf '%s' "${pair#*=}"
+      return 0
+      ;;
+    esac
+  done
+  return 0
+}
+
+# media_atlas_url_unescape <value> — decodes `+` and %XX (form encoding) in
+# pure bash, so an issuer's rejection text reaches the operator readable.
+media_atlas_url_unescape() {
+  local s="${1//+/ }" out="" i=0 n=${#s} c h
+  while [ "$i" -lt "$n" ]; do
+    c="${s:$i:1}"
+    if [ "$c" = "%" ] && [ "$((i + 2))" -lt "$n" ]; then
+      h="${s:$((i + 1)):2}"
+      case "$h" in
+      [0-9A-Fa-f][0-9A-Fa-f])
+        printf -v c "\\x$h"
+        i=$((i + 2))
+        ;;
+      esac
+    fi
+    out+="$c"
+    i=$((i + 1))
+  done
+  printf '%s' "$out"
+}
+
+# media_atlas_header_location <header-file> — the value of the first
+# Location header in a curl -D capture, "" when the response carries none.
+media_atlas_header_location() {
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+    [Ll]ocation:*)
+      line="${line#*: }"
+      printf '%s' "${line%$'\r'}"
+      return 0
+      ;;
+    esac
+  done <"$1"
+}
+
 # media_atlas_oidc_probe — the Pocket ID door, post-deploy battery leg.
 #
 # The auth gate probe above proves the hub is CLOSED. This one proves the
@@ -89,34 +148,46 @@ media_atlas_oidc_has_param() {
 #     redirect exists only if discovery, DNS, the CA-signed TLS path and the
 #     client secret all worked INSIDE the hub's sandbox: the whole OIDC
 #     front half, short of the passkey ceremony.
+#   - the issuer accepts that authorization request: replaying the redirect
+#     against Pocket ID must open its sign-in interaction. An unknown
+#     client, an unregistered callback or a missing PKCE challenge makes
+#     Pocket ID answer with an error redirect instead — the failure the
+#     owner would see after clicking the button, caught here before the
+#     first click.
 #   - POST <base>/auth/register answers 404: OIDC mode closes passkey
 #     self-registration (the passkey-only build has OPEN registration).
 #
-# The register POST is a STATE-CHANGING request and is sent ONLY after the
-# begin redirect proved the OIDC provider is live: in that posture the hub
-# refuses the route before any handler runs, so the probe cannot create an
-# account. Against a passkey-only hub the probe stops at the begin leg and
-# never POSTs.
+# The register POST CANNOT create an account, whatever the hub answers: its
+# body is not valid JSON, so a hub with open registration rejects the
+# request before any service call (400) instead of registering the sender.
+# The status still tells the two postures apart (404 = route closed).
+#
+# `<issuer>/authorize` and `<issuer>/interaction` are Pocket ID's
+# authorization and sign-in endpoint shapes; an error redirect is detected
+# by its `error` parameter, not by one endpoint shape.
 #
 # The lib carries no hostname and no names: the caller passes the base URL,
 # the timeout, the issuer URL, the client id and the provider key.
-# `<issuer>/authorize` is Pocket ID's authorization endpoint shape.
 #
 # Sets:
 #   media_atlas_oidc_page_status        HTTP code of GET / (000 = transport fail)
 #   media_atlas_oidc_page_has_button    yes | no | "" (not evaluated)
 #   media_atlas_oidc_begin_status       HTTP code of the begin route ("" = not sent)
-#   media_atlas_oidc_begin_location     the redirect's Location header
+#   media_atlas_oidc_begin_location     the begin redirect's Location header
+#   media_atlas_oidc_issuer_status      HTTP code of the replayed authorize request ("" = not sent)
+#   media_atlas_oidc_issuer_location    that answer's Location header
 #   media_atlas_oidc_register_status    HTTP code of POST /auth/register ("" = not sent)
 #   media_atlas_oidc_verdict            the message to print
 # Returns 0 = door open, 1 = broken. The verdict is always set.
 media_atlas_oidc_probe() { # <base-url> <timeout-seconds> <issuer-url> <client-id> <provider-key>
   local base="$1" timeout="$2" issuer="$3" client_id="$4" provider="$5"
-  local page_tmp header_tmp body line location encoded_redirect
+  local page_tmp header_tmp body location encoded_redirect issuer_location raw_error
   media_atlas_oidc_page_status=""
   media_atlas_oidc_page_has_button=""
   media_atlas_oidc_begin_status=""
   media_atlas_oidc_begin_location=""
+  media_atlas_oidc_issuer_status=""
+  media_atlas_oidc_issuer_location=""
   media_atlas_oidc_register_status=""
   media_atlas_oidc_verdict="media-atlas Pocket ID door: probe did not run"
 
@@ -140,16 +211,7 @@ media_atlas_oidc_probe() { # <base-url> <timeout-seconds> <issuer-url> <client-i
 
   header_tmp="$(mktemp)"
   media_atlas_oidc_begin_status="$(curl -s --max-time "$timeout" -o /dev/null -D "$header_tmp" -w '%{http_code}' "$base/auth/oauth/$provider/begin" 2>/dev/null || true)"
-  location=""
-  while IFS= read -r line || [ -n "$line" ]; do
-    case "$line" in
-    [Ll]ocation:*)
-      location="${line#*: }"
-      location="${location%$'\r'}"
-      break
-      ;;
-    esac
-  done <"$header_tmp"
+  location="$(media_atlas_header_location "$header_tmp")"
   rm -f "$header_tmp"
   # shellcheck disable=SC2034  # read by the sourcing scripts (deploy evidence)
   media_atlas_oidc_begin_location="$location"
@@ -191,13 +253,45 @@ media_atlas_oidc_probe() { # <base-url> <timeout-seconds> <issuer-url> <client-i
     return 1
   fi
 
-  # Last leg, and only behind a live OIDC provider (see the header).
-  media_atlas_oidc_register_status="$(curl -s --max-time "$timeout" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{"email":"post-deploy-probe@example.invalid","display_name":"post-deploy probe"}' "$base/auth/register" 2>/dev/null || true)"
+  # Pocket ID's verdict on the request: does it know this client with this
+  # callback? A rejected request comes back as a redirect that carries the
+  # reason (to its error page, or to the callback as an OAuth error).
+  header_tmp="$(mktemp)"
+  media_atlas_oidc_issuer_status="$(curl -s --max-time "$timeout" -o /dev/null -D "$header_tmp" -w '%{http_code}' "$location" 2>/dev/null || true)"
+  issuer_location="$(media_atlas_header_location "$header_tmp")"
+  rm -f "$header_tmp"
+  # shellcheck disable=SC2034  # read by the sourcing scripts (deploy evidence)
+  media_atlas_oidc_issuer_location="$issuer_location"
+  raw_error="$(media_atlas_query_param "$issuer_location" error)"
+  if [ -n "$raw_error" ]; then
+    if [ "$raw_error" = "${issuer_location#*error=}" ]; then
+      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID rejects the authorization request — $(media_atlas_url_unescape "$raw_error")"
+    else
+      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID rejects the authorization request ($raw_error) — $(media_atlas_url_unescape "$(media_atlas_query_param "$issuer_location" error_description)")"
+    fi
+    return 1
+  fi
+  case "$media_atlas_oidc_issuer_status" in
+  2??) ;;
+  3??)
+    if [ -z "$issuer_location" ]; then
+      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID answered $media_atlas_oidc_issuer_status to the authorization request without a Location header (expected a 302 to its sign-in interaction)"
+      return 1
+    fi
+    ;;
+  *)
+    media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID answered $media_atlas_oidc_issuer_status to the authorization request (expected a 302 to its sign-in interaction; 000 = not reachable or its certificate is not trusted)"
+    return 1
+    ;;
+  esac
+
+  # Last leg (see the header: this request cannot create an account).
+  media_atlas_oidc_register_status="$(curl -s --max-time "$timeout" -o /dev/null -w '%{http_code}' -X POST --data '{' "$base/auth/register" 2>/dev/null || true)"
   if [ "$media_atlas_oidc_register_status" != "404" ]; then
-    media_atlas_oidc_verdict="media-atlas Pocket ID door: POST /auth/register returned $media_atlas_oidc_register_status (expected 404: OIDC mode closes passkey self-registration)"
+    media_atlas_oidc_verdict="media-atlas Pocket ID door: POST /auth/register answered $media_atlas_oidc_register_status (expected 404: OIDC mode closes passkey self-registration; another status means the route is live)"
     return 1
   fi
 
-  media_atlas_oidc_verdict="media-atlas Pocket ID door: login page links the sign-in, begin redirects to the issuer with the registered client and callback, registration closed"
+  media_atlas_oidc_verdict="media-atlas Pocket ID door: login page links the sign-in, begin redirects to the issuer with the registered client and callback, Pocket ID accepts the authorization request, registration closed"
   return 0
 }
