@@ -469,9 +469,9 @@
       imports = [
         {
           services.catalog.ai-meter = {
-            subdomain = null;
+            subdomain = "ai-meter";
             inherit (cfg) port;
-            description = "AI metering proxy for all OpenAI-compatible calls (loopback-only, no vHost)";
+            description = "AI metering proxy for all OpenAI-compatible calls (loopback proxies; ai-meter.<domain> is the static viewer page)";
             healthPath = "/health";
           };
         }
