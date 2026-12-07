@@ -717,14 +717,21 @@ let
             "dnsblockd_ca_cert"
             "dnsblockd_ca_key"
             "vrrp_auth_password"
-          ];
+          ]
+          # The NetBird client's setup key arrives the day its own encrypted
+          # file exists (platforms/nixos/secrets/netbird-rpi3.yaml arms
+          # services.netbird-client.enable, 2026-12-07). sops-nix installs
+          # every secret in ONE transaction, so the fourth name is accepted
+          # exactly while that module is enabled — never otherwise, which is
+          # what this leg exists to catch.
+          ++ pkgs.lib.optional rpi3.services.netbird-client.enable "netbird_setup_key";
           names = builtins.attrNames piSecrets;
           ownerKnown = owner: owner == null || owner == "root" || rpi3.users.users ? owner;
         in
         builtins.length names == builtins.length expected
         && builtins.all (n: builtins.elem n expected) names
         && builtins.all (s: ownerKnown s.owner) (builtins.attrValues piSecrets);
-      msg = "rpi3-dns declares a secret outside its two decryptable files, or one whose owner does not exist there: sops-nix installs every secret in one transaction, so the DNS failover would come up with none (2026-12-04)";
+      msg = "rpi3-dns declares a secret outside its decryptable files (the two DNS files, plus its own netbird-rpi3.yaml once the mesh client is armed), or one whose owner does not exist there: sops-nix installs every secret in one transaction, so the DNS failover would come up with none (2026-12-04)";
     }
     {
       # greetd rides graphical.target upstream, which nothing reaches here
