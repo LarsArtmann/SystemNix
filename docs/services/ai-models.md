@@ -83,9 +83,8 @@ Until then a `baseDir` override moves the module's tree but NOT those consumers.
   default is that one definition, so any host definition throws at eval. That
   throw is the feature — it is what stops a consumer from being pointed at a
   directory no tmpfiles rule creates.
-- **Remove a directory**: delete the `paths` attribute. Fresh hosts stop
-  creating it; existing disk content is NOT deleted (tmpfiles `d` rules never
-  remove) — reclaim by hand if the owner directive says so.
+- **Remove a directory**: delete the `paths` attribute — fresh hosts stop
+  creating it; existing disk content is NOT deleted (tmpfiles `d` never removes).
 
 ## Traps
 
