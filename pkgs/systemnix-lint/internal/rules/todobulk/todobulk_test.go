@@ -36,7 +36,7 @@ type leg struct {
 }
 
 // legs rebuilds every leg the shell gate's selftest asserts, then the
-// legs that pin the fail-open.
+// legs that pin removals and the fail-open.
 var legs = []leg{
 	{name: "no staged queue change passes", repo: queue(),
 		code: finding.ExitClean},

@@ -64,13 +64,9 @@
       # exact name (2026-12-07); journal-glob-lint rejects it for that reason.
       runnerCacheTrimService =
         let
-          trimTimer = lib.findFirst
-            (
-              name:
-              lib.hasPrefix "forgejo-runner-" name && lib.hasSuffix "-cache-trim.timer" name
-            )
-            null
-            (lib.attrNames config.systemd.timers);
+          trimTimer = lib.findFirst (
+            name: lib.hasPrefix "forgejo-runner-" name && lib.hasSuffix "-cache-trim.timer" name
+          ) null (lib.attrNames config.systemd.timers);
         in
         if trimTimer == null then null else "${lib.removeSuffix ".timer" trimTimer}.service";
 
@@ -916,30 +912,29 @@
             # timer nothing writes the ci_runner_cache_* metrics, so the
             # check could only ever be red.
             ++ lib.optional (runnerCacheTrimService != null) {
-                # The cap's own signal. ci_runner_cache_over_limit is written
-                # at the end of every trim run: 1 means the walk found the tree
-                # over the cap and could not evict enough (everything left is
-                # younger than min-age or pinned). A failed or never-run trim
-                # alerts through the unit's onFailure and the mount check above;
-                # this check covers the run that succeeds and still loses.
-                name = "CI Runner Cache Cap";
-                group = "Filesystem";
-                url = "http://localhost:${toString config.services.prometheus.exporters.node.port}/metrics";
-                # Two trim runs pass between probes, so one min-age-bound
-                # over-cap run does not page.
-                interval = "6h";
-                conditions = [
-                  "[STATUS] == 200"
-                  "[BODY] == pat(*\nci_runner_cache_trim_time_seconds *)"
-                  "[BODY] != pat(*ci_runner_cache_over_limit 1\n*)"
-                  "[BODY] == pat(*\nci_runner_cache_over_limit 0*)"
-                ];
-                # Exact unit name, interpolated from the declared timer (a
-                # glob here is both slow and linted out, see
-                # runnerCacheTrimService above).
-                alert = "The forgejo runner cache (/mnt/buildcache/ci-runner-cache) stayed over its 50 GiB cap after a trim run - hub CI runs keep growing it and nothing older than a day is left to evict. Read: journalctl -u '${runnerCacheTrimService}' and the ci_runner_cache_class_bytes lines in the node exporter metrics. Fix: raise services.forgejo.runnerCacheTrim.limitBytes, or clear pinned trees by hand after checking what owns them.";
-              }
-            ]
+              # The cap's own signal. ci_runner_cache_over_limit is written
+              # at the end of every trim run: 1 means the walk found the tree
+              # over the cap and could not evict enough (everything left is
+              # younger than min-age or pinned). A failed or never-run trim
+              # alerts through the unit's onFailure and the mount check above;
+              # this check covers the run that succeeds and still loses.
+              name = "CI Runner Cache Cap";
+              group = "Filesystem";
+              url = "http://localhost:${toString config.services.prometheus.exporters.node.port}/metrics";
+              # Two trim runs pass between probes, so one min-age-bound
+              # over-cap run does not page.
+              interval = "6h";
+              conditions = [
+                "[STATUS] == 200"
+                "[BODY] == pat(*\nci_runner_cache_trim_time_seconds *)"
+                "[BODY] != pat(*ci_runner_cache_over_limit 1\n*)"
+                "[BODY] == pat(*\nci_runner_cache_over_limit 0*)"
+              ];
+              # Exact unit name, interpolated from the declared timer (a
+              # glob here is both slow and linted out, see
+              # runnerCacheTrimService above).
+              alert = "The forgejo runner cache (/mnt/buildcache/ci-runner-cache) stayed over its 50 GiB cap after a trim run - hub CI runs keep growing it and nothing older than a day is left to evict. Read: journalctl -u '${runnerCacheTrimService}' and the ci_runner_cache_class_bytes lines in the node exporter metrics. Fix: raise services.forgejo.runnerCacheTrim.limitBytes, or clear pinned trees by hand after checking what owns them.";
+            }
             ++ [
               {
                 name = "Pool Mounted";
