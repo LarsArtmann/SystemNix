@@ -2610,7 +2610,7 @@ else
       elif ! printf '%s' "$media_atlas_exec_start" | grep -q -- '--auth-oidc-issuer'; then
         report_skip "media-atlas Pocket ID door: the running hub has no --auth-oidc-issuer flag (the Pocket ID wiring is not in this generation)"
       else
-        media_atlas_oidc_rc=1
+        media_atlas_oidc_rc=0
         # The probe sets the nine media_atlas_oidc_* globals (SC2154).
         media_atlas_oidc_verdict=""
         media_atlas_oidc_probe "https://map.$DOMAIN" "$VHOST_PROBE_TIMEOUT" "https://auth.$DOMAIN" "media-atlas" "pocket-id" || media_atlas_oidc_rc=$?
