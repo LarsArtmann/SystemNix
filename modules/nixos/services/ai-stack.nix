@@ -9,13 +9,22 @@ _: {
       pkgs,
       config,
       lib,
+      options,
       ...
     }:
     let
-      libHelpers = import ../../../lib/default.nix lib;
+      inherit (import ../../../lib/default.nix lib) rocm;
 
-      rocm = libHelpers.rocm { inherit pkgs; };
-      rocmEnv = rocm.env;
+      rocmSupport = rocm { inherit pkgs; };
+      rocmEnv = rocmSupport.env;
+
+      # Jan's model root is owned by ai-models; the fallback keeps this module
+      # evaluable on a host that imports it without ai-models.
+      janModels =
+        if options ? services.ai-models then
+          config.services.ai-models.paths.jan
+        else
+          "/data/ai/models/jan";
 
       # ============================================================================
       # IMPORTANT: Do NOT add overrideAttrs with -DGGML_HIP_MFMA=ON here.
@@ -39,7 +48,7 @@ _: {
       # Single-sourced in lib/rocm.nix (2026-11-28) so the llama-chat iGPU unit
       # and this system package are the same derivation by construction.
       # ============================================================================
-      llama-cpp-rocwmma = rocm.llamaCppHip;
+      llama-cpp-rocwmma = rocmSupport.llamaCppHip;
 
       cfg = config.services.ai-stack;
     in
@@ -76,11 +85,15 @@ _: {
             name = "gpu-python";
             runtimeInputs = [ pkgs.coreutils ];
             text = ''
+              if [ "$#" -eq 0 ]; then
+                printf 'usage: gpu-python <command> [args...]\n' >&2
+                exit 2
+              fi
               exec env \
                 PYTORCH_CUDA_ALLOC_CONF="per_process_memory_fraction:''${GPU_MEM_FRACTION:-0.95}" \
-                HSA_OVERRIDE_GFX_VERSION=${rocm.env.HSA_OVERRIDE_GFX_VERSION} \
-                HSA_ENABLE_SDMA=${rocm.env.HSA_ENABLE_SDMA} \
-                LD_LIBRARY_PATH="${rocm.makeLdLibraryPath lib}" \
+                HSA_OVERRIDE_GFX_VERSION=${rocmEnv.HSA_OVERRIDE_GFX_VERSION} \
+                HSA_ENABLE_SDMA=${rocmEnv.HSA_ENABLE_SDMA} \
+                LD_LIBRARY_PATH="${rocmSupport.makeLdLibraryPath lib}" \
                 "''${@}"
             '';
           })
@@ -95,7 +108,7 @@ _: {
             runtimeInputs = [ pkgs.coreutils ];
             text = ''
               exec env \
-                LD_LIBRARY_PATH="${rocm.makeLdLibraryPath lib}" \
+                LD_LIBRARY_PATH="${rocmSupport.makeLdLibraryPath lib}" \
                 ${lib.getExe' llama-cpp-rocwmma "llama-server"} \
                 "''${@}"
             '';
@@ -108,7 +121,7 @@ _: {
             name = "llamacpp-server";
             runtimeInputs = [ pkgs.coreutils ];
             text = ''
-              MODEL_DIR="/data/llamacpp-models/gemma-4-12B-qat-uncensored-hauhaucs-balanced"
+              MODEL_DIR="${janModels}/llamacpp/models/gemma-4-12B-qat-uncensored-hauhaucs-balanced"
               MODEL="''${MODEL_DIR}/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf"
               MMPROJ="''${MODEL_DIR}/mmproj-Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf"
               MTP="''${MODEL_DIR}/mtp-gemma-4-12B-it.gguf"

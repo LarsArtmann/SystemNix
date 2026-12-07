@@ -187,6 +187,30 @@ in
       journal.enable = false;
       memoryMax = "768M";
 
+      # Nothing on this host consumes either telemetry path (measured
+      # 2026-12-07, boot f461d3b4, generation 4):
+      #
+      #   otlpEndpoint = null — there is no OTLP collector here (`ss -ltn`
+      #   showed 0 listeners on 4318), so the exporter retried a loopback
+      #   connection that could never succeed: its goroutine held 1926 of the
+      #   process's CPU ticks at 400 s uptime against the main goroutine's
+      #   2115, i.e. ~6% of one core burned forever on a 1 GB box serving 184
+      #   queries in 9.5 min as the BACKUP peer. Exporting to evo-x2 instead
+      #   is the open alternative (plan Q1) — it would put LAN traffic on the
+      #   boot path of a host whose DNS must answer with the LAN down.
+      #
+      #   otelObserver.enable = false — the observer writes
+      #   /var/lib/prometheus-node-exporter/textfile_collectors, and this
+      #   host's node_exporter runs WITHOUT the textfile collector (see the
+      #   prometheus.exporters.node block below: "no textfile directory"), so
+      #   its output had no reader. It cost 12.1 s wall / 1.8 s CPU / 8.8 MB
+      #   of SD reads per fire at a 60 s interval. Re-arm it in the same change
+      #   that adds the collector, never before: with the stats API wedged
+      #   (plan T7) every sample fails closed and the file only ever carries
+      #   `observer_ok 0`, which is a fleet-wide false red.
+      otelEndpoint = null;
+      otelObserver.enable = false;
+
       # Local DNS records — mirror evo-x2 for LAN consistency.
       # On failover, clients query rpi3 and get the same home.lan records.
       localRecords =

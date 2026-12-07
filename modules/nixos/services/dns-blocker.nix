@@ -313,16 +313,21 @@ _: {
             # byte-identical while the switch is off.
             pprof_enabled = true;
           }
+          // lib.optionalAttrs (cfg.otelEndpoint != null) {
+            # OTLP trace export (Go otlptracehttp: bare host:port, no scheme —
+            # dnsblockd strips an optional http:// itself,
+            # internal/otel/otel.go:97). Full instrumentation exists upstream
+            # (tracking.Dispatch / tracking.batchFlush + stats-API handler
+            # spans) but was dark until this key was set (2026-08-31 coverage
+            # audit). Metrics cardinality concerns do NOT apply to spans — span
+            # attributes never create unbounded metric series.
+            #
+            # Optional, like pprof above: `null` omits the key so the export is
+            # off instead of retrying a dead collector forever. With the default
+            # set the rendered YAML stays byte-identical.
+            otlp_endpoint = cfg.otelEndpoint;
+          }
           // {
-            # OTLP trace export to the local SigNoz collector (Go
-            # otlptracehttp: bare host:port, no scheme — dnsblockd strips an
-            # optional http:// itself, internal/otel/otel.go:97). Full
-            # instrumentation exists upstream (tracking.Dispatch /
-            # tracking.batchFlush + stats-API handler spans) but was dark
-            # until this key was set (2026-08-31 coverage audit). Metrics
-            # cardinality concerns do NOT apply to spans — span attributes
-            # never create unbounded metric series.
-            otlp_endpoint = "localhost:${toString ports.signoz-otlp-http}";
             ca_cert_file = "${caCert}";
             ca_key_file = "${caKey}";
             blocklist_mapping_file = "${processedBlocklist}/mapping.json";
@@ -623,6 +628,48 @@ _: {
           type = types.port;
           default = ports.dns-blocker-stats;
           description = "Port for dnsblockd stats API (localhost only)";
+        };
+
+        otelEndpoint = mkOption {
+          type = types.nullOr types.str;
+          default = "localhost:${toString ports.signoz-otlp-http}";
+          description = ''
+            Upstream koanf key `otlp_endpoint`: where the OTLP/HTTP span
+            exporter sends traces (Go otlptracehttp — bare `host:port`, NO
+            scheme; dnsblockd strips an optional `http://` itself).
+
+            `null` renders NO `otlp_endpoint` key, which disables span export
+            on that host. Use it where no collector listens: the exporter
+            otherwise retries a connection that can never succeed, which costs
+            a permanently-running goroutine, ~6% of a core on a Pi 3 (measured
+            2026-12-07: the exporter goroutine held 1926 of the process's CPU
+            ticks at 400 s uptime) and every span buffered for a sink that does
+            not exist. On evo-x2 the collector is local, so the default costs
+            nothing there; a host that WANTS traces from a remote collector
+            sets that endpoint explicitly instead of leaving this pointed at a
+            loopback nobody listens on.
+          '';
+        };
+
+        otelObserver = {
+          enable = mkOption {
+            type = types.bool;
+            default = true;
+            description = ''
+              The `dnsblockd-otel-observer` oneshot plus its 60 s timer: sample
+              the exporter's error counter and the blocklist ages into
+              `/var/lib/prometheus-node-exporter/textfile_collectors` for a
+              node_exporter textfile collector.
+
+              Turn it OFF where nothing scrapes that directory. The unit is not
+              free: 12.1 s wall / 1.8 s CPU / 8.8 MB read per fire, a ~20% duty
+              cycle plus ~3% of a core (measured on rpi3-dns 2026-12-07), and on
+              a host without the textfile collector it spends all of it writing
+              a file no reader opens. The same host's stats API also wedges (the
+              2026-08-27 / 2026-09-06 class), so every sample there fails closed
+              and the artifact carries only `observer_ok 0`.
+            '';
+          };
         };
 
         pprofEnabled = mkOption {
@@ -2043,7 +2090,7 @@ _: {
             # would never have aged out. The gauge is the age of the STALEST
             # list, computed by scripts/lib/blocklist-freshness.sh (fixture-
             # tested in checks.dnsblockd-blocklist-freshness-selftest).
-            services.dnsblockd-otel-observer = {
+            services.dnsblockd-otel-observer = lib.mkIf cfg.otelObserver.enable {
               description = "dnsblockd OTel-export + blocklist-freshness gauges for node_exporter";
               inherit onFailure;
               serviceConfig = {
@@ -2201,7 +2248,7 @@ _: {
                   "${lib.getExe observer}";
               };
             };
-            timers.dnsblockd-otel-observer = {
+            timers.dnsblockd-otel-observer = lib.mkIf cfg.otelObserver.enable {
               description = "Sample dnsblockd exporter + blocklist freshness gauges";
               wantedBy = [ "timers.target" ];
               timerConfig = {

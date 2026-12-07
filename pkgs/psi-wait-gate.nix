@@ -150,16 +150,26 @@ writeShellApplication {
     trip_blocks() {
       RET_TRIP_AGE_MIN=-1
       [ "$TRIP_WINDOW_MIN" -gt 0 ] || return 1
-      local last_trip
-      last_trip=$(tr -d '[:space:]' <"$TRIP_STATE_FILE" 2>/dev/null || true)
-      case "$last_trip" in
-      ''' | *[!0-9]*)
-        if [ -n "$last_trip" ]; then
-          echo "WARN: unparseable last-trip epoch '$last_trip' — treating as no-trip-ever" >&2
-        fi
+      # Take the MAX numeric epoch in the file, never a whitespace-stripped
+      # concatenation. The guard writes one line, but a torn write or a
+      # second writer can leave several (live 2026-12-07: the file held
+      # "1796620147\n1796620217"). Stripping whitespace glued them into one
+      # 20-digit number whose age came out hugely negative and clamped to
+      # "a trip just happened" — permanent, silent blocking. The newest
+      # (max) epoch is the conservative reading for a trip gate.
+      local tok best=0 saw=0
+      for tok in $(tr -s '[:space:]' ' ' <"$TRIP_STATE_FILE" 2>/dev/null || true); do
+        saw=1
+        case "$tok" in
+        *[!0-9]*) continue ;;
+        esac
+        if [ "$tok" -gt "$best" ]; then best="$tok"; fi
+      done
+      local last_trip="$best"
+      if [ "$saw" -eq 1 ] && [ "$last_trip" -eq 0 ]; then
+        echo "WARN: unparseable last-trip epoch in '$TRIP_STATE_FILE' — treating as no-trip-ever" >&2
         return 1
-        ;;
-      esac
+      fi
       [ "$last_trip" -gt 0 ] || return 1
       local age_min
       age_min=$((($(date +%s) - last_trip) / 60))
@@ -340,6 +350,23 @@ writeShellApplication {
       ON_EXHAUSTED=refuse
       must_admit_now "selftest 11 (refuse mode admits when calm)"
       ON_EXHAUSTED=proceed
+
+      # 12: a MULTI-LINE last-trip whose epochs are ALL aged must ADMIT.
+      # Whitespace-stripping glued them into one 20-digit future epoch whose
+      # negative age clamped to "a trip just happened" — permanent blocking
+      # (live 2026-12-07 the file held two epochs). MAX parsing fixes it.
+      TRIP_WINDOW_MIN=60
+      printf 'some avg10=1.00\n' >"$PSI_F"
+      printf '%s\n%s\n' "$((now - 120 * 60))" "$((now - 180 * 60))" >"$TRIP_F"
+      must_admit_now "selftest 12 (multi-line, all aged, admits)"
+
+      # 13: multi-line with the NEWEST epoch fresh still HOLDS (max is the
+      # conservative reading — the gate must not admit on the older line)
+      printf '%s\n%s\n' "$((now - 180 * 60))" "$((now - 30 * 60))" >"$TRIP_F"
+      MAX_WAIT_SEC=2
+      must_exhaust "selftest 13 (multi-line, newest fresh, holds the wait)"
+      MAX_WAIT_SEC=1200
+      TRIP_WINDOW_MIN=0
 
       if [ "$PASS" -ne "$EXPECT" ]; then
         fail "selftest count drift: $PASS PASS vs $EXPECT expected"
