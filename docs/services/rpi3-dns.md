@@ -85,8 +85,9 @@ leaves no room for an OTel pipeline, so the direction is pull, not push.
 
 - **Exporter:** `services.prometheus.exporters.node` in `platforms/nixos/rpi3/default.nix`, on
   `ports.signoz-node-exporter` (9400), `listenAddress = "0.0.0.0"`. Twelve collectors: cpu, diskstats, filesystem,
-  hwmon, loadavg, meminfo, netdev, pressure, stat, systemd, time, vmstat. Two excludes keep the set lean
-  (no textfile dir, no process collector).
+  hwmon, loadavg, meminfo, netdev, pressure, stat, systemd, time, vmstat; the off-by-default textfile and process
+  collectors stay off. Two `extraFlags` narrow it further: `--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run).*$`
+  and `--collector.netdev.device-exclude=^(lo|wg.*|veth.*|br-.*|tailscale.*)$`.
 - **Firewall:** `openFirewall = false`; the accept is one LAN-scoped rule in `networking.firewall.extraCommands`
   (`iptables -w -A nixos-fw -s 192.168.1.0/24 -p tcp --dport 9400 -j nixos-fw-accept`). `extraInputRules` is an
   nftables-only option and does not exist here (`networking.nftables.enable` is false, so this host is iptables). Use
@@ -157,6 +158,24 @@ minutes carry both full parses. Anything quoting a CPU percentage from a fresh b
   reader. Re-arm it only in the change that adds the collector;
 - a `persistent = true` nix-gc timer whose window was missed fires at boot; it now runs at a fixed 04:30 with
   `persistent = false`.
+
+**Deployed 2026-12-07 11:00 (generation `1i6jvf40…`, deploy log `~/.cache/rpi3/deploy-20261207-105625.log`).** The
+switch's own unit list is the first proof: *"stopping the following units: dnsblockd-otel-observer.timer,
+dnsblockd.service"* — the observer left the generation. After the switch:
+
+| Signal | Before (gen 7, 10 h uptime) | After (gen `1i6jvf40`, 1 min) |
+| --- | --- | --- |
+| `otlp_endpoint` in the live config | `localhost:4318` (no listener) | **key absent** |
+| `dnsblockd-otel-observer` unit files | 1 service + 1 timer, firing every 60 s | **0**, timer `inactive`, `CPUUsageNSec` unset |
+| `nix-gc.timer` | `Persistent` unset→yes, next elapse from a missed boot window | `OnCalendar=*-*-* 04:30:00`, `Persistent` off |
+| dnsblockd unit CPU, identical 90 s window | **4 230 ms** (4.7 % of a core) | **245 ms** (0.27 %) |
+| `processed` artifact | 182 MB (mapping + 104 MB `unbound.conf`) | **83 MB**, `mapping.json` only |
+
+Caveat, stated rather than smoothed: the two 90 s windows are the same method but not a controlled experiment — the
+before window ran on a 10 h process, the after one on a process restarted a minute earlier, and the exporter is the
+only functional change inside that unit. A 24 h re-read is the confirmation; the direction is unambiguous either way
+(245 ms in 90 s cannot hide a 4.2 s consumer). The mapping parse itself is UNCHANGED by design: `extras_and_validation`
+still reads 24 875 ms, because the file is load-bearing (§ below).
 
 **Stats-API wedge seen at generation 4, gone at generation 7:** `/health` and `/metrics` on the loopback stats
 API **hung** at generation 4 this morning (0 bytes after 45 s and 25 s) while both answer in under 4 ms on
