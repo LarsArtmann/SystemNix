@@ -90,7 +90,7 @@ Tag legend: `[ready]` agent-actionable · `[blocked:user]` needs sudo/browser/ex
 - [ ] [ready] **VM tests for the 2026-08-14 Gatus patterns** + `tests/test-buildcache.nix` + provisioner-idempotency VM test. **Source:** monitoring-gap report §C.9, 08-14 18-29 §f.18, 08-16 06-38 §b.4
 - [ ] [ready] **Add `--force` flag to deploy.sh for phantom metrics** (documented escape hatch)
 - [ ] [ready] **Refactor discordsync to use a shared HTTP gate helper** (`mkHttpGate`) or extend mkDnsGate; move gate helpers to `lib/gates.nix`; add eval-time asserts
-- [ ] [ready] **Retire stale ZFS-VM scripts/workflow remnants** (`scripts/zfs-vm-*.sh`, `systems/zfs-vm.nix`)
+- [x] [ready] **Retire stale ZFS-VM scripts/workflow remnants** (`scripts/zfs-vm-*.sh`, `systems/zfs-vm.nix`) **DONE 2026-12-07: whole scaffold removed — `systems/zfs-vm.nix` plus its only reference `nixosConfigurations."zfs-vm"` in flake.nix, and `scripts/zfs-vm-{backup,deepdive,survey}.sh`, which all drove that VM (`nix build .#nixosConfigurations.zfs-vm…` would have been a dead attribute). evo-x2/rpi3-dns/darwin eval green after the removal; the stale `zfs-vm is EXCLUDED` note left `scripts/catalog-inventory.sh`. `pkgs/freebsd-zfs-vm.nix` kept — a standalone FreeBSD image launcher with no dependency on the VM config.**
 - [ ] [ready] **deploy-window journal anchoring + retry/backoff on external HTTP checks**. **Source:** 08-18 20-38 §e.6-7
 - [ ] [ready] **Annotate appendix-only ARCHIVED reports** — 11 archived 2026-08-1x files (authoritative list in archived `2026-08-12_20-52` §b.1/§b.2)
 - [ ] [ready] **AGENTS.md compression session** — ~263KB now (grew ~180KB in August); dedicated session: move incident narratives to gotchas-archive, keep enduring rules
