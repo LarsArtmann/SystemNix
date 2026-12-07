@@ -109,6 +109,17 @@ Only do this once io PSI has actually drained (`cat /proc/pressure/io` — some 
 
 A Zone-6-shaped wedge (guard killed mid-trip with churn units stopped) is therefore visible: frozen textfile → fresh composite 0 → Gatus red, plus the stopped churn units are named by the churn metrics' last emission.
 
+## Pre-deploy harness: how `guard-sim` builds the guard (fixed 2026-12-07)
+
+Before a deploy, run the harness once per shape — it exists for exactly the case "the guard was edited and is not built yet", so it builds the script it simulates:
+
+```bash
+nix run .#guard-sim -- host    # the evo-x2 shape
+nix run .#guard-sim -- test    # the VM node shape
+```
+
+How the build works since 2026-12-07: one `nix eval --raw --apply` on the shape's `serviceConfig.ExecStart` prepends `builtins.attrNames (builtins.getContext s)` to the value, so the eval prints the ExecStart string's derivation context — one `.drv` per line — followed by the ExecStart path on the last line, and `nix-store --realise` runs on those `.drv` paths (an ExecStart whose context is empty dies with "names no derivation to build"). Until 2026-12-07 the script realised the ExecStart's OUTPUT store path directly, a verb that can only substitute and cannot build an output that is not in the store, so after every guard edit the run died rc 2 (`don't know how to build these paths`, then `guard-sim: building the host guard script failed`) and worked only while that output was already built — the general trap is AGENTS.md's "`nix build <drv>` builds NOTHING on this nix". Proof (2026-12-07): with a guard that was not in the store, the unfixed script died rc 2 for both shapes; the fixed one built the derivation and passed 14/14 scenarios and 4/4 unit-call legs for `host`, and `test nopattern` built and passed. Untested edge: a warm eval cache that returns a context whose `.drv` has been garbage-collected — expected to fail closed at the same realise. `--live`, `--guard <binary>` and `--list` are unchanged.
+
 ## Deploy gate vs guard Zone 6 — division of labor (no double-fixing)
 
 Two different mechanisms cover the same IO-storm class — do not conflate them:
