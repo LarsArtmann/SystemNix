@@ -69,14 +69,14 @@ var legs = []leg{
 	{name: "a heading inside a fence", body: "[fence-heading-ref](target.md#fenced-heading)", target: "target.md#fenced-heading"},
 	{name: "a real link between two code spans",
 		body:   "`span one` then [real-between-spans](target.md#missing-code-span) then `span two`",
-		target: "target.md#missing-code-span", col: 18},
+		target: "target.md#missing-code-span", col: 17},
 	{name: "good anchor", body: "[good-anchor](target.md#section-one)"},
 	{name: "punctuation dropped from the slug", body: "[good-dot](target.md#dotted-heading-v2)"},
 	{name: "first duplicate of a heading", body: "[good-dup-1](target.md#dup-1)"},
 	{name: "a link inside a fence", body: "```\n[fenced](broken-in-fence.md)\n```"},
 	{name: "a generic invocation in code spans", body: "`Evaluate[T](expr, opts...) Action[T]` must never parse as a link"},
 	{name: "a good link between two code spans",
-		body: "`span one` then [good-between-spans](target.md#section-one) then `span two`", col: 18},
+		body: "`span one` then [good-between-spans](target.md#section-one) then `span two`", col: 17},
 	{name: "a link whose text is ticked", body: "[`ticked text`](target.md#section-one)"},
 	{name: "a file target", body: "[good-file](target.md)"},
 	{name: "a same-file anchor", body: "[good-same-file](#in-doc)"},
@@ -161,7 +161,7 @@ func TestSelftestDocument(t *testing.T) {
 		{10, 1, "#nope"},
 		{11, 1, "target.md#dup-2"},
 		{12, 1, "target.md#fenced-heading"},
-		{14, 18, "target.md#missing-code-span"},
+		{14, 17, "target.md#missing-code-span"},
 	}
 	if len(report.Findings) != len(broken) {
 		t.Fatalf("%d finding(s), want %d:\n%s", len(report.Findings), len(broken), messages(report.Findings))
