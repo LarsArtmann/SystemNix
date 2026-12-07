@@ -205,8 +205,10 @@ func TestScope(t *testing.T) {
 		want = append(want, file)
 	}
 	slices.Sort(want)
-	if got := scope(root); !slices.Equal(slices.Sorted(got), want) {
-		t.Fatalf("scope = %v, want %v", got, want)
+	listed := scope(root)
+	slices.Sort(listed)
+	if !slices.Equal(listed, want) {
+		t.Fatalf("scope = %v, want %v", listed, want)
 	}
 	for _, file := range []string{
 		"docs/agents/.hidden.md", "docs/agents/sub/b.md",
