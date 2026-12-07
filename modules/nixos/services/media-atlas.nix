@@ -97,6 +97,19 @@
       oidcClientId = "media-atlas";
       oidcProviderKey = "pocket-id";
 
+      # The Pocket ID row the hub depends on, pinned as LITERALS on purpose
+      # (the paperless precedent): an assertion that reads the same bindings
+      # it checks is immune to a mutation moving both sides. It is applied
+      # to the PROVISIONED client list, the registry fan-out's result.
+      mediaAtlasOidcClientOk =
+        client:
+        client.clientId == "media-atlas"
+        && client.pkceEnabled
+        &&
+          client.callbackURLs == [
+            "https://map.${config.networking.domain}/auth/oauth/pocket-id/callback"
+          ];
+
       # Same gate as the gatus/miniflux enableOidc: the client exists only
       # where the provisioner runs. Off would mean no oidc values, no
       # credential and no client row — the hub would run passkey-only,
@@ -423,13 +436,29 @@
             after = [
               "postgresql.service"
               "immich-api-key-provision.service"
-            ];
-            wants = [ "postgresql.service" ];
+              # The LoadCredential below reads the Pocket ID client secret
+              # when the unit starts, so the provisioner that writes it must
+              # have run first — at boot and inside a switch transaction.
+            ]
+            ++ lib.optionals oidcEnabled [ "pocket-id-provision.service" ];
+            wants = [
+              "postgresql.service"
+            ]
+            ++ lib.optionals oidcEnabled [ "pocket-id-provision.service" ];
             # immich-api-key-provision renders the outbound Immich key the
             # serve flags point at, so it must have converged before the hub
             # starts; if it failed, onFailure pages instead of the hub flapping
             # on a missing key file. Hard ordering (not just wants) so a failed
             # converger never boots a hub on a missing key.
+            #
+            # pocket-id-provision stays wanted and ordered, never required and
+            # never PartOf: Requires=/PartOf= would propagate every restart of
+            # the provisioner to the hub, and deploy.sh restarts it in its
+            # provisioner loop — the hub would bounce there AND again in its
+            # own batch right after (the double bounce that SIGKILLs a start
+            # mid journal replay, 2026-11-24). That batch runs after the loop,
+            # so its ONE bounce is also what re-binds the credential after a
+            # rotated secret.
             requires = [
               "immich-api-key-provision.service"
             ];
@@ -456,6 +485,29 @@
                 ProtectHome = "read-only";
               })
               (serviceDefaults { })
+              (lib.optionalAttrs oidcEnabled {
+                # systemd (PID 1, root) copies the client secret out of Pocket
+                # ID's 0750 pocket-id:pocket-id directory at EVERY unit start
+                # and hands it to this hardened unit as a read-only file
+                # owned by the service user; ExecStart names it through
+                # $CREDENTIALS_DIRECTORY (hub.auth.oidc.clientSecretFile
+                # above). The hub user never gains entry to the client-secrets
+                # directory: a compromised hub reads its own secret and no
+                # other service's. A missing source FAILS the start
+                # (243/CREDENTIALS, probed on systemd 262), so a hub that
+                # cannot read its client secret never comes up in the
+                # passkey-only posture, which upstream ships with open
+                # registration.
+                LoadCredential = [
+                  "pocket-id-secret:${config.services.pocket-id.dataDir}/client-secrets/${oidcClientId}"
+                ];
+                # OIDC discovery and the token exchange go to auth.<domain>
+                # over the dnsblockd-CA-signed TLS: point Go at the NixOS
+                # bundle that carries it (browser-history/miniflux pattern).
+                Environment = [
+                  "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt"
+                ];
+              })
               # The journal rides the QLC root — never compete with the
               # desktop or Immich for I/O.
               ioTier.background
@@ -639,6 +691,27 @@
               inherit (hubCfg) port;
               inherit subdomain;
               vHost.layer = "plain";
+              # Native OIDC (Pocket ID), Layer 1: the hub runs its own OIDC
+              # client, so the vHost stays plain (forward-auth above a
+              # native-OIDC app is the double-auth loop). The callback is
+              # byte-exact the hub's: <public URL>/auth/oauth/<provider key>/
+              # callback (media-atlas identity.Derive + identity.ProviderKey).
+              # The hub's OAuth library always sends PKCE S256 and Pocket ID
+              # requires the client to allow it. The assertion at the bottom
+              # of this module pins this row against the provisioned list.
+              oidc =
+                if oidcEnabled then
+                  {
+                    name = "MediaAtlas";
+                    clientId = oidcClientId;
+                    launchURL = hubPublicUrl;
+                    callbackURLs = [
+                      "${hubPublicUrl}/auth/oauth/${oidcProviderKey}/callback"
+                    ];
+                    pkceEnabled = true;
+                  }
+                else
+                  null;
               checks = [
                 {
                   name = "MediaAtlas hub ready";
@@ -688,6 +761,23 @@
                     "[BODY] == pat(*\"rollup\":\"fresh\"*)"
                   ];
                   alert = "MediaAtlas nightly stale — a last-success stamp is missing or >36h old (per-timer ages on /health/timers). Check: journalctl -u media-atlas-poll-embeddings -u media-atlas-umap -u media-atlas-lane-join -n 50.";
+                }
+              ]
+              ++ lib.optionals oidcEnabled [
+                {
+                  # The Pocket ID sign-in door. The begin route runs OIDC
+                  # discovery on first use, so a dead IdP, a lost client
+                  # secret or a broken DNS/TLS path inside the hub's sandbox
+                  # surfaces here within a minute instead of on the owner's
+                  # next click (2026-12-06: the button answered 500 until the
+                  # owner hit it). 302 = the redirect to Pocket ID's authorize
+                  # endpoint; gatus does not follow it.
+                  name = "MediaAtlas Pocket ID sign-in";
+                  group = "Media";
+                  path = "/auth/oauth/${oidcProviderKey}/begin";
+                  interval = "60s";
+                  conditions = [ "[STATUS] == 302" ];
+                  alert = "MediaAtlas Pocket ID sign-in failing — the begin route on ${hubPublicUrl} does not redirect to Pocket ID (expected 302). Check: journalctl -u media-atlas -n 50, https://auth.${config.networking.domain}, and the hub's client secret in /var/lib/pocket-id/client-secrets/${oidcClientId}.";
                 }
               ];
               homepage = {
@@ -741,8 +831,45 @@
               assertion = !hubCfg.dbBackup.enable || cfg.hub.enable;
               message = "services.media-atlas.hub.dbBackup.enable requires hub.enable (journal path + peer-auth user).";
             }
+            {
+              # A hub host must not sit in upstream's passkey-only posture:
+              # that build has OPEN self-registration with one account slot,
+              # reachable from the LAN and every NetBird peer.
+              assertion = !cfg.hub.enable || oidcEnabled;
+              message = "services.media-atlas.hub needs Pocket ID provisioning (services.pocket-id-config.enable and provision.enable): without its OIDC client the hub runs passkey-only, which upstream ships with open registration.";
+            }
+            {
+              # The Pocket ID half and the hub half must describe ONE client.
+              # This reads the PROVISIONED list (the registry fan-out's
+              # result), so a broken oidc field, a dropped row or a drifted
+              # callback all fail eval instead of every sign-in at runtime.
+              assertion =
+                !(cfg.enable && cfg.hub.enable && oidcEnabled)
+                || (
+                  (options.services.media-atlas.hub.auth ? oidc)
+                  && hubCfg.auth.publicUrl == hubPublicUrl
+                  && hubCfg.auth.oidc.issuer == "https://auth.${config.networking.domain}"
+                  && hubCfg.auth.oidc.clientId == oidcClientId
+                  && hubCfg.auth.oidc.clientSecretFile != ""
+                  && builtins.any mediaAtlasOidcClientOk (
+                    config.services.pocket-id-config.provision.oidcClients
+                    ++ config.services.pocket-id-config.provision.extraOidcClients
+                  )
+                );
+              message = "media-atlas: the hub's Pocket ID wiring is incoherent — services.media-atlas.hub.auth must carry the public URL ${hubPublicUrl}, issuer https://auth.${config.networking.domain}, client id ${oidcClientId} and a secret file, and the provisioned Pocket ID client list must contain { clientId = \"media-atlas\"; pkceEnabled = true; callbackURLs = [ \"https://map.${config.networking.domain}/auth/oauth/pocket-id/callback\" ]; }. Every Pocket ID sign-in would fail at the callback.";
+            }
           ];
         }
+
+        # Secret auto-rotation map (pocket-id-config.autoRotation.clientConsumers):
+        # a rotated media-atlas secret restarts the hub, whose LoadCredential
+        # is read at unit start (the miniflux/summit-planner form: a plain
+        # restart reloads it).
+        (lib.optionalAttrs (cfg.enable && hubCfg.enable && oidcEnabled) {
+          services.pocket-id-config.autoRotation.clientConsumers.${oidcClientId} = [
+            "media-atlas.service"
+          ];
+        })
       ];
     };
 }

@@ -1,3 +1,22 @@
+## Live pool addendum (2026-12-07 01:0x)
+
+One report on deleting the Crush `ci-probe` hook, written the same session as a
+Xeon 658X comparison that was wrong on its first answer.
+`2026-12-07_01-07_ci-probe-hook-deleted-from-crush-config-two-unpushed-commits-live-config-still-registers-it-and-a-xeon-658x-comparison-wrong-once-then-verified-status-self-review.md`:
+the hook, its 350-line fixture matrix, its module option, every flake assertion
+naming it, and its docs/page/README/FEATURES/TODO rows are gone from
+`~/projects/crush-config` (`abc0883` + `a942fec`, both **unpushed**); five targeted
+flake checks and `nix flake check --no-build` are green; no absence assertion and
+no retirement note exist yet. The live host is unchanged — `~/.config/crush/crushrc:181`
+still registers the hook from locked rev `9b0bfa111e9e`, so landing is push →
+`nix flake update crush-config` → deploy → trash the orphan
+`~/.local/state/crush-config/ci-probe/` (one BLOCKED row minted in crush-config's
+TODO_LIST). Two self-inflicted defects are recorded in section (d): a fabricated
+first Xeon answer (64 cores / 12-channel / MRDIMM-8800 claimed for a 24-core,
+8-channel workstation part) and a `| tail` verdict pipeline that reported tail's
+exit code as the build's. Harvest: one crush-config queue row, zero SystemNix
+rows (the fix lives in the other repo).
+
 ## Live pool addendum (2026-12-07 00:1x)
 
 One report on the media-atlas parse error and what its verification legs exposed.

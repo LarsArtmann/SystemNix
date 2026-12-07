@@ -119,6 +119,16 @@ in
         53
       ];
       allowedUDPPorts = [ 53 ];
+      # node_exporter is scraped by the SigNoz collector on evo-x2, so the
+      # fleet port has to be reachable ACROSS the LAN — but only from it.
+      # This host keeps the explicit-port model (evo-x2 trusts eno1 wholesale
+      # via trustedInterfaces; the Pi does not), so the accept is pinned to
+      # the LAN source and appended to the nixos-fw chain before the final
+      # refuse rule. iptables, not ip46tables: an IPv4 source in an ip6tables
+      # rule aborts the whole firewall script under `set -e`.
+      extraCommands = ''
+        iptables -w -A nixos-fw -s ${subnet} -p tcp --dport ${toString ports.signoz-node-exporter} -j nixos-fw-accept
+      '';
     };
   };
 
@@ -234,6 +244,68 @@ in
       routerID = 53;
       subnetPrefix = 24;
       passwordFile = config.sops.templates."dns-failover-env".path;
+    };
+
+    # Metrics (2026-12-07): the same node_exporter evo-x2 scrapes on loopback,
+    # on the same fleet port, but bound to the LAN — the Pi cannot host a
+    # collector (886 MiB RAM; dnsblockd already holds ~445 MB), so evo-x2
+    # PULLS from it. The collector renames every series to rpi3_node_*
+    # (modules/nixos/services/signoz.nix) so not one evo-x2 rule or panel
+    # changes meaning; the Pi's dashboards/alerts query the prefixed names.
+    # Collectors are trimmed for this box: no btrfs/xfs/zfs/mdadm (ext4 SD
+    # card), no nvme, no ipvs/nf_conntrack, no textfile directory (nothing
+    # writes collector files here). hwmon IS on — the SoC temperature is the
+    # only thermal signal a throttling Pi gives (its undervoltage events are
+    # vcgencmd-only and invisible to node_exporter).
+    prometheus.exporters.node = {
+      enable = true;
+      port = ports.signoz-node-exporter;
+      listenAddress = "0.0.0.0";
+      enabledCollectors = [
+        "cpu"
+        "diskstats"
+        "filesystem"
+        "hwmon"
+        "loadavg"
+        "meminfo"
+        "netdev"
+        "pressure"
+        "stat"
+        "systemd"
+        "time"
+        "vmstat"
+      ];
+      extraFlags = [
+        "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run).*$"
+        "--collector.netdev.device-exclude=^(lo|wg.*|veth.*|br-.*|tailscale.*)$"
+      ];
+    };
+
+    # NetBird mesh client (2026-12-07). The control plane already knows two
+    # peers (evo-x2 + the owner's devices); the Pi joins it so VPN clients
+    # reach the failover resolver and the owner can SSH in from off-LAN
+    # (docs/services/net-vpn.md, phase-2 DNS nameserver group).
+    #
+    # FAIL-CLOSED, SELF-ARMING: the module renders sops.secrets.
+    # netbird_setup_key from setupKey.sopsFile, so enabling without the
+    # encrypted file would fail ACTIVATION on a box that is not at the desk.
+    # The enable below is therefore the file's existence. OWNER STEP — the
+    # only thing standing between this host and the mesh:
+    #   1. NetBird dashboard → Setup Keys → new key for peer "rpi3"
+    #      (reusable is fine; it must be an enrollment key, not evo-x2's).
+    #   2. sops platforms/nixos/secrets/netbird-rpi3.yaml   (add
+    #      `netbird_setup_key: <key>`; .sops.yaml already carries the
+    #      evo-x2 + rpi3 recipients rule for that path).
+    #   3. commit, then `nix run .#deploy-rpi3` — the login oneshot enrols.
+    # RAM: the client is ~43 MiB RSS on evo-x2 (measured 2026-12-07); the Pi
+    # had 223 MiB MemAvailable idle with the desktop at that moment.
+    netbird-client = {
+      enable = builtins.pathExists ../secrets/netbird-rpi3.yaml;
+      name = "rpi3";
+      # Client, never server: IP forwarding on a DNS failover node would
+      # turn the failover resolver into a router for the mesh.
+      routingFeatures = "client";
+      setupKey.sopsFile = ../secrets/netbird-rpi3.yaml;
     };
   };
 

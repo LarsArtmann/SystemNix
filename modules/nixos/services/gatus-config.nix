@@ -127,6 +127,33 @@ _: {
 
       inherit (config.networking) domain;
 
+      # rpi3-dns, the DNS failover peer behind the .53 virtual IP (2026-12-07).
+      # Probed from evo-x2 over the LAN, never loopback: the Pi cannot run a
+      # collector, so this check is the OUT-OF-BAND liveness signal — the
+      # SigNoz rules for the Pi (rpi3_node_*, _signoz-alerts.nix) die with
+      # ClickHouse/the collector, this one does not. The body assertion is the
+      # exporter's own identity line, so an HTTP 200 from anything else (a
+      # block page, a proxy) cannot pass. Gated on the option: a host without
+      # networking.local (VM tests) declares no Pi and gets no check.
+      dnsFailoverChecks = lib.optionals ((config.networking.local.piIP or null) != null) [
+        (mkHttpCheck {
+          name = "RPi3 DNS Failover Node";
+          group = "DNS Failover";
+          url = "http://${config.networking.local.piIP}:${toString ports.signoz-node-exporter}/metrics";
+          interval = "2m";
+          conditions = [
+            "[STATUS] == 200"
+            "[BODY] == pat(*node_boot_time_seconds*)"
+            "[RESPONSE_TIME] < 3000"
+          ];
+          # No quote or backslash may appear in an alert description (gatus
+          # refuses the WHOLE config; 2026-09-29 crash-loop). The Pi has reset
+          # at least four times with no known cause — PSU suspected — so a bare
+          # unreachable reads power first, exporter second.
+          alerts = discordAlert "rpi3-dns unreachable from evo-x2 — the DNS failover peer behind the .53 virtual IP is gone (host down, off the LAN, or its node_exporter died). keepalived leaves evo-x2 MASTER, so nothing breaks yet: the household loses DNS redundancy and the next evo-x2 outage takes resolution down. Check: ping 192.168.1.151, ssh root@192.168.1.151 systemctl status prometheus-node-exporter, and the Pi power history.";
+        })
+      ];
+
       # NetBird control plane on the pbx VPS (pbx-artmann repo,
       # hosts/pbx/netbird.nix) — the self-hosted mesh VPN this LAN's remote
       # access depends on. All four surfaces ride public DNS + LE certs, so
@@ -1718,6 +1745,7 @@ _: {
               ]
               ++ map mkWebsiteCheck ossWebsites
               ++ netbirdControlPlaneChecks
+              ++ dnsFailoverChecks
               ++ mailChecks
               ++ onpremChecks
               ++ cvChecks

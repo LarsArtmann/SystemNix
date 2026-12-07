@@ -1,0 +1,523 @@
+{
+  "schemaVersion": "v6",
+  "name": "systemnix-rpi3-dns",
+  "tags": [
+    {
+      "key": "owner",
+      "value": "systemnix"
+    }
+  ],
+  "spec": {
+    "display": {
+      "name": "rpi3-dns — DNS failover node",
+      "description": "Raspberry Pi 3 (886 MiB, 30 G SD, aarch64). Its node_exporter is scraped over the LAN by the evo-x2 collector and every series is renamed node_* → rpi3_node_* (modules/nixos/services/signoz.nix piNodeExporterTarget): PromQL cannot match the dotted store labels, so a shared namespace would blend this host into evo-x2's rules and panels with no way back. Query the prefixed names only."
+    },
+    "variables": [],
+    "panels": {
+      "cb789567-7f09-5c8e-b49b-f959aecd7ba7": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "CPU %",
+            "description": "All four cores, idle excluded. The Pi throttles from ~80 °C, so a sustained 100 % here usually comes with the temperature panel climbing."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "1"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "name": "A",
+                    "query": "100 - (avg(rate(rpi3_node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
+                    "disabled": false,
+                    "step": 0,
+                    "stats": false,
+                    "legend": ""
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "5b294b22-6d57-53c5-9599-0074a3672a04": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Memory %",
+            "description": "Of ~886 MiB. dnsblockd runs against a 768M MemoryMax with GOMEMLIMIT 576MiB on this host."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "1"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "name": "A",
+                    "query": "(1 - (rpi3_node_memory_MemAvailable_bytes / rpi3_node_memory_MemTotal_bytes)) * 100",
+                    "disabled": false,
+                    "step": 0,
+                    "stats": false,
+                    "legend": ""
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "025e9bd1-22ef-5b7c-9bd8-228a6882e3fa": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Disk / %",
+            "description": "30 G SD card (ext4): Nix store, dnsblockd's blocklists, journal off by design, plus the stage-1 desktop since 2026-12-06."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "1"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "name": "A",
+                    "query": "(1 - (rpi3_node_filesystem_avail_bytes{mountpoint=\"/\"} / rpi3_node_filesystem_size_bytes{mountpoint=\"/\"})) * 100",
+                    "disabled": false,
+                    "step": 0,
+                    "stats": false,
+                    "legend": ""
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "a0815223-052e-5d77-ad1c-064a7e229506": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "SoC Temp",
+            "description": "cpu_thermal. Soft-throttling starts at 80 °C, hard throttling at 85 °C. The undervoltage flags that explain the Pi's unexplained resets are vcgencmd-only and NOT exported — read them on the host."
+          },
+          "plugin": {
+            "kind": "signoz/NumberPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "unit": "celsius",
+                "decimalPrecision": "1"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "name": "A",
+                    "query": "max(rpi3_node_hwmon_temp_celsius)",
+                    "disabled": false,
+                    "step": 0,
+                    "stats": false,
+                    "legend": ""
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "65aaeb65-442f-5eb0-82f5-c4ff1132fc51": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "CPU % per core",
+            "description": ""
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "1"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "spline",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": true,
+                  "fillLessThan": "15m"
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": 100,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "name": "A",
+                    "query": "100 - (rate(rpi3_node_cpu_seconds_total{mode=\"idle\"}[5m]) * 100)",
+                    "disabled": false,
+                    "step": 0,
+                    "stats": false,
+                    "legend": "{{cpu}}"
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "8032ebe0-7771-5db1-a4ae-b6bedccdc79f": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Memory %",
+            "description": ""
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "1"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "spline",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": true,
+                  "fillLessThan": "15m"
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": 100,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "name": "A",
+                    "query": "(1 - (rpi3_node_memory_MemAvailable_bytes / rpi3_node_memory_MemTotal_bytes)) * 100",
+                    "disabled": false,
+                    "step": 0,
+                    "stats": false,
+                    "legend": ""
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "7ba46a29-5c4b-5ae5-817e-5956d72e4548": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "ZRAM Swap %",
+            "description": "zram is the only swap device on the Pi (442 MiB pool, lz4). Sustained growth here means real memory pressure on a 886 MiB host."
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "1"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "spline",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": true,
+                  "fillLessThan": "15m"
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": 100,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "name": "A",
+                    "query": "(1 - (rpi3_node_memory_SwapFree_bytes / rpi3_node_memory_SwapTotal_bytes)) * 100",
+                    "disabled": false,
+                    "step": 0,
+                    "stats": false,
+                    "legend": ""
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "aa8c64f2-d546-5e30-a15e-7a7df485687e": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "SoC Temperature",
+            "description": ""
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "celsius",
+                "decimalPrecision": "1"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "spline",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": true,
+                  "fillLessThan": "15m"
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": 100,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "name": "A",
+                "plugin": {
+                  "kind": "signoz/PromQLQuery",
+                  "spec": {
+                    "name": "A",
+                    "query": "max(rpi3_node_hwmon_temp_celsius)",
+                    "disabled": false,
+                    "step": 0,
+                    "stats": false,
+                    "legend": ""
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 3,
+              "height": 4,
+              "content": {
+                "$ref": "#/spec/panels/cb789567-7f09-5c8e-b49b-f959aecd7ba7"
+              }
+            },
+            {
+              "x": 3,
+              "y": 0,
+              "width": 3,
+              "height": 4,
+              "content": {
+                "$ref": "#/spec/panels/5b294b22-6d57-53c5-9599-0074a3672a04"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 3,
+              "height": 4,
+              "content": {
+                "$ref": "#/spec/panels/025e9bd1-22ef-5b7c-9bd8-228a6882e3fa"
+              }
+            },
+            {
+              "x": 9,
+              "y": 0,
+              "width": 3,
+              "height": 4,
+              "content": {
+                "$ref": "#/spec/panels/a0815223-052e-5d77-ad1c-064a7e229506"
+              }
+            },
+            {
+              "x": 0,
+              "y": 4,
+              "width": 6,
+              "height": 5,
+              "content": {
+                "$ref": "#/spec/panels/65aaeb65-442f-5eb0-82f5-c4ff1132fc51"
+              }
+            },
+            {
+              "x": 6,
+              "y": 4,
+              "width": 6,
+              "height": 5,
+              "content": {
+                "$ref": "#/spec/panels/8032ebe0-7771-5db1-a4ae-b6bedccdc79f"
+              }
+            },
+            {
+              "x": 0,
+              "y": 9,
+              "width": 6,
+              "height": 5,
+              "content": {
+                "$ref": "#/spec/panels/7ba46a29-5c4b-5ae5-817e-5956d72e4548"
+              }
+            },
+            {
+              "x": 6,
+              "y": 9,
+              "width": 6,
+              "height": 5,
+              "content": {
+                "$ref": "#/spec/panels/aa8c64f2-d546-5e30-a15e-7a7df485687e"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "duration": "",
+    "refreshInterval": "1m",
+    "links": []
+  }
+}

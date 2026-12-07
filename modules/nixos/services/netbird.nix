@@ -62,6 +62,28 @@ _: {
           default = "evox2";
           description = "Client instance name — suffixed into unit names (netbird-<name>), the state dir (/var/lib/netbird-<name>) and the config.d fragment path. A per-host declaration, NOT derived from networking.hostName: renaming an enrolled host would move its state dir and orphan the dashboard peer (fresh WireGuard identity, silent re-enrollment).";
         };
+        routingFeatures = lib.mkOption {
+          type = lib.types.enum [
+            "none"
+            "client"
+            "server"
+            "both"
+          ];
+          default = "both";
+          description = "nixpkgs services.netbird.useRoutingFeatures for this client. evo-x2 is the LAN routing peer (\"both\": forwards VPN traffic into 192.168.1.0/24, dashboard picks it as the Networks routing peer). A SECOND client that only joins the mesh (rpi3-dns) must declare \"client\" or \"none\": \"server\"/\"both\" turns on IP forwarding, which a DNS failover node must never do.";
+        };
+        setupKey = {
+          sopsFile = lib.mkOption {
+            type = lib.types.path;
+            default = ../../../platforms/nixos/secrets/netbird.yaml;
+            description = "sops file holding THIS instance's setup key. Per-instance on purpose: a second client must not consume evo-x2's key file (that widens its recipient set and silently reuses a possibly one-shot enrollment). A new client gets its own file plus a .sops.yaml creation rule naming both hosts it is meant for.";
+          };
+          key = lib.mkOption {
+            type = lib.types.str;
+            default = "netbird_setup_key";
+            description = "sops key inside setupKey.sopsFile. The rendered secret is always sops.secrets.netbird_setup_key (one netbird instance per host).";
+          };
+        };
         metrics = {
           enable = lib.mkOption {
             type = lib.types.bool;
@@ -133,12 +155,13 @@ _: {
           #   "client" arm → firewall checkReversePath "loose" (needed here
           #     too: LAN-local peers reach evo-x2's 100.x address with
           #     sources that strict rp_filter would drop on the LAN iface)
-          useRoutingFeatures = "both";
+          # Per-host since 2026-12-07 (rpi3-dns joins as a plain client).
+          useRoutingFeatures = cfg.routingFeatures;
         };
 
         sops.secrets.netbird_setup_key = {
-          sopsFile = ../../../platforms/nixos/secrets/netbird.yaml;
-          key = "netbird_setup_key";
+          sopsFile = cfg.setupKey.sopsFile;
+          key = cfg.setupKey.key;
         };
 
         # Boot-safe enqueue (2026-10-10): nixpkgs pulls the login oneshot

@@ -58,6 +58,13 @@ nixpkgs.lib.nixosSystem {
     # subset here renders a valid manifest (integration entries absent).
     inputs.self.nixosModules.integration-manifest
     inputs.self.nixosModules.dns-failover
+    # NetBird mesh client (2026-12-07): the Pi joins the same self-hosted
+    # control plane as evo-x2, so VPN clients reach the failover resolver and
+    # the owner can SSH to it off-LAN. Multi-host ready by construction
+    # (services.netbird-client.name + its own setup-key sops file); on this
+    # host it stays INERT until the encrypted key file exists — the enable
+    # expression lives in platforms/nixos/rpi3/default.nix.
+    inputs.self.nixosModules.netbird
     inputs.sops-nix.nixosModules.sops
     inputs.self.nixosModules.sops
     # The sops eval-time guards. rpi3-dns lists modules explicitly (no

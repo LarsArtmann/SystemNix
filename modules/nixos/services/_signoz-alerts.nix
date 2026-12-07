@@ -1082,6 +1082,68 @@ in
       interval = "5m";
       severity = "critical";
     };
+
+    # ── rpi3-dns (2026-12-07) ───────────────────────────────────────────────
+    # The Pi's node_exporter is scraped ACROSS the LAN by the collector and its
+    # series are renamed rpi3_node_* (modules/nixos/services/signoz.nix →
+    # piNodeExporterTarget), so NONE of the rules above can see it — the prefix
+    # is what keeps evo-x2's node_* rules single-host, because the door-to-door
+    # alternative (one namespace, filtered by host.name) does not exist: PromQL
+    # cannot match the dotted store labels (monitoring.md 2026-08-27), and the
+    # store carries no `instance` label at all, so `avg by (instance)` groups
+    # EVERYTHING. Thresholds are the Pi's own: 886 MiB RAM, a 30 G SD card, a
+    # SoC that throttles at 80-85 °C, zram as the only swap device.
+    "signoz/rules/rpi3-metrics-missing.json".source = mkRule {
+      name = "RPi3 Metrics Missing";
+      description = "No rpi3_node_* series in the last window — the Pi is down, off the LAN, or its node_exporter is dead. This is the only page that fires when the DNS failover peer disappears; the resolver itself is checked by the RPi3 DNS Resolver rule. Check: ping 192.168.1.151, ssh root@192.168.1.151 'systemctl status prometheus-node-exporter', then the Pi's own power history (it has reset at least four times with no known cause, PSU suspected)";
+      query = "absent(rpi3_node_memory_MemTotal_bytes)";
+      target = 1;
+      interval = "5m";
+      severity = "critical";
+    };
+    "signoz/rules/rpi3-disk-critical.json".source = mkRule {
+      name = "RPi3 Disk Usage Critical (>90%)";
+      description = "rpi3-dns root filesystem above 90% — a 30 G SD card with dnsblockd's blocklists, the Nix store and (since 2026-12-06) a desktop on it. Reclaim: nix-collect-garbage -d, journal vacuum, /var/lib/dnsblockd audits on the Pi";
+      query = ''(1 - (rpi3_node_filesystem_avail_bytes{mountpoint="/"} / rpi3_node_filesystem_size_bytes{mountpoint="/"})) * 100'';
+      target = 90;
+    };
+    "signoz/rules/rpi3-memory-critical.json".source = mkRule {
+      name = "RPi3 Memory Critical (>90%)";
+      description = "rpi3-dns memory usage above 90% of ~886 MiB — dnsblockd runs against a 768M cap with GOMEMLIMIT 576MiB, so anything here converges on an OOM kill of the resolver, i.e. on the failover peer disappearing mid-outage";
+      query = "(1 - (rpi3_node_memory_MemAvailable_bytes / rpi3_node_memory_MemTotal_bytes)) * 100";
+      target = 90;
+    };
+    "signoz/rules/rpi3-swap-critical.json".source = mkRule {
+      name = "RPi3 ZRAM Swap Critical (>80%)";
+      description = "rpi3-dns zram swap above 80% (442 MiB pool at 50 % of RAM, lz4) — memory pressure has already consumed the compressed overflow; the next step is an OOM kill on a host whose job is to answer DNS while evo-x2 is down";
+      query = "(1 - (rpi3_node_memory_SwapFree_bytes / rpi3_node_memory_SwapTotal_bytes)) * 100";
+      target = 80;
+      severity = "warning";
+    };
+    "signoz/rules/rpi3-soc-hot.json".source = mkRule {
+      name = "RPi3 SoC Temperature High (>80 °C)";
+      description = "rpi3-dns SoC at or above 80 °C — the Pi 3 throttles from ~80 °C and soft-throttles from 85 °C, so this is the last warning before the resolver loses clock speed exactly when a failover needs it. Open question from the bring-up: the case has no airflow and the host resets without a known cause (PSU suspected); check vcgencmd measure_temp and get_throttled on the host";
+      query = "max(rpi3_node_hwmon_temp_celsius)";
+      target = 80;
+      severity = "warning";
+    };
+    "signoz/rules/rpi3-dnsblockd-down.json".source = mkRule {
+      name = "RPi3 DNS Resolver Inactive";
+      description = "dnsblockd on rpi3-dns is not active — the VRRP failover peer can still hold the .53 virtual IP (keepalived only withdraws on a failing chk_dns probe) and clients would then get no answer at all. Check: ssh root@192.168.1.151 'systemctl status dnsblockd', journalctl -u dnsblockd -n 100";
+      query = ''rpi3_node_systemd_unit_state{name="dnsblockd.service",state="active"}'';
+      step = 60;
+      op = "below";
+      target = 1;
+      interval = "1m";
+    };
+    "signoz/rules/rpi3-unit-failed.json".source = mkRule {
+      name = "RPi3 Systemd Unit Failed";
+      description = "Systemd unit {{.Labels.name}} on rpi3-dns is in failed state — this host has no journal forwarding and no collector, so a failed unit here is otherwise invisible from evo-x2 except through these scraped gauges";
+      query = "rpi3_node_systemd_unit_state{state=\"failed\"} == 1";
+      step = 60;
+      target = 1;
+      interval = "1m";
+    };
   };
 
   dashboards = {
@@ -1101,5 +1163,9 @@ in
     "signoz/dashboards/browser-history.json".source =
       "${inputs.self}/modules/nixos/services/dashboards/browser-history.json";
     "signoz/dashboards/ai-meter.json".source = aiMeterDashboardSource;
+    # rpi3-dns (2026-12-07): its node_exporter is scraped over the LAN and
+    # renamed rpi3_node_*, so the evo-x2 dashboards above cannot show it.
+    "signoz/dashboards/rpi3-dns.json".source =
+      "${inputs.self}/modules/nixos/services/dashboards/rpi3-dns.json";
   };
 }

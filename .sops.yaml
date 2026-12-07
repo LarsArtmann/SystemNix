@@ -7,10 +7,22 @@ keys:
 
 creation_rules:
   # The DNS failover node holds exactly two files: the VRRP password and the
-  # dnsblockd CA (it signs block pages while evo-x2 is down). It is a
-  # recipient of nothing else. This rule must stay first: the first matching
-  # rule wins.
+  # dnsblockd CA (it signs block pages while evo-x2 is down). Apart from its
+  # own NetBird enrollment key (next rule) it is a recipient of nothing else.
+  # This rule must stay first among the DNS pair: the first matching rule wins.
   - path_regex: ^platforms/nixos/secrets/(dns-failover|dnsblockd-certs)\.yaml$
+    key_groups:
+      - age:
+          - *evo-x2
+          - *rpi3-dns
+  # The Pi's own NetBird setup key (2026-12-07). A PER-INSTANCE file, not a
+  # second recipient on netbird.yaml: that file holds evo-x2's enrollment key,
+  # and widening it would let the Pi (and every future client) read evo-x2's
+  # credential and reuse a possibly one-shot key. Both hosts are recipients
+  # here because the Pi renders the secret at activation and evo-x2 must be
+  # able to decrypt/rotate it from the desk. Must sit before the generic
+  # ^platforms/nixos/secrets/[^/]+\.yaml$ rule — the first match wins.
+  - path_regex: ^platforms/nixos/secrets/netbird-rpi3\.yaml$
     key_groups:
       - age:
           - *evo-x2
