@@ -17,8 +17,8 @@ the SAME derivation by construction.
 
 Ollama was REMOVED from here 2026-10-12 (owner directive: "bad abstraction
 on top of llama.cpp" — service, gatus check, dashboard tile, SigNoz rule,
-DMS widget, port 11434 and the ai-models ollama paths are all gone); never
-re-add it. `/data/ai/models/ollama` (~15 G) is owner-reclaim residue.
+DMS widget, port 11434 and the ai-models ollama paths are all gone;
+`/data/ai/models/ollama` (~15 G) is owner-reclaim residue). Never re-add it.
 
 ## What ships
 
@@ -37,8 +37,8 @@ re-add it. `/data/ai/models/ollama` (~15 G) is owner-reclaim residue.
 
 Single source: `lib/rocm.nix` returns `env`; ai-stack exports it
 (`environment.sessionVariables = rocmEnv`) — the fix for the 136 days where
-standalone `llama-server` silently fell back to CPU because the variables
-existed only inside services.
+standalone `llama-server` silently fell back to CPU: the variables existed
+only inside services.
 
 | Variable                  | Value                                                 | Scope                                | Why it exists                                                                                                                                |
 | ------------------------- | ----------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,12 +50,12 @@ existed only inside services.
 The same two HSA variables are consumed elsewhere, all from the same
 `lib/rocm.nix`: the llama-chat iGPU unit and the llama-rag / llama-vlm
 servers carry them in their unit `environment` (pinned by
-`tests/test-llama-chat-accelerator.nix` and
-`tests/test-llama-vlm-accelerator.nix`), and `scripts/bench-cold-load.sh` +
-`scripts/llama-rag-soak.sh` export them outside nix. A `gfxVersion` change
-moves every consumer at once. What the memory physically is (GTT = system
-RAM, 1 GiB BIOS carveout floor) is the GPU paragraph of
-[AGENTS.md](../../AGENTS.md) — this runbook does not restate it.
+`tests/test-llama-{chat,vlm}-accelerator.nix`), and
+`scripts/bench-cold-load.sh` + `scripts/llama-rag-soak.sh` export them
+outside nix. A `gfxVersion` change moves every consumer at once. What the
+memory physically is (GTT = system RAM, 1 GiB BIOS carveout floor) is the
+GPU paragraph of [AGENTS.md](../../AGENTS.md) — this runbook does not
+restate it.
 
 ## Wrappers
 
@@ -86,14 +86,13 @@ $ llamacpp-server                          # gemma-4-12B QAT on 127.0.0.1:8899, 
 $ curl -s http://127.0.0.1:8899/v1/models  # alias: gemma-4-12b-qat-uncensored
 ```
 
-- Extra arguments pass through to `llama-server-rocm`
-  (`llamacpp-server --threads 8`).
+- Extra arguments pass through to `llama-server-rocm` (`llamacpp-server --threads 8`).
 - Port, host, context and slots are env-overridable (`LLAMACPP_PORT`,
   `LLAMACPP_HOST`, `LLAMACPP_CTX`, `LLAMACPP_SLOTS`); the port default is
   the registry entry `llamacpp` = 8899 (`lib/ports.nix`).
-- 8899 is DISTINCT from the service-backed llama-chat pair 8850/8851. This
-  launcher is the endpoint of crush's `llamacpp` provider; crush's
-  `llama-chat` provider rides :8850 (see [crush.md](crush.md)).
+- 8899 is DISTINCT from the service-backed llama-chat pair 8850/8851: this
+  launcher is crush's `llamacpp` provider endpoint, crush's `llama-chat`
+  provider rides :8850 (see [crush.md](crush.md)).
 - Verify the GPU is really used: GPUActive in `/proc/meminfo` climbs (GTT,
   see [DOMAIN_LANGUAGE.md](../DOMAIN_LANGUAGE.md)). A CPU fallback means the
   HSA variables did not reach the process (see Traps).
@@ -116,8 +115,8 @@ like it worked). Notebook scratch belongs in `/data/ai/workspaces`
 - **Never add `overrideAttrs` with `-DGGML_HIP_MFMA=ON`.** A NO-OP on
   RDNA 3.5 (MFMA is CDNA-only; Strix Halo uses WMMA, always on via
   `__gfx1150__` builtins) that only changes the store hash: 30+ min source
-  builds on EVERY nixpkgs bump instead of the binary cache. Removed
-  2026-08-02; the module header carries the full rationale.
+  builds on every nixpkgs bump instead of the binary cache. Removed
+  2026-08-02; the module header carries the rationale.
 - **A systemd unit does NOT inherit the session variables.** `rocmEnv`
   reaches login shells only; the llama-chat/rag/vlm units carry their own
   `environment` from the same `lib/rocm.nix`. A new unit pointing at
@@ -134,5 +133,5 @@ like it worked). Notebook scratch belongs in `/data/ai/workspaces`
 - **Nothing here is a service**: no gatus check, no dashboard tile, no
   probe. A broken wrapper shows up only when someone runs it.
 - **The 2026-12-07 review corrections** (honest `rocmSupport` binding, the
-  `paths.jan` root, the `gpu-python` usage guard, the port now read from
+  `paths.jan` root, the `gpu-python` usage guard, the port from
   `ports.llamacpp`) are in tree; deployment is a separate step (report §c.5).
