@@ -954,14 +954,17 @@ eval_case kdumpcapture comment-control pass '' \
 
 # ── pastebot-parity-audit: the clipboard/snippets picker surface ──
 # Assertion audit (modules/nixos/desktop/pastebot-parity-audit.nix) — the
-# enforcement surface is the toplevel eval. Three legs mirroring the real
-# regression classes: bind KEY lost, bind REPINTED (key present, command
-# drifted — subtler than absence), and plugin registration dropped.
+# enforcement surface is the toplevel eval. Legs mirror the real regression
+# classes: bind KEY lost (both clipboard entrypoints), bind REPOINTED (key
+# present, command drifted — subtler than absence), plugin registration
+# dropped, and the manifest-id/registration-key coupling DMS needs to write
+# its enabled flag.
 # Leg 1: rename the snippets bind key — the picker entrypoint vanishes.
 eval_case pastebot bind-key-lost fail 'pastebot-parity-audit: niri bind' \
   'sed:platforms/nixos/desktop/niri-wrapped.nix:s|"Mod+Shift+C".action.spawn = \[|"Mod+Shift+X".action.spawn = [|'
 # Leg 2: keep the key, repoint the spawn at the calculator trigger —
-# presence-only guards would pass; the audit pins the full command.
+# presence-only guards would pass; the audit compares the argv against the
+# trigger the snippets plugin's OWN plugin.json declares.
 eval_case pastebot bind-repointed fail 'pastebot-parity-audit: niri bind' \
   'sed:platforms/nixos/desktop/niri-wrapped.nix:s|^            ":s"$|            "="|'
 # Leg 3: disable the dms-paste module (the home module registers the
@@ -969,6 +972,17 @@ eval_case pastebot bind-repointed fail 'pastebot-parity-audit: niri bind' \
 # at it; only the plugin assertion catches this shape.
 eval_case pastebot plugin-dropped fail 'pastebot-parity-audit: the paste-snippets DMS launcher plugin' \
   'sed:platforms/nixos/desktop/quickshell.nix:s|programs.dms-paste.enable = true;|programs.dms-paste.enable = false;|'
+# Leg 4: drop the SECOND clipboard entrypoint (Alt+C) — the primary bind is
+# untouched, so only a per-bind pin notices that one way into the picker died.
+eval_case pastebot altc-key-lost fail 'pastebot-parity-audit: niri bind' \
+  'sed:platforms/nixos/desktop/niri-wrapped.nix:s|"Alt+C".action.spawn = \[|"Alt+B".action.spawn = [|'
+# Leg 5: keep the registration key but repoint its src at another plugin's
+# source — the plugin is still registered, so a presence-only guard passes,
+# while DMS would key the enabled flag by the OTHER manifest's id and never
+# enable it. This leg proves the audit reads the registered manifest (id +
+# trigger) instead of trusting the key or a literal.
+eval_case pastebot plugin-src-repointed fail 'plugin.json declares id' \
+  'sed:platforms/nixos/desktop/quickshell.nix:s|programs.dms-paste.enable = true;|programs.dms-paste.enable = true;\n    programs.dank-material-shell.plugins.paste-snippets.src = lib.mkForce ../../../pkgs/dms-plugins/systemnix-camera;|'
 
 # ── boot-mirror-path-trigger: the 2026-10-17 gen-922 stale-boot class ──
 # MOVED 2026-11-12 to the collection repo (tests/negative/run.sh, group

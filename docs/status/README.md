@@ -1,3 +1,54 @@
+## Live pool addendum (2026-12-07 11-09, AI-module review)
+
+One report on reviewing the three `ai-*` service modules and the two gate defects the review exposed.
+`2026-12-07_11-09_ai-modules-review-catalog-vhost-lie-mint-writeshallapplication-path-coercion-eval-crash-status-self-review.md`:
+`ai-meter`'s catalog entry claimed `subdomain = null` / "no vHost" while the module has served
+`ai-meter.home.lan` since the viewer landed — it now says `ai-meter` and left the ADR-008 derived-DNS
+warning list; the key mint became a `writeShellApplication` (errexit/nounset/pipefail, coreutils PATH,
+shellcheck) with `ExecStart = lib.getExe`, realised and read line by line; `ai-models`' derived `paths` are
+now `readOnly` and the tmpfiles rules derive from them (a new path can no longer exist without a rule);
+`ai-stack`'s `llamacpp-server` reads Jan's root from `services.ai-models` instead of the hand-made
+`/data/llamacpp-models` symlink, and `gpu-python` with no args now errors (built and run: rc 2).
+**The find that mattered:** `flake/parts/checks/lint-static.nix` filtered PATH VALUES with
+`lib.hasSuffix`, which coerces (add-to-store) — so today's `10:15` commit adding
+`platforms/darwin/assets/sublime-text/Default (OSX).sublime-keymap` made `nix flake check` abort for every
+session at eval; four lints now match on `baseNameOf`, and `nix flake check --no-build --all-systems` is
+"all checks passed". The un-blocked lints are honest again and therefore RED: 6 `dead-guard-lint` findings
+in five foreign files and one `journal-glob-lint` false positive on a Gatus alert string (all listed in §b
+with `file:line`). Also recorded: the registry matrix had been stale since `60d6225ee` (2026-12-03) —
+regenerated here, carrying the foreign `knowledge-graph` and `media-atlas` rows. Nothing is deployed.
+Harvest: zero rows minted (deliberate, §Harvest disposition names the first three).
+
+## Live pool addendum (2026-12-07 11:0x, DiscordSync thread cap)
+
+One report on the DiscordSync thread-cap crash of 2026-12-06 05:04:45.
+`2026-12-07_11-06_discordsync-thread-cap-rootcause-issue-36-fix-verified-not-deployed-and-orphans-endpoint-issue-38-status-self-review.md`:
+root cause pinned (59 attachment requests blocked in `os.Stat` on the pool disk,
+one OS thread each, unit `TasksMax=64`, `pthread_create failed: 11`, SIGABRT);
+fix on DiscordSync master `b82d6175` (16-permit limiter + `internal/threadbudget`
+47 < 64), unit tests green, NOT deployed (lock at `7e11b264`, live binary still
+`discordsync-60cf3d5` at `pids.peak=64`); DiscordSync#36 and #38 filed (orphans
+endpoint answers an empty list while a sweep runs). Harvest: one `[blocked:deploy]`
+row in `docs/todo/services.md` (float lock, deploy, verify, close #36); the rest
+is owned by the DiscordSync issues; two owner decisions wait in section g.
+
+## Live pool addendum (2026-12-07 11:1x)
+
+One report on the offline-banner wrapper's assertion — why it was not upstream, and why two thirds of it should have been.
+`2026-12-07_11-07_offline-banner-assertion-trimmed-to-host-contract-status-self-review.md`: the 8-key
+`OFFLINE_BANNER_*` env leg and the `hasInfix` coreutils/iputils greps were dropped (upstream `module-contract`
+now RESOLVES the rendered PATH and runs on the nixpkgs this flake follows, so the local copy only re-checked
+their CI), the file's premise comment rewritten, and the assertion reshaped to the three facts upstream cannot
+see — the two host overrides and an EXACT `pkgs.getent/bin` PATH entry — behind an `mkIf enable` guard that
+fixes a latent eval crash on a disabled import. Proven in a frozen worktree: resolved evo-x2 config all-assertions
+true (2,860), a mutated DNS clause flips the verdict false, PATH carries `…-getent-glibc-2.44-57/bin`; `nix flake
+check` was NOT run (cost + shared-tree churn — recorded as a gap, not claimed). Two doc surfaces corrected
+(`docs/agents/desktop.md` unit-PATH and gate-ownership sentences) and one trap promoted out of status reports into
+`docs/agents/nix-flakes.md`: `nix eval …config.assertions --json` cannot force every message (upstream sops-nix
+null-owner interpolation), which cost three evals here despite four prior reports carrying the diagnosis.
+Harvest: 1 row closed (the drifted pair — queue `[x]` vs library `[ ]` for the same item, now agreeing), zero
+minted (intake cap), §f kept as an owner menu.
+
 ## Live pool addendum (2026-12-07 10:2x)
 
 One report on burning 697 lines of shim archaeology out of `lib/lars-packages.nix`.

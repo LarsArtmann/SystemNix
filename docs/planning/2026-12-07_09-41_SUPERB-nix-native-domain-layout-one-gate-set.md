@@ -3,7 +3,7 @@
 - **Date:** 2026-12-07 09:41
 - **Created:** 2026-12-07 09:41
 - **EXECUTING (instance crush-manager-2026-12-07, 2026-12-07 11:06 CET, HEAD `048606129`):** executing (see AGENTS.md plan-execution tombstone)
-- **Status:** `PLANNED` — not started, no execution marker. Start with `scripts/plan-marker.sh <this-file> start "<note>"` and commit the marker FIRST (plan-execution tombstone rule).
+- **Status:** `EXECUTING` — W1: **T01 done** (dead gate deleted); **T03 DISPROVED** (both shell gates are the sole implementations, folded into W2); **T02 DISPROVED AS WRITTEN** and re-shaped onto the manifest bridge (§3.1 + §8.11). W2 started: T04 inventory + T05 module skeleton.
 - **Scope:** `SystemNix` (fleet side) + `nixos-modules` collection repo (the domain-layout half).
 - **Authority:** owner directives this session: "be more Nix-native", "be more domain-oriented including file layout", "should we extract tests into Go / CUE / Zig".
 - **Consumes (does not re-plan) open rows:** `docs/todo/services.md:476` (system-health collector seam), `docs/todo/services.md:478` (directory-per-module discovery), `ROADMAP.md:69` (split large modules), `ROADMAP.md:71` (typed module options).
@@ -64,10 +64,10 @@
 | Slice | Work | Why it is 51% |
 | --- | --- | --- |
 | **P1** | T01 delete the dead, diverged `scripts/doc-freshness-check.sh` | It has **no caller** (verified: only an archived plan names it) and contradicts `doc-counts.nix` (counts `grep -c 'name ='` vs `builtins.length …endpoints`). A dead gate is worse than no gate: it reads as coverage |
-| **P1** | T03 retire the shell twins of `lint-static` rules (`audit-textfile-tmp.sh` ↔ `lint-static.nix:457`, `audit-shell-nullglob.sh` ↔ `lint-static.nix:221`) | Two implementations of one rule is exactly how the 2026-11-27 silent-gate class happened (two gates dead for weeks behind `producer \| grep -q`) |
-| **P1** | T02 single-source the buildcache name list (3 keepers today: `buildcache.nix:61`, `lib/buildcache-cache-names.nix:9`, `scripts/lib/buildcache-reap-names.sh`) | The parity script exists **only** because of the duplication. Delete the cause, delete the script |
+| **P1** | ~~T03 retire the shell twins of `lint-static` rules~~ **DISPROVED 2026-12-07** — `audit-textfile-tmp.sh` ↔ `textfile-emission-lint` (`lint-static.nix:466`) and `audit-shell-nullglob.sh` ↔ `module-shape-lint` (`lint-static.nix:221`) are **not** the same rule. The shell gates cover four classes each (tmp: A/A2/B/C; nullglob: A/B FAIL + C/D WARN) and **no Nix check implements any of them**; both are blocking pre-commit legs (`.githooks/pre-commit:90`, `:77`) and CI steps (`nix-check.yml:162`, `:155`). Deleting them would remove real gates. Folded into T04-T12 (W2) as the *reason* W2 matters | The original premise was a grep-level guess. The corrected finding is stronger: two gates enforcing real rules run nowhere under `nix flake check`, which is exactly the W2 case |
+| **P1** | ~~T02 single-source the buildcache name list by importing the reap list~~ **DISPROVED AS WRITTEN 2026-12-07** — the two lists are **different concepts**, not duplicates: `buildcacheDirs` (`buildcache.nix:61`, 12 mount-side dirs that `buildcache-init` mkdir/chown/chmod) vs `BUILDCACHE_REAP_CACHE_DIRS` / `_HOME_DIRS` (`reap-names.sh`, a **home-path** inventory). Measured: 5 names overlap, 7 are mount-only, 4 are reap-only — no import direction preserves behaviour. **Corrected shape:** bake `buildcacheDirs` into the existing manifest bridge, derive `KNOWN_CACHE_ENTRIES` (`das-link-recovery-check.sh:56`, the same 12 + 7 benign residents) from the manifest with the documented WARN-skip, prove parity, then retire `check-buildcache-known-parity.sh` — which compares only those two lists, one-directionally, and whose selftest never actually runs in CI | The parity script exists only because the two lists are hand-kept. Remove the hand-keeping, not the concept boundary |
 
-Effort: ≤ 3 h. Outcome: one drift class removed, ~250-400 shell lines deleted, zero new code, zero eval cost.
+Effort: ~3 h (unchanged). Outcome after the corrections: **one** dead gate deleted (T01), **one** hand-kept duplicate list retired behind the manifest bridge (T02), and **zero** real gates lost (T03 disproved — its two gates join W2's inventory with their four rule classes each). The original "~250-400 shell lines deleted" assumed T03's deletion; the corrected accounting is ~220 lines (T01 75 + parity script 143) plus two shell gates queued for the Go port.
 
 ### 3.2 The 4% that delivers 64%
 
@@ -144,8 +144,8 @@ Effort: ~15 h. Outcome: the eval surface stops growing per service; new services
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T00 | W0 | Unblock CI: private-input read-only PAT + deploy keys (owner), history-secret purge (owner) | blocks all | 90 | 5 | — | `nix-check.yml` green on master |
 | T01 | W1 | Delete dead diverged `scripts/doc-freshness-check.sh` (VERIFIED: no caller) | 51% | 30 | 3 | — | `rg -n doc-freshness-check` finds only archived plans; `bash -n` clean on remaining scripts |
-| T02 | W1 | Single-source buildcache names: `buildcache.nix` imports `lib/buildcache-cache-names.nix`; reap script derives from the deployed manifest (degrade WARN when absent); retire the parity script | 51% | 90 | 4 | T11 (manifest read) or independent | one keeper remains; `--section-11-only` deploy preview green |
-| T03 | W1 | Retire the two shell twins of `lint-static` rules; keep the Nix side; delete their pre-commit legs and their selftest legs in one atomic batch | 51% | 60 | 4 | — | `scripts/negative-test-lints.sh` group passes; pre-commit runs without them; zero Nix files touched outside the two checks |
+| T02 | W1 | Single-source the buildcache lists: expose `buildcacheDirs` in the manifest bridge; derive `KNOWN_CACHE_ENTRIES` in `das-link-recovery-check.sh` from it + the 7 benign residents (WARN-skip when absent); prove parity; retire the parity script, its pre-commit leg and its selftest leg | 51% | 90 | 4 | — | manifest carries `buildcacheDirs`; parity script gone; `bash scripts/das-link-recovery-check.sh --selftest` green without it |
+| T03 | W1→W2 | ~~Retire two shell twins~~ **DISPROVED**: they are sole implementations, wired to pre-commit + CI, with no Nix equivalent. Absorbed into T04-T12 as an input, not a deletion | — | 0 | 5 | T05 | nothing deleted; the two gates appear in T04's inventory with their four rule classes each |
 | T04 | W2 | Rule inventory: for each of the 10 gates, write input, output, severity, exit contract, and the negative fixture needed | 64% | 30 | 3 | — | a 10-row table checked into `pkgs/systemnix-lint/README.md` |
 | T05 | W2 | Scaffold `pkgs/systemnix-lint` (`buildGoModule`, `subPackages = ["cmd/..."]`, `checkFlags = ["./..."]`, vendorHash) with `pkgs/default.nix` wiring | 64% | 60 | 3 | T04 | `nix build .#systemnix-lint --no-link` green; `--version` prints |
 | T06 | W2 | Port `check-todo-system.sh` (569 L): title present, real library target, ratchet (`BACKLOG_MAX_OPEN`), `strict`/`--ratchet-down` | 64% | 100 | 5 | T05 | golden-file parity vs the shell on master; `--staged` mode byte-identical verdicts on 3 real commits |
@@ -187,14 +187,14 @@ Effort: ~15 h. Outcome: the eval surface stops growing per service; new services
 | S04 | T01 | Re-confirm no caller: `rg -n doc-freshness-check` across repo | only archived plan hits |
 | S05 | T01 | `trash scripts/doc-freshness-check.sh` (never `rm`) | file gone via `trash-list` |
 | S06 | T01 | Re-check `check-doc-links`/pre-commit reference nothing to it | commit passes |
-| S07 | T02 | Enumerate the 3 keepers and diff their lists | 3-way diff printed |
-| S08 | T02 | Make `buildcache.nix` import `lib/buildcache-cache-names.nix` | `nix eval` of `buildcacheDirs` identical |
-| S09 | T02 | Point `scripts/lib/buildcache-reap-names.sh` at the deployed manifest with WARN-skip | script runs without manifest (WARN path) |
-| S10 | T02 | Decide parity script: retire or WARN-only cross-check | decision recorded |
-| S11 | T02 | Apply the decision + update its callers in one batch | `bash -n` + gate run green |
-| S12 | T03 | Read both rule pairs and confirm semantic equivalence before deleting anything | written equivalence note per pair |
-| S13 | T03 | Delete `audit-textfile-tmp.sh` + its pre-commit leg + its selftest leg atomically | pre-commit run green, Nix rule still fires on a fixture |
-| S14 | T03 | Same for `audit-shell-nullglob.sh` | as above |
+| S07 | T02 | **DONE** — 3-way diff of the keepers (mount-side / home-side / KNOWN) | measured: 5 shared, 7 mount-only, 4 reap-only |
+| S08 | T02 | Add `buildcacheDirs` to `lib/integration-manifest.nix` + its shape selftest | manifest fixture green |
+| S09 | T02 | Derive `KNOWN_CACHE_ENTRIES` in `das-link-recovery-check.sh` from the manifest, WARN-skip when absent | script runs with and without the manifest |
+| S10 | T02 | Prove parity: identical set with and without the manifest, on the live host | set diff empty |
+| S11 | T02 | Retire `check-buildcache-known-parity.sh` + its `pre-commit:490` leg + its `selftests.nix:2261` leg in one batch | pre-commit green, parity script absent, harness green |
+| S12 | T03 | ~~Read both rule pairs and confirm equivalence~~ **DONE 2026-12-07: equivalence refuted.** Recorded in §8.11 | disproof recorded |
+| S13 | T03 | Fold both gates into the T04 inventory as rule packages (`nixsrc/textfile-tmp`, `nixsrc/nullglob`) instead of deleting them | 2 inventory rows added |
+| S14 | T03 | Confirm the pre-commit + CI legs survive untouched until the Go port reaches parity (guardrail 2) | legs still present in `.githooks/pre-commit` |
 | S15 | T04 | Inventory rows 1-5 (input, severity, exit, fixture) | table half-filled |
 | S16 | T04 | Inventory rows 6-10 | table complete in `pkgs/systemnix-lint/README.md` |
 | S17 | T05 | `go mod init` + `cmd/` skeleton + `finding` package copied from `nix-import-lint` | builds locally |
@@ -384,6 +384,7 @@ These are not optional; each one exists because breaking it already cost this re
 8. **No TODO minting.** At most 3 rows per session; close at least as many as you mint; the >50-row bulk guard fails the commit. Harvest at T31, not per task.
 9. **Measure, do not estimate.** Every "faster" claim (T18, T11) needs the command and the numbers in the report.
 10. **Prove the delivering layer.** For W2/W3: prove the gate by its *effect* (a known-bad fixture refused), not by "the file exists" — the 2026-11 lesson was that a gate can be inert for weeks while reading as green.
+11. **A premise is a claim and must be proved before it is executed (live lesson, 2026-12-07).** The first execution pass proved T03's founding premise false before any deletion: `audit-textfile-tmp.sh` and `audit-shell-nullglob.sh` are **not** twins of `textfile-emission-lint` / `module-shape-lint`. They enforce disjoint rule sets, nothing in Nix covers those rules, and both are blocking pre-commit legs plus CI steps. "Retire the duplicate" was in fact "delete the only implementation of two real gates". Rule: every task whose title contains *retire/delete/consolidate* must first print the two implementations side by side, and a task whose premise fails is **closed as disproved with the evidence**, never executed leniently to keep the schedule. Second instance, same pass: T02 assumed `buildcacheDirs` and the reap list were duplicates of one concept; they are a mount-side provisioning list and a home-path inventory whose membership differs on 11 of 16 names, so the import direction the plan prescribed would have silently changed behaviour.
 
 ---
 

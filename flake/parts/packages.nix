@@ -116,6 +116,13 @@
           nix-import-lint = pkgs.callPackage (root + "/pkgs/nix-import-lint.nix") {
             src = lib.sources.cleanSource (root + "/pkgs/nix-import-lint");
           };
+          # systemnix-lint — in-tree Go source (pkgs/systemnix-lint/), stdlib
+          # only. One gate set for the shell rules that must give the same
+          # verdict under flake check, the pre-commit hook (-staged) and CI
+          # (the 2026-12-07 superb plan, W2).
+          systemnix-lint = pkgs.callPackage (root + "/pkgs/systemnix-lint.nix") {
+            src = lib.sources.cleanSource (root + "/pkgs/systemnix-lint");
+          };
           # infra-health — in-tree Go source (pkgs/infra-health/), stdlib
           # only. Turns the PostgreSQL/Redis probes into HTTP for Gatus and
           # the PapDashboard dots (modules/nixos/services/infra-health.nix).

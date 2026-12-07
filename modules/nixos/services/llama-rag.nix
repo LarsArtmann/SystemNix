@@ -34,7 +34,6 @@ _: {
       options,
       lib,
       pkgs,
-      inputs,
       ...
     }:
     let
