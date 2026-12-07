@@ -416,10 +416,21 @@ deploy_trip_recency_gate() {
   local last_trip_file="${1:-/var/lib/memory-emergency-guard/last-trip}"
   local file_trip_epoch="" file_trip_age="" now_epoch=""
   if [ -r "$last_trip_file" ]; then
-    file_trip_epoch=$(tr -d '[:space:]' <"$last_trip_file" 2>/dev/null || true)
-    case "$file_trip_epoch" in
-    '' | *[!0-9]*) file_trip_epoch="" ;;
-    esac
+    # MAX numeric epoch, never a whitespace-stripped concatenation: a torn
+    # write or a second writer can leave several lines (live 2026-12-07 the
+    # file held "1796620147\n1796620217"); stripping glued them into one
+    # 20-digit future epoch whose negative age read as "trip <3600s ago" and
+    # refused every deploy forever. The newest epoch is the conservative one.
+    local tok best=0
+    # deliberate word splitting over the whitespace-separated epochs
+    # shellcheck disable=SC2086
+    for tok in $(tr -s '[:space:]' ' ' <"$last_trip_file" 2>/dev/null || true); do
+      case "$tok" in
+      *[!0-9]*) continue ;;
+      esac
+      if [ "$tok" -gt "$best" ]; then best="$tok"; fi
+    done
+    if [ "$best" -gt 0 ]; then file_trip_epoch="$best"; fi
   fi
   if [ -n "$file_trip_epoch" ]; then
     now_epoch=$(date +%s 2>/dev/null) || now_epoch=""

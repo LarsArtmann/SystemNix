@@ -591,6 +591,12 @@ expect_gate "a non-numeric file falls back to the journal" 0 yes "OK (no guard t
 run_gate " $((NOW_GATE - 600))
 " "-" ""
 expect_gate "a whitespace-padded epoch is still an epoch" 12 no "600s ago"
+run_gate "$((NOW_GATE - 86400))
+$((NOW_GATE - 7200))" "-" ""
+expect_gate "a multi-line last-trip with all-aged epochs passes (MAX, never glued into a future epoch)" 0 no "the last one was 7200s ago"
+run_gate "$((NOW_GATE - 86400))
+$((NOW_GATE - 600))" "-" ""
+expect_gate "a multi-line last-trip holding a fresh epoch refuses on the newest one (MAX is conservative)" 12 no "600s ago"
 run_gate $((NOW_GATE - 600)) "-" "$trip_io" 1
 expect_gate "an unreadable clock falls back to the journal (its trip line refuses)" 12 yes "1 trips in the last 60 min of journal"
 

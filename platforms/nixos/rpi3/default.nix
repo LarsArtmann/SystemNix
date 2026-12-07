@@ -71,6 +71,22 @@ in
 
   system.stateVersion = "25.11";
 
+  # GC must not run on the boot path (measured 2026-12-07): the shared
+  # platforms/common/nix-settings.nix default is `persistent = true; dates =
+  # "daily"`, and a persistent timer whose window was missed fires
+  # IMMEDIATELY at boot. `systemd-analyze blame` put nix-gc.service at 70.354 s
+  # on a boot that finished in 1 min 47 s, STARTED at T+36.78 — i.e. its SD-card
+  # read storm ran straight across dnsblockd's two full blocklist parses (26.7 s
+  # in extras_and_validation, then 36.5 s loading 23 lists / 2 160 110 domains),
+  # on a single SD card. A fixed 04:30 window plus persistent = false means a
+  # missed run is deferred to the next night instead of landed on the boot: the
+  # host is a 24/7 DNS peer, so the window is normally hit, and OnFailure
+  # alerting plus the boot trace still show a GC that never ran.
+  nix.gc = {
+    persistent = lib.mkForce false;
+    dates = lib.mkForce "04:30";
+  };
+
   boot = {
     kernelPackages = kernelPkgs.linuxPackagesFor pi3Kernel;
     tmp.cleanOnBoot = true;

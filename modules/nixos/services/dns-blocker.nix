@@ -249,10 +249,17 @@ _: {
           }
           ''
             mkdir -p $out
+            # The unbound output is a REQUIRED positional argument that nothing
+            # reads: dnsblockd's runtime blocklist comes from the raw hosts
+            # files, not from this file, and no unit in the repo references it
+            # (grep for unbound.conf finds only this line). Left in $out it was
+            # 103 795 620 bytes — 57% of the derivation's 182 MB — shipped into
+            # every generation and onto rpi3-dns's SD card. Write it to the
+            # build sandbox instead: $TMPDIR is discarded with the build.
             dnsblockd process \
               ${cfg.blockIP} \
               ${whitelistFile} \
-              $out/unbound.conf \
+              "$TMPDIR/unbound.conf" \
               $out/mapping.json \
               ${processorArgs}
 
@@ -1694,7 +1701,8 @@ _: {
         # encrypted-DNS bypass traffic simply escapes the capture, and
         # CA-terminated gateway HTTPS simply breaks untrusting clients loudly.
         warnings =
-          lib.optional (cfg.dnsBlockResponse == "nxdomain") "services.dns-blocker: dnsBlockResponse is \"nxdomain\": blocked names get no address, so no client is ever sent to the block-page listener on ${cfg.blockIP}:${toString cfg.blockPort}; its open ports serve nothing."
+          lib.optional (cfg.dnsBlockResponse == "nxdomain")
+            "services.dns-blocker: dnsBlockResponse is \"nxdomain\": blocked names get no address, so no client is ever sent to the block-page listener on ${cfg.blockIP}:${toString cfg.blockPort}; its open ports serve nothing."
           ++ lib.optionals cfg.gatewayEnabled (
             (lib.optional (!cfg.gatewayBlockExternalDoh) ''
               services.dns-blocker: gateway_enabled with gateway_block_external_doh=false — configured devices can route encrypted DNS around the lie and bypass the capture entirely; the DNS-tier preset costs nothing, enable it.

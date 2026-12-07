@@ -743,11 +743,12 @@
           touch $out
         '';
 
-        # psi-wait-gate selftest: the waiting twin's 11-scenario fixture run
+        # psi-wait-gate selftest: the waiting twin's 13-scenario fixture run
         # (first-check admit, band boundary, budget-exhaustion-proceeds,
         # storm→calm re-check, trip-window hold, fail-open PSI-less,
-        # on-exhausted refuse + refuse-admits-when-calm — freeze #56) — the
-        # M16 socket-activation ordering primitive. Same store-artifact
+        # on-exhausted refuse + refuse-admits-when-calm — freeze #56; plus the
+        # multi-line last-trip legs 2026-12-07: all-aged admits, newest-fresh
+        # holds) — the M16 socket-activation ordering primitive. Same store-artifact
         # proof shape as the gate above.
         psi-wait-gate-selftest = pkgs.runCommand "psi-wait-gate-selftest" { } ''
           ${pkgs.psi-wait-gate}/bin/psi-wait-gate selftest

@@ -21,10 +21,7 @@ _: {
       # Jan's model root is owned by ai-models; the fallback keeps this module
       # evaluable on a host that imports it without ai-models.
       janModels =
-        if options ? services.ai-models then
-          config.services.ai-models.paths.jan
-        else
-          "/data/ai/models/jan";
+        if options ? services.ai-models then config.services.ai-models.paths.jan else "/data/ai/models/jan";
 
       # ============================================================================
       # IMPORTANT: Do NOT add overrideAttrs with -DGGML_HIP_MFMA=ON here.
@@ -54,9 +51,7 @@ _: {
     in
     {
       options.services.ai-stack = {
-        enable = lib.mkEnableOption "AI inference stack — llama.cpp, gpu-python, AI tooling" // {
-          default = false;
-        };
+        enable = lib.mkEnableOption "AI inference stack — llama.cpp, gpu-python, AI tooling";
       };
 
       config = lib.mkIf cfg.enable {

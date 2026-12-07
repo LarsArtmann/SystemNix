@@ -158,6 +158,8 @@ writeShellApplication {
       # "a trip just happened" — permanent, silent blocking. The newest
       # (max) epoch is the conservative reading for a trip gate.
       local tok best=0 saw=0
+      # deliberate word splitting over the whitespace-separated epochs
+      # shellcheck disable=SC2086
       for tok in $(tr -s '[:space:]' ' ' <"$TRIP_STATE_FILE" 2>/dev/null || true); do
         saw=1
         case "$tok" in
@@ -215,7 +217,7 @@ writeShellApplication {
 
     if [ "$SELFTEST" = "1" ]; then
       PASS=0
-      EXPECT=11
+      EXPECT=13
       ok() {
         PASS=$((PASS + 1))
       }

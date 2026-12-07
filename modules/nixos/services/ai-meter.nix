@@ -72,7 +72,7 @@
 
       # The proxy's own repository (github:LarsArtmann/ai-meter), locked as
       # a flake input: the same store path as `nix build .#ai-meter`.
-      pkg = inputs.ai-meter.packages.${pkgs.system}.ai-meter;
+      pkg = inputs.ai-meter.packages.${pkgs.stdenv.hostPlatform.system}.ai-meter;
 
       primaryUser = config.users.primaryUser;
       # VM tests (test-ai-meter) enable the module on a host without
@@ -89,7 +89,7 @@
       # on: a first-time viewer of the dashboard gets its `duration`, and the
       # viewer page passes the same value as the iframe's `relativeTime`, which
       # wins over a range the viewer's browser remembers from an earlier visit.
-      dashboardFile = ../../../modules/nixos/services/dashboards/ai-meter.json;
+      dashboardFile = ./dashboards/ai-meter.json;
       dashboardRange = (builtins.fromJSON (builtins.readFile dashboardFile)).spec.duration;
 
       dashboard = pkgs.writeText "ai-meter-dashboard.json" (
@@ -312,9 +312,10 @@
       # Each key is mirrored ai-meter-owned into config/ so the daemon can
       # read it; `install` re-syncs the mirror on every run, so the pair can
       # never diverge.
-      mintScript = pkgs.writeShellScript "ai-meter-keys-mint" (
-        ''
-          set -eu
+      mintScript = pkgs.writeShellApplication {
+        name = "ai-meter-keys-mint";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = ''
           umask 077
           mkdir -p ${keysDir}
           chmod 0711 ${keysDir}
@@ -349,8 +350,8 @@
             chown ${lib.escapeShellArg client.user}: ${lib.escapeShellArg envFile}
             chmod 0400 ${lib.escapeShellArg envFile}
           ''
-        ) clientList
-      );
+        ) clientList;
+      };
       # Per-upstream extras the host may set on the upstream list above
       # (keyed by name; an unknown name fails the assertions below). Only
       # quota_provider exists today.
@@ -396,11 +397,9 @@
       gatedUpstreams = builtins.filter (up: up ? admission) upstreams;
       gatedNames = map (up: up.name) gatedUpstreams;
       # Ported from the ai-meter flake's module (nix/nixos-module.nix):
-      # a price is USD per 1M tokens, one type for a cost row's three fields.
-      price = lib.types.oneOf [
-        lib.types.int
-        lib.types.float
-      ];
+      # a price is USD per 1M tokens — non-negative by type, so a negative
+      # cost row cannot reach the ledger replay.
+      price = lib.types.numbers.nonnegative;
       routedClients = map (client: client.routing.localFirst) (
         builtins.filter (client: client.routing != null && client.routing.localFirst != null) (
           lib.attrValues cfg.clients
@@ -479,11 +478,7 @@
       ];
 
       options.services.ai-meter = {
-        enable =
-          lib.mkEnableOption "ai-meter transparent metering proxy for OpenAI-compatible AI calls"
-          // {
-            default = false;
-          };
+        enable = lib.mkEnableOption "ai-meter transparent metering proxy for OpenAI-compatible AI calls";
 
         package = lib.mkOption {
           type = lib.types.package;
@@ -833,8 +828,7 @@
               {
                 Type = "oneshot";
                 RemainAfterExit = true;
-                # writeShellScript's store path IS the executable (no bin/).
-                ExecStart = "${mintScript}";
+                ExecStart = lib.getExe mintScript;
                 RuntimeDirectory = "ai-meter-keys";
                 RuntimeDirectoryMode = "0711";
                 # Re-runs (deploy convergence) must not wipe consumer keys:
@@ -880,7 +874,12 @@
                 Group = "ai-meter";
                 StateDirectory = "ai-meter";
                 StateDirectoryMode = "0700";
-                ExecStart = "${lib.getExe cfg.package} -config ${cfg.configFile}";
+                ExecStart = "${lib.getExe cfg.package} ${
+                  lib.escapeShellArgs [
+                    "-config"
+                    cfg.configFile
+                  ]
+                }";
                 RestartSec = "3s";
               }
               (harden { MemoryMax = "256M"; })
