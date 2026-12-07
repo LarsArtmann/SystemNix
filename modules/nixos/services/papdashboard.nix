@@ -625,19 +625,11 @@
               }
               {
                 name = "Media";
-                tiles = [
-                  # Immich arrives via the services.integration registry
-                  # fan-out (immich.nix homepage, Media, with href) — the
-                  # manual tile was removed 2026-10-25: it duplicated the
-                  # registry tile and the floated PapDashboard binary
-                  # refuses duplicate names per group (start-limit-hit).
-                  {
-                    name = "Paperless";
-                    href = svcUrl "paperless";
-                    description = "Document Management (OCR, Office/E-Mail, AI, Archive)";
-                    icon = "paperless-ngx.png";
-                  }
-                ];
+                # Immich and Paperless arrive via the services.integration
+                # registry fan-out (immich.nix / paperless.nix homepage) —
+                # the manual tiles were removed (Paperless 2026-12-07: it
+                # duplicated the registry tile under a second group).
+                tiles = [ ];
               }
               # Kept (even when empty) so registry tiles land in their
               # canonical group position — Forgejo arrives via the
