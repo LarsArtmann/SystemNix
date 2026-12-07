@@ -57,7 +57,7 @@ Plan tasks by state at 11:30:
 | T12 chain observability | done in `wt-obs`, not ported; count re-stamp open |
 | T13 upstream draft | draft done; filing is the owner's (O3) |
 | T14, T19 | not started (owner gates O4, O5) |
-| T15 extension id constant | in flight in `wt-post` at report time |
+| T15 extension id constant | done in `wt-post`, not ported |
 | T16 dead MV2 policy | done in `wt-post`, not ported |
 | T17 dead hybrid flag | done in `wt-clean`, not ported |
 | T18 policy-directory twin | evidence done; emission dropped in `wt-post`; the render test that still asserts the twin is being updated |
@@ -93,7 +93,7 @@ Nothing is fully done in the plan's sense (the done bar requires the fix live an
 | T16 dead MV2 policy (`wt-post`) | render lacks `ExtensionManifestV2Availability` | port; after the deploy confirm the row is gone in `chrome://policy` | same | S |
 | T17 dead hybrid flag (`wt-clean`) | wrapper builds, flag absent | port; after the deploy confirm the running command line and the hybrid capability | same | S |
 | T18.2 dead policy-directory twin (`wt-post`) | `environment.etc` lists only `chromium/policies/managed/…` | port together with the updated `tests/test-dns-blocker-render.nix`; after the deploy confirm `/etc/helium/policies/managed/dnsblockd-lna.json` is gone | the render test still asserts the twin; a worker is updating it | S |
-| T15 extension id constant (`wt-post`) | nothing verified yet | worker in flight at report time (4 files, one new) | in flight | S |
+| T15 extension id constant (`wt-post`) | render byte-identical apart from the removed MV2 key (`cmp` after deleting that key on both sides); the Linux native-messaging manifest renders the shared id; the literal now exists only in `lib/extension-ids.nix` | port four files with `git add` for the new one | not attempted | S |
 | Formatting of the worktree files | check file formatted | the other changed files in `wt-obs`, `wt-clean`, `wt-post` were not formatted: my command had a syntax error and ran nothing | not attempted | S |
 | Plan T20 close-out | this report | row ticks, CHANGELOG, plan marker, push | waits for the deploy | M |
 
@@ -205,8 +205,8 @@ Also open, lower priority: whether to post the drafted comment on `keepassxc#104
 
 ## State at report time
 
-- Running workers: two, in `wt-post` (the extension id constant, the render-test update). Their results are not in this report.
+- Running workers: one, in `wt-post` (the render-test update for the dropped twin). Its result is not in this report.
 - Deploy lane: one watcher of another session is armed (`--log ~/.cache/deploy-watch/20261207_0939_fire.log`); no deploy is running; the last attempt aborted at 11:13.
 - Worktrees under `~/.cache/helium-passkeys/`: `wt`, `wt-lna`, `wt-probe`, `wt-check`, `wt-clean`, `wt-obs`, `wt-post`.
-- Worktrees hold unported, verified edits: `wt-check` (T07), `wt-obs` (T12), `wt-clean` (T17), `wt-post` (T16, T18, T15 in flight, the render test in flight).
+- Worktrees hold unported, verified edits: `wt-check` (T07), `wt-obs` (T12), `wt-clean` (T17), `wt-post` (T16, T18, T15; the render test in flight).
 - The plan marker reads EXECUTING. The plan file was not otherwise edited.

@@ -1,3 +1,22 @@
+## Live pool addendum (2026-12-07 11:38, pastebot-parity audit)
+
+One report on the PasteBot-parity audit: the ownership question answered first, then the audit rewritten so it derives
+what it used to restate.
+`2026-12-07_11-38_pastebot-parity-audit-manifest-sourced-triggers-consumer-side-audit-ownership-question-status-self-review.md`:
+each spotlight bind's trigger string is now READ from the registered plugin's own `plugin.json` at eval (no trigger
+literal is left for `paste-snippets`), the manifest `id` is checked against the registration key (DMS keys the enabled
+flag it writes by id), a plugin whose manifest is unreadable **and** has no pinned literal now FAILS instead of passing
+silently, `Alt+C` joins the pinned clipboard entrypoints, and a pinned literal can no longer drift from a readable
+manifest. Derivation-delivered plugins (`dms-emoji-launcher`, `dms-calculator`) keep hand-pinned triggers on purpose:
+reading their manifests would be IFD, and the fleet's eval guards must never depend on a build. Negative harness 3 to 5
+legs, all green (`CASES=pastebot`, 7m40s); evo-x2 eval `{"failed":0,"total":2876}`; the module's own contribution
+measured in isolation at 20 assertions, all true; reading the rendered messages (done last, and it should have been
+first) found two wording defects, both fixed and re-verified. NOT deployed and no deploy appears needed (assertions sit
+outside the toplevel closure, unproved by drv equality). Not done: one properly-messaged commit (the daemon split the
+change across three heuristic commits, one carrying five foreign files), `nix flake check --all-systems`, and the
+third-party IFD ruling. Harvest: nothing minted by instruction (report-then-wait); the rows to add first are in its
+section f.
+
 ## Live pool addendum (2026-12-07 11:22, rpi3 dnsblockd telemetry cut)
 
 One report on executing the rpi3-dns dnsblockd boot/perf plan:

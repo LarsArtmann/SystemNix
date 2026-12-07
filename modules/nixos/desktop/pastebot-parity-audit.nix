@@ -217,29 +217,29 @@
                 {
                   assertion = manifest == null || manifestTrigger != null;
                   message = ''
-                    pastebot-parity-audit: '${spec.plugin}'s plugin.json declares no
+                    pastebot-parity-audit: the plugin.json of '${spec.plugin}' declares no
                     `trigger`, so the '${bind}' bind cannot open it. A launcher plugin needs
                     one; a widget plugin has no business on a spotlight bind.'';
                 }
                 {
                   assertion = manifest == null || manifestId == spec.plugin;
                   message = ''
-                    pastebot-parity-audit: '${spec.plugin}'s plugin.json declares id
-                    '${showOrNone manifestId}' but it is registered under the key
-                    '${spec.plugin}' for user '${user}'. DMS keys the enabled flag it writes
-                    by manifest id, so a mismatch leaves the plugin silently switched off
-                    while the bind still fires.
+                    pastebot-parity-audit: plugin.json declares id
+                    '${showOrNone manifestId}' for '${spec.plugin}', but the plugin is
+                    registered under that key for user '${user}'. DMS keys the enabled flag it
+                    writes by manifest id, so a mismatch leaves the plugin silently switched
+                    off while the bind still fires.
                     Fix: make the registration key in
                     platforms/nixos/desktop/quickshell.nix (or the plugin's own module) equal
-                    plugin.json's id, or fix the manifest's id to the key.'';
+                    the manifest id, or fix the manifest's id to the key.'';
                 }
                 {
                   assertion = expectedArgv == null || spawnOf bind == expectedArgv;
                   message = ''
                     pastebot-parity-audit: niri bind '${bind}' for user '${user}' is missing
                     or repointed (expected: ${expectedText}, got: ${actualOf bind}).
-                    A repointed Mod+Shift+C that opens the calculator instead of the snippets
-                    picker is exactly the guarded regression.
+                    A bind that opens the wrong action or trigger is invisible to
+                    presence-only guards — which is exactly what this audit guards.
                     ${fixHint}'';
                 }
               ]

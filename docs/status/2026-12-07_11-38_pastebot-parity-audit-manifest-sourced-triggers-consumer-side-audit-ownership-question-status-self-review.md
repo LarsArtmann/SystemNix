@@ -55,7 +55,7 @@ PASS [pastebot/plugin-dropped]
 
 `plugin-src-repointed` is the new discriminating leg: it keeps the registration key but repoints `src` at `pkgs/dms-plugins/systemnix-camera`, so a presence-only guard still passes while DMS would key the enabled flag by the wrong manifest id. It only fires if the audit really reads the registered manifest.
 
-**Eval proof:** evo-x2 `config.assertions` = `{"failed":0,"total":2876}`, twice (before and after the `show` → `showOrNone` rename). Assertion count attributable to this module: see §10.
+**Eval proof:** evo-x2 `config.assertions` = `{"failed":0,"total":2876}`, twice (before and after the `show` → `showOrNone` rename). The module's own contribution was then measured in isolation (the module applied through `lib.evalModules`-style direct application against evo-x2's real `home-manager.users.lars.programs` subtree): **`{"count":20,"allTrue":true}`**, and all 20 messages rendered (see §9).
 
 ---
 
@@ -75,6 +75,8 @@ PASS [pastebot/plugin-dropped]
 12. Formatted via the repo's only style arbiter (`nix fmt -- <paths>`), zero churn.
 13. Proved the eval green on the final tree, twice.
 14. Proved the reverse direction (mutations fail) rather than trusting an exit-0 check.
+15. **Measured** the module's contribution instead of inferring it: 20 assertions, all true (isolated application against the real `home-manager.users.lars.programs`, ~10 s, no full-config eval).
+16. **Read every rendered message** (closing the gap §3.3 used to hold). It found two real wording defects, now fixed: (a) every spotlight bind's release message claimed "a repointed Mod+Shift+C that opens the calculator" even for `Mod+period`/`Mod+Ctrl+C`; (b) the id/key message used the possessive `'paste-snippets's plugin.json` and said "plugin.json's id". Re-verified after the fix: 20/true, isolated eval, and the harness marker `plugin.json declares id` still present.
 
 ---
 
@@ -82,9 +84,9 @@ PASS [pastebot/plugin-dropped]
 
 1. **Third-party triggers (`dom-emoji-launcher`, `dms-calculator`) are still literals.** Verified-by-construction only while their `src` stays a derivation; no negative leg can simulate an upstream trigger rename from this tree. The LIFT is written inline: deliver them as source paths, or add a build-time check.
 2. **Negative coverage is 2 of 5 new assertion branches.** Untested: the literal-vs-manifest drift branch (today unreachable: no entry has both a literal and a readable manifest) and the "cannot verify: no manifest, no literal" branch.
-3. **The rendered message text was never read end to end.** The harness proves the marker appears; nobody has looked at the full block a user would see.
+3. **The rendered message text was read only at the end of the session** (it was written, harness-grepped, and only then dumped in full). Two defects fell out of that read and were fixed in the same session, which is the argument for doing it first, not last.
 4. **History attribution.** My change spans three heuristic daemon commits (`2e52b3496`, `0e69e7405`, `7f43fffc0`) and `0e69e7405` also carries five foreign files (three status reports, `docs/todo/desktop.md`, `platforms/nixos/desktop/quickshell.nix`). Doctrine says verify-then-amend the unpushed batch commit; amending would absorb a sibling session's files, so nothing was amended. I may not commit without an owner ask, so the repair window is still open.
-5. **The report README addendum** for this report itself (§12) — adding it requires touching `docs/status/README.md`, which a parallel session was editing.
+5. ~~The report README addendum~~ (done: `docs/status/README.md` now opens with the 11:38 addendum for this report).
 
 ---
 
@@ -109,7 +111,7 @@ PASS [pastebot/plugin-dropped]
 5. **`sed -i` on the module for the `show` → `showOrNone` rename while my own negative-test harness was running** on working-tree copies. Doctrine is explicit: launch background script-runs only after the edit pass on that file is final. No semantic impact (name-only change), but it was exactly the class of self-race this repo documents.
 6. **Killed and restarted the negative-test run** (7m40s the second time) because I launched it before settling the message wording. The message edit changed nothing about behaviour; that was 8 minutes of pure waste.
 7. **Chased a mechanical error through four full evals.** "cannot coerce null to a string" came from a foreign module (`sops-nix` `modules/sops/templates/default.nix:139`, assertion message at list index 257 interpolating null). Along the way I also used `builtins.match "(?s)…"`, which Nix's POSIX regex rejects. `--show-trace` named the culprit in one run; I should have reached for it first.
-8. **Claimed nothing about the assertion count until the end** — I could have reported a measured "20 assertions" hours earlier; `builtins.tryEval` cannot catch type errors (it only catches `throw`/`assert`), which is why my first two counting attempts failed rather than telling me the truth.
+8. **Claimed nothing about the assertion count until the end** — a measured "20 assertions" was available far earlier; `builtins.tryEval` cannot catch type errors (it only catches `throw`/`assert`), so my counting attempts over the whole `config.assertions` list failed instead of telling me the truth, and I kept trying over the full config instead of applying the module to the one subtree it reads (§2.15).
 9. **Ran every eval on the shared, churning tree** instead of a detached worktree, against the doctrine that a parallel session's edit can kill a long eval with `rc=102 contents have changed`. Nothing died; that was luck, given 1645+ status files and a very busy daemon.
 10. **Let the daemon split and mingle my change.** I edited four files before the commit question was even on the table; by the time I checked, three heuristic commits held them (one with five foreign paths). A single properly-messaged commit ("pastebot audit derives plugin triggers from the manifests") is the honest artifact; it does not exist.
 11. **Wrote a negative leg by mutating the guard's own table** (`plugin-src-repointed` mutates `quickshell.nix`, not the audit — this one is clean) but the *literal-drift* branch would need mutating the audit itself, which I skipped rather than reasoned through.
@@ -138,7 +140,7 @@ PASS [pastebot/plugin-dropped]
 2. Add negative leg `unverifiable`: repoint a spotlight entry at a derivation `src` with no literal, expect the "cannot verify" marker.
 3. Add negative leg for "manifest declares no trigger", pinned explicitly rather than only incidentally via leg `plugin-src-repointed`.
 4. Add a `pastebot comment-control pass` leg (comment-only mutation must keep the eval green) so the group cannot go phantom-green.
-5. Read the full rendered message of each of the five legs (`KEEP=1` case log) and rewrite anything that reads badly for a human at 2 a.m.
+5. ~~Read the full rendered messages~~ (done: all 20, two defects fixed). Remaining: capture the five legs' rendered eval *errors* into `~/.cache/` so a human sees exactly what a failing deploy prints, and re-read them for tone.
 6. Assert `programs.dms-paste.enable` directly for DMS users (not just the derived plugin key).
 7. Assert the five clipboard-parity settings consumer-side (`clipboardEnterToPaste`, `clipboardClickToPaste`, `maxHistory`, `clipboardSize`, `clipboardVisibleEntryActions`).
 8. Assert `plugins.paste-snippets.settings.snippetsDir` equals the `home.file` snippets directory wired in `platforms/nixos/desktop/quickshell.nix`.
@@ -183,7 +185,7 @@ PASS [pastebot/plugin-dropped]
 32. Add the audit to the AGENTS.md prevention-layer table if it is not already discoverable there.
 33. Add the new leg names to the runbook section of `docs/agents/desktop.md` (what to run when the audit fires).
 34. Mention in `docs/services/*` or the desktop doc that `Alt+C` is a pinned entrypoint, so a keymap refactor knows it is load-bearing.
-35. Write the `docs/status/README.md` live-pool addendum for this report (§3.5, open).
+35. ~~Write the `docs/status/README.md` live-pool addendum~~ (done). Remaining: keep the addendum's claims in step with the final harness re-run.
 36. Check the live-report count against the cadence limit and archive the oldest if this report pushes it over.
 
 **Verification habits worth adopting fleet-wide**
@@ -230,6 +232,9 @@ DMS options (store qynyzalb…-source/distro/nix/options.nix:91-103)   src = eit
 
 # eval proofs
 nix eval --impure --json --expr '…config.assertions' → {"failed":0,"total":2876}   (before and after the rename)
+# module in isolation (skips the whole config, ~10 s, avoids the broken foreign message at some index)
+nix eval --impure --json --expr '…mod.flake.nixosModules.pastebot-parity-audit { config = { home-manager.users.lars = { programs = uc.programs; }; }; inherit lib; }…'
+  → {"count":20,"allTrue":true} + all 20 messages rendered
 CASES=pastebot bash scripts/negative-test-lints.sh → 5 passed, 0 failed (7m40s)
 
 # foreign finding (not mine, not fixed)
