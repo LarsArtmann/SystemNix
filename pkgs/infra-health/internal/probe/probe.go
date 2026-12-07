@@ -32,8 +32,8 @@ const (
 type Kind string
 
 const (
-	PostgreSQL Kind = "postgres"
-	Redis      Kind = "redis"
+	KindPostgreSQL Kind = "postgres"
+	KindRedis      Kind = "redis"
 )
 
 // Target is one server to probe: its protocol and where to reach it. A
@@ -49,10 +49,10 @@ func (t Target) String() string {
 
 func (t Target) Run(ctx context.Context) error {
 	switch t.Kind {
-	case PostgreSQL:
-		return ProbePostgreSQL(ctx, t.Address)
-	case Redis:
-		return ProbeRedis(ctx, t.Address)
+	case KindPostgreSQL:
+		return PostgreSQL(ctx, t.Address)
+	case KindRedis:
+		return Redis(ctx, t.Address)
 	}
 	return errors.New("unknown probe kind " + string(t.Kind))
 }
