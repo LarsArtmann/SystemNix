@@ -27,6 +27,10 @@
 # token, state owns it), so a host that already ran keeps its dead runtime
 # copies through every deploy (2026-12-07: four expired tokens sat there
 # byte-identical to their seeds' predecessors).
+#
+# A stored token does not say which Google account granted it, so every
+# grant is checked against Google BEFORE it is stored (verify_grant below)
+# and the consent URL carries login_hint for the intended account.
 set -euo pipefail
 
 die() {
@@ -152,6 +156,7 @@ cleanup() {
 trap cleanup EXIT
 
 command -v jq >/dev/null || die "jq is not on PATH"
+command -v curl >/dev/null || die "curl is not on PATH"
 
 mkdir -m 700 "$work"
 mkdir -m 700 "$work/tokens"
@@ -238,19 +243,88 @@ ingest_json() { # <sops key> <file holding one JSON document>
   sops_write
 }
 
+api_get() { # <url> <header file>: HTTP status on stdout, body in $work/api.body
+  curl --silent --max-time 30 --output "$work/api.body" --write-out '%{http_code}' --header @"$2" "$1"
+}
+
+# Asks Google which account granted a consent BEFORE the token is stored:
+# the token JSON does not say (2026-11-29: three of four grants went to
+# the other account while every line here named the right one). A calendar
+# grant names its account, the primary calendar's id is the email address.
+# A contacts grant cannot be identified (people/me needs the profile
+# scope), so the contact sets of the accounts are compared instead: an
+# identical set means one account granted both. The fingerprints live on
+# tmpfs outside the work dir so that `--account personal` and a later
+# `--account work` are compared too; they vanish at logout. The access
+# token reaches curl through a header file, never a command line.
+verify_grant() { # <token file> <expected email> <contacts|calendar> <account name> <sops key>
+  local token_file=$1 email=$2 grant=$3 name=$4 key=$5
+  local access status reason primary count fingerprint other other_fp compared=false
+  access=$(jq -r '.access_token // empty' "$token_file")
+  [ -n "$access" ] || die "cannot verify which account granted $key: the token has no access token; NOT stored, run the command again"
+  printf 'Authorization: Bearer %s\n' "$access" >"$work/auth.hdr"
+  chmod 600 "$work/auth.hdr"
+  if [ "$grant" = calendar ]; then
+    status=$(api_get "https://www.googleapis.com/calendar/v3/users/me/calendarList/primary" "$work/auth.hdr") || status=000
+    reason=$(jq -r '.error.message // empty' "$work/api.body" 2>/dev/null || true)
+    [ "$status" = 200 ] ||
+      die "cannot verify which account granted $key: Google answered $status${reason:+ ($reason)}; NOT stored, run the command again"
+    primary=$(jq -r '.id // empty' "$work/api.body")
+    [ "$primary" = "$email" ] ||
+      die "refusing to store $key: the consent was granted by '$primary', expected $email; run the command again and use $email on that page"
+    echo "pim-sync-consent: verified: the $name calendar grant was granted by $email"
+    return 0
+  fi
+  status=$(api_get "https://people.googleapis.com/v1/people/me/connections?personFields=metadata&pageSize=1000" "$work/auth.hdr") || status=000
+  reason=$(jq -r '.error.message // empty' "$work/api.body" 2>/dev/null || true)
+  [ "$status" = 200 ] ||
+    die "cannot verify which account granted $key: Google answered $status${reason:+ ($reason)}; NOT stored, run the command again"
+  count=$(jq -r '.connections | length' "$work/api.body")
+  if [ "$count" -eq 0 ]; then
+    echo "pim-sync-consent: verified: the $name contacts grant sees no contacts, nothing to compare"
+    return 0
+  fi
+  fingerprint=$(jq -r '[.connections[].resourceName] | sort | join("\n")' "$work/api.body" | sha256sum | cut -c1-16)
+  printf '%s\n' "$fingerprint" >"$XDG_RUNTIME_DIR/pim-sync-consent.contacts.$name"
+  for other in "${accounts[@]}"; do
+    [ "$other" != "$name" ] || continue
+    other_fp=$XDG_RUNTIME_DIR/pim-sync-consent.contacts.$other
+    [ -s "$other_fp" ] || continue
+    [ "$(cat "$other_fp")" != "$fingerprint" ] ||
+      die "refusing to store $key: $name and $other see the same contacts, so one account granted both; run the command again for both accounts and check the account on every page"
+    compared=true
+    echo "pim-sync-consent: verified: the $name contacts grant sees other contacts than $other"
+  done
+  $compared ||
+    echo "pim-sync-consent: verified: the $name contacts grant sees $count contacts; no other account's contacts known yet, the fingerprint is kept for the next grant"
+}
+
 open_url() {
-  local url_file=$1
+  local url_file=$1 unit state
   if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
     xdg-open "$(cat "$url_file")" >/dev/null 2>&1 &
     return 0
   fi
   # A transient user unit carries the graphical session's environment; the
   # URL goes through a file because systemd expands % specifiers in argv.
+  # No --wait and no --collect: --wait blocked the launcher until the
+  # browser closed whenever the opener became the browser (none running
+  # yet), and without --collect a failed opener stays visible as `failed`.
   browser_units=$((browser_units + 1))
+  unit="pim-sync-consent-browser-$$-$browser_units"
   # shellcheck disable=SC2016 # the inner sh expands $1, not this shell
-  systemd-run --user --wait --quiet --collect \
-    --unit="pim-sync-consent-browser-$$-$browser_units" \
-    sh -c 'xdg-open "$(cat "$1")"' _ "$url_file" >/dev/null 2>&1
+  systemd-run --user --quiet --unit="$unit" \
+    sh -c 'xdg-open "$(cat "$1")"' _ "$url_file" >/dev/null 2>&1 || return 1
+  for _ in 1 2 3; do
+    sleep 1
+    state=$(systemctl --user show "$unit" -p ActiveState --value 2>/dev/null || true)
+    if [ "$state" = failed ]; then
+      systemctl --user reset-failed "$unit" 2>/dev/null || true
+      return 1
+    fi
+  done
+  # Still running, or already gone after handing the URL to a browser.
+  return 0
 }
 
 consent() {
@@ -318,6 +392,7 @@ consent() {
   wait "$pid" || die "pim-sync auth failed for $name ($grant) after saving the token"
   auth_pid=
   jq -e '.refresh_token != null' "$work/tokens/$token" >/dev/null || die "$token has no refresh_token"
+  verify_grant "$work/tokens/$token" "$email" "$grant" "$name" "$key"
   ingest_json "$key" "$work/tokens/$token"
 }
 
