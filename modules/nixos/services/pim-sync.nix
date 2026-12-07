@@ -140,11 +140,11 @@
       };
 
       # Metrics publisher (2026-12-07): the sync writes PIMSYNC_METRICS as
-# 0600 for the dashboard (the ui unit reads it as pim-sync), but the
-# node-exporter textfile collector runs as nobody. This copies the file
-# into the collector dir as 0644 on every run (ExecStopPost, so a failed
-# run still publishes what the legs reported). mktemp + mv in the same
-# dir: atomic, and the sticky 1777 dir lets only the owner rename a file.
+      # 0600 for the dashboard (the ui unit reads it as pim-sync), but the
+      # node-exporter textfile collector runs as nobody. This copies the file
+      # into the collector dir as 0644 on every run (ExecStopPost, so a failed
+      # run still publishes what the legs reported). mktemp + mv in the same
+      # dir: atomic, and the sticky 1777 dir lets only the owner rename a file.
       metricsPublisher = pkgs.writeShellApplication {
         name = "pim-sync-metrics-publish";
         runtimeInputs = [ pkgs.coreutils ];
@@ -303,7 +303,7 @@
               # Metrics: the collector dir is writable ONLY when the sync
               # writes metrics (upstream option, "" = disabled).
               ExecStopPost = lib.mkIf (cfg.metricsFile != "") [ (lib.getExe metricsPublisher) ];
-              ReadWritePaths = lib.mkIf (cfg.metricsFile != "") [ metricsCollectorDir ];
+              ReadWritePaths = lib.mkIf (cfg.metricsFile != "") [ "-${metricsCollectorDir}" ];
             };
           };
 

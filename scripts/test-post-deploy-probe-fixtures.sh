@@ -31,6 +31,12 @@
 #          request Pocket ID rejects, open registration) plus the order
 #          of the legs: no register POST behind a broken door.
 #
+#   Leg F  mutation legs: copies of the lib with one regression each
+#          (issuer verdict skipped, a register body that could create an
+#          account, PKCE check dropped, register POST moved first) must
+#          turn Leg E red on the assertion that pins the property; a
+#          comment-only control must stay green.
+#
 # Run directly or via the post-deploy-probe-selftest flake check.
 set -uo pipefail
 
@@ -553,6 +559,70 @@ PY
     return $((FAIL_CNT - failed_before))
   }
   run_leg_e
+fi
+
+# ── Leg F: Leg E must be able to fail (persisted mutation legs) ────────────
+# Each mutation breaks a COPY of the lib the way a regression would and runs
+# Leg E against that copy: it must fail, naming the assertion that pins the
+# property. A mutation whose copy stays green means the matrix above pins
+# nothing (the vendor-freshness fixture rule of 2026-11-27). The last one
+# changes a comment only and must stay green.
+if declare -F run_leg_e >/dev/null && command -v sed >/dev/null 2>&1; then
+  mut_issuer_verdict_skipped() {
+    sed -i '/^  raw_error="\$(media_atlas_query_param "\$issuer_location" error)"$/,/^  esac$/d' "$1"
+  }
+  mut_register_body_valid_json() {
+    sed -i "s|--data '{'|--data '{\"email\":\"probe@example.invalid\"}'|" "$1"
+  }
+  mut_pkce_check_dropped() {
+    sed -i '/media_atlas_oidc_has_param "\$location" "code_challenge_method=S256"; then/,/^  fi$/d' "$1"
+  }
+  # The register POST sent first, before the door is proven.
+  mut_register_first() {
+    local line
+    line="$(grep -m1 '^  media_atlas_oidc_register_status=' "$1")"
+    sed -i "/^  media_atlas_oidc_verdict=\"media-atlas Pocket ID door: probe did not run\"$/a\\
+$line" "$1"
+  }
+  mut_comment_control() {
+    sed -i 's|^# media_atlas_oidc_probe, the Pocket ID door: a post-deploy battery leg\.$|# mutation control|' "$1"
+  }
+
+  # mut_leg <desc> <want:fail|pass> <FAIL-marker> <mutator-function>
+  mut_leg() {
+    local desc="$1" want="$2" marker="$3" out rc=0
+    mkdir -p "$WORK/mut/lib"
+    cp "$here/lib/media-atlas-auth-gate-probe.sh" "$WORK/mut/lib/media-atlas-auth-gate-probe.sh"
+    "$4" "$WORK/mut/lib/media-atlas-auth-gate-probe.sh"
+    if cmp -s "$here/lib/media-atlas-auth-gate-probe.sh" "$WORK/mut/lib/media-atlas-auth-gate-probe.sh"; then
+      bad "mutation $desc: a NO-OP (the copy equals the lib, so the mutation no longer matches)"
+      return
+    fi
+    out="$(
+      # shellcheck source=/dev/null
+      source "$WORK/mut/lib/media-atlas-auth-gate-probe.sh"
+      run_leg_e 2>&1
+    )" || rc=$?
+    if [ "$want" = pass ]; then
+      if [ "$rc" -eq 0 ]; then
+        ok
+      else
+        bad "mutation control ($desc) turned Leg E red: $(grep -m2 '^FAIL' <<<"$out")"
+      fi
+    elif [ "$rc" -eq 0 ]; then
+      bad "mutation $desc: Leg E stayed green against a broken lib"
+    elif ! grep -qF "$marker" <<<"$out"; then
+      bad "mutation $desc: Leg E failed, but not on '$marker': $(grep -m2 -E '^FAIL|error' <<<"$out")"
+    else
+      ok
+    fi
+  }
+
+  mut_leg "issuer verdict skipped" fail 'FAIL: oidc Pocket ID: unknown client rc' mut_issuer_verdict_skipped
+  mut_leg "register body is valid JSON" fail 'FAIL: register probe body is the invalid-JSON sentinel' mut_register_body_valid_json
+  mut_leg "PKCE check dropped" fail 'FAIL: oidc no PKCE rc' mut_pkce_check_dropped
+  mut_leg "register POST sent before the door is proven" fail 'FAIL: oidc dead button (begin 500) register requests' mut_register_first
+  mut_leg "comment control" pass '' mut_comment_control
 fi
 
 # ── Leg C: wiring pins against the deployed-artifact copy ─────────────────
