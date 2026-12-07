@@ -1908,6 +1908,7 @@
         ./flake/parts/checks/cv-relogin-guards.nix
         ./flake/parts/checks/ai-meter-guards.nix
         ./flake/parts/checks/nix-import-lint.nix
+        ./flake/parts/checks/systemnix-lint.nix
         ./flake/parts/checks/vm-tests.nix
       ]
       ++ discoveredModulePaths;

@@ -59,16 +59,17 @@
       # timers: forgejo.nix composes that name from the host name, and the
       # operator command in the "CI Runner Cache Cap" alert must never drift
       # from it. Null when no such timer is declared. A glob is no substitute
-      # — `journalctl -u 'forgejo-runner-evo*cache-trim.service'` matches no
-      # journal index and read 38 s for three lines against 1.4 s for the
-      # exact name (2026-12-07); journal-glob-lint rejects it for that reason.
+      # for the exact name in that command: a pattern as the unit argument
+      # matches no journal index and read 38 s for three lines against 1.4 s
+      # (2026-12-07), which is why journal-glob-lint rejects it.
       runnerCacheTrimService =
         let
-          trimTimer = lib.findFirst (
-            name: lib.hasPrefix "forgejo-runner-" name && lib.hasSuffix "-cache-trim.timer" name
+          # systemd.timers is keyed by the unit name WITHOUT its suffix.
+          trimUnit = lib.findFirst (
+            name: lib.hasPrefix "forgejo-runner-" name && lib.hasSuffix "-cache-trim" name
           ) null (lib.attrNames config.systemd.timers);
         in
-        if trimTimer == null then null else "${lib.removeSuffix ".timer" trimTimer}.service";
+        if trimUnit == null then null else "${trimUnit}.service";
 
       # Rust dirs (rust/, sccache/, cargo/, cargo/registry) were MOVED to the
       # dedicated Rust cache SSD on 2026-10-06 — see
