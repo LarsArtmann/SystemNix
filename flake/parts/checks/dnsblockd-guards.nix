@@ -177,6 +177,20 @@
           evo = inputs.self.nixosConfigurations.evo-x2.config;
           rpi = inputs.self.nixosConfigurations.rpi3-dns.config;
           piBlocker = rpi.services.dns-blocker;
+          ports = (import ../../../lib/default.nix lib).ports;
+          # The null/off branch of the two telemetry switches, rendered through
+          # evo-x2's OWN pkgs (extendModules keeps x86_64). The Pi's rendered
+          # config file is an aarch64 derivation, so it cannot be realized in
+          # this x86_64 check; the Pi side is pinned by eval legs instead.
+          noTelemetry =
+            (inputs.self.nixosConfigurations.evo-x2.extendModules {
+              modules = [
+                {
+                  services.dns-blocker.otelEndpoint = lib.mkForce null;
+                  services.dns-blocker.otelObserver.enable = lib.mkForce false;
+                }
+              ];
+            }).config;
           firewallWithoutOpening =
             host:
             (inputs.self.nixosConfigurations.${host}.extendModules {
@@ -219,6 +233,28 @@
               ok = nxdomainWarnings != [ ];
               msg = "dnsBlockResponse nxdomain must warn that nothing reaches the block-page listener (the ghost-listener state)";
             }
+            {
+              # 2026-12-07 measurements: the OTLP exporter goroutine held 1926
+              # CPU ticks of 400 s uptime against the main goroutine's 2115
+              # (~6% of one core) chasing a loopback collector that does not
+              # exist, and the freshness observer cost 12.1 s wall / 1.8 s CPU /
+              # 8.8 MB of SD reads per minute writing a file whose textfile
+              # collector is not enabled on this host.
+              ok =
+                piBlocker.otelEndpoint == null
+                && !piBlocker.otelObserver.enable
+                && !(rpi.systemd.services ? dnsblockd-otel-observer)
+                && !(rpi.systemd.timers ? dnsblockd-otel-observer);
+              msg = "rpi3-dns must pay for neither telemetry path: nothing listens on its ${toString ports.signoz-otlp-http} and its node_exporter runs without the textfile collector the observer writes for, so both switches stay off (otelEndpoint = null, otelObserver.enable = false)";
+            }
+            {
+              ok =
+                evo.services.dns-blocker.otelEndpoint == "localhost:${toString ports.signoz-otlp-http}"
+                && evo.services.dns-blocker.otelObserver.enable
+                && (evo.systemd.services ? dnsblockd-otel-observer)
+                && (evo.systemd.timers ? dnsblockd-otel-observer);
+              msg = "evo-x2 must keep BOTH telemetry paths: its SigNoz collector is local and its node_exporter reads the textfile collector, so turning either off there darkens spans and blocklist freshness fleet-wide (the anti-phantom direction of the rpi3 leg)";
+            }
           ];
           failed = builtins.filter (c: !c.ok) checks;
           failureLines = builtins.concatStringsSep "\n" (map (c: "echo ' - ${c.msg}'") failed);
@@ -232,21 +268,29 @@
         else
           pkgs.runCommand "dnsblockd-block-listener"
             {
-              # The REAL rendered config, realized through the ExecStart string
-              # context.
+              # The REAL rendered configs, realized through the ExecStart string
+              # context: the shipped one and the null/off branch.
               exec = evo.systemd.services.dnsblockd.serviceConfig.ExecStart;
+              execNoTelemetry = noTelemetry.systemd.services.dnsblockd.serviceConfig.ExecStart;
             }
             ''
               CFG="''${exec#* -c }"
+              CFG_OFF="''${execNoTelemetry#* -c }"
               [ -f "$CFG" ] || { echo "rendered config not realized: $CFG"; exit 1; }
-              ${pkgs.python3}/bin/python3 - "$CFG" <<'PYEOF'
+              [ -f "$CFG_OFF" ] || { echo "null-branch config not realized: $CFG_OFF"; exit 1; }
+              ${pkgs.python3}/bin/python3 - "$CFG" "$CFG_OFF" <<'PYEOF'
               import json, sys
 
               cfg = json.load(open(sys.argv[1]))
               assert cfg["dns_block_response"] == "zero_ip", "dns_block_response must stay zero_ip on the host: it is the ADDRESS answer (the block IP), not 0.0.0.0"
               assert cfg["listen_addr"] == cfg["dns_block_ip"], "the block page must listen on the address blocked names resolve to, or that answer is unreachable"
               assert cfg["stats_addr"] == "127.0.0.1", "dashboard and admin API must stay on the loopback stats listener; the block ports serve the block page only"
-              print("dnsblockd block-listener: address answer, listener address, loopback stats listener OK")
+              assert cfg["otlp_endpoint"] == "localhost:${toString ports.signoz-otlp-http}", "the DEFAULT must keep exporting: an omitted endpoint on a host with a local collector darkens spans"
+              assert "blocklist_mapping_file" in cfg, "the mapping file is load-bearing: the runtime tree disagrees with it on 3596 of 2160110 domains (2026-12-07 probe), so it must never be dropped by a render change"
+              off = json.load(open(sys.argv[2]))
+              assert "otlp_endpoint" not in off, "otelEndpoint = null must OMIT the key, not render an empty one: the exporter would still start and retry"
+              assert "blocklist_mapping_file" in off, "the null branch must change only the endpoint: everything else in the render stays put"
+              print("dnsblockd block-listener: address answer, listener address, loopback stats listener, OTLP endpoint present/absent OK")
               PYEOF
               touch "$out"
             '';

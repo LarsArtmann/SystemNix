@@ -392,3 +392,61 @@ session, the largest items here are `[blocked:deploy]`/`[blocked:push]` (library
 and the mapping decision flips the shape of half this plan. The executor runs
 `docs-health` → HARVEST at dispatch time, after T4's verdict, so the queue never carries a premise this session
 has not proven.
+---
+
+## 11. Execution log (instance crush-rpi3-perf, 2026-12-07 10:24–)
+
+### 11.1 T4 verdict — the mapping file is NOT redundant. T5 is dead; T11 is the path.
+
+Ran the decisive probe on evo-x2 (Go 1.27.4, detached worktree, throwaway
+`internal/dns/t4_mapping_parity_test.go`): build `map[domain]source` from the same 23 hosts files in
+`LoadFiles` order, load the tree, then compare `mapping[d]` against `Match(d)`'s source for every one of
+the **2 160 110** domains.
+
+| Measure | Result |
+|---|---|
+| mapping entries | 2 160 110 |
+| tree entries | 2 160 110 |
+| same count, different label | **3 596** |
+| in the mapping, absent from the tree | **8** |
+| load time (x86, quiet host) | 879 ms |
+
+Every sampled mismatch has the same shape: `mapping="StevenBlack-everything"` (file 1) vs
+`tree="HaGeZi-ultimate"` (file 2). The processor's `seen` map is first-file-wins; the tree's merge is NOT
+(its `mergeChunkBackward` comment claims "earliest chunk wins", the observed behaviour is the opposite for
+these pairs). So the two disagree by construction on 0.17% of the set, and `sourceFor` consults the mapping
+FIRST for exactly that reason.
+
+**Consequence:** dropping `blocklist_mapping_file` (T5) would silently relabel 3 596 block pages and drop 8
+domains' labels. T5 is REJECTED on measurement, not on taste. T11 (a cheaper format for the same data) is now
+the only way to buy back the 26.7 s `extras_and_validation` + the ~150-200 MiB map — and it must reproduce
+these exact labels, so its parity test is this probe.
+
+The 8 absent domains are a second, smaller finding: the processor accepts 8 names the runtime loader rejects,
+so the mapping advertises labels for domains that are never blocked. Worth a look upstream; not a label bug.
+
+### 11.2 T1 + T2 + T6 + T3 — shipped this session
+
+| Task | Change | Proof |
+|---|---|---|
+| T1 | `services.dns-blocker.otelEndpoint` (`nullOr str`, default `localhost:4318`); `null` omits the key. `rpi3-dns` sets `null` | `nix eval` — Pi: `otelEndpoint = null`; evo-x2: `"localhost:4318"` (default preserved). Render leg asserts key present on evo-x2 and absent in the null branch |
+| T2 | `services.dns-blocker.otelObserver.enable` (default true); service + timer behind `lib.mkIf`. `rpi3-dns` sets false | `nix eval` — Pi: no `dnsblockd-otel-observer` unit or timer; evo-x2 keeps both (anti-phantom both directions) |
+| T6 | the 104 MB `unbound.conf` is written to `$TMPDIR` instead of `$out` | `grep -rn unbound.conf` finds only the producer; the derivation's `$out` now holds `mapping.json` alone |
+| T3 | `rpi3-dns` `nix.gc.persistent = mkForce false`, `dates = mkForce "04:30"` | `nix eval` — Pi timer `Persistent=false`, `OnCalendar=["04:30"]`; evo-x2 unchanged |
+
+History note: T1+T2 rode a heuristic auto-commit (`2fbef1813`) because the shared-tree daemon swept the
+working tree mid-session; they are intact there. T6/T3/the render legs were committed on top with explicit
+messages.
+
+### 11.3 T15 — no-op, and the upstream repo has a live executor
+
+`git -C ~/projects/dnsblockd log origin/master..master` shows two **heuristic auto-commits** of another
+session's in-flight work (slab spike files), not authored commits to reconcile. That session is executing a
+ratified plan of its own —
+`docs/planning/2026-12-06_00-27_RAM-EFFICIENCY-SMALL-DEVICES-AND-COMPACT-BLOCKLIST-PARETO-PLAN.md`
+(27 tasks; B1/B2/R1–R6/A2–A5/H1/L1/L7/X1 already logged as shipped) — and is mid-way through its L2a slab
+spike. Pushing or rebasing their tree from here would be a foreign-history rewrite.
+
+**This supersedes three of this plan's tasks:** T10 (single-pass mmap-ready blob) = their L2a→L4a,
+T19 (per-list timing) = their L2/L3 ladder, T11 (cheaper mapping format) is adjacent to their L7 study (which
+priced the compact set but never the mapping file). T11 stays ours and stays open; T10/T19 are theirs.
