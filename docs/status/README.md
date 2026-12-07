@@ -9,7 +9,7 @@ flag it writes by id), a plugin whose manifest is unreadable **and** has no pinn
 silently, `Alt+C` joins the pinned clipboard entrypoints, and a pinned literal can no longer drift from a readable
 manifest. Derivation-delivered plugins (`dms-emoji-launcher`, `dms-calculator`) keep hand-pinned triggers on purpose:
 reading their manifests would be IFD, and the fleet's eval guards must never depend on a build. Negative harness 3 to 5
-legs, all green (`CASES=pastebot`, 7m40s); evo-x2 eval `{"failed":0,"total":2876}`; the module's own contribution
+legs, all green twice (before and after the message-wording fix, 7m40s and 7m26s); evo-x2 eval `{"failed":0,"total":2876}`; the module's own contribution
 measured in isolation at 20 assertions, all true; reading the rendered messages (done last, and it should have been
 first) found two wording defects, both fixed and re-verified. NOT deployed and no deploy appears needed (assertions sit
 outside the toplevel closure, unproved by drv equality). Not done: one properly-messaged commit (the daemon split the

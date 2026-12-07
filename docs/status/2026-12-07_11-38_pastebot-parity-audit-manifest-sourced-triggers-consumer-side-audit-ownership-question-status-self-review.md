@@ -53,6 +53,8 @@ PASS [pastebot/plugin-dropped]
 === 5 passed, 0 failed (case log: ~/.cache/negative-test-lints/cases.log)
 ```
 
+Run twice: 7m40s before the message-wording fix and 7m26s after it (both 5/5), so the markers survived the rewording instead of being assumed to.
+
 `plugin-src-repointed` is the new discriminating leg: it keeps the registration key but repoints `src` at `pkgs/dms-plugins/systemnix-camera`, so a presence-only guard still passes while DMS would key the enabled flag by the wrong manifest id. It only fires if the audit really reads the registered manifest.
 
 **Eval proof:** evo-x2 `config.assertions` = `{"failed":0,"total":2876}`, twice (before and after the `show` → `showOrNone` rename). The module's own contribution was then measured in isolation (the module applied through `lib.evalModules`-style direct application against evo-x2's real `home-manager.users.lars.programs` subtree): **`{"count":20,"allTrue":true}`**, and all 20 messages rendered (see §9).
@@ -82,8 +84,8 @@ PASS [pastebot/plugin-dropped]
 
 ## 3. b) PARTIALLY DONE
 
-1. **Third-party triggers (`dom-emoji-launcher`, `dms-calculator`) are still literals.** Verified-by-construction only while their `src` stays a derivation; no negative leg can simulate an upstream trigger rename from this tree. The LIFT is written inline: deliver them as source paths, or add a build-time check.
-2. **Negative coverage is 2 of 5 new assertion branches.** Untested: the literal-vs-manifest drift branch (today unreachable: no entry has both a literal and a readable manifest) and the "cannot verify: no manifest, no literal" branch.
+1. **Third-party triggers (`dms-emoji-launcher`, `dms-calculator`) are still literals.** Verified-by-construction only while their `src` stays a derivation; no negative leg can simulate an upstream trigger rename from this tree. The LIFT is written inline: deliver them as source paths, or add a build-time check.
+2. **Negative coverage is 2 of 5 new assertion branches** (harness re-run 5/5 after the wording fix, section 1). Untested: the literal-vs-manifest drift branch (today unreachable: no entry has both a literal and a readable manifest) and the "cannot verify: no manifest, no literal" branch.
 3. **The rendered message text was read only at the end of the session** (it was written, harness-grepped, and only then dumped in full). Two defects fell out of that read and were fixed in the same session, which is the argument for doing it first, not last.
 4. **History attribution.** My change spans three heuristic daemon commits (`2e52b3496`, `0e69e7405`, `7f43fffc0`) and `0e69e7405` also carries five foreign files (three status reports, `docs/todo/desktop.md`, `platforms/nixos/desktop/quickshell.nix`). Doctrine says verify-then-amend the unpushed batch commit; amending would absorb a sibling session's files, so nothing was amended. I may not commit without an owner ask, so the repair window is still open.
 5. ~~The report README addendum~~ (done: `docs/status/README.md` now opens with the 11:38 addendum for this report).
@@ -109,7 +111,7 @@ PASS [pastebot/plugin-dropped]
 3. **First `write` of the module was refused** ("read the file before modifying it") because the file had arrived as pasted terminal output, not through the view tool. Cost one call.
 4. **`CHANGELOG.md` edit was refused** for the same reason — I had listed its head with `head` (through bash) rather than the view tool. Cost one call.
 5. **`sed -i` on the module for the `show` → `showOrNone` rename while my own negative-test harness was running** on working-tree copies. Doctrine is explicit: launch background script-runs only after the edit pass on that file is final. No semantic impact (name-only change), but it was exactly the class of self-race this repo documents.
-6. **Killed and restarted the negative-test run** (7m40s the second time) because I launched it before settling the message wording. The message edit changed nothing about behaviour; that was 8 minutes of pure waste.
+6. **Killed and restarted the negative-test run** (7m40s the second time, plus a third full run after the wording fix) because I launched it before settling the message wording. The message edit changed nothing about behaviour; that was 8 minutes of pure waste.
 7. **Chased a mechanical error through four full evals.** "cannot coerce null to a string" came from a foreign module (`sops-nix` `modules/sops/templates/default.nix:139`, assertion message at list index 257 interpolating null). Along the way I also used `builtins.match "(?s)…"`, which Nix's POSIX regex rejects. `--show-trace` named the culprit in one run; I should have reached for it first.
 8. **Claimed nothing about the assertion count until the end** — a measured "20 assertions" was available far earlier; `builtins.tryEval` cannot catch type errors (it only catches `throw`/`assert`), so my counting attempts over the whole `config.assertions` list failed instead of telling me the truth, and I kept trying over the full config instead of applying the module to the one subtree it reads (§2.15).
 9. **Ran every eval on the shared, churning tree** instead of a detached worktree, against the doctrine that a parallel session's edit can kill a long eval with `rc=102 contents have changed`. Nothing died; that was luck, given 1645+ status files and a very busy daemon.
@@ -235,7 +237,7 @@ nix eval --impure --json --expr '…config.assertions' → {"failed":0,"total":2
 # module in isolation (skips the whole config, ~10 s, avoids the broken foreign message at some index)
 nix eval --impure --json --expr '…mod.flake.nixosModules.pastebot-parity-audit { config = { home-manager.users.lars = { programs = uc.programs; }; }; inherit lib; }…'
   → {"count":20,"allTrue":true} + all 20 messages rendered
-CASES=pastebot bash scripts/negative-test-lints.sh → 5 passed, 0 failed (7m40s)
+CASES=pastebot bash scripts/negative-test-lints.sh → 5 passed, 0 failed, twice (7m40s pre-fix, 7m26s post-fix)
 
 # foreign finding (not mine, not fixed)
 /nix/store/c1f2ynwl…-source/modules/sops/templates/default.nix:139  assertion message interpolates null
