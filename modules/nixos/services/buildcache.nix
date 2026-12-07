@@ -931,10 +931,12 @@
                 "[BODY] != pat(*ci_runner_cache_over_limit 1\n*)"
                 "[BODY] == pat(*\nci_runner_cache_over_limit 0*)"
               ];
-              # Exact unit name, interpolated from the declared timer (a
-              # glob here is both slow and linted out, see
-              # runnerCacheTrimService above).
-              alert = "The forgejo runner cache (/mnt/buildcache/ci-runner-cache) stayed over its 50 GiB cap after a trim run - hub CI runs keep growing it and nothing older than a day is left to evict. Read: journalctl -u '${runnerCacheTrimService}' and the ci_runner_cache_class_bytes lines in the node exporter metrics. Fix: raise services.forgejo.runnerCacheTrim.limitBytes, or clear pinned trees by hand after checking what owns them.";
+              # The unit name is NOT interpolated here: it is the systemd-escaped
+              # form (forgejo-runner-evo\x2dx2-cache-trim) and a backslash in a
+              # Gatus alert description crash-loops the whole config
+              # (2026-10-12 incident, guarded by gatus-alert-text-audit). The
+              # exact name stays in runnerCacheTrimService above for commands.
+              alert = "The forgejo runner cache (/mnt/buildcache/ci-runner-cache) stayed over its 50 GiB cap after a trim run - hub CI runs keep growing it and nothing older than a day is left to evict. Read: that unit's journal (systemctl list-timers 'forgejo-runner-*cache-trim.timer' names it) plus the ci_runner_cache_class_bytes lines in the node exporter metrics. Fix: raise services.forgejo.runnerCacheTrim.limitBytes, or clear pinned trees by hand after checking what owns them.";
             }
             ++ [
               {
