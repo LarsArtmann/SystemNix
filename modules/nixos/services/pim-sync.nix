@@ -89,7 +89,7 @@
             echo "pim-sync:   1. Owner: GCP project -> People API + OAuth Desktop client, publishing status IN PRODUCTION (~/projects/pim-sync docs/oauth-setup.md)" >&2
             echo "pim-sync:   2. Owner: the OAuth client JSON reaches sops ONLY via scripts/pim-sync-consent.sh --client-json (it encrypts into pim_sync_oauth_client_secret; never a command line)" >&2
             echo "pim-sync:   3. Owner: dedicated Stalwart DAV account for bot:pim-sync on mail.artmann.tech -> pim_sync_stalwart_dav_user / pim_sync_stalwart_dav_pass" >&2
-            echo "pim-sync:   4. Owner: consents via scripts/pim-sync-consent.sh (wraps pim-sync auth --account personal|work [--calendar]); it writes the sops token seeds, a redeploy materialises them" >&2
+            echo "pim-sync:   4. Owner: consents via scripts/pim-sync-consent.sh (wraps pim-sync auth --account personal|work [--calendar]); it writes the sops token seeds, a redeploy materialises them, then scripts/pim-sync-consent.sh --reseed copies them over runtime tokens that already exist" >&2
             echo "pim-sync:   5. Redeploy (nix run .#deploy); dry-run timer first, then live=true + maxChanges cap." >&2
             echo "pim-sync:   6. Dashboard token: openssl rand -hex 32 into sops key pim_sync_ui_token (editor, never a command line); redeploy — the restart re-reads it (ruling 2026-11-19)." >&2
             exit 1

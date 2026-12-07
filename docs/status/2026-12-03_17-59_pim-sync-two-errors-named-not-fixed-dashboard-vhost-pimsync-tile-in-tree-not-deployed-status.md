@@ -2,6 +2,8 @@
 
 Session scope: three owner asks about pim-sync — "what is wrong with it", "does it have a web UI and why no PapDashboard tile", "add pimsync.home.lan". This report covers only that work and what was noticed on the way.
 
+> **ANNOTATED (2026-12-07, pim-sync follow-up): the 403 diagnosis in this report is WRONG.** The 403 did not come from Stalwart's discovery root; it came from the DAV host. The unit ran with `PIMSYNC_DAV_URL=https://pbx.artmann.tech` (upstream's default `davUrl` until pim-sync `429367a`), and that vhost is the telephony web app, which answers every PROPFIND with `403 [rejection:csrf_invalid]`. Against the Stalwart vhost `https://mail.artmann.tech` the same bot credential gets `/.well-known/carddav` 307 to `/dav/card`, `PROPFIND /dav/card/` 207 with the principal, and `pim-sync doctor` built from `429367a` passes every check: discovery needs NO fallback (follow-ups f.1 and f.3 are Won't-implement as written). The 400 is still open (request shape; bisecting needs a live grant), and the grants themselves were refused from 2026-12-06 06:30, seven days after the consents (Testing publishing status). Fix and evidence: `docs/services/pim-sync.md` (2026-12-07 block) and `docs/status/2026-12-07_05-08_pim-sync-empty-dashboard-root-caused-wrong-dav-host-expired-testing-tokens-upstream-error-reporting-fix-local-nothing-deployed-owner-gates-open-status.md`.
+
 - **HEAD at writing:** `60d6225ee` (tree not clean: `flake.lock`, `pkgs/knowledge-graph-site.nix` modified by another session)
 - **Running system:** `/nix/store/vfysz5w17sznbkf7sn351pkbwvzwd3vz-nixos-system-evo-x2-27.05.20261129.e713fda`; `pim-sync-ui` still runs the `264da6d` package at the mesh bind, so nothing from this session is live
 
