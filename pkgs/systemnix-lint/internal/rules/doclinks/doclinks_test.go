@@ -76,7 +76,7 @@ var legs = []leg{
 	{name: "a link inside a fence", body: "```\n[fenced](broken-in-fence.md)\n```"},
 	{name: "a generic invocation in code spans", body: "`Evaluate[T](expr, opts...) Action[T]` must never parse as a link"},
 	{name: "a good link between two code spans",
-		body: "`span one` then [good-between-spans](target.md#section-one) then `span two`", col: 17},
+		body: "`span one` then [good-between-spans](target.md#section-one) then `span two`"},
 	{name: "a link whose text is ticked", body: "[`ticked text`](target.md#section-one)"},
 	{name: "a file target", body: "[good-file](target.md)"},
 	{name: "a same-file anchor", body: "[good-same-file](#in-doc)"},
