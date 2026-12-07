@@ -1,9 +1,9 @@
 # SUPERB — rpi3-dns: stop paying for work nobody consumes, then trace the boot
 
-**Created:** 2026-12-07 02:51 CET · **Status:** PROPOSED (not executing; an executor must run
-**EXECUTING (instance crush-rpi3-perf, 2026-12-07 10:24 CET, HEAD `75b24d1f7`):** executing (see AGENTS.md plan-execution tombstone)
-`scripts/plan-marker.sh docs/planning/2026-12-07_02-51_SUPERB-rpi3-dnsblockd-boot-performance-and-observability.md start`
-and commit the marker BEFORE the first edit)
+**Created:** 2026-12-07 02:51 CET · **Status:** PARTIALLY EXECUTED — T1, T2, T3, T6, T16 (render legs), T22
+shipped and deployed to rpi3-dns; T5 rejected on measurement; T10/T19 superseded. Read **§11** before starting
+anything: it holds the T4 verdict, the live before/after numbers, and which tasks are routed where.
+**EXECUTED (instance crush-rpi3-perf, 2026-12-07 11:05 CET, HEAD `99d80323b`):** execution finished
 **Session baseline:** `0ce8d9bb2` · **Working tree:** dirty with `M modules/nixos/services/signoz.nix` (foreign
 session — MUST NOT be swept into any commit from this plan)
 **Owner ask:** "How can we trace what dnsblockd does from boot on PI3 so we can ACTUALLY improve performance ALL
@@ -507,7 +507,7 @@ Both were verified against files this plan never touched, and both belong to ses
 ran. They are recorded rather than fixed (fixing another session's in-flight migration is how a real fix gets
 clobbered):
 
-1. `checks.x86_64-pkgs.with-pkgs-lint` → `error: path 'h4sxqzjss3rsdjf3109s5dhbj5hi0kgf-Default (OSX).sublime-keymap'
+1. `checks.x86_64-linux.with-pkgs-lint` → `error: path 'h4sxqzjss3rsdjf3109s5dhbj5hi0kgf-Default (OSX).sublime-keymap'
    is not a valid store path: name … contains illegal character ' '`. A darwin asset with a space in its filename is
    being moved into a Nix source path (the 10:25 `legacy-tree-migrated-and-deleted-macos-and-browser-assets` session).
    Every `nix flake check` on the tree fails here.
