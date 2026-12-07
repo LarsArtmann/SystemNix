@@ -1231,16 +1231,22 @@ in
       }
 
       # Head commit of a repo's default branch: "<fj|gh> <owner> <name>".
+      # dead-guard-ok on both captures: every caller runs this function as the
+      # left operand of `||` (`fhead=$(default_head …) || fhead=""`), and
+      # errexit is ignored inside a function called there (proven with bash
+      # 2026-12-07: the guard fires, the caller's `||` branch runs) — a
+      # failed jq leaves $branch empty and the [[ -n ]] test below IS the
+      # failure path.
       default_head() {
         local side="$1" owner="$2" name="$3" repo branch
         if [[ "$side" == "fj" ]]; then
           repo=$(fj_get "$FORGEJO_URL/api/v1/repos/$owner/$name") || return 1
-          branch=$(jq -r '.default_branch // empty' <<< "$repo")
+          branch=$(jq -r '.default_branch // empty' <<< "$repo") # dead-guard-ok
           [[ -n "$branch" ]] || return 1
           fj_get "$FORGEJO_URL/api/v1/repos/$owner/$name/branches/$branch" | jq -r '.commit.id // empty'
         else
           repo=$(gh_get "$GITHUB_API/repos/$owner/$name") || return 1
-          branch=$(jq -r '.default_branch // empty' <<< "$repo")
+          branch=$(jq -r '.default_branch // empty' <<< "$repo") # dead-guard-ok
           [[ -n "$branch" ]] || return 1
           gh_get "$GITHUB_API/repos/$owner/$name/git/ref/heads/$branch" | jq -r '.object.sha // empty'
         fi
@@ -1461,7 +1467,12 @@ in
         drift=()
         while read -r fsha ref; do
           branch="''${ref#refs/heads/}"
-          gsha=$(awk -v r="$ref" '$2 == r { print $1; exit }' <<< "$gh_refs")
+          # dead-guard-ok: awk exits 0 with NO output when the ref is absent
+          # on GitHub — the branch-exists-only-on-forgejo case the guard
+          # handles. A FAILED awk must abort the script instead: `|| true`
+          # would leave $gsha empty for every branch and the whole report
+          # would read "in sync" (false green).
+          gsha=$(awk -v r="$ref" '$2 == r { print $1; exit }' <<< "$gh_refs") # dead-guard-ok
           [[ -n "$gsha" ]] || continue
           [[ "$gsha" == "$fsha" ]] && continue
           drift+=("$branch")
