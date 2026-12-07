@@ -1,22 +1,23 @@
 package server
 
 import (
-	"context"
 	"io"
 	"net"
-	"strings"
 	"testing"
+	"time"
 
 	"github.com/larsartmann/systemnix/infra-health/internal/probe"
 )
 
-func fakeRedis(t *testing.T, reply string) string {
+const redisPingCommand = "*1\r\n$4\r\nPING\r\n"
+
+func fakeListener(t *testing.T, wantBytes int, reply string) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	t.Cleanup(func() { listener.Close() })
+	t.Cleanup(func() { _ = listener.Close() })
 	go func() {
 		for {
 			conn, err := listener.Accept()
@@ -25,28 +26,30 @@ func fakeRedis(t *testing.T, reply string) string {
 			}
 			go func(conn net.Conn) {
 				defer conn.Close()
-				command := make([]byte, 32)
-				if _, err := io.ReadFull(conn, command[:21]); err != nil {
+				_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+				request := make([]byte, wantBytes)
+				if _, err := io.ReadFull(conn, request); err != nil {
 					return
 				}
-				if strings.HasPrefix(string(command), "*1\r\n$4\r\nPING\r\n") {
-					_, _ = conn.Write([]byte(reply))
-					return
-				}
-				_, _ = conn.Write([]byte("N"))
+				_, _ = conn.Write([]byte(reply))
 			}(conn)
 		}
 	}()
 	return listener.Addr().String()
 }
 
+func fakeRedis(t *testing.T, reply string) string {
+	t.Helper()
+	return fakeListener(t, len(redisPingCommand), reply)
+}
+
 func fakePostgres(t *testing.T) string {
 	t.Helper()
-	healthy := fakeRedis(t, "N")
-	if err := probe.PostgreSQL(context.Background(), healthy); err != nil {
+	address := fakeListener(t, 8, "N")
+	if err := probe.PostgreSQL(t.Context(), address); err != nil {
 		t.Fatalf("fake postgres is not healthy: %v", err)
 	}
-	return healthy
+	return address
 }
 
 func closedAddress(t *testing.T) string {
@@ -56,6 +59,6 @@ func closedAddress(t *testing.T) string {
 		t.Fatalf("listen: %v", err)
 	}
 	address := listener.Addr().String()
-	listener.Close()
+	_ = listener.Close()
 	return address
 }

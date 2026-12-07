@@ -11,9 +11,9 @@ import (
 )
 
 type Config struct {
-	Postgres       []string
-	Redis          []string
-	ProbeTimeout   time.Duration
+	Postgres     []string
+	Redis        []string
+	ProbeTimeout time.Duration
 }
 
 func targets(kind string, addresses []string) []probe.Target {
