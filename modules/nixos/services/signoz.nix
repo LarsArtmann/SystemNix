@@ -1761,68 +1761,67 @@ in
                       level = "basic";
                     };
                   };
-                  pipelines =
-                    {
-                      traces = {
-                        receivers = [ "otlp" ];
-                        # memory_limiter MUST be first; batch last.
-                        # signozspanmetrics BEFORE batch (upstream order) so it
-                        # sees unbatched spans; servicegraph rides as exporter.
-                        processors = [
-                          "memory_limiter"
-                          "signozspanmetrics/delta"
-                          "batch"
-                        ];
-                        exporters = [
-                          "clickhousetraces"
-                          "servicegraph"
-                        ];
-                      };
-                      metrics = {
-                        receivers = [
-                          "otlp"
-                          "servicegraph"
-                          "hostmetrics"
-                        ]
-                        ++ lib.optional cfg.components.nodeExporter "prometheus"
-                        ++ lib.optionals gcpMonitoringEnabled (builtins.attrNames gcpReceivers);
-                        processors = [
-                          "memory_limiter"
-                          "resourcedetection"
-                          "batch"
-                        ];
-                        exporters = [ "signozclickhousemetrics" ];
-                      };
-                      logs = {
-                        receivers = [
-                          "otlp"
-                        ]
-                        ++ lib.optional cfg.components.journaldLogs "journald";
-                        processors = [
-                          "memory_limiter"
-                          "transform/journald"
-                          "groupbyattrs"
-                          "batch"
-                        ];
-                        exporters = [ "clickhouselogsexporter" ];
-                      };
-                    }
-                    # rpi3-dns gets its own metrics pipeline: no resourcedetection
-                    # (it would stamp evo-x2's host identity), the rename first,
-                    # then the explicit host resource. Same exporter, so the Pi's
-                    # series land in the same store while staying separable.
-                    // lib.optionalAttrs (piNodeExporterTarget != [ ]) {
-                      "metrics/rpi3" = {
-                        receivers = [ "prometheus/rpi3" ];
-                        processors = [
-                          "memory_limiter"
-                          "metrics_transform/rpi3"
-                          "resource/rpi3"
-                          "batch"
-                        ];
-                        exporters = [ "signozclickhousemetrics" ];
-                      };
+                  pipelines = {
+                    traces = {
+                      receivers = [ "otlp" ];
+                      # memory_limiter MUST be first; batch last.
+                      # signozspanmetrics BEFORE batch (upstream order) so it
+                      # sees unbatched spans; servicegraph rides as exporter.
+                      processors = [
+                        "memory_limiter"
+                        "signozspanmetrics/delta"
+                        "batch"
+                      ];
+                      exporters = [
+                        "clickhousetraces"
+                        "servicegraph"
+                      ];
                     };
+                    metrics = {
+                      receivers = [
+                        "otlp"
+                        "servicegraph"
+                        "hostmetrics"
+                      ]
+                      ++ lib.optional cfg.components.nodeExporter "prometheus"
+                      ++ lib.optionals gcpMonitoringEnabled (builtins.attrNames gcpReceivers);
+                      processors = [
+                        "memory_limiter"
+                        "resourcedetection"
+                        "batch"
+                      ];
+                      exporters = [ "signozclickhousemetrics" ];
+                    };
+                    logs = {
+                      receivers = [
+                        "otlp"
+                      ]
+                      ++ lib.optional cfg.components.journaldLogs "journald";
+                      processors = [
+                        "memory_limiter"
+                        "transform/journald"
+                        "groupbyattrs"
+                        "batch"
+                      ];
+                      exporters = [ "clickhouselogsexporter" ];
+                    };
+                  }
+                  # rpi3-dns gets its own metrics pipeline: no resourcedetection
+                  # (it would stamp evo-x2's host identity), the rename first,
+                  # then the explicit host resource. Same exporter, so the Pi's
+                  # series land in the same store while staying separable.
+                  // lib.optionalAttrs (piNodeExporterTarget != [ ]) {
+                    "metrics/rpi3" = {
+                      receivers = [ "prometheus/rpi3" ];
+                      processors = [
+                        "memory_limiter"
+                        "metrics_transform/rpi3"
+                        "resource/rpi3"
+                        "batch"
+                      ];
+                      exporters = [ "signozclickhousemetrics" ];
+                    };
+                  };
                 };
               };
             })
