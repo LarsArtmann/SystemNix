@@ -125,7 +125,8 @@ media_atlas_header_location() {
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
     [Ll]ocation:*)
-      line="${line#*: }"
+      line="${line#*[Ll]ocation:}"
+      line="${line#"${line%%[![:space:]]*}"}"
       printf '%s' "${line%$'\r'}"
       return 0
       ;;
@@ -181,7 +182,7 @@ media_atlas_header_location() {
 # Returns 0 = door open, 1 = broken. The verdict is always set.
 media_atlas_oidc_probe() { # <base-url> <timeout-seconds> <issuer-url> <client-id> <provider-key>
   local base="$1" timeout="$2" issuer="$3" client_id="$4" provider="$5"
-  local page_tmp header_tmp body location encoded_redirect issuer_location raw_error
+  local page_tmp header_tmp body location encoded_redirect issuer_location raw_error description
   media_atlas_oidc_page_status=""
   media_atlas_oidc_page_has_button=""
   media_atlas_oidc_begin_status=""
@@ -264,10 +265,11 @@ media_atlas_oidc_probe() { # <base-url> <timeout-seconds> <issuer-url> <client-i
   media_atlas_oidc_issuer_location="$issuer_location"
   raw_error="$(media_atlas_query_param "$issuer_location" error)"
   if [ -n "$raw_error" ]; then
-    if [ "$raw_error" = "${issuer_location#*error=}" ]; then
-      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID rejects the authorization request — $(media_atlas_url_unescape "$raw_error")"
+    description="$(media_atlas_query_param "$issuer_location" error_description)"
+    if [ -n "$description" ]; then
+      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID rejects the authorization request ($raw_error) — $(media_atlas_url_unescape "$description")"
     else
-      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID rejects the authorization request ($raw_error) — $(media_atlas_url_unescape "$(media_atlas_query_param "$issuer_location" error_description)")"
+      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID rejects the authorization request — $(media_atlas_url_unescape "$raw_error")"
     fi
     return 1
   fi
