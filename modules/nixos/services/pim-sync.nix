@@ -305,6 +305,12 @@
               # writes metrics (upstream option, "" = disabled).
               ExecStopPost = lib.mkIf (cfg.metricsFile != "") [ (lib.getExe metricsPublisher) ];
               ReadWritePaths = lib.mkIf (cfg.metricsFile != "") [ "-${metricsCollectorDir}" ];
+              # The sync writes the JSONL the dashboard's leg panels read, so
+              # BOTH units carry the path (contract: checks.pim-sync-secret-
+              # gate-selftest demands it on each side).
+              Environment = lib.mkIf (cfg.metricsFile != "") (
+                lib.mkAfter [ "PIMSYNC_METRICS=${cfg.metricsFile}" ]
+              );
             };
           };
 
@@ -327,7 +333,15 @@
                 # NetBird-IP bind (and its ordering behind netbird) is gone.
                 serviceConfig = lib.mkMerge [
                   ioTier.background
-                  { ExecStartPre = [ (lib.getExe uiTokenCheck) ]; }
+                  {
+                    ExecStartPre = [ (lib.getExe uiTokenCheck) ];
+                    # Reader half of the metrics contract: the dashboard unit
+                    # renders the leg panels from the same file the sync
+                    # writes (see the Environment note on the sync unit).
+                    Environment = lib.mkIf (cfg.metricsFile != "") (
+                      lib.mkAfter [ "PIMSYNC_METRICS=${cfg.metricsFile}" ]
+                    );
+                  }
                 ];
               };
 

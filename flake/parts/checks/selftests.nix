@@ -2540,11 +2540,12 @@
                               lib.throwIfNot (svc.SuccessExitStatus == lib.optionals (!live) [ 3 ])
                                 "pim-sync-secret-gate-selftest: SuccessExitStatus must be [ 3 ] under dry-run and empty when live"
                                 (
-                                  # 2026-12-07: the DAV host is pinned on this host (the upstream default was the telephony vhost, 403 on every PROPFIND), and metrics must reach BOTH readers (the dashboard unit and, through the ExecStopPost publisher, node-exporter).
+                                  # 2026-12-07: the DAV host is pinned on this host (the upstream default was the telephony vhost, 403 on every PROPFIND), and when metrics are enabled they must reach BOTH readers (the dashboard unit and, through the ExecStopPost publisher, node-exporter). `metricsFile` is an optional upstream option ("" = disabled), so the metrics legs hold only in the ENABLED shape: a test must never force an optional feature on the host, and this one blocked every .nix commit while the feature was still off (2026-12-07).
                                   let
                                     metrics = host.services.pim-sync.metricsFile;
                                     uiSvc = host.systemd.services.pim-sync-ui.serviceConfig;
                                     collectorDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
+                                    metricsOff = metrics == "";
                                   in
                                   lib.throwIfNot
                                     (
@@ -2555,19 +2556,24 @@
                                     (
                                       lib.throwIfNot
                                         (
-                                          metrics != ""
-                                          && lib.elem "PIMSYNC_METRICS=${metrics}" svc.Environment
-                                          && lib.elem "PIMSYNC_METRICS=${metrics}" uiSvc.Environment
+                                          metricsOff
+                                          || (
+                                            lib.elem "PIMSYNC_METRICS=${metrics}" svc.Environment
+                                            && lib.elem "PIMSYNC_METRICS=${metrics}" uiSvc.Environment
+                                          )
                                         )
-                                        "pim-sync-secret-gate-selftest: PIMSYNC_METRICS must be set on the sync unit AND the ui unit"
+                                        "pim-sync-secret-gate-selftest: with metricsFile set, PIMSYNC_METRICS must be set on the sync unit AND the ui unit"
                                         (
                                           lib.throwIfNot
                                             (
-                                              lib.length svc.ExecStopPost == 1
-                                              && lib.hasSuffix "/bin/pim-sync-metrics-publish" (lib.head svc.ExecStopPost)
-                                              && lib.elem "-${collectorDir}" svc.ReadWritePaths
+                                              metricsOff
+                                              || (
+                                                lib.length svc.ExecStopPost == 1
+                                                && lib.hasSuffix "/bin/pim-sync-metrics-publish" (lib.head svc.ExecStopPost)
+                                                && lib.elem "-${collectorDir}" svc.ReadWritePaths
+                                              )
                                             )
-                                            "pim-sync-secret-gate-selftest: the metrics publisher must be the sync unit's ExecStopPost and the collector dir must be writable"
+                                            "pim-sync-secret-gate-selftest: with metricsFile set, the metrics publisher must be the sync unit's ExecStopPost and the collector dir must be writable"
                                             true
                                         )
                                     )

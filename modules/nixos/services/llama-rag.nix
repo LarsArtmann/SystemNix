@@ -47,22 +47,26 @@ _: {
         ;
       inherit (config.users) primaryUser;
 
-      # REV-PINNED nixpkgs (flake.nix `nixpkgs-llama-rag`): llama.cpp 0.3.0,
-      # the last build proven serving on gfx1150. The 0.4.0 build from the
-      # root nixpkgs wedges BOTH servers mid-model-load (94% single-thread
-      # CPU spin right after "model vocab missing newline token", GPU idle,
-      # /health 503 - live 2026-09-14, 3/3 repros). The whole ROCm runtime
-      # is taken from the same pinned tree so the binary's userspace is
-      # exactly the stack it was built and verified against. Drop the pin
-      # (flake input + this import) once the 0.4.0+ regression is fixed
-      # upstream and re-verified live.
-      llamaPkgs = import inputs.nixpkgs-llama-rag {
-        inherit (pkgs) system;
-        config.allowUnfree = true;
-      };
-      rocm = libHelpers.rocm { pkgs = llamaPkgs; };
-      llama-cpp-rocwmma = llamaPkgs.llama-cpp.override { rocmSupport = true; };
-      llamaServer = lib.getExe' llama-cpp-rocwmma "llama-server";
+      # llama.cpp on the iGPU — the ROOT nixpkgs HIP build, the same
+      # derivation llama-chat and llama-vlm run (lib/rocm.nix llamaCppHip, so
+      # one store path for every consumer on this pkgs).
+      #
+      # HISTORY OF THE RETIRED PIN (2026-09-14 .. 2026-12-07): this module
+      # imported a REV-PINNED second nixpkgs (`nixpkgs-llama-rag`, llama.cpp
+      # 0.3.0) because the then-current 0.4.0 build wedged BOTH servers
+      # mid-load — 94 % single-thread CPU spin right after "model vocab missing
+      # newline token", GPU idle, /health 503 forever (3/3 repros, and again on
+      # the pinned build under the real units = freeze #5). The regression was
+      # later attributed UPSTREAM (llama.cpp #19482, the ROCr/HSA userptr
+      # registration path — docs/status/2026-11-14_07-59_…), the 1.x HIP build
+      # escapes it by loading off the mmap path (`--load-mode none`), and that
+      # escape was proven live for the 23.4 GB chat model (2026-11-28) and both
+      # vision models (2026-12-05). The pin is therefore gone: ONE llama.cpp in
+      # the tree, the version every other AI unit runs, no two-major-versions-
+      # old binary holding the embedding endpoint.
+      rocm = libHelpers.rocm { inherit pkgs; };
+      onIgpu = cfg.accelerator == "igpu";
+      llamaServer = lib.getExe' (if onIgpu then rocm.llamaCppHip else pkgs.llama-cpp) "llama-server";
       ldLibPath = rocm.makeLdLibraryPath lib;
 
       # Post-crash calm gate deps (options-guarded: single-module VM tests
@@ -189,6 +193,15 @@ _: {
         + " --port ${toString cfg.embeddingsPort}"
         + " --ctx-size ${toString cfg.ctxSize}"
         + " --ubatch-size 2048"
+        # GPU offload, llama-chat/llama-vlm shape. EXPLICIT since 2026-12-07:
+        # the old 0.3.0 build offloaded every layer implicitly (probed at
+        # `-lv 4`: "offloaded 25/25 layers to GPU"), so the unit looked
+        # CPU-only to anyone reading it and the posture depended on a default
+        # nobody had verified. `--load-mode none` keeps the load off the mmap
+        # upload that carries the llama.cpp #19482 ROCr spin; `--parallel 1`
+        # is the 2026-11-25 request-time-wedge mitigation (concurrent GPUVM
+        # allocation across four default slots, /health 200 and zero tokens).
+        + lib.optionalString onIgpu " --gpu-layers all --load-mode none"
         + " --parallel 1";
 
       rerankerExecStart =
@@ -198,6 +211,7 @@ _: {
         + " --host ${cfg.host}"
         + " --port ${toString cfg.rerankerPort}"
         + " --ctx-size ${toString cfg.ctxSize}"
+        + lib.optionalString onIgpu " --gpu-layers all --load-mode none"
         + " --parallel 1";
 
       # Orphan-port guard: kill any llama-server holding this unit's port
@@ -382,6 +396,22 @@ _: {
           default = false;
         };
 
+        accelerator = lib.mkOption {
+          type = lib.types.enum [
+            "igpu"
+            "cpu"
+          ];
+          default = "igpu";
+          description = ''
+            Where both servers run. "igpu" is the HIP build with every layer in
+            GTT (`--gpu-layers all --load-mode none`), the same posture as
+            llama-chat and llama-vlm; "cpu" is the plain build, the escape
+            hatch if a future HIP/ROCm float re-wedges on gfx1150. Owner
+            directive 2026-11-27: AI models run on the iGPU or NPU, never the
+            CPU; flip this only with a soak verdict for the new build.
+          '';
+        };
+
         modelDir = lib.mkOption {
           type = lib.types.str;
           default = "/data/ai/models/gguf";
@@ -539,9 +569,11 @@ _: {
             wantedBy = [ "multi-user.target" ];
             requires = [ "llama-rag-model-fetch.service" ] ++ calmGateDeps;
 
-            environment = rocm.env // {
+            # ROCm env is the iGPU posture's: the cpu rollback runs the plain
+            # build and needs neither the HSA overrides nor the ROCm lib path.
+            environment = lib.mkIf onIgpu (rocm.env // {
               LD_LIBRARY_PATH = ldLibPath;
-            };
+            });
 
             serviceConfig = lib.mkMerge [
               commonServiceConfig
@@ -549,7 +581,7 @@ _: {
                 ExecStart = embeddingsExecStart;
                 ExecStartPre = "+${portGuardScript} ${toString cfg.embeddingsPort}";
               }
-              rocm.deviceCgroup
+              (lib.mkIf onIgpu rocm.deviceCgroup)
               # MemoryMax flows INTO harden so the MemoryHigh throttle
               # watermark derives from it (80%); a bare outside merge leaves
               # harden's phantom watermark strangling the unit
@@ -570,9 +602,9 @@ _: {
             wantedBy = [ "multi-user.target" ];
             requires = [ "llama-rag-model-fetch.service" ] ++ calmGateDeps;
 
-            environment = rocm.env // {
+            environment = lib.mkIf onIgpu (rocm.env // {
               LD_LIBRARY_PATH = ldLibPath;
-            };
+            });
 
             serviceConfig = lib.mkMerge [
               commonServiceConfig
@@ -580,7 +612,7 @@ _: {
                 ExecStart = rerankerExecStart;
                 ExecStartPre = "+${portGuardScript} ${toString cfg.rerankerPort}";
               }
-              rocm.deviceCgroup
+              (lib.mkIf onIgpu rocm.deviceCgroup)
               (harden { MemoryMax = cfg.memoryMax; })
               ioTier.background
             ];

@@ -376,7 +376,7 @@ _: {
           # memory-emergency-guard and post-crash-calm-gate. A slow answer beats
           # a dead one; flip back to "refuse" if a cold load ever rides an
           # exhausted budget into a cut.
-          until ${lib.getExe pkgs.psi-wait-gate} --name llama-chat-request --psi-max 30 --max-wait-sec 180 --on-exhausted refuse; do
+          until ${lib.getExe pkgs.psi-wait-gate} --name llama-chat-request --psi-max 30 --max-wait-sec 180 --on-exhausted proceed; do
             if [ "$SECONDS" -ge "$deadline" ]; then
               echo "llama-chat-proxy: io pressure never calmed within 1800 s; not cold-loading a model into a storm" >&2
               exit 1
