@@ -114,7 +114,8 @@ Until then a `baseDir` override moves the module's tree but NOT those consumers.
 No ai-models-specific check exists. The planned negative leg — a fixture
 proving that overriding `services.ai-models.paths.<x>` throws — is NOT in the
 tree yet (carried item 3 in the follow-up report), so the read-only invariant
-is verified only by hand: define a paths entry on a host and eval must fail.
-`FEATURES.md`'s one-line row (line 117) still says "14 dirs" — the module now
-renders 15 tmpfiles rules (3 parents + 12 `paths` values, the workspaces move
-of 2026-12-07); the row is one behind the code.
+is verified only by hand: define a paths entry on a host and the toplevel
+eval must throw. The count is proven by eval (2026-12-07): the module renders
+15 tmpfiles rules on evo-x2, 3 parents plus 12 `paths` values
+(`nix eval --json .#nixosConfigurations.evo-x2.config.systemd.tmpfiles.rules`),
+and `FEATURES.md`'s row says the same.
