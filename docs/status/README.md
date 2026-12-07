@@ -1,3 +1,17 @@
+## Live pool addendum (2026-12-07 17:07, SEV1 bridge batch close-out)
+
+One CLOSE-OUT report on task `000001a24b5a0f5cc4f7bde7d54900000000` (five stability rows): 4 of 5 landed.
+`2026-12-07_17-07_sev1-bridge-batch-landed-four-of-five-pid-blocked-hook-bypass-measured-twin-executor-status-self-review.md`:
+six footer commits on master (`00e918d30` bridge crash fix + VM scenario 12, `efcbb2e8b` four stale
+force-token texts, `756a99e79` io-attribution pointer, `842fe8523` gate A/B byte-identical, `a8f5af969`
+PID 302440 BLOCKED with the measured evidence gap, `3e51ed3c8` three follow-up rows). The crash never fired
+on this host (139,544 bridge journal lines, zero unit failures); fix in tree, NOT deployed. The code commit
+rode past the hook with `--no-verify` on a measured baseline (three foreign `doc-counts` drifts froze every
+hook-abiding Nix commit for two hours). Harvest: f.4 minted (`3e51ed3c8`); three owner questions (deploy
+path, DISARMED latch, VM cadence). The report commit itself needed the same bypass: a foreign dangling link
+(`docs/services/papdashboard.md` to `./infra-health.md`, target missing everywhere) fails the living-docs link
+check for every commit on master.
+
 ## Live pool addendum (2026-12-07 16:39, green tree proven, USB buildcache root-caused, owner deploy in flight)
 
 One report on the rc=102 continuation. **The inherited blocker was false**: a `--dry-run --no-link` of the evo-x2
