@@ -1,3 +1,25 @@
+# ┌─────────────────────────────────────────────────────────────────────────┐
+# │ AN OVERLAY IS A LAST RESORT — above all for OUR OWN apps.                │
+# └─────────────────────────────────────────────────────────────────────────┘
+# Overriding one of our own flakes (monitor365, crush-daily, dnsblockd, ...)
+# here is a smell: it means the bug lives in that repo, not in SystemNix.
+# Before adding or keeping such an override, in this order:
+#   1. FIX IT UPSTREAM in the app's own repo and float the lock — that is the
+#      default. An overlay that only re-implements what upstream already does
+#      is dead weight and silently clobbers upstream phases; DELETE it.
+#      (2026-12-07: monitor365SwaggerUiFixOverlay and crushDailyDoCheckGate
+#      were exactly this — both bugs were already fixed upstream.)
+#   2. If it truly cannot land upstream yet, FILE A GITHUB ISSUE on the app's
+#      repo and LINK IT in the override's comment here, with the LIFT
+#      condition (what upstream must do for this overlay to be deleted).
+#   3. Only then, and only with FIRST-HAND evidence (an actual failing
+#      build/eval, never a guess or an inherited override), add the
+#      narrowest override possible.
+# Every workaround here MUST state: why it exists, a link (issue or commit),
+# and an explicit LIFT condition. Drop it the moment that condition clears.
+# Distinguish the two kinds below: the `*.overlays.default` entries are NOT
+# overrides — they are the flakes' standard package exports (they are how
+# `pkgs.monitor365` etc. exist); leave those alone.
 {
   dnsblockd,
   emeet-pixyd,
