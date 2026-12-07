@@ -149,11 +149,16 @@ icon = null                   →  monogram fallback (registry tiles: eval WARNI
 
 ## Tile dot semantics (read before "fixing" a wrong-looking dot)
 
-- The PapDashboard server probes every tile's `checkUrl` (default `href`) **server-side every 30s**.
-- **up** = the route answered < 500 **through the Caddy vhost, including an SSO redirect**. A
-  login page (302 → Pocket ID) is `up` — that is by design: it proves the route is alive.
+- The PapDashboard server probes every tile's probe URL (`checkUrl`, else `href`) **server-side every 30s**.
+- **up** = the route answered < 500, **including an SSO redirect**. A login page (302 → Pocket ID) is
+  `up`: that is by design, it proves the route is alive. A `href`-derived URL goes through the Caddy
+  vhost; a loopback `checkUrl` is probed directly from the PapDashboard server.
 - **down** = HTTP ≥ 500, TLS failure, or timeout (e.g. caddy answers 502 because the backend is dead).
-- **none** = decorative tile (no URL) — never probed, renders without a dot.
+- **none** = tile without any URL (no `href`, no `checkUrl`): never probed, renders without a dot.
+- **Monitored-only tile** = `checkUrl` set and no `href`. It is not a link (the card carries the
+  `MANUAL` chip instead of the link arrow) but it is probed like any linked tile and reports a real
+  dot. A protocol that speaks no HTTP gets its `checkUrl` from a loopback bridge: PostgreSQL and
+  Redis read the `infra-health` routes ([infra-health.md](./infra-health.md)).
 - `service.status` flips are **bus-only SSE**: they are never persisted, and restarts start at
   unknown → first probe resolves. Gatus owns actual uptime history (`status.home.lan`).
 - Latency shown in the dot tooltip is the server-side probe round trip.
@@ -339,7 +344,7 @@ rollback restores BOTH at once.
 - Post-deploy-check: all 8 PapDashboard checks green (incl. the 5 new services probes);
   gatus → `/api/ingest` 200s visible in the journal.
 - Tile census at validation: 25 up, 2 down (`mr-sync`, `tq` — both verified genuine 502
-  backends, truthful dots), 10 decorative.
+  backends, truthful dots), 10 without a URL (no dot).
 - `alerts.home.lan` → 301 → `https://dash.home.lan` via the catch-all vhost.
 - homepage-dashboard unit absent, port 8082 free.
 
