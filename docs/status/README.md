@@ -1,3 +1,21 @@
+## Live pool addendum (2026-12-07 16:07, pim-sync fix in tree, not deployed)
+
+Three reports on the empty `pimsync.home.lan` dashboard ("fix it all"). The 05-08 report root-caused it
+(wrong DAV host, dead Testing grants, People API 400, no leg metrics); the 11-09 report recorded the
+upstream fix `429367a` and the lock float; the 16-07 report carries the host fix: `davUrl` pinned to
+`mail.artmann.tech` and `metricsFile` set, the wrapper's metrics publisher finished and fixture-tested,
+unconditional selftest pins, `pim-sync doctor` green against the real server at `429367a`,
+`scripts/pim-sync-consent.sh --reseed` for the re-seed trap, runbook and TODO pair. Not deployed by
+that session (another session's forced deploy started 16:06:27); owner gates open: publish the OAuth
+app, re-consent, then the People API 400 bisect.
+`2026-12-07_05-08_pim-sync-empty-dashboard-root-caused-wrong-dav-host-expired-testing-tokens-upstream-error-reporting-fix-local-nothing-deployed-owner-gates-open-status.md`,
+`2026-12-07_11-09_pim-sync-resume-upstream-gates-green-lock-at-429367a-metrics-publisher-in-tree-unwired-selftest-syntax-error-47-min-in-head-repaired-by-sibling-nothing-deployed-status-self-review.md`,
+`2026-12-07_16-07_pim-sync-fix-in-tree-proven-not-deployed-davurl-metricsfile-pins-publisher-fixture-legs-reseed-mode-runbook-owner-gates-open-status-self-review.md`.
+
+## Live pool addendum (2026-12-07 16:07, media-atlas Pocket ID deploy status)
+
+- [2026-12-07 16:07 media-atlas Pocket ID wiring: deploy blocked by three red upstream tips, lock rollback proven by a keep-going toplevel build, gates shut by IO storms](./2026-12-07_16-07_media-atlas-oidc-deploy-blocked-by-three-red-upstream-tips-lock-rollback-proven-keep-going-build-gates-shut-by-io-storms-full-status-self-review.md): wiring in tree and still eval-proven; door still 500; attempt 1 (13:02) failed 4 pre-deploy checks (README doc-count, CV vendor FOD lockstep break, branching-flow stale shim); three upstream red tips root-caused (media-atlas dev-posture slog deadlock at `cec668d`, CV go-credentials-store pin v0.4.3 vs go.mod v0.4.5, browser-history compile break at `bfa5ef7`); three-node lock rollback committed (media-atlas `dda43cdc4`, cv `ad887fe65`, browser-history `e40814c06`) and proven by a keep-going toplevel build rc=0 at 15:28; unforced deploys refused by guard trips; report-then-wait.
+
 ## Live pool addendum (2026-12-07 16:10, ad-hoc `nh os switch` fix session)
 
 One report on the pasted `nh os switch` failure: the rc=102 was a **`buildflow --fix` eval race** by a
