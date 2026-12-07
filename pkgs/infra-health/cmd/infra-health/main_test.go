@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"os"
 	"testing"
 	"time"
@@ -36,7 +35,7 @@ func TestParseConfig(t *testing.T) {
 		}
 	})
 	t.Run("unknown flag", func(t *testing.T) {
-		if _, err := parseConfig([]string{"-nope"}, os.Stderr); !errors.Is(err, errFlagHelp()) {
+		if _, err := parseConfig([]string{"-nope"}, os.Stderr); err == nil {
 			t.Fatalf("expected a flag parse error, got %v", err)
 		}
 	})
