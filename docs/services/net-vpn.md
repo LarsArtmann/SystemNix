@@ -47,7 +47,21 @@ Rollout plan: `docs/planning/2026-09-30_04-51_netbird-larsartmann-cloud-rollout.
   enables IPv4/IPv6 forwarding (VPN → LAN), the "client" arm sets
   `checkReversePath = "loose"` (LAN-local peers answering evo-x2's
   100.x address would be dropped by strict rp_filter). Pinned by the
-  `checks.cloud-domain` positive probe.
+  `checks.cloud-domain` positive probe. Per-host since 2026-12-07 (the
+  `routingFeatures` option; default `"both"` = this host unchanged).
+- **Second client: rpi3-dns** (in tree 2026-12-07, NOT deployed — blocked on the
+  setup key). `services.netbird-client` is multi-host ready: `name = "rpi3"`
+  (unit `netbird-rpi3`, state dir `/var/run/netbird-rpi3/`, socket
+  `/var/run/netbird-rpi3/sock`), `routingFeatures = "client"` (a DNS failover
+  node must never forward — `"server"`/`"both"` would make it a router), and
+  `setupKey.sopsFile = platforms/nixos/secrets/netbird-rpi3.yaml`. It arms
+  itself: `enable = builtins.pathExists` on that file (sops installs all
+  secrets in one transaction, so a missing decryptable file would fail every
+  secret on the host). Enrollment is OWNER-ONLY: mint a setup key in the
+  dashboard, write `netbird_setup_key` into that file (`.sops.yaml` rule
+  `^platforms/nixos/secrets/netbird-rpi3\.yaml$`, evo-x2 + rpi3 recipients),
+  then `nix run .#deploy-rpi3`. Runbook: `docs/services/rpi3-dns.md`
+  "NetBird mesh client".
 - **DNS prerequisite** (fixed 2026-10-02): `netbird.`/`relay.larsartmann.cloud`
   resolve on the LAN/VPN only via explicit `cloudPublicRecords`
   (platforms/common/dns-local.nix → dnsblockd localRecords on BOTH evo-x2 and
@@ -252,6 +266,14 @@ restarts on fragment changes via `restartTriggers` (nixpkgs wires none).
   `sudo /run/current-system/sw/bin/... netbird status -d`, or plain
   `cat /var/lib/netbird-evox2/config.json | jq '.LocalMetricsEnabled'
   after deploy.
+- **Second client is NOT covered by that endpoint**: the metrics listener is
+  loopback-only and rpi3-dns runs no Gatus and no collector, so the Pi's
+  daemon is invisible to both the Gatus check and the SigNoz scrape job. Read
+  its mesh health from the control-plane dashboard peer list (connected / last
+  handshake) and from `netbird status --daemon-addr unix:///var/run/netbird-rpi3/sock`
+  on the host. Scraping the Pi's 9465 across the LAN would need a firewall
+  accept plus a rename transform, the same shape as its node-exporter pull;
+  not done.
 
 ### Advanced OSS feature inventory (v0.81 self-hosted, 2026-10-29 research)
 
