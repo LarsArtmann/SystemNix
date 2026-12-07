@@ -194,6 +194,12 @@
         llama-chat = 8850;
         llama-chat-backend = 8851;
 
+        # Ad-hoc personal chat server launcher `llamacpp-server`
+        # (modules/nixos/services/ai-stack.nix), loopback only (binds
+        # 127.0.0.1), the endpoint of the crush `llamacpp` provider.
+        # Distinct from the service-backed llama-chat pair 8850/8851.
+        llamacpp = 8899;
+
         # llama.cpp vision-language servers (CPU, socket-activated) — NSFW-audit
         # captioning/verdict stack (services.llama-vlm). Public socket on 812x,
         # internal backend on 813x (the socat bridge forwards only when the
