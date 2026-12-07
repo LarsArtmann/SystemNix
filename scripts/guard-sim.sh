@@ -9,6 +9,10 @@
 # run against any older build (a scenario that passes on a build with a known
 # defect proves nothing).
 #
+# The test and host shapes build the guard through the derivation behind its
+# ExecStart string, so a guard edit that is not built yet is simulated too:
+# an output path that is not in the store cannot be realised on its own.
+#
 # Usage:
 #   guard-sim.sh [test|host] [scenario...]   build the guard script (test =
 #                                            the VM node, host = evo-x2) and
@@ -904,8 +908,18 @@ if [ -z "$GUARD" ]; then
   test) attr='.#checks.x86_64-linux.memory-emergency-guard.nodes.machine.config.systemd.services.memory-emergency-guard.serviceConfig.ExecStart' ;;
   host) attr='.#nixosConfigurations.evo-x2.config.systemd.services.memory-emergency-guard.serviceConfig.ExecStart' ;;
   esac
-  GUARD=$(nix eval --raw "$attr") || die "nix eval failed for the $shape shape"
-  nix-store --realise "$GUARD" >/dev/null || die "building the $shape guard script failed"
+  # ExecStart is an OUTPUT path, and nix-store --realise can only substitute
+  # one that is not in the store yet. So until 2026-12-07 the run died with
+  # "don't know how to build these paths" exactly when the guard had just
+  # been edited. One eval prints the derivations behind the string (its
+  # string context), one per line, then the path itself on the last line.
+  out=$(nix eval --raw --apply 's: builtins.concatStringsSep "\n" (builtins.attrNames (builtins.getContext s)) + "\n" + s' "$attr") ||
+    die "nix eval failed for the $shape shape"
+  drvs=${out%$'\n'*}
+  GUARD=${out##*$'\n'}
+  [ -n "$drvs" ] || die "the ExecStart of the $shape shape names no derivation to build"
+  # shellcheck disable=SC2086  # one derivation path per line
+  nix-store --realise $drvs >/dev/null || die "building the $shape guard script failed"
 fi
 [ -x "$GUARD" ] || die "guard script is not executable: $GUARD"
 echo "guard: $GUARD"
