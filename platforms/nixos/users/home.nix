@@ -1287,6 +1287,7 @@ in
 
         # Text / code files
         "text/plain" = [ "dev.zed.Zed.desktop" ];
+        "text/x-nix" = [ "dev.zed.Zed.desktop" ];
         "text/markdown" = [ "dev.zed.Zed.desktop" ];
         "text/x-yaml" = [ "dev.zed.Zed.desktop" ];
         "application/json" = [ "dev.zed.Zed.desktop" ];

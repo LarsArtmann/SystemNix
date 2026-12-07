@@ -54,6 +54,26 @@
       primaryUser = config.users.primaryUser;
       homeDir = config.users.users.${primaryUser}.home;
 
+      # The forgejo runner cache-trim unit's name exactly as systemd spells
+      # it (`evo-x2` becomes `evo\x2dx2`), read back from the declared
+      # timers: forgejo.nix composes that name from the host name, and the
+      # operator command in the "CI Runner Cache Cap" alert must never drift
+      # from it. Null when no such timer is declared. A glob is no substitute
+      # — `journalctl -u 'forgejo-runner-evo*cache-trim.service'` matches no
+      # journal index and read 38 s for three lines against 1.4 s for the
+      # exact name (2026-12-07); journal-glob-lint rejects it for that reason.
+      runnerCacheTrimService =
+        let
+          trimTimer = lib.findFirst
+            (
+              name:
+              lib.hasPrefix "forgejo-runner-" name && lib.hasSuffix "-cache-trim.timer" name
+            )
+            null
+            (lib.attrNames config.systemd.timers);
+        in
+        if trimTimer == null then null else "${lib.removeSuffix ".timer" trimTimer}.service";
+
       # Rust dirs (rust/, sccache/, cargo/, cargo/registry) were MOVED to the
       # dedicated Rust cache SSD on 2026-10-06 — see
       # modules/nixos/services/rust-cache.nix. This module now owns only the
@@ -891,7 +911,11 @@
                 ];
                 alert = "Build cache SSD exceeds 85% - the 240 GB drive is filling. Prune: pnpm store prune; rm old Playwright browsers; go clean -cache. The forgejo runner cache tree (ci-runner-cache) is capped at 50 GiB by its twice-daily cache-trim timer (services.forgejo.runnerCacheTrim): read ci_runner_cache_over_limit and that timer's journal before sizing the tree by hand.";
               }
-              {
+            ]
+            # The cap check exists only where the trim timer does: without the
+            # timer nothing writes the ci_runner_cache_* metrics, so the
+            # check could only ever be red.
+            ++ lib.optional (runnerCacheTrimService != null) {
                 # The cap's own signal. ci_runner_cache_over_limit is written
                 # at the end of every trim run: 1 means the walk found the tree
                 # over the cap and could not evict enough (everything left is
@@ -910,8 +934,13 @@
                   "[BODY] != pat(*ci_runner_cache_over_limit 1\n*)"
                   "[BODY] == pat(*\nci_runner_cache_over_limit 0*)"
                 ];
-                alert = "The forgejo runner cache (/mnt/buildcache/ci-runner-cache) stayed over its 50 GiB cap after a trim run - hub CI runs keep growing it and nothing older than a day is left to evict. Read: journalctl -u 'forgejo-runner-evo*cache-trim.service' and the ci_runner_cache_class_bytes lines in the node exporter metrics. Fix: raise services.forgejo.runnerCacheTrim.limitBytes, or clear pinned trees by hand after checking what owns them.";
+                # Exact unit name, interpolated from the declared timer (a
+                # glob here is both slow and linted out, see
+                # runnerCacheTrimService above).
+                alert = "The forgejo runner cache (/mnt/buildcache/ci-runner-cache) stayed over its 50 GiB cap after a trim run - hub CI runs keep growing it and nothing older than a day is left to evict. Read: journalctl -u '${runnerCacheTrimService}' and the ci_runner_cache_class_bytes lines in the node exporter metrics. Fix: raise services.forgejo.runnerCacheTrim.limitBytes, or clear pinned trees by hand after checking what owns them.";
               }
+            ]
+            ++ [
               {
                 name = "Pool Mounted";
                 group = "Filesystem";
