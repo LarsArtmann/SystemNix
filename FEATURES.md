@@ -274,6 +274,8 @@ _A brutally honest audit of every feature the project actually has._
 | systemnix-npu            | AMD NPU           | MHz + load %                               |
 | systemnix-sops           | Sops secrets      | Secret count + key status                  |
 
+Bar placement is decided in one place, `programs.dank-material-shell.settings.barConfigs` in `platforms/nixos/desktop/quickshell.nix` (2026-12-06): `systemnix-camera` and the external `quotaboard` widget sit in the right section; every other plugin above is installed and loaded without a bar slot.
+
 ### Desktop Components (Remaining)
 
 | Component                     | Status | Notes                                                                                                                                                                                                                                                                                                                                                          |
