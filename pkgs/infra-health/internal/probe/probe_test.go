@@ -14,7 +14,7 @@ func fakePostgres(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	_ = t.Cleanup(func() { _ = listener.Close() })
+	t.Cleanup(func() { _ = listener.Close() })
 	go func() {
 		for {
 			conn, err := listener.Accept()
@@ -44,7 +44,7 @@ func fakeRedis(t *testing.T, reply string) string {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	_ = t.Cleanup(func() { _ = listener.Close() })
+	t.Cleanup(func() { _ = listener.Close() })
 	go func() {
 		for {
 			conn, err := listener.Accept()
