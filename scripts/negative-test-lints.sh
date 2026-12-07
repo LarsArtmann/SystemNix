@@ -849,6 +849,26 @@ eval_case hmsymlinkmount go-build-mount-readded fail 'shares its path with \(or 
 eval_case hmsymlinkmount comment-control pass '' \
   'append:platforms/nixos/users/home.nix:# negative-test immunity control'
 
+# ── browser policy shape audits: the 2026-12-06 class ──
+# Two policies Helium reads from /etc/chromium/policies/managed/ were
+# rendered for weeks in a shape Chromium 158 silently refuses. The
+# KeePassXC-Browser passkey policy sat under a "policy" key, which the
+# config-directory loader drops as one bogus policy
+# (ConfigDirPolicyLoader::Merge3rdPartyPolicy reads every entry under
+# "3rdparty".extensions.<id> as a policy itself). The Local Network Access
+# override for the dnsblockd block IP was the bare "<ip>=public", which
+# reads "Value doesn't match format". browser-policies.nix and
+# dnsblockd-cert-trust.nix now assert both shapes at eval time; these legs
+# put each old shape back and expect the toplevel eval to throw the marker.
+eval_case passkeypolicy policy-wrapper-readded fail 'browser-policy-shape: a "policy" wrapper sits under' \
+  'sed:platforms/nixos/system/configuration.nix:s|"oboonakemofpalcgghocfoadofidjkkk".settings = {|"oboonakemofpalcgghocfoadofidjkkk".policy.settings = {|'
+eval_case passkeypolicy comment-control pass '' \
+  'append:platforms/nixos/system/configuration.nix:# negative-test immunity control'
+eval_case lnaformat bare-ip-readded fail 'dnsblockd-lna-shape: LocalNetworkAccessIpAddressSpaceOverrides entries Chromium 158 rejects' \
+  'sed:platforms/nixos/system/dns-blocker-config.nix:s|"${blockIP}/32=public"|"${blockIP}=public"|'
+eval_case lnaformat comment-control pass '' \
+  'append:modules/nixos/services/dnsblockd-cert-trust.nix:# negative-test immunity control'
+
 # ── vhost⇒registry blind-spot audit (2026-10-25 §f.3) ──
 # A hand-rolled caddy vHost with no services.integration entry is
 # invisible to every registry fan-out (tile/gatus/OIDC) — the class that
