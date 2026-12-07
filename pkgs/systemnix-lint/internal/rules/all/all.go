@@ -6,5 +6,6 @@
 package all
 
 import (
+	_ "github.com/larsartmann/systemnix/systemnix-lint/internal/rules/pinrow"
 	_ "github.com/larsartmann/systemnix/systemnix-lint/internal/rules/todobulk"
 )
