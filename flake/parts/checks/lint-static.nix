@@ -32,6 +32,15 @@
           # same file (runtimeInputs, path, or ${pkgs.X}/bin ref). Extend
           # ONLY with rows backed by a real incident — a false positive
           # here blocks every deploy through pre-commit + CI.
+          # Match on the BASENAME, never on the path value: lib.hasSuffix
+          # coerces its argument to a string, and coercing a path is
+          # add-to-store — which fails "name contains illegal character"
+          # for any filename the store cannot name. The darwin
+          # sublime-text assets carry spaces ("Default (OSX).sublime-keymap"),
+          # so every platforms/-walking lint died at EVAL the moment they
+          # landed (2026-12-07). baseNameOf does not copy.
+          nameHasSuffix = suffix: f: lib.hasSuffix suffix (builtins.baseNameOf f);
+
           binaryCoverageScanner = pkgs.writeShellScript "binary-coverage-scan" ''
             # usage: binary-coverage-scan <tree>... — exit 1 on provider gaps
             fail=0
@@ -97,7 +106,7 @@
           # method = "..." outside gatus-config.nix is not a gatus value.
           gatus-pattern-lint =
             let
-              gatusFiles = lib.filter (lib.hasSuffix ".nix") (
+              gatusFiles = lib.filter (nameHasSuffix ".nix") (
                 lib.filesystem.listFilesRecursive (root + "/modules/nixos")
               );
             in
@@ -255,7 +264,7 @@
           # deliberate use with `# with-pkgs-ok` on the line.
           with-pkgs-lint =
             let
-              lintFiles = builtins.filter (lib.hasSuffix ".nix") (
+              lintFiles = builtins.filter (nameHasSuffix ".nix") (
                 lib.filesystem.listFilesRecursive (root + "/modules")
                 ++ lib.filesystem.listFilesRecursive (root + "/platforms")
               );
@@ -293,7 +302,7 @@
           # real tree.
           dead-guard-lint =
             let
-              lintFiles = builtins.filter (lib.hasSuffix ".nix") (
+              lintFiles = builtins.filter (nameHasSuffix ".nix") (
                 lib.filesystem.listFilesRecursive (root + "/modules")
                 ++ lib.filesystem.listFilesRecursive (root + "/platforms")
                 ++ lib.filesystem.listFilesRecursive (root + "/lib")
@@ -384,7 +393,7 @@
             let
               lintFiles =
                 builtins.filter
-                  (f: (lib.hasSuffix ".nix" f || lib.hasSuffix ".sh" f) && baseNameOf f != "negative-test-lints.sh")
+                  (f: (nameHasSuffix ".nix" f || nameHasSuffix ".sh" f) && baseNameOf f != "negative-test-lints.sh")
                   (
                     lib.filesystem.listFilesRecursive (root + "/modules")
                     ++ lib.filesystem.listFilesRecursive (root + "/platforms")
