@@ -70,7 +70,7 @@ lib.filterAttrs (_: v: v != null) {
   art-dupl = flakePkg inputs.art-dupl;
   branching-flow =
     flakePkgShim inputs.branching-flow "default"
-      "sha256-DLfibpbTaKM6oUFFITxlGyBJmjBl0WYfSxIcRnLTBno=";
+      "sha256-8dSHit8iIDnWMIweGZRnOOfU6/ou0AMP52p5VB9jSeQ=";
   # Input is called brandid-lint, not go-branded-id — that name is taken by an
   # older non-flake source pin in flake.nix. CV's change gate takes the binary
   # from PATH.
