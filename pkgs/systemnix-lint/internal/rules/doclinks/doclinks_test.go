@@ -287,7 +287,23 @@ func TestShellGateParity(t *testing.T) {
 		target, _, _ = strings.Cut(target, " (no heading ")
 		want = append(want, file+" -> "+target)
 	}
+	// The count of links is what the rule had to judge: a parity of two
+	// empty runs over no document would prove nothing.
+	listed := scope(root)
+	if len(listed) == 0 {
+		t.Fatalf("no living doc below %s", root)
+	}
+	links := 0
+	for _, file := range listed {
+		data, err := os.ReadFile(filepath.Join(root, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		links += len(linkRe.FindAll(data, -1))
+	}
 	report := run(t, root)
+	t.Logf("%d living doc(s), %d link(s): %d finding(s), shell exit %d",
+		len(listed), links, len(report.Findings), shellCode)
 	var got []string
 	for _, f := range report.Findings {
 		_, message, _ := strings.Cut(f.Message, `Link to "`)
