@@ -6,6 +6,15 @@
 **Task:** "Make sure /home/lars/projects/media-atlas is properly connected to OAuth!" Pocket ID at
 `https://auth.home.lan` is the sole IdP (Layer 1, native OIDC).
 
+> **Annotation 2026-12-07 16:55 (Pocket ID continuation session):** the lock claims in this report
+> are stale. The lock rev `cec668dd` (and the upstream head `268045ed` that follow-up 21 wanted to
+> float to) deadlocks in `go test`: a development-posture `log/slog` re-entry in
+> `internal/identity/csrf.go`, root-caused with the goroutine dump in
+> [the 16:07 report](./2026-12-07_16-07_media-atlas-oidc-deploy-blocked-by-three-red-upstream-tips-lock-rollback-proven-keep-going-build-gates-shut-by-io-storms-full-status-self-review.md),
+> so its `atlas` derivation cannot pass checkPhase. The lock was rolled back to `dda43cdc` (carries
+> the OIDC fix, green checkPhase) in `e0df0788` at 15:35. Follow-up 21 is on hold until the deadlock
+> is fixed upstream; the 16:07 report carries the current state.
+
 ## Scope line
 
 **Verified in this segment (every line below was a command run and read back):**
