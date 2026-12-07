@@ -569,6 +569,23 @@ else
     fi
 fi
 
+# Realize the one-gate-set check (2026-12-07). The eval leg above is
+# structurally blind to it: `--no-build` evaluates checks.systemnix-lint but
+# never runs the binary, so a rule that is broken, never registered, or simply
+# absent still reads green — the same class that let 7 gatus checks sit red for
+# hours (2026-08-22) and the signoz query-lint phantom-green (2026-08-27).
+# Building the derivation is what executes the rules. Linux only: the package
+# lives in the isLinux block of flake/parts/packages.nix.
+if [ "$(uname -s)" = "Linux" ] && [ -n "${STAGED_EVAL_RELEVANT:-}" ]; then
+    if nix build .#checks.x86_64-linux.systemnix-lint --no-link >/tmp/systemnix-lint-check.log 2>&1; then
+        log_success "systemnix-lint check built — rules executed."
+    else
+        log_error "systemnix-lint check FAILED:"
+        cat /tmp/systemnix-lint-check.log
+        all_passed=false
+    fi
+fi
+
 # Build gate for flake.lock (2026-10-23). The eval leg above is structurally
 # BLIND to stale fixed-output hashes: `nix flake check --no-build` never
 # realizes a FOD, so a lock bump that re-stales ten vendorHash/pnpm hashes

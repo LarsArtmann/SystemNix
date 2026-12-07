@@ -25,7 +25,7 @@
       # aarch64-darwin there is no package to build.
       checks = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         systemnix-lint =
-          pkgs.runCommandNoCC "systemnix-lint-check"
+          pkgs.runCommand "systemnix-lint-check"
             {
               nativeBuildInputs = [ self'.packages.systemnix-lint ];
             }
