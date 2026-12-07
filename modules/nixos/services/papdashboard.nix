@@ -134,6 +134,17 @@
       # to services.integration.searxng.homepage).
       searxEnabled = config.services.searx.enable or false;
 
+      # Probe URLs for the PostgreSQL and Redis tiles: neither speaks HTTP,
+      # so services.infra-health answers for them (200 = every target
+      # healthy, 503 = at least one down). Without the bridge the tiles stay
+      # navigation-only and render without a dot.
+      infraHealthUrl =
+        path:
+        if config.services.infra-health.enable or false then
+          "http://127.0.0.1:${toString config.services.infra-health.port}${path}"
+        else
+          null;
+
       # Service icon pack for the dashboard tiles. Same upstream pack the
       # retired homepage-dashboard bundled (homarr-labs/dashboard-icons);
       # PapDashboard serves the copy below from PAP_ICONS_DIR at /icons/.
@@ -551,7 +562,7 @@
                           href = lib.mkOption {
                             type = lib.types.nullOr lib.types.str;
                             default = null;
-                            description = "Link target; probed server-side when set (omit for decorative tiles)";
+                            description = "Link target; probed server-side when set (omit for navigation-only tiles)";
                           };
                           description = lib.mkOption {
                             type = lib.types.nullOr lib.types.str;
@@ -591,22 +602,21 @@
                     checkUrl = "http://127.0.0.1:${toString ports.caddy-metrics}/metrics";
                     icon = "caddy.png";
                   }
-                  # PostgreSQL and Redis are decorative tiles: neither exposes
-                  # a public HTTP health endpoint (pg_isready is TCP-only;
-                  # Redis exports to Prometheus only). Their dependents
-                  # (Immich, Gatus) show errors when the DB/cache
-                  # goes down — that's the real signal. All service health
-                  # monitoring is owned by Gatus (Discord alerting); dashboard
-                  # tiles are navigation, the dots are live probes.
+                  # PostgreSQL and Redis have no page to link to: the tiles
+                  # exist for navigation and carry a live dot through the
+                  # services.infra-health bridge (see infraHealthUrl). Gatus
+                  # owns the alerting on the same routes.
                   {
                     name = "PostgreSQL";
                     description = "Database Server";
                     icon = "postgres.png";
+                    checkUrl = infraHealthUrl "/postgres";
                   }
                   {
                     name = "Redis";
-                    description = "Cache (Immich)";
+                    description = "Cache (Immich, Paperless)";
                     icon = "redis.png";
+                    checkUrl = infraHealthUrl "/redis";
                   }
                   # Pocket ID and DNS Blocker tiles REMOVED 2026-10-25: both
                   # moved to their services.integration registry entries
