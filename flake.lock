@@ -439,11 +439,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796610784,
-        "narHash": "sha256-NhwCUg5wn7uMQGIx4+ZvZux4ZTMrt0VZjxbzk/9UPSg=",
+        "lastModified": 1796322380,
+        "narHash": "sha256-G/+t6ow3C9V3ZN55z2yg0Bvshw1zB0lAtijOzQluts8=",
         "ref": "refs/heads/master",
-        "rev": "bfa5ef7a338c9a3367007b4dcaa22820f723377b",
-        "revCount": 2233,
+        "rev": "e40814c066a8d5c1fd39eda5d429e196f6117ed4",
+        "revCount": 2122,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/browser-history"
       },
@@ -1135,11 +1135,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796613653,
-        "narHash": "sha256-WFoHM03+b7hijYRGuo+M0fYJc41AUzhJpKQLfnlQ/18=",
+        "lastModified": 1796411795,
+        "narHash": "sha256-orFA7NYJjvYVetCH76/lf4DXj/3N/imhNzK2HBz0oWg=",
         "ref": "refs/heads/master",
-        "rev": "9dbdad651ff70abb9acf12fa3650605bca5575b6",
-        "revCount": 11693,
+        "rev": "ad887fe6573fa66edb4c94def60d3d3756ecf274",
+        "revCount": 11607,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/CV"
       },
@@ -9149,11 +9149,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796613668,
-        "narHash": "sha256-c2pwR2QE7iHmAmsuCoF7Jot/Rsh3nlt55roRGDMMUC4=",
+        "lastModified": 1796502360,
+        "narHash": "sha256-g1toebSlqfzqy0W10ELzpbCEc4H/Ix/bNL3wn07nnu8=",
         "ref": "refs/heads/master",
-        "rev": "cec668ddba131d46b9186d3018b568a35a5fd63a",
-        "revCount": 574,
+        "rev": "36dadcbabeaf20b3dfb7d56b3c60e94c19bf7f01",
+        "revCount": 556,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/media-atlas"
       },
