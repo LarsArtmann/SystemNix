@@ -105,7 +105,10 @@ for f in "${files[@]}"; do
     # forgejo-backup dump leg (2026-11-29, blocked an unrelated commit).
     if ! grep -qE "trap ['\"].*rm -(rf|f)" <(code); then
       echo "FAIL [$rel] C: mktemp'd .prom tmp without EXIT trap (kill leaves .prom.XXXXXX litter; add trap 'rm -f \"\$TMP\"' EXIT):"
-      grep -nE 'mktemp' "$f" | head -1 | sed 's/^/  /'
+      # Witness from the comment-stripped stream: the raw-file grep printed a
+      # COMMENT line as the offender on pim-sync (2026-12-07) and its
+      # `| head -1` died of SIGPIPE under pipefail. grep -m1 stops on its own.
+      code | grep -m1 -E 'mktemp' | sed 's/^[[:space:]]*/  /'
       fail=1
     fi
   fi

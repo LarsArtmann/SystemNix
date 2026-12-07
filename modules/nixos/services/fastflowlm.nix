@@ -359,6 +359,13 @@ _: {
               # The accepted client connection arrives on fd 0/1 (inetd style).
               StandardInput = "socket";
               StandardOutput = "socket";
+              # ... and stderr is the JOURNAL, never the wire: with
+              # StandardInput=socket systemd defaults stdout AND stderr to the
+              # client socket, so the proxy's own diagnostics ("refused
+              # (sacrificed) ...", "backend ... not reachable within 480 s")
+              # would open the HTTP response with text and every client parser
+              # would reject it (the llama-chat 2026-12-06 outage class).
+              StandardError = "journal";
               # No Restart: instances are per-connection; the socket spawns a
               # fresh one for the next client. Type=exec is "started" at
               # exec — TimeoutStartSec cannot fire mid-wait-loop; the loop

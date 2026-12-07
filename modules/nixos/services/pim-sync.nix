@@ -160,6 +160,7 @@
             exit 0
           }
           tmp="$(mktemp "$dstDir/pim-sync.prom.XXXXXX")"
+          trap 'rm -f "$tmp"' EXIT
           chmod 644 "$tmp"
           cat "$src" > "$tmp"
           mv -f "$tmp" "$dstDir/pim-sync.prom"

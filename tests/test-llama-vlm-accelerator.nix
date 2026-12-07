@@ -173,6 +173,15 @@ let
       name = "cpu: package is no longer the plain llama.cpp build";
       pass = cpu.services.llama-vlm.package == pkgs.llama-cpp;
     }
+    {
+      # With StandardInput=socket systemd makes stdout AND stderr the client
+      # socket, so one proxy diagnostic line ("backend ... not reachable
+      # within 300 s") opens the HTTP response with plain text and every
+      # strict client parser rejects it — the llama-chat 2026-12-06 outage
+      # (ai-meter answered 502 "malformed HTTP status code").
+      name = "bridge: stderr is not routed to the journal, so the proxy's own diagnostics open the client's HTTP response";
+      pass = igpu.systemd.services."llama-vlm-dummy@".serviceConfig.StandardError or "" == "journal";
+    }
   ];
 
   broken = map (c: c.name) (builtins.filter (c: !c.pass) cases);

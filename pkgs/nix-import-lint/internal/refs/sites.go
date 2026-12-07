@@ -31,20 +31,13 @@ func (x *extractor) findSites(toks []nixlex.Token) {
 const operandWindow = 9
 
 func (x *extractor) dirOperand(t nixlex.Token) (string, bool) {
-	var rel string
 	switch {
 	case t.Kind == nixlex.KindPath && !t.Dynamic && !t.Absolute:
-		var inside bool
-		if rel, inside = x.resolve(t.Text); !inside {
-			return "", false
-		}
+		return x.existingPath(t)
 	case t.Kind == nixlex.KindString && len(t.Parts) > 0 && !t.Parts[0].IsInterp && rootPath(t.Parts[0].Literal):
-		rel = strings.TrimPrefix(t.Parts[0].Literal, "/")
-	default:
-		return "", false
+		return x.existing(strings.TrimPrefix(t.Parts[0].Literal, "/"))
 	}
-	_, dir := x.fs.Stat(rel)
-	return rel, dir
+	return "", false
 }
 
 // resolve makes text repository-relative to this file. inside is false for
@@ -55,4 +48,25 @@ func (x *extractor) resolve(text string) (rel string, inside bool) {
 		return "", false
 	}
 	return rel, true
+}
+
+// existingPath resolves a relative path literal inside the repository and
+// reports whether it names a directory. A dynamic or absolute path and one
+// that climbs out resolve to nothing.
+func (x *extractor) existingPath(t nixlex.Token) (string, bool) {
+	if t.Kind != nixlex.KindPath || t.Dynamic || t.Absolute {
+		return "", false
+	}
+	rel, inside := x.resolve(t.Text)
+	if !inside {
+		return "", false
+	}
+	return x.existing(rel)
+}
+
+// existing reports rel unchanged and whether it names a directory rather
+// than a file or nothing at all.
+func (x *extractor) existing(rel string) (string, bool) {
+	_, dir := x.fs.Stat(rel)
+	return rel, dir
 }

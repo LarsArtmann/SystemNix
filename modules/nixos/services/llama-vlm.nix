@@ -300,6 +300,14 @@ _: {
                   ExecStart = lib.getExe (bridgeConn name s);
                   StandardInput = "socket";
                   StandardOutput = "socket";
+                  # ... and stderr is the JOURNAL, never the wire: with
+                  # StandardInput=socket systemd defaults stdout AND stderr to
+                  # the client socket, so one diagnostic line ("backend ... not
+                  # reachable within 300 s") opens the HTTP response with text
+                  # and the client's parser rejects it (llama-chat's real
+                  # 2026-12-06 outage: ai-meter answered 502 "malformed HTTP
+                  # status code"). Same fix as llama-chat.nix.
+                  StandardError = "journal";
                   # Same class as fastflowlm@ (2026-10-07): the socat bridge
                   # exits 143 on any planned stop (memory-guard sacrifice,
                   # idle TTL, unit churn, shutdown) — without this every

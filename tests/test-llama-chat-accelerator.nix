@@ -167,9 +167,34 @@ let
   ];
 
   broken = map (c: c.name) (builtins.filter (c: !c.pass) cases);
+
+  # Artifact-level pins for the bridge's gate POLICY. The gate lives inside the
+  # rendered proxy script, so a case above (which sees only eval values) cannot
+  # assert on it — this build greps the real script instead. Both properties
+  # were live failures on 2026-12-07:
+  #   * keying the cold check on "ANY preset model unloaded" made it
+  #     permanently true once router.models gained a secondary (bonsai), so
+  #     every connection paid the gate;
+  #   * "--on-exhausted refuse" with a 900 s budget turned every cold request
+  #     during an IO storm into a dead client (38 refused backend starts vs 13
+  #     successful since 2026-11-25).
+  gatePolicyCheck = pkgs.runCommand "llama-chat-gate-policy-check" { } ''
+    script=${igpu.systemd.services."llama-chat@".serviceConfig.ExecStart}
+    fail() { echo "llama-chat gate policy check FAILED: $1"; exit 1; }
+    grep -qF -- "--on-exhausted proceed" "$script" \
+      || fail "the bridge gate refuses at budget exhaustion again, so a storm turns every cold request into a dead client"
+    grep -qF -- "--max-wait-sec 180" "$script" \
+      || fail "the bridge gate's wait budget drifted from 180 s"
+    grep -qF 'select(.id == $id)' "$script" \
+      || fail "the gate no longer keys its cold check on the primary model id"
+    if grep -qF "all_loaded" "$script"; then
+      fail "the gate keys on the whole router catalogue again: a permanently unloaded secondary keeps it closed for every request"
+    fi
+    touch $out
+  '';
 in
 if broken == [ ] then
-  pkgs.runCommand "llama-chat-accelerator-render-test" { } "touch $out"
+  gatePolicyCheck
 else
   pkgs.runCommand "llama-chat-accelerator-render-test" { } ''
     echo "llama-chat accelerator render test FAILED for: ${lib.concatStringsSep ", " broken}"

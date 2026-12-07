@@ -77,15 +77,10 @@ func (x *extractor) fromString(t nixlex.Token) []Ref {
 // pathBase returns the directory of an interpolation that is exactly one
 // path literal: "${./lib}/ports.nix".
 func (x *extractor) pathBase(toks []nixlex.Token) (string, bool) {
-	if len(toks) != 1 || toks[0].Kind != nixlex.KindPath || toks[0].Dynamic || toks[0].Absolute || !toks[0].Dotted {
+	if len(toks) != 1 || !toks[0].Dotted {
 		return "", false
 	}
-	rel, inside := x.resolve(toks[0].Text)
-	if !inside {
-		return "", false
-	}
-	_, dir := x.fs.Stat(rel)
-	return rel, dir
+	return x.existingPath(toks[0])
 }
 
 // literal classifies a string without interpolations. A string is a

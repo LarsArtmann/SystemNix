@@ -103,6 +103,16 @@ func (l *lexer) dynamicPath(start Pos, absolute, dotted bool) {
 	l.emit(Token{Kind: KindPath, Start: start, End: l.pos(), Text: text, Dynamic: true, Absolute: absolute, Dotted: dotted})
 }
 
+// advanceThrough consumes the source up to and including offset i and
+// returns the text it consumed.
+func (l *lexer) advanceThrough(i int) string {
+	start := l.off
+	for l.off <= i {
+		l.advance()
+	}
+	return string(l.src[start:l.off])
+}
+
 func (l *lexer) atInterpolation() bool { return l.atInterpolationAt(0) }
 
 func (l *lexer) atInterpolationAt(n int) bool { return l.peek(n) == '$' && l.peek(n+1) == '{' }
@@ -121,11 +131,7 @@ func (l *lexer) uri() bool {
 	for i+1 < len(l.src) && isURIChar(l.src[i+1]) {
 		i++
 	}
-	start := l.off
-	for l.off <= i {
-		l.advance()
-	}
-	l.raw(string(l.src[start:l.off]))
+	l.raw(l.advanceThrough(i))
 	return true
 }
 
@@ -138,11 +144,7 @@ func (l *lexer) lookupPath() bool {
 	if i == l.off+1 || i >= len(l.src) || l.src[i] != '>' {
 		return false
 	}
-	start := l.off
-	for l.off <= i {
-		l.advance()
-	}
-	l.raw(string(l.src[start:l.off]))
+	l.raw(l.advanceThrough(i))
 	return true
 }
 

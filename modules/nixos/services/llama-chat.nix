@@ -330,30 +330,59 @@ _: {
       # psi-wait-gate, router posture: the router maps no weights, each CHILD
       # does, and only a request can spawn one — so the storm guard moves off
       # the backend's ExecStartPre and into the request path. A connection
-      # that cannot trigger a load (every model already loaded; /v1/models and
-      # /health are exempt from the child's idle timer) dials straight
-      # through. Otherwise it waits for io-PSI calm and KEEPS waiting up to the
-      # 1800 s bridge deadline instead of refusing: that reproduces the
-      # queue-never-refuse behaviour the single-model posture got from a
-      # refusing ExecStartPre plus this TCP retry loop.
+      # that cannot trigger a load (the primary model already loaded;
+      # /v1/models and /health are exempt from the child's idle timer) dials
+      # straight through. Otherwise it waits for io-PSI calm, bounded, and then
+      # proceeds: the queue-never-refuse contract the single-model posture got
+      # from a refusing ExecStartPre plus this TCP retry loop.
       bridgeGate = lib.optionalString cfg.router.enable ''
-        all_loaded() {
-          local body
-          body=$(curl -sf --max-time 5 "http://$host:$port/v1/models") || return 1
-          # Spacing-tolerant on purpose: llama.cpp's JSON is compact today, and a
-          # serializer change must not silently disable this gate by never
-          # matching (a gate that stops recognising `unloaded` reads as
-          # "everything is loaded" and lets a 23.4 GB cold load into a storm).
-          ! grep -qE '"value"[[:space:]]*:[[:space:]]*"(unloaded|sleeping)"' <<<"$body"
+        # Cold check, keyed on the PRIMARY model. The gate exists to keep THE
+        # 23.4 GB primary GGUF's cold page-in out of an IO storm, and that load
+        # is triggered by a request naming the primary id — the one every
+        # automated consumer sends (Crush, InboxClean, paperless-gpt,
+        # browser-history). The previous test asked "is ANY preset model
+        # unloaded", which stopped meaning that the moment the catalogue gained
+        # a secondary the owner rarely runs: with
+        # router.models."bonsai-2.5-27b-q2_0" in it the answer was permanently
+        # "yes", so EVERY connection paid the gate — and under a storm a
+        # request for a model that was already loaded could be held to the
+        # deadline (live 2026-12-07: primary "loaded", bonsai "unloaded").
+        # A secondary's own load (7.7 GB, and --models-max 1 means it evicts
+        # the primary) is owner-triggered and is not gated here.
+        #
+        # Fail-safe direction: an unreadable listing, an unknown primary id or
+        # an unparseable body all read as COLD, so a broken probe buys the wait
+        # instead of admitting a load blind.
+        cold() {
+          local body status
+          body=$(curl -sf --max-time 5 "http://$host:$port/v1/models") || return 0
+          status=$(printf '%s' "$body" | jq -r --arg id "${cfg.alias}" \
+            'first(.data[]? | select(.id == $id) | .status.value) // "unknown"' 2>/dev/null) || status=unknown
+          case "$status" in
+          loaded) return 1 ;;
+          *) return 0 ;;
+          esac
         }
-        if ! all_loaded; then
-          until ${lib.getExe pkgs.psi-wait-gate} --name llama-chat-request --psi-max 30 --max-wait-sec 900 --on-exhausted refuse; do
+        if cold; then
+          # 180 s of ordered waiting, then PROCEED — psi-wait-gate's own
+          # contract ("the waiting gate never refuses") and the shape this
+          # bridge needs. --on-exhausted refuse (the freeze-#56 inversion) fits
+          # a unit's ExecStartPre, where systemd retries and the socket backlog
+          # keeps clients queued; here a refusal is a dead client with nothing
+          # behind it, and with io PSI some avg10 above 30 % for much of this
+          # box's day the 900 s/refuse pair failed every cold request (live
+          # 2026-12-07: 38 refused backend starts vs 13 successful since
+          # 2026-11-25). The storm keeps its protection: the wait itself, the
+          # memory-emergency-guard and post-crash-calm-gate. A slow answer beats
+          # a dead one; flip back to "refuse" if a cold load ever rides an
+          # exhausted budget into a cut.
+          until ${lib.getExe pkgs.psi-wait-gate} --name llama-chat-request --psi-max 30 --max-wait-sec 180 --on-exhausted refuse; do
             if [ "$SECONDS" -ge "$deadline" ]; then
               echo "llama-chat-proxy: io pressure never calmed within 1800 s; not cold-loading a model into a storm" >&2
               exit 1
             fi
-            # An exhausted gate returns at once; without this the bridge
-            # would spin the gate for the whole deadline.
+            # An exhausted gate returns non-zero only in refuse mode; without
+            # this the bridge would spin the gate for the whole deadline.
             sleep 15
           done
         fi
@@ -364,6 +393,7 @@ _: {
           pkgs.coreutils
           pkgs.curl
           pkgs.gnugrep
+          pkgs.jq
           pkgs.psi-wait-gate
         ];
         text = ''

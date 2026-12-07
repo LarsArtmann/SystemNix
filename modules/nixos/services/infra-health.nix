@@ -62,6 +62,17 @@ _: {
       };
 
       config = lib.mkIf cfg.enable {
+        # 5432/6379 appear in this unit's ExecStart only as OUTBOUND probe
+        # targets (-postgres/-redis arguments), never as listeners. Gatus
+        # reaches both through this bridge's own /postgres and /redis routes
+        # (the Infrastructure checks), so a direct probe is wrong: neither
+        # speaks HTTP. This is the audit's documented exemption shape.
+        services.gatus-coverage-audit.allowPorts =
+          lib.optional config.services.postgresql.enable config.services.postgresql.port
+          ++ map (server: server.port) (
+            lib.filter (server: server.port != 0) (builtins.attrValues redisServers)
+          );
+
         systemd.services.infra-health = {
           description = "Loopback HTTP health bridge for PostgreSQL and Redis";
           after = [ "network-online.target" ];

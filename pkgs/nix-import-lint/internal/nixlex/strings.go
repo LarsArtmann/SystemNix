@@ -38,55 +38,55 @@ func (l *lexer) blockComment() {
 }
 
 func (l *lexer) doubleQuoted() {
+	l.stringLiteral(1, "double-quoted string never closes", func(lit *strings.Builder) bool {
+		switch c := l.src[l.off]; {
+		case c == '"':
+			l.advance()
+			return true
+		case c == '\\' && l.off+1 < len(l.src):
+			l.advance()
+			lit.WriteByte(unescape(l.advance()))
+		default:
+			lit.WriteByte(l.advance())
+		}
+		return false
+	})
+}
+
+func (l *lexer) indented() {
+	l.stringLiteral(2, "indented string never closes", func(lit *strings.Builder) bool {
+		if l.src[l.off] == '\'' && l.peek(1) == '\'' {
+			return l.indentedEscape(lit)
+		}
+		lit.WriteByte(l.advance())
+		return false
+	})
+}
+
+// stringLiteral lexes one string form from its opening delimiter to its
+// close. step consumes one construct at the current offset and reports
+// whether it closed the string; the loop around it supplies the literal
+// parts, the interpolations and the emitted token.
+func (l *lexer) stringLiteral(open int, unclosed string, step func(lit *strings.Builder) bool) {
 	start, prev := l.pos(), l.trail
-	l.advance()
+	for range open {
+		l.advance()
+	}
 	var lit strings.Builder
 	var parts []Part
 	closed := false
 	for !closed && l.off < len(l.src) {
-		switch c := l.src[l.off]; {
-		case c == '"':
-			l.advance()
-			closed = true
-		case c == '\\' && l.off+1 < len(l.src):
-			l.advance()
-			lit.WriteByte(unescape(l.advance()))
-		case c == '$' && l.peek(1) == '{':
+		if l.atInterpolation() {
 			parts = flush(parts, &lit)
 			parts = append(parts, l.interpolation())
-		default:
-			lit.WriteByte(l.advance())
+			continue
 		}
+		closed = step(&lit)
 	}
 	parts = flush(parts, &lit)
 	l.emit(Token{Kind: KindString, Start: start, End: l.pos(), Parts: parts, Prev: prev})
 	if !closed {
-		l.unsafe = append(l.unsafe, Problem{start, "double-quoted string never closes"})
-	}
-}
-
-func (l *lexer) indented() {
-	start, prev := l.pos(), l.trail
-	l.advance()
-	l.advance()
-	var lit strings.Builder
-	var parts []Part
-	closed := false
-	for l.off < len(l.src) && !closed {
-		switch {
-		case l.src[l.off] == '\'' && l.peek(1) == '\'':
-			closed = l.indentedEscape(&lit)
-		case l.src[l.off] == '$' && l.peek(1) == '{':
-			parts = flush(parts, &lit)
-			parts = append(parts, l.interpolation())
-		default:
-			lit.WriteByte(l.advance())
-		}
-	}
-	parts = flush(parts, &lit)
-	l.emit(Token{Kind: KindString, Start: start, End: l.pos(), Parts: parts, Prev: prev})
-	if !closed {
-		l.unsafe = append(l.unsafe, Problem{start, "indented string never closes"})
+		l.unsafe = append(l.unsafe, Problem{start, unclosed})
 	}
 }
 
