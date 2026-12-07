@@ -139,7 +139,10 @@ dnsblockd's own phase profile (`journalctl -u dnsblockd -b -o short-monotonic`) 
 | `loaded blocklists` (23 files, 2 160 110 domains) | **36 455 ms** | the SAME 2.16 M domains parsed a SECOND time from the raw hosts files |
 
 Two full parses of the same domains per boot, the second finishing 31 s after `:53` already answers. Steady state
-at writing: `MemoryCurrent` 304–445 MB against `MemoryMax` 768 MB, `CPUUsageNSec` growing ~24% of one core.
+at 10 h uptime (generation 7, 2026-12-07 10:5x): `MemoryCurrent` 393 674 752 B (375 MiB) against `MemoryMax`
+805 306 368 B, and `CPUUsageNSec` 274.4 s over 36 130 s — **0.76% of one core**. The `dnsblockd` unit's CPU cost
+is a BOOT-WINDOW effect, not a steady one: the same counter reads 24% of a core over the first 400 s because those
+minutes carry both full parses. Anything quoting a CPU percentage from a fresh boot is quoting startup, not idle.
 
 **Three costs removed from the render (2026-12-07, `otelEndpoint = null`, `otelObserver.enable = false`,
 `nix.gc` off the boot path — see the module options):**
@@ -152,10 +155,13 @@ at writing: `MemoryCurrent` 304–445 MB against `MemoryMax` 768 MB, `CPUUsageNS
 - a `persistent = true` nix-gc timer whose window was missed fires at boot; it now runs at a fixed 04:30 with
   `persistent = false`.
 
-**Open defect found while measuring:** `/health` and `/metrics` on the loopback stats API **hang** here (0 bytes
-after 45 s and 25 s) while both answer in under 4 ms on evo-x2 — the 2026-08-27/09-06 wedge class, on a second
-host, and not an auth effect (this host's stats API is unauthenticated, `docs/todo/services.md` row 121). The
-exporter-error sampler therefore always writes `observer_ok 0`, which is why turning it off loses nothing today.
+**Stats-API wedge seen at generation 4, gone at generation 7:** `/health` and `/metrics` on the loopback stats
+API **hung** at generation 4 this morning (0 bytes after 45 s and 25 s) while both answer in under 4 ms on
+evo-x2 — the 2026-08-27/09-06 wedge class on a second host, and not an auth effect (this host's stats API is
+unauthenticated, `docs/todo/services.md` row 121). At generation 7 the same two paths answer `200` in 16 ms and
+28 ms. So the hang is intermittent, not a property of this host; the exporter-error sampler writes `observer_ok 0`
+whenever it catches one, which is the one thing the observer buys here and the reason re-arming it belongs with the
+textfile collector and the wedge root-cause, not before.
 
 **`mapping.json` is load-bearing, measured not assumed:** a probe comparing the build-time map against
 `blocklist.Match()` over all 2 160 110 domains found **3 596 domains whose source label differs** (the processor
@@ -164,6 +170,7 @@ is first-file-wins, the runtime tree resolves the later file: `StevenBlack-every
 silently relabel those pages; a cheaper format must reproduce them exactly
 (`docs/planning/2026-12-07_02-51_SUPERB-…`, §11.1).
 
+## NetBird mesh client
 
 The Pi is a mesh client (`services.netbird-client`, module `modules/nixos/services/netbird.nix`), never a router:
 `routingFeatures = "client"` (sets `checkReversePath = "loose"`; `"server"` would set `ip_forward`, making a DNS
