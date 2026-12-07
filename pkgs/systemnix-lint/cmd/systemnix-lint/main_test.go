@@ -10,7 +10,6 @@ import (
 
 	"github.com/larsartmann/systemnix/systemnix-lint/internal/finding"
 	"github.com/larsartmann/systemnix/systemnix-lint/internal/rule"
-	"github.com/larsartmann/systemnix/systemnix-lint/internal/selftest"
 )
 
 var probe = finding.Rule{ID: "SELFTEST", Name: "probe"}
