@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -28,6 +29,10 @@ type leg struct {
 	warns int
 	// text is what the message of a finding must contain.
 	text string
+	// staged is what the index must hold before the run: the lines the
+	// commit adds to and removes from the queue, by numstat. It proves a
+	// passing leg staged what it says and did not pass on a git error.
+	staged [2]int
 }
 
 // legs rebuilds every leg the shell gate's selftest asserts, then the
@@ -36,21 +41,21 @@ var legs = []leg{
 	{name: "no staged queue change passes", repo: queue(),
 		code: finding.ExitClean},
 	{name: "exactly 50 staged open rows pass", repo: queue(adds(50, " ", 1)),
-		code: finding.ExitClean},
+		code: finding.ExitClean, staged: [2]int{50, 0}},
 	{name: "51 staged open rows fail with the count and the limit", repo: queue(adds(51, " ", 1)),
-		code: finding.ExitFindings, fails: 1,
+		code: finding.ExitFindings, fails: 1, staged: [2]int{51, 0},
 		text: "51 staged open rows in TODO_LIST.md exceed the limit of 50"},
 	{name: "the owner override passes and names itself", repo: queue(adds(51, " ", 1)),
 		env:  map[string]string{Override: "1"},
-		code: finding.ExitClean, warns: 1, text: Override},
+		code: finding.ExitClean, warns: 1, text: Override, staged: [2]int{51, 0}},
 	{name: "ticked rows never count", repo: queue(adds(51, "x", 1)),
-		code: finding.ExitClean},
+		code: finding.ExitClean, staged: [2]int{51, 0}},
 	{name: "removed rows never offset added ones, and a small addition passes",
 		repo: queue(removeHead, adds(3, " ", 1)),
-		code: finding.ExitClean},
+		code: finding.ExitClean, staged: [2]int{3, 6}},
 	{name: "two adds of 30 rows each are 60 staged rows and fail",
 		repo: queue(adds(30, " ", 1), adds(30, " ", 31)),
-		code: finding.ExitFindings, fails: 1,
+		code: finding.ExitFindings, fails: 1, staged: [2]int{60, 0},
 		text: "60 staged open rows in TODO_LIST.md exceed the limit of 50"},
 	{name: "no git repository passes", repo: noCheckout,
 		code: finding.ExitClean},
@@ -60,7 +65,7 @@ var legs = []leg{
 		code: finding.ExitClean},
 	{name: "a repository without a HEAD counts what the first commit stages",
 		repo: unborn(adds(51, " ", 1)),
-		code: finding.ExitFindings, fails: 1,
+		code: finding.ExitFindings, fails: 1, staged: [2]int{53, 0},
 		text: "51 staged open rows in TODO_LIST.md exceed the limit of 50"},
 }
 
@@ -73,6 +78,12 @@ func TestStagedQueueLegs(t *testing.T) {
 			t.Setenv(Override, tc.env[Override])
 			for name, value := range tc.env {
 				t.Setenv(name, value)
+			}
+			if _, err := rule.Toplevel(root); err == nil {
+				if added, removed := stagedLines(t, root); added != tc.staged[0] || removed != tc.staged[1] {
+					t.Fatalf("the index holds %d added and %d removed line(s), want %d and %d",
+						added, removed, tc.staged[0], tc.staged[1])
+				}
 			}
 			report, err := rule.Run(rule.Context{Root: root}, []rule.Rule{registered(t)})
 			if err != nil {
@@ -164,6 +175,32 @@ func unsetGitEnv(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = os.Setenv(name, value) })
 	}
+}
+
+// stagedLines counts the lines the index adds to and removes from the
+// queue, by numstat: the premise of a leg, read apart from the rule.
+func stagedLines(t *testing.T, root string) (added, removed int) {
+	t.Helper()
+	out, err := exec.Command("git", "-C", root, "diff", "--cached", "--numstat", "--", Queue).Output()
+	if err != nil {
+		t.Fatalf("git diff --cached --numstat: %v", err)
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) == 0 {
+		return 0, 0
+	}
+	if len(fields) < 3 {
+		t.Fatalf("git printed no numstat line: %q", out)
+	}
+	added, err = strconv.Atoi(fields[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	removed, err = strconv.Atoi(fields[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return added, removed
 }
 
 // step is one change a leg stages in the queue of its scratch checkout.
