@@ -2536,8 +2536,36 @@
                             (
                               lib.throwIfNot (svc.SuccessExitStatus == lib.optionals (!live) [ 3 ])
                                 "pim-sync-secret-gate-selftest: SuccessExitStatus must be [ 3 ] under dry-run and empty when live"
-                                true
-                            )
+                                (
+                                  # 2026-12-07: the DAV host is pinned on this host (the upstream default was the telephony vhost, 403 on every PROPFIND), and metrics must reach BOTH readers (the dashboard unit and, through the ExecStopPost publisher, node-exporter).
+                                  let
+                                    metrics = host.services.pim-sync.metricsFile;
+                                    uiSvc = host.systemd.services.pim-sync-ui.serviceConfig;
+                                    collectorDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
+                                  in
+                                  lib.throwIfNot (
+                                    lib.elem "PIMSYNC_DAV_URL=https://mail.artmann.tech" svc.Environment
+                                    && host.services.pim-sync.davUrl == "https://mail.artmann.tech"
+                                  )
+                                    "pim-sync-secret-gate-selftest: PIMSYNC_DAV_URL must be pinned to https://mail.artmann.tech on evo-x2"
+                                    (
+                                      lib.throwIfNot (
+                                        metrics != ""
+                                        && lib.elem "PIMSYNC_METRICS=${metrics}" svc.Environment
+                                        && lib.elem "PIMSYNC_METRICS=${metrics}" uiSvc.Environment
+                                      )
+                                        "pim-sync-secret-gate-selftest: PIMSYNC_METRICS must be set on the sync unit AND the ui unit"
+                                        (
+                                          lib.throwIfNot (
+                                            lib.length svc.ExecStopPost == 1
+                                            && lib.hasSuffix "/bin/pim-sync-metrics-publish" (lib.head svc.ExecStopPost)
+                                            && lib.elem "-${collectorDir}" svc.ReadWritePaths
+                                          )
+                                            "pim-sync-secret-gate-selftest: the metrics publisher must be the sync unit's ExecStopPost and the collector dir must be writable"
+                                            true
+                                        )
+                                    )
+                                )
                         )
                     )
                 );
