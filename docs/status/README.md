@@ -1,3 +1,16 @@
+## Live pool addendum (2026-12-07 16:08, selftests domain split, report-then-wait)
+
+One report on splitting `flake/parts/checks/selftests.nix` (83 checks, 2,766 lines) by domain and on the missing `.nix`
+default application. The split into nine `selftests-<domain>.nix` files is generated and proven in worktrees only (pure
+move, 224 of 224 check names identical, 83 of 83 derivations equal modulo the flake source path); it is NOT in the repo, not
+built, and its tooling lives under `~/.cache/selftests-split/`. Landed: `text/x-nix` opens in Zed after the next deploy
+(`865a4f0c8`, proven from the built `mimeapps.list`). Measured: the eval cost is not in `selftests.nix` (median 3.1 s per
+check in its own process, 63 s for all 83 in one); `dns-blocker-render` alone takes about 9 minutes and 12 GB. Found, not
+fixed: 7 shell tests run under no Nix check, a 27-line header orphaned onto the wrong check, no staging helper for 49
+checks. Go, CUE and Zig: no, consistent with the superb plan. Harvest: nothing minted by instruction (report-then-wait);
+rows to add first are in its section f.
+`2026-12-07_16-08_selftests-domain-split-proven-in-worktree-not-ported-checks-eval-cost-measured-x-nix-zed-default-status-self-review.md`.
+
 ## Live pool addendum (2026-12-07 16:07, pim-sync fix in tree, not deployed)
 
 Three reports on the empty `pimsync.home.lan` dashboard ("fix it all"). The 05-08 report root-caused it
