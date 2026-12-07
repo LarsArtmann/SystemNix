@@ -314,18 +314,18 @@ fi
 if ! command -v python3 >/dev/null 2>&1; then
   bad "python3 required for the fixture media-atlas servers"
 else
-  # start_oidc_fixture <portfile> <stopfile> <hitsfile> <page-body>
+  # start_oidc_fixture <portfile> <stopfile> <hitsfile> <page-status> <page-body>
   #   <begin-status> <begin-location-file> <register-status>
   #   <issuer-status> <issuer-location-file> <register-body-file>
   # Both redirect targets are read from their file at request time: they
   # embed the ports the servers only know once they listen.
   start_oidc_fixture() {
     rm -f "$1"
-    python3 - "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}" <<'PY' >"$WORK/oidc-fixture.log" 2>&1 &
+    python3 - "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" "${10}" "${11}" <<'PY' >"$WORK/oidc-fixture.log" 2>&1 &
 import http.server, os, sys, threading, time
 
-(portfile, stopfile, hits, page_body, begin_status, begin_location_file,
- register_status, issuer_status, issuer_location_file, register_body_file) = sys.argv[1:11]
+(portfile, stopfile, hits, page_status, page_body, begin_status, begin_location_file,
+ register_status, issuer_status, issuer_location_file, register_body_file) = sys.argv[1:12]
 last = [time.time()]
 
 
@@ -357,7 +357,7 @@ class Hub(Quiet, http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.note()
         if self.path == "/":
-            self.reply(200, page_body.encode())
+            self.reply(page_status, page_body.encode())
         elif self.path == "/auth/oauth/pocket-id/begin":
             self.reply(begin_status, location=located(begin_location_file))
         else:
@@ -463,12 +463,14 @@ PY
     esac
   }
 
-  # oidc_leg <desc> <want-rc> <verdict-needle> <button:yes|no> <begin-status>
+  # oidc_leg <desc> <want-rc> <verdict-needle> <button:yes|no|n/a> <begin-status>
   #   <begin-mode> <issuer-status> <issuer-mode> <register-status>
-  #   <issuer-requests-wanted> <register-requests-wanted>
+  #   <issuer-requests-wanted> <register-requests-wanted> [<page-status=200>]
+  # (n/a = the login page is not a 200, so the button is never evaluated)
   oidc_leg() {
     local desc="$1" want_rc="$2" needle="$3" button="$4" begin_status="$5" begin_mode="$6"
     local issuer_status="$7" issuer_mode="$8" register_status="$9" want_issuer="${10}" want_register="${11}"
+    local page_status="${12:-200}"
     local portfile="$WORK/oidc-ports" stopfile="$WORK/oidc-stop" hits="$WORK/oidc-hits"
     local begin_file="$WORK/oidc-begin" issuer_file="$WORK/oidc-issuer" page_body pid rc
     local hport iport hub issuer
@@ -479,7 +481,7 @@ PY
     rm -f "$stopfile"
     : >"$begin_file"
     : >"$issuer_file"
-    start_oidc_fixture "$portfile" "$stopfile" "$hits" "$page_body" "$begin_status" "$begin_file" "$register_status" "$issuer_status" "$issuer_file" "$WORK/oidc-register-body"
+    start_oidc_fixture "$portfile" "$stopfile" "$hits" "$page_status" "$page_body" "$begin_status" "$begin_file" "$register_status" "$issuer_status" "$issuer_file" "$WORK/oidc-register-body"
     pid=$!
     if ! wait_portfile "$portfile"; then
       : >"$stopfile"
@@ -504,7 +506,9 @@ PY
     assert_eq "oidc $desc rc" "$rc" "$want_rc"
     assert_contains "oidc $desc verdict prefix" "${media_atlas_oidc_verdict:-}" "media-atlas Pocket ID door: "
     assert_contains "oidc $desc verdict needle" "${media_atlas_oidc_verdict:-}" "$needle"
-    assert_eq "oidc $desc button global" "${media_atlas_oidc_page_has_button:-}" "$button"
+    if [ "$button" != n/a ]; then
+      assert_eq "oidc $desc button global" "${media_atlas_oidc_page_has_button:-}" "$button"
+    fi
     assert_eq "oidc $desc issuer requests" "$(grep -c '^GET /authorize' "$hits")" "$want_issuer"
     assert_eq "oidc $desc register requests" "$(grep -c '^POST /auth/register' "$hits")" "$want_register"
   }
@@ -526,7 +530,7 @@ PY
   fi
   oidc_leg "issuer renders its sign-in page directly (200)" 0 "registration closed" yes 302 ok 200 none 404 1 1
   oidc_leg "passkey-only page: no button" 1 "links no Pocket ID sign-in" no 302 ok 302 interaction 404 0 0
-  oidc_leg "page 500" 1 "login page returned 500" no 500 none 302 none 404 0 0
+  oidc_leg "page 500" 1 "login page returned 500" n/a 500 none 302 none 404 0 0 500
   oidc_leg "dead button (begin 500)" 1 "sign-in door is BROKEN" yes 500 none 302 interaction 404 0 0
   oidc_leg "begin 302 without Location" 1 "answered 302 without a Location header" yes 302 none 302 interaction 404 0 0
   oidc_leg "begin to another host" 1 "instead of the issuer's authorize endpoint" yes 302 wrong-host 302 interaction 404 0 0

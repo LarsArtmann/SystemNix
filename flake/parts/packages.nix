@@ -116,6 +116,12 @@
           nix-import-lint = pkgs.callPackage (root + "/pkgs/nix-import-lint.nix") {
             src = lib.sources.cleanSource (root + "/pkgs/nix-import-lint");
           };
+          # infra-health — in-tree Go source (pkgs/infra-health/), stdlib
+          # only. Turns the PostgreSQL/Redis probes into HTTP for Gatus and
+          # the PapDashboard dots (modules/nixos/services/infra-health.nix).
+          infra-health = pkgs.callPackage (root + "/pkgs/infra-health.nix") {
+            src = lib.sources.cleanSource (root + "/pkgs/infra-health");
+          };
           freebsd-zfs-vm = import (root + "/pkgs/freebsd-zfs-vm.nix") { inherit pkgs; };
           # Native GeoMetrikks (uv2nix + bun frontend; the Docker→native
           # migration pilot — see docs/planning/2026-09-29_*GEOMETRIKKS*).
