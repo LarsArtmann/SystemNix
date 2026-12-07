@@ -22,6 +22,7 @@ harden bounds, the pool journal backups, and the integration fan-out.
 | `media_atlas` user + role   | Peer-auth principal: OS user == PG role, system user, no password (socket peer only; TCP stays password-gated)                                                                                                                                                                                                 |
 | `media-atlas-pg-ro` oneshot | Root converger (discordsync-immich-key-provision pattern): `GRANT CONNECT/USAGE/SELECT` on the immich DB + `ALTER DEFAULT PRIVILEGES FOR ROLE immich` so future migrations stay readable; echoes the `smart_search` schema fingerprint + row count into the journal (Phase-0 evidence + `atlas doctor` anchor) |
 | Immich archive read         | `immich` user joins the `discordsync` group (DAC read on `attachments/`, `drwxrwx---`) + `BindReadOnlyPaths` on `immich-server` (namespace-level RO) + `RequiresMountsFor` (mount-gated, 226 class) — DiscordSync ADR-061 external-library runbook                                                             |
+| Pocket ID sign-in (OIDC) | Native OIDC (Layer 1) through Pocket ID, live since gen 1042 (2026-12-07): the client row `media-atlas`, the secret credential on the serve unit, the `--auth-oidc-*` flags; details under "Pocket ID sign-in" below |
 
 ## The hub service (`hub.enable`)
 
@@ -81,6 +82,36 @@ The inbound hub API key and its root provisioner were retired on 2026-12-04 (Sys
 - The `hub.auth.oidc` values once upstream lands OIDC.
 
 **Checks that cover the gate:** the Gatus `MediaAtlas login page` check (path `/`, 200, response time under 1000 ms, body contains `MediaAtlas`; replaces the former `MediaAtlas map plate`) and the `media-atlas auth gate` block that `scripts/post-deploy-check.sh` carries since the evening of 2026-12-04, skipping while the running hub is still the API-key build (it checks anonymous `/` for 200 with the `MediaAtlas` marker and anonymous `/api/assets` for 401, anything else is FAIL; the probe lives in `scripts/lib/media-atlas-auth-gate-probe.sh`).
+
+## Pocket ID sign-in (OIDC, Layer 1, live 2026-12-07)
+
+**Wiring:** live since generation `system-1042`, switched 21:51 CET, tree revision `f8bdba54f`, deployed by a forced deploy (`/var/log/systemnix-deploys/2026-12-07_21-17-44.log`). Before that the hub ran passkey-only and its "Sign in with Pocket ID" button answered 500 on `/auth/oauth/pocket-id/begin` for two reasons: an upstream typed-nil provider bug (fixed upstream in media-atlas `dda43cd`) and no Pocket ID wiring in SystemNix at all. Live hub: store path `atlas-dda43cd` (SystemNix lock rev `dda43cdc4`), `atlas serve` with `--auth-public-url https://map.home.lan --auth-max-users 1 ... --auth-oidc-issuer https://auth.home.lan --auth-oidc-client-id media-atlas --auth-oidc-client-secret-file ${CREDENTIALS_DIRECTORY}/pocket-id-secret`, binding `127.0.0.1:8493` (`ports.media-atlas`, `lib/ports.nix`) behind Caddy. Site values in `modules/nixos/services/media-atlas.nix`: `hub.auth.oidc` with issuer `https://auth.home.lan`, client id `media-atlas`, `clientSecretFile = "${CREDENTIALS_DIRECTORY}/pocket-id-secret"` (the upstream module renders these into the serve flags). The client row rides the Pocket ID provisioning (`services.pocket-id-config`, declared through the integration registry's `oidc` field, pinned by the incoherence assertion below): id `media-atlas`, name `MediaAtlas`, launch URL `https://map.home.lan`, PKCE on, callback `https://map.home.lan/auth/oauth/pocket-id/callback`; `pocket-id-provision.service` created it at 21:51:26 (journal: `Created client 'MediaAtlas' with ID: media-atlas`, `Secret written to /var/lib/pocket-id/client-secrets/media-atlas`).
+
+**Credential delivery:** `LoadCredential = "pocket-id-secret:/var/lib/pocket-id/client-secrets/media-atlas"` on the serve unit (the module derives the path as the Pocket ID data dir's `client-secrets/media-atlas`; the source file is 0640 pocket-id:pocket-id, 33 bytes); the flag names `${CREDENTIALS_DIRECTORY}/pocket-id-secret` (the braces are REQUIRED in the Nix string: a bare `$CREDENTIALS_DIRECTORY/x` parses as one variable NAME and expands to nothing). systemd copies the secret out of Pocket ID's data directory at every unit start; the hub never reads the Pocket ID data directory itself.
+
+**Ordering and rotation:** the serve unit carries `After=` and `Wants=` on `pocket-id-provision.service`, never `Requires` (a broken provisioner must not keep the hub down; the same pattern as browser-history, crm and cv). The provisioner restarts inside every switch (`restartTriggers` on its script) and once more in `scripts/deploy.sh`'s provisioner loop after the switch (21:59:14: `Client 'MediaAtlas' already exists (ID: media-atlas). Updating...`). A credential is bound when the unit starts, so a rotated client secret needs a hub restart (`sudo systemctl restart media-atlas.service`): the module registers the rotation map `services.pocket-id-config.autoRotation.clientConsumers` so a rotated `media-atlas` secret restarts `media-atlas.service` by itself, and the deploy loop's one hub bounce re-binds the credential too.
+
+**First login (owner action, pending):** the hub holds NO account yet (`identity.db`: `users_view` 0 rows, `user_sessions` 0 rows at 22:30). The FIRST successful Pocket ID login at `https://map.home.lan` creates the single account (`--auth-max-users 1`, set by the module as `hub.auth.maxUsers = 1`). Passkey self-registration is closed in OIDC mode: `POST /auth/register` answers 404. No allow-list is configured: any Pocket ID identity can take the single slot (Pocket ID is passkey-only with one user today); the owner decision on an allow-list is still open.
+
+**Verification commands (all read-only):**
+
+- `systemctl show media-atlas.service -p ExecStart --value | grep -c -- '--auth-oidc-issuer'` prints 1.
+- `sudo ls -la /var/lib/pocket-id/client-secrets/media-atlas`.
+- `journalctl -u pocket-id-provision --since today --no-pager | grep -i media-atlas`.
+- Door probe: `source scripts/lib/media-atlas-auth-gate-probe.sh && media_atlas_oidc_probe "https://map.home.lan" 10 "https://auth.home.lan" "media-atlas" "pocket-id"; echo $?` prints 0 with the verdict `media-atlas Pocket ID door: login page links the sign-in, begin redirects to the issuer with the registered client and callback, Pocket ID accepts the authorization request, registration closed` and statuses `page=200 button=yes begin=302 issuer=302 register=404`.
+- Gatus check `MediaAtlas Pocket ID sign-in` (path `/auth/oauth/pocket-id/begin`, expects 302, 60s interval).
+- Post-deploy legs `media-atlas auth gate` and `media-atlas Pocket ID door` in `scripts/post-deploy-check.sh`, fixture-tested by `bash scripts/test-post-deploy-probe-fixtures.sh`.
+
+**Failure modes:**
+
+- Fail closed: if the credential file is missing the unit refuses to start (exit 243) instead of serving a dead button.
+- Eval-time assertions in `modules/nixos/services/media-atlas.nix`: `services.media-atlas.hub needs Pocket ID provisioning (services.pocket-id-config.enable and provision.enable): without its OIDC client the hub runs passkey-only, which upstream ships with open registration.` and `media-atlas: the hub's Pocket ID wiring is incoherent` (issuer drift, client id renamed on one side, PKCE off, missing client row).
+- Negative tests: `CASES=mediaatlasoidc bash scripts/negative-test-lints.sh`.
+- Known false red, fixed in tree on 2026-12-07: the gen-1042 deploy log printed the healthy door verdict behind `FAIL`, because the leg pre-set its exit code to 1 and only rewrote it on failure. Fixed (`media_atlas_oidc_rc=0` before the probe call) and pinned by the fixture suite (211 passed); the fix rides the next deploy, the log line above is explained, not a door failure.
+
+**Rollback:** the hub cannot run without Pocket ID by design (the eval assertion refuses a passkey-only hub). To take the sign-in out of service set `services.media-atlas.hub.enable = false` and deploy; the client row and its secret file stay in Pocket ID.
+
+**Lock hold:** the SystemNix lock keeps media-atlas at `dda43cdc4` because later upstream revisions deadlock in `go test` (a `log/slog` re-entry in `internal/identity/csrf.go`, fixed upstream on 2026-12-07 in media-atlas master, push still pending). Lift it with `nix flake update media-atlas` only after that push.
 
 ## Ops (groundwork)
 
