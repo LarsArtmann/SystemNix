@@ -6,6 +6,7 @@ Session scope: the owner's "fix it all!" on the empty `https://pimsync.home.lan`
 
 - **HEAD at writing:** SystemNix `9b7110c7a` (clean tree); pim-sync `9fa6cc5` on `master`, equal to `origin/master`; SystemNix lock at pim-sync `429367a`.
 - **Running system at writing:** `/nix/store/pf53kp2sy6f23ag4xnqjd35vr3b5ycy2-nixos-system-evo-x2-27.05.20261201.c555305` (generation 1041), boot `9d597963…` (same boot as the 11:09 report).
+- **Re-read at 16:26, after the body was written:** HEAD `fa95e0441` (this report, its index section in `docs/status/README.md` and the two row citations are committed); the forced deploy of 16:06:27 is inside its pre-deploy battery (section 11, 192 log lines, no switch yet); the live unit is unchanged (`PIMSYNC_DAV_URL=https://pbx.artmann.tech`, no `PIMSYNC_METRICS`, last start 16:22:12, exit 1).
 
 ## What changed for the owner, in one paragraph
 
