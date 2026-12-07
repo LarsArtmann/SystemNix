@@ -111,11 +111,29 @@ _: {
             missing = builtins.filter (
               e: e.subdomain != null && !(builtins.elem e.subdomain catalogSubdomains)
             ) (builtins.attrValues enabledIntegration);
+            silent = builtins.filter (
+              name:
+              config.services.integration.${name}.subdomain != null
+              && builtins.hasAttr name config.services.catalog
+              && config.services.catalog.${name}.subdomain == null
+            ) (builtins.attrNames enabledIntegration);
           in
           lib.optional (missing != [ ])
             "catalog: integration subdomain(s) without catalog entries — they will vanish from derived DNS once platforms/common/dns-local.nix is deleted: ${
               lib.concatStringsSep ", " (map (e: e.subdomain) missing)
-            }";
+            }"
+          ++
+            lib.optional (silent != [ ])
+              "catalog: integration entries whose same-name catalog entry declares subdomain = null; the derived DNS records and every other catalog consumer omit the service: ${
+                lib.concatStringsSep ", " (
+                  map (
+                    name:
+                    "${name} (integration serves ${
+                      config.services.integration.${name}.subdomain
+                    }.${config.networking.domain})"
+                  ) silent
+                )
+              }";
       };
     };
 }
