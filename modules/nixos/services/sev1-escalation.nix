@@ -12,7 +12,8 @@
 #   sev1-bridge.service (system, root, every 10 s):
 #     - Evaluates SEV1 conditions from the local textfile collectors
 #       (guard trip, guard DEAD, monitoring stale, DAS link down, LAN NIC
-#       absent, btrfs critical, zram critical).
+#       absent, btrfs critical, zram critical, unit crash-loop, IO-PAUSE
+#       DISARMED).
 #     - Active: rewrites /run/systemnix/sev1/alert every run (title,
 #       detail, generated-at epoch). The overlay SELF-EXPIRES when the
 #       file is older than alertTtlSeconds — a dead bridge can never
@@ -41,7 +42,8 @@
 #   warn   = STATIC amber TOP-STRIP banner (non-fullscreen, ~12% of
 #           screen height), shown ONCE per alert set,
 #           no animation, + one cooldown-gated notification:
-#           infra hardware criticals (DAS link, LAN NIC, btrfs critical).
+#           infra hardware criticals (DAS link, LAN NIC, btrfs critical)
+#           + IO-PAUSE DISARMED (the guard cannot act on the storm).
 #           Once = the bridge writes "warn" on the first run of a NEW
 #           alert set and downgrades every refresh of the SAME set to
 #           "warn-seen" (which the overlay ignores) — the downgrade lives
@@ -50,8 +52,9 @@
 #   notify = ONE self-expiring normal-urgency desktop notification +
 #           Gatus/Discord, NO overlay: EVERY memory-related condition
 #           (guard trip, sustained memory stall, guard dead) plus SYSTEM
-#           MONITORING STALE, ZRAM SWAP CRITICAL (combined-gated — steady-
-#           state high fill never notifies) and FLM RESTORE CAPPED. The
+#           MONITORING STALE, UNIT CRASH LOOP, ZRAM SWAP CRITICAL
+#           (combined-gated — steady-state high fill never notifies) and
+#           FLM RESTORE CAPPED. The
 #           guard's entire job is to CONTAIN memory emergencies
 #           automatically — the user cannot act mid-movie, and the
 #           2026-09-02 re-wake loop proved a memory fullscreen overlay is
@@ -133,8 +136,14 @@ _: {
           "$SYSTEMCTL_BIN" is-enabled --quiet system-health-metrics.timer 2>/dev/null && health_enabled=true
 
           prom_value() {
-            # prom_value <file> <metric> [expected-args] -> prints first match
-            awk -v m="$2" '$0 == m || index($0, m " ") == 1 { print $2; exit }' "$1" 2>/dev/null
+            # prom_value <file> <metric> -> prints first match, nothing when
+            # the file is absent/unreadable. Callers default the empty result
+            # themselves. awk's exit 2 on a missing file must never abort the
+            # bridge under set -e: that made the DEAD/STALE conditions, which
+            # exist for exactly that missing file, unreachable (2026-11-07 to
+            # 2026-12-06, caught by the first VM run of scenario 4).
+            [ -r "$1" ] || return 0
+            awk -v m="$2" '$0 == m || index($0, m " ") == 1 { print $2; exit }' "$1" 2>/dev/null || true
           }
 
           file_age() {

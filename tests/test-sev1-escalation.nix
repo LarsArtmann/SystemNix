@@ -10,7 +10,8 @@
 # + "yellow, non-flashing, once" refinement):
 #   NO memory-related condition may EVER overlay. page = RESERVED (red
 #   pulsing, no current emitter). warn = infra hardware criticals
-#   (DAS/NIC/btrfs): static amber TOP-STRIP banner (non-fullscreen), shown
+#   (DAS/NIC/btrfs) + IO-PAUSE DISARMED (scenario 12): static amber
+#   TOP-STRIP banner (non-fullscreen), shown
 #   ONCE per alert set (the
 #   bridge downgrades same-set refreshes to "warn-seen"). notify = one
 #   self-expiring notification, no overlay.
@@ -35,6 +36,17 @@
 #       alerts_active 0.
 #   8. Boot grace: pre-shutdown-stale guard prom on a FRESH boot (< 600s
 #      uptime) must NOT page GUARD DEAD / STALE (2026-08-31 false-page class).
+#   9. Trip alert lifecycle: the alert tracks the EMERGENCY (sacrifice
+#      still down), not the 30-min window; churn and per-boot notes ride
+#      the detail.
+#  10. ZRAM SWAP CRITICAL: combined-gated, NOTIFY tier; the steady-state
+#      high fill stays silent.
+#  11. Restore capped: NOTIFY tier carrying the manual restart path.
+#  12. IO-PAUSE DISARMED (2026-11-07): METRIC-driven WARN tier: the
+#      guard's io_pause_disarmed gauge raises the condition (streak in the
+#      detail), shown ONCE per alert set (warn, then warn-seen), re-armed
+#      by a changed set, never lowered by a notify-tier condition beside
+#      it, loud on a missing streak metric, cleared by the gauge.
 { pkgs }: {
   name = "sev1-escalation";
 
@@ -124,6 +136,47 @@
         memory_emergency_guard_last_trip_recent 0
         memory_emergency_guard_sacrifice_socket_active 0
         memory_emergency_guard_restore_capped 1
+      '';
+      # IO-PAUSE DISARMED (2026-11-07): the guard's zone-6 IO-PAUSE matched
+      # NO pausable tree for >= its escalation threshold (the freeze
+      # #39/#40 shape: 587 silent no-match trips at PSI ~97%). The bridge
+      # reads the GUARD's gauge pair, never the journal: disarmed=1 IS the
+      # condition, the streak is detail text only.
+      guardPromDisarmed = ''
+        memory_emergency_guard_last_trip_recent 0
+        memory_emergency_guard_sacrifice_socket_active 1
+        memory_emergency_guard_io_pause_nomatch_streak 587
+        memory_emergency_guard_io_pause_disarmed 1
+      '';
+      # The same condition one no-match trip later: the alert SET is
+      # unchanged, only the detail moves.
+      guardPromDisarmedStreak588 = ''
+        memory_emergency_guard_last_trip_recent 0
+        memory_emergency_guard_sacrifice_socket_active 1
+        memory_emergency_guard_io_pause_nomatch_streak 588
+        memory_emergency_guard_io_pause_disarmed 1
+      '';
+      # DISARMED beside an ACTIVE guard trip (notify tier on its own): the
+      # warn condition must set the overall severity.
+      guardPromDisarmedTripped = ''
+        memory_emergency_guard_last_trip_recent 1
+        memory_emergency_guard_sacrifice_socket_active 0
+        memory_emergency_guard_io_pause_nomatch_streak 587
+        memory_emergency_guard_io_pause_disarmed 1
+      '';
+      # A no-match streak the guard has NOT flagged (below its threshold):
+      # metric-driven means this stays silent.
+      guardPromStreakBelowThreshold = ''
+        memory_emergency_guard_last_trip_recent 0
+        memory_emergency_guard_sacrifice_socket_active 1
+        memory_emergency_guard_io_pause_nomatch_streak 2
+        memory_emergency_guard_io_pause_disarmed 0
+      '';
+      # The gauge without its streak sibling: fail loud, never silent.
+      guardPromDisarmedNoStreak = ''
+        memory_emergency_guard_last_trip_recent 0
+        memory_emergency_guard_sacrifice_socket_active 1
+        memory_emergency_guard_io_pause_disarmed 1
       '';
       # 2026-08-31 16:34 freeze signature: sustained stall, guard NOT (yet)
       # tripped, zram/avail invisible to this condition.
@@ -302,6 +355,12 @@
       assert alert.strip().split("\n")[3] == "notify", "episodic stall must be NOTIFY tier"
 
       # --- 4. Guard dead: prom deleted while timer ENABLED ---------------
+      # Also the regression pin for the absent-file crash class: the
+      # 2026-11-07 IO-PAUSE DISARMED block read the guard prom without the
+      # existence guard the other conditions carry, awk's exit 2 on the
+      # missing file aborted the bridge under set -e, and this DEAD path
+      # was unreachable until prom_value learned to return empty (found by
+      # the first VM run after that change, 2026-12-06).
       machine.succeed("rm -f /tmp/sev1/dead-guard.prom; printf 'irrelevant\\n' > /tmp/sev1/dead-health.prom")
       out = machine.succeed(
           "SEV1_BOOT_GRACE_SEC=0"
@@ -317,6 +376,12 @@
       assert "severity=notify" in out, "guard dead must be NOTIFY tier (meta condition, no overlay)"
       alert = machine.succeed("cat /tmp/sev1/alert")
       assert alert.strip().split("\n")[3] == "notify"
+      # The bridge survived the missing file: its prom output is fresh.
+      prom = machine.succeed("cat /tmp/sev1/bridge.prom")
+      assert "sev1_bridge_alerts_active 1" in prom, (
+          "an absent guard prom must leave exactly GUARD DEAD active"
+      )
+      assert "sev1_bridge_page_alerts_active 0" in prom
 
       # --- 5. Module-absent gate: timer "not enabled", prom still missing ---
       # /etc is a read-only store link in NixOS VMs, so systemctl disable
@@ -529,5 +594,124 @@
       )
       prom = machine.succeed("cat /tmp/sev1/bridge.prom")
       assert "sev1_bridge_page_alerts_active 0" in prom
+
+      # --- 12. IO-PAUSE DISARMED (2026-11-07): the guard's zone-6 IO-PAUSE
+      #         matched NO pausable tree for >= its escalation threshold:
+      #         the freeze #39/#40 class (587 silent no-match trips at PSI
+      #         ~97% while the promised escalation never fired). METRIC-
+      #         driven: the bridge reads the guard's
+      #         memory_emergency_guard_io_pause_disarmed gauge, never the
+      #         journal. WARN tier: static amber banner, never a page (the
+      #         guard's own trip alert speaks for the storm; this speaks for
+      #         the guard's INABILITY to act on it), shown ONCE per alert
+      #         set.
+      # 12a. A streak the guard has NOT flagged (disarmed 0) stays silent:
+      #      the condition is the gauge, not the streak. Scenario 11's
+      #      capped alert clears on these healthy inputs.
+      machine.succeed("${writeProms "streakbelow" guardPromStreakBelowThreshold healthPromHealthy}")
+      out = run_bridge("streakbelow")
+      assert "SEV1 active" not in out, (
+          "a no-match streak below the escalation threshold must not escalate"
+      )
+      assert "SEV1 cleared" in out, "the scenario-11 capped alert must clear first"
+      machine.fail("test -f /tmp/sev1/alert")
+
+      # 12b. First exposure: the title, the streak in the detail, WARN.
+      machine.succeed("${writeProms "disarmed" guardPromDisarmed healthPromHealthy}")
+      out = run_bridge("disarmed")
+      assert "IO-PAUSE DISARMED" in out, (
+          "io_pause_disarmed=1 must raise the IO-PAUSE DISARMED condition"
+      )
+      assert "severity=warn" in out, (
+          "IO-PAUSE DISARMED must be WARN tier (static banner, never a page)"
+      )
+      alert = machine.succeed("cat /tmp/sev1/alert")
+      alert_lines = alert.strip().split("\n")
+      assert alert_lines[0] == "IO-PAUSE DISARMED"
+      assert "587 trips in a row" in alert_lines[1], (
+          "the detail must carry the no-match streak"
+      )
+      assert alert_lines[3] == "warn", "the first warn exposure must render the banner"
+      prom = machine.succeed("cat /tmp/sev1/bridge.prom")
+      assert "sev1_bridge_alerts_active 1" in prom
+      assert "sev1_bridge_page_alerts_active 0" in prom, (
+          "IO-PAUSE DISARMED is warn, never page-tier"
+      )
+      assert "sev1_bridge_page_active_seconds 0" in prom
+
+      # 12c. Same alert set again: shown ONCE, so line 4 downgrades to
+      #      warn-seen and the alert key is unchanged.
+      key1 = machine.succeed("cat /var/lib/sev1-escalation/last-alert-key").strip()
+      out = run_bridge("disarmed")
+      assert "severity=warn-seen" in out, (
+          "the IO-PAUSE DISARMED banner must show only ONCE per alert set"
+      )
+      alert = machine.succeed("cat /tmp/sev1/alert")
+      assert alert.strip().split("\n")[3] == "warn-seen"
+      key2 = machine.succeed("cat /var/lib/sev1-escalation/last-alert-key").strip()
+      assert key1 == key2, "an unchanged alert set must keep its key"
+
+      # 12d. The streak grows, the alert SET does not: still warn-seen.
+      machine.succeed("${writeProms "disarmedmore" guardPromDisarmedStreak588 healthPromHealthy}")
+      out = run_bridge("disarmedmore")
+      assert "severity=warn-seen" in out, (
+          "a longer streak is the same alert set: no second banner"
+      )
+      alert = machine.succeed("cat /tmp/sev1/alert")
+      assert "588 trips in a row" in alert, "the detail must track the live streak"
+
+      # 12e. A CHANGED alert set re-arms the banner: DISARMED + DAS down.
+      machine.succeed("${writeProms "disarmeddas" guardPromDisarmed healthPromDasDown}")
+      out = run_bridge("disarmeddas")
+      assert "severity=warn" in out, "a changed alert set must re-arm the warn banner"
+      alert = machine.succeed("cat /tmp/sev1/alert")
+      assert alert.strip().split("\n")[0] == "DAS USB LINK DOWN; IO-PAUSE DISARMED"
+      assert alert.strip().split("\n")[3] == "warn"
+
+      # 12f. Highest tier wins: DISARMED beside an ACTIVE guard trip (a
+      #      notify-tier condition on its own): the overall severity is
+      #      warn, both conditions active, still zero page-tier.
+      machine.succeed("${writeProms "disarmedtrip" guardPromDisarmedTripped healthPromHealthy}")
+      out = run_bridge("disarmedtrip")
+      assert "GUARD TRIPPED" in out and "IO-PAUSE DISARMED" in out
+      assert "severity=warn" in out, (
+          "a notify-tier condition beside IO-PAUSE DISARMED must not lower "
+          "the overall severity below warn"
+      )
+      alert = machine.succeed("cat /tmp/sev1/alert")
+      assert alert.strip().split("\n")[3] == "warn"
+      prom = machine.succeed("cat /tmp/sev1/bridge.prom")
+      assert "sev1_bridge_alerts_active 2" in prom
+      assert "sev1_bridge_page_alerts_active 0" in prom
+
+      # 12g. Fail loud on a parse gap: disarmed=1 with NO streak metric
+      #      still raises the banner (the detail says "?").
+      machine.succeed("${writeProms "disarmednostreak" guardPromDisarmedNoStreak healthPromHealthy}")
+      out = run_bridge("disarmednostreak")
+      assert "severity=warn" in out, "a missing streak metric must not silence the condition"
+      alert = machine.succeed("cat /tmp/sev1/alert")
+      assert "? trips in a row" in alert
+
+      # 12h. Clear: the gauge drops, alert file and state removed.
+      machine.succeed("${writeProms "healthy" guardPromHealthy healthPromHealthy}")
+      out = run_bridge("healthy")
+      assert "SEV1 cleared" in out, "io_pause_disarmed=0 must clear the condition"
+      machine.fail("test -f /tmp/sev1/alert")
+      machine.fail("test -f /var/lib/sev1-escalation/last-alert-key")
+      prom = machine.succeed("cat /tmp/sev1/bridge.prom")
+      assert "sev1_bridge_alerts_active 0" in prom
+
+      # 12i. A new storm after the clear is a NEW alert set: the banner is
+      #      re-armed (line 4 "warn"), while the desktop notification stays
+      #      cooldown-gated (same key as 12b, seconds ago).
+      machine.succeed("${writeProms "disarmed" guardPromDisarmed healthPromHealthy}")
+      out = run_bridge("disarmed")
+      assert "severity=warn" in out, "a clear/refire cycle must re-arm the banner"
+      assert "suppressed (cooldown" in out, (
+          "the notify-tier re-notification must stay cooldown-gated across "
+          "a clear/refire cycle (the 2026-08-31 movie-night flap class)"
+      )
+      alert = machine.succeed("cat /tmp/sev1/alert")
+      assert alert.strip().split("\n")[3] == "warn"
     '';
 }
