@@ -413,10 +413,11 @@ _: {
               name = "OpenCloud";
               group = "Files";
               description = "File sync and share (Pocket ID SSO)";
-              # No dashboard-icons pack icon exists for opencloud (404 at the
-              # pinned pack rev AND main) — the eval-accepted http(s) URL form
-              # is required (GitHub org avatar, stable).
-              icon = "https://avatars.githubusercontent.com/opencloud-eu?size=256";
+              # The dashboard-icons pack carries no OpenCloud mark, so the
+              # official GitHub org avatar is vendored as a local copy (no
+              # per-page-load fetch from avatars.githubusercontent.com).
+              icon = "opencloud.png";
+              iconFile = ../../../assets/opencloud-logo.png;
             };
             monitored = true;
             oidc = {

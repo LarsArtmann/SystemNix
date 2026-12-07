@@ -1637,8 +1637,8 @@ _: {
               homepage = {
                 name = "Paperless";
                 group = "Productivity";
-                description = "Document Archive (Pocket ID SSO)";
-                icon = "paperless.png";
+                description = "Document Management (OCR, Office/E-Mail, AI, Archive)";
+                icon = "paperless-ngx.png";
               };
               backup = {
                 # Daily documentexporter output (01:30 + randomized delay).

@@ -917,7 +917,10 @@ _: {
                 name = "llama.cpp Chat";
                 group = "AI";
                 description = "Qwen3.6 35B-A3B brain — OpenAI-compatible, native tool calls (on-demand: first request may wait for the model load)";
-                icon = "open-webui.png";
+                # ggml-org/llama-brand logo/png/app/pwa/pwa-512x512-light.png
+                # (the mark on its light ground, readable on both themes).
+                icon = "llama-cpp.png";
+                iconFile = ../../../assets/llama-cpp-logo.png;
                 # Probe the Caddy-answered path, not the model: the dot means
                 # "the vHost is up", not "the model is warm".
                 checkUrl = "https://llama.${config.networking.domain}/healthz";

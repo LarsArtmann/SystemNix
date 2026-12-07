@@ -711,7 +711,8 @@ _: {
                 name = "llama.cpp RAG";
                 group = "AI";
                 description = "Embeddings + Reranking (bge-m3, bge-reranker-v2-m3)";
-                icon = "hugging-face.png";
+                icon = "llama-cpp.png";
+                iconFile = ../../../assets/llama-cpp-logo.png;
               };
             };
             llama-embeddings = {

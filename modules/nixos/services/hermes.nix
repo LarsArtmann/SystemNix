@@ -1092,7 +1092,7 @@
               name = "Hermes";
               group = "Infrastructure";
               description = "AI Agent Gateway (Discord, Cron, Messaging)";
-              icon = "self-hosted-gateway.png";
+              icon = "hermes.png";
             };
             monitored = true;
           };
