@@ -151,6 +151,7 @@ media_atlas_oidc_probe() { # <base-url> <timeout-seconds> <issuer-url> <client-i
     esac
   done <"$header_tmp"
   rm -f "$header_tmp"
+  # shellcheck disable=SC2034  # read by the sourcing scripts (deploy evidence)
   media_atlas_oidc_begin_location="$location"
 
   if [ "$media_atlas_oidc_begin_status" != "302" ]; then
