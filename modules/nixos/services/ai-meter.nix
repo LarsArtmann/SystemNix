@@ -410,6 +410,34 @@
         lib.filterAttrs (_: extra: extra.quotaProvider != null) upstreamExtras
       );
 
+      # The keys the proxy's upstream schema knows (the list above; auth_style
+      # and admission are documented in docs/services/ai-meter.md).
+      # upstreamsRendered passes every attribute of every provider through
+      # into the rendered JSON, so a key outside the allowed set would reach
+      # the daemon unchecked, and a missing required key only fails at daemon
+      # start; the assertions below refuse both at eval.
+      allowedUpstreamKeys = [
+        "name"
+        "base_url"
+        "api_key"
+        "auth_style"
+        "admission"
+      ];
+      requiredUpstreamKeys = [
+        "name"
+        "base_url"
+        "api_key"
+      ];
+      providersWithUnknownKeys = builtins.filter (
+        up: builtins.any (key: !builtins.elem key allowedUpstreamKeys) (builtins.attrNames up)
+      ) upstreams;
+      providersMissingRequiredKeys = builtins.filter (
+        up: builtins.any (key: !builtins.hasAttr key up) requiredUpstreamKeys
+      ) upstreams;
+      duplicateUpstreamNames = builtins.filter (
+        name: builtins.length (builtins.filter (other: other == name) upstreamNames) > 1
+      ) (lib.unique upstreamNames);
+
       # The proxy refuses each of these at start; a module assertion refuses
       # them at eval, before the unit is ever built.
       assertions = [
@@ -459,6 +487,34 @@
           message = "services.ai-meter.upstreams.<name> names an upstream this module does not render; known: ${
             lib.concatStringsSep ", " (map (up: up.name) upstreams)
           }";
+        }
+        {
+          assertion = providersWithUnknownKeys == [ ];
+          message = "services.ai-meter upstream list has providers with keys the proxy's schema does not know (${
+            lib.concatMapStringsSep ", " (
+              up:
+              "${up.name or "<unnamed>"}: ${
+                lib.concatStringsSep ", " (
+                  builtins.filter (key: !builtins.elem key allowedUpstreamKeys) (builtins.attrNames up)
+                )
+              }"
+            ) providersWithUnknownKeys
+          }); upstreamsRendered passes every attribute into the rendered JSON, so a typo'd key would reach the daemon unnoticed";
+        }
+        {
+          assertion = providersMissingRequiredKeys == [ ];
+          message = "services.ai-meter upstream list has providers missing a required key (${
+            lib.concatMapStringsSep ", " (
+              up:
+              "${up.name or "<unnamed>"}: missing ${
+                lib.concatStringsSep ", " (builtins.filter (key: !builtins.hasAttr key up) requiredUpstreamKeys)
+              }"
+            ) providersMissingRequiredKeys
+          }); every upstream needs name, base_url and api_key, and the daemon refuses to start without them";
+        }
+        {
+          assertion = duplicateUpstreamNames == [ ];
+          message = "services.ai-meter upstream list has providers sharing a name (${lib.concatStringsSep ", " duplicateUpstreamNames}); services.ai-meter.upstreams.<name> keys per-upstream settings by that name, so two providers with one name are ambiguous";
         }
       ];
     in
