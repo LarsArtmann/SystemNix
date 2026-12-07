@@ -65,7 +65,7 @@ media_atlas_auth_gate_probe() { # media_atlas_auth_gate_probe <base-url> <timeou
   return 0
 }
 
-# media_atlas_oidc_has_param <url> <name=value> — does the query string of
+# media_atlas_oidc_has_param <url> <name=value>: does the query string of
 # <url> carry the parameter <name=value> (as a whole value: followed by `&`
 # or the end of the string)? Pure bash: the probe lib runs in the selftest
 # sandbox with no awk.
@@ -76,7 +76,7 @@ media_atlas_oidc_has_param() {
   return 1
 }
 
-# media_atlas_query_param <url> <name> — the raw (still percent-encoded)
+# media_atlas_query_param <url> <name>: the raw (still percent-encoded)
 # value of one query parameter, "" when the URL has no such parameter.
 media_atlas_query_param() {
   local query="${1#*\?}" pair
@@ -97,7 +97,7 @@ media_atlas_query_param() {
   return 0
 }
 
-# media_atlas_url_unescape <value> — decodes `+` and %XX (form encoding) in
+# media_atlas_url_unescape <value>: decodes `+` and %XX (form encoding) in
 # pure bash, so an issuer's rejection text reaches the operator readable.
 media_atlas_url_unescape() {
   local s="${1//+/ }" out="" i=0 n=${#s} c h
@@ -118,7 +118,7 @@ media_atlas_url_unescape() {
   printf '%s' "$out"
 }
 
-# media_atlas_header_location <header-file> — the value of the first
+# media_atlas_header_location <header-file>: the value of the first
 # Location header in a curl -D capture, "" when the response carries none.
 media_atlas_header_location() {
   local line
@@ -134,7 +134,7 @@ media_atlas_header_location() {
   done <"$1"
 }
 
-# media_atlas_oidc_probe — the Pocket ID door, post-deploy battery leg.
+# media_atlas_oidc_probe, the Pocket ID door: a post-deploy battery leg.
 #
 # The auth gate probe above proves the hub is CLOSED. This one proves the
 # sign-in the owner is meant to use WORKS, as far as a probe can without a
@@ -152,7 +152,7 @@ media_atlas_header_location() {
 #   - the issuer accepts that authorization request: replaying the redirect
 #     against Pocket ID must open its sign-in interaction. An unknown
 #     client, an unregistered callback or a missing PKCE challenge makes
-#     Pocket ID answer with an error redirect instead — the failure the
+#     Pocket ID answer with an error redirect instead; that is the failure the
 #     owner would see after clicking the button, caught here before the
 #     first click.
 #   - POST <base>/auth/register answers 404: OIDC mode closes passkey
@@ -267,9 +267,9 @@ media_atlas_oidc_probe() { # <base-url> <timeout-seconds> <issuer-url> <client-i
   if [ -n "$raw_error" ]; then
     description="$(media_atlas_query_param "$issuer_location" error_description)"
     if [ -n "$description" ]; then
-      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID rejects the authorization request ($raw_error) — $(media_atlas_url_unescape "$description")"
+      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID rejects the authorization request ($raw_error): $(media_atlas_url_unescape "$description")"
     else
-      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID rejects the authorization request — $(media_atlas_url_unescape "$raw_error")"
+      media_atlas_oidc_verdict="media-atlas Pocket ID door: Pocket ID rejects the authorization request: $(media_atlas_url_unescape "$raw_error")"
     fi
     return 1
   fi

@@ -36,8 +36,13 @@ _: {
           type = lib.types.listOf lib.types.str;
           default = [ ];
           description = ''
-            Chromium Local Network Access address-space overrides, entries
-            shaped "<ip-or-cidr>=public" (e.g. "192.168.1.200=public").
+            Chromium Local Network Access address-space overrides. Chromium
+            158 accepts two entry shapes: "<cidr>=<target>" (for example
+            "192.168.1.200/32=public") and "<ip-address>:<port>=<target>",
+            with target one of public, local or loopback. The bare
+            "<ip>=public" form is REJECTED ("Value doesn't match format" in
+            chrome://policy; the override was inert from 2026-11-07 to
+            2026-12-06) and fails evaluation.
             While the dnsblockd gateway lies, public origins resolve to the
             LAN block IP and Chromium's LNA permission blocks every
             subresource ("Permission was denied for this request to access
@@ -55,6 +60,26 @@ _: {
       };
 
       config = lib.mkIf cfg.enable {
+        assertions =
+          let
+            # Chromium 158 policy definition: [cidr]=[public|local|loopback]
+            # or [ip-address]:[port]=[public|local|loopback].
+            entryShape = "([^=/]+/[0-9]{1,3}|[^=:]+:[0-9]{1,5}|[[][^]]+[]]:[0-9]{1,5})=(public|local|loopback)";
+            rejected = builtins.filter (
+              entry: builtins.match entryShape entry == null
+            ) cfg.localNetworkAccessOverrides;
+          in
+          [
+            {
+              assertion = rejected == [ ];
+              message = ''
+                dnsblockd-lna-shape: LocalNetworkAccessIpAddressSpaceOverrides entries Chromium 158 rejects: ${toString rejected}
+                Accepted shapes (Chromium 158 policy definition): "[cidr]=[public|local|loopback]" (for example
+                "192.168.1.200/32=public") or "[ip-address]:[port]=[public|local|loopback]". The bare "<ip>=public"
+                form reads Error "Value doesn't match format" in chrome://policy and leaves the override inert.'';
+            }
+          ];
+
         programs.firefox.policies = {
           DNSOverHTTPS = lib.mkIf cfg.disableDoH {
             Enabled = false;

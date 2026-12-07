@@ -27,6 +27,19 @@
     }:
     let
       cfg = config.services.browser-policies;
+
+      # Extension entries that wrap their policies in a "policy" key (the
+      # Windows registry shape). Chromium's config-directory policy loader
+      # (ConfigDirPolicyLoader::Merge3rdPartyPolicy) reads every entry under
+      # "3rdparty".extensions.<id> as a policy itself, so that key is dropped
+      # as a bogus policy and the extension never sees the settings.
+      wrappedExtensionPolicies =
+        let
+          thirdParty = cfg.extraChromiumPolicies."3rdparty" or { };
+          extensions = if lib.isAttrs thirdParty then thirdParty.extensions or { } else { };
+          entries = if lib.isAttrs extensions then extensions else { };
+        in
+        lib.filterAttrs (_: entry: lib.isAttrs entry && entry ? policy) entries;
     in
     {
       options.services.browser-policies = {
@@ -105,12 +118,34 @@
             /etc/chromium/policies/managed/). Helium reads the /etc/chromium
             policy path too (see header). Use for 3rdparty extension managed
             storage (e.g. KeePassXC-Browser passkeys) and other policies the
-            extension list above does not cover.
+            extension list above does not cover. For extension managed
+            storage the entries under "3rdparty".extensions."<id>" ARE the
+            policies: declare them directly under the extension id, for example
+            "3rdparty".extensions."<id>".settings = { ...; }, with NO "policy"
+            wrapper. An entry that carries a "policy" key fails evaluation
+            (Chromium's config-directory loader would drop it as a bogus
+            policy, which left the KeePassXC-Browser passkey policy inert from
+            2026-10-05 to 2026-12-06). A managed policy replaces ALL of the
+            extension's local settings, so any customization is declared here.
           '';
         };
       };
 
       config = lib.mkIf cfg.enable {
+        assertions = [
+          {
+            assertion = wrappedExtensionPolicies == { };
+            message = ''
+              browser-policy-shape: a "policy" wrapper sits under "3rdparty".extensions for: ${toString (lib.attrNames wrappedExtensionPolicies)}
+              Chromium's config-directory policy loader (ConfigDirPolicyLoader::Merge3rdPartyPolicy)
+              reads every entry under "3rdparty".extensions.<id> as a policy itself, so a "policy"
+              key becomes one bogus policy that fails the extension's schema and is silently dropped
+              (the KeePassXC-Browser passkey policy was inert from 2026-10-05 to 2026-12-06 this way).
+              Fix: move the inner keys up one level, for example
+              "3rdparty".extensions."<id>".settings = { ... }; without the "policy" wrapper.'';
+          }
+        ];
+
         programs.chromium = {
           enable = true;
 

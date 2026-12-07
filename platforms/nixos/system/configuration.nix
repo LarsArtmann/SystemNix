@@ -1319,21 +1319,28 @@ in
       github-auto-assign.enable = true;
       browser-policies = {
         enable = true;
-        # KeePassXC-Browser passkeys via chrome.storage.managed (2026-10-05):
-        # the extension ships passkey support DISABLED by default, and its
-        # options live in chrome.storage.local = PER user-data-dir (the dp1/dp2
-        # instances would each need a manual checkbox). Managed storage applies
-        # to every Helium profile declaratively. KeePassXC itself (2.7.12)
-        # needs nothing — passkeys ride Browser.Enabled native messaging.
-        # Requires extension >= 1.10.2 (managed-settings race fix #2969);
-        # 1.10.4.1 is live. passkeysFallback = on cancel, fall back to the
-        # browser-native flow (YubiKey CTAP2 / phone hybrid QR).
+        # KeePassXC-Browser passkeys through managed storage (2026-10-05).
+        # The extension ships passkey support disabled and keeps its settings in
+        # chrome.storage.local, which is per user-data-dir; a managed policy
+        # applies to every Helium profile declaratively. KeePassXC itself needs
+        # nothing: passkeys ride Browser.Enabled native messaging.
+        # The entries under "3rdparty".extensions.<id> ARE the policies:
+        # Chromium's ConfigDirPolicyLoader::Merge3rdPartyPolicy hands the
+        # dictionary below the extension id to the extension as-is, so the
+        # value sits directly under .settings. The registry-shaped "policy"
+        # wrapper that vendor docs show is the Windows registry form; in a
+        # config-directory JSON it becomes one bogus policy that fails the
+        # extension's schema and is dropped (this policy was inert from
+        # 2026-10-05 until the shape was fixed on 2026-12-06).
+        # A managed policy replaces ALL of the extension's local settings, so
+        # any later customization is declared here too. passkeysFallback hands
+        # the ceremony to Helium's native flow when KeePassXC fails or is
+        # cancelled. Requires extension >= 1.10.2 (managed-settings race fix
+        # #2969); 1.10.4.1 is live.
         extraChromiumPolicies = {
-          "3rdparty".extensions."oboonakemofpalcgghocfoadofidjkkk".policy = {
-            settings = {
-              passkeys = true;
-              passkeysFallback = true;
-            };
+          "3rdparty".extensions."oboonakemofpalcgghocfoadofidjkkk".settings = {
+            passkeys = true;
+            passkeysFallback = true;
           };
         };
         chromiumExtensions =

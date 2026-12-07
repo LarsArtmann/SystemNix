@@ -298,8 +298,11 @@ in
       caCertPath = config.sops.secrets.dnsblockd_ca_cert.path;
       # LNA fix for the lie (2026-11-07 github-assets class): reclassify the
       # block IP as public so Chromium (Helium) renders lied subresources —
-      # without this, splice AND decrypt postures both ERR_FAILED.
-      localNetworkAccessOverrides = [ "${blockIP}=public" ];
+      # without this, splice AND decrypt postures both ERR_FAILED. The CIDR
+      # form is required: Chromium 158 rejects the bare "<ip>=public" entry
+      # with "Value doesn't match format" (the override was inert until
+      # 2026-12-06); "<ip>/32=public" reads OK.
+      localNetworkAccessOverrides = [ "${blockIP}/32=public" ];
     };
 
     dns-failover = {
