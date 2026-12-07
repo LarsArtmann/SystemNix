@@ -219,6 +219,7 @@ drift red. Regenerate after any registry change:
 | immich | immich | 2283 | protected | immich | — | /mnt/pool/services/immich/database-backup |
 | inboxclean | inbox | 8099 | protected | inboxclean | 6 | /mnt/pool/backups/inboxclean |
 | indexer-web | index | 8105 | protected | indexer-web | 2 | — |
+| infra-health | — | 8114 | none | infra-health | 3 | — |
 | invoices-dashboard | invoices | 8110 | protected | invoices-dashboard | 2 | /mnt/pool/backups/invoices |
 | journal-serve | journal | 8484 | protected | journal-serve | 1 | — |
 | knowledge-graph | knowledge | — | protected | knowledge-graph | 1 | — |
