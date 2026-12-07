@@ -8,12 +8,11 @@ The AI tooling layer of the host: it puts the HIP/ROCm llama.cpp build and
 the helper tools on PATH, ships three wrappers that bake in the ROCm
 environment, exports the session-level ROCm variables and raises the memlock
 limits. It starts no service of its own — the long-running llama.cpp servers
-are [llama-chat.md](llama-chat.md) (socket-activated, :8850/:8851) plus
-llama-rag and llama-vlm; this module is what makes AD-HOC runs work from any
-interactive shell. The llama.cpp derivation is single-sourced in
-`lib/rocm.nix` (`llamaCppHip`, single-sourced 2026-11-28) so this module's
-package, the llama-chat iGPU unit and the llama-rag/llama-vlm servers are
-the SAME derivation by construction.
+are [llama-chat.md](llama-chat.md) (:8850/:8851) plus llama-rag and
+llama-vlm; this module is what makes AD-HOC runs work from any shell. The
+llama.cpp derivation is single-sourced in `lib/rocm.nix` (`llamaCppHip`) so
+this module's package, the llama-chat iGPU unit and the llama-rag/llama-vlm
+servers are the SAME derivation by construction.
 
 Ollama was REMOVED from here 2026-10-12 (owner directive: "bad abstraction
 on top of llama.cpp" — service, gatus check, dashboard tile, SigNoz rule,
@@ -50,16 +49,13 @@ only inside services.
 The same two HSA variables are consumed elsewhere, all from the same
 `lib/rocm.nix`: the llama-chat iGPU unit and the llama-rag / llama-vlm
 servers carry them in their unit `environment` (pinned by
-`tests/test-llama-{chat,vlm}-accelerator.nix`), and
-`scripts/bench-cold-load.sh` + `scripts/llama-rag-soak.sh` export them
-outside nix. A `gfxVersion` change moves every consumer at once. What the
-memory physically is (GTT = system RAM, 1 GiB BIOS carveout floor) is the
-GPU paragraph of [AGENTS.md](../../AGENTS.md) — this runbook does not
-restate it.
+`tests/test-llama-{chat,vlm}-accelerator.nix`); `scripts/bench-cold-load.sh`
+and `scripts/llama-rag-soak.sh` export them outside nix. A `gfxVersion`
+change moves every consumer at once. What the memory physically is (GTT =
+system RAM, 1 GiB BIOS floor) is the GPU paragraph of
+[AGENTS.md](../../AGENTS.md) — not restated here.
 
 ## Wrappers
-
-What each one really executes:
 
 ```sh
 # llama-server-rocm
@@ -87,12 +83,12 @@ $ curl -s http://127.0.0.1:8899/v1/models  # alias: gemma-4-12b-qat-uncensored
 ```
 
 - Extra arguments pass through to `llama-server-rocm` (`llamacpp-server --threads 8`).
-- Port, host, context and slots are env-overridable (`LLAMACPP_PORT`,
-  `LLAMACPP_HOST`, `LLAMACPP_CTX`, `LLAMACPP_SLOTS`); the port default is
-  the registry entry `llamacpp` = 8899 (`lib/ports.nix`).
-- 8899 is DISTINCT from the service-backed llama-chat pair 8850/8851: this
-  launcher is crush's `llamacpp` provider endpoint, crush's `llama-chat`
-  provider rides :8850 (see [crush.md](crush.md)).
+- Port, host, context and slots are env-overridable
+  (`LLAMACPP_{PORT,HOST,CTX,SLOTS}`); the port default is the registry
+  entry `llamacpp` = 8899 (`lib/ports.nix`).
+- 8899 is DISTINCT from the llama-chat service pair 8850/8851: this launcher
+  is crush's `llamacpp` provider endpoint; crush's `llama-chat` provider
+  rides :8850 (see [crush.md](crush.md)).
 - Verify the GPU is really used: GPUActive in `/proc/meminfo` climbs (GTT,
   see [DOMAIN_LANGUAGE.md](../DOMAIN_LANGUAGE.md)). A CPU fallback means the
   HSA variables did not reach the process (see Traps).
@@ -105,33 +101,30 @@ $ GPU_MEM_FRACTION=0.8 gpu-python jupyter lab
 ```
 
 `gpu-python` with no arguments prints `usage: gpu-python <command>
-[args...]` and exits 2 (2026-12-07 review fix: before, the bare
-`exec env …` printed the whole environment — a silent no-op that looked
-like it worked). Notebook scratch belongs in `/data/ai/workspaces`
-([ai-models.md](ai-models.md)).
+[args...]` and exits 2 (2026-12-07 review fix: the bare `exec env …` used to
+print the whole environment — a silent no-op that looked like it worked).
+Notebook scratch belongs in `/data/ai/workspaces` ([ai-models.md](ai-models.md)).
 
 ## Traps
 
-- **Never add `overrideAttrs` with `-DGGML_HIP_MFMA=ON`.** A NO-OP on
-  RDNA 3.5 (MFMA is CDNA-only; Strix Halo uses WMMA, always on via
-  `__gfx1150__` builtins) that only changes the store hash: 30+ min source
-  builds on every nixpkgs bump instead of the binary cache. Removed
-  2026-08-02; the module header carries the rationale.
+- **Never add `overrideAttrs` with `-DGGML_HIP_MFMA=ON`.** A NO-OP on RDNA
+  3.5 (MFMA is CDNA-only; Strix Halo uses WMMA, always on via `__gfx1150__`
+  builtins) that only changes the store hash: 30+ min source builds on every
+  nixpkgs bump instead of the binary cache. Removed 2026-08-02; the module
+  header carries the rationale.
 - **A systemd unit does NOT inherit the session variables.** `rocmEnv`
   reaches login shells only; the llama-chat/rag/vlm units carry their own
-  `environment` from the same `lib/rocm.nix`. A new unit pointing at
-  `llama-server` without those variables silently falls back to CPU.
+  `environment` from the same `lib/rocm.nix`. A new unit pointing at bare
+  `llama-server` without them silently falls back to CPU.
 - **GTT residency is invisible to the cgroup** and shows as GPUActive in
   `/proc/meminfo` — not charged to the allocating unit's `MemoryMax`. See
   the GPU paragraph of [AGENTS.md](../../AGENTS.md).
 - **The launcher's three GGUFs are hardcoded under the jan tree**
-  (`services.ai-models.paths.jan`; the literal `/data/ai/models/jan`
-  fallback keeps this module evaluable without ai-models — that fallback
-  branch is UNEXERCISED on evo-x2, per the
-  [2026-12-07 review](../status/2026-12-07_11-09_ai-modules-review-catalog-vhost-lie-mint-writeshallapplication-path-coercion-eval-crash-status-self-review.md)).
+  (`services.ai-models.paths.jan`; the literal `/data/ai/models/jan` fallback
+  keeps the module evaluable without ai-models — UNEXERCISED on evo-x2, per
+  the [2026-12-07 review](../status/2026-12-07_11-09_ai-modules-review-catalog-vhost-lie-mint-writeshallapplication-path-coercion-eval-crash-status-self-review.md)).
   Nothing downloads them; a missing file fails the exec.
 - **Nothing here is a service**: no gatus check, no dashboard tile, no
   probe. A broken wrapper shows up only when someone runs it.
-- **The 2026-12-07 review corrections** (honest `rocmSupport` binding, the
-  `paths.jan` root, the `gpu-python` usage guard, the port from
-  `ports.llamacpp`) are in tree; deployment is a separate step (report §c.5).
+- **The 2026-12-07 review corrections** (honest `rocmSupport` binding, the `paths.jan` root,
+  `gpu-python` usage guard, port from `ports.llamacpp`) are in tree; deployment is a separate step (report §c.5).
