@@ -3489,6 +3489,8 @@ if unit_enabled infra-health.service; then
       _ih_answer="$(curl -s --max-time 10 -w '\n%{http_code}' "http://localhost:${PORT_INFRA_HEALTH}${_ih_route}" 2>/dev/null || true)"
       _ih_status="${_ih_answer##*$'\n'}"
       _ih_body="${_ih_answer%$'\n'*}"
+      # Drop the body's own line terminator; each remaining line is one failing target.
+      _ih_body="${_ih_body%$'\n'}"
       if [ "$_ih_status" = "200" ]; then
         report_pass "Infra health bridge ${_ih_route} - answers 200 (every target behind it answered)"
       else
