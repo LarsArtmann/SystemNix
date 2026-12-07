@@ -368,6 +368,9 @@
         # that speaks no HTTP (services.infra-health): Gatus and the
         # PapDashboard dots read /postgres and /redis off this port.
         infra-health = 8114;
+
+	# TODO figure out what this does do!
+        infra-health2 = 5432;
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (
