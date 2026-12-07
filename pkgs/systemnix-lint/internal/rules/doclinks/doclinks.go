@@ -214,7 +214,7 @@ func checkFile(root, file string, anchors anchors) ([]finding.Finding, error) {
 					return nil, err
 				}
 				if !ok {
-					found = append(found, broken(file, n+1, col+1, fmt.Sprintf(
+					found = append(found, broken(file, n+1, col+1, fixTarget, fmt.Sprintf(
 						"Link to \"%s\" is broken: %s does not exist.", target, filepath.Clean(resolved))))
 					continue
 				}
@@ -230,7 +230,7 @@ func checkFile(root, file string, anchors anchors) ([]finding.Finding, error) {
 				return nil, err
 			}
 			if !ok {
-				found = append(found, broken(file, n+1, col+1, fmt.Sprintf(
+				found = append(found, broken(file, n+1, col+1, fixAnchor, fmt.Sprintf(
 					"Link to \"%s\" is broken: no heading \"%s\" in %s.", target, anchor, filepath.Clean(resolved))))
 			}
 		}
@@ -318,12 +318,8 @@ func slug(text string) string {
 }
 
 // broken is the finding of one broken link: a FAIL at the link, naming
-// the target as it is written.
-func broken(file string, line, col int, message string) finding.Finding {
-	fix := fixAnchor
-	if strings.Contains(message, "does not exist.") {
-		fix = fixTarget
-	}
+// the target as it is written, with the fix for its kind of break.
+func broken(file string, line, col int, fix, message string) finding.Finding {
 	return finding.New(finding.Fail, id, file, line, col, message, fix)
 }
 
