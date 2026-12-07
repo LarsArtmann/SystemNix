@@ -410,7 +410,7 @@ build_case() {
 
 # ── green controls: pristine copy, every touched check must build ──
 if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]]; then
-  for check in signoz-query-lint gatus-pattern-lint module-shape-lint binary-coverage-lint dead-guard-lint with-pkgs-lint gitleaks-coverage-selftest scrub-exit-contract bridge-exit-contract doc-counts research-index btrbk-data-gate-fixture nix-import-lint; do
+  for check in signoz-query-lint gatus-pattern-lint module-shape-lint binary-coverage-lint dead-guard-lint with-pkgs-lint journal-glob-lint gitleaks-coverage-selftest scrub-exit-contract bridge-exit-contract doc-counts research-index btrbk-data-gate-fixture nix-import-lint; do
     dir=$(make_copy "pristine-$check")
     out=$(build_check "$dir" "$check") || status=$? || true
     status=${status:-0}
@@ -779,6 +779,38 @@ run_case journalglob exact-unit journal-glob-lint pass 'JOURNAL GLOB' \
   "append:scripts/lib/_evil-journal-glob.sh:journalctl -u llama-chat.service -n 1"
 run_case journalglob quoted-command journal-glob-lint fail 'JOURNAL GLOB' \
   'append:scripts/lib/_evil-journal-glob.sh:out=$(bash -c "journalctl -u '"'"'x*'"'"' -n 1")'
+
+# ── pathcoercion: the 2026-12-07 eval crash of the four nameHasSuffix lints ──
+# lib.hasSuffix measures its second argument with builtins.stringLength, and a
+# PATH value coerced to a string is copied to the store under its basename.
+# When the darwin sublime-text assets landed ("Default (OSX).sublime-keymap"),
+# every lint in flake/parts/checks/lint-static.nix that filters its file list
+# with nameHasSuffix died at EVAL: each `nix flake check`, every pre-commit
+# check leg and every deploy. The helper now matches on builtins.baseNameOf
+# (no copy). Each leg reverts the helper on the copy and expects the check's
+# own eval to crash naming the asset. That eval error IS the subject of this
+# group: the one place the harness counts it as the lint firing.
+run_case pathcoercion with-pkgs with-pkgs-lint fail \
+  'is not a valid store path: name .Default \(OSX\)\.sublime-keymap. contains illegal character . .' \
+  'sed:flake/parts/checks/lint-static.nix:s/lib\.hasSuffix suffix (builtins\.baseNameOf f)/lib.hasSuffix suffix f/'
+run_case pathcoercion dead-guard dead-guard-lint fail \
+  'is not a valid store path: name .Default \(OSX\)\.sublime-keymap. contains illegal character . .' \
+  'sed:flake/parts/checks/lint-static.nix:s/lib\.hasSuffix suffix (builtins\.baseNameOf f)/lib.hasSuffix suffix f/'
+run_case pathcoercion journal-glob journal-glob-lint fail \
+  'is not a valid store path: name .Default \(OSX\)\.sublime-keymap. contains illegal character . .' \
+  'sed:flake/parts/checks/lint-static.nix:s/lib\.hasSuffix suffix (builtins\.baseNameOf f)/lib.hasSuffix suffix f/'
+# gatus-pattern-lint walks modules/nixos only, where no tracked basename
+# carries a character the store cannot name today, so a bare revert stays
+# GREEN there (live 2026-12-07: rc=0 in 8 s). The second mutation plants the
+# first such asset in the walked tree (a non-.nix file, a space in its name);
+# the control after it proves the same file is harmless beside the fixed
+# helper, so the crash is the revert's and nothing else's.
+run_case pathcoercion gatus-pattern gatus-pattern-lint fail \
+  'is not a valid store path: name .zz-pathcoercion \(negative test fixture\)\.txt. contains illegal character . .' \
+  'sed:flake/parts/checks/lint-static.nix:s/lib\.hasSuffix suffix (builtins\.baseNameOf f)/lib.hasSuffix suffix f/' \
+  'append:modules/nixos/zz-pathcoercion (negative test fixture).txt:created by harness'
+run_case pathcoercion gatus-fixture-control gatus-pattern-lint pass '' \
+  'append:modules/nixos/zz-pathcoercion (negative test fixture).txt:created by harness'
 
 # bare "expected a string but found null" that named no entry (2026-11-26).
 eval_case iconfile mark-under-own-name pass - \
