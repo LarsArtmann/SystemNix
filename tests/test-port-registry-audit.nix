@@ -70,7 +70,7 @@ let
       pass =
         failing (evalAssertions [
           {
-            services.port-registry-audit.allowPorts = [ 8150 ];
+            services.port-registry-audit.allowPorts = [ 8150 5432 ];
             systemd.services.exempt-svc.serviceConfig.ExecStart = "/bin/app --listen 127.0.0.1:8150";
           }
         ]) == [ ];
