@@ -182,3 +182,27 @@ Harvested rows are marked; the rest is report fuel (ROADMAP or owner).
   `57v6jy30…-cage-0.3.1`, `cmjhf58q…-helium-0.22.6.1`.
 - Built toplevel of the new desktop: `/nix/store/a2j5i7pgky18461m92nrr6q6l5n4bpfs-nixos-system-rpi3-dns-sd-card-27.05.20261201.c555305`
   (from the worktree; master adds the other Pi session's `default.nix` change of 13:24, so a master build differs).
+
+## Addendum (2026-12-07 02:35, non-destructive: the text above stands as written)
+
+Corrections to this report, from the Pi's own journal read after the owner pulled power:
+
+- **The Pi is back.** It booted at 2026-12-07 00:48:17 (boot id `aaa5c444…`) and answered SSH at 01:26:36. It runs
+  generation 6 again (niri, headless): greetd active with `NRestarts=0`, dnsblockd and keepalived active, no failed
+  unit, DNS answers (probes at 01:26 and at 02:20).
+- **Timeline.** My second Helium test started at 12:12:48 (the SSH session it ran in is in the journal at that second),
+  not 12:20:31; its unit is there as `helium-hs.service` with `--headless=new --disable-gpu`. `dnsblockd` logged
+  `tracking database health check failed: context deadline exceeded` at 12:15:00. The kernel's hung-task line
+  `INFO: task kworker/2:2:464317 blocked for more than 120 seconds` is at 12:18:46, so that kworker had been stuck
+  since about 12:16:46; the journal's last line is at 12:19:30, inside the same stack dump
+  (`mmc_rescan → mmc_sd_detect → mmc_get_card → __mmc_claim_host`). The box went down between 12:15 and 12:17, not
+  "about 12:22", and stayed down until the power pull, about twelve and a half hours.
+- **Cause.** That my browser test was the load stands (attribution). That memory killed the box is not proven: the
+  hung boot's journal holds zero OOM-killer lines and zero I/O-error lines, and its last recorded state is an
+  SD-card/mmc host stall (card: SanDisk `SC32G`, date code 11/2017). Section d and §f.6 above ("memory livelock", a
+  guard that watches `MemAvailable` and `SwapFree`) are superseded on that point: a memory-threshold guard would not
+  have caught this hang. The queue rows were corrected in `TODO_LIST.md` and `docs/todo/{desktop,stability}.md`.
+- **Still true:** the desktop is in tree and not deployed (`user-1000.slice` reads `infinity infinity` on the Pi at
+  02:20 on 2026-12-07).
+
+Full account: docs/status/2026-12-07_02-07_rpi3-pi-back-after-power-pull-hang-was-an-sd-card-stall-desktop-undeployed-subagents-killed-by-pool-limit-status-self-review.md
