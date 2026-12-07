@@ -9,12 +9,15 @@
 # the tcpProbeHost/tcpProbePort/dnsProbeName/degradedDwellSeconds leg
 # options) plus the systemd user service and the inline Quickshell QML. The
 # OFFLINE_BANNER_* env vars stay the public runtime-tuning surface (drop-in
-# retuning, demos). This file layers the SystemNix concerns: the live-parity
-# layer namespace (systemnix:offline-banner — what the niri-msg-layers
-# verification recipes grep) and the consumer-side env-contract pin (the
-# resolved unit's PATH must actually carry the probe tools — the gen-995
-# PATH-phantom live bug shipped through upstream's own name-grep check; a
-# relock could re-import a drifted upstream invisibly to local eval).
+# retuning, demos). This file layers only the SystemNix facts upstream cannot
+# know: the live-parity layer namespace (systemnix:offline-banner — what the
+# niri-msg-layers verification recipes grep) and the DNS leg's external name
+# (this host's dnsblockd answers upstream's default with its block page).
+# The env-contract and PATH-resolution gates belong upstream and are there
+# (`module-contract` resolves the rendered PATH and runs on the nixpkgs this
+# flake follows); the local assertion pins just the two overrides' resolved
+# values plus the exact pkgs.getent entry, which is the slice a relock to a
+# regressed upstream could drift past their CI unseen from here.
 # Deep context: docs/agents/desktop.md §Offline banner + the upstream repo's
 # README/AGENTS; module debts (observability, VM test, IPv6 leg, demo mode)
 # live in the upstream repo's TODO_LIST.
@@ -50,40 +53,33 @@
       # phase=degraded forever, dwell bug on top).
       config.services.offline-banner.dnsProbeName = "lars.software";
 
-      # Consumer-side pin (queue row 1453, executed 2026-11-10): the
-      # RESOLVED unit's Environment must keep the probe contract — the env
-      # keys the live recipes and drop-in docs name, and a PATH whose
-      # getent actually resolves (gen-995 shipped pkgs.glibc where this
-      # nixpkgs keeps getent as its own package; the dns leg failed all
-      # 1448 probes while upstream's name-grep check stayed green). The
-      # getent leg is EXACT (a real PATH entry, not a substring) so a
-      # store path merely CONTAINING "getent" cannot satisfy it; and
-      # referencing pkgs.getent here means a nixpkgs that stops shipping
-      # it fails THIS eval loudly instead of silently re-importing a
-      # phantom through a relock.
-      config.assertions = [
+      # Host-contract pin (queue row 1453, executed 2026-11-10; trimmed
+      # 2026-12-07). Updated 2026-12-07: upstream's own `module-contract`
+      # check now RESOLVES the rendered PATH (`command -v timeout getent
+      # ping head cut`) and owns the OFFLINE_BANNER_* env-contract leg, on
+      # the nixpkgs this flake follows — so a local copy of that gate only
+      # re-checks their CI. What upstream cannot see, and a relock to a
+      # regressed revision could undo invisibly here, is three things: the
+      # two host overrides above winning the module-system merge, the DNS
+      # env value the QML actually reads, and a PATH carrying THIS
+      # nixpkgs' standalone pkgs.getent (gen-995 shipped pkgs.glibc where
+      # this nixpkgs keeps getent as its own package; the dns leg failed
+      # all 1448 probes while every name-grep stayed green). The getent
+      # leg is EXACT (a real PATH entry, not a substring) so a store path
+      # merely CONTAINING "getent" cannot satisfy it; referencing
+      # pkgs.getent here also makes a nixpkgs that stops shipping it fail
+      # THIS eval loudly instead of re-importing a phantom through a
+      # relock.
+      config.assertions = lib.mkIf config.services.offline-banner.enable [
         {
           assertion =
             let
               env = config.systemd.user.services.offline-banner.environment;
-              path = env.PATH or "";
-              pathEntries = lib.splitString ":" path;
-              requiredKeys = [
-                "OFFLINE_BANNER_INTERVAL"
-                "OFFLINE_BANNER_PROBE_HOST"
-                "OFFLINE_BANNER_PROBE_TIMEOUT"
-                "OFFLINE_BANNER_FAILURES"
-                "OFFLINE_BANNER_TCP_HOST"
-                "OFFLINE_BANNER_TCP_PORT"
-                "OFFLINE_BANNER_DNS_NAME"
-                "OFFLINE_BANNER_DEGRADED_DWELL"
-              ];
             in
-            lib.all (k: lib.hasAttr k env) requiredKeys
-            && lib.elem "${pkgs.getent}/bin" pathEntries
-            && lib.hasInfix "coreutils" path
-            && lib.hasInfix "iputils" path;
-          message = "offline-banner: the resolved unit lost the OFFLINE_BANNER_* env contract or its PATH cannot supply the probe tools (exact ${pkgs.getent}/bin entry + coreutils/iputils — the gen-995 PATH-phantom class: the dns leg fails every probe)";
+            config.services.offline-banner.layerNamespace == "systemnix:offline-banner"
+            && (env.OFFLINE_BANNER_DNS_NAME or null) == "lars.software"
+            && lib.elem "${pkgs.getent}/bin" (lib.splitString ":" (env.PATH or ""));
+          message = "offline-banner: host contract drifted — expected layerNamespace systemnix:offline-banner, OFFLINE_BANNER_DNS_NAME lars.software (the one external name this host's dnsblockd does not answer with its block page) and an exact ${pkgs.getent}/bin PATH entry; upstream's module-contract check owns the rest of the env/PATH contract";
         }
       ];
     };

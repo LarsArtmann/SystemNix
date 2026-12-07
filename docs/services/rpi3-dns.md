@@ -14,6 +14,14 @@ up (`niri.service` for `lars`, RSS 14,476 kB, no restarts; `HDMI-A-1` connected,
 picture on the monitor is unverified and the Pi has reset at least four times without a known cause (defect below; power
 supply suspected, owner question open).
 
+**STATE at 2026-12-07 10:40:** generation 7 (profile link 09:14:15, `/run/current-system` =
+`h6wzm1v6…-nixos-system-rpi3-dns-sd-card-…`, deployed out-of-band and already anchored) is live and carries the
+node_exporter half of the metrics wiring: `prometheus-node-exporter.service` active since 09:16:21 with the 12-collector
+trimmed set on `0.0.0.0:9400` and the LAN-scoped `nixos-fw` accept in place. The Pi answers a scrape from evo-x2 (HTTP
+200, 1,525 `node_` series including `node_boot_time_seconds`, `node_memory_MemTotal_bytes` and
+`node_hwmon_temp_celsius`), so the collector side is the only missing half. No NetBird unit exists (the setup-key file
+is still absent, so the module stays inert). Uptime 15 h 58 m at 10:31 with dnsblockd and keepalived both active.
+
 ## Role
 
 The VRRP failover peer for evo-x2's dnsblockd. Both hosts run the same `dns-blocker` module on :53; clients point at the
@@ -108,7 +116,9 @@ leaves no room for an OTel pipeline, so the direction is pull, not push.
   path, so a bare status check would pass even if the exporter were down and the block page answered.
 - **Deploy order is a correctness requirement:** deploy the Pi first, then evo-x2. Between the two the
   `rpi3-metrics-missing` rule pages by design (`absent()` has nothing to scrape yet). The reverse order pages for the
-  whole gap for no reason.
+  whole gap for no reason. **The Pi half is DONE since 2026-12-07 09:14 (generation 7)** and the scrape proven over the
+  LAN at 10:35, so whenever the evo-x2 switch lands the series are already there and the rule resolves on its first
+  eval instead of paging.
 
 ## NetBird mesh client
 
