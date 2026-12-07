@@ -82,3 +82,12 @@ That is why `checks.systemnix-lint` is wired into a build in both places rather 
 5. **T12**: the `systemnixlint` negative-test group that neuters each rule in turn.
 6. **T02** on the manifest bridge, with parity proof before deleting the parity script.
 7. **W0 stays the owner's**: red CI on private-input auth and two live keys in history. No amount of gate writing changes that; it is why the plan ranks T00 first.
+
+## i. Harvest decision (recorded, not skipped)
+
+The plan's §h items are the follow-ups of this session, and they are **deliberately not harvested as
+queue rows**. Two reasons, both mechanical: the queue is over its ratchet cap (`BACKLOG_MAX_OPEN`), and
+the plan in `docs/planning/` is a live artifact whose Table A/B already carries each item with a
+done-when, so minting parallel rows would create exactly the queue↔library drift the intake rules
+forbid. Nothing was closed either: no open queue row was resolved by this pass (the two
+`buildcache-known-parity` rows were already ticked before it).

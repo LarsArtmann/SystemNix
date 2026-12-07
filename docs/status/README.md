@@ -1,3 +1,17 @@
+## Live pool addendum (2026-12-07 14:22, superb plan execution: one gate binary)
+
+One report on the first execution pass of the Nix-native / domain-layout plan: two of its three
+"delete the duplicate" tasks were disproved before anything was deleted (the two shell gates have no
+Nix twin and are the sole implementations of their rules; the buildcache lists are a mount-side
+provisioning list and a home-path inventory that differ on 11 of 16 names), the dead doc-counts twin
+was deleted, and W2 produced a Go gate binary with three ported rules whose parity against their
+shell originals was measured, not asserted (4,124 links across 132 docs; seven bulk-guard cases).
+`checks.systemnix-lint` is now realized by the pre-commit hook and named in CI's build list, because
+the repository's two existing flake gates are only ever evaluated, never built.
+`2026-12-07_14-22_superb-plan-execution-w1-split-brains-disproved-w2-one-gate-binary-three-rules-parity-status.md`.
+Follow-ups are carried by the plan's own Table A/B (deliberately not minted as queue rows: the queue
+is over its ratchet cap and the plan is the tracking surface).
+
 ## Live pool addendum (2026-12-07 11:38, pastebot-parity audit)
 
 One report on the PasteBot-parity audit: the ownership question answered first, then the audit rewritten so it derives
