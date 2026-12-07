@@ -3470,6 +3470,39 @@ echo ""
 echo "=== §26 kdump capture contract ==="
 kdump_capture_contract_section
 
+# --- §27 Infra health bridge (services.infra-health) ---
+# The bridge proves that PostgreSQL and every Redis instance answer their
+# protocol (SSLRequest, PING). Gatus and the dashboard dots read it, so a
+# bridge that cannot reach a target turns checks and dots red while the
+# databases may be fine. The 503 body names the failing target; it is
+# printed with the FAIL so the deploy log carries the diagnosis.
+echo ""
+echo "=== §27 Infra health bridge ==="
+if unit_enabled infra-health.service; then
+  if [ -n "$PORT_INFRA_HEALTH" ]; then
+    if systemctl is-active --quiet infra-health; then
+      report_pass "Infra health bridge unit - active"
+    else
+      report_fail "Infra health bridge unit - not active (PostgreSQL and Redis checks and dots read red until it returns; journalctl -u infra-health -n 50)"
+    fi
+    for _ih_route in /healthz /postgres /redis; do
+      _ih_answer="$(curl -s --max-time 10 -w '\n%{http_code}' "http://localhost:${PORT_INFRA_HEALTH}${_ih_route}" 2>/dev/null || true)"
+      _ih_status="${_ih_answer##*$'\n'}"
+      _ih_body="${_ih_answer%$'\n'*}"
+      if [ "$_ih_status" = "200" ]; then
+        report_pass "Infra health bridge ${_ih_route} - answers 200 (every target behind it answered)"
+      else
+        report_fail "Infra health bridge ${_ih_route} - answers ${_ih_status:-000}: ${_ih_body:-no body} (the body line names the failing target; a 000 or an empty 503 means the bridge itself is down)"
+      fi
+    done
+    unset _ih_route _ih_answer _ih_status _ih_body
+  else
+    report_skip "Infra health bridge - port name 'infra-health' not in this generation's manifest (probe skipped)"
+  fi
+else
+  report_skip "Infra health bridge - not deployed (enable services.infra-health)"
+fi
+
 # --- Summary ---
 echo ""
 echo "=== Summary ==="
