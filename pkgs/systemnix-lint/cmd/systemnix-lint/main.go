@@ -20,6 +20,7 @@ import (
 
 	"github.com/larsartmann/systemnix/systemnix-lint/internal/finding"
 	"github.com/larsartmann/systemnix/systemnix-lint/internal/rule"
+	_ "github.com/larsartmann/systemnix/systemnix-lint/internal/rules/all"
 	"github.com/larsartmann/systemnix/systemnix-lint/internal/selftest"
 )
 
