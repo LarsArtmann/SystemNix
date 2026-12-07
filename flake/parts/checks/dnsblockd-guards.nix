@@ -177,7 +177,7 @@
           evo = inputs.self.nixosConfigurations.evo-x2.config;
           rpi = inputs.self.nixosConfigurations.rpi3-dns.config;
           piBlocker = rpi.services.dns-blocker;
-          ports = (import ../../../lib/default.nix lib).ports;
+          inherit ((import ../../../lib/default.nix lib)) ports;
           # The null/off branch of the two telemetry switches, rendered through
           # evo-x2's OWN pkgs (extendModules keeps x86_64). The Pi's rendered
           # config file is an aarch64 derivation, so it cannot be realized in

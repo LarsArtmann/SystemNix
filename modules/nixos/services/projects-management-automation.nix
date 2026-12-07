@@ -143,7 +143,7 @@
           # from the keep-going toplevel enumeration (~/.cache/lc-deploy/build.log),
           # the same value as the lars-packages twin surface.
           package =
-            (inputs.projects-management-automation.packages.${pkgs.stdenv.hostPlatform.system}.default)
+            inputs.projects-management-automation.packages.${pkgs.stdenv.hostPlatform.system}.default
             .overrideAttrs
               {
                 vendorHash = "sha256-HPWO0ZDQ8rmS5vSG0YeFuLpqjzZT5uwndL6/MqCitNk=";

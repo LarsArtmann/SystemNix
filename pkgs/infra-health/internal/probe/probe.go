@@ -142,11 +142,9 @@ func RunAll(ctx context.Context, targets []Target) []Outcome {
 	outcomes := make([]Outcome, len(targets))
 	var pending sync.WaitGroup
 	for index, target := range targets {
-		pending.Add(1)
-		go func() {
-			defer pending.Done()
+		pending.Go(func() {
 			outcomes[index] = Outcome{Target: target, Err: target.Run(ctx)}
-		}()
+		})
 	}
 	pending.Wait()
 	return outcomes

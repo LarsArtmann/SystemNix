@@ -275,7 +275,7 @@ func TestShellGateParity(t *testing.T) {
 		shellCode = exit.ExitCode()
 	}
 	var want []string
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
 		rest, ok := strings.CutPrefix(line, "BROKEN: ")
 		if !ok {
 			rest, ok = strings.CutPrefix(line, "BROKEN-ANCHOR: ")

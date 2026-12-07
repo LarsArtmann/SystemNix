@@ -151,10 +151,8 @@ func ExitCode(report Report, err error) int {
 	if err != nil {
 		return ExitError
 	}
-	for _, f := range report.Findings {
-		if report.Fails(f) {
-			return ExitFindings
-		}
+	if slices.ContainsFunc(report.Findings, report.Fails) {
+		return ExitFindings
 	}
 	return ExitClean
 }

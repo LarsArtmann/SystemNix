@@ -182,7 +182,7 @@ in
       # first-hand from the keep-going toplevel enumeration
       # (~/.cache/lc-deploy/build3.log). Drop when upstream bakes it again.
       package = lib.mkForce (
-        (quotaboard.packages.${pkgs.stdenv.hostPlatform.system}.quotaboard).overrideAttrs {
+        quotaboard.packages.${pkgs.stdenv.hostPlatform.system}.quotaboard.overrideAttrs {
           vendorHash = "sha256-8UpdkYm1EsdH2Ut7M7gBcIYvdrpxrrmLSkqRDfhOcrM=";
         }
       );

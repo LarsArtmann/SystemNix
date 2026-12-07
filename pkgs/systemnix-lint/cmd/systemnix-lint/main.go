@@ -153,7 +153,7 @@ func selectRules(spec string, registered []rule.Rule) ([]rule.Rule, error) {
 		return registered, nil
 	}
 	wanted := map[string]bool{}
-	for _, name := range strings.Split(spec, ",") {
+	for name := range strings.SplitSeq(spec, ",") {
 		if name = strings.TrimSpace(name); name == "" {
 			return nil, fmt.Errorf("-rules %q has an empty name", spec)
 		}
