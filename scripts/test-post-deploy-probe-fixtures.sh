@@ -643,10 +643,11 @@ if grep -q '^media_atlas_oidc_probe() {' "$PC"; then bad "post-deploy-check re-i
 
 oidc_call_site="$(sed -n '/^ *media_atlas_oidc_rc=/,/^ *report_fail "\$media_atlas_oidc_verdict"$/p' "$PC")"$'\n'"fi"
 oidc_call_grade() { # <probe-exit-code>: the report line the call site prints
+  local probe_rc="$1"
   (
     DOMAIN="home.lan"
     VHOST_PROBE_TIMEOUT=1
-    media_atlas_oidc_probe() { media_atlas_oidc_verdict="stub verdict"; return "$1"; }
+    media_atlas_oidc_probe() { media_atlas_oidc_verdict="stub verdict"; return "$probe_rc"; }
     report_pass() { printf 'PASS %s\n' "$1"; }
     report_fail() { printf 'FAIL %s\n' "$1"; }
     eval "$oidc_call_site"
