@@ -864,8 +864,12 @@
         # Secret auto-rotation map (pocket-id-config.autoRotation.clientConsumers):
         # a rotated media-atlas secret restarts the hub, whose LoadCredential
         # is read at unit start (the miniflux/summit-planner form: a plain
-        # restart reloads it).
-        (lib.optionalAttrs (cfg.enable && hubCfg.enable && oidcEnabled) {
+        # restart reloads it). mkIf, never a top-level optionalAttrs: this
+        # condition reads option VALUES, and an optionalAttrs condition is
+        # forced while the module system only looks for this item's KEYS
+        # under services.pocket-id-config — the infinite recursion that the
+        # guard comment in integration.nix warns about (live 2026-12-07).
+        (lib.mkIf (cfg.enable && hubCfg.enable && oidcEnabled) {
           services.pocket-id-config.autoRotation.clientConsumers.${oidcClientId} = [
             "media-atlas.service"
           ];
