@@ -25,7 +25,7 @@ func fakeListener(t *testing.T, wantBytes int, reply string) string {
 				return
 			}
 			go func(conn net.Conn) {
-				defer conn.Close()
+				defer func() { _ = conn.Close() }()
 				_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
 				request := make([]byte, wantBytes)
 				if _, err := io.ReadFull(conn, request); err != nil {

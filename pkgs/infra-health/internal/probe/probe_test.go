@@ -22,7 +22,7 @@ func fakePostgres(t *testing.T) string {
 				return
 			}
 			go func(conn net.Conn) {
-				defer conn.Close()
+				defer func() { _ = conn.Close() }()
 				request := make([]byte, len(postgresSSLRequest))
 				if _, err := io.ReadFull(conn, request); err != nil {
 					return
@@ -52,7 +52,7 @@ func fakeRedis(t *testing.T, reply string) string {
 				return
 			}
 			go func(conn net.Conn) {
-				defer conn.Close()
+				defer func() { _ = conn.Close() }()
 				command := make([]byte, len(redisPingCommand))
 				if _, err := io.ReadFull(conn, command); err != nil {
 					return
@@ -105,13 +105,13 @@ func TestRedis(t *testing.T) {
 		if err != nil {
 			t.Fatalf("listen: %v", err)
 		}
-		defer listener.Close()
+		t.Cleanup(func() { _ = listener.Close() })
 		go func() {
 			conn, err := listener.Accept()
 			if err != nil {
 				return
 			}
-			defer conn.Close()
+			defer func() { _ = conn.Close() }()
 			command := make([]byte, len(redisPingCommand))
 			if _, err := io.ReadFull(conn, command); err != nil {
 				return
@@ -142,7 +142,7 @@ func TestRedis(t *testing.T) {
 }
 
 func TestTargetStringAndUnknownKind(t *testing.T) {
-	target := Target{Kind: "redis", Address: "/run/redis.sock"}
+	target := Target{Kind: KindRedis, Address: "/run/redis.sock"}
 	if target.String() != "redis:///run/redis.sock" {
 		t.Fatalf("unexpected label %q", target.String())
 	}
@@ -154,9 +154,9 @@ func TestTargetStringAndUnknownKind(t *testing.T) {
 func TestRunAllKeepsOrderAndCounts(t *testing.T) {
 	healthy := fakeRedis(t, "+PONG\r\n")
 	targets := []Target{
-		{Kind: "redis", Address: healthy},
-		{Kind: "redis", Address: closedAddress(t)},
-		{Kind: "postgres", Address: fakePostgres(t)},
+		{Kind: KindRedis, Address: healthy},
+		{Kind: KindRedis, Address: closedAddress(t)},
+		{Kind: KindPostgreSQL, Address: fakePostgres(t)},
 	}
 	outcomes := RunAll(context.Background(), targets)
 	if len(outcomes) != len(targets) {
