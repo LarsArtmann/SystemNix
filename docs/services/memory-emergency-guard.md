@@ -117,7 +117,7 @@ Two different mechanisms cover the same IO-storm class — do not conflate them:
 | ------------ | ----------------------------------------------------------------------------------- | -------------------------------------------- |
 | When         | deploy time only (`nh os switch` blocked, exit 12)                                  | continuous, every 30 s                       |
 | Action       | REFUSES to deploy under pressure (some avg10 ≥ 20%, zram ≥ 90%, MemAvailable < 10%) | STOPS the churn sources + sacrifices flm     |
-| Escape hatch | `DEPLOY_FORCE_PRESSURE=1`                                                           | none by design (sacrifice is the mitigation) |
+| Escape hatch | `DEPLOY_FORCE_PRESSURE=1` passes the moderate pressure band only; `=2` also passes the extreme band and the zone-6 trip-recency gate (a guard trip within the hour) | none by design (sacrifice is the mitigation) |
 
 A deploy blocked by the pressure gate is NOT a guard bug; a Zone 6 trip during a deploy is not a gate bug. The gate protects the ACTIVATION window; the guard protects the KERNEL.
 
