@@ -1,3 +1,19 @@
+## Live pool addendum (2026-12-07 16:39, green tree proven, USB buildcache root-caused, owner deploy in flight)
+
+One report on the rc=102 continuation. **The inherited blocker was false**: a `--dry-run --no-link` of the evo-x2
+toplevel lists 24 trivial derivations and **zero** go-modules FODs, and every relevant store output is `VALID`
+(`cv-ad887fe`, `browser-history-{server,agent}-e40814c`, `atlas-dda43cd`, `branching-flow-0.6.7`) — so the previous
+session's FOD re-pins are correct, media-atlas at `dda43cdc4` builds, and no push is needed to deploy. The real
+blocker is measured: `/mnt/buildcache` (223.6 G USB SanDisk, single `usb-storage` slot) is **100 % busy**
+(218 378 s of 438 670 s uptime), pinning io PSI at 79–92 % and tripping the guard every ~30 s (zone-6 lifetime
+14 815, 160 today), which makes deploy.sh's 60-min trip-recency gate unreachable. Writer caught by parent-chain
+walk: another crush session's `check-coverage` (`go test ./benchkit/v4/...`), plus four concurrent nix processes.
+ext4 journal is healthy (`recovery complete`), so it is throughput contention, not corruption. Stood down my own
+armed watcher; stopped two subagents the dry-run had obsoleted. An owner `DEPLOY_FORCE_PRESSURE=2` deploy
+(16:06:15) is in its §11 battery, alive and unstamped. Nothing deployed by this session. Harvest deferred by
+instruction and because section f depends on the live deploy's outcome.
+`2026-12-07_16-39_green-tree-proven-usb-buildcache-saturated-owner-forced-deploy-in-flight-full-status-self-review.md`.
+
 ## Live pool addendum (2026-12-07 16:08, selftests domain split, report-then-wait)
 
 One report on splitting `flake/parts/checks/selftests.nix` (83 checks, 2,766 lines) by domain and on the missing `.nix`
