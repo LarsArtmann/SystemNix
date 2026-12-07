@@ -571,9 +571,12 @@ _: {
 
             # ROCm env is the iGPU posture's: the cpu rollback runs the plain
             # build and needs neither the HSA overrides nor the ROCm lib path.
-            environment = lib.mkIf onIgpu (rocm.env // {
-              LD_LIBRARY_PATH = ldLibPath;
-            });
+            environment = lib.mkIf onIgpu (
+              lib.mkMerge [
+                rocm.env
+                { LD_LIBRARY_PATH = ldLibPath; }
+              ]
+            );
 
             serviceConfig = lib.mkMerge [
               commonServiceConfig
@@ -602,9 +605,12 @@ _: {
             wantedBy = [ "multi-user.target" ];
             requires = [ "llama-rag-model-fetch.service" ] ++ calmGateDeps;
 
-            environment = lib.mkIf onIgpu (rocm.env // {
-              LD_LIBRARY_PATH = ldLibPath;
-            });
+            environment = lib.mkIf onIgpu (
+              lib.mkMerge [
+                rocm.env
+                { LD_LIBRARY_PATH = ldLibPath; }
+              ]
+            );
 
             serviceConfig = lib.mkMerge [
               commonServiceConfig

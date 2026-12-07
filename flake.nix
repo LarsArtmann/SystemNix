@@ -52,22 +52,22 @@
     # vision-review-agent and dankMaterialShell; the root nixpkgs float to
     # nixos-unstable made it redundant — all five follows collapsed back
     # to "nixpkgs".
-    # REV-PINNED nixpkgs holding the llama.cpp 0.3.0 build (the last build
-    # proven serving on gfx1150 before the 0.4.0 mid-model-load CPU-spin
-    # regression, live 2026-09-14). Consumed ONLY by services/llama-rag.nix.
-    # Path-form rev pin is deliberate (a `?rev=` query is eval-guard-blocked
-    # and re-pins backward on lock churn): do NOT `nix flake lock
-    # --update-input nixpkgs-llama-rag` — drop this input entirely once the
-    # 0.4.0+ spin regression is fixed upstream and re-verified live.
-    nixpkgs-llama-rag.url = "github:NixOS/nixpkgs/0968519e14f7aa7d3e9b389682bd74d2b51c8ce8";
+    # RETIRED 2026-12-07: `nixpkgs-llama-rag` (a rev-pinned nixpkgs holding
+    # llama.cpp 0.3.0 for services/llama-rag.nix) is GONE. The mid-model-load
+    # CPU-spin that motivated it was attributed upstream (llama.cpp #19482) and
+    # the 1.x HIP build escapes it by loading off the mmap path
+    # (`--load-mode none`); llama-rag now runs the same root-nixpkgs HIP
+    # derivation as llama-chat and llama-vlm. Do not re-add a scoped nixpkgs
+    # here without a soak verdict for the new build.
     # 2026-11-12: hermes-agent's patchelfFixed patch targets 0.19-era
     # patchelf source; unstable's default regressed to 0.15.2 (f4a03c00 and
     # tip both ship it), so routing hermes's nested nixpkgs to the root
     # mispairs the pair (4/6 hunks) and poisons the ffmpeg/node chain under
     # it. This dedicated input hands hermes the gen-992/gen-997-proven
     # graph (f9a75f41, patchelf 0.19.2) while the root serves everything
-    # else — the 2026-10-25 follower-toolchain-skew pattern (nixpkgs-llama-rag
-    # precedent). Drop when unstable's patchelf is >= 0.19 again.
+    # else — the 2026-10-25 follower-toolchain-skew pattern (the retired
+    # nixpkgs-llama-rag was its first instance). Drop when unstable's
+    # patchelf is >= 0.19 again.
     nixpkgs-hermes.url = "github:NixOS/nixpkgs/f9a75f41be3a74eab55d3a7679d34ad6cc0da977";
     nix-darwin = {
       url = "github:LnL7/nix-darwin";

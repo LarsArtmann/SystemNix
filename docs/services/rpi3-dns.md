@@ -1,6 +1,6 @@
 # rpi3-dns: DNS failover node runbook
 
-**Host config:** `systems/rpi3-dns.nix` + `platforms/nixos/rpi3/default.nix` (kernel, dns-blocker, dns-failover, sops, desktop stage 1)
+**Host config:** `systems/rpi3-dns.nix` + `platforms/nixos/rpi3/default.nix` (kernel, dns-blocker, dns-failover, node-exporter, netbird client, sops, desktop stage 1)
 **Scripts:** `scripts/rpi3-flash.sh` (SD card writer, app `nix run .#rpi3-flash`), `scripts/rpi3-deploy.sh` (deploy over SSH, app `nix run .#deploy-rpi3`)
 **Created:** 2026-12-04, from the five `docs/status/2026-12-04_*rpi3-dns*` reports; the 2026-12-06 07-50 report (`docs/status/2026-12-06_07-50_rpi3-dns-deployed-desktop-stage1-live-t-tree-crush-guard-niri-renderer-fallback-pi-resets-gateway-ruling-open-status-self-review.md`) is the latest word wherever they disagree
 
@@ -68,6 +68,69 @@ owner question was still open).
 - Host key fingerprints (verify at first contact; `~/.ssh/known_hosts` on evo-x2 is a regular file, not home-manager
   managed): ED25519 `SHA256:TBpNBHIamwSdXbU34PgCCNRtc4NJEjUTXBBXFBTjm7M`, RSA
   `SHA256:lNVYhg8tBraI0QmYEun3rfPW4x7GCzM20jFmG8be1cs`, MLDSA `SHA256:bWmk/Zuj94ZS6skkbW27md9dkdZLMauQK6J5HbVWbN4`.
+
+## Metrics into SigNoz
+
+The Pi exports node metrics; **evo-x2's collector pulls them over the LAN**. It is the fleet's first remote scrape, and
+the Pi hosts no collector of its own: 886 MiB total RAM with dnsblockd already holding ~445 MB against a 768M cap
+leaves no room for an OTel pipeline, so the direction is pull, not push.
+
+- **Exporter:** `services.prometheus.exporters.node` in `platforms/nixos/rpi3/default.nix`, on
+  `ports.signoz-node-exporter` (9400), `listenAddress = "0.0.0.0"`. Twelve collectors: cpu, diskstats, filesystem,
+  hwmon, loadavg, meminfo, netdev, pressure, stat, systemd, time, vmstat. Two excludes keep the set lean
+  (no textfile dir, no process collector).
+- **Firewall:** `openFirewall = false`; the accept is one LAN-scoped rule in `networking.firewall.extraCommands`
+  (`iptables -w -A nixos-fw -s 192.168.1.0/24 -p tcp --dport 9400 -j nixos-fw-accept`). `extraInputRules` is an
+  nftables-only option and does not exist here (`networking.nftables.enable` is false, so this host is iptables). Use
+  `iptables`, not `ip46tables`: the helper also runs `ip6tables`, where an IPv4 source aborts the whole firewall script
+  under `set -e`.
+- **Collector side (`modules/nixos/services/signoz.nix`):** receiver `prometheus/rpi3` (30 s interval, 20 s timeout,
+  job `node-exporter-rpi3`) targeting `${piIP}:9400`, both derived from `config.networking.local.piIP` so the Pi's
+  address has one home.
+- **Series are renamed, not filtered:** `metrics_transform/rpi3` rewrites `^node_(.+)$` to `rpi3_node_$1`, and
+  `resource/rpi3` stamps `host.name = "rpi3-dns.home.lan"`, `host.arch = "arm64"`, `os.type = "linux"`. This is the only
+  available partition: the store's `distributed_time_series_v4` labels for a scraped metric are all dotted
+  (`host.name`, `service.instance.id`, `service.name`, `server.port`, `os.type`, `url.scheme`) and dotted keys are
+  unmatchable in PromQL (`400 parser error`), while there is **no `instance` label at all** — so `avg by (instance)`
+  would silently blend the Pi into evo-x2. The prefix leaves every existing evo-x2 query byte-identical.
+- **The Pi needs its OWN pipeline:** the shared `metrics` pipeline ends in `resourcedetection` (`detector = system`,
+  `override = false`), which would stamp the *collector's* identity (evo-x2) onto a remote target, because the
+  `prometheus` receiver sets `service.*` but never `host.name`. Hence pipeline `metrics/rpi3` =
+  `[memory_limiter, metrics_transform/rpi3, resource/rpi3, batch]`, no resourcedetection.
+- **Alerts (`_signoz-alerts.nix`, all prefixed `rpi3-`):** `rpi3-metrics-missing`
+  (`absent(rpi3_node_memory_MemTotal_bytes)`), `rpi3-disk-critical` (>90 %), `rpi3-memory-critical` (>90 %),
+  `rpi3-swap-critical` (ZRAM >80 %, warning), `rpi3-soc-hot` (`max(rpi3_node_hwmon_temp_celsius)` >80, warning),
+  `rpi3-dnsblockd-down` (unit-state gauge below 1 for 1 m), `rpi3-unit-failed`.
+- **Dashboard:** `modules/nixos/services/dashboards/rpi3-dns.json`, slug `systemnix-rpi3-dns` (CPU %, Memory %, Disk
+  /, SoC temp tiles plus per-core CPU, memory, ZRAM swap and temperature time series).
+- **Out-of-band leg:** Gatus check `RPi3 DNS Failover Node` (`/metrics` 200 plus
+  `[BODY] == pat(*node_boot_time_seconds*)`). The body assertion matters: the Pi's block page answers 200 for every
+  path, so a bare status check would pass even if the exporter were down and the block page answered.
+- **Deploy order is a correctness requirement:** deploy the Pi first, then evo-x2. Between the two the
+  `rpi3-metrics-missing` rule pages by design (`absent()` has nothing to scrape yet). The reverse order pages for the
+  whole gap for no reason.
+
+## NetBird mesh client
+
+The Pi is a mesh client (`services.netbird-client`, module `modules/nixos/services/netbird.nix`), never a router:
+`routingFeatures = "client"` (sets `checkReversePath = "loose"`; `"server"` would set `ip_forward`, making a DNS
+failover node a router — forbidden here), `name = "rpi3"` so its daemon socket and state dir are `/var/run/netbird-rpi3/`.
+
+- **Self-arming:** `enable = builtins.pathExists ../secrets/netbird-rpi3.yaml`. sops-nix installs all secrets in one
+  transaction, so a missing decryptable file fails the whole activation, not just this one; the `pathExists` guard means
+  the module stays inert until the secret exists, and no activation can fail because enrollment was not yet possible.
+- **Owner procedure (only the owner can mint the key):**
+  1. Create a setup key in the NetBird dashboard (reusable if the Pi may be re-flashed; one-shot is enough for a single
+     enrollment).
+  2. Write it as `netbird_setup_key` into `platforms/nixos/secrets/netbird-rpi3.yaml` (encrypted to the Pi's age
+     recipient; the `.sops.yaml` rule `^platforms/nixos/secrets/netbird-rpi3\.yaml$` grants evo-x2 and the Pi).
+  3. `nix run .#deploy-rpi3`. Enrollment is automatic once the file exists.
+- **Cost:** ~43 MiB RSS measured on evo-x2's client (0.83.2) — affordable against ~223 MiB free on the idle Pi.
+- **Visibility gap:** the client's own Prometheus endpoint (`127.0.0.1:9465`) is loopback-only and the Pi runs no Gatus,
+  so the module's `NetBird Mesh Connection` check cannot cover the Pi's daemon. Mesh health for this peer is read from
+  the control-plane dashboard's peer list (connected / last handshake); the Pi's own side is `netbird status`.
+- **Host-key rotation:** the Pi's age identity is derived from its SSH host key, so a re-flash mints a new identity:
+  re-derive the `.sops.yaml` anchor and `sops updatekeys` the file, or the deploy will refuse to decrypt.
 
 ## Known defects
 
@@ -153,11 +216,13 @@ needs another source (pstore, a serial console, or the evo-x2 side of the ssh se
 
 ## Secrets
 
-- The Pi is a recipient of exactly two sops files: `platforms/nixos/secrets/dns-failover.yaml` and
-  `platforms/nixos/secrets/dnsblockd-certs.yaml`. The first rule in `.sops.yaml` grants exactly those two (to evo-x2 and
-  the Pi) and must stay first, the first matching rule wins. The Pi declares exactly three secrets plus one template:
-  `dnsblockd_ca_cert` (0444, public material), `dnsblockd_ca_key` (0400), `vrrp_auth_password`, `dns-failover-env`; a
-  fixture leg in `tests/test-dns-blocker-render.nix` pins that exact set.
+- The Pi is a recipient of two sops files: `platforms/nixos/secrets/dns-failover.yaml` and
+  `platforms/nixos/secrets/dnsblockd-certs.yaml`, plus its own `platforms/nixos/secrets/netbird-rpi3.yaml` once the mesh
+  client is armed (its own `.sops.yaml` rule, granted to evo-x2 and the Pi). The first rule in `.sops.yaml` grants the
+  DNS pair (to evo-x2 and the Pi) and must stay first, the first matching rule wins. The Pi declares exactly three secrets
+  plus one template: `dnsblockd_ca_cert` (0444, public material), `dnsblockd_ca_key` (0400), `vrrp_auth_password`,
+  `dns-failover-env`; a fixture leg in `tests/test-dns-blocker-render.nix` pins that exact set (plus `netbird_setup_key`
+  while the mesh client is enabled).
 - The Pi holds the dnsblockd CA PRIVATE key on purpose: the failover peer terminates TLS for the block page while
   evo-x2 is down (owner decision, 2026-12-04). Reverting the recipient is one `updatekeys`; a real revocation needs a
   CA rotation, because git history keeps the version that carries this recipient.
@@ -172,7 +237,7 @@ needs another source (pstore, a serial console, or the evo-x2 side of the ssh se
 - The Pi's sops age identity is derived from `/etc/ssh/ssh_host_ed25519_key` via `ssh-to-age`; the public key
   `age1avvpvy5kky6vu40sp4rq268k3st7mselxzkmyr43848med2l9u9s432k3q` sits in `.sops.yaml` as `&rpi3-dns`, with a comment
   on the rederive: a new installation mints a new host key, so re-derive the anchor, replace it, and run
-  `sops updatekeys` on the two files.
+  `sops updatekeys` on every file it is a recipient of (the DNS pair, plus `netbird-rpi3.yaml` once armed).
 - Rules: never put a secret value on a command line. Re-encrypt from an unprivileged shell with the identity in
   `SOPS_AGE_KEY` in RAM only, never sops behind sudo (the sudo journal recorded the identity seven times before the
   rule; see `docs/agents/secrets.md`). Prove a re-encryption by md5 over the `ENC[…]` blobs plus MAC equality, never
@@ -201,8 +266,8 @@ Do not boot a card that fails the read-back.
 2. Verify identity before trust: the ARP entry's MAC, then `ssh-keyscan` + `ssh-keygen -lf` against the three
    fingerprints above; replace a stale `known_hosts` entry with `ssh-keygen -R` first.
 3. Grow the root partition by hand (defect above). The card holds nothing unique; a reflash costs about 4 minutes.
-4. Derive the age recipient from the Pi's host key, register it in `.sops.yaml`, re-encrypt the two files, then deploy
-   the real config.
+4. Derive the age recipient from the Pi's host key, register it in `.sops.yaml`, re-encrypt its files (the DNS pair, plus
+   `netbird-rpi3.yaml` once the mesh client is armed), then deploy the real config.
 
 ### Deploy
 
@@ -246,7 +311,11 @@ systemctl show dnsblockd -p MemoryCurrent
 journalctl -k | grep -i voltage
 systemctl show greetd -p NRestarts --value
 journalctl -t niri-session -n 20
-iptables -S nixos-fw | grep -E -- '--dport (80|443) '
+iptables -S nixos-fw | grep -E -- '--dport (80|443|9400) '
+ss -ltn | grep ':9400 '
+curl -s localhost:9400/metrics | grep -c '^node_'
+systemctl is-active netbird-rpi3 netbird-rpi3-login
+netbird status --daemon-addr unix:///var/run/netbird-rpi3/sock
 ```
 
 From a LAN client, for the block page:
@@ -261,9 +330,13 @@ reports BACKUP; the voltage grep shows one `detected` and zero `normalised` per 
 that means). `btop` is installed for watching the box. greetd's `NRestarts` is 0 unless the session keeps dying (each
 restart is one compositor start that failed; 32 s between them while the wrapper defect above was live), and
 `journalctl -t niri-session` holds the session wrapper's stderr. The `iptables` line must show the two block-page ports
-(`--dport 80 ` and `--dport 443 `): without them the Pi resolves blocked names to an address no client can reach.
-The `curl` must print `Domain Blocked`. A dashboard title from that port would mean the admin surface moved onto the
-LAN-facing listener, where the Pi has no credential for it.
+(`--dport 80 ` and `--dport 443 `) and the exporter port (`--dport 9400 `, LAN-scoped): without them the Pi resolves
+blocked names to an address no client can reach, and evo-x2 cannot scrape the Pi. The `ss`/`curl` pair must show the
+exporter listening on the LAN address with node_ series served, and `netbird status` must report `Connected` once
+enrollment has run (the daemon socket is `/var/run/netbird-rpi3/sock`, and `netbird status` without `--daemon-addr`
+looks in the default `/var/run/netbird/`, which does not exist here). The block-page `curl` must print `Domain Blocked`.
+A dashboard title from that port would mean the admin surface moved onto the LAN-facing listener, where the Pi has no
+credential for it.
 
 ### Return the failover address to evo-x2 (proposed, not yet executed)
 

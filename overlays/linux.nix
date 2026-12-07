@@ -67,153 +67,20 @@ let
     };
   };
 
-  # utoipa-swagger-ui build script PermissionDenied fix + libspa SPA_ID_INVALID fix.
-  #
-  # Root cause (swagger-ui): Rust's std::fs::copy propagates permissions from
-  # the source file to the destination. Nix store files are mode 0444 (read-only)
-  # after fixup — chmod in a builder is futile. Crane's buildDepsOnly runs
-  # `cargo check --release` THEN `cargo build --release`. During `check`, the
-  # utoipa-swagger-ui build script copies the swagger-ui zip from the nix store
-  # to OUT_DIR — the copy inherits 0444. During `build`, the script re-runs and
-  # fs::copy tries to truncate the existing 0444 file → EACCES.
-  #
-  # Fix (swagger-ui): override the deps buildPhase to delete swagger-ui zip copies
-  # between `cargo check` and `cargo build`, so the second run creates the file fresh.
-  #
-  # Root cause (libspa): libspa-sys generates FFI bindings from system PipeWire
-  # headers via bindgen. SPA_ID_INVALID is a C macro `((uint32_t)0xffffffff)` that
-  # bindgen cannot evaluate (it involves a C cast). The constant is silently absent
-  # from the generated bindings → `spa_sys::SPA_ID_INVALID` fails to compile.
-  #
-  # Fix (libspa): patch the vendored libspa crate to hardcode the constant value.
-  monitor365SwaggerUiFixOverlay =
-    final: prev:
-    let
-      cleanSwaggerZips = ''
-        # Remove swagger-ui zip copies left by `cargo check` to prevent
-        # PermissionDenied when `cargo build` re-runs the build script.
-        find target -path '*/utoipa-swagger-ui-*/out/*.zip' -delete 2>/dev/null || true
-      '';
-      fixLibSpaIdInvalid = ''
-        # libspa-sys generates FFI bindings from system PipeWire headers via bindgen.
-        # SPA_ID_INVALID is a C macro ((uint32_t)0xffffffff) that bindgen cannot
-        # evaluate (involves a C cast), so the constant is silently absent from
-        # the generated bindings → spa_sys::SPA_ID_INVALID fails to compile.
-        #
-        # The vendored crates are in a read-only nix store FOD. We create a new
-        # vendor dir that symlinks all original crates EXCEPT libspa, which gets
-        # a real patched directory. We also update .cargo-checksum.json to skip
-        # checksum verification for the patched crate.
-
-        # Find the cargo config.toml
-        CARGO_CFG="''${CARGO_HOME:-$PWD/.cargo-home}/config.toml"
-        if [ ! -f "$CARGO_CFG" ]; then
-          CARGO_CFG="$NIX_BUILD_TOP/source/.cargo-home/config.toml"
-        fi
-        ORIG_VENDOR_DIR=$(sed -n 's/^directory = "\([^"]*\)".*/\1/p' "$CARGO_CFG" | head -1)
-
-        if [ -n "$ORIG_VENDOR_DIR" ] && [ -d "$ORIG_VENDOR_DIR" ]; then
-          PATCHED_DIR="$NIX_BUILD_TOP/vendor-patched"
-          rm -rf "$PATCHED_DIR"
-          mkdir -p "$PATCHED_DIR"
-
-          # Symlink all original crate dirs
-          for entry in "$ORIG_VENDOR_DIR"/*; do
-            ln -s "$entry" "$PATCHED_DIR/$(basename "$entry")"
-          done
-
-          # Replace libspa symlink with a patched real directory
-          LIBSPA_DIR="$ORIG_VENDOR_DIR/libspa-0.10.0"
-          if [ -d "$LIBSPA_DIR" ]; then
-            rm "$PATCHED_DIR/libspa-0.10.0"
-            mkdir -p "$PATCHED_DIR/libspa-0.10.0/src"
-            # Symlink src files except constants.rs
-            for f in "$LIBSPA_DIR"/src/*; do
-              fname=$(basename "$f")
-              if [ "$fname" = "constants.rs" ]; then
-                sed 's/spa_sys::SPA_ID_INVALID/0xFFFFFFFFu32/g' "$f" > "$PATCHED_DIR/libspa-0.10.0/src/constants.rs"
-              else
-                ln -s "$f" "$PATCHED_DIR/libspa-0.10.0/src/$fname"
-              fi
-            done
-            # Symlink non-src entries
-            for entry in "$LIBSPA_DIR"/*; do
-              name=$(basename "$entry")
-              if [ "$name" != "src" ]; then
-                ln -s "$entry" "$PATCHED_DIR/libspa-0.10.0/$name"
-              fi
-            done
-            # Preserve original package checksum but disable file-level verification
-            ORIG_PKG=$(grep -o '"package":"[^"]*"' "$LIBSPA_DIR/.cargo-checksum.json" | head -1 | cut -d'"' -f4)
-            echo "{\"files\":{},\"package\":\"$ORIG_PKG\"}" > "$PATCHED_DIR/libspa-0.10.0/.cargo-checksum.json"
-          fi
-
-          # Replace pipewire symlink with a patched real directory
-          PIPEWIRE_DIR="$ORIG_VENDOR_DIR/pipewire-0.10.0"
-          if [ -d "$PIPEWIRE_DIR" ]; then
-            rm "$PATCHED_DIR/pipewire-0.10.0"
-            mkdir -p "$PATCHED_DIR/pipewire-0.10.0/src"
-            for f in "$PIPEWIRE_DIR"/src/*; do
-              fname=$(basename "$f")
-              if [ "$fname" = "constants.rs" ]; then
-                sed 's/pw_sys::PW_ID_ANY/0xFFFFFFFFu32/g' "$f" > "$PATCHED_DIR/pipewire-0.10.0/src/constants.rs"
-              else
-                ln -s "$f" "$PATCHED_DIR/pipewire-0.10.0/src/$fname"
-              fi
-            done
-            for entry in "$PIPEWIRE_DIR"/*; do
-              name=$(basename "$entry")
-              if [ "$name" != "src" ]; then
-                ln -s "$entry" "$PATCHED_DIR/pipewire-0.10.0/$name"
-              fi
-            done
-            ORIG_PKG=$(grep -o '"package":"[^"]*"' "$PIPEWIRE_DIR/.cargo-checksum.json" | head -1 | cut -d'"' -f4)
-            echo "{\"files\":{},\"package\":\"$ORIG_PKG\"}" > "$PATCHED_DIR/pipewire-0.10.0/.cargo-checksum.json"
-          fi
-
-          # Update config.toml to point to patched vendor dir
-          substituteInPlace "$CARGO_CFG" --replace-fail "$ORIG_VENDOR_DIR" "$PATCHED_DIR"
-        fi
-      '';
-    in
-    {
-      monitor365 = prev.monitor365.overrideAttrs (old: {
-        # Replace upstream preBuild entirely — it tries to sed -i on read-only
-        # Nix store vendor files (libspa-sys), which fails with Permission denied.
-        # Our fixLibSpaIdInvalid handles all patching via writable symlinked dirs.
-        preBuild = fixLibSpaIdInvalid + cleanSwaggerZips;
-        cargoArtifacts = old.cargoArtifacts.overrideAttrs (_: {
-          buildPhase = ''
-            ${fixLibSpaIdInvalid}
-            cargo --version
-            cargoWithProfile check --locked
-            ${cleanSwaggerZips}
-            cargoWithProfile build --locked
-            runHook postBuild
-          '';
-        });
-      });
-
-      # Rebuild monitor365-server with the fixed CLI.
-      # The upstream symlinkJoin bakes in the original (unfixed) monitor365-cli.
-      monitor365-server = final.symlinkJoin {
-        name = prev.monitor365-server.name;
-        paths = [
-          final.monitor365
-          prev.monitor365-ui
-        ];
-        nativeBuildInputs = [ final.makeWrapper ];
-        # lib.getExe (services.monitor365-server unit scripts) warns on every
-        # eval without this (nixpkgs assumes the bin name, deprecated).
-        meta.mainProgram = "monitor365-server";
-        postBuild = ''
-          mkdir -p $out/share/monitor365/ui
-          cp -r ${prev.monitor365-ui}/* $out/share/monitor365/ui/
-          wrapProgram $out/bin/monitor365-server \
-            --set-default UI_DIST_PATH "$out/share/monitor365/ui"
-        '';
-      };
-    };
+  # monitor365SwaggerUiFixOverlay REMOVED 2026-12-07 — stale, fixed upstream.
+  # It patched utoipa-swagger-ui's read-only-zip PermissionDenied and libspa's
+  # missing SPA_ID_INVALID; monitor365 itself now handles both at the pinned rev
+  # (e560922e): the swagger zip is copied to a writable temp and exposed via
+  # SWAGGER_UI_DOWNLOAD_URL (upstream 58063dd90), and the libspa/pipewire FFI
+  # comes from vendored vendor-patches/libspa-sys + pipewire-sys applied by
+  # extraDummyScript (3cd8a3a21, e064f3317, ea7316c89). The overlay's own vendor
+  # patch targeted libspa-0.10.0/pipewire-0.10.0 dirs that no longer exist (the
+  # crates are 0.10.1; the -sys crates are 0.10.0), so it was a silent no-op
+  # that also clobbered upstream's preBuild/cargoArtifacts.buildPhase. Upstream
+  # ci.yml builds .#monitor365, .#monitor365-server and .#monitor365-ui at this
+  # rev, and monitor365.overlays.default already exports monitor365 (the CLI),
+  # monitor365-server and monitor365-ui — the override added nothing.
+  # Re-add ONLY if a future monitor365 lock regresses these builds (evidence).
   # fileAndImageRenamerVendorHashShim DROPPED (2026-10-09): its drop
   # condition ("lock moves past an upstream-fixed rev") is met — the lock
   # holds ca734a9, whose flake bakes vendorHash MZFO73xT… upstream
@@ -245,70 +112,56 @@ let
   # overrode with GkGHKtRQ…; first-hand keep-going enumeration,
   # /tmp/toplevel-fix-20261009b.log). Re-add ONLY via nix-hash-fix
   # evidence, never by hand.
-  # TEMPORARY vendorHash shim DROPPED (2026-10-11) — the hash leg's drop
-  # record is in the vendorHash shim class comment above. CORRECTION
-  # 2026-10-12: the doCheck leg was dropped the same day on the premise
-  # that a0faf6c fixed the checkPhase blocker — true for the chromedp
-  # API break only; the KNOWN-RED TestGenerator_Generate_GoldenFile
-  # (report golden mismatch, pre-existing on clean HEAD, disposition
-  # pending owner call — docs/todo/services.md) still FAILS the sandbox
-  # checkPhase, blocking the toplevel (first-hand /tmp/toplevel-fix-20261012.log).
-  # The gate below re-adds ONLY doCheck=false until that test is fixed or
-  # adjudicated upstream.
-  crushDailyDoCheckGate = _final: prev: {
-    crush-daily = prev.crush-daily.overrideAttrs (_old: {
-      doCheck = false;
-    });
-  };
-  # TEMPORARY vendorHash shims (2026-10-15 fleet wave — first-hand fakeHash
-  # FOD probes at the locked revs; class comment: lib/lars-packages.nix
-  # flakePkgShim). The overnight master-tracking lock float re-staled the
-  # input overlays' baked hashes. Rides LAST so it sees the input-created
-  # attrs (same ordering rule as crushDailyDoCheckGate). Drop per-tool
-  # when upstream bakes the got hash or the lock moves past an
-  # upstream-fixed rev; re-add ONLY via nix-hash-fix evidence, never by
-  # hand.
-  fleetVendorHashShims = _final: _prev: {
-    # crush-daily shim DROPPED (2026-11-02 04:12 lock float, bit-neutral):
-    # upstream 85b1d7a1 bakes iPis8A3A… — the exact value this shim forced
-    # since 2026-10-29 (verified by reading upstream's vendorHash.nix at the
-    # locked rev); the override only ever re-created a second copy of the
-    # same number. Re-add ONLY via nix-hash-fix evidence, never by hand.
-    # overview shim DROPPED (2026-11-02 04:12 lock float — drop condition
-    # met first-hand): at ef901296 the keep-going enumeration got p91o0rkP…
-    # and upstream's vendorHash.nix bakes the SAME p91o0rkP… (its 0.2.130-era
-    # re-pin finally matches our graph), so the override was stale-wrong, not
-    # neutral — dropping restores the upstream value that the proof verified.
-    # (~/.cache/lockfloat/float-proof-20261102-043225-lars.log). Re-add ONLY
-    # via nix-hash-fix evidence, never by hand.
-    # emeet-pixyd shim RE-ADDED (2026-11-02 04:12 lock float — bootstrap
-    # exception): upstream 612e42fa ships a raw sha256-AAAA… placeholder in
-    # its go-modules FOD, so a probe is mandatory; got WONlox/C… (first-hand
-    # keep-going enumeration, ~/.cache/lockfloat/float-proof-20261102-043225-lars.log).
-    # Drop per-tool when upstream bakes the got hash; re-add ONLY via
-    # nix-hash-fix evidence, never by hand.
-    # emeet-pixyd shim DROPPED (2026-11-06 lock float — drop condition met
-    # first-hand): upstream ac1acac2 bakes vrxbBXRo…, the exact got-hash of
-    # the 2026-11-06 proof (float-proof-20261106-004759.log, specified
-    # WONlox = this shim, got vrxbBXRo = upstream's value) — the override
-    # was stale-wrong, not neutral. Dropping restores the upstream value.
-    # emeet-pixyd = prev.emeet-pixyd.overrideAttrs {
-    #   vendorHash = "sha256-WONlox/C5e5CE7THuJ5+t2I+mK4SGizkRpfrp3Abkew=";
-    # };
-    # dnsblockd shim DROPPED (2026-11-07 lock float — drop condition met
-    # first-hand): dnsblockd@5c84b3a3 upstream bakes my8B+MyY…, the exact
-    # got-hash of this float's proof (float-proof-20261107-192958.log,
-    # specified QJ1brG = this shim, got my8B+MyY = upstream's own refreshed
-    # nix/vendor-hash.nix). Upstream re-pins on every verify now; re-add
-    # ONLY via nix-hash-fix evidence, never by hand.
-    # file-and-image-renamer shim DROPPED 2026-11-02 as bit-neutral: upstream
-    # 43ca9929 bakes vendorHash tvOGnEOv… (pinned by its pin-vendorhashes
-    # ritual, proven by last-green-verify + full CI). Six re-stales
-    # (2026-10-19/20/26/28/29×2 — see git log) were the lock float moving
-    # faster than upstream re-pins; upstream now re-pins on every verify, so
-    # the override only ever added a second, staler copy of the same number.
-    # Resurrect ONLY if an upstream rev ships a stale baked hash again.
-  };
+  # crushDailyDoCheckGate REMOVED 2026-12-07 — stale. It forced doCheck=false to
+  # skip the then-known-red TestGenerator_Generate_GoldenFile, but crush-daily's
+  # committed suite is green at the pinned rev (10af6cba): `go test ./...` passes
+  # every package in a clean worktree (the golden file now matches, and no sandbox
+  # checkPhase blocker remains). Re-add gated on fresh `nix build .#crush-daily`
+  # evidence if the sandbox somehow diverges from the local suite again.
+  # fleetVendorHashShims REMOVED 2026-12-07 — the attrset was already empty (every
+  # shim DROPPED). The per-tool drop records below are preserved for the drop
+  # protocol (class comment: lib/lars-packages.nix flakePkgShim,
+  # docs/agents/nix-flakes.md). Re-add any shim ONLY via nix-hash-fix evidence,
+  # never by hand, as its own overlay placed AFTER the input's overlay.
+  # crush-daily shim DROPPED (2026-11-02 04:12 lock float, bit-neutral):
+  # upstream 85b1d7a1 bakes iPis8A3A… — the exact value this shim forced
+  # since 2026-10-29 (verified by reading upstream's vendorHash.nix at the
+  # locked rev); the override only ever re-created a second copy of the
+  # same number. Re-add ONLY via nix-hash-fix evidence, never by hand.
+  # overview shim DROPPED (2026-11-02 04:12 lock float — drop condition
+  # met first-hand): at ef901296 the keep-going enumeration got p91o0rkP…
+  # and upstream's vendorHash.nix bakes the SAME p91o0rkP… (its 0.2.130-era
+  # re-pin finally matches our graph), so the override was stale-wrong, not
+  # neutral — dropping restores the upstream value that the proof verified.
+  # (~/.cache/lockfloat/float-proof-20261102-043225-lars.log). Re-add ONLY
+  # via nix-hash-fix evidence, never by hand.
+  # emeet-pixyd shim RE-ADDED (2026-11-02 04:12 lock float — bootstrap
+  # exception): upstream 612e42fa ships a raw sha256-AAAA… placeholder in
+  # its go-modules FOD, so a probe is mandatory; got WONlox/C… (first-hand
+  # keep-going enumeration, ~/.cache/lockfloat/float-proof-20261102-043225-lars.log).
+  # Drop per-tool when upstream bakes the got hash; re-add ONLY via
+  # nix-hash-fix evidence, never by hand.
+  # emeet-pixyd shim DROPPED (2026-11-06 lock float — drop condition met
+  # first-hand): upstream ac1acac2 bakes vrxbBXRo…, the exact got-hash of
+  # the 2026-11-06 proof (float-proof-20261106-004759.log, specified
+  # WONlox = this shim, got vrxbBXRo = upstream's value) — the override
+  # was stale-wrong, not neutral. Dropping restores the upstream value.
+  # emeet-pixyd = prev.emeet-pixyd.overrideAttrs {
+  #   vendorHash = "sha256-WONlox/C5e5CE7THuJ5+t2I+mK4SGizkRpfrp3Abkew=";
+  # };
+  # dnsblockd shim DROPPED (2026-11-07 lock float — drop condition met
+  # first-hand): dnsblockd@5c84b3a3 upstream bakes my8B+MyY…, the exact
+  # got-hash of this float's proof (float-proof-20261107-192958.log,
+  # specified QJ1brG = this shim, got my8B+MyY = upstream's own refreshed
+  # nix/vendor-hash.nix). Upstream re-pins on every verify now; re-add
+  # ONLY via nix-hash-fix evidence, never by hand.
+  # file-and-image-renamer shim DROPPED 2026-11-02 as bit-neutral: upstream
+  # 43ca9929 bakes vendorHash tvOGnEOv… (pinned by its pin-vendorhashes
+  # ritual, proven by last-green-verify + full CI). Six re-stales
+  # (2026-10-19/20/26/28/29×2 — see git log) were the lock float moving
+  # faster than upstream re-pins; upstream now re-pins on every verify, so
+  # the override only ever added a second, staler copy of the same number.
+  # Resurrect ONLY if an upstream rev ships a stale baked hash again.
   # TEMPORARY version pin (2026-10-03): nixpkgs 7a0f122f (the 2026-10-01
   # lock) produced clickhouse 26.8.7.19 with a derivation that is ALREADY
   # built in the local store; the 2026-10-02 bump (c59305ba) changed the
@@ -364,7 +217,6 @@ in
   dnsblockd.overlays.default
   emeet-pixyd.overlays.default
   monitor365.overlays.default
-  monitor365SwaggerUiFixOverlay
   netwatchOverlay
   file-and-image-renamer.overlays.default
   crush-daily.overlays.default
@@ -374,10 +226,4 @@ in
   bunMemoryLimitOverlay
   systemdGraphOverlay
   printSafeOverlay
-  # AFTER crush-daily.overlays.default — overlay ORDER matters: the input's
-  # overlay CREATES pkgs.crush-daily, so any gate on it must come later or
-  # it is clobbered (first-hand: a pre-input listing produced an unchanged
-  # drv hash and the checkPhase still ran, /tmp/toplevel-fix-20261012b.log).
-  crushDailyDoCheckGate
-  fleetVendorHashShims
 ]
