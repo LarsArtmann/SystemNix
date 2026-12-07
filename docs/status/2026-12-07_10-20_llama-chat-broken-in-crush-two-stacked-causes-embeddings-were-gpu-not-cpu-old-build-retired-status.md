@@ -270,3 +270,17 @@ Ordered by impact. `[D]` = needs the deploy window, `[O]` = owner decision.
 **Pre-deploy live capture (proves the symptom is still live on the host).** A raw `GET /health` through `:8850` returned, byte for byte, `OK: llama-chat-request — admitted after 1 check(s), 0s (IO PSI some avg10=1.19% < 30%)\nHTTP/1.1 200 OK…` — the gate verdict ahead of the status line, exactly what ai-meter rejects as a malformed status. The deployed `llama-embeddings` still runs `sj4rpa8y…-llama-cpp-0.3.0` with no `--gpu-layers`; the tree renders `cmga42jb…-llama-cpp-1.1.0 --gpu-layers all --load-mode none` and `llama-chat@` `StandardError=journal`.
 
 **Deploy path.** Deployed from a frozen detached worktree at the committed HEAD (`~/.cache/lc-deploy/wt`, never the shared dirty tree — two other sessions hold uncommitted WIP in `dns-blocker.nix` and `integration-registry.md`). The 09:02 blockers had cleared: the guard trip aged past the 60-min window, PSI was calm (some avg10 < 5), and the 6379/`gatus-coverage-audit` assertion had already been fixed in tree (`infra-health.nix` allowPorts). Outcome and the post-deploy verifications are recorded in the next report section as they land.
+
+### §h.1 Deploy outcome: BLOCKED by three upstream red tips (not by anything in this session's work)
+
+The frozen-worktree keep-going toplevel build (HEAD + all local repairs) ends with **0 hash mismatches** and exactly three root builder failures, all upstream:
+
+| Package | Root cause | Fixable here? |
+|---|---|---|
+| `browser-history-server-bfa5ef7` | Go syntax error in `api/dashboard.go` — a mid-refactor struct with its `type TokenUsage struct {` line replaced by a comment (`non-declaration statement outside function body`) | No. **Still red at the newest upstream commit `d7da94b`** (read via `gh api contents`), so float-forward cannot fix it; only the upstream author can finish the refactor |
+| `cv-9dbdad6-go-modules` | `go mod tidy inside the vendor FOD changed committed go.sum` (go.mod/go.sum drift) | No, upstream — locked `9dbdad6`, a newer `58c7ae3` exists so a float MAY clear it, but it must be verified by a build |
+| `atlas-cec668d` | `internal/cli` test suite HANGS 600 s (watermill event loops idle, `database/sql` opener parked); locked rev == upstream tip `cec668d`; the previous deploy ran `atlas-36dadcb` where checkPhase passed in 1m17s | Owner call: the `doCheck = false` sandbox-suite precedent exists, but masking a same-day test regression is not an agent decision |
+
+Everything I could repair locally is repaired and proven: 10 stale go-modules vendorHash literals (via `scripts/fod-hash-diff.sh --apply`, got values from the enumeration), 3 `overrideAttrs` shims re-added (PMA module+lib twin, go-humanize-linter, quotaboard's upstream `lib.fakeHash` regression), and a local `pkgs/infra-health` test compile bug (`_ = t.Cleanup(...)` is invalid Go) fixed — `.#infra-health` builds green. What is NOT done is the deploy, because the tree cannot produce a toplevel until the three upstream tips are fixed; pinning owner repos is forbidden by doctrine and float-forward was disproved for browser-history.
+
+**Pre-deploy symptom capture stands as proof the fix is needed** (byte-for-byte, §Pre-deploy live capture): `:8850` still emits the gate verdict ahead of `HTTP/1.1 200 OK`, and `llama-embeddings` still runs `sj4rpa8y…-llama-cpp-0.3.0` with no `--gpu-layers`.

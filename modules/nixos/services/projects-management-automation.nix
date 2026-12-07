@@ -142,9 +142,12 @@
           # floated again and the FOD re-staled; the got hash is first-hand
           # from the keep-going toplevel enumeration (~/.cache/lc-deploy/build.log),
           # the same value as the lars-packages twin surface.
-          package = (inputs.projects-management-automation.packages.${pkgs.stdenv.hostPlatform.system}.default).overrideAttrs {
-            vendorHash = "sha256-HPWO0ZDQ8rmS5vSG0YeFuLpqjzZT5uwndL6/MqCitNk=";
-          };
+          package =
+            (inputs.projects-management-automation.packages.${pkgs.stdenv.hostPlatform.system}.default)
+            .overrideAttrs
+              {
+                vendorHash = "sha256-HPWO0ZDQ8rmS5vSG0YeFuLpqjzZT5uwndL6/MqCitNk=";
+              };
           user = primaryUser;
           group = "users";
           home = "/home/${primaryUser}";
