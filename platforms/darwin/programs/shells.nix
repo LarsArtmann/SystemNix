@@ -19,6 +19,7 @@ in
       # PERFORMANCE: Combined path setup (single operation)
       if type -q fish_add_path
           fish_add_path --prepend --global \
+            ~/.local/bin \
             ~/.nix-profile/bin \
             /run/current-system/sw/bin \
             /etc/profiles/per-user/$USER/bin \
@@ -56,6 +57,9 @@ in
       export PATH="/usr/local/bin:$PATH"
       export PATH="$HOME/.orbstack/bin:$PATH"
 
+      # Per-user binaries (migrated from legacy/.zshrc.modular, 2026-12-07)
+      export PATH="$HOME/.local/bin:$PATH"
+
       # COMPLETIONS: Universal completion engine (1000+ commands)
       if command -v carapace >/dev/null 2>&1; then
         source <(carapace _carapace zsh)
@@ -75,6 +79,9 @@ in
       # OrbStack and local binaries (kubectl, docker, etc.)
       export PATH="/usr/local/bin:$PATH"
       export PATH="$HOME/.orbstack/bin:$PATH"
+
+      # Per-user binaries (migrated from legacy/.zshrc.modular, 2026-12-07)
+      export PATH="$HOME/.local/bin:$PATH"
 
       # COMPLETIONS: Universal completion engine (1000+ commands)
       if command -v carapace >/dev/null 2>&1; then

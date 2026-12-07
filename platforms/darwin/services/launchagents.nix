@@ -13,6 +13,9 @@ in
   # LaunchAgents for user-level services
   # Replaces scripts/nix-activitywatch-setup.sh with declarative Nix configuration
   # Using nix-darwin environment.userLaunchAgents option
+  # Note: the Accessibility TCC grant the watchers need cannot come from here.
+  # Install platforms/darwin/assets/activitywatch/tcc-profile.mobileconfig by
+  # hand (README beside it) after the first start.
   environment.userLaunchAgents = {
     # ActivityWatch auto-start service
     # NOTE: Binary is aw-qt, not ActivityWatch (Homebrew-installed app bundle)

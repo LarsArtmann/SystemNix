@@ -1345,6 +1345,18 @@ in
             passkeys = true;
             passkeysFallback = true;
           };
+
+          # uBlock Origin custom filters + development allowlist, migrated from
+          # the retired legacy/ublock-origin tree (2026-12-07). uBO's managed
+          # "toOverwrite.filters" replaces the whole "My filters" pane at every
+          # launch (Deploying uBlock Origin: configuration), so personal rules
+          # go in the asset file, not the dashboard. "toOverwrite" (rather than
+          # trustedSiteDirectives) keeps the @@ exceptions scoped to the requests
+          # they name instead of disabling uBO on those sites.
+          "3rdparty".extensions."cjpalhdlnbpafiamejdnhcphjbkeiagm".toOverwrite.filters =
+            builtins.filter (line: line != "") (
+              lib.splitString "\n" (builtins.readFile ../assets/ublock-custom-filters.txt)
+            );
         };
         chromiumExtensions =
           let
