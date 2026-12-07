@@ -63,9 +63,9 @@ Env vars exported (`environment.sessionVariables`): `HF_HOME`, `HF_HUB_CACHE`,
 | `modules/nixos/services/system-health.nix`          | alert prose names `/data/ai/models/fastflowlm`                                                                                                                     |
 
 The literals are deliberate debt, not an accident: re-pointing llama-rag,
-fastflowlm and llama-chat at `services.ai-models.paths` is queued (item 13 in
-the [follow-up report](../status/2026-12-07_15-14_ai-review-follow-up-dead-guard-per-site-fixes-journal-glob-cap-check-gated-gatus-backslash-coedit-self-lit-eval-fuse-guard-sim-broken-status-self-review.md)). Until then a `baseDir`
-override moves the module's tree but NOT those consumers.
+fastflowlm and llama-chat at `services.ai-models.paths` is queued (item 13 in the
+[follow-up report](../status/2026-12-07_15-14_ai-review-follow-up-dead-guard-per-site-fixes-journal-glob-cap-check-gated-gatus-backslash-coedit-self-lit-eval-fuse-guard-sim-broken-status-self-review.md)).
+Until then a `baseDir` override moves the module's tree but NOT those consumers.
 
 ## Operations
 
