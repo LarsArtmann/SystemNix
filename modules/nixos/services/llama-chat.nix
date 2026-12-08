@@ -208,6 +208,9 @@ _: {
         + " --port ${toString cfg.backendPort}"
         + " --threads ${toString cfg.threads}"
         + lib.optionalString onIgpu " --gpu-layers ${cfg.gpuLayers} --load-mode none --parallel 1"
+        + lib.optionalString (cfg.kvCacheType != "f16") (
+          " --cache-type-k ${cfg.kvCacheType} --cache-type-v ${cfg.kvCacheType}"
+        )
         + lib.optionalString (cfg.extraArgs != [ ]) (
           " " + lib.concatMapStringsSep " " lib.escapeShellArg cfg.extraArgs
         );
@@ -282,6 +285,13 @@ _: {
           load-on-startup = false;
           jinja = true;
         }
+        # Router keys ride on the ROUTER's command line and every preset
+        # inherits them, so the cache types need no per-model entry. Verified
+        # 2026-12-08 against llama.cpp 1.1.0: a "*" section key reaches the
+        # child's argv as its long flag (--cache-type-k q8_0).
+        + lib.optionalString (cfg.kvCacheType != "f16") (
+          "cache-type-k = ${cfg.kvCacheType}\ncache-type-v = ${cfg.kvCacheType}\n\n"
+        )
         + lib.concatStrings (lib.mapAttrsToList iniSection modelPresets)
       );
       routerExecStart =
@@ -522,8 +532,30 @@ _: {
           default = [ ];
           description = ''
             Extra llama-server arguments appended verbatim (shell-quoted).
-            For build- or model-specific tuning without a module change
-            (e.g. [ "--cache-type-k" "q8_0" "-ctv" "q8_0" ]).
+            For build- or model-specific tuning without a module change.
+          '';
+        };
+
+        kvCacheType = lib.mkOption {
+          type = lib.types.enum [
+            "f16"
+            "q8_0"
+            "q4_0"
+          ];
+          default = "f16";
+          description = '';
+            KV cache data type for K and V. f16 (default): no quantization.
+            q8_0 halves the KV cache; only worth it at long context, where
+            the KV read per token approaches the active-weight read.
+          '';
+        };
+
+        rocblasHipblaslt = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = '';
+            accelerator = "igpu" only: export ROCBLAS_USE_HIPBLASLT=1 so
+            rocBLAS routes GEMMs through hipBLASLt's gfx1151 kernels.
           '';
         };
 
@@ -728,6 +760,7 @@ _: {
                   {
                     LD_LIBRARY_PATH = rocm.makeLdLibraryPath lib;
                   }
+                  (lib.mkIf cfg.rocblasHipblaslt { ROCBLAS_USE_HIPBLASLT = "1"; })
                 ]
               ))
               (lib.mkIf cfg.router.enable {
