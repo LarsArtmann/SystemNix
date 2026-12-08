@@ -54,15 +54,27 @@ let
         cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DCMAKE_CXX_STANDARD=20" ];
       });
 
-  # One tree: XRT + plugin under opt/xilinx/xrt. The bin wrappers resolve the
-  # loader relative to $0, so every file must be reachable from this one root.
-  xrt-amdxdna = pkgs.buildEnv {
-    name = "xrt-amdxdna-${xrt-fixed.version}";
-    paths = [
-      xrt-fixed
-      xrt-plugin-amdxdna
-    ];
-  };
+  # One tree: XRT + plugin under opt/xilinx/xrt. XRT lists driver plugins from
+  # the lib dir of the shim it loaded, and the bin wrappers' setup.sh pins
+  # XILINX_XRT to `readlink -f` of ITS OWN file, so a symlink-farm overlay
+  # (buildEnv) resolves back to the plugin-less XRT and finds nothing. This
+  # tree has real directories and a real setup.sh, so it is the root XRT uses.
+  xrt-amdxdna = pkgs.runCommand "xrt-amdxdna-${xrt-fixed.version}"
+    {
+      passthru = {
+        inherit xrt-fixed xrt-plugin-amdxdna;
+      };
+    }
+    ''
+      cp -rs ${xrt-fixed}/. $out/
+      chmod -R u+w $out
+      cp -L --remove-destination ${xrt-fixed}/setup.sh $out/setup.sh
+      for lib in ${xrt-plugin-amdxdna}/opt/xilinx/xrt/lib/libxrt_driver_xdna.so*; do
+        ln -s "$lib" $out/opt/xilinx/xrt/lib/
+      done
+      test -e $out/opt/xilinx/xrt/lib/libxrt_driver_xdna.so.2
+      test -e $out/opt/xilinx/xrt/lib/libxrt_coreutil.so.2
+    '';
 in
 {
   # AMD NPU (XDNA) Support for Ryzen AI Max+ 395 (Strix Halo)
