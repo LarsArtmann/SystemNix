@@ -30,6 +30,13 @@ let
       xrt = xrt-fixed;
     }).overrideAttrs
       (old: {
+        # amd/xdna-driver publishes a single tag, 2.21.75; the recipe's `rev =
+        # version` (202610.2.21.21) is an XRT tag that was never tagged in the
+        # driver repo, so the fetch dies "couldn't find remote ref".
+        src = old.src.override {
+          rev = "2.21.75";
+          hash = "sha256-bBiI42bwap6O59MQdIylX7uz+fLUF75RTyNWTJfAFds=";
+        };
         cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DCMAKE_CXX_STANDARD=20" ];
       });
 
