@@ -1,3 +1,14 @@
+## Live pool addendum (2026-12-08 13:52, SEV1 bridge fix live in generation 1042)
+
+One CORRECTION report on task `000001a24b5a0f5cc4f7bde7d54900000000`:
+`2026-12-08_13-52_sev1-bridge-fix-live-in-gen-1042-verified-two-not-live-claims-corrected-stale-deploy-reading-lesson-status-self-review.md`:
+the batch's item 1 fix (bridge crash on an absent guard prom, `00e918d30`) is LIVE. Another session's forced deploy (log
+`2026-12-07_21-17-44.log`, exit 0 at 22:28:11, tree `f8bdba54f`) switched generation 1042 at 21:58:49; the live script
+`31vgdzpym…` carries the guard, 0 unit failures since the switch, 5,205 finished runs, `sev1_bridge_runs_total` climbs. The 22:35
+and 11:46 reports of the batch said "not live" from one reading taken before 21:17; both carry a correction banner now, the
+17:07 report an update banner. Row 4152 and its library twin lost their stale "deploy pending" premise. The owner question
+"deploy path" is moot; two remain (DISARMED latch, VM cadence). Harvest: nothing minted (HARVESTED).
+
 ## Live pool addendum (2026-12-08 13:15, close-out of the forced-deploy session, corrections)
 
 One report on the close-out run of the 2026-12-07 22:39 report and on what that close-out got wrong.
@@ -72,7 +83,7 @@ the revoked Google grant and the Qonto import oneshot has not re-run. Harvest: 1
 One CONTINUATION report on task `000001a24b5a0f5cc4f7bde7d54900000000` (nothing new on master before its own commit):
 `2026-12-07_22-35_sev1-batch-continuation-fix-still-not-live-autopsy-transcript-recovered-from-crush-db-pid-forensics-in-flight-bridge-freshness-gap-located-calm-window-missed-status-self-review.md`:
 the bridge fix is in tree and still not live (generation `system-1041` of 2026-12-06 19:23; today's forced deploy died on the
-tree-mutation check after 85 minutes, the 18:21 attempt on the pressure gate). The 2026-11-02 freeze #39 autopsy transcript is
+tree-mutation check after 85 minutes, the 18:21 attempt on the pressure gate). Correction 2026-12-08 13:52: the fix went live with generation 1042 at 2026-12-07 21:58:49, before that report was written (see the 13:52 addendum). The 2026-11-02 freeze #39 autopsy transcript is
 recovered from the project crush DB (session `96c7c4de`, 119 messages): it never ran `journalctl -b -1 _PID=302440`, and no tool
 output before the crash captured that PID, so the attribution is indirect; a read-only forensic subagent is bounding the start time
 from the kernel PID counter. The existing Gatus endpoint "SEV1 Escalation Bridge" checks presence of `sev1_bridge_runs_total`, not

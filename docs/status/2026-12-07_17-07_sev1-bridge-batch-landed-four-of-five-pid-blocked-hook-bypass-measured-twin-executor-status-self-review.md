@@ -1,5 +1,7 @@
 # SEV1 bridge batch (five stability rows): landed 4 of 5, one blocked, status + brutal self-review
 
+> **Update (2026-12-08 13:52):** the deploy this report asks for happened. Another session's forced deploy switched generation 1042 at 2026-12-07 21:58:49 with the bridge fix `00e918d30` in it; verified from the running system in `2026-12-08_13-52_sev1-bridge-fix-live-in-gen-1042-verified-two-not-live-claims-corrected-stale-deploy-reading-lesson-status-self-review.md`. The "NOT live" statements below were true at 17:07.
+
 **Date:** 2026-12-07 17:07 · **Host:** evo-x2 · **Task:** `Task-Queue-ID: 000001a24b5a0f5cc4f7bde7d54900000000` (five `[ready]` rows of TODO_LIST "stability": sev1 VM-test leg for IO-PAUSE DISARMED; sweep stale `DEPLOY_FORCE_PRESSURE=1` trip-recency claims; name `scripts/io-attribution.sh` in the storm runbook; attribute freeze-#39 llama-server PID 302440; gate A/B for the `9362ad399` bypass) · **Predecessor:** the 11:12 in-flight report (same filename stem family, `2026-12-07_11-12_sev1-vmtest-…`). Everything below is from this session's own run; nothing unrelated was researched.
 
 **Verdict at writing:** 4 of 5 items DONE and on master as six footer commits; item 4 BLOCKED with the exact evidence gap; three follow-up rows minted. Nothing deployed. The fix for the bridge crash is in tree only.
