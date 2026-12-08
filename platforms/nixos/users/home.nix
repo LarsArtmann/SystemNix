@@ -278,6 +278,12 @@ in
   # ~/.config/crush dotfiles repo — it collides with this HM symlink.
   programs.crush-config = {
     enable = true;
+    # Session reminders OFF (owner decision 2026-12-08): the PreToolUse
+    # context lands in a tool RESULT, so it is re-sent in every later request
+    # of the session until compaction (~40-60 tokens per turn) for a notice
+    # read once — and the hook still forks once per tool call to discover it
+    # has nothing to say. Removed, not shortened.
+    sessionReminders = false;
     # secretsDir defaults to "/run/secrets" (the sops-nix render dir).
     golangciLintLspCommand = "$HOME/.local/bin/golangci-lint-lsp-wrapper";
     # ai-meter metering proxy (services.ai-meter on evo-x2): re-point the
