@@ -325,6 +325,8 @@ Tier 1 is one chain. T05 (the LNA fix) can run in parallel with T03 once T02 has
 | O5 | macOS passkey parity? | undecided | T19 |
 | O6 | The ceremony itself (T04.1 to T04.4) | owner hands | T04 |
 
+**Answers recorded 2026-12-08 (owner, through the session's question form):** O1 = **(a)** autostart at login, no idle lock (T09 and T10; the MacBook keeps KeePassXC's 15-minute idle lock because it gets no autostart). O2 = **yes** (T11 registers only the policy file KeePassXC already ships; the application stays home-manager's). O3 = **open**: the owner asked to see the comment first; the draft from section 13 was shown in the session and the decision is pending (T13.4). O4 = **open**, owner hands (T14). O5 = **yes** (T19 stages the policy as a managed-preference plist; its effect can only be proven on the Mac). O6 = **not tried yet** (T04 stays open).
+
 ## 9. Guardrails
 
 1. **Fix and assertion land in one batch.** An assertion without the fixed shape fails every evo-x2 eval in the shared tree (fleet-wide, every session). Same for the LNA assertion.
