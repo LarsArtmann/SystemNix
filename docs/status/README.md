@@ -1,3 +1,44 @@
+## Live pool addendum (2026-12-08 11:16, pim-sync fix live in gen 1042)
+
+One report closes the "fix it all" arc on the empty `pimsync.home.lan` dashboard for this session:
+`2026-12-08_11-16_pim-sync-fix-live-in-gen-1042-dashboard-shows-legs-launcher-hardening-ported-upstream-last-error-feature-half-built-subagents-died-at-usage-limit-status-self-review.md`.
+The host fix (DAV host pinned to `mail.artmann.tech`, metrics file set, publisher as `ExecStopPost`) went live
+with generation 1042 (switched 2026-12-07 21:58:49 by another session's unforced deploy): the live unit carries
+both settings, the snapshot and the 0644 `pim-sync.prom` exist, the dashboard shows four leg rows. Both
+`contacts-out` legs run green; both `contacts-in` legs fail every five minutes on `invalid_grant` (OAuth app in
+Testing status: owner publishes and re-consents). Also in the report: the launcher hardening ported
+(`verify_grant`, `7aadd0030`), the People 400 bisect script prepared (scratch), the CHANGELOG and AGENTS.md
+entries, and the upstream last-error feature half built in a detached worktree (metrics and producers green, UI
+open) after three Z.ai subagents died at the pool's five-hour usage limit at 20:45. Owner gates open: publish the
+OAuth app, four consents, later GO for `live = true`.
+
+## Live pool addendum (2026-12-08 11:16, Helium passkeys plan: agent work complete, live in gen 1042)
+
+Two reports of the manager session that executed the Helium passkeys plan
+`docs/planning/2026-12-06_20-22_SUPERB-helium-passkeys-policy-fix-vault-reachability-and-regression-pins.md`:
+`2026-12-07_23-10_helium-passkeys-second-wave-ported-live-gen-1042-chrome-policy-ok-rows-docs-flipped-owner-gates-open-status-self-review.md`
+(the port and the live proof) and
+`2026-12-08_11-16_helium-passkeys-plan-agent-work-complete-live-gen-1042-rows-docs-flipped-three-lints-read-owner-gates-open-status-self-review.md`
+(the close-out read). The KeePassXC-Browser passkey policy renders without the `policy` wrapper and reads OK on
+`chrome://policy` (throwaway profile) since generation 1042; the Local Network Access override reads OK; three dead
+artifacts are gone; rows and docs state the live state. Owner gates open: the first Pocket ID login through the
+KeePassXC dialog in the main profile, vault posture (O1), Quick Unlock polkit (O2), upstream comment (O3), second
+authenticator (O4), macOS parity (O5). The plan marker stays EXECUTING until they are answered.
+
+## Live pool addendum (2026-12-07 22:39, forced deploy, generation 1042)
+
+One report on the owner's blocked `DEPLOY_FORCE_PRESSURE=2` deploy and the forced deploy that landed it as generation 1042.
+`2026-12-07_22-39_deploy-unblocked-gen-1042-landed-exit-4-three-failed-units-12-smoke-fail-services-down-io-storm-status-self-review.md`:
+the 16:06 battery (85 min) failed only on the §11 tree-mutation check (four eval-relevant commits from parallel sessions landed
+while it ran); after an evening of guard trips that never opened the 60-minute window, a `=2` deploy fired at 21:17:38 on
+`88d8c63e3`, battery green, build 13 min, activation exit 4 after 8 min 20 s (`bank-sync-qonto-import`, `bank-sync` and
+`pim-sync` failed; profile anchor and boot entry repaired by deploy.sh), post-deploy check 135 PASS / 12 FAIL / 5 WARN under
+io PSI some avg10 up to 96.63 %. Close-out 2026-12-08 from 11:16: profile equals the running system, boot mirror diff empty,
+`system_helium_passkey_policy_ok` present, `monitor365-server-watchdog.timer` active; `llama-chat`, `bank-sync`,
+`monitor365-server` and `inboxclean-web` came back between 22:46 and 04:30 without a manual start; `pim-sync` still fails on
+the revoked Google grant and the Qonto import oneshot has not re-run. Harvest: 13 library rows minted (10 pipeline, 1 stability,
+2 services; no queue row, ratchet cap); the other 21 items are closed in the report or point at existing rows (its harvest log).
+
 ## Live pool addendum (2026-12-07 22:35, SEV1 bridge batch continuation)
 
 One CONTINUATION report on task `000001a24b5a0f5cc4f7bde7d54900000000` (nothing new on master before its own commit):
