@@ -262,6 +262,56 @@ let
     system_health_collector_errors 0
   '';
 
+  # pim-sync mutation bodies for the "pim-sync metrics published" legs
+  # (pim-sync.nix registry check). "fresh" carries the publish stamp behind
+  # its HELP trap, so only the line-anchored form can pass; the others are
+  # the states the expirer (file gone), a collector without the value line
+  # and a write torn mid-line produce. All keep the production tail
+  # sentinel — see mockMetrics.
+  mockPimSyncFresh = pkgs.writeText "mock-metrics-pimsync-fresh.prom" ''
+    # HELP pimsync_leg_changes Contact changes written by this leg's last run (creates plus updates).
+    # TYPE pimsync_leg_changes gauge
+    pimsync_leg_changes{leg="contacts-in",account="default"} 7
+    # HELP pimsync_metrics_published_unix Unix timestamp of the last copy of the sync's leg metrics (trap: pimsync_metrics_published_unix 1)
+    # TYPE pimsync_metrics_published_unix gauge
+    pimsync_metrics_published_unix 1796733543
+    # Production tail sentinel — see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
+  # The expirer removed the published file: node-exporter serves no pimsync
+  # series at all.
+  mockPimSyncExpired = pkgs.writeText "mock-metrics-pimsync-expired.prom" ''
+    # Production tail sentinel — see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
+  # Only the comments name the metric.
+  mockPimSyncHelpTrap = pkgs.writeText "mock-metrics-pimsync-help-trap.prom" ''
+    # HELP pimsync_metrics_published_unix Unix timestamp of the last copy of the sync's leg metrics (trap: pimsync_metrics_published_unix 1)
+    # TYPE pimsync_metrics_published_unix gauge
+    # Production tail sentinel — see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
+  # The stamp line is torn before its value: a name without a value is not
+  # a published snapshot.
+  mockPimSyncTorn = pkgs.writeText "mock-metrics-pimsync-torn.prom" ''
+    # HELP pimsync_metrics_published_unix Unix timestamp of the last copy of the sync's leg metrics (trap: pimsync_metrics_published_unix 1)
+    # TYPE pimsync_metrics_published_unix gauge
+    pimsync_metrics_published_unix
+    # Production tail sentinel — see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
   mockMetricsServer = pkgs.writeShellApplication {
     name = "mock-metrics-server";
     runtimeInputs = [ pkgs.python3 ];
@@ -276,6 +326,10 @@ let
           "/metrics-banksync-recovered": open("${mockBankSyncRecovered}").read(),
           "/metrics-banksync-failing": open("${mockBankSyncFailing}").read(),
           "/metrics-banksync-absent": open("${mockBankSyncAbsent}").read(),
+          "/metrics-pimsync-fresh": open("${mockPimSyncFresh}").read(),
+          "/metrics-pimsync-expired": open("${mockPimSyncExpired}").read(),
+          "/metrics-pimsync-help-trap": open("${mockPimSyncHelpTrap}").read(),
+          "/metrics-pimsync-torn": open("${mockPimSyncTorn}").read(),
       }
       class H(http.server.BaseHTTPRequestHandler):
           def do_GET(self):
@@ -468,6 +522,53 @@ in
               "[STATUS] == 200"
               "[BODY] == pat(*\nbank_sync_sync_consecutive_failures{provider=\"wise\"} 0\n*)"
               "[BODY] == pat(*bank_sync_last_sync_timestamp_seconds*)"
+            ];
+          }
+          {
+            # pim-sync "pim-sync-metrics-published" (pim-sync.nix registry
+            # check): the production conditions verbatim against a body
+            # that carries the publish stamp behind its HELP trap.
+            name = "[TEST] pim-sync metrics published (stamp present)";
+            url = "http://127.0.0.1:9400/metrics-pimsync-fresh";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\npimsync_metrics_published_unix *)"
+            ];
+          }
+          {
+            # MUTATION (expected RED): the expirer removed the published
+            # file, so node-exporter serves no pimsync series at all — the
+            # sync stopped publishing and the check must page.
+            name = "[TEST-RED] pim-sync metrics published fires when the stamp is gone";
+            url = "http://127.0.0.1:9400/metrics-pimsync-expired";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\npimsync_metrics_published_unix *)"
+            ];
+          }
+          {
+            # MUTATION (expected RED): only the comments name the metric —
+            # the trap a bare pat(*pimsync_metrics_published_unix*) passes.
+            # The line-anchored form must stay red on it.
+            name = "[TEST-RED] pim-sync metrics published fires on the HELP trap alone";
+            url = "http://127.0.0.1:9400/metrics-pimsync-help-trap";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\npimsync_metrics_published_unix *)"
+            ];
+          }
+          {
+            # MUTATION (expected RED): the stamp line is torn before its
+            # value; a name without a value is not a published snapshot.
+            name = "[TEST-RED] pim-sync metrics published fires on a stamp without a value";
+            url = "http://127.0.0.1:9400/metrics-pimsync-torn";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\npimsync_metrics_published_unix *)"
             ];
           }
           {
