@@ -208,7 +208,7 @@ _: {
         + " --port ${toString cfg.backendPort}"
         + " --threads ${toString cfg.threads}"
         + lib.optionalString onIgpu " --gpu-layers ${cfg.gpuLayers} --load-mode none --parallel 1"
-        + lib.optionalString (cfg.kvCacheType != "f16") (
+        + lib.optionalString (!cfg.router.enable && cfg.kvCacheType != "f16") (
           " --cache-type-k ${cfg.kvCacheType} --cache-type-v ${cfg.kvCacheType}"
         )
         + lib.optionalString (cfg.extraArgs != [ ]) (
@@ -275,22 +275,25 @@ _: {
       // extraPresets;
       modelsIni = pkgs.writeText "llama-chat-models.ini" (
         "version = 1\n\n"
-        + iniSection "*" {
-          # A private (empty) LLAMA_CACHE keeps the HF download cache out of
-          # the listing: with the default cache the router published 9
-          # previously downloaded models, every one of them loadable by
-          # anything that can reach the socket. The router owns the preset,
-          # so presets stay the only catalogue.
-          dedup-cache-models = true;
-          load-on-startup = false;
-          jinja = true;
-        }
-        # Router keys ride on the ROUTER's command line and every preset
-        # inherits them, so the cache types need no per-model entry. Verified
-        # 2026-12-08 against llama.cpp 1.1.0: a "*" section key reaches the
-        # child's argv as its long flag (--cache-type-k q8_0).
-        + lib.optionalString (cfg.kvCacheType != "f16") (
-          "cache-type-k = ${cfg.kvCacheType}\ncache-type-v = ${cfg.kvCacheType}\n\n"
+        + iniSection "*" (
+          {
+            # A private (empty) LLAMA_CACHE keeps the HF download cache out of
+            # the listing: with the default cache the router published 9
+            # previously downloaded models, every one of them loadable by
+            # anything that can reach the socket. The router owns the preset,
+            # so presets stay the only catalogue.
+            dedup-cache-models = true;
+            load-on-startup = false;
+            jinja = true;
+          }
+          # Router keys ride on every preset, so the cache types need no
+          # per-model entry. Verified 2026-12-08 against llama.cpp 1.1.0: a "*"
+          # section key reaches the child's argv as its long flag
+          # (--cache-type-k q8_0).
+          // lib.optionalAttrs (cfg.kvCacheType != "f16") {
+            cache-type-k = cfg.kvCacheType;
+            cache-type-v = cfg.kvCacheType;
+          }
         )
         + lib.concatStrings (lib.mapAttrsToList iniSection modelPresets)
       );
@@ -543,7 +546,7 @@ _: {
             "q4_0"
           ];
           default = "f16";
-          description = '';
+          description = ''
             KV cache data type for K and V. f16 (default): no quantization.
             q8_0 halves the KV cache; only worth it at long context, where
             the KV read per token approaches the active-weight read.
@@ -553,7 +556,7 @@ _: {
         rocblasHipblaslt = lib.mkOption {
           type = lib.types.bool;
           default = false;
-          description = '';
+          description = ''
             accelerator = "igpu" only: export ROCBLAS_USE_HIPBLASLT=1 so
             rocBLAS routes GEMMs through hipBLASLt's gfx1151 kernels.
           '';
