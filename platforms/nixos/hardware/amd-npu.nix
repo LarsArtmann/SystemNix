@@ -17,6 +17,31 @@ let
         # build dies "'partial_ordering' has not been declared in 'std'".
         cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DCMAKE_CXX_STANDARD=20" ];
       });
+
+  # XRT enumerates the NPU only through this shim (libxrt_driver_xdna.so). The
+  # upstream module's `package` option is "the XRT package WITH AMDXDNA plugin"
+  # (default: xrt-amdxdna); 2026-10-03 to 2026-12-08 it was set to the bare XRT
+  # above, so `xrt-smi examine` reported "0 devices found" on a healthy
+  # /dev/accel/accel0. The plugin must be built against the same XRT and
+  # ABI (version 202610.2.21.21) and live in the same lib dir coreutil scans.
+  xrt-plugin-amdxdna =
+    (pkgs.callPackage (nix-amd-npu + "/pkgs/xrt-plugin-amdxdna") {
+      boost = pkgs.boost187;
+      xrt = xrt-fixed;
+    }).overrideAttrs
+      (old: {
+        cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DCMAKE_CXX_STANDARD=20" ];
+      });
+
+  # One tree: XRT + plugin under opt/xilinx/xrt. The bin wrappers resolve the
+  # loader relative to $0, so every file must be reachable from this one root.
+  xrt-amdxdna = pkgs.buildEnv {
+    name = "xrt-amdxdna-${xrt-fixed.version}";
+    paths = [
+      xrt-fixed
+      xrt-plugin-amdxdna
+    ];
+  };
 in
 {
   # AMD NPU (XDNA) Support for Ryzen AI Max+ 395 (Strix Halo)
@@ -30,6 +55,6 @@ in
     enable = true;
     enableDevTools = true;
     memlockLimit = "unlimited";
-    package = xrt-fixed;
+    package = xrt-amdxdna;
   };
 }
