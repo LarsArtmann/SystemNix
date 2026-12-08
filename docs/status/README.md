@@ -1,3 +1,17 @@
+## Live pool addendum (2026-12-08 13:15, close-out of the forced-deploy session, corrections)
+
+One report on the close-out run of the 2026-12-07 22:39 report and on what that close-out got wrong.
+`2026-12-08_13-15_closeout-run-status-owner-stopped-13-units-by-hand-at-2235-nine-still-off-outage-windows-my-claims-corrected-self-review.md`:
+verified (profile equals the running system, boot mirror diff empty, helium metric present), the 22:39 report annotated and harvested
+(13 library rows, no queue row, TODO gate clean). Corrected the same day: the "services down" of 22:43:47 was largely the owner's
+own doing. From `pts/62`, between 22:34:53 and 22:35:50 on 2026-12-07, someone at an interactive shell ran `systemctl stop` on 13 units
+(`llama-chat`, `llama-embeddings`, then `monitor365-server` with both watchdog timers, `inboxclean-web`, `crm-server`, `cvagent`,
+`tq-serve`, `tq-agent-pool`, `tq-bootstrap`, `mr-sync-dashboard`, `monitor365`); `monitor365-server` had already missed its start
+timeout three times after the activation. The 03:00 and 04:30 backup jobs restarted `monitor365-server`, its watchdog timer and
+`inboxclean-web`; at 13:31:03 nine units of that command were still `inactive (dead)`, among them `crm-server` (presumably why
+`crm-liveness` fails), `llama-embeddings` and the agent watchdog timer. Both close-out searches had started at 22:40, five minutes too
+late. Harvest: nothing minted by instruction (report-then-wait); three owner questions in section g.
+
 ## Live pool addendum (2026-12-08 11:46, SEV1 bridge batch continuation 2)
 
 One CONTINUATION report on task `000001a24b5a0f5cc4f7bde7d54900000000` (no row edited: owner said wait):
@@ -47,7 +61,9 @@ while it ran); after an evening of guard trips that never opened the 60-minute w
 `pim-sync` failed; profile anchor and boot entry repaired by deploy.sh), post-deploy check 135 PASS / 12 FAIL / 5 WARN under
 io PSI some avg10 up to 96.63 %. Close-out 2026-12-08 from 11:16: profile equals the running system, boot mirror diff empty,
 `system_helium_passkey_policy_ok` present, `monitor365-server-watchdog.timer` active; `llama-chat`, `bank-sync`,
-`monitor365-server` and `inboxclean-web` came back between 22:46 and 04:30 without a manual start; `pim-sync` still fails on
+`monitor365-server` and `inboxclean-web` were up again by 11:16 (corrected 2026-12-08 13:40: the owner had stopped
+`monitor365-server`, `inboxclean-web` and eleven more units by hand at 22:35:50; the 03:00 and 04:30 backups restarted those two,
+nine others are still off, see the 13-15 addendum); `pim-sync` still fails on
 the revoked Google grant and the Qonto import oneshot has not re-run. Harvest: 13 library rows minted (10 pipeline, 1 stability,
 2 services; no queue row, ratchet cap); the other 21 items are closed in the report or point at existing rows (its harvest log).
 
