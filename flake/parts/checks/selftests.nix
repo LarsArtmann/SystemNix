@@ -2512,6 +2512,28 @@
             gate = lib.head condWords;
             gateArgs = lib.tail condWords;
             publisher = lib.head (lib.splitString " " (lib.head (svc.ExecStopPost or [ ])));
+
+            # The config check takes its three paths as arguments (client
+            # JSON, DAV env file, token seed directory) since 2026-12-08, so
+            # the real store script runs against fixtures below.
+            checkWords = lib.splitString " " (lib.elemAt svc.ExecStartPre 1);
+            configCheck = lib.head checkWords;
+            checkArgs = lib.tail checkWords;
+            expectedCheckArgs = map toString [
+              host.sops.secrets.pim_sync_oauth_client_secret.path
+              host.sops.templates."pim-sync-dav-env".path
+              host.services.pim-sync.tokenSeedDir
+            ];
+
+            # The expirer (2026-12-08) and the Gatus presence check that
+            # reads what it leaves behind.
+            expireSvc = host.systemd.services.pim-sync-metrics-expire.serviceConfig;
+            expireWords = lib.splitString " " expireSvc.ExecStart;
+            expirer = lib.head expireWords;
+            maxAge = toString host.services.pim-sync.metricsMaxAgeSeconds;
+            freshChecks = lib.filter (
+              e: e.name == "pim-sync-metrics-published"
+            ) host.services.gatus-config.extraEndpoints;
             expectedArgs = [
               host.sops.secrets.pim_sync_oauth_client_secret.path
               host.sops.templates."pim-sync-dav-env".path
@@ -2535,9 +2557,10 @@
                             (
                               lib.length svc.ExecStartPre == 2
                               && lib.hasSuffix "/bin/pim-sync-seed-tokens" (lib.elemAt svc.ExecStartPre 0)
-                              && lib.hasSuffix "/bin/pim-sync-config-check" (lib.elemAt svc.ExecStartPre 1)
+                              && lib.hasSuffix "/bin/pim-sync-config-check" configCheck
+                              && checkArgs == expectedCheckArgs
                             )
-                            "pim-sync-secret-gate-selftest: ExecStartPre must be upstream's seed script, then the config check"
+                            "pim-sync-secret-gate-selftest: ExecStartPre must be upstream's seed script, then the config check with its three paths (client JSON, DAV env file, token seed directory)"
                             (
                               lib.throwIfNot (svc.SuccessExitStatus == lib.optionals (!live) [ 3 ])
                                 "pim-sync-secret-gate-selftest: SuccessExitStatus must be [ 3 ] under dry-run and empty when live"
@@ -2582,7 +2605,26 @@
                             )
                         )
                     )
-                );
+                )
+              &&
+                lib.throwIfNot
+                  (
+                    lib.length expireWords == 3
+                    && lib.hasSuffix "/bin/pim-sync-metrics-expire" expirer
+                    && lib.elemAt expireWords 1 == "/var/lib/prometheus-node-exporter/textfile_collectors"
+                    && lib.elemAt expireWords 2 == maxAge
+                    && expireSvc.User == "pim-sync"
+                    && expireSvc.Type == "oneshot"
+                    && host.systemd.timers.pim-sync-metrics-expire.timerConfig.OnUnitActiveSec == "5m"
+                    && lib.length freshChecks == 1
+                    &&
+                      (lib.head freshChecks).conditions == [
+                        "[STATUS] == 200"
+                        "[BODY] == pat(*\npimsync_metrics_published_unix *)"
+                      ]
+                  )
+                  "pim-sync-secret-gate-selftest: the expirer must run as pim-sync against the collector dir with the configured max age on a 5-minute timer, and exactly one pim-sync-metrics-published Gatus check must carry the stamp presence condition"
+                  true;
           in
           builtins.deepSeq contractGuards (
             pkgs.runCommand "pim-sync-secret-gate-selftest" { nativeBuildInputs = [ pkgs.coreutils ]; } ''
@@ -2591,6 +2633,8 @@
               run() { local rc; "$gate" "$@" >"$fx/out" 2>&1 && rc=0 || rc=$?; echo "$rc"; }
               rc_of() { local rc; "$@" >"$fx/out" 2>&1 && rc=0 || rc=$?; echo "$rc"; }
               publisher=${publisher}
+              configCheck=${configCheck}
+              expirer=${expirer}
               fx=$(mktemp -d)
               for n in client dav tok1 tok2 tok3 tok4; do printf '{"ok":true}\n' > "$fx/$n"; done
               real=( "$fx/client" "$fx/dav" "$fx/tok1" "$fx/tok2" "$fx/tok3" "$fx/tok4" )
@@ -2640,7 +2684,55 @@
               grep -q ' 17$' "$pub/dst/pim-sync.prom" || fail "a newer snapshot must replace the older one"
               [ "$(ls -A "$pub/dst" | grep -c .)" -eq 1 ] || fail "a second run must leave exactly one file"
 
-              echo "pim-sync secret gate OK (0 run, 1 skip, 255 fail; six materials gated; exit-3 tolerance dry-run only; metrics publisher copies, stamps, publishes 0644)"
+              # Config check: the REAL store script against fixture files
+              # (client JSON, DAV env file, token seed directory). The
+              # fail-loud checklist path had never been RUN before 2026-12-08.
+              cfg="$fx/cfg"
+              mkdir -p "$cfg/seeds"
+              check() { rc_of "$configCheck" "$@"; }
+              [ "$(check "$cfg/absent-client" "$cfg/dav" "$cfg/seeds")" -eq 1 ] || fail "a missing client JSON must fail the config check (exit 1)"
+              grep -q "sops material MISSING: $cfg/absent-client" "$fx/out" || fail "the config check must name the missing file"
+              printf '{"installed":{"client_id":"abc"}}\n' > "$cfg/client"
+              [ "$(check "$cfg/client" "$cfg/absent-dav" "$cfg/seeds")" -eq 1 ] || fail "a missing DAV env file must fail the config check (exit 1)"
+              printf 'PIMSYNC_DAV_USER=PLACEHOLDER\n' > "$cfg/dav"
+              [ "$(check "$cfg/client" "$cfg/dav" "$cfg/seeds")" -eq 1 ] || fail "a placeholder DAV env must fail the config check (exit 1)"
+              grep -q "still PLACEHOLDER: $cfg/dav" "$fx/out" || fail "the config check must name the placeholder file"
+              grep -q "Go-live checklist" "$fx/out" || fail "a placeholder must print the go-live checklist"
+              printf 'PIMSYNC_DAV_USER=bot\n' > "$cfg/dav"
+              [ "$(check "$cfg/client" "$cfg/dav" "$cfg/seeds")" -eq 0 ] || fail "real-shaped material with no seeds must pass (exit 0)"
+              printf '{"nope":1}\n' > "$cfg/client"
+              [ "$(check "$cfg/client" "$cfg/dav" "$cfg/seeds")" -eq 1 ] || fail "a client JSON without .installed.client_id must fail (exit 1)"
+              grep -q "not a GCP Desktop OAuth client JSON" "$fx/out" || fail "the shape failure must name what is missing"
+              printf '{"installed":{"client_id":"abc"}}\n' > "$cfg/client"
+              printf '{"refresh_token":null}\n' > "$cfg/seeds/personal.json"
+              [ "$(check "$cfg/client" "$cfg/dav" "$cfg/seeds")" -eq 1 ] || fail "a token seed without .refresh_token must fail (exit 1)"
+              grep -q "is not a Google OAuth token JSON" "$fx/out" || fail "the token shape failure must name what is missing"
+              printf '{"refresh_token":"tok"}\n' > "$cfg/seeds/personal.json"
+              [ "$(check "$cfg/client" "$cfg/dav" "$cfg/seeds")" -eq 0 ] || fail "real-shaped material with a seed must pass (exit 0)"
+
+              # Metrics expirer: the REAL store script against a fixture
+              # collector dir (directory, then the max age in seconds).
+              exp="$fx/exp"
+              mkdir -p "$exp"
+              expire() { rc_of "$expirer" "$@"; }
+              [ "$(expire "$exp" 1800)" -eq 0 ] || fail "no published file must be a quiet no-op (exit 0)"
+              printf 'pimsync_metrics_published_unix %s\n' "$(date +%s)" > "$exp/pim-sync.prom"
+              [ "$(expire "$exp" 1800)" -eq 0 ] || fail "a fresh stamp must be kept (exit 0)"
+              [ -f "$exp/pim-sync.prom" ] || fail "a fresh stamp must keep the file"
+              printf 'pimsync_metrics_published_unix %s\n' "$(( $(date +%s) - 4000 ))" > "$exp/pim-sync.prom"
+              [ "$(expire "$exp" 1800)" -eq 0 ] || fail "an expired stamp must not fail the unit (exit 0)"
+              [ ! -e "$exp/pim-sync.prom" ] || fail "an expired stamp must remove the published file"
+              grep -q "published metrics expired (age .*s, max 1800s)" "$fx/out" || fail "the expiry must name the age and the max age"
+              printf 'pimsync_leg_changes{leg="contacts-in"} 1\n' > "$exp/pim-sync.prom"
+              [ "$(expire "$exp" 1800)" -eq 0 ] || fail "a file without a stamp must not fail the unit (exit 0)"
+              [ ! -e "$exp/pim-sync.prom" ] || fail "a file without a stamp must be removed"
+              printf 'other\n' > "$exp/other.prom"
+              printf 'pimsync_metrics_published_unix %s\n' "$(date +%s)" > "$exp/pim-sync.prom"
+              [ "$(expire "$exp" 1)" -eq 0 ] || fail "a stamp at most the max age old must be kept (exit 0)"
+              [ -f "$exp/pim-sync.prom" ] || fail "a stamp at most the max age old must keep the file"
+              [ -f "$exp/other.prom" ] || fail "the expirer must not touch other collector files"
+
+              echo "pim-sync secret gate OK (0 run, 1 skip, 255 fail; six materials gated; exit-3 tolerance dry-run only; metrics publisher copies, stamps, publishes 0644; config check fails loud on missing, placeholder and wrong-shaped material; expirer removes a stale or unstamped copy)"
               touch $out
             ''
           );
