@@ -8,6 +8,15 @@ routes). Two harness defects found and fixed (a build sandbox has no `/usr/bin/e
 last leg). Not in the shared tree, not deployed (generation 1043 still runs the gen-1042 bridge). Harvest: nothing
 minted; the queue row "llama-chat router mode starves its own socket" and two library rows carry an IN FLIGHT or
 UPDATE clause.
+## Live pool addendum (2026-12-08 23:47, SEV1 bridge batch: self-review and full status)
+
+One STATUS report with the self-review on task `000001a24b5a0f5cc4f7bde7d54900000000` (owner-requested, report-then-wait):
+`2026-12-08_23-47_sev1-batch-self-review-full-status-five-of-five-closed-alert-in-tree-fix-live-two-generations-three-calm-windows-missed-stale-claims-corrected-status.md`:
+what was forgotten (the running system was not re-read before two "not live" reports; three calm windows were used for anything but
+VM builds; a 44-minute hook run started without its prerequisites; two `cp` overwrites of tracked files), what could have been done
+better (a VM-build gate separate from the deploy gate, earlier dispatch, one pre-flight per hook run), and what is still open (one
+deploy, two `[decision]` rows, 39 VM tests without a recorded run, three worktrees of the task). Harvest: nothing minted
+(HARVESTED; two hook fixes recorded in the report by decision, row budget spent).
 
 ## Live pool addendum (2026-12-08 23:40, SEV1 bridge batch fully closed)
 
