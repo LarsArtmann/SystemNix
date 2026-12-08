@@ -175,10 +175,11 @@ pressure evicted experts.
     elsewhere (configuration.nix etc., leaving this module's default stale)
     is INVISIBLE to that derive — pass `MODEL=<gguf>` to the bench
     explicitly in that case.
-- Context and thinking (2026-11-28): `ctxSize` defaults to 65536. Qwen3.6-35B-A3B
-  is a hybrid linear-attention MoE (3 of 4 layers are linear), so only 10 of 40
-  layers keep a KV cache (~20 KiB/token): 64k costs ~1.3 GiB and the native max
-  is 262144 — the old 32k default was a leftover from the CPU era. Thinking is
+- Context and thinking (2026-11-28, context doubled 2026-12-08): `ctxSize`
+  defaults to 131072. Qwen3.6-35B-A3B is a hybrid linear-attention MoE (3 of 4
+  layers are linear), so only 10 of 40 layers keep a KV cache (~20 KiB/token):
+  128k costs ~2.6 GiB and the native max is 262144 — the old 32k default was a
+  leftover from the CPU era. Thinking is
   OFF server-side by default (`thinkingDefault = false`) because the InboxClean
   turn budget cannot absorb a 600-token think block; every consumer can override
   per request with `chat_template_kwargs: {"enable_thinking": true}` on
