@@ -144,6 +144,30 @@ The iGPU numbers do not depend on page-cache hits — the weights are
 resident in GTT — which is the point: the CPU posture collapsed whenever IO
 pressure evicted experts.
 
+## Tuning tried (2026-12-08, owner directive "TRY") — all UNMEASURED on this box
+
+The A/B that was meant to size these ran into an IO storm (io PSI some 60-75%,
+GPU 83-100% busy with live traffic): interleaved `llama-bench` pp512 arms
+swung 747 to 11,162 tok/s within each arm, which is contention, not signal.
+Size them from the passive probe after the deploy, against two baselines:
+decode 32-39 tok/s and prefill 588-738 tok/s under live load, or the calm-ish
+53-56 / 1,245 above.
+
+| Change | Where | Verified | Expected | Rollback |
+| ----- | ----- | -------- | -------- | -------- |
+| `ROCBLAS_USE_HIPBLASLT=1` | `services.llama-chat.rocblasHipblaslt` | the unit's rocblas 7.2.4 names the variable and dlopens `libhipblaslt.so.1` by rpath; hipblaslt 7.2.4 ships gfx1151 code objects; the "on" arm benchmarked without a rocBLAS error | community: the largest ROCm prefill gain (one source: 349 to 986 tok/s pp512 on a 7B) | delete the line |
+| q8_0 KV cache | `services.llama-chat.kvCacheType` | a `[*]` INI key reaches the child's argv as `--cache-type-k q8_0` (llama.cpp 1.1.0, scratch router) | no speed gain at the 4.9k-token real turn; the 128k KV window halves, 2.6 to 1.3 GiB of GTT | delete the line |
+| `iommu.pt=1` | `platforms/nixos/system/boot.nix` | nothing; boots at the next reboot only | community: +1-7% prefill, decode within noise; keeps `amd_iommu=on` and the full 128 GB | delete the line |
+
+Checked and NOT changed: `power_dpm_force_performance_level`. Under live
+load `auto` and `high` showed the same mclk (1000 MHz), socclk (1472 MHz) and
+fclk (2000 MHz); sclk sat within noise in both. The level only matters at
+idle, and `high` keeps the memory clock pinned for a box that is mostly busy.
+
+The stale `hipblaslt removed` comment in `platforms/nixos/hardware/amd-gpu.nix`
+predates this: the package builds now and reaches the unit through rocblas's
+own rpath, so that list was left alone.
+
 ## Consumers
 
 - **InboxClean** (`modules/nixos/services/inboxclean.nix`):
