@@ -1,3 +1,15 @@
+## Live pool addendum (2026-12-08 11:46, SEV1 bridge batch continuation 2)
+
+One CONTINUATION report on task `000001a24b5a0f5cc4f7bde7d54900000000` (no row edited: owner said wait):
+`2026-12-08_11-46_sev1-batch-continuation-2-pid-302440-class-attributed-by-elimination-ledger-corrected-vm-suite-9-of-48-built-subagents-lost-to-usage-limit-second-calm-window-missed-status-self-review.md`:
+the freeze #39 death-minute llama-server (PID 302440) is attributed to a CLASS by elimination from a reconstructed kernel PID
+counter (old tool outputs in the crush DB): at least 10 h old at the freeze, not the llama-chat service process (its 41.7 GiB
+victim had run since 2026-10-31 18:11:17, a ledger correction), not llama-embeddings; a complete `pgrep` census of 01:53:03 does
+not list it, so the named unit is not recoverable and the manual/unmanaged instance class remains. First measured VM-suite census
+at master: 48 VM tests, 9 with a valid output (guard and sev1 among them, guard proven by deriver identity), 39 without. Both
+research subagents died on the z.ai five-hour usage limit; the second calm window in two days was missed. Same three owner
+questions (deploy path, DISARMED latch, VM cadence).
+
 ## Live pool addendum (2026-12-08 11:16, pim-sync fix live in gen 1042)
 
 One report closes the "fix it all" arc on the empty `pimsync.home.lan` dashboard for this session:
