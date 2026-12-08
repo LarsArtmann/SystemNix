@@ -4,6 +4,7 @@
 > **Trigger:** the owner's pasted blocked `DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` (16:06 → 17:31, exit 1) with the instruction to make it work.
 > **State at 22:44:** ⚠ **OPEN.** The deploy landed (gen 1042 running, profile and boot entry repaired by deploy.sh) but the activation ended **exit 4**, the post-deploy check has **12 FAIL / 5 WARN against 135 PASS**, and at 22:43:47 `monitor365-server` (failed), `llama-chat` (inactive, :8851 not listening), `bank-sync` (:8097 not listening, looping on SQLITE_BUSY), `inboxclean-web` (inactive, :8099 not listening) and `pim-sync` (failed) were **down**. No WDT reset or reboot: boot id `9d597963` at 18:28 and at 22:39.
 > **Nothing in section (f) was executed.** The owner asked for this report and then a full stop.
+> **Close-out 2026-12-08, from 11:16 (owner: "finish this session"):** the services named above are up again without a manual start: `bank-sync` 22:55:18, `llama-chat` 22:46:36 (socket trigger), `monitor365-server` 03:00:25, `inboxclean-web` 04:30:00; `pim-sync` still fails on the revoked Google grant. Profile equals running system, boot mirror diff empty, helium metric present, watchdog timer active. (f) 1 to 3, 5, 6, 8, 19 and 28 are closed inline, the other items carry `HARVESTED` pointers, and the per-item ledger is the "Harvest log" at the end. The close-out ran no deploy, no restart and no change to tree code.
 
 ## Scope
 
@@ -113,52 +114,52 @@
 
 **P0, now, service health after gen 1042**
 
-1. Re-probe the five down units and read each one's journal before touching anything: `monitor365-server`, `llama-chat`, `inboxclean-web`, `bank-sync`, Health Hub.
-2. Bring back what is genuinely down; wait for io PSI avg10 under 10% before restarting anything.
-3. Break the bank-sync SQLITE_BUSY loop: start the import and the daemon sequentially, then decide the permanent fix (item 13).
-4. **Owner:** `pim-sync auth --account <stem>` (consent expired); until then expect exit-4 activations.
-5. Verify the profile anchor by hand: `readlink -f /nix/var/nix/profiles/system` equals `readlink -f /run/current-system`.
-6. `sudo systemctl restart boot-mirror-sync`, then `sudo diff -rq /boot/loader/entries /boot-mirror/loader/entries` (AGENTS.md rule after any gen install).
-7. `nix run .#pre-reboot-check` before any planned reboot: booted system is `vfysz5w17…`, running is `crpx57ryw…`.
-8. Watch the storm for 60 minutes; `scripts/crash-triage.sh --boots 6` if the boot id changes.
+1. ~~Re-probe the five down units and read each one's journal before touching anything: `monitor365-server`, `llama-chat`, `inboxclean-web`, `bank-sync`, Health Hub.~~ done — 2026-12-08 close-out from 11:16: every unit read through `busctl` and its journal since 21:50; readings in "Close-out" below.
+2. ~~Bring back what is genuinely down; wait for io PSI avg10 under 10% before restarting anything.~~ done — nothing needed a manual restart: `llama-chat` was socket-started at 22:46:36, `bank-sync` came up on its own restart at 22:55:18 (restart counter 26), `monitor365-server` at 03:00:25, `inboxclean-web` at 04:30:00, and the journal holds no `sudo systemctl` call after 22:40; the storm never calmed (io some avg10 67.77 % at 11:16, 75.42 % at 11:40).
+3. ~~Break the bank-sync SQLITE_BUSY loop: start the import and the daemon sequentially, then decide the permanent fix (item 13).~~ done — the loop ended by itself at 22:55:18 and syncs complete again (`sync completed successfully provider=wise` at 11:10:03 on 2026-12-08); the permanent fix is the row harvested under item 13.
+4. **Owner:** `pim-sync auth --account <stem>` (consent expired); until then expect exit-4 activations. HARVESTED (existing flow): the re-consent is the owner's `scripts/pim-sync-consent.sh` step (`docs/services/pim-sync.md`, flip ladder; the OAuth app has to leave Testing status first); still failing on 2026-12-08, the timer fired it at 10:43, 10:49, 10:55, 11:02, 11:09 and 11:14. The unit-design half is item 14.
+5. ~~Verify the profile anchor by hand: `readlink -f /nix/var/nix/profiles/system` equals `readlink -f /run/current-system`.~~ done — 11:16:07 on 2026-12-08: both resolve to `/nix/store/crpx57rywykchxld3fy2pkc4bhcs86lq-nixos-system-evo-x2-27.05.20261201.c555305`; the profile link is `system-1042-link`.
+6. ~~`sudo systemctl restart boot-mirror-sync`, then `sudo diff -rq /boot/loader/entries /boot-mirror/loader/entries` (AGENTS.md rule after any gen install).~~ done — 11:18 on 2026-12-08: the diff of both `loader/entries` trees printed nothing (rc 0) and `preferred` names the same entry (`nixos-afdff52bedabf…conf`) on `/boot` and on `/boot-mirror`, so no restart was needed.
+7. ~~`nix run .#pre-reboot-check` before any planned reboot: booted system is `vfysz5w17…`, running is `crpx57ryw…`.~~ **Won't implement — this is a standing rule (AGENTS.md orders `pre-reboot-check` before every planned reboot), not a work item; booted `vfysz5w17…` still differs from running `crpx57ryw…` at 11:16 on 2026-12-08.**
+8. ~~Watch the storm for 60 minutes; `scripts/crash-triage.sh --boots 6` if the boot id changes.~~ done — boot id `9d597963-cd19-4dba-af68-b2e1d2391879` unchanged at 11:16 on 2026-12-08 (17 hours after the switch, uptime 140.6 h): no WDT reset, no triage needed.
 
 **P1, today**
 
-9. Attribute `overview.service`'s 168–270 MB/s bursts; extend `ioPause.cgroupPatterns` or fix the writer.
-10. Map the `session-*` scopes in IO-TOP (15621, 15700, 15807, 15830, 16594, 16636, 17073) to their workloads and throttle or move them off `sdb`.
-11. Fix the stale-loan wording in `scripts/lib/metrics-gate.sh` with a fixture in `scripts/test-pre-deploy-metrics.sh`.
-12. `deploy-when-quiescent.sh`: time-bounded wait behind a live flock holder.
-13. `bank-sync-qonto-import.service`: off the switch transaction, or `After=bank-sync.service`.
-14. `pim-sync.service`: expired consent skips instead of failing the activation.
-15. Re-run `nix run .#post-deploy-check` in a calm window for a real baseline.
-16. Check `system_helium_passkey_policy_ok` is present and the `node_boot_time_seconds` loan is gone.
-17. Fix the race detector for drop-in-only template instances.
-18. Fix the withheld DISARM-LIST (redactor without a program).
-19. `monitor365-server-watchdog.timer NOT active` after the switch: check whether gen 1042 dropped or renamed it.
-20. `discordsync-api` :8085 was "not responding" in my battery but fine at 18:21: check it.
-21. Re-list the 11 pre-deploy failed units by `ExecMainStatus` (their flags were cleared at 21:38).
-22. `borgbackup-job-hetzner`: the activation removed the `borg_ssh_key` secret (another session's tree change) while the job was already failing; confirm that is intended.
-23. Triage `media-atlas` Pocket ID door FAIL and `pimsync.home.lan` 401 from the smoke test.
-24. `hermes` was restarted with one active-session line; confirm nothing was drained mid-flight.
-25. `nix-build-cleanup.service` in a quiet window (one sandbox from 03:19; refused twice by the admission gate).
-26. Home Trash holds 18G: `trash-empty` or wait for the 30-day prune.
-27. `check-contact-registry-drift.sh` is missing (WARN in every battery).
-28. Index this report in `docs/status/README.md`; harvest (f) into `TODO_LIST.md` and the domain libraries.
+9. Attribute `overview.service`'s 168–270 MB/s bursts; extend `ioPause.cgroupPatterns` or fix the writer. HARVESTED → new row `docs/todo/stability.md` "Attribute `overview.service`'s IO bursts and map the `session-N` scopes of the guard's IO-TOP lines" (premise re-checked 2026-12-08: trips #15045 and #15047 list the unit again at 57 and 202 MB/s, `[no pattern]`).
+10. Map the `session-*` scopes in IO-TOP (15621, 15700, 15807, 15830, 16594, 16636, 17073) to their workloads and throttle or move them off `sdb`. HARVESTED → merged into the same `docs/todo/stability.md` row as item 9.
+11. Fix the stale-loan wording in `scripts/lib/metrics-gate.sh` with a fixture in `scripts/test-pre-deploy-metrics.sh`. HARVESTED → new row `docs/todo/pipeline.md` "metrics-gate: an auto-derived loan that is already live must PASS, not WARN "retire the stale loan entry"" (not edited in the close-out: deploy-pipeline scripts were left untouched on the owner's stop order).
+12. `deploy-when-quiescent.sh`: time-bounded wait behind a live flock holder. HARVESTED → new row `docs/todo/pipeline.md` "deploy-when-quiescent: on rc=13 wait behind the live flock holder instead of spending the 3-attempt budget".
+13. `bank-sync-qonto-import.service`: off the switch transaction, or `After=bank-sync.service`. HARVESTED → new row `docs/todo/services.md` "bank-sync-qonto-import.service is in the switch start set next to bank-sync.service and has no retry timer" (premise re-checked 2026-12-08: still `inactive (dead)`, the 21:58:21 failure is its last run, and no timer in `timers.target.wants` re-runs it).
+14. `pim-sync.service`: expired consent skips instead of failing the activation. HARVESTED → new decision row `docs/todo/services.md` "pim-sync: a revoked Google grant fails the unit on every timer fire and on every activation that starts it" (premise re-checked 2026-12-08: timer failures at 10:43, 10:49, 10:55, 11:02, 11:09 and 11:14).
+15. Re-run `nix run .#post-deploy-check` in a calm window for a real baseline. HARVESTED (existing rows: `TODO_LIST.md` "Re-run scripts/post-deploy-check.sh when io-PSI is calm" and `docs/todo/pipeline.md` "One FULL post-deploy-check run as the new green baseline after the owed reboot"); not run in the close-out, io some avg10 stayed between 67 and 76 %.
+16. Check `system_helium_passkey_policy_ok` is present and the `node_boot_time_seconds` loan is gone. → 2026-12-08 11:18: `system_helium_passkey_policy_ok` is present in `system_health.prom` under `/var/lib/prometheus-node-exporter/textfile_collectors/`; the loan leg shows at the next battery and is covered by the item 11 row.
+17. Fix the race detector for drop-in-only template instances. HARVESTED → new row `docs/todo/pipeline.md` "deploy.sh race detector: a template instance that exists only as drop-ins is reported as a first activation".
+18. Fix the withheld DISARM-LIST (redactor without a program). HARVESTED → new row `docs/todo/pipeline.md` "deploy-when-quiescent: the stop-time DISARM-LIST prints "(listing withheld: the redactor has no program)" instead of the armed watchers".
+19. ~~`monitor365-server-watchdog.timer NOT active` after the switch: check whether gen 1042 dropped or renamed it.~~ done — 11:16 on 2026-12-08: the timer is `active (waiting)` and generation 1042 carries it; the smoke line was a reading inside the storm window.
+20. `discordsync-api` :8085 was "not responding" in my battery but fine at 18:21: check it. HARVESTED (existing rows: the DiscordSync thread-cap rows in `docs/todo/services.md`); `127.0.0.1:8085` listens at 11:33 on 2026-12-08.
+21. Re-list the 11 pre-deploy failed units by `ExecMainStatus` (their flags were cleared at 21:38). HARVESTED (existing row: `TODO_LIST.md` "health checker forgets every open failure on each deploy attempt: the failure ledger is cleared by the blanket `reset-failed`"); the failed set at 11:45 on 2026-12-08 is in "Close-out".
+22. `borgbackup-job-hetzner`: the activation removed the `borg_ssh_key` secret (another session's tree change) while the job was already failing; confirm that is intended. HARVESTED (existing row: `TODO_LIST.md` and `docs/todo/storage.md` "Offsite Borg: replace the unloadable borg_ssh_key secret"); the tree still declares the key (`modules/nixos/services/sops.nix`, `platforms/nixos/system/backup.nix`), so that row's ask is unchanged.
+23. Triage `media-atlas` Pocket ID door FAIL and `pimsync.home.lan` 401 from the smoke test. HARVESTED (existing: the media-atlas Pocket ID rows in `docs/todo/services.md`); the `pimsync.home.lan` 401 was not triaged (pim-sync is owner-gated, item 14).
+24. `hermes` was restarted with one active-session line; confirm nothing was drained mid-flight. Declined (no row): not re-checked; the PID 1 lines 21:50 to 22:01 show only the `hermes-github-verify` and `forgejo-hermes-token` provisioners restarting.
+25. `nix-build-cleanup.service` in a quiet window (one sandbox from 03:19; refused twice by the admission gate). Declined (no row): its `btrfs-gc-admission` exec-condition refuses it during storms and it retries on its own timer; it is in the failed set at 11:45.
+26. Home Trash holds 18G: `trash-empty` or wait for the 30-day prune. HARVESTED (existing: the `docs/todo/storage.md` trash rows; the weekly `trash-empty 30d` prune timer is live since 2026-11-07).
+27. `check-contact-registry-drift.sh` is missing (WARN in every battery). HARVESTED → new row `docs/todo/pipeline.md` "pre-deploy battery §21 never runs: `check-contact-registry-drift.sh` is looked up next to the battery script, and the app ships only `pre-deploy-check` and `lib/*.sh`" (premise corrected 2026-12-08: the script exists in `scripts/`; the store output `20ggjb8d…-pre-deploy-check` of the 21:17 battery does not carry it).
+28. ~~Index this report in `docs/status/README.md`; harvest (f) into `TODO_LIST.md` and the domain libraries.~~ done — 2026-12-08: indexed in `docs/status/README.md`; 13 library rows minted and no queue row (ratchet cap); the per-item ledger is the "Harvest log" below.
 
 **P2, this week**
 
-29. **Owner:** decide the split override token ((e) 1).
-30. Add a pressure re-check between build and activation ((e) 2).
-31. Daemon lock-awareness for eval-relevant commits, or a frozen tree for the battery ((e) 11).
-32. Move `buildcache-gc` out of deploy.sh's post-switch path.
-33. Measure where the 16:06 battery's 85 minutes went.
-34. Run `scripts/session-start-probe.sh` and read the TODO `NOW` block at the next session start.
+29. **Owner:** decide the split override token ((e) 1). HARVESTED → new decision row `docs/todo/pipeline.md` "Split the DEPLOY_FORCE_PRESSURE ladder: a token that passes the trip-recency gate but leaves the pressure gate armed".
+30. Add a pressure re-check between build and activation ((e) 2). HARVESTED → new row `docs/todo/pipeline.md` "deploy.sh: re-run the pressure gate after the build, right before the activation".
+31. Daemon lock-awareness for eval-relevant commits, or a frozen tree for the battery ((e) 11). HARVESTED → new decision row `docs/todo/pipeline.md` "Run the pre-deploy battery against a frozen tree so daemon commits cannot void §11"; the list-parity half (§11's stamp paths against `EVAL_RELEVANT_PATHS`) is the existing row `TODO_LIST.md` "Adopt scripts/lib/eval-relevant-paths.sh as §11's tree-stamp source in scripts/lib/vendor-freshness.sh".
+32. Move `buildcache-gc` out of deploy.sh's post-switch path. HARVESTED → new row `docs/todo/pipeline.md` "deploy.sh: the post-switch buildcache-gc step runs ungated on the storm device".
+33. Measure where the 16:06 battery's 85 minutes went. HARVESTED → new row `docs/todo/pipeline.md` "pre-deploy battery: log a duration per section so a long run can be attributed".
+34. ~~Run `scripts/session-start-probe.sh` and read the TODO `NOW` block at the next session start.~~ **Won't implement — a standing AGENTS.md session rule, not a work item.**
 
 ## g) Questions I can not figure out myself
 
-1. **Containment:** do you want me to bring `monitor365-server`, `llama-chat`, `inboxclean-web` and `bank-sync` back myself as soon as the IO storm allows, or do you look first? I can not tell which of these states you consider expected after this deploy; for example whether `llama-chat.service` inactive is a crash or a router design state.
-2. **pim-sync:** which account stem needs `pim-sync auth`, and should the unit stay enabled until you have re-authenticated, given it exit-4s every activation that starts it?
-3. **The override ladder:** in tonight's situation (trip-free window unreachable for four hours, tree validated), do you want an agent to keep waiting, or to use `=2`? And do you want the split token from (e) 1?
+1. **Containment:** do you want me to bring `monitor365-server`, `llama-chat`, `inboxclean-web` and `bank-sync` back myself as soon as the IO storm allows, or do you look first? I can not tell which of these states you consider expected after this deploy; for example whether `llama-chat.service` inactive is a crash or a router design state. → Overtaken 2026-12-08: all four came back without a manual start, and `llama-chat.service` inactive between requests is the socket-activated idle state (stopped 22:34:57 on idle, socket-started 22:46:36).
+2. **pim-sync:** which account stem needs `pim-sync auth`, and should the unit stay enabled until you have re-authenticated, given it exit-4s every activation that starts it? → The re-consent is `scripts/pim-sync-consent.sh`, after the OAuth app leaves Testing status (`docs/services/pim-sync.md`, flip ladder); the stay-enabled question is the decision row of item 14.
+3. **The override ladder:** in tonight's situation (trip-free window unreachable for four hours, tree validated), do you want an agent to keep waiting, or to use `=2`? And do you want the split token from (e) 1? → Decision row of item 29.
 
 ## Self-review (this session only)
 
@@ -182,3 +183,70 @@
 - Sibling watcher log: `~/.cache/helium-passkeys/logs/deploy-fire3-helper.log`
 - Smoke-test section extract: `~/.cache/deploy-2026-12-07/smoke-section.txt`
 - Earlier attempts: `/var/log/systemnix-deploys/2026-12-07_{16-06-27,18-19-27,18-21-31,18-22-10,18-28-44,18-36-30,18-42-28}.log`
+
+## Close-out (2026-12-08, from 11:16)
+
+Readings taken on 2026-12-08 between 11:16 and 11:45, each from one command, none repeated:
+
+| Check | Reading | Source of the reading |
+| --- | --- | --- |
+| Boot | Boot id `9d597963-cd19-4dba-af68-b2e1d2391879` unchanged, uptime 140.6 h | `/proc/sys/kernel/random/boot_id`, 11:16:07 |
+| Profile anchor | Profile and `/run/current-system` both `crpx57rywykchxld3fy2pkc4bhcs86lq-nixos-system-evo-x2-27.05.20261201.c555305`, newest link `system-1042-link` | `readlink -f`, 11:16:07 |
+| Boot mirror | `diff -rq` of the two `loader/entries` trees empty (rc 0); `preferred` names `nixos-afdff52bedabf…conf` on `/boot` and on `/boot-mirror` | `sudo -n diff -rq`, `sudo -n grep`, 11:18 |
+| Helium metric | `system_helium_passkey_policy_ok` present in `system_health.prom` | `sudo -n grep -l`, 11:18 |
+| `monitor365-server` | `active (running)`; `Started` 03:00:25; `/health` answers 200 | `busctl`, journal |
+| `bank-sync` | `active (running)` since 22:55:18 (restart counter 26); `sync completed successfully provider=wise` at 11:10:03 | `busctl`, journal |
+| `bank-sync-qonto-import` | `inactive (dead)`; its last run is the 21:58:21 SQLITE_BUSY failure; no timer in `timers.target.wants` re-runs it | `busctl`, journal, `ls /etc/systemd/system/timers.target.wants` |
+| `llama-chat` | `active (running)` since 11:10:37; `GET /health` on `127.0.0.1:8851` answers 200; idle-stopped 22:34:57 and socket-started 22:46:36 in between | `busctl`, journal, raw HTTP probe |
+| `inboxclean-web` | `active (running)`; `Started` 04:30:00; `/health` answers 200 | `busctl`, journal |
+| `pim-sync` | `failed`; the timer failed it at 10:43, 10:49, 10:55, 11:02, 11:09 and 11:14 with `invalid_grant` | `busctl`, journal |
+| Listeners | `:3001`, `:8085`, `:8097`, `:8099` and `:8851` listening | `ss -ltnH`, 11:33 |
+| `monitor365-server-watchdog.timer` | `active (waiting)` | `busctl`, 11:16 |
+| Failed units | `borgbackup-job-hetzner`, `crm-liveness`, `inboxclean-sync`, `nix-build-cleanup`, `nix-optimise`, `paperless-exporter`, `pim-sync`, `service-health-check` (8) | `busctl` `ListUnitsFiltered as 1 failed`, 11:45 |
+| Deploys since | None: the newest deploy log is `2026-12-07_21-17-44.log`, HEAD is `1e744481b`, and the sudo journal from 22:40 to 11:18 holds 203 commands, none of them `systemctl` | `/var/log/systemnix-deploys`, `journalctl _COMM=sudo` |
+| Pressure | io some avg10 67.77 % at 11:16 and 75.42 % at 11:40 (avg60 86.43 %); guard trips #15044 to #15047 every 2 to 3 minutes, `overview.service` `[no pattern]` again | `/proc/pressure/io`, guard journal |
+
+Not done, and why:
+
+- `nix run .#post-deploy-check`: io PSI some avg10 never went under 10 % in the close-out window.
+- A re-run of `bank-sync-qonto-import.service`: the same storm, and `bank-sync.service` holds the database.
+- A reboot, so `pre-reboot-check` was not needed; booted `vfysz5w17…` still differs from running `crpx57ryw…`.
+- No deploy, no service restart, no change to tree code.
+
+Unresolved: the 22:43:47 reading of `ss` showed no listener on `:8851`. `llama-chat.socket` logged no lifecycle change between 21:50 and 22:50 and the 22:46:34 start is a socket trigger, so that reading is neither explained nor reproduced.
+
+Scratch: `cg-io.sh` and `io-toppers.sh`, the two broken samplers of self-review item 10, are in the trash; the rest of `~/.cache/deploy-2026-12-07/` stays until the owner has read this report.
+
+## Harvest log (2026-12-08)
+
+Queue: no new `TODO_LIST.md` row (3585 open rows at `1e744481b`, ratchet cap). Libraries: 13 new rows, one line each, tagged and sourced to this report. Gate before the edits: `OK: TODO queue/library structure clean`, 143 unharvested §f reports.
+
+| §f | Disposition | Destination / reason |
+| --- | --- | --- |
+| 1, 2, 3, 5, 6, 8, 19 | done (verified) | closed inline; readings in "Close-out" |
+| 4 | existing row (owner flow) | `scripts/pim-sync-consent.sh`, `docs/services/pim-sync.md` flip ladder; premise re-checked 2026-12-08 |
+| 7, 34 | declined | standing AGENTS.md rules, not work items |
+| 9, 10 | new row (merged) | `docs/todo/stability.md`, "Attribute `overview.service`'s IO bursts and map the `session-N` scopes of the guard's IO-TOP lines"; premise re-checked 2026-12-08 |
+| 11 | new row | `docs/todo/pipeline.md`, "metrics-gate: an auto-derived loan that is already live must PASS, not WARN "retire the stale loan entry"" |
+| 12 | new row | `docs/todo/pipeline.md`, "deploy-when-quiescent: on rc=13 wait behind the live flock holder instead of spending the 3-attempt budget" |
+| 13 | new row | `docs/todo/services.md`, "bank-sync-qonto-import.service is in the switch start set next to bank-sync.service and has no retry timer"; premise re-checked 2026-12-08 |
+| 14 | new row (decision) | `docs/todo/services.md`, "pim-sync: a revoked Google grant fails the unit on every timer fire and on every activation that starts it"; premise re-checked 2026-12-08 |
+| 15 | existing row | `TODO_LIST.md` "Re-run scripts/post-deploy-check.sh when io-PSI is calm"; `docs/todo/pipeline.md` "One FULL post-deploy-check run as the new green baseline after the owed reboot" |
+| 16 | done in part | metric present at 11:18; the loan leg waits for the next battery (row of item 11) |
+| 17 | new row | `docs/todo/pipeline.md`, "deploy.sh race detector: a template instance that exists only as drop-ins is reported as a first activation" |
+| 18 | new row | `docs/todo/pipeline.md`, "deploy-when-quiescent: the stop-time DISARM-LIST prints "(listing withheld: the redactor has no program)" instead of the armed watchers" |
+| 20 | existing row | DiscordSync thread-cap rows, `docs/todo/services.md`; `:8085` listens at 11:33 |
+| 21 | existing row | `TODO_LIST.md` "health checker forgets every open failure on each deploy attempt: the failure ledger is cleared by the blanket `reset-failed`" |
+| 22 | existing row | `TODO_LIST.md` and `docs/todo/storage.md` "Offsite Borg: replace the unloadable borg_ssh_key secret"; the key is still declared in tree |
+| 23 | existing row | media-atlas Pocket ID rows, `docs/todo/services.md`; the `pimsync.home.lan` 401 was not triaged |
+| 24, 25 | declined | one-shot confirmations that produced no finding; no row |
+| 26 | existing row | `docs/todo/storage.md` trash rows; the `trash-empty 30d` timer is live |
+| 27 | new row (premise corrected) | `docs/todo/pipeline.md`, "pre-deploy battery §21 never runs: `check-contact-registry-drift.sh` is looked up next to the battery script, and the app ships only `pre-deploy-check` and `lib/*.sh`"; the script exists, the store output does not carry it |
+| 28 | done | indexed in `docs/status/README.md` and harvested |
+| 29 | new row (decision) | `docs/todo/pipeline.md`, "Split the DEPLOY_FORCE_PRESSURE ladder: a token that passes the trip-recency gate but leaves the pressure gate armed" |
+| 30 | new row | `docs/todo/pipeline.md`, "deploy.sh: re-run the pressure gate after the build, right before the activation" |
+| 31 | new row (decision) and existing row | `docs/todo/pipeline.md`, "Run the pre-deploy battery against a frozen tree so daemon commits cannot void §11"; list parity: `TODO_LIST.md` "Adopt scripts/lib/eval-relevant-paths.sh as §11's tree-stamp source in scripts/lib/vendor-freshness.sh" |
+| 32 | new row | `docs/todo/pipeline.md`, "deploy.sh: the post-switch buildcache-gc step runs ungated on the storm device" |
+| 33 | new row | `docs/todo/pipeline.md`, "pre-deploy battery: log a duration per section so a long run can be attributed" |
+
+Not run: the `docs-gates` pre-flight over the new rows and its full battery (io some avg60 86 % at 11:40, and no gate of this repo wires them).
