@@ -54,7 +54,7 @@ c = 32768
 model = /data/models/llm/Ternary-Bonsai-2.5-27B-GGUF/Ternary-Bonsai-2.5-27B-Q2_0.gguf
 
 [qwen3.6-35b-a3b-aggressive]
-c = 65536
+c = 131072
 model = /data/ai/models/jan/llamacpp/models/qwen3.6-35b-a3b-aggressive/model.gguf
 INI
 
