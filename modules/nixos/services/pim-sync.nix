@@ -53,7 +53,13 @@
       ...
     }:
     let
-      inherit (import ../../../lib/default.nix lib) ioTier onFailure ports;
+      inherit (import ../../../lib/default.nix lib)
+        harden
+        ioTier
+        onFailure
+        ports
+        serviceOneshotDefaults
+        ;
       cfg = config.services.pim-sync;
       metricsCollectorDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
 
@@ -62,7 +68,11 @@
       # this reason) and sanity-check the pasted shapes — otherwise the
       # oneshot buries the cause in OAuth/API errors every 5 min
       # (audible-sync config-check pattern). Runs after the upstream seed
-      # script (module-system list concatenation).
+      # script (module-system list concatenation). Its three paths are
+      # arguments (client JSON, DAV env file, token seed directory), so the
+      # built script runs against fixture files in
+      # checks.pim-sync-secret-gate-selftest: until 2026-12-08 this
+      # fail-loud path had never been RUN, only rendered.
       configCheck = pkgs.writeShellApplication {
         name = "pim-sync-config-check";
         runtimeInputs = [
@@ -74,8 +84,9 @@
           set -euo pipefail
           shopt -s nullglob
 
-          clientSecret=${config.sops.secrets.pim_sync_oauth_client_secret.path}
-          davEnv=${config.sops.templates."pim-sync-dav-env".path}
+          clientSecret=$1
+          davEnv=$2
+          seedDir=$3
 
           fail_missing () {
             echo "pim-sync: sops material MISSING: $1" >&2
@@ -95,7 +106,7 @@
             exit 1
           }
 
-          for f in "$clientSecret" "$davEnv" ${cfg.tokenSeedDir}/*.json; do
+          for f in "$clientSecret" "$davEnv" "$seedDir"/*.json; do
             [ -f "$f" ] || fail_missing "$f"
             grep -q PLACEHOLDER "$f" && fail_placeholder "$f"
           done
@@ -104,7 +115,7 @@
             echo "pim-sync: $clientSecret is not a GCP Desktop OAuth client JSON (missing .installed.client_id)" >&2
             exit 1
           }
-          for f in ${cfg.tokenSeedDir}/*.json; do
+          for f in "$seedDir"/*.json; do
             jq -e '.refresh_token != null' "$f" > /dev/null || {
               echo "pim-sync: $f is not a Google OAuth token JSON (missing .refresh_token)" >&2
               exit 1
@@ -179,6 +190,52 @@
         '';
       };
 
+      # Metrics expirer (2026-12-08): the publisher stamps every copy, and
+      # the stamp is what this reads. A snapshot is replaced, never removed,
+      # so a published file outlives the timer that wrote it: with the sync
+      # unit stopped, dropped or condition-skipped, node-exporter kept
+      # serving an old pimsync_metrics_published_unix and every dashboard
+      # stayed green on stale data. This oneshot removes the published copy
+      # once its stamp is older than the max age, so the Gatus presence
+      # check on that stamp fails instead. It touches only the collector
+      # copy: the 0600 snapshot the dashboard reads stays where it is.
+      # Directory and max age are arguments, so the built script runs
+      # against fixture dirs the same way the publisher does.
+      metricsExpirer = pkgs.writeShellApplication {
+        name = "pim-sync-metrics-expire";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = ''
+          dstDir=$1
+          maxAge=$2
+          target=$dstDir/pim-sync.prom
+          [ -f "$target" ] || exit 0
+
+          # The first publish stamp in the file decides; a file without
+          # one is not one this module published and is expired on sight.
+          stamp=""
+          while IFS=' ' read -r name value _; do
+            if [ "$name" = "pimsync_metrics_published_unix" ]; then
+              stamp=$value
+              break
+            fi
+          done < "$target"
+
+          case $stamp in
+            "" | *[!0-9]*)
+              echo "pim-sync: published metrics carry no publish stamp: removed $target" >&2
+              rm -f "$target"
+              exit 0
+              ;;
+          esac
+
+          age=$(( $(date +%s) - stamp ))
+          if [ "$age" -gt "$maxAge" ]; then
+            rm -f "$target"
+            echo "pim-sync: published metrics expired (age ''${age}s, max ''${maxAge}s): removed $target"
+          fi
+        '';
+      };
+
       # Secret gate (2026-11-27) — the reason enable=true is safe while
       # the Google-side keys are still PLACEHOLDER. systemd ExecCondition
       # semantics are the skip channel: exit 0 = run, 1-254 = unit
@@ -228,6 +285,19 @@
 
     in
     {
+      options.services.pim-sync.metricsMaxAgeSeconds = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 1800;
+        description = ''
+          Age in seconds after which the published copy of the leg metrics
+          (pim-sync.prom in the node-exporter textfile dir) is removed
+          because the sync stopped publishing it. The sync timer runs every
+          five minutes; the default lets six runs go missing before the
+          published copy reads as absent and the Gatus presence check
+          pages, instead of a stale file staying green forever.
+        '';
+      };
+
       imports = [
         inputs.pim-sync.nixosModules.default
         {
@@ -303,7 +373,13 @@
               # BEFORE the module it imports, so a plain list lands the
               # shape check ahead of upstream's seed script (caught by
               # checks.pim-sync-secret-gate-selftest).
-              ExecStartPre = lib.mkAfter [ (lib.getExe configCheck) ];
+              # The config check's three arguments, in the script's order:
+              # client JSON, DAV env file, token seed directory.
+              ExecStartPre = lib.mkAfter [
+                "${lib.getExe configCheck} ${config.sops.secrets.pim_sync_oauth_client_secret.path} ${
+                  config.sops.templates."pim-sync-dav-env".path
+                } ${toString cfg.tokenSeedDir}"
+              ];
               # Dry-run cap aborts (exit 3) are INFORMATIONAL: the guard
               # stops before any write and the run's whole value is its
               # projected-change report. The flag default is 50 and a
@@ -320,6 +396,41 @@
                 "${lib.getExe metricsPublisher} ${cfg.metricsFile} ${metricsCollectorDir}"
               ];
               ReadWritePaths = lib.mkIf (cfg.metricsFile != "") [ "-${metricsCollectorDir}" ];
+            };
+          };
+
+          # The expirer runs as the same user as the publisher (the sticky
+          # 1777 collector dir lets only the owner rename or remove a file)
+          # on its own five-minute timer, so a sync that stopped publishing
+          # is noticed within one max age plus one scan. OnBootSec keeps it
+          # off the boot storm; no Persistent catch-up, the next scan is
+          # never more than five minutes away.
+          systemd.services.pim-sync-metrics-expire = {
+            description = "pim-sync: expire the published leg metrics once the sync stops publishing them";
+            serviceConfig = lib.mkMerge [
+              {
+                Type = "oneshot";
+                User = "pim-sync";
+                Group = "pim-sync";
+                ExecStart = "${lib.getExe metricsExpirer} ${metricsCollectorDir} ${toString cfg.metricsMaxAgeSeconds}";
+                TimeoutStartSec = "1min";
+              }
+              (harden {
+                MemoryMax = "64M";
+                # "-" prefixed like the sync unit's own entry: a missing
+                # collector dir must skip, never kill the unit with 226.
+                ReadWritePaths = [ "-${metricsCollectorDir}" ];
+              })
+              (serviceOneshotDefaults { })
+            ];
+          };
+
+          systemd.timers.pim-sync-metrics-expire = {
+            description = "pim-sync: expire published leg metrics older than ${toString cfg.metricsMaxAgeSeconds}s";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnBootSec = "15min";
+              OnUnitActiveSec = "5m";
             };
           };
 
@@ -363,7 +474,10 @@
           # advances on every run); pimsync_leg_last_success_unix says a leg
           # went green and stays 0 until the live flip, because a dry-run
           # never settles it. A freshness check on the first holds under
-          # dry-run; one on the second only after it.
+          # dry-run (pim-sync-metrics-published, since 2026-12-08); one on
+          # the second only after it. The expirer removes the published
+          # copy once its stamp is older than metricsMaxAgeSeconds, so a
+          # sync that stopped publishing reads as absent, never as green.
           services.integration = lib.optionalAttrs (options ? services.integration) {
             pim-sync = {
               unit = "pim-sync.service";
@@ -374,6 +488,24 @@
                 {
                   name = "pim-sync-dashboard";
                   path = "/login";
+                }
+                {
+                  # Presence of the publish stamp in node-exporter's scrape
+                  # (2026-12-08): the stamp advances on every sync run, dry
+                  # or live, and the expirer removes the published copy once
+                  # it is older than metricsMaxAgeSeconds, so this fails
+                  # when the timer stopped or the publisher broke. Gatus
+                  # cannot compare a timestamp against now; the expirer is
+                  # the clock, this check is only its read-out.
+                  name = "pim-sync-metrics-published";
+                  group = "Monitoring";
+                  url = "http://localhost:${toString config.services.prometheus.exporters.node.port}/metrics";
+                  interval = "5m";
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[BODY] == pat(*\npimsync_metrics_published_unix *)"
+                  ];
+                  alert = "pim-sync no longer publishes its leg metrics: node-exporter stopped serving pimsync_metrics_published_unix, so the sync timer has not published for longer than the configured max age or the publisher failed. Check: journalctl -u pim-sync.service and journalctl -u pim-sync-metrics-expire.service, then the collector file pim-sync.prom in the node-exporter textfile dir. Runbook: docs/services/pim-sync.md.";
                 }
               ];
               monitored = true;
