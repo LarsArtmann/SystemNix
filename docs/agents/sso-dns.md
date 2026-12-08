@@ -36,7 +36,7 @@ Two SSO layers, both backed by **Pocket ID** (passkey-only OIDC IdP at `auth.<do
 4. Order the service `after`/`wants` `pocket-id-provision.service`
 5. **In Caddy, use plain `reverse_proxy`** (like Forgejo/Gatus), NOT `protectedVHost` — a service with native OIDC behind `protectedVHost` causes a **double-auth** conflict
 
-media-atlas (the map hub, Layer 1 since 2026-12-07) is the systemd-credential variant of this pattern: `LoadCredential` on the serve unit copies the client secret Pocket ID's provisioner wrote (client id `media-atlas`, PKCE on, callback `https://map.home.lan/auth/oauth/pocket-id/callback`), the app itself only ever sees `${CREDENTIALS_DIRECTORY}/pocket-id-secret`, and the unit fails to start (exit 243) when that file is missing (full runbook: `docs/services/media-atlas.md`, section "Session login").
+media-atlas (the map hub, Layer 1 since 2026-12-07) is the systemd-credential variant of this pattern: `LoadCredential` on the serve unit copies the client secret Pocket ID's provisioner wrote (client id `media-atlas`, PKCE on, callback `https://map.home.lan/auth/oauth/pocket-id/callback`), the app itself only ever sees `${CREDENTIALS_DIRECTORY}/pocket-id-secret`, and the unit fails to start (exit 243) when that file is missing (full runbook: `docs/services/media-atlas.md`, section "Pocket ID sign-in").
 
 **Native OIDC is NOT free for most services** — verify upstream support before assuming:
 

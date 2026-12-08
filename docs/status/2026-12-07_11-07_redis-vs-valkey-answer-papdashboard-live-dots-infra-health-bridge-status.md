@@ -1,5 +1,32 @@
 # Status: Redis vs Valkey answer, PapDashboard live dots, the new infra-health bridge
 
+> **Correction (2026-12-08):** later evidence proved several statements below wrong:
+>
+> - The report said `services.postgresql.settings.port` "evaluates to no value on evo-x2" (stated in
+>   §b.1, §d.8 and §f item 22); verified: the path does evaluate. The bridge dials it and the
+>   evaluated `ExecStart` renders `-postgres 127.0.0.1:5432` (`nix eval --raw
+>   .#nixosConfigurations.evo-x2.config.systemd.services.infra-health.serviceConfig.ExecStart` on
+>   2026-12-07, and the live unit has run exactly that since generation 1042; `lib/ports.nix`
+>   registers `postgresql = 5432`).
+> - The report said the full evo-x2 toplevel evaluation was not run and kept the label
+>   "unverified-eval" in its file name; verified: the full toplevel evaluation (which forces
+>   `config.assertions`) ran green on 2026-12-07 at 17:35 on tree `93444419f` (`nix eval --raw
+>   .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath`, rc=0, 1m44s), so that label
+>   is obsolete.
+> - The report said "no deploy. Nothing of this session is live" and headed §a "in HEAD, not
+>   deployed"; verified: the 2026-12-07 21:17 deploy switched the bridge (profile generation 1042);
+>   the unit is active and `/healthz`, `/postgres` and `/redis` answer 200 with body `ok` (measured
+>   2026-12-07 21:52, including the Paperless unix socket through the unit's supplementary group);
+>   both PapDashboard tiles (PostgreSQL, Redis) carry a `checkUrl` and report `state: up`.
+> - The report said the runbook `docs/services/infra-health.md` does not exist and listed the
+>   package README, an eval test and the glossary terms as missing or not started; verified:
+>   `docs/services/infra-health.md`, `pkgs/infra-health/README.md`, `tests/test-infra-health.nix`
+>   (13 cases, registered in `tests/default.nix`) and the two glossary terms in
+>   `docs/DOMAIN_LANGUAGE.md` all exist.
+> - The report said flushing Paperless's Redis costs a reindex (§g.1); verified: in paperless-ngx
+>   3.5.1 the full-text search index lives on disk under the data directory, not in Redis, so a
+>   flush does not cost a reindex (evidence: `docs/research/2026-12-07_valkey-migration-research.md`).
+
 **Scope.** This report covers ONE session (2026-12-07, 07:0x to 11:07 CET): the owner's
 Redis-vs-Valkey question, the Immich version question, and the follow-up order to apply the
 PapDashboard fixes. It describes tree `c3a016aaa` (`git rev-parse --short HEAD` at report time).
@@ -99,6 +126,9 @@ Caught by a second grep over the io-tier allowlist, corrected in the same sessio
    One warning in the eval trace belongs to my module: `services.postgresql.port` is an obsolete
    option (`renamed to services.postgresql.settings.port`, and that path evaluates to no value on
    evo-x2, so it is not a drop-in replacement). Effort: S.
+
+> **Corrected 2026-12-08:** see the correction block at the top of this report.
+
 2. **"Decorative" wording.** 2 of 4 sites fixed. Remaining: `papdashboard.nix:435` (the `extraTiles`
    `href` option description) and `docs/services/papdashboard.md:156` and `:342`. Effort: S.
 3. **Runbook.** The module header cites `docs/services/infra-health.md`; that file does not exist
@@ -156,6 +186,8 @@ Caught by a second grep over the io-tier allowlist, corrected in the same sessio
    `config.services.postgresql.port`; the eval traces `Obsolete option … renamed to
    services.postgresql.settings.port`. It works today (the obsolete option still carries 5432) and
    will break on its removal. Low severity, mine.
+
+> **Corrected 2026-12-08:** see the correction block at the top of this report.
 
 ## e) WHAT WE SHOULD IMPROVE
 

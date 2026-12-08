@@ -65,6 +65,8 @@ harden bounds, the pool journal backups, and the integration fan-out.
 
 ## Session login (2026-12-04, M11 switch)
 
+> **SUPERSEDED 2026-12-07:** this section is the record of the passkey-only interim from 2026-12-04 to 2026-12-07. The only working sign-in is Pocket ID (see `## Pocket ID sign-in (OIDC, Layer 1, live 2026-12-07)` below): passkey self-registration is closed (`POST /auth/register` answers 404) and the Pocket ID client `media-atlas` is registered. The statements below about open registration, the API-key build in production and the unregistered client describe generation 1041 and earlier.
+
 The inbound hub API key and its root provisioner were retired on 2026-12-04 (SystemNix `30f871458`, module `modules/nixos/services/media-atlas.nix`): the systemd unit `media-atlas-key-provision` and the `keyProvision` block no longer exist. `media-atlas.service` `requires` only `immich-api-key-provision.service`, which mints the OUTBOUND Immich key (`/var/lib/media-atlas/immich-key`, declared through `services.immich.apiKeys.media-atlas-hub`). The hub's own login is configured by `hub.auth.publicUrl = "https://map.<domain>"` and `hub.auth.adminEmail = "lars@larsartmann.cloud"`, set under an option guard because those upstream options exist only from media-atlas rev `19141c5`. The vHost layer stays `plain`: the hub speaks native OIDC itself once wired, so caddy-side auth would double-gate.
 
 **Auth model (until upstream media-atlas lands its OIDC milestone):** passkeys only, registration is OPEN, exactly ONE account slot (`hub.auth.maxUsers = 1`, set by the module since the evening of 2026-12-04, equal to upstream's default), and the admin panel opens only for the admin e-mail. On the new build anonymous `/api/*`, `/events*`, `/thumb/*` and `/metrics` answer 401.
@@ -73,13 +75,13 @@ The inbound hub API key and its root provisioner were retired on 2026-12-04 (Sys
 
 **Interim exposure and its mitigation, in order (owner):**
 
-1. Right after the FIRST deploy that carries the floated lock, open `https://map.home.lan` immediately and register the passkey: the one account slot is first come, first served, and registration is open to anyone who reaches the page first.
+1. SUPERSEDED 2026-12-07: the first login is now a Pocket ID login (see the Pocket ID sign-in section); historically: Right after the FIRST deploy that carries the floated lock, open `https://map.home.lan` immediately and register the passkey: the one account slot is first come, first served, and registration is open to anyone who reaches the page first.
 2. Then delete the retired key file `/var/lib/media-atlas/hub-api-key` (never print its value into a shell).
 
 **Open rows:**
 
-- The Pocket ID client (`media-atlas`, callback `https://map.home.lan/auth/oauth/pocket-id/callback`, PKCE) is NOT registered yet; it waits on owner gate G1 of the media-atlas plan `docs/planning/2026-12-03_15-52_SUPERB-cqrs-htmx-setup-auth-migration-plan.md`.
-- The `hub.auth.oidc` values once upstream lands OIDC.
+- DONE 2026-12-07 (generation 1042): The Pocket ID client (`media-atlas`, callback `https://map.home.lan/auth/oauth/pocket-id/callback`, PKCE) is NOT registered yet; it waits on owner gate G1 of the media-atlas plan `docs/planning/2026-12-03_15-52_SUPERB-cqrs-htmx-setup-auth-migration-plan.md`.
+- DONE 2026-12-07 (generation 1042): The `hub.auth.oidc` values once upstream lands OIDC.
 
 **Checks that cover the gate:** the Gatus `MediaAtlas login page` check (path `/`, 200, response time under 1000 ms, body contains `MediaAtlas`; replaces the former `MediaAtlas map plate`) and the `media-atlas auth gate` block that `scripts/post-deploy-check.sh` carries since the evening of 2026-12-04, skipping while the running hub is still the API-key build (it checks anonymous `/` for 200 with the `MediaAtlas` marker and anonymous `/api/assets` for 401, anything else is FAIL; the probe lives in `scripts/lib/media-atlas-auth-gate-probe.sh`).
 

@@ -427,8 +427,10 @@
     # call, the durable ledger and admission control. Extracted from
     # pkgs/ai-meter (2026-11-26). Consumed for its `packages.<system>.ai-meter`
     # ONLY; the NixOS module, dashboard, health checks and VM test stay in
-    # this repo. PRIVATE repo -> git+ssh URL; standard library only, so it
-    # has no FOD. The follows keep the lock dedup honest.
+    # this repo. PRIVATE repo -> git+ssh URL. Not stdlib-only since 2026-12-07:
+    # several LarsArtmann modules, vendored by the flake's own FOD
+    # (nix/vendorHash.nix there), which checks.ai-meter-spend-promql reuses.
+    # The follows keep the lock dedup honest.
     ai-meter = {
       url = "git+ssh://git@github.com/LarsArtmann/ai-meter?ref=refs/heads/master";
     };

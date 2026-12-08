@@ -829,6 +829,25 @@ eval_case aimodels gguf-overridden fail 'The option .services\.ai-models\.paths.
 eval_case aimodels comment-control pass '' \
   'append:platforms/nixos/system/configuration.nix:# aimodels control'
 
+# ── catalog: the second catalog cross-check warning (catalog.nix, 2026-12-07) ──
+# An ENABLED integration entry that serves a subdomain while its same-name
+# catalog entry says subdomain = null is the shape that let ai-meter.home.lan
+# exist while the catalog, the source of the derived DNS records, said "no
+# DNS presence". catalog.nix warns on it, and a warning-class gate that goes
+# quiet is invisible: the leg puts the shape back on ai-meter and the
+# warnings list must carry the message naming it, the toplevel eval staying
+# green. The warning is absent on the pristine eval (2026-12-07), so the
+# mutation is the only thing that makes it appear; the older ADR-008 warning
+# ("integration subdomain(s) without catalog entries") fires beside it either
+# way, hence the marker is the new message's own clause. Anchor note: the sed
+# is bound to the 12-space line of the catalog `imports` block; the
+# integration entry carries the same text two spaces deeper. The comment-only
+# leg is the control.
+warn_case catalog ai-meter-silent 'same-name catalog entry declares subdomain = null; the derived DNS records and every other catalog consumer omit the service: ai-meter (' \
+  'sed:modules/nixos/services/ai-meter.nix:s|^            subdomain = "ai-meter";$|            subdomain = null;|'
+eval_case catalog comment-control pass '' \
+  'append:modules/nixos/services/ai-meter.nix:# catalog control'
+
 # bare "expected a string but found null" that named no entry (2026-11-26).
 eval_case iconfile mark-under-own-name pass - \
   'sed:modules/nixos/services/miniflux.nix:s|^              icon = "miniflux.png";$|              icon = "miniflux.png";\n              iconFile = ../../../assets/monitor365-logo.svg;|'

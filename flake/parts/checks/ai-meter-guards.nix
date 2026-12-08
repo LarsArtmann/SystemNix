@@ -235,6 +235,16 @@
               costs = fixture;
             }
           );
+
+          # internal/meter is not stdlib-only (admin.go imports
+          # github.com/larsartmann/httputil, stream.go go-sse/sseparse) and
+          # the sandbox fetches nothing, so the Go half builds on the module
+          # set the ai-meter flake vendors for its own package: buildGoModule's
+          # goModules there, behind the flake's vendorHash (nix/vendorHash.nix
+          # in the input). No hash is repeated here. Until 2026-12-07 this leg
+          # assumed "stdlib-only" and died on "module lookup disabled by
+          # GOPROXY=off", which it then reported as a formula disagreement.
+          goModules = inputs.ai-meter.packages.${system}.ai-meter.goModules;
         in
         pkgs.runCommand "ai-meter-spend-promql"
           {
@@ -254,15 +264,26 @@
             promtool test rules ${promqlTest} \
               || fail "the generated PromQL disagrees with the Go cost formula (internal/meter/config.go BreakdownCost of the ai-meter input) on the 900/180/450 at 2/0.5/4 fixture"
 
-            cp -r ${inputs.ai-meter} src
-            (
-              cd src/internal/meter
-              # Pure Go: the module is stdlib-only and the sandbox has no C compiler.
-              export HOME=$TMP GOCACHE=$TMP/gocache GOPATH=$TMP/gopath GOTOOLCHAIN=local GOPROXY=off GOFLAGS= CGO_ENABLED=0
-              AI_METER_PROMQL_SPEND_RATE_USD_PER_HOUR=${usdPerHour} \
-                go test -count=1 -run 'TestEstimateCost' . \
-                || { echo "FAIL: ai-meter-spend-promql: EstimateCost disagrees with the ${usdPerHour} USD/hour the PromQL was held to" >&2; exit 1; }
-            )
+            cp -r --no-preserve=mode ${inputs.ai-meter} src
+            cp -r --no-preserve=mode ${goModules} src/vendor
+            cd src/internal/meter
+            # Pure Go, vendored: the sandbox has no network and no C compiler.
+            export HOME=$TMP GOCACHE=$TMP/gocache GOPATH=$TMP/gopath GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-mod=vendor CGO_ENABLED=0
+            # A test that cannot be built is not a disagreement, so the two
+            # are told apart by go's own output: only a "--- FAIL:" line means
+            # the formula was computed and did not match.
+            status=0
+            AI_METER_PROMQL_SPEND_RATE_USD_PER_HOUR=${usdPerHour} \
+              go test -count=1 -run 'TestEstimateCost' . > "$TMP/go-test.log" 2>&1 || status=$?
+            cat "$TMP/go-test.log"
+            if [ "$status" -ne 0 ]; then
+              grep -q -- '--- FAIL:' "$TMP/go-test.log" \
+                && fail "EstimateCost disagrees with the ${usdPerHour} USD/hour the PromQL was held to"
+              fail "the go test could not be set up (a module is missing from the vendored set, or internal/meter does not compile; its output is above), so no figure was compared"
+            fi
+            # go test exits 0 when -run matches nothing at all.
+            grep -q 'no tests to run' "$TMP/go-test.log" \
+              && fail "go test ran no TestEstimateCost test in internal/meter, so the Go formula was not compared"
 
             echo "ok: PromQL and Go price the fixture identically; the dashboard prices ${toString (builtins.attrNames host.costs)}"
             touch $out
