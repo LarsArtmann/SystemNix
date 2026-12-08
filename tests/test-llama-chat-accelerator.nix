@@ -65,6 +65,12 @@ let
 
   igpu = eval { services.llama-chat.accelerator = "igpu"; };
   cpu = eval { };
+  tuned = eval {
+    services.llama-chat.accelerator = "igpu";
+    services.llama-chat.rocblasHipblaslt = true;
+    services.llama-chat.kvCacheType = "q8_0";
+    services.llama-chat.router.enable = false;
+  };
 
   igpuUnit = igpu.systemd.services.llama-chat;
   cpuUnit = cpu.systemd.services.llama-chat;
@@ -163,6 +169,24 @@ let
     {
       name = "socket: MaxConnections is back under 64, so gate-parked bridges exhaust the ceiling and systemd resets every further client (live 2026-12-06)";
       pass = (igpu.systemd.sockets.llama-chat.socketConfig.MaxConnections or 0) >= 64;
+    }
+    {
+      name = "tuning: rocblasHipblaslt no longer exports ROCBLAS_USE_HIPBLASLT=1";
+      pass = tuned.systemd.services.llama-chat.environment.ROCBLAS_USE_HIPBLASLT or "" == "1";
+    }
+    {
+      name = "tuning: default posture gained ROCBLAS_USE_HIPBLASLT (the knob must stay opt-in)";
+      pass = !(igpuUnit.environment ? ROCBLAS_USE_HIPBLASLT);
+    }
+    {
+      name = "tuning: kvCacheType no longer reaches the server command line";
+      pass = lib.hasInfix " --cache-type-k q8_0 --cache-type-v q8_0 " (
+        tuned.systemd.services.llama-chat.serviceConfig.ExecStart + " "
+      );
+    }
+    {
+      name = "tuning: default posture quantized the KV cache (the knob must stay opt-in)";
+      pass = !(lib.hasInfix "--cache-type" igpuExec);
     }
   ];
 
