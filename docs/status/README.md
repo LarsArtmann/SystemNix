@@ -1,3 +1,14 @@
+## Live pool addendum (2026-12-08 23:52, llama-chat request-aware bridge proven in the sandbox, not landed)
+
+One MID-WORK report (session paused for owner instructions):
+`2026-12-08_23-52_llama-chat-request-aware-bridge-proven-in-nix-sandbox-not-landed-leg-filter-and-sandbox-env-defects-fixed-status-self-review.md`:
+the request-aware bridge in the detached worktree `~/.cache/llama-fix/wt` passes `checks.x86_64-linux.llama-chat-accelerator`
+inside the nix build sandbox (harness 215 passed, 0 failed; shipped scripts 31 / 0; 34 of 34 mutants killed; 59 of 59
+routes). Two harness defects found and fixed (a build sandbox has no `/usr/bin/env`; the leg filter matched only its
+last leg). Not in the shared tree, not deployed (generation 1043 still runs the gen-1042 bridge). Harvest: nothing
+minted; the queue row "llama-chat router mode starves its own socket" and two library rows carry an IN FLIGHT or
+UPDATE clause.
+
 ## Live pool addendum (2026-12-08 23:40, SEV1 bridge batch fully closed)
 
 One CLOSE-OUT report on task `000001a24b5a0f5cc4f7bde7d54900000000`:
