@@ -30,13 +30,16 @@ let
       xrt = xrt-fixed;
     }).overrideAttrs
       (old: {
-        # amd/xdna-driver publishes a single tag, 2.21.75; the recipe's `rev =
-        # version` (202610.2.21.21) is an XRT tag that was never tagged in the
-        # driver repo, so the fetch dies "couldn't find remote ref".
-        src = old.src.override {
-          rev = "2.21.75";
-          hash = "sha256-bBiI42bwap6O59MQdIylX7uz+fLUF75RTyNWTJfAFds=";
+        # The shim must be the SAME release as XRT: amd/xdna-driver 2.21.75 (the
+        # only tag that repo still publishes) does not compile against XRT
+        # 202610.2.21.21 headers (renamed hardware_type / health_data types), and
+        # the recipe's own `rev = version` tag was deleted upstream. The XRT
+        # release archive bundles the matching xdna/xdna-driver tree.
+        src = pkgs.fetchurl {
+          url = "https://github.com/Xilinx/XRT/releases/download/${xrt-fixed.version}/XRT-${xrt-fixed.version}.tar.gz";
+          hash = "sha256-SWs+Muv3xYh6Q49kRWPbW5+/zHIN0mNR+gmSovcUU9I=";
         };
+        sourceRoot = "XRT-${xrt-fixed.version}/xdna/xdna-driver";
         cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DCMAKE_CXX_STANDARD=20" ];
       });
 
