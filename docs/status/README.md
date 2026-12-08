@@ -1,3 +1,15 @@
+## Live pool addendum (2026-12-08 23:40, SEV1 bridge batch fully closed)
+
+One CLOSE-OUT report on task `000001a24b5a0f5cc4f7bde7d54900000000`:
+`2026-12-08_23-40_sev1-batch-fully-closed-five-of-five-bridge-death-alert-in-tree-crash-fix-live-through-two-generations-vm-builds-still-waiting-status-self-review.md`:
+all five rows are closed on both surfaces and the crash fix is live through generations 1042 and 1043 (live script `31vgdzpym…`
+carries the guard, 0 unit failures since the 1042 switch). Item 4 is answered at class level with an evidence file under
+`docs/status/tasks/` (PID 302440 allocated before 2026-11-02 01:04:21, neither llama unit; the unit is not recoverable). The
+follow-up row "Alert when the SEV1 bridge itself stops running" is DONE in tree (`d61c61c40`): fifth freshness gauge
+`system_sev1_bridge_metrics_fresh` (180 s budget) plus the Gatus check "SEV1 Bridge Fresh", selftest and four mutant legs,
+README count 336; deploy pending. Not done: 39 VM tests without a recorded run (198 guard io-escalation lines today, longest
+gap 56 min), two `[decision]` rows. Harvest: nothing minted (HARVESTED).
+
 ## Live pool addendum (2026-12-08 16:58, llama-chat context doubled to 128k)
 
 One report on a three-turn session (context question, thinking question, "double ctxSize"):
