@@ -499,8 +499,8 @@ _: {
 
         ctxSize = lib.mkOption {
           type = lib.types.int;
-          default = 65536;
-          description = "Context window (tokens). Qwen3.6-35B-A3B is a hybrid linear-attention MoE: only 10 of 40 layers keep a KV cache (2 kv heads x 256 dim -> ~20 KiB/token), so 64k costs ~1.3 GiB of KV; native max is 262144. 64k covers long email threads with tool-call history at ~13x the measured real turn (4.9k tokens). Verify the live cgroup after any bump: llama.cpp's buffer plan decides, not this arithmetic.";
+          default = 131072;
+          description = "Context window (tokens). Qwen3.6-35B-A3B is a hybrid linear-attention MoE: only 10 of 40 layers keep a KV cache (2 kv heads x 256 dim -> ~20 KiB/token), so 128k costs ~2.6 GiB of KV; native max is 262144. 128k covers long email threads with tool-call history at ~27x the measured real turn (4.9k tokens). Verify the live cgroup after any bump: llama.cpp's buffer plan decides, not this arithmetic.";
         };
 
         thinkingDefault = lib.mkOption {
