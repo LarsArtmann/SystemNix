@@ -1338,6 +1338,26 @@ _: {
             fi
           fi
 
+          # === sev1-escalation bridge freshness (2026-12-08, the
+          # phantom-green bridge class) === Same phantom-green class as the
+          # four composites above: sev1-bridge.service rewrites
+          # sev1-bridge.prom on every run (one run every 10 s) and
+          # node_exporter serves a textfile's LAST content forever, so the
+          # "SEV1 Escalation Bridge" check's presence condition (the
+          # sev1_bridge_runs_total line) cannot see a dead bridge: from
+          # 2026-11-07 to 2026-12-07 the deployed script crashed on
+          # every run whenever the guard prom file was absent (it never
+          # fired on this host), and a VM run found it, not an alert.
+          # Budget 180 s = 18 missed 10 s runs (3 min).
+          SEV1_BRIDGE_FRESH=0
+          SEV1_BRIDGE_PROM="${textfileDir}/sev1-bridge.prom"
+          if [ -f "$SEV1_BRIDGE_PROM" ]; then
+            sev1_bridge_age=$(( $(date +%s) - $(stat -c %Y "$SEV1_BRIDGE_PROM" 2>/dev/null || echo 0) ))
+            if [ "$sev1_bridge_age" -ge 0 ] && [ "$sev1_bridge_age" -le 180 ]; then
+              SEV1_BRIDGE_FRESH=1
+            fi
+          fi
+
           # === systemd-oomd kills tracking ===
           # systemd-oomd kills (nix-daemon, Twenty worker) went completely
           # undetected. This counts kill events from the journal in the
@@ -2133,6 +2153,12 @@ _: {
               echo "# HELP system_thermal_guard_metrics_fresh 1 if the thermal-pstate-guard textfile was rewritten within 300s (guard ALIVE), 0 if frozen/stale (thermal pre-crash protection DEAD — freeze #29's terminal storm starved it silent 3h20m and only the memory guard's equivalent freeze alarmed; the death-window thermal census is empty because of exactly this gap)"
               echo "# TYPE system_thermal_guard_metrics_fresh gauge"
               echo "system_thermal_guard_metrics_fresh ''${THERMAL_GUARD_FRESH}"
+            fi
+
+            if [ -f "$SEV1_BRIDGE_PROM" ]; then
+              echo "# HELP system_sev1_bridge_metrics_fresh 1 if the sev1-bridge textfile was rewritten within 180s (bridge ALIVE, 10s tick, 18-missed-run budget), 0 if frozen/stale (the desktop escalation path is DEAD; node_exporter serves the last content forever, so the bridge's presence condition cannot see its death; 2026-12-08)"
+              echo "# TYPE system_sev1_bridge_metrics_fresh gauge"
+              echo "system_sev1_bridge_metrics_fresh ''${SEV1_BRIDGE_FRESH}"
             fi
 
             echo "# HELP system_service_crash_loop 1 if service restarted >=${toString crashLoopRestartThreshold} times since last collection, 0 otherwise"
@@ -3205,6 +3231,28 @@ _: {
                   "[BODY] != pat(*sev1_bridge_alerts_active [1-9]\n*)"
                 ];
                 alert = "SEV1 escalation bridge problem: either the bridge died (desktop escalation for criticals is DOWN — Discord still works) or SEV1 conditions are ACTIVE. Warn-tier (infra hardware criticals: DAS link, LAN NIC, btrfs critical) = a static yellow banner shows ONCE on the desktop + this Discord alert. Notify-tier (ALL memory conditions, SYSTEM MONITORING STALE, zram critical) = notification + this Discord alert only, NO overlay BY DESIGN (2026-09-02: high memory must never flash the screen). Check: journalctl -u sev1-bridge -n 30, cat /run/systemnix/sev1/alert (line 4 = severity).";
+              }
+              {
+                name = "SEV1 Bridge Fresh";
+                group = "Monitoring";
+                # Phantom-green class (2026-12-08): sev1-bridge.service
+                # rewrites sev1-bridge.prom on every 10 s run and
+                # node_exporter serves the last content forever, so the
+                # "SEV1 Escalation Bridge" presence check above cannot
+                # see a dead bridge: from 2026-11-07 to 2026-12-07 the
+                # deployed script crashed on every run whenever the guard
+                # prom file was absent (it never fired on this host), and
+                # a VM run found it, not an alert. This watches the
+                # system-health mtime composite of that textfile: 0 = no
+                # rewrite for 180 s (18 missed runs), i.e. a dead bridge.
+                url = "http://localhost:${toString nodePort}/metrics";
+                interval = "2m";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] != pat(*system_sev1_bridge_metrics_fresh 0\n*)"
+                  "[BODY] == pat(*\nsystem_sev1_bridge_metrics_fresh *)"
+                ];
+                alert = "sev1-bridge metrics are FROZEN (no rewrite within 180s = 18 missed 10s runs): the local escalation path is DOWN (bridge crash-looped, wedged, or its timer died). The desktop overlay and the DMS notification for criticals no longer fire or refresh, while Discord alerts still work. The presence check above cannot see this because node_exporter serves the last textfile content forever. Check: systemctl status sev1-bridge.timer, journalctl -u sev1-bridge -n 30.";
               }
               {
                 name = "Hermes Agent Gateway";

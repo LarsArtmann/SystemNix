@@ -1,6 +1,6 @@
 # Freeze #39 (boot 7b12c3db): PID timeline for PID 302440, recovered from crush DB transcripts
 
-Written 2026-12-08 14:30 CET, boot `9d597963`, task `Task-Queue-ID: 000001a24b5a0f5cc4f7bde7d54900000000` (item 4 of the five-row stability batch). A research subagent assembled the tables and quotes from the extracted sources below; the manager reviewed them against the sources and corrected three wrong premises of the research brief in the Caveats section.
+Committed 2026-12-08 16:58 CET (the file name carries 14:30, the hour the assembly started), boot `9d597963`, task `Task-Queue-ID: 000001a24b5a0f5cc4f7bde7d54900000000` (item 4 of the five-row stability batch). A research subagent assembled the tables and quotes from the extracted sources below; the manager reviewed them against the sources and corrected three wrong premises of the research brief in the Caveats section.
 
 ## Verdict headline
 

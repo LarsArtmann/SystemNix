@@ -151,6 +151,13 @@ let
     # HELP system_gatus_chronic_red_checks 0 if no Gatus endpoint has been red for 24h unacted; count of chronic-red endpoints otherwise (trap: system_gatus_chronic_red_checks 0)
     # TYPE system_gatus_chronic_red_checks gauge
     system_gatus_chronic_red_checks 0
+    # "SEV1 Bridge Fresh" (system-health.nix Monitoring group, 2026-12-08):
+    # the system-health freshness composite of sev1-bridge.prom. HELP trap
+    # carries the metric name with the " 1 if ..." and ", 0 if ..." text, so
+    # only the line-anchored forms can match the real value line below.
+    # HELP system_sev1_bridge_metrics_fresh 1 if the sev1-bridge textfile was rewritten within 180s (bridge ALIVE, 10s tick, 18-missed-run budget), 0 if frozen/stale (the desktop escalation path is DEAD; node_exporter serves the last content forever, so the bridge's presence condition cannot see its death; 2026-12-08)
+    # TYPE system_sev1_bridge_metrics_fresh gauge
+    system_sev1_bridge_metrics_fresh 1
     # Production tail sentinel (system-health.nix's final emission): the
     # gatus [BODY] comparison sees the response with the trailing whitespace
     # TRIMMED, so a pattern anchored on "<metric> <value>\n" can NEVER match
@@ -281,6 +288,21 @@ let
     system_health_collector_errors 0
   '';
 
+  # sev1-bridge freshness mutation bodies for the "SEV1 Bridge Fresh" legs
+  # (system-health.nix Monitoring group, 2026-12-08). Both keep the HELP
+  # trap and end with the tail sentinel (see mockMetrics).
+  # "frozen" = the composite reads 0: sev1-bridge.prom was not rewritten
+  # within 180 s, i.e. the bridge is dead while system-health still runs.
+  mockSev1BridgeFrozen = pkgs.writeText "mock-metrics-sev1-bridge-frozen.prom" ''
+    # HELP system_sev1_bridge_metrics_fresh 1 if the sev1-bridge textfile was rewritten within 180s (bridge ALIVE, 10s tick, 18-missed-run budget), 0 if frozen/stale (the desktop escalation path is DEAD; node_exporter serves the last content forever, so the bridge's presence condition cannot see its death; 2026-12-08)
+    # TYPE system_sev1_bridge_metrics_fresh gauge
+    system_sev1_bridge_metrics_fresh 0
+    # Production tail sentinel - see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
   # The expirer removed the published file: node-exporter serves no pimsync
   # series at all.
   mockPimSyncExpired = pkgs.writeText "mock-metrics-pimsync-expired.prom" ''
@@ -312,6 +334,19 @@ let
     system_health_collector_errors 0
   '';
 
+  # "absent" = the value line is GONE while its HELP trap still carries the
+  # metric name (production omits HELP and value together while
+  # sev1-bridge.prom is missing): only a degenerated (unanchored) presence
+  # glob would go green here.
+  mockSev1BridgeAbsent = pkgs.writeText "mock-metrics-sev1-bridge-absent.prom" ''
+    # HELP system_sev1_bridge_metrics_fresh 1 if the sev1-bridge textfile was rewritten within 180s (bridge ALIVE, 10s tick, 18-missed-run budget), 0 if frozen/stale (the desktop escalation path is DEAD; node_exporter serves the last content forever, so the bridge's presence condition cannot see its death; 2026-12-08)
+    # TYPE system_sev1_bridge_metrics_fresh gauge
+    # Production tail sentinel - see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
   mockMetricsServer = pkgs.writeShellApplication {
     name = "mock-metrics-server";
     runtimeInputs = [ pkgs.python3 ];
@@ -330,6 +365,8 @@ let
           "/metrics-pimsync-expired": open("${mockPimSyncExpired}").read(),
           "/metrics-pimsync-help-trap": open("${mockPimSyncHelpTrap}").read(),
           "/metrics-pimsync-torn": open("${mockPimSyncTorn}").read(),
+          "/metrics-sev1-bridge-frozen": open("${mockSev1BridgeFrozen}").read(),
+          "/metrics-sev1-bridge-absent": open("${mockSev1BridgeAbsent}").read(),
       }
       class H(http.server.BaseHTTPRequestHandler):
           def do_GET(self):
@@ -649,6 +686,48 @@ in
             conditions = [
               "[STATUS] == 200"
               "[BODY] == pat(*\nsystem_niri_metrics_fresh 0*)"
+            ];
+          }
+          {
+            # "SEV1 Bridge Fresh" (system-health.nix Monitoring group,
+            # 2026-12-08) production conditions verbatim against the
+            # HEALTHY mock: the composite is present and reads 1, and the
+            # reject-half must not match the HELP trap text.
+            name = "[TEST] SEV1 Bridge Fresh (healthy = 1)";
+            url = "http://127.0.0.1:9400/metrics";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] != pat(*system_sev1_bridge_metrics_fresh 0\n*)"
+              "[BODY] == pat(*\nsystem_sev1_bridge_metrics_fresh *)"
+            ];
+          }
+          {
+            # MUTATION (expected RED, see testScript): the frozen state
+            # (composite 0 = the bridge is dead while system-health still
+            # runs) must trip the production REJECT-half on its own - the
+            # very state the "SEV1 Escalation Bridge" presence check
+            # stayed green through. A green here means the reject-half is
+            # vacuous (pattern can never match: phantom-green class).
+            name = "[TEST-RED] SEV1 Bridge Fresh reject-half fires on a frozen bridge (0)";
+            url = "http://127.0.0.1:9400/metrics-sev1-bridge-frozen";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] != pat(*system_sev1_bridge_metrics_fresh 0\n*)"
+            ];
+          }
+          {
+            # MUTATION (expected RED, see testScript): the value line is
+            # GONE while the HELP trap still carries the metric name - the
+            # production PRESENCE-half must fail on its own instead of
+            # phantom-greening on the comment.
+            name = "[TEST-RED] SEV1 Bridge Fresh presence-half fires when the gauge is absent";
+            url = "http://127.0.0.1:9400/metrics-sev1-bridge-absent";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\nsystem_sev1_bridge_metrics_fresh *)"
             ];
           }
           {
