@@ -1781,6 +1781,28 @@ in
       # Rollback = "cpu".
       llama-chat.accelerator = "igpu";
 
+      # Tuning on the iGPU posture (2026-12-08, community Strix Halo
+      # recipes; owner directive "TRY"). Both are UNMEASURED on this box:
+      # the A/B fell into an IO storm (io PSI some ~70%), so the gain or loss
+      # is read from the passive probe after the deploy:
+      #   journalctl -u llama-chat.service --since "-6h" -o cat \
+      #     | grep -E 'tokens per second'
+      # against the 2026-12-08 baseline (decode 32-39 tok/s, prefill 588-738
+      # tok/s). Rollback = delete the line.
+      #
+      # rocBLAS through hipBLASLt: the nixpkgs rocblas 7.2.4 the unit loads
+      # dlopens libhipblaslt.so.1 (rpath) and honours ROCBLAS_USE_HIPBLASLT;
+      # the hipblaslt 7.2.4 store path ships gfx1151 code objects. The one
+      # thing verified so far is that the "on" arm runs a prompt-processing
+      # benchmark to completion without a rocBLAS error.
+      llama-chat.rocblasHipblaslt = true;
+      # q8_0 KV cache. Qwen3.6-35B-A3B is hybrid: 10 of 40 layers keep KV at
+      # ~20 KiB/token, so the 128k window drops from ~2.6 GiB to ~1.3 GiB and
+      # a KV read only rivals the active-weight read near full context. No
+      # speed gain is expected at the measured real turn (4.9k tokens); the
+      # saving is GTT. The router passes the key to every preset (Bonsai too).
+      llama-chat.kvCacheType = "q8_0";
+
       # Second brain on the SAME unit, zero cost until a request names it:
       # llama.cpp router mode (2026-12-06) keeps the router weightless and
       # spawns a child llama-server for whichever model a request names, so

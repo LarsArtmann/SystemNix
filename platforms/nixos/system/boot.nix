@@ -206,6 +206,12 @@ in
       # Previously set to "off" for ~6% memory read improvement, but this prevented
       # the kernel from seeing the upper 64GB of RAM (only 64GB of 128GB visible).
       "amd_iommu=on"
+      # Passthrough domain (2026-12-08): keeps the IOMMU on (the "off" trap
+      # above) but maps devices 1:1, so GPU DMA takes no IOTLB miss. Community
+      # Strix Halo measurements: +1-7% prompt processing, decode within noise
+      # (github:Nathanw1014/strix-halo-llamacpp). UNMEASURED here; takes
+      # effect at the next reboot only. Rollback = delete the line.
+      "iommu.pt=1"
       # ── pstore: kernel panic/oops log capture in UEFI NVRAM ──────────
       # Survives reboots — critical for diagnosing GPU driver hangs and kernel
       # panics when journald never gets to flush. systemd-pstore auto-mounts /sys/fs/pstore.
