@@ -1,3 +1,18 @@
+## Live pool addendum (2026-12-08 16:58, llama-chat context doubled to 128k)
+
+One report on a three-turn session (context question, thinking question, "double ctxSize"):
+`2026-12-08_16-58_llama-chat-ctx-doubled-128k-thinking-off-live-verified-scope-and-gaps-status-self-review.md`.
+`services.llama-chat.ctxSize` default went 65536 → **131072** (`modules/nixos/services/llama-chat.nix:502`) with the KV
+arithmetic (~2.6 GiB, unmeasured), the catalogue fixture, the runbook paragraph and an `UPDATE` tail on ai-stack row 25.
+Verified: option eval `131072` with guards green, module parse, `bash -n`, scoped `nix fmt` 0 changed. NOT verified: nothing
+is deployed — the live generation 1042 router child still runs `--ctx-size 65536`, the new preset INI cannot be realised
+standalone (`no substituter that can build it`), and no cgroup/GTT/soak measurement was taken. The thinking answer the session
+was asked for was never delivered in-turn and is now proven live instead: the deployed INI and the child argv both carry
+`chat-template-kwargs {"enable_thinking":false}`. Self-review findings: one answer dropped mid-turn, a repeat `rg -rn` hook
+trip, three edits swept into `--no-verify` daemon commits (no pre-commit gate), an `rc=$?` read through a pipeline (tail's
+status, not nix fmt's), and a half-finished doc correction that review had to catch. Harvest: nothing minted (report-then-wait);
+follow-ups live in section f, three owner questions in section g.
+
 ## Live pool addendum (2026-12-08 13:52, SEV1 bridge fix live in generation 1042)
 
 One CORRECTION report on task `000001a24b5a0f5cc4f7bde7d54900000000`:
