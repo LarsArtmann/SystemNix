@@ -37,9 +37,20 @@ let
         # release archive bundles the matching xdna/xdna-driver tree.
         src = pkgs.fetchurl {
           url = "https://github.com/Xilinx/XRT/releases/download/${xrt-fixed.version}/XRT-${xrt-fixed.version}.tar.gz";
-          hash = "sha256-SWs+Muv3xYh6Q49kRWPbW5+/zHIN0mNR+gmSovcUU9I=";
+          hash = "sha256-SWs+Mut/wVh4pD9uQ0Y+VJv3zMIN8mNR+gki99YUUyQ=";
         };
-        sourceRoot = "XRT-${xrt-fixed.version}/xdna/xdna-driver";
+        sourceRoot = "xdna/xdna-driver";
+        # gcc 16 rejects the C++20 scoped-enum spelling in some shim TUs
+        postPatch = (old.postPatch or "") + ''
+          for f in $(grep -rl 'std::memory_order::memory_order_' src); do
+            substituteInPlace "$f" \
+              --replace-quiet 'std::memory_order::memory_order_seq_cst' 'std::memory_order_seq_cst' \
+              --replace-quiet 'std::memory_order::memory_order_acquire' 'std::memory_order_acquire' \
+              --replace-quiet 'std::memory_order::memory_order_release' 'std::memory_order_release' \
+              --replace-quiet 'std::memory_order::memory_order_relaxed' 'std::memory_order_relaxed'
+          done
+          ! grep -r 'std::memory_order::' src
+        '';
         cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DCMAKE_CXX_STANDARD=20" ];
       });
 
