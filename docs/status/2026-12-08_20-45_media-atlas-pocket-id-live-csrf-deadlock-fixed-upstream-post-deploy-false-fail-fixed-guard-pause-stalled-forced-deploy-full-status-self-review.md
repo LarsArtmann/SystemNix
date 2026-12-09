@@ -27,6 +27,49 @@ CV and browser-history edits allowed through subagents; then "resume Subagents a
 - **Not done:** the CV rev-pin lockstep (a foreign, uncommitted dependency wave has sat in the shared CV tree since 2026-12-08 18:11),
   the repository-prescribed golangci-lint run for the media-atlas change (the environment could not carry it), and every push.
 
+## Addendum 2026-12-09 14:45: the hub is stopped by hand, the owner's 2026-12-08 21:48 sign-in failed inside Pocket ID, root-caused
+
+**The verdict of §0 is corrected.** §0 calls the door LIVE and leaves one owner step. Two readings of 2026-12-09 change that: the hub is
+stopped (its login page answers 502), and the sign-in the owner tried on 2026-12-08 did not complete. The wiring is not at fault. Pocket ID,
+the sole IdP, refused the authorization with `SQLITE_BUSY` under the IO storm. A complete sign-in has still never happened live.
+
+| Finding | Evidence (read-only, 2026-12-09 13:55 to 14:25, SystemNix `aae35ec09`, generation 1043, boot `9d597963`) |
+| --- | --- |
+| The hub is DOWN since 2026-12-09 03:07:20, by a hand stop | `systemctl show media-atlas.service`: `ActiveState=inactive SubState=dead UnitFileState=enabled Restart=always Result=success NRestarts=0`, `ActiveEnterTimestamp` 2026-12-08 19:01:58 (the 18:51 switch of generation 1043 had started it again), `InactiveEnterTimestamp` 2026-12-09 03:07:20. sudo journal: `TTY=pts/82 ... COMMAND=systemctl stop media-atlas.service` at 03:07:12; the same terminal stopped `overview.service` and `cv-agent.service` at 03:05:58, `pts/74` stopped `hermes.service` at 03:08:02. `GET https://map.home.lan/health/ready` through Caddy: `HTTP/1.1 502 Bad Gateway` at 14:22:16. NOT restarted by this session (a hand stop is the owner's storm containment). Start: `sudo systemctl start media-atlas.service`. |
+| The owner's two sign-in attempts of 2026-12-08 failed | Hub journal (journald ran 103 s late): `GET /auth/oauth/pocket-id/callback status=302 duration=137.506µs client_ip=192.168.1.22` at 21:50:32.402 and `duration=118.016µs` at 21:50:32.781, each followed by `GET / status=200`. The hub's life log holds exactly two `oauth_login_begin` from `192.168.1.22` (the other 428 of 430: 426 from `127.0.0.1`, the gatus check; 2 from a local probe). Pocket ID's journal for the same two requests (app time 21:48:48 and 21:48:58, `client_id=media-atlas`, `ip=192.168.1.22`, `referer=https://map.home.lan/`, Chrome on macOS): `ERR Failed to authorize request app=pocket-id version=2.19.3 error="database is locked (5) (SQLITE_BUSY)"`, then `HTTP request completed ... status=303 method=GET path=/authorize`, `latency=5.031880686s` and `6.323947732s`. Pocket ID answered an authenticated authorize with an error redirect, so the callback carried no `code`. |
+| Why the hub's log says nothing | `usermgmt/v4.21.1`, `usermgmt/oauth2_http.go`, `handleOAuth2Callback`: `code == "" \|\| state == ""` calls `oauth2Error(w, r, 400, "code and state query parameters are required")`, which redirects 302 to `/?error=<message>` (media-atlas sets `OAuth2ErrorURL: "/"`, `internal/identity/bundle.go:102`) and logs nothing. The IdP's `error` and `error_description` are never read: the module's non-test code takes only `user_id`, `credential_name`, `format`, `code` and `state` from queries. `oauth_login_failed` (the state check) was never reached: 0 such lines and 0 `ERROR`/`WARN` lines in the hub's life log (3171 lines). Nothing renders the `error` query either, so the owner most likely saw the bare login page (not observed in a browser). |
+| Scope: every Pocket ID client, 71 of 71 failed | Pocket ID answers `/authorize` with 303 only for an authenticated session (unauthenticated: 302 to `/interaction`). Authenticated answers versus `Failed to authorize request` per window: 12-06 7 and 0; 12-07 5 and 1; 12-08 until 18:55 1 and 0 (last success 11:56:45); 12-08 18:55 to 22:05 56 and 56 (238 `database is locked` lines); since 22:05 15 and 15, the last failure at 2026-12-09 01:26:31. So no Pocket ID login (media-atlas, crm, browser-history) succeeded after 2026-12-08 11:56:45, and nobody has tried since 01:27 (read 14:05). Since 01:27 the IdP logged 0 lock lines and `GET /healthz` answered 204 at 14:22. The lock episode itself is owned by `docs/status/2026-12-09_02-43_gen-1043-deploy-of-2026-12-08-reviewed-switch-restarted-nine-hand-stopped-units-pocket-id-sqlite-busy-episode-over-storm-on-status-self-review.md` (§f.1). |
+| What a retry needs, checked statically | Pocket ID discovery (read 14:12): issuer `https://auth.home.lan`, token endpoint `/api/oidc/token`, auth methods `client_secret_basic, client_secret_post, none`, PKCE `S256`. Client row: PKCE on, `requiresReauthentication` false (`modules/nixos/services/pocket-id.nix:258`), no user or group restriction in the provisioner's client attributes. Hub unit: `PrivateNetwork=no`, `IPAddressDeny` empty, `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`, `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`; `auth.home.lan` resolves to 192.168.1.150 and its certificate (`CN=home.lan, O=DNS Blocker`, issuer `dnsblockd-CA`) verifies against that file (`Verify return code: 0`). The client secret is read at boot (`internal/identity/oidc.go`, `readSecretFile`), so the running hub had it. NOT proven live: the callback half (token exchange, userinfo, account creation); it is covered only in-process by media-atlas tests against a stub IdP (`TestZZHTTPSPostureOIDCLoginWithoutCustomLogger`). |
+
+**Done in this pass (2026-12-09 13:55 to 15:10):**
+
+1. Root cause of the failed sign-in, from the two journals (above). The hub-side wiring needs no change for the retry.
+2. media-atlas, local master (push pending): the hub logs the identity provider's error when a sign-in comes back without a code
+   (observe-only line in the `forwarder` of `internal/cli/serve_auth.go`, never the values of `code` or `state`): DIAGNOSTIC_STATE
+3. Rows: `docs/todo/services.md` "media-atlas: first Pocket ID login ..." carries the state (hub stopped, retry conditions);
+   `docs/todo/upstream.md` carries the library-level fix as an owner decision (fourth new row of this session, the live-failure exception
+   of the queue header).
+4. Runbook: `docs/services/media-atlas.md` "Pocket ID sign-in" has the bounce signature and the diagnostic order.
+
+**Not done, owner steps:**
+
+1. Start the hub (`sudo systemctl start media-atlas.service`), then sign in once at `https://map.home.lan`. Retry only while Pocket ID is
+   calm: `journalctl -u pocket-id --since -30min --no-pager -o cat | grep -c "database is locked"` prints 0.
+2. If it bounces again: `journalctl -u pocket-id --since -15min --no-pager -o cat | grep -A1 "Failed to authorize"` names the IdP error
+   (read the app timestamp, journald lags under load); the hub side shows in `journalctl -u media-atlas --since -15min`.
+3. Decide the library fix (upstream row): one change in cqrs-htmx `usermgmt` serves media-atlas, crm and browser-history.
+4. Unrelated, found while pinning the tree and NOT touched: commit `e54163cf5` (auto-commit daemon, 2026-12-09 13:49:17) holds
+   `data/metastore/000001.vlog` (2147483646 bytes), `00001.mem` (134217728) and `DISCARD` (1048576): a parca 0.29.1 trial of another
+   session (pid 3920022, started 13:48:03 by the crush process 1576278 with `--enable-persistence`, working directory = this repo)
+   wrote its store into the repo root. The commit is not on origin (master ahead 3) and a push will be refused by GitHub's 100 MB
+   limit until it is rewritten out; the store is still open (6 fds), so every later change lands in new commits.
+
+**Self-review (this pass):** all numbers above come from captured logs under `~/.cache/media-atlas-oidc/rc/` (`atlas-life.log`,
+`pid-since-2205.log`, `pid-2144-2200.log`, `oidc-discovery.json`), counted with `grep -c` (no `head` truncation). The first reading of the
+303 count (15 since 22:05) used the wrong field order (`status` precedes `path` in Pocket ID's lines) and printed nothing; the corrected
+query is the one quoted. "Silent login page" is read from source, not seen. Whether an authenticated authorize succeeds NOW is untested:
+nobody has tried since 01:27. The parca attribution is from `/proc` (cmdline, cwd, parent chain), not from a shell history.
+
 ## §a FULLY DONE (every line was a command run and read back)
 
 1. **Live wiring verified** on generation 1042 at 2026-12-07 22:17: hub pid 4079332, `readlink /proc/<pid>/exe` =
