@@ -308,9 +308,10 @@ _: {
           # 2026-12-09: server and agent both work under it).
           {
             assertion =
-              (config.systemd.services.parca.serviceConfig.IPAddressDeny or [ ]) == [ "any" ]
+              # toListOf: the option accepts one value or a list.
+              lib.toList (config.systemd.services.parca.serviceConfig.IPAddressDeny or [ ]) == [ "any" ]
               &&
-                (config.systemd.services.parca.serviceConfig.IPAddressAllow or [ ]) == [
+                lib.toList (config.systemd.services.parca.serviceConfig.IPAddressAllow or [ ]) == [
                   "localhost"
                 ];
             message = "services.parca: the server must keep IPAddressDeny=any with IPAddressAllow=localhost: it symbolizes locally and must not reach the network";
