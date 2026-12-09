@@ -264,6 +264,11 @@ _: {
               # (sandbox trial 2026-12-09: "open /proc/kallsyms: permission
               # denied", the agent exits 2 in under a second).
               ProtectKernelTunables = false;
+              # ProtectKernelLogs removes CAP_SYSLOG from the bounding set,
+              # and kallsyms answers with zeroed addresses without it
+              # (sandbox trial 2026-12-09: "unable to read kallsyms
+              # addresses - check capabilities").
+              ProtectKernelLogs = false;
               # bpf(), perf_event_open() and the memlock accounting;
               # CAP_SYSLOG reads real kallsyms addresses under
               # kernel.kptr_restrict=1.
