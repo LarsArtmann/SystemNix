@@ -61,9 +61,13 @@ directory from disk around 19:45. REWRITTEN OUT at 20:59:31 with `printf 'Y\n' |
 identical (`cff5f3daa` to `34254672e`), no ref left on the old lineage, largest blob in the push range 1.66 MB
 (`TODO_LIST.md`), and `git push --dry-run` answers a plain fast-forward (no push was run). The stdin answer is needed because
 `.git/filter-repo/already_ran` from 2026-10-29 makes filter-repo ask "continuation of the previous run (Y/N)?", which a closed
-stdin turns into `EOFError` before anything is written (the owner's first attempt, 2026-12-09 evening). Rev citations in
-reports written between 13:31 and 20:41 on 2026-12-09 name pre-rewrite SHAs: translate them through `.git/filter-repo/commit-map`
-(old to new). The detached worktrees `borg-offsite-20261209/wt` and `perf-eval/wt` still sit on the old lineage.
+stdin turns into `EOFError` before anything is written (the owner's first attempt, 2026-12-09 evening). The owner ran it again
+at 21:33: a no-op for the 65 rewritten commits, and it re-created the six daemon commits made since 20:59 with identical trees
+and messages (`dda56c0ef` to `95ce64c5a` at the tip). filter-repo strips the daemon's SSH signature from every commit it
+touches, so all 71 rewritten commits carry no signature and will read Unverified on GitHub (master has no branch protection
+and no rulesets). Rev citations in reports written between 13:31 and 21:33 on 2026-12-09 name pre-rewrite SHAs: translate
+them through `.git/filter-repo/commit-map` (old to new). The detached worktrees `borg-offsite-20261209/wt` and `perf-eval/wt`
+still sit on the old lineage.
 
 ## Live pool addendum (2026-12-09 13:05, media-atlas Pocket ID sign-in live, session close)
 
