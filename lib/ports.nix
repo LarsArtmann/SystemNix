@@ -353,7 +353,8 @@
         # reports-system — report management web app (`server`,
         # services.reports-system, upstream nixosModules.reports-system
         # unit), loopback-only; Caddy proxies reports.home.lan to it
-        # (protected layer — passkey app login, no OAuth2 provider wired).
+        # (protected layer; the app's own login page: Pocket ID button
+        # beside its passkey form).
         # 8113, NOT the upstream module default 8080.
         reports-system = 8113;
 
