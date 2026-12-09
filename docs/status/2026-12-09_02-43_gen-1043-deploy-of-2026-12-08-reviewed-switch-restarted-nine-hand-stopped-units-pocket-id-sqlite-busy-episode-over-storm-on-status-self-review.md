@@ -250,9 +250,9 @@ The StorageBox has no `backups/` directory, and nothing ever creates it. `borg_r
 - `systemctl show borgbackup-job-hetzner.service`: `ActiveState=failed`, `ExecMainStatus=2`, `ExecMainCode=1`, `StateChangeTimestamp=2026-12-09 06:30:02`.
 - Live job script `/nix/store/rz46qqcvxsqlzvlg1zsj3wds5smdch1r-borgbackup-job-hetzner-script`: `extraInitArgs=()`, then the init block quoted above.
 
-### History: four blockers in series, zero archives
+### History: three blockers in series, zero archives
 
-About 34 fires by date since go-live (2026-11-07 to 2026-12-09). Nine are proven by the journal or a journal capture: 2026-12-02 06:30 (capture `borg-hist.log` of 12-08; the live journal now starts 12-02 11:16) and the eight fires of 12-03 to 12-09. The earlier counts come from the reports named.
+About 34 fires by date since go-live (2026-11-07 to 2026-12-09), in four phases. Nine are proven by the journal or a journal capture: 2026-12-02 06:30 (capture `borg-hist.log` of 12-08; the live journal now starts 12-02 11:16) and the eight fires of 12-03 to 12-09. The earlier counts come from the reports named.
 
 - 2026-11-07 to 11-15 (9 fires): 203/EXEC, the tripwire path carried `/bin/` on a single-file derivation. Report `2026-11-15_12-55`.
 - 2026-11-16 to 11-25 (10 fires): the sops-rendered SSH key had no final newline, so ssh refused it (`Load key … invalid format`, then `Permission denied`; one DNS failure). The dashboards showed the backup green on these days because the marker was touched at unit start. Report `2026-11-25_17-30`.
