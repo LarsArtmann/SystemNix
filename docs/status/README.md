@@ -64,8 +64,10 @@ identical (`cff5f3daa` to `34254672e`), no ref left on the old lineage, largest 
 stdin turns into `EOFError` before anything is written (the owner's first attempt, 2026-12-09 evening). The owner ran it again
 at 21:33: a no-op for the 65 rewritten commits, and it re-created the six daemon commits made since 20:59 with identical trees
 and messages (`dda56c0ef` to `95ce64c5a` at the tip). filter-repo strips the daemon's SSH signature from every commit it
-touches, so all 71 rewritten commits carry no signature and will read Unverified on GitHub (master has no branch protection
-and no rulesets). Rev citations in reports written between 13:31 and 21:33 on 2026-12-09 name pre-rewrite SHAs: translate
+touches, so all 71 rewritten commits carry no signature and read Unverified on GitHub, where the daemon's signed commits read
+Unverified too (`unknown_key`, read from the API at 22:40), so nothing visible changes; master has no branch protection and
+no rulesets. The owner pushed after 21:52:53 (`origin/master` moved to `7a52cf003`, 76 commits, largest blob 1.66 MB) and
+the remote still has no `data/metastore` (API 404 at 22:40). Rev citations in reports written between 13:31 and 21:33 on 2026-12-09 name pre-rewrite SHAs: translate
 them through `.git/filter-repo/commit-map` (old to new). The detached worktrees `borg-offsite-20261209/wt` and `perf-eval/wt`
 still sit on the old lineage.
 
