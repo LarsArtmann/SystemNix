@@ -99,7 +99,7 @@ The inbound hub API key and its root provisioner were retired on 2026-12-04 (Sys
 
 **Verification commands (all read-only):**
 
-- After a bounced sign-in: `journalctl -u pocket-id --since -15min --no-pager -o cat | grep -A1 "Failed to authorize"` (IdP side; read the app timestamp inside the message, journald lags under load) and `journalctl -u media-atlas --since -15min --no-pager | grep pocket-id/callback` (hub side). Retry only while `journalctl -u pocket-id --since -30min --no-pager -o cat | grep -c "database is locked"` prints 0.
+- After a bounced sign-in: `journalctl -u pocket-id --since -15min --no-pager -o cat | grep -A1 "Failed to authorize"` (IdP side; read the app timestamp inside the message, journald lags under load) and `journalctl -u media-atlas --since -15min --no-pager | grep -E "pocket-id/callback|oauth callback"` (hub side: the request line, plus the WARN line once a build that carries it runs, media-atlas master `66b7995` or later). Retry only while `journalctl -u pocket-id --since -30min --no-pager -o cat | grep -c "database is locked"` prints 0.
 
 - `systemctl show media-atlas.service -p ExecStart --value | grep -c -- '--auth-oidc-issuer'` prints 1.
 - `sudo ls -la /var/lib/pocket-id/client-secrets/media-atlas`.
