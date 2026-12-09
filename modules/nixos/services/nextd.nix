@@ -17,22 +17,24 @@
 # binary; the registered port below pins the daemon's default — if the
 # daemon's --ui-addr ever moves, update lib/ports.nix nextd-ui AND the
 # hand-placed unit together.
-{
-  config,
-  options,
-  pkgs,
-  lib,
-  ...
-}:
-let
-  cfg = config.services.nextd-monitor;
-  inherit (import ../../../lib/default.nix lib)
-    harden
-    serviceOneshotDefaults
-    ports
-    ;
-  domain = config.networking.domain;
-  textfileDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
+_: {
+  flake.nixosModules.nextd =
+    {
+      config,
+      options,
+      pkgs,
+      lib,
+      ...
+    }:
+    let
+      cfg = config.services.nextd-monitor;
+      inherit (import ../../../lib/default.nix lib)
+        harden
+        serviceOneshotDefaults
+        ports
+        ;
+      domain = config.networking.domain;
+      textfileDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
 
   nextdMetrics = pkgs.writeShellApplication {
     name = "nextd-metrics";
