@@ -234,5 +234,39 @@ in
     # No half-written file may look like a backup: the unit writes to a
     # `.tmp` name and only renames after quick_check passes.
     machine.fail("ls ${backupDir}/.crush-daily-*.tmp")
+
+    # ---- 6. The chat transcript store is durable state, not a cache ----
+    # chat.db holds conversations that exist nowhere else (upstream ADR 0008),
+    # so it is exactly as durable-state-bearing as the event store. The unit
+    # backs up both databases in one pass; a regression that covered only the
+    # event store would still look healthy in every assertion above, which is
+    # why the chat artifact is asserted by CONTENT here.
+    machine.succeed(
+      "sqlite3 ${dataDir}/chat.db \"CREATE TABLE IF NOT EXISTS turns"
+      " (id TEXT PRIMARY KEY, body TEXT NOT NULL);"
+      " INSERT INTO turns VALUES ('vm-chat-probe', 'hello from the vm')\""
+    )
+    machine.systemctl("start crush-daily-backup.service")
+    chatArtifact = machine.succeed(
+      "ls -1 ${backupDir}/crush-daily-chat-*.db | tail -1"
+    ).strip()
+    assert chatArtifact.endswith(
+      ".db"
+    ), f"no chat artifact landed: {chatArtifact!r}"
+    machine.succeed(
+      f"sqlite3 -readonly '{chatArtifact}' 'PRAGMA quick_check;' | grep -qx ok"
+    )
+    chatBody = machine.succeed(
+      f"sqlite3 -readonly '{chatArtifact}' \"SELECT body FROM turns WHERE id='vm-chat-probe'\""
+    ).strip()
+    assert chatBody == "hello from the vm", (
+      f"the chat artifact lost the transcript row (got {chatBody!r})"
+    )
+    # The two artifacts share the `crush-daily-` prefix on purpose: one glob
+    # feeds retention, the healing passes, the integration freshness row and
+    # restic-app-dumps, so the event-store copy must still land in that run.
+    machine.succeed(
+      "test -n \"$(ls -1 ${backupDir}/crush-daily-2*_*.db | tail -1)\""
+    )
   '';
 }
