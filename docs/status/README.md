@@ -9,7 +9,9 @@ both and answered 303 without a code, so the hub bounced to the login page and l
 2026-12-08 11:56:45, no attempt since), so no SSO login of any client worked in that window; the IdP has been quiet since 01:27. The hub
 wiring needs no change (discovery, client row, unit network and TLS trust, boot-time secret read all checked). media-atlas local master logs
 the IdP error on the callback from now on (push and lock float pending); the library-level fix is an owner decision row in
-`docs/todo/upstream.md`. Unrelated finding for the owner: auto-commit `e54163cf5` holds another session's parca store
+`docs/todo/upstream.md`. Second finding: the deployed build `atlas-dda43cd` issues its CSRF cookie without the `Secure` flag (boot WARN
+`httputil: CSRFConfig: Secure is false`; only the session cookie's flag is derived at that rev); fixed on media-atlas master since `0bc9c40`,
+it rides the same lock float. Unrelated finding for the owner: auto-commit `e54163cf5` holds another session's parca store
 (`data/metastore`, a 2147483646-byte blob) in the repo root; a push will be refused until it is rewritten out.
 
 ## Live pool addendum (2026-12-09 13:05, media-atlas Pocket ID sign-in live, session close)

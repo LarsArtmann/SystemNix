@@ -118,7 +118,7 @@ The inbound hub API key and its root provisioner were retired on 2026-12-04 (Sys
 
 **Rollback:** the hub cannot run without Pocket ID by design (the eval assertion refuses a passkey-only hub). To take the sign-in out of service set `services.media-atlas.hub.enable = false` and deploy; the client row and its secret file stay in Pocket ID.
 
-**Lock hold:** the SystemNix lock keeps media-atlas at `dda43cdc4` because later upstream revisions deadlock in `go test` (a `log/slog` re-entry in `internal/identity/csrf.go`, fixed upstream on 2026-12-07 in media-atlas master, push still pending). Lift it with `nix flake update media-atlas` only after that push.
+**Lock hold:** the SystemNix lock keeps media-atlas at `dda43cdc4` because later upstream revisions deadlock in `go test` (a `log/slog` re-entry in `internal/identity/csrf.go`, fixed upstream on 2026-12-07 in media-atlas master, push still pending). Lift it with `nix flake update media-atlas` only after that push. A second reason (found 2026-12-09): the locked build derives only the session cookie's `Secure` flag from `--auth-public-url`, so the live hub's CSRF cookie is issued without `Secure` (boot WARN `httputil: CSRFConfig: Secure is false`, journal 2026-12-08 19:01:58; the sign-in itself is a GET redirect chain and is not touched); `internal/identity/csrf.go` fixes that on media-atlas master since `0bc9c40`.
 
 ## Ops (groundwork)
 
