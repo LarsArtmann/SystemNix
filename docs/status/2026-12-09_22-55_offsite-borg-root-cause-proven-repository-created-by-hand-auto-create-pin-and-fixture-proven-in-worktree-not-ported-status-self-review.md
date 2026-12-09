@@ -1,7 +1,7 @@
 # Offsite Borg: root cause proven, repository created by hand, auto-create change proven in a worktree and not ported (status and self-review)
 
 **Report time:** 2026-12-09 22:46 to 22:55 CET (`date`: 22:46:39 at the start of the probes, 22:55:11 at the write).
-**Session span:** 2026-12-09 12:30 to about 16:20 (work), 22:46 to 22:55 (this report). This session ran nothing between 16:20 and 22:46.
+**Session span:** 2026-12-09 12:30 to about 16:20 (work), 22:46 to 22:55 (this report), 23:02 to about 23:25 (continuation after an interruption: re-reads, the corrections marked "23:17", the addendum at the end). This session ran nothing between 16:20 and 22:46.
 **HEAD at report time:** `6892eea70`.
 **Trigger:** three owner messages: "6. Offsite Borg has never succeeded. WHY!?", then "How about our script makes sure it auto-creates if missing?!", then this report.
 
@@ -30,7 +30,7 @@
 
 - The StorageBox repository was last read at 13:47, not at report time.
 - The 2026-12-10 06:30 fire and the seed: size, duration, read load, and that `borg create` passes over every source path. The 646 GB raw figure is the `2026-11-16_00-36` report's and was never measured.
-- The worktree change against the real evo-x2 configuration. The evo-x2 evaluation was red all afternoon for a reason that is not mine: deploy log `2026-12-09_14-07-41.log` ends "nixosConfigurations.evo-x2 evaluation failed", the 12:28 log names the cause (`The option services.crush-daily.chat does not exist`), and `platforms/nixos/system/configuration.nix:2126` still sets `chat` at 22:46. So `offsite-borg-positive-render` was not evaluated, and `borg-restore-drill-fixture` was not built on the changed module.
+- The worktree change against the real evo-x2 configuration: `offsite-borg-positive-render` was not evaluated and `borg-restore-drill-fixture` was not built on the changed module. I ran no evo-x2 evaluation in this session. Correction (23:17): the first draft said the evo-x2 evaluation "was red all afternoon" and made this verification impossible. That was an inference from two deploy logs (12:32:48 and 14:11:27) that are older than the fix. The cause they name, `The option services.crush-daily.chat does not exist` at lock rev `10af6cba`, was repaired by the lock float, daemon commit `2a7a2b922` at 15:26:51 (crush-daily at `9b59d57` in `flake.lock` today); that commit is this worktree's base. The 18:34 and 20:35 reports of today record the evo-x2 evaluation as green again (rc 0 at `f2245f74d`; "green again at 21:07"). I did not repeat it: io PSI some avg10 read 74.2 % at 23:03 and 96.4 % at about 23:06, and I launched no eval or build in that window.
 - No control run outside the check: I did not delete the flag line from the worktree module and watch the check throw. The check's own stripped-flag legs ran green.
 - `nix flake check`, the other storage fixtures, and any VM test: not run.
 - Why an activation starts this unit: two data points only (12-06 yes, 12-08 no). That an activation restarts a running seed is standard switch behaviour, not observed on this unit.
@@ -62,7 +62,7 @@
 | 5  | NOW bullet points at the watch row                                                                                                                                                   | `TODO_LIST.md:27`                                                                                                                                                          |
 | 6  | Runbook `docs/services/offsite-borg.md`: status line and step 6 (true cause, proven init form, `borg version` note); restore runbook sentence; `docs/agents/storage.md` state line     | commits `1bf5d90b5`, `5a74ffd42`                                                                                                                                            |
 | 7  | Addendum in the `2026-12-09_02-43` report: evidence, history, three corrections, the fix, the activation start lists                                                                   | commits `99e003a2b`, `748c2bc73`, `5a74ffd42`, `95fb9386f`                                                                                                                 |
-| 8  | Worktree: `extraInitArgs = [ "--make-parent-dirs" ];` and an eval-time pin in `backup.nix`; check `offsite-borg-init-parent` with two negative legs; parse, format and one green build | `~/.cache/borg-offsite-20261209/wt`, `wt-build2.log` rc 0, output `/nix/store/12fry17v6brasd1293j3ljjhsi30lwz1-offsite-borg-init-parent` (written from memory of the read; see evidence index) |
+| 8  | Worktree: `extraInitArgs = [ "--make-parent-dirs" ];` and an eval-time pin in `backup.nix`; check `offsite-borg-init-parent` with two negative legs; parse, format and one green build | `~/.cache/borg-offsite-20261209/wt`, `wt-build2.log` rc 0, output `/nix/store/12fry17v6brasd1293j3ljjhsi30lwz1-offsite-borg-init-parent` (output file read at report time with `nix-store -q --outputs` and `cat`; see evidence index) |
 | 9  | Chat answers to both owner questions                                                                                                                                                 | this conversation                                                                                                                                                          |
 
 ## b) Partially done
@@ -80,7 +80,7 @@
 - CHANGELOG lines for the two ticked rows (the prune pass owns them).
 - A note that `borg version` opens the remote repository and that `lib.trim` drops string context (`docs/agents/nix-flakes.md` would own it).
 - The stale comment at `platforms/nixos/system/backup.nix:261` ("idle IO/CPU scheduling").
-- The foreign evo-x2 evaluation failure (`services.crush-daily.chat`): not mine, not touched.
+- Deploying the floated lock: no deploy attempt since 14:07, generation 1043. The `services.crush-daily.chat` evaluation failure was repaired by another session's lock float (`2a7a2b922`, 15:26:51); the 18:34 report lists the build at that rev and the deploy as open.
 
 ## d) What is wrong
 
@@ -89,7 +89,7 @@
 1. About 34 fires since 2026-11-07 produced zero archives. The last blocker was fixable with one command and stayed open for three days.
 2. The first seed starts unattended at 06:30 on a box with IO storms and a freeze history. Nobody chose that time today; the standing default from 2026-11-16 applies.
 3. A deploy that carries the auto-create change changes this unit. The 2026-12-06 13:35:20 activation listed and started the job; the 2026-12-08 18:51:35 activation did not list it. A unit change during a running seed restarts it (standard switch behaviour).
-4. The evo-x2 evaluation is red for a reason that is not mine. Deploys were refused at 12:32 and 14:11, and my evo-x2-based verification was impossible.
+4. The evo-x2 evaluation failed at 12:32 and 14:11 (`services.crush-daily.chat` did not exist at lock rev `10af6cba`), and another session repaired it with the lock float `2a7a2b922` at 15:26:51. No deploy was attempted since. Correction (23:17): the first draft of this report said the evaluation was red at 22:46 and that my evo-x2-based verification was impossible. Both were wrong. I ran no evo-x2 evaluation, and the two logs I read are older than the fix.
 5. The box was in a storm while I worked: io PSI some avg10 read 62.8 % when the worktree phase began.
 6. An older `borg-repository` (2025-05-03) sits on the same StorageBox. Its writer is unknown.
 
@@ -107,11 +107,12 @@
 10. **No report-time read of the StorageBox.**
 11. **Heavy for one flag:** 99 lines of check for one option. The history argues for it; it is still a lot of surface to maintain.
 12. **The generation readout at report time failed** on a `sed` typo of mine; I read the profile link instead.
+13. **A stale premise in the first draft of this report** (found at 23:03, in the continuation). I wrote that the evo-x2 evaluation was red and had made my verification impossible. The evidence was two deploy logs from before the fix and a `chat` setting that is valid since the lock float, which is the base commit of my own worktree. I did not run the evaluation that would have settled it. That is the class I criticise under d.1 and in e.2: a cause repeated from old evidence. The verification of `offsite-borg-positive-render` is still undone, now for a stated reason: IO pressure of 74 % and 96 % at 23:03 and about 23:06.
 
 ## e) What we should improve
 
 1. **A job fix is done when a first real run reaches the goal,** not when the render, the eval or the deploy smoke passes. Four fixes on this job were each proven one layer short.
-2. **A queue row that names a cause carries the evidence command,** and a triage reads the unit's own journal before it repeats the row. Three reports repeated a stale premise.
+2. **A queue row that names a cause carries the evidence command,** and a triage reads the unit's own journal before it repeats the row. Three reports repeated a stale premise, and the first draft of this report repeated one too (d.2 item 13).
 3. **Outcome checks for backups in the deploy gates:** age of `.last_success`, not wiring (row 21 of the 02:43 report; still open).
 4. **Deploys and long-running jobs:** deploy.sh should name a running seed before it restarts the unit, or the unit should opt out of restart-on-change.
 5. **Storm discipline:** read `/proc/pressure/io` before every eval or build and batch them (I did not).
@@ -131,7 +132,7 @@
 9. **Did we remove something useful?** The old key diagnosis in the library row (kept in the reports) and the queue twin of the watch row (by the intake rule).
 10. **Split brains?** (a) The runbook says the repository exists; the live unit still cannot create one. (b) Row B describes work that already exists in a worktree. (c) The `backup.nix:261` comment "init-on-first-run" becomes true only when the flag lands.
 11. **Tests?** The new check tests behaviour with the real borg binary and has two negative legs. Not covered anywhere: the ssh path to the StorageBox (proven once by hand) and the evo-x2 render (not evaluated).
-12. **Inherited claims re-verified?** The key premise (true until 12-06, false after), "doInit creates the repo" (false), "reachable only with the owner's key" (false), "borg creates it at `borg init`" in the restore runbook (false). Not re-verified: the 646 GB figure.
+12. **Inherited claims re-verified?** The key premise (true until 12-06, false after), "doInit creates the repo" (false), "reachable only with the owner's key" (false), "borg creates it at `borg init`" in the restore runbook (false). Not re-verified: the 646 GB figure, and the premise "the evo-x2 evaluation is red", which the first draft stated as fact and which was wrong (d.2 item 13).
 
 ## f) Next items (16; nothing here is padded to 50)
 
@@ -140,7 +141,7 @@
 | 1  | Port the two worktree files to the main tree; parse-check in the same batch; build `checks.x86_64-linux.offsite-borg-init-parent` there                      | High     | S    | Bug          | "Offsite Borg: make the job create its repository's parent directory (extraInitArgs)" |
 | 2  | Control run: delete the flag line in the worktree module; the check must throw the pin message                                                                | High     | S    | Test         | same row                                                                        |
 | 3  | Replace the bare `assert` lines in the new check with `lib.throwIfNot` messages                                                                                | Medium   | S    | Quality      | same row                                                                        |
-| 4  | On the changed module: build `borg-restore-drill-fixture`; evaluate `offsite-borg-positive-render` (needs a green evo-x2 evaluation)                           | Medium   | S    | Test         | same row                                                                        |
+| 4  | On the changed module: build `borg-restore-drill-fixture`; evaluate `offsite-borg-positive-render` in the worktree (the evo-x2 evaluation is green again per the 18:34 and 20:35 reports; not run at 96 % IO pressure)                           | Medium   | S    | Test         | same row                                                                        |
 | 5  | Decide when the flag may deploy: it changes the unit, and an activation starts or restarts the job (question 1)                                                | High     | S    | Decision     | same row                                                                        |
 | 6  | Verify the first archive at the 2026-12-10 06:30 fire                                                                                                         | High     | S    | Verification | "Offsite Borg: verify the first archive at the 2026-12-10 06:30 fire (…)" (library) |
 | 7  | Proceed with, or hold, the first seed on a storming box (question 3)                                                                                           | High     | S    | Decision     | same watch row                                                                  |
@@ -151,7 +152,7 @@
 | 12 | Older `borg-repository` on the StorageBox: keep or reclaim (question 2)                                                                                         | Low      | S    | Decision     | new, library only                                                               |
 | 13 | `docs/agents/nix-flakes.md`: `borg version` opens the remote repository; `lib.trim` drops string context (`lib.removeSuffix` keeps it)                         | Low      | S    | Doc          | new, library only                                                               |
 | 14 | The stale comment at `backup.nix:261` ("idle IO/CPU scheduling"), in the same edit as the port                                                                | Low      | S    | Cleanup      | row B                                                                           |
-| 15 | The foreign evo-x2 evaluation failure (`services.crush-daily.chat`); it blocks every deploy and every evo-x2-based check                                       | High     | S    | Bug          | owner: the session that set `chat` (no row checked)                             |
+| 15 | Build and deploy the floated lock: the `services.crush-daily.chat` evaluation failure was repaired at 15:26:51; no deploy attempt since 14:07                                       | High     | S    | Bug          | owner; the 18:34 report of today lists the build and the deploy as open                             |
 | 16 | Evidence commands inside rows that name a cause, as a queue authoring rule                                                                                      | Medium   | M    | Process      | new, `docs/CONTRIBUTING.md`                                                      |
 
 ## Harvest record
@@ -176,3 +177,15 @@
 - Earlier evidence for the root cause: the addendum "offsite Borg, root cause verified" in `docs/status/2026-12-09_02-43_gen-1043-deploy-of-2026-12-08-reviewed-switch-restarted-nine-hand-stopped-units-pocket-id-sqlite-busy-episode-over-storm-on-status-self-review.md`.
 - Commands, in order: `journalctl -u … --since …` captured to files; `sudo -n ssh -p 23 … ls -la`, `cat`, `borg --version` on the StorageBox; `printf 'df -h\n' | sudo -n sftp -P 23 … -b -`; `sudo -n bash -c` with the job's settings for `borg init`, `borg info`, `borg list`; `rg` and `sed -n` over the borg and nixpkgs sources; `bash scripts/check-todo-system.sh`; `nix fmt -- <paths> --fail-on-change`; `nix-instantiate --parse`; `nix eval --impure --expr` (minimal `nixosSystem`); `nix build .#checks.x86_64-linux.offsite-borg-init-parent --no-link -L`; `git worktree add --detach`; `git log`, `git show --stat`, `git diff --stat`.
 - Report-time reads (22:46 to 22:55): `date`, `git rev-parse`, `git status`, `git log --since` on the six files I edited, `git diff 2a7a2b922 HEAD` on the two module files, `git -C <worktree> status --short` and `diff --stat`, `systemctl show` and `list-timers`, the unit journal since 12:00, `backups.prom`, `ls /var/lib/borg-offsite`, `/proc/pressure/io`, `readlink /nix/var/nix/profiles/system`, `nix-store -q --outputs` and `cat` of the check's output, `ls /var/log/systemnix-deploys/`.
+
+## Addendum 2026-12-09 23:17 (continuation after an interruption)
+
+The session was cut after the report was written and before its housekeeping. Read again at 23:02 to 23:17. Nothing below changes the headline.
+
+- Tree: HEAD `34b5431c6` at 23:17 (it was `6892eea70` at report time). The daemon committed this report between 23:02 and 23:17; `git status --short` was empty at 23:17. `git diff --stat 2a7a2b922 HEAD` on the two module files is still empty, and `git apply --check` says the worktree patch applies cleanly to the main tree (check only, nothing written).
+- Worktree `~/.cache/borg-offsite-20261209/wt`: still `2a7a2b922` plus the two modified files, 106 insertions. A second copy now exists outside the worktree: `~/.cache/borg-offsite-20261209/auto-create.patch` (135 lines, `git diff` of the worktree; its reverse `git apply --check` passes inside the worktree).
+- Job: unit `ActiveState=failed`, `ExecMainStatus=2` since 06:30:02; timer next elapse 2026-12-10 06:30; profile `system-1043-link`; the newest deploy log is still the 14:07 one.
+- Correction, d.2 item 13: the "evo-x2 evaluation is red" statement of the first draft was an inference from the 12:32:48 and 14:11:27 deploy logs. `flake.lock` carries crush-daily at `9b59d57` since `2a7a2b922` (15:26:51). Corrected in the scope line, c, d.1 item 4, e.2, f items 4 and 15 and the self-review.
+- Box: io PSI some avg10 74.2 % at 23:03 and 96.4 % at about 23:06 (`/proc/pressure/io`; `MemAvailable` 26.4 GB, `SwapFree` 25.3 GB of 65.0 GB). No eval, no build and no TODO gate run in this continuation. `offsite-borg-positive-render` and `borg-restore-drill-fixture` on the changed module stay unrun, and this session still has no evo-x2 evaluation of its own.
+- One command of mine ran in the wrong directory: the forward `git apply --check` of the patch first ran inside the worktree, where the patch is already applied, and printed "does not apply". Re-run in the main tree: clean. Nothing was written either time.
+- Not done, by the instruction for this turn: the port, the tick of row B, the runbook note about deploys.
