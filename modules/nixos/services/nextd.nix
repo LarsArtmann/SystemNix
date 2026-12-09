@@ -161,53 +161,61 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    systemd.services.nextd-metrics = {
-      description = "nextd dispatch queue textfile collector (nextd.prom)";
-      serviceConfig = lib.mkMerge [
-        (serviceOneshotDefaults { })
-        (harden {
-          # The socket and the CLI live under /home/lars (hand-placed era):
-          # read-only home is enough — socket connect and file reads need no
-          # write there (ProtectHome=true would hide both entirely).
-          ProtectHome = "read-only";
-          ReadWritePaths = [ textfileDir ];
-        })
-        {
-          ExecStart = lib.getExe nextdMetrics;
-        }
-      ];
-    };
-
-    systemd.timers.nextd-metrics = {
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnBootSec = "90s";
-        OnUnitActiveSec = "2min";
+  config = lib.mkMerge [
+    (lib.mkIf cfg.enable {
+      systemd.services.nextd-metrics = {
+        description = "nextd dispatch queue textfile collector (nextd.prom)";
+        serviceConfig = lib.mkMerge [
+          (serviceOneshotDefaults { })
+          (harden {
+            # The socket and the CLI live under /home/lars (hand-placed era):
+            # read-only home is enough — socket connect and file reads need no
+            # write there (ProtectHome=true would hide both entirely).
+            ProtectHome = "read-only";
+            ReadWritePaths = [ textfileDir ];
+          })
+          {
+            ExecStart = lib.getExe nextdMetrics;
+          }
+        ];
       };
-    };
 
-    services.catalog = lib.optionalAttrs (options ? services.catalog) {
-      nextd = {
+      systemd.timers.nextd-metrics = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnBootSec = "90s";
+          OnUnitActiveSec = "2min";
+        };
+      };
+    })
+
+    # optionalAttrs sits OUTSIDE the key (bank-sync shape): the guard must
+    # keep the PATH ITSELF out of the module tree on hosts without the
+    # option — an options?-guard INSIDE a mkIf-wrapped assignment still
+    # defines the undeclared path (the mkIf-wrapped-empty trap,
+    # flake-check-proven 2026-09-15; VM tests co-import catalog.nix AND
+    # integration.nix for that reason).
+    (lib.optionalAttrs (options ? services.catalog) {
+      # Platform-truth catalog entry (miniflux doctrine): unconditional
+      # wherever the option exists — evo-x2 + rpi3-dns.
+      services.catalog.nextd = {
         subdomain = "nextd";
         port = ports.nextd-ui;
         description = "nextd dispatch queue — ranked GitHub work, external-humans-first";
         healthPath = "/healthz";
       };
-    };
+    })
 
     # Registry entry: ONE declaration fans out to the Caddy vHost (Layer 2
     # protected — the UI has no native auth; mutations are CSRF-guarded but
     # unauthenticated, so external access rides oauth2-proxy, LAN bypasses),
     # Gatus checks, and the dashboard tile (tile coverage is eval-enforced).
-    # The options?-guard caveat (flake-check-proven 2026-09-15): VM tests
-    # MUST co-import modules/nixos/services/integration.nix.
-    services.integration = lib.optionalAttrs (options ? services.integration) (
+    (lib.optionalAttrs (options ? services.integration) (
       let
         nodeExporterPort = config.services.prometheus.exporters.node.port;
       in
       {
-        nextd = {
+        services.integration.nextd = lib.mkIf cfg.enable {
           unit = "nextd.service";
           subdomain = "nextd";
           port = ports.nextd-ui;
