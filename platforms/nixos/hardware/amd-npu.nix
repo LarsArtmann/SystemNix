@@ -56,9 +56,9 @@ let
 
   # One tree: XRT + plugin under opt/xilinx/xrt. XRT lists driver plugins from
   # the lib dir of the shim it loaded, and the bin wrappers' setup.sh pins
-  # XILINX_XRT to `readlink -f` of ITS OWN file, so a symlink-farm overlay
-  # (buildEnv) resolves back to the plugin-less XRT and finds nothing. This
-  # tree has real directories and a real setup.sh, so it is the root XRT uses.
+  # XILINX_XRT to `readlink -f` of the LOADER script, so any symlink-farm
+  # overlay (buildEnv, cp -rs) resolves back to the plugin-less XRT and finds
+  # nothing. This tree is real copies, so every readlink lands inside it.
   xrt-amdxdna = pkgs.runCommand "xrt-amdxdna-${xrt-fixed.version}"
     {
       passthru = {
@@ -66,14 +66,18 @@ let
       };
     }
     ''
-      cp -rs ${xrt-fixed}/. $out/
+      cp -rL ${xrt-fixed}/. $out/
       chmod -R u+w $out
-      cp -L --remove-destination ${xrt-fixed}/setup.sh $out/setup.sh
-      for lib in ${xrt-plugin-amdxdna}/opt/xilinx/xrt/lib/libxrt_driver_xdna.so*; do
-        ln -s "$lib" $out/opt/xilinx/xrt/lib/
+      test -x $out/bin/xrt-smi
+      test -x $out/bin/unwrapped/loader
+      for dir in $out/lib $out/opt/xilinx/xrt/lib; do
+        for lib in ${xrt-plugin-amdxdna}/opt/xilinx/xrt/lib/libxrt_driver_xdna.so*; do
+          ln -s "$lib" "$dir/"
+        done
+        # <root>/lib is the dir XRT lists (XRT_LIB_DIR = lib); keep both in step
+        test -e "$dir/libxrt_driver_xdna.so.2"
+        test -e "$dir/libxrt_coreutil.so.2"
       done
-      test -e $out/opt/xilinx/xrt/lib/libxrt_driver_xdna.so.2
-      test -e $out/opt/xilinx/xrt/lib/libxrt_coreutil.so.2
     '';
 in
 {
