@@ -41,7 +41,7 @@
 #     update: key too big for map", upstream parca-agent#3290) and logs one
 #     ERROR line per attempt. Those lines are dropped from the journal by
 #     LogFilterPatterns below; the profile itself is unaffected (frame
-#         pointers unwind Go and Rust).
+#     pointers unwind Go and Rust).
 #   - Parca 0.29 has no retention setting for stored profiles: growth is
 #     measured (parca_state_bytes) and the debuginfo store is pruned by
 #     age; see docs/services/parca.md "Storage".
