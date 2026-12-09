@@ -57,6 +57,7 @@ _: {
     let
       cfg = config.services.parca;
       agent = cfg.agent;
+      inherit (config.networking) domain;
       inherit (import ../../../lib/default.nix lib)
         harden
         serviceDefaults
@@ -375,11 +376,9 @@ _: {
 
         # The agent has no web surface, so only the server carries registry
         # fan-out; both units are watched by system-health.
-        services.system-health.extraMonitoredServices = lib.optionalAttrs (options ? services.system-health) { }
-          |> lib.warn "unused" (
-            _:
-            lib.optionals (options ? services.system-health) [ "parca-agent.service" ]
-          );
+        services.system-health.extraMonitoredServices = lib.optionals (
+          agent.enable && options ? services.system-health
+        ) [ "parca-agent.service" ];
 
         # Registry entry (docs/agents/integration-registry.md step 6): the
         # UI behind the Layer 2 forward-auth vHost, loopback API checks,
@@ -396,7 +395,7 @@ _: {
                 path = "/healthz";
                 interval = "60s";
                 conditions = [ "[STATUS] == 200" ];
-                alert = "The Parca profile server (parca.<domain>) is down: no new profiles can be stored or queried and parca-agent has nothing to deliver to. Check: systemctl status parca, journalctl -u parca -n 50. Runbook: docs/services/parca.md";
+                alert = "The Parca profile server (parca.${domain}) is down: no new profiles can be stored or queried and parca-agent has nothing to deliver to. Check: systemctl status parca, journalctl -u parca -n 50. Runbook: docs/services/parca.md";
               }
               {
                 name = "Parca Profile API";
