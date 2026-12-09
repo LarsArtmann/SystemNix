@@ -224,3 +224,6 @@ id_ed25519*
 ## In-tree Go build outputs (daemon-sweep guard, 2026-10-29)
 pkgs/ai-meter/ai-meter
 pkgs/gatus-alert-relay/gatus-alert-relay
+
+## Store directories a tool run with cwd = repo root writes there (daemon-sweep guard, 2026-12-09)
+/data/

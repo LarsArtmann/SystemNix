@@ -52,6 +52,7 @@
     "summit-planner"
     "knowledge"
     "parca"
+    "nextd"
   ];
 
   # Public hosts living UNDER the split-horizon cloud zone. dnsblockd is

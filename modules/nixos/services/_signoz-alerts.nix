@@ -276,6 +276,31 @@ in
       interval = "30m";
       severity = "warning";
     };
+    # nextd dispatch queue (2026-12-09): the queue is the fleet's shared
+    # what-next surface — a dead daemon drops every agent session to file
+    # mode and a stale queue keeps dispatching yesterday's ranking (the
+    # 2026-11-20 vanished-binary incident aged the queue 3 days unnoticed).
+    # Both rules read the nextd.prom textfile collector
+    # (modules/nixos/services/nextd.nix) with the or-absent convention
+    # (git-push-lag pattern): collector death must never read as healthy.
+    "signoz/rules/nextd-service-down.json".source = mkRule {
+      name = "nextd Service Down";
+      description = "nextd daemon or its browser UI is down (nextd_daemon_up below 1), OR the nextd.prom collector is absent. The daemon's lease surface (claim/done/defer over the unix socket) is unanswerable and every agent session falls back to file mode. Check: journalctl --user -u nextd, then systemctl --user restart nextd.";
+      query = "(nextd_daemon_up < 1) or absent(nextd_daemon_up)";
+      target = 1;
+      step = 300;
+      interval = "10m";
+      severity = "critical";
+    };
+    "signoz/rules/nextd-queue-stale.json".source = mkRule {
+      name = "nextd Queue Stale (>45m without refresh)";
+      description = "The nextd dispatch queue has not refreshed for over 45 minutes (nextd_queue_stale 1; the refresh timer fires every 15 minutes, so this is three missed ticks) — nextd-refresh is failing or the daemon is wedged. Check: journalctl --user -u nextd-refresh, then run nextd trigger.";
+      query = "(nextd_queue_stale > 0) or absent(nextd_queue_stale)";
+      target = 1;
+      step = 300;
+      interval = "10m";
+      severity = "warning";
+    };
     # Chronic memory-throttle tripwire (2026-11-11): §17 only sweeps memory
     # throttle counters AT DEPLOY TIME, so a between-deploy thrasher (the
     # mr-sync-dashboard 149k class, 2026-10-10) was invisible again the

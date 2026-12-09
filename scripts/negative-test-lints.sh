@@ -1695,5 +1695,21 @@ if [ -z "$FILTER" ] || [[ ",$FILTER," == *,sdimage,* ]]; then
   fi
 fi
 
+# parca: the eBPF agent's sandbox contract, pinned by config.assertions in
+# parca.nix. Transient-unit trials on evo-x2 (2026-12-09) showed each of the
+# three settings alone stops the tracer at start ("open /proc/kallsyms:
+# permission denied", "unable to read kallsyms addresses"). The audit reads
+# the merged unit, so any author shape must fire.
+eval_case parca agent-kernel-logs-masked fail 'services.parca-agent must keep' \
+  'sed:modules/nixos/services/parca.nix:s|ProtectKernelLogs = false;|ProtectKernelLogs = true;|'
+eval_case parca agent-kernel-tunables-masked fail 'services.parca-agent must keep' \
+  'sed:modules/nixos/services/parca.nix:s|ProtectKernelTunables = false;|ProtectKernelTunables = true;|'
+eval_case parca agent-syslog-dropped fail 'services.parca-agent must keep' \
+  'sed:modules/nixos/services/parca.nix:s|CAP_IPC_LOCK CAP_SYSLOG|CAP_IPC_LOCK|'
+# The server's state directory is the hot-db mountpoint: DynamicUser would
+# replace it with a symlink (the 2026-12-01 emergency-boot class).
+eval_case parca server-dynamic-user fail 'services.parca: the server must not use DynamicUser' \
+  'sed:modules/nixos/services/parca.nix:s|User = "parca";|User = "parca"; DynamicUser = true;|'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
