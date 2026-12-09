@@ -4,14 +4,14 @@
 
 ## What it is
 
-`reports-system` is a report management web app (Go, templ/HTMX) whose own identity is **passkey-first** (cqrs-htmx usermgmt: WebAuthn), with TOTP and OAuth2/OIDC as optional upstream add-ons — **no provider is configured here**, so there is no Pocket ID sign-in button. Binary `server`, unit `reports-system.service`, system user `reports-system`, state under `/var/lib/reports-system`.
+`reports-system` is a report management web app (Go, templ/HTMX) whose own identity is **passkey-first** (cqrs-htmx usermgmt: WebAuthn), with TOTP and OAuth2/OIDC as optional upstream add-ons. Its login page offers two sign-in methods: the app's own passkey form and a native **Sign in with Pocket-id** button (a public PKCE client, live since generation 1040 on 2026-12-06; see "Native Pocket ID sign-in" below). The passkey form has no off switch: upstream refuses to start without a WebAuthn relying party (`internal/config/config.go`: `identity.webauthn.rpid is required: passkeys are the sign-in method`) and always mounts the provider (`internal/identity/identity.go`). Binary `server`, unit `reports-system.service`, system user `reports-system`, state under `/var/lib/reports-system`.
 
 ## Architecture
 
 | Piece   | Value                                                                                                          |
 | ------- | -------------------------------------------------------------------------------------------------------------- |
 | Listen  | `127.0.0.1:8113` (`lib/ports.nix` `reports-system`; the upstream module default is 8080, overridden here)       |
-| vHost   | `https://reports.home.lan`, registry layer **protected**: oauth2-proxy forward auth for clients outside the LAN, LAN bypass. External clients therefore authenticate twice (gateway, then the app's own passkey sign-in). |
+| vHost   | `https://reports.home.lan`, registry layer **protected**: oauth2-proxy forward auth for clients outside the LAN, LAN bypass. External clients therefore authenticate twice (gateway, then Pocket ID or the app's own passkey). The flip to `plain` is the documented end state now that the bootstrap account exists (owner decision open in `docs/todo/services.md`). |
 | Origin  | `services.reports-system.publicOrigin = https://reports.<domain>` — the WebAuthn rpid and the only origin allowed to assert a passkey. Leaving the upstream default (`https://reports.example.com`) makes every passkey ceremony fail the origin check. |
 | Runs as | system user `reports-system` (`StateDirectory = reports-system`); SystemNix hardening on top (`harden`, `MemoryMax = 1G`, `ProtectSystem = "strict"`, `ioTier.background`, `onFailure` alert routing) |
 | Truth   | three SQLite stores in `/var/lib/reports-system`: `reports.db` (reports), `cqrs.db` (report event journal) and `identity.db` (accounts, passkeys, sessions) |
@@ -36,32 +36,39 @@ SOPS_AGE_KEY=$(sudo cat /etc/ssh/ssh_host_ed25519_key | ssh-to-age -private-key)
 
 Rotation restarts `reports-system.service` automatically (`restartUnits` on both secrets and the template).
 
-## Native Pocket ID sign-in (not wired)
+## Native Pocket ID sign-in (live since generation 1040)
 
-The app can offer Pocket ID as a sign-in button (`identity.oauth2.providers` upstream, lazy OIDC discovery, `/auth/oauth/<provider>/begin` + `/callback`). Nothing is configured, so the login page shows passkeys only. Two constraints if it is ever enabled:
+The login page at `https://reports.home.lan/` offers **Sign in with Pocket-id** beside the passkey form (`identity.oauth2.providers` upstream, lazy OIDC discovery, `/auth/oauth/<provider>/begin` + `/callback`). Wired 2026-12-02, live since generation `system-1040` (2026-12-06 13:35). Re-probed 2026-12-09: `GET /` carries the button and `GET /auth/oauth/pocket-id/begin` answers 302 to `https://auth.home.lan/authorize?...code_challenge_method=S256`.
 
-- A provider **cannot** be declared through `REPORTS_*` env vars: Viper only reads env for keys it already knows, and a provider map has no default. It needs a YAML file passed as `services.reports-system.extraArgs = [ "--config" "/etc/reports-system/config.yaml" ]` (env still wins for every key both sides define):
+The app reads the provider from `/etc/reports-system/config.yaml`, rendered by `modules/nixos/services/reports-system.nix` (mode 0444; `restartTriggers` restarts the unit when it changes):
 
-  ```yaml
-  identity:
-    oauth2:
-      providers:
-        pocketid:
-          client_id: "<Pocket ID client id>"
-          client_secret_env: "REPORTS_OAUTH2_POCKETID_SECRET"
-          redirect_url: "https://reports.home.lan/auth/oauth/pocketid/callback"
-          scopes: ["openid", "email", "profile"]
-          issuer_url: "https://auth.home.lan"
-  ```
+```yaml
+identity:
+  oauth2:
+    providers:
+      pocket-id:
+        client_id: reports-system
+        client_type: public
+        issuer_url: https://auth.home.lan
+        redirect_url: https://reports.home.lan/auth/oauth/pocket-id/callback
+        scopes:
+        - openid
+        - email
+        - profile
+```
 
-  The client secret rides the same sops env template (`restartUnits` already covers it).
-- With native OIDC the `protected` registry layer double-auths (gateway, then the app). Decide the gateway question FIRST: `vHost.layer = "plain"` makes the app the only gate, `protected` keeps external SSO — see [../agents/forward-auth.md](../agents/forward-auth.md).
+- **Public client, no secret.** Client `reports-system` is a public PKCE client (`client_type: public`, S256 on every flow): Pocket ID stores no secret for it and this service holds none, so there is no `LoadCredential` bridge and nothing to rotate. It is registered through the registry entry (`services.integration.reports-system.oidc`: `pkceEnabled`, `isPublic`, the callback above).
+- **The provider cannot come from env.** Viper only reads `REPORTS_*` for keys it already knows, and a provider map has no default, hence the YAML file behind `extraArgs = [ "--config" configPath ]`; `REPORTS_*` env still wins for every key both sides define. The provider key, the client id and the callback are one `let` binding in the module, so the URL segment, the providers-map key and the registered callback cannot drift.
+- **Both buttons are passkey logins.** Pocket ID is passkey-only: its button moves the ceremony to `auth.home.lan` (one credential for every SSO service). The passkey form uses a separate credential bound to `reports.home.lan`, stored in this app's `identity.db`. That form has no off switch: upstream refuses to start without a WebAuthn relying party (`internal/config/config.go`: `identity.webauthn.rpid is required: passkeys are the sign-in method`) and always mounts the provider (`internal/identity/identity.go`). Adding one is an open owner decision (`docs/todo/upstream.md`).
+- **Gateway layer.** With native OIDC the `protected` registry layer double-auths for clients outside the LAN (gateway, then the app). `vHost.layer = "plain"` makes the app the only gate; that flip waits on the owner (`docs/todo/services.md`), see [../agents/forward-auth.md](../agents/forward-auth.md).
 
 ## First run after deploy
 
-Registration is the upstream default `auto`, which resolves to `bootstrap` outside development (`services.reports-system.registration`, upstream options `auto|open|bootstrap|closed`): exactly ONE account can register, it becomes the administrator, and registration then closes (403 `REGISTRATION_CLOSED`; `/auth/register` answers a 303 redirect to the login page).
+Registration is the upstream default `auto`, which resolves to `bootstrap` outside development (`services.reports-system.registration`, upstream options `auto|open|bootstrap|closed`): exactly ONE account can register, it becomes the administrator, and registration then closes (a register POST answers 403 `REGISTRATION_CLOSED`; a GET of `/auth/register` just serves the login page).
 
-Until that account exists, anyone who can reach the app can take the admin account. So the first-run step after a deploy is: open https://reports.home.lan and register the owner account immediately — with a PASSKEY, since that is the only sign-in method wired here. A passkey can only be created from `https://reports.home.lan` itself: the rpid comes from `publicOrigin`, so a visit through another hostname (or a plain-http port-forward) fails the WebAuthn origin check.
+Until that account exists, anyone who can reach the app can take the admin account. So the first-run step after a deploy is: open https://reports.home.lan immediately and claim the owner account, with Pocket ID or a PASSKEY (the first account becomes the administrator through either method). A passkey can only be created from `https://reports.home.lan` itself: the rpid comes from `publicOrigin`, so a visit through another hostname (or a plain-http port-forward) fails the WebAuthn origin check.
+
+On this host the step is done: the bootstrap account was created by the first Pocket ID login on 2026-12-06 19:26 (journal `oauth_login_begin` at 19:26:29; the account id is a ULID stamped 19:26:31), the login page hides the registration section and registration is closed. The step returns only after a restore of an `identity.db` that predates that account, which reopens the slot: claim it right after the restore.
 
 ## State and backups
 
@@ -97,7 +104,7 @@ Restore procedure (as root):
 - A missing or unreadable environment file no longer stops the server (the identity stack needs no secret); it only disables API tokens. A non-empty `REPORTS_IDENTITY_TOKEN_PEPPER` of fewer than 32 characters does fail startup.
 - Passkey ceremonies failing with an origin/rp-id error: `publicOrigin` does not name the hostname the browser shows. Fix the option, deploy, then re-enroll (passkeys bound to the old rpid are useless).
 - `journalctl -u reports-system` naming an empty `identity.oauth2.providers.<name>.client_secret_env`: a provider was configured without its secret in the environment file.
-- 403 `REGISTRATION_CLOSED` on register (and a 303 from `/auth/register` to the login page) is NOT an error: registration is closed because the administrator account already exists. To admit further accounts set the upstream option `services.reports-system.registration` to `open` (new accounts are viewers) and deploy; `closed` admits nobody.
+- 403 `REGISTRATION_CLOSED` on a register POST is NOT an error: registration is closed because the administrator account already exists (a GET of `/auth/register` just serves the login page). To admit further accounts set the upstream option `services.reports-system.registration` to `open` (new accounts are viewers) and deploy; `closed` admits nobody.
 - For application bugs: fix UPSTREAM in `/home/lars/projects/testing` with tests, never patched in SystemNix (see `docs/agents/integration-registry.md`, section "Consuming LarsArtmann Flakes").
 
 ## Ownership and doctrine
