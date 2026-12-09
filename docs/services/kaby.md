@@ -19,6 +19,10 @@ Deliberately absent: Home Manager, the evo-x2 service catalogue, the `modules/ni
 (evo-x2 scrapes nothing here yet), and sops (this host holds no secret). The box has to be debuggable at a desk three
 rooms away, so it carries nothing it does not need.
 
+**The desktop posture needs a password.** greetd authenticates through PAM/tuigreet, so a key-only account cannot log in
+graphically: run `passwd lars` on the box (or `nixos-enter --root /mnt -c 'passwd lars'` during the install) BEFORE
+flipping `kaby.desktop.enable`. SSH stays key-only either way, and the password is never stored in this repo.
+
 ## Identity facts
 
 - **Name:** `kaby`. There is NO `home.lan` record for it, on purpose: dnsblockd's local zone resolves every
@@ -38,7 +42,7 @@ rooms away, so it carries nothing it does not need.
 The image carries this flake at `/etc/kaby-flake`, so installing does not need a clone of this (private) repo on a box
 that has no key for it. The store paths still come from the network, so the installer ISO needs internet.
 
-1. Build the image on evo-x2: `nix run .#kaby-iso` (2-3 GB; `result-kaby-iso/iso/*.iso`).
+1. Build the image on evo-x2: `nix run .#kaby-iso` (1.6 GB measured 2026-12-09; `result-kaby-iso/iso/nixos-kaby.iso`).
 2. Write it to a USB stick (any writer; `dd if=<iso> of=/dev/sdX bs=4M status=progress oflag=sync`), boot the old PC from
    it (UEFI, CSM off).
 3. Partition and label. The installed config mounts **labels, not UUIDs** (see `hardware.nix` for why), so the two
