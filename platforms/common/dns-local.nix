@@ -51,6 +51,7 @@
     "pimsync"
     "summit-planner"
     "knowledge"
+    "parca"
   ];
 
   # Public hosts living UNDER the split-horizon cloud zone. dnsblockd is
