@@ -1,3 +1,18 @@
+## Live pool addendum (2026-12-09 20:35, passkey forms on the reports-system and summit-planner login pages: always on upstream, verified live, docs caught up, two owner decisions queued)
+
+Report: [2026-12-09_20-35_passkey-forms-on-reports-and-summit-planner-login-always-on-upstream-root-caused-live-verified-docs-caught-up-two-owner-decisions-queued-status-self-review.md](./2026-12-09_20-35_passkey-forms-on-reports-and-summit-planner-login-always-on-upstream-root-caused-live-verified-docs-caught-up-two-owner-decisions-queued-status-self-review.md).
+Answer to the owner's question ("Why are Passkeys enabled for reports.home.lan and summit-planner.home.lan/login?"): both apps sit on the cqrs-htmx `setup` bundle, where WebAuthn is the
+mandatory primary sign-in and an OIDC provider is an add-on beside the passkey form; reports-system (lock `0e86ff3`) refuses to start without a relying party and summit-planner
+(lock `7a039ab`) has no flag for it, so no SystemNix-only fix exists, and Pocket ID is passkey-only itself. Live-proven: both pages render the form plus the Pocket ID button, both begin
+routes answer 302 to `auth.home.lan` (a completed authorization was not tested), both are live since generation 1040 (2026-12-06, not 1042 as other reports' dates suggest); both
+accounts were created through Pocket ID and hold no app-local passkey. Fixed: runbook `docs/services/reports-system.md` (claimed no Pocket ID button), `docs/services/summit-planner.md`
+(recovery text), CHANGELOG (missing entry; "deploy pending" on summit-planner), four stale code comments (parse-checked). Rows: two `[decision]` (Pocket-ID-only or keep the form,
+`docs/todo/upstream.md`; flip the reports-system gateway layer, `docs/todo/services.md`), the finished summit-planner wiring row moved to its library as `[blocked:user]` (one owner
+login on the fixed build remains), one new queue row with twin (post-deploy-check Pocket ID door leg; net queue change zero), three library-only rows harvested from the
+2026-12-02 19:49 report plus an end-of-file harvest addendum there (a Source citation had taken that mostly unharvested report off the gate's list; 16 of its follow-ups still have no
+row), one library row for a 30-second `/login` poller. Tree: every flake eval was red from about 19:46 (foreign `nextd.nix`, leaf-level `services.catalog` guard) until its session
+fixed it by 20:37; green again at 21:07. Nothing deployed, no upstream repo touched.
+
 ## Live pool addendum (2026-12-09 20:30, media-atlas Pocket ID sign-in: failed inside Pocket ID, hub stopped by hand, IdP error log line landed)
 
 Report: [2026-12-09_20-30_media-atlas-sign-in-failed-inside-pocket-id-sqlite-busy-hub-hand-stopped-idp-error-diagnostic-landed-csrf-secure-gap-parca-blob-in-history-status-self-review.md](./2026-12-09_20-30_media-atlas-sign-in-failed-inside-pocket-id-sqlite-busy-hub-hand-stopped-idp-error-diagnostic-landed-csrf-secure-gap-parca-blob-in-history-status-self-review.md).
