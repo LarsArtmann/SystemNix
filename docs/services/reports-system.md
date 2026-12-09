@@ -13,6 +13,7 @@
 | Listen  | `127.0.0.1:8113` (`lib/ports.nix` `reports-system`; the upstream module default is 8080, overridden here)       |
 | vHost   | `https://reports.home.lan`, registry layer **protected**: oauth2-proxy forward auth for clients outside the LAN, LAN bypass. External clients therefore authenticate twice (gateway, then Pocket ID or the app's own passkey). The flip to `plain` is the documented end state now that the bootstrap account exists (owner decision open in `docs/todo/services.md`). |
 | Origin  | `services.reports-system.publicOrigin = https://reports.<domain>` — the WebAuthn rpid and the only origin allowed to assert a passkey. Leaving the upstream default (`https://reports.example.com`) makes every passkey ceremony fail the origin check. |
+| Config file | `/etc/reports-system/config.yaml` (mode 0444, carries no secret: the client is public), rendered by `modules/nixos/services/reports-system.nix` and read through `extraArgs = [ "--config" … ]`; a change restarts the unit (`restartTriggers`) |
 | Runs as | system user `reports-system` (`StateDirectory = reports-system`); SystemNix hardening on top (`harden`, `MemoryMax = 1G`, `ProtectSystem = "strict"`, `ioTier.background`, `onFailure` alert routing) |
 | Truth   | three SQLite stores in `/var/lib/reports-system`: `reports.db` (reports), `cqrs.db` (report event journal) and `identity.db` (accounts, passkeys, sessions) |
 | Backup  | `reports-system-backup.timer`, nightly 03:25 local + up to 5 min random delay, `Persistent`                     |
@@ -103,6 +104,7 @@ Restore procedure (as root):
 - `journalctl -u reports-system -n 50` is the first look.
 - A missing or unreadable environment file no longer stops the server (the identity stack needs no secret); it only disables API tokens. A non-empty `REPORTS_IDENTITY_TOKEN_PEPPER` of fewer than 32 characters does fail startup.
 - Passkey ceremonies failing with an origin/rp-id error: `publicOrigin` does not name the hostname the browser shows. Fix the option, deploy, then re-enroll (passkeys bound to the old rpid are useless).
+- No **Sign in with Pocket-id** button on the login page: the provider map is empty because Pocket ID is not enabled on the host (`pocketIdOn` is false in `modules/nixos/services/reports-system.nix`), or the server is not started with `--config /etc/reports-system/config.yaml`; read the live unit to tell the two apart.
 - `journalctl -u reports-system` naming an empty `identity.oauth2.providers.<name>.client_secret_env`: a provider was configured without its secret in the environment file.
 - 403 `REGISTRATION_CLOSED` on a register POST is NOT an error: registration is closed because the administrator account already exists (a GET of `/auth/register` just serves the login page). To admit further accounts set the upstream option `services.reports-system.registration` to `open` (new accounts are viewers) and deploy; `closed` admits nobody.
 - For application bugs: fix UPSTREAM in `/home/lars/projects/testing` with tests, never patched in SystemNix (see `docs/agents/integration-registry.md`, section "Consuming LarsArtmann Flakes").
