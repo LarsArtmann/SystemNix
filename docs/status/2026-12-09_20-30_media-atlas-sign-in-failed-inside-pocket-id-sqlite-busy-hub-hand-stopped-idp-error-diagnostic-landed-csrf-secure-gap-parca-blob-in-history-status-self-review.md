@@ -65,8 +65,8 @@ fault in anything read here. What blocks a working sign-in is the identity provi
 
 Every line below was a command run and read back in this pass (2026-12-09 13:55 to 19:54).
 
-1. **Subagents accounted for.** Eight dispatches over the whole session: six finished (massimo, akiko, madeline, betty, tiago, linda, plus
-   celeste in this pass: seven), one failed after work that was verified earlier (freddy, the CSRF deadlock fix), one was interrupted before its
+1. **Subagents accounted for.** Nine dispatches over the whole session: seven finished (massimo, akiko, madeline, betty, tiago, linda, and
+   celeste in this pass), one failed after work that was verified earlier (freddy, the CSRF deadlock fix), one was interrupted before its
    first tool call (`atlas-plan-execution-note`, 0 calls; linda redid its job, media-atlas `1b60a64`). Nothing is running.
 2. **Why the sign-in failed, from the IdP's own log.** Pocket ID at app time 21:48:48 and 21:48:58: `ERR Failed to authorize request
    app=pocket-id version=2.19.3 error="database is locked (5) (SQLITE_BUSY)"`, each followed by `status=303 method=GET path=/authorize`,
@@ -214,17 +214,19 @@ Every line below was a command run and read back in this pass (2026-12-09 13:55 
 | 14 | CV: commit or discard the dependency wave, lift the daemon pause, then the go.sum tidy and the pins | Medium | M | Bug | item 6's row |
 | 15 | Owner: rule on IO-PAUSE versus a running deploy | Medium | S | Decision | `docs/todo/stability.md` decision row (2026-12-09 13:05) |
 | 16 | Identify the Go client that sent the three authorize requests of 15:04 to 15:06 | Low | S | Cleanup | not harvested: unknown owner |
-| 17 | media-atlas: squash or drop the non-compiling intermediate `10771cc` when pushing | Low | S | Cleanup | not harvested: push hygiene, owner |
+| 17 | media-atlas: squash or drop commit `10771cc` when pushing (the subagent reported it as a non-compiling intermediate of the test; not re-checked) | Low | S | Cleanup | not harvested: push hygiene, owner |
 | 18 | Repo rule candidates from section e items 1 to 4 into `AGENTS.md` | Medium | S | Documentation | not harvested: the owner's word |
 | 19 | Run `nix flake check --no-build` after the next Nix change (none in this pass) | Low | S | Quality | no row needed |
 | 20 | Owner: say whether agents may start a hand-stopped unit when asked to test it | Medium | S | Decision | question 1 below |
 
 Nineteen rows: a larger list would be padding. Items 11 and 12 are design options, not commitments.
 
-**Harvest record:** updated this pass: two rows in `docs/todo/services.md`, both library-only tags (`[blocked:user]`, `[blocked:push]`), so
-no queue one-liner applies. New: one decision row in `docs/todo/upstream.md` (fourth new row of the session; the header's live-failure
-exception, see d.2 item 7). Deliberately not harvested: items 2 and 8 (owned by the generation 1043 review, minting here would duplicate),
-items 4, 5, 10, 16, 17 and 18 (owner action, another repository, or unknown owner; each names where it belongs).
+## Harvest record
+
+Updated this pass: two rows in `docs/todo/services.md`, both library-only tags (`[blocked:user]`, `[blocked:push]`), so no queue one-liner
+applies. New: one decision row in `docs/todo/upstream.md` (fourth new row of the session; the header's live-failure exception, see d.2 item
+7). Deliberately not harvested: items 2 and 8 (owned by the generation 1043 review, minting here would duplicate), items 4, 5, 10, 16, 17 and
+18 (owner action, another repository, or unknown owner; each names where it belongs).
 
 ## g) Questions I cannot answer myself
 
