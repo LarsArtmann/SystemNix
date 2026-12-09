@@ -1257,6 +1257,22 @@ in
             "geometrikks-db-backup.service"
           ];
         };
+        # Parca continuous profiling (2026-12-09): profile blocks and the
+        # debuginfo store churn (GBs per census) and are fully regenerable,
+        # so they leave the QLC @ snapshot set. cow=false: deletion must free
+        # at once and the server has no integrity to protect (a lost store
+        # costs history, never data of record). Stance: parca carries
+        # StateDirectory=parca, so its implicit RequiresMountsFor fails the
+        # unit closed on a detached Samsung instead of shadow-writing to the
+        # QLC root; parca-agent requires the server and stops with it. The
+        # state was empty when this entry landed, so the empty-subvol
+        # shadow-split landmine cannot spring.
+        entries.parca = {
+          path = "/var/lib/parca";
+          cow = false;
+          unit = "parca.service";
+          extraUnits = [ "parca-metrics.service" ];
+        };
       };
       # User cache subvolumes → Samsung TLC (2026-09-18/19 IO-audit
       # relocation): the nix fetch cache (~8.7 G gitv3+tarballs) leaves the
@@ -1323,6 +1339,11 @@ in
       # HTTP health for PostgreSQL + Redis (neither speaks HTTP): the Gatus
       # "PostgreSQL"/"Redis" checks and the PapDashboard dots read it.
       infra-health.enable = true;
+      # Continuous profiling: whole-host eBPF CPU sampling (parca-agent) plus
+      # the Parca server that stores and serves the profiles at
+      # parca.home.lan. The server's state is the hot-db "parca" subvolume
+      # (entries above). Runbook: docs/services/parca.md.
+      parca.enable = true;
       website-deploy-monitor.enable = true;
       multi-wm.enable = true;
       # Review-only systemd tooling (LAN bypass, no auth) — disabled by
