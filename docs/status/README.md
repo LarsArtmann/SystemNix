@@ -20,8 +20,9 @@ hand stop (`systemctl stop media-atlas.service`, sudo journal pts/82; `https://m
 `sudo systemctl start media-atlas.service`; not restarted by the session). The owner's two sign-in attempts of 2026-12-08 21:48 (hub journal
 21:50:32, client 192.168.1.22) did NOT complete: Pocket ID logged `Failed to authorize request ... database is locked (5) (SQLITE_BUSY)` on
 both and answered 303 without a code, so the hub bounced to the login page and logged nothing (the OAuth library reads only `code` and
-`state`). Pocket ID's authenticated authorize failed 71 of 71 times between 2026-12-08 18:55:31 and 2026-12-09 01:26:31 (last success
-2026-12-08 11:56:45, no attempt since), so no SSO login of any client worked in that window; the IdP has been quiet since 01:27. The hub
+`state`). Pocket ID completed no authorization from 2026-12-08 18:55:31 on (74 authorize writes failed, 26 requests rejected `invalid_client`, last
+completed one 2026-12-08 11:56:45; three automated attempts failed again at 15:04 to 15:06 on 12-09), so no SSO login of any client worked in
+that window and a retry can still bounce. The hub
 wiring needs no change (discovery, client row, unit network and TLS trust, boot-time secret read all checked). media-atlas local master logs
 the IdP error on the callback from now on (push and lock float pending); the library-level fix is an owner decision row in
 `docs/todo/upstream.md`. Second finding: the deployed build `atlas-dda43cd` issues its CSRF cookie without the `Secure` flag (boot WARN
