@@ -205,13 +205,11 @@ in
       # IOMMU enabled — required for full 128GB memory mapping on Strix Halo.
       # Previously set to "off" for ~6% memory read improvement, but this prevented
       # the kernel from seeing the upper 64GB of RAM (only 64GB of 128GB visible).
+      # No "iommu.pt=1" either (checked 2026-12-08): KFD already puts the GPU in
+      # an identity domain by itself — /sys/class/drm/card1/device/iommu_group/type
+      # reads "identity" live while every other device reads DMA or DMA-FQ — and
+      # a global pt would only loosen isolation for NVMe, USB and NIC.
       "amd_iommu=on"
-      # Passthrough domain (2026-12-08): keeps the IOMMU on (the "off" trap
-      # above) but maps devices 1:1, so GPU DMA takes no IOTLB miss. Community
-      # Strix Halo measurements: +1-7% prompt processing, decode within noise
-      # (github:Nathanw1014/strix-halo-llamacpp). UNMEASURED here; takes
-      # effect at the next reboot only. Rollback = delete the line.
-      "iommu.pt=1"
       # ── pstore: kernel panic/oops log capture in UEFI NVRAM ──────────
       # Survives reboots — critical for diagnosing GPU driver hangs and kernel
       # panics when journald never gets to flush. systemd-pstore auto-mounts /sys/fs/pstore.
