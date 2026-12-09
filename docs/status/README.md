@@ -1,3 +1,18 @@
+## Live pool addendum (2026-12-09 13:05, media-atlas Pocket ID sign-in live, session close)
+
+One report on the media-atlas ⇄ Pocket ID task ("make sure media-atlas is properly connected to OAuth"), manager mode with subagents:
+`2026-12-08_20-45_media-atlas-pocket-id-live-csrf-deadlock-fixed-upstream-post-deploy-false-fail-fixed-guard-pause-stalled-forced-deploy-full-status-self-review.md`.
+The door is LIVE since generation 1042 (2026-12-07 21:51, carried by another session's forced deploy): hub `atlas-dda43cd` with the OIDC
+flags, client `media-atlas` provisioned, door probe `page=200 button=yes begin=302 issuer=302 register=404` on 1042 and again on 1043.
+The owner step that remains: the first Pocket ID login at `https://map.home.lan` creates the single account (0 users on 2026-12-08
+19:38, no allow-list). Fixed in tree and verified: the post-deploy door leg no longer grades a healthy probe FAIL (call-site pin,
+fixture suite 217 pass, also on read-only staging, which the nix sandbox needs); negative tests `CASES=mediaatlasoidc` 7 pass.
+Upstream: media-atlas `go test` deadlock fixed on local master (suite ok at `a391b91`), browser-history tip compiles; CV not repaired
+(a foreign uncommitted dependency wave plus a paused auto-commit daemon since 2026-12-08 hold the shared tree). The lock stays held
+at media-atlas `dda43cdc4`, cv `ad887fe65`, browser-history `e40814c06` until the pushes. Root-caused on the way: the guard's IO-PAUSE
+SIGSTOPped a forced deploy's own §11 nix-daemon worker for 3600 s (decision row in `docs/todo/stability.md`). Nothing deployed by
+this session.
+
 ## Live pool addendum (2026-12-09 02:43, generation 1043 deploy review: the switch restarted nine hand-stopped units)
 
 One REVIEW answer in chat, then a STATUS report with self-review (owner pasted the 2026-12-08 17:08 deploy log, report-then-wait):
