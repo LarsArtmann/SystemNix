@@ -20,14 +20,17 @@
 #     freshness, system-health metrics)
 #
 # - Binds 127.0.0.1:${ports.reports-system}. The registry vHost stays Layer 2
-#   protected (oauth2-proxy for external clients, LAN bypass) because
-#   registration is still open (no account exists yet, so anyone who reaches
-#   the app could claim the bootstrap administrator). The app ALSO speaks
-#   native OIDC: Pocket ID is a sign-in button on its login page, wired below
-#   as a public PKCE client. External clients therefore authenticate twice
-#   (gateway, then Pocket ID or a passkey) — not a loop, but the flip to
-#   vHost.layer = "plain" is the right end state once the first account
-#   exists (docs/todo/services.md).
+#   protected (oauth2-proxy for external clients, LAN bypass). The layer was
+#   kept because registration was open (anyone who reached the app could
+#   claim the bootstrap administrator); that account exists since 2026-12-06
+#   (first Pocket ID login, registration closed), so the reason has lapsed
+#   and the flip to vHost.layer = "plain" is an open owner decision until it
+#   is taken (docs/todo/services.md). The app ALSO speaks native OIDC: Pocket
+#   ID is a sign-in button on its login page, wired below as a public PKCE
+#   client. External clients therefore authenticate twice (gateway, then
+#   Pocket ID or the app's own passkey); that is twice, not a loop. The
+#   passkey form has no upstream off switch (WebAuthn is the app's mandatory
+#   primary method).
 #   (Supersedes "has its own login and no OIDC": OIDC sign-in buttons
 #   arrived with the cqrs-htmx identity migration, deployed 2026-11-29.)
 # - publicOrigin MUST be the real origin: it is the WebAuthn rpid and the
