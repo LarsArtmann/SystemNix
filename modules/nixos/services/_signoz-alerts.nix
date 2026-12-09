@@ -301,6 +301,22 @@ in
       interval = "10m";
       severity = "warning";
     };
+    # Parca continuous profiling (2026-12-09): the parca-metrics textfile
+    # collector (modules/nixos/services/parca.nix) rewrites
+    # parca_profile_fresh every 5 minutes; it is 1 while the server holds
+    # process labels for the last 10 minutes. A sampler that died leaves a
+    # host that merely looks quiet, so this gauge is the one signal that
+    # separates "idle" from "blind". Or-absent convention (git-push-lag
+    # pattern): a dead collector must never read as healthy.
+    "signoz/rules/parca-profiles-stale.json".source = mkRule {
+      name = "Parca Profiles Stale (no samples stored for 10m)";
+      description = "parca_profile_fresh is 0: the Parca server holds no process labels for the last 10 minutes, so continuous profiling is blind while every other panel looks normal. parca-agent died, cannot reach the server, or the hot-tier mount /var/lib/parca is absent. Check: systemctl status parca parca-agent; journalctl -u parca-agent -u parca -n 50. Runbook: docs/services/parca.md";
+      query = "(parca_profile_fresh < 1) or absent(parca_profile_fresh)";
+      target = 1;
+      step = 300;
+      interval = "10m";
+      severity = "warning";
+    };
     # Chronic memory-throttle tripwire (2026-11-11): §17 only sweeps memory
     # throttle counters AT DEPLOY TIME, so a between-deploy thrasher (the
     # mr-sync-dashboard 149k class, 2026-10-10) was invisible again the
