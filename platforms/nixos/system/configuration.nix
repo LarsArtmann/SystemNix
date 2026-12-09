@@ -507,6 +507,10 @@ in
     services = {
       udisks2.enable = true;
       sops-config.enable = true;
+      # nextd dispatch queue (hand-placed user daemon): system-side
+      # integration only — textfile collector, registry entry, dashboard
+      # tile, vHost. Runbook: docs/services/nextd.md
+      nextd-monitor.enable = true;
       # CrowdSec engine (agent + LAPI on loopback:8082, metrics :6061).
       # Stage 1: detection only — sshd + Caddy acquis, LAN whitelisted, NO
       # bouncer yet. Runbook: docs/services/crowdsec.md; adoption decision
