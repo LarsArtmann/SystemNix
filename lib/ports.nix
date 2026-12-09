@@ -381,6 +381,12 @@
         # PapDashboard dots read /postgres and /redis off this port.
         infra-health = 8114;
 
+        # parca — continuous profiling (services.parca): the Parca server
+        # (UI, query API and gRPC share it) on one loopback port, the eBPF
+        # sampling agent's own /metrics endpoint on the next.
+        parca = 8115;
+        parca-agent = 8116;
+
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (
