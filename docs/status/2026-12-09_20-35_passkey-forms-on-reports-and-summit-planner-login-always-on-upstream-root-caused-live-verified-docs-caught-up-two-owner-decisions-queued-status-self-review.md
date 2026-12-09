@@ -6,7 +6,7 @@
 
 **NOT verified here:** reports-system's `identity.db` (root-owned, unreadable to an agent, so "no app-local passkey" rests on its journal and on the account id's timestamp); a Pocket ID authorization completed end to end (it needs the owner's passkey; the 20:30 media-atlas addendum in `docs/status/README.md` reports none completed between 2026-12-08 11:56:45 and its writing, and Pocket ID's own journal shows no `database is locked` or failed-authorization line since 18:00 today, so the door probes below prove the 302 to the IdP, not a finished login); the failing-button cases of the older troubleshooting list (not reproduced); anything about other services, CI or the rest of the backlog. IO pressure ran at 50 to 80 % (`/proc/pressure/io` some avg10) for most of the session, so no heavy eval was attempted.
 
-**Pinned at report time:** HEAD `cdd50743f` (`git rev-parse --short HEAD`, 21:18 CET). The unpushed range was rewritten by another session during this session (reflog `fast-import`, the parca store prune described in `docs/status/README.md`). The five hashes this session named in chat (`f3d2aac9e`, `7e2241a69`, `65459f436`, `fde2bbde8`, `38e655a9c`) are pre-rewrite objects and are not ancestors of master (`git merge-base --is-ancestor` exits non-zero for all five). The same changes sit under the hashes in section a.9.
+**Pinned at report time:** HEAD `cdd50743f` (`git rev-parse --short HEAD`, 21:18 CET). The unpushed range was rewritten by another session during this session (reflog `fast-import`, the parca store prune described in `docs/status/README.md`). The five hashes this session named in chat (`f3d2aac9e`, `7e2241a69`, `65459f436`, `fde2bbde8`, `38e655a9c`) are pre-rewrite objects and are not ancestors of master (`git merge-base --is-ancestor` exits non-zero for all five). The same changes sit under the hashes quoted in sections a.5 to a.9.
 
 ---
 
@@ -29,7 +29,7 @@ Both pages show a passkey form because both apps are built on cqrs-htmx `usermgm
 | summit-planner account | one user, created 2026-12-06 19:27:34 through Pocket ID, super_admin at 19:29:21; the identity journal holds five events (user, Pocket ID link, session, oauth2 login, membership) and no credential event | read-only SQLite over `~/.config/summit-planner/identity.db`, journal |
 | Pocket ID | passkey-based: its 62 live JS chunks contain 41 `passkey` and 19 `webauthn` hits | bundles fetched from `auth.home.lan` |
 | Flake eval | green at 21:07 (`nix eval --raw .#formatter.x86_64-linux.name` prints `treefmt`); it was red for every eval from about 19:46 until at least 20:05 and at most 20:37 | three failing `nix fmt` / `nix eval` runs, then the green probe; cause and fix in d.7 |
-| TODO gate | identical before and after this session: 3583 open queue rows (cap 3555), 132 queue/library drifts, 146 unharvested reports, `OK: TODO queue/library structure clean`, rc 0 | `bash scripts/check-todo-system.sh`, three runs |
+| TODO gate | identical before and after this session: 3583 open queue rows (cap 3555), 132 queue/library drifts, 146 unharvested reports, `OK: TODO queue/library structure clean`, rc 0 | `bash scripts/check-todo-system.sh`, four runs (baseline, after the first edits, after the self-harvest, with this report in place); this report is not on the UNHARVESTED list |
 
 ---
 
@@ -46,7 +46,7 @@ Both pages show a passkey form because both apps are built on cqrs-htmx `usermgm
 | 7 | **CHANGELOG**: the missing reports-system Pocket ID entry added; summit-planner's entry no longer says "deploy pending" (both live since generation 1040; summit-planner's callback fix since 1042) | commit `7d7c85702` |
 | 8 | **Four stale code comments corrected**, each parse-checked in the same batch (`nix-instantiate --parse` OK): the reports-system module header (claimed no account exists), the summit-planner module header (claimed a passkey was re-registered at the new origin; the store contradicts it), `lib/ports.nix` ("no OAuth2 provider wired"), `platforms/nixos/system/configuration.nix` ("no native Pocket ID button") | commits `3a053509f`, `048dcf166`, `5e9c1c48e`, `71244de96` |
 | 9 | **TODO surfaces brought in line.** Two `[decision]` rows (Pocket-ID-only or keep the form; flip the reports-system gateway layer); the finished summit-planner wiring row retagged and moved to its library; one new queue row with its library twin (the Pocket ID door leg in post-deploy-check); three library-only rows harvested from the older wiring report; one library row for the `/login` poller | commits `f190cdc5c` (both decision rows and the retagged library row), `4b8980ee5` (queue), `39595c407` (services.md, monitoring.md, the addendum on the 2026-12-02 report); gate identical to baseline |
-| 10 | **Formatter**: the pinned treefmt wrapper (store path `vskycf10ycg...`, the SystemNix excludes config) reports `formatted 10 files (0 changed)` with `--fail-on-change` on all twelve touched files | run at 21:10 CET |
+| 10 | **Formatter**: the pinned treefmt wrapper (store path `vskycf10ycg...`, the SystemNix excludes config) reports `formatted 10 files (0 changed)` with `--fail-on-change` on all twelve touched files | run at 21:10 CET; a second pass at 21:44 on this report, the README addendum and the older report's addendum: `formatted 3 files (0 changed)` |
 
 ## b) PARTIALLY DONE
 
