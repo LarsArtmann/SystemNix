@@ -196,6 +196,14 @@
 
 ## §f. Next tasks (priority order)
 
+**Harvest state: HARVESTED 2026-12-09.** Every item below was carried into the closing report
+[2026-12-08 20:45](./2026-12-08_20-45_media-atlas-pocket-id-live-csrf-deadlock-fixed-upstream-post-deploy-false-fail-fixed-guard-pause-stalled-forced-deploy-full-status-self-review.md):
+the deploy landed (generation 1042), the door is healthy, the upstream test deadlock and the post-deploy false red are fixed. The
+remaining asks are the library rows "media-atlas: first Pocket ID login at https://map.home.lan creates the single account slot,
+allow-list decision open" and "Float the SystemNix lock off the three held-back inputs once their upstream fixes are pushed"
+(`docs/todo/services.md`) and the decision row "IO-PAUSE must not stall a running deploy" (`docs/todo/stability.md`); no queue
+row was minted, every remaining item is owner- or push-gated.
+
 1. Harvest this report's §f into `TODO_LIST.md` queue one-liners and the matching domain libraries (at most three new queue rows; the rest stay library rows).
 2. Read the outcome of the foreign deploy started 16:06:15 (`/var/log/systemnix-deploys/2026-12-07_16-06-27.log`): switched or not, which generation, did `media-atlas` restart with the OIDC flags.
 3. If it did not switch: fire ONE unforced deploy from `~/.cache/media-atlas-oidc/deploy-wt` when `deploy-fire-when-calm.sh --probe` says CALM; never a second holder.
