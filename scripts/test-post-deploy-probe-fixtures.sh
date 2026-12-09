@@ -601,7 +601,11 @@ $line" "$1"
   mut_leg() {
     local desc="$1" want="$2" marker="$3" out rc=0
     mkdir -p "$WORK/mut/lib"
-    cp "$here/lib/media-atlas-auth-gate-probe.sh" "$WORK/mut/lib/media-atlas-auth-gate-probe.sh"
+    if ! cp -f "$here/lib/media-atlas-auth-gate-probe.sh" "$WORK/mut/lib/media-atlas-auth-gate-probe.sh"; then
+      bad "mutation $desc: could not refresh the copy of the lib"
+      return
+    fi
+    chmod u+w "$WORK/mut/lib/media-atlas-auth-gate-probe.sh"
     "$4" "$WORK/mut/lib/media-atlas-auth-gate-probe.sh"
     if cmp -s "$here/lib/media-atlas-auth-gate-probe.sh" "$WORK/mut/lib/media-atlas-auth-gate-probe.sh"; then
       bad "mutation $desc: a NO-OP (the copy equals the lib, so the mutation no longer matches)"
