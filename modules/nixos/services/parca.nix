@@ -259,8 +259,15 @@ _: {
               # directories, node_modules native modules): the agent must
               # be able to open them.
               ProtectHome = false;
-              # bpf(), perf_event_open() and the memlock accounting.
-              CapabilityBoundingSet = "CAP_SYS_ADMIN CAP_BPF CAP_PERFMON CAP_SYS_RESOURCE CAP_IPC_LOCK";
+              # The eBPF tracer reads /proc/kallsyms for kernel frame
+              # names; ProtectKernelTunables makes that file unreadable
+              # (sandbox trial 2026-12-09: "open /proc/kallsyms: permission
+              # denied", the agent exits 2 in under a second).
+              ProtectKernelTunables = false;
+              # bpf(), perf_event_open() and the memlock accounting;
+              # CAP_SYSLOG reads real kallsyms addresses under
+              # kernel.kptr_restrict=1.
+              CapabilityBoundingSet = "CAP_SYS_ADMIN CAP_BPF CAP_PERFMON CAP_SYS_RESOURCE CAP_IPC_LOCK CAP_SYSLOG";
               ReadWritePaths = [ "/run/parca-agent" ];
             })
             (serviceDefaults { })
@@ -322,10 +329,9 @@ _: {
                 "PARCA_STATE_DIR=${stateDir}/bucket"
                 "PARCA_METRICS_DIR=${textfileDir}"
               ];
-              ReadWritePaths = [
-                textfileDir
-                "${stateDir}/bucket/debuginfo"
-              ];
+              # Reads of the state directory need no grant (it belongs to
+              # this user); only the textfile output is written.
+              ReadWritePaths = [ textfileDir ];
               RestrictAddressFamilies = [
                 "AF_INET"
                 "AF_INET6"
@@ -355,6 +361,10 @@ _: {
             })
             (serviceOneshotDefaults { })
             {
+              # The stored objects belong to the server's user, so the prune
+              # runs as that user: no capability is needed to delete them.
+              User = "parca";
+              Group = "parca";
               ExecStart = toString (pkgs.writeShellScript "parca-debuginfo-prune" ''
                 dir=${stateDir}/bucket/debuginfo
                 [ -d "$dir" ] || exit 0
