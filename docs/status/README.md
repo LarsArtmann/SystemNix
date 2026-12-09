@@ -38,12 +38,17 @@ the IdP error on the callback from now on (push and lock float pending); the lib
 `httputil: CSRFConfig: Secure is false`; only the session cookie's flag is derived at that rev); fixed on media-atlas master since `0bc9c40`,
 it rides the same lock float. Unrelated finding for the owner: auto-commit `e54163cf5` holds another session's parca store
 (`data/metastore`, a 2147483646-byte blob) in the repo root; a push will be refused until it is rewritten out.
-Parca-store update (2026-12-09 19:50): three auto-commits carry it (`e54163cf5`, `204a7d78d`, `b4cd54d15`), every big blob
+Parca-store update (2026-12-09 19:50): three auto-commits carried it (`e54163cf5`, `204a7d78d`, `b4cd54d15`), every big blob
 is sparse (12 non-zero bytes, no profile data), and the remote never received it (`4510a9ef8` holds no `data/metastore`).
-Contained in `7e2241a69`: `/data/` is ignored and the files are untracked (still on disk). The rewrite of the unpushed range is
-NOT applied; it is dry-run-proven at `7e2241a69` in a sandbox clone: `git filter-repo --force --partial --refs
-4510a9ef8..master --path data/metastore --invert-paths` prunes exactly the three store-only commits (42 to 39), leaves the
-tip tree identical, leaves no blob over 1 MB reachable from master, and takes about 2 s.
+Contained in `f190cdc5c` (pre-rewrite `7e2241a69`): `/data/` is ignored and the files are untracked; another actor removed the
+directory from disk around 19:45. REWRITTEN OUT at 20:59:31 with `printf 'Y\n' | git filter-repo --force --partial --refs
+4510a9ef8..master --path data/metastore --invert-paths`: exactly the three store-only commits pruned (68 to 65), tip tree
+identical (`cff5f3daa` to `34254672e`), no ref left on the old lineage, largest blob in the push range 1.66 MB
+(`TODO_LIST.md`), and `git push --dry-run` answers a plain fast-forward (no push was run). The stdin answer is needed because
+`.git/filter-repo/already_ran` from 2026-10-29 makes filter-repo ask "continuation of the previous run (Y/N)?", which a closed
+stdin turns into `EOFError` before anything is written (the owner's first attempt, 2026-12-09 evening). Rev citations in
+reports written between 13:31 and 20:41 on 2026-12-09 name pre-rewrite SHAs: translate them through `.git/filter-repo/commit-map`
+(old to new). The detached worktrees `borg-offsite-20261209/wt` and `perf-eval/wt` still sit on the old lineage.
 
 ## Live pool addendum (2026-12-09 13:05, media-atlas Pocket ID sign-in live, session close)
 
