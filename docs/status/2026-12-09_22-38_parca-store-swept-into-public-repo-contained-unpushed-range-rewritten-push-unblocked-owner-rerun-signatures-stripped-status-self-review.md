@@ -183,7 +183,8 @@ was kept (answer Y), so the 2026-10-29 `commit-map` survived and was extended. T
 
 **Split brains?** Yes, small: the parca story now lives in four places with different wording (the 12-08 and 20:30 reports of
 other sessions, the `README.md` paragraph, the `AGENTS.md` bullet), and the fix command in two. My wrong binary name is what
-that costs. One of them should own the story and the others should point at it.
+that costs. One of them should own the story and the others should point at it. The 22:38 addendum at the top of
+`docs/status/README.md` (added at 22:55) links to this report and is a pointer, not another copy.
 
 **Ghost systems?** Two candidates, neither checked: the push-lag tripwire (`systemnix_git_ahead_by`) existed for exactly this
 outage and I did not read whether it fired or was seen; and the `.gitignore` "daemon-sweep guards" cover known paths only.

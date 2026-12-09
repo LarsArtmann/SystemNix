@@ -1,3 +1,17 @@
+## Live pool addendum (2026-12-09 22:38, parca store in a public repo: nothing private, never on the remote, contained, unpushed range rewritten, pushed by the owner)
+
+Report: [2026-12-09_22-38_parca-store-swept-into-public-repo-contained-unpushed-range-rewritten-push-unblocked-owner-rerun-signatures-stripped-status-self-review.md](./2026-12-09_22-38_parca-store-swept-into-public-repo-contained-unpushed-range-rewritten-push-unblocked-owner-rerun-signatures-stripped-status-self-review.md).
+Answer to the owner's question ("this project is public ... this is not gonna leak private data is it?!"): no. The swept `data/metastore` was an empty
+parca store (12 non-zero bytes in each of the 2 GiB and 128 MiB blobs), it sat in three local commits only, and the remote never received it (API 404 before
+and after the push). Contained 19:40:46 (`f190cdc5c`): `/data/` ignored, files untracked. Rewritten out 20:59:31 after the owner's own attempt died on
+filter-repo's Y/N prompt, which a dry run in a fresh clone cannot show: `printf 'Y\n' | git filter-repo --force --partial --refs 4510a9ef8..master --path
+data/metastore --invert-paths`, 68 to 65 commits, tip tree identical; the owner's repeat at 21:33 re-created six commits with identical trees. The owner
+pushed 21:54:49 (`origin/master` = `7a52cf003`, 76 commits, largest blob 1.66 MB). Costs: 71 rewritten commits are unsigned (GitHub reads the daemon's signed
+commits as Unverified anyway, `unknown_key`) and about 79 rev citations in today's reports name pre-rewrite SHAs (`.git/filter-repo/commit-map` translates).
+Open owner decisions (report §g): push authority, the citation remap, signatures. Not harvested into the queue: the owner ordered report-then-wait. About
+22 GB of flake-source copies wait in `/nix/store` for a GC. Nothing deployed, no upstream repo touched. Details also in the "Parca-store update" paragraph
+of the 20:30 media-atlas addendum below and in the `AGENTS.md` bullet on daemon-swept files.
+
 ## Live pool addendum (2026-12-09 20:35, passkey forms on the reports-system and summit-planner login pages: always on upstream, verified live, docs caught up, two owner decisions queued)
 
 Report: [2026-12-09_20-35_passkey-forms-on-reports-and-summit-planner-login-always-on-upstream-root-caused-live-verified-docs-caught-up-two-owner-decisions-queued-status-self-review.md](./2026-12-09_20-35_passkey-forms-on-reports-and-summit-planner-login-always-on-upstream-root-caused-live-verified-docs-caught-up-two-owner-decisions-queued-status-self-review.md).
