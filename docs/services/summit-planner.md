@@ -58,3 +58,11 @@ First-hand probe: built green from the remote ref at `8573311`
   CI nix-check fails fetching the input.
 - The tq/monitor surfaces do not apply (no OTel instrumentation
   upstream; system-health `monitored = true` covers unit state).
+- **Passkey form is always on:** upstream mounts the WebAuthn provider
+  unconditionally (`internal/identity/identity.go`, no flag for it), so the
+  login page keeps its passkey form beside the Pocket ID button. The single
+  user was created through Pocket ID on 2026-12-06 19:27 and its identity
+  journal records no app-local passkey, so that form cannot sign this
+  account in; the page's "Create one" link is shown although the slot is
+  taken (the app never sets `LoginNoRegistration`). Pocket-ID-only is an
+  open owner decision (`docs/todo/upstream.md`).
