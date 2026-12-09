@@ -14,7 +14,6 @@
       pkgs.rocmPackages.rocblas # BLAS operations for AI/ML
       pkgs.rocmPackages.rocminfo # GPU detection and topology
       # amdvlk removed - RADV is now the default AMD Vulkan driver
-      # hipblaslt removed - optional rocblas optimization, fails to build from source
       pkgs.libva # Video acceleration API
       pkgs.libvdpau-va-gl # VDPAU backend for video acceleration
     ];
