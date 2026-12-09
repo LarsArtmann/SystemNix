@@ -1,7 +1,7 @@
 # Status 2026-12-09 22:32 — nextd integrated into SigNoz + PapDashboard + DNS (committed, eval-verified); the "add it all" pass was cut short by the report order mid-dashboard-study; deploy blocked twice over (foreign parca assertion, then rc=102 tree churn)
 
 **Session:** nextd three-surface integration, owner-ordered ("Is nextd integrated into SigNoz, PapDashboard, and the local DNS system? If not make it! GO!"), then "add it all", then "write the report".
-**Tree state at authoring:** HEAD `dda56c0ef` (auto-commit daemon heuristic sweep), all nine session files verified `git cat-file -e HEAD:<path>` present. Working tree additionally carries two sibling sessions' in-flight work (NOT mine, untouched): `modules/nixos/services/parca.nix` + parca research/status docs, and a nixpkgs float mid-build (their 19:10 status report).
+**Lint suite:** statix / deadnix / gatus-config-parse ran 22:32-22:41 — ALL GREEN (gatus validated 343 endpoints incl. my 3; statix warnings only in foreign files).
 **Lint suite at authoring:** statix / deadnix / gatus-config-parse were launched at 22:32 (job `04B`) — the daemon's `--no-verify` sweeps bypassed the pre-commit legs for every file this session touched, so these are the first run of the repo's own Nix lint + the real `gatus validate` against my new alert strings. Result patched into §d.6 below when it lands; until then treat those three legs as UNRUN.
 
 ---
@@ -43,7 +43,7 @@
 
 1. **The "add it all" pass** — cut short by the report order ~20 minutes in. Done in that pass: fresh toplevel eval attempt (died rc=102 tree-churn, see §d.8), dashboard-authoring study (ai-meter.json structure read: v6 schema, `systemnix-<slug>` name, owner tag, `spec.panels` keyed `<uuid5>-<name>`, layouts `$ref` items, `duration`/`refreshInterval`/`links` keys present). NOT landed: the `nextd.json` dashboard file itself, the collector's env-overridable defaults, the by_class gauges, the runbook additions, the queue-row updates, the hand-placed-units cross-link. Zero new files from this pass; tree unchanged since HEAD `dda56c0ef`.
 2. **Deploy** — NOT done, blocked twice over: (i) the first toplevel eval failed on the foreign parca 8116 assertion (their unprobed port, their wave); (ii) the second attempt died rc=102 `contents have changed` mid-eval — a sibling session was editing the tree during the 5-minute eval (the documented parallel-session eval-fuse class). A deploy needs a quiescent tree AND the parca gate resolved.
-3. **Lint suite** — statix/deadnix/gatus-config-parse launched at 22:32 (§d.6), result pending at authoring time.
+3. **Lint suite** — RESOLVED at 22:4x: statix / deadnix / gatus-config-parse all green (details in §d.6 addendum).
 4. **The status report itself** — this document; §f harvest deliberately deferred (see the harvest-decision section).
 
 ## c) NOT STARTED
@@ -70,7 +70,7 @@
 8. **Probe attr-path misses (small, wasteful):** assumed `extraTiles` was name-keyed (it is a list); `--raw` on an empty `serverAliases` list errors (probe artifact, not a config fault).
 9. **No lies found on re-read:** every green claim in the close-out maps to a quoted command output; the one soft spot — "collector built (shellcheck green)" — is true of the derivation but the deployed artifact never executed (§d.4); the close-out did say the integrations were tree-state, not live state.
 
-**§d.6 addendum (patched 22:4x):** PENDING — job 04B still running at authoring time.
+**Lint suite (patched 22:4x):** all three legs GREEN, run at 22:32-22:41 (job 04B) — `deadnix` clean, `gatus-config-parse` OK: **"gatus validated the rendered config: Validated 343 endpoints"** (the real gatus binary accepted my 3 new checks' alert strings + pat conditions at startup-validation level), `statix` rc=0 with warnings only in FOREIGN files (`parca.nix` — the sibling session's in-flight module — plus `test-infra-health.nix` and `llama-chat.nix`, all pre-existing, non-fatal). Nothing in my nine files. This closes the daemon-bypassed-hooks gap for this session's surface.
 
 ## e) WHAT WE SHOULD IMPROVE
 
