@@ -2790,13 +2790,16 @@ else
   _polkit_bus="unix:path=/run/user/${_polkit_uid}/bus"
   export DBUS_SESSION_BUS_ADDRESS="${_polkit_bus}"
   if systemctl --user is-active --quiet graphical-session.target; then
+    # An unowned agent name is a verdict to report, not a reason to die:
+    # || true keeps pipefail from turning the empty grep match into an
+    # errexit exit that kills the whole battery without printing a line.
     _polkit_owner=$(gdbus call --session --dest org.freedesktop.DBus \
       --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetNameOwner \
-      org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null | grep -oE 'uint32 [0-9]+' | awk '{print $2}')
+      org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null | grep -oE 'uint32 [0-9]+' | awk '{print $2}' || true)
     if [ -n "$_polkit_owner" ]; then
       _polkit_opid=$(gdbus call --session --dest org.freedesktop.DBus \
         --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetConnectionUnixProcessID \
-        org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null | grep -oE 'uint32 [0-9]+' | awk '{print $2}')
+        org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null | grep -oE 'uint32 [0-9]+' | awk '{print $2}' || true)
       report_pass "Desktop - polkit agent OWNS the slot (owner pid ${_polkit_opid:-unknown}; DMS agent registered)"
     else
       report_fail "Desktop - graphical session ACTIVE but polkit agent slot UNOWNED — GUI auth dead (the dead-agent-no-owner state; restart dms: systemctl --user restart dms, or re-login — registration does not retry)"

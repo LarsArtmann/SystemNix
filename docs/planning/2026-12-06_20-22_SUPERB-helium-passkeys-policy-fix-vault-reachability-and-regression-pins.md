@@ -387,9 +387,9 @@ Owner notes (not part of the comment):
 - The repository names in the original brief do not exist: `keepassxc/keepassxc-browser` and `keepassxc/keepassxc` return 404. Both live under `keepassxreboot`, and the extension code sits in a `keepassxc-browser/` subdirectory, so the file is `keepassxc-browser/background/keepass.js`.
 - Versions read locally on 2026-12-07: Helium 0.22.6.1 with Chromium 158.0.8127.107 is the running binary (`helium --version`, and the DevTools version line of a throwaway profile); a 0.22.7.1 source exists in the Nix store but no running browser showed it. KeePassXC 2.8.0, KeePassXC-Browser 1.10.4.1.
 - No passkey ceremony was run in this session. Confirm the toast and the browser passkey dialog match your own observation before posting.
-- To post: extract the text between the four-backtick fences and run `gh issue comment 10471 --repo keepassxreboot/keepassxc --body-file <file>`. Re-read the cited lines at the two commits first. Nothing has been filed.
+- To post: `gh issue comment 10471 --repo keepassxreboot/keepassxc --body-file docs/drafts/2026-12-07_keepassxc-10471-trigger-unlock-comment.md` (that file is the text between the four-backtick fences below, extracted verbatim on 2026-12-09). Re-read the cited lines at the two commits first. Nothing has been filed.
 
-Comment for https://github.com/keepassxreboot/keepassxc/issues/10471:
+Comment for https://github.com/keepassxreboot/keepassxc/issues/10471 (standalone copy, the postable file: `docs/drafts/2026-12-07_keepassxc-10471-trigger-unlock-comment.md`):
 
 ````markdown
 > Some kind of special handling is needed for this.

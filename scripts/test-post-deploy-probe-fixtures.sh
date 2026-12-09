@@ -37,6 +37,14 @@
 #          turn Leg E red on the assertion that pins the property; a
 #          comment-only control must stay green.
 #
+#   Leg G  polkit agent slot block, extracted verbatim from
+#          post-deploy-check.sh: a failing gdbus stub (no owner on
+#          org.freedesktop.PolicyKit1.AuthenticationAgent) must leave the
+#          block alive, reporting UNOWNED with exit 0 (the 2026-12-07
+#          deploy battery died here under pipefail errexit), and an
+#          answering stub must print the OWNS pass; without a session bus
+#          (selftest sandbox) the block reports skip instead.
+#
 # Run directly or via the post-deploy-probe-selftest flake check.
 set -uo pipefail
 
@@ -655,6 +663,91 @@ oidc_call_grade() { # <probe-exit-code>: the report line the call site prints
 }
 assert_eq "door call site: a healthy probe prints PASS (the 2026-12-07 22:28 deploy printed the healthy verdict behind FAIL)" "$(oidc_call_grade 0)" "PASS stub verdict"
 assert_eq "door call site: a failing probe prints FAIL" "$(oidc_call_grade 1)" "FAIL stub verdict"
+
+# ── Leg G: polkit agent slot block survives an unowned bus name ───────────
+# The 2026-12-07 21:17 deploy battery died inside this block: the graphical
+# session was active but org.freedesktop.PolicyKit1.AuthenticationAgent had
+# no owner, gdbus errored, both greps matched nothing, and pipefail turned
+# the two command substitutions into an errexit exit that killed the whole
+# script without printing a line (every section after the polkit render leg
+# was silently skipped). The real block, extracted verbatim, must print the
+# UNOWNED verdict and return 0 with a failing gdbus stub, and the OWNS pass
+# with a stub that answers. The socket gate keeps its real /run/user path:
+# where no session bus exists (this selftest's sandbox) the block
+# legitimately reports skip, so the socket-bearing verdicts pin on hosts
+# that have one.
+pk_bin="$WORK/polkit-bin"
+pk_scratch="$WORK/polkit-slot-block.sh"
+pk_block="$(sed -n '/^_polkit_uid=\$(id -u)$/,/^  unset DBUS_SESSION_BUS_ADDRESS$/p' "$PC")"$'\n'"fi"
+if grep -q 'GetNameOwner' <<<"$pk_block"; then
+  ok
+else
+  bad "polkit slot block extraction lost the gdbus calls (sed anchors drifted)"
+fi
+mkdir -p "$pk_bin"
+pk_has_bus=no
+if [ -S "/run/user/$(id -u)/bus" ]; then pk_has_bus=yes; fi
+
+pk_gdbus_fails() { # the no-owner answer: stderr + exit 1 (the block discards stderr)
+  {
+    printf '#!%s\n' "$(command -v bash)"
+    printf ': >"%s"\n' "$WORK/polkit-gdbus-called"
+    printf '%s\n' 'echo "Error: org.freedesktop.DBus.Error.NameHasNoOwner: no owner for org.freedesktop.PolicyKit1.AuthenticationAgent" >&2'
+    printf '%s\n' 'exit 1'
+  } >"$pk_bin/gdbus"
+  chmod +x "$pk_bin/gdbus"
+}
+pk_gdbus_owns() { # both DBus calls see an owner at pid 42 (the DMS-registered shape)
+  {
+    printf '#!%s\n' "$(command -v bash)"
+    printf ': >"%s"\n' "$WORK/polkit-gdbus-called"
+    printf '%s\n' "echo '(uint32 42,)'"
+  } >"$pk_bin/gdbus"
+  chmod +x "$pk_bin/gdbus"
+}
+
+{
+  printf '#!%s\n' "$(command -v bash)"
+  cat <<'STUB'
+set -euo pipefail
+report_pass() { printf 'PASS %s\n' "$1"; }
+report_fail() { printf 'FAIL %s\n' "$1"; }
+report_skip() { printf 'SKIP %s\n' "$1"; }
+systemctl() { return 0; } # graphical-session.target is-active: the shape the bug fired in
+STUB
+  printf '%s\n' "$pk_block"
+} >"$pk_scratch"
+chmod +x "$pk_scratch"
+
+pk_run() { # pk_run: the block with the stub gdbus first on PATH
+  PATH="$pk_bin:$PATH" "$pk_scratch" 2>&1
+}
+
+pk_gdbus_fails
+pk_rc=0
+pk_out="$(pk_run)" || pk_rc=$?
+if [ "$pk_has_bus" = yes ]; then
+  assert_eq "polkit slot: unowned gdbus leaves the block alive" "$pk_rc" 0
+  assert_contains "polkit slot: unowned verdict reported" "$pk_out" 'FAIL Desktop - graphical session ACTIVE but polkit agent slot UNOWNED'
+  if [ -e "$WORK/polkit-gdbus-called" ]; then
+    ok
+  else
+    bad "polkit slot: the stub gdbus was never consulted (block took the skip path)"
+  fi
+else
+  assert_eq "polkit slot: no session bus reports skip, exit 0" "$pk_rc" 0
+  assert_contains "polkit slot: no-session-bus skip line" "$pk_out" 'SKIP Desktop - polkit agent slot probe (no user session bus'
+fi
+
+pk_gdbus_owns
+pk_rc=0
+pk_out="$(pk_run)" || pk_rc=$?
+if [ "$pk_has_bus" = yes ]; then
+  assert_eq "polkit slot: owning gdbus keeps the block alive" "$pk_rc" 0
+  assert_contains "polkit slot: OWNS verdict carries the owner pid" "$pk_out" 'PASS Desktop - polkit agent OWNS the slot (owner pid 42; DMS agent registered)'
+else
+  assert_eq "polkit slot: owning stub still exits 0 without a bus" "$pk_rc" 0
+fi
 
 echo "post-deploy probe fixtures: $PASS_CNT passed, $FAIL_CNT failed"
 if [ "$FAIL_CNT" -gt 0 ]; then exit 1; fi
