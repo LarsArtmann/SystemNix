@@ -20,9 +20,11 @@
 #     everything else. The unit still binds 127.0.0.1 only; Caddy is the
 #     LAN door (proxyTo, wildcard cert).
 #   - RPID change invalidates the pre-2026-12-03 passkey: identity.db was
-#     reset at the cutover and the passkey re-registered at the new origin
-#     (lost passkey = stop unit, delete identity.db, re-register —
-#     planner DB never touched).
+#     reset at the cutover. Store truth on 2026-12-09: its journal starts
+#     2026-12-06 19:27 with ONE user created through Pocket ID and no
+#     app-local passkey credential, so the login page's passkey form has
+#     nothing to sign in with. Whether to hide that form is an open owner
+#     decision (docs/todo/upstream.md).
 #   - POCKET ID SSO (owner directive 2026-12-04 "make it work with
 #     OAuth"): in-app OIDC beside the passkeys — the login page offers
 #     "Sign in with PocketID"; the first successful login provisions the
@@ -38,9 +40,12 @@
 #     user against the app's own default data dir
 #     ~/.config/summit-planner/ — the pre-deploy dev database is adopted
 #     with zero migration. The planner journal IS the schema.
-#   - identity.db (passkeys, MaxUsers 1) is created beside the planner DB
-#     on first registration; a lost passkey = stop unit, delete
-#     identity.db, re-register (planner DB never touched).
+#   - identity.db (the account, its Pocket ID link, sessions; MaxUsers 1)
+#     is created beside the planner DB on first login. Break-glass for a
+#     damaged identity store: stop unit, move identity.db aside, restart;
+#     the next Pocket ID login re-creates the single user and the gate
+#     re-promotes it (planner DB never touched). A lost Pocket ID passkey
+#     is recovered in Pocket ID, not here.
 { inputs, ... }:
 {
   flake.nixosModules.summit-planner =
