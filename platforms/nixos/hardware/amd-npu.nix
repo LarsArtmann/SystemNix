@@ -59,26 +59,27 @@ let
   # XILINX_XRT to `readlink -f` of the LOADER script, so any symlink-farm
   # overlay (buildEnv, cp -rs) resolves back to the plugin-less XRT and finds
   # nothing. This tree is real copies, so every readlink lands inside it.
-  xrt-amdxdna = pkgs.runCommand "xrt-amdxdna-${xrt-fixed.version}"
-    {
-      passthru = {
-        inherit xrt-fixed xrt-plugin-amdxdna;
-      };
-    }
-    ''
-      cp -rL ${xrt-fixed}/. $out/
-      chmod -R u+w $out
-      test -x $out/bin/xrt-smi
-      test -x $out/bin/unwrapped/loader
-      for dir in $out/lib $out/opt/xilinx/xrt/lib; do
-        for lib in ${xrt-plugin-amdxdna}/opt/xilinx/xrt/lib/libxrt_driver_xdna.so*; do
-          ln -s "$lib" "$dir/"
+  xrt-amdxdna =
+    pkgs.runCommand "xrt-amdxdna-${xrt-fixed.version}"
+      {
+        passthru = {
+          inherit xrt-fixed xrt-plugin-amdxdna;
+        };
+      }
+      ''
+        cp -rL ${xrt-fixed}/. $out/
+        chmod -R u+w $out
+        test -x $out/bin/xrt-smi
+        test -x $out/bin/unwrapped/loader
+        for dir in $out/lib $out/opt/xilinx/xrt/lib; do
+          for lib in ${xrt-plugin-amdxdna}/opt/xilinx/xrt/lib/libxrt_driver_xdna.so*; do
+            ln -s "$lib" "$dir/"
+          done
+          # <root>/lib is the dir XRT lists (XRT_LIB_DIR = lib); keep both in step
+          test -e "$dir/libxrt_driver_xdna.so.2"
+          test -e "$dir/libxrt_coreutil.so.2"
         done
-        # <root>/lib is the dir XRT lists (XRT_LIB_DIR = lib); keep both in step
-        test -e "$dir/libxrt_driver_xdna.so.2"
-        test -e "$dir/libxrt_coreutil.so.2"
-      done
-    '';
+      '';
 in
 {
   # AMD NPU (XDNA) Support for Ryzen AI Max+ 395 (Strix Halo)
