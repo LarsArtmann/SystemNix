@@ -101,6 +101,12 @@
 
         crush-daily = 8081;
 
+        # nextd dispatch queue daemon — browser UI loopback listener (nextd
+        # serve spawns it beside the unix socket, default 127.0.0.1:7673,
+        # landed upstream 2026-12-09). nextd.home.lan proxies this port; the
+        # daemon's lease surface stays on the unix socket (no port).
+        nextd-ui = 7673;
+
         bank-sync = 8097;
 
         overview = 8083;
