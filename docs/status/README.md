@@ -1,3 +1,19 @@
+## Live pool addendum (2026-12-09 22:55, offsite Borg root cause proven: the StorageBox had no backups/ directory; repository created by hand; auto-create change proven in a worktree, not ported)
+
+Report: [2026-12-09_22-55_offsite-borg-root-cause-proven-repository-created-by-hand-auto-create-pin-and-fixture-proven-in-worktree-not-ported-status-self-review.md](./2026-12-09_22-55_offsite-borg-root-cause-proven-repository-created-by-hand-auto-create-pin-and-fixture-proven-in-worktree-not-ported-status-self-review.md).
+Answer to the owner's question ("Offsite Borg has never succeeded. WHY!?"): the Hetzner StorageBox never had a `backups/` directory. The job points at `backups/evo-x2`,
+its script runs a plain `borg init`, and borg creates the repository but never its parent directory (borg 1.4.5 `repository.py`). Three blockers in series since go-live,
+about 34 fires, 0 archives: the tripwire path (11-07 to 11-15), the SSH key without a final newline (11-16 to 12-06), the missing parent (12-06 to 12-09); the third stayed
+open three days because the queue rows still named the key. Fixed by hand at 13:45:11 with the job's own settings
+(`borg init --encryption repokey-blake2 --make-parent-dirs`, done without an explicit go and said so in chat): `backups/evo-x2` exists, repokey BLAKE2b, 0 archives,
+`borg list` rc 0; StorageBox borg 1.2.9, 1006 GB free. The first seed starts unattended at the 2026-12-10 06:30 fire (not started by hand; hold with
+`sudo systemctl stop borgbackup-job-hetzner.timer`). The auto-create request is built and proven once in the detached worktree `~/.cache/borg-offsite-20261209/wt`
+(`extraInitArgs = [ "--make-parent-dirs" ]` plus an eval-time pin in `backup.nix`; check `offsite-borg-init-parent` green with two negative legs; patch copy
+`auto-create.patch` in the same cache directory): NOT in the main tree, not committed, not deployed; a deploy that carries it changes the unit, and an activation can
+start or restart the job (12-06 evidence). Queue: cause row ticked in both surfaces, a first-archive watch row (library) and the auto-create ready row (both surfaces),
+net queue change zero. Corrected at 23:17: the report's first draft called the evo-x2 evaluation red at 22:46 from two deploy logs older than the lock float
+(`2a7a2b922`, 15:26:51); that was an inference, no evaluation was run. Nothing deployed, no commit by the session.
+
 ## Live pool addendum (2026-12-09 22:38, parca store in a public repo: nothing private, never on the remote, contained, unpushed range rewritten, pushed by the owner)
 
 Report: [2026-12-09_22-38_parca-store-swept-into-public-repo-contained-unpushed-range-rewritten-push-unblocked-owner-rerun-signatures-stripped-status-self-review.md](./2026-12-09_22-38_parca-store-swept-into-public-repo-contained-unpushed-range-rewritten-push-unblocked-owner-rerun-signatures-stripped-status-self-review.md).
