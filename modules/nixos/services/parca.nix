@@ -45,6 +45,12 @@
 #   - Parca 0.29 has no retention setting for stored profiles: growth is
 #     measured (parca_state_bytes) and the debuginfo store is pruned by
 #     age; see docs/services/parca.md "Storage".
+#   - Transient-unit probes of the unit shapes (2026-12-09, same day):
+#     the server has no --analytics-opt-out (it exits 1 on the unknown
+#     flag) while the agent ships anonymous usage statistics ON by default;
+#     the server resolves its default --storage-path ("data") against its
+#     working directory, which is / for a system unit; parca-agent does
+#     nothing until the store answers (5 tries about 50 s apart, then exit).
 _: {
   flake.nixosModules.parca =
     {
@@ -88,6 +94,70 @@ _: {
         text = builtins.readFile ../../../scripts/parca-metrics.sh;
       };
       addr = "127.0.0.1:${toString cfg.port}";
+      # One list per binary feeds BOTH ExecStart and the flag-contract gate.
+      serverArgs = [
+        "--config-path=${serverConfig}"
+        "--http-address=${addr}"
+        "--enable-persistence"
+        # The metastore and the write-ahead log. The default is "data",
+        # resolved against the working directory (/ for a system unit).
+        "--storage-path=${stateDir}"
+      ]
+      ++ lib.optionals cfg.writeAheadLog [ "--storage-enable-wal" ]
+      ++ [
+        "--storage-active-memory=${toString cfg.storageActiveMemory}"
+        # Inside the state directory: the extracted debuginfo cache churns
+        # as much as the debuginfo store and belongs on the same (hot-tier)
+        # filesystem.
+        "--debuginfo-cache-dir=${stateDir}/debuginfo-cache"
+        # Local symbolization only: no build ID leaves the host and no
+        # lookup waits on a third party. "Share profile" is off too.
+        "--debuginfod-upstream-servers="
+        "--profile-share-server="
+      ];
+      agentArgs = [
+        "--node=${config.networking.hostName}"
+        "--http-address=127.0.0.1:${toString agent.httpPort}"
+        "--remote-store-address=${addr}"
+        "--remote-store-insecure"
+        "--profiling-cpu-sampling-frequency=${toString agent.samplingFrequency}"
+        # Symbolization needs DWARF; strip and compress keep the upload to
+        # the sections that carry it.
+        "--debuginfo-strip"
+        "--debuginfo-compress"
+        "--debuginfo-temp-dir=/run/parca-agent"
+        "--debuginfo-upload-max-parallel=${toString agent.uploadParallelism}"
+        # parca-agent ships anonymous usage statistics ON by default.
+        "--analytics-opt-out"
+        "--telemetry-disable-panic-reporting"
+        "--log-level=info"
+      ]
+      ++ lib.optionals (agent.offCpuProbability > 0) [
+        "--off-cpu-threshold=${toString agent.offCpuProbability}"
+      ];
+      flagName = arg: lib.removePrefix "--" (lib.head (lib.splitString "=" arg));
+      # Build-time gate: every flag these units pass must exist in the
+      # binary's own --help. A version bump that renames or drops a flag must
+      # fail the deploy build, not the service: the server exited 1 at start
+      # on "unknown flag --analytics-opt-out" (probe, 2026-12-09).
+      flagContract = pkgs.runCommand "parca-flag-contract" { } ''
+        set -euo pipefail
+        ${lib.getExe cfg.package} --help > server.txt
+        ${lib.getExe agent.package} --help > agent.txt 2>&1 || true
+        for flag in ${lib.concatStringsSep " " (map flagName serverArgs)}; do
+          grep -q -- "--$flag" server.txt || {
+            echo "parca does not know --$flag (passed by services.parca)" >&2
+            exit 1
+          }
+        done
+        for flag in ${lib.concatStringsSep " " (map flagName agentArgs)}; do
+          grep -q -- "--$flag" agent.txt || {
+            echo "parca-agent does not know --$flag (passed by services.parca.agent)" >&2
+            exit 1
+          }
+        done
+        touch $out
+      '';
     in
     {
       imports = [
@@ -135,6 +205,17 @@ _: {
           '';
         };
 
+        writeAheadLog = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Keep a write-ahead log for profile storage
+            (--storage-enable-wal). On, samples survive a crash or a power
+            loss up to the last write; off, everything since the last
+            flushed block is lost on a hard stop (a graceful stop flushes).
+          '';
+        };
+
         agent = {
           enable = lib.mkOption {
             type = lib.types.bool;
@@ -175,6 +256,7 @@ _: {
       };
 
       config = lib.mkIf cfg.enable {
+        system.extraDependencies = [ flagContract ];
         assertions = [
           {
             assertion = agent.offCpuProbability >= 0.0 && agent.offCpuProbability <= 1.0;
@@ -211,6 +293,27 @@ _: {
             assertion = !(config.systemd.services.parca.serviceConfig.DynamicUser or false);
             message = "services.parca: the server must not use DynamicUser: /var/lib/parca is the hot-db mountpoint and DynamicUser turns it into a symlink";
           }
+          # The server's default --storage-path is "data", relative to a
+          # working directory of /: the metastore would go to /data/metastore
+          # and the server exit at start (transient-unit probe 2026-12-09).
+          # Negative legs: scripts/negative-test-lints.sh group "parca".
+          {
+            assertion = lib.hasInfix "--storage-path=${stateDir}" (
+              toString config.systemd.services.parca.serviceConfig.ExecStart
+            );
+            message = "services.parca: ExecStart must pass --storage-path=${stateDir}: the server resolves its default (data) against a working directory of /";
+          }
+          # Loopback-only by construction: the server talks to Caddy, gatus
+          # and parca-agent on 127.0.0.1 and to nothing else (probe
+          # 2026-12-09: server and agent both work under it).
+          {
+            assertion =
+              (config.systemd.services.parca.serviceConfig.IPAddressDeny or [ ]) == [ "any" ]
+              && (config.systemd.services.parca.serviceConfig.IPAddressAllow or [ ]) == [
+                "localhost"
+              ];
+            message = "services.parca: the server must keep IPAddressDeny=any with IPAddressAllow=localhost: it symbolizes locally and must not reach the network";
+          }
         ];
 
         users.users.parca = {
@@ -244,24 +347,15 @@ _: {
               # emergency-boot class).
               StateDirectory = "parca";
               StateDirectoryMode = "0750";
-              ExecStart = lib.concatStringsSep " " [
-                (lib.getExe cfg.package)
-                "--config-path=${serverConfig}"
-                "--http-address=${addr}"
-                "--enable-persistence"
-                "--storage-active-memory=${toString cfg.storageActiveMemory}"
-                # Inside the state directory: the extracted debuginfo cache
-                # churns as much as the debuginfo store and belongs on the
-                # same (hot-tier) filesystem.
-                "--debuginfo-cache-dir=${stateDir}/debuginfo-cache"
-                "--analytics-opt-out"
-                "--telemetry-disable-panic-reporting"
-              ];
+              ExecStart = lib.concatStringsSep " " ([ (lib.getExe cfg.package) ] ++ serverArgs);
               RestrictAddressFamilies = [
                 "AF_INET"
                 "AF_INET6"
                 "AF_UNIX"
               ];
+              # The network edge of the unit, not of its flags: loopback only.
+              IPAddressAllow = "localhost";
+              IPAddressDeny = "any";
             }
           ];
         };
@@ -316,26 +410,7 @@ _: {
               # unwind through frame pointers, so the lines stay out of the
               # journal.
               LogFilterPatterns = "~key too big for map";
-              ExecStart = lib.concatStringsSep " " (
-                [
-                  (lib.getExe agent.package)
-                  "--node=${config.networking.hostName}"
-                  "--http-address=127.0.0.1:${toString agent.httpPort}"
-                  "--remote-store-address=${addr}"
-                  "--remote-store-insecure"
-                  "--profiling-cpu-sampling-frequency=${toString agent.samplingFrequency}"
-                  # Symbolization needs DWARF; strip and compress keep the
-                  # upload to the sections that carry it.
-                  "--debuginfo-strip"
-                  "--debuginfo-compress"
-                  "--debuginfo-temp-dir=/run/parca-agent"
-                  "--debuginfo-upload-max-parallel=${toString agent.uploadParallelism}"
-                  "--log-level=info"
-                ]
-                ++ lib.optionals (agent.offCpuProbability > 0) [
-                  "--off-cpu-threshold=${toString agent.offCpuProbability}"
-                ]
-              );
+              ExecStart = lib.concatStringsSep " " ([ (lib.getExe agent.package) ] ++ agentArgs);
             }
           ];
         };
@@ -359,6 +434,7 @@ _: {
               Environment = [
                 "PARCA_ADDR=${addr}"
                 "PARCA_STATE_DIR=${stateDir}/bucket"
+                "PARCA_STORAGE_DIR=${stateDir}"
                 "PARCA_METRICS_DIR=${textfileDir}"
               ];
               # Reads of the state directory need no grant (it belongs to
@@ -376,7 +452,7 @@ _: {
           description = "Run the Parca freshness and storage collector";
           wantedBy = [ "timers.target" ];
           timerConfig = {
-            OnBootSec = "10min";
+            OnActiveSec = "2min";
             OnUnitActiveSec = "5min";
           };
         };
@@ -430,6 +506,11 @@ _: {
             inherit (cfg) port;
             vHost.layer = "protected";
             monitored = true;
+            # The first two checks pass while the agent is dead (a stored
+            # profile type outlives its producer), so the agent's own
+            # listener is probed too. Its HTTP server serves /metrics only
+            # (/healthz and / answer 404) and comes up with the store
+            # connection.
             checks = [
               {
                 name = "Parca";
@@ -447,6 +528,18 @@ _: {
                   "[BODY] == pat(*parca_agent*)"
                 ];
                 alert = "Parca answers but its query API does not list the agent profile type: profiles cannot be read even while the UI loads. Check: journalctl -u parca -u parca-agent -n 50. Runbook: docs/services/parca.md";
+              }
+            ]
+            ++ lib.optionals agent.enable [
+              {
+                name = "Parca Agent";
+                url = "http://127.0.0.1:${toString agent.httpPort}/metrics";
+                interval = "60s";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*parca_agent_num_cpu*)"
+                ];
+                alert = "parca-agent does not answer on its own metrics port: no CPU samples reach parca.${domain} and every profile goes stale from now on while the UI keeps serving old data. Check: systemctl status parca-agent, journalctl -u parca-agent -n 50. Runbook: docs/services/parca.md";
               }
             ];
             homepage = {
