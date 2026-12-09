@@ -229,3 +229,57 @@ No fix was requested (the task was a review), so every fix below is unstarted an
 - Captures in `~/.cache/deploy-review-20261208/`: `pocket-id.log` (12-08 08:00 to 20:55), `guard.log` and `guard-events.txt` (since 12:00), `llama-chat.log` (18:40 to 19:25), `tq-agent-pool.log`, `buildcache-gc.log`, `bank-sync.log`, `borg-hetzner.log`, `borg-hist.log`, `units-old.txt`, `units-new.txt`, `unit-content-diff.txt`, `secrets-*.txt`, `llama-models.json`, `io-*.txt`, `dev-*.txt`, `p-*.txt`; probe scripts `io-census.sh` and `dev-io.sh` (read-only).
 - Commands, in the order used: `git log`/`git show` (commits `df498c021` to `1832f4735`); `readlink /run/current-system`; `journalctl --list-boots`; `diff -rq` of the two `etc/systemd/system` trees; `systemctl show` (23 units at 21:12, 15 units at 02:41); `sudo -n sed`/`grep` under `/boot/loader`; `journalctl -u <unit> --since … --until …` captured to files; `rg` over `TODO_LIST.md`, `docs/todo/*.md`, `docs/status/*`; `curl` on `:8851/v1/models`, `:1411/healthz`, `:8097/metrics`; `coredumpctl list`; `crush_info` (mode yolo, no version printed); `scripts/session-start-probe.sh` (3 of 8 workflows green, 3584 open rows, 7 failed units at 21:19).
 - Refresh at 02:41 on 12-09: `date`, `git rev-parse`, `readlink`, `/proc/pressure/io`, `/proc/loadavg`, the guard's `last-trip`, a 5 s `io_ticks` sample on `nvme1n1`, labeled `systemctl show` on 15 units, `systemctl --failed --plain`, a 30 minute Pocket ID journal count, `curl` on `:1411/healthz` and `:8851/v1/models`.
+
+## Addendum 2026-12-09 13:20: offsite Borg, root cause verified
+
+Trigger: the owner asked why item 6 (offsite Borg has never succeeded) is so. Every probe in this addendum was read-only: nothing on the StorageBox, no unit and no config was changed. Tree edits by this addendum: the Borg row in `TODO_LIST.md` and `docs/todo/storage.md` (cause corrected in both), the NOW bullet that points at it, the watch row on the success marker (ticked), `docs/services/offsite-borg.md` (status line, step 6) and `docs/agents/storage.md` (status line).
+
+### Root cause, observed
+
+The StorageBox has no `backups/` directory, and nothing ever creates it. `borg_repo` is `u453585@u453585.your-storagebox.de:backups/evo-x2`. The job script (nixpkgs, `nixos/modules/services/backup/borgbackup.nix` lines 83 to 89) runs `borg list` and, when that fails, `borg init --encryption repokey-blake2` with `extraInitArgs` empty. Borg creates the repository but not its parent: `Repository.create` (borg 1.4.5, `repository.py` lines 298 to 308) calls `os.mkdir` and raises `ParentPathDoesNotExist` when the parent is missing. It creates parents only under `borg init --make-parent-dirs` (`archiver.py` line 4850), a remote capability since borg 1.1.9 (`remote.py` lines 965 to 968). The go-live checklist said the opposite (step 6: "`doInit` creates the repo on first connect").
+
+### Evidence (2026-12-09, 12:30 to 13:16)
+
+- `journalctl -u borgbackup-job-hetzner.service --since 2026-11-01` into `~/.cache/borg-offsite-20261209/journal.log`. The journal starts 2026-12-02 11:16:25. Eight fires. 12-03 to 12-06 at 06:30 stop in the key pre-flight (status 1, no borg line). 12-06 13:35:20 and 12-07, 12-08, 12-09 at 06:30 each print `Repository u453585@u453585.your-storagebox.de:backups/evo-x2 does not exist.` and then `The parent path of the repo directory [/home/backups/evo-x2] does not exist.`, exit 2.
+- The 13:35 start came from systemd. No sudo command line since 12-06 names the unit (0 matches; the same query for today's probes returns 4), and the 13:30 to 13:36 sudo window holds 21 readable lines without it. Not attributed further.
+- `sudo -n ssh -p 23 -i /run/secrets/borg_ssh_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/secrets/borg_known_hosts u453585@u453585.your-storagebox.de ls -la` (the runbook's key-only probe): rc 0. The home holds seven entries: `.hsh_history`, `.ssh` (mtime 11-04 03:28), `.zfs`, `borg-repository` (2025-05-03), `pihole`, `pvc-0b0973b3-…` and `pvc-8c06f2b1-…` (both 2025-03-26). No `backups`.
+- `cat borg-repository/README` and `ls -la borg-repository borg-repository/data` over the same connection: "This is a Borg Backup repository."; every file dated 2025-05-03; `data/0` has link count 174. Not written by this host; origin not investigated.
+- `printf 'df -h\n' | sudo -n sftp -P 23 … -b -` with the same key: size `1.0TB`, used `18.5GB`, available `1006GB`.
+- `ls -la /var/lib/borg-offsite/`: empty (directory mtime 2026-11-25 21:04), no `.last_success`. `/var/lib/borgbackup/` does not exist. `/mnt/hot/borg/cache` and `/mnt/hot/borg/config` are empty (mtimes 2026-11-04 07:29).
+- `/var/lib/prometheus-node-exporter/textfile_collectors/backups.prom`: `backup_healthy{backup="offsite-borg"} 0`, `backup_age_hours{backup="offsite-borg"} 999`, `backup_ever_succeeded{backup="offsite-borg"} 0`, `backup_all_healthy 0`.
+- `systemctl show borgbackup-job-hetzner.service`: `ActiveState=failed`, `ExecMainStatus=2`, `ExecMainCode=1`, `StateChangeTimestamp=2026-12-09 06:30:02`.
+- Live job script `/nix/store/rz46qqcvxsqlzvlg1zsj3wds5smdch1r-borgbackup-job-hetzner-script`: `extraInitArgs=()`, then the init block quoted above.
+
+### History: four blockers in series, zero archives
+
+About 34 fires by date since go-live (2026-11-07 to 2026-12-09). Nine are proven by the journal or a journal capture: 2026-12-02 06:30 (capture `borg-hist.log` of 12-08; the live journal now starts 12-02 11:16) and the eight fires of 12-03 to 12-09. The earlier counts come from the reports named.
+
+- 2026-11-07 to 11-15 (9 fires): 203/EXEC, the tripwire path carried `/bin/` on a single-file derivation. Report `2026-11-15_12-55`.
+- 2026-11-16 to 11-25 (10 fires): the sops-rendered SSH key had no final newline, so ssh refused it (`Load key … invalid format`, then `Permission denied`; one DNS failure). The dashboards showed the backup green on these days because the marker was touched at unit start. Report `2026-11-25_17-30`.
+- 2026-11-26 to 2026-12-06 06:30 (11 fires): the same key, from 11-27 on stopped by the `borg-offsite-key-check` pre-flight. Root cause and fix in reports `2026-12-03_12-00` and `2026-12-03_18-43` (`7b70676a5`). Journal and capture for 12-02 to 12-06.
+- 2026-12-06 13:35 to 12-09 (4 fires): the missing parent directory. Journal.
+
+### Why it stayed open after the key was fixed
+
+1. The queue row, its library row and the NOW bullet kept the key as the cause, tagged `[blocked:user]`, which the dispatch pool does not harvest.
+2. Three reports written after the 13:35 run repeated the key premise without the unit's journal: `2026-12-06_18-34` (lines 57 and 132), `2026-12-07_22-39` (lines 142 and 242), `2026-12-08_13-15` (line 121).
+3. Each fix was proven at render or eval level (`offsite-borg-positive-render`, pre-deploy §13, post-deploy §16) and never by a run that reached `borg create`, so each next blocker appeared at the following 06:30 fire.
+
+### Corrections to this report
+
+- "6 with 'Repository … does not exist'" (§c.7) counted lines, not runs: it was 3 of 8 fires at review time and is 4 of 9 now.
+- Question 2 said the StorageBox was reachable only with the owner's key. The job's own key lists it (probes above, `sudo -n`).
+- The watch row "Offsite Borg: the 06:30 fire after the marker fix must fail WITHOUT touching .last_success" is ticked: the directory is still empty after 15 failing fires since 2026-11-26 and the metrics read 0, 999, 0.
+
+### Not verified
+
+- Hetzner's borg version, which decides whether `borg init --make-parent-dirs` works through port 23.
+- That `borg init` succeeds once `backups/` exists, and everything after it: the seed's size, duration and read load. The 646 GB raw figure is the `2026-11-16_00-36` report's.
+- Who wrote `borg-repository` in May 2025 and whether it is still in use.
+
+### Fix paths (neither executed)
+
+- (a) Create `backups/` on the StorageBox once. The deployed job then runs `borg init` at its next fire. No deploy needed.
+- (b) Set `services.borgbackup.jobs.hetzner.extraInitArgs = [ "--make-parent-dirs" ]` in `platforms/nixos/system/backup.nix`, so the job creates the directory itself on any fresh box. Needs a deploy and the unverified Hetzner borg version.
+
+Both end the same way: the next fire starts the first seed, a full read of home and pool and a long WAN upload. When that starts is the owner's call (row in `docs/todo/storage.md`).
