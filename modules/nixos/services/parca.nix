@@ -184,6 +184,33 @@ _: {
             assertion = agent.httpPort != cfg.port;
             message = "services.parca.agent.httpPort must differ from services.parca.port: both bind 127.0.0.1";
           }
+          # Pinned by transient-unit trials on evo-x2 (2026-12-09): with any
+          # one of these three undone the tracer refuses to start
+          # ("open /proc/kallsyms: permission denied", "unable to read
+          # kallsyms addresses"). Negative legs: scripts/negative-test-lints.sh
+          # group "parca".
+          {
+            assertion =
+              !agent.enable
+              || (
+                config.systemd.services.parca-agent.serviceConfig.ProtectKernelLogs == false
+                && config.systemd.services.parca-agent.serviceConfig.ProtectKernelTunables == false
+                && lib.hasInfix "CAP_SYSLOG" (toString
+                  config.systemd.services.parca-agent.serviceConfig.CapabilityBoundingSet
+                )
+                && lib.hasInfix "CAP_BPF" (toString
+                  config.systemd.services.parca-agent.serviceConfig.CapabilityBoundingSet
+                )
+              );
+            message = "services.parca-agent must keep ProtectKernelLogs=false, ProtectKernelTunables=false and CAP_SYSLOG + CAP_BPF in CapabilityBoundingSet: without them the eBPF tracer cannot read kallsyms and exits at start";
+          }
+          # /var/lib/parca is the mountpoint of the hot-db "parca" entry;
+          # DynamicUser would replace it with a symlink (the 2026-12-01
+          # emergency-boot class).
+          {
+            assertion = !(config.systemd.services.parca.serviceConfig.DynamicUser or false);
+            message = "services.parca: the server must not use DynamicUser: /var/lib/parca is the hot-db mountpoint and DynamicUser turns it into a symlink";
+          }
         ];
 
         users.users.parca = {
