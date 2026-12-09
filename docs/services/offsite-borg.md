@@ -6,12 +6,12 @@ port 23 (Hetzner's first-class Borg port), `repokey-blake2` encryption so the
 provider sees only ciphertext. Decision rationale + protocol research:
 `docs/research/hetzner-storagebox-borgbackup.md`.
 
-**Status: live on evo-x2 since 2026-11-07, zero archives as of 2026-12-09.**
-Three defects in series: the tripwire path (203/EXEC, 11-07 to 11-15), the SSH
-key without its final newline (11-16 to 12-06), and since 12-06 the missing
-`backups/` directory on the StorageBox (step 6). Row in `docs/todo/storage.md`:
-"Offsite Borg: create the missing backups/ directory on the StorageBox, or let
-the job create it — zero archives since the 2026-11-16 go-live".
+**Status: live on evo-x2 since 2026-11-07; repository created by hand 2026-12-09 13:45; first archive expected at the 2026-12-10 06:30 fire.**
+Three defects in series kept it at zero archives until then: the tripwire path
+(203/EXEC, 11-07 to 11-15), the SSH key without its final newline (11-16 to
+12-06), and the missing `backups/` directory on the StorageBox (12-06 to 12-09,
+step 6). Row in `docs/todo/storage.md`: "Offsite Borg: verify the first archive
+at the 2026-12-10 06:30 fire (repository created by hand 2026-12-09)".
 
 ## What exists (2026-09-22)
 
@@ -96,27 +96,31 @@ recovery-copy policy is still an open owner decision (`docs/todo/storage.md`).
    Nov 07-15 nine-night outage class; the `offsite-borg-positive-render`
    check asserts no `/bin/` infix on ExecStartPre).
 6. **First run**: `systemctl start borgbackup-job-hetzner` (or wait for the
-   06:30 timer). **Prerequisite, found 2026-12-09: the StorageBox has no
-   `backups/` directory.** The job's script runs plain `borg init`, and borg
-   creates the repository but never its parent (`Repository.create` in borg
-   1.4.5), so every fire since the key fix stops with `The parent path of the
-   repo directory [/home/backups/evo-x2] does not exist.` Nothing creates it:
-   not the nixpkgs script (`extraInitArgs` empty), not `backup.nix`, not this
-   checklist (until 2026-12-09 it said "`doInit` creates the repo on first
-   connect"). Create it once with the key-only probe from step 3 and sftp
-   (untested as of 2026-12-09, the directory does not exist yet):
+   06:30 timer). **The repository exists since 2026-12-09 13:45** (0 archives
+   at that time): `borg init --encryption repokey-blake2 --make-parent-dirs`,
+   run by hand as root with this job's settings, created `backups/` and
+   `backups/evo-x2` on the StorageBox (its borg is 1.2.9). Before that, every
+   fire from 12-06 to 12-09 stopped with `The parent path of the repo
+   directory [/home/backups/evo-x2] does not exist.`: the job's script runs
+   plain `borg init` (`extraInitArgs` empty), and borg creates the repository
+   but never its parent (`Repository.create`). This checklist used to say
+   "`doInit` creates the repo on first connect". For a new repository path,
+   create it the same way before the first run:
 
    ```bash
-   printf 'mkdir backups\n' | sftp -P 23 -i <dedicated key> \
-     -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
-     -o UserKnownHostsFile=<pinned> -b - uXXXXX@uXXXXX.your-storagebox.de
+   set -a; . /run/secrets/rendered/borg-env; set +a
+   export BORG_PASSCOMMAND="cat /run/secrets/borg_password"
+   export BORG_RSH="ssh -p 23 -i /run/secrets/borg_ssh_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/secrets/borg_known_hosts"
+   export BORG_CACHE_DIR=/mnt/hot/borg/cache BORG_CONFIG_DIR=/mnt/hot/borg/config
+   borg init --encryption repokey-blake2 --make-parent-dirs
    ```
 
    or set `services.borgbackup.jobs.hetzner.extraInitArgs =
-   [ "--make-parent-dirs" ]` so the job creates it (needs a deploy; the
-   StorageBox must run borg 1.1.9 or newer, unverified). The first archive
-   then seeds the whole irreplaceable set over WAN — hours, `TimeoutStartSec`
-   is 2d. Watch `journalctl -u borgbackup-job-hetzner -f`.
+   [ "--make-parent-dirs" ]` in `backup.nix`, so the job creates the parent
+   itself (queued in `docs/todo/storage.md`). `borg version` is not a local
+   version print: it opens the remote repository (`borg --version` is). The
+   first archive seeds the whole irreplaceable set over WAN — hours,
+   `TimeoutStartSec` is 2d. Watch `journalctl -u borgbackup-job-hetzner -f`.
 7. **Verify**: `borg list <repo>` shows `evo-x2-<timestamp>`;
    `/var/lib/borg-offsite/.last_success` exists; `backup_healthy{backup="offsite-borg"} 1`
    and `backup_ever_succeeded{backup="offsite-borg"} 1` in node_exporter

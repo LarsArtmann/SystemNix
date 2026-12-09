@@ -28,7 +28,10 @@ loss = permanent data loss — that is the go-live blocker tracked in
 - **Port 23, not 22** — port 22 is SCP/SFTP only; Borg runs on 23. Port 23
   reads standard OpenSSH key format (port 22 wants RFC4716 — never mix).
 - **Repo address shape**: `uXXXXX@uXXXXX.your-storagebox.de:backups/evo-x2`
-  (the path is relative to the box root; borg creates it at `borg init`).
+  (the path is relative to the box root). `borg init` creates the repository
+  but never its parent directory: pass `--make-parent-dirs`, or create the
+  parent by hand first. `backups/` was created that way on 2026-12-09, after
+  every fire from 12-06 to 12-09 had stopped on it.
 - **The box is ZFS** — you cannot `btrfs receive` onto it, and the archive
   is only readable through borg itself (client-side encryption: the box
   stores opaque ciphertext chunks).
