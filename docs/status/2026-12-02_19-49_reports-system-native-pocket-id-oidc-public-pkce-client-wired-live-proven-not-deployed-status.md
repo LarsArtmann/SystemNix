@@ -269,7 +269,7 @@ A library row added on 2026-12-09 (`docs/todo/services.md`, "reports-system: fli
 | f.12 | HARVESTED: the `[decision]` row named above |
 | f.13, f.42, f.43 | HARVESTED 2026-12-09 as a `[blocked:user]` library row in `docs/todo/services.md` (the sops edit needs the host key) |
 | f.16, f.18, f.19 | HARVESTED 2026-12-09 as a `[ready]` library row in `docs/todo/services.md` (queue twin owed) |
-| f.32, f.33, f.35, f.37, f.39 | OBSOLETE or proven live: generation 1040 carries the provider file and the `--config` start, the page renders the button and the begin route answers 302, the first account exists (Pocket ID login 2026-12-06 19:26) and the register section is hidden |
+| f.32, f.33, f.35, f.36, f.37, f.39 | OBSOLETE or proven live: generation 1040 carries the provider file and the `--config` start, the page renders the button and the begin route answers 302, the owner completed a Pocket ID login (2026-12-06 19:26, the account was created by it) and the register section is hidden |
 | f.21-31, f.34, f.51, f.52 | Deploy-time checks for a deploy that happened (generation 1040, 2026-12-06); NOT re-run on 2026-12-09 |
 | f.40 | Open behind the f.12 decision |
 | f.7, f.8, f.11, f.14, f.15, f.17, f.20, f.38, f.41, f.44-50 | NOT HARVESTED (intake control: the 2026-12-09 session stayed net-zero on the queue); each still needs a row or a moot verdict |
