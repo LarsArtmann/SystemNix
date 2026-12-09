@@ -200,6 +200,13 @@
         llama-chat = 8850;
         llama-chat-backend = 8851;
 
+        # llama.cpp server of the kaby host (the retired gaming PC, CPU-only
+        # posture — platforms/nixos/kaby/default.nix). A plain always-on
+        # listener on all interfaces, not the socket-activated 8850/8851 hop
+        # pair evo-x2 runs: kaby has no InboxClean, no socat bridge and no
+        # psi-wait-gate, so that extra hop would buy nothing there.
+        llama-kaby = 8852;
+
         # Ad-hoc personal chat server launcher `llamacpp-server`
         # (modules/nixos/services/ai-stack.nix), loopback only (binds
         # 127.0.0.1), the endpoint of the crush `llamacpp` provider.

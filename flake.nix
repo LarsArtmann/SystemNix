@@ -1979,6 +1979,16 @@
             sharedHomeManagerSpecialArgs
             ;
         };
+
+        # kaby — the retired gaming PC (i7-7700K / 32 GB / GTX 1080) as a
+        # home server. TWO outputs from ONE module: the installed system and
+        # the bootable install image (`profile = "iso"`), so the medium and
+        # the machine it installs cannot drift apart.
+        nixosConfigurations."kaby" = import ./systems/kaby.nix { inherit inputs; };
+        nixosConfigurations."kaby-iso" = import ./systems/kaby.nix {
+          inherit inputs;
+          profile = "iso";
+        };
       };
     };
 }

@@ -140,6 +140,11 @@
                 pkgs.util-linux # lsblk, findmnt, blockdev
               ]
               (root + "/scripts/rpi3-flash.sh");
+          kaby-iso =
+            mkSdImageApp "kaby-iso"
+              "Build the bootable kaby install image into result-kaby-iso (minimal server: SSH, optional Niri desktop, optional llama.cpp); install with nixos-install --flake /etc/kaby-flake#kaby"
+              "nix build --out-link ${lib.escapeShellArg "result-kaby-iso"} .#nixosConfigurations.kaby-iso.config.system.build.isoImage"
+              "result-kaby-iso";
           deploy-rpi3 =
             mkApp "deploy-rpi3"
               "Deploy rpi3-dns to the Pi over SSH: build on this host, copy the closure, switch there, probe the result"

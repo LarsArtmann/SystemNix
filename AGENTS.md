@@ -25,6 +25,7 @@ Deep domain knowledge lives in referenced files — **read the relevant one BEFO
 | Git recovery, history rewrites, GitHub push protection                                                      | [docs/agents/git.md](./docs/agents/git.md)                                                                   |
 | "Who owns X?" — data ownership, truth vs mirror vs projection, restore paths                                | [docs/agents/data-ownership.md](./docs/agents/data-ownership.md)                                             |
 | Working on the Pi host `rpi3-dns` or its deploy                                                | [docs/services/rpi3-dns.md](./docs/services/rpi3-dns.md)                                                        |
+| Working on the host `kaby` (retired gaming PC: install image, SSH, optional Niri, llama)        | [docs/services/kaby.md](./docs/services/kaby.md)                                                                |
 
 - **Service deep context** (ports, secrets, traps, runbooks): `docs/services/<service>.md` — every enabled service has one and they own per-service state (backfill complete 2026-10-01; AI-stack daemons live in `llama-rag.md` + the GPU section below).
 - **Incident narratives** (dates, hashes, root causes): [docs/gotchas-archive.md](./docs/gotchas-archive.md) + `docs/status/`.
@@ -70,6 +71,7 @@ scripts/               # Shell operational scripts (zero Python since 2026-10-15
 | macOS  | `Lars-MacBook-Air` | aarch64-darwin | 24GB RAM, 256GB SSD (90%+ full)                                                                                                                                    |
 | NixOS  | `evo-x2`           | x86_64-linux   | 128GB RAM (8×16GB Samsung LPDDR5X-8000, soldered), AMD Ryzen AI Max+ 395 (BIOS EVO-X2 1.11, 2025-10-17) — 1 GiB VRAM carveout (BIOS floor), GTT-first (2026-09-05) |
 | NixOS  | `rpi3-dns`        | aarch64-linux  | Raspberry Pi 3, 885 MiB RAM, 192.168.1.151: dnsblockd + keepalived DNS failover BACKUP behind the `.53` VIP on evo-x2, labwc desktop with a memory-capped Helium (in tree 2026-12-06, not deployed); deploy `nix run .#deploy-rpi3` (`nixos-rebuild --target-host root@192.168.1.151`) |
+| NixOS  | `kaby`            | x86_64-linux   | Retired gaming PC: i7-7700K (4c/8t), 32GB DDR4, GTX 1080 (Pascal, 8GB); minimal server — sshd + NetworkManager + avahi (`kaby.local`, no `home.lan` record), `kaby.desktop.enable` = greetd+niri+NVIDIA legacy_580, `kaby.ai.enable` = CPU-only llama.cpp on 8852; install image `nix run .#kaby-iso`, installed with `nixos-install --flake /etc/kaby-flake#kaby`; NO deploy wrapper yet; in tree 2026-12-09, never installed |
 
 ---
 

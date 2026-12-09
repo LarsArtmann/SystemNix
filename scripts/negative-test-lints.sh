@@ -1710,6 +1710,17 @@ eval_case parca agent-syslog-dropped fail 'services.parca-agent must keep' \
 # replace it with a symlink (the 2026-12-01 emergency-boot class).
 eval_case parca server-dynamic-user fail 'services.parca: the server must not use DynamicUser' \
   'sed:modules/nixos/services/parca.nix:s|User = "parca";|User = "parca"; DynamicUser = true;|'
+# Transient-unit probes of the unit shapes (2026-12-09, same day). The
+# server resolves its default --storage-path ("data") against a working
+# directory of /, and its network edge is the unit, not its flags.
+eval_case parca server-storage-path-dropped fail 'services.parca: ExecStart must pass --storage-path' \
+  'sed:modules/nixos/services/parca.nix:s|"--storage-path=${stateDir}"|"--storage-path=/tmp"|'
+eval_case parca server-network-opened fail 'services.parca: the server must keep IPAddressDeny=any' \
+  'sed:modules/nixos/services/parca.nix:s|IPAddressDeny = "any";|IPAddressDeny = "none";|'
+# Green control (own group so it runs beside the fail legs): a comment-only
+# mutation must leave the toplevel eval green.
+eval_case parca-control comment-control pass '' \
+  'sed:modules/nixos/services/parca.nix:1s|^# Runbook: docs/services/parca.md$|# Runbook: docs/services/parca.md (control)|'
 
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]

@@ -3508,6 +3508,63 @@ else
   report_skip "Infra health bridge - not deployed (enable services.infra-health)"
 fi
 
+# --- §28 Parca continuous profiling (services.parca) ---
+# Two moving parts, each able to die alone: the server (UI, query API,
+# store) and the eBPF sampler. The stored profile type outlives a dead
+# agent, so the API alone cannot tell a sampling host from a blind one; the
+# agent's own listener can (it serves /metrics and has no /healthz). That
+# listener comes up with its store connection, hence the bounded retries.
+echo ""
+echo "=== §28 Parca continuous profiling ==="
+if unit_enabled parca.service && [ -n "$PORT_PARCA" ]; then
+  _pr_answer="$(curl -s --max-time 10 -w '\n%{http_code}' "http://localhost:${PORT_PARCA}/healthz" 2>/dev/null || true)"
+  _pr_status="${_pr_answer##*$'\n'}"
+  if systemctl is-active --quiet parca && [ "$_pr_status" = "200" ]; then
+    report_pass "Parca server - active and /healthz answers 200"
+  else
+    report_fail "Parca server - unit not active or /healthz answers ${_pr_status:-000} (profiles can be neither stored nor queried; journalctl -u parca -n 50; runbook docs/services/parca.md)"
+  fi
+  _pr_ok=no
+  for _pr_try in 1 2 3 4 5 6; do
+    _pr_body="$(curl -s --max-time 10 "http://localhost:${PORT_PARCA}/api/profiles/types" 2>/dev/null || true)"
+    case "$_pr_body" in
+    *parca_agent*)
+      _pr_ok=yes
+      break
+      ;;
+    esac
+    sleep 5
+  done
+  if [ "$_pr_ok" = yes ]; then
+    report_pass "Parca query API - /api/profiles/types names parca_agent"
+  else
+    report_fail "Parca query API - /api/profiles/types does not name parca_agent after 30s (profiles cannot be read; body: ${_pr_body:-empty})"
+  fi
+  if [ -n "$PORT_PARCA_AGENT" ]; then
+    _pr_ok=no
+    for _pr_try in 1 2 3 4 5 6; do
+      _pr_body="$(curl -s --max-time 10 "http://localhost:${PORT_PARCA_AGENT}/metrics" 2>/dev/null || true)"
+      case "$_pr_body" in
+      *parca_agent_num_cpu*)
+        _pr_ok=yes
+        break
+        ;;
+      esac
+      sleep 5
+    done
+    if systemctl is-active --quiet parca-agent && [ "$_pr_ok" = yes ]; then
+      report_pass "Parca agent - active and /metrics answers on its own port"
+    else
+      report_fail "Parca agent - unit not active or /metrics silent after 30s (no CPU samples are collected; journalctl -u parca-agent -n 50; runbook docs/services/parca.md)"
+    fi
+  else
+    report_skip "Parca agent - port name 'parca-agent' not in this generation's manifest (probe skipped)"
+  fi
+  unset _pr_answer _pr_status _pr_body _pr_ok _pr_try
+else
+  report_skip "Parca - not deployed, or port name 'parca' missing from this generation's manifest (enable services.parca)"
+fi
+
 # --- Summary ---
 echo ""
 echo "=== Summary ==="
