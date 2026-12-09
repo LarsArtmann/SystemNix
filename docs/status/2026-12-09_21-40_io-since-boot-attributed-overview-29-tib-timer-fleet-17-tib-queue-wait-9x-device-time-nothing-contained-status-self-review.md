@@ -180,7 +180,7 @@ Nothing destructive happened. Mistakes and cost:
 | 30 | Re-run this census after the first fixes land and compare against E2 | High | S | Ops | all |
 | 31 | Harvest rows 1 to 30 into `TODO_LIST.md` and `docs/todo/stability.md` | High | S | Documentation | this report |
 | 32 | Keep timer units' own journal reads out of every 2 minute cycle: a lint that flags `journalctl` with a window longer than the timer interval | Medium | M | Design | E8 |
-| 33 |Samsung partition shares store, projects, journal and forgejo: check whether the journal or the projects tree should move | Low | L | Design | E1, E7 |
+| 33 | The Samsung partition shares store, projects, journal and forgejo: check whether the journal or the projects tree should move | Low | L | Design | E1, E7 |
 
 ## g. Questions I cannot answer myself
 
