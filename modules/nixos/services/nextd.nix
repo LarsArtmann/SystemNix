@@ -269,8 +269,8 @@ in
             description = "Dispatch queue — ranked GitHub work, external-humans-first";
             icon = "git.png";
           };
-        };
-      }
-    );
-  };
+          };
+        }
+      )
+  ];
 }
