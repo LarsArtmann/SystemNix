@@ -2087,6 +2087,21 @@ in
         # (mode 700 + ACL mask ---) so `crush projects --json` returns an empty
         # list and "collect done projects=0" forever.
         runAsUser = config.users.primaryUser;
+        # Conversational assistant at https://daily.<domain>/chat (upstream
+        # ADR 0008, shipped 2026-12-08). It reuses the SAME LLM key as the
+        # insights leg — the sops crush-daily-env template above already
+        # carries CRUSH_DAILY_LLM_API_KEY, so there is nothing new to
+        # provision — and streams answers over a per-conversation SSE
+        # channel while grounding them in a digest of the last 7 collected
+        # days. Stated explicitly rather than relying on the app default:
+        # this block is where an operator reads what the host actually does,
+        # and it is where chat gets switched off if the token spend is ever
+        # unwanted. Transcripts land in /var/lib/crush-daily/chat.db and the
+        # nightly backup leg below covers them alongside the event store.
+        chat = {
+          enable = true;
+          groundingDays = 7;
+        };
         # Nightly online SQLite backup onto the HDD pool (enabled 2026-11-02).
         # Before this the 38 MB event store — the only durable state, and the
         # source of every report and all LLM text — had NO scheduled copy at
