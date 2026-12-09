@@ -46,7 +46,11 @@ the sole IdP, refused the authorization with `SQLITE_BUSY` under the IO storm. A
 
 1. Root cause of the failed sign-in, from the two journals (above). The hub-side wiring needs no change for the retry.
 2. media-atlas, local master (push pending): the hub logs the identity provider's error when a sign-in comes back without a code
-   (observe-only line in the `forwarder` of `internal/cli/serve_auth.go`, never the values of `code` or `state`): DIAGNOSTIC_STATE
+   (observe-only line in the `forwarder` of `internal/cli/serve_auth.go`, `logOAuthCallbackOutcome`, never the values of `code` or
+   `state`): landed on local master `66b7995` (three tests, `TestOAuthCallbackDiagnostic`, `...Trigger`, `...Sanitize`; the daemon's sweep
+   left a non-compiling intermediate commit, `10771cc`, superseded by `66b7995`). Verified twice: subagent run and this session's own run at
+   master `ee017f8`: `go build ./...` rc 0, `go vet ./internal/cli/` rc 0, `go test ./internal/cli/ -run OAuthCallback -count=1` PASS
+   (5.128 s, 14.5 min wall under IO pressure); the subagent's whole-package run: `ok ... 21.029 s`. Not live: push, lock float and deploy.
 3. Rows: `docs/todo/services.md` "media-atlas: first Pocket ID login ..." carries the state (hub stopped, retry conditions);
    `docs/todo/upstream.md` carries the library-level fix as an owner decision (fourth new row of this session, the live-failure exception
    of the queue header).
