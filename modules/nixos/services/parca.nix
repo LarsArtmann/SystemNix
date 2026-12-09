@@ -277,11 +277,11 @@ _: {
               || (
                 config.systemd.services.parca-agent.serviceConfig.ProtectKernelLogs == false
                 && config.systemd.services.parca-agent.serviceConfig.ProtectKernelTunables == false
-                && lib.hasInfix "CAP_SYSLOG" (toString
-                  config.systemd.services.parca-agent.serviceConfig.CapabilityBoundingSet
+                && lib.hasInfix "CAP_SYSLOG" (
+                  toString config.systemd.services.parca-agent.serviceConfig.CapabilityBoundingSet
                 )
-                && lib.hasInfix "CAP_BPF" (toString
-                  config.systemd.services.parca-agent.serviceConfig.CapabilityBoundingSet
+                && lib.hasInfix "CAP_BPF" (
+                  toString config.systemd.services.parca-agent.serviceConfig.CapabilityBoundingSet
                 )
               );
             message = "services.parca-agent must keep ProtectKernelLogs=false, ProtectKernelTunables=false and CAP_SYSLOG + CAP_BPF in CapabilityBoundingSet: without them the eBPF tracer cannot read kallsyms and exits at start";
@@ -309,9 +309,10 @@ _: {
           {
             assertion =
               (config.systemd.services.parca.serviceConfig.IPAddressDeny or [ ]) == [ "any" ]
-              && (config.systemd.services.parca.serviceConfig.IPAddressAllow or [ ]) == [
-                "localhost"
-              ];
+              &&
+                (config.systemd.services.parca.serviceConfig.IPAddressAllow or [ ]) == [
+                  "localhost"
+                ];
             message = "services.parca: the server must keep IPAddressDeny=any with IPAddressAllow=localhost: it symbolizes locally and must not reach the network";
           }
         ];
@@ -473,11 +474,13 @@ _: {
               # runs as that user: no capability is needed to delete them.
               User = "parca";
               Group = "parca";
-              ExecStart = toString (pkgs.writeShellScript "parca-debuginfo-prune" ''
-                dir=${stateDir}/bucket/debuginfo
-                [ -d "$dir" ] || exit 0
-                find "$dir" -mindepth 1 -maxdepth 1 -type d -mtime "+${toString cfg.debuginfoRetentionDays}" -exec rm -rf -- {} +
-              '');
+              ExecStart = toString (
+                pkgs.writeShellScript "parca-debuginfo-prune" ''
+                  dir=${stateDir}/bucket/debuginfo
+                  [ -d "$dir" ] || exit 0
+                  find "$dir" -mindepth 1 -maxdepth 1 -type d -mtime "+${toString cfg.debuginfoRetentionDays}" -exec rm -rf -- {} +
+                ''
+              );
             }
           ];
         };
