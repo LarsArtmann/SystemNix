@@ -1,3 +1,16 @@
+## Live pool addendum (2026-12-09 02:43, generation 1043 deploy review: the switch restarted nine hand-stopped units)
+
+One REVIEW answer in chat, then a STATUS report with self-review (owner pasted the 2026-12-08 17:08 deploy log, report-then-wait):
+`2026-12-09_02-43_gen-1043-deploy-of-2026-12-08-reviewed-switch-restarted-nine-hand-stopped-units-pocket-id-sqlite-busy-episode-over-storm-on-status-self-review.md`.
+Generation 1043 (`1832f4735`) is live and anchored (profile; boot entry read with sudo; llama-chat `c = 131072`), but the run was
+forced twice into the storm, the 18:51 switch restarted all nine units the owner stopped at 22:35 on 12-07 (eight still run at
+02:41), Pocket ID logged SQLITE_BUSY from 18:55:31 with 14 restarts until 22:05:10 (0 lines in the last 30 minutes at 02:41),
+and the deploy's own post-switch wave left `buildcache-gc`, `activitywatch-data-to-pool` and `tq-agent-pool` failed. pim-sync
+failed 208 of 208 runs on 12-08 (consent expired), which is why the activation exited 4. Offsite Borg: 0 of 8 runs since 12-02,
+repository missing. Race detector false positive pinned to `deploy.sh:800`. Read-only session; storm still on at 02:41.
+Harvest: nothing minted (deliberately; three rows drafted in the report, pointers to existing rows listed); three owner
+questions in section g.
+
 ## Live pool addendum (2026-12-08 23:52, llama-chat request-aware bridge proven in the sandbox, not landed)
 
 One MID-WORK report (session paused for owner instructions):
