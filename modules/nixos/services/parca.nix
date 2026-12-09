@@ -321,7 +321,6 @@ _: {
                 "PARCA_ADDR=${addr}"
                 "PARCA_STATE_DIR=${stateDir}/bucket"
                 "PARCA_METRICS_DIR=${textfileDir}"
-                "PARCA_DEBUGINFO_RETENTION_DAYS=${toString cfg.debuginfoRetentionDays}"
               ];
               ReadWritePaths = [
                 textfileDir
