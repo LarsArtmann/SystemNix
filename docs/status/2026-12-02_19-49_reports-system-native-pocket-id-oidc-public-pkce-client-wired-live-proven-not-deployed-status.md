@@ -255,3 +255,21 @@ Nothing broke, nothing regressed, no data touched. The honest failures:
 - **The tree moved under this session:** `flake.lock` was floated twice by the daemon (`87ef4ea06`, `937bbbd2a`); `reports-system` now locks `refs/heads/master` at `765fd7237d9b` (revCount 543) and the package builds to `/nix/store/cgriifsar0c478wc9fql09dlq8msim5s-reports-system-0.26.0`. The running/installed build is `/nix/store/g76bgmwz3jwfwb77iisg5zfsfg3jx96q-reports-system-0.26.0`. Contract parity between the two was verified by source read (see d.7), not by a build.
 - Nothing deployed. `system-1038-link` is still the running generation; boot landed 2026-12-01 03:54 (inside the nine-emergency-boots window, unchanged by this work).
 - Test artefacts: `~/.cache/rs-oidc-test-2156211/` (config copy, `server.log`, throwaway SQLite stores). Safe to `trash` later; test server confirmed dead.
+
+---
+
+## Harvest addendum (2026-12-09 20:35, end-of-file appendix, nothing above is rewritten)
+
+A library row added on 2026-12-09 (`docs/todo/services.md`, "reports-system: flip the registry layer from `protected` to `plain` now that the bootstrap account exists") cites this report as its Source. That citation removes the report from the TODO gate's UNHARVESTED list while most of section f is still open. State of section f on 2026-12-09, item by item, so nothing is lost:
+
+| Items | State on 2026-12-09 |
+| ----- | ------------------- |
+| f.1, f.2, f.3, f.4, f.5, f.6 | DONE 2026-12-09 in `docs/services/reports-system.md` (session report `docs/status/2026-12-09_20-35_passkey-forms-on-reports-and-summit-planner-login-always-on-upstream-root-caused-live-verified-docs-caught-up-two-owner-decisions-queued-status-self-review.md`) |
+| f.9, f.10 | DONE 2026-12-09 as comment edits (`lib/ports.nix`, `platforms/nixos/system/configuration.nix`) |
+| f.12 | HARVESTED: the `[decision]` row named above |
+| f.13, f.42, f.43 | HARVESTED 2026-12-09 as a `[blocked:user]` library row in `docs/todo/services.md` (the sops edit needs the host key) |
+| f.16, f.18, f.19 | HARVESTED 2026-12-09 as a `[ready]` library row in `docs/todo/services.md` (queue twin owed) |
+| f.32, f.33, f.35, f.37, f.39 | OBSOLETE or proven live: generation 1040 carries the provider file and the `--config` start, the page renders the button and the begin route answers 302, the first account exists (Pocket ID login 2026-12-06 19:26) and the register section is hidden |
+| f.21-31, f.34, f.51, f.52 | Deploy-time checks for a deploy that happened (generation 1040, 2026-12-06); NOT re-run on 2026-12-09 |
+| f.40 | Open behind the f.12 decision |
+| f.7, f.8, f.11, f.14, f.15, f.17, f.20, f.38, f.41, f.44-50 | NOT HARVESTED (intake control: the 2026-12-09 session stayed net-zero on the queue); each still needs a row or a moot verdict |
