@@ -1,3 +1,12 @@
+## Live pool addendum (2026-12-09 20:30, media-atlas Pocket ID sign-in: failed inside Pocket ID, hub stopped by hand, IdP error log line landed)
+
+Report: [2026-12-09_20-30_media-atlas-sign-in-failed-inside-pocket-id-sqlite-busy-hub-hand-stopped-idp-error-diagnostic-landed-csrf-secure-gap-parca-blob-in-history-status-self-review.md](./2026-12-09_20-30_media-atlas-sign-in-failed-inside-pocket-id-sqlite-busy-hub-hand-stopped-idp-error-diagnostic-landed-csrf-secure-gap-parca-blob-in-history-status-self-review.md).
+Status and self-review of the "connect media-atlas to OAuth" task: the hub is `inactive` since 03:07:20 (owner's hand stop, 502, not
+restarted by the session); the owner's two sign-ins of 2026-12-08 21:48 were refused by Pocket ID with `SQLITE_BUSY` (303 without a code),
+and Pocket ID has completed no authorization since 2026-12-08 11:56:45 (74 failed writes, 26 `invalid_client`); the hub-side log line for
+the IdP error landed on media-atlas master `66b7995` (verified twice, not deployed); the deployed build's CSRF cookie lacks `Secure` (fixed
+on master since `0bc9c40`, rides the lock float); commit `e54163cf5` keeps a 2147483646-byte parca blob in unpushed master history.
+
 ## Live pool addendum (2026-12-09 18:34, crush-daily chat option broke every evo-x2 eval for 8 h 43 min: lock floated, eval proven, build open)
 
 Report: [2026-12-09_18-34_crush-daily-chat-option-red-tree-root-caused-lock-floated-eval-proven-build-open-storm-attribution-corrected-hermes-down-status-self-review.md](./2026-12-09_18-34_crush-daily-chat-option-red-tree-root-caused-lock-floated-eval-proven-build-open-storm-attribution-corrected-hermes-down-status-self-review.md).
