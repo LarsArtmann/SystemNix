@@ -236,6 +236,7 @@ drift red. Regenerate after any registry change:
 | monitor365-server | monitor | 3001 | none | monitor365-server | 5 | /var/lib/monitor365-server |
 | mr-sync-dashboard | mr-sync | 7331 | protected | mr-sync-dashboard | 1 | — |
 | netbird | — | 51820 | none | netbird | 1 | — |
+| nextd | nextd | 7673 | protected | nextd.service | 3 | — |
 | nix-daemon | — | — | none | nix-daemon | — | — |
 | nsfw | nsfw | 8104 | — | — | — | — |
 | offsite-borg | — | — | none | borgbackup-job-hetzner | 1 | /var/lib/borg-offsite |
@@ -251,10 +252,11 @@ drift red. Regenerate after any registry change:
 | paperless-task-queue | — | — | none | paperless-task-queue | — | — |
 | paperless-triage | — | — | none | paperless-triage | 2 | /var/lib/paperless-triage |
 | paperless-web | — | — | none | paperless-web | — | — |
+| parca | parca | 8115 | protected | parca | 2 | — |
 | pbx | — | — | — | — | — | — |
 | pbx-backup-pull | — | — | none | pbx-backup-pull | — | /mnt/pool/backups/pbx |
 | pbx-lens | — | — | — | — | — | — |
-| pim-sync | pimsync | 8111 | protected | pim-sync.service | 1 | — |
+| pim-sync | pimsync | 8111 | protected | pim-sync.service | 2 | — |
 | pocket-id | auth | — | none | pocket-id | 2 | /mnt/pool/backups/pocket-id |
 | pool-recovery | — | — | none | pool-recovery | 1 | — |
 | pool-smart-metrics | — | — | none | pool-smart-metrics | 3 | — |
@@ -271,7 +273,7 @@ drift red. Regenerate after any registry change:
 | storage-collector-freshness | — | — | none | storage-collector-freshness | 1 | — |
 | storage-history | — | — | none | storage-history | — | /mnt/pool/backups/restic-storage-history |
 | summit-planner | summit-planner | 7612 | plain | summit-planner.service | 1 | /mnt/pool/backups/summit-planner |
-| system-health | — | — | none | system-health | 43 | — |
+| system-health | — | — | none | system-health | 44 | — |
 | systemd-graph | graph | 8847 | plain | systemd-graph | 1 | — |
 | systemd-timer-monitor | timers | — | none | systemd-timer-monitor | 1 | — |
 | taskchampion-sync-server | tasks | 10222 | none | taskchampion-sync-server | — | — |
