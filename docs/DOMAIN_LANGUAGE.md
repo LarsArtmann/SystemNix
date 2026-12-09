@@ -11,6 +11,7 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **SystemNix**        | Cross-platform Nix flake managing macOS (nix-darwin) + NixOS configurations declaratively                   |
 | **evo-x2**           | NixOS host — AMD Ryzen AI Max+ 395 (Strix Halo), 128 GB RAM, x86_64-linux                                   |
 | **rpi3-dns**         | Raspberry Pi 3, aarch64-linux, 192.168.1.151, 886 MiB usable RAM, 30 G SD card; DNS failover peer of evo-x2 |
+| **kaby**             | Retired gaming PC as a home server — Intel i7-7700K (Kaby Lake), 32 GB DDR4, GeForce GTX 1080; sshd first, Niri desktop and CPU llama.cpp as options; no `home.lan` record, reachable as `kaby.local` |
 | **Lars-MacBook-Air** | macOS host — Apple Silicon, aarch64-darwin                                                                  |
 | **primaryUser**      | The main user account: `lars` on NixOS, `larsartmann` on macOS. Referenced via `config.users.primaryUser`   |
 | **domain**           | The local DNS domain: `home.lan`. All services are subdomains (`immich.home.lan`, `forgejo.home.lan`, etc.) |
@@ -99,6 +100,9 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Not admitted** | The proxy's own 429 answer to a client (`ai_meter_admission_outcomes_total` with outcome `timeout` or `circuit`). A delay, not a failure: the answer carries `Retry-After` and the call keeps its place in the queue. `gave_up` is not part of it: there the provider's own 429 is passed on, which is a failure |
 | **Compliance evidence** | The frozen v1 JSON payload `buildflow compliance --json` emits (per-repo state, runs, step rows, failures, gate findings). Overview's `/compliance` heatmap consumes it as-is; absent evidence renders Unknown, never green. Produced by a timer, not in-service, because BuildFlow's state DB lives in the primary user's 0700 home |
 | **Code risk hotspot** | A file ranked by `go-hotspot`'s churn × complexity score over a git window (machine-cadence commits filtered at the source). Overview's `/risk` matrix runs the CLI per discovered repo; a repo the CLI cannot analyze renders Unknown |
+| **Parca**            | Continuous-profiling server on loopback (`127.0.0.1:8115`, UI at `parca.<domain>`): stores whole-host CPU profiles sampled by parca-agent and serves flamegraphs over any time window. It replaces nothing: SigNoz has no profiling at its locked revision |
+| **parca-agent**      | The root eBPF sampler behind Parca: 19 samples per second per CPU, every process, kernel and user stacks, nothing instrumented. While it is dead no samples are collected, although the server keeps serving what it stored |
+| **Profile freshness** | `parca_profile_fresh{window="10m"}`: 1 while the Parca server holds process labels for the last 10 minutes. The gauge that separates an idle host from a blind one |
 
 ## Service Patterns
 
