@@ -1,3 +1,17 @@
+## Live pool addendum (2026-12-09 14:45, media-atlas: hub stopped by hand, the owner's sign-in failed inside Pocket ID)
+
+Addendum to the 13:05 report below (same file, section "Addendum 2026-12-09 14:45"): the hub is DOWN since 2026-12-09 03:07:20 by the owner's
+hand stop (`systemctl stop media-atlas.service`, sudo journal pts/82; `https://map.home.lan` answers 502; start with
+`sudo systemctl start media-atlas.service`; not restarted by the session). The owner's two sign-in attempts of 2026-12-08 21:48 (hub journal
+21:50:32, client 192.168.1.22) did NOT complete: Pocket ID logged `Failed to authorize request ... database is locked (5) (SQLITE_BUSY)` on
+both and answered 303 without a code, so the hub bounced to the login page and logged nothing (the OAuth library reads only `code` and
+`state`). Pocket ID's authenticated authorize failed 71 of 71 times between 2026-12-08 18:55:31 and 2026-12-09 01:26:31 (last success
+2026-12-08 11:56:45, no attempt since), so no SSO login of any client worked in that window; the IdP has been quiet since 01:27. The hub
+wiring needs no change (discovery, client row, unit network and TLS trust, boot-time secret read all checked). media-atlas local master logs
+the IdP error on the callback from now on (push and lock float pending); the library-level fix is an owner decision row in
+`docs/todo/upstream.md`. Unrelated finding for the owner: auto-commit `e54163cf5` holds another session's parca store
+(`data/metastore`, a 2147483646-byte blob) in the repo root; a push will be refused until it is rewritten out.
+
 ## Live pool addendum (2026-12-09 13:05, media-atlas Pocket ID sign-in live, session close)
 
 One report on the media-atlas ⇄ Pocket ID task ("make sure media-atlas is properly connected to OAuth"), manager mode with subagents:
