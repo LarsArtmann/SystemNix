@@ -2,7 +2,7 @@
 
 **Session:** nextd three-surface integration, owner-ordered ("Is nextd integrated into SigNoz, PapDashboard, and the local DNS system? If not make it! GO!"), then "add it all", then "write the report".
 **Lint suite:** statix / deadnix / gatus-config-parse ran 22:32-22:41 — ALL GREEN (gatus validated 343 endpoints incl. my 3; statix warnings only in foreign files).
-**Lint suite at authoring:** statix / deadnix / gatus-config-parse were launched at 22:32 (job `04B`) — the daemon's `--no-verify` sweeps bypassed the pre-commit legs for every file this session touched, so these are the first run of the repo's own Nix lint + the real `gatus validate` against my new alert strings. Result patched into §d.6 below when it lands; until then treat those three legs as UNRUN.
+**Tree state at authoring:** HEAD `dda56c0ef` (auto-commit daemon heuristic sweep), all nine session files verified `git cat-file -e HEAD:<path>` present. Working tree additionally carries two sibling sessions' in-flight work (NOT mine, untouched): `modules/nixos/services/parca.nix` + parca research/status docs, and a nixpkgs float mid-build (their 19:10 status report).
 
 ---
 
