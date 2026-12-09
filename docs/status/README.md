@@ -8,7 +8,7 @@ The owner step that remains: the first Pocket ID login at `https://map.home.lan`
 19:38, no allow-list). Fixed in tree and verified: the post-deploy door leg no longer grades a healthy probe FAIL (call-site pin,
 fixture suite 217 pass, also on read-only staging, which the nix sandbox needs); negative tests `CASES=mediaatlasoidc` 7 pass.
 Upstream: media-atlas `go test` deadlock fixed on local master (suite ok at `a391b91`), browser-history tip compiles; CV not repaired
-(a foreign uncommitted dependency wave plus a paused auto-commit daemon since 2026-12-08 hold the shared tree). The lock stays held
+(a foreign uncommitted dependency wave plus an auto-commit daemon paused since 2026-12-07 07:02 hold the shared tree). The lock stays held
 at media-atlas `dda43cdc4`, cv `ad887fe65`, browser-history `e40814c06` until the pushes. Root-caused on the way: the guard's IO-PAUSE
 SIGSTOPped a forced deploy's own §11 nix-daemon worker for 3600 s (decision row in `docs/todo/stability.md`). Nothing deployed by
 this session.

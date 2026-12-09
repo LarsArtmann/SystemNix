@@ -75,27 +75,43 @@ CV and browser-history edits allowed through subagents; then "resume Subagents a
     predate this session).
 11. **Scratch worktrees removed:** SystemNix `~/.cache/media-atlas-oidc/wt`, media-atlas `csrf-red-wt`, `upstream-wt`,
     `bh-tip-wt`.
+12. **The nix sandbox copy of the fixture suite fixed.** `nix build --no-link
+    .#checks.x86_64-linux.post-deploy-probe-selftest` failed first (`cp: cannot create regular file
+    '.../mut/lib/media-atlas-auth-gate-probe.sh': Permission denied`, `214 passed, 1 failed`): Leg F copied the
+    lib over a read-only previous copy (store files are 0444), so every mutation after the first ran against a stale
+    mutant. Reproduced on a local read-only staging with the committed script (`216 passed, 1 failed`, same lines). Fix in
+    `scripts/test-post-deploy-probe-fixtures.sh`: `cp -f`, `chmod u+w`, and a fail-closed `bad` when the copy cannot be
+    refreshed. The fixed script passes `217 passed, 0 failed` on the read-only staging, on the normal tree and in the sandbox;
+    `post-deploy-probe-selftest`, `deadnix` and `statix` build rc=0 from HEAD plus that edit (89 s).
 
 ## §b PARTIALLY DONE
 
-1. **The golangci-lint verdict for the media-atlas change is missing.** `buildflow -s golangci-lint --format finding` (2026-12-08
-   20:24) timed out loading packages after 5 minutes (`context deadline exceeded`) after the buildflow preflight FAILed its
-   `GOMODCACHE=/mnt/buildcache/go-mod` probe (dead-mount class). The dry run of the same evening reports three error findings, none
-   in the three identity files: docs-gates cadence, `internal/cli/serve_test.go` 364 lines over 350, and `AGENTS.md has 221 lines
-   (maximum: 220)`. Whether the nine-line "Logger globals" rule is the line that overflowed the limit is being measured by a
-   subagent follow-up.
-2. **The CV rev-pin lockstep is not repaired.** Known: `flake.nix` pins go-credentials-store at the v0.4.3 commit
-   (`cb8dea55e596`) while `go.mod` requires v0.4.5 (`00465f4a3814`, which requires go-daemon v0.5.0 = `d0b82592d541`), and that
-   mismatch is what failed the SystemNix vendor FOD on 2026-12-07. Blocked: the shared CV tree has carried an uncommitted
-   repository-wide dependency wave since 2026-12-08 18:11 (root `go.mod` `go 1.27.2` to `1.27.4`, about fifteen version bumps,
-   `go.sum` minus 268 plus 100 lines, five nested modules' go.mod and go.sum dirty too, plus another session's eventstore and data
-   work). `nix run .#refresh-vendor-hash -- --check` refuses that dirty graph (`ERROR: go.mod/go.sum is dirty`). The subagent sent
-   for the repair died on a provider deadline after moving three OTHER pins (go-cqrs-lite, cqrs-htmx, go-business-rules, with
-   their lock nodes) and leaving a new first vendorHash `sha256-ft1iR9k+...` in `nix/packages.nix`; all of it uncommitted. Nothing
-   of that is proven, and the two pins that matter are untouched. SystemNix keeps cv at `ad887fe65`, which builds.
+1. **The repository-prescribed golangci-lint run for the media-atlas change is unproven.** `buildflow -s golangci-lint
+   --format finding` (2026-12-08 20:24) timed out loading packages after 5 minutes (`context deadline exceeded`) after the
+   buildflow preflight FAILed its `GOMODCACHE=/mnt/buildcache/go-mod` probe (dead-mount class); it scanned 0 files. dprint has
+   no Go plugin in that repository (`No files found to format with the specified plugins`), so the format and static verdicts are
+   `gofmt -l` (prints nothing) and `go vet ./internal/identity/` (rc=0). The dry run of the same evening lists three error
+   findings, none in the three identity files: docs-gates cadence, `internal/cli/serve_test.go` 364 lines over 350, and
+   `AGENTS.md has 221 lines (maximum: 220)`. That last one WAS ours: commit `1f3fb52` took `AGENTS.md` from 211 to 220 lines
+   with the nine-line "Logger globals" rule, which buildflow's counter reads as 221; at master `12dc1c9` the file is 218 lines
+   again (other sessions' edits), so the finding is gone without action. The repository's record for the fix exists (CHANGELOG
+   `### Fixed`, lines 313 to 319).
+2. **The CV repair is not done and is owner-gated now.** Attribution corrected: the three moved pins (go-cqrs-lite, cqrs-htmx,
+   go-business-rules), their lock nodes and the new first vendorHash `sha256-ft1iR9k+...` in `nix/packages.nix` belong to the
+   foreign dependency wave, not to my subagent (its report: it changed no line; the mtimes 19:48 to 20:14 bracket its first
+   read at 19:50:39). The FOD failure's real cause, read from `~/.cache/media-atlas-oidc/cv-fod.log` (rev `9dbdad651`): 165
+   third-party `/go.mod h1:` lines that `go mod tidy` removes; they were dropped by `240f85d8a` on 2026-12-06 03:50 and re-added
+   by daemon carrier commits `c964f99c7`, `47180258f`, `7a5b1cd43` (2026-12-06 21:48 to 2026-12-07 00:32), and they are a
+   strict subset of the 168 lines the sibling branch `fix/go-sum-tidy-20261207` (`73b78f49f`) removes. The go-credentials-store
+   and go-daemon lines are exempt in `tidyAssertExempt`, so moving the two pins alone cannot clear the error: a COMMITTED go.sum
+   tidy must land first, then the two pins (`flake.nix` lines 76 and 81, to `00465f4a3814178bc63cf7f33a51c748f373be7a` and
+   `d0b82592d541fcc3fac8630440ed82cc5a3ba4ee`), the lock, the vendorHash and the proofs. Why no agent can land it:
+   `/home/lars/projects/CV/.tq/daemon-pause` has existed since 2026-12-07 07:02:50 (the pma journal: `flush: skipping paused
+   repo project=/home/lars/projects/CV`; the last auto-commit in CV is `fce9f05a9` of 2026-12-07 06:51), and about 100
+   files are dirty from other sessions. `nix run .#refresh-vendor-hash -- --check` refuses that graph (`ERROR: go.mod/go.sum is
+   dirty`). SystemNix keeps cv at `ad887fe65`, which builds.
 3. **Pushes** (media-atlas 102 commits ahead, CV, browser-history 4 ahead) are the owner's; until they land the SystemNix lock
    stays held at media-atlas `dda43cdc4`, cv `ad887fe65`, browser-history `e40814c06`, and every lock wave re-floats onto the tips.
-4. **Not re-run after the script edits:** `nix flake check --no-build` and the check builds that wrap the fixture suite.
 
 ## §c NOT STARTED
 
@@ -121,6 +137,10 @@ CV and browser-history edits allowed through subagents; then "resume Subagents a
    would have given the owner the force decision three and a half hours earlier.
 5. **This report is 16 hours late**, and two library rows cited it before it existed.
 6. `${PIPESTATUS[0]}` in the tool shell again: one exit code lost, re-run with a direct `$?`.
+7. **I attributed the three CV pin moves to my subagent from file mtimes alone** and wrote it into the draft of this report; its
+   report says it changed no line. Leaving the tree untouched was right, publishing the attribution was not.
+8. **The fixture suite's Leg F never ran in the nix sandbox before today** (it was written on 2026-12-07 and only ever run from a
+   writable checkout), so a check that could not pass sat in the tree for two days.
 
 ## §e WHAT WE SHOULD IMPROVE
 
@@ -143,12 +163,13 @@ CV and browser-history edits allowed through subagents; then "resume Subagents a
    "Float the SystemNix lock off the three held-back inputs once their upstream fixes are pushed" (`[blocked:push]`).
 3. Owner: rule on the IO-PAUSE versus running deploy question. Harvested: `docs/todo/stability.md` "IO-PAUSE must not stall a
    running deploy" (`[decision]`).
-4. CV: whoever owns the dependency wave of 2026-12-08 18:11 commits or discards it; then the two pins, the lock, the vendorHash
-   and the proofs. Covered by row 2 above (not separately harvested; the wave itself is that session's to report).
-5. media-atlas: bring `AGENTS.md` back under 220 lines if the "Logger globals" rule is the overflow, and run the prescribed lint
-   when the buildcache mount answers. Deliberately not harvested here: it is the media-atlas repository's own queue, the follow-up
-   subagent of this session writes the record there.
-6. Run `nix flake check --no-build` and the check builds after the two script edits (this session runs them before closing; see
-   the addendum).
+4. CV: the owner (or the session that owns the dependency wave of 2026-12-08 18:11) commits or discards that wave and lifts or
+   keeps the daemon pause; then the go.sum tidy (the sibling branch `73b78f49f` carries it), the two pins, the lock, the
+   vendorHash and the proofs. Covered by row 2 above (not separately harvested: no agent can commit in CV while the daemon is
+   paused).
+5. media-atlas: run the prescribed golangci-lint when the buildcache mount answers. `AGENTS.md` needs no action (218 lines at
+   master `12dc1c9`). Deliberately not harvested here: the repository's own queue owns its lint runs.
+6. Run `nix flake check --no-build` and the check builds after the two script edits: DONE for the three check builds (`rc=0`, §a
+   12); the full `--no-build` walk was not run (it costs about 20 GB RSS on a box that storms).
 7. Delete the retired key file `/var/lib/media-atlas/hub-api-key` (owner). Harvested inside row 1's neighbour, the stamped
    "finish the M11 switch" row.
