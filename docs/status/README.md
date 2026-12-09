@@ -1,3 +1,18 @@
+## Live pool addendum (2026-12-09 18:34, crush-daily chat option broke every evo-x2 eval for 8 h 43 min: lock floated, eval proven, build open)
+
+Report: [2026-12-09_18-34_crush-daily-chat-option-red-tree-root-caused-lock-floated-eval-proven-build-open-storm-attribution-corrected-hermes-down-status-self-review.md](./2026-12-09_18-34_crush-daily-chat-option-red-tree-root-caused-lock-floated-eval-proven-build-open-storm-attribution-corrected-hermes-down-status-self-review.md).
+The two blocked deploys of 2026-12-09 (12:28, and 14:07 forced with `DEPLOY_FORCE_PRESSURE=2`) had one root: the host block
+`services.crush-daily.chat` (`ae14ee0ce`, 03:45) against `flake.lock`'s crush-daily `10af6cba`; upstream declares the option only
+from `9b59d57` (12:41). Fix: the lock float (daemon commit `2a7a2b922`; 14 input paths, all under `crush-daily/`); the evo-x2
+eval is rc 0 in a frozen worktree at `f2245f74d` with that lock. Open: the build at the floated rev, the VM test's chat legs, the
+deploy. HEAD `a51caf5e6` also carries a nixpkgs move (`c555305` to `f13cc22`, 18:31, another session) that no eval covers yet.
+Corrections to that session's 16:15 chat review: the storm's byte movers at 18:40 were `cv-server.service` (55 MB/s written),
+`overview.service` (76 MB/s read) and four metrics timers, not the most stalled cgroups (`projects-management-automation`,
+`forgejo-runner-evo\x2dx2-cache-repair`); and the lock was ported into the shared tree 33 minutes before its eval proof.
+`hermes.service` is `failed` since 03:10:02 (hand stop 03:08:02 on pts/74, stop timeout, SIGKILL, never restarted): owner decision
+row in `docs/todo/services.md`. Rows added: services (hermes, `blocked:user`; the chat float proof, `ready`), pipeline (the
+red-HEAD decision; the battery's readability), stability (the cv-server writer).
+
 ## Live pool addendum (2026-12-09 14:45, media-atlas: hub stopped by hand, the owner's sign-in failed inside Pocket ID)
 
 Addendum to the 13:05 report below (same file, section "Addendum 2026-12-09 14:45"): the hub is DOWN since 2026-12-09 03:07:20 by the owner's
