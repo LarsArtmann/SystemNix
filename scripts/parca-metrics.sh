@@ -76,6 +76,6 @@ fi
   printf '# HELP parca_debuginfo_build_ids Stored debuginfo objects (one per binary build ID).\n'
   printf '# TYPE parca_debuginfo_build_ids gauge\n'
   printf 'parca_debuginfo_build_ids %s\n' "$build_ids"
-} > "$out"
+} >"$out"
 
 mv -f "$out" "${out_dir}/parca.prom"
