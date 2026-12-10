@@ -154,6 +154,7 @@ Process and design, not bugs:
 5. To check that the partitioning tools the install runbook uses (`parted`, `mkfs.vfat`, `mkfs.btrfs`) are on the minimal ISO. The ISO is built from the same module; if they are not there, install step 3 fails at the desk. Unverified, queued in f.
 6. The new pin in `tests/test-cloud-domain.nix` is written and never run.
 7. Scratch files with private paths (`vanished-paths.txt`, the two frozen verify copies, experiment directories) are still in `~/.cache/kaby`.
+8. One follow-up of the 05:30 report (its f.30, the Pi's root-run `crush-update-providers` timer) was missing from this table until its harvest log was written: the handoff summary that carried this session across the interruption had dropped it.
 
 **What could I have done better?**
 
@@ -223,8 +224,9 @@ Process and design, not bugs:
 | 31 | A manifest mode for the copy tool: re-verify the archive later without the disk | Medium | M | Feature | plan §2.4 |
 | 32 | Throughput note for the runbook: 19.5 MB/s through USB bridge and FUSE, 339 GB in 4:49:28 | Low | S | Documentation | part of item 5 |
 | 33 | A repo rule: ad-hoc mounts go under `/mnt`, never under a backed-up path | Medium | S | Documentation | not harvested (one line in AGENTS.md with item 15) |
+| 34 | The Pi's root-run `crush-update-providers` timer (rpi3 runs a root-owned timer that downloads crush provider catalogs): keep, drop or run as a user, recorded in `docs/todo/services.md` | Low | S | Documentation | NOT HARVESTED on purpose: the queue's ratchet cap is exceeded (3582 open rows against 3555, +27 with this report's row), so one row was minted; carry it into the next harvest |
 
-**Harvest:** minted **1 queue row** (item 6 + 7, `docs/todo/services.md`, title quoted there) and **4 library-only rows** in `docs/todo/storage.md` (items 2, 3, 4, 20). Closed by this session: 0. The ratchet is disclosed, not hidden: the row is the correction of a task in flight and is executed next. Items marked "plan" stay in the plan's table. The 01:12 and 05:30 reports' own §f lists are superseded by this table.
+**Harvest:** minted **1 queue row** (item 6 + 7, `docs/todo/services.md`, title quoted there) and **4 library-only rows** in `docs/todo/storage.md` (items 2, 3, 4, 20). Closed by this session: 0. The ratchet is disclosed, not hidden: the row is the correction of a task in flight and is executed next. Items marked "plan" stay in the plan's table. NOT HARVESTED on purpose: items 17, 25, 33, 34 (reasons in the rows). A harvest log with the state of every §f item was appended to the 01:12 report (50 items) and to the 05:30 report (36 items). Gate after the edits: `bash scripts/check-todo-system.sh` rc 0, `OK: TODO queue/library structure clean`; its WARNs are the pre-existing ones (ratchet +27, 132 pairing drifts, unharvested reports of other sessions).
 
 ## g) Three questions I cannot answer myself
 
