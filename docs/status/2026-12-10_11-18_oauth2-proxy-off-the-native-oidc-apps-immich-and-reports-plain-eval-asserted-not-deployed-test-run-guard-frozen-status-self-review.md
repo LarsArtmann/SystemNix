@@ -2,18 +2,18 @@
 
 **Scope.** Report on one owner order of 2026-12-10: "do it clean up the fucking oauth2-proxy from all programs that have native OAuth". Describes HEAD `b655cf1dc` (`git rev-parse --short HEAD` at 11:18). The self-review the owner asked for (what was forgotten, what could be better, what to improve) is folded into sections d and e; no separate review file was written, the owner named this one path.
 
-**Corrected in a finishing pass (same session, started 11:23, after a re-read against the evidence):** the inventory split of the list below (the first draft's 12 + 3 + 2 does not add up to 15), the HEAD and generation rows and the gate readings of section 0, d.1 (no deploy attempt of mine existed to count from), d.2 (tick time), d.8 (eight apps, not nine), d.9 and question 2 (the pool contradiction is smaller than written), the split-brain row and e.6 (six living docs cite the assertion, not five), b.1 (a build-time estimate that nothing measured), e.5 (reworded), e.8 (a duplicate of d.9, removed), six f rows (9, 12, 15, 17, 18, 20) whose last cell said "no row" or "standard step" instead of a harvest verdict, and the gate's second run (command appendix).
+**Corrected in a finishing pass (same session, started 11:23, after a re-read against the evidence):** the inventory split of the list below (the first draft's 12 + 3 + 2 does not add up to 15), the HEAD and generation rows and the gate readings of section 0, d.1 (no deploy attempt of mine existed to count from), d.2 (tick time), d.8 (eight apps, not nine), d.9 and question 2 (the pool contradiction is smaller than written), the split-brain row and e.6 (six living docs cite the assertion, not five), b.1 (a build-time estimate that nothing measured), e.5 (reworded), e.8 (a duplicate of d.9, replaced by a habit this pass lacked), six f rows (9, 12, 15, 17, 18, 20) whose last cell said "no row" or "standard step" instead of a harvest verdict, and the gate's second run (command appendix).
 
 **Verified in this session (command, exit status, time):**
 
-- Inventory from eval truth: `nix eval --impure --json` over `services.integration` of evo-x2 in a frozen worktree, rc 0 in 11 s at 02:45, after the two flips were already in the working tree (15 Pocket ID clients: 12 registry entries with an `oidc` block, all `plain` in that eval, 10 of them before this session and `immich` plus `reports-system` after it, and 3 behind hand-written plain vHosts: `paperless`, `dnsblock`, `monitor`); `sudo -n ls /var/lib/pocket-id/client-secrets/` (13 app secrets plus `oauth2-proxy`; public clients have no file).
+- Inventory from eval truth: `nix eval --impure --json` over `services.integration` of evo-x2 in a frozen worktree, rc 0 in 11 s at 02:45; that eval already saw the two flips (15 Pocket ID clients: 12 registry entries with an `oidc` block, all `plain` in that eval, 10 of them before this session and `immich` plus `reports-system` after it, and 3 behind hand-written plain vHosts: `paperless`, `dnsblock`, `monitor`); `sudo -n ls /var/lib/pocket-id/client-secrets/` (13 app secrets plus `oauth2-proxy`; public clients have no file).
 - Before-state probe `~/.cache/oauth-cleanup/probe-external.sh` (curl with `--interface 100.112.252.86`, the host's NetBird address, against the system CA bundle), runs at 02:39:15 and 11:11: both vHosts and Immich's `/api/server/ping` answer `302 https://auth.home.lan/oauth2/sign_in?rd=…` to the off-LAN source; the LAN source gets 200, 200, 200, 401.
 - Negative test `CASES=authlayer bash scripts/negative-test-lints.sh` in a worktree at `1e7de9866` plus my edits: `2 passed, 0 failed`, ended 03:27:46 (pristine toplevel eval green; immich put back behind `protected` makes the eval throw the assertion).
 - Toplevel evals of committed HEADs in frozen worktrees: `5f9f128b3` rc 0 (06:13:17 to 06:15:40, drv `6dk4xxnm…`), `c05e7dbfb` rc 0 (11:11:01 to 11:12:55, drv `132p1wih…`).
 - Tree render at `044528a83`: `vhost-layers` derivation `b77lf1z3…` reads `plain immich 2283` and `plain reports 8113` (21 plain, 31 protected, 52 vHosts); formatted Caddyfile derivation `zjlachymj…` has 0 `forward_auth` lines in the four `immich` and `reports` site blocks and 1 each in `dash`, `signoz`, `problems`.
 - Service Matrix regenerated from eval and compared with `cmp`: identical to the committed block after my two row edits.
 - Lints: `nix fmt -- <files> --fail-on-change` rc 0 with `0 changed`; `shellcheck --severity=warning scripts/negative-test-lints.sh` rc 0; `statix check` rc 0 on the four Nix files; `deadnix` clean.
-- TODO gate `bash scripts/check-todo-system.sh` at 05:33: rc 0, open queue rows 3583 against cap 3555, 132 DRIFT, 150 UNHARVESTED (the 2026-12-09 baseline was 3583 / 132 / 146). A second run after this report's edits is in the command appendix.
+- TODO gate `bash scripts/check-todo-system.sh` at 05:33: rc 0, open queue rows 3583 against cap 3555, 132 DRIFT, 150 UNHARVESTED (the 2026-12-09 baseline was 3583 / 132 / 146). Second run at 11:35:24, after this report, the README addendum and the harvest rows: rc 0 in 29 s, open queue rows 3582 against cap 3555 (+27), 132 DRIFT, 150 UNHARVESTED, and this report is not on the UNHARVESTED list.
 - Live: `/etc/caddy/vhost-layers` of the running generation `system-1043` still reads `protected immich 2283` and `protected reports 8113` (20 plain, 31 protected of 51, read 11:09); newest profile link `system-1043`; `/var/log/systemnix-deploys/`: the only attempt today is another session's, `2026-12-10_02-44-52.log: deploy exited code=12 … after 1s`.
 - Guard journal: `IO-PAUSE (trip #15531)` SIGSTOPped my eval's nix-daemon worker (pgid 4031582, `D 3/6`) at 02:23:09; `IO-RESUME … hard cap 3600s reached` at 03:23:11; at 11:11 the guard had tripped 23 times in the last 60 minutes, last at 10:57:06 (`trip #15615`).
 
@@ -26,13 +26,13 @@
 - The negative-test leg ran on a worktree copy taken before two comment dates were corrected (functionally identical). The control side was re-proven on the final bytes by the two full evals; the fail leg was not re-run.
 - The shared working tree's toplevel eval: one attempt died rc 102 (`contents have changed`, 06:08:41 to 06:10:50) under other sessions' edits; proven in frozen worktrees instead. Two other-session files were modified in the tree at 11:18 (`scripts/extra1-apfs-copy.sh`, `scripts/test-extra1-copy.sh`); the daemon committed them in the same batch as my queue tick, `b655cf1dc`.
 - CI state of `negative-tests.yml`: taken from AGENTS.md, not re-read. So how often the new leg runs unattended is unknown.
-- What the tq pool harvests: the pool's filter was not read (out of this turn's scope).
+- The pool's own harvest filter: two greps in go-taskqueue `internal/harvest` found no tag filter and I stopped there (other repo). What the queue header and AGENTS.md say is compared in d.9.
 
 ## 0. Live state at report time (2026-12-10 11:11; rows re-read at 11:25 to 11:27 carry both readings)
 
 | Item                              | Reading                                                                                                  |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| HEAD                              | `b655cf1dc` at 11:18; the daemon swept the report at 11:20:50 (`f713191e1`). Not clean at 11:29: this report's harvest rows in `docs/todo/pipeline.md` and `docs/todo/services.md` (three new, two extended) were uncommitted, the daemon had processed them at 11:22:42 without a commit |
+| HEAD                              | `b655cf1dc` at 11:18; the daemon swept the report at 11:20:50 (`f713191e1`). Not clean at 11:29: this report's harvest rows in `docs/todo/pipeline.md` and `docs/todo/services.md` (three new, two extended) were uncommitted, the daemon had processed them at 11:22:42 without a commit; swept at 11:35:25 together with this report's corrections and the README addendum (`800da7f01`, `226c0c05e`) |
 | Running system                    | generation `system-1043` (`67h6lzd4wj8…`); `/run/current-system` and the newest profile link, `system-1043-link`, point at the same store path (read 11:25); the profile link is dated 2026-12-08 19:00:42; no deploy today |
 | Live layers                       | `protected immich 2283`, `protected reports 8113` (20 plain, 31 protected of 51)                          |
 | Tree layers (HEAD render)         | `plain immich 2283`, `plain reports 8113` (21 plain, 31 protected of 52)                                  |
@@ -107,6 +107,7 @@
 5. **Say by what mechanism the pool skips blocked work.** AGENTS.md says blocked work is "not harvested"; the queue header says the pool "harvests `[blocked:deploy]` tags". If the pool filters by file and not by tag, both files should say so in one sentence (d.9).
 6. **Keep the rule in one place.** Six docs restate the assertion by name; one statement in `forward-auth.md` and pointers elsewhere would stop the next rename from splitting.
 7. **Report-time habit: `date` first.** The session context carries a start date; the clock is the truth.
+8. **Report facts come from a command run at write time.** The first draft's HEAD row said "tree clean" and its generation row "no deploy since 2026-12-07 21:51"; both were written from memory. The first was false (two TODO libraries were uncommitted), the second does not hold for generation 1043 (its profile link is dated 2026-12-08 19:00:42). `git status --short` and a `readlink` of the profile link belong in every report's command list, next to `date`.
 
 ## f) Next things (ranked; 20 real items, not padded to 50) and where each landed
 
@@ -156,8 +157,8 @@ nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath
 nix build --impure --no-link --print-out-paths --expr '(builtins.getFlake "path:<repo>").nixosConfigurations.evo-x2.config.environment.etc."caddy/vhost-layers".source'
 nix-store --realise <Caddyfile-formatted.drv>   # building the etc entry's string fails: it is a file inside the output, not the output root
 # bookkeeping
-bash scripts/check-todo-system.sh
-nix fmt -- <files> --fail-on-change
+bash scripts/check-todo-system.sh   # 11:35:24: rc 0 in 29 s, open queue rows 3582 against cap 3555, 132 DRIFT, 150 UNHARVESTED
+nix fmt -- <files> --fail-on-change   # 11:34: rc 0, 4 files, 0 changed
 ```
 
 Scratch evidence: `~/.cache/oauth-cleanup/` (probe outputs, harness log, registry truth JSON, regenerated matrix, gate output, eval logs). The three throwaway worktrees were removed.
