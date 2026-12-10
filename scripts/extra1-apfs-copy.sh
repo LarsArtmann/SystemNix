@@ -61,9 +61,12 @@
 #           so zeros there mean zeros at the source, and the pool reads far
 #           faster than the FUSE mount.
 #   verify  optional full pass: reads source AND destination and reports any
-#           difference (rsync --checksum --dry-run --itemize-changes). It is
-#           the only step that sees a file changed WITHOUT a size change, and
-#           it counts as clean only when rsync itself exited 0.
+#           CONTENT difference (rsync --checksum --dry-run --itemize-changes).
+#           It is the only step that sees a file changed WITHOUT a size change.
+#           Attributes are left out on purpose: the copy sets the modes
+#           (--chmod) and drops ownership, so comparing them would flag every
+#           directory the copy made traversable. It counts as clean only when
+#           rsync itself exited 0.
 #
 # Pipe discipline: every pipeline here reads to EOF. A `head`/`grep -q` that
 # exits early turns into SIGPIPE (141) under `set -o pipefail`, which reads as
@@ -175,8 +178,12 @@ VANISHED_RE='^file has vanished: '
 # and cannot be changed, so the pool refuses rsync's attempt (EOPNOTSUPP, 95).
 # 1080 of the 1081 such lines of the 2026-12-10 copy were checked on the pool:
 # all symlinks, all copied with their targets (the 1081st was a name rsync had
-# escaped in the message, so the check could not resolve it).
-SYMLINK_MODE_RE='^rsync: \[generator\] failed to set permissions on ".*": Operation not supported \(95\)$'
+# escaped in the message, so the check could not resolve it). grep reads these
+# as BREs, where a bare parenthesis is literal and `\(` would open a group.
+SYMLINK_RE='^rsync: \[generator\] failed to set permissions on ".*": Operation not supported (95)$'
+# A blank line is not a message: rsync ends a progress line before its first
+# one, and that newline lands in the message stream.
+BLANK_RE='^$'
 # The one or two lines rsync ends a partial run with. They sum up the lines
 # above them, so they are not counted again.
 TRAILER_RES=(
@@ -209,9 +216,9 @@ rsync_message_counts() {
   local file="$1"
   local trailers
   vanished_n="$(matching_lines "$file" "$VANISHED_RE")"
-  symlink_mode_n="$(matching_lines "$file" "$SYMLINK_MODE_RE")"
+  symlink_mode_n="$(matching_lines "$file" "$SYMLINK_RE")"
   trailers="$(matching_lines "$file" "${TRAILER_RES[@]}")"
-  other_n=$(( $(wc -l <"$file") - vanished_n - symlink_mode_n - trailers ))
+  other_n=$(( $(matching_lines "$file" '.') - vanished_n - symlink_mode_n - trailers ))
 }
 
 # The paths rsync reported as vanished, relative to the source.
@@ -320,7 +327,7 @@ main() {
       fi
       if [ "$other_n" -gt 0 ]; then
         log "  other (first 20):"
-        unmatched_lines "$MESSAGE_FILE" "$VANISHED_RE" "$SYMLINK_MODE_RE" "${TRAILER_RES[@]}" | sed -n '1,20p' | sed 's/^/    /'
+        unmatched_lines "$MESSAGE_FILE" "$VANISHED_RE" "$SYMLINK_RE" "$BLANK_RE" "${TRAILER_RES[@]}" | sed -n '1,20p' | sed 's/^/    /'
       fi
     fi
   fi
@@ -383,7 +390,10 @@ main() {
   # --- optional full checksum pass -----------------------------------------
   if [ "$VERIFY" = "1" ]; then
     log "full checksum pass over source AND destination (slow; reads both sides) ..."
-    verify_args=(-a --sparse --no-owner --no-group --checksum --dry-run --itemize-changes)
+    # Content only. The first version compared attributes too (-a), which
+    # flagged every directory the copy's --chmod had made traversable: 25
+    # bytes of "difference" on a nine-entry fixture (caught 2026-12-10).
+    verify_args=(-r -l --no-perms --no-times --no-owner --no-group --checksum --dry-run --itemize-changes)
     for e in "${EXCLUDES[@]}"; do verify_args+=("--exclude=${e}"); done
     # Same split as the copy: the itemized differences are stdout, the
     # messages are stderr. The pass proves something only when rsync itself

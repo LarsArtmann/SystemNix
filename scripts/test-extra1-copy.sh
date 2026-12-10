@@ -165,13 +165,21 @@ make_base_tree() {
   chmod 700 "$CASE_SRC/private-dir"
 }
 
+# A sparse file the way a Docker Desktop image is one: a few real bytes at the
+# start, holes for the rest. Without the bytes it would be an all-zero file,
+# and the zero verdict would rightly report it.
+make_sparse_image() {
+  truncate -s "$SPARSE_BYTES" "$1"
+  printf 'Docker Desktop raw image, mostly holes\n' | dd of="$1" bs=4096 conv=notrunc status=none
+}
+
 # One entry under every default exclude, plus two look-alikes whose names
 # must not match (the end anchor is what keeps them in the copy). Twenty-one
 # entries, seventeen of them excluded by the default set.
 make_exclude_tree() {
   mkdir -p "$CASE_SRC/root/docker/nested" "$CASE_SRC/root/docker-extra" "$CASE_SRC/root/go-cache/a" \
     "$CASE_SRC/root/go-cache-old"
-  truncate -s "$SPARSE_BYTES" "$CASE_SRC/root/docker/Docker.raw"
+  make_sparse_image "$CASE_SRC/root/docker/Docker.raw"
   printf 'nested\n' >"$CASE_SRC/root/docker/nested/x.bin"
   printf 'kept\n' >"$CASE_SRC/root/docker-extra/keep.txt"
   printf 'cache\n' >"$CASE_SRC/root/go-cache/a/b"
@@ -229,7 +237,7 @@ case_zero_report() {
   log_has "    $CASE_DEST/root/zeros-100B.bin" "the 100-byte zero file is listed (the report is not only for big files)"
   log_lacks "    $CASE_DEST/root/AI/weights.bin" "a file with content is not listed"
   log_lacks "    $CASE_DEST/root/empty file" "an empty file is not a failed read"
-  zero_list="$(path_in_log 'every hit is in ')"
+  zero_list="$(path_in_log 'every hit is in ' | sed 's/:$//')"
   expect_eq "$(wc -l <"$zero_list" 2>/dev/null)" 2 "the same two paths are in a file of their own, for the check on the Mac"
   expect_eq "$CASE_RC" 2 "exit code 2 (the copy is on the pool, a verdict needs a human)"
 }
@@ -257,7 +265,7 @@ case_sparse() {
   echo "case: a sparse file stays sparse"
   new_case sparse
   make_base_tree
-  truncate -s "$SPARSE_BYTES" "$CASE_SRC/root/Docker.raw"
+  make_sparse_image "$CASE_SRC/root/Docker.raw"
   run_copy
   expect_eq "$CASE_RC" 0 "exit code 0"
   expect_eq "$(stat -c %s -- "$CASE_DEST/root/Docker.raw")" "$SPARSE_BYTES" "the logical size is the full file"
@@ -342,8 +350,11 @@ case_checksum() {
   log_has "✓ checksum pass: every file identical on both sides" "the checksum verdict is clean"
   verify_file="$(path_in_log 'are listed in ')"
   expect_eq "$(wc -c <"$verify_file" 2>/dev/null)" 0 "its difference list is empty"
-  # The tamper keeps the size: one byte, written in place.
+  # The tamper keeps the size: one byte, written in place. And the time: a
+  # changed mtime would give the pass a second way to notice, and this leg is
+  # about the one that needs no time -- the content.
   printf 'X' | dd of="$CASE_DEST/root/AI/weights.bin" bs=1 seek=0 conv=notrunc status=none
+  touch -r "$CASE_SRC/root/AI/weights.bin" "$CASE_DEST/root/AI/weights.bin"
   run_copy EXTRA1_VERIFY_ONLY=1 EXTRA1_VERIFY=1
   log_has "no copy (EXTRA1_VERIFY_ONLY=1)" "a verify-only run does not copy"
   log_has "✓ every source entry exists on the pool with the same size" "the entry list cannot see the change"
@@ -459,6 +470,7 @@ case_messages() {
   echo "case: rsync's messages are counted by class"
   new_case messages
   cat >"$CASE_DIR/messages.txt" <<'EOF'
+
 file has vanished: "/home/lars/mnt/extra1/root/backups/Golden cage 🪙⛓ note"
 rsync: [generator] failed to set permissions on "/mnt/pool/archive/root/AI/.venv/bin/python": Operation not supported (95)
 rsync: [generator] failed to set permissions on "/mnt/pool/archive/root/backups/x\#360\#235.go": Operation not supported (95)
@@ -467,10 +479,11 @@ rsync error: some files/attrs were not transferred (see previous errors) (code 2
 EOF
   # A fixture can neither make a file vanish between listing and reading nor
   # give a symlink a mode of its own, so the classes are checked on the lines
-  # the 2026-12-10 copy wrote. The script is sourced for its function: its
-  # last lines run a copy only when it is executed, not when it is sourced.
+  # the 2026-12-10 copy wrote (its blank first line included). The script is
+  # sourced for its function: its last lines run a copy only when it is
+  # executed, not when it is sourced.
   counts="$(set -e; source "$COPY_SCRIPT"; rsync_message_counts "$CASE_DIR/messages.txt"; echo "vanished=$vanished_n symlink_modes=$symlink_mode_n other=$other_n")"
-  expect_eq "$counts" "vanished=1 symlink_modes=2 other=1" "each line lands in its class, and the summary line in none"
+  expect_eq "$counts" "vanished=1 symlink_modes=2 other=1" "each line lands in its class, the blank one in none, and the summary line in none"
 }
 
 # The name of a case maps to its function here, so a typo in the list below
@@ -568,7 +581,7 @@ else
   mutate 's|^    23 \| 24)$|    no-such-status)|' partial "going on to the verdicts after rsync's 23 (a copy with one unreadable file stopped before them)"
   # shellcheck disable=SC2016
   mutate 's/\[\\x80-\\xBF\]/[\\x00-\\x7F]/' nonbmp "the four-byte character pattern of the name count"
-  mutate 's/^file has vanished: /FILE HAS VANISHED: /' messages "the shape of the vanished message (a skipped file counted as another complaint)"
+  mutate 's/^VANISHED_RE=.*/VANISHED_RE='"'"'^file has NOT vanished: '"'"'/' messages "the shape of the vanished message (a skipped file counted as another complaint)"
   # Control: a change that is only a comment must leave the suite green.
   control="$WORK/control.sh"
   sed 's|^# Why each step exists:|# Why each step exists (control):|' "$COPY_SCRIPT" >"$control"
