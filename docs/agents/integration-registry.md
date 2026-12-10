@@ -252,7 +252,7 @@ drift red. Regenerate after any registry change:
 | paperless-task-queue | — | — | none | paperless-task-queue | — | — |
 | paperless-triage | — | — | none | paperless-triage | 2 | /var/lib/paperless-triage |
 | paperless-web | — | — | none | paperless-web | — | — |
-| parca | parca | 8115 | protected | parca | 2 | — |
+| parca | parca | 8115 | protected | parca | 3 | — |
 | pbx | — | — | — | — | — | — |
 | pbx-backup-pull | — | — | none | pbx-backup-pull | — | /mnt/pool/backups/pbx |
 | pbx-lens | — | — | — | — | — | — |
