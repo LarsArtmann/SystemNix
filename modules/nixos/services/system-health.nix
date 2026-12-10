@@ -2716,11 +2716,16 @@ _: {
             inherit onFailure;
             serviceConfig = lib.mkMerge [
               (harden {
-                # 256M (raised 2026-09-19 from 128M): the 2026-08-31 stall saw
-                # one run walk the journal with page cache charged to the
-                # cgroup; 128M left no headroom for the widened census
-                # sections (user-manager sweeps + enabled-inactive scan).
-                MemoryMax = "256M";
+                # 4G (2026-12-10, was 256M raised 2026-09-19 from 128M): the
+                # collector's 13 journalctl scans charge their PAGE CACHE to
+                # this cgroup; under a small budget the kernel reclaims
+                # mid-scan and every run re-reads the journal cold from disk
+                # (measured 2026-12-10: one 6h grep under 64M read 737 MiB
+                # and timed out; at 4G the same query read 367 MiB cold and
+                # 6 MiB warm — stability.md "Unit-budget thrash"). The heap
+                # itself is small; the charge is reclaimable file cache, and
+                # global pressure can still take it back.
+                MemoryMax = "4G";
                 # CAP_DAC_READ_SEARCH: the collector runs as root but harden{}
                 # strips all caps — without this it cannot traverse forgejo's
                 # 0700 stateDir to read the mirror-sync sqlite (the -r gate
