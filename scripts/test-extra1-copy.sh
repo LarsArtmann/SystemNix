@@ -482,6 +482,7 @@ EOF
   # the 2026-12-10 copy wrote (its blank first line included). The script is
   # sourced for its function: its last lines run a copy only when it is
   # executed, not when it is sourced.
+  # shellcheck disable=SC1090,SC2154
   counts="$(set -e; source "$COPY_SCRIPT"; rsync_message_counts "$CASE_DIR/messages.txt"; echo "vanished=$vanished_n symlink_modes=$symlink_mode_n other=$other_n")"
   expect_eq "$counts" "vanished=1 symlink_modes=2 other=1" "each line lands in its class, the blank one in none, and the summary line in none"
 }
