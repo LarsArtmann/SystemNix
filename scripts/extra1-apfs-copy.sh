@@ -408,7 +408,7 @@ main() {
         zero_count=$((zero_count + 1))
       fi
     fi
-  done < <(find "$DEST" ! -type d ! -type l -print0 2>>"$WALK_ERR_FILE")
+  done < <(find "$DEST" -type f -print0 2>>"$WALK_ERR_FILE")
   if [ "$zero_count" -eq 0 ]; then
     log "✓ no all-zero files (every file read at least its first 64 MiB through; the list is in ${ZERO_FILE})"
   else
