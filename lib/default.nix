@@ -122,6 +122,10 @@ in
   #     WAL database can create root-owned -shm/-wal sidecars)
   #   - quick_check on the TEMP copy, atomic rename only after it passes:
   #     a killed run can never leave a torn file that looks valid
+  #   - the quick_check opens the closed copy IMMUTABLY: the artifact's
+  #     header still says WAL after .backup, so a plain read-only open of
+  #     it creates <tmp>-wal/-shm sidecars that outlive the rename (two
+  #     orphans per database per run piled up on the pool until 2026-12-10)
   #   - age-based retention matching prefix + tmp + journal remnants
   #
   # Returns { services.<name>; timers.<name>; } for a caller-side
@@ -193,7 +197,11 @@ in
                 tmp="$(mktemp "$dst.XXXXXX")"
                 trap 'rm -f "$tmp"' EXIT
                 ${lib.getExe pkgs.sqlite} -readonly "$db" ".backup '$tmp'"
-                ${lib.getExe pkgs.sqlite} -readonly "$tmp" "PRAGMA quick_check;" | grep -qx ok
+                # immutable=1, not -readonly: the artifact's header still says
+                # WAL, and a read-only open of it creates <tmp>-wal/-shm
+                # sidecars that outlive the rename below. The immutable open
+                # touches nothing on disk and still fails on a torn copy.
+                ${lib.getExe pkgs.sqlite} "file:$tmp?immutable=1" "PRAGMA quick_check;" | grep -qx ok
                 mv "$tmp" "$dst"
                 echo "${name}: wrote $dst"
                 find ${backupDir} -name "${prefix}*.sqlite*" -mtime +${toString retentionDays} -delete
