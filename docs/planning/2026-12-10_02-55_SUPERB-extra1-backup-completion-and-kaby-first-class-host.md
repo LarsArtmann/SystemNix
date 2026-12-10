@@ -2,6 +2,7 @@
 
 **Status report of the session this plan follows:** `docs/status/2026-12-10_01-12_extra1-apfs-to-pool-tooling-zero-bytes-copied-kaby-host-status.md`
 **Created:** 2026-12-10 02:55 CET **Plan version:** 1 (this file)
+**EXECUTING (instance crush-2026-12-10-0329, 2026-12-10 03:36 CET, HEAD `7151bb8a4`):** executing (see AGENTS.md plan-execution tombstone)
 **Owner rulings this plan waits on:** §G (3 questions) — Docker inclusion, kaby IP/crush shape, archive/offsite + disk fate
 
 ---
