@@ -115,6 +115,13 @@ in
           name = "MacBook Air";
           ips = [ "192.168.1.62" ];
         }
+        {
+          # The second x86 box (2026-12-10). Its address is the one both
+          # resolvers publish for it (dns-local.nix hostRecords).
+          id = "kaby";
+          name = "kaby (home server)";
+          ips = [ dnsLocal.hostRecords.kaby ];
+        }
       ];
       users = [
         {
@@ -210,7 +217,13 @@ in
         # identically) — they document intent and pin the answers offline.
         // lib.mapAttrs' (
           sub: ip: lib.nameValuePair "${sub}.${cloudDomain}." ip
-        ) dnsLocal.cloudPublicRecords;
+        ) dnsLocal.cloudPublicRecords
+        # Hosts that are not this one (dns-local.nix hostRecords): each
+        # resolves to the address it owns, and the exact record wins over the
+        # *.home.lan wildcard above. Merged last so nothing can shadow it.
+        // lib.mapAttrs' (
+          host: ip: lib.nameValuePair "${host}.${domain}." ip
+        ) dnsLocal.hostRecords;
       # Closed NXDOMAIN boundaries — home.lan ONLY. The cloud zone rides
       # records + forwarding (see the alias-zone comment above); it must
       # NOT reappear here without re-accepting the closed-zone burn class

@@ -76,4 +76,16 @@
     # the cloud name at the pbx IdP without touching auth.home.lan.
     auth = "46.62.241.133";
   };
+
+  # Hosts of the LAN that are not evo-x2, by name: the address each one owns.
+  # A service subdomain (the list above) resolves to evo-x2; a host record
+  # resolves to the host itself, and the exact record wins over the
+  # `*.home.lan` wildcard. Both dnsblockd instances (evo-x2 and rpi3-dns)
+  # merge this LAST, and the host's own interface configuration reads its
+  # address from here, so one line is the whole truth about where a machine
+  # is. A name must never be in both lists: the exact record would shadow the
+  # service (pinned by tests/test-cloud-domain.nix since 2026-12-10).
+  hostRecords = {
+    kaby = "192.168.1.152";
+  };
 }

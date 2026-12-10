@@ -265,7 +265,12 @@ in
         # netbird/relay are redundant-but-kept since the boundary drop.
         // lib.mapAttrs' (
           sub: ip: lib.nameValuePair "${sub}.${cloudDomain}." ip
-        ) dnsLocal.cloudPublicRecords;
+        ) dnsLocal.cloudPublicRecords
+        # Hosts that are not this one (dns-local.nix hostRecords), merged
+        # last like on evo-x2: failover answers kaby.home.lan identically.
+        // lib.mapAttrs' (
+          host: ip: lib.nameValuePair "${host}.${domain}." ip
+        ) dnsLocal.hostRecords;
       # Closed NXDOMAIN boundaries — home.lan ONLY (cloud zone rides
       # records + forwarding; must NOT reappear here, test-cloud-domain
       # pins this since 2026-10-23).
