@@ -36,6 +36,8 @@ z.ai's rejections in the window: 280 x 1302 (`rate_limit`: 200 glm-5.4, 80 glm-5
 
 Send-backs per 10 minutes (table read to 04:59): none in the buckets from 01:50 to 02:29, 29 in the 02:30 bucket, 2 in 02:50, then 69, 72, 122, 159, 134, 121, 134 and 32 from 03:00 to 04:20 (843), then none from 04:20 to 04:59. By hour after that: 0 at 05:00 and 06:00, 43 at 07:00, none from 08:00 to 16:00, 25 at 17:00, 60 in the first 18 minutes of 18:00.
 
+The proxy's own journal in the window (`journalctl -u ai-meter.service`, 1,085 lines): 540 scrape requests, 267 `admission allowance lowered` and 267 `admission allowance raised` lines (the allowance moving between 6 and 7 about every 30 s), 9 `stream read error`, 2 `span export failed`. The journal names no business code; the 1302 and 1308 counts come from `ai_meter_upstream_rejections_total`.
+
 ### What the dashboard's own queries showed in that window (v5 query API, step 60 s, 181 points each)
 
 | Tile | min | mean | max | Color rule in the template |
@@ -64,7 +66,7 @@ Send-backs per 10 minutes (table read to 04:59): none in the buckets from 01:50 
 | 12-10 04:00 | 1,386 | 166 | 4.0 s | 59 | 4 to 7 |
 | 12-10 05:00 | 1,350 | 0 | 3.0 s | 44 | 5 to 7 |
 
-z.ai's first byte on 12-09 at 13:00, 20:00 and 23:00: 2.7, 2.0 and 2.3 s. So the same demand passed the night before with no send-backs; on 12-10 z.ai started answering 2 to 8 times slower and then admitted half as many calls for 70 minutes.
+Re-checked with the first-minus-last method: 12-09 00:00 to 02:00 had 3,698 calls, 3,692 served, 6 hung up, none sent back, none failed, and z.ai's first byte was 2.07 s at the mean over 3,698 calls. z.ai's first byte on 12-09 at 13:00, 20:00 and 23:00: 2.7, 2.0 and 2.3 s. So the same demand passed the night before with no send-backs; on 12-10 z.ai started answering 2 to 8 times slower and then admitted half as many calls for 70 minutes.
 
 ### The 24 hours behind the "Models: Last 24 Hours" table (12-09 05:50 to 12-10 05:50)
 
