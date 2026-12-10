@@ -2389,18 +2389,21 @@ in
         # the 7GB discovery spike, not overview).
         daemonSocket = "unix:///run/project-discovery/daemon.sock";
         # Compliance + code-risk integrations (enabled 2026-11-26). The
-        # wrapper module (modules/nixos/services/overview.nix) owns both
-        # support legs and keys them off exactly these values:
-        #   - the BuildFlow evidence timer writes that exact file: path
-        #     (the unprivileged service cannot read BuildFlow's state DB);
-        #   - `auto` execs go-hotspot per discovered repo, with the projects
-        #     tree bind-mounted into a home tmpfs (0700 home, no ACLs).
+        # wrapper module (modules/nixos/services/overview.nix) owns the
+        # BuildFlow evidence leg and keys it off exactly this value: the
+        # evidence timer writes that exact file: path (the unprivileged
+        # service cannot read BuildFlow's state DB).
         complianceSource = "file:/var/lib/overview-evidence/compliance.json";
-        hotspotSource = "auto";
-        # One fleet hotspot pass is ~293 `git log --numstat` walks; 6h keeps
-        # the QLC root calm while the dashboard stays useful.
-        hotspotRefreshInterval = "6h";
-        # 4 concurrent go-hotspot analyses on top of the ~250MB dashboard.
+        # Hotspot code-risk precomputation is OFF (owner ruling 2026-12-10:
+        # "I do not need overview to pre compute go-hotspot data, basically
+        # at all"). Upstream fired one ~16.5 GiB go-hotspot fleet pass per
+        # 5-minute discovery commit: 29.42 TiB read in 7.3 days, 40 % of
+        # all disk reads on this boot (2026-12-09 census), while nobody
+        # requested /risk since 2026-12-03. Empty and "off" are equivalent
+        # upstream (module.nix:180-187); empty additionally renders no
+        # OVERVIEW_HOTSPOT_* env keys at all. The dashboard itself stays.
+        hotspotSource = "";
+        # Dashboard-only memory: no per-repo git walks since the flip above.
         memoryMax = "2G";
       };
 
