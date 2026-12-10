@@ -383,3 +383,4 @@ Each gate carries what makes a yes likely, how often it is asked, and what happe
 ## 12. Execution log
 
 Appended by the executor, one line per task: time, HEAD, what, the verifying number.
+| 2026-12-10 05:0x | A01 done (HEAD cfdf2383a+) | `hotspotSource = ""` (D1 deviation: upstream treats empty and "off" identically, module.nix:180-187; empty additionally renders no OVERVIEW_HOTSPOT_* env keys, which is this task's done-when); hotspotRefreshInterval dropped; wrapper sandbox/PATH/env/gitconfig/ioTier/path legs removed with a pointer comment; docs/services/overview.md, FEATURES.md:90, docs/DOMAIN_LANGUAGE.md:102 corrected | eval: rendered unit has NO TemporaryFileSystem/BindReadOnlyPaths, ProtectHome = "read-only", NO OVERVIEW_HOTSPOT_* keys |
