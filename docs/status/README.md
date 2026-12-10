@@ -1,3 +1,21 @@
+## Live pool addendum (2026-12-10 21:06, Extra1 archive verified: 459,630 entries, 339 GB, 0 checksum differences, 3 entries unreadable; copy tool green; kaby DNS record in tree and a NetworkManager boot race found before the static profile was written; report-then-wait)
+
+Report: [2026-12-10_21-06_extra1-archive-verified-459630-entries-339gb-three-unreadable-copy-tool-green-kaby-dns-record-in-tree-nm-boot-race-found-a3-a5-unwritten-status-self-review.md](./2026-12-10_21-06_extra1-archive-verified-459630-entries-339gb-three-unreadable-copy-tool-green-kaby-dns-record-in-tree-nm-boot-race-found-a3-a5-unwritten-status-self-review.md)
+Third report of the Extra1/kaby thread. The thread's 01:12 and 05:30 reports have no addendum of their own; this one supersedes them. The copy unit ended
+07:41:06 with rsync exit 23: 459,630 entries, 339 GB, 4:49:28 at 19.5 MB/s, plain files under `/mnt/pool/archive/extra1-2026-12-09`. Verification run 2
+(18:35 to 19:04, exit 2): `✓ every source entry exists on the pool with the same size` (459,630 = 459,630, symlinks by target), `✗ 20 all-zero file(s)`
+(build scratch by name, unchecked on the Mac), `✗ entries the directory walks could not read: 3` (two Notes-export files and one PicList image, all with an
+emoji from Unicode 12 or later: listed by readdir, ENOENT from lstat, no read-only workaround from Linux). Run 1's 78.5-minute checksum pass over everything
+rsync could read: an empty difference list. The tree script's checksum wording never ran on the real volume (12 diff lines against the script of run 2). The
+disk is STILL mounted at `~/mnt/extra1`; per the 18:55 addendum that mount fed the 9 h 55 min offsite Borg run and the excludes fix is not deployed, so the
+unmount is the first action once the owner says go. `scripts/extra1-apfs-copy.sh`: selftest 131 ok / 0 FAIL / 9 mutations at HEAD `dc4aeb993`, flake check
+green in the sandbox. kaby: `kaby.home.lan` → 192.168.1.152 is in `dns-local.nix` and merged on both resolvers; toplevel evals green for `kaby`, `kaby-iso`,
+`rpi3-dns` and `evo-x2`. NOT deployed (both resolvers still answer the wildcard 192.168.1.150), the `cloud-domain` pin not run, tasks A3 and A5 unwritten.
+Finding: `ensureProfiles` alone is not deterministic at boot, because NetworkManager creates a default wired profile before the declarative one lands; the fix
+is `no-auto-default = "*"`, an explicit activation and a VM test. Harvest: 1 queue row minted (`docs/todo/services.md`, the kaby static address), 4
+library-only rows in `docs/todo/storage.md` (the Mac check of the zero files, the rescue of the 3 entries, two owner decisions); 0 closed; plan tasks stay
+in the plan's table. Three owner questions in section g.
+
 ## Live pool addendum (2026-12-10 19:31, Helium passkeys owner-gate wave: proven in a worktree, not in master; ini pin voided by a shallow `//`; upstream comment draft sits in docs/drafts)
 
 Report: [2026-12-10_19-31_helium-passkeys-gate-wave-proven-unported-in-cache-worktree-ini-pin-void-by-shallow-merge-owner-o3-open-status-self-review.md](./2026-12-10_19-31_helium-passkeys-gate-wave-proven-unported-in-cache-worktree-ini-pin-void-by-shallow-merge-owner-o3-open-status-self-review.md).
