@@ -1405,9 +1405,11 @@ _: {
                   # months (a "policy" wrapper that Chromium's config-directory
                   # loader drops). The verdict is pre-computed in system-health
                   # (pat() can't numeric-compare); only the policy line is
-                  # alerted on. KeePassXC is closed most of the day by choice,
-                  # so the vault lines (system_keepassxc_running,
-                  # system_keepassxc_proxy_alive) carry no condition here.
+                  # alerted on. The vault lines (system_keepassxc_running,
+                  # system_keepassxc_proxy_alive) carry no condition here:
+                  # the metric knows no session state, and KeePassXC runs only
+                  # while a graphical session is up (the keepassxc user unit
+                  # starts it at login, in tree since 2026-12-10).
                   url = "http://localhost:${toString nodePort}/metrics";
                   interval = "60s";
                   conditions = [
