@@ -8,6 +8,18 @@ args@{
   # Merging a custom MemoryMax alongside a bare `harden {}` call silently
   # leaves MemoryHigh derived from the 512M default (llama-chat 2026-10-08:
   # 410M watermark, 10.7G swapped, stuck load). Pass MemoryMax INTO harden.
+  #
+  # PAGE-CACHE CHARGE RULE (2026-12-10): a cgroup is charged for the FILE
+  # pages its processes touch, so a unit that walks the journal or scans a
+  # big store path fills MemoryMax with page cache even with a tiny heap.
+  # Under a small budget the kernel reclaims mid-scan and the next run
+  # re-reads everything cold from disk (measured: one 6h journalctl grep
+  # under 64M read 737 MiB and timed out; the same query under 4G read
+  # 367 MiB cold, 6 MiB warm). Journal-walking and binary-heavy collectors
+  # get a MemoryMax ABOVE their scan footprint (512M small windows, 1-4G
+  # 24h windows): the charge is reclaimable file cache, so the budget costs
+  # nothing under global pressure. Rule + evidence: docs/agents/stability.md
+  # "Unit-budget thrash".
   CPUQuota ? "200%", # Hard cap: 2 cores. Prevents CPU runaway from code bugs. Override for AI/build services.
   ProtectSystem ? "full",
   ProtectHome ? true,
