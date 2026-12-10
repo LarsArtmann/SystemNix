@@ -1,6 +1,7 @@
 # SUPERB: evo-x2 I/O performance: stop the reads nobody asked for, keep the page cache, keep it so
 
 - **Created:** 2026-12-10 02:42 CET (`date`), boot `9d597963`, HEAD `e23055d11` (master, tree clean at 02:38, auto-commit daemon active).
+- **EXECUTING (instance crush-io-perf-2026-12-10T0242, 2026-12-10 02:57 CET, HEAD `485a04700`):** executing (see AGENTS.md plan-execution tombstone)
 - **Status:** PLANNED. The first executor writes the `**EXECUTING**` line here with `scripts/plan-marker.sh <this file> start <instance>` and commits it at once (AGENTS.md "Plan-execution tombstone").
 - **Scope line:** one machine that is out of I/O headroom although its flash is mostly idle, and the work that gives the headroom back and keeps it. Every fact below was measured on this boot; the shares are of all bytes read from physical disks since 2026-12-02 14:41.
 - **Owner rulings this plan stands on:** 2026-12-10 00:0x, "GO MAKE A PLAN TO MAKE THINGS FUCKING I/O performant! I do not need overview to pre compute go-hotspot data - basically at all". Earlier rulings that still bind: the Go caches stay on `/mnt/buildcache` (2026-11-30), BFQ is the freeze-prevention design (2026-08), agents do not force deploys past a gate and do not touch other sessions' PIDs.
@@ -27,7 +28,7 @@ Secondary effects, not targeted but expected: fewer deploys refused by the press
 | F1 | Reads and writes since boot | 73.46 TiB read, 17.07 TiB written; the Samsung partition 64.95 TiB, 88 % of all reads | `/proc/diskstats` at 2026-12-09 21:34, equal to the digit to the root cgroup `io.stat` (status 21:40, E1) |
 | F2 | I/O pressure since boot | some 52.2 h (29.8 %), full 18.9 h (10.8 %); some avg10 84 at 2026-12-10 01:08 | `/proc/pressure/io` |
 | F3 | `overview.service` | 29.42 TiB read, 40.0 % of all reads | status 21:40, E2 and E7 |
-| F4 | Why overview reads that much | 1,976 `go-hotspot` fleet passes in 7.3 days, one per 5-minute discovery commit; the configured interval is 6 h (about 29 passes). One pass: 16.50 and 16.65 GiB in 136 and 137 s, 124 MiB/s, 4 `go-hotspot` and 4 `git` | overview journal `enrichment committed source=hotspot` per day; cgroup `io.stat` sampled once a second 2026-12-10 23:03 to 23:08 |
+| F4 | Why overview reads that much | 1,976 `go-hotspot` fleet passes in 7.3 days, one per 5-minute discovery commit; the configured interval is 6 h (about 29 passes). One pass: 16.50 and 16.65 GiB in 136 and 137 s, 124 MiB/s, 4 `go-hotspot` and 4 `git` | overview journal `enrichment committed source=hotspot` per day; cgroup `io.stat` sampled once a second on 2026-12-09 from 23:03 to 23:08 |
 | F5 | Cause of the cadence | `internal/server/discovery_cache.go:650` calls `c.hotspot.asyncEnrich()` on every discovery commit; the refresh loop at `:229` runs every `OVERVIEW_CACHE_TTL` (5 min). Only two other triggers exist: the 6 h loop (`:167`) and `POST /refresh` | upstream overview at the locked rev `8476becb` (all `asyncEnrich` call sites listed) |
 | F6 | Nobody reads the result | `/risk` requested once since boot (2026-12-03), project pages 138 times on 2026-12-03, nothing since; the current life (19.7 h) saw only `GET /` every 27 s and `/healthz` | overview request log, whole boot |
 | F7 | `system-health-metrics` | 7.54 TiB, 10.3 %; six runs tonight read 2,479 / 5,954 / 4,669 / 7,566 / 3,968 / 8,188 MiB; MemoryHigh 200 MiB, MemoryMax 256 MiB | status 21:40 E8; fleet watch 2026-12-10 00:45 to 00:59 |
@@ -68,7 +69,7 @@ Shares are of the 73.46 TiB read since boot. A minus is a point of that total.
 | The 20 % that carries 80 % | a further −16 to −24 % | B01 to B03, C01 to C05, D01 | Delivery (the deploy), then the page cache: the units that thrash inside their own budget, the journal volume that makes every scan dear, the trim that runs into storms, and admission of build load. |
 | The other 20 % | the rest, and the latency half | A02, D02 to D05, E01 to E05 | The scheduler, the USB buildcache, the QLC root, and everything that keeps the result: budget check, metrics, lint, scripts, runbook, the 24 h re-census. |
 
-Effort of the first two tiers: about 9 hours of edits, one deploy.
+Effort of the first two tiers: about 8 hours of edits, one deploy.
 
 ## 4. What already exists
 
@@ -236,7 +237,7 @@ Minutes are the ceiling. Every step ends with the verification named in its last
 | C04.4 | Re-measure lines per hour | 12 | before and after |
 | C04.5 | Commit; remaining talkers as library rows | 12 | at most 3 rows |
 | C05.1 | Read `scripts/nix-admission-gate.sh` and `platforms/common/programs/direnv-smart-lib.sh` | 12 | notes |
-| C05.2 | Design the hook points (BuildFlow step wrapper, direnv `stleave`-free `stenter` path) | 12 | written design |
+| C05.2 | Design the hook points (a BuildFlow step wrapper, direnv's `stenter` hook) | 12 | written design |
 | C05.3 | Implement behind `G4` default: warn, then refuse | 12 | `bash -n` |
 | C05.4 | Fixture: a fake PSI above the threshold refuses a `go test` | 12 | test green |
 | C05.5 | Commit; `test-nix-admission-gate.sh` | 12 | green |
@@ -324,7 +325,7 @@ flowchart TD
     B03 --> C02["C02 papdashboard"]
     B03 --> C03["C03 forgejo sync"]
     B03 --> C04["C04 journal volume"]
-    B3done["phase B done"] --> C05
+    B03 --> C05["C05 build admission, gate G4"]
     C01 --> C04
     C02 --> C04
     C03 --> C04
@@ -339,7 +340,7 @@ flowchart TD
     D03 --> E04
     D04["D04 buildcache, gate G6"] --> E04
     D05["D05 QLC root"] --> E04
-    A02["A02 upstream overview, gate G5"] --> A01
+    A02["A02 upstream overview, gate G5"]
     E05 --> END(["O1 and O2 measured"])
 ```
 
