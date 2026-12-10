@@ -13,7 +13,7 @@
 - Tree render at `044528a83`: `vhost-layers` derivation `b77lf1z3…` reads `plain immich 2283` and `plain reports 8113` (21 plain, 31 protected, 52 vHosts); formatted Caddyfile derivation `zjlachymj…` has 0 `forward_auth` lines in the four `immich` and `reports` site blocks and 1 each in `dash`, `signoz`, `problems`.
 - Service Matrix regenerated from eval and compared with `cmp`: identical to the committed block after my two row edits.
 - Lints: `nix fmt -- <files> --fail-on-change` rc 0 with `0 changed`; `shellcheck --severity=warning scripts/negative-test-lints.sh` rc 0; `statix check` rc 0 on the four Nix files; `deadnix` clean.
-- TODO gate `bash scripts/check-todo-system.sh` at 05:33: rc 0, open queue rows 3583 against cap 3555, 132 DRIFT, 150 UNHARVESTED (the 2026-12-09 baseline was 3583 / 132 / 146). Second run at 11:35:24, after this report, the README addendum and the harvest rows: rc 0 in 29 s, open queue rows 3582 against cap 3555 (+27), 132 DRIFT, 150 UNHARVESTED, and this report is not on the UNHARVESTED list.
+- TODO gate `bash scripts/check-todo-system.sh` at 05:33: rc 0, open queue rows 3583 against cap 3555, 132 DRIFT, 150 UNHARVESTED (the 2026-12-09 baseline was 3583 / 132 / 146). Second run at 11:35:24, after this report, the README addendum and the harvest rows: rc 0 in 29 s, open queue rows 3582 against cap 3555 (+27), 132 DRIFT, 150 UNHARVESTED, and this report is not on the UNHARVESTED list. A third run at 11:38:29, after the last wording edits, read the same.
 - Live: `/etc/caddy/vhost-layers` of the running generation `system-1043` still reads `protected immich 2283` and `protected reports 8113` (20 plain, 31 protected of 51, read 11:09); newest profile link `system-1043`; `/var/log/systemnix-deploys/`: the only attempt today is another session's, `2026-12-10_02-44-52.log: deploy exited code=12 … after 1s`.
 - Guard journal: `IO-PAUSE (trip #15531)` SIGSTOPped my eval's nix-daemon worker (pgid 4031582, `D 3/6`) at 02:23:09; `IO-RESUME … hard cap 3600s reached` at 03:23:11; at 11:11 the guard had tripped 23 times in the last 60 minutes, last at 10:57:06 (`trip #15615`).
 
@@ -32,7 +32,7 @@
 
 | Item                              | Reading                                                                                                  |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| HEAD                              | `b655cf1dc` at 11:18; the daemon swept the report at 11:20:50 (`f713191e1`). Not clean at 11:29: this report's harvest rows in `docs/todo/pipeline.md` and `docs/todo/services.md` (three new, two extended) were uncommitted, the daemon had processed them at 11:22:42 without a commit; swept at 11:35:25 together with this report's corrections and the README addendum (`800da7f01`, `226c0c05e`) |
+| HEAD                              | `b655cf1dc` at 11:18; the daemon swept the report at 11:20:50 (`f713191e1`). Not clean at 11:29: this report's harvest rows in `docs/todo/pipeline.md` and `docs/todo/services.md` (three new, two extended) were uncommitted, the daemon had processed them at 11:22:42 without a commit; swept at 11:35:25 together with this report's corrections and the README addendum (`800da7f01`, `226c0c05e`), the report again at 11:38:18 (`414674b7b`). The daemon's journal shows six batches for this repo between 11:18 and 11:40 that ended without a commit (a `processing batch` line with no `committed` line: 11:18:38, 11:18:39, 11:19:40, 11:22:42, 11:22:43, 11:39:58); a later batch committed each time, and why a batch ends empty was not researched. This cell was the only uncommitted edit at 11:46 |
 | Running system                    | generation `system-1043` (`67h6lzd4wj8…`); `/run/current-system` and the newest profile link, `system-1043-link`, point at the same store path (read 11:25); the profile link is dated 2026-12-08 19:00:42; no deploy today |
 | Live layers                       | `protected immich 2283`, `protected reports 8113` (20 plain, 31 protected of 51)                          |
 | Tree layers (HEAD render)         | `plain immich 2283`, `plain reports 8113` (21 plain, 31 protected of 52)                                  |
@@ -157,7 +157,7 @@ nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath
 nix build --impure --no-link --print-out-paths --expr '(builtins.getFlake "path:<repo>").nixosConfigurations.evo-x2.config.environment.etc."caddy/vhost-layers".source'
 nix-store --realise <Caddyfile-formatted.drv>   # building the etc entry's string fails: it is a file inside the output, not the output root
 # bookkeeping
-bash scripts/check-todo-system.sh   # 11:35:24: rc 0 in 29 s, open queue rows 3582 against cap 3555, 132 DRIFT, 150 UNHARVESTED
+bash scripts/check-todo-system.sh   # 11:35:24 and 11:38:29: rc 0 (29 s each), open queue rows 3582 against cap 3555, 132 DRIFT, 150 UNHARVESTED
 nix fmt -- <files> --fail-on-change   # 11:34: rc 0, 4 files, 0 changed
 ```
 
