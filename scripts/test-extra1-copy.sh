@@ -581,7 +581,7 @@ else
   mutate 's|^    23 \| 24)$|    no-such-status)|' partial "going on to the verdicts after rsync's 23 (a copy with one unreadable file stopped before them)"
   # shellcheck disable=SC2016
   mutate 's/\[\\x80-\\xBF\]/[\\x00-\\x7F]/' nonbmp "the four-byte character pattern of the name count"
-  mutate 's/^VANISHED_RE=.*/VANISHED_RE='"'"'^file has NOT vanished: '"'"'/' messages "the shape of the vanished message (a skipped file counted as another complaint)"
+  mutate "s/^VANISHED_RE=.*/VANISHED_RE='^file has NOT vanished: '/" messages "the shape of the vanished message (a skipped file counted as another complaint)"
   # Control: a change that is only a comment must leave the suite green.
   control="$WORK/control.sh"
   sed 's|^# Why each step exists:|# Why each step exists (control):|' "$COPY_SCRIPT" >"$control"
