@@ -2020,12 +2020,47 @@
               assert execLines svc.EnvironmentFile == envTemplate;
               assert lib.hasSuffix "borg-env" envTemplate;
               true;
+            offsiteBorg = sys.config.services.offsite-borg;
+            # Every declared mount point under a backed-up path must be
+            # excluded: borg crosses filesystem boundaries, and the
+            # 2026-12-10 first seed walked into a disk mounted under the
+            # home path. Recomputed from the host's own mounts, apart from
+            # the module's assertion: the full assertion list is not forced
+            # here (on the enabled shape it realizes the monitor365
+            # prepared-source context, see borg-restore-drill-fixture in
+            # fixtures-storage.nix).
+            mountPoints =
+              lib.attrNames sys.config.fileSystems ++ map (mount: mount.where) sys.config.systemd.mounts;
+            mountsUnderPaths = lib.concatMap (
+              path: lib.filter (mount: lib.hasPrefix (path + "/") mount) mountPoints
+            ) offsiteBorg.paths;
+            unexcludedMounts = lib.filter (
+              mount:
+              !lib.any (ex: mount == ex || lib.hasPrefix (ex + "/") mount) offsiteBorg.exclude
+              && !lib.elem mount offsiteBorg.crossedMounts
+            ) mountsUnderPaths;
+            mustHold = condition: message: lib.throwIfNot condition message true;
+            mountGuards = [
+              (mustHold (unexcludedMounts == [ ])
+                "offsite-borg-positive-render: mount points under a backed-up path are not excluded: ${toString unexcludedMounts}"
+              )
+              (mustHold (lib.all (mount: lib.elem mount offsiteBorg.exclude) [
+                "/home/lars/tmp"
+                "/home/lars/mnt"
+              ]) "offsite-borg-positive-render: the mount-point excludes left the evo-x2 exclude list")
+              (mustHold (lib.elem "--make-parent-dirs" (lib.splitString " " sys.config.services.borgbackup.jobs.hetzner.extraInitArgs)) "offsite-borg-positive-render: the evo-x2 job init lost --make-parent-dirs")
+            ];
           in
-          builtins.deepSeq renderGuards (
-            pkgs.runCommand "offsite-borg-positive-render-check" { } ''
-              echo "offsite-borg positive-path render OK (BE/6 + tripwire + marker + borg-env + newline-terminated key)" > $out
-            ''
-          );
+          builtins.deepSeq
+            [
+              renderGuards
+              mountGuards
+            ]
+            (
+              pkgs.runCommand "offsite-borg-positive-render-check" { } ''
+                echo "offsite-borg positive-path render OK (BE/6 + tripwire + marker + borg-env + newline-terminated key + init-parent + mount excludes)" > $out
+              ''
+            );
 
         # Freeze-7 scrub contract: exit 1 (canceled/guard-stopped) is the
         # ONLY tolerated non-zero scrub exit; exit 3 (csum errors —

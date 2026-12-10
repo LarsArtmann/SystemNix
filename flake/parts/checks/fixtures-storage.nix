@@ -296,6 +296,225 @@
               ''
           );
 
+        offsite-borg-init-parent =
+          let
+            pinMessage = "init-parent pin";
+            jobModules = [
+              inputs.self.nixosModules.integration
+              inputs.sops-nix.nixosModules.sops
+              (root + "/platforms/nixos/system/backup.nix")
+              {
+                services.offsite-borg.enable = true;
+                sops.templates."borg-env".content = "BORG_REPO=x";
+                sops.templates."borg-env".path = "/run/secrets/rendered/borg-env";
+                sops.templates."borg-ssh-key".content = "x\n";
+                sops.templates."borg-ssh-key".path = "/run/secrets/borg_ssh_key";
+              }
+            ];
+            jobSystem =
+              extra:
+              (inputs.nixpkgs.lib.nixosSystem {
+                system = "x86_64-linux";
+                modules = jobModules ++ extra ++ [ { system.stateVersion = "26.11"; } ];
+              });
+            pinFailures =
+              machine:
+              builtins.filter (a: !a.assertion && lib.hasInfix pinMessage a.message) machine.config.assertions;
+            control = jobSystem [ ];
+            controlFailures = pinFailures control;
+            strippedFailures = pinFailures (jobSystem [
+              { services.borgbackup.jobs.hetzner.extraInitArgs = lib.mkForce [ ]; }
+            ]);
+            jobStart = control.config.systemd.services.borgbackup-job-hetzner.serviceConfig.ExecStart;
+            jobStartScript = lib.removeSuffix " " jobStart;
+            mustHold = condition: message: lib.throwIfNot condition message true;
+            pinGuards = [
+              (mustHold (controlFailures == [ ])
+                "offsite-borg-init-parent: the init-parent pin fires on the unmodified module: ${
+                  toString (map (a: a.message) controlFailures)
+                }"
+              )
+              (mustHold (strippedFailures != [ ])
+                "offsite-borg-init-parent: the init-parent pin is silent after --make-parent-dirs is stripped from extraInitArgs"
+              )
+              (mustHold (lib.hasInfix "--make-parent-dirs" (builtins.head strippedFailures).message) "offsite-borg-init-parent: the fired pin message does not name --make-parent-dirs")
+              (mustHold (lib.hasPrefix "/nix/store/" jobStartScript) "offsite-borg-init-parent: ExecStart is not a store path: ${jobStartScript}")
+            ];
+          in
+          builtins.deepSeq pinGuards (
+            pkgs.runCommand "offsite-borg-init-parent"
+              {
+                nativeBuildInputs = with pkgs; [
+                  bash
+                  coreutils
+                  gnugrep
+                  gnused
+                ];
+                inherit jobStartScript;
+              }
+              ''
+                set -euo pipefail
+                FIX=$(mktemp -d)
+                mkdir -p "$FIX/stub" "$FIX/home" "$FIX/cache" "$FIX/config"
+                export HOME="$FIX/home"
+                printf 'fixture-passphrase\n' > "$FIX/passphrase"
+                export BORG_PASSCOMMAND="cat $FIX/passphrase"
+                export BORG_CACHE_DIR="$FIX/cache" BORG_CONFIG_DIR="$FIX/config"
+                REAL_BORG=${lib.getExe pkgs.borgbackup}
+                cat > "$FIX/stub/borg" <<STUB
+                #!/bin/sh
+                case "\$1" in
+                  list|init) printf '%s\n' "\$*" >> "$FIX/calls.log"; exec "$REAL_BORG" "\$@" ;;
+                  *) printf '%s\n' "\$1" >> "$FIX/calls.log"; exit 0 ;;
+                esac
+                STUB
+                chmod +x "$FIX/stub/borg"
+                export PATH="$FIX/stub:$PATH"
+
+                INNER=$(sed -n 's/^exec \(.*\)$/\1/p' "$jobStartScript")
+                test -f "$INNER"
+                grep -qx 'extraInitArgs=(--make-parent-dirs)' "$INNER"
+                sed 's/(--make-parent-dirs)/()/' "$INNER" > "$FIX/inner-no-flag"
+                cmp -s "$INNER" "$FIX/inner-no-flag" && {
+                  echo "FAIL offsite-borg-init-parent: the flag-stripping sed changed nothing (anchor drift)"
+                  exit 1
+                }
+
+                : > "$FIX/calls.log"
+                export BORG_REPO="$FIX/missing-parent/repo"
+                bash "$jobStartScript"
+                test -f "$BORG_REPO/config"
+                grep -qx 'list' "$FIX/calls.log"
+                grep -qx 'init --encryption repokey-blake2 --make-parent-dirs' "$FIX/calls.log"
+                grep -qx 'create' "$FIX/calls.log"
+
+                : > "$FIX/calls.log"
+                export BORG_REPO="$FIX/missing-parent-2/repo"
+                if bash "$FIX/inner-no-flag" > "$FIX/negative.log" 2>&1; then
+                  echo "FAIL offsite-borg-init-parent: the job script without the flag created the repository"
+                  exit 1
+                fi
+                grep -i 'parent path of the repo directory' "$FIX/negative.log"
+                test ! -e "$FIX/missing-parent-2"
+                grep -qx 'init --encryption repokey-blake2' "$FIX/calls.log"
+
+                echo "PASS: offsite-borg init-parent (pin control, pin fires when the flag is stripped, job script creates a missing parent, flag-stripped copy fails)" > "$out"
+              ''
+          );
+
+        # Mount audit of the offsite-borg module (2026-12-10): borg crosses
+        # filesystem boundaries inside a backed-up path, so a mount there
+        # joins the archive unless the exclude list covers it. The first
+        # seed read an 8 TiB sparse Docker image behind a mount under the
+        # home path and began uploading the disk it sat on. Eval legs on
+        # the same minimal system as offsite-borg-init-parent: control (no
+        # mount under a backed-up path), an unclassified mount fails the
+        # audit naming it, a mount listed in crossedMounts passes, a mount
+        # under an excluded parent passes, the real ~/tmp mount passes on
+        # the default excludes. Builder leg: the rendered excludefile
+        # carries the two mount-point excludes.
+        offsite-borg-mount-audit =
+          let
+            pinMessage = "mount audit";
+            jobModules = [
+              inputs.self.nixosModules.integration
+              inputs.sops-nix.nixosModules.sops
+              (root + "/platforms/nixos/system/backup.nix")
+              {
+                services.offsite-borg.enable = true;
+                sops.templates."borg-env".content = "BORG_REPO=x";
+                sops.templates."borg-env".path = "/run/secrets/rendered/borg-env";
+                sops.templates."borg-ssh-key".content = "x\n";
+                sops.templates."borg-ssh-key".path = "/run/secrets/borg_ssh_key";
+              }
+            ];
+            jobSystem =
+              extra:
+              (inputs.nixpkgs.lib.nixosSystem {
+                system = "x86_64-linux";
+                modules = jobModules ++ extra ++ [ { system.stateVersion = "26.11"; } ];
+              });
+            pinFailures =
+              machine:
+              builtins.filter (a: !a.assertion && lib.hasInfix pinMessage a.message) machine.config.assertions;
+            mustHold = condition: message: lib.throwIfNot condition message true;
+            mountAt = path: {
+              fileSystems.${path} = {
+                device = "tmpfs";
+                fsType = "tmpfs";
+              };
+            };
+            crossed = "/mnt/pool/services/immich/library";
+            control = jobSystem [ ];
+            controlFailures = pinFailures control;
+            unclassifiedFailures = pinFailures (jobSystem [ (mountAt "/home/lars/models") ]);
+            crossedFailures = pinFailures (jobSystem [
+              (mountAt crossed)
+              { services.offsite-borg.crossedMounts = [ crossed ]; }
+            ]);
+            nestedFailures = pinFailures (jobSystem [ (mountAt "/home/lars/.cache/nix") ]);
+            realMountFailures = pinFailures (jobSystem [ (mountAt "/home/lars/tmp") ]);
+            jobStartScript = lib.removeSuffix " " control.config.systemd.services.borgbackup-job-hetzner.serviceConfig.ExecStart;
+            pinGuards = [
+              (mustHold (controlFailures == [ ])
+                "offsite-borg-mount-audit: the mount audit fires with no mount under a backed-up path: ${
+                  toString (map (a: a.message) controlFailures)
+                }"
+              )
+              (mustHold
+                (
+                  unclassifiedFailures != [ ]
+                  && lib.hasInfix "/home/lars/models (under /home/lars)" (builtins.head unclassifiedFailures).message
+                )
+                "offsite-borg-mount-audit: a mount under a backed-up path that is neither excluded nor crossed did not fail the audit naming it: ${
+                  toString (map (a: a.message) unclassifiedFailures)
+                }"
+              )
+              (mustHold (crossedFailures == [ ])
+                "offsite-borg-mount-audit: a mount listed in crossedMounts failed the audit: ${
+                  toString (map (a: a.message) crossedFailures)
+                }"
+              )
+              (mustHold (nestedFailures == [ ])
+                "offsite-borg-mount-audit: a mount under an excluded parent failed the audit: ${
+                  toString (map (a: a.message) nestedFailures)
+                }"
+              )
+              (mustHold (realMountFailures == [ ])
+                "offsite-borg-mount-audit: the ~/tmp mount failed the audit on the default excludes: ${
+                  toString (map (a: a.message) realMountFailures)
+                }"
+              )
+              (mustHold (lib.hasPrefix "/nix/store/" jobStartScript) "offsite-borg-mount-audit: ExecStart is not a store path: ${jobStartScript}")
+            ];
+          in
+          builtins.deepSeq pinGuards (
+            pkgs.runCommand "offsite-borg-mount-audit"
+              {
+                nativeBuildInputs = with pkgs; [
+                  bash
+                  coreutils
+                  gnugrep
+                  gnused
+                ];
+                inherit jobStartScript;
+              }
+              ''
+                set -euo pipefail
+                INNER=$(sed -n 's/^exec \(.*\)$/\1/p' "$jobStartScript")
+                test -f "$INNER"
+                EXCLUDEFILE=$(sed -n 's/^ *--exclude-from \([^ ]*\) .*$/\1/p' "$INNER")
+                test -f "$EXCLUDEFILE"
+                for mountPoint in /home/lars/tmp /home/lars/mnt; do
+                  grep -qxF "$mountPoint" "$EXCLUDEFILE" || {
+                    echo "FAIL offsite-borg-mount-audit: $EXCLUDEFILE lacks $mountPoint"
+                    exit 1
+                  }
+                done
+                echo "PASS: offsite-borg mount audit (control, unclassified mount fails naming it, crossed and nested mounts pass, rendered excludefile carries the mount excludes)" > "$out"
+              ''
+          );
+
         # root-prune-guard.sh decides a live prune from a df parse (the
         # 10-02 06:33 dnsblockd SIGBUS/ENOSPC outage class fix). A
         # threshold or parse regression either NEVER prunes (the empty
