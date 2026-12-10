@@ -8,6 +8,7 @@
 }:
 let
   inherit (import ../../../lib/default.nix lib) ports extensionIds;
+  inherit (import ../../common/browser-extensions.nix) keePassXcBrowserSettings;
   theme = import ../../common/theme.nix;
 
   # Website-fleet sites reviewed by visionreviewd: site name → live URL.
@@ -1331,6 +1332,7 @@ in
       shutdown-overlay.enable = true;
       offline-banner.enable = true;
       niri-desktop.enable = true;
+      keepassxc-quick-unlock.enable = true;
       # niri-session-manager (upstream LarsArtmann/niri-session-manager):
       # WantedBy=graphical-session.target + Requires=niri.service. Deliberately
       # left UNconditioned (fail-loud): if anything ever starts
@@ -1383,12 +1385,10 @@ in
         # any later customization is declared here too. passkeysFallback hands
         # the ceremony to Helium's native flow when KeePassXC fails or is
         # cancelled. Requires extension >= 1.10.2 (managed-settings race fix
-        # #2969); 1.10.4.1 is live.
+        # #2969); 1.10.4.1 is live. The value is shared with the macOS policy
+        # (platforms/common/browser-extensions.nix).
         extraChromiumPolicies = {
-          "3rdparty".extensions."${extensionIds.keePassXcBrowser}".settings = {
-            passkeys = true;
-            passkeysFallback = true;
-          };
+          "3rdparty".extensions."${extensionIds.keePassXcBrowser}".settings = keePassXcBrowserSettings;
 
           # uBlock Origin custom filters + development allowlist, migrated from
           # the retired legacy/ublock-origin tree (2026-12-07). uBO's managed

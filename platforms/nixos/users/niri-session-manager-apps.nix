@@ -28,7 +28,6 @@
     "telegramdesktop"
     "Spotify"
     "spotify"
-    "org.keepassxc.KeePassXC"
     "kitty"
     "foot"
     "org.wezfurlong.wezterm"
@@ -51,6 +50,10 @@
     # singleInstanceApps above): never saved, never restored by the
     # session manager — helium.service owns its lifecycle end to end.
     "helium"
+    # The same carve-out for the vault (2026-12-08): keepassxc.service starts
+    # KeePassXC at login; a restore spawn beside it would race the service's
+    # startup and can birth a second instance (the helium class above).
+    "org.keepassxc.KeePassXC"
     "Jan"
     "gcr-prompter" # GCR/polkit auth prompt dialog
     "xdg-desktop-portal-gtk" # portal file chooser + dialog windows
@@ -81,7 +84,6 @@
   appMappings = {
     "signal" = [ "signal-desktop" ];
     "telegramdesktop" = [ "telegram-desktop" ];
-    "org.keepassxc.KeePassXC" = [ "keepassxc" ];
     "com.mitchellh.ghostty" = [ "ghostty" ];
     "org.wezfurlong.wezterm" = [ "wezterm" ];
   };

@@ -929,6 +929,43 @@ in
         };
         Install.WantedBy = [ "graphical-session.target" ];
       };
+
+      # The vault behind Helium's passkeys, started at login (owner ruling
+      # O1 = a, 2026-12-08). This unit is the ONLY thing that starts it: the
+      # session manager lists its app-id under skipApps (the helium
+      # single-writer carve-out of 2026-11-08), so a restore can never spawn a
+      # second instance next to this one. No hardenUser here on purpose: its
+      # 512M MemoryMax default can kill an Argon2 key derivation at unlock,
+      # and the app talks to the browser through keepassxc-proxy's socket.
+      keepassxc = {
+        Unit = {
+          Description = "KeePassXC password manager (the passkey vault behind Helium)";
+          After = [ "graphical-session.target" ];
+          PartOf = [ "graphical-session.target" ];
+          StartLimitBurst = 3;
+          StartLimitIntervalSec = 120;
+        };
+        Service = {
+          Type = "simple";
+          ExecStart = lib.getExe pkgs.keepassxc;
+          # on-failure, not serviceDefaultsUser's always: quitting the vault
+          # is a deliberate act and must not be undone 5 s later.
+          Restart = "on-failure";
+          RestartSec = 5;
+        };
+        Install.WantedBy = [ "graphical-session.target" ];
+      };
     };
+
+    # No idle lock where the unit above starts the vault (owner ruling O1 = a,
+    # 2026-12-08). KeePassXC locks after 15 idle minutes by default
+    # (src/core/Config.cpp, Security/LockDatabaseIdle); with the vault always
+    # running, a passkey ceremony would meet a locked database after every
+    # break. It now stays unlocked until the session locks
+    # (Security.LockDatabaseScreenLock, pinned in
+    # platforms/common/programs/keepassxc.nix) or the app quits. This is a
+    # second definition of that option, merged per key by the module system;
+    # every host without the unit, the MacBook included, keeps the default.
+    programs.keepassxc.settings.Security.LockDatabaseIdle = false;
   };
 }

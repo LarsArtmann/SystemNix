@@ -26,10 +26,30 @@ in
     enable = true;
     package = keepassxcPkg;
     settings = {
-      Browser.Enabled = true;
-      Browser.UpdateBinaryPath = false;
-      GUI.ApplicationTheme = "dark";
-      GUI.CompactMode = true;
+      Browser = {
+        Enabled = true;
+        UpdateBinaryPath = false;
+        # A passkey request from Helium may raise the unlock prompt (KeePassXC's
+        # own default, pinned because the passkey path depends on it).
+        UnlockDatabase = true;
+      };
+      GUI = {
+        ApplicationTheme = "dark";
+        CompactMode = true;
+      };
+      # The vault locks with the session (KeePassXC's own default, pinned).
+      # KeePassXC's 15-minute idle lock (Security/LockDatabaseIdle) stays on
+      # for every host that reads this file: a desktop that starts the vault
+      # at login turns it off beside that unit
+      # (platforms/nixos/desktop/niri-wrapped.nix), so the MacBook and every
+      # other host without the autostart keep the default. That second
+      # definition is merged per key by the module system. Nothing here is
+      # joined with `//`: written as dotted keys and merged that way on
+      # 2026-12-09, the Linux side replaced the whole Security section and the
+      # rendered ini lost LockDatabaseScreenLock.
+      Security = {
+        LockDatabaseScreenLock = true;
+      };
     };
   };
 
