@@ -22,32 +22,76 @@ jobs:
 
       - name: Probe whether the hermes-agent rev-pin can lift
         id: probe
-        continue-on-error: true
         run: |
-          # hermes-agent is DELIBERATELY REV-PINNED in flake.nix (current pin
-          # 21ae0e12, 2026-11-12) because upstream tips broke eval/build three
-          # times (2026-10-02 IFD, 2026-10-07 TS1484, 2026-11-09/12 nested
-          # patchelf). A bare `nix flake update hermes-agent` is a SILENT
-          # NO-OP against the URL pin, so this probe overrides the input to
-          # the live upstream main tip and evals the whole flake against it.
-          # This is the EVAL leg of the pin's documented LIFT condition
-          # (flake.nix hermes-agent comment): eval-green on the floated rev
-          # means the lift CANDIDATE exists — the toplevel build proof
-          # (`nix build .#nixosConfigurations.evo-x2.config.system.build.toplevel`,
-          # keep-going) still happens at the forward move, never in CI.
-          nix flake lock --override-input hermes-agent github:NousResearch/hermes-agent/main --no-use-registries
+          # hermes-agent is REV-PINNED in flake.nix only while upstream main is
+          # broken (incidents 2026-10-02 IFD, 2026-10-07 TS1484, 2026-11-09/12
+          # nested patchelf). A bare `nix flake update hermes-agent` is a SILENT
+          # NO-OP against a URL pin, so this probe moves the input to the live
+          # upstream tip and evals the whole flake against it: the EVAL leg of
+          # the pin's documented LIFT condition (flake.nix hermes-agent comment).
+          # Eval-green means a lift CANDIDATE exists; the toplevel build proof
+          # (`nix build .#nixosConfigurations.evo-x2.config.system.build.toplevel
+          # --keep-going`) happens at the forward move, never in CI.
+          #
+          # The declared pin moves TOGETHER with the lock (fixed 2026-12-10): the
+          # runs of 2026-11-30 and 2026-12-07 both died 20 s in on the eval-time
+          # pin audit (lib/flake-input-pin-audit.nix, lock-integrity surface:
+          # "flake.nix pins rev ... but the root-referenced lock node is at ..."),
+          # because `--override-input` alone leaves the URL pin behind. An
+          # override can never be evaluated; the declaration must follow.
+          #
+          # Verdicts: unpinned (nothing to probe) / lift-candidate (eval green)
+          # / still-blocked (hermes eval error at the tip) / blind (CI cannot
+          # fetch the private git+ssh inputs: the read-only PAT and the deploy
+          # keys are an owner step). An unrecognized failure exits non-zero, so a
+          # broken probe reads RED instead of green-with-no-issue.
+          set -uo pipefail
+          summary() { printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"; }
+          summary "## hermes pin-lift probe"
 
-          rev=$(nix eval --impure --json --expr 'let lock = builtins.fromJSON (builtins.readFile ./flake.lock); in lock.nodes.hermes-agent.locked.rev or "unknown"' 2>/dev/null | tr -d '"')
-          echo "candidate_rev=$rev" >> "$GITHUB_OUTPUT"
+          if ! grep -qE 'url = "github:NousResearch/hermes-agent/[0-9a-f]{40}"' flake.nix; then
+            echo "verdict=unpinned" >> "$GITHUB_OUTPUT"
+            summary "No rev-in-URL pin on \`hermes-agent\`: the input floats on upstream \`main\`. Nothing to probe."
+            exit 0
+          fi
 
-          nix flake check --no-build
+          candidate=$(git ls-remote https://github.com/NousResearch/hermes-agent.git HEAD | cut -f1)
+          if ! printf '%s' "$candidate" | grep -qE '^[0-9a-f]{40}$'; then
+            summary "probe-broken: could not resolve the upstream tip (got \`${candidate}\`)."
+            exit 1
+          fi
+          echo "candidate_rev=$candidate" >> "$GITHUB_OUTPUT"
+
+          sed -i -E "s|(url = \"github:NousResearch/hermes-agent/)[0-9a-f]{40}|\1${candidate}|" flake.nix
+          nix flake lock --override-input hermes-agent "github:NousResearch/hermes-agent/${candidate}" --no-use-registries
+
+          log="$RUNNER_TEMP/hermes-probe.log"
+          rc=0
+          nix flake check --no-build > "$log" 2>&1 || rc=$?
+          tail -n 80 "$log"
+
+          if [ "$rc" -eq 0 ]; then
+            verdict="lift-candidate"
+          elif grep -qE "Failed to fetch git repository|unable to access|returned error: 40[34]|Repository not found|outPaths failed" "$log"; then
+            verdict="blind"
+          elif grep -v "is deliberately pinned" "$log" | grep -qi "hermes"; then
+            verdict="still-blocked"
+          else
+            verdict="probe-broken"
+          fi
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+          summary "Candidate \`${candidate:0:10}\` (upstream \`main\` tip): **${verdict}**"
+          if [ "$verdict" = "probe-broken" ]; then
+            summary "Unrecognized eval failure: read the log above before trusting any pin state."
+            exit 1
+          fi
 
       - name: Create lift-candidate issue when the probe is GREEN
-        # Expected state while the pin is in force: the probe FAILS (upstream
-        # tip still poisons eval) and this step is skipped — no issue spam.
-        # A GREEN probe means upstream's nested patchelf packaging re-synced
-        # and the pin's eval blocker is gone: raise the forward-move signal.
-        if: steps.probe.outcome == 'success'
+        # Expected states while the pin is in force: `still-blocked` (upstream
+        # tip still fails eval) or `blind` (CI auth) skip this step, no issue
+        # spam. `lift-candidate` means the pin's eval blocker is gone at the
+        # candidate rev: raise the forward-move signal.
+        if: steps.probe.outputs.verdict == 'lift-candidate'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
