@@ -1,3 +1,18 @@
+## Live pool addendum (2026-12-10 11:18, oauth2-proxy off the native-OIDC apps: in tree, eval-asserted, not deployed; owner ordered report-then-wait)
+
+Report: [2026-12-10_11-18_oauth2-proxy-off-the-native-oidc-apps-immich-and-reports-plain-eval-asserted-not-deployed-test-run-guard-frozen-status-self-review.md](./2026-12-10_11-18_oauth2-proxy-off-the-native-oidc-apps-immich-and-reports-plain-eval-asserted-not-deployed-test-run-guard-frozen-status-self-review.md).
+Answer to the order ("clean up the fucking oauth2-proxy from all programs that have native OAuth"): 15 apps hold a Pocket ID client. 13 were on plain vHosts already
+(forgejo, gatus, paperless, browser-history, cv, crm, miniflux, geometrikks, opencloud, media-atlas, summit-planner, the dnsblock portal, monitor365); exactly two sat
+behind oauth2-proxy, `immich` and `reports-system`. Both set `vHost.layer = "plain"` in tree since 04:00, and `modules/nixos/services/integration.nix` now fails
+every evo-x2 eval when an entry with an `oidc` block is `protected` (negative leg `CASES=authlayer` passed in a worktree; toplevel evals green at `5f9f128b3` and
+`c05e7dbfb`). NOT deployed: the box has been in an IO storm since about 01:00 (guard trips `#15616` to `#15619` between 11:15 and 11:22), the deploy gates refuse,
+and the owner ordered report-then-wait. Live generation 1043 still routes both vHosts through oauth2-proxy for off-LAN clients (probe 11:11: `302` to
+`auth.home.lan/oauth2/sign_in`; LAN clients were never gated). oauth2-proxy stays for 28 registry `protected` entries and the hand-written `tasks`, `seo` and
+`problems` vHosts. Docs follow the tree and say "in tree; live with the next deploy" (sso-dns, forward-auth, integration-registry, four service runbooks,
+CHANGELOG, AGENTS.md). Harvest: one queue row ticked in both surfaces, the deploy row retagged `[blocked:deploy]` (library only) and extended, three library-only
+rows minted (queue twin owed). Nothing deployed, no commit by the session. Three owner questions in report §g: who fires the deploy; amend the daemon's heuristic
+commits or leave them; Pocket-ID-only login on the two apps or keep both.
+
 ## Live pool addendum (2026-12-09 22:55, offsite Borg root cause proven: the StorageBox had no backups/ directory; repository created by hand; auto-create change proven in a worktree, not ported)
 
 Report: [2026-12-09_22-55_offsite-borg-root-cause-proven-repository-created-by-hand-auto-create-pin-and-fixture-proven-in-worktree-not-ported-status-self-review.md](./2026-12-09_22-55_offsite-borg-root-cause-proven-repository-created-by-hand-auto-create-pin-and-fixture-proven-in-worktree-not-ported-status-self-review.md).
