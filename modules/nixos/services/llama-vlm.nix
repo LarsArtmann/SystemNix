@@ -399,7 +399,11 @@ _: {
                   Type = "oneshot";
                   ExecStart = lib.getExe (idleCheck name s);
                 }
-                (harden { })
+                # 2G (2026-12-10): the idle check's journalctl walks charge
+                # page cache to the cgroup; the old 512M default (bare
+                # harden {}) made every 5-min run a cold journal re-read
+                # (unit-budget thrash, stability.md).
+                (harden { MemoryMax = "2G"; })
               ];
               startLimitBurst = 5;
               startLimitIntervalSec = 300;
