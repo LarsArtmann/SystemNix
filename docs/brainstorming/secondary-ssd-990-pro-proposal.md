@@ -2,6 +2,8 @@
 
 > Brainstorm: adding a Samsung 990 PRO 1TB as a secondary drive to evo-x2, offloading write-heavy workloads off the QLC Lexar NQ790.
 
+> **CORRECTION 2026-12-10: the Lexar NQ790 is TLC, not QLC.** verified: the TechPowerUp SSD database page for the NQ790 2 TB (YMTC Xtacking 2.0 128-layer TLC, CDT2A, up to 3,000 P/E; Maxio MAP1602A; no DRAM, 40 MB HMB; 7,000/6,000 MB/s; 800K/600K IOPS; 1,200 TBW), which agrees with the live drive (NVMe 2.0 identify, the database's `F3C` controller variant; 257 TB written = 20% used, tracking the 1,200 TBW rating). Everything below that rests on "NQ790 = QLC" is superseded: the "Why the current drive is problematic" section, every "(QLC)" label, and the flash-type comparisons. The NAND, random IOPS, endurance and sustained-write cells and the first two takeaways are corrected in place. What stands: the NQ790 has no DRAM (HMB). Not re-checked: the P3 Plus 1 TB and 990 PRO columns.
+
 ---
 
 ## Why the current drive (Lexar NQ790 QLC) is problematic
@@ -29,15 +31,15 @@ Sources: Samsung official datasheet, Crucial official spec sheet, Tom's Hardware
 
 | Spec                            | Lexar NQ790 (current)    | Crucial P3 Plus 1TB       | Samsung 990 PRO 1TB                      |
 | ------------------------------- | ------------------------ | ------------------------- | ---------------------------------------- |
-| **NAND**                        | QLC                      | QLC (Micron 176-layer)    | **TLC (Samsung V7, 176-layer)**          |
+| **NAND**                        | TLC (YMTC 128-layer)     | QLC (Micron 176-layer)    | **TLC (Samsung V7, 176-layer)**          |
 | **Controller**                  | Maxio MAP1602            | Phison PS5021-E21T        | **Samsung Pascal (8nm)**                 |
 | **DRAM**                        | HMB (borrows system RAM) | None (HMB only, 64 MB)    | **1 GB LPDDR4**                          |
 | **Seq Read**                    | ~7,000 MB/s              | 5,000 MB/s                | **7,450 MB/s**                           |
 | **Seq Write**                   | ~6,000 MB/s              | 3,600 MB/s (1TB)          | **6,900 MB/s**                           |
-| **Sustained Write (post-pSLC)** | Drops sharply (QLC)      | ~100-200 MB/s (QLC cliff) | ~3,000+ MB/s (TLC, no cliff)             |
-| **Random Read IOPS**            | ~1,000K                  | ~650K (unofficial)        | **1,200K**                               |
-| **Random Write IOPS**           | ~800K                    | ~800K (unofficial)        | **1,550K**                               |
-| **Endurance (TBW)**             | ~600 TBW                 | **220 TBW**               | 600 TBW                                  |
+| **Sustained Write (post-pSLC)** | TLC, no QLC cliff        | ~100-200 MB/s (QLC cliff) | ~3,000+ MB/s (TLC, no cliff)             |
+| **Random Read IOPS**            | 800K                     | ~650K (unofficial)        | **1,200K**                               |
+| **Random Write IOPS**           | 600K                     | ~800K (unofficial)        | **1,550K**                               |
+| **Endurance (TBW)**             | 1,200 TBW (2 TB)         | **220 TBW**               | 600 TBW                                  |
 | **Warranty**                    | 5y                       | 5y                        | 5y                                       |
 | **Form Factor**                 | M.2 2280                 | M.2 2280                  | M.2 2280                                 |
 | **Interface**                   | PCIe 4.0 x4              | PCIe 4.0 x4               | PCIe 4.0 x4                              |
@@ -46,8 +48,8 @@ Sources: Samsung official datasheet, Crucial official spec sheet, Tom's Hardware
 
 ### Key takeaways
 
-- **NQ790 vs P3 Plus:** Both QLC, but the NQ790 is faster. The P3 Plus is the budget pick — DRAM-less, 1/3 the endurance, brutal QLC write cliff. A downgrade despite similar price.
-- **NQ790 vs 990 PRO:** The 990 PRO is the only TLC drive. Same 600 TBW on paper, but TLC sustains real-world writes where QLC collapses. DRAM + better controller = much lower latency under load.
+- **NQ790 vs P3 Plus:** The NQ790 is TLC and the P3 Plus is QLC (corrected 2026-12-10). The NQ790 is faster. The P3 Plus is the budget pick — DRAM-less, 1/3 the endurance, brutal QLC write cliff. A downgrade despite similar price.
+- **NQ790 vs 990 PRO:** Both are TLC (corrected 2026-12-10). The 990 PRO's edge is its DRAM and controller, not the flash type. DRAM + better controller = much lower latency under load.
 - **990 PRO vs P3 Plus:** Different class. 2x endurance, 40% better seq read, 90% better seq write, 2x random write IOPS, real DRAM, full hardware encryption.
 
 ---
