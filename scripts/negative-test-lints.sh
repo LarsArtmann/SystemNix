@@ -1712,9 +1712,11 @@ eval_case parca server-dynamic-user fail 'services.parca: the server must not us
   'sed:modules/nixos/services/parca.nix:s|User = "parca";|User = "parca"; DynamicUser = true;|'
 # Transient-unit probes of the unit shapes (2026-12-09, same day). The
 # server resolves its default --storage-path ("data") against a working
-# directory of /, and its network edge is the unit, not its flags.
+# directory of /, and its network edge is the unit, not its flags. The
+# storage-path pattern is line-anchored: the plain string also sits inside
+# the assertion it is meant to trip, and an unanchored sed rewrites both.
 eval_case parca server-storage-path-dropped fail 'services.parca: ExecStart must pass --storage-path' \
-  'sed:modules/nixos/services/parca.nix:s|^ *"--storage-path=.*|"--storage-path=/tmp",|'
+  'sed:modules/nixos/services/parca.nix:s|^ *"--storage-path=.*|        "--storage-path=/tmp"|'
 eval_case parca server-network-opened fail 'services.parca: the server must keep IPAddressDeny=any' \
   'sed:modules/nixos/services/parca.nix:s|IPAddressDeny = "any";|IPAddressDeny = "none";|'
 # Green control (own group so it runs beside the fail legs): a comment-only
