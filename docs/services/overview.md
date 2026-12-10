@@ -10,17 +10,18 @@ Web dashboard over the project fleet (repos, stats, activity), fed by the **proj
 | ----------------- | ----------------------- | ----------------------------------------------------- |
 | `/`               | forward-auth / open LAN | Project dashboard                                     |
 | `/compliance`     | forward-auth / open LAN | BuildFlow compliance heatmap (repo × gate class)      |
-| `/risk`           | forward-auth / open LAN | Code-risk hotspots (churn × complexity, worst first)  |
+| `/risk`           | forward-auth / open LAN | Code-risk hotspots — **OFF since 2026-12-10** (renders unconfigured) |
 | `/api/compliance` | forward-auth / open LAN | JSON compliance snapshot (ETag, SSE-live)             |
-| `/api/hotspot`    | forward-auth / open LAN | JSON hotspot snapshot (ETag, SSE-live)                |
+| `/api/hotspot`    | forward-auth / open LAN | JSON hotspot snapshot — **OFF since 2026-12-10**      |
 
-## Compliance + code risk (enabled 2026-11-26)
+## Compliance (enabled 2026-11-26) / code risk (OFF 2026-12-10)
 
-Both upstream integrations are opt-in and were off on this host. They are now
-wired in `configuration.nix` (`complianceSource`, `hotspotSource`) with the
-support machinery in the wrapper module. The two legs have DIFFERENT shapes
-because the overview service user (`overview`) cannot read the primary user's
-0700 home:
+The compliance integration is opt-in and was off on this host; it is now
+wired in `configuration.nix` (`complianceSource`) with the support machinery
+in the wrapper module. The code-risk hotspot leg was turned OFF on 2026-12-10
+(owner ruling: precomputed go-hotspot data is not needed) — see the history
+note at the end of this section. The remaining leg has this shape because the
+overview service user (`overview`) cannot read the primary user's 0700 home:
 
 - **Compliance — `file:` source (producer/consumer split).** The upstream
   `auto` source execs `buildflow compliance --json`, but BuildFlow's state DB
@@ -35,29 +36,25 @@ because the overview service user (`overview`) cannot read the primary user's
   `install -d` on every run — NOT a tmpfiles rule (tmpfiles application has
   proven unreliable across switches, 2026-11-04). Window: `--since 14d`,
   `--stale-after 336h` matching the consumer's staleness threshold.
-- **Code risk — in-process `auto` source.** go-hotspot analyzes ONE repo per
-  invocation with `git log --numstat` over a year, against the ABSOLUTE paths
-  the discovery daemon reports (`/home/lars/projects/...`). A service user
-  cannot traverse the 0700 home, and home-dir ACLs are FORBIDDEN (the
-  mask-recalc trap that silently killed hermes' access, 2026-08-20). Instead
-  the unit gets `TemporaryFileSystem=/home/lars` + `BindReadOnlyPaths=
-  [/home/lars/projects]` (with `ProtectHome=false`): a fresh tmpfs over the
-  home containing ONLY the projects tree, so the discovered paths stay valid
-  and nothing else from the home is exposed. `path = [ git ]` supplies the git
-  the CLI shells out to, and `GIT_CONFIG_GLOBAL` points at a store gitconfig
-  with `[safe] directory = *` (git ≥2.35.2 otherwise refuses foreign-owned
-  work trees).
-- **Cost knobs** — `hotspotRefreshInterval = 6h` (a full pass is ~293
-  `git log --numstat` walks; measured 12.7s for SystemNix alone) and the unit
-  runs at BE/6 (`ioTier.background`) so the fleet scan never contends with the
-  desktop on the QLC root. `memoryMax = 2G` (4 concurrent analyses + the
-  ~250MB dashboard).
+- **Code risk — OFF since 2026-12-10 (`hotspotSource = ""`).** The routes
+  `/risk` and `/api/hotspot` still exist upstream but render unconfigured/
+  empty. Why off: upstream fired one ~16.5 GiB go-hotspot fleet pass per
+  5-minute discovery commit (`discovery_cache.go` calls `asyncEnrich()` on
+  every commit, ignoring the 6h refresh interval) — 1,976 passes in 7.3 days
+  instead of ~29, 29.42 TiB read, 40 % of ALL disk reads on this host
+  (2026-12-09 census) — while nobody requested `/risk` since 2026-12-03.
+  Owner ruling 2026-12-10: "I do not need overview to pre compute go-hotspot
+  data - basically at all". The wrapper's sandbox/PATH/env legs were removed
+  with it (tmpfs home, projects bind, git safe-config, io tier, `path =
+  [ git ]`); the unit is back to the upstream default sandbox
+  (`ProtectHome = read-only`, no binds). Re-enabling means setting
+  `hotspotSource = "auto"` in `configuration.nix` AND restoring the sandbox
+  legs from git history (commit before 2026-12-10). Evidence + plan:
+  `docs/planning/2026-12-10_02-42_SUPERB-io-performance-*.md`.
 - **Verify** — `journalctl -u overview-compliance-evidence` shows the pass;
   `stat /var/lib/overview-evidence/compliance.json` must be fresh and
-  lars-owned. For code risk, `/risk` fills in one refresh AFTER a restart
-  (first fetch is a background pass) — an empty matrix right after a deploy is
-  expected, not a failure. `/proc/<overview-pid>/mountinfo` shows the
-  tmpfs+bind pair.
+  lars-owned. `nix eval .#nixosConfigurations.evo-x2.config.systemd.services.overview.environment`
+  must show NO `OVERVIEW_HOTSPOT_*` keys (the off state renders none).
 
 ## Ops
 
