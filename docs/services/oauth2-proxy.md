@@ -2,7 +2,7 @@
 
 **Service:** `services.oauth2-proxy-config` — `modules/nixos/services/oauth2-proxy.nix` (wrapper over nixpkgs `services.oauth2-proxy`). Port 4180 (`lib/ports.nix`), loopback only — never has its own vHost; Caddy `protectedVHost`s call it via `forward_auth localhost:4180`. The `auth.<domain>` vHost routes `/oauth2/*` here (login/callback legs). <!-- format:allow -->
 
-One instance fronts every Layer 2 vHost: the 28 registry entries with `vHost.layer = "protected"` (SigNoz, SearXNG, PapDashboard, Crush Daily, ai-meter, llama-chat, indexer-web, tq, the dashboards, …) plus the hand-written `tasks` and `seo` vHosts. No app that signs in with Pocket ID itself sits behind it any more — immich and reports-system were the last two (moved off in tree 2026-12-10, live with the next deploy; the registry asserts the pairing away). It is down ⇒ external access to all of them breaks (LAN bypass unaffected — `protectedVHost` keeps LAN traffic off this path entirely). Layer semantics: [docs/agents/sso-dns.md](../agents/sso-dns.md).
+One instance fronts every Layer 2 vHost: the 28 registry entries with `vHost.layer = "protected"` (SigNoz, SearXNG, PapDashboard, Crush Daily, ai-meter, llama-chat, indexer-web, tq, the dashboards, …) plus the hand-written `tasks`, `seo` and `problems` vHosts. No app that signs in with Pocket ID itself sits behind it any more — immich and reports-system were the last two (moved off in tree 2026-12-10, live with the next deploy; the registry asserts the pairing away). It is down ⇒ external access to all of them breaks (LAN bypass unaffected — `protectedVHost` keeps LAN traffic off this path entirely). Layer semantics: [docs/agents/sso-dns.md](../agents/sso-dns.md).
 
 ## What it serves
 
