@@ -67,8 +67,8 @@
 
         # Selftest of scripts/extra1-apfs-copy.sh (2026-12-10): the tool that
         # copies an APFS volume to the pool and then proves what landed
-        # (entry list, all-zero scan, optional checksum pass). Fourteen
-        # cases, eight mutation legs and a comment-only control; no root, no
+        # (entry list, all-zero scan, optional checksum pass). Fifteen
+        # cases, nine mutation legs and a comment-only control; no root, no
         # pool and no APFS disk, because the legs run the script in its
         # fixture mode. PATH is exactly what the apfs-copy app declares, so a
         # tool the script calls but the app does not declare fails here.
