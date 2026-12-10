@@ -189,3 +189,49 @@ The session was cut after the report was written and before its housekeeping. Re
 - Box: io PSI some avg10 74.2 % at 23:03 and 96.4 % at about 23:06 (`/proc/pressure/io`; `MemAvailable` 26.4 GB, `SwapFree` 25.3 GB of 65.0 GB). No eval, no build and no TODO gate run in this continuation. `offsite-borg-positive-render` and `borg-restore-drill-fixture` on the changed module stay unrun, and this session still has no evo-x2 evaluation of its own.
 - One command of mine ran in the wrong directory: the forward `git apply --check` of the patch first ran inside the worktree, where the patch is already applied, and printed "does not apply". Re-run in the main tree: clean. Nothing was written either time.
 - Not done, by the instruction for this turn: the port, the tick of row B, the runbook note about deploys.
+
+## Addendum 2026-12-10 (first fire: what it did, why I stopped it, the owner's ruling, the fix)
+
+**Written 18:45 to 18:55 CET.** **HEAD at write time:** `a4f010042` (pinned at 18:34). The daemon commits every few minutes, so the commit ids below are the stable reference, not the sha.
+
+**Owner input of today:** "Did the backup work?" and "3. Keep or reclaim the older borg-repository (2025-05-03) on the StorageBox? KEEP!", then "READ, UNDERSTAND, RESEARCH, REFLECT. Break this down into multiple actionable steps. Think about them again. Execute and Verify them one step at the time. Repeat until done. Keep going until everything works and you think you did a great job!". That order decides questions 1 and 2 of this report: port and deploy, and the seed proceeds. Question 3 is answered below.
+
+**Answer to "Did the backup work?": no archive yet.** The 06:30 fire was the first in about 35 that reached `borg create` (the repository I created by hand passed its `borg list`). It ran 9 h 55 min and was inside `borg create` when I stopped it at 16:25:37. `/var/lib/borg-offsite/` is empty and `backup_ever_succeeded{backup="offsite-borg"}` is still 0.
+
+**Why it could not finish on the intended set: borg crosses filesystem boundaries.** `/home/lars` is a backed-up path, and two mounts under it were not excluded:
+
+- `/home/lars/mnt/extra1`: the "Extra1" disk (`docs/agents/storage.md`), a FileVault APFS volume that another session mounted read-only through apfs-fuse (that process was 11 h 25 min old at 12:13) to copy it to the pool. `df` as root: 1.9 T, 325 G used. The job read `root/docker/data.img.raw` there, an 8 TiB sparse Docker image (2.79 T into it at 12:13, 2.86 T at 12:18, about 250 MB/s) and uploaded nothing for it (67 KB in those ten minutes). At 16:14 it was reading `root/AI/models/diffusion_models/qwen_image_fp8_e4m3fn.safetensors` and uploading that disk's models at about 2 MB/s. `docs/agents/storage.md` records that apfs-fuse hands back a zero-filled buffer when a read fails (their source reading, not re-read by me), so anything the job copied from that mount is untrusted.
+- `/home/lars/tmp`: autofs over the btrfs subvolume `users/lars/tmp` on the Samsung ("agent scratch + Go-cache redirect target", `disko/samsung-tlc.nix`), `df` 928 G with 610 G used. Not excluded; next in the traversal.
+
+The 646 GB raw figure of the 2026-11-16 report was never measured and does not account for either. The run would have spent its 48 h window (`TimeoutStartSec=2d`) on a disk that is being copied to the pool anyway, and on scratch.
+
+**What I did, in order:**
+
+1. Stopped the job at 16:25:37 (`sudo -n systemctl stop borgbackup-job-hetzner.service`, rc 0). Systemd books a stopped oneshot as `Result=signal` (`ExecMainStatus=15`), so the failure toast and the Gatus "Offsite Borg Job Service" alert of 16:25 are this stop. No process left; `ExecStartPost` did not run. Final counters: 8,937,295,545,099 bytes read, 63,309,651,385 bytes sent, 3 h 55 min CPU time.
+2. Held the timer at about 16:27 (`sudo -n systemctl stop borgbackup-job-hetzner.timer`): `inactive`, still `enabled`. It stays held until the fixed unit is live. The hold does not survive a reboot: the timer would fire at 06:30 with whatever unit is deployed.
+3. Fix, developed in a detached worktree at `d7e388953` (`~/.cache/borg-offsite-20261209/wt2`) and ported into the main tree at 17:52 with `git apply` (daemon commits `b33c086d0` and `66f6e751e`, 17:55):
+   - the auto-create change of this report;
+   - `exclude` gains `/home/lars/tmp` and `/home/lars/mnt` (29 entries);
+   - a mount audit: every mount point declared in `fileSystems` or `systemd.mounts` under a backed-up path must be covered by `exclude` or listed in the new `services.offsite-borg.crossedMounts`, or every evo-x2 build fails naming the mount. A mount under an excluded parent passes. The mount of today cannot be audited, because a hand mount is declared nowhere; that is what the `/home/lars/mnt` exclude is for.
+   - checks: `offsite-borg-init-parent` (its bare asserts now name the broken leg), the new `offsite-borg-mount-audit` (five eval legs and a builder leg that reads the rendered excludefile), and the evo-x2 side of `offsite-borg-positive-render` (every declared mount under a backed-up path excluded, both mount excludes present, `--make-parent-dirs` on the job).
+   - the stale "init-on-first-run … idle IO/CPU scheduling" comment is corrected (f item 14).
+4. Proofs. Worktree build of `offsite-borg-init-parent`, `offsite-borg-mount-audit`, `borg-restore-drill-fixture` and `offsite-borg-positive-render`: rc 0 at 17:21:26, all four outputs read PASS. Mutation runs at 17:41 (edit, build, restore in one script): dropping the `/home/lars/tmp` exclude turns `offsite-borg-mount-audit` and `offsite-borg-positive-render` red, both naming `/home/lars/tmp`; dropping `extraInitArgs` turns `offsite-borg-init-parent` and `offsite-borg-positive-render` red, both naming the pin. Four of four red for the intended reason, and the module file was byte-identical after each run. In the main tree the three offsite checks resolve to the same, already valid outputs, `borg-restore-drill-fixture` reads PASS, `deadnix` and `statix` build with rc 0, and the pinned formatter changed nothing.
+
+**Owner ruling, question 3:** the older `borg-repository` (2025-05-03) stays. KEEP.
+
+**Repository and box after the stop:** `borg list` failed at 16:30:47 (`Failed to create/acquire the lock …/lock.exclusive (timeout)`, rc 2) and returned rc 0 with 0 archives at 16:37:54. The lock of a killed run clears itself, in about 12 minutes here. Until it clears, the job script reads the failed `borg list` as "no repository" and runs `borg init`, which borg 1.4.5 refuses on an existing repository (`repository.py`, "A repository already exists"): a failed fire, not a damaged one. The box held 75.0 GB at about 16:06 and 77.4 GB at about 16:28 (18.5 GB before the seed), 947 GB available.
+
+**Not done at 18:55:**
+
+- The deploy. The entry gate refuses for 60 minutes after every guard trip; the last trip read 18:13:01 (`/var/lib/memory-emergency-guard/last-trip`). There were 10 trips since 12:00 (the last four at 17:33, 17:45, 17:55 and 18:13); their drivers were `extra1-verify.service`, `system-health-metrics.service`, `papdashboard.service`, `overview.service`, `infra-health.service` and the apfs-fuse daemon (SIGSTOPped at 17:45). Until the fixed unit is live, the live job has neither the mount excludes nor `--make-parent-dirs`.
+- The first archive, the restarted seed, and the archive-vs-exclude audit (the "After the first REAL offsite backup run" row).
+- `nix flake check` and the VM tests: not run. `checks.x86_64-linux.nix-import-lint` is red on a finding that is not mine: `platforms/nixos/rpi3/default.nix:346` and `:351` reference `platforms/nixos/secrets/netbird-rpi3.yaml`, which is not in the tree.
+- f items 9, 13 and 16 of this report still have no row.
+
+**Corrections and my own mistakes, this turn (continues d.2):**
+
+14. I asked question 3 again. The owner had answered it on 2026-11-04 ("Existing box contents: KEEP (`borg-repository/`, `pihole/`, `pvc-*`: no quota concern)", `docs/status/2026-11-04_07-19_offsite-borg-owner-decisions-executed-paths-recovery-printed.md`, line 8). The question cost the owner a reply.
+15. I did not foresee that stopping a running oneshot is booked as a failure and fires the alerts. A `systemctl stop` of this job has to be announced together with its alert.
+16. My sense of time was off by almost four hours: 3 h 40 min passed inside one turn between two batches of probes (12:18 to about 16:00), and the first plan treated a 12:18 reading as current. Every reading in this addendum carries the `date` it was taken at.
+
+**Improvement candidates (not done):** a `SuccessExitStatus` for the job so that a stop does not page; a warning at deploy time before a unit with a multi-hour run is restarted (f item 9); whether the job should be able to see a disk that another session is reading through FUSE.
