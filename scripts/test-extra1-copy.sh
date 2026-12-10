@@ -60,6 +60,16 @@ expect_match() {
   esac
 }
 
+# A number at most `want`.
+expect_le() {
+  local got="$1" want="$2" desc="$3"
+  if [ "$got" -le "$want" ] 2>/dev/null; then
+    echo "  ok   $desc"
+  else
+    fail "$desc (got: $got)"
+  fi
+}
+
 # A symlink counts as present whether its target exists or not.
 expect_file() {
   if [ -e "$1" ] || [ -L "$1" ]; then echo "  ok   $2"; else fail "$2 (missing: $1)"; fi
@@ -130,7 +140,7 @@ make_base_tree() {
 
 # One entry under every default exclude, plus two look-alikes whose names
 # must not match (the end anchor is what keeps them in the copy). Twenty-one
-# entries, fifteen of them excluded by the default set.
+# entries, seventeen of them excluded by the default set.
 make_exclude_tree() {
   mkdir -p "$CASE_SRC/root/docker/nested" "$CASE_SRC/root/docker-extra" "$CASE_SRC/root/go-cache/a" \
     "$CASE_SRC/root/go-cache-old"
@@ -211,7 +221,7 @@ case_sparse() {
   expect_eq "$CASE_RC" 0 "exit code 0"
   expect_eq "$(stat -c %s -- "$CASE_DEST/root/Docker.raw")" "$SPARSE_BYTES" "the logical size is the full file"
   if [ "$SPARSE_TESTABLE" = 1 ]; then
-    expect_match "$(allocated_kib "$CASE_DEST/root/Docker.raw")" "[0-9]" "the pool holds a few KiB for it, not 256 MiB"
+    expect_le "$(allocated_kib "$CASE_DEST/root/Docker.raw")" 64 "the pool holds at most 64 KiB for it, not 256 MiB"
   else
     echo "  SKIP allocated size: this filesystem stores a dense run of zeros as nothing, so the check cannot tell"
   fi
@@ -233,7 +243,7 @@ case_default_excludes() {
   expect_file "$CASE_DEST/root/docker-extra/keep.txt" "a directory whose name only STARTS with an excluded one is copied"
   expect_file "$CASE_DEST/root/go-cache-old/keep.txt" "and so is the Go cache's look-alike"
   log_has "excludes (7): /root/docker /root/go-cache .Spotlight-V100 .fseventsd .Trashes .TemporaryItems .DocumentRevisions-V100" "the excluded set is logged"
-  log_has "entries: source 15 (excluded entries not counted), destination 15" "the children of an excluded directory are not counted on the source side"
+  log_has "entries: source 13 (excluded entries not counted), destination 13" "the children of an excluded directory are not counted on the source side"
   log_has "✓ every source entry exists on the pool with the same size" "the entry list agrees with the excludes"
 }
 
@@ -318,23 +328,23 @@ case_lists() {
   printf 'stale\n' >"$CASE_DEST/stale-leftover.txt"
   run_copy EXTRA1_VERIFY_ONLY=1
   log_has "✗ file lists differ; first 20 differences:" "the entry-list verdict fails"
-  log_has "< root/empty file" "the missing file is named"
-  log_has "< root/Grüße.txt" "the truncated file is named on the source side"
-  log_has "> root/Grüße.txt" "and on the destination side, with its new size"
-  log_has "> root/stale-leftover.txt" "the stale file is named"
+  # The comparison's own output: one row per differing entry, `<` the
+  # source, `>` the pool. Nothing else in the log starts a line that way.
+  expect_eq "$(sed -n '/^[<>] /p' "$CASE_LOG" | LC_ALL=C sort)" \
+    "$(printf '%s\n' '< root/Grüße.txt	7' '< root/empty file	0' '> root/Grüße.txt	0' '> stale-leftover.txt	6' | LC_ALL=C sort)" \
+    "the missing, the truncated and the stale entry are each named, and nothing else is"
   expect_eq "$CASE_RC" 2 "exit code 2"
   # A real rerun repairs what is missing or truncated, and never deletes.
   run_copy
   expect_file "$CASE_DEST/root/empty file" "the rerun brought the missing file back"
   expect_eq "$(cat "$CASE_DEST/root/Grüße.txt")" umlaut "the rerun repaired the truncated file"
   expect_file "$CASE_DEST/stale-leftover.txt" "the rerun did not delete the stale file"
-  log_lacks "< root/empty file" "the missing file is no longer a difference"
-  log_lacks "root/Grüße.txt" "the truncated file is no longer a difference"
-  log_has "> root/stale-leftover.txt" "the stale file still is"
+  expect_eq "$(sed -n '/^[<>] /p' "$CASE_LOG")" '> stale-leftover.txt	6' "after the rerun the stale file is the only difference left"
   expect_eq "$CASE_RC" 2 "so the run still asks for a human"
   rm "$CASE_DEST/stale-leftover.txt"
   run_copy EXTRA1_VERIFY_ONLY=1
-  expect_eq "$CASE_RC" 0 "with the stale file gone by hand the archive verifies clean"
+  log_has "✓ every source entry exists on the pool with the same size" "with the stale file gone by hand the entry list is clean"
+  expect_eq "$CASE_RC" 0 "and the archive verifies clean"
 }
 
 ALL_CASES=(
@@ -381,7 +391,6 @@ mutate() {
 
 if [ "$#" -gt 0 ]; then
   for name in "$@"; do
-    # shellcheck disable=SC2086 # the case name is a function name by design
     "case_$name"
   done
 else
