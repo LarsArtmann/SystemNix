@@ -235,3 +235,22 @@ The 646 GB raw figure of the 2026-11-16 report was never measured and does not a
 16. My sense of time was off by almost four hours: 3 h 40 min passed inside one turn between two batches of probes (12:18 to about 16:00), and the first plan treated a 12:18 reading as current. Every reading in this addendum carries the `date` it was taken at.
 
 **Improvement candidates (not done):** a `SuccessExitStatus` for the job so that a stop does not page; a warning at deploy time before a unit with a multi-hour run is restarted (f item 9); whether the job should be able to see a disk that another session is reading through FUSE.
+
+## Addendum 2026-12-10 20:15 (docs closed out, waiting for a deploy window)
+
+**Written 20:10 to 20:15 CET.** **HEAD at write time:** `1500b2500`. All commits named here are daemon commits.
+
+**Verified (command and result):**
+
+- Queue and library, edited between 18:55 and 19:05: the auto-create row is ticked in `TODO_LIST.md` and `docs/todo/storage.md` (same bold title in both); the NOW bullet of the queue now says the first archive is still owed and the timer is held; the first-archive watch row carries the stop, the mount finding and the release command (`sudo systemctl start borgbackup-job-hetzner.timer` after the deploy); the "After the first REAL offsite backup run" row carries the mount class. No new row was minted.
+- TODO gate (`bash scripts/check-todo-system.sh`) at 19:08:44, after those edits: rc 0, "OK: TODO queue/library structure clean", open queue rows 3581, 152 unharvested section-f reports (other sessions' reports raised it from 146).
+- Other docs: `docs/services/offsite-borg.md` (status block, the Excludes row with 29 entries, step 6, two Operations recipes, three Notes bullets), `docs/agents/storage.md` (state paragraph of the Offsite Borg section), `AGENTS.md` (one bullet: a mount under a backed-up path joins the archive), `docs/agents/nix-flakes.md` (`lib.trim` drops string context, `lib.removeSuffix` keeps it), `docs/DOMAIN_LANGUAGE.md` (Offsite Borg, Seed, Crossed mount), and a Live pool block of 18:55 at the top of `docs/status/README.md`.
+- Formatter on every markdown file I touched: "0 changed".
+- Worktrees `~/.cache/borg-offsite-20261209/wt` and `wt2` are in the trash and pruned (`git worktree list` names none). The main tree holds the change: `git diff --stat 66f6e751e HEAD` on the two module files is empty. `wt2.patch` (388 lines) and `auto-create.patch` stay in the cache directory.
+- Deploy window: none yet. `/var/lib/memory-emergency-guard/last-trip` read 19:53:38 at 19:56. Guard trips per hour today, counted from the journal: 00h 9, 01h 16, 02h 15, 03h 21, 04h 10, 05h 11, 06h 14, 07h 11, 09h 1, 10h 11, 11h 4, 16h 3, 17h 6, 18h 1, 19h 3, and none between 12:00 and 16:00. The entry gate needs 60 minutes without a trip. A detector job of this session (`~/.cache/borg-offsite-20261209/window-detector.sh`, a tool background shell, armed 19:59:18, deadline 2026-11-11 07:59:18) exits when the last trip is 61 minutes old and so wakes the session. It fires nothing, and nothing is armed to deploy unattended.
+- Job at 20:10: unit `failed` with `Result=signal` since 16:25:37; timer `inactive`; profile `system-1043-link`; the live unit still has neither the mount excludes nor `--make-parent-dirs`.
+
+**Not done:**
+
+- The deploy, the restarted seed and the first archive. They wait on the window above.
+- If no window comes before this session ends: `bash scripts/deploy-when-quiescent.sh --fire` in a calm hour (the gate refuses within 60 minutes of a guard trip; `DEPLOY_FORCE_PRESSURE=2` overrides it and is the owner's call only), then `sudo systemctl start borgbackup-job-hetzner.timer`. The activation itself starts the job.
