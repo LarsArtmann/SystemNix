@@ -56,7 +56,9 @@ export PATH="/run/current-system/sw/bin:/run/current-system/sw/sbin:${PATH:-/usr
 
 SRC="${EXTRA1_SRC:-/home/lars/mnt/extra1}"
 DEST="${EXTRA1_DEST:-/mnt/pool/archive/extra1-2026-12-09}"
-RUN_ID="$(date +%Y%m%d-%H%M%S)"
+# The pid keeps two runs that start in the same second from sharing a log and
+# overwriting each other's checksum list.
+RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
 LOG="${EXTRA1_LOG:-/home/lars/.cache/kaby/extra1-copy-${RUN_ID}.log}"
 FIXTURE="${EXTRA1_FIXTURE:-0}"
 VERIFY="${EXTRA1_VERIFY:-0}"
@@ -245,8 +247,11 @@ main() {
     verify_args=(-a --sparse --no-owner --no-group --checksum --dry-run --itemize-changes)
     for e in "${EXCLUDES[@]}"; do verify_args+=("--exclude=${e}"); done
     rsync "${verify_args[@]}" "$SRC/" "$DEST/" >"$verify_out" || true
+    # The path is logged on a clean pass too: the next run writes its own
+    # file, and a list that has to be read later needs to be findable now.
+    log "checksum differences, if any, are listed in ${verify_out}"
     if [ -s "$verify_out" ]; then
-      fail_verdict "checksum pass found differences (first 20 lines of ${verify_out}):"
+      fail_verdict "checksum pass found differences (first 20 lines below, all of them in ${verify_out}):"
       head -20 "$verify_out"
     else
       log "✓ checksum pass: every file identical on both sides"

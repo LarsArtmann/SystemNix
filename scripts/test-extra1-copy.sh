@@ -1,0 +1,420 @@
+#!/usr/bin/env bash
+# Selftest of scripts/extra1-apfs-copy.sh, the tool that copies a FileVault'd
+# APFS volume to the HDD pool and then proves what landed.
+#
+# The verdicts ARE the product. A copy that skips a file, turns a sparse image
+# into a dense one, drops the children of an excluded directory back into the
+# comparison, or calls a tampered file "identical" looks exactly like a clean
+# run. So every leg asserts what the script DID (the destination tree, the
+# exit code) and what it WROTE (its log), and the mutation legs at the end
+# remove one guard each and prove that the case built for it then fails.
+#
+# Run: bash scripts/test-extra1-copy.sh [case ...]
+#   no root, no pool and no APFS disk: the legs run the script in its fixture
+#   mode (EXTRA1_FIXTURE=1); the refusal leg runs the production preflight
+#   against a directory that is not a mountpoint.
+set -uo pipefail
+
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# EXTRA1_COPY_SCRIPT and the case arguments let the mutation legs run ONE case
+# against a mutated copy of the script.
+COPY_SCRIPT="${EXTRA1_COPY_SCRIPT:-$REPO_ROOT/scripts/extra1-apfs-copy.sh}"
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/extra1-copy-selftest.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+
+MiB=$((1024 * 1024))
+PROBE_BYTES=$((64 * MiB))
+SPARSE_BYTES=$((256 * MiB))
+MACOS_DIRS=(.Spotlight-V100 .fseventsd .Trashes .TemporaryItems .DocumentRevisions-V100)
+
+TEST_FAILURES=0
+
+fail() {
+  echo "  FAIL $*"
+  TEST_FAILURES=$((TEST_FAILURES + 1))
+}
+
+expect_eq() {
+  local got="$1" want="$2" desc="$3"
+  if [ "$got" = "$want" ]; then
+    echo "  ok   $desc"
+  else
+    fail "$desc"
+    echo "       want: [$want]"
+    echo "       got:  [$got]"
+  fi
+}
+
+# Glob match: `want` is an unquoted shell glob.
+expect_match() {
+  local got="$1" want="$2" desc="$3"
+  # shellcheck disable=SC2254
+  case "$got" in
+  $want) echo "  ok   $desc" ;;
+  *)
+    fail "$desc"
+    echo "       want: [$want]"
+    echo "       got:  [$got]"
+    ;;
+  esac
+}
+
+# A symlink counts as present whether its target exists or not.
+expect_file() {
+  if [ -e "$1" ] || [ -L "$1" ]; then echo "  ok   $2"; else fail "$2 (missing: $1)"; fi
+}
+
+expect_no_file() {
+  if [ -e "$1" ] || [ -L "$1" ]; then fail "$2 (present: $1)"; else echo "  ok   $2"; fi
+}
+
+# A fixed string inside the log of the last run. These read a file, never a
+# pipe, so `grep -q` cannot lose a match to SIGPIPE under pipefail.
+log_has() {
+  if grep -qF -- "$1" "$CASE_LOG" 2>/dev/null; then
+    echo "  ok   $2"
+  else
+    fail "$2 (the run log does not contain: $1)"
+  fi
+}
+
+log_lacks() {
+  if grep -qF -- "$1" "$CASE_LOG" 2>/dev/null; then fail "$2 (the run log contains: $1)"; else echo "  ok   $2"; fi
+}
+
+allocated_kib() {
+  echo $(( $(stat -c %b -- "$1") * 512 / 1024 ))
+}
+
+CASE_DIR="" CASE_SRC="" CASE_DEST="" CASE_LOG="" CASE_RC=0
+
+new_case() {
+  CASE_DIR="$WORK/$1"
+  CASE_SRC="$CASE_DIR/src"
+  CASE_DEST="$CASE_DIR/dest"
+  CASE_LOG="$CASE_DIR/run.log"
+  CASE_RC=0
+  mkdir -p "$CASE_SRC" "$CASE_DEST"
+}
+
+# One run over the fixture tree. The arguments are VAR=value assignments and
+# come last, so a case can override anything set here.
+run_copy() {
+  CASE_RC=0
+  env EXTRA1_SRC="$CASE_SRC" EXTRA1_DEST="$CASE_DEST" EXTRA1_LOG="$CASE_LOG" EXTRA1_FIXTURE=1 "$@" \
+    bash "$COPY_SCRIPT" >"$CASE_DIR/stdout" 2>&1 || CASE_RC=$?
+}
+
+# One run the way a real run starts: no fixture flag, so the preflight is the
+# production one.
+run_unmounted() {
+  CASE_RC=0
+  env EXTRA1_SRC="$1" EXTRA1_DEST="$CASE_DEST" EXTRA1_LOG="$CASE_LOG" \
+    bash "$COPY_SCRIPT" >"$CASE_DIR/stdout" 2>&1 || CASE_RC=$?
+}
+
+# The base tree: the awkward names of a real disk (spaces, `+`, non-ASCII), a
+# symlink, a dangling one, an empty file, and a directory that macOS made
+# untraversable. Nine entries.
+make_base_tree() {
+  mkdir -p "$CASE_SRC/root/AI" "$CASE_SRC/private-dir"
+  printf 'model weights, not zeros\n' >"$CASE_SRC/root/AI/weights.bin"
+  printf 'plus and spaces\n' >"$CASE_SRC/root/a file with + plus.bin"
+  printf 'umlaut\n' >"$CASE_SRC/root/Grüße.txt"
+  : >"$CASE_SRC/root/empty file"
+  ln -s "a file with + plus.bin" "$CASE_SRC/root/link to plus"
+  ln -s "no such target" "$CASE_SRC/root/dangling link"
+  chmod 600 "$CASE_SRC/private-dir"
+}
+
+# One entry under every default exclude, plus two look-alikes whose names
+# must not match (the end anchor is what keeps them in the copy). Twenty-one
+# entries, fifteen of them excluded by the default set.
+make_exclude_tree() {
+  mkdir -p "$CASE_SRC/root/docker/nested" "$CASE_SRC/root/docker-extra" "$CASE_SRC/root/go-cache/a" \
+    "$CASE_SRC/root/go-cache-old"
+  truncate -s "$SPARSE_BYTES" "$CASE_SRC/root/docker/Docker.raw"
+  printf 'nested\n' >"$CASE_SRC/root/docker/nested/x.bin"
+  printf 'kept\n' >"$CASE_SRC/root/docker-extra/keep.txt"
+  printf 'cache\n' >"$CASE_SRC/root/go-cache/a/b"
+  printf 'kept\n' >"$CASE_SRC/root/go-cache-old/keep.txt"
+  for dir in "${MACOS_DIRS[@]}"; do
+    mkdir -p "$CASE_SRC/$dir"
+    printf 'bookkeeping\n' >"$CASE_SRC/$dir/entry"
+  done
+}
+
+case_names() {
+  echo "case: names, links and modes survive the copy"
+  new_case names
+  make_base_tree
+  run_copy
+  expect_eq "$CASE_RC" 0 "exit code 0 (every verdict clean)"
+  expect_file "$CASE_DEST/root/a file with + plus.bin" "a name with spaces and + is copied"
+  expect_file "$CASE_DEST/root/Grüße.txt" "a non-ASCII name is copied"
+  expect_file "$CASE_DEST/root/empty file" "an empty file is copied"
+  expect_eq "$(readlink "$CASE_DEST/root/link to plus")" "a file with + plus.bin" "a symlink stays a symlink to the same target"
+  expect_eq "$(readlink "$CASE_DEST/root/dangling link")" "no such target" "a dangling symlink is copied as the dangling link it is"
+  expect_eq "$(stat -c %a -- "$CASE_DEST/private-dir")" 755 "a directory macOS made untraversable is traversable on the pool"
+  expect_match "$(stat -c %A -- "$CASE_DEST/root/AI/weights.bin")" "?rw*" "a file is readable and writable for its owner"
+  expect_eq "$(cat "$CASE_DEST/root/AI/weights.bin")" 'model weights, not zeros' "the content is byte-identical"
+  log_has "✓ every source entry exists on the pool with the same size" "the entry-list verdict is clean"
+  log_has "entries: source 9 (excluded entries not counted), destination 9" "every entry of the tree is counted on both sides"
+  log_has "✓ no all-zero files" "the zero verdict is clean"
+  log_has "checksum pass skipped (EXTRA1_VERIFY=1 enables it)" "the checksum pass is off unless asked for"
+  log_has "script: $(readlink -f -- "$COPY_SCRIPT")" "the log names the script that ran"
+}
+
+case_zero_report() {
+  echo "case: an all-zero file is reported, and only an all-zero file"
+  new_case zeros
+  make_base_tree
+  head -c "$MiB" /dev/zero >"$CASE_SRC/root/zeros-1MiB.bin"
+  head -c 100 /dev/zero >"$CASE_SRC/root/zeros-100B.bin"
+  run_copy
+  expect_file "$CASE_DEST/root/zeros-1MiB.bin" "the copy completed before the verdict was read"
+  log_has "✓ every source entry exists on the pool with the same size" "a zero file has the right size, so the entry list is clean"
+  log_has "✗ 2 all-zero file(s)" "the zero verdict counts both files"
+  log_has "    $CASE_DEST/root/zeros-1MiB.bin" "the 1 MiB zero file is listed with its path on the pool"
+  log_has "    $CASE_DEST/root/zeros-100B.bin" "the 100-byte zero file is listed (the report is not only for big files)"
+  log_lacks "    $CASE_DEST/root/AI/weights.bin" "a file with content is not listed"
+  log_lacks "    $CASE_DEST/root/empty file" "an empty file is not a failed read"
+  expect_eq "$CASE_RC" 2 "exit code 2 (the copy is on the pool, a verdict needs a human)"
+}
+
+case_probe_window() {
+  echo "case: zeros up to the probe window do not make a file all-zero"
+  new_case probe-window
+  make_base_tree
+  {
+    head -c "$PROBE_BYTES" /dev/zero
+    printf 'x'
+  } >"$CASE_SRC/root/zeros-then-one-byte.bin"
+  {
+    head -c 4096 /dev/zero
+    printf 'y'
+    head -c 4096 /dev/zero
+  } >"$CASE_SRC/root/zero-padded.bin"
+  run_copy
+  log_has "✓ no all-zero files" "one non-zero byte after 64 MiB keeps a file out of the report"
+  log_lacks "zero-padded.bin" "a zero-padded file is not in the report either"
+  expect_eq "$CASE_RC" 0 "exit code 0"
+}
+
+case_sparse() {
+  echo "case: a sparse file stays sparse"
+  new_case sparse
+  make_base_tree
+  truncate -s "$SPARSE_BYTES" "$CASE_SRC/root/Docker.raw"
+  run_copy
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_eq "$(stat -c %s -- "$CASE_DEST/root/Docker.raw")" "$SPARSE_BYTES" "the logical size is the full file"
+  if [ "$SPARSE_TESTABLE" = 1 ]; then
+    expect_match "$(allocated_kib "$CASE_DEST/root/Docker.raw")" "[0-9]" "the pool holds a few KiB for it, not 256 MiB"
+  else
+    echo "  SKIP allocated size: this filesystem stores a dense run of zeros as nothing, so the check cannot tell"
+  fi
+  log_has "✓ every source entry exists on the pool with the same size" "the entry-list verdict is clean"
+}
+
+case_default_excludes() {
+  echo "case: the default excludes stay out, and only they"
+  new_case default-excludes
+  make_base_tree
+  make_exclude_tree
+  run_copy
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_no_file "$CASE_DEST/root/docker" "the Docker image directory is not copied"
+  expect_no_file "$CASE_DEST/root/go-cache" "the Go cache is not copied"
+  for dir in "${MACOS_DIRS[@]}"; do
+    expect_no_file "$CASE_DEST/$dir" "$dir is not copied"
+  done
+  expect_file "$CASE_DEST/root/docker-extra/keep.txt" "a directory whose name only STARTS with an excluded one is copied"
+  expect_file "$CASE_DEST/root/go-cache-old/keep.txt" "and so is the Go cache's look-alike"
+  log_has "excludes (7): /root/docker /root/go-cache .Spotlight-V100 .fseventsd .Trashes .TemporaryItems .DocumentRevisions-V100" "the excluded set is logged"
+  log_has "entries: source 15 (excluded entries not counted), destination 15" "the children of an excluded directory are not counted on the source side"
+  log_has "✓ every source entry exists on the pool with the same size" "the entry list agrees with the excludes"
+}
+
+case_empty_excludes() {
+  echo "case: an empty EXTRA1_EXCLUDES copies everything"
+  new_case empty-excludes
+  make_base_tree
+  make_exclude_tree
+  run_copy EXTRA1_EXCLUDES=
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  log_has "excludes: none (every file is copied)" "the log says that nothing was excluded"
+  expect_file "$CASE_DEST/root/docker/Docker.raw" "the Docker image is copied"
+  expect_file "$CASE_DEST/root/docker/nested/x.bin" "with its neighbour"
+  expect_file "$CASE_DEST/root/go-cache/a/b" "the Go cache is copied"
+  expect_file "$CASE_DEST/.DocumentRevisions-V100/entry" "and so is a macOS bookkeeping directory"
+  expect_eq "$(stat -c %s -- "$CASE_DEST/root/docker/Docker.raw")" "$SPARSE_BYTES" "the logical size of the image is kept"
+  log_has "entries: source 30 (excluded entries not counted), destination 30" "every entry is counted on both sides"
+  log_has "✓ every source entry exists on the pool with the same size" "the entry-list verdict is clean"
+}
+
+case_custom_excludes() {
+  echo "case: EXTRA1_EXCLUDES replaces the default set instead of adding to it"
+  new_case custom-excludes
+  make_base_tree
+  make_exclude_tree
+  run_copy EXTRA1_EXCLUDES="root/docker private-dir"
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_no_file "$CASE_DEST/root/docker" "the named directory is not copied"
+  expect_no_file "$CASE_DEST/private-dir" "the second named one is not copied"
+  expect_file "$CASE_DEST/root/go-cache/a/b" "the default set no longer applies"
+  expect_file "$CASE_DEST/root/docker-extra/keep.txt" "the look-alike is still copied"
+  log_has "excludes (2): root/docker private-dir" "the replacement set is logged"
+  log_has "✓ every source entry exists on the pool with the same size" "the entry list is compared against the replacement set"
+}
+
+case_refuses() {
+  echo "case: without the fixture flag the production preflight refuses what is not the apfs-fuse mount"
+  new_case refuses
+  make_base_tree
+  run_unmounted "$CASE_SRC"
+  expect_eq "$CASE_RC" 1 "exit code 1 (stopped before the copy)"
+  log_has "is not a mountpoint (mount the volume first)" "a plain directory is refused as the source"
+  expect_no_file "$CASE_DEST/root" "nothing was copied"
+  run_unmounted /proc
+  expect_eq "$CASE_RC" 1 "exit code 1"
+  log_has "is a proc mount, not the apfs-fuse one; refusing" "a mounted filesystem that is not FUSE is refused as well"
+}
+
+case_checksum() {
+  echo "case: the checksum pass is the only step that sees a change without a size change"
+  new_case checksum
+  make_base_tree
+  run_copy EXTRA1_VERIFY=1
+  expect_eq "$CASE_RC" 0 "a clean copy with the checksum pass exits 0"
+  log_has "✓ checksum pass: every file identical on both sides" "the checksum verdict is clean"
+  verify_file="$(sed -n 's/^.*are listed in //p' "$CASE_LOG" | tail -n 1)"
+  expect_eq "$(wc -c <"$verify_file" 2>/dev/null)" 0 "its difference list is empty"
+  # The tamper keeps the size: one byte, written in place.
+  printf 'X' | dd of="$CASE_DEST/root/AI/weights.bin" bs=1 seek=0 conv=notrunc status=none
+  run_copy EXTRA1_VERIFY_ONLY=1 EXTRA1_VERIFY=1
+  log_has "no copy (EXTRA1_VERIFY_ONLY=1)" "a verify-only run does not copy"
+  log_has "✓ every source entry exists on the pool with the same size" "the entry list cannot see the change"
+  expect_eq "$(head -c 1 -- "$CASE_DEST/root/AI/weights.bin")" X "the pool was left exactly as it was"
+  log_has "✗ checksum pass found differences" "the checksum pass can"
+  tampered_file="$(sed -n 's/^.*are listed in //p' "$CASE_LOG" | tail -n 1)"
+  if grep -qF "weights.bin" "$tampered_file" 2>/dev/null; then
+    echo "  ok   the difference list names the file"
+  else
+    fail "the difference list names the file (list: $tampered_file)"
+  fi
+  expect_eq "$CASE_RC" 2 "exit code 2"
+}
+
+case_lists() {
+  echo "case: a missing, a truncated and a stale entry each fail the entry list"
+  new_case lists
+  make_base_tree
+  run_copy
+  expect_eq "$CASE_RC" 0 "the first copy is clean"
+  rm "$CASE_DEST/root/empty file"
+  : >"$CASE_DEST/root/Grüße.txt"
+  printf 'stale\n' >"$CASE_DEST/stale-leftover.txt"
+  run_copy EXTRA1_VERIFY_ONLY=1
+  log_has "✗ file lists differ; first 20 differences:" "the entry-list verdict fails"
+  log_has "< root/empty file" "the missing file is named"
+  log_has "< root/Grüße.txt" "the truncated file is named on the source side"
+  log_has "> root/Grüße.txt" "and on the destination side, with its new size"
+  log_has "> root/stale-leftover.txt" "the stale file is named"
+  expect_eq "$CASE_RC" 2 "exit code 2"
+  # A real rerun repairs what is missing or truncated, and never deletes.
+  run_copy
+  expect_file "$CASE_DEST/root/empty file" "the rerun brought the missing file back"
+  expect_eq "$(cat "$CASE_DEST/root/Grüße.txt")" umlaut "the rerun repaired the truncated file"
+  expect_file "$CASE_DEST/stale-leftover.txt" "the rerun did not delete the stale file"
+  log_lacks "< root/empty file" "the missing file is no longer a difference"
+  log_lacks "root/Grüße.txt" "the truncated file is no longer a difference"
+  log_has "> root/stale-leftover.txt" "the stale file still is"
+  expect_eq "$CASE_RC" 2 "so the run still asks for a human"
+  rm "$CASE_DEST/stale-leftover.txt"
+  run_copy EXTRA1_VERIFY_ONLY=1
+  expect_eq "$CASE_RC" 0 "with the stale file gone by hand the archive verifies clean"
+}
+
+ALL_CASES=(
+  names
+  zero-report
+  probe-window
+  sparse
+  default-excludes
+  empty-excludes
+  custom-excludes
+  refuses
+  checksum
+  lists
+)
+
+# Does this filesystem make a dense run of zeros cheap (tmpfs, compressed
+# btrfs)? Then "allocated little" says nothing about sparseness, and the leg
+# built on it cannot tell a sparse copy from a dense one.
+SPARSE_TESTABLE=1
+printf 'probe\n' >"$WORK/probe-allocation"
+head -c "$MiB" /dev/zero >"$WORK/probe-allocation/zeros.bin"
+if [ "$(allocated_kib "$WORK/probe-allocation/zeros.bin")" -le 64 ]; then
+  SPARSE_TESTABLE=0
+  echo "note: the scratch filesystem stores zeros without allocating space; the sparse legs are skipped"
+fi
+
+# Removes one guard from a copy of the script and runs the case built for it
+# through this file in single-case mode. `sed` expression, case, guard.
+mutate() {
+  local expr="$1" case_name="$2" guard="$3" mutant="$WORK/mutant-$2.sh" rc=0
+  sed "$expr" "$COPY_SCRIPT" >"$mutant"
+  if cmp -s "$COPY_SCRIPT" "$mutant"; then
+    fail "the mutation for '$guard' changed nothing (its sed expression no longer matches the script)"
+    return
+  fi
+  EXTRA1_COPY_SCRIPT="$mutant" bash "$0" "$case_name" >"$WORK/mutant-$case_name.out" 2>&1 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "  ok   without $guard the '$case_name' case fails, as it must"
+  else
+    fail "without $guard the '$case_name' case still PASSES"
+    sed 's/^/       /' "$WORK/mutant-$case_name.out"
+  fi
+}
+
+if [ "$#" -gt 0 ]; then
+  for name in "$@"; do
+    # shellcheck disable=SC2086 # the case name is a function name by design
+    "case_$name"
+  done
+else
+  for name in "${ALL_CASES[@]}"; do
+    "case_$name"
+  done
+  echo "mutations: each removes one guard from a copy of the script"
+  mutate 's|-a --sparse |-a |' sparse "--sparse (a sparse file copied dense)"
+  if [ "$SPARSE_TESTABLE" = 1 ]; then
+    :
+  else
+    echo "  SKIP the --sparse mutation: sparseness cannot be measured on this filesystem"
+  fi
+  mutate 's|--no-group --checksum --dry-run|--no-group --dry-run|' checksum "--checksum in the verify pass (a tampered file called identical)"
+  mutate 's#(/|[[:space:]]|$)#(/|$)#' default-excludes "the end anchor of an exclude (an excluded directory leaks into the list)"
+  mutate 's#\[ "$whole" -eq 0 \]#[ 0 -eq 0 ]#' probe-window "the whole-file read behind the zero probe"
+  mutate 's#exit "\$((verdict_failed \* 2))"#exit 0#' zero-report "the exit code of a failed verdict"
+  # Control: a change that is only a comment must leave the suite green.
+  control="$WORK/control.sh"
+  sed 's|^# Why each step exists:|# Why each step exists (control):|' "$COPY_SCRIPT" >"$control"
+  control_rc=0
+  EXTRA1_COPY_SCRIPT="$control" bash "$0" names >"$WORK/control.out" 2>&1 || control_rc=$?
+  if [ "$control_rc" -eq 0 ] && ! cmp -s "$COPY_SCRIPT" "$control"; then
+    echo "  ok   a comment-only change leaves the suite green (control)"
+  else
+    fail "the comment-only control did not pass cleanly"
+    sed 's/^/       /' "$WORK/control.out"
+  fi
+fi
+
+if [ "$TEST_FAILURES" -eq 0 ]; then
+  echo "extra1-copy selftest OK"
+  exit 0
+fi
+echo "extra1-copy selftest FAILED: $TEST_FAILURES assertion(s)"
+exit 1
