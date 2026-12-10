@@ -371,13 +371,19 @@ _: {
             enable = config.services.immich.enable;
             subdomain = "immich";
             port = config.services.immich.port;
-            vHost.layer = "protected";
+            # Layer 1: the app signs users in itself (Pocket ID OIDC below,
+            # password login disabled), so no oauth2-proxy in front of it.
+            # `protected` until 2026-12-10 (owner ruling since): two auth
+            # layers on one subdomain, and a client that cannot carry the
+            # forward-auth cookie (the mobile app off the LAN) never reached
+            # the server. The registry asserts the pair apart.
+            vHost.layer = "plain";
             # Caught by the tile-coverage assertion 2026-10-25: web-facing
             # since the registry entry exists but never carried a tile.
             homepage = {
               name = "Immich";
               group = "Media";
-              description = "Photo & Video Library (SSO via vHost)";
+              description = "Photo & Video Library (Pocket ID sign-in)";
               icon = "immich.png";
             };
             backup = {

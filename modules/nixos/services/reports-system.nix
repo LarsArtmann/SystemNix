@@ -19,18 +19,17 @@
 #   - integration-registry entry (vHost, Gatus checks, tile, backup
 #     freshness, system-health metrics)
 #
-# - Binds 127.0.0.1:${ports.reports-system}. The registry vHost stays Layer 2
-#   protected (oauth2-proxy for external clients, LAN bypass). The layer was
-#   kept because registration was open (anyone who reached the app could
-#   claim the bootstrap administrator); that account exists since 2026-12-06
-#   (first Pocket ID login, registration closed), so the reason has lapsed
-#   and the flip to vHost.layer = "plain" is an open owner decision until it
-#   is taken (docs/todo/services.md). The app ALSO speaks native OIDC: Pocket
-#   ID is a sign-in button on its login page, wired below as a public PKCE
-#   client. External clients therefore authenticate twice (gateway, then
-#   Pocket ID or the app's own passkey); that is twice, not a loop. The
-#   passkey form has no upstream off switch (WebAuthn is the app's mandatory
-#   primary method).
+# - Binds 127.0.0.1:${ports.reports-system}. The registry vHost is Layer 1
+#   plain: the app speaks native OIDC (Pocket ID is a sign-in button on its
+#   login page, wired below as a public PKCE client), so the app is the only
+#   gate. It sat behind the Layer 2 gateway (oauth2-proxy for external
+#   clients, LAN bypass) while registration was open — anyone who reached
+#   the app could have claimed the bootstrap administrator — and until
+#   2026-12-10 after that account existed (first Pocket ID login 2026-12-06,
+#   registration closed; owner ruling since): external clients then
+#   authenticated twice, gateway then Pocket ID or the app's own passkey
+#   (twice, not a loop). The passkey form has no upstream off switch
+#   (WebAuthn is the app's mandatory primary method).
 #   (Supersedes "has its own login and no OIDC": OIDC sign-in buttons
 #   arrived with the cqrs-htmx identity migration, deployed 2026-11-29.)
 # - publicOrigin MUST be the real origin: it is the WebAuthn rpid and the
@@ -304,14 +303,14 @@
         };
 
         # Service-integration registry entry: fans out to the Caddy vHost
-        # (protected), the Gatus checks, the dashboard tile, backup
+        # (plain), the Gatus checks, the dashboard tile, backup
         # freshness, system-health metrics, and the Pocket ID client.
         services.integration = lib.optionalAttrs (options ? services.integration) {
           reports-system = {
             enable = true;
             inherit (cfg) port;
             subdomain = "reports";
-            vHost.layer = "protected";
+            vHost.layer = "plain";
             # The public PKCE client the app's own login page uses. Pocket ID
             # only provisions it when its own module is enabled; the provider
             # YAML above is what gates the button, so a host without an IdP
