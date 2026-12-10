@@ -262,8 +262,6 @@ _: {
           # (run ceiling is 5min). Root has CAP_FOWNER; harmless as user.
           ${pkgs.findutils}/bin/find "${textfileDir}" -maxdepth 1 -type f -name 'system_health.prom.??????' -mmin +120 -delete 2>/dev/null || true
           ${pkgs.findutils}/bin/find "${textfileDir}" -maxdepth 1 -type f -name '.system_health_*_state.??????' -mmin +120 -delete 2>/dev/null || true
-          # oomd cursor seed tmps (oomd_walk) share the same SIGKILL-corpse class.
-          ${pkgs.findutils}/bin/find "${textfileDir}" -maxdepth 1 -type f -name '.system_health_oomd_cursor.??????' -mmin +120 -delete 2>/dev/null || true
           # Census-ring tmp corpses share the SIGKILL class above; never
           # scraped (not *.prom).
           ${pkgs.findutils}/bin/find "${textfileDir}" -maxdepth 1 -type f -name 'census-memory-ring.log.??????' -mmin +120 -delete 2>/dev/null || true
@@ -423,7 +421,7 @@ _: {
             # the metric only needs "a 24h count, fresh to half an hour",
             # but the walk is a full 24h journal scan of a BUSY unit
             # (pma, forgejo, pocket-id log enough that a cold scan reads
-            # hundreds of MiB) re-run every 2 minutes — the timer fleet's
+            # hundreds of MiB) re-run every 2 minutes: the timer fleet's
             # single largest read class. The count is now computed at
             # most every 1800s (the TTL literal below) and replayed from
             # a state file in between; the -1h/-30min/raw walks and every
@@ -434,14 +432,14 @@ _: {
             # mktemp+atomic-mv per the sticky-dir doctrine above (the
             # -mmin +120 reaper pattern covers the .?????? corpses).
             # Fail-open-to-recompute: a missing, corrupt, stale or FAILED
-            # (>=2) line is never trusted — only successful (exit <=1)
+            # (>=2) line is never trusted; only successful (exit <=1)
             # counts are cached, so scrape_errors semantics are unchanged.
             local outfile="$1" key="$2" unit="$3" since="$4" pattern="$5" budget="$6"
             local cache="${textfileDir}/.system_health_walk_''${key}_state"
             local c_status=2 c_count="" c_epoch=""
             local cache_line=""
             if [ -f "$cache" ]; then
-              cache_line=$(cat "$cache" 2>/dev/null) || cache_line=""
+              cache_line=$(head -c 64 "$cache" 2>/dev/null) || cache_line=""
             fi
             if printf '%s\n' "$cache_line" | grep -qE '^[0-9]+ [0-9]+ [0-9]+$'; then
               read -r c_status c_count c_epoch <<< "''${cache_line}" || true
@@ -460,72 +458,6 @@ _: {
               printf '%s %s %s\n' "$status" "''${count:-0}" "$NOW_EPOCH" > "$tmp"
               mv "$tmp" "$cache" 2>/dev/null || rm -f "$tmp"
             fi
-          }
-
-          oomd_walk() {
-            # Cursor counting for the oomd kill total (io-perf plan A04,
-            # decision D4): kills are RARE and every one must alert within
-            # a single 2-min run, so the trailing-24h window re-count
-            # becomes a monotonic counter over only the entries AFTER a
-            # persisted journalctl cursor — near-zero bytes on a quiet
-            # box, exact deltas, no cache TTL on the alert path.
-            # journalctl owns the cursor file (it advances the file to the
-            # newest entry READ even when a grep would have filtered
-            # everything — probed on systemd 262; and --cursor-file is
-            # mutually EXCLUSIVE with --since, so the seed run is two
-            # calls). Probed behaviors relied on here: a killed run does
-            # NOT write the cursor (journalctl saves it after the output
-            # loop), so a timeout re-reads the same span next run — no
-            # loss, no reset; a garbage/unfindable cursor exits rc<=1
-            # with "Failed to seek to cursor" and leaves the file
-            # UNTOUCHED, which would read as a valid quiet run forever —
-            # so the file is shape-validated up front and the seek error
-            # is detected on stderr, then self-healed by deleting the
-            # cursor (next run re-seeds from the window).
-            local outfile="$1"
-            local cursor="${textfileDir}/.system_health_oomd_cursor"
-            local err="$WALK_DIR/oomd.err"
-            local cursor_re='^s=[0-9a-f]+;i=[0-9a-f]+;b=[0-9a-f]+;m=[0-9a-f]+;t=[0-9a-f]+(;x=[0-9a-f]+)?[[:space:]]*$'
-            if [ -s "$cursor" ] && grep -qE "$cursor_re" "$cursor" 2>/dev/null; then
-              local out="" status=0
-              out=$(timeout 60 journalctl -u systemd-oomd --cursor-file "$cursor" --output cat --no-pager 2>"$err") || status=$?
-              if [ "$status" -le 1 ] && ! grep -q "Failed to seek" "$err" 2>/dev/null; then
-                local newkills=0
-                newkills=$(printf '%s\n' "$out" | grep -c "Marked.*for killing" 2>/dev/null) || newkills=0
-                printf '%s %s %s\n' "$status" "''${newkills:-0}" "incr" > "$outfile"
-                return 0
-              fi
-              if [ "$status" -eq 124 ]; then
-                printf '%s %s %s\n' "$status" "0" "incr" > "$outfile"
-                return 0
-              fi
-              # rc>=2 or seek failure: cursor unusable — self-heal and
-              # fail this run visible (totals held at last-known).
-              rm -f "$cursor"
-              printf '%s %s %s\n' "2" "0" "incr" > "$outfile"
-              return 0
-            fi
-            # Seed run (no valid cursor): establish the cursor at the
-            # NEWEST systemd-oomd entry (cheap tail seek), THEN count the
-            # trailing 24h the old way as the starting total. Cursor
-            # first: a kill arriving between the two calls can be counted
-            # twice (once by the window, once by the next increment) but
-            # never missed — the alert is the point, the total is
-            # synthetic. No cursor written (silent unit) → every run
-            # re-seeds; for systemd-oomd the -24h window of a quiet unit
-            # is an index seek, not a scan.
-            local seed_tmp=""
-            seed_tmp=$(mktemp "''${cursor}.XXXXXX") || seed_tmp=""
-            if [ -n "$seed_tmp" ]; then
-              if timeout 15 journalctl -u systemd-oomd -n 1 -o export --no-pager 2>/dev/null | sed -n 's/^__CURSOR=//p' > "$seed_tmp" && [ -s "$seed_tmp" ]; then
-                mv "$seed_tmp" "$cursor" 2>/dev/null || rm -f "$seed_tmp"
-              else
-                rm -f "$seed_tmp"
-              fi
-            fi
-            local count="" status=0
-            count=$(timeout 60 journalctl -u systemd-oomd --since "-24h" --grep "Marked.*for killing" --output cat --no-pager 2>/dev/null | wc -l) || status=$?
-            printf '%s %s %s\n' "$status" "''${count:-0}" "seed" > "$outfile"
           }
 
           emit_service() {
@@ -1493,17 +1425,6 @@ _: {
           # system_oomd_kills_scrape_errors=1 (Gatus asserts it 0) while
           # totals are held at last-known: no phantom delta, no phantom
           # reset.
-          #
-          # 2026-12-10 (io-perf plan A04, decision D4): the re-counted
-          # window is gone. Kills are RARE, so the total is now a
-          # cursor-based monotonic counter (oomd_walk): each run consumes
-          # only the journal entries AFTER a persisted journalctl cursor
-          # — near-zero read cost, and a new kill still alerts within one
-          # 2-min run instead of waiting for any cache TTL. The seed run
-          # (no valid cursor — fresh install, self-heal) falls back to
-          # the old -24h window count. Semantics change: _total counts
-          # since the last seed, not a trailing 24h; _recent and _alert
-          # (delta since last collection) are unchanged.
           collect_oomd=${lib.boolToString cfg.collectOomdKills}
           OOMD_KILLS_TOTAL=0
           OOMD_KILLS_RECENT=0
@@ -1516,12 +1437,12 @@ _: {
             fi
             prev_oomd="''${prev_oomd:-0}"
             # numeric guard (2026-12-10): a corrupt state line must not
-            # break the cursor-increment arithmetic below nor silently
-            # suppress the alert — it reads as 0.
+            # break the alert comparison below nor silently suppress the
+            # alert; a non-numeric value reads as 0.
             echo "$prev_oomd" | grep -qE '^[0-9]+$' || prev_oomd=0
             OOMD_KILLS_TOTAL=$prev_oomd
             OOMD_WALK_LAUNCHED=1
-            oomd_walk "$WALK_DIR/oomd" &
+            walk_journal "$WALK_DIR/oomd" systemd-oomd "-24h" "Marked.*for killing" 60 &
             # The LAST launcher: wait for ALL parallel walks here (forgejo,
             # pma ×2, pocket-id, oomd) — they ran concurrently with the
             # sections in between, so the wall-clock cost is the longest
@@ -1534,24 +1455,11 @@ _: {
             # matches = VALID empty count; >=2 / 124 fails VISIBLE via
             # scrape_errors.
             if [ "''${OOMD_WALK_LAUNCHED:-0}" = 1 ]; then
-              # "<status> <count> <mode>" (oomd_walk): mode=seed → the
-              # count IS the total (window fallback on a fresh or
-              # self-healed cursor); mode=incr → count = kills after the
-              # cursor, added to the persisted total. Non-numeric or
-              # malformed payloads fail VISIBLE (status 2), never a
-              # phantom 0.
-              oomd_status=2
-              oomd_new=0
-              oomd_mode="seed"
-              read -r oomd_status oomd_new oomd_mode < "$WALK_DIR/oomd" 2>/dev/null || { oomd_status=2; oomd_new=0; oomd_mode="seed"; }
-              echo "$oomd_new" | grep -qE '^[0-9]+$' || { oomd_new=0; oomd_status=2; }
-              case "$oomd_mode" in incr|seed) ;; *) oomd_status=2 ;; esac
+              oomd_status=0
+              oomd_out=0
+              read -r oomd_status oomd_out < "$WALK_DIR/oomd" 2>/dev/null || { oomd_status=2; oomd_out=0; }
               if [ "''${oomd_status:-2}" -le 1 ]; then
-                if [ "$oomd_mode" = "incr" ]; then
-                  OOMD_KILLS_TOTAL=$((prev_oomd + oomd_new))
-                else
-                  OOMD_KILLS_TOTAL=$oomd_new
-                fi
+                OOMD_KILLS_TOTAL="''${oomd_out:-0}"
                 OOMD_STATE_TMP="$(mktemp "''${OOMD_STATE}.XXXXXX")"
                 echo "$OOMD_KILLS_TOTAL" > "$OOMD_STATE_TMP"
                 mv "$OOMD_STATE_TMP" "$OOMD_STATE"
@@ -2364,7 +2272,7 @@ _: {
             echo "# TYPE system_any_service_restart_churn gauge"
             echo "system_any_service_restart_churn ''${ANY_CHURN}"
 
-            echo "# HELP system_oomd_kills_total systemd-oomd kill events counted since the last cursor seed (monotonic; a fresh or self-healed cursor re-seeds from the trailing 24h window — see collector)"
+            echo "# HELP system_oomd_kills_total systemd-oomd kill events in the trailing 24h (bounded scan, see collector)"
             echo "# TYPE system_oomd_kills_total gauge"
             echo "system_oomd_kills_total ''${OOMD_KILLS_TOTAL}"
 
@@ -2376,7 +2284,7 @@ _: {
             echo "# TYPE system_oomd_kills_alert gauge"
             echo "system_oomd_kills_alert ''${OOMD_ALERT}"
 
-            echo "# HELP system_oomd_kills_scrape_errors 1 if the bounded oomd journal scan failed or timed out (totals held at last-known values; an unusable cursor self-heals by re-seeding), 0 otherwise"
+            echo "# HELP system_oomd_kills_scrape_errors 1 if the bounded oomd journal scan failed or timed out (totals held at last-known values), 0 otherwise"
             echo "# TYPE system_oomd_kills_scrape_errors gauge"
             echo "system_oomd_kills_scrape_errors ''${OOMD_SCRAPE_ERRORS}"
 
