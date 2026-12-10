@@ -317,7 +317,11 @@
             after = [ "clickhouse.service" ];
             serviceConfig = lib.mkMerge [
               (harden {
-                MemoryMax = "256M";
+                # 2G (2026-12-10, was 256M): 7 clickhouse-client calls per
+                # run (a 738 MiB binary) charge page cache to the cgroup; a
+                # small budget forced cold re-reads per run (unit-budget
+                # thrash, stability.md). Heap peak stays small.
+                MemoryMax = "2G";
                 # Sticky-dir rename over a foreign-owned prom (mail-relay class).
                 CapabilityBoundingSet = "CAP_FOWNER";
               })
