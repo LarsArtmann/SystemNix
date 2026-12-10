@@ -99,7 +99,10 @@ _: {
           inherit onFailure;
           after = [ "inboxclean-web.service" ];
           serviceConfig = lib.mkMerge [
-            (harden { MemoryMax = "64M"; })
+            # 512M (2026-12-10, was 64M): the 10-min journal window charges
+            # page cache to the cgroup; 64M forced a cold re-read per run
+            # (unit-budget thrash, stability.md).
+            (harden { MemoryMax = "512M"; })
             (serviceOneshotDefaults { })
             {
               Type = "oneshot";
