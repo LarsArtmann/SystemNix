@@ -128,6 +128,17 @@ in
         "/home/lars/go"
         "/home/lars/immich-temp"
         "/home/lars/.local/share/Trash"
+        # Mount points under the home path. Borg crosses filesystem
+        # boundaries inside a backed-up path, so a mount there joins the
+        # archive unless this list covers it (the mount audit below holds
+        # every declared mount to that). ~/tmp is agent scratch and the
+        # Go-cache redirect on the Samsung (610 G used on 2026-12-10); ~/mnt
+        # holds foreign disks mounted by hand, which no evaluation sees: the
+        # 2026-12-10 first seed read an 8 TiB sparse Docker image behind it
+        # and began uploading an APFS volume through apfs-fuse, whose failed
+        # reads return zeros.
+        "/home/lars/tmp"
+        "/home/lars/mnt"
         # Pool btrbk receive mirrors: full local copies of @ and /data
         # (local redundancy, not offsite content — and the /data leg is
         # EIO-corrupt, so reading it would fail the job outright).
@@ -173,6 +184,18 @@ in
         weekly = 4;
         monthly = 6;
       };
+    };
+
+    crossedMounts = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      description = ''
+        Mount points under `paths` whose data belongs in the archive. Borg
+        crosses filesystem boundaries, and the mount audit requires every
+        declared mount under a backed-up path to be either excluded or
+        listed here, so a new mount cannot join or leave the archive
+        without a decision in the tree.
+      '';
+      default = [ ];
     };
   };
 
@@ -241,6 +264,25 @@ in
             exit 1
           fi
         '';
+
+        # Borg crosses filesystem boundaries inside a backed-up path, so a
+        # mount point under one of `paths` joins the archive unless an
+        # exclude covers it. The 2026-12-10 first seed spent nine hours on
+        # an 8 TiB sparse image behind such a mount and then began
+        # uploading the disk it sat on. A declared mount is therefore
+        # excluded or listed in `crossedMounts`; a new one fails the
+        # evaluation until it is classified.
+        mountPoints = lib.attrNames config.fileSystems ++ map (mount: mount.where) config.systemd.mounts;
+        mountsUnderPaths = lib.concatMap (
+          path:
+          map (mount: { inherit path mount; }) (
+            lib.filter (mount: lib.hasPrefix (path + "/") mount) mountPoints
+          )
+        ) cfg.paths;
+        isExcluded = mount: lib.any (ex: mount == ex || lib.hasPrefix (ex + "/") mount) cfg.exclude;
+        unclassifiedMounts = lib.filter (
+          entry: !isExcluded entry.mount && !lib.elem entry.mount cfg.crossedMounts
+        ) mountsUnderPaths;
       in
       {
         # OpenSSH refuses a private key file whose last line is not
@@ -256,10 +298,23 @@ in
               && sshKeyPath == "/run/secrets/borg_ssh_key";
             message = "offsite-borg: the borg-ssh-key sops template must end its content with a newline and own /run/secrets/borg_ssh_key (OpenSSH 10.6 refuses a key file without a final newline)";
           }
+          {
+            assertion = builtins.elem "--make-parent-dirs" (
+              lib.splitString " " config.services.borgbackup.jobs.hetzner.extraInitArgs
+            );
+            message = "offsite-borg init-parent pin: the job's init must carry --make-parent-dirs (services.borgbackup.jobs.hetzner.extraInitArgs). The nixpkgs job script runs a plain borg init when the repository is missing, and borg creates the repository but never its parent directory: four fires from 2026-12-06 to 12-09 died on that while the StorageBox had no backups/ directory.";
+          }
+          {
+            assertion = unclassifiedMounts == [ ];
+            message = "offsite-borg mount audit: these mount points sit under a backed-up path and are neither excluded nor listed in services.offsite-borg.crossedMounts: ${
+              toString (map (entry: "${entry.mount} (under ${entry.path})") unclassifiedMounts)
+            }. Borg crosses filesystem boundaries, so each one silently joins the archive. Add it to `exclude` when it is rebuildable, or to `crossedMounts` when its data belongs in the archive.";
+          }
         ];
 
-        # nixpkgs borgbackup module owns the job unit + timer (init-on-first-run,
-        # create + prune + compact, idle IO/CPU scheduling, ssh in unit PATH).
+        # nixpkgs borgbackup module owns the job unit + timer: its script
+        # runs `borg init` when `borg list` fails, then create, rename,
+        # prune and compact. Its idle IO class is overridden below.
         services.borgbackup.jobs.hetzner = {
           inherit (cfg) paths exclude startAt;
           # Remote-shaped placeholder so the unit gets remote handling (no
@@ -285,6 +340,7 @@ in
           };
           encryption.mode = "repokey-blake2";
           encryption.passCommand = "cat /run/secrets/borg_password";
+          extraInitArgs = [ "--make-parent-dirs" ];
           # auto: skip incompressible chunks — the sources are already
           # zstd-compressed btrfs data (blueprint's zstd,9, with auto in front).
           compression = "auto,zstd,9";
