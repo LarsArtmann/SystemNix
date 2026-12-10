@@ -27,6 +27,7 @@
 #   nonbmp-<run>.txt           names with a character outside the BMP
 #   list-diff-<run>.txt        the complete comparison of the entry lists
 #   zero-<run>.txt             the all-zero files
+#   walk-errors-<run>.txt      what the directory walks could not read
 #   verify-<run>.txt           checksum differences (EXTRA1_VERIFY=1)
 #
 # Env overrides: EXTRA1_SRC, EXTRA1_DEST, EXTRA1_LOG, EXTRA1_VERIFY=1 (full
@@ -52,7 +53,9 @@
 #           source) after a copy that is otherwise complete, so those two end
 #           as a failed verdict and the run goes on to its checks; every other
 #           exit code means it broke off, and the run stops there.
-#   compare counts + sizes catch a silently skipped or truncated file.
+#   compare counts + sizes catch a silently skipped or truncated file. An
+#           entry a walk could not read is in neither list: it gets a
+#           verdict of its own, or the comparison would pass over it.
 #   zero    the reader (apfs-fuse) returns a zero-filled buffer when a read
 #           fails and reports no error (ApfsFuse.cpp:472-482 vs ReadFile
 #           returning false in ApfsDir.cpp:504,528). A file that is entirely
@@ -90,6 +93,7 @@ MESSAGE_FILE="${OUT_DIR}/rsync-messages-${RUN_ID}.txt"
 NONBMP_FILE="${OUT_DIR}/nonbmp-${RUN_ID}.txt"
 LIST_DIFF_FILE="${OUT_DIR}/list-diff-${RUN_ID}.txt"
 ZERO_FILE="${OUT_DIR}/zero-${RUN_ID}.txt"
+WALK_ERR_FILE="${OUT_DIR}/walk-errors-${RUN_ID}.txt"
 VERIFY_FILE="${OUT_DIR}/verify-${RUN_ID}.txt"
 FIXTURE="${EXTRA1_FIXTURE:-0}"
 VERIFY="${EXTRA1_VERIFY:-0}"
@@ -228,22 +232,34 @@ vanished_paths() {
 }
 
 main() {
-  # The device and its FUSE mount are root-only, so a run that starts without
-  # root elevates itself once (pre-reboot-check pattern: PATH is passed on,
-  # because sudo's secure_path would drop the tools an app wrapper declares).
-  # The EXTRA1_* settings travel as arguments: sudo strips the environment.
-  # A fixture run never elevates, it needs no privilege at all.
-  if [ "$FIXTURE" != "1" ] && [ "$(id -u)" -ne 0 ]; then
-    sudo_bin=/run/wrappers/bin/sudo
-    [ -x "$sudo_bin" ] || sudo_bin="$(command -v sudo || true)"
-    if [ -z "$sudo_bin" ]; then
-      log "✗ a copy needs root (the device and its FUSE mount are root-only) and no sudo was found; run: sudo bash $0"
-      exit 1
+  # --- preflight: the source checks that need no root ----------------------
+  # They come first: "this is not the mounted volume" is the more specific
+  # refusal, and it is the one that can be proven without root (the selftest
+  # does, in a sandbox that has no sudo at all).
+  if [ "$FIXTURE" != "1" ]; then
+    findmnt -n "$SRC" >/dev/null || die "${SRC} is not a mountpoint (mount the volume first)"
+    fstype="$(findmnt -n -o FSTYPE "$SRC")"
+    case "$fstype" in
+    fuse*) ;;
+    *) die "${SRC} is a ${fstype} mount, not the apfs-fuse one; refusing" ;;
+    esac
+    # The device and the mount are root-only, so a run that started without
+    # root elevates itself once (pre-reboot-check pattern: PATH is passed on,
+    # because sudo's secure_path would drop the tools an app wrapper
+    # declares). The EXTRA1_* settings travel as arguments: sudo strips the
+    # environment. A fixture run never gets here, it needs no privilege.
+    if [ "$(id -u)" -ne 0 ]; then
+      sudo_bin=/run/wrappers/bin/sudo
+      [ -x "$sudo_bin" ] || sudo_bin="$(command -v sudo || true)"
+      if [ -z "$sudo_bin" ]; then
+        die "a copy needs root (the device and its FUSE mount are root-only) and no sudo was found; run: sudo bash $0"
+      fi
+      settings=()
+      for name in "${!EXTRA1_@}"; do settings+=("${name}=${!name}"); done
+      exec "$sudo_bin" env PATH="$PATH" "${settings[@]}" bash "$0" "$@"
     fi
-    settings=()
-    for name in "${!EXTRA1_@}"; do settings+=("${name}=${!name}"); done
-    exec "$sudo_bin" env PATH="$PATH" "${settings[@]}" bash "$0" "$@"
   fi
+
   log "run ${RUN_ID}: ${SRC} -> ${DEST} (log ${LOG})"
   # Which file ran. The first copy of this tool lived in a cache directory
   # that was swept; a log that names its script stays explainable.
@@ -254,18 +270,8 @@ main() {
     log "excludes (${#EXCLUDES[@]}): ${EXCLUDES[*]}"
   fi
 
-  # --- preflight ------------------------------------------------------------
-  # The source checks come before the root check: "this is not the mounted
-  # volume" is the more specific refusal, and it is the one that can be proven
-  # without root (the selftest does).
+  # --- preflight: what needs root -------------------------------------------
   if [ "$FIXTURE" != "1" ]; then
-    findmnt -n "$SRC" >/dev/null || die "${SRC} is not a mountpoint (mount the volume first)"
-    fstype="$(findmnt -n -o FSTYPE "$SRC")"
-    case "$fstype" in
-    fuse*) ;;
-    *) die "${SRC} is a ${fstype} mount, not the apfs-fuse one; refusing" ;;
-    esac
-    [ "$(id -u)" -eq 0 ] || die "this run is not root (the elevation at the top of the script did not happen); run: sudo bash $0"
     mkdir -p "$DEST"
     # The pool directory exists on the root filesystem when the pool is not
     # mounted; a copy into that shadow directory fills the system disk.
@@ -278,10 +284,11 @@ main() {
   : >"$MESSAGE_FILE"
   : >"$LIST_DIFF_FILE"
   : >"$ZERO_FILE"
+  : >"$WALK_ERR_FILE"
 
   # --- names the reader may skip --------------------------------------------
   log "counting names with a character outside the Basic Multilingual Plane (one walk of the source) ..."
-  find "$SRC" -mindepth 1 -print0 | LC_ALL=C grep -z "$NONBMP_BYTES" >"$NONBMP_FILE" || true
+  find "$SRC" -mindepth 1 -print0 2>>"$WALK_ERR_FILE" | LC_ALL=C grep -z "$NONBMP_BYTES" >"$NONBMP_FILE" || true
   nonbmp_n="$(tr -cd '\0' <"$NONBMP_FILE" | wc -c)"
   if [ "$nonbmp_n" -eq 0 ]; then
     log "names with a character outside the Basic Multilingual Plane: none (listed in ${NONBMP_FILE})"
@@ -354,19 +361,24 @@ main() {
   dst_list="$(mktemp)"
   trap 'rm -f "$src_list" "$dst_list"' EXIT
 
-  log "comparing file lists (path + size), excludes applied to the source side ..."
-  # Directories are compared by PATH only: a directory's st_size is a property of
-  # the filesystem (APFS says 28 for a tree btrfs reports as 0), so comparing it
-  # would flag every directory on the box.
+  log "comparing file lists (path + size, a symlink by its target), excludes applied to the source side ..."
+  # Directories are compared by PATH only and symlinks by PATH and TARGET: a
+  # directory's st_size is a property of the filesystem (APFS says 28 for a
+  # tree btrfs reports as 0), and a symlink's is the target's length on Linux
+  # but 0 as apfs-fuse reports it -- 1081 false differences on 2026-12-10.
+  # Every walk's messages go to the walk-error file: an entry a walk could not
+  # read is in neither list (the verdict follows the zero scan).
   if [ "${#EXCLUDES[@]}" -eq 0 ]; then
     src_filter=(cat)
   else
     src_filter=(grep -zvE "$exclude_re")
   fi
-  find "$SRC" -mindepth 1 -type d -printf '%P\tD\0' | "${src_filter[@]}" >"$src_list" || true
-  find "$SRC" -mindepth 1 ! -type d -printf '%P\t%s\0' | "${src_filter[@]}" >>"$src_list" || true
-  find "$DEST" -mindepth 1 -type d -printf '%P\tD\0' >"$dst_list"
-  find "$DEST" -mindepth 1 ! -type d -printf '%P\t%s\0' >>"$dst_list"
+  find "$SRC" -mindepth 1 -type d -printf '%P\tD\0' 2>>"$WALK_ERR_FILE" | "${src_filter[@]}" >"$src_list" || true
+  find "$SRC" -mindepth 1 -type l -printf '%P\tL\t%l\0' 2>>"$WALK_ERR_FILE" | "${src_filter[@]}" >>"$src_list" || true
+  find "$SRC" -mindepth 1 ! -type d ! -type l -printf '%P\t%s\0' 2>>"$WALK_ERR_FILE" | "${src_filter[@]}" >>"$src_list" || true
+  find "$DEST" -mindepth 1 -type d -printf '%P\tD\0' 2>>"$WALK_ERR_FILE" >"$dst_list"
+  find "$DEST" -mindepth 1 -type l -printf '%P\tL\t%l\0' 2>>"$WALK_ERR_FILE" >>"$dst_list"
+  find "$DEST" -mindepth 1 ! -type d ! -type l -printf '%P\t%s\0' 2>>"$WALK_ERR_FILE" >>"$dst_list"
   LC_ALL=C sort -z -o "$src_list" "$src_list"
   LC_ALL=C sort -z -o "$dst_list" "$dst_list"
   src_n="$(tr -cd '\0' <"$src_list" | wc -c)"
@@ -396,12 +408,25 @@ main() {
         zero_count=$((zero_count + 1))
       fi
     fi
-  done < <(find "$DEST" -type f -print0)
+  done < <(find "$DEST" ! -type d ! -type l -print0 2>>"$WALK_ERR_FILE")
   if [ "$zero_count" -eq 0 ]; then
     log "✓ no all-zero files (every file read at least its first 64 MiB through; the list is in ${ZERO_FILE})"
   else
     fail_verdict "${zero_count} all-zero file(s) -- check each one on the Mac before deleting anything; every hit is in ${ZERO_FILE}:"
     sed 's/^/    /' "$ZERO_FILE"
+  fi
+
+  # --- what the directory walks could not read ------------------------------
+  # The volume lists 3 entries whose every stat answers "No such file"
+  # (2026-12-10). They are in neither list, so the comparison above passed
+  # over them: only the walks' own messages show they exist. Counted once per
+  # message, not once per walk.
+  walk_err_n="$(LC_ALL=C sort -u "$WALK_ERR_FILE" | wc -l)"
+  if [ "$walk_err_n" -eq 0 ]; then
+    log "✓ the directory walks read every entry of both trees"
+  else
+    fail_verdict "entries the directory walks could not read: ${walk_err_n} (they are in none of the lists, so nothing else would miss them; every message is in ${WALK_ERR_FILE}), first 20:"
+    LC_ALL=C sort -u "$WALK_ERR_FILE" | sed -n '1,20p'
   fi
 
   # --- optional full checksum pass -----------------------------------------
