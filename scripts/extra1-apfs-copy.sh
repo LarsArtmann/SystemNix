@@ -14,9 +14,19 @@
 #
 # Exit codes:
 #   0  copied, and every verdict clean
-#   1  stopped before or during the copy (preflight refused, rsync failed)
-#   2  the copy is on the pool, but a verdict needs a human: a differing entry
-#      list, an all-zero file, or a checksum difference
+#   1  stopped before or during the copy (preflight refused, rsync broke off)
+#   2  the copy is on the pool, but a verdict needs a human: an entry rsync
+#      could not copy, a differing entry list, an all-zero file, or a checksum
+#      difference
+#
+# A run leaves these next to its log (each one empty on a clean run):
+#   extra1-copy-<run>.log      what happened, in order
+#   progress-<run>.txt         rsync's progress stream and its statistics
+#   rsync-messages-<run>.txt   everything rsync complained about
+#   nonbmp-<run>.txt           names with a character outside the BMP
+#   list-diff-<run>.txt        the complete comparison of the entry lists
+#   zero-<run>.txt             the all-zero files
+#   verify-<run>.txt           checksum differences (EXTRA1_VERIFY=1)
 #
 # Env overrides: EXTRA1_SRC, EXTRA1_DEST, EXTRA1_LOG, EXTRA1_VERIFY=1 (full
 # checksum pass, reads both sides), EXTRA1_VERIFY_ONLY=1 (no copy: only the
@@ -28,10 +38,19 @@
 # neither root, nor a FUSE mountpoint, nor the pool; the selftest runs on this).
 #
 # Why each step exists:
+#   names   apfs-fuse failed to open 3 files on 2026-12-10 and all 3 carried a
+#           character outside the Basic Multilingual Plane (an emoji). That is
+#           a pattern, not a proven cause; counting such names before a copy
+#           that takes hours costs one directory walk and tells the reader of
+#           the log what to expect.
 #   copy    rsync -a verifies every transferred file with a strong checksum, so
 #           the bytes it wrote equal the bytes it read. --sparse is not
 #           cosmetic: APFS reports a sparse file at full LOGICAL size, and a
-#           dense copy of one would fill the pool (see EXCLUDES).
+#           dense copy of one would fill the pool (see EXCLUDES). rsync exits
+#           23 (not everything transferred) or 24 (files vanished from the
+#           source) after a copy that is otherwise complete, so those two end
+#           as a failed verdict and the run goes on to its checks; every other
+#           exit code means it broke off, and the run stops there.
 #   compare counts + sizes catch a silently skipped or truncated file.
 #   zero    the reader (apfs-fuse) returns a zero-filled buffer when a read
 #           fails and reports no error (ApfsFuse.cpp:472-482 vs ReadFile
@@ -43,7 +62,8 @@
 #           faster than the FUSE mount.
 #   verify  optional full pass: reads source AND destination and reports any
 #           difference (rsync --checksum --dry-run --itemize-changes). It is
-#           the only step that sees a file changed WITHOUT a size change.
+#           the only step that sees a file changed WITHOUT a size change, and
+#           it counts as clean only when rsync itself exited 0.
 #
 # Pipe discipline: every pipeline here reads to EOF. A `head`/`grep -q` that
 # exits early turns into SIGPIPE (141) under `set -o pipefail`, which reads as
@@ -57,9 +77,16 @@ export PATH="/run/current-system/sw/bin:/run/current-system/sw/sbin:${PATH:-/usr
 SRC="${EXTRA1_SRC:-/home/lars/mnt/extra1}"
 DEST="${EXTRA1_DEST:-/mnt/pool/archive/extra1-2026-12-09}"
 # The pid keeps two runs that start in the same second from sharing a log and
-# overwriting each other's checksum list.
+# overwriting each other's lists.
 RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
 LOG="${EXTRA1_LOG:-/home/lars/.cache/kaby/extra1-copy-${RUN_ID}.log}"
+OUT_DIR="$(dirname "$LOG")"
+PROGRESS_FILE="$OUT_DIR/progress-${RUN_ID}.txt"
+MESSAGE_FILE="$OUT_DIR/rsync-messages-${RUN_ID}.txt"
+NONBMP_FILE="$OUT_DIR/nonbmp-${RUN_ID}.txt"
+LIST_DIFF_FILE="$OUT_DIR/list-diff-${RUN_ID}.txt"
+ZERO_FILE="$OUT_DIR/zero-${RUN_ID}.txt"
+VERIFY_FILE="$OUT_DIR/verify-${RUN_ID}.txt"
 FIXTURE="${EXTRA1_FIXTURE:-0}"
 VERIFY="${EXTRA1_VERIFY:-0}"
 VERIFY_ONLY="${EXTRA1_VERIFY_ONLY:-0}"
@@ -72,6 +99,12 @@ else
   OWNER="lars:users"
 fi
 ZERO_PROBE_BYTES=$((64 * 1024 * 1024))
+
+# A name with a four-byte UTF-8 character (U+10000 and up: emoji, the CJK
+# extensions) is one byte 0xF0..0xF4 followed by three 0x80..0xBF. Counted by
+# bytes in the C locale: a systemd unit has no UTF-8 locale, and this needs no
+# grep -P. find's records are NUL-terminated, so no name can be split.
+NONBMP_BYTES=$'[\xF0-\xF4][\x80-\xBF][\x80-\xBF][\x80-\xBF]'
 
 # Default excludes (SRC-relative; anchored ones are directories):
 #   /root/docker    Docker Desktop disk images: 11 files carrying 8.2 TB of
@@ -132,6 +165,60 @@ fail_verdict() {
   verdict_failed=1
 }
 
+# --- rsync's messages, by class ---------------------------------------------
+# rsync has no machine-readable error list, so the classes are its message
+# shapes (3.5.2). A fixture can neither make a file vanish between listing and
+# reading nor give a symlink a mode of its own, so the selftest pins the shapes
+# with written-out lines (case "messages").
+VANISHED_RE='^file has vanished: '
+# apfs-fuse reports a symlink's mode as 0755. A Linux symlink is always 0777
+# and cannot be changed, so the pool refuses rsync's attempt (EOPNOTSUPP, 95).
+# 1080 of the 1081 such lines of the 2026-12-10 copy were checked on the pool:
+# all symlinks, all copied with their targets (the 1081st was a name rsync had
+# escaped in the message, so the check could not resolve it).
+SYMLINK_MODE_RE='^rsync: \[generator\] failed to set permissions on ".*": Operation not supported \(95\)$'
+# The one or two lines rsync ends a partial run with. They sum up the lines
+# above them, so they are not counted again.
+TRAILER_RES=(
+  '^rsync error: some files/attrs were not transferred'
+  '^rsync warning: some files vanished before they could be transferred'
+)
+
+# Number of lines of a file that match any of the patterns.
+matching_lines() {
+  local file="$1"
+  shift
+  local pattern
+  local args=()
+  for pattern in "$@"; do args+=(-e "$pattern"); done
+  grep -c "${args[@]}" -- "$file" || true
+}
+
+# The lines of a file that match none of the patterns.
+unmatched_lines() {
+  local file="$1"
+  shift
+  local pattern
+  local args=()
+  for pattern in "$@"; do args+=(-e "$pattern"); done
+  grep -v "${args[@]}" -- "$file" || true
+}
+
+# Sets vanished_n, symlink_mode_n and other_n from one rsync message file.
+rsync_message_counts() {
+  local file="$1"
+  local trailers
+  vanished_n="$(matching_lines "$file" "$VANISHED_RE")"
+  symlink_mode_n="$(matching_lines "$file" "$SYMLINK_MODE_RE")"
+  trailers="$(matching_lines "$file" "${TRAILER_RES[@]}")"
+  other_n=$(( $(wc -l <"$file") - vanished_n - symlink_mode_n - trailers ))
+}
+
+# The paths rsync reported as vanished, relative to the source.
+vanished_paths() {
+  sed -n -e 's/^file has vanished: "//' -e 's/"$//p' -- "$1" | sed -e "s#^$SRC/##"
+}
+
 main() {
   log "run ${RUN_ID}: ${SRC} -> ${DEST} (log ${LOG})"
   # Which file ran. The first copy of this tool lived in a cache directory
@@ -163,7 +250,21 @@ main() {
     [ "$free_kib" -gt 0 ] || die "no free space under ${DEST}"
     log "destination free space: $((free_kib / 1024 / 1024)) GiB"
   fi
-  mkdir -p "$DEST"
+  mkdir -p "$DEST" "$OUT_DIR"
+  : >"$MESSAGE_FILE"
+  : >"$LIST_DIFF_FILE"
+  : >"$ZERO_FILE"
+
+  # --- names the reader may skip --------------------------------------------
+  log "counting names with a character outside the Basic Multilingual Plane (one walk of the source) ..."
+  find "$SRC" -mindepth 1 -print0 | LC_ALL=C grep -z "$NONBMP_BYTES" >"$NONBMP_FILE" || true
+  nonbmp_n="$(tr -cd '\0' <"$NONBMP_FILE" | wc -c)"
+  if [ "$nonbmp_n" -eq 0 ]; then
+    log "names with a character outside the Basic Multilingual Plane: none (the list is in ${NONBMP_FILE})"
+  else
+    log "names with a character outside the Basic Multilingual Plane: ${nonbmp_n} (the list is in ${NONBMP_FILE})"
+    log "  the reader could not open 3 files on 2026-12-10 and all 3 carried such a character; whatever it skips is named by the entry-list verdict"
+  fi
 
   # --- copy -----------------------------------------------------------------
   # --chmod=D755,Fu+rw: macOS hands out directories without an execute bit
@@ -184,14 +285,50 @@ main() {
     for e in "${EXCLUDES[@]}"; do rsync_args+=("--exclude=${e}"); done
     if [ "$BWLIMIT" != "0" ]; then rsync_args=(--bwlimit="$BWLIMIT" "${rsync_args[@]}"); fi
     log "copying: rsync ${rsync_args[*]} ${SRC}/ ${DEST}/"
-    rsync "${rsync_args[@]}" "$SRC/" "$DEST/" || die "rsync failed (a rerun is safe: it only moves differing files)"
+    # Progress and statistics are stdout and go to their own file: they are a
+    # carriage-return stream, and inside the log they glued themselves to every
+    # message that followed (a grep of the 2026-12-10 log answered with
+    # megabytes on one "line"). The messages are stderr: a tee keeps them in
+    # the message file and passes them on to the log as they happen. The
+    # status is rsync's, or the tee's if the tee was the one that failed.
+    rsync_rc=0
+    { rsync "${rsync_args[@]}" "$SRC/" "$DEST/" 2>&1 >"$PROGRESS_FILE" | tee -a "$MESSAGE_FILE"; } || rsync_rc=$?
+    # The statistics close the progress file, and they belong in the log.
+    stats="$(tr '\r' '\n' <"$PROGRESS_FILE" | sed -n '/^Number of files:/,$p')"
+    if [ -n "$stats" ]; then
+      log "rsync statistics:"
+      printf '%s\n' "$stats" | sed 's/^/    /'
+    fi
+    case "$rsync_rc" in
+    0) log "✓ rsync exited 0: it copied every entry it listed" ;;
+    23 | 24)
+      fail_verdict "rsync exited ${rsync_rc} (23: some entries were not transferred, 24: some vanished from the source): the entry-list verdict below names what is missing"
+      ;;
+    *)
+      die "rsync exited ${rsync_rc} and broke off (a rerun is safe: it only moves differing files); its messages are in ${MESSAGE_FILE}"
+      ;;
+    esac
+    if [ -s "$MESSAGE_FILE" ]; then
+      rsync_message_counts "$MESSAGE_FILE"
+      log "rsync messages: ${vanished_n} vanished, ${symlink_mode_n} permission bits refused on a symlink, ${other_n} other (all of them in ${MESSAGE_FILE})"
+      if [ "$symlink_mode_n" -gt 0 ]; then
+        log "  (the refused ones are the volume's symlinks: apfs-fuse reports their mode as 0755, a Linux symlink is always 0777 and cannot be changed; the link and its target are copied all the same)"
+      fi
+      if [ "$vanished_n" -gt 0 ]; then
+        log "  vanished (first 20, source-relative):"
+        vanished_paths "$MESSAGE_FILE" | sed -n '1,20p' | sed 's/^/    /'
+      fi
+      if [ "$other_n" -gt 0 ]; then
+        log "  other (first 20):"
+        unmatched_lines "$MESSAGE_FILE" "$VANISHED_RE" "$SYMLINK_MODE_RE" "${TRAILER_RES[@]}" | sed -n '1,20p' | sed 's/^/    /'
+      fi
+    fi
   fi
 
   # --- compare counts and sizes --------------------------------------------
   src_list="$(mktemp)"
   dst_list="$(mktemp)"
-  zero_list="$(mktemp)"
-  trap 'rm -f "$src_list" "$dst_list" "$zero_list"' EXIT
+  trap 'rm -f "$src_list" "$dst_list"' EXIT
 
   log "comparing file lists (path + size), excludes applied to the source side ..."
   # Directories are compared by PATH only: a directory's st_size is a property of
@@ -214,8 +351,11 @@ main() {
   if cmp -s "$src_list" "$dst_list"; then
     log "✓ every source entry exists on the pool with the same size"
   else
-    fail_verdict "file lists differ; first 20 differences:"
-    diff <(tr '\0' '\n' <"$src_list") <(tr '\0' '\n' <"$dst_list") | head -20 || true
+    # `<` is the source, `>` the pool. The whole comparison goes to a file:
+    # a run that was interrupted differs in thousands of rows.
+    diff <(tr '\0' '\n' <"$src_list") <(tr '\0' '\n' <"$dst_list") >"$LIST_DIFF_FILE" || true
+    fail_verdict "file lists differ: $(grep -c '^[<>]' "$LIST_DIFF_FILE" || true) rows (< the source, > the pool; all of them in ${LIST_DIFF_FILE}), first 20:"
+    sed -n '1,20p' "$LIST_DIFF_FILE"
   fi
 
   # --- all-zero report (on the destination) --------------------------------
@@ -228,31 +368,38 @@ main() {
       # All zeros in the probe window: read the whole file before calling it.
       whole="$(tr -d '\0' <"$f" | wc -c)"
       if [ "$whole" -eq 0 ]; then
-        printf '%s\n' "$f" >>"$zero_list"
+        printf '%s\n' "$f" >>"$ZERO_FILE"
         zero_count=$((zero_count + 1))
       fi
     fi
   done < <(find "$DEST" -type f -print0)
   if [ "$zero_count" -eq 0 ]; then
-    log "✓ no all-zero files (every file read at least its first 64 MiB through)"
+    log "✓ no all-zero files (every file read at least its first 64 MiB through; the list is in ${ZERO_FILE})"
   else
-    fail_verdict "${zero_count} all-zero file(s) -- check each one on the Mac before deleting anything:"
-    sed 's/^/    /' "$zero_list"
+    fail_verdict "${zero_count} all-zero file(s) -- check each one on the Mac before deleting anything (all of them in ${ZERO_FILE}):"
+    sed 's/^/    /' "$ZERO_FILE"
   fi
 
   # --- optional full checksum pass -----------------------------------------
   if [ "$VERIFY" = "1" ]; then
-    verify_out="$(dirname "$LOG")/verify-${RUN_ID}.txt"
     log "full checksum pass over source AND destination (slow; reads both sides) ..."
     verify_args=(-a --sparse --no-owner --no-group --checksum --dry-run --itemize-changes)
     for e in "${EXCLUDES[@]}"; do verify_args+=("--exclude=${e}"); done
-    rsync "${verify_args[@]}" "$SRC/" "$DEST/" >"$verify_out" || true
+    # Same split as the copy: the itemized differences are stdout, the
+    # messages are stderr. The pass proves something only when rsync itself
+    # exited 0: one that broke off early leaves an empty difference list, and
+    # an empty list must never read as "identical".
+    verify_rc=0
+    { rsync "${verify_args[@]}" "$SRC/" "$DEST/" 2>&1 >"$VERIFY_FILE" | tee -a "$MESSAGE_FILE"; } || verify_rc=$?
     # The path is logged on a clean pass too: the next run writes its own
     # file, and a list that has to be read later needs to be findable now.
-    log "checksum differences, if any, are listed in ${verify_out}"
-    if [ -s "$verify_out" ]; then
-      fail_verdict "checksum pass found differences (first 20 lines below, all of them in ${verify_out}):"
-      head -20 "$verify_out"
+    log "checksum differences, if any, are listed in ${VERIFY_FILE}"
+    if [ "$verify_rc" -ne 0 ]; then
+      fail_verdict "checksum pass did not finish (rsync exited ${verify_rc}), so it proves nothing; its messages are in ${MESSAGE_FILE}:"
+      sed -n '$p' "$MESSAGE_FILE"
+    elif [ -s "$VERIFY_FILE" ]; then
+      fail_verdict "checksum pass found differences (first 20 lines below, all of them in ${VERIFY_FILE}):"
+      sed -n '1,20p' "$VERIFY_FILE"
     else
       log "✓ checksum pass: every file identical on both sides"
     fi
@@ -264,11 +411,14 @@ main() {
   exit "$((verdict_failed * 2))"
 }
 
-# The whole run is one pipeline through tee, and bash waits for both ends of a
-# pipeline: the last verdict is in the file before this script exits. This
-# replaced `exec > >(tee ...)`, where the tee outlives the script for a moment
-# -- long enough for a systemd unit's cgroup teardown to cut it off before it
-# flushes the final lines.
-mkdir -p "$(dirname "$LOG")"
-main 2>&1 | tee -a "$LOG"
-exit "${PIPESTATUS[0]}"
+# Executed rather than sourced (the selftest sources this file to check the
+# message classes with written-out lines): the whole run is one pipeline
+# through tee, and bash waits for both ends of a pipeline, so the last verdict
+# is in the file before this script exits. This replaced `exec > >(tee ...)`,
+# where the tee outlives the script for a moment -- long enough for a systemd
+# unit's cgroup teardown to cut it off before it flushes the final lines.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  mkdir -p "$OUT_DIR"
+  main 2>&1 | tee -a "$LOG"
+  exit "${PIPESTATUS[0]}"
+fi
