@@ -66,6 +66,9 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Scrub**     | BTRFS integrity check that verifies checksums across all data/metadata. Monthly via `autoScrub`                                    |
 | **ZRAM swap** | Compressed swap in RAM (62 GiB, `/dev/zram0`; live `/proc/swaps` 2026-11-14 — was ~16 GiB in early docs). Replaces disk-based swap |
 | **GPUActive** | TTM buffer objects consuming system RAM. The #1 memory consumer on Strix Halo (51+ GiB). Only visible in `/proc/meminfo`           |
+| **Offsite Borg** | The third copy: `borgbackup-job-hetzner` on evo-x2 writes the irreplaceable set to a Hetzner StorageBox over SSH port 23 (runbook `docs/services/offsite-borg.md`) |
+| **Seed** | The first archive of the offsite Borg repository. It uploads the whole irreplaceable set over WAN, in hours to days; every later archive sends only what changed |
+| **Crossed mount** | A mount point under a path the offsite Borg job backs up whose data belongs in the archive. Borg crosses filesystem boundaries, so every other mount under a backed-up path must be excluded; the module's mount audit fails the evaluation until each one is one of the two (`services.offsite-borg.crossedMounts`) |
 
 ## Desktop
 
