@@ -1,3 +1,15 @@
+## Live pool addendum (2026-12-10 19:31, Helium passkeys owner-gate wave: proven in a worktree, not in master; ini pin voided by a shallow `//`; upstream comment draft sits in docs/drafts)
+
+Report: [2026-12-10_19-31_helium-passkeys-gate-wave-proven-unported-in-cache-worktree-ini-pin-void-by-shallow-merge-owner-o3-open-status-self-review.md](./2026-12-10_19-31_helium-passkeys-gate-wave-proven-unported-in-cache-worktree-ini-pin-void-by-shallow-merge-owner-o3-open-status-self-review.md).
+Status and self-review of the Helium passkeys plan's owner-gate tasks (T09 vault posture, T10 autostart unit, T11 Quick Unlock polkit action, T19 macOS policy
+parity): implemented as an 8-file wave and proven on 2026-12-09 (three toplevels, guard check, session check), but at report time it sat UNCOMMITTED in the worktree
+`~/.cache/helium-passkeys/wt-gates` (base `1832f4735`), not in master, not deployed; generation 1043 is live without it. Found on 2026-12-10: the Linux ini loses
+`Security.LockDatabaseScreenLock = true`, because `// lib.optionalAttrs … { Security.LockDatabaseIdle = false; }` replaces the whole `Security` section (dotted keys
+are nested attrsets and `//` is shallow; ten rendered cases in the store). No KeePassXC database file exists on evo-x2 in the searched scope, so the autostart unit
+opens the start screen. The upstream comment for keepassxreboot/keepassxc#10471 (owner gate O3, not posted) is the standalone file
+`docs/drafts/2026-12-07_keepassxc-10471-trigger-unlock-comment.md`. Three owner questions are in section g. After the snapshot the owner ordered step-by-step
+execution; section h of the report logs the outcome.
+
 ## Live pool addendum (2026-12-10 18:55, offsite Borg first fire stopped after 9 h 55 min: borg crossed into mounts under the home path; fix in tree; timer held; deploy waits on the guard trips)
 
 Report: [2026-12-09_22-55_offsite-borg-root-cause-proven-repository-created-by-hand-auto-create-pin-and-fixture-proven-in-worktree-not-ported-status-self-review.md](./2026-12-09_22-55_offsite-borg-root-cause-proven-repository-created-by-hand-auto-create-pin-and-fixture-proven-in-worktree-not-ported-status-self-review.md), addendum 2026-12-10.
