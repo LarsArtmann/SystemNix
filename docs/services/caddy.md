@@ -15,7 +15,7 @@ registry fan-out and hand-written entries share them):
 
 | Helper                      | Shape                                                                            | Used by                                                                                                                     |
 | --------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `plainVHost`                | TLS + `reverse_proxy` — no auth here (native OIDC or LAN-only)                   | forgejo, paperless, rss, geo, health, auth, cache, dnsblock pair, cv, index, nsfw, graph, timers(static)                    |
+| `plainVHost`                | TLS + `reverse_proxy` — no auth here (native OIDC or LAN-only)                   | registry `plain` entries: forgejo, gatus (`status`), rss, geo, cv, crm, cloud, map, history, summit-planner, immich, reports, graph (the hand-written auth, paperless and dnsblock blocks repeat the shape inline) |
 | `protectedVHost`            | `@external not remote_ip <lan>` → forward-auth + proxy; LAN bypasses auth        | dash, signoz, seo (hand-rolled GSC-callback exemption), tasks, banksync, tq, and every registry `layer = "protected"` entry |
 | `renderVHost`/`staticVHost` | registry entries with `vHost.root` → `file_server` (layer semantics still apply) | architecture-catalog (`catalog`), systemd-timer-monitor (`timers`), knowledge-graph (`knowledge`, protected)                |
 
@@ -29,8 +29,11 @@ hard-block), `tasks`, `seo` (GSC callback exempt from forward-auth), the
 
 **Layer rules (SSO architecture):**
 
-- Native-OIDC services MUST be `plain` — forward-auth would double-auth
-  (forgejo, immich, paperless, cv, rss, geo, health...).
+- Native-OIDC services MUST be `plain` — forward-auth in front of them is
+  a second auth layer (forgejo, gatus, immich, reports, paperless, cv, crm,
+  rss, geo, cloud, map, history, summit-planner, dnsblock, monitor).
+  Eval-asserted since 2026-12-10 (`oidcBehindForwardAuth` in
+  `integration.nix`).
 - Apps without their own auth are `protected` (oauth2-proxy forward-auth).
 - `layer = "none"` = no vHost; DNS + tile derivation only.
 - Registry entries need **EXACTLY ONE** of `port` / `vHost.root`
