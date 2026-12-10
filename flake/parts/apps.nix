@@ -157,6 +157,21 @@
                 pkgs.openssh
               ]
               (root + "/scripts/rpi3-deploy.sh");
+          apfs-copy =
+            mkApp "apfs-copy"
+              "Copy a mounted FileVault APFS volume to the HDD pool as plain files and prove what landed (entry list, all-zero scan, optional checksum pass); started without root it elevates itself once"
+              [
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.diffutils # cmp, diff
+                pkgs.findutils
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.rsync
+                pkgs.sudo # the self-elevation, where the NixOS wrapper is absent
+                pkgs.util-linux # findmnt
+              ]
+              (root + "/scripts/extra1-apfs-copy.sh");
           migrate-rust-cache =
             mkApp "migrate-rust-cache"
               "One-time setup of the dedicated Rust cache SSD (/mnt/rust-cache, second SanDisk SDSSDA240G): format btrfs, mount, and move rust/sccache/cargo off /mnt/buildcache. Run BEFORE the first deploy of services.rust-cache"
