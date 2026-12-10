@@ -873,6 +873,17 @@ eval_case iconfile same-mark-shared pass - \
 eval_case tcpcheck connected-stripped fail 'tcp:// checks must carry explicit' \
   'sed:modules/nixos/services/media-atlas.nix:/^                  conditions = \[ "\[CONNECTED\] == true" \];$/d'
 
+# ── integration forward-auth doctrine: one auth layer per subdomain
+# (integration.nix, 2026-12-10) ──
+# An entry that registers a Pocket ID client signs users in itself, so a
+# `protected` vHost puts oauth2-proxy in front of the app's own login — two
+# gates on one subdomain (immich and reports-system sat there until the
+# owner ruled the gateway off native-OIDC apps, 2026-12-10). integration.nix
+# asserts the pair apart. The leg puts a real native-OIDC entry (immich) back
+# behind `protected`; the eval must name the assertion.
+eval_case authlayer native-oidc-reprotected fail 'register a native OIDC client \(oidc\) behind vHost.layer = "protected"' \
+  'sed:modules/nixos/services/immich.nix:s|^            vHost.layer = "plain";$|            vHost.layer = "protected";|'
+
 # ── hot-user-caches ⇄ disko cross-guard (2026-10-27 plan S20) ──
 # A cache entry whose subvol is missing from the disko geometry would mount
 # fine TODAY and strand the automount at the next Samsung re-provision —
