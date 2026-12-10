@@ -1,6 +1,6 @@
 # immich (photo/video management)
 
-**Service:** nixpkgs `services.immich` — `modules/nixos/services/immich.nix` (wrapper: pool storage, OIDC, hardware transcode, backup). Port 2283 (`lib/ports.nix`), loopback. URL: `immich.<domain>` — **Layer 2 protected** vHost via the registry, combined with **native OIDC in-app** (password login disabled): a deliberate hybrid, see below. DNS `immich` in `platforms/common/dns-local.nix`.
+**Service:** nixpkgs `services.immich` — `modules/nixos/services/immich.nix` (wrapper: pool storage, OIDC, hardware transcode, backup). Port 2283 (`lib/ports.nix`), loopback. URL: `immich.<domain>` — **Layer 1 plain** vHost via the registry (in tree 2026-12-10; the live vHost still carries the Layer 2 gateway until the next deploy): the app signs users in itself with **native OIDC** (password login disabled) and nothing sits in front of it, see below. DNS `immich` in `platforms/common/dns-local.nix`.
 
 Media lives on the HDD pool (`/mnt/pool/services/immich`) — immich-server, immich-machine-learning, and immich-db-backup all carry `RequiresMountsFor` on it: a detached DAS fails the units loudly instead of writing to a root-fs shadow (bank-sync precedent).
 
@@ -8,15 +8,15 @@ Media lives on the HDD pool (`/mnt/pool/services/immich`) — immich-server, imm
 
 | Route                           | Auth                                 | What                                                        |
 | ------------------------------- | ------------------------------------ | ----------------------------------------------------------- |
-| `/`                             | forward-auth (external) / open (LAN) | Web UI                                                      |
+| `/`                             | immich session (OIDC, auto-launch)  | Web UI                                                      |
 | `/api/*`                        | immich session (OIDC)                | App + mobile API                                            |
 | `/auth/login`, `/user-settings` | immich session (OIDC)                | OAuth callback redirect targets (registered in Pocket ID)   |
-| `app.immich:///oauth-callback`  | immich session (OIDC)                | Mobile app callback scheme (LAN path — forward-auth exempt) |
+| `app.immich:///oauth-callback`  | immich session (OIDC)                | Mobile app callback scheme (any network)                    |
 | `/api/system_config`            | 401 unauthenticated                  | Gatus probe target — 401 PROVES API up + auth enforced      |
 
 ## Ops
 
-- **Auth is a LAYER HYBRID** — in-app: native OIDC via Pocket ID (`oauth.enabled`, issuer `https://auth.<domain>`, clientId `immich`, secret via upstream `clientSecret._secret` from the provisioner path, `autoLaunch` + `autoRegister`, button "Login with Pocket ID"; `passwordLogin.enabled = false` — NO local password fallback). Routing: the registry renders the **protected** vHost — external browsers pass oauth2-proxy forward-auth first, then immich's auto-launch redirect reuses the live `auth.<domain>` session (no second prompt in practice); LAN traffic and the mobile app (a native OIDC flow that cannot carry forward-auth cookies) bypass forward-auth entirely. This is the ONE deliberate exception to "native OIDC ⇒ plain reverse_proxy" — do not "fix" either side without the other.
+- **Auth is ONE layer: the app** — in-app native OIDC via Pocket ID (`oauth.enabled`, issuer `https://auth.<domain>`, clientId `immich`, secret via upstream `clientSecret._secret` from the provisioner path, `autoLaunch` + `autoRegister`, button "Login with Pocket ID"; `passwordLogin.enabled = false` — NO local password fallback). Routing: the registry renders a **plain** vHost (`vHost.layer = "plain"` since 2026-12-10, owner ruling: no native-OIDC app keeps the oauth2-proxy gateway; `integration.nix` asserts the pairing away). Until then the vHost was `protected`, the one documented "hybrid": a client outside the LAN passed oauth2-proxy first, and the mobile app off the LAN could not reach the API at all (an off-LAN `/api/server/ping`, an unauthenticated route, answered 302 to the oauth2-proxy sign-in; probed 2026-12-10 02:39). Deploy check: `/etc/caddy/vhost-layers` reads `plain immich 2283`.
 - **OIDC client registration** — via the registry entry's `oidc` field (fans into `pocket-id-config.provision.extraOidcClients`): callbacks `…/auth/login`, `…/user-settings`, `app.immich:///oauth-callback`; logout callback `https://immich.<domain>`; PKCE enabled. Secret lands in `/var/lib/pocket-id/client-secrets/immich`.
 - **Transcoding** — VAAPI on the iGPU: `accelerationDevices = ["/dev/dri/renderD128"]`, `LIBVA_DRIVER_NAME=radeonsi`, user in `video` + `render` groups. ML enabled (face detection / CLIP): MemoryMax 4G, CPUQuota 300%, `HOME=/var/lib/immich`.
 - **Redis dual transport** — the app talks to redis over the (faster) unix socket, but `immich.redis.port` opens a loopback-only TCP listener too, because the Gatus `tcp://127.0.0.1:6379` health check cannot reach a socket-only redis.
@@ -33,7 +33,7 @@ Media lives on the HDD pool (`/mnt/pool/services/immich`) — immich-server, imm
 
 ## Related
 
-- [docs/agents/sso-dns.md](../agents/sso-dns.md) — layer table + the immich hybrid footnote; PKCE/client registration flow
+- [docs/agents/sso-dns.md](../agents/sso-dns.md) — layer table (Immich is Layer 1); PKCE/client registration flow
 - [pocket-id.md](./pocket-id.md) — client provisioning + secret rotation (LoadCredential consumers crash-loop if the secret file vanishes while running)
 - [IMMICH-BULL-BOARD-PATCH-GUIDE.md](./IMMICH-BULL-BOARD-PATCH-GUIDE.md) + `immich-bull-board.patch` — queue-inspection patch
 - [docs/agents/storage.md](../agents/storage.md) — pool snapshot doctrine covering the media tree
