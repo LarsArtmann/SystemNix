@@ -11,7 +11,7 @@
 | Piece   | Value                                                                                                          |
 | ------- | -------------------------------------------------------------------------------------------------------------- |
 | Listen  | `127.0.0.1:8113` (`lib/ports.nix` `reports-system`; the upstream module default is 8080, overridden here)       |
-| vHost   | `https://reports.home.lan`, registry layer **protected**: oauth2-proxy forward auth for clients outside the LAN, LAN bypass. External clients therefore authenticate twice (gateway, then Pocket ID or the app's own passkey). The flip to `plain` is the documented end state now that the bootstrap account exists (owner decision open in `docs/todo/services.md`). |
+| vHost   | `https://reports.home.lan`, registry layer **plain** (in tree 2026-12-10; the live vHost still carries the Layer 2 gateway until the next deploy): the app's own login page is the only gate — Pocket ID or the app's passkey. Nothing from outside the LAN passes oauth2-proxy any more. Deploy check: `/etc/caddy/vhost-layers` reads `plain reports 8113`. |
 | Origin  | `services.reports-system.publicOrigin = https://reports.<domain>` — the WebAuthn rpid and the only origin allowed to assert a passkey. Leaving the upstream default (`https://reports.example.com`) makes every passkey ceremony fail the origin check. |
 | Config file | `/etc/reports-system/config.yaml` (mode 0444, carries no secret: the client is public), rendered by `modules/nixos/services/reports-system.nix` and read through `extraArgs = [ "--config" … ]`; a change restarts the unit (`restartTriggers`) |
 | Runs as | system user `reports-system` (`StateDirectory = reports-system`); SystemNix hardening on top (`harden`, `MemoryMax = 1G`, `ProtectSystem = "strict"`, `ioTier.background`, `onFailure` alert routing) |
@@ -61,7 +61,7 @@ identity:
 - **Public client, no secret.** Client `reports-system` is a public PKCE client (`client_type: public`, S256 on every flow): Pocket ID stores no secret for it and this service holds none, so there is no `LoadCredential` bridge and nothing to rotate. It is registered through the registry entry (`services.integration.reports-system.oidc`: `pkceEnabled`, `isPublic`, the callback above).
 - **The provider cannot come from env.** Viper only reads `REPORTS_*` for keys it already knows, and a provider map has no default, hence the YAML file behind `extraArgs = [ "--config" configPath ]`; `REPORTS_*` env still wins for every key both sides define. The provider key, the client id and the callback are one `let` binding in the module, so the URL segment, the providers-map key and the registered callback cannot drift.
 - **Both buttons are passkey logins.** Pocket ID is passkey-only: its button moves the ceremony to `auth.home.lan` (one credential for every SSO service). The passkey form uses a separate credential bound to `reports.home.lan`, stored in this app's `identity.db`. That form has no off switch: upstream refuses to start without a WebAuthn relying party (`internal/config/config.go`: `identity.webauthn.rpid is required: passkeys are the sign-in method`) and always mounts the provider (`internal/identity/identity.go`). Adding one is an open owner decision (`docs/todo/upstream.md`).
-- **Gateway layer.** With native OIDC the `protected` registry layer double-auths for clients outside the LAN (gateway, then the app). `vHost.layer = "plain"` makes the app the only gate; that flip waits on the owner (`docs/todo/services.md`), see [../agents/forward-auth.md](../agents/forward-auth.md).
+- **One gate: the app.** `vHost.layer = "plain"` since 2026-12-10 (owner ruling: no native-OIDC app keeps the oauth2-proxy gateway). Until then the `protected` layer made clients outside the LAN authenticate twice, gateway first and then Pocket ID or the app's own passkey; `integration.nix` now fails the eval on that pairing, see [../agents/forward-auth.md](../agents/forward-auth.md).
 
 ## First run after deploy
 
@@ -120,6 +120,6 @@ Restore procedure (as root):
 
 ## Related
 
-- [timesheets.md](./timesheets.md) and [invoices-dashboard.md](./invoices-dashboard.md): sibling loopback-behind-protected-vHost services with the same nightly sqlite dump shape
+- [timesheets.md](./timesheets.md) and [invoices-dashboard.md](./invoices-dashboard.md): sibling loopback services with the same nightly sqlite dump shape (both have no login of their own and stay behind the Layer 2 gateway)
 - [../agents/integration-registry.md](../agents/integration-registry.md): how the vHost/checks/tile/backup fan-out works
 - [../agents/data-ownership.md](../agents/data-ownership.md) — the store truth classification (`reports.db` + `cqrs.db` + `identity.db`, one truth)
