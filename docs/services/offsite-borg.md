@@ -6,11 +6,17 @@ port 23 (Hetzner's first-class Borg port), `repokey-blake2` encryption so the
 provider sees only ciphertext. Decision rationale + protocol research:
 `docs/research/hetzner-storagebox-borgbackup.md`.
 
-**Status: live on evo-x2 since 2026-11-07; repository created by hand 2026-12-09 13:45; first archive expected at the 2026-12-10 06:30 fire.**
-Three defects in series kept it at zero archives until then: the tripwire path
-(203/EXEC, 11-07 to 11-15), the SSH key without its final newline (11-16 to
+**Status: live on evo-x2 since 2026-11-07; repository created by hand 2026-12-09 13:45; still zero archives on 2026-12-10 at 19:10.**
+Three defects in series kept it at zero archives until 2026-12-10: the tripwire
+path (203/EXEC, 11-07 to 11-15), the SSH key without its final newline (11-16 to
 12-06), and the missing `backups/` directory on the StorageBox (12-06 to 12-09,
-step 6). Row in `docs/todo/storage.md`: "Offsite Borg: verify the first archive
+step 6). A fourth kept the first fire from finishing: the 2026-12-10 06:30 run
+was the first to reach `create`, read for 9 h 55 min, and was stopped by hand at
+16:25:37 without an archive, because borg crosses filesystem boundaries and two
+mounts under `/home/lars` were not excluded (the Extra1 disk behind `~/mnt/extra1`
+and `~/tmp`; see "Mounts under a backed-up path" under Notes). The fix is in tree
+since 2026-12-10 17:55 and waits on a deploy; the timer is held (`inactive`) until
+that deploy. Row in `docs/todo/storage.md`: "Offsite Borg: verify the first archive
 at the 2026-12-10 06:30 fire (repository created by hand 2026-12-09)".
 
 ## What exists (2026-09-22)
@@ -23,7 +29,7 @@ at the 2026-12-10 06:30 fire (repository created by hand 2026-12-09)".
 | Job        | `services.borgbackup.jobs.hetzner` → `borgbackup-job-hetzner.service` + timer (06:30 daily, `Persistent`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Cache      | `/mnt/hot/borg/{cache,config}` (Samsung hot tier — multi-GB caches on `@` would be pinned pool-side by btrbk snapshots forever)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Monitoring | `backup_healthy{backup="offsite-borg"}` marker in `/var/lib/borg-offsite/.last_success` → backup-coordination + the aggregate "All Backups Healthy" Gatus check; the shared loop also emits `backup_ever_succeeded{backup="offsite-borg"}` (MTIME≠0 gate — never-worked vs stale); job unit rides `ioTier.background` (BE/6 — nixpkgs' `idle` IO class starves on this box); enable-gated smoke: pre-deploy §13 + post-deploy §16; OnFailure → `notify-failure@` (DESKTOP leg) + registry `monitored` entry → `system_service_state_failed` metric → Gatus "Offsite Borg Job Service" → Discord (the Discord leg — corrected 2026-09-24: notify-failure@ alone never pages Discord) |
-| Excludes   | Module exclude list is the single truth (27 entries, 2026-11-04) — `/data/{.snapshots,.Trash-1000,ai/models,ai/cache,ai/venv-anime-comic,models,SteamLibrary,cache,tmp-bench}`, `~/{projects,forks,worktrees,go,.cache,immich-temp,.local/share/Trash}`, pool btrfs receive mirrors (`backups/{root,data}`), `backups/restic-app-dumps`, forgejo-subvol, paperless `export/index/llm_index/trash/consume`, immich `thumbs/encoded-video`                                                                                                                                                                                                                                            |
+| Excludes   | Module exclude list is the single truth (29 entries: 27 from 2026-11-04, the two mount points under the home path from 2026-12-10) — `/data/{.snapshots,.Trash-1000,ai/models,ai/cache,ai/venv-anime-comic,models,SteamLibrary,cache,tmp-bench}`, `~/{projects,forks,worktrees,go,.cache,immich-temp,.local/share/Trash}`, pool btrfs receive mirrors (`backups/{root,data}`), `backups/restic-app-dumps`, forgejo-subvol, paperless `export/index/llm_index/trash/consume`, immich `thumbs/encoded-video`, and `~/tmp` and `~/mnt` (mount points; see "Mounts under a backed-up path")                                                                                                                                                                                                                                            |
 
 The passphrase in `borg.yaml` is a real random value. Copy a recovery copy of
 it to whatever medium the owner picks (password manager / printed / split) —
@@ -115,12 +121,23 @@ recovery-copy policy is still an open owner decision (`docs/todo/storage.md`).
    borg init --encryption repokey-blake2 --make-parent-dirs
    ```
 
-   or set `services.borgbackup.jobs.hetzner.extraInitArgs =
-   [ "--make-parent-dirs" ]` in `backup.nix`, so the job creates the parent
-   itself (queued in `docs/todo/storage.md`). `borg version` is not a local
-   version print: it opens the remote repository (`borg --version` is). The
-   first archive seeds the whole irreplaceable set over WAN — hours,
+   The job itself carries `extraInitArgs = [ "--make-parent-dirs" ]` in tree
+   since 2026-12-10 17:55 (daemon commits `b33c086d0`, `66f6e751e`; not deployed
+   at 19:10): an eval-time pin guards the flag, and the `offsite-borg-init-parent`
+   check runs the real job script against a missing parent. `borg version` is
+   not a local version print: it opens the remote repository (`borg --version`
+   is). The first archive seeds the whole irreplaceable set over WAN — hours,
    `TimeoutStartSec` is 2d. Watch `journalctl -u borgbackup-job-hetzner -f`.
+
+   **Borg crosses filesystem boundaries.** Every mount point under a backed-up
+   path joins the archive unless the exclude list covers it. The 2026-12-10
+   first fire spent hours on an 8 TiB sparse Docker image behind `~/mnt/extra1`
+   (a disk another session had mounted through apfs-fuse) and then began
+   uploading that disk's models; `~/tmp` (610 G of scratch) was next. Since
+   2026-12-10 the module excludes `~/tmp` and `~/mnt`, and its mount audit fails
+   every evo-x2 build for a declared mount under a backed-up path that is
+   neither excluded nor listed in `services.offsite-borg.crossedMounts`. A mount
+   made by hand is declared nowhere: put it under `~/mnt`.
 7. **Verify**: `borg list <repo>` shows `evo-x2-<timestamp>`;
    `/var/lib/borg-offsite/.last_success` exists; `backup_healthy{backup="offsite-borg"} 1`
    and `backup_ever_succeeded{backup="offsite-borg"} 1` in node_exporter
@@ -168,6 +185,18 @@ sudo -E borg break-lock   # with the env block above sourced
 
 # Single-file restore (full restore runbook: docs/services/offsite-borg-restore.md)
 sudo -E borg extract ::evo-x2-<timestamp> home/lars/path/to/file
+
+# What a running seed is reading (the job runs as root, so /proc needs sudo).
+# borg keeps one directory fd per level of the path it is in: read the deepest.
+pgrep -af 'borg-wrapped create' | scripts/redact-argv.sh
+sudo ls -l /proc/<borg pid>/fd
+sudo cat /proc/<ssh pid>/io        # wchar = bytes sent to the StorageBox
+
+# Hold a run, and the next fire. A stopped oneshot is booked as
+# Result=signal and fires the failure toast and the Gatus alert: announce it.
+sudo systemctl stop borgbackup-job-hetzner.service
+sudo systemctl stop borgbackup-job-hetzner.timer   # back at the next boot
+sudo systemctl start borgbackup-job-hetzner.timer  # release the hold
 ```
 
 (Root-only paths: the sops secrets render 0400 root because the job runs as
@@ -209,3 +238,27 @@ root; run ad-hoc borg under `sudo -E` with the env above.)
   dormant the drill runs only on out-of-band credentials (`--local` /
   recovery copy). Known residual: §16's absent-unit SKIP does not yet
   consult the enable flag (queued in `docs/todo/storage.md`).
+- **Mounts under a backed-up path** (2026-12-10): borg crosses filesystem
+  boundaries, so a mount there joins the archive unless it is excluded. The
+  first fire read an 8 TiB sparse Docker image behind `~/mnt/extra1`, a
+  FileVault APFS volume that another session had mounted read-only through
+  apfs-fuse to copy it to the pool (`docs/agents/storage.md`; that reader
+  returns zeros for a failed read, so nothing copied from it can be trusted).
+  It then began uploading that disk's models at about 2 MB/s, with `~/tmp`
+  (610 G of agent scratch on the Samsung) next. `~/tmp` and `~/mnt` are
+  excluded since 2026-12-10, and the module's mount audit fails the
+  evaluation for a declared mount under a backed-up path that is neither
+  excluded nor listed in `services.offsite-borg.crossedMounts`. A mount under
+  an excluded parent passes. Checks: `offsite-borg-mount-audit` and the
+  evo-x2 side of `offsite-borg-positive-render`.
+- **A killed run keeps the repository lock for minutes** (measured
+  2026-12-10): after `systemctl stop` at 16:25:37, `borg list` still failed
+  at 16:30:47 (`Failed to create/acquire the lock … lock.exclusive (timeout)`)
+  and returned rc 0 at 16:37:54. Until it clears, the job script reads the
+  failed `borg list` as "no repository" and runs `borg init`, which borg
+  1.4.5 refuses on an existing repository ("A repository already exists"):
+  a failed fire, not a damaged one. After a crash, wait, or run
+  `borg break-lock` as above, before you start the job by hand.
+- **The older `borg-repository` (2025-05-03) on the same StorageBox is not
+  ours and stays.** KEEP (owner 2026-11-04, said again 2026-12-10). Its
+  writer is unknown; `pihole/` and `pvc-*` were kept in the same ruling.
