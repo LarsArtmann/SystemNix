@@ -23,9 +23,9 @@
 # checks, against what is already on the pool), EXTRA1_BWLIMIT (KiB/s),
 # EXTRA1_EXCLUDES="a b c" (space-separated, SRC-relative, replaces the default
 # set below; an EMPTY string copies all), EXTRA1_OWNER="user:group" (default
-# lars:users; an EMPTY string leaves every file owned by whoever runs this),
-# EXTRA1_FIXTURE=1 (a fixture tree, not a disk: needs neither root, nor a FUSE
-# mountpoint, nor the pool — the selftest runs on this).
+# lars:users, none in a fixture run; an EMPTY string leaves every file owned
+# by whoever runs this), EXTRA1_FIXTURE=1 (a fixture tree, not a disk: needs
+# neither root, nor a FUSE mountpoint, nor the pool; the selftest runs on this).
 #
 # Why each step exists:
 #   copy    rsync -a verifies every transferred file with a strong checksum, so
@@ -62,7 +62,13 @@ FIXTURE="${EXTRA1_FIXTURE:-0}"
 VERIFY="${EXTRA1_VERIFY:-0}"
 VERIFY_ONLY="${EXTRA1_VERIFY_ONLY:-0}"
 BWLIMIT="${EXTRA1_BWLIMIT:-0}"
-OWNER="${EXTRA1_OWNER-lars:users}"
+if [ -n "${EXTRA1_OWNER+set}" ]; then
+  OWNER="$EXTRA1_OWNER"
+elif [ "$FIXTURE" = "1" ]; then
+  OWNER=""
+else
+  OWNER="lars:users"
+fi
 ZERO_PROBE_BYTES=$((64 * 1024 * 1024))
 
 # Default excludes (SRC-relative; anchored ones are directories):
