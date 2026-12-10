@@ -1,3 +1,16 @@
+## Live pool addendum (2026-12-10 18:55, offsite Borg first fire stopped after 9 h 55 min: borg crossed into mounts under the home path; fix in tree; timer held; deploy waits on the guard trips)
+
+Report: [2026-12-09_22-55_offsite-borg-root-cause-proven-repository-created-by-hand-auto-create-pin-and-fixture-proven-in-worktree-not-ported-status-self-review.md](./2026-12-09_22-55_offsite-borg-root-cause-proven-repository-created-by-hand-auto-create-pin-and-fixture-proven-in-worktree-not-ported-status-self-review.md), addendum 2026-12-10.
+Follow-up to the owner's "Did the backup work?": no archive yet. The 2026-12-10 06:30 fire was the first in about 35 to reach `borg create`; it ran 9 h 55 min and was stopped by
+hand at 16:25:37 (the failure toast and the "Offsite Borg Job Service" alert of 16:25 are that stop). Borg crosses filesystem boundaries, and two mounts under `/home/lars` were not
+excluded: the job spent hours on an 8 TiB sparse Docker image behind `~/mnt/extra1` (the Extra1 disk, mounted through apfs-fuse by another session's copy job), then uploaded that
+disk's models at about 2 MB/s, with `~/tmp` (610 G of scratch) next; 63.3 GB reached the box (77.4 GB used of 1 TB). In tree since 17:55, not deployed: excludes for `/home/lars/tmp`
+and `/home/lars/mnt`, a mount audit that fails every evo-x2 build for a declared mount under a backed-up path that is neither excluded nor listed in
+`services.offsite-borg.crossedMounts`, and the auto-create flag with its pin. Checks `offsite-borg-init-parent`, `offsite-borg-mount-audit` and `offsite-borg-positive-render`
+are green; four mutation runs went red for the intended reason. The timer is held (`inactive`) until that deploy; the deploy entry gate refuses for 60 min after each guard trip
+(last read 18:13:01). Owner ruling: the older `borg-repository` on the StorageBox is KEEP. Queue: the auto-create row is ticked in both surfaces and the first-archive watch row
+carries the state. `checks.x86_64-linux.nix-import-lint` is red on a finding that is not this session's (`platforms/nixos/rpi3/default.nix` references a sops file that is not in the tree).
+
 ## Live pool addendum (2026-12-10 18:10, the red ai-meter page was the queue on this host: z.ai failed no call; two page defects found; runbook updated; nothing deployed)
 
 Report: [2026-12-10_18-10_ai-meter-red-page-was-the-local-queue-not-a-zai-failure-two-page-defects-found-runbook-updated-nothing-deployed-status-self-review.md](./2026-12-10_18-10_ai-meter-red-page-was-the-local-queue-not-a-zai-failure-two-page-defects-found-runbook-updated-nothing-deployed-status-self-review.md)
