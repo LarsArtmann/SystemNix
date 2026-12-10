@@ -1648,9 +1648,9 @@ sdimage_check() {
   # the captured output or the path/JSON would be unparsable.
   path=$(nix build --impure --no-link --print-out-paths \
     --expr "(builtins.getFlake \"path:$dir\").nixosConfigurations.\"rpi3-dns\".config.systemd.services.expand-root-partition.serviceConfig.ExecStart" 2>/dev/null) || {
-    say "FAIL [sdimage]: ExecStart script did not build/eval: $(grep -m2 -E 'error:' <<<"$path")"
-    return 1
-  }
+      say "FAIL [sdimage]: ExecStart script did not build/eval: $(grep -m2 -E 'error:' <<<"$path")"
+      return 1
+    }
   local script flat
   script=$(cat "$path")
   # The partNum pipeline spans three script lines: flatten before matching.
