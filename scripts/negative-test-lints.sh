@@ -948,6 +948,28 @@ eval_case lnaformat bare-ip-readded fail 'dnsblockd-lna-shape: LocalNetworkAcces
 eval_case lnaformat comment-control pass '' \
   'append:modules/nixos/services/dnsblockd-cert-trust.nix:# negative-test immunity control'
 
+# ── browser policy guard check: legs no module assertion twins (2026-12-10) ──
+# checks.x86_64-linux.browser-policy-guards reads what evo-x2 and the
+# MacBook render. Its macOS parity leg and its KeePassXC ini leg have no
+# twin among the module assertions, so a regression reaches only this check:
+# a plist in another domain, a drifted value, the old "policy" wrapper, a
+# lost or flipped vault key. The 2026-12-09 class: three toplevels evaluated
+# green while the Linux ini had lost LockDatabaseScreenLock.
+run_case policyguards darwin-domain-drift browser-policy-guards fail 'browser-policy-guards: the rendered browser policies are wrong' \
+  'sed:platforms/darwin/programs/chrome.nix:s|heliumPolicyBundleId = "org.chromium.Chromium";|heliumPolicyBundleId = "net.imput.helium";|'
+run_case policyguards darwin-value-drift browser-policy-guards fail 'browser-policy-guards: the rendered browser policies are wrong' \
+  'sed:platforms/darwin/programs/chrome.nix:s|<string>\${builtins.toJSON keePassXcBrowserSettings}</string>|<string>{"passkeys":true,"passkeysFallback":false}</string>|'
+run_case policyguards darwin-policy-wrapper browser-policy-guards fail 'browser-policy-guards: the rendered browser policies are wrong' \
+  'sed:platforms/darwin/programs/chrome.nix:s|<key>settings</key>|<key>policy</key>|'
+run_case policyguards linux-screenlock-pin-lost browser-policy-guards fail "the linux KeePassXC ini, \[Security\] lacks 'LockDatabaseScreenLock=true'" \
+  'sed:platforms/common/programs/keepassxc.nix:s|LockDatabaseScreenLock = true;|LockDatabaseIdleSeconds = 3600;|'
+run_case policyguards linux-idle-lock-back browser-policy-guards fail "the linux KeePassXC ini, \[Security\] lacks 'LockDatabaseIdle=false'" \
+  'sed:platforms/nixos/desktop/niri-wrapped.nix:s|settings.Security.LockDatabaseIdle = false;|settings.Security.LockDatabaseIdle = true;|'
+run_case policyguards darwin-idle-lock-off browser-policy-guards fail "the darwin KeePassXC ini, \[Security\] must not carry 'LockDatabaseIdle=false'" \
+  'sed:platforms/common/programs/keepassxc.nix:s|LockDatabaseScreenLock = true;|LockDatabaseScreenLock = true;\n        LockDatabaseIdle = false;|'
+run_case policyguards comment-control browser-policy-guards pass '' \
+  'append:flake/parts/checks/browser-policy-guards.nix:# negative-test immunity control'
+
 # ── vhost⇒registry blind-spot audit (2026-10-25 §f.3) ──
 # A hand-rolled caddy vHost with no services.integration entry is
 # invisible to every registry fan-out (tile/gatus/OIDC) — the class that
