@@ -101,7 +101,10 @@ _: {
               # CAP_FOWNER for the sticky-dir rename over a foreign-owned
               # prom (mail-relay class). No device access needed.
               CapabilityBoundingSet = "CAP_FOWNER";
-              MemoryMax = "128M";
+              # 512M (2026-12-10, was 128M): journal walks charge page cache
+              # to the cgroup; a small budget made each run a cold re-read
+              # (unit-budget thrash, stability.md).
+              MemoryMax = "512M";
             })
             (serviceOneshotDefaults { })
           ];
