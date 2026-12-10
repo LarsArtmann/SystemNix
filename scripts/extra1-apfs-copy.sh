@@ -8,9 +8,10 @@
 # ~/.cache/kaby/extra1-copy.sh in the session that proved it (the previous
 # session's tooling was lost from that directory, which is why it moved here).
 #
-# Run as root, because the block device is root-owned and so is the FUSE mount:
-#   sudo bash scripts/extra1-apfs-copy.sh
-#   nix run .#apfs-copy        (the same script; elevates itself)
+# Run as root, because the block device is root-owned and so is the FUSE mount.
+# Every form works; one that starts without root elevates itself once:
+#   bash scripts/extra1-apfs-copy.sh
+#   nix run .#apfs-copy
 #
 # Exit codes:
 #   0  copied, and every verdict clean
@@ -227,6 +228,22 @@ vanished_paths() {
 }
 
 main() {
+  # The device and its FUSE mount are root-only, so a run that starts without
+  # root elevates itself once (pre-reboot-check pattern: PATH is passed on,
+  # because sudo's secure_path would drop the tools an app wrapper declares).
+  # The EXTRA1_* settings travel as arguments: sudo strips the environment.
+  # A fixture run never elevates, it needs no privilege at all.
+  if [ "$FIXTURE" != "1" ] && [ "$(id -u)" -ne 0 ]; then
+    sudo_bin=/run/wrappers/bin/sudo
+    [ -x "$sudo_bin" ] || sudo_bin="$(command -v sudo || true)"
+    if [ -z "$sudo_bin" ]; then
+      log "✗ a copy needs root (the device and its FUSE mount are root-only) and no sudo was found; run: sudo bash $0"
+      exit 1
+    fi
+    settings=()
+    for name in "${!EXTRA1_@}"; do settings+=("${name}=${!name}"); done
+    exec "$sudo_bin" env PATH="$PATH" "${settings[@]}" bash "$0" "$@"
+  fi
   log "run ${RUN_ID}: ${SRC} -> ${DEST} (log ${LOG})"
   # Which file ran. The first copy of this tool lived in a cache directory
   # that was swept; a log that names its script stays explainable.
@@ -248,7 +265,7 @@ main() {
     fuse*) ;;
     *) die "${SRC} is a ${fstype} mount, not the apfs-fuse one; refusing" ;;
     esac
-    [ "$(id -u)" -eq 0 ] || die "run me as root: sudo bash $0"
+    [ "$(id -u)" -eq 0 ] || die "this run is not root (the elevation at the top of the script did not happen); run: sudo bash $0"
     mkdir -p "$DEST"
     # The pool directory exists on the root filesystem when the pool is not
     # mounted; a copy into that shadow directory fills the system disk.
