@@ -15,8 +15,9 @@ was the first to reach `create`, read for 9 h 55 min, and was stopped by hand at
 16:25:37 without an archive, because borg crosses filesystem boundaries and two
 mounts under `/home/lars` were not excluded (the Extra1 disk behind `~/mnt/extra1`
 and `~/tmp`; see "Mounts under a backed-up path" under Notes). The fix is in tree
-since 2026-12-10 17:55 and waits on a deploy; the timer is held (`inactive`) until
-that deploy. Row in `docs/todo/storage.md`: "Offsite Borg: verify the first archive
+since 2026-12-10 17:55 and waits on a deploy. The timer was held from about 16:27
+and released by the owner at 21:27:45: the next fire is 2026-12-11 06:30 on the
+live unit, generation 1043, without the excludes unless a deploy lands before. Row in `docs/todo/storage.md`: "Offsite Borg: verify the first archive
 at the 2026-12-10 06:30 fire (repository created by hand 2026-12-09)".
 
 ## What exists (2026-09-22)
