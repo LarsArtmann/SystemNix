@@ -735,6 +735,13 @@ in
         # the next deploy — until then the twins are kept in sync by
         # dual-push (touchbase precedent).
         "lead-engine"
+        # Native-since-inception (2026-12-10): created PRIVATE via SSH
+        # push-to-create, GitHub twin created PRIVATE and pushed by hand.
+        # No .github/ directory, so the repo-scoped sync PAT suffices.
+        # Push mirror NOT hand-attached; phase 5 attaches it (8h +
+        # sync_on_commit) on the next deploy — until then the twins are
+        # kept in sync by dual-push (lead-engine precedent).
+        "rack-twin"
       ];
       immich = {
         enable = true;
