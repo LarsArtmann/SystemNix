@@ -486,7 +486,10 @@ _: {
                 }
                 (harden {
                   CapabilityBoundingSet = "CAP_FOWNER CAP_DAC_OVERRIDE";
-                  MemoryMax = "1G";
+                  # 2G (2026-12-10, was 1G): the 10-min journal window charges
+                  # page cache to the cgroup; 1G still forced cold re-reads on
+                  # a busy journal (unit-budget thrash, stability.md).
+                  MemoryMax = "2G";
                   ReadWritePaths = [
                     "/var/lib/prometheus-node-exporter/textfile_collectors"
                     "/var/lib/niri-health-metrics"
