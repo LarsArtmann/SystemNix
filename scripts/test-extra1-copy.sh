@@ -21,7 +21,11 @@ REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 COPY_SCRIPT="${EXTRA1_COPY_SCRIPT:-$REPO_ROOT/scripts/extra1-apfs-copy.sh}"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/extra1-copy-selftest.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
+# EXTRA1_SELFTEST_KEEP=1 leaves the work directory (fixture trees, every run's
+# log) behind for a look at what a failing assertion saw.
+if [ -z "${EXTRA1_SELFTEST_KEEP:-}" ]; then
+  trap 'rm -rf "$WORK"' EXIT
+fi
 
 MiB=$((1024 * 1024))
 PROBE_BYTES=$((64 * MiB))
@@ -103,14 +107,19 @@ new_case() {
   CASE_DIR="$WORK/$1"
   CASE_SRC="$CASE_DIR/src"
   CASE_DEST="$CASE_DIR/dest"
-  CASE_LOG="$CASE_DIR/run.log"
+  CASE_LOG=""
   CASE_RC=0
+  RUN_N=0
   mkdir -p "$CASE_SRC" "$CASE_DEST"
 }
 
 # One run over the fixture tree. The arguments are VAR=value assignments and
 # come last, so a case can override anything set here.
 run_copy() {
+  # A new log per run: the script appends to a log that already exists, and
+  # an assertion about "the last run" must not read an earlier one's lines.
+  RUN_N=$((RUN_N + 1))
+  CASE_LOG="$CASE_DIR/run-$RUN_N.log"
   CASE_RC=0
   env EXTRA1_SRC="$CASE_SRC" EXTRA1_DEST="$CASE_DEST" EXTRA1_LOG="$CASE_LOG" EXTRA1_FIXTURE=1 "$@" \
     bash "$COPY_SCRIPT" >"$CASE_DIR/stdout" 2>&1 || CASE_RC=$?
@@ -119,6 +128,8 @@ run_copy() {
 # One run the way a real run starts: no fixture flag, so the preflight is the
 # production one.
 run_unmounted() {
+  RUN_N=$((RUN_N + 1))
+  CASE_LOG="$CASE_DIR/run-$RUN_N.log"
   CASE_RC=0
   env EXTRA1_SRC="$1" EXTRA1_DEST="$CASE_DEST" EXTRA1_LOG="$CASE_LOG" \
     bash "$COPY_SCRIPT" >"$CASE_DIR/stdout" 2>&1 || CASE_RC=$?
@@ -195,7 +206,7 @@ case_zero_report() {
 
 case_probe_window() {
   echo "case: zeros up to the probe window do not make a file all-zero"
-  new_case probe-window
+  new_case probe_window
   make_base_tree
   {
     head -c "$PROBE_BYTES" /dev/zero
@@ -230,7 +241,7 @@ case_sparse() {
 
 case_default_excludes() {
   echo "case: the default excludes stay out, and only they"
-  new_case default-excludes
+  new_case default_excludes
   make_base_tree
   make_exclude_tree
   run_copy
@@ -249,7 +260,7 @@ case_default_excludes() {
 
 case_empty_excludes() {
   echo "case: an empty EXTRA1_EXCLUDES copies everything"
-  new_case empty-excludes
+  new_case empty_excludes
   make_base_tree
   make_exclude_tree
   run_copy EXTRA1_EXCLUDES=
@@ -266,7 +277,7 @@ case_empty_excludes() {
 
 case_custom_excludes() {
   echo "case: EXTRA1_EXCLUDES replaces the default set instead of adding to it"
-  new_case custom-excludes
+  new_case custom_excludes
   make_base_tree
   make_exclude_tree
   run_copy EXTRA1_EXCLUDES="root/docker private-dir"
@@ -349,12 +360,12 @@ case_lists() {
 
 ALL_CASES=(
   names
-  zero-report
-  probe-window
+  zero_report
+  probe_window
   sparse
-  default-excludes
-  empty-excludes
-  custom-excludes
+  default_excludes
+  empty_excludes
+  custom_excludes
   refuses
   checksum
   lists
@@ -364,7 +375,7 @@ ALL_CASES=(
 # btrfs)? Then "allocated little" says nothing about sparseness, and the leg
 # built on it cannot tell a sparse copy from a dense one.
 SPARSE_TESTABLE=1
-printf 'probe\n' >"$WORK/probe-allocation"
+mkdir -p "$WORK/probe-allocation"
 head -c "$MiB" /dev/zero >"$WORK/probe-allocation/zeros.bin"
 if [ "$(allocated_kib "$WORK/probe-allocation/zeros.bin")" -le 64 ]; then
   SPARSE_TESTABLE=0
@@ -405,9 +416,9 @@ else
     echo "  SKIP the --sparse mutation: sparseness cannot be measured on this filesystem"
   fi
   mutate 's|--no-group --checksum --dry-run|--no-group --dry-run|' checksum "--checksum in the verify pass (a tampered file called identical)"
-  mutate 's#(/|[[:space:]]|$)#(/|$)#' default-excludes "the end anchor of an exclude (an excluded directory leaks into the list)"
-  mutate 's#\[ "$whole" -eq 0 \]#[ 0 -eq 0 ]#' probe-window "the whole-file read behind the zero probe"
-  mutate 's#exit "\$((verdict_failed \* 2))"#exit 0#' zero-report "the exit code of a failed verdict"
+  mutate 's#(/|\[[:space:\]\]|\$)#(/|\$)#' default_excludes "the end anchor of an exclude (an excluded directory leaks into the list)"
+  mutate 's#\[ "$whole" -eq 0 \]#[ 0 -eq 0 ]#' probe_window "the whole-file read behind the zero probe"
+  mutate 's#exit "\$((verdict_failed \* 2))"#exit 0#' zero_report "the exit code of a failed verdict"
   # Control: a change that is only a comment must leave the suite green.
   control="$WORK/control.sh"
   sed 's|^# Why each step exists:|# Why each step exists (control):|' "$COPY_SCRIPT" >"$control"
