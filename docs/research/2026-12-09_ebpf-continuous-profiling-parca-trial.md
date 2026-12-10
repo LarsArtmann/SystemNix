@@ -130,16 +130,30 @@ BuildFlow has `test-race`, `test-coverage` and `test-compile` for Go and no benc
 6. **Build flags**: `GOAMD64=v3` for x86_64-only binaries is cheap and unproven here; measure per binary with benchstat, and keep the default for aarch64 (rpi3-dns).
 7. **Host-level**, from §4: gatus `pat()` on large bodies, the build tooling share, monitors left open.
 
-## 7. Limits of this research
+## 7. Unit shapes: what transient-unit probes found (2026-12-09/10)
+
+The first version of the module passed a units-only eval and would have failed at start on the deployed host. Transient-unit probes (`systemd-run`, the module's own sandbox properties, scratch under `/run`, no tracked file touched) found four defects before any deploy:
+
+| Finding | Evidence | Where it is pinned |
+| ------- | -------- | ------------------ |
+| The server exits 1 on `--analytics-opt-out` ("unknown flag"). That flag belongs to the agent, which ships anonymous usage statistics ON by default | `parca --help` at 0.29.1 has no analytics flag; the probe unit failed with status 1 | build-time flag-contract gate (`system.extraDependencies`): every flag either unit passes must appear in that binary's `--help` |
+| The server's `--storage-path` defaults to `data`, relative to its working directory, which is `/` for a system unit: the metastore would go to `/data/metastore` | the first session's repo pollution (`data/metastore/*`, badger files) and `--storage-path` on `parca --help` | assertion and negative leg `server-storage-path-dropped` |
+| The agent does nothing until the store answers: five gRPC tries about 50 s apart, then exit. Its HTTP listener comes up with that connection and serves `/metrics` only (`/healthz` and `/` answer 404) | a 150 s run without a store: three tries, no listener, 143 ms CPU; with a store: `/metrics` 200, 61 KB |
+| The server runs under `IPAddressAllow=localhost` with `IPAddressDeny=any`, `--debuginfod-upstream-servers=` and `--profile-share-server=` empty | server active, agent delivered 320 `comm` names in 45 s under those settings | assertion and negative leg `server-network-opened` |
+
+Measured in the same probes: a graceful stop keeps the unflushed samples (334 `comm` names still readable after a restart with no write-ahead log), so the log matters for crashes, freezes and power loss only; badger's metastore value log is a 2 GB sparse file (report allocated bytes, not `du -sb`); one merged pprof over ten minutes of the whole host is 110 KB of base64; sampling alone costs the agent about a fifth of a core on this host (15 s of CPU in 69 s with debuginfo upload switched off).
+
+## 8. Limits of this research
 
 - Trial windows were minutes to tens of minutes on a host with 5+ parallel sessions. Steady-state debuginfo churn after the first census is not separated from census catch-up; `parca_debuginfo_build_ids` answers it after a few days.
 - No profile of a Rust service under load was taken (monitor365 idled at 0.7 % of a core).
 - The crush rendering hypotheses in §4 are untested.
 
-## 8. Sources
+## 9. Sources
 
 - Parca: `gh api repos/parca-dev/parca/contents/<path>?ref=v0.29.1` for `parca.yaml`, `pkg/config/config.go`, `pkg/server/server.go`, `pkg/profile/profile.go`, `proto/parca/query/v1alpha1/query.proto`.
 - parca-agent: `gh api repos/parca-dev/parca-agent/readme` (v0.52.0 line), `parca-agent --help` of the nixpkgs 0.49.1 binary, issue #3290 via `gh search issues`.
 - crush: source clone at `~/.cache/perf-eval/crush-src`, files named in §5.
 - Live trials: `~/.cache/perf-eval/parca-trial/*.log`, `~/.cache/perf-eval/live/`.
 - Fleet inventory: `~/.cache/perf-eval/inventory/{go,rust}.tsv`, script `~/.cache/perf-eval/inventory.sh`.
+- Unit-shape probes (§7): transient units on evo-x2, scratch scripts `~/.cache/perf-eval/probe/run{2,3}.sh` and their logs (not in the repo).
