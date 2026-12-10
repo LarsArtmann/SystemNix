@@ -462,13 +462,15 @@ case_walk_errors() {
   mkdir -p "$CASE_SRC/locked-dir"
   printf 'inside\n' >"$CASE_SRC/locked-dir/f"
   chmod 000 "$CASE_SRC/locked-dir"
-  run_copy EXTRA1_VERIFY_ONLY=1
+  run_copy
   chmod 755 "$CASE_SRC/locked-dir"
-  # The entry is in neither list, so the comparison itself is clean. That is
-  # the blind spot: only the walk's own message shows the entry exists.
+  # The directory itself is in both lists (rsync created it on the pool), the
+  # file inside it in neither: no walk could read it. That is the blind
+  # spot, and the comparison is clean over it.
   log_has "✓ every source entry exists on the pool with the same size" "the comparison cannot see what no walk could read"
   log_has "✗ entries the directory walks could not read: 1" "the walks' messages are counted once per entry, not once per walk"
-  log_has "locked-dir': Permission denied" "and the message names the entry and the reason"
+  log_has "find: '$CASE_SRC/locked-dir': Permission denied" "and the message names the entry and the reason"
+  expect_no_file "$CASE_DEST/locked-dir/f" "the file inside was not copied"
   expect_eq "$CASE_RC" 2 "exit code 2 (a human has to look)"
 }
 

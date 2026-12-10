@@ -288,7 +288,7 @@ main() {
 
   # --- names the reader may skip --------------------------------------------
   log "counting names with a character outside the Basic Multilingual Plane (one walk of the source) ..."
-  find "$SRC" -mindepth 1 -print0 2>>"$WALK_ERR_FILE" | LC_ALL=C grep -z "$NONBMP_BYTES" >"$NONBMP_FILE" || true
+  LC_ALL=C find "$SRC" -mindepth 1 -print0 2>>"$WALK_ERR_FILE" | LC_ALL=C grep -z "$NONBMP_BYTES" >"$NONBMP_FILE" || true
   nonbmp_n="$(tr -cd '\0' <"$NONBMP_FILE" | wc -c)"
   if [ "$nonbmp_n" -eq 0 ]; then
     log "names with a character outside the Basic Multilingual Plane: none (listed in ${NONBMP_FILE})"
@@ -373,12 +373,18 @@ main() {
   else
     src_filter=(grep -zvE "$exclude_re")
   fi
-  find "$SRC" -mindepth 1 -type d -printf '%P\tD\0' 2>>"$WALK_ERR_FILE" | "${src_filter[@]}" >"$src_list" || true
-  find "$SRC" -mindepth 1 -type l -printf '%P\tL\t%l\0' 2>>"$WALK_ERR_FILE" | "${src_filter[@]}" >>"$src_list" || true
-  find "$SRC" -mindepth 1 ! -type d ! -type l -printf '%P\t%s\0' 2>>"$WALK_ERR_FILE" | "${src_filter[@]}" >>"$src_list" || true
-  find "$DEST" -mindepth 1 -type d -printf '%P\tD\0' 2>>"$WALK_ERR_FILE" >"$dst_list"
-  find "$DEST" -mindepth 1 -type l -printf '%P\tL\t%l\0' 2>>"$WALK_ERR_FILE" >>"$dst_list"
-  find "$DEST" -mindepth 1 ! -type d ! -type l -printf '%P\t%s\0' 2>>"$WALK_ERR_FILE" >>"$dst_list"
+  # find's messages are forced into the C locale: one shape, whatever the
+  # caller's locale (it quoted with ‘’ in a UTF-8 one and with '' in C).
+  {
+    LC_ALL=C find "$SRC" -mindepth 1 -type d -printf '%P\tD\0' | "${src_filter[@]}" || true
+    LC_ALL=C find "$SRC" -mindepth 1 -type l -printf '%P\tL\t%l\0' | "${src_filter[@]}" || true
+    LC_ALL=C find "$SRC" -mindepth 1 ! -type d ! -type l -printf '%P\t%s\0' | "${src_filter[@]}" || true
+  } >"$src_list" 2>>"$WALK_ERR_FILE"
+  {
+    LC_ALL=C find "$DEST" -mindepth 1 -type d -printf '%P\tD\0' || true
+    LC_ALL=C find "$DEST" -mindepth 1 -type l -printf '%P\tL\t%l\0' || true
+    LC_ALL=C find "$DEST" -mindepth 1 ! -type d ! -type l -printf '%P\t%s\0' || true
+  } >"$dst_list" 2>>"$WALK_ERR_FILE"
   LC_ALL=C sort -z -o "$src_list" "$src_list"
   LC_ALL=C sort -z -o "$dst_list" "$dst_list"
   src_n="$(tr -cd '\0' <"$src_list" | wc -c)"
@@ -408,7 +414,7 @@ main() {
         zero_count=$((zero_count + 1))
       fi
     fi
-  done < <(find "$DEST" -type f -print0 2>>"$WALK_ERR_FILE")
+  done < <(LC_ALL=C find "$DEST" -type f -print0 2>>"$WALK_ERR_FILE" || true)
   if [ "$zero_count" -eq 0 ]; then
     log "✓ no all-zero files (every file read at least its first 64 MiB through; the list is in ${ZERO_FILE})"
   else
