@@ -20,7 +20,7 @@ Two SSO layers, both backed by **Pocket ID** (passkey-only OIDC IdP at `auth.<do
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | **Layer 0 — No auth (LAN-only)**        | Read-only public data, no auth needed. Caddy uses plain `reverse_proxy` or `file_server`. No SSO integration                                                              | **systemd-graph**, **systemd-timer-monitor**                                       |
 | **Layer 1 — Native OIDC**               | App integrates directly with Pocket ID (in-app login button or auto-launch). The Pocket ID client is the registry entry's `oidc` block; Caddy uses **plain `reverse_proxy`** (NOT `protectedVHost`), eval-enforced since 2026-12-10 | Forgejo, **Gatus**, **Browser History**, **Paperless**, **CV**, **Kith CRM**, **MediaAtlas**, Miniflux, GeoMetrikks, OpenCloud, Immich, Reports, Summit Planner, dnsblock, Monitor365       |
-| **Layer 2 — oauth2-proxy forward-auth** | App has no native auth; Caddy `protectedVHost` gates external access behind a Pocket ID login. LAN access is open                                                         | PapDashboard, Taskchampion, OpenSEO†, Crush Daily, **SearXNG**, **SigNoz**, and every other registry entry with `vHost.layer = "protected"` (28 — the generated Service Matrix in `integration-registry.md` is the list) |
+| **Layer 2 — oauth2-proxy forward-auth** | App has no native auth; Caddy `protectedVHost` gates external access behind a Pocket ID login. LAN access is open                                                         | PapDashboard, Taskchampion, OpenSEO†, Crush Daily, **SearXNG**, **SigNoz**, and every other registry entry with `vHost.layer = "protected"` (the generated Service Matrix in `integration-registry.md` is the list) |
 
 > **SigNoz** runs in impersonation mode (every request = root admin, no internal auth). OIDC is Enterprise-only ($4k/mo). Uses standard Layer 2 `protectedVHost`: LAN bypass (direct proxy), external forward-auth via oauth2-proxy. The previous unconditional forward-auth (no LAN bypass) caused 500 errors for ALL users when oauth2-proxy hiccuped — `protectedVHost` fixes this by keeping LAN traffic off the oauth2-proxy path entirely.
 
@@ -40,7 +40,7 @@ media-atlas (the map hub, Layer 1 since 2026-12-07) is the systemd-credential va
 
 **Native OIDC is NOT free for most services** — verify upstream support before assuming:
 
-- Homepage: no built-in auth at all (proxy-only by design)
+- PapDashboard (`dash`, the former Homepage): no in-app login for the browser surface by upstream contract (SSE cannot carry auth headers), so the `protected` vHost is the gate (`modules/nixos/services/papdashboard.nix` header)
 - SigNoz: OIDC Enterprise-only ($4k/mo). Runs in impersonation mode (no internal auth). Uses Layer 2 `protectedVHost` — LAN bypass + external forward-auth
 - Twenty: SSO gated behind a billing entitlement
 - Custom LarsArtmann Go services: require upstream OIDC code in their repos

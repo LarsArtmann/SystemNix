@@ -1367,7 +1367,7 @@ The ten rows worth the first hour of a session, re-ranked at every session start
 - [ ] [ready] **Add or de-reference the nonexistent `caddy-mutant` negative-test case** — [docs/todo/pipeline.md](docs/todo/pipeline.md)
 - [ ] [ready] **Extend dead-guard-lint v2 to non-`-z`/`-n` guard forms (the census `:967` blind-spot class)** — [docs/todo/pipeline.md](docs/todo/pipeline.md)
 - [ ] [blocked:user] **Triage the 5 remaining failing VM tests (disko-layout/hermes/hot-user-caches/crush-hot-db/restic-app-dumps) with provenance** (browser-history closed 2026-10-07: step-2 freshness-503 deadlock fixed, suite green) — [docs/todo/pipeline.md](docs/todo/pipeline.md)
-- [ ] [ready] **Refresh the SSO-layer table in `docs/agents/sso-dns.md` vs the registry (fleet drifted; table moved out of AGENTS.md in the 2026-10-01 restructure)** — [docs/todo/pipeline.md](docs/todo/pipeline.md)
+- [x] [ready] **Refresh the SSO-layer table in `docs/agents/sso-dns.md` vs the registry (fleet drifted; table moved out of AGENTS.md in the 2026-10-01 restructure)** — [docs/todo/pipeline.md](docs/todo/pipeline.md)
 - [ ] [watch] **voice/whisper dns-local additions + exemption drop when voice-agents lands** — [docs/todo/services.md](docs/todo/services.md)
 - [ ] [watch] **Layer classification via forward_auth substring (non-forward-auth gate would misclassify)** — [docs/todo/services.md](docs/todo/services.md)
 - [ ] [decision] **Explicit `servers { protocols h1 h2 h3 }` pin for declarative h3 posture** — [docs/todo/services.md](docs/todo/services.md)

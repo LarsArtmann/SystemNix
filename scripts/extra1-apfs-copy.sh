@@ -260,9 +260,9 @@ main() {
   find "$SRC" -mindepth 1 -print0 | LC_ALL=C grep -z "$NONBMP_BYTES" >"$NONBMP_FILE" || true
   nonbmp_n="$(tr -cd '\0' <"$NONBMP_FILE" | wc -c)"
   if [ "$nonbmp_n" -eq 0 ]; then
-    log "names with a character outside the Basic Multilingual Plane: none (the list is in ${NONBMP_FILE})"
+    log "names with a character outside the Basic Multilingual Plane: none (listed in ${NONBMP_FILE})"
   else
-    log "names with a character outside the Basic Multilingual Plane: ${nonbmp_n} (the list is in ${NONBMP_FILE})"
+    log "names with a character outside the Basic Multilingual Plane: ${nonbmp_n} (listed in ${NONBMP_FILE})"
     log "  the reader could not open 3 files on 2026-12-10 and all 3 carried such a character; whatever it skips is named by the entry-list verdict"
   fi
 
@@ -354,7 +354,7 @@ main() {
     # `<` is the source, `>` the pool. The whole comparison goes to a file:
     # a run that was interrupted differs in thousands of rows.
     diff <(tr '\0' '\n' <"$src_list") <(tr '\0' '\n' <"$dst_list") >"$LIST_DIFF_FILE" || true
-    fail_verdict "file lists differ: $(grep -c '^[<>]' "$LIST_DIFF_FILE" || true) rows (< the source, > the pool; all of them in ${LIST_DIFF_FILE}), first 20:"
+    fail_verdict "file lists differ: $(grep -c '^[<>]' "$LIST_DIFF_FILE" || true) rows (< the source, > the pool); first 20 below, every row is in ${LIST_DIFF_FILE}"
     sed -n '1,20p' "$LIST_DIFF_FILE"
   fi
 
@@ -376,7 +376,7 @@ main() {
   if [ "$zero_count" -eq 0 ]; then
     log "✓ no all-zero files (every file read at least its first 64 MiB through; the list is in ${ZERO_FILE})"
   else
-    fail_verdict "${zero_count} all-zero file(s) -- check each one on the Mac before deleting anything (all of them in ${ZERO_FILE}):"
+    fail_verdict "${zero_count} all-zero file(s) -- check each one on the Mac before deleting anything; every hit is in ${ZERO_FILE}:"
     sed 's/^/    /' "$ZERO_FILE"
   fi
 

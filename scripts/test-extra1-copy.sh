@@ -448,8 +448,7 @@ case_nonbmp() {
   expect_eq "$CASE_RC" 0 "such names are counted, not refused: exit code 0"
   # Three-byte characters (ü, ß, €, 日本語) are inside the BMP and do not count.
   log_has "names with a character outside the Basic Multilingual Plane: 3" "a file, a directory, and the file below it carry one"
-  nonbmp_list="$(path_in_log 'are listed in ' | sed 's/)$//')"
-  if [ -n "$nonbmp_list" ] && tr '\0' '\n' <"$nonbmp_list" | grep -qv '^$'; then :; fi
+  nonbmp_list="$(path_in_log '(listed in ' | sed 's/)$//')"
   expect_eq "$(tr '\0' '\n' <"$nonbmp_list" 2>/dev/null | grep -c .)" 3 "the list holds exactly three names"
   expect_eq "$(tr '\0' '\n' <"$nonbmp_list" 2>/dev/null | grep -c '💯.bin')" 1 "and the emoji-named file is one of them"
   log_has "✓ every source entry exists on the pool with the same size" "and they are copied like any other name"
