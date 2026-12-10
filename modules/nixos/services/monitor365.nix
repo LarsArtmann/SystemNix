@@ -1277,11 +1277,17 @@
           systemd.services.monitor365-server-watchdog = {
             description = "Monitor365 server health watchdog";
             after = [ "monitor365-server.service" ];
-            serviceConfig = {
-              Type = "oneshot";
-              NoNewPrivileges = true;
-              PrivateTmp = true;
-            };
+            serviceConfig = lib.mkMerge [
+              # 1G (2026-12-10, was unbounded): the step-2 journalctl sweep
+              # charges page cache to the cgroup; an unbounded oneshot on a
+              # timer re-read the journal cold every run with no ceiling and
+              # no timeout (unit-budget thrash, stability.md).
+              (harden { MemoryMax = "1G"; })
+              {
+                Type = "oneshot";
+                TimeoutStartSec = "2min";
+              }
+            ];
             path = [
               pkgs.systemd
               pkgs.curl
