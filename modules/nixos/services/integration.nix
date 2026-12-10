@@ -603,6 +603,12 @@ _: {
                   c:
                   c.url != null && lib.hasPrefix "tcp://" c.url && !builtins.elem "[CONNECTED] == true" c.conditions
                 ) e.checks;
+              # Forward-auth doctrine (docs/agents/forward-auth.md): one auth
+              # layer per subdomain. An entry that registers a Pocket ID
+              # client signs users in itself; a `protected` vHost puts
+              # oauth2-proxy in front of that login, so every external client
+              # passes two gates (owner ruling 2026-12-10: never).
+              oidcBehindForwardAuth = e: e.enable && e.oidc != null && e.vHost.layer == "protected";
             in
             [
               {
@@ -629,6 +635,12 @@ _: {
                 assertion = lib.all (e: !tcpCheckMissingConnected e) (builtins.attrValues cfg);
                 message = "integration: tcp:// checks must carry explicit [CONNECTED] == true conditions — the [STATUS] == 200 default can never pass on a TCP probe (no HTTP status exists; chronic red that masks real outages — the 2026-11-15 Immich ML class). Give the check `conditions = [ \"[CONNECTED] == true\" ];` (Mail Relay pattern): ${
                   lib.concatStringsSep ", " (lib.attrNames (lib.filterAttrs (_: tcpCheckMissingConnected) cfg))
+                }";
+              }
+              {
+                assertion = lib.all (e: !oidcBehindForwardAuth e) (builtins.attrValues cfg);
+                message = "integration: entries register a native OIDC client (oidc) behind vHost.layer = \"protected\" — oauth2-proxy forward-auth in front of the app's own Pocket ID login is a second auth layer on one subdomain. Set vHost.layer = \"plain\" (docs/agents/forward-auth.md): ${
+                  lib.concatStringsSep ", " (lib.attrNames (lib.filterAttrs (_: oidcBehindForwardAuth) cfg))
                 }";
               }
             ];

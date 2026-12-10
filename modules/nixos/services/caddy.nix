@@ -933,7 +933,8 @@ _: {
                 };
 
                 # Immich vHost moved to the registry (services.integration.immich,
-                # Layer 2 protected). Paperless: native OIDC via Pocket ID
+                # Layer 1 plain since 2026-12-10, native OIDC like paperless).
+                # Paperless: native OIDC via Pocket ID
                 # (django-allauth) — Layer 1, plain reverse_proxy like
                 # Forgejo/Gatus. protectedVHost would double-auth (forward-auth
                 # + the app's own login). SSO-ONLY: password login is disabled
