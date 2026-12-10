@@ -202,3 +202,35 @@ Impact: C critical, H high, M medium, L low. Effort: S < 30 min, M 30 min–2 h,
 - crush: the plain package (crush runs, telemetry stays off, you enter the provider key once in its TUI on the box, no config and no credentials in the repo), or full parity with evo-x2 (Home Manager + `crush-config` + sops, which needs a kaby host key and therefore cannot exist before the first boot)?
 
 **g.3 The unreadable files** — the Linux reader has failed on every name so far that carries an emoji code point (3 of 3 at 54 %). Are the paths in d.2 worth a copy made on the Mac (a Notes export from 2026-03-31 and a picture archive from 2026-04-05), or are they junk to write off? I cannot judge their value, and I cannot read them.
+
+## Harvest log (2026-12-10 21:25, appended by the thread's third session; the body above is unchanged)
+
+Where every §f item of this report is tracked. Row names refer to the rows the third report minted (`2026-12-10_21-06_extra1-archive-verified-459630-entries-339gb-three-unreadable-copy-tool-green-kaby-dns-record-in-tree-nm-boot-race-found-a3-a5-unwritten-status-self-review.md`); "plan" is `docs/planning/2026-12-10_02-55_SUPERB-extra1-backup-completion-and-kaby-first-class-host.md`.
+
+| Items | State | Tracked where |
+| ----- | ----- | ------------- |
+| 1 | DONE: unit ended 07:41:06, rsync exit 23 | third report §a1 |
+| 2 | DONE for the entry list and the zero scan (run 2); the checksum pass ran in run 1 under an older script; one verify-only run WITH the checksum pass under the tree script is still open | plan B06 |
+| 3, 4 | OPEN, owner hands | rows "Extra1 archive: check the 20 all-zero files on the Mac" and "Extra1 archive: rescue the 3 unreadable entries on the Mac" (`docs/todo/storage.md`) |
+| 5, 6, 7, 8 | DONE: selftest 131 ok / 0 FAIL / 9 mutations, script survives rsync 23 and 24, flake check green, non-BMP preflight | third report §a3 |
+| 9, 16 | OPEN | plan B07 |
+| 10 | OPEN | plan A9 (plan addendum) |
+| 11 | OPEN | plan A3 |
+| 12 | DNS half DONE in tree (not deployed); static profile OPEN with a corrected design | plan B22 + queue row "kaby static address: stop NetworkManager's default wired profile" (`docs/todo/services.md`) |
+| 13 | DONE: 192.168.1.152 did not answer, ARP incomplete | third report scope |
+| 14 | OPEN | plan A5 |
+| 15 | OPEN: the disk is still mounted | plan B36 |
+| 17 | DONE: app `apfs-copy` built | third report §a3 |
+| 18 | OPEN | plan B13 |
+| 19 | OPEN: listed in the third report's appendix A, not yet in AGENTS.md | plan B48 |
+| 20 | DONE by the daemon: 1 commit ahead of origin at 20:45 | — |
+| 21 | NOT HARVESTED on purpose: re-messaging heuristic commits by amend is unsafe while other sessions commit onto the same line (AGENTS.md daemon-race rule) | this row |
+| 22 | DONE: one addendum in `docs/status/README.md` names all three reports of the thread | third report |
+| 23 | DONE: this log, the harvest log in the 01:12 report, and the third report's rows | — |
+| 24 | OPEN | plan B40 |
+| 25 | PARTLY: the log's verdict lines and one list file per verdict exist; no separate summary file | tool follow-up (see 01:12 harvest log, NOT HARVESTED row) |
+| 26, 27 | OPEN | plan A10 |
+| 28, 29 | OPEN: the private path lists are still in `~/.cache/kaby` | plan B49 |
+| 30 | OPEN, not minted: the queue's ratchet cap is exceeded (+27), so this session minted one row only. Carry it into the next harvest | third report §f.34 |
+| 31, 32, 33 | OPEN | plan B28, A7, A11 |
+| 34, 35, 36 | OPEN, owner decisions | rows "…join offsite Borg…" and "…`root/docker`…" (`docs/todo/storage.md`) |

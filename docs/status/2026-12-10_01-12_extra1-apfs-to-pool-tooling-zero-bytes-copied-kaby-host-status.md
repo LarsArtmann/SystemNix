@@ -162,3 +162,42 @@
 - Build artifacts: `result-kaby-iso/iso/nixos-kaby.iso` (1.6 GiB)
 - Trashed: `~/mnt/timemachine`; `rmdir`'d: `/mnt/pool/archive/macbook-timemachine-2026-12-08`
 - Untouched by design: the mounted source volume (read-only), `~/.cache/timemachine-copy` (already absent)
+
+## Harvest log (2026-12-10 21:25, appended by the thread's third session; the body above is unchanged)
+
+Where every §f item of this report is tracked. Row names refer to the rows the third report minted (`2026-12-10_21-06_extra1-archive-verified-459630-entries-339gb-three-unreadable-copy-tool-green-kaby-dns-record-in-tree-nm-boot-race-found-a3-a5-unwritten-status-self-review.md`); "plan" is `docs/planning/2026-12-10_02-55_SUPERB-extra1-backup-completion-and-kaby-first-class-host.md`.
+
+| Items | State | Tracked where |
+| ----- | ----- | ------------- |
+| 1, 2, 3 | DONE 2026-12-10: the tool compares lists by path and size (no regex), skips the exclude filter when the list is empty, 15 fixture cases | `scripts/extra1-apfs-copy.sh`, `scripts/test-extra1-copy.sh` |
+| 4, 5 | DONE: the copy ran as `extra1-copy.service` 02:51:36 to 07:41:06, 339 GB | third report §a1 |
+| 6 | DONE: source 459,630 = destination 459,630 | third report §a1 |
+| 7 | OPEN, owner hands | row "Extra1 archive: check the 20 all-zero files on the Mac" (`docs/todo/storage.md`) |
+| 8 | READ: empty difference list, rsync exit 24; a `✓` waits for the rescue of the 3 entries | plan B06 |
+| 9 | OPEN | plan B07 (runbook numbers) |
+| 10 | OPEN, owner decision | row "Extra1 archive: does the 339 GB pool copy join offsite Borg" (`docs/todo/storage.md`) |
+| 11 | OPEN: the disk is still mounted | plan B36 |
+| 12 | OPEN, owner decision | row "Extra1 archive: are `root/docker` … part of the backup or not" (`docs/todo/storage.md`) |
+| 13 | OPEN, small: `.Trashes` / `.fseventsd` stay excluded by design; one sentence in the runbook | plan B07 |
+| 14, 15, 16 | OPEN | plan A3 (B15 to B17) |
+| 17 | OPEN, design corrected (`no-auto-default`) | plan B22 + queue row "kaby static address: stop NetworkManager's default wired profile" (`docs/todo/services.md`) |
+| 18 | DONE in tree, not deployed | third report §a4 |
+| 19 | OPEN, deferred to the next evo-x2 and rpi3-dns deploy | plan B24 |
+| 20 | OPEN | plan A5 |
+| 21, 22, 23, 24 | OPEN (24 already has a `[decision]` row in `docs/todo/ai-stack.md`) | plan A6, A11 |
+| 25, 26, 27, 28 | OPEN | plan A7 |
+| 29 | OPEN, owner decision | same row as item 10 |
+| 30 | OPEN | plan B07 |
+| 31 | DONE: one addendum in `docs/status/README.md` covers all three reports of the thread | third report |
+| 32 | DONE: this log, the harvest log in the 05:30 report, and the third report's rows | — |
+| 33 | OPEN | plan B49 |
+| 34 | DONE: script, selftest, flake check, app `apfs-copy` | third report §a3 |
+| 35, 37, 38, 42, 43 | NOT HARVESTED on purpose: enhancements to a tool that may change again after its first real rerun (`--dry-run` plan mode, a resume report, a manifest mode, a `.gguf` extension guard for `kaby.ai.model`, a unit file for pool copies). 38 is plan §2.4. A later harvest picks up the rest | this row |
+| 36 | CLOSED by measurement: 19.5 MB/s through the USB bridge and FUSE, no rate limit set | third report §a1 |
+| 39, 40, 41 | OPEN (41 is the owner's call at install time: CSM board or not) | plan A6 (B28 to B31) |
+| 44 | OPEN | plan A10 |
+| 45, 46 | OPEN: written in the third report's appendix A, not yet in AGENTS.md | plan B48 |
+| 47 | CLOSED: the plan's non-goals record that a retroactive split is impossible | plan §7 |
+| 48 | OPEN: the app inventory must now count `kaby-iso`, `apfs-copy` and the planned `deploy-kaby` | plan A9 |
+| 49 | OPEN, owner question | third report §g2 |
+| 50 | OPEN | plan B40 |
