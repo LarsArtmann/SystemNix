@@ -150,7 +150,11 @@
             after = [ "signoz.service" ];
             serviceConfig = lib.mkMerge [
               (harden {
-                MemoryMax = "256M";
+                # 2G (2026-12-10, was 256M): the journalctl walk charges page
+                # cache to the cgroup; a small budget turned every 2-min run
+                # into a cold re-read of the journal (unit-budget thrash,
+                # stability.md). The heap is a shell and journalctl.
+                MemoryMax = "2G";
                 # Sticky-dir rename over a foreign-owned prom (mail-relay class).
                 CapabilityBoundingSet = "CAP_FOWNER";
               })
