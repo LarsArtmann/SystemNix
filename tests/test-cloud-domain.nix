@@ -61,6 +61,21 @@ let
       "${home}."
     ];
 
+  # Per-host records (dns-local.nix hostRecords): every host must be in both
+  # resolvers' local records with its own address, and no host may also be a
+  # service subdomain (the exact record would then shadow the service).
+  hostRecords = (import ../platforms/common/dns-local.nix).hostRecords;
+  hostNames = builtins.attrNames hostRecords;
+  shadowedHosts = builtins.filter (h: builtins.elem h subdomains) hostNames;
+  hostsNotOnEvox2 = builtins.filter (
+    h: !(dnsRecords ? "${h}.${home}.") || dnsRecords."${h}.${home}." != hostRecords.${h}
+  ) hostNames;
+  hostsNotOnRpi3 = builtins.filter (
+    h:
+    !(rpi3.services.dns-blocker.localRecords ? "${h}.${home}.")
+    || rpi3.services.dns-blocker.localRecords."${h}.${home}." != hostRecords.${h}
+  ) hostNames;
+
   checks = [
     {
       # 2026-10-23 invariant: home.lan closed, cloud zone GONE from the
@@ -90,6 +105,13 @@ let
     {
       ok = missingPublicCloud == [ ] && rpi3MissingPublicCloud == [ ];
       msg = "cloudPublicRecords drift (evo-x2: ${toString missingPublicCloud}, rpi3: ${toString rpi3MissingPublicCloud}) — auth's alias twin would shadow the public pbx record";
+    }
+    {
+      # 2026-12-10: hostRecords are merged LAST on both resolvers, so
+      # kaby.home.lan answers kaby's own address instead of the *.home.lan
+      # wildcard, and a failover to rpi3-dns changes nothing for it.
+      ok = shadowedHosts == [ ] && hostsNotOnEvox2 == [ ] && hostsNotOnRpi3 == [ ];
+      msg = "hostRecords drift (also a subdomain: ${toString shadowedHosts}; missing or wrong on evo-x2: ${toString hostsNotOnEvox2}, on rpi3-dns: ${toString hostsNotOnRpi3})";
     }
     {
       ok = mirroredFrom == [ ];
