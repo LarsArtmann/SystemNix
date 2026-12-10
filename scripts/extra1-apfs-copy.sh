@@ -452,8 +452,14 @@ main() {
     # The path is logged on a clean pass too: the next run writes its own
     # file, and a list that has to be read later needs to be findable now.
     log "checksum differences, if any, are listed in ${VERIFY_FILE}"
-    if [ "$verify_rc" -ne 0 ]; then
-      fail_verdict "checksum pass did not finish (rsync exited ${verify_rc}), so it proves nothing; its messages are in ${MESSAGE_FILE}:"
+    if [ "$verify_rc" -eq 23 ] || [ "$verify_rc" -eq 24 ]; then
+      # It compared everything it could list and says nothing about the rest:
+      # the 2026-12-10 pass ended with exit 24 for the 3 entries the reader
+      # cannot resolve, over an empty difference list.
+      fail_verdict "checksum pass is not complete: rsync exited ${verify_rc}. Its difference list ($(wc -l <"$VERIFY_FILE") rows) covers only what it could read, and its messages name what it could not (the last one below, all of them in ${MESSAGE_FILE}):"
+      sed -n '$p' "$MESSAGE_FILE"
+    elif [ "$verify_rc" -ne 0 ]; then
+      fail_verdict "checksum pass broke off (rsync exited ${verify_rc}), so it proves nothing; its messages are in ${MESSAGE_FILE}:"
       sed -n '$p' "$MESSAGE_FILE"
     elif [ -s "$VERIFY_FILE" ]; then
       fail_verdict "checksum pass found differences (first 20 lines below, all of them in ${VERIFY_FILE}):"

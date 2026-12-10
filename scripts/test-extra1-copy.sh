@@ -386,7 +386,7 @@ case_verify_cutoff() {
   chmod 000 "$CASE_SRC/root/AI"
   run_copy EXTRA1_VERIFY_ONLY=1 EXTRA1_VERIFY=1
   chmod 755 "$CASE_SRC/root/AI"
-  log_has "✗ checksum pass did not finish (rsync exited " "the verdict says the pass did not finish"
+  log_has "✗ checksum pass is not complete: rsync exited " "the verdict says the pass did not cover everything"
   log_lacks "✓ checksum pass: every file identical on both sides" "an unfinished pass is never called identical"
   expect_eq "$CASE_RC" 2 "exit code 2"
 }
