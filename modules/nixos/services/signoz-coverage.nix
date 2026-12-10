@@ -549,11 +549,13 @@
             inherit onFailure;
             after = [ "clickhouse.service" ];
             serviceConfig = lib.mkMerge [
-              # 256M: measured peak 100M (page cache from the clickhouse/jq
-              # store reads is charged to the cgroup and counts toward the
-              # limit) — headroom for registry growth instead of a 3am OOM.
+              # 2G (2026-12-10, was 256M): each run invokes clickhouse-client
+              # 3 times (a 738 MiB binary) plus jq; page cache from the store
+              # reads is charged to the cgroup, and a small budget forced
+              # cold re-reads per run (unit-budget thrash, stability.md).
+              # The measured heap peak stays ~100M.
               (harden {
-                MemoryMax = "256M";
+                MemoryMax = "2G";
                 # Sticky-dir rename over a foreign-owned prom (mail-relay class).
                 CapabilityBoundingSet = "CAP_FOWNER";
               })
