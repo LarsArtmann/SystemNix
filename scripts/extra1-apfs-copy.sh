@@ -219,7 +219,7 @@ rsync_message_counts() {
   vanished_n="$(matching_lines "$file" "$VANISHED_RE")"
   symlink_mode_n="$(matching_lines "$file" "$SYMLINK_RE")"
   trailers="$(matching_lines "$file" "${TRAILER_RES[@]}")"
-  other_n=$(( $(matching_lines "$file" '.') - vanished_n - symlink_mode_n - trailers ))
+  other_n=$(($(matching_lines "$file" '.') - vanished_n - symlink_mode_n - trailers))
 }
 
 # The paths rsync reported as vanished, relative to the source.
@@ -446,6 +446,6 @@ main() {
 # unit's cgroup teardown to cut it off before it flushes the final lines.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   mkdir -p "$OUT_DIR"
-  main 2>&1 | tee -a "$LOG"
+  main "$@" 2>&1 | tee -a "$LOG"
   exit "${PIPESTATUS[0]}"
 fi

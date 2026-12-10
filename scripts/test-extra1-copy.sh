@@ -110,7 +110,7 @@ path_in_log() {
 }
 
 allocated_kib() {
-  echo $(( $(stat -c %b -- "$1") * 512 / 1024 ))
+  echo $(($(stat -c %b -- "$1") * 512 / 1024))
 }
 
 CASE_DIR="" CASE_SRC="" CASE_DEST="" CASE_LOG="" CASE_RC=0
@@ -483,7 +483,12 @@ EOF
   # sourced for its function: its last lines run a copy only when it is
   # executed, not when it is sourced.
   # shellcheck disable=SC1090,SC2154
-  counts="$(set -e; source "$COPY_SCRIPT"; rsync_message_counts "$CASE_DIR/messages.txt"; echo "vanished=$vanished_n symlink_modes=$symlink_mode_n other=$other_n")"
+  counts="$(
+    set -e
+    source "$COPY_SCRIPT"
+    rsync_message_counts "$CASE_DIR/messages.txt"
+    echo "vanished=$vanished_n symlink_modes=$symlink_mode_n other=$other_n"
+  )"
   expect_eq "$counts" "vanished=1 symlink_modes=2 other=1" "each line lands in its class, the blank one in none, and the summary line in none"
 }
 
@@ -491,21 +496,23 @@ EOF
 # is an error instead of a case that silently never runs.
 run_case() {
   case "$1" in
-    names) case_names ;;
-    zero_report) case_zero_report ;;
-    probe_window) case_probe_window ;;
-    sparse) case_sparse ;;
-    default_excludes) case_default_excludes ;;
-    empty_excludes) case_empty_excludes ;;
-    custom_excludes) case_custom_excludes ;;
-    refuses) case_refuses ;;
-    checksum) case_checksum ;;
-    verify_cutoff) case_verify_cutoff ;;
-    lists) case_lists ;;
-    partial) case_partial ;;
-    nonbmp) case_nonbmp ;;
-    messages) case_messages ;;
-    *) echo "unknown case: $1 (see run_case in $0)" >&2; exit 2 ;;
+  names) case_names ;;
+  zero_report) case_zero_report ;;
+  probe_window) case_probe_window ;;
+  sparse) case_sparse ;;
+  default_excludes) case_default_excludes ;;
+  empty_excludes) case_empty_excludes ;;
+  custom_excludes) case_custom_excludes ;;
+  refuses) case_refuses ;;
+  checksum) case_checksum ;;
+  verify_cutoff) case_verify_cutoff ;;
+  lists) case_lists ;;
+  partial) case_partial ;;
+  nonbmp) case_nonbmp ;;
+  messages) case_messages ;;
+  *)
+    echo "unknown case: $1 (see run_case in $0)" >&2; exit 2
+    ;;
   esac
 }
 
