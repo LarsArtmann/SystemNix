@@ -314,7 +314,8 @@ in
 
         # nixpkgs borgbackup module owns the job unit + timer: its script
         # runs `borg init` when `borg list` fails, then create, rename,
-        # prune and compact. Its idle IO class is overridden below.
+        # prune and compact; ssh is on the unit's PATH. Its idle IO class
+        # is overridden below.
         services.borgbackup.jobs.hetzner = {
           inherit (cfg) paths exclude startAt;
           # Remote-shaped placeholder so the unit gets remote handling (no
