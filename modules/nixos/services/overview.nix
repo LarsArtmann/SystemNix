@@ -56,13 +56,13 @@
       # — the same derivations the fleet installs on PATH, shims included, so
       # the units can never drift from the CLI the owner has.
       inherit (larsPackages) buildflow;
-      goHotspot = larsPackages.go-hotspot;
-
-      # ── Code-risk hotspots (go-hotspot) ───────────────────────────────────
-      # go-hotspot analyzes ONE repository per invocation, and the upstream
-      # consumer feeds it the ABSOLUTE paths the discovery daemon reports
-      # (~/projects), so the analysis must run against those paths.
-      hotspotEnabled = cfg.hotspotSource == "auto";
+      # Code-risk hotspot support (go-hotspot) was removed 2026-12-10 by
+      # owner ruling (hotspotSource stays off/empty in configuration.nix):
+      # upstream fired one ~16.5 GiB fleet pass per 5-minute discovery
+      # commit (29.42 TiB read in 7.3 days, 40 % of all disk reads) while
+      # the data went unread. Do not re-add the sandbox/PATH/env legs
+      # unless hotspotSource becomes "auto" again; plan and evidence:
+      # docs/planning/2026-12-10_02-42_SUPERB-io-performance-stop-unrequested-readers-keep-the-page-cache-keep-it-so.md
       waitDaemonReady = pkgs.writeShellApplication {
         name = "overview-wait-daemon";
         runtimeInputs = [ pkgs.curl ];
