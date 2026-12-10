@@ -34,13 +34,12 @@
     }:
     let
       cfg = config.services.overview;
-      inherit (import ../../../lib/default.nix lib) ports ioTier;
+      inherit (import ../../../lib/default.nix lib) ports;
       domain = config.networking.domain;
       daemonSock = "/run/project-discovery/daemon.sock";
       daemonMode = cfg.daemonSocket != "";
 
       primaryUser = config.users.primaryUser;
-      projectsDir = "/home/${primaryUser}/projects";
 
       # ── Compliance evidence (BuildFlow) ───────────────────────────────────
       # The unprivileged overview user cannot read BuildFlow's state DB (it
@@ -126,13 +125,6 @@
         '';
       };
 
-      # git ≥2.35.2 refuses read-tree work on foreign-owned checkouts
-      # ("dubious ownership") — the hotspot pass runs as the overview service
-      # user over the primary user's repos.
-      gitSafeConfig = pkgs.writeText "overview-gitconfig" ''
-        [safe]
-        	directory = *
-      '';
     in
     {
       imports = [ inputs.overview.nixosModules.default ];
@@ -143,13 +135,6 @@
         # pinned nixpkgs — first-hand probe at e7b2cbb: specified + got both
         # sha256-NQ0ICMtk+bY9fQDcLR8AkVEVaOv6/jmXv3kQHjS5dMM=. The old
         # NXdLbWt+ shim belonged to the rolled-back 4b48040 rev.
-
-        # The upstream module renders OVERVIEW_HOTSPOT_COMMAND from this
-        # option (default: a PATH lookup for "go-hotspot", which the unit's
-        # sandboxed PATH never carries). Pin it to the store path.
-        services.overview.hotspotCommand = lib.mkIf hotspotEnabled (
-          lib.mkDefault "${goHotspot}/bin/go-hotspot"
-        );
 
         assertions = lib.optional daemonMode {
           assertion =
@@ -185,35 +170,12 @@
             # input is bumped past ac307aa8 the stale [Service] copies vanish.
             startLimitBurst = 3;
             startLimitIntervalSec = 60;
-            serviceConfig = lib.mkMerge [
-              {
-                ExecStartPre = lib.mkIf daemonMode "+${lib.getExe waitDaemonReady}";
-                TimeoutStartSec = "3min";
-              }
-              (lib.mkIf hotspotEnabled {
-                # Code-risk analysis reads the primary user's checkouts, which a
-                # 0700 home makes impossible for a service user, and home-dir
-                # ACLs are forbidden (mask-recalc trap, hermes 2026-08-20). A
-                # fresh tmpfs over the home with ONLY the projects tree
-                # bind-mounted in keeps every discovered absolute path valid
-                # while exposing nothing else from the home.
-                TemporaryFileSystem = "/home/${primaryUser}:ro";
-                BindReadOnlyPaths = [ projectsDir ];
-                ProtectHome = lib.mkForce false;
-              })
-              # Per-repo `git log --numstat` over the whole fleet is bulk IO on
-              # the freeze-prone QLC root: background tier, never desktop's.
-              (lib.mkIf hotspotEnabled ioTier.background)
-            ];
-            # go-hotspot shells out to `git` for the churn collection.
-            path = lib.mkIf hotspotEnabled [ pkgs.git ];
+            serviceConfig = {
+              ExecStartPre = lib.mkIf daemonMode "+${lib.getExe waitDaemonReady}";
+              TimeoutStartSec = "3min";
+            };
             environment = {
               OTEL_EXPORTER_OTLP_ENDPOINT = lib.mkDefault "localhost:${toString ports.signoz-otlp-http}";
-            }
-            // lib.optionalAttrs hotspotEnabled {
-              # The home is a tmpfs — keep the XDG fallbacks writable.
-              HOME = "/var/lib/overview";
-              GIT_CONFIG_GLOBAL = gitSafeConfig;
             };
           };
 
