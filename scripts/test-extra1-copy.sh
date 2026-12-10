@@ -2,12 +2,14 @@
 # Selftest of scripts/extra1-apfs-copy.sh, the tool that copies a FileVault'd
 # APFS volume to the HDD pool and then proves what landed.
 #
-# The verdicts ARE the product. A copy that skips a file, turns a sparse image
-# into a dense one, drops the children of an excluded directory back into the
-# comparison, or calls a tampered file "identical" looks exactly like a clean
-# run. So every leg asserts what the script DID (the destination tree, the
-# exit code) and what it WROTE (its log), and the mutation legs at the end
-# remove one guard each and prove that the case built for it then fails.
+# The verdicts ARE the product. A copy that skips a file, stops before its
+# verdicts when one file could not be read, turns a sparse image into a dense
+# one, drops the children of an excluded directory back into the comparison,
+# or calls a tampered file "identical" looks exactly like a clean run. So
+# every leg asserts what the script DID (the destination tree, the files it
+# leaves next to its log, the exit code) and what it WROTE (its log), and the
+# mutation legs at the end remove one guard each and prove that the case
+# built for it then fails.
 #
 # Run: bash scripts/test-extra1-copy.sh [case ...]
 #   no root, no pool and no APFS disk: the legs run the script in its fixture
@@ -83,18 +85,28 @@ expect_no_file() {
   if [ -e "$1" ] || [ -L "$1" ]; then fail "$2 (present: $1)"; else echo "  ok   $2"; fi
 }
 
-# A fixed string inside the log of the last run. These read a file, never a
-# pipe, so `grep -q` cannot lose a match to SIGPIPE under pipefail.
+# A fixed string inside a file. These read the file itself, never a pipe, so
+# `grep -q` cannot lose a match to SIGPIPE under pipefail.
+file_has() {
+  if grep -qF -- "$1" "$2" 2>/dev/null; then echo "  ok   $3"; else fail "$3 ($2 does not contain: $1)"; fi
+}
+
+file_lacks() {
+  if grep -qF -- "$1" "$2" 2>/dev/null; then fail "$3 ($2 contains: $1)"; else echo "  ok   $3"; fi
+}
+
+# A fixed string inside the log of the last run.
 log_has() {
-  if grep -qF -- "$1" "$CASE_LOG" 2>/dev/null; then
-    echo "  ok   $2"
-  else
-    fail "$2 (the run log does not contain: $1)"
-  fi
+  file_has "$1" "$CASE_LOG" "$2"
 }
 
 log_lacks() {
-  if grep -qF -- "$1" "$CASE_LOG" 2>/dev/null; then fail "$2 (the run log contains: $1)"; else echo "  ok   $2"; fi
+  file_lacks "$1" "$CASE_LOG" "$2"
+}
+
+# The path a log line names after its marker phrase.
+path_in_log() {
+  sed -n "s/^.*$1//p" "$CASE_LOG" | tail -n 1
 }
 
 allocated_kib() {
@@ -136,8 +148,8 @@ run_unmounted() {
 }
 
 # The base tree: the awkward names of a real disk (spaces, `+`, non-ASCII), a
-# symlink, a dangling one, an empty file, and a directory that macOS made
-# untraversable. Nine entries.
+# symlink, a dangling one, an empty file, and a directory without the execute
+# bit for group and other. Nine entries.
 make_base_tree() {
   mkdir -p "$CASE_SRC/root/AI" "$CASE_SRC/private-dir"
   printf 'model weights, not zeros\n' >"$CASE_SRC/root/AI/weights.bin"
@@ -146,7 +158,11 @@ make_base_tree() {
   : >"$CASE_SRC/root/empty file"
   ln -s "a file with + plus.bin" "$CASE_SRC/root/link to plus"
   ln -s "no such target" "$CASE_SRC/root/dangling link"
-  chmod 600 "$CASE_SRC/private-dir"
+  # macOS hands such a directory out as drw-r--r--. An unprivileged fixture
+  # (this is one; the build sandbox is another) cannot enter a directory
+  # without its owner's execute bit, so the fixture keeps that one bit, and
+  # the assertion is about the bits the copy sets for everyone else.
+  chmod 700 "$CASE_SRC/private-dir"
 }
 
 # One entry under every default exclude, plus two look-alikes whose names
@@ -180,11 +196,23 @@ case_names() {
   expect_eq "$(stat -c %a -- "$CASE_DEST/private-dir")" 755 "a directory macOS made untraversable is traversable on the pool"
   expect_match "$(stat -c %A -- "$CASE_DEST/root/AI/weights.bin")" "?rw*" "a file is readable and writable for its owner"
   expect_eq "$(cat "$CASE_DEST/root/AI/weights.bin")" 'model weights, not zeros' "the content is byte-identical"
+  log_has "✓ rsync exited 0: it copied every entry it listed" "rsync's own exit code is in the log"
   log_has "✓ every source entry exists on the pool with the same size" "the entry-list verdict is clean"
   log_has "entries: source 9 (excluded entries not counted), destination 9" "every entry of the tree is counted on both sides"
   log_has "✓ no all-zero files" "the zero verdict is clean"
   log_has "checksum pass skipped (EXTRA1_VERIFY=1 enables it)" "the checksum pass is off unless asked for"
+  log_has "names with a character outside the Basic Multilingual Plane: none" "a tree without such names is counted as none"
   log_has "script: $(readlink -f -- "$COPY_SCRIPT")" "the log names the script that ran"
+  # The progress stream is a carriage-return stream: inside the log it glued
+  # itself to every message that followed (2026-12-10).
+  log_lacks "xfr#" "the progress stream stays out of the log"
+  log_has "Number of files:" "and rsync's statistics are in it"
+  progress_files=("$CASE_DIR"/progress-*.txt)
+  expect_eq "${#progress_files[@]}" 1 "one progress file per run"
+  file_has "xfr#" "${progress_files[0]}" "the progress stream is kept in that file"
+  message_files=("$CASE_DIR"/rsync-messages-*.txt)
+  expect_eq "${#message_files[@]}" 1 "one message file per run"
+  expect_eq "$(wc -c <"${message_files[0]}")" 0 "empty on a clean copy"
 }
 
 case_zero_report() {
@@ -201,6 +229,8 @@ case_zero_report() {
   log_has "    $CASE_DEST/root/zeros-100B.bin" "the 100-byte zero file is listed (the report is not only for big files)"
   log_lacks "    $CASE_DEST/root/AI/weights.bin" "a file with content is not listed"
   log_lacks "    $CASE_DEST/root/empty file" "an empty file is not a failed read"
+  zero_list="$(path_in_log 'every hit is in ')"
+  expect_eq "$(wc -l <"$zero_list" 2>/dev/null)" 2 "the same two paths are in a file of their own, for the check on the Mac"
   expect_eq "$CASE_RC" 2 "exit code 2 (the copy is on the pool, a verdict needs a human)"
 }
 
@@ -310,7 +340,7 @@ case_checksum() {
   run_copy EXTRA1_VERIFY=1
   expect_eq "$CASE_RC" 0 "a clean copy with the checksum pass exits 0"
   log_has "✓ checksum pass: every file identical on both sides" "the checksum verdict is clean"
-  verify_file="$(sed -n 's/^.*are listed in //p' "$CASE_LOG" | tail -n 1)"
+  verify_file="$(path_in_log 'are listed in ')"
   expect_eq "$(wc -c <"$verify_file" 2>/dev/null)" 0 "its difference list is empty"
   # The tamper keeps the size: one byte, written in place.
   printf 'X' | dd of="$CASE_DEST/root/AI/weights.bin" bs=1 seek=0 conv=notrunc status=none
@@ -319,12 +349,33 @@ case_checksum() {
   log_has "✓ every source entry exists on the pool with the same size" "the entry list cannot see the change"
   expect_eq "$(head -c 1 -- "$CASE_DEST/root/AI/weights.bin")" X "the pool was left exactly as it was"
   log_has "✗ checksum pass found differences" "the checksum pass can"
-  tampered_file="$(sed -n 's/^.*are listed in //p' "$CASE_LOG" | tail -n 1)"
+  tampered_file="$(path_in_log 'are listed in ')"
   if grep -qF "weights.bin" "$tampered_file" 2>/dev/null; then
     echo "  ok   the difference list names the file"
   else
     fail "the difference list names the file (list: $tampered_file)"
   fi
+  expect_eq "$CASE_RC" 2 "exit code 2"
+}
+
+case_verify_cutoff() {
+  echo "case: a checksum pass that breaks off proves nothing"
+  new_case verify_cutoff
+  if [ "$(id -u)" -eq 0 ]; then
+    echo "  SKIP root reads a directory without permission bits, so this leg needs an unprivileged user"
+    return
+  fi
+  make_base_tree
+  run_copy
+  expect_eq "$CASE_RC" 0 "the first copy is clean"
+  # A directory the reader cannot enter: the checksum pass lists less than the
+  # tree holds and exits non-zero. Whether its difference list is empty or
+  # not, "identical" must not be the verdict.
+  chmod 000 "$CASE_SRC/root/AI"
+  run_copy EXTRA1_VERIFY_ONLY=1 EXTRA1_VERIFY=1
+  chmod 755 "$CASE_SRC/root/AI"
+  log_has "✗ checksum pass did not finish (rsync exited " "the verdict says the pass did not finish"
+  log_lacks "✓ checksum pass: every file identical on both sides" "an unfinished pass is never called identical"
   expect_eq "$CASE_RC" 2 "exit code 2"
 }
 
@@ -338,12 +389,14 @@ case_lists() {
   : >"$CASE_DEST/root/Grüße.txt"
   printf 'stale\n' >"$CASE_DEST/stale-leftover.txt"
   run_copy EXTRA1_VERIFY_ONLY=1
-  log_has "✗ file lists differ; first 20 differences:" "the entry-list verdict fails"
+  log_has "✗ file lists differ: 4 rows" "the entry-list verdict fails and counts the rows"
   # The comparison's own output: one row per differing entry, `<` the
   # source, `>` the pool. Nothing else in the log starts a line that way.
-  expect_eq "$(sed -n '/^[<>] /p' "$CASE_LOG" | LC_ALL=C sort)" \
-    "$(printf '%s\n' '< root/Grüße.txt	7' '< root/empty file	0' '> root/Grüße.txt	0' '> stale-leftover.txt	6' | LC_ALL=C sort)" \
-    "the missing, the truncated and the stale entry are each named, and nothing else is"
+  want_rows="$(printf '%s\n' '< root/Grüße.txt	7' '< root/empty file	0' '> root/Grüße.txt	0' '> stale-leftover.txt	6' | LC_ALL=C sort)"
+  expect_eq "$(sed -n '/^[<>] /p' "$CASE_LOG" | LC_ALL=C sort)" "$want_rows" \
+    "the missing, the truncated and the stale entry are each named in the log, and nothing else is"
+  diff_file="$(path_in_log 'every row is in ')"
+  expect_eq "$(sed -n '/^[<>] /p' "$diff_file" | LC_ALL=C sort)" "$want_rows" "and the same rows are in a file of their own"
   expect_eq "$CASE_RC" 2 "exit code 2"
   # A real rerun repairs what is missing or truncated, and never deletes.
   run_copy
@@ -358,6 +411,91 @@ case_lists() {
   expect_eq "$CASE_RC" 0 "and the archive verifies clean"
 }
 
+case_partial() {
+  echo "case: a file rsync cannot read fails the run, but only after every verdict was read"
+  new_case partial
+  if [ "$(id -u)" -eq 0 ]; then
+    echo "  SKIP root reads a file without permission bits, so this leg needs an unprivileged user"
+    return
+  fi
+  make_base_tree
+  mkdir -p "$CASE_SRC/root"
+  printf 'unreadable\n' >"$CASE_SRC/root/locked.bin"
+  chmod 000 "$CASE_SRC/root/locked.bin"
+  run_copy EXTRA1_VERIFY=1
+  expect_eq "$CASE_RC" 2 "exit code 2 (not 1: the copy is on the pool, and a human has to look)"
+  expect_no_file "$CASE_DEST/root/locked.bin" "the unreadable file is not on the pool"
+  expect_file "$CASE_DEST/root/AI/weights.bin" "every other file was copied"
+  log_has "✗ rsync exited 23" "rsync's exit code is a failed verdict, not the end of the run"
+  log_has "rsync messages: 0 vanished, 0 permission bits refused on a symlink, 1 other" "its messages are counted by class"
+  log_has "send_files failed to open" "and the one that matters is shown"
+  log_has "< root/locked.bin" "the entry-list verdict names the entry that is not on the pool"
+  log_has "scanning the destination for all-zero files" "the zero scan ran after the failed copy"
+  log_has "checksum differences, if any, are listed in" "and so did the checksum pass"
+  log_has "done. destination: ${CASE_DEST}" "the run reached its end"
+}
+
+case_nonbmp() {
+  echo "case: names with a character outside the Basic Multilingual Plane are counted before the copy"
+  new_case nonbmp
+  make_base_tree
+  printf 'euro\n' >"$CASE_SRC/root/€uro.txt"
+  printf 'cjk\n' >"$CASE_SRC/root/日本語.txt"
+  printf 'emoji\n' >"$CASE_SRC/💯.bin"
+  mkdir -p "$CASE_SRC/root/🫂 dir"
+  printf 'x\n' >"$CASE_SRC/root/🫂 dir/f"
+  run_copy
+  expect_eq "$CASE_RC" 0 "such names are counted, not refused: exit code 0"
+  # Three-byte characters (ü, ß, €, 日本語) are inside the BMP and do not count.
+  log_has "names with a character outside the Basic Multilingual Plane: 3" "a file, a directory, and the file below it carry one"
+  nonbmp_list="$(path_in_log 'are listed in ' | sed 's/)$//')"
+  if [ -n "$nonbmp_list" ] && tr '\0' '\n' <"$nonbmp_list" | grep -qv '^$'; then :; fi
+  expect_eq "$(tr '\0' '\n' <"$nonbmp_list" 2>/dev/null | grep -c .)" 3 "the list holds exactly three names"
+  expect_eq "$(tr '\0' '\n' <"$nonbmp_list" 2>/dev/null | grep -c '💯.bin')" 1 "and the emoji-named file is one of them"
+  log_has "✓ every source entry exists on the pool with the same size" "and they are copied like any other name"
+  expect_file "$CASE_DEST/root/🫂 dir/f" "the file below the emoji-named directory arrived"
+}
+
+case_messages() {
+  echo "case: rsync's messages are counted by class"
+  new_case messages
+  cat >"$CASE_DIR/messages.txt" <<'EOF'
+file has vanished: "/home/lars/mnt/extra1/root/backups/Golden cage 🪙⛓ note"
+rsync: [generator] failed to set permissions on "/mnt/pool/archive/root/AI/.venv/bin/python": Operation not supported (95)
+rsync: [generator] failed to set permissions on "/mnt/pool/archive/root/backups/x\#360\#235.go": Operation not supported (95)
+rsync: [sender] send_files failed to open "/home/lars/mnt/extra1/root/locked": Permission denied (13)
+rsync error: some files/attrs were not transferred (see previous errors) (code 23) at main.c(1416) [sender=3.5.2]
+EOF
+  # A fixture can neither make a file vanish between listing and reading nor
+  # give a symlink a mode of its own, so the classes are checked on the lines
+  # the 2026-12-10 copy wrote. The script is sourced for its function: its
+  # last lines run a copy only when it is executed, not when it is sourced.
+  counts="$(set -e; source "$COPY_SCRIPT"; rsync_message_counts "$CASE_DIR/messages.txt"; echo "vanished=$vanished_n symlink_modes=$symlink_mode_n other=$other_n")"
+  expect_eq "$counts" "vanished=1 symlink_modes=2 other=1" "each line lands in its class, and the summary line in none"
+}
+
+# The name of a case maps to its function here, so a typo in the list below
+# is an error instead of a case that silently never runs.
+run_case() {
+  case "$1" in
+    names) case_names ;;
+    zero_report) case_zero_report ;;
+    probe_window) case_probe_window ;;
+    sparse) case_sparse ;;
+    default_excludes) case_default_excludes ;;
+    empty_excludes) case_empty_excludes ;;
+    custom_excludes) case_custom_excludes ;;
+    refuses) case_refuses ;;
+    checksum) case_checksum ;;
+    verify_cutoff) case_verify_cutoff ;;
+    lists) case_lists ;;
+    partial) case_partial ;;
+    nonbmp) case_nonbmp ;;
+    messages) case_messages ;;
+    *) echo "unknown case: $1 (see run_case in $0)" >&2; exit 2 ;;
+  esac
+}
+
 ALL_CASES=(
   names
   zero_report
@@ -368,7 +506,11 @@ ALL_CASES=(
   custom_excludes
   refuses
   checksum
+  verify_cutoff
   lists
+  partial
+  nonbmp
+  messages
 )
 
 # Does this filesystem make a dense run of zeros cheap (tmpfs, compressed
@@ -402,23 +544,32 @@ mutate() {
 
 if [ "$#" -gt 0 ]; then
   for name in "$@"; do
-    "case_$name"
+    run_case "$name"
   done
 else
   for name in "${ALL_CASES[@]}"; do
-    "case_$name"
+    run_case "$name"
   done
   echo "mutations: each removes one guard from a copy of the script"
-  mutate 's|-a --sparse |-a |' sparse "--sparse (a sparse file copied dense)"
   if [ "$SPARSE_TESTABLE" = 1 ]; then
-    :
+    # shellcheck disable=SC2016
+    mutate 's|-a --sparse |-a |' sparse "--sparse (a sparse file copied dense)"
   else
     echo "  SKIP the --sparse mutation: sparseness cannot be measured on this filesystem"
   fi
+  # The expressions are sed programs: their `$` and `\` are sed's.
+  # shellcheck disable=SC2016
   mutate 's|--no-group --checksum --dry-run|--no-group --dry-run|' checksum "--checksum in the verify pass (a tampered file called identical)"
-  mutate 's#(/|\[[:space:\]\]|\$)#(/|\$)#' default_excludes "the end anchor of an exclude (an excluded directory leaks into the list)"
+  # shellcheck disable=SC2016
+  mutate 's#(/|\[\[:space:\]\]|\$)#(/|$)#' default_excludes "the end anchor of an exclude (an excluded directory leaks into the list)"
+  # shellcheck disable=SC2016
   mutate 's#\[ "$whole" -eq 0 \]#[ 0 -eq 0 ]#' probe_window "the whole-file read behind the zero probe"
+  # shellcheck disable=SC2016
   mutate 's#exit "\$((verdict_failed \* 2))"#exit 0#' zero_report "the exit code of a failed verdict"
+  mutate 's|^    23 \| 24)$|    no-such-status)|' partial "going on to the verdicts after rsync's 23 (a copy with one unreadable file stopped before them)"
+  # shellcheck disable=SC2016
+  mutate 's/\[\\x80-\\xBF\]/[\\x00-\\x7F]/' nonbmp "the four-byte character pattern of the name count"
+  mutate 's/^file has vanished: /FILE HAS VANISHED: /' messages "the shape of the vanished message (a skipped file counted as another complaint)"
   # Control: a change that is only a comment must leave the suite green.
   control="$WORK/control.sh"
   sed 's|^# Why each step exists:|# Why each step exists (control):|' "$COPY_SCRIPT" >"$control"
