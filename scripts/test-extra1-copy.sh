@@ -210,6 +210,7 @@ case_names() {
   log_has "✓ no all-zero files" "the zero verdict is clean"
   log_has "checksum pass skipped (EXTRA1_VERIFY=1 enables it)" "the checksum pass is off unless asked for"
   log_has "names with a character outside the Basic Multilingual Plane: none" "a tree without such names is counted as none"
+  log_has "✓ the directory walks read every entry of both trees" "no walk complained, and the log says so"
   log_has "script: $(readlink -f -- "$COPY_SCRIPT")" "the log names the script that ran"
   # The progress stream is a carriage-return stream: inside the log it glued
   # itself to every message that followed (2026-12-10).
@@ -391,7 +392,7 @@ case_verify_cutoff() {
 }
 
 case_lists() {
-  echo "case: a missing, a truncated and a stale entry each fail the entry list"
+  echo "case: a missing, a truncated, a stale and a retargeted entry each fail the entry list"
   new_case lists
   make_base_tree
   run_copy
@@ -399,13 +400,16 @@ case_lists() {
   rm "$CASE_DEST/root/empty file"
   : >"$CASE_DEST/root/Grüße.txt"
   printf 'stale\n' >"$CASE_DEST/stale-leftover.txt"
+  # A symlink points somewhere else than at the source: same name, and a
+  # size that is only the target's length. The target is what is compared.
+  ln -sfn "somewhere else" "$CASE_DEST/root/link to plus"
   run_copy EXTRA1_VERIFY_ONLY=1
-  log_has "✗ file lists differ: 4 rows" "the entry-list verdict fails and counts the rows"
+  log_has "✗ file lists differ: 6 rows" "the entry-list verdict fails and counts the rows"
   # The comparison's own output: one row per differing entry, `<` the
   # source, `>` the pool. Nothing else in the log starts a line that way.
-  want_rows="$(printf '%s\n' '< root/Grüße.txt	7' '< root/empty file	0' '> root/Grüße.txt	0' '> stale-leftover.txt	6' | LC_ALL=C sort)"
+  want_rows="$(printf '%s\n' '< root/Grüße.txt	7' '< root/empty file	0' '< root/link to plus	L	a file with + plus.bin' '> root/Grüße.txt	0' '> root/link to plus	L	somewhere else' '> stale-leftover.txt	6' | LC_ALL=C sort)"
   expect_eq "$(sed -n '/^[<>] /p' "$CASE_LOG" | LC_ALL=C sort)" "$want_rows" \
-    "the missing, the truncated and the stale entry are each named in the log, and nothing else is"
+    "the missing, the truncated, the stale and the retargeted entry are each named in the log, and nothing else is"
   diff_file="$(path_in_log 'every row is in ')"
   expect_eq "$(sed -n '/^[<>] /p' "$diff_file" | LC_ALL=C sort)" "$want_rows" "and the same rows are in a file of their own"
   expect_eq "$CASE_RC" 2 "exit code 2"
@@ -413,6 +417,7 @@ case_lists() {
   run_copy
   expect_file "$CASE_DEST/root/empty file" "the rerun brought the missing file back"
   expect_eq "$(cat "$CASE_DEST/root/Grüße.txt")" umlaut "the rerun repaired the truncated file"
+  expect_eq "$(readlink "$CASE_DEST/root/link to plus")" "a file with + plus.bin" "and the symlink's target"
   expect_file "$CASE_DEST/stale-leftover.txt" "the rerun did not delete the stale file"
   expect_eq "$(sed -n '/^[<>] /p' "$CASE_LOG")" '> stale-leftover.txt	6' "after the rerun the stale file is the only difference left"
   expect_eq "$CASE_RC" 2 "so the run still asks for a human"
@@ -444,6 +449,27 @@ case_partial() {
   log_has "scanning the destination for all-zero files" "the zero scan ran after the failed copy"
   log_has "checksum differences, if any, are listed in" "and so did the checksum pass"
   log_has "done. destination: ${CASE_DEST}" "the run reached its end"
+}
+
+case_walk_errors() {
+  echo "case: an entry a directory walk cannot read is a verdict of its own"
+  new_case walk_errors
+  if [ "$(id -u)" -eq 0 ]; then
+    echo "  SKIP root reads a directory without permission bits, so this leg needs an unprivileged user"
+    return
+  fi
+  make_base_tree
+  mkdir -p "$CASE_SRC/locked-dir"
+  printf 'inside\n' >"$CASE_SRC/locked-dir/f"
+  chmod 000 "$CASE_SRC/locked-dir"
+  run_copy EXTRA1_VERIFY_ONLY=1
+  chmod 755 "$CASE_SRC/locked-dir"
+  # The entry is in neither list, so the comparison itself is clean. That is
+  # the blind spot: only the walk's own message shows the entry exists.
+  log_has "✓ every source entry exists on the pool with the same size" "the comparison cannot see what no walk could read"
+  log_has "✗ entries the directory walks could not read: 1" "the walks' messages are counted once per entry, not once per walk"
+  log_has "locked-dir': Permission denied" "and the message names the entry and the reason"
+  expect_eq "$CASE_RC" 2 "exit code 2 (a human has to look)"
 }
 
 case_nonbmp() {
@@ -508,6 +534,7 @@ run_case() {
   verify_cutoff) case_verify_cutoff ;;
   lists) case_lists ;;
   partial) case_partial ;;
+  walk_errors) case_walk_errors ;;
   nonbmp) case_nonbmp ;;
   messages) case_messages ;;
   *)
@@ -529,6 +556,7 @@ ALL_CASES=(
   verify_cutoff
   lists
   partial
+  walk_errors
   nonbmp
   messages
 )
@@ -584,6 +612,7 @@ run_mutations() {
   # shellcheck disable=SC2016
   mutate 's/\[\\x80-\\xBF\]/[\\x00-\\x7F]/' nonbmp "the four-byte character pattern of the name count"
   mutate "s/^VANISHED_RE=.*/VANISHED_RE='^file has NOT vanished: '/" messages "the shape of the vanished message (a skipped file counted as another complaint)"
+  mutate 's/\\tL\\t%l/\\tL/g' lists "the target in a symlink's row (a symlink that points somewhere else called equal)"
   # Control: a change that is only a comment must leave the suite green.
   control="$WORK/control.sh"
   sed 's|^# Why each step exists:|# Why each step exists (control):|' "$COPY_SCRIPT" >"$control"
