@@ -562,14 +562,8 @@ mutate() {
   fi
 }
 
-if [ "$#" -gt 0 ]; then
-  for name in "$@"; do
-    run_case "$name"
-  done
-else
-  for name in "${ALL_CASES[@]}"; do
-    run_case "$name"
-  done
+# The mutation legs and the control, for a suite whose cases are all green.
+run_mutations() {
   echo "mutations: each removes one guard from a copy of the script"
   if [ "$SPARSE_TESTABLE" = 1 ]; then
     # shellcheck disable=SC2016
@@ -600,6 +594,26 @@ else
   else
     fail "the comment-only control did not pass cleanly"
     sed 's/^/       /' "$WORK/control.out"
+  fi
+}
+
+if [ "$#" -gt 0 ]; then
+  for name in "$@"; do
+    run_case "$name"
+  done
+else
+  for name in "${ALL_CASES[@]}"; do
+    run_case "$name"
+  done
+  if [ "$TEST_FAILURES" -ne 0 ]; then
+    # A mutation leg proves that its case FAILS. While a case is already red
+    # (a broken fixture, a missing tool) every mutation fails for the wrong
+    # reason and the leg would vouch for a guard it never tested: the first
+    # sandbox run had no bash on its PATH and still reported eight effective
+    # mutations.
+    fail "the mutation legs are not run: they prove nothing while a case is red"
+  else
+    run_mutations
   fi
 fi
 
