@@ -164,8 +164,9 @@
             # three runs in a row (2026-12-07 22:23-22:34); the fail-closed
             # textfile then paged "SigNoz Traces Coverage" at 22:37. The
             # filtered 40d fallback keeps exact last-seen ages for services
-            # absent from the recent window (the four upstream gaps in the
-            # healthy case) and reads ~27 MB instead of the full scan.
+            # absent from the recent window (the upstream and event-driven
+            # entries in the healthy case) and reads ~27 MB instead of the
+            # full scan.
             TRACES_TSV=$(ch_query "SELECT serviceName, max(toUnixTimestamp64Milli(timestamp)) FROM signoz_traces.distributed_signoz_index_v3 WHERE timestamp > now() - INTERVAL 26 HOUR GROUP BY serviceName") || ERRORS=1
             if [ "$ERRORS" = 0 ]; then
               MISSING_SERVICES=""
