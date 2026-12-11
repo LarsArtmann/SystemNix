@@ -349,6 +349,8 @@ _: {
               The two steps the http component runs for an http: block
               (validate into the pending slot, then promote to stable), so the
               output is what an admin's confirmation leaves in .storage/http.
+
+              Usage: python home-assistant-http-store.py <scratch config dir> <config.json>
               """
 
               import asyncio
@@ -359,31 +361,31 @@ _: {
               from homeassistant.components.http import config as http_config
               from homeassistant.core import HomeAssistant
 
-              YAML_CONFIG = ${builtins.toJSON httpConfig}
 
-
-              async def render(config_dir):
+              async def render(config_dir, yaml_config):
                   hass = HomeAssistant(config_dir)
                   store = http_config.HTTPConfigStore(hass)
                   await store.async_load()
-                  await store.async_migrate_yaml(YAML_CONFIG)
+                  await store.async_migrate_yaml(yaml_config)
                   await store.async_promote_pending()
 
 
               config_dir = sys.argv[1]
-              asyncio.run(render(config_dir))
+              yaml_config = json.loads(Path(sys.argv[2]).read_text())
+              asyncio.run(render(config_dir, yaml_config))
               document = json.loads(Path(config_dir, ".storage", "http").read_text())
               # A fixed timestamp keeps the output the same for the same input.
               document["data"]["stable"]["created_at"] = "1970-01-01T00:00:00+00:00"
               print(json.dumps(document, indent=2))
             '';
+            httpConfigJson = pkgs.writeText "home-assistant-http-config.json" (builtins.toJSON httpConfig);
           }
           ''
             set -eu
             export HOME=$TMPDIR
             mkdir config
             PYTHONPATH=${cfg.finalPackage.pythonPath} \
-              ${pythonWithHa}/bin/python "$script" "$PWD/config" > $out
+              ${pythonWithHa}/bin/python "$script" "$PWD/config" "$httpConfigJson" > $out
           '';
 
       loopback = [
