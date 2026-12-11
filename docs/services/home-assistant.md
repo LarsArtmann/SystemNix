@@ -13,7 +13,7 @@ The owner asked what it costs to run both LG displays of evo-x2 around the clock
 
 It runs on the nixpkgs module `services.home-assistant`, which is upstream's "Core" install form. The Home Assistant project supports HA OS and Container only (it dropped Core at the end of 2025), and HA OS needs a hypervisor this host does not run. This is a doctrine exception the owner asked for: the cost is that upstream support pages assume HA OS.
 
-The research note above holds the label-figure answer (about 103 PLN a month for the 65" TV and 28 PLN a month for the 31.5" monitor at 24/7, standby under 1.5 PLN a month). The plug replaces those figures with the real draw.
+The research note above holds the label-figure answer at 1.10 PLN per kWh: about 109 PLN a month for the 65" TV and 30 PLN a month for the 31.5" monitor at its spec-sheet figure (20 at the plug's first reading of 24.7 W) to run around the clock, standby under 2 PLN a month. The plug replaces those figures with the real draw.
 
 ## Units
 
@@ -22,6 +22,8 @@ The research note above holds the label-figure answer (about 103 PLN a month for
 | `home-assistant.service` | `hass` (system user, home `/var/lib/hass`) | The server. Sandbox is upstream's (`ProtectSystem=strict`, `ProtectHome=yes`, `DevicePolicy=closed`, `SystemCallFilter=@system-service` without the privileged group, `CAP_NET_ADMIN` + `CAP_NET_RAW` because upstream files shelly under its Bluetooth users, which also switches `hardware.bluetooth` on). This module adds `MemoryMax=1G`, `MemoryHigh=819M`, the background I/O tier, `Restart=always` after 5 s, a start limit of 5 in 300 s and `OnFailure=notify-failure@`. Upstream's `ExecStartPre` symlinks `/etc/home-assistant/configuration.yaml` into `/var/lib/hass/`. |
 
 `configuration.yaml` is rendered from `services.home-assistant.config` in the module. Everything that does not depend on the plug's entity ids is declarative; the owner account and the plug's config entry are made in the UI once and live in `/var/lib/hass`.
+
+The HTTP settings (loopback bind, port, forwarded-for handling) are not in that YAML. Home Assistant keeps them in its own store, `/var/lib/hass/.storage/http`, and reads YAML there only once, as a trial (see Traps). The module renders that store file with Home Assistant's own store code at build time (`/etc/home-assistant/http-store.json`) and the unit copies it into place at its first start. From then on Home Assistant owns the file; to apply changed settings from Nix again: stop the unit, delete `/var/lib/hass/.storage/http`, start.
 
 ## The sensors
 
@@ -36,7 +38,7 @@ All of them exist from the first boot. Their entity ids come from their names.
 | `sensor.metered_plug_cost_this_month` | PLN | Monthly kWh x price. |
 | `sensor.metered_plug_cost_per_day_at_current_power` | PLN | W x 24 / 1000 x price: what the load costs per day if it never switches off. |
 | `sensor.metered_plug_cost_per_month_at_current_power` | PLN | W x 730.5 / 1000 x price (the mean month). |
-| `input_number.electricity_price` | PLN/kWh | The price. Initial value `services.home-assistant.energyPrice` (1.04, the average variable all-in price of a Polish household tariff in 2026); the owner edits it in the UI. |
+| `input_number.electricity_price` | PLN/kWh | The price. Initial value `services.home-assistant.energyPrice` (1.10, the owner's figure of 2026-12-11: the top of the range of variable all-in prices of a Polish household tariff); the owner edits it in the UI. |
 
 Until the plug is added the sums are 0 and the costs are 0.00.
 

@@ -24,42 +24,45 @@ Two deliverables: the meter (Home Assistant plus the plug), and the answer (cost
 | Energy label | 38 kWh/1000h (SDR) and 49 kWh/1000h (HDR), class G; the page prints these two values without their SDR/HDR labels **[live]** | class G; 148 kWh a year at 3 h a day **[live]** |
 | Conflicting figures | One price-comparison site's search snippet says 50 W typical for the 32UL500-W **[agent]**, not read at the source | None found |
 
+**First live reading of the plug** (2026-12-11 21:30, read over the plug's local RPC while it was still in setup mode; its switch is named "LG Monitor 1 (left)"): **24.7 W**, 245.3 V, 0.134 A, 16.97 kWh since it was first powered on. One reading at the desktop, not a measurement over time, and it is not recorded which of the two displays sat behind it beyond that name; 24.7 W fits the 31.5" monitor at its picture settings and is far from the 65" TV.
+
 A third figure exists for neither display: the owner's real brightness setting, signal and content decide the draw. EU label on-mode power is measured with a standard test signal at the default picture settings.
 
 ## 3. The estimate
 
-Price: 1.04 PLN per kWh all-in (energy plus distribution and per-kWh fees, VAT included), the average variable price of a Polish household tariff in 2026; the operators' URE-approved 2026 tariffs span about 0.97 to 1.10 PLN **[agent]**. Month = 730.5 h, year = 8766 h.
+Price: **1.10 PLN per kWh** all-in (energy plus distribution and per-kWh fees, VAT included), the owner's figure (2026-12-11). The operators' URE-approved 2026 tariffs span about 0.97 to 1.10 PLN **[agent]**, so this is the top of the range. Month = 730.5 h, year = 8766 h.
 
 Cost of running a display 24/7:
 
 | Display | Power | kWh a day | PLN a day | kWh a month | PLN a month | kWh a year | PLN a year |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| LG 65UP75003LF (65" TV), SDR figure | 136 W | 3.26 | 3.39 | 99 | **103** | 1192 | **1240** |
-| LG 65UP75003LF (65" TV), HDR figure | 162 W | 3.89 | 4.04 | 118 | **123** | 1420 | **1477** |
-| LG 31.5" monitor, 32UL500-class figure | 37 W | 0.89 | 0.92 | 27 | **28** | 324 | **337** |
-| Both (TV SDR figure plus monitor) | 173 W | 4.15 | 4.32 | 126 | **131** | 1517 | **1577** |
+| LG 65UP75003LF (65" TV), SDR figure | 136 W | 3.26 | 3.59 | 99 | **109** | 1192 | **1311** |
+| LG 65UP75003LF (65" TV), HDR figure | 162 W | 3.89 | 4.28 | 118 | **130** | 1420 | **1562** |
+| LG 31.5" monitor, 32UL500-class figure | 37 W | 0.89 | 0.98 | 27 | **30** | 324 | **357** |
+| LG 31.5" monitor, first live reading of the plug | 24.7 W | 0.59 | 0.65 | 18 | **20** | 216 | **238** |
+| Both (TV SDR figure plus monitor at 37 W) | 173 W | 4.15 | 4.57 | 126 | **139** | 1517 | **1668** |
 
 What the off state costs:
 
 | State | Power | PLN a month | PLN a year |
 | --- | --- | --- | --- |
-| Standby (label figure, both displays) | 0.5 W | 0.38 | 4.6 |
-| Networked standby (label figure, TV) | 2.0 W | 1.52 | 18.2 |
-| The plug itself (upper bound, below 1 W) | 1.0 W | 0.76 | 9.1 |
+| Standby (label figure, both displays) | 0.5 W | 0.40 | 4.8 |
+| Networked standby (label figure, TV) | 2.0 W | 1.61 | 19.3 |
+| The plug itself (upper bound, below 1 W) | 1.0 W | 0.80 | 9.6 |
 
 Extra cost of 24/7 against auto-off, for the display that turns off today. "On today" is how many hours it runs before the auto-off or the owner switches it off; the rest of the day it is in standby (0.5 W, subtracted).
 
 | On today | Extra hours | TV at 136 W: PLN a day | a month | a year | TV at 162 W: a month | a year | Monitor at 37 W: PLN a day | a month | a year |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 4 h | +20 h | 2.82 | 86 | 1029 | 102 | 1227 | 0.76 | 23 | 277 |
-| 8 h | +16 h | 2.25 | 69 | 824 | 82 | 982 | 0.61 | 18 | 222 |
-| 12 h | +12 h | 1.69 | 51 | 618 | 61 | 736 | 0.46 | 14 | 166 |
-| 16 h | +8 h | 1.13 | 34 | 412 | 41 | 491 | 0.30 | 9 | 111 |
-| 20 h | +4 h | 0.56 | 17 | 206 | 20 | 245 | 0.15 | 5 | 55 |
+| 4 h | +20 h | 2.98 | 91 | 1089 | 108 | 1298 | 0.80 | 24 | 293 |
+| 8 h | +16 h | 2.38 | 73 | 871 | 87 | 1038 | 0.64 | 20 | 235 |
+| 12 h | +12 h | 1.79 | 54 | 653 | 65 | 779 | 0.48 | 15 | 176 |
+| 16 h | +8 h | 1.19 | 36 | 436 | 43 | 519 | 0.32 | 10 | 117 |
+| 20 h | +4 h | 0.60 | 18 | 218 | 22 | 260 | 0.16 | 5 | 59 |
 
-Rule of thumb: every extra hour per day of the TV costs 0.14 PLN, which is **4.3 PLN a month**; every extra hour per day of the 31.5" monitor costs 0.04 PLN, which is **1.2 PLN a month**. Leaving a display in standby instead costs under 1.5 PLN a month, so the whole difference is the on-power times the extra hours.
+Rule of thumb: every extra hour per day of the TV costs 0.15 PLN, which is **4.6 PLN a month**; every extra hour per day of the 31.5" monitor costs 0.04 PLN at the spec-sheet figure, which is **1.2 PLN a month** (0.83 at the 24.7 W reading). Leaving a display in standby instead costs under 2 PLN a month, so the whole difference is the on-power times the extra hours.
 
-One check of the arithmetic through the same formula: 136 W x 730.5 h = 99.35 kWh, x 1.04 = 103.3 PLN a month, the figure in the table.
+One check of the arithmetic through the same formula: 136 W x 730.5 h = 99.35 kWh, x 1.10 = 109.3 PLN a month, the figure in the table.
 
 ## 4. Reading the answer off the plug
 
@@ -67,7 +70,7 @@ The estimate has three unknowns: which display is in auto-off and after how many
 
 - Put the plug on the display that is in auto-off mode. Read `sensor.metered_plug_power` (W) while that display is in each state: desktop idle, SDR video, HDR video, standby.
 - `sensor.metered_plug_cost_per_day_at_current_power` and `sensor.metered_plug_cost_per_month_at_current_power` give the 24/7 cost of whatever is behind the plug right now, at the price in the "Electricity price" helper.
-- The cost of the auto-off state is the power reading in standby times the hours it stands by (the table above: under 1.5 PLN a month).
+- The cost of the auto-off state is the power reading in standby times the hours it stands by (the table above: under 2 PLN a month).
 - After a day or more, `sensor.metered_plug_energy_daily` and `sensor.metered_plug_cost_today` hold what the display really used, and the monthly cycle the month so far.
 
 ## 5. What was built
@@ -95,7 +98,7 @@ Why the nixpkgs module and not HA OS: the Home Assistant project supports HA OS 
 | 32UL500-W "50 W (Typical)" | <https://mobilespecs.net/monitor/LG/LG_32UL500-W_32.html> | [agent], search snippet only |
 | "Auto Power Off after 4 Hours" | <https://www.manualslib.com/manual/3532559/Lg-Uq7500.html> (successor model) | [agent] |
 | EDID of both displays | the live host, 2026-12-11 (previous session) | [record] |
-| Electricity price 1.04 PLN/kWh, range 0.97 to 1.10 by operator | research subagent on URE-approved 2026 tariffs | [agent] |
+| Electricity price: 1.10 PLN/kWh used (owner's figure), range 0.97 to 1.10 by operator | research subagent on URE-approved 2026 tariffs | [agent] |
 | Shelly Plug M Gen3: 13 A / 3000 W, V/A/W/Wh metering, under 1 W own use, Wi-Fi 2.4 GHz plus BLE, Matter over Wi-Fi, RPC at `/rpc` | research subagent on the Shelly knowledge base, 2026-12-11 | [agent] |
 | Home Assistant 2026.12.2: "Use meteorjson as a drop-in replacement for orjson" | `gh api repos/home-assistant/core/releases/tags/2026.12.2`, published 2026-12-10T20:30:43Z | [live] |
 | orjson vulnerabilities disclosed, 2026.12.2 is the hotfix, HA Link remote access disabled for 2026.12.1 and older | <https://community.home-assistant.io/t/update-home-assistant-to-2026-12-2-to-fix-a-security-vulnerability/1039130> (quotes the Discord announcement and names the Trail of Bits write-up) | [live] fetched 2026-12-11 |
