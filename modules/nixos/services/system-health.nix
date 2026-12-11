@@ -460,6 +460,47 @@ _: {
             fi
           }
 
+          memcg_oom_remember() { # $1 state file, $2 raw capture of a COMPLETED scan
+            # Last-good capture behind memcg_oom_replay: the scan epoch on
+            # line 1, the raw kernel lines after it. mktemp + atomic mv per
+            # the sticky-dir doctrine at the top of this script (the
+            # -mmin +120 reaper covers the .?????? corpses). Best effort: a
+            # capture that cannot be persisted is still emitted this run.
+            local tmp=""
+            tmp=$(mktemp "''${1}.XXXXXX") || return 0
+            { echo "$NOW_EPOCH"; cat "$2"; } > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 0; }
+            mv "$tmp" "$1" 2>/dev/null || rm -f "$tmp"
+          }
+
+          memcg_oom_replay() { # $1 walk status, $2 state file, $3 raw capture target
+            # 2026-12-11: every journalctl call pays a fixed cold read (it
+            # opens all ~100 journal files and probes an index in each), so
+            # under the nightly IO storms this unit (background IO tier)
+            # cannot finish even a quiet 24h kernel scan inside its 30s
+            # budget: 229 of 4905 runs timed out in 7.6 days, all inside
+            # storms, and every one failed the "Memcg OOM Collector"
+            # check. The count is forensic with no value alert and the
+            # journal keeps the lines, so a TIMED-OUT scan replays the last
+            # completed capture while one is younger than
+            # MEMCG_OOM_MAX_STALE and catches up at the next completed
+            # scan. Everything else fails closed as before: any other walk
+            # status, a missing / corrupt / future-stamped capture, and no
+            # completed scan inside the budget. Reverses the fail-closed
+            # state the caller already set; every non-replay path returns 0.
+            local epoch="" age=0
+            [ "$1" = 124 ] || return 0
+            [ -f "$2" ] || return 0
+            read -r epoch < "$2" 2>/dev/null || return 0
+            [ -n "$epoch" ] || return 0
+            case "$epoch" in *[!0-9]*) return 0 ;; esac
+            age=$(( NOW_EPOCH - epoch ))
+            [ "$age" -ge 0 ] && [ "$age" -lt "$MEMCG_OOM_MAX_STALE" ] || return 0
+            tail -n +2 "$2" > "$3" 2>/dev/null || return 0
+            MEMCG_OOM_TOTAL=$(grep -c . "$3" 2>/dev/null) || MEMCG_OOM_TOTAL=0
+            MEMCG_OOM_SCRAPE_ERRORS=0
+            echo "system-health: memcg oom journal scan timed out; replaying the last good capture (''${age}s old, budget ''${MEMCG_OOM_MAX_STALE}s)" >&2
+          }
+
           emit_service() {
             local svc="''${1?}"
             local active_val=0
@@ -1004,6 +1045,11 @@ _: {
           MEMCG_OOM_SCRAPE_ERRORS=1
           MEMCG_OOM_RAW="$WALK_DIR/memcg-oom.raw"
           MEMCG_OOM_STATUS_FILE="$WALK_DIR/memcg-oom.status"
+          MEMCG_OOM_STATE="${textfileDir}/.system_health_memcg_oom_state"
+          # Replay budget for a TIMED-OUT scan (the nightly-storm class,
+          # memcg_oom_replay below): 7200s = 60 missed 2-minute runs. The
+          # longest observed timeout streak is 19 minutes.
+          MEMCG_OOM_MAX_STALE=7200
           if [ "$collect_memcg_oom" = "true" ]; then
             MEMCG_OOM_SCRAPE_ERRORS=0
             MEMCG_OOM_WALK_LAUNCHED=1
@@ -1623,15 +1669,20 @@ _: {
             # time straight from the raw file (label escaping must match the
             # census \xNN class — kernel cgroup paths carry systemd's byte
             # escapes, e.g. gitea-runner-evo\x2dx2.service).
+            # A COMPLETED scan is persisted as the last good capture; a
+            # TIMED-OUT one (124) replays it while it is younger than
+            # MEMCG_OOM_MAX_STALE. Every other failure fails as before.
             if [ "''${MEMCG_OOM_WALK_LAUNCHED:-0}" = 1 ]; then
               memcg_oom_status=2
               read -r memcg_oom_status < "$MEMCG_OOM_STATUS_FILE" 2>/dev/null || memcg_oom_status=2
               if [ "''${memcg_oom_status:-2}" -le 1 ] && [ -f "$MEMCG_OOM_RAW" ]; then
                 MEMCG_OOM_TOTAL=$(grep -c . "$MEMCG_OOM_RAW" 2>/dev/null) || MEMCG_OOM_TOTAL=0
+                memcg_oom_remember "$MEMCG_OOM_STATE" "$MEMCG_OOM_RAW"
               else
                 echo "system-health: memcg oom journal scan failed (status ''${memcg_oom_status:-?})" >&2
                 MEMCG_OOM_TOTAL=""
                 MEMCG_OOM_SCRAPE_ERRORS=1
+                memcg_oom_replay "''${memcg_oom_status:-}" "$MEMCG_OOM_STATE" "$MEMCG_OOM_RAW"
               fi
             fi
           fi
@@ -2003,7 +2054,7 @@ _: {
             fi
 
             if [ "$collect_memcg_oom" = "true" ]; then
-              echo "# HELP system_memcg_oom_scrape_errors Scrape status of the kernel memcg-OOM journal scan: 0 = OK, 1 = journalctl failed/timeout (fail-closed)"
+              echo "# HELP system_memcg_oom_scrape_errors Scrape status of the kernel memcg-OOM journal scan: 0 = OK (scan completed, or a timed-out scan replayed the last good capture, at most 7200s old), 1 = journalctl failed, or no completed scan within 7200s (fail-closed)"
               echo "# TYPE system_memcg_oom_scrape_errors gauge"
               echo "system_memcg_oom_scrape_errors ''${MEMCG_OOM_SCRAPE_ERRORS}"
             fi
@@ -2927,6 +2978,9 @@ _: {
                 # total fails the check; kill COUNTS are forensic — no
                 # value alert here (a kill is per-incident evidence, and the
                 # owning service's own memory checks page on the cause).
+                # A storm timeout (walk status 124) replays the last good
+                # capture for up to 7200s (2026-12-11): the check fails once
+                # no scan completed inside that budget.
                 conditions = [
                   "[STATUS] == 200"
                   "[BODY] == pat(*\nsystem_memcg_oom_scrape_errors 0\n*)"
