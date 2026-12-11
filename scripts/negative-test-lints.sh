@@ -1648,6 +1648,32 @@ eval_case llamachat empty-model-id fail 'attribute names are the /v1/models ids 
   'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.router\.models\."bonsai-2\.5-27b-q2_0" = {|llama-chat.router.models."" = {|'
 eval_case llamachat comment-control pass - \
   'append:platforms/nixos/system/configuration.nix:# llamachat control'
+# The brain swap's pins live in the render CHECK (tests/test-llama-chat-
+# accelerator.nix): the load mode with its lazy reads, the MemoryMax floor,
+# the router preset's id, shard-1 path, context and thinking switch, and the
+# hard-coded copies of the id and path (two paperless fallbacks, the cold-load
+# bench's fallback model). Each leg mutates ONE pin and must fail the check
+# BUILD with that pin's own marker; the last leg builds the check with a
+# comment-only mutation. A brain swap updates the pins and these mutations
+# together.
+run_case llamachat preset-id-stale llama-chat-accelerator fail 'the default brain id is' \
+  'sed:modules/nixos/services/llama-chat.nix:s|default = "qwen4-35b-a3b-uncensored";|default = "qwen3.6-35b-a3b-aggressive";|'
+run_case llamachat preset-shard2 llama-chat-accelerator fail 'the default brain path is' \
+  'sed:modules/nixos/services/llama-chat.nix:s|-00001-of-00002\.gguf";|-00002-of-00002.gguf";|'
+run_case llamachat ctx-below-gate llama-chat-accelerator fail 'the primary context is' \
+  'sed:modules/nixos/services/llama-chat.nix:s|default = 131072;|default = 32768;|'
+run_case llamachat loadmode-default-none llama-chat-accelerator fail 'lost the load mode' \
+  'sed:modules/nixos/services/llama-chat.nix:s|default = "mmap";|default = "none";|'
+run_case llamachat lazy-unconditional llama-chat-accelerator fail 'still carries --lazy-mode' \
+  'sed:modules/nixos/services/llama-chat.nix:s|lib.optionalString (cfg.loadMode == "mmap") " --lazy-mode on"|" --lazy-mode on"|'
+run_case llamachat memorymax-48g llama-chat-accelerator fail 'MemoryMax no longer clears' \
+  'sed:modules/nixos/services/llama-chat.nix:s|default = "64G";|default = "48G";|'
+run_case llamachat paperless-fallback-stale llama-chat-accelerator fail "no longer falls back to the brain's id" \
+  'sed:modules/nixos/services/paperless-gpt.nix:s|or "qwen4-35b-a3b-uncensored"|or "qwen3.6-35b-a3b-aggressive"|'
+run_case llamachat bench-fallback-stale llama-chat-accelerator fail "no longer names the brain's shard 1" \
+  'sed:scripts/bench-cold-load.sh:s|Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002\.gguf|Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf|'
+run_case llamachat render-control llama-chat-accelerator pass '' \
+  'append:modules/nixos/services/llama-chat.nix:# llamachat render control'
 
 # ── mediaatlasoidc: the hub's Pocket ID wiring assertions (media-atlas.nix,
 # 2026-12-06) ──
