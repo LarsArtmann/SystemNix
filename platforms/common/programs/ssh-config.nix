@@ -87,6 +87,8 @@ in
       # The same host typed as its address: ssh matches Host patterns
       # against what was typed, so each spelling needs its own block.
       "192.168.1.150" = evo-x2-ssh-host;
+      "kaby" = kaby-ssh-host;
+      ${kabyAddress} = kaby-ssh-host;
       "private-cloud-hetzner-0" = {
         hostname = "37.27.217.205";
         user = "root";
