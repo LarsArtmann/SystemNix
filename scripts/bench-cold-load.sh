@@ -44,7 +44,7 @@
 #               modelPath option default — the swap-brain runbook
 #               (docs/services/llama-chat.md "Swap the brain") edits exactly
 #               that line, so the bench default cannot silently stale; a
-#               hardcoded 2026-11-05 fallback + WARN covers runs outside a
+#               hardcoded 2026-12-11 fallback + WARN covers runs outside a
 #               checkout. A swap via an override elsewhere (not the module
 #               default) is invisible to the derive — pass MODEL= explicitly)
 #   PORT        scratch port (default 18848; REFUSES if any listener holds it ,
@@ -109,8 +109,8 @@ if [ -z "$MODEL" ]; then
     MODEL="$DERIVED_MODEL"
     echo "### default model derived from llama-chat.nix: $MODEL"
   else
-    MODEL="/data/ai/models/jan/llamacpp/models/qwen3.6-35b-a3b-aggressive/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf"
-    echo "WARN: could not derive llama-chat modelPath default ($LLAMA_CHAT_NIX unreadable or option block moved), using hardcoded 2026-11-05 fallback"
+    MODEL="/data/models/llm/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf"
+    echo "WARN: could not derive llama-chat modelPath default ($LLAMA_CHAT_NIX unreadable or option block moved), using hardcoded 2026-12-11 fallback"
   fi
 fi
 PORT="${PORT:-18848}"

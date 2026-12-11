@@ -1637,9 +1637,11 @@ eval_case gatetimeout comment-control pass - \
 # working directory, not the model tree), and an empty id. All three are
 # config.assertions, so the toplevel eval — the same one every deploy build
 # runs — is where they fire. Mutations target the bonsai entry in
-# configuration.nix; the fourth leg is the comment-only control.
+# configuration.nix; the fourth leg is the comment-only control. The id leg 1
+# reuses is llama-chat.nix's default `alias`: a brain swap updates it here
+# too (the preset pins in tests/test-llama-chat-accelerator.nix name the rest).
 eval_case llamachat primary-id-reused fail 'must not reuse the primary model id' \
-  'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.router\.models\."bonsai-2\.5-27b-q2_0" = {|llama-chat.router.models."qwen3.6-35b-a3b-aggressive" = {|'
+  'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.router\.models\."bonsai-2\.5-27b-q2_0" = {|llama-chat.router.models."qwen4-35b-a3b-uncensored" = {|'
 eval_case llamachat relative-path fail 'router\.models\.\*\.path must be absolute' \
   'sed:platforms/nixos/system/configuration.nix:s|path = "/data/models/llm/Ternary-Bonsai|path = "data/models/llm/Ternary-Bonsai|'
 eval_case llamachat empty-model-id fail 'attribute names are the /v1/models ids and must be non-empty' \
