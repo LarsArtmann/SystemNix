@@ -549,6 +549,14 @@ in
         };
       };
 
+      # The identity of the host is its SSH host key, the fleet's rule. The
+      # shared secret module sets the same two values; it is not imported
+      # here (systems/kaby-modules.nix says why).
+      sops = {
+        age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+        gnupg.sshKeyPaths = [ ];
+      };
+
       # Declared only once kaby's recipient is in the file: sops-nix installs
       # every declared secret in one transaction, and a file the host cannot
       # decrypt would fail the activation (docs/agents/secrets.md).
