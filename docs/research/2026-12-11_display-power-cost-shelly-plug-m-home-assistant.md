@@ -24,7 +24,7 @@ Two deliverables: the meter (Home Assistant plus the plug), and the answer (cost
 | Energy label | 38 kWh/1000h (SDR) and 49 kWh/1000h (HDR), class G; the page prints these two values without their SDR/HDR labels **[live]** | class G; 148 kWh a year at 3 h a day **[live]** |
 | Conflicting figures | One price-comparison site's search snippet says 50 W typical for the 32UL500-W **[agent]**, not read at the source | None found |
 
-**First live reading of the plug** (2026-12-11 21:30, read over the plug's local RPC while it was still in setup mode; its switch is named "LG Monitor 1 (left)"): **24.7 W**, 245.3 V, 0.134 A, 16.97 kWh since it was first powered on. One reading at the desktop, not a measurement over time, and it is not recorded which of the two displays sat behind it beyond that name; 24.7 W fits the 31.5" monitor at its picture settings and is far from the 65" TV.
+**First live reading of the plug** (2026-12-11 21:30, read over the plug's local RPC while it was still in setup mode; its switch is named "LG Monitor 1 (left)"): **24.7 W**, 245.3 V, 0.134 A, 16.97 kWh since it was first powered on. One reading at the desktop, not a measurement over time, and it is not recorded which of the two displays sat behind it beyond that name; 24.7 W fits the 31.5" monitor at its picture settings and is far from the 65" TV. Three more readings the same evening (21:44 to 21:47, after the plug's relay had been switched off by a reboot and back on): 24.6 to 24.8 W.
 
 A third figure exists for neither display: the owner's real brightness setting, signal and content decide the draw. EU label on-mode power is measured with a standard test signal at the default picture settings.
 

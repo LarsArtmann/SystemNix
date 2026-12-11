@@ -152,8 +152,7 @@ Source: <https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF>
 (23.4 GB, sha256 `8d344a4336d8ea7da0cbfc12792d1471e568be7abe8930c52260698bfd01d731`
 (locally measured 2026-10-08; the earlier `1c6a4813…` noted here was the HF
 xet-bridge ETag, not a sha256)), served as `qwen3.6-35b-a3b-aggressive`. Part
-of the Jan model tree. Rolling back = revert the brain-swap commit and
-deploy. Source:
+of the Jan model tree. Rolling back = restore the four module defaults in ONE commit (`modelPath` = this file, `alias` = `qwen3.6-35b-a3b-aggressive`, `loadMode = "none"`, `memoryMax = "48G"`) together with the pins the render check names (`tests/test-llama-chat-accelerator.nix` lists them; `CASES=llamachat bash scripts/negative-test-lints.sh` proves them), then deploy. There is no single swap commit to revert: the auto-commit daemon spread the swap over heuristic commits that carry other sessions' files too. Source:
 <https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive>
 
 ## Measured on Qwen4 (2026-12-11, HIP 1.1.1 build under the unit-shaped sandbox)
