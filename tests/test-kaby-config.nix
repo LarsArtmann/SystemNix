@@ -54,7 +54,9 @@ let
   keyFile =
     recipients:
     "sops:\n    age:\n"
-    + lib.concatMapStrings (r: "        - recipient: ${r}\n          enc: |\n            LS0tCg==\n") recipients
+    + lib.concatMapStrings (
+      r: "        - recipient: ${r}\n          enc: |\n            LS0tCg==\n"
+    ) recipients
     + "    mac: ENC[AES256_GCM,data:x]\nzai_api_key: ENC[AES256_GCM,data:y]\n";
   armedWith =
     sopsYamlText: keyFileText:
@@ -80,7 +82,10 @@ let
     }
     {
       name = "installed: the static profile and crush are on, NetworkManager with them";
-      pass = installed.kaby.staticAddress.enable && installed.kaby.crush.enable && installed.networking.networkmanager.enable;
+      pass =
+        installed.kaby.staticAddress.enable
+        && installed.kaby.crush.enable
+        && installed.networking.networkmanager.enable;
     }
     {
       name = "installed: NetworkManager makes no default profile for a wired device";
@@ -88,19 +93,28 @@ let
     }
     {
       name = "installed: exactly one connection profile, kaby-lan";
-      pass = builtins.attrNames installed.networking.networkmanager.ensureProfiles.profiles == [ "kaby-lan" ] && lanProfile != null;
+      pass =
+        builtins.attrNames installed.networking.networkmanager.ensureProfiles.profiles == [ "kaby-lan" ]
+        && lanProfile != null;
     }
     {
       name = "installed: kaby-lan is a manual ethernet profile that is not pinned to an interface name";
-      pass = lanProfile != null && lanProfile.connection == {
-        id = "kaby-lan";
-        type = "ethernet";
-        autoconnect = true;
-      };
+      pass =
+        lanProfile != null
+        &&
+          lanProfile.connection == {
+            id = "kaby-lan";
+            type = "ethernet";
+            autoconnect = true;
+          };
     }
     {
       name = "installed: kaby-lan carries the DNS record with the LAN prefix and gateway";
-      pass = lanProfile != null && lanProfile.ipv4.method == "manual" && lanProfile.ipv4.address1 == "${kabyRecord}/${lanPrefix},${lan.gateway}" && lanProfile.ipv4.gateway == lan.gateway;
+      pass =
+        lanProfile != null
+        && lanProfile.ipv4.method == "manual"
+        && lanProfile.ipv4.address1 == "${kabyRecord}/${lanPrefix},${lan.gateway}"
+        && lanProfile.ipv4.gateway == lan.gateway;
     }
     {
       name = "installed: kaby-lan resolves through both dnsblockd nodes, the virtual address first";
@@ -112,16 +126,21 @@ let
     }
     {
       name = "installed: fish for lars, bash for root";
-      pass = installed.users.users.lars.shell.outPath == pkgs.fish.outPath && installed.users.users.root.shell.outPath == pkgs.bashInteractive.outPath;
+      pass =
+        installed.users.users.lars.shell.outPath == pkgs.fish.outPath
+        && installed.users.users.root.shell.outPath == pkgs.bashInteractive.outPath;
     }
     {
       name = "installed: crush is on the system PATH";
-      pass = builtins.any (package: (package.pname or null) == "crush") installed.environment.systemPackages;
+      pass = builtins.any (
+        package: (package.pname or null) == "crush"
+      ) installed.environment.systemPackages;
     }
     {
       name = "installed: the provider catalog update runs daily as lars";
-      pass = installed.systemd.timers ? crush-update-providers
-      && installed.systemd.services.crush-update-providers.serviceConfig.User == "lars";
+      pass =
+        installed.systemd.timers ? crush-update-providers
+        && installed.systemd.services.crush-update-providers.serviceConfig.User == "lars";
     }
     {
       name = "installed: lars has a Home Manager home";
@@ -133,9 +152,10 @@ let
     }
     {
       name = "installed: lars' ssh config knows kaby and evo-x2";
-      pass = larsHome.programs.ssh.settings.kaby.data.HostName == kabyRecord
-      && larsHome.programs.ssh.settings ? ${kabyRecord}
-      && larsHome.programs.ssh.settings.evo-x2.data.HostName == "192.168.1.150";
+      pass =
+        larsHome.programs.ssh.settings.kaby.data.HostName == kabyRecord
+        && larsHome.programs.ssh.settings ? ${kabyRecord}
+        && larsHome.programs.ssh.settings.evo-x2.data.HostName == "192.168.1.150";
     }
     {
       name = "installed: while unarmed, no secret is declared";
@@ -143,19 +163,21 @@ let
     }
     {
       name = "installed: once armed, exactly the three provider keys are declared for lars";
-      pass = !armed || (
-        lib.sort builtins.lessThan declaredKeys == lib.sort builtins.lessThan providerKeys
-        && builtins.all (
-          name:
-          let
-            secret = installed.sops.secrets.${name};
-          in
-          secret.sopsFile == installed.kaby.crush.providerKeysFile
-          && secret.owner == "lars"
-          && secret.group == "users"
-          && secret.mode == "0400"
-        ) providerKeys
-      );
+      pass =
+        !armed
+        || (
+          lib.sort builtins.lessThan declaredKeys == lib.sort builtins.lessThan providerKeys
+          && builtins.all (
+            name:
+            let
+              secret = installed.sops.secrets.${name};
+            in
+            secret.sopsFile == installed.kaby.crush.providerKeysFile
+            && secret.owner == "lars"
+            && secret.group == "users"
+            && secret.mode == "0400"
+          ) providerKeys
+        );
     }
     {
       name = "arming rule: no `&kaby` anchor in .sops.yaml, not armed";
@@ -174,10 +196,11 @@ let
     }
     {
       name = "arming rule: a reinstalled host (new anchor, file still on the old key), not armed";
-      pass = armedWith (sopsYaml (recipient "n")) (keyFile [
-        (recipient "e")
-        (recipient "k")
-      ]) == false;
+      pass =
+        armedWith (sopsYaml (recipient "n")) (keyFile [
+          (recipient "e")
+          (recipient "k")
+        ]) == false;
     }
     {
       name = "image: DHCP, no static profile, no crush";
@@ -185,14 +208,17 @@ let
     }
     {
       name = "image: no connection profile and no no-auto-default";
-      pass = image.networking.networkmanager.ensureProfiles.profiles == { }
-      && !((image.networking.networkmanager.settings.main or { }) ? no-auto-default);
+      pass =
+        image.networking.networkmanager.ensureProfiles.profiles == { }
+        && !((image.networking.networkmanager.settings.main or { }) ? no-auto-default);
     }
     {
       name = "image: no sops, no Home Manager, no crush, no catalog timer";
-      pass = !(image ? sops) && !(image ? home-manager)
-      && !builtins.any (package: (package.pname or null) == "crush") image.environment.systemPackages
-      && !(image.systemd.timers ? crush-update-providers);
+      pass =
+        !(image ? sops)
+        && !(image ? home-manager)
+        && !builtins.any (package: (package.pname or null) == "crush") image.environment.systemPackages
+        && !(image.systemd.timers ? crush-update-providers);
     }
   ];
   broken = map (case: case.name) (builtins.filter (case: !case.pass) cases);
