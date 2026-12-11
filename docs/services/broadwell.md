@@ -58,16 +58,17 @@ sgdisk --zap-all /dev/sda
 parted -s /dev/sda mklabel gpt \
   mkpart ESP fat32 1MiB 1025MiB set 1 esp on \
   mkpart root btrfs 1025MiB 100%
-mkfs.fat -F 32 -n broadwell-esp /dev/sda1
+mkfs.fat -F 32 -n broadwell /dev/sda1
 mkfs.btrfs -L nixos-broadwell /dev/sda2
 mount /dev/disk/by-label/nixos-broadwell /mnt
 mkdir -p /mnt/boot
-mount /dev/disk/by-label/broadwell-esp /mnt/boot
+mount /dev/disk/by-label/broadwell /mnt/boot
 nixos-install --system /nix/store/<toplevel> --root /mnt --no-root-password --no-channel-copy
 ```
 
 The installed config mounts **labels, not UUIDs** (`hardware.nix`), so the two labels `nixos-broadwell` and
-`broadwell-esp` ARE the contract. `--no-root-password` is correct: root is key-only.
+`broadwell` ARE the contract. The ESP carries the bare hostname, not `broadwell-esp`: a FAT volume label is 11
+characters at most, and `mkfs.fat` refuses a longer one. `--no-root-password` is correct: root is key-only.
 
 End with: power off, remove the stick, power on.
 
