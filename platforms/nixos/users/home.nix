@@ -1210,7 +1210,8 @@ in
       # (VISION_STACK_MANAGED=1, vision-stack-up.sh --no-spawn).
       Environment = [
         "VISION_STACK_MANAGED=1"
-      ] ++ lib.optionals ((visionreviewd.package or null) != null) [
+      ]
+      ++ lib.optionals ((visionreviewd.package or null) != null) [
         "VISIONREVIEWD_BIN=${lib.getExe' visionreviewd.package "visionreviewd"}"
       ];
     };
