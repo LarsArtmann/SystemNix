@@ -11241,11 +11241,11 @@
         "nixpkgs": "nixpkgs_19"
       },
       "locked": {
-        "lastModified": 1796780547,
-        "narHash": "sha256-VBW64wBcPKrhUPpiSkvCfxrEf76PMEDNFiQPICRsLGE=",
+        "lastModified": 1797020978,
+        "narHash": "sha256-FeUNNSQ8lwD2KgrYsOJN8ufUPsQqhKValD58I1jDdWQ=",
         "ref": "refs/heads/master",
-        "rev": "d49faafe78f05d08d0f2b326c7ad01f5bb82b1e9",
-        "revCount": 607,
+        "rev": "ab70451c618f04dd53594677ae9666fb9800aa43",
+        "revCount": 608,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/testing"
       },
