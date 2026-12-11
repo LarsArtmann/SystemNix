@@ -155,9 +155,12 @@ if [ "$ACTION" = "switch" ]; then
     cat <<'PROBE'
       export PATH=/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin
       printf 'host           %s\n' "$(hostname)"
-      for unit in sshd NetworkManager home-manager-lars sops-install-secrets; do
+      for unit in sshd NetworkManager home-manager-lars; do
         printf '%-20s %s\n' "$unit" "$(systemctl is-active "$unit" 2>&1)"
       done
+      # A oneshot without RemainAfterExit reads inactive after a good run (the
+      # VM test of 2026-12-11): its result is the fact, not its unit state.
+      printf '%-20s %s\n' sops-install-secrets "$(systemctl show -p Result --value sops-install-secrets.service 2>&1)"
       printf 'connections    %s\n' "$(nmcli --terse --fields NAME,DEVICE connection show --active 2>&1 | tr '\n' ' ')"
       device="$(nmcli --terse --fields GENERAL.DEVICE connection show kaby-lan 2>&1 | head -n 1)"
       printf 'address        %s\n' "$(nmcli --terse --fields IP4.ADDRESS device show "$device" 2>&1 | head -n 1)"
