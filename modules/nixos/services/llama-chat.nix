@@ -160,9 +160,11 @@
 # accepts the field on /v1/chat/completions). The Qwen4 template carries the
 # same switch: both settings were exercised on it in the 2026-12-11 soak.
 #
-# No fetch unit: the GGUF is part of the Jan-managed model tree
-# (/data/ai/models/jan/llamacpp, ~92 G, backed by the ai-models backup
-# exclusions), not a service-owned download. If the file is missing the
+# No fetch unit: no service owns a download. The Qwen4 shards were pulled by
+# hand (2026-12-09) into /data/models/llm, a rebuildable tree the offsite
+# Borg excludes (platforms/nixos/system/backup.nix: re-pull from Hugging
+# Face); the previous brain was part of the Jan-managed model tree
+# (/data/ai/models/jan/llamacpp, ~92 G). If the file is missing the
 # unit skips (ConditionPathExists) instead of crash-looping.
 _: {
   flake.nixosModules.llama-chat =
