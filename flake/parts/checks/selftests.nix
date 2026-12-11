@@ -1810,6 +1810,21 @@
           touch $out
         '';
 
+        # The kernel memcg-OOM walk of the system-health collector failed
+        # its Gatus check on every IO-storm timeout: journalctl's fixed
+        # cold read (all ~100 journal files, an index probe in each) does
+        # not fit the walk's 30s budget, 229 of 4905 runs timed out in 7.4
+        # days and each one failed the check (2026-12-11). A timed-out scan now
+        # replays the last completed capture while it is younger than
+        # MEMCG_OOM_MAX_STALE; everything else keeps failing closed. Pins
+        # the REAL functions and consume block extracted from the staged
+        # module across the replay, budget-boundary, unusable-capture and
+        # non-timeout legs, plus two mutation legs and the wiring pins.
+        system-health-memcg-oom-selftest = pkgs.runCommand "system-health-memcg-oom-selftest" { } ''
+          ${pkgs.bash}/bin/bash ${root}/scripts/test-system-health-memcg-oom.sh ${root}/modules/nixos/services/system-health.nix
+          touch $out
+        '';
+
         # The chronic-red SQL (system-health's GATUS_CHRONIC_RED query) was
         # fixture-verified 2026-11-09 only in an ephemeral ~/.cache run with
         # bare "YYYY-MM-DD HH:MM:SS" timestamps — never the format gatus
