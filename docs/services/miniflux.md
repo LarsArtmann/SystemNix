@@ -123,6 +123,11 @@ redeploy; the admin account stays in the database regardless.
 
 - **Feed health**: Miniflux refreshes internally (no cron unit); per-feed
   errors surface in the UI and `/v1/entries?status=error`-style API queries.
+  **A feed stops being refreshed after three failed fetches**
+  (`parsing_error_count` reaches 3 and the scheduler skips it; nothing in the
+  UI says so). Every deploy lifts that cap for all feeds of the feeds user
+  (`miniflux-feeds-setup`, below). To read which feeds are stuck:
+  `sudo -u postgres psql -d miniflux -Atc "SELECT title, parsing_error_count, parsing_error_msg FROM feeds WHERE parsing_error_count > 0"`.
 - **Backup restore**: `pg_restore --clean --dbname=miniflux <dump>` (as
   `postgres`); dumps are custom-format, PGDMP magic.
 - **Secret rotation of the OIDC client**: run `regenerateSecretsFor` in
@@ -130,6 +135,31 @@ redeploy; the admin account stays in the database regardless.
   pocket-id-provision to re-bind the LoadCredential.
 - **Unit changed?** `switch-to-configuration` restarts miniflux on unit-file
   change (it is a normal service, not a RemainAfterExit oneshot).
+
+## Declarative feeds
+
+`services.miniflux.feeds` (+ `feedsUser`) in `modules/nixos/services/miniflux.nix`
+owns the feed list in Nix. Declared on evo-x2 in `configuration.nix`:
+International Cyber Digest, Darknet Diaries, Lars Artmann blog.
+
+- **Unit**: `miniflux-feeds-setup` (oneshot, runs as `postgres` over peer auth,
+  pulled by `miniflux.service`; re-run by deploy.sh's provisioner loop, so it
+  converges on every boot and deploy).
+- **Semantics**: additive. A declared feed is created when missing; its title
+  and category are re-applied when they differ (a title changed in the UI
+  reverts at the next deploy). A feed that is not declared is never deleted
+  or renamed, so feeds added in the UI survive.
+- **Error cap**: the same pass sets `parsing_error_count` back to 0 for every
+  feed of `feedsUser` (see "Feed health" above). Without it a feed that hit
+  the cap stays dead until someone refreshes it by hand.
+- **Receipt**: the journal carries one `INSERT 0 1` (created), `INSERT 0 0`
+  (present) or `UPDATE 1` (re-applied) tag per declared feed.
+- **Failure**: a missing `feedsUser` row fails the unit loudly and lists the
+  users present.
+
+To add a feed: add `{ url, title, category ? }` to `services.miniflux.feeds`
+and deploy. The first fetch happens at Miniflux's next refresh tick (within
+the hour), not at the converge.
 
 ## VM test
 
@@ -141,7 +171,9 @@ OAUTH2/LoadCredential wiring in the unit, a PGDMP-magic dump landing in
 ID user `vmadmin` ≠ miniflux admin `admin` proves resolution by uniqueness;
 converged `openid_connect_id` asserted via `psql -d miniflux`; idempotent
 re-run logs "already linked"). The OIDC gate curl probe is neutered in the VM
-(no `auth.home.lan` there).
+(no `auth.home.lan` there). Step 6 pins the declarative feeds: create +
+category, quote escaping, idempotent re-run, title re-applied, an undeclared
+feed untouched with its error cap lifted.
 
 ---
 
