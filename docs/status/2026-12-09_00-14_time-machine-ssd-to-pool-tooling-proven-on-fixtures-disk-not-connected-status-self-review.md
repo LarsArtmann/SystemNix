@@ -1,7 +1,7 @@
 # Time Machine SSD to HDD pool: tooling proven on fixtures, disk not yet connected (status + self-review)
 
 **Date:** 2026-12-09 00:14 CET, boot 9d597963, evo-x2
-**Scope:** one session. Goal: read an encrypted APFS Time Machine SSD on evo-x2 and copy it unencrypted to `/mnt/pool`.
+**Scope:** one session. Goal: read an encrypted APFS ~~Time Machine~~ SSD on evo-x2 and copy it unencrypted to `/mnt/pool`. **Corrected 2026-12-11 (plan B40):** the disk is NOT a Time Machine target. It holds one FileVault volume ("Extra1") with zero snapshots, so the backup-folder layout this report researches (`.backup`, dated backups) never applied; the reader facts, the copy tool and the copy run's numbers are in `docs/agents/storage.md` ("External APFS disks → pool archive"), the narrative in the reports of 2026-12-10 01-12, 05-30 and 21-06 and 2026-12-11 08-01.
 **State in one line:** every step that needs no disk is built and tested; the copy itself has NOT started (the SSD was never connected, the password can only be typed by the owner).
 
 ## a) Fully done
