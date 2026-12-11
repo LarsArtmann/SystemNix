@@ -533,11 +533,21 @@ cat >"$bin_dir/xdg-open" <<'STUB'
 echo "pim-test xdg-open stub: refusing: DISPLAY/WAYLAND_DISPLAY leaked into the sandbox run" >&2
 exit 91
 STUB
+# A nix build sandbox has no working /usr/bin/env (this test also runs as
+# checks.x86_64-linux.pim-sync-consent-launcher-selftest), so every stub
+# runs under the bash that runs this test: the same program the env
+# shebang finds on a host.
+for stub in "$bin_dir"/*; do
+  sed -i "1s|^#!/usr/bin/env bash\$|#!$BASH|" "$stub"
+done
 chmod 700 "$bin_dir/"*
 
 # The launcher always runs from a copy inside the sandbox: it cd's to that
 # copy's repo root, so even its relative default paths would resolve inside.
 cp "$launcher" "$lbin"
+# The same shebang rewrite for the launcher copy; the mutation legs are
+# derived from this copy and inherit it.
+sed -i "1s|^#!/usr/bin/env bash\$|#!$BASH|" "$lbin"
 chmod 700 "$lbin"
 
 # --- fixtures (precondition, not a leg): a Desktop client JSON with a
