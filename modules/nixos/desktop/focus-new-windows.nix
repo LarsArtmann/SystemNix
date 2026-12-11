@@ -73,11 +73,23 @@ _: {
                 check=False,
             )
 
+        def wait_for_niri_socket(timeout):
+            deadline = time.monotonic() + timeout
+            while True:
+                sock = find_niri_socket()
+                if sock:
+                    return sock
+                if time.monotonic() >= deadline:
+                    return None
+                time.sleep(1.0)
+
         def main():
-            sock = find_niri_socket()
+            sock = wait_for_niri_socket(
+                float(os.environ.get("FOCUS_NEW_WINDOWS_SOCKET_WAIT", "60"))
+            )
             if not sock:
-                log("FATAL: niri socket not found — is niri running?")
-                sys.exit(1)
+                log("no niri socket after waiting — exiting without a compositor")
+                sys.exit(0)
             os.environ["NIRI_SOCKET"] = sock
 
             started = time.monotonic()
@@ -157,13 +169,17 @@ _: {
           # / niri-drm-healthcheck): this unit is ONLY pulled by
           # graphical-session.target (WantedBy below), which is never in the
           # user-manager boot transaction (session-boot-audit enforces that).
-          # Pre-login it cannot start, so its Wants=niri.service is inert at
-          # boot; post-login the compositor socket exists and the daemon runs.
+          # It must NOT `wants = niri.service`: with Restart=always that made
+          # every follower restart pull the compositor back up, so a session
+          # that died without stopping graphical-session.target resurrected a
+          # headless niri with stale XDG_SESSION_ID env, and niri-session then
+          # refused every new login ("a niri session is already running",
+          # live 2026-12-11: four logins bounced in ten minutes). The daemon
+          # now waits for the socket and exits 0 when no compositor arrives.
           after = [
             "graphical-session.target"
             "niri.service"
           ];
-          wants = [ "niri.service" ];
           partOf = [ "graphical-session.target" ];
           wantedBy = [ "graphical-session.target" ];
 
