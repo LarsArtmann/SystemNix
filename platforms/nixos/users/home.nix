@@ -1191,6 +1191,7 @@ in
               pkgs.findutils
               pkgs.gnugrep
               pkgs.gawk
+              pkgs.jq
               pkgs.python3
             ];
             text = ''
@@ -1203,8 +1204,13 @@ in
       # (see `visionreviewd` above). review-fleet.sh reads VISIONREVIEWD_BIN
       # and skips its source-mtime freshness check for it: its old default,
       # a binary inside the checkout, no longer exists, and every monthly
-      # tick aborted on that from 2026-10-01 to 2026-12-01.
-      Environment = lib.optionals ((visionreviewd.package or null) != null) [
+      # tick aborted on that from 2026-10-01 to 2026-12-01. The model
+      # endpoint is a systemd socket in front of a demand-loaded backend, so
+      # the script waits for it and never starts its own llama-server
+      # (VISION_STACK_MANAGED=1, vision-stack-up.sh --no-spawn).
+      Environment = [
+        "VISION_STACK_MANAGED=1"
+      ] ++ lib.optionals ((visionreviewd.package or null) != null) [
         "VISIONREVIEWD_BIN=${lib.getExe' visionreviewd.package "visionreviewd"}"
       ];
     };
