@@ -3,7 +3,7 @@
 **Status report of the session this plan follows:** `docs/status/2026-12-10_01-12_extra1-apfs-to-pool-tooling-zero-bytes-copied-kaby-host-status.md`
 **Created:** 2026-12-10 02:55 CET **Plan version:** 1 (this file)
 **EXECUTING (instance crush-2026-12-10-0329, 2026-12-10 03:36 CET, HEAD `7151bb8a4`):** executing (see AGENTS.md plan-execution tombstone)
-**Owner rulings this plan waits on:** §G (3 questions) — Docker inclusion, kaby IP/crush shape, archive/offsite + disk fate
+**Owner rulings (2026-12-11 00:45, all three answered):** §G.1 `root/docker` + `root/go-cache` are not part of the backup. §G.2 `192.168.1.152` + `kaby.home.lan` confirmed; crush is full evo-x2 parity (NUR + Home Manager + `crush-config` + sops). §G.3 offsite Borg: not now, the offsite pool holds 1 TB; yes once it is enlarged. The APFS disk: deal with the 3 unreadable entries, then wipe it for kaby's boot and root drive.
 
 ---
 
@@ -235,3 +235,9 @@ nix fmt -- scripts/extra1-apfs-copy.sh scripts/test-extra1-copy.sh
 1. **`root/docker`** (11 files, 8.2 TB logical, sparse, rebuildable): leave out (default) or copy in a separate `--sparse` run?
 2. **kaby shape**: `192.168.1.152` + `kaby.home.lan` right? And crush as the plain nixpkgs package, or full evo-x2 parity (NUR + Home Manager + `crush-config` + sops API keys, which needs an age recipient for kaby)?
 3. **After verification**: does the ~348 GB archive copy join offsite Borg (1 TB BX11 budget, first fire 06:30), and does the APFS disk stay as a second copy or get wiped?
+
+**Rulings (owner, 2026-12-11 00:45, answers to the 21:06 report's §g):**
+
+1. `root/docker` and `root/go-cache`: **not part of the backup.** B47 for A2's docker half: written into the runbook and the todo row, no further run.
+2. `192.168.1.152` is kaby's address ("sounds fine"). crush: **evo-x2 parity** (B17 takes the parity branch).
+3. Offsite Borg: **no for now**, the offsite pool has 1 TB in total; **yes as soon as it is enlarged** (A12 waits on that, library row in `docs/todo/storage.md`). The APFS disk: **deal with the 3 unreadable entries, then wipe it for kaby's boot and root drive** (B37 decided; the wipe happens at the kaby install, after the Mac-side check of the 20 all-zero files and the rescue).
