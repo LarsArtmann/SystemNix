@@ -103,7 +103,7 @@ _: {
           #    `systemctl restart display-manager.service` becomes a fix, not
           #    a no-op, for the stale-session lockout class.
           systemd.services.display-manager.preStart = lib.mkBefore ''
-            ${healBin} ${lib.escapeShellArgs healArgs}
+            ${healBin} --reap-greeters ${lib.escapeShellArgs healArgs}
           '';
 
           # 2) Every sddm login attempt heals before the session starts, so
@@ -117,8 +117,8 @@ _: {
             control = "optional";
             modulePath = "${config.security.pam.package}/lib/security/pam_exec.so";
             args = [
-              healBin
               "stdout"
+              healBin
             ]
             ++ healArgs;
           };
