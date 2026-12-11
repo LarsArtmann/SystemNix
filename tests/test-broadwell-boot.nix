@@ -5,10 +5,10 @@
 # minus the disk geometry, which the test framework supplies, and minus the
 # desktop). So this test answers "does the installed profile boot at all":
 # Home Manager activation for lars, the rendered crushrc, sops-nix with
-# nothing to decrypt, and NetworkManager with exactly one connection on the
-# test VM's ethernet device. The driver reaches the guest through the test
-# backdoor (a root shell on a virtio console), so the guest needs no address
-# for the test itself.
+# nothing to decrypt, and NetworkManager taking a DHCP lease on the test
+# VM's ethernet device with no profile of broadwell's. The driver reaches the
+# guest through the test backdoor (a root shell on a virtio console), so the
+# guest needs no address for the test itself.
 #
 # The desktop is OFF here because the test VM has no GPU; that the installed
 # machine autologins lars into labwc is pinned by
@@ -51,11 +51,30 @@ in
   };
 
   testScript = ''
-    def one_connection(where):
-      # DHCP on every device, and no profile of our own: NetworkManager's
-      # one connection for the test VM's ethernet device, nothing beside it.
-      active = broadwell.succeed("nmcli --terse --fields NAME connection show --active").strip().splitlines()
-      assert len(active) == 1, f"{where}: the active connections are {active}, not exactly one"
+    def the_connections(where):
+      # No profile of broadwell's: every profile stored under /run was
+      # declared by the harness (lo, and eth1, the router of the test's
+      # VLAN). First run 2026-12-11: "exactly one active connection" failed
+      # on those two.
+      stored = broadwell.succeed("ls /run/NetworkManager/system-connections/").strip().splitlines()
+      stored = sorted(name.removesuffix(".nmconnection") for name in stored)
+      assert set(stored) <= {"eth1", "lo"}, f"{where}: the stored profiles are {stored}; broadwell declares none"
+      # DHCP on the jack: the one connection on eth0 is the profile
+      # NetworkManager makes itself for a device that has none, and it asks
+      # for its address.
+      active = broadwell.succeed("nmcli --terse --fields NAME,UUID,DEVICE connection show --active").strip().splitlines()
+      on_eth0 = [line.rsplit(":", 2) for line in active if line.endswith(":eth0")]
+      assert len(on_eth0) == 1, f"{where}: the active connections on eth0 are {on_eth0}"
+      name, uuid, _ = on_eth0[0]
+      assert name not in stored, f"{where}: {name} is a stored profile, not NetworkManager's own"
+      method = broadwell.succeed(f"nmcli --terse --fields ipv4.method connection show uuid {uuid}").strip()
+      assert method.removeprefix("ipv4.method:") == "auto", f"{where}: the ipv4 method of {name} is {method}, not DHCP"
+      # The lease: the test network's DHCP server hands eth0 10.0.2.15.
+      broadwell.wait_until_succeeds("ip -4 -o address show dev eth0 | grep -q 'inet 10.0.2.15/24'")
+      # The hardware address stayed: a replaced one is locally administered
+      # (the second bit of its first octet), and the one QEMU hands out is not.
+      mac = broadwell.succeed("cat /sys/class/net/eth0/address").strip()
+      assert int(mac.split(":")[0], 16) & 0x02 == 0, f"{where}: eth0 has a locally administered address ({mac})"
 
     def the_profile(where):
         # No unit of the installed profile failed on the way up.
@@ -79,7 +98,7 @@ in
     broadwell.start(allow_reboot=True)
     broadwell.wait_for_unit("multi-user.target")
 
-    one_connection("after the first boot")
+    the_connections("after the first boot")
     the_profile("after the first boot")
 
     # The proof that the profile is not a one-time boot accident. The guest's
@@ -88,7 +107,7 @@ in
     broadwell.reboot()
     broadwell.wait_for_unit("multi-user.target")
 
-    one_connection("after the reboot")
+    the_connections("after the reboot")
     the_profile("after the reboot")
   '';
 }

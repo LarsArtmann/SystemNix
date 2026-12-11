@@ -114,7 +114,9 @@ let
           boot = installed.fileSystems."/boot";
           label = lib.last (lib.splitString "/" boot.device);
         in
-        boot.fsType == "vfat" && lib.hasPrefix "/dev/disk/by-label/" boot.device && lib.stringLength label <= 11;
+        boot.fsType == "vfat"
+        && lib.hasPrefix "/dev/disk/by-label/" boot.device
+        && lib.stringLength label <= 11;
     }
     {
       name = "installed: nouveau is the one blacklisted kernel module (the dGPU drives nothing)";
