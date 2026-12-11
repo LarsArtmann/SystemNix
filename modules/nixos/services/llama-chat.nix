@@ -124,9 +124,13 @@
 # on disk under /data/models/llm) since 2026-12-11 — the owner's choice of
 # default brain, replacing the abliterated Qwen3.6-35B-A3B HauhauCS tune
 # served 2026-10-08..2026-12-11 (still on disk at
-# /data/ai/models/jan/llamacpp/models/qwen3.6-35b-a3b-aggressive; rollback =
-# revert the swap commit and deploy). Abliteration is a PREFERENCE, not a
-# hard gate (owner revision 2026-11-28: "soft prefer/bonus points"): an
+# /data/ai/models/jan/llamacpp/models/qwen3.6-35b-a3b-aggressive; rolling
+# back = restore the four defaults below in ONE commit: modelPath, alias,
+# loadMode "none", memoryMax "48G", with the pins the render check names.
+# There is no single swap commit: the auto-commit daemon spread the swap
+# over heuristic commits that carry other sessions' files too). Abliteration
+# is a PREFERENCE, not a hard gate (owner revision 2026-11-28:
+# "soft prefer/bonus points"): an
 # abliterated build wins when quality, tool-calling and footprint are
 # otherwise close. Shard 1 carries every weight the GPU offloads (28.28 GB);
 # shard 2 is ONE tensor, the hashed n-gram per-layer-embedding table
