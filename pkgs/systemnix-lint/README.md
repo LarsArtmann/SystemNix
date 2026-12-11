@@ -21,7 +21,7 @@ Rows were read from the scripts, not from prose. Callers come from `rg -n '<scri
 
 - Not reachable at all, 8 of the 10: `todo-system`, `todo-bulk`, `doc-links`, `serviceconfig-merge`, `shell-nullglob`, `textfile-tmp`, `go-deps`, `pin-row-replacement`. None has an entry in `flake/parts/checks/*.nix`, and a search of `flake.nix` and `flake/` for each script stem finds no Nix twin.
 - Reachable, 2 of the 10: `buildcache-known-parity` (`flake/parts/checks/selftests.nix:2260-2265`) and `history-secrets`, the latter only as the scanner's own fixture selftest (`flake/parts/checks/lint-static.nix:1141-1211`). This repo's history is never scanned by the flake: the store copy has no `.git`.
-- Both derivations are built only by a plain `nix flake check`. The hook (`.githooks/pre-commit:563`) and every workflow (`nix-check.yml:96`, `flake-update.yml:90`, `nixpkgs-compat.yml:51`, `hermes-bump.yml:43`) run it with `--no-build`, and CI's explicit build list (`nix-check.yml:106-118`) names neither.
+- Both derivations are built only by a plain `nix flake check`. The hook (`.githooks/pre-commit:563`) and every workflow (`nix-check.yml:96`, `flake-update.yml:90`, `nixpkgs-compat.yml:51`, `hermes-bump.yml:70`) run it with `--no-build`, and CI's explicit build list (`nix-check.yml:106-118`) names neither.
 - Six rules read nothing but the working tree in their gate mode (`todo-system`, `doc-links`, `serviceconfig-merge`, `shell-nullglob`, `textfile-tmp`, `buildcache-known-parity`) and can share one check derivation. `todo-bulk`, `pin-row-replacement` and `history-secrets` need git; `go-deps` needs `nix eval --impure` and the network.
 
 ## `todo-system`
