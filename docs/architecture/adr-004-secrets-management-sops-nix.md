@@ -52,6 +52,30 @@ The NixOS configuration manages secrets (API tokens, service credentials) via pl
 - No self-hosting option (SaaS only)
 - Not suitable for local/offline infrastructure
 
+### Revisit 2026-12-11: Infisical homelab license
+
+Infisical announced a free homelab license on 2026-12-10 ([announcement](https://infisical.com/blog/infisical-homelab-license), [program page](https://infisical.com/homelab)). It was checked against this decision one day later. **Decision unchanged: sops-nix stays the secret store.**
+
+The license turns on the paid self-hosted features (secret rotation, dynamic secrets, OIDC and SAML SSO, LDAP, custom roles, folder-level access, point-in-time recovery, honey tokens, approval workflows, temporary access, secret scanning) on a self-hosted instance. It is limited to 10 identities (users and machines combined), to non-commercial use, and to one year, renewed by re-taking a 30-question exam. It needs an Infisical community account and an OpenPGP key.
+
+| Reason for deferring | State on 2026-12-11 |
+| --- | --- |
+| Paid features | Unlocked, but they cover little of this estate. At most 4 of 102 key names in `platforms/nixos/secrets/` belong to a class Infisical has a rotation template for: `openrouter_api_key`, `geometrikks_db_password` (PostgreSQL), and the two GCP service-account keys `signoz_gcp_credentials_json` and `discordsync_gcs_credentials`. |
+| PostgreSQL, Redis, 4 GB+ RAM | Unchanged. The docs ask for 2 to 4 cores and 4 to 8 GB per instance, PostgreSQL 14 or later, and a persistent Redis. |
+| Running service needed for secret access | Unchanged, with one more dependency. The key shape shown on the page is an online key in the source, so the instance resolves its features from Infisical's license server, and an instance that starts without reaching it comes up with the free feature set (`ee/services/license-policy/service.ts`, `resolveInstanceEntitlements`). Unverified: no key was held. |
+| No NixOS integration | Unchanged. nixpkgs at `2786a2a72` ships only the CLI (`pkgs/by-name/in/infisical`, "Official Infisical CLI"). The server ships as Docker images, a Helm chart or a `.deb` or `.rpm` package; no NixOS module was found in nixpkgs. |
+| Trigger: more than ~20 services | Met long ago (44 secret files, 88 declared secrets on evo-x2 on 2026-12-04) without a revisit. The count was never the reason to move. |
+
+Constraints the license adds:
+
+- **10 identities.** The unlicensed self-hosted edition has no identity cap in the source (`identityLimit: null` in `ee/services/license-policy/default-features.ts`). A machine identity can hold several auth methods, so more than 10 services can share them, but they then share permissions.
+- **Non-commercial use only.** Whether this estate qualifies is an owner question: `bank-sync*.yaml`, `crm.yaml` and `geometrikks.yaml` hold credentials of projects that may be commercial. Any secret that does not qualify would stay in sops, which means two secret stores.
+- **Delivery at service start.** Rotation and dynamic secrets reach a service only if it fetches its secrets when it starts. These services read files rendered at activation, and Infisical has no sync target that writes sops files. Fetching at start would put Infisical, its database, its cache and the license server in front of every consuming service at boot, including DNS and the IdP that Infisical logs in through. `rpi3-dns` (885 MiB RAM, the DNS failover peer) decrypts its two files with its own host key and cannot run the server.
+
+A web UI with passkey SSO is the one thing the license would add for this estate today, and it does not outweigh the constraints above. Of the five triggers in the Decision section, the count trigger carries no weight any more; revisit when a second person needs scoped access to secrets, when a rotation requirement covers credentials Infisical has a template for, or when upstream ships NixOS packaging for the server.
+
+Sources, read on 2026-12-11: the program page and the announcement as raw HTML; the docs pages for system requirements, enterprise licensing, the Linux package, the agent and secret rotation; `backend/src/domains/platform/license/` at `Infisical/infisical` main (`license-key.ts`, `ee/services/license-policy/service.ts`, `default-features.ts`, `ce/models/plan.ts`); nixpkgs at `2786a2a72`. The license's own entitlements come from Infisical's license server and are not in the open-source tree. Whether the license includes audit logs is not stated on the page.
+
 ## Decision
 
 **Use sops-nix** as the secrets management solution for NixOS configurations.
@@ -123,5 +147,5 @@ Files to back up:
 ---
 
 **Decision Record Owner:** SystemNix Architecture Team
-**Last Updated:** 2026-03-29
+**Last Updated:** 2026-12-11
 **Next Review:** When secret management needs exceed single-user file-based workflow
