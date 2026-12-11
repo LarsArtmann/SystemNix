@@ -142,7 +142,14 @@ in
       networking = {
         hostName = "broadwell";
         domain = "home.lan";
-        networkmanager.enable = true;
+        networkmanager = {
+          enable = true;
+          # The published address is the router's DHCP lease, and the lease
+          # hangs on the hardware address: no randomized MAC on either the
+          # jack or the radio.
+          ethernet.macAddress = "permanent";
+          wifi.macAddress = "permanent";
+        };
         firewall.enable = true;
       };
 
