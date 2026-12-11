@@ -810,8 +810,10 @@ probe_endpoint() {
   # The HTTP status is recorded alongside: a 401 means the endpoint is UP
   # but auth-gated (cv by design) — distinguishable from a dead port only
   # by the code, not by curl's exit status alone.
+  # $3 (optional) = budget in seconds (default 5; the node-exporter slow
+  # retry below passes a longer one).
   local code
-  code=$(curl -s --compressed --max-time 5 -o "$PROBE_DIR/$1.body" -w '%{http_code}' "http://127.0.0.1:$2/metrics" 2>/dev/null) || code=000
+  code=$(curl -s --compressed --max-time "${3:-5}" -o "$PROBE_DIR/$1.body" -w '%{http_code}' "http://127.0.0.1:$2/metrics" 2>/dev/null) || code=000
   printf '%s\n' "$code" >"$PROBE_DIR/$1.code"
   case "$code" in
   # Mirror of the old `curl -sf`: no ok-marker on transport failure
