@@ -14,7 +14,7 @@
 | The code wave: 9 files, +322/−14 | master: `593bac484` (guard check), `aa5f9a926` (six files), `7752a9489` (negative legs), `f6d04800e` (new module), all committed by the auto-commit daemon on 2026-12-10 22:20:49 to 50 | in master, proven there; no longer only in a worktree |
 | Proof logs | `~/.cache/helium-passkeys/logs/prove-head/` (worktree at `8ce1ec674` plus the wave), `logs/prove-main/` (master at `d04c01621`), `logs/policyguards-wt-head.log` (negative legs), `logs/prove-ini-20261210b/` (rendered ini) | 2026-12-10 20:45 to 22:40 |
 | Obsolete worktrees | `~/.cache/helium-passkeys/wt-gates` (base `1832f4735`) and `~/.cache/helium-passkeys/wt-head` | still on disk, no longer needed; not removed |
-| Live system | `/run/current-system` → `/nix/store/brsqjbad8016a1jpyfwvnvwpkgfhr3zl-nixos-system-evo-x2-27.05.20261206.f13cc22`, switched 2026-12-11 15:22:08, not by this session | carries the wave's files (read 15:56); NOT anchored in the profile at 16:02; another session's `deploy` is in flight (PID 1596579, log `2026-12-11_15-46-04.log`) |
+| Live system | `/run/current-system` → `/nix/store/brsqjbad8016a1jpyfwvnvwpkgfhr3zl-nixos-system-evo-x2-27.05.20261206.f13cc22`, switched 2026-12-11 15:22:08, not by this session | carries the wave's files (read 15:56 to 16:25): KeePassXC runs since 08:14:43, the ini has both vault keys, the policy file is in the actions directory but polkit does not list the action; NOT anchored in the profile at 16:02; another session's `deploy` is in flight (PID 1596579, log `2026-12-11_15-46-04.log`) |
 
 ## Scope line
 
@@ -33,14 +33,17 @@
 | The wave on master `d04c01621`: evo-x2 toplevel rc=0 (613 s, drv `5wwg06dii33v2byiy9nplan0wa8pcdrh`), darwin rc=0 (drv `yidnkphpn728ccccjfnh9vlb1bf7v0qv`, the same as in the worktree), rpi3-dns rc=0, guard check rc=0, niri-session check rc=0, lints rc=1 with only the two foreign findings (`platforms/nixos/rpi3/default.nix:351,356` reference `secrets/netbird-rpi3.yaml`, which is not in the tree), ini parse six OK | `logs/prove-main/summary.txt` | 12-10 22:40 |
 | Rows and docs edited and committed by the daemon | `docs/todo/desktop.md` rows 59, 66, 210, 211; `docs/todo/upstream.md:497`; `docs/agents/nix-flakes.md`; `CHANGELOG.md`; `docs/agents/desktop.md:117`; `FEATURES.md`; `modules/nixos/services/gatus-config.nix` comment; plan lines 4 and 5: `d3f9901e0`, `8f9fbdf3f`, `25069ae7b`, `a2b88e310` | 12-10 22:43 to 12-11 07:01 |
 | Live reads: the home directory already carries the wave: `~/.config/keepassxc/keepassxc.ini` → `/nix/store/lnb6cbnan58vx8x6s2ammr906h9k5934-home-manager-files/…` with `UnlockDatabase=true`, `LockDatabaseIdle=false`, `LockDatabaseScreenLock=true`; `~/.config/systemd/user/keepassxc.service` is a store link dated 2026-12-11 08:14; `/run/current-system/sw/share/polkit-1/actions/org.keepassxc.KeePassXC.policy` → the policy package | `readlink`, `grep`, `ls` | 12-11 15:56 |
-| The user unit reads `active`, `running` | `busctl --user get-property … keepassxc_2eservice … ActiveState`, `SubState` | 12-11 16:02 |
-| `pkaction --action-id org.keepassxc.KeePassXC.unlockDatabase` answers "No action with action id" | typed command | 12-11 15:56 |
+| The user unit reads `active`, `running`, active since 2026-12-11 08:14:43; its cgroup holds PID 2187054, comm `.keepassxc-wrap` (the package's Qt wrapper); a native-messaging proxy runs as PID 1476269, comm `.keepassxc-prox` | `busctl --user get-property … ActiveState`, `SubState`, `ActiveEnterTimestamp` (`t 1796973283824857`, decoded with `date -d @1796973283`), `/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/keepassxc.service/cgroup.procs`, `/proc/<pid>/comm` | 12-11 16:02 to 16:25 |
+| The textfile collector reports `system_keepassxc_running 0` and `system_keepassxc_proxy_alive 0` while both processes run (file written 16:16:59) | `grep` of `/var/lib/prometheus-node-exporter/textfile_collectors/system_health.prom` | 12-11 16:18 |
+| `pkaction --action-id org.keepassxc.KeePassXC.unlockDatabase` answers "No action with action id", although the policy file is linked into `/run/current-system/sw/share/polkit-1/actions/` | typed command, `ls` | 12-11 15:56 |
+| polkitd has run since the boot: PID 1594, started 2026-12-02 14:41:50; no start or stop line of the unit was found in the journal since 2026-12-07 (a 45 s read under the storm) | `pgrep -x polkitd`, `ps -o lstart=`, `journalctl -u polkit --since 2026-12-07` | 12-11 16:07 to 16:18 |
+| nixpkgs declares `restartTriggers = [ config.system.path ]` on the polkit unit; the repo's deploy scripts and `lib/` carry no polkit handling | `sed -n '100,132p' nixos/modules/security/polkit.nix` in the locked nixpkgs, `rg -n -i polkit scripts/deploy.sh scripts/lib/*.sh lib/` | 12-11 16:21 |
 | Box: load 285 / 247 / 190, io PSI some avg10 94 %, memory guard tripped at 15:50:43 | `/proc/loadavg`, `/proc/pressure/io`, `/var/lib/memory-emergency-guard/last-trip` | 12-11 15:50 |
 
 ### NOT verified here
 
-- **Whether T11 works live.** The policy file is in the running system's path, and `pkaction` still says no action (d, D3). The read that would settle it (polkit's restart time, pending system jobs, the boot entry) was moved to the background by the storm and had not returned when this file was written.
-- **Whether KeePassXC runs.** systemd reports the unit `active (running)`; the textfile collector said `system_keepassxc_running 0` and my process scan printed nothing. Unresolved.
+- **Why no switch has restarted polkit since the boot on 2026-12-02, although its unit declares `restartTriggers = [ config.system.path ]`.** Open; d, D3. The system bus answered "Connection timed out" for the polkit unit's state and for the pending job list, and `/boot/loader/loader.conf` is not readable for `lars`.
+- **How a complete switch behaves for T11.** The 15:22 switch and the in-flight deploy belong to other sessions; none of their activation logs was read.
 - **Which commit the 15:22 switch deployed, and who switched.** Not this session; no deploy log of mine exists.
 - **The anchor.** `/run/current-system` (`brsqjbad8…`) is not the newest numbered profile link (still `system-1043` → `67h6lzd4…`) at 16:02. A deploy is in flight, so this may be the mid-flight picture; it was not re-read.
 - **The negative legs were run in the worktree only**, not again on master (the harness file and the wave are byte-identical there).
@@ -64,7 +67,8 @@
 
 | Item | What is there | What is open | Blocker | Effort |
 | --- | --- | --- | --- | --- |
-| **Live effect of the wave** | the running system carries the ini, the unit and the policy file; the unit is `active` | `pkaction` negative; KeePassXC process unclear; the system is not anchored | the storm and another session's in-flight deploy | S, once calm |
+| **Live effect of the wave** | T10 runs: KeePassXC has been up since 2026-12-11 08:14:43 (PID 2187054). T09's ini is in place with both vault keys. T11's policy file is in the actions directory | T11: polkit does not list the action; the system is not anchored; a login was not observed | the storm, another session's in-flight deploy, the open polkit question | S, once calm |
+| **T12's two vault gauges** | the policy line works | `system_keepassxc_running` and `system_keepassxc_proxy_alive` read 0 while both processes run: their `pgrep -x` names do not exist on this package | fix the two patterns | none | S |
 | **T04, the ceremony itself** | everything around it is in place | has never run; no KeePassXC database exists on evo-x2 | owner | owner |
 | **T19, the MacBook** | plist, parity leg, three negative legs | no Mac proof, no Mac deploy; `org.chromium.Chromium` domain unconfirmed | owner | owner |
 | **O3** | draft file and post command | decision | owner | owner |
@@ -91,7 +95,9 @@
 
 **D2. I did not deploy, and the wave went live without my proofs.** After the port at 21:58 the guard tripped twice; at 23:18 the turn was cut. Some other switch then put the wave's files on the box (home-manager files dated 08:14, system switched 15:22). Nobody has read the live effect the way the task demanded.
 
-**D3. Quick Unlock's live effect is not shown.** At 15:56 `pkaction` answers "No action" while the policy file sits in `/run/current-system/sw/share/polkit-1/actions/`. Known: nixpkgs' polkit unit has `restartTriggers = [ config.system.path ]` (nixos/modules/security/polkit.nix line 116), so a complete switch restarts polkit. Unknown: whether polkit was restarted for this system path, or whether the switch is still in flight. Severity: medium, the feature is the point of T11.
+**D3. Quick Unlock's file is live, but the running polkit does not know the action.** At 15:56 `pkaction` answers "No action" while the policy file sits in `/run/current-system/sw/share/polkit-1/actions/`. polkitd has run since the boot (PID 1594, started 2026-12-02 14:41:50): no switch since has restarted it, although nixpkgs declares `restartTriggers = [ config.system.path ]` on the unit and the repo has no polkit handling of its own. So the daemon still watches the actions directory it resolved at boot, and the file of the running generation is invisible to it. Why the switches did not restart polkit is open. Severity: medium; the feature is the point of T11, and it is only Quick Unlock. Fix direction: find what suppresses the restart, and make the module own it (`systemd.services.polkit.restartTriggers` plus the policy package).
+
+**D3b. Two gauges of this plan are hollow since 2026-12-07.** `system_keepassxc_running` and `system_keepassxc_proxy_alive` come from `pgrep -x keepassxc` and `pgrep -x keepassxc-proxy` (`modules/nixos/services/system-health.nix`, written on 2026-12-07). The package's binaries are Qt wrappers whose process names are `.keepassxc-wrap` and `.keepassxc-proxy-wrap` (comm `.keepassxc-prox`), so neither pattern can ever match: both gauges read 0 while both processes run (textfile 16:16:59). Nothing alerts on them, so nothing failed; they only say nothing. Fix: match the wrapper names, with a positive and a negative check.
 
 **D4. The running system is not anchored in the profile** (16:02: `/run/current-system` `brsqjbad8…`, newest `system-N-link` still `system-1043` → `67h6lzd4…`). Not my switch. A reboot would return to the 2026-12-08 generation. Another session's deploy is in flight (PID 1596579).
 
@@ -127,16 +133,16 @@ The twelve improvements of the 19:31 report stand. New:
 | E16 | Read the anchor with every live read | an unanchored switch can sit unnoticed (D4) | `readlink /run/current-system` against the newest `system-N-link`, every time |
 | E17 | A live-effect step belongs to the task | T11 is in the tree and unproven (D3) | `pkaction`, unit state, process: read right after the switch that carries the change |
 
-## f) Next tasks (32, ranked)
+## f) Next tasks (33, ranked)
 
 Impact: Critical, High, Medium, Low. Effort: S under 30 min, M 30 min to 2 h, L over 2 h.
 
 | # | Task | Impact | Effort | Category | Who |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Settle the live state: re-read `pkaction`, the unit's `MainPID`, polkit's restart time, the anchor, once the in-flight deploy has ended | Critical | S | Quality | agent |
-| 2 | If polkit has not picked the action up: restart it through the sanctioned path and read `pkaction` again | Critical | S | Bug | agent |
+| 1 | Settle the live state once the in-flight deploy has ended: the anchor, the boot entry, and why no switch has restarted polkit since the boot | Critical | S | Quality | agent |
+| 2 | Make the running polkit load the action: fix what suppresses its restart (the module gets its own `restartTriggers` on `systemd.services.polkit`), switch, then `pkaction --action-id org.keepassxc.KeePassXC.unlockDatabase` must list it | Critical | S | Bug | agent |
 | 3 | If the running system stays unanchored: repair the profile and the boot entry (`nix run .#pre-reboot-check` first) | Critical | S | Bug | agent, with the owning session |
-| 4 | Live proofs of T09 and T10: the ini text, exactly one KeePassXC after a login, `system_keepassxc_running 1` during a session | Critical | S | Quality | agent, owner for the login |
+| 4 | Live proofs of T09 and T10: the ini text, exactly one KeePassXC after a login, the vault gauges reading 1 during a session | Critical | S | Quality | agent, owner for the login |
 | 5 | T04: create a KeePassXC database and run one passkey ceremony in Helium | Critical | S | Feature | owner |
 | 6 | O3: post, change or drop the comment (`docs/drafts/2026-12-07_keepassxc-10471-trigger-unlock-comment.md`) | High | S | Decision | owner |
 | 7 | MacBook: darwin deploy, `sudo chrome-apply-policies`, `chrome://policy`; confirm the `org.chromium.Chromium` domain | High | M | Feature | owner |
@@ -165,6 +171,7 @@ Impact: Critical, High, Medium, Low. Effort: S under 30 min, M 30 min to 2 h, L 
 | 30 | Verify the Chromium `de3302be` claim or drop it | Low | S | Documentation | row |
 | 31 | Subagent limits and the resume recipe into AGENTS.md | Low | S | Documentation | row |
 | 32 | HARVEST this list under the intake rules | High | S | Documentation | next session with intake |
+| 33 | Fix the two hollow vault gauges (`pgrep -x` names that do not exist on this package); ranked beside 2 | High | S | Bug | agent |
 
 ## g) Questions I cannot answer myself
 
