@@ -24,6 +24,10 @@ let
   # contributing rc statements (a failing statement aborts the whole load).
   aiMeter = osConfig.services.ai-meter or { };
   llamaChat = osConfig.services.llama-chat or { };
+
+  # The daemon binary behind the monthly fleet review: the package the
+  # system unit runs (the flake input with this tree's vendorHash override).
+  visionreviewd = osConfig.services.vision-review-agent or { };
   aiMeterEnabled = aiMeter.enable or false;
   llamaChatEnabled = llamaChat.enable or false;
 
@@ -1184,6 +1188,10 @@ in
             runtimeInputs = [
               pkgs.bash
               pkgs.coreutils
+              pkgs.findutils
+              pkgs.gnugrep
+              pkgs.gawk
+              pkgs.python3
             ];
             text = ''
               exec "$HOME/projects/vision-review-agent/scripts/review-fleet.sh"
@@ -1191,6 +1199,14 @@ in
           };
         in
         "${fleetReview}/bin/fleet-review";
+      # The review binary is the Nix-built package the system unit runs
+      # (see `visionreviewd` above). review-fleet.sh reads VISIONREVIEWD_BIN
+      # and skips its source-mtime freshness check for it: its old default,
+      # a binary inside the checkout, no longer exists, and every monthly
+      # tick aborted on that from 2026-10-01 to 2026-12-01.
+      Environment = lib.optionals ((visionreviewd.package or null) != null) [
+        "VISIONREVIEWD_BIN=${lib.getExe' visionreviewd.package "visionreviewd"}"
+      ];
     };
   };
   systemd.user.timers.fleet-review = {
