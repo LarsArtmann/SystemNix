@@ -272,6 +272,10 @@ let
       {
         passAsFile = [ "execStart" ];
         execStart = igpuExec;
+        # The hard-coded copies of the brain's id and path outside the module.
+        paperless-gpt = ../modules/nixos/services/paperless-gpt.nix;
+        paperless-triage = ../modules/nixos/services/paperless-triage.nix;
+        bench-cold-load = ../scripts/bench-cold-load.sh;
       }
       ''
         fail() { echo "llama-chat preset check FAILED: $1"; exit 1; }
@@ -288,6 +292,12 @@ let
         esac
         [ "$ctx" -ge 65536 ] || fail "the primary context is '$ctx', below the 64k gate (docs/services/llama-chat.md)"
         grep -qF 'chat-template-kwargs = {"enable_thinking":false}' "$ini" || fail "thinking is no longer off server-side"
+        for f in "$paperless-gpt" "$paperless-triage"; do
+          grep -qF 'config.services.llama-chat.alias or "qwen4-35b-a3b-uncensored"' "$f" \
+            || fail "$(basename "$f") no longer falls back to the brain's id qwen4-35b-a3b-uncensored: a brain swap moves every hard-coded id with the alias"
+        done
+        grep -qF 'Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf' "$bench-cold-load" \
+          || fail "scripts/bench-cold-load.sh no longer names the brain's shard 1 as its fallback model"
         touch $out
       '';
 in
