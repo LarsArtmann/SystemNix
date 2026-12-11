@@ -241,21 +241,36 @@ into OnFailure alerting. Space from the old dir frees as `@` snapshots expire
   tag-boundary-specific, so tags buy nothing — instead the response to a broken
   tip is an INCIDENT-DRIVEN lock rev-pin of the last proven rev with a documented
   LIFT condition in the flake.nix hermes-agent comment (precedents: e76fb95
-  2026-10-07, 0329638c 2026-10-25, 21ae0e12 2026-11-12). Forward moves are
+  2026-10-07, 0329638c 2026-10-25, 21ae0e12 2026-11-12 — all three lifted
+  again, the last one on 2026-12-10). Forward moves are
   proof-gated: bump → `nix build
   .#nixosConfigurations.evo-x2.config.system.build.toplevel --keep-going`
   green → only then deploy. NEVER blanket-update over a broken tip (the
   daemon/owner blanket updates caused all three incidents).
 - **Cadence**: weekly automated EVAL probe (`.github/workflows/hermes-bump.yml`,
-  Mondays 05:00 UTC) overrides the input to upstream main and evals the whole
-  flake — the eval leg of the current pin's LIFT condition. A green probe raises
-  a `hermes-pin-lift` issue naming the candidate rev; the toplevel proof still
-  happens at the forward move (CI is deliberately eval-only — the TS1484 class
-  is build-phase and only the proof gate catches it). No scheduled
-  bump-and-deploy: the FOD-heavy toplevel makes CI builds impractical and the
-  deploy-window forward-move is the proven safe shape. DELIBERATELY not a
-  `nix flake update hermes-agent` workflow: against the URL rev-pin that command
-  is a silent no-op (the dead-early-warning trap nixpkgs-compat.yml documents).
+  Mondays 05:00 UTC) moves the input to upstream main and evals the whole
+  flake — the eval leg of a pin's LIFT condition. A `lift-candidate` verdict
+  raises a `hermes-pin-lift` issue naming the candidate rev; the toplevel
+  proof still happens at the forward move (CI is deliberately eval-only — the
+  TS1484 class is build-phase and only the proof gate catches it). No
+  scheduled bump-and-deploy: the FOD-heavy toplevel makes CI builds
+  impractical and the deploy-window forward-move is the proven safe shape.
+  DELIBERATELY not a `nix flake update hermes-agent` workflow: against the URL
+  rev-pin that command is a silent no-op (the dead-early-warning trap
+  nixpkgs-compat.yml documents). **DEAF from birth until 2026-12-10:** both
+  runs (2026-11-30, 2026-12-07) died 20 s in, before any eval —
+  `nix flake lock --override-input` alone leaves the URL pin behind, and the
+  eval-time pin audit rejects the split ("flake.nix pins rev … but the
+  root-referenced lock node is at …"); `continue-on-error` turned that into
+  a green workflow with no issue, which reads exactly like "pin still
+  needed". Since 2026-12-10 the probe rewrites the declared pin together with
+  the lock and reports a VERDICT in the step summary: `unpinned` (nothing to
+  probe), `lift-candidate`, `still-blocked` (hermes eval error at the tip),
+  `blind` (CI cannot fetch the private `git+ssh` inputs — the read-only PAT
+  and the deploy keys are the owner step); an unrecognized failure exits
+  non-zero. Read the verdict, never the workflow's green. The fix is replayed
+  locally against a stub nix (5 of 5 verdicts); its first real CI run is
+  owed after the push.
 - **v0.21.0 release-notes re-read (§f.26): DONE 2026-09-12.** The curated
   v0.21.0 behavior changes were read against our wiring during the lock-forward
   analysis of `79445a496` (this doc's "Restart-safe cron dispatch" section —
@@ -265,6 +280,48 @@ into OnFailure alerting. Space from the old dir frees as `@` snapshots expire
   `31561e37` (TERMINAL_CWD/write-path watch) was blessed as an ancestor at the
   2026-11-12 re-pin. Three further bump windows since v0.21.0 each carried a
   notes-equivalent review in the flake.nix hermes comment trail.
+- **2026-12-10 forward move, 21ae0e12 → 770108ef, pin LIFTED; v1.0.0
+  release-notes re-read DONE (in tree, deploy pending; evidence:
+  [the session report](../status/2026-12-10_21-38_pin-trace-answered-hermes-agent-lifted-qmd-v2.9.0-two-pins-stay-probe-was-deaf-fixed-proven-once-in-cache-worktree-not-ported-full-status-self-review.md)):**
+  the weekly probe could not signal it (it was deaf, see Cadence); the lift
+  was found and proven by hand in a frozen worktree — eval leg, keep-going
+  toplevel proof rc=0 with hermes-agent realized (venv, webapp, tui, pm
+  chain) and `checks.x86_64-linux.hermes` green. Upstream's
+  `nix/pm-packages.nix` (the patchelfFixed pair behind the 2026-11-12
+  re-pin) is byte-identical between the two revs. ONE consumer fix: the
+  `dingtalk` extra left upstream and was dropped from
+  `extraDependencyGroups` (without it every evo-x2 eval throws). Read from
+  the v0.23.1–v0.23.6 and v1.0.0 notes and the 770108ef source, against this
+  wiring:
+  - SIGTERM keeps its immediate-stop meaning (`gateway/restart_when_idle.py`),
+    so a deploy's unit restart behaves as before. `ExecReload` (SIGUSR1) now
+    means "restart when idle" and keeps serving meanwhile.
+  - Cron children DEGRADE by default when no user scope can be created
+    (plain subprocesses, one warning; `cron.require_restart_safe_scope`
+    defaults to false) where v0.21 failed closed. Our linger +
+    `XDG_RUNTIME_DIR` wiring still delivers the scope (VM test). Upstream's
+    probe now execs `/bin/sh -c 'exit 0'`, no longer `/bin/true`.
+  - Foreground `terminal` commands of the supervised gateway get their own
+    transient user scope too (no memory cap; unwrapped with a one-time
+    warning when the scope is unavailable). Cron/kanban/background workers
+    keep a `MemoryMax` bound of 4 GiB on this host (min of the unit's 24G and
+    upstream's cap).
+  - A turn hermes starts itself (cron, webhook, Kanban wake) refuses merges,
+    releases, GitHub API writes and pushes to `main`/`master`
+    (`approvals.unattended_mode` defaults to deny). Attended Discord turns
+    are not affected. A cron job that pushed to a Forgejo `main` is refused
+    from this version on — upstream design, not a defect here.
+  - Default catalog plugins install themselves at start (the Mobile
+    connector on every profile): the state subvolume grows on first start.
+  - Foreground commands are no longer cut at 420 s without output;
+    subagents have no step cap unless `delegation.max_iterations` is set;
+    `prompt_caching.cache_ttl` defaults to `auto`.
+  - Storage sits behind one interface (SQLite backend). A rollback to the
+    pre-1.0 generation AFTER this version has started against the live
+    `state.db` is UNPROVEN: roll back with a pre-upgrade copy of the state
+    subvolume, never the binary alone.
+  After the deploy read `hermes --version` for `upstream 770108ef` (or a
+  later rev once the lock floats).
 
 ## Related
 
@@ -286,13 +343,13 @@ Knowledge below moved verbatim from the root AGENTS.md restructure — it is the
 
 **v0.21.0 DEPLOYED LIVE 2026-09-05** (`hermes --version` confirms, no update nag; the deploy rode the 2026-09-05 ecosystem-repair wave — see the Private Go Repos section). The 2026-09-04 deploy blocker (sops `browser_history_agent_db_token` declared but absent) was resolved by the parallel session's oneshot route (db_token declaration REMOVED from sops.nix; agent provisioning via the provision oneshot) + the `sops-key-audit.nix` eval-time guard now catching the class at flake-check time.
 
-Active pip extras (16, all verified present in upstream `pyproject.toml` at `0a374d16`, 2026-10-02): `messaging`, `anthropic`, `azure-identity`, `bedrock`, `daytona`, `dingtalk`, `edge-tts`, `exa`, `fal`, `feishu`, `firecrawl`, `matrix`, `modal`, `parallel-web`, `tts-premium`, `voice`. `hindsight` was dropped 2026-09-23 (upstream `73c598e319`) and `honcho` 2026-10-02 (upstream `7e53b3ef`, "remove bundled honcho provider; install from the plugin catalog"): both clients are now resolved by the catalog plugin installer via their `plugin.yaml` — consumers that pre-installed the extra must stop naming it. LESSON: an upstream extra removal breaks EVERY evo-x2 eval at `nix flake update` time with `Extra/group name '<extra>' does not match either extra or dependency group` — diff hermes.nix's `extraDependencyGroups` against the new rev's `[project.optional-dependencies]` first. Upstream ships 24+ more groups we do NOT enable (acp, computer-use, cron, google, google-chat, homeassistant, mcp, mem0, mistral, nemo-relay, otlp, pty, slack, sms, teams, termux, termux-all, uvloop, vercel, vertex, vision, wake, web, wecom, youtube) — integration-preference territory, review on demand. Do NOT add blindly. (The `supermemory` extra was itself dropped upstream `7b510cae`, 2026-10-02.)
+Active pip extras (15, all verified present in upstream `pyproject.toml` at `770108ef`, 2026-12-10): `messaging`, `anthropic`, `azure-identity`, `bedrock`, `daytona`, `edge-tts`, `exa`, `fal`, `feishu`, `firecrawl`, `matrix`, `modal`, `parallel-web`, `tts-premium`, `voice`. `hindsight` was dropped 2026-09-23 (upstream `73c598e319`), `honcho` 2026-10-02 (upstream `7e53b3ef`, "remove bundled honcho provider; install from the plugin catalog") and `dingtalk` 2026-12-10 (upstream v1.0.0 moved it to a Hermes Labs plugin; `google-meet` and `wecom` left in the same window and `matrix-e2ee` arrived, none enabled here): these clients are resolved by the catalog plugin installer via their `plugin.yaml` — consumers that pre-installed the extra must stop naming it. LESSON: an upstream extra removal breaks EVERY evo-x2 eval at `nix flake update` time with `Extra/group name '<extra>' does not match either extra or dependency group` — diff hermes.nix's `extraDependencyGroups` against the new rev's `[project.optional-dependencies]` first. Upstream ships 41 more groups at 770108ef that we do NOT enable (acp, computer-use, cron, google, google-chat, matrix-e2ee, mcp, mistral, nemo-relay, otlp, pty, slack, sms, teams, termux, termux-all, uvloop, vercel, vertex, vision, wake, web, youtube, …) — integration-preference territory, review on demand. Do NOT add blindly. (The `supermemory` extra was itself dropped upstream `7b510cae`, 2026-10-02.)
 
 **Projects access (read-only bind mount):** `services.hermes.projectsDir` (evo-x2: `/home/${primaryUser}/projects`) exposes the projects tree to the agent at `${stateDir}/workspace/projects` via `BindReadOnlyPaths` — kernel-enforced read-only, set up by PID 1 as root, so it does NOT depend on traversing the 0700 primary home. `TERMINAL_CWD=${stateDir}/workspace` lands the terminal tool beside `./projects` (an explicit `terminal.cwd` in runtime config.yaml overrides — intended precedence. Since v0.20.4 / upstream commit `31561e37` there is NO startup deprecation warning anymore: the warning now reads the `.env` FILE, and process-env `TERMINAL_CWD` — our systemd env bridge — is explicitly "legitimate" upstream; still do NOT inject config.yaml, which is runtime-owned and would split-brain). `HERMES_WRITE_SAFE_ROOT=${stateDir}` confines upstream `write_file`/`patch` to the state root (cron jobs/skills stay writable). `GIT_CONFIG_GLOBAL` points at a read-only store gitconfig with `[safe] directory = <stateDir>/workspace/projects` (+ `/*`) — without it git ≥2.35.2 refuses ALL ops on the foreign-owned bind repos ("dubious ownership"); side effect: `--global` git writes fail in agent sessions, identity is per-clone (documented in the workspace `AGENTS.md`, delivered once by the `hermes-workspace-doc` ExecStartPre — once-only `install`, so agent edits survive deploys). The agent makes changes by cloning into its writable workspace (upstream's worktree-isolation pattern) — it can NEVER edit lars' checkouts in place. Private 0700 dirs inside projects stay unreadable (only world-readable content is visible). **Why not home-dir ACLs:** the old `g:hermes:r-x` grant on the primary home died silently — any later `chmod` on an ACL'd dir rewrites the ACL _mask_, disabling every named entry while `getfacl` still shows the grant (observed live: `mask::---`), and setfacl's mask recalc would have re-enabled `group::r-x` for ALL `users` members. The `hermes-acl-revoke` ExecStartPre converges the stale grant away; hermes was dropped from the `users` group (projects read rides world-perms through the bind).
 
 **Never `chown -R ${stateDir}` in hermes ExecStartPre (2026-08-20 live incident):** the RO bind is inside the unit's mount namespace BEFORE ExecStartPre runs — a recursive chown/chmod walk EROFS-es on every foreign file and crash-loops the unit into start-limit-hit (hermes was down 09:18→09:35 from exactly this). The fix-permissions script must keep `find <stateDir> -xdev -path '<stateDir>/workspace/projects' -prune -o …` with `|| true` per walk. `-xdev` ALONE is NOT sufficient — a same-filesystem bind (both paths in the `@` BTRFS subvol) shares st_dev; the `-prune` on the exact path is the real guard. Regression-tested in `tests/test-hermes.nix`.
 
-**Restart-safe cron dispatch needs the user-manager bus (fixed 2026-09-12, the 1,302-error outage):** hermes v0.21.0 wraps EVERY cron fire in `systemd-run --user --scope` (upstream `tools/process_registry.py`, fail-closed BY DESIGN — falling back would let a gateway restart kill in-flight jobs; `_HERMES_GATEWAY=1` is set unconditionally by `gateway/run.py` and `INVOCATION_ID` is set for any systemd service, so the scope path is UNAVOIDABLE for a supervised gateway). As a SYSTEM service three things were missing and every cron job failed `Restart-safe cron worker dispatch failed: ... unavailable` from 2026-09-05 to 09-11: (1) no user manager for the hermes user → declarative `users.users.hermes.linger = true` + `after/wants user@975.service` (the pre-existing IMPERATIVE linger file — `loginctl enable-linger`, live since bring-up but owned by no module — is replaced; `users.manageLingering` defaults true and only touches DECLARED users, so lars' imperative linger is untouched); (2) **sd-bus never GUESSES the user bus socket** — a system service gets no XDG_RUNTIME_DIR, so the service needs `XDG_RUNTIME_DIR=/run/user/<uid>`, which requires a PINNED uid (`uid = 975`, matches live, eval-time computable — the "`uid` is null at eval" gotcha is exactly why the pin exists; a conflicting pin fails eval loudly); (3) **NixOS has NO `/bin/true`** and the upstream scope-availability probe execs `/bin/true` LITERALLY — tmpfiles `L+ /bin/true` → coreutils. All three verified empirically BEFORE landing (probe rc=0 with env + user manager inside the hardened sandbox incl. ProtectControlGroups — `systemd-run --scope` needs no writable cgroup mount; rc=1 without XDG_RUNTIME_DIR; rc=1 with /bin/true missing even with a working bus — the exec path is validated BEFORE the bus connect, which had masked cause #2 during the original 09-05 diagnosis). VM test §9 runs the EXACT probe + a no-env negative control. Probe failures cache for 60s (`_SYSTEMD_SCOPE_FAILURE_TTL_SECONDS`), so the ordering is belt, not load-bearing. The scoped worker lands in `user@975.slice` OUTSIDE the hermes.service cgroup — that IS the restart-safety (gateway restarts no longer kill in-flight cron jobs); worker MemoryMax = min(gateway cgroup limit, half RAM, 4G cap). **Lock rev `79445a496` identified (2026-09-12):** `fix(desktop): macOS parent-death watchdog…` (#103172, 2026-09-04) — ~20 commits past verified `d3630f85`, all desktop/dashboard UI churn + one Azure-gateway fix; nothing server-relevant, journal clean of new ERROR classes. The Discord 429 slash-command sync noise is GONE since ~09-08 (journal 429s after that date are zai/minimax LLM Token-Plan limits, not Discord).
+**Restart-safe cron dispatch needs the user-manager bus (fixed 2026-09-12, the 1,302-error outage):** hermes v0.21.0 wraps EVERY cron fire in `systemd-run --user --scope` (upstream `tools/process_registry.py`, fail-closed BY DESIGN — falling back would let a gateway restart kill in-flight jobs; `_HERMES_GATEWAY=1` is set unconditionally by `gateway/run.py` and `INVOCATION_ID` is set for any systemd service, so the scope path is UNAVOIDABLE for a supervised gateway). As a SYSTEM service three things were missing and every cron job failed `Restart-safe cron worker dispatch failed: ... unavailable` from 2026-09-05 to 09-11: (1) no user manager for the hermes user → declarative `users.users.hermes.linger = true` + `after/wants user@975.service` (the pre-existing IMPERATIVE linger file — `loginctl enable-linger`, live since bring-up but owned by no module — is replaced; `users.manageLingering` defaults true and only touches DECLARED users, so lars' imperative linger is untouched); (2) **sd-bus never GUESSES the user bus socket** — a system service gets no XDG_RUNTIME_DIR, so the service needs `XDG_RUNTIME_DIR=/run/user/<uid>`, which requires a PINNED uid (`uid = 975`, matches live, eval-time computable — the "`uid` is null at eval" gotcha is exactly why the pin exists; a conflicting pin fails eval loudly); (3) **NixOS has NO `/bin/true`** and the upstream scope-availability probe execs `/bin/true` LITERALLY — tmpfiles `L+ /bin/true` → coreutils. All three verified empirically BEFORE landing (probe rc=0 with env + user manager inside the hardened sandbox incl. ProtectControlGroups — `systemd-run --scope` needs no writable cgroup mount; rc=1 without XDG_RUNTIME_DIR; rc=1 with /bin/true missing even with a working bus — the exec path is validated BEFORE the bus connect, which had masked cause #2 during the original 09-05 diagnosis). VM test §9 runs the EXACT probe + a no-env negative control. Probe failures cache for 60s (`_SYSTEMD_SCOPE_FAILURE_TTL_SECONDS`), so the ordering is belt, not load-bearing. The scoped worker lands in `user@975.slice` OUTSIDE the hermes.service cgroup — that IS the restart-safety (gateway restarts no longer kill in-flight cron jobs); worker MemoryMax = min(gateway cgroup limit, half RAM, 4G cap). **Lock rev `79445a496` identified (2026-09-12):** `fix(desktop): macOS parent-death watchdog…` (#103172, 2026-09-04) — ~20 commits past verified `d3630f85`, all desktop/dashboard UI churn + one Azure-gateway fix; nothing server-relevant, journal clean of new ERROR classes. The Discord 429 slash-command sync noise is GONE since ~09-08 (journal 429s after that date are zai/minimax LLM Token-Plan limits, not Discord). **2026-12-10 (770108ef):** the module is now `gateway/systemd_scope.py`, its probe execs `/bin/sh -c 'exit 0'` (NixOS has no `/bin/true`, upstream #105365), and the default is no longer fail-closed: without a user scope, cron children run as plain subprocesses after one warning unless `cron.require_restart_safe_scope: true`. The three wiring pieces stay — they are what makes the scope path work, now for foreground `terminal` commands as well (the forward-move bullet under Bump cadence).
 
 **Monitoring:** hermes has NO HTTP endpoint by design — Gatus watches `system_service_state_failed` / `system_service_start_limit_hit` / `system_service_memory_over_threshold` / `system_service_restart_churn` from system-health (`hermes` in `monitoredServices`; the churn metric catches slow restart chains under the 3-in-2min crash-loop radar, e.g. exit-75 drain loops). Deploy smoke (`scripts/post-deploy-check.sh`): gateway-PID mountinfo shows the `ro` bind + the deployed unit carries `GIT_CONFIG_GLOBAL` with a parsing safe.directory + the workspace-doc ExecStartPre journaled this boot (the file itself is unreadable from lars — `<stateDir>` is 2770). deploy.sh WARNs when agent activity ran in the last 10 min. VM test: `tests/test-hermes.nix`. Runbook: `docs/services/hermes.md`.
 
