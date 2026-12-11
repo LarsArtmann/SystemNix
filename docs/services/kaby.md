@@ -196,15 +196,34 @@ asserted at EVAL time (`builtins.pathExists`), so a typo fails the deploy instea
 | Check | Proves | Does not prove |
 | ----- | ------ | -------------- |
 | `checks.x86_64-linux.kaby-config` (`tests/test-kaby-config.nix`, 23 pins, pure evaluation) | the two profiles of one module list: the installed system has the static profile and crush, the image has neither; `kaby.lanAddress` is the DNS record; the profile's composition (prefix, gateway, both resolvers, no interface pin, no NM-made default profile); fish for `lars`, bash for `root`; crush on PATH and the daily timer as `lars`; a Home Manager home with a `crushrc` and a valid `crush.json`; the arming rule on fixtures | anything that needs a boot |
-| `checks.x86_64-linux.kaby-network` (`tests/test-kaby-network.nix`, VM) | the installed profile boots: only `kaby-lan` exists and is active on `eth0` with 192.168.1.152/24, the default route via 192.168.1.1, both resolvers in `/etc/resolv.conf`; no failed unit; NetworkManager, `home-manager-lars` and `sops-install-secrets` active; `crush --version` runs as `lars`; no secret while unarmed; and all of it again after a reboot | that the resolvers answer `kaby.home.lan` (that needs their deploys); the armed side on the real host |
+| `checks.x86_64-linux.kaby-network` (`tests/test-kaby-network.nix`, VM) | the installed profile boots: the machine's NetworkManager profiles are exactly its declared keyfiles and `kaby-lan` is the one active on `eth0` with 192.168.1.152/24, the default route via 192.168.1.1, the profile's resolvers 192.168.1.53 and 192.168.1.151 in `/etc/resolv.conf`; no failed unit; NetworkManager and `home-manager-lars` active and `sops-install-secrets` finished with `success`; `crush --version` runs as `lars`; no secret while unarmed; and all of it again after a reboot | that the resolvers answer `kaby.home.lan` (that needs their deploys); the armed side on the real host; that only `kaby-lan` is declared (the VM harness declares two profiles of its own, `lo` and `eth1`; the pure test pins the real host's profile list) |
+| `checks.x86_64-linux.cloud-domain` (`tests/test-cloud-domain.nix`, pure evaluation) | `kaby.home.lan` is a host record in BOTH resolvers with kaby's address (evo-x2 and the rpi3-dns failover peer), no host is also a service subdomain, and no two hosts share one address | that either resolver runs that config (that needs their deploys) |
 
 ```bash
 nix build --no-link --keep-going .#checks.x86_64-linux.kaby-config
-nix build --no-link --keep-going .#checks.x86_64-linux.kaby-network.test   # the VM runs inside the build sandbox (kvm)
+nix build --no-link --keep-going .#checks.x86_64-linux.cloud-domain
+# the VM test by hand: build the driver, run it from a scratch directory (it writes into the current one)
+nix build --out-link "$HOME/.cache/kaby/kaby-network-driver" .#checks.x86_64-linux.kaby-network.driver
+cd "$HOME/.cache/kaby" && ./kaby-network-driver/bin/nixos-test-driver
 ```
 
-Proven so far: `kaby-config` green (2026-12-11, frozen worktree). `kaby-network` evaluated only until 2026-12-11; its
-first build and run are recorded in the status report of that day.
+`kaby-config` and `kaby-network` are green (2026-12-11, frozen worktree at `2f608a111` with the test's own fixes):
+`kaby-network` finished in 233 s, first boot, reboot, second boot (1 min 2 s and 50 s to `multi-user.target`). Its
+first run found four mistakes in the test script and none in the profile:
+
+- The harness declares `lo` and `eth1` beside `kaby-lan`, so "only `kaby-lan` exists" is true on hardware and false in
+  a VM: the test compares the profile list with the declared keyfiles instead.
+- `nmcli --terse` prints every value with its field name (`IP4.ADDRESS[1]:`, `ipv4.dns:`).
+- `sops-install-secrets.service` is a oneshot without `RemainAfterExit`, so it is `inactive` after a GOOD run: read
+  `systemctl show -p Result --value`. The deploy wrapper's post-switch probe said the same wrong thing and was fixed
+  with it.
+- A test that reboots must start the machine with `allow_reboot=True`; without it QEMU's `-no-reboot` ends the run as
+  "Shell disconnected".
+
+`driverInteractive` opens IPython and runs nothing when stdin is not a terminal, and exits 0: a green exit code from
+it proves nothing. A reboot in the VM takes about 115 s, because systemd's shutdown waits its full 90 s
+`TimeoutStopSec` for nix-daemon workers that served Home Manager's user-level nix calls and ignore SIGTERM (nix's
+behaviour, not kaby's).
 
 ## Traps
 
