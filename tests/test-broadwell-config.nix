@@ -142,6 +142,17 @@ let
       ) installed.environment.systemPackages;
     }
     {
+      name = "installed: the unfree gate lets exactly crush through";
+      pass =
+        let
+          crush = builtins.head (
+            builtins.filter (package: (package.pname or null) == "crush") installed.environment.systemPackages
+          );
+          predicate = installed.nixpkgs.config.allowUnfreePredicate;
+        in
+        !installed.nixpkgs.config.allowUnfree && predicate crush && !(predicate pkgs.hello);
+    }
+    {
       name = "installed: the provider catalog update runs daily as lars";
       pass =
         installed.systemd.timers ? crush-update-providers
