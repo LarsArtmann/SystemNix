@@ -10,7 +10,7 @@ A bootable image that is a workbench, not an installer: `nixosConfigurations.liv
 
 ## Why
 
-File and line references are at `a51c09e93`.
+File and line references are at `8d856200c`.
 
 - `kaby-iso` is not that stick. It imports the whole kaby platform module (`systems/kaby-modules.nix:45`) and switches crush off for the image because there is no host key to read a secret (`systems/kaby-modules.nix:46-51`; the key path is `/etc/ssh/ssh_host_ed25519_key`, `platforms/nixos/kaby/default.nix:566`).
 - The stock installer adds only `rsync` to its default packages (nixpkgs `80fcfcdace9`, `nixos/modules/installer/cd-dvd/installation-cd-base.nix:50-52`). Everything else is pulled at run time on the machine being rescued, and `nbench` and `geekbench` are unfree with no binary-cache build: evo-x2 compiled both locally today.
@@ -20,7 +20,7 @@ File and line references are at `a51c09e93`.
 ## Steps
 
 - [ ] `systems/live-iso.nix` in the `profile = "iso"` shape of `systems/kaby.nix:8-14`: `installation-cd-minimal.nix` plus the three tool groups, no platform module, DHCP.
-- [ ] `live-iso` app next to `kaby-iso` (`flake/parts/apps.nix:140`), building `.config.system.build.isoImage` into `result-live-iso`.
+- [ ] `live-iso` app next to `kaby-iso` (`flake/parts/apps.nix:143`), building `.config.system.build.isoImage` into `result-live-iso`.
 - [ ] sshd up at boot, root by baked key only. Unlike `kaby-iso` (`systems/kaby-modules.nix:106,111`: empty root password, root autologin), because a rescue stick gets plugged into other people's networks. Console autologin stays as the fallback.
 - [ ] A writable data partition on the stick for the SSH host key and the results directory. Its key is generated when the stick is provisioned and registered as a sops recipient, so the existing crush wiring works unmodified (`platforms/nixos/kaby/default.nix:497`: NUR binary at `:519`, Home Manager home, `zai_api_key`, `gemini_api_key`, `minimax_api_key`). Nothing secret in the image.
 - [ ] Lift that crush block out of `platforms/nixos/kaby/` into a module that kaby and `live-iso` both import.
