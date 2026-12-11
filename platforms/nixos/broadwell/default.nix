@@ -45,23 +45,19 @@ let
   ];
 
   ageRecipient = "age1[a-z0-9]+";
-  fileLines =
-    file: builtins.filter builtins.isString (builtins.split "\n" (builtins.readFile file));
+  fileLines = file: builtins.filter builtins.isString (builtins.split "\n" (builtins.readFile file));
   # The first capture group of every line that matches, in file order.
   captures =
     pattern: file:
     map builtins.head (
-      builtins.filter (found: found != null) (
-        map (line: builtins.match pattern line) (fileLines file)
-      )
+      builtins.filter (found: found != null) (map (line: builtins.match pattern line) (fileLines file))
     );
   # The age key `.sops.yaml` binds to `&broadwell`: empty until the anchor exists.
   broadwellRecipients = captures "[[:space:]]*- &broadwell (${ageRecipient})" cfg.crush.sopsYaml;
   # The recipients named in the `sops:` metadata of the encrypted key file. The
   # line shape is the one sops-recipient-audit reads; if sops changes it, both
   # regexes move together.
-  keyFileRecipients = captures "[[:space:]]*-?[[:space:]]*recipient:[[:space:]]*(${ageRecipient})"
-    cfg.crush.providerKeysFile;
+  keyFileRecipients = captures "[[:space:]]*-?[[:space:]]*recipient:[[:space:]]*(${ageRecipient})" cfg.crush.providerKeysFile;
   providerKeysArmed =
     broadwellRecipients != [ ] && builtins.elem (builtins.head broadwellRecipients) keyFileRecipients;
 
@@ -180,7 +176,10 @@ in
           shell = pkgs.fish;
           # video: write access to the backlight. audio, networkmanager: the
           # desktop's own groups. A server needs none of the three.
-          extraGroups = [ "wheel" ] ++ lib.optionals cfg.desktop.enable [
+          extraGroups = [
+            "wheel"
+          ]
+          ++ lib.optionals cfg.desktop.enable [
             "video"
             "audio"
             "networkmanager"
@@ -297,8 +296,7 @@ in
           }
           {
             assertion = config.users.users.${config.users.primaryUser}.isNormalUser or false;
-            message =
-              "broadwell.crush.enable needs the primary user (${config.users.primaryUser}) as a normal user.";
+            message = "broadwell.crush.enable needs the primary user (${config.users.primaryUser}) as a normal user.";
           }
         ];
 
