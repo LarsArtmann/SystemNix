@@ -47,6 +47,10 @@
 #     the UI (2026.12.1). The Gatus check reads /auth/providers instead, a
 #     view that needs no token (400 until the owner account exists, 200
 #     after).
+#   - The http: block is read once: Home Assistant imports it into
+#     /var/lib/hass/.storage/http at the first start and ignores the YAML
+#     from then on, so a later change here does not reach a running
+#     instance (the assertions below still guard the YAML).
 #   - With the shelly component loaded the upstream module grants
 #     CAP_NET_ADMIN + CAP_NET_RAW (it files shelly under its Bluetooth
 #     users) and switches hardware.bluetooth on.
