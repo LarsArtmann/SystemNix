@@ -6,7 +6,7 @@
 # Hooked into:
 #   * display-manager.service ExecStartPre — every (re)start of the greeter
 #   * sddm PAM auth phase — every login attempt, before the session starts
-# Manual run: display-manager-heal [--storm-threshold N]
+# Manual run: display-manager-heal [--reap-greeters] [--storm-threshold N]
 #
 # Never fails the caller (exit 0 except on bad arguments): a heal hook must
 # never block the greeter or a login. All findings go to the journal and,
@@ -16,6 +16,7 @@ set -euo pipefail
 users=()
 units=()
 storm_threshold=50
+reap_greeters=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -26,6 +27,10 @@ while [[ $# -gt 0 ]]; do
   --unit)
     units+=("$2")
     shift 2
+    ;;
+  --reap-greeters)
+    reap_greeters=1
+    shift
     ;;
   --storm-threshold)
     storm_threshold="$2"
@@ -49,6 +54,34 @@ warn() {
 broadcast() {
   # Best-effort feedback to every active terminal (SSH/TTY). Never fatal.
   wall "$1" >/dev/null 2>&1 || true
+}
+
+# A greeter session whose state stays `closing` never exits: the greeter
+# ignored SIGTERM (blocked event loop, live 2026-12-11 on a 2026-12-06 login)
+# and logind's terminate only signals it, so the session scope and its X server
+# keep the DRM master for days. Observed damage: a live niri on another VT gets
+# `Page flip commit failed ... Permission denied` on /dev/dri/card1, and the
+# seat bookkeeping gets confused enough that a later display restart logs the
+# user's session out. Only the display-manager restart path reaps, never the
+# PAM login path: a reap can make SDDM cycle its display, which must not
+# happen mid-login.
+reap_stuck_greeters() {
+  local id state
+  while read -r id; do
+    [[ -n $id ]] || continue
+    state="$(loginctl show-session "$id" -p State --value 2>/dev/null || true)"
+    [[ $state == closing ]] || continue
+    note "greeter session '$id' is stuck in state 'closing' — its display outlived the login that replaced it"
+    note "Why this breaks a desktop: the scope never exits, so the greeter holds its X server and the DRM master and a compositor on another VT loses page flips (Permission denied on card1). Reassure: no user session is touched; the greeter is recreated on demand. Fix: this reap. Escape: nothing else needs stopping."
+    loginctl terminate-session "$id" >/dev/null 2>&1 || true
+    systemctl stop "session-$id.scope" >/dev/null 2>&1 || true
+    if loginctl show-session "$id" -p Id >/dev/null 2>&1; then
+      warn "greeter session '$id' survived terminate and a scope stop — inspect with: loginctl session-status $id"
+    else
+      note "Reaped stuck greeter session '$id'"
+      broadcast "display-manager-heal: reaped a stuck greeter session ($id) that was holding the display"
+    fi
+  done < <(loginctl list-sessions --no-legend 2>/dev/null | awk '$6 == "greeter" { print $1 }')
 }
 
 graphical_session_of() {
@@ -143,6 +176,10 @@ heal_user() {
 
   check_restore_storm "$user" "$home"
 }
+
+if [[ $reap_greeters -eq 1 ]]; then
+  reap_stuck_greeters
+fi
 
 if [[ ${#users[@]} -eq 0 ]]; then
   note "no users configured — nothing to do"
