@@ -186,7 +186,7 @@ let
     {
       name = "image: no connection profile and no no-auto-default";
       pass = image.networking.networkmanager.ensureProfiles.profiles == { }
-      && !(image.networking.networkmanager.settings.main ? no-auto-default);
+      && !((image.networking.networkmanager.settings.main or { }) ? no-auto-default);
     }
     {
       name = "image: no sops, no Home Manager, no crush, no catalog timer";
