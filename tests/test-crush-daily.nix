@@ -191,9 +191,12 @@ in
     machine.systemctl("start crush-daily-backup.service")
     artifact = machine.succeed("ls -1 ${backupDir}/crush-daily-*.db | head -1").strip()
     assert artifact.endswith(".db"), f"no backup artifact landed: {artifact!r}"
-    machine.succeed(f"sqlite3 -readonly '{artifact}' 'PRAGMA quick_check;' | grep -qx ok")
+    # Immutable open, same rule the unit follows: the artifact carries a WAL
+    # header after .backup, so a plain -readonly read would CREATE
+    # <artifact>-shm/-wal in the backup directory (the 2026-12-10 leak).
+    machine.succeed(f"sqlite3 -readonly 'file:{artifact}?immutable=1' 'PRAGMA quick_check;' | grep -qx ok")
     in_artifact = machine.succeed(
-      f"sqlite3 -readonly '{artifact}' \"SELECT count(*) FROM events WHERE id='vm-wal-probe'\""
+      f"sqlite3 -readonly 'file:{artifact}?immutable=1' \"SELECT count(*) FROM events WHERE id='vm-wal-probe'\""
     ).strip()
     assert in_artifact == "1", (
       f"the artifact lost the WAL-resident row (count {in_artifact}) — the unit "
@@ -254,10 +257,10 @@ in
       ".db"
     ), f"no chat artifact landed: {chatArtifact!r}"
     machine.succeed(
-      f"sqlite3 -readonly '{chatArtifact}' 'PRAGMA quick_check;' | grep -qx ok"
+      f"sqlite3 -readonly 'file:{chatArtifact}?immutable=1' 'PRAGMA quick_check;' | grep -qx ok"
     )
     chatBody = machine.succeed(
-      f"sqlite3 -readonly '{chatArtifact}' \"SELECT body FROM turns WHERE id='vm-chat-probe'\""
+      f"sqlite3 -readonly 'file:{chatArtifact}?immutable=1' \"SELECT body FROM turns WHERE id='vm-chat-probe'\""
     ).strip()
     assert chatBody == "hello from the vm", (
       f"the chat artifact lost the transcript row (got {chatBody!r})"
@@ -267,6 +270,26 @@ in
     # restic-app-dumps, so the event-store copy must still land in that run.
     machine.succeed(
       "test -n \"$(ls -1 ${backupDir}/crush-daily-2*_*.db | tail -1)\""
+    )
+
+    # ---- 7. The sidecar leak stays fixed ----
+    # A WAL-header artifact read with a plain -readonly open creates
+    # <artifact>-shm/-wal in the BACKUP directory — the 2026-12-10 leak left 18
+    # orphans on evo-x2 (two per run). The unit's quick_check uses the
+    # immutable open (creates nothing); the test's own reads above follow the
+    # same rule. These assertions hold the VM's real artifact directory to the
+    # same standard: no sidecars, and nothing in the directory that is not a
+    # finished artifact.
+    machine.succeed(
+      "test -z \"$(ls ${backupDir} | grep -E '\\.(wal|shm)$')\""
+    )
+    all_entries = machine.succeed(f"ls -1 {backupDir} | wc -l").strip()
+    artifacts = machine.succeed(
+      "ls -1 ${backupDir}/crush-daily-*.db | wc -l"
+    ).strip()
+    assert int(all_entries) == int(artifacts), (
+      f"backup dir holds {all_entries} entries but only {artifacts} artifacts — "
+      "sidecar orphans or stray files are accumulating (the 2026-12-10 leak class)"
     )
   '';
 }
