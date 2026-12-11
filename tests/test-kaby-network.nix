@@ -57,26 +57,43 @@ in
 
   testScript = ''
     def the_address(where):
-        # One profile, the declarative one, active on the ethernet device.
+        # Every profile that exists was declared: each is a keyfile under
+        # /run, and none is a NetworkManager-made default profile. The
+        # harness declares two of its own (lo, and eth1, the router of the
+        # test's VLAN); on the machine the declared set is exactly kaby-lan
+        # (tests/test-kaby-config.nix). First run 2026-12-11: the stricter
+        # "only kaby-lan" failed on the harness's own two profiles.
+        declared = kaby.succeed("ls /run/NetworkManager/system-connections/").strip().splitlines()
+        declared = sorted(name.removesuffix(".nmconnection") for name in declared)
         names = kaby.succeed("nmcli --terse --fields NAME connection show").strip().splitlines()
-        assert names == ["kaby-lan"], f"{where}: the connection profiles are {names}, not only kaby-lan"
-        active = kaby.succeed("nmcli --terse --fields NAME,DEVICE connection show --active").strip()
-        assert active == "kaby-lan:eth0", f"{where}: the active connection is {active!r}"
+        names.sort()
+        assert names == declared, f"{where}: the connection profiles are {names}, the declared ones {declared}"
+        assert "kaby-lan" in names, f"{where}: kaby-lan is not among the profiles {names}"
+        # The declarative profile is what eth0 runs.
+        active = kaby.succeed("nmcli --terse --fields NAME,DEVICE connection show --active").strip().splitlines()
+        on_eth0 = [line for line in active if line.endswith(":eth0")]
+        assert on_eth0 == ["kaby-lan:eth0"], f"{where}: the active connection on eth0 is {on_eth0!r}"
+        # nmcli's terse form prefixes each value with its field name.
         addresses = kaby.succeed("nmcli --terse --fields IP4.ADDRESS device show eth0").strip()
-        assert addresses == "192.168.1.152/24", f"{where}: eth0 has {addresses!r}"
+        assert addresses.removeprefix("IP4.ADDRESS[1]:") == "192.168.1.152/24", f"{where}: eth0 has {addresses!r}"
         route = kaby.succeed("ip -4 route show default").strip()
         assert "via 192.168.1.1 dev eth0" in route, f"{where}: the default route is {route!r}"
         dns = kaby.succeed("nmcli --terse --fields ipv4.dns connection show kaby-lan").strip()
-        assert dns == "192.168.1.53,192.168.1.151", f"{where}: the profile's resolvers are {dns!r}"
+        assert dns.removeprefix("ipv4.dns:") == "192.168.1.53,192.168.1.151", f"{where}: the profile's resolvers are {dns!r}"
+        # Exactly the two dnsblockd nodes: nothing added a third resolver.
         resolv = kaby.succeed("cat /etc/resolv.conf")
-        for server in ("192.168.1.53", "192.168.1.151"):
-            assert f"nameserver {server}" in resolv, f"{where}: /etc/resolv.conf lacks {server}:\n{resolv}"
+        servers = sorted(line.split()[1] for line in resolv.splitlines() if line.startswith("nameserver "))
+        assert servers == ["192.168.1.151", "192.168.1.53"], f"{where}: /etc/resolv.conf names {servers}:\n{resolv}"
 
     def the_rest_of_the_profile(where):
         # No unit of the installed profile failed on the way up.
         failed = kaby.succeed("systemctl --failed --no-legend --plain").strip()
         assert failed == "", f"{where}: failed units:\n{failed}"
-        kaby.succeed("systemctl is-active NetworkManager.service home-manager-lars.service sops-install-secrets.service")
+        kaby.succeed("systemctl is-active NetworkManager.service home-manager-lars.service")
+        # A oneshot without RemainAfterExit reads inactive after a good run,
+        # so its result is the fact (is-active said inactive on the first run).
+        result = kaby.succeed("systemctl show -p Result --value sops-install-secrets.service").strip()
+        assert result == "success", f"{where}: sops-install-secrets.service ended with {result}"
         kaby.succeed("test -f /home/lars/.config/crush/crushrc")
         kaby.succeed("test -f /home/lars/.config/crush/crush.json")
         kaby.succeed("runuser -u lars -- crush --version")
