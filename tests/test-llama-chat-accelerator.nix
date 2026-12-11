@@ -255,35 +255,47 @@ let
     touch $out
   '';
 
-  # Artifact-level pins for the generated router preset: the brain swap's
-  # contract. The INI is a store file named on the ExecStart line, so a case
-  # above (eval values only) cannot read it — this build greps the real file.
-  presetIni =
-    let
-      matched = builtins.match ".*--models-preset ([^ ;]+).*" igpuExec;
-    in
-    if matched == null then
-      throw "llama-chat accelerator test: the igpu ExecStart names no --models-preset"
-    else
-      lib.head matched;
-  brainCfg = igpu.services.llama-chat;
-  presetCheck = pkgs.runCommand "llama-chat-preset-ini-check" { } ''
-    ini=${presetIni}
-    fail() { echo "llama-chat preset check FAILED: $1"; exit 1; }
-    section="[${brainCfg.alias}]"
-    grep -qF "$section" "$ini" || fail "the primary section is not the module alias ($section)"
-    grep -qF "model = ${brainCfg.modelPath}" "$ini" || fail "the primary model path is not the module default"
-    ctx=$(sed -n "/^$section\$/,/^\$/ s/^c = //p" "$ini" | head -1)
-    [ -n "$ctx" ] || fail "the primary section carries no context (c)"
-    [ "$ctx" -ge 65536 ] || fail "the primary context is $ctx, below the 64k gate (docs/services/llama-chat.md)"
-    grep -qF 'chat-template-kwargs = {"enable_thinking":false}' "$ini" || fail "thinking is no longer off server-side"
-    touch $out
-  '';
+  # Artifact-level pins for the generated router preset — the brain's
+  # contract as the real INI file renders it (eval values cannot read the
+  # file). The id and the path are pinned as LITERALS on purpose: a brain
+  # swap touches modelPath and alias together with the consumers' fallback
+  # literals, scripts/bench-cold-load.sh's fallback and the llamachat
+  # negative legs, and it must land here too, so a half swap (new weights
+  # under the old id, or the reverse) stops at this build.
+  # The INI is a store file named on the ExecStart line. The ExecStart
+  # string is passed into the builder as a file (context and all), so the INI
+  # is an input of this build and its path is read off the very line the unit
+  # runs. builtins.match cannot do that: it returns a context-free string, and
+  # the first version of this check grepped an unbuilt path.
+  presetCheck =
+    pkgs.runCommand "llama-chat-preset-ini-check"
+      {
+        passAsFile = [ "execStart" ];
+        execStart = igpuExec;
+      }
+      ''
+        fail() { echo "llama-chat preset check FAILED: $1"; exit 1; }
+        ini=$(sed -n 's/.*--models-preset \([^ ;]*\).*/\1/p' "$execStartPath" | head -1)
+        [ -n "$ini" ] || fail "the igpu ExecStart names no --models-preset"
+        [ -r "$ini" ] || fail "the preset file is unreadable: $ini"
+        section=$(sed -n 's/^\[\([^*][^]]*\)\]$/\1/p' "$ini" | head -1)
+        model=$(sed -n 's/^model = //p' "$ini" | head -1)
+        ctx=$(sed -n 's/^c = //p' "$ini" | head -1)
+        [ "$section" = "qwen4-35b-a3b-uncensored" ] || fail "the default brain id is '$section', not qwen4-35b-a3b-uncensored: a brain swap lands modelPath and alias together"
+        case "$model" in
+          */Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf) ;;
+          *) fail "the default brain path is '$model', not shard 1 of Qwen4-35B-A3B-Uncensored-AD-Q5_K_M" ;;
+        esac
+        [ "$ctx" -ge 65536 ] || fail "the primary context is '$ctx', below the 64k gate (docs/services/llama-chat.md)"
+        grep -qF 'chat-template-kwargs = {"enable_thinking":false}' "$ini" || fail "thinking is no longer off server-side"
+        touch $out
+      '';
 in
 if broken == [ ] then
   pkgs.runCommand "llama-chat-accelerator-render-test" { } ''
-    ${gatePolicyCheck}
-    ${presetCheck}
+    # Naming both artifact checks makes them inputs of this build; `:` keeps
+    # their store paths from being executed as commands.
+    : ${gatePolicyCheck} ${presetCheck}
     touch $out
   ''
 else
