@@ -1,23 +1,29 @@
 # kaby: retired gaming PC as a home server (runbook)
 
-**Host config:** `systems/kaby.nix` (host assembly, two profiles) + `platforms/nixos/kaby/default.nix` (server config, options `kaby.desktop.enable`, `kaby.ai.enable`) + `platforms/nixos/kaby/hardware.nix` (labelled disk geometry and the boot loader)
-**Image app:** `nix run .#kaby-iso` → `result-kaby-iso` (`nixosConfigurations.kaby-iso.config.system.build.isoImage`)
-**Created:** 2026-12-09, in tree and eval-green, never installed and never booted. Nothing about this host is verified on real hardware yet.
+**Host config:** `systems/kaby.nix` (host assembly) + `systems/kaby-modules.nix` (the module list per profile: `system` is the installed machine, `iso` the install image, `vm` the installed machine without its disks, for the VM test) + `platforms/nixos/kaby/default.nix` (the server config; options `kaby.staticAddress.enable`, `kaby.crush.enable`, `kaby.desktop.enable`, `kaby.ai.enable`, and the read-only `kaby.lanAddress` and `kaby.crush.providerKeysArmed`) + `platforms/nixos/kaby/home.nix` (`lars`' Home Manager home: the crush set) + `platforms/nixos/kaby/hardware.nix` (labelled disk geometry and the boot loader)
+**Apps:** `nix run .#kaby-iso` → `result-kaby-iso` (`nixosConfigurations.kaby-iso.config.system.build.isoImage`); `nix run .#deploy-kaby` (`scripts/kaby-deploy.sh`)
+**Checks:** `checks.x86_64-linux.kaby-config` (pure evaluation, `tests/test-kaby-config.nix`) and `checks.x86_64-linux.kaby-network` (VM, `tests/test-kaby-network.nix`)
+**Created:** 2026-12-09. In tree, never installed and never booted on the hardware. Since 2026-12-11 the installed profile carries the static address and the crush set; what is proven about it is under "Tests".
 
 ## Role
 
 The house's second x86 box, replacing nothing: an Intel i7-7700K (Kaby Lake, 4 cores / 8 threads), 32 GB DDR4-2400, a
-GeForce GTX 1080 (GP104, 8 GB) and whatever SSD the machine already has. It is a quiet server with an optional desktop:
+GeForce GTX 1080 (GP104, 8 GB). The owner's ruling of 2026-12-11 makes the 2 TB NVMe that was the Extra1 disk its boot
+and root drive, once that disk is rescued and wiped (the plan:
+`docs/planning/2026-12-10_02-55_SUPERB-extra1-backup-completion-and-kaby-first-class-host.md`). It is a quiet server
+with an optional desktop:
 
 | Posture | Option | What runs |
 | ------- | ------ | --------- |
-| server (default) | none | sshd, NetworkManager, avahi, zram, no display manager, no GPU driver |
+| server (default) | none | sshd, NetworkManager with the static profile `kaby-lan`, avahi, zram, the crush set for `lars` (a Home Manager home, the NUR crush build, the daily provider-catalog update); no display manager, no GPU driver |
 | desktop | `kaby.desktop.enable = true` | greetd + tuigreet, niri, pipewire, xdg-desktop-portal-gtk, the NVIDIA driver, `foot`, xwayland-satellite |
 | AI | `kaby.ai.enable = true` | `llama-kaby.service`: llama.cpp's `llama-server`, OpenAI-compatible, CPU only, port `ports.llama-kaby` (8852), firewall-opened on the LAN |
 
-Deliberately absent: Home Manager, the evo-x2 service catalogue, the `modules/nixos/services/*` auto-discovery, DankMaterialShell, Steam, any monitoring
-(evo-x2 scrapes nothing here yet), and sops (this host holds no secret). The box has to be debuggable at a desk three
-rooms away, so it carries nothing it does not need.
+Deliberately absent: the evo-x2 service catalogue, the `modules/nixos/services/*` auto-discovery, DankMaterialShell, Steam,
+any monitoring (evo-x2 scrapes nothing here yet), and the repo's shared sops module (`modules/nixos/services/sops.nix`):
+its dnsblockd CA block is not guarded by the gateway option, so importing it here would hand this host the CA private
+key. kaby declares its own `sops.age.sshKeyPaths` instead. The box has to be debuggable at a desk three rooms away, so
+it carries nothing it does not need.
 
 **The desktop posture needs a password.** greetd authenticates through PAM/tuigreet, so a key-only account cannot log in
 graphically: run `passwd lars` on the box (or `nixos-enter --root /mnt -c 'passwd lars'` during the install) BEFORE
@@ -25,15 +31,25 @@ flipping `kaby.desktop.enable`. SSH stays key-only either way, and the password 
 
 ## Identity facts
 
-- **Name:** `kaby`. There is NO `home.lan` record for it, on purpose: dnsblockd's local zone resolves every
-  `*.home.lan` name to evo-x2 (192.168.1.150), so `kaby.home.lan` would be a lie until a per-host record exists.
-  Reach it as **`kaby.local`** (avahi/mDNS, `services.avahi.nssmdns4`), or by address.
-- **Network:** NetworkManager, DHCP. It is enabled in the server posture too, so moving the box to a static lease is
-  `nmcli` on the box rather than a second DHCP implementation in the config (`networking.useDHCP` must stay false while
-  NM owns the interface).
-- **Users:** `lars` (uid 1000, `wheel`) and `root`, both key-only (`hashedPassword = "!"`, the two keys rpi3-dns also
-  authorises). `mutableUsers = false`, `security.sudo.wheelNeedsPassword = false`. Set a password on the box with
-  `passwd` if a password login is ever wanted — that is a local act, not a repo secret.
+- **Name:** `kaby`. `kaby.home.lan` is `hostRecords.kaby` in `platforms/common/dns-local.nix` (192.168.1.152), and that
+  record is the single source: the interface takes its address from it (`kaby.lanAddress`), and both dnsblockd nodes
+  serve it once they run a generation that carries it. A name without a host record resolves through the `*.home.lan`
+  wildcard to evo-x2, which is why the record was written before the machine exists. **`kaby.local`** (avahi/mDNS,
+  `services.avahi.nssmdns4`) is true by construction and needs no resolver.
+- **Network:** NetworkManager owns the interface in every posture (`networking.useDHCP` must stay false while NM owns
+  it). The installed system sets `kaby.staticAddress.enable`: ONE keyfile profile, `kaby-lan` (ethernet, autoconnect,
+  not pinned to an interface name, `method = manual`, `address1 = <kaby.lanAddress>/<prefix>,<gateway>`, and both
+  dnsblockd nodes as resolvers from `networking.local`, the virtual address first), `settings.main.no-auto-default =
+  "*"`, and an explicit `nmcli connection up kaby-lan` after `NetworkManager-ensure-profiles`. The install image stays on
+  DHCP: the installer must come up on any network.
+- **Why the static profile is shaped this way** (found 2026-12-10, before any hardware existed): `ensureProfiles`
+  writes its keyfile and reloads only AFTER NetworkManager is up, and NetworkManager makes its own DHCP profile ("Wired
+  connection N") for the first ethernet device it sees. Whichever is first at boot decided on which address the box
+  answers. `no-auto-default` removes the competitor and the explicit activation removes the race; only a booting machine
+  proves it, which is what the VM test does.
+- **Users:** `lars` (uid 1000, `wheel`, fish) and `root` (bash), both key-only (`hashedPassword = "!"`, the two keys
+  rpi3-dns also authorises). `mutableUsers = false`, `security.sudo.wheelNeedsPassword = false`. Set a password on the
+  box with `passwd` if a password login is ever wanted — that is a local act, not a repo secret.
 - **Swap:** zram only (`memoryPercent = 50`, zstd), no disk swap.
 - **ZFS:** disabled (`boot.supportedFilesystems.zfs = mkForce false`).
 
@@ -68,23 +84,71 @@ that has no key for it. The store paths still come from the network, so the inst
 
    `--no-root-password` is correct here: root is key-only. Give `lars` a password before rebooting if a console login is
    wanted: `nixos-enter --root /mnt -c 'passwd lars'`.
-5. Reboot. The box comes up on DHCP, answers `kaby.local` and `ssh root@kaby.local`.
+5. Reboot. Unlike the image, the installed system comes up on the static address (`kaby.lanAddress`, 192.168.1.152)
+   and answers `kaby.local`. Prove the first boot from evo-x2: `ssh root@192.168.1.152 readlink /run/current-system`
+   equals `nix eval --raw .#nixosConfigurations.kaby.config.system.build.toplevel`, `ssh lars@…` works with the same
+   key, and `dig +short kaby.home.lan @192.168.1.53` and `@192.168.1.151` both answer 192.168.1.152 (each resolver
+   does so from the deploy that gave it the record).
+6. Register the host for its secrets: "Provider keys" below.
 
 **Legacy/CSM boot:** `hardware.nix` uses systemd-boot, which needs UEFI. A box set to legacy boot needs
 `boot.loader.grub` instead — swap the loader there, do not fight the firmware.
 
-## Deploy after the first install
-
-There is **no deploy wrapper yet** (`nix run .#deploy-kaby` does not exist; the rpi3 wrapper is rpi3-specific). Until one
-lands, deploy from evo-x2 with the explicit target:
+## Deploy
 
 ```bash
-nixos-rebuild switch --flake .#kaby --target-host root@kaby.local --build-host localhost --no-write-lock-file
+nix run .#deploy-kaby                                   # switch (default)
+nix run .#deploy-kaby -- boot|test|build|dry-activate   # the other nixos-rebuild actions
+KABY_TARGET=user@host nix run .#deploy-kaby -- …        # only when the address must be overridden
 ```
 
-`--build-host localhost` builds on evo-x2 (kaby has no business compiling nixpkgs) and copies the closure. Verify with
-`ssh root@kaby.local 'readlink /run/current-system'` against
-`nix eval --raw .#nixosConfigurations.kaby.config.system.build.toplevel`.
+The wrapper (`scripts/kaby-deploy.sh`, the shape of `scripts/rpi3-deploy.sh` without the DNS failover probes) builds on
+this host and switches over SSH; nixos-rebuild manages kaby's generations and boot entries. In order it:
+
+1. evaluates the kaby configuration once and prints whether the provider keys are **armed** (see below), because that
+   decides whether the switch brings crush its keys;
+2. refuses before touching anything when `root@<kaby.lanAddress>` does not answer SSH (`BatchMode`, 10 s timeout), or
+   when the first argument is not one of the five actions;
+3. runs `nixos-rebuild <action> --flake .#kaby --target-host root@<kaby.lanAddress> --no-write-lock-file`, and on a
+   non-zero exit collects the triage in one more login (expected vs running system, failed units, the switch journal,
+   memory) without changing the exit code;
+4. after `switch`, probes the box: `sshd`, `NetworkManager`, `home-manager-lars`, `sops-install-secrets`, the active
+   connection, the address, the resolvers, what `kaby.home.lan` resolves to on the box, NTP, failed units.
+
+Every attempt, refusals included, writes `~/.cache/kaby/deploy-<timestamp>.log`. There is no `--build-host localhost`:
+nixos-rebuild would SSH to `lars@localhost`, which is not key-authorised (the rpi3 trap). The address is never passed
+by hand: it is the DNS record, so DNS and the target cannot drift.
+
+What the wrapper does not do, and `scripts/deploy.sh` does for evo-x2: the pre-deploy battery, the anchor assertions
+and the post-switch unit restarts. A host with three services has nothing for them to gate.
+
+## Provider keys
+
+`kaby.crush.enable` gives `lars` the evo-x2 crush set: the NUR build, a home whose rc and model declarations come from
+`crush-config`, `programs.ssh` from `nix-ssh-config`, and the daily `crush-update-providers.timer` (00:00, as `lars`).
+The three provider keys of `platforms/nixos/secrets/crush.yaml` (`zai_api_key`, `gemini_api_key`, `minimax_api_key`) are
+declared only while `kaby.crush.providerKeysArmed` is true. Until then crush on kaby has its catalogue and no key: it
+runs on the keyless providers and says so.
+
+**Why a rule and not an enable flag:** sops-nix installs every declared secret in ONE transaction, so one file this
+host cannot decrypt would cost it all of them and fail the activation. The flag is computed: true once the `&kaby` anchor
+in `.sops.yaml` names an age recipient that the encrypted key file carries. `tests/test-kaby-config.nix` exercises the
+rule on fixtures in all of its states, so registering the recipient later flips the real host without touching the test.
+
+**To arm, after the first boot** (the general procedure, with the proof steps, is "Consumer guards and new hosts" in
+`docs/agents/secrets.md`):
+
+1. On kaby: `ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub`. A reinstall mints a new host key; the comment at the
+   `&rpi3-dns` anchor says what to do then.
+2. In `.sops.yaml`: add `&kaby` with that recipient and a rederive comment, and add `*kaby` to the recipients of
+   `platforms/nixos/secrets/crush.yaml`.
+3. Re-encrypt that one file: `sops updatekeys -y platforms/nixos/secrets/crush.yaml`; prove the value ciphertexts and
+   the MAC are unchanged before and after (no private key is needed for this step).
+4. Deploy. `nix eval .#nixosConfigurations.kaby.config --apply 'c: c.kaby.crush.providerKeysArmed'` must print `true`
+   before the switch, and `ls -l /run/secrets/` on kaby must show the three files owned by `lars`, mode 0400, after it.
+
+Never put an age identity or a key value on a command line: identities come from a 0600 file under `/run`
+(`docs/agents/secrets.md`).
 
 ## AI inference: what actually fits
 
@@ -104,10 +168,13 @@ To enable:
 ```bash
 # 1. copy one quant to the box (only the shards; llama.cpp opens shard 2 itself)
 rsync -av --progress /data/models/llm/Qwen4-35B-A3B-Uncensored-AD-IQ2_XS/ \
-  root@kaby.local:/var/lib/llama/models/
+  root@192.168.1.152:/var/lib/llama/models/
 # 2. flip the option in platforms/nixos/kaby/default.nix (or an extendModules probe), deploy, then
-curl -s http://kaby.local:8852/v1/models
+curl -s http://192.168.1.152:8852/v1/models
 ```
+
+With the AI server on, crush's llama.cpp provider on kaby points at it over loopback
+(`programs.crush-config.llamacppBaseUrl`, set by the platform module).
 
 **GPU offload is NOT wired, and `kaby.ai.gpuLayers` must stay 0.** Two reasons, both measured:
 
@@ -124,23 +191,59 @@ The open decision is one row in `docs/todo/ai-stack.md`.
 `NoNewPrivileges`, AF_INET/AF_INET6/AF_UNIX only, `Restart = always` with a 5-in-5-min start limit. The model path is
 asserted at EVAL time (`builtins.pathExists`), so a typo fails the deploy instead of the first request.
 
+## Tests
+
+| Check | Proves | Does not prove |
+| ----- | ------ | -------------- |
+| `checks.x86_64-linux.kaby-config` (`tests/test-kaby-config.nix`, 23 pins, pure evaluation) | the two profiles of one module list: the installed system has the static profile and crush, the image has neither; `kaby.lanAddress` is the DNS record; the profile's composition (prefix, gateway, both resolvers, no interface pin, no NM-made default profile); fish for `lars`, bash for `root`; crush on PATH and the daily timer as `lars`; a Home Manager home with a `crushrc` and a valid `crush.json`; the arming rule on fixtures | anything that needs a boot |
+| `checks.x86_64-linux.kaby-network` (`tests/test-kaby-network.nix`, VM) | the installed profile boots: only `kaby-lan` exists and is active on `eth0` with 192.168.1.152/24, the default route via 192.168.1.1, both resolvers in `/etc/resolv.conf`; no failed unit; NetworkManager, `home-manager-lars` and `sops-install-secrets` active; `crush --version` runs as `lars`; no secret while unarmed; and all of it again after a reboot | that the resolvers answer `kaby.home.lan` (that needs their deploys); the armed side on the real host |
+
+```bash
+nix build --no-link --keep-going .#checks.x86_64-linux.kaby-config
+nix build --no-link --keep-going .#checks.x86_64-linux.kaby-network.test   # the VM runs inside the build sandbox (kvm)
+```
+
+Proven so far: `kaby-config` green (2026-12-11, frozen worktree). `kaby-network` evaluated only until 2026-12-11; its
+first build and run are recorded in the status report of that day.
+
 ## Traps
 
-- **The image and the machine share one module.** `systems/kaby.nix` builds both `kaby` and `kaby-iso` from
-  `platforms/nixos/kaby/default.nix`; the installer profile only differs in that `hardware.nix` is not imported and the
-  accounts are unlocked. Change the server config once, and the next image carries it.
-- **`builtins.pathExists hardware`** guards the hardware import: without it, the ISO profile (and every eval on a fresh
-  checkout) would fail on a file the installed profile owns.
-- **A new `.nix` file must be `git add`-ed (or `git add -N`-ed) before any eval** — the flake reads tracked files only.
-  This cost one eval cycle on 2026-12-09: `error: Path 'systems/kaby.nix' … is not tracked by Git`.
+- **The image and the machine share one module list.** `systems/kaby-modules.nix` builds `kaby`, `kaby-iso` and the
+  VM test's node from `platforms/nixos/kaby/default.nix`; the profiles differ in flags (`kaby.staticAddress.enable`,
+  `kaby.crush.enable` are off in the image), in the disk geometry and in the crush modules. Change the server config
+  once, and the next image and the test carry it.
+- **A boot-order bug is invisible to an evaluation.** The address depends on `no-auto-default = "*"` plus the explicit
+  activation (see "Identity facts"); an eval and a `dig` after a deploy both pass without them.
+- **`lib.mkIf false { … }` does not hide an option path that does not exist.** The ISO profile failed with "The option
+  `home-manager' does not exist" while the block was switched off; blocks that need an optional module are guarded with
+  `lib.optionalAttrs (options ? home-manager)` and `options ? sops`, and the enable flag then asserts what is missing.
+- **Import depth from `platforms/nixos/<host>/`:** `../..` is `platforms`, `../../..` the repo root (`.sops.yaml`,
+  `secrets/crush.yaml`).
+- **The VM harness is not a blank machine.** It pins `networking.nameservers` to `[]` at priority 150
+  (`test-instrumentation.nix`), so a module's plain nameserver list loses in a test (a NetworkManager keyfile carries
+  its resolvers instead); it hands every node a read-only package set unless the test sets `node.pkgs = lib.mkForce
+  null` (`defaults.node.pkgs` does not do it), which is how the node boots the installed profile's own package set (NUR
+  overlay, unfree); and its SSH backdoor and root password file meet the platform module's key-only accounts, so the
+  test forces `PermitRootLogin` and `hashedPasswordFile` on purpose.
+- **A `nixosSystem` result is not a module.** Share the module list (`systems/kaby-modules.nix`), not the configuration.
+- **A new `.nix` file must be `git add`-ed before any eval** — the flake reads tracked files only. This cost one eval
+  cycle on 2026-12-09: `error: Path 'systems/kaby.nix' … is not tracked by Git`. And format it in the same step: the
+  auto-commit daemon commits within minutes.
 - **`image.baseName` is `lib.mkForce`** in the ISO profile: `iso-image.nix` already defines it (`nixos-minimal-<version>`),
   and a plain assignment is a hard conflict, not a warning.
 - **kaby's avahi publishes by default** in this nixpkgs (`services.avahi.settings.publish.*`); the pre-25.11
   `publish.enable` / `publish.addresses` options are obsolete and were removed here rather than silenced.
+- **A dynamic attribute (`${name}`) cannot be defined twice in one attribute-set literal**, and
+  `nix-instantiate --parse <file>` also reports an undefined free variable (a module argument missing from the argument
+  list), which makes it the cheap first check for a new module.
+- **The Home Manager ssh configuration of `nix-ssh-config` lives in `programs.ssh.settings.<host>.data.<PascalCase>`**,
+  not in `matchBlocks`.
 
 ## Open items
 
-- Never installed, never booted: everything above is eval-green only.
-- No deploy wrapper (`deploy-kaby`), no monitoring (no node_exporter, no Gatus check, no PapDashboard tile), no DNS record,
-  no offsite inclusion.
+- Never installed, never booted on the hardware: the first boot, the provider keys and the deploy wrapper's first real
+  run are open (plan A6).
+- `kaby.home.lan` answers on a resolver only from that host's deploy that carries the record: evo-x2 since 2026-12-11,
+  rpi3-dns from its next deploy.
+- No monitoring (no node_exporter, no Gatus check, no PapDashboard tile), no integration registry entry (plan A7).
 - GPU inference (CUDA 6.1 vs Vulkan for the GTX 1080) — decision row in `docs/todo/ai-stack.md`.

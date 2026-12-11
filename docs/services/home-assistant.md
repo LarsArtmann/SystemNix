@@ -1,0 +1,115 @@
+# Home Assistant (meters the display behind the Shelly Plug M Gen3 and prices its energy)
+
+**Module:** `modules/nixos/services/home-assistant.nix` (`services.home-assistant`, enabled in `platforms/nixos/system/configuration.nix`)
+**Package:** nixpkgs `home-assistant` 2026.12.1 (the locked nixpkgs) with the `default_config`, `shelly` and `energy` components
+**Listen:** `127.0.0.1:8117` (`lib/ports.nix` `home-assistant`; upstream's 8123 belongs to signoz-clickhouse-http on this host)
+**Web:** `https://hass.home.lan` (plain vHost: Home Assistant signs users in itself)
+**State:** `/var/lib/hass` (the `hass` user's home, `0700`): owner account, the Shelly config entry, history, the utility-meter cycle totals. Regenerable in minutes; not in the offsite Borg set.
+**Research:** [../research/2026-12-11_display-power-cost-shelly-plug-m-home-assistant.md](../research/2026-12-11_display-power-cost-shelly-plug-m-home-assistant.md) (cost answer and sources), [../research/2026-12-10_home-assistant-fit-nest-audio-open-software-review.md](../research/2026-12-10_home-assistant-fit-nest-audio-open-software-review.md) (fit review)
+
+## What it is and why
+
+The owner asked what it costs to run both LG displays of evo-x2 around the clock instead of leaving one in its auto-off mode, and bought a Shelly Plug M Gen3 (13 A / 3000 W, V/A/W/Wh metering) to measure it. Home Assistant reads the plug over the LAN and turns its kWh into PLN. That is its only job; nothing else is automated through it.
+
+It runs on the nixpkgs module `services.home-assistant`, which is upstream's "Core" install form. The Home Assistant project supports HA OS and Container only (it dropped Core at the end of 2025), and HA OS needs a hypervisor this host does not run. This is a doctrine exception the owner asked for: the cost is that upstream support pages assume HA OS.
+
+The research note above holds the label-figure answer (about 103 PLN a month for the 65" TV and 28 PLN a month for the 31.5" monitor at 24/7, standby under 1.5 PLN a month). The plug replaces those figures with the real draw.
+
+## Units
+
+| Unit | Runs as | Role |
+| ---- | ------- | ---- |
+| `home-assistant.service` | `hass` (system user, home `/var/lib/hass`) | The server. Sandbox is upstream's (`ProtectSystem=strict`, `ProtectHome=yes`, `DevicePolicy=closed`, `SystemCallFilter=@system-service` without the privileged group, `CAP_NET_ADMIN` + `CAP_NET_RAW` because upstream files shelly under its Bluetooth users, which also switches `hardware.bluetooth` on). This module adds `MemoryMax=1G`, `MemoryHigh=819M`, the background I/O tier, `Restart=always` after 5 s, a start limit of 5 in 300 s and `OnFailure=notify-failure@`. Upstream's `ExecStartPre` symlinks `/etc/home-assistant/configuration.yaml` into `/var/lib/hass/`. |
+
+`configuration.yaml` is rendered from `services.home-assistant.config` in the module. Everything that does not depend on the plug's entity ids is declarative; the owner account and the plug's config entry are made in the UI once and live in `/var/lib/hass`.
+
+## The sensors
+
+All of them exist from the first boot. Their entity ids come from their names.
+
+| Entity | Unit | Formula |
+| ------ | ---- | ------- |
+| `sensor.metered_plug_power` | W | Sum of every entity of the `shelly` integration whose device class is `power`. A second Shelly device joins the sum. |
+| `sensor.metered_plug_energy` | kWh | Same sum over device class `energy`, `total_increasing`. |
+| `sensor.metered_plug_energy_hourly`, `sensor.metered_plug_energy_daily`, `sensor.metered_plug_energy_monthly` | kWh | `utility_meter` cycles of the energy sum. They count from the moment Home Assistant first sees the source (they start at 0, not at the plug's lifetime counter) and keep their value across restarts. `unknown` until the source changes the first time. |
+| `sensor.metered_plug_cost_today` | PLN | Daily kWh x price. |
+| `sensor.metered_plug_cost_this_month` | PLN | Monthly kWh x price. |
+| `sensor.metered_plug_cost_per_day_at_current_power` | PLN | W x 24 / 1000 x price: what the load costs per day if it never switches off. |
+| `sensor.metered_plug_cost_per_month_at_current_power` | PLN | W x 730.5 / 1000 x price (the mean month). |
+| `input_number.electricity_price` | PLN/kWh | The price. Initial value `services.home-assistant.energyPrice` (1.04, the average variable all-in price of a Polish household tariff in 2026); the owner edits it in the UI. |
+
+Until the plug is added the sums are 0 and the costs are 0.00.
+
+## How to use it
+
+First start, owner steps (about five minutes):
+
+1. Open `https://hass.home.lan` and create the owner account (name, username, password). Until then the instance is not on boarded: the frontend loads and `/auth/providers` answers 400 `onboarding_required`. Do this first; the instance is reachable from the whole LAN.
+2. Put the plug on the Wi-Fi (2.4 GHz) with its own setup page: join the `ShellyPlugMG3-…` network, open `http://192.168.33.1`, Wi-Fi settings, home SSID and password. Give it a fixed address (static `192.168.1.33` or a DHCP reservation). Matter, Bluetooth and MQTT of the plug are not used.
+3. In Home Assistant: Settings > Devices & services. The plug shows up under Discovered; confirm it. If it does not: Add integration, search Shelly, host `192.168.1.33`.
+4. Check the price: Settings > Devices & services > Helpers > "Electricity price".
+5. Read the values under Developer Tools > States with the filter `metered`.
+
+Answering the cost question with the plug:
+
+- Put the plug on the display that is in auto-off mode. Read `sensor.metered_plug_power` in each state of that display (desktop idle, SDR video, HDR video, standby).
+- `sensor.metered_plug_cost_per_day_at_current_power` and `sensor.metered_plug_cost_per_month_at_current_power` are the 24/7 cost of whatever is behind the plug at that moment.
+- After a day, `sensor.metered_plug_cost_today` is what the display really cost; the monthly cycle is the month so far.
+
+## Measured (2026-12-11)
+
+All on evo-x2 with the nixpkgs package at the locked revision.
+
+| Probe | Result |
+| ----- | ------ |
+| Build-time gate, pristine config, HA 2026.12.1 | Green in 22 s. `failures` empty, `log_warnings` empty. Six components validated: `homeassistant`, `http`, `input_number`, `lovelace`, `template`, `utility_meter`. |
+| Gate against mutations (HA 2026.11.3, the lock of the morning) | Fails on all seven: an unknown key in a template sensor (logged only), a `utility_meter` cycle that does not exist (collected warning), an unknown integration (general warning), a wrong `http.server_port` type (collected error), an unknown `device_class`, a Jinja syntax error, an unknown key on the cost sensor. |
+| Transient unit with the evaluated sandbox keys, HA 2026.12.1, as user `lars` | Listening on `127.0.0.1:8117` after 5 to 6 s; `CapEff`, `CapBnd` and `CapAmb` all `0000000000003000`; `NoNewPrivs=1`; `memory.events` `high`, `max`, `oom` all 0; `MemoryCurrent` 530 to 620 MB after 25 s, page cache included. `/` 200 with `<title>Home Assistant</title>`, `/manifest.json` 200, `/auth/providers` 400 `onboarding_required`. |
+| Journal of that unit | No `Setup failed`, no Bluetooth permission error (the two capabilities are granted). Noise at every start: `Skipping pip installation of required modules` (the `--skip-pip` wrapper), `zlib_ng and isal are not available`, `Lovelace is running in storage mode`, and `Error occurred loading flow for integration …: No module named …` for `apple_tv`, `cast` and `husqvarna_automower_ble` when a matching device is on the LAN (their Python packages are not in this build; nothing to fix). |
+| Config check's own blind spot | It skips `default_config` on this build: one of its dependencies carries a Python pin that nixpkgs ships at another version (2026.12.1: `cronsim` 2.9 for the 2.8 pin, `pymicro-vad` 1.0.2 for 1.0.1; 2026.11.3: `openai` 3.14.1 for 3.26.0, also `dbus-fast`, `zeroconf`, `file-read-backwards`, `PyTurboJPEG`). The gate reports each as `version_skew` and passes; `default_config: {}` holds no config of ours. |
+
+The arithmetic of the cost sensors was proven with two fake Shelly-style sensors (21.5 W, 0.423 kWh, price 1.04), on 2026.11.3 and again on 2026.12.1: power 21.5, energy 0.423, cost per day 0.54, cost per month 16.33. On 2026.12.1 the three cycle meters read `unknown` four seconds after the fake source appeared and 0.077 after the fake energy grew to 0.5 kWh (the growth, not the total), with cost today and this month 0.08: a cycle meter starts at 0 at the first change of its source (`start()` in the `utility_meter` sensor).
+
+## Security
+
+- **Home Assistant 2026.12.1 pins orjson 3.13.0, and orjson has disclosed critical vulnerabilities.** The hotfix is Home Assistant 2026.12.2 (2026-12-10), which replaced orjson with meteorjson; Nabu Casa switched its remote-access service off for 2026.12.1 and older. The locked nixpkgs carries 2026.12.1, so the bump is a nixpkgs lock move (row in `docs/todo/services.md`). Exploitation needs attacker-influenced JSON, and this instance is on the LAN only, behind its own login. Onboard right after the first start, as step 1 above says.
+- The server binds loopback only. Caddy is the only way in; `use_x_forwarded_for` with loopback as the only trusted proxy keeps every client on its own address. Four assertions in the module fail the eval when the bind, the port, the proxies or the `shelly` component change.
+- Home Assistant signs users in itself, so the vHost is plain (like Forgejo or Miniflux). It is not a Pocket ID client.
+- An anonymous `/api/` call is answered with 401 and nothing else, but see the traps: it is logged as a failed login.
+
+## Monitoring
+
+- Gatus "Home Assistant": `/` answers 200 with `<title>Home Assistant</title>` in under 2 s, every 60 s.
+- Gatus "Home Assistant Backend": `/auth/providers` answers under 500 in under 2 s. It is 400 until onboarding and 200 after; Caddy's 502 is the failure it is for.
+- `OnFailure=notify-failure@` raises a Discord toast when the unit fails. No Prometheus metrics: Home Assistant has none without its `prometheus` component.
+
+## Traps
+
+- **The `http:` block is read once.** Home Assistant imports the HTTP settings from YAML into `/var/lib/hass/.storage/http` at the first start and ignores the YAML from then on (`async_load_config` in the http component, 2026.12.1: "YAML config is only migrated once"). A port or proxy change in Nix therefore does not reach a running instance: stop the unit, remove `yaml_migration_done` from that file (or delete the file), start. From the second start on, Settings > Repairs shows one permanent warning that the YAML is ignored; that is expected. Home Assistant removes YAML support for `http:` in 2027.2: before a bump to that version the settings have to move out of YAML, or a fresh `/var/lib/hass` comes up on the default `0.0.0.0:8123`.
+- **An anonymous `/api/` call is not a probe.** The http component's ban middleware logs every 401 as `Login attempt or request with invalid authentication` and raises a "Login attempt failed" notification in the UI. A check that calls `/api/` every minute fills the UI and the journal with that. With `login_attempts_threshold` set, the same requests ban the client address; the default is no threshold and no ban (2026.12.1).
+- **`hass --script check_config` cannot run from the nixpkgs package**: it insists on installing `colorlog` at one exact upstream pin through pip/uv before it starts. The build-time gate calls the same function, `homeassistant.scripts.check_config.check`, and its installer is a stub.
+- **The check reports a rejected config three ways**: collected errors, collected warnings keyed by the component, and `Invalid config for …` lines it only logs (the template schema does that). A gate that reads the errors alone is green on a typo that switches every sensor off; the first version of this gate was (2026-12-11). The gate fails on all three and is pinned by three build legs in `scripts/negative-test-lints.sh`.
+- **nixpkgs ships some component packages at another version than Home Assistant's pin.** The check then refuses to process the component and says so in one general warning. The gate accepts such a pin when the package is present at any version, and fails when a package is missing altogether.
+- `/api/discovery_info` answers 404 on this version. The token-free probes are `/` and `/auth/providers`.
+- Jinja binds `| filter` tighter than `*`: a cost template needs the whole product in parentheses before `| round(2)`.
+- Caddy dials `localhost:8117` and the server binds `127.0.0.1` only; that works, but a second listener on `::1` would not be reached.
+- A transient-unit probe of this unit must pass its command on the `systemd-run` command line: `ProtectHome=yes` also hides `/run/user`, and `PrivateTmp=yes` hides `/tmp`, so a launcher file under either dies with exit status 203 (`EXEC`, "No such file or directory"). Inside such a unit `cp` needs its absolute path, and `SystemCallFilter` must be passed as two properties.
+
+## Verify by hand
+
+From a repo script (not from an agent shell: `curl` and `systemctl` are blocked there):
+
+```bash
+systemctl is-active home-assistant.service
+ss -ltnp | grep ':8117 '                     # 127.0.0.1:8117 only
+journalctl -u home-assistant -n 50 --no-pager  # no "Setup failed", no "Invalid config"
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8117/                   # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8117/auth/providers     # 400 before onboarding, 200 after
+curl -s -o /dev/null -w '%{http_code}\n' https://hass.home.lan/auth/providers     # the same through Caddy
+```
+
+The build-time gate alone: `nix build --no-link -L '.#nixosConfigurations.evo-x2.config.services.home-assistant.configCheck'`; its build log ends with the JSON report.
+
+## Rollback
+
+`services.home-assistant.enable = false` in `platforms/nixos/system/configuration.nix`, then deploy. `/var/lib/hass` and the `hass` user stay behind; remove the directory by hand when the deployment is over for good.
