@@ -1,8 +1,10 @@
 # llama-chat — InboxClean's chat agent brain
 
 Socket-activated llama.cpp in **router mode** (since 2026-12-06), serving
-Lars's abliterated Qwen3.6 35B-A3B MoE with native tool calls, OpenAI-compatible
-at `127.0.0.1:8850/v1` — on the iGPU (HIP build, all 41 layers in GTT) since
+Qwen4-35B-A3B-Uncensored (Atomic Dynamic Q5_K_M) with native tool calls,
+OpenAI-compatible at `127.0.0.1:8850/v1` — the brain since 2026-12-11, when
+it replaced Lars's abliterated Qwen3.6 35B-A3B MoE; on the iGPU (HIP build,
+all layers in GTT) since
 2026-11-28, CPU before that. On-demand since 2026-11-18 (freeze-41 report item 30,
 the module's sanctioned return path after the Nov 2-3 freeze chain retired
 the always-on posture): a public systemd socket (`llama-chat.socket`,
@@ -24,7 +26,7 @@ model: 37 s end-to-end including generation); `--sleep-idle-seconds`
 unloads a model after the idle window while four listing probes across 32 s
 left it asleep; reload from sleep 5.9 s. The psi-wait-gate moved out of the
 backend's `ExecStartPre` into the bridge, because the router is not what maps
-23.4 GB — the child is, and only a request can spawn one: a bridge whose
+the weights — the child is, and only a request can spawn one: a bridge whose
 PRIMARY model is cold waits up to 180 s for io-PSI calm and then PROCEEDS
 (`--on-exhausted proceed`, the waiting gate's own "never refuse" contract; the
 bridge's own 1800 s deadline still bounds the whole connection); a bridge whose
@@ -50,22 +52,33 @@ connection pay the gate (2026-12-07).
   owner directive 2026-11-27: "ALL AI models should be ran on iGPU or NPU and
   NEVER on the CPU"): the HIP/ROCm build from the root nixpkgs
   (`lib/rocm.nix` `llamaCppHip`, the derivation behind ai-stack's
-  `llama-server-rocm`), `--gpu-layers all --load-mode none --parallel 1`.
+  `llama-server-rocm`), `--gpu-layers all --load-mode <loadMode> --parallel 1`.
+  **Load mode** (`services.llama-chat.loadMode`, iGPU only): `mmap` (default
+  since 2026-12-11) keeps the file memory-mapped and adds `--lazy-mode on`, so
+  tensors llama.cpp marks lazy are read from disk on demand; `none` (the pin
+  2026-11-28..2026-12-11) makes every tensor resident. The Qwen4 brain's
+  second shard is one lazy tensor, 15.36 GB of the 43.65 GB file, so `mmap` is
+  what makes it fit the box: 28.28 GB in GTT. The cpu posture passes no flag.
   It was CPU from 2026-10-05 because the llama.cpp/ROCm path wedged under
   systemd units on gfx1150 (freeze #5, 2026-09-18 — even the rev-pinned
   0.3.0 build; see llama-rag.nix). That wedge was attributed upstream to the
   MMAP load path (llama.cpp #19482, ROCr userptr registration;
   docs/status/2026-11-14_07-59_llama-cpp-spin-upstream-attribution.md) and
-  llama.cpp ≥0.9 leaves that path on iGPUs (`--load-mode auto` → none). The
+  llama.cpp ≥0.9 leaves that path on iGPUs (`--load-mode auto` → none). A
+  2026-12-05 re-read found the wedge builds already resolving `auto` to
+  `none`, so no wedged load was an mmap upload; the first forced `--load-mode
+  mmap` soak on this iGPU (2026-12-11, Qwen4) PASSED. The
   flip was verified under the unit-shaped sandbox BEFORE the config changed —
   numbers, method and the open risks:
   docs/status/2026-11-28_03-20_llama-chat-igpu-flip-hip-build-verified.md.
   Rollback = `accelerator = "cpu"` in configuration.nix + deploy. The module
   header carries the guardrails (start contract, one slot, device cgroup,
   re-soak-before-deploy).
-- **Native tool calls**: `--jinja` applies the GGUF's Qwen3.6 chat template,
+- **Native tool calls**: `--jinja` applies the GGUF's chat template (Qwen4's
+  since 2026-12-11, the Qwen3.6 tune before),
   so OpenAI-format `tools` produce real `tool_calls` responses (verified
-  live 2026-10-08). The InboxClean agent drives Gmail tools through this.
+  live 2026-10-08; on Qwen4 both turns of a tool call passed under the
+  unit-shaped sandbox 2026-12-11). The InboxClean agent drives Gmail tools through this.
 - **Thinking OFF** (`--chat-template-kwargs {"enable_thinking":false}`,
   2026-10-10): the Qwen3.6 template defaults `enable_thinking=true`, so every
   completion opened a `<think>` block before any content. At CPU token rates
@@ -77,7 +90,10 @@ connection pay the gate (2026-12-07).
   incident; two flavors, both this: ollama-404 pre-wiring on 10-08, deadline
   on 10-10). Thinking disabled server-side so consumers that send no
   template kwargs (InboxClean's OpenAI client) get it too. Same probe with
-  thinking off: 80 tokens, `finish_reason=stop`, valid plan JSON.
+  thinking off: 80 tokens, `finish_reason=stop`, valid plan JSON. The Qwen4
+  template carries the same switch: a per-request `enable_thinking: true` on
+  it returned the reasoning in `reasoning_content` and the answer in
+  `content` (2026-12-11 soak).
 - **paperless-triage verdicts (2026-10-27, via ai-meter):** the confidence
   gate in front of paperless-gpt asks one-word YES/NO verdicts with
   `logprobs`+`top_logprobs` (margin = renormalized p(YES)−p(NO), the gate
