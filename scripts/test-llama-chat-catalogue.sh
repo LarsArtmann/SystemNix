@@ -53,18 +53,18 @@ load-on-startup = false
 c = 32768
 model = /data/models/llm/Ternary-Bonsai-2.5-27B-GGUF/Ternary-Bonsai-2.5-27B-Q2_0.gguf
 
-[qwen3.6-35b-a3b-aggressive]
+[qwen4-35b-a3b-uncensored]
 c = 131072
-model = /data/ai/models/jan/llamacpp/models/qwen3.6-35b-a3b-aggressive/model.gguf
+model = /data/models/llm/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf
 INI
 
 PRESET_EMPTY="$WORK/preset-empty.ini"
 printf 'version = 1\n\n[*]\nload-on-startup = false\n' >"$PRESET_EMPTY"
 
-LISTING_OK='{"object":"list","data":[{"id":"qwen3.6-35b-a3b-aggressive","status":{"value":"unloaded"}},{"id":"bonsai-2.5-27b-q2_0","status":{"value":"unloaded"}}]}'
-LISTING_SPACED='{"data":[ { "id" : "qwen3.6-35b-a3b-aggressive", "status": { "value" : "unloaded" } }, { "id" : "bonsai-2.5-27b-q2_0" } ]}'
-LISTING_MISSING='{"data":[{"id":"qwen3.6-35b-a3b-aggressive","status":{"value":"unloaded"}}]}'
-LISTING_LOADED='{"data":[{"id":"qwen3.6-35b-a3b-aggressive","status":{"value":"loaded"}},{"id":"bonsai-2.5-27b-q2_0","status":{"value":"unloaded"}}]}'
+LISTING_OK='{"object":"list","data":[{"id":"qwen4-35b-a3b-uncensored","status":{"value":"unloaded"}},{"id":"bonsai-2.5-27b-q2_0","status":{"value":"unloaded"}}]}'
+LISTING_SPACED='{"data":[ { "id" : "qwen4-35b-a3b-uncensored", "status": { "value" : "unloaded" } }, { "id" : "bonsai-2.5-27b-q2_0" } ]}'
+LISTING_MISSING='{"data":[{"id":"qwen4-35b-a3b-uncensored","status":{"value":"unloaded"}}]}'
+LISTING_LOADED='{"data":[{"id":"qwen4-35b-a3b-uncensored","status":{"value":"loaded"}},{"id":"bonsai-2.5-27b-q2_0","status":{"value":"unloaded"}}]}'
 
 # run_case <name> <expected: pass|fail|skip> <marker> <listing> <execstart> <unit-present: 0|1> <port>
 run_case() {
@@ -106,7 +106,7 @@ run_case() {
 
 ES_ROUTER="{ path=/nix/store/x-llama-server ; argv[]=/nix/store/x-llama-server --models-preset $PRESET_OK --models-max 1 --sleep-idle-seconds 3600 --host 127.0.0.1 --port 8851 ; ignore_errors=no ; }"
 ES_ROUTER_EMPTY="{ path=/nix/store/x-llama-server ; argv[]=/nix/store/x-llama-server --models-preset $PRESET_EMPTY --models-max 1 ; }"
-ES_SINGLE="{ path=/nix/store/x-llama-server ; argv[]=/nix/store/x-llama-server -m /data/model.gguf --alias qwen3.6-35b-a3b-aggressive ; }"
+ES_SINGLE="{ path=/nix/store/x-llama-server ; argv[]=/nix/store/x-llama-server -m /data/model.gguf --alias qwen4-35b-a3b-uncensored ; }"
 
 run_case "all-listed-none-loaded" pass 'lists all 2 preset model' "$LISTING_OK" "$ES_ROUTER" 1 8850
 run_case "spaced-json" pass 'lists all 2 preset model' "$LISTING_SPACED" "$ES_ROUTER" 1 8850
