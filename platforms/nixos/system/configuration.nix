@@ -1857,8 +1857,10 @@ in
       # --lazy-mode on keeps the 15.36 GB n-gram table of shard 2 on disk:
       # 28.28 GB in GTT and 141 s to /health under the unit-shaped sandbox,
       # against 43.65 GB resident and 713 s for `llama-chat.loadMode =
-      # "none"` the same day. Rolling the brain back = revert the swap commit
-      # and deploy (the Qwen3.6 file stays on disk).
+      # "none"` the same day. Rolling the brain back = restore the four module
+      # defaults in one commit (Qwen3.6 path, alias, `loadMode = "none"`,
+      # `memoryMax = "48G"`) with the pins that name them, then deploy (the
+      # Qwen3.6 file stays on disk; no single swap commit exists).
 
       # Tuning on the iGPU posture (2026-12-08, community Strix Halo
       # recipes; owner directive "TRY"). Both are UNMEASURED on this box:
