@@ -15,9 +15,9 @@
 # only for a request that names it. `router.models` adds a model with no
 # second port and no unit restart; `router.enable = false` restores the
 # single-model posture as the rollback path (the pre-2026-12-06 shape).
-# Consequence for the storm guard: the router never maps 23.4 GB, so the
-# psi-wait-gate moved from this unit's ExecStartPre into the bridge, in front
-# of the request that can spawn a child (see bridgeGate below).
+# Consequence for the storm guard: the router never maps the primary GGUF, so
+# the psi-wait-gate moved from this unit's ExecStartPre into the bridge, in
+# front of the request that can spawn a child (see bridgeGate below).
 #
 # ON-DEMAND since 2026-11-18 (freeze-41 report item 30 — this module's
 # sanctioned return path): the freeze #41-#44 chain (Nov 2-3, 5 WDT cuts)
@@ -28,8 +28,9 @@
 # llama-vlm pattern, generalized from fastflowlm) kills the re-arm class
 # entirely: nothing cold-loads at boot, the socket spawns a per-connection
 # socat bridge on first client traffic, the bridge pulls the backend up
-# (psi-wait-gated: the 23.4 GB load WAITS for io-PSI calm — clients see a
-# slow first answer queued in the socket backlog, never a refused one),
+# (psi-wait-gated: the primary model's cold load WAITS for io-PSI calm —
+# clients see a slow first answer queued in the socket backlog, never a
+# refused one),
 # and the idle TTL unloads the model after cfg.keepAlive without traffic.
 # The llama-chat-ensure convergence timer is RETIRED with the always-on
 # posture — the socket IS the convergence now. Pairing defense that landed
@@ -71,8 +72,10 @@
 # `--load-mode auto` to `none` on iGPUs (ggml-cuda.cu: mmap_support is false
 # for IGPU-type devices), leaving the mmap upload path entirely, and the
 # 1.0.0 build loads the 23.4 GB chat model cleanly under the unit sandbox.
-# This module PINS `--load-mode none` so the escape does not ride on HIP's
-# integrated-flag detection.
+# This module spells the load mode out (`loadMode`) so it never rides on
+# HIP's integrated-flag detection: `none` was the pin from 2026-11-28; the
+# Qwen4 brain defaults to `mmap` + `--lazy-mode on` (soaked under the
+# unit-shaped sandbox 2026-12-11, both arms PASS — see the Model paragraph).
 #
 # Guardrails that came out of that history, all load-bearing:
 #   - the start contract judges the load: ExecStartPost /health under
@@ -91,7 +94,8 @@
 #         --memory-max 48G --warmup-max 1500 --minutes 15 \
 #         --server <hip llama-server> --model <gguf> --port <scratch port> \
 #         --server-arg=--jinja --server-arg=-ngl --server-arg=all \
-#         --server-arg=--load-mode --server-arg=none \
+#         --server-arg=--load-mode --server-arg=mmap \
+#         --server-arg=--lazy-mode --server-arg=on \
 #         --server-arg=--parallel --server-arg=1
 #     then probe a real completion against the scratch port: the harness
 #     judges the LOAD, the request-time wedge needs a request.
@@ -113,22 +117,30 @@
 #     (service + widget + SigNoz rule + port + ai-models paths);
 #     /data/ai/models/ollama (~15 G) is owner-reclaim residue.
 #
-# Model: Lars's own abliterated Qwen3.6 MoE tune from the Jan model tree
-# (the April download was interrupted; completed + sha256-verified
-# 2026-10-08). Abliteration is a PREFERENCE, not a hard gate (owner
-# revision 2026-11-28: "soft prefer/bonus points" — the 2026-10-12
-# directive that disqualified safety-tuned models is retired): an
+# Model: Qwen4-35B-A3B-Uncensored, Atomic Dynamic Q5_K_M (two shards, 43.65 GB
+# on disk under /data/models/llm) since 2026-12-11 — the owner's choice of
+# default brain, replacing the abliterated Qwen3.6-35B-A3B HauhauCS tune
+# served 2026-10-08..2026-12-11 (still on disk at
+# /data/ai/models/jan/llamacpp/models/qwen3.6-35b-a3b-aggressive; rollback =
+# revert the swap commit and deploy). Abliteration is a PREFERENCE, not a
+# hard gate (owner revision 2026-11-28: "soft prefer/bonus points"): an
 # abliterated build wins when quality, tool-calling and footprint are
-# otherwise close, and a better mid-size model with intact tool calls is
-# allowed. The old family preference keeps abliterated Qwen3.6-35B-A3B
-# tunes (quants/distills/newer HauhauCS-class) in the candidate set.
-# Qwen3.6 ships a native tool-call chat template, which --jinja
-# enables — the InboxClean agent drives its Gmail tools through OpenAI-format
-# tool calls (round-trip verified live 2026-10-08 on the sibling qwen3:4b:
-# finish_reason "tool_calls" with parsed arguments). To swap brains, change
-# modelPath + alias here AND LLM_MODEL in the inboxclean wiring
-# (modules/nixos/services/inboxclean.nix); `inboxclean doctor` verifies the
-# served model id against /v1/models at deploy time.
+# otherwise close. Shard 1 carries every weight the GPU offloads (28.28 GB);
+# shard 2 is ONE tensor, the hashed n-gram per-layer-embedding table
+# (`per_layer_token_embd.weight`, 15.36 GB), which llama.cpp reads from disk
+# on demand under `--lazy-mode on` — that is why the default load mode is
+# `mmap`. llama.cpp opens the other shards by name next to modelPath, so a
+# missing shard fails every request that names the model, at request time.
+# The GGUF ships a native tool-call chat template, which --jinja enables —
+# the InboxClean agent drives its Gmail tools through OpenAI-format tool
+# calls. Round-trip on this brain under the unit-shaped sandbox 2026-12-11:
+# finish_reason "tool_calls" with parsed arguments, the tool-result turn
+# answered, `enable_thinking` honoured both ways, first-token top_logprobs
+# present (the paperless-triage verdict). To swap brains, change modelPath +
+# alias here: every consumer's model id follows the alias (inboxclean
+# LLM_MODEL, paperless-gpt, paperless-triage, browser-history, crush's
+# provider line), and `inboxclean doctor` verifies the served model id
+# against /v1/models at deploy time.
 #
 # Thinking OFF (--chat-template-kwargs, 2026-10-10): the Qwen3.6 template
 # defaults enable_thinking=true, so every chat completion opened a <think>
@@ -177,8 +189,8 @@ _: {
       llamaServer = lib.getExe' cfg.package "llama-server";
 
       # --jinja makes llama-server apply the GGUF's embedded chat template,
-      # which is what turns OpenAI-format `tools` into native Qwen3.6
-      # tool-call responses.
+      # which is what turns OpenAI-format `tools` into native tool-call
+      # responses.
       # The template-kwargs default the template's thinking phase OFF — see
       # the header narrative (2026-10-10 deadline-exceeded class). This is a
       # SERVER-SIDE DEFAULT only: every consumer can override it per request
@@ -187,10 +199,12 @@ _: {
       # binary's param table). `thinkingDefault = null` omits the flag and
       # leaves the template's own default in charge.
       # Arguments shared by both postures. iGPU offload (header narrative):
-      # every layer resident in GTT, and the load path pinned away from the
-      # mmap upload that carries the llama.cpp #19482 ROCr spin —
-      # `--load-mode auto` already resolves to none on iGPUs, but that
-      # resolution rides on HIP's integrated flag, so it is spelled out here.
+      # every layer resident in GTT, with the load mode spelled out
+      # (`loadMode`) instead of riding on llama.cpp's `auto` resolution,
+      # which follows HIP's integrated-device flag. `mmap` adds
+      # `--lazy-mode on`: llama.cpp then reads the tensors it marks lazy (the
+      # Qwen4 n-gram embedding table) from disk on demand instead of making
+      # them resident.
       # --parallel 1: one inference slot. The 2026-11-25 request-time wedge
       # on the pinned embeddings build spun in
       # amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu with four slots taken at
@@ -207,7 +221,11 @@ _: {
         # systemd.sockets.llama-chat, never by llama-server itself.
         + " --port ${toString cfg.backendPort}"
         + " --threads ${toString cfg.threads}"
-        + lib.optionalString onIgpu " --gpu-layers ${cfg.gpuLayers} --load-mode none --parallel 1"
+        + lib.optionalString onIgpu (
+          " --gpu-layers ${cfg.gpuLayers} --load-mode ${cfg.loadMode}"
+          + lib.optionalString (cfg.loadMode == "mmap") " --lazy-mode on"
+          + " --parallel 1"
+        )
         + lib.optionalString (!cfg.router.enable && cfg.kvCacheType != "f16") (
           " --cache-type-k ${cfg.kvCacheType} --cache-type-v ${cfg.kvCacheType}"
         )
@@ -350,7 +368,7 @@ _: {
       # from a refusing ExecStartPre plus this TCP retry loop.
       bridgeGate = lib.optionalString cfg.router.enable ''
         # Cold check, keyed on the PRIMARY model. The gate exists to keep THE
-        # 23.4 GB primary GGUF's cold page-in out of an IO storm, and that load
+        # primary GGUF's cold load out of an IO storm, and that load
         # is triggered by a request naming the primary id — the one every
         # automated consumer sends (Crush, InboxClean, paperless-gpt,
         # browser-history). The previous test asked "is ANY preset model
@@ -415,7 +433,7 @@ _: {
             deadline=$((SECONDS + 1800))
             until (exec 3<>"/dev/tcp/$host/$port") 2>/dev/null; do
               if [ "$SECONDS" -ge "$deadline" ]; then
-                echo "llama-chat-proxy: backend $host:$port not reachable within 1800 s (psi-wait-gate holding a 23.4 GB cold load?)" >&2
+                echo "llama-chat-proxy: backend $host:$port not reachable within 1800 s (psi-wait-gate holding a cold load?)" >&2
                 exit 1
               fi
               sleep 1
@@ -498,22 +516,48 @@ _: {
           description = "accelerator = \"igpu\" only: the --gpu-layers value (a layer count, \"auto\", or \"all\").";
         };
 
+        loadMode = lib.mkOption {
+          type = lib.types.enum [
+            "none"
+            "mmap"
+          ];
+          default = "mmap";
+          description = ''
+            accelerator = "igpu" only: the --load-mode the server loads the
+            GGUF with. The cpu posture passes no flag (llama.cpp's `auto`).
+            mmap (default): the file stays memory-mapped and
+            `--lazy-mode on` is added, so tensors llama.cpp marks lazy are
+            read from disk on demand instead of being made resident. The
+            default brain's second shard is one such tensor (15.36 GB of its
+            43.65 GB), so this is the posture that fits the box: 28.28 GB in
+            GTT plus page cache. Measured under the unit-shaped sandbox
+            2026-12-11: health in 141 s, 777 tok/s prompt processing on a
+            5.6k-token prompt, 28-30 tok/s generation, under a 90 % io-PSI
+            storm.
+            none: every tensor is read into memory before the port serves,
+            the whole file resident. The pin from 2026-11-28 to 2026-12-11;
+            on the same brain and day as the mmap figures it took 713 s to
+            health under the storm and held 16.7 GB resident in the cgroup
+            beside the GTT copy, generation 28-33 tok/s.
+          '';
+        };
+
         modelPath = lib.mkOption {
           type = lib.types.str;
-          default = "/data/ai/models/jan/llamacpp/models/qwen3.6-35b-a3b-aggressive/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf";
-          description = "GGUF to serve. Must embed a tool-call chat template (Qwen3.6 family does).";
+          default = "/data/models/llm/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf";
+          description = "GGUF to serve: shard 1 of a split file, whose other shards llama.cpp opens by name beside it. Must embed a tool-call chat template.";
         };
 
         alias = lib.mkOption {
           type = lib.types.str;
-          default = "qwen3.6-35b-a3b-aggressive";
-          description = "Model id reported via /v1/models and accepted in API requests; consumers' LLM_MODEL must match.";
+          default = "qwen4-35b-a3b-uncensored";
+          description = "Model id reported via /v1/models and accepted in API requests; every consumer's model id follows it (inboxclean LLM_MODEL, paperless-gpt, paperless-triage, browser-history, crush's provider line).";
         };
 
         ctxSize = lib.mkOption {
           type = lib.types.int;
           default = 131072;
-          description = "Context window (tokens). Qwen3.6-35B-A3B is a hybrid linear-attention MoE: only 10 of 40 layers keep a KV cache (2 kv heads x 256 dim -> ~20 KiB/token), so 128k costs ~2.6 GiB of KV; native max is 262144. 128k covers long email threads with tool-call history at ~27x the measured real turn (4.9k tokens). Verify the live cgroup after any bump: llama.cpp's buffer plan decides, not this arithmetic.";
+          description = "Context window (tokens). Qwen4-35B-A3B is a hybrid recurrent/attention MoE: by the GGUF header's shapes only 10 of 41 layers keep a KV cache (2 kv heads x 256 dim -> ~20 KiB/token), so 128k costs ~2.5 GiB of KV at f16 and about half that at q8_0; native max is 1048576. 128k covers long email threads with tool-call history at ~27x the measured real turn (4.9k tokens). Verify the live buffers after any bump: llama.cpp's buffer plan decides, not this arithmetic.";
         };
 
         thinkingDefault = lib.mkOption {
@@ -570,8 +614,8 @@ _: {
 
         memoryMax = lib.mkOption {
           type = lib.types.str;
-          default = "48G";
-          description = "Memory ceiling of the unit's cgroup. Measured 2026-10-08: 23.4 GB weights (file-backed, charged on cold cache) + ~8.9 GB anon (KV cache 32k ctx + compute buffers) = ~32.3 GB idle-serving — 32G would OOM-kill on cold boot; 48G leaves headroom. It does NOT bound the igpu posture's weights: GPUVM (GTT) allocations are not charged to the cgroup — the 2026-11-28 soak reported a 5.2 GB cgroup peak while ~27 GB sat in GTT.";
+          default = "64G";
+          description = "Memory ceiling of the unit's cgroup. It bounds the CPU-side charge only: on the igpu posture the offloaded weights live in GTT and are NOT charged — the 2026-11-28 soak reported a 5.2 GB cgroup peak while ~27 GB sat in GTT. What IS charged: under loadMode = \"mmap\" the page cache the loader pulls through the mapping (28.4 GB peak, Qwen4 soak 2026-12-11), under \"none\" the CPU-resident tensors (16.7 GB), and on the cpu posture the whole brain (the Qwen4 file is 43.65 GB plus KV and compute buffers). 64G leaves headroom over all three; harden derives MemoryHigh as 80% of it.";
         };
 
         host = lib.mkOption {
@@ -982,7 +1026,7 @@ _: {
               homepage = {
                 name = "llama.cpp Chat";
                 group = "AI";
-                description = "Qwen3.6 35B-A3B brain — OpenAI-compatible, native tool calls (on-demand: first request may wait for the model load)";
+                description = "${cfg.alias} brain — OpenAI-compatible, native tool calls (on-demand: first request may wait for the model load)";
                 # ggml-org/llama-brand logo/png/app/pwa/pwa-512x512-light.png
                 # (the mark on its light ground, readable on both themes).
                 icon = "llama-cpp.png";

@@ -401,6 +401,11 @@
         parca = 8115;
         parca-agent = 8116;
 
+        # home-assistant — Home Assistant (services.home-assistant) on the
+        # loopback port Caddy proxies hass.<domain> to. Not upstream's 8123:
+        # signoz-clickhouse-http owns that one on this host.
+        home-assistant = 8117;
+
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (

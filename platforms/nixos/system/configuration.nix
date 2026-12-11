@@ -1383,6 +1383,10 @@ in
       # parca.home.lan. The server's state is the hot-db "parca" subvolume
       # (entries above). Runbook: docs/services/parca.md.
       parca.enable = true;
+      # Home Assistant meters the display behind the Shelly Plug M Gen3 and
+      # prices its energy at hass.home.lan (it signs users in itself, so a
+      # plain vHost). Runbook: docs/services/home-assistant.md.
+      home-assistant.enable = true;
       website-deploy-monitor.enable = true;
       multi-wm.enable = true;
       # Review-only systemd tooling (LAN bypass, no auth) — disabled by

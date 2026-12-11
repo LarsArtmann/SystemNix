@@ -463,6 +463,24 @@ if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,
   unset status
 fi
 
+# Build control for the home-assistant config gate (pulled in by
+# CASES=homeassistant so the group never runs without its control): the
+# pristine configuration.yaml must pass Home Assistant's own config check.
+if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,homeassistant,* ]]; then
+  dir=$(make_copy "pristine-home-assistant-config-check")
+  out=$(build_config_path "$dir" "config.services.home-assistant.configCheck") || status=$? || true
+  status=${status:-0}
+  if [ "$status" -eq 0 ]; then
+    say "PASS [controls]: home-assistant configCheck builds green on pristine copy"
+    passed=$((passed + 1))
+  else
+    say "FAIL [controls]: home-assistant configCheck does not build on the pristine copy — fix the tree first:"
+    grep -m3 -E 'error:|failed' <<<"$out" | sed 's/^/    /'
+    failed=$((failed + 1))
+  fi
+  unset status
+fi
+
 # ── signoz-query-lint: the 4 trap classes + comment immunity ──
 run_case signoz job-matcher signoz-query-lint fail 'job= label matcher' \
   "append:$SIGNALERTS:EVIL_MUTATION job=\"gatus\""
@@ -1756,6 +1774,27 @@ eval_case parca server-network-opened fail 'services.parca: the server must keep
 # mutation must leave the toplevel eval green.
 eval_case parca-control comment-control pass '' \
   'sed:modules/nixos/services/parca.nix:1s|^# Runbook: docs/services/parca.md$|# Runbook: docs/services/parca.md (control)|'
+
+# home-assistant: the network edge and the purpose of the deployment,
+# pinned by config.assertions in home-assistant.nix (scratch boots
+# 2026-12-11). The trusted_proxies pattern is indentation-anchored: the
+# bare "::1" also sits in the assertion's own loopback allowlist.
+eval_case homeassistant bind-widened fail 'services.home-assistant: http.server_host must stay' \
+  'sed:modules/nixos/services/home-assistant.nix:s|server_host = "127.0.0.1";|server_host = "0.0.0.0";|'
+eval_case homeassistant lan-trusted-as-proxy fail 'services.home-assistant: http.trusted_proxies must list loopback addresses only' \
+  'sed:modules/nixos/services/home-assistant.nix:s|^            "::1"$|            "::1" "192.168.1.0/24"|'
+eval_case homeassistant port-decoupled fail 'services.home-assistant: http.server_port must be the registered port' \
+  'sed:modules/nixos/services/home-assistant.nix:s|server_port = port;|server_port = 8118;|'
+eval_case homeassistant shelly-dropped fail 'services.home-assistant: extraComponents must carry' \
+  'sed:modules/nixos/services/home-assistant.nix:/^            "shelly"$/d'
+# The build-time gate: an unknown key in a template sensor is an invalid
+# configuration.yaml and must fail the configCheck build, not the service.
+build_case homeassistant invalid-config 'config.services.home-assistant.configCheck' fail 'configuration.yaml failed Home Assistant' \
+  'sed:modules/nixos/services/home-assistant.nix:s|unit_of_measurement = "W";|unit_of_measurment = "W";|'
+# Green control (own group so it runs beside the fail legs): a comment-only
+# mutation must leave the toplevel eval green.
+eval_case homeassistant-control comment-control pass '' \
+  'sed:modules/nixos/services/home-assistant.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control)|'
 
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]

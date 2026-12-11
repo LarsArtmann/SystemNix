@@ -53,6 +53,7 @@
     "knowledge"
     "parca"
     "nextd"
+    "hass"
   ];
 
   # Public hosts living UNDER the split-horizon cloud zone. dnsblockd is
