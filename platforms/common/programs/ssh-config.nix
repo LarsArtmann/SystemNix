@@ -73,6 +73,13 @@ let
   kaby-ssh-host = evo-x2-ssh-host // {
     hostname = kabyAddress;
   };
+  # broadwell (2026-12-11): the laptop, same session settings, at the address
+  # published for it. That address is its DHCP lease (dns-local.nix), so the
+  # laptop must keep the lease for this block to reach it.
+  broadwellAddress = (import ../dns-local.nix).hostRecords.broadwell;
+  broadwell-ssh-host = evo-x2-ssh-host // {
+    hostname = broadwellAddress;
+  };
 in
 {
   ssh-config = {
@@ -89,6 +96,8 @@ in
       "192.168.1.150" = evo-x2-ssh-host;
       "kaby" = kaby-ssh-host;
       ${kabyAddress} = kaby-ssh-host;
+      "broadwell" = broadwell-ssh-host;
+      ${broadwellAddress} = broadwell-ssh-host;
       "private-cloud-hetzner-0" = {
         hostname = "37.27.217.205";
         user = "root";

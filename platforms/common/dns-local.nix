@@ -88,5 +88,9 @@
   # service (pinned by tests/test-cloud-domain.nix since 2026-12-10).
   hostRecords = {
     kaby = "192.168.1.152";
+    # A DHCP lease of the LAN router, not a static configuration: the laptop
+    # roams and takes what the router hands out. True while the router keeps
+    # the lease (docs/services/broadwell.md).
+    broadwell = "192.168.1.47";
   };
 }

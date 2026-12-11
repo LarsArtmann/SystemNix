@@ -122,6 +122,14 @@ in
           name = "kaby (home server)";
           ips = [ dnsLocal.hostRecords.kaby ];
         }
+        {
+          # The Latitude E5450 laptop (2026-12-11). Its address is the lease
+          # the router hands it, published as its record (dns-local.nix
+          # hostRecords).
+          id = "broadwell";
+          name = "broadwell (laptop)";
+          ips = [ dnsLocal.hostRecords.broadwell ];
+        }
       ];
       users = [
         {
