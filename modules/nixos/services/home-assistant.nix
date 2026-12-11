@@ -47,10 +47,12 @@
 #     the UI (2026.12.1). The Gatus check reads /auth/providers instead, a
 #     view that needs no token (400 until the owner account exists, 200
 #     after).
-#   - The http: block is read once: Home Assistant imports it into
-#     /var/lib/hass/.storage/http at the first start and ignores the YAML
-#     from then on, so a later change here does not reach a running
-#     instance (the assertions below still guard the YAML).
+#   - The HTTP settings do not go into YAML. Since 2026.12 Home Assistant
+#     keeps them in /var/lib/hass/.storage/http and stages an http: block
+#     from YAML as a trial: five minutes after the first start, unless a
+#     signed-in admin confirms it, the server restarts onto the built-in
+#     default (every interface, port 8123) and never applies the YAML
+#     again. The unit seeds the store from Nix at its first start instead.
 #   - With the shelly component loaded the upstream module grants
 #     CAP_NET_ADMIN + CAP_NET_RAW (it files shelly under its Bluetooth
 #     users) and switches hardware.bluetooth on.
@@ -95,6 +97,20 @@ _: {
         {{ ((states('sensor.metered_plug_power') | float(0)) * ${hours} / 1000 * (states('input_number.electricity_price') | float(0))) | round(2) }}
       '';
 
+      # The HTTP settings, rendered into Home Assistant's own store
+      # (httpStore below), never into YAML: see the header.
+      httpConfig = {
+        server_host = "127.0.0.1";
+        server_port = port;
+        # Caddy is the only client; without these two keys every browser
+        # shares the proxy's address.
+        use_x_forwarded_for = true;
+        trusted_proxies = [
+          "127.0.0.1"
+          "::1"
+        ];
+      };
+
       haConfig = {
         homeassistant = {
           name = "Home";
@@ -105,17 +121,6 @@ _: {
           external_url = url;
         };
         default_config = { };
-        http = {
-          server_host = "127.0.0.1";
-          server_port = port;
-          # Caddy is the only client; without these two keys every browser
-          # would share the proxy's address (one banned client bans the LAN).
-          use_x_forwarded_for = true;
-          trusted_proxies = [
-            "127.0.0.1"
-            "::1"
-          ];
-        };
         input_number.electricity_price = {
           name = "Electricity price";
           mode = "box";
@@ -332,7 +337,55 @@ _: {
             touch $out
           '';
 
-      httpCfg = cfg.config.http;
+      # The HTTP settings in Home Assistant's own store format, rendered by
+      # Home Assistant's own store code at the version being deployed: a
+      # change of that format upstream fails this build, not the first start.
+      httpStore =
+        pkgs.runCommand "home-assistant-http-store"
+          {
+            script = pkgs.writeText "home-assistant-http-store.py" ''
+              """Render Home Assistant's HTTP settings store from a YAML-shaped config.
+
+              The two steps the http component runs for an http: block
+              (validate into the pending slot, then promote to stable), so the
+              output is what an admin's confirmation leaves in .storage/http.
+              """
+
+              import asyncio
+              import json
+              import sys
+              from pathlib import Path
+
+              from homeassistant.components.http import config as http_config
+              from homeassistant.core import HomeAssistant
+
+              YAML_CONFIG = ${builtins.toJSON httpConfig}
+
+
+              async def render(config_dir):
+                  hass = HomeAssistant(config_dir)
+                  store = http_config.HTTPConfigStore(hass)
+                  await store.async_load()
+                  await store.async_migrate_yaml(YAML_CONFIG)
+                  await store.async_promote_pending()
+
+
+              config_dir = sys.argv[1]
+              asyncio.run(render(config_dir))
+              document = json.loads(Path(config_dir, ".storage", "http").read_text())
+              # A fixed timestamp keeps the output the same for the same input.
+              document["data"]["stable"]["created_at"] = "1970-01-01T00:00:00+00:00"
+              print(json.dumps(document, indent=2))
+            '';
+          }
+          ''
+            set -eu
+            export HOME=$TMPDIR
+            mkdir config
+            PYTHONPATH=${cfg.finalPackage.pythonPath} \
+              ${pythonWithHa}/bin/python "$script" "$PWD/config" > $out
+          '';
+
       loopback = [
         "127.0.0.1"
         "::1"
@@ -381,25 +434,41 @@ _: {
         '';
       };
 
+      options.services.home-assistant.httpStore = lib.mkOption {
+        type = lib.types.package;
+        internal = true;
+        readOnly = true;
+        default = httpStore;
+        description = ''
+          The HTTP settings store the unit seeds at its first start, in
+          Home Assistant's own format. Internal: scripts/negative-test-lints.sh
+          builds it directly.
+        '';
+      };
+
       config = lib.mkIf cfg.enable {
         assertions = [
           {
-            assertion = httpCfg.server_host == "127.0.0.1";
+            assertion = httpConfig.server_host == "127.0.0.1";
             message = "services.home-assistant: http.server_host must stay \"127.0.0.1\": the registry vHost is the only way in, and a wider bind puts the not-yet-onboarded server on every interface";
           }
           {
             assertion =
-              httpCfg.use_x_forwarded_for
-              && builtins.all (proxy: builtins.elem proxy loopback) httpCfg.trusted_proxies;
+              httpConfig.use_x_forwarded_for
+              && builtins.all (proxy: builtins.elem proxy loopback) httpConfig.trusted_proxies;
             message = "services.home-assistant: http.trusted_proxies must list loopback addresses only, with use_x_forwarded_for on: a LAN address there lets that client choose its own X-Forwarded-For";
           }
           {
-            assertion = httpCfg.server_port == port;
+            assertion = httpConfig.server_port == port;
             message = "services.home-assistant: http.server_port must be the registered port (lib/ports.nix home-assistant): the vHost and the Gatus checks dial that number";
           }
           {
             assertion = builtins.elem "shelly" cfg.extraComponents;
             message = "services.home-assistant: extraComponents must carry \"shelly\": it is the integration this deployment exists for and nixpkgs' default component list does not include it";
+          }
+          {
+            assertion = !(cfg.config ? http) || cfg.config.http == null;
+            message = "services.home-assistant.config must not carry an http block: Home Assistant keeps its HTTP settings in the store this module seeds at the first start, and an http block in YAML is staged as a trial that restarts the server onto the default bind five minutes later";
           }
         ];
 
@@ -417,10 +486,22 @@ _: {
 
         system.extraDependencies = [ cfg.configCheck ];
 
+        environment.etc."home-assistant/http-store.json".source = httpStore;
+
         systemd.services.home-assistant = {
           inherit onFailure;
           startLimitBurst = 5;
           startLimitIntervalSec = 300;
+          # Appended to upstream's preStart (types.lines): first start only.
+          # Home Assistant owns the store file from then on. To apply changed
+          # settings from Nix again: stop the unit, delete the file, start.
+          preStart = ''
+            if [ ! -e ${cfg.configDir}/.storage/http ]; then
+              mkdir -p ${cfg.configDir}/.storage
+              cp /etc/home-assistant/http-store.json ${cfg.configDir}/.storage/http
+              chmod 0600 ${cfg.configDir}/.storage/http
+            fi
+          '';
           # The sandbox is upstream's (ProtectSystem=strict, closed device
           # policy, its own capability set); this adds the fleet's memory
           # bound, restart policy and I/O tier.
