@@ -116,24 +116,80 @@ OpenAI `tool_calls`, a full InboxClean turn inside its 3-minute budget,
 logprobs for the paperless-triage verdict, and a >=64k context at an
 acceptable residency footprint (GPU soak first, module header).
 
-`/data/ai/models/jan/llamacpp/models/qwen3.6-35b-a3b-aggressive/
-Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf` (23.4 GB,
-sha256 `8d344a4336d8ea7da0cbfc12792d1471e568be7abe8930c52260698bfd01d731`
+**Brain since 2026-12-11 (owner directive: the default AI model): Qwen4-35B-A3B-Uncensored,
+Atomic Dynamic Q5_K_M.** The files sit in
+`/data/models/llm/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M/` (downloaded 2026-12-09):
+two shards, 43.65 GB, GGUF `general.file_type` 17 (Q5_K_M), 41 blocks, 256
+experts with 8 active, native context 1,048,576. Shard 1
+(`Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf`, 28.28 GB) carries
+every weight the GPU offloads and is the `modelPath`. Shard 2
+(`…-00002-of-00002.gguf`, 15.36 GB) is ONE tensor,
+`per_layer_token_embd.weight`, the hashed n-gram per-layer-embedding table;
+under `loadMode = "mmap"` llama.cpp reads its rows from disk on demand, under
+`"none"` it is resident like any other weight. llama.cpp opens shard 2 by
+name beside shard 1, so both must stay in that directory: with shard 1 gone
+the backend unit skips (`ConditionPathExists`) and the socket's bridges time
+out after 30 min; with shard 2 gone the unit starts, the catalogue lists the
+model, and every request naming it fails at request time. No service fetch
+unit, and no sha256 recorded for these files (headers and tensor tallies were
+parsed on 2026-12-09 and 2026-12-11). The F16 projector
+`mmproj-Qwen4-35B-A3B-F16.gguf` sits beside them, mounted by no unit: the
+brain is text-only, and the vendor states vision quality with the edited
+weights still needs testing. The vendor's quality figures are its own (89.66 %
+top-1 agreement with the original BF16, 0/20 refusals on its English set);
+none were reproduced on this box.
+
+"Started" still means `/health` serves 200 on the BACKEND port :8851
+(ExecStartPost start-contract; TimeoutStartSec 35min covers the psi-wait gate
++ a cold load + probe budget). The 2026-10-08 ensure-timer convergence
+machinery (timer re-starting a condition-skipped unit) was RETIRED with the
+always-on posture on 2026-11-18 — the socket IS the convergence now.
+
+Source: <https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF>
+
+**Previous brain (2026-10-08..2026-12-11), kept on disk for rollback:**
+`/data/ai/models/jan/llamacpp/models/qwen3.6-35b-a3b-aggressive/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf`
+(23.4 GB, sha256 `8d344a4336d8ea7da0cbfc12792d1471e568be7abe8930c52260698bfd01d731`
 (locally measured 2026-10-08; the earlier `1c6a4813…` noted here was the HF
-xet-bridge ETag, not a sha256), completed 2026-10-08 — the April download had been
-interrupted). Part of the Jan model tree; no service fetch unit. If the
-file is missing the backend unit skips (`ConditionPathExists`) and the
-socket's bridges time out after 30 min — the model file is the one
-external dependency. "Started" still means `/health` serves 200 on the
-BACKEND port :8851 (ExecStartPost start-contract; TimeoutStartSec 35min
-covers the psi-wait gate + a cold 23.4 GB page-in + probe budget). The
-2026-10-08 ensure-timer convergence machinery (timer re-starting a
-condition-skipped unit) was RETIRED with the always-on posture on
-2026-11-18 — the socket IS the convergence now.
+xet-bridge ETag, not a sha256)), served as `qwen3.6-35b-a3b-aggressive`. Part
+of the Jan model tree. Rolling back = revert the brain-swap commit and
+deploy. Source:
+<https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive>
 
-Source: <https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive>
+## Measured on Qwen4 (2026-12-11, HIP 1.1.1 build under the unit-shaped sandbox)
 
-## Measured (2026-10-08, uncapped manual run mirroring unit flags)
+`sudo scripts/llama-rag-soak.sh --mode chat --force --as-user lars --memory-max 48G
+--warmup-max 900 --minutes 6` with the unit's own flags (`--jinja`,
+`--chat-template-kwargs {"enable_thinking":false}`, `--gpu-layers all`,
+`--parallel 1`, q8_0 KV cache) at the harness's 8192 context. Both load
+modes PASSED the wedge verdict (CPU time idle after the load, `/health` 200).
+The box was under an IO storm for most of the window (io PSI some avg60 33 →
+90 %, load 24 → 313), so every figure is a storm-window number. "Cost while
+loaded" is the drop in `MemAvailable` plus the drop in free zram between the
+reading before the load and the reading after it.
+
+| Probe | `mmap` + `--lazy-mode on` (the default) | `none` |
+| ----- | -------------------------------------- | ------ |
+| Harness start → `/health` 200 | 141 s | 713 s |
+| Cost while loaded | 16 GB of `MemAvailable` + 9 GB more in zram; cgroup peak 28.4 GB (page cache, reclaimable) | 25 GB of `MemAvailable` + 7 GB more in zram; cgroup peak 23.2 GB, `VmRSS` 16.7 GB |
+| Where the weights sit | 28.28 GB in GTT; the 15.36 GB table in page cache, read on demand | 28.28 GB in GTT; the 15.36 GB table resident in the process (by `VmRSS`; the default log level prints no buffer sizes) |
+| Chat, 33-token prompt | `OK`, no think block, 26 tok/s | same, 29 tok/s (the first prompt took 31 s) |
+| Tool call, 215-token prompt | `finish_reason=tool_calls`, `{"location":"Berlin","unit":"celsius"}`, 31 tok/s | same, 33 tok/s |
+| Tool-result turn | answered from the tool result, 30 tok/s | same, 32 tok/s |
+| Logprobs, invoice → YES/NO | `YES` −0.01, `NO` −6.72 | identical |
+| `enable_thinking: true` override | `reasoning_content` "17 * 23 = 391.", `content` "391" | same |
+| 5,642-token prompt | 7.25 s prefill (777 tok/s), 28 tok/s | not run |
+| 2,637-token prompt | 3.12 s prefill (844 tok/s), 30 tok/s | not run |
+
+The vendor's run contract is the `mmap` arm (`--load-mode mmap --lazy-mode
+on`; its 16 GB CPU test kept about 9.68 MB of the table resident), and the
+module default follows it: the `none` arm costs roughly 7-10 GB more while
+loaded and loaded five times slower in this window, with no decode gain. Next
+to the Qwen3.6 figures below (1,245 tok/s prefill and 53-56 tok/s decode in a
+calmer window; 32-39 tok/s decode under live load), Qwen4 decodes slower here
+and prefills where the Qwen3.6 brain sat under load.
+
+## Measured on the Qwen3.6 brain (2026-10-08, uncapped manual run mirroring unit flags)
 
 - Load: 3m16s from warm page cache; ~8.3 min cold under concurrent IO
   (the unit's 15min start budget covers it).
@@ -143,7 +199,7 @@ Source: <https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Agg
 - Tools: `finish_reason: tool_calls` with parsed arguments in auto mode —
   the abliterated tune keeps the Qwen3.6 tool template intact.
 
-## Measured on the iGPU (2026-11-28, HIP 1.0.0 build under the unit-shaped sandbox)
+## Measured on the Qwen3.6 brain on the iGPU (2026-11-28, HIP 1.0.0 build under the unit-shaped sandbox)
 
 Box under io pressure throughout (io PSI some 28-60%), so these are
 storm-window numbers, not a calm-box best case:
@@ -172,7 +228,7 @@ decode 32-39 tok/s and prefill 588-738 tok/s under live load, or the calm-ish
 | Change | Where | Verified | Expected | Rollback |
 | ----- | ----- | -------- | -------- | -------- |
 | `ROCBLAS_USE_HIPBLASLT=1` | `services.llama-chat.rocblasHipblaslt` | the unit's rocblas 7.2.4 names the variable and dlopens `libhipblaslt.so.1` by rpath; hipblaslt 7.2.4 ships gfx1151 code objects; the "on" arm benchmarked without a rocBLAS error | community: the largest ROCm prefill gain (one source: 349 to 986 tok/s pp512 on a 7B) | delete the line |
-| q8_0 KV cache | `services.llama-chat.kvCacheType` | a `[*]` INI key reaches the child's argv as `--cache-type-k q8_0` (llama.cpp 1.1.0, scratch router) | no speed gain at the 4.9k-token real turn; the 128k KV window halves, 2.6 to 1.3 GiB of GTT | delete the line |
+| q8_0 KV cache | `services.llama-chat.kvCacheType` | a `[*]` INI key reaches the child's argv as `--cache-type-k q8_0` (llama.cpp 1.1.0, scratch router) | no speed gain at the 4.9k-token real turn; the 128k KV window halves, 2.6 to 1.3 GiB of GTT (Qwen3.6 figures; Qwen4's KV is the same size by its header shapes) | delete the line |
 
 Checked and NOT changed:
 
@@ -209,9 +265,17 @@ Checked and NOT changed:
   and consumers alert (ai-meter upstream 502s). `monitored = false` in the
   registry because a socket-activated backend's inactive state is NORMAL,
   not a health signal.
-- Swap the brain: change `services.llama-chat.modelPath` + `alias` (the
-  inboxclean `LLM_MODEL` follows automatically) — e.g. the dense 27B
-  sibling. A new model re-runs the GPU soak first (module header).
+- Swap the brain: soak the candidate first (module header), then change
+  `services.llama-chat.modelPath` + `alias` in the module defaults — every
+  consumer's model id follows the alias (inboxclean `LLM_MODEL`, paperless-gpt,
+  paperless-triage, browser-history, crush's provider line). Five more places
+  name the brain and move in the same change: the literal pins in
+  `tests/test-llama-chat-accelerator.nix` (they fail the build on a half
+  swap), leg 1 of the `llamachat` group in `scripts/negative-test-lints.sh`,
+  the fallback literals in `paperless-gpt.nix` and `paperless-triage.nix`,
+  the fallback path in `scripts/bench-cold-load.sh`, and this runbook. A
+  split GGUF points `modelPath` at shard 1; `loadMode` decides whether its
+  lazy tensors stay on disk.
   - Bench sync-check (modelPath split-brain guard, 2026-11-05):
     `scripts/bench-cold-load.sh` derives its default model from THIS
     module's `modelPath` option default at runtime — a swap via the module
@@ -220,9 +284,10 @@ Checked and NOT changed:
     is INVISIBLE to that derive — pass `MODEL=<gguf>` to the bench
     explicitly in that case.
 - Context and thinking (2026-11-28, context doubled 2026-12-08): `ctxSize`
-  defaults to 131072. Qwen3.6-35B-A3B is a hybrid linear-attention MoE (3 of 4
-  layers are linear), so only 10 of 40 layers keep a KV cache (~20 KiB/token):
-  128k costs ~2.6 GiB and the native max is 262144 — the old 32k default was a
+  defaults to 131072. Qwen4-35B-A3B is a hybrid like the Qwen3.6 brain (one
+  full-attention layer in four): by its GGUF header's shapes 10 of 41 layers
+  keep a KV cache (~20 KiB/token), so 128k costs ~2.5 GiB at f16 and about
+  half at q8_0, and the native max is 1048576 — the old 32k default was a
   leftover from the CPU era. Thinking is
   OFF server-side by default (`thinkingDefault = false`) because the InboxClean
   turn budget cannot absorb a 600-token think block; every consumer can override
@@ -256,7 +321,7 @@ Checked and NOT changed:
   ```
   The attribute name IS the API model id. `router.modelsMax` (default 1) caps
   how many models may be resident at once — 1 is deliberate: the weights live
-  in GTT and are NOT charged to `MemoryMax`, so two 23.4 GB models would sit
+  in GTT and are NOT charged to `MemoryMax`, so two multi-GB brains would sit
   beside each other with nothing but physical RAM stopping them.
   `router.cacheDir` must stay a private empty directory (it is
   `LLAMA_CACHE`): with the default cache the router published 9 previously
@@ -271,14 +336,19 @@ Checked and NOT changed:
   `?model=<id>`; a bare `GET /props` answers **400** in router mode. Listings
   are unconditional: every configured model appears with a `status.value` of
   `unloaded`, `loaded` or `sleeping`, so a consumer that reads `data[]` and
-  ignores `status` still works. Consumer ids did not change — the primary id
-  stays `qwen3.6-35b-a3b-aggressive`, which is what InboxClean's `LLM_MODEL`,
-  crush's `llama-chat/<alias>` and ai-meter's `llama-chat` upstream already
-  point at.
-- The 23.4 GB expert pool lives in page cache (charged to the unit on a
-  cold cache); measured idle-serving footprint ~32.3 GB (weights + ~8.9 GB
-  anon KV/compute), so `memoryMax = "48G"` and harden derives
-  `MemoryHigh = 80% x 48G = 38.4G`. NEVER merge `MemoryMax` outside a bare
+  ignores `status` still works. The primary id is the module's `alias`:
+  `qwen4-35b-a3b-uncensored` since 2026-12-11 (`qwen3.6-35b-a3b-aggressive`
+  before), which is what InboxClean's `LLM_MODEL`, crush's
+  `llama-chat/<alias>` and ai-meter's `llama-chat` upstream point at.
+- What the cgroup ceiling bounds: on the cpu posture the whole brain is
+  charged (the Qwen3.6 brain measured ~32.3 GB idle-serving: 23.4 GB of
+  weights + ~8.9 GB of KV/compute); on the iGPU posture the offloaded weights
+  are not charged, but under `loadMode = "mmap"` the page cache the loader
+  pulls through the mapping is (28.4 GB peak in the 2026-12-11 soak of Qwen4,
+  and it can reach the file's 43.65 GB), and under `"none"` the resident table
+  is (16.7 GB). So `memoryMax = "64G"` since 2026-12-11 (48G before) and harden
+  derives
+  `MemoryHigh = 80% x 64G = 51.2G`. NEVER merge `MemoryMax` outside a bare
   `harden {}` call: the throttle watermark derives from harden's own
   ARGUMENT — the first deployment silently ran MemoryHigh at 410 MB
   (443 MB peak, 10.7 GB swapped, 1h53m stuck load, 45s timeout on a
