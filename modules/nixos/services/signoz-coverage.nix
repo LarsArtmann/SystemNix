@@ -145,19 +145,6 @@
           TRACES_TSV=""
           LOGS_LAST_MS=""
 
-          if [ "$ready" != true ]; then
-            echo "signoz-coverage: clickhouse not ready after 3 attempts" >&2
-            ERRORS=1
-          else
-            # maxAgeHours tops out at 720h (30d) — 40d covers every budget.
-            TRACES_TSV=$(ch_query "SELECT serviceName, max(toUnixTimestamp64Milli(timestamp)) FROM signoz_traces.distributed_signoz_index_v3 WHERE timestamp > now() - INTERVAL 40 DAY GROUP BY serviceName") || ERRORS=1
-            # logs_v2.timestamp is UInt64 NANOSECONDS (unlike the traces index's
-            # DateTime64) — intDiv to ms, filter in ns.
-            LOGS_LAST_MS=$(ch_query "SELECT intDiv(max(timestamp), 1000000) FROM signoz_logs.distributed_logs_v2 WHERE timestamp > toUnixTimestamp(now() - INTERVAL 1 DAY) * 1000000000") || ERRORS=1
-          fi
-
-          now_ms=$(date +%s%3N)
-
           # last-seen lookup: serviceName -> epoch ms (awk map from the TSV)
           last_ms_of() {
             if [ -z "$TRACES_TSV" ]; then
@@ -166,6 +153,38 @@
               printf '%s\n' "$TRACES_TSV" | awk -F '\t' -v svc="$1" '$1 == svc { print $2; exit }'
             fi
           }
+
+          if [ "$ready" != true ]; then
+            echo "signoz-coverage: clickhouse not ready after 3 attempts" >&2
+            ERRORS=1
+          else
+            # Enforced budgets top out at 26h, so the recent window answers
+            # every freshness question. The old 40d full scan read ~240 MB
+            # per run and, under IO pressure, crossed the 45s client timeout
+            # three runs in a row (2026-12-07 22:23-22:34); the fail-closed
+            # textfile then paged "SigNoz Traces Coverage" at 22:37. The
+            # filtered 40d fallback keeps exact last-seen ages for services
+            # absent from the recent window (the four upstream gaps in the
+            # healthy case) and reads ~27 MB instead of the full scan.
+            TRACES_TSV=$(ch_query "SELECT serviceName, max(toUnixTimestamp64Milli(timestamp)) FROM signoz_traces.distributed_signoz_index_v3 WHERE timestamp > now() - INTERVAL 26 HOUR GROUP BY serviceName") || ERRORS=1
+            if [ "$ERRORS" = 0 ]; then
+              MISSING_SERVICES=""
+              for service in $(jq -r '.[].service' ${expectedJson} | sort -u); do
+                if [ -z "$(last_ms_of "$service")" ]; then
+                  MISSING_SERVICES="''${MISSING_SERVICES}''${MISSING_SERVICES:+,}'$service'"
+                fi
+              done
+              if [ -n "$MISSING_SERVICES" ]; then
+                OLDER_TSV=$(ch_query "SELECT serviceName, max(toUnixTimestamp64Milli(timestamp)) FROM signoz_traces.distributed_signoz_index_v3 WHERE timestamp > now() - INTERVAL 40 DAY AND serviceName IN ($MISSING_SERVICES) GROUP BY serviceName") || ERRORS=1
+                TRACES_TSV="$TRACES_TSV"$'\n'"$OLDER_TSV"
+              fi
+            fi
+            # logs_v2.timestamp is UInt64 NANOSECONDS (unlike the traces index's
+            # DateTime64) — intDiv to ms, filter in ns.
+            LOGS_LAST_MS=$(ch_query "SELECT intDiv(max(timestamp), 1000000) FROM signoz_logs.distributed_logs_v2 WHERE timestamp > toUnixTimestamp(now() - INTERVAL 1 DAY) * 1000000000") || ERRORS=1
+          fi
+
+          now_ms=$(date +%s%3N)
 
           ENFORCED_TOTAL=$(jq '[.[] | select(.enforced)] | length' ${expectedJson})
           UPSTREAM_GAPS=$(jq '[.[] | select(.wiring == "upstream")] | length' ${expectedJson})
