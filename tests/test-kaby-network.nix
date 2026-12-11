@@ -35,6 +35,12 @@ in
 {
   name = "kaby-network";
 
+  # The harness hands every node a read-only package set (node.pkgs); the
+  # installed profile's list carries its own, the NUR overlay and allowUnfree.
+  # A node that builds its own package set is the only way to boot that list
+  # unchanged.
+  node.pkgs = pkgs.lib.mkForce null;
+
   nodes.kaby = {
     _module.args = kaby.specialArgs;
     imports = kaby.modules;
@@ -42,6 +48,10 @@ in
     # at which the platform module forbids password logins for root; the
     # module's value is the one under test.
     services.openssh.settings.PermitRootLogin = pkgs.lib.mkForce "prohibit-password";
+    # The harness gives root an empty password file; the module locks the
+    # account (hashedPassword "!"). Both set is only a warning, and a warning
+    # inside a check is noise nobody reads.
+    users.users.root.hashedPasswordFile = pkgs.lib.mkForce null;
     virtualisation.memorySize = 2048;
   };
 
