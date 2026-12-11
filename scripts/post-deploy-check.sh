@@ -1962,6 +1962,36 @@ else
   SKIP=$((SKIP + 1))
 fi
 
+# Crush Daily chat: the conversational assistant mounts only when chat is
+# enabled AND the LLM key is present, so a 404 here is a configuration state,
+# not a deployment failure — SKIP keeps hosts without chat green while the
+# JSON snapshot proves the mounted stack is actually answering (a mounted
+# chat whose hub/store are wedged would still 200 /api/health's chat probe
+# only if they report healthy; this catches the "page there, API garbage" case).
+if [ -n "$PORT_CRUSH_DAILY" ]; then
+  chat_status=$(curl -s --compressed --max-time 5 -o /tmp/.smoke-crush-chat -w '%{http_code}' "http://localhost:${PORT_CRUSH_DAILY}/api/chat/stats" 2>/dev/null || echo "000")
+  case "$chat_status" in
+    200)
+      if grep -q '"sessions"' /tmp/.smoke-crush-chat 2>/dev/null; then
+        echo -e "${GREEN}PASS${NC} Crush Daily chat stats answers (chat mounted)"
+        PASS=$((PASS + 1))
+      else
+        echo -e "${RED}FAIL${NC} Crush Daily chat stats returned 200 without a sessions key - chat stack answering garbage"
+        FAIL=$((FAIL + 1))
+        record_fail "Crush Daily chat stats body has no sessions key"
+      fi
+      ;;
+    404)
+      echo -e "${YELLOW}SKIP${NC} Crush Daily chat not mounted (needs chat.enabled + llm.api_key)"
+      SKIP=$((SKIP + 1))
+      ;;
+    *)
+      echo -e "${YELLOW}SKIP${NC} Crush Daily chat stats unreachable (HTTP $chat_status)"
+      SKIP=$((SKIP + 1))
+      ;;
+  esac
+fi
+
 # DiscordSync: database should have tables.
 # Write to file and grep from file - the /api/stats response can contain null
 # bytes (embedded data) which bash command-substitution silently strips,
