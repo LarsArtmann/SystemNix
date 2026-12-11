@@ -231,3 +231,4 @@ What I tried: a name search of `/home/lars` (2026-12-08) and today's search of t
 ## h) Execution log after the snapshot
 
 - 19:27: owner's instruction to execute in steps until everything works. Order: report (this file), README addendum, the ini fix and its content pin, proofs, port, lints, rows and docs, deploy when the gate allows, live proofs.
+- 2026-12-10 21:58: the wave (now nine files) was ported into the shared tree and committed by the daemon at 22:20; proven on master `d04c01621`; not deployed by this session. Outcome, live reads and the open points are in `docs/status/2026-12-11_15-50_helium-passkeys-gate-wave-in-master-proven-live-markers-read-unanchored-switch-pkaction-open-three-silent-turns-status-self-review.md`.

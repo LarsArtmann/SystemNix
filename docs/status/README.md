@@ -1,3 +1,21 @@
+## Live pool addendum (2026-12-11 15:50, Helium passkeys owner-gate wave: in master and proven; KeePassXC runs since 08:14 through another session's switch; polkit does not list Quick Unlock's action; two vault gauges hollow; running system not anchored)
+
+Report: [2026-12-11_15-50_helium-passkeys-gate-wave-in-master-proven-live-markers-read-unanchored-switch-pkaction-open-three-silent-turns-status-self-review.md](./2026-12-11_15-50_helium-passkeys-gate-wave-in-master-proven-live-markers-read-unanchored-switch-pkaction-open-three-silent-turns-status-self-review.md).
+Status and self-review of the Helium passkeys plan's owner-gate tasks (T09 vault posture, T10 autostart unit, T11 Quick Unlock polkit action, T19 macOS policy parity).
+Since the 2026-12-10 19:31 report: the ini defect is fixed at the root (no `//`; "no idle lock" is a second definition of `programs.keepassxc.settings` beside
+the autostart unit, so every host without it, the MacBook included, keeps KeePassXC's 15-minute default); `checks.x86_64-linux.browser-policy-guards` now reads the
+rendered ini of both platforms and the macOS plist parity, with seven negative legs (`CASES=policyguards`, all green in a worktree at `8ce1ec674`); the wave is in
+master (`593bac484` `aa5f9a926` `7752a9489` `f6d04800e`, nine files) and proven there on `d04c01621` (evo-x2, darwin and rpi3-dns toplevels rc=0, both checks green,
+no new lint finding). This session did not deploy. Another session's switch (2026-12-11 08:14 home-manager files, 15:22 system) put the wave on the box: KeePassXC
+has run since 08:14:43 (PID 2187054, comm `.keepassxc-wrap`), the live ini carries both vault keys, the policy file is in the running system's actions directory.
+Open, read live: `pkaction` does not list `org.keepassxc.KeePassXC.unlockDatabase` because polkitd has run since the boot on 2026-12-02 (PID 1594) and no switch
+has restarted it (why is open; nixpkgs declares `restartTriggers = [ config.system.path ]`); `system_keepassxc_running` and `system_keepassxc_proxy_alive` read 0
+while both processes run, because their `pgrep -x` names do not exist on this package; at 16:02 `/run/current-system` was not the newest profile link (still
+`system-1043`) while another session's deploy was in flight. Rows and docs are updated and committed (`docs/todo/desktop.md` 66, 210, 211; CHANGELOG;
+`docs/agents/desktop.md`; FEATURES; plan marker). Two turns of this session ended in a context cut without a message (37 hours from the request to this file).
+Three owner questions in report section g: post the upstream comment (`docs/drafts/2026-12-07_keepassxc-10471-trigger-unlock-comment.md`), where work and scratch
+should live instead of `~/.cache`, which KeePassXC database should open at login.
+
 ## Live pool addendum (2026-12-11 04:59, pin trace follow-up: ported, final proof green, worktrees removed; master toplevel built not, nothing deployed; three owner questions)
 
 Report: [2026-12-11_04-59_pin-trace-followup-ported-to-master-final-proof-green-worktrees-removed-not-deployed-full-status-self-review.md](./2026-12-11_04-59_pin-trace-followup-ported-to-master-final-proof-green-worktrees-removed-not-deployed-full-status-self-review.md)
