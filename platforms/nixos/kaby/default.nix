@@ -6,6 +6,13 @@
 # from evo-x2's desktop monolith or its service catalogue is imported here —
 # the pieces are copied and kept small, the same way rpi3/desktop.nix does it.
 #
+# The one exception is crush (owner ruling 2026-12-11): `kaby.crush.enable`
+# gives the primary user the evo-x2 set and only that set: the NUR build, a
+# Home Manager home whose rc comes from crush-config, and the provider keys
+# from sops. This module declares the home and the secrets; the host assembly
+# (systems/kaby-modules.nix) imports Home Manager, sops-nix and NUR, and the
+# assertions below fail the eval when one of them is missing.
+#
 # No disk geometry and no boot loader live in this file: they are in
 # hardware.nix beside it. That split is what lets this exact module boot as the
 # live install image (systems/kaby.nix, profile = "iso"), where a loader and a
@@ -20,8 +27,59 @@
 let
   cfg = config.kaby;
   inherit (import ../../../lib/default.nix lib) ports;
+  dnsLocal = import ../../../common/dns-local.nix;
 
   llamaModel = cfg.ai.model;
+
+  # The aliases of every evo-x2 shell (common/programs/shell-aliases.nix),
+  # minus the one that opens a program this box does not have.
+  shellAliases = removeAttrs (import ../../../common/programs/shell-aliases.nix { }).commonShellAliases [
+    "kop"
+  ];
+
+  # The fleet's LAN facts (platforms/nixos/system/local-network.nix): the
+  # static profile repeats no address, it composes them.
+  localNet = config.networking.local;
+  lanSubnet = builtins.match "([0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+)/([0-9]+)" localNet.subnet;
+  lanPrefix = lib.toInt (builtins.elemAt lanSubnet 1);
+  lanGateway = localNet.gateway;
+  # Keyfile list syntax: semicolons, with a trailing one.
+  lanDns = "${localNet.virtualIP};${localNet.piIP};";
+  # Whole-octet prefixes only (8, 16, 24): this is a home LAN.
+  lanInSubnet =
+    lanSubnet != null
+    && lib.mod lanPrefix 8 == 0
+    && lib.take (lanPrefix / 8) (lib.splitString "." cfg.lanAddress)
+    == lib.take (lanPrefix / 8) (lib.splitString "." (builtins.elemAt lanSubnet 0));
+
+  # The three provider keys of crush.yaml: the block evo-x2 renders for
+  # interactive crush (modules/nixos/services/sops.nix), under the same names.
+  providerKeys = [
+    "zai_api_key"
+    "gemini_api_key"
+    "minimax_api_key"
+  ];
+
+  ageRecipient = "age1[a-z0-9]+";
+  fileLines =
+    file: builtins.filter builtins.isString (builtins.split "\n" (builtins.readFile file));
+  # The first capture group of every line that matches, in file order.
+  captures =
+    pattern: file:
+    map builtins.head (
+      builtins.filter (found: found != null) (
+        map (line: builtins.match pattern line) (fileLines file)
+      )
+    );
+  # The age key `.sops.yaml` binds to `&kaby`: empty until the anchor exists.
+  kabyRecipients = captures "[[:space:]]*- &kaby (${ageRecipient})" cfg.crush.sopsYaml;
+  # The recipients named in the `sops:` metadata of the encrypted key file. The
+  # line shape is the one sops-recipient-audit reads; if sops changes it, both
+  # regexes move together.
+  keyFileRecipients = captures "[[:space:]]*-?[[:space:]]*recipient:[[:space:]]*(${ageRecipient})"
+    cfg.crush.providerKeysFile;
+  providerKeysArmed =
+    kabyRecipients != [ ] && builtins.elem (builtins.head kabyRecipients) keyFileRecipients;
 
   # Key-only accounts: the same two keys rpi3-dns authorises, so the fleet has
   # one answer to "who may log in here".
@@ -93,6 +151,59 @@ in
         description = "Extra llama-server arguments, appended verbatim.";
       };
     };
+
+    # kaby's one address in the LAN. Read-only on purpose: the single source
+    # is platforms/common/dns-local.nix (hostRecords.kaby), the value both
+    # dnsblockd nodes hand out for kaby.home.lan, so DNS and the interface
+    # cannot drift apart.
+    lanAddress = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = dnsLocal.hostRecords.kaby;
+      description = "The box's static LAN address (platforms/common/dns-local.nix, hostRecords.kaby).";
+    };
+
+    staticAddress.enable = lib.mkEnableOption ''
+      the static wired NetworkManager profile `kaby-lan`: kaby.lanAddress
+      with the LAN prefix and gateway from networking.local, both dnsblockd
+      nodes as resolvers, and no NetworkManager-made DHCP profile beside it
+    '';
+
+    crush = {
+      enable = lib.mkEnableOption ''
+        crush for the primary user with the evo-x2 set: the NUR build, a Home
+        Manager home whose rc comes from crush-config (platforms/nixos/kaby/home.nix),
+        the daily update-providers timer, and the provider keys from sops once
+        kaby's age recipient is registered
+      '';
+
+      sopsYaml = lib.mkOption {
+        type = lib.types.path;
+        default = ../../../.sops.yaml;
+        description = "The .sops.yaml whose `&kaby` anchor is kaby's age identity (test injection point).";
+      };
+
+      providerKeysFile = lib.mkOption {
+        type = lib.types.path;
+        default = ../../../platforms/nixos/secrets/crush.yaml;
+        description = "The encrypted file holding the three provider keys (test injection point).";
+      };
+
+      providerKeysArmed = lib.mkOption {
+        type = lib.types.bool;
+        readOnly = true;
+        default = providerKeysArmed;
+        description = ''
+          True once the encrypted key file carries the age recipient that
+          .sops.yaml binds to `&kaby`. The secrets are declared only then:
+          sops-nix installs every declared secret in one transaction, so a
+          file this host cannot decrypt would cost it all of them and fail
+          the activation. A new host is unarmed until it has a host key, its
+          recipient is anchored and `sops updatekeys` re-encrypted the file
+          (docs/services/kaby.md, "Provider keys").
+        '';
+      };
+    };
   };
 
   config = lib.mkMerge [
@@ -100,10 +211,11 @@ in
       system.stateVersion = "25.11";
 
       # One network path for both postures. NetworkManager is enabled ALWAYS,
-      # not only with the desktop: it is the tool that moves the box onto a
-      # static lease later, and running plain `useDHCP` on the server alongside
-      # NM on the desktop would be two configurations to get wrong (nixpkgs
-      # refuses both at once).
+      # not only with the desktop: it owns the interface in the installer
+      # image (DHCP) and in the installed system (the static profile behind
+      # `kaby.staticAddress.enable`), and running plain `useDHCP` on the
+      # server alongside NM on the desktop would be two configurations to
+      # get wrong (nixpkgs refuses both at once).
       networking = {
         hostName = "kaby";
         domain = "home.lan";
@@ -111,10 +223,11 @@ in
         firewall.enable = true;
       };
 
-      # mDNS, because the box has no home.lan record and must not get one by
-      # accident: dnsblockd's local zone resolves every home.lan name to
-      # evo-x2, so `kaby.home.lan` would point at the wrong machine. `kaby.local`
-      # is true by construction.
+      # mDNS stays as the name that needs no resolver: `kaby.local` is true
+      # by construction, also before both dnsblockd nodes carry the
+      # `kaby.home.lan` record (platforms/common/dns-local.nix) and on a LAN
+      # without dnsblockd. The record is the installed system's static
+      # address, `kaby.lanAddress`.
       services.avahi = {
         enable = true;
         nssmdns4 = true;
@@ -136,6 +249,8 @@ in
         users.lars = {
           isNormalUser = true;
           uid = 1000;
+          # fish for the primary user; root keeps bash, as on evo-x2.
+          shell = pkgs.fish;
           extraGroups = [ "wheel" ] ++ lib.optional cfg.desktop.enable "video";
           openssh.authorizedKeys.keys = adminKeys;
           # Key-only by design. There is no secret in this repo; set one after
@@ -179,12 +294,49 @@ in
       # installer medium's mkOverride 500.
       documentation.enable = false;
 
-      environment.systemPackages = [
-        pkgs.btop
-        pkgs.dig
-        pkgs.git
-        pkgs.tree
-      ];
+      # The toolset, in the two groups it is chosen in. Everything sits in the
+      # system profile, so root and lars get the same box (the owner's bar:
+      # "bit worried you go too minimal").
+      environment.systemPackages =
+        # Diagnose the machine: load, the NIC, temperatures, the PCIe and USB
+        # inventory, the disks' health, what fills them, the boot entries, and
+        # sessions that survive a lost SSH connection.
+        [
+          pkgs.btop
+          pkgs.dig
+          pkgs.ethtool
+          pkgs.lm_sensors
+          pkgs.pciutils
+          pkgs.usbutils
+          pkgs.smartmontools
+          pkgs.efibootmgr
+          pkgs.ncdu
+          pkgs.tmux
+        ]
+        # Work on it: edit, search, move and unpack data, talk to HTTPS and
+        # sockets, and to GitHub.
+        ++ [
+          pkgs.git
+          pkgs.neovim
+          pkgs.ripgrep
+          pkgs.fd
+          pkgs.jq
+          pkgs.curl
+          pkgs.rsync
+          pkgs.unzip
+          pkgs.zip
+          pkgs.tree
+          pkgs.file
+          pkgs.socat
+          pkgs.gh
+        ];
+
+      programs = {
+        fish.enable = true;
+        neovim.defaultEditor = true;
+        bash.shellAliases = shellAliases;
+        fish.shellAliases = shellAliases;
+      };
     }
 
     (lib.mkIf cfg.desktop.enable {
@@ -292,6 +444,125 @@ in
           ];
         };
       };
+    })
+
+    (lib.mkIf cfg.staticAddress.enable {
+      assertions = [
+        {
+          assertion = config.networking.networkmanager.enable;
+          message = "kaby.staticAddress.enable configures NetworkManager: keep networking.networkmanager.enable on.";
+        }
+        {
+          assertion = lanInSubnet;
+          message =
+            "kaby.lanAddress (${cfg.lanAddress}) is not inside networking.local.subnet (${localNet.subnet}), "
+            + "or that subnet is not a whole-octet prefix.";
+        }
+      ];
+
+      # `lanIP` means "this machine" on every host that declares it.
+      networking.local.lanIP = cfg.lanAddress;
+
+      networking.networkmanager = {
+        # Without this NetworkManager makes its own DHCP profile ("Wired
+        # connection N") for the first ethernet device it sees, and
+        # `ensureProfiles` only lands AFTER NetworkManager is up: whichever is
+        # first at boot decides whether the box answers on kaby.lanAddress.
+        # nixpkgs' own networkmanager test sets it for the same reason.
+        settings.main.no-auto-default = "*";
+        ensureProfiles.profiles.kaby-lan = {
+          connection = {
+            id = "kaby-lan";
+            type = "ethernet";
+            autoconnect = true;
+          };
+          ipv4 = {
+            method = "manual";
+            address1 = "${cfg.lanAddress}/${toString lanPrefix},${lanGateway}";
+            gateway = lanGateway;
+            dns = lanDns;
+          };
+        };
+      };
+
+      # `ensureProfiles` writes the keyfile and tells NetworkManager to reload.
+      # The activation is explicit, so the address does not depend on whether
+      # a reloaded autoconnect profile is picked up on its own.
+      systemd.services.NetworkManager-ensure-profiles.serviceConfig.ExecStartPost =
+        "${config.networking.networkmanager.package}/bin/nmcli connection up kaby-lan";
+    })
+
+    (lib.mkIf cfg.crush.enable {
+      assertions = [
+        {
+          assertion = (options ? home-manager) && (options.home-manager ? users);
+          message =
+            "kaby.crush.enable declares the primary user's Home Manager home: "
+            + "import home-manager.nixosModules.home-manager (systems/kaby-modules.nix).";
+        }
+        {
+          assertion = (options ? sops) && (options.sops ? secrets);
+          message =
+            "kaby.crush.enable renders the provider keys through sops-nix: "
+            + "import sops-nix.nixosModules.sops (systems/kaby-modules.nix).";
+        }
+        {
+          assertion = config.users.users.${config.users.primaryUser}.isNormalUser or false;
+          message = "kaby.crush.enable needs the primary user (${config.users.primaryUser}) as a normal user.";
+        }
+      ];
+
+      environment.systemPackages = [ pkgs.nur.repos.charmbracelet.crush ];
+
+      home-manager.users.${config.users.primaryUser} = import ./home.nix;
+
+      # The rc's one host-coupled value: with the AI server on, crush's
+      # llama.cpp provider talks to it over loopback (evo-x2 passes the same
+      # kind of value in platforms/nixos/users/home.nix).
+      home-manager.users.${config.users.primaryUser}.programs.crush-config.llamacppBaseUrl =
+        lib.mkIf cfg.ai.enable "http://127.0.0.1:${toString cfg.ai.port}/v1";
+
+      systemd = {
+        timers.crush-update-providers = {
+          description = "Daily Crush AI provider update";
+          timerConfig = {
+            OnCalendar = "00:00";
+            Persistent = true;
+            RandomizedDelaySec = "30m";
+          };
+          wantedBy = [ "timers.target" ];
+        };
+        services.crush-update-providers = {
+          description = "Update Crush AI providers";
+          # Runs as the user whose crush sessions read the provider catalog;
+          # root never opens crush here.
+          serviceConfig = {
+            Type = "oneshot";
+            User = config.users.primaryUser;
+            Group = "users";
+            ExecStart = "${lib.getExe' pkgs.nur.repos.charmbracelet.crush "crush"} update-providers";
+            StandardOutput = "journal";
+            StandardError = "journal";
+          };
+        };
+      };
+
+      # Declared only once kaby's recipient is in the file: sops-nix installs
+      # every declared secret in one transaction, and a file the host cannot
+      # decrypt would fail the activation (docs/agents/secrets.md).
+      sops.secrets = lib.optionalAttrs cfg.crush.providerKeysArmed (
+        builtins.listToAttrs (
+          map (name: {
+            inherit name;
+            value = {
+              sopsFile = cfg.crush.providerKeysFile;
+              owner = config.users.primaryUser;
+              group = "users";
+              mode = "0400";
+            };
+          }) providerKeys
+        )
+      );
     })
   ];
 }
