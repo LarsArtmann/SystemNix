@@ -53,6 +53,9 @@
 #          buffer, ~1,245 tok/s prompt processing, 53-56 tok/s decode, cold
 #          load 2m29s — table + method:
 #          docs/status/2026-11-28_03-20_llama-chat-igpu-flip-hip-build-verified.md
+#          Those figures are the Qwen3.6 brain; the Qwen4 brain's own soak
+#          (2026-12-11, both load modes) is in the `loadMode` option and the
+#          runbook's measurement table.
 #
 #   cpu   the escape hatch and this host's posture 2026-10-05..2026-11-27:
 #          the plain llama.cpp build, experts in page cache. One line in
@@ -91,7 +94,7 @@
 #   - a shell direct-run is NOT evidence. Re-soak every new llama.cpp or
 #     ROCm build BEFORE deploying it:
 #       sudo ./scripts/llama-rag-soak.sh --mode chat --force --as-user lars \
-#         --memory-max 48G --warmup-max 1500 --minutes 15 \
+#         --memory-max 64G --warmup-max 900 --minutes 6 \
 #         --server <hip llama-server> --model <gguf> --port <scratch port> \
 #         --server-arg=--jinja --server-arg=-ngl --server-arg=all \
 #         --server-arg=--load-mode --server-arg=mmap \
@@ -154,7 +157,8 @@
 # `thinkingDefault`) so consumers that send no template kwargs — InboxClean
 # included — get it; any consumer may override it PER REQUEST with
 # `chat_template_kwargs: {"enable_thinking": true}` (llama-server 1.0.0
-# accepts the field on /v1/chat/completions).
+# accepts the field on /v1/chat/completions). The Qwen4 template carries the
+# same switch: both settings were exercised on it in the 2026-12-11 soak.
 #
 # No fetch unit: the GGUF is part of the Jan-managed model tree
 # (/data/ai/models/jan/llamacpp, ~92 G, backed by the ai-models backup
@@ -639,7 +643,7 @@ _: {
         keepAlive = lib.mkOption {
           type = lib.types.str;
           default = "60min";
-          description = "Idle TTL: stop the backend after this much time with no bridge traffic. Longer than llama-vlm's because the 23.4 GB reload is the most expensive on the host (~110 GB reads cold).";
+          description = "Idle TTL: stop the backend after this much time with no bridge traffic. Longer than llama-vlm's because the primary model's reload is the most expensive on the host (the Qwen3.6-era 23.4 GB file read ~110 GB cold; the Qwen4 mmap load reached /health in 141 s on 2026-12-11).";
         };
 
         router = {
@@ -663,7 +667,7 @@ _: {
               Maximum simultaneously loaded models (LRU unload, llama.cpp
               --models-max). 1 keeps the iGPU posture deterministic: weights
               live in GTT and are NOT charged to MemoryMax (2026-11-28 soak:
-              ~27 GB in GTT while the cgroup peaked at 5.2 GB), so the 48G
+              ~27 GB in GTT while the cgroup peaked at 5.2 GB), so the cgroup
               ceiling bounds nothing here — physical RAM and ttm.pages_limit
               are the only real caps.
             '';
@@ -675,8 +679,8 @@ _: {
               Unload the loaded model after this many seconds without
               inference (llama.cpp --sleep-idle-seconds). /health, /props,
               /v1/models and /metrics do NOT reset the timer, so no probe can
-              keep 23.4 GB resident. The next request reloads it (measured
-              reload from sleep 5.9 s for a 0.5B model; the 23.4 GB Qwen pays
+              keep the weights resident. The next request reloads them (measured
+              reload from sleep 5.9 s for a 0.5B model; a multi-GB brain pays
               a full cold load). 3600 = the keepAlive default, i.e. no change
               to how long weights stay resident.
             '';
@@ -825,8 +829,8 @@ _: {
                   RestartSec = "10";
                   # Crash-loop backoff (2026-11-14, the flm ×5 SIGABRT pile-driver
                   # class; documented OOM→restart→re-OOM loop 2026-11-02): a fixed
-                  # RestartSec=10 lets a crash-loop re-fire the FULL 23.4 GB model
-                  # page-in every 10s under an IO storm. RestartSteps raises the
+                  # RestartSec=10 lets a crash-loop re-fire the FULL primary model
+                  # load every 10s under an IO storm. RestartSteps raises the
                   # delay exponentially (10s→…→15min cap) over 5 consecutive
                   # restarts; a stable run resets the step counter. Matches the
                   # fastflowlm / llama-vlm / llama-rag 5-step/15min pattern; no
@@ -840,7 +844,7 @@ _: {
                   # the measured ~17 tok/s interactive throughput.
                   CPUQuota = "1200%";
                   # psi-wait-gate (M10.3 pattern, llama-vlm form): holds the
-                  # 23.4 GB GGUF cold page-in until io-PSI calms — the freeze
+                  # primary GGUF's cold load until io-PSI calms — the freeze
                   # #40/#43 class was exactly a cold load landing inside an IO
                   # storm. --on-exhausted refuse (freeze #56): an exhausted
                   # proceed admitted a 9 G read 7 s before that cut; exhaustion
@@ -854,9 +858,10 @@ _: {
                     lib.mkIf (!cfg.router.enable)
                       "${lib.getExe pkgs.psi-wait-gate} --name llama-chat --psi-max 30 --max-wait-sec 900 --on-exhausted refuse";
                   # Single-model: gate budget (15 min) + cold page-in + probe
-                  # budget below (the 23.4 GB load measured ~8.3 min cold under
-                  # concurrent IO). Router: /health and the catalogue answer in
-                  # seconds; the cold load happens inside a client request.
+                  # budget below (the Qwen3.6-era 23.4 GB load measured ~8.3 min
+                  # cold under concurrent IO). Router: /health and the catalogue
+                  # answer in seconds; the cold load happens inside a client
+                  # request.
                   TimeoutStartSec = if cfg.router.enable then "5min" else "35min";
                   TimeoutStopSec = "2min";
                   ExecStart = execStart;
@@ -866,7 +871,7 @@ _: {
                   # Start contract (2026-10-08, same doctrine as the daemon
                   # socket contract): "started" means /health serves 200, not
                   # just that execve succeeded. llama-server binds its listener
-                  # early and 503s while the 23.4 GB model maps, so -f +
+                  # early and 503s while the model loads, so -f +
                   # --retry-all-errors retries through the whole load; a load
                   # that wedges (freeze-#5 class) FAILS the unit and
                   # Restart=on-failure heals instead of active-but-dead.
@@ -1001,8 +1006,8 @@ _: {
           # backend on demand like loopback ones).
           # NO gatus check + monitored = false (2026-11-18, on-demand posture):
           # an active /health probe is a cold-load treadmill — every probe
-          # spawns a bridge, starts the backend, reloads 23.4 GB after the
-          # idle TTL (the freeze-#56 visionreviewd class, but at 60 s gatus
+          # spawns a bridge, starts the backend, reloads the primary model after
+          # the idle TTL (the freeze-#56 visionreviewd class, but at 60 s gatus
           # cadence it would be PERMANENT residency). Wedge detection moves
           # to: the ExecStartPost start contract (a wedged load FAILS the
           # unit, restart backoff heals) + the idle TTL (a wedged serving
