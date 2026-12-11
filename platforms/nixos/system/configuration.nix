@@ -1881,6 +1881,8 @@ in
       # a KV read only rivals the active-weight read near full context. No
       # speed gain is expected at the measured real turn (4.9k tokens); the
       # saving is GTT. The router passes the key to every preset (Bonsai too).
+      # Verified in the server's own log 2026-12-11: 1360 MiB of KV for
+      # 131072 cells at q8_0.
       llama-chat.kvCacheType = "q8_0";
 
       # Second brain on the SAME unit, zero cost until a request names it:
@@ -1891,8 +1893,10 @@ in
       # Bonsai is a ternary 27B reasoning model (7.7 GB at Q2_0, 262K native
       # context); the model card's serving recipe is -ngl 99 -fa on -c 32768
       # and it thinks by default (xhigh effort), so there is no thinking
-      # override here — that override is the primary preset's. NOT soaked on
-      # this box yet: the first real load rides the next deploy window.
+      # override here — that override is the primary preset's. Soaked under
+      # the unit-shaped sandbox 2026-12-11 with the unit-wide load mode
+      # (`mmap` + `--lazy-mode on`): /health in 25 s, n_ctx 32768, a one-word
+      # answer with its reasoning block at 20 tok/s, cgroup peak 8.6 GB.
       llama-chat.router.models."bonsai-2.5-27b-q2_0" = {
         path = "/data/models/llm/Ternary-Bonsai-2.5-27B-GGUF/Ternary-Bonsai-2.5-27B-Q2_0.gguf";
         ctxSize = 32768;
