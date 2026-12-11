@@ -700,7 +700,7 @@ eval_case inputpin sha-path-pin fail 'go-taskqueue: hard REV pin' \
 # FOR REAL (the case's own subject) — qmd is the current stable tag pin;
 # refresh the anchor if this failure class reappears.
 eval_case inputpin lifted-pin-stale-allowlist fail 'matches no live pin' \
-  'sed:flake.nix:s|github:tobi/qmd/v2.8.3|github:tobi/qmd|' \
+  'sed:flake.nix:s|github:tobi/qmd/v2.9.0|github:tobi/qmd|' \
   'jq:flake.lock:.nodes["qmd"].original = {"owner":"tobi","repo":"qmd","type":"github"}'
 # Leg 3: owner-repo doctrine (user directive 2026-11-14) — a LarsArtmann/*
 # input pinned at a 40-hex rev must fail with the doctrine marker. The
