@@ -1,3 +1,20 @@
+## Live pool addendum (2026-12-11 08:01, Extra1 unmounted, kaby static profile and crush parity in tree with green evaluations, VM test written but unbuilt, docs stale; paused by owner)
+
+Report: [2026-12-11_08-01_extra1-unmounted-kaby-static-profile-crush-parity-deploy-wrapper-in-tree-evals-green-vm-test-unbuilt-docs-stale-paused-by-owner-full-status-self-review.md](./2026-12-11_08-01_extra1-unmounted-kaby-static-profile-crush-parity-deploy-wrapper-in-tree-evals-green-vm-test-unbuilt-docs-stale-paused-by-owner-full-status-self-review.md).
+Fourth report of the Extra1/kaby thread (after the 01:12, 05:30 and 21:06 reports of 2026-12-10), written on owner order (report, then wait). Extra1 is unmounted
+(00:45) and the 00:45 rulings are recorded. In tree: the kaby static profile (`platforms/nixos/kaby/`), the `systems/kaby-modules.nix` flag wiring, crush parity
+(NUR, Home Manager, crush-config, sops) and the `deploy-kaby` wrapper; four toplevel evaluations and the pins are green, the pure `kaby-config` test was built
+green in a frozen worktree, the `kaby-network` VM test is written and evaluates but has never been built, and `docs/services/kaby.md` is stale against the
+tree. Harvest: one queue row with its library twin (the dnsblockd CA key guard, verified on rpi3-dns over ssh) and three library rows; two queue rows minted
+in the session, none closed. Three owner questions are open (report section g).
+Update 2026-12-11 17:15: `kaby.home.lan` answers 192.168.1.152 on evo-x2's resolver (192.168.1.53) since dnsblockd started at 08:15:26 with the config built at
+07:50:57, and `Host kaby` is in the ssh config since 08:14; rpi3-dns's resolver (192.168.1.151) still answers 192.168.1.150, so that deploy is the open
+half. The report's "still .150 on both resolvers" held at 07:xx and is superseded on the evo-x2 side. Those changes reached the running system through two
+raw `nh` switches (sudo journal: `nh __privileged` at 08:13:58 and 15:22:06; `deploy.sh` logged neither): read at about 16:00, the running system had no
+profile generation (profile still `system-1043` of 2026-12-08) and no boot entry (newest entry 2026-12-08 19:00, boots `system-1043`), so a reboot would
+roll the box back three days; the 15:50 Helium passkeys addendum records the same state. `nix run .#deploy` at 15:46:04 was blocked at 16:21:55 (74 passed,
+77 failed, all in section 10, metric presence, which also reports the node exporter on port 9400 not responding).
+
 ## Live pool addendum (2026-12-11 15:50, Helium passkeys owner-gate wave: in master and proven; KeePassXC runs since 08:14 through another session's switch; polkit does not list Quick Unlock's action; two vault gauges hollow; running system not anchored)
 
 Report: [2026-12-11_15-50_helium-passkeys-gate-wave-in-master-proven-live-markers-read-unanchored-switch-pkaction-open-three-silent-turns-status-self-review.md](./2026-12-11_15-50_helium-passkeys-gate-wave-in-master-proven-live-markers-read-unanchored-switch-pkaction-open-three-silent-turns-status-self-review.md).
