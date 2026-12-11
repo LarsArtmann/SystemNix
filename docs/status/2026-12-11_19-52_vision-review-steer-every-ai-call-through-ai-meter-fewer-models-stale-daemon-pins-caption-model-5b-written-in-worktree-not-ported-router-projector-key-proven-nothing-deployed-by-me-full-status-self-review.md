@@ -193,7 +193,7 @@ Host health noticed:
 31. Profile anchor: the running generation is not in the system profile since 15:22. Owner or a session with root: `sudo nix build --no-link --profile /nix/var/nix/profiles/system $(readlink /run/current-system)`, then `sudo <that toplevel>/bin/switch-to-configuration boot`, then `nix run .#pre-reboot-check`. You, S, before any crash.
 32. Find what reads 2.4 to 3.4 GB per idle-check run and make it index-only (the `--grep` line or the message-id query); three timers pay it every five minutes. Me, M.
 33. Memory: at 19:52 MemAvailable was 7.8 GB with five model servers. A per-cgroup RSS table would show the non-model consumers. Me, S.
-34. `media-atlas` input: the NAR hash mismatch at the locked rev needs its owner (re-float or explain). You or that session.
+34. `media-atlas` input: the NAR hash mismatch at the locked rev needs its owner (re-float or explain). You or that session. **RESOLVED 2026-12-11 20:2x (post-session):** the lock entry was itself wrong, not the rev — `nix flake prefetch` of `0179a019` yields `sha256-4yfBJ…` both full and shallow, while the 16:56 lock wave had written `sha256-Je2KC…`, so `expected` was the fetch and `got` the lock. Re-floated to the branch tip `8e6073c` (`b5b1a2b65`; its five intervening upstream commits touch only media-atlas' own flake.lock), the recorded `narHash` equals the prefetch, `nix flake archive --json .` exits 0 for the whole lock, and the evo-x2 toplevel evaluates. The deploy itself stays gated: the guard-trip recency gate refused at 20:2x (trip 493 s earlier).
 35. Note in the deploy lane that the 15:46 attempt was refused by the storm checks only. Me, S.
 
 Documentation and queue:
