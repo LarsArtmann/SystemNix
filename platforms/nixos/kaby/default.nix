@@ -516,13 +516,13 @@ in
 
       environment.systemPackages = [ pkgs.nur.repos.charmbracelet.crush ];
 
-      home-manager.users.${config.users.primaryUser} = import ./home.nix;
-
-      # The rc's one host-coupled value: with the AI server on, crush's
-      # llama.cpp provider talks to it over loopback (evo-x2 passes the same
-      # kind of value in platforms/nixos/users/home.nix).
-      home-manager.users.${config.users.primaryUser}.programs.crush-config.llamacppBaseUrl =
-        lib.mkIf cfg.ai.enable "http://127.0.0.1:${toString cfg.ai.port}/v1";
+      home-manager.users.${config.users.primaryUser} = {
+        imports = [ ./home.nix ];
+        # The rc's one host-coupled value: with the AI server on, crush's
+        # llama.cpp provider talks to it over loopback (evo-x2 passes the same
+        # kind of value in platforms/nixos/users/home.nix).
+        programs.crush-config.llamacppBaseUrl = lib.mkIf cfg.ai.enable "http://127.0.0.1:${toString cfg.ai.port}/v1";
+      };
 
       systemd = {
         timers.crush-update-providers = {
