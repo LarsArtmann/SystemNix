@@ -647,6 +647,8 @@ fi
 assert_contains "post-deploy-check sources unit-enabled-probe" "$(cat "$PC")" 'lib/unit-enabled-probe.sh'
 assert_contains "post-deploy-check sources pap-ingest-probe" "$(cat "$PC")" 'lib/pap-ingest-probe.sh'
 assert_contains "post-deploy-check sources media-atlas-auth-gate-probe" "$(cat "$PC")" 'lib/media-atlas-auth-gate-probe.sh'
+assert_contains "post-deploy-check probes the chat stats snapshot" "$(cat "$PC")" '/api/chat/stats'
+assert_contains "post-deploy-check treats chat 404 as a skip, not a failure" "$(cat "$PC")" 'chat not mounted (needs chat.enabled + llm.api_key)'
 if grep -q '^unit_enabled() {' "$PC"; then bad "post-deploy-check re-inlined unit_enabled (orphans leg A from the deployed file)"; else ok; fi
 if grep -q '^pap_ingest_post() {' "$PC"; then bad "post-deploy-check re-inlined pap_ingest_post (orphans leg B from the deployed file)"; else ok; fi
 if grep -q '^media_atlas_auth_gate_probe() {' "$PC"; then bad "post-deploy-check re-inlined media_atlas_auth_gate_probe (orphans leg D from the deployed file)"; else ok; fi
