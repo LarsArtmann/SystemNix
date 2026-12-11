@@ -135,7 +135,7 @@ Qonto **Business API** credentials are still not wired:
 `bank-sync paperless --provider qonto --receipts` remains optional for future
 live attachment syncs, but the historical archive no longer depends on them.
 
-## Mercury provider (wired 2026-11-22, inert until the owner token lands)
+## Mercury provider (wired 2026-11-22, token pasted 2026-11-29, daemon enabled 2026-12-11)
 
 Upstream has shipped a full Mercury adapter since 2026-10-29 (REST client
 `mercury-go/`, `internal/bank/mercury/`, config section `mercury.api_key`,
@@ -148,17 +148,25 @@ weekly canary keeps it alive).
 SystemNix wiring (deployed-tree state):
 
 - `platforms/nixos/secrets/bank-sync.yaml` carries `mercury_api_key`
-  (EMPTY string until the owner pastes the real token — an empty env var is
-  "not configured" to bank-sync, so nothing errors while it waits).
+  (a read-only token since 2026-11-29; an empty env var is "not configured"
+  to bank-sync, so nothing errors while it waits).
 - sops template `bank-sync-env` renders it as `BANK_SYNC_MERCURY_API_KEY`
   and the module passes the same file via `services.bank-sync.mercuryApiKeyFile`
   (upstream option → unit EnvironmentFile).
-- Once the token renders non-empty, the next activation picks Mercury up
-  with zero further config: `sync --provider all` + the weekly canary
-  include it automatically, `doctor` runs the mercury check, the dashboard
-  gains a Mercury provider option, and the provider-agnostic sentinels
+- `services.bank-sync.provider = "all"` (in tree 2026-12-11). The upstream
+  module defaults this to `"wise"` and renders `run --provider wise`, so a
+  pasted Mercury token changed nothing: the daemon synced Wise only, Mercury
+  never entered the database, and `/banks` listed Wise alone while the weekly
+  `canary --provider all` health-checked a provider the syncer never touched.
+  With `"all"` the daemon resolves one adapter per CONFIGURED provider
+  (`resolveAllProviders` skips the rest with a "not configured" warning) —
+  Wise and Mercury here, Revolut/Qonto/DeutscheBank stay skipped until their
+  credentials land.
+- Once `provider = "all"` is deployed the dashboard gains a Mercury provider,
+  `doctor` runs the mercury check, and the provider-agnostic sentinels
   (`bank_sync_sync_consecutive_failures{provider=mercury}`,
-  `bank_sync_sync_sustained_failure`) cover it.
+  `bank_sync_sync_sustained_failure`) cover it. The Gatus sync-freshness body
+  pattern still pins `provider="wise"`; Mercury's streak has its own series.
 
 Owner go-live (the only manual step): create the read-only token in Mercury,
 then paste it WITHOUT a command line (fish_history rule):
