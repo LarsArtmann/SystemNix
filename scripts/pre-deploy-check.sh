@@ -117,6 +117,15 @@ echo "0. Running-vs-pinned rev audit (advisory)"
 if lock_audit_out=$(scripts/flake-lock-audit.sh --advisory 2>&1); then
   if printf '%s' "$lock_audit_out" | grep -q "VERDICT: MISMATCH"; then
     warn "running nixpkgs != pinned nixpkgs — this battery probes the WRONG graph"
+    printf '%s\n' "$lock_audit_out" | sed 's/^/     /'
+  else
+    pass "running nixpkgs == pinned nixpkgs (probes measure the live graph)"
+  fi
+else
+  warn "running-vs-pinned audit could not run (non-fatal)"
+fi
+
+if [ "$SECTION10_ONLY" != true ] && [ "$SECTION11_ONLY" != true ] && [ "$SECTION16_ONLY" != true ] && [ "$SECTION18_ONLY" != true ]; then
   # 1. Flake syntax validation
   # Why the whole-flake walk (`flake check --no-build`) is no longer run here
   # (2026-12-11): step 2 below gates the deploy target; the walk cost 17-24
@@ -126,15 +135,6 @@ if lock_audit_out=$(scripts/flake-lock-audit.sh --advisory 2>&1); then
   # hook and CI own the walk.
   echo "1. Flake syntax validation"
   echo "  - covered by step 2 (the evo-x2 toplevel eval); the whole-flake walk runs off the deploy path since 2026-12-11 (flake-walk timer, pre-commit hook, CI)"
-    pass "nix flake check --no-build"
-    if [ -n "$flakecheck_stamp" ]; then : >"$flakecheck_stamp"; fi
-  elif [ -n "$REAL_ERRORS" ]; then
-    fail "nix flake check --no-build — fix syntax errors before deploying"
-    echo "$FLAKE_CHECK_OUTPUT" | tail -30
-  else
-    warn "nix flake check --no-build — only known-benign error classes ('path is not valid' --no-build limitation, substituter narinfo unreachability); toplevel eval is authoritative"
-    if [ -n "$flakecheck_stamp" ]; then : >"$flakecheck_stamp"; fi
-  fi
 
   # 1b. Tracked-files trap — flakes only see TRACKED files: a NEW module under
   # modules/ that is not staged via `git add` yet makes EVERY evo-x2 eval fail with
@@ -202,9 +202,10 @@ if lock_audit_out=$(scripts/flake-lock-audit.sh --advisory 2>&1); then
   # eval instead of paying a second deep `nix eval` after the battery —
   # forcing toplevel.drvPath already forces every unit, so attrNames rides
   # along nearly free. Single-line JSON; deploy.sh parses it without jq.
-  # Stamp (2026-10-17 evening, M13): same content-keyed skip as check #1 —
-  # the toplevel eval is the SECOND most expensive item, and the identical-
-  # tree re-run path (failed deploy retried minutes later) paid it again.
+  # Stamp (2026-10-17 evening, M13): the content-keyed skip the battery's
+  # check #1 used before the whole-flake walk left it (2026-12-11). The
+  # toplevel eval is the most expensive eval left, and the identical-tree
+  # re-run path (failed deploy retried minutes later) paid it again.
   # The manifest variant caches its own sidecar file: a hit copies it into
   # $DEPLOY_UNIT_MANIFEST so deploy.sh still gets its units list for free.
   evalcheck_stamp=""
