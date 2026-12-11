@@ -1,3 +1,15 @@
+## Live pool addendum (2026-12-11 17:50, pim-sync dashboard: last-error feature upstream, freshness gate in the running system, lock floated and proven, deploy armed behind the IO storm)
+
+Report: [2026-12-11_17-45_pimsync-last-error-feature-upstream-pushed-freshness-gate-live-lock-floated-proven-deploy-armed-box-storming-status-self-review.md](./2026-12-11_17-45_pimsync-last-error-feature-upstream-pushed-freshness-gate-live-lock-floated-proven-deploy-armed-box-storming-status-self-review.md).
+One report on the pim-sync dashboard task ("fix it all"), 2026-12-08 to 2026-12-11. Upstream pim-sync `171a972` (on `origin/master`) writes
+`pimsync_leg_last_run_unix` for every leg run and a sanitized `pimsync_leg_last_error` only for a leg that is not green, and the dashboard shows the chip
+"no receipts, N of M leg(s) failing" with "last run" and "last error" columns. In the running system since the 08:13 switch: the Gatus check
+`pim-sync-metrics-published` (99 of 99 green), the expirer timer and the config check with its three arguments. The lock names `171a9724`; the evo-x2
+toplevel with it was built rc 0 in a frozen worktree and removes nothing from the running system. NOT live: the new pim-sync package itself. Six deploys
+on 2026-12-11 were refused or blocked by the IO storm; a loop deploys from the frozen worktree once the box is calm. Harvest: queue rows 788 and 3647
+ticked with their library twins, library row 1344 ticked; nothing minted; the feature row stays open until the deploy is verified. Two owner questions
+are open (report section g).
+
 ## Live pool addendum (2026-12-11 08:01, Extra1 unmounted, kaby static profile and crush parity in tree with green evaluations, VM test written but unbuilt, docs stale; paused by owner)
 
 Report: [2026-12-11_08-01_extra1-unmounted-kaby-static-profile-crush-parity-deploy-wrapper-in-tree-evals-green-vm-test-unbuilt-docs-stale-paused-by-owner-full-status-self-review.md](./2026-12-11_08-01_extra1-unmounted-kaby-static-profile-crush-parity-deploy-wrapper-in-tree-evals-green-vm-test-unbuilt-docs-stale-paused-by-owner-full-status-self-review.md).
