@@ -490,6 +490,8 @@ case_nonbmp() {
   nonbmp_list="$(path_in_log '(listed in ' | sed 's/)$//')"
   expect_eq "$(tr '\0' '\n' <"$nonbmp_list" 2>/dev/null | grep -c .)" 3 "the list holds exactly three names"
   expect_eq "$(tr '\0' '\n' <"$nonbmp_list" 2>/dev/null | grep -c '💯.bin')" 1 "and the emoji-named file is one of them"
+  expect_eq "$(tr -cd '\0' <"$nonbmp_list" | wc -c)" 3 "the list is NUL-separated: one separator per name, whatever a name holds"
+  expect_eq "${nonbmp_list##*.}" nul "and its name says so (.nul): a text reader shows such a file as one line"
   log_has "✓ every source entry exists on the pool with the same size" "and they are copied like any other name"
   expect_file "$CASE_DEST/root/🫂 dir/f" "the file below the emoji-named directory arrived"
 }
@@ -613,6 +615,8 @@ run_mutations() {
   mutate 's|^    23 \| 24)$|    no-such-status)|' partial "going on to the verdicts after rsync's 23 (a copy with one unreadable file stopped before them)"
   # shellcheck disable=SC2016
   mutate 's/\[\\x80-\\xBF\]/[\\x00-\\x7F]/' nonbmp "the four-byte character pattern of the name count"
+  # shellcheck disable=SC2016
+  mutate 's/nonbmp-\${RUN_ID}\.nul/nonbmp-${RUN_ID}.txt/' nonbmp "the .nul name of the NUL-separated name list (a .txt that no text reader shows as lines)"
   mutate "s/^VANISHED_RE=.*/VANISHED_RE='^file has NOT vanished: '/" messages "the shape of the vanished message (a skipped file counted as another complaint)"
   mutate 's/\\tL\\t%l/\\tL/g' lists "the target in a symlink's row (a symlink that points somewhere else called equal)"
   # Control: a change that is only a comment must leave the suite green.

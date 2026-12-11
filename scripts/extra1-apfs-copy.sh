@@ -24,7 +24,7 @@
 #   extra1-copy-<run>.log      what happened, in order
 #   progress-<run>.txt         rsync's progress stream and its statistics
 #   rsync-messages-<run>.txt   everything rsync complained about
-#   nonbmp-<run>.txt           names with a character outside the BMP
+#   nonbmp-<run>.nul           names with a character outside the BMP, NUL-separated
 #   list-diff-<run>.txt        the complete comparison of the entry lists
 #   zero-<run>.txt             the all-zero files
 #   walk-errors-<run>.txt      what the directory walks could not read
@@ -90,7 +90,7 @@ LOG="${EXTRA1_LOG:-/home/lars/.cache/kaby/extra1-copy-${RUN_ID}.log}"
 OUT_DIR="$(dirname "${LOG}")"
 PROGRESS_FILE="${OUT_DIR}/progress-${RUN_ID}.txt"
 MESSAGE_FILE="${OUT_DIR}/rsync-messages-${RUN_ID}.txt"
-NONBMP_FILE="${OUT_DIR}/nonbmp-${RUN_ID}.txt"
+NONBMP_FILE="${OUT_DIR}/nonbmp-${RUN_ID}.nul"
 LIST_DIFF_FILE="${OUT_DIR}/list-diff-${RUN_ID}.txt"
 ZERO_FILE="${OUT_DIR}/zero-${RUN_ID}.txt"
 WALK_ERR_FILE="${OUT_DIR}/walk-errors-${RUN_ID}.txt"
