@@ -45,10 +45,31 @@ in
       # keys are declared. Written into the guest, read by the script. (A
       # function with a set pattern needs its parentheses inside a list.)
       (
-        { config, lib, ... }:
+        {
+          config,
+          lib,
+          pkgs,
+          ...
+        }:
         {
           environment.etc."broadwell-test/armed".text =
             lib.boolToString config.broadwell.crush.providerKeysArmed;
+          # The address eth0 has before NetworkManager starts: the reference
+          # for "the hardware address stayed" in the script.
+          systemd.services.broadwell-test-hwaddr = {
+            description = "Record eth0's address before NetworkManager runs";
+            after = [ "systemd-udev-trigger.service" ];
+            before = [ "network-pre.target" ];
+            wantedBy = [ "network-pre.target" ];
+            serviceConfig.Type = "oneshot";
+            serviceConfig.ExecStart = "${pkgs.writeShellScript "record-eth0-address" ''
+              for _ in 1 2 3 4 5 6 7 8 9 10; do
+                [[ -e /sys/class/net/eth0/address ]] && break
+                sleep 0.1
+              done
+              cat /sys/class/net/eth0/address > /run/broadwell-test-hwaddr
+            ''}";
+          };
         }
       )
     ];
@@ -91,10 +112,13 @@ in
         assert method.removeprefix("ipv4.method:") == "auto", f"{where}: the ipv4 method of {name} is {method}, not DHCP"
         # The lease: the test network's DHCP server hands eth0 10.0.2.15.
         broadwell.wait_until_succeeds("ip -4 -o address show dev eth0 | grep -q 'inet 10.0.2.15/24'")
-        # The hardware address stayed: a replaced one is locally administered
-        # (the second bit of its first octet), and the one QEMU hands out is not.
-        mac = broadwell.succeed("cat /sys/class/net/eth0/address").strip()
-        assert int(mac.split(":")[0], 16) & 0x02 == 0, f"{where}: eth0 has a locally administered address ({mac})"
+        # The hardware address stayed: eth0 runs with the address it had before
+        # NetworkManager started (a unit of this test wrote it down). (The
+        # third run of 2026-12-11 asked for a globally administered address and
+        # failed: QEMU's own 52:54:00:12:34:56 is locally administered.)
+        before = broadwell.succeed("cat /run/broadwell-test-hwaddr").strip()
+        now = broadwell.succeed("cat /sys/class/net/eth0/address").strip()
+        assert now == before, f"{where}: eth0 had {before} before NetworkManager and runs with {now}"
 
     def the_profile(where):
         # No unit of the installed profile failed on the way up.
