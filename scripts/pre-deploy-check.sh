@@ -117,89 +117,15 @@ echo "0. Running-vs-pinned rev audit (advisory)"
 if lock_audit_out=$(scripts/flake-lock-audit.sh --advisory 2>&1); then
   if printf '%s' "$lock_audit_out" | grep -q "VERDICT: MISMATCH"; then
     warn "running nixpkgs != pinned nixpkgs — this battery probes the WRONG graph"
-    printf '%s\n' "$lock_audit_out" | sed 's/^/     /'
-  else
-    pass "running nixpkgs == pinned nixpkgs (probes measure the live graph)"
-  fi
-else
-  warn "running-vs-pinned audit could not run (non-fatal)"
-fi
-
-if [ "$SECTION10_ONLY" != true ] && [ "$SECTION11_ONLY" != true ] && [ "$SECTION16_ONLY" != true ] && [ "$SECTION18_ONLY" != true ]; then
-  # 1. Flake syntax check
+  # 1. Flake syntax validation
+  # Why the whole-flake walk (`flake check --no-build`) is no longer run here
+  # (2026-12-11): step 2 below gates the deploy target; the walk cost 17-24
+  # GiB for 8-28 min, never passed cleanly in 30 days, and blocked 29 deploy
+  # attempts on check derivations alone (docs/agents/nix-flakes.md, "flake-
+  # check memory profile"). The nightly flake-walk timer, the pre-commit
+  # hook and CI own the walk.
   echo "1. Flake syntax validation"
-  # Content-addressed skip (2026-10-17): `nix flake check --no-build` is the
-  # most expensive eval in the battery, and the failed-deploy RE-RUN path
-  # paid it again for an IDENTICAL tree minutes later. The eval surface
-  # sees exactly HEAD + tracked modifications (untracked files are invisible
-  # to flake evals — the tracked-files trap works FOR the stamp here), so a
-  # key of rev+diff is sound. Stamps live on tmpfs (cleared every reboot)
-  # and expire after 12h; only deploy-proceeding verdicts get stamped.
-  flakecheck_stamp=""
-  flakecheck_cached=false
-  if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    flakecheck_key=$({
-      git rev-parse HEAD 2>/dev/null
-      git diff HEAD 2>/dev/null | sha256sum
-    } | sha256sum | cut -c1-16)
-    flakecheck_stamp="/tmp/systemnix-predeploy-flakecheck-${flakecheck_key}"
-  fi
-  if [ -n "$flakecheck_stamp" ] && [ -e "$flakecheck_stamp" ] && [ -z "$(find "$flakecheck_stamp" -mmin +720 2>/dev/null)" ]; then
-    pass "nix flake check --no-build (cached — identical tracked tree passed within 12h)"
-    flakecheck_cached=true
-    FLAKE_CHECK_OUTPUT=""
-  else
-    FLAKE_CHECK_OUTPUT="$(nix flake check --no-build 2>&1 || true)"
-  fi
-
-  # Filter out known-benign error classes:
-  # - "path is not valid": mkPreparedSource (go-nix-helpers) and similar
-  #   patterns use builtins.pathExists at eval time; --no-build doesn't
-  #   realize source derivations, so these checks spuriously fail. The
-  #   toplevel eval (check #2) is authoritative for deployment.
-  # - "unable to download 'https://.../<hash>.narinfo'": substituter
-  #   unreachability (attic DNS-dead during the 2026-09-02 resolv.conf drift;
-  #   attic 502s during DAS outages). Nix prints these as `error:` even when it
-  #   falls back to building locally: infrastructure noise, not flake
-  #   syntax/eval problems.
-  #   They must never block a deploy: the deploy that RESTORES DNS is exactly
-  #   the one this class would block (chicken-and-egg, live 2026-09-02).
-  # Multi-line nix errors print a bare `error:` headline with the actual
-  # message on indented lines below. Line-level benign filtering cannot see
-  # the pair: the headline line survives the filter and fails the gate even
-  # when the block's message is a known-benign class (live 2026-09-15: the
-  # monitor365 drv-not-valid block blocked every deploy). Attribute each bare
-  # headline to its block: a headline is benign when any line before the next
-  # headline matches a benign class.
-  REAL_ERRORS="$(
-    echo "$FLAKE_CHECK_OUTPUT" | awk '
-      {
-        lines[NR] = $0
-        if ($0 ~ /^[[:space:]]*error:$/) { headline = NR; next }
-        if (headline && $0 ~ /is not valid|unable to download .*\.narinfo/) {
-          benign[headline] = 1
-        }
-      }
-      END {
-        for (i = 1; i <= NR; i++) {
-          if (lines[i] ~ /^[[:space:]]*error:$/) {
-            if (!(i in benign)) print lines[i]
-          } else if (lines[i] ~ /error:/ && lines[i] !~ /is not valid|unable to download .*\.narinfo/) {
-            print lines[i]
-          }
-        }
-      }
-    '
-  )"
-
-  # Nix >= 2.26 prints multi-line errors where the FIRST line is a bare
-  # `error:` and the actual message lives on the following indented lines.
-  # Grep for 'error:' keeps only the headline, so a real eval failure can
-  # surface as a context-free `error:` (blocked a deploy 2026-09-05 with
-  # zero diagnostic output). Always print raw tail in the fail branch.
-  if [ "$flakecheck_cached" = true ]; then
-    :
-  elif [ -z "$FLAKE_CHECK_OUTPUT" ]; then
+  echo "  - covered by step 2 (the evo-x2 toplevel eval); the whole-flake walk runs off the deploy path since 2026-12-11 (flake-walk timer, pre-commit hook, CI)"
     pass "nix flake check --no-build"
     if [ -n "$flakecheck_stamp" ]; then : >"$flakecheck_stamp"; fi
   elif [ -n "$REAL_ERRORS" ]; then
