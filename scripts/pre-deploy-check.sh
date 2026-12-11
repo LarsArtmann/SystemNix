@@ -879,15 +879,40 @@ if [ ! -e "$PROBE_DIR/node-exporter.ok" ]; then
   esac
 fi
 
+# Slow retry (2026-12-11): the 5s probe measures latency, not liveness. In
+# an I/O storm the 15:46 battery's node-exporter probe timed out while the
+# exporter was alive, and §10 blocked the deploy with 77 "ABSENT" metrics
+# that were all present minutes later. One 60s retry separates slow from
+# down; a refused port answers at once, so only a hanging exporter pays the
+# budget.
+NODE_EXPORTER_SLOW_RETRY=false
+node_exporter_retry_port="${NODE_EXPORTER_PORT}"
+if [ ! -e "$PROBE_DIR/node-exporter.ok" ]; then
+  if [ -n "$NODE_EXPORTER_RUNNING_ADDR" ]; then
+    node_exporter_retry_port="${NODE_EXPORTER_RUNNING_ADDR##*:}"
+  fi
+  probe_endpoint node-exporter "$node_exporter_retry_port" 60
+  if [ -e "$PROBE_DIR/node-exporter.ok" ]; then
+    NODE_EXPORTER_SLOW_RETRY=true
+  fi
+fi
+
+# Read by the sourced metrics-gate.sh: false downgrades every absent metric
+# to a WARN, the doctrine of the discordsync/bank-sync down-endpoint branches.
+# shellcheck disable=SC2034
+NODE_EXPORTER_UP=false
 if [ -e "$PROBE_DIR/node-exporter.ok" ]; then
   if [ -n "$NODE_EXPORTER_VALIDATED_VIA" ]; then
     warn "Node exporter: tree port ${NODE_EXPORTER_PORT} dark — vocabulary validated against the RUNNING collector at ${NODE_EXPORTER_RUNNING_ADDR} (port migration in flight, one-deploy lag)"
+  elif [ "$NODE_EXPORTER_SLOW_RETRY" = true ]; then
+    pass "Node exporter (port ${node_exporter_retry_port}) responding on the slow retry (the 5s probe timed out under load, the 60s budget answered)"
   else
     pass "Node exporter (port ${NODE_EXPORTER_PORT}) responding"
   fi
   cat "$PROBE_DIR/node-exporter.body" >>"$METRICS_FILE"
+  NODE_EXPORTER_UP=true
 else
-  warn "Node exporter (port ${NODE_EXPORTER_PORT}) not responding — node-exporter metrics will be skipped"
+  warn "Node exporter (port ${node_exporter_retry_port}) not responding (5s and 60s probes) — the metrics it serves are UNVERIFIED: their absences below are downgraded to warnings (infrastructure signal, never a phantom verdict)"
 fi
 
 if [ -e "$PROBE_DIR/monitor365.ok" ]; then

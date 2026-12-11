@@ -16,6 +16,8 @@
 #   CV_METRICS / CV_ENDPOINT_UP
 #   BANKSYNC_METRICS / BANKSYNC_UP
 #   FORGEJO_SCAN_FAILED / POCKET_ID_SCAN_FAILED / TEXTFILE_SCRAPE_ERROR
+#   NODE_EXPORTER_UP    — false only when the exporter probe itself failed
+#                         (unset reads as up: the default stays fail-closed)
 metrics_gate_classify_absence() {
   local metric="$1"
   # Anchor: the metric-name charset is [a-zA-Z0-9_:], so the char after the
@@ -54,6 +56,11 @@ metrics_gate_classify_absence() {
     warn "Metric '$metric' absent — running system reports pocket-id SQLITE_BUSY journal scan FAILED (system_pocket_id_busy_scrape_errors=1): fail-closed absence, infrastructure signal"
   elif [ "$TEXTFILE_SCRAPE_ERROR" = true ]; then
     warn "Metric '$metric' absent — node exporter textfile collector broken on the RUNNING system (see node_textfile_scrape_error above): infrastructure signal, deploy the collector fix"
+  elif [ "${NODE_EXPORTER_UP:-true}" = false ]; then
+    # 2026-12-11: the exporter probe itself timed out in an I/O storm while
+    # the exporter was alive, and 77 metrics it serves read as phantom. An
+    # answer that never came is no evidence of absence.
+    warn "Metric '$metric' absent (node exporter endpoint unreachable — infrastructure signal, not a phantom verdict; the gatus checks that scrape it own the outage alerting)"
   else
     fail "Metric '$metric' ABSENT — Gatus health check will be permanently RED (phantom metric)"
     return 1
