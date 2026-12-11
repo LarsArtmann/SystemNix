@@ -235,40 +235,40 @@ _: {
             printing both user tables (browser-history fresh-host doctrine:
             converge when possible, never guess silently).
           '';
-          };
-          };
+        };
+      };
 
-          options.services.miniflux.feeds = lib.mkOption {
-          type = lib.types.listOf (
+      options.services.miniflux.feeds = lib.mkOption {
+        type = lib.types.listOf (
           lib.types.submodule {
             options = {
-            url = lib.mkOption {
-            type = lib.types.strMatching "^https?://.*";
-            description = ''
-              Feed URL. The identity of the feed: one row per user and URL.
-            '';
-            };
-            title = lib.mkOption {
-            type = lib.types.str;
-            description = ''
-              Feed title. Applied on every converge, so a title changed in
-              the UI reverts at the next deploy.
-            '';
-            };
-            category = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            description = ''
-              Category title. Created when it does not exist yet. null
-              leaves the category of an existing feed alone and files a new
-              feed under the first category.
-            '';
-            };
+              url = lib.mkOption {
+                type = lib.types.strMatching "^https?://.*";
+                description = ''
+                  Feed URL. The identity of the feed: one row per user and URL.
+                '';
+              };
+              title = lib.mkOption {
+                type = lib.types.str;
+                description = ''
+                  Feed title. Applied on every converge, so a title changed in
+                  the UI reverts at the next deploy.
+                '';
+              };
+              category = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = ''
+                  Category title. Created when it does not exist yet. null
+                  leaves the category of an existing feed alone and files a new
+                  feed under the first category.
+                '';
+              };
             };
           }
-          );
-          default = [ ];
-          description = ''
+        );
+        default = [ ];
+        description = ''
           Feeds owned by Nix (miniflux-feeds-setup oneshot: converges on every
           boot and deploy). Additive by design: a feed absent from this list is
           never touched, so feeds added in the UI survive. Every converge also
@@ -276,26 +276,26 @@ _: {
           stops scheduling a feed after three failed fetches and nothing in the
           UI says so (2026-11-07 to 2026-12-11: two feeds sat dead for a month
           behind a DNS answer miniflux refuses).
-          '';
-          };
+        '';
+      };
 
-          options.services.miniflux.feedsUser = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = ''
+      options.services.miniflux.feedsUser = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = ''
           miniflux username that owns services.miniflux.feeds. Required when
           the list is non-empty; the unit fails loudly when no such user exists.
-          '';
-          };
-        };
+        '';
+      };
 
-        config = lib.mkIf cfg.enable {
+      config = lib.mkIf cfg.enable {
+        assertions = [
           {
-          assertion = !cfg.oidcLink.enable || enableOidc;
-          message = "services.miniflux.oidcLink.enable requires the Pocket ID OIDC stack (services.pocket-id-config.enable + provision.enable) — there is no Pocket ID sub to link without it.";
+            assertion = !cfg.oidcLink.enable || enableOidc;
+            message = "services.miniflux.oidcLink.enable requires the Pocket ID OIDC stack (services.pocket-id-config.enable + provision.enable) — there is no Pocket ID sub to link without it.";
           }
           {
-          # Self-pin (2026-12-01 stale dump): read the RENDERED timer, so a
+            # Self-pin (2026-12-01 stale dump): read the RENDERED timer, so a
             # later edit dropping the boot-settled trigger fails eval instead
             # of silently consuming the next post-outage catch-up.
             assertion = (config.systemd.timers.miniflux-backup.timerConfig.OnBootSec or null) == "10min";
@@ -306,7 +306,9 @@ _: {
             message = "services.miniflux.feeds is non-empty: set services.miniflux.feedsUser (the miniflux username that owns the declared feeds).";
           }
           {
-            assertion = lib.all (feed: feed.url != null && builtins.match "https?://[^/]+.*" feed.url != null) cfg.feeds;
+            assertion = lib.all (
+              feed: feed.url != null && builtins.match "https?://[^/]+.*" feed.url != null
+            ) cfg.feeds;
             message = "services.miniflux.feeds: every url must be an absolute http(s) URL (a feed URL is also where the site URL is derived from).";
           }
           {
