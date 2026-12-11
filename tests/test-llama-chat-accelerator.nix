@@ -10,8 +10,11 @@
 # `loadMode` spells the load mode out instead of riding on llama.cpp's
 # `auto`. This check makes each half a tested invariant, pins that "cpu"
 # stays byte-for-byte the old unit, and pins the brain swap's contract in
-# the generated router preset (model id, shard-1 path, context, thinking).
-# A future brain swap updates the preset pins below deliberately.
+# the generated router preset (model id, shard-1 path, context, thinking)
+# and in the hard-coded copies of the id and path (the two paperless
+# fallbacks, the cold-load bench's fallback model). A future brain swap
+# updates the preset pins below deliberately; the `llamachat` group of
+# scripts/negative-test-lints.sh proves each pin red.
 #
 # Same rationale as test-inboxclean-paperless.nix: a MINIMAL nixosSystem,
 # not evo-x2.
