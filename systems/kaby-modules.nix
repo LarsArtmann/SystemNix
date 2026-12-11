@@ -56,8 +56,10 @@ in
   ++ lib.optional (profile == "system" && builtins.pathExists hardware) hardware
   # The crush parity set of the installed machine (and of the VM that boots
   # it): NUR for the crush build evo-x2 and rpi3-dns run, Home Manager for
-  # the primary user's home, sops-nix with the repo's secret module and its
-  # two eval-time guards.
+  # the primary user's home, sops-nix and its two eval-time guards. NOT the
+  # repo's shared secret module (modules/nixos/services/sops.nix): its
+  # dnsblockd CA block is unguarded, so enabling it here would hand this host
+  # the CA private key and make it decrypt a file it is no recipient of.
   ++ lib.optionals (!isIso) [
     inputs.nur.modules.nixos.default
     inputs.home-manager.nixosModules.home-manager
@@ -74,10 +76,8 @@ in
           inherit (inputs) nix-ssh-config crush-config;
         };
       };
-      services.sops-config.enable = true;
     }
     inputs.sops-nix.nixosModules.sops
-    inputs.self.nixosModules.sops
     inputs.self.nixosModules.sops-key-audit
     inputs.self.nixosModules.sops-recipient-audit
   ]
