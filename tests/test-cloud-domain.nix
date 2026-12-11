@@ -75,6 +75,11 @@ let
     !(rpi3.services.dns-blocker.localRecords ? "${h}.${home}.")
     || rpi3.services.dns-blocker.localRecords."${h}.${home}." != hostRecords.${h}
   ) hostNames;
+  # Addresses that more than one host record names.
+  hostAddresses = map (h: hostRecords.${h}) hostNames;
+  sharedAddresses = builtins.filter (
+    address: builtins.length (builtins.filter (other: other == address) hostAddresses) > 1
+  ) hostAddresses;
 
   checks = [
     {
@@ -112,6 +117,14 @@ let
       # wildcard, and a failover to rpi3-dns changes nothing for it.
       ok = shadowedHosts == [ ] && hostsNotOnEvox2 == [ ] && hostsNotOnRpi3 == [ ];
       msg = "hostRecords drift (also a subdomain: ${toString shadowedHosts}; missing or wrong on evo-x2: ${toString hostsNotOnEvox2}, on rpi3-dns: ${toString hostsNotOnRpi3})";
+    }
+    {
+      # 2026-12-11: one address, one host. Two host records sharing an
+      # address would answer both names with one machine, and nothing else
+      # in the tree would notice a copied row (kaby was the first record
+      # added beside rpi3-dns).
+      ok = sharedAddresses == [ ];
+      msg = "hostRecords: two hosts share one address (${toString sharedAddresses})";
     }
     {
       ok = mirroredFrom == [ ];
