@@ -294,3 +294,7 @@ Hygiene noticed on the way:
 | H3 | Run the reviewer comparison (Qwen3.6-35B-A3B with projector, Gemma-4-E4B, current) and swap the caption model | `docs/todo/ai-stack.md` |
 
 Rows to amend rather than mint: `docs/todo/services.md:759`, `docs/todo/stability.md:61`, `docs/todo/ai-stack.md:139`. The rest of section 8 is ROADMAP or vision-review-agent material until questions 1 and 3 are answered.
+
+## Addendum (2026-12-11 03:23)
+
+Superseded in part by [2026-12-11_03-23_vision-review-fix-wave-fleet-review-chain-repaired-in-tree-daemon-health-gate-off-docs-caught-up-daemon-walls-and-reviewer-model-untouched-nothing-deployed-status-self-review.md](./2026-12-11_03-23_vision-review-fix-wave-fleet-review-chain-repaired-in-tree-daemon-health-gate-off-docs-caught-up-daemon-walls-and-reviewer-model-untouched-nothing-deployed-status-self-review.md), written after the owner's "fix all this" order. H2 is repaired in tree: the monthly cycle takes the Nix-built daemon binary, the port from `baseUrl`, and no longer starts a server. The daemon's health gate is switched off for this host (F7), and the stale CPU comments are corrected. H1 and H3 are untouched; both wait on the owner (the daemon's access model, the reviewer model). Nothing is deployed and no queue row was minted.

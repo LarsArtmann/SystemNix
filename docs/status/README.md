@@ -1,3 +1,18 @@
+## Live pool addendum (2026-12-11 03:23, vision review: the daemon reviews nothing, the monthly cycle aborted three times, a health probe holds the caption model resident; chain repaired and gate switched off in tree; nothing deployed; report-then-wait)
+
+Report: [2026-12-11_03-23_vision-review-fix-wave-fleet-review-chain-repaired-in-tree-daemon-health-gate-off-docs-caught-up-daemon-walls-and-reviewer-model-untouched-nothing-deployed-status-self-review.md](./2026-12-11_03-23_vision-review-fix-wave-fleet-review-chain-repaired-in-tree-daemon-health-gate-off-docs-caught-up-daemon-walls-and-reviewer-model-untouched-nothing-deployed-status-self-review.md)
+Second report of the vision review thread; it follows the 00:42 investigation, which has no addendum of its own. The systemd unit `visionreviewd` has reviewed nothing since it was
+switched on: it runs as `DynamicUser`, cannot traverse `/home/lars` (`0700`), and logged 1060 `review pass complete` lines with `views=0` since 2026-12-03; its reviews land in
+`/var/lib/private/visionreviewd` (`0700 root`), unreadable by agents. The monthly `fleet-review` timer aborted on 2026-10-01, 11-01 and 12-01 (its checkout binary no longer exists)
+and still targeted port 8390, where nothing listens. The caption backend on 8128 (PID 3663128, up since 2026-12-07 21:51) ran no inference from its start until the probe; the
+daemon's health gate (`GET /v1/models` every 10 min) is what keeps it resident. Fixed in tree, NOT deployed: `review-fleet.sh` and `vision-stack-up.sh` take the Nix-built daemon
+binary, the port from `baseUrl` and a new `--no-spawn` mode (vision-review-agent `c193958` to `f7175c0`); `home.nix` passes `VISIONREVIEWD_BIN`, `VISION_STACK_MANAGED=1` and four
+runtime inputs (`0d0ab2930`, `f5edaf31f`, `3c0756e64`); `configuration.nix` sets `healthGate.enabled = false` and corrects four stale comments (`b46fb8bc1`, `d9fdc1f42`); README,
+FEATURES, two runbooks and four library rows are caught up. Proof: targeted evo-x2 eval rc 0, formatter canonical, shellcheck clean except one pre-existing SC2086, TODO gate exit 0
+with 5 WARN; the full toplevel eval had not run at report time (io PSI some avg10 83). Open: the daemon's walls (owner choice: bind mount, user unit or retire), the reviewer
+comparison against Qwen3.6-35B-A3B with projector and Gemma-4-E4B (22 to 31 GB free), the deploy. Harvest: 0 queue rows; 1 library-only `[blocked:deploy]` row added in
+`docs/todo/ai-stack.md`, three rows amended. Three owner questions in section 7.
+
 ## Live pool addendum (2026-12-10 21:06, Extra1 archive verified: 459,630 entries, 339 GB, 0 checksum differences, 3 entries unreadable; copy tool green; kaby DNS record in tree and a NetworkManager boot race found before the static profile was written; report-then-wait)
 
 Report: [2026-12-10_21-06_extra1-archive-verified-459630-entries-339gb-three-unreadable-copy-tool-green-kaby-dns-record-in-tree-nm-boot-race-found-a3-a5-unwritten-status-self-review.md](./2026-12-10_21-06_extra1-archive-verified-459630-entries-339gb-three-unreadable-copy-tool-green-kaby-dns-record-in-tree-nm-boot-race-found-a3-a5-unwritten-status-self-review.md)
