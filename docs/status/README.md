@@ -1,3 +1,14 @@
+## Live pool addendum (2026-12-11 00:10, pin trace: hermes-agent lifted and qmd bumped to v2.9.0, both ported to master and proven in a frozen worktree; two pins stay; nothing deployed)
+
+Report: [2026-12-10_21-38_pin-trace-answered-hermes-agent-lifted-qmd-v2.9.0-two-pins-stay-probe-was-deaf-fixed-proven-once-in-cache-worktree-not-ported-full-status-self-review.md](./2026-12-10_21-38_pin-trace-answered-hermes-agent-lifted-qmd-v2.9.0-two-pins-stay-probe-was-deaf-fixed-proven-once-in-cache-worktree-not-ported-full-status-self-review.md)
+Follow-up to that report, whose title says "not ported": the change set is in master since 2026-12-11 00:0x. `hermes-agent` floats on `main` again
+(lock at `770108ef`, past v1.0.0; the `dingtalk` extra is gone from the module), `qmd` is tag-pinned at v2.9.0, and the trace now lists three pins
+(`nixpkgs-hermes`, `paperless-gpt-src`, `qmd`). Final proof of the ported form, run in the detached worktree `~/.cache/pin-update/wt-final` after the
+quiescence gate opened at 23:28: keep-going toplevel build rc=0 (2m30s), hermes VM test rc=0, `CASES=inputpin` 4 passed / 0 failed (evidence
+`~/.cache/pin-update/final-proof-2/`). Master afterwards: evo-x2 toplevel eval rc=0 with the three-pin trace, `flake.lock` md5 `c06d43a806683a2c47eca0aad94928ed`
+equal to the proven worktree's, formatter clean, TODO gate rc=0. Not done here: the master toplevel was evaluated, not built (other sessions' changes are in
+the same tree), nothing is deployed, and the weekly CI probe is unproven in GitHub Actions. The three owner questions of the report stay open.
+
 ## Live pool addendum (2026-12-11 03:23, vision review: the daemon reviews nothing, the monthly cycle aborted three times, a health probe holds the caption model resident; chain repaired and gate switched off in tree; nothing deployed; report-then-wait)
 
 Report: [2026-12-11_03-23_vision-review-fix-wave-fleet-review-chain-repaired-in-tree-daemon-health-gate-off-docs-caught-up-daemon-walls-and-reviewer-model-untouched-nothing-deployed-status-self-review.md](./2026-12-11_03-23_vision-review-fix-wave-fleet-review-chain-repaired-in-tree-daemon-health-gate-off-docs-caught-up-daemon-walls-and-reviewer-model-untouched-nothing-deployed-status-self-review.md)
