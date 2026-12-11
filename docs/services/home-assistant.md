@@ -47,8 +47,8 @@ Until the plug is added the sums are 0 and the costs are 0.00.
 First start, owner steps (about five minutes):
 
 1. Open `https://hass.home.lan` and create the owner account (name, username, password). Until then the instance is not on boarded: the frontend loads and `/auth/providers` answers 400 `onboarding_required`. Do this first; the instance is reachable from the whole LAN.
-2. Put the plug on the Wi-Fi (2.4 GHz) with its own setup page: join the `ShellyPlugMG3-…` network, open `http://192.168.33.1`, Wi-Fi settings, home SSID and password. Give it a fixed address (static `192.168.1.33` or a DHCP reservation). Matter, Bluetooth and MQTT of the plug are not used.
-3. In Home Assistant: Settings > Devices & services. The plug shows up under Discovered; confirm it. If it does not: Add integration, search Shelly, host `192.168.1.33`.
+2. Put the plug on the Wi-Fi (2.4 GHz): join the `ShellyPlugMG3-…` network and use its setup page at `http://192.168.33.1`, or send the same settings as one RPC call (see Traps: while the plug retries a network it cannot join, the page loses saves). Give the plug a fixed address, `192.168.1.153` (static on the plug: `192.168.1.153`, mask `255.255.255.0`, gateway `192.168.1.1`, DNS `192.168.1.53`); the low range of this LAN is where the router hands out DHCP addresses. Matter, Bluetooth and MQTT of the plug are not used.
+3. In Home Assistant: Settings > Devices & services. The plug shows up under Discovered; confirm it. If it does not: Add integration, search Shelly, host `192.168.1.153`.
 4. Check the price: Settings > Devices & services > Helpers > "Electricity price".
 5. Read the values under Developer Tools > States with the filter `metered`.
 
@@ -98,6 +98,7 @@ The arithmetic of the cost sensors was proven with two fake Shelly-style sensors
 - `/api/discovery_info` answers 404 on this version. The token-free probes are `/` and `/auth/providers`.
 - **The plug's relay after a reboot follows its power-on behaviour.** This unit came with `match input`, so its relay was OFF after a reboot at 21:38:31 on 2026-12-11 and the display went black (`Shelly.GetStatus`: `output: false`, `source: init`). It is ON now (`Switch.SetConfig` with `{"id": 0, "config": {"initial_state": "on"}}`, no restart needed), so a reboot can no longer switch the display off. What rebooted the plug was not determined (`reset_reason` 4).
 - **Shelly RPC shape (firmware 1.8.99):** `POST http://<plug>/rpc` with `{"id": 1, "method": "Shelly.GetStatus"}`. The component keys carry their index (`"switch:0"`, not `switch` then `0`), and `Switch.SetConfig` wraps its fields in `config`; a wrong shape answers `-103 Missing or bad argument`. Never send `Switch.Set` from a probe: it is the relay.
+- **Provisioning the plug from its web page can lose the save while it retries a network.** The plug retries a stored network it cannot join every eleven seconds, and its setup network leaves the air for about four seconds each time. On 2026-12-11 five Wi-Fi passwords that the page reported as saved never reached the plug: `sys.cfg_rev` in `Shelly.GetStatus` stayed at 5, while any `WiFi.SetConfig` moves it (measured the same evening: 5 to 6, back to 7). Send the settings as one retried `WiFi.SetConfig` (the `sta` object carries `ssid`, `pass`, `enable`, `is_open`, `ipv4mode`, `ip`, `netmask`, `gw`, `nameserver`), then read `cfg_rev` back. Such a change needs no restart and the plug reconnects by itself; `Shelly.Reboot` is optional.
 - Jinja binds `| filter` tighter than `*`: a cost template needs the whole product in parentheses before `| round(2)`.
 - Caddy dials `localhost:8117` and the server binds `127.0.0.1` only; that works, but a second listener on `::1` would not be reached.
 - A transient-unit probe of this unit must pass its command on the `systemd-run` command line: `ProtectHome=yes` also hides `/run/user`, and `PrivateTmp=yes` hides `/tmp`, so a launcher file under either dies with exit status 203 (`EXEC`, "No such file or directory"). Inside such a unit `cp` needs its absolute path, and `SystemCallFilter` must be passed as two properties.
@@ -113,7 +114,7 @@ journalctl -u home-assistant -n 50 --no-pager  # no "Setup failed", no "Invalid 
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8117/                   # 200
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8117/auth/providers     # 400 before onboarding, 200 after
 curl -s -o /dev/null -w '%{http_code}\n' https://hass.home.lan/auth/providers     # the same through Caddy
-curl -s -X POST http://192.168.1.33/rpc -H 'Content-Type: application/json' \
+curl -s -X POST http://192.168.1.153/rpc -H 'Content-Type: application/json' \
   -d '{"id":1,"method":"Shelly.GetStatus"}' | grep -o '"output":[a-z]*'   # true: the plug's relay is on
 ```
 
