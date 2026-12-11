@@ -104,8 +104,17 @@ let
       pass = installed.fileSystems."/".device == "/dev/disk/by-label/nixos-broadwell";
     }
     {
-      name = "installed: /boot is the broadwell-esp label";
-      pass = installed.fileSystems."/boot".device == "/dev/disk/by-label/broadwell-esp";
+      name = "installed: /boot is the broadwell label";
+      pass = installed.fileSystems."/boot".device == "/dev/disk/by-label/broadwell";
+    }
+    {
+      name = "installed: the ESP's label is one mkfs.fat writes (a FAT volume label has at most 11 characters)";
+      pass =
+        let
+          boot = installed.fileSystems."/boot";
+          label = lib.last (lib.splitString "/" boot.device);
+        in
+        boot.fsType == "vfat" && lib.hasPrefix "/dev/disk/by-label/" boot.device && lib.stringLength label <= 11;
     }
     {
       name = "installed: nouveau is the one blacklisted kernel module (the dGPU drives nothing)";
