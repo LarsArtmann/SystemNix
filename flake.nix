@@ -1999,6 +1999,12 @@
           inherit inputs;
           profile = "iso";
         };
+
+        # broadwell — the Dell Latitude E5450 laptop (i5-5300U / 8 GB) as a
+        # small desk box: SSH, the labwc + Helium desktop, crush. One output.
+        # The "vm" profile of the same module list is what
+        # tests/test-broadwell-boot.nix boots.
+        nixosConfigurations."broadwell" = import ./systems/broadwell.nix { inherit inputs; };
       };
     };
 }
