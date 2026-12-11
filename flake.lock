@@ -1099,11 +1099,11 @@
         "templ-components": "templ-components_3"
       },
       "locked": {
-        "lastModified": 1796954520,
-        "narHash": "sha256-fp30Q20JPJGICLL6BMu1Z6NyrR9C1Y14FdRVh7jLGCQ=",
+        "lastModified": 1796969826,
+        "narHash": "sha256-g+SJRaL0EnWI9D1yFqP/pU0s0bHGPejxM3FEYjGV2L0=",
         "ref": "refs/heads/master",
-        "rev": "776b79e7c4166813b7870e5c56ba767dfaa43fc3",
-        "revCount": 1269,
+        "rev": "2900b5cb7e0f5840c21219c1e03c9a3a133d033c",
+        "revCount": 1294,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crush-daily"
       },
@@ -2745,16 +2745,16 @@
       "locked": {
         "lastModified": 1795984535,
         "narHash": "sha256-B0XBWy/m8DL8hto2ItVFlzmVPjrgOMpuyNma3SL+Y4I=",
-        "owner": "LarsArtmann",
-        "repo": "go-aichat",
+        "ref": "refs/tags/v0.6.0",
         "rev": "4a1e11f76b62bf94ef9b9b8d2daada81a08093e2",
-        "type": "github"
+        "revCount": 436,
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/go-aichat"
       },
       "original": {
-        "owner": "LarsArtmann",
-        "ref": "v0.6.0",
-        "repo": "go-aichat",
-        "type": "github"
+        "ref": "refs/tags/v0.6.0",
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/go-aichat"
       }
     },
     "go-aichat_3": {
