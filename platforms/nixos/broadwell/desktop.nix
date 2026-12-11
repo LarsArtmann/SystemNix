@@ -237,15 +237,12 @@ lib.mkIf config.broadwell.desktop.enable {
     config.labwc.default = [ "gtk" ];
   };
 
-  # The media keys of the panel (volume, brightness) call these; labwc runs
-  # its actions without a shell, so they have to be on the system PATH.
+  # brightnessctl sets the backlight through logind, so the logged-in session
+  # user needs no udev rule for it.
   environment.systemPackages = [
     pkgs.brightnessctl
     pkgs.pamixer
   ];
-  # Only for its udev rule: it gives the video group write access to the
-  # backlight; brightnessctl does the writing.
-  programs.light.enable = true;
 
   # The Intel 7265 card. No applet under labwc: bluetoothctl only.
   hardware.bluetooth.enable = true;
