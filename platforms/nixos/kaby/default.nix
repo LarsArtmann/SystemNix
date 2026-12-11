@@ -50,8 +50,9 @@ let
   lanInSubnet =
     lanSubnet != null
     && lib.mod lanPrefix 8 == 0
-    && lib.take (lanPrefix / 8) (lib.splitString "." cfg.lanAddress)
-    == lib.take (lanPrefix / 8) (lib.splitString "." (builtins.elemAt lanSubnet 0));
+    &&
+      lib.take (lanPrefix / 8) (lib.splitString "." cfg.lanAddress)
+      == lib.take (lanPrefix / 8) (lib.splitString "." (builtins.elemAt lanSubnet 0));
 
   # The three provider keys of crush.yaml: the block evo-x2 renders for
   # interactive crush (modules/nixos/services/sops.nix), under the same names.
@@ -62,23 +63,19 @@ let
   ];
 
   ageRecipient = "age1[a-z0-9]+";
-  fileLines =
-    file: builtins.filter builtins.isString (builtins.split "\n" (builtins.readFile file));
+  fileLines = file: builtins.filter builtins.isString (builtins.split "\n" (builtins.readFile file));
   # The first capture group of every line that matches, in file order.
   captures =
     pattern: file:
     map builtins.head (
-      builtins.filter (found: found != null) (
-        map (line: builtins.match pattern line) (fileLines file)
-      )
+      builtins.filter (found: found != null) (map (line: builtins.match pattern line) (fileLines file))
     );
   # The age key `.sops.yaml` binds to `&kaby`: empty until the anchor exists.
   kabyRecipients = captures "[[:space:]]*- &kaby (${ageRecipient})" cfg.crush.sopsYaml;
   # The recipients named in the `sops:` metadata of the encrypted key file. The
   # line shape is the one sops-recipient-audit reads; if sops changes it, both
   # regexes move together.
-  keyFileRecipients = captures "[[:space:]]*-?[[:space:]]*recipient:[[:space:]]*(${ageRecipient})"
-    cfg.crush.providerKeysFile;
+  keyFileRecipients = captures "[[:space:]]*-?[[:space:]]*recipient:[[:space:]]*(${ageRecipient})" cfg.crush.providerKeysFile;
   providerKeysArmed =
     kabyRecipients != [ ] && builtins.elem (builtins.head kabyRecipients) keyFileRecipients;
 
@@ -511,8 +508,7 @@ in
           }
           {
             assertion = config.users.users.${config.users.primaryUser}.isNormalUser or false;
-            message =
-              "kaby.crush.enable needs the primary user (${config.users.primaryUser}) as a normal user.";
+            message = "kaby.crush.enable needs the primary user (${config.users.primaryUser}) as a normal user.";
           }
         ];
 
@@ -554,8 +550,7 @@ in
           # The rc's one host-coupled value: with the AI server on, crush's
           # llama.cpp provider talks to it over loopback (evo-x2 passes the
           # same kind of value in platforms/nixos/users/home.nix).
-          programs.crush-config.llamacppBaseUrl =
-            lib.mkIf cfg.ai.enable "http://127.0.0.1:${toString cfg.ai.port}/v1";
+          programs.crush-config.llamacppBaseUrl = lib.mkIf cfg.ai.enable "http://127.0.0.1:${toString cfg.ai.port}/v1";
         };
       }
       // lib.optionalAttrs (options ? sops) {
