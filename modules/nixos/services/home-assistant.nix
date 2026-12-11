@@ -35,12 +35,18 @@
 #     The gate accepts such a pin when the package is present at any
 #     version, and installs nothing: its installer is a stub.
 #   - /api/discovery_info answers 404 on this version. The unauthenticated
-#     probes that work are / (frontend HTML) and /api/ (401).
+#     probes that work are / (frontend HTML) and /auth/providers.
 #   - The unit runs with --skip-pip (the nixpkgs wrapper), so Home Assistant
 #     checks no integration requirement pin at runtime.
 #   - Jinja binds `| filter` tighter than `*`: a cost template needs the
 #     whole product in parentheses before `| round(2)` (the first scratch
 #     render returned 0.43992 where 0.44 was meant).
+#   - An anonymous /api/ call is no probe: the http component's ban
+#     middleware logs every 401 as "Login attempt or request with invalid
+#     authentication" and raises a "Login attempt failed" notification in
+#     the UI (2026.12.1). The Gatus check reads /auth/providers instead, a
+#     view that needs no token (400 until the owner account exists, 200
+#     after).
 #   - With the shelly component loaded the upstream module grants
 #     CAP_NET_ADMIN + CAP_NET_RAW (it files shelly under its Bluetooth
 #     users) and switches hardware.bluetooth on.
@@ -442,13 +448,20 @@ _: {
                 alert = "Home Assistant down — hass.${domain} unreachable, so the Shelly plug readings stop. Check: systemctl status home-assistant, journalctl -u home-assistant -n 50. Runbook: docs/services/home-assistant.md";
               }
               {
-                # 401 is the healthy answer of /api/ to a caller without a
-                # token: it proves the API is up and still gated.
-                name = "Home Assistant API Refuses Anonymous Calls";
-                path = "/api/";
+                # A view of the Python backend that needs no token. /api/ is
+                # no probe: every anonymous 401 there is logged as a failed
+                # login and raises a "Login attempt failed" notification in
+                # the UI (the http component's ban middleware). 400 until the
+                # owner account exists, 200 after; Caddy's 502 is the failure
+                # this check is for.
+                name = "Home Assistant Backend";
+                path = "/auth/providers";
                 interval = "60s";
-                conditions = [ "[STATUS] == 401" ];
-                alert = "Home Assistant's REST API no longer answers 401 to an anonymous call: the API is down or its login gate is gone. Check: journalctl -u home-assistant -n 50, then Settings > People in hass.${domain}. Runbook: docs/services/home-assistant.md";
+                conditions = [
+                  "[STATUS] < 500"
+                  "[RESPONSE_TIME] < 2000"
+                ];
+                alert = "Home Assistant's backend no longer answers at hass.${domain} (the frontend check can stay green while views fail). Check: journalctl -u home-assistant -n 50. Runbook: docs/services/home-assistant.md";
               }
             ];
             homepage = {
