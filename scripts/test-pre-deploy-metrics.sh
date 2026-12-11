@@ -15,6 +15,8 @@
 #   C  present metric         → PASS
 #   E  absent + no flags      → FAIL (the phantom-metric hard block — must
 #                                never silently pass: no phantom green)
+#   N  NODE_EXPORTER_UP=false → WARN (the exporter probe itself failed:
+#                                an answer that never came is no absence)
 # Run: bash scripts/test-pre-deploy-metrics.sh  (also a flake check)
 set -uo pipefail
 
@@ -60,6 +62,7 @@ reset_env() {
   FORGEJO_SCAN_FAILED=false
   POCKET_ID_SCAN_FAILED=false
   TEXTFILE_SCRAPE_ERROR=false
+  NODE_EXPORTER_UP=true
 }
 
 TEST_FAILURES=0
@@ -227,6 +230,36 @@ else
   echo "  FAIL [warn] expected delta 4 (3 suppressed + 1 summary) with summary last, got delta $PER_METRIC_DELTA last=$LAST_CLASS"
   TEST_FAILURES=$((TEST_FAILURES + 1))
 fi
+
+echo "=== Fixture N: node exporter endpoint unreachable — its whole vocabulary is unverifiable, never a phantom ==="
+reset_env
+# shellcheck disable=SC2034
+NODE_EXPORTER_UP=false
+# The probe never got a body: only another endpoint's metrics are in the file.
+cat >"$METRICS_FILE" <<'EOF'
+discordsync_turso_local_only_mode 0
+EOF
+metrics_gate_classify_absence "node_boot_time_seconds"
+expect "warn" "node_* absent while the node-exporter probe failed → WARN (infrastructure signal, not a phantom verdict)"
+metrics_gate_classify_absence "system_thermal_alert"
+expect "warn" "textfile metric absent while the node-exporter probe failed → WARN"
+metrics_gate_classify_absence "discordsync_turso_local_only_mode"
+expect "pass" "metric PRESENT via another endpoint still passes (the downgrade touches absences only)"
+
+reset_env
+cat >"$METRICS_FILE" <<'EOF'
+node_textfile_scrape_error 0
+EOF
+metrics_gate_classify_absence "node_boot_time_seconds"
+expect "fail" "node exporter UP → an absent metric still hard-FAILs (the downgrade keys on the probe, never on a name list)"
+
+reset_env
+unset NODE_EXPORTER_UP
+cat >"$METRICS_FILE" <<'EOF'
+node_textfile_scrape_error 0
+EOF
+metrics_gate_classify_absence "node_boot_time_seconds"
+expect "fail" "NODE_EXPORTER_UP unset (a sourcer forgot it) → hard FAIL (the default is fail-closed)"
 
 if [ "$TEST_FAILURES" -gt 0 ]; then
   echo ""
