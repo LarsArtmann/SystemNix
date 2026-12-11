@@ -1,0 +1,79 @@
+# The modules of broadwell, per profile, and the module arguments they need.
+#
+# systems/broadwell.nix evaluates them as a NixOS system. The VM test
+# (tests/test-broadwell-boot.nix) imports the SAME list into a test node, so
+# the machine the test boots and the machine the flake installs cannot drift
+# apart.
+#
+#   profile = "system"  installed machine; imports the disk geometry.
+#   profile = "vm"      the installed machine's configuration WITHOUT the
+#                       disk geometry, for the VM test: the test supplies the
+#                       disks and the boot loader. The desktop is off there:
+#                       the test VM has no GPU.
+#
+# There is no install image profile: this host is installed from the generic
+# live image (LarsArtmann/SystemNix#152).
+#
+# Deliberately thin: no service-module auto-discovery. A laptop that has to be
+# debugged over SSH from another desk should not carry evo-x2's catalogue.
+# The installed system carries the crush parity set (Home Manager, sops-nix,
+# NUR).
+{
+  inputs,
+  profile ? "system",
+}:
+let
+  inherit (inputs) nixpkgs;
+  inherit (nixpkgs) lib;
+
+  hardware = ../platforms/nixos/broadwell/hardware.nix;
+in
+{
+  specialArgs = {
+    inherit (inputs) nix-ssh-config;
+    # The desktop reads packages.<system>.default from it.
+    helium = inputs.helium;
+  };
+
+  modules = [
+    {
+      nixpkgs.hostPlatform = "x86_64-linux";
+      system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
+    }
+    ../platforms/nixos/broadwell/default.nix
+    {
+      broadwell.desktop.enable = profile == "system";
+      broadwell.crush.enable = true;
+    }
+  ]
+  # The installed configuration is the only profile that may mount labelled
+  # partitions; `builtins.pathExists` keeps a missing file from turning every
+  # broadwell eval red before the first install exists.
+  ++ lib.optional (profile == "system" && builtins.pathExists hardware) hardware
+  # The crush parity set (NUR for the crush build evo-x2 and rpi3-dns run, Home
+  # Manager for the primary user's home, sops-nix and its two eval-time guards).
+  # NOT the repo's shared secret module (modules/nixos/services/sops.nix): its
+  # dnsblockd CA block is unguarded, so enabling it here would hand this host
+  # the CA private key and make it decrypt a file it is no recipient of.
+  ++ [
+    inputs.nur.modules.nixos.default
+    inputs.home-manager.nixosModules.home-manager
+    {
+      home-manager = {
+        # The four settings every host shares (sharedHomeManagerConfig in
+        # flake.nix; repeated here because the VM test imports this file
+        # outside the flake's let).
+        useGlobalPkgs = true;
+        useUserPackages = true;
+        backupFileExtension = "backup";
+        overwriteBackup = true;
+        extraSpecialArgs = {
+          inherit (inputs) nix-ssh-config crush-config;
+        };
+      };
+    }
+    inputs.sops-nix.nixosModules.sops
+    inputs.self.nixosModules.sops-key-audit
+    inputs.self.nixosModules.sops-recipient-audit
+  ];
+}
