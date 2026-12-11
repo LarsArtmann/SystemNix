@@ -1,3 +1,11 @@
+## Live pool addendum (2026-12-11 04:59, pin trace follow-up: ported, final proof green, worktrees removed; master toplevel built not, nothing deployed; three owner questions)
+
+Report: [2026-12-11_04-59_pin-trace-followup-ported-to-master-final-proof-green-worktrees-removed-not-deployed-full-status-self-review.md](./2026-12-11_04-59_pin-trace-followup-ported-to-master-final-proof-green-worktrees-removed-not-deployed-full-status-self-review.md)
+Closes the "not ported / final proof NOT run" state of the 21:38 report (that report carries a superseded banner). Final proof on the ported change set: keep-going
+toplevel build rc=0, hermes VM test rc=0, `inputpin` 4/0. Master: eval rc=0, three-pin trace, lock md5 equal to the proven one, TODO gate rc=0. Self-review names
+five own faults (two scratch worktrees removed without reading their uncommitted state; a guessed timestamp, corrected). Next: deploy wave, the `[blocked:deploy]`
+verification row, and three owner questions (pre-deploy snapshot of the hermes subvolume and the qmd index; float or hold hermes; when to build and deploy).
+
 ## Live pool addendum (2026-12-11 04:10, pin trace: hermes-agent lifted and qmd bumped to v2.9.0, both ported to master and proven in a frozen worktree; two pins stay; nothing deployed)
 
 Report: [2026-12-10_21-38_pin-trace-answered-hermes-agent-lifted-qmd-v2.9.0-two-pins-stay-probe-was-deaf-fixed-proven-once-in-cache-worktree-not-ported-full-status-self-review.md](./2026-12-10_21-38_pin-trace-answered-hermes-agent-lifted-qmd-v2.9.0-two-pins-stay-probe-was-deaf-fixed-proven-once-in-cache-worktree-not-ported-full-status-self-review.md)

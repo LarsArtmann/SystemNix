@@ -133,9 +133,9 @@ let
     }
     {
       name = "installed: lars' ssh config knows kaby and evo-x2";
-      pass = larsHome.programs.ssh.matchBlocks.kaby.hostname == kabyRecord
-      && larsHome.programs.ssh.matchBlocks ? ${kabyRecord}
-      && larsHome.programs.ssh.matchBlocks.evo-x2.hostname == "192.168.1.150";
+      pass = larsHome.programs.ssh.settings.kaby.data.HostName == kabyRecord
+      && larsHome.programs.ssh.settings ? ${kabyRecord}
+      && larsHome.programs.ssh.settings.evo-x2.data.HostName == "192.168.1.150";
     }
     {
       name = "installed: while unarmed, no secret is declared";

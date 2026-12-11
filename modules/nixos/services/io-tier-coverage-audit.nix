@@ -126,6 +126,7 @@
             "indexer-web-secret-key"
             "media-atlas-backup-dir"
             "miniflux-backup-dir"
+            "miniflux-feeds-setup"
             "miniflux-oidc-setup"
             "paperless-db-backup-dir"
             # reports-system-backup-dir: mkPoolDirUnit mkdir + chown leaf

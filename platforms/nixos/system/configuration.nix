@@ -1027,6 +1027,22 @@ in
       # stay 1. 'lars' matches both the Pocket ID username and the break-glass
       # miniflux admin (email-prefix fallback: LIKE 'lars@%').
       miniflux.oidcLink.username = "lars";
+      # Feeds owned by Nix (additive: feeds added in the UI are never removed).
+      miniflux.feedsUser = "lars";
+      miniflux.feeds = [
+        {
+          url = "https://www.internationalcyberdigest.com/rss/";
+          title = "International Cyber Digest";
+        }
+        {
+          url = "https://podcast.darknetdiaries.com/";
+          title = "Darknet Diaries";
+        }
+        {
+          url = "https://larsartmann.com/rss.xml";
+          title = "Lars Artmann — Blog, Case Studies & Talks";
+        }
+      ];
       # nsfw-classifier (Go/ONNX NSFW image server on nsfw.home.lan:8104).
       # Backend for the browser extension helium auto-loads
       # (--load-extension in platforms/common/packages/base.nix): with

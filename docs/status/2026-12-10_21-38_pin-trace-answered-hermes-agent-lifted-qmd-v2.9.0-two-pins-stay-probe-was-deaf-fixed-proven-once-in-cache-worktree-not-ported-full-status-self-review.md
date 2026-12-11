@@ -1,5 +1,8 @@
 # Four pin LIFT conditions answered: hermes-agent lifted and qmd bumped to v2.9.0 (proven once, final proof NOT run), two pins stay, the weekly pin-lift probe was deaf and is fixed; everything but the probe fix sits in a cache worktree, NOT in master
 
+> **Superseded in part 2026-12-11 03:25:** the change set is ported to master (`0f40d677b`) and the final proof is green. Current state: [the 2026-12-11 04:59 follow-up](./2026-12-11_04-59_pin-trace-followup-ported-to-master-final-proof-green-worktrees-removed-not-deployed-full-status-self-review.md).
+
+
 _Date-time at report time: `date` → 2026-12-10 21:38:34 CET. Owner ask: the flake-input-pin-audit trace with the one word "update?", then "READ, UNDERSTAND, RESEARCH, REFLECT … execute and verify one step at a time", then this report order ("report, then wait")._
 
 ## 0. Where everything is

@@ -19,6 +19,10 @@
 #      auto-resolves the single Pocket ID user's id (== OIDC sub) from a
 #      fixture SQLite, converges users.openid_connect_id, is idempotent on
 #      re-run ("already linked"), and records the change in its journal.
+#   6. Declarative feeds (miniflux-feeds-setup): creates a declared feed and
+#      its category, is idempotent on re-run, re-applies a title changed in
+#      the DB, leaves an UNdeclared feed alone, and lifts the parsing-error
+#      cap.
 _:
 let
   minifluxFlakeOutput = (import ../modules/nixos/services/miniflux.nix) { };
@@ -86,6 +90,18 @@ in
 
       services.miniflux.enable = true;
       services.miniflux.oidcLink.enable = true;
+      services.miniflux.feedsUser = adminUser;
+      services.miniflux.feeds = [
+        {
+          url = "https://feeds.test.local/declared.xml";
+          title = "Declared Feed, it's quoted";
+          category = "Declared Category";
+        }
+        {
+          url = "https://feeds.test.local/no-category.xml";
+          title = "No Category Feed";
+        }
+      ];
       services.pocket-id-config.enable = true;
       services.pocket-id-config.provision.enable = true;
 
@@ -203,5 +219,53 @@ in
     machine.succeed("systemctl restart miniflux-oidc-setup.service")
     rerun = machine.succeed("journalctl -u miniflux-oidc-setup --no-pager")
     assert "already linked" in rerun, f"re-run not idempotent, journal: {rerun!r}"
+
+    # 6. Declarative feeds: create + category, idempotent, re-apply, additive
+    feeds_sql = (
+        "runuser -u postgres -- psql -d miniflux -tAc \"%s\""
+    )
+    machine.wait_for_unit("miniflux-feeds-setup.service", timeout=120)
+    feeds_journal = machine.succeed("journalctl -u miniflux-feeds-setup --no-pager")
+    assert "converged" in feeds_journal, f"feeds converge did not finish, journal: {feeds_journal!r}"
+    rows = machine.succeed(
+        feeds_sql
+        % "SELECT title || '|' || feed_url || '|' || category_id FROM feeds ORDER BY feed_url"
+    )
+    assert "Declared Feed, it's quoted|https://feeds.test.local/declared.xml|" in rows, (
+        f"declared feed missing (quote escaping?): {rows!r}"
+    )
+    assert "No Category Feed|https://feeds.test.local/no-category.xml|1" in rows, (
+        f"feed without category must land in the first category: {rows!r}"
+    )
+    category = machine.succeed(
+        feeds_sql % "SELECT title FROM categories WHERE id = (SELECT category_id FROM feeds WHERE feed_url = 'https://feeds.test.local/declared.xml')"
+    ).strip()
+    assert category == "Declared Category", f"category not created/attached, got: {category!r}"
+    # A feed the config does not declare must survive every converge, and a
+    # drifted title must be re-applied by the next one.
+    machine.succeed(
+        feeds_sql
+        % "INSERT INTO feeds (user_id, category_id, title, feed_url, site_url) VALUES (1, 1, 'UI Feed', 'https://feeds.test.local/ui.xml', 'https://feeds.test.local')"
+    )
+    machine.succeed(
+        feeds_sql
+        % "UPDATE feeds SET title = 'Drifted', parsing_error_count = 3 WHERE feed_url = 'https://feeds.test.local/ui.xml'"
+    )
+    machine.systemctl("restart miniflux-feeds-setup.service")
+    after = machine.succeed(
+        feeds_sql
+        % "SELECT title || '|' || parsing_error_count || '|' || category_id FROM feeds ORDER BY feed_url"
+    )
+    assert "Drifted|0|1" in after, f"undeclared feed must survive with its error cap lifted: {after!r}"
+    assert len([line for line in after.splitlines() if line.strip()]) == 3, f"converge must not duplicate feeds: {after!r}"
+    machine.succeed(
+        feeds_sql
+        % "UPDATE feeds SET title = 'Changed in UI' WHERE feed_url = 'https://feeds.test.local/declared.xml'"
+    )
+    machine.systemctl("restart miniflux-feeds-setup.service")
+    retitle = machine.succeed(
+        feeds_sql % "SELECT title FROM feeds WHERE feed_url = 'https://feeds.test.local/declared.xml'"
+    ).strip()
+    assert retitle == "Declared Feed, it's quoted", f"declared title not re-applied, got: {retitle!r}"
   '';
 }

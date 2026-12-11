@@ -12,6 +12,11 @@
 #     auto-provisions the daily-driver account on first login). The
 #     disableLocalAuth option flips to SSO-only (DISABLE_LOCAL_AUTH=1) —
 #     gated on one proven live SSO login (see option description).
+#   - Declarative feeds (services.miniflux.feeds + feedsUser, miniflux-feeds-setup
+#     oneshot): a rendered SQL converger over peer-auth postgres. Adds declared
+#     feeds, re-applies their title/category, never deletes. The same pass
+#     lifts the parsing-error cap that silently drops a feed from the refresh
+#     schedule after three failed fetches.
 #   - Nightly pg_dump (custom format) onto the HDD pool, cv-backup pattern
 #     (mount-gated dir oneshot + RequiresMountsFor + retention).
 _: {
@@ -230,21 +235,83 @@ _: {
             printing both user tables (browser-history fresh-host doctrine:
             converge when possible, never guess silently).
           '';
-        };
-      };
+          };
+          };
 
-      config = lib.mkIf cfg.enable {
-        assertions = [
+          options.services.miniflux.feeds = lib.mkOption {
+          type = lib.types.listOf (
+          lib.types.submodule {
+            options = {
+            url = lib.mkOption {
+            type = lib.types.strMatching "^https?://.*";
+            description = ''
+              Feed URL. The identity of the feed: one row per user and URL.
+            '';
+            };
+            title = lib.mkOption {
+            type = lib.types.str;
+            description = ''
+              Feed title. Applied on every converge, so a title changed in
+              the UI reverts at the next deploy.
+            '';
+            };
+            category = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = ''
+              Category title. Created when it does not exist yet. null
+              leaves the category of an existing feed alone and files a new
+              feed under the first category.
+            '';
+            };
+            };
+          }
+          );
+          default = [ ];
+          description = ''
+          Feeds owned by Nix (miniflux-feeds-setup oneshot: converges on every
+          boot and deploy). Additive by design: a feed absent from this list is
+          never touched, so feeds added in the UI survive. Every converge also
+          clears the parsing-error state of ALL feeds of feedsUser: miniflux
+          stops scheduling a feed after three failed fetches and nothing in the
+          UI says so (2026-11-07 to 2026-12-11: two feeds sat dead for a month
+          behind a DNS answer miniflux refuses).
+          '';
+          };
+
+          options.services.miniflux.feedsUser = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          description = ''
+          miniflux username that owns services.miniflux.feeds. Required when
+          the list is non-empty; the unit fails loudly when no such user exists.
+          '';
+          };
+        };
+
+        config = lib.mkIf cfg.enable {
           {
-            assertion = !cfg.oidcLink.enable || enableOidc;
-            message = "services.miniflux.oidcLink.enable requires the Pocket ID OIDC stack (services.pocket-id-config.enable + provision.enable) — there is no Pocket ID sub to link without it.";
+          assertion = !cfg.oidcLink.enable || enableOidc;
+          message = "services.miniflux.oidcLink.enable requires the Pocket ID OIDC stack (services.pocket-id-config.enable + provision.enable) — there is no Pocket ID sub to link without it.";
           }
           {
-            # Self-pin (2026-12-01 stale dump): read the RENDERED timer, so a
+          # Self-pin (2026-12-01 stale dump): read the RENDERED timer, so a
             # later edit dropping the boot-settled trigger fails eval instead
             # of silently consuming the next post-outage catch-up.
             assertion = (config.systemd.timers.miniflux-backup.timerConfig.OnBootSec or null) == "10min";
             message = "miniflux-backup.timer: OnBootSec must stay 10min - without it the Persistent catch-up fires at timers.target before the DAS enumerates, and a run lost behind the pool mount's device timeout is never replayed (2026-12-01: 26 h stale dump)";
+          }
+          {
+            assertion = cfg.feeds == [ ] || cfg.feedsUser != null;
+            message = "services.miniflux.feeds is non-empty: set services.miniflux.feedsUser (the miniflux username that owns the declared feeds).";
+          }
+          {
+            assertion = lib.all (feed: feed.url != null && builtins.match "https?://[^/]+.*" feed.url != null) cfg.feeds;
+            message = "services.miniflux.feeds: every url must be an absolute http(s) URL (a feed URL is also where the site URL is derived from).";
+          }
+          {
+            assertion = lib.length (lib.unique (map (feed: feed.url) cfg.feeds)) == lib.length cfg.feeds;
+            message = "services.miniflux.feeds: URLs must be unique (the feed URL is the row identity).";
           }
         ];
 
@@ -377,6 +444,111 @@ _: {
             ];
           };
         }
+        // lib.optionalAttrs (cfg.feeds != [ ]) (
+          let
+            # One quoted SQL string literal. psql -v carries only the user id.
+            sqlString =
+              value: "'" + lib.concatStrings (lib.stringAsChars (ch: if ch == "'" then "''" else ch) value) + "'";
+            categoryId =
+              title:
+              "(SELECT id FROM categories WHERE user_id = :'uid'::integer AND title = ${sqlString title} ORDER BY id LIMIT 1)";
+            siteUrl = feed: builtins.head (builtins.match "(https?://[^/]+).*" feed.url);
+            feedStatements = map (
+              feed:
+              let
+                categorySql = if feed.category == null then "1" else categoryId feed.category;
+              in
+              lib.optionalString (feed.category != null) ''
+
+                -- category: create once, then resolve by title
+                INSERT INTO categories (user_id, title)
+                SELECT :'uid'::integer, ${sqlString feed.category}
+                WHERE NOT EXISTS (
+                  SELECT 1 FROM categories WHERE user_id = :'uid'::integer AND title = ${sqlString feed.category}
+                );
+              ''
+              + ''
+
+                -- feed: ${feed.title} <${feed.url}>
+                INSERT INTO feeds (user_id, category_id, title, feed_url, site_url)
+                SELECT
+                  :'uid'::integer,
+                  ${categorySql},
+                  ${sqlString feed.title},
+                  ${sqlString feed.url},
+                  ${sqlString (siteUrl feed)}
+                WHERE NOT EXISTS (
+                  SELECT 1 FROM feeds WHERE user_id = :'uid'::integer AND feed_url = ${sqlString feed.url}
+                );
+                UPDATE feeds SET
+                  title = ${sqlString feed.title},
+                  category_id = ${categorySql}
+                WHERE user_id = :'uid'::integer
+                  AND feed_url = ${sqlString feed.url}
+                  AND (
+                    title <> ${sqlString feed.title}
+                    OR category_id IS DISTINCT FROM ${categorySql}
+                  );
+              ''
+            ) cfg.feeds;
+            feedsSql = pkgs.writeText "miniflux-feeds.sql" (
+              ''
+                -- Lift the parsing-error cap: miniflux stops scheduling a feed
+                -- after maxParsingError (3) failed fetches; the row then sits in
+                -- the UI with no hint that it is no longer refreshed.
+                UPDATE feeds SET parsing_error_count = 0, parsing_error_msg = '''
+                WHERE user_id = :'uid'::integer AND parsing_error_count > 0;
+              ''
+              + lib.concatStrings feedStatements
+            );
+            feedsConvergeScript = pkgs.writeShellApplication {
+              name = "miniflux-feeds-setup";
+              runtimeInputs = [ config.services.postgresql.package ];
+              text = ''
+                set -euo pipefail
+                db() { psql -v ON_ERROR_STOP=1 -d miniflux "$@"; }
+                user_id="$(db -Atc "SELECT id FROM users WHERE username = '${cfg.feedsUser}'")"
+                if ! [[ "$user_id" =~ ^[0-9]+$ ]]; then
+                  echo "miniflux-feeds-setup: no miniflux user named '${cfg.feedsUser}'. Users present:" >&2
+                  db -Atc "SELECT id || ' ' || username FROM users ORDER BY id" >&2 || true
+                  exit 1
+                fi
+                echo "miniflux-feeds-setup: converging ${toString (lib.length cfg.feeds)} declared feed(s) for user '${cfg.feedsUser}' (id $user_id)"
+                # Command tags are the receipt: INSERT 0 1 = created, INSERT 0 0 =
+                # present, UPDATE 1 = title/category re-applied.
+                db -v uid="$user_id" -f ${feedsSql}
+                echo "miniflux-feeds-setup: converged"
+              '';
+            };
+          in
+          {
+            # Declarative feeds (services.miniflux.feeds). Same shape and
+            # identity split as miniflux-oidc-setup: runs as `postgres` over
+            # peer auth, pulled by miniflux itself (the user row exists only
+            # after the service's first start). `-setup` suffix = converger
+            # pattern: deploy.sh's provisioner loop re-runs it per deploy.
+            miniflux-feeds-setup = {
+              description = "Converge declarative Miniflux feeds";
+              wantedBy = [ "miniflux.service" ];
+              after = [ "miniflux.service" ];
+              wants = [ "miniflux.service" ];
+              inherit onFailure;
+              startLimitBurst = 5;
+              startLimitIntervalSec = 300;
+              serviceConfig = lib.mkMerge [
+                {
+                  Type = "oneshot";
+                  User = "postgres";
+                  Group = "postgres";
+                  RemainAfterExit = true;
+                  ExecStart = lib.getExe feedsConvergeScript;
+                }
+                (harden { MemoryMax = "128M"; })
+                (serviceOneshotDefaults { })
+              ];
+            };
+          }
+        )
         // {
           # Nightly backup of the whole Miniflux state (PostgreSQL only — the
           # app is stateless). pg_dump custom format as the postgres superuser

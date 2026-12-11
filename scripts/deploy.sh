@@ -1070,7 +1070,7 @@ if nix run .#pre-deploy-check; then
   # re-runs converge after DB restores; a FRESH mint try-restarts the
   # declared consumer units.
   phase "Provisioner convergence (restart oneshots) ==="
-  for provisioner in signoz-provision signoz-retention pocket-id-provision browser-history-oidc-setup browser-history-agent-token-provision forgejo-generate-token forgejo-oidc-setup forgejo-ssh-keys forgejo-hermes-token twenty-fix-collation dnsblockd-attach-ip crowdsec-setup bank-sync-storage-dir google-sync-dirs audible-sync-dirs audiblesync-backup-dir cv-backup-dir crm-backup-dir inboxclean-backup-dir miniflux-backup-dir paperless-db-backup-dir browser-history-backup-dir crush-daily-backup-dir discordsync-db-backup-dir clickhouse-db-backup-dir miniflux-oidc-setup llama-rag-model-fetch hermes-github-verify tq-storage-dir tq-bootstrap boot-mirror-sync hot-user-caches-nix-bootstrap restic-app-dumps-setup discordsync-attachments-dir borg-offsite-dir geometrikks-db-provision geometrikks-backup-dir restic-storage-history-setup ai-meter-keys opencloud-storage-dir media-atlas-archive-perms media-atlas-backup-dir rust-cache-projects-links dnsblockd-allowlist-backup-dir timesheets-backup-dir invoices-dashboard-backup-dir summit-planner-backup-dir reports-system-backup-dir; do
+  for provisioner in signoz-provision signoz-retention pocket-id-provision browser-history-oidc-setup browser-history-agent-token-provision forgejo-generate-token forgejo-oidc-setup forgejo-ssh-keys forgejo-hermes-token twenty-fix-collation dnsblockd-attach-ip crowdsec-setup bank-sync-storage-dir google-sync-dirs audible-sync-dirs audiblesync-backup-dir cv-backup-dir crm-backup-dir inboxclean-backup-dir miniflux-backup-dir paperless-db-backup-dir browser-history-backup-dir crush-daily-backup-dir discordsync-db-backup-dir clickhouse-db-backup-dir miniflux-oidc-setup miniflux-feeds-setup llama-rag-model-fetch hermes-github-verify tq-storage-dir tq-bootstrap boot-mirror-sync hot-user-caches-nix-bootstrap restic-app-dumps-setup discordsync-attachments-dir borg-offsite-dir geometrikks-db-provision geometrikks-backup-dir restic-storage-history-setup ai-meter-keys opencloud-storage-dir media-atlas-archive-perms media-atlas-backup-dir rust-cache-projects-links dnsblockd-allowlist-backup-dir timesheets-backup-dir invoices-dashboard-backup-dir summit-planner-backup-dir reports-system-backup-dir; do
     # borg-offsite-dir: idempotent /mnt/hot/borg cache-dir bootstrap (offsite
     # Borg leg; gated on services.offsite-borg.enable — re-run converges).
     # restic-app-dumps-setup: idempotent repo-password bootstrap (creates
@@ -1080,6 +1080,9 @@ if nix run .#pre-deploy-check; then
     # miniflux-oidc-setup: converges miniflux users.openid_connect_id to the
     # Pocket ID user id — re-links after a Pocket ID DB recreation (its subs
     # change; stale sub = every SSO login 400s) and links fresh hosts.
+    # miniflux-feeds-setup: converges services.miniflux.feeds (add + re-apply
+    # title/category, never delete) and lifts the 3-failed-fetch cap that
+    # silently stops a feed's refresh.
     # boot-mirror-sync: refreshes the Samsung 2nd-boot ESP after every
     # switch — the sd-boot builder only writes /boot (nixpkgs
     # mirroredBoots is grub-only), and the mirror must never boot a
