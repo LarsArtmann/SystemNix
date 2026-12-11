@@ -6,7 +6,12 @@
 # writes are the whole contract:
 #
 #   nixos-broadwell   the btrfs root   (mkfs.btrfs -L nixos-broadwell)
-#   broadwell-esp     the ESP          (mkfs.fat -F 32 -n broadwell-esp)
+#   broadwell         the ESP          (mkfs.fat -F 32 -n broadwell)
+#
+# The ESP carries the bare hostname where kaby's carries `kaby-esp`: a FAT
+# volume label is 11 characters at most, and mkfs.fat refuses a longer one
+# (`broadwell-esp` has 13; found on the installer's mkfs.fat 4.2 on 2026-12-11,
+# before the first install). tests/test-broadwell-config.nix pins the length.
 #
 # That makes the install reproducible without ever generating a
 # hardware-configuration.nix: partition, label, mount, nixos-install.
@@ -21,7 +26,7 @@
   };
 
   fileSystems."/boot" = {
-    device = "/dev/disk/by-label/broadwell-esp";
+    device = "/dev/disk/by-label/broadwell";
     fsType = "vfat";
     options = [
       "fmask=0077"

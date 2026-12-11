@@ -170,167 +170,175 @@ let
     systemctl --user stop graphical-session.target
   '';
 in
-lib.mkIf config.broadwell.desktop.enable {
-  # Mesa with the Intel driver: nothing else on this host enables graphics.
-  hardware.graphics = {
-    enable = true;
-    # VA-API for Broadwell.
-    extraPackages = [ pkgs.intel-media-driver ];
-  };
-
-  # greetd without a greeter: it starts the session for the primary user
-  # directly, so no greeter process (SDDM, tuigreet) ever holds RAM, and it
-  # comes back by itself when the compositor exits.
-  services.greetd = {
-    enable = true;
-    settings.default_session = {
-      user = primaryUser;
-      command = session;
-    };
-  };
-  # greetd is wanted by graphical.target, which nothing reaches on this host
-  # (no display-manager service, default target stays multi-user). The Pi lost
-  # its compositor that way (rpi3/desktop.nix), so anchor it lower.
-  systemd.services.greetd.wantedBy = [ "multi-user.target" ];
-
-  # labwc ships the user target that ties graphical-session.target to it.
-  systemd.packages = [ labwc ];
-
-  systemd.slices.${sessionSlice} = {
-    unitConfig.Slice = "user.slice";
-    sliceConfig = {
-      MemoryHigh = "4G";
-      MemoryMax = "6G";
-      MemorySwapMax = 0;
-    };
-  };
-
-  security.polkit.enable = true;
-
-  # The bits and pieces every graphical session needs (xdg-utils, graphics,
-  # PipeWire); the entries this box does not want are forced off below.
-  services.graphical-desktop.enable = true;
-
-  # The keyring only serves the Secret portal, which nothing uses here.
-  services.gnome.gnome-keyring.enable = lib.mkForce false;
-
-  # PipeWire plus WirePlumber (on by default with it). ALSA is kept for the
-  # HDMI sink and the Pulse layer stays on: ordinary desktop programs expect
-  # it.
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-  };
-  security.rtkit.enable = true;
-
-  # Speech dispatcher has no user on this box; the display-manager defaults
-  # would start it.
-  services.speechd.enable = lib.mkForce false;
-
-  programs.dconf.enable = true;
-
-  xdg.portal = {
-    enable = true;
-    extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
-    # labwc's own portal config prefers the wlr backend, which is not
-    # installed here; the gtk portal serves every interface this box uses.
-    config.labwc.default = [ "gtk" ];
-  };
-
-  # brightnessctl sets the backlight through logind, so the logged-in session
-  # user needs no udev rule for it.
-  environment.systemPackages = [
-    pkgs.brightnessctl
-    pkgs.pamixer
-  ];
-
-  # The Intel 7265 card. No applet under labwc: bluetoothctl only.
-  hardware.bluetooth.enable = true;
-
-  # A laptop lid closes.
-  services.logind = {
-    lidSwitch = "suspend";
-    lidSwitchExternalPower = "suspend";
-  };
-
-  # default.nix sets the same key with imports = [ ./home.nix ]; NixOS merges
-  # them. home.nix owns home.stateVersion.
-  home-manager.users.${primaryUser} = lib.optionalAttrs (options ? home-manager) {
-    home.packages = [
-      pkgs.git
-      pkgs.grim
-      heliumBrowser
-      heliumOpen
-    ];
-
-    xdg.configFile = {
-      "labwc/rc.xml".text = labwcRc;
-      "labwc/menu.xml".text = labwcMenu;
-      "labwc/autostart".source = labwcAutostart;
-      "labwc/shutdown".source = labwcShutdown;
-    };
-
-    # The packaged entry would run a second, uncapped browser; every launch
-    # goes through helium.service instead.
-    xdg.desktopEntries.helium = {
-      name = "Helium";
-      genericName = "Web Browser";
-      exec = "helium-open %U";
-      icon = "helium";
-      terminal = false;
-      categories = [
-        "Network"
-        "WebBrowser"
-      ];
-      mimeType = [
-        "text/html"
-        "text/xml"
-        "application/xhtml+xml"
-        "x-scheme-handler/http"
-        "x-scheme-handler/https"
-      ];
-    };
-
-    xdg.mimeApps = {
+lib.mkIf config.broadwell.desktop.enable (
+  {
+    # Mesa with the Intel driver: nothing else on this host enables graphics.
+    hardware.graphics = {
       enable = true;
-      defaultApplications = {
-        "text/html" = [ "helium.desktop" ];
-        "application/xhtml+xml" = [ "helium.desktop" ];
-        "x-scheme-handler/http" = [ "helium.desktop" ];
-        "x-scheme-handler/https" = [ "helium.desktop" ];
-      };
+      # VA-API for Broadwell.
+      extraPackages = [ pkgs.intel-media-driver ];
     };
 
-    systemd.user.services.helium = {
-      Unit = {
-        Description = "Helium browser";
-        After = [ "graphical-session.target" ];
-        PartOf = [ "graphical-session.target" ];
-        StartLimitBurst = 4;
-        StartLimitIntervalSec = 600;
+    # greetd without a greeter: it starts the session for the primary user
+    # directly, so no greeter process (SDDM, tuigreet) ever holds RAM, and it
+    # comes back by itself when the compositor exits.
+    services.greetd = {
+      enable = true;
+      settings.default_session = {
+        user = primaryUser;
+        command = session;
       };
-      Service = {
-        Type = "simple";
-        ExecStart = "${lib.getExe heliumBrowser} ${lib.concatStringsSep " " heliumFlags}";
-        Restart = "on-failure";
-        RestartSec = 10;
-        OOMScoreAdjust = 900;
-        MemoryHigh = "2G";
-        MemoryMax = "3G";
+    };
+    # greetd is wanted by graphical.target, which nothing reaches on this host
+    # (no display-manager service, default target stays multi-user). The Pi lost
+    # its compositor that way (rpi3/desktop.nix), so anchor it lower.
+    systemd.services.greetd.wantedBy = [ "multi-user.target" ];
+
+    # labwc ships the user target that ties graphical-session.target to it.
+    systemd.packages = [ labwc ];
+
+    systemd.slices.${sessionSlice} = {
+      unitConfig.Slice = "user.slice";
+      sliceConfig = {
+        MemoryHigh = "4G";
+        MemoryMax = "6G";
         MemorySwapMax = 0;
       };
     };
 
-    # No shell setting: foot uses $SHELL, and lars' login shell is fish.
-    programs.foot = {
+    security.polkit.enable = true;
+
+    # The bits and pieces every graphical session needs (xdg-utils, graphics,
+    # PipeWire); the entries this box does not want are forced off below.
+    services.graphical-desktop.enable = true;
+
+    # The keyring only serves the Secret portal, which nothing uses here.
+    services.gnome.gnome-keyring.enable = lib.mkForce false;
+
+    # PipeWire plus WirePlumber (on by default with it). ALSA is kept for the
+    # HDMI sink and the Pulse layer stays on: ordinary desktop programs expect
+    # it.
+    services.pipewire = {
       enable = true;
-      settings.main = {
-        font = "DejaVu Sans Mono:size=11";
-        pad = "6x6";
-      };
+      alsa.enable = true;
+    };
+    security.rtkit.enable = true;
+
+    # Speech dispatcher has no user on this box; the display-manager defaults
+    # would start it.
+    services.speechd.enable = lib.mkForce false;
+
+    programs.dconf.enable = true;
+
+    xdg.portal = {
+      enable = true;
+      extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+      # labwc's own portal config prefers the wlr backend, which is not
+      # installed here; the gtk portal serves every interface this box uses.
+      config.labwc.default = [ "gtk" ];
     };
 
-    # A polkit agent is needed for the graphical session's privileged prompts.
-    services.polkit-gnome.enable = true;
-  };
-}
+    # brightnessctl sets the backlight through logind, so the logged-in session
+    # user needs no udev rule for it.
+    environment.systemPackages = [
+      pkgs.brightnessctl
+      pkgs.pamixer
+    ];
+
+    # The Intel 7265 card. No applet under labwc: bluetoothctl only.
+    hardware.bluetooth.enable = true;
+
+    # A laptop lid closes.
+    services.logind = {
+      lidSwitch = "suspend";
+      lidSwitchExternalPower = "suspend";
+    };
+
+  }
+  # An option that no imported module declares is an eval error even when its
+  # value would be empty, so the home is only defined where Home Manager is
+  # imported. default.nix asserts that it is whenever the desktop is on.
+  #
+  # default.nix sets the same key with imports = [ ./home.nix ]; NixOS merges
+  # them. home.nix owns home.stateVersion.
+  // lib.optionalAttrs (options ? home-manager) {
+    home-manager.users.${primaryUser} = {
+      home.packages = [
+        pkgs.git
+        pkgs.grim
+        heliumBrowser
+        heliumOpen
+      ];
+
+      xdg.configFile = {
+        "labwc/rc.xml".text = labwcRc;
+        "labwc/menu.xml".text = labwcMenu;
+        "labwc/autostart".source = labwcAutostart;
+        "labwc/shutdown".source = labwcShutdown;
+      };
+
+      # The packaged entry would run a second, uncapped browser; every launch
+      # goes through helium.service instead.
+      xdg.desktopEntries.helium = {
+        name = "Helium";
+        genericName = "Web Browser";
+        exec = "helium-open %U";
+        icon = "helium";
+        terminal = false;
+        categories = [
+          "Network"
+          "WebBrowser"
+        ];
+        mimeType = [
+          "text/html"
+          "text/xml"
+          "application/xhtml+xml"
+          "x-scheme-handler/http"
+          "x-scheme-handler/https"
+        ];
+      };
+
+      xdg.mimeApps = {
+        enable = true;
+        defaultApplications = {
+          "text/html" = [ "helium.desktop" ];
+          "application/xhtml+xml" = [ "helium.desktop" ];
+          "x-scheme-handler/http" = [ "helium.desktop" ];
+          "x-scheme-handler/https" = [ "helium.desktop" ];
+        };
+      };
+
+      systemd.user.services.helium = {
+        Unit = {
+          Description = "Helium browser";
+          After = [ "graphical-session.target" ];
+          PartOf = [ "graphical-session.target" ];
+          StartLimitBurst = 4;
+          StartLimitIntervalSec = 600;
+        };
+        Service = {
+          Type = "simple";
+          ExecStart = "${lib.getExe heliumBrowser} ${lib.concatStringsSep " " heliumFlags}";
+          Restart = "on-failure";
+          RestartSec = 10;
+          OOMScoreAdjust = 900;
+          MemoryHigh = "2G";
+          MemoryMax = "3G";
+          MemorySwapMax = 0;
+        };
+      };
+
+      # No shell setting: foot uses $SHELL, and lars' login shell is fish.
+      programs.foot = {
+        enable = true;
+        settings.main = {
+          font = "DejaVu Sans Mono:size=11";
+          pad = "6x6";
+        };
+      };
+
+      # A polkit agent is needed for the graphical session's privileged prompts.
+      services.polkit-gnome.enable = true;
+    };
+  }
+)
