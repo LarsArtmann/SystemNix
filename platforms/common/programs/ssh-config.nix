@@ -67,6 +67,12 @@ let
       TCPKeepAlive = "yes";
     };
   };
+  # kaby (2026-12-11): the same LAN session settings, at the address both
+  # resolvers hand out for kaby.home.lan, read from its single source.
+  kabyAddress = (import ../../../common/dns-local.nix).hostRecords.kaby;
+  kaby-ssh-host = evo-x2-ssh-host // {
+    hostname = kabyAddress;
+  };
 in
 {
   ssh-config = {

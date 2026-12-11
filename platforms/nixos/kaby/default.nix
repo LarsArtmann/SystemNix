@@ -22,6 +22,7 @@
   pkgs,
   lib,
   nix-ssh-config,
+  options,
   ...
 }:
 let
