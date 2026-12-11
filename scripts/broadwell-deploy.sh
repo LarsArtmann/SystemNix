@@ -156,9 +156,12 @@ if [ "$ACTION" = "switch" ]; then
     cat <<'PROBE'
       export PATH=/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin
       printf 'host           %s\n' "$(hostname)"
-      for unit in sshd NetworkManager greetd home-manager-lars sops-install-secrets; do
+      for unit in sshd NetworkManager greetd home-manager-lars; do
         printf '%-20s %s\n' "$unit" "$(systemctl is-active "$unit" 2>&1)"
       done
+      # sops-nix adds no unit for an empty secrets set, so the key file is the fact.
+      if [ -e /run/secrets/zai_api_key ]; then state=installed; else state="not installed"; fi
+      printf '%-20s %s\n' "provider keys" "${state}"
       printf 'connections  %s\n' "$(nmcli --terse --fields NAME,DEVICE connection show --active 2>&1 | tr '\n' ' ')"
       device="$(ip -4 route show default | awk '{print $5; exit}')"
       address="$(nmcli --terse --fields IP4.ADDRESS device show "$device" 2>&1 | head -n 1)"
