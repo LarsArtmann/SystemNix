@@ -47,7 +47,8 @@ in
       (
         { config, lib, ... }:
         {
-          environment.etc."broadwell-test/armed".text = lib.boolToString config.broadwell.crush.providerKeysArmed;
+          environment.etc."broadwell-test/armed".text =
+            lib.boolToString config.broadwell.crush.providerKeysArmed;
         }
       )
     ];
