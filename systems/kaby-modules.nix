@@ -1,0 +1,114 @@
+# The modules of kaby, per profile, and the module arguments they need.
+#
+# systems/kaby.nix evaluates them as a NixOS system. The VM test
+# (tests/test-kaby-network.nix) imports the SAME list into a test node, so
+# the machine the test boots and the machine the flake installs cannot drift
+# apart.
+#
+#   profile = "system"  installed machine; imports the disk geometry.
+#   profile = "iso"     installation-cd-minimal + this host's configuration.
+#                       The flake is copied to /etc/kaby-flake on the medium,
+#                       so installing is one command and does not need a clone
+#                       of this (private) repo on a fresh box.
+#   profile = "vm"      the installed machine's configuration WITHOUT the
+#                       disk geometry, for the VM test: the test supplies the
+#                       disks and the boot loader.
+#
+# Deliberately thin: no service-module auto-discovery. A host that has to be
+# debugged at a desk three rooms away should not carry evo-x2's catalogue.
+# The installed system differs from the image in one more thing since
+# 2026-12-11: it carries the crush parity set (Home Manager, sops-nix, NUR).
+{
+  inputs,
+  profile ? "system",
+}:
+let
+  inherit (inputs) nixpkgs;
+  inherit (nixpkgs) lib;
+
+  hardware = ../platforms/nixos/kaby/hardware.nix;
+  isIso = profile == "iso";
+in
+{
+  specialArgs = {
+    inherit (inputs) nix-ssh-config;
+  };
+
+  modules = [
+    {
+      nixpkgs = {
+        hostPlatform = "x86_64-linux";
+        config.allowUnfree = true;
+      };
+      system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
+    }
+    ../platforms/nixos/kaby/default.nix
+    # The image stays on DHCP and without crush: the installer must come up
+    # on any network, and it has no host key, so it could not read a secret.
+    {
+      kaby.staticAddress.enable = !isIso;
+      kaby.crush.enable = !isIso;
+    }
+  ]
+  # The installed configuration is the only profile that may mount labelled
+  # partitions; `builtins.pathExists` keeps a missing file from turning every
+  # kaby eval red before the first install exists.
+  ++ lib.optional (profile == "system" && builtins.pathExists hardware) hardware
+  # The crush parity set of the installed machine (and of the VM that boots
+  # it): NUR for the crush build evo-x2 and rpi3-dns run, Home Manager for
+  # the primary user's home, sops-nix with the repo's secret module and its
+  # two eval-time guards.
+  ++ lib.optionals (!isIso) [
+    inputs.nur.modules.nixos.default
+    inputs.home-manager.nixosModules.home-manager
+    {
+      home-manager = {
+        # The four settings every host shares (sharedHomeManagerConfig in
+        # flake.nix; repeated here because the VM test imports this file
+        # outside the flake's let).
+        useGlobalPkgs = true;
+        useUserPackages = true;
+        backupFileExtension = "backup";
+        overwriteBackup = true;
+        extraSpecialArgs = {
+          inherit (inputs) nix-ssh-config crush-config;
+        };
+      };
+      services.sops-config.enable = true;
+    }
+    inputs.sops-nix.nixosModules.sops
+    inputs.self.nixosModules.sops
+    inputs.self.nixosModules.sops-key-audit
+    inputs.self.nixosModules.sops-recipient-audit
+  ]
+  ++ lib.optionals isIso [
+    "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
+    {
+      image.baseName = lib.mkForce "nixos-kaby";
+
+      #   nixos-install --flake /etc/kaby-flake#kaby
+      # The store paths still come from the network (the flake's inputs are
+      # not on the medium); what the copy saves is a clone of this repo on a
+      # machine that has no key for it yet.
+      isoImage.contents = [
+        {
+          source = inputs.self.outPath;
+          target = "/etc/kaby-flake";
+        }
+      ];
+
+      # A live medium with no way in is useless: the platform module locks
+      # every account behind an SSH key (mutableUsers = false), which is right
+      # for the installed box and wrong for the installer. The NixOS installer
+      # itself ships a passwordless root and an autologin by default; this
+      # keeps that shape after the platform module overrode it.
+      users.mutableUsers = lib.mkForce true;
+      users.users.root.hashedPassword = lib.mkForce "";
+      # The installer profile sets initialHashedPassword = ""; two non-null
+      # password options on one account is the "surprising precedence"
+      # warning, and this is the one place it is pure noise.
+      users.users.root.initialHashedPassword = lib.mkForce null;
+      services.getty.autologinUser = lib.mkForce "root";
+    }
+  ];
+}
