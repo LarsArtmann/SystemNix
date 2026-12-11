@@ -37,7 +37,12 @@ in
 
   modules = [
     {
-      nixpkgs.hostPlatform = "x86_64-linux";
+      nixpkgs = {
+        hostPlatform = "x86_64-linux";
+        # crush (the NUR build) carries the fsl11Mit license. The predicate lets
+        # exactly that package through; everything else on this host is free.
+        config.allowUnfreePredicate = pkg: lib.getName pkg == "crush";
+      };
       system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
     }
     ../platforms/nixos/broadwell/default.nix
