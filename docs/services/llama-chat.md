@@ -294,11 +294,18 @@ Checked and NOT changed:
   paperless-triage, browser-history, crush's provider line). Five more places
   name the brain and move in the same change: the literal pins in
   `tests/test-llama-chat-accelerator.nix` (they fail the build on a half
-  swap), leg 1 of the `llamachat` group in `scripts/negative-test-lints.sh`,
-  the fallback literals in `paperless-gpt.nix` and `paperless-triage.nix`,
-  the fallback path in `scripts/bench-cold-load.sh`, and this runbook. A
+  swap; they cover the router preset and the fallback literals below), the
+  `llamachat` group of `scripts/negative-test-lints.sh` (its
+  `primary-id-reused` leg and the nine `llama-chat-accelerator` legs mutate
+  every pin and must stay red: `CASES=llamachat bash
+  scripts/negative-test-lints.sh`), the fallback literals in
+  `paperless-gpt.nix` and `paperless-triage.nix`, the fallback path in
+  `scripts/bench-cold-load.sh`, and this runbook. A
   split GGUF points `modelPath` at shard 1; `loadMode` decides whether its
-  lazy tensors stay on disk.
+  lazy tensors stay on disk. Soak a new brain in the unit's REAL environment:
+  the harness passes no environment, so a variable the unit exports (today
+  `ROCBLAS_USE_HIPBLASLT=1`) needs a wrapper script as `--server` (2026-12-11,
+  third trial below).
   - Bench sync-check (modelPath split-brain guard, 2026-11-05):
     `scripts/bench-cold-load.sh` derives its default model from THIS
     module's `modelPath` option default at runtime — a swap via the module
@@ -349,7 +356,9 @@ Checked and NOT changed:
   `router.cacheDir` must stay a private empty directory (it is
   `LLAMA_CACHE`): with the default cache the router published 9 previously
   downloaded GGUFs, each loadable by anything reaching the socket.
-  Bonsai is configured but **not yet soaked** on this box.
+  Bonsai was soaked on 2026-12-11 under the unit-wide load mode: `/health` in
+  25 s at `n_ctx` 32768, a one-word answer with its reasoning block at
+  20 tok/s, cgroup peak 8.6 GB.
 - Calling a router-mode backend (2026-12-06): the request MUST name a model —
   `"model": "<id>"` in the `/v1/chat/completions` body — and the id is exactly
   the preset section name. A request naming an id the preset does not carry (or
