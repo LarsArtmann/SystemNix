@@ -94,6 +94,12 @@ let
         && !((installed.networking.networkmanager.settings.main or { }) ? no-auto-default);
     }
     {
+      name = "installed: NetworkManager keeps the hardware MAC on the jack and the radio (the lease hangs on it)";
+      pass =
+        installed.networking.networkmanager.ethernet.macAddress == "permanent"
+        && installed.networking.networkmanager.wifi.macAddress == "permanent";
+    }
+    {
       name = "installed: the root filesystem is the nixos-broadwell label";
       pass = installed.fileSystems."/".device == "/dev/disk/by-label/nixos-broadwell";
     }
