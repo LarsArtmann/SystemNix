@@ -8,7 +8,7 @@
 
 | # | Item | Evidence |
 | - | ---- | -------- |
-| 1 | Disk identified | `/dev/sde` = **Crucial P3 Plus 2 TB** (`CT2000P3PSSD8`, serial `2451E99B8CBB`, FW `P9CR40D`) behind a **Realtek RTL9210B-CG** USB bridge; attached 2026-12-09 23:29 |
+| 1 | Disk identified | `/dev/sde` = **Crucial P3 Plus 2 TB** (`CT2000P3PSSD8`, serial `[REDACTED 2026-12-11: serial removed from the public repo]`, FW `P9CR40D`) behind a **Realtek RTL9210B-CG** USB bridge; attached 2026-12-09 23:29 |
 | 2 | Partition + volume layout read | GPT: `sde1` 200 MiB vfat "EFI" (**empty**, no loader) + `sde2` 1.8 TB APFS; APFS holds ONE volume **`Extra1`**, role "No specific role", **FileVault: yes**, **348.16 GB consumed**, **ZERO snapshots** (`apfsutil /dev/sde2`) |
 | 3 | "It is not Time Machine" proven, not assumed | A TM target is APFS *with* snapshots; this volume has none. The 2026-12-09 00:14 report's premise was wrong, and its tooling was already gone from disk (`~/.cache/timemachine-copy/` absent) |
 | 4 | Disk health | SMART PASSED, Critical Warning 0x00, **0 % used**, 423 power-on hours, 566 GB written, 0 media/data-integrity errors, 34/37 °C |
