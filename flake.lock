@@ -883,16 +883,16 @@
     "cqrs-htmx_4": {
       "flake": false,
       "locked": {
-        "lastModified": 1793843602,
-        "narHash": "sha256-+x5eGWfAZVdhTHxqQ1+r/hE4uxlAoVE5E6U5fnmcerE=",
+        "lastModified": 1795551626,
+        "narHash": "sha256-qOKMttgZ97TX5hCcm2qRW41Q2PBSG+D6lYDbNNyxi/k=",
         "owner": "LarsArtmann",
         "repo": "cqrs-htmx",
-        "rev": "1d8c8b68d192287cd3bc186bb121f50d5b3ee4a9",
+        "rev": "619ddb579d85046c26e094f4e58357462b79cc44",
         "type": "github"
       },
       "original": {
         "owner": "LarsArtmann",
-        "ref": "v4.16.0",
+        "ref": "v4.19.1",
         "repo": "cqrs-htmx",
         "type": "github"
       }
@@ -1099,11 +1099,11 @@
         "templ-components": "templ-components_3"
       },
       "locked": {
-        "lastModified": 1796816492,
-        "narHash": "sha256-1ZDNQzQvp6FQ3Bxu1oxpSGDsSQ0C1D8zUecUT69Uh6A=",
+        "lastModified": 1796954520,
+        "narHash": "sha256-fp30Q20JPJGICLL6BMu1Z6NyrR9C1Y14FdRVh7jLGCQ=",
         "ref": "refs/heads/master",
-        "rev": "9b59d5799c99f8c9a9ea4f88a330c301929c35c7",
-        "revCount": 1127,
+        "rev": "776b79e7c4166813b7870e5c56ba767dfaa43fc3",
+        "revCount": 1269,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crush-daily"
       },

@@ -1,7 +1,7 @@
-## Live pool addendum (2026-12-11 00:10, pin trace: hermes-agent lifted and qmd bumped to v2.9.0, both ported to master and proven in a frozen worktree; two pins stay; nothing deployed)
+## Live pool addendum (2026-12-11 04:10, pin trace: hermes-agent lifted and qmd bumped to v2.9.0, both ported to master and proven in a frozen worktree; two pins stay; nothing deployed)
 
 Report: [2026-12-10_21-38_pin-trace-answered-hermes-agent-lifted-qmd-v2.9.0-two-pins-stay-probe-was-deaf-fixed-proven-once-in-cache-worktree-not-ported-full-status-self-review.md](./2026-12-10_21-38_pin-trace-answered-hermes-agent-lifted-qmd-v2.9.0-two-pins-stay-probe-was-deaf-fixed-proven-once-in-cache-worktree-not-ported-full-status-self-review.md)
-Follow-up to that report, whose title says "not ported": the change set is in master since 2026-12-11 00:0x. `hermes-agent` floats on `main` again
+Follow-up to that report, whose title says "not ported": the change set is in master since 2026-12-11 03:25 (`0f40d677b`). `hermes-agent` floats on `main` again
 (lock at `770108ef`, past v1.0.0; the `dingtalk` extra is gone from the module), `qmd` is tag-pinned at v2.9.0, and the trace now lists three pins
 (`nixpkgs-hermes`, `paperless-gpt-src`, `qmd`). Final proof of the ported form, run in the detached worktree `~/.cache/pin-update/wt-final` after the
 quiescence gate opened at 23:28: keep-going toplevel build rc=0 (2m30s), hermes VM test rc=0, `CASES=inputpin` 4 passed / 0 failed (evidence
@@ -22,7 +22,8 @@ runtime inputs (`0d0ab2930`, `f5edaf31f`, `3c0756e64`); `configuration.nix` sets
 FEATURES, two runbooks and four library rows are caught up. Proof: targeted evo-x2 eval rc 0, formatter canonical, shellcheck clean except one pre-existing SC2086, TODO gate exit 0
 with 5 WARN; the full toplevel eval had not run at report time (io PSI some avg10 83). Open: the daemon's walls (owner choice: bind mount, user unit or retire), the reviewer
 comparison against Qwen3.6-35B-A3B with projector and Gemma-4-E4B (22 to 31 GB free), the deploy. Harvest: 0 queue rows; 1 library-only `[blocked:deploy]` row added in
-`docs/todo/ai-stack.md`, three rows amended. Three owner questions in section 7.
+`docs/todo/ai-stack.md`, three rows amended. Three owner questions in section 7. Update 04:07: the full evo-x2 toplevel eval ran
+green on `e40d01863` (rc 0, 5 min 41 s, no warning about this wave); the report carries the annotation.
 
 ## Live pool addendum (2026-12-10 21:06, Extra1 archive verified: 459,630 entries, 339 GB, 0 checksum differences, 3 entries unreadable; copy tool green; kaby DNS record in tree and a NetworkManager boot race found before the static profile was written; report-then-wait)
 
