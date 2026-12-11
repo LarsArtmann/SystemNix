@@ -189,6 +189,27 @@ to the Qwen3.6 figures below (1,245 tok/s prefill and 53-56 tok/s decode in a
 calmer window; 32-39 tok/s decode under live load), Qwen4 decodes slower here
 and prefills where the Qwen3.6 brain sat under load.
 
+**Second trial (20:56..21:19), the unit's real shape:** the same flags plus the pinned context and cache type (`--ctx-size 131072`, `--cache-type-k/v q8_0`; `/props` reports `n_ctx` 131072) and `--verbose`, inside another IO storm (io PSI some avg60 34-52 %, load 55-62). The harness PASSED (CPU time idle after the load through the whole verdict window).
+
+- `/health` 200 after 111 s. The server's own log: weights loaded in 55 s, `load_mode = mmap`, `per_layer_token_embd.weight` "lazy read enabled", then 51 s more until the port listened.
+- Cost while loaded: 18 GB of `MemAvailable` plus 14.9 GB more in zram; cgroup peak 28.4 GB, no `high` or `max` event.
+- Buffers the server allocated (`--verbose`): 25,583 MiB of weights on `ROCm0` (GTT), 14,649 MiB + 515 MiB `CPU_Mapped`, KV 1,360 MiB (131072 cells, 10 layers, q8_0), recurrent state 63 MiB, compute buffers 571 MiB on the device and 54 MiB on the host. The 128k KV arithmetic in the `ctxSize` option holds.
+- The six short probes repeated with the same verdicts (22-31 tok/s decode; the very first prompt spent 1.5 s in page-ins).
+
+Long prompts, each ending `finish_reason=stop` with a correct two-sentence answer about the records:
+
+| Prompt         | Prefill               | Decode   |
+| -------------- | --------------------- | -------- |
+| 13,442 tokens  | 14.8 s (906 tok/s)    | 29 tok/s |
+| 63,070 tokens  | 95.8 s (658 tok/s)    | 21 tok/s |
+| 119,211 tokens | 246.6 s (483 tok/s)   | 21 tok/s |
+
+During the two long prompts the cgroup's charge fell from 16.4 GB to 3.2 GB: the box was short of memory (`MemAvailable` 17 GB) and the kernel reclaimed the mapped file's pages. That is the ceiling working as designed (the unit stays far below `MemoryMax`), and it is also why a long prefill under pressure runs at half the short-prompt rate.
+
+**The catalogue's second model under the same load mode** (the flag is on the router's command line, so every child inherits it): Bonsai 2.5-27B at Q2_0 reached `/health` in 25 s at `n_ctx` 32768 and answered "Paris" with its reasoning block at 20 tok/s; cgroup peak 8.6 GB, no memory event.
+
+The two long-prompt probes of the first run of this trial failed in the probe itself, not in the model: a prompt passed as one `jq --arg` string exceeds the kernel's 128 KiB per-argument limit ("Argument list too long"), so a long-prompt payload goes through a file (`--rawfile`, or `curl -d @file`).
+
 ## Measured on the Qwen3.6 brain (2026-10-08, uncapped manual run mirroring unit flags)
 
 - Load: 3m16s from warm page cache; ~8.3 min cold under concurrent IO
