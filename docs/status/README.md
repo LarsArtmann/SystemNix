@@ -1,3 +1,13 @@
+## Live pool addendum (2026-12-11 20:56, pre-deploy §10: one node-exporter probe timeout read as 77 phantom metrics; gate fixed in master, not yet exercised by a deploy)
+
+Report: [2026-12-11_20-56_pre-deploy-section10-node-exporter-probe-timeout-read-as-77-phantom-metrics-diagnosed-fixed-retry-and-warn-downgrade-in-master-not-deployed-status-self-review.md](./2026-12-11_20-56_pre-deploy-section10-node-exporter-probe-timeout-read-as-77-phantom-metrics-diagnosed-fixed-retry-and-warn-downgrade-in-master-not-deployed-status-self-review.md).
+The 15:46:04 deploy (forced with `DEPLOY_FORCE_PRESSURE=2` on `1fa8955b7`) was blocked at 16:21:55 by 77 `ABSENT` metric lines, all from §10, and all 77 metrics were
+present on a scrape minutes later: the exporter probe (`curl --max-time 5`) had timed out inside the IO storm while the exporter was alive. In master (`47db2257f`):
+the exporter probe gets one 60 s retry, and an exporter that stays silent downgrades every absence to a warning (fixture-tested, proven end to end with a stubbed
+exporter, packaged build green). Nothing deployed and no deploy since; the box was storming again at 19:49 (io PSI avg60 78 %). Harvest: library row "Pre-deploy §10:
+disambiguate "exporter dark" from "remote query path dark" before the per-metric phantom check" ticked (the fix is its remedy); one queue row minted with its
+library twin (the end-to-end fixture for the retry path). Three owner questions are open (report section g).
+
 ## Live pool addendum (2026-12-11 17:50, pim-sync dashboard: last-error feature upstream, freshness gate in the running system, lock floated and proven, deploy armed behind the IO storm)
 
 Report: [2026-12-11_17-45_pimsync-last-error-feature-upstream-pushed-freshness-gate-live-lock-floated-proven-deploy-armed-box-storming-status-self-review.md](./2026-12-11_17-45_pimsync-last-error-feature-upstream-pushed-freshness-gate-live-lock-floated-proven-deploy-armed-box-storming-status-self-review.md).
