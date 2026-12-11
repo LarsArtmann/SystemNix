@@ -1,15 +1,17 @@
-# Pin for the llama-chat accelerator switch (pure eval, no VM; 2026-11-28
-# iGPU flip).
+# Pin for the llama-chat accelerator switch and its load mode (pure eval, no
+# VM; 2026-11-28 iGPU flip, 2026-12-11 Qwen4 brain swap).
 #
-# services.llama-chat.accelerator decides where the 23.4 GB chat model runs.
-# "cpu" is the page-cache posture this host ran 2026-10-05..2026-11-27;
-# "igpu" moves every layer into GTT through the HIP build. The iGPU unit's
-# shape is what keeps it working and keeps it bounded — the render group +
-# strict device cgroup are what let a non-root unit reach /dev/kfd without
+# services.llama-chat.accelerator decides where the chat model runs. "cpu"
+# is the page-cache posture this host ran 2026-10-05..2026-11-27; "igpu"
+# moves every layer into GTT through the HIP build. The iGPU unit's shape is
+# what keeps it working and keeps it bounded — the render group + strict
+# device cgroup are what let a non-root unit reach /dev/kfd without
 # touching the NPU node (the 2026-09-04 D-state corpse class), and
-# `--load-mode none` keeps the load off the mmap upload that carries the
-# llama.cpp #19482 ROCr spin. This check makes each half a tested invariant,
-# and pins that "cpu" stays byte-for-byte the old unit.
+# `loadMode` spells the load mode out instead of riding on llama.cpp's
+# `auto`. This check makes each half a tested invariant, pins that "cpu"
+# stays byte-for-byte the old unit, and pins the brain swap's contract in
+# the generated router preset (model id, shard-1 path, context, thinking).
+# A future brain swap updates the preset pins below deliberately.
 #
 # Same rationale as test-inboxclean-paperless.nix: a MINIMAL nixosSystem,
 # not evo-x2.
@@ -48,12 +50,15 @@ let
         {
           nixpkgs.pkgs = pkgs.extend (
             _final: prev: {
-              psi-wait-gate = prev.runCommand "psi-wait-gate-stub" {
-                meta.mainProgram = "psi-wait-gate";
-              } ''
-                mkdir -p $out/bin
-                touch $out/bin/psi-wait-gate
-              '';
+              psi-wait-gate =
+                prev.runCommand "psi-wait-gate-stub"
+                  {
+                    meta.mainProgram = "psi-wait-gate";
+                  }
+                  ''
+                    mkdir -p $out/bin
+                    touch $out/bin/psi-wait-gate
+                  '';
             }
           );
         }
@@ -67,6 +72,10 @@ let
 
   igpu = eval { services.llama-chat.accelerator = "igpu"; };
   cpu = eval { };
+  noneMode = eval {
+    services.llama-chat.accelerator = "igpu";
+    services.llama-chat.loadMode = "none";
+  };
   tuned = eval {
     services.llama-chat.accelerator = "igpu";
     services.llama-chat.rocblasHipblaslt = true;
@@ -79,6 +88,12 @@ let
 
   igpuExec = igpuUnit.serviceConfig.ExecStart;
   cpuExec = cpuUnit.serviceConfig.ExecStart;
+  noneModeExec = noneMode.systemd.services.llama-chat.serviceConfig.ExecStart;
+
+  # harden derives MemoryHigh as 80% of MemoryMax; under loadMode "mmap" the
+  # page cache the loader pulls through the mapping is charged to the unit
+  # and can reach the brain's file size.
+  memoryMaxG = lib.toInt (lib.removeSuffix "G" igpuUnit.serviceConfig.MemoryMax);
 
   hasAllow =
     sc: needle: builtins.any (entry: lib.hasPrefix needle (toString entry)) (sc.DeviceAllow or [ ]);
@@ -89,8 +104,24 @@ let
       pass = lib.hasInfix " --gpu-layers all " igpuExec;
     }
     {
-      name = "igpu: ExecStart lost --load-mode none (the #19482 mmap escape)";
-      pass = lib.hasInfix " --load-mode none " igpuExec;
+      name = "igpu: ExecStart lost the load mode (the default must spell it out, never ride on llama.cpp's auto)";
+      pass = lib.hasInfix " --load-mode mmap " igpuExec;
+    }
+    {
+      name = "igpu: the default mmap posture lost --lazy-mode on (the Qwen4 embedding table would be made resident: the whole 43.65 GB file instead of 28.28 GB)";
+      pass = lib.hasInfix " --lazy-mode on " igpuExec;
+    }
+    {
+      name = "igpu: loadMode = none no longer renders --load-mode none";
+      pass = lib.hasInfix " --load-mode none " (noneModeExec + " ");
+    }
+    {
+      name = "igpu: loadMode = none still carries --lazy-mode (lazy reads require mmap)";
+      pass = !(lib.hasInfix "--lazy-mode" noneModeExec);
+    }
+    {
+      name = "igpu: MemoryMax no longer clears 80% of the brain's file size, so harden's MemoryHigh would throttle the mmap page-cache charge";
+      pass = memoryMaxG * 80 / 100 >= 44;
     }
     {
       name = "igpu: ExecStart lost --parallel 1 (the 2026-11-25 request-time wedge mitigation)";
@@ -136,7 +167,12 @@ let
     }
     {
       name = "cpu: ExecStart grew GPU flags";
-      pass = !(lib.hasInfix "--gpu-layers" cpuExec || lib.hasInfix "--load-mode" cpuExec);
+      pass =
+        !(
+          lib.hasInfix "--gpu-layers" cpuExec
+          || lib.hasInfix "--load-mode" cpuExec
+          || lib.hasInfix "--lazy-mode" cpuExec
+        );
     }
     {
       name = "cpu: unit gained a render group";
@@ -218,9 +254,38 @@ let
     fi
     touch $out
   '';
+
+  # Artifact-level pins for the generated router preset: the brain swap's
+  # contract. The INI is a store file named on the ExecStart line, so a case
+  # above (eval values only) cannot read it — this build greps the real file.
+  presetIni =
+    let
+      matched = builtins.match ".*--models-preset ([^ ;]+).*" igpuExec;
+    in
+    if matched == null then
+      throw "llama-chat accelerator test: the igpu ExecStart names no --models-preset"
+    else
+      lib.head matched;
+  brainCfg = igpu.services.llama-chat;
+  presetCheck = pkgs.runCommand "llama-chat-preset-ini-check" { } ''
+    ini=${presetIni}
+    fail() { echo "llama-chat preset check FAILED: $1"; exit 1; }
+    section="[${brainCfg.alias}]"
+    grep -qF "$section" "$ini" || fail "the primary section is not the module alias ($section)"
+    grep -qF "model = ${brainCfg.modelPath}" "$ini" || fail "the primary model path is not the module default"
+    ctx=$(sed -n "/^$section\$/,/^\$/ s/^c = //p" "$ini" | head -1)
+    [ -n "$ctx" ] || fail "the primary section carries no context (c)"
+    [ "$ctx" -ge 65536 ] || fail "the primary context is $ctx, below the 64k gate (docs/services/llama-chat.md)"
+    grep -qF 'chat-template-kwargs = {"enable_thinking":false}' "$ini" || fail "thinking is no longer off server-side"
+    touch $out
+  '';
 in
 if broken == [ ] then
-  gatePolicyCheck
+  pkgs.runCommand "llama-chat-accelerator-render-test" { } ''
+    ${gatePolicyCheck}
+    ${presetCheck}
+    touch $out
+  ''
 else
   pkgs.runCommand "llama-chat-accelerator-render-test" { } ''
     echo "llama-chat accelerator render test FAILED for: ${lib.concatStringsSep ", " broken}"
