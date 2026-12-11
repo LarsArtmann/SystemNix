@@ -2804,6 +2804,60 @@
             ''
           );
 
+        # pim-sync consent launcher selftest (2026-12-08): the real
+        # scripts/pim-sync-consent.sh runs inside the build sandbox against
+        # stubbed sops, sudo, curl, pim-sync, systemd-run and systemctl, with
+        # every path guarded against production ones. Three mutation legs
+        # run the same scenario against a broken COPY of the launcher, so a
+        # leg passes only when the breakage is detected. The verdict is read
+        # from the log, never from the exit code alone: one SKIP, FAIL or
+        # GUARD line fails the build, and the leg count may grow but never
+        # shrink below the 19 of 2026-12-08.
+        pim-sync-consent-launcher-selftest =
+          let
+            # The test derives the repository root from its own path and
+            # expects the launcher next to it under scripts/.
+            scripts = pkgs.runCommand "pim-sync-consent-scripts" { } ''
+              mkdir -p "$out/scripts"
+              ln -s ${root + "/scripts/pim-sync-consent.sh"} "$out/scripts/pim-sync-consent.sh"
+              ln -s ${root + "/scripts/test-pim-sync-consent.sh"} "$out/scripts/test-pim-sync-consent.sh"
+            '';
+          in
+          pkgs.runCommand "pim-sync-consent-launcher-selftest"
+            {
+              nativeBuildInputs = with pkgs; [
+                bash
+                coreutils
+                diffutils
+                findutils
+                gawk
+                gnugrep
+                gnused
+                jq
+                trash-cli
+              ];
+            }
+            ''
+              fail() { echo "FAIL: pim-sync-consent-launcher-selftest: $*" >&2; exit 1; }
+              scratch=$(mktemp -d)
+              export HOME="$scratch/home"
+              mkdir -p "$HOME"
+              log="$scratch/test.log"
+              rc=0
+              bash "${scripts}/scripts/test-pim-sync-consent.sh" >"$log" 2>&1 || rc=$?
+              echo "--- consent test log (exit $rc) ---"
+              cat "$log"
+              echo "--- end of consent test log ---"
+              [ "$rc" -eq 0 ] || fail "the test must exit 0 (got $rc)"
+              grep -qE '^OK: [0-9]+ legs$' "$log" || fail "the test must end with its OK line"
+              ! grep -qE '^(FAIL|SKIP|GUARD)' "$log" || fail "no check may FAIL, SKIP or hit the production-path GUARD"
+              legs=$(sed -n 's/^OK: \([0-9][0-9]*\) legs$/\1/p' "$log")
+              [ -n "$legs" ] && [ "$legs" -ge 19 ] || fail "at least the 19 legs of 2026-12-08 must run (got '$legs')"
+              passed=$(grep -cE '^PASS leg [0-9]+: ' "$log" || true)
+              [ "$passed" -eq "$legs" ] || fail "the OK count ($legs) must equal the PASS leg lines ($passed)"
+              echo "pim-sync consent launcher OK ($legs legs; stubbed sops, sudo, curl, pim-sync and systemd-run; three mutation legs)"
+              touch $out
+            '';
         # helium-open fixture selftest (2026-12-05): the delegating client
         # runs against a fake browser, a fake systemctl and a fake
         # SingletonLock owner. Pins the fix for the false-wedge restarts
