@@ -40,6 +40,11 @@
   # in that case, not the other way round.
   boot.loader = {
     systemd-boot.enable = true;
+    # The ESP is 1 GiB, and every generation copies its kernel and initrd onto
+    # it (about 66 MB with this kernel): ten fit with room to spare, and the
+    # installer writes only those and prunes the rest on every update. Without
+    # the limit the fifteenth deploy would fill the ESP.
+    systemd-boot.configurationLimit = 10;
     efi.canTouchEfiVariables = true;
     efi.efiSysMountPoint = "/boot";
   };
