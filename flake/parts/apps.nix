@@ -184,6 +184,18 @@
                 pkgs.openssh
               ]
               (root + "/scripts/kaby-deploy.sh");
+          deploy-broadwell =
+            mkApp "deploy-broadwell"
+              "Deploy broadwell (the Latitude E5450 laptop) over SSH: build on this host, copy the closure, switch there, probe the result (target root@broadwell.lanAddress; says whether the provider keys are armed)"
+              [
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.jq
+                pkgs.nix
+                pkgs.nixos-rebuild
+                pkgs.openssh
+              ]
+              (root + "/scripts/broadwell-deploy.sh");
           migrate-rust-cache =
             mkApp "migrate-rust-cache"
               "One-time setup of the dedicated Rust cache SSD (/mnt/rust-cache, second SanDisk SDSSDA240G): format btrfs, mount, and move rust/sccache/cargo off /mnt/buildcache. Run BEFORE the first deploy of services.rust-cache"
