@@ -499,6 +499,16 @@ in
       reviewsDir = "/var/lib/visionreviewd/reviews";
       interval = "10m";
       timeout = "12m";
+      # Health gate OFF (2026-12-11): this host's model endpoint is a
+      # socket-activated llama-vlm server, so it is never down, only loading
+      # on demand. The gate's GET /v1/models every 10 minutes was the only
+      # traffic the cap backend ever saw: each probe is a bridge unit, the
+      # idle check counts bridge lines as activity, and the 9 GB model stayed
+      # resident from 2026-12-07 21:51 without one inference (status report
+      # 2026-12-11 00:42, F7). Without the gate a pass that finds no view
+      # opens no connection and the idle TTL unloads the model; a pass with
+      # views waits in the socket backlog instead of being skipped.
+      healthGate.enabled = false;
       sourceURLs = visionreviewdSites;
       projects = builtins.mapAttrs (site: _: [
         "/home/${config.users.primaryUser}/.local/share/vision-review-agent/screenshots/${site}/*.png"
@@ -1656,7 +1666,7 @@ in
       # design until flm returns or the env is re-pointed.
       gatus-coverage-audit.allowPorts = [ ports.fastflowlm ];
 
-      # llama.cpp VLM servers (CPU, socket-activated) — NSFW-audit captioning
+      # llama.cpp VLM servers (iGPU, socket-activated) — NSFW-audit captioning
       # stack. Replaces the ad-hoc nohup llama-server processes from the
       # 2026-09-18/19 Immich audit sessions. Public ports 8127 (verdict model)
       # and 8128 (caption model), OpenAI-compatible at /v1/chat/completions.
@@ -1701,7 +1711,7 @@ in
       # visionreviewd — event-sourced UI review daemon (vision-review-agent).
       # Reviews the website-fleet screenshots with llama-vlm's caption model:
       # baseUrl points at the socket-activated captioner (ports.llama-vlm-cap,
-      # CPU-only). llamaServer.enable stays FALSE — the upstream llama unit
+      # on the iGPU since 2026-12-05). llamaServer.enable stays FALSE — the upstream llama unit
       # would re-introduce an always-on ~10 GB model server this host already
       # solved with llama-vlm's idle-unload sockets (and the ROCm llama.cpp
       # path has a wedge history here; see llama-vlm.nix header).
@@ -1709,7 +1719,11 @@ in
       # Screenshots come from the website-fleet pipeline (scripts/shoot-sites.sh
       # in the vision-review-agent repo writes under
       # ~/.local/share/vision-review-agent/screenshots/<site>/); the daemon
-      # reads them through its ProtectHome=read-only sandbox. The journal and
+      # CANNOT read them: the unit's DynamicUser cannot traverse the 0700 home,
+      # so every pass since activation found views=0 (status report 2026-12-11
+      # 00:42, F3 and F4; fix direction: bind the screenshots directory
+      # read-only into the unit, or run the daemon in the user layer). The
+      # journal and
       # reviews live in the service StateDirectory (/var/lib/visionreviewd) —
       # a fresh event history, deliberately separate from the 2026-09-19
       # user-space journal that the manual monthly passes still own. No
