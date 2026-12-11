@@ -11,8 +11,10 @@
 # qmd with a WORKING Vulkan backend on evo-x2 (the iGPU path for the
 # GGUF embed/expansion/rerank models).
 #
-# WHY THIS EXISTS (root-caused live 2026-11-17; every claim probed against
-# the qmd-2.8.3 store tree):
+# WHY THIS EXISTS (root-caused live 2026-11-17 against the qmd-2.8.3 store
+# tree; re-probed 2026-12-10 at qmd 2.9.0 / node-llama-cpp 3.22.3: the
+# vulkan plugin still exports no ggml_backend_score, the bins dir and the
+# wrapper shape are unchanged, and this recipe built without edits):
 #
 # Upstream qmd runs GGUF inference through node-llama-cpp, whose Linux
 # backends are CPU / CUDA / Vulkan — no ROCm. The Vulkan prebuilt is broken
@@ -28,8 +30,9 @@
 #   zero-dependency shim (`int ggml_backend_score(void){return 1;}`,
 #   -nostdlib) into the plugin dir and patchelf --add-needed it onto the
 #   plugin so the symbol resolves through the plugin's own dep chain.
-# Layer 2 — the upstream wrapper's LD_LIBRARY_PATH pins sqlite + glibc-2.42
-#   + gcc and has NO libvulkan.so.1 at all. FIX here: add vulkan-loader.
+# Layer 2 — the upstream wrapper's LD_LIBRARY_PATH pins sqlite + gcc (and
+#   glibc-2.42 up to 2.8.3) and has NO libvulkan.so.1 at all. FIX here: add
+#   vulkan-loader.
 # Layer 3 — RADV (system mesa) pulls libLLVM.so.21.1 which requires
 #   GLIBC_2.44, but bun runs inside the wrapper's glibc-2.42 process → the
 #   whole ICD chain fails to load → zero Vulkan devices. FIX here: run bun
@@ -50,11 +53,19 @@
 # upstream wrapper's mcp log-quieting line verbatim and points exec at the
 # patched bun + copied CLI entry.
 #
-# Verification gates (re-run after any upstream qmd bump):
-#   GGML_LOG_LEVEL=info probe against the binding → `loaded Vulkan backend`
-#   `QMD_LLAMA_GPU=vulkan qmd vsearch x` → no `falling back to CPU` warning
-#   `qmd embed` → /sys/class/drm/card*/device/gpu_busy_percent spikes
-#     (idle 1-2%), host CPU near-zero during inference (offload signature).
+# Verification gates (re-run after any upstream qmd bump, in a scratch
+# XDG_CONFIG_HOME/XDG_CACHE_HOME — never against the live index):
+#   `qmd doctor` → `device probe: GPU vulkan; offloading enabled; devices:
+#     AMD Radeon 8060S Graphics (RADV STRIX_HALO)` — the direct backend
+#     evidence (a GGML_LOG_LEVEL=info probe prints nothing since 2.9.0,
+#     which pins the llama log level to error at model load)
+#   `QMD_LLAMA_GPU=vulkan qmd embed` and `qmd vsearch x` → rc 0 and no
+#     `falling back to CPU` / `running on CPU` warning
+#   differential: the RAW upstream package under QMD_LLAMA_GPU=vulkan raises
+#     NoBinaryFoundError and falls back to CPU — once it stops doing so,
+#     the shim is no longer what makes Vulkan work.
+#   gpu_busy_percent is no offload signal while the llama servers hold the
+#     iGPU at 100% (read 100% idle, 2026-12-10).
 #
 # Upstream rows: docs/todo/upstream.md (the broken vulkan prebuilt itself —
 # this package is the site workaround, not the upstream fix).
