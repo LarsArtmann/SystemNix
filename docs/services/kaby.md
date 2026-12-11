@@ -207,9 +207,11 @@ nix build --out-link "$HOME/.cache/kaby/kaby-network-driver" .#checks.x86_64-lin
 cd "$HOME/.cache/kaby" && ./kaby-network-driver/bin/nixos-test-driver
 ```
 
-`kaby-config` and `kaby-network` are green (2026-12-11, frozen worktree at `2f608a111` with the test's own fixes):
-`kaby-network` finished in 233 s, first boot, reboot, second boot (1 min 2 s and 50 s to `multi-user.target`). Its
-first run found four mistakes in the test script and none in the profile:
+`kaby-config`, `kaby-network` and `cloud-domain` are green (2026-12-11, frozen worktree at `2f608a111` with the test's own
+fixes): `kaby-network` finished in 233 s, first boot, reboot, second boot (1 min 2 s and 50 s to `multi-user.target`).
+`cloud-domain` was also run in its failing direction: with a second host record placed on kaby's address the build exits 1
+with `hostRecords: one address, one host is broken by kaby kaby-twin`. The VM test's first run found four mistakes in the
+test script and none in the profile:
 
 - The harness declares `lo` and `eth1` beside `kaby-lan`, so "only `kaby-lan` exists" is true on hardware and false in
   a VM: the test compares the profile list with the declared keyfiles instead.
