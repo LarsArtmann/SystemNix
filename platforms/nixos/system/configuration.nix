@@ -1807,8 +1807,9 @@ in
       # dashboard /chat (see modules/nixos/services/llama-chat.nix for why
       # it is socket-activated, runs on the iGPU since 2026-11-28, and is
       # not FastFlowLM/Ollama; runbook:
-      # docs/services/llama-chat.md). Serves the qwen3.6-35b-a3b abliterated
-      # tune with native tool calls at 127.0.0.1:8850/v1.
+      # docs/services/llama-chat.md). Serves the Qwen4-35B-A3B-Uncensored
+      # brain (`qwen4-35b-a3b-uncensored` since 2026-12-11) with native tool
+      # calls at 127.0.0.1:8850/v1.
       #
       # RE-ENABLED 2026-11-18 per the module's own return recipe: BOTH
       # pairing requirements are now met — (1) the guard ioPause pattern
@@ -1817,8 +1818,8 @@ in
       # implemented in the module: socket-activated (llama-vlm pattern) —
       # public :8850 socket → per-connection socat bridge → psi-wait-gated
       # backend on private :8851, idle TTL 60 min, ensure-timer RETIRED.
-      # Nothing cold-loads at boot or at deploy; the 23.4 GB load fires only
-      # on first client traffic and only outside io-PSI storms. The T13
+      # Nothing cold-loads at boot or at deploy; the primary model's cold load
+      # fires only on first client traffic and only outside io-PSI storms. The
       # crmpeople extraction half (LLM signature extraction via ai-meter)
       # needs this backend; InboxClean /chat + paperless-gpt extraction
       # (auto-follow, 2026-11-10 directive) return with it.
@@ -1849,6 +1850,16 @@ in
       # Rollback = "cpu".
       llama-chat.accelerator = "igpu";
 
+      # Brain (2026-12-11, owner directive: the default AI model is
+      # Qwen4-35B-A3B-Uncensored-AD-Q5_K_M): set in the module defaults
+      # (modelPath, alias, loadMode, memoryMax — scripts/bench-cold-load.sh
+      # derives its model from that same line). Load mode mmap +
+      # --lazy-mode on keeps the 15.36 GB n-gram table of shard 2 on disk:
+      # 28.28 GB in GTT and 141 s to /health under the unit-shaped sandbox,
+      # against 43.65 GB resident and 713 s for `llama-chat.loadMode =
+      # "none"` the same day. Rolling the brain back = revert the swap commit
+      # and deploy (the Qwen3.6 file stays on disk).
+
       # Tuning on the iGPU posture (2026-12-08, community Strix Halo
       # recipes; owner directive "TRY"). Both are UNMEASURED on this box:
       # the A/B fell into an IO storm (io PSI some ~70%), so the gain or loss
@@ -1864,8 +1875,9 @@ in
       # thing verified so far is that the "on" arm runs a prompt-processing
       # benchmark to completion without a rocBLAS error.
       llama-chat.rocblasHipblaslt = true;
-      # q8_0 KV cache. Qwen3.6-35B-A3B is hybrid: 10 of 40 layers keep KV at
-      # ~20 KiB/token, so the 128k window drops from ~2.6 GiB to ~1.3 GiB and
+      # q8_0 KV cache. Qwen4-35B-A3B is hybrid, like the Qwen3.6 brain before
+      # it: by the GGUF header's shapes 10 of 41 layers keep KV at
+      # ~20 KiB/token, so the 128k window drops from ~2.5 GiB to ~1.3 GiB and
       # a KV read only rivals the active-weight read near full context. No
       # speed gain is expected at the measured real turn (4.9k tokens); the
       # saving is GTT. The router passes the key to every preset (Bonsai too).
@@ -1879,8 +1891,8 @@ in
       # Bonsai is a ternary 27B reasoning model (7.7 GB at Q2_0, 262K native
       # context); the model card's serving recipe is -ngl 99 -fa on -c 32768
       # and it thinks by default (xhigh effort), so there is no thinking
-      # override here — that one is Qwen3.6-specific. NOT soaked on this box
-      # yet: the first real load rides the next deploy window.
+      # override here — that override is the primary preset's. NOT soaked on
+      # this box yet: the first real load rides the next deploy window.
       llama-chat.router.models."bonsai-2.5-27b-q2_0" = {
         path = "/data/models/llm/Ternary-Bonsai-2.5-27B-GGUF/Ternary-Bonsai-2.5-27B-Q2_0.gguf";
         ctxSize = 32768;

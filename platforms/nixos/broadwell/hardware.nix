@@ -1,0 +1,61 @@
+# Disk geometry and boot loader of broadwell. Runbook: docs/services/broadwell.md
+#
+# LABELS, NOT UUIDs, on purpose: the target disk of a machine that is not the
+# author's cannot be described by /dev/disk/by-uuid before it exists, and a
+# by-id path bakes a serial number into a public repo. Two labels the installer
+# writes are the whole contract:
+#
+#   nixos-broadwell   the btrfs root   (mkfs.btrfs -L nixos-broadwell)
+#   broadwell-esp     the ESP          (mkfs.fat -F 32 -n broadwell-esp)
+#
+# That makes the install reproducible without ever generating a
+# hardware-configuration.nix: partition, label, mount, nixos-install.
+{
+  fileSystems."/" = {
+    device = "/dev/disk/by-label/nixos-broadwell";
+    fsType = "btrfs";
+    options = [
+      "compress=zstd"
+      "noatime"
+    ];
+  };
+
+  fileSystems."/boot" = {
+    device = "/dev/disk/by-label/broadwell-esp";
+    fsType = "vfat";
+    options = [
+      "fmask=0077"
+      "dmask=0077"
+    ];
+  };
+
+  # UEFI + systemd-boot: the 2015 laptop boots UEFI (the installer was booted
+  # in UEFI mode). A BIOS set to legacy/CSM boot cannot load this entry and
+  # needs GRUB instead: switch `boot.loader.systemd-boot` for `boot.loader.grub`
+  # in that case, not the other way round.
+  boot.loader = {
+    systemd-boot.enable = true;
+    efi.canTouchEfiVariables = true;
+    efi.efiSysMountPoint = "/boot";
+  };
+
+  boot.initrd.availableKernelModules = [
+    "ahci"
+    "sd_mod"
+    "xhci_pci"
+    "ehci_pci"
+    "i915"
+    "usb_storage"
+  ];
+
+  boot.kernelModules = [ "kvm-intel" ];
+
+  # The GeForce 830M drives nothing (the panel hangs on the HD 5500). Without
+  # this line nouveau claims the chip at every boot and the log fills with it.
+  boot.blacklistedKernelModules = [ "nouveau" ];
+
+  hardware.cpu.intel.updateMicrocode = true;
+
+  # No disk swap by design (zramSwap in default.nix is the second tier).
+  swapDevices = [ ];
+}
