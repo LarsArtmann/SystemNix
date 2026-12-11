@@ -176,7 +176,9 @@
               done
               if [ -n "$MISSING_SERVICES" ]; then
                 OLDER_TSV=$(ch_query "SELECT serviceName, max(toUnixTimestamp64Milli(timestamp)) FROM signoz_traces.distributed_signoz_index_v3 WHERE timestamp > now() - INTERVAL 40 DAY AND serviceName IN ($MISSING_SERVICES) GROUP BY serviceName") || ERRORS=1
-                TRACES_TSV="$TRACES_TSV"$'\n'"$OLDER_TSV"
+                if [ -n "$OLDER_TSV" ]; then
+                  TRACES_TSV="$TRACES_TSV"$'\n'"$OLDER_TSV"
+                fi
               fi
             fi
             # logs_v2.timestamp is UInt64 NANOSECONDS (unlike the traces index's
