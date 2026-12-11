@@ -4,9 +4,9 @@
 #
 # WHY (2026-12-11): every journalctl call pays a fixed cold read (it opens
 # all ~100 journal files and probes an index in each), so under the nightly
-# IO storms the walk's `timeout 30` expired on 229 of 4905 runs in 7.6 days,
-# and every timed-out run failed the "Memcg OOM Collector" check (123 alert
-# streaks, the longest 19 minutes). The walk now persists its last COMPLETED
+# IO storms the walk's `timeout 30` expired on 229 of 4905 runs in 7.4 days,
+# and every timed-out run failed the "Memcg OOM Collector" check (123 timeout
+# streaks, the longest 36 minutes). The walk now persists its last COMPLETED
 # capture, and a TIMED-OUT scan replays it while it is younger than
 # MEMCG_OOM_MAX_STALE. Nothing else about the fail-closed contract moved.
 #
