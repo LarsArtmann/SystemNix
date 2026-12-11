@@ -28,13 +28,13 @@
 let
   cfg = config.kaby;
   inherit (import ../../../lib/default.nix lib) ports;
-  dnsLocal = import ../../../common/dns-local.nix;
+  dnsLocal = import ../../common/dns-local.nix;
 
   llamaModel = cfg.ai.model;
 
   # The aliases of every evo-x2 shell (common/programs/shell-aliases.nix),
   # minus the one that opens a program this box does not have.
-  shellAliases = removeAttrs (import ../../../common/programs/shell-aliases.nix { }).commonShellAliases [
+  shellAliases = removeAttrs (import ../../common/programs/shell-aliases.nix { }).commonShellAliases [
     "kop"
   ];
 
@@ -94,6 +94,7 @@ in
     ../../common/nix-settings.nix
     ../../common/locale.nix
     ../system/primary-user.nix
+    ../system/local-network.nix
   ];
 
   options.kaby = {
