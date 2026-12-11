@@ -500,7 +500,7 @@
                   "[STATUS] == 200"
                   "[BODY] == pat(*email_state*)"
                 ];
-                alert = "InboxClean projections endpoint degraded — check /health services.projections and journalctl -u inboxclean-web";
+                alert = "InboxClean projections endpoint degraded — in-process causes: check /health services.projections and journalctl -u inboxclean-web. A clean Stopping InboxClean in that journal with no deploy = someone stopped the dashboard by hand (journalctl _COMM=sudo --since -6h | grep 'systemctl stop' names the actor); it then stays off until systemctl start inboxclean-web or the 04:30 backup timer starts it";
               }
             ]
             # Per-extra-account render probes: the ?account=<name> inbox tab
