@@ -1711,10 +1711,11 @@ in
       # visionreviewd — event-sourced UI review daemon (vision-review-agent).
       # Reviews the website-fleet screenshots with llama-vlm's caption model:
       # baseUrl points at the socket-activated captioner (ports.llama-vlm-cap,
-      # on the iGPU since 2026-12-05). llamaServer.enable stays FALSE — the upstream llama unit
-      # would re-introduce an always-on ~10 GB model server this host already
-      # solved with llama-vlm's idle-unload sockets (and the ROCm llama.cpp
-      # path has a wedge history here; see llama-vlm.nix header).
+      # on the iGPU since 2026-12-05). llamaServer.enable stays FALSE: the
+      # upstream llama unit would re-introduce an always-on ~10 GB model
+      # server this host already solved with llama-vlm's idle-unload sockets
+      # (and the ROCm llama.cpp path has a wedge history here; see
+      # llama-vlm.nix header).
       #
       # Screenshots come from the website-fleet pipeline (scripts/shoot-sites.sh
       # in the vision-review-agent repo writes under
@@ -1722,8 +1723,9 @@ in
       # CANNOT read them: the unit's DynamicUser cannot traverse the 0700 home,
       # so every pass since activation found views=0 (status report 2026-12-11
       # 00:42, F3 and F4; fix direction: bind the screenshots directory
-      # read-only into the unit, or run the daemon in the user layer). The
-      # journal and
+      # read-only into the unit, or run the daemon in the user layer).
+      #
+      # The journal and
       # reviews live in the service StateDirectory (/var/lib/visionreviewd) —
       # a fresh event history, deliberately separate from the 2026-09-19
       # user-space journal that the manual monthly passes still own. No
