@@ -125,7 +125,10 @@ which state it is.
   cannot see it.
 - **`--ozone-platform-hint=auto` must stay in `heliumFlags`**: `pkgs/helium-open.nix` finds the live browser by
   exactly that argument.
-- **No `allowUnfree`** on this host: nothing here needs it.
+- **No blanket `allowUnfree`**: the NUR's crush carries the fsl11Mit license, and
+  `nixpkgs.config.allowUnfreePredicate` in `systems/broadwell-modules.nix` lets exactly that package through.
+- **Brightness keys need no udev rule**: `brightnessctl` sets the backlight through logind; `programs.light` is a
+  retired no-op in this nixpkgs.
 - **The repo's shared secret module (`modules/nixos/services/sops.nix`) is not imported**: its dnsblockd CA block is
   unguarded, so it would hand this host the CA private key.
 
