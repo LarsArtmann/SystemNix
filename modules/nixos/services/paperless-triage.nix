@@ -88,7 +88,7 @@ _: {
           "http://127.0.0.1:${toString ports.ai-meter}/v1/llama-chat"
         else
           "http://127.0.0.1:${toString config.services.llama-chat.port}/v1";
-      verdictModel = config.services.llama-chat.alias or "qwen3.6-35b-a3b-aggressive";
+      verdictModel = config.services.llama-chat.alias or "qwen4-35b-a3b-uncensored";
 
       # Runtime token mint (bank-sync / paperless-gpt-token pattern): idempotent
       # drf_create_token as the paperless user, tmpfs-only storage, then a

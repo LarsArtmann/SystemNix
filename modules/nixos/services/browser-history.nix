@@ -299,8 +299,8 @@
             # the 3/day restore cap leaves :52625 REFUSED for hours (live
             # 2026-10-27: guard SEV1 "FLM RESTORE CAPPED", browser-history
             # journal full of "dial tcp 127.0.0.1:52625: connect: connection
-            # refused" since boot). llama-chat is always-on CPU, same
-            # Qwen3.6-35B-A3B family, instant first token — and through
+            # refused" since boot). llama-chat is the local chat brain (a
+            # fast MoE, instant first token) — and through
             # ai-meter it is metered like every other AI call on the host.
             # Key: runtime-minted ai-meter client key via EnvironmentFile on
             # the unit below; the server treats AI as unconfigured until

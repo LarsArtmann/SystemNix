@@ -86,7 +86,7 @@
         LLM_PROVIDER = "openai";
         LLM_MODEL =
           if cfg.llmUpstream == "llama-chat" then
-            (config.services.llama-chat.alias or "qwen3.6-35b-a3b-aggressive")
+            (config.services.llama-chat.alias or "qwen4-35b-a3b-uncensored")
           else
             config.services.fastflowlm.model;
         OPENAI_BASE_URL =
