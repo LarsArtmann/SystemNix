@@ -882,7 +882,7 @@ if [ ! -e "$PROBE_DIR/node-exporter.ok" ]; then
 fi
 
 # Slow retry (2026-12-11): the 5s probe measures latency, not liveness. In
-# an I/O storm the 15:46 battery's node-exporter probe timed out while the
+# an I/O storm the 15h46 battery's node-exporter probe timed out while the
 # exporter was alive, and §10 blocked the deploy with 77 "ABSENT" metrics
 # that were all present minutes later. One 60s retry separates slow from
 # down; a refused port answers at once, so only a hanging exporter pays the
