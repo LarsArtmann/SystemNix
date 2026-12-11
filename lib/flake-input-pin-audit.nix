@@ -16,7 +16,7 @@
 #                or a ?rev= query (the ?rev= class was previously guarded
 #                inline in flake.nix; consolidated here 2026-10-14)
 #   tag        — version/tag-shaped ref: refs/tags/*, v-prefix semver,
-#                bare dotted versions (github:tobi/qmd/v2.8.3)
+#                bare dotted versions (github:tobi/qmd/v2.9.0)
 #
 # Floating refs are ALLOWED: master, main, any refs/heads/<branch>, any
 # bare branch name (fork, stable, nixos-unstable, nixos-24.05 — these
@@ -67,30 +67,31 @@
   lock,
   allowlist ? {
     paperless-gpt-src = "TAG-PINNED at v0.31.0 (bumped from v0.28.0 2026-11-06) so the vendorHash + npmDepsHash in pkgs/paperless-gpt.nix stay reproducible (a moving ref re-breaks the FODs on every lock update). LIFT: bump tag + both hashes together deliberately.";
-    qmd = "TAG-PINNED at v2.8.3. LIFT: bump the tag deliberately and re-verify the CLI + `qmd mcp` (upstream's nodeModules FOD is only valid per-tag).";
+    qmd = "TAG-PINNED at v2.9.0 (bumped from v2.8.3 2026-12-10). LIFT: bump the tag deliberately and re-verify the CLI + `qmd mcp` (upstream's nodeModules FOD is only valid per-tag).";
     # ── 2026-11-12 deploy-unblock pin (the recurring hermes patchelf leg) ──
-    # The poisoned patchelf-0.15.2 + executable-header-load-overlap pair
-    # lives in hermes-agent's OWN nested lock, not the root nixpkgs: at
-    # d1db1bc6 the pair rejects 4/6 hunks and poisons the
-    # ffmpeg/node/pnpm/hermes chain (the 2026-11-09 gen-992 arc,
-    # recurring; 2026-11-10 deploy-997 named it "known recurring; float
-    # onto this graph = guaranteed red"). 21ae0e12 is the gen-992/gen-997
-    # deployment-proven rev (live 2026-11-09/10) and carries the
-    # env-bridge blessing (31561e37 is an ancestor). LIFT: upstream
-    # re-syncs their nested patchelf packaging/patch pair + keep-going
-    # toplevel proof with hermes-agent realized on the floated rev.
-    hermes-agent = "REV-PINNED at 21ae0e12 (2026-11-12): upstream's nested patchelfFixed pair rejects 4/6 hunks (the 2026-11-09 gen-992 arc recurring). LIFT: upstream re-syncs their nested patchelf packaging + keep-going toplevel proof on the floated rev.";
+    # hermes-agent row REMOVED 2026-12-10 (lift ritual complete). The pin held
+    # 21ae0e12 because upstream d1db1bc6's nested patchelf-0.15.2 + patch pair
+    # rejected 4/6 hunks (the 2026-11-09 gen-992 arc). Upstream tip 770108ef
+    # (past v1.0.0) then came back green through nixpkgs-hermes: keep-going
+    # toplevel proof with hermes-agent realized + the hermes VM test, on a
+    # frozen worktree. The pair lives in upstream nix/pm-packages.nix, which
+    # is byte-identical between the two revs — the repair was upstream's
+    # packaging moving on, not ours. The forward move needed one consumer fix
+    # (the `dingtalk` extra left upstream; modules/nixos/services/hermes.nix).
+    # The input floats on main again; a new broken tip gets a fresh
+    # incident-driven rev-pin with its own LIFT condition.
     # ── 2026-11-12 root + hermes routing (the 0.15.2 patchelf mispairing) ──
     # nixpkgs row REMOVED 2026-11-20 (owner directive: "nixpkgs SHOULD NEVER
     # be REV-PINNED! NEVER!") — root re-floated to nixos-unstable,
     # proof-gated per the pin's own tools observable (keep-going toplevel
     # with the 2026-11-11 tool floats realized before deploy). The patchelf
     # half of the old LIFT was never the root's job — nixpkgs-hermes carries
-    # it (tip still ships patchelf 0.15.2, probed 2026-11-20, so that
-    # input's collapse LIFT stays unmet). Anything the float breaks gets a
+    # it (tip still ships patchelf 0.15.2, probed 2026-11-20 and again
+    # 2026-12-10, so that input's collapse LIFT stays unmet). Anything the
+    # float breaks gets a
     # fresh per-input pin with a concrete observable, never a blanket root
     # rollback (the 2026-11-06 lift precedent).
-    nixpkgs-hermes = "REV-PINNED at f9a75f41 (2026-11-12): hermes-agent's patchelfFixed patch targets 0.19-era source; this dedicated input hands hermes the gen-992/997-proven graph while the root serves the fleet (nixpkgs-llama-rag precedent). LIFT: unstable's patchelf >= 0.19 again (probe + toplevel proof), then collapse the follows back to the root.";
+    nixpkgs-hermes = "REV-PINNED at f9a75f41 (2026-11-12): hermes-agent's patchelfFixed patch targets 0.19-era source; this dedicated input hands hermes the gen-992/997-proven graph while the root serves the fleet (nixpkgs-llama-rag precedent). LIFT: unstable's patchelf >= 0.19 again (probe + toplevel proof; re-probed 2026-12-10: nixos-unstable f13cc226 still ships 0.15.2), then collapse the follows back to the root.";
     # ── 2026-10-23 deploy-rollback set (two of the original five remain) ─
     # The 2026-10-20 nixos-unstable tip broke the toplevel build in five
     # independent places at once and re-staled ten FOD hashes downstream.
