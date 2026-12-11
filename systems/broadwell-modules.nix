@@ -11,9 +11,9 @@
 #                       disks and the boot loader. The desktop is off there:
 #                       the test VM has no GPU.
 #
-# There is no install image profile: this host is installed from the generic
-# live image (LarsArtmann/SystemNix#152).
-#
+# No install image profile: this host was installed from the stock NixOS
+# installer with `nixos-install --system` (docs/services/broadwell.md); a
+# dedicated live image is tracked in LarsArtmann/SystemNix#152.
 # Deliberately thin: no service-module auto-discovery. A laptop that has to be
 # debugged over SSH from another desk should not carry evo-x2's catalogue.
 # The installed system carries the crush parity set (Home Manager, sops-nix,
