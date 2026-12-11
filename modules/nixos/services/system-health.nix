@@ -477,7 +477,7 @@ _: {
             # opens all ~100 journal files and probes an index in each), so
             # under the nightly IO storms this unit (background IO tier)
             # cannot finish even a quiet 24h kernel scan inside its 30s
-            # budget: 229 of 4905 runs timed out in 7.6 days, all inside
+            # budget: 229 of 4905 runs timed out in 7.4 days, all inside
             # storms, and every one failed the "Memcg OOM Collector"
             # check. The count is forensic with no value alert and the
             # journal keeps the lines, so a TIMED-OUT scan replays the last
@@ -1047,8 +1047,9 @@ _: {
           MEMCG_OOM_STATUS_FILE="$WALK_DIR/memcg-oom.status"
           MEMCG_OOM_STATE="${textfileDir}/.system_health_memcg_oom_state"
           # Replay budget for a TIMED-OUT scan (the nightly-storm class,
-          # memcg_oom_replay below): 7200s = 60 missed 2-minute runs. The
-          # longest observed timeout streak is 19 minutes.
+          # memcg_oom_replay): 7200s = 60 missed 2-minute runs. The
+          # longest observed timeout streak is 36 minutes (123 timeout
+          # streaks in 7.4 days, 115 of them under 10 minutes).
           MEMCG_OOM_MAX_STALE=7200
           if [ "$collect_memcg_oom" = "true" ]; then
             MEMCG_OOM_SCRAPE_ERRORS=0
