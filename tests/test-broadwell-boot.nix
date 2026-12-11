@@ -4,19 +4,21 @@
 # (systems/broadwell-modules.nix, profile = "vm": the installed configuration
 # minus the disk geometry, which the test framework supplies, and minus the
 # desktop). So this test answers "does the installed profile boot at all":
-# Home Manager activation for lars, the rendered crushrc, sops-nix with
-# nothing to decrypt, and NetworkManager taking a DHCP lease on the test
-# VM's ethernet device with no profile of broadwell's. The driver reaches the
-# guest through the test backdoor (a root shell on a virtio console), so the
-# guest needs no address for the test itself.
+# Home Manager activation for lars, the rendered crushrc, the provider keys
+# on the machine exactly when the module declared them, and NetworkManager
+# taking a DHCP lease on the test VM's ethernet device with no profile of
+# broadwell's. The driver reaches the guest through the test backdoor (a
+# root shell on a virtio console), so the guest needs no address for the
+# test itself.
 #
 # The desktop is OFF here because the test VM has no GPU; that the installed
 # machine autologins lars into labwc is pinned by
 # tests/test-broadwell-config.nix, not by a boot.
 #
 # What it does NOT prove: that broadwell.home.lan resolves (that needs the
-# dnsblockd deploy), and the armed side of the provider keys (the host has
-# no age recipient yet; tests/test-broadwell-config.nix pins the rule).
+# dnsblockd deploy). Which day the provider keys are armed is decided by
+# tests/test-broadwell-config.nix; this test only checks that the booted
+# machine agrees with that decision.
 {
   pkgs,
   inputs,
@@ -38,7 +40,17 @@ in
 
   nodes.broadwell = {
     _module.args = broadwell.specialArgs;
-    imports = broadwell.modules;
+    imports = broadwell.modules ++ [
+      # The one fact the script needs from the module: whether the provider
+      # keys are declared. Written into the guest, read by the script. (A
+      # function with a set pattern needs its parentheses inside a list.)
+      (
+        { config, lib, ... }:
+        {
+          environment.etc."broadwell-test/armed".text = lib.boolToString config.broadwell.crush.providerKeysArmed;
+        }
+      )
+    ];
     # The harness's own SSH backdoor allows root logins at the same priority
     # at which the platform module forbids password logins for root; the
     # module's value is the one under test.
@@ -51,45 +63,59 @@ in
   };
 
   testScript = ''
+    def nm_default(name):
+        # The name NetworkManager gives the profile it makes itself for a
+        # device that has none: "Wired connection <n>".
+        head, _, tail = name.partition("Wired connection ")
+        return head == "" and tail.isdigit()
+
     def the_connections(where):
-      # No profile of broadwell's: every profile stored under /run was
-      # declared by the harness (lo, and eth1, the router of the test's
-      # VLAN). First run 2026-12-11: "exactly one active connection" failed
-      # on those two.
-      stored = broadwell.succeed("ls /run/NetworkManager/system-connections/").strip().splitlines()
-      stored = sorted(name.removesuffix(".nmconnection") for name in stored)
-      assert set(stored) <= {"eth1", "lo"}, f"{where}: the stored profiles are {stored}; broadwell declares none"
-      # DHCP on the jack: the one connection on eth0 is the profile
-      # NetworkManager makes itself for a device that has none, and it asks
-      # for its address.
-      active = broadwell.succeed("nmcli --terse --fields NAME,UUID,DEVICE connection show --active").strip().splitlines()
-      on_eth0 = [line.rsplit(":", 2) for line in active if line.endswith(":eth0")]
-      assert len(on_eth0) == 1, f"{where}: the active connections on eth0 are {on_eth0}"
-      name, uuid, _ = on_eth0[0]
-      assert name not in stored, f"{where}: {name} is a stored profile, not NetworkManager's own"
-      method = broadwell.succeed(f"nmcli --terse --fields ipv4.method connection show uuid {uuid}").strip()
-      assert method.removeprefix("ipv4.method:") == "auto", f"{where}: the ipv4 method of {name} is {method}, not DHCP"
-      # The lease: the test network's DHCP server hands eth0 10.0.2.15.
-      broadwell.wait_until_succeeds("ip -4 -o address show dev eth0 | grep -q 'inet 10.0.2.15/24'")
-      # The hardware address stayed: a replaced one is locally administered
-      # (the second bit of its first octet), and the one QEMU hands out is not.
-      mac = broadwell.succeed("cat /sys/class/net/eth0/address").strip()
-      assert int(mac.split(":")[0], 16) & 0x02 == 0, f"{where}: eth0 has a locally administered address ({mac})"
+        # No profile of broadwell's. Every profile that exists was made by the
+        # harness (lo, and eth1, the router of the test's VLAN) or by
+        # NetworkManager itself for an ethernet device. First run 2026-12-11:
+        # "exactly one active connection" failed on the harness's two, the
+        # second on NetworkManager's own two.
+        stored = broadwell.succeed("ls /run/NetworkManager/system-connections/").strip().splitlines()
+        stored = sorted(name.removesuffix(".nmconnection") for name in stored)
+        foreign = [name for name in stored if name not in ("eth1", "lo") and not nm_default(name)]
+        assert foreign == [], f"{where}: profiles exist that neither the harness nor NetworkManager made: {foreign}"
+        # DHCP on the jack: the one connection on eth0 is the profile
+        # NetworkManager made for it, and it asks for its address.
+        active = broadwell.succeed("nmcli --terse --fields NAME,UUID,DEVICE connection show --active").strip().splitlines()
+        on_eth0 = [line.rsplit(":", 2) for line in active if line.endswith(":eth0")]
+        assert len(on_eth0) == 1, f"{where}: the active connections on eth0 are {on_eth0}"
+        name, uuid, _ = on_eth0[0]
+        assert nm_default(name), f"{where}: the connection on eth0 is {name}, not one NetworkManager made"
+        method = broadwell.succeed(f"nmcli --terse --fields ipv4.method connection show uuid {uuid}").strip()
+        assert method.removeprefix("ipv4.method:") == "auto", f"{where}: the ipv4 method of {name} is {method}, not DHCP"
+        # The lease: the test network's DHCP server hands eth0 10.0.2.15.
+        broadwell.wait_until_succeeds("ip -4 -o address show dev eth0 | grep -q 'inet 10.0.2.15/24'")
+        # The hardware address stayed: a replaced one is locally administered
+        # (the second bit of its first octet), and the one QEMU hands out is not.
+        mac = broadwell.succeed("cat /sys/class/net/eth0/address").strip()
+        assert int(mac.split(":")[0], 16) & 0x02 == 0, f"{where}: eth0 has a locally administered address ({mac})"
 
     def the_profile(where):
         # No unit of the installed profile failed on the way up.
         failed = broadwell.succeed("systemctl --failed --no-legend --plain").strip()
         assert failed == "", f"{where}: failed units:\n{failed}"
-        broadwell.succeed("systemctl is-active NetworkManager.service sshd.service home-manager-lars.service sops-install-secrets.service")
+        broadwell.succeed("systemctl is-active NetworkManager.service sshd.service home-manager-lars.service")
         broadwell.succeed("test -f /home/lars/.config/crush/crushrc")
         broadwell.succeed("test -f /home/lars/.config/crush/crush.json")
         broadwell.succeed("runuser -u lars -- crush --version")
-        # The unarmed/armed distinction is pinned by tests/test-broadwell-config.nix;
-        # here the secret may be absent or present, only not something else.
+        # The provider keys are on the machine exactly when the module
+        # declared them. sops-nix adds nothing at all for an empty secrets set
+        # (no unit, no activation, no package), so there is no unit to ask:
+        # the key file is the fact. The rule itself is pinned by
+        # tests/test-broadwell-config.nix.
+        armed = broadwell.succeed("cat /etc/broadwell-test/armed").strip()
         present = broadwell.succeed("if test -e /run/secrets/zai_api_key; then echo yes; else echo no; fi").strip()
-        assert present in ("yes", "no"), f"{where}: the zai key probe printed {present!r}"
+        expected = "yes" if armed == "true" else "no"
+        assert present == expected, f"{where}: the module declared the keys: {armed}, the zai key file is present: {present}"
+        if present == "yes":
+            broadwell.succeed("stat -c '%U %G %a' /run/secrets/zai_api_key | grep -qx 'lars users 400'")
         hostname = broadwell.succeed("hostname").strip()
-        assert hostname == "broadwell.home.lan", f"{where}: the hostname is {hostname!r}"
+        assert hostname == "broadwell.home.lan", f"{where}: the hostname is {hostname}"
         # The vm profile has no desktop: the test VM has no GPU.
         broadwell.fail("systemctl is-enabled greetd.service")
 
