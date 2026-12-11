@@ -127,7 +127,7 @@ Files to back up:
 
 ## Appendix: Infisical Homelab License (2026-12-11)
 
-Infisical announced a free homelab license on 2026-12-10. It was checked against this decision one day later. **The decision stands: sops-nix stays the secret store.** The license changes what the paid features cost. It changes none of the reasons for deferring Infisical, and it adds three constraints of its own.
+Infisical announced a free homelab license on 2026-12-10. It was checked against this decision one day later. **The decision stands: sops-nix stays the secret store.** The license changes what the paid features cost. It changes none of the reasons for deferring Infisical, and it adds three constraints of its own. Two of the triggers in the Decision section are met today, the count of services and the need for rotation. Neither moves the decision: the count was never a reason, and the credentials this estate needs to rotate are outside what Infisical can rotate.
 
 ### What the license is
 
@@ -146,7 +146,7 @@ Infisical announced a free homelab license on 2026-12-10. It was checked against
 
 | Reason for deferring | State on 2026-12-11 |
 | --- | --- |
-| Paid features | They cover little of this estate. Infisical lists 33 rotation templates. At most 4 of 102 key names in `platforms/nixos/secrets/` belong to a class one of them handles: `openrouter_api_key`, `geometrikks_db_password` (PostgreSQL), and the two GCP service-account keys `signoz_gcp_credentials_json` and `discordsync_gcs_credentials`. |
+| Paid features | They cover little of this estate. Infisical lists 33 rotation templates. At most 4 of 102 key names in `platforms/nixos/secrets/` belong to a class one of them handles: `openrouter_api_key`, `geometrikks_db_password` (PostgreSQL), and the two GCP service-account keys `signoz_gcp_credentials_json` and `discordsync_gcs_credentials`. The backlog points the same way: about 30 open rows are credential rotations, and Infisical has a template for one of the credentials they name. |
 | PostgreSQL, Redis, 4 GB+ RAM | Unchanged, and larger than the table in Context says. The docs' small deployment is 2 cores and 4 GB for each of 2 or more instances, PostgreSQL with 8 GB RAM and 100 GB disk, and Redis with 4 GB RAM and 30 GB SSD. |
 | Running service needed for secret access | Unchanged, with two more hard dependencies. Infisical does not start without Redis. An online license resolves its features from Infisical's license server, and an instance that starts without reaching it comes up with the free feature set. |
 | No NixOS integration | Unchanged. nixpkgs at `2786a2a72` ships only the CLI. The server ships as Docker images, a Helm chart or a `.deb` or `.rpm` package, and no NixOS module was found in nixpkgs. Docker was removed from these hosts on 2026-10-08, so running the server means packaging it in this flake. |
@@ -164,11 +164,11 @@ Infisical announced a free homelab license on 2026-12-10. It was checked against
 | --- | --- |
 | Multiple users needing secret access | Not met. |
 | CI/CD pipelines requiring dynamic secret injection | Not met. |
-| Need for secret rotation or audit logging | Met for rotation, and Infisical does not relieve it. Five open rows in `docs/todo/security.md` wait on the owner for manual key rotations (Resend, Synthetic, Context7, Gemini, zai, minimax), and none of those providers has an Infisical rotation template. No open row asks for audit logs of secret reads. |
+| Need for secret rotation or audit logging | Met for rotation, and Infisical does not relieve it. About 30 open rows in `docs/todo/*.md` are credential rotations: a key-rotation nag open on the owner since 2026-09-11, a 13-row work stream on the home-grown Pocket ID client-secret auto-rotation (`services.pocket-id.autoRotation`), and single-credential rotations blocked on the owner across `docs/todo/services.md`. Infisical has a template for one credential these rows name, the GCP service-account key. It has none for Pocket ID client secrets, Paperless, Forgejo, Stalwart, StorageBox, the gateway PSK, Netbird setup keys, or the zai, Gemini and Context7 API keys. No open row asks for audit logs of secret reads. |
 | More than ~20 services requiring managed secrets | Met, and retired as a reason. |
 | Desire for a web UI to browse and manage secrets | The license would meet it: it adds SSO to the self-hosted web UI, and that is the one thing it would add for this estate today. Whether a UI is wanted is the owner's call. |
 
-`TODO_LIST.md`, `docs/todo/*.md` and `ROADMAP.md` were searched on 2026-12-11 for open rows about rotation, dynamic secrets and audit logs of secret reads. The rotation rows are the five in `docs/todo/security.md` above; there is no row for dynamic secrets or secret-read audit logs.
+Method, 2026-12-11: open rows in `docs/todo/*.md` whose title contains `rotat`, then read by hand; `TODO_LIST.md` mirrors them as one-liners. 43 rows match. About 30 are credential work, the rest log and journal rotation. No row asks for dynamic secrets or for audit logs of secret reads.
 
 ### Verification status
 
@@ -186,7 +186,8 @@ Infisical announced a free homelab license on 2026-12-10. It was checked against
 | The license includes audit logs, or has an offline variant | Not stated: "audit" and "offline" appear on neither page | grep over both raw pages |
 | What the license enables exactly | Not in the open-source tree; the entitlements come from Infisical's license server | `backend/src/domains/platform/license/` at `Infisical/infisical` `2dd4b5c` |
 | Rotation templates and sync targets | Verified: 33 templates, no sync target for sops or git files | Docs index, 2026-12-11 |
-| Overlap with this estate | Verified from key names and consumers: at most 4 of 102 | This repo, 2026-12-11 |
+| Overlap with this estate | Verified from key names and consumers: at most 4 of 102. By backlog rows: 1 of about 30 | This repo, 2026-12-11 |
+| Home-grown Pocket ID client-secret auto-rotation is in tree | Verified in the tree; live state not probed | `modules/nixos/services/pocket-id.nix`, `scripts/pocket-id-auto-rotate.sh` |
 
 ### Open question for the owner
 
@@ -194,7 +195,7 @@ Is any part of this estate commercial? `bank-sync*.yaml`, `crm.yaml` and `geomet
 
 ### When to revisit
 
-Revisit when a second person needs scoped access to secrets, when a rotation requirement covers credentials Infisical has a template for, or when upstream ships NixOS packaging for the server. Until then the gaps listed under Negative stay open. The rotation backlog is blocked on owner actions at the providers and on the open decision about agent write access to sops files (`Decide agent sops-write capability` in `docs/todo/security.md`), not on the secret store.
+Revisit when a second person needs scoped access to secrets, when a rotation requirement covers credentials Infisical has a template for, or when upstream ships NixOS packaging for the server. Until then the gaps listed under Negative stay open. The single-credential rotations in the backlog are blocked on owner actions at the providers and on two open decisions about agent write access to sops files (`Decide agent sops-write capability` and `Add lars personal age key to .sops.yaml key_groups`, both in `docs/todo/security.md`). Neither blocker is the choice of secret store.
 
 ### Sources
 
