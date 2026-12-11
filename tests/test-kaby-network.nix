@@ -100,13 +100,17 @@ in
         # Unarmed: the host has no age recipient yet, so nothing was declared.
         kaby.fail("test -e /run/secrets/zai_api_key")
 
-    kaby.start()
+    # Without allow_reboot QEMU runs with -no-reboot and exits at the guest's
+    # reset: the first run of 2026-12-11 ended in "Shell disconnected".
+    kaby.start(allow_reboot=True)
     kaby.wait_for_unit("multi-user.target")
 
     the_address("after the first boot")
     the_rest_of_the_profile("after the first boot")
 
     # The proof the plan asked for: the address is not a one-time boot accident.
+    # The guest's shutdown waits up to 90 s for nix-daemon workers that outlived
+    # the Home Manager activation (2026-12-11), so the reboot takes a while.
     kaby.reboot()
     kaby.wait_for_unit("multi-user.target")
 

@@ -148,9 +148,11 @@ let
           crush = builtins.head (
             builtins.filter (package: (package.pname or null) == "crush") installed.environment.systemPackages
           );
+          # allowUnfree itself is never set: a pin on a missing option would
+          # throw, so the gate is read as "off unless declared".
           predicate = installed.nixpkgs.config.allowUnfreePredicate;
         in
-        !installed.nixpkgs.config.allowUnfree && predicate crush && !(predicate pkgs.hello);
+        !(installed.nixpkgs.config.allowUnfree or false) && predicate crush && !(predicate pkgs.hello);
     }
     {
       name = "installed: the provider catalog update runs daily as lars";

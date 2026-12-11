@@ -74,13 +74,17 @@ in
         # The vm profile has no desktop: the test VM has no GPU.
         broadwell.fail("systemctl is-enabled greetd.service")
 
-    broadwell.start()
+    # Without allow_reboot QEMU runs with -no-reboot and exits at the guest's
+    # reset (kaby's first run of 2026-12-11 ended in "Shell disconnected").
+    broadwell.start(allow_reboot=True)
     broadwell.wait_for_unit("multi-user.target")
 
     one_connection("after the first boot")
     the_profile("after the first boot")
 
-    # The proof that the profile is not a one-time boot accident.
+    # The proof that the profile is not a one-time boot accident. The guest's
+    # shutdown can wait on nix-daemon workers that outlived the Home Manager
+    # activation, so the reboot takes a while.
     broadwell.reboot()
     broadwell.wait_for_unit("multi-user.target")
 

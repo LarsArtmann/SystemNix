@@ -145,6 +145,6 @@ in
   kaby-config = import ./test-kaby-config.nix { inherit pkgs inputs system; };
   kaby-network = makeTest (import ./test-kaby-network.nix { inherit pkgs inputs; });
   broadwell-config = import ./test-broadwell-config.nix { inherit pkgs inputs system; };
-  broadwell-boot = makeTest (import ./test-broadwell-boot.nix { inherit inputs; });
+  broadwell-boot = makeTest (import ./test-broadwell-boot.nix { inherit pkgs inputs; });
 }
 // (import ./test-scripts.nix { inherit pkgs self; })
