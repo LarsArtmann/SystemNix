@@ -450,7 +450,7 @@ _: {
           let
             # One quoted SQL string literal. psql -v carries only the user id.
             sqlString =
-              value: "'" + lib.concatStrings (lib.stringAsChars (ch: if ch == "'" then "''" else ch) value) + "'";
+              value: "'" + lib.replaceStrings [ "'" ] [ "''" ] value + "'";
             categoryId =
               title:
               "(SELECT id FROM categories WHERE user_id = :'uid'::integer AND title = ${sqlString title} ORDER BY id LIMIT 1)";
