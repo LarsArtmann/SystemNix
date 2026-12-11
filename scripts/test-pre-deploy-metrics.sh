@@ -231,7 +231,7 @@ else
   TEST_FAILURES=$((TEST_FAILURES + 1))
 fi
 
-echo "=== Fixture N: node exporter endpoint unreachable — its whole vocabulary is unverifiable, never a phantom ==="
+echo "=== Fixture N: node exporter endpoint unreachable: its whole vocabulary is unverifiable, never a phantom ==="
 reset_env
 # shellcheck disable=SC2034
 NODE_EXPORTER_UP=false

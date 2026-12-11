@@ -60,7 +60,7 @@ metrics_gate_classify_absence() {
     # 2026-12-11: the exporter probe itself timed out in an I/O storm while
     # the exporter was alive, and 77 metrics it serves read as phantom. An
     # answer that never came is no evidence of absence.
-    warn "Metric '$metric' absent (node exporter endpoint unreachable — infrastructure signal, not a phantom verdict; the gatus checks that scrape it own the outage alerting)"
+    warn "Metric '$metric' absent (node exporter endpoint unreachable: infrastructure signal, not a phantom verdict; the gatus checks that scrape it own the outage alerting)"
   else
     fail "Metric '$metric' ABSENT — Gatus health check will be permanently RED (phantom metric)"
     return 1

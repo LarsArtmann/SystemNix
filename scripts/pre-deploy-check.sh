@@ -914,7 +914,7 @@ if [ -e "$PROBE_DIR/node-exporter.ok" ]; then
   cat "$PROBE_DIR/node-exporter.body" >>"$METRICS_FILE"
   NODE_EXPORTER_UP=true
 else
-  warn "Node exporter (port ${node_exporter_retry_port}) not responding (5s and 60s probes) — the metrics it serves are UNVERIFIED: their absences below are downgraded to warnings (infrastructure signal, never a phantom verdict)"
+  warn "Node exporter (port ${node_exporter_retry_port}) not responding (5s and 60s probes): the metrics it serves are UNVERIFIED, their absences below are downgraded to warnings (infrastructure signal, never a phantom verdict)"
 fi
 
 if [ -e "$PROBE_DIR/monitor365.ok" ]; then
