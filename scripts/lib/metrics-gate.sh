@@ -16,8 +16,8 @@
 #   CV_METRICS / CV_ENDPOINT_UP
 #   BANKSYNC_METRICS / BANKSYNC_UP
 #   FORGEJO_SCAN_FAILED / POCKET_ID_SCAN_FAILED / TEXTFILE_SCRAPE_ERROR
-#   NODE_EXPORTER_UP    — false only when the exporter probe itself failed
-#                         (unset reads as up: the default stays fail-closed)
+#   NODE_EXPORTER_UP    (false only when the exporter probe itself failed;
+#                         unset reads as up, so the default stays fail-closed)
 metrics_gate_classify_absence() {
   local metric="$1"
   # Anchor: the metric-name charset is [a-zA-Z0-9_:], so the char after the
