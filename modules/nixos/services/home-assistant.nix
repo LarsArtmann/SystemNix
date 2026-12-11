@@ -410,14 +410,15 @@ _: {
 
       options.services.home-assistant.energyPrice = lib.mkOption {
         type = lib.types.addCheck lib.types.float (price: price >= 0);
-        default = 1.04;
+        default = 1.10;
         description = ''
           Price of one kWh in PLN: the number the "metered plug cost"
           sensors multiply energy with. It is the initial value of the
           input_number.electricity_price helper, which the owner edits in
-          the UI. The default is the average variable all-in price of a
-          Polish household tariff in 2026 (energy 0.62 + distribution and
-          per-kWh fees; 0.97-1.10 by operator, URE-approved 2026 tariffs).
+          the UI. The default is the owner's figure (2026-12-11): the top of
+          the range of variable all-in prices of a Polish household tariff in
+          2026 (energy plus distribution and per-kWh fees; 0.97-1.10 by
+          operator, URE-approved 2026 tariffs).
         '';
       };
 
