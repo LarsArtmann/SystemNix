@@ -494,85 +494,97 @@ in
         "${config.networking.networkmanager.package}/bin/nmcli connection up kaby-lan";
     })
 
-    (lib.mkIf cfg.crush.enable {
-      assertions = [
-        {
-          assertion = (options ? home-manager) && (options.home-manager ? users);
-          message =
-            "kaby.crush.enable declares the primary user's Home Manager home: "
-            + "import home-manager.nixosModules.home-manager (systems/kaby-modules.nix).";
-        }
-        {
-          assertion = (options ? sops) && (options.sops ? secrets);
-          message =
-            "kaby.crush.enable renders the provider keys through sops-nix: "
-            + "import sops-nix.nixosModules.sops (systems/kaby-modules.nix).";
-        }
-        {
-          assertion = config.users.users.${config.users.primaryUser}.isNormalUser or false;
-          message = "kaby.crush.enable needs the primary user (${config.users.primaryUser}) as a normal user.";
-        }
-      ];
+    (lib.mkIf cfg.crush.enable (
+      {
+        assertions = [
+          {
+            assertion = (options ? home-manager) && (options.home-manager ? users);
+            message =
+              "kaby.crush.enable declares the primary user's Home Manager home: "
+              + "import home-manager.nixosModules.home-manager (systems/kaby-modules.nix).";
+          }
+          {
+            assertion = (options ? sops) && (options.sops ? secrets);
+            message =
+              "kaby.crush.enable renders the provider keys through sops-nix: "
+              + "import sops-nix.nixosModules.sops (systems/kaby-modules.nix).";
+          }
+          {
+            assertion = config.users.users.${config.users.primaryUser}.isNormalUser or false;
+            message =
+              "kaby.crush.enable needs the primary user (${config.users.primaryUser}) as a normal user.";
+          }
+        ];
 
-      environment.systemPackages = [ pkgs.nur.repos.charmbracelet.crush ];
+        environment.systemPackages = [ pkgs.nur.repos.charmbracelet.crush ];
 
-      home-manager.users.${config.users.primaryUser} = {
-        imports = [ ./home.nix ];
-        # The rc's one host-coupled value: with the AI server on, crush's
-        # llama.cpp provider talks to it over loopback (evo-x2 passes the same
-        # kind of value in platforms/nixos/users/home.nix).
-        programs.crush-config.llamacppBaseUrl = lib.mkIf cfg.ai.enable "http://127.0.0.1:${toString cfg.ai.port}/v1";
-      };
-
-      systemd = {
-        timers.crush-update-providers = {
-          description = "Daily Crush AI provider update";
-          timerConfig = {
-            OnCalendar = "00:00";
-            Persistent = true;
-            RandomizedDelaySec = "30m";
-          };
-          wantedBy = [ "timers.target" ];
-        };
-        services.crush-update-providers = {
-          description = "Update Crush AI providers";
-          # Runs as the user whose crush sessions read the provider catalog;
-          # root never opens crush here.
-          serviceConfig = {
-            Type = "oneshot";
-            User = config.users.primaryUser;
-            Group = "users";
-            ExecStart = "${lib.getExe' pkgs.nur.repos.charmbracelet.crush "crush"} update-providers";
-            StandardOutput = "journal";
-            StandardError = "journal";
-          };
-        };
-      };
-
-      # The identity of the host is its SSH host key, the fleet's rule. The
-      # shared secret module sets the same two values; it is not imported
-      # here (systems/kaby-modules.nix says why).
-      sops = {
-        age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-        gnupg.sshKeyPaths = [ ];
-      };
-
-      # Declared only once kaby's recipient is in the file: sops-nix installs
-      # every declared secret in one transaction, and a file the host cannot
-      # decrypt would fail the activation (docs/agents/secrets.md).
-      sops.secrets = lib.optionalAttrs cfg.crush.providerKeysArmed (
-        builtins.listToAttrs (
-          map (name: {
-            inherit name;
-            value = {
-              sopsFile = cfg.crush.providerKeysFile;
-              owner = config.users.primaryUser;
-              group = "users";
-              mode = "0400";
+        systemd = {
+          timers.crush-update-providers = {
+            description = "Daily Crush AI provider update";
+            timerConfig = {
+              OnCalendar = "00:00";
+              Persistent = true;
+              RandomizedDelaySec = "30m";
             };
-          }) providerKeys
-        )
-      );
-    })
+            wantedBy = [ "timers.target" ];
+          };
+          services.crush-update-providers = {
+            description = "Update Crush AI providers";
+            # Runs as the user whose crush sessions read the provider catalog;
+            # root never opens crush here.
+            serviceConfig = {
+              Type = "oneshot";
+              User = config.users.primaryUser;
+              Group = "users";
+              ExecStart = "${lib.getExe' pkgs.nur.repos.charmbracelet.crush "crush"} update-providers";
+              StandardOutput = "journal";
+              StandardError = "journal";
+            };
+          };
+        };
+      }
+      # An option that no imported module declares is an eval error even under
+      # `mkIf false`, so the two consumers of this block are guarded with
+      # `options ?` instead of relying on the enable flag alone. The image
+      # imports neither module; with crush enabled the assertions above then
+      # name the one that is missing.
+      // lib.optionalAttrs (options ? home-manager) {
+        home-manager.users.${config.users.primaryUser} = {
+          imports = [ ./home.nix ];
+          # The rc's one host-coupled value: with the AI server on, crush's
+          # llama.cpp provider talks to it over loopback (evo-x2 passes the
+          # same kind of value in platforms/nixos/users/home.nix).
+          programs.crush-config.llamacppBaseUrl =
+            lib.mkIf cfg.ai.enable "http://127.0.0.1:${toString cfg.ai.port}/v1";
+        };
+      }
+      // lib.optionalAttrs (options ? sops) {
+        sops = {
+          # The identity of the host is its SSH host key, the fleet's rule.
+          # The shared secret module sets the same two values; it is not
+          # imported here (systems/kaby-modules.nix says why).
+          age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+          gnupg.sshKeyPaths = [ ];
+
+          # Declared only once kaby's recipient is in the file: sops-nix
+          # installs every declared secret in one transaction, and a file the
+          # host cannot decrypt would fail the activation
+          # (docs/agents/secrets.md).
+          secrets = lib.optionalAttrs cfg.crush.providerKeysArmed (
+            builtins.listToAttrs (
+              map (name: {
+                inherit name;
+                value = {
+                  sopsFile = cfg.crush.providerKeysFile;
+                  owner = config.users.primaryUser;
+                  group = "users";
+                  mode = "0400";
+                };
+              }) providerKeys
+            )
+          );
+        };
+      }
+    ))
   ];
 }
