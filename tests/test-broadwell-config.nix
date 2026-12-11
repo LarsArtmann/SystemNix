@@ -51,7 +51,9 @@ let
   keyFile =
     recipients:
     "sops:\n    age:\n"
-    + lib.concatMapStrings (r: "        - recipient: ${r}\n          enc: |\n            LS0tCg==\n") recipients
+    + lib.concatMapStrings (
+      r: "        - recipient: ${r}\n          enc: |\n            LS0tCg==\n"
+    ) recipients
     + "    mac: ENC[AES256_GCM,data:x]\nzai_api_key: ENC[AES256_GCM,data:y]\n";
   armedWith =
     sopsYamlText: keyFileText:
@@ -80,12 +82,16 @@ let
     }
     {
       name = "installed: the desktop and crush are on, NetworkManager with them";
-      pass = installed.broadwell.desktop.enable && installed.broadwell.crush.enable && installed.networking.networkmanager.enable;
+      pass =
+        installed.broadwell.desktop.enable
+        && installed.broadwell.crush.enable
+        && installed.networking.networkmanager.enable;
     }
     {
       name = "installed: DHCP everywhere: no connection profile and no no-auto-default";
-      pass = installed.networking.networkmanager.ensureProfiles.profiles == { }
-      && !((installed.networking.networkmanager.settings.main or { }) ? no-auto-default);
+      pass =
+        installed.networking.networkmanager.ensureProfiles.profiles == { }
+        && !((installed.networking.networkmanager.settings.main or { }) ? no-auto-default);
     }
     {
       name = "installed: the root filesystem is the nixos-broadwell label";
@@ -101,15 +107,17 @@ let
     }
     {
       name = "installed: greetd logs lars in without a prompt into the labwc session";
-      pass = installed.services.greetd.enable
-      && installed.services.greetd.settings.default_session.user == "lars"
-      && lib.hasInfix "labwc-autologin" installed.services.greetd.settings.default_session.command;
+      pass =
+        installed.services.greetd.enable
+        && installed.services.greetd.settings.default_session.user == "lars"
+        && lib.hasInfix "labwc-autologin" installed.services.greetd.settings.default_session.command;
     }
     {
       name = "installed: both accounts are key-only and sshd refuses passwords";
-      pass = installed.users.users.lars.hashedPassword == "!"
-      && installed.users.users.root.hashedPassword == "!"
-      && installed.services.openssh.settings.PasswordAuthentication == false;
+      pass =
+        installed.users.users.lars.hashedPassword == "!"
+        && installed.users.users.root.hashedPassword == "!"
+        && installed.services.openssh.settings.PasswordAuthentication == false;
     }
     {
       name = "installed: system.stateVersion is the nixpkgs pin's release";
@@ -117,16 +125,21 @@ let
     }
     {
       name = "installed: fish for lars, bash for root";
-      pass = installed.users.users.lars.shell.outPath == pkgs.fish.outPath && installed.users.users.root.shell.outPath == pkgs.bashInteractive.outPath;
+      pass =
+        installed.users.users.lars.shell.outPath == pkgs.fish.outPath
+        && installed.users.users.root.shell.outPath == pkgs.bashInteractive.outPath;
     }
     {
       name = "installed: crush is on the system PATH";
-      pass = builtins.any (package: (package.pname or null) == "crush") installed.environment.systemPackages;
+      pass = builtins.any (
+        package: (package.pname or null) == "crush"
+      ) installed.environment.systemPackages;
     }
     {
       name = "installed: the provider catalog update runs daily as lars";
-      pass = installed.systemd.timers ? crush-update-providers
-      && installed.systemd.services.crush-update-providers.serviceConfig.User == "lars";
+      pass =
+        installed.systemd.timers ? crush-update-providers
+        && installed.systemd.services.crush-update-providers.serviceConfig.User == "lars";
     }
     {
       name = "installed: lars has a Home Manager home";
@@ -138,9 +151,10 @@ let
     }
     {
       name = "installed: lars' ssh config knows broadwell and evo-x2";
-      pass = larsHome.programs.ssh.settings.broadwell.data.HostName == broadwellRecord
-      && larsHome.programs.ssh.settings ? ${broadwellRecord}
-      && larsHome.programs.ssh.settings.evo-x2.data.HostName == "192.168.1.150";
+      pass =
+        larsHome.programs.ssh.settings.broadwell.data.HostName == broadwellRecord
+        && larsHome.programs.ssh.settings ? ${broadwellRecord}
+        && larsHome.programs.ssh.settings.evo-x2.data.HostName == "192.168.1.150";
     }
     {
       name = "installed: while unarmed, no secret is declared";
@@ -148,19 +162,21 @@ let
     }
     {
       name = "installed: once armed, exactly the three provider keys are declared for lars";
-      pass = !armed || (
-        lib.sort builtins.lessThan declaredKeys == lib.sort builtins.lessThan providerKeys
-        && builtins.all (
-          name:
-          let
-            secret = installed.sops.secrets.${name};
-          in
-          secret.sopsFile == installed.broadwell.crush.providerKeysFile
-          && secret.owner == "lars"
-          && secret.group == "users"
-          && secret.mode == "0400"
-        ) providerKeys
-      );
+      pass =
+        !armed
+        || (
+          lib.sort builtins.lessThan declaredKeys == lib.sort builtins.lessThan providerKeys
+          && builtins.all (
+            name:
+            let
+              secret = installed.sops.secrets.${name};
+            in
+            secret.sopsFile == installed.broadwell.crush.providerKeysFile
+            && secret.owner == "lars"
+            && secret.group == "users"
+            && secret.mode == "0400"
+          ) providerKeys
+        );
     }
     {
       name = "arming rule: no `&broadwell` anchor in .sops.yaml, not armed";
@@ -179,10 +195,11 @@ let
     }
     {
       name = "arming rule: a reinstalled host (new anchor, file still on the old key), not armed";
-      pass = armedWith (sopsYaml (recipient "n")) (keyFile [
-        (recipient "e")
-        (recipient "b")
-      ]) == false;
+      pass =
+        armedWith (sopsYaml (recipient "n")) (keyFile [
+          (recipient "e")
+          (recipient "b")
+        ]) == false;
     }
   ];
   broken = map (case: case.name) (builtins.filter (case: !case.pass) cases);
@@ -210,4 +227,3 @@ else
     or the arming rule changed. The names above say which pin broke; the
     design is in docs/services/broadwell.md.
   ''
-
