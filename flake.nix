@@ -302,7 +302,17 @@
       # LIFT: upstream re-syncs their nested patchelf packaging/patch pair
       # + keep-going toplevel proof with hermes-agent realized on the
       # floated rev.
-      url = "github:NousResearch/hermes-agent/21ae0e1238fdf466fa52a85a6ebf75d6899e49da";
+      # PIN LIFTED 2026-12-10 (lift ritual complete): upstream tip 770108ef
+      # (past v1.0.0) is green through this graph — keep-going toplevel proof
+      # rc=0 with hermes-agent realized (venv, webapp, tui, pm chain) plus
+      # checks.x86_64-linux.hermes, on a frozen worktree. The 4/6-hunk
+      # mispairing is gone under nixpkgs-hermes: upstream's nix/pm-packages.nix
+      # (the patchelfFixed pair) is byte-identical to 21ae0e12's. The forward
+      # move needed one consumer fix: the `dingtalk` extra left upstream (now a
+      # Hermes Labs plugin) and was dropped from hermes.nix
+      # extraDependencyGroups — naming a removed extra fails every evo-x2
+      # eval. The lock holds the proven rev; the URL tracks main again.
+      url = "github:NousResearch/hermes-agent?ref=main";
     };
 
     # monitor365 — Device monitoring agent (Rust)
@@ -714,7 +724,7 @@
     # can install a different node_modules tree and break the FOD hash.
     # Update by bumping the tag (and re-verifying the CLI + `qmd mcp`).
     qmd = {
-      url = "github:tobi/qmd/v2.8.3";
+      url = "github:tobi/qmd/v2.9.0";
     };
 
     # Shared Go libraries — single source of truth for all Go tool repos.
