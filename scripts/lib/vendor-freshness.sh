@@ -599,8 +599,15 @@ vendor_freshness_run_gate() {
   fi
   [ "$audit_failed" -eq 0 ] || leg_failed=1
 
+  # Non-zero on any failure: the verdicts are the callbacks, but a status that
+  # reports success while they report FAIL is the phantom-green class this
+  # gate exists to stop, and 2026-12-11 the 22:58 deploy recorded exit 0 after
+  # 21 STALE verdicts with nothing switched, so no single witness may be the
+  # only one. Callers keep running the battery on purpose (§12+ still proves
+  # the rest of the host), so they guard the call with `|| true` and let the
+  # FAIL-count summary decide the exit.
   if [ "$leg_failed" -ne 0 ]; then
-    return 0
+    return 1
   fi
   desc=""
   if [ "$fod_count" -gt 0 ]; then

@@ -421,7 +421,10 @@ if [ "$SECTION11_ONLY" = true ]; then
   # (same sourced-lib indirection as the OB_PASS producers above).
   # shellcheck disable=SC2034
   VENDOR_FRESHNESS_PASS=pass VENDOR_FRESHNESS_FAIL=fail
-  vendor_freshness_run_gate
+  # `|| true`: the gate returns non-zero on failure now, and this block's own
+  # FAIL-count summary owns the exit (a set -e abort here would exit before
+  # printing why).
+  vendor_freshness_run_gate || true
   echo ""
   echo "=== Summary: $PASS passed, $WARN warnings, $FAIL failed ==="
   if [ "$FAIL" -gt 0 ]; then
@@ -1237,7 +1240,9 @@ echo "11. vendorHash freshness (deploy FOD set realised + store-record audit)"
 # SC2034: callbacks are read inside the sourced vendor-freshness.sh.
 # shellcheck disable=SC2034
 VENDOR_FRESHNESS_PASS=pass VENDOR_FRESHNESS_FAIL=fail
-vendor_freshness_run_gate
+# `|| true`: the gate returns non-zero on failure now, and §12-§22 must still
+# run (one battery gives the whole picture); the final summary exits on FAIL.
+vendor_freshness_run_gate || true
 
 # 12. ExecStart executables exist — 203/EXEC prevention
 # A unit whose ExecStart path doesn't exist fails instantly with status=203/EXEC,

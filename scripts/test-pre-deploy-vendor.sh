@@ -613,10 +613,12 @@ vf_empty_store
 vf_fresh_receipts
 VF_STUB_DRYRUN_OUT="$FIX_NOISE_CACHED"
 VF_STUB_DRYRUN_RC=0
-vendor_freshness_run_gate >/dev/null
+vf_rc=0
+vendor_freshness_run_gate >/dev/null || vf_rc=$?
 expect_match "${vf_verdicts#|}" "PASS vendorHash valid — nothing to build locally (the preview substitutes or is fully cached, so no compile consults a FOD) \[tree deadbee\* (1 benign nix error line(s) ignored)\]" "flow: cached preview with noise passes"
 expect_eq "$(vf_closure_calls)" "0" "flow: a non-building preview skips both legs"
 expect_eq "$(vf_realised)" "" "flow: a non-building preview realises nothing"
+expect_eq "$vf_rc" "0" "gate: a passing verdict also returns status 0"
 
 # G4 THE REAL 2026-11-27 CAPTURE: one keep-going realise of three FODs,
 # two stale. One FAIL per stale FOD with its own got-hash, and no second
@@ -638,7 +640,8 @@ VF_STUB_BUILD_RC=1
 VF_STUB_BUILD_FAILED="vf-leg1-225614-bad1-go-modules
 vf-leg1-225614-bad2-go-modules"
 vf_stdout_file=$(mktemp)
-vendor_freshness_run_gate >"$vf_stdout_file" 2>&1
+vf_rc=0
+vendor_freshness_run_gate >"$vf_stdout_file" 2>&1 || vf_rc=$?
 vf_stdout=$(cat "$vf_stdout_file")
 rm -f "$vf_stdout_file"
 vf_stale_names() {
@@ -652,6 +655,7 @@ expect_eq "$(vf_fail_count)" "2" "flow: two stale FODs are two FAILs, no third f
 expect_eq "$(printf '%s' "$vf_stdout" | grep -c 'hash mismatch in fixed-output derivation')" "2" "flow: the gate output carries both verbatim blocks fod-hash-diff parses"
 expect_eq "$(vendor_freshness_mismatch_pairs "$vf_stdout" | wc -l)" "2" "flow: the §11 log is a batch-repair input as-is"
 expect_eq "$(printf '%s' "$vf_verdicts" | grep -c 'NOT REALISED')" "0" "flow: a FOD whose failed build was reported is not reported twice"
+expect_eq "$vf_rc" "1" "gate: a stale FOD set returns a non-zero status, not only FAIL callbacks"
 
 # G5 noise alone, non-zero exit, no plan: fail closed.
 VF_STUB_DRYRUN_OUT="$FIX_NOISE_CACHED"
