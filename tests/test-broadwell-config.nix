@@ -5,8 +5,9 @@
 #   nixosConfigurations.broadwell   the installed laptop: the desktop and the
 #                                   crush parity set
 #
-# There is no install image for this host (the generic live image is used),
-# so unlike kaby nothing here compares two hosts. What is pinned instead:
+# There is no install image for this host (it is installed from the stock NixOS
+# installer), so unlike kaby nothing here compares two hosts. What is pinned
+# instead:
 # the installed configuration's own shape (DNS record, DHCP on every device,
 # the two labelled partitions, the desktop, key-only accounts), and the rule
 # that decides when the provider keys are declared. That rule is exercised
@@ -99,7 +100,7 @@ let
       pass = installed.boot.blacklistedKernelModules == [ "nouveau" ];
     }
     {
-      name = "installed: greetd autologins lars into the labwc session";
+      name = "installed: greetd logs lars in without a prompt into the labwc session";
       pass = installed.services.greetd.enable
       && installed.services.greetd.settings.default_session.user == "lars"
       && lib.hasInfix "labwc-autologin" installed.services.greetd.settings.default_session.command;
