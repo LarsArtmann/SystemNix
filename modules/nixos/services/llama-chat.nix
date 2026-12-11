@@ -563,7 +563,7 @@ _: {
         ctxSize = lib.mkOption {
           type = lib.types.int;
           default = 131072;
-          description = "Context window (tokens). Qwen4-35B-A3B is a hybrid recurrent/attention MoE: by the GGUF header's shapes only 10 of 41 layers keep a KV cache (2 kv heads x 256 dim -> ~20 KiB/token), so 128k costs ~2.5 GiB of KV at f16 and about half that at q8_0; native max is 1048576. 128k covers long email threads with tool-call history at ~27x the measured real turn (4.9k tokens). Verify the live buffers after any bump: llama.cpp's buffer plan decides, not this arithmetic.";
+          description = "Context window (tokens). Qwen4-35B-A3B is a hybrid recurrent/attention MoE: by the GGUF header's shapes only 10 of 41 layers keep a KV cache (2 kv heads x 256 dim -> ~20 KiB/token), so 128k costs ~2.5 GiB of KV at f16 and about half that at q8_0; native max is 1048576. 128k covers long email threads with tool-call history at ~27x the measured real turn (4.9k tokens). Measured in the server's own log on 2026-12-11 at 131072 with q8_0: a 1360 MiB KV buffer (131072 cells, 10 layers), a 63 MiB recurrent state and 625 MiB of compute buffers. After any bump read those lines again: llama.cpp's buffer plan decides, not this arithmetic.";
         };
 
         thinkingDefault = lib.mkOption {
