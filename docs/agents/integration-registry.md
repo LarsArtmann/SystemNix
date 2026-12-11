@@ -217,6 +217,7 @@ drift red. Regenerate after any registry change:
 | gotenberg | — | — | none | gotenberg | — | — |
 | health-dashboard | health | 8103 | protected | health-dashboard | 2 | — |
 | hermes | — | — | none | hermes | — | — |
+| home-assistant | hass | 8117 | plain | home-assistant | 2 | — |
 | immich | immich | 2283 | plain | immich | — | /mnt/pool/services/immich/database-backup |
 | inboxclean | inbox | 8099 | protected | inboxclean | 6 | /mnt/pool/backups/inboxclean |
 | indexer-web | index | 8105 | protected | indexer-web | 2 | — |

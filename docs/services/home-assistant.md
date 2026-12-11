@@ -96,6 +96,8 @@ The arithmetic of the cost sensors was proven with two fake Shelly-style sensors
 - **The check reports a rejected config three ways**: collected errors, collected warnings keyed by the component, and `Invalid config for …` lines it only logs (the template schema does that). A gate that reads the errors alone is green on a typo that switches every sensor off; the first version of this gate was (2026-12-11). The gate fails on all three and is pinned by three build legs in `scripts/negative-test-lints.sh`.
 - **nixpkgs ships some component packages at another version than Home Assistant's pin.** The check then refuses to process the component and says so in one general warning. The gate accepts such a pin when the package is present at any version, and fails when a package is missing altogether.
 - `/api/discovery_info` answers 404 on this version. The token-free probes are `/` and `/auth/providers`.
+- **The plug's relay after a reboot follows its power-on behaviour.** This unit came with `match input`, so its relay was OFF after a reboot at 21:38:31 on 2026-12-11 and the display went black (`Shelly.GetStatus`: `output: false`, `source: init`). It is ON now (`Switch.SetConfig` with `{"id": 0, "config": {"initial_state": "on"}}`, no restart needed), so a reboot can no longer switch the display off. What rebooted the plug was not determined (`reset_reason` 4).
+- **Shelly RPC shape (firmware 1.8.99):** `POST http://<plug>/rpc` with `{"id": 1, "method": "Shelly.GetStatus"}`. The component keys carry their index (`"switch:0"`, not `switch` then `0`), and `Switch.SetConfig` wraps its fields in `config`; a wrong shape answers `-103 Missing or bad argument`. Never send `Switch.Set` from a probe: it is the relay.
 - Jinja binds `| filter` tighter than `*`: a cost template needs the whole product in parentheses before `| round(2)`.
 - Caddy dials `localhost:8117` and the server binds `127.0.0.1` only; that works, but a second listener on `::1` would not be reached.
 - A transient-unit probe of this unit must pass its command on the `systemd-run` command line: `ProtectHome=yes` also hides `/run/user`, and `PrivateTmp=yes` hides `/tmp`, so a launcher file under either dies with exit status 203 (`EXEC`, "No such file or directory"). Inside such a unit `cp` needs its absolute path, and `SystemCallFilter` must be passed as two properties.
@@ -111,6 +113,8 @@ journalctl -u home-assistant -n 50 --no-pager  # no "Setup failed", no "Invalid 
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8117/                   # 200
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8117/auth/providers     # 400 before onboarding, 200 after
 curl -s -o /dev/null -w '%{http_code}\n' https://hass.home.lan/auth/providers     # the same through Caddy
+curl -s -X POST http://192.168.1.33/rpc -H 'Content-Type: application/json' \
+  -d '{"id":1,"method":"Shelly.GetStatus"}' | grep -o '"output":[a-z]*'   # true: the plug's relay is on
 ```
 
 The build-time gate alone: `nix build --no-link -L '.#nixosConfigurations.evo-x2.config.services.home-assistant.configCheck'`; its build log ends with the JSON report.

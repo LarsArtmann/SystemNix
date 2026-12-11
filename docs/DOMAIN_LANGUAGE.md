@@ -107,6 +107,15 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **parca-agent**      | The root eBPF sampler behind Parca: 19 samples per second per CPU, every process, kernel and user stacks, nothing instrumented. While it is dead no samples are collected, although the server keeps serving what it stored |
 | **Profile freshness** | `parca_profile_fresh{window="10m"}`: 1 while the Parca server holds process labels for the last 10 minutes. The gauge that separates an idle host from a blind one |
 
+## Home Energy Metering
+
+| Term | Definition |
+| --- | --- |
+| **Home Assistant** | nixpkgs `services.home-assistant` on `127.0.0.1:8117`, fronted as `hass.home.lan`. It has one job, reading the metered plug and pricing its energy; no other automation runs through it. It signs users in itself, so its vHost is plain |
+| **Metered plug** | The Shelly Plug M Gen3 behind an LG display, read by Home Assistant's `shelly` integration over the LAN. The cost sensors sum every `shelly` entity by device class, so a second plug joins the sum without a config change |
+| **Electricity price** | The `input_number.electricity_price` helper in PLN per kWh: what the owner pays, all-in. It starts at `services.home-assistant.energyPrice` (1.10) and is edited in the UI |
+| **HTTP settings store** | `/var/lib/hass/.storage/http`, where Home Assistant keeps bind address, port and trusted proxies from 2026.12 on. The module renders it at build time and the unit seeds it at the first start; a YAML `http:` block is only a five-minute trial there, and the module refuses one |
+
 ## Service Patterns
 
 | Term                       | Definition                                                                                                                    |
