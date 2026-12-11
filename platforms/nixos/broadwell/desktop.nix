@@ -25,7 +25,7 @@ let
   system = pkgs.stdenv.hostPlatform.system;
 
   # Passed in as a module argument by systems/broadwell-modules.nix.
-  helium =
+  heliumBrowser =
     helium.packages.${system}.default
       or (throw "the helium flake has no browser for ${system}: the broadwell desktop needs packages.${system}.default");
 
@@ -171,7 +171,7 @@ let
   '';
 in
 lib.mkIf config.broadwell.desktop.enable {
-  # Mesa with the Intel driver; nothing enables it for this host so far.
+  # Mesa with the Intel driver: nothing else on this host enables graphics.
   hardware.graphics = {
     enable = true;
     # VA-API for Broadwell.
@@ -189,8 +189,8 @@ lib.mkIf config.broadwell.desktop.enable {
     };
   };
   # greetd is wanted by graphical.target, which nothing reaches on this host
-  # (no display-manager service, default target stays multi-user), so the
-  # compositor never started after the first deploy. Anchor it lower instead.
+  # (no display-manager service, default target stays multi-user). The Pi lost
+  # its compositor that way (rpi3/desktop.nix), so anchor it lower.
   systemd.services.greetd.wantedBy = [ "multi-user.target" ];
 
   # labwc ships the user target that ties graphical-session.target to it.
@@ -262,7 +262,7 @@ lib.mkIf config.broadwell.desktop.enable {
     home.packages = [
       pkgs.git
       pkgs.grim
-      helium
+      heliumBrowser
       heliumOpen
     ];
 
@@ -314,7 +314,7 @@ lib.mkIf config.broadwell.desktop.enable {
       };
       Service = {
         Type = "simple";
-        ExecStart = "${lib.getExe helium} ${lib.concatStringsSep " " heliumFlags}";
+        ExecStart = "${lib.getExe heliumBrowser} ${lib.concatStringsSep " " heliumFlags}";
         Restart = "on-failure";
         RestartSec = 10;
         OOMScoreAdjust = 900;

@@ -82,7 +82,7 @@ in
   ];
 
   options.broadwell = {
-    desktop.enable = lib.mkEnableOption "the labwc desktop on broadwell (greetd autologin + labwc + Helium + foot + audio)";
+    desktop.enable = lib.mkEnableOption "the labwc desktop on broadwell (greetd autologin into labwc, Helium, foot, audio)";
 
     # broadwell's one address in the LAN. Read-only on purpose: the single
     # source is platforms/common/dns-local.nix (hostRecords.broadwell), the
@@ -269,6 +269,17 @@ in
       };
     }
 
+    (lib.mkIf cfg.desktop.enable {
+      assertions = [
+        {
+          assertion = (options ? home-manager) && (options.home-manager ? users);
+          message =
+            "broadwell.desktop.enable adds to the primary user's Home Manager home: "
+            + "import home-manager.nixosModules.home-manager (systems/broadwell-modules.nix).";
+        }
+      ];
+    })
+
     (lib.mkIf cfg.crush.enable (
       {
         assertions = [
@@ -288,12 +299,6 @@ in
             assertion = config.users.users.${config.users.primaryUser}.isNormalUser or false;
             message =
               "broadwell.crush.enable needs the primary user (${config.users.primaryUser}) as a normal user.";
-          }
-          {
-            assertion = !cfg.desktop.enable || ((options ? home-manager) && (options.home-manager ? users));
-            message =
-              "broadwell.desktop.enable adds to the primary user's Home Manager home: "
-              + "import home-manager.nixosModules.home-manager (systems/broadwell-modules.nix).";
           }
         ];
 
