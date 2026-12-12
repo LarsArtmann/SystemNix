@@ -85,20 +85,27 @@ let
     builtins.length (lib.filter (t: t.name == "Knowledge Graph") enabled.services.papdashboard.extraTiles);
   tileIcon = if tile == null then null else enabled.services.papdashboard.extraIcons.${tile.icon} or null;
   pretty = lib.generators.toPretty { };
+  # Context-free copies for substring tests and failure messages: a regex
+  # built from a string that refers to a store path is rejected by eval,
+  # and so is a derivation input carrying one.
+  root = builtins.unsafeDiscardStringContext (toString package);
+  vhostText = builtins.unsafeDiscardStringContext vhost;
 
-  # Every systemd unit-shaped namespace: a static site must add none.
+  # Every systemd unit-shaped namespace: a static site must add none. The
+  # first five are attrsets keyed by unit name; mounts is a list of unit
+  # definitions (its name is the mount point).
   unitNames =
     cfg:
     lib.concatLists (
-      map (kind: builtins.attrNames (cfg.systemd.${kind} or { })) [
+      map (kind: builtins.attrNames cfg.systemd.${kind}) [
         "services"
         "timers"
         "paths"
         "sockets"
-        "mounts"
         "slices"
       ]
-    );
+    )
+    ++ map (mount: mount.where or "") cfg.systemd.mounts;
   knowledgeUnits = cfg: builtins.filter (name: lib.hasPrefix "knowledge" name) (unitNames cfg);
 
   integrationFailures =
@@ -124,7 +131,9 @@ let
         { services.integration.knowledge-graph.subdomain = lib.mkForce "ghost-zone"; }
       ];
     in
-    builtins.any (a: lib.hasInfix "ghost-zone" a.message) (integrationFailures moved);
+    builtins.any (a: lib.hasInfix "ghost-zone" (builtins.unsafeDiscardStringContext a.message)) (
+      integrationFailures moved
+    );
 
   cases = [
     {
@@ -163,13 +172,13 @@ let
     }
     {
       name = "caddy-file-server-with-auth-split";
-      msg = "the vHost must be a file_server over the package root behind the forward-auth / LAN-bypass split, got: ${vhost}";
+      msg = "the vHost must be a file_server over the package root behind the forward-auth / LAN-bypass split, got: ${vhostText}";
       ok =
-        lib.hasInfix "root * ${toString package}" vhost
-        && lib.hasInfix "file_server" vhost
-        && lib.hasInfix "forward_auth" vhost
-        && lib.hasInfix "@external not remote_ip" vhost
-        && !lib.hasInfix "reverse_proxy" vhost;
+        lib.hasInfix "root * ${root}" vhostText
+        && lib.hasInfix "file_server" vhostText
+        && lib.hasInfix "forward_auth" vhostText
+        && lib.hasInfix "@external not remote_ip" vhostText
+        && !lib.hasInfix "reverse_proxy" vhostText;
     }
     {
       name = "gatus-one-check-on-absolute-url";
@@ -218,9 +227,7 @@ let
       name = "dashboard-tile";
       msg = "exactly one tile named Knowledge Graph under Development linking https://knowledge.home.lan, got ${
         toString tileCount
-      } named, first: ${pretty (
-        lib.removeAttrs (tile or { }) [ "outPath" ]
-      )}";
+      } named, first: ${pretty (if tile == null then { } else lib.removeAttrs tile [ "outPath" ])}";
       ok =
         tile != null
         && tileCount == 1
@@ -255,7 +262,7 @@ let
         }
       }";
       ok =
-        builtins.isDerivation package
+        lib.isDerivation package
         && package.name == "knowledge-graph-site"
         && package.src == inputs.knowledge-graph.outPath
         && builtins.elem dotgen.outPath buildInputsByPath
@@ -294,10 +301,13 @@ let
 
   failed = builtins.filter (c: !c.ok) cases;
   okLines = lib.concatStringsSep "\n" (map (c: "OK   ${c.name}") cases) + "\n";
-  report =
+  # Failure messages quote store paths (the vHost text, the package root);
+  # the report derivation only prints them, so the context is dropped.
+  report = builtins.unsafeDiscardStringContext (
     "knowledge-graph eval test FAILED: ${toString (builtins.length failed)} of"
     + " ${toString (builtins.length cases)} cases\n"
-    + lib.concatMapStrings (c: "FAIL ${c.name}: ${c.msg}\n") failed;
+    + lib.concatMapStrings (c: "FAIL ${c.name}: ${c.msg}\n") failed
+  );
 in
 if failed != [ ] then
   pkgs.runCommand "knowledge-graph-eval-test"
