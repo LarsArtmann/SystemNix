@@ -4,6 +4,10 @@ keys:
   # A new installation of the Pi mints a new host key: re-derive this anchor,
   # replace it here and run `sops updatekeys` on the two files below.
   - &rpi3-dns age1avvpvy5kky6vu40sp4rq268k3st7mselxzkmyr43848med2l9u9s432k3q
+  # broadwell: ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub, run on the
+  # laptop. A new installation of the laptop mints a new host key: re-derive
+  # this anchor, replace it here and run `sops updatekeys` on the file below.
+  - &broadwell age1vhg764j8dhr2y43rt9jdh3799h34eg32udpjnhz8577u4ecp3skq8eake3
 
 creation_rules:
   # The DNS failover node holds exactly two files: the VRRP password and the
@@ -27,6 +31,18 @@ creation_rules:
       - age:
           - *evo-x2
           - *rpi3-dns
+  # The laptop's ai-meter client key (2026-12-12). A PER-INSTANCE file, and
+  # the only secret the laptop holds: owner ruling 2026-12-12, no raw
+  # provider key on broadwell, its AI calls go through evo-x2's ai-meter.
+  # Both hosts are recipients because evo-x2's ai-meter authenticates the
+  # client against the same value and must be able to decrypt and rotate it
+  # from the desk. Must sit before the generic
+  # ^platforms/nixos/secrets/[^/]+\.yaml$ rule — the first match wins.
+  - path_regex: ^platforms/nixos/secrets/ai-meter-broadwell\.yaml$
+    key_groups:
+      - age:
+          - *evo-x2
+          - *broadwell
   - path_regex: ^platforms/nixos/secrets/[^/]+\.yaml$
     key_groups:
       - age:
