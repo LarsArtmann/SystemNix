@@ -2682,6 +2682,15 @@ in
       # no vHost, no tile. Runbook: docs/services/supplements-weekly-print.md
       supplements-weekly-print.enable = true;
 
+      # tracking-papers-web — print-log history + gallery viewer (Go HTTP
+      # server, loopback 127.0.0.1:8118 behind the plain vHost
+      # tracking-papers.home.lan). The dashboard (/) renders the print-log
+      # ledger; /gallery lists every tracker; static /sheets/ serves
+      # generated PDFs/HTML. The print-log SQLite DB under
+      # ~/.local/share/print-log/ is read-write so CLI and daemon share one
+      # store. Runbook: modules/nixos/services/tracking-papers-web.md
+      tracking-papers-web.enable = true;
+
       # Monitor365 server (dashboard + API) runs on the same machine.
       # RE-ENABLED 2026-10-18 with the agent — same preparedSrc unblock.
       monitor365-server = {
