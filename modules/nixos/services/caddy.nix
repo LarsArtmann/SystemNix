@@ -729,6 +729,15 @@ _: {
                     not activate the backend).
                   '';
                 };
+                lanOnly = lib.mkOption {
+                  type = lib.types.bool;
+                  default = false;
+                  description = ''
+                    Refuse clients outside loopback and the LAN with a 403
+                    before anything reaches the proxy (the registry entry's
+                    vHost.lanOnly). Plain layer only.
+                  '';
+                };
               };
             }
           );
