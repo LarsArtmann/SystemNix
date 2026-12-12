@@ -7,9 +7,11 @@
 #
 #   profile = "system"  installed machine; imports the disk geometry.
 #   profile = "iso"     installation-cd-minimal + this host's configuration.
-#                       The flake is copied to /etc/kaby-flake on the medium,
-#                       so installing is one command and does not need a clone
-#                       of this (private) repo on a fresh box.
+#                       The flake is copied to /etc/kaby-flake on the medium, and
+#                       the installed system is on it too, named in
+#                       /etc/kaby-system: installing is one command and needs
+#                       neither a clone of this (private) repo, nor a network,
+#                       nor a key.
 #   profile = "vm"      the installed machine's configuration WITHOUT the
 #                       disk geometry, for the VM test: the test supplies the
 #                       disks and the boot loader.
