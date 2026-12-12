@@ -55,7 +55,15 @@ _: {
         # PipeWire started 10 s after rtkit, got RT). Two guards: order the
         # user manager after rtkit, and give it the rlimit that is the
         # fallback module-rt uses when rtkit is unreachable.
+        #
+        # overrideStrategy = "asDropin" is NOT optional (2026-12-12): without
+        # it NixOS writes a FULL user@<uid>.service that shadows the
+        # user@.service template and carries no ExecStart, so systemd refuses
+        # the unit ("Service has no ExecStart="), logind cannot start the
+        # user manager, and SDDM cannot create a session — the desktop
+        # silently disappears on the boot after such a deploy.
         systemd.services."user@${toString config.users.users.${config.users.primaryUser}.uid}" = {
+          overrideStrategy = "asDropin";
           after = [ "rtkit-daemon.service" ];
           wants = [ "rtkit-daemon.service" ];
           serviceConfig = {
