@@ -371,7 +371,7 @@
               chmod 0400 ${lib.escapeShellArg keyFile}
               install -o ai-meter -g ai-meter -m 0400 ${lib.escapeShellArg keyFile} ${lib.escapeShellArg daemonKeyFile}
             '';
-            # A persistent key has no mind of this unit: the sops file is
+            # A persistent key is not this unit's to make: the sops file is
             # the truth, so a rotated value is picked up by the comparison.
             # Without a user there is no consumer copy on this host (the
             # consumer is elsewhere and renders the same sops file).
@@ -559,6 +559,26 @@
           }); every upstream needs name, base_url and api_key, and the daemon refuses to start without them";
         }
         {
+          assertion = builtins.all (client: client.persistentKey != null || client.user != null) (
+            lib.attrValues cfg.clients
+          );
+          message = "services.ai-meter.clients.<name>: a runtime-minted key needs a user to own it (set user, or persistentKey for a client on another host): ${
+            lib.concatStringsSep ", " (
+              builtins.attrNames (lib.filterAttrs (_: client: client.persistentKey == null && client.user == null) cfg.clients)
+            )
+          }";
+        }
+        {
+          assertion = builtins.all (client: client.envKey == null || client.user != null) (
+            lib.attrValues cfg.clients
+          );
+          message = "services.ai-meter.clients.<name>.envKey writes that user's env file, so it needs user: ${
+            lib.concatStringsSep ", " (
+              builtins.attrNames (lib.filterAttrs (_: client: client.envKey != null && client.user == null) cfg.clients)
+            )
+          }";
+        }
+        {
           assertion = duplicateUpstreamNames == [ ];
           message = "services.ai-meter upstream list has providers sharing a name (${lib.concatStringsSep ", " duplicateUpstreamNames}); services.ai-meter.upstreams.<name> keys per-upstream settings by that name, so two providers with one name are ambiguous";
         }
@@ -605,8 +625,39 @@
             lib.types.submodule {
               options = {
                 user = lib.mkOption {
-                  type = lib.types.str;
-                  description = "User owning this client's key file (the consumer process's user).";
+                  type = lib.types.nullOr lib.types.str;
+                  default = null;
+                  description = ''
+                    User owning this client's key file on this host (the
+                    consumer process's user). null for a persistent key whose
+                    consumer is on another host.
+                  '';
+                };
+                persistentKey = lib.mkOption {
+                  type = lib.types.nullOr (
+                    lib.types.submodule {
+                      options = {
+                        sopsFile = lib.mkOption {
+                          type = lib.types.path;
+                          description = "The encrypted file holding the key.";
+                        };
+                        key = lib.mkOption {
+                          type = lib.types.str;
+                          description = "The key's name in that file.";
+                        };
+                      };
+                    }
+                  );
+                  default = null;
+                  description = ''
+                    A key that outlives the boot, for a client on ANOTHER
+                    host: the mint cannot hand that host a file under /run.
+                    The value is a sops secret that this host and the client's
+                    host both render (a scoped creation rule in .sops.yaml);
+                    the mint copies it into the daemon's mirror. With `user`
+                    set, the consumer's copy on this host comes from the same
+                    file. null mints a key per boot instead.
+                  '';
                 };
                 envKey = lib.mkOption {
                   type = lib.types.nullOr lib.types.str;
@@ -690,7 +741,17 @@
           default = {
             crush.user = primaryUser;
           };
-          description = "Consuming apps. Each gets a runtime-minted proxy key keyed to its name for attribution.";
+          description = "Consuming apps. Each gets a proxy key keyed to its name for attribution: minted per boot, or persistent for a client on another host.";
+        };
+
+        lanApi = {
+          enable = lib.mkEnableOption ''
+            the LAN-only HTTPS vHost ai-meter-api.<domain> in front of the
+            proxy (Caddy, the registry's plain layer with vHost.lanOnly), so
+            clients on other LAN hosts reach it with their client key. The
+            proxy keeps its loopback listener; nothing is exposed as a raw
+            port
+          '';
         };
 
         priorityAgingSeconds = lib.mkOption {
@@ -871,44 +932,47 @@
           # --- Upstream provider keys (sops copies owned by the service user) --
           # Same encrypted keys as the crush/openseo blocks, re-declared so this
           # module never breaks if those blocks become enablement-guarded.
-          sops.secrets = builtins.listToAttrs (
-            map
-              (
-                {
-                  name,
-                  sopsFile ? ../../../platforms/nixos/secrets/crush.yaml,
-                  key,
-                }:
-                {
-                  name = "ai-meter-${name}-key";
-                  value = {
-                    inherit sopsFile key;
-                    owner = "ai-meter";
-                    group = "ai-meter";
-                    restartUnits = [ "ai-meter.service" ];
-                  };
-                }
-              )
-              [
-                {
-                  name = "zai";
-                  key = "zai_api_key";
-                }
-                {
-                  name = "gemini";
-                  key = "gemini_api_key";
-                }
-                {
-                  # Remapped copy of crush-daily.yaml's synthetic_api_key
-                  # (the same key CV's openaicompat chat copied into
-                  # cv.yaml — one subscription, three declarations). The
-                  # sops-key-audit validates the yaml key exists.
-                  name = "synthetic";
-                  key = "synthetic_api_key";
-                  sopsFile = ../../../platforms/nixos/secrets/crush-daily.yaml;
-                }
-              ]
-          );
+          sops.secrets = lib.mkMerge [
+            (builtins.listToAttrs (
+              map
+                (
+                  {
+                    name,
+                    sopsFile ? ../../../platforms/nixos/secrets/crush.yaml,
+                    key,
+                  }:
+                  {
+                    name = "ai-meter-${name}-key";
+                    value = {
+                      inherit sopsFile key;
+                      owner = "ai-meter";
+                      group = "ai-meter";
+                      restartUnits = [ "ai-meter.service" ];
+                    };
+                  }
+                )
+                [
+                  {
+                    name = "zai";
+                    key = "zai_api_key";
+                  }
+                  {
+                    name = "gemini";
+                    key = "gemini_api_key";
+                  }
+                  {
+                    # Remapped copy of crush-daily.yaml's synthetic_api_key
+                    # (the same key CV's openaicompat chat copied into
+                    # cv.yaml — one subscription, three declarations). The
+                    # sops-key-audit validates the yaml key exists.
+                    name = "synthetic";
+                    key = "synthetic_api_key";
+                    sopsFile = ../../../platforms/nixos/secrets/crush-daily.yaml;
+                  }
+                ]
+            ))
+            persistentKeySecrets
+          ];
 
           sops.templates."ai-meter-config" = {
             owner = "ai-meter";
