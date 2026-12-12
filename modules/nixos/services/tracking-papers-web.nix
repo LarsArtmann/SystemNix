@@ -37,7 +37,7 @@
 
         port = lib.mkOption {
           type = lib.types.port;
-          default = ports.tracking-papers = 8118;
+          default = ports.tracking-papers;
           description = "Loopback port for tracking-papers-web.";
         };
 
