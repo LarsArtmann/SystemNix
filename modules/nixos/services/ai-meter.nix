@@ -17,6 +17,9 @@
 #   ai-meter.home.lan  static viewer embedding the SigNoz ai-meter
 #                      dashboard (registry vHost.root; frameAncestors on
 #                      the signoz entry allows the iframe)
+#   ai-meter-api.home.lan  the proxy itself behind Caddy, LAN-only and
+#                      HTTPS (lanApi.enable): the door for clients on
+#                      other hosts. Never a raw port.
 #   OTLP/HTTP → SigNoz collector: one GenAI-semconv span per proxied call, so
 #                      SigNoz's native AI observability (Overview +
 #                      Explorer, signoz.<domain>/ai-observability) covers
@@ -41,6 +44,10 @@
 #     (0400) — the daemon authenticates ONLY against the mirror; it
 #     cannot read consumer-owned files (the 2026-10-17 VM start-loop
 #     this two-copy mint closed).
+#     A client on ANOTHER host has nothing under /run to hand a file to:
+#     it gets a PERSISTENT key instead (clients.<name>.persistentKey), a
+#     sops secret that both hosts render. That is the one client-key
+#     class in the repo, and it is only ever there encrypted.
 #
 # Origin: the 2026-10-16 Agent Router evaluation (docs/research/
 # 2026-10-16_agent-router-deep-dive.html) — owner wants metrics + metering
@@ -304,7 +311,29 @@
       clientList = lib.mapAttrsToList (name: client: {
         inherit name;
         inherit (client) user envKey;
+        # The sops-rendered file of a persistent key, null for a minted one.
+        persistentSecret =
+          if client.persistentKey == null then null else config.sops.secrets."ai-meter-client-${name}-key".path;
       }) cfg.clients;
+
+      # The sops secrets of the persistent client keys.
+      persistentKeySecrets = builtins.listToAttrs (
+        builtins.filter (client: client.persistentKey != null) (
+          map (client: {
+            name = "ai-meter-client-${client.name}-key";
+            value = {
+              inherit (client.persistentKey) sopsFile key;
+              owner = "ai-meter";
+              group = "ai-meter";
+              mode = "0400";
+              restartUnits = [
+                "ai-meter-keys.service"
+                "ai-meter.service"
+              ];
+            };
+          }) clientList
+        )
+      );
 
       # Runtime client-key mint: idempotent per boot, root-owned oneshot.
       # Existing keys are NEVER regenerated (running daemons hold them in
@@ -333,16 +362,33 @@
             keyFile = "${keysDir}/${client.name}";
             daemonKeyFile = "${keysDir}/config/${client.name}";
             envFile = "${keysDir}/${client.name}.env";
+            runtimeMint = ''
+              if [ ! -s ${lib.escapeShellArg keyFile} ]; then
+                ${lib.getExe pkgs.openssl} rand -hex 24 > ${lib.escapeShellArg keyFile}
+                echo "ai-meter-keys: minted client key for ${client.name}"
+              fi
+              chown ${lib.escapeShellArg client.user}: ${lib.escapeShellArg keyFile}
+              chmod 0400 ${lib.escapeShellArg keyFile}
+              install -o ai-meter -g ai-meter -m 0400 ${lib.escapeShellArg keyFile} ${lib.escapeShellArg daemonKeyFile}
+            '';
+            # A persistent key has no mind of this unit: the sops file is
+            # the truth, so a rotated value is picked up by the comparison.
+            # Without a user there is no consumer copy on this host (the
+            # consumer is elsewhere and renders the same sops file).
+            persistentMint = secret: ''
+              if [ ! -s ${lib.escapeShellArg daemonKeyFile} ] || ! cmp -s ${lib.escapeShellArg secret} ${lib.escapeShellArg daemonKeyFile}; then
+                install -o ai-meter -g ai-meter -m 0400 ${lib.escapeShellArg secret} ${lib.escapeShellArg daemonKeyFile}
+                echo "ai-meter-keys: installed the persistent client key for ${client.name}"
+              fi
+              ${lib.optionalString (client.user != null) ''
+                if [ ! -s ${lib.escapeShellArg keyFile} ] || ! cmp -s ${lib.escapeShellArg secret} ${lib.escapeShellArg keyFile}; then
+                  install -m 0400 ${lib.escapeShellArg secret} ${lib.escapeShellArg keyFile}
+                fi
+                chown ${lib.escapeShellArg client.user}: ${lib.escapeShellArg keyFile}
+              ''}
+            '';
           in
-          ''
-            if [ ! -s ${lib.escapeShellArg keyFile} ]; then
-              ${lib.getExe pkgs.openssl} rand -hex 24 > ${lib.escapeShellArg keyFile}
-              echo "ai-meter-keys: minted client key for ${client.name}"
-            fi
-            chown ${lib.escapeShellArg client.user}: ${lib.escapeShellArg keyFile}
-            chmod 0400 ${lib.escapeShellArg keyFile}
-            install -o ai-meter -g ai-meter -m 0400 ${lib.escapeShellArg keyFile} ${lib.escapeShellArg daemonKeyFile}
-          ''
+          if client.persistentKey == null then runtimeMint else persistentMint client.persistentSecret
           + lib.optionalString (client.envKey != null) ''
             if [ ! -s ${lib.escapeShellArg envFile} ]; then
               printf '%s=%s\n' ${lib.escapeShellArg client.envKey} "$(cat ${lib.escapeShellArg keyFile})" > ${lib.escapeShellArg envFile}
