@@ -13,6 +13,9 @@
 #   4. The rendered homepage services.yaml actually contains the tile.
 #   5. Alerting semantics: explicit description passes through, "" is silent,
 #      null auto-generates one.
+#   6. vHost.lanOnly: a plain vHost refuses clients outside loopback and
+#      the LAN ahead of its proxy; the default plain render carries no guard;
+#      the flag on a protected entry fails eval.
 {
   pkgs,
   inputs,
@@ -133,10 +136,25 @@ let
               icon = "miniflux.png";
             };
           };
+          # A LAN-only plain entry: forward-auth must not appear here either,
+          # and the refusal must run before the proxy.
+          services.integration.demo-lan = {
+            subdomain = "health";
+            port = 8097;
+            vHost.layer = "plain";
+            vHost.lanOnly = true;
+            homepage.icon = "miniflux.png";
+          };
         }
       ];
       protectedCfg = c.services.caddy.virtualHosts."graph.home.lan".extraConfig;
       plainCfg = c.services.caddy.virtualHosts."timers.home.lan".extraConfig;
+      lanCfg = c.services.caddy.virtualHosts."health.home.lan".extraConfig;
+      # The rendered vHost with every run of whitespace folded to one space,
+      # so a check reads the directive order and not the indentation.
+      lanTokens = lib.concatStringsSep " " (
+        builtins.filter (t: t != "") (lib.splitString " " (lib.replaceStrings [ "\n" "\t" ] [ " " " " ] lanCfg))
+      );
       tile = lib.findFirst (t: t.name == "Demo") null c.services.papdashboard.extraTiles;
       plainTile = lib.findFirst (t: t.name == "timers") null c.services.papdashboard.extraTiles;
       demoCheck = n: lib.findFirst (e: e.name == n) null c.services.gatus-config.extraEndpoints;
@@ -151,6 +169,14 @@ let
       caddy-protected-proxies-port = lib.hasInfix "reverse_proxy localhost:8099" protectedCfg;
       caddy-plain-no-forward-auth = !lib.hasInfix "forward_auth" plainCfg;
       caddy-plain-proxies-port = lib.hasInfix "reverse_proxy localhost:8098" plainCfg;
+      # The default plain render carries no LAN guard: the flag is opt-in.
+      caddy-plain-no-lan-guard = !lib.hasInfix "@outside" plainCfg;
+      caddy-lan-only-no-forward-auth = !lib.hasInfix "forward_auth" lanCfg;
+      # One check for the three things the guard must get right: the matcher,
+      # the refusal, and their place ahead of the proxy's own handle.
+      caddy-lan-only-guard-then-proxy = lib.hasInfix
+        "@outside not remote_ip 127.0.0.1/8 192.168.1.0/24 handle @outside { respond 403 } handle { reverse_proxy localhost:8097 {"
+        lanTokens;
       # Pin the demo entry's checks by NAME, not by total count: the
       # registry legitimately grows (parallel fan-out entries add their own
       # endpoints), so exact-count assertions go stale on every registry
@@ -301,6 +327,29 @@ let
       a: lib.hasPrefix "integration:" a.message && lib.hasInfix "ghost-optout" a.message
     ) failing;
 
+  # Negative case (LAN-only guard, 2026-12-12): vHost.lanOnly is rendered
+  # by the plain renderer alone, so the flag on a protected entry must fail
+  # eval instead of reading as enforced. The assertion names the subdomain
+  # (caddy-config keys its vHosts by subdomain, here "timers").
+  lanOnlyOnProtectedFires =
+    let
+      c = evalConfig [
+        {
+          services.integration.ghost-lan = {
+            subdomain = "timers";
+            port = 8098;
+            vHost.layer = "protected";
+            vHost.lanOnly = true;
+            homepage.icon = "miniflux.png";
+          };
+        }
+      ];
+      failing = builtins.filter (a: !a.assertion) c.assertions;
+    in
+    builtins.any (
+      a: lib.hasPrefix "caddy-config:" a.message && lib.hasInfix "timers" a.message
+    ) failing;
+
   # The stale-exemption negative has no pure-eval shape (the opt-out lives
   # on each entry as noDashboardTile, so it cannot go stale) — the
   # negative-test harness (scripts/negative-test-lints.sh, group
@@ -337,6 +386,11 @@ else if !iconWarnFires then
 else if !optoutContradictionFires then
   pkgs.runCommand "integration-registry-test" { } ''
     echo "integration registry opt-out contradiction assertion did NOT fire for ghost-optout"
+    exit 1
+  ''
+else if !lanOnlyOnProtectedFires then
+  pkgs.runCommand "integration-registry-test" { } ''
+    echo "caddy-config lanOnly-on-protected assertion did NOT fire for ghost-lan"
     exit 1
   ''
 else
