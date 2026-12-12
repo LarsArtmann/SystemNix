@@ -116,7 +116,7 @@
                 interval = "5m";
                 conditions = [
                   "[STATUS] == 200"
-                  "[CONTENT_TYPE] == application/json"
+                  "[BODY] == pat(\\[*)"
                 ];
                 alert = "tracking-papers API broken — /api/history no longer returns JSON. Check: systemctl status tracking-papers-web, journalctl -u tracking-papers-web -n 50.";
               }
