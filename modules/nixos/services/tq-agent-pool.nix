@@ -723,7 +723,9 @@ _: {
         # tasks 000001a21238adac2 / 000001a263f69551b): a healthy gate
         # refusal is a FAILED start and each one spends one of the 40 starts
         # per 1800 s of the pool unit's budget. A storm that outlasts the
-        # budget (~28 min) therefore ended in start-limit-hit with NOTHING to
+        # budget (20 min in theory, 40 x RestartSec=30s; 28 min live on
+        # 2026-12-08, the storm's own stalls stretching the gaps) therefore
+        # ended in start-limit-hit with NOTHING to
         # pull the pool back once calm: 2026-11-25 09:19 -> 11:20 (2 h) and
         # 2026-12-08 19:19 -> 2026-12-11 08:14 (2 d 13 h; every deploy in
         # between was refused, so the runbook's "next deploy restarts it"
