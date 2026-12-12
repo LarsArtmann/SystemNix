@@ -118,11 +118,6 @@ let
               serviceName = "demo";
               shape = "http-host-port";
             };
-            oidc = {
-              name = "Demo";
-              clientId = "demo";
-              callbackURLs = [ "https://graph.home.lan/cb" ];
-            };
           };
           services.integration.demo-plain = {
             subdomain = "timers";
@@ -134,6 +129,13 @@ let
             # one line (integration.nix dashboardTile defaults).
             homepage = {
               icon = "miniflux.png";
+            };
+            # The native OIDC client sits on the plain entry: since 2026-12-10
+            # the registry refuses an oidc block behind a protected vHost.
+            oidc = {
+              name = "Demo";
+              clientId = "demo";
+              callbackURLs = [ "https://timers.home.lan/cb" ];
             };
           };
           # A LAN-only plain entry: forward-auth must not appear here either,
