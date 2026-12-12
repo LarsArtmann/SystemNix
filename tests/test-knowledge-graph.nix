@@ -36,7 +36,7 @@ let
     ;
 
   titleMarker = "<title>Knowledge Graph</title>";
-  ports = (import ../lib/default.nix lib).ports;
+  inherit (import ../lib/default.nix lib) ports;
 
   # The real consumer modules of the registry fan-out, loaded the way
   # tests/test-integration.nix loads them; papdashboard and the service
@@ -50,7 +50,9 @@ let
     (mod "pocket-id.nix" "pocket-id")
     (mod "integration.nix" "integration")
     (mod "knowledge-graph.nix" "knowledge-graph")
-    { options = lib.recursiveUpdate (lib.recursiveUpdate shared.baseStubs portStubs) siblingEnableStubs; }
+    {
+      options = lib.recursiveUpdate (lib.recursiveUpdate shared.baseStubs portStubs) siblingEnableStubs;
+    }
     {
       networking.domain = "home.lan";
       services.caddy.enable = true;
@@ -76,14 +78,18 @@ let
   entry = enabled.services.integration.knowledge-graph or null;
   package = enabled.services.knowledge-graph.package;
   vhost = enabled.services.caddy.virtualHosts."knowledge.home.lan".extraConfig or "";
-  gatusCheck =
-    lib.findFirst (ep: ep.name == "Knowledge Graph") null enabled.services.gatus.settings.endpoints;
-  gatusCheckCount =
-    builtins.length (lib.filter (ep: ep.name == "Knowledge Graph") enabled.services.gatus.settings.endpoints);
+  gatusCheck = lib.findFirst (
+    ep: ep.name == "Knowledge Graph"
+  ) null enabled.services.gatus.settings.endpoints;
+  gatusCheckCount = builtins.length (
+    lib.filter (ep: ep.name == "Knowledge Graph") enabled.services.gatus.settings.endpoints
+  );
   tile = lib.findFirst (t: t.name == "Knowledge Graph") null enabled.services.papdashboard.extraTiles;
-  tileCount =
-    builtins.length (lib.filter (t: t.name == "Knowledge Graph") enabled.services.papdashboard.extraTiles);
-  tileIcon = if tile == null then null else enabled.services.papdashboard.extraIcons.${tile.icon} or null;
+  tileCount = builtins.length (
+    lib.filter (t: t.name == "Knowledge Graph") enabled.services.papdashboard.extraTiles
+  );
+  tileIcon =
+    if tile == null then null else enabled.services.papdashboard.extraIcons.${tile.icon} or null;
   pretty = lib.generators.toPretty { };
   # Context-free copies for substring tests and failure messages: a regex
   # built from a string that refers to a store path is rejected by eval,
@@ -109,8 +115,7 @@ let
   knowledgeUnits = cfg: builtins.filter (name: lib.hasPrefix "knowledge" name) (unitNames cfg);
 
   integrationFailures =
-    cfg:
-    builtins.filter (a: !a.assertion && lib.hasPrefix "integration:" a.message) cfg.assertions;
+    cfg: builtins.filter (a: !a.assertion && lib.hasPrefix "integration:" a.message) cfg.assertions;
 
   # Disabled host + the one line that enables the service: what the module
   # itself contributes to the registry.
@@ -148,7 +153,9 @@ let
     }
     {
       name = "layer-protected";
-      msg = "vHost.layer must be protected (the graph carries family data), got: ${toString (entry.vHost.layer or "no entry")}";
+      msg = "vHost.layer must be protected (the graph carries family data), got: ${
+        toString (entry.vHost.layer or "no entry")
+      }";
       ok = entry != null && entry.vHost.layer == "protected";
     }
     {
@@ -182,13 +189,8 @@ let
     }
     {
       name = "gatus-one-check-on-absolute-url";
-      msg = "exactly one Gatus check named Knowledge Graph on https://knowledge.home.lan/ every 5m, got ${
-        toString gatusCheckCount
-      } named${
-        if gatusCheck == null then
-          ""
-        else
-          ", first: ${pretty { inherit (gatusCheck) url interval; }}"
+      msg = "exactly one Gatus check named Knowledge Graph on https://knowledge.home.lan/ every 5m, got ${toString gatusCheckCount} named${
+        if gatusCheck == null then "" else ", first: ${pretty { inherit (gatusCheck) url interval; }}"
       }";
       ok =
         gatusCheck != null
@@ -203,11 +205,12 @@ let
       }";
       ok =
         gatusCheck != null
-        && gatusCheck.conditions == [
-          "[STATUS] == 200"
-          "[BODY] == pat(*${titleMarker}*)"
-          "[RESPONSE_TIME] < 2000"
-        ];
+        &&
+          gatusCheck.conditions == [
+            "[STATUS] == 200"
+            "[BODY] == pat(*${titleMarker}*)"
+            "[RESPONSE_TIME] < 2000"
+          ];
     }
     {
       name = "gatus-group-and-alert";
@@ -221,13 +224,14 @@ let
         gatusCheck != null
         && gatusCheck.group == "Development"
         && builtins.length gatusCheck.alerts == 1
-        && (lib.head gatusCheck.alerts).description == "Knowledge Graph down — knowledge.home.lan unreachable";
+        &&
+          (lib.head gatusCheck.alerts).description == "Knowledge Graph down — knowledge.home.lan unreachable";
     }
     {
       name = "dashboard-tile";
-      msg = "exactly one tile named Knowledge Graph under Development linking https://knowledge.home.lan, got ${
-        toString tileCount
-      } named, first: ${pretty (if tile == null then { } else lib.removeAttrs tile [ "outPath" ])}";
+      msg = "exactly one tile named Knowledge Graph under Development linking https://knowledge.home.lan, got ${toString tileCount} named, first: ${
+        pretty (if tile == null then { } else lib.removeAttrs tile [ "outPath" ])
+      }";
       ok =
         tile != null
         && tileCount == 1
@@ -256,9 +260,7 @@ let
     }
     {
       name = "package-is-the-locked-inputs-site";
-      msg = "the default package must be knowledge-graph-site built from the locked input with its own dotgen, got name: ${
-        toString package.name
-      }, src: ${builtins.unsafeDiscardStringContext (toString package.src)}";
+      msg = "the default package must be knowledge-graph-site built from the locked input with its own dotgen, got name: ${toString package.name}, src: ${builtins.unsafeDiscardStringContext (toString package.src)}";
       ok =
         lib.isDerivation package
         && package.name == "knowledge-graph-site"
@@ -285,7 +287,9 @@ let
       msg = "the enabled and disabled hosts must resolve to different configurations";
       ok =
         enabled.services.knowledge-graph != disabled.services.knowledge-graph
-        && (enabled.services.integration ? knowledge-graph) != (disabled.services.integration ? knowledge-graph)
+        &&
+          (enabled.services.integration ? knowledge-graph)
+          != (disabled.services.integration ? knowledge-graph)
         && vhost != (disabled.services.caddy.virtualHosts."knowledge.home.lan".extraConfig or "");
     }
     {
