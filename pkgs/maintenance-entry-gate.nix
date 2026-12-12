@@ -26,6 +26,14 @@
 #      harden{} units, cannot time out, survives journal vacuuming.
 #
 # exit 0 = admit, exit 1 = refuse, exit 64 = usage error.
+# --refusal-stamp PATH (opt-in): the verdict on disk for a caller's re-pull
+# leg. A refusal writes the file, an admit removes it, so "the file exists"
+# always means "the LAST verdict for this caller was a refusal". Its caller:
+# a Restart=on-failure unit gated here (tq-agent-pool) spends one start of
+# its StartLimitBurst budget on every healthy refusal, so a storm longer
+# than the budget ends in start-limit-hit; a re-pull timer may clear that
+# ONLY when the last verdict was a refusal — one whose last verdict was an
+# admit failed on its own and must stay failed (genuine crash class).
 # Serialization (one migrate-* at a time) is NOT this binary's job: flock
 # must be held by the CALLER for its whole lifetime (a child's flock dies
 # with the child) — each migrate-* script takes /run/lock itself.
@@ -48,11 +56,12 @@ writeShellApplication {
     TRIP_WINDOW_MIN="60"
     PSI_FILE="/proc/pressure/io"
     TRIP_STATE_FILE="/var/lib/memory-emergency-guard/last-trip"
+    REFUSAL_STAMP=""
     SELFTEST=0
 
     usage() {
       echo "usage: maintenance-entry-gate [--name LABEL] [--psi-max N] [--trip-window-min N]" >&2
-      echo "                              [--psi-file PATH] [--trip-state-file PATH] [selftest]" >&2
+      echo "                              [--psi-file PATH] [--trip-state-file PATH] [--refusal-stamp PATH] [selftest]" >&2
       echo "  exit 0 = admit, exit 1 = refuse (reason on stderr)" >&2
       exit 64
     }
@@ -84,6 +93,11 @@ writeShellApplication {
         TRIP_STATE_FILE=$2
         shift 2
         ;;
+      --refusal-stamp)
+        [ "$#" -ge 2 ] || usage
+        REFUSAL_STAMP=$2
+        shift 2
+        ;;
       selftest)
         SELFTEST=1
         shift
@@ -93,6 +107,22 @@ writeShellApplication {
         ;;
       esac
     done
+
+    # Best-effort by design (see the --refusal-stamp header note): a stamp
+    # that cannot be written only costs the caller its re-pull leg; the
+    # verdict itself never depends on it.
+    record_verdict() {
+      [ -n "$REFUSAL_STAMP" ] || return 0
+      if [ "$1" = "refused" ]; then
+        mkdir -p "$(dirname "$REFUSAL_STAMP")" 2>/dev/null || true
+        if ! : >"$REFUSAL_STAMP" 2>/dev/null; then
+          echo "WARN: could not write refusal stamp $REFUSAL_STAMP — the caller re-pull leg will not see this refusal" >&2
+        fi
+      else
+        rm -f "$REFUSAL_STAMP" 2>/dev/null || true
+      fi
+      return 0
+    }
 
     # The gate verdict: sets PSI_RAW + TRIP_AGE_MIN globals for the caller's
     # message, returns 0 to admit / 1 to refuse.
@@ -133,6 +163,7 @@ writeShellApplication {
         echo "REFUSE: $GATE_NAME — IO PSI some avg10=''${PSI_RAW}% (>= ''${PSI_MAX}% band)." >&2
         echo "  Heavy maintenance inside an IO storm killed this box 3x on 2026-10-06/07 (freezes #19/#20/#21)." >&2
         echo "  Wait for a quiet window; a refused run is free." >&2
+        record_verdict refused
         return 1
       fi
 
@@ -140,9 +171,11 @@ writeShellApplication {
         echo "REFUSE: $GATE_NAME — memory-emergency-guard tripped ''${TRIP_AGE_MIN} min ago (window ''${TRIP_WINDOW_MIN} min)." >&2
         echo "  A calm point-in-time PSI reading inside an episodic storm is NOT evidence of calm (freeze #5/#21 class)." >&2
         echo "  Wait >= ''${TRIP_WINDOW_MIN} min without a trip, then re-run." >&2
+        record_verdict refused
         return 1
       fi
 
+      record_verdict admitted
       return 0
     }
 
@@ -156,7 +189,7 @@ writeShellApplication {
 
     if [ "$SELFTEST" = "1" ]; then
       PASS=0
-      EXPECT=11
+      EXPECT=15
       ok() {
         PASS=$((PASS + 1))
       }
@@ -241,6 +274,27 @@ writeShellApplication {
       printf 'some avg10=1.00\n' >"$PSI_F"
       printf '  %s  \n' "$((now - 120 * 60))" >"$TRIP_F"
       must_admit "selftest 10 (padded epoch)"
+
+      # 11: --refusal-stamp — a refusal writes the stamp, an admit clears it
+      # (the re-pull contract: exists == the LAST verdict was a refusal)
+      REFUSAL_STAMP="$FIX/refused"
+      printf 'some avg10=45.00\n' >"$PSI_F"
+      must_refuse "selftest 11 (refusal stamps)"
+      if [ -e "$REFUSAL_STAMP" ]; then
+        ok
+      else
+        echo "FAIL: selftest 11 refusal must write the stamp" >&2
+        exit 1
+      fi
+      printf 'some avg10=1.00\n' >"$PSI_F"
+      must_admit "selftest 11b (admit clears the stamp)"
+      if [ ! -e "$REFUSAL_STAMP" ]; then
+        ok
+      else
+        echo "FAIL: selftest 11b admit must clear the stamp" >&2
+        exit 1
+      fi
+      REFUSAL_STAMP=""
 
       if [ "$PASS" -ne "$EXPECT" ]; then
         echo "FAIL: selftest count drift: $PASS PASS lines vs $EXPECT expected" >&2
