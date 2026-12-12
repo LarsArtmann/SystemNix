@@ -142,10 +142,15 @@
           # floated again and the FOD re-staled; the got hash is first-hand
           # from the keep-going toplevel enumeration (~/.cache/lc-deploy/build.log),
           # the same value as the lars-packages twin surface.
+          # RE-PROBED (2026-12-12): the input floated to 369160da (which
+          # brings go-atomic-write 6f61a703 past `WriteFuncWithPerm`, the
+          # symbol the previous rev's vendored go-flightrecorder needed);
+          # got hash first-hand on evo-x2. Twin surface moved in the same
+          # pass.
           package =
             inputs.projects-management-automation.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs
               {
-                vendorHash = "sha256-aWqxWGshlQYH13s3qAWk/J0P/ijBdGWzjSyFwyZ20wg=";
+                vendorHash = "sha256-JknSBOcCeZXUImpffGi4+NfYlO9sxP1hb8QPiMhPcpQ=";
               };
           user = primaryUser;
           group = "users";
