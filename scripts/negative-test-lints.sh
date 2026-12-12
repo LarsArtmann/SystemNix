@@ -479,9 +479,10 @@ if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,
   unset status
 fi
 
-# Build control for the home-assistant config gate (pulled in by
-# CASES=homeassistant so the group never runs without its control): the
-# pristine configuration.yaml must pass Home Assistant's own config check.
+# Build controls for the home-assistant build-time derivations (pulled in
+# by CASES=homeassistant so the group never runs without them): the
+# pristine configuration.yaml must pass Home Assistant's own config check,
+# and the HTTP settings store must render with Home Assistant's own code.
 if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,homeassistant,* ]]; then
   dir=$(make_copy "pristine-home-assistant-config-check")
   out=$(build_config_path "$dir" "config.services.home-assistant.configCheck") || status=$? || true
@@ -492,6 +493,17 @@ if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,
   else
     say "FAIL [controls]: home-assistant configCheck does not build on the pristine copy — fix the tree first:"
     grep -m3 -E 'error:|failed' <<<"$out" | sed 's/^/    /'
+    failed=$((failed + 1))
+  fi
+  unset status
+  out=$(build_config_path "$dir" "config.services.home-assistant.httpStore") || status=$? || true
+  status=${status:-0}
+  if [ "$status" -eq 0 ]; then
+    say "PASS [controls]: home-assistant httpStore builds green on pristine copy"
+    passed=$((passed + 1))
+  else
+    say "FAIL [controls]: home-assistant httpStore does not build on the pristine copy — fix the tree first:"
+    grep -m3 -E 'error:|failed|Error' <<<"$out" | sed 's/^/    /'
     failed=$((failed + 1))
   fi
   unset status
