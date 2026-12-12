@@ -77,6 +77,22 @@ build_check() {
     --expr "(builtins.getFlake \"path:$dir\").checks.$SYSTEM.$check" 2>&1
 }
 
+# show_failure <status> <output> — what a failed command said, for the
+# marker-absent branches: its first error lines, or, when there is none, its
+# exit status with the first lines of whatever it did print. An empty output
+# and a signal death look the same without it (the homeassistant
+# http-in-yaml leg of 2026-12-11 left nothing to read).
+show_failure() {
+  local errors
+  errors=$(grep -m3 'error:' <<<"$2" || true)
+  if [ -n "$errors" ]; then
+    sed 's/^/    /' <<<"$errors"
+  else
+    say "    exit status $1 and no 'error:' line; first lines of the output:"
+    head -5 <<<"$2" | cut -c1-300 | sed 's/^/    /'
+  fi
+}
+
 # run_case <group> <name> <check> <expect: fail|pass> <marker-regex> <mutation...>
 # Mutation words: append:<file>:<line> | appendg:<glob>:<line> | sed:<file>:<expr>
 run_case() {
@@ -105,7 +121,7 @@ run_case() {
       failed=$((failed + 1))
     elif ! grep -qE "$marker" <<<"$out"; then
       say "FAIL [$group/$name]: build failed but marker '$marker' absent — caught by EVAL accident, not the lint:"
-      grep -m3 'error:' <<<"$out" | sed 's/^/    /'
+      show_failure "$status" "$out"
       failed=$((failed + 1))
     else
       say "PASS [$group/$name]: $check failed with the expected marker"
@@ -275,7 +291,7 @@ eval_case() {
       failed=$((failed + 1))
     elif ! grep -qE "$marker" <<<"$out"; then
       say "FAIL [$group/$name]: eval failed but marker '$marker' absent — caught by EVAL accident, not the audit:"
-      grep -m3 'error:' <<<"$out" | sed 's/^/    /'
+      show_failure "$status" "$out"
       failed=$((failed + 1))
     else
       say "PASS [$group/$name]: toplevel eval threw the audit marker"
@@ -331,7 +347,7 @@ warn_case() {
 
   if [ "$status" -ne 0 ]; then
     say "FAIL [$group/$name]: toplevel eval THREW instead of warning — gate regressed to an error:"
-    grep -m3 'error:' <<<"$out" | sed 's/^/    /'
+    show_failure "$status" "$out"
     failed=$((failed + 1))
   elif ! grep -qF "$marker" <<<"$out"; then
     say "FAIL [$group/$name]: eval green but warning marker '$marker' absent — gate phantom-quiet"
@@ -384,7 +400,7 @@ build_case() {
       failed=$((failed + 1))
     elif ! grep -qE "$marker" <<<"$out"; then
       say "FAIL [$group/$name]: build failed but marker '$marker' absent — caught by EVAL accident, not the gate:"
-      grep -m3 'error:' <<<"$out" | sed 's/^/    /'
+      show_failure "$status" "$out"
       failed=$((failed + 1))
     else
       say "PASS [$group/$name]: $attr build failed with the expected marker"
@@ -1838,15 +1854,33 @@ eval_case parca-control comment-control pass '' \
 eval_case homeassistant bind-widened fail 'services.home-assistant: http.server_host must stay' \
   'sed:modules/nixos/services/home-assistant.nix:s|server_host = "127.0.0.1";|server_host = "0.0.0.0";|'
 eval_case homeassistant lan-trusted-as-proxy fail 'services.home-assistant: http.trusted_proxies must list loopback addresses only' \
-  'sed:modules/nixos/services/home-assistant.nix:s|^            "::1"$|            "::1" "192.168.1.0/24"|'
+  'sed:modules/nixos/services/home-assistant.nix:s|^          "::1"$|          "::1" "192.168.1.0/24"|'
 eval_case homeassistant port-decoupled fail 'services.home-assistant: http.server_port must be the registered port' \
   'sed:modules/nixos/services/home-assistant.nix:s|server_port = port;|server_port = 8118;|'
 eval_case homeassistant shelly-dropped fail 'services.home-assistant: extraComponents must carry' \
   'sed:modules/nixos/services/home-assistant.nix:/^            "shelly"$/d'
-# The build-time gate: an unknown key in a template sensor is an invalid
-# configuration.yaml and must fail the configCheck build, not the service.
-build_case homeassistant invalid-config 'config.services.home-assistant.configCheck' fail 'configuration.yaml failed Home Assistant' \
+# The HTTP settings belong in the store the unit seeds, never in YAML: an
+# http block in configuration.yaml is staged as a trial that restarts the
+# server onto the default bind five minutes later (Home Assistant 2026.12).
+eval_case homeassistant http-in-yaml fail 'services.home-assistant.config must not carry an http block' \
+  'sed:modules/nixos/services/home-assistant.nix:s|config = haConfig;|config = haConfig // { http = { server_host = "0.0.0.0"; }; };|'
+# The build-time gate, one leg per class Home Assistant's check reports a
+# rejected config in (read the module header), each pinned to the report line
+# of that class: a rejection it only logs (an unknown key in a template
+# sensor), a warning keyed by the component (a utility_meter cycle that does
+# not exist) and a collected error (a country code that does not exist; the
+# NixOS option type stops a bad unit_system before the gate). The last leg
+# restores Home Assistant's exact package pins inside the gate: utility_meter
+# is then skipped silently again (nixpkgs ships cronsim at another version),
+# and only the gate's own "names this component" rule can fail the build.
+build_case homeassistant logged-rejection 'config.services.home-assistant.configCheck' fail "homeassistant.config \(ERROR\): Invalid config for 'template'" \
   'sed:modules/nixos/services/home-assistant.nix:s|unit_of_measurement = "W";|unit_of_measurment = "W";|'
+build_case homeassistant component-warning 'config.services.home-assistant.configCheck' fail "utility_meter: Invalid config for 'utility_meter' at configuration.yaml" \
+  'sed:modules/nixos/services/home-assistant.nix:s|"monthly"|"fortnightly"|'
+build_case homeassistant collected-error 'config.services.home-assistant.configCheck' fail "homeassistant: Invalid config for 'homeassistant' at configuration.yaml" \
+  'sed:modules/nixos/services/home-assistant.nix:s|country = "PL";|country = "XX";|'
+build_case homeassistant named-unvalidated 'config.services.home-assistant.configCheck' fail 'utility_meter: configuration.yaml names this component and the config check did not validate it' \
+  'sed:modules/nixos/services/home-assistant.nix:s|"is_installed", present_at_any_version|"is_installed", exact_pin_met|'
 # Green control (own group so it runs beside the fail legs): a comment-only
 # mutation must leave the toplevel eval green.
 eval_case homeassistant-control comment-control pass '' \
