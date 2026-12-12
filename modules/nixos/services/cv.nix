@@ -268,7 +268,7 @@
       # ~/.cache/build-fix-20261203/proof-4.log:177-179): spec vcdFrB8j, got
       # qGc+NBwb; applied with scripts/fod-hash-diff.sh.
       cvPkg = inputs.cv.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
-        vendorHash = "sha256-qGc+NBwbffddLkZ3+LKNVxzoQ5L8VVAF2tt4FChXfdU=";
+        vendorHash = "sha256-j3M8T5ypXYhH7DW+yhkXn2eUqGfMtOUk22aqSCPvi6w=";
       };
     in
     {
