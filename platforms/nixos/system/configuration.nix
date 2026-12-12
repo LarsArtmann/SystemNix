@@ -939,10 +939,26 @@ in
       # cv-coaching/cv-tailor (→ synthetic upstream).
       # Runbook: docs/services/ai-meter.md.
       ai-meter.enable = true;
+      # The proxy's door for clients on other LAN hosts: HTTPS through Caddy
+      # (ai-meter-api.home.lan), LAN-only. The proxy's own listener stays on
+      # loopback. Live with the deploy that carries this line.
+      ai-meter.lanApi.enable = true;
       ai-meter.clients = {
         # crush interactive + daemon sessions read the raw key at
         # session start (crushrc extraRc in home.nix).
         crush.user = config.users.primaryUser;
+        # broadwell, the laptop: owner ruling 2026-12-12, it holds no raw
+        # provider key, every AI call it makes goes through this proxy. A
+        # person is waiting there, so interactive. Its key is a sops file
+        # that the laptop renders too (docs/services/ai-meter.md,
+        # "Clients on other hosts").
+        crush-broadwell = {
+          priority = "interactive";
+          persistentKey = {
+            sopsFile = ../../../platforms/nixos/secrets/ai-meter-broadwell.yaml;
+            key = "client_key";
+          };
+        };
       }
       // lib.optionalAttrs config.services.paperless-gpt.enable {
         paperless-gpt = {
