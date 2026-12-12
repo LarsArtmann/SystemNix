@@ -4,6 +4,8 @@ Session window: 2026-12-11 ~23:00 → 2026-12-12 03:56 (~4 h 55 min).
 Host: evo-x2, `27.05.20261209.a349d4b`-era tree, HEAD `19ef07a5f` (moving).
 Started from the owner's `nh os switch .` NAR-hash error and the two follow-up deploys.
 
+> **Superseded on the hash work:** the 7 remaining literals were measured and applied in the follow-up session (all 19 of 19 now correct), and `LarsArtmann/index` was repaired upstream and floated — see [2026-12-12_06-45 vendorHash wave 19 of 19](2026-12-12_06-45_vendorhash-wave-19-of-19-fixed-index-repaired-upstream-code0-second-case-status.md). This report stays the record of the state at 03:56. The §11 run it describes as red is the LAST red one; the `code=0` anomaly it left open gained a second, cheaper case there.
+
 ---
 
 ## 0. What did I forget? What could I have done better? What could I still improve?
