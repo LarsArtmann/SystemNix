@@ -1860,13 +1860,13 @@ eval_case homeassistant-control comment-control pass '' \
 run_case tqpoolrepull stamp-dropped tq-agent-pool fail 'tq-agent-pool house wiring regression: .*pool-entry-gate-records-refusals' \
   'sed:modules/nixos/services/tq-agent-pool.nix:s| --refusal-stamp ${entryGateStamp}||'
 run_case tqpoolrepull timer-recalibrated tq-agent-pool fail 'tq-agent-pool house wiring regression: .*repull-timer-armed' \
-  'sed:modules/nixos/services/tq-agent-pool.nix:s|OnCalendar = "*:0/5";|OnCalendar = "*:0/7";|'
+  'sed:modules/nixos/services/tq-agent-pool.nix:s|OnCalendar = "\*:0/5";|OnCalendar = "*:0/7";|'
 run_case tqpoolrepull heal-ungated tq-agent-pool fail 'tq-agent-pool house wiring regression: .*repull-is-gate-and-stamp-guarded' \
   'sed:modules/nixos/services/tq-agent-pool.nix:s|--name tq-agent-pool-repull --psi-max ${toString psiGatePercent}|--name tq-agent-pool-repull --psi-max 5|'
 run_case tqpoolrepull stamp-guard-bypassed tq-agent-pool fail 'tq-agent-pool house wiring regression: .*repull-is-gate-and-stamp-guarded' \
   'sed:modules/nixos/services/tq-agent-pool.nix:s| --unit tq-agent-pool.service --stamp ${entryGateStamp}| --unit tq-agent-pool.service --stamp /nonexistent|'
 run_case tqpoolrepull gate-refusal-unstamped maintenance-entry-gate-selftest fail 'FAIL: selftest 11 refusal must write the stamp' \
-  'sed:pkgs/maintenance-entry-gate.nix:s|      \[ -n "$REFUSAL_STAMP" \] [|][|] return 0|      return 0|'
+  'sed:pkgs/maintenance-entry-gate.nix:s|if ! : >"$REFUSAL_STAMP" 2>/dev/null; then|if ! true; then|'
 run_case tqpoolrepull gate-admit-keeps-stamp maintenance-entry-gate-selftest fail 'FAIL: selftest 11b admit must clear the stamp' \
   'sed:pkgs/maintenance-entry-gate.nix:s|        rm -f "$REFUSAL_STAMP" 2>/dev/null [|][|] true|        :|'
 
