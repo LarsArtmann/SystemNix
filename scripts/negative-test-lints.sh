@@ -1672,6 +1672,34 @@ run_case llamachat paperless-fallback-stale llama-chat-accelerator fail "no long
   'sed:modules/nixos/services/paperless-gpt.nix:s|or "qwen4-35b-a3b-uncensored"|or "qwen3.6-35b-a3b-aggressive"|'
 run_case llamachat bench-fallback-stale llama-chat-accelerator fail "no longer names the brain's shard 1" \
   'sed:scripts/bench-cold-load.sh:s|Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002\.gguf|Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf|'
+# The slot rendering (services.llama-chat.slots, 2026-12-11) is pinned in the
+# same check: the router's explicit `--parallel N --no-kv-unified` on the
+# default posture, slots x ctxSize in the generated preset (read at the
+# artifact level), on the single-model command line and on a secondary model,
+# and both cpu command lines free of those flags. One mutation per leg. The
+# default-flip leg moves the option's default to 4 and must stop at the
+# default pin: a flip through the default would ride every deploy. These pins
+# take their expected contexts from the evals, so the ctx-below-gate leg
+# above still fails with presetCheck's own marker. The last leg is the
+# igpu-only assertion, on the evo-x2 toplevel eval.
+run_case llamachat slots-auto-parallel llama-chat-accelerator fail 'lost --parallel 1 --no-kv-unified' \
+  'sed:modules/nixos/services/llama-chat.nix:s|" --parallel [^"]* --no-kv-unified"|""|'
+run_case llamachat slots-default-flip llama-chat-accelerator fail 'lost --parallel 1 --no-kv-unified' \
+  'sed:modules/nixos/services/llama-chat.nix:/slots = lib\.mkOption {/,/^        };/s|default = 1;|default = 4;|'
+run_case llamachat slots-preset-context llama-chat-accelerator fail "multi preset's primary context is not slots x ctxSize" \
+  'sed:modules/nixos/services/llama-chat.nix:s|c = nSlots \* cfg.ctxSize;|c = cfg.ctxSize;|'
+run_case llamachat slots-single-context llama-chat-accelerator fail 'single-model context is not slots x ctxSize' \
+  'sed:modules/nixos/services/llama-chat.nix:s| --ctx-size ${toString (nSlots \* cfg.ctxSize)}| --ctx-size ${toString cfg.ctxSize}|'
+run_case llamachat slots-extra-context llama-chat-accelerator fail "secondary model's context is not slots x ctxSize" \
+  'sed:modules/nixos/services/llama-chat.nix:s|c = nSlots \* m.ctxSize;|c = m.ctxSize;|'
+run_case llamachat slots-count-context-drift llama-chat-accelerator fail 'single-model context is not slots x ctxSize' \
+  'sed:modules/nixos/services/llama-chat.nix:s|nSlots = if onIgpu then cfg.slots else 1;|nSlots = if onIgpu then cfg.slots + 1 else 1;|'
+run_case llamachat slots-cpu-unified llama-chat-accelerator fail 'default single-model command line gained --parallel or --kv-unified' \
+  'sed:modules/nixos/services/llama-chat.nix:s| --ctx-size ${toString (nSlots \* cfg.ctxSize)}| --ctx-size ${toString (nSlots * cfg.ctxSize)} --kv-unified|'
+run_case llamachat slots-cpu-parallel llama-chat-accelerator fail 'cpu: ExecStart gained --parallel or --kv-unified' \
+  'sed:modules/nixos/services/llama-chat.nix:s|lib.optionalString onIgpu ($|lib.optionalString true (|'
+eval_case llamachat slots-on-cpu fail 'services\.llama-chat\.slots applies to accelerator' \
+  'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.accelerator = "igpu";|llama-chat.accelerator = "cpu"; llama-chat.slots = 4;|'
 run_case llamachat render-control llama-chat-accelerator pass '' \
   'append:modules/nixos/services/llama-chat.nix:# llamachat render control'
 
