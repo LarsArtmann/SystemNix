@@ -2,7 +2,7 @@
 
 **Modules:** `modules/nixos/services/tq-agent-pool.nix` (house layer) over
 `inputs.go-taskqueue.nixosModules.default` (upstream `deploy/nixos/tq-agent-pool.nix`).
-**Units:** `tq-agent-pool.service`, `tq-serve.service`, `tq-api.service` (incident write API, :8112 loopback), `tq-storage-dir.service` (oneshot), `tq-bootstrap.service` (oneshot).
+**Units:** `tq-agent-pool.service`, `tq-serve.service`, `tq-api.service` (incident write API, :8112 loopback), `tq-storage-dir.service` (oneshot), `tq-bootstrap.service` (oneshot), `tq-agent-pool-repull.timer` (storm re-pull, 2026-12-12).
 **Dashboard:** `https://tq.home.lan` (protectedVHost: LAN bypass + external oauth2 forward-auth) → `127.0.0.1:8100` (`ports.tq`).
 **Journal:** `/mnt/pool/services/tq/tq.db` (HDD pool subvolume, btrbk-pool snapshotted nightly; created by `tq-storage-dir`, `RequiresMountsFor`-gated).
 **CLI:** `tq` on system PATH; `TQ_DB=/mnt/pool/services/tq/tq.db` is a session var for lars — `tq stats`, `tq dlq`, `tq tail -f` just work.
@@ -114,12 +114,58 @@ auto-restart kept the unit "activating" inside multi-user.target's wait set.
 Post-gate, the churn runs outside the boot; a calm boot starts the pool
 seconds after the target. Two bounds keep the churn sane at ANY start
 attempt: the 2026-10-14 `startLimitBurst` 40/1800s headroom (a storm longer
-than ~20min still terminates with OnFailure → PapDashboard alert, pool down
-until the next deploy or a manual `systemctl start` once calm) and the gate
+than ~20min terminates with OnFailure → PapDashboard alert and the Gatus
+"tq Agent Pool Service" check; the storm re-pull below then brings the pool
+back by itself once calm) and the gate
 itself (a refusal is free — no work enters the storm). Do NOT replace the
 ExecStartPre gate with `ExecCondition`: a skip would silently forgo the
 retry-until-calm at deploy time and leave the pool down with no refire.
-Ordering + want-edge + gate are pinned by `tests/test-tq-agent-pool.nix`.
+Ordering + want-edge + gate + the re-pull wiring are pinned by
+`tests/test-tq-agent-pool.nix` (negative legs: group `tqpoolrepull` in
+`scripts/negative-test-lints.sh`).
+
+## Storm re-pull (2026-12-12, in tree — live with the next deploy)
+
+Every healthy gate refusal is a **failed start** and spends one of the 40
+starts per 1800 s, so a storm that outlasts the budget (20 min in theory,
+40 × `RestartSec=30s`; 28 min live on 2026-12-08, the storm's own stalls
+stretching the gaps) ends in
+`start-limit-hit` with the pool dead. Until this leg nothing pulled it back:
+2 h on 2026-11-25 (09:19 → 11:20) and 2 d 13 h on 2026-12-08
+(19:19 → 2026-12-11 08:14 — every deploy in between was refused, so "the
+next deploy restarts it" holds only for deploys that switch; and a deploy
+ATTEMPT makes the state quieter, not better: deploy.sh's blanket
+`reset-failed` clears the failed flag WITHOUT starting the unit, so the
+pool sat `inactive` behind a green failed-state check). Both fired the
+Gatus alert and minted an incident fix task.
+
+- `tq-agent-pool-repull.timer` (every 5 min) → `tq-agent-pool-repull.service`,
+  a oneshot whose `ExecCondition` is the SAME entry gate (`--psi-max 30`: a
+  storm-time tick skips for free). When calm it restarts the pool **iff the
+  pool is not running and the gate's refusal stamp exists**.
+- The stamp (`/var/lib/tq-agent-pool/entry-gate.refused`, the pool unit's
+  `StateDirectory`) is written by `maintenance-entry-gate --refusal-stamp`
+  on every refusal and removed on every admit, so it exists exactly while
+  the pool's LAST gate verdict was a refusal.
+- What it deliberately does NOT heal: a pool that was admitted and then
+  failed on its own (pool.conf typo, journal `database is locked`, OOM)
+  carries no stamp and stays `failed` — the Gatus check keeps meaning
+  "failed", never "paused by a storm". A manual `systemctl stop` of a
+  running pool equally sticks (running implies its last verdict was an
+  admit). For that class: read `journalctl -u tq-agent-pool -n 100`, fix
+  the cause, then
+  `sudo systemctl reset-failed tq-agent-pool.service && sudo systemctl start tq-agent-pool.service`
+  (`reset-failed` matters inside the first 1800 s, while the start window is
+  still populated; later a plain `start` is admitted — nothing auto-issues
+  it after `start-limit-hit`).
+- Reading an alert: `maintenance-entry-gate ... REFUSE` lines as the only
+  failures = the storm gate, self-healing; anything else (a `tq[...]` exit,
+  `oom-kill`, `Unknown key`) = the genuine class above.
+- Longer storms still alert by design (the pool IS down while
+  `start-limit-hit`), and the fix task the incident pipeline mints for it
+  cannot run until the pool is back — that dispatch is the open
+  "self-healed outages still dispatch agents" decision row in
+  `docs/todo/monitoring.md`.
 
 ## Cutover from the manual round-9 pool (one-time)
 
