@@ -8818,11 +8818,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796972460,
-        "narHash": "sha256-B/driiQaHrfvc6rFotPLfeNR5sv+5sQ/ZCmssWVZ5A4=",
+        "lastModified": 1797052774,
+        "narHash": "sha256-2Ml8rJySmKOE1/wb9n1yRo75DBN4C8wn+Y9YuGXGYvU=",
         "ref": "refs/heads/master",
-        "rev": "8639bc94e211fb821c26ff328495b44a1b90d0dc",
-        "revCount": 1136,
+        "rev": "c43db317ecc7d2a4527205551850f14f6aaa6749",
+        "revCount": 1137,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/index"
       },
