@@ -11,6 +11,20 @@ _: {
       cfg = config.services.dns-failover;
       inherit (lib) mkEnableOption mkOption types;
       interfaceDevice = "sys-subsystem-net-devices-${cfg.interface}.device";
+      # keepalived drops to this account before it runs a check script (the
+      # NixOS module's default `user`), and drops the whole script while
+      # loading its config when the account does not exist: the instance then
+      # runs untracked, as every generation before this account did.
+      scriptUser = "keepalived_script";
+      # One executable file. keepalived execs the script itself (no shell), so
+      # a command line with `> /dev/null` in it hands those words to the probe
+      # as arguments and the resolver's output lands in the journal. The probe
+      # is dig with a bounded wait: bind.dnsutils ships no `host` binary (9.20)
+      # and lib.getExe' builds that path without checking it, so the probe the
+      # module used to name could never run.
+      dnsProbe = pkgs.writeShellScript "dns-failover-chk-dns" ''
+        exec ${lib.getExe' pkgs.bind.dnsutils "dig"} +time=2 +tries=1 +short google.com @127.0.0.1 >/dev/null 2>&1
+      '';
     in
     {
       options.services.dns-failover = {
@@ -51,6 +65,13 @@ _: {
       };
 
       config = lib.mkIf cfg.enable {
+        users.groups.${scriptUser} = { };
+        users.users.${scriptUser} = {
+          isSystemUser = true;
+          group = scriptUser;
+          description = "Runs keepalived's VRRP check scripts";
+        };
+
         systemd.services.keepalived = {
           after = [ interfaceDevice ];
           wants = [ interfaceDevice ];
@@ -61,7 +82,8 @@ _: {
           openFirewall = true;
 
           vrrpScripts.chk_dns = {
-            script = "${lib.getExe' pkgs.bind.dnsutils "host"} google.com 127.0.0.1 > /dev/null 2>&1";
+            script = toString dnsProbe;
+            user = scriptUser;
             interval = 5;
             fall = 3;
             rise = 2;

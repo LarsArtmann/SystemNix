@@ -144,6 +144,7 @@ in
   infra-health-vm = makeTest (import ./test-infra-health-vm.nix { inherit pkgs inputs; });
   knowledge-graph = import ./test-knowledge-graph.nix { inherit pkgs inputs system; };
   knowledge-graph-vm = makeTest (import ./test-knowledge-graph-vm.nix { inherit pkgs inputs; });
+  dns-failover = makeTest (import ./test-dns-failover.nix { inherit pkgs inputs; });
   kaby-config = import ./test-kaby-config.nix { inherit pkgs inputs system; };
   kaby-network = makeTest (import ./test-kaby-network.nix { inherit pkgs inputs; });
   broadwell-config = import ./test-broadwell-config.nix { inherit pkgs inputs system; };

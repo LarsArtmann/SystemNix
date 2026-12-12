@@ -26,8 +26,10 @@ missing half. No NetBird unit exists (the setup-key file is still absent, so the
 The VRRP failover peer for evo-x2's dnsblockd. Both hosts run the same `dns-blocker` module on :53; clients point at the
 virtual IP 192.168.1.53/24 (`networking.local.virtualIP`), which keepalived moves between them. On the Pi: priority 50
 (VRRP state BACKUP, `noPreempt`, the module maps priority < 100 to BACKUP), router ID 53, the auth password from the sops
-template `dns-failover-env` (`VRRP_AUTH_PASSWORD`, root:root 0400), and the health script `chk_dns` (`host google.com
-127.0.0.1` every 5 s, fall 3, rise 2; a failing probe releases the virtual IP).
+template `dns-failover-env` (`VRRP_AUTH_PASSWORD`, root:root 0400), and the health script `chk_dns` (`dig +time=2
++tries=1 +short google.com @127.0.0.1` every 5 s, fall 3, rise 2; a failing probe releases the virtual IP). In every
+generation deployed so far that probe never ran, on this host and on evo-x2: see "The DNS probe never ran" under Known
+defects (fixed in tree 2026-12-12, deploy pending).
 
 It is deliberately NOT a second evo-x2. The asymmetry is pinned by the render test since 2026-10-28 (see `docs/services/dnsblockd.md`):
 
@@ -224,6 +226,44 @@ failover node a router — forbidden here), `name = "rpi3"` so its daemon socket
   re-derive the `.sops.yaml` anchor and `sops updatekeys` the file, or the deploy will refuse to decrypt.
 
 ## Known defects
+
+### The DNS probe never ran: two defects that hid each other (fixed in tree 2026-12-12, deploy pending)
+
+Both nodes, evo-x2 and the Pi, have run `VI_DNS` untracked since the module landed: every keepalived start logs the same
+three lines, `Script user 'keepalived_script' does not exist`, `Unable to set uid/gid for script
+'…-bind-9.20.31-dnsutils/bin/host' 'google.com' '127.0.0.1' '>' '/dev/null' '2>&1'` and `(VI_DNS) track script chk_dns not
+found, ignoring...` (read on both on 2026-12-12). Two defects, one hiding the other:
+
+- The NixOS keepalived module renders `user keepalived_script` (its default) for every check script and creates no such
+  account. keepalived drops a script it cannot switch to while loading its config, so the instance ran without a probe.
+  On a node still in that state only a missing advertisement moves the address (a reboot or a stopped keepalived on the
+  other node); a dead resolver on the master does not.
+- The probe named `…/bind-dnsutils/bin/host`, and `bind.dnsutils` 9.20 ships no `host` binary (`dig`, `delv`, `nslookup`
+  and `nsupdate` only); `lib.getExe'` builds the path without checking it. With the account alone fixed the probe exits 127
+  on every run and BOTH nodes sit in FAULT, so nobody holds `.53`. The same log line shows that keepalived hands `>`,
+  `/dev/null` and `2>&1` to the probe as arguments (it execs the script itself, no shell), so the old command line would
+  also have written the resolver's answer into the journal every 5 s.
+
+The fix, `modules/nixos/services/dns-failover.nix` (in tree since 2026-12-12): the module declares the `keepalived_script`
+system user and group, and the probe is one store file (`dns-failover-chk-dns`) that runs
+`dig +time=2 +tries=1 +short google.com @127.0.0.1` with its output discarded. dig exits 0 whenever the resolver answers
+(an unknown name included) and 9 against a dead port. `checks.x86_64-linux.dns-failover` (`tests/test-dns-failover.nix`)
+runs the real module on two VMs: the probe is accepted and quiet; the primary's resolver stops (FAULT after 15 s, the
+backup holds the address 0.65 s later); it answers again (BACKUP within 10 s, MASTER 3.6 s after that); a dead backup
+stays out; with both dead nobody holds the address. The test was red against the old module with the three lines above,
+and red again with only the account fixed (`Script `chk_dns` now returning 127`).
+
+What changes on a node once it runs the fix: its resolver's health now decides. evo-x2's dnsblockd needs minutes for some
+starts (two 600 s readiness overruns on 2026-11-28), and three failed probes in a row (15 s) are a FAULT, so such a start
+moves `.53` to the Pi until dnsblockd answers again. That is the designed behavior; it was unreachable before.
+
+Verify on each node after its deploy (the two deploys are separate):
+
+```bash
+id keepalived_script
+journalctl -q -u keepalived --since "$(systemctl show keepalived -p ActiveEnterTimestamp --value)" \
+  | grep -c -e 'does not exist' -e 'not found' -e 'exited with status'     # must print 0
+```
 
 ### greetd autologin: the session wrapper must not use `dbus-run-session` (fixed 2026-12-06)
 
@@ -429,11 +469,46 @@ looks in the default `/var/run/netbird/`, which does not exist here). The block-
 A dashboard title from that port would mean the admin surface moved onto the LAN-facing listener, where the Pi has no
 credential for it.
 
-### Return the failover address to evo-x2 (proposed, not yet executed)
+### Failover drill: force the address to the Pi and back (not run by hand; blocked on root on evo-x2)
 
-Queue row 3517 defines the checklist; none of it has run: the asymmetry pin (the Pi's own resolver stays
-loopback-first: 127.0.0.1 MUST be first in its resolv.conf, 9.9.9.9 fallback, no search line), force the virtual IP .53
-to the Pi and back, `dig` parity on both hosts. Only then is failover proven, not merely configured.
+Queue row "rpi3-dns .53 failover drill" owns the drill. Its checklist, and where each leg stood on 2026-12-12:
+
+- **Asymmetry pin** (the Pi's own resolver stays loopback-first): holds, read on the Pi on 2026-12-12. `/etc/resolv.conf` is
+  `nameserver 127.0.0.1`, `nameserver 9.9.9.9` and `options edns0 trust-ad`, no search line.
+- **The address moves to the Pi and back: seen once, unforced.** evo-x2 rebooted between 06:46 and 06:52 on 2026-12-12.
+  The Pi's keepalived entered MASTER at 06:49:28 and returned to BACKUP at 06:52:15 ("Master received advert from
+  192.168.1.150 with higher priority 100, ours 50"); evo-x2 entered MASTER at 06:52:16. The Pi's journal shows one
+  other transition in this boot, a flap on 2026-12-07 at 09:16:14 (MASTER and BACKUP within the same second).
+- **`dig` parity from evo-x2 at 14:38:52, each node asked directly (`@192.168.1.150`, `@192.168.1.151`)**: a blocked name
+  (`doubleclick.net`, `google-analytics.com`) answers `.200` from evo-x2 and `.151` from the Pi, the documented
+  asymmetry; an allowed name (`example.com`, `google.com`) gets the same decision from both (address order differs for
+  Google's frontends); `home.lan`, `forgejo.home.lan` and an unknown `*.home.lan` name answer 192.168.1.150 from both. One
+  gap: `kaby.home.lan` answers 192.168.1.152 from evo-x2 and the wildcard 192.168.1.150 from the Pi, whose deployed
+  generation predates `hostRecords.kaby` (the `[watch]` row in `docs/todo/services.md`).
+- **Not measured: parity while the Pi HOLDS `.53`.** Forcing that means evo-x2 stops advertising (stop keepalived, or
+  lower its priority there), which is root on evo-x2. Agent shells have no sudo, and the Pi (BACKUP, `nopreempt`, priority
+  50) cannot take the address while evo-x2 advertises. The row's second gate, "only after the power fix", has no owner
+  confirmation either: 548 undervoltage lines in the current boot, the last at 2026-12-07 12:15:52, and 5.6 days without
+  a reset at the time of reading.
+- **What the drill can prove depends on the probe fix.** With the generations deployed on 2026-12-12 a drill shows only
+  that a missing advertisement moves the address. "Stop the resolver on the master and the address moves" needs the fix
+  under Known defects on both nodes first.
+
+Procedure for the owner, or for a session with root on evo-x2, after both nodes run the fixed module:
+
+```bash
+# on evo-x2: stop advertising
+systemctl stop keepalived.service
+# on a LAN client, a few seconds later: every answer must be the Pi's
+dig +short doubleclick.net @192.168.1.53     # 192.168.1.151, the Pi's block IP
+dig +short example.com @192.168.1.53
+dig +short forgejo.home.lan @192.168.1.53   # 192.168.1.150
+# on the Pi: (VI_DNS) Entering MASTER STATE, a few seconds after the stop (by the VRRP timers; not timed on the real pair)
+journalctl -u keepalived -n 5 --no-pager
+# on evo-x2: advertise again; it preempts at once (priority 100, no nopreempt)
+systemctl start keepalived.service
+dig +short doubleclick.net @192.168.1.53     # 192.168.1.200 again
+```
 
 ## Agent shell constraints
 
