@@ -181,9 +181,14 @@ in
       # wave, so the input's package cannot build as-is. got hash is
       # first-hand from the keep-going toplevel enumeration
       # (~/.cache/lc-deploy/build3.log). Drop when upstream bakes it again.
+      #
+      # RE-STALE at upstream df77c76 (locked 2026-12-11): the literal moved
+      # on 2026-12-12 by scripts/fod-hash-diff.sh --apply from the keep-going
+      # toplevel enumeration of commit 90975a0b7
+      # (~/.cache/home-assistant/toplevel-build-wt3.log).
       package = lib.mkForce (
         quotaboard.packages.${pkgs.stdenv.hostPlatform.system}.quotaboard.overrideAttrs {
-          vendorHash = "sha256-8UpdkYm1EsdH2Ut7M7gBcIYvdrpxrrmLSkqRDfhOcrM=";
+          vendorHash = "sha256-q8w4VhgyzOAEiz0vb7FYAf6RX5reqspqJqXsE02c2wo=";
         }
       );
     };
