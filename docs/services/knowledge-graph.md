@@ -1,6 +1,9 @@
 # knowledge-graph (static web view at knowledge.<domain>)
 
-**Deployed 2026-12-03.** `github:LarsArtmann/knowledge-graph` is a schema.org
+**Deployed 2026-12-06.** In tree and eval-green since 2026-12-03; the 13
+fires of 2026-12-04 were refused by the pressure gates, and the deploy of
+2026-12-06 13:28:14 carried it live as generation 1040 (exit 0,
+`✓ Boot-entry anchored`). `github:LarsArtmann/knowledge-graph` is a schema.org
 JSON-LD knowledge graph of people, organizations and places. This integration
 serves two things from ONE flake input:
 
@@ -99,6 +102,24 @@ vendorHash-drift class below.
      prints `1` (from the LAN; external goes through the SSO redirect).
    - Gatus shows `Knowledge Graph` green.
    - `dotgen -h` resolves on PATH in a NEW shell.
+   - The deploy log carries `✓ Boot-entry anchored` (a switch that reported
+     exit code 4 without that line reverts at the next reboot, see AGENTS.md).
+
+Two of those legs need a reading a session without root or a Gatus login
+can make (used 2026-12-12 against generation 1044):
+
+- **Boot entry:** the entry files and `loader.conf` are root-only, but
+  `/sys/firmware/efi/efivars/LoaderEntrySelected-*` is world-readable. Skip
+  its first 4 bytes; the UTF-16 value names the entry that booted, and the
+  running system is the one that entry loaded (`init=` in `/proc/cmdline`).
+- **Gatus:** the API and badges answer 401 to every unauthenticated reader
+  (the UI signs in through Pocket ID). Read the check as the alert relay's
+  journal, which names every trigger and resolve it forwards or suppresses
+  (`journalctl -u gatus-alert-relay --since "$(systemctl show gatus -p
+  ActiveEnterTimestamp --value)"`): no line naming the endpoint means no
+  alert in that window. Then reproduce the check's conditions from the host
+  on the same URL: `curl -s -o /dev/null -w '%{http_code} %{time_total}\n'
+  https://knowledge.home.lan/` plus the title count above.
 
 ## vendorHash drift class
 
