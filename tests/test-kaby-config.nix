@@ -9,7 +9,8 @@
 #                                  Home Manager, no sops
 #
 # tests/test-kaby-network.nix boots the first and proves the address across a
-# reboot. This file pins what a boot cannot show: the image's absences, the
+# reboot. This file pins what a boot cannot show: the image's absences and
+# what it carries for the install, the
 # composition of the profile (DNS record, interface and resolvers come from
 # their single sources), and the rule that decides when the provider keys are
 # declared. That rule is exercised on fixtures in all four of its states;
@@ -219,6 +220,15 @@ let
         && !(image ? home-manager)
         && !builtins.any (package: (package.pname or null) == "crush") image.environment.systemPackages
         && !(image.systemd.timers ? crush-update-providers);
+    }
+    {
+      # 2026-12-11: the install has to work on a box with no key and no
+      # network, so the medium carries the installed system itself and names
+      # it in one file (evaluating the flake there reads owner repos over SSH).
+      name = "image: the installed system is on the medium and named in /etc/kaby-system";
+      pass =
+        builtins.elem installed.system.build.toplevel image.isoImage.storeContents
+        && builtins.any (entry: entry.target == "/etc/kaby-system") image.isoImage.contents;
     }
   ];
   broken = map (case: case.name) (builtins.filter (case: !case.pass) cases);
