@@ -146,7 +146,11 @@ Gatus alert and minted an incident fix task.
 - The stamp (`/var/lib/tq-agent-pool/entry-gate.refused`, the pool unit's
   `StateDirectory`) is written by `maintenance-entry-gate --refusal-stamp`
   on every refusal and removed on every admit, so it exists exactly while
-  the pool's LAST gate verdict was a refusal.
+  the pool's LAST gate verdict was a refusal. The stamp directory is
+  deliberately `StateDirectoryMode = 0755` (pinned by the wiring test): the
+  re-pull helper reads the stamp as capability-less root (`harden{}`) and
+  reaches it only through the directory's world-search bit, so a hygiene
+  tightening to 0700 or 0750 would make the re-pull silently inert.
 - What it deliberately does NOT heal: a pool that was admitted and then
   failed on its own (pool.conf typo, journal `database is locked`, OOM)
   carries no stamp and stays `failed` — the Gatus check keeps meaning
