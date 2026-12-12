@@ -24,29 +24,33 @@
 # (modules/nixos/desktop/audio.nix defined the RT rlimits that way); this
 # assertion keeps the next such edit from reaching a deploy.
 {
-  config,
-  lib,
   inputs,
   ...
 }:
-let
-  shadowingUserManagers = builtins.filter (
-    name:
-    builtins.match "user@[0-9]+" name != null
-    && config.systemd.services.${name}.overrideStrategy != "asDropin"
-  ) (builtins.attrNames config.systemd.services);
-in
 {
-  flake.nixosModules.systemd-shape-audit = {
-    imports = [ inputs.nixos-modules.nixosModules.systemd-shape-audit ];
+  flake.nixosModules.systemd-shape-audit =
+    {
+      config,
+      lib,
+      ...
+    }:
+    let
+      shadowingUserManagers = builtins.filter (
+        name:
+        builtins.match "user@[0-9]+" name != null
+        && config.systemd.services.${name}.overrideStrategy != "asDropin"
+      ) (builtins.attrNames config.systemd.services);
+    in
+    {
+      imports = [ inputs.nixos-modules.nixosModules.systemd-shape-audit ];
 
-    config.assertions = [
-      {
-        assertion = shadowingUserManagers == [ ];
-        message = "systemd.services defines ${
-          lib.concatStringsSep ", " shadowingUserManagers
-        } as a FULL unit instead of a drop-in (overrideStrategy = \"asDropin\"). A full user@<uid>.service shadows the user@.service template and has no ExecStart, so systemd refuses it, logind cannot start the user manager, and SDDM cannot create a session (no desktop). Set overrideStrategy = \"asDropin\" on that entry.";
-      }
-    ];
-  };
+      config.assertions = [
+        {
+          assertion = shadowingUserManagers == [ ];
+          message = "systemd.services defines ${
+            lib.concatStringsSep ", " shadowingUserManagers
+          } as a FULL unit instead of a drop-in (overrideStrategy = \"asDropin\"). A full user@<uid>.service shadows the user@.service template and has no ExecStart, so systemd refuses it, logind cannot start the user manager, and SDDM cannot create a session (no desktop). Set overrideStrategy = \"asDropin\" on that entry.";
+        }
+      ];
+    };
 }
