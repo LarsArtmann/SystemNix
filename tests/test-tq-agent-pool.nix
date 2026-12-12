@@ -224,6 +224,62 @@ let
       pass = builtins.any (p: p == fakeTq || p.name == fakeTqName) on.environment.systemPackages;
     }
     {
+      # Storm re-pull (2026-12-12, the "tq Agent Pool Service" regression): a
+      # healthy entry-gate refusal is a FAILED start and each one spends one
+      # of the unit's 40 starts per 1800 s. A storm longer than that budget
+      # ended in start-limit-hit with nothing to pull the pool back once
+      # calm (2 h on 2026-11-25, 2 d 13 h on 2026-12-08). The gate now
+      # records its verdict in a stamp inside the unit's own state dir, and
+      # a timer re-pulls a not-running pool IFF that stamp says the last
+      # verdict was a refusal.
+      name = "pool-entry-gate-records-refusals";
+      pass = lib.hasInfix "--refusal-stamp /var/lib/tq-agent-pool/entry-gate.refused" (
+        builtins.head (pool.serviceConfig.ExecStartPre or [ "" ])
+      );
+    }
+    {
+      # The stamp's directory must exist before the very first gated start
+      # (ExecStartPre runs inside it) — the unit's own StateDirectory.
+      name = "pool-stamp-dir-is-unit-state-dir";
+      # NixOS renders the listOf-str option as one unit-file string.
+      pass =
+        let
+          sd = pool.serviceConfig.StateDirectory or [ ];
+        in
+        sd == "tq-agent-pool" || sd == [ "tq-agent-pool" ];
+    }
+    {
+      name = "repull-timer-armed";
+      pass =
+        on.systemd.timers.tq-agent-pool-repull.wantedBy or [ ] == [ "timers.target" ]
+        && on.systemd.timers.tq-agent-pool-repull.timerConfig.OnCalendar or "" == "*:0/5";
+    }
+    {
+      # The heal must stay CONDITIONED: it asks the same gate as the pool's
+      # own ExecStartPre (ExecCondition — a storm-time tick skips for free)
+      # and reaches the pool unit only through the stamp-guarded helper. A
+      # genuine crash-loop (admitted, then failed) carries no stamp and
+      # must keep its failed state: the Gatus check keeps meaning "failed".
+      name = "repull-is-gate-and-stamp-guarded";
+      pass =
+        let
+          repull = on.systemd.services.tq-agent-pool-repull;
+          cond = repull.serviceConfig.ExecCondition or "";
+          start = repull.serviceConfig.ExecStart;
+        in
+        lib.hasInfix "maintenance-entry-gate" cond
+        && lib.hasInfix "--psi-max 30" cond
+        && lib.hasInfix "--unit tq-agent-pool.service --stamp /var/lib/tq-agent-pool/entry-gate.refused" start
+        && repull.serviceConfig.Type or "" == "oneshot"
+        && repull.serviceConfig.Restart or "" == "no";
+    }
+    {
+      name = "disabled-yields-no-repull-units";
+      pass =
+        !builtins.hasAttr "tq-agent-pool-repull" off.systemd.services
+        && !builtins.hasAttr "tq-agent-pool-repull" off.systemd.timers;
+    }
+    {
       name = "disabled-yields-no-units";
       pass = !builtins.hasAttr "tq-agent-pool" off.systemd.services;
     }
