@@ -1852,5 +1852,23 @@ build_case homeassistant invalid-config 'config.services.home-assistant.configCh
 eval_case homeassistant-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control)|'
 
+# ── tq-agent-pool storm re-pull: the 2026-12-08 "tq Agent Pool Service" regression ──
+# Pure-eval contract (tests/test-tq-agent-pool.nix): the pool's entry gate
+# must record refusals where the re-pull leg reads them, the timer must stay
+# armed, and the heal must stay gated (same PSI band) and stamp-guarded. The
+# stamp contract itself lives in the gate's own selftest build.
+run_case tqpoolrepull stamp-dropped tq-agent-pool fail 'tq-agent-pool house wiring regression: .*pool-entry-gate-records-refusals' \
+  'sed:modules/nixos/services/tq-agent-pool.nix:s| --refusal-stamp ${entryGateStamp}||'
+run_case tqpoolrepull timer-recalibrated tq-agent-pool fail 'tq-agent-pool house wiring regression: .*repull-timer-armed' \
+  'sed:modules/nixos/services/tq-agent-pool.nix:s|OnCalendar = "*:0/5";|OnCalendar = "*:0/7";|'
+run_case tqpoolrepull heal-ungated tq-agent-pool fail 'tq-agent-pool house wiring regression: .*repull-is-gate-and-stamp-guarded' \
+  'sed:modules/nixos/services/tq-agent-pool.nix:s|--name tq-agent-pool-repull --psi-max ${toString psiGatePercent}|--name tq-agent-pool-repull --psi-max 5|'
+run_case tqpoolrepull stamp-guard-bypassed tq-agent-pool fail 'tq-agent-pool house wiring regression: .*repull-is-gate-and-stamp-guarded' \
+  'sed:modules/nixos/services/tq-agent-pool.nix:s| --unit tq-agent-pool.service --stamp ${entryGateStamp}| --unit tq-agent-pool.service --stamp /nonexistent|'
+run_case tqpoolrepull gate-refusal-unstamped maintenance-entry-gate-selftest fail 'FAIL: selftest 11 refusal must write the stamp' \
+  'sed:pkgs/maintenance-entry-gate.nix:s|      \[ -n "$REFUSAL_STAMP" \] [|][|] return 0|      return 0|'
+run_case tqpoolrepull gate-admit-keeps-stamp maintenance-entry-gate-selftest fail 'FAIL: selftest 11b admit must clear the stamp' \
+  'sed:pkgs/maintenance-entry-gate.nix:s|        rm -f "$REFUSAL_STAMP" 2>/dev/null [|][|] true|        :|'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
