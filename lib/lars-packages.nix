@@ -68,9 +68,7 @@ lib.filterAttrs (_: v: v != null) {
   # shim that used to live here existed only because bare `templ generate`
   # claimed a hand-written *_templ.go name — do not bring it back.
   art-dupl = flakePkg inputs.art-dupl;
-  branching-flow =
-    flakePkgShim inputs.branching-flow "default"
-      "sha256-8dSHit8iIDnWMIweGZRnOOfU6/ou0AMP52p5VB9jSeQ=";
+  branching-flow = flakePkg inputs.branching-flow;
   # Input is called brandid-lint, not go-branded-id — that name is taken by an
   # older non-flake source pin in flake.nix. CV's change gate takes the binary
   # from PATH.
