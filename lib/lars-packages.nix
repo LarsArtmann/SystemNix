@@ -93,9 +93,17 @@ lib.filterAttrs (_: v: v != null) {
   # flake.nix change.
   cqrs-gen = flakePkgNamed inputs.go-cqrs-lite "cqrs-gen";
   cqrs-upgrade = flakePkgNamed inputs.go-cqrs-lite "cqrs-upgrade";
-  cqrs-bench =
-    flakePkgShim inputs.go-cqrs-lite "cqrs-bench"
-      "sha256-Am8g+M3YCYkLXiRRvv0W0Aiz4ULwnbXFq6ZZqvxMJpY=";
+  # NOT SHIPPED 2026-12-12: upstream's package of cqrs-bench does not build at
+  # 6115f036. Its go.mod takes Result.CPUShare, SysShare and PeakRSSBytes from
+  # the unreleased benchkit tree through a sibling replace ("stripped by
+  # tag-release.sh at cut time", says the comment there), and the Nix build
+  # vendors the released benchkit v4.7.0, which has no such fields
+  # (`undefined` at render_sweep.go:184 and :188). A vendorHash shim cannot
+  # reach that: the go-modules FOD builds, the compile step fails. It blocked
+  # every evo-x2 toplevel build from the lock move of 2026-12-11 on. Restore
+  # the `flakePkgNamed inputs.go-cqrs-lite "cqrs-bench"` line when the lock
+  # carries a benchkit tag that has the three fields.
+  cqrs-bench = null;
   # The docs-health battery gates (freshness / annotate / routing / cadence /
   # strike) as one stdlib-only multi-call binary, plus the legacy-name
   # wrappers. vendorHash is null by that contract, so this entry has no FOD
