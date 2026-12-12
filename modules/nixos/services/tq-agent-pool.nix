@@ -615,6 +615,14 @@ _: {
               # dir exists before ExecStartPre, so a gated start can record
               # its verdict from the very first attempt.
               StateDirectory = "tq-agent-pool";
+              # Spelled out, not left to systemd's default (0755): the dir
+              # belongs to the pool user, and tqGateRepull below reads the
+              # stamp as capability-less root (harden{} drops every
+              # capability), so it reaches the file only through this
+              # directory's world-search bit. 0700 or 0750 would hide the
+              # stamp from it and the re-pull would go silently inert. Pinned
+              # by tests/test-tq-agent-pool.nix.
+              StateDirectoryMode = "0755";
               ExecStartPre = [
                 "${lib.getExe pkgs.maintenance-entry-gate} --name tq-agent-pool --psi-max ${toString psiGatePercent} --trip-window-min 0 --refusal-stamp ${entryGateStamp}"
               ];
