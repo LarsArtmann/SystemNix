@@ -173,3 +173,30 @@ The first eight finish the owner's request. The rest are the longer list the own
 - Standalone gate proof: `~/.cache/home-assistant/gate2/` (`run.sh`, `check3.py` = the module's script, `check3-exact.py` = pin tolerance removed, `tree.py`, `g-*.out`, `pythonpath.txt`, `extract.py`).
 - Plug helpers: `~/.cache/home-assistant/shelly-wifi-join.py`, `plug-read-retry.py`, `plug-keepalive.sh`.
 - Master: `modules/nixos/services/home-assistant.nix` (old gate), `docs/services/home-assistant.md`, `docs/DOMAIN_LANGUAGE.md` ("Home Energy Metering"), `docs/todo/services.md` lines 1385 to 1387.
+
+## Annotation (2026-12-12 evening, appended; the text above is unchanged)
+
+Written 23:10 by the session that continued after the owner's "continue". It corrects what this report says about the port and records what the evening cost. Part 2 (the deploy and the live check) follows below when it has happened.
+
+**What is stale above**
+
+- "The rewrite sits uncommitted in a worktree, not built in Nix, not in master": no longer true. The module is in master since 17:33 (`80ceffcac`) and byte-identical to the proven `~/.cache/home-assistant/wt2` copy (compared again at 22:36).
+- The master history, for whoever cites it: the module's port is `80ceffcac` (2026-12-12 17:33), the commit before it `06649e964` (2026-12-11 21:27, the old gate); the `homeassistant` legs of `scripts/negative-test-lints.sh` landed with `5d1fb0806` (17:41) and `5067dde69` (17:52).
+
+**What happened between 17:00 and 23:10**
+
+1. **The gate was built in Nix** from the worktree (8 s): control green with the six named components (`default_config`, `homeassistant`, `input_number`, `lovelace`, `template`, `utility_meter`) validated and nine `version_skew` pins listed, `failures: []`.
+2. **The negative group `homeassistant` passed 12 of 12 from master** (17:46 to 17:55, `~/.cache/home-assistant/neg-cases4.log`), after 12 of 12 from the worktree. The `http-in-yaml` leg that failed on 2026-12-11 passes on a calm box: that failure belonged to the storm.
+3. **The evo-x2 toplevel could not build from master, for four roots that have nothing to do with Home Assistant.** Each was read from a keep-going enumeration and closed today:
+
+   | Root | Failure (first-hand) | Closure |
+   | --- | --- | --- |
+   | `quotaboard-0.1.3` | stale `vendorHash` literal, then (once the hash was right) `TestServerTimingReportsFetchSpans` failing in the sandbox, 2 builds of 2 at `df77c76`: `Server-Timing = "total…", want per-provider fetch spans` | upstream fixed at `ef31ca6` (05:48: two Server-Timing collectors in the chain, the outer one overwrote the header); lock floated to `ef31ca6`; the literal `sha256-q8w4Vhgy…` holds there |
+   | `cqrs-bench` (`go-cqrs-lite` at `6115f036`) | compile: `render_sweep.go:184: result.PeakRSSBytes undefined`, `:188: result.CPUShare undefined`; `cmd/cqrs-bench/v4/go.mod` replaces benchkit with the sibling tree for fields no benchkit tag has (latest tag `v4.7.0`) | `cqrs-bench = null` in `lib/lars-packages.nix` (22:34, `1ea7fbf09`); packages 62 to 61; a vendorHash shim cannot reach a compile error |
+   | `projects-management-automation` (`fec44c0`) | compile: `vendor/github.com/larsartmann/go-flightrecorder/recorder.go:591:21: undefined: atomicwrite.WriteFuncWithPerm`; the flake deps map pins `go-atomic-write v0.6.0` while `go.mod` needs `v0.7.0` | upstream: input URL to `v0.7.0` plus its lock, commit `369160da` in the owner's clone (20:13, daemon), on origin by 22:28; SystemNix lock at `369160da`; shim `sha256-JknSBOcC…` on both surfaces |
+   | `tracking-papers` | `go: inconsistent vendoring` at `18250df` and `8aec0df`; at `adb22da` again, because upstream wrote `mod = "mod"; vendorHash = null` and the pinned nixpkgs has no `mod` argument any more (`GOFLAGS = -mod=vendor -trimpath`, no vendor directory) | upstream fixed at `cc5d13d` (a baked `vendorHash`); lock at `de03f4d` |
+
+   Section 11 of the pre-deploy battery does not see two of these: it audits go-modules fixed outputs, and the `cqrs-bench` and PMA failures are compile failures behind a valid module tree (it re-verified PMA's module tree as `✓` at 21:23 while the package could not compile).
+4. **A keep-going build of the evo-x2 toplevel returned rc 0 at 23:04:41**, from the frozen worktree `~/.cache/home-assistant/wt5` (master `1ea7fbf09` plus the two lock floats), 33 derivations. The same build at 22:40, before the floats, had exactly the two roots `tracking-papers` and `quotaboard-0.1.3` (`toplevel-build-wt5.log`, `toplevel-build-wt5b.log`). Master at 23:06 differs from that worktree by `docs/todo/services.md` alone, so the proof covers master's toplevel once the daemon commits the lock.
+5. **Two deploys were forced with `DEPLOY_FORCE_PRESSURE=2` at 21:23 and 21:40 by another session** (the gate's own log says so, `/var/log/systemnix-deploys/2026-12-12_21-23-10.log`, `2026-12-12_21-40-54.log`); neither switched (section 11 found two stale module hashes, the second battery ended after step 4). The owner rebooted at 22:02 (planned, another session's report covers the desktop that did not come back).
+6. **The plug is on no path.** At 18:41 `192.168.1.153` did not answer and its MAC was absent from ARP after a ping sweep; at 18:43 its setup Wi-Fi was absent from a scan. Most likely it is unpowered (the left monitor hangs on it) or out of range. The NetworkManager profile `shelly-plug-setup` is still on evo-x2.
