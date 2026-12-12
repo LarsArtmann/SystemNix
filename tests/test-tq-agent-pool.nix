@@ -247,8 +247,18 @@ let
           sd = pool.serviceConfig.StateDirectory or [ ];
         in
         sd == "tq-agent-pool" || sd == [ "tq-agent-pool" ];
-    }
-    {
+      }
+      {
+      # The re-pull helper (tqGateRepull) runs as capability-less root
+      # under harden{} and only tests the stamp for existence, so it depends
+      # on nothing but the stamp directory's world-search bit. The directory
+      # belongs to the pool user: 0700 or 0750 would hide the stamp from the
+      # helper and the re-pull would go silently inert while every other
+      # case here stays green.
+      name = "pool-stamp-dir-stays-world-searchable";
+      pass = pool.serviceConfig.StateDirectoryMode or "" == "0755";
+      }
+      {
       name = "repull-timer-armed";
       pass =
         on.systemd.timers.tq-agent-pool-repull.wantedBy or [ ] == [ "timers.target" ]
