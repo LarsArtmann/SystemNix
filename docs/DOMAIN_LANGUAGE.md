@@ -35,6 +35,16 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Block-page listener** | dnsblockd's HTTP/HTTPS listener on the block IP (`blockPort`/`blockTLSPort`, 80/443). Serves the block page and its visitor forms only; the module opens both ports in the firewall (`openFirewall`) |
 | **Stats listener**   | dnsblockd's second listener, pinned to `127.0.0.1`: dashboard, `/stats` and the admin API. The operator panel is `dnsblock.home.lan` on evo-x2; rpi3-dns has none |
 
+## WiFi Failover
+
+| Term | Definition |
+| --- | --- |
+| **WiFi failover** | Standby failover of evo-x2's default route from the wired primary (`eno1`, static, metric 0) to the phone hotspot on `wlan0` (NetworkManager, metric 100), run by the `wifi-failover-watch` daemon. Standby, never ECMP: the hotspot is metered. Two triggers move traffic to the fallback: the cable's carrier and the uplink reachability trigger |
+| **Uplink reachability trigger** | The second trigger (`services.wifi-failover.reachabilityCheck`, on for evo-x2): a dead ISP leaves the cable linked, so the carrier trigger never fires. Every 5 s the daemon pings `1.1.1.1` and `9.9.9.9` through the primary; any answer counts as reachable. When every target is silent for `failoverAfterSeconds` (30 s) and the fallback path answers in the same round, the primary's default route is demoted. One silent round never fails over; a daemon that starts during an outage needs three rounds (about 10 s) instead of a whole window |
+| **Demoted route** | The primary's default route after the uplink reachability trigger fired: kept in the table at `demoteMetric` (10000) instead of deleted. It loses against the fallback's route, so ordinary traffic takes `wlan0`, and it serves only sockets bound to the primary, which is how the failback probe keeps testing the ISP. Carrier loss deletes the pinned route instead; nothing is demoted there |
+| **Failback window** | `failbackAfterSeconds` (120 s): how long the demoted primary must answer in every consecutive round before it is promoted again (demoted copy removed, the metric-0 route back). One silent round restarts the window. A cable flap during an outage, or a daemon start that finds a demoted route, resumes demoted and never re-pins a dead uplink |
+| **HOLD** | The verdict when neither path works: the uplink is unreachable and the fallback is off or itself internet-less. Nothing is rerouted: a `HOLD:` journal line at most every 5 min, a critical `outage` notice on entry and then every 30 min, and `outage-over` once the uplink answers. An ISP outage with the hotspot out of range is a HOLD by design, because the standby exists only while the hotspot is on |
+
 ## SSO / Authentication
 
 | Term                                      | Definition                                                                                                                   |
