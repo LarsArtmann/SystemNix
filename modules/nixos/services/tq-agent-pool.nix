@@ -94,7 +94,12 @@ _: {
             # c9f67c88 (flake.nix:78). Same value as the lars-packages `tq`
             # surface — BOTH moved in the same pass. Drop when upstream bakes
             # fneDiCvx.
-            vendorHash = "sha256-fneDiCvxr6uv9Dx67rkgQsFVhi9LpqOqRQprqr4rAIs=";
+            # RE-STALE AGAIN 2026-12-12 06:13 (lock rev 17682feb9b09): spec
+            # fneDiCvx, got TbqKOJ57 (check-mode rebuild of the go-modules
+            # FOD; plain --realise returned 0 because the fneDiCvx path is
+            # still valid — the REUSED-FOD trap). The drv path moved off
+            # 2blfxy91 while the got did not, i.e. only the source moved.
+            vendorHash = "sha256-TbqKOJ57ZVdEZpyrHY96keDmGFzSZDC3+uEaPriouo8=";
           });
       inherit (import ../../../lib/default.nix lib)
         harden
