@@ -87,6 +87,10 @@
       # URLs stay eval-able in isolation (prod hosts set the domain).
       domain = if config.networking.domain != null then config.networking.domain else "home.lan";
 
+      # The LAN API's own name under the domain: the viewer entry owns
+      # `ai-meter`, and one registry entry is one vHost.
+      lanApiSubdomain = "ai-meter-api";
+
       # The SigNoz dashboard ships with its spend-rate queries derived from
       # cfg.costs, so a price row that lands late restates the chart's whole
       # history (why: _ai-meter-dashboard.nix). Rendered from the template
@@ -1127,8 +1131,46 @@
                 }
               ];
             };
+          }
+          // lib.optionalAttrs cfg.lanApi.enable {
+            # The proxy for clients on other LAN hosts. Plain layer: the
+            # proxy authenticates every /v1 call by client key itself, and
+            # forward-auth is a browser login. LAN-only (vHost.lanOnly): a
+            # plain vHost has no gate of its own, and a VPN client must not
+            # reach an API door at all. No tile on purpose, this is an
+            # endpoint for programs; the viewer entry above is the page.
+            ai-meter-api = {
+              inherit (cfg) enable;
+              subdomain = lanApiSubdomain;
+              inherit (cfg) port;
+              vHost.layer = "plain";
+              vHost.lanOnly = true;
+              noDashboardTile = true;
+              checks = [
+                {
+                  name = "ai-meter LAN API";
+                  group = "AI";
+                  url = "https://${lanApiSubdomain}.${domain}/health";
+                  interval = "60s";
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[RESPONSE_TIME] < 500"
+                  ];
+                  alert = "ai-meter LAN API unreachable over HTTPS - clients on other LAN hosts (broadwell's crush) cannot call through the proxy. Check: journalctl -u caddy -n 50 and journalctl -u ai-meter -n 50";
+                }
+              ];
+            };
           };
         })
       ];
+
+      # Catalog twin of the LAN API vHost: every surface that describes the
+      # service agrees with what the module serves.
+      services.catalog.ai-meter-api = lib.mkIf cfg.lanApi.enable {
+        subdomain = lanApiSubdomain;
+        inherit (cfg) port;
+        description = "AI metering proxy API for clients on other LAN hosts (HTTPS, LAN-only)";
+        healthPath = "/health";
+      };
     };
 }
