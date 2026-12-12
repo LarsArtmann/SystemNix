@@ -12,9 +12,11 @@
 # stays byte-for-byte the old unit, and pins the brain swap's contract in
 # the generated router preset (model id, shard-1 path, context, thinking)
 # and in the hard-coded copies of the id and path (the two paperless
-# fallbacks, the cold-load bench's fallback model). A future brain swap
-# updates the preset pins below deliberately; the `llamachat` group of
-# scripts/negative-test-lints.sh proves each pin red.
+# fallbacks, the cold-load bench's fallback model), and it pins the slot
+# rendering (slots x ctxSize in every preset, an explicit `--parallel N
+# --no-kv-unified`). A future brain swap updates the preset pins below
+# deliberately; the `llamachat` group of scripts/negative-test-lints.sh
+# proves each pin red.
 #
 # Same rationale as test-inboxclean-paperless.nix: a MINIMAL nixosSystem,
 # not evo-x2.
@@ -85,6 +87,25 @@ let
     services.llama-chat.kvCacheType = "q8_0";
     services.llama-chat.router.enable = false;
   };
+  multi = eval {
+    services.llama-chat.accelerator = "igpu";
+    services.llama-chat.slots = 4;
+    services.llama-chat.kvCacheType = "q8_0";
+  };
+  multiSingle = eval {
+    services.llama-chat.accelerator = "igpu";
+    services.llama-chat.slots = 4;
+    services.llama-chat.router.enable = false;
+  };
+  singleDefault = eval { services.llama-chat.router.enable = false; };
+  multiExtra = eval {
+    services.llama-chat.accelerator = "igpu";
+    services.llama-chat.slots = 4;
+    services.llama-chat.router.models."bonsai-2.5-27b-q2_0" = {
+      path = "/data/models/x.gguf";
+      ctxSize = 32768;
+    };
+  };
 
   igpuUnit = igpu.systemd.services.llama-chat;
   cpuUnit = cpu.systemd.services.llama-chat;
@@ -92,6 +113,20 @@ let
   igpuExec = igpuUnit.serviceConfig.ExecStart;
   cpuExec = cpuUnit.serviceConfig.ExecStart;
   noneModeExec = noneMode.systemd.services.llama-chat.serviceConfig.ExecStart;
+  multiExec = multi.systemd.services.llama-chat.serviceConfig.ExecStart;
+  multiSingleExec = multiSingle.systemd.services.llama-chat.serviceConfig.ExecStart;
+  singleDefaultExec = singleDefault.systemd.services.llama-chat.serviceConfig.ExecStart;
+
+  # The slot pins compare against what the options must produce (slots x
+  # ctxSize read back from the same eval; slots count on the iGPU only), not
+  # against literals: a brain swap that moves ctxSize's default has to trip
+  # presetCheck's context pin with its own marker, not these.
+  slotContext =
+    cfg:
+    toString (
+      (if cfg.services.llama-chat.accelerator == "igpu" then cfg.services.llama-chat.slots else 1)
+      * cfg.services.llama-chat.ctxSize
+    );
 
   # harden derives MemoryHigh as 80% of MemoryMax; under loadMode "mmap" the
   # page cache the loader pulls through the mapping is charged to the unit
@@ -127,8 +162,8 @@ let
       pass = memoryMaxG * 80 / 100 >= 44;
     }
     {
-      name = "igpu: ExecStart lost --parallel 1 (the 2026-11-25 request-time wedge mitigation)";
-      pass = lib.hasInfix " --parallel 1 " (igpuExec + " ");
+      name = "igpu: ExecStart lost --parallel 1 --no-kv-unified (the default one-slot posture: the explicit count is what keeps the unified KV cache off)";
+      pass = lib.hasInfix " --parallel 1 --no-kv-unified " (igpuExec + " ");
     }
     {
       name = "igpu: no render group — /dev/kfd is unreachable for a non-root unit";
@@ -229,6 +264,26 @@ let
       name = "tuning: default posture quantized the KV cache (the knob must stay opt-in)";
       pass = !(lib.hasInfix "--cache-type" igpuExec);
     }
+    {
+      name = "slots: router ExecStart does not carry --parallel N --no-kv-unified for N above 1";
+      pass = lib.hasInfix " --parallel ${toString multi.services.llama-chat.slots} --no-kv-unified " (
+        multiExec + " "
+      );
+    }
+    {
+      name = "slots: single-model context is not slots x ctxSize";
+      pass = lib.hasInfix " --ctx-size ${slotContext multiSingle} " (multiSingleExec + " ");
+    }
+    {
+      name = "cpu: the default single-model command line gained --parallel or --kv-unified, or its context is not slots x ctxSize";
+      pass =
+        !(lib.hasInfix "--parallel" singleDefaultExec || lib.hasInfix "--kv-unified" singleDefaultExec)
+        && lib.hasInfix " --ctx-size ${slotContext singleDefault} " (singleDefaultExec + " ");
+    }
+    {
+      name = "cpu: ExecStart gained --parallel or --kv-unified (slots is igpu-only; cpu must stay the old unit)";
+      pass = !(lib.hasInfix "--parallel" cpuExec || lib.hasInfix "--kv-unified" cpuExec);
+    }
   ];
 
   broken = map (c: c.name) (builtins.filter (c: !c.pass) cases);
@@ -305,12 +360,59 @@ let
           || fail "scripts/bench-cold-load.sh no longer names the brain's shard 1 as its fallback model"
         touch $out
       '';
+
+  # Artifact-level pins for the slot rendering in the generated presets, read
+  # the same way as presetCheck reads the INI (the ExecStart line goes into
+  # the builder as a file). Without the unified KV cache the server context is
+  # split over the slots, so a preset must carry slots x per-slot context or
+  # every conversation gets ctxSize / slots tokens. The expected contexts are
+  # read back from the evals, as above (all three run on the iGPU posture).
+  slotsPresetCheck =
+    let
+      extraModel = multiExtra.services.llama-chat.router.models."bonsai-2.5-27b-q2_0";
+    in
+    pkgs.runCommand "llama-chat-slots-preset-check"
+      {
+        passAsFile = [
+          "defaultExec"
+          "multiExec"
+          "multiExtraExec"
+        ];
+        defaultExec = igpuExec;
+        multiExec = multiExec;
+        multiExtraExec = multiExtra.systemd.services.llama-chat.serviceConfig.ExecStart;
+        defaultContext = slotContext igpu;
+        multiContext = slotContext multi;
+        extraContext = toString (multiExtra.services.llama-chat.slots * extraModel.ctxSize);
+      }
+      ''
+        fail() { echo "llama-chat slots preset check FAILED: $1"; exit 1; }
+        ini_of() { sed -n 's/.*--models-preset \([^ ;]*\).*/\1/p' "$1" | head -1; }
+        context_lines() { awk '/^\[/{s=$0} /^c = /{print s" "$0}' "$1"; }
+        # grep -c exits 1 on zero matches; the builder runs under set -e.
+        count() { grep -cxF "c = $1" "$2" || true; }
+        ini=$(ini_of "$defaultExecPath")
+        [ -r "$ini" ] || fail "no readable preset for the default posture"
+        context_lines "$ini" | sed 's/^\[.*\]/[default]/' | grep -qxF "[default] c = $defaultContext" \
+          || fail "the default preset's primary context is not slots x ctxSize (expected $defaultContext)"
+        ini=$(ini_of "$multiExecPath")
+        [ -r "$ini" ] || fail "no readable preset for the multi-slot posture"
+        n=$(count "$multiContext" "$ini")
+        [ "$n" -eq 1 ] || fail "the multi preset's primary context is not slots x ctxSize (expected $multiContext, found $n lines)"
+        ini=$(ini_of "$multiExtraExecPath")
+        [ -r "$ini" ] || fail "no readable preset for the multi-slot posture with a secondary model"
+        context_lines "$ini" | grep -qxF "[bonsai-2.5-27b-q2_0] c = $extraContext" \
+          || fail "the secondary model's context is not slots x ctxSize (expected $extraContext)"
+        n=$(count "$multiContext" "$ini")
+        [ "$n" -eq 1 ] || fail "the multi preset's primary context is not slots x ctxSize with a secondary model (expected $multiContext, found $n lines)"
+        touch $out
+      '';
 in
 if broken == [ ] then
   pkgs.runCommand "llama-chat-accelerator-render-test" { } ''
-    # Naming both artifact checks makes them inputs of this build; `:` keeps
+    # Naming the artifact checks makes them inputs of this build; `:` keeps
     # their store paths from being executed as commands.
-    : ${gatePolicyCheck} ${presetCheck}
+    : ${gatePolicyCheck} ${presetCheck} ${slotsPresetCheck}
     touch $out
   ''
 else
