@@ -142,7 +142,7 @@
               (root + "/scripts/rpi3-flash.sh");
           kaby-iso =
             mkSdImageApp "kaby-iso"
-              "Build the bootable kaby install image into result-kaby-iso (minimal server: SSH, optional Niri desktop, optional llama.cpp); install with nixos-install --flake /etc/kaby-flake#kaby"
+              "Build the bootable kaby install image into result-kaby-iso (minimal server: SSH, optional Niri desktop, optional llama.cpp); the installed system is on the medium, so the installer runs nixos-install --system $(cat /etc/kaby-system) --no-root-password with no network and no key"
               "nix build --out-link ${lib.escapeShellArg "result-kaby-iso"} .#nixosConfigurations.kaby-iso.config.system.build.isoImage"
               "result-kaby-iso";
           deploy-rpi3 =
