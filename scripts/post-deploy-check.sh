@@ -868,6 +868,26 @@ check_local "DNS Blocker" "9090" "/health" "200" "" 2>/dev/null || true
 check_local "Quotaboard API" "8791" "/api/quotas" "200" '"generatedAt"' 2>/dev/null || true
 check_local "Quotaboard health" "8791" "/health" "200" "" 2>/dev/null || true
 
+# home-assistant: the frontend and its backend on the loopback port (the
+# hass.home.lan vHost fronts it). The backend answers 400 until the owner
+# account exists (`onboarding_required`) and 200 after, so both pass and
+# anything else is the failure. /api/ is never probed: an anonymous call
+# there is logged as a failed login (docs/services/home-assistant.md).
+check_local "Home Assistant" "8117" "/" "200" '<title>Home Assistant</title>' 2>/dev/null || true
+ha_port=8117
+ha_providers=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "http://localhost:$ha_port/auth/providers" 2>/dev/null || true)
+case "$ha_providers" in
+400 | 200)
+  echo -e "${GREEN}PASS${NC} Home Assistant backend ($ha_providers, onboarding $([ "$ha_providers" = 400 ] && echo pending || echo finished))"
+  PASS=$((PASS + 1))
+  ;;
+*)
+  echo -e "${RED}FAIL${NC} Home Assistant backend - expected HTTP 400 or 200, got $ha_providers (http://localhost:$ha_port/auth/providers)"
+  FAIL=$((FAIL + 1))
+  record_fail "Home Assistant backend - status $ha_providers"
+  ;;
+esac
+
 # DNS: verify local resolution via dnsblockd
 if getent hosts "dash.$DOMAIN" >/dev/null 2>&1; then
   report_pass "DNS - dash.$DOMAIN resolves"
