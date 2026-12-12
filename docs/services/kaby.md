@@ -55,10 +55,17 @@ flipping `kaby.desktop.enable`. SSH stays key-only either way, and the password 
 
 ## Install (one boot from the image)
 
-The image carries this flake at `/etc/kaby-flake`, so installing does not need a clone of this (private) repo on a box
-that has no key for it. The store paths still come from the network, so the installer ISO needs internet.
+The image carries two things for the install: this flake at `/etc/kaby-flake`, and the INSTALLED system with its whole
+closure, named in `/etc/kaby-system`. Installing therefore needs neither a network, nor a key, nor a compiler.
 
-1. Build the image on evo-x2: `nix run .#kaby-iso` (1.6 GB measured 2026-12-09; `result-kaby-iso/iso/nixos-kaby.iso`).
+**Do not install with `nixos-install --flake /etc/kaby-flake#kaby`.** That was the documented command until 2026-12-11,
+when the image carried only the flake. Evaluating this flake reads dozens of inputs of its lock, among them more than a
+dozen owner repos locked over SSH (a clean-store evaluation on evo-x2 fetched 15 of them, with this machine's key), and
+the owner packages are on no binary cache: on a box without a key that command fails before it installs anything.
+`tests/test-kaby-config.nix` pins that the image carries the installed system and the pointer file.
+
+1. Build the image on evo-x2: `nix run .#kaby-iso` (`result-kaby-iso/iso/nixos-kaby.iso`; 1.58 GiB before the installed
+   system went onto the medium). Build it shortly before the install: the system on the medium is what gets installed.
 2. Write it to a USB stick (any writer; `dd if=<iso> of=/dev/sdX bs=4M status=progress oflag=sync`), boot the old PC from
    it (UEFI, CSM off).
 3. Partition and label. The installed config mounts **labels, not UUIDs** (see `hardware.nix` for why), so the two
@@ -79,7 +86,7 @@ that has no key for it. The store paths still come from the network, so the inst
    mount /dev/disk/by-label/nixos-kaby /mnt
    mkdir -p /mnt/boot
    mount /dev/disk/by-label/kaby-esp /mnt/boot
-   nixos-install --flake /etc/kaby-flake#kaby --no-root-password
+   nixos-install --system "$(cat /etc/kaby-system)" --no-root-password
    ```
 
    `--no-root-password` is correct here: root is key-only. Give `lars` a password before rebooting if a console login is
@@ -195,7 +202,7 @@ asserted at EVAL time (`builtins.pathExists`), so a typo fails the deploy instea
 
 | Check | Proves | Does not prove |
 | ----- | ------ | -------------- |
-| `checks.x86_64-linux.kaby-config` (`tests/test-kaby-config.nix`, 23 pins, pure evaluation) | the two profiles of one module list: the installed system has the static profile and crush, the image has neither; `kaby.lanAddress` is the DNS record; the profile's composition (prefix, gateway, both resolvers, no interface pin, no NM-made default profile); fish for `lars`, bash for `root`; crush on PATH and the daily timer as `lars`; a Home Manager home with a `crushrc` and a valid `crush.json`; the arming rule on fixtures | anything that needs a boot |
+| `checks.x86_64-linux.kaby-config` (`tests/test-kaby-config.nix`, 24 pins, pure evaluation) | the two profiles of one module list: the installed system has the static profile and crush, the image has neither; `kaby.lanAddress` is the DNS record; the profile's composition (prefix, gateway, both resolvers, no interface pin, no NM-made default profile); fish for `lars`, bash for `root`; crush on PATH and the daily timer as `lars`; a Home Manager home with a `crushrc` and a valid `crush.json`; the arming rule on fixtures | anything that needs a boot |
 | `checks.x86_64-linux.kaby-network` (`tests/test-kaby-network.nix`, VM) | the installed profile boots: the machine's NetworkManager profiles are exactly its declared keyfiles and `kaby-lan` is the one active on `eth0` with 192.168.1.152/24, the default route via 192.168.1.1, the profile's resolvers 192.168.1.53 and 192.168.1.151 in `/etc/resolv.conf`; no failed unit; NetworkManager and `home-manager-lars` active and `sops-install-secrets` finished with `success`; `crush --version` runs as `lars`; no secret while unarmed; and all of it again after a reboot | that the resolvers answer `kaby.home.lan` (that needs their deploys); the armed side on the real host; that only `kaby-lan` is declared (the VM harness declares two profiles of its own, `lo` and `eth1`; the pure test pins the real host's profile list) |
 | `checks.x86_64-linux.cloud-domain` (`tests/test-cloud-domain.nix`, pure evaluation) | `kaby.home.lan` is a host record in BOTH resolvers with kaby's address (evo-x2 and the rpi3-dns failover peer), no host is also a service subdomain, and no two hosts share one address | that either resolver runs that config (that needs their deploys) |
 
