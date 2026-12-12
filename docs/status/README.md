@@ -1,3 +1,20 @@
+## Live pool addendum (2026-12-12 02:25, Qwen4 brain swap for llama-chat: in tree, soaked three times, negative legs 13 of 13, not deployed; the guard gate stayed shut)
+
+Report: [2026-12-11_22-33_qwen4-brain-swap-in-tree-soaked-three-times-negative-legs-green-not-deployed-guard-gate-shut-production-llama-chat-down-full-status-self-review.md](./2026-12-11_22-33_qwen4-brain-swap-in-tree-soaked-three-times-negative-legs-green-not-deployed-guard-gate-shut-production-llama-chat-down-full-status-self-review.md).
+The llama-chat default brain moved to Qwen4-35B-A3B-Uncensored-AD-Q5_K_M (shard 1) in the module defaults, with an explicit `loadMode = "mmap"` plus
+`--lazy-mode on` and `memoryMax = "64G"`. Proven in tree: render check rc 0, the `llamachat` negative group 13 of 13, evo-x2 toplevel eval rc 0 at
+`af2e39f34`, three sandbox soaks (cold start 111 to 202 s on a loaded box; 13k to 119k token prompts, tool calls and logprobs answered). NOT live:
+generation 1044 still serves Qwen3.6, and every deploy attempt of the day was refused or blocked by the IO storm. Cost: the session's soaks took the
+public socket down four times (76 min), and another session's `bl-llama` soak cycled it six more times after 21:48 (back up by 02:20). Harvest:
+library rows only (`docs/todo/ai-stack.md`: the bench premise note, the `[watch]` thinking-switch row, the `[blocked:deploy]` deploy-and-verify row,
+one `[decision]` row); the actionable follow-ups are recorded as NOT HARVESTED in the report (the queue is over its ratchet). Three owner questions
+are open (report section g).
+
+## Live pool addendum (2026-12-12 02:05, pink ribbon cursor: research finished, nothing built, three owner questions open)
+
+Report: [2026-12-12_02-05_pink-ribbon-cursor-research-finished-nothing-built-overlay-cannot-cover-cursor-pointer-warp-resync-open-three-owner-questions-status-self-review.md](./2026-12-12_02-05_pink-ribbon-cursor-research-finished-nothing-built-overlay-cannot-cover-cursor-pointer-warp-resync-open-three-owner-questions-status-self-review.md).
+Owner request of 2026-12-11: a big fluffy pink ribbon as the cursor when the pointer moves fast, and from 19:00 to 21:00 and from 01:00 to 03:00 local time. Research only, then report-then-wait on owner order. Verified in the niri source at the locked revision (`feb3e43f`): no rule can draw a surface above the cursor, `zwlr_virtual_pointer_v1` is implemented, and `warp-mouse-to-focus` (on in this repo) moves the pointer on keyboard-driven focus changes. Conclusion: a cursor theme switch is not seen on a fast flick over a window; the one mechanism that works over every window is an overlay layer surface that follows the pointer and sits under the real cursor, and it needs a pointer tracker plus an absolute re-read. Nothing written, nothing deployed, no overlay launched. Harvest: nothing minted (owner ordered report-only; three answers in report section g gate the design). Noticed: `/run/user/1000` holds two `niri.*.sock` files since the 23:59 session restart (report item 41).
+
 ## Live pool addendum (2026-12-12 00:19, display-manager session teardown: a greeter stuck in `closing` held a DRM master for six days, killing it logged the live session out, three root causes fixed in tree and not deployed)
 
 Report: [2026-12-12_00-19_display-manager-stuck-greeter-held-drm-master-killing-it-logged-the-live-session-out-three-root-causes-fixed-in-tree-nothing-deployed-gpu-100-percent-false-caption-model-held-by-health-probe-status-self-review.md](./2026-12-12_00-19_display-manager-stuck-greeter-held-drm-master-killing-it-logged-the-live-session-out-three-root-causes-fixed-in-tree-nothing-deployed-gpu-100-percent-false-caption-model-held-by-health-probe-status-self-review.md)
