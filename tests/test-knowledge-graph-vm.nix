@@ -102,6 +102,10 @@ in
         (mod "caddy.nix" "caddy")
         (mod "pocket-id.nix" "pocket-id")
         (mod "integration.nix" "integration")
+        # co-import (the miniflux lesson): the module declares a
+        # services.catalog row whose options?-guard does not survive
+        # cfg.enable, so the catalog namespace must be declared.
+        (mod "catalog.nix" "catalog")
         (mod "knowledge-graph.nix" "knowledge-graph")
         { options = lib.recursiveUpdate (lib.recursiveUpdate stubs portStubs) siblingEnableStubs; }
         ./mock-sops.nix
