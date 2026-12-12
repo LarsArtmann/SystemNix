@@ -314,7 +314,7 @@
 
       clientList = lib.mapAttrsToList (name: client: {
         inherit name;
-        inherit (client) user envKey;
+        inherit (client) user envKey persistentKey;
         # The sops-rendered file of a persistent key, null for a minted one.
         persistentSecret =
           if client.persistentKey == null then null else config.sops.secrets."ai-meter-client-${name}-key".path;
@@ -322,9 +322,9 @@
 
       # The sops secrets of the persistent client keys.
       persistentKeySecrets = builtins.listToAttrs (
-        builtins.filter (client: client.persistentKey != null) (
-          map (client: {
-            name = "ai-meter-client-${client.name}-key";
+        lib.mapAttrsToList (
+          name: client: {
+            name = "ai-meter-client-${name}-key";
             value = {
               inherit (client.persistentKey) sopsFile key;
               owner = "ai-meter";
@@ -335,8 +335,8 @@
                 "ai-meter.service"
               ];
             };
-          }) clientList
-        )
+          }
+        ) (lib.filterAttrs (_: client: client.persistentKey != null) cfg.clients)
       );
 
       # Runtime client-key mint: idempotent per boot, root-owned oneshot.
@@ -1162,15 +1162,17 @@
             };
           };
         })
-      ];
 
-      # Catalog twin of the LAN API vHost: every surface that describes the
-      # service agrees with what the module serves.
-      services.catalog.ai-meter-api = lib.mkIf cfg.lanApi.enable {
-        subdomain = lanApiSubdomain;
-        inherit (cfg) port;
-        description = "AI metering proxy API for clients on other LAN hosts (HTTPS, LAN-only)";
-        healthPath = "/health";
-      };
+        # Catalog twin of the LAN API vHost: every surface that describes
+        # the service agrees with what the module serves.
+        (lib.mkIf cfg.lanApi.enable {
+          services.catalog.ai-meter-api = {
+            subdomain = lanApiSubdomain;
+            inherit (cfg) port;
+            description = "AI metering proxy API for clients on other LAN hosts (HTTPS, LAN-only)";
+            healthPath = "/health";
+          };
+        })
+      ];
     };
 }
