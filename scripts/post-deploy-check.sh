@@ -869,11 +869,13 @@ check_local "Quotaboard API" "8791" "/api/quotas" "200" '"generatedAt"' 2>/dev/n
 check_local "Quotaboard health" "8791" "/health" "200" "" 2>/dev/null || true
 
 # home-assistant: the frontend and its backend on the loopback port (the
-# hass.home.lan vHost fronts it). The backend answers 400 until the owner
+# hass.home.lan vHost fronts it). / is a 302 to the onboarding or the
+# dashboard page, which this script's probes do not follow, so the frontend
+# is read through its manifest. /auth/providers answers 400 until the owner
 # account exists (`onboarding_required`) and 200 after, so both pass and
 # anything else is the failure. /api/ is never probed: an anonymous call
 # there is logged as a failed login (docs/services/home-assistant.md).
-check_local "Home Assistant" "8117" "/" "200" '<title>Home Assistant</title>' 2>/dev/null || true
+check_local "Home Assistant" "8117" "/manifest.json" "200" 'Home Assistant' 2>/dev/null || true
 ha_port=8117
 ha_providers=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "http://localhost:$ha_port/auth/providers" 2>/dev/null || true)
 ha_onboarding=finished
