@@ -121,6 +121,51 @@ can make (used 2026-12-12 against generation 1044):
   on the same URL: `curl -s -o /dev/null -w '%{http_code} %{time_total}\n'
   https://knowledge.home.lan/` plus the title count above.
 
+## Tests
+
+Two checks own this module (`tests/default.nix`), both under `nix flake check`:
+
+```bash
+nix build .#checks.x86_64-linux.knowledge-graph --no-link -L # eval only, seconds
+nix build .#checks.x86_64-linux.knowledge-graph-vm --no-link -L # boots a VM, ~25 s warm
+```
+
+- **`knowledge-graph`** (`tests/test-knowledge-graph.nix`) resolves two
+  minimal hosts, one with the service enabled and one without, and asserts
+  17 cases on the difference: exactly one registry entry (`subdomain
+  "knowledge"`, Layer 2 `protected`, the site package as a static root, no
+  port); no unit, timer, path, socket, slice or mount; a Caddy vHost that is
+  a `file_server` over the package root behind the forward-auth / LAN-bypass
+  split, with no `reverse_proxy`; exactly one Gatus check `Knowledge Graph`
+  on the absolute URL every 5m with the three conditions, its group and its
+  alert; one dashboard tile whose icon-pack file exists in the locked input;
+  the catalog row; and the default package, which is `knowledge-graph-site`
+  built from the locked input with the input's own `dotgen`. One negative
+  leg moves the entry to an unregistered subdomain and requires the
+  registry's DNS-consistency assertion to fail eval.
+- **`knowledge-graph-vm`** (`tests/test-knowledge-graph-vm.nix`) boots the
+  real caddy module on the dnsblockd-CA mint path: no unit of any kind
+  carries the service's name; a LAN client (loopback, and an address inside
+  the LAN subnet) gets the index with the title marker; a nested page, a
+  directory index and a data file serve; an external client is sent to sign
+  in (302) while the gateway is up and gets an error status, never the
+  marker, once the gateway is stopped; LAN still gets 200 with the gateway
+  down; the cloud-zone mirror serves the same root.
+
+Not covered, by design: the served root is a fixture with the real site's
+shape (the site build needs two networked caches and is the package's own
+concern), the gateway is a stand-in that answers 401 on `/oauth2/auth` (an
+authenticated external client is never exercised), and the body of a 404 is
+left unpinned (see Gotchas).
+
+Both checks were shown to fail (2026-12-12, two mutations of the module in
+a detached worktree): with `vHost.layer = "plain"` the eval check fails
+`layer-protected` and `caddy-file-server-with-auth-split` and the VM test
+fails at the external-client leg (200 instead of 302); with the root
+pointed at another package the eval check fails `static-root-no-port` and
+`caddy-file-server-with-auth-split` and the VM test fails at the first LAN
+leg (404).
+
 ## vendorHash drift class
 
 NON-FOLLOWER on nixpkgs, so a root nixpkgs bump cannot re-hash the dotgen
@@ -169,6 +214,16 @@ evaluate the flake fail on the fetch; local evals and deploys are unaffected.
 - **No freshness metric**: unlike architecture-catalog there is no sync unit
   to go stale silently; staleness equals the lock rev and is visible in
   `flake.lock`.
+- **A missing path answers 404 with the site's own index page** (the status
+  is right; the body is the index and none of the vHost's security headers
+  ride along). The cause sits in the edge, not here: `handle_errors` routes
+  belong to the whole `:443` server, and the two catch-all vHosts' 404
+  handler (`rewrite * /index.html` + `file_server`, no `root` inside the
+  block) runs for every site without its own handler, with the erroring
+  site's root. Same on `catalog.home.lan`; the timers vHost, which carries
+  its own handler with a `root`, gets the branded page. Row in
+  `docs/todo/services.md`: "Static roots behind Layer 2 answer a missing path
+  with the site's own index page under a 404".
 
 ## Related
 

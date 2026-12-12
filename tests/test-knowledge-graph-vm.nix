@@ -13,8 +13,9 @@
 #   1. No unit of any kind carries the service's name (nothing runs).
 #   2. A LAN client gets the index with the title marker: from loopback and
 #      from an address inside the LAN subnet (both sit in the Layer 2 bypass).
-#   3. file_server semantics: a nested page and a directory index serve, a
-#      missing path is a plain 404 (no rewrite onto the index page).
+#   3. file_server semantics: a nested page, a directory index and a data
+#      file serve; a missing path answers 404 (its status is pinned, its
+#      body is not: the edge answers it with the site's index page).
 #   4. An EXTERNAL client never reaches the root directly: with the auth
 #      gateway up it is sent to sign in (302), with the gateway down it gets
 #      an error status, never protected content.
