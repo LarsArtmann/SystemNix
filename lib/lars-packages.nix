@@ -77,10 +77,11 @@ lib.filterAttrs (_: v: v != null) {
   brandid-lint = flakePkg inputs.brandid-lint;
   # Sole consumer is modules/nixos/services/overview.nix, so the shim creates
   # no second buildflow derivation. Upstream's vendorHash.nix is still stale at
-  # the locked rev; the handoff to re-bake it is docs/todo/pipeline.md.
+  # the locked rev; re-probed at 3b7311a on the 2026-12-12 wave (buildflow
+  # moved off 9838f36, so the earlier HIn7KAVP value was void).
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-bI53JT0YyQWlFrOiRHwYw4s/vBefApVdZpF2SSMAUFY=";
+      "sha256-0G2tGpPsintDQ2+CaFYU+2AVbi4v8+XG8u+OQn43J1Q=";
   # git-history → CV-facts CLI (scan/mesh), plus the cvagent.nix timer.
   cvagent = flakePkg inputs.cvagent;
   # NOT flakePkg: go-cqrs-lite's packages.default is a deliberate no-op
@@ -122,9 +123,11 @@ lib.filterAttrs (_: v: v != null) {
   go-hotspot =
     flakePkgShim inputs.go-hotspot "default"
       "sha256-gxpziPVF/3gbHvTMhul/6X1zsr3Q04yH455WuUbOv/U=";
+  # Re-probed at bdf521e4 (2026-12-12): the source rev moved 46a233ed →
+  # bdf521e4 and the got did NOT, because the module set did not.
   go-structure-linter =
     flakePkgShim inputs.go-structure-linter "default"
-      "sha256-GN8OK2ZeM9Gts39/L+919pxQp1ri28wjL80KP+jY5Bk=";
+      "sha256-56VyKr5J1CllvKQjUJsO8MKZc5+CYhGlwBL4aclmBmo=";
   golangci-lint-auto-configure =
     flakePkgShim inputs.golangci-lint-auto-configure "default"
       "sha256-hTdhtAMOOyem5wbs4ZrRU/p2UiT7okL/2wzOCiCRsK8=";
@@ -216,6 +219,6 @@ lib.filterAttrs (_: v: v != null) {
       inputs.nixpkgs.legacyPackages.${system}.git
     ];
     doCheck = false;
-    vendorHash = "sha256-fneDiCvxr6uv9Dx67rkgQsFVhi9LpqOqRQprqr4rAIs=";
+    vendorHash = "sha256-TbqKOJ57ZVdEZpyrHY96keDmGFzSZDC3+uEaPriouo8=";
   });
 }
