@@ -449,19 +449,35 @@ _: {
           '';
         };
 
+      # The LAN-only guard of a plain vHost (registry vHost.lanOnly): the
+      # address classes `protected` exempts from forward-auth are the ones
+      # still allowed here. The refusal is its own `handle`: handle blocks
+      # are mutually exclusive and evaluated before the bare catch-all, where
+      # a lone `respond` would sort after `reverse_proxy` and never run.
+      lanOnlyBlock = ''
+        @outside not remote_ip 127.0.0.1/8 ${lanSubnet}
+        handle @outside {
+          respond 403
+        }
+      '';
+
       plainVHost =
         {
           port,
           hostOverride ? null,
           frameExtra ? "",
+          lanOnly ? false,
         }:
+        let
+          proxy = proxyTo port { inherit hostOverride; };
+        in
         {
           extraConfig = ''
             ${tlsConfig}
             ${commonConfig}
             ${frameExtra}
             # proxy-port:${toString port}
-            ${proxyTo port { inherit hostOverride; }}
+            ${if lanOnly then lanOnlyBlock + "handle {\n" + proxy + "\n}" else proxy}
             ${serverErrorRoute}
           '';
         };
@@ -524,6 +540,7 @@ _: {
                 inherit (v) port;
                 inherit (v) hostOverride;
                 frameExtra = frameHeadersFor v;
+                inherit (v) lanOnly;
               };
         in
         if (v.probePaths or [ ]) == [ ] then
@@ -782,6 +799,21 @@ _: {
                 ) dottedHosts
               )
               + ". Extend the mint SAN list (dnsblockd-cert-mint script) or move the vHost into a minted zone.";
+          }
+          # vHost.lanOnly is enforced by plainVHost alone. On "protected" the
+          # flag would read as enforced and change nothing: forward-auth is
+          # the gate there, and it lets a VPN client through after a login.
+          {
+            assertion = builtins.all (
+              v: !v.lanOnly || v.layer == "plain"
+            ) (builtins.attrValues config.services.caddy-config.extraVHosts);
+            message =
+              "caddy-config: vHost.lanOnly needs layer = \"plain\" (only the plain renderer enforces it): "
+              + lib.concatStringsSep ", " (
+                builtins.attrNames (
+                  lib.filterAttrs (_: v: v.lanOnly && v.layer != "plain") config.services.caddy-config.extraVHosts
+                )
+              );
           }
         ];
 
