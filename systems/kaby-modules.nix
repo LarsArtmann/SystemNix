@@ -83,32 +83,50 @@ in
   ]
   ++ lib.optionals isIso [
     "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
-    {
-      image.baseName = lib.mkForce "nixos-kaby";
+    (
+      { pkgs, ... }:
+      {
+        image.baseName = lib.mkForce "nixos-kaby";
 
-      #   nixos-install --flake /etc/kaby-flake#kaby
-      # The store paths still come from the network (the flake's inputs are
-      # not on the medium); what the copy saves is a clone of this repo on a
-      # machine that has no key for it yet.
-      isoImage.contents = [
-        {
-          source = inputs.self.outPath;
-          target = "/etc/kaby-flake";
-        }
-      ];
+        #   nixos-install --system "$(cat /etc/kaby-system)" --no-root-password
+        # The INSTALLED system is on the medium with its whole closure, and
+        # /etc/kaby-system names its store path, so the install needs neither
+        # a network, nor a key, nor a compiler. `--flake /etc/kaby-flake#kaby`
+        # cannot work on a fresh box: evaluating this flake there reads dozens
+        # of inputs of its lock, among them more than a dozen owner repos
+        # locked over SSH (read from a clean-store evaluation on 2026-12-11),
+        # and the owner packages are on no binary cache. The flake is still on
+        # the medium: it is what the owner reads at the desk, and the deploy
+        # wrapper evaluates on evo-x2.
+        isoImage.storeContents = [
+          inputs.self.nixosConfigurations.kaby.config.system.build.toplevel
+        ];
+        isoImage.contents = [
+          {
+            source = inputs.self.outPath;
+            target = "/etc/kaby-flake";
+          }
+          {
+            source = pkgs.writeText "kaby-system" ''
+              ${inputs.self.nixosConfigurations.kaby.config.system.build.toplevel}
+            '';
+            target = "/etc/kaby-system";
+          }
+        ];
 
-      # A live medium with no way in is useless: the platform module locks
-      # every account behind an SSH key (mutableUsers = false), which is right
-      # for the installed box and wrong for the installer. The NixOS installer
-      # itself ships a passwordless root and an autologin by default; this
-      # keeps that shape after the platform module overrode it.
-      users.mutableUsers = lib.mkForce true;
-      users.users.root.hashedPassword = lib.mkForce "";
-      # The installer profile sets initialHashedPassword = ""; two non-null
-      # password options on one account is the "surprising precedence"
-      # warning, and this is the one place it is pure noise.
-      users.users.root.initialHashedPassword = lib.mkForce null;
-      services.getty.autologinUser = lib.mkForce "root";
-    }
+        # A live medium with no way in is useless: the platform module locks
+        # every account behind an SSH key (mutableUsers = false), which is right
+        # for the installed box and wrong for the installer. The NixOS installer
+        # itself ships a passwordless root and an autologin by default; this
+        # keeps that shape after the platform module overrode it.
+        users.mutableUsers = lib.mkForce true;
+        users.users.root.hashedPassword = lib.mkForce "";
+        # The installer profile sets initialHashedPassword = ""; two non-null
+        # password options on one account is the "surprising precedence"
+        # warning, and this is the one place it is pure noise.
+        users.users.root.initialHashedPassword = lib.mkForce null;
+        services.getty.autologinUser = lib.mkForce "root";
+      }
+    )
   ];
 }
