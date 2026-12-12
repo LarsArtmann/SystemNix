@@ -248,14 +248,16 @@ The fix, `modules/nixos/services/dns-failover.nix` (in tree since 2026-12-12): t
 system user and group, and the probe is one store file (`dns-failover-chk-dns`) that runs
 `dig +time=2 +tries=1 +short google.com @127.0.0.1` with its output discarded. dig exits 0 whenever the resolver answers
 (an unknown name included) and 9 against a dead port. `checks.x86_64-linux.dns-failover` (`tests/test-dns-failover.nix`)
-runs the real module on two VMs: the probe is accepted and quiet; the primary's resolver stops (FAULT after 15 s, the
-backup holds the address 0.65 s later); it answers again (BACKUP within 10 s, MASTER 3.6 s after that); a dead backup
+runs the real module on two VMs: the probe is accepted and quiet; the primary's resolver stops (FAULT 11 s after the stop in
+that run: three failed probes at a 5 s interval; the backup holds the address 0.65 s later); it answers again
+(BACKUP within 7 s, MASTER 3.6 s after that); a dead backup
 stays out; with both dead nobody holds the address. The test was red against the old module with the three lines above,
 and red again with only the account fixed (`Script `chk_dns` now returning 127`).
 
 What changes on a node once it runs the fix: its resolver's health now decides. evo-x2's dnsblockd needs minutes for some
-starts (two 600 s readiness overruns on 2026-11-28), and three failed probes in a row (15 s) are a FAULT, so such a start
-moves `.53` to the Pi until dnsblockd answers again. That is the designed behavior; it was unreachable before.
+starts (two 600 s readiness overruns on 2026-11-28), and three failed probes in a row are a FAULT (an outage of 15 s
+always gets there, a shorter one can), so such a start moves `.53` to the Pi until dnsblockd answers again. That is
+the designed behavior; it was unreachable before.
 
 Verify on each node after its deploy (the two deploys are separate):
 
@@ -436,6 +438,8 @@ post-switch probe does not run after a failed switch.
 nixos-rebuild list-generations
 systemctl is-active dnsblockd keepalived sops-install-secrets
 journalctl -b -u sops-install-secrets
+id keepalived_script                     # a user once the probe fix is deployed, "no such user" before
+journalctl -q -b -u keepalived | grep -c -e 'does not exist' -e 'not found' -e 'exited with status'   # 0 once the probe is tracked
 dig +short home.lan @127.0.0.1
 dig +short example.com @127.0.0.1
 systemctl show dnsblockd -p MemoryCurrent
@@ -457,7 +461,9 @@ curl -s -H 'Host: doubleclick.net' http://192.168.1.151/ | grep -o '<title>[^<]*
 ```
 
 Reads: `MemoryCurrent` against the 768M `MemoryMax` envelope (GOMEMLIMIT is 576MiB, 75 % of the ceiling); keepalived
-reports BACKUP; the voltage grep shows one `detected` and zero `normalised` per boot (see the defect section for what
+reports BACKUP (the two keepalived lines after the secrets read say whether the DNS probe is tracked, see Known
+defects: before the probe fix of 2026-12-12 is deployed, `id` answers no such user and the count is the refusal
+lines; after it, a user and 0); the voltage grep shows one `detected` and zero `normalised` per boot (see the defect section for what
 that means). `btop` is installed for watching the box. greetd's `NRestarts` is 0 unless the session keeps dying (each
 restart is one compositor start that failed; 32 s between them while the wrapper defect above was live), and
 `journalctl -t niri-session` holds the session wrapper's stderr. The `iptables` line must show the two block-page ports
