@@ -406,6 +406,11 @@
         # signoz-clickhouse-http owns that one on this host.
         home-assistant = 8117;
 
+        # tracking-papers-web — print-log history + gallery viewer
+        # (services.tracking-papers-web), loopback-only; Caddy proxies
+        # tracking-papers.home.lan to it (plain layer — no app auth).
+        tracking-papers = 8118;
+
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (
