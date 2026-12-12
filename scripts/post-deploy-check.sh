@@ -876,9 +876,11 @@ check_local "Quotaboard health" "8791" "/health" "200" "" 2>/dev/null || true
 check_local "Home Assistant" "8117" "/" "200" '<title>Home Assistant</title>' 2>/dev/null || true
 ha_port=8117
 ha_providers=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "http://localhost:$ha_port/auth/providers" 2>/dev/null || true)
+ha_onboarding=finished
+if [ "$ha_providers" = 400 ]; then ha_onboarding=pending; fi
 case "$ha_providers" in
 400 | 200)
-  echo -e "${GREEN}PASS${NC} Home Assistant backend ($ha_providers, onboarding $([ "$ha_providers" = 400 ] && echo pending || echo finished))"
+  echo -e "${GREEN}PASS${NC} Home Assistant backend ($ha_providers, onboarding $ha_onboarding)"
   PASS=$((PASS + 1))
   ;;
 *)
