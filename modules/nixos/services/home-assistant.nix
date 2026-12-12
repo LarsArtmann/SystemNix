@@ -14,8 +14,9 @@
 #     users in itself) is the only way in.
 #
 # Facts measured before this module landed (2026-12-11, Home Assistant
-# 2026.11.3 from the locked nixpkgs, scratch boots on evo-x2; the narrative
-# is in docs/services/home-assistant.md "Measured"):
+# 2026.11.3 from the locked nixpkgs, scratch boots on evo-x2; the gate facts
+# were re-measured on 2026.12.1 on 2026-12-12; the narrative is in
+# docs/services/home-assistant.md "Measured"):
 #
 #   - `hass --script check_config` cannot run from the nixpkgs package: it
 #     insists on installing colorlog at one exact upstream pin through
@@ -31,9 +32,16 @@
 #     Assistant's pin (2026-12-11: openai 3.14.1 against the 3.26.0 pin,
 #     dbus-fast, zeroconf, pymicro-vad, file-read-backwards, PyTurboJPEG).
 #     The check then refuses to process a component with such a pin and
-#     whoever depends on it (default_config), and says so in one warning.
-#     The gate accepts such a pin when the package is present at any
-#     version, and installs nothing: its installer is a stub.
+#     whoever depends on it, and says so in one warning. Tolerating that
+#     warning left the gate blind: on 2026.12.1 it validated neither
+#     utility_meter (cronsim 2.9 against the 2.8 pin) nor default_config, and
+#     a utility_meter cycle that does not exist passed the build (proven
+#     2026-12-12). The gate now answers the pin check with "met" when the
+#     deployed package carries the package at any version, which is what the
+#     unit does at start (--skip-pip), and fails when the check did not
+#     validate a component the YAML names. It installs nothing: Home
+#     Assistant's installer is a stub, and a package that is missing
+#     altogether still fails.
 #   - /api/discovery_info answers 404 on this version. The unauthenticated
 #     probes that work are / (frontend HTML) and /auth/providers.
 #   - The unit runs with --skip-pip (the nixpkgs wrapper), so Home Assistant
@@ -206,14 +214,20 @@ _: {
 
         Fails on every class the check can produce:
           - errors it collects (result["except"]),
-          - warnings it collects (result["warn"]), except the one class below,
+          - warnings it collects (result["warn"]),
           - "Invalid config for ..." and any other ERROR or CRITICAL log record
-            (some component schemas only log their rejection).
+            (some component schemas only log their rejection),
+          - a component configuration.yaml names that the check did not validate.
 
-        Tolerated: nixpkgs ships a Python package at another version than the
-        exact pin Home Assistant asks for. Such a pin passes when the deployed
-        package carries the package at any version; a package that is missing
-        altogether fails.
+        The check holds every integration to the exact package pins of Home
+        Assistant's manifests and skips an integration, and whatever depends on
+        it, while one is unmet. The unit runs with --skip-pip and checks no
+        pin, and nixpkgs ships some of the packages at another version
+        (2026-12-12, Home Assistant 2026.12.1: nine, among them cronsim, where
+        utility_meter asks for 2.8). The check below counts a requirement as
+        met when the deployed package carries the package at any version and
+        lists those pins in the report under "version_skew". A package that
+        is missing altogether fails.
 
         Nothing is installed: Home Assistant's package installer is replaced
         by a stub, so the check can only see what the deployed package carries.
@@ -223,22 +237,26 @@ _: {
 
         import json
         import logging
+        import os
+        import pathlib
         import re
         import sys
         from importlib import metadata
         from unittest.mock import patch
 
+        from annotatedyaml import loader as yaml_loader
+        from homeassistant import config as ha_config
+        from homeassistant.helpers import config_validation as cv
         from homeassistant.scripts import check_config
         from homeassistant.util import package as pkg_util
 
-        GENERAL_WARNINGS = "General Warnings"
-        # "Integration error: default_config - Requirements for bluetooth not found: ['dbus-fast==5.0.22']."
-        VERSION_SKEW = re.compile(
-            r"^Integration error: [\w.]+ - Requirements for [\w.]+ not found: \[(?P<requirements>[^\]]*)\]\.$"
+        # "Integration error: default_config - Requirements for recorder not found: ['SQLAlchemy==2.1.9']."
+        REQUIREMENTS_MISSING = re.compile(
+            r"^Integration error: [\w.]+ - Requirements for .+ not found: \[.*\]\.$"
         )
-        REQUIREMENT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*")
 
         log_records = []
+        unmet_pins = {}
 
 
         class Collect(logging.Handler):
@@ -248,11 +266,17 @@ _: {
                 log_records.append((record.name, record.levelname, record.getMessage()))
 
 
-        def installed_version(requirement):
-            """Version the deployed package carries for the requirement, None when absent."""
-            name = REQUIREMENT_NAME.match(requirement).group(0)
+        def deployed_version(requirement):
+            """Version the deployed package carries for a requirement.
+
+            None when the package is absent, or when the requirement is a URL
+            that Home Assistant leaves to its package installer.
+            """
+            parsed = pkg_util.parse_requirement_safe(requirement)
+            if parsed is None or parsed.url:
+                return None
             try:
-                return metadata.version(name)
+                return metadata.version(parsed.name)
             except metadata.PackageNotFoundError:
                 return None
 
@@ -262,40 +286,75 @@ _: {
             return False
 
 
+        exact_pin_met = pkg_util.is_installed
+
+
+        def present_at_any_version(requirement):
+            """Stand-in for Home Assistant's exact-pin check: the package being there is enough."""
+            version = deployed_version(requirement)
+            if version is not None and not exact_pin_met(requirement):
+                unmet_pins[requirement] = version
+            return version is not None
+
+
+        def named_components(config_dir):
+            """The domains of the top-level keys of configuration.yaml."""
+            config = ha_config.load_yaml_config_file(
+                os.path.join(config_dir, "configuration.yaml"),
+                yaml_loader.Secrets(pathlib.Path(config_dir)),
+            )
+            return sorted(cv.domain_key(key) for key in config)
+
+
         def main(config_dir):
+            try:
+                named = named_components(config_dir)
+            except Exception as error:  # noqa: BLE001
+                named = []
+                failures = [f"gate: could not read the top-level keys of configuration.yaml: {error!r}"]
+            else:
+                failures = []
+
             logging.getLogger().addHandler(Collect(level=logging.WARNING))
-            with patch.object(pkg_util, "install_package", never_install):
+            with (
+                patch.object(pkg_util, "install_package", never_install),
+                patch.object(pkg_util, "is_installed", present_at_any_version),
+            ):
                 result = check_config.check(config_dir)
 
-            failures = []
-            version_skew = []
-            for domain, messages in result["except"].items():
-                failures.extend(f"{domain}: {message}" for message in messages)
-            for domain, messages in result["warn"].items():
-                for message in messages:
-                    skew = VERSION_SKEW.match(str(message)) if domain == GENERAL_WARNINGS else None
-                    if skew is None:
-                        failures.append(f"{domain}: {message}")
-                        continue
-                    for requirement in re.findall(r"'([^']+)'", skew["requirements"]):
-                        version = installed_version(requirement)
-                        if version is None:
-                            failures.append(
-                                f"{GENERAL_WARNINGS}: {message} (not in the deployed package at any version)"
-                            )
-                        else:
-                            version_skew.append({"requirement": requirement, "deployed": version})
+            reported = set()
+            for failures_by_domain in (result["except"], result["warn"]):
+                for domain, messages in failures_by_domain.items():
+                    reported.add(domain)
+                    for message in messages:
+                        missing = REQUIREMENTS_MISSING.match(str(message))
+                        note = " (not in the deployed package at any version)" if missing else ""
+                        failures.append(f"{domain}: {message}{note}")
             failures.extend(
                 f"{logger} ({level}): {message}"
                 for logger, level, message in log_records
                 if logging.getLevelName(level) >= logging.ERROR
             )
-
+            # The silent case: the check skipped a component and said so
+            # nowhere under its own name.
+            validated = result["components"].keys()
+            failures.extend(
+                f"{domain}: configuration.yaml names this component "
+                "and the config check did not validate it"
+                for domain in named
+                if domain not in validated and domain not in reported
+            )
             print(
                 json.dumps(
                     {
-                        "components": sorted(result["components"].keys()),
-                        "version_skew": sorted(version_skew, key=lambda entry: entry["requirement"]),
+                        "components": sorted(validated),
+                        "version_skew": sorted(
+                            (
+                                {"requirement": requirement, "deployed": version}
+                                for requirement, version in unmet_pins.items()
+                            ),
+                            key=lambda entry: entry["requirement"],
+                        ),
                         "log_warnings": sorted(
                             {"logger": logger, "message": message}
                             for logger, level, message in log_records
@@ -430,10 +489,11 @@ _: {
         description = ''
           Build-time gate over the rendered configuration.yaml (Home
           Assistant's own config check at the deployed version): fails on
-          every error and warning the check reports and on the rejections it
-          only logs; accepts a Python package at another version than Home
-          Assistant's pin when the deployed package carries it. Internal:
-          scripts/negative-test-lints.sh builds it directly.
+          every error and warning the check reports, on the rejections it
+          only logs, and on a component the YAML names that the check did
+          not validate; counts a Python package at another version than Home
+          Assistant's pin as installed when the deployed package carries it.
+          Internal: scripts/negative-test-lints.sh builds it directly.
         '';
       };
 
