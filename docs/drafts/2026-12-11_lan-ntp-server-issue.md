@@ -3,7 +3,6 @@
 Title: time-server: evo-x2 serves NTP to the LAN (chrony); every host keeps the public pool as fallback
 
 ---
-
 ## What
 
 One time server on the LAN. evo-x2 runs chrony, keeps syncing to the public pool, and answers NTP on UDP 123 for `192.168.1.0/24`. Every host lists evo-x2 first and its public servers after it: with evo-x2 up a correct clock needs neither the WAN nor a resolver, with evo-x2 down nothing changes from today.
@@ -42,5 +41,44 @@ File and line references are at `c843f518d`.
 - With the WAN gone, does evo-x2 keep serving its free-running clock or report itself unsynced?
 
 Out of scope: DHCP option 42, a keepalived address for time, authenticated NTP (NTS), the router.
+
+---
+
+## Appendix (2026-12-12): GPS on the Pi
+
+rpi3-dns gets a GNSS receiver with a PPS output and becomes the reference: stratum 1, no WAN needed. evo-x2 follows the Pi before the public pool and keeps serving the LAN as above; the other hosts stay unchanged. That settles the first and third open question.
+
+Read-only probes of the Pi, 2026-12-11 and 2026-12-12 (`ssh root@192.168.1.151`, kernel 6.18.65):
+
+- `pps-gpio` is in the booted kernel and not loaded. Nothing creates `/dev/pps0` yet.
+- The `pps-gpio` overlay is on the firmware partition, and `config.txt` there carries `dtoverlay=vc4-kms-v3d` and `dtparam=audio=on`. The line `dtoverlay=pps-gpio,gpiopin=18` is the missing piece. That partition (`mmcblk0p1`, `FIRMWARE`, 30 MB) is not mounted and no deploy writes it: it is a step on the card by hand.
+- USB-serial drivers are in the kernel: `pl2303`, `ch341`, `cp210x`, `ftdi_sio`, `cdc-acm`.
+- Neither built-in UART exists: no `/dev/ttyS0`, `/dev/ttyAMA0` or `/dev/serial0`, and `bcm2835-aux-uart` fails its probe (`unable to register 8250 port`, `-22`). NMEA has to come in over USB.
+- 246 MB available; chrony and gpsd are small daemons.
+
+chrony 4.9 has no NMEA driver, its six are PPS, SOCK, SHM, PHC, RTC and SENSOR: the receiver arrives through gpsd and the `SOCK` refclock, and the kernel PPS device is a `PPS` refclock that needs another time source to complete its samples (`chrony.conf(5)` 4.9).
+
+Parts, chosen 2026-12-12 (prices and stock as seen that night):
+
+- One item: Waveshare MAX-M8Q GNSS HAT, €28.90 at [BerryBase](https://www.berrybase.de/gps-beidou-galileo-glonass-max-m8q-gnss-hat-fuer-raspberry-pi), 8 in stock, antenna and USB cable included. Its PPS pin sits on GPIO 18 and its NMEA can leave through the onboard CP2102, so the dead UARTs do not matter ([Waveshare wiki](https://www.waveshare.com/wiki/MAX-M8Q_GNSS_HAT), [schematic](https://files.waveshare.com/upload/e/e0/MAX-M8Q_GNSS_HAT_Sch.pdf)); the wiki's own NTP guide uses `dtoverlay=pps-gpio,gpiopin=18`. Open on arrival: whether the 40-pin header comes soldered, the listing does not say.
+- The alternative without any GPIO or `config.txt` work: a USB mouse that carries the pulse on the serial line, Navisys GR-8013W (u-blox M8), USD 75 before shipping and VAT, from Taiwan ([Taiwantrade](https://www.taiwantrade.com/products/detail.html?productid=771837), stock 5). Its flyer states "0.5ms for PPS over USB" and "Compatible with GPSD PPS support", against tens of microseconds for the HAT's GPIO pulse.
+- Only if the Pi is too far from a window: an antenna with a longer cable, u.FL on the HAT.
+
+Steps on top of the list above:
+
+- [ ] Overlay first, no hardware needed: `pps-gpio` for GPIO 18 through `hardware.raspberry-pi.configtxt.deviceTreeOverlays` (nixos-hardware `raspberry-pi/common/config-txt.nix`), `config.txt` on the card updated, `/dev/pps0` exists after the reboot.
+- [ ] gpsd on the Pi (`services.gpsd`, gpsd 3.28 in nixpkgs `c555305170`) on the HAT's USB-serial device; chrony takes the coarse time from gpsd over `SOCK` and the pulse from `/dev/pps0`, locked to the gpsd refclock. The exact lines follow gpsd's time-service how-to; not checked here.
+- [ ] The Pi keeps its three public servers as sources for when the receiver has no fix, and does not list evo-x2.
+- [ ] The Pi answers NTP for the LAN: `123` in `lib/ports.nix` and an accept rule pinned to the LAN source, like the node-exporter one (`platforms/nixos/rpi3/default.nix:137-146`). Clients keep evo-x2 first as above.
+- [ ] evo-x2 lists `192.168.1.151` before the pool.
+- [ ] Docs: runbook, FEATURES row, DOMAIN_LANGUAGE term.
+
+To verify, on the hardware:
+
+- `chronyc sources` on the Pi shows the GPS refclocks selected, and `chronyc tracking` on evo-x2 names the Pi.
+- WAN cable out for 10 minutes: the Pi stays stratum 1 and evo-x2 stays on the Pi.
+- Antenna off for 10 minutes: the Pi stays synced through its public servers and evo-x2 does not switch.
+
+Out of scope for this part: NTS (authenticated NTP), making the built-in UARTs work, DCF77.
 
 💘 Generated with Crush
