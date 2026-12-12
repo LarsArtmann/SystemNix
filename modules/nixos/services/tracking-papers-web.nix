@@ -43,7 +43,17 @@
 
         package = lib.mkOption {
           type = lib.types.package;
-          default = inputs.tracking-papers.packages.${pkgs.stdenv.hostPlatform.system}.tracking-papers-web;
+          # Upstream's own vendorHash is stale at the locked rev, so the check
+          # leg of the FOD audit saw a mismatch (specified b5Z2vMCdo+, got
+          # +RT0zEog+u). Probed first-hand on evo-x2: the overridden FOD built
+          # and validated. DROP the shim when the failing FOD's `got` equals
+          # upstream's bake at the locked rev (lib/lars-packages.nix, "SHIM
+          # DOCTRINE"); no second surface shims this package.
+          default =
+            inputs.tracking-papers.packages.${pkgs.stdenv.hostPlatform.system}.tracking-papers-web.overrideAttrs
+              {
+                vendorHash = "sha256-+RT0zEog+u5/eo/lHjrkPHf6N4JrDvZDgF9yRVJV7ek=";
+              };
           defaultText = lib.literalExpression "inputs.tracking-papers.packages.\${pkgs.stdenv.hostPlatform.system}.tracking-papers-web";
           description = "tracking-papers-web package.";
         };
@@ -77,7 +87,7 @@
               Environment = [
                 "HOME=${primaryHome}"
               ];
-              ExecStart = "${lib.getExe cfg.package} --port ${toString cfg.port} --sheets ${cfg.sheetsDir}";
+              ExecStart = "${lib.getExe' cfg.package "tracking-papers-web"} --port ${toString cfg.port} --sheets ${cfg.sheetsDir}";
             }
           ];
         };
