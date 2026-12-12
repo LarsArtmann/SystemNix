@@ -52,7 +52,8 @@ connection pay the gate (2026-12-07).
   owner directive 2026-11-27: "ALL AI models should be ran on iGPU or NPU and
   NEVER on the CPU"): the HIP/ROCm build from the root nixpkgs
   (`lib/rocm.nix` `llamaCppHip`, the derivation behind ai-stack's
-  `llama-server-rocm`), `--gpu-layers all --load-mode <loadMode> --parallel 1`.
+  `llama-server-rocm`), `--gpu-layers all --load-mode <loadMode> --parallel <slots>
+  --no-kv-unified` (slots: see "Slots" below).
   **Load mode** (`services.llama-chat.loadMode`, iGPU only): `mmap` (default
   since 2026-12-11) keeps the file memory-mapped and adds `--lazy-mode on`, so
   tensors llama.cpp marks lazy are read from disk on demand; `none` (the pin
@@ -232,7 +233,7 @@ storm-window numbers, not a calm-box best case:
 | Generation | ~17 tok/s (2026-10-08, calm) | **53-56 tok/s** |
 | 6k-token chat request, 200 output tokens | did not finish in 10 min on 2026-11-27 | **8.8 s** wall |
 | Cold load of the 23.4 GB model | ~8 min (2026-11-28 02:37→02:44, storm) | **2m29s** (`load_mode = none`, 41/41 layers, 22.1 GiB ROCm0 model buffer) |
-| 4 parallel chat requests | interleaved on 12 threads | all 4 done in 9.4 s (default 4 slots; production pins `--parallel 1`) |
+| 4 parallel chat requests | interleaved on 12 threads | all 4 done in 9.4 s (default 4 slots; production pinned `--parallel 1` from 2026-11-28 to 2026-12-11) |
 
 The iGPU numbers do not depend on page-cache hits — the weights are
 resident in GTT — which is the point: the CPU posture collapsed whenever IO
@@ -265,6 +266,118 @@ Checked and NOT changed:
   sat within noise in both. The level only matters at idle, and `high` keeps
   the memory clock pinned for a box that is mostly busy.
 
+## Slots (several agents at once)
+
+- `services.llama-chat.slots` is the number of inference slots on the iGPU
+  posture (llama.cpp `--parallel`), rendered as `--parallel N --no-kv-unified`.
+  Default 1; evo-x2 is still on 1 (2026-12-11): the flip to 4 is gated on
+  the Qwen4 soak (the soak record at the end of this section).
+- A slot is an independent KV context of `ctxSize` tokens. That many requests
+  decode in one batch and that many conversations keep their context in
+  place. More conversations than slots wait in the queue, or come back through
+  llama.cpp's host prompt cache (`--cache-ram`, default 8192 MiB: a RAM copy
+  of an idle slot's state that is restored instead of recomputed).
+- Why the count is explicit: llama.cpp's AUTO slot count is 4 with the
+  unified KV cache on (`tools/server/server.cpp`: `n_parallel < 0` sets
+  `n_parallel = 4` and `kv_unified = true`), and the 2026-11-25 request-time
+  wedge ran on such a server (four slots taken at once, the main thread in
+  `amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu`, `/health` still 200). An
+  explicit count leaves the unified cache off; `--no-kv-unified` spells that
+  out. The flag alone would not do: on the auto count the server switches
+  the unified cache on whatever the flag says. With it off, each slot owns
+  one fixed KV buffer and `-c` is the total context split over the slots,
+  so every preset carries `slots x ctxSize`.
+- Budget: 10 of 41 layers keep KV at about 20 KiB per token, so one slot of
+  131072 tokens pins about 2.5 GiB of GTT at f16 and about 1.3 GiB at q8_0.
+  Allocated at load, not bounded by `MemoryMax`. Four slots are about 5.3 GiB
+  of system RAM on top of the brain's 28.3 GB (26.4 GiB) of weights, and
+  this host's `MemAvailable` ranged from 10 to 46 GiB in the 2026-12-11
+  rehearsals. The host prompt cache parks a conversation's state in plain
+  RAM, sized by its tokens (a parked Bonsai state of about 7,500 tokens was
+  993 MiB): at Qwen4's 10.5 KiB per token a 65,000-token agent prompt parks
+  at about 670 MiB, so the default `--cache-ram` of 8192 MiB holds about a
+  dozen of those beside the slots, or six full 131k contexts (arithmetic,
+  not soaked).
+- Live verification (after a deploy):
+
+  ```bash
+  # the loaded child's port is the number after --port in its /v1/models entry
+  curl -s http://127.0.0.1:8851/v1/models | /run/current-system/sw/bin/jq -r '.data[] | select(.status.value == "loaded") | .status.args | index("--port") as $i | .[$i + 1]'
+  curl -s http://127.0.0.1:<port>/props | /run/current-system/sw/bin/jq '.total_slots' # the configured count
+  journalctl -u llama-chat.service --since '-1h' -o cat | grep 'load_model: initializing'
+  # n_slots = <slots>, n_ctx_slot = 131072, kv_unified = 'false'
+  ```
+
+- Rollback: `services.llama-chat.slots = 1;` plus a deploy.
+- Levers not pulled: a higher `--slot-prompt-similarity` (the default 0.10
+  already lands a returning conversation on the slot with the longest common
+  prefix when one is free), a larger `--cache-ram` (more parked
+  conversations, costs host RAM), more slots (only once this host's low
+  `MemAvailable` watermark is comfortably above the guard's floor).
+- Soak record (2026-12-11). Every arm ran in the production unit's shape:
+  the router argv as the new configuration renders it, in a transient unit
+  that copies the unit's sandbox, on a scratch port, the production unit
+  stopped and restored on every exit path. Traffic: six conversations of
+  6,500 to 7,340 prompt tokens each, three waves of six concurrent turns of
+  160 output tokens.
+
+  - Qwen2.5-0.5B at 4 x 16384 (21:54): PASS. The router passes
+    `--parallel 4 --no-kv-unified` to the child (the child's own argv in
+    `/v1/models` and the journal), the child logs `n_slots = 4, n_ctx_slot =
+    16384, kv_unified = 'false'`, four slots decoded at once, and waves 1
+    and 2 continued all six conversations on 36 or 37 new tokens each.
+  - Bonsai 2.5-27B Q2_0 at its production preset (`c = 131072` = 4 x 32768,
+    22:06-22:12): PASS. The model was loaded 23.6 s after the child started
+    and GTT rose from 14,659 to 27,545 MiB (14.3 to 26.9 GiB). 18 requests,
+    0 errors, 4 slots busy at once. Wave 0 processed 7,206-7,338 prompt
+    tokens per conversation (230 s wall); wave 1 continued every
+    conversation with `cache_n` 7202-7334 on 44 processed tokens (45 s
+    wall); wave 2 took 44-108 new tokens (45 s). The journal names the
+    routes a returning conversation took: 16 `selected slot by LRU` and 2
+    `selected slot by LCP similarity`, with one `making room for prompt
+    cache entry, removing oldest entry (size = 993.173 MiB)`.
+  - Qwen4-35B-A3B (the primary brain): NOT COMPLETED. The 4-slot arm
+    (21:32) was stopped by hand after 15 min; the child then exited with
+    status 1 and the router answered 500 to the waiting requests. The
+    1-slot A/B arm (21:55) timed out after 8 min. Neither child got past
+    the model's unused-tensor warnings to `load_model: initializing`. The
+    signature is the same in both: GTT flat at 40,457 to 40,860 MiB (39.5
+    to 39.9 GiB), 24.6 to 25.5 GiB above the evening's 14.2 to 15.1 GiB
+    baseline and against the 28.28 GB (26.4 GiB) of weights; the unit still
+    reading the file; and 98-99% of the main thread's `perf` samples in
+    `rocr::core::BusyWaitSignal::WaitRelaxed` under `amd::roc::WaitForSignal`
+    (the two `perf` reports are saved beside the logs). The stall does not
+    track the slot count. Its cause is not established: both arms ran at
+    load 145-243 with io PSI some avg10 12-60% and 46 to 61 GiB of the
+    61.9 GiB of swap in use, while the sandbox harness loaded the same
+    brain in 111-202 s at load 55-101 ("Measured on Qwen4"). If a calm
+    window does not clear it, bisect what the two setups differ in: a
+    router-spawned child against a direct server, the unit's environment,
+    and `--sleep-idle-seconds`.
+  - Memory in the two Qwen4 arms, with no KV allocated yet: the 4-slot arm
+    took `MemAvailable` from 45.6 GiB to 10 GiB (21:46) while swap in use
+    peaked at 58 GiB; the 1-slot arm reached 12 GiB with swap at 61 GiB.
+    The memory-emergency-guard logged no trip in those minutes; its Zone 2
+    line is 10% (about 12.4 GiB) with zram at 92% or more, and its
+    unconditional floor 5%. The loaded brain with four slots pins about
+    32 GiB, so the soak needs about 45 GiB of `MemAvailable` before the
+    load and a host that keeps it. Whether production has that depends on
+    the other tenants.
+  - Reads: the Qwen4 cold load read 43.8 GB and 39.8 GB (incomplete) of a
+    43.65 GB file in the unit shape, and 32.7-42.9 GB in that day's four
+    Qwen4 sandbox soaks; the deployed Qwen3.6 unit read 24.9 GB, 23.4 GB
+    and 22.6 GB in three runs (its file is 23.4 GB). So the Qwen4 load
+    reads 4-15 GB beyond shard 1's 28.28 GB. Whether that is the 15.36 GB
+    n-gram table, which `--lazy-mode on` is meant to leave on disk, or
+    re-reads under memory pressure was not determined.
+  - Verdict: the mechanism is proven on the real unit shape with a real
+    catalogue model (router inheritance, four slots, continuation without a
+    re-prefill). The primary brain has not been soaked with any slot count,
+    so evo-x2 stays on 1 slot and `slots = 4` waits for a Qwen4 soak in a
+    calm window. The session tooling that ran these arms is
+    `~/.local/share/llama-chat-slot-soak/` (`slot_soak.sh` with
+    `slot_traffic.py`, the argv files and these logs; not in tree); moving
+    it into `scripts/` is part of the flip's row in `docs/todo/ai-stack.md`.
 
 ## Consumers
 
