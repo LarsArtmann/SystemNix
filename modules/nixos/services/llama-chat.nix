@@ -84,10 +84,15 @@
 #   - the start contract judges the load: ExecStartPost /health under
 #     TimeoutStartSec, so a spin fails the unit and Restart backoff heals
 #     instead of active-but-dead;
-#   - `--parallel 1` serializes inference. The 2026-11-25 request-time wedge
-#     on the pinned embeddings build spun in
-#     amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu with four slots taken at once
-#     while /health stayed 200 — liveness cannot see that class;
+#   - the slot count is explicit (`slots`, rendered as `--parallel N
+#     --no-kv-unified`): 1 serializes inference and was the posture from
+#     2026-11-28, because the 2026-11-25 request-time wedge on the pinned
+#     embeddings build spun in amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu with
+#     four AUTO-sized slots taken at once while /health stayed 200 —
+#     liveness cannot see that class. evo-x2 still runs 1 slot; the flip to
+#     `slots = 4` waits for the concurrency soak on the real brain that
+#     docs/services/llama-chat.md ("Slots") records. Soak overlapping
+#     requests on the real model BEFORE deploying a change here;
 #   - the render group + strict device cgroup (lib/rocm.nix deviceCgroup):
 #     /dev/kfd and renderD128 only, so libdrm's device enumeration cannot
 #     open the NPU node (the 2026-09-04 D-state corpse class);
@@ -99,7 +104,9 @@
 #         --server-arg=--jinja --server-arg=-ngl --server-arg=all \
 #         --server-arg=--load-mode --server-arg=mmap \
 #         --server-arg=--lazy-mode --server-arg=on \
-#         --server-arg=--parallel --server-arg=1
+#         --server-arg=--parallel --server-arg=<slots> \
+#         --server-arg=--no-kv-unified \
+#         --server-arg=--ctx-size --server-arg=<slots x ctxSize>
 #     then probe a real completion against the scratch port: the harness
 #     judges the LOAD, the request-time wedge needs a request.
 #
@@ -196,6 +203,13 @@ _: {
       rocm = libHelpers.rocm { inherit pkgs; };
       onIgpu = cfg.accelerator == "igpu";
 
+      # Inference slots, explicit on the iGPU only. An explicit --parallel is
+      # also what leaves llama.cpp's unified KV cache off (it switches on only
+      # when the slot count is left at auto): every slot then owns one fixed
+      # KV buffer, allocated at load. The cpu posture passes no --parallel and
+      # keeps llama.cpp's defaults, as before.
+      nSlots = if onIgpu then cfg.slots else 1;
+
       llamaServer = lib.getExe' cfg.package "llama-server";
 
       # --jinja makes llama-server apply the GGUF's embedded chat template,
@@ -215,15 +229,22 @@ _: {
       # `--lazy-mode on`: llama.cpp then reads the tensors it marks lazy (the
       # Qwen4 n-gram embedding table) from disk on demand instead of making
       # them resident.
-      # --parallel 1: one inference slot. The 2026-11-25 request-time wedge
-      # on the pinned embeddings build spun in
-      # amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu with four slots taken at
-      # once while /health stayed 200; serializing removes the
-      # concurrent-GPUVM-alloc path. Concurrent requests queue instead of
-      # interleaving — at iGPU speed a queued turn waits seconds.
+      # --parallel N --no-kv-unified: N inference slots (`slots`), each one
+      # KV context of ctxSize tokens. The count is explicit because the
+      # 2026-11-25 request-time wedge hit a server on llama.cpp's AUTO slot
+      # count (four slots): it spun in
+      # amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu while /health stayed 200, a
+      # class liveness cannot see. 1 was the posture from 2026-11-28 to
+      # 2026-12-11: every request serialized, and with one slot 92 of 713
+      # requests on 2026-12-11 00:00-08:14 each re-processed 32k or more
+      # prompt tokens (85% of the unit's prefill tokens, 78% of its prefill
+      # time). More conversations than slots queue, or come back through
+      # the host prompt cache (llama.cpp --cache-ram). Record of the soak:
+      # docs/services/llama-chat.md ("Slots").
       # In the router posture these ride on the ROUTER's command line and are
       # inherited by every child instance (verified: a child's own argv in
-      # /v1/models carries --n-gpu-layers/--load-mode/--parallel from here).
+      # /v1/models and the journal carries --n-gpu-layers, --load-mode,
+      # --lazy-mode, --parallel and --no-kv-unified from here, 2026-12-11).
       sharedArgs =
         " --host ${cfg.host}"
         # Backend binds the PRIVATE port (one proxy hop behind the public
@@ -234,7 +255,7 @@ _: {
         + lib.optionalString onIgpu (
           " --gpu-layers ${cfg.gpuLayers} --load-mode ${cfg.loadMode}"
           + lib.optionalString (cfg.loadMode == "mmap") " --lazy-mode on"
-          + " --parallel 1"
+          + " --parallel ${toString cfg.slots} --no-kv-unified"
         )
         + lib.optionalString (!cfg.router.enable && cfg.kvCacheType != "f16") (
           " --cache-type-k ${cfg.kvCacheType} --cache-type-v ${cfg.kvCacheType}"
@@ -249,7 +270,7 @@ _: {
         "${llamaServer}"
         + " -m ${cfg.modelPath}"
         + " --alias ${cfg.alias}"
-        + " --ctx-size ${toString cfg.ctxSize}"
+        + " --ctx-size ${toString (nSlots * cfg.ctxSize)}"
         + " --jinja"
         # Single-quoted for systemd: the unit parser strips bare double
         # quotes and word-splits the JSON into separate argv entries
@@ -282,7 +303,7 @@ _: {
         + "\n";
       primaryPreset = {
         model = cfg.modelPath;
-        c = cfg.ctxSize;
+        c = nSlots * cfg.ctxSize;
       }
       // lib.optionalAttrs (cfg.thinkingDefault != null) {
         chat-template-kwargs = ''{"enable_thinking":${iniScalar cfg.thinkingDefault}}'';
@@ -291,7 +312,7 @@ _: {
         _id: m:
         {
           model = m.path;
-          c = m.ctxSize;
+          c = nSlots * m.ctxSize;
         }
         // m.preset
       ) cfg.router.models;
@@ -567,7 +588,25 @@ _: {
         ctxSize = lib.mkOption {
           type = lib.types.int;
           default = 131072;
-          description = "Context window (tokens). Qwen4-35B-A3B is a hybrid recurrent/attention MoE: by the GGUF header's shapes only 10 of 41 layers keep a KV cache (2 kv heads x 256 dim -> ~20 KiB/token), so 128k costs ~2.5 GiB of KV at f16 and about half that at q8_0; native max is 1048576. 128k covers long email threads with tool-call history at ~27x the measured real turn (4.9k tokens). Measured in the server's own log on 2026-12-11 at 131072 with q8_0: a 1360 MiB KV buffer (131072 cells, 10 layers), a 63 MiB recurrent state and 625 MiB of compute buffers. After any bump read those lines again: llama.cpp's buffer plan decides, not this arithmetic.";
+          description = "Context window per slot, so per conversation (tokens); the iGPU posture sizes the server's total context as slots x ctxSize. Qwen4-35B-A3B is a hybrid recurrent/attention MoE: by the GGUF header's shapes only 10 of 41 layers keep a KV cache (2 kv heads x 256 dim -> ~20 KiB/token), so 128k costs ~2.5 GiB of KV at f16 and about half that at q8_0; native max is 1048576. 128k covers long email threads with tool-call history at ~27x the measured real turn (4.9k tokens). Measured in the server's own log on 2026-12-11 at 131072 with q8_0: a 1360 MiB KV buffer (131072 cells, 10 layers), a 63 MiB recurrent state and 625 MiB of compute buffers. After any bump read those lines again: llama.cpp's buffer plan decides, not this arithmetic.";
+        };
+
+        slots = lib.mkOption {
+          type = lib.types.ints.positive;
+          default = 1;
+          description = ''
+            Inference slots on the igpu accelerator (llama.cpp --parallel):
+            how many requests are decoded in one batch and how many
+            conversations keep their KV context without a swap through the
+            host prompt cache. Each slot owns ctxSize tokens of KV cache,
+            allocated at load and pinned in GTT: about 1.3 GiB per slot at
+            ctxSize 131072 with kvCacheType q8_0 (1360 MiB measured), about
+            2.5 GiB at f16, which MemoryMax does not bound. 1 (default)
+            serializes every request,
+            the posture from 2026-11-28 to 2026-12-11. Only the igpu
+            accelerator renders it: on cpu a value other than 1 fails the
+            configuration's assertion.
+          '';
         };
 
         thinkingDefault = lib.mkOption {
@@ -781,6 +820,11 @@ _: {
             {
               assertion = lib.all (id: id != "") (lib.attrNames cfg.router.models);
               message = "services.llama-chat.router.models attribute names are the /v1/models ids and must be non-empty.";
+            }
+            {
+              # the cpu posture renders no --parallel: reject a slot count there instead of ignoring it
+              assertion = onIgpu || cfg.slots == 1;
+              message = "services.llama-chat.slots applies to accelerator = \"igpu\" only; the cpu posture keeps llama.cpp's default slot count.";
             }
           ];
 
