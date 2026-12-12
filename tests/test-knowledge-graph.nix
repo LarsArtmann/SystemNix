@@ -256,15 +256,13 @@ let
     }
     {
       name = "package-is-the-locked-inputs-site";
-      msg = "the default package must be knowledge-graph-site built from the locked input with its own dotgen, got: ${
-        pretty {
-          inherit (package) name src;
-        }
-      }";
+      msg = "the default package must be knowledge-graph-site built from the locked input with its own dotgen, got name: ${
+        toString package.name
+      }, src: ${builtins.unsafeDiscardStringContext (toString package.src)}";
       ok =
         lib.isDerivation package
         && package.name == "knowledge-graph-site"
-        && package.src == inputs.knowledge-graph.outPath
+        && toString package.src == inputs.knowledge-graph.outPath
         && builtins.elem dotgen.outPath buildInputsByPath
         && package ? bunDeps
         && package ? frameworkCache;
