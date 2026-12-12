@@ -219,3 +219,10 @@ Writing took until 02:20: the box was saturated (load 361, io PSI some avg10 59 
 
 
 
+
+## Update 2026-12-12 03:58 (why there is still no deploy, and what is running)
+
+- The evo-x2 toplevel evaluates at HEAD `ccad98118`: rc 0, `/nix/store/nvy5rc0si5rmnvlhf1n0ri9r3ivv61ki-nixos-system-evo-x2-27.05.20261209.a349d4b.drv` (frozen worktree, 15 min 26 s on the loaded box; `~/.cache/qwen4-trial/nix/toplevel-eval-head.out`).
+- The tree is NOT deployable regardless of pressure: another session's deploy at 22:58 ran its battery for 36 min and stopped on 21 stale go-modules vendor hashes (`/var/log/systemnix-deploys/2026-12-11_22-58-37.log`: 19 mismatches and 2 reused FODs, among them inboxclean, papdashboard, discordsync, dnsblockd, buildflow, cv, browser-history). The cause is the lock wave committed at 23:40 (`8750e2fea`, four inputs moved), not the brain swap. That log and the 00:10 one end with `deploy exited code=0` although nothing switched, so an exit code is not a deploy verdict; the profile is.
+- Another session is repairing those hashes in the shared tree (30 changed hash lines uncommitted at 03:52); I did not touch them. Running: `scripts/pre-deploy-check.sh --section-11-only` in the frozen worktree at `ccad98118`, to get the current stale set with its got hashes (`~/.cache/qwen4-trial/nix/sec11-head1.log`).
+- The deploy loop (`~/.cache/qwen4-trial/deploy-loop.sh`) is written and tested but stopped: it fires only when the pressure gate (no guard trip for 60 min, io PSI avg10 under 15 %, MemAvailable at least 12 %) and a clean, cold tree agree, and it takes the profile, not the exit code, as the verdict. It is re-armed once section 11 passes on the repaired tree. Box at 03:52: load 152, io PSI some avg10 88 %, six other nix builds and evals of other sessions running.

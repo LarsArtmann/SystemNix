@@ -105,16 +105,16 @@ lib.filterAttrs (_: v: v != null) {
   # this shim re-fires. Watch row lives in lib/lock-audit.nix.
   erraudit =
     flakePkgShim inputs.erraudit "default"
-      "sha256-tIA3WyN5NTuInLWvQ7AQ2538MC70u6yHNNR1hFnuazk=";
+      "sha256-xOh5adav+K85E/Yn+LonbH9F+DLSn2C64ot7l8oCv24=";
   go-auto-upgrade =
     flakePkgShim inputs.go-auto-upgrade "default"
-      "sha256-gPZpkw4vcIYKmRKsCirDOag9sBIsrvrRtZ6tSyiV+bk=";
+      "sha256-01j8b6TsdzYyEWmvimzmzlCjudEW0YbrhmmHR0G08Jw=";
   # vendorHash stale again on the 2026-12-06/07 lock wave (upstream floated);
   # shim re-added with the got hash from the first-hand keep-going enumeration
   # (docs/todo/pipeline.md lock-wave row; got in ~/.cache/lc-deploy/build.log).
   go-humanize-linter =
     flakePkgShim inputs.go-humanize-linter "default"
-      "sha256-kz/1rfZEvhQ0TLkdJwXPjtnzC59mBSKok1BCPXJiAj0=";
+      "sha256-sOtIVHGrQEpDP/VaRK4xlJUHsKCsWO2W27gY1w2/O20=";
   # Churn × complexity hotspot CLI, the code-risk evidence source for
   # Overview's /risk matrix. Non-follower input. The fix is committed but
   # unpushed in ~/projects/go-hotspot (d647f65); drop the shim once it reaches
@@ -127,7 +127,7 @@ lib.filterAttrs (_: v: v != null) {
       "sha256-GN8OK2ZeM9Gts39/L+919pxQp1ri28wjL80KP+jY5Bk=";
   golangci-lint-auto-configure =
     flakePkgShim inputs.golangci-lint-auto-configure "default"
-      "sha256-52GnsPoa2s6Dg864OXdj+2+L+NrwaFAeYknrlxqgIE0=";
+      "sha256-hTdhtAMOOyem5wbs4ZrRU/p2UiT7okL/2wzOCiCRsK8=";
   # Billing CLI + dashboard backend, served by
   # modules/nixos/services/invoices-dashboard.nix on loopback :8110 behind the
   # protected invoices.home.lan vHost (runbook docs/services/invoices-dashboard.md).
@@ -141,7 +141,7 @@ lib.filterAttrs (_: v: v != null) {
   # gate. Non-follower input.
   io-surface =
     flakePkgShim inputs.io-surface "default"
-      "sha256-fOoBboJ31UtDUrC8fGyURsIUfwR0wEoLLMtuL59Dork=";
+      "sha256-cX2gdIsLCgBadN5+QGjBu731RWIP0D6qfTuibXpaK1E=";
   # Accounting kernel CLI (chart, double-entry journal, reconciliation, VAT)
   # plus `journal serve`, which refuses non-loopback binds: loopback :8484
   # behind journal.home.lan. Private repo (git+ssh input + CI deploy key).
@@ -149,7 +149,7 @@ lib.filterAttrs (_: v: v != null) {
   # vendorHash for both module defaults — the two lines move together.
   journal =
     flakePkgShim inputs.journal "default"
-      "sha256-UXpHiN+9qJgrmhJvDUA9nu2IvrrYu4CUMWncifLT4Bg=";
+      "sha256-nS38J6HCm0uH+N4u9n+KBDBawkPVUss/apRcnjXgYmo=";
   library-policy = flakePkg inputs.library-policy;
   md-go-validator =
     flakePkgShim inputs.md-go-validator "default"
@@ -165,7 +165,7 @@ lib.filterAttrs (_: v: v != null) {
   mr-sync = flakePkg inputs.mr-sync;
   project-meta =
     flakePkgShim inputs.project-meta "default"
-      "sha256-lMgtcRujlVDfJYgeDCpuahtEsEPaNrKtZBgZ4sVtATo=";
+      "sha256-JmAfTrxCIpp3gtCeeq9HQI0D+MWiMYDgle/3o803vwI=";
   # Daemon + admin packages, both consumed by
   # modules/nixos/services/project-discovery-daemon.nix. Non-follower input:
   # its own lock governs the FOD content.
@@ -176,10 +176,10 @@ lib.filterAttrs (_: v: v != null) {
   # keep-going enumeration, ~/.cache/lc-deploy/build.log).
   projects-management-automation =
     flakePkgShim inputs.projects-management-automation "default"
-      "sha256-HPWO0ZDQ8rmS5vSG0YeFuLpqjzZT5uwndL6/MqCitNk=";
+      "sha256-aWqxWGshlQYH13s3qAWk/J0P/ijBdGWzjSyFwyZ20wg=";
   samber-linter =
     flakePkgShim inputs.samber-linter "default"
-      "sha256-KonyquSY3Alfj/1xPEp3T0Ws/9rojO/Mn3SC3wwnKnk=";
+      "sha256-CTZrTFlLxMO1vjHPmuiMGwKCS+AOMqoc9eqfqSvPDp8=";
   # The flake input (floats on main) replaces pkgs.templ, which still ships a
   # 0.3.1020-era generator whose output no longer compiles against trees
   # regenerated for templ >= v0.3.1100 (upstream ADR-0004 removed

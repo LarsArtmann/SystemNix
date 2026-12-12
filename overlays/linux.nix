@@ -40,6 +40,22 @@ let
     netwatch = prev.callPackage ../pkgs/netwatch.nix { };
   };
 
+  # file-and-image-renamer vendorHash shim RESURRECTED 2026-12-12 (the
+  # overlay's own 2026-11-02 drop record says "resurrect ONLY if an upstream
+  # rev ships a stale baked hash again" — it does): at the locked rev
+  # 5f7b237 upstream's flake.nix:145 still bakes `sha256-zrR3zEmu…`, measured
+  # for the PREVIOUS source rev, so `file-and-image-renamer-5f7b237-go-modules`
+  # fails specified zrR3zEmu… / got 0O/Nf5y… and the package builds for
+  # nobody. got read first-hand from the 2026-12-12 03:xx §11 FOD enumeration.
+  # Must sit AFTER file-and-image-renamer.overlays.default in the list below.
+  # Drop per the usual protocol when upstream's bake equals this got; the
+  # upstream re-bake row is in docs/todo/upstream.md.
+  fileAndImageRenamerVendorHashShim = _final: prev: {
+    file-and-image-renamer = prev.file-and-image-renamer.overrideAttrs {
+      vendorHash = "sha256-0O/Nf5y+UGUapl+XuHx9mqGKYSxR4RJnDflNj7ftl8o=";
+    };
+  };
+
   # print-safe: Canon MG2500 black/white-safe printing (host-coupled: rides
   # the system CUPS filters + PPD). Replaces the hand-installed
   # ~/.local/bin/print-safe (nixified 2026-09-16).
@@ -241,6 +257,7 @@ in
   monitor365.overlays.default
   netwatchOverlay
   file-and-image-renamer.overlays.default
+  fileAndImageRenamerVendorHashShim
   crush-daily.overlays.default
   bank-sync.overlays.default
   overview.overlays.default

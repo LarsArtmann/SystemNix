@@ -64,7 +64,7 @@
         inputs.discordsync.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs
           {
             doCheck = false;
-            vendorHash = "sha256-UXOJKqN7ziMru9g9e6DUa4kAE+phLTMRkWJYW/W3oqM=";
+            vendorHash = "sha256-w+4EbG0d5Ln5FQ2FFZdkUp4X6jzvsXl1+orGG7Bio3I=";
           };
       sopsEnvPath = config.sops.templates."discordsync-env".path;
       # Immich lookup key pair (IMMICH_URL/IMMICH_API_KEY), rendered by the

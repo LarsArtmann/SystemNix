@@ -145,7 +145,7 @@
           package =
             inputs.projects-management-automation.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs
               {
-                vendorHash = "sha256-HPWO0ZDQ8rmS5vSG0YeFuLpqjzZT5uwndL6/MqCitNk=";
+                vendorHash = "sha256-aWqxWGshlQYH13s3qAWk/J0P/ijBdGWzjSyFwyZ20wg=";
               };
           user = primaryUser;
           group = "users";

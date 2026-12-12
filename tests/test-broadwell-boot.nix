@@ -139,8 +139,13 @@ in
         assert present == expected, f"{where}: the module declared the keys: {armed}, the zai key file is present: {present}"
         if present == "yes":
             broadwell.succeed("stat -c '%U %G %a' /run/secrets/zai_api_key | grep -qx 'lars users 400'")
-        hostname = broadwell.succeed("hostname").strip()
-        assert hostname == "broadwell.home.lan", f"{where}: the hostname is {hostname}"
+        # The kernel carries the short name (first boot on the machine,
+        # 2026-12-12: `hostname` printed "broadwell"); the fully qualified one
+        # is what resolves, through /etc/hosts.
+        short = broadwell.succeed("hostname -s").strip()
+        assert short == "broadwell", f"{where}: the short hostname is {short}"
+        fqdn = broadwell.succeed("hostname -f").strip()
+        assert fqdn == "broadwell.home.lan", f"{where}: the fully qualified hostname is {fqdn}"
         # The vm profile has no desktop: the test VM has no GPU.
         broadwell.fail("systemctl is-enabled greetd.service")
 
