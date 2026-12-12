@@ -2835,16 +2835,16 @@
     "go-atomic-write_13": {
       "flake": false,
       "locked": {
-        "lastModified": 1790108897,
-        "narHash": "sha256-kBqIYleR5cF1gsyt6wMIr80uaceZcHWyAfV4h5QFk3M=",
+        "lastModified": 1795396165,
+        "narHash": "sha256-6anCtl2rY0OrCb2xr2nRiGY90mIo3HOOEFPSDS00G7U=",
         "owner": "LarsArtmann",
         "repo": "go-atomic-write",
-        "rev": "2234e1d464ac7d3b2fd49cd0c497d0d3075a3a8f",
+        "rev": "6f61a703fe9733225345d9fe486a2d07ce2c281a",
         "type": "github"
       },
       "original": {
         "owner": "LarsArtmann",
-        "ref": "v0.6.0",
+        "ref": "v0.7.0",
         "repo": "go-atomic-write",
         "type": "github"
       }
@@ -11072,11 +11072,11 @@
         "samber-do-auditlog": "samber-do-auditlog_13"
       },
       "locked": {
-        "lastModified": 1796895584,
-        "narHash": "sha256-sMRkREFd0TUxCU43+s+GQZA9kV8lRz+8BXJtL0HUdsM=",
+        "lastModified": 1797102832,
+        "narHash": "sha256-Hbmg94d5NDnF7gqL7WIynLxnsnBi3/n536uiNgq2Hbw=",
         "ref": "refs/heads/master",
-        "rev": "fec44c0f939804eb3507a95a0ea01387fa16af18",
-        "revCount": 4406,
+        "rev": "369160daecc9d41c07504a9045a041a9db5470cb",
+        "revCount": 4407,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/projects-management-automation"
       },
