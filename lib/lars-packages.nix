@@ -93,7 +93,9 @@ lib.filterAttrs (_: v: v != null) {
   # flake.nix change.
   cqrs-gen = flakePkgNamed inputs.go-cqrs-lite "cqrs-gen";
   cqrs-upgrade = flakePkgNamed inputs.go-cqrs-lite "cqrs-upgrade";
-  cqrs-bench = flakePkgNamed inputs.go-cqrs-lite "cqrs-bench";
+  cqrs-bench =
+    flakePkgShim inputs.go-cqrs-lite "cqrs-bench"
+      "sha256-Am8g+M3YCYkLXiRRvv0W0Aiz4ULwnbXFq6ZZqvxMJpY=";
   # The docs-health battery gates (freshness / annotate / routing / cadence /
   # strike) as one stdlib-only multi-call binary, plus the legacy-name
   # wrappers. vendorHash is null by that contract, so this entry has no FOD
@@ -177,7 +179,7 @@ lib.filterAttrs (_: v: v != null) {
   # keep-going enumeration, ~/.cache/lc-deploy/build.log).
   projects-management-automation =
     flakePkgShim inputs.projects-management-automation "default"
-      "sha256-aWqxWGshlQYH13s3qAWk/J0P/ijBdGWzjSyFwyZ20wg=";
+      "sha256-JknSBOcCeZXUImpffGi4+NfYlO9sxP1hb8QPiMhPcpQ=";
   samber-linter =
     flakePkgShim inputs.samber-linter "default"
       "sha256-CTZrTFlLxMO1vjHPmuiMGwKCS+AOMqoc9eqfqSvPDp8=";
