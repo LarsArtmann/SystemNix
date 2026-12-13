@@ -635,8 +635,9 @@ _: {
             lowest first: the Qwen4 template's `reasoning_effort` values.
             The loaded child's /props lists them as
             `chat_template_caps.reasoning_effort_levels` (2026-12-13: low, high,
-            xhigh; minimal, medium and max are rejected with HTTP 400). Only the
-            crush rc reads this (the thinking lens that
+            xhigh; the same /props lists minimal, medium and max under
+            `reasoning_effort_rejected`, and medium answered HTTP 400 live). Only
+            the crush rc reads this (the thinking lens that
             platforms/nixos/users/home.nix renders through
             _llama-chat-crush.nix); the server itself takes the level from each
             request.
