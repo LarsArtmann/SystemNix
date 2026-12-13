@@ -379,8 +379,62 @@ Checked and NOT changed:
     `slot_traffic.py`, the argv files and these logs; not in tree); moving
     it into `scripts/` is part of the flip's row in `docs/todo/ai-stack.md`.
 
+## Thinking: what each request signal does (2026-12-13)
+
+The brain can think; the switch is per request. Measured on generation 1046
+against the live router with `POST /apply-template` (the chat endpoint's own
+request parser and template render: no slot, no generation), and confirmed by
+streamed completions through the real client path (ai-meter `:8107` → public
+socket → router → child): plain answers carry content only, the two-field
+shape below returns `reasoning_content` deltas before the content.
+
+| The request carries | What the brain gets |
+| --- | --- |
+| nothing | off: system line "Reasoning effort is set to off", prompt ends `<think></think>`, no `reasoning_content` |
+| `chat_template_kwargs: {"enable_thinking": true}` | on, effort high, prompt ends `<think>` |
+| `reasoning_effort: "low"`, `"high"` or `"xhigh"` **plus** that kwarg | on at that level (the brain's levels: `reasoningEfforts`) |
+| `reasoning_effort: "<level>"` alone | **HTTP 500** `Conflicting thinking settings: enable_thinking=false with reasoning_effort=<level>` |
+| `reasoning_effort: "off"` | off |
+| `reasoning_effort: "minimal"`, `"medium"`, `"max"` | HTTP 400 (the template lists low, high and xhigh only) |
+| `thinking: {"type": "enabled"}` | ignored: off |
+
+A consumer that wants reasoning sends BOTH fields. Why the server does not
+simply accept `reasoning_effort` alone: llama.cpp 1.1.1 merges each request's
+kwargs over the server default (`tools/server/server-common.cpp`), Qwen4's
+template treats `enable_thinking=false` next to a real level as a conflict,
+and no server-side setting removes that row without breaking another. Five
+defaults on a scratch server with the brain's own template, the same requests
+each (render-only, `--chat-template-file`; `--chat-template` takes the
+template text, a path there renders AS the prompt):
+
+| Server default | plain | kwarg on | `reasoning_effort` alone | both |
+| --- | --- | --- | --- | --- |
+| `--chat-template-kwargs {"enable_thinking":false}` (the live preset) | off | on | **500** | on |
+| `--reasoning off` (the successor flag) | off | on | **500** | on |
+| `--reasoning off --reasoning-effort off` | off | **500** | **500** | on |
+| `--reasoning-effort off` | **500** | **500** | on | on |
+| none | **on** | on | on | on |
+
+`--reasoning off` is a drop-in for the kwargs default on this template (the
+`[watch]` row in `docs/todo/ai-stack.md`). The one gap, the standard OpenAI
+field alone, needs a template of our own or an upstream change: that is the
+`[decision]` row there.
+
 ## Consumers
 
+- **crush** (`platforms/nixos/users/home.nix`, lines rendered by
+  `modules/nixos/services/_llama-chat-crush.nix`): two model entries over the
+  same served id. The **plain lens** `llama-chat/<alias>` never thinks (the
+  commit daemon and other budget-bound turns run on it). The **thinking lens**
+  `llama-chat-thinking/<alias>` always thinks: crush v1.0.0 puts
+  `reasoning_effort` on the wire only for a model record that declares
+  reasoning levels, and that code path never reads `--think` (wire-captured:
+  the flag changed nothing on the level-less record). So the record declares
+  `--thinking always` with the brain's levels, and its provider carries
+  `--extra-body '{"chat_template_kwargs":{"enable_thinking":true}}'`: the pair
+  the table above needs. Pick the lens in crush's model picker (or
+  `--model llama-chat-thinking/<alias>`); its default effort is
+  `reasoningEffort`. Both lenses ride the same ai-meter upstream.
 - **InboxClean** (`modules/nixos/services/inboxclean.nix`):
   `LLM_PROVIDER=openai`, `OPENAI_BASE_URL=http://127.0.0.1:8850/v1` (keyless
   — llama-server ignores Authorization), `LLM_MODEL=<alias>`. The alias and
@@ -436,7 +490,8 @@ Checked and NOT changed:
   per request with `chat_template_kwargs: {"enable_thinking": true}` on
   /v1/chat/completions (llama-server accepts the field — 1.0.0 README + binary
   param table). `thinkingDefault = null` omits the flag and lets the template
-  decide.
+  decide. Which request signal turns thinking on, and which one answers 500,
+  is the "Thinking" section below.
 - Probes and the router (2026-12-06): `/health`, `/props`, `/v1/models` and
   `/metrics` are EXEMPT from the child's idle timer, so none of them can keep
   weights resident — the 2026-11-28 hazard ("a probe that reaches :8850 is a
@@ -588,3 +643,12 @@ Checked and NOT changed:
   binary A/B: `socat TCP-LISTEN:<port>,fork,reuseaddr EXEC:<bridge>,stderr` —
   `,stderr` mimics systemd's socket-stderr default. Evidence:
   [the 2026-12-07 report](../status/2026-12-07_10-20_llama-chat-broken-in-crush-two-stacked-causes-embeddings-were-gpu-not-cpu-old-build-retired-status.md).
+- **"Qwen4 does not think in crush" (2026-12-13):** thinking in crush is wired
+  by the model record, not by `--think`. With a level-less record crush sends
+  no thinking field at all, and `--think` or `--reasoning-effort` on the slot
+  line change nothing. Pick `llama-chat-thinking/<alias>`. If it is missing
+  from the picker, the home-manager generation predates the lens
+  (`grep -c llama-chat-thinking ~/.config/crush/crushrc` prints 0). A model
+  record with levels but WITHOUT the provider's `enable_thinking` extra body
+  is worse than silent: `reasoning_effort` alone is an HTTP 500 on this
+  server (the "Thinking" table), so every thinking record keeps both.
