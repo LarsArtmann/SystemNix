@@ -42,11 +42,49 @@
 
       # Federation drift sweep candidates: every registry port EXCEPT the
       # hub itself (federating the hub with its own merged document would
-      # recurse). Name=port pairs baked in at eval time — zero port literals
-      # in the unit text (port-registry-audit reads Exec*/Environment only).
-      candidates = lib.mapAttrsToList (name: p: "${name}=${toString p}") (
-        lib.filterAttrs (n: _: n != "health-dashboard") ports
+      # recurse) and except the ports systemd socket units listen on, which
+      # the sweep must never connect to (docs/services/health-dashboard.md,
+      # "The rediscover drift sweep"). Name=port pairs baked in at eval time:
+      # zero port literals in the unit text (port-registry-audit reads
+      # Exec*/Environment only).
+      #
+      # The numeric port of a ListenStream value: "8127", "127.0.0.1:8127"
+      # and "[::]:8127" all read 8127; an abstract or filesystem socket has
+      # none.
+      listenPort =
+        s:
+        let
+          last = lib.last (lib.splitString ":" s);
+        in
+        lib.optionalString (builtins.match "[0-9]+" last != null) last;
+      # A connection to a socket unit's port is what starts its service: one
+      # instance per connection under Accept=true, the service itself
+      # otherwise. The sweep must never be that client. On 2026-12-12 its
+      # run 15 minutes after boot reached both llama-vlm sockets, and three
+      # 3-second probes per socket cold-loaded 18 GB of vision weights.
+      socketPorts = lib.flatten (
+        lib.mapAttrsToList (_: socket: map listenPort socket.listenStreams) config.systemd.sockets
       );
+      isSocketPort = port: builtins.elem (toString port) socketPorts;
+      candidatePorts = lib.filterAttrs (
+        name: port: name != "health-dashboard" && !(isSocketPort port)
+      ) ports;
+      candidates = lib.mapAttrsToList (name: port: "${name}=${toString port}") candidatePorts;
+      # The first candidate pair that names a socket port, or null. Spelled
+      # apart from the filter above (it reads the socket units and the
+      # script's own input again, through no shared helper) so that breaking
+      # the filter, the port list or the helper fails the eval instead of
+      # only widening the sweep.
+      sweptSocketCandidate =
+        let
+          listened = lib.flatten (
+            lib.mapAttrsToList (_: socket: socket.listenStreams) config.systemd.sockets
+          );
+          # The text after the last ":" of a listen stream and after the last
+          # "=" of a candidate pair: the port in both.
+          portOf = value: lib.last (lib.splitString "=" (lib.last (lib.splitString ":" value)));
+        in
+        lib.findFirst (pair: builtins.any (stream: portOf stream == portOf pair) listened) null candidates;
 
       # The 2026-11-02 incident: the remotes list said only CV for five weeks
       # while four services silently adopted go-health v0.8.x — the
@@ -112,6 +150,18 @@
       ];
 
       config = lib.mkIf cfg.enable {
+        # Read from the script's own input, so a dropped socket filter fails
+        # the eval instead of only widening the sweep (negative legs:
+        # scripts/negative-test-lints.sh, CASES=healthsweep).
+        assertions = [
+          {
+            assertion = sweptSocketCandidate == null;
+            message = "health-dashboard-rediscover: candidate ${
+              lib.optionalString (sweptSocketCandidate != null) sweptSocketCandidate
+            } is a port a systemd socket unit listens on; connecting to it starts that service (2026-12-12: three such probes cold-loaded a vision model). Keep socket ports out of the candidates in modules/nixos/services/health-dashboard.nix";
+          }
+        ];
+
         services.health-dashboard = {
           package =
             lib.mkDefault

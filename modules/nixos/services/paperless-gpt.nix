@@ -305,7 +305,7 @@
         # --- Vision OCR (A16 surface — DARK by default until the B56 eval) ---
         # CONSTRAINT (verified against paperless-gpt v0.28.0 main.go): the
         # openai vision provider SHARES OPENAI_BASE_URL with the main LLM,
-        # so llama-vlm (:8127/:8128) is NOT reachable as the vision backend
+        # so llama-vlm (:8127) is NOT reachable as the vision backend
         # while the main LLM points at FastFlowLM — a second OpenAI base
         # URL does not exist upstream. The working shape WAS the OLLAMA
         # provider path — DEAD since the ollama removal (2026-10-12, owner

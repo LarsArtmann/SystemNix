@@ -2,8 +2,8 @@
 #
 # Generalizes the fastflowlm.nix pattern (socket → per-connection socat
 # bridge → backend llama-server) to N vision models. Created 2026-09-19 for
-# the Immich NSFW-audit stack: gemma-4-E4B-Uncensored (verdicts) and
-# nsfwcaption-qwen3-vl-8b (captions). Replaces ad-hoc `nohup llama-server`
+# the Immich NSFW-audit stack: gemma-4-E4B-Uncensored (verdicts) and, until
+# 2026-12-13, nsfwcaption-qwen3-vl-8b (captions). Replaces ad-hoc `nohup llama-server`
 # processes that die on reboot and pin RAM while unused.
 #
 # Same NAMING RULE as fastflowlm.nix (systemd 261): for Accept=true sockets

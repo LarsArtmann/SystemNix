@@ -10,7 +10,7 @@
 #
 # No HTTP surface: the daemon writes markdown reviews and talks to the model
 # endpoint over loopback, so the registry entry is monitored-only (no vHost,
-# no Gatus check — probing llama-vlm's socket-activated captioner would
+# no Gatus check — probing llama-vlm's socket-activated server would
 # defeat its idle-unload TTL by keeping the model permanently resident).
 # Returned 2026-09-22 against an input rev that ships the module (the
 # 2026-08-18 `or null` lazy guard from the first integration is gone by
