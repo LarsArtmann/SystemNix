@@ -395,7 +395,7 @@ shape below returns `reasoning_content` deltas before the content.
 | `reasoning_effort: "low"`, `"high"` or `"xhigh"` **plus** that kwarg | on at that level (the brain's levels: `reasoningEfforts`) |
 | `reasoning_effort: "<level>"` alone | **HTTP 500** `Conflicting thinking settings: enable_thinking=false with reasoning_effort=<level>` |
 | `reasoning_effort: "off"` | off |
-| `reasoning_effort: "minimal"`, `"medium"`, `"max"` | HTTP 400 (the template lists low, high and xhigh only) |
+| `reasoning_effort: "minimal"`, `"medium"`, `"max"` | HTTP 400: outside the template's levels (`medium` probed live; the child's `/props` lists all three under `chat_template_caps.reasoning_effort_rejected`) |
 | `thinking: {"type": "enabled"}` | ignored: off |
 
 A consumer that wants reasoning sends BOTH fields. Why the server does not
@@ -432,8 +432,9 @@ field alone, needs a template of our own or an upstream change: that is the
   the flag changed nothing on the level-less record). So the record declares
   `--thinking always` with the brain's levels, and its provider carries
   `--extra-body '{"chat_template_kwargs":{"enable_thinking":true}}'`: the pair
-  the table above needs. Pick the lens in crush's model picker (or
-  `--model llama-chat-thinking/<alias>`); its default effort is
+  the table above needs. Pick the lens in crush's model picker, or name it
+  to a headless run (`crush run --model llama-chat-thinking/<alias>`; the
+  interactive binary has no model flag). Its default effort is
   `reasoningEffort`. Both lenses ride the same ai-meter upstream.
 - **InboxClean** (`modules/nixos/services/inboxclean.nix`):
   `LLM_PROVIDER=openai`, `OPENAI_BASE_URL=http://127.0.0.1:8850/v1` (keyless
