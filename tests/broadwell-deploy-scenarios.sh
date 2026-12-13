@@ -117,7 +117,10 @@ bad() {
   failed=$((failed + 1))
 }
 has_text() { grep -qF -- "$2" <<< "$1"; }
-show() { sed 's/^/      | /' <<< "$1"; }
+show() {
+  local line
+  while IFS= read -r line; do echo "      | $line"; done <<< "$1"
+}
 # run <args>: the script once, with a fresh record. Sets OUT and RC.
 run() {
   runs=$((runs + 1))
