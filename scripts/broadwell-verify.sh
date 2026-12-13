@@ -113,6 +113,12 @@ if [[ -n $armed_text ]]; then
   *) bad "ARMED is '$armed_text', not true or false" ;;
   esac
 fi
+for name in call crush_call; do
+  case "${!name}" in
+  0 | 1) ;;
+  *) bad "$name is '${!name}', not 0 or 1" ;;
+  esac
+done
 if ((fail)); then
   echo "VERIFY FAILED"
   exit 1
@@ -312,17 +318,25 @@ if want desktop; then
 fi
 
 # The metered calls themselves, on request (they cost a few tokens upstream).
-if ((call)) && ((armed)) && want door; then
-  completion="$(door_request POST /v1/zai/chat/completions '{"model":"glm-4.7-flash","messages":[{"role":"user","content":"Reply with the single word ok."}],"max_tokens":5,"stream":false}' 240)"
-  code="${completion##*$'\n'}"
-  body="${completion%$'\n'*}"
-  info "a chat completion through the door (glm-4.7-flash, max_tokens 5): HTTP $code, $(cut -c1-160 <<< "$body")"
-  equals "the door serves lars a chat completion with the rendered key" 200 "$code"
+if ((call)); then
+  if ((armed)); then
+    completion="$(door_request POST /v1/zai/chat/completions '{"model":"glm-4.7-flash","messages":[{"role":"user","content":"Reply with the single word ok."}],"max_tokens":5,"stream":false}' 240)"
+    code="${completion##*$'\n'}"
+    body="${completion%$'\n'*}"
+    info "a chat completion through the door (glm-4.7-flash, max_tokens 5): HTTP $code, $(cut -c1-160 <<< "$body")"
+    equals "the door serves lars a chat completion with the rendered key" 200 "$code"
+  else
+    bad "CALL=1 on an unarmed host: there is no client key to call with"
+  fi
 fi
-if ((crush_call)) && want route; then
+if ((crush_call)); then
   # The evo-x2 probe shape (scripts/crush-rc-test.sh, --probe): one trivial
-  # answer through crush's own streaming client.
-  if as_lars timeout 180 crush run -q -m zai/glm-4.7-flash "Reply with exactly: RC-OK" 2>&1 | grep -q "RC-OK"; then
+  # answer through crush's own streaming client. The answer is read once:
+  # `crush run | grep -q` dies of SIGPIPE under pipefail when grep leaves first.
+  crush_rc=0
+  crush_answer="$(as_lars timeout 180 crush run -q -m zai/glm-4.7-flash "Reply with exactly: RC-OK" 2>&1)" || crush_rc=$?
+  info "headless crush run as lars on zai/glm-4.7-flash: exit code $crush_rc, said: $(tr '\n' ' ' <<< "$crush_answer" | cut -c1-120)"
+  if grep -q "RC-OK" <<< "$crush_answer"; then
     ok "crush itself completes a call through the door (zai/glm-4.7-flash said RC-OK)"
   else
     bad "a headless crush run through the door did not answer RC-OK"
