@@ -184,6 +184,8 @@ Written by the continuation of the session, after the order to wait. Every comma
 
 **Consequences.** The 26 stopped sessions are the owner's own `crush -y` jobs, one per terminal, each behind a newer session of the same terminal. I did not resume them and will not without the word: a resume restarts their agent work behind the newer sessions (that is what the 10:13 storm was made of) and they stop again at their next read. Left stopped they cost memory and whatever locks and worktrees they hold. Nothing else of the relief is left behind: no timer, no transient unit, no priority change.
 
+**Corrected at 14:10 (the 14:07 report):** the paragraph above said the 10:13 storm was "made of" the resumed sessions. I never attributed those bytes to a session. Both the old and the newer sessions were running at 10:13, and the pressure read avg10 39 % at 11:21 and 62 % at 11:29 with these sessions stopped, so a storm does not need them. The row above that says "none is in the idle disk class" was, at 11:21, backed by a check of the 28 stopped processes only; at 14:10 all 57 living members of the stop list read best-effort, and the 56 of them that the priority log lists hold their logged nice value. Count at 14:10: 27 stopped (one more than at 11:21), together 0.2 GB resident and 2.9 GB swapped.
+
 Harvest: nothing harvested and no row closed by this section; one question added (4).
 
 4. **The 26 stopped sessions.** Leave them stopped, or end them? They are your own `crush -y` jobs behind newer sessions of the same terminals. Ending them loses whatever they had in flight; leaving them costs memory. I will not resume them.
