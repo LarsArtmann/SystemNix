@@ -11,8 +11,9 @@ Every OpenAI-compatible AI call on the host flows through one loopback proxy tha
 | Proxy   | `ai-meter` (8107)         | `/v1/<upstream>/<path>` — per-client Bearer key required; `/health` unauthenticated |
 | Admin   | `ai-meter-metrics` (8108) | Prometheus `/metrics` (scraped by SigNoz), `/health`                                |
 | Viewer  | — (`ai-meter.home.lan`)   | Static page embedding the SigNoz ai-meter dashboard (Layer 2 protected, LAN bypass) |
+| Door    | `ai-meter-api.home.lan` (443) | the proxy for clients on OTHER LAN hosts: a LAN-only Caddy vHost in front of it (`lanApi.enable`), the same paths, a client key required |
 
-The proxy + admin planes are loopback-only (infrastructure, not a user surface).
+The proxy + admin planes are loopback-only (infrastructure, not a user surface). The LAN door is the one other way in, and it is LAN-only ([Clients on other hosts](#clients-on-other-hosts)).
 "How to view the meter" = `https://ai-meter.home.lan` (embeds the SigNoz
 "AI Meter — Routed AI Calls" dashboard in an iframe; the signoz registry entry
 allows that origin via `vHost.frameAncestors`, which drops the global
@@ -47,7 +48,7 @@ zai routes to the **coding** endpoint (`/api/coding/paas/v4`), NOT the general o
 ## Secrets & clients
 
 - **Upstream provider keys**: sops COPIES owned by the `ai-meter` user (`ai-meter-{zai,gemini}-key` → crush.yaml keys; `ai-meter-synthetic-key` → crush-daily.yaml `synthetic_api_key`, 2026-11-12). Independent of the source blocks' enablement. The openrouter copy was dropped 2026-10-17: `openrouter_api_key` was never set in `openseo.yaml`, which made sops manifest validation refuse the whole deploy — re-add only after setting that key. The kimi copy was removed 2026-10-27 with the kimi upstream (owner directive; zero traffic ever, so no consumers to break).
-- **Client keys**: RUNTIME-MINTED by the `ai-meter-keys` oneshot (`openssl rand -hex 24` → `/run/ai-meter-keys/<client>`, 0400, owned by the consumer's user). Never in the repo, never in sops. Keys live for the boot; existing keys are NEVER regenerated (a silent rotation would 401 running consumers).
+- **Client keys**: RUNTIME-MINTED by the `ai-meter-keys` oneshot (`openssl rand -hex 24` → `/run/ai-meter-keys/<client>`, 0400, owned by the consumer's user). Never in the repo, never in sops. That is for clients on this host; a client on another host has a persistent key that IS a sops file ([Clients on other hosts](#clients-on-other-hosts)). Keys live for the boot; existing keys are NEVER regenerated (a silent rotation would 401 running consumers).
 - **Two-copy mint (2026-10-17)**: the daemon (`ai-meter` user) cannot read consumer-owned 0400 files — the first VM run start-looped on exactly that. Each key therefore ALSO exists as an `ai-meter`-owned 0400 mirror at `/run/ai-meter-keys/config/<client>` (dir 0750 `root:ai-meter` — group-traversable; 0700 would start-loop the daemon again); the proxy config points ONLY at the mirrors, and the mint re-syncs each mirror (`install`) on every run so the pair can never diverge.
 
 | Client            | Key consumption                                                                                                                                                | Routed via           |
@@ -58,8 +59,24 @@ zai routes to the **coding** endpoint (`/api/coding/paas/v4`), NOT the general o
 | `browser-history` | env file `LLM_API_KEY=…` (root-owned mint copy — DynamicUser server has no stable uid; systemd reads the file as root) on the `browser-history` unit           | llama-chat           |
 | `cv-coaching`     | env file `CV_COACHING_API_KEY=…` on `cv-server` (OPTIONAL `-` prefix: missing file = coaching/letters degrade to the 503/template shape, never a boot failure) | synthetic            |
 | `cv-tailor`       | env file `CV_TAILOR_API_KEY=…` on `cv-server` (same optional shape)                                                                                            | synthetic            |
+| `crush-broadwell` | NOT on this host: the laptop renders the same sops file (`platforms/nixos/secrets/ai-meter-broadwell.yaml`) and sends the key to the LAN door; here only the ai-meter-owned mirror exists | zai, gemini          |
 
 Adding a consumer = add a `services.ai-meter.clients.<name>` entry (user + optional `envKey`) + point the app's base URL at `/v1/<upstream>`. The deploy.sh provisioner loop re-runs `ai-meter-keys` so the key exists before the restarted daemon references it.
+
+### Clients on other hosts
+
+A client that runs on another LAN host cannot read a key minted into `/run`. It gets a persistent one and reaches the proxy through the LAN door. Both are options of the module; the one file that names the door for the server and its clients is `platforms/common/ai-meter-api.nix` (subdomain, URL, health path, upstream path).
+
+| Piece | Where | What it is |
+| ----- | ----- | ---------- |
+| The key | `platforms/nixos/secrets/ai-meter-<host>.yaml`, key `client_key` | one sops file per client, its own rule in `.sops.yaml` (this host and the client's, ahead of the generic rule); a random value (`openssl rand -hex 24`) |
+| This host | `services.ai-meter.clients.<name>.persistentKey = { sopsFile; key = "client_key"; }` | one sops secret `ai-meter-client-<name>-key` (ai-meter, 0400); the `ai-meter-keys` unit copies its value into the mirror `/run/ai-meter-keys/config/<name>` whenever the two differ, so a rotation is picked up on the next run of that unit. No consumer copy without `user`: the consumer is elsewhere |
+| The door | `services.ai-meter.lanApi.enable = true` | the registry entry `ai-meter-api`: a Caddy vHost with `vHost.lanOnly` (403 for any address outside the LAN subnet, decided before the proxy), no login, since the client key is the authentication; the `*.<domain>` leaf signed by the dnsblockd CA; a catalog entry. The proxy keeps its loopback listener |
+| The client | its own configuration | base URL `https://ai-meter-api.<domain>/v1/<upstream>`, the key as the Bearer token, the dnsblockd CA in its trust bundle, `GET /health` for its gate |
+
+Through the door a call is what it is from a local client: the same upstreams, admission, metering and spans, under `client="<name>"`. Two things differ: the call crosses the LAN as HTTPS, and the key does not change at a boot. To revoke a client, remove it from `clients` and deploy this host; to rotate its key, edit the sops file and deploy both hosts.
+
+The client that lives there: `crush-broadwell` (`platforms/nixos/system/configuration.nix`, interactive priority: a person is waiting), runbook [broadwell.md](broadwell.md). Read on evo-x2 on 2026-12-13, generation 1047: `GET /health` 200 with `{"status":"ok"}`, `/v1/stats` 401 without a key, the leaf issued by `dnsblockd-CA` (valid to 2027-12-12) verifies against the system bundle, and the mirror equals the sops value (48 bytes, ai-meter 0400).
 
 ## Metrics & ledger
 
@@ -172,7 +189,8 @@ repository.
 ## Traps
 
 - **gemini rides the NATIVE genai protocol** (probe 2026-10-17: crush v0.98.1's gemini provider = google-genai-sdk transport, `v1beta/models/<model>:streamGenerateContent?alt=sse`, `X-Goog-Api-Key` auth — even with a custom `--base-url`). The genai.go adapter handles all of it: client auth via the X-Goog-Api-Key channel, upstream auth via `auth_style = "x-goog-api-key"`, model-from-URL metering, `usageMetadata` extraction (thoughtsTokenCount folds into completion tokens), query-string preservation (`?alt=sse` is REQUIRED — dropping it silently changes the response format). No gemini models are declared in crushrc yet, so nothing routes there until one is `model add`-ed; gemini tokens meter exactly, cost $0 until a cost entry exists (no invented prices).
-- **Key rotation**: delete `/run/ai-meter-keys/*` + restart `ai-meter-keys` + restart consumers — or just reboot (fresh mint at boot).
+- **A persistent key is not this host's to mint** (`persistentMint`, 2026-12-13), and the first cut of it dropped every env file of the local clients: in Nix an `else` branch swallows the `+` after it (`if … then a else b + c` concatenates to `b` alone; the mint needs `(if … then a else b) + c`). It was live from 02:06 to 16:43 that day and would have taken eight services down at the next reboot (`browser-history`, `cvagent`, `cv-coaching`, `cv-tailor`, `inboxclean`, `paperless`, `paperless-gpt`, `paperless-triage`); the VM test now writes an env file for a local client as the fact.
+- **Key rotation**: delete `/run/ai-meter-keys/*` + restart `ai-meter-keys` + restart consumers — or just reboot (fresh mint at boot). A persistent key is the exception: the sops file is its truth, and deleting the mirror only makes the unit install it again.
 - **Metering must never break a call**: parse failures degrade to request-counting (`model="none"`, `usage_missing`) and increment `ai_meter_metering_errors_total` — check it before trusting dashboards.
 - **The source is the `ai-meter` flake input.** A change to the proxy is
   made in its repository, pushed to both remotes, then floated here with
@@ -192,4 +210,4 @@ SigNoz rules reading these metrics (`_signoz-alerts.nix`): "AI Upstream Failure 
 ## Tests
 
 - Go: in the ai-meter repository (`go test -race ./...`, its flake check and CI; 104 test functions on 2026-11-26): auth, routing, streaming usage capture, injection, cost math, ledger, label escaping, e2e vs a fake upstream; genai.go adapter: native path/auth/usage/query-preservation e2e vs a fake gemini upstream; ledger replay: a price that lands, is withdrawn or stays across restarts, old-format lines that still carry a cost, unparseable lines, a torn tail line)
-- VM: `nix build .#checks.x86_64-linux.ai-meter-vm` — unit boot, key mint ownership/perms (consumer copies + ai-meter mirrors + non-root chown path), health, unauthorized 401, unknown-upstream 404, metrics exposition, the hardened unit replaying the ledger at start (cost family only), and a price row that lands after a call restating it on the same ledger
+- VM: `nix build .#checks.x86_64-linux.ai-meter-vm` — unit boot, key mint ownership/perms (consumer copies + ai-meter mirrors + non-root chown path), health, unauthorized 401, unknown-upstream 404, metrics exposition, the hardened unit replaying the ledger at start (cost family only), and a price row that lands after a call restating it on the same ledger; since 2026-12-13 also clients and the LAN door: at the defaults neither exists and `lanApi.enable` alone changes nothing in the proxy's config, a client on another host renders like a local one and gets its key from a sops secret, copied into the mirror only, and that key authenticates; the registry and catalog entries of the door are pinned by shape; a local client that asks for an env file gets it
