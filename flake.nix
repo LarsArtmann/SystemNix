@@ -1155,7 +1155,7 @@
 
     # vision-review-agent — visionreviewd, the event-sourced UI review daemon
     # (returned 2026-09-22 after the 2026-09-15 dormant-integration removal;
-    # this time enabled on evo-x2, pointed at llama-vlm's captioner endpoint)
+    # this time enabled on evo-x2, pointed at llama-vlm's e4b endpoint)
     vision-review-agent = {
       # UNPINNED 2026-11-03: upstream restored the go.mod floor to 1.27.2
       # (59cc272), fitting our pinned nixpkgs toolchain (fe13242, go 1.27.2
