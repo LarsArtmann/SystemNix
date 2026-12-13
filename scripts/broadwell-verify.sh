@@ -27,6 +27,18 @@
 set -uo pipefail
 export PATH=/run/current-system/sw/bin:/run/wrappers/bin:$PATH
 
+# This script arrives on stdin (`bash -s`), and a command that reads stdin
+# would eat the rest of it (a pty relay did: everything after it was gone,
+# and the script still ended 0). So the script is moved to fd 3 and read
+# from there, as a whole, while every command gets an empty stdin.
+if [ -z "${BROADWELL_VERIFY_FED:-}" ]; then
+  export BROADWELL_VERIFY_FED=1
+  exec 3<&0 0</dev/null
+  # shellcheck source=/dev/null
+  source /dev/fd/3
+  exit $?
+fi
+
 all_checks="system units key route door network disk boot hardware desktop"
 expected=${EXPECTED:-}
 armed_text=${ARMED:-}
