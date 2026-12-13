@@ -491,7 +491,8 @@ let
         grep -qxF -- "$wantThinkingModel" "$thinkingPath" || fail "the thinking lens model line changed (alias, thinking mode, levels or default effort)"
         [ "$(grep -c -- '--reasoning-level ' "$thinkingPath")" -eq 1 ] || fail "the thinking lens no longer lists the brain's levels on one model line"
         [ "$(wc -l <"$meteredPath")" -eq 2 ] || fail "the metered repoint is no longer exactly two rc lines (one per lens)"
-        diff -u "$wantMeteredPath" "$meteredPath" || fail "the metered repoint changed: both lenses must ride the one llama-chat upstream"
+        # Read both files through $(cat): the comparison ignores a trailing newline.
+        [ "$(cat "$wantMeteredPath")" = "$(cat "$meteredPath")" ] || fail "the metered repoint changed: both lenses must ride the one llama-chat upstream (want $wantMeteredPath, got $meteredPath)"
         touch $out
       '';
 in
