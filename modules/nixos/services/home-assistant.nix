@@ -49,6 +49,17 @@
 #   - Jinja binds `| filter` tighter than `*`: a cost template needs the
 #     whole product in parentheses before `| round(2)` (the first scratch
 #     render returned 0.43992 where 0.44 was meant).
+#   - The Energy cost dashboard (/energy-cost) is a YAML-mode dashboard
+#     rendered from Nix and linked into the state directory at every
+#     start, so it follows the generations and a rebuilt instance gets it
+#     back without a UI step. An assertion keeps it to the entities this
+#     module defines.
+#   - The first-run dialog of a fresh instance ends with a step that sets
+#     up four integrations (met, radio_browser, shopping_list,
+#     google_translate). Three of them fail on this build (2026-12-13:
+#     the packages metno, radios and gtts are not in it), so a headless
+#     onboarding finishes that step through the API and deletes what it
+#     created (docs/services/home-assistant.md).
 #   - An anonymous /api/ call is no probe: the http component's ban
 #     middleware logs every 401 as "Login attempt or request with invalid
 #     authentication" and raises a "Login attempt failed" notification in
@@ -284,7 +295,129 @@ _: {
               "monthly"
             ]
         );
+        # The dashboard of the metered sensors (https://hass.home.lan/energy-cost).
+        # YAML mode: the file is rendered from Nix and linked into the state
+        # directory, so it follows every generation and a rebuilt instance
+        # gets it back without a UI step.
+        lovelace.dashboards."energy-cost" = {
+          mode = "yaml";
+          filename = dashboardFile;
+          title = "Energy cost";
+          icon = "mdi:cash";
+          show_in_sidebar = true;
+          require_admin = false;
+        };
       };
+
+      dashboardFile = "energy-cost.yaml";
+      heading = text: {
+        type = "heading";
+        heading = text;
+        heading_style = "title";
+      };
+      tile = entity: name: {
+        type = "tile";
+        inherit entity name;
+      };
+      energyCostDashboard = {
+        title = "Energy cost";
+        views = [
+          {
+            title = "Cost";
+            type = "sections";
+            sections = [
+              {
+                type = "grid";
+                cards = [
+                  (heading "If the display ran like this all the time")
+                  (tile "sensor.metered_plug_power" "Power now")
+                  (tile "sensor.metered_plug_cost_per_day_at_current_power" "Cost per day")
+                  (tile "sensor.metered_plug_cost_per_month_at_current_power" "Cost per month")
+                ];
+                grid_options = {
+                  columns = 12;
+                  rows = 4;
+                };
+              }
+              {
+                type = "grid";
+                cards = [
+                  (heading "What it really used")
+                  (tile "sensor.metered_plug_energy_daily" "Energy today")
+                  (tile "sensor.metered_plug_energy_monthly" "Energy this month")
+                  (tile "sensor.metered_plug_cost_today" "Cost today")
+                  (tile "sensor.metered_plug_cost_this_month" "Cost this month")
+                  (tile "input_number.electricity_price" "Price per kWh")
+                ];
+                grid_options = {
+                  columns = 12;
+                  rows = 6;
+                };
+              }
+            ];
+          }
+          {
+            title = "History";
+            type = "sections";
+            sections = [
+              {
+                type = "grid";
+                cards = [
+                  {
+                    type = "statistics-graph";
+                    title = "Energy per day";
+                    entities = [
+                      {
+                        entity = "sensor.metered_plug_energy_daily";
+                        name = "Energy per day";
+                      }
+                    ];
+                    period = "day";
+                    stat_types = [ "change" ];
+                  }
+                  {
+                    type = "history-graph";
+                    title = "Power, last two days";
+                    entities = [
+                      {
+                        entity = "sensor.metered_plug_power";
+                        name = "Power";
+                      }
+                    ];
+                    hours_to_show = 48;
+                  }
+                ];
+                grid_options = {
+                  columns = 12;
+                  rows = 12;
+                };
+              }
+            ];
+          }
+        ];
+      };
+      dashboardYaml = (pkgs.formats.yaml { }).generate dashboardFile energyCostDashboard;
+      # Every entity id the dashboard names, wherever it sits in the config.
+      dashboardEntities =
+        let
+          collect =
+            value:
+            if builtins.isAttrs value then
+              (lib.optional (value ? entity) value.entity)
+              ++ lib.concatMap collect (builtins.attrValues (builtins.removeAttrs value [ "entity" ]))
+            else if builtins.isList value then
+              lib.concatMap collect value
+            else
+              [ ];
+        in
+        collect energyCostDashboard;
+      # The entity ids Home Assistant derives from the names above: lower
+      # case, spaces as underscores.
+      entitySlug = name: lib.toLower (lib.replaceStrings [ " " ] [ "_" ] name);
+      meteredEntities =
+        map (sensor: "sensor.${entitySlug sensor.name}") haConfig.template.sensor
+        ++ map (meter: "sensor.${entitySlug meter.name}") (builtins.attrValues haConfig.utility_meter)
+        ++ [ "input_number.electricity_price" ];
 
       # Home Assistant's own config check (what `hass --script check_config`
       # runs) without the CLI wrapper around it. Reads every class the
@@ -682,6 +815,12 @@ _: {
             assertion = !(cfg.config ? http) || cfg.config.http == null;
             message = "services.home-assistant.config must not carry an http block: Home Assistant keeps its HTTP settings in the store this module seeds at the first start, and an http block in YAML is staged as a trial that restarts the server onto the default bind five minutes later";
           }
+          {
+            assertion =
+              dashboardEntities != [ ]
+              && lib.all (entity: builtins.elem entity meteredEntities) dashboardEntities;
+            message = "services.home-assistant: the Energy cost dashboard names an entity this module does not define: ${builtins.concatStringsSep ", " (lib.subtractLists meteredEntities dashboardEntities)} (a typo there is a card reading \"Entity not found\" and no error at build time)";
+          }
         ];
 
         services.home-assistant = {
@@ -699,6 +838,7 @@ _: {
         system.extraDependencies = [ cfg.configCheck ];
 
         environment.etc."home-assistant/http-store.json".source = httpStore;
+        environment.etc."home-assistant/${dashboardFile}".source = dashboardYaml;
 
         systemd.services.home-assistant = {
           inherit onFailure;
@@ -712,6 +852,11 @@ _: {
               mkdir -p ${cfg.configDir}/.storage
               cp /etc/home-assistant/http-store.json ${cfg.configDir}/.storage/http
               chmod 0600 ${cfg.configDir}/.storage/http
+            fi
+            # The dashboard is a link, so every generation's file shows without
+            # a copy step. A real file there is the owner's and stays.
+            if [ ! -e ${cfg.configDir}/${dashboardFile} ] || [ -L ${cfg.configDir}/${dashboardFile} ]; then
+              ln -sfn /etc/home-assistant/${dashboardFile} ${cfg.configDir}/${dashboardFile}
             fi
           '';
           # The sandbox is upstream's (ProtectSystem=strict, closed device
