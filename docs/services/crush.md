@@ -197,9 +197,12 @@ makes old plaintext residue in session DBs inert.
   ref (`?ref=master`) hasn't moved: push first, re-lock, then read the `rev`
   back from `flake.lock` before building (`--update-input`, the deprecated
   form, never moves the entry at all)
-- `model add` has NO `reasoning_levels` flag (source:
-  `internal/shellconfig/model.go`) — tier lists come from the catalog or
-  crush's default handling; `--reasoning-effort` is an unvalidated string
+- `model add` carries reasoning levels since crush v1.0.0 (`--thinking
+  always|never|toggleable`, `--reasoning-effort`, repeatable
+  `--reasoning-level`, `--can-reason`; source:
+  `internal/shellconfig/model.go`). Up to v0.104.0 it had no level flag and
+  tier lists came from the catalog or crush's default handling.
+  `--reasoning-effort` is an unvalidated string
   (`xhigh` works, the usage text's `low|medium|high` is aspirational)
 - `discover_models` has NO unconditional default (corrected 2026-12-06): for a
   CUSTOM provider, discovery runs when its model list is EMPTY, and an explicit
@@ -211,7 +214,17 @@ makes old plaintext residue in session DBs inert.
   (:8899) declares nothing, so it discovers whatever that launcher serves; the
   `llama-chat` provider declares its model AND sets `--discover-models false`,
   because a discovery probe would start a 23.4 GB cold load and abandon it at
-  the 3 s cap
+  the 3 s cap. `llama-chat-thinking` (2026-12-13) is the same two statements
+  for the thinking lens
+- Thinking on the local brain is a second model entry, not a flag
+  (2026-12-13): `llama-chat-thinking/<alias>` beside the plain
+  `llama-chat/<alias>`. crush v1.0.0 puts `reasoning_effort` on the wire only
+  for a model record that declares reasoning levels, and its llamacpp code
+  path never reads `--think` (wire-captured: the flag changed nothing on the
+  level-less record). On llama-chat that field alone is an HTTP 500, so the
+  lens's provider carries `--extra-body
+  '{"chat_template_kwargs":{"enable_thinking":true}}'`. Lines, pins and the
+  request table: `docs/services/llama-chat.md` "Thinking"
 - Session DBs (`~/.{config,local/share}/crush/.crush/crush.db`) snapshot
   provider configs per session: store-era keys sit there until rotation;
   crushrc-injected keys are never snapshotted
