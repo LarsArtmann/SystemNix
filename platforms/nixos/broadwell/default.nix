@@ -10,10 +10,17 @@
 #
 # The other tenant is crush (owner ruling 2026-12-11): `broadwell.crush.enable`
 # gives the primary user the evo-x2 set and only that set: the NUR build, a
-# Home Manager home whose rc comes from crush-config, and the provider keys
-# from sops. This module declares the home and the secrets; the host assembly
-# (systems/broadwell-modules.nix) imports Home Manager, sops-nix and NUR, and
-# the assertions below fail the eval when one of them is missing.
+# Home Manager home whose rc comes from crush-config, and the key that lets
+# its calls through evo-x2's ai-meter. This box holds NO provider key (owner
+# ruling 2026-12-12): every AI call leaves through the LAN door of that proxy
+# (platforms/common/ai-meter-api.nix) with a client key from sops, metered
+# per client like every call on evo-x2 itself. This module declares the home,
+# the client key and the trust in the CA that signs the door; the host
+# assembly (systems/broadwell-modules.nix) imports Home Manager, sops-nix and
+# NUR, and the assertions below fail the eval when one of them is missing.
+#
+# The wired jack answers on one static address (`broadwell.staticAddress`,
+# owner ruling 2026-12-12: reachable must not depend on a lease).
 #
 # No disk geometry and no boot loader live in this file: they are in
 # hardware.nix beside it. The `vm` profile boots this exact module without
@@ -36,13 +43,25 @@ let
     "kop"
   ];
 
-  # The three provider keys of crush.yaml: the block evo-x2 renders for
-  # interactive crush (modules/nixos/services/sops.nix), under the same names.
-  providerKeys = [
-    "zai_api_key"
-    "gemini_api_key"
-    "minimax_api_key"
-  ];
+  # The fleet's LAN facts (platforms/nixos/system/local-network.nix): the
+  # static profile repeats no address, it composes them.
+  localNet = config.networking.local;
+  lanSubnet = builtins.match "([0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+)/([0-9]+)" localNet.subnet;
+  lanPrefix = lib.toInt (builtins.elemAt lanSubnet 1);
+  lanGateway = localNet.gateway;
+  # Keyfile list syntax: semicolons, with a trailing one.
+  lanDns = "${localNet.virtualIP};${localNet.piIP};";
+  # Whole-octet prefixes only (8, 16, 24): this is a home LAN.
+  lanInSubnet =
+    lanSubnet != null
+    && lib.mod lanPrefix 8 == 0
+    &&
+      lib.take (lanPrefix / 8) (lib.splitString "." cfg.lanAddress)
+      == lib.take (lanPrefix / 8) (lib.splitString "." (builtins.elemAt lanSubnet 0));
+
+  # The LAN door of evo-x2's ai-meter: its name is a contract both hosts
+  # import, so the client URL cannot drift from the vHost.
+  aiMeterApi = import ../../common/ai-meter-api.nix;
 
   ageRecipient = "age1[a-z0-9]+";
   fileLines = file: builtins.filter builtins.isString (builtins.split "\n" (builtins.readFile file));
@@ -57,9 +76,34 @@ let
   # The recipients named in the `sops:` metadata of the encrypted key file. The
   # line shape is the one sops-recipient-audit reads; if sops changes it, both
   # regexes move together.
-  keyFileRecipients = captures "[[:space:]]*-?[[:space:]]*recipient:[[:space:]]*(${ageRecipient})" cfg.crush.providerKeysFile;
-  providerKeysArmed =
+  keyFileRecipients = captures "[[:space:]]*-?[[:space:]]*recipient:[[:space:]]*(${ageRecipient})" cfg.crush.clientKeyFile;
+  clientKeyArmed =
     broadwellRecipients != [ ] && builtins.elem (builtins.head broadwellRecipients) keyFileRecipients;
+
+  # The dnsblockd CA, the public half of the pair that signs the wildcard
+  # leaf evo-x2's Caddy serves on the LAN door. Read from the one place the
+  # repo spells it out in the clear (the trust anchor of the dnsblockd nodes),
+  # so this box trusts what they trust and a rotated CA lands here by itself.
+  # The private key is a sops secret this host is no recipient of.
+  caSource = ../system/dns-blocker-config.nix;
+  caBlocks = captures "[[:space:]]*(-----BEGIN CERTIFICATE-----)" caSource;
+  caBody = builtins.match ".*-----BEGIN CERTIFICATE-----(.*)-----END CERTIFICATE-----.*" (
+    builtins.readFile caSource
+  );
+  dnsblockdCa =
+    if builtins.length caBlocks != 1 || caBody == null then
+      throw
+        "broadwell: platforms/nixos/system/dns-blocker-config.nix must hold exactly one PEM certificate (the dnsblockd CA), found ${toString (builtins.length caBlocks)}"
+    else
+      "-----BEGIN CERTIFICATE-----\n"
+      + lib.concatStringsSep "\n" (
+        map lib.trim (
+          builtins.filter (line: lib.trim line != "") (
+            builtins.filter builtins.isString (builtins.split "\n" (builtins.head caBody))
+          )
+        )
+      )
+      + "\n-----END CERTIFICATE-----";
 
   # Key-only accounts: the same two keys rpi3-dns authorises, so the fleet has
   # one answer to "who may log in here".
@@ -82,23 +126,27 @@ in
 
     # broadwell's one address in the LAN. Read-only on purpose: the single
     # source is platforms/common/dns-local.nix (hostRecords.broadwell), the
-    # value both dnsblockd nodes hand out for broadwell.home.lan. The host
-    # does NOT configure its interface from it: DHCP hands the address out,
-    # so this is a statement about the router's lease, true while the router
-    # keeps it.
+    # value both dnsblockd nodes hand out for broadwell.home.lan. The wired
+    # jack is configured from it (`staticAddress.enable`).
     lanAddress = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
       default = dnsLocal.hostRecords.broadwell;
-      description = "The box's LAN address (platforms/common/dns-local.nix, hostRecords.broadwell).";
+      description = "The box's static LAN address (platforms/common/dns-local.nix, hostRecords.broadwell).";
     };
+
+    staticAddress.enable = lib.mkEnableOption ''
+      the static wired NetworkManager profile `broadwell-lan`: broadwell.lanAddress
+      with the LAN prefix and gateway from networking.local, both dnsblockd
+      nodes as resolvers, and no NetworkManager-made DHCP profile beside it
+    '';
 
     crush = {
       enable = lib.mkEnableOption ''
         crush for the primary user with the evo-x2 set: the NUR build, a Home
         Manager home whose rc comes from crush-config (platforms/nixos/broadwell/home.nix),
-        the daily update-providers timer, and the provider keys from sops once
-        broadwell's age recipient is registered
+        the daily update-providers timer, and the ai-meter client key from sops
+        once broadwell's age recipient is registered
       '';
 
       sopsYaml = lib.mkOption {
@@ -107,24 +155,41 @@ in
         description = "The .sops.yaml whose `&broadwell` anchor is broadwell's age identity (test injection point).";
       };
 
-      providerKeysFile = lib.mkOption {
+      clientKeyFile = lib.mkOption {
         type = lib.types.path;
-        default = ../../../platforms/nixos/secrets/crush.yaml;
-        description = "The encrypted file holding the three provider keys (test injection point).";
+        default = ../../../platforms/nixos/secrets/ai-meter-broadwell.yaml;
+        description = "The encrypted file holding broadwell's ai-meter client key (test injection point).";
       };
 
-      providerKeysArmed = lib.mkOption {
+      clientKeyArmed = lib.mkOption {
         type = lib.types.bool;
         readOnly = true;
-        default = providerKeysArmed;
+        default = clientKeyArmed;
         description = ''
           True once the encrypted key file carries the age recipient that
-          .sops.yaml binds to `&broadwell`. The secrets are declared only then:
+          .sops.yaml binds to `&broadwell`. The secret is declared only then:
           sops-nix installs every declared secret in one transaction, so a
-          file this host cannot decrypt would cost it all of them and fail
-          the activation. A new host is unarmed until it has a host key, its
-          recipient is anchored and `sops updatekeys` re-encrypted the file
-          (docs/services/broadwell.md, "Provider keys").
+          file this host cannot decrypt would fail the activation. A new host
+          is unarmed until it has a host key, its recipient is anchored and
+          the file is encrypted for it
+          (docs/services/broadwell.md, "The client key").
+        '';
+      };
+
+      clientKeyPath = lib.mkOption {
+        type = lib.types.str;
+        readOnly = true;
+        default = config.sops.secrets.ai-meter-client-key.path or "/run/secrets/ai-meter-client-key";
+        description = "Where sops-nix renders the ai-meter client key for the primary user (once armed).";
+      };
+
+      aiMeterUrl = lib.mkOption {
+        type = lib.types.str;
+        readOnly = true;
+        default = aiMeterApi.url config.networking.domain;
+        description = ''
+          The LAN door of evo-x2's ai-meter (platforms/common/ai-meter-api.nix):
+          the base URL of every metered provider in the primary user's crush rc.
         '';
       };
     };
@@ -134,19 +199,19 @@ in
     {
       system.stateVersion = "27.05";
 
-      # NetworkManager owns the interface and runs DHCP everywhere: on the
-      # ethernet jack and on the WiFi, because a laptop roams. No profile is
-      # ensured and no address is pinned here; plain `useDHCP` beside NM
-      # would be a second configuration to get wrong (nixpkgs refuses both
-      # at once).
+      # NetworkManager owns every interface. The radio keeps DHCP: a laptop
+      # roams, and the profiles the desktop makes for a chosen network are
+      # its own. The wired jack takes the static profile where one is
+      # declared (`broadwell.staticAddress.enable`, the block below) and DHCP
+      # otherwise. No plain `useDHCP` beside NM: that would be a second
+      # configuration to get wrong (nixpkgs refuses both at once).
       networking = {
         hostName = "broadwell";
         domain = "home.lan";
         networkmanager = {
           enable = true;
-          # The published address is the router's DHCP lease, and the lease
-          # hangs on the hardware address: no randomized MAC on either the
-          # jack or the radio.
+          # The static address and the published name hang on the hardware
+          # address: no randomized MAC on either the jack or the radio.
           ethernet.macAddress = "permanent";
           wifi.macAddress = "permanent";
         };
@@ -275,6 +340,54 @@ in
       };
     }
 
+    (lib.mkIf cfg.staticAddress.enable {
+      assertions = [
+        {
+          assertion = config.networking.networkmanager.enable;
+          message = "broadwell.staticAddress.enable configures NetworkManager: keep networking.networkmanager.enable on.";
+        }
+        {
+          assertion = lanInSubnet;
+          message =
+            "broadwell.lanAddress (${cfg.lanAddress}) is not inside networking.local.subnet (${localNet.subnet}), "
+            + "or that subnet is not a whole-octet prefix.";
+        }
+      ];
+
+      # `lanIP` means "this machine" on every host that declares it.
+      networking.local.lanIP = cfg.lanAddress;
+
+      networking.networkmanager = {
+        # Without this NetworkManager makes its own DHCP profile ("Wired
+        # connection N") for the first ethernet device it sees, and
+        # `ensureProfiles` only lands AFTER NetworkManager is up: whichever is
+        # first at boot decides whether the box answers on broadwell.lanAddress.
+        # Found on kaby before any hardware existed (2026-12-10,
+        # tests/test-kaby-network.nix); nixpkgs' own networkmanager test sets
+        # it for the same reason.
+        settings.main.no-auto-default = "*";
+        ensureProfiles.profiles.broadwell-lan = {
+          connection = {
+            id = "broadwell-lan";
+            type = "ethernet";
+            autoconnect = true;
+          };
+          ipv4 = {
+            method = "manual";
+            address1 = "${cfg.lanAddress}/${toString lanPrefix},${lanGateway}";
+            gateway = lanGateway;
+            dns = lanDns;
+          };
+        };
+      };
+
+      # `ensureProfiles` writes the keyfile and tells NetworkManager to reload.
+      # The activation is explicit, so the address does not depend on whether
+      # a reloaded autoconnect profile is picked up on its own.
+      systemd.services.NetworkManager-ensure-profiles.serviceConfig.ExecStartPost =
+        "${config.networking.networkmanager.package}/bin/nmcli connection up broadwell-lan";
+    })
+
     (lib.mkIf cfg.desktop.enable {
       assertions = [
         {
@@ -298,7 +411,7 @@ in
           {
             assertion = (options ? sops) && (options.sops ? secrets);
             message =
-              "broadwell.crush.enable renders the provider keys through sops-nix: "
+              "broadwell.crush.enable renders the ai-meter client key through sops-nix: "
               + "import sops-nix.nixosModules.sops (systems/broadwell-modules.nix).";
           }
           {
@@ -306,6 +419,12 @@ in
             message = "broadwell.crush.enable needs the primary user (${config.users.primaryUser}) as a normal user.";
           }
         ];
+
+        # The door's certificate is signed by the dnsblockd CA, which no public
+        # trust store carries: without this line the health gate in the primary
+        # user's crush rc never opens (curl refuses the certificate) and the
+        # box silently has no AI provider.
+        security.pki.certificates = [ dnsblockdCa ];
 
         environment.systemPackages = [ pkgs.nur.repos.charmbracelet.crush ];
 
@@ -355,19 +474,20 @@ in
           # installs every declared secret in one transaction, and a file the
           # host cannot decrypt would fail the activation
           # (docs/agents/secrets.md).
-          secrets = lib.optionalAttrs cfg.crush.providerKeysArmed (
-            builtins.listToAttrs (
-              map (name: {
-                inherit name;
-                value = {
-                  sopsFile = cfg.crush.providerKeysFile;
-                  owner = config.users.primaryUser;
-                  group = "users";
-                  mode = "0400";
-                };
-              }) providerKeys
-            )
-          );
+          secrets = lib.optionalAttrs cfg.crush.clientKeyArmed {
+            # The key that authenticates this box's crush at evo-x2's
+            # ai-meter: the same encrypted file evo-x2 renders for its daemon
+            # mirror (clients.crush-broadwell.persistentKey in
+            # modules/nixos/services/ai-meter.nix). Its value is in the repo
+            # encrypted only, and on this box readable by the primary user.
+            ai-meter-client-key = {
+              sopsFile = cfg.crush.clientKeyFile;
+              key = "client_key";
+              owner = config.users.primaryUser;
+              group = "users";
+              mode = "0400";
+            };
+          };
         };
       }
     ))
