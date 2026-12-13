@@ -185,18 +185,44 @@
               ]
               (root + "/scripts/kaby-deploy.sh");
           deploy-broadwell =
-            mkApp "deploy-broadwell"
-              "Deploy broadwell (the Latitude E5450 laptop) over SSH: build on this host, copy the closure, switch there, probe the result (target root@broadwell.lanAddress; says whether the ai-meter client key is armed and proves the machine's host key can decrypt it)"
-              [
-                pkgs.coreutils
-                pkgs.gnugrep
-                pkgs.jq
-                pkgs.nix
-                pkgs.nixos-rebuild
-                pkgs.openssh
-                pkgs.ssh-to-age # the recipient the machine's host key derives, before anything is copied
-              ]
-              (root + "/scripts/broadwell-deploy.sh");
+            let
+              inner = pkgs.writeShellApplication {
+                name = "deploy-broadwell";
+                runtimeInputs = [
+                  pkgs.coreutils
+                  pkgs.gnugrep
+                  pkgs.jq
+                  pkgs.nix
+                  pkgs.nixos-rebuild
+                  pkgs.openssh
+                  pkgs.ssh-to-age # the recipient the machine's host key derives, before anything is copied
+                ];
+                text = builtins.readFile (root + "/scripts/broadwell-deploy.sh");
+              };
+              # The proof that runs inside the machine, so plain on purpose:
+              # no PATH of this host, no errexit. Linted here like the wrapper.
+              verify = pkgs.writeTextFile {
+                name = "broadwell-verify.sh";
+                executable = true;
+                text = builtins.readFile (root + "/scripts/broadwell-verify.sh");
+                checkPhase = ''
+                  ${pkgs.lib.getExe pkgs.shellcheck} "$target"
+                '';
+              };
+            in
+            {
+              type = "app";
+              program = "${
+                pkgs.runCommand "deploy-broadwell" { } ''
+                  mkdir -p $out/bin
+                  cp ${inner}/bin/deploy-broadwell $out/bin/deploy-broadwell
+                  # Beside the binary, where it is beside the script in the
+                  # repo: the script finds it relative to itself.
+                  cp ${verify} $out/bin/broadwell-verify.sh
+                ''
+              }/bin/deploy-broadwell";
+              meta.description = "Deploy broadwell (the Latitude E5450 laptop) over SSH: build on this host, copy the closure, switch there, probe the result; verify proves the installed machine with a verdict (target root@broadwell.lanAddress; says whether the ai-meter client key is armed and proves the machine's host key can decrypt it)";
+            };
           migrate-rust-cache =
             mkApp "migrate-rust-cache"
               "One-time setup of the dedicated Rust cache SSD (/mnt/rust-cache, second SanDisk SDSSDA240G): format btrfs, mount, and move rust/sccache/cargo off /mnt/buildcache. Run BEFORE the first deploy of services.rust-cache"
