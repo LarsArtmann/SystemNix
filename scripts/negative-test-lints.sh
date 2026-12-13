@@ -1893,6 +1893,16 @@ build_case homeassistant collected-error 'config.services.home-assistant.configC
   'sed:modules/nixos/services/home-assistant.nix:s|country = "PL";|country = "XX";|'
 build_case homeassistant named-unvalidated 'config.services.home-assistant.configCheck' fail 'utility_meter: configuration.yaml names this component and the config check did not validate it' \
   'sed:modules/nixos/services/home-assistant.nix:s|"is_installed", present_at_any_version|"is_installed", exact_pin_met|'
+# The integrations the owner adds in the UI are loaded the way a config flow
+# loads them, in the module path the unit gets. cast is known to the package
+# (so listing it in extraComponents would add its client library) but that
+# library is not in this unit's path: the state an unloadable flow is in.
+build_case homeassistant unloadable-flow 'config.services.home-assistant.configCheck' fail "cast: Home Assistant cannot load it" \
+  'sed:modules/nixos/services/home-assistant.nix:s|                for domain in domains:$|                for domain in domains + ["cast"]:|'
+# A template on integration_entities() renders once and never follows a plug
+# added in the UI afterwards (2026-12-13: 0.0 W for as long as the instance ran).
+build_case homeassistant template-on-integration-entities 'config.services.home-assistant.configCheck' fail 'integration_entities\(' \
+  'sed:modules/nixos/services/home-assistant.nix:s|{% set sensors = states.sensor |{% set sensors = integration_entities("shelly") + states.sensor |'
 # Green control (own group so it runs beside the fail legs): a comment-only
 # mutation must leave the toplevel eval green.
 eval_case homeassistant-control comment-control pass '' \
