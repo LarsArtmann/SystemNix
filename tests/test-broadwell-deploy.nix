@@ -18,5 +18,8 @@ pkgs.runCommand "broadwell-deploy-script-check"
     app = self.apps.x86_64-linux.deploy-broadwell.program;
   }
   ''
-    bash ${./broadwell-deploy-scenarios.sh} > $out
+    # The verdicts go to the log as well as to $out: a failure is read where
+    # it happened, not reconstructed from a store path that was never kept.
+    bash ${./broadwell-deploy-scenarios.sh} | tee $out
+    exit "''${PIPESTATUS[0]}"
   ''
