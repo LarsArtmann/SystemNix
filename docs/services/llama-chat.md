@@ -508,6 +508,10 @@ field alone, needs a template of our own or an upstream change: that is the
   `systemctl status llama-chat@*.service` for live bridges and
   `journalctl -u llama-chat -n 50` for load/wedge signatures (the freeze-#5
   class: 94% single-thread CPU spin after the vocab warning).
+  A request made only to verify wakes a sleeping brain (2026-12-13: a
+  64-minute cold load inside an IO storm that served nothing): when the
+  listing says `sleeping` or `loading` and the box is under IO pressure, do
+  not send; `cmp` the deployed rc against the proven one instead.
 - Adding a model (2026-12-06): one option, no restart of anything else, no
   port:
   ```nix

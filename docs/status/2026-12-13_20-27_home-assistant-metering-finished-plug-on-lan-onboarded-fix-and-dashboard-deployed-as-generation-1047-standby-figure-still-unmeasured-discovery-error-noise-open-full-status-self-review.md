@@ -150,7 +150,7 @@ The owner wants Home Assistant to meter one LG display through a Shelly Plug M G
 | 20 | Re-verify Home Assistant after the next reboot of the host (the link step and the cycle meters across a boot) | Low | S | Verification | Not harvested: do it at the next reboot |
 | 21 | Read the third repair issue under Settings | Low | S | Verification | Not harvested: one glance in the UI |
 
-Queue ledger of this session: one row closed, three ready rows minted (the Gatus check, the pre-deploy lint leg, the guard wait), two decisions and one owner-blocked row added to the libraries (discovery packages, plug API, standby reading). The session maximum of three new queue rows is reached.
+Queue ledger of this session: one row closed; three ready rows minted into the queue (the Gatus check, the pre-deploy lint leg, the guard wait), which is the session maximum; six library-only rows added: three decisions (the backup of `/var/lib/hass`, the discovery packages, the plug's API in the security library) and three blocked on the owner (the router page cache, the standby reading, and the onboarding row that is closed). The gate reads 3593 open queue rows against a cap of 3555 after these additions (`scripts/check-todo-system.sh`, rc 0, three WARN lines as before, the ratchet WARN two rows higher).
 
 ## g) Questions I cannot answer myself
 
