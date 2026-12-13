@@ -95,7 +95,7 @@ write_facts() {
       lan: $lan,
     }' > "$facts/$1.json"
 }
-the_lan='{ address1: "192.0.2.10/24,192.0.2.1", dns: "192.0.2.53;192.0.2.151;", gateway: "192.0.2.1", method: "manual" }'
+the_lan='{"address1":"192.0.2.10/24,192.0.2.1","dns":"192.0.2.53;192.0.2.151;","gateway":"192.0.2.1","method":"manual"}'
 write_facts armed true "$anchored" /run/secrets/ai-meter-client-key "$the_lan"
 write_facts unarmed false "" /run/secrets/ai-meter-client-key "$the_lan"
 write_facts no-lan true "$anchored" /run/secrets/ai-meter-client-key null
@@ -136,7 +136,7 @@ count_calls() {
 # expect <name> <kind> <text> [n]: a claim about the last run.
 #   rc_is N | says T | lacks T | called T | uncalled T | count P N
 expect() {
-  local name=$1 kind=$2 text=$3 want=$4 got
+  local name=$1 kind=$2 text=$3 want=${4:-} got
   case "$kind" in
   rc_is) if [ "$RC" = "$text" ]; then ok "$name (exit $RC)"; else bad "$name: exit $RC, want $text"; show "$OUT"; fi ;;
   says) if has_text "$OUT" "$text"; then ok "$name"; else bad "$name: the output does not say: $text"; show "$OUT"; fi ;;
