@@ -20,6 +20,13 @@ export HOME="$tmp/home"
 export PATH="$fake:$PATH"
 export TOPLEVEL=/nix/store/00000000000000000000000000000000-nixos-system-broadwell
 mkdir -p "$fake" "$facts" "$HOME"
+# Both scripts where the app keeps them: beside each other. The deploy script
+# finds the verify script through its own location, in a store path with no
+# siblings it would rightly refuse.
+bin="$tmp/bin"
+mkdir -p "$bin"
+cp "$deployScript" "$bin/broadwell-deploy.sh"
+cp "$verifyScript" "$bin/broadwell-verify.sh"
 
 # The fakes. Each names itself in the record of calls, then answers.
 cat > "$fake/nix" <<'EOF'
@@ -133,7 +140,7 @@ run() {
   runs=$((runs + 1))
   export CALLS="$tmp/calls-$runs" STDIN="$tmp/stdin-$runs"
   mkdir -p "$STDIN"
-  OUT="$(bash "$deployScript" "$@" 2>&1)"
+  OUT="$(bash "$bin/broadwell-deploy.sh" "$@" 2>&1)"
   RC=$?
 }
 runs=0
