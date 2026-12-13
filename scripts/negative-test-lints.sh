@@ -1728,27 +1728,33 @@ run_case llamachat slots-cpu-parallel llama-chat-accelerator fail 'cpu: ExecStar
   'sed:modules/nixos/services/llama-chat.nix:s|lib.optionalString onIgpu ($|lib.optionalString true (|'
 eval_case llamachat slots-on-cpu fail 'services\.llama-chat\.slots applies to accelerator' \
   'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.accelerator = "igpu";|llama-chat.accelerator = "cpu"; llama-chat.slots = 4;|'
-# The crush thinking lens (2026-12-13) is pinned in the same check (its
-# cases and crushLensCheck): the lens's enable_thinking extra body (without
-# it the reasoning_effort crush sends for a record with levels is an HTTP 500
-# on llama-chat), its --thinking always (crush sends reasoning_effort only
-# for a record that declares reasoning), the levels on its model line, and
-# its default effort (a level the brain's template does not list is an HTTP
-# 400 on every request, so llama-chat.nix asserts it first; that assertion
-# is the eval leg, on the evo-x2 toplevel). The plain lens must stay free of
-# every thinking field. One mutation per leg.
-run_case llamachat lens-extra-body-off llama-chat-accelerator fail 'no longer lifts the server.s thinking default' \
+# ── llamathink: the crush thinking lens (llama-chat.nix + _llama-chat-crush.nix,
+# 2026-12-13) ──
+# Pinned in the llama-chat-accelerator check (its cases and crushLensCheck):
+# the lens's enable_thinking extra body (without it the reasoning_effort crush
+# sends for a record with levels is an HTTP 500 on llama-chat), its
+# --thinking always (crush sends reasoning_effort only for a record that
+# declares reasoning), the levels on its model line, and its default effort
+# (a level the brain's template does not list is an HTTP 400 on every request,
+# so llama-chat.nix asserts it first; that assertion is the eval leg, on the
+# evo-x2 toplevel). The plain lens must stay free of every thinking field.
+# One mutation per leg; its own group so the legs run alone
+# (CASES=llamathink). A brain swap moves the default-effort legs with the
+# template. The last leg is the comment-only control.
+run_case llamathink lens-extra-body-off llama-chat-accelerator fail 'no longer lifts the server.s thinking default' \
   'sed:modules/nixos/services/_llama-chat-crush.nix:s|"enable_thinking":true|"enable_thinking":false|'
-run_case llamachat lens-thinking-never llama-chat-accelerator fail 'thinking lens model line changed' \
+run_case llamathink lens-thinking-never llama-chat-accelerator fail 'thinking lens model line changed' \
   'sed:modules/nixos/services/_llama-chat-crush.nix:s|--thinking always|--thinking never|'
-run_case llamachat lens-levels-unparsable llama-chat-accelerator fail 'thinking lens model line changed' \
+run_case llamathink lens-levels-unparsable llama-chat-accelerator fail 'thinking lens model line changed' \
   'sed:modules/nixos/services/_llama-chat-crush.nix:s|--reasoning-level|--reasoning-leve|'
-run_case llamachat lens-default-effort-moved llama-chat-accelerator fail 'the lens.s default effort is no longer high' \
+run_case llamathink lens-default-effort-moved llama-chat-accelerator fail 'the lens.s default effort is no longer high' \
   'sed:modules/nixos/services/llama-chat.nix:s|default = "high";|default = "xhigh";|'
-run_case llamachat plain-lens-thinks llama-chat-accelerator fail 'the plain lens carries a thinking field' \
+run_case llamathink plain-lens-thinks llama-chat-accelerator fail 'the plain lens carries a thinking field' \
   'sed:modules/nixos/services/_llama-chat-crush.nix:/^    model add llama-chat\//s|--default-max-tokens|--thinking always --default-max-tokens|'
-eval_case llamachat lens-effort-outside-levels fail 'reasoningEffort \(.*\) must be one of services\.llama-chat\.reasoningEfforts' \
+eval_case llamathink lens-effort-outside-levels fail 'reasoningEffort \(.*\) must be one of services\.llama-chat\.reasoningEfforts' \
   'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.accelerator = "igpu";|llama-chat.accelerator = "igpu"; llama-chat.reasoningEffort = "max";|'
+run_case llamathink render-control llama-chat-accelerator pass '' \
+  'append:modules/nixos/services/_llama-chat-crush.nix:# llamathink control'
 run_case llamachat render-control llama-chat-accelerator pass '' \
   'append:modules/nixos/services/llama-chat.nix:# llamachat render control'
 
