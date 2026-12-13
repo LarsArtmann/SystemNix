@@ -1,6 +1,6 @@
 # No desktop after the 2026-12-12 reboot: a full `user@1000.service` shadowed the user-manager template
 
-> Status: root-caused, live-repaired (runtime drop-in), fixed in tree, **deploy pending**. In tree: `modules/nixos/desktop/audio.nix` (`overrideStrategy = "asDropin"`), `modules/nixos/services/systemd-shape-audit.nix` (host-side class 11), `docs/agents/desktop.md`, `AGENTS.md`, `docs/todo/desktop.md`.
+> Status: root-caused, live-repaired (runtime drop-in), fixed in tree, **DEPLOYED 2026-12-13 02:16 (generation system-1046) and verified live**. In tree: `modules/nixos/desktop/audio.nix` (`overrideStrategy = "asDropin"`), `modules/nixos/services/systemd-shape-audit.nix` (host-side class 11), `docs/agents/desktop.md`, `AGENTS.md`, `docs/todo/desktop.md`.
 
 ## What the owner saw
 
@@ -47,8 +47,23 @@ Verified: `systemctl show -p ExecStart user@1000.service` non-empty; `user@1000.
 - ~10 units failed at boot (pre-existing list: catalog-inventory-sync, inboxclean-sync, pim-sync, post-crash-calm-gate, rust-cache-*, service-health-check, system-health-metrics).
 - The post-reboot IO storm (io PSI some avg10 50-60 %, guard trips at 21:39 and 22:14) is why the deploy is not landing this minute: the entry gates refuse a trip-recent window, and freeze #40 is the evidence for not forcing one.
 
+## Deploy (2026-12-13 01:54 to 02:16, generation `system-1046`) and verification
+
+`DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` (owner instruction: deploy asap; the guard-trip window was still open and the storm never dropped below the 20 % gate). Battery **154 passed, 6 warnings, 0 failed** — the first green battery in days, §11 included. It took four more upstream breakages to get the toplevel to build, all from today's lock waves and all repaired in tree:
+
+- `tracking-papers`: floated 18250df6 → adb22da (the locked rev had REMOVED the web server our module needs) — but its flake's `vendorHash` no longer matches the module's `go.mod`, so `go build -mod=vendor` refuses the pair. Shimmed in the only consumer (`supplements-weekly-print.nix`, which also re-calls upstream's `print-supplements-weekly` recipe against the shimmed CLI): probed `got sha256-kVRWFARY…`. `lib.getExe'` replaces `lib.getExe` in the web module (upstream's package has no `meta.mainProgram`).
+- `projects-management-automation`: floated fec44c0f → 369160da (its parent bumps `go-atomic-write`, which is exactly the `WriteFuncWithPerm` symbol the old rev's vendored `go-flightrecorder` needed), re-shimmed to `sha256-JknSBOcCe…` on BOTH surfaces (`lib/lars-packages.nix` + the module).
+- `cqrs-bench` (go-cqrs-lite input): first shim, `sha256-Am8g+M3YCY…`.
+- `branching-flow`: shim DROPPED — the FOD's `got` now equals upstream's bake.
+
+Post-switch: the activation hung on `bank-sync-qonto-import.service` (another 15-minute oneshot in `multi-user.target`, started fresh by the transaction); stopped by hand, the switch finished. `✓ Boot-entry anchored` at 02:15, profile `system-1046-link` == `/run/current-system` == `gwmrnh4fgqqsmk4rpb99bslniwxg6z16` at 02:20.
+
+Verified live: `/etc/systemd/system/user@1000.service` ABSENT, `user@1000.service.d/overrides.conf` present, `ExecStart=…/systemd --user` (template), `LimitRTPRIO=95`, `Wants`/`After` rtkit-daemon; `user@1000.service` and `display-manager` active; one `niri --session` and five quickshell processes. The `/run` repair drop-in is removed and `daemon-reload` re-proved the /etc shape. Also fixed live while verifying: `parca.prom` was `0600 parca:parca`, so node-exporter logged a permission error every scrape (4527 journal lines/min — the deploy's service-sanity FAIL); `chmod 0644` stopped it, the module-side ownership fix is queued. `dms.service` restarted for the unowned-polkit-agent FAIL.
+
+Post-deploy smoke FAILs left (all pre-existing or other sessions' work, none from this change): llama-chat router has a model loaded at rest (Qwen4 swap, in tree, undeployed shape), bank-sync sync errors (13-day row), InboxClean dashboard body empty, and the polkit-agent slot (dms restarted; re-probe on the next login).
+
 ## Next
 
-1. Deploy once the box is calm (`nix run .#deploy`; the guard-trip gate clears 60 min after the last trip). The battery must be green through §11 — the two stale vendorHashes found earlier today are repaired in tree.
-2. After the deploy: `/etc/systemd/system/user@1000.service` must be absent, `user@1000.service.d/overrides.conf` present, `LimitRTPRIO` 95, and the `/run` repair drop-in removed.
-3. Next reboot then proves the durable shape (and the audio RT question from the existing TODO row).
+1. Next reboot proves the durable shape: the drop-in must still be the only `user@1000` artifact, the desktop must come up, and field 41 of the PipeWire `data-loop` thread must read `2` (the audio-RT question; `LimitRTPRIO=95` is already live).
+2. `parca.prom` ownership: give the parca textfile writer a `0644` mode in the module (runtime chmod is lost at the next write).
+3. Report the three upstream breakages to their repos (tracking-papers vendorHash + missing `meta.mainProgram`, pma/go-atomic-write pairing, cqrs-bench hash); drop the shims when upstream bakes the `got` values.
