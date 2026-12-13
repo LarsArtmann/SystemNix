@@ -1145,6 +1145,8 @@
             ai-meter-api = {
               inherit (cfg) enable;
               subdomain = lanApiSubdomain;
+              # The unit behind the door is the proxy's, not a second daemon.
+              unit = "ai-meter";
               inherit (cfg) port;
               vHost.layer = "plain";
               vHost.lanOnly = true;
