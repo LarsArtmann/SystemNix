@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Deploy broadwell over SSH: build on this host, copy the closure, switch there.
-# Generations and boot entries on broadwell are managed by nixos-rebuild.
+# Deploy broadwell over SSH: build on this host, copy the closure, switch
+# there. Generations and boot entries on broadwell are managed by nixos-rebuild
+# (it builds locally whenever no --build-host is given).
 #
 # The shape of scripts/rpi3-deploy.sh, minus the DNS failover probes: broadwell
 # is the Dell Latitude E5450 laptop (not a server), a plain desktop box, and
@@ -11,14 +12,26 @@
 # can decrypt it, because that decides whether the switch brings crush its AI
 # route (evo-x2's ai-meter over the LAN door) or leaves it on the keyless
 # providers.
+#
+# `verify` copies nothing: it feeds scripts/broadwell-verify.sh (packaged
+# beside this script) to the machine over stdin, with the same evaluated
+# facts in front of it, and exits with the script's verdict.
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
-usage: nix run .#deploy-broadwell -- [action] [flake-url]
+usage: nix run .#deploy-broadwell -- [action] [flake-url] [options]
 
-  action     switch (default), boot, test, build or dry-activate
+  action     switch (default), boot, test, build, dry-activate, or verify:
+             prove the installed machine (nothing is copied)
   flake-url  defaults to the flake in the current directory
+
+  verify's options:
+    --any-system   do not require the running system to be the
+                   configuration's toplevel (after `test`, which activates
+                   without switching)
+    --calls        also make one chat completion through the door and one
+                   headless crush run as lars (a few tokens upstream)
 
 The target is root@<broadwell.lanAddress> of the broadwell configuration (the
 static address of the laptop's wired jack);
@@ -29,6 +42,11 @@ EOF
 die() {
   echo "✗ $*" >&2
   exit 1
+}
+
+# A value as one shell word for a script that rides stdin: single quotes.
+quote() {
+  printf "'%s'" "${1//\'/\'\\\\\'\'}"
 }
 
 # The facts that explain a failed switch are on broadwell, so they are
@@ -106,15 +124,36 @@ case "$ACTION" in
   usage
   exit 0
   ;;
-switch | boot | test | build | dry-activate)
+switch | boot | test | build | dry-activate | verify)
   shift || true
   ;;
 *)
   usage >&2
-  die "unknown action '$ACTION' (expected switch, boot, test, build or dry-activate); nothing was deployed"
+  die "unknown action '$ACTION' (expected switch, boot, test, build, dry-activate or verify); nothing was deployed"
   ;;
 esac
-FLAKE="${1:-.}"
+FLAKE="."
+VERIFY_EXPECTED=true
+VERIFY_CALLS=false
+for arg in "$@"; do
+  case "$arg" in
+  --any-system | --calls)
+    if [ "$ACTION" != verify ]; then
+      usage >&2
+      die "$arg belongs to verify; nothing was deployed"
+    fi
+    [ "$arg" = --any-system ] && VERIFY_EXPECTED=false
+    [ "$arg" = --calls ] && VERIFY_CALLS=true
+    ;;
+  -*)
+    usage >&2
+    die "unknown option '$arg'; nothing was deployed"
+    ;;
+  *)
+    FLAKE="$arg"
+    ;;
+  esac
+done
 
 # One evaluation for everything the deploy reads from the configuration.
 facts="$(nix eval --json "${FLAKE}#nixosConfigurations.broadwell" \
@@ -124,12 +163,15 @@ facts="$(nix eval --json "${FLAKE}#nixosConfigurations.broadwell" \
     recipient = c.config.broadwell.crush.ageRecipient;
     key_path = c.config.broadwell.crush.clientKeyPath;
     door = c.config.broadwell.crush.aiMeterHealthUrl;
+    lan = c.config.networking.networkmanager.ensureProfiles.profiles.broadwell-lan.ipv4 or null;
   }')" || die "the broadwell configuration did not evaluate; nothing was deployed"
 BROADWELL_ADDRESS="$(printf '%s' "$facts" | jq -r .address)"
 ARMED="$(printf '%s' "$facts" | jq -r .armed)"
 RECIPIENT="$(printf '%s' "$facts" | jq -r .recipient)"
 KEY_PATH="$(printf '%s' "$facts" | jq -r .key_path)"
 DOOR="$(printf '%s' "$facts" | jq -r .door)"
+LAN_ADDRESS1="$(printf '%s' "$facts" | jq -r '.lan.address1 // ""')"
+LAN_DNS="$(printf '%s' "$facts" | jq -r '.lan.dns // ""')"
 
 TARGET="${BROADWELL_TARGET:-root@${BROADWELL_ADDRESS}}"
 
@@ -146,8 +188,16 @@ false)
   ;;
 esac
 echo "ai-meter door  ${DOOR}"
+if [ -z "$LAN_ADDRESS1" ] || [ -z "$LAN_DNS" ]; then
+  die "the broadwell configuration declares no static profile broadwell-lan (broadwell.staticAddress.enable); nothing was deployed"
+fi
+echo "lan profile    ${LAN_ADDRESS1}  resolvers ${LAN_DNS}"
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" true ||
   die "cannot SSH to ${TARGET} (broadwell must be up with root's key authorized); nothing was deployed"
+
+if [ "$ACTION" = verify ]; then
+  verify
+fi
 
 # Armed means the key file is encrypted for the recipient `.sops.yaml` binds
 # to this host. That binding is a claim about the machine; this proves it,
