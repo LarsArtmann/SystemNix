@@ -126,6 +126,15 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Electricity price** | The `input_number.electricity_price` helper in PLN per kWh: what the owner pays, all-in. It starts at `services.home-assistant.energyPrice` (1.10) and is edited in the UI |
 | **HTTP settings store** | `/var/lib/hass/.storage/http`, where Home Assistant keeps bind address, port and trusted proxies from 2026.12 on. The module renders it at build time and the unit seeds it at the first start; a YAML `http:` block is only a five-minute trial there, and the module refuses one |
 
+## Local AI
+
+| Term | Definition |
+| --- | --- |
+| **llama-chat** | The local chat brain: one llama.cpp child behind a weightless router, loaded on demand. Consumers reach it through ai-meter (`/v1/llama-chat`); the server default is thinking off |
+| **Plain lens** | The crush model entry `llama-chat/<alias>`: the brain with thinking off. Budget-bound turns (the commit daemon) run on it, and it carries no thinking field |
+| **Thinking lens** | The crush model entry `llama-chat-thinking/<alias>`: the same brain, reasoning on every turn. crush wires thinking through the model record, so the lens is a second entry over one served model, never a second load |
+| **Effort level** | One of the brain's reasoning levels (`services.llama-chat.reasoningEfforts`: low, high and xhigh on the Qwen4 template). A request names it as `reasoning_effort` together with the provider's `enable_thinking` extra body; alone, that field is refused |
+
 ## Service Patterns
 
 | Term                       | Definition                                                                                                                    |
