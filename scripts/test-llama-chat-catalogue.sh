@@ -243,11 +243,13 @@ mk_rc "$WORK/rc-missing" '  model add lens/missing --thinking always --reasoning
 # line is checked separately when a case names one or forbids it.
 run_case_think() {
   local name="$1" expect="$2" marker="$3" rcfile="$4" head_bytes="$5" max_bytes="$6" warn_marker="${7:-}" forbid_warn="${8:-0}"
+  local EXECSTART="$ES_ROUTER_T"
+  [ "$name" != think-not-router-mode ] || EXECSTART="$ES_SINGLE"
   local out got others warns
   out="$(
     bash -c '
       set -uo pipefail
-      LIB="$1" EXECSTART="$2" CRUSH_RC="$3" HEAD="$4" MAX="$5"
+      LIB="$1" EXECSTART="$6" CRUSH_RC="$3" HEAD="$4" MAX="$5"
       export LLAMA_CHAT_TEMPLATE_HEAD_BYTES="$HEAD" LLAMA_CHAT_TEMPLATE_MAX_BYTES="$MAX"
       report_pass() { printf "VERDICT=pass %s\n" "$*"; }
       report_fail() { printf "VERDICT=fail %s\n" "$*"; }
@@ -262,7 +264,7 @@ run_case_think() {
       # shellcheck disable=SC1090
       source "$LIB"
       check_llama_chat_thinking_levels
-    ' _ "$LIB" "$ES_ROUTER" "$rcfile" "$head_bytes" "$max_bytes" 2>&1
+    ' _ "$LIB" "$rcfile" "$head_bytes" "$max_bytes" "$EXECSTART" 2>&1
   )"
   got="$(printf '%s\n' "$out" | sed -n 's/^VERDICT=\([a-z]*\).*/\1/p' | grep -v '^warn$' | head -1)"
   others="$(printf '%s\n' "$out" | sed -n 's/^VERDICT=\([a-z]*\).*/\1/p' | grep -v -x -e "$expect" -e warn | grep -c . || true)"
@@ -286,11 +288,12 @@ run_case_think() {
   ok "$name: $expect${marker:+ ($marker)}${warn_marker:+ + warn ($warn_marker)}"
 }
 
+ES_ROUTER_T="{ path=/nix/store/x-llama-server ; argv[]=/nix/store/x-llama-server --models-preset $PRESET_T --models-max 1 ; }"
 BIG=536870912
 run_case_think "think-record-matches-template" pass 'qwen4-35b-a3b-uncensored: levels low,high,xhigh and default high are accepted' "$WORK/rc-ok" 4096 "$BIG" "" 1
 run_case_think "think-level-rejected" fail 'rejects effort level\(s\): medium \(a thinking request' "$WORK/rc-bad-level" 4096 "$BIG"
 run_case_think "think-default-rejected" fail 'rejects effort level\(s\): medium \(the default effort\)' "$WORK/rc-bad-default" 4096 "$BIG"
-run_case_think "think-template-offers-more" pass 'levels low,? ?and default low|levels low and default low' "$WORK/rc-extra" 4096 "$BIG" 'also accepts effort level\(s\): high xhigh'
+run_case_think "think-template-offers-more" pass 'levels low and default low are accepted' "$WORK/rc-extra" 4096 "$BIG" 'also accepts effort level\(s\): high xhigh'
 run_case_think "think-no-record" skip 'no crush model record declares reasoning levels' "$WORK/rc-no-record" 4096 "$BIG"
 run_case_think "think-template-without-levels" fail 'none: no effort levels readable' "$WORK/rc-none" 4096 "$BIG"
 run_case_think "think-template-knows-only-off" fail 'off: no effort levels readable' "$WORK/rc-off" 4096 "$BIG"
@@ -303,7 +306,6 @@ run_case_think "think-declaration-beyond-maximum" fail 'wide: no effort levels r
 run_case_think "think-model-file-missing" fail 'missing: template source unreadable' "$WORK/rc-missing" 4096 "$BIG"
 run_case_think "think-no-crushrc" skip 'no crushrc to read' "" 4096 "$BIG"
 run_case_think "think-crushrc-unreadable" skip 'no crushrc to read' "$WORK/no-such-crushrc" 4096 "$BIG"
-ES_ROUTER="$ES_SINGLE"
 run_case_think "think-not-router-mode" skip 'not in router mode' "$WORK/rc-ok" 4096 "$BIG"
 
 printf '\n=== llama-chat-catalogue-selftest: %d passed, %d failed ===\n' "$pass" "$fail"
