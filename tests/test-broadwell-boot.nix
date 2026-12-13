@@ -140,19 +140,21 @@ in
           broadwell.crush.clientKeyFile = unarmedKeyFile;
 
           # What the verify script needs from the module, written into the
-          # guest and read by the script: the configuration's own values, as
-          # the deploy app evaluates them.
+          # guest and read by the script: the configuration's own values, each
+          # one shell word, as `deploy-broadwell verify` feeds them.
           environment.etc."broadwell-test/facts".text =
             let
               lan = config.networking.networkmanager.ensureProfiles.profiles.broadwell-lan.ipv4;
+              facts = {
+                ARMED = lib.boolToString config.broadwell.crush.clientKeyArmed;
+                HEALTH = config.broadwell.crush.aiMeterHealthUrl;
+                KEY_PATH = config.broadwell.crush.clientKeyPath;
+                LAN_ADDRESS1 = lan.address1;
+                LAN_DNS = lan.dns;
+              };
             in
-            lib.generators.toKeyValue { } {
-              ARMED = lib.boolToString config.broadwell.crush.clientKeyArmed;
-              HEALTH = config.broadwell.crush.aiMeterHealthUrl;
-              KEY_PATH = config.broadwell.crush.clientKeyPath;
-              LAN_ADDRESS1 = lan.address1;
-              LAN_DNS = lan.dns;
-            };
+            lib.concatMapStringsSep "\n" (name: "${name}=${lib.escapeShellArg facts.${name}}") (builtins.attrNames facts)
+            + "\n";
           # The address eth0 has before NetworkManager starts: the reference
           # for "the hardware address stayed" in the script.
           systemd.services.broadwell-test-hwaddr = {
