@@ -34,7 +34,25 @@
       cfg = config.services.supplements-weekly-print;
       primaryUser = config.users.primaryUser;
       primaryHome = config.users.users.${primaryUser}.home;
-      app = inputs.tracking-papers.packages.${pkgs.stdenv.hostPlatform.system}.print-supplements-weekly;
+      # Upstream's own print-supplements-weekly bakes upstream's
+      # tracking-papers CLI, and at the locked rev that CLI cannot build: its
+      # flake's vendorHash literal no longer matches the module's go.mod, so
+      # nix serves a module tree from the older go.mod and `go build
+      # -mod=vendor` refuses the pair (the trap the upstream flake's own
+      # comment describes, hit again). The hash below is a FIRST-HAND probe on
+      # evo-x2 (specified AAAA -> got kVRWFARY…); DROP the override when the
+      # CLI's failing FOD reports that `got` equals upstream's bake
+      # (lib/lars-packages.nix "SHIM DOCTRINE").
+      trackingPapers =
+        inputs.tracking-papers.packages.${pkgs.stdenv.hostPlatform.system}.tracking-papers.overrideAttrs
+          {
+            vendorHash = "sha256-kVRWFARYc9UQtb8pmLyD043+i8tXnBCjJwZ0e4xm0PI=";
+          };
+      app = pkgs.callPackage "${inputs.tracking-papers}/pkgs/print-supplements-weekly.nix" {
+        tracking-papers = trackingPapers;
+        print-safe = inputs.tracking-papers.packages.${pkgs.stdenv.hostPlatform.system}.print-safe;
+        weasyprint = pkgs.python312Packages.weasyprint;
+      };
       inherit (import ../../../lib/default.nix lib)
         harden
         ioTier
