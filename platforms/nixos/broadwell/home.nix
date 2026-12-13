@@ -40,8 +40,8 @@ let
         model small zai/glm-4.7-flash
       fi
     '';
-  healthPath = (import ../../../common/ai-meter-api.nix).healthPath;
-  upstreamPath = (import ../../../common/ai-meter-api.nix).upstreamPath;
+  healthPath = (import ../../common/ai-meter-api.nix).healthPath;
+  upstreamPath = (import ../../common/ai-meter-api.nix).upstreamPath;
   zaiPath = upstreamPath "zai";
   geminiPath = upstreamPath "gemini";
 in
