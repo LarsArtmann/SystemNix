@@ -1916,5 +1916,21 @@ run_case tqpoolrepull gate-refusal-unstamped maintenance-entry-gate-selftest fai
 run_case tqpoolrepull gate-admit-keeps-stamp maintenance-entry-gate-selftest fail 'FAIL: selftest 11b admit must clear the stamp' \
   'sed:pkgs/maintenance-entry-gate.nix:s|        rm -f "$REFUSAL_STAMP" 2>/dev/null [|][|] true|        :|'
 
+# ── healthsweep: the health hub's drift sweep never connects to a port a
+# systemd socket unit listens on (2026-12-12: its run 15 minutes after boot
+# reached both llama-vlm sockets, and three 3-second probes per socket
+# cold-loaded 18 GB off the root disk). The tripwire reads the socket units
+# and the script's input through no shared helper: breaking the candidate
+# filter or emptying the socket port list must fail the eval, not merely
+# widen the sweep.
+eval_case healthsweep filter-dropped fail 'health-dashboard-rediscover: candidate [a-z0-9-]+=[0-9]+ is a port a systemd socket unit listens on' \
+  'sed:modules/nixos/services/health-dashboard.nix:s| && !(isSocketPort port)||'
+eval_case healthsweep socket-list-emptied fail 'health-dashboard-rediscover: candidate [a-z0-9-]+=[0-9]+ is a port a systemd socket unit listens on' \
+  'sed:modules/nixos/services/health-dashboard.nix:s|lib.mapAttrsToList (_: socket: map listenPort socket.listenStreams) config.systemd.sockets|[]|'
+# Green control: a comment-only mutation must leave the toplevel eval green.
+# Bare parentheses in the pattern: `\(` opens a group in a sed BRE.
+eval_case healthsweep-control comment-control pass '' \
+  'sed:modules/nixos/services/health-dashboard.nix:2s|^# health-dashboard .* federated go-health hub (health.home.lan).$|# health-dashboard: federated go-health hub (control).|'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]

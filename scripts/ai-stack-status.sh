@@ -34,7 +34,7 @@ TEXTFILE_DIR="/var/lib/prometheus-node-exporter/textfile_collectors"
 # single-line on purpose: `read -a` below consumes only the FIRST line of a
 # herestring — a leading newline would silently produce an empty unit list
 # (live-caught: every unit read not-found with a green systemctl call)
-UNITS="fastflowlm.socket fastflowlm.service llama-chat.service llama-embeddings.service llama-reranker.service llama-vlm-e4b.socket llama-vlm-e4b.service llama-vlm-cap.socket llama-vlm-cap.service memory-emergency-guard.service memory-emergency-guard.timer"
+UNITS="fastflowlm.socket fastflowlm.service llama-chat.service llama-embeddings.service llama-reranker.service llama-vlm-e4b.socket llama-vlm-e4b.service memory-emergency-guard.service memory-emergency-guard.timer"
 
 red_reasons=()
 
