@@ -1167,6 +1167,45 @@ _: {
                   alerts = discordAlert "BTRFS space health CRITICAL — device-unallocated <5% or metadata pool >90% (metadata-ENOSPC precursor, the 2026-06-26 crash class). nix-gc is auto-blocked below a 5GiB unalloc floor or metadata >90%. Recover: 'sudo systemctl start btrfs-balance-metadata.service' (needs >=5GiB unalloc), expire old btrbk snapshots, or use the 10GiB emergency reserve at /btrfs-emergency-reserve. Live values: btrfs_device_unallocated_pct / btrfs_metadata_utilization_pct.";
                 })
                 (mkHttpCheck {
+                  name = "BTRFS Pool Metadata Fill";
+                  group = "Filesystem";
+                  url = "http://localhost:${toString nodePort}/metrics";
+                  interval = "5m";
+                  # The pool (fsid f981fc51, label pool) sat at 98% metadata
+                  # while the system btrfs.prom reported 58% (a different
+                  # filesystem): the metadata-ENOSPC precursor had no alert
+                  # on the pool at all. The crate's per-fsid gauge is
+                  # order-immune via the wildcard label span;
+                  # metadata_used_warn is 1 when fill is at/above 90%.
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*)"
+                    "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*\"} 1\n*)"
+                  ];
+                  alerts = discordAlert "BTRFS metadata is at/above 90 percent on at least one filesystem (per-fsid storage-collector gauge; the pool hit 98 percent in Dec 2026 while the system btrfs collector reported a different filesystem). This is the metadata-ENOSPC precursor: balance metadata, expire snapshots, or use the emergency reserve. Recover: sudo systemctl start btrfs-balance-metadata.service (needs >=5GiB unalloc). Live series: storage_collector_btrfs_metadata_used_percent and storage_collector_btrfs_metadata_used_warn.";
+                })
+                (mkHttpCheck {
+                  name = "BTRFS Pool Headroom";
+                  group = "Filesystem";
+                  url = "http://localhost:${toString nodePort}/metrics";
+                  interval = "5m";
+                  # Pool-only, pinned by fsid: the crate also arms
+                  # headroom_low for a 1 MiB unlabeled btrfs, so an any-fsid
+                  # check would stay permanently red and desensitize the
+                  # alert. Pinning the label alone is not enough: gatus pat()
+                  # is filepath.Match, whose * spans newlines, so a wildcard
+                  # before label could match a pool label from ANOTHER metric
+                  # family (the S7 phantom-green lesson, inverted). The gauge
+                  # is emitted ONLY while armed, so there is deliberately no
+                  # presence leg: absent means healthy (collector death is the
+                  # Storage Collector Health check's job).
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[BODY] != pat(*\nstorage_collector_btrfs_headroom_low{fsid=\"f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f\",label=\"pool\"} 1\n*)"
+                  ];
+                  alerts = discordAlert "Pool (label pool) device-unallocated headroom is below 5 GiB: balance and metadata operations can ENOSPC or freeze (the 2026-08-24 signature). Run btrfs filesystem usage /mnt/pool, expire snapshots, and do not start a balance below the 5GiB unalloc floor. Live series: storage_collector_btrfs_unallocated_bytes label pool.";
+                })
+                (mkHttpCheck {
                   name = "BTRFS Scrub Errors";
                   group = "Filesystem";
                   url = "http://localhost:${toString nodePort}/metrics";
