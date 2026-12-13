@@ -163,3 +163,26 @@ Queue ledger of this session: one row closed; three ready rows minted into the q
 - Repo, committed by the daemon: `modules/nixos/services/home-assistant.nix` (`c385b0b12` on top of `e92964f1a`), `scripts/negative-test-lints.sh` (`dd57d0b69`, `343e26c5b`), `docs/services/home-assistant.md`, `docs/services/router.md`, `docs/DOMAIN_LANGUAGE.md`, `FEATURES.md`, `CHANGELOG.md`, `AGENTS.md`, `TODO_LIST.md`, `docs/todo/services.md`, `docs/todo/pipeline.md`, `docs/todo/security.md`, `docs/status/README.md`, annotations in the reports of 2026-12-12 04:54 and 2026-12-13 10:23.
 - Scratch, `~/.cache/home-assistant/` (31 MB): logs (`neg-wt9.log`, `neg-wt11.log`, `build-wt10.log`, `build-wt12.log`, `deploy-wt12-console.log`, `live-journal*.txt`), screenshots (`shot2-*.jpg`, `final2-*.jpg`, `final3-history.jpg`), the scripts named in this report. No worktree left.
 - Credentials, off-repo, never printed: `~/.config/home-assistant/owner-account.txt` and `api-token` (0600, directory 0700).
+
+## Addendum (2026-12-13 22:35): Pocket ID sign-in for Home Assistant, and a second session on the same change
+
+**Instruction after this report:** "do!", read as the owner's earlier request that Home Assistant work with Pocket ID.
+
+**What I measured before designing (all on 2026-12-13, 21:05 to 21:50):**
+
+- Home Assistant 2026.12.1 loads the auth providers named under `homeassistant.auth_providers` from its own `homeassistant.auth.providers` package only (`auth/providers/__init__.py`, `load_auth_provider_module`): a custom one cannot be listed there.
+- nixpkgs at the host's revision carries the component `auth_oidc` 1.4.0 (`pkgs.home-assistant-custom-components.auth_oidc`, fetched from the binary cache as `kippjw5d…`); the upstream NixOS module links it into the config directory at every start through `services.home-assistant.customComponents` and adds its two dependencies to the package's module path.
+- A scratch instance on port 18117 (the live package plus the component, the live `configuration.yaml` plus an `auth_oidc` block, Caddy's headers sent by hand): `/auth/authorize` answers 302 to `/auth/oidc/welcome`, the welcome page sets `auth_oidc_state` and goes to `/auth/oidc/redirect`, which builds `https://auth.home.lan/authorize?response_type=code&client_id=home-assistant&redirect_uri=https%3A%2F%2Fhass.home.lan%2Fauth%2Foidc%2Fcallback&scope=openid+profile&state=…&nonce=…&code_challenge=…&code_challenge_method=S256`; Pocket ID answered `302 /interaction/error?error=The+requested+OAuth+2.0+Client+does+not+exist.` (the client is not registered yet). Log: `~/.cache/home-assistant/scratch-oidc3.log`, probe: `oidc-flow-probe.py`.
+- The certificate Pocket ID presents on this host is issued by `dnsblockd-CA` (the decrypt overlay) and verifies against the system store, which is what the component's TLS context reads.
+- `/auth/providers` keeps its own answer with the component loaded (200, the local provider only), so the Gatus backend check is unaffected.
+- Live baseline before any change (`oidc-live-verify.py` through Caddy): `/` 200 "Home Assistant", `/auth/authorize` 200 (the password page).
+
+**Design (mine, in the worktree `~/.cache/home-assistant/wt13`, not ported):** the component as a public client with PKCE registered by the registry entry (`clientId` `home-assistant`, callback `https://hass.home.lan/auth/oidc/callback`), `default_redirect`, `force_https`, `require_existing_user` and `automatic_user_linking` so a Pocket ID identity only enters the existing owner account; the password login stays. The gate reaches the component through the module path. Its build was green: `configCheck` rc 0 at 21:58, toplevel eval rc 0 at 22:01, the final package's module path carrying `aiofiles 25.1.0` and `joserfc 1.7.7`.
+
+**A second session is doing the same change.** `~/.cache/hass-oidc/wt2` was created at 21:22 and holds an uncommitted change of the same module (129 lines added, last edit 21:31) with the same design: the same component, the same YAML block, a `services.home-assistant.pocketId` option, two assertions of the same kind, a link of the component into the gate's config directory, and a Gatus check on the sign-in door. Its proof directory (`~/.cache/hass-pocket-id/proof/`) shows a full sign-in rehearsed against a mock identity provider, and it was still writing at 22:26. Both sessions started within a minute of each other (21:04 and 21:05).
+
+**Decision:** I did not port mine. Two ports of two module diffs would have collided on the same hunks and cost one harness run, one build and one deploy window for nothing. The worktree `wt13` stays as it is until the other session's change is on master, then it is removed.
+
+**Review of the other session's diff as it stood at 22:16 (read, not run):** the unit is not ordered after `pocket-id-provision.service` (the recipe in `docs/agents/sso-dns.md` step 4); nothing keeps `homeassistant.auth_providers` unset, which the linking depends on; it asks for the `groups` scope (harmless with Pocket ID); its Gatus check pins the 302 to the welcome page, which my scratch walk confirms.
+
+**Not verified here:** the end of the sign-in. It needs the owner's passkey; neither session can complete a real login.
