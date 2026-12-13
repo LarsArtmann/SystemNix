@@ -119,7 +119,7 @@
         discordsync-api = 8085;
 
         # Reserved for the upstream llamaServer unit (services.vision-review-agent).
-        # evo-x2 does NOT enable it — the daemon reviews via llama-vlm's captioner
+        # evo-x2 does NOT enable it — the daemon reviews via llama-vlm's e4b
         # endpoint — but the wrapper module still defaults the option to the
         # registered port so a future llamaServer.enable stays registry-correct.
         visionreviewd-llama = 8390;
@@ -213,15 +213,14 @@
         # Distinct from the service-backed llama-chat pair 8850/8851.
         llamacpp = 8899;
 
-        # llama.cpp vision-language servers (CPU, socket-activated) — NSFW-audit
-        # captioning/verdict stack (services.llama-vlm). Public socket on 812x,
-        # internal backend on 813x (the socat bridge forwards only when the
-        # backend binds). NOTE: 8123 is signoz-clickhouse-http — never use 812x
-        # for anything ClickHouse-adjacent.
+        # llama.cpp vision-language server (socket-activated; iGPU on evo-x2):
+        # the vision model visionreviewd reviews with (services.llama-vlm).
+        # Public socket on 812x, internal backend on 813x (the socat bridge
+        # forwards only when the backend binds). NOTE: 8123 is
+        # signoz-clickhouse-http; never use 812x for anything
+        # ClickHouse-adjacent.
         llama-vlm-e4b = 8127;
         llama-vlm-e4b-backend = 8137;
-        llama-vlm-cap = 8128;
-        llama-vlm-cap-backend = 8138;
 
         # Kith CRM — LarsArtmann's own event-sourced CRM (services.crm-server,
         # modules/nixos/services/crm.nix), loopback-only behind the crm vHost.
