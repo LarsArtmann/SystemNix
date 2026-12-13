@@ -208,6 +208,11 @@ model = $WORK/brain-wide.gguf
 [beyond]
 model = $WORK/brain-beyond.gguf
 
+# The decoy matches the dotted alias as a REGEX (a dot is "any character"):
+# a section lookup that does not escape reads this one and finds no levels.
+[cmpXdotted-2.5]
+model = $WORK/brain-none.gguf
+
 [cmp.dotted-2.5]
 model = $WORK/brain-compare.gguf
 
