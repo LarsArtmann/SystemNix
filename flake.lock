@@ -1182,11 +1182,11 @@
     "dank-qml-common": {
       "flake": false,
       "locked": {
-        "lastModified": 1797129632,
-        "narHash": "sha256-bksYEtxTMkGAbGQ5We/y1H5/voewcDR2XM5cReioPNQ=",
+        "lastModified": 1797183527,
+        "narHash": "sha256-3DHQJxwk22uYwV7ciWxAsCzZ50J+QW4rNefx+W5sMSI=",
         "owner": "duxlabs-dev",
         "repo": "dux-qml-common",
-        "rev": "7988aa5f33e68db0cfa97ed518e5a7e103e7252f",
+        "rev": "416b0054e35e1ac8c5d3b0727c9623ef1f6126cc",
         "type": "github"
       },
       "original": {
@@ -1207,11 +1207,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797129824,
-        "narHash": "sha256-lJfwAf7sVEg29XNrZC1GVVT7iBc6mfPGKNdjc3arQZo=",
+        "lastModified": 1797187148,
+        "narHash": "sha256-WGX3ma5cqgGCz9SsnvkAekNAQyOTGR6Sq0y5wIKyFKQ=",
         "owner": "AvengeMedia",
         "repo": "DankMaterialShell",
-        "rev": "681062b7caf23c3f583a537860bca787cf68ef7c",
+        "rev": "7c1023d12d227bc213dc12272a95a7dd8979cb24",
         "type": "github"
       },
       "original": {
@@ -8553,11 +8553,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797131545,
-        "narHash": "sha256-8C9rTVogmKUx01ngSR2sI5sAIeECcKvgxlsEOVVzyHQ=",
+        "lastModified": 1797191307,
+        "narHash": "sha256-wOAiPqRk0Hms1+zoRzW5e7/9Tw7yUD2drYJHu2niw4Y=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "e714cceb10b0c9844683678b95cf225aca399914",
+        "rev": "590fc10d93aba482329c2ba1905e2b7f6f4b300c",
         "type": "github"
       },
       "original": {
@@ -8595,11 +8595,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797038586,
-        "narHash": "sha256-BAeblF1vhRSieACIPO/f7nRQf3Sg+SjUnzUfTohkbkg=",
+        "lastModified": 1797138132,
+        "narHash": "sha256-Pxvay1c8AFqkWxksNkV3MF1vt8HlNSbP+hqBeVnub4U=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "0b24159c6be524bdfa9f757e679c3d3f35cae85e",
+        "rev": "e07373d2912055ee814b53067971ab098ac153d6",
         "type": "github"
       },
       "original": {
@@ -8627,11 +8627,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1797130175,
-        "narHash": "sha256-aaGSFiICf8ET039FjWDhBRHoK4CTts3OpsWbmCNHkh4=",
+        "lastModified": 1797183480,
+        "narHash": "sha256-mV1gclXgz1Mc0hOPj1U7LqEKcRzN3ypHwLsx7IDL5og=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "da38daaa36efe2cc03762e805b3abd72a25dbfff",
+        "rev": "599c9c7f4888cbb4b092fa4d8eb4c72bd2e590fb",
         "type": "github"
       },
       "original": {
@@ -10380,11 +10380,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797131245,
-        "narHash": "sha256-TRLxodRYKBr07aGl2M/klLlrCnhhEi14rpY3GIkcY20=",
+        "lastModified": 1797191773,
+        "narHash": "sha256-GKUUqDmjvkD+Pa748+SJelFr3u3pEIX5q5dtiheQXYg=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "1dc4978f57a0eb01b312ad6fd43326845d74da48",
+        "rev": "8043e3b670447f1e6c9d071a86b52ce154ac436a",
         "type": "github"
       },
       "original": {
@@ -11399,11 +11399,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797093872,
-        "narHash": "sha256-qGbmxE1eJOYSeCiJwKjpc6Szh4Fn/G4E13Gd55hGqew=",
+        "lastModified": 1797176844,
+        "narHash": "sha256-1UCh4V8vr2l/OrYeVgwVdDHORYG0XsY0PHi1rqJRqpg=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "4e81a34ecf6f8bb19dd28a404b2682af0ae7f6f3",
+        "rev": "620b6d10bec8609fc1978eeab96076a56cbf8221",
         "type": "github"
       },
       "original": {
@@ -11732,11 +11732,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797128311,
-        "narHash": "sha256-DmJMncoJ6X2ngfZLTK0ES/BF8/Zzvk1oLdYQbKVs/mE=",
+        "lastModified": 1797189133,
+        "narHash": "sha256-5vhyAbMpoBmaIejPlXJYcfsQq4PQutbad9qeMzSyRM0=",
         "owner": "uiriansan",
         "repo": "SilentSDDM",
-        "rev": "649014317d78ec93c86cefe05a02291d36beb064",
+        "rev": "8ba4a082409a65465b7221903e91cd4205cceb9c",
         "type": "github"
       },
       "original": {
