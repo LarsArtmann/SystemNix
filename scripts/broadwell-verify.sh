@@ -159,10 +159,11 @@ if want system; then
   else
     info "running system: $running"
   fi
-  # The kernel carries the short name; the fully qualified one is what resolves
-  # (the `127.0.0.2 broadwell.home.lan broadwell` line of /etc/hosts).
+  # The kernel carries the short name; the fully qualified one is what
+  # resolves (the line /etc/hosts carries for this host).
   equals "the short hostname" "broadwell" "$(hostname -s)"
   equals "the fully qualified hostname" "broadwell.home.lan" "$(hostname -f)"
+  info "hosts file, this host: $(grep -w broadwell /etc/hosts 2>/dev/null | tr '\t' ' ' | tr '\n' ';')"
   info "kernel $(uname -r), $(nproc) CPUs, up $(cut -d' ' -f1 /proc/uptime)s, state: $(systemctl is-system-running 2>&1)"
   equals "no unit failed" "" "$(systemctl --failed --no-legend --plain 2>/dev/null | tr '\n' ';')"
   info "journal: $(journalctl -b -p err --no-pager -q 2>/dev/null | wc -l | tr -d ' ') lines at priority err or worse this boot; the last 8:"
