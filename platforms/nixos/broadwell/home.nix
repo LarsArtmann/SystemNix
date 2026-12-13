@@ -33,14 +33,13 @@ let
       # vHost for with its own catch-all, and a proxy that is up answers
       # exactly this. `if` only: a failing statement aborts the WHOLE config
       # load, a failing condition inside `if` does not.
-      if [ -f ${crush.clientKeyPath} ] && [ "$(curl -fsS --max-time 3 "${crush.aiMeterUrl}${healthPath}" 2>/dev/null)" = '{"status":"ok"}' ]; then
+      if [ -f ${crush.clientKeyPath} ] && [ "$(curl -fsS --max-time 3 "${crush.aiMeterHealthUrl}" 2>/dev/null)" = '{"status":"ok"}' ]; then
         provider add zai --base-url "${crush.aiMeterUrl}${zaiPath}" --api-key "$(cat ${crush.clientKeyPath})" --disable false
         provider add gemini --base-url "${crush.aiMeterUrl}${geminiPath}" --api-key "$(cat ${crush.clientKeyPath})" --disable false
         # Small slot (summarization/compaction), the same pin as evo-x2.
         model small zai/glm-4.7-flash
       fi
     '';
-  healthPath = (import ../../common/ai-meter-api.nix).healthPath;
   upstreamPath = (import ../../common/ai-meter-api.nix).upstreamPath;
   zaiPath = upstreamPath "zai";
   geminiPath = upstreamPath "gemini";
