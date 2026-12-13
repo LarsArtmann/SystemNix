@@ -72,7 +72,8 @@ The report describes master at `08ac29cb4` (`git rev-parse --short HEAD`, 10:23)
    - `docs/services/home-assistant.md`: the template facts, the `PYTHONPATH` delivery, `{{ none }}`, row 74 (discovery errors also on discovery), the plug's state, the order of the owner's steps (Wi-Fi join first, then the account, then add in Home Assistant), the failing Bluetooth provisioning path, 8123 is ClickHouse.
    - The earlier report needs a Part 3, including the sentence still owed for Part 2 item 10.
    - `FEATURES.md` row 77, `CHANGELOG.md` line 19, the module header (done in the worktree).
-   - `docs/services/router.md` says the admin page answers on LAN port 80; it timed out from evo-x2 at 05:25 while port 8080 answered with a reset.
+   - `docs/services/router.md` describes the admin page as plain HTTP on `192.168.1.1` (line 13) and names no reachability limit; from evo-x2 port 80 timed out at 05:25 while port 8080 answered with a reset.
+   - The Gatus check "Home Assistant Backend" accepts any status below 500, so it stays green both before and after onboarding.
    Effort: M.
 4. **`~/.cache/home-assistant/shelly-wifi-join.py`.** Works as written (asks for the password hidden, sends it to the plug with a static address, retries around the 11-second drops) but expects the host to sit on the plug's setup network already; it does not bring that link up, does not check the plug on the LAN afterwards and does not remove the temporary profile. Effort: S.
 5. **Cleanup.** Nine throwaway configuration directories under `~/.cache/home-assistant/` (`rehearsal-0*`, `scratch-v2-config`, `scratch-v3-config`, `flowtest`) hold a throwaway owner hash and token (file mode 0600), and eight worktrees (`wt` to `wt8`) exist. Effort: S.
@@ -133,7 +134,7 @@ The report describes master at `08ac29cb4` (`git rev-parse --short HEAD`, 10:23)
 
 ## f) Next tasks
 
-Forty items; the first nine finish the owner's request, the rest are ordered by value. Items 1 to 5 and 9 are the in-flight work of this session and close with it; items 20, 27, 28, 29 and 36 are new and go to `docs/todo/services.md` or `docs/todo/storage.md` at the next working step (deliberately not harvested now: the owner ordered a stop after this report).
+Forty items; the first nine finish the owner's request, the rest are ordered by value. Items 1 to 5 and 9 are the in-flight work of this session and close with it; items 15, 17, 18, 20, 26, 28, 29 and 36 are new and go to `docs/todo/services.md` or `docs/todo/storage.md` at the next working step (deliberately not harvested now: the owner ordered a stop after this report).
 
 | # | Task | Impact | Effort | Category |
 | --- | --- | --- | --- | --- |
@@ -171,7 +172,7 @@ Forty items; the first nine finish the owner's request, the rest are ordered by 
 | 32 | CI: the negative-test workflow is red for auth reasons (existing owner step); the new legs run only locally until then | Medium | M | Pipeline |
 | 33 | Reduce worktree sprawl: one worktree per change, removed at the end of the change | Low | S | Cleanup |
 | 34 | Status README: register this report (done with the report) | Low | S | Documentation |
-| 35 | Harvest items 20, 27, 28, 29 and 36 into the domain libraries at the next working step | Medium | S | Documentation |
+| 35 | Harvest items 15, 17, 18, 20, 26, 28, 29 and 36 into the domain libraries at the next working step | Medium | S | Documentation |
 | 36 | Decide whether the router's admin page should answer from evo-x2 | Low | S | Decision |
 | 37 | Keep the cost figures in one place (research note) and link them from the runbook | Low | S | Documentation |
 | 38 | Re-read the earlier report's owner questions 1 and 2 and close them with this report's answers | Low | S | Documentation |
