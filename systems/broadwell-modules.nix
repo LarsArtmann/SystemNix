@@ -48,6 +48,9 @@ in
     ../platforms/nixos/broadwell/default.nix
     {
       broadwell.desktop.enable = profile == "system";
+      # Both profiles, so the VM test boots the address configuration the
+      # installed machine runs (tests/test-broadwell-boot.nix).
+      broadwell.staticAddress.enable = true;
       broadwell.crush.enable = true;
     }
   ]
