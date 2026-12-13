@@ -65,9 +65,9 @@ mk_ca() {
 openssl req -x509 -newkey rsa:2048 -nodes -sha256 \
   -keyout "$SCRATCH/other.key" -out "$SCRATCH/other.pem" \
   -days 3650 -subj "/O=Unrelated/CN=other-root" >/dev/null 2>&1 || {
-  echo "FATAL: cannot generate fixture certificates" >&2
-  exit 1
-}
+    echo "FATAL: cannot generate fixture certificates" >&2
+    exit 1
+  }
 mk_ca current 3650 || {
   echo "FATAL: cannot generate the fixture CA" >&2
   exit 1

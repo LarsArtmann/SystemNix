@@ -40,12 +40,15 @@ crush_call=${CRUSH:-0}
 fail=0
 
 ok() { echo "ok    $*"; }
-bad() { echo "FAIL  $*"; fail=1; }
+bad() {
+  echo "FAIL  $*"
+  fail=1
+}
 info() { echo "info  $*"; }
 check() {
   local name=$1
   shift
-  if "$@" > /dev/null 2>&1; then ok "$name"; else bad "$name"; fi
+  if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name"; fi
 }
 equals() {
   local name=$1 want=$2 got=$3
@@ -56,31 +59,35 @@ equals() {
 # writes on).
 has() {
   local name=$1 pattern=$2 text=$3
-  if grep -qE -- "$pattern" <<< "$text"; then ok "$name"; else bad "$name"; fi
+  if grep -qE -- "$pattern" <<<"$text"; then ok "$name"; else bad "$name"; fi
 }
 lacks() {
   local name=$1 pattern=$2 text=$3
-  if grep -qE -- "$pattern" <<< "$text"; then bad "$name"; else ok "$name"; fi
+  if grep -qE -- "$pattern" <<<"$text"; then bad "$name"; else ok "$name"; fi
 }
 want() { [[ $checks == all ]] || [[ " $checks " == *" $1 "* ]]; }
-lars_uid="$(id -u lars 2> /dev/null || echo 1000)"
+lars_uid="$(id -u lars 2>/dev/null || echo 1000)"
 as_lars() { runuser -u lars -- env HOME=/home/lars XDG_RUNTIME_DIR=/run/user/"$lars_uid" "$@"; }
-key_mode() { stat -c '%U %G %a' "$1" 2> /dev/null | grep -qx 'lars users 400'; }
+key_mode() { stat -c '%U %G %a' "$1" 2>/dev/null | grep -qx 'lars users 400'; }
 first_boot_entry_is_linux() {
   local order first
-  order="$(efibootmgr 2> /dev/null | sed -n 's/^BootOrder: //p')"
+  order="$(efibootmgr 2>/dev/null | sed -n 's/^BootOrder: //p')"
   first="${order%%,*}"
-  [[ -n $first ]] && efibootmgr 2> /dev/null | grep -q "^Boot$first\* Linux Boot Manager"
+  [[ -n $first ]] && efibootmgr 2>/dev/null | grep -q "^Boot$first\* Linux Boot Manager"
 }
 sshd_setting() {
   local dump
-  dump="$(sshd -T 2> /dev/null)" || return 1
-  awk -v key="$1" 'tolower($1) == key { print $2; exit }' <<< "$dump"
+  dump="$(sshd -T 2>/dev/null)" || return 1
+  awk -v key="$1" 'tolower($1) == key { print $2; exit }' <<<"$dump"
 }
 sshd_says() {
   local name=$1 key_=$2 want_=$3 got
-  got="$(sshd_setting "$key_")" || { bad "$name: sshd -T does not dump its configuration"; return; }
-  if [[ -n $got && ${got,,} == "${want_,,}" ]]; then ok "$name ($key_ $got)"
+  got="$(sshd_setting "$key_")" || {
+    bad "$name: sshd -T does not dump its configuration"
+    return
+  }
+  if [[ -n $got && ${got,,} == "${want_,,}" ]]; then
+    ok "$name ($key_ $got)"
   else bad "$name: sshd says $key_ '$got', want '$want_'"; fi
 }
 # One request to the door as lars, with the rendered key. Prints the body, a
@@ -95,11 +102,11 @@ door_request() {
 # What crush makes of lars' rc, through a TTY: whether a provider is
 # configured prints only there (scripts/crush-rc-test.sh, --expect-live).
 provider_header() {
-  grep -E "^[^a-zA-Z0-9_-]*$1( |$)" <<< "$crush_models_tty" | head -n 1
+  grep -E "^[^a-zA-Z0-9_-]*$1( |$)" <<<"$crush_models_tty" | head -n 1
 }
 # The addresses a text names, sorted: NetworkManager prints a profile's
 # resolvers in its own punctuation, the configuration in keyfile syntax.
-addresses_in() { grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' <<< "$1" | sort | tr '\n' ' '; }
+addresses_in() { grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' <<<"$1" | sort | tr '\n' ' '; }
 
 # The inputs, named: a missing one is a caller's mistake, not a machine's.
 for name in $checks; do
@@ -145,9 +152,9 @@ if want system; then
   equals "the short hostname" "broadwell" "$(hostname -s)"
   equals "the fully qualified hostname" "broadwell.home.lan" "$(hostname -f)"
   info "kernel $(uname -r), $(nproc) CPUs, up $(cut -d' ' -f1 /proc/uptime)s, state: $(systemctl is-system-running 2>&1)"
-  equals "no unit failed" "" "$(systemctl --failed --no-legend --plain 2> /dev/null | tr '\n' ';')"
-  info "journal: $(journalctl -b -p err --no-pager -q 2> /dev/null | wc -l | tr -d ' ') lines at priority err or worse this boot; the last 8:"
-  journalctl -b -p err --no-pager -o short-iso 2> /dev/null | tail -n 8 | sed 's/^/      /'
+  equals "no unit failed" "" "$(systemctl --failed --no-legend --plain 2>/dev/null | tr '\n' ';')"
+  info "journal: $(journalctl -b -p err --no-pager -q 2>/dev/null | wc -l | tr -d ' ') lines at priority err or worse this boot; the last 8:"
+  journalctl -b -p err --no-pager -o short-iso 2>/dev/null | tail -n 8 | sed 's/^/      /'
 fi
 
 if want units; then
@@ -166,8 +173,8 @@ if want key; then
   else
     check "no client key is rendered (unarmed)" test ! -e "$key_path"
   fi
-  lacks "no provider key is on this machine" '_api_key$' "$(ls /run/secrets/ 2> /dev/null)"
-  lacks "lars' crushrc carries no key material" 'sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|[0-9a-f]{40,}' "$(cat "$rc" 2> /dev/null)"
+  lacks "no provider key is on this machine" '_api_key$' "$(ls /run/secrets/ 2>/dev/null)"
+  lacks "lars' crushrc carries no key material" 'sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|[0-9a-f]{40,}' "$(cat "$rc" 2>/dev/null)"
 fi
 
 # The AI route: evo-x2's ai-meter over the LAN door (platforms/common/ai-meter-api.nix).
@@ -180,13 +187,13 @@ if want route; then
   # What crush makes of it, as lars. A bad statement in an rc aborts the
   # WHOLE config load, so `crush models` exiting 0 is the load's proof; the
   # gate above decides whether the two metered providers are configured.
-  if as_lars timeout 120 crush models > /dev/null 2>&1; then
+  if as_lars timeout 120 crush models >/dev/null 2>&1; then
     ok "lars' crushrc loads (crush models)"
   else
     bad "lars' crushrc does not load: crush models failed"
   fi
-  crush_models_tty="$(as_lars timeout 120 script -qec "crush models" /dev/null 2> /dev/null | tr -d '\r')"
-  info "crush models as lars, first lines: $(head -n 3 <<< "$crush_models_tty" | tr '\n' '|')"
+  crush_models_tty="$(as_lars timeout 120 script -qec "crush models" /dev/null 2>/dev/null | tr -d '\r')"
+  info "crush models as lars, first lines: $(head -n 3 <<<"$crush_models_tty" | tr '\n' '|')"
   for provider in zai gemini; do
     header="$(provider_header "$provider")"
     if [[ -z $header ]]; then
@@ -209,13 +216,13 @@ fi
 # route to evo-x2 exists, the system bundle trusts the certificate (the
 # dnsblockd CA), and the vHost admits this machine's address.
 if want door; then
-  door_host="$(sed -E 's#^[a-z]+://([^/]+).*#\1#' <<< "$health")"
+  door_host="$(sed -E 's#^[a-z]+://([^/]+).*#\1#' <<<"$health")"
   check "the door's name resolves here" getent hosts "$door_host"
-  info "the door's name from here: $(getent hosts "$door_host" 2> /dev/null | awk '{print $1}')"
-  body="$(as_lars curl -fsS --max-time 5 "$health" 2> /dev/null)"
+  info "the door's name from here: $(getent hosts "$door_host" 2>/dev/null | awk '{print $1}')"
+  body="$(as_lars curl -fsS --max-time 5 "$health" 2>/dev/null)"
   equals "the door answers lars with its health body" '{"status":"ok"}' "$body"
   if ((armed)); then
-    code="$(as_lars curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "$base/v1/stats" 2> /dev/null)"
+    code="$(as_lars curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "$base/v1/stats" 2>/dev/null)"
     equals "the door refuses lars without a key" 401 "$code"
     stats="$(door_request GET /v1/stats "" 30)"
     code="${stats##*$'\n'}"
@@ -229,43 +236,43 @@ if want network; then
   lan_cidr="${lan_address1%,*}"
   lan_gateway="${lan_address1#*,}"
   lan_resolvers="$(addresses_in "$lan_dns")"
-  check "the declared profile is an address with its prefix, then its gateway" grep -qE '^[0-9.]+/[0-9]+,[0-9.]+$' <<< "$lan_address1"
-  info "addresses: $(hostname -I 2> /dev/null)"
+  check "the declared profile is an address with its prefix, then its gateway" grep -qE '^[0-9.]+/[0-9]+,[0-9.]+$' <<<"$lan_address1"
+  info "addresses: $(hostname -I 2>/dev/null)"
   info "interfaces: $(for n in /sys/class/net/*; do printf '%s=%s ' "$(basename "$n")" "$(cat "$n/address")"; done)"
   # The jack that carries the default route is the one the profile runs on.
   routes="$(ip -4 route show default)"
-  device="$(awk '{print $5; exit}' <<< "$routes")"
-  info "default routes: $(tr '\n' ';' <<< "$routes")"
+  device="$(awk '{print $5; exit}' <<<"$routes")"
+  info "default routes: $(tr '\n' ';' <<<"$routes")"
   if [[ -z $device ]]; then
     bad "there is no default route: the wired profile did not come up"
   else
     check "the default route leaves through a wired jack ($device)" test ! -d "/sys/class/net/$device/wireless"
     # `ethernet.macAddress = "permanent"`: the jack runs with the address
     # ethtool reports as permanent.
-    permanent="$(ethtool -P "$device" 2> /dev/null | sed 's/^Permanent address: //')"
+    permanent="$(ethtool -P "$device" 2>/dev/null | sed 's/^Permanent address: //')"
     equals "$device runs with its permanent address" "$permanent" "$(cat "/sys/class/net/$device/address")"
-    active="$(nmcli --terse --fields NAME,DEVICE connection show --active 2> /dev/null)"
-    info "active connections: $(tr '\n' ';' <<< "$active")"
+    active="$(nmcli --terse --fields NAME,DEVICE connection show --active 2>/dev/null)"
+    info "active connections: $(tr '\n' ';' <<<"$active")"
     has "the static profile broadwell-lan is what $device runs" "^broadwell-lan:$device\$" "$active"
-    equals "the address on $device is the declared one, with its prefix" "$lan_cidr " "$(ip -4 -o addr show dev "$device" 2> /dev/null | awk '{print $4}' | sort | tr '\n' ' ')"
+    equals "the address on $device is the declared one, with its prefix" "$lan_cidr " "$(ip -4 -o addr show dev "$device" 2>/dev/null | awk '{print $4}' | sort | tr '\n' ' ')"
     has "a default route goes through the declared gateway on $device" "via $lan_gateway dev $device" "$routes"
   fi
-  declared="$(nmcli --terse --fields ipv4.method,ipv4.dns connection show broadwell-lan 2> /dev/null)"
-  equals "the profile's IPv4 method" "ipv4.method:manual" "$(grep '^ipv4.method:' <<< "$declared")"
-  equals "the profile's resolvers are the declared ones" "$lan_resolvers" "$(addresses_in "$(grep '^ipv4.dns:' <<< "$declared")")"
-  profiles="$(nmcli --terse --fields NAME connection show 2> /dev/null)"
+  declared="$(nmcli --terse --fields ipv4.method,ipv4.dns connection show broadwell-lan 2>/dev/null)"
+  equals "the profile's IPv4 method" "ipv4.method:manual" "$(grep '^ipv4.method:' <<<"$declared")"
+  equals "the profile's resolvers are the declared ones" "$lan_resolvers" "$(addresses_in "$(grep '^ipv4.dns:' <<<"$declared")")"
+  profiles="$(nmcli --terse --fields NAME connection show 2>/dev/null)"
   lacks "NetworkManager made no profile of its own for the wired jack" '^Wired connection [0-9]*$' "$profiles"
   # While the wifi is not associated these are exactly the declared two; a
   # network joined over wifi may add its own, which is reported, not failed.
-  in_use="$(grep '^nameserver' /etc/resolv.conf 2> /dev/null | awk '{print $2}' | sort | tr '\n' ' ')"
+  in_use="$(grep '^nameserver' /etc/resolv.conf 2>/dev/null | awk '{print $2}' | sort | tr '\n' ' ')"
   info "resolvers in use: $in_use(declared: $lan_resolvers)"
   for resolver in $lan_resolvers; do
     has "the declared resolver $resolver is in use" "^nameserver $resolver\$" "$(cat /etc/resolv.conf)"
   done
   check "broadwell.home.lan resolves here" getent hosts broadwell.home.lan
-  info "broadwell.home.lan from here: $(getent hosts broadwell.home.lan 2> /dev/null | awk '{print $1}')"
-  info "cpu driver $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver 2> /dev/null), governor $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2> /dev/null)"
-  info "ntp synced: $(timedatectl show -p NTPSynchronized --value 2> /dev/null), time $(date -Is)"
+  info "broadwell.home.lan from here: $(getent hosts broadwell.home.lan 2>/dev/null | awk '{print $1}')"
+  info "cpu driver $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver 2>/dev/null), governor $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)"
+  info "ntp synced: $(timedatectl show -p NTPSynchronized --value 2>/dev/null), time $(date -Is)"
   info "memory: $(free -m | awk '/^Mem:/ {print $2 " MiB total, " $7 " MiB available" }')"
 fi
 
@@ -276,31 +283,31 @@ if want disk; then
   equals "/boot volume label" "broadwell" "$(findmnt -n -o LABEL /boot)"
   info "root options: $(findmnt -n -o OPTIONS /)"
   info "disk: $(df -h / | awk 'NR == 2 {print $2 " size, " $3 " used, " $5 }')"
-  lacks "btrfs reports no device errors" ' [1-9][0-9]*$' "$(btrfs device stats / 2> /dev/null)"
+  lacks "btrfs reports no device errors" ' [1-9][0-9]*$' "$(btrfs device stats / 2>/dev/null)"
   check "zram swap is in use" swapon --show
   equals "zram swap devices" "1" "$(swapon --noheadings --show | wc -l | tr -d ' ')"
 fi
 
 if want boot; then
   check "systemd-boot is on the ESP" test -s /boot/EFI/BOOT/BOOTX64.EFI
-  has "the ESP carries nixos boot entries" '^nixos-.*\.conf$' "$(ls /boot/loader/entries 2> /dev/null)"
-  info "boot entries: $(find /boot/loader/entries -name 'nixos-*.conf' -printf '%f ' 2> /dev/null)"
-  info "efi: $(efibootmgr 2> /dev/null | grep -E '^Boot(Current|Order)' | tr '\n' ';')"
+  has "the ESP carries nixos boot entries" '^nixos-.*\.conf$' "$(ls /boot/loader/entries 2>/dev/null)"
+  info "boot entries: $(find /boot/loader/entries -name 'nixos-*.conf' -printf '%f ' 2>/dev/null)"
+  info "efi: $(efibootmgr 2>/dev/null | grep -E '^Boot(Current|Order)' | tr '\n' ';')"
   check "Linux Boot Manager is first in the firmware boot order" first_boot_entry_is_linux
 fi
 
 if want hardware; then
   has "i915 drives the panel" '^i915 ' "$(cat /proc/modules)"
   lacks "nouveau stays unloaded" '^nouveau ' "$(cat /proc/modules)"
-  info "display controllers: $(lspci -n -d ::03xx 2> /dev/null | awk '{print $1, $3}' | tr '\n' ';')"
-  info "microcode: $(dmesg 2> /dev/null | grep -i -m 2 "microcode" | sed 's/^\[[^]]*\] //' | tr '\n' ';')"
-  info "backlight: $(for b in /sys/class/backlight/*; do printf '%s=%s/%s ' "$(basename "$b")" "$(cat "$b/brightness" 2> /dev/null)" "$(cat "$b/max_brightness" 2> /dev/null)"; done)"
-  info "battery: $(cat /sys/class/power_supply/BAT0/capacity 2> /dev/null)% ($(cat /sys/class/power_supply/BAT0/status 2> /dev/null)), AC online: $(cat /sys/class/power_supply/AC/online 2> /dev/null)"
-  info "rfkill: $(rfkill list 2> /dev/null | tr '\n' ';' | tr -s ' ')"
+  info "display controllers: $(lspci -n -d ::03xx 2>/dev/null | awk '{print $1, $3}' | tr '\n' ';')"
+  info "microcode: $(dmesg 2>/dev/null | grep -i -m 2 "microcode" | sed 's/^\[[^]]*\] //' | tr '\n' ';')"
+  info "backlight: $(for b in /sys/class/backlight/*; do printf '%s=%s/%s ' "$(basename "$b")" "$(cat "$b/brightness" 2>/dev/null)" "$(cat "$b/max_brightness" 2>/dev/null)"; done)"
+  info "battery: $(cat /sys/class/power_supply/BAT0/capacity 2>/dev/null)% ($(cat /sys/class/power_supply/BAT0/status 2>/dev/null)), AC online: $(cat /sys/class/power_supply/AC/online 2>/dev/null)"
+  info "rfkill: $(rfkill list 2>/dev/null | tr '\n' ';' | tr -s ' ')"
   # The wifi is not associated: wifi.scan-rand-mac-address=true gives an
   # unassociated radio a scan address, so only the permanent one is reported.
-  info "wifi permanent address: $(ethtool -P wlp2s0 2> /dev/null | sed 's/^Permanent address: //'), state $(nmcli -g GENERAL.STATE device show wlp2s0 2> /dev/null)"
-  info "wifi radio: $(nmcli radio wifi 2> /dev/null), networks seen: $(nmcli --terse --fields SSID device wifi list 2> /dev/null | grep -c .)"
+  info "wifi permanent address: $(ethtool -P wlp2s0 2>/dev/null | sed 's/^Permanent address: //'), state $(nmcli -g GENERAL.STATE device show wlp2s0 2>/dev/null)"
+  info "wifi radio: $(nmcli radio wifi 2>/dev/null), networks seen: $(nmcli --terse --fields SSID device wifi list 2>/dev/null | grep -c .)"
 fi
 
 if want desktop; then
@@ -316,11 +323,11 @@ if want desktop; then
   has "lars may sudo without a password" 'NOPASSWD: ALL' "$(sudo -l -U lars)"
   check "crush runs as lars" runuser -u lars -- crush --version
   check "labwc session is up" pgrep -x labwc
-  has "a Wayland socket exists for lars" '^wayland-' "$(ls "/run/user/$lars_uid/" 2> /dev/null)"
+  has "a Wayland socket exists for lars" '^wayland-' "$(ls "/run/user/$lars_uid/" 2>/dev/null)"
   check "foot runs in the session" pgrep -x foot
   check "the Helium user service exists" as_lars systemctl --user cat helium.service
-  info "graphical session units: $(as_lars systemctl --user --no-legend --plain list-units 'graphical-session.target' 'labwc-session.target' 'pipewire.service' 'pipewire-pulse.service' 'wireplumber.service' 2> /dev/null | awk '{print $1, $3, $4}' | tr '\n' ';')"
-  info "greeter: $(systemctl show -p ActiveState --value greetd.service), seat sessions: $(loginctl list-sessions --no-legend 2> /dev/null | awk '{print $1, $3, $5}' | tr '\n' ';')"
+  info "graphical session units: $(as_lars systemctl --user --no-legend --plain list-units 'graphical-session.target' 'labwc-session.target' 'pipewire.service' 'pipewire-pulse.service' 'wireplumber.service' 2>/dev/null | awk '{print $1, $3, $4}' | tr '\n' ';')"
+  info "greeter: $(systemctl show -p ActiveState --value greetd.service), seat sessions: $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1, $3, $5}' | tr '\n' ';')"
 fi
 
 # The metered calls themselves, on request (they cost a few tokens upstream).
@@ -329,7 +336,7 @@ if ((call)); then
     completion="$(door_request POST /v1/zai/chat/completions '{"model":"glm-4.7-flash","messages":[{"role":"user","content":"Reply with the single word ok."}],"max_tokens":5,"stream":false}' 240)"
     code="${completion##*$'\n'}"
     body="${completion%$'\n'*}"
-    info "a chat completion through the door (glm-4.7-flash, max_tokens 5): HTTP $code, $(cut -c1-160 <<< "$body")"
+    info "a chat completion through the door (glm-4.7-flash, max_tokens 5): HTTP $code, $(cut -c1-160 <<<"$body")"
     equals "the door serves lars a chat completion with the rendered key" 200 "$code"
   else
     bad "CALL=1 on an unarmed host: there is no client key to call with"
@@ -340,7 +347,7 @@ if ((crush_call)); then
   # answer through crush's own streaming client.
   crush_rc=0
   crush_answer="$(as_lars timeout 180 crush run -q -m zai/glm-4.7-flash "Reply with exactly: RC-OK" 2>&1)" || crush_rc=$?
-  info "headless crush run as lars on zai/glm-4.7-flash: exit code $crush_rc, said: $(tr '\n' ' ' <<< "$crush_answer" | cut -c1-120)"
+  info "headless crush run as lars on zai/glm-4.7-flash: exit code $crush_rc, said: $(tr '\n' ' ' <<<"$crush_answer" | cut -c1-120)"
   has "crush itself completes a call through the door (zai/glm-4.7-flash said RC-OK)" 'RC-OK' "$crush_answer"
 fi
 

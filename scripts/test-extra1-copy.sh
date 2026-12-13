@@ -542,7 +542,8 @@ run_case() {
   nonbmp) case_nonbmp ;;
   messages) case_messages ;;
   *)
-    echo "unknown case: $1 (see run_case in $0)" >&2; exit 2
+    echo "unknown case: $1 (see run_case in $0)" >&2
+    exit 2
     ;;
   esac
 }

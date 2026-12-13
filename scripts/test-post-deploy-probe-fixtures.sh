@@ -661,7 +661,10 @@ oidc_call_grade() { # <probe-exit-code>: the report line the call site prints
   (
     export DOMAIN="home.lan"
     export VHOST_PROBE_TIMEOUT=1
-    media_atlas_oidc_probe() { media_atlas_oidc_verdict="stub verdict"; return "$probe_rc"; }
+    media_atlas_oidc_probe() {
+      media_atlas_oidc_verdict="stub verdict"
+      return "$probe_rc"
+    }
     report_pass() { printf 'PASS %s\n' "$1"; }
     report_fail() { printf 'FAIL %s\n' "$1"; }
     eval "$oidc_call_site"

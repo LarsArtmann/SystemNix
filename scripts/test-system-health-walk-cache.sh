@@ -65,7 +65,7 @@ ${FN_TEXT}
 walk_cached \"\$1\" \"\$2\" \"\$3\" \"\$4\" \"\$5\" \"\$6\""
 
 mkdir -p "$WORK/bin"
-cat > "$WORK/bin/journalctl" <<'FAKE'
+cat >"$WORK/bin/journalctl" <<'FAKE'
 #!/usr/bin/env bash
 # Fixture double: one recorded line per call, FAKE_LINES output lines, exit FAKE_RC.
 printf 'call %s\n' "$*" >> "$FAKE_CALLS"
@@ -88,14 +88,14 @@ leg() { # leg <name> <cache line or -> [VAR=value ...]
   shift 2
   mkdir -p "$FX/tfd" "$FX/out"
   if [ "$cache_line" != "-" ]; then
-    printf '%s\n' "$cache_line" > "$FX/tfd/.system_health_walk_test-key_state"
+    printf '%s\n' "$cache_line" >"$FX/tfd/.system_health_walk_test-key_state"
   fi
   OUT=""
   CALLS=0
   CACHE="absent"
   OUT="$(env "$@" PATH="$WORK/bin:$ORIG_PATH" NOW_EPOCH="$NOW" textfileDir="$FX/tfd" FAKE_CALLS="$FX/calls" \
-    bash -euo pipefail -c "$HARNESS" _ "$FX/out/result" test-key test.service -24h 'pattern' 60)" \
-    || bad "leg $name: the harness exited non-zero"
+    bash -euo pipefail -c "$HARNESS" _ "$FX/out/result" test-key test.service -24h 'pattern' 60)" ||
+    bad "leg $name: the harness exited non-zero"
   if [ -f "$FX/calls" ]; then
     CALLS="$(grep -c '' "$FX/calls")"
   fi
@@ -177,8 +177,8 @@ else
   CALLS=0
   CACHE="absent"
   OUT="$(PATH="$WORK/bin:$ORIG_PATH" NOW_EPOCH="$NOW" textfileDir="$FX/tfd" FAKE_CALLS="$FX/calls" \
-    bash -euo pipefail -c "$HARNESS" _ "$FX/out/result" test-key test.service -24h 'pattern' 60)" \
-    || bad "leg unwritable: the harness exited non-zero"
+    bash -euo pipefail -c "$HARNESS" _ "$FX/out/result" test-key test.service -24h 'pattern' 60)" ||
+    bad "leg unwritable: the harness exited non-zero"
   if [ -f "$FX/calls" ]; then CALLS="$(grep -c '' "$FX/calls")"; fi
   chmod 755 "$FX/tfd"
   if [ -f "$FX/tfd/.system_health_walk_test-key_state" ]; then
@@ -193,12 +193,12 @@ fi
 # gone. A module-wide `grep -q walk_cached` cannot see one route falling
 # back to walk_journal.
 declare -A ROUTES=(
-  [forgejo-auth]=forgejo.service
-  [flm-coredumps]=fastflowlm.service
-  [pma-fb]=projects-management-automation.service
-  [pma-timeouts]=projects-management-automation.service
-  [pma-commits]=projects-management-automation.service
-  [pocket-id]=pocket-id.service
+  [forgejo - auth]=forgejo.service
+  [flm - coredumps]=fastflowlm.service
+  [pma - fb]=projects-management-automation.service
+  [pma - timeouts]=projects-management-automation.service
+  [pma - commits]=projects-management-automation.service
+  [pocket - id]=pocket-id.service
 )
 for key in forgejo-auth flm-coredumps pma-fb pma-timeouts pma-commits pocket-id; do
   if grep -Fq "walk_cached \"\$WALK_DIR/$key\" \"$key\" ${ROUTES[$key]} \"-24h\"" "$MODULE"; then

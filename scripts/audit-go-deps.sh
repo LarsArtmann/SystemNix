@@ -83,9 +83,9 @@ fi
 OUTPATHS=$(nix eval --impure --raw --expr \
   "let f = builtins.getFlake \"path:$REPO_ROOT\"; in builtins.toJSON (builtins.mapAttrs (n: i: i.outPath) f.inputs)" \
   2>/dev/null) || {
-  say "FATAL: nix eval of input outPaths failed"
-  exit 2
-}
+    say "FATAL: nix eval of input outPaths failed"
+    exit 2
+  }
 
 # ── 3. Tag/commit resolution helpers ──
 # local_tags <repo> — dump "tag<TAB>commit" from the local clone (peeled), empty if absent.

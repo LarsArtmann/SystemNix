@@ -47,7 +47,7 @@ unescape_nix() {
   local out
   out="$(sed -e "s/''\\\$[{]/\${/g" -e "s/''/'/g")" || return 1
   case "$out" in
-    *"''"*) return 1 ;;
+  *"''"*) return 1 ;;
   esac
   printf '%s\n' "$out"
 }
@@ -119,15 +119,15 @@ run_case() {
     if [ -n "$raw" ]; then printf '%s\n' "$raw" >"$dir/raw"; else : >"$dir/raw"; fi
   fi
   case "$state" in
-    NOSTATE) ;;
-    CORRUPT) printf 'garbage\n' >"$dir/state" ;;
-    EMPTYSTATE) : >"$dir/state" ;;
-    *)
-      {
-        printf '%s\n' "$((now - state))"
-        if [ -n "$STATE_RAW" ]; then printf '%s\n' "$STATE_RAW"; fi
-      } >"$dir/state"
-      ;;
+  NOSTATE) ;;
+  CORRUPT) printf 'garbage\n' >"$dir/state" ;;
+  EMPTYSTATE) : >"$dir/state" ;;
+  *)
+    {
+      printf '%s\n' "$((now - state))"
+      if [ -n "$STATE_RAW" ]; then printf '%s\n' "$STATE_RAW"; fi
+    } >"$dir/state"
+    ;;
   esac
   {
     echo "set -euo pipefail"
@@ -163,8 +163,8 @@ $RAW_B" ]; then ok; else bad "completed scan is not persisted as <epoch> + raw l
 leftover=""
 for entry in "$WORK"/case/*; do
   case "${entry##*/}" in
-    status | raw | state | run.sh | stderr) ;;
-    *) leftover="$leftover ${entry##*/}" ;;
+  status | raw | state | run.sh | stderr) ;;
+  *) leftover="$leftover ${entry##*/}" ;;
   esac
 done
 if [ -z "$leftover" ]; then ok; else bad "persist left a tmp corpse behind:$leftover"; fi

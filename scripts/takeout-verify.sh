@@ -414,7 +414,7 @@ selftest() {
       cp blob 'tk/Takeout/Google Photos/vid 2.mp4' &&
       echo hello >tk/Takeout/Mail/mbox.txt &&
       (cd tk && zip -qr "$fx/zips/part-01.zip" Takeout/Drive 'Takeout/Google Photos') &&
-      (cd tk && zip -qr "$fx/zips/part-02.zip" Takeout/Mail))
+      (cd tk && zip -qr "$fx/zips/part-02.zip" Takeout/Mail) )
   }
 
   leg=happy

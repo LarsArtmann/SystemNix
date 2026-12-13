@@ -373,9 +373,9 @@ log "inventory walk started at $(date +%T)"
 find "$ROOT" -xdev -type f -printf '%D\t%i\t%b\t%T@\t%P\n' 2>"$WORK/find.err" |
   awk -v now="$NOW" -v min_age="$MIN_AGE" -v limit="$LIMIT" -v target="$TARGET" \
     -v sf="$WORK/summary" -v mf="$WORK/metrics" "$PLAN_AWK" >"$WORK/victims" || {
-  cat "$WORK/find.err" >&2
-  die "inventory walk failed"
-}
+    cat "$WORK/find.err" >&2
+    die "inventory walk failed"
+  }
 if [ -s "$WORK/find.err" ]; then
   cat "$WORK/find.err" >&2
   die "inventory walk reported errors"

@@ -63,9 +63,9 @@ meta=$(curl -sS -o "$tmp" -w '%{http_code}\t%{url_effective}\t%{size_download}' 
   --location --max-redirs 5 --connect-timeout 30 --max-time 300 \
   -A 'Mozilla/5.0 (X11; Linux x86_64) Takeout-bulk-download' \
   -b "$root/cookies.txt" "$url") || {
-  echo "PROBE: curl failed rc=$?"
-  exit 1
-}
+    echo "PROBE: curl failed rc=$?"
+    exit 1
+  }
 code=$(cut -f1 <<<"$meta")
 host=$(cut -f2 <<<"$meta" | awk -F/ '{print $3}')
 dl=$(cut -f3 <<<"$meta")

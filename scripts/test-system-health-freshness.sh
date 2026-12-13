@@ -77,7 +77,7 @@ declare -A FILES=(
 # Staleness budget per composite in seconds = the `-le N` literal of that
 # composite's block (2026-12-08): 300 for the 30s/15s-tick collectors, 180
 # for the sev1-bridge's 10s tick (18 missed runs).
-declare -A BUDGET=( [GUARD_FRESH]=300 [NIRI_FRESH]=300 [THERMAL_GUARD_FRESH]=300 [PSI_FRESH]=300 [SEV1_BRIDGE_FRESH]=180 )
+declare -A BUDGET=([GUARD_FRESH]=300 [NIRI_FRESH]=300 [THERMAL_GUARD_FRESH]=300 [PSI_FRESH]=300 [SEV1_BRIDGE_FRESH]=180)
 for var in GUARD_FRESH NIRI_FRESH THERMAL_GUARD_FRESH PSI_FRESH SEV1_BRIDGE_FRESH; do
   if BLOCKS[$var]="$(extract_block "$var")"; then
     ok

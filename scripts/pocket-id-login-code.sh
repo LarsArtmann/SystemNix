@@ -8,9 +8,9 @@ API_URL="http://127.0.0.1:1411"
 # (the old `|| true` conflated them and mislabeled API outages)
 USERS_JSON=$(curl -sf --max-time 10 -H "X-API-Key: $API_KEY" \
   "$API_URL/api/users?pagination%5Blimit%5D=100") || {
-  echo "ERROR: Pocket ID API unreachable at $API_URL — is pocket-id up?" >&2
-  exit 1
-}
+    echo "ERROR: Pocket ID API unreachable at $API_URL — is pocket-id up?" >&2
+    exit 1
+  }
 ADMIN_ID=$(echo "$USERS_JSON" | jq -r '[.data[] | select(.isAdmin == true)][0].id // empty' 2>/dev/null || true)
 
 if [ -z "$ADMIN_ID" ]; then
@@ -24,9 +24,9 @@ TOKEN_JSON=$(curl -sf --max-time 10 -X POST \
   -H "Content-Type: application/json" \
   -d '{"expiration":3600}' \
   "$API_URL/api/users/$ADMIN_ID/one-time-access-token") || {
-  echo "ERROR: token endpoint failed (API reachable but POST rejected — bad API key?)" >&2
-  exit 1
-}
+    echo "ERROR: token endpoint failed (API reachable but POST rejected — bad API key?)" >&2
+    exit 1
+  }
 TOKEN=$(echo "$TOKEN_JSON" | jq -r '.token // empty' 2>/dev/null || true)
 
 if [ -z "$TOKEN" ]; then

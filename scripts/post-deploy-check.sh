@@ -1995,24 +1995,24 @@ fi
 if [ -n "$PORT_CRUSH_DAILY" ]; then
   chat_status=$(curl -s --compressed --max-time 5 -o /tmp/.smoke-crush-chat -w '%{http_code}' "http://localhost:${PORT_CRUSH_DAILY}/api/chat/stats" 2>/dev/null || echo "000")
   case "$chat_status" in
-    200)
-      if grep -q '"sessions"' /tmp/.smoke-crush-chat 2>/dev/null; then
-        echo -e "${GREEN}PASS${NC} Crush Daily chat stats answers (chat mounted)"
-        PASS=$((PASS + 1))
-      else
-        echo -e "${RED}FAIL${NC} Crush Daily chat stats returned 200 without a sessions key - chat stack answering garbage"
-        FAIL=$((FAIL + 1))
-        record_fail "Crush Daily chat stats body has no sessions key"
-      fi
-      ;;
-    404)
-      echo -e "${YELLOW}SKIP${NC} Crush Daily chat not mounted (needs chat.enabled + llm.api_key)"
-      SKIP=$((SKIP + 1))
-      ;;
-    *)
-      echo -e "${YELLOW}SKIP${NC} Crush Daily chat stats unreachable (HTTP $chat_status)"
-      SKIP=$((SKIP + 1))
-      ;;
+  200)
+    if grep -q '"sessions"' /tmp/.smoke-crush-chat 2>/dev/null; then
+      echo -e "${GREEN}PASS${NC} Crush Daily chat stats answers (chat mounted)"
+      PASS=$((PASS + 1))
+    else
+      echo -e "${RED}FAIL${NC} Crush Daily chat stats returned 200 without a sessions key - chat stack answering garbage"
+      FAIL=$((FAIL + 1))
+      record_fail "Crush Daily chat stats body has no sessions key"
+    fi
+    ;;
+  404)
+    echo -e "${YELLOW}SKIP${NC} Crush Daily chat not mounted (needs chat.enabled + llm.api_key)"
+    SKIP=$((SKIP + 1))
+    ;;
+  *)
+    echo -e "${YELLOW}SKIP${NC} Crush Daily chat stats unreachable (HTTP $chat_status)"
+    SKIP=$((SKIP + 1))
+    ;;
   esac
 fi
 
