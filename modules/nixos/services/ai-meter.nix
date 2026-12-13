@@ -88,8 +88,10 @@
       domain = if config.networking.domain != null then config.networking.domain else "home.lan";
 
       # The LAN API's own name under the domain: the viewer entry owns
-      # `ai-meter`, and one registry entry is one vHost.
-      lanApiSubdomain = "ai-meter-api";
+      # `ai-meter`, and one registry entry is one vHost. The name is a
+      # contract with the clients on other hosts, so it lives in one file
+      # both sides import.
+      lanApiSubdomain = (import ../../../platforms/common/ai-meter-api.nix).subdomain;
 
       # The SigNoz dashboard ships with its spend-rate queries derived from
       # cfg.costs, so a price row that lands late restates the chart's whole
