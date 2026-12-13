@@ -186,7 +186,7 @@
               (root + "/scripts/kaby-deploy.sh");
           deploy-broadwell =
             mkApp "deploy-broadwell"
-              "Deploy broadwell (the Latitude E5450 laptop) over SSH: build on this host, copy the closure, switch there, probe the result (target root@broadwell.lanAddress; says whether the provider keys are armed)"
+              "Deploy broadwell (the Latitude E5450 laptop) over SSH: build on this host, copy the closure, switch there, probe the result (target root@broadwell.lanAddress; says whether the ai-meter client key is armed and proves the machine's host key can decrypt it)"
               [
                 pkgs.coreutils
                 pkgs.gnugrep
@@ -194,6 +194,7 @@
                 pkgs.nix
                 pkgs.nixos-rebuild
                 pkgs.openssh
+                pkgs.ssh-to-age # the recipient the machine's host key derives, before anything is copied
               ]
               (root + "/scripts/broadwell-deploy.sh");
           migrate-rust-cache =
@@ -454,16 +455,6 @@
                   label = "vlm e4b backend";
                   port = p.llama-vlm-e4b-backend;
                   owner = "llama-vlm-e4b.service";
-                }
-                {
-                  label = "vlm cap (socket)";
-                  port = p.llama-vlm-cap;
-                  owner = "llama-vlm-cap.socket";
-                }
-                {
-                  label = "vlm cap backend";
-                  port = p.llama-vlm-cap-backend;
-                  owner = "llama-vlm-cap.service";
                 }
               ];
             in
