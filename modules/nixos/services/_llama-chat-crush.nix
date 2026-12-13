@@ -22,7 +22,13 @@
 # render the level. Table: docs/services/llama-chat.md "Thinking".
 lib: llamaChat:
 let
-  inherit (llamaChat) port alias ctxSize reasoningEffort reasoningEfforts;
+  inherit (llamaChat)
+    port
+    alias
+    ctxSize
+    reasoningEffort
+    reasoningEfforts
+    ;
   maxTokens = 8192;
 in
 {
@@ -33,7 +39,9 @@ in
 
   thinking = ''
     provider add llama-chat-thinking --type llamacpp --base-url "http://127.0.0.1:${toString port}/v1" --discover-models false --extra-body '{"chat_template_kwargs":{"enable_thinking":true}}'
-    model add llama-chat-thinking/${alias} --name "Local llama.cpp (${alias}, thinking)" --context-window ${toString ctxSize} --default-max-tokens ${toString maxTokens} --thinking always --reasoning-effort ${reasoningEffort} ${lib.concatMapStringsSep " " (level: "--reasoning-level ${level}") reasoningEfforts}
+    model add llama-chat-thinking/${alias} --name "Local llama.cpp (${alias}, thinking)" --context-window ${toString ctxSize} --default-max-tokens ${toString maxTokens} --thinking always --reasoning-effort ${reasoningEffort} ${
+      lib.concatMapStringsSep " " (level: "--reasoning-level ${level}") reasoningEfforts
+    }
   '';
 
   # The metered repoint (later statements win: only the base URL and the auth
