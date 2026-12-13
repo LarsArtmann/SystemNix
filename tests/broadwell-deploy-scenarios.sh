@@ -156,7 +156,7 @@ expect() {
 #   rest <lines> <file>    what follows the first LINES lines is FILE
 #   says <text> | lacks <text>
 expect_fed() {
-  local name=$1 n=$2 kind=$3 a=$4 b=$5 fed got
+  local name=$1 n=$2 kind=$3 a=${4:-} b=${5:-} fed got
   if [ ! -f "$STDIN/$n" ]; then bad "$name: there was no login $n on stdin"; return; fi
   fed="$(cat "$STDIN/$n")"
   case "$kind" in
