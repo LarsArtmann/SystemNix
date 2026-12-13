@@ -134,7 +134,7 @@ The report describes master at `08ac29cb4` (`git rev-parse --short HEAD`, 10:23)
 
 ## f) Next tasks
 
-Forty items; the first nine finish the owner's request, the rest are ordered by value. Items 1 to 5 and 9 are the in-flight work of this session and close with it; items 15, 17, 18, 20, 26, 28, 29 and 36 are new and go to `docs/todo/services.md` or `docs/todo/storage.md` at the next working step (deliberately not harvested now: the owner ordered a stop after this report).
+Forty items; the first nine finish the owner's request, the rest are ordered by value. Items 1 to 5 and 9 are the in-flight work of this session and close with it; items 15, 17, 18, 20, 27, 28, 29 and 36 are new and go to `docs/todo/services.md` or `docs/todo/storage.md` at the next working step (deliberately not harvested now: the owner ordered a stop after this report).
 
 | # | Task | Impact | Effort | Category |
 | --- | --- | --- | --- | --- |
@@ -164,7 +164,7 @@ Forty items; the first nine finish the owner's request, the rest are ordered by 
 | 24 | Row 1387: Home Assistant 2026.12.2 or later (orjson) when nixpkgs carries it | Medium | M | Bug |
 | 25 | Row 1388: verify the seeded HTTP settings store on the first bump past 2027.2 | Medium | S | Bug |
 | 26 | Write the static address `.153` rationale into the runbook | Low | S | Documentation |
-| 27 | Gatus: confirm the `hass.home.lan` check flips from "400 until onboarding" to "200 after" and alerts on anything else | Medium | S | Feature |
+| 27 | After onboarding, tighten the "Home Assistant Backend" Gatus check from "any status below 500" to "exactly 200", so a backend that falls back to the not-onboarded answer alerts | Low | S | Feature |
 | 28 | A second plug for the second display, if the two are not the same model | Medium | S | Feature |
 | 29 | Energy price: confirm the helper's 1.10 PLN/kWh against the next bill; note the edit path in the runbook | Low | S | Documentation |
 | 30 | Add the measured display readings (22 to 25 W while in use) to the research note | Low | S | Documentation |
@@ -172,7 +172,7 @@ Forty items; the first nine finish the owner's request, the rest are ordered by 
 | 32 | CI: the negative-test workflow is red for auth reasons (existing owner step); the new legs run only locally until then | Medium | M | Pipeline |
 | 33 | Reduce worktree sprawl: one worktree per change, removed at the end of the change | Low | S | Cleanup |
 | 34 | Status README: register this report (done with the report) | Low | S | Documentation |
-| 35 | Harvest items 15, 17, 18, 20, 26, 28, 29 and 36 into the domain libraries at the next working step | Medium | S | Documentation |
+| 35 | Harvest items 15, 17, 18, 20, 27, 28, 29 and 36 into the domain libraries at the next working step | Medium | S | Documentation |
 | 36 | Decide whether the router's admin page should answer from evo-x2 | Low | S | Decision |
 | 37 | Keep the cost figures in one place (research note) and link them from the runbook | Low | S | Documentation |
 | 38 | Re-read the earlier report's owner questions 1 and 2 and close them with this report's answers | Low | S | Documentation |
