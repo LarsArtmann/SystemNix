@@ -251,42 +251,37 @@ in
         broadwell.fail("systemctl is-enabled greetd.service")
 
     verify = "${verifyScript}"
-    # The facts, then the script on stdin: the shape of `deploy-broadwell verify`.
-    def verify_run(extra="", checks="system units key route network"):
-        return broadwell.succeed(
-            "set -a; . /etc/broadwell-test/facts; set +a"
-            + "; export CHECKS='" + checks + "'" + extra
-            + "; bash -s < " + verify + " || true"
-        )
+    fed = "set -a; . /etc/broadwell-test/facts; set +a; export CHECKS='system units key route network'"
 
     def the_proof(where):
         # The proof the laptop gets after a deploy, on the sections a VM
         # shares with the machine. Its exit code is the contract, so the
         # script is asked for it, not only for its last line.
-        out = broadwell.succeed(
-            "set -a; . /etc/broadwell-test/facts; set +a"
-            + "; export CHECKS='system units key route network'"
-            + "; bash -s < " + verify
-        )
+        out = broadwell.succeed(fed + "; bash -s < " + verify)
         lines = out.strip().splitlines()
         assert lines[-1] == "VERIFY PASS", f"{where}: the verify script said {lines[-1]!r}:\n{out}"
         failed = [line for line in lines if line.startswith("FAIL")]
         assert failed == [], f"{where}: the verify script passed with failures: {failed}"
         kept = [line for line in lines if line.startswith("ok")]
+        # Five sections, each with several checks: a section that silently
+        # did not run cannot hide behind the others.
         assert len(kept) >= 20, f"{where}: only {len(kept)} ok lines, a section did not run:\n{out}"
         assert any("crush keeps zai unconfigured while the door is closed" in line for line in lines), f"{where}:\n{out}"
         assert any("crush keeps gemini unconfigured while the door is closed" in line for line in lines), f"{where}:\n{out}"
-        print("VERIFIED " + where + ": " + str(len(kept)) + " checks")
+        print(f"VERIFIED {where}: {len(kept)} checks")
 
     def the_proof_fails(where):
         # A verdict is worth what its refusal is: each wrong expectation must
-        # be named, and must end in VERIFY FAILED.
+        # be named, must make the script exit non-zero, and must end in
+        # VERIFY FAILED.
         def refused(name, extra, expected):
-            broadwell.fail("set -a; . /etc/broadwell-test/facts; set +a" + extra + "; bash -s < " + verify)
-            out = verify_run(extra)
+            broadwell.fail(fed + extra + "; bash -s < " + verify)
+            # The same run again, this time read to the last line.
+            out = broadwell.succeed(fed + extra + "; bash -s < " + verify + " || true")
             lines = out.strip().splitlines()
             assert lines[-1] == "VERIFY FAILED", f"{where}, {name}: the last line is {lines[-1]!r}:\n{out}"
-            assert any(expected in line for line in lines if line.startswith("FAIL")), f"{where}, {name}: no FAIL line names {expected!r}:\n{out}"
+            named = [line for line in lines if line.startswith("FAIL") and expected in line]
+            assert named, f"{where}, {name}: no FAIL line names {expected!r}:\n{out}"
 
         # The running system is not the one claimed.
         refused(
@@ -294,15 +289,12 @@ in
             "; export EXPECTED=/nix/store/not-this-system",
             "the running system is the configuration's toplevel",
         )
-        # Declared armed, but the key is not there.
+        # Declared armed, but there is no key.
         refused("armed without a key", "; export ARMED=true", "the ai-meter client key is rendered for lars, mode 0400")
         # An input the caller forgot is the caller's mistake, named as one.
         refused("a missing input", "; unset HEALTH", "HEALTH is not set")
-        # A section name that does not exist.
-        refused("a misspelt section", "", "CHECKS names")
-
-    the_proof_fails = None
-    the_proof_fails = the_proof_fails_refused = None
+        # A section that does not exist.
+        refused("a misspelt section", "; export CHECKS='system netwrk'", "CHECKS names 'netwrk'")
 
     # Without allow_reboot QEMU runs with -no-reboot and exits at the guest's
     # reset (kaby's first run of 2026-12-11 ended in "Shell disconnected").
@@ -311,6 +303,8 @@ in
 
     the_address("after the first boot")
     the_profile("after the first boot")
+    the_proof("after the first boot")
+    the_proof_fails("after the first boot")
 
     # The proof that the address is not a one-time boot accident. The guest's
     # shutdown can wait on nix-daemon workers that outlived the Home Manager
@@ -320,5 +314,6 @@ in
 
     the_address("after the reboot")
     the_profile("after the reboot")
+    the_proof("after the reboot")
   '';
 }
