@@ -3076,8 +3076,22 @@ if [ -e "$CRUSH_RC" ]; then
   # that model reasoning levels). Both run against a scratch config and a
   # loopback mock; nothing reaches a provider. They live in crush-config
   # (one source for every consumer), so they run only when a checkout is
-  # at hand: $CRUSH_CONFIG_SRC, or the sibling of this repo.
-  crush_config_src="${CRUSH_CONFIG_SRC:-$(cd "$smoke_dir/.." && pwd)/../crush-config}"
+  # at hand: $CRUSH_CONFIG_SRC, the sibling of this repo (a run from a
+  # checkout), or the fleet checkout under $HOME/projects. The battery runs
+  # from the store on a deploy, where "the sibling of this repo" resolves
+  # to /nix/store/crush-config: with that as the only default the leg
+  # printed its SKIP on every deploy from its birth on 2026-12-13 until the
+  # 20:26 status report of that day read the deploy logs.
+  crush_config_src="${CRUSH_CONFIG_SRC:-}"
+  if [[ -z $crush_config_src ]]; then
+    for _crush_config_cand in "$(cd "$smoke_dir/.." && pwd)/../crush-config" "${PROJECTS_DIR:-$HOME/projects}/crush-config"; do
+      if [[ -x $_crush_config_cand/scripts/crush-rc-live-test.sh ]]; then
+        crush_config_src="$_crush_config_cand"
+        break
+      fi
+    done
+    crush_config_src="${crush_config_src:-$(cd "$smoke_dir/.." && pwd)/../crush-config}"
+  fi
   if [[ -x $crush_config_src/scripts/crush-rc-live-test.sh ]]; then
     if bash "$crush_config_src/scripts/crush-rc-live-test.sh" "$CRUSH_RC" >/tmp/.smoke-crush-live.log 2>&1; then
       report_pass "Crush - live rc matrix OK: $(tail -1 /tmp/.smoke-crush-live.log)"
@@ -3092,6 +3106,14 @@ if [ -e "$CRUSH_RC" ]; then
   else
     report_skip "Crush - live rc matrix and wire capture (no crush-config checkout at $crush_config_src)"
   fi
+
+  # 5. Every crush model record that declares reasoning levels over a brain
+  # (the llama-chat thinking lens) names levels the brain's chat template
+  # accepts (2026-12-13). Sourced lib (scripts/lib/llama-chat-catalogue.sh),
+  # fixture-pinned by legs 10 to 26 of the llama-chat-catalogue-selftest.
+  # Reads the deployed rc and the file the running unit's preset names; it
+  # touches no endpoint, so it cannot wake the brain.
+  check_llama_chat_thinking_levels
 else
   report_skip "Crush - no crushrc deployed (programs.crush-config not enabled)"
 fi
