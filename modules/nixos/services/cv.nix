@@ -2140,15 +2140,16 @@
                 group = "Productivity";
                 url = "http://localhost:${toString ports.cv}/api/pipeline/sse-stats";
                 interval = "30m";
-                # sse-stats scans the WHOLE event log per call (newest
-                # job.discovered). Under IO PSI that took 2.4-12s live
-                # (2026-09-03): the old [RESPONSE_TIME] < 2000 condition
-                # flapped the check 4x/12h while funnelStale stayed false,
-                # and the client's default 10s timeout failed the rest —
-                # every flap paged "funnel stale" for a latency problem.
-                # Liveness stays guarded by [STATUS] + this 30s ceiling;
-                # the freshness verdict IS the check's job.
-                client.timeout = "30s";
+                # sse-stats reads the event journal for the freshness
+                # verdict (newest job.discovered). Under IO PSI that took
+                # 2.4-12s live (2026-09-03): the old [RESPONSE_TIME] < 2000
+                # condition flapped the check 4x/12h while funnelStale
+                # stayed false, and the client's default 10s timeout failed
+                # the rest: every flap paged "funnel stale" for a latency
+                # problem. Liveness stays guarded by [STATUS] + the client
+                # ceiling (sseStatsClientTimeout); the freshness verdict IS
+                # the check's job.
+                client.timeout = sseStatsClientTimeout;
                 headers = {
                   X-API-Key = "$CV_API_KEY";
                 };
@@ -2156,7 +2157,7 @@
                   "[STATUS] == 200"
                   "[BODY] == pat(*\"funnelStale\":false*)"
                 ];
-                alert = "CV funnel stale — no new job discovered in 26h+ (cv-scan timer dead or every portal failing). Check: systemctl list-timers | grep cv-scan; journalctl -u cv-scan -u cv-server --since -24h";
+                alert = "CV funnel freshness check failing, one of three causes. (1) The funnel IS stale: no new job discovered in 26h+ (cv-scan timer dead or every portal failing). (2) sse-stats answered without a verdict: its journal scan hit the 180s budget ('funnel staleness read failed' in the cv-server journal). (3) cv-server did not answer within 240s (IO storm or restart). One command separates them: journalctl -u cv-server --since -24h | grep -E 'dashboard scan completed|funnel staleness read failed'. new_jobs>0 on the newest scan line means the funnel is fresh and this was a latency page. Timer: systemctl list-timers | grep cv-scan";
               }
               # Funnel DB health: /health's PipelineStore check pings the
               # SQLite event store (the irreplaceable tracked-applications
@@ -2317,14 +2318,15 @@
               # TestGatusParity_Outbound{Healthy,Bouncing}): the flag fires
               # when a bounce DSN folded onto a sent application within 24h
               # (four 6h accrual ticks — a bouncing relay re-arms every
-              # tick). Same 30s client ceiling as Funnel Freshness (the
-              # endpoint scans the whole event log per call).
+              # tick). Same client ceiling as Funnel Freshness
+              # (sseStatsClientTimeout: a slow sse-stats answer fails this
+              # check too, it is not a bounce).
               {
                 name = "CV Outbound Bounce";
                 group = "Productivity";
                 url = "http://localhost:${toString ports.cv}/api/pipeline/sse-stats";
                 interval = "30m";
-                client.timeout = "30s";
+                client.timeout = sseStatsClientTimeout;
                 headers = {
                   X-API-Key = "$CV_API_KEY";
                 };
@@ -2332,7 +2334,7 @@
                   "[STATUS] == 200"
                   "[BODY] == pat(*\"outboundBounced\":false*)"
                 ];
-                alert = "CV outbound mail is BOUNCING — a delivery-failure DSN folded onto a sent application in the last 24h (relay rejected upstream: Resend quota/domain/credential). Triage with the reply-loop bounce counter: curl -s -H 'X-API-Key: …' http://localhost:8091/api/pipeline/sse-stats | jq '.outboundBounced, .bouncedSends24h, .lastBounceAgeSeconds, .replyLoop.bounceMatches'; journalctl -u cv-server | grep -i bounce. Queue-depth distinction: the Mail Relay Queue check firing TOO means mail is STUCK locally (DSNs held in postfix never reach the reply loop) — 'stuck' and 'bounced' are different incidents.";
+                alert = "CV outbound mail is BOUNCING — a delivery-failure DSN folded onto a sent application in the last 24h (relay rejected upstream: Resend quota/domain/credential). Triage with the reply-loop bounce counter: curl -s -H 'X-API-Key: …' http://localhost:${toString ports.cv}/api/pipeline/sse-stats | jq '.outboundBounced, .bouncedSends24h, .lastBounceAgeSeconds, .replyLoop.bounceMatches'; journalctl -u cv-server | grep -i bounce. Queue-depth distinction: the Mail Relay Queue check firing TOO means mail is STUCK locally (DSNs held in postfix never reach the reply loop) — 'stuck' and 'bounced' are different incidents. A sse-stats client timeout (IO storm, cv-server down) fails this check too and is not a bounce: read the CV Funnel Freshness triage first.";
               }
               # Reply-loop telemetry second opinion (same recipe): the
               # bounceMatches counter is process-lifetime cumulative, so
@@ -2348,7 +2350,7 @@
                 group = "Productivity";
                 url = "http://localhost:${toString ports.cv}/api/pipeline/sse-stats";
                 interval = "30m";
-                client.timeout = "30s";
+                client.timeout = sseStatsClientTimeout;
                 headers = {
                   X-API-Key = "$CV_API_KEY";
                 };
@@ -2356,7 +2358,7 @@
                   "[STATUS] == 200"
                   "[BODY] == pat(*\"bounceMatches\"*)"
                 ];
-                alert = "CV reply-loop telemetry missing from sse-stats — the replyLoop wire object regressed (key rename or loop-wiring drop), leaving the outbound bounce verdict without its second opinion (cv.home.lan). Check: journalctl -u cv-server --since -15min; CV tests/integration/outbound_bounce_gatus_parity_test.go pins the wire shape.";
+                alert = "CV reply-loop telemetry missing from sse-stats — the replyLoop wire object regressed (key rename or loop-wiring drop), leaving the outbound bounce verdict without its second opinion (cv.home.lan). Check: journalctl -u cv-server --since -15min; CV tests/integration/outbound_bounce_gatus_parity_test.go pins the wire shape. A sse-stats client timeout (IO storm, cv-server down) trips this check too and is not a regression.";
               }
             ];
             homepage = {
