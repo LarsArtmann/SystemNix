@@ -34,8 +34,8 @@ All of them exist from the first boot. Their entity ids come from their names.
 
 | Entity | Unit | Formula |
 | ------ | ---- | ------- |
-| `sensor.metered_plug_power` | W | Sum of every entity of the `shelly` integration whose device class is `power`. A second Shelly device joins the sum. |
-| `sensor.metered_plug_energy` | kWh | Same sum over device class `energy`, `total_increasing`. |
+| `sensor.metered_plug_power` | W | Per Shelly device, the sum of its sensors with device class `power`; then the sum over the devices. `unknown` until a device reports a number. |
+| `sensor.metered_plug_energy` | kWh | Per Shelly device, the largest reading among its sensors with device class `energy` (one Shelly switch exposes three: consumed energy, returned energy and a disabled second consumed counter); then the sum over the devices. `total_increasing`. `unknown` until a device reports a number. |
 | `sensor.metered_plug_energy_hourly`, `sensor.metered_plug_energy_daily`, `sensor.metered_plug_energy_monthly` | kWh | `utility_meter` cycles of the energy sum. They count from the moment Home Assistant first sees the source (they start at 0, not at the plug's lifetime counter) and keep their value across restarts. `unknown` until the source changes the first time. |
 | `sensor.metered_plug_cost_today` | PLN | Daily kWh x price. |
 | `sensor.metered_plug_cost_this_month` | PLN | Monthly kWh x price. |
@@ -43,7 +43,9 @@ All of them exist from the first boot. Their entity ids come from their names.
 | `sensor.metered_plug_cost_per_month_at_current_power` | PLN | W x 730.5 / 1000 x price (the mean month). |
 | `input_number.electricity_price` | PLN/kWh | The price. Initial value `services.home-assistant.energyPrice` (1.10, the owner's figure of 2026-12-11: the top of the range of variable all-in prices of a Polish household tariff); the owner edits it in the UI. |
 
-Until the plug is added the sums are 0 and the costs are 0.00.
+Until the plug is added, the power, energy and cost sensors are `unknown` (generations up to 1046 showed 0.0 there); the cycle meters are `unknown` until the source changes the first time.
+
+The templates find the plug through the entity registry, not through `integration_entities()`. A template on `integration_entities('shelly')` references no entity until the integration is set up, so Home Assistant renders it once and never again, and the sensors read 0.0 for as long as the instance runs (reproduced twice with the real plug on 2026-12-13 on the templates of generations 1045 and 1046). The templates walk `states.sensor`, keep every sensor whose config entry has the domain `shelly`, and group them by device. The build-time gate refuses `integration_entities(` in the rendered YAML, and it loads every integration named in `extraComponents` the way a config flow does, so an integration that the YAML does not name but the owner adds in the UI still has to import (both legs in `scripts/negative-test-lints.sh`).
 
 ## How to use it
 
