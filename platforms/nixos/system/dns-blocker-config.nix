@@ -229,9 +229,7 @@ in
         # Hosts that are not this one (dns-local.nix hostRecords): each
         # resolves to the address it owns, and the exact record wins over the
         # *.home.lan wildcard above. Merged last so nothing can shadow it.
-        // lib.mapAttrs' (
-          host: ip: lib.nameValuePair "${host}.${domain}." ip
-        ) dnsLocal.hostRecords;
+        // lib.mapAttrs' (host: ip: lib.nameValuePair "${host}.${domain}." ip) dnsLocal.hostRecords;
       # Closed NXDOMAIN boundaries — home.lan ONLY. The cloud zone rides
       # records + forwarding (see the alias-zone comment above); it must
       # NOT reappear here without re-accepting the closed-zone burn class

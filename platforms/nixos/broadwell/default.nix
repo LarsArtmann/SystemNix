@@ -92,8 +92,7 @@ let
   );
   dnsblockdCa =
     if builtins.length caBlocks != 1 || caBody == null then
-      throw
-        "broadwell: platforms/nixos/system/dns-blocker-config.nix must hold exactly one PEM certificate (the dnsblockd CA), found ${toString (builtins.length caBlocks)}"
+      throw "broadwell: platforms/nixos/system/dns-blocker-config.nix must hold exactly one PEM certificate (the dnsblockd CA), found ${toString (builtins.length caBlocks)}"
     else
       "-----BEGIN CERTIFICATE-----\n"
       + lib.concatStringsSep "\n" (
