@@ -187,6 +187,7 @@ drift red. Regenerate after any registry change:
 | Service | Subdomain | Port | Layer | Unit | Checks | Backup |
 | ------- | --------- | ---- | ------ | ---- | ------ | ------ |
 | ai-meter | ai-meter | 8107 | protected | ai-meter | 4 | — |
+| ai-meter-api | ai-meter-api | 8107 | plain | ai-meter | 1 | — |
 | alerts | alerts | — | — | — | — | — |
 | architecture-catalog | catalog | — | protected | architecture-catalog-sync | 3 | — |
 | audiblesync | audiblesync | 8481 | protected | audiblesync | 2 | /mnt/pool/backups/audiblesync |
@@ -285,6 +286,7 @@ drift red. Regenerate after any registry change:
 | tq-api | problems | 8112 | none | tq-api | 1 | — |
 | tq-bootstrap | — | — | none | tq-bootstrap | — | — |
 | tq-serve | tq | 8100 | protected | tq-serve | 1 | — |
+| tracking-papers-web | tracking-papers | 8118 | plain | tracking-papers-web | 2 | — |
 | visionreviewd | — | — | none | visionreviewd | — | — |
 | webphone | — | — | — | — | — | — |
 | wifi-failover | — | — | none | wifi-failover | — | — |
