@@ -267,8 +267,11 @@
       # RE-STALE 2026-12-04 lock wave to ad887fe (first-hand keep-going,
       # ~/.cache/build-fix-20261203/proof-4.log:177-179): spec vcdFrB8j, got
       # qGc+NBwb; applied with scripts/fod-hash-diff.sh.
+      # RE-STALE 2026-12-13 (cv@97d9405): the 04:21 deploy battery enumerated
+      # spec j3M8T5yp, got 8hqwEhXw; applied from
+      # /var/log/systemnix-deploys/2026-12-13_04-21-06.log with the same script.
       cvPkg = inputs.cv.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
-        vendorHash = "sha256-j3M8T5ypXYhH7DW+yhkXn2eUqGfMtOUk22aqSCPvi6w=";
+        vendorHash = "sha256-8hqwEhXwPXYiTwUhXU9acFTqysrP79LCCI6r9Zbbuag=";
       };
     in
     {
