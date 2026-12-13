@@ -877,8 +877,8 @@ in
             interval = "5s";
             conditions = [
               "[STATUS] == 200"
-              "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*)"
-              "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*\"} 1\n*)"
+              "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"[0-9a-f-]*)"
+              "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"[0-9a-f-]*\",label=\"[a-z-]*\"} 1\n*)"
             ];
           }
           {
@@ -889,8 +889,8 @@ in
             interval = "5s";
             conditions = [
               "[STATUS] == 200"
-              "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*)"
-              "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*\"} 1\n*)"
+              "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"[0-9a-f-]*)"
+              "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"[0-9a-f-]*\",label=\"[a-z-]*\"} 1\n*)"
             ];
           }
           {
