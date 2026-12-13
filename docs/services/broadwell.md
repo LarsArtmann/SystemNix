@@ -1,8 +1,8 @@
 # broadwell: the Latitude E5450 laptop at the desk (runbook)
 
-**Host config:** `systems/broadwell.nix` (host assembly) + `systems/broadwell-modules.nix` (the module list per profile) + `platforms/nixos/broadwell/default.nix` (the core config, options `broadwell.desktop.enable`, `broadwell.crush.enable`) + `platforms/nixos/broadwell/desktop.nix` (labwc, Helium, foot, greetd) + `platforms/nixos/broadwell/hardware.nix` (labelled disk geometry and the boot loader) + `platforms/nixos/broadwell/home.nix` (the primary user's Home Manager home)
-**Deploy app:** `nix run .#deploy-broadwell` (`scripts/broadwell-deploy.sh`)
-**Created:** 2026-12-11, in tree. The install procedure below is the one prepared the same day; whether the machine runs it is checked with `ssh root@192.168.1.47 readlink /run/current-system`.
+**Host config:** `systems/broadwell.nix` (host assembly) + `systems/broadwell-modules.nix` (the module list per profile) + `platforms/nixos/broadwell/default.nix` (the core config, options `broadwell.staticAddress.enable`, `broadwell.crush.enable`) + `platforms/nixos/broadwell/desktop.nix` (labwc, Helium, foot, greetd) + `platforms/nixos/broadwell/hardware.nix` (labelled disk geometry and the boot loader) + `platforms/nixos/broadwell/home.nix` (the primary user's Home Manager home)
+**Deploy app:** `nix run .#deploy-broadwell -- [switch | boot | test | build | dry-activate | verify]` (`scripts/broadwell-deploy.sh`; `verify` feeds `scripts/broadwell-verify.sh`)
+**Created:** 2026-12-11, in tree. **Installed:** 2026-12-12. The static address, the ai-meter client key and the AI route (2026-12-13) are in the tree and under test; whether the machine runs them is what `verify` says.
 
 ## Role
 
@@ -14,79 +14,111 @@ and Bluetooth, UEFI boot. The desktop is the Raspberry Pi 3's (labwc + Helium + 
 | Posture | Option | What runs |
 | ------- | ------ | --------- |
 | desktop (default) | `broadwell.desktop.enable = true` in the `system` profile | greetd autologin for `lars`, labwc, Helium, `foot`, PipeWire |
-| crush | `broadwell.crush.enable = true` | the NUR build, a Home Manager home whose rc comes from crush-config, the daily provider-catalog timer, the three provider keys once armed |
+| crush | `broadwell.crush.enable = true` | the NUR build, a Home Manager home whose rc comes from crush-config, the daily provider-catalog timer, and the ai-meter client key once it is armed |
 
 Deliberately absent: DankMaterialShell, Quickshell, steam, every AI server, the evo-x2 service catalogue, any monitoring,
-and static addressing.
+and every provider key. This box holds no provider key (owner ruling 2026-12-12): its AI calls go through evo-x2's
+ai-meter, see [The client key](#the-client-key) and [The AI route](#the-ai-route).
 
 ## Identity facts
 
-- **Name:** `broadwell`, domain `home.lan`. `broadwell.local` works via avahi (`services.avahi.nssmdns4`).
-- **Network:** NetworkManager with DHCP on ethernet and wifi, no static profile (a laptop roams). The address is a DHCP
-  lease of the LAN router (192.168.1.47 on 2026-12-11), published as `hostRecords.broadwell` in
-  `platforms/common/dns-local.nix`. The host does NOT configure its interface from that record, so the record is true
-  only while the router keeps the lease: if the address changes, change the one line.
+- **Name:** `broadwell`, domain `home.lan`. The kernel carries the short name; `broadwell.home.lan` is what the dnsblockd
+  nodes hand out (`hostRecords.broadwell` in `platforms/common/dns-local.nix`). avahi publishes `broadwell.local` too.
+- **Address:** static on the wired jack, 192.168.1.47, and it has one source: that DNS record. `broadwell.lanAddress`
+  is read-only and defaults to it; `broadwell.staticAddress.enable` makes NetworkManager's profile `broadwell-lan`
+  (manual, the LAN prefix and gateway from `networking.local`, both dnsblockd nodes as resolvers, and no
+  NetworkManager-made DHCP profile beside it). Wifi stays on DHCP: a laptop roams, the cable does not. A new address
+  is one line in `dns-local.nix`, then a deploy.
 - **Users:** `lars` (uid 1000, `wheel`, plus `video`, `audio`, `networkmanager` while the desktop is on) and `root`,
   both key-only (`hashedPassword = "!"`, the two keys rpi3-dns and kaby also authorise). `mutableUsers = false`,
   `security.sudo.wheelNeedsPassword = false`, `PasswordAuthentication = false` on sshd.
 - **Swap:** zram only (`memoryPercent = 50`, zstd), no disk swap (`swapDevices = [ ]`).
-- **ZFS:** disabled (`boot.supportedFilesystems.zfs = mkForce false`).
+- **Disk:** unencrypted by owner decision. ZFS is disabled (`boot.supportedFilesystems.zfs = mkForce false`).
 - **stateVersion:** `27.05` (the nixpkgs pin's release at install time; the other small hosts carry 25.11).
 - **Desktop login:** the desktop logs `lars` in without a password (greetd autologin). SSH stays key-only.
 
 ## Install
 
-The toplevel is not built on the laptop. It is built on evo-x2 and copied over:
+Installed in the night of 2026-12-12 (02:07 to 03:34) from the stock NixOS 24.11 live image, with a phased script
+run over ssh. The record, the logs and a replayable procedure are in
+`/mnt/pool/archive/finn-2019-laptop-nixos-install-2026-12-11/` (`README.md` there): read it before a reinstall.
 
-```bash
-nix build --no-link --print-out-paths .#nixosConfigurations.broadwell.config.system.build.toplevel
-NIX_SSHOPTS='<ssh options with the key>' nix copy --to ssh://root@<ip> <toplevel>
-```
+| Partition | Size | Filesystem | Label | Mounted as |
+| --------- | ---- | ---------- | ----- | ---------- |
+| 1 | 1024 MiB | FAT32 | `broadwell` | `/boot` |
+| 2 | 464.8 GiB | btrfs | `nixos-broadwell` | `/` |
 
-Preconditions:
+The shape of it, which is what the configuration depends on:
 
-- The data copy and the full disk image exist: `/mnt/pool/archive/finn-2019-laptop` and
-  `/mnt/pool/archive/finn-2019-laptop-disk-image-2026-12-11`.
-- The laptop runs on mains.
-- The installer's store is RAM-backed, so the closure needs free memory: stop the desktop with
-  `systemctl isolate multi-user.target` first.
-
-Then, on the laptop, booted from the stock NixOS installer with sshd:
-
-```bash
-sgdisk --zap-all /dev/sda
-parted -s /dev/sda mklabel gpt \
-  mkpart ESP fat32 1MiB 1025MiB set 1 esp on \
-  mkpart root btrfs 1025MiB 100%
-mkfs.fat -F 32 -n broadwell /dev/sda1
-mkfs.btrfs -L nixos-broadwell /dev/sda2
-mount /dev/disk/by-label/nixos-broadwell /mnt
-mkdir -p /mnt/boot
-mount /dev/disk/by-label/broadwell /mnt/boot
-nixos-install --system /nix/store/<toplevel> --root /mnt --no-root-password --no-channel-copy
-```
+1. Guards on the installer: the right disk by size and model, nothing mounted, no swap on it, mains power.
+2. Erase and make the two partitions; the ESP's label is the bare hostname because a FAT label is 11 characters.
+3. Import the closure: `nix-store --export $(nix-store -qR <toplevel>) | zstd` on evo-x2, piped into
+   `nix-store --store /mnt --import` on the installer. The installer's own store is RAM-backed, so nothing is built there.
+4. `nixos-install --system "$toplevel" --root /mnt --no-root-password --no-channel-copy`, then the proof.
+5. The firmware entry: `efibootmgr -c -d /dev/sda -p 1 -L "Linux Boot Manager" -l '\EFI\systemd\systemd-bootx64.efi'`,
+   first in the boot order. `nixos-install` runs `bootctl` inside a chroot, where it skips the EFI variables.
 
 The installed config mounts **labels, not UUIDs** (`hardware.nix`), so the two labels `nixos-broadwell` and
-`broadwell` ARE the contract. The ESP carries the bare hostname, not `broadwell-esp`: a FAT volume label is 11
-characters at most, and `mkfs.fat` refuses a longer one. `--no-root-password` is correct: root is key-only.
-
-End with: power off, remove the stick, power on.
+`broadwell` ARE the contract. `--no-root-password` is correct: root is key-only.
 
 ## Deploy
 
-```bash
-nix run .#deploy-broadwell
-```
-
-The app builds on this host, copies the closure and switches there. `BROADWELL_TARGET=user@host` overrides the target.
-The manual form:
+The toplevel is never built on the laptop. The app builds it on this host (where `nix run` is typed), copies the
+closure over ssh and activates it there.
 
 ```bash
-nixos-rebuild switch --flake .#broadwell --target-host root@192.168.1.47 --build-host localhost --no-write-lock-file
+nix run .#deploy-broadwell -- test                   # activate, the old system stays the boot default
+nix run .#deploy-broadwell -- verify --any-system    # every check of the installed machine
+nix run .#deploy-broadwell -- switch                 # the same system, now the boot default
+ssh root@192.168.1.47 systemctl reboot
+nix run .#deploy-broadwell -- verify                 # EXPECTED pins the toplevel; add --calls for two real calls
 ```
 
-Verify with `ssh root@192.168.1.47 readlink /run/current-system` against
-`nix eval --raw .#nixosConfigurations.broadwell.config.system.build.toplevel`.
+Why five steps: `test` proves the activation while the previous generation is still what boots; `verify` is read
+while the person who deployed is still there; `switch` only moves the boot default; the reboot is what proves the
+boot-time half (the address before anything resolves, the key rendered at boot, crush's gate); the last `verify`
+proves the booted system against the configuration's toplevel. `test` is skipped for a first deploy of an already
+tested tree only by someone who accepts both halves at once.
+
+Before the first byte is copied the app evaluates the configuration once and prints what it found: the address, whether
+the client key is armed, the door, the LAN profile. It stops, with nothing copied, on: a configuration that does not
+evaluate; no static profile `broadwell-lan`; a machine it cannot reach; an armed key whose recipient the machine's
+live SSH host key does not derive (the public key only, `ssh-to-age`).
+
+`BROADWELL_TARGET=user@host` overrides the target. The manual form, with none of those guards:
+
+```bash
+nixos-rebuild switch --flake .#broadwell --target-host root@192.168.1.47 --no-write-lock-file
+```
+
+**Rollback:** `ssh root@192.168.1.47 nixos-rebuild switch --rollback`, or pick the previous generation in the
+systemd-boot menu, which needs no network. The client key on evo-x2 is untouched by either: the old generation's
+crushrc has the same route.
+
+**Reading the meter:** the calls are evo-x2's, under the client's name:
+`curl -s localhost:8108/metrics | grep 'ai_meter_requests_total{client="crush-broadwell"'` on evo-x2, before and
+after `verify --calls`.
+
+### What verify proves
+
+`scripts/broadwell-verify.sh` runs on the machine, as root, fed on stdin with the configuration's own facts (the same
+one evaluation: nothing is spelled out a second time). It changes nothing. One line per check (`ok`, `FAIL`, `info`),
+and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit code 0 only for a pass.
+
+| Section | What holds when every line is ok |
+| ------- | -------------------------------- |
+| `system` | the running toplevel is the configuration's (`EXPECTED`, unless `--any-system`); short and fully qualified hostname; no unit failed; the journal's errors listed |
+| `units` | sshd, NetworkManager and `home-manager-lars` are active |
+| `key` | armed: `/run/secrets/ai-meter-client-key` exists, `lars users 0400`, not empty, readable by lars. Unarmed: it does not exist. Either way: no provider key under `/run/secrets`, none in lars' crushrc |
+| `route` | lars' crushrc and crush.json are rendered; the crushrc carries the body-checked gate and routes zai and gemini through the door with the client key; the rc loads (`crush models`, exit 0); as lars under a TTY, both providers read "not configured" while the door is closed, and configured when it is open |
+| `door` | the door's name resolves here; a request without a key gets 401 and the rendered key gets 200 on `/v1/stats` (armed); the system bundle trusts its certificate |
+| `network` | the default route leaves by the wired device; its permanent MAC did not change; `broadwell-lan` is active on it with the declared address, gateway, method and resolvers; no `Wired connection N`; each resolver is in `/etc/resolv.conf`; `broadwell.home.lan` resolves |
+| `disk`, `boot`, `hardware` | the two labels, zram, the first boot entry is Linux (laptop only) |
+| `desktop` | greetd enabled and labwc running (laptop only; the VM has no GPU) |
+| `CALL=1`, `CRUSH=1` | one tiny chat completion through the door with the rendered key, and one headless `crush run` as lars (`--calls`) |
+
+`CHECKS="system units key route network"` names the sections (an unknown name fails); the VM test runs exactly those
+five. A missing or malformed input is named as the caller's mistake before anything is read.
 
 ## Desktop
 
@@ -102,24 +134,77 @@ user service has `MemoryHigh = "2G"`, `MemoryMax = "3G"`; neither may use swap (
 
 For a password prompt instead of autologin, replace the greetd session with a greeter; that is out of scope here.
 
-## Provider keys
+## The client key
 
-crush gets its three keys (`zai_api_key`, `gemini_api_key`, `minimax_api_key`) from
-`platforms/nixos/secrets/crush.yaml` only once two things hold:
+crush's key on this box is not a provider key: it is the ai-meter client key `crush-broadwell`, the same value on both
+hosts, in the repo encrypted only.
 
-1. `.sops.yaml` has an `&broadwell` anchor with the laptop's age recipient (`ssh-to-age` of its
-   `/etc/ssh/ssh_host_ed25519_key.pub`).
-2. That recipient is in the encrypted file: `sops updatekeys platforms/nixos/secrets/crush.yaml`.
+| Where | What |
+| ----- | ---- |
+| `.sops.yaml` | `&broadwell`: the laptop's age recipient, `ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub` run on the laptop |
+| `platforms/nixos/secrets/ai-meter-broadwell.yaml` | `client_key`, encrypted for `*evo-x2` and `*broadwell`: its own rule, ahead of the generic one |
+| evo-x2 | `services.ai-meter.clients.crush-broadwell` (`platforms/nixos/system/configuration.nix`): the proxy authenticates against it; interactive priority, a person is waiting |
+| broadwell | `sops.secrets.ai-meter-client-key`: `/run/secrets/ai-meter-client-key`, `lars` `users` `0400`, decrypted at activation with the SSH host key |
 
-Until then the secrets are not declared and crush runs on the keyless providers. `nix run .#deploy-broadwell` says
-which state it is.
+**Armed** means the module, at evaluation, finds the `.sops.yaml` anchor's recipient among the encrypted file's
+recipients (`broadwell.crush.clientKeyArmed`). Until then the secret is not declared and crush runs on the keyless
+providers; the deploy app prints which state it is. The module refuses to guess: `clientKeyArmed` reads both files.
+
+To arm a new installation (a new installation mints a new host key):
+
+```bash
+ssh root@<laptop> 'cat /etc/ssh/ssh_host_ed25519_key.pub' | ssh-to-age      # on this host: the recipient
+```
+
+Put it at `&broadwell` in `.sops.yaml`, then `sops updatekeys platforms/nixos/secrets/ai-meter-broadwell.yaml`.
+To rotate the key: `sops edit` that file, a new value for `client_key`, then deploy evo-x2 and broadwell. To cut the
+laptop off: remove the client on evo-x2 and deploy; the key it holds is worth nothing from then on.
+
+## The AI route
+
+- **The contract** is one file, `platforms/common/ai-meter-api.nix`: the subdomain, the URL, the health path and the
+  upstream path. The server module and this host import it; the tests pin the rc lines against it.
+- **The door** is `https://ai-meter-api.home.lan`: a LAN-only Caddy vHost on evo-x2 in front of the proxy
+  (`services.ai-meter.lanApi.enable`); the proxy keeps its loopback listener. A request from outside the LAN is
+  answered 403 before it reaches the proxy. The certificate is the `*.home.lan` leaf the dnsblockd CA signs.
+- **Trust:** the CA is parsed at evaluation from `platforms/nixos/system/dns-blocker-config.nix` and goes into the
+  system bundle (`security.pki.certificates`), so curl and crush trust the door without a flag.
+- **Resolvers:** both dnsblockd nodes, so `broadwell.home.lan` and the door's name resolve with evo-x2 up or down.
+- **The route** is in lars' crushrc (`home.nix`): `provider add zai` and `provider add gemini` with
+  `--base-url <door>/v1/<upstream>` and the client key, behind a gate that reads the key and the door's health body.
+  While the door is closed both providers are disabled: crush shows no provider rather than a failing one. There is no
+  fallback to a direct provider key on purpose (owner ruling): evo-x2 down means no AI on this laptop.
+- **Observation points**, read-only, for the deploy app, the verify script and the tests: `broadwell.crush.clientKeyArmed`,
+  `ageRecipient`, `clientKeyPath`, `aiMeterUrl`, `aiMeterHealthUrl`, and `broadwell.lanAddress`.
+
+## Checks
+
+| Check | What it proves | Cost |
+| ----- | -------------- | ---- |
+| `checks.x86_64-linux.broadwell-config` | the module, by evaluation: the address, the profile, the trust bundle, the route, armed and unarmed, the refusals | seconds |
+| `checks.x86_64-linux.broadwell-boot` | a VM boots the configuration twice: the address before and after reboot, the MAC, the secret, the certificate chain, and the verify script's five sections run in the guest, with four refusals | about 3 minutes |
+| `checks.x86_64-linux.broadwell-deploy` | the deploy script against a scripted machine (`tests/broadwell-deploy-scenarios.sh`): every refusal and what it protects, what it puts on the machine's stdin, its exit codes; real `ssh-to-age` on keys made in the build | under a minute |
+| `checks.x86_64-linux.ai-meter-vm` | the server side: the LAN door's registry entries, a client on another host, the persistent key in the proxy's mirror | minutes |
+
+The VM has no host key of the kind sops-nix uses and no GPU: it proves the unarmed host, and the armed host's
+configuration by evaluation. The armed host on real hardware is what `deploy-broadwell verify --calls` proves.
 
 ## Traps
 
 - **`builtins.pathExists hardware`** guards the hardware import: without it every eval of the `vm` profile (and every
   eval before the file is tracked) would fail on a file only the installed profile owns.
 - **A new `.nix` file must be `git add`-ed (or `git add -N`-ed) before any eval** (as for kaby): the flake reads
-  tracked files only.
+  tracked files only. A file only in the index stays invisible while the auto-commit daemon is stalled.
+- **A script fed on stdin (`bash -s`) is read lazily**: a command inside it that reads stdin eats the rest of it, and
+  the script ends early with exit 0. `broadwell-verify.sh` moves itself to fd 3 for that reason; keep that guard.
+- **Values that cross to another shell are one quoted word each** (`quote` in the deploy script, `lib.escapeShellArg`
+  in the test): an unquoted `a;b;` in a sourced facts file ran `b` as a command.
+- **The health gate reads the body**, not the status: Caddy answers 200 from its own error pages. The check is
+  `{"status":"ok"}`.
+- **A certificate for a test is a Nix string in the test file**: `*.pem` is gitignored, so a copied file is not
+  tracked; the door's leaf of 2026-12-13 is pinned with `openssl verify -attime` at a time inside its validity.
+- **The profile `broadwell-lan` matches no interface** (type ethernet, autoconnect): eth0 in the VM, `eno1` on the
+  laptop. The verify script takes the device from the default route instead of naming one.
 - **greetd is anchored to `multi-user.target`** because nothing sets `graphical.target` as the default target on this
   host (there is no display-manager service); without the line the compositor never started after the first deploy.
 - **The desktop is off in the `vm` profile** (`broadwell.desktop.enable = profile == "system"`), so the boot test
@@ -135,7 +220,12 @@ which state it is.
 
 ## Open items
 
-- Never installed at the time of writing; nothing is verified on real hardware.
+- The static address, the client key and the AI route are not on the machine yet (2026-12-13): it has been off the LAN
+  since the install was verified. The deploy is the five steps above.
+- `192.168.1.151`, the DNS backup node, still answered `broadwell.home.lan` with evo-x2's address on 2026-12-13 (a
+  generation behind; not this host's to deploy).
+- No armed VM test: the armed host is proven by evaluation, by evo-x2's real render, by the deploy app's recipient
+  check and by `verify --calls` on the machine.
 - No monitoring, no offsite inclusion.
 - The labwc desktop is a second copy of `platforms/nixos/rpi3/desktop.nix` (candidate for one shared module).
 - No battery warning in the session (labwc has no bar).
