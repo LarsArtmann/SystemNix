@@ -32,7 +32,7 @@ in
   specialArgs = {
     inherit (inputs) nix-ssh-config;
     # The desktop reads packages.<system>.default from it.
-    helium = inputs.helium;
+    inherit (inputs) helium;
   };
 
   modules = [
