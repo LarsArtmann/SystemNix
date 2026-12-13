@@ -199,11 +199,13 @@ let
         )
         {
           users.primaryUser = "root";
-          services.ai-meter = {
+          # Deep merge, not `//`: a setting under clients.<name> must not
+          # replace the whole clients set and drop vmtest's user (found
+          # 2026-12-13, when the first setting under a second client came).
+          services.ai-meter = lib.recursiveUpdate {
             enable = true;
             clients.vmtest.user = "root";
-          }
-          // settings;
+          } settings;
         }
       ];
     }).config;
