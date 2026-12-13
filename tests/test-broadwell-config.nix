@@ -7,16 +7,16 @@
 #
 # There is no install image for this host (it is installed from the stock NixOS
 # installer), so unlike kaby nothing here compares two hosts. What is pinned
-# instead:
-# the installed configuration's own shape (DNS record, DHCP on every device,
-# the two labelled partitions, the desktop, key-only accounts), and the rule
-# that decides when the provider keys are declared. That rule is exercised
-# on fixtures in all four of its states; the real host is read only as an
-# implication, so the test does not flip on the day its age recipient is
-# registered.
+# instead: the installed configuration's own shape (DNS record, the static
+# wired profile, the two labelled partitions, the desktop, key-only accounts),
+# the AI route (the box holds no provider key: the ai-meter client key, the
+# LAN door's URL and the CA that signs it), and the rule that decides when
+# the client key is declared. That rule is exercised on fixtures in all four
+# of its states; the real host is read only as an implication, so the test
+# does not flip on the day its age recipient is registered.
 #
 # tests/test-broadwell-boot.nix boots the installed profile and proves it
-# comes back after a reboot.
+# comes back after a reboot, on the same address.
 {
   pkgs,
   inputs,
@@ -27,19 +27,37 @@ let
 
   installed = inputs.self.nixosConfigurations.broadwell.config;
 
-  broadwellRecord = (import ../platforms/common/dns-local.nix).hostRecords.broadwell;
+  dnsLocal = import ../platforms/common/dns-local.nix;
+  broadwellRecord = dnsLocal.hostRecords.broadwell;
+  aiMeterApi = import ../platforms/common/ai-meter-api.nix;
 
-  armed = installed.broadwell.crush.providerKeysArmed;
+  lan = installed.networking.local;
+  lanPrefix = lib.last (lib.splitString "/" lan.subnet);
+  lanProfile = installed.networking.networkmanager.ensureProfiles.profiles.broadwell-lan or null;
+
+  armed = installed.broadwell.crush.clientKeyArmed;
   declaredKeys = builtins.attrNames installed.sops.secrets;
-  providerKeys = [
-    "zai_api_key"
-    "gemini_api_key"
-    "minimax_api_key"
-  ];
+  clientKey = "ai-meter-client-key";
 
   larsHome = installed.home-manager.users.lars;
   rcText = larsHome.xdg.configFile."crush/crushrc".text;
   crushJson = larsHome.xdg.configFile."crush/crush.json".text;
+
+  # The CA the box trusts for the LAN door, as the platform module read it
+  # out of the dnsblockd nodes' own trust anchor.
+  trustedCertificates = installed.security.pki.certificates;
+  dnsblockdCaPem = lib.head trustedCertificates;
+
+  # The lines of the rc that route a provider through the door, and the
+  # health gate in front of them, as the test looks for them.
+  meteredLine =
+    upstream:
+    ''provider add ${upstream} --base-url "${installed.broadwell.crush.aiMeterUrl}${aiMeterApi.upstreamPath upstream}" --api-key "$(cat ${installed.broadwell.crush.clientKeyPath})" --disable false'';
+  meteredZai = meteredLine "zai";
+  meteredGemini = meteredLine "gemini";
+  healthGate =
+    ''[ "$(curl -fsS --max-time 3 "${installed.broadwell.crush.aiMeterUrl}${aiMeterApi.healthPath}" 2>/dev/null)" = '{"status":"ok"}' ]; then'';
+  rendererZaiLine = "crush_key zai zai_api_key";
 
   # The arming rule on fixtures: the `.sops.yaml` text and the encrypted
   # file's text, through the REAL module.
@@ -54,7 +72,7 @@ let
     + lib.concatMapStrings (
       r: "        - recipient: ${r}\n          enc: |\n            LS0tCg==\n"
     ) recipients
-    + "    mac: ENC[AES256_GCM,data:x]\nzai_api_key: ENC[AES256_GCM,data:y]\n";
+    + "    mac: ENC[AES256_GCM,data:x]\nclient_key: ENC[AES256_GCM,data:y]\n";
   armedWith =
     sopsYamlText: keyFileText:
     (lib.nixosSystem {
@@ -70,10 +88,10 @@ let
         {
           system.stateVersion = "27.05";
           broadwell.crush.sopsYaml = pkgs.writeText "sops.yaml" sopsYamlText;
-          broadwell.crush.providerKeysFile = pkgs.writeText "crush.yaml" keyFileText;
+          broadwell.crush.clientKeyFile = pkgs.writeText "ai-meter-broadwell.yaml" keyFileText;
         }
       ];
-    }).config.broadwell.crush.providerKeysArmed;
+    }).config.broadwell.crush.clientKeyArmed;
 
   cases = [
     {
@@ -81,20 +99,63 @@ let
       pass = installed.broadwell.lanAddress == broadwellRecord;
     }
     {
-      name = "installed: the desktop and crush are on, NetworkManager with them";
+      name = "installed: the static profile, the desktop and crush are on, NetworkManager with them";
       pass =
-        installed.broadwell.desktop.enable
+        installed.broadwell.staticAddress.enable
+        && installed.broadwell.desktop.enable
         && installed.broadwell.crush.enable
         && installed.networking.networkmanager.enable;
     }
     {
-      name = "installed: DHCP everywhere: no connection profile and no no-auto-default";
-      pass =
-        installed.networking.networkmanager.ensureProfiles.profiles == { }
-        && !((installed.networking.networkmanager.settings.main or { }) ? no-auto-default);
+      name = "installed: NetworkManager makes no default profile for a wired device";
+      pass = installed.networking.networkmanager.settings.main.no-auto-default == "*";
     }
     {
-      name = "installed: NetworkManager keeps the hardware MAC on the jack and the radio (the lease hangs on it)";
+      name = "installed: exactly one connection profile, broadwell-lan";
+      pass =
+        builtins.attrNames installed.networking.networkmanager.ensureProfiles.profiles == [
+          "broadwell-lan"
+        ]
+        && lanProfile != null;
+    }
+    {
+      name = "installed: broadwell-lan is a manual ethernet profile that is not pinned to an interface name";
+      pass =
+        lanProfile != null
+        &&
+          lanProfile.connection == {
+            id = "broadwell-lan";
+            type = "ethernet";
+            autoconnect = true;
+          };
+    }
+    {
+      name = "installed: broadwell-lan carries the DNS record with the LAN prefix and gateway";
+      pass =
+        lanProfile != null
+        && lanProfile.ipv4.method == "manual"
+        && lanProfile.ipv4.address1 == "${broadwellRecord}/${lanPrefix},${lan.gateway}"
+        && lanProfile.ipv4.gateway == lan.gateway;
+    }
+    {
+      name = "installed: broadwell-lan resolves through both dnsblockd nodes, the virtual address first";
+      pass = lanProfile != null && lanProfile.ipv4.dns == "${lan.virtualIP};${lan.piIP};";
+    }
+    {
+      name = "installed: networking.local.lanIP means this machine";
+      pass = lan.lanIP == broadwellRecord;
+    }
+    {
+      # Whichever profile is first at boot decides the address (kaby,
+      # 2026-12-10); the explicit activation is what makes it the declared one.
+      name = "installed: writing the profile is followed by switching it up";
+      pass =
+        lib.any (line: lib.hasSuffix "nmcli connection up broadwell-lan" line) (
+          lib.toList installed.systemd.services.NetworkManager-ensure-profiles.serviceConfig.ExecStartPost
+        );
+    }
+    {
+      name = "installed: NetworkManager keeps the hardware MAC on the jack and the radio (the static address and the published name hang on it)";
       pass =
         installed.networking.networkmanager.ethernet.macAddress == "permanent"
         && installed.networking.networkmanager.wifi.macAddress == "permanent";
@@ -187,25 +248,38 @@ let
         && larsHome.programs.ssh.settings.evo-x2.data.HostName == "192.168.1.150";
     }
     {
+      # The door's name is a contract file both hosts import (evo-x2's
+      # registry asserts the name against the same list).
+      name = "installed: the AI route is evo-x2's ai-meter over the LAN door, a name the fleet's DNS list carries";
+      pass =
+        installed.broadwell.crush.aiMeterUrl == "https://${aiMeterApi.subdomain}.${installed.networking.domain}"
+        && builtins.elem aiMeterApi.subdomain dnsLocal.localSubdomains
+        && installed.broadwell.crush.clientKeyPath == "/run/secrets/${clientKey}";
+    }
+    {
+      name = "installed: exactly one certificate is trusted on top of the public bundle: the dnsblockd CA, one PEM block";
+      pass =
+        trustedCertificates == [ dnsblockdCaPem ]
+        && lib.hasPrefix "-----BEGIN CERTIFICATE-----\n" dnsblockdCaPem
+        && lib.hasSuffix "\n-----END CERTIFICATE-----" dnsblockdCaPem
+        && builtins.length (lib.splitString "-----BEGIN CERTIFICATE-----" dnsblockdCaPem) == 2
+        && !lib.hasInfix "\n " dnsblockdCaPem;
+    }
+    {
       name = "installed: while unarmed, no secret is declared";
       pass = armed || declaredKeys == [ ];
     }
     {
-      name = "installed: once armed, exactly the three provider keys are declared for lars";
+      name = "installed: once armed, exactly the ai-meter client key is declared for lars, and no provider key";
       pass =
         !armed
         || (
-          lib.sort builtins.lessThan declaredKeys == lib.sort builtins.lessThan providerKeys
-          && builtins.all (
-            name:
-            let
-              secret = installed.sops.secrets.${name};
-            in
-            secret.sopsFile == installed.broadwell.crush.providerKeysFile
-            && secret.owner == "lars"
-            && secret.group == "users"
-            && secret.mode == "0400"
-          ) providerKeys
+          lib.sort builtins.lessThan declaredKeys == [ clientKey ]
+          && installed.sops.secrets.${clientKey}.sopsFile == installed.broadwell.crush.clientKeyFile
+          && installed.sops.secrets.${clientKey}.key == "client_key"
+          && installed.sops.secrets.${clientKey}.owner == "lars"
+          && installed.sops.secrets.${clientKey}.group == "users"
+          && installed.sops.secrets.${clientKey}.mode == "0400"
         );
     }
     {
@@ -213,11 +287,11 @@ let
       pass = armedWith (sopsYaml null) (keyFile [ ]) == false;
     }
     {
-      name = "arming rule: anchor registered, file not re-encrypted, not armed";
+      name = "arming rule: anchor registered, file not encrypted for it, not armed";
       pass = armedWith (sopsYaml (recipient "b")) (keyFile [ (recipient "e") ]) == false;
     }
     {
-      name = "arming rule: anchor registered and file re-encrypted, armed";
+      name = "arming rule: anchor registered and file encrypted for it, armed";
       pass = armedWith (sopsYaml (recipient "b")) (keyFile [
         (recipient "e")
         (recipient "b")
@@ -235,14 +309,35 @@ let
   broken = map (case: case.name) (builtins.filter (case: !case.pass) cases);
 
   rcFile = pkgs.writeText "broadwell-crushrc" rcText;
+  caFile = pkgs.writeText "broadwell-dnsblockd-ca.pem" dnsblockdCaPem;
+  # sha256 of the CA's DER form. The certificate is the one in
+  # platforms/nixos/system/dns-blocker-config.nix; a rotated CA updates it.
+  dnsblockdCaDerSha256 = "eea9e1be592b9d7b194a08714a2bfbeca67f961d307b214cd2ce82c6b60d4988";
 
-  rcChecks = pkgs.runCommand "broadwell-config-test" { } ''
+  rcChecks = pkgs.runCommand "broadwell-config-test" { nativeBuildInputs = [ pkgs.openssl ]; } ''
     fail() { echo "broadwell-config test FAILED: $1" >&2; exit 1; }
     bash -n ${rcFile} || fail "broadwell's rendered crushrc is not valid bash"
-    grep -qF -- 'crush_key zai zai_api_key' ${rcFile} \
-      || fail "broadwell's rendered crushrc no longer wires the zai key file"
+    grep -qF -- '${rendererZaiLine}' ${rcFile} \
+      || fail "broadwell's rendered crushrc lost the renderer's zai key line, which the metered provider add overrides"
     grep -qF -- 'if crush_at_least 0.105; then' ${rcFile} \
       || fail "broadwell's rendered crushrc lost the version gate around default-mode"
+    grep -qF -f ${pkgs.writeText "metered-zai" meteredZai} ${rcFile} \
+      || fail "broadwell's rendered crushrc no longer routes zai through the ai-meter LAN door"
+    grep -qF -f ${pkgs.writeText "metered-gemini" meteredGemini} ${rcFile} \
+      || fail "broadwell's rendered crushrc no longer routes gemini through the ai-meter LAN door"
+    grep -qF -f ${pkgs.writeText "health-gate" healthGate} ${rcFile} \
+      || fail "broadwell's rendered crushrc lost the body-checked health gate in front of the metered providers"
+    # Later statements win: the metered line must follow the renderer's.
+    key_line=$(grep -nF -- '${rendererZaiLine}' ${rcFile} | cut -d: -f1)
+    metered_line=$(grep -nF -f ${pkgs.writeText "metered-zai" meteredZai} ${rcFile} | cut -d: -f1)
+    test -n "$key_line" && test -n "$metered_line" && test "$key_line" -lt "$metered_line" \
+      || fail "the metered zai line does not follow the renderer's crush_key line"
+    openssl x509 -in ${caFile} -noout -checkend 86400 2>/dev/null \
+      || fail "the dnsblockd CA broadwell trusts expires within a day (rotate it in platforms/nixos/system/dns-blocker-config.nix)"
+    test "$(openssl x509 -in ${caFile} -outform DER | sha256sum | cut -d' ' -f1)" = "${dnsblockdCaDerSha256}" \
+      || fail "the certificate in security.pki.certificates is not the dnsblockd CA of platforms/nixos/system/dns-blocker-config.nix"
+    test "$(openssl x509 -in ${caFile} -noout -ext basicConstraints | tail -n 1 | tr -d ' ')" = "CA:TRUE" \
+      || fail "the certificate in security.pki.certificates is not a CA"
     touch $out
   '';
 in
