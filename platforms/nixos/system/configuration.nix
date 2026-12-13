@@ -11,6 +11,11 @@ let
   inherit (import ../../common/browser-extensions.nix) keePassXcBrowserSettings;
   theme = import ../../common/theme.nix;
 
+  # visionreviewd's model: the llama-vlm server alias and the daemon's
+  # config read one id, so the daemon cannot name a model the server does
+  # not serve.
+  visionreviewdModel = "gemma-4-e4b-uncensored";
+
   # Website-fleet sites reviewed by visionreviewd: site name → live URL.
   # Mirrors the vision-review-agent repo's docs/activation/
   # visionreviewd-websites-17.json (sourceURLs + per-site screenshot globs
@@ -490,11 +495,11 @@ in
     system.stateVersion = "25.11";
 
     # visionreviewd daemon config — generated from visionreviewdSites (above).
-    # No secrets inside (loopback llama-vlm captioner, keyless), so
+    # No secrets inside (loopback llama-vlm server, keyless), so
     # environment.etc is the honest home; revisit if an API key ever appears.
     environment.etc."visionreviewd/config.json".text = builtins.toJSON {
-      model = "nsfwcaption-qwen3-vl-8b-v3";
-      baseUrl = "http://127.0.0.1:${toString ports.llama-vlm-cap}/v1";
+      model = visionreviewdModel;
+      baseUrl = "http://127.0.0.1:${toString ports.llama-vlm-e4b}/v1";
       dataDir = "/var/lib/visionreviewd/data";
       reviewsDir = "/var/lib/visionreviewd/reviews";
       interval = "10m";
@@ -1702,15 +1707,17 @@ in
       # design until flm returns or the env is re-pointed.
       gatus-coverage-audit.allowPorts = [ ports.fastflowlm ];
 
-      # llama.cpp VLM servers (iGPU, socket-activated) — NSFW-audit captioning
-      # stack. Replaces the ad-hoc nohup llama-server processes from the
-      # 2026-09-18/19 Immich audit sessions. Public ports 8127 (verdict model)
-      # and 8128 (caption model), OpenAI-compatible at /v1/chat/completions.
-      # E4B needs max_tokens >= 2500 (chain-of-thought); nsfwcaption is a pure
-      # captioner. accelerator = "igpu" since 2026-12-05 (both models in
-      # GTT on the HIP build, llama-chat's flags; sandbox-soaked, real vision
-      # request probed) — see the llama-vlm.nix header for the ROCm wedge
-      # history and the soak-test rule before killing any manual server.
+      # llama.cpp VLM server (iGPU, socket-activated): the vision model
+      # visionreviewd reviews with. Public port 8127, OpenAI-compatible at
+      # /v1/chat/completions. The model answers only with an output budget
+      # above its thinking (80 tokens return empty content, 3000 the
+      # description); visionreviewd sends no limit.
+      # accelerator = "igpu" since 2026-12-05 (the model in GTT on the HIP
+      # build, llama-chat's flags; sandbox-soaked, real vision request probed)
+      # -- see the llama-vlm.nix header for the ROCm wedge history and the
+      # soak-test rule before killing any manual server. The second server,
+      # cap (a caption fine-tune), was removed on 2026-12-13 after the health
+      # hub's boot-time sweep cold-loaded both for three probes each.
       llama-vlm = {
         enable = true;
         accelerator = "igpu";
@@ -1720,33 +1727,22 @@ in
             backendPort = ports.llama-vlm-e4b-backend;
             modelPath = "/data/ai/models/jan/llamacpp/models/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-Q8_K_P/model.gguf";
             mmprojPath = "/data/ai/models/jan/llamacpp/models/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-Q8_K_P/mmproj.gguf";
-            keepAlive = "1h";
-            memoryMax = "16G";
-          };
-          cap = {
-            port = ports.llama-vlm-cap;
-            backendPort = ports.llama-vlm-cap-backend;
-            # Snapshot-hash path from the llama-server -hf download
-            # (2026-09-18). Update after any re-download.
-            modelPath = "/data/ai/cache/huggingface/hub/models--GitMylo--nsfwcaption-qwen3-vl-8b-v3-gguf/snapshots/eb52b76411f34ea197558ec03eb15b2814d1b0c2/NSFWCaption-v3-Qwen3-VL-8B-Q8_0.gguf";
-            mmprojPath = "/data/ai/cache/huggingface/hub/models--GitMylo--nsfwcaption-qwen3-vl-8b-v3-gguf/snapshots/eb52b76411f34ea197558ec03eb15b2814d1b0c2/mmproj-NSFWCaption-v3.gguf";
-            # Stable /v1/models id — the default is the raw snapshot path
-            # (verified live 2026-09-22), which visionreviewd's config and
-            # doctor model check would otherwise have to embed verbatim.
-            # Alias-only: chat consumers ignore the model name anyway.
+            # Stable /v1/models id: the default is the raw model path, which
+            # visionreviewd's config and doctor model check would otherwise
+            # have to embed verbatim.
             extraArgs = [
               "--alias"
-              "nsfwcaption-qwen3-vl-8b-v3"
+              visionreviewdModel
             ];
-            keepAlive = "2h";
+            keepAlive = "1h";
             memoryMax = "16G";
           };
         };
       };
 
       # visionreviewd — event-sourced UI review daemon (vision-review-agent).
-      # Reviews the website-fleet screenshots with llama-vlm's caption model:
-      # baseUrl points at the socket-activated captioner (ports.llama-vlm-cap,
+      # Reviews the website-fleet screenshots with llama-vlm's e4b model:
+      # baseUrl points at the socket-activated server (ports.llama-vlm-e4b,
       # on the iGPU since 2026-12-05). llamaServer.enable stays FALSE: the
       # upstream llama unit would re-introduce an always-on ~10 GB model
       # server this host already solved with llama-vlm's idle-unload sockets
