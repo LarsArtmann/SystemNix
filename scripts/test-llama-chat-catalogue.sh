@@ -249,7 +249,7 @@ run_case_think() {
   out="$(
     bash -c '
       set -uo pipefail
-      LIB="$1" EXECSTART="$6" CRUSH_RC="$3" HEAD="$4" MAX="$5"
+      LIB="$1" CRUSH_RC="$2" HEAD="$3" MAX="$4" EXECSTART="$5"
       export LLAMA_CHAT_TEMPLATE_HEAD_BYTES="$HEAD" LLAMA_CHAT_TEMPLATE_MAX_BYTES="$MAX"
       report_pass() { printf "VERDICT=pass %s\n" "$*"; }
       report_fail() { printf "VERDICT=fail %s\n" "$*"; }
