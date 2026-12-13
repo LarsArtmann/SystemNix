@@ -29,6 +29,15 @@
 #      default render is pinned byte for byte — and lands exactly where the
 #      proxy reads it once set, with nothing else moving. The real binary
 #      then boots on the part of that render the locked proxy knows.
+#   9. Clients and the LAN API door (2026-12-13): at the defaults none of it
+#      exists and `lanApi.enable` alone changes nothing in the proxy's
+#      config. A client on ANOTHER host renders like a local one and gets its
+#      key from a sops secret both hosts render, copied into the mirror only
+#      (no consumer copy without a user), and that key authenticates. A
+#      LOCAL client that asks for an env file gets it: the first cut of the
+#      persistent-key mint dropped every env file for local clients (an
+#      `else` branch swallows the `+` after it), so the file is the fact.
+#      The registry and catalog entries of the door are pinned by shape.
 {
   pkgs,
   inputs,
@@ -90,6 +99,20 @@ let
     http.server.ThreadingHTTPServer(("127.0.0.1", 4318), Handler).serve_forever()
   '';
 
+  # A client on ANOTHER host (broadwell's crush on evo-x2): its key is a
+  # sops secret both hosts render. The content is a fixture; nothing here
+  # decrypts it. The VM reads it from its own file (mock-sops cannot
+  # decrypt), see the node below.
+  farawayKeyFile = pkgs.writeText "ai-meter-faraway.yaml" ''
+    sops:
+      age:
+        - recipient: age1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+          enc: |
+            LS0tCg==
+      mac: ENC[AES256_GCM,data:x]
+    client_key: ENC[AES256_GCM,data:y]
+  '';
+
   # Same shape the sops template renders; keys are fake (the VM never talks
   # to a real upstream: the "dead" upstream points at a closed port, and the
   # fake one stands in for a local model server, on llama-chat's registered
@@ -107,6 +130,10 @@ let
           {
             name = "vmtest";
             key_file = "/run/ai-meter-keys/config/vmtest";
+          }
+          {
+            name = "faraway";
+            key_file = "/run/ai-meter-keys/config/faraway";
           }
         ];
         upstreams = [
@@ -142,7 +169,7 @@ let
   # module). The module's own assertions are NOT checked here: they fire in
   # the VM node's system build, which is what the negative legs
   # (scripts/negative-test-lints.sh, group aimeter) build.
-  renderModule =
+  renderConfig =
     settings:
     (pkgs.nixos {
       imports = [
@@ -175,10 +202,25 @@ let
           // settings;
         }
       ];
-    }).config.sops.templates."ai-meter-config".content;
+    }).config;
+  renderModule = settings: (renderConfig settings).sops.templates."ai-meter-config".content;
 
   defaultRender = renderModule { };
   defaultConfig = builtins.fromJSON defaultRender;
+  defaultMachine = renderConfig { };
+
+  # The LAN API door, on, with one client on another host (no user here).
+  lanConfig = renderConfig {
+    lanApi.enable = true;
+    clients.faraway.persistentKey = {
+      sopsFile = farawayKeyFile;
+      key = "client_key";
+    };
+    clients.faraway.priority = "interactive";
+  };
+  lanClients = (builtins.fromJSON lanConfig.sops.templates."ai-meter-config".content).clients;
+  lanEntry = lanConfig.services.integration.ai-meter-api;
+  lanSecret = lanConfig.sops.secrets.ai-meter-client-faraway-key;
 
   # Every optional field the module can set, at values that differ from the
   # proxy's own defaults so a dropped field cannot pass as a default. The VM
@@ -310,6 +352,65 @@ let
           stale_seconds = 400;
         };
       message = "quota_source must render url (the quotaboard default), poll_seconds and stale_seconds";
+    }
+    {
+      assertion =
+        !(defaultMachine.services.integration ? ai-meter-api)
+        && !(defaultMachine.services.catalog ? ai-meter-api)
+        && lib.sort builtins.lessThan (builtins.attrNames defaultMachine.sops.secrets) == [
+          "ai-meter-gemini-key"
+          "ai-meter-synthetic-key"
+          "ai-meter-zai-key"
+        ];
+      message = "at the defaults there is no LAN API entry, no catalog entry for it and no persistent client secret";
+    }
+    {
+      assertion = renderModule { lanApi.enable = true; } == defaultRender;
+      message = "the LAN API door is a Caddy and registry fan-out: it must not change the proxy's own config";
+    }
+    {
+      assertion = lanClients == [
+        {
+          name = "faraway";
+          key_file = "/run/ai-meter-keys/config/faraway";
+          priority = "interactive";
+        }
+        {
+          name = "vmtest";
+          key_file = "/run/ai-meter-keys/config/vmtest";
+        }
+      ];
+      message = "a client on another host must render like a local one: the mirror's key file, then its priority";
+    }
+    {
+      assertion =
+        lanSecret.sopsFile == farawayKeyFile
+        && lanSecret.key == "client_key"
+        && lanSecret.owner == "ai-meter"
+        && lanSecret.group == "ai-meter"
+        && lanSecret.mode == "0400";
+      message = "a persistent client key must be one sops secret, ai-meter-owned and 0400";
+    }
+    {
+      assertion =
+        lanEntry.subdomain == "ai-meter-api"
+        && lanEntry.unit == "ai-meter"
+        && lanEntry.port == 8107
+        && lanEntry.vHost.layer == "plain"
+        && lanEntry.vHost.lanOnly
+        && lanEntry.noDashboardTile
+        && lanEntry.homepage == null
+        && !lanEntry.monitored
+        && lanEntry.oidc == null
+        && map (check: check.url) lanEntry.checks == [ "https://ai-meter-api.home.lan/health" ];
+      message = "the LAN API entry must be a plain, LAN-only, tile-less door to the proxy with one HTTPS health check";
+    }
+    {
+      assertion =
+        lanConfig.services.catalog.ai-meter-api.subdomain == "ai-meter-api"
+        && lanConfig.services.catalog.ai-meter-api.port == 8107
+        && lanConfig.services.catalog.ai-meter-api.healthPath == "/health";
+      message = "the catalog entry of the LAN API door must agree with the registry entry";
     }
   ];
 
