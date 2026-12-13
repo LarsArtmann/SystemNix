@@ -308,14 +308,20 @@ in
             named = [line for line in lines if line.startswith("FAIL") and expected in line]
             assert named, f"{where}, {name}: no FAIL line names {expected!r}:\n{out}"
 
-        # The running system is not the one claimed.
+        # The running system is not the one claimed. Each refusal asks the
+        # script for its own section only: the route section's two crush
+        # starts cost 40 seconds, and the verdict does not depend on them.
         refused(
             "another system",
-            "; export EXPECTED=/nix/store/not-this-system",
+            "; export CHECKS=system EXPECTED=/nix/store/not-this-system",
             "the running system is the configuration's toplevel",
         )
         # Declared armed, but there is no key.
-        refused("armed without a key", "; export ARMED=true", "the ai-meter client key is rendered for lars, mode 0400")
+        refused(
+            "armed without a key",
+            "; export CHECKS=key ARMED=true",
+            "the ai-meter client key is rendered for lars, mode 0400",
+        )
         # An input the caller forgot is the caller's mistake, named as one.
         refused("a missing input", "; unset HEALTH", "HEALTH is not set")
         # A section that does not exist.
