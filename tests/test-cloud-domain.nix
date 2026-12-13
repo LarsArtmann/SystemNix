@@ -64,7 +64,7 @@ let
   # Per-host records (dns-local.nix hostRecords): every host must be in both
   # resolvers' local records with its own address, and no host may also be a
   # service subdomain (the exact record would then shadow the service).
-  hostRecords = (import ../platforms/common/dns-local.nix).hostRecords;
+  inherit ((import ../platforms/common/dns-local.nix)) hostRecords;
   hostNames = builtins.attrNames hostRecords;
   shadowedHosts = builtins.filter (h: builtins.elem h subdomains) hostNames;
   hostsNotOnEvox2 = builtins.filter (

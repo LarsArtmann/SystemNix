@@ -46,7 +46,7 @@
   ...
 }:
 let
-  lib = pkgs.lib;
+  inherit (pkgs) lib;
 
   broadwell = import ../systems/broadwell-modules.nix {
     inherit inputs;

@@ -403,7 +403,7 @@ let
           "multiExtraExec"
         ];
         defaultExec = igpuExec;
-        multiExec = multiExec;
+        inherit multiExec;
         multiExtraExec = multiExtra.systemd.services.llama-chat.serviceConfig.ExecStart;
         defaultContext = slotContext igpu;
         multiContext = slotContext multi;
@@ -467,8 +467,8 @@ let
           "metered"
           "wantMetered"
         ];
-        plain = crushLensRc.plain;
-        thinking = crushLensRc.thinking;
+        inherit (crushLensRc) plain;
+        inherit (crushLensRc) thinking;
         metered = crushLensRc.metered "" 8107;
         inherit
           wantPlainProvider

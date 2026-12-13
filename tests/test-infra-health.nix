@@ -49,7 +49,7 @@ let
   # module key).
   nixosServiceModule = name: "${inputs.nixpkgs}/nixos/modules/${name}";
 
-  ports = (import ../lib/default.nix lib).ports;
+  inherit ((import ../lib/default.nix lib)) ports;
 
   evalConfig =
     extra:

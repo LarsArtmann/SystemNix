@@ -40,7 +40,6 @@ in
 
   nodes.machine =
     {
-      lib,
       pkgs,
       ...
     }:
