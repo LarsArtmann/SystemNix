@@ -1,4 +1,4 @@
-# llama-chat router catalogue assertion (2026-12-06) — sourced by
+# llama-chat assertions (2026-12-06, 2026-12-13) — sourced by
 # scripts/post-deploy-check.sh and pinned by
 # scripts/test-llama-chat-catalogue.sh (flake check
 # llama-chat-catalogue-selftest), so every verdict leg is fixture-proven
@@ -14,8 +14,18 @@
 #   (2) nothing is LOADED at rest (`load-on-startup = false`) — a boot that maps
 #       23.4 GB is the freeze #40/#43 seed.
 #
-# Requires from the sourcing script: PORT_LLAMA_CHAT (integration manifest),
-# report_pass/report_fail/report_skip, and systemctl/curl/sed/grep on PATH.
+# The second assertion (2026-12-13) reads no endpoint: every crush model
+# record that declares reasoning levels over a preset model must name levels
+# the brain's chat template accepts. The template lives in the GGUF, so the
+# list in services.llama-chat.reasoningEfforts and the literal pins in the
+# tests are a copy of it: a brain swap or a template change that moves the
+# levels turns every thinking request at such a level into an HTTP 400, with
+# nothing red at eval.
+#
+# Requires from the sourcing script: PORT_LLAMA_CHAT (integration manifest;
+# catalogue), CRUSH_RC (the deployed crushrc; thinking levels), and
+# report_pass/report_fail/report_skip/report_warn, plus
+# systemctl/curl/head/sed/grep/tr/sort on PATH.
 # shellcheck shell=bash disable=SC2034  # sourced, never executed
 
 check_llama_chat_catalogue() {
@@ -70,4 +80,163 @@ check_llama_chat_catalogue() {
   else
     report_pass "llama-chat router - /v1/models lists all ${total} preset model(s), none loaded"
   fi
+}
+
+# How a chat template states its reasoning levels. Qwen4's template tests
+# membership in a tuple that also holds the `off` sentinel; a template may
+# instead compare the variable against literals. Both forms are read.
+LLAMA_CHAT_EFFORT_DECL_RE="reasoning_effort (not )?in ?\\([^)]*\\)|reasoning_effort *(==|!=) *['\"][A-Za-z_]+['\"]"
+
+# llama_chat_template_levels <template-file>
+# The effort levels a chat template declares, one per line, sorted. The file
+# is the GGUF itself (the template is a metadata string ahead of the tensor
+# data, so a prefix read touches no weight: 10.9 MB into the 28 GB Qwen4
+# shard, 2026-12-13) or a chat-template-file. Returns 2 when the file cannot
+# be read and 1 when no declaration is inside the prefix: a GGUF keeps its
+# metadata before the tensors but not always before the tokenizer arrays, so
+# the prefix starts at LLAMA_CHAT_TEMPLATE_HEAD_BYTES and doubles up to
+# LLAMA_CHAT_TEMPLATE_MAX_BYTES. `off` and `none` are the template's words for
+# "no reasoning", not levels.
+llama_chat_template_levels() {
+  local file=$1
+  local size=${LLAMA_CHAT_TEMPLATE_HEAD_BYTES:-33554432}
+  local max=${LLAMA_CHAT_TEMPLATE_MAX_BYTES:-536870912}
+  local decl levels
+  [ -r "$file" ] || return 2
+  while :; do
+    decl="$(head -c "$size" -- "$file" 2>/dev/null |
+      LC_ALL=C grep -a -o -E "$LLAMA_CHAT_EFFORT_DECL_RE" 2>/dev/null | sort -u || true)"
+    [ -n "$decl" ] && break
+    [ "$size" -ge "$max" ] && return 1
+    size=$((size * 2))
+  done
+  levels="$(printf '%s\n' "$decl" |
+    LC_ALL=C grep -o -E "['\"][A-Za-z_]+['\"]" | tr -d "'\"" |
+    LC_ALL=C grep -v -x -E 'off|none' | sort -u || true)"
+  [ -n "$levels" ] || return 1
+  printf '%s\n' "$levels"
+}
+
+# llama_chat_preset_model <preset> <alias>
+# The file that carries the brain's chat template: the section's
+# chat-template-file when it names one, else its model (the GGUF's own
+# template). Prints nothing when the alias has neither.
+llama_chat_preset_model() {
+  local preset=$1 alias=$2 esc section file c
+  esc=$alias
+  for c in '\' '.' '[' ']' '*' '^' '$'; do
+    esc=${esc//"$c"/\\$c}
+  done
+  section="$(sed -n "/^\[$esc\]\$/,/^\$/p" "$preset" 2>/dev/null || true)"
+  [ -n "$section" ] || return 1
+  file="$(printf '%s\n' "$section" | sed -n 's/^chat-template-file = //p' | head -1)"
+  [ -n "$file" ] || file="$(printf '%s\n' "$section" | sed -n 's/^model = //p' | head -1)"
+  [ -n "$file" ] || return 1
+  printf '%s\n' "$file"
+}
+
+# llama_chat_rc_reasoning_records <crushrc> <preset>
+# Every crush model record that declares reasoning levels over a model the
+# preset serves: "<alias>|<levels, comma-separated>|<default effort or empty>"
+# per line. A record over an id the preset does not serve is another
+# provider's model and is not this check's.
+llama_chat_rc_reasoning_records() {
+  local rcfile=$1 preset=$2 line rest id alias levels default toks i
+  while IFS= read -r line; do
+    case "$line" in
+      *'model add '*) ;;
+      *) continue ;;
+    esac
+    case "$line" in
+      *'--reasoning-level '*) ;;
+      *) continue ;;
+    esac
+    rest="$(printf '%s' "$line" | sed -E 's/"[^"]*"//g; s/^[[:space:]]*//')"
+    read -r -a toks <<<"$rest"
+    [ "${toks[0]:-}" = model ] && [ "${toks[1]:-}" = add ] || continue
+    id="${toks[2]:-}"
+    alias="${id#*/}"
+    [ -n "$alias" ] && [ "$alias" != "$id" ] || continue
+    grep -qx -F "[$alias]" "$preset" 2>/dev/null || continue
+    levels="" default=""
+    for ((i = 3; i < ${#toks[@]}; i++)); do
+      case "${toks[i]}" in
+        --reasoning-level)
+          levels="${levels:+$levels,}${toks[i + 1]:-}"
+          i=$((i + 1))
+          ;;
+        --reasoning-effort)
+          default="${toks[i + 1]:-}"
+          i=$((i + 1))
+          ;;
+      esac
+    done
+    [ -n "$levels" ] || continue
+    printf '%s|%s|%s\n' "$alias" "$levels" "$default"
+  done <"$rcfile"
+}
+
+check_llama_chat_thinking_levels() {
+  if [ -z "${CRUSH_RC:-}" ] || [ ! -r "${CRUSH_RC:-}" ]; then
+    report_skip "llama-chat thinking levels - no crushrc to read (programs.crush-config not enabled)"
+    return 0
+  fi
+  local preset records
+  # ExecStart renders as `{ path=… ; argv[]=… ; … }`, so the arg value ends at
+  # the next space or `;` — hence the excluded characters in the class.
+  preset="$(systemctl show llama-chat -p ExecStart --value 2>/dev/null |
+    sed -n 's/.*--models-preset \([^; ][^; ]*\).*/\1/p' | head -1)"
+  if [ -z "$preset" ] || [ ! -r "$preset" ]; then
+    report_skip "llama-chat thinking levels - unit is not in router mode (no readable --models-preset in its ExecStart)"
+    return 0
+  fi
+  records="$(llama_chat_rc_reasoning_records "$CRUSH_RC" "$preset" || true)"
+  if [ -z "$records" ]; then
+    report_skip "llama-chat thinking levels - no crush model record declares reasoning levels over a brain"
+    return 0
+  fi
+
+  local alias levels default model tmpl rc bad extra l
+  while IFS='|' read -r alias levels default; do
+    [ -n "$alias" ] || continue
+    model="$(llama_chat_preset_model "$preset" "$alias" || true)"
+    if [ -z "$model" ]; then
+      report_fail "llama-chat thinking levels - $alias: the preset section names neither a model nor a chat-template-file"
+      continue
+    fi
+    if [ ! -r "$model" ]; then
+      report_fail "llama-chat thinking levels - $alias: template source unreadable ($model)"
+      continue
+    fi
+    tmpl="$(llama_chat_template_levels "$model")"
+    rc=$?
+    if [ "$rc" -ne 0 ] || [ -z "$tmpl" ]; then
+      report_fail "llama-chat thinking levels - $alias: no effort levels readable in its chat template ($model; a template that states them another way needs the reader in scripts/lib/llama-chat-catalogue.sh extended)"
+      continue
+    fi
+    bad=""
+    while IFS= read -r l; do
+      [ -n "$l" ] || continue
+      printf '%s\n' "$tmpl" | grep -qx -- "$l" || bad="$bad $l"
+    done <<<"${levels//,/ }"
+    if [ -n "$default" ] && ! printf '%s\n' "$tmpl" | grep -qx -- "$default"; then
+      bad="$bad $default (the default effort)"
+    fi
+    if [ -n "$bad" ]; then
+      report_fail "llama-chat thinking levels - $alias: the brain's chat template rejects effort level(s):$bad (a thinking request at such a level is an HTTP 400; template accepts: $(printf '%s ' $tmpl))"
+      continue
+    fi
+    extra=""
+    while IFS= read -r l; do
+      [ -n "$l" ] || continue
+      case ",$levels," in
+        *",$l,"*) ;;
+        *) extra="$extra $l" ;;
+      esac
+    done <<<"$tmpl"
+    if [ -n "$extra" ]; then
+      report_warn "llama-chat thinking levels - $alias: the brain's chat template also accepts effort level(s):$extra (the crush record does not offer them)"
+    fi
+    report_pass "llama-chat thinking levels - $alias: levels $(printf '%s ' $levels)and default ${default:-(none declared)} are accepted by the brain's chat template"
+  done <<<"$records"
 }
