@@ -231,7 +231,8 @@ let
   # The LAN render with the new client lifted back out, serialized the way
   # the module serializes: must equal the default render byte for byte.
   lanWithoutFaraway = builtins.toJSON (
-    lanParsed // {
+    lanParsed
+    // {
       clients = lib.filter (client: client.name != "faraway") lanParsed.clients;
     }
   );
@@ -372,11 +373,12 @@ let
       assertion =
         !(defaultMachine.services.integration ? ai-meter-api)
         && !(defaultMachine.services.catalog ? ai-meter-api)
-        && lib.sort builtins.lessThan (builtins.attrNames defaultMachine.sops.secrets) == [
-          "ai-meter-gemini-key"
-          "ai-meter-synthetic-key"
-          "ai-meter-zai-key"
-        ];
+        &&
+          lib.sort builtins.lessThan (builtins.attrNames defaultMachine.sops.secrets) == [
+            "ai-meter-gemini-key"
+            "ai-meter-synthetic-key"
+            "ai-meter-zai-key"
+          ];
       message = "at the defaults there is no LAN API entry, no catalog entry for it and no persistent client secret";
     }
     {

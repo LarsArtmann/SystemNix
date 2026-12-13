@@ -155,7 +155,9 @@ let
       # The rendered vHost with every run of whitespace folded to one space,
       # so a check reads the directive order and not the indentation.
       lanTokens = lib.concatStringsSep " " (
-        builtins.filter (t: t != "") (lib.splitString " " (lib.replaceStrings [ "\n" "\t" ] [ " " " " ] lanCfg))
+        builtins.filter (t: t != "") (
+          lib.splitString " " (lib.replaceStrings [ "\n" "\t" ] [ " " " " ] lanCfg)
+        )
       );
       tile = lib.findFirst (t: t.name == "Demo") null c.services.papdashboard.extraTiles;
       plainTile = lib.findFirst (t: t.name == "timers") null c.services.papdashboard.extraTiles;
@@ -176,9 +178,7 @@ let
       caddy-lan-only-no-forward-auth = !lib.hasInfix "forward_auth" lanCfg;
       # One check for the three things the guard must get right: the matcher,
       # the refusal, and their place ahead of the proxy's own handle.
-      caddy-lan-only-guard-then-proxy = lib.hasInfix
-        "@outside not remote_ip 127.0.0.1/8 192.168.1.0/24 handle @outside { respond 403 } handle { reverse_proxy localhost:8097 {"
-        lanTokens;
+      caddy-lan-only-guard-then-proxy = lib.hasInfix "@outside not remote_ip 127.0.0.1/8 192.168.1.0/24 handle @outside { respond 403 } handle { reverse_proxy localhost:8097 {" lanTokens;
       # Pin the demo entry's checks by NAME, not by total count: the
       # registry legitimately grows (parallel fan-out entries add their own
       # endpoints), so exact-count assertions go stale on every registry

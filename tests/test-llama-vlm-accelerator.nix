@@ -48,12 +48,15 @@ let
         {
           nixpkgs.pkgs = pkgs.extend (
             _final: prev: {
-              psi-wait-gate = prev.runCommand "psi-wait-gate-stub" {
-                meta.mainProgram = "psi-wait-gate";
-              } ''
-                mkdir -p $out/bin
-                touch $out/bin/psi-wait-gate
-              '';
+              psi-wait-gate =
+                prev.runCommand "psi-wait-gate-stub"
+                  {
+                    meta.mainProgram = "psi-wait-gate";
+                  }
+                  ''
+                    mkdir -p $out/bin
+                    touch $out/bin/psi-wait-gate
+                  '';
             }
           );
         }

@@ -56,7 +56,8 @@ let
   # The LAN facts the profile composes, from their single sources.
   dnsLocal = import ../platforms/common/dns-local.nix;
   address = dnsLocal.hostRecords.broadwell;
-  localNetwork = (import ../platforms/nixos/system/local-network.nix { inherit lib; }).options.networking.local;
+  localNetwork =
+    (import ../platforms/nixos/system/local-network.nix { inherit lib; }).options.networking.local;
   prefix = lib.last (lib.splitString "/" localNetwork.subnet.default);
   gateway = localNetwork.gateway.default;
   firstResolver = localNetwork.virtualIP.default;

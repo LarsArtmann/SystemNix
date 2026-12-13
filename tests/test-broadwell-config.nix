@@ -152,10 +152,9 @@ let
       # Whichever profile is first at boot decides the address (kaby,
       # 2026-12-10); the explicit activation is what makes it the declared one.
       name = "installed: writing the profile is followed by switching it up";
-      pass =
-        lib.any (line: lib.hasSuffix "nmcli connection up broadwell-lan" line) (
-          lib.toList installed.systemd.services.NetworkManager-ensure-profiles.serviceConfig.ExecStartPost
-        );
+      pass = lib.any (line: lib.hasSuffix "nmcli connection up broadwell-lan" line) (
+        lib.toList installed.systemd.services.NetworkManager-ensure-profiles.serviceConfig.ExecStartPost
+      );
     }
     {
       name = "installed: NetworkManager keeps the hardware MAC on the jack and the radio (the static address and the published name hang on it)";
@@ -255,8 +254,11 @@ let
       # registry asserts the name against the same list).
       name = "installed: the AI route is evo-x2's ai-meter over the LAN door, a name the fleet's DNS list carries";
       pass =
-        installed.broadwell.crush.aiMeterUrl == "https://${aiMeterApi.subdomain}.${installed.networking.domain}"
-        && installed.broadwell.crush.aiMeterHealthUrl == "https://${aiMeterApi.subdomain}.${installed.networking.domain}${aiMeterApi.healthPath}"
+        installed.broadwell.crush.aiMeterUrl
+        == "https://${aiMeterApi.subdomain}.${installed.networking.domain}"
+        &&
+          installed.broadwell.crush.aiMeterHealthUrl
+          == "https://${aiMeterApi.subdomain}.${installed.networking.domain}${aiMeterApi.healthPath}"
         && builtins.elem aiMeterApi.subdomain dnsLocal.localSubdomains
         && installed.broadwell.crush.clientKeyPath == "/run/secrets/${clientKey}";
     }
