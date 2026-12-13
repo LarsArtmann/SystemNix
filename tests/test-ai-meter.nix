@@ -222,9 +222,17 @@ let
     };
     clients.faraway.priority = "interactive";
   };
-  lanClients = (builtins.fromJSON lanConfig.sops.templates."ai-meter-config".content).clients;
+  lanParsed = builtins.fromJSON lanConfig.sops.templates."ai-meter-config".content;
   lanEntry = lanConfig.services.integration.ai-meter-api;
   lanSecret = lanConfig.sops.secrets.ai-meter-client-faraway-key;
+  faraway = lib.findFirst (client: client.name == "faraway") null lanParsed.clients;
+  # The LAN render with the new client lifted back out, serialized the way
+  # the module serializes: must equal the default render byte for byte.
+  lanWithoutFaraway = builtins.toJSON (
+    lanParsed // {
+      clients = lib.filter (client: client.name != "faraway") lanParsed.clients;
+    }
+  );
 
   # Every optional field the module can set, at values that differ from the
   # proxy's own defaults so a dropped field cannot pass as a default. The VM
@@ -274,9 +282,10 @@ let
   # change to the rendered defaults (an upstream, a client field, a price)
   # updates it: compute the new hash with the same stubs, after confirming
   # the old one on the previous revision. An unintended change is meant to
-  # fail here, before the VM boots. NOTE 2026-12-03: the forcing at testScript
-  # below (`map (_: "")`) never evaluates these elements, so nothing fails
-  # until that line is repaired.
+  # fail here, before the VM boots. REPAIRED 2026-12-13: the forcing at
+  # testScript below (`map (_: "")`) never evaluated these elements from
+  # 2026-12-03 on, so no check failed; testScript forces the list with
+  # deepSeq now, and every check was green on the day of the repair.
   defaultRenderHash = "077efe20a1ca9a47a7ad4f3dad6714e7b1d9fa816103ee7833af9025e18d0fe6";
 
   renderChecks = map (a: if a.assertion then null else throw "ai-meter module render: ${a.message}") [
@@ -373,18 +382,17 @@ let
       message = "the LAN API door is a Caddy and registry fan-out: it must not change the proxy's own config";
     }
     {
-      assertion = lanClients == [
-        {
+      assertion =
+        faraway == {
           name = "faraway";
           key_file = "/run/ai-meter-keys/config/faraway";
           priority = "interactive";
-        }
-        {
-          name = "vmtest";
-          key_file = "/run/ai-meter-keys/config/vmtest";
-        }
-      ];
+        };
       message = "a client on another host must render like a local one: the mirror's key file, then its priority";
+    }
+    {
+      assertion = lanWithoutFaraway == defaultRender;
+      message = "the new client must be the only difference between the default and the LAN render";
     }
     {
       assertion =
