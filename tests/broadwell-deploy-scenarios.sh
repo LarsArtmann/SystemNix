@@ -52,6 +52,8 @@ printf 'ssh' >> "$CALLS"
 printf ' %s' "$@" >> "$CALLS"
 printf '\n' >> "$CALLS"
 [ "${UNREACHABLE:-0}" = 1 ] && exit 255
+# Reached for the check, gone for every later login.
+[ "${DROP_LATER:-0}" = 1 ] && [ "$*" != *" true" ] && exit 255
 case "$*" in
 *" true") exit 0 ;;
 *"cat /etc/ssh/ssh_host_ed25519_key.pub") cat "$HOST_KEY_PUB" ;;
@@ -79,6 +81,7 @@ chmod +x "$fake"/*
 ssh-keygen -q -t ed25519 -N '' -C anchored -f "$tmp/anchored"
 ssh-keygen -q -t ed25519 -N '' -C other -f "$tmp/other"
 : > "$tmp/empty.pub"
+echo "not a key at all" > "$tmp/garbage.pub"
 anchored="$(ssh-to-age < "$tmp/anchored.pub")"
 other="$(ssh-to-age < "$tmp/other.pub")"
 
@@ -221,9 +224,16 @@ expect "the host key was asked for once, as the public key" count "cat /etc/ssh/
 expect "the private key was never asked for" uncalled "cat /etc/ssh/ssh_host_ed25519_key "
 
 HOST_KEY_PUB="$tmp/empty.pub" run switch
-expect "a host key that is no age identity exits 1" rc_is 1
-expect "a host key that is no age identity is named" says "could not derive broadwell's age recipient"
-expect "a host key that is no age identity copies nothing" uncalled "nixos-rebuild "
+expect "a machine that hands out no host key exits 1" rc_is 1
+expect "a machine that hands out no host key is named" says "could not derive broadwell's age recipient"
+expect "a machine that hands out no host key is named exactly" says "the machine answered ''"
+expect "a machine that hands out no host key gets nothing" says "nothing was deployed"
+expect "a machine that hands out no host key copies nothing" uncalled "nixos-rebuild "
+
+HOST_KEY_PUB="$tmp/garbage.pub" run switch
+expect "a machine that hands out something that is no key exits 1" rc_is 1
+expect "a machine that hands out something that is no key is named" says "could not derive broadwell's age recipient"
+expect "a machine that hands out something that is no key copies nothing" uncalled "nixos-rebuild "
 
 run test
 expect "an armed deploy to the anchored machine proceeds" rc_is 0
@@ -272,7 +282,7 @@ expect_fed "verify's stdin starts with the facts, each a quoted shell word" 1 st
 expect_fed "verify's stdin is then the verify script, unchanged" 1 rest 6 "$verifyScript"
 
 run verify --any-system
-expect_fed "--any-system leaves the toplevel out of the stdin" 1 lacks "EXPECTED="
+expect_fed "--any-system leaves the toplevel out of the stdin" 1 rest 5 "$verifyScript"
 expect "--any-system does not evaluate the toplevel" uncalled "nix eval --raw"
 
 run verify --calls
@@ -284,8 +294,16 @@ expect "verify exits with the script's code on a failing machine" rc_is 1
 expect "verify names the exit code" says "verify ended with exit code 1"
 
 UNREACHABLE=1 run verify
-expect "an unreachable machine is no verdict: ssh's own code" rc_is 255
-expect "an unreachable machine is named as one" says "255 means broadwell could not be reached"
+expect "verify on an unreachable machine exits 1" rc_is 1
+expect "verify on an unreachable machine is named" says "cannot SSH to root@192.0.2.10"
+expect "verify on an unreachable machine says nothing was verified" says "nothing was verified"
+expect "verify on an unreachable machine does not speak of a deploy" lacks "nothing was deployed"
+
+# Reached for the check, gone before the script could run: ssh's own code,
+# never mistaken for a verdict.
+DROP_LATER=1 run verify
+expect "a machine lost before the script ran is no verdict: ssh's own code" rc_is 255
+expect "a machine lost before the script ran is named as one" says "verify ended with exit code 255 (255 means broadwell could not be reached)"
 
 FACTS_JSON="$facts/quoted.json" run verify
 expect_fed "a value with a single quote arrives whole" 1 starts 3 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/it'\\''s'"
@@ -299,7 +317,7 @@ else
   bad "the app does not ship scripts/broadwell-verify.sh beside its wrapper"
 fi
 app_text="$(cat "$app" 2> /dev/null)"
-for tool in coreutils gnugrep -jq- nixos-rebuild openssh ssh-to-age; do
+for tool in coreutils gnugrep jq- nixos-rebuild openssh ssh-to-age; do
   if grep -qF -- "-$tool" <<< "$app_text"; then
     ok "the wrapper puts $tool on PATH"
   else
