@@ -877,8 +877,7 @@ in
             interval = "5s";
             conditions = [
               "[STATUS] == 200"
-              "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"[0-9a-f-]*)"
-              "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"[0-9a-f-]*\",label=\"[a-z-]*\"} 1\n*)"
+              "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f\",label=\"pool\"} *)"              "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f\",label=\"pool\"} 1\n*)"
             ];
           }
           {
@@ -889,8 +888,7 @@ in
             interval = "5s";
             conditions = [
               "[STATUS] == 200"
-              "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"[0-9a-f-]*)"
-              "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"[0-9a-f-]*\",label=\"[a-z-]*\"} 1\n*)"
+              "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f\",label=\"pool\"} *)"              "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f\",label=\"pool\"} 1\n*)"
             ];
           }
           {
