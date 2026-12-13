@@ -162,6 +162,10 @@ let
     };
   };
 
+  # The key of the client on another host, as its host's sops would render
+  # it: any non-empty string. Written into the VM's stand-in for the secret.
+  farawayTestKey = "faraway-test-key-0123456789abcdef0123456789";
+
   # --- The module's own renderer -------------------------------------------
   # proxyConfig is not an option; the content of the sops template is the
   # one place the rendered JSON shows up. Evaluated in isolation with the
@@ -462,11 +466,21 @@ in
           {
             enable = true;
             clients.vmtest.user = "root";
+            # An env file beside the raw key (item 9 in the header).
+            clients.vmtest.envKey = "VMTEST_API_KEY";
             # Non-root consumer: exercises the CAP_CHOWN chown path the prod
             # clients (lars, paperless-gpt, inboxclean) actually take — a
             # chown-to-ROOT target is a kernel no-op that would mask a
             # missing capability (exactly how the first mint draft slipped).
             clients.vmtest2.user = "nobody";
+            # A client on ANOTHER host: no user here, its key is a sops
+            # secret. The LAN API door is on, so the node carries its
+            # registry entry too.
+            clients.faraway.persistentKey = {
+              sopsFile = farawayKeyFile;
+              key = "client_key";
+            };
+            lanApi.enable = true;
           }
           # Deep merge, not `//`: newOptions carries clients.vmtest.priority,
           # and a shallow union replaces the whole clients attrset and drops
@@ -476,6 +490,15 @@ in
       # Point the template at the store-rendered config (mock-sops cannot
       # decrypt anything; the module's readOnly configFile follows).
       sops.templates."ai-meter-config".path = toString vmConfig;
+
+      # The other host's key. mock-sops lays every declared secret down
+      # EMPTY, and an empty key file authenticates nothing, so this secret
+      # points at a file the test fills instead. tmpfiles `f` writes its
+      # argument verbatim, as root, before the mint runs.
+      sops.secrets."ai-meter-client-faraway-key".path = "/run/ai-meter-test-faraway-key";
+      systemd.tmpfiles.rules = [
+        "f /run/ai-meter-test-faraway-key 0400 root root - ${farawayTestKey}"
+      ];
 
       # The stand-in for the SigNoz collector's OTLP/HTTP receiver, on the
       # same loopback port the prod module renders.
@@ -497,8 +520,11 @@ in
     };
 
   # renderChecks is a list of nulls once every check passed and a throw at
-  # the first failed one; prepending its (empty) text forces it at eval.
-  testScript = lib.concatStringsSep "" (map (_: "") renderChecks) + ''
+  # the first failed one. deepSeq forces every element for that reason: the
+  # `map (_: "")` that stood here until 2026-12-13 never touched its
+  # argument, so no check failed for as long as it did (the note in
+  # defaultRenderHash's comment dates from the day that was noticed).
+  testScript = (builtins.deepSeq renderChecks "") + ''
     import json
 
     def cost_of(metrics, upstream):
@@ -516,6 +542,19 @@ in
         machine.succeed("stat -c '%U:%G %a' /run/ai-meter-keys/config | grep 'root:ai-meter 750'")
         machine.succeed("stat -c '%U %a' /run/ai-meter-keys/config/vmtest | grep 'ai-meter 400'")
         machine.succeed("cmp /run/ai-meter-keys/vmtest /run/ai-meter-keys/config/vmtest")
+
+        # An env file for the client that asked for one, and none for the
+        # one that did not (2026-12-13: the first persistent-key mint
+        # dropped every env file of every LOCAL client).
+        machine.succeed("test \"$(stat -c '%U %a' /run/ai-meter-keys/vmtest.env)\" = 'root 400'")
+        machine.succeed("grep -qx \"VMTEST_API_KEY=$(cat /run/ai-meter-keys/vmtest)\" /run/ai-meter-keys/vmtest.env")
+        machine.fail("test -e /run/ai-meter-keys/vmtest2.env")
+
+        # The client on another host: its key went from the secret into the
+        # mirror, and nowhere else (no user on this host owns a copy).
+        machine.succeed("cmp /run/ai-meter-test-faraway-key /run/ai-meter-keys/config/faraway")
+        machine.succeed("stat -c '%U %a' /run/ai-meter-keys/config/faraway | grep 'ai-meter 400'")
+        machine.fail("test -e /run/ai-meter-keys/faraway")
 
     with subtest("fake OTLP endpoint is listening"):
         machine.wait_for_unit("otlp-sink.service")
@@ -542,6 +581,15 @@ in
           + " -H 'Content-Type: application/json' -d '{\"model\":\"m\"}'"
         )
         assert status.strip() == "404", f"expected 404 for unknown upstream, got {status}"
+
+        # The same with the other host's key: it authenticates (404 from the
+        # unknown upstream, not 401).
+        status = machine.succeed(
+            "curl -s -o /dev/null -w '%{http_code}' -XPOST http://127.0.0.1:8107/v1/nope/chat/completions"
+            + " -H 'Authorization: Bearer ${farawayTestKey}'"
+            + " -H 'Content-Type: application/json' -d '{\"model\":\"m\"}'"
+        )
+        assert status.strip() == "404", f"expected the other host's key to authenticate, got {status}"
 
     with subtest("dead upstream yields 502 but the call is metered"):
         status = machine.succeed(
