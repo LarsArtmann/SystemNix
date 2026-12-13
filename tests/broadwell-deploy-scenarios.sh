@@ -77,6 +77,10 @@ case "$*" in
 esac
 EOF
 chmod +x "$fake"/*
+# The build sandbox has no /usr/bin/env: each fake names the bash of here.
+for program in nix nixos-rebuild ssh; do
+  sed -i "1s|^#!/usr/bin/env bash\$|#!$(command -v bash)|" "$fake/$program"
+done
 
 ssh-keygen -q -t ed25519 -N '' -C anchored -f "$tmp/anchored"
 ssh-keygen -q -t ed25519 -N '' -C other -f "$tmp/other"
