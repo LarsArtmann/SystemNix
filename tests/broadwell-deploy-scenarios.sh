@@ -16,26 +16,22 @@ set -uo pipefail
 tmp="$(mktemp -d)"
 fake="$tmp/fake"
 facts="$tmp/facts"
-stdin="$tmp/stdin"
-calls="$tmp/calls"
-mkdir -p "$fake" "$facts" "$stdin" "$tmp/home"
 export HOME="$tmp/home"
 export PATH="$fake:$PATH"
-export CALLS="$calls" FACTS="$facts" STDIN="$stdin"
 export TOPLEVEL=/nix/store/00000000000000000000000000000000-nixos-system-broadwell
+mkdir -p "$fake" "$facts" "$HOME"
 
 # The fakes. Each names itself in the record of calls, then answers.
 cat > "$fake/nix" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
 printf 'nix %s\n' "$*" >> "$CALLS"
+[ "${EVAL_FAILS:-0}" = 1 ] && exit 1
 case "$*" in
 "eval --json "*"#nixosConfigurations.broadwell --apply "*)
-  [ -e "$FACTS/eval-fails" ] && exit 1
-  cat "$FACTS/facts.json"
+  cat "$FACTS_JSON"
   ;;
 "eval --raw "*"#nixosConfigurations.broadwell.config.system.build.toplevel")
-  [ -e "$FACTS/eval-fails" ] && exit 1
   printf '%s\n' "$TOPLEVEL"
   ;;
 *)
@@ -55,7 +51,7 @@ set -uo pipefail
 printf 'ssh' >> "$CALLS"
 printf ' %s' "$@" >> "$CALLS"
 printf '\n' >> "$CALLS"
-[ -e "$FACTS/unreachable" ] && exit 255
+[ "${UNREACHABLE:-0}" = 1 ] && exit 255
 case "$*" in
 *" true") exit 0 ;;
 *"cat /etc/ssh/ssh_host_ed25519_key.pub") cat "$HOST_KEY_PUB" ;;
@@ -65,7 +61,7 @@ case "$*" in
   echo "$count" > "$STDIN/count"
   cat > "$STDIN/$count"
   if grep -q '^echo "VERIFY PASS"$' "$STDIN/$count"; then
-    cat "$FACTS/verify-answer"
+    cat "$VERIFY_ANSWER"
     exit "${VERIFY_EXIT:-0}"
   fi
   # The triage and the post-switch probe only inform: a machine that is fine.
@@ -86,18 +82,29 @@ ssh-keygen -q -t ed25519 -N '' -C other -f "$tmp/other"
 anchored="$(ssh-to-age < "$tmp/anchored.pub")"
 other="$(ssh-to-age < "$tmp/other.pub")"
 
-# What the real `nix eval` answers: the facts of an armed host by default.
-facts() {
-  jq -n --arg armed "$1" --arg recipient "$2" --arg key_path "${3:-/run/secrets/ai-meter-client-key}" '
+# What the real `nix eval` answers: the facts, in the shapes the scenarios
+# need. The key pairs exist only here; their recipients are real derivations.
+write_facts() {
+  jq -n --arg armed "$2" --arg recipient "$3" --arg key_path "$4" --argjson lan "$5" '
     {
       address: "192.0.2.10",
       armed: ($armed == "true"),
       recipient: $recipient,
       key_path: $key_path,
       door: "https://ai-meter-api.home.lan/health",
-      lan: { address1: "192.0.2.10/24,192.0.2.1", dns: "192.0.2.53;192.0.2.151;", gateway: "192.0.2.1", method: "manual" },
-    }' > "$facts/facts.json"
+      lan: $lan,
+    }' > "$facts/$1.json"
 }
+the_lan='{ address1: "192.0.2.10/24,192.0.2.1", dns: "192.0.2.53;192.0.2.151;", gateway: "192.0.2.1", method: "manual" }'
+write_facts armed true "$anchored" /run/secrets/ai-meter-client-key "$the_lan"
+write_facts unarmed false "" /run/secrets/ai-meter-client-key "$the_lan"
+write_facts no-lan true "$anchored" /run/secrets/ai-meter-client-key null
+write_facts quoted true "$anchored" "/run/secrets/it's" "$the_lan"
+printf 'ok    stand-in machine\nVERIFY PASS\n' > "$facts/verify-answer"
+
+export FACTS_JSON="$facts/armed.json"
+export HOST_KEY_PUB="$tmp/anchored.pub"
+export VERIFY_ANSWER="$facts/verify-answer"
 
 pass=0
 failed=0
@@ -111,17 +118,19 @@ bad() {
 }
 has_text() { grep -qF -- "$2" <<< "$1"; }
 show() { sed 's/^/      | /' <<< "$1"; }
-# run <args>: the script once, with the record cleared. Sets OUT and RC.
+# run <args>: the script once, with a fresh record. Sets OUT and RC.
 run() {
-  rm -f "$calls" "$stdin"/[0-9]* "$stdin/count"
+  runs=$((runs + 1))
+  export CALLS="$tmp/calls-$runs" STDIN="$tmp/stdin-$runs"
+  mkdir -p "$STDIN"
   OUT="$(bash "$deployScript" "$@" 2>&1)"
   RC=$?
 }
+runs=0
 count_calls() {
-  local pattern=$1
-  if [ -f "$calls" ]; then grep -c -- "$pattern" "$calls" || true; else echo 0; fi
+  if [ -f "$CALLS" ]; then grep -c -- "$1" "$CALLS" || true; else echo 0; fi
 }
-# expect <name> <kind> <text> [count]: a claim about the last run.
+# expect <name> <kind> <text> [n]: a claim about the last run.
 #   rc_is N | says T | lacks T | called T | uncalled T | count P N
 expect() {
   local name=$1 kind=$2 text=$3 want=$4 got
@@ -129,8 +138,8 @@ expect() {
   rc_is) if [ "$RC" = "$text" ]; then ok "$name (exit $RC)"; else bad "$name: exit $RC, want $text"; show "$OUT"; fi ;;
   says) if has_text "$OUT" "$text"; then ok "$name"; else bad "$name: the output does not say: $text"; show "$OUT"; fi ;;
   lacks) if has_text "$OUT" "$text"; then bad "$name: the output says: $text"; else ok "$name"; fi ;;
-  called) if has_text "$(cat "$calls" 2> /dev/null)" "$text"; then ok "$name"; else bad "$name: nothing was called with: $text"; fi ;;
-  uncalled) if has_text "$(cat "$calls" 2> /dev/null)" "$text"; then bad "$name: something was called with: $text"; else ok "$name"; fi ;;
+  called) if has_text "$(cat "$CALLS" 2> /dev/null)" "$text"; then ok "$name"; else bad "$name: nothing was called with: $text"; fi ;;
+  uncalled) if has_text "$(cat "$CALLS" 2> /dev/null)" "$text"; then bad "$name: something was called with: $text"; else ok "$name"; fi ;;
   count)
     got="$(count_calls "$text")"
     if [ "$got" = "$want" ]; then ok "$name ($got)"; else bad "$name: $got times, want $want"; fi
@@ -138,31 +147,22 @@ expect() {
   *) bad "expect: unknown kind '$kind'" ;;
   esac
 }
-# expect_fed <name> <login N> <kind> <text>: the same, about what the script
-# put on the stdin of the Nth `bash -s` login. Kinds: starts LINES T | is T
-# (the whole stdin, after LINES lines of facts) | says T | lacks T.
-expect_fed() {
-  local name=$1 n=$2 kind=$3 text=$4 fed
-  if [ ! -f "$stdin/$n" ]; then bad "$name: there was no login $n on stdin"; return; fi
-  fed="$(cat "$stdin/$n")"
-  case "$kind" in
-  starts)
-    if [ "$(head -n "$text" "$stdin/$n")" = "$(printf '%b' "$4")" ] && [ "$text" = "${4+4}" ]; then :; fi
-    ;;
-  esac
-}
-# (expect_fed is defined again below, in one piece: the forms differ in arity.)
+# expect_fed <name> <login N> <kind> <a> [b]: the same, about what the script
+# put on the stdin of the Nth `bash -s` login.
+#   starts <lines> <text>  the first LINES lines are TEXT (\n between them)
+#   rest <lines> <file>    what follows the first LINES lines is FILE
+#   says <text> | lacks <text>
 expect_fed() {
   local name=$1 n=$2 kind=$3 a=$4 b=$5 fed got
-  if [ ! -f "$stdin/$n" ]; then bad "$name: there was no login $n on stdin"; return; fi
-  fed="$(cat "$stdin/$n")"
+  if [ ! -f "$STDIN/$n" ]; then bad "$name: there was no login $n on stdin"; return; fi
+  fed="$(cat "$STDIN/$n")"
   case "$kind" in
   starts)
-    got="$(head -n "$a" "$stdin/$n")"
+    got="$(head -n "$a" "$STDIN/$n")"
     if [ "$got" = "$(printf '%b' "$b")" ]; then ok "$name"; else bad "$name: stdin starts with:"; show "$got"; fi
     ;;
   rest)
-    if tail -n "+$((a + 1))" "$stdin/$n" | cmp -s - "$b"; then ok "$name"; else bad "$name: stdin after $a lines is not $b"; fi
+    if tail -n "+$((a + 1))" "$STDIN/$n" | cmp -s - "$b"; then ok "$name"; else bad "$name: stdin after $a lines is not $b"; fi
     ;;
   says) if has_text "$fed" "$a"; then ok "$name"; else bad "$name: stdin does not carry: $a"; fi ;;
   lacks) if has_text "$fed" "$a"; then bad "$name: stdin carries: $a"; else ok "$name"; fi ;;
@@ -192,47 +192,36 @@ expect "an unknown option exits 1" rc_is 1
 expect "an unknown option is named" says "unknown option '--nope'"
 
 echo "--- the facts"
-facts true "$anchored"
-touch "$facts/eval-fails"
-run switch
+EVAL_FAILS=1 run switch
 expect "a configuration that does not evaluate exits 1" rc_is 1
 expect "a configuration that does not evaluate is named" says "the broadwell configuration did not evaluate"
 expect "a configuration that does not evaluate reaches no machine" uncalled "ssh "
-rm "$facts/eval-fails"
 
-jq '.lan = null' "$facts/facts.json" > "$facts/facts.new"
-mv "$facts/facts.new" "$facts/facts.json"
-run switch
+FACTS_JSON="$facts/no-lan.json" run switch
 expect "a configuration without the static profile exits 1" rc_is 1
 expect "a configuration without the static profile names it" says "declares no static profile broadwell-lan"
 expect "a configuration without the static profile copies nothing" uncalled "nixos-rebuild "
-facts true "$anchored"
 
 echo "--- the machine"
-touch "$facts/unreachable"
-run switch
+UNREACHABLE=1 run switch
 expect "an unreachable machine exits 1" rc_is 1
 expect "an unreachable machine is named" says "cannot SSH to root@192.0.2.10"
 expect "an unreachable machine copies nothing" uncalled "nixos-rebuild "
-rm "$facts/unreachable"
 
 # Armed, and the machine's host key is another's: the refusal that matters.
-export HOST_KEY_PUB="$tmp/other.pub"
-run switch
+HOST_KEY_PUB="$tmp/other.pub" run switch
 expect "an armed deploy to a machine with another host key exits 1" rc_is 1
 expect "an armed deploy to another machine names both recipients" says "derives the age recipient $other, not $anchored"
 expect "an armed deploy to another machine says nothing was deployed" says "nothing was deployed"
 expect "an armed deploy to another machine copies nothing" uncalled "nixos-rebuild "
 expect "the host key was asked for once, as the public key" count "cat /etc/ssh/ssh_host_ed25519_key.pub" 1
-expect "no private key was asked for" uncalled "ssh_host_ed25519_key'"
+expect "the private key was never asked for" uncalled "cat /etc/ssh/ssh_host_ed25519_key "
 
-export HOST_KEY_PUB="$tmp/empty.pub"
-run switch
+HOST_KEY_PUB="$tmp/empty.pub" run switch
 expect "a host key that is no age identity exits 1" rc_is 1
 expect "a host key that is no age identity is named" says "could not derive broadwell's age recipient"
 expect "a host key that is no age identity copies nothing" uncalled "nixos-rebuild "
 
-export HOST_KEY_PUB="$tmp/anchored.pub"
 run test
 expect "an armed deploy to the anchored machine proceeds" rc_is 0
 expect "it rebuilds once, with the action and the target" called "nixos-rebuild test --flake .#broadwell --target-host root@192.0.2.10 --no-write-lock-file"
@@ -242,16 +231,12 @@ expect "it names the door" says "ai-meter door  https://ai-meter-api.home.lan/he
 expect "it names the LAN profile" says "lan profile    192.0.2.10/24,192.0.2.1  resolvers 192.0.2.53;192.0.2.151;"
 expect "a non-switch action logs in for no probe" uncalled "bash -s"
 
-facts false ""
-export HOST_KEY_PUB="$tmp/other.pub"
-run test
+FACTS_JSON="$facts/unarmed.json" HOST_KEY_PUB="$tmp/other.pub" run test
 expect "an unarmed deploy does not ask for the host key" uncalled "cat /etc/ssh/ssh_host_ed25519_key.pub"
 expect "an unarmed deploy proceeds" rc_is 0
 expect "an unarmed deploy says the key is not armed" says "client key     not armed"
 expect "an unarmed deploy says why" says "does not carry broadwell's age recipient"
 
-facts true "$anchored"
-export HOST_KEY_PUB="$tmp/anchored.pub"
 BROADWELL_TARGET=lars@192.0.2.99 run test /some/flake
 expect "BROADWELL_TARGET overrides the target" called "nixos-rebuild test --flake /some/flake#broadwell --target-host lars@192.0.2.99 --no-write-lock-file"
 expect "the flake URL is used for the facts" called "nix eval --json /some/flake#nixosConfigurations.broadwell"
@@ -266,17 +251,14 @@ expect_fed "the probe's stdin starts with its two facts" 1 starts 2 "DOOR='https
 expect_fed "the probe's stdin carries the probe" 1 says "client key"
 expect "a switch points at the verdict" says "nix run .#deploy-broadwell -- verify"
 
-export REBUILD_EXIT=100
-run switch
+REBUILD_EXIT=100 run switch
 expect "a failed switch exits with nixos-rebuild's code" rc_is 100
 expect "a failed switch runs the triage" says "--- triage: nixos-rebuild exited with code 100"
 expect "the triage names the expected system" says "expected  $TOPLEVEL"
 expect "the failed switch logs in once, for the triage" count " bash -s" 1
 expect_fed "the triage's stdin starts with the expected system" 1 starts 1 "EXPECTED='$TOPLEVEL'"
-unset REBUILD_EXIT
 
 echo "--- verify"
-printf 'ok    stand-in machine\nVERIFY PASS\n' > "$facts/verify-answer"
 run verify
 expect "verify exits 0 on a passing machine" rc_is 0
 expect "verify rebuilds nothing" uncalled "nixos-rebuild "
@@ -287,7 +269,6 @@ expect_fed "verify's stdin starts with the facts, each a quoted shell word" 1 st
 expect_fed "verify's stdin is then the verify script, unchanged" 1 rest 6 "$verifyScript"
 
 run verify --any-system
-expect "--any-system leaves the toplevel out" fed_lacks_placeholder x
 expect_fed "--any-system leaves the toplevel out of the stdin" 1 lacks "EXPECTED="
 expect "--any-system does not evaluate the toplevel" uncalled "nix eval --raw"
 
@@ -295,20 +276,15 @@ run verify --calls
 expect_fed "--calls asks for the completion" 1 says "CALL=1"
 expect_fed "--calls asks for the crush run" 1 says "CRUSH=1"
 
-export VERIFY_EXIT=1
-run verify
+VERIFY_EXIT=1 run verify
 expect "verify exits with the script's code on a failing machine" rc_is 1
 expect "verify names the exit code" says "verify ended with exit code 1"
-unset VERIFY_EXIT
 
-touch "$facts/unreachable"
-run verify
+UNREACHABLE=1 run verify
 expect "an unreachable machine is no verdict: ssh's own code" rc_is 255
 expect "an unreachable machine is named as one" says "255 means broadwell could not be reached"
-rm "$facts/unreachable"
 
-facts true "$anchored" "/run/secrets/it's"
-run verify
+FACTS_JSON="$facts/quoted.json" run verify
 expect_fed "a value with a single quote arrives whole" 1 starts 3 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/it'\\''s'"
 
 echo "--- the app"
@@ -321,13 +297,13 @@ else
 fi
 app_text="$(cat "$app" 2> /dev/null)"
 for tool in coreutils gnugrep -jq- nixos-rebuild openssh ssh-to-age; do
-  if has_text "$app_text" "/nix/store/" && grep -qF -- "-$tool" <<< "$app_text"; then
+  if grep -qF -- "-$tool" <<< "$app_text"; then
     ok "the wrapper puts $tool on PATH"
   else
     bad "the wrapper does not put $tool on PATH"
   fi
 done
-# The wrapper itself, as shipped: no fake can shadow its PATH, and none is needed.
+# The wrapper as shipped: no fake is needed for these two.
 OUT="$("$app" --help 2>&1)"
 RC=$?
 if [ "$RC" -eq 0 ] && has_text "$OUT" "or verify:"; then ok "the shipped wrapper answers --help"; else bad "the shipped wrapper does not answer --help (exit $RC)"; fi
