@@ -502,12 +502,14 @@ in
       sops.templates."ai-meter-config".path = toString vmConfig;
 
       # The other host's key. mock-sops lays every declared secret down
-      # EMPTY, and an empty key file authenticates nothing, so this secret
-      # points at a file the test fills instead. tmpfiles `f` writes its
-      # argument verbatim, as root, before the mint runs.
+      # EMPTY, and the proxy refuses to start on an empty client key file
+      # ("client faraway: key file ... is empty", first run 2026-12-13), so
+      # this secret points at a file the test fills instead. tmpfiles `w`
+      # truncates and writes its argument whatever mock-sops's own `f` rule
+      # for the path did first; the proxy trims the trailing newline.
       sops.secrets."ai-meter-client-faraway-key".path = "/run/ai-meter-test-faraway-key";
       systemd.tmpfiles.rules = [
-        "f /run/ai-meter-test-faraway-key 0400 root root - ${farawayTestKey}"
+        "w /run/ai-meter-test-faraway-key 0400 root root - ${farawayTestKey}"
       ];
 
       # The stand-in for the SigNoz collector's OTLP/HTTP receiver, on the
@@ -561,8 +563,10 @@ in
         machine.fail("test -e /run/ai-meter-keys/vmtest2.env")
 
         # The client on another host: its key went from the secret into the
-        # mirror, and nowhere else (no user on this host owns a copy).
-        machine.succeed("cmp /run/ai-meter-test-faraway-key /run/ai-meter-keys/config/faraway")
+        # mirror, and nowhere else (no user on this host owns a copy). The
+        # content is compared, not just cmp'd: two EMPTY files compare equal
+        # (the first run of 2026-12-13 passed exactly that way).
+        machine.succeed("test \"$(cat /run/ai-meter-keys/config/faraway)\" = '${farawayTestKey}'")
         machine.succeed("stat -c '%U %a' /run/ai-meter-keys/config/faraway | grep 'ai-meter 400'")
         machine.fail("test -e /run/ai-meter-keys/faraway")
 
