@@ -264,11 +264,24 @@ in
     verify = "${verifyScript}"
     fed = "set -a; . /etc/broadwell-test/facts; set +a; export CHECKS='system units key route network'"
 
+    def the_script():
+        # Not read through /nix/store. Four runs ended in "No such file or
+        # directory" for a file the driver had just read, and its lower layer
+        # had, while the guest's store overlay listed 37 of the sandbox's 925
+        # entries not at all (this file among them; the overlay of /nix/store
+        # over the host store is mounted with x-initrd.mount). So the driver
+        # hands the file over, through the shared directory, before every
+        # use: /etc does not survive the reboot below.
+        target = "/etc/broadwell-test/broadwell-verify.sh"
+        broadwell.copy_from_host(verify, target)
+        return target
+
     def the_proof(where):
         # The proof the laptop gets after a deploy, on the sections a VM
         # shares with the machine. Its exit code is the contract, so the
         # script is asked for it, not only for its last line.
-        out = broadwell.succeed(fed + "; bash -s < " + verify)
+        script = the_script()
+        out = broadwell.succeed(fed + "; bash -s < " + script)
         lines = out.strip().splitlines()
         assert lines[-1] == "VERIFY PASS", f"{where}: the verify script said {lines[-1]!r}:\n{out}"
         failed = [line for line in lines if line.startswith("FAIL")]
@@ -286,9 +299,10 @@ in
         # be named, must make the script exit non-zero, and must end in
         # VERIFY FAILED.
         def refused(name, extra, expected):
-            broadwell.fail(fed + extra + "; bash -s < " + verify)
+            script = the_script()
+            broadwell.fail(fed + extra + "; bash -s < " + script)
             # The same run again, this time read to the last line.
-            out = broadwell.succeed(fed + extra + "; bash -s < " + verify + " || true")
+            out = broadwell.succeed(fed + extra + "; bash -s < " + script + " || true")
             lines = out.strip().splitlines()
             assert lines[-1] == "VERIFY FAILED", f"{where}, {name}: the last line is {lines[-1]!r}:\n{out}"
             named = [line for line in lines if line.startswith("FAIL") and expected in line]
@@ -315,12 +329,6 @@ in
     with open(verify) as probe:
         probe.readline()
     print("the driver reads the verify script: " + verify)
-    print(broadwell.succeed(
-        "ls /nix/.ro-store | grep -c . ; ls /nix/store | grep -c . ; "
-        + "ls /nix/.ro-store | grep broadwell-verify ; ls /nix/store | grep broadwell-verify ; "
-        + "ls -d " + verify + " 2>&1 ; ls -d /nix/store | head -n 1 ; "
-        + "find /nix/.rw-store/upper -maxdepth 1 -name '*broadwell-verify*' -exec ls -la {} + 2>&1 | head -n 5"
-    ))
 
     the_address("after the first boot")
     the_profile("after the first boot")
