@@ -46,7 +46,8 @@ die() {
 
 # A value as one shell word for a script that rides stdin: single quotes.
 quote() {
-  printf "'%s'" "${1//\'/\'\\\\\'\'}"
+  local value=${1//\'/\'\\\'\'}
+  printf "'%s'" "$value"
 }
 
 # The facts that explain a failed switch are on broadwell, so they are
@@ -84,13 +85,39 @@ TRIAGE
   # The expected system rides stdin in front of the script. The script ends
   # in exit 0, so a non-zero status here means broadwell was not reached, not
   # that a command failed.
-  printf "EXPECTED='%s'\n%s\n" "${expected//\'/\'\\\'\'}" "$triage_script" |
+  printf 'EXPECTED=%s\n%s\n' "$(quote "$expected")" "$triage_script" |
     ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'bash -s' || triage_rc=$?
   if [ "$triage_rc" -ne 0 ]; then
     echo "✗ broadwell could not be reached for the triage (ssh exit code ${triage_rc}); check it by hand"
   fi
   echo "--- end of triage"
   exit "$code"
+}
+
+# The proof, in the machine: scripts/broadwell-verify.sh, fed on stdin with
+# the facts in front of it. The script decides the exit code; a failure to
+# reach broadwell is one too (ssh's own, 255), never mistaken for a verdict.
+verify() {
+  local toplevel='' verify_script rc=0
+  if [ "$VERIFY_EXPECTED" = true ]; then
+    toplevel="$(nix eval --raw "${FLAKE}#nixosConfigurations.broadwell.config.system.build.toplevel")" ||
+      die "the broadwell system did not evaluate; nothing was verified"
+  fi
+  verify_script="$(dirname "${BASH_SOURCE[0]}")/broadwell-verify.sh"
+  [ -f "$verify_script" ] ||
+    die "scripts/broadwell-verify.sh is not beside this script ($verify_script); nothing was verified"
+  echo "--- verify on ${TARGET}: every check of the installed machine"
+  {
+    printf 'ARMED=%s\n' "$ARMED"
+    printf 'HEALTH=%s\nKEY_PATH=%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")"
+    printf 'LAN_ADDRESS1=%s\nLAN_DNS=%s\n' "$(quote "$LAN_ADDRESS1")" "$(quote "$LAN_DNS")"
+    [ "$VERIFY_EXPECTED" = false ] || printf 'EXPECTED=%s\n' "$(quote "$toplevel")"
+    [ "$VERIFY_CALLS" = true ] && printf 'CALL=1\nCRUSH=1\n'
+    cat "$verify_script"
+  } |
+    ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'bash -s' || rc=$?
+  [ "$rc" -eq 0 ] || echo "✗ verify ended with exit code ${rc} (255 means broadwell could not be reached)"
+  exit "$rc"
 }
 
 # Every attempt, refusals included, goes to one log: the script runs itself
@@ -249,7 +276,8 @@ PROBE
   )"
   probe_rc=0
   # The door's URL and the key's path ride stdin in front of the script.
-  printf "DOOR='%s'\nKEY_PATH='%s'\n%s\n" "${DOOR//\'/\'\\\'}" "${KEY_PATH//\'/\'\\\'}" "$probe_script" |
+  printf 'DOOR=%s\nKEY_PATH=%s\n%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$probe_script" |
     ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'bash -s' || probe_rc=$?
   [ "$probe_rc" -eq 0 ] || echo "✗ the post-switch probe could not run; check broadwell by hand"
+  echo "--- the whole machine, with a verdict: nix run .#deploy-broadwell -- verify"
 fi
