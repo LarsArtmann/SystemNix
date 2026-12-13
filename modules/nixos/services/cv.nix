@@ -2085,7 +2085,24 @@
             subdomain = "cv";
             port = ports.cv;
             vHost.layer = "plain";
-            checks = [
+            # Client ceiling shared by the three sse-stats checks below.
+            # The endpoint's own worst case is far longer than a liveness
+            # timeout: its indexed 50h window read is capped at 5s, and a
+            # read that fails at that cap falls back to scanning the whole
+            # pipeline journal on the store's one SQLite connection,
+            # capped at 180s (CV constants sqliteOperationTimeout and
+            # sqliteAllEventsTimeout). 2026-12-13: under a 30s ceiling every
+            # failed result of the three checks since 2026-12-11 was a
+            # client timeout or a refused connection, never a stale verdict
+            # (Gatus result store), while server-side durations ran 30-93s
+            # and the scans kept discovering jobs every 6h: each
+            # 3-in-a-row page said "funnel stale" for a latency problem.
+            # 240s covers the 185s server ceiling with margin, so the checks
+            # fail only on a stale verdict, on a verdict the server could
+            # not compute, or on a server that does not answer.
+            checks = let
+              sseStatsClientTimeout = "240s";
+            in [
               # Liveness: go-health probe served from the raw mux (always
               # 200 once the process is up; connection-refused when down).
               {
