@@ -133,9 +133,12 @@
         # unit names appears in /v1/models and that nothing is loaded at rest.
         # Fixture-pinned here because the battery runs once per deploy — a
         # verdict leg that is wrong reads as a green (or a red) nobody
-        # questions. Nine legs, including the model-missing one that no other
-        # check can see: the unit is healthy, /health answers, and only the
-        # consumer naming that model fails.
+        # questions. Nine catalogue legs, including the model-missing one that
+        # no other check can see: the unit is healthy, /health answers, and
+        # only the consumer naming that model fails. Seventeen more (2026-12-13)
+        # pin the thinking-levels assertion: a crush model record's reasoning
+        # levels must be ones the brain's chat template accepts, read from the
+        # file the preset names (six mutations of the reader proven red).
         llama-chat-catalogue-selftest =
           pkgs.runCommand "llama-chat-catalogue-selftest"
             {
