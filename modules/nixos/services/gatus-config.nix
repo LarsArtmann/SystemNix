@@ -1177,10 +1177,15 @@ _: {
                   # on the pool at all. The crate's per-fsid gauge is
                   # order-immune via the wildcard label span;
                   # metadata_used_warn is 1 when fill is at/above 90%.
+                  # The gauge is per-fsid, so the wildcard must stay INSIDE
+                  # the label: a bare * spans newlines in filepath.Match and
+                  # matched the armed pool text in the HELP comment on the
+                  # 2026-12-13 VM leg. Restricted classes (hex fsid, lowercase
+                  # label) cannot cross a newline.
                   conditions = [
                     "[STATUS] == 200"
-                    "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*)"
-                    "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*\"} 1\n*)"
+                    "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"[0-9a-f-]*) "
+                    "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"[0-9a-f-]*\",label=\"[a-z-]*\"} 1\n*)"
                   ];
                   alerts = discordAlert "BTRFS metadata is at/above 90 percent on at least one filesystem (per-fsid storage-collector gauge; the pool hit 98 percent in Dec 2026 while the system btrfs collector reported a different filesystem). This is the metadata-ENOSPC precursor: balance metadata, expire snapshots, or use the emergency reserve. Recover: sudo systemctl start btrfs-balance-metadata.service (needs >=5GiB unalloc). Live series: storage_collector_btrfs_metadata_used_percent and storage_collector_btrfs_metadata_used_warn.";
                 })
