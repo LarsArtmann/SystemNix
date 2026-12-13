@@ -39,6 +39,21 @@
       # Where the cv-oidc-env bridge writes CV_OIDC_CLIENT_SECRET (the
       # StateDirectory below owns /var/lib/cv-oidc; dnsblockd pattern).
       oidcEnvFile = "/var/lib/cv-oidc/client-secret.env";
+      # Client ceiling shared by the three sse-stats Gatus checks. The
+      # endpoint's own worst case is far longer than a liveness timeout: its
+      # indexed 50h window read is capped at 5s, and a read that fails at
+      # that cap falls back to scanning the whole pipeline journal on the
+      # store's one SQLite connection, capped at 180s (CV constants
+      # sqliteOperationTimeout and sqliteAllEventsTimeout). 2026-12-13: under
+      # a 30s ceiling every failed result of the three checks since
+      # 2026-12-11 was a client timeout or a refused connection, never a
+      # stale verdict (Gatus result store), while server-side durations ran
+      # 30-93s and the scans kept discovering jobs every 6h: each
+      # 3-in-a-row page said "funnel stale" for a latency problem. 240s
+      # covers the 185s server ceiling with margin, so the checks fail only
+      # on a stale verdict, on a verdict the server could not compute, or on
+      # a server that does not answer.
+      sseStatsClientTimeout = "240s";
       # Scoped store-master-key template (P6 split, 2026-11-09): only
       # cv-server + cv-relogin reference it — the two units that boot the
       # sealed credentials store. cv-scan/cv-agent keep cv-env WITHOUT the
@@ -2085,301 +2100,282 @@
             subdomain = "cv";
             port = ports.cv;
             vHost.layer = "plain";
-            # Client ceiling shared by the three sse-stats checks below.
-            # The endpoint's own worst case is far longer than a liveness
-            # timeout: its indexed 50h window read is capped at 5s, and a
-            # read that fails at that cap falls back to scanning the whole
-            # pipeline journal on the store's one SQLite connection,
-            # capped at 180s (CV constants sqliteOperationTimeout and
-            # sqliteAllEventsTimeout). 2026-12-13: under a 30s ceiling every
-            # failed result of the three checks since 2026-12-11 was a
-            # client timeout or a refused connection, never a stale verdict
-            # (Gatus result store), while server-side durations ran 30-93s
-            # and the scans kept discovering jobs every 6h: each
-            # 3-in-a-row page said "funnel stale" for a latency problem.
-            # 240s covers the 185s server ceiling with margin, so the checks
-            # fail only on a stale verdict, on a verdict the server could
-            # not compute, or on a server that does not answer.
-            checks =
-              let
-                sseStatsClientTimeout = "240s";
-              in
-              [
-                # Liveness: go-health probe served from the raw mux (always
-                # 200 once the process is up; connection-refused when down).
-                {
-                  name = "CV";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/health/live";
-                  interval = "60s";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[RESPONSE_TIME] < 1000"
-                  ];
-                  alert = "CV server down — resume site and PDF export at cv.home.lan unreachable. Check: systemctl status cv-server, journalctl -u cv-server.";
-                }
-                # Functional: the CV page renders real HTML (liveness alone
-                # would stay green through a broken render/config path).
-                {
-                  name = "CV Page Renders";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/cv";
-                  interval = "5m";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[RESPONSE_TIME] < 2000"
-                    "[BODY] == pat(*<html*)"
-                  ];
-                  alert = "CV /cv page no longer renders HTML — content sync, config, or the render layer is broken (cv.home.lan)";
-                }
-                # Functional: the PDF export actually compiles — this stayed
-                # green through a real incident where the typst template
-                # vanished from the state dir and /export/pdf 404'd while
-                # /cv kept rendering (2026-08-27). 5m interval stays far
-                # inside the export rate limit (5/min burst 8 per client).
-                {
-                  name = "CV PDF Export";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/export/pdf";
-                  interval = "5m";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[RESPONSE_TIME] < 10000"
-                    "[BODY] == pat(*%PDF*)"
-                  ];
-                  alert = "CV /export/pdf broken — typst template missing from /var/lib/cv/assets or the typst renderer failed (cv.home.lan). Check: journalctl -u cv-server, restart re-syncs assets.";
-                }
-                # Funnel freshness: the newest job.discovered event must be
-                # younger than 26h (four missed 6h scan ticks). The server
-                # encodes the verdict as the funnelStale boolean so this needs
-                # no JSONPath support; the API key rides the same sops secret
-                # the cv-scan timer uses, rendered into gatus-env.
-                {
-                  name = "CV Funnel Freshness";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/api/pipeline/sse-stats";
-                  interval = "30m";
-                  # sse-stats reads the event journal for the freshness
-                  # verdict (newest job.discovered). Under IO PSI that took
-                  # 2.4-12s live (2026-09-03): the old [RESPONSE_TIME] < 2000
-                  # condition flapped the check 4x/12h while funnelStale
-                  # stayed false, and the client's default 10s timeout failed
-                  # the rest: every flap paged "funnel stale" for a latency
-                  # problem. Liveness stays guarded by [STATUS] + the client
-                  # ceiling (sseStatsClientTimeout); the freshness verdict IS
-                  # the check's job.
-                  client.timeout = sseStatsClientTimeout;
-                  headers = {
-                    X-API-Key = "$CV_API_KEY";
-                  };
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*\"funnelStale\":false*)"
-                  ];
-                  alert = "CV funnel freshness check failing, one of three causes. (1) The funnel IS stale: no new job discovered in 26h+ (cv-scan timer dead or every portal failing). (2) sse-stats answered without a verdict: its journal scan hit the 180s budget ('funnel staleness read failed' in the cv-server journal). (3) cv-server did not answer within 240s (IO storm or restart). One command separates them: journalctl -u cv-server --since -24h | grep -E 'dashboard scan completed|funnel staleness read failed'. new_jobs>0 on the newest scan line means the funnel is fresh and this was a latency page. Timer: systemctl list-timers | grep cv-scan";
-                }
-                # Funnel DB health: /health's PipelineStore check pings the
-                # SQLite event store (the irreplaceable tracked-applications
-                # state cv-backup protects). /health migrated to the go-health
-                # rich format with the 2026-09-15 defense-portal bundle
-                # (ed8b92f): checks are keyed by fully-qualified Go type
-                # (typetostring.GetType) with compact {"status":"..."} values.
-                # Pattern anchors on the short type suffix plus the compact
-                # status pair; "warn"/"fail"/absent all fail the pat.
-                # "disabled" (in-memory backend) also fails: in production
-                # event_store_driver=sqlite by config, so a degraded verdict
-                # means the persistence config regressed (the config-validation
-                # gap the CV repo flagged). DEPLOY-ORDER: binaries before the
-                # go-health migration carry the compact legacy key instead and
-                # would sit permanently red on this check.
-                {
-                  name = "CV Pipeline Store Health";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/health";
-                  interval = "5m";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[RESPONSE_TIME] < 2000"
-                    "[BODY] == pat(*eventstore.PipelineStore\":{\"status\":\"pass\"*)"
-                  ];
-                  alert = "CV pipeline event store unreachable — tracked-applications persistence is degraded (cv.home.lan). Check: journalctl -u cv-server --since -15min; sqlite store at /var/lib/cv/data/pipeline.sqlite.";
-                }
-                # Auto-apply surface check: the cv_autoapply_* gauges must be
-                # REGISTERED on /metrics. Presence-only by decision — the
-                # counters are cumulative, so any pat on a VALUE ("errors 0")
-                # permanently breaks after the first transient 429 and pages
-                # forever (the same value-threshold trap as the funnel
-                # freshness RESPONSE_TIME flap). Pass CADENCE is covered by
-                # Funnel Freshness (the timer POSTs scan→evaluate→auto-apply
-                # in sequence; a dead auto-apply leg alone is a CV-side
-                # last-pass-file gap, not alertable here).
-                {
-                  name = "CV Auto-Apply Metrics";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/metrics";
-                  interval = "30m";
-                  headers = {
-                    X-API-Key = "$CV_API_KEY";
-                  };
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*cv_autoapply_passes*)"
-                    "[BODY] == pat(*cv_autoapply_pass_errors*)"
-                  ];
-                  alert = "CV auto-apply gauges missing from /metrics — the autoapply DI provider or metrics registration regressed (cv.home.lan). Check: journalctl -u cv-server --since -15min; GET /metrics | grep cv_autoapply.";
-                }
-                # CRM mirror dead-letter alarm (2026-10-27 incident bundle):
-                # the Kith-mirror syncer PARKS an application after 3
-                # consecutive not-found updates — nonzero means real funnel
-                # deals are missing from the CRM board until revival. The
-                # counter is cumulative since boot, but parked apps do NOT
-                # self-heal (revival needs a repair + re-discover/restart),
-                # so "any nonzero" is the honest threshold here — the exact
-                # opposite of the value-threshold trap on the metrics checks
-                # above. Admin card: /admin "CRM mirror".
-                {
-                  name = "CV CRM Mirror Parked";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/api/pipeline/crm-status";
-                  interval = "30m";
-                  headers = {
-                    X-API-Key = "$CV_API_KEY";
-                  };
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*\"deadLettered\":0*)"
-                  ];
-                  alert = "CV CRM mirror has parked applications — their CRM link is dead and the funnel deals are missing from the Kith board. Revive: repair the mirror views, then re-discover the apps or restart cv-server (admin hub → CRM mirror). Check: curl -s -H 'X-API-Key: …' http://localhost:8091/api/pipeline/crm-status | jq .deadLettered";
-                }
-                # CRM mirror endpoint liveness: the guarded crm-status JSON
-                # must answer with its contract key present. Catches the
-                # mirror surface going dark (DI regression, guard drift,
-                # route rename) independently of the parked alarm above.
-                # DELTA NOTE: a ">50 sync errors/hour" rate alarm is NOT
-                # expressible here (syncErrors is cumulative since boot; a
-                # value pat would page forever after the first transient) —
-                # the growing-count read lives on the admin hub's CRM mirror
-                # card and `journalctl -u cv-server | grep -c 'crm sync'`.
-                {
-                  name = "CV CRM Mirror Status";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/api/pipeline/crm-status";
-                  interval = "30m";
-                  headers = {
-                    X-API-Key = "$CV_API_KEY";
-                  };
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*\"deadLettered\":*)"
-                  ];
-                  alert = "CV crm-status endpoint is not answering its JSON contract — the CRM mirror surface is dark (DI, guard, or route regression). Check: journalctl -u cv-server --since -15min; the admin hub's CRM mirror card.";
-                }
-                # Auto-apply pass observability (2026-09-15 bundle): the
-                # last-pass endpoint carries the APPLY-side sibling
-                # data/last-autoapply-pass.json — the wire answer to "the
-                # timer POSTs fire but the pass never completes" (a 503 on
-                # the auto-apply POST is warn-not-fail in cv-scan, so scan
-                # + evaluate keep Funnel Freshness green while tailoring
-                # silently dies). Presence-only pat by the same decision as
-                # the metrics check above: RFC3339 timestamps can't be
-                # date-compared in a gatus pat, so this catches
-                # NEVER-completed (key omitted via omitempty when no pass
-                # ever ran), not stale — cadence stays a human read on
-                # /pipeline. DEPLOY-ORDER: needs a CV binary with the
-                # autoApply last-pass wire field (shipped 2026-09-10) —
-                # pin is already past that.
-                {
-                  name = "CV Auto-Apply Last Pass";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/api/pipeline/last-pass";
-                  interval = "30m";
-                  client.timeout = "10s";
-                  headers = {
-                    X-API-Key = "$CV_API_KEY";
-                  };
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*\"autoApply\":{\"ranAt\":\"20*)"
-                  ];
-                  alert = "CV auto-apply has never completed a pass (last-pass wire lacks autoApply.ranAt) — the auto-apply timer leg is silently dead while scans stay fresh (cv.home.lan). Check: journalctl -u cv-scan --since -24h for 503s on /api/pipeline/auto-apply; the pass file is data/last-autoapply-pass.json in the state dir.";
-                }
-                # Approvals API surface check (staged flip 2026-09-17): the
-                # guarded approvals endpoint must answer 200. PRESENCE-ONLY
-                # by decision — a "pending > 0" pat would page forever once
-                # the queue is legitimately drained (the value-threshold
-                # trap documented on the metrics checks above), and a
-                # DRY-RUN-banner pat on the /pipeline HTML is flappy the
-                # same way (the banner renders only while approvals are
-                # pending). Queue health stays a human read on /pipeline:
-                # DRY-RUN banner + per-row pending-send ages.
-                {
-                  name = "CV Approvals API";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/api/pipeline/approvals";
-                  interval = "30m";
-                  client.timeout = "10s";
-                  headers = {
-                    X-API-Key = "$CV_API_KEY";
-                  };
-                  conditions = [
-                    "[STATUS] == 200"
-                  ];
-                  alert = "CV approvals API unreachable — the approval queue surface regressed or the server is down (cv.home.lan). Check: journalctl -u cv-server --since -15min; GET /api/pipeline/approvals with the CV API key.";
-                }
-                # Outbound email channel (2026-11-15 funnel-reactivation batch;
-                # recipes: CV docs/operations/health-alerting.md §"Outbound
-                # email channel"). Both November 2026 outages (quota 550, then
-                # `domain not verified` 550) were invisible for days: postfix
-                # accepted every send locally, CV folded rows "applied", and
-                # nothing watched the relay. This check string-matches the
-                # bounce verdict sse-stats derives from the reply loop's
-                # bounce-DSN folds (byte shape pinned by CV's
-                # TestGatusParity_Outbound{Healthy,Bouncing}): the flag fires
-                # when a bounce DSN folded onto a sent application within 24h
-                # (four 6h accrual ticks — a bouncing relay re-arms every
-                # tick). Same client ceiling as Funnel Freshness
-                # (sseStatsClientTimeout: a slow sse-stats answer fails this
-                # check too, it is not a bounce).
-                {
-                  name = "CV Outbound Bounce";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/api/pipeline/sse-stats";
-                  interval = "30m";
-                  client.timeout = sseStatsClientTimeout;
-                  headers = {
-                    X-API-Key = "$CV_API_KEY";
-                  };
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*\"outboundBounced\":false*)"
-                  ];
-                  alert = "CV outbound mail is BOUNCING — a delivery-failure DSN folded onto a sent application in the last 24h (relay rejected upstream: Resend quota/domain/credential). Triage with the reply-loop bounce counter: curl -s -H 'X-API-Key: …' http://localhost:${toString ports.cv}/api/pipeline/sse-stats | jq '.outboundBounced, .bouncedSends24h, .lastBounceAgeSeconds, .replyLoop.bounceMatches'; journalctl -u cv-server | grep -i bounce. Queue-depth distinction: the Mail Relay Queue check firing TOO means mail is STUCK locally (DSNs held in postfix never reach the reply loop) — 'stuck' and 'bounced' are different incidents. A sse-stats client timeout (IO storm, cv-server down) fails this check too and is not a bounce: read the CV Funnel Freshness triage first.";
-                }
-                # Reply-loop telemetry second opinion (same recipe): the
-                # bounceMatches counter is process-lifetime cumulative, so
-                # this is PRESENCE-only — a value pat would page forever
-                # after the first real bounce (the value-threshold trap
-                # documented on the metrics checks above). Absence means the
-                # replyLoop wire object regressed out of sse-stats. A RISE
-                # here without the outboundBounced flip means bounces landed
-                # on OLD sends (24h window cleared) or the loop restarted —
-                # triage both fields together, it is not a page on its own.
-                {
-                  name = "CV Reply Loop Telemetry";
-                  group = "Productivity";
-                  url = "http://localhost:${toString ports.cv}/api/pipeline/sse-stats";
-                  interval = "30m";
-                  client.timeout = sseStatsClientTimeout;
-                  headers = {
-                    X-API-Key = "$CV_API_KEY";
-                  };
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*\"bounceMatches\"*)"
-                  ];
-                  alert = "CV reply-loop telemetry missing from sse-stats — the replyLoop wire object regressed (key rename or loop-wiring drop), leaving the outbound bounce verdict without its second opinion (cv.home.lan). Check: journalctl -u cv-server --since -15min; CV tests/integration/outbound_bounce_gatus_parity_test.go pins the wire shape. A sse-stats client timeout (IO storm, cv-server down) trips this check too and is not a regression.";
-                }
-              ];
+            checks = [
+              # Liveness: go-health probe served from the raw mux (always
+              # 200 once the process is up; connection-refused when down).
+              {
+                name = "CV";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/health/live";
+                interval = "60s";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[RESPONSE_TIME] < 1000"
+                ];
+                alert = "CV server down — resume site and PDF export at cv.home.lan unreachable. Check: systemctl status cv-server, journalctl -u cv-server.";
+              }
+              # Functional: the CV page renders real HTML (liveness alone
+              # would stay green through a broken render/config path).
+              {
+                name = "CV Page Renders";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/cv";
+                interval = "5m";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[RESPONSE_TIME] < 2000"
+                  "[BODY] == pat(*<html*)"
+                ];
+                alert = "CV /cv page no longer renders HTML — content sync, config, or the render layer is broken (cv.home.lan)";
+              }
+              # Functional: the PDF export actually compiles — this stayed
+              # green through a real incident where the typst template
+              # vanished from the state dir and /export/pdf 404'd while
+              # /cv kept rendering (2026-08-27). 5m interval stays far
+              # inside the export rate limit (5/min burst 8 per client).
+              {
+                name = "CV PDF Export";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/export/pdf";
+                interval = "5m";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[RESPONSE_TIME] < 10000"
+                  "[BODY] == pat(*%PDF*)"
+                ];
+                alert = "CV /export/pdf broken — typst template missing from /var/lib/cv/assets or the typst renderer failed (cv.home.lan). Check: journalctl -u cv-server, restart re-syncs assets.";
+              }
+              # Funnel freshness: the newest job.discovered event must be
+              # younger than 26h (four missed 6h scan ticks). The server
+              # encodes the verdict as the funnelStale boolean so this needs
+              # no JSONPath support; the API key rides the same sops secret
+              # the cv-scan timer uses, rendered into gatus-env.
+              {
+                name = "CV Funnel Freshness";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/api/pipeline/sse-stats";
+                interval = "30m";
+                # sse-stats reads the event journal for the freshness
+                # verdict (newest job.discovered). Under IO PSI that took
+                # 2.4-12s live (2026-09-03): the old [RESPONSE_TIME] < 2000
+                # condition flapped the check 4x/12h while funnelStale
+                # stayed false, and the client's default 10s timeout failed
+                # the rest: every flap paged "funnel stale" for a latency
+                # problem. Liveness stays guarded by [STATUS] + the client
+                # ceiling (sseStatsClientTimeout); the freshness verdict IS
+                # the check's job.
+                client.timeout = sseStatsClientTimeout;
+                headers = {
+                  X-API-Key = "$CV_API_KEY";
+                };
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*\"funnelStale\":false*)"
+                ];
+                alert = "CV funnel freshness check failing, one of three causes. (1) The funnel IS stale: no new job discovered in 26h+ (cv-scan timer dead or every portal failing). (2) sse-stats answered without a verdict: its journal scan hit the 180s budget ('funnel staleness read failed' in the cv-server journal). (3) cv-server did not answer within 240s (IO storm or restart). One command separates them: journalctl -u cv-server --since -24h | grep -E 'dashboard scan completed|funnel staleness read failed'. new_jobs>0 on the newest scan line means the funnel is fresh and this was a latency page. Timer: systemctl list-timers | grep cv-scan";
+              }
+              # Funnel DB health: /health's PipelineStore check pings the
+              # SQLite event store (the irreplaceable tracked-applications
+              # state cv-backup protects). /health migrated to the go-health
+              # rich format with the 2026-09-15 defense-portal bundle
+              # (ed8b92f): checks are keyed by fully-qualified Go type
+              # (typetostring.GetType) with compact {"status":"..."} values.
+              # Pattern anchors on the short type suffix plus the compact
+              # status pair; "warn"/"fail"/absent all fail the pat.
+              # "disabled" (in-memory backend) also fails: in production
+              # event_store_driver=sqlite by config, so a degraded verdict
+              # means the persistence config regressed (the config-validation
+              # gap the CV repo flagged). DEPLOY-ORDER: binaries before the
+              # go-health migration carry the compact legacy key instead and
+              # would sit permanently red on this check.
+              {
+                name = "CV Pipeline Store Health";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/health";
+                interval = "5m";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[RESPONSE_TIME] < 2000"
+                  "[BODY] == pat(*eventstore.PipelineStore\":{\"status\":\"pass\"*)"
+                ];
+                alert = "CV pipeline event store unreachable — tracked-applications persistence is degraded (cv.home.lan). Check: journalctl -u cv-server --since -15min; sqlite store at /var/lib/cv/data/pipeline.sqlite.";
+              }
+              # Auto-apply surface check: the cv_autoapply_* gauges must be
+              # REGISTERED on /metrics. Presence-only by decision — the
+              # counters are cumulative, so any pat on a VALUE ("errors 0")
+              # permanently breaks after the first transient 429 and pages
+              # forever (the same value-threshold trap as the funnel
+              # freshness RESPONSE_TIME flap). Pass CADENCE is covered by
+              # Funnel Freshness (the timer POSTs scan→evaluate→auto-apply
+              # in sequence; a dead auto-apply leg alone is a CV-side
+              # last-pass-file gap, not alertable here).
+              {
+                name = "CV Auto-Apply Metrics";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/metrics";
+                interval = "30m";
+                headers = {
+                  X-API-Key = "$CV_API_KEY";
+                };
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*cv_autoapply_passes*)"
+                  "[BODY] == pat(*cv_autoapply_pass_errors*)"
+                ];
+                alert = "CV auto-apply gauges missing from /metrics — the autoapply DI provider or metrics registration regressed (cv.home.lan). Check: journalctl -u cv-server --since -15min; GET /metrics | grep cv_autoapply.";
+              }
+              # CRM mirror dead-letter alarm (2026-10-27 incident bundle):
+              # the Kith-mirror syncer PARKS an application after 3
+              # consecutive not-found updates — nonzero means real funnel
+              # deals are missing from the CRM board until revival. The
+              # counter is cumulative since boot, but parked apps do NOT
+              # self-heal (revival needs a repair + re-discover/restart),
+              # so "any nonzero" is the honest threshold here — the exact
+              # opposite of the value-threshold trap on the metrics checks
+              # above. Admin card: /admin "CRM mirror".
+              {
+                name = "CV CRM Mirror Parked";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/api/pipeline/crm-status";
+                interval = "30m";
+                headers = {
+                  X-API-Key = "$CV_API_KEY";
+                };
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*\"deadLettered\":0*)"
+                ];
+                alert = "CV CRM mirror has parked applications — their CRM link is dead and the funnel deals are missing from the Kith board. Revive: repair the mirror views, then re-discover the apps or restart cv-server (admin hub → CRM mirror). Check: curl -s -H 'X-API-Key: …' http://localhost:8091/api/pipeline/crm-status | jq .deadLettered";
+              }
+              # CRM mirror endpoint liveness: the guarded crm-status JSON
+              # must answer with its contract key present. Catches the
+              # mirror surface going dark (DI regression, guard drift,
+              # route rename) independently of the parked alarm above.
+              # DELTA NOTE: a ">50 sync errors/hour" rate alarm is NOT
+              # expressible here (syncErrors is cumulative since boot; a
+              # value pat would page forever after the first transient) —
+              # the growing-count read lives on the admin hub's CRM mirror
+              # card and `journalctl -u cv-server | grep -c 'crm sync'`.
+              {
+                name = "CV CRM Mirror Status";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/api/pipeline/crm-status";
+                interval = "30m";
+                headers = {
+                  X-API-Key = "$CV_API_KEY";
+                };
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*\"deadLettered\":*)"
+                ];
+                alert = "CV crm-status endpoint is not answering its JSON contract — the CRM mirror surface is dark (DI, guard, or route regression). Check: journalctl -u cv-server --since -15min; the admin hub's CRM mirror card.";
+              }
+              # Auto-apply pass observability (2026-09-15 bundle): the
+              # last-pass endpoint carries the APPLY-side sibling
+              # data/last-autoapply-pass.json — the wire answer to "the
+              # timer POSTs fire but the pass never completes" (a 503 on
+              # the auto-apply POST is warn-not-fail in cv-scan, so scan
+              # + evaluate keep Funnel Freshness green while tailoring
+              # silently dies). Presence-only pat by the same decision as
+              # the metrics check above: RFC3339 timestamps can't be
+              # date-compared in a gatus pat, so this catches
+              # NEVER-completed (key omitted via omitempty when no pass
+              # ever ran), not stale — cadence stays a human read on
+              # /pipeline. DEPLOY-ORDER: needs a CV binary with the
+              # autoApply last-pass wire field (shipped 2026-09-10) —
+              # pin is already past that.
+              {
+                name = "CV Auto-Apply Last Pass";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/api/pipeline/last-pass";
+                interval = "30m";
+                client.timeout = "10s";
+                headers = {
+                  X-API-Key = "$CV_API_KEY";
+                };
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*\"autoApply\":{\"ranAt\":\"20*)"
+                ];
+                alert = "CV auto-apply has never completed a pass (last-pass wire lacks autoApply.ranAt) — the auto-apply timer leg is silently dead while scans stay fresh (cv.home.lan). Check: journalctl -u cv-scan --since -24h for 503s on /api/pipeline/auto-apply; the pass file is data/last-autoapply-pass.json in the state dir.";
+              }
+              # Approvals API surface check (staged flip 2026-09-17): the
+              # guarded approvals endpoint must answer 200. PRESENCE-ONLY
+              # by decision — a "pending > 0" pat would page forever once
+              # the queue is legitimately drained (the value-threshold
+              # trap documented on the metrics checks above), and a
+              # DRY-RUN-banner pat on the /pipeline HTML is flappy the
+              # same way (the banner renders only while approvals are
+              # pending). Queue health stays a human read on /pipeline:
+              # DRY-RUN banner + per-row pending-send ages.
+              {
+                name = "CV Approvals API";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/api/pipeline/approvals";
+                interval = "30m";
+                client.timeout = "10s";
+                headers = {
+                  X-API-Key = "$CV_API_KEY";
+                };
+                conditions = [
+                  "[STATUS] == 200"
+                ];
+                alert = "CV approvals API unreachable — the approval queue surface regressed or the server is down (cv.home.lan). Check: journalctl -u cv-server --since -15min; GET /api/pipeline/approvals with the CV API key.";
+              }
+              # Outbound email channel (2026-11-15 funnel-reactivation batch;
+              # recipes: CV docs/operations/health-alerting.md §"Outbound
+              # email channel"). Both November 2026 outages (quota 550, then
+              # `domain not verified` 550) were invisible for days: postfix
+              # accepted every send locally, CV folded rows "applied", and
+              # nothing watched the relay. This check string-matches the
+              # bounce verdict sse-stats derives from the reply loop's
+              # bounce-DSN folds (byte shape pinned by CV's
+              # TestGatusParity_Outbound{Healthy,Bouncing}): the flag fires
+              # when a bounce DSN folded onto a sent application within 24h
+              # (four 6h accrual ticks — a bouncing relay re-arms every
+              # tick). Same client ceiling as Funnel Freshness
+              # (sseStatsClientTimeout: a slow sse-stats answer fails this
+              # check too, it is not a bounce).
+              {
+                name = "CV Outbound Bounce";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/api/pipeline/sse-stats";
+                interval = "30m";
+                client.timeout = sseStatsClientTimeout;
+                headers = {
+                  X-API-Key = "$CV_API_KEY";
+                };
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*\"outboundBounced\":false*)"
+                ];
+                alert = "CV outbound mail is BOUNCING — a delivery-failure DSN folded onto a sent application in the last 24h (relay rejected upstream: Resend quota/domain/credential). Triage with the reply-loop bounce counter: curl -s -H 'X-API-Key: …' http://localhost:${toString ports.cv}/api/pipeline/sse-stats | jq '.outboundBounced, .bouncedSends24h, .lastBounceAgeSeconds, .replyLoop.bounceMatches'; journalctl -u cv-server | grep -i bounce. Queue-depth distinction: the Mail Relay Queue check firing TOO means mail is STUCK locally (DSNs held in postfix never reach the reply loop) — 'stuck' and 'bounced' are different incidents. A sse-stats client timeout (IO storm, cv-server down) fails this check too and is not a bounce: read the CV Funnel Freshness triage first.";
+              }
+              # Reply-loop telemetry second opinion (same recipe): the
+              # bounceMatches counter is process-lifetime cumulative, so
+              # this is PRESENCE-only — a value pat would page forever
+              # after the first real bounce (the value-threshold trap
+              # documented on the metrics checks above). Absence means the
+              # replyLoop wire object regressed out of sse-stats. A RISE
+              # here without the outboundBounced flip means bounces landed
+              # on OLD sends (24h window cleared) or the loop restarted —
+              # triage both fields together, it is not a page on its own.
+              {
+                name = "CV Reply Loop Telemetry";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/api/pipeline/sse-stats";
+                interval = "30m";
+                client.timeout = sseStatsClientTimeout;
+                headers = {
+                  X-API-Key = "$CV_API_KEY";
+                };
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*\"bounceMatches\"*)"
+                ];
+                alert = "CV reply-loop telemetry missing from sse-stats — the replyLoop wire object regressed (key rename or loop-wiring drop), leaving the outbound bounce verdict without its second opinion (cv.home.lan). Check: journalctl -u cv-server --since -15min; CV tests/integration/outbound_bounce_gatus_parity_test.go pins the wire shape. A sse-stats client timeout (IO storm, cv-server down) trips this check too and is not a regression.";
+              }
+            ];
             homepage = {
               name = "CV";
               group = "Development";
