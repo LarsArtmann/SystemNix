@@ -813,9 +813,9 @@ _: {
           # flag would read as enforced and change nothing: forward-auth is
           # the gate there, and it lets a VPN client through after a login.
           {
-            assertion = builtins.all (
-              v: !v.lanOnly || v.layer == "plain"
-            ) (builtins.attrValues config.services.caddy-config.extraVHosts);
+            assertion = builtins.all (v: !v.lanOnly || v.layer == "plain") (
+              builtins.attrValues config.services.caddy-config.extraVHosts
+            );
             message =
               "caddy-config: vHost.lanOnly needs layer = \"plain\" (only the plain renderer enforces it): "
               + lib.concatStringsSep ", " (

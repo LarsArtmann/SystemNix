@@ -47,9 +47,7 @@
       config.assertions = [
         {
           assertion = shadowingUserManagers == [ ];
-          message = "systemd.services defines ${
-            lib.concatStringsSep ", " shadowingUserManagers
-          } as a FULL unit instead of a drop-in (overrideStrategy = \"asDropin\"). A full user@<uid>.service shadows the user@.service template and has no ExecStart, so systemd refuses it, logind cannot start the user manager, and SDDM cannot create a session (no desktop). Set overrideStrategy = \"asDropin\" on that entry.";
+          message = "systemd.services defines ${lib.concatStringsSep ", " shadowingUserManagers} as a FULL unit instead of a drop-in (overrideStrategy = \"asDropin\"). A full user@<uid>.service shadows the user@.service template and has no ExecStart, so systemd refuses it, logind cannot start the user manager, and SDDM cannot create a session (no desktop). Set overrideStrategy = \"asDropin\" on that entry.";
         }
       ];
     };

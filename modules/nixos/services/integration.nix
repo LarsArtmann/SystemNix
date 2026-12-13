@@ -305,21 +305,21 @@ _: {
                   the proxied root (llama-chat, 2026-11-28 — the 30 s tile
                   probe to `/` kept the 23.4 GB model resident forever and the
                   idle TTL never expired).
-                  '';
-                  };
+                '';
+              };
 
-                vHost.lanOnly = lib.mkOption {
-                  type = lib.types.bool;
-                  default = false;
-                  description = ''
+              vHost.lanOnly = lib.mkOption {
+                type = lib.types.bool;
+                default = false;
+                description = ''
                   Refuse every client outside loopback and the LAN with a 403,
                   before the request reaches the backend. For "plain" vHosts
                   only (asserted in caddy-config): a plain vHost has no auth
                   layer of its own, so without this it answers wherever port
                   443 is reachable, VPN clients included. The backend's own
                   authentication stays what it is.
-                  '';
-                };
+                '';
+              };
 
               checks = lib.mkOption {
                 type = lib.types.listOf (

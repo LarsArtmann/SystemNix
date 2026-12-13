@@ -319,26 +319,27 @@
         inherit (client) user envKey persistentKey;
         # The sops-rendered file of a persistent key, null for a minted one.
         persistentSecret =
-          if client.persistentKey == null then null else config.sops.secrets."ai-meter-client-${name}-key".path;
+          if client.persistentKey == null then
+            null
+          else
+            config.sops.secrets."ai-meter-client-${name}-key".path;
       }) cfg.clients;
 
       # The sops secrets of the persistent client keys.
       persistentKeySecrets = builtins.listToAttrs (
-        lib.mapAttrsToList (
-          name: client: {
-            name = "ai-meter-client-${name}-key";
-            value = {
-              inherit (client.persistentKey) sopsFile key;
-              owner = "ai-meter";
-              group = "ai-meter";
-              mode = "0400";
-              restartUnits = [
-                "ai-meter-keys.service"
-                "ai-meter.service"
-              ];
-            };
-          }
-        ) (lib.filterAttrs (_: client: client.persistentKey != null) cfg.clients)
+        lib.mapAttrsToList (name: client: {
+          name = "ai-meter-client-${name}-key";
+          value = {
+            inherit (client.persistentKey) sopsFile key;
+            owner = "ai-meter";
+            group = "ai-meter";
+            mode = "0400";
+            restartUnits = [
+              "ai-meter-keys.service"
+              "ai-meter.service"
+            ];
+          };
+        }) (lib.filterAttrs (_: client: client.persistentKey != null) cfg.clients)
       );
 
       # Runtime client-key mint: idempotent per boot, root-owned oneshot.
@@ -393,9 +394,9 @@
                 chown ${lib.escapeShellArg client.user}: ${lib.escapeShellArg keyFile}
               ''}
             '';
-          # Parenthesised on purpose: an `else` branch swallows the `+` that
-          # follows it, which would hand the env file to the persistent
-          # clients only.
+            # Parenthesised on purpose: an `else` branch swallows the `+` that
+            # follows it, which would hand the env file to the persistent
+            # clients only.
           in
           (if client.persistentKey == null then runtimeMint else persistentMint client.persistentSecret)
           + lib.optionalString (client.envKey != null) ''
@@ -573,7 +574,9 @@
           );
           message = "services.ai-meter.clients.<name>: a runtime-minted key needs a user to own it (set user, or persistentKey for a client on another host): ${
             lib.concatStringsSep ", " (
-              builtins.attrNames (lib.filterAttrs (_: client: client.persistentKey == null && client.user == null) cfg.clients)
+              builtins.attrNames (
+                lib.filterAttrs (_: client: client.persistentKey == null && client.user == null) cfg.clients
+              )
             )
           }";
         }
@@ -583,7 +586,9 @@
           );
           message = "services.ai-meter.clients.<name>.envKey writes that user's env file, so it needs user: ${
             lib.concatStringsSep ", " (
-              builtins.attrNames (lib.filterAttrs (_: client: client.envKey != null && client.user == null) cfg.clients)
+              builtins.attrNames (
+                lib.filterAttrs (_: client: client.envKey != null && client.user == null) cfg.clients
+              )
             )
           }";
         }
@@ -1070,104 +1075,105 @@
           # root wins), so the loopback checks below keep their absolute URLs;
           # the two absolute-https checks cover the viewer page itself and the
           # pinned dashboard id (drift detector).
-          services.integration = lib.optionalAttrs (options ? services.integration) {
-            ai-meter = {
-              inherit (cfg) enable;
-              subdomain = "ai-meter";
-              vHost.layer = "protected";
-              vHost.root = "${viewer}";
-              monitored = true;
-              homepage = {
-                icon = "prometheus.png";
+          services.integration =
+            lib.optionalAttrs (options ? services.integration) {
+              ai-meter = {
+                inherit (cfg) enable;
+                subdomain = "ai-meter";
+                vHost.layer = "protected";
+                vHost.root = "${viewer}";
+                monitored = true;
+                homepage = {
+                  icon = "prometheus.png";
+                };
+                checks = [
+                  {
+                    name = "ai-meter";
+                    group = "AI";
+                    url = "http://localhost:${toString cfg.port}/health";
+                    interval = "60s";
+                    conditions = [
+                      "[STATUS] == 200"
+                      "[RESPONSE_TIME] < 500"
+                    ];
+                    alert = "ai-meter proxy down - all routed AI calls (crush, paperless-gpt, inboxclean) are failing. Check: journalctl -u ai-meter -n 50";
+                  }
+                  {
+                    # Functional: the admin plane must actually EXPOSE the metering
+                    # families (presence check; values are per-call), including
+                    # the span-export outcomes the trace-pipeline alerts read.
+                    name = "ai-meter metrics";
+                    group = "AI";
+                    url = "http://localhost:${toString cfg.metricsPort}/metrics";
+                    interval = "60s";
+                    conditions = [
+                      "[STATUS] == 200"
+                      "[BODY] == pat(*ai_meter_requests_total*)"
+                      "[BODY] == pat(*# TYPE ai_meter_spans_exported_total counter*)"
+                    ];
+                    alert = "ai-meter admin plane down - metering metrics are not scrapeable. Check: journalctl -u ai-meter -n 50";
+                  }
+                  {
+                    name = "ai-meter viewer";
+                    group = "AI";
+                    url = "https://ai-meter.${domain}/";
+                    interval = "5m";
+                    conditions = [
+                      "[STATUS] == 200"
+                      # The range parameter is part of the contract: without it the
+                      # page opens on whatever range each browser last picked.
+                      "[BODY] == pat(*signoz.${domain}/dashboard/${dashboardId}*relativeTime=${dashboardRange}*)"
+                    ];
+                    alert = "ai-meter viewer page broken - the iframe embed lost its dashboard target or its time range. Check: journalctl -u caddy -n 50 and dashboardId/dashboardFile in modules/nixos/services/ai-meter.nix";
+                  }
+                  {
+                    # Drift detector: fails when the provisioned dashboard is
+                    # deleted/recreated (SigNoz mints a NEW id on recreation, so
+                    # the pinned dashboardId above must be updated).
+                    name = "ai-meter dashboard";
+                    group = "AI";
+                    url = "https://signoz.${domain}/api/v2/dashboards/${dashboardId}";
+                    interval = "30m";
+                    conditions = [
+                      "[STATUS] == 200"
+                      "[BODY] == pat(*systemnix-ai-meter*)"
+                    ];
+                    alert = "ai-meter SigNoz dashboard drifted - the pinned dashboardId no longer resolves (dashboard deleted/recreated). Look up the new id (see dashboardId comment in modules/nixos/services/ai-meter.nix) and update it";
+                  }
+                ];
               };
-              checks = [
-                {
-                  name = "ai-meter";
-                  group = "AI";
-                  url = "http://localhost:${toString cfg.port}/health";
-                  interval = "60s";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[RESPONSE_TIME] < 500"
-                  ];
-                  alert = "ai-meter proxy down - all routed AI calls (crush, paperless-gpt, inboxclean) are failing. Check: journalctl -u ai-meter -n 50";
-                }
-                {
-                  # Functional: the admin plane must actually EXPOSE the metering
-                  # families (presence check; values are per-call), including
-                  # the span-export outcomes the trace-pipeline alerts read.
-                  name = "ai-meter metrics";
-                  group = "AI";
-                  url = "http://localhost:${toString cfg.metricsPort}/metrics";
-                  interval = "60s";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*ai_meter_requests_total*)"
-                    "[BODY] == pat(*# TYPE ai_meter_spans_exported_total counter*)"
-                  ];
-                  alert = "ai-meter admin plane down - metering metrics are not scrapeable. Check: journalctl -u ai-meter -n 50";
-                }
-                {
-                  name = "ai-meter viewer";
-                  group = "AI";
-                  url = "https://ai-meter.${domain}/";
-                  interval = "5m";
-                  conditions = [
-                    "[STATUS] == 200"
-                    # The range parameter is part of the contract: without it the
-                    # page opens on whatever range each browser last picked.
-                    "[BODY] == pat(*signoz.${domain}/dashboard/${dashboardId}*relativeTime=${dashboardRange}*)"
-                  ];
-                  alert = "ai-meter viewer page broken - the iframe embed lost its dashboard target or its time range. Check: journalctl -u caddy -n 50 and dashboardId/dashboardFile in modules/nixos/services/ai-meter.nix";
-                }
-                {
-                  # Drift detector: fails when the provisioned dashboard is
-                  # deleted/recreated (SigNoz mints a NEW id on recreation, so
-                  # the pinned dashboardId above must be updated).
-                  name = "ai-meter dashboard";
-                  group = "AI";
-                  url = "https://signoz.${domain}/api/v2/dashboards/${dashboardId}";
-                  interval = "30m";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[BODY] == pat(*systemnix-ai-meter*)"
-                  ];
-                  alert = "ai-meter SigNoz dashboard drifted - the pinned dashboardId no longer resolves (dashboard deleted/recreated). Look up the new id (see dashboardId comment in modules/nixos/services/ai-meter.nix) and update it";
-                }
-              ];
+            }
+            // lib.optionalAttrs cfg.lanApi.enable {
+              # The proxy for clients on other LAN hosts. Plain layer: the
+              # proxy authenticates every /v1 call by client key itself, and
+              # forward-auth is a browser login. LAN-only (vHost.lanOnly): a
+              # plain vHost has no gate of its own, and a VPN client must not
+              # reach an API door at all. No tile on purpose, this is an
+              # endpoint for programs; the viewer entry above is the page.
+              ai-meter-api = {
+                inherit (cfg) enable;
+                subdomain = lanApiSubdomain;
+                # The unit behind the door is the proxy's, not a second daemon.
+                unit = "ai-meter";
+                inherit (cfg) port;
+                vHost.layer = "plain";
+                vHost.lanOnly = true;
+                noDashboardTile = true;
+                checks = [
+                  {
+                    name = "ai-meter LAN API";
+                    group = "AI";
+                    url = "https://${lanApiSubdomain}.${domain}/health";
+                    interval = "60s";
+                    conditions = [
+                      "[STATUS] == 200"
+                      "[RESPONSE_TIME] < 500"
+                    ];
+                    alert = "ai-meter LAN API unreachable over HTTPS - clients on other LAN hosts (broadwell's crush) cannot call through the proxy. Check: journalctl -u caddy -n 50 and journalctl -u ai-meter -n 50";
+                  }
+                ];
+              };
             };
-          }
-          // lib.optionalAttrs cfg.lanApi.enable {
-            # The proxy for clients on other LAN hosts. Plain layer: the
-            # proxy authenticates every /v1 call by client key itself, and
-            # forward-auth is a browser login. LAN-only (vHost.lanOnly): a
-            # plain vHost has no gate of its own, and a VPN client must not
-            # reach an API door at all. No tile on purpose, this is an
-            # endpoint for programs; the viewer entry above is the page.
-            ai-meter-api = {
-              inherit (cfg) enable;
-              subdomain = lanApiSubdomain;
-              # The unit behind the door is the proxy's, not a second daemon.
-              unit = "ai-meter";
-              inherit (cfg) port;
-              vHost.layer = "plain";
-              vHost.lanOnly = true;
-              noDashboardTile = true;
-              checks = [
-                {
-                  name = "ai-meter LAN API";
-                  group = "AI";
-                  url = "https://${lanApiSubdomain}.${domain}/health";
-                  interval = "60s";
-                  conditions = [
-                    "[STATUS] == 200"
-                    "[RESPONSE_TIME] < 500"
-                  ];
-                  alert = "ai-meter LAN API unreachable over HTTPS - clients on other LAN hosts (broadwell's crush) cannot call through the proxy. Check: journalctl -u caddy -n 50 and journalctl -u ai-meter -n 50";
-                }
-              ];
-            };
-          };
         })
 
         # Catalog twin of the LAN API vHost: every surface that describes
