@@ -64,6 +64,34 @@
 #   - With the shelly component loaded the upstream module grants
 #     CAP_NET_ADMIN + CAP_NET_RAW (it files shelly under its Bluetooth
 #     users) and switches hardware.bluetooth on.
+#
+# Facts measured on 2026-12-13 (Home Assistant 2026.12.1, the real plug
+# against a scratch instance on evo-x2 in the unit's module path):
+#
+#   - A template on integration_entities() never follows an integration
+#     added in the UI. Home Assistant re-renders a template when an entity
+#     the last render referenced changes, and that function references
+#     nothing: the first metered plug sensor rendered against an empty
+#     entity list and read 0.0 W for as long as the instance ran. A template
+#     that iterates states.sensor tracks the domain; it followed the plug
+#     2 s after the add, without a restart. The gate refuses the function in
+#     configuration.yaml.
+#   - A numeric template sensor renders an unknown state as None ({{ none }}).
+#     The word "unknown" passes the template and fails the sensor's numeric
+#     check, logged as "Received invalid sensor state" at every render.
+#   - The component packages reach the process through the unit's PYTHONPATH
+#     (the upstream module sets environment.PYTHONPATH from the package),
+#     not through the hass launcher's site directories: an import test
+#     started through the launcher alone reports every component dependency
+#     missing. The gate runs in the unit's PYTHONPATH and loads every
+#     integration listed in extraComponents the way a config flow does,
+#     because the owner adds those in the UI and the YAML never names them.
+#   - A Shelly switch exposes three entities with the energy device class
+#     (consumed, returned, and a disabled second "consumed" one), so a sum
+#     over the class doubles when the third is enabled.
+#   - services.home-assistant.extraComponents is typed as an enum of the
+#     package's components upstream: a name the package does not know is an
+#     eval error at the option, so the gate needs no rule for that.
 _: {
   flake.nixosModules.home-assistant =
     {
@@ -86,23 +114,78 @@ _: {
       port = ports.home-assistant;
       url = "https://hass.${domain}";
 
-      # Sums one sensor class over every entity of the shelly integration,
-      # so the sensors below never depend on the name the owner gives the
-      # plug. A second Shelly device joins the sum.
-      sumShellyClass = deviceClass: ''
-        {% set ns = namespace(total = 0) %}
-        {% for entity_id in integration_entities('shelly') %}
-          {% if state_attr(entity_id, 'device_class') == '${deviceClass}' %}
-            {% set ns.total = ns.total + (states(entity_id) | float(0)) %}
+      # Watts and kWh through every Shelly device. Both templates walk the
+      # sensor domain and keep the sensors whose config entry belongs to the
+      # shelly integration, so they never depend on the name the owner gives
+      # a plug, and a second Shelly device joins the result.
+      #
+      # They must iterate states.sensor. Home Assistant re-renders a template
+      # when an entity the last render referenced changes, and
+      # integration_entities() references nothing: a template built on it
+      # renders once against the entities that exist at the start and never
+      # notices a plug added in the UI later (2026-12-13, the real plug
+      # against a scratch instance: 0.0 W for as long as the instance ran;
+      # this form followed it 1.2 s after the add, without a restart).
+      #
+      # The result is unknown, not 0, until a Shelly device has a numeric
+      # sensor of the class. An unknown state has to be rendered as None: the
+      # word "unknown" fails Home Assistant's numeric check and is logged as
+      # an error at every render (2026.12.1). Readings that are not numbers
+      # (an offline plug, a disabled entity just enabled) are left out; a
+      # device without a numeric reading makes the result unknown.
+      #
+      # Power is summed per device. Energy is the largest reading of each
+      # device: a Shelly switch exposes its consumed energy once, but also an
+      # "energy returned" entity and a disabled "energy consumed" one, all
+      # with the energy device class, so a sum over the class would double
+      # the moment the owner enables the third (measured 2026-12-13: 0.469
+      # kWh before and after enabling it). The largest reading is the
+      # consumed total for any load that draws net power; one that feeds
+      # energy back needs its own sensor.
+      shellyReadings = deviceClass: reduce: ''
+        {% set ns = namespace(devices = [], readings = [], total = 0, unknown = false) %}
+        {% set sensors = states.sensor | selectattr('attributes.device_class', 'defined') | selectattr('attributes.device_class', 'eq', '${deviceClass}') | list %}
+        {% for state in sensors %}
+          {% set entry = config_entry_id(state.entity_id) %}
+          {% if entry is not none and config_entry_attr(entry, 'domain') == 'shelly' %}
+            {% set device = device_id(state.entity_id) %}
+            {% if device not in ns.devices %}{% set ns.devices = ns.devices + [device] %}{% endif %}
           {% endif %}
         {% endfor %}
-        {{ ns.total | round(3) }}
+        {% for device in ns.devices %}
+          {% set ns.readings = [] %}
+          {% for state in sensors if state.entity_id in device_entities(device) %}
+            {% if is_number(state.state) %}{% set ns.readings = ns.readings + [state.state | float] %}{% endif %}
+          {% endfor %}
+          {% if ns.readings %}
+            {% set ns.total = ns.total + (ns.readings | ${reduce}) %}
+          {% else %}
+            {% set ns.unknown = true %}
+          {% endif %}
+        {% endfor %}
+        {% if ns.devices and not ns.unknown %}
+          {{ ns.total | round(3) }}
+        {% else %}
+          {{ none }}
+        {% endif %}
       '';
+      sumShellyPower = shellyReadings "power" "sum";
+      maxShellyEnergy = shellyReadings "energy" "max";
       costOfEnergy = entity: ''
-        {{ ((states('${entity}') | float(0)) * (states('input_number.electricity_price') | float(0))) | round(2) }}
+        {% set energy = states('${entity}') %}
+        {% if is_number(energy) %}
+          {{ ((energy | float(0)) * (states('input_number.electricity_price') | float(0))) | round(2) }}
+        {% else %}
+          {{ none }}
+        {% endif %}
       '';
       costOfPower = hours: ''
-        {{ ((states('sensor.metered_plug_power') | float(0)) * ${hours} / 1000 * (states('input_number.electricity_price') | float(0))) | round(2) }}
+        {% set power = states('sensor.metered_plug_power') %}
+        {% if is_number(power) %}
+          {{ ((power | float(0)) * ${hours} / 1000 * (states('input_number.electricity_price') | float(0))) | round(2) }}
+        {% else %}
+          {{ none }}
+        {% endif %}
       '';
 
       # The HTTP settings, rendered into Home Assistant's own store
@@ -146,7 +229,7 @@ _: {
             unit_of_measurement = "W";
             device_class = "power";
             state_class = "measurement";
-            state = sumShellyClass "power";
+            state = sumShellyPower;
           }
           {
             name = "Metered plug energy";
@@ -154,7 +237,7 @@ _: {
             unit_of_measurement = "kWh";
             device_class = "energy";
             state_class = "total_increasing";
-            state = sumShellyClass "energy";
+            state = maxShellyEnergy;
           }
           {
             name = "Metered plug cost today";
@@ -217,7 +300,12 @@ _: {
           - warnings it collects (result["warn"]),
           - "Invalid config for ..." and any other ERROR or CRITICAL log record
             (some component schemas only log their rejection),
-          - a component configuration.yaml names that the check did not validate.
+          - a component configuration.yaml names that the check did not validate,
+          - an integration listed in services.home-assistant.extraComponents
+            that Home Assistant cannot load together with its config flow
+            (the owner adds those in the UI; the YAML never names them),
+          - a template that reads integration_entities() (it renders once and
+            never follows an integration added in the UI).
 
         The check holds every integration to the exact package pins of Home
         Assistant's manifests and skips an integration, and whatever depends on
@@ -306,6 +394,58 @@ _: {
             return sorted(cv.domain_key(key) for key in config)
 
 
+        def load_config_flows(config_dir, domains):
+            """Load each integration the way a config flow does when the owner adds it.
+
+            homeassistant.config_entries._load_integration imports the component and
+            then its config_flow platform; an ImportError there is the "Error occurred
+            loading flow for integration" the UI shows as a failed add. Runs in the
+            module path the unit gets: the PYTHONPATH the builder passes is the one the
+            upstream module puts in the unit's Environment (the component packages
+            reach the process that way, not through the hass launcher).
+            """
+            import asyncio  # noqa: PLC0415
+
+            from homeassistant import core, loader  # noqa: PLC0415
+
+            async def load():
+                # The HomeAssistant object takes the running loop (same as the httpStore script).
+                hass = core.HomeAssistant(config_dir)
+                loader.async_setup(hass)
+                hass.config.skip_pip = True
+                failures = []
+                for domain in domains:
+                    try:
+                        integration = await loader.async_get_integration(hass, domain)
+                        if integration.config_flow:
+                            await integration.async_get_platform("config_flow")
+                        else:
+                            await integration.async_get_component()
+                    except Exception as error:  # noqa: BLE001
+                        failures.append(f"{domain}: Home Assistant cannot load it: {error!r}")
+                return failures
+
+            return asyncio.run(load())
+
+
+        def templates_on_integration_entities(config_dir):
+            """configuration.yaml must not read integration_entities() in a template.
+
+            Home Assistant re-renders a template when an entity the last render referenced
+            changes, and integration_entities() references nothing: a sensor built on it
+            renders once and never follows an integration added in the UI afterwards
+            (2026-12-13, the plug of this deployment).
+            """
+            text = pathlib.Path(config_dir, "configuration.yaml").read_text()
+            places = text.count("integration_entities(")
+            if places:
+                return [
+                    f"gate: a template reads integration_entities() ({places} place):"
+                    " it renders once and never follows an integration added in the UI"
+                ]
+            return []
+
+
         def main(config_dir):
             try:
                 named = named_components(config_dir)
@@ -321,6 +461,11 @@ _: {
                 patch.object(pkg_util, "is_installed", present_at_any_version),
             ):
                 result = check_config.check(config_dir)
+
+            failures.extend(
+                load_config_flows(config_dir, json.loads(os.environ["PROMISED_COMPONENTS"]))
+            )
+            failures.extend(templates_on_integration_entities(config_dir))
 
             reported = set()
             for failures_by_domain in (result["except"], result["warn"]):
@@ -348,6 +493,7 @@ _: {
                 json.dumps(
                     {
                         "components": sorted(validated),
+                        "config_flows": sorted(json.loads(os.environ["PROMISED_COMPONENTS"])),
                         "version_skew": sorted(
                             (
                                 {"requirement": requirement, "deployed": version}
@@ -378,10 +524,13 @@ _: {
           {
             # The file the unit really starts from, not a second render.
             passedConfigFile = config.environment.etc."home-assistant/configuration.yaml".source;
+            # The integrations the owner adds in the UI; configuration.yaml never names them.
+            promisedComponents = builtins.toJSON cfg.extraComponents;
           }
           ''
             set -eu
             export HOME=$TMPDIR
+            export PROMISED_COMPONENTS="$promisedComponents"
             mkdir config
             cp "$passedConfigFile" config/configuration.yaml
             status=0
