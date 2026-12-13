@@ -469,7 +469,7 @@ let
         ];
         plain = crushLensRc.plain;
         thinking = crushLensRc.thinking;
-        metered = crushLensRc.metered 8107;
+        metered = crushLensRc.metered "" 8107;
         inherit
           wantPlainProvider
           wantPlainModel
