@@ -36,6 +36,8 @@ let
   idleActivityHelper = import ../modules/nixos/services/_llama-idle-activity.nix {
     inherit lib pkgs;
   };
+  # The crush rc lines (plain lens + thinking lens), rendered standalone.
+  crushRcHelper = import ../modules/nixos/services/_llama-chat-crush.nix lib;
 
   primaryUserStub = {
     options.users.primaryUser = lib.mkOption { type = lib.types.str; };
@@ -284,6 +286,29 @@ let
       name = "cpu: ExecStart gained --parallel or --kv-unified (slots is igpu-only; cpu must stay the old unit)";
       pass = !(lib.hasInfix "--parallel" cpuExec || lib.hasInfix "--kv-unified" cpuExec);
     }
+    # The crush thinking lens (2026-12-13): crush puts `reasoning_effort` on
+    # the wire only for a model record that declares reasoning levels, so the
+    # levels and the default effort are what make Qwen4 think in crush. They
+    # are the brain's own (its chat template's reasoning_effort values); a
+    # brain swap moves these pins with the template.
+    {
+      name = "thinking lens: the brain's effort levels are no longer low, high, xhigh (the Qwen4 template's reasoning_effort values)";
+      pass = igpu.services.llama-chat.reasoningEfforts == [
+        "low"
+        "high"
+        "xhigh"
+      ];
+    }
+    {
+      name = "thinking lens: the lens's default effort is no longer high";
+      pass = igpu.services.llama-chat.reasoningEffort == "high";
+    }
+    {
+      name = "thinking lens: a default effort outside the brain's levels is no longer caught by an assertion";
+      pass =
+        lib.any (a: !a.assertion)
+        (eval { services.llama-chat.reasoningEffort = "max"; }).assertions;
+    }
   ];
 
   broken = map (c: c.name) (builtins.filter (c: !c.pass) cases);
@@ -407,12 +432,62 @@ let
         [ "$n" -eq 1 ] || fail "the multi preset's primary context is not slots x ctxSize with a secondary model (expected $multiContext, found $n lines)"
         touch $out
       '';
+  # The crush rc lines at the artifact level: the rendered text is what
+  # crush parses at every session start, so the pins read the real strings.
+  # The plain lens must carry no thinking field (the commit daemon and other
+  # budget-bound turns run on it); the thinking lens must carry both fields
+  # (crush sends `reasoning_effort` for a record with levels, and without the
+  # enable_thinking extra body that field alone is an HTTP 500 on llama-chat:
+  # it conflicts with the server's thinking-off default in Qwen4's template).
+  # Both lenses name one served model id, so nothing is loaded twice.
+  crushLensStub = {
+    port = 8850;
+    inherit (igpu.services.llama-chat)
+      alias
+      ctxSize
+      reasoningEffort
+      reasoningEfforts
+      ;
+  };
+  crushLensRc = crushRcHelper crushLensStub;
+  wantPlainProvider = "provider add llama-chat --type llamacpp --base-url \"http://127.0.0.1:8850/v1\" --discover-models false";
+  wantPlainModel = "model add llama-chat/${crushLensStub.alias} --name \"Local llama.cpp (${crushLensStub.alias})\" --context-window ${toString crushLensStub.ctxSize} --default-max-tokens 8192";
+  wantThinkingProvider = "provider add llama-chat-thinking --type llamacpp --base-url \"http://127.0.0.1:8850/v1\" --discover-models false --extra-body '{\"chat_template_kwargs\":{\"enable_thinking\":true}}'";
+  wantThinkingModel = "model add llama-chat-thinking/${crushLensStub.alias} --name \"Local llama.cpp (${crushLensStub.alias}, thinking)\" --context-window ${toString crushLensStub.ctxSize} --default-max-tokens 8192 --thinking always --reasoning-effort ${crushLensStub.reasoningEffort} ${lib.concatMapStringsSep " " (level: "--reasoning-level ${level}") crushLensStub.reasoningEfforts}";
+  wantMetered = ''
+    provider add llama-chat --base-url "http://127.0.0.1:8107/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"
+    provider add llama-chat-thinking --base-url "http://127.0.0.1:8107/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"'';
+  crushLensCheck =
+    pkgs.runCommand "llama-chat-crush-lens-check"
+      {
+        passAsFile = true;
+        plain = crushLensRc.plain;
+        thinking = crushLensRc.thinking;
+        metered = crushLensRc.metered 8107;
+        inherit wantPlainProvider wantPlainModel wantThinkingProvider wantThinkingModel wantMetered;
+      }
+      ''
+        fail() { echo "llama-chat crush lens check FAILED: $1"; exit 1; }
+        [ "$(wc -l <"$plainPath")" -eq 2 ] || fail "the plain lens is no longer exactly two rc lines"
+        grep -qxF -- "$wantPlainProvider" "$plainPath" || fail "the plain lens provider line changed (direct URL, --discover-models false)"
+        grep -qxF -- "$wantPlainModel" "$plainPath" || fail "the plain lens model line changed"
+        if grep -qE -- '--reasoning|--thinking|extra-body' "$plainPath"; then
+          fail "the plain lens carries a thinking field: budget-bound turns would think"
+        fi
+        [ "$(wc -l <"$thinkingPath")" -eq 2 ] || fail "the thinking lens is no longer exactly two rc lines"
+        grep -qxF -- "$wantThinkingProvider" "$thinkingPath" || fail "the thinking lens no longer lifts the server's thinking default (the enable_thinking extra body)"
+        grep -qxF -- "$wantThinkingModel" "$thinkingPath" || fail "the thinking lens model line changed (alias, thinking mode, levels or default effort)"
+        [ "$(grep -c -- '--reasoning-level ' "$thinkingPath")" -eq 1 ] || fail "the thinking lens no longer lists the brain's levels on one model line"
+        [ "$(wc -l <"$meteredPath")" -eq 2 ] || fail "the metered repoint is no longer exactly two rc lines (one per lens)"
+        diff -u "$wantMetered" "$meteredPath" || fail "the metered repoint changed: both lenses must ride the one llama-chat upstream"
+        touch $out
+      '';
 in
 if broken == [ ] then
   pkgs.runCommand "llama-chat-accelerator-render-test" { } ''
     # Naming the artifact checks makes them inputs of this build; `:` keeps
     # their store paths from being executed as commands.
-    : ${gatePolicyCheck} ${presetCheck} ${slotsPresetCheck}
+    : ${gatePolicyCheck} ${presetCheck} ${slotsPresetCheck} ${crushLensCheck}
     touch $out
   ''
 else
