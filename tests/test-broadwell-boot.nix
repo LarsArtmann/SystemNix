@@ -15,6 +15,10 @@
 #                 the address (kaby, 2026-12-10, tests/test-kaby-network.nix).
 #   the trust     the system bundle verifies the certificate the ai-meter LAN
 #                 door really served (held in this file, below).
+#   the proof     scripts/broadwell-verify.sh, what `deploy-broadwell verify`
+#                 feeds the laptop, passes in the guest on every section a
+#                 VM shares with the machine (system, units, key, route,
+#                 network), and fails the way it must on a wrong expectation.
 #
 # The driver reaches the guest through the test backdoor (a root shell on a
 # virtio console), so the guest needs no address for the test itself.
@@ -113,6 +117,10 @@ let
     verifyAt = 1797163200;
   };
   doorLeafFile = pkgs.writeText "ai-meter-api-door-2026-12-13.pem" doorLeaf.pem;
+
+  # The proof `deploy-broadwell verify` feeds the machine. Run here as there:
+  # on stdin, with the configuration's facts in front of it.
+  verifyScript = ../scripts/broadwell-verify.sh;
 in
 {
   name = "broadwell-boot";
@@ -130,9 +138,20 @@ in
         {
           broadwell.crush.clientKeyFile = unarmedKeyFile;
 
-          # The one fact the script needs from the module: whether the client
-          # key is declared. Written into the guest, read by the script.
-          environment.etc."broadwell-test/armed".text = lib.boolToString config.broadwell.crush.clientKeyArmed;
+          # What the verify script needs from the module, written into the
+          # guest and read by the script: the configuration's own values, as
+          # the deploy app evaluates them.
+          environment.etc."broadwell-test/facts".text =
+            let
+              lan = config.networking.networkmanager.ensureProfiles.profiles.broadwell-lan.ipv4;
+            in
+            lib.generators.toKeyValue { } {
+              ARMED = lib.boolToString config.broadwell.crush.clientKeyArmed;
+              HEALTH = config.broadwell.crush.aiMeterHealthUrl;
+              KEY_PATH = config.broadwell.crush.clientKeyPath;
+              LAN_ADDRESS1 = lan.address1;
+              LAN_DNS = lan.dns;
+            };
           # The address eth0 has before NetworkManager starts: the reference
           # for "the hardware address stayed" in the script.
           systemd.services.broadwell-test-hwaddr = {
@@ -211,8 +230,8 @@ in
         # machine. sops-nix adds nothing at all for an empty secrets set (no
         # unit, no activation, no package), so there is no unit to ask: the
         # key file is the fact.
-        armed = broadwell.succeed("cat /etc/broadwell-test/armed").strip()
-        assert armed == "false", f"{where}: the module declares the client key although this VM has no host key: armed={armed}"
+        armed = [line for line in broadwell.succeed("cat /etc/broadwell-test/facts").splitlines() if line.startswith("ARMED=")]
+        assert armed == ["ARMED=false"], f"{where}: the module declares the client key although this VM has no host key: {armed}"
         broadwell.fail("test -e /run/secrets/ai-meter-client-key")
         # The system trust bundle carries the dnsblockd CA: it verifies the
         # chain of the certificate the LAN door served on 2026-12-13, at a
@@ -230,6 +249,60 @@ in
         assert fqdn == "broadwell.home.lan", f"{where}: the fully qualified hostname is {fqdn}"
         # The vm profile has no desktop: the test VM has no GPU.
         broadwell.fail("systemctl is-enabled greetd.service")
+
+    verify = "${verifyScript}"
+    # The facts, then the script on stdin: the shape of `deploy-broadwell verify`.
+    def verify_run(extra="", checks="system units key route network"):
+        return broadwell.succeed(
+            "set -a; . /etc/broadwell-test/facts; set +a"
+            + "; export CHECKS='" + checks + "'" + extra
+            + "; bash -s < " + verify + " || true"
+        )
+
+    def the_proof(where):
+        # The proof the laptop gets after a deploy, on the sections a VM
+        # shares with the machine. Its exit code is the contract, so the
+        # script is asked for it, not only for its last line.
+        out = broadwell.succeed(
+            "set -a; . /etc/broadwell-test/facts; set +a"
+            + "; export CHECKS='system units key route network'"
+            + "; bash -s < " + verify
+        )
+        lines = out.strip().splitlines()
+        assert lines[-1] == "VERIFY PASS", f"{where}: the verify script said {lines[-1]!r}:\n{out}"
+        failed = [line for line in lines if line.startswith("FAIL")]
+        assert failed == [], f"{where}: the verify script passed with failures: {failed}"
+        kept = [line for line in lines if line.startswith("ok")]
+        assert len(kept) >= 20, f"{where}: only {len(kept)} ok lines, a section did not run:\n{out}"
+        assert any("crush keeps zai unconfigured while the door is closed" in line for line in lines), f"{where}:\n{out}"
+        assert any("crush keeps gemini unconfigured while the door is closed" in line for line in lines), f"{where}:\n{out}"
+        print("VERIFIED " + where + ": " + str(len(kept)) + " checks")
+
+    def the_proof_fails(where):
+        # A verdict is worth what its refusal is: each wrong expectation must
+        # be named, and must end in VERIFY FAILED.
+        def refused(name, extra, expected):
+            broadwell.fail("set -a; . /etc/broadwell-test/facts; set +a" + extra + "; bash -s < " + verify)
+            out = verify_run(extra)
+            lines = out.strip().splitlines()
+            assert lines[-1] == "VERIFY FAILED", f"{where}, {name}: the last line is {lines[-1]!r}:\n{out}"
+            assert any(expected in line for line in lines if line.startswith("FAIL")), f"{where}, {name}: no FAIL line names {expected!r}:\n{out}"
+
+        # The running system is not the one claimed.
+        refused(
+            "another system",
+            "; export EXPECTED=/nix/store/not-this-system",
+            "the running system is the configuration's toplevel",
+        )
+        # Declared armed, but the key is not there.
+        refused("armed without a key", "; export ARMED=true", "the ai-meter client key is rendered for lars, mode 0400")
+        # An input the caller forgot is the caller's mistake, named as one.
+        refused("a missing input", "; unset HEALTH", "HEALTH is not set")
+        # A section name that does not exist.
+        refused("a misspelt section", "", "CHECKS names")
+
+    the_proof_fails = None
+    the_proof_fails = the_proof_fails_refused = None
 
     # Without allow_reboot QEMU runs with -no-reboot and exits at the guest's
     # reset (kaby's first run of 2026-12-11 ended in "Shell disconnected").
