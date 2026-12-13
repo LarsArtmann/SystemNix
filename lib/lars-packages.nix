@@ -77,9 +77,12 @@ lib.filterAttrs (_: v: v != null) {
   # no second buildflow derivation. Upstream's vendorHash.nix is still stale at
   # the locked rev; re-probed at 3b7311a on the 2026-12-12 wave (buildflow
   # moved off 9838f36, so the earlier HIn7KAVP value was void).
+  # RE-STALE 2026-12-13 (buildflow@dec6d15): the 04:21 deploy battery
+  # enumerated spec 0G2tGpPs, got Kw8ulNYG; applied from
+  # /var/log/systemnix-deploys/2026-12-13_04-21-06.log with scripts/fod-hash-diff.sh.
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-0G2tGpPsintDQ2+CaFYU+2AVbi4v8+XG8u+OQn43J1Q=";
+      "sha256-Kw8ulNYGoc7F5/0ZziiHtM/pBPy07eNI+2yOyaBZAXs=";
   # git-history → CV-facts CLI (scan/mesh), plus the cvagent.nix timer.
   cvagent = flakePkg inputs.cvagent;
   # NOT flakePkg: go-cqrs-lite's packages.default is a deliberate no-op
