@@ -45,20 +45,16 @@ in
   '';
 
   # The metered repoint (later statements win: only the base URL and the auth
-  # path change). One meter upstream serves both lenses. The first argument
-  # is the indentation of the rc block the lines are spliced into: of an
-  # interpolated multi-line string only the first line lands at the caller's
-  # column, the rest keep their own.
+  # path change). One meter upstream serves both lenses. `indent` goes before
+  # every line after the first: when a multi-line string is interpolated into
+  # an indented rc block, the line that carries the interpolation already sits
+  # at the caller's column and the later lines keep whatever the string carries.
   metered =
     indent: aiMeterPort:
-    lib.concatMapStringsSep "\n"
-      (
+    let
+      line =
         provider:
-        ''${indent}provider add ${provider} --base-url "http://127.0.0.1:${toString aiMeterPort}/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"''
-      )
-      [
-        "llama-chat"
-        "llama-chat-thinking"
-      ]
-    + "\n";
+        ''provider add ${provider} --base-url "http://127.0.0.1:${toString aiMeterPort}/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"'';
+    in
+    (line "llama-chat") + "\n" + indent + (line "llama-chat-thinking") + "\n";
 }
