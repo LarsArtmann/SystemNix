@@ -219,8 +219,10 @@ if [ -z "$LAN_ADDRESS1" ] || [ -z "$LAN_DNS" ]; then
   die "the broadwell configuration declares no static profile broadwell-lan (broadwell.staticAddress.enable); nothing was deployed"
 fi
 echo "lan profile    ${LAN_ADDRESS1}  resolvers ${LAN_DNS}"
+# What a refusal protects: a deploy copies and activates, verify copies nothing.
+if [ "$ACTION" = verify ]; then undone=verified; else undone=deployed; fi
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" true ||
-  die "cannot SSH to ${TARGET} (broadwell must be up with root's key authorized); nothing was deployed"
+  die "cannot SSH to ${TARGET} (broadwell must be up with root's key authorized); nothing was ${undone}"
 
 if [ "$ACTION" = verify ]; then
   verify
@@ -237,6 +239,9 @@ if [ "$ARMED" = true ]; then
     ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'cat /etc/ssh/ssh_host_ed25519_key.pub' |
       ssh-to-age
   )" || die "could not derive broadwell's age recipient from its SSH host key; nothing was deployed"
+  # ssh-to-age answers nothing, and exits 0, when the machine handed out no key.
+  [[ $live_recipient =~ ^age1[a-z0-9]+$ ]] ||
+    die "could not derive broadwell's age recipient from its SSH host key (the machine answered '${live_recipient}'); nothing was deployed"
   [ "$live_recipient" = "$RECIPIENT" ] ||
     die "broadwell's host key derives the age recipient ${live_recipient}, not ${RECIPIENT}, the one .sops.yaml binds to &broadwell: the switch could not decrypt the ai-meter client key. Encrypt the key file for this machine (docs/services/broadwell.md, \"The client key\"); nothing was deployed"
 fi
