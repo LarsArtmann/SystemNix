@@ -132,7 +132,7 @@ All services are defined as flake-parts modules, reverse-proxied through Caddy w
 - Blocklist hot-reload with automatic cache flush
 - Local `.home.lan` DNS zone — explicit per-service records (dnsblockd has NO wildcard local resolution; new subdomains must be listed)
 - IPv6 disabled at DNS level (no global IPv6 on evo-x2)
-- **DNS failover**: Raspberry Pi 3 secondary resolver with VRRP VIP (planned)
+- **DNS failover**: Raspberry Pi 3 secondary resolver behind the `.53` VRRP VIP (live two-node since 2026-12-05; the DNS health probe works on evo-x2 since 2026-12-13 and is unproven on the Pi)
 
 ## NixOS Desktop
 
