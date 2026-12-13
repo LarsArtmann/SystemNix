@@ -144,6 +144,20 @@ let
     storage_collector_fs_used_percent{device="/dev/nvme1n1p6",fstype="btrfs",mount_point="/"} 89
     storage_collector_fs_used_percent{device="/dev/nvme1n1p2",fstype="btrfs",mount_point="/nix"} 83
     storage_collector_fs_used_percent{device="/dev/nvme1n1p3",fstype="btrfs",mount_point="/data"} 41
+    # "BTRFS Pool Metadata Fill" / "BTRFS Pool Headroom" (gatus-config.nix
+    # Filesystem group, 2026-12-13): the crate's per-fsid gauges. The healthy
+    # body keeps every metadata_used_warn at 0 (the pool series present so
+    # the presence leg passes) and carries headroom_low ONLY for the 1 MiB
+    # unlabeled filesystem that is legitimately armed — the pool-only check
+    # must stay green on it. HELP traps carry the armed pool text so an
+    # unanchored glob would phantom-green on the comment.
+    # HELP storage_collector_btrfs_metadata_used_warn 1 when metadata fill is at or above 90 percent (trap: storage_collector_btrfs_metadata_used_warn{fsid="x",label="pool"} 1 must never satisfy an unanchored glob)
+    # TYPE storage_collector_btrfs_metadata_used_warn gauge
+    storage_collector_btrfs_metadata_used_warn{fsid="f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f",label="pool"} 0
+    storage_collector_btrfs_metadata_used_warn{fsid="046ea663-da55-48b7-b516-0dcdb87ba710",label="data"} 0
+    # HELP storage_collector_btrfs_headroom_low 1 when device-unallocated headroom is below the warn level (trap: storage_collector_btrfs_headroom_low{fsid="x",label="pool"} 1 must never satisfy an unanchored glob)
+    # TYPE storage_collector_btrfs_headroom_low gauge
+    storage_collector_btrfs_headroom_low{fsid="0b629b65-a1b7-40df-a7dc-9ea5e0b04959",label=""} 1
     # "Gatus Chronic Red" (system-health.nix Monitoring group): healthy
     # count 0, HELP trap deliberately carries the bare
     # "system_gatus_chronic_red_checks 0" text so an unanchored value glob
@@ -347,6 +361,32 @@ let
     system_health_collector_errors 0
   '';
 
+  # BTRFS per-fsid mutation bodies (2026-12-13). "metadata fired" = the pool
+  # crossed 90% metadata (the live 98% state); "headroom fired" = the pool
+  # dropped below the 5 GiB device-unallocated floor. Both keep the HELP
+  # trap and end with the tail sentinel (see mockMetrics).
+  mockBtrfsMetadataFired = pkgs.writeText "mock-metrics-btrfs-metadata-fired.prom" ''
+    # HELP storage_collector_btrfs_metadata_used_warn 1 when metadata fill is at or above 90 percent (trap: storage_collector_btrfs_metadata_used_warn{fsid="x",label="pool"} 1 must never satisfy an unanchored glob)
+    # TYPE storage_collector_btrfs_metadata_used_warn gauge
+    storage_collector_btrfs_metadata_used_warn{fsid="f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f",label="pool"} 1
+    storage_collector_btrfs_metadata_used_warn{fsid="046ea663-da55-48b7-b516-0dcdb87ba710",label="data"} 0
+    # Production tail sentinel - see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
+  mockBtrfsHeadroomFired = pkgs.writeText "mock-metrics-btrfs-headroom-fired.prom" ''
+    # HELP storage_collector_btrfs_headroom_low 1 when device-unallocated headroom is below the warn level (trap: storage_collector_btrfs_headroom_low{fsid="x",label="pool"} 1 must never satisfy an unanchored glob)
+    # TYPE storage_collector_btrfs_headroom_low gauge
+    storage_collector_btrfs_headroom_low{fsid="f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f",label="pool"} 1
+    storage_collector_btrfs_headroom_low{fsid="0b629b65-a1b7-40df-a7dc-9ea5e0b04959",label=""} 1
+    # Production tail sentinel - see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
   mockMetricsServer = pkgs.writeShellApplication {
     name = "mock-metrics-server";
     runtimeInputs = [ pkgs.python3 ];
@@ -367,6 +407,8 @@ let
           "/metrics-pimsync-torn": open("${mockPimSyncTorn}").read(),
           "/metrics-sev1-bridge-frozen": open("${mockSev1BridgeFrozen}").read(),
           "/metrics-sev1-bridge-absent": open("${mockSev1BridgeAbsent}").read(),
+          "/metrics-btrfs-metadata-fired": open("${mockBtrfsMetadataFired}").read(),
+          "/metrics-btrfs-headroom-fired": open("${mockBtrfsHeadroomFired}").read(),
       }
       class H(http.server.BaseHTTPRequestHandler):
           def do_GET(self):
@@ -823,6 +865,57 @@ in
               "[BODY] == pat(*storage_collector_fs_used_percent{*,mount_point=\"/nix\"} *)"
               "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/nix\"} 9[0-9]*)"
               "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/nix\"} 100*)"
+            ];
+          }
+          {
+            # "BTRFS Pool Metadata Fill" (gatus-config.nix Filesystem group,
+            # 2026-12-13): production conditions verbatim against the healthy
+            # mock (pool 0). The HELP trap carries the armed pool text, so an
+            # unanchored value glob would phantom-green on the comment.
+            name = "[TEST] BTRFS pool metadata fill green (pool 0)";
+            url = "http://127.0.0.1:9400/metrics";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*)"
+              "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*\"} 1\n*)"
+            ];
+          }
+          {
+            # MUTATION (expected RED): the live 98% state — the pool series
+            # reads 1 and the reject-half must fire, not stay vacuous.
+            name = "[TEST-RED] BTRFS pool metadata fill fires on pool 1";
+            url = "http://127.0.0.1:9400/metrics-btrfs-metadata-fired";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*)"
+              "[BODY] != pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"*\"} 1\n*)"
+            ];
+          }
+          {
+            # "BTRFS Pool Headroom": the healthy mock deliberately carries an
+            # ARMED headroom_low for the 1 MiB unlabeled filesystem. The
+            # pool-pinned reject-half must ignore it (an any-fsid pattern
+            # would keep this green leg red forever) and pass with the pool
+            # series absent (armed-only emission: absent = healthy).
+            name = "[TEST] BTRFS pool headroom green (unlabeled armed series excluded)";
+            url = "http://127.0.0.1:9400/metrics";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] != pat(*\nstorage_collector_btrfs_headroom_low{fsid=\"f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f\",label=\"pool\"} 1\n*)"
+            ];
+          }
+          {
+            # MUTATION (expected RED): the pool itself drops below the
+            # headroom floor; the pinned reject-half must fire.
+            name = "[TEST-RED] BTRFS pool headroom fires on pool 1";
+            url = "http://127.0.0.1:9400/metrics-btrfs-headroom-fired";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] != pat(*\nstorage_collector_btrfs_headroom_low{fsid=\"f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f\",label=\"pool\"} 1\n*)"
             ];
           }
           {
