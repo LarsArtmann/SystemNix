@@ -19,6 +19,28 @@
 # that never reaches /v1/models is invisible to every other check — the unit is
 # healthy, /health answers, and only the consumer that names that model fails.
 #
+# The second battery (2026-12-13) pins the thinking-levels assertion
+# (check_llama_chat_thinking_levels): every crush model record that declares
+# reasoning levels over a preset model must name levels the brain's chat
+# template accepts, read from the file the preset names (a GGUF's own template
+# or a chat-template-file), never from an endpoint:
+#  10 record and template agree                → PASS, one verdict, no warn
+#  11 a level the template rejects             → FAIL naming the level
+#  12 a default effort the template rejects    → FAIL naming the default
+#  13 the template accepts more than offered   → PASS plus a WARN naming them
+#  14 only level-less records (and other providers' models) → SKIP
+#  15 a template without effort levels         → FAIL (nothing readable)
+#  16 a template that knows only `off`         → FAIL (off is not a level)
+#  17 comparison-style template                → PASS
+#  18 an alias with dots                       → PASS (section lookup is literal)
+#  19 a chat-template-file section             → PASS (reads that file)
+#  20 a section with neither model nor template file → FAIL
+#  21 the declaration sits beyond the first prefix → PASS (the prefix widens)
+#  22 the declaration sits beyond the maximum  → FAIL
+#  23 the model file is missing                → FAIL (unreadable)
+#  24 no crushrc / an unreadable crushrc       → SKIP
+#  25 unit not in router mode                  → SKIP
+#
 # Usage: bash scripts/test-llama-chat-catalogue.sh
 # Exit 0 only when every leg lands its expected verdict.
 set -uo pipefail
@@ -117,6 +139,172 @@ run_case "not-router-mode" skip 'not in router mode' "$LISTING_OK" "$ES_SINGLE" 
 run_case "unit-absent" skip 'unit absent from systemd' "$LISTING_OK" "$ES_SINGLE" 0 8850
 run_case "port-unresolvable" skip 'port unresolvable' "$LISTING_OK" "$ES_ROUTER" 1 ""
 run_case "empty-preset" fail 'has no model sections' "$LISTING_OK" "$ES_ROUTER_EMPTY" 1 8850
+
+# ---- thinking levels (2026-12-13) ------------------------------------------
+# Stand-ins: a GGUF is the magic, binary filler, then the template text; the
+# prefix bounds are per case so the widening logic is exercised on bytes, not
+# on the real 28 GB file.
+TPL_QWEN="$WORK/tpl-qwen.jinja"
+cat >"$TPL_QWEN" <<'JINJA'
+{%- set reasoning_effort = reasoning_effort | default(none) -%}
+{%- if reasoning_effort is not none and reasoning_effort not in ('xhigh', 'high', 'low', 'off') -%}
+    {{- raise_exception('Unexpected reasoning effort ' ~ reasoning_effort ~ '. Supported efforts are xhigh, high, low and off.') -}}
+{%- endif -%}
+{%- if enable_thinking -%}
+    {%- if reasoning_effort == 'off' -%}
+        {{- raise_exception('Conflicting thinking settings: enable_thinking=true with reasoning_effort=off.') -}}
+    {%- endif -%}
+{%- else -%}
+    {%- if reasoning_effort is not none and reasoning_effort != 'off' -%}
+        {{- raise_exception('Conflicting thinking settings: enable_thinking=false with reasoning_effort=' ~ reasoning_effort ~ '.') -}}
+    {%- endif -%}
+{%- endif -%}
+JINJA
+printf '{%%- if reasoning_effort == "low" -%%}short{%%- elif reasoning_effort == "medium" -%%}mid{%%- elif reasoning_effort == "high" -%%}long{%%- endif -%%}\n' >"$WORK/tpl-compare.jinja"
+printf '{%%- if enable_thinking -%%}<think>{%%- endif -%%}\n' >"$WORK/tpl-none.jinja"
+printf "{%%- if reasoning_effort == 'off' -%%}{{ raise_exception('off') }}{%%- endif -%%}\n" >"$WORK/tpl-off.jinja"
+
+mk_gguf() { # <file> <filler-bytes> <template-file>
+  {
+    printf 'GGUF'
+    head -c "$2" /dev/zero | tr '\0' '\001'
+    cat "$3"
+  } >"$1"
+}
+mk_gguf "$WORK/brain-qwen.gguf" 64 "$TPL_QWEN"
+mk_gguf "$WORK/brain-compare.gguf" 64 "$WORK/tpl-compare.jinja"
+mk_gguf "$WORK/brain-none.gguf" 64 "$WORK/tpl-none.jinja"
+mk_gguf "$WORK/brain-off.gguf" 64 "$WORK/tpl-off.jinja"
+mk_gguf "$WORK/brain-wide.gguf" 6000 "$TPL_QWEN"
+
+PRESET_T="$WORK/preset-thinking.ini"
+cat >"$PRESET_T" <<INI
+version = 1
+
+[*]
+load-on-startup = false
+
+[qwen4-35b-a3b-uncensored]
+c = 131072
+model = $WORK/brain-qwen.gguf
+
+[cmp]
+model = $WORK/brain-compare.gguf
+
+[none]
+model = $WORK/brain-none.gguf
+
+[off]
+model = $WORK/brain-off.gguf
+
+[tplfile]
+chat-template-file = $TPL_QWEN
+model = $WORK/brain-none.gguf
+
+[wide]
+model = $WORK/brain-wide.gguf
+
+[cmp.dotted-2.5]
+model = $WORK/brain-compare.gguf
+
+[no-model]
+c = 4096
+
+[missing]
+model = $WORK/does-not-exist.gguf
+INI
+
+mk_rc() { # <file> <lines...>
+  local f=$1
+  shift
+  printf '%s\n' "$@" >"$f"
+}
+PLAIN='  model add llama-chat/qwen4-35b-a3b-uncensored --name "Local (plain)" --context-window 131072'
+OTHER='  model add openai/gpt-x --thinking always --reasoning-level low'
+mk_rc "$WORK/rc-ok" \
+  '# a comment that mentions model add llama-chat-thinking/qwen4 --reasoning-level low' \
+  "$PLAIN" \
+  '  model add llama-chat-thinking/qwen4-35b-a3b-uncensored --name "Local (qwen4, thinking)" --thinking always --reasoning-effort high --reasoning-level low --reasoning-level high --reasoning-level xhigh'
+mk_rc "$WORK/rc-bad-level" '  model add lens/qwen4-35b-a3b-uncensored --thinking always --reasoning-effort high --reasoning-level low --reasoning-level medium --reasoning-level high'
+mk_rc "$WORK/rc-bad-default" '  model add lens/qwen4-35b-a3b-uncensored --thinking always --reasoning-effort medium --reasoning-level low --reasoning-level high'
+mk_rc "$WORK/rc-extra" '  model add lens/qwen4-35b-a3b-uncensored --thinking always --reasoning-effort low --reasoning-level low'
+mk_rc "$WORK/rc-no-record" "$PLAIN" "$OTHER"
+mk_rc "$WORK/rc-none" '  model add lens/none --thinking always --reasoning-level low'
+mk_rc "$WORK/rc-off" '  model add lens/off --thinking always --reasoning-level low'
+mk_rc "$WORK/rc-compare" '  model add lens/cmp --thinking always --reasoning-effort high --reasoning-level low --reasoning-level medium --reasoning-level high'
+mk_rc "$WORK/rc-dotted" '  model add lens/cmp.dotted-2.5 --thinking always --reasoning-effort high --reasoning-level low --reasoning-level high'
+mk_rc "$WORK/rc-tplfile" '  model add lens/tplfile --thinking always --reasoning-effort low --reasoning-level low --reasoning-level xhigh'
+mk_rc "$WORK/rc-no-model" '  model add lens/no-model --thinking always --reasoning-level low'
+mk_rc "$WORK/rc-wide" '  model add lens/wide --thinking always --reasoning-effort high --reasoning-level low'
+mk_rc "$WORK/rc-missing" '  model add lens/missing --thinking always --reasoning-level low'
+
+# run_case_think <name> <expected: pass|fail|skip> <marker> <rc-file> <head-bytes> <max-bytes> [warn-marker] [forbid-warn: 1]
+# Exactly one verdict of the expected kind and none of another kind; a WARN
+# line is checked separately when a case names one or forbids it.
+run_case_think() {
+  local name="$1" expect="$2" marker="$3" rcfile="$4" head_bytes="$5" max_bytes="$6" warn_marker="${7:-}" forbid_warn="${8:-0}"
+  local out got others warns
+  out="$(
+    bash -c '
+      set -uo pipefail
+      LIB="$1" EXECSTART="$2" CRUSH_RC="$3" HEAD="$4" MAX="$5"
+      export LLAMA_CHAT_TEMPLATE_HEAD_BYTES="$HEAD" LLAMA_CHAT_TEMPLATE_MAX_BYTES="$MAX"
+      report_pass() { printf "VERDICT=pass %s\n" "$*"; }
+      report_fail() { printf "VERDICT=fail %s\n" "$*"; }
+      report_skip() { printf "VERDICT=skip %s\n" "$*"; }
+      report_warn() { printf "VERDICT=warn %s\n" "$*"; }
+      systemctl() {
+        case "$*" in
+          *"show llama-chat -p ExecStart"*) printf "%s" "$EXECSTART"; return 0 ;;
+        esac
+        return 0
+      }
+      # shellcheck disable=SC1090
+      source "$LIB"
+      check_llama_chat_thinking_levels
+    ' _ "$LIB" "$ES_ROUTER" "$rcfile" "$head_bytes" "$max_bytes" 2>&1
+  )"
+  got="$(printf '%s\n' "$out" | sed -n 's/^VERDICT=\([a-z]*\).*/\1/p' | grep -v '^warn$' | head -1)"
+  others="$(printf '%s\n' "$out" | sed -n 's/^VERDICT=\([a-z]*\).*/\1/p' | grep -v -x -e "$expect" -e warn | grep -c . || true)"
+  if [ "$got" != "$expect" ] || [ "$others" != 0 ]; then
+    bad "$name: expected one VERDICT=$expect and no other, got '${got:-<none>}' (+$others other) — output: $(printf '%s' "$out" | tr '\n' ' ')"
+    return
+  fi
+  if [ -n "$marker" ] && ! printf '%s' "$out" | grep -qE "$marker"; then
+    bad "$name: verdict $expect but message '$marker' absent — output: $(printf '%s' "$out" | tr '\n' ' ')"
+    return
+  fi
+  warns="$(printf '%s\n' "$out" | sed -n 's/^VERDICT=warn //p')"
+  if [ "$forbid_warn" = 1 ] && [ -n "$warns" ]; then
+    bad "$name: unexpected WARN — $warns"
+    return
+  fi
+  if [ -n "$warn_marker" ] && ! printf '%s' "$warns" | grep -qE "$warn_marker"; then
+    bad "$name: WARN '$warn_marker' absent — output: $(printf '%s' "$out" | tr '\n' ' ')"
+    return
+  fi
+  ok "$name: $expect${marker:+ ($marker)}${warn_marker:+ + warn ($warn_marker)}"
+}
+
+BIG=536870912
+run_case_think "think-record-matches-template" pass 'qwen4-35b-a3b-uncensored: levels low,high,xhigh and default high are accepted' "$WORK/rc-ok" 4096 "$BIG" "" 1
+run_case_think "think-level-rejected" fail 'rejects effort level\(s\): medium \(a thinking request' "$WORK/rc-bad-level" 4096 "$BIG"
+run_case_think "think-default-rejected" fail 'rejects effort level\(s\): medium \(the default effort\)' "$WORK/rc-bad-default" 4096 "$BIG"
+run_case_think "think-template-offers-more" pass 'levels low,? ?and default low|levels low and default low' "$WORK/rc-extra" 4096 "$BIG" 'also accepts effort level\(s\): high xhigh'
+run_case_think "think-no-record" skip 'no crush model record declares reasoning levels' "$WORK/rc-no-record" 4096 "$BIG"
+run_case_think "think-template-without-levels" fail 'none: no effort levels readable' "$WORK/rc-none" 4096 "$BIG"
+run_case_think "think-template-knows-only-off" fail 'off: no effort levels readable' "$WORK/rc-off" 4096 "$BIG"
+run_case_think "think-comparison-style-template" pass 'cmp: levels low,medium,high and default high are accepted' "$WORK/rc-compare" 4096 "$BIG"
+run_case_think "think-dotted-alias" pass 'cmp\.dotted-2\.5: levels low,high and default high are accepted' "$WORK/rc-dotted" 4096 "$BIG"
+run_case_think "think-chat-template-file" pass 'tplfile: levels low,xhigh and default low are accepted' "$WORK/rc-tplfile" 4096 "$BIG"
+run_case_think "think-section-without-model" fail 'no-model: the preset section names neither a model nor a chat-template-file' "$WORK/rc-no-model" 4096 "$BIG"
+run_case_think "think-declaration-beyond-first-prefix" pass 'wide: levels low and default high are accepted' "$WORK/rc-wide" 4096 65536
+run_case_think "think-declaration-beyond-maximum" fail 'wide: no effort levels readable' "$WORK/rc-wide" 4096 8192
+run_case_think "think-model-file-missing" fail 'missing: template source unreadable' "$WORK/rc-missing" 4096 "$BIG"
+run_case_think "think-no-crushrc" skip 'no crushrc to read' "" 4096 "$BIG"
+run_case_think "think-crushrc-unreadable" skip 'no crushrc to read' "$WORK/no-such-crushrc" 4096 "$BIG"
+ES_ROUTER="$ES_SINGLE"
+run_case_think "think-not-router-mode" skip 'not in router mode' "$WORK/rc-ok" 4096 "$BIG"
 
 printf '\n=== llama-chat-catalogue-selftest: %d passed, %d failed ===\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
