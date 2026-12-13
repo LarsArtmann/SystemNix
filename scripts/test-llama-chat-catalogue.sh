@@ -176,6 +176,7 @@ mk_gguf "$WORK/brain-compare.gguf" 64 "$WORK/tpl-compare.jinja"
 mk_gguf "$WORK/brain-none.gguf" 64 "$WORK/tpl-none.jinja"
 mk_gguf "$WORK/brain-off.gguf" 64 "$WORK/tpl-off.jinja"
 mk_gguf "$WORK/brain-wide.gguf" 6000 "$TPL_QWEN"
+mk_gguf "$WORK/brain-beyond.gguf" 9000 "$TPL_QWEN"
 
 PRESET_T="$WORK/preset-thinking.ini"
 cat >"$PRESET_T" <<INI
@@ -203,6 +204,9 @@ model = $WORK/brain-none.gguf
 
 [wide]
 model = $WORK/brain-wide.gguf
+
+[beyond]
+model = $WORK/brain-beyond.gguf
 
 [cmp.dotted-2.5]
 model = $WORK/brain-compare.gguf
@@ -236,6 +240,7 @@ mk_rc "$WORK/rc-dotted" '  model add lens/cmp.dotted-2.5 --thinking always --rea
 mk_rc "$WORK/rc-tplfile" '  model add lens/tplfile --thinking always --reasoning-effort low --reasoning-level low --reasoning-level xhigh'
 mk_rc "$WORK/rc-no-model" '  model add lens/no-model --thinking always --reasoning-level low'
 mk_rc "$WORK/rc-wide" '  model add lens/wide --thinking always --reasoning-effort high --reasoning-level low'
+mk_rc "$WORK/rc-beyond" '  model add lens/beyond --thinking always --reasoning-level low'
 mk_rc "$WORK/rc-missing" '  model add lens/missing --thinking always --reasoning-level low'
 
 # run_case_think <name> <expected: pass|fail|skip> <marker> <rc-file> <head-bytes> <max-bytes> [warn-marker] [forbid-warn: 1]
@@ -302,7 +307,7 @@ run_case_think "think-dotted-alias" pass 'cmp\.dotted-2\.5: levels low,high and 
 run_case_think "think-chat-template-file" pass 'tplfile: levels low,xhigh and default low are accepted' "$WORK/rc-tplfile" 4096 "$BIG"
 run_case_think "think-section-without-model" fail 'no-model: the preset section names neither a model nor a chat-template-file' "$WORK/rc-no-model" 4096 "$BIG"
 run_case_think "think-declaration-beyond-first-prefix" pass 'wide: levels low and default high are accepted' "$WORK/rc-wide" 4096 65536
-run_case_think "think-declaration-beyond-maximum" fail 'wide: no effort levels readable' "$WORK/rc-wide" 4096 8192
+run_case_think "think-declaration-beyond-maximum" fail 'beyond: no effort levels readable' "$WORK/rc-beyond" 4096 8192
 run_case_think "think-model-file-missing" fail 'missing: template source unreadable' "$WORK/rc-missing" 4096 "$BIG"
 run_case_think "think-no-crushrc" skip 'no crushrc to read' "" 4096 "$BIG"
 run_case_think "think-crushrc-unreadable" skip 'no crushrc to read' "$WORK/no-such-crushrc" 4096 "$BIG"
