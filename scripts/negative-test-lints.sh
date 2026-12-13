@@ -1753,7 +1753,7 @@ run_case llamathink plain-lens-thinks llama-chat-accelerator fail 'the plain len
   'sed:modules/nixos/services/_llama-chat-crush.nix:/^    model add llama-chat\//s|--default-max-tokens|--thinking always --default-max-tokens|'
 eval_case llamathink lens-effort-outside-levels fail 'reasoningEffort \(.*\) must be one of the non-empty services\.llama-chat\.reasoningEfforts' \
   'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.accelerator = "igpu";|llama-chat.accelerator = "igpu"; llama-chat.reasoningEffort = "max";|'
-eval_case llamathink lens-no-levels fail 'reasoningEffort \(.*\) must be one of the non-empty services\.llama-chat\.reasoningEfforts \(\[\]\)' \
+eval_case llamathink lens-no-levels fail 'reasoningEffort \(.*\) must be one of the non-empty services\.llama-chat\.reasoningEfforts \(\[\] \(empty\)\)' \
   'sed:platforms/nixos/system/configuration.nix:s|llama-chat\.accelerator = "igpu";|llama-chat.accelerator = "igpu"; llama-chat.reasoningEfforts = [];|'
 run_case llamathink render-control llama-chat-accelerator pass '' \
   'append:modules/nixos/services/_llama-chat-crush.nix:# llamathink control'
