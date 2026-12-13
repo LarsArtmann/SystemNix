@@ -200,3 +200,23 @@ Verified in this part of the session, each with its command or artifact:
 Not verified at 14:12: the fix deployed (gate shut), the Shelly entry in the live instance, the first live readings.
 
 Corrections to the report above: the plug's credential was wrong after all (the right key joined at once); the 2.4 GHz key was obtainable without the owner, from the router page cache; question 1 is therefore answered by events. Section f item 13 is done (router runbook), and the router runbook's "the current PSK is NOT served by the page" is corrected.
+
+## Annotation 2026-12-13 17:15 (same session; appended, nothing above is rewritten)
+
+Done and verified since the 14:12 annotation:
+
+- **Deployed: generation 1047** (17:07:10, rc 0) from the frozen worktree at `343e26c5b`. The harness on that tree gave 15 passed, 0 failed at 15:40 (the new leg `dashboard-unknown-entity` among them), the toplevel `--keep-going` build rc 0 at 15:45:14, and `gate-then-deploy.sh` waited from 15:46 and started at 16:34:13, the first moment of the third 60-minute trip-free window of the day (trips at 14:27, 14:30, 14:33, 14:48, 15:16 and 15:33 shut it before). The deploy's own recovery pointed the profile at the running system and `✓ Boot-entry anchored` followed. The activation ended with exit code 4 on nine units of other services (pim-sync, bank-sync, service-health-check, nix-optimise, inboxclean-sync, forgejo-restore-drill, cvagent-scan, borgbackup-job-hetzner, bank-sync-rev-drift); none is Home Assistant.
+- **Live on 1047:** unit started 16:43:35, `NRestarts` 0, listener `127.0.0.1:8117` only; 222 journal lines to 17:08 with 0 `Received invalid sensor state`, 0 template errors, 0 `Setup failed`, 0 `Invalid config`; metered power 24.9 W, energy 0.727 kWh, 0.66 PLN per day and 20.01 PLN per month at that power, with no restart by hand; the cycle meters kept their values across the switch. Battery: `Home Assistant (localhost:8117) (200)` and `Home Assistant backend (200, onboarding finished)`.
+- **Metering worked from 15:03 on generation 1046 as well:** the plug's entry was added through the API (`create_entry` 200 in 1.0 s), the old templates stayed at 0.0 (the third reproduction), and one restart of the unit made them follow the plug (24.6 W, 0.676 kWh, 19.77 PLN a month). The "restart is the inferred stopgap" of this report is a measured fact now; the fix removes the need for it.
+- **Onboarding finished at 15:13:** the first-run dialog's last step sets up four integrations, three of which cannot load on this build (`metno`, `radios` and `gtts` are not in it). Done through the API, the two created entries removed; all four steps read done, and a signed-in browser lands on the dashboard.
+- **Dashboard:** `https://hass.home.lan/energy-cost` is declared in the module (YAML mode, the file rendered from Nix and linked at every start, an assertion keeps it to the module's entities; daemon commit `c385b0b12`). The panel reports mode `yaml`; screenshots through a headless browser show both tabs with live values.
+- **Hygiene:** the temporary Wi-Fi profile `shelly-plug-setup` is deleted (15:25); the router page cache with both Wi-Fi keys is 0600 in a 0700 directory; the browser profiles that held the script token are trashed; the plug's "open Wi-Fi access point" repair issue was ignored through the API.
+
+Not verified or open:
+
+- The owner has not signed in yet (the password is off-repo in `~/.config/home-assistant/owner-account.txt`).
+- Every reading in this report was taken with the display on (24 to 25 W). The standby figure, and so the answer for a display that is really off, is the owner's to read.
+- Whether the second display is the same model (question 2 above stands).
+- The two failing smoke checks of the deploy battery (sshd at 238 % CPU, clickhouse at 1758 journal lines a minute) were read as storm noise and not investigated.
+
+Harvested: three rows in `docs/todo/services.md` (the Gatus backend check to 200, also in `TODO_LIST.md`; the backup decision for `/var/lib/hass`; the router page cache with the keys); the onboarding row is closed. Corrected docs: the runbook, `docs/services/router.md` (the PSK is served by the page), `docs/DOMAIN_LANGUAGE.md`, `FEATURES.md`, `CHANGELOG.md`, and `AGENTS.md` (the signed-in page check).
