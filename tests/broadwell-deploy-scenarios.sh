@@ -53,7 +53,7 @@ printf ' %s' "$@" >> "$CALLS"
 printf '\n' >> "$CALLS"
 [ "${UNREACHABLE:-0}" = 1 ] && exit 255
 # Reached for the check, gone for every later login.
-[ "${DROP_LATER:-0}" = 1 ] && [ "$*" != *" true" ] && exit 255
+[ "${DROP_LATER:-0}" = 1 ] && [[ $* != *" true" ]] && exit 255
 case "$*" in
 *" true") exit 0 ;;
 *"cat /etc/ssh/ssh_host_ed25519_key.pub") cat "$HOST_KEY_PUB" ;;
