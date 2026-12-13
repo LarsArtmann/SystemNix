@@ -534,7 +534,8 @@ Checked and NOT changed:
   gate: `Control process exited, code=killed, status=15/TERM`), the socket
   `inactive/dead`, nothing listening on :8850, :8127 or :8128. Fix: `sudo
   systemctl start llama-chat.socket llama-vlm-cap.socket llama-vlm-e4b.socket`
-  (a listening socket is inert until the first request). Name the actor
+  (a listening socket is inert until the first request; `llama-vlm-cap.socket`
+  was removed on 2026-12-13, so start the other two). Name the actor
   before calling it a unit bug: `sudo journalctl _COMM=sudo --since <window>
   | grep 'systemctl .*llama'` prints the stop and the PWD that issued it.
   After any deploy, verify the listener instead of assuming the switch

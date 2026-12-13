@@ -97,6 +97,22 @@ go-health evidence, so there is no false-positive class by construction
 sweep exits clean; nsfw's re-adoption ride is the sweep's own failure
 mode — a live go-health document on 8104 while unfederated).
 
+**Ports of socket units are never candidates (2026-12-13).** A port a
+systemd socket unit listens on is left out of the sweep, and an eval-time
+assertion fails the host if one is back in the candidate list. A connection
+to such a port is what starts the service: on 2026-12-12 the sweep ran 15
+minutes after a reboot, its three go-health curls reached the `llama-vlm`
+and `llama-chat` sockets, and both vision backends cold-loaded (18 GB, 15
+and 16 minutes each on the saturated root disk) to answer three 3-second
+probes apiece; the models then stayed resident for their 1 h and 2 h
+keep-alive. The journal names the pattern: three bridge instances per
+socket, each living 1.07 s with 615 bytes in. A socket-activated service
+reaches the hub through `services.health-dashboard.remotes` only when that
+costs nothing per request, which the llama servers never do. Negative
+legs: `CASES=healthsweep bash scripts/negative-test-lints.sh` (the socket
+filter dropped, and the socket port list emptied, must each fail the eval;
+`CASES=healthsweep-control` stays green on a comment-only change).
+
 Why not DNS autodiscovery: `*.home.lan` records DERIVE from the platform
 catalog (ADR-008), but the catalog carries no health-PROTOCOL marker and
 the hub binary consumes a static `HEALTH_HUB_REMOTES` env — blind

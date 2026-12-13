@@ -40,7 +40,7 @@ All directories are owned `lars:users`, mode `0755` (user/group come from the
 | `/data/ai/models/tts`       | nothing in-tree — reserved                                                                                                 | `paths.tts`                          |
 | `/data/ai/models/fastflowlm`| the FastFlowLM runtime (mmap'd model dir) — service currently OFF on evo-x2 (`fastflowlm.enable = false`)                   | `paths.fastflowlm`                   |
 | `/data/ai/cache/huggingface`| HF-honoring tools via `HF_HOME`                                                                                             | `paths.huggingface`                  |
-| `/data/ai/cache/huggingface/hub` | HF downloads via `HF_HUB_CACHE`/`HUGGINGFACE_HUB_CACHE`; nsfw-caption model lives here (literal path)                   | `paths.huggingface-hub`              |
+| `/data/ai/cache/huggingface/hub` | HF downloads via `HF_HUB_CACHE`/`HUGGINGFACE_HUB_CACHE`; the caption model removed on 2026-12-13 still sits here (9.9 GB, nothing loads it)                   | `paths.huggingface-hub`              |
 | `/data/ai/cache/huggingface/transformers` | tools still honoring the deprecated `TRANSFORMERS_CACHE`                                                      | `paths.huggingface-transformers`     |
 | `/data/ai/workspaces`       | notebook/agent scratch (jupyter, gpu-python) — no in-tree path reference                                                   | `paths.workspaces`                   |
 
@@ -57,7 +57,7 @@ Env vars exported (`environment.sessionVariables`): `HF_HOME`, `HF_HUB_CACHE`,
 | `modules/nixos/services/llama-rag.nix`              | by literal: `modelDir` default `/data/ai/models/gguf` (the `paths.gguf` value by another name)                                                                      |
 | `modules/nixos/services/fastflowlm.nix`             | by literal: `modelPath` default `/data/ai/models/fastflowlm`                                                                                                       |
 | `modules/nixos/services/llama-chat.nix`             | by literal: `modelPath` default deep in the jan tree (see [llama-chat.md](llama-chat.md))                                                                          |
-| `platforms/nixos/system/configuration.nix` (vlm/nsfw) | by literal: llama-vlm models under the jan tree, nsfw-caption under the HF hub snapshot path                                                                     |
+| `platforms/nixos/system/configuration.nix` (vlm) | by literal: the llama-vlm model (e4b) under the jan tree; the caption model it named under the HF hub snapshot path was dropped on 2026-12-13 |
 | `platforms/nixos/users/home.nix`                    | by literal: the Jan data-link activation (`JAN_TARGET=/data/ai/models/jan`)                                                                                        |
 | `platforms/nixos/system/backup.nix`                 | borg excludes `/data/ai/models` + `/data/ai/cache` as re-pullable weights                                                                                          |
 | `modules/nixos/services/system-health.nix`          | alert prose names `/data/ai/models/fastflowlm`                                                                                                                     |
