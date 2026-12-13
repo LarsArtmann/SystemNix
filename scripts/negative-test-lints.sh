@@ -1932,6 +1932,10 @@ build_case homeassistant unloadable-flow 'config.services.home-assistant.configC
 # added in the UI afterwards (2026-12-13: 0.0 W for as long as the instance ran).
 build_case homeassistant template-on-integration-entities 'config.services.home-assistant.configCheck' fail 'integration_entities\(' \
   'sed:modules/nixos/services/home-assistant.nix:s|{% set sensors = states.sensor |{% set sensors = integration_entities("shelly") + states.sensor |'
+# The dashboard may only name entities this module defines: a typo would be
+# a card reading "Entity not found" and no error anywhere at build time.
+eval_case homeassistant dashboard-unknown-entity fail 'the Energy cost dashboard names an entity' \
+  'sed:modules/nixos/services/home-assistant.nix:s|tile "sensor.metered_plug_power" "Power now"|tile "sensor.metered_plug_powers" "Power now"|'
 # Green control (own group so it runs beside the fail legs): a comment-only
 # mutation must leave the toplevel eval green.
 eval_case homeassistant-control comment-control pass '' \
