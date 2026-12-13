@@ -623,6 +623,32 @@ _: {
           '';
         };
 
+        reasoningEfforts = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [
+            "low"
+            "high"
+            "xhigh"
+          ];
+          description = ''
+            Effort levels the brain's chat template renders distinctly,
+            lowest first: the Qwen4 template's `reasoning_effort` values.
+            The loaded child's /props lists them as
+            `chat_template_caps.reasoning_effort_levels` (2026-12-13: low, high,
+            xhigh; minimal, medium and max are rejected with HTTP 400). Only the
+            crush rc reads this (the thinking lens that
+            platforms/nixos/users/home.nix renders through
+            _llama-chat-crush.nix); the server itself takes the level from each
+            request.
+          '';
+        };
+
+        reasoningEffort = lib.mkOption {
+          type = lib.types.str;
+          default = "high";
+          description = "Default effort of the crush thinking lens; must be one of reasoningEfforts.";
+        };
+
         extraArgs = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];
@@ -825,6 +851,12 @@ _: {
               # the cpu posture renders no --parallel: reject a slot count there instead of ignoring it
               assertion = onIgpu || cfg.slots == 1;
               message = "services.llama-chat.slots applies to accelerator = \"igpu\" only; the cpu posture keeps llama.cpp's default slot count.";
+            }
+            {
+              # crush sends the lens's default level in every request; a level
+              # the template does not list is an HTTP 400 on each of them.
+              assertion = cfg.reasoningEfforts == [ ] || builtins.elem cfg.reasoningEffort cfg.reasoningEfforts;
+              message = "services.llama-chat.reasoningEffort (${cfg.reasoningEffort}) must be one of services.llama-chat.reasoningEfforts (${toString cfg.reasoningEfforts}).";
             }
           ];
 

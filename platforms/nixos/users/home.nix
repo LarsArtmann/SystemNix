@@ -31,26 +31,30 @@ let
   aiMeterEnabled = aiMeter.enable or false;
   llamaChatEnabled = llamaChat.enable or false;
 
-  # The local chat brain as crush sees it. Port, served model id and context
-  # window come from the module itself, so a model swap in configuration.nix
-  # moves the crush entry with it instead of leaving a stale id behind.
-  #
+  # The local chat brain as crush sees it: a plain lens and a thinking lens
+  # (services.llama-chat's THINKING lens, 2026-12-13: crush wires thinking
+  # through the model record, never through --think, so it is a second entry
+  # over the same served model). Port, served model id, context window and
+  # effort levels come from the module itself, so a model swap in
+  # configuration.nix moves every crush entry with it instead of leaving a
+  # stale id behind. Why the lines look the way they do (discover-models,
+  # the two thinking fields): modules/nixos/services/_llama-chat-crush.nix.
+  crushLlamaChatRc = import ../../../modules/nixos/services/_llama-chat-crush.nix lib llamaChat;
+
   # --discover-models false is LOAD-BEARING: llama-chat is socket-activated,
   # and crush probes /v1/models at session start whenever a custom provider
   # has no models listed or opts in (internal/config/discovery.go). That
   # probe would trigger the 23.4 GB iGPU cold load every time a session
   # opens. Declaring the model here shows the exact served id without
   # touching the socket; the load starts on the first real completion.
-  crushLocalChatProvider = lib.optionalString llamaChatEnabled ''
-    provider add llama-chat --type llamacpp --base-url "http://127.0.0.1:${toString llamaChat.port}/v1" --discover-models false
-    model add llama-chat/${llamaChat.alias} --name "Local llama.cpp (${llamaChat.alias})" --context-window ${toString llamaChat.ctxSize} --default-max-tokens 8192
-  '';
+  crushLocalChatProvider = lib.optionalString llamaChatEnabled crushLlamaChatRc.plain;
+  crushLocalChatThinkingProvider = lib.optionalString llamaChatEnabled crushLlamaChatRc.thinking;
 
-  # Same provider, metered: later statements win, so this swaps only the base
+  # Same providers, metered: later statements win, so this swaps only the base
   # URL and the auth path when the proxy is healthy (see the gate below).
-  crushLocalChatMeteredProvider = lib.optionalString llamaChatEnabled ''
-    provider add llama-chat --base-url "http://127.0.0.1:${toString aiMeter.port}/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"
-  '';
+  crushLocalChatMeteredProvider = lib.optionalString llamaChatEnabled (
+    crushLlamaChatRc.metered aiMeter.port
+  );
 
   # Every home.file mkOutOfStoreSymlink into /mnt/buildcache (see home.file
   # below). The reap inventories in scripts/lib/buildcache-reap-names.sh
@@ -308,6 +312,11 @@ in
       # direct first so it survives a meter outage; the metered repoint below
       # overrides only when the proxy answers.
       ${crushLocalChatProvider}
+      # Thinking lens over the same brain: the same served model id under a
+      # second provider id, so picking llama-chat-thinking/<alias> in crush
+      # returns reasoning while the plain lens above stays off (the commit
+      # daemon and other budget-bound turns keep their 3-minute shape).
+      ${crushLocalChatThinkingProvider}
       ${lib.optionalString aiMeterEnabled ''
         # Reachability gate: the proxy answers /health on its own port (live
         # 2026-11-27: 200 on 8107, admin plane on 8108). While the meter is
@@ -318,8 +327,9 @@ in
         if [ -f /run/ai-meter-keys/crush ] && curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:${toString aiMeter.port}/health" 2>/dev/null; then
           provider add zai --base-url "http://127.0.0.1:${toString aiMeter.port}/v1/zai" --api-key "$(cat /run/ai-meter-keys/crush)" --disable false
           provider add gemini --base-url "http://127.0.0.1:${toString aiMeter.port}/v1/gemini" --api-key "$(cat /run/ai-meter-keys/crush)" --disable false
-          # Local chat brain through the meter too: same provider id, so only
-          # the base URL and auth path change (later statements win).
+          # Local chat brain through the meter too: same provider ids, so only
+          # the base URL and auth path change (later statements win); both
+          # lenses ride the one llama-chat upstream.
           ${crushLocalChatMeteredProvider}
           # Small slot (summarization/compaction), host-scoped and inside the
           # meter guard: an unset slot resolves from PICKER-PERSISTED store
