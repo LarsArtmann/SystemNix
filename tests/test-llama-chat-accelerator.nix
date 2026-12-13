@@ -293,11 +293,12 @@ let
     # brain swap moves these pins with the template.
     {
       name = "thinking lens: the brain's effort levels are no longer low, high, xhigh (the Qwen4 template's reasoning_effort values)";
-      pass = igpu.services.llama-chat.reasoningEfforts == [
-        "low"
-        "high"
-        "xhigh"
-      ];
+      pass =
+        igpu.services.llama-chat.reasoningEfforts == [
+          "low"
+          "high"
+          "xhigh"
+        ];
     }
     {
       name = "thinking lens: the lens's default effort is no longer high";
@@ -305,9 +306,7 @@ let
     }
     {
       name = "thinking lens: a default effort outside the brain's levels is no longer caught by an assertion";
-      pass =
-        lib.any (a: !a.assertion)
-        (eval { services.llama-chat.reasoningEffort = "max"; }).assertions;
+      pass = lib.any (a: !a.assertion) (eval { services.llama-chat.reasoningEffort = "max"; }).assertions;
     }
   ];
 
@@ -453,18 +452,31 @@ let
   wantPlainProvider = "provider add llama-chat --type llamacpp --base-url \"http://127.0.0.1:8850/v1\" --discover-models false";
   wantPlainModel = "model add llama-chat/${crushLensStub.alias} --name \"Local llama.cpp (${crushLensStub.alias})\" --context-window ${toString crushLensStub.ctxSize} --default-max-tokens 8192";
   wantThinkingProvider = "provider add llama-chat-thinking --type llamacpp --base-url \"http://127.0.0.1:8850/v1\" --discover-models false --extra-body '{\"chat_template_kwargs\":{\"enable_thinking\":true}}'";
-  wantThinkingModel = "model add llama-chat-thinking/${crushLensStub.alias} --name \"Local llama.cpp (${crushLensStub.alias}, thinking)\" --context-window ${toString crushLensStub.ctxSize} --default-max-tokens 8192 --thinking always --reasoning-effort ${crushLensStub.reasoningEffort} ${lib.concatMapStringsSep " " (level: "--reasoning-level ${level}") crushLensStub.reasoningEfforts}";
+  wantThinkingModel = "model add llama-chat-thinking/${crushLensStub.alias} --name \"Local llama.cpp (${crushLensStub.alias}, thinking)\" --context-window ${toString crushLensStub.ctxSize} --default-max-tokens 8192 --thinking always --reasoning-effort ${crushLensStub.reasoningEffort} ${
+    lib.concatMapStringsSep " " (level: "--reasoning-level ${level}") crushLensStub.reasoningEfforts
+  }";
   wantMetered = ''
     provider add llama-chat --base-url "http://127.0.0.1:8107/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"
     provider add llama-chat-thinking --base-url "http://127.0.0.1:8107/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"'';
   crushLensCheck =
     pkgs.runCommand "llama-chat-crush-lens-check"
       {
-        passAsFile = true;
+        passAsFile = [
+          "plain"
+          "thinking"
+          "metered"
+          "wantMetered"
+        ];
         plain = crushLensRc.plain;
         thinking = crushLensRc.thinking;
         metered = crushLensRc.metered 8107;
-        inherit wantPlainProvider wantPlainModel wantThinkingProvider wantThinkingModel wantMetered;
+        inherit
+          wantPlainProvider
+          wantPlainModel
+          wantThinkingProvider
+          wantThinkingModel
+          wantMetered
+          ;
       }
       ''
         fail() { echo "llama-chat crush lens check FAILED: $1"; exit 1; }
@@ -479,7 +491,7 @@ let
         grep -qxF -- "$wantThinkingModel" "$thinkingPath" || fail "the thinking lens model line changed (alias, thinking mode, levels or default effort)"
         [ "$(grep -c -- '--reasoning-level ' "$thinkingPath")" -eq 1 ] || fail "the thinking lens no longer lists the brain's levels on one model line"
         [ "$(wc -l <"$meteredPath")" -eq 2 ] || fail "the metered repoint is no longer exactly two rc lines (one per lens)"
-        diff -u "$wantMetered" "$meteredPath" || fail "the metered repoint changed: both lenses must ride the one llama-chat upstream"
+        diff -u "$wantMeteredPath" "$meteredPath" || fail "the metered repoint changed: both lenses must ride the one llama-chat upstream"
         touch $out
       '';
 in
