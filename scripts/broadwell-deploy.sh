@@ -5,10 +5,12 @@
 # The shape of scripts/rpi3-deploy.sh, minus the DNS failover probes: broadwell
 # is the Dell Latitude E5450 laptop (not a server), a plain desktop box, and
 # nothing on it serves the household. What is broadwell's own: the target
-# address is the published DNS record (broadwell.lanAddress, a DHCP lease the
-# router keeps, see docs/services/broadwell.md), and the script says whether
-# the provider keys are armed, because that decides whether the switch brings
-# crush its keys or leaves it on the keyless providers.
+# address is broadwell.lanAddress, the static address of its wired jack (the
+# NetworkManager profile `broadwell-lan`, docs/services/broadwell.md), and the
+# script says whether the ai-meter client key is armed and proves the machine
+# can decrypt it, because that decides whether the switch brings crush its AI
+# route (evo-x2's ai-meter over the LAN door) or leaves it on the keyless
+# providers.
 set -euo pipefail
 
 usage() {
@@ -19,7 +21,7 @@ usage: nix run .#deploy-broadwell -- [action] [flake-url]
   flake-url  defaults to the flake in the current directory
 
 The target is root@<broadwell.lanAddress> of the broadwell configuration (the
-address published for broadwell.home.lan, which is the laptop's DHCP lease);
+static address of the laptop's wired jack);
 BROADWELL_TARGET=user@host overrides it.
 EOF
 }
@@ -118,27 +120,49 @@ FLAKE="${1:-.}"
 facts="$(nix eval --json "${FLAKE}#nixosConfigurations.broadwell" \
   --apply 'c: {
     address = c.config.broadwell.lanAddress;
-    armed = c.config.broadwell.crush.providerKeysArmed;
+    armed = c.config.broadwell.crush.clientKeyArmed;
+    recipient = c.config.broadwell.crush.ageRecipient;
+    key_path = c.config.broadwell.crush.clientKeyPath;
+    door = c.config.broadwell.crush.aiMeterHealthUrl;
   }')" || die "the broadwell configuration did not evaluate; nothing was deployed"
 BROADWELL_ADDRESS="$(printf '%s' "$facts" | jq -r .address)"
 ARMED="$(printf '%s' "$facts" | jq -r .armed)"
+RECIPIENT="$(printf '%s' "$facts" | jq -r .recipient)"
+KEY_PATH="$(printf '%s' "$facts" | jq -r .key_path)"
+DOOR="$(printf '%s' "$facts" | jq -r .door)"
 
 TARGET="${BROADWELL_TARGET:-root@${BROADWELL_ADDRESS}}"
 
 echo "=== broadwell deploy: ${ACTION} -> ${TARGET} (flake ${FLAKE}) ==="
 case "$ARMED" in
 true)
-  echo "provider keys  armed: the switch installs the three key files under /run/secrets"
+  echo "client key     armed: the switch renders ${KEY_PATH}, and crush's zai and gemini go through evo-x2's ai-meter"
   ;;
 false)
-  echo "provider keys  not armed: broadwell's age recipient is not registered, so crush runs on the keyless providers (docs/services/broadwell.md, \"Provider keys\")"
+  echo "client key     not armed: the encrypted key file does not carry broadwell's age recipient, so crush runs on the keyless providers (docs/services/broadwell.md, \"The client key\")"
   ;;
 *)
-  echo "provider keys  state unknown (${ARMED})"
+  echo "client key     state unknown (${ARMED})"
   ;;
 esac
+echo "ai-meter door  ${DOOR}"
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" true ||
   die "cannot SSH to ${TARGET} (broadwell must be up with root's key authorized); nothing was deployed"
+
+# Armed means the key file is encrypted for the recipient `.sops.yaml` binds
+# to this host. That binding is a claim about the machine; this proves it,
+# before anything is copied. sops-nix installs every secret in one
+# transaction, so a file the machine cannot decrypt fails the activation. The
+# recipient is derived here from the PUBLIC key the machine hands out: no
+# private key leaves it.
+if [ "$ARMED" = true ]; then
+  live_recipient="$(
+    ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'cat /etc/ssh/ssh_host_ed25519_key.pub' |
+      ssh-to-age
+  )" || die "could not derive broadwell's age recipient from its SSH host key; nothing was deployed"
+  [ "$live_recipient" = "$RECIPIENT" ] ||
+    die "broadwell's host key derives the age recipient ${live_recipient}, not ${RECIPIENT}, the one .sops.yaml binds to &broadwell: the switch could not decrypt the ai-meter client key. Encrypt the key file for this machine (docs/services/broadwell.md, \"The client key\"); nothing was deployed"
+fi
 
 rebuild_rc=0
 nixos-rebuild "$ACTION" \
@@ -160,8 +184,10 @@ if [ "$ACTION" = "switch" ]; then
         printf '%-20s %s\n' "$unit" "$(systemctl is-active "$unit" 2>&1)"
       done
       # sops-nix adds no unit for an empty secrets set, so the key file is the fact.
-      if [ -e /run/secrets/zai_api_key ]; then state=installed; else state="not installed"; fi
-      printf '%-20s %s\n' "provider keys" "${state}"
+      if [ -e "$KEY_PATH" ]; then state=rendered; else state="not rendered"; fi
+      printf '%-20s %s\n' "client key" "${state}"
+      # The door as this machine sees it: the body its crush rc gates on.
+      printf '%-20s %s\n' "ai-meter door" "$(curl -fsS --max-time 3 "$DOOR" 2>&1)"
       printf 'connections  %s\n' "$(nmcli --terse --fields NAME,DEVICE connection show --active 2>&1 | tr '\n' ' ')"
       device="$(ip -4 route show default | awk '{print $5; exit}')"
       address="$(nmcli --terse --fields IP4.ADDRESS device show "$device" 2>&1 | head -n 1)"
@@ -172,7 +198,8 @@ if [ "$ACTION" = "switch" ]; then
 PROBE
   )"
   probe_rc=0
-  printf '%s\n' "$probe_script" |
+  # The door's URL and the key's path ride stdin in front of the script.
+  printf "DOOR='%s'\nKEY_PATH='%s'\n%s\n" "${DOOR//\'/\'\\\'}" "${KEY_PATH//\'/\'\\\'}" "$probe_script" |
     ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'bash -s' || probe_rc=$?
   [ "$probe_rc" -eq 0 ] || echo "✗ the post-switch probe could not run; check broadwell by hand"
 fi
