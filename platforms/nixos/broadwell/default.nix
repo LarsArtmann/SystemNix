@@ -161,6 +161,19 @@ in
         description = "The encrypted file holding broadwell's ai-meter client key (test injection point).";
       };
 
+      ageRecipient = lib.mkOption {
+        type = lib.types.str;
+        readOnly = true;
+        default = if broadwellRecipients == [ ] then "" else builtins.head broadwellRecipients;
+        description = ''
+          The age recipient .sops.yaml binds to `&broadwell`, empty while the
+          anchor does not exist. scripts/broadwell-deploy.sh compares it with
+          the recipient the installed machine's SSH host key derives, before
+          it copies anything: sops-nix would fail the activation on a key
+          file the machine cannot decrypt.
+        '';
+      };
+
       clientKeyArmed = lib.mkOption {
         type = lib.types.bool;
         readOnly = true;
@@ -190,6 +203,17 @@ in
         description = ''
           The LAN door of evo-x2's ai-meter (platforms/common/ai-meter-api.nix):
           the base URL of every metered provider in the primary user's crush rc.
+        '';
+      };
+
+      aiMeterHealthUrl = lib.mkOption {
+        type = lib.types.str;
+        readOnly = true;
+        default = aiMeterApi.url config.networking.domain + aiMeterApi.healthPath;
+        description = ''
+          The LAN door's health endpoint: `aiMeterUrl` plus the contract's
+          `healthPath`. What the primary user's crush rc and the deploy
+          script probe to decide whether the door is open.
         '';
       };
     };
