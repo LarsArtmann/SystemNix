@@ -481,11 +481,13 @@ let
       ''
         fail() { echo "llama-chat crush lens check FAILED: $1"; exit 1; }
         [ "$(wc -l <"$plainPath")" -eq 2 ] || fail "the plain lens is no longer exactly two rc lines"
-        grep -qxF -- "$wantPlainProvider" "$plainPath" || fail "the plain lens provider line changed (direct URL, --discover-models false)"
-        grep -qxF -- "$wantPlainModel" "$plainPath" || fail "the plain lens model line changed"
+        # Before the exact-line pins: a thinking field on the plain lens is the
+        # failure worth naming, and it also changes the model line.
         if grep -qE -- '--reasoning|--thinking|extra-body' "$plainPath"; then
           fail "the plain lens carries a thinking field: budget-bound turns would think"
         fi
+        grep -qxF -- "$wantPlainProvider" "$plainPath" || fail "the plain lens provider line changed (direct URL, --discover-models false)"
+        grep -qxF -- "$wantPlainModel" "$plainPath" || fail "the plain lens model line changed"
         [ "$(wc -l <"$thinkingPath")" -eq 2 ] || fail "the thinking lens is no longer exactly two rc lines"
         grep -qxF -- "$wantThinkingProvider" "$thinkingPath" || fail "the thinking lens no longer lifts the server's thinking default (the enable_thinking extra body)"
         grep -qxF -- "$wantThinkingModel" "$thinkingPath" || fail "the thinking lens model line changed (alias, thinking mode, levels or default effort)"
