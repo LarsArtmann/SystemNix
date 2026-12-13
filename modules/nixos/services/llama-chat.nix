@@ -854,9 +854,11 @@ _: {
             }
             {
               # crush sends the lens's default level in every request; a level
-              # the template does not list is an HTTP 400 on each of them.
-              assertion = cfg.reasoningEfforts == [ ] || builtins.elem cfg.reasoningEffort cfg.reasoningEfforts;
-              message = "services.llama-chat.reasoningEffort (${cfg.reasoningEffort}) must be one of services.llama-chat.reasoningEfforts (${toString cfg.reasoningEfforts}).";
+              # the template does not list is an HTTP 400 on each of them, and
+              # a record with a default effort but no levels is not one crush
+              # reasons with.
+              assertion = cfg.reasoningEfforts != [ ] && builtins.elem cfg.reasoningEffort cfg.reasoningEfforts;
+              message = "services.llama-chat.reasoningEffort (${cfg.reasoningEffort}) must be one of the non-empty services.llama-chat.reasoningEfforts (${toString cfg.reasoningEfforts}): the crush thinking lens declares exactly these levels and sends that effort in every request.";
             }
           ];
 
