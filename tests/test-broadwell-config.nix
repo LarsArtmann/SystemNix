@@ -55,12 +55,13 @@ let
     ''provider add ${upstream} --base-url "${installed.broadwell.crush.aiMeterUrl}${aiMeterApi.upstreamPath upstream}" --api-key "$(cat ${installed.broadwell.crush.clientKeyPath})" --disable false'';
   meteredZai = meteredLine "zai";
   meteredGemini = meteredLine "gemini";
-  healthGate =
-    ''[ "$(curl -fsS --max-time 3 "${installed.broadwell.crush.aiMeterUrl}${aiMeterApi.healthPath}" 2>/dev/null)" = '{"status":"ok"}' ]; then'';
+  healthGate = ''[ "$(curl -fsS --max-time 3 "${installed.broadwell.crush.aiMeterHealthUrl}" 2>/dev/null)" = '{"status":"ok"}' ]; then'';
   rendererZaiLine = "crush_key zai zai_api_key";
 
   # The arming rule on fixtures: the `.sops.yaml` text and the encrypted
-  # file's text, through the REAL module.
+  # file's text, through the REAL module, which answers with the flag the
+  # secret is declared under and with the recipient the deploy script
+  # compares the machine's host key with.
   recipient = c: "age1" + lib.concatStringsSep "" (map (_: c) (lib.range 1 58));
   sopsYaml =
     anchor:
@@ -73,7 +74,7 @@ let
       r: "        - recipient: ${r}\n          enc: |\n            LS0tCg==\n"
     ) recipients
     + "    mac: ENC[AES256_GCM,data:x]\nclient_key: ENC[AES256_GCM,data:y]\n";
-  armedWith =
+  ruleWith =
     sopsYamlText: keyFileText:
     (lib.nixosSystem {
       inherit system;
@@ -91,7 +92,9 @@ let
           broadwell.crush.clientKeyFile = pkgs.writeText "ai-meter-broadwell.yaml" keyFileText;
         }
       ];
-    }).config.broadwell.crush.clientKeyArmed;
+    }).config.broadwell.crush;
+  armedWith = sopsYamlText: keyFileText: (ruleWith sopsYamlText keyFileText).clientKeyArmed;
+  recipientWith = sopsYamlText: keyFileText: (ruleWith sopsYamlText keyFileText).ageRecipient;
 
   cases = [
     {
@@ -253,6 +256,7 @@ let
       name = "installed: the AI route is evo-x2's ai-meter over the LAN door, a name the fleet's DNS list carries";
       pass =
         installed.broadwell.crush.aiMeterUrl == "https://${aiMeterApi.subdomain}.${installed.networking.domain}"
+        && installed.broadwell.crush.aiMeterHealthUrl == "https://${aiMeterApi.subdomain}.${installed.networking.domain}${aiMeterApi.healthPath}"
         && builtins.elem aiMeterApi.subdomain dnsLocal.localSubdomains
         && installed.broadwell.crush.clientKeyPath == "/run/secrets/${clientKey}";
     }
@@ -304,6 +308,12 @@ let
           (recipient "e")
           (recipient "b")
         ]) == false;
+    }
+    {
+      name = "arming rule: the recipient the deploy script compares the machine's host key with is the anchor, and empty without one";
+      pass =
+        recipientWith (sopsYaml null) (keyFile [ ]) == ""
+        && recipientWith (sopsYaml (recipient "b")) (keyFile [ (recipient "e") ]) == recipient "b";
     }
   ];
   broken = map (case: case.name) (builtins.filter (case: !case.pass) cases);
