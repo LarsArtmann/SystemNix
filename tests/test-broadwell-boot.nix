@@ -312,6 +312,16 @@ in
     broadwell.start(allow_reboot=True)
     broadwell.wait_for_unit("multi-user.target")
 
+    with open(verify) as probe:
+        probe.readline()
+    print("the driver reads the verify script: " + verify)
+    print(broadwell.succeed(
+        "ls /nix/.ro-store | grep -c . ; ls /nix/store | grep -c . ; "
+        + "ls /nix/.ro-store | grep broadwell-verify ; ls /nix/store | grep broadwell-verify ; "
+        + "ls -d " + verify + " 2>&1 ; ls -d /nix/store | head -n 1 ; "
+        + "find /nix/.rw-store/upper -maxdepth 1 -name '*broadwell-verify*' -exec ls -la {} + 2>&1 | head -n 5"
+    ))
+
     the_address("after the first boot")
     the_profile("after the first boot")
     the_proof("after the first boot")
