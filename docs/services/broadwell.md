@@ -77,8 +77,7 @@ nix run .#deploy-broadwell -- verify                 # EXPECTED pins the topleve
 Why five steps: `test` proves the activation while the previous generation is still what boots; `verify` is read
 while the person who deployed is still there; `switch` only moves the boot default; the reboot is what proves the
 boot-time half (the address before anything resolves, the key rendered at boot, crush's gate); the last `verify`
-proves the booted system against the configuration's toplevel. `test` is skipped for a first deploy of an already
-tested tree only by someone who accepts both halves at once.
+proves the booted system against the configuration's toplevel.
 
 Before the first byte is copied the app evaluates the configuration once and prints what it found: the address, whether
 the client key is armed, the door, the LAN profile. It stops, with nothing copied, on: a configuration that does not
@@ -111,10 +110,10 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 | `units` | sshd, NetworkManager and `home-manager-lars` are active |
 | `key` | armed: `/run/secrets/ai-meter-client-key` exists, `lars users 0400`, not empty, readable by lars. Unarmed: it does not exist. Either way: no provider key under `/run/secrets`, none in lars' crushrc |
 | `route` | lars' crushrc and crush.json are rendered; the crushrc carries the body-checked gate and routes zai and gemini through the door with the client key; the rc loads (`crush models`, exit 0); as lars under a TTY, both providers read "not configured" while the door is closed, and configured when it is open |
-| `door` | the door's name resolves here; a request without a key gets 401 and the rendered key gets 200 on `/v1/stats` (armed); the system bundle trusts its certificate |
+| `door` | the door's name resolves here; lars' curl gets the health body, which is also the proof that the system bundle trusts the certificate; armed: no key gets 401 and the rendered key gets 200 on `/v1/stats` |
 | `network` | the default route leaves by the wired device; its permanent MAC did not change; `broadwell-lan` is active on it with the declared address, gateway, method and resolvers; no `Wired connection N`; each resolver is in `/etc/resolv.conf`; `broadwell.home.lan` resolves |
-| `disk`, `boot`, `hardware` | the two labels, zram, the first boot entry is Linux (laptop only) |
-| `desktop` | greetd enabled and labwc running (laptop only; the VM has no GPU) |
+| `disk`, `boot`, `hardware` | root is btrfs labelled `nixos-broadwell`, `/boot` vfat labelled `broadwell`, btrfs reports no device errors, zram swap; systemd-boot on the ESP with nixos entries, Linux first in the firmware boot order; i915 drives the panel and nouveau stays unloaded (battery, backlight, wifi and rfkill are reported). Laptop only |
+| `desktop` | lars exists with fish, root and lars have no password, lars may sudo without one; crush runs as lars; the labwc session is up with a Wayland socket, `foot` and the Helium user service (laptop only: the VM has no GPU) |
 | `CALL=1`, `CRUSH=1` | one tiny chat completion through the door with the rendered key, and one headless `crush run` as lars (`--calls`) |
 
 `CHECKS="system units key route network"` names the sections (an unknown name fails); the VM test runs exactly those
