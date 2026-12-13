@@ -120,8 +120,16 @@ let
   doorLeafFile = pkgs.writeText "ai-meter-api-door-2026-12-13.pem" doorLeaf.pem;
 
   # The proof `deploy-broadwell verify` feeds the machine. Run here as there:
-  # on stdin, with the configuration's facts in front of it.
-  verifyScript = ../scripts/broadwell-verify.sh;
+  # on stdin, with the configuration's facts in front of it. A built file, not
+  # the path literal: a build is ordered before the machine that reads it (and
+  # lints the script on the way), where a bare path reached the guest only when
+  # something else had already put it in the store (one run found it missing).
+  verifyScript = pkgs.writeTextFile {
+    name = "broadwell-verify.sh";
+    executable = true;
+    text = builtins.readFile ../scripts/broadwell-verify.sh;
+    checkPhase = ''${pkgs.lib.getExe pkgs.shellcheck} "$target"'';
+  };
 in
 {
   name = "broadwell-boot";
