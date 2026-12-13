@@ -1,3 +1,9 @@
+## Live pool addendum (2026-12-13 20:27, Home Assistant metering finished: plug on the LAN, instance onboarded, template fix and module dashboard deployed as generation 1047; standby figure still unmeasured, discovery error noise open)
+
+Report: [2026-12-13_20-27_home-assistant-metering-finished-plug-on-lan-onboarded-fix-and-dashboard-deployed-as-generation-1047-standby-figure-still-unmeasured-discovery-error-noise-open-full-status-self-review.md](./2026-12-13_20-27_home-assistant-metering-finished-plug-on-lan-onboarded-fix-and-dashboard-deployed-as-generation-1047-standby-figure-still-unmeasured-discovery-error-noise-open-full-status-self-review.md)
+
+One display at 25 W costs 0.66 PLN a day and 20.09 PLN a month at 1.10 PLN per kWh, read live since 15:03. The display never slept while the plug was metering, so the standby figure, the other half of the owner's question, is open. The deploy of 16:34 to 17:07 carried the fixed templates and the dashboard declared in the module; its activation ended with exit code 4 on nine units of other services, which were not investigated.
+
 ## Live pool addendum (2026-12-13 14:07, caption model removal still in tree and not deployed; 27 of the sessions the movie pause stopped are stopped again behind newer terminal sessions, and the pause had also frozen the auto-commit daemon for 3 h 44 min; pause and resume rules recorded in AGENTS.md)
 
 Report: [2026-12-13_14-07_caption-model-still-not-deployed-paused-sessions-stopped-again-27-daemon-frozen-3h44-two-overclaims-corrected-pause-lesson-recorded-full-status-self-review.md](./2026-12-13_14-07_caption-model-still-not-deployed-paused-sessions-stopped-again-27-daemon-frozen-3h44-two-overclaims-corrected-pause-lesson-recorded-full-status-self-review.md)
