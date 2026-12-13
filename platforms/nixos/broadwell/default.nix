@@ -218,11 +218,13 @@ in
         firewall.enable = true;
       };
 
-      # mDNS stays as the name that needs no resolver: `broadwell.local` is
-      # true by construction, also before both dnsblockd nodes carry the
-      # `broadwell.home.lan` record (platforms/common/dns-local.nix) and on a
-      # LAN without dnsblockd. The record is the router's DHCP lease,
-      # `broadwell.lanAddress`.
+      # mDNS stays for the clients that ask it (a LAN without dnsblockd, a
+      # laptop that roams): `broadwell.local` is true by construction there.
+      # It is NOT the name to reach this box by on this LAN: the dnsblockd
+      # nodes answer every `.local` name with the block address (measured
+      # 2026-12-13: broadwell.local -> 192.168.1.200 from evo-x2), so a host
+      # that resolves through them uses broadwell.home.lan
+      # (platforms/common/dns-local.nix) or the address, `broadwell.lanAddress`.
       services.avahi = {
         enable = true;
         nssmdns4 = true;
