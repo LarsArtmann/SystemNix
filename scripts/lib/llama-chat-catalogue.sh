@@ -196,7 +196,7 @@ check_llama_chat_thinking_levels() {
     return 0
   fi
 
-  local alias levels default model tmpl rc bad extra l
+  local alias levels default model tmpl rc bad extra l wanted
   while IFS='|' read -r alias levels default; do
     [ -n "$alias" ] || continue
     model="$(llama_chat_preset_model "$preset" "$alias" || true)"
@@ -215,10 +215,10 @@ check_llama_chat_thinking_levels() {
       continue
     fi
     bad=""
-    while IFS= read -r l; do
-      [ -n "$l" ] || continue
+    read -r -a wanted <<<"${levels//,/ }"
+    for l in "${wanted[@]}"; do
       printf '%s\n' "$tmpl" | grep -qx -- "$l" || bad="$bad $l"
-    done <<<"${levels//,/ }"
+    done
     if [ -n "$default" ] && ! printf '%s\n' "$tmpl" | grep -qx -- "$default"; then
       bad="$bad $default (the default effort)"
     fi
