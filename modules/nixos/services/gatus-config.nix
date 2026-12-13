@@ -1178,13 +1178,14 @@ _: {
                   # order-immune via the wildcard label span;
                   # metadata_used_warn is 1 when fill is at/above 90%.
                   # Pinned by fsid + label. A bare wildcard is unusable here:
-                  # in filepath.Match * spans newlines, so it matched the
-                  # armed text in this metric's HELP comment (caught by the
-                  # 2026-12-13 VM leg), and a hex character class with a dash
-                  # is a Go pattern SYNTAX ERROR ([0-9a-f-]). The pool is the
-                  # only filesystem near the metadata danger line; the
-                  # system btrfs_metadata_utilization_pct check covers the
-                  # rest.
+                  # gatus pattern.Match strips / and calls filepath.Match,
+                  # whose * spans newlines, so it matched the armed text in
+                  # this metric's HELP comment (caught by the 2026-12-13 VM
+                  # leg); a hex character class with a dash is a Go pattern
+                  # SYNTAX ERROR ([0-9a-f-]), which Match reports as no
+                  # match. The pool is the only filesystem near the metadata
+                  # danger line; the system btrfs_metadata_utilization_pct
+                  # check covers the rest.
                   conditions = [
                     "[STATUS] == 200"
                     "[BODY] == pat(*\nstorage_collector_btrfs_metadata_used_warn{fsid=\"f981fc51-e1c2-419d-8c5f-e7b2a6f6c00f\",label=\"pool\"} *)"
