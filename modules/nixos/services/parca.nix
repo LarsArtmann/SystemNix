@@ -62,7 +62,7 @@ _: {
     }:
     let
       cfg = config.services.parca;
-      agent = cfg.agent;
+      inherit (cfg) agent;
       inherit (config.networking) domain;
       inherit (import ../../../lib/default.nix lib)
         harden

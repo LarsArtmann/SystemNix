@@ -95,7 +95,7 @@
         services.integration = lib.optionalAttrs (options ? services.integration) {
           tracking-papers-web = {
             subdomain = "tracking-papers";
-            port = cfg.port;
+            inherit (cfg) port;
             vHost.layer = "plain";
             checks = [
               {
