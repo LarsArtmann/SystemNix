@@ -45,9 +45,20 @@ in
   '';
 
   # The metered repoint (later statements win: only the base URL and the auth
-  # path change). One meter upstream serves both lenses.
-  metered = aiMeterPort: ''
-    provider add llama-chat --base-url "http://127.0.0.1:${toString aiMeterPort}/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"
-    provider add llama-chat-thinking --base-url "http://127.0.0.1:${toString aiMeterPort}/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"
-  '';
+  # path change). One meter upstream serves both lenses. The first argument
+  # is the indentation of the rc block the lines are spliced into: of an
+  # interpolated multi-line string only the first line lands at the caller's
+  # column, the rest keep their own.
+  metered =
+    indent: aiMeterPort:
+    lib.concatMapStringsSep "\n"
+      (
+        provider:
+        ''${indent}provider add ${provider} --base-url "http://127.0.0.1:${toString aiMeterPort}/v1/llama-chat" --api-key "$(cat /run/ai-meter-keys/crush)"''
+      )
+      [
+        "llama-chat"
+        "llama-chat-thinking"
+      ]
+    + "\n";
 }
