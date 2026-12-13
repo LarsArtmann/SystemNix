@@ -53,7 +53,7 @@ let
   # Same providers, metered: later statements win, so this swaps only the base
   # URL and the auth path when the proxy is healthy (see the gate below).
   crushLocalChatMeteredProvider = lib.optionalString llamaChatEnabled (
-    crushLlamaChatRc.metered aiMeter.port
+    crushLlamaChatRc.metered "  " aiMeter.port
   );
 
   # Every home.file mkOutOfStoreSymlink into /mnt/buildcache (see home.file
