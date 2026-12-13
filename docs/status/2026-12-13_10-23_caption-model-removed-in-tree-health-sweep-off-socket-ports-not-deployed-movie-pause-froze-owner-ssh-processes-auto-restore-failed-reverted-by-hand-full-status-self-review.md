@@ -2,6 +2,7 @@
 
 **Written:** 2026-12-13 10:23 CET (Sunday), HEAD `08ac29cb4` (shared tree clean at 10:23, before this report and its harvest notes).
 **Order in force:** status now, then wait for instructions. Nothing is deployed by me. No background job of mine is running. The pause of 06:33 is fully reverted (0 of 98 processes frozen at 09:57).
+**Later reading (2026-12-13 11:21 CET):** 26 of those 98 processes are stopped again, and the storm paused for about half an hour and returned (stall level 39 % at 11:21). See the last section. Nothing else changed: nothing deployed, no commit by me.
 **Session:** 04:14 to 10:23, resumed after an interrupted session that had worked from about 00:50 to 05:25. Owner asks in order: finish "get rid of the outdated cap" and "why can't all be on Qwen4?"; at about 06:20 "forget it all ... FIX IT! NOW!" (a movie, the disk near 100 %); at 09:57 the standing "read, understand, execute, verify" instruction; this report.
 
 ## Scope line (read this first)
@@ -163,3 +164,26 @@ Harvest: no queue row was minted and none closed. Library only: two new rows in 
 1. **The pool against the desktop.** When you are at the machine, should the agent pool be capped or paused by default, and at how many concurrent agents? I measured 60 agent processes with 28 linters on one box and can cap it in `tq-agent-pool`; I cannot decide how much fleet throughput you want to give up for a quiet desktop.
 2. **Vision.** Do you want vision on the chat brain (I mount the projector, run one 43.65 GB soak with an image, and delete e4b if it answers), or keep e4b as the reviewer until a measured comparison exists? The options matrix of 2026-12-11 lists both; neither has been run with an image on this box.
 3. **The deploy.** When may I run the deploy that makes this live? It restarts llama-vlm, visionreviewd and the sweep timer, plus everything master has collected since generation 1046, and it needs a calm window that the pool is denying right now.
+
+## Later reading (2026-12-13 11:21 CET)
+
+Written by the continuation of the session, after the order to wait. Every command was read-only. It corrects two rows of this report: section d row 4 ("the storm is back") was false for about half an hour and is true again, and the order line's "fully reverted" holds for priorities only.
+
+| Fact | Command or artifact | Reading |
+| --- | --- | --- |
+| Landed | `git log --oneline`, `git show --stat` | the report, the `docs/status/README.md` addendum and the harvest notes are carried by the daemon's commits `3e544bf87` (10:36), `0a66f1e9f` (10:40) and `6b864d34d` (10:42); tree clean at 10:46; HEAD `dd57d0b69` at 11:25 with four foreign commits on top |
+| Doc gates on the final tree | `scripts/check-todo-system.sh`, `scripts/check-doc-links.sh`, about 10:50 | both rc 0; 159 older reports are unharvested, this one is not among them |
+| Running system | `readlink /run/current-system`, `/nix/var/nix/profiles/system`, `pgrep -f 'bin/deploy\|nh os\|switch-to-configuration'`, `/etc/visionreviewd/config.json` | unchanged: `gwmrnh4fgqqsmk4rpb99bslniwxg6z16`, `system-1046-link`, no deploy or switch process; the live daemon still names `nsfwcaption-qwen3-vl-8b-v3` on `http://127.0.0.1:8128/v1` |
+| Pressure | `/proc/pressure/io`, `/proc/loadavg` | avg10 2.5 % and avg60 5.1 % at about 10:50; 3.1 % and 7.2 % at 11:04 with 40 agent processes asleep and no `golangci-lint`, linker or nix process; avg10 39.4 %, avg60 40.5 % and load 30.7 at 11:21 |
+| Processes of my pause | `/proc/*/stat` state `T`, cross-checked line by line against `~/.cache/io-now/relief-20261213-062815.log.stop` (98 lines) | 26 of the 98 are stopped again at 11:21, all `crush`; two children of them are stopped with them (a `ps` started 10:20:13 and a `golangci-lint-l` process started 10:08:32, so their groups ran after the resume of 09:55); 31 are alive and running, among them the auto-commit daemon's process and the pool client; 41 are gone; none is in the idle disk class |
+| Why a resume could not hold | `ps -o pid=,pgid=,tpgid=,lstart=`, `readlink /proc/<pid>/fd/0` | every stopped session is its own process group and is not the foreground group of its terminal; in 25 of the 26 the foreground job is a newer `crush` started between 08:56 and 09:07, while the old one was still stopped; in one (`pts/17`) it is `fish` at its prompt; two checked sessions have that terminal as stdin |
+| The deploy attempt of 06:21 | `stat` of `/var/log/systemnix-deploys/2026-12-13_06-21-15.log` | last written 06:25:30, 2 min 45 s before my first relief action (06:28:15): my pause did not cut it. What did is still unknown (section f item 17) |
+| Session-start probe | `scripts/session-start-probe.sh`, run 10:58 (missed earlier, section "Short answers") | 3 of 8 workflows green (dns-blocklist-drift, nixpkgs-compat, hermes-bump); 3590 open queue rows (2460 ready, +5 in 7 days); pool budget 4 of 30 spent; 51 pool tasks in 7 days (40 cancelled, 4 completed, 2 dead, 4 pending, 1 running); 7 failed units, among them `forgejo-restore-drill` (Result=signal, status 15: the drill I stopped at 06:29) |
+
+**Inference, not verified:** the second stop is the terminal's job control. A stopped job that receives `kill -CONT` from outside comes back behind whatever owns the terminal now; a background job that reads its terminal gets SIGTTIN, and its whole process group stops. That fits the group-wide stops (parent and child) and the staggered times (10:20 to 11:11). I found no script, timer or unit that sends SIGSTOP: no transient unit, no timer named relief or quiet on the system or user manager, nothing in the pool's journal since 10:15, three commands in the sudo journal between 10:15 and 10:50 (the last is `btop` at 10:45:54). The kernel keeps no record of the signal, so the cause is the best explanation, not a measurement.
+
+**Consequences.** The 26 stopped sessions are the owner's own `crush -y` jobs, one per terminal, each behind a newer session of the same terminal. I did not resume them and will not without the word: a resume restarts their agent work behind the newer sessions (that is what the 10:13 storm was made of) and they stop again at their next read. Left stopped they cost memory and whatever locks and worktrees they hold. Nothing else of the relief is left behind: no timer, no transient unit, no priority change.
+
+Harvest: nothing harvested and no row closed by this section; one question added (4).
+
+4. **The 26 stopped sessions.** Leave them stopped, or end them? They are your own `crush -y` jobs behind newer sessions of the same terminals. Ending them loses whatever they had in flight; leaving them costs memory. I will not resume them.
