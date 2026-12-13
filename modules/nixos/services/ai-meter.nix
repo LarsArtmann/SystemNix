@@ -391,8 +391,11 @@
                 chown ${lib.escapeShellArg client.user}: ${lib.escapeShellArg keyFile}
               ''}
             '';
+          # Parenthesised on purpose: an `else` branch swallows the `+` that
+          # follows it, which would hand the env file to the persistent
+          # clients only.
           in
-          if client.persistentKey == null then runtimeMint else persistentMint client.persistentSecret
+          (if client.persistentKey == null then runtimeMint else persistentMint client.persistentSecret)
           + lib.optionalString (client.envKey != null) ''
             if [ ! -s ${lib.escapeShellArg envFile} ]; then
               printf '%s=%s\n' ${lib.escapeShellArg client.envKey} "$(cat ${lib.escapeShellArg keyFile})" > ${lib.escapeShellArg envFile}
