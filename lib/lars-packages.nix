@@ -82,7 +82,7 @@ lib.filterAttrs (_: v: v != null) {
   # /var/log/systemnix-deploys/2026-12-13_04-21-06.log with scripts/fod-hash-diff.sh.
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-Kw8ulNYGoc7F5/0ZziiHtM/pBPy07eNI+2yOyaBZAXs=";
+      "sha256-zMPn8fujNBDuhSy82eMKnl2xucxiKmGULxGFdRDVC2U=";
   # git-history → CV-facts CLI (scan/mesh), plus the cvagent.nix timer.
   cvagent = flakePkg inputs.cvagent;
   # NOT flakePkg: go-cqrs-lite's packages.default is a deliberate no-op
