@@ -84,6 +84,12 @@ the client key is armed, the door, the LAN profile. It stops, with nothing copie
 evaluate; no static profile `broadwell-lan`; a machine it cannot reach; an armed key whose recipient the machine's
 live SSH host key does not derive (the public key only, `ssh-to-age`).
 
+**Exit codes:** 0, the action is done and, after a switch, the machine answered the probe again; 1, refused, or
+`verify` found the machine wrong; 3, `nixos-rebuild` exited 0 and the machine did not answer the probe afterwards (it
+may be restarting its network or sshd, or it may be stuck: check it by hand, and `switch --rollback` puts the
+previous generation back); any other code is `nixos-rebuild`'s own. Every login ends by itself when the machine stops
+answering (60 s without a reply); the copy of the closure has no time limit.
+
 A machine whose host key is not the one this user's `known_hosts` holds for its address is refused by name, with
 what to do: an installer stick booted there leaves its own key behind. That stood on evo-x2 from 2026-12-11 to
 2026-12-14 for this machine (the stick's key for 192.168.1.47, accepted at first contact) and would have stopped
@@ -116,7 +122,7 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 | ------- | -------------------------------- |
 | `system` | the running toplevel is the configuration's (`EXPECTED`, unless `--any-system`); short and fully qualified hostname; no unit failed; the journal's errors listed |
 | `units` | sshd, NetworkManager and `home-manager-lars` are active |
-| `key` | armed: `/run/secrets/ai-meter-client-key` exists, `lars users 0400`, not empty, readable by lars. Unarmed: it does not exist. Either way: no provider key under `/run/secrets`, none in lars' crushrc |
+| `key` | armed: `/run/secrets/ai-meter-client-key` exists, `lars users 0400`, not empty, readable by lars. Unarmed: it does not exist. Either way: no file under `/run/secrets` is named like a provider key, and no file there, in lars' crushrc or in crush's configuration files holds a key of a provider's shape (`sk-`, `AIza`, `ghp_`, the z.ai form) |
 | `route` | lars' crushrc and crush.json are rendered; the crushrc carries the body-checked gate and routes zai and gemini through the door with the client key; the rc loads (`crush models`, exit 0); as lars under a TTY, both providers read "not configured" while the door is closed, and configured when it is open |
 | `door` | the door's name resolves here; lars' curl gets the health body, which is also the proof that the system bundle trusts the certificate; armed: no key gets 401 and the rendered key gets 200 on `/v1/stats` |
 | `network` | the default route leaves by the wired device; its permanent MAC did not change; `broadwell-lan` is active on it with the declared address, gateway, method and resolvers; no `Wired connection N`; each resolver is in `/etc/resolv.conf`; `broadwell.home.lan` resolves |
