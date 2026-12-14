@@ -36,6 +36,11 @@ usage: nix run .#deploy-broadwell -- [action] [flake-url] [options]
 The target is root@<broadwell.lanAddress> of the broadwell configuration (the
 static address of the laptop's wired jack);
 BROADWELL_TARGET=user@host overrides it.
+
+Exit codes: 0 the action is done and, after a switch, the machine answered
+again; 1 refused, or verify found the machine wrong; 3 nixos-rebuild exited 0,
+but the machine did not answer the probe after the switch; any other code is
+nixos-rebuild's own.
 EOF
 }
 
@@ -49,6 +54,12 @@ quote() {
   local value=${1//\'/\'\\\'\'}
   printf "'%s'" "$value"
 }
+
+# Every login: no prompt, a bounded connect, and a bounded wait for a machine
+# that stops answering halfway (60 s without a reply end the login with 255,
+# where TCP's own keepalive would wait hours). The copy of the closure has no
+# time limit: it is as long as the closure is.
+ssh_options=(-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=6)
 
 # The facts that explain a failed switch are on broadwell, so they are
 # collected in one more login. They only inform: the exit code stays
@@ -86,7 +97,7 @@ TRIAGE
   # in exit 0, so a non-zero status here means broadwell was not reached, not
   # that a command failed.
   printf 'EXPECTED=%s\n%s\n' "$(quote "$expected")" "$triage_script" |
-    ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'bash -s' || triage_rc=$?
+    ssh "${ssh_options[@]}" "$TARGET" 'bash -s' || triage_rc=$?
   if [ "$triage_rc" -ne 0 ]; then
     echo "✗ broadwell could not be reached for the triage (ssh exit code ${triage_rc}); check it by hand"
   fi
@@ -115,7 +126,7 @@ verify() {
     [ "$VERIFY_CALLS" = true ] && printf 'CALL=1\nCRUSH=1\n'
     cat "$verify_script"
   } |
-    ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'bash -s' || rc=$?
+    ssh "${ssh_options[@]}" "$TARGET" 'bash -s' || rc=$?
   [ "$rc" -eq 0 ] || echo "✗ verify ended with exit code ${rc} (255 means broadwell could not be reached)"
   exit "$rc"
 }
@@ -230,7 +241,7 @@ refuse_unreachable() {
   fi
   die "cannot SSH to ${TARGET} (broadwell must be up with root's key authorized); nothing was ${undone}"
 }
-ssh_err="$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" true 2>&1)" || refuse_unreachable "$ssh_err"
+ssh_err="$(ssh "${ssh_options[@]}" "$TARGET" true 2>&1)" || refuse_unreachable "$ssh_err"
 
 if [ "$ACTION" = verify ]; then
   verify
@@ -244,7 +255,7 @@ fi
 # private key leaves it.
 if [ "$ARMED" = true ]; then
   live_recipient="$(
-    ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'cat /etc/ssh/ssh_host_ed25519_key.pub' |
+    ssh "${ssh_options[@]}" "$TARGET" 'cat /etc/ssh/ssh_host_ed25519_key.pub' |
       ssh-to-age
   )" || die "could not derive broadwell's age recipient from its SSH host key; nothing was deployed"
   # ssh-to-age answers nothing, and exits 0, when the machine handed out no key.
@@ -255,7 +266,7 @@ if [ "$ARMED" = true ]; then
 fi
 
 rebuild_rc=0
-nixos-rebuild "$ACTION" \
+NIX_SSHOPTS="${ssh_options[*]}" nixos-rebuild "$ACTION" \
   --flake "${FLAKE}#broadwell" \
   --target-host "$TARGET" \
   --no-write-lock-file || rebuild_rc=$?
@@ -290,7 +301,11 @@ PROBE
   probe_rc=0
   # The door's URL and the key's path ride stdin in front of the script.
   printf 'DOOR=%s\nKEY_PATH=%s\n%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$probe_script" |
-    ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'bash -s' || probe_rc=$?
-  [ "$probe_rc" -eq 0 ] || echo "✗ the post-switch probe could not run; check broadwell by hand"
+    ssh "${ssh_options[@]}" "$TARGET" 'bash -s' || probe_rc=$?
+  if [ "$probe_rc" -ne 0 ]; then
+    echo "✗ nixos-rebuild exited 0, but the post-switch probe could not run (ssh exit code ${probe_rc}): broadwell may be restarting its network or sshd, or it may be stuck. Check it by hand before you trust it; on its console or over ssh, nixos-rebuild switch --rollback puts the previous generation back"
+    echo "--- the whole machine, with a verdict: nix run .#deploy-broadwell -- verify"
+    exit 3
+  fi
   echo "--- the whole machine, with a verdict: nix run .#deploy-broadwell -- verify"
 fi
