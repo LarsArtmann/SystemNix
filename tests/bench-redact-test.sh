@@ -251,7 +251,7 @@ narrow_lines="$(wc -l <"$narrow/environment/lsblk.txt")"
 redact 0 "$narrow"
 check "the pass exits 0" [ "$rc" -eq 0 ]
 check "the short serial is gone" lacks QM00001 "$narrow"
-check "the column gets the mark's head and keeps its width and its separating space" grep -aEe '^sda +465\.8G +disk +<redac> +0 +sata$' "$narrow/environment/lsblk.txt"
+check "the column gets the mark's head and keeps its width and its separating space" grep -aEe '^sda +465\.8G +disk +<redact> +0 +sata$' "$narrow/environment/lsblk.txt"
 check "no line is lost" [ "$narrow_lines" = "$(wc -l <"$narrow/environment/lsblk.txt")" ]
 check "the checksum list passes" sums_pass "$narrow"
 before="$(digest "$narrow")"
