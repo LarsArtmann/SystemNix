@@ -179,3 +179,13 @@ nix run .#deploy        # re-renders the template + restarts bank-sync
 
 Verify: `bank-sync doctor` (mercury check passes), the dashboard Sync State
 gains Mercury balances, `bank_sync_sync_total` climbs on the first cycle.
+
+Which legal entity owns a provider's accounts is a books fact, never a
+deployment fact: it belongs in `~/books/journal.yaml` (`entities` plus
+`source_mappings.bank_sync.balances`, bank-sync balance id to entity), a file
+nothing in this tree parses. bank-sync is owner-blind for Mercury: the adapter
+names its one profile "Mercury", and the bank's `legalBusinessName`, which
+arrives on every account row, is not stored. So this tree names providers and
+secret keys and never the entity behind them; a name read from the dashboard,
+an export or the mesh log is "a business profile" in every file here
+(owner, 2026-12-14).
