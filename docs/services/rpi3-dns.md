@@ -27,9 +27,10 @@ The VRRP failover peer for evo-x2's dnsblockd. Both hosts run the same `dns-bloc
 virtual IP 192.168.1.53/24 (`networking.local.virtualIP`), which keepalived moves between them. On the Pi: priority 50
 (VRRP state BACKUP, `noPreempt`, the module maps priority < 100 to BACKUP), router ID 53, the auth password from the sops
 template `dns-failover-env` (`VRRP_AUTH_PASSWORD`, root:root 0400), and the health script `chk_dns` (`dig +time=2
-+tries=1 +short google.com @127.0.0.1` every 5 s, fall 3, rise 2; a failing probe releases the virtual IP). In every
-generation deployed so far that probe never ran, on this host and on evo-x2: see "The DNS probe never ran" under Known
-defects (fixed in tree 2026-12-12, deploy pending).
++tries=1 +short google.com @127.0.0.1` every 5 s, fall 3, rise 2; a failing probe releases the virtual IP). Until
+2026-12-13 that probe never ran on either host, and on the Pi it still does not (its running system predates the fix): see
+"The DNS probe never ran" under Known defects (fixed in tree 2026-12-12; live on evo-x2 since 2026-12-13 00:10, deploy
+pending on rpi3-dns).
 
 It is deliberately NOT a second evo-x2. The asymmetry is pinned by the render test since 2026-10-28 (see `docs/services/dnsblockd.md`):
 
@@ -244,6 +245,14 @@ found, ignoring...` (read on both on 2026-12-12). Two defects, one hiding the ot
   `/dev/null` and `2>&1` to the probe as arguments (it execs the script itself, no shell), so the old command line would
   also have written the resolver's answer into the journal every 5 s.
 
+
+**Live state (read 2026-12-13 22:24).** evo-x2 runs the fix since its keepalived restarted at 00:10:26 (the boot of
+2026-12-12 22:03:35 still logged the three lines): `keepalived_script` exists, none of the three lines is in the journal
+since that restart, and the probe has since put evo-x2 into FAULT three times, each inside a restart of its dnsblockd
+(table below). The Pi, still on `rpi3-dns-sd-card-27.05.20261201.c555305`, has no `keepalived_script` user and still logs
+`track script chk_dns not found` at start: it takes the address when evo-x2 releases it, and it cannot release the
+address when its own resolver dies.
+
 The fix, `modules/nixos/services/dns-failover.nix` (in tree since 2026-12-12): the module declares the `keepalived_script`
 system user and group, and the probe is one store file (`dns-failover-chk-dns`) that runs
 `dig +time=2 +tries=1 +short google.com @127.0.0.1` with its output discarded. dig exits 0 whenever the resolver answers
@@ -255,17 +264,35 @@ stays out; with both dead nobody holds the address. The test was red against the
 and red again with only the account fixed (`Script `chk_dns` now returning 127`).
 
 What changes on a node once it runs the fix: its resolver's health now decides. evo-x2's dnsblockd needs minutes for some
-starts (two 600 s readiness overruns on 2026-11-28), and three failed probes in a row are a FAULT (an outage of 15 s
-always gets there, a shorter one can), so such a start moves `.53` to the Pi until dnsblockd answers again. That is
-the designed behavior; it was unreachable before.
+starts (two 600 s readiness overruns on 2026-11-28), and three failed probes in a row are a FAULT (an outage of 11 s
+always gets there, 10 s were measured live on 2026-12-13; a shorter one can), so such a start moves `.53` to the Pi until
+dnsblockd answers again. That is the designed behavior; it was unreachable before.
 
-Verify on each node after its deploy (the two deploys are separate):
+Observed on evo-x2 on 2026-12-13, read from both journals:
+
+| dnsblockd on evo-x2 stopped → started | evo-x2 `VI_DNS` | Pi `VI_DNS` | `.53` on the Pi |
+| --- | --- | --- | --- |
+| 02:06:24 → 02:07:08 | FAULT 02:06:36, MASTER again 02:07:19 | MASTER 02:06:36 → BACKUP 02:07:19 | 43 s |
+| 16:43:26 → 16:44:02 | FAULT 16:43:36, MASTER again 16:44:15 | MASTER 16:43:37 → BACKUP 16:44:15 | 38 s |
+| 16:56:49 → 16:57:12 | FAULT 16:57:01, MASTER again 16:57:20 | MASTER 16:57:02 → BACKUP 16:57:20 | 18 s |
+
+FAULT came 10 s after the first failed probe each time; the Pi's dnsblockd was running throughout (active since
+2026-12-07 11:00:59). Not read: what a client got from `.53` inside those windows. A probe run that overruns its interval
+logs `Track script chk_dns is already running, expect idle - skipping run` (seen 02:11:41, 06:11:16 and 06:27:11);
+keepalived skips that run and counts nothing.
+
+Verify on each node after its deploy (the two deploys are separate). A working probe logs
+`VRRP_Script(chk_dns) failed (exited with status 9)` whenever the resolver is down, so that line is not counted:
 
 ```bash
 id keepalived_script
 journalctl -q -u keepalived --since "$(systemctl show keepalived -p ActiveEnterTimestamp --value)" \
-  | grep -c -e 'does not exist' -e 'not found' -e 'exited with status'     # must print 0
+  | grep -c -e 'does not exist' -e 'not found' -e 'Unable to set uid/gid'     # must print 0
+journalctl -q -u keepalived --since "$(systemctl show keepalived -p ActiveEnterTimestamp --value)" \
+  | grep -c 'VRRP_Script(chk_dns) succeeded'                                  # above 0 once the probe runs
 ```
+evo-x2 on 2026-12-13 printed `0` and `4`. (The first version of this check counted `exited with status` and printed `3`
+against the healthy probe.)
 
 ### greetd autologin: the session wrapper must not use `dbus-run-session` (fixed 2026-12-06)
 
@@ -439,7 +466,8 @@ nixos-rebuild list-generations
 systemctl is-active dnsblockd keepalived sops-install-secrets
 journalctl -b -u sops-install-secrets
 id keepalived_script                     # a user once the probe fix is deployed, "no such user" before
-journalctl -q -b -u keepalived | grep -c -e 'does not exist' -e 'not found' -e 'exited with status'   # 0 once the probe is tracked
+journalctl -q -b -u keepalived | grep -c -e 'does not exist' -e 'not found' -e 'Unable to set uid/gid'   # 0 once the probe is tracked (a tracked probe logs 'exited with status 9' while the resolver is down)
+journalctl -q -b -u keepalived | grep -c 'VRRP_Script(chk_dns) succeeded'                            # above 0 once the probe is tracked
 dig +short home.lan @127.0.0.1
 dig +short example.com @127.0.0.1
 systemctl show dnsblockd -p MemoryCurrent
@@ -499,6 +527,11 @@ Queue row "rpi3-dns .53 failover drill" owns the drill. Its checklist, and where
 - **What the drill can prove depends on the probe fix.** With the generations deployed on 2026-12-12 a drill shows only
   that a missing advertisement moves the address. "Stop the resolver on the master and the address moves" needs the fix
   under Known defects on both nodes first.
+- **Seen three more times on 2026-12-13, driven by the probe, unforced.** With the fix live on evo-x2, each restart of
+  its dnsblockd moved the address: the Pi was MASTER 02:06:36 to 02:07:19 (43 s), 16:43:37 to 16:44:15 (38 s) and 16:57:02
+  to 16:57:20 (18 s). evo-x2 was FAULT 10 s after the first failed probe each time and MASTER again 3 to 4 s after the
+  probe succeeded. Still not measured: parity from a client while the Pi holds `.53` (nobody probed it). A root-free
+  chance is evo-x2's next deploy: keepalived was stopped for 96 s on 2026-12-13, 00:08:53 to 00:10:29.
 
 Procedure for the owner, or for a session with root on evo-x2, after both nodes run the fixed module:
 
