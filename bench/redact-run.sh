@@ -35,7 +35,7 @@ readonly SAYS_NOTHING='
 
 # Lines with a key that names one unit.
 redact_dmidecode() {
-  awk -v mark="$MARK" -v keep="$VALUES" "$SAYS_NOTHING"$'\n' '
+  awk -v mark="$MARK" -v keep="$VALUES" "$SAYS_NOTHING"$'\n''
     /^[ \t]*(Serial Number|UUID|Asset Tag|OEM-specific Information): / {
       key = $0
       sub(/: .*$/, ":", key)
@@ -61,7 +61,7 @@ redact_dmidecode() {
 # One column of a fixed-width table: the cell between the SERIAL and the
 # ROTA heading, on every data row. The cell keeps its width.
 redact_lsblk() {
-  awk -v mark="$MARK" -v keep="$VALUES" "$SAYS_NOTHING"$'\n' '
+  awk -v mark="$MARK" -v keep="$VALUES" "$SAYS_NOTHING"$'\n''
     !seen_heading && /^[ \t]*NAME .*SERIAL .*ROTA/ {
       first = index($0, "SERIAL")
       after = index($0, "ROTA")
