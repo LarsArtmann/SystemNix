@@ -10,7 +10,12 @@ set -uo pipefail
 # Bytes, not characters, as in the script: the build sandbox has no UTF-8 locale.
 export LC_ALL=C
 
-: "${redactScript:?}"
+# The script sits beside this test in the tree; the build sandbox names its copy.
+redactScript="${redactScript:-$(dirname "${BASH_SOURCE[0]}")/../bench/redact-run.sh}"
+[ -f "$redactScript" ] || {
+  echo "FAIL  the redaction script was not found at $redactScript (set redactScript)"
+  exit 1
+}
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mark='<redacted>'
@@ -206,6 +211,76 @@ redact 1 "$twice"
 check "the pass fails" [ "$rc" -ne 0 ]
 check "the refusal names the file and the rule" grep -qe 'SHA256SUMS of .* names environment/dmidecode.txt more than once; nothing was changed' "$out"
 check "the directory is as it was" [ "$before" = "$(digest "$twice")" ]
+
+echo "--- a README that names a unit in a form the script does not replace"
+prose="$tmp/prose"
+make_run "$prose"
+printf '\nThe service tag 8ABC123 is on the bottom cover.\n' >>"$prose/README.md"
+before="$(digest "$prose")"
+redact 1 "$prose"
+check "the pass fails" [ "$rc" -ne 0 ]
+check "the refusal names the README and the form" grep -qe 'README.md would still hold a value this script takes out elsewhere, in a form this script does not replace' "$out"
+check "the refusal names the search" grep -qeF "grep -nF '8ABC123' README.md" "$out"
+check "the directory is as it was" [ "$before" = "$(digest "$prose")" ]
+
+echo "--- an OEM string that sits in another file too"
+oem="$tmp/oem"
+make_run "$oem"
+echo "board 8ABC123[4]" >"$oem/notes.txt"
+list_sums "$oem"
+before="$(digest "$oem")"
+redact 1 "$oem"
+check "the pass fails" [ "$rc" -ne 0 ]
+check "the refusal names the file" grep -qe 'notes.txt still holds a value this script takes out elsewhere' "$out"
+check "the refusal names the search" grep -qeF "grep -nF '8ABC123[4]' notes.txt" "$out"
+check "the directory is as it was" [ "$before" = "$(digest "$oem")" ]
+
+echo "--- a SERIAL column too narrow for the mark"
+narrow="$tmp/narrow"
+make_run "$narrow"
+{
+  echo '$ lsblk -o NAME,SIZE,TYPE,SERIAL,ROTA,TRAN'
+  nrow() { printf '%-10s%7s %-5s %-8s %-5s %s\n' "$@"; }
+  nrow NAME SIZE TYPE SERIAL ROTA TRAN
+  nrow sda 465.8G disk QM00001 0 sata
+  echo '[exit 0]'
+} >"$narrow/environment/lsblk.txt"
+list_sums "$narrow"
+lines_before="$(wc -l <"$narrow/environment/lsblk.txt")"
+redact 0 "$narrow"
+check "the pass exits 0" [ "$rc" -eq 0 ]
+check "the short serial is gone" lacks QM00001 "$narrow"
+check "the column gets the mark's head and keeps its width and its separating space" grep -ae '^sda +465\.8G +disk +<redac> +0 +sata$' "$narrow/environment/lsblk.txt"
+check "no line is lost" [ "$lines_before" = "$(wc -l <"$narrow/environment/lsblk.txt")" ]
+check "the checksum list passes" sums_pass "$narrow"
+before="$(digest "$narrow")"
+redact 0 "$narrow"
+check "a second pass changes no byte" [ "$before" = "$(digest "$narrow")" ]
+
+echo "--- CRLF files"
+crlf="$tmp/crlf"
+make_run "$crlf"
+for file in "${files[@]}"; do sed -i 's/$/\r/' "$crlf/$file"; done
+redact 0 "$crlf"
+check "the pass exits 0" [ "$rc" -eq 0 ]
+for file in "${files[@]}"; do
+  check "$file keeps a CR on every line" [ "$(grep -ac $'\r$' "$crlf/$file")" -eq "$(wc -l <"$crlf/$file")" ]
+done
+check "the serials are gone" lacks 8ABC123 "$crlf"
+check "the checksum list passes" sums_pass "$crlf"
+before="$(digest "$crlf")"
+redact 0 "$crlf"
+check "a second pass changes no byte" [ "$before" = "$(digest "$crlf")" ]
+crlf_value="$tmp/crlf-value"
+make_run "$crlf_value"
+sed -i 's/$/\r/' "$crlf_value/environment/dmidecode.txt"
+printf '    Serial Number: CRLF12345\r\n' >>"$crlf_value/environment/dmidecode.txt"
+echo "unit CRLF12345" >"$crlf_value/notes.txt"
+list_sums "$crlf_value"
+before="$(digest "$crlf_value")"
+redact 1 "$crlf_value"
+check "a value taken out of a CRLF file is found in another file" grep -qe "notes.txt still holds a value this script takes out elsewhere" "$out"
+check "the directory is as it was" [ "$before" = "$(digest "$crlf_value")" ]
 
 echo "--- what is refused"
 redact 1 /mnt/pool/archive/cpu-benchmarks/finn-2019-laptop/20261212T025221Z-nixos
