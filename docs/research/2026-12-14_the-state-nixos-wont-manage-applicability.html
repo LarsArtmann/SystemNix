@@ -1,0 +1,2132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The State NixOS Won't Manage, read against SystemNix (2026-12-14)</title>
+    <style>
+      /* =========================================================================
+         BAUHAUS LIGHT — Editorial template
+         Design language: form follows function. Primary colors on warm paper.
+         Zero external dependencies: system fonts, no CDN, no build step.
+         Token architecture: see references/bauhaus-tokens.md
+         ========================================================================= */
+
+      :root {
+        /* --- Primitive palette (Bauhaus Light) --- */
+        --color-paper: #f4f4f0;
+        --color-paper-2: #ffffff;
+        --color-paper-3: #e8e8e2;
+        --color-ink: #111111;
+        --color-red: #e63946;
+        --color-blue: #1d3557;
+        --color-yellow: #f4d35e;
+        --color-hairline: rgba(17, 17, 17, 0.14);
+        --color-hairline-strong: rgba(17, 17, 17, 0.3);
+
+        /* --- Semantic layer (shared vocabulary with dark template) --- */
+        --surface: var(--color-paper);
+        --surface-raised: var(--color-paper-2);
+        --surface-sunken: var(--color-paper-3);
+        --text: var(--color-ink);
+        --text-muted: rgba(17, 17, 17, 0.72);
+        --text-faint: rgba(17, 17, 17, 0.5);
+        --border: var(--color-hairline);
+        --border-strong: var(--color-hairline-strong);
+        --accent: var(--color-red);
+        --problem: var(--color-red);
+        --solution: var(--color-blue);
+        --warning: var(--color-yellow);
+
+        /* --- Backward-compatible aliases (do not break consumer skills) --- */
+        --bg: var(--surface);
+        --bg-elevated: var(--surface-raised);
+        --bg-sunken: var(--surface-sunken);
+        --bg-card: var(--surface-raised);
+        --bg-code: var(--surface-sunken);
+        --ink: var(--text);
+        --ink-secondary: var(--text-muted);
+        --ink-muted: var(--text-faint);
+        --rose: var(--problem);
+        --rose-glow: color-mix(in srgb, var(--problem) 15%, transparent);
+        --emerald: var(--solution);
+        --emerald-glow: color-mix(in srgb, var(--solution) 15%, transparent);
+        --amber: var(--warning);
+        --amber-glow: color-mix(in srgb, var(--warning) 15%, transparent);
+        --amber-light: color-mix(in srgb, var(--warning) 22%, transparent);
+        --coral: var(--problem);
+        --coral-light: color-mix(in srgb, var(--problem) 12%, transparent);
+        --teal: var(--solution);
+        --teal-light: color-mix(in srgb, var(--solution) 12%, transparent);
+
+        /* --- Shape --- */
+        --radius: 0px;
+        --radius-sm: 0px;
+
+        /* --- Type stacks (system only — zero external fonts) --- */
+        --font-heading:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-mono:
+          ui-monospace, "Cascadia Code", "Source Code Pro", "JetBrains Mono",
+          Menlo, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+      section[id],
+      [id] {
+        scroll-margin-top: 60px;
+      }
+
+      body {
+        background: var(--surface);
+        color: var(--text);
+        font-family: var(--font-body);
+        font-size: 16px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      /* --- Accessibility: keyboard focus --- */
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      a:focus-visible {
+        outline-offset: -1px;
+      }
+
+      /* --- Full-bleed top bar --- */
+      .top-bar {
+        background: var(--text);
+        color: var(--surface);
+        padding: 0.6rem 2rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      /* --- Layout: optional sticky sidebar TOC --- */
+      .layout {
+        display: flex;
+        gap: 2.5rem;
+        padding: 2rem;
+      }
+      .sidebar {
+        width: 220px;
+        flex-shrink: 0;
+        position: sticky;
+        top: 1rem;
+        align-self: flex-start;
+        height: calc(100vh - 2rem);
+        overflow-y: auto;
+        display: none;
+      }
+      .sidebar nav {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+      .sidebar .label {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--accent);
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 2px solid var(--text);
+      }
+      .sidebar a {
+        font-size: 0.86rem;
+        color: var(--text);
+        text-decoration: none;
+        padding: 0.5rem 0.75rem;
+        border-left: 4px solid transparent;
+        font-weight: 600;
+        transition: all 0.15s ease;
+        line-height: 1.4;
+      }
+      .sidebar a:hover,
+      .sidebar a.active {
+        border-left-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 8%, transparent);
+        color: var(--accent);
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+      }
+
+      /* --- Headings --- */
+      h1,
+      h2,
+      h3,
+      h4 {
+        font-family: var(--font-heading);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        color: var(--text);
+      }
+      h1 {
+        font-size: clamp(1.9rem, 4.5vw, 2.8rem);
+        line-height: 1.05;
+        margin: 0 0 0.6rem;
+      }
+      h2 {
+        font-size: 1.5rem;
+        margin: 2.5rem 0 1rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 3px solid var(--text);
+        display: flex;
+        align-items: baseline;
+        gap: 0.7rem;
+      }
+      h2 .num {
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        color: var(--accent);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+      h3 {
+        font-size: 1.15rem;
+        margin: 0 0 0.4rem;
+        font-weight: 700;
+      }
+      h4 {
+        font-size: 1rem;
+        margin: 0 0 0.3rem;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 1rem;
+      }
+
+      /* --- Hero --- */
+      .hero {
+        padding: 1.5rem 0 2rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 3px solid var(--text);
+      }
+      .eyebrow {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: var(--accent);
+        margin-bottom: 0.9rem;
+      }
+      .subtitle {
+        font-size: 1.1rem;
+        color: var(--text-muted);
+        max-width: 70ch;
+        margin: 0 0 1rem;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .tag {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        padding: 0.25rem 0.6rem;
+        background: var(--surface-sunken);
+        color: var(--text);
+        border: 1px solid var(--border-strong);
+      }
+      .tag.amber {
+        background: var(--warning);
+        border-color: var(--warning);
+        color: var(--text);
+      }
+      .tag.teal {
+        background: var(--solution);
+        border-color: var(--solution);
+        color: var(--surface);
+      }
+
+      /* Bauhaus signature: geometric shape cluster (optional) */
+      .hero-shapes {
+        position: relative;
+        height: 90px;
+        margin-bottom: 1.2rem;
+      }
+      .hero-shapes .circle {
+        position: absolute;
+        top: 0;
+        right: 180px;
+        width: 64px;
+        height: 64px;
+        background: var(--problem);
+        border-radius: 50%;
+      }
+      .hero-shapes .square {
+        position: absolute;
+        top: 26px;
+        right: 90px;
+        width: 56px;
+        height: 56px;
+        background: var(--solution);
+      }
+      .hero-shapes .tri {
+        position: absolute;
+        top: 8px;
+        right: 0;
+        width: 0;
+        height: 0;
+        border-left: 32px solid transparent;
+        border-right: 32px solid transparent;
+        border-bottom: 56px solid var(--warning);
+      }
+      .hero-shapes .bar {
+        position: absolute;
+        bottom: 0;
+        right: 230px;
+        width: 100px;
+        height: 14px;
+        background: var(--text);
+      }
+
+      /* --- Scorecard / stat cards --- */
+      .scorecard,
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 0;
+        margin: 1.5rem 0 2rem;
+        border: 3px solid var(--text);
+      }
+      .score-card,
+      .stat-card {
+        padding: 1.3rem 1rem;
+        text-align: center;
+        border-right: 3px solid var(--text);
+        background: var(--surface-raised);
+      }
+      .score-card:last-child,
+      .stat-card:last-child {
+        border-right: none;
+      }
+
+      .score,
+      .stat-value {
+        font-family: var(--font-heading);
+        font-size: 2.6rem;
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: -0.04em;
+      }
+      .score-card .label,
+      .stat-label {
+        font-family: var(--font-mono);
+        font-size: 0.62rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        margin-top: 0.5rem;
+      }
+      /* Semantic state classes — no nth-child decoration, no !important */
+      .score-good,
+      .stat-good {
+        background: var(--solution);
+        color: var(--surface);
+      }
+      .score-warn,
+      .stat-warn {
+        background: var(--warning);
+        color: var(--text);
+      }
+      .score-bad,
+      .stat-bad {
+        background: var(--problem);
+        color: var(--surface);
+      }
+
+      /* --- General cards --- */
+      .card {
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        padding: 1.2rem 1.4rem;
+        margin-bottom: 1rem;
+        border-left: 8px solid var(--border-strong);
+      }
+      .card-problem {
+        border-left-color: var(--problem);
+      }
+      .card-solution {
+        border-left-color: var(--solution);
+      }
+      .card-warning {
+        border-left-color: var(--warning);
+      }
+
+      /* --- Issue cards --- */
+      .issue {
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        padding: 1.2rem 1.4rem;
+        margin-bottom: 1rem;
+        border-left: 8px solid var(--border-strong);
+      }
+      .issue-critical {
+        border-left-color: var(--problem);
+      }
+      .issue-important {
+        border-left-color: var(--warning);
+      }
+      .issue-nice {
+        border-left-color: var(--solution);
+      }
+      .issue h3 {
+        margin-bottom: 0.3rem;
+      }
+      .issue .where {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        color: var(--text-faint);
+        margin: 0.2rem 0 0.6rem;
+      }
+      .issue p:last-child {
+        margin-bottom: 0;
+      }
+
+      /* --- Severity badges --- */
+      .severity {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        padding: 0.22rem 0.6rem;
+        margin-bottom: 0.6rem;
+        color: var(--surface);
+      }
+      .severity-critical {
+        background: var(--problem);
+      }
+      .severity-important {
+        background: var(--warning);
+        color: var(--text);
+      }
+      .severity-nice {
+        background: var(--solution);
+      }
+
+      /* --- Inline badges --- */
+      .badge {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 0.2rem 0.55rem;
+        border: 1px solid var(--text);
+        color: var(--text);
+      }
+      .badge-critical {
+        background: var(--problem);
+        color: var(--surface);
+      }
+      .badge-high {
+        background: var(--warning);
+      }
+      .badge-medium {
+        background: var(--surface-sunken);
+      }
+      .badge-low {
+        background: var(--surface-raised);
+        color: var(--text-muted);
+      }
+      .badge-fixed {
+        background: var(--solution);
+        color: var(--surface);
+      }
+
+      /* --- Callouts --- */
+      .callout {
+        margin: 0.8rem 0 0;
+        padding: 0.8rem 1rem;
+        border: 1px solid var(--border-strong);
+        border-left: 4px solid var(--border-strong);
+        background: var(--surface-sunken);
+        font-size: 0.92rem;
+      }
+      .callout strong {
+        display: inline-block;
+        margin-right: 0.4rem;
+      }
+      .callout-teal,
+      .callout-solution {
+        border-left-color: var(--solution);
+        background: color-mix(
+          in srgb,
+          var(--solution) 10%,
+          var(--surface-raised)
+        );
+      }
+      .callout-amber,
+      .callout-warning {
+        border-left-color: var(--warning);
+        background: color-mix(
+          in srgb,
+          var(--warning) 18%,
+          var(--surface-raised)
+        );
+      }
+
+      /* --- Strengths --- */
+      .strengths {
+        display: grid;
+        gap: 0.5rem;
+        margin: 1rem 0 1.5rem;
+      }
+      .strength {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.9rem;
+        padding: 0.75rem 0;
+        border-bottom: 2px solid var(--border);
+      }
+      .strength .check {
+        font-family: var(--font-mono);
+        font-weight: 900;
+        color: var(--solution);
+        font-size: 1.3rem;
+        line-height: 1.3;
+      }
+      .strength .text strong {
+        display: block;
+        margin-bottom: 0.15rem;
+      }
+      .strength .text span {
+        color: var(--text-muted);
+        font-size: 0.92rem;
+      }
+
+      /* --- Tables --- */
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0 1.5rem;
+        font-size: 0.92rem;
+        border: 2px solid var(--text);
+      }
+      th {
+        text-align: left;
+        padding: 0.6rem 0.9rem;
+        background: var(--text);
+        color: var(--surface);
+        font-family: var(--font-mono);
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        border-right: 1px solid var(--border-strong);
+      }
+      th:last-child {
+        border-right: none;
+      }
+      td {
+        padding: 0.6rem 0.9rem;
+        border-top: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+      }
+      td:last-child {
+        border-right: none;
+      }
+      tr:nth-child(even) td {
+        background: var(--surface-sunken);
+      }
+      table.compare td.yes {
+        color: var(--solution);
+        font-weight: 700;
+      }
+      table.compare td.no {
+        color: var(--problem);
+        font-weight: 700;
+      }
+
+      /* --- Code blocks + syntax highlighting --- */
+      pre {
+        background: var(--text);
+        color: var(--surface);
+        padding: 1rem 1.2rem;
+        margin: 1rem 0;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        line-height: 1.65;
+        overflow-x: auto;
+        border: 2px solid var(--text);
+      }
+      code {
+        font-family: var(--font-mono);
+      }
+      p code,
+      li code,
+      td code {
+        font-size: 0.88em;
+        background: var(--surface-sunken);
+        padding: 0.1rem 0.35rem;
+      }
+      .tok-keyword {
+        color: var(--warning);
+      }
+      .tok-type {
+        color: var(--warning);
+      }
+      .tok-string {
+        color: #95e1d3;
+      }
+      .tok-comment {
+        color: rgba(244, 244, 240, 0.45);
+        font-style: italic;
+      }
+      .tok-func {
+        color: #6eb5ff;
+      }
+      .tok-number {
+        color: var(--warning);
+      }
+      .tok-generic {
+        color: var(--problem);
+      }
+      .tok-builtin {
+        color: #6eb5ff;
+      }
+      .tok-punct {
+        color: rgba(244, 244, 240, 0.7);
+      }
+      .tok-attr {
+        color: var(--warning);
+      }
+
+      /* --- Dependency tree / ASCII diagrams --- */
+      .dep-tree {
+        background: var(--surface-sunken);
+        border: 2px solid var(--text);
+        padding: 1rem 1.2rem;
+        margin: 1rem 0;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        line-height: 1.7;
+        white-space: pre;
+        overflow-x: auto;
+      }
+      .dep-tree .root {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .dep-tree .ok {
+        color: var(--solution);
+      }
+      .dep-tree .unwanted {
+        color: var(--problem);
+      }
+
+      /* --- Inline node-and-arrow diagrams --- */
+      .diagram {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 1rem;
+        margin: 1rem 0;
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+      }
+      .node {
+        display: inline-block;
+        padding: 0.4rem 0.75rem;
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        font-weight: 700;
+        background: var(--surface-sunken);
+        border: 1px solid var(--text);
+      }
+      .node-core {
+        background: var(--accent);
+        color: var(--surface);
+      }
+      .node-problem {
+        background: var(--problem);
+        color: var(--surface);
+      }
+      .node-good {
+        background: var(--solution);
+        color: var(--surface);
+      }
+      .arrow {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+      }
+
+      /* --- Grids --- */
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+
+      /* --- Inline TOC --- */
+      .toc {
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        border-left: 6px solid var(--accent);
+        padding: 1rem 1.3rem;
+        margin: 1rem 0 1.5rem;
+      }
+      .toc h3 {
+        margin-bottom: 0.5rem;
+      }
+      .toc ul {
+        list-style: none;
+        padding: 0;
+      }
+      .toc li {
+        margin: 0.25rem 0;
+      }
+      .toc a {
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+      .toc a:hover {
+        color: var(--accent);
+      }
+
+      /* --- Migration / numbered steps --- */
+      .migration-step {
+        display: grid;
+        grid-template-columns: 56px 1fr;
+        gap: 1rem;
+        margin: 1rem 0;
+        padding: 1.1rem;
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        border-left: 6px solid var(--accent);
+      }
+      .migration-num {
+        font-family: var(--font-mono);
+        font-weight: 900;
+        font-size: 1.8rem;
+        color: var(--accent);
+        line-height: 1;
+      }
+      .migration-content h4 {
+        margin-bottom: 0.2rem;
+      }
+      .migration-content p {
+        margin-bottom: 0;
+        color: var(--text-muted);
+        font-size: 0.94rem;
+      }
+
+      /* --- Before/After comparison --- */
+      .compare-header {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin: 1rem 0 0.5rem;
+      }
+      .compare-before,
+      .compare-after {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        padding: 0.4rem 0.7rem;
+        color: var(--surface);
+      }
+      .compare-before {
+        background: var(--problem);
+      }
+      .compare-after {
+        background: var(--solution);
+      }
+      .compare-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+      }
+      .compare-row pre {
+        margin: 0;
+      }
+
+      /* --- Footer --- */
+      .footer {
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 3px solid var(--text);
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+      }
+
+      /* --- Responsive --- */
+      @media (min-width: 1024px) {
+        .sidebar {
+          display: block;
+        }
+      }
+      @media (max-width: 768px) {
+        .layout {
+          flex-direction: column;
+          padding: 1rem;
+        }
+        .top-bar {
+          padding: 0.6rem 1rem;
+          flex-wrap: wrap;
+          gap: 0.3rem;
+        }
+        .grid-2,
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+        .compare-header,
+        .compare-row {
+          grid-template-columns: 1fr;
+        }
+        .scorecard,
+        .stat-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .score-card:nth-child(2),
+        .stat-card:nth-child(2) {
+          border-right: none;
+        }
+        .score-card:nth-child(1),
+        .stat-card:nth-child(1),
+        .score-card:nth-child(2),
+        .stat-card:nth-child(2) {
+          border-bottom: 3px solid var(--text);
+        }
+        .migration-step {
+          grid-template-columns: 1fr;
+        }
+        .hero-shapes {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Full-bleed top bar (optional — remove for quieter reports) -->
+    <div class="top-bar">
+      <span>INTEGRATION STUDY</span>
+      <span>2026-12-14</span>
+      <span>SystemNix &middot; docs/research</span>
+    </div>
+
+    <div class="layout">
+      <aside class="sidebar" data-nav>
+        <nav>
+          <div class="label">Contents</div>
+          <a href="#summary">Summary</a>
+          <a href="#talk">01 &middot; What the talk says</a>
+          <a href="#tool">02 &middot; What the tool is</a>
+          <a href="#here">03 &middot; Where this repo stands</a>
+          <a href="#findings">04 &middot; Findings</a>
+          <a href="#apply">05 &middot; What to apply</a>
+          <a href="#appendix">Appendix</a>
+        </nav>
+      </aside>
+
+      <main class="main">
+        <header class="hero">
+          <div class="hero-shapes">
+            <div class="bar"></div>
+            <div class="circle"></div>
+            <div class="square"></div>
+            <div class="tri"></div>
+          </div>
+          <div class="eyebrow">INTEGRATION STUDY &middot; 2026-12-14</div>
+          <h1>The State NixOS Won't Manage, read against SystemNix</h1>
+          <p class="subtitle">
+            Alexander Foremny's NixCon 2026 talk argues that NixOS stops at the
+            systemd unit on purpose, and pairs NixOS modules with Terraform
+            providers to declare what runs after that. This study checks each
+            claim against this repository: what the fleet already built in its
+            own idiom, what is missing, and which ideas are worth applying
+            without adopting the tool.
+          </p>
+          <div class="meta">
+            <span class="tag amber">Scope: runtime-state provisioning</span>
+            <span class="tag">Source: NixCon 2026 talk, 21:56</span>
+            <span class="tag teal">Status: reference, nothing changed</span>
+          </div>
+        </header>
+
+        <section id="scorecard" class="scorecard">
+          <div class="score-card score-good">
+            <div class="score">3</div>
+            <div class="label">Ideas to apply now, no new dependency</div>
+          </div>
+          <div class="score-card score-warn">
+            <div class="score">1</div>
+            <div class="label">Tool trial, inside a VM only</div>
+          </div>
+          <div class="score-card score-bad">
+            <div class="score">16</div>
+            <div class="label">OIDC client declarations Nix cannot revoke</div>
+          </div>
+          <div class="score-card">
+            <div class="score">49</div>
+            <div class="label">Provisioner units in the deploy loop</div>
+          </div>
+        </section>
+
+        <section id="summary">
+          <h2><span class="num">00</span>Summary</h2>
+          <p>
+            The talk names a real gap, and this repository lives in it: 49
+            units in the deploy's convergence loop create, seed or repair
+            state after the services are up (users, clients, tokens, keys,
+            feeds, dashboards, directories). But the fleet has already
+            built most of what the talk demonstrates, by hand: one registry
+            field provisions an OIDC client and its secret, readiness gates
+            are shared helpers, and secrets reach units only as files. What is
+            missing is the one thing the talk's tool gets from Terraform: a
+            record of what Nix owns, which is what makes removal, coexistence
+            with hand-made resources and rollback work.
+          </p>
+          <div class="callout callout-amber">
+            <strong>The bottom line</strong>
+            Take the idea, not the dependency. Adopt a per-provisioner
+            "managed set" (what Nix declared at the last successful converge)
+            so that removing a declaration revokes the resource, pin the
+            service version each provisioner was verified against, and prove
+            the OIDC chain from a first-boot VM with a real Pocket ID. Trial
+            the tool itself only for Forgejo, and only in a VM: provider
+            coverage is thin for this fleet, and the one first-party provider
+            that would matter (Pocket ID) targets a version this host does not
+            run yet.
+          </div>
+          <table class="compare">
+            <thead>
+              <tr>
+                <th>Verdict</th>
+                <th>What</th>
+                <th>Why</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="yes">Apply now</td>
+                <td>Managed set and prune in the provisioners</td>
+                <td>Closes the one convergence class nothing covers today</td>
+              </tr>
+              <tr>
+                <td class="yes">Apply now</td>
+                <td>Verified-API pin per provisioner</td>
+                <td>Two live outages were API-shape drift after a package bump</td>
+              </tr>
+              <tr>
+                <td class="yes">Apply now</td>
+                <td>First-boot VM test with a real Pocket ID</td>
+                <td>The talk's proof format; the oauth2-proxy test is disabled since 2026-08-02</td>
+              </tr>
+              <tr>
+                <td class="no">Trial, VM only</td>
+                <td>declarative-runtime Forgejo pairing</td>
+                <td>Three of its fifteen types replace hand-built phases here; a fourth closes an imperative gap</td>
+              </tr>
+              <tr>
+                <td>Watch</td>
+                <td>First-party Pocket ID provider</td>
+                <td>Needs Pocket ID v3; this host runs the 2.x line</td>
+              </tr>
+              <tr>
+                <td>Skip</td>
+                <td>DNS, Keycloak, lldap, Jellyfin, Hetzner DNS</td>
+                <td>Not used here, or already Terraform in the domains repo</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="strengths">
+          <h2><span class="num">&#9670;</span>What the talk praises, this repo already has</h2>
+          <p>
+            Four of the talk's design points are house law here, in several
+            cases stricter than the tool it presents.
+          </p>
+          <div class="strengths">
+            <div class="strength">
+              <div class="check">+</div>
+              <div class="text">
+                <strong>Secrets reach units only as files</strong>
+                <span
+                  >The talk's rule, "we are only allowing you to reference
+                  files", is how sops-nix is used here: 50
+                  <code>LoadCredential</code> bindings across 21 files, and an
+                  assertion that refuses to enable the Pocket ID provisioner
+                  without its API key in sops
+                  (modules/nixos/services/pocket-id.nix:702-703).</span
+                >
+              </div>
+            </div>
+            <div class="strength">
+              <div class="check">+</div>
+              <div class="text">
+                <strong>Readiness is a shared, measured helper</strong>
+                <span
+                  >The speaker loops "for a minute or so" on one endpoint.
+                  <code>mkOidcGate</code> and <code>mkDnsGate</code> carry
+                  300 s and 180 s budgets because dnsblockd needs about two
+                  minutes at boot (docs/agents/integration-registry.md:81-104).</span
+                >
+              </div>
+            </div>
+            <div class="strength">
+              <div class="check">+</div>
+              <div class="text">
+                <strong>One declaration wires the IdP and the consumer</strong>
+                <span
+                  >The closing demo of the talk, SSO on first boot without a
+                  browser, is step 8 of the service checklist: the registry's
+                  <code>oidc</code> field becomes a Pocket ID client, a secret
+                  file, and a consumer oneshot
+                  (docs/agents/integration-registry.md:23).</span
+                >
+              </div>
+            </div>
+            <div class="strength">
+              <div class="check">+</div>
+              <div class="text">
+                <strong>A failed converge is loud and cannot be forgotten</strong>
+                <span
+                  >Every converger must appear by name in the deploy loop or
+                  evaluation fails (modules/nixos/services/deploy-restart-audit.nix:1-22),
+                  and live dashboards are compared with their rendered files
+                  after each deploy (scripts/lib/signoz-dashboards-drift.sh:1-9).</span
+                >
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="talk">
+          <h2><span class="num">01</span>What the talk says</h2>
+          <p>
+            Nine claims, in the order the speaker makes them. Times refer to
+            the YouTube upload; wording is paraphrased from its auto-generated
+            captions (see the appendix for the caption caveats).
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Claim</th>
+                <th>At</th>
+                <th>Why it matters here</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  NixOS draws a fixed line between static configuration and
+                  runtime state, and does so on purpose.
+                </td>
+                <td>02:46 &ndash; 03:01</td>
+                <td>All 49 provisioner units of this repo sit right of it.</td>
+              </tr>
+              <tr>
+                <td>
+                  The line is also arbitrary: it depends on how declarative a
+                  service is. We want it further right and flexible, even
+                  inside one resource type: some realms declarative, others
+                  managed in the browser.
+                </td>
+                <td>03:30 &ndash; 04:16</td>
+                <td>
+                  The flexible line is the part this repo never wrote down;
+                  every provisioner invented its own rule.
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  Terraform providers already manage that state. What is
+                  missing is a NixOS-shaped front end and an apply that runs
+                  with activation.
+                </td>
+                <td>05:30</td>
+                <td>
+                  No provider is in use here; 22 of 163 service modules ship
+                  curl and a oneshot instead.
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  Two inputs, two lifetimes: the desired configuration is
+                  derived from NixOS options and tied to system activation;
+                  the state file lives under <code>/var/lib</code> and is not.
+                </td>
+                <td>09:45</td>
+                <td>
+                  SystemNix provisioners keep the first input. Most have no
+                  second one.
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  Authority comes from the state: apply removes only what it
+                  created and ignores everything else, so a rollback is just
+                  another apply.
+                </td>
+                <td>10:00 &ndash; 11:31</td>
+                <td>
+                  Outside SigNoz and Immich, nothing here can revoke what it
+                  created.
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  Reconciliation is activation-based: no controller, no timer.
+                </td>
+                <td>12:45 &ndash; 13:15</td>
+                <td>
+                  Same here, and the deploy loop restarts provisioners on every
+                  deploy.
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  Readiness: a started unit is not a ready API. Per service
+                  they poll one endpoint for about a minute.
+                </td>
+                <td>18:45 &ndash; 19:30</td>
+                <td>This repo's gates carry 180 s and 300 s budgets for a reason.</td>
+              </tr>
+              <tr>
+                <td>
+                  Secrets: options reference files only, passed with
+                  <code>LoadCredential</code>; no option takes a bare secret.
+                </td>
+                <td>16:32</td>
+                <td>Already house law here, and enforced at evaluation.</td>
+              </tr>
+              <tr>
+                <td>
+                  Cost: a provider's schema yields the options, but
+                  descriptions and ordering hints are hand-written. "It's
+                  quite a bit of work to add a provider."
+                </td>
+                <td>20:33</td>
+                <td>Sets the bar for which pairings are worth their upkeep.</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Against Terranix (17:30): Terranix is a Nix front end to
+            Terraform, aimed at cloud resources, and the operator still runs
+            the apply. declarative-runtime is the reverse, Terraform as a
+            backend to NixOS, for services on the host. Keycloak, the
+            speaker's example, exposes 109 resources through about 900
+            options (14:00).
+          </p>
+        </section>
+
+        <section id="tool">
+          <h2><span class="num">02</span>What the tool is, at its main branch</h2>
+          <p>
+            Read from the repository on 2026-12-14, not from the abstract.
+            Where the two disagree, the table says so.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Fact</th>
+                <th>Value</th>
+                <th>Read from</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Repository</td>
+                <td>
+                  <code>applicative-systems/declarative-runtime</code>, MIT,
+                  created 2026-06-19, last push 2026-12-04, 105 commits, 66
+                  stars, 2 forks, 5 open issues. Nix only. The speaker calls it
+                  "a prototype" (13:30).
+                </td>
+                <td>GitHub API</td>
+              </tr>
+              <tr>
+                <td>Pairings on main</td>
+                <td>
+                  Forgejo (15 resource types), Keycloak (about 95), lldap (9),
+                  PostgreSQL (15)
+                </td>
+                <td>README.md</td>
+              </tr>
+              <tr>
+                <td>Pairings in the abstract</td>
+                <td>
+                  "It ships backends for Forgejo, Keycloak, Jellyfin, and
+                  Hetzner DNS today". Jellyfin and Hetzner DNS are not on
+                  main: they sit on branches last pushed 2026-07-04 and
+                  2026-07-03, 49 commits behind.
+                </td>
+                <td>video description, branch list</td>
+              </tr>
+              <tr>
+                <td>Executor</td>
+                <td>
+                  OpenTofu; <code>terraform</code> (BSL) is not used. The
+                  provider is wrapped with
+                  <code>opentofu.withPlugins</code>, so activation needs no
+                  registry.
+                </td>
+                <td>README.md, services/forgejo/pkg.nix</td>
+              </tr>
+              <tr>
+                <td>Configuration</td>
+                <td>
+                  <code>.tf.json</code> rendered from
+                  <code>services.&lt;svc&gt;.runtime.*</code>; no HCL, no
+                  terranix. Options are derived from a vendored provider
+                  schema.
+                </td>
+                <td>modules/lib/tf-schema.nix</td>
+              </tr>
+              <tr>
+                <td>Reconciler unit</td>
+                <td>
+                  <code>Type=oneshot</code>, <code>RemainAfterExit</code>,
+                  after <em>and requires</em> the service unit,
+                  <code>wantedBy = multi-user.target</code>,
+                  <code>restartTriggers = [ generated config ]</code>.
+                </td>
+                <td>modules/lib/default.nix</td>
+              </tr>
+              <tr>
+                <td>State and secrets</td>
+                <td>
+                  Local tfstate in a <code>declarative-terraform</code>
+                  subdirectory of the service's state directory, mode 0700,
+                  running as the service user. Credentials arrive through
+                  <code>LoadCredential=</code> and leave as
+                  <code>TF_VAR_&lt;id&gt;</code>.
+                </td>
+                <td>modules/lib/default.nix</td>
+              </tr>
+              <tr>
+                <td>Proof</td>
+                <td>
+                  NixOS VM tests that "assert the runtime state by querying
+                  the live service API, not the Terraform state".
+                </td>
+                <td>README.md</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <p>The apply itself, abridged from <code>modules/lib/default.nix</code>:</p>
+          <pre><code>install -m 0600 ${confFile} ./main.tf.json
+
+# wait for the service to actually answer before applying.
+for _ in $(seq 1 60); do
+  if curl -fsS -o /dev/null "${healthUrl}"; then
+    break
+  fi
+  sleep 2
+done
+
+# pass each credential to tofu as TF_VAR_&lt;id&gt;.
+for id in &lt;credential ids&gt;; do
+  export "TF_VAR_$id=$(cat "$CREDENTIALS_DIRECTORY/$id")"
+done
+tofu init -upgrade -no-color
+tofu apply -auto-approve -input=false -no-color</code></pre>
+
+          <div class="grid-2">
+            <div class="card card-warning">
+              <strong>The readiness loop falls through</strong>
+              <p>
+                After 60 polls the script applies whether or not the API
+                answered. On this host dnsblockd took 26 minutes to answer on
+                2026-11-28; a pairing would have to sit behind
+                <code>mkDnsGate</code> like every other consumer.
+              </p>
+            </div>
+            <div class="card card-warning">
+              <strong>Literal secrets are still accepted</strong>
+              <p>
+                The talk says the tool offers no option for a bare secret
+                (16:32). The Forgejo README at main disagrees: a literal
+                "renders the value verbatim into the world-readable .tf.json
+                store path". That is documentation, not evaluation. This repo
+                blocks the class with an assertion and gitleaks.
+              </p>
+            </div>
+            <div class="card card-problem">
+              <strong>The state file is a second secret store</strong>
+              <p>
+                Terraform records secret-valued attributes in plaintext in
+                its state (general Terraform behaviour, not discussed in the
+                talk). It sits next to the service data, so it joins that
+                service's backups and its secret inventory.
+              </p>
+            </div>
+            <div class="card">
+              <strong>Hard coupling</strong>
+              <p>
+                <code>requires =</code> the service unit and a pull from
+                <code>multi-user.target</code>. This repo wires with
+                <code>wants</code>, so a stopped dependency degrades instead
+                of propagating a stop.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="here">
+          <h2><span class="num">03</span>Where this repo already stands</h2>
+          <p>
+            Three views: the wiring that matches the talk's demo, the
+            convergence rule each provisioner follows today, and the line the
+            repo draws per service. Counts and rules below come from the
+            working tree as read on 2026-12-14 (HEAD <code>080fa1b72</code> at
+            the first count, <code>0fdad24ca</code> at the last); the appendix
+            lists the commands.
+          </p>
+
+          <h3>The talk's demo, in this repo's shape</h3>
+          <p>
+            The speaker ends on Forgejo signing in through Keycloak on the
+            first boot of a VM, with nobody having opened a browser (06:46).
+            The same chain exists here for 16 native-OIDC registry entries,
+            one per service module:
+          </p>
+          <div class="diagram">
+            <span class="node node-core">registry entry<br /><code>integration.&lt;name&gt;.oidc</code></span>
+            <span class="arrow">&rarr;</span>
+            <span class="node">pocket-id-provision<br /><code>create-if-missing</code></span>
+            <span class="arrow">&rarr;</span>
+            <span class="node">secret file<br /><code>client-secrets/&lt;id&gt;</code></span>
+          </div>
+          <div class="diagram">
+            <span class="node">secret file</span>
+            <span class="arrow">&rarr;</span>
+            <span class="node">consumer oneshot<br /><code>&lt;name&gt;-oidc-setup</code></span>
+            <span class="arrow">&rarr;</span>
+            <span class="node node-good">service signs in<br />through Pocket ID</span>
+          </div>
+          <p>
+            The registry field becomes a client list entry
+            (modules/nixos/services/integration.nix:822-823), the provisioner
+            creates the client and mints its secret once
+            (modules/nixos/services/pocket-id.nix:365-366), and the consumer
+            reads it through <code>LoadCredential</code> behind the DNS and
+            OIDC gates (modules/nixos/services/forgejo.nix:1220-1255). What
+            that chain cannot do is take a client back out.
+          </p>
+
+          <h3>Six convergence rules, one per provisioner family</h3>
+          <p>
+            The talk's "flexible line" exists here, but as an accident of
+            history: each provisioner picked a rule and wrote it down in its
+            own words.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Rule</th>
+                <th>Provisioner</th>
+                <th>Declared resource</th>
+                <th>Undeclared resource</th>
+                <th>Removed from Nix</th>
+                <th>Record</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>additive</td>
+                <td><code>miniflux-feeds-setup</code></td>
+                <td>created, title and category re-applied</td>
+                <td>untouched</td>
+                <td class="no">stays</td>
+                <td>none</td>
+              </tr>
+              <tr>
+                <td>create-only</td>
+                <td><code>paperless-dashboard-provision</code></td>
+                <td>created once, never modified</td>
+                <td>untouched</td>
+                <td class="no">stays</td>
+                <td>none</td>
+              </tr>
+              <tr>
+                <td>create-if-missing</td>
+                <td><code>pocket-id-provision</code></td>
+                <td>created, secret minted once</td>
+                <td>untouched</td>
+                <td class="no">stays, secret still valid</td>
+                <td>the secret file</td>
+              </tr>
+              <tr>
+                <td>authoritative by namespace</td>
+                <td><code>signoz-provision</code>, alert rules</td>
+                <td>updated in place</td>
+                <td class="no">deleted</td>
+                <td class="yes">deleted</td>
+                <td>the rendered files</td>
+              </tr>
+              <tr>
+                <td>owned by marker</td>
+                <td><code>signoz-provision</code>, dashboards; <code>immich-api-key-provision</code></td>
+                <td>updated in place; a UI deletion is undone</td>
+                <td>untouched</td>
+                <td class="yes">deleted (dashboards)</td>
+                <td><code>owner=systemnix</code> tag, <code>(nix-managed)</code> name</td>
+              </tr>
+              <tr>
+                <td>stateful, two-run confirm</td>
+                <td><code>forgejo-mirror-github</code>, reconcile phase</td>
+                <td>mirrors created from the GitHub listing</td>
+                <td>out-of-scope namespaces skipped</td>
+                <td class="yes">deleted after two confirming runs</td>
+                <td><code>pending-deletes.txt</code></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            <small
+              >Evidence, in table order: docs/services/miniflux.md:147-151,
+            docs/services/paperless.md:229-232,
+            modules/nixos/services/pocket-id.nix:365-366,
+            modules/nixos/services/_signoz-scripts.nix:126-135 and
+            modules/nixos/services/_signoz-scripts.nix:274-291,
+            modules/nixos/services/_signoz-scripts.nix:419-426 and
+            lib/immich-api-key-provision.nix:10-21,
+            docs/services/forgejo.md:23-41. A singleton-wiring family
+            (<code>forgejo-oidc-setup</code> and its siblings, the
+            <code>*-token</code> units) is left out: it manages one object
+            that is never removed.</small
+            >
+          </p>
+          <p>
+            The rules span the whole range the talk describes, with two
+            differences. The SigNoz provisioner went through the lesson
+            Terraform's state exists to prevent: its v4 deleted and re-created
+            every rule on every deploy, which made SigNoz emit false
+            resolved/firing pairs and left three duplicate rules live
+            (modules/nixos/services/_signoz-scripts.nix:126-129). And no rule
+            is the talk's middle ground, "delete what Nix owned, leave the
+            rest alone": the two provisioners that delete own a whole
+            namespace, and the three that coexist with hand-made resources
+            can never delete at all.
+          </p>
+
+          <h3>The line, per service</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Converged by Nix</th>
+                <th>Left imperative, on purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Pocket ID</td>
+                <td>admin user, OIDC clients, user groups, scheduled secret rotation</td>
+                <td>passkeys, clients created by hand</td>
+              </tr>
+              <tr>
+                <td>Forgejo</td>
+                <td>
+                  mirrors of the GitHub listing, org avatars, push mirrors and
+                  branch protection for <code>canonicalRepos</code>, the OAuth2
+                  auth source, admin token, SSH keys
+                </td>
+                <td>
+                  repositories created in the UI, the <code>starred</code> org,
+                  user-level Actions secrets
+                </td>
+              </tr>
+              <tr>
+                <td>SigNoz</td>
+                <td>alert rules, dashboards, channels, retention</td>
+                <td>nothing inside those four types</td>
+              </tr>
+              <tr>
+                <td>Miniflux</td>
+                <td>declared feeds</td>
+                <td>feeds added in the UI</td>
+              </tr>
+              <tr>
+                <td>Paperless</td>
+                <td>dashboard views, created once</td>
+                <td>edits to those views, per-label ML matching</td>
+              </tr>
+              <tr>
+                <td>Immich</td>
+                <td>API keys</td>
+                <td>users (OIDC), albums, assets</td>
+              </tr>
+              <tr>
+                <td>Home Assistant</td>
+                <td>configuration YAML, HTTP settings seeded at first start</td>
+                <td>owner account, the plug's config entry, the price helper</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            <small>Sources: docs/services/miniflux.md:140-151,
+            docs/services/paperless.md:120, docs/services/forgejo.md:10-21 and
+            docs/services/forgejo.md:96-138, lib/immich-api-key-provision.nix:3-5,
+            docs/services/home-assistant.md:25.</small>
+          </p>
+
+          <h3>The proof gap</h3>
+          <p>
+            The chain above is proven only after a deploy. Every VM test that
+            touches OIDC fakes the secret file: the miniflux and paperless
+            tests call their Pocket ID configuration an "options-only mock"
+            (tests/test-miniflux.nix:31-32, tests/test-paperless.nix:150-152),
+            and the oauth2-proxy test has been disabled since 2026-08-02
+            because it "requires a real OIDC provider (Pocket ID) at startup"
+            (tests/test-oauth2-proxy.nix:8-13). declarative-runtime holds
+            itself to the standard this repo lacks: boot a VM, let the
+            reconciler run, then "assert the runtime state by querying the
+            live service API".
+          </p>
+        </section>
+
+        <section id="findings">
+          <h2><span class="num">04</span>Findings</h2>
+          <p>
+            Ordered by impact. Each finding names the talk's idea it borrows
+            and the evidence in this tree.
+          </p>
+
+          <div class="issue issue-important" id="issue-1">
+            <span class="severity severity-important">Important &middot; High impact</span>
+            <h3>1. Nothing revokes what Nix declared, unless a whole namespace is owned</h3>
+            <div class="where">
+              modules/nixos/services/pocket-id.nix:365-366 &middot;
+              modules/nixos/services/pocket-id.nix:389 &middot; the talk at
+              10:00
+            </div>
+            <p>
+              The Pocket ID provisioner learns that a client exists from the
+              live API and that it holds a secret from a file. It keeps no
+              list of the clients Nix declared at the previous deploy, so
+              three things follow. Removing the <code>oidc</code> field from a
+              registry entry leaves a live client with a valid secret: the
+              script's only delete call prunes a pre-rotation secret
+              (modules/nixos/services/pocket-id.nix:389), never a client. A
+              client row lost in a crash recovery orphans the secret file, as
+              the module documents itself
+              (modules/nixos/services/pocket-id.nix:141-148). And the
+              additive provisioners cannot tell a feed added in the UI from a
+              feed Nix declared once and then dropped
+              (docs/services/miniflux.md:149-151).
+            </p>
+            <p>
+              The talk's second input is the missing piece: a record of what
+              Nix owned last time. With it, removal is "owned then, not
+              declared now", a hand-made resource is never in the record, and
+              a rollback is one more converge.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix: a managed-set file per provisioner, pruned on the second confirming run</strong>
+              Start in report mode, the way secret rotation already does
+              (<code>autoRotation.mode</code>), and switch to apply after the
+              VM test of step 3 passes. Sketch in section 05.
+            </div>
+          </div>
+
+          <div class="issue issue-important" id="issue-2">
+            <span class="severity severity-important">Important &middot; Medium impact</span>
+            <h3>2. Two outages were API-shape drift that a pinned contract would have named earlier</h3>
+            <div class="where">
+              modules/nixos/services/pocket-id.nix:321-326 &middot;
+              modules/nixos/services/_signoz-scripts.nix:137-141
+            </div>
+            <p>
+              declarative-runtime derives its options from a vendored provider
+              schema and fails evaluation when provider and schema disagree:
+              "a provider bump therefore names every new resource in the
+              error". This repo pins nothing about the API a provisioner
+              depends on. After a Pocket ID bump the singular secret route
+              answered 404 and "every NEW client created after the pocket-id
+              bump silently got no secret" (2026-09-02). After a SigNoz
+              package move the v1 rule routes served the web app with HTTP
+              200, the provisioner died at <code>&lt;!doctype</code>
+              (2026-11-12). Both were found after the deploy.
+            </p>
+            <p>
+              What exists today is a comment ("source-verified 2026-10-14",
+              modules/nixos/services/pocket-id.nix:135) and one run-time
+              column check in the Immich converger
+              (lib/immich-api-key-provision.nix:90-99).
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix: record the service version each provisioner was verified against</strong>
+              One option per provisioner, one warning at evaluation when the
+              pinned package leaves that version, naming the routes to
+              re-check. A warning first: a hard failure would block every
+              build on a routine nixpkgs float.
+            </div>
+          </div>
+
+          <div class="issue issue-nice" id="issue-3">
+            <span class="severity severity-nice">Nice to have &middot; Medium impact</span>
+            <h3>3. The talk's proof format is missing: no VM boots a real Pocket ID</h3>
+            <div class="where">
+              tests/test-oauth2-proxy.nix:8-13 &middot;
+              tests/test-paperless.nix:150-152
+            </div>
+            <p>
+              16 service modules declare a native-OIDC client through the
+              chain of section 03, and all of them are proven only after a
+              deploy on evo-x2. The talk's
+              demo, and the test standard of its repository, is a first boot
+              with the real IdP. The pinned nixpkgs packages Pocket ID 2.19.3,
+              so the test needs no new flake input.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix: one runNixOSTest</strong>
+              Enable the upstream Pocket ID module and this provisioner, boot,
+              read the client list through the API with the static key, remove
+              one client from the configuration, switch, and assert that the
+              prune of step 1 removed exactly that client.
+            </div>
+          </div>
+
+          <div class="issue issue-nice" id="issue-4">
+            <span class="severity severity-nice">Nice to have &middot; Medium impact</span>
+            <h3>4. Provider coverage decides where the tool fits, and it is thin here</h3>
+            <div class="where">
+              GitHub search and the pinned nixpkgs providers.json, 2026-12-14
+            </div>
+            <p>
+              The tool pays off where a maintained provider already manages
+              the state in question. For this fleet that is one service
+              today.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>State here</th>
+                  <th>Provider found</th>
+                  <th>In pinned nixpkgs</th>
+                  <th>Fit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Pocket ID clients, users, groups</td>
+                  <td>
+                    <code>pocket-id/terraform-provider-pocketid</code> v3.0.0,
+                    first-party, 52 stars. "Provider 3.x works with Pocket ID
+                    v3. Keep using provider 2.x with Pocket ID v2."
+                  </td>
+                  <td>
+                    only the predecessor, <code>Trozz/pocketid</code> v2.5.0,
+                    archived upstream
+                  </td>
+                  <td>Later: becomes the talk's Keycloak case with Pocket ID v3</td>
+                </tr>
+                <tr>
+                  <td>Forgejo</td>
+                  <td><code>svalabs/terraform-provider-forgejo</code> v1.5.0, 71 stars</td>
+                  <td>no (vendored by declarative-runtime)</td>
+                  <td>
+                    Trial: repository, branch protection, SSH keys and
+                    organization or repository Actions secrets. Push mirrors,
+                    the OAuth2 source, access tokens and runners are not
+                    resource types.
+                  </td>
+                </tr>
+                <tr>
+                  <td>PostgreSQL roles and grants</td>
+                  <td><code>cyrilgdn/postgresql</code> v1.27.0</td>
+                  <td>yes</td>
+                  <td>Low: two units cover it</td>
+                </tr>
+                <tr>
+                  <td>SigNoz</td>
+                  <td><code>SigNoz/terraform-provider-signoz</code>, 20 stars</td>
+                  <td>no</td>
+                  <td>No: the hand-built provisioner already converges with deletion</td>
+                </tr>
+                <tr>
+                  <td>Immich</td>
+                  <td><code>tfmm/terraform-provider-immich</code>, 2 stars</td>
+                  <td>no</td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <td>Home Assistant</td>
+                  <td>
+                    <code>Mikescops/terraform-provider-homeassistant</code>, 14
+                    stars, last push 2025-01-27
+                  </td>
+                  <td>no</td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <td>
+                    Miniflux, Paperless, CrowdSec, dnsblockd, the first-party
+                    Go services
+                  </td>
+                  <td>none found</td>
+                  <td>n/a</td>
+                  <td>
+                    Never by this route: a provider would have to be written
+                    first
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              The last row is the honest reason this repo rolled its own: a
+              large share of its runtime state belongs to services the owner
+              also writes, where an idempotent CLI verb is the cheaper
+              "provider" (browser-history ships <code>agent-token ensure</code>,
+              modules/nixos/services/browser-history.nix:131).
+            </p>
+          </div>
+
+          <div class="issue issue-nice" id="issue-5">
+            <span class="severity severity-nice">Nice to have &middot; Low impact</span>
+            <h3>5. One client secret travels on a command line</h3>
+            <div class="where">
+              modules/nixos/services/_forgejo-scripts.nix:2757 &middot;
+              modules/nixos/services/_forgejo-scripts.nix:2769
+            </div>
+            <p>
+              <code>forgejo admin auth add-oauth --secret "$CLIENT_SECRET"</code>
+              puts the secret into argv, readable under <code>/proc</code> by
+              any local process while the command runs. The repo already
+              treats argv as a leak surface (its <code>redact-argv</code>
+              rule) and designed the operator flip path so that "no secret
+              lands on a command line" (modules/nixos/services/forgejo.nix:1012-1015).
+              The talk's path, credential directory to environment variable,
+              is narrower. On this single-user host the window is short.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix: check first, then change if possible</strong>
+              Read whether the Forgejo CLI accepts the secret from an
+              environment variable or stdin at the deployed version. If it
+              does, switch; if not, record the limit here and leave it.
+            </div>
+          </div>
+        </section>
+
+        <section id="apply">
+          <h2><span class="num">05</span>What to apply, in order</h2>
+          <p>
+            Three steps need no new dependency. The fourth is a bounded trial,
+            the fifth a watch item. Nothing below is in the tree; every sketch
+            is a proposal.
+          </p>
+
+          <div class="migration-step">
+            <div class="migration-num">1</div>
+            <div class="migration-content">
+              <h4>Managed set and prune, Pocket ID first</h4>
+              <p>
+                Record the declared set after every successful converge and
+                treat "owned then, undeclared now" as the prune candidate
+                list. The convergence class becomes a parameter of that one
+                rule: <code>additive</code> and <code>create-only</code>
+                provisioners keep the record and never prune,
+                <code>owned</code> provisioners prune. Start with
+                <code>pocket-id-provision</code>, where a stale client is a
+                live credential, then <code>miniflux-feeds-setup</code> and
+                <code>paperless-dashboard-provision</code>.
+              </p>
+              <pre><code># PROPOSED, never run: tail of the client loop in pocket-id-provision
+set_dir="${dataDir}/nix-managed"       # inside the service's own backup set
+printf '%s\n' "${DECLARED_IDS[@]}" | sort &gt;"$set_dir/wanted.tmp"
+
+# prune candidates: owned at the last converge, no longer declared.
+# A declaration that comes back with the next deploy (a rollback) leaves
+# the list before the second run, so nothing is deleted for one cycle.
+comm -23 "$set_dir/owned" "$set_dir/wanted.tmp" &gt;"$set_dir/candidates"
+comm -12 "$set_dir/candidates" "$set_dir/pending" &gt;"$set_dir/confirmed"
+while read -r id; do
+  [ -n "$id" ] || continue
+  case "${PRUNE_MODE:-report}" in
+    report) echo "  Would revoke client '$id' (undeclared for two converges)";;
+    apply)  api_delete "/api/oidc/clients/$id"
+            rm -f "$CLIENT_SECRETS_DIR/$id"
+            echo "  Revoked client '$id'";;
+  esac
+done &lt;"$set_dir/confirmed"
+
+mv "$set_dir/candidates" "$set_dir/pending"
+# reached only when every declared client converged (set -e above):
+mv "$set_dir/wanted.tmp" "$set_dir/owned"</code></pre>
+              <p>
+                Why two runs: a rollback re-creates a deleted client with a
+                new secret, and every consumer of that client must then
+                restart. One deploy cycle of slack makes the common mistake,
+                a removed line, free. The first run finds no record and
+                revokes nothing.
+              </p>
+            </div>
+          </div>
+
+          <div class="migration-step">
+            <div class="migration-num">2</div>
+            <div class="migration-content">
+              <h4>Pin the API version each provisioner was verified against</h4>
+              <p>
+                The local form of "the resource surface is derived from a
+                vendored schema": one option per provisioner naming the
+                service version its routes were read against, and one
+                evaluation warning when the pinned package has moved past it.
+                Begin with the two provisioners that already cost an outage
+                each (finding 2).
+              </p>
+              <pre><code># PROPOSED option, not in the tree
+services.pocket-id-config.provision.verifiedAgainst = lib.mkOption {
+  type = types.str;
+  default = "2.19";
+};
+# beside it: config.warnings when pkgs.pocket-id.version
+# does not start with this value, naming the routes to re-read
+# (/api/oidc/clients, /api/oidc/clients/&lt;id&gt;/secrets, /api/user-groups).</code></pre>
+            </div>
+          </div>
+
+          <div class="migration-step">
+            <div class="migration-num">3</div>
+            <div class="migration-content">
+              <h4>Prove the chain from a first-boot VM with a real Pocket ID</h4>
+              <p>
+                One <code>runNixOSTest</code>, registered in
+                <code>tests/default.nix</code>: the upstream Pocket ID module,
+                this provisioner, one consumer, then assertions against the
+                live API. Add the prune leg once step 1 exists. This is the
+                test that makes step 1 safe to switch from report to apply.
+              </p>
+            </div>
+          </div>
+
+          <div class="migration-step">
+            <div class="migration-num">4</div>
+            <div class="migration-content">
+              <h4>Trial: the Forgejo pairing, in a VM, when a trigger fires</h4>
+              <p>
+                Triggers: <code>canonicalRepos</code> grows past a handful, or
+                a second host needs the same repositories and branch
+                protection. What the trial must settle, read from the two
+                code bases:
+              </p>
+              <ul>
+                <li>
+                  The unit is <code>declarative-forgejo</code>, a oneshot with
+                  <code>RemainAfterExit</code> and
+                  <code>restartTriggers</code>. This repo's audit requires
+                  every such converger to appear by name in the deploy loop
+                  (modules/nixos/services/deploy-restart-audit.nix:12-17).
+                </li>
+                <li>
+                  Readiness is a two-minute poll that falls through. On evo-x2
+                  it has to sit behind <code>mkDnsGate</code> and
+                  <code>mkOidcGate</code>.
+                </li>
+                <li>
+                  Point <code>tokenFile</code> at the admin token this repo
+                  already mints (<code>forgejo-generate-token</code>), so no
+                  second all-scope token exists.
+                </li>
+                <li>
+                  The provider is a Go fixed-output derivation with a
+                  <code>vendorHash</code>, the class pre-deploy section 11
+                  exists for. The flake input is third-party: a rev pin needs
+                  a pin-audit row with a lift condition.
+                </li>
+                <li>
+                  It would replace the branch-protection phase and the SSH key
+                  sync, and add Actions secrets as code. Mirrors, push
+                  mirrors, the OAuth2 source and runners stay hand-built.
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="migration-step">
+            <div class="migration-num">5</div>
+            <div class="migration-content">
+              <h4>Watch: Pocket ID v3 and its first-party provider</h4>
+              <p>
+                When the pinned nixpkgs carries Pocket ID v3 and the host
+                moves to it, <code>pocket-id/terraform-provider-pocketid</code>
+                turns the talk's Keycloak example into a first-party case:
+                clients, users, groups and application settings as options.
+                One design question stays open even then: the provider returns
+                <code>client_secret</code> as an attribute, and 16 consumer
+                modules expect a file at a known path. The secret fan-out of
+                this repo survives that adoption; only the create and delete
+                of clients would move.
+              </p>
+            </div>
+          </div>
+
+          <h3>Deliberately not applied</h3>
+          <div class="grid-2">
+            <div class="card card-warning">
+              <strong>State that changes on a timer</strong>
+              <p>
+                Secret auto-rotation rewrites a client secret on a schedule
+                and restarts its consumers
+                (modules/nixos/services/pocket-id.nix:70-73). A reconciler
+                that owned <code>client_secret</code> would fight it.
+              </p>
+            </div>
+            <div class="card card-warning">
+              <strong>Sets discovered at run time</strong>
+              <p>
+                The mirror sync lists GitHub on every run, about 470
+                repositories (docs/services/forgejo.md:18). A declarative
+                list of 470 resources buys nothing.
+              </p>
+            </div>
+            <div class="card card-problem">
+              <strong>Deletion that must not follow upstream</strong>
+              <p>
+                Terraform removes a resource when its declaration goes. For 32
+                mirrors the Forgejo copy is the only copy left, so the runbook
+                keeps them report-only (docs/services/forgejo.md:35-38).
+              </p>
+            </div>
+            <div class="card">
+              <strong>DNS and the unused pairings</strong>
+              <p>
+                Public DNS is already Terraform, on Namecheap, in the sibling
+                <code>domains</code> repository. Keycloak, lldap, Jellyfin,
+                Hetzner DNS and Proxmox are not run here.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="appendix">
+          <h2><span class="num">&#9670;</span>Appendix</h2>
+
+          <h3>A. How the counts were taken</h3>
+          <pre><code># provisioner units in the deploy loop: 53 tokens minus for/provisioner/in/do
+sed -n '1073p' scripts/deploy.sh | tr ' ;' '\n\n' | grep -c -E '^[a-z0-9@.-]+$'
+# native OIDC registry entries: 16 (every oidc key under an entry).
+# 21 hits; five are consumer settings or the option type:
+# crm.nix line 407, cv.nix 948, gatus-config.nix 419, integration.nix 563,
+# media-atlas.nix 301
+git grep -n -E '^\s*oidc\s*=' -- modules/nixos/services
+# service modules that ship curl and an oneshot: 22 of 163
+git grep -l -E 'pkgs\.curl|/curl' -- modules/nixos/services
+git ls-files 'modules/nixos/services/*.nix' | wc -l
+# no Terraform or OpenTofu applied from this repo
+git grep -i -E 'terraform|opentofu|terranix' -- modules lib platforms systems
+# pinned nixpkgs: OpenTofu and packaged providers
+grep -n 'version =' pkgs/by-name/op/opentofu/package.nix
+jq 'to_entries[]' pkgs/applications/networking/cluster/terraform-providers/providers.json</code></pre>
+          <p>
+            The one Terraform mention in those trees is an installed CLI,
+            <code>pkgs.terraform</code> (platforms/common/packages/base.nix:297);
+            the flake input named <code>domains</code> is consumed only by a
+            CI watchdog app (flake.nix:327-332).
+          </p>
+
+          <h3>B. Sources</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>What it supports</th>
+                <th>Read on</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a href="https://www.youtube.com/watch?v=-pKTCe5vv08"
+                    >NixCon 2026 &middot; The State NixOS Won't Manage</a
+                  >, Alexander Foremny, 21:56, uploaded 2026-10-26, CC BY-SA 4.0
+                </td>
+                <td>Section 01; auto-generated captions, <code>en-orig</code></td>
+                <td>2026-12-14</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="https://github.com/applicative-systems/declarative-runtime"
+                    >applicative-systems/declarative-runtime</a
+                  >, main
+                </td>
+                <td>
+                  Section 02: README, CLAUDE.md, modules/lib/default.nix,
+                  services/forgejo/{module,lib,pkg}.nix, branch list
+                </td>
+                <td>2026-12-14, last push 2026-12-04</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="https://github.com/pocket-id/terraform-provider-pocketid"
+                    >pocket-id/terraform-provider-pocketid</a
+                  >
+                </td>
+                <td>Finding 4: v3.0.0, resource list, the v2 and v3 note</td>
+                <td>2026-12-14</td>
+              </tr>
+              <tr>
+                <td>nixpkgs <code>c55530517</code>, the flake's locked input</td>
+                <td>OpenTofu 1.13.11, Pocket ID 2.19.3, 168 packaged providers</td>
+                <td>store path resolved 2026-12-14</td>
+              </tr>
+              <tr>
+                <td>This repository, working tree of 2026-12-14</td>
+                <td>Sections 03 to 05</td>
+                <td>2026-12-14</td>
+              </tr>
+              <tr>
+                <td><code>~/projects/domains</code>, README</td>
+                <td>19 domains on Namecheap, Terraform, remote state in GCS</td>
+                <td>2026-12-14</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h3>C. Caption caveats</h3>
+          <p>
+            The transcript is YouTube's automatic speech recognition. It
+            renders the speaker's surname as "Firsov" (the talk page says
+            Foremny) and Forgejo as "Forgerock" or "For Geo"; both are
+            corrected here. Its "state oracle" is the state file, which the
+            speaker also calls by that name at 11:15. Statements in section 01
+            are paraphrases; wording inside quotation marks is verbatim from
+            the captions or from the named file.
+          </p>
+
+          <h3>D. Not verified in this study</h3>
+          <ul>
+            <li>
+              The Pocket ID version of the deployed generation on evo-x2; only
+              the pinned nixpkgs was read.
+            </li>
+            <li>
+              Whether live Pocket ID clients exist that no module declares.
+              Reading the client list needs the static API key, which an agent
+              shell cannot read. The finding is about the mechanism, not a
+              count.
+            </li>
+            <li>
+              Whether the Forgejo CLI reads the OAuth2 secret from an
+              environment variable or stdin (finding 5).
+            </li>
+            <li>
+              Whether a real Pocket ID starts inside <code>runNixOSTest</code>
+              without network (step 3).
+            </li>
+            <li>
+              Provider quality beyond stars and last-push dates; whether an
+              active oneshot with changed restart triggers is re-run by a
+              plain switch, on which this repo's audit header and the upstream
+              activation code read differently.
+            </li>
+          </ul>
+        </section>
+
+        <footer class="footer">
+          <p>
+            Generated 2026-12-14 &middot; SystemNix working tree as read that
+            day (HEAD <code>080fa1b72</code> to <code>0fdad24ca</code>)
+            &middot; declarative-runtime main, last push 2026-12-04 &middot;
+            nixpkgs <code>c55530517</code> &middot; nothing in the tree was
+            changed by this report
+          </p>
+        </footer>
+      </main>
+    </div>
+
+    <!-- Progressive-enhancement scrollspy. Nav still works without JS via anchor links. -->
+    <script>
+      (function () {
+        if (!("IntersectionObserver" in window)) return;
+        var nav = document.querySelector("[data-nav]");
+        if (!nav) return;
+        var links = nav.querySelectorAll('a[href^="#"]');
+        var ids = Array.from(links).map(function (l) {
+          return l.getAttribute("href").slice(1);
+        });
+        var sections = ids
+          .map(function (id) {
+            return document.getElementById(id);
+          })
+          .filter(Boolean);
+        if (!sections.length) return;
+        var observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                links.forEach(function (link) {
+                  link.classList.toggle(
+                    "active",
+                    link.getAttribute("href") === "#" + entry.target.id,
+                  );
+                });
+              }
+            });
+          },
+          { rootMargin: "-80px 0px -60% 0px", threshold: 0 },
+        );
+        sections.forEach(function (s) {
+          observer.observe(s);
+        });
+      })();
+    </script>
+  </body>
+</html>
