@@ -692,8 +692,35 @@ in
           MemoryHigh = "80G";
           MemoryMax = "90G";
           MemorySwapMax = "48G";
+          # FLOOR, the other direction of the ceilings above (2026-12-14).
+          # The 02:55 movie storm inverted their premise: the hogs were
+          # system.slice (agent pool 7.2G + 16.5G swapped, a brain cold
+          # load), and with every cgroup at the default weight the kernel
+          # evicted the DESKTOP: 16.6G of user.slice in zram, 70% of the
+          # browser's pages, IO PSI 91%. memory.low is hierarchical (a
+          # child is protected only up to its ancestors' protection), so
+          # the same floor stands on user.slice, here, and on the user
+          # manager's drop-in below. It is soft: whatever the desktop does
+          # not use stays available to everything else.
+          MemoryLow = desktopFloor;
         };
       };
+      "user".sliceConfig.MemoryLow = desktopFloor;
+    };
+  };
+
+  # The user manager owns the compositor, the shell and every app scope;
+  # agent sessions sit BESIDE it as session-<n>.scope, never inside it, so
+  # the floor on it protects the desktop and no agent. A drop-in, never a
+  # full unit (the 2026-12-12 no-desktop class, systemd-shape-audit class
+  # 11). NOTE: a changed drop-in restarts user@1000.service at the deploy
+  # that carries it, which logs the desktop session out once.
+  systemd.services."user@${toString config.users.primaryUserUid or 1000}" = {
+    overrideStrategy = "asDropin";
+    serviceConfig = {
+      MemoryLow = desktopFloor;
+      CPUWeight = 400;
+      IOWeight = 300;
     };
   };
 
