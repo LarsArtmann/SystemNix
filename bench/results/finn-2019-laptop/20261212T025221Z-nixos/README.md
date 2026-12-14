@@ -243,7 +243,7 @@ hyperfine rows carry their own spread.
   boot); the installer's state was not recorded, so this is a candidate, not a cause.
 - **The three fio tests read 1.9 to 3.6 times faster on the installed system.** Both runs
   used `--direct=1` against the whole disk `/dev/sda`, so the page cache served neither. The
-  disk is the same (serial `S21JNXAGA07919B`). What differs: the installer kernel was started
+  disk is the same (serial `<redacted>`). What differs: the installer kernel was started
   with `elevator=noop`, the installed system uses `mq-deadline` (probed on 2026-12-12); the
   installer ran from RAM with no partition of the disk mounted, the installed system was
   running from it; and the disk now holds btrfs where it held NTFS. The mean completion

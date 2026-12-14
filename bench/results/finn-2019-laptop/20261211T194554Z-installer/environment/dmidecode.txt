@@ -327,8 +327,8 @@ System Information
 	Manufacturer: Dell Inc.
 	Product Name: Latitude E5450
 	Version: Not Specified
-	Serial Number: 7NGW062
-	UUID: 4c4c4544-004e-4710-8057-b7c04f303632
+	Serial Number: <redacted>
+	UUID: <redacted>
 	Wake-up Type: Power Switch
 	SKU Number: 062B
 	Family: Not Specified
@@ -338,7 +338,7 @@ Base Board Information
 	Manufacturer: Dell Inc.
 	Product Name: 06J17N
 	Version: A00
-	Serial Number: /7NGW062/CN1296359A013A/
+	Serial Number: <redacted>
 	Asset Tag: Not Specified
 	Features:
 		Board is a hosting board
@@ -354,7 +354,7 @@ Chassis Information
 	Type: Laptop
 	Lock: Not Present
 	Version: Not Specified
-	Serial Number: 7NGW062
+	Serial Number: <redacted>
 	Asset Tag: Not Specified
 	Boot-up State: Safe
 	Power Supply State: Safe
@@ -413,7 +413,7 @@ Processor Information
 	L1 Cache Handle: 0x003E
 	L2 Cache Handle: 0x0043
 	L3 Cache Handle: 0x0048
-	Serial Number: NULL
+	Serial Number: <redacted>
 	Asset Tag: To Be Filled By O.E.M
 	Part Number: To Be Filled By O.E.M
 	Core Count: 2
@@ -729,12 +729,12 @@ On Board Device Information
 
 Handle 0x001E, DMI type 11, 5 bytes
 OEM Strings
-	String 1: Dell System
-	String 2: 1[062B]
-	String 3: 3[1.0]
-	String 4: 12[www.dell.com]
-	String 5: 14[1]
-	String 6: 15[0]
+	String 1: <redacted>
+	String 2: <redacted>
+	String 3: <redacted>
+	String 4: <redacted>
+	String 5: <redacted>
+	String 6: <redacted>
 
 Handle 0x001F, DMI type 12, 5 bytes
 System Configuration Options
@@ -802,8 +802,8 @@ Memory Device
 	Type Detail: Synchronous
 	Speed: 1600 MT/s
 	Manufacturer: Samsung
-	Serial Number: EA9BDF92
-	Asset Tag: 9876543210
+	Serial Number: <redacted>
+	Asset Tag: <redacted>
 	Part Number: M471B1G73QH0-YK0  
 	Rank: 2
 	Configured Memory Speed: 1600 MT/s
@@ -852,14 +852,14 @@ Portable Battery
 	Location: Sys. Battery Bay
 	Manufacturer: SMP
 	Manufacture Date: 04/24/2018
-	Serial Number: 02E6
+	Serial Number: <redacted>
 	Name: DELL WYJC253
 	Design Capacity: 53800 mWh
 	Design Voltage: 7600 mV
 	SBDS Version: 1.0
 	Maximum Error: 100%
 	SBDS Chemistry: LION
-	OEM-specific Information: 0x00000801
+	OEM-specific Information: <redacted>
 
 Handle 0x0026, DMI type 24, 5 bytes
 Hardware Security
@@ -877,7 +877,7 @@ Cooling Device
 	Temperature Probe Handle: 0x1C00
 	Type: Chip Fan
 	Status: OK
-	OEM-specific Information: 0x0000DD00
+	OEM-specific Information: <redacted>
 	Nominal Speed: 6000 rpm
 	Description: CPU Fan
 
@@ -891,7 +891,7 @@ Temperature Probe
 	Resolution: 1.000 deg C
 	Tolerance: Unknown
 	Accuracy: Unknown
-	OEM-specific Information: 0x0000DC00
+	OEM-specific Information: <redacted>
 	Nominal Value: 10.0 deg C
 
 Handle 0x1C01, DMI type 28, 22 bytes
@@ -904,7 +904,7 @@ Temperature Probe
 	Resolution: 1.000 deg C
 	Tolerance: Unknown
 	Accuracy: Unknown
-	OEM-specific Information: 0x0000DC01
+	OEM-specific Information: <redacted>
 	Nominal Value: 10.0 deg C
 
 Handle 0x1C02, DMI type 28, 22 bytes
@@ -917,7 +917,7 @@ Temperature Probe
 	Resolution: 1.000 deg C
 	Tolerance: Unknown
 	Accuracy: Unknown
-	OEM-specific Information: 0x0000DC02
+	OEM-specific Information: <redacted>
 	Nominal Value: 10.0 deg C
 
 Handle 0x1C03, DMI type 28, 22 bytes
@@ -930,7 +930,7 @@ Temperature Probe
 	Resolution: 1.000 deg C
 	Tolerance: Unknown
 	Accuracy: Unknown
-	OEM-specific Information: 0x0000DC03
+	OEM-specific Information: <redacted>
 	Nominal Value: 10.0 deg C
 
 Handle 0x0028, DMI type 32, 20 bytes

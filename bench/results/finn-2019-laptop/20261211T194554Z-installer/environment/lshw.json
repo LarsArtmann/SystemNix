@@ -7,7 +7,7 @@ $ lshw -json -quiet
   "description" : "Laptop",
   "product" : "Latitude E5450 (062B)",
   "vendor" : "Dell Inc.",
-  "serial" : "7NGW062",
+  "serial" : "<redacted>",
   "width" : 64,
   "configuration" : {
     "administrator_password" : "disabled",
@@ -17,7 +17,7 @@ $ lshw -json -quiet
     "keyboard_password" : "disabled",
     "power-on_password" : "disabled",
     "sku" : "062B",
-    "uuid" : "4c4c4544-004e-4710-8057-b7c04f303632"
+    "uuid" : "<redacted>"
   },
   "capabilities" : {
     "smbios-2.8" : "SMBIOS version 2.8",
@@ -35,7 +35,7 @@ $ lshw -json -quiet
       "vendor" : "Dell Inc.",
       "physid" : "0",
       "version" : "A00",
-      "serial" : "/7NGW062/CN1296359A013A/",
+      "serial" : "<redacted>",
       "children" : [        {
           "id" : "firmware",
           "class" : "memory",
@@ -82,7 +82,7 @@ $ lshw -json -quiet
           "physid" : "4d",
           "businfo" : "cpu@0",
           "version" : "6.61.4",
-          "serial" : "NULL",
+          "serial" : "<redacted>",
           "slot" : "SOCKET 0",
           "units" : "Hz",
           "size" : 2716276000,
@@ -306,7 +306,7 @@ $ lshw -json -quiet
               "product" : "M471B1G73QH0-YK0",
               "vendor" : "Samsung",
               "physid" : "0",
-              "serial" : "EA9BDF92",
+              "serial" : "<redacted>",
               "slot" : "DIMM A",
               "units" : "bytes",
               "size" : 8589934592,
@@ -501,7 +501,7 @@ $ lshw -json -quiet
                       "physid" : "2",
                       "businfo" : "usb@3:2",
                       "version" : "1.10",
-                      "serial" : "A200447030F43524",
+                      "serial" : "<redacted>",
                       "configuration" : {
                         "driver" : "usb-storage",
                         "maxpower" : "896mA",
@@ -891,7 +891,7 @@ $ lshw -json -quiet
                           "physid" : "7",
                           "businfo" : "usb@1:1.7",
                           "version" : "1.01",
-                          "serial" : "0123456789ABCD",
+                          "serial" : "<redacted>",
                           "configuration" : {
                             "maxpower" : "100mA",
                             "speed" : "12Mbit/s"
@@ -1070,7 +1070,7 @@ $ lshw -json -quiet
       "vendor" : "SMP",
       "physid" : "1",
       "version" : "04/24/2018",
-      "serial" : "02E6",
+      "serial" : "<redacted>",
       "slot" : "Sys. Battery Bay",
       "units" : "mWh",
       "capacity" : 53800,

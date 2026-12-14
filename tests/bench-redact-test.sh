@@ -148,7 +148,7 @@ out="$tmp/out"
 files=(environment/dmidecode.txt environment/lsblk.txt environment/lshw.json README.md)
 lines_before=()
 for file in "${files[@]}"; do lines_before+=("$(wc -l <"$run/$file")"); done
-partition_row_before="$(grep -a -v '^[ -~]' "$run/environment/lsblk.txt" | sed -n '2p')"
+partition_row_before="$(grep -a -v '^[ -~]' "$run/environment/lsblk.txt")"
 redact 0 "$run"
 check "the first pass exits 0" [ "$rc" -eq 0 ]
 for i in "${!files[@]}"; do
@@ -172,7 +172,7 @@ check "the checksum list passes on the copy" sums_pass "$run"
 check "the README, written after the list, has no line in it" [ "$(awk '$2 == "./README.md"' "$run/SHA256SUMS" | wc -l)" -eq 0 ]
 check "lshw's JSON still parses" lshw_json_parses "$run/environment/lshw.json"
 check "lsblk's ROTA column still lines up" rota_lines_up "$run/environment/lsblk.txt"
-check "the partition's row is as it was" [ "$partition_row_before" = "$(grep -a -v '^[ -~]' "$run/environment/lsblk.txt" | sed -n '2p')" ]
+check "the partition's row is as it was" [ "$partition_row_before" = "$(grep -a -v '^[ -~]' "$run/environment/lsblk.txt")" ]
 
 echo "--- a second pass"
 before="$(digest "$run")"
