@@ -148,7 +148,7 @@ _: {
       # private certificate. Caddy serves it (the site of this address in
       # modules/nixos/services/caddy.nix) and Home Assistant builds the
       # clip's address from it (homeassistant.internal_url).
-      clipBaseUrl = "http://${lanIP}:${toString ports.home-assistant-media}";
+      clipAddress = "http://${lanIP}:${toString ports.home-assistant-media}";
       # Home Assistant slugifies a Cast device's name into its entity id:
       # lower case, each run of characters outside a-z and 0-9 as one
       # underscore, none at either end.
@@ -512,7 +512,7 @@ _: {
           unit_system = "metric";
           currency = "PLN";
           country = "PL";
-          internal_url = if speech.enable then clipBaseUrl else url;
+          internal_url = if speech.enable then clipAddress else url;
           external_url = url;
         };
         default_config = { };
@@ -832,6 +832,41 @@ _: {
               }
             ];
           }
+        ]
+        ++ lib.optionals speech.enable [
+          {
+            title = "Speaker";
+            type = "sections";
+            sections = [
+              {
+                type = "grid";
+                cards = [
+                  (heading "Announcements")
+                  {
+                    type = "tile";
+                    entity = "input_text.announcement";
+                    name = "Text to say";
+                    features = [ { type = "text-input"; } ];
+                  }
+                  {
+                    type = "button";
+                    entity = "script.announce";
+                    name = "Announce";
+                    tap_action.action = "toggle";
+                  }
+                  (heading "The speaker")
+                  {
+                    type = "media-control";
+                    entity = speakerEntity;
+                  }
+                ];
+                grid_options = {
+                  columns = 12;
+                  rows = 5;
+                };
+              }
+            ];
+          }
         ];
       };
       dashboardYaml = (pkgs.formats.yaml { }).generate dashboardFile energyCostDashboard;
@@ -862,7 +897,14 @@ _: {
         ++ map (sensor: "binary_sensor.${entitySlug sensor.name}") (haConfig.template.binary_sensor or [ ])
         ++ map (entry: "sensor.${entitySlug entry.sensor.name}") (haConfig.command_line or [ ])
         ++ map (sensor: "sensor.${entitySlug sensor.name}") (haConfig.sensor or [ ])
-        ++ [ "input_number.electricity_price" ];
+        ++ [ "input_number.electricity_price" ]
+        # The speaker's media player comes from the Cast entry the runbook
+        # creates once; the module names its id, so the dashboard may name it.
+        ++ lib.optionals speech.enable [
+          "input_text.announcement"
+          "script.announce"
+          speakerEntity
+        ];
 
       # Home Assistant's own config check (what `hass --script check_config`
       # runs) without the CLI wrapper around it. Reads every class the
@@ -1306,6 +1348,50 @@ _: {
         };
       };
 
+      options.services.home-assistant.announcements = {
+        enable = lib.mkEnableOption ''
+          spoken announcements on a Google Cast speaker: the Cast
+          integration (the speaker becomes a media player), a local
+          text-to-speech server (Wyoming Piper, its voice from the Nix
+          store) and the action script.announce that reads a text on the
+          speaker
+        '';
+
+        speaker = lib.mkOption {
+          type = lib.types.strMatching ".*[A-Za-z0-9].*";
+          default = "NestAudio6203";
+          description = ''
+            The Google Cast device that speaks, by the name the Google Home
+            app shows for it. Its media player is media_player. followed by
+            the name in lower case, every run of other characters as one
+            underscore.
+          '';
+        };
+
+        voice = lib.mkOption {
+          type = lib.types.enum (builtins.attrNames piperVoices);
+          default = "en_GB-cori-high";
+          description = ''
+            The Piper voice that reads announcements. A voice's model is
+            part of the Nix store, so the speech server needs no network and
+            the store shows which model speaks. To offer another voice add
+            it to piperVoices in the module.
+          '';
+        };
+
+        clipAddress = lib.mkOption {
+          type = lib.types.str;
+          internal = true;
+          readOnly = true;
+          default = clipAddress;
+          description = ''
+            The address the speaker fetches a clip from and Caddy serves it
+            on (modules/nixos/services/caddy.nix reads it here). Internal:
+            homeassistant.internal_url and the Caddy site are this one value.
+          '';
+        };
+      };
+
       config = lib.mkIf cfg.enable {
         assertions = [
           {
@@ -1369,6 +1455,22 @@ _: {
               || cfg.config.homeassistant.auth_providers == [ ];
             message = "services.home-assistant.config must not name auth_providers under homeassistant while Pocket ID sign-in is on: Home Assistant loads a listed provider from its own package only, and the sign-in links a Pocket ID identity to an account of the password provider, which must stay in place";
           }
+          {
+            assertion =
+              !speech.enable
+              || (builtins.elem "cast" cfg.extraComponents && builtins.elem "wyoming" cfg.extraComponents);
+            message = "services.home-assistant: extraComponents must carry \"cast\" and \"wyoming\" while announcements are on: cast makes the speaker a media player and wyoming loads the speech server's entity, and script.announce fails at its first call without them";
+          }
+          {
+            assertion = !speech.enable || cfg.config.homeassistant.internal_url == speech.clipAddress;
+            message = "services.home-assistant: homeassistant.internal_url must be the clip address (${speech.clipAddress}) while announcements are on: Home Assistant builds the address of a synthesized clip from it, and the speaker resolves no LAN name and trusts no private certificate";
+          }
+          {
+            # The site at the clip address (modules/nixos/services/caddy.nix)
+            # is the speaker's only path to a clip.
+            assertion = !speech.enable || config.services.caddy.enable;
+            message = "services.home-assistant.announcements needs services.caddy: the site at ${speech.clipAddress} is the speaker's only path to a clip";
+          }
         ];
 
         services.home-assistant = {
@@ -1380,6 +1482,10 @@ _: {
             "default_config"
             "shelly"
             "energy"
+          ]
+          ++ lib.optionals speech.enable [
+            "cast"
+            "wyoming"
           ];
           inherit customComponents;
         };
@@ -1411,6 +1517,35 @@ _: {
           # The sandbox is upstream's (ProtectSystem=strict, closed device
           # policy, its own capability set); this adds the fleet's memory
           # bound, restart policy and I/O tier.
+          serviceConfig = lib.mkMerge [
+            (harden { MemoryMax = "1G"; })
+            (serviceDefaults { })
+            ioTier.background
+          ];
+        };
+
+        # The speech server, on the upstream NixOS module (services.wyoming),
+        # reachable from Home Assistant only. This adds the fleet's restart
+        # policy, memory bound and failure toast to upstream's sandbox.
+        services.wyoming.piper.servers.${speechServer} = lib.mkIf speech.enable {
+          enable = true;
+          voice = speech.voice;
+          uri = "tcp://127.0.0.1:${toString speechPort}";
+          # No announcement on the LAN: Home Assistant gets the address from
+          # the entry docs/services/home-assistant.md creates once.
+          zeroconf.enable = false;
+          extraArgs = [
+            # The voice from the Nix store (piperVoice), after upstream's
+            # state directory: wyoming-piper searches its data directories in
+            # order and downloads nothing under --local-files-only.
+            "--data-dir"
+            "${piperVoice}"
+            "--local-files-only"
+          ];
+        };
+
+        systemd.services."wyoming-piper-${speechServer}" = lib.mkIf speech.enable {
+          inherit onFailure;
           serviceConfig = lib.mkMerge [
             (harden { MemoryMax = "1G"; })
             (serviceDefaults { })
@@ -1493,10 +1628,34 @@ _: {
                 ];
                 alert = "Home Assistant's OpenID component is not serving its routes (expected 400 on /auth/oidc/callback at hass.${domain}; 404 means auth_oidc is not loaded and the login page is Home Assistant's own password page). Check: journalctl -u home-assistant -n 50 (auth_oidc lines). Runbook: docs/services/home-assistant.md";
               }
+            ]
+            ++ lib.optionals speech.enable [
+              {
+                name = "Home Assistant Speech";
+                url = "tcp://127.0.0.1:${toString speechPort}";
+                interval = "60s";
+                conditions = [ "[CONNECTED] == true" ];
+                alert = "Home Assistant's speech server (wyoming-piper) no longer takes connections on 127.0.0.1:${toString speechPort}, so no announcement can be spoken. Check: journalctl -u wyoming-piper-${speechServer} -n 50. Runbook: docs/services/home-assistant.md";
+              }
+              {
+                # The speaker's path to a clip, end to end: Caddy on the LAN
+                # address proxies the clip path to Home Assistant, which
+                # answers 404 for a clip it never made. Caddy down is a
+                # refused connection, Home Assistant down is Caddy's 502.
+                name = "Home Assistant Speaker Path";
+                url = "${speech.clipAddress}/api/tts_proxy/healthcheck.wav";
+                interval = "60s";
+                conditions = [
+                  "[STATUS] == 404"
+                  "[RESPONSE_TIME] < 2000"
+                ];
+                alert = "The speaker can no longer fetch a clip from Home Assistant (expected 404 on ${speech.clipAddress}/api/tts_proxy/healthcheck.wav). Check: ss -ltn for the listener, journalctl -u caddy -u home-assistant -n 50. Runbook: docs/services/home-assistant.md";
+              }
             ];
             homepage = {
               name = "Home Assistant";
-              description = "Shelly plug metering: display power in W, energy and cost in PLN";
+              description = "Shelly plug metering: display power in W, energy and cost in PLN"
+                + lib.optionalString speech.enable "; spoken announcements on the Google Cast speaker";
               icon = "home-assistant.png";
             };
           };
