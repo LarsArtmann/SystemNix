@@ -21,6 +21,17 @@ LAN-scoped `nixos-fw` accept in place, and a scrape from evo-x2 answering HTTP 2
 11:15 after the switch; the exporter process predates it and was not restarted). So the collector side is the only
 missing half. No NetBird unit exists (the setup-key file is still absent, so the module stays inert).
 
+**STATE at 2026-12-14 17:31 (after deploy 6):** the Pi runs generation 10
+(`1agv6hgn…-nixos-system-rpi3-dns-sd-card-27.05.20261209.a349d4b`), switched at 17:27:22 from the tree at `4f7f269b2` through
+`scripts/rpi3-deploy.sh` (its first live run). Both nodes now run the fixed DNS probe: `keepalived_script` exists on the Pi (uid 993),
+its keepalived (2.4.3, started 17:28:08) has logged none of the three refusal lines, and it is BACKUP behind evo-x2's MASTER; evo-x2
+did not move `.53` during the switch. dnsblockd is active (started 17:28:04, answering at 17:28:40, `MemoryCurrent` 300 MB against
+the `MemoryMax` 768M cap at first reading). zram is 442 MiB (285 MiB in use), `MemAvailable` 237 MB, the root partition 6.8 G used of
+30 G. 548 undervoltage lines in this boot (unchanged since 2026-12-07), 7.7 days without a reset. The boot entry
+(`/boot/extlinux/extlinux.conf`) names generation 10 with the kernel cross-built for it (6.18.65); that kernel first runs at the next
+reboot, the running one is generation 9's. `kaby.home.lan` answers 192.168.1.152 from both nodes. The desktop session on seat0 is labwc
+0.20.2 (up since 2026-12-07, it survived the switch); the niri section below is stage 1's history.
+
 ## Role
 
 The VRRP failover peer for evo-x2's dnsblockd. Both hosts run the same `dns-blocker` module on :53; clients point at the
@@ -28,9 +39,8 @@ virtual IP 192.168.1.53/24 (`networking.local.virtualIP`), which keepalived move
 (VRRP state BACKUP, `noPreempt`, the module maps priority < 100 to BACKUP), router ID 53, the auth password from the sops
 template `dns-failover-env` (`VRRP_AUTH_PASSWORD`, root:root 0400), and the health script `chk_dns` (`dig +time=2
 +tries=1 +short google.com @127.0.0.1` every 5 s, fall 3, rise 2; a failing probe releases the virtual IP). Until
-2026-12-13 that probe never ran on either host, and on the Pi it still does not (its running system predates the fix): see
-"The DNS probe never ran" under Known defects (fixed in tree 2026-12-12; live on evo-x2 since 2026-12-13 00:10, deploy
-pending on rpi3-dns).
+2026-12-13 that probe never ran on either host: see "The DNS probe never ran" under Known defects (fixed in tree 2026-12-12;
+live on evo-x2 since 2026-12-13 00:10 and on the Pi since its deploy of 2026-12-14 17:27).
 
 It is deliberately NOT a second evo-x2. The asymmetry is pinned by the render test since 2026-10-28 (see `docs/services/dnsblockd.md`):
 
@@ -228,7 +238,7 @@ failover node a router — forbidden here), `name = "rpi3"` so its daemon socket
 
 ## Known defects
 
-### The DNS probe never ran: two defects that hid each other (fixed in tree 2026-12-12, deploy pending)
+### The DNS probe never ran: two defects that hid each other (fixed in tree 2026-12-12, live on both nodes since 2026-12-14)
 
 Both nodes, evo-x2 and the Pi, have run `VI_DNS` untracked since the module landed: every keepalived start logs the same
 three lines, `Script user 'keepalived_script' does not exist`, `Unable to set uid/gid for script
@@ -252,6 +262,15 @@ since that restart, and the probe has since put evo-x2 into FAULT three times, e
 (table below). The Pi, still on `rpi3-dns-sd-card-27.05.20261201.c555305`, has no `keepalived_script` user and still logs
 `track script chk_dns not found` at start: it takes the address when evo-x2 releases it, and it cannot release the
 address when its own resolver dies.
+
+**Live state of the Pi (read 2026-12-14 17:29, after deploy 6).** Since generation 10 the Pi runs the fix: `id keepalived_script`
+answers `uid=993(keepalived_script) gid=991(keepalived_script)`. Its keepalived started at 17:28:08 and the journal since then holds 18
+lines, none of them one of the three refusals. The probe decided from its first run: `Script `chk_dns` now returning 9` at 17:28:09
+(dnsblockd had started at 17:28:04 and was still loading), `now returning 0` at 17:28:40, `VRRP_Script(chk_dns) succeeded` and
+`Entering BACKUP STATE` at 17:28:43, one more 9 at 17:28:52 and 0 again at 17:28:54 (one failed probe; FAULT needs three in a row).
+keepalived took its BACKUP seat only once the probe had succeeded: until then the Pi neither holds nor competes for the address. A dead
+resolver on the Pi now releases the address. keepalived also logs `SECURITY VIOLATION - scripts are being executed but script_security
+not enabled` once at every start, on both nodes: a notice about the module's config, not one of the defect lines.
 
 The fix, `modules/nixos/services/dns-failover.nix` (in tree since 2026-12-12): the module declares the `keepalived_script`
 system user and group, and the probe is one store file (`dns-failover-chk-dns`) that runs
@@ -291,8 +310,8 @@ journalctl -q -u keepalived --since "$(systemctl show keepalived -p ActiveEnterT
 journalctl -q -u keepalived --since "$(systemctl show keepalived -p ActiveEnterTimestamp --value)" \
   | grep -c 'VRRP_Script(chk_dns) succeeded'                                  # above 0 once the probe runs
 ```
-evo-x2 on 2026-12-13 printed `0` and `4`. (The first version of this check counted `exited with status` and printed `3`
-against the healthy probe.)
+evo-x2 on 2026-12-13 printed `0` and `4`; the Pi printed `0` and `1` on 2026-12-14, two minutes after its switch. (The first version
+of this check counted `exited with status` and printed `3` against the healthy probe.)
 
 ### greetd autologin: the session wrapper must not use `dbus-run-session` (fixed 2026-12-06)
 
@@ -436,7 +455,7 @@ nixos-rebuild switch --flake /home/lars/projects/SystemNix#rpi3-dns \
   --target-host root@192.168.1.151 --no-write-lock-file
 ```
 
-The command every deploy so far has actually run (raw line, on evo-x2). NEVER add `--build-host localhost`:
+The command deploys 1 to 5 actually ran (raw line, on evo-x2). NEVER add `--build-host localhost`:
 nixos-rebuild then ssh-es to `lars@localhost`, which is not key-authorized on evo-x2, and the deploy dies rc=255 before
 building anything (deploy 1, 2026-12-04 21:19). The flag was removed from `scripts/rpi3-deploy.sh`, local build is the
 default. The flake attribute is `rpi3-dns`; `.#pi3` does not exist.
@@ -444,14 +463,24 @@ default. The flake attribute is `rpi3-dns`; `.#pi3` does not exist.
 `scripts/rpi3-deploy.sh` (`nix run .#deploy-rpi3 -- [switch|boot|test|build|dry-activate] [flake-url]`) wraps the same
 move and adds a post-switch probe: unit states, `MemoryCurrent`, resolv.conf, two `dig` answers and NTP, and finally the
 block-page listener (its two ports in `nixos-fw`, and a block page fetched from the listener's own address;
-`RPI3_TARGET=user@host` overrides the target). That probe has never run live: all five deploys ran the raw line above,
-and the script keeps no log (run the script for the next deploy so its own bugs surface).
+`RPI3_TARGET=user@host` overrides the target). The probe ran live for the first time on 2026-12-14 (deploy 6): the unit states,
+`MemoryCurrent`, the resolver line, NTP and the two block-page ports were right, but its three DNS legs came out empty because it runs
+seconds after the switch, while the Pi's dnsblockd still loads its blocklists (the resolver answered from 17:28:40 on). It needs a
+readiness wait (its queue row). The script does keep a log: `~/.cache/rpi3/deploy-<stamp>.log` on evo-x2.
 
 Deploy outcomes so far: 1 rc=255 (the build-host flag, nothing built); 2 broke mid store copy (`error: write of 4096
 bytes: Broken pipe`, 2026-12-04 23:44:45) because the Pi reset under the closure copy (reset defect above); 3 rc=255,
 the ssh exit status of the activation step, while the activation itself completed (generation 2 current,
 `is-system-running` = running); 4 and 5 rc=0, deploy 5 carrying the greetd anchor and the wrapper fix (the stage-1
 aarch64 build fetched 270 paths from cache and compiled nothing).
+
+Deploy 6 (2026-12-14, the first through the wrapper): `nix run .#deploy-rpi3 -- dry-activate
+"git+file:///home/lars/projects/SystemNix?rev=4f7f269b2…"`, then the same with `switch`, so the built source stays frozen while the
+tree moves. The dry run took 53 minutes (16:33 to 17:26, rc 0): 257 derivations built, among them the vendor kernel, cross-compiled in
+about 45 minutes because nixpkgs had moved since deploy 5; 520 paths fetched from the caches (840 MiB); 102 paths copied to the Pi.
+The switch took 1 min 13 s of activation (rc 0; dnsblockd, keepalived, polkit, node-exporter and tmpfiles stopped and started, both
+home-manager units and udevd restarted, systemd re-executed), with no user activation warning, 0 failed units, and a boot entry that
+names the new generation.
 
 Exit code 4 with `warning: user activation for <user> failed` means the system part of the switch completed and only that
 user's unit reload failed; `status=4/NOPERMISSION` is systemd's name for the exit code, not a permission problem. First
@@ -518,7 +547,8 @@ Queue row "rpi3-dns .53 failover drill" owns the drill. Its checklist, and where
   asymmetry; an allowed name (`example.com`, `google.com`) gets the same decision from both (address order differs for
   Google's frontends); `home.lan`, `forgejo.home.lan` and an unknown `*.home.lan` name answer 192.168.1.150 from both. One
   gap: `kaby.home.lan` answers 192.168.1.152 from evo-x2 and the wildcard 192.168.1.150 from the Pi, whose deployed
-  generation predates `hostRecords.kaby` (the `[watch]` row in `docs/todo/services.md`).
+  generation predates `hostRecords.kaby` (the `[watch]` row in `docs/todo/services.md`). Closed by deploy 6 (2026-12-14): the Pi's
+  platform file merges the other hosts' records since 2026-12-10, and both nodes answered 192.168.1.152 at 17:30.
 - **Not measured: parity while the Pi HOLDS `.53`.** Forcing that means evo-x2 stops advertising (stop keepalived, or
   lower its priority there), which is root on evo-x2. Agent shells have no sudo, and the Pi (BACKUP, `nopreempt`, priority
   50) cannot take the address while evo-x2 advertises. The row's second gate, "only after the power fix", has no owner
