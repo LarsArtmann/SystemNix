@@ -36,8 +36,9 @@ rota_lines_up() {
     END { exit !(off == 0 && NR > 3) }' "$1"
 }
 
-# lshw's file opens with the command it ran; the JSON is what follows.
-lshw_json_parses() { tail -n +2 "$1" | jq -e '.children[1].serial == "<redacted>"'; }
+# lshw's file opens with the command it ran and closes with the exit line;
+# the JSON is what lies between.
+lshw_json_parses() { sed '1d;$d' "$1" | jq -e '.children[1].serial == "<redacted>"'; }
 
 # One pass of the script. What it said is printed when it did not exit with
 # the expected code: a failure is read where it happened.
@@ -119,6 +120,7 @@ $ lshw -json -quiet
       "serial" : "S21JNXABCD1234A"
     } ]
 }
+[exit 0]
 EOF
   list_sums "$run"
   cat >"$run/README.md" <<'EOF'
