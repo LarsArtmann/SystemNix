@@ -77,4 +77,8 @@ No new question. The two BLOCKED rows of the first report stand unchanged (`TODO
 | `nix flake check` | not run before this commit; one run of the gate's command after it (e.2), outcome not in this file |
 | Queue writes | none: no row appended, reworded or ticked |
 
+## Re-verification appendix (2026-12-14 19:45, the queue's fifth reporting run of this window)
+
+This report's run recorded its verdict, ran the gate's command twice outside the pool (one complete pass of 7 minutes) and exited at about 19:33; the kernel OOM killer killed a `nix` process of about 8 GB inside `tq-agent-pool.service` at 19:35:50 and again at 19:38:31, the pool's main process ended with the second, and the task was released and re-claimed at 19:43:23 with no `task.completed` fact. The warm cache did not help the gate. The text above is left as written; the fifth pass is `docs/status/2026-12-14_19-46_window-reverification-five-task-window-20261130-1212-fifth-reporting-run-four-verdicts-lost-to-the-gate.md`, and every landing of this report is green there at HEAD.
+
 Task-Queue-ID: 000001a26af0da8c49793174f29400000000
