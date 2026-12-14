@@ -133,8 +133,15 @@ vars, stored in its PostgreSQL. The polling task runs every 10 min by default
   Queue" (the `mail-relay-metrics` collector: queue depth vs
   `queueAlertThreshold`, credential PLACEHOLDER flag — fail-closed). A red TCP
   check with postfix active = listen socket wedged (restart postfix). A firing
-  queue check AFTER go-live = genuine upstream rejections (provider outage,
-  expired key, unverified sender) — read `mailq` + `journalctl -u postfix`.
+  queue check AFTER go-live is one of two things. Genuine upstream rejections
+  (provider outage, expired key, unverified sender): read `mailq` +
+  `journalctl -u postfix`. Or the `node_exporter` scrape outran its budget in
+  an I/O storm while the relay was healthy (2026-12-13 10:06 CET: fired with
+  `queue=0` on every collector run; `journalctl -u mail-relay-metrics` prints
+  `queue=` per run and node_exporter logs `broken pipe` per aborted scrape).
+  Since 2026-12-14 the check pins `client.timeout = "15s"` (the unset gatus
+  5.38.0 default measured at 10 s; in tree, deploy pending at writing), so
+  only a scrape slower than that fails it.
   The collector itself failing (`mv ... Operation not permitted`) is the
   textfile foreign-owner class — fixed 2026-09-06 (mktemp + AmbientCapabilities
   CAP_FOWNER, self-healing; regression-tested), guarded by
