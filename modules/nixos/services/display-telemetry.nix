@@ -110,6 +110,12 @@ _: {
               SupplementaryGroups = lib.optionals ddcWanted [ "i2c" ];
               RuntimeDirectory = runtimeDir;
               RuntimeDirectoryMode = "0755";
+              # ddcutil refuses to start without a cache directory for its
+              # adaptive-sleep statistics ("Unable to determine dynamic
+              # sleep stats file name"), and a dynamic user has no home.
+              CacheDirectory = runtimeDir;
+              CacheDirectoryMode = "0700";
+              Environment = "XDG_CACHE_HOME=/var/cache/${runtimeDir}";
               UMask = "0022";
               # The sampler pings the watchdog after every sample; a sample
               # is seconds, so two minutes of silence is a wedged sampler.
