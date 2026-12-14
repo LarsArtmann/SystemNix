@@ -421,10 +421,7 @@ in
       # 7F+fM3 at ba3cd98, so both resolved to one derivation and the duplicate
       # was pure noise — and while they disagreed it built buildflow TWICE,
       # doubling a go-modules FOD download on every deploy.
-      # flm CLI (NPU LLM; service consumes the same package). Replaces the
-      # deleted ~/.local/bin/flm wrapper — the nix package sets its own
-      # XILINX_XRT/LD_LIBRARY_PATH, no hand-maintained script needed.
-      pkgs.fastflowlm
+      # flm CLI (NPU LLM) REMOVED 2026-12-14 (owner directive: no FastFlowLM\n      # AI on this host, iGPU only; services.fastflowlm.enable is false\n      # since 2026-11-05, so the binary served nothing).
       # qmd — global on-device RAG/hybrid search CLI (BM25 + vectors + LLM
       # rerank) over markdown/code collections; also the binary Crush spawns
       # for the `qmd` MCP server (crushrc). Upstream flake pin — see flake.nix
