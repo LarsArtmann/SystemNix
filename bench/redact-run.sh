@@ -177,6 +177,11 @@ redact_run() {
     n=$((n + 1))
     [ -f "$run/$rel" ] || continue
     "$redactor" "$run/$rel" >"$tmp/$n"
+    # A redactor that answers nothing would empty the file (seen 2026-12-14:
+    # awk takes one program text, and took the rules of a second for a file).
+    if [ -s "$run/$rel" ] && [ ! -s "$tmp/$n" ]; then
+      die "the redaction of $rel produced an empty file; nothing was changed"
+    fi
     if ! cmp -s "$tmp/$n" "$run/$rel"; then changed+=("$n $rel"); fi
   done
   no_leftovers "$run"
