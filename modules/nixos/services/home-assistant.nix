@@ -126,6 +126,7 @@ _: {
     let
       cfg = config.services.home-assistant;
       inherit (config.networking) domain;
+      lanIP = config.networking.local.lanIP;
       inherit (import ../../../lib/default.nix lib)
         harden
         serviceDefaults
@@ -135,6 +136,74 @@ _: {
         ;
       port = ports.home-assistant;
       url = "https://hass.${domain}";
+
+      # Announcements (services.home-assistant.announcements): the Google
+      # Cast speaker as a media player, speech from a local Piper server
+      # and the action that reads a text on the speaker.
+      speech = cfg.announcements;
+      speechPort = ports.wyoming-piper;
+      speechServer = "home-assistant";
+      # The speaker fetches every clip over HTTP from this address: it
+      # resolves no LAN name (its resolvers are Google's) and trusts no
+      # private certificate. Caddy serves it (the site of this address in
+      # modules/nixos/services/caddy.nix) and Home Assistant builds the
+      # clip's address from it (homeassistant.internal_url).
+      clipBaseUrl = "http://${lanIP}:${toString ports.home-assistant-media}";
+      # Home Assistant slugifies a Cast device's name into its entity id:
+      # lower case, each run of characters outside a-z and 0-9 as one
+      # underscore, none at either end.
+      castEntitySlug =
+        name:
+        let
+          parts = lib.split "[^a-z0-9]+" (lib.toLower name);
+          words = lib.genList (i: builtins.elemAt parts (i * 2)) ((lib.length parts + 1) / 2);
+        in
+        lib.concatStringsSep "_" (lib.filter (word: word != "") words);
+      speakerEntity = "media_player.${castEntitySlug speech.speaker}";
+      # The speech server names its service "piper" (measured, 2026-12-14)
+      # and the wyoming integration names the entity after it.
+      speechEntity = "tts.${castEntitySlug "piper"}";
+
+      # The Piper voices this module serves from the Nix store: each voice's
+      # model and its config, fetched at build time under their hash, so the
+      # speech server needs no network at start and the store shows which
+      # model speaks. To offer another voice add an entry here: its file
+      # paths and sizes are in the catalog wyoming-piper ships (voices.json
+      # in its package), and `nix hash file <file>` prints the hashes.
+      piperVoices = {
+        "en_GB-cori-high" = {
+          path = "en/en_GB/cori/high/en_GB-cori-high";
+          model = "sha256-RwtN1jTJj4pIUNdib/w9/JB3Riju72YFpt2PiPMKWQM=";
+          config = "sha256-nn+1tWcWEsIvPIHL5Gwa6HsDGkYyvLUJ5Jna1vHirew=";
+        };
+        "en_US-ryan-high" = {
+          path = "en/en_US/ryan/high/en_US-ryan-high";
+          model = "sha256-s5kNdgbhg+yNv7pwpGBwdPFi3hoMQS4BgNH/YLsVTso=";
+          config = "sha256-xtO5jwgxXLS+vw1J1Q/E/0kbUDxkuUDNPVyihUO0gBE=";
+        };
+        "de_DE-thorsten-high" = {
+          path = "de/de_DE/thorsten/high/de_DE-thorsten-high";
+          model = "sha256-nfHEPGEUnvmznmGOK4YfvkHh/OqTkLLaxi6HYVc+pPE=";
+          config = "sha256-bec0RE5MP54zt+vidG28GbcehfYT55xlrPYjIAuZp2o=";
+        };
+      };
+      # wyoming-piper looks for <voice>.onnx and <voice>.onnx.json in a
+      # data directory: both files of the chosen voice, flat, under those
+      # names.
+      piperVoice =
+        let
+          voice = piperVoices.${speech.voice};
+        in
+        pkgs.linkFarm "piper-voice-${speech.voice}" {
+          "${speech.voice}.onnx" = pkgs.fetchurl {
+            url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/${voice.path}.onnx";
+            hash = voice.model;
+          };
+          "${speech.voice}.onnx.json" = pkgs.fetchurl {
+            url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/${voice.path}.onnx.json";
+            hash = voice.config;
+          };
+        };
 
       # The Pocket ID client the registry entry declares (below), read back
       # for the assertion that keeps the two halves of the sign-in together.
@@ -443,7 +512,7 @@ _: {
           unit_system = "metric";
           currency = "PLN";
           country = "PL";
-          internal_url = url;
+          internal_url = if speech.enable then clipBaseUrl else url;
           external_url = url;
         };
         default_config = { };
@@ -540,6 +609,7 @@ _: {
         command_line = [ { sensor = telemetrySensor; } ];
         sensor = hoursSensors;
       })
+      // announcementConfig
       // pocketIdConfig;
 
       # The Pocket ID sign-in as the auth_oidc custom component reads it.
@@ -562,6 +632,46 @@ _: {
             # for the client.
             force_https = true;
           };
+        };
+      };
+
+      # The announcements: a helper that holds the text to say and the
+      # action that reads it on the speaker. The action takes the text as
+      # its one field and falls back to the helper, so the dashboard button
+      # (no field) and an API call (with the field) share it.
+      announcementConfig = lib.optionalAttrs speech.enable {
+        input_text.announcement = {
+          name = "Announcement";
+          icon = "mdi:speaker-message";
+          initial = "";
+          max = 200;
+        };
+        script.announce = {
+          alias = "Announce on the speaker";
+          icon = "mdi:speaker-message";
+          # Queued, not single: a second call waits for the first clip to
+          # end. Single would drop it while one is playing.
+          mode = "queued";
+          max = 10;
+          fields = {
+            message = {
+              name = "Message";
+              description = "What the speaker says. Left empty: the Announcement helper's text.";
+              required = false;
+              selector.text = null;
+            };
+          };
+          sequence = [
+            {
+              action = "tts.speak";
+              target.entity_id = speechEntity;
+              data = {
+                media_player_entity_id = speakerEntity;
+                message = "{{ message | default(states('input_text.announcement'), true) }}";
+                options.voice = speech.voice;
+              };
+            }
+          ];
         };
       };
 
