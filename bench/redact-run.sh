@@ -24,13 +24,14 @@ redact_dmidecode() {
   awk -v mark="$MARK" -v keep="$VALUES" '
     function says_nothing(value,   first, i) {
       if (value == "" || value == mark || value == "Not Specified") return 1
-      if (value == "To Be Filled By O.E.M." || value == "Default string") return 1
-      if (value == "None" || value == "Unknown" || value == "No Enclosure") return 1
+      if (value ~ /^To Be Filled By O\.E\.M\.?$/) return 1
+      if (value == "Default string" || value == "None" || value == "Unknown") return 1
+      if (value == "No Enclosure") return 1
       first = substr(value, 1, 1)
       for (i = 2; i <= length(value); i++) if (substr(value, i, 1) != first) return 0
       return 1
     }
-    /^[ \t]*(Serial Number|UUID|Asset Tag): / {
+    /^[ \t]*(Serial Number|UUID|Asset Tag|OEM-specific Information): / {
       key = $0
       sub(/: .*$/, ":", key)
       value = $0
