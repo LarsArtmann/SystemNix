@@ -1964,6 +1964,15 @@ build_case homeassistant template-on-integration-entities 'config.services.home-
 # a card reading "Entity not found" and no error anywhere at build time.
 eval_case homeassistant dashboard-unknown-entity fail 'the Energy cost dashboard names an entity' \
   'sed:modules/nixos/services/home-assistant.nix:s|tile "sensor.metered_plug_power" "Power now"|tile "sensor.metered_plug_powers" "Power now"|'
+# The display sensors read the display-telemetry sampler's file: without the
+# sampler they would be unavailable for good and nothing would say why
+# (2026-12-14). The mutation turns the sampler off where evo-x2 enables it.
+eval_case homeassistant displays-without-sampler fail 'services.home-assistant.displays needs services.display-telemetry' \
+  'sed:platforms/nixos/system/configuration.nix:/^      display-telemetry = {$/{n;s|enable = true;|enable = false;|}'
+# The sampler reads DDC/CI through the i2c group that hardware.i2c.enable
+# creates; without it no unprivileged process on the host can open /dev/i2c-*.
+eval_case homeassistant ddc-without-i2c-group fail 'services.display-telemetry: a display with ddc = true needs hardware.i2c.enable' \
+  'sed:platforms/nixos/system/configuration.nix:s|hardware.i2c.enable = true;|hardware.i2c.enable = false;|'
 # Green control (own group so it runs beside the fail legs): a comment-only
 # mutation must leave the toplevel eval green.
 eval_case homeassistant-control comment-control pass '' \
