@@ -94,8 +94,10 @@ and runs from two versions are not comparable.
    recorded in `skipped.txt`, not as a manifest row.
 4. Pull the run directory to the pool archive under
    `/mnt/pool/archive/cpu-benchmarks/<machine>/`, add `SHA256SUMS`, `launcher/` and `README.md`,
-   then copy it here under `results/<machine>/`, run `bench/redact-run.sh` on that copy and check
-   the sums. The archive stays as it was recorded.
+   run `bench/redact-run.sh` on a copy of it outside this tree, and move that copy here under
+   `results/<machine>/` only then: the auto-committer commits what it finds in the tree within
+   minutes (the raw copies of the first two runs were committed that way on 2026-12-14, before the
+   redaction existed). Check the sums. The archive stays as it was recorded.
 
 With nix and internet on the target, `./bench-run` alone also works: it wraps itself in
 `nix shell`. The tools then follow the target's nixpkgs, the closure differs from the recorded
