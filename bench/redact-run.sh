@@ -131,7 +131,7 @@ no_leftovers() {
       case "$file" in
       "$run/README.md" | "$run/environment/dmidecode.txt" | "$run/environment/lsblk.txt" | "$run/environment/lshw.json") continue ;;
       esac
-      if grep -qFe -- "$value" "$file"; then
+      if grep -q -F -e "$value" -- "$file"; then
         die "$file still holds a value this script takes out elsewhere. Take it out there first, by hand or by teaching this script that file, then run again. The search: grep -nF '$value' $file. Nothing was changed"
       fi
     done < <(find "$run" -type f | sort)
