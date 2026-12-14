@@ -104,7 +104,7 @@ let
     {
       name = "pool-resource-ceilings";
       pass =
-        pool.serviceConfig.MemoryMax or null == "8G" && pool.serviceConfig.CPUQuota or null == "400%";
+        pool.serviceConfig.MemoryMax or null == "8G" && pool.serviceConfig.MemorySwapMax or null == "4G" && pool.serviceConfig.CPUQuota or null == "400%";
     }
     {
       name = "pool-runs-as-primary-user";
