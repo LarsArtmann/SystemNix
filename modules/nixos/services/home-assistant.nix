@@ -223,6 +223,151 @@ _: {
         {% endif %}
       '';
 
+      # ── The displays ────────────────────────────────────────────────────
+      # services.display-telemetry samples the monitor and the TV on the
+      # host and publishes one JSON object per sample. One command_line
+      # sensor reads that file, and every display sensor below reads that
+      # sensor in turn. Home Assistant does not read the displays itself: it
+      # runs under a closed device policy, and a DDC/CI read needs write
+      # access to the display's i2c bus.
+      telemetryFile = config.services.display-telemetry.file;
+      telemetryEntity = "sensor.display_telemetry";
+      displays = cfg.displays;
+
+      # The sensor's state is the sample time, so it changes with every
+      # sample and the sensors below follow it: Home Assistant re-renders a
+      # template when an entity the last render referenced changes. A sample
+      # older than staleSeconds makes the sensor unavailable, and them with
+      # it, so a dead sampler cannot pass old readings off as current.
+      telemetrySensor = {
+        name = "Display telemetry";
+        unique_id = "display_telemetry";
+        device_class = "timestamp";
+        icon = "mdi:monitor-eye";
+        # A missing file (the sampler not started) reads as an empty object,
+        # not as an error in the journal at every poll.
+        command = "${pkgs.coreutils}/bin/cat ${telemetryFile} 2>/dev/null || echo {}";
+        command_timeout = 5;
+        json_attributes = [ "displays" ];
+        availability = ''
+          {{ as_timestamp(now()) - (value_json.measured_at | float(0)) < ${toString displays.staleSeconds} }}
+        '';
+        value_template = "{{ (value_json.measured_at | float(0)) | timestamp_local }}";
+        scan_interval.seconds = 15;
+      };
+
+      # The Jinja prologue of a display template: the sample's object of one
+      # display, and inside it what the display reported over DDC/CI. Either
+      # is an empty object when the sample has none: no sample yet, the
+      # display absent, the display silent.
+      displayOf = connector: ''
+        {% set display = (state_attr('${telemetryEntity}', 'displays') | default({}, true))['${connector}'] | default({}) %}
+      '';
+      readingsOf = connector: ''
+        ${displayOf connector}
+        {% set reading = display['ddc'] | default({}, true) %}
+      '';
+      # One DDC/CI reading as the sensor's state, or none.
+      readingOf = connector: key: ''
+        ${readingsOf connector}
+        {{ reading['${key}'] if reading['${key}'] is defined else none }}
+      '';
+      # What the host does with a display, from the kernel's view of its
+      # connector: "showing" (the desktop sends it a picture), "blank" (it is
+      # connected and the desktop sends nothing) or "absent" (it is not
+      # connected: switched off, on another input, unplugged).
+      displayStateOf = connector: ''
+        ${displayOf connector}
+        {% if not display['connected'] | default(false) %}
+          absent
+        {% elif not display['enabled'] | default(false) or display['dpms'] | default("") != "On" %}
+          blank
+        {% else %}
+          showing
+        {% endif %}
+      '';
+      telemetryAvailable = "{{ states('${telemetryEntity}') not in ['unknown', 'unavailable'] }}";
+
+      displaySensors = [
+        {
+          name = "Monitor state";
+          unique_id = "monitor_state";
+          icon = "mdi:monitor";
+          availability = telemetryAvailable;
+          state = displayStateOf displays.monitorConnector;
+        }
+        {
+          name = "TV state";
+          unique_id = "tv_state";
+          icon = "mdi:television";
+          availability = telemetryAvailable;
+          state = displayStateOf displays.tvConnector;
+        }
+        {
+          name = "Monitor brightness";
+          unique_id = "monitor_brightness";
+          unit_of_measurement = "%";
+          state_class = "measurement";
+          icon = "mdi:brightness-6";
+          availability = telemetryAvailable;
+          state = readingOf displays.monitorConnector "brightness";
+        }
+        {
+          name = "Monitor input source";
+          unique_id = "monitor_input_source";
+          icon = "mdi:video-input-hdmi";
+          availability = telemetryAvailable;
+          state = readingOf displays.monitorConnector "input";
+        }
+        {
+          # The monitor's own counter of the hours it showed a picture.
+          name = "Monitor usage hours";
+          unique_id = "monitor_usage_hours";
+          unit_of_measurement = "h";
+          state_class = "total_increasing";
+          icon = "mdi:timer-outline";
+          availability = telemetryAvailable;
+          state = readingOf displays.monitorConnector "usage_hours";
+        }
+        {
+          name = "Monitor firmware";
+          unique_id = "monitor_firmware";
+          icon = "mdi:chip";
+          availability = telemetryAvailable;
+          state = readingOf displays.monitorConnector "firmware";
+        }
+      ];
+
+      plugLoadSensor = {
+        name = "Metered plug load";
+        unique_id = "metered_plug_load";
+        device_class = "power";
+        icon = "mdi:power-plug";
+        availability = "{{ is_number(states('sensor.metered_plug_power')) }}";
+        state = "{{ states('sensor.metered_plug_power') | float(0) >= ${toString displays.loadWatts} }}";
+      };
+
+      # Hours an entity spent in a state, from the recorder. "today" starts
+      # at local midnight; "week" is the last seven days.
+      hoursInState = entity: state: name: uniqueId: period: {
+        platform = "history_stats";
+        inherit name;
+        unique_id = uniqueId;
+        entity_id = entity;
+        state = [ state ];
+        type = "time";
+        start = if period == "today" then "{{ now().replace(hour=0, minute=0, second=0) }}" else "{{ now() - timedelta(days = 7) }}";
+        end = "{{ now() }}";
+      };
+      hoursSensors = [
+        (hoursInState "binary_sensor.metered_plug_load" "on" "Metered plug hours under load today" "metered_plug_hours_under_load_today" "today")
+        (hoursInState "binary_sensor.metered_plug_load" "on" "Metered plug hours under load last 7 days" "metered_plug_hours_under_load_last_7_days" "week")
+        (hoursInState "sensor.monitor_state" "showing" "Monitor hours showing today" "monitor_hours_showing_today" "today")
+        (hoursInState "sensor.monitor_state" "showing" "Monitor hours showing last 7 days" "monitor_hours_showing_last_7_days" "week")
+        (hoursInState "sensor.tv_state" "showing" "TV hours showing today" "tv_hours_showing_today" "today")
+        (hoursInState "sensor.tv_state" "showing" "TV hours showing last 7 days" "tv_hours_showing_last_7_days" "week")
+      ];
+
       # The HTTP settings, rendered into Home Assistant's own store
       # (httpStore below), never into YAML: see the header.
       httpConfig = {
@@ -302,7 +447,7 @@ _: {
             unit_of_measurement = "PLN";
             state = costOfPower "730.5";
           }
-        ];
+        ] ++ displaySensors;
         utility_meter = builtins.listToAttrs (
           map
             (cycle: {
@@ -332,6 +477,11 @@ _: {
           require_admin = false;
         };
       }
+      // (lib.optionalAttrs displays.enable {
+        template.binary_sensor = [ plugLoadSensor ];
+        command_line = [ { sensor = telemetrySensor; } ];
+        sensor = hoursSensors;
+      })
       // pocketIdConfig;
 
       # The Pocket ID sign-in as the auth_oidc custom component reads it.
@@ -460,6 +610,59 @@ _: {
               }
             ];
           }
+        ]
+        ++ lib.optionals displays.enable [
+          {
+            title = "Displays";
+            type = "sections";
+            sections = [
+              {
+                type = "grid";
+                cards = [
+                  (heading "The monitor")
+                  (tile "sensor.monitor_state" "State")
+                  (tile "sensor.monitor_brightness" "Brightness")
+                  (tile "sensor.monitor_input_source" "Input source")
+                  (tile "binary_sensor.metered_plug_load" "Plug under load")
+                ];
+                grid_options = {
+                  columns = 12;
+                  rows = 4;
+                };
+              }
+              {
+                type = "grid";
+                cards = [
+                  (heading "How long")
+                  (tile "sensor.monitor_hours_showing_today" "Monitor showing today")
+                  (tile "sensor.monitor_hours_showing_last_7_days" "Monitor showing, last 7 days")
+                  (tile "sensor.metered_plug_hours_under_load_today" "Plug under load today")
+                  (tile "sensor.metered_plug_hours_under_load_last_7_days" "Plug under load, last 7 days")
+                  (tile "sensor.monitor_usage_hours" "Monitor's lifetime hours")
+                ];
+                grid_options = {
+                  columns = 12;
+                  rows = 5;
+                };
+              }
+              {
+                type = "grid";
+                cards = [
+                  (heading "The TV")
+                  (tile "sensor.tv_state" "State")
+                  (tile "sensor.tv_hours_showing_today" "Showing today")
+                  (tile "sensor.tv_hours_showing_last_7_days" "Showing, last 7 days")
+                  (heading "About")
+                  (tile "sensor.monitor_firmware" "Monitor firmware")
+                  (tile "sensor.display_telemetry" "Last sample")
+                ];
+                grid_options = {
+                  columns = 12;
+                  rows = 4;
+                };
+              }
+            ];
+          }
         ];
       };
       dashboardYaml = (pkgs.formats.yaml { }).generate dashboardFile energyCostDashboard;
@@ -480,9 +683,14 @@ _: {
       # The entity ids Home Assistant derives from the names above: lower
       # case, spaces as underscores.
       entitySlug = name: lib.toLower (lib.replaceStrings [ " " ] [ "_" ] name);
-      meteredEntities =
+      # Every entity id this module defines, whichever YAML key it sits in:
+      # the dashboard may only name these.
+      moduleEntities =
         map (sensor: "sensor.${entitySlug sensor.name}") haConfig.template.sensor
         ++ map (meter: "sensor.${entitySlug meter.name}") (builtins.attrValues haConfig.utility_meter)
+        ++ map (sensor: "binary_sensor.${entitySlug sensor.name}") (haConfig.template.binary_sensor or [ ])
+        ++ map (entry: "sensor.${entitySlug entry.sensor.name}") (haConfig.command_line or [ ])
+        ++ map (sensor: "sensor.${entitySlug sensor.name}") (haConfig.sensor or [ ])
         ++ [ "input_number.electricity_price" ];
 
       # Home Assistant's own config check (what `hass --script check_config`
@@ -896,9 +1104,9 @@ _: {
           default = 5;
           description = ''
             From this many watts up the metered plug counts as under load.
-            A display in standby draws under one watt, one that shows a
-            picture more than ten (measured 2026-12-14: 24.7 W at brightness
-            30, 0.3 W in standby).
+            A display that shows a picture draws tens of watts (the display
+            behind the plug read 24.7 W through the night of 13 December
+            2026); one in standby stays far below this.
           '';
         };
       };
@@ -954,8 +1162,15 @@ _: {
           {
             assertion =
               dashboardEntities != [ ]
-              && lib.all (entity: builtins.elem entity meteredEntities) dashboardEntities;
-            message = "services.home-assistant: the Energy cost dashboard names an entity this module does not define: ${builtins.concatStringsSep ", " (lib.subtractLists meteredEntities dashboardEntities)} (a typo there is a card reading \"Entity not found\" and no error at build time)";
+              && lib.all (entity: builtins.elem entity moduleEntities) dashboardEntities;
+            message = "services.home-assistant: the Energy cost dashboard names an entity this module does not define: ${builtins.concatStringsSep ", " (lib.subtractLists moduleEntities dashboardEntities)} (a typo there is a card reading \"Entity not found\" and no error at build time)";
+          }
+          {
+            # The display sensors read the sampler's file; without the
+            # sampler they would be unavailable for good and say nothing
+            # about why.
+            assertion = !displays.enable || config.services.display-telemetry.enable;
+            message = "services.home-assistant.displays needs services.display-telemetry (the sampler that publishes the display telemetry file the display sensors read)";
           }
           {
             assertion = !cfg.pocketId.enable || pocketIdClientRegistered;
