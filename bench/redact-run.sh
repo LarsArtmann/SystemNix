@@ -2,13 +2,15 @@
 # bench/redact-run.sh <run directory>...  -> what changed, on stdout
 #
 # Takes out of a run directory what identifies one physical machine: hardware
-# serial numbers, the system UUID, asset tags, an OEM's strings, and the disk
-# serial a run's README quotes. The pool archive keeps a run as it was
-# recorded; the copy under bench/results differs from it in these values only,
-# and this script is how it differs. A file that changes gets its line in
-# SHA256SUMS recomputed, so `sha256sum -c SHA256SUMS` passes on the copy too.
-# A second run over the same directory changes nothing. A directory under
-# /mnt is refused: an archive is never edited.
+# serial numbers, the system UUID, asset tags, an OEM's own strings and
+# fields, and the disk serial a run's README quotes. The pool archive keeps a
+# run as it was recorded; the copy under bench/results differs from it in
+# these values only, and this script is how it differs. A file that changes
+# gets its line in SHA256SUMS recomputed, so `sha256sum -c SHA256SUMS` passes
+# on the copy too. A second run over the same directory changes nothing.
+# Nothing is written before the pass is sure to end well: a taken-out value
+# that sits in a file this script does not know stops it, with the directory
+# as it was. A directory under /mnt is refused: an archive is never edited.
 set -euo pipefail
 
 readonly MARK='<redacted>'
@@ -37,7 +39,7 @@ redact_dmidecode() {
       value = $0
       sub(/^[^:]*: */, "", value)
       if (!says_nothing(value)) {
-        if (value ~ /[0-9]/) print value > keep
+        if (value ~ /[0-9]/) print value >> keep
         $0 = key " " mark
       }
       print
@@ -69,7 +71,7 @@ redact_lsblk() {
       if (cell ~ /[^ \t]/) {
         value = cell
         gsub(/[ \t]/, "", value)
-        if (value != mark) print value > keep
+        if (value != mark) print value >> keep
         pad = after - first - length(mark)
         $0 = substr($0, 1, first - 1) mark (pad > 0 ? sprintf("%" pad "s", "") : "") substr($0, after)
       }
@@ -94,7 +96,7 @@ redact_lshw() {
       sub(/,[ \t]*$/, "", value)
       gsub(/^"|"$/, "", value)
       if (!is_mac(value)) {
-        if (value ~ /[0-9]/) print value > keep
+        if (value ~ /[0-9]/) print value >> keep
         $0 = substr($0, 1, RLENGTH) "\"" mark "\"" comma
       }
     }
@@ -120,24 +122,20 @@ redact_readme() {
   ' "$1"
 }
 
-# A value the files above gave up may sit in no other file of the run.
+# A value the files above give up may sit in no other file of the run.
 no_leftovers() {
-  local value
+  local run="$1" value file
+  [ -s "$VALUES" ] || return 0
   while IFS= read -r value; do
-    if grep -rnF -- "$value" "$1" >/dev/null 2>&1; then
-      die "$1 still holds a taken-out value in another file (look for it with: grep -rnF '$value' $1); nothing more was changed"
-    fi
+    while IFS= read -r file; do
+      case "$file" in
+      "$run/README.md" | "$run/environment/dmidecode.txt" | "$run/environment/lsblk.txt" | "$run/environment/lshw.json") continue ;;
+      esac
+      if grep -qFe -- "$value" "$file"; then
+        die "$file still holds a value this script takes out elsewhere. Take it out there first, by hand or by teaching this script that file, then run again. The search: grep -nF '$value' $file. Nothing was changed"
+      fi
+    done < <(find "$run" -type f | sort)
   done <"$VALUES"
-}
-
-rewrite() {
-  local run="$1" rel="$2" redactor="$3"
-  [ -f "$run/$rel" ] || return 0
-  "$redactor" "$run/$rel" >"$tmp/out"
-  if ! cmp -s "$tmp/out" "$run/$rel"; then
-    cat "$tmp/out" >"$run/$rel"
-    changed+=("$rel")
-  fi
 }
 
 refresh_sum() {
@@ -153,7 +151,8 @@ refresh_sum() {
 }
 
 redact_run() {
-  local run="$1"
+  local run="${1%/}" rel redactor n=0
+  local -a changed=()
   [ -d "$run" ] || die "$run is not a directory"
   case "$(realpath -m -- "$run")" in
   /mnt/*)
@@ -162,20 +161,36 @@ redact_run() {
   esac
   [ -f "$run/README.md" ] && [ -f "$run/manifest.tsv" ] && [ -f "$run/SHA256SUMS" ] ||
     die "$run is not a run directory (README.md, manifest.tsv and SHA256SUMS): nothing was changed"
-  changed=()
+  local -a changed=()
   : >"$VALUES"
-  rewrite "$run" environment/dmidecode.txt redact_dmidecode
-  rewrite "$run" environment/lsblk.txt redact_lsblk
-  rewrite "$run" environment/lshw.json redact_lshw
-  rewrite "$run" README.md redact_readme
+  # Each redacted file is made beside the run first and written only once
+  # the whole pass is sure (no_leftovers).
+  while [ "$n" -lt 4 ]; do
+    case "$n" in
+    0) rel=environment/dmidecode.txt redactor=redact_dmidecode ;;
+    1) rel=environment/lsblk.txt redactor=redact_lsblk ;;
+    2) rel=environment/lshw.json redactor=redact_lshw ;;
+    3) rel=README.md redactor=redact_readme ;;
+    esac
+    n=$((n + 1))
+    [ -f "$run/$rel" ] || continue
+    "$redactor" "$run/$rel" >"$tmp/$n"
+    if ! cmp -s "$tmp/$n" "$run/$rel"; then changed+=("$n $rel"); fi
+  done
   no_leftovers "$run"
   if [ ${#changed[@]} -eq 0 ]; then
     echo "$run: nothing to redact"
     return 0
   fi
-  local rel
-  for rel in "${changed[@]}"; do refresh_sum "$run" "$rel"; done
-  echo "$run: took the identifiers out of ${#changed[@]} file(s): ${changed[*]}"
+  local entry names=()
+  for entry in "${changed[@]}"; do
+    n="${entry%% *}"
+    rel="${entry#* }"
+    cat "$tmp/$n" >"$run/$rel"
+    refresh_sum "$run" "$rel"
+    names+=("$rel")
+  done
+  echo "$run: took the identifiers out of ${#changed[@]} file(s): ${names[*]}"
 }
 
 [ $# -ge 1 ] || {
