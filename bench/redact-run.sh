@@ -27,8 +27,8 @@ redact_dmidecode() {
       if (value == "To Be Filled By O.E.M." || value == "Default string") return 1
       if (value == "None" || value == "Unknown" || value == "No Enclosure") return 1
       first = substr(value, 1, 1)
-      for (i = 2; i <= length(value); i++) if (substr(value, i, 1) != first) return 1
-      return 0
+      for (i = 2; i <= length(value); i++) if (substr(value, i, 1) != first) return 0
+      return 1
     }
     /^[ \t]*(Serial Number|UUID|Asset Tag): / {
       key = $0
@@ -56,9 +56,6 @@ redact_dmidecode() {
 # ROTA heading, on every data row. The cell keeps its width.
 redact_lsblk() {
   awk -v mark="$MARK" -v keep="$VALUES" '
-    function is_mac(value) {
-      return value ~ /^[0-9a-f:]+$/ && length(value) == 17 && gsub(/:/, ":", value) == 5
-    }
     !seen_heading && /^[ \t]*NAME .*SERIAL .*ROTA/ {
       first = index($0, "SERIAL")
       after = index($0, "ROTA")
@@ -71,7 +68,7 @@ redact_lsblk() {
       if (cell ~ /[^ \t]/) {
         value = cell
         gsub(/[ \t]/, "", value)
-        if (!is_mac(value)) print value > keep
+        if (value != mark) print value > keep
         pad = after - first - length(mark)
         $0 = substr($0, 1, first - 1) mark (pad > 0 ? sprintf("%" pad "s", "") : "") substr($0, after)
       }
@@ -94,8 +91,8 @@ redact_lshw() {
       match($0, /^[ \t]*"[a-z]+" : /)
       value = substr($0, RLENGTH + 1)
       sub(/,[ \t]*$/, "", value)
+      gsub(/^"|"$/, "", value)
       if (!is_mac(value)) {
-        gsub(/^"|""$/, "", value)
         if (value ~ /[0-9]/) print value > keep
         $0 = substr($0, 1, RLENGTH) "\"" mark "\"" comma
       }
@@ -143,11 +140,14 @@ rewrite() {
 }
 
 refresh_sum() {
-  local run="$1" rel="$2" line
-  line="$(cd "$run" && sha256sum "$rel")"
-  [ "$(awk -v rel="$rel" '$2 == rel' "$run/SHA256SUMS" | wc -l)" -eq 1 ] ||
-    die "SHA256SUMS of $run names $rel not exactly once; its other lines were not touched"
-  awk -v rel="$rel" -v line="$line" '$2 == rel { print line; next } { print }' "$run/SHA256SUMS" >"$tmp/sums"
+  local run="$1" rel="$2" stored
+  # The list names files as ./path (find . | xargs sha256sum) and covers what
+  # the run wrote; a README added afterwards is not in it, so there is no line to refresh.
+  stored="$(awk -v rel="$rel" '$2 == rel || $2 == "./" rel { print $2 }' "$run/SHA256SUMS")"
+  [ -n "$stored" ] || return 0
+  [ "$(printf '%s\n' "$stored" | wc -l)" -eq 1 ] ||
+    die "SHA256SUMS of $run names $rel more than once; its lines were not touched"
+  awk -v path="$stored" -v line="$(cd "$run" && sha256sum "$stored")" '$2 == path { print line; next } { print }' "$run/SHA256SUMS" >"$tmp/sums"
   cat "$tmp/sums" >"$run/SHA256SUMS"
 }
 
@@ -182,7 +182,7 @@ redact_run() {
   exit 2
 }
 tmp="$(mktemp -d)"
-trap 'rm -f "$tmp/out" "$tmp/sums" "$VALUES"; rmdir "$tmp"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 VALUES="$tmp/values"
 for run in "$@"; do
   redact_run "$run"
