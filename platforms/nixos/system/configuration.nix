@@ -375,6 +375,13 @@ in
 
     services.ssh-server.bannerText = null;
 
+    # DDC/CI over I2C for the displays: creates the i2c group and gives it
+    # /dev/i2c-*. "i2c" sat in lars's extraGroups since 2026-10 without the
+    # group ever existing, so every unprivileged ddcutil call failed EACCES
+    # and the niri brightness keys always fell through to brightnessctl
+    # (found 2026-12-14). The display-telemetry sampler runs in this group.
+    hardware.i2c.enable = true;
+
     # EMEET PIXY webcam auto-activation
     hardware.emeet-pixy = {
       enable = true;
@@ -1403,8 +1410,24 @@ in
       parca.enable = true;
       # Home Assistant meters the display behind the Shelly Plug M Gen3 and
       # prices its energy at hass.home.lan (it signs users in itself, so a
-      # plain vHost). Runbook: docs/services/home-assistant.md.
-      home-assistant.enable = true;
+      # plain vHost), and shows what the displays on this host are doing,
+      # read from the sampler below. Runbook: docs/services/home-assistant.md.
+      home-assistant = {
+        enable = true;
+        displays.enable = true;
+      };
+      # Samples the monitor (DP-1, with DDC/CI) and the TV (DP-2) every 15 s
+      # for Home Assistant; no web surface. Runbook:
+      # docs/services/display-telemetry.md.
+      display-telemetry = {
+        enable = true;
+        displays = {
+          # The 31.5" LG monitor: it answers DDC/CI on the amdgpu aux bus.
+          "DP-1".ddc = true;
+          # The LG 65UP75003LF TV: no DDC/CI on this link, connector state only.
+          "DP-2".ddc = false;
+        };
+      };
       website-deploy-monitor.enable = true;
       multi-wm.enable = true;
       # Review-only systemd tooling (LAN bypass, no auth) — disabled by
