@@ -658,7 +658,9 @@ _: {
               name = "Message";
               description = "What the speaker says. Left empty: the Announcement helper's text.";
               required = false;
-              selector.text = null;
+              # An empty body: the gate refuses `text:` with nothing under
+              # it ("Only one type can be specified").
+              selector.text = { type = "text"; };
             };
           };
           sequence = [
