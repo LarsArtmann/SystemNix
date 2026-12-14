@@ -1969,6 +1969,12 @@ eval_case homeassistant dashboard-unknown-entity fail 'the Energy cost dashboard
 # (2026-12-14). The mutation turns the sampler off where evo-x2 enables it.
 eval_case homeassistant displays-without-sampler fail 'services.home-assistant.displays needs services.display-telemetry' \
   'sed:platforms/nixos/system/configuration.nix:/^      display-telemetry = {$/{n;s|enable = true;|enable = false;|}'
+# A `//` on the top-level config replaces a whole key: joining the display
+# sensors to haConfig that way dropped template.sensor with it, every metered
+# plug sensor gone, and the config gate stayed green (2026-12-14, the freeze
+# #67 shallow-merge class). The dashboard assertion is what names it.
+eval_case homeassistant display-sensors-replace-plug-sensors fail 'the Energy cost dashboard names an entity' \
+  'sed:modules/nixos/services/home-assistant.nix:s|^        sensor = hoursSensors;$|        sensor = hoursSensors; template = { binary_sensor = [ plugLoadSensor ]; };|'
 # The sampler reads DDC/CI through the i2c group that hardware.i2c.enable
 # creates; without it no unprivileged process on the host can open /dev/i2c-*.
 eval_case homeassistant ddc-without-i2c-group fail 'services.display-telemetry: a display with ddc = true needs hardware.i2c.enable' \
