@@ -69,10 +69,13 @@
       # serial number. Nothing when the display is disconnected or names
       # itself in no descriptor.
       edid_descriptor() {
-        local edid="$1/edid" tag="$2"
+        local edid="$1/edid" tag="$2" raw
         local bytes=() i j code text char
-        [ -s "$edid" ] || return 0
-        read -r -a bytes < <(od -An -tx1 -v -j54 -N72 "$edid" | tr -s ' \n' ' ') || true
+        # A sysfs file reports a size of 0 whether or not it holds an EDID,
+        # so the bytes themselves decide (a disconnected display has none).
+        raw=$(od -An -tx1 -v -j54 -N72 "$edid" 2>/dev/null | tr -s ' \n' ' ') || return 0
+        [ -n "$raw" ] || return 0
+        read -r -a bytes <<< "$raw"
         for ((i = 0; i + 17 < ''${#bytes[@]}; i += 18)); do
           if [ "''${bytes[i]}" = 00 ] && [ "''${bytes[i + 1]}" = 00 ] && [ "''${bytes[i + 2]}" = 00 ] && [ "''${bytes[i + 3]}" = "$tag" ]; then
             text=""
@@ -211,7 +214,9 @@
           model=$(edid_descriptor "$dir" fc)
           serial=$(edid_descriptor "$dir" ff)
           reply=null
-          if [ "$mode" = ddc ] && [ "$status" = connected ] && [ "$enabled" = enabled ] && [ "$dpms" = On ]; then
+          if [ "$mode" = plain ]; then
+            :
+          elif [ "$status" = connected ] && [ "$enabled" = enabled ] && [ "$dpms" = On ]; then
             bus=$(connector_bus "$dir") || bus=""
             if [ -n "$bus" ] && reply=$(ddc_read "''${bus#i2c-}"); then
               note_ddc_state "$connector" answers
