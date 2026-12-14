@@ -89,7 +89,7 @@ redact_lsblk() {
       gsub(/[ \t]/, "", value)
       if (!says_nothing(value)) {
         keep_value(value)
-        text = (width >= length(mark)) ? mark : substr(mark, 1, width - 1) ">"
+        text = (width > length(mark)) ? mark : substr(mark, 1, width - 2) ">"
         pad = width - length(text)
         $0 = substr($0, 1, first - 1) text (pad > 0 ? sprintf("%" pad "s", "") : "") substr($0, after)
       }
