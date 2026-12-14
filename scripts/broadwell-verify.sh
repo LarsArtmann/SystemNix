@@ -189,8 +189,8 @@ if want key; then
   lacks "no provider key is on this machine" '_api_key$' "$(ls /run/secrets/ 2>/dev/null)"
   lacks "lars' crushrc carries no key material" 'sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|[0-9a-f]{40,}' "$(cat "$rc" 2>/dev/null)"
   # And by what a file holds, wherever it is named: the secrets, lars' crushrc
-  # and crush's configuration files, by the shape of a provider's key. The
-  # client key is random hex and has none of these shapes.
+  # and crush's configuration files, by the shape of a provider's key. A
+  # random client key has none of these shapes.
   key_shapes='sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|glpat-[A-Za-z0-9_-]{20,}|xai-[A-Za-z0-9]{20,}|[0-9a-f]{32}\.[A-Za-z0-9]{16}'
   key_files="$(grep -RIlE -- "$key_shapes" /run/secrets "$rc" /home/lars/.config/crush /home/lars/.local/share/crush/crush.json 2>/dev/null | tr '\n' ' ')"
   if [[ -n $key_files ]]; then
