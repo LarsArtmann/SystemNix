@@ -6,6 +6,15 @@
 
 Self-review: every "live" claim below was read from the host after the deploy unless it says otherwise. Two things this session did not verify are named in section b.
 
+**Update 2026-12-14 11:20 (read from the host; the text below this block is the 05:49 snapshot and is not rewritten):**
+
+- **The owner signed in** ("the login via Pocket ID seemed to have worked", about 07:35). The auth store shows the link that only a completed sign-in creates: user `Lars` (owner, `system-admin`) carries the `homeassistant` credential and an `auth_oidc` credential. Sections b and 5 item 1 and question 1 are closed.
+- **The Gatus check was red for three hours and is green now.** Its first form expected a 302, and Gatus follows a 302 to its own host over https and fails: one Discord alert went out at 04:30:01. The second form probes `/auth/oidc/callback` and expects 400 (404 means the component is not loaded). It has been live since the Gatus restart at 07:40:47 (a raw switch of another session; in every profile generation from 1050 on). Gatus's own database: 104 of 104 stored results from 09:13 to 10:56 succeeded, status 400. Sections b item 2 and 5 item 4 are closed.
+- **Five more deploy attempts by other sessions until 10:40:** 06:58 (exit 12, the guard-trip gate), 09:00 and 09:23 (exit 3), 09:53 (exit 1), 10:21 (exit 3, switched and anchored as generation 1052, "Home Assistant sign-in" PASS at line 823). This session did not read what the exit-3 codes stand for.
+- **The queue row "Home Assistant: deploy Pocket ID sign-in and verify it live" is gone** (removed at 10:57, `1c4118b4e`, by the other instance's session), and the runbook's **Live** line names the Gatus state. Sections b, c, 5 item 3 and item 4's first half are therefore closed by that session; this session added no queue row (section c keeps its reason).
+- **Cleanup done:** my three worktrees under `~/.cache/hass-oidc/` are removed (their diffs are kept as `stale-base.patch`, `wt2.patch`, `wt3.patch` in `~/.cache/hass-pocket-id/proof/`), and every scratch root is gone (`/var/tmp` refused the trash for one root-owned directory, so it was moved under `/var/lib` and deleted there; 16 earlier ones were trashed). Section b item 3 and 5 items 5 and 6 (my half) are closed.
+- **Still open for the owner:** change the break-glass password (agent-generated, section 5 item 2), question 2 (keep that password account or not), and the other instance's worktrees under `~/.cache/home-assistant/` (question 3; that session was still writing there at 10:48).
+
 ## 1. What the user gets
 
 - Open `https://hass.home.lan`. The login page no longer asks for a Home Assistant password: it redirects to Pocket ID, the passkey signs in, and Home Assistant opens as `lars` (owner, admin).
