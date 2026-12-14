@@ -532,7 +532,7 @@ looks in the default `/var/run/netbird/`, which does not exist here). The block-
 A dashboard title from that port would mean the admin surface moved onto the LAN-facing listener, where the Pi has no
 credential for it.
 
-### Failover drill: force the address to the Pi and back (not run by hand; blocked on root on evo-x2)
+### Failover drill: force the address to the Pi and back (the forced legs are not run by hand: blocked on root on evo-x2; the parity leg was measured on 2026-12-14)
 
 Queue row "rpi3-dns .53 failover drill" owns the drill. Its checklist, and where each leg stood on 2026-12-12:
 
@@ -549,28 +549,45 @@ Queue row "rpi3-dns .53 failover drill" owns the drill. Its checklist, and where
   gap: `kaby.home.lan` answers 192.168.1.152 from evo-x2 and the wildcard 192.168.1.150 from the Pi, whose deployed
   generation predates `hostRecords.kaby` (the `[watch]` row in `docs/todo/services.md`). Closed by deploy 6 (2026-12-14): the Pi's
   platform file merges the other hosts' records since 2026-12-10, and both nodes answered 192.168.1.152 at 17:30.
-- **Not measured: parity while the Pi HOLDS `.53`.** Forcing that means evo-x2 stops advertising (stop keepalived, or
-  lower its priority there), which is root on evo-x2. Agent shells have no sudo, and the Pi (BACKUP, `nopreempt`, priority
-  50) cannot take the address while evo-x2 advertises. The row's second gate, "only after the power fix", has no owner
-  confirmation either: 548 undervoltage lines in the current boot, the last at 2026-12-07 12:15:52, and 5.6 days without
-  a reset at the time of reading.
+- **Parity while the Pi HOLDS `.53`: not measured on 2026-12-12, measured on 2026-12-14 (the last bullets).** Forcing
+  that means evo-x2 stops advertising (stop keepalived, or lower its priority there), which is root on evo-x2. Agent
+  shells have no sudo, and the Pi (BACKUP, `nopreempt`, priority 50) cannot take the address while evo-x2 advertises. The
+  row's second gate, "only after the power fix", has no owner confirmation either: 548 undervoltage lines in the current
+  boot, the last at 2026-12-07 12:15:52, and 5.6 days without a reset at the time of reading.
 - **What the drill can prove depends on the probe fix.** With the generations deployed on 2026-12-12 a drill shows only
   that a missing advertisement moves the address. "Stop the resolver on the master and the address moves" needs the fix
   under Known defects on both nodes first.
 - **Seen three more times on 2026-12-13, driven by the probe, unforced.** With the fix live on evo-x2, each restart of
   its dnsblockd moved the address: the Pi was MASTER 02:06:36 to 02:07:19 (43 s), 16:43:37 to 16:44:15 (38 s) and 16:57:02
   to 16:57:20 (18 s). evo-x2 was FAULT 10 s after the first failed probe each time and MASTER again 3 to 4 s after the
-  probe succeeded. Still not measured: parity from a client while the Pi holds `.53` (nobody probed it). A root-free
-  chance is evo-x2's next deploy: keepalived was stopped for 96 s on 2026-12-13, 00:08:53 to 00:10:29.
-- **Both nodes on the fixed module since 2026-12-14 17:27** (deploy 6, above). The precondition of the procedure below is met. Left: the
-  forced part (root on evo-x2, and the owner's go after the power fix), and the parity reading from a client while the Pi holds `.53`. That
-  reading is left to a passive watcher that needs no root: the transient user unit `dns-vip-parity-watch` on evo-x2 (started 2026-12-14
-  17:30:29 for six hours) sends one `dig` per second through `.53` and, whenever the block answer through the address is the Pi's, eight
-  names through `.53`, evo-x2 and the Pi. Its log is `~/.cache/tq-000001a2/run-1786729696/drill/parity-watch.log`: a `window N: the Pi
-  holds` line opens each capture, and a `baseline` line every two minutes shows what evo-x2 answered meanwhile. evo-x2 deploys are the
-  usual cause of a window: the Pi held the address seven times on 2026-12-14 before the watcher started (01:00:48 for 102 s, 01:29:35 for
-  12 s, 04:38:24 for 13 s, 07:40:14 for 43 s, 09:06:24 for 13 s, 10:32:04 for 23 s, 14:56:14 for 18 s), and nobody probed `.53` inside
-  any of them.
+  probe succeeded. Parity from a client while the Pi holds `.53` was still not measured that day (nobody probed it). A
+  root-free chance is evo-x2's next deploy: keepalived was stopped for 96 s on 2026-12-13, 00:08:53 to 00:10:29.
+- **Both nodes on the fixed module since 2026-12-14 17:27** (deploy 6, above). The precondition of the procedure below
+  is met.
+- **Parity while the Pi holds `.53`: measured on 2026-12-14.** The passive watcher (`dns-vip-parity-watch`, a transient user
+  unit on evo-x2 without root, 17:30:29 to 23:30:28; one `dig` per second through `.53` and, whenever the block answer through
+  the address is the Pi's, eight names through `.53`, evo-x2 and the Pi; log
+  `~/.cache/tq-000001a2/run-1786729696/drill/parity-watch.log`, a `window N: the Pi holds` line opens each capture and a
+  `baseline` line every two minutes shows what evo-x2 answered meanwhile) caught
+  one hold in its six hours: **22:27:34 to 22:27:47, 13 s**. The deploy of 21:59 restarted evo-x2's dnsblockd at 22:27:21 (its
+  post-switch OIDC secret reload); evo-x2's probe failed at 22:27:33 (`Entering FAULT STATE`), the Pi entered MASTER at 22:27:34, evo-x2's
+  resolver answered again from 22:27:37, its probe succeeded at 22:27:43 and it entered MASTER at 22:27:47, the Pi BACKUP in the same
+  second. A client of `.53` got no answer for 13 s and was served by the Pi for the next 13. Inside the hold, six rounds of the eight
+  names: 48 of 48 answers through `.53` equal the Pi's own answer, byte for byte. The four `*.home.lan` names (`home.lan`,
+  `forgejo.home.lan`, `kaby.home.lan`, an unknown name) answer the same on both nodes (192.168.1.150, 192.168.1.150, 192.168.1.152,
+  192.168.1.150). A blocked name differs by the per-host block IP only: `.151` through `.53` and the Pi, `.200` from evo-x2, the
+  documented asymmetry. An allowed name differs by rotation out of each node's cache: `example.com` the same two addresses in another
+  order, `google.com` `142.250.109.*` through the Pi and `142.250.130.*` from evo-x2, both valid frontends of the name. While evo-x2
+  held the address (17:30 to 23:30), 1,392 of 1,392 answers through `.53` equalled its own.
+- **Census: the Pi held `.53` fourteen times between 2026-12-12 and 2026-12-14**, read from its keepalived journal on 2026-12-14 23:33
+  (MASTER to BACKUP): 2026-12-12 06:49:28 to 06:52:15 (evo-x2 rebooted) and 22:02:00 to 22:03:39; 2026-12-13 00:08:53 to 00:10:29,
+  02:06:36 to 02:07:19, 16:43:37 to 16:44:15, 16:57:02 to 16:57:20; 2026-12-14 01:00:48 to 01:02:30, 01:29:35 to 01:29:47,
+  04:38:24 to 04:38:37, 07:40:14 to 07:40:57, 09:06:24 to 09:06:37, 10:32:04 to 10:32:27, 14:56:14 to 14:56:32, 22:27:34 to 22:27:47.
+  The holds of 2026-12-13 after the probe fix and the one of 22:27 were read as restarts of evo-x2's dnsblockd; the other seven of
+  2026-12-14 were not classified. `.53` was probed inside exactly one hold, the last.
+- **Left: the forced legs only** (root on evo-x2, and the owner's go after the power fix; sudo is still refused in agent shells,
+  2026-12-14 23:25). Whether the fourteen observed holds close the drill without them is the owner's call. The procedure stays below
+  for a session that has root.
 
 Procedure for the owner, or for a session with root on evo-x2, after both nodes run the fixed module:
 
