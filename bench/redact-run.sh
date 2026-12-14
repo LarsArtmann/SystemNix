@@ -13,6 +13,10 @@
 # as it was. A directory under /mnt is refused: an archive is never edited.
 set -euo pipefail
 
+# Columns are counted in bytes, whatever locale the caller has: lsblk's table
+# is ASCII where it matters.
+export LC_ALL=C
+
 readonly MARK='<redacted>'
 
 die() {
@@ -59,7 +63,8 @@ redact_dmidecode() {
 }
 
 # One column of a fixed-width table: the cell between the SERIAL and the
-# ROTA heading, on every data row. The cell keeps its width.
+# ROTA heading, on every row of a whole device. The cell keeps its width. A
+# partition's row opens with a tree glyph and carries no serial.
 redact_lsblk() {
   awk -v mark="$MARK" -v keep="$VALUES" "$SAYS_NOTHING"$'\n''
     !seen_heading && /^[ \t]*NAME .*SERIAL .*ROTA/ {
@@ -69,7 +74,7 @@ redact_lsblk() {
       print
       next
     }
-    seen_heading && /^[^ \t$[]/ && first {
+    seen_heading && /^[a-z]/ && first {
       cell = substr($0, first, after - first)
       value = cell
       gsub(/[ \t]/, "", value)
