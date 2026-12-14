@@ -353,7 +353,10 @@ _: {
           state = readingOf displays.monitorConnector "power_mode";
         }
         {
-          # The monitor's own counter of the hours it showed a picture.
+          # The monitor's own usage counter (VCP 0xC0, hours). What it counts
+          # is the monitor's decision: it rose by two between 12:54 and 23:19
+          # on 2026-12-14 while the monitor showed a picture for under two of
+          # those hours. It is not "hours showing".
           name = "Monitor usage hours";
           unique_id = "monitor_usage_hours";
           unit_of_measurement = "h";
@@ -694,7 +697,7 @@ _: {
                   (tile "sensor.monitor_hours_showing_last_7_days" "Monitor showing, last 7 days")
                   (tile "sensor.metered_plug_hours_under_load_today" "Plug under load today")
                   (tile "sensor.metered_plug_hours_under_load_last_7_days" "Plug under load, last 7 days")
-                  (tile "sensor.monitor_usage_hours" "Monitor's lifetime hours")
+                  (tile "sensor.monitor_usage_hours" "Monitor's usage counter")
                 ];
                 grid_options = {
                   columns = 12;
