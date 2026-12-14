@@ -143,6 +143,21 @@ in
   infra-health = import ./test-infra-health.nix { inherit pkgs inputs system; };
   infra-health-vm = makeTest (import ./test-infra-health-vm.nix { inherit pkgs inputs; });
   knowledge-graph = import ./test-knowledge-graph.nix { inherit pkgs inputs system; };
+  # Realises dotgen through the locked input's own pins (its go-modules
+  # vendorHash and toolchain), so a lock float that re-stales the vendorHash
+  # fails `nix flake check` here instead of the deploy. It runs the binary
+  # once and requires the three CLIs lib/lars-packages.nix puts on PATH.
+  knowledge-graph-dotgen = pkgs.runCommand "knowledge-graph-dotgen-check" { } ''
+    onPath=${inputs.knowledge-graph.packages.${system}.default}
+    for bin in dotgen linklint commandlint; do
+      test -x "$onPath/bin/$bin" || {
+        echo "knowledge-graph-dotgen: $onPath/bin/$bin is missing"
+        exit 1
+      }
+    done
+    "${inputs.knowledge-graph.packages.${system}.dotgen}/bin/dotgen" -h
+    touch "$out"
+  '';
   knowledge-graph-vm = makeTest (import ./test-knowledge-graph-vm.nix { inherit pkgs inputs; });
   dns-failover = makeTest (import ./test-dns-failover.nix { inherit pkgs inputs; });
   kaby-config = import ./test-kaby-config.nix { inherit pkgs inputs system; };

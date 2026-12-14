@@ -260,14 +260,17 @@ let
     }
     {
       name = "package-is-the-locked-inputs-site";
-      msg = "the default package must be knowledge-graph-site built from the locked input with its own dotgen, got name: ${toString package.name}, src: ${builtins.unsafeDiscardStringContext (toString package.src)}";
+      msg = "the default package must be knowledge-graph-site built from the locked input with its own dotgen, and its shape must follow the locked upstream: the networked frameworkCache derivation exists exactly while upstream does not declare the page libraries (importsDeclared), and the seeded library list exactly while it does. Got name: ${toString package.name}, src: ${builtins.unsafeDiscardStringContext (toString package.src)}, importsDeclared: ${lib.boolToString package.importsDeclared}, frameworkCache offered: ${
+        lib.boolToString (package ? frameworkCache)
+      }, library list offered: ${lib.boolToString (package ? frameworkRegistryLibraries)}";
       ok =
         lib.isDerivation package
         && package.name == "knowledge-graph-site"
         && toString package.src == inputs.knowledge-graph.outPath
         && builtins.elem dotgen.outPath buildInputsByPath
         && package ? bunDeps
-        && package ? frameworkCache;
+        && (package ? frameworkCache) == (!package.importsDeclared)
+        && (package ? frameworkRegistryLibraries) == package.importsDeclared;
     }
     {
       name = "disabled-adds-nothing";

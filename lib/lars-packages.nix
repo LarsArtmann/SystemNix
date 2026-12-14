@@ -146,7 +146,7 @@ lib.filterAttrs (_: v: v != null) {
   # modules/nixos/services/invoices-dashboard.nix on loopback :8110 behind the
   # protected invoices.home.lan vHost (runbook docs/services/invoices-dashboard.md).
   invoices = flakePkg inputs.invoices;
-  # Graph generator + semantic-search CLIs (default is dotgen). The same input
+  # Graph CLIs: dotgen (the default), linklint, commandlint. The same input
   # feeds the static site at knowledge.<domain>
   # (modules/nixos/services/knowledge-graph.nix). Non-follower input: its
   # vendorHash is validated against its own locked nixpkgs, not ours.

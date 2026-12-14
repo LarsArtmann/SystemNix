@@ -9,7 +9,9 @@ serves two things from ONE flake input:
 
 - the static web view at **https://knowledge.home.lan** (three Observable
   Framework pages over the graph artifact `dotgen` renders), and
-- the project's Go CLIs on PATH: `dotgen`, `search`, `linklint`, `commandlint`.
+- the project's Go CLIs on PATH: `dotgen`, `linklint`, `commandlint` (the three
+  binaries the locked package builds; upstream's `search` is built by its own
+  devshell only).
 
 There is **no daemon, port, state directory or sync unit**. The site is a Nix
 store path (`pkgs/knowledge-graph-site.nix`) that Caddy serves read-only via
@@ -18,18 +20,18 @@ generation names; nothing on disk can drift from the config.
 
 ## Integration surfaces
 
-| Surface        | Where                                                                                   | Notes                                                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| flake input    | `flake.nix` (`knowledge-graph`, `git+ssh://git@github.com/LarsArtmann/knowledge-graph`) | master-tracking float; non-follower class (own nixpkgs lock)                                                                                      |
-| lock follows   | infra-follows group: `flake-parts` + `treefmt-nix` follow root                          | `nixpkgs` deliberately NOT followed, `lib/lock-audit.nix` `deliberate` row                                                                        |
-| CLIs on PATH   | `lib/lars-packages.nix` (`knowledge-graph = flakePkg inputs.knowledge-graph`)           | `packages.default` is dotgen and also carries `search`, `linklint`, `commandlint`                                                                 |
-| site package   | `pkgs/knowledge-graph-site.nix`                                                         | dotgen → `artifacts/knowledge-graph.json` → `bun run build` → `observable/dist`; two FOD caches (`bunDeps`, `frameworkCache`), site built offline |
-| service module | `modules/nixos/services/knowledge-graph.nix` (`services.knowledge-graph`)               | enabled in `platforms/nixos/system/configuration.nix`                                                                                             |
-| DNS            | `platforms/common/dns-local.nix` (`knowledge`)                                          | asserted against the registry entry at eval                                                                                                       |
-| vHost          | registry entry, `vHost.layer = "protected"`, `vHost.root = <store path>`                | Layer 2: oauth2-proxy forward-auth for external clients, LAN bypass                                                                               |
-| dashboard tile | registry `homepage` ("Knowledge Graph", Development)                                    | icon is the site's own favicon, shipped through `homepage.iconFile`                                                                               |
-| Gatus          | registry `checks`: `Knowledge Graph` (5m)                                               | absolute URL, status + `<title>` + response time                                                                                                  |
-| CI auth        | `NIX_DEPLOY_KEYS_BUNDLE_2` needs an `@REPO knowledge-graph` key                         | owner step, see below                                                                                                                             |
+| Surface        | Where                                                                                   | Notes                                                                                                                                                                                                                |
+| -------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| flake input    | `flake.nix` (`knowledge-graph`, `git+ssh://git@github.com/LarsArtmann/knowledge-graph`) | master-tracking float; non-follower class (own nixpkgs lock)                                                                                                                                                         |
+| lock follows   | infra-follows group: `flake-parts` + `treefmt-nix` follow root                          | `nixpkgs` deliberately NOT followed, `lib/lock-audit.nix` `deliberate` row                                                                                                                                           |
+| CLIs on PATH   | `lib/lars-packages.nix` (`knowledge-graph = flakePkg inputs.knowledge-graph`)           | `packages.default` is dotgen and also carries `linklint`, `commandlint`                                                                                                                                              |
+| site package   | `pkgs/knowledge-graph-site.nix`                                                         | dotgen → `artifacts/knowledge-graph.json` → `bun run build` → `observable/dist`; FOD caches: `bunDeps`, plus `frameworkCache` only while the locked upstream does not declare the page libraries; site built offline |
+| service module | `modules/nixos/services/knowledge-graph.nix` (`services.knowledge-graph`)               | enabled in `platforms/nixos/system/configuration.nix`                                                                                                                                                                |
+| DNS            | `platforms/common/dns-local.nix` (`knowledge`)                                          | asserted against the registry entry at eval                                                                                                                                                                          |
+| vHost          | registry entry, `vHost.layer = "protected"`, `vHost.root = <store path>`                | Layer 2: oauth2-proxy forward-auth for external clients, LAN bypass                                                                                                                                                  |
+| dashboard tile | registry `homepage` ("Knowledge Graph", Development)                                    | icon is the site's own favicon, shipped through `homepage.iconFile`                                                                                                                                                  |
+| Gatus          | registry `checks`: `Knowledge Graph` (5m)                                               | absolute URL, status + `<title>` + response time                                                                                                                                                                     |
+| CI auth        | `NIX_DEPLOY_KEYS_BUNDLE_2` needs an `@REPO knowledge-graph` key                         | owner step, see below                                                                                                                                                                                                |
 
 Not present by design: no `lib/ports.nix` entry (no listener), no systemd
 unit, no backup (a store path), no OTel (no process), no OIDC client (Layer 2
@@ -39,12 +41,14 @@ owns auth), no sops secret.
 
 ```
 flake input (locked rev)
-  ├─ packages.x86_64-linux.dotgen ──► PATH (dotgen, search, linklint, commandlint)
+  ├─ packages.x86_64-linux.dotgen ──► PATH (dotgen, linklint, commandlint)
   └─ src ──► pkgs/knowledge-graph-site.nix
                1. dotgen -format dot             → artifacts/knowledge-graph.json
                2. bun deps FOD  (bunDepsHash)    → node_modules tar, frozen observable/bun.lock
-               3. Framework cache FOD (frameworkCacheHash)
+               3a. undeclared upstream only: Framework cache FOD (frameworkCacheHash)
                                                 → src/.observablehq/cache tar (ONE networked run)
+               3b. declared upstream instead:  empty version directories for
+                                                Framework's 15 registry names (no network, no derivation)
                4. bun run build, OFFLINE         → dist/
              = /nix/store/<hash>-knowledge-graph-site
                    └─ Caddy file_server, knowledge.<domain> (Layer 2 protected)
@@ -52,13 +56,32 @@ flake input (locked rev)
 
 Stage 1 is the upstream single-source rule (knowledge-graph ADR-0006): the Go
 loader owns the corpus, the web view never parses JSON-LD itself.
-Steps 2 and 3 are fixed-output derivations because only they touch the
-network; step 4 runs in the sandbox with no network and is reproducible
-(`nix-store --realise --check` on the site drv exits 0). Observable Framework
-resolves the pages' bare imports (`d3`, `htl`, ...) and its `npm:htl@latest`
-import against the npm registry on floating ranges, outside `node_modules`;
-letting the site build do that directly produced four different hashes in
-four builds and failed with `EAI_AGAIN` on this host's resolver hiccups.
+Step 2 and, in the undeclared shape, step 3a are fixed-output derivations
+because only they touch the network; step 4 runs in the sandbox with no
+network and is reproducible (`nix-store --realise --check` on the site drv
+exits 0). Which shape applies is read from the locked upstream at eval
+(`importsDeclared`: the workspace block of `observable/bun.lock` lists
+`@observablehq/plot`, `d3` and `htl`):
+
+- **Undeclared shape** (locked rev `975a8f4`, 2026-12-13). The pages use `d3`,
+  `Plot` and `html` without declaring them, so Observable Framework resolves
+  those imports and its `npm:htl@latest` import against the npm registry on
+  floating ranges (`latest`, or the newest match of a `^` range), outside
+  `node_modules`. Letting the site build do that produced four different
+  hashes in four builds and failed with `EAI_AGAIN` on this host's resolver
+  hiccups, hence the second cache.
+- **Declared shape** (from knowledge-graph `57d86f1`, committed 2026-12-12; not
+  pushed, so not floated, at the time of writing). The pages import the three
+  libraries explicitly and the lockfile pins them, so Framework bundles each
+  one from `node_modules` and the site output has no `_npm` directory. Only
+  Framework's own client bundle still asks the registry for `latest` of 15
+  optional libraries these pages never load; an empty version directory per
+  name answers that from the cache. The site derivation seeds them
+  (`frameworkRegistryLibraries`: the version `node_modules` holds for a
+  library it contains, otherwise the one pinned in the builder) and fails if
+  `dist/_npm` exists. One fixed-output derivation is left (`bunDeps`). The
+  undeclared shape is untouched by this branch: its site derivation has the
+  same store path as before the branch existed.
 
 ## Ops
 
@@ -70,9 +93,9 @@ four builds and failed with `EAI_AGAIN` on this host's resolver hiccups.
   LAN; upstream's own public-view decision (knowledge-graph TODO-046 D1) is
   still open.
 - **CLIs**: `dotgen` must run FROM a corpus checkout root (it scans
-  CWD-relative `Person/`, `Organization/`, … and rejects an empty graph);
-  `search "query"` runs the offline semantic search over a built index. See
-  the upstream `AGENTS.md`.
+  CWD-relative `Person/`, `Organization/`, … and rejects an empty graph).
+  `search` (the offline semantic search over a built index) is not on PATH:
+  the package builds three binaries. See the upstream `AGENTS.md`.
 
 ## Updating content
 
@@ -123,10 +146,11 @@ can make (used 2026-12-12 against generation 1044):
 
 ## Tests
 
-Two checks own this module (`tests/default.nix`), both under `nix flake check`:
+Three checks own this module (`tests/default.nix`), all under `nix flake check`:
 
 ```bash
 nix build .#checks.x86_64-linux.knowledge-graph --no-link -L # eval only, seconds
+nix build .#checks.x86_64-linux.knowledge-graph-dotgen --no-link -L # realises dotgen, seconds warm
 nix build .#checks.x86_64-linux.knowledge-graph-vm --no-link -L # boots a VM, ~25 s warm
 ```
 
@@ -140,9 +164,16 @@ nix build .#checks.x86_64-linux.knowledge-graph-vm --no-link -L # boots a VM, ~2
   on the absolute URL every 5m with the three conditions, its group and its
   alert; one dashboard tile whose icon-pack file exists in the locked input;
   the catalog row; and the default package, which is `knowledge-graph-site`
-  built from the locked input with the input's own `dotgen`. One negative
-  leg moves the entry to an unregistered subdomain and requires the
-  registry's DNS-consistency assertion to fail eval.
+  built from the locked input with the input's own `dotgen`, in the shape the
+  locked upstream dictates (`frameworkCache` offered exactly while upstream
+  does not declare the page libraries, the seeded library list exactly while
+  it does). One negative leg moves the entry to an unregistered subdomain and
+  requires the registry's DNS-consistency assertion to fail eval.
+- **`knowledge-graph-dotgen`** (`tests/default.nix`) realises the locked
+  input's `dotgen` and the three CLIs through the input's own pins (its
+  go-modules vendorHash and toolchain) and runs `dotgen -h`. A float that
+  re-stales the vendorHash therefore fails `nix flake check` here instead of
+  the deploy.
 - **`knowledge-graph-vm`** (`tests/test-knowledge-graph-vm.nix`) boots the
   real caddy module on the dnsblockd-CA mint path: no unit of any kind
   carries the service's name; a LAN client (loopback, and an address inside
@@ -153,7 +184,7 @@ nix build .#checks.x86_64-linux.knowledge-graph-vm --no-link -L # boots a VM, ~2
   down; the cloud-zone mirror serves the same root.
 
 Not covered, by design: the served root is a fixture with the real site's
-shape (the site build needs two networked caches and is the package's own
+shape (the site build needs its networked cache FODs and is the package's own
 concern), the gateway is a stand-in that answers 401 on `/oauth2/auth` (an
 authenticated external client is never exercised), and the body of a 404 is
 left unpinned (see Gotchas).
@@ -180,11 +211,25 @@ refreshed via the got-hash loop (placeholder → read `got:` → paste):
 
 - `bunDepsHash`: keyed by SystemNix's `pkgs.bun` AND upstream's
   `observable/bun.lock`. A bun bump or a lockfile float changes it.
-- `frameworkCacheHash`: keyed by the set of imports the pages use and the
-  registry's answers for their (floating) ranges. A new release of a
-  resolved package (`htl`, `d3`, ...) or a new import upstream changes it.
-  A new import that the cached run never resolved makes the OFFLINE site
-  build fail with `fetch failed`; that is the loud signal to refresh it.
+- `frameworkCacheHash` (undeclared shape only): keyed by the set of imports
+  the pages use and the registry's answers for their (floating) ranges. A new
+  release of a resolved package (`htl`, `d3`, ...) or a new import upstream
+  changes it. A new import that the cached run never resolved makes the
+  OFFLINE site build fail with `fetch failed`; that is the loud signal to
+  refresh it.
+
+The declared shape has one hash. When the lock floats past knowledge-graph
+`57d86f1` the builder drops `frameworkCache` and `frameworkCacheHash` by
+itself and only `bunDepsHash` needs the loop (that commit changes
+`observable/bun.lock`, so the current value mismatches; the got value for
+`57d86f1` against the `bun` of the 2026-12-13 lock was
+`sha256-tiMeh8iN7c31Q2wo/vda1s8wS62yN5ydI4tyBXqx+OU=`, a hint, never a paste:
+a bun bump moves it). The versions pinned in `frameworkRegistryVersions` only
+name the seed directories of libraries the pages never load, so a newer
+registry release cannot change the site. A Framework release that resolves a
+further name fails the site build offline with `fetch failed` at
+`bundle /_observablehq/client.js`: add the name. Delete the undeclared-shape
+branch once the lock has floated.
 
 Refresh both caches' hashes first-hand before pasting: run
 `nix-build` on the package with placeholders and read the `got:` lines.
@@ -208,6 +253,10 @@ evaluate the flake fail on the fetch; local evals and deploys are unaffected.
 - **The site build must stay offline**: if `bun run build` in the site
   stage ever reaches for the registry, a cache is stale or a hash was
   pasted wrong; fix the cache, do not add network to the site stage.
+- **A cold declared-shape build needs the seed directories**: without them
+  Framework's client bundle fails offline at `bundle /_observablehq/client.js
+  → npm:react-dom@latest → [TypeError: fetch failed]` although every page
+  import resolves from `node_modules` (measured 2026-12-12).
 - **`dotgen` refuses an empty graph**: a source that loses its corpus
   directories fails the site build instead of shipping an empty site. That is
   the intended guard; do not add `-allow-empty`.
