@@ -25,8 +25,8 @@ in
   blocklists = [
     {
       name = "StevenBlack-everything";
-      url = "https://raw.githubusercontent.com/StevenBlack/hosts/30ecf3ecd9396174674aaa968135c6168864ebf6/alternates/fakenews-gambling-porn-social/hosts";
-      hash = "sha256-/6VQuwNFDdez5/lfEYrsGTQu6nulPIp3uB3SUZbj7AE=";
+      url = "https://raw.githubusercontent.com/StevenBlack/hosts/6b3191951e26c708e282a59012b492b04ae53d96/alternates/fakenews-gambling-porn-social/hosts";
+      hash = "sha256-ZBLLugNUx8UNdNHBMO5q+wc7u7YhsYccRjXuM9b++h4=";
     }
     {
       name = "HaGeZi-ultimate";
