@@ -92,4 +92,8 @@ No new question. The two of the first report stand as BLOCKED rows, unchanged in
 | `nix flake check`, check builds, VM tests, memcg fixture | not run (scope line) |
 | Queue writes | two evidence-backed ticks (`TODO_LIST.md:166`, `:168`); no row appended or reworded |
 
+## Re-verification appendix (2026-12-14 18:47, the queue's third reporting run of this window)
+
+This report's run recorded its verdict at 18:36:30 and exited; `tq-agent-pool.service` was killed by the kernel OOM killer at 18:42:21, the worker that held the task died with it, and the task was released and re-claimed at 18:47:06 with no `task.completed` fact. The verdict file no longer exists. The text above is left as written; the third pass is `docs/status/2026-12-14_18-48_window-reverification-five-task-window-20261130-1212-third-reporting-run-after-reports-00-42-and-18-25.md`, and every landing of this report is green there at HEAD (no commit between `6de56ea24` and that pass).
+
 Task-Queue-ID: 000001a26af0da8c49793174f29400000000
