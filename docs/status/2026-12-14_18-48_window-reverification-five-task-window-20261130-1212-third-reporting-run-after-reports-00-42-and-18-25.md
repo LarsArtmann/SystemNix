@@ -78,4 +78,8 @@ No new question. The two BLOCKED rows of the first report stand unchanged (`TODO
 | `nix flake check`, check builds, VM tests, memcg fixture | not run (scope line) |
 | Queue writes | none: no row appended, reworded or ticked |
 
+## Re-verification appendix (2026-12-14 19:06, the queue's fourth reporting run of this window)
+
+This report's run recorded its verdict at 18:54:49 and exited; the kernel OOM killer killed a `nix` process of about 8 GB inside `tq-agent-pool.service` at 18:57:49 and again at 19:01:02, the pool's main process ended with the second, and the task was released and re-claimed at 19:05:52 with no `task.completed` fact. The verdict file no longer exists. The text above is left as written; the fourth pass is `docs/status/2026-12-14_19-06_window-reverification-five-task-window-20261130-1212-fourth-reporting-run-after-reports-00-42-18-25-18-48.md`, and every landing of this report is green there at HEAD.
+
 Task-Queue-ID: 000001a26af0da8c49793174f29400000000
