@@ -1085,9 +1085,9 @@
               # page cache of the 494 MB pipeline journal. At 1G the cgroup
               # sat on its derived MemoryHigh (49.7k memory.events high,
               # 27 GiB reclaimed in 8.5 h) with at most 160 MB of file
-              # cache, so every fallback scan re-read the journal from the
-              # root disk and the process stalled for minutes in an IO
-              # storm (docs/services/cv.md, "sse-stats latency pages").
+              # cache, so a fallback scan always re-reads part of the journal
+              # from the root disk (docs/services/cv.md, "sse-stats latency
+              # pages").
               MemoryMax = "2G";
             })
             {
