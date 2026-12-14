@@ -148,7 +148,8 @@ on the NixOS 24.11 installer, before the disk was erased, and on this system abo
 boot (the desktop was up). [`bench/README.md`](../../bench/README.md) says what a run directory holds, how a run
 is made, and when two runs may be compared. The second run's README holds the comparison: CPU, memory, crypto and
 compression agree within 5.2% except `sysbench threads`; the UnixBench composite score is 21% and 27% lower; the
-fio reads are 1.9 to 3.6 times faster.
+fio reads are 1.9 to 3.6 times faster. In the tree both runs read `<redacted>` where the pool archive holds this
+machine's serial numbers and UUID (`bench/redact-run.sh`).
 
 ## The client key
 
