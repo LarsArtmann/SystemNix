@@ -603,6 +603,15 @@ _: {
               # harden{} 200% default, lowest-but-one BFQ tier like the other
               # build machinery.
               MemoryMax = "8G";
+              # The swap bound that makes the ceiling real (2026-12-14 movie
+              # storm): with no swap limit the pool ran 7.2G resident PLUS
+              # 16.5G in zram against this 8G cap (1.7M max-events), so its
+              # three agents' evals and Go builds thrashed the whole box
+              # instead of failing inside their own cgroup. Past 4G of swap
+              # the cgroup's own OOM ends its biggest task; the desktop and
+              # the services keep their memory. Same doctrine as the user
+              # slice's MemorySwapMax in boot.nix.
+              MemorySwapMax = "4G";
               CPUQuota = "400%";
               # Freeze-25 IO discipline: cumulative cgroup accounting feeds
               # tq-pool-io-metrics; the SHARED entry gate refuses starts into
