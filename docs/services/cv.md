@@ -547,7 +547,8 @@ backup-coordination textfile metrics (age 17h, maxAge 25h), the prod
 produced its span at 20:34:45.28 — same second), the Gatus `CV PDF Export`
 cycle was observed end-to-end (200s at 5m cadence, ~160-170ms each, in the
 cv-server journal), and the server's peak RSS under `MemoryMax=1G` (the cap
-until 2026-12-14; 2G in tree since, for the journal's page cache) /
+until 2026-12-14 04:27; 2G live since generation 1049, for the journal's page
+cache) /
 `GOMEMLIMIT=768MiB` is **187 MiB** (`VmHWM 191852 kB`, `VmRSS` ~71-76 MB
 steady-state) with Gatus driving an export every 5 minutes.
 
