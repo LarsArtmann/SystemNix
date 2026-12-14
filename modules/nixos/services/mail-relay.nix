@@ -405,12 +405,15 @@ _: {
                 # user-triggered sends cross queueAlertThreshold and this
                 # check fires as the pending go-live signal; after the real
                 # Resend key + verified larsartmann.cloud land, a firing
-                # check means genuine upstream rejections (provider outage,
-                # expired key, unverified sender).
+                # check can mean two things: genuine upstream rejections
+                # (provider outage, expired key, unverified sender), or a
+                # node_exporter scrape that outran its 15s budget in an I/O
+                # storm while the relay itself was healthy.
                 name = "Mail Relay Queue";
                 group = "Infrastructure";
                 url = "http://localhost:${toString config.services.prometheus.exporters.node.port}/metrics";
                 interval = "2m";
+                client.timeout = "15s";
                 conditions = [
                   "[STATUS] == 200"
                   "[BODY] == pat(*mail_relay_scrape_errors 0*)"
@@ -418,7 +421,7 @@ _: {
                   "[BODY] == pat(*mail_relay_queue_messages*)"
                   "[BODY] == pat(*mail_relay_credential_placeholder*)"
                 ];
-                alert = "Mail relay queue backed up — sends are deferring (go-live: sops mail_relay_password is still the PLACEHOLDER and/or larsartmann.cloud is not yet verified in Resend; live: provider rejecting — check mailq + journalctl -u postfix -n 50 for the remote server reply)";
+                alert = "Mail Relay Queue check failed, one of two causes. (1) Scrape timeout: the node_exporter /metrics scrape outran its 15s budget during an I/O storm and the relay itself is fine; confirm from journalctl -u mail-relay-metrics (queue=0 means healthy) and node_exporter broken-pipe lines, then re-check once the storm is over. (2) Queue really backed up: sends are deferring (go-live: sops mail_relay_password is still the PLACEHOLDER and/or larsartmann.cloud is not yet verified in Resend; live: provider rejecting; check mailq + journalctl -u postfix -n 50 for the remote server reply).";
               }
             ];
           };
