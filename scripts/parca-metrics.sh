@@ -78,4 +78,5 @@ fi
   printf 'parca_debuginfo_build_ids %s\n' "$build_ids"
 } >"$out"
 
+chmod 0644 "$out"
 mv -f "$out" "${out_dir}/parca.prom"
