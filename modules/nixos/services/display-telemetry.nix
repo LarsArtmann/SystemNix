@@ -35,9 +35,9 @@ _: {
       runtimeDir = "display-telemetry";
       telemetryFile = "/run/${runtimeDir}/telemetry.json";
       # "DP-1:ddc DP-2:plain" on the command line.
-      displayArgs = lib.concatMapStringsSep " " (
-        name: display: name + (if display.ddc then ":ddc" else ":plain")
-      ) cfg.displays;
+      displayArgs = lib.concatStringsSep " " (
+        lib.mapAttrsToList (name: display: name + (if display.ddc then ":ddc" else ":plain")) cfg.displays
+      );
       ddcWanted = lib.any (display: display.ddc) (builtins.attrValues cfg.displays);
     in
     {
@@ -58,13 +58,15 @@ _: {
         };
 
         displays = lib.mkOption {
-          type = lib.types.attrsOf (lib.types.submodule {
-            options.ddc = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-              description = "Read the display's own settings over DDC/CI while the desktop drives it.";
-            };
-          });
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options.ddc = lib.mkOption {
+                type = lib.types.bool;
+                default = false;
+                description = "Read the display's own settings over DDC/CI while the desktop drives it.";
+              };
+            }
+          );
           default = { };
           example = {
             "DP-1".ddc = true;
