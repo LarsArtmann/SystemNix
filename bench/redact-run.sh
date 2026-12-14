@@ -9,8 +9,9 @@
 # gets its line in SHA256SUMS recomputed, so `sha256sum -c SHA256SUMS` passes
 # on the copy too. A second run over the same directory changes nothing.
 # Nothing is written before the pass is sure to end well: a taken-out value
-# that sits in a file this script does not know stops it, with the directory
-# as it was. A directory under /mnt is refused: an archive is never edited.
+# that would sit in any file of the run afterwards, in a form this script
+# does not replace, stops it, with the directory as it was. A directory
+# under /mnt is refused: an archive is never edited.
 set -euo pipefail
 
 # Columns are counted in bytes, whatever locale the caller has: lsblk's table
@@ -24,76 +25,85 @@ die() {
   exit 1
 }
 
+# A line of a CRLF file keeps its CR: it is taken off before a rule reads the
+# line, and every print puts it back.
+readonly STRIP_CR='{
+  cr = ""
+  if ($0 ~ /\r$/) { cr = "\r"; sub(/\r$/, "") }
+}'
+
 # A value that says nothing (Not Specified, To Be Filled By O.E.M., one
-# repeated character) is no identifier and stays where it is.
+# repeated character, the mark itself or its head) is no identifier and stays.
+# Only a value that can be searched for is collected: five characters or more,
+# with a digit in them.
 readonly SAYS_NOTHING='
   function says_nothing(value,   first, i) {
     if (value == "" || value == mark || value == "Not Specified") return 1
+    if (substr(mark, 1, length(value) - 1) ">" == value) return 1
     if (value ~ /^To Be Filled By O\.E\.M\.?$/) return 1
     if (value == "Default string" || value == "None" || value == "Unknown") return 1
     if (value == "No Enclosure") return 1
     first = substr(value, 1, 1)
     for (i = 2; i <= length(value); i++) if (substr(value, i, 1) != first) return 0
     return 1
+  }
+  function keep_value(value) {
+    if (value ~ /[0-9]/ && length(value) >= 5) print value >> keep
   }'
 
-# Lines with a key that names one unit.
+# Lines with a key that names one unit, and the OEM's own strings.
 redact_dmidecode() {
-  awk -v mark="$MARK" -v keep="$VALUES" "$SAYS_NOTHING"$'\n''
-    /^[ \t]*(Serial Number|UUID|Asset Tag|OEM-specific Information): / {
+  awk -v mark="$MARK" -v keep="$VALUES" "$STRIP_CR"$'\n'"$SAYS_NOTHING"$'\n''
+    /^[ \t]*(Serial Number|UUID|Asset Tag|OEM-specific Information|String [0-9]+): / {
       key = $0
       sub(/: .*$/, ":", key)
       value = $0
       sub(/^[^:]*: */, "", value)
       if (!says_nothing(value)) {
-        if (value ~ /[0-9]/ && length(value) >= 5) print value >> keep
+        keep_value(value)
         $0 = key " " mark
       }
-      print
+      print $0 cr
       next
     }
-    /^[ \t]*String [0-9]+: ./ {
-      key = $0
-      sub(/: .*$/, ":", key)
-      print key " " mark
-      next
-    }
-    { print }
+    { print $0 cr }
   ' "$1"
 }
 
 # One column of a fixed-width table: the cell between the SERIAL and the
-# ROTA heading, on every row of a whole device. The cell keeps its width. A
-# partition's row opens with a tree glyph and carries no serial.
+# ROTA heading, on every row of a whole device. The cell keeps its width; a
+# column narrower than the mark gets the mark'"'"'s head, cut to the width. A
+# partition'"'"'s row opens with a tree glyph and carries no serial.
 redact_lsblk() {
-  awk -v mark="$MARK" -v keep="$VALUES" "$SAYS_NOTHING"$'\n''
+  awk -v mark="$MARK" -v keep="$VALUES" "$STRIP_CR"$'\n'"$SAYS_NOTHING"$'\n''
     !seen_heading && /^[ \t]*NAME .*SERIAL .*ROTA/ {
       first = index($0, "SERIAL")
       after = index($0, "ROTA")
       seen_heading = 1
-      print
+      print $0 cr
       next
     }
     seen_heading && /^[a-z]/ && first {
-      cell = substr($0, first, after - first)
-      value = cell
+      width = after - first
+      value = substr($0, first, width)
       gsub(/[ \t]/, "", value)
       if (!says_nothing(value)) {
-        if (value ~ /[0-9]/ && length(value) >= 5) print value >> keep
-        pad = after - first - length(mark)
-        $0 = substr($0, 1, first - 1) mark (pad > 0 ? sprintf("%" pad "s", "") : "") substr($0, after)
+        keep_value(value)
+        text = (width >= length(mark)) ? mark : substr(mark, 1, width - 1) ">"
+        pad = width - length(text)
+        $0 = substr($0, 1, first - 1) text (pad > 0 ? sprintf("%" pad "s", "") : "") substr($0, after)
       }
-      print
+      print $0 cr
       next
     }
-    { print }
+    { print $0 cr }
   ' "$1"
 }
 
 # The same two keys in lshw's JSON, as strings. A serial that is a MAC
 # address is a port, not a unit, and stays (the configuration publishes it).
 redact_lshw() {
-  awk -v mark="$MARK" -v keep="$VALUES" '
+  awk -v mark="$MARK" -v keep="$VALUES" "$STRIP_CR"$'\n'"$SAYS_NOTHING"$'\n''
     function is_mac(value) {
       return value ~ /^[0-9a-f:]+$/ && length(value) == 17 && gsub(/:/, ":", value) == 5
     }
@@ -103,18 +113,18 @@ redact_lshw() {
       value = substr($0, RLENGTH + 1)
       sub(/,[ \t]*$/, "", value)
       gsub(/^"|"$/, "", value)
-      if (!is_mac(value)) {
-        if (value ~ /[0-9]/ && length(value) >= 5) print value >> keep
+      if (!is_mac(value) && !says_nothing(value)) {
+        keep_value(value)
         $0 = substr($0, 1, RLENGTH) "\"" mark "\"" comma
       }
     }
-    { print }
+    { print $0 cr }
   ' "$1"
 }
 
 # What a README quotes as a serial: serial `...`.
 redact_readme() {
-  awk -v mark="$MARK" '
+  awk -v mark="$MARK" "$STRIP_CR"$'\n''
     {
       out = ""
       rest = $0
@@ -125,24 +135,33 @@ redact_readme() {
         out = out substr(rest, 1, i + 7) mark "`"
         rest = substr(tail, j + 1)
       }
-      print out rest
+      print out rest cr
     }
   ' "$1"
 }
 
-# A value the files above give up may sit in no other file of the run. Only
-# values that can be searched for are collected: five characters or more,
-# with a digit in them.
+# A value the files above give up may sit in no file of the run afterwards.
+# The four files are searched as this pass would leave them (their staged
+# copies), so a form this script does not replace in one of them stops the
+# pass too.
 no_leftovers() {
-  local run="$1" value file
+  local run="$1" value file look held
   [ -s "$VALUES" ] || return 0
   while IFS= read -r value; do
     while IFS= read -r file; do
+      look="$file"
+      held="still holds a value this script takes out elsewhere. Take it out there, by hand or by teaching this script that file, then run again"
       case "$file" in
-      "$run/README.md" | "$run/environment/dmidecode.txt" | "$run/environment/lsblk.txt" | "$run/environment/lshw.json") continue ;;
+      "$run/environment/dmidecode.txt") look="$tmp/1" ;;
+      "$run/environment/lsblk.txt") look="$tmp/2" ;;
+      "$run/environment/lshw.json") look="$tmp/3" ;;
+      "$run/README.md") look="$tmp/4" ;;
       esac
-      if grep -q -F -e "$value" -- "$file"; then
-        die "$file still holds a value this script takes out elsewhere. Take it out there first, by hand or by teaching this script that file, then run again. The search: grep -nF '$value' $file. Nothing was changed"
+      if [ "$look" != "$file" ]; then
+        held="would still hold a value this script takes out elsewhere, in a form this script does not replace. Take it out of that file by hand, then run again"
+      fi
+      if grep -q -F -e "$value" -- "$look"; then
+        die "$file $held. The search: grep -nF '$value' $file. Nothing was changed"
       fi
     done < <(find "$run" -type f | sort)
   done <"$VALUES"
@@ -155,7 +174,17 @@ refresh_sum() {
   stored="$(awk -v rel="$rel" '$2 == rel || $2 == "./" rel { print $2 }' "$run/SHA256SUMS")"
   [ -n "$stored" ] || return 0
   awk -v path="$stored" -v line="$(cd "$run" && sha256sum "$stored")" '$2 == path { print line; next } { print }' "$run/SHA256SUMS" >"$tmp/sums"
-  cat "$tmp/sums" >"$run/SHA256SUMS"
+  replace "$run/SHA256SUMS" "$tmp/sums"
+}
+
+# A file gives way to its new content by a rename, never by a write into it:
+# a write that fails halfway would leave the file cut, and the rename leaves
+# it as it was. The new file takes the old one's mode.
+replace() {
+  NEW="$1.redact-new"
+  install -m "$(stat -c %a "$1")" "$2" "$NEW"
+  mv -f "$NEW" "$1"
+  NEW=''
 }
 
 redact_run() {
@@ -204,7 +233,7 @@ redact_run() {
   for entry in "${changed[@]}"; do
     n="${entry%% *}"
     rel="${entry#* }"
-    cat "$tmp/$n" >"$run/$rel"
+    replace "$run/$rel" "$tmp/$n"
     refresh_sum "$run" "$rel"
     names+=("$rel")
   done
@@ -216,7 +245,8 @@ redact_run() {
   exit 2
 }
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+NEW=''
+trap 'rm -rf "$tmp"; [ -z "$NEW" ] || rm -f -- "$NEW"' EXIT
 VALUES="$tmp/values"
 for run in "$@"; do
   redact_run "$run"
