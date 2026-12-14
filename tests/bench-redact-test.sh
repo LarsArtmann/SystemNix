@@ -33,6 +33,16 @@ rota_lines_up() {
   awk 'NR == 2 { column = index($0, "ROTA") } NR == 3 { exit !(substr($0, column, 2) == "0 ") }' "$1"
 }
 
+# One pass of the script. What it said is printed when it did not exit with
+# the expected code: a failure is read where it happened.
+redact() {
+  local want="$1"
+  shift
+  "$redactScript" "$@" >"$out" 2>&1
+  rc=$?
+  [ "$rc" -eq "$want" ] || sed 's/^/      /' "$out"
+}
+
 # The checksum list as the archive makes it: over what the run wrote, which
 # does not include the list itself nor a README written afterwards.
 list_sums() {
@@ -114,8 +124,7 @@ echo "--- a run directory"
 run="$tmp/run"
 make_run "$run"
 out="$tmp/out"
-"$redactScript" "$run" >"$out" 2>&1
-rc=$?
+redact 0 "$run"
 check "the first pass exits 0" [ "$rc" -eq 0 ]
 check "the first pass names the four files" grep -qe 'took the identifiers out of 4 file(s): environment/dmidecode.txt environment/lsblk.txt environment/lshw.json README.md' "$out"
 for value in 8ABC123 S21JNXABCD1234A A200447030F43524 4C4C4544-0042-5A10-8038-B1C04F4D3532 0x03AB0001; do
@@ -138,8 +147,7 @@ check "lsblk's ROTA column still lines up" rota_lines_up "$run/environment/lsblk
 
 echo "--- a second pass"
 before="$(digest "$run")"
-"$redactScript" "$run" >"$out" 2>&1
-rc=$?
+redact 0 "$run"
 check "the second pass exits 0" [ "$rc" -eq 0 ]
 check "the second pass says there is nothing to do" grep -qe 'nothing to redact' "$out"
 check "the second pass changes no byte" [ "$before" = "$(digest "$run")" ]
@@ -151,8 +159,7 @@ make_run "$other"
 echo "disk serial S21JNXABCD1234A" >"$other/summary.txt"
 list_sums "$other"
 before="$(digest "$other")"
-"$redactScript" "$other" >"$out" 2>&1
-rc=$?
+redact 1 "$other"
 check "the pass fails" [ "$rc" -ne 0 ]
 check "the refusal names the file" grep -qe 'summary.txt still holds a value this script takes out elsewhere' "$out"
 check "the refusal names the search" grep -qeF "grep -nF 'S21JNXABCD1234A'" "$out"
@@ -161,17 +168,14 @@ check "the directory is as it was" [ "$before" = "$(digest "$other")" ]
 check "the checksum list passes there" sums_pass "$other"
 
 echo "--- what is refused"
-"$redactScript" /mnt/pool/archive/cpu-benchmarks/finn-2019-laptop/20261212T025221Z-nixos >"$out" 2>&1
-rc=$?
+redact 1 /mnt/pool/archive/cpu-benchmarks/finn-2019-laptop/20261212T025221Z-nixos
 check "a directory under /mnt is refused" [ "$rc" -ne 0 ]
 check "the refusal names the archive rule" grep -qe 'under /mnt: an archive keeps a run as it was recorded' "$out"
 mkdir -p "$tmp/not-a-run"
-"$redactScript" "$tmp/not-a-run" >"$out" 2>&1
-rc=$?
+redact 1 "$tmp/not-a-run"
 check "a directory without the three files is refused" [ "$rc" -ne 0 ]
 check "the refusal names the three files" grep -qe 'README.md, manifest.tsv and SHA256SUMS' "$out"
-"$redactScript" >"$out" 2>&1
-rc=$?
+redact 2
 check "no argument is the usage" [ "$rc" -eq 2 ]
 check "the usage names the script" grep -qe 'usage: bench/redact-run.sh <run directory>' "$out"
 
