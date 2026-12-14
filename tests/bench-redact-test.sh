@@ -129,8 +129,15 @@ echo "--- a run directory"
 run="$tmp/run"
 make_run "$run"
 out="$tmp/out"
+# What a redaction never does: lose a line.
+for file in environment/dmidecode.txt environment/lsblk.txt environment/lshw.json README.md; do
+  eval "lines_before_${file//[^a-z]/_}=y$(wc -l <"$run/$file")y"
+done
 redact 0 "$run"
 check "the first pass exits 0" [ "$rc" -eq 0 ]
+for file in environment/dmidecode.txt environment/lsblk.txt environment/lshw.json README.md; do
+  eval "check \"$file keeps every line\" [ \"\by$(wc -l <"$run/$file")y\" = \"\by\$lines_before_${file//[^a-z]/_}y\" ]"
+done
 check "the first pass names the four files" grep -qe 'took the identifiers out of 4 file(s): environment/dmidecode.txt environment/lsblk.txt environment/lshw.json README.md' "$out"
 for value in 8ABC123 S21JNXABCD1234A A200447030F43524 4C4C4544-0042-5A10-8038-B1C04F4D3532 0x03AB0001; do
   check "no file of the run holds $value any more" lacks "$value" "$run"
