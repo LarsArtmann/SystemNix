@@ -226,13 +226,14 @@ check "the directory is as it was" [ "$before" = "$(digest "$prose")" ]
 echo "--- an OEM string that sits in another file too"
 oem="$tmp/oem"
 make_run "$oem"
-echo "board 8ABC123[4]" >"$oem/notes.txt"
+sed -i 's/8ABC123\[4\]/5F[88]A1/' "$oem/environment/dmidecode.txt"
+echo "board 5F[88]A1" >"$oem/notes.txt"
 list_sums "$oem"
 before="$(digest "$oem")"
 redact 1 "$oem"
 check "the pass fails" [ "$rc" -ne 0 ]
 check "the refusal names the file" grep -qe 'notes.txt still holds a value this script takes out elsewhere' "$out"
-check "the refusal names the search" grep -qeF "grep -nF '8ABC123[4]' notes.txt" "$out"
+check "the refusal names the search" grep -qeF "grep -nF '5F[88]A1' notes.txt" "$out"
 check "the directory is as it was" [ "$before" = "$(digest "$oem")" ]
 
 echo "--- a SERIAL column too narrow for the mark"
