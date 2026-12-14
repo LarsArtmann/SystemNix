@@ -12,7 +12,17 @@
 # failed.
 set -uo pipefail
 
-: "${deployScript:?}" "${verifyScript:?}" "${app:?}"
+# The scripts sit beside this test in the tree; the build sandbox names its
+# copies. The app (the store path of the deploy-broadwell program) is given by
+# name: without it the last section is skipped.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+deployScript="${deployScript:-$here/../scripts/broadwell-deploy.sh}"
+verifyScript="${verifyScript:-$here/../scripts/broadwell-verify.sh}"
+app="${app:-}"
+[ -f "$deployScript" ] && [ -f "$verifyScript" ] || {
+  echo "FAIL  the deploy and verify scripts were not found beside this test ($here/../scripts); set deployScript and verifyScript"
+  exit 1
+}
 tmp="$(mktemp -d)"
 fake="$tmp/fake"
 facts="$tmp/facts"
@@ -50,6 +60,7 @@ EOF
 cat > "$fake/nixos-rebuild" <<'EOF'
 #!/usr/bin/env bash
 printf 'nixos-rebuild %s\n' "$*" >> "$CALLS"
+printf 'NIX_SSHOPTS=%s\n' "${NIX_SSHOPTS:-}" >> "$CALLS"
 exit "${REBUILD_EXIT:-0}"
 EOF
 cat > "$fake/ssh" <<'EOF'
@@ -256,6 +267,7 @@ run test
 expect "an armed deploy to the anchored machine proceeds" rc_is 0
 expect "it rebuilds once, with the action and the target" called "nixos-rebuild test --flake .#broadwell --target-host root@192.0.2.10 --no-write-lock-file"
 expect "it rebuilds exactly once" count "^nixos-rebuild " 1
+expect "nixos-rebuild logs in with the script's own ssh options" called "NIX_SSHOPTS=-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=6"
 expect "it says the key is armed" says "client key     armed: the switch renders /run/secrets/ai-meter-client-key"
 expect "it names the door" says "ai-meter door  https://ai-meter-api.home.lan/health"
 expect "it names the LAN profile" says "lan profile    192.0.2.10/24,192.0.2.1  resolvers 192.0.2.53;192.0.2.151;"
@@ -270,7 +282,7 @@ expect "an unarmed deploy says why" says "does not carry broadwell's age recipie
 BROADWELL_TARGET=lars@192.0.2.99 run test /some/flake
 expect "BROADWELL_TARGET overrides the target" called "nixos-rebuild test --flake /some/flake#broadwell --target-host lars@192.0.2.99 --no-write-lock-file"
 expect "the flake URL is used for the facts" called "nix eval --json /some/flake#nixosConfigurations.broadwell"
-expect "the flake URL is used for the recipient pre-check" called "ssh -o BatchMode=yes -o ConnectTimeout=10 lars@192.0.2.99 cat /etc/ssh/ssh_host_ed25519_key.pub"
+expect "the flake URL is used for the recipient pre-check" called "ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=6 lars@192.0.2.99 cat /etc/ssh/ssh_host_ed25519_key.pub"
 
 echo "--- switch"
 run switch
@@ -287,6 +299,14 @@ expect "a failed switch runs the triage" says "--- triage: nixos-rebuild exited 
 expect "the triage names the expected system" says "expected  $TOPLEVEL"
 expect "the failed switch logs in once, for the triage" count " bash -s" 1
 expect_fed "the triage's stdin starts with the expected system" 1 starts 1 "EXPECTED='$TOPLEVEL'"
+
+# Switched, and gone: nixos-rebuild said 0, and no probe ran. That is no
+# success (unarmed, so the login that asks for the host key is not in the way).
+FACTS_JSON="$facts/unarmed.json" DROP_LATER=1 run switch
+expect "a machine lost after the switch exits 3" rc_is 3
+expect "it says the switch command itself succeeded" says "nixos-rebuild exited 0, but the post-switch probe could not run (ssh exit code 255)"
+expect "it names the way back" says "nixos-rebuild switch --rollback puts the previous generation back"
+expect "it still points at the verdict" says "nix run .#deploy-broadwell -- verify"
 
 echo "--- verify"
 run verify
@@ -336,6 +356,9 @@ FACTS_JSON="$facts/quoted.json" run verify
 expect_fed "a value with a single quote arrives whole" 1 starts 3 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/it'\\''s'"
 
 echo "--- the app"
+if [ -z "$app" ]; then
+  echo "skip   the app: not given (app=<store path of the deploy-broadwell program>)"
+else
 app_dir="$(dirname "$app")"
 if [ -x "$app" ]; then ok "the app's program is executable"; else bad "the app's program is not executable: $app"; fi
 if [ -f "$app_dir/broadwell-verify.sh" ] && cmp -s "$app_dir/broadwell-verify.sh" "$verifyScript"; then
@@ -358,6 +381,7 @@ if [ "$RC" -eq 0 ] && has_text "$OUT" "or verify:"; then ok "the shipped wrapper
 OUT="$("$app" frobnicate 2>&1)"
 RC=$?
 if [ "$RC" -eq 1 ] && has_text "$OUT" "nothing was deployed"; then ok "the shipped wrapper refuses an unknown action"; else bad "the shipped wrapper does not refuse an unknown action (exit $RC)"; fi
+fi
 
 echo "--- $pass passed, $failed failed"
 [ "$failed" -eq 0 ]
