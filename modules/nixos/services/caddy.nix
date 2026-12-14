@@ -1211,7 +1211,7 @@ _: {
                   extraConfig = ''
                     @clip path /api/tts_proxy/*
                     handle @clip {
-                      ${proxyTo ports.home-assistant}
+                      ${proxyTo ports.home-assistant { hostOverride = null; }}
                     }
                     handle {
                       respond 404
