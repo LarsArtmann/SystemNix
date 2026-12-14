@@ -62,10 +62,12 @@ make_run() {
     row() { printf '%-10s%7s %-5s %-8s %-26s %-16s %-5s %s\n' "$@"; }
     row NAME SIZE TYPE FSTYPE MODEL SERIAL ROTA TRAN
     row sda 465.8G disk '' 'Samsung SSD 850 EVO 500GB' S21JNXABCD1234A 0 sata
-    row '├─sda1' 1G part vfat '' '' 0 ''
+    # The tree glyph is two columns wide: it goes in after the columns are set.
+    row '+-sda1' 1G part vfat '' '' 0 ''
     row sdb 116.6G disk iso9660 'SanDisk 3.2 Gen1' A200447030F43524 1 usb
     echo '[exit 0]'
-  } >"$run/environment/lsblk.txt"
+  } >"$tmp/lsblk"
+  sed 's/^+-/├─/' "$tmp/lsblk" >"$run/environment/lsblk.txt"
   awk '{ sub(/^    /, "\t"); print }' >"$run/environment/dmidecode.txt" <<'EOF'
 Handle 0x0004, DMI type 1, 27 bytes
 System Information
