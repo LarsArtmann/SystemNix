@@ -136,7 +136,7 @@
 | Check | Result |
 | ----- | ------ |
 | Both close-out commits carry the footer as their last line | `git log -1 --format=%b 52e7eee0b`, `259130970`: `Task-Queue-ID: 000001a263f65075155433c5971d00000000` (03:07) |
-| My edits survived the daemon's sweeps | 05:51: six marker strings (one per file) found in HEAD with `git show HEAD:<file> \| grep -F`; the seven files clean against HEAD |
+| My edits survived the daemon's sweeps | 05:51: six marker strings (one per file) found in HEAD with `git show HEAD:<file>` piped to `grep -F`; the seven files clean against HEAD |
 | Hook verdicts | "All validation checks passed!" for both commits (`commit-*.log` in the scratch directory) |
 | TODO gate, read-only, 05:58:44, before this report existed | rc 0; `open queue rows 3598 exceed the ratchet cap 3555 (+43)`; `132 queue/library entry drift(s)`; 159 UNHARVESTED lines, none naming the task report |
 | Lease lifted | no `.tq` directory at 03:07, 05:51 and 05:57 |
