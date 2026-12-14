@@ -861,6 +861,48 @@ _: {
         '';
       };
 
+      options.services.home-assistant.displays = {
+        enable = lib.mkEnableOption ''
+          the display sensors: what the monitor and the TV are doing, read
+          from the display-telemetry sampler (services.display-telemetry), and
+          how many hours the load behind the metered plug drew power
+        '';
+
+        staleSeconds = lib.mkOption {
+          type = lib.types.ints.positive;
+          default = 90;
+          description = ''
+            A display telemetry sample older than this many seconds turns
+            every display sensor unavailable, so a dead sampler cannot pass
+            old readings off as current ones. Six sampler intervals at the
+            default: one missed sample is no outage.
+          '';
+        };
+
+        monitorConnector = lib.mkOption {
+          type = lib.types.strMatching "[A-Za-z0-9-]+";
+          default = "DP-1";
+          description = "The DRM connector of the monitor, as services.display-telemetry.displays names it.";
+        };
+
+        tvConnector = lib.mkOption {
+          type = lib.types.strMatching "[A-Za-z0-9-]+";
+          default = "DP-2";
+          description = "The DRM connector of the TV, as services.display-telemetry.displays names it.";
+        };
+
+        loadWatts = lib.mkOption {
+          type = lib.types.addCheck lib.types.number (watts: watts >= 0);
+          default = 5;
+          description = ''
+            From this many watts up the metered plug counts as under load.
+            A display in standby draws under one watt, one that shows a
+            picture more than ten (measured 2026-12-14: 24.7 W at brightness
+            30, 0.3 W in standby).
+          '';
+        };
+      };
+
       options.services.home-assistant.pocketId = {
         enable = lib.mkOption {
           type = lib.types.bool;
