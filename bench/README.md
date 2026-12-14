@@ -9,13 +9,13 @@ LarsArtmann/SystemNix#152.
 
 ## Layout
 
-| Path                             | What                                                                                                                                                                                                      |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bench-run`                      | the runner: a warm-up, one process per test, an environment snapshot, a manifest and a summary. `./bench-run --list` prints every test with its category (40 on 2026-12-14)                               |
-| `toolchain/`                     | the pinned toolchain, a flake of its own with its own lock. Nothing in the tree imports it, on purpose: the tools stay on the nixpkgs revision the recorded runs were measured with                       |
-| `compare-installer-vs-nixos.sh`  | prints the comparison tables of a run's README: `compare-installer-vs-nixos.sh <first run directory> <second run directory>`                                                                              |
-| `redact-run.sh`                  | takes what identifies one physical machine out of a run directory before it is committed here: `redact-run.sh results/<machine>/<run>`. A second pass changes nothing; a directory on the pool is refused |
-| `results/<machine>/<timestamp>/` | one recorded run, complete                                                                                                                                                                                |
+| Path                             | What                                                                                                                                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bench-run`                      | the runner: a warm-up, one process per test, an environment snapshot, a manifest and a summary. `./bench-run --list` prints every test with its category (40 on 2026-12-14)                       |
+| `toolchain/`                     | the pinned toolchain, a flake of its own with its own lock. Nothing in the tree imports it, on purpose: the tools stay on the nixpkgs revision the recorded runs were measured with               |
+| `compare-installer-vs-nixos.sh`  | prints the comparison tables of a run's README: `compare-installer-vs-nixos.sh <first run directory> <second run directory>`                                                                      |
+| `redact-run.sh`                  | takes what identifies one physical machine out of a run directory before it is committed here: `redact-run.sh <run directory>`. A second pass changes nothing; a directory on the pool is refused |
+| `results/<machine>/<timestamp>/` | one recorded run, complete                                                                                                                                                                        |
 
 ## What is in a run directory
 
