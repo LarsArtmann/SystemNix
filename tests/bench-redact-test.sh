@@ -36,6 +36,9 @@ rota_lines_up() {
     END { exit !(off == 0 && NR > 3) }' "$1"
 }
 
+# lshw's file opens with the command it ran; the JSON is what follows.
+lshw_json_parses() { tail -n +2 "$1" | jq -e '.children[1].serial == "<redacted>"'; }
+
 # One pass of the script. What it said is printed when it did not exit with
 # the expected code: a failure is read where it happened.
 redact() {
@@ -148,13 +151,13 @@ check "Not Specified stays" holds 'Asset Tag: Not Specified' "$run/environment/d
 check "the product name stays" holds 'Product Name: Latitude E5450' "$run/environment/dmidecode.txt"
 check "a part number stays" holds 'Part Number: HMA41GS6AFR8N-TD' "$run/environment/dmidecode.txt"
 check "an OEM string loses its value" holds "String 1: $mark" "$run/environment/dmidecode.txt"
-check "the disk model stays in lsblk" holds "Samsung SSD 850 EVO 500GB $mark" "$run/environment/lsblk.txt"
+check "the disk model stays in lsblk" grep -Eqe 'Samsung SSD 850 EVO 500GB +<redacted>' "$run/environment/lsblk.txt"
 check "a MAC address, a port, stays in lshw" holds '"serial" : "20:47:47:aa:e3:99"' "$run/environment/lshw.json"
 check "the UUID is a string still" holds "\"uuid\" : \"$mark\"" "$run/environment/lshw.json"
 check "the README keeps its sentence" holds "disk (serial \`$mark\`)" "$run/README.md"
 check "the checksum list passes on the copy" sums_pass "$run"
 check "the README, written after the list, has no line in it" [ "$(awk '$2 == "./README.md"' "$run/SHA256SUMS" | wc -l)" -eq 0 ]
-check "lshw's JSON still parses" jq -e '.children[1].serial == "<redacted>"' "$run/environment/lshw.json"
+check "lshw's JSON still parses" lshw_json_parses "$run/environment/lshw.json"
 check "lsblk's ROTA column still lines up" rota_lines_up "$run/environment/lsblk.txt"
 
 echo "--- a second pass"
