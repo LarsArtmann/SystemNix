@@ -130,4 +130,12 @@ Not a new question: the lock row (`TODO_LIST.md:599`) is the standing owner ask 
 | TODO gate (`scripts/check-todo-system.sh`) on the final tree | rc 0, `OK: TODO queue/library structure clean`; three WARN classes, none naming this report or the new rows: 3598 open rows against the ratchet cap 3555 (3593 before this pass, so the cap was already exceeded by 38), 159 unharvested §f-bearing reports, and the pre-existing queue/library drift set |
 | Formatter | documentation only; no `.nix` file touched |
 
+## Re-verification appendix (2026-12-14 18:21, the queue's second reporting run of this window)
+
+Written by the next dispatch of the same done prompt; the full pass is `docs/status/2026-12-14_18-25_window-reverification-five-task-window-20261130-1212-report-of-00-42-requeued-by-slow-verify-gate-pi-dns-probe-deployed.md`. The text above is left as written. Three corrections, read live at generation 1053:
+
+- **Scope line and section h: "138,564 facts" is a line count**, not a fact count (`tq facts` wraps a fact's detail over several lines). The journal held 4,749 facts inside the window and 36,363 at 18:19:37; every per-type count of section h is right (recounted).
+- **Section b.1: the ledger has a reading since 2026-12-14.** `storage_collector_dir_bytes{path="/var/lib/monitor365-server"} 84923668974` is in the textfile (first walk: the collector's start-up refresh of the 10:32 deploy, the gate bypassed; last success 18:12:02). `TODO_LIST.md` rows 166 and 168 are ticked; the gate is unchanged and still skips the walk on a stormy day (29 logged skips between 01:07 and 15:12).
+- **Section b.3: the Pi runs the probe fix since its deploy of 2026-12-14 17:27** (`2a21f2baa`, generation 10), and `.53` left evo-x2 seven times that day before that deploy.
+
 Task-Queue-ID: 000001a26af0da8c49793174f29400000000
