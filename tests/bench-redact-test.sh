@@ -196,6 +196,16 @@ check "the refusal says nothing was changed" grep -qe 'Nothing was changed' "$ou
 check "the directory is as it was" [ "$before" = "$(digest "$other")" ]
 check "the checksum list passes there" sums_pass "$other"
 
+echo "--- a file the checksum list names twice"
+twice="$tmp/twice"
+make_run "$twice"
+awk '$2 == "./environment/dmidecode.txt"' "$twice/SHA256SUMS" >>"$twice/SHA256SUMS"
+before="$(digest "$twice")"
+redact 1 "$twice"
+check "the pass fails" [ "$rc" -ne 0 ]
+check "the refusal names the file and the rule" grep -qe 'SHA256SUMS of .* names environment/dmidecode.txt more than once; nothing was changed' "$out"
+check "the directory is as it was" [ "$before" = "$(digest "$twice")" ]
+
 echo "--- what is refused"
 redact 1 /mnt/pool/archive/cpu-benchmarks/finn-2019-laptop/20261212T025221Z-nixos
 check "a directory under /mnt is refused" [ "$rc" -ne 0 ]
