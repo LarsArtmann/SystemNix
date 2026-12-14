@@ -199,7 +199,7 @@
       }
 
       sample() {
-        local started displays='{}' spec connector mode dir status enabled dpms model serial bus reply
+        local started collected='{}' spec connector mode dir status enabled dpms model serial bus reply
         started=$(date +%s)
         for spec in "''${displays[@]}"; do
           connector=''${spec%%:*}
@@ -223,7 +223,7 @@
           else
             note_ddc_state "$connector" skipped
           fi
-          displays=$(jq -cn \
+          collected=$(jq -cn \
             --arg connector "$connector" \
             --arg model "$model" \
             --arg serial "$serial" \
@@ -231,7 +231,7 @@
             --arg enabled "$enabled" \
             --arg dpms "$dpms" \
             --argjson ddc "$reply" \
-            --argjson displays "$displays" \
+            --argjson displays "$collected" \
             '$displays + { ($connector): {
                  model: ($model | if . == "" then null else . end),
                  serial: ($serial | if . == "" then null else . end),
@@ -241,7 +241,7 @@
                  ddc: $ddc
                } }')
         done
-        write_sample "$started" "$displays"
+        write_sample "$started" "$collected"
       }
 
       [ "$#" -ge 4 ] || {
