@@ -1,6 +1,6 @@
 # Services task close-out committed from its original session: lease proven, isolated commit flow works, its working-tree merge failed once; what I forgot and what stays open (2026-12-14 05:57)
 
-**Session:** interactive `crush -y`, pid 3911144 (started 2026-12-13 22:14:19), the original session of queue task `000001a263f65075155433c5971d00000000` ("services", 5 items). This report covers its close-out run of 2026-12-14 01:31 to 03:08 and this status pass of 05:50 to 06:00. Tree at `c341185c8` while writing. The task's own report is [2026-12-12_16-18_task-000001a263f65075155433c5971d00000000.md](./tasks/2026-12-12_16-18_task-000001a263f65075155433c5971d00000000.md); its 50 follow-ups stay valid and are not repeated here.
+**Session:** interactive `crush -y`, pid 3911144 (started 2026-12-13 22:14:19), the original session of queue task `000001a263f65075155433c5971d00000000` ("services", 5 items). This report covers its close-out run, finished 2026-12-14 03:08, and this status pass of 05:50 to 06:00. Tree at `c341185c8` while writing. The task's own report is [2026-12-12_16-18_task-000001a263f65075155433c5971d00000000.md](./tasks/2026-12-12_16-18_task-000001a263f65075155433c5971d00000000.md); its 50 follow-ups stay valid and are not repeated here.
 
 **Verdict:** The close-out is DONE and in master (`52e7eee0b`, `259130970`): report complete, four rows corrected on both surfaces, runbook, CHANGELOG, two lessons in `AGENTS.md`. The item work is 3 of 5 done; the DNS failover drill is half done (fix live on evo-x2, the Pi not deployed) and one row is the owner's alone. This status adds what I forgot (d), what I did badly (d), what is still to improve (e) and 24 next things (f). None of the 24 is in the queue: see the harvest line under f.
 
@@ -22,7 +22,7 @@
 
 ## b) Partially done
 
-- **Item 2, the failover drill.** The probe fix is live on evo-x2 since 2026-12-13 00:10:26 (0 defect lines since, 3 `failed (exited with status 9)` at the deploy windows). Not deployed on rpi3-dns (still `rpi3-dns-sd-card-27.05.20261201.c555305`, no `keepalived_script` user, `track script chk_dns not found` in its log). Not measured: what a LAN client got from `.53` inside the three windows.
+- **Item 2, the failover drill.** The probe fix is live on evo-x2 since 2026-12-13 00:10:26 (0 defect lines since; 4 `VRRP_Script(chk_dns) succeeded`, 3 `failed (exited with status 9)`). Not deployed on rpi3-dns (still `rpi3-dns-sd-card-27.05.20261201.c555305`, no `keepalived_script` user, `track script chk_dns not found` in its log). Not measured: what a LAN client got from `.53` inside the three windows.
 - **Coexistence with the window closeout.** I waited for its commit `f93cc0373` (01:44:55) and built on top. Two citations in its appendix of my report (a `task.failed … agent closeout cancelled` line and a `task.completed` line) I could not find in the journal; they stand unverified.
 - **Lease and isolated commit flow.** Both work and are written down, but as prose in `AGENTS.md` and as scratch scripts under `~/.cache/kg-battery/close2/`. Nothing reusable is in the repo.
 - **Task report header.** It says the close-out finished at 02:44; the second commit followed at 03:04 and is named in an appendix bullet, not in the header.
@@ -44,19 +44,17 @@
 
 | # | What | Cost | State |
 | - | ---- | ---- | ----- |
-| 1 | The working-tree step of the first flow was never rehearsed (the dry run stopped before it) and was wrong in its design: it re-ran the edit script on the shared tree, whose anchors no longer exist once HEAD carries the edits. From the commit (02:45:07) to about 02:50 the four shared files (`TODO_LIST.md` is not among them; `CHANGELOG.md`, `AGENTS.md`, `docs/todo/services.md`, `docs/todo/pipeline.md`) lacked their just-committed hunks in the working tree. A whole-file commit by any session in those five minutes would have reverted mine | about 5 minutes of exposure; 15 minutes of hand repair | Repaired by `git merge-file` (three clean; one false conflict on adjacent rows in `services.md`). Method changed, recorded in `AGENTS.md` and the report (`259130970`), and the corrected step then ran unattended |
-| 2 | My runbook edit left one code fence without its partner. Two content reviews of the dry diff missed it; the hook's link check caught it in the rehearsal (`BROKEN-ANCHOR: docs/agents/secrets.md -> ../services/rpi3-dns.md#secrets`), because the stray fence had hidden the `## Secrets` heading | one rehearsal round, 12 minutes | Fixed before anything landed; a fence-parity check was added to the editor |
+| 1 | The working-tree step of the first flow was never rehearsed (the dry run stopped before it) and was wrong in its design: it re-ran the edit script on the shared tree, whose anchors no longer exist once HEAD carries the edits. From the commit (02:45:07) to about 02:50 the four shared files (`CHANGELOG.md`, `AGENTS.md`, `docs/todo/services.md`, `docs/todo/pipeline.md`) lacked their just-committed hunks in the working tree. A whole-file commit by any session in those five minutes would have reverted mine | about 5 minutes of exposure (02:45 to about 02:50) | Repaired by `git merge-file` (three clean; one false conflict on adjacent rows in `services.md`). Method changed, recorded in `AGENTS.md` and the report (`259130970`), and the corrected step then ran unattended |
+| 2 | My runbook edit left one code fence without its partner. Two content reviews of the dry diff missed it; the hook's link check caught it in the rehearsal (`BROKEN-ANCHOR: docs/agents/secrets.md -> ../services/rpi3-dns.md#secrets`), because the stray fence had hidden the `## Secrets` heading | one rehearsal round | Fixed before anything landed; a fence-parity check was added to the editor |
 | 3 | I typed `rm -rf dry`. The house rule is `trash`, never `rm` | nothing deleted (a hook blocks `rm -r`, `-R`, `-f` in every Crush session); one lost round | Rule broken, outcome harmless |
 | 4 | `${PIPESTATUS[0]}` in the tool shell again; it expands empty there (written in `AGENTS.md` since November) | one lost round | Used a redirect and `$?` afterwards |
-| 5 | Four anchor texts typed from memory of the file instead of copied from it failed one after another (report header, verdict block, behaviour paragraph, g section), plus two section mix-ups (a sub-item placed in the wrong file's section; Appendix 2 defined after its first use) | six rounds, about 40 minutes (01:47 to 02:26) | Nothing was written by any failed run: the editor is all-or-nothing |
-| 6 | The first design needed clean shared files; I spent about 40 minutes on that and on the lease before choosing the worktree flow, which needs neither clean files nor a quiet tree for the commit itself | about 40 minutes | Superseded by the flow that worked |
-| 7 | On 2026-12-13 at about 23:00 I planned to append to the task report while the window closeout session was rewriting it. I was saved by the anchored editor refusing the changed header, not by a check for another writer | none in files; a collision was possible | From 01:31 I waited for its commit instead |
-| 8 | Script slips in my own tools: a path typed `~/cache`, a backtick join, three heredoc quoting errors, an edit that dropped a definition line | about six rounds | Each caught by a compile check or an anchor before any write |
+| 5 | Four anchor texts typed from memory of the file instead of copied from it failed one after another (report header, verdict block, behaviour paragraph, g section), plus two section mix-ups (a sub-item placed in the wrong file's section; Appendix 2 defined after its first use) | six rounds | Nothing was written by any failed run: the editor is all-or-nothing |
+| 6 | The first design needed clean shared files; I spent the first part of the run on that and on the lease before choosing the worktree flow, which needs neither clean files nor a quiet tree for the commit itself | the first part of the run | Superseded by the flow that worked |
+| 7 | On 2026-12-13 at about 23:00 I planned to append to the task report while the window closeout session was rewriting it. I was saved by the anchored editor refusing the changed header, not by a check for another writer | none in files; a collision was possible | From then on I waited for its commit instead |
+| 8 | Script slips in my own tools: a path typed `~/cache`, a backtick join, three heredoc quoting errors, an edit that dropped a definition line | several rounds | Each caught by a compile check or an anchor before any write |
 | 9 | No `docs/status/README.md` addendum for the task report | one missing pointer | Added with this status |
 | 10 | The task report header carries a finish time that the second commit outran | a stale sentence | Open (f 10) |
-| 11 | The queue closed this task on 2026-12-14 16:45 on the strength of a footerless placeholder draft the daemon had committed (`ec0b77ee1`; journal: `done preflight: closeout report already exists (docs/status)`). A draft closed a task | a paid close-out that the queue never asked for | Root cause is in the queue's preflight (e 2) |
-
-Correction of the date in row 11: the journal line is of 2026-12-12 16:45:48.
+| 11 | The queue closed this task on 2026-12-12 16:45:48 on the strength of a footerless placeholder draft the daemon had committed (`ec0b77ee1`; journal: `done preflight: closeout report already exists (docs/status)`). A draft closed a task | a paid close-out that the queue never asked for | Root cause is in the queue's preflight (e 2) |
 
 ### d2) What I forgot
 
@@ -83,7 +81,7 @@ Correction of the date in row 11: the journal line is of 2026-12-12 16:45:48.
 2. One editor for report and rows, with its checks, written before the first anchor: six failed dry runs were all anchor errors.
 3. Say the unverified part first: the two citations I could not find should have led my 03:08 summary, not sat in its middle.
 4. Close the loop in the same turn: addendum, glossary, header, read-through.
-5. Keep the turn short enough to finish: this run needed 100 minutes for a documentation commit; the task needed four turns over two days.
+5. Keep the turn short enough to finish: the part of this run after the window closeout's commit alone took 80 minutes (01:44:55 to 03:04:43) for a documentation commit, and the task needed several turns over three days.
 
 ## e) WHAT WE SHOULD IMPROVE (the system, most value first)
 
@@ -142,7 +140,7 @@ Correction of the date in row 11: the journal line is of 2026-12-12 16:45:48.
 | Hook verdicts | "All validation checks passed!" for both commits (`commit-*.log` in the scratch directory) |
 | TODO gate, read-only, 05:58:44, before this report existed | rc 0; `open queue rows 3598 exceed the ratchet cap 3555 (+43)`; `132 queue/library entry drift(s)`; 159 UNHARVESTED lines, none naming the task report |
 | Lease lifted | no `.tq` directory at 03:07, 05:51 and 05:57 |
-| Tree at 05:57 | HEAD `c341185c8`; 0 staged; 2 modified files of other sessions (`CHANGELOG.md`, `docs/todo/services.md`) and 1 untracked report of another session (05:49, Home Assistant) |
+| Tree | HEAD `c341185c8` at 05:57 with 0 staged; at 06:00 two files modified by other sessions (`CHANGELOG.md`, `docs/todo/services.md`); another session's untracked report of 05:49 (Home Assistant) was on disk at 05:57 |
 | Daemon | `batch queue full` for this repo from 01:18:11 to at least 05:58:13; sweeps landed 03:37:21 (`1f12ac09c`, 244 files, `--no-verify` heuristic), 03:43:50, 04:28:21, 05:55:44 |
 
 **Not proven:** what a LAN client received from `.53` inside the three windows; the two queue-journal citations named under b; why the daemon's batch queue is full; whether the 244-file sweep changed any row the task report cites (the gate's two counts did not move between 02:38 and 05:58).
