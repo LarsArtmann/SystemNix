@@ -281,7 +281,10 @@ let
   # sha256 of defaultRender, evaluated through the same renderModule with
   # the same stubs. It started 2026-11-28 at the render before the optional
   # fields below existed (2a4fd586…, still reproduced at 0c76dba83) and
-  # moved on 2026-12-03 for the glm-5.4 price row (280ec90d7). Any intended
+  # moved on 2026-12-03 for the glm-5.4 price row (280ec90d7) and on
+  # 2026-12-14 when the fastflowlm upstream left the defaults (owner
+  # directive: no FastFlowLM AI, iGPU only; it renders only while
+  # services.fastflowlm.enable is true). Any intended
   # change to the rendered defaults (an upstream, a client field, a price)
   # updates it: compute the new hash with the same stubs, after confirming
   # the old one on the previous revision. An unintended change is meant to
@@ -289,7 +292,7 @@ let
   # testScript below (`map (_: "")`) never evaluated these elements from
   # 2026-12-03 on, so no check failed; testScript forces the list with
   # deepSeq now, and every check was green on the day of the repair.
-  defaultRenderHash = "077efe20a1ca9a47a7ad4f3dad6714e7b1d9fa816103ee7833af9025e18d0fe6";
+  defaultRenderHash = "9babc0a3d164ba0bd4e39cbc11dfbf87c46f895a7c38a453e2fcf6ee6b342787";
 
   renderChecks = map (a: if a.assertion then null else throw "ai-meter module render: ${a.message}") [
     {
