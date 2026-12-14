@@ -153,15 +153,14 @@ refresh_sum() {
 redact_run() {
   local run="${1%/}" rel redactor n=0
   local -a changed=()
-  [ -d "$run" ] || die "$run is not a directory"
   case "$(realpath -m -- "$run")" in
   /mnt/*)
     die "$run is under /mnt: an archive keeps a run as it was recorded. Copy the run out of the archive first"
     ;;
   esac
+  [ -d "$run" ] || die "$run is not a directory"
   [ -f "$run/README.md" ] && [ -f "$run/manifest.tsv" ] && [ -f "$run/SHA256SUMS" ] ||
     die "$run is not a run directory (README.md, manifest.tsv and SHA256SUMS): nothing was changed"
-  local -a changed=()
   : >"$VALUES"
   # Each redacted file is made beside the run first and written only once
   # the whole pass is sure (no_leftovers).
