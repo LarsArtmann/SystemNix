@@ -74,4 +74,8 @@ One, and it is asked through `tq ask` rather than minted as a row (`TODO_LIST.md
 | `nix flake check` | not run by this pass (the fourth pass ran it: all checks passed in 7 minutes outside the pool) |
 | Queue writes | none: no row appended, reworded or ticked |
 
+## Re-verification appendix (2026-12-14 20:04, the queue's sixth reporting run of this window)
+
+This report's run raised its question at 19:50:12 (`tq ask` recorded it and said the run could not park on it) and exited at about 19:50. The kernel OOM killer killed a `nix` process of about 8 GB inside `tq-agent-pool.service` at 19:53:28 and again at 19:56:31, the pool's main process ended with the second (restart counter 5), and the task was released and re-claimed at 20:00:53 with no `task.completed` fact: a recorded question does not stop the re-claim. The text above is left as written; the sixth pass is `docs/status/2026-12-14_20-04_window-reverification-five-task-window-20261130-1212-sixth-reporting-run-parks-on-the-owners-question.md`, and every landing of this report is green there at HEAD.
+
 Task-Queue-ID: 000001a26af0da8c49793174f29400000000
