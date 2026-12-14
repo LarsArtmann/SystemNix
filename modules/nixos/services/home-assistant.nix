@@ -2,12 +2,17 @@
 # home-assistant — Home Assistant on the nixpkgs module (upstream's
 # "Core" install form, unsupported by the Home Assistant project since
 # 2025.12), adopted 2026-12-11 for one job: meter the display behind a
-# Shelly Plug M Gen3 and turn its kWh into PLN.
+# Shelly Plug M Gen3 and turn its kWh into PLN. Since 2026-12-14 it also
+# shows what the displays on the host are doing and how long they are on.
 #
 # Wraps the nixpkgs module (services.home-assistant) with SystemNix wiring:
 #   - configuration.yaml rendered from Nix (services.home-assistant.config):
 #     loopback HTTP behind the registry vHost, the shelly + energy
 #     components, one price helper and the "metered plug" sensors.
+#   - The display sensors (services.home-assistant.displays): the state of
+#     the monitor and the TV, what the monitor reports over DDC/CI (read
+#     from the display-telemetry sampler's file, services.display-telemetry),
+#     and the hours each display and the load behind the metered plug were on.
 #   - A build-time gate: the rendered configuration.yaml must pass Home
 #     Assistant's own config check at the version being deployed.
 #   - Loopback only; Caddy (hass.<domain>, plain vHost) is the only way in.
@@ -272,18 +277,37 @@ _: {
         ${readingsOf connector}
         {{ reading['${key}'] if reading['${key}'] is defined else none }}
       '';
-      # What the host does with a display, from the kernel's view of its
-      # connector: "showing" (the desktop sends it a picture), "blank" (it is
-      # connected and the desktop sends nothing) or "absent" (it is not
-      # connected: switched off, on another input, unplugged).
-      displayStateOf = connector: ''
-        ${displayOf connector}
+      # What a display is doing with this host's picture, from the kernel's
+      # view of its connector and from what the display itself reports over
+      # DDC/CI:
+      #   showing      the desktop sends a picture and the display shows it
+      #   other-input  the display is on, showing another device's input
+      #   asleep       the desktop sends a picture and the display ignores it
+      #                (standby, or switched off at its own button: measured
+      #                2026-12-14, the monitor then still answers DDC/CI,
+      #                draws 0.0 W, and its connector still reads dpms On)
+      #   silent       the desktop sends a picture and the display does not answer
+      #   blank        the display is connected and the desktop sends nothing
+      #   absent       the display is not connected: off, unplugged
+      # The kernel's view alone cannot tell "showing" from "asleep": both
+      # read connected, enabled and dpms On. A display without DDC/CI (the
+      # first argument false) is classified from the kernel's view only.
+      displayStateOf = readsDdc: connector: ''
+        ${readingsOf connector}
         {% if not display['connected'] | default(false) %}
           absent
         {% elif not display['enabled'] | default(false) or display['dpms'] | default("") != "On" %}
           blank
-        {% else %}
+        {% elif not ${lib.boolToString readsDdc} %}
           showing
+        {% elif reading['power_mode'] | default("") == "on" and (reading['input'] | default("")) is startswith("DisplayPort") %}
+          showing
+        {% elif reading['power_mode'] | default("") == "on" %}
+          other-input
+        {% elif reading['power_mode'] | default("") in ["standby", "off"] %}
+          asleep
+        {% else %}
+          silent
         {% endif %}
       '';
       telemetryAvailable = "{{ states('${telemetryEntity}') not in ['unknown', 'unavailable'] }}";
@@ -294,14 +318,14 @@ _: {
           unique_id = "monitor_state";
           icon = "mdi:monitor";
           availability = telemetryAvailable;
-          state = displayStateOf displays.monitorConnector;
+          state = displayStateOf true displays.monitorConnector;
         }
         {
           name = "TV state";
           unique_id = "tv_state";
           icon = "mdi:television";
           availability = telemetryAvailable;
-          state = displayStateOf displays.tvConnector;
+          state = displayStateOf false displays.tvConnector;
         }
         {
           name = "Monitor brightness";
@@ -318,6 +342,15 @@ _: {
           icon = "mdi:video-input-hdmi";
           availability = telemetryAvailable;
           state = readingOf displays.monitorConnector "input";
+        }
+        {
+          # What the monitor itself reports: on, standby or off. The plug
+          # reads 0.0 W in both of the latter.
+          name = "Monitor power mode";
+          unique_id = "monitor_power_mode";
+          icon = "mdi:power";
+          availability = telemetryAvailable;
+          state = readingOf displays.monitorConnector "power_mode";
         }
         {
           # The monitor's own counter of the hours it showed a picture.
@@ -356,16 +389,35 @@ _: {
         entity_id = entity;
         state = [ state ];
         type = "time";
-        start = if period == "today" then "{{ now().replace(hour=0, minute=0, second=0) }}" else "{{ now() - timedelta(days = 7) }}";
+        start =
+          if period == "today" then
+            "{{ now().replace(hour=0, minute=0, second=0) }}"
+          else
+            "{{ now() - timedelta(days = 7) }}";
         end = "{{ now() }}";
       };
       hoursSensors = [
-        (hoursInState "binary_sensor.metered_plug_load" "on" "Metered plug hours under load today" "metered_plug_hours_under_load_today" "today")
-        (hoursInState "binary_sensor.metered_plug_load" "on" "Metered plug hours under load last 7 days" "metered_plug_hours_under_load_last_7_days" "week")
-        (hoursInState "sensor.monitor_state" "showing" "Monitor hours showing today" "monitor_hours_showing_today" "today")
-        (hoursInState "sensor.monitor_state" "showing" "Monitor hours showing last 7 days" "monitor_hours_showing_last_7_days" "week")
+        (hoursInState "binary_sensor.metered_plug_load" "on" "Metered plug hours under load today"
+          "metered_plug_hours_under_load_today"
+          "today"
+        )
+        (hoursInState "binary_sensor.metered_plug_load" "on" "Metered plug hours under load last 7 days"
+          "metered_plug_hours_under_load_last_7_days"
+          "week"
+        )
+        (hoursInState "sensor.monitor_state" "showing" "Monitor hours showing today"
+          "monitor_hours_showing_today"
+          "today"
+        )
+        (hoursInState "sensor.monitor_state" "showing" "Monitor hours showing last 7 days"
+          "monitor_hours_showing_last_7_days"
+          "week"
+        )
         (hoursInState "sensor.tv_state" "showing" "TV hours showing today" "tv_hours_showing_today" "today")
-        (hoursInState "sensor.tv_state" "showing" "TV hours showing last 7 days" "tv_hours_showing_last_7_days" "week")
+        (hoursInState "sensor.tv_state" "showing" "TV hours showing last 7 days"
+          "tv_hours_showing_last_7_days"
+          "week"
+        )
       ];
 
       # The HTTP settings, rendered into Home Assistant's own store
@@ -447,7 +499,8 @@ _: {
             unit_of_measurement = "PLN";
             state = costOfPower "730.5";
           }
-        ] ++ displaySensors;
+        ]
+        ++ displaySensors;
         utility_meter = builtins.listToAttrs (
           map
             (cycle: {
@@ -623,11 +676,12 @@ _: {
                   (tile "sensor.monitor_state" "State")
                   (tile "sensor.monitor_brightness" "Brightness")
                   (tile "sensor.monitor_input_source" "Input source")
+                  (tile "sensor.monitor_power_mode" "Power mode")
                   (tile "binary_sensor.metered_plug_load" "Plug under load")
                 ];
                 grid_options = {
                   columns = 12;
-                  rows = 4;
+                  rows = 5;
                 };
               }
               {
@@ -1161,8 +1215,7 @@ _: {
           }
           {
             assertion =
-              dashboardEntities != [ ]
-              && lib.all (entity: builtins.elem entity moduleEntities) dashboardEntities;
+              dashboardEntities != [ ] && lib.all (entity: builtins.elem entity moduleEntities) dashboardEntities;
             message = "services.home-assistant: the Energy cost dashboard names an entity this module does not define: ${builtins.concatStringsSep ", " (lib.subtractLists moduleEntities dashboardEntities)} (a typo there is a card reading \"Entity not found\" and no error at build time)";
           }
           {
