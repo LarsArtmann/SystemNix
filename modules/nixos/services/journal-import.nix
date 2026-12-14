@@ -18,10 +18,10 @@
 #   - journal.yaml source_mappings remains the SINGLE source of truth for
 #     which balances are in bookkeeping scope. The import side derives the
 #     mapped-ID list from `journal status` (the kernel's own rendering of
-#     journal.yaml) and skips staging files for unmapped balances (Helpless
-#     AI, personal, Astride — facts from those reject loudly upstream, so
-#     filtering here is noise control, not scope change). If the coverage
-#     table parses EMPTY, the unit FAILS LOUD (status format drift) and
+#     journal.yaml) and skips staging files for unmapped balances (one
+#     business profile, personal, Astride — facts from those reject loudly
+#     upstream, so filtering here is noise control, not scope change). If the
+#     coverage table parses EMPTY, the unit FAILS LOUD (status format drift) and
 #     deletes nothing — silent-skip is the one failure mode this design
 #     refuses.
 #   - the export side needs no balance list: it exports every Wise balance
