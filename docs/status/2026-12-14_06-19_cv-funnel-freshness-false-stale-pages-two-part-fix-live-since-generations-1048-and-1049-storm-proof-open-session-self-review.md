@@ -1,6 +1,6 @@
 # CV funnel freshness: every "stale" page was a latency page. Both fixes are live (generations 1048 and 1049); the storm proof is still open. Status and self-review, 2026-12-14 06:19
 
-**Scope line.** This report covers one pool task, `000001a263f697cb7250937f420900000000` ("Gatus health check failing: Productivity/CV Funnel Freshness"), worked from 2026-12-13 21:18 to 2026-12-14 02:14 CET with a two hour pause (22:57 to 01:08), plus two follow-ups at 02:46 and from 05:52 on. It describes `git rev-parse --short HEAD` = `3930812c0` (read at 06:16).
+**Scope line.** This report covers one pool task, `000001a263f697cb7250937f420900000000` ("Gatus health check failing: Productivity/CV Funnel Freshness"), worked from 2026-12-13 21:18 to 2026-12-14 02:14 CET with a two hour pause (22:57 to 01:08), plus two follow-ups at 02:46 and from 05:52 on. It describes `git rev-parse --short HEAD` = `728979bd3` (read at 06:22).
 
 **Verified here (commands run at 05:52 to 06:16 on 2026-12-14):**
 
@@ -13,6 +13,7 @@
 - `scripts/check-todo-system.sh` rc 0, "OK: TODO queue/library structure clean" (06:02).
 - Earlier in the session: the evo-x2 toplevel eval in a frozen worktree (rc 0, 01:43 to 01:53), the checks and unit evals (rc 0, 02:00), 15 flake checks evaluated (rc 0, 02:12), gatus 5.38.0 scratch config accepts `240s` and panics on `240x`.
 - IO pressure at report time: `/proc/pressure/io` `some avg60` 4.55, `MemAvailable` 49.3 GiB. The storm of the night is over.
+- CV repo, read-only at 06:23: HEAD `325408ed5` is 4 commits past the rev SystemNix locks (`97d94057`); `internal/features/pipeline/handlers/staleness_read_handler.go` has no change in between; `sqliteOperationTimeout = 5 * time.Second`, `sqliteAllEventsTimeout = 180 * time.Second` and `SetMaxOpenConns(1)` are still there (`career-pipeline/eventstore/sqlite_eventstore.go`).
 
 **NOT verified here:**
 
@@ -52,7 +53,7 @@
 
 ## c) NOT STARTED
 
-1. **CV: stop a failed window read from escalating to a full journal scan** (`internal/features/pipeline/handlers/staleness_read_handler.go` at `97d94057`), and log a response the client never received as such. Other repo; its tree held another session's uncommitted files tonight; needs the owner's go (question 3). Still wanted: this is the durable fix.
+1. **CV: stop a failed window read from escalating to a full journal scan** (`internal/features/pipeline/handlers/staleness_read_handler.go` at `97d94057`), and log a response the client never received as such. Other repo: its HEAD `325408ed5` is 4 commits past that rev, the handler is unchanged in between, and other sessions committed there tonight (02:57). Needs the owner's go (question 3). Still wanted: this is the durable fix.
 2. **CV: a second read connection** so a fallback scan no longer blocks `/health` and every other read for up to 180 s. Not started: same repo, same reason.
 3. **CV: a journal-free freshness signal** (the scanner's own outcome). Not started: design decision (question 2).
 4. **SystemNix: an eval-level selftest** for the ceiling, the alert text and the memory envelope. Not started: queue intake (no row closed this session).
@@ -63,12 +64,12 @@
 1. **A broken file sat at HEAD for 2 min 42 s.** Daemon commit `08effeb1` (22:10:06) carried `cv.nix` with `undefined variable 'sseStatsClientTimeout'`; fixed by `c698529` (22:12:48). Cause: my batch edit applied 7 of 8 replacements, and I had not put the parse check in the same batch. `cv.nix` is forced by every evo-x2 eval, so every such eval of every session failed in that window. This breaks the standing rule to develop edits to eval-forced files in a throwaway worktree. Severity: low (short), fleet-wide.
 2. **My own probe made production worse.** From 22:47:06 to 22:48:39 a 93 s request of mine held cv-server's one connection: `/health` answered 503 in 106 of 154 probes and the checks `CV Health` and `PapDashboard Ingest` got failed results for 87 s. Self-inflicted, low severity, and exactly the load the task was about.
 3. **The same rule was broken a second time at 06:01.** I edited a comment in `cv.nix` and the session was cut before any check; on resume parse rc 0 and formatter canonical, so nothing broke. The daemon had already committed it (`68e3ba481`).
-4. **"Not deployed" aged twice.** At 23:08 my draft rows said part 1 was not deployed while generation 1048 had carried it since 00:38 is wrong to say: they said so before that deploy and were rewritten after 01:08. Correctly: at 01:08 I found part 1 live and rewrote the rows. Then at 02:14 four surfaces and the verdict said part 2 was "deploy pending"; it went live at 04:27 and the wording stayed until 05:57. My answer to "Is it deployed?" at 02:46 ("partly") was true at that minute. Severity: documentation only.
+4. **"Not deployed" aged twice.** The task report I closed at 22:45 said part 1 was "in tree, deploy pending"; another session's 23:46 deploy carried it live at 00:38, during my pause, and I corrected the report after 01:08. Then at 02:14 four surfaces and the verdict said part 2 was "deploy pending"; it went live at 04:27 and the wording stayed until 05:57. My answer to "Is it deployed?" at 02:46 ("partly") was true at that minute. Severity: documentation only.
 5. **A second storm failure went unrecorded for 2 h 41 min.** The 03:12 tick failed; nobody noted it until this report. It was a single tick with no page, which is the designed behaviour, but the only record was the result store.
 6. **Five statements of mine were wrong when first written**, each corrected in the same session: "fourteen seconds" of 503 (87 s), "eleven CV checks" (nine), "every fallback scan re-reads the journal from disk" and "the process stalled for minutes" (structural cause is proven, the stall's mechanism is not; comment softened at 06:01), a read rate attributed to the fallback scans (withdrawn), and in the addendum written at 05:55 "six passed" (seven, corrected at 06:18).
-7. **The session ran about ten times its budget.** The pool allows about 30 minutes for this class. The fix was finished at 22:25, 67 minutes after the start; the rest was proof under storm conditions, the two hour pause, and documentation until 02:14, then follow-ups at 02:46 and 05:52 to 06:19.
+7. **The session ran far past its budget.** The pool allows about 30 minutes for this class. From start to verdict were 4 h 56 min of wall time (2 h 45 min without the pause), and the follow-ups add about half an hour. The fix itself was finished at 22:25, 67 minutes after the start; the rest was proof under storm conditions and documentation.
 8. **The alert text hard-codes another repo's numbers.** "185s" and "180s" are CV constants copied into the alert causes, the runbook and the CHANGELOG; they drift when CV changes them.
-9. **Noticed, not investigated, not mine:** the auto-commit daemon committed nothing from 00:39 to 03:37, so my part 2 was uncommitted from 01:31 to 03:37 and then rode a 244-file batch; both deploys of the night (23:46 and 04:17) ended their activation with exit 4 on `pim-sync.service` and `service-health-check.service` and needed the anchor self-repair; in the storm Gatus could not deliver alerts to `localhost:8088`; the memory guard raised an alert at 05:56:24; an `OOMD Kills` alert fired at 01:53.
+9. **Noticed, not investigated, not mine:** the auto-commit daemon committed nothing from 00:39 to 03:37, so my part 2 was uncommitted from 01:31 to 03:37 and then rode a 244-file batch; both deploys of the night (23:46 and 04:17) ended their activation with exit 4 on `pim-sync.service` and `service-health-check.service` and needed the anchor self-repair; in the storm Gatus could not deliver alerts to `localhost:8088`; the memory guard raised an alert at 05:56:24; 11 OOMD alert lines from 00:57:45 to 01:53:39.
 
 ## e) WHAT WE SHOULD IMPROVE
 
@@ -137,7 +138,7 @@ Harvest state is per item. "Not harvested" items are recorded here on purpose: t
 
 1. **Keep or revert `MemoryMax` 2G on cv-server?** I raised a resource limit on my own at 01:31 under a "minimal fix" dispatch; it has been live since 04:27 (generation 1049). My recommendation is to keep it: the cgroup's high watermark events fell from about 5,600 an hour to 894 in 86 minutes, and nothing else claims the memory. Reverting is one line and a deploy. If you would rather rule on such changes before they deploy, tell me and the next one becomes a question first.
 2. **Should "CV Funnel Freshness" page when the host is reclaiming page cache hard and cv-server cannot read its journal for three minutes?** If no, I build the journal-free freshness signal in the CV repo (f.7) and make the stats check warn only. If yes, the page stays as it is and we accept storm pages until the upstream fix lands. I can measure both paths but not decide what the page is for.
-3. **Who lands the CV fix?** May a pool task work in the CV repo (its tree held another session's uncommitted files tonight), or do you want to land it yourself? I can prepare the change and its tests as a patch against rev `97d94057` in the meantime.
+3. **Who lands the CV fix?** May a pool task work in the CV repo, or do you want to land it yourself? Its HEAD is 4 commits past the rev SystemNix locks (`97d94057`) and other sessions commit there; the handler itself is unchanged. Landing the fix also moves SystemNix's CV lock. I can prepare the change and its tests as a patch on top of `325408ed5` in the meantime.
 
 ## Bottom line
 
