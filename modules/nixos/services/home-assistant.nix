@@ -1049,23 +1049,22 @@ _: {
             ]
             ++ lib.optionals cfg.pocketId.enable [
               {
-                # The sign-in door: Home Assistant's login page must hand
-                # the browser to the Pocket ID sign-in. 200 here is Home
-                # Assistant's own password page, the shape of a Home
-                # Assistant that no longer runs the auth_oidc component
-                # (the build-time config gate catches that before a switch;
-                # only this sees it live). Gatus does not follow the 302.
+                # The component's own route, probed without a redirect: its
+                # callback answers 400 without a sign-in cookie, and 404 when
+                # the auth_oidc component is not loaded (Home Assistant then
+                # serves its own password page). Not the door itself
+                # (/auth/authorize, 302 to the welcome route): gatus follows a
+                # 302 to its own host and port over https and fails, which
+                # kept this check red from 2026-12-14 04:28 on. The
+                # build-time config gate catches a missing component before
+                # a switch; only this sees it live.
                 name = "Home Assistant Sign-in";
-                path = "/auth/authorize?response_type=code&client_id=https%3A%2F%2Fhass.${domain}%2F&redirect_uri=https%3A%2F%2Fhass.${domain}%2F";
+                path = "/auth/oidc/callback";
                 interval = "60s";
                 conditions = [
-                  "[STATUS] == 302"
-                  # Two globs instead of one with a literal question mark:
-                  # gatus-pattern-lint refuses that character inside pat().
-                  "[HEADERS] Location == pat(*/auth/oidc/welcome*)"
-                  "[HEADERS] Location == pat(*redirect_uri=*)"
+                  "[STATUS] == 400"
                 ];
-                alert = "Home Assistant's login page no longer hands the browser to the Pocket ID sign-in (expected 302 to /auth/oidc/welcome at hass.${domain}). Check: journalctl -u home-assistant -n 50 (auth_oidc lines). Runbook: docs/services/home-assistant.md";
+                alert = "Home Assistant's OpenID component is not serving its routes (expected 400 on /auth/oidc/callback at hass.${domain}; 404 means auth_oidc is not loaded and the login page is Home Assistant's own password page). Check: journalctl -u home-assistant -n 50 (auth_oidc lines). Runbook: docs/services/home-assistant.md";
               }
             ];
             homepage = {
