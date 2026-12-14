@@ -405,6 +405,19 @@
         # signoz-clickhouse-http owns that one on this host.
         home-assistant = 8117;
 
+        # wyoming-piper — the local text-to-speech server behind Home
+        # Assistant's announcements (services.home-assistant.announcements),
+        # loopback only. Not upstream's 10200: the first-party daemons of
+        # this host sit in this band.
+        wyoming-piper = 8119;
+
+        # home-assistant-media — a plain-HTTP listener on the LAN address
+        # through which the Google Cast speaker fetches the clips Home
+        # Assistant synthesizes for it: it resolves no LAN name and trusts
+        # no private certificate (Caddy site of the home-assistant module,
+        # the clip path only).
+        home-assistant-media = 8120;
+
         # tracking-papers-web — print-log history + gallery viewer
         # (services.tracking-papers-web), loopback-only; Caddy proxies
         # tracking-papers.home.lan to it (plain layer — no app auth).
