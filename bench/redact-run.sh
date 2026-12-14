@@ -46,7 +46,7 @@ redact_dmidecode() {
       value = $0
       sub(/^[^:]*: */, "", value)
       if (!says_nothing(value)) {
-        if (value ~ /[0-9]/) print value >> keep
+        if (value ~ /[0-9]/ && length(value) >= 5) print value >> keep
         $0 = key " " mark
       }
       print
@@ -79,7 +79,7 @@ redact_lsblk() {
       value = cell
       gsub(/[ \t]/, "", value)
       if (!says_nothing(value)) {
-        print value >> keep
+        if (value ~ /[0-9]/ && length(value) >= 5) print value >> keep
         pad = after - first - length(mark)
         $0 = substr($0, 1, first - 1) mark (pad > 0 ? sprintf("%" pad "s", "") : "") substr($0, after)
       }
@@ -104,7 +104,7 @@ redact_lshw() {
       sub(/,[ \t]*$/, "", value)
       gsub(/^"|"$/, "", value)
       if (!is_mac(value)) {
-        if (value ~ /[0-9]/) print value >> keep
+        if (value ~ /[0-9]/ && length(value) >= 5) print value >> keep
         $0 = substr($0, 1, RLENGTH) "\"" mark "\"" comma
       }
     }
@@ -130,7 +130,9 @@ redact_readme() {
   ' "$1"
 }
 
-# A value the files above give up may sit in no other file of the run.
+# A value the files above give up may sit in no other file of the run. Only
+# values that can be searched for are collected: five characters or more,
+# with a digit in them.
 no_leftovers() {
   local run="$1" value file
   [ -s "$VALUES" ] || return 0
@@ -152,8 +154,6 @@ refresh_sum() {
   # the run wrote; a README added afterwards is not in it, so there is no line to refresh.
   stored="$(awk -v rel="$rel" '$2 == rel || $2 == "./" rel { print $2 }' "$run/SHA256SUMS")"
   [ -n "$stored" ] || return 0
-  [ "$(printf '%s\n' "$stored" | wc -l)" -eq 1 ] ||
-    die "SHA256SUMS of $run names $rel more than once; its lines were not touched"
   awk -v path="$stored" -v line="$(cd "$run" && sha256sum "$stored")" '$2 == path { print line; next } { print }' "$run/SHA256SUMS" >"$tmp/sums"
   cat "$tmp/sums" >"$run/SHA256SUMS"
 }
@@ -194,7 +194,13 @@ redact_run() {
     echo "$run: nothing to redact"
     return 0
   fi
+  # And a file the list names twice would stop the pass half way through.
   local entry names=()
+  for entry in "${changed[@]}"; do
+    rel="${entry#* }"
+    [ "$(awk -v rel="$rel" '$2 == rel || $2 == "./" rel' "$run/SHA256SUMS" | wc -l)" -le 1 ] ||
+      die "SHA256SUMS of $run names $rel more than once; nothing was changed"
+  done
   for entry in "${changed[@]}"; do
     n="${entry%% *}"
     rel="${entry#* }"
