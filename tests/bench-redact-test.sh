@@ -12,6 +12,12 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mark='<redacted>'
 
+# The build sandbox has no /usr/bin/env: the script runs with the bash of
+# here, the one a user's PATH gives it.
+script="$tmp/redact-run.sh"
+sed "1s|^#!/usr/bin/env bash\$|#!$(command -v bash)|" "$redactScript" >"$script"
+chmod +x "$script"
+
 failures=0
 passes=0
 check() {
@@ -45,7 +51,7 @@ lshw_json_parses() { sed '1d;$d' "$1" | jq -e '.children[1].serial == "<redacted
 redact() {
   local want="$1"
   shift
-  "$redactScript" "$@" >"$out" 2>&1
+  "$script" "$@" >"$out" 2>&1
   rc=$?
   [ "$rc" -eq "$want" ] || sed 's/^/      /' "$out"
 }
