@@ -159,7 +159,7 @@
             next
           }
           $2 == "C0" && $3 == "C" { print "usage_hours=" $4; seen++; next }
-          $2 == "C9" && $3 == "CNC" { print "firmware=" hex(substr($5, 2)) "." hex(substr($6, 2)); seen++; next }
+          $2 == "C9" && $3 == "CNC" { print "firmware=\"" hex(substr($6, 2)) "." hex(substr($7, 2)) "\""; seen++; next }
           $2 == "D6" && $3 == "SNC" {
             print "power_mode_code=" $4
             if ($4 == "x01") print "power_mode=on"
