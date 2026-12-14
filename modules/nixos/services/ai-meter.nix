@@ -261,14 +261,16 @@
           base_url = "http://127.0.0.1:${toString ports.llama-chat}/v1";
           api_key = "unused";
         }
-        # Rendered only while the FastFlowLM server exists. Owner directive
-        # 2026-12-14: no NPU-backed AI on this host, the iGPU (llama-chat)
-        # is the only local brain, so no client can be routed to :52625.
-        ++ lib.optional (config.services.fastflowlm.enable or false) {
-          name = "fastflowlm";
-          base_url = "http://127.0.0.1:${toString ports.fastflowlm}/v1";
-          api_key = "unused";
-        }
+      ]
+      # Rendered only while the FastFlowLM server exists. Owner directive
+      # 2026-12-14: no NPU-backed AI on this host, the iGPU (llama-chat)
+      # is the only local brain, so no client can be routed to :52625.
+      ++ lib.optional (config.services.fastflowlm.enable or false) {
+        name = "fastflowlm";
+        base_url = "http://127.0.0.1:${toString ports.fastflowlm}/v1";
+        api_key = "unused";
+      }
+      ++ [
         {
           name = "llama-embeddings";
           base_url = "http://127.0.0.1:${toString ports.llama-embeddings}/v1";
