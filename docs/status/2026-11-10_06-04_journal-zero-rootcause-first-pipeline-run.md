@@ -15,7 +15,7 @@ in-scope transactions → landed all 7 coverage records → corrected the runboo
 | vHost end-to-end OK (LAN bypass)                     | `printf 'GET / HTTP/1.1…' \| openssl s_client -quiet -connect 192.168.1.150:443 -servername journal.home.lan` → `HTTP/1.1 200 OK`                                                                                                               |
 | sudo works in agent shells (this session)            | `sudo -n true` rc 0; `sudo -u bank-sync ls /mnt/pool/services/bank-sync/` OK (the 2026-11-07 NNP-exception note re-verified live)                                                                                                               |
 | Live DB is `data.db`                                 | mtime 2026-11-10 04:55 + `-wal` active + daemon cwd = dataDir + `data.db.pre-qonto-import.20261103-*.bak` lineage; `bank-sync.db.*` is the quarantined side-db-trap artifact (2026-10-17)                                                       |
-| bank-sync holdings census                            | read-only SQL (`mode=ro`): qonto **1080** tx (2022→2025-02), wise **116** tx on balances 22353148×66 / 28331642×31 / 22353271×19 = **Helpless.AI LLC** (balances→profiles JOIN), dates 2021-09→2025-04; **22 balances total**                   |
+| bank-sync holdings census                            | read-only SQL (`mode=ro`): qonto **1080** tx (2022→2025-02), wise **116** tx on balances 22353148×66 / 28331642×31 / 22353271×19 = **(name redacted)** (balances→profiles JOIN), dates 2021-09→2025-04; **22 balances total**                   |
 | The 7 in-scope Wise balances never synced statements | `sync_states` (all 7 mapped IDs): `last_error` EMPTY, `statement_coverage` EMPTY, `sync_from = 2026-11-09 04:10:3x` (identical across all 7 = one operation), `last_sync_at = 2026-11-10 04:26`, `consecutive_failures 0`                       |
 | SCA approval pending RIGHT NOW                       | `http://127.0.0.1:8097/metrics`: `bank_sync_sca_approval_pending 1`, `bank_sync_sync_total 284`, `sync_sustained_failure 0`, wise streak 0                                                                                                      |
 | Export CLI mechanics                                 | first attempt rc 1 `[Rejection:export.schema_format] --schema v1 emits JSON: use --format json`; with `--format json` rc 0 → transactions.v1 envelope (schema/generated_at/transactions/coverage); export is per-balance (`--balance` required) |
@@ -195,7 +195,7 @@ Rows 11-14, 19 are ROADMAP fuel, not tasks. Rows 16-18, 20 are reference-only wi
    backfill attempt Nov 7-9, I'll treat the reset as intended and only document it; if not,
    it becomes a §f.2 forensics bug with an unknown writer.
 3. **Is the two-entity scope (Artmann Technologies + Artmann Holding, per journal.yaml
-   decision #2) final — Helpless.AI LLC, personal, Astride permanently out?** All currently
-   synced Wise transaction history (116 tx) belongs to Helpless.AI LLC; if that profile is
-   ever in scope, the mapping story (and this session's "0 in-scope facts" conclusion)
-   changes materially.
+   decision #2) final — the business profile (entity name redacted 2026-12-14), personal,
+   Astride permanently out?** All currently synced Wise transaction history (116 tx)
+   belongs to that business profile; if that profile is ever in scope, the mapping story
+   (and this session's "0 in-scope facts" conclusion) changes materially.
