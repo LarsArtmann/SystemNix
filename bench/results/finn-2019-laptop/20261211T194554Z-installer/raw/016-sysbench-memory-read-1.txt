@@ -1,0 +1,43 @@
+$ sysbench memory --threads=1 --memory-block-size=1M --memory-total-size=1T --memory-oper=read --time=$S run
+started: 2026-12-11T19:53:25+00:00  threads: 4  seconds: 30
+
+sysbench 1.0.20 (using system LuaJIT 2.1.1791890110)
+
+Running the test with following options:
+Number of threads: 1
+Initializing random number generator from current time
+
+
+Running memory speed test with the following options:
+  block size: 1024KiB
+  total size: 1048576MiB
+  operation: read
+  scope: global
+
+Initializing worker threads...
+
+Threads started!
+
+Total operations: 544711 (18155.72 per second)
+
+544711.00 MiB transferred (18155.72 MiB/sec)
+
+
+General statistics:
+    total time:                          30.0001s
+    total number of events:              544711
+
+Latency (ms):
+         min:                                    0.05
+         avg:                                    0.05
+         max:                                    0.69
+         95th percentile:                        0.06
+         sum:                                29908.93
+
+Threads fairness:
+    events (avg/stddev):           544711.0000/0.00
+    execution time (avg/stddev):   29.9089/0.00
+
+
+exit: 0
+duration_s: 30

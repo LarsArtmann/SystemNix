@@ -1,0 +1,3 @@
+$ cat /proc/cmdline
+initrd=\EFI\nixos\ybg885vwssd5wwal704nidjrlh5h0wsk-initrd-linux-6.18.67-initrd.efi init=/nix/store/30qi8x63ba65xmpxicvap65ldw2cp07k-nixos-system-broadwell-27.05.20261209.a349d4b/init root=fstab loglevel=4 lsm=landlock,yama,bpf
+[exit 0]

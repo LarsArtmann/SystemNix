@@ -10,8 +10,14 @@
 #     components, one price helper and the "metered plug" sensors.
 #   - A build-time gate: the rendered configuration.yaml must pass Home
 #     Assistant's own config check at the version being deployed.
-#   - Loopback only; Caddy (hass.<domain>, plain vHost: Home Assistant signs
-#     users in itself) is the only way in.
+#   - Loopback only; Caddy (hass.<domain>, plain vHost) is the only way in.
+#     Users sign in through Pocket ID. Home Assistant 2026.12 has no OpenID
+#     sign-in of its own and takes none from a custom integration, so the
+#     auth_oidc custom component (hass-oidc-auth, nixpkgs) takes over the
+#     login page: it runs the Pocket ID sign-in and then finishes Home
+#     Assistant's own login flow for the account the Pocket ID user is
+#     linked to (the owner's). The owner's password stays as the break-glass
+#     login.
 #
 # Facts measured before this module landed (2026-12-11, Home Assistant
 # 2026.11.3 from the locked nixpkgs, scratch boots on evo-x2; the gate facts
@@ -124,6 +130,24 @@ _: {
         ;
       port = ports.home-assistant;
       url = "https://hass.${domain}";
+
+      # The Pocket ID client the registry entry declares (below), read back
+      # for the assertion that keeps the two halves of the sign-in together.
+      pocketIdClient = config.services.integration.home-assistant.oidc or null;
+      # `?` first: a half-cleared registration (an empty attrset) must reach
+      # the assertion, not an "accessed but has no value" eval error.
+      pocketIdClientRegistered =
+        pocketIdClient != null
+        && builtins.all (field: pocketIdClient ? ${field} && pocketIdClient.${field} != null) [
+          "clientId"
+          "callbackURLs"
+          "isPublic"
+          "pkceEnabled"
+        ]
+        && pocketIdClient.clientId == cfg.pocketId.clientId
+        && builtins.elem "${url}/auth/oidc/callback" pocketIdClient.callbackURLs
+        && pocketIdClient.isPublic
+        && pocketIdClient.pkceEnabled;
 
       # Watts and kWh through every Shelly device. Both templates walk the
       # sensor domain and keep the sensors whose config entry belongs to the
@@ -307,7 +331,49 @@ _: {
           show_in_sidebar = true;
           require_admin = false;
         };
+      }
+      // pocketIdConfig;
+
+      # The Pocket ID sign-in as the auth_oidc custom component reads it.
+      pocketIdConfig = lib.optionalAttrs cfg.pocketId.enable {
+        auth_oidc = {
+          client_id = cfg.pocketId.clientId;
+          discovery_url = "https://auth.${domain}/.well-known/openid-configuration";
+          display_name = "Pocket ID";
+          features = {
+            # No welcome page: the login page goes straight to Pocket ID.
+            default_redirect = true;
+            # A Pocket ID identity never gets an account of its own. The one
+            # whose username equals a password account's is linked to that
+            # account by its first sign-in (here: the owner's, "lars");
+            # every other identity is denied.
+            require_existing_user = true;
+            automatic_user_linking = true;
+            # The public address is https, whatever the hop from Caddy
+            # says: Pocket ID accepts only the https callback registered
+            # for the client.
+            force_https = true;
+          };
+        };
       };
+
+      customComponents = lib.optionals cfg.pocketId.enable [
+        pkgs.home-assistant-custom-components.auth_oidc
+      ];
+
+      # The custom components in the layout the unit links them into Home
+      # Assistant's config dir (one entry per component domain), for the
+      # config gate: without them the check rejects the YAML key of a
+      # custom component as an unknown integration.
+      customComponentsDir = pkgs.linkFarm "home-assistant-custom-components" (
+        lib.concatMap (
+          component:
+          lib.mapAttrsToList (domain: _: {
+            name = domain;
+            path = "${component}/custom_components/${domain}";
+          }) (builtins.readDir "${component}/custom_components")
+        ) customComponents
+      );
 
       dashboardFile = "energy-cost.yaml";
       heading = text: {
@@ -659,6 +725,9 @@ _: {
             passedConfigFile = config.environment.etc."home-assistant/configuration.yaml".source;
             # The integrations the owner adds in the UI; configuration.yaml never names them.
             promisedComponents = builtins.toJSON cfg.extraComponents;
+            # Linked as the unit links them at start: the check must find a
+            # custom component to validate its YAML key.
+            inherit customComponentsDir;
           }
           ''
             set -eu
@@ -666,6 +735,7 @@ _: {
             export PROMISED_COMPONENTS="$promisedComponents"
             mkdir config
             cp "$passedConfigFile" config/configuration.yaml
+            ln -s "$customComponentsDir" config/custom_components
             status=0
             PYTHONPATH=${cfg.finalPackage.pythonPath} \
               ${pythonWithHa}/bin/python ${configCheckScript} "$PWD/config" > result.json || status=$?
@@ -791,6 +861,30 @@ _: {
         '';
       };
 
+      options.services.home-assistant.pocketId = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Sign in through Pocket ID instead of a Home Assistant password.
+            The auth_oidc custom component takes over Home Assistant's login
+            page: the browser goes to Pocket ID, signs in with its passkey
+            and comes back signed in as the owner account. The owner's
+            password account stays as the break-glass login.
+          '';
+        };
+
+        clientId = lib.mkOption {
+          type = lib.types.strMatching "[a-z0-9][a-z0-9-]*";
+          default = "home-assistant";
+          description = ''
+            Id of the Pocket ID client this module registers for Home
+            Assistant (a public client with PKCE). Another id registers a
+            second client and leaves the first behind.
+          '';
+        };
+      };
+
       config = lib.mkIf cfg.enable {
         assertions = [
           {
@@ -821,6 +915,33 @@ _: {
               && lib.all (entity: builtins.elem entity meteredEntities) dashboardEntities;
             message = "services.home-assistant: the Energy cost dashboard names an entity this module does not define: ${builtins.concatStringsSep ", " (lib.subtractLists meteredEntities dashboardEntities)} (a typo there is a card reading \"Entity not found\" and no error at build time)";
           }
+          {
+            assertion = !cfg.pocketId.enable || pocketIdClientRegistered;
+            message = "services.home-assistant: Pocket ID sign-in is on, but the Pocket ID client it needs is not registered. services.integration.home-assistant.oidc must be the client this module declares: the clientId under services.home-assistant.pocketId, callback ${url}/auth/oidc/callback, public with PKCE. Pocket ID refuses the sign-in redirect otherwise";
+          }
+          {
+            assertion =
+              !cfg.pocketId.enable
+              || builtins.any (
+                component: builtins.pathExists "${component}/custom_components/auth_oidc"
+              ) cfg.customComponents;
+            message = "services.home-assistant.customComponents must carry auth_oidc while Pocket ID sign-in is on: it is the integration whose YAML key services.home-assistant.config renders";
+          }
+          {
+            # The YAML key and the registry entry are two readings of one id:
+            # a split between them is a redirect Pocket ID refuses.
+            assertion =
+              !cfg.pocketId.enable
+              || (pocketIdClientRegistered && pocketIdClient.clientId == haConfig.auth_oidc.client_id);
+            message = "services.home-assistant: the registry entry must register the client configuration.yaml names (auth_oidc client_id): Pocket ID answers a client it does not know with an error page at sign-in, and nothing says so at build time";
+          }
+          {
+            assertion =
+              !cfg.pocketId.enable
+              || !(cfg.config.homeassistant or { } ? auth_providers)
+              || cfg.config.homeassistant.auth_providers == [ ];
+            message = "services.home-assistant.config must not name auth_providers under homeassistant while Pocket ID sign-in is on: Home Assistant loads a listed provider from its own package only, and the sign-in links a Pocket ID identity to an account of the password provider, which must stay in place";
+          }
         ];
 
         services.home-assistant = {
@@ -833,6 +954,7 @@ _: {
             "shelly"
             "energy"
           ];
+          inherit customComponents;
         };
 
         system.extraDependencies = [ cfg.configCheck ];
@@ -870,13 +992,32 @@ _: {
         };
 
         # Registry entry (docs/agents/integration-registry.md step 6): a
-        # plain vHost because Home Assistant signs users in itself.
+        # plain vHost, because the sign-in is Home Assistant's own (Pocket
+        # ID through the auth_oidc component), never forward-auth.
         services.integration = lib.optionalAttrs (options ? services.integration) {
           home-assistant = {
             inherit port;
             subdomain = "hass";
             vHost.layer = "plain";
             monitored = true;
+            # Home Assistant as a Pocket ID client (a native one, layer 1).
+            # Public with PKCE: no secret exists to leak, and Pocket ID
+            # accepts the callback only with the code challenge.
+            # null when the sign-in is off, never an empty set: the registry
+            # counts an entry that merely carries the key as a client and
+            # then fails on its missing name.
+            oidc =
+              if cfg.pocketId.enable then
+                {
+                  name = "Home Assistant";
+                  clientId = cfg.pocketId.clientId;
+                  callbackURLs = [ "${url}/auth/oidc/callback" ];
+                  isPublic = true;
+                  pkceEnabled = true;
+                  launchURL = "${url}/";
+                }
+              else
+                null;
             checks = [
               {
                 name = "Home Assistant";
@@ -904,6 +1045,27 @@ _: {
                   "[RESPONSE_TIME] < 2000"
                 ];
                 alert = "Home Assistant's backend no longer answers at hass.${domain} (the frontend check can stay green while views fail). Check: journalctl -u home-assistant -n 50. Runbook: docs/services/home-assistant.md";
+              }
+            ]
+            ++ lib.optionals cfg.pocketId.enable [
+              {
+                # The sign-in door: Home Assistant's login page must hand
+                # the browser to the Pocket ID sign-in. 200 here is Home
+                # Assistant's own password page, the shape of a Home
+                # Assistant that no longer runs the auth_oidc component
+                # (the build-time config gate catches that before a switch;
+                # only this sees it live). Gatus does not follow the 302.
+                name = "Home Assistant Sign-in";
+                path = "/auth/authorize?response_type=code&client_id=https%3A%2F%2Fhass.${domain}%2F&redirect_uri=https%3A%2F%2Fhass.${domain}%2F";
+                interval = "60s";
+                conditions = [
+                  "[STATUS] == 302"
+                  # Two globs instead of one with a literal question mark:
+                  # gatus-pattern-lint refuses that character inside pat().
+                  "[HEADERS] Location == pat(*/auth/oidc/welcome*)"
+                  "[HEADERS] Location == pat(*redirect_uri=*)"
+                ];
+                alert = "Home Assistant's login page no longer hands the browser to the Pocket ID sign-in (expected 302 to /auth/oidc/welcome at hass.${domain}). Check: journalctl -u home-assistant -n 50 (auth_oidc lines). Runbook: docs/services/home-assistant.md";
               }
             ];
             homepage = {

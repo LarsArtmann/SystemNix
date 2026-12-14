@@ -1,0 +1,6 @@
+$ bench_fio seqread-1M-qd16 read 1M libaio 16
+started: 2026-12-12T04:30:02+01:00  threads: 4  seconds: 30
+
+
+exit: 0
+duration_s: 30

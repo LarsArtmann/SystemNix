@@ -1,0 +1,16 @@
+$ stress-ng --cpu 1 --cpu-method matrixprod --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-cpu-1-matrixprod.yaml)"
+started: 2026-12-11T19:50:55+00:00  threads: 4  seconds: 30
+
+stress-ng: info:  [9080] setting to a 30 secs run per stressor
+stress-ng: info:  [9080] dispatching hogs: 1 cpu
+stress-ng: metrc: [9080] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [9080]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [9080] cpu               37281     30.00     29.93      0.00      1242.56        1245.68
+stress-ng: info:  [9080] skipped: 0
+stress-ng: info:  [9080] passed: 1: cpu (1)
+stress-ng: info:  [9080] failed: 0
+stress-ng: info:  [9080] metrics untrustworthy: 0
+stress-ng: info:  [9080] successful run completed in 30.01 secs
+
+exit: 0
+duration_s: 30

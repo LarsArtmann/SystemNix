@@ -1,0 +1,11 @@
+$ bench_compress random xz-9
+started: 2026-12-12T04:06:25+01:00  threads: 4  seconds: 30
+
+Benchmark 1: xz -9 -T1 -c /tmp/bench-run-input.2sBcq4/random.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    5.114 s   ±   0.045 s      5.081 s   …   5.166 s
+  Memory       211.2 MiB ±     0.0 MiB    211.1 MiB …   211.2 MiB
+ 
+
+exit: 0
+duration_s: 20

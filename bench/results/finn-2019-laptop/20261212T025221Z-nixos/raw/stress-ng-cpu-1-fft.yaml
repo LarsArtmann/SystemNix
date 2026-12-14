@@ -1,0 +1,55 @@
+---
+build-info:
+      compiler: 'gcc 16.2.0'
+      source-date-epoch: 315532800
+      stdc-version: '199901L'
+      stdc-hosted: '1'
+
+system-info:
+      stress-ng-version: '0.22.02'
+      run-by: 'root'
+      date-yyyy-mm-dd: '2026:12:12'
+      time-hh-mm-ss: '03:57:22'
+      epoch-secs: 1797044242
+      hostname: 'broadwell'
+      sysname: 'Linux'
+      nodename: 'broadwell'
+      release: '6.18.67'
+      version: '#1-NixOS SMP PREEMPT_DYNAMIC @1796515771'
+      machine: 'x86_64'
+      compiler: 'gcc 16.2.0'
+      libc: 'glibc 2.44'
+      uptime: 3293
+      totalram: 8199671808
+      freeram: 1026662400
+      sharedram: 33198080
+      bufferram: 1941504
+      totalswap: 4099403776
+      freeswap: 4099403776
+      pagesize: 4096
+      cpus: 4
+      cpus-online: 4
+      ticks-per-second: 100
+
+metrics:
+    - stressor: cpu
+      bogo-ops: 48302
+      bogo-ops-per-second-usr-sys-time: 1612.978631
+      bogo-ops-per-second-real-time: 1610.028690
+      wall-clock-time: 30.000708
+      user-time: 29.943014
+      system-time: 0.002826
+      cpu-usage-per-instance: 99.817112
+      max-rss: 4928
+      instances:
+          - instance: 0
+            bogo-ops: 48302
+            bogo-ops-per-second-usr-sys-time: 1612.978631
+            bogo-ops-per-second-real-time: 1610.028690
+            wall-clock-time: 30.000708
+            user-time: 29.943014
+            system-time: 0.002826
+            cpu-usage: 99.817112
+            max-rss: 4928
+
+...

@@ -1,0 +1,39 @@
+$ nbench
+started: 2026-12-12T04:07:47+01:00  threads: 4  seconds: 30
+
+
+BYTEmark* Native Mode Benchmark ver. 2 (10/95)
+Index-split by Andrew D. Balsa (11/97)
+Linux/Unix* port by Uwe F. Mayer (12/96,11/97)
+
+TEST                : Iterations/sec.  : Old Index   : New Index
+                    :                  : Pentium 90* : AMD K6/233*
+--------------------:------------------:-------------:------------
+NUMERIC SORT        :          1620.2  :      41.55  :      13.65
+STRING SORT         :          1380.1  :     616.65  :      95.45
+BITFIELD            :      5.7069e+08  :      97.89  :      20.45
+FP EMULATION        :          718.59  :     344.81  :      79.57
+FOURIER             :      1.2743e+05  :     144.93  :      81.40
+ASSIGNMENT          :          52.948  :     201.48  :      52.26
+IDEA                :           11213  :     171.50  :      50.92
+HUFFMAN             :          5155.2  :     142.95  :      45.65
+NEURAL NET          :          152.15  :     244.42  :     102.81
+LU DECOMPOSITION    :          3367.3  :     174.44  :     125.96
+==========================ORIGINAL BYTEMARK RESULTS==========================
+INTEGER INDEX       : 170.980
+FLOATING-POINT INDEX: 183.495
+Baseline (MSDOS*)   : Pentium* 90, 256 KB L2-cache, Watcom* compiler 10.0
+==============================LINUX DATA BELOW===============================
+CPU                 : 4 CPU GenuineIntel Intel(R) Core(TM) i5-5300U CPU @ 2.30GHz 500MHz
+L2 Cache            : 3072 KB
+OS                  : Linux 6.18.67
+C compiler          : cc
+libc                : /nix/store/754mnxiiif3q5jm5qvczm0a0d50bp9zf-glibc-2.44-57/lib64/ld-linux-x86-64.so.2
+MEMORY INDEX        : 46.722
+INTEGER INDEX       : 39.858
+FLOATING-POINT INDEX: 101.774
+Baseline (LINUX)    : AMD K6/233*, 512 KB L2-cache, gcc 2.7.2.3, libc-5.4.38
+* Trademarks are property of their respective holder.
+
+exit: 0
+duration_s: 256

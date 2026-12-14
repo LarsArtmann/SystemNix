@@ -1922,6 +1922,34 @@ build_case homeassistant collected-error 'config.services.home-assistant.configC
   'sed:modules/nixos/services/home-assistant.nix:s|country = "PL";|country = "XX";|'
 build_case homeassistant named-unvalidated 'config.services.home-assistant.configCheck' fail 'utility_meter: configuration.yaml names this component and the config check did not validate it' \
   'sed:modules/nixos/services/home-assistant.nix:s|"is_installed", present_at_any_version|"is_installed", exact_pin_met|'
+# Pocket ID sign-in (2026-12-13). Four halves must stay together: the YAML
+# key the auth_oidc component reads, the component in the unit, the Pocket ID
+# client the registry entry registers (id, callback, public, PKCE) and the
+# password provider whose account the Pocket ID identity links to. Pocket ID
+# refuses a client it does not know at sign-in, with an error page, so a
+# dropped registration is an assertion here, not a failed sign-in at the
+# owner's next visit.
+eval_case homeassistant pocket-id-client-dropped fail 'services.home-assistant: Pocket ID sign-in is on, but the Pocket ID client it needs is not registered' \
+  'sed:modules/nixos/services/home-assistant.nix:s|              if cfg.pocketId.enable then|              if false then|'
+eval_case homeassistant oidc-callback-drift fail 'services.home-assistant: Pocket ID sign-in is on, but the Pocket ID client it needs is not registered' \
+  'sed:modules/nixos/services/home-assistant.nix:s|callbackURLs = \[ "${url}/auth/oidc/callback" \];|callbackURLs = [ "${url}/auth/oidc/callbac" ];|'
+eval_case homeassistant oidc-client-split fail 'the registry entry must register the client configuration.yaml names' \
+  'sed:modules/nixos/services/home-assistant.nix:s|          client_id = cfg.pocketId.clientId;|          client_id = "home-assistant-2";|'
+eval_case homeassistant oidc-component-dropped fail 'services.home-assistant.customComponents must carry auth_oidc while Pocket ID sign-in is on' \
+  'sed:modules/nixos/services/home-assistant.nix:s|customComponents = lib.optionals cfg.pocketId.enable \[|customComponents = lib.optionals false [|'
+eval_case homeassistant password-login-dropped fail 'must not name auth_providers under homeassistant while Pocket ID sign-in is on' \
+  'sed:modules/nixos/services/home-assistant.nix:s|          name = "Home";|          auth_providers = [ { type = "command_line"; } ]; name = "Home";|'
+# The rollback lever: with the sign-in off the module must still evaluate
+# (password login only: the registry entry carries no client, the package
+# carries no component). An empty set where the client was failed the eval
+# here on 2026-12-13.
+eval_case homeassistant pocket-id-off pass '' \
+  'sed:modules/nixos/services/home-assistant.nix:s|default = true;|default = false;|'
+# The config gate must see the custom component: without the link in the
+# gate's scratch config dir, Home Assistant's check cannot validate the
+# auth_oidc key and fails the build.
+build_case homeassistant oidc-component-unlinked 'config.services.home-assistant.configCheck' fail 'auth_oidc' \
+  'sed:modules/nixos/services/home-assistant.nix:/ln -s "\$customComponentsDir" config\/custom_components/d'
 # The integrations the owner adds in the UI are loaded the way a config flow
 # loads them, in the module path the unit gets. cast is known to the package
 # (so listing it in extraComponents would add its client library) but that

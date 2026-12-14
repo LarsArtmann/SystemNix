@@ -1,0 +1,16 @@
+$ stress-ng --cpu $N --cpu-method all --metrics-brief --timeout $WARM
+started: 2026-12-12T03:52:21+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [19416] setting to a 1 min run per stressor
+stress-ng: info:  [19416] dispatching hogs: 4 cpu
+stress-ng: metrc: [19416] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [19416]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [19416] cpu              194334     60.00    237.59      0.02      3238.76         817.90
+stress-ng: info:  [19416] skipped: 0
+stress-ng: info:  [19416] passed: 4: cpu (4)
+stress-ng: info:  [19416] failed: 0
+stress-ng: info:  [19416] metrics untrustworthy: 0
+stress-ng: info:  [19416] successful run completed in 1 min
+
+exit: 0
+duration_s: 60

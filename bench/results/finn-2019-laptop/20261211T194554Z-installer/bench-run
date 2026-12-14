@@ -1,0 +1,358 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+if [[ ${BENCH_NO_NIX:-0} != 1 && -z ${BENCH_IN_SHELL:-} ]]; then
+  tool_attrs=(sysbench stress-ng _7zz openssl zstd xz gzip bzip2 hyperfine fio unixbench nbench stressapptest dmidecode lshw lm_sensors smartmontools util-linux)
+  for arg in "$@"; do
+    [[ $arg == geekbench ]] && tool_attrs+=(geekbench)
+  done
+  tool_refs=()
+  for attr in "${tool_attrs[@]}"; do tool_refs+=("nixpkgs#$attr"); done
+  export BENCH_IN_SHELL=1 NIXPKGS_ALLOW_UNFREE=1
+  exec nix shell --impure "${tool_refs[@]}" --command bash "$(readlink -f "$0")" "$@"
+fi
+
+usage() {
+  cat <<'EOF'
+usage: bench-run [options] [test|category ...]
+
+options:
+  -o, --out DIR        results directory (default: ./results/<host>-<timestamp>)
+  -d, --disk DEV       block device for the read-only fio tests, for example /dev/sda
+  -t, --seconds N      duration of each timed test (default 30)
+  -w, --warmup N       all-core warm-up seconds before the first test, 0 disables (default 60)
+  -l, --list           print test names and categories, run nothing
+  -n, --dry-run        write the environment snapshot and exit without running tests
+  -h, --help           this text
+  test|category ...    run only the named tests or whole categories
+
+categories:
+  cpu  memory  crypto  compress  mixed  disk  long
+
+without a test list every test runs except the opt-in ones:
+  long       unixbench, an hour and more on a slow machine (`bench-run long`)
+  geekbench  unfree, and every run is uploaded to the public Geekbench Browser (`bench-run geekbench`)
+  disk       needs --disk
+
+knobs (environment variables):
+  BENCH_RUNS=N          hyperfine runs per compression command (default 3)
+  BENCH_INPUT_MIB=N     size of the two generated compression inputs (default 16)
+  BENCH_OSSL_SECONDS=N  seconds per openssl speed algorithm (default 3)
+  BENCH_UBENCH_ITER=N   unixbench iterations (default 3)
+  BENCH_7ZIP_ITER=N     7-Zip benchmark iterations per dictionary size (default: 7-Zip's own)
+  BENCH_TIMEOUT=N       per-test kill timeout in seconds (default 3600)
+  BENCH_NO_NIX=1        tools are already in PATH, do not wrap the run in `nix shell`
+EOF
+}
+
+seconds=30
+warmup=${BENCH_WARMUP:-60}
+out=
+disk=
+list_only=0
+dry=0
+runs=${BENCH_RUNS:-3}
+ossl=${BENCH_OSSL_SECONDS:-3}
+ubiter=${BENCH_UBENCH_ITER:-3}
+input_mib=${BENCH_INPUT_MIB:-16}
+iter7=${BENCH_7ZIP_ITER:-}
+while (($#)); do
+  case $1 in
+    -o|--out) out=$2; shift 2 ;;
+    -d|--disk) disk=$2; shift 2 ;;
+    -t|--seconds) seconds=$2; shift 2 ;;
+    -w|--warmup) warmup=$2; shift 2 ;;
+    -l|--list) list_only=1; shift ;;
+    -n|--dry-run) dry=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --) shift; break ;;
+    -*) echo "bench-run: unknown option: $1" >&2; usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+filter=("$@")
+
+test_names=()
+test_cats=()
+test_cmds=()
+reg() { test_names+=("$1"); test_cats+=("$2"); test_cmds+=("$3"); }
+
+reg sysbench-cpu-1 cpu 'sysbench cpu --threads=1 --cpu-max-prime=10000 --time=$S run'
+reg sysbench-cpu-max cpu 'sysbench cpu --threads=$N --cpu-max-prime=10000 --time=$S run'
+reg sysbench-threads-max cpu 'sysbench threads --threads=$N --thread-yields=1000 --thread-locks=2 --time=$S run'
+reg sysbench-mutex-max cpu 'sysbench mutex --threads=$((N * 8)) --mutex-num=1 --mutex-locks=2000 --time=$S run'
+reg stress-ng-cpu-1-all cpu 'stress-ng --cpu 1 --cpu-method all --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-cpu-1-all.yaml)"'
+reg stress-ng-cpu-max-all cpu 'stress-ng --cpu $N --cpu-method all --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-cpu-max-all.yaml)"'
+for method in ackermann crc16 fft matrixprod; do
+  reg "stress-ng-cpu-1-$method" cpu "stress-ng --cpu 1 --cpu-method $method --metrics-brief --timeout \$S --yaml \"\$(rawfile stress-ng-cpu-1-$method.yaml)\""
+done
+reg stress-ng-stream-1 memory 'stress-ng --stream 1 --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-stream-1.yaml)"'
+reg stress-ng-stream-max memory 'stress-ng --stream $N --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-stream-max.yaml)"'
+reg stress-ng-memcpy-1 memory 'stress-ng --memcpy 1 --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-memcpy-1.yaml)"'
+reg stress-ng-memcpy-max memory 'stress-ng --memcpy $N --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-memcpy-max.yaml)"'
+reg sysbench-memory-read-1 memory 'sysbench memory --threads=1 --memory-block-size=1M --memory-total-size=1T --memory-oper=read --time=$S run'
+reg sysbench-memory-write-1 memory 'sysbench memory --threads=1 --memory-block-size=1M --memory-total-size=1T --memory-oper=write --time=$S run'
+reg stressapptest memory 'stressapptest -s $S -M $SATM -m $SATM_THREADS'
+reg 7zip-1 compress '7zz b $ITER7 -mmt=1'
+reg 7zip-max compress '7zz b $ITER7 -mmt=$N'
+reg openssl-symmetric crypto 'bench_openssl_evp sha256 sha512 aes-128-cbc aes-256-cbc aes-128-gcm chacha20-poly1305'
+reg openssl-asymmetric crypto 'openssl speed -seconds $OS -elapsed rsa2048 rsa4096 ed25519 ecdsap256 ecdhp256'
+reg zstd-bench compress 'zstd -b1 -b3 -b9 -b19 -i3'
+for input in random repeat; do
+  for tool in zstd-1 zstd-19 xz-1 xz-9 gzip-6 bzip2-9; do
+    reg "compress-$input-$tool" compress "bench_compress $input $tool"
+  done
+done
+reg nbench mixed 'nbench'
+reg unixbench long 'mkdir -p "$T/ub" && cd "$T/ub" && ubench -i $UB -c 1 -c $N'
+reg fio-seqread-1M-qd16 disk 'bench_fio seqread-1M-qd16 read 1M libaio 16'
+reg fio-randread-4k-qd1 disk 'bench_fio randread-4k-qd1 randread 4k psync 1'
+reg fio-randread-4k-qd32 disk 'bench_fio randread-4k-qd32 randread 4k libaio 32'
+reg geekbench mixed 'geekbench7 --cpu'
+
+selected() {
+  local entry
+  if ((${#filter[@]} == 0)); then
+    [[ $2 != long && $1 != geekbench ]]
+    return
+  fi
+  for entry in "${filter[@]}"; do
+    if [[ $entry == "$1" || $entry == "$2" ]]; then return 0; fi
+  done
+  return 1
+}
+
+rawfile() { printf '%s/raw/%s' "$OUT" "$1"; }
+compress_cmd() {
+  case $1 in
+    zstd-1) echo 'zstd -1 -T1' ;;
+    zstd-19) echo 'zstd -19 -T1' ;;
+    xz-1) echo 'xz -1 -T1' ;;
+    xz-9) echo 'xz -9 -T1' ;;
+    gzip-6) echo 'gzip -6' ;;
+    bzip2-9) echo 'bzip2 -9' ;;
+    *) return 1 ;;
+  esac
+}
+bench_compress() {
+  hyperfine --shell=default --runs "$RUNS" --warmup 1 --export-json "$(rawfile "hyperfine-compress-$1-$2.json")" "$(compress_cmd "$2") -c $T/$1.bin > /dev/null"
+}
+bench_openssl_evp() {
+  local algorithm
+  for algorithm in "$@"; do
+    echo "===== -evp $algorithm"
+    openssl speed -seconds "$OS" -elapsed -evp "$algorithm"
+    echo
+  done
+}
+bench_fio() {
+  fio --readonly --name="$1" --filename="$DISK" --rw="$2" --bs="$3" --ioengine="$4" --iodepth="$5" --direct=1 --size="${FIO_SIZE}M" --time_based --runtime="$S" --output-format=json --output "$(rawfile "fio-$1.json")"
+}
+
+if ((${#filter[@]})); then
+  for entry in "${filter[@]}"; do
+    found=0
+    for i in "${!test_names[@]}"; do
+      if [[ $entry == "${test_names[$i]}" || $entry == "${test_cats[$i]}" ]]; then found=1; break; fi
+    done
+    if (( ! found )); then
+      echo "bench-run: '$entry' is neither a test nor a category, nothing would run (see bench-run --list)" >&2
+      exit 2
+    fi
+  done
+fi
+
+if ((list_only)); then
+  for i in "${!test_names[@]}"; do printf '%-34s %s\n' "${test_names[$i]}" "${test_cats[$i]}"; done
+  exit 0
+fi
+
+[[ -n $out ]] || out="$PWD/results/$(hostname)-$(date +%Y%m%dT%H%M%S)"
+if [[ -n $(ls -A "$out" 2>/dev/null) && ${BENCH_FORCE:-0} != 1 ]]; then
+  echo "bench-run: $out exists and is not empty (set BENCH_FORCE=1 to reuse it)" >&2
+  exit 1
+fi
+mkdir -p "$out/environment" "$out/raw" || exit 1
+
+export N=$(nproc)
+export S=$seconds RUNS=$runs OS=$ossl UB=$ubiter ITER7=$iter7 WARM=$warmup OUT=$out DISK=$disk T=
+MEM=$(( $(awk '/^MemTotal/ {print $2}' /proc/meminfo) / 1024 ))
+SATM=$((MEM / 2))
+((SATM > 8192)) && SATM=8192
+((SATM < 256)) && SATM=256
+export SATM
+SATM_THREADS=$N
+((SATM_THREADS > 16)) && SATM_THREADS=16
+export SATM_THREADS
+export FIO_SIZE=
+if [[ -n $disk ]]; then
+  if [[ ! -b $disk ]]; then echo "bench-run: $disk is not a block device" >&2; exit 1; fi
+  if ! disk_bytes=$(blockdev --getsize64 "$disk" 2>/dev/null) || [[ -z $disk_bytes ]]; then
+    echo "bench-run: cannot read the size of $disk (the disk tests need root)" >&2
+    exit 1
+  fi
+  FIO_SIZE=$((disk_bytes / 10 / 1048576))
+  ((FIO_SIZE > 8192)) && FIO_SIZE=8192
+  export FIO_SIZE
+fi
+export -f rawfile compress_cmd bench_compress bench_fio bench_openssl_evp
+
+snap() {
+  local name=$1
+  shift
+  { echo "\$ $*"; "$@"; echo "[exit $?]"; } > "$out/environment/$name" 2>&1
+}
+
+power_state() {
+  local d k
+  for d in /sys/class/power_supply/*; do
+    [[ -d $d ]] || continue
+    printf '%s:' "${d##*/}"
+    for k in type online status capacity; do
+      [[ -r $d/$k ]] && printf '%s=%s,' "$k" "$(cat "$d/$k")"
+    done
+    printf ' '
+  done
+}
+
+tool_versions() {
+  local t where
+  for t in sysbench stress-ng 7zz openssl zstd xz gzip bzip2 hyperfine fio ubench nbench stressapptest lscpu sensors smartctl dmidecode lshw; do
+    where=$(command -v "$t" 2>/dev/null) || { printf '%s\tMISSING\t\n' "$t"; continue; }
+    if [[ $t == 7zz ]]; then
+      printf '%s\t%s\t%s\n' "$t" "$where" "$(7zz 2>&1 | sed -n '2p')"
+    else
+      printf '%s\t%s\t%s\n' "$t" "$where" "$("$t" --version 2>&1 | head -n 1)"
+    fi
+  done
+}
+
+store_closure() {
+  local t p
+  command -v nix-store >/dev/null 2>&1 || return 0
+  local roots=()
+  for t in sysbench stress-ng 7zz openssl zstd xz gzip bzip2 hyperfine fio ubench nbench stressapptest; do
+    p=$(command -v "$t" 2>/dev/null) || continue
+    p=$(dirname "$(dirname "$(readlink -f "$p")")")
+    roots+=("$p")
+  done
+  ((${#roots[@]})) && nix-store -qR "${roots[@]}" | sort -u
+}
+
+toolchain_pin=$(cd "$(dirname "$(command -v sysbench 2>/dev/null || echo /bin/true)")/.." 2>/dev/null && pwd -P)/bench-tools-pin
+
+echo "bench-run: $N threads, ${MEM} MiB RAM, ${seconds}s per timed test, ${warmup}s warm-up, results in $out"
+{
+  snap uname.txt uname -a
+  snap os-release.txt cat /etc/os-release
+  snap lscpu.txt lscpu
+  snap lscpu.json lscpu -J
+  snap lscpu-cpus.txt lscpu -e=CPU,NODE,SOCKET,CORE,ONLINE,MAXMHZ,MINMHZ,MHZ
+  snap cpuinfo.txt cat /proc/cpuinfo
+  snap dmidecode.txt dmidecode
+  snap lshw.json lshw -json -quiet
+  snap lsblk.txt lsblk -o NAME,SIZE,TYPE,FSTYPE,MODEL,SERIAL,ROTA,TRAN
+  snap memory.txt free -b
+  snap meminfo.txt cat /proc/meminfo
+  snap cmdline.txt cat /proc/cmdline
+  snap cpufreq.txt sh -c 'for f in /sys/devices/system/cpu/cpu0/cpufreq/{scaling_driver,scaling_governor,scaling_max_freq,scaling_min_freq,cpuinfo_max_freq,cpuinfo_min_freq}; do [ -r "$f" ] && echo "$f: $(cat "$f")"; done'
+  snap power-supply.txt power_state
+  snap sensors.txt sensors
+  snap sensors.json sensors -j
+  snap toolchain.txt tool_versions
+  snap toolchain-pin.txt cat "$toolchain_pin"
+  snap store-closure.txt store_closure
+  snap date.txt date -Is
+} 2>&1 | sed 's/^/bench-run: /'
+
+T=$(mktemp -d "${TMPDIR:-/tmp}/bench-run-input.XXXXXX") || exit 1
+export T
+openssl enc -aes-256-ctr -nosalt -pbkdf2 -iter 1000 -pass pass:bench-run-input-seed </dev/zero 2>/dev/null | head -c 4194304 > "$T/block.bin"
+for ((i = 0; i < input_mib / 4; i++)); do cat "$T/block.bin"; done > "$T/repeat.bin"
+openssl enc -aes-256-ctr -nosalt -pbkdf2 -iter 1000 -pass pass:bench-run-input-seed </dev/zero 2>/dev/null | head -c "$((input_mib * 1048576))" > "$T/random.bin"
+(cd "$T" && sha256sum random.bin repeat.bin) > "$out/environment/inputs.sha256"
+cp "$(readlink -f "$0")" "$out/bench-run"
+printf 'test\tcategory\tstarted\tduration_s\texit\tfile\n' > "$out/manifest.tsv"
+: > "$out/skipped.txt"
+
+sampler() {
+  local f v sum n value hottest
+  while sleep 2; do
+    value=NA
+    if [[ -r /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq ]]; then
+      sum=0
+      n=0
+      for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq; do
+        read -r v < "$f" 2>/dev/null || continue
+        sum=$((sum + v))
+        n=$((n + 1))
+      done
+      ((n)) && value=$((sum / n / 1000))
+    elif grep -q '^cpu MHz' /proc/cpuinfo 2>/dev/null; then
+      value=$(awk -F': ' '/^cpu MHz/ {s+=$2; n++} END {if (n) printf "%.0f", s/n}' /proc/cpuinfo)
+    fi
+    hottest=NA
+    v=$(cat /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp[0-9]*_input 2>/dev/null | sort -n | tail -n 1)
+    [[ -n ${v:-} ]] && hottest=$((v / 1000))
+    printf '%s\t%s\t%s\t%s\n' "$(date -Is)" "$value" "$hottest" "$(power_state | tr -d ' ')" >> "$out/freq-temp.log"
+  done
+}
+printf 'timestamp\tavg_mhz\thottest_c\tpower_supply\n' > "$out/freq-temp.log"
+
+idx=0
+started_all=$SECONDS
+skipped() { printf '%s\t%s\n' "$1" "$2" >> "$out/skipped.txt"; echo "bench-run: skip $1 ($2)"; }
+execute() {
+  local name=$1 category=$2 cmd=$3 file at started rc duration
+  idx=$((idx + 1))
+  file=$(printf '%s/raw/%03d-%s.txt' "$out" "$idx" "$name")
+  at=$(date -Is)
+  started=$SECONDS
+  {
+    echo "\$ $cmd"
+    echo "started: $at  threads: $N  seconds: $S"
+    echo
+  } > "$file"
+  echo "bench-run: start $name"
+  timeout "${BENCH_TIMEOUT:-3600}" bash -c "$cmd" 2>&1 | tr '\r' '\n' >> "$file"
+  rc=${PIPESTATUS[0]}
+  duration=$((SECONDS - started))
+  printf '\nexit: %s\nduration_s: %s\n' "$rc" "$duration" >> "$file"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$category" "$at" "$duration" "$rc" "${file#"$out"/}" >> "$out/manifest.tsv"
+  echo "bench-run: done $name exit $rc after ${duration}s"
+}
+run() {
+  selected "$1" "$2" || return 0
+  if [[ $2 == disk && -z $DISK ]]; then skipped "$1" "no --disk"; return 0; fi
+  execute "$1" "$2" "$3"
+}
+
+sampler &
+sampler_pid=$!
+trap 'kill "$sampler_pid" 2>/dev/null' EXIT
+if ((dry)); then
+  echo "bench-run: dry run, environment written to $out"
+  exit 0
+fi
+if ((warmup > 0)); then
+  execute warmup warmup 'stress-ng --cpu $N --cpu-method all --metrics-brief --timeout $WARM'
+fi
+for i in "${!test_names[@]}"; do
+  run "${test_names[$i]}" "${test_cats[$i]}" "${test_cmds[$i]}"
+done
+kill "$sampler_pid" 2>/dev/null
+wait "$sampler_pid" 2>/dev/null
+trap - EXIT
+
+{
+  echo "host: $(hostname)  cpus: $N  kernel: $(uname -r)  wall_seconds: $((SECONDS - started_all))"
+  echo
+  column -t -s $'\t' "$out/manifest.tsv" 2>/dev/null || cat "$out/manifest.tsv"
+  echo
+  for pattern in 'events per second' 'bogo ops/s (real time)' '^Tot:' 'System Benchmarks Index Score' 'Index' 'Memory Bandwidth' 'Memcpy total' 'read:.*MiB/s' 'write:.*MiB/s'; do
+    grep -H -E "$pattern" "$out"/raw/*.txt 2>/dev/null | sed "s|$out/raw/||"
+  done
+} > "$out/summary.txt"
+failed=$(awk -F'\t' 'NR > 1 && $5 != 0 { n++ } END { print n + 0 }' "$out/manifest.tsv")
+echo "bench-run: finished after $((SECONDS - started_all))s, $failed test(s) with a non-zero exit, summary in $out/summary.txt"
+echo "bench-run: generated inputs kept in $T"

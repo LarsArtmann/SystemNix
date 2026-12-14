@@ -40,6 +40,10 @@
 #  23 the model file is missing                → FAIL (unreadable)
 #  24 no crushrc / an unreadable crushrc       → SKIP
 #  25 unit not in router mode                  → SKIP
+#  26 unit absent from systemd                → SKIP
+#
+# The thinking harness runs under errexit, as the battery does: a FAIL verdict
+# that aborted the script instead of printing reads as a crash, not a check.
 #
 # Usage: bash scripts/test-llama-chat-catalogue.sh
 # Exit 0 only when every leg lands its expected verdict.
@@ -253,13 +257,16 @@ mk_rc "$WORK/rc-missing" '  model add lens/missing --thinking always --reasoning
 # line is checked separately when a case names one or forbids it.
 run_case_think() {
   local name="$1" expect="$2" marker="$3" rcfile="$4" head_bytes="$5" max_bytes="$6" warn_marker="${7:-}" forbid_warn="${8:-0}"
-  local EXECSTART="$ES_ROUTER_T"
+  local EXECSTART="$ES_ROUTER_T" unit_present=1
   [ "$name" != think-not-router-mode ] || EXECSTART="$ES_SINGLE"
+  [ "$name" != think-unit-absent ] || unit_present=0
   local out got others warns
   out="$(
     bash -c '
-      set -uo pipefail
-      LIB="$1" CRUSH_RC="$2" HEAD="$3" MAX="$4" EXECSTART="$5"
+      # errexit too: the battery runs under it, and a verdict that aborts the
+      # script instead of printing is the bug the "without levels" leg pins.
+      set -euo pipefail
+      LIB="$1" CRUSH_RC="$2" HEAD="$3" MAX="$4" EXECSTART="$5" UNIT_PRESENT="$6"
       export LLAMA_CHAT_TEMPLATE_HEAD_BYTES="$HEAD" LLAMA_CHAT_TEMPLATE_MAX_BYTES="$MAX"
       report_pass() { printf "VERDICT=pass %s\n" "$*"; }
       report_fail() { printf "VERDICT=fail %s\n" "$*"; }
@@ -267,6 +274,11 @@ run_case_think() {
       report_warn() { printf "VERDICT=warn %s\n" "$*"; }
       systemctl() {
         case "$*" in
+          *"list-unit-files"*)
+            [ "$UNIT_PRESENT" = 1 ] || return 1
+            printf "%s\n" "llama-chat.service enabled enabled"
+            return 0
+            ;;
           *"show llama-chat -p ExecStart"*) printf "%s" "$EXECSTART"; return 0 ;;
         esac
         return 0
@@ -274,16 +286,17 @@ run_case_think() {
       # shellcheck disable=SC1090
       source "$LIB"
       check_llama_chat_thinking_levels
-    ' _ "$LIB" "$rcfile" "$head_bytes" "$max_bytes" "$EXECSTART" 2>&1
-  )"
+    ' _ "$LIB" "$rcfile" "$head_bytes" "$max_bytes" "$EXECSTART" "$unit_present" 2>&1
+  )" || flat="(the harness exited before printing a verdict)"
+  [ -n "${flat:-}" ] || flat="$(printf '%s' "$out" | tr '\n' ' ')"
   got="$(printf '%s\n' "$out" | sed -n 's/^VERDICT=\([a-z]*\).*/\1/p' | grep -v '^warn$' | head -1)"
   others="$(printf '%s\n' "$out" | sed -n 's/^VERDICT=\([a-z]*\).*/\1/p' | grep -v -x -e "$expect" -e warn | grep -c . || true)"
   if [ "$got" != "$expect" ] || [ "$others" != 0 ]; then
-    bad "$name: expected one VERDICT=$expect and no other, got '${got:-<none>}' (+$others other) — output: $(printf '%s' "$out" | tr '\n' ' ')"
+    bad "$name: expected one VERDICT=$expect and no other, got '${got:-<none>}' (+$others other) — output: $flat"
     return
   fi
   if [ -n "$marker" ] && ! printf '%s' "$out" | grep -qE "$marker"; then
-    bad "$name: verdict $expect but message '$marker' absent — output: $(printf '%s' "$out" | tr '\n' ' ')"
+    bad "$name: verdict $expect but message '$marker' absent — output: $flat"
     return
   fi
   warns="$(printf '%s\n' "$out" | sed -n 's/^VERDICT=warn //p')"
@@ -292,7 +305,7 @@ run_case_think() {
     return
   fi
   if [ -n "$warn_marker" ] && ! printf '%s' "$warns" | grep -qE "$warn_marker"; then
-    bad "$name: WARN '$warn_marker' absent — output: $(printf '%s' "$out" | tr '\n' ' ')"
+    bad "$name: WARN '$warn_marker' absent — output: $flat"
     return
   fi
   ok "$name: $expect${marker:+ ($marker)}${warn_marker:+ + warn ($warn_marker)}"
@@ -317,6 +330,7 @@ run_case_think "think-model-file-missing" fail 'missing: template source unreada
 run_case_think "think-no-crushrc" skip 'no crushrc to read' "" 4096 "$BIG"
 run_case_think "think-crushrc-unreadable" skip 'no crushrc to read' "$WORK/no-such-crushrc" 4096 "$BIG"
 run_case_think "think-not-router-mode" skip 'not in router mode' "$WORK/rc-ok" 4096 "$BIG"
+run_case_think "think-unit-absent" skip 'unit absent from systemd' "$WORK/rc-ok" 4096 "$BIG"
 
 printf '\n=== llama-chat-catalogue-selftest: %d passed, %d failed ===\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

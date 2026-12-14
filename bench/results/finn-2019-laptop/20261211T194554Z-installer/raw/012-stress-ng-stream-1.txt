@@ -1,0 +1,21 @@
+$ stress-ng --stream 1 --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-stream-1.yaml)"
+started: 2026-12-11T19:51:25+00:00  threads: 4  seconds: 30
+
+stress-ng: info:  [9285] setting to a 30 secs run per stressor
+stress-ng: info:  [9285] dispatching hogs: 1 stream
+stress-ng: info:  [9287] stream: using cache size of 3072K
+stress-ng: info:  [9287] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [9287] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [9287] stream: using 3 cache sized buffers for stream operations, total 9216K per stream instance
+stress-ng: info:  [9287] stream: memory rate: 6427.10 MB read/sec, 4284.73 MB write/sec, 561.61 double precision Mflop/sec (instance 0)
+stress-ng: metrc: [9285] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [9285]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [9285] stream            10624     30.00     29.71      0.01       354.08         357.49
+stress-ng: info:  [9285] skipped: 0
+stress-ng: info:  [9285] passed: 1: stream (1)
+stress-ng: info:  [9285] failed: 0
+stress-ng: info:  [9285] metrics untrustworthy: 0
+stress-ng: info:  [9285] successful run completed in 30.01 secs
+
+exit: 0
+duration_s: 30

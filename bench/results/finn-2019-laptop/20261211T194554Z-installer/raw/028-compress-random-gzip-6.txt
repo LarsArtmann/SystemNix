@@ -1,0 +1,11 @@
+$ bench_compress random gzip-6
+started: 2026-12-11T20:00:21+00:00  threads: 4  seconds: 30
+
+Benchmark 1: gzip -6 -c /tmp/bench-run-input.Q0fF3S/random.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    525.7 ms  ±     7.6 ms     517.0 ms  …   530.8 ms
+  Memory         3.4 MiB ±     0.0 MiB      3.4 MiB …     3.4 MiB
+ 
+
+exit: 0
+duration_s: 2

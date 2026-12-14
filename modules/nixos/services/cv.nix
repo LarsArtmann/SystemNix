@@ -1081,10 +1081,19 @@
           serviceConfig = lib.mkMerge [
             (harden {
               # Mostly idle; renders spike only during PDF export bursts.
-              MemoryMax = "1G";
+              # 2G since 2026-12-14 (task queue): the cap also bounds the
+              # page cache of the 494 MB pipeline journal. At 1G the cgroup
+              # sat on its derived MemoryHigh (49.7k memory.events high,
+              # 27 GiB reclaimed in 8.5 h) with at most 160 MB of file
+              # cache, so every fallback scan re-read the journal from the
+              # root disk and the process stalled for minutes in an IO
+              # storm (docs/services/cv.md, "sse-stats latency pages").
+              MemoryMax = "2G";
             })
             {
-              # Keep GC headroom below the 1G cgroup cap (validate-gomemlimit).
+              # Keep GC headroom below the 2G cgroup cap (validate-gomemlimit).
+              # The heap stays at 768MiB so the journal's page cache keeps
+              # its room under MemoryHigh.
               # OTEL_*: Go otlptracehttp — bare host:port, NO scheme (the SDK
               # builds the URL itself); registered in otel-endpoint-audit.
               Environment = [
@@ -2172,7 +2181,7 @@
                   "[STATUS] == 200"
                   "[BODY] == pat(*\"funnelStale\":false*)"
                 ];
-                alert = "CV funnel freshness check failing, one of three causes. (1) The funnel IS stale: no new job discovered in 26h+ (cv-scan timer dead or every portal failing). (2) sse-stats answered without a verdict: its journal scan hit the 180s budget ('funnel staleness read failed' in the cv-server journal). (3) cv-server did not answer within 240s (IO storm or restart). One command separates them: journalctl -u cv-server --since -24h | grep -E 'dashboard scan completed|funnel staleness read failed'. new_jobs>0 on the newest scan line means the funnel is fresh and this was a latency page. Timer: systemctl list-timers | grep cv-scan";
+                alert = "CV funnel freshness check failing, one of three causes. (1) The funnel IS stale: no new job discovered in 26h+ (cv-scan timer dead or every portal failing). (2) sse-stats answered without a verdict: its journal scan hit the 180s budget ('funnel staleness read failed' in the cv-server journal). (3) cv-server closed the connection without an answer or did not answer within 240s: its own 185s journal-scan budget was spent in an IO storm (seen as EOF at about 200s on 2026-12-14). One command separates them: journalctl -u cv-server --since -24h | grep -E 'dashboard scan completed|funnel staleness read failed'. new_jobs>0 on the newest scan line means the funnel is fresh and this was a latency page (a cold pipeline journal: docs/services/cv.md, sse-stats latency pages). Timer: systemctl list-timers | grep cv-scan";
               }
               # Funnel DB health: /health's PipelineStore check pings the
               # SQLite event store (the irreplaceable tracked-applications

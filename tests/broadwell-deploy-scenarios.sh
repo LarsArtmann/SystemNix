@@ -59,6 +59,12 @@ printf 'ssh' >> "$CALLS"
 printf ' %s' "$@" >> "$CALLS"
 printf '\n' >> "$CALLS"
 [ "${UNREACHABLE:-0}" = 1 ] && exit 255
+# The address is known under another key, an installer stick's: ssh stops
+# before it authenticates, and says so.
+if [ "${HOSTKEY_MISMATCH:-0}" = 1 ]; then
+  echo "Host key verification failed." >&2
+  exit 255
+fi
 # Reached for the check, gone for every later login.
 [ "${DROP_LATER:-0}" = 1 ] && [[ $* != *" true" ]] && exit 255
 case "$*" in
@@ -309,6 +315,16 @@ expect "verify on an unreachable machine exits 1" rc_is 1
 expect "verify on an unreachable machine is named" says "cannot SSH to root@192.0.2.10"
 expect "verify on an unreachable machine says nothing was verified" says "nothing was verified"
 expect "verify on an unreachable machine does not speak of a deploy" lacks "nothing was deployed"
+
+# The address is known under another key, an installer stick's: the cause
+# is named, with what to do about it, and nothing is blamed on root's key.
+HOSTKEY_MISMATCH=1 run verify
+expect "a changed host key exits 1" rc_is 1
+expect "a changed host key names the cause" says "its host key is not the one known_hosts holds"
+expect "a changed host key says how to read the machine's key" says "cat /etc/ssh/ssh_host_ed25519_key.pub"
+expect "a changed host key names the lines to drop" says "ssh-keygen -R 192.0.2.10"
+expect "a changed host key says nothing was verified" says "nothing was verified"
+expect "a changed host key does not blame root's key" lacks "root's key authorized"
 
 # Reached for the check, gone before the script could run: ssh's own code,
 # never mistaken for a verdict.

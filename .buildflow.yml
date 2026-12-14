@@ -8,3 +8,9 @@ warnings_budget:
   markdown-lint: 137000
   nix-flake-check: 0
   bandit-check: 430
+
+# A recorded benchmark run is evidence: every file stays byte for byte as
+# archived, and the run's SHA256SUMS covers it. No formatter or linter
+# rewrites it. The maintained runner and the toolchain are not excluded.
+exclude:
+  - "bench/results/**"

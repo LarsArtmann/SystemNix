@@ -1,0 +1,1133 @@
+$ dmidecode
+# dmidecode 3.7
+Getting SMBIOS data from sysfs.
+SMBIOS 2.8 present.
+89 structures occupying 4271 bytes.
+Table at 0x000ED780.
+
+Handle 0xDA00, DMI type 218, 251 bytes
+Dell Token Interface
+	Command I/O Address: 0x00b2
+	Command I/O Code: 0x37
+	Supported Command Classes Bitmap: 0x40b61f5f
+	Tokens:
+		0x0005 (location 0x0005, value 0x0003)
+		0x0006 (location 0x0006, value 0x0005)
+		0x0007 (location 0x0007, value 0x0000)
+		0x000b (location 0x000b, value 0x0001)
+		0x000c (location 0x000c, value 0x0002)
+		0x000d (location 0x000d, value 0x0003)
+		0x000f (location 0x000f, value 0x0000)
+		0x0011 (location 0x0011, value 0x0002)
+		0x0012 (location 0x0012, value 0x0004)
+		0x0022 (location 0x0022, value 0x0001)
+		0x0023 (location 0x0023, value 0x0000)
+		0x0028 (location 0x0028, value 0x0000)
+		0x0029 (location 0x0029, value 0x0001)
+		0x002a (location 0x002a, value 0x0002)
+		0x002b (location 0x002b, value 0xffff)
+		0x002c (location 0x002c, value 0xffff)
+		0x002d (location 0x002d, value 0x0002)
+		0x002e (location 0x002e, value 0x0000)
+		0x0042 (location 0x0042, value 0x0001)
+		0x0043 (location 0x0043, value 0x0000)
+		0x0055 (location 0x0055, value 0x0000)
+		0x005c (location 0x005c, value 0x0001)
+		0x005d (location 0x005d, value 0x0000)
+		0x0065 (location 0x0065, value 0x0000)
+		0x0066 (location 0x0066, value 0x0001)
+		0x006d (location 0x006d, value 0x0005)
+		0x006e (location 0x006e, value 0x0001)
+		0x007d (location 0x007d, value 0xffff)
+		0x0093 (location 0x0093, value 0x0001)
+		0x0094 (location 0x0094, value 0x0000)
+		0x009b (location 0x009b, value 0x0001)
+		0x009c (location 0x009c, value 0x0000)
+		0x009f (location 0x009f, value 0x0000)
+		0x00a0 (location 0x00a0, value 0x0001)
+		0x00a1 (location 0x00a1, value 0x0000)
+		0x00a3 (location 0x00a3, value 0x0001)
+		0x00d1 (location 0x00d1, value 0x0001)
+		0x00d2 (location 0x00d2, value 0x0000)
+		0x00ea (location 0x00ea, value 0x0000)
+
+Handle 0xDA01, DMI type 218, 251 bytes
+Dell Token Interface
+	Command I/O Address: 0x00b2
+	Command I/O Code: 0x37
+	Supported Command Classes Bitmap: 0x40b61f5f
+	Tokens:
+		0x00eb (location 0x00eb, value 0x0001)
+		0x00ec (location 0x00ec, value 0x0002)
+		0x00ed (location 0x00ed, value 0x0000)
+		0x00f0 (location 0x00f0, value 0x0001)
+		0x00f1 (location 0x00f1, value 0x0000)
+		0x00f2 (location 0x00f2, value 0x0001)
+		0x00f3 (location 0x00f3, value 0x0002)
+		0x010e (location 0x010e, value 0x0001)
+		0x010f (location 0x010f, value 0x0000)
+		0x0110 (location 0x0110, value 0x0001)
+		0x0111 (location 0x0111, value 0x0000)
+		0x0117 (location 0x0117, value 0x0000)
+		0x0118 (location 0x0118, value 0x0001)
+		0x0119 (location 0x0119, value 0x0000)
+		0x011a (location 0x011a, value 0x0001)
+		0x011b (location 0x011b, value 0x0000)
+		0x011c (location 0x011c, value 0x0001)
+		0x011d (location 0x011d, value 0x0000)
+		0x011e (location 0x011e, value 0x0001)
+		0x012b (location 0x012b, value 0x0001)
+		0x012c (location 0x012c, value 0x0000)
+		0x012d (location 0x012d, value 0x0001)
+		0x012e (location 0x012e, value 0x0000)
+		0x0135 (location 0x0135, value 0x00ff)
+		0x0138 (location 0x0138, value 0x0001)
+		0x0139 (location 0x0139, value 0x0002)
+		0x0140 (location 0x0140, value 0x0000)
+		0x0141 (location 0x0141, value 0x0001)
+		0x0144 (location 0x0144, value 0x0000)
+		0x0145 (location 0x0145, value 0x0001)
+		0x0146 (location 0x0146, value 0x0000)
+		0x0147 (location 0x0147, value 0x0001)
+		0x014a (location 0x014a, value 0x0000)
+		0x014b (location 0x014b, value 0x0001)
+		0x014c (location 0x014c, value 0x0001)
+		0x014d (location 0x014d, value 0x0000)
+		0x0152 (location 0x0152, value 0x0001)
+		0x0153 (location 0x0153, value 0x0000)
+		0x0175 (location 0x0175, value 0x0002)
+
+Handle 0xDA02, DMI type 218, 251 bytes
+Dell Token Interface
+	Command I/O Address: 0x00b2
+	Command I/O Code: 0x37
+	Supported Command Classes Bitmap: 0x40b61f5f
+	Tokens:
+		0x0176 (location 0x0176, value 0x0001)
+		0x017b (location 0x017b, value 0x0000)
+		0x017c (location 0x017c, value 0x0001)
+		0x017f (location 0x017f, value 0x0000)
+		0x0180 (location 0x0180, value 0x0001)
+		0x0181 (location 0x0181, value 0x0000)
+		0x0182 (location 0x0182, value 0x0001)
+		0x0183 (location 0x0183, value 0x0000)
+		0x0184 (location 0x0184, value 0x0001)
+		0x0189 (location 0x0189, value 0x0000)
+		0x018a (location 0x018a, value 0x0001)
+		0x0193 (location 0x0193, value 0x0000)
+		0x0194 (location 0x0194, value 0x0001)
+		0x0198 (location 0x0198, value 0x0004)
+		0x019b (location 0x019b, value 0x0000)
+		0x019c (location 0x019c, value 0x0001)
+		0x01de (location 0x01de, value 0x0000)
+		0x01df (location 0x01df, value 0x0001)
+		0x01e1 (location 0x01e1, value 0x0000)
+		0x01e8 (location 0x01e8, value 0x0000)
+		0x01e9 (location 0x01e9, value 0x0001)
+		0x01ea (location 0x01ea, value 0x0000)
+		0x01eb (location 0x01eb, value 0x0001)
+		0x0202 (location 0x0202, value 0x0000)
+		0x0203 (location 0x0203, value 0x0001)
+		0x0204 (location 0x0204, value 0x0000)
+		0x0205 (location 0x0205, value 0x0001)
+		0x0216 (location 0x0216, value 0x0006)
+		0x022d (location 0x022d, value 0x0001)
+		0x022e (location 0x022e, value 0x0000)
+		0x0232 (location 0x0232, value 0x0002)
+		0x0233 (location 0x0233, value 0x0001)
+		0x0235 (location 0x0235, value 0x0001)
+		0x0236 (location 0x0236, value 0x0000)
+		0x024a (location 0x024a, value 0x0001)
+		0x024b (location 0x024b, value 0x0001)
+		0x024c (location 0x024c, value 0x0000)
+		0x0264 (location 0x0264, value 0x0001)
+		0x0265 (location 0x0265, value 0x0000)
+
+Handle 0xDA03, DMI type 218, 251 bytes
+Dell Token Interface
+	Command I/O Address: 0x00b2
+	Command I/O Code: 0x37
+	Supported Command Classes Bitmap: 0x40b61f5f
+	Tokens:
+		0x0266 (location 0x0266, value 0x0001)
+		0x0267 (location 0x0267, value 0x0000)
+		0x0268 (location 0x0268, value 0x0001)
+		0x0269 (location 0x0269, value 0x0000)
+		0x026c (location 0x026c, value 0x0001)
+		0x026d (location 0x026d, value 0x0000)
+		0x026e (location 0x026e, value 0x0000)
+		0x0285 (location 0x0285, value 0x0001)
+		0x0286 (location 0x0286, value 0x0000)
+		0x0294 (location 0x0294, value 0x0001)
+		0x0295 (location 0x0295, value 0x0000)
+		0x02a3 (location 0x02a3, value 0x0001)
+		0x02a4 (location 0x02a4, value 0x0000)
+		0x02a5 (location 0x02a5, value 0x0001)
+		0x02a6 (location 0x02a6, value 0x0000)
+		0x02a7 (location 0x02a7, value 0x0001)
+		0x02a8 (location 0x02a8, value 0x0000)
+		0x02bd (location 0x02bd, value 0x0001)
+		0x02be (location 0x02be, value 0x0000)
+		0x02cd (location 0x02cd, value 0x0001)
+		0x02d8 (location 0x02d8, value 0xffff)
+		0x02d9 (location 0x02d9, value 0xffff)
+		0x02da (location 0x02da, value 0xffff)
+		0x02db (location 0x02db, value 0xffff)
+		0x02dc (location 0x02dc, value 0xffff)
+		0x02dd (location 0x02dd, value 0xffff)
+		0x02de (location 0x02de, value 0xffff)
+		0x02df (location 0x02df, value 0xffff)
+		0x02e3 (location 0x02e3, value 0x0001)
+		0x02e4 (location 0x02e4, value 0x0000)
+		0x02e5 (location 0x02e5, value 0x0001)
+		0x02ea (location 0x02ea, value 0x0005)
+		0x02eb (location 0x02eb, value 0x0006)
+		0x02ec (location 0x02ec, value 0x0007)
+		0x02f6 (location 0x02f6, value 0x0008)
+		0x0312 (location 0x0312, value 0x0003)
+		0x0313 (location 0x0313, value 0x0001)
+		0x0314 (location 0x0314, value 0x0000)
+		0x0315 (location 0x0315, value 0x0001)
+
+Handle 0xDA04, DMI type 218, 251 bytes
+Dell Token Interface
+	Command I/O Address: 0x00b2
+	Command I/O Code: 0x37
+	Supported Command Classes Bitmap: 0x40b61f5f
+	Tokens:
+		0x0316 (location 0x0316, value 0x0000)
+		0x0317 (location 0x0317, value 0x0001)
+		0x0318 (location 0x0318, value 0x0000)
+		0x0319 (location 0x0319, value 0x0001)
+		0x031a (location 0x031a, value 0x0000)
+		0x031b (location 0x031b, value 0x0001)
+		0x031c (location 0x031c, value 0x0000)
+		0x031d (location 0x031d, value 0x0001)
+		0x031e (location 0x031e, value 0x0000)
+		0x031f (location 0x031f, value 0x0001)
+		0x0320 (location 0x0320, value 0x0000)
+		0x0325 (location 0x0325, value 0x0001)
+		0x0326 (location 0x0326, value 0x0001)
+		0x0329 (location 0x0329, value 0x0001)
+		0x032a (location 0x032a, value 0x0000)
+		0x032b (location 0x032b, value 0x0001)
+		0x032c (location 0x032c, value 0x0000)
+		0x0338 (location 0x0338, value 0x0001)
+		0x0339 (location 0x0339, value 0x0001)
+		0x033a (location 0x033a, value 0x0001)
+		0x033b (location 0x033b, value 0x0000)
+		0x0341 (location 0x0341, value 0x0003)
+		0x0342 (location 0x0342, value 0x0004)
+		0x0343 (location 0x0343, value 0x0005)
+		0x0346 (location 0x0346, value 0x0001)
+		0x0347 (location 0x0347, value 0x0002)
+		0x0348 (location 0x0348, value 0x0005)
+		0x0349 (location 0x0349, value 0xffff)
+		0x034a (location 0x034a, value 0xffff)
+		0x034d (location 0x034d, value 0x0001)
+		0x034e (location 0x034e, value 0x0000)
+		0x034f (location 0x034f, value 0x0001)
+		0x0350 (location 0x0350, value 0x0000)
+		0x0357 (location 0x0357, value 0x0000)
+		0x0358 (location 0x0358, value 0x0001)
+		0x0361 (location 0x0361, value 0x0001)
+		0x0362 (location 0x0362, value 0x0000)
+		0x0364 (location 0x0364, value 0x0001)
+		0x0365 (location 0x0365, value 0x0000)
+
+Handle 0xDA05, DMI type 218, 203 bytes
+Dell Token Interface
+	Command I/O Address: 0x00b2
+	Command I/O Code: 0x37
+	Supported Command Classes Bitmap: 0x40b61f5f
+	Tokens:
+		0x0366 (location 0x0366, value 0x0000)
+		0x0367 (location 0x0367, value 0x0001)
+		0x0369 (location 0x0369, value 0x0000)
+		0x036a (location 0x036a, value 0x0001)
+		0x036b (location 0x036b, value 0x0002)
+		0x036c (location 0x036c, value 0x0000)
+		0x036d (location 0x036d, value 0x0001)
+		0x036e (location 0x036e, value 0xffff)
+		0x0374 (location 0x0374, value 0x0000)
+		0x0375 (location 0x0375, value 0x0001)
+		0x0378 (location 0x0378, value 0x0001)
+		0x0379 (location 0x0379, value 0x0000)
+		0x0395 (location 0x0395, value 0x0001)
+		0x0396 (location 0x0396, value 0x0000)
+		0x0399 (location 0x0399, value 0x0001)
+		0x039a (location 0x039a, value 0x0000)
+		0x03a0 (location 0x03a0, value 0x0001)
+		0x03a1 (location 0x03a1, value 0x0000)
+		0x03a6 (location 0x03a6, value 0x0001)
+		0x03a7 (location 0x03a7, value 0x0000)
+		0x03c9 (location 0x03c9, value 0x0001)
+		0x03ca (location 0x03ca, value 0x0000)
+		0x03fa (location 0x03fa, value 0x0001)
+		0x03fb (location 0x03fb, value 0x0000)
+		0x0401 (location 0x0401, value 0x0001)
+		0x0402 (location 0x0402, value 0x0000)
+		0x0403 (location 0x0403, value 0x0001)
+		0x0404 (location 0x0404, value 0x0000)
+		0x800c (location 0x800c, value 0x0000)
+		0x800d (location 0x800d, value 0x0000)
+		0xa004 (location 0xa004, value 0x0001)
+
+Handle 0xDA06, DMI type 218, 77 bytes
+Dell Token Interface
+	Command I/O Address: 0x00b2
+	Command I/O Code: 0x37
+	Supported Command Classes Bitmap: 0x40b61f5f
+	Tokens:
+		0xf100 (location 0xf100, value 0x0001)
+		0xf102 (location 0xf102, value 0x0001)
+		0xf110 (location 0xf110, value 0x0001)
+		0xf112 (location 0xf112, value 0x0001)
+		0xf120 (location 0xf120, value 0x0001)
+		0xf122 (location 0xf122, value 0x0001)
+		0xf130 (location 0xf130, value 0x0001)
+		0xf132 (location 0xf132, value 0x0001)
+		0xf600 (location 0xf600, value 0x0001)
+		0xf601 (location 0xf601, value 0x0001)
+
+Handle 0x0000, DMI type 0, 24 bytes
+Platform Firmware Information
+	Vendor: Dell Inc.
+	Version: A08
+	Release Date: 07/30/2015
+	Address: 0xF0000
+	Runtime Size: 64 KiB
+	ROM Size: 12 MiB
+	Characteristics:
+		PCI is supported
+		PNP is supported
+		Firmware is upgradeable
+		Firmware shadowing is allowed
+		Boot from CD is supported
+		Selectable boot is supported
+		EDD is supported
+		5.25"/1.2 MB floppy services are supported (int 13h)
+		3.5"/720 kB floppy services are supported (int 13h)
+		3.5"/2.88 MB floppy services are supported (int 13h)
+		Print screen service is supported (int 5h)
+		8042 keyboard services are supported (int 9h)
+		Serial services are supported (int 14h)
+		Printer services are supported (int 17h)
+		ACPI is supported
+		USB legacy is supported
+		Smart battery is supported
+		BIOS boot specification is supported
+		Function key-initiated network boot is supported
+		Targeted content distribution is supported
+		UEFI is supported
+	Platform Firmware Revision: 65.8
+
+Handle 0x0001, DMI type 1, 27 bytes
+System Information
+	Manufacturer: Dell Inc.
+	Product Name: Latitude E5450
+	Version: Not Specified
+	Serial Number: 7NGW062
+	UUID: 4c4c4544-004e-4710-8057-b7c04f303632
+	Wake-up Type: Power Switch
+	SKU Number: 062B
+	Family: Not Specified
+
+Handle 0x0002, DMI type 2, 15 bytes
+Base Board Information
+	Manufacturer: Dell Inc.
+	Product Name: 06J17N
+	Version: A00
+	Serial Number: /7NGW062/CN1296359A013A/
+	Asset Tag: Not Specified
+	Features:
+		Board is a hosting board
+		Board is replaceable
+	Location In Chassis: Not Specified
+	Chassis Handle: 0x0003
+	Type: Motherboard
+	Contained Object Handles: 0
+
+Handle 0x0003, DMI type 3, 22 bytes
+Chassis Information
+	Manufacturer: Dell Inc.
+	Type: Laptop
+	Lock: Not Present
+	Version: Not Specified
+	Serial Number: 7NGW062
+	Asset Tag: Not Specified
+	Boot-up State: Safe
+	Power Supply State: Safe
+	Thermal State: Safe
+	Security Status: None
+	OEM Information: 0x00000000
+	Height: Unspecified
+	Number Of Power Cords: 1
+	Contained Elements: 0
+	SKU Number: Laptop
+
+Handle 0x004D, DMI type 4, 42 bytes
+Processor Information
+	Socket Designation: SOCKET 0
+	Type: Central Processor
+	Family: Core i5
+	Manufacturer: Intel(R) Corporation
+	ID: D4 06 03 00 FF FB EB BF
+	Signature: Type 0, Family 6, Model 61, Stepping 4
+	Flags:
+		FPU (Floating-point unit on-chip)
+		VME (Virtual mode extension)
+		DE (Debugging extension)
+		PSE (Page size extension)
+		TSC (Time stamp counter)
+		MSR (Model specific registers)
+		PAE (Physical address extension)
+		MCE (Machine check exception)
+		CX8 (CMPXCHG8 instruction supported)
+		APIC (On-chip APIC hardware supported)
+		SEP (Fast system call)
+		MTRR (Memory type range registers)
+		PGE (Page global enable)
+		MCA (Machine check architecture)
+		CMOV (Conditional move instruction supported)
+		PAT (Page attribute table)
+		PSE-36 (36-bit page size extension)
+		CLFSH (CLFLUSH instruction supported)
+		DS (Debug store)
+		ACPI (ACPI supported)
+		MMX (MMX technology supported)
+		FXSR (FXSAVE and FXSTOR instructions supported)
+		SSE (Streaming SIMD extensions)
+		SSE2 (Streaming SIMD extensions 2)
+		SS (Self-snoop)
+		HTT (Multi-threading)
+		TM (Thermal monitor supported)
+		PBE (Pending break enabled)
+	Version: Intel(R) Core(TM) i5-5300U CPU @ 2.30GHz
+	Voltage: 1.0 V
+	External Clock: 100 MHz
+	Max Speed: 2300 MHz
+	Current Speed: 2300 MHz
+	Status: Populated, Enabled
+	Upgrade: Socket BGA1168
+	L1 Cache Handle: 0x003E
+	L2 Cache Handle: 0x0043
+	L3 Cache Handle: 0x0048
+	Serial Number: NULL
+	Asset Tag: To Be Filled By O.E.M
+	Part Number: To Be Filled By O.E.M
+	Core Count: 2
+	Core Enabled: 2
+	Thread Count: 4
+	Characteristics:
+		64-bit capable
+		Multi-Core
+		Hardware Thread
+		Execute Protection
+		Enhanced Virtualization
+		Power/Performance Control
+
+Handle 0x0039, DMI type 7, 19 bytes
+Cache Information
+	Socket Designation: L1 Cache
+	Configuration: Enabled, Not Socketed, Level 1
+	Operational Mode: Write Back
+	Location: Internal
+	Installed Size: 32 KiB
+	Maximum Size: 32 KiB
+	Supported SRAM Types:
+		Synchronous
+	Installed SRAM Type: Synchronous
+	Speed: Unknown
+	Error Correction Type: Parity
+	System Type: Data
+	Associativity: 8-way Set-associative
+
+Handle 0x003E, DMI type 7, 19 bytes
+Cache Information
+	Socket Designation: L1 Cache
+	Configuration: Enabled, Not Socketed, Level 1
+	Operational Mode: Write Back
+	Location: Internal
+	Installed Size: 32 KiB
+	Maximum Size: 32 KiB
+	Supported SRAM Types:
+		Synchronous
+	Installed SRAM Type: Synchronous
+	Speed: Unknown
+	Error Correction Type: Parity
+	System Type: Instruction
+	Associativity: 8-way Set-associative
+
+Handle 0x0043, DMI type 7, 19 bytes
+Cache Information
+	Socket Designation: L2 Cache
+	Configuration: Enabled, Not Socketed, Level 2
+	Operational Mode: Write Back
+	Location: Internal
+	Installed Size: 256 KiB
+	Maximum Size: 256 KiB
+	Supported SRAM Types:
+		Synchronous
+	Installed SRAM Type: Synchronous
+	Speed: Unknown
+	Error Correction Type: Single-bit ECC
+	System Type: Unified
+	Associativity: 8-way Set-associative
+
+Handle 0x0048, DMI type 7, 19 bytes
+Cache Information
+	Socket Designation: L3 Cache
+	Configuration: Enabled, Not Socketed, Level 3
+	Operational Mode: Write Back
+	Location: Internal
+	Installed Size: 3 MiB
+	Maximum Size: 3 MiB
+	Supported SRAM Types:
+		Synchronous
+	Installed SRAM Type: Synchronous
+	Speed: Unknown
+	Error Correction Type: Multi-bit ECC
+	System Type: Unified
+	Associativity: 12-way Set-associative
+
+Handle 0x0004, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: J2A2A
+	Internal Connector Type: None
+	External Reference Designator: COM A
+	External Connector Type: DB-9 male
+	Port Type: Serial Port 16550A Compatible
+
+Handle 0x0005, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JHDMI
+	Internal Connector Type: None
+	External Reference Designator: HDMI
+	External Connector Type: Other
+	Port Type: Video Port
+
+Handle 0x0006, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JSD1
+	Internal Connector Type: None
+	External Reference Designator: Cardreader
+	External Connector Type: Other
+	Port Type: None
+
+Handle 0x0007, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JLOM1
+	Internal Connector Type: None
+	External Reference Designator: Network
+	External Connector Type: RJ-45
+	Port Type: Network Port
+
+Handle 0x0008, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JUSB1
+	Internal Connector Type: None
+	External Reference Designator: USB1
+	External Connector Type: Access Bus (USB)
+	Port Type: USB
+
+Handle 0x0009, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JUSB2
+	Internal Connector Type: None
+	External Reference Designator: USB2
+	External Connector Type: Access Bus (USB)
+	Port Type: USB
+
+Handle 0x000A, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JUSB3
+	Internal Connector Type: None
+	External Reference Designator: USB3
+	External Connector Type: Access Bus (USB)
+	Port Type: USB
+
+Handle 0x000B, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JHP1
+	Internal Connector Type: None
+	External Reference Designator: Audio Jack
+	External Connector Type: Mini Jack (headphones)
+	Port Type: Audio Port
+
+Handle 0x000C, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JDOCK1
+	Internal Connector Type: None
+	External Reference Designator: DOCK
+	External Connector Type: Other
+	Port Type: None
+
+Handle 0x000D, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JCRT1
+	Internal Connector Type: None
+	External Reference Designator: CRT
+	External Connector Type: DB-15 female
+	Port Type: Video Port
+
+Handle 0x000E, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JeDP
+	Internal Connector Type: Other
+	External Reference Designator: Not Specified
+	External Connector Type: None
+	Port Type: Other
+
+Handle 0x000F, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JNGFF1 - WLAN/BT/WiGig CONN
+	Internal Connector Type: Other
+	External Reference Designator: Not Specified
+	External Connector Type: None
+	Port Type: Other
+
+Handle 0x0010, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JKBTP1 - Keyboard
+	Internal Connector Type: Other
+	External Reference Designator: Not Specified
+	External Connector Type: None
+	Port Type: Keyboard Port
+
+Handle 0x0011, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JFAN1 - CPU FAN
+	Internal Connector Type: Other
+	External Reference Designator: Not Specified
+	External Connector Type: None
+	Port Type: Other
+
+Handle 0x0012, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JSATA1 - SATA3 CONN
+	Internal Connector Type: SAS/SATA Plug Receptacle
+	External Reference Designator: Not Specified
+	External Connector Type: None
+	Port Type: SATA
+
+Handle 0x0013, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JXDP1 - CPU XDP Port
+	Internal Connector Type: Other
+	External Reference Designator: Not Specified
+	External Connector Type: None
+	Port Type: Other
+
+Handle 0x0014, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JAPS1 - Automatic Power Switch(APS)
+	Internal Connector Type: Other
+	External Reference Designator: Not Specified
+	External Connector Type: None
+	Port Type: Other
+
+Handle 0x0015, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JNGFF2 - WLAN/LTE CONN
+	Internal Connector Type: Other
+	External Reference Designator: Not Specified
+	External Connector Type: None
+	Port Type: Other
+
+Handle 0x0016, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JUSH1 - USH CONN
+	Internal Connector Type: Other
+	External Reference Designator: Not Specified
+	External Connector Type: None
+	Port Type: Other
+
+Handle 0x0017, DMI type 8, 9 bytes
+Port Connector Information
+	Internal Reference Designator: JSPK1
+	Internal Connector Type: Mini Jack (headphones)
+	External Reference Designator: Not Specified
+	External Connector Type: None
+	Port Type: Audio Port
+
+Handle 0x0018, DMI type 9, 17 bytes
+System Slot Information
+	Designation: J6B2
+	Type: PCI Express
+	Data Bus Width: 16x or x16
+	Current Usage: In Use
+	Length: Long
+	ID: 0
+	Characteristics:
+		3.3 V is provided
+		Opening is shared
+		PME signal is supported
+	Bus Address: 0000:00:01.0
+
+Handle 0x0019, DMI type 9, 17 bytes
+System Slot Information
+	Designation: J6B1
+	Type: PCI Express
+	Data Bus Width: 1x or x1
+	Current Usage: In Use
+	Length: Short
+	ID: 1
+	Characteristics:
+		3.3 V is provided
+		Opening is shared
+		PME signal is supported
+	Bus Address: 0000:00:1c.3
+
+Handle 0x001A, DMI type 9, 17 bytes
+System Slot Information
+	Designation: J6D1
+	Type: PCI Express
+	Data Bus Width: 1x or x1
+	Current Usage: In Use
+	Length: Short
+	ID: 2
+	Characteristics:
+		3.3 V is provided
+		Opening is shared
+		PME signal is supported
+	Bus Address: 0000:00:1c.4
+
+Handle 0x001B, DMI type 9, 17 bytes
+System Slot Information
+	Designation: J7B1
+	Type: PCI Express
+	Data Bus Width: 1x or x1
+	Current Usage: In Use
+	Length: Short
+	ID: 3
+	Characteristics:
+		3.3 V is provided
+		Opening is shared
+		PME signal is supported
+	Bus Address: 0000:00:1c.5
+
+Handle 0x001C, DMI type 9, 17 bytes
+System Slot Information
+	Designation: J8B4
+	Type: PCI Express
+	Data Bus Width: 1x or x1
+	Current Usage: In Use
+	Length: Short
+	ID: 4
+	Characteristics:
+		3.3 V is provided
+		Opening is shared
+		PME signal is supported
+	Bus Address: 0000:00:1c.6
+
+Handle 0x001D, DMI type 10, 6 bytes
+On Board Device Information
+	Type: Video
+	Status: Enabled
+	Description: "Intel HD Graphics"
+
+Handle 0x001E, DMI type 11, 5 bytes
+OEM Strings
+	String 1: Dell System
+	String 2: 1[062B]
+	String 3: 3[1.0]
+	String 4: 12[www.dell.com]
+	String 5: 14[1]
+	String 6: 15[0]
+
+Handle 0x001F, DMI type 12, 5 bytes
+System Configuration Options
+	Option 1: To Be Filled By O.E.M.
+
+Handle 0xF0CB, DMI type 13, 22 bytes
+Firmware Language Information
+	Language Description Format: Long
+	Installable Languages: 1
+		en|US|iso8859-1
+	Currently Installed Language: en|US|iso8859-1
+
+Handle 0xF0D5, DMI type 14, 8 bytes
+Group Associations
+	Name: Firmware Version Info
+	Items: 1
+		0xDD00 (OEM-specific)
+
+Handle 0x0020, DMI type 15, 35 bytes
+System Event Log
+	Area Length: 4 bytes
+	Header Start Offset: 0x0000
+	Header Length: 2 bytes
+	Data Start Offset: 0x0002
+	Access Method: Indexed I/O, one 16-bit index port, one 8-bit data port
+	Access Address: Index 0x046A, Data 0x046C
+	Status: Invalid, Not Full
+	Change Token: 0x00000000
+	Header Format: No Header
+	Supported Log Type Descriptors: 6
+	Descriptor 1: End of log
+	Data Format 1: OEM-specific
+	Descriptor 2: End of log
+	Data Format 2: OEM-specific
+	Descriptor 3: End of log
+	Data Format 3: OEM-specific
+	Descriptor 4: End of log
+	Data Format 4: OEM-specific
+	Descriptor 5: End of log
+	Data Format 5: OEM-specific
+	Descriptor 6: End of log
+	Data Format 6: OEM-specific
+
+Handle 0x0052, DMI type 16, 23 bytes
+Physical Memory Array
+	Location: System Board Or Motherboard
+	Use: System Memory
+	Error Correction Type: None
+	Maximum Capacity: 16 GiB
+	Error Information Handle: Not Provided
+	Number Of Devices: 2
+
+Handle 0x0057, DMI type 17, 34 bytes
+Memory Device
+	Array Handle: 0x0052
+	Error Information Handle: Not Provided
+	Total Width: 64 bits
+	Data Width: 64 bits
+	Size: 8 GiB
+	Form Factor: SODIMM
+	Set: None
+	Locator: DIMM A
+	Bank Locator: Not Specified
+	Type: DDR3
+	Type Detail: Synchronous
+	Speed: 1600 MT/s
+	Manufacturer: Samsung
+	Serial Number: EA9BDF92
+	Asset Tag: 9876543210
+	Part Number: M471B1G73QH0-YK0  
+	Rank: 2
+	Configured Memory Speed: 1600 MT/s
+
+Handle 0x005C, DMI type 17, 34 bytes
+Memory Device
+	Array Handle: 0x0052
+	Error Information Handle: Not Provided
+	Total Width: Unknown
+	Data Width: Unknown
+	Size: No Module Installed
+	Form Factor: DIMM
+	Set: None
+	Locator: DIMM B
+	Bank Locator: Not Specified
+	Type: Unknown
+	Type Detail: None
+
+Handle 0x0061, DMI type 19, 31 bytes
+Memory Array Mapped Address
+	Starting Address: 0x00000000000
+	Ending Address: 0x001FFFFFFFF
+	Range Size: 8 GiB
+	Physical Array Handle: 0x0052
+	Partition Width: 2
+
+Handle 0x0066, DMI type 20, 35 bytes
+Memory Device Mapped Address
+	Starting Address: 0x00000000000
+	Ending Address: 0x001FFFFFFFF
+	Range Size: 8 GiB
+	Physical Device Handle: 0x005C
+	Memory Array Mapped Address Handle: 0x0061
+	Partition Row Position: 1
+	Interleave Position: 1
+	Interleaved Data Depth: 1
+
+Handle 0x0021, DMI type 21, 7 bytes
+Built-in Pointing Device
+	Type: Touch Pad
+	Interface: Bus Mouse
+	Buttons: 2
+
+Handle 0x1600, DMI type 22, 26 bytes
+Portable Battery
+	Location: Sys. Battery Bay
+	Manufacturer: SMP
+	Manufacture Date: 04/24/2018
+	Serial Number: 02E6
+	Name: DELL WYJC253
+	Design Capacity: 53800 mWh
+	Design Voltage: 7600 mV
+	SBDS Version: 1.0
+	Maximum Error: 100%
+	SBDS Chemistry: LION
+	OEM-specific Information: 0x00000801
+
+Handle 0x0026, DMI type 24, 5 bytes
+Hardware Security
+	Power-On Password Status: Disabled
+	Keyboard Password Status: Disabled
+	Administrator Password Status: Disabled
+	Front Panel Reset Status: Disabled
+
+Handle 0x0027, DMI type 25, 9 bytes
+System Power Controls
+	Next Scheduled Power-on: *-* 00:00:00
+
+Handle 0x1B00, DMI type 27, 15 bytes
+Cooling Device
+	Temperature Probe Handle: 0x1C00
+	Type: Chip Fan
+	Status: OK
+	OEM-specific Information: 0x0000DD00
+	Nominal Speed: 6000 rpm
+	Description: CPU Fan
+
+Handle 0x1C00, DMI type 28, 22 bytes
+Temperature Probe
+	Description: CPU Probe
+	Location: Motherboard
+	Status: OK
+	Maximum Value: 127.0 deg C
+	Minimum Value: -127.0 deg C
+	Resolution: 1.000 deg C
+	Tolerance: Unknown
+	Accuracy: Unknown
+	OEM-specific Information: 0x0000DC00
+	Nominal Value: 10.0 deg C
+
+Handle 0x1C01, DMI type 28, 22 bytes
+Temperature Probe
+	Description: True Ambient
+	Location: Motherboard
+	Status: OK
+	Maximum Value: 127.0 deg C
+	Minimum Value: -127.0 deg C
+	Resolution: 1.000 deg C
+	Tolerance: Unknown
+	Accuracy: Unknown
+	OEM-specific Information: 0x0000DC01
+	Nominal Value: 10.0 deg C
+
+Handle 0x1C02, DMI type 28, 22 bytes
+Temperature Probe
+	Description: Memory Module
+	Location: Motherboard
+	Status: OK
+	Maximum Value: 127.0 deg C
+	Minimum Value: -127.0 deg C
+	Resolution: 1.000 deg C
+	Tolerance: Unknown
+	Accuracy: Unknown
+	OEM-specific Information: 0x0000DC02
+	Nominal Value: 10.0 deg C
+
+Handle 0x1C03, DMI type 28, 22 bytes
+Temperature Probe
+	Description: Other Probe
+	Location: Processor
+	Status: OK
+	Maximum Value: 127.0 deg C
+	Minimum Value: -127.0 deg C
+	Resolution: 1.000 deg C
+	Tolerance: Unknown
+	Accuracy: Unknown
+	OEM-specific Information: 0x0000DC03
+	Nominal Value: 10.0 deg C
+
+Handle 0x0028, DMI type 32, 20 bytes
+System Boot Information
+	Status: No errors detected
+
+Handle 0x0029, DMI type 34, 11 bytes
+Management Device
+	Description: LM78-1
+	Type: LM78
+	Address: 0x00000000
+	Address Type: I/O Port
+
+Handle 0x002B, DMI type 36, 16 bytes
+Management Device Threshold Data
+	Lower Non-critical Threshold: 1
+	Upper Non-critical Threshold: 2
+	Lower Critical Threshold: 3
+	Upper Critical Threshold: 4
+	Lower Non-recoverable Threshold: 5
+	Upper Non-recoverable Threshold: 6
+
+Handle 0x002D, DMI type 36, 16 bytes
+Management Device Threshold Data
+	Lower Non-critical Threshold: 1
+	Upper Non-critical Threshold: 2
+	Lower Critical Threshold: 3
+	Upper Critical Threshold: 4
+	Lower Non-recoverable Threshold: 5
+	Upper Non-recoverable Threshold: 6
+
+Handle 0x002F, DMI type 36, 16 bytes
+Management Device Threshold Data
+
+Handle 0x0035, DMI type 41, 11 bytes
+Onboard Device
+	Reference Designation:  Onboard IGD
+	Type: Video
+	Status: Enabled
+	Type Instance: 1
+	Bus Address: 0000:00:02.0
+
+Handle 0x0036, DMI type 41, 11 bytes
+Onboard Device
+	Reference Designation:  Onboard LAN
+	Type: Ethernet
+	Status: Enabled
+	Type Instance: 1
+	Bus Address: 0000:00:19.0
+
+Handle 0x0037, DMI type 41, 11 bytes
+Onboard Device
+	Reference Designation:  Onboard 1394
+	Type: Other
+	Status: Enabled
+	Type Instance: 1
+	Bus Address: 0000:03:1c.2
+
+Handle 0x0300, DMI type 126, 22 bytes
+Inactive
+
+Handle 0xF0C1, DMI type 129, 8 bytes
+OEM-specific Type
+	Header and Data:
+		81 08 C1 F0 01 01 02 01
+	Strings:
+		Intel_ASF
+		Intel_ASF_001
+
+Handle 0xF0C6, DMI type 130, 20 bytes
+OEM-specific Type
+	Header and Data:
+		82 14 C6 F0 24 41 4D 54 01 01 01 01 01 A5 2F 02
+		01 00 01 00
+
+Handle 0xF0D0, DMI type 131, 64 bytes
+OEM-specific Type
+	Header and Data:
+		83 40 D0 F0 35 00 00 00 0A 00 00 00 00 00 07 00
+		F8 00 C3 9C 00 00 00 00 09 E0 00 00 00 00 0A 00
+		F4 03 21 00 00 00 00 00 C8 00 A2 15 00 00 00 00
+		00 00 00 00 26 00 00 00 76 50 72 6F 00 00 00 00
+
+Handle 0xF0BC, DMI type 136, 6 bytes
+OEM-specific Type
+	Header and Data:
+		88 06 BC F0 5A 5A
+
+Handle 0xB100, DMI type 177, 12 bytes
+Dell BIOS Flags
+	ACPI WMI Supported: Yes
+
+Handle 0xB200, DMI type 178, 88 bytes
+Dell Hotkeys
+	Hotkey Mappings:
+		Scancode 0x003d -> Keycode 0x000c
+		Scancode 0x003c -> Keycode 0x000a
+		Scancode 0x003b -> Keycode 0x000b
+		Scancode 0x010a -> Keycode 0x0012
+		Scancode 0x0052 -> Keycode 0x0020
+		Scancode 0x0030 -> Keycode 0x0024
+		Scancode 0x0042 -> Keycode 0x0018
+		Scancode 0x0058 -> Keycode 0x0014
+		Scancode 0x0057 -> Keycode 0x0013
+		Scancode 0x0010 -> Keycode 0x00ff
+		Scancode 0x0011 -> Keycode 0x00ff
+		Scancode 0x0012 -> Keycode 0x00ff
+		Scancode 0x0013 -> Keycode 0x00ff
+		Scancode 0x0014 -> Keycode 0x00ff
+		Scancode 0x001e -> Keycode 0x00ff
+		Scancode 0x001f -> Keycode 0x00ff
+		Scancode 0x0020 -> Keycode 0x00ff
+		Scancode 0x0021 -> Keycode 0x00ff
+		Scancode 0x0022 -> Keycode 0x00ff
+		Scancode 0x0150 -> Keycode 0x0026
+		Scancode 0x0044 -> Keycode 0x0016
+
+Handle 0xD000, DMI type 208, 16 bytes
+OEM-specific Type
+	Header and Data:
+		D0 10 00 D0 03 07 FE 00 2B 06 01 02 00 00 00 00
+	Strings:
+		20150909
+		20151009
+
+Handle 0xD100, DMI type 209, 12 bytes
+OEM-specific Type
+	Header and Data:
+		D1 0C 00 D1 00 00 00 03 04 0F 80 03
+
+Handle 0xD200, DMI type 210, 12 bytes
+OEM-specific Type
+	Header and Data:
+		D2 0C 00 D2 00 00 00 03 06 80 04 03
+
+Handle 0xD800, DMI type 216, 9 bytes
+OEM-specific Type
+	Header and Data:
+		D8 09 00 D8 01 02 01 88 00
+	Strings:
+		"Intel Corp."
+		"2089"
+
+Handle 0xD900, DMI type 217, 8 bytes
+OEM-specific Type
+	Header and Data:
+		D9 08 00 D9 01 02 01 03
+	Strings:
+		US-101
+		Proprietary
+
+Handle 0xDC00, DMI type 220, 22 bytes
+OEM-specific Type
+	Header and Data:
+		DC 16 00 DC 00 F1 00 00 02 F1 00 00 00 00 00 00
+		00 00 00 00 00 00
+
+Handle 0xDC01, DMI type 220, 22 bytes
+OEM-specific Type
+	Header and Data:
+		DC 16 01 DC 10 F1 00 00 12 F1 00 00 00 00 00 00
+		00 00 00 00 00 00
+
+Handle 0xDC02, DMI type 220, 22 bytes
+OEM-specific Type
+	Header and Data:
+		DC 16 02 DC 20 F1 00 00 22 F1 00 00 00 00 00 00
+		00 00 00 00 00 00
+
+Handle 0xDC03, DMI type 220, 22 bytes
+OEM-specific Type
+	Header and Data:
+		DC 16 03 DC 30 F1 00 00 32 F1 00 00 00 00 00 00
+		00 00 00 00 00 00
+
+Handle 0xDD00, DMI type 221, 19 bytes
+OEM-specific Type
+	Header and Data:
+		DD 13 00 DD 02 01 00 00 F6 01 F6 00 00 00 00 00
+		00 00 00
+
+Handle 0xDE00, DMI type 222, 16 bytes
+OEM-specific Type
+	Header and Data:
+		DE 10 00 DE 01 04 00 00 15 09 09 18 53 01 00 00
+
+Handle 0x0038, DMI type 255, 8 bytes
+OEM-specific Type
+	Header and Data:
+		FF 08 38 00 01 02 00 00
+	Strings:
+		_SIDDH0KSWHPeVYV
+		062B
+		_SIDAvf90w7wKZiZ
+		DELL
+
+Handle 0xF0DA, DMI type 127, 4 bytes
+End Of Table
+
+[exit 0]

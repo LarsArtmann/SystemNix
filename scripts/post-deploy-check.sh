@@ -891,6 +891,42 @@ case "$ha_providers" in
   record_fail "Home Assistant backend - status $ha_providers"
   ;;
 esac
+# The sign-in door. With Pocket ID sign-in deployed, Home Assistant's login
+# page hands the browser to the sign-in: a 302 to the component's welcome
+# route, which this probe does not follow. 200 is Home Assistant's own
+# password page, the shape of an instance that is up but does not run the
+# auth_oidc component (docs/services/home-assistant.md). A generation whose
+# configuration.yaml has no auth_oidc keeps the password page and skips this.
+if grep -q '^auth_oidc:' /etc/home-assistant/configuration.yaml 2>/dev/null; then
+  ha_subdomain=$(jq -r '.services["home-assistant"].subdomain // empty' "$MANIFEST_PATH" 2>/dev/null)
+  ha_origin="https://hass.$DOMAIN"
+  [ -n "$ha_subdomain" ] && ha_origin="https://$ha_subdomain.$DOMAIN"
+  # Sent the way Caddy sends it: the public name, and https. The listener
+  # answers before the component has taken over the login page (4 to 7 s
+  # after it), so the probe is read again inside a 30 s window instead of
+  # judging the first answer, which is the password page for those seconds.
+  ha_signin=""
+  for ha_try in 1 2 3 4 5 6 7; do
+    ha_signin=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 10 \
+      -H "Host: ${ha_origin#https://}" -H 'X-Forwarded-Proto: https' \
+      "http://localhost:$ha_port/auth/authorize?response_type=code&client_id=$(jq -rn --arg v "$ha_origin/" '$v|@uri')&redirect_uri=$(jq -rn --arg v "$ha_origin/" '$v|@uri')" 2>/dev/null || true)
+    case "$ha_signin" in
+    "302 "*"${ha_origin}/auth/oidc/welcome"?redirect_uri=*) break ;;
+    esac
+    if [ "$ha_try" -lt 7 ]; then sleep 5; fi
+  done
+  case "$ha_signin" in
+  "302 "*"${ha_origin}/auth/oidc/welcome"?redirect_uri=*)
+    echo -e "${GREEN}PASS${NC} Home Assistant sign-in (the login page hands the browser to Pocket ID)"
+    PASS=$((PASS + 1))
+    ;;
+  *)
+    echo -e "${RED}FAIL${NC} Home Assistant sign-in - expected 302 to $ha_origin/auth/oidc/welcome, got '$ha_signin'"
+    FAIL=$((FAIL + 1))
+    record_fail "Home Assistant sign-in - $ha_signin"
+    ;;
+  esac
+fi
 
 # DNS: verify local resolution via dnsblockd
 if getent hosts "dash.$DOMAIN" >/dev/null 2>&1; then
@@ -3110,7 +3146,7 @@ if [ -e "$CRUSH_RC" ]; then
   # 5. Every crush model record that declares reasoning levels over a brain
   # (the llama-chat thinking lens) names levels the brain's chat template
   # accepts (2026-12-13). Sourced lib (scripts/lib/llama-chat-catalogue.sh),
-  # fixture-pinned by legs 10 to 26 of the llama-chat-catalogue-selftest.
+  # fixture-pinned by legs 10 to 27 of the llama-chat-catalogue-selftest.
   # Reads the deployed rc and the file the running unit's preset names; it
   # touches no endpoint, so it cannot wake the brain.
   check_llama_chat_thinking_levels

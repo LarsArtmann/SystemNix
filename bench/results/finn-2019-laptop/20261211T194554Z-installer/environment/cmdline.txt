@@ -1,0 +1,3 @@
+$ cat /proc/cmdline
+BOOT_IMAGE=/boot/bzImage findiso= init=/nix/store/w7i8r00cdvg3r92kiqk7cbdqvdvcirwy-nixos-system-nixos-24.11.716947.26d499fc9f1d/init root=LABEL=nixos-gnome-24.11-x86_64 boot.shell_on_fail elevator=noop nohibernate splash loglevel=4
+[exit 0]

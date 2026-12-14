@@ -1,0 +1,55 @@
+---
+build-info:
+      compiler: 'gcc 16.2.0'
+      source-date-epoch: 315532800
+      stdc-version: '199901L'
+      stdc-hosted: '1'
+
+system-info:
+      stress-ng-version: '0.22.02'
+      run-by: 'root'
+      date-yyyy-mm-dd: '2026:12:11'
+      time-hh-mm-ss: '19:52:55'
+      epoch-secs: 1797018775
+      hostname: 'nixos'
+      sysname: 'Linux'
+      nodename: 'nixos'
+      release: '6.6.87'
+      version: '#1-NixOS SMP PREEMPT_DYNAMIC Thu Apr 10 12:37:44 UTC 2025'
+      machine: 'x86_64'
+      compiler: 'gcc 16.2.0'
+      libc: 'glibc 2.44'
+      uptime: 59322
+      totalram: 8207245312
+      freeram: 4568453120
+      sharedram: 1290665984
+      bufferram: 2961408
+      totalswap: 0
+      freeswap: 0
+      pagesize: 4096
+      cpus: 4
+      cpus-online: 4
+      ticks-per-second: 100
+
+metrics:
+    - stressor: memcpy
+      bogo-ops: 6460
+      bogo-ops-per-second-usr-sys-time: 215.673868
+      bogo-ops-per-second-real-time: 215.311359
+      wall-clock-time: 30.003062
+      user-time: 29.951634
+      system-time: 0.000998
+      cpu-usage-per-instance: 99.831918
+      max-rss: 2704
+      instances:
+          - instance: 0
+            bogo-ops: 6460
+            bogo-ops-per-second-usr-sys-time: 215.673868
+            bogo-ops-per-second-real-time: 215.311359
+            wall-clock-time: 30.003062
+            user-time: 29.951634
+            system-time: 0.000998
+            cpu-usage: 99.831918
+            max-rss: 2704
+
+...

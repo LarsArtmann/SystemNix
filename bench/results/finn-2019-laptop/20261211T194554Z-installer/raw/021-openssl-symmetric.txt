@@ -1,0 +1,108 @@
+$ bench_openssl_evp sha256 sha512 aes-128-cbc aes-256-cbc aes-128-gcm chacha20-poly1305
+started: 2026-12-11T19:56:07+00:00  threads: 4  seconds: 30
+
+===== -evp sha256
+You have chosen to measure elapsed time instead of user CPU time.
+Doing sha256 ops for 3s on 16 size blocks: 8029742 sha256 ops in 3.00s
+Doing sha256 ops for 3s on 64 size blocks: 5211575 sha256 ops in 3.00s
+Doing sha256 ops for 3s on 256 size blocks: 2762742 sha256 ops in 3.00s
+Doing sha256 ops for 3s on 1024 size blocks: 947526 sha256 ops in 3.00s
+Doing sha256 ops for 3s on 8192 size blocks: 131883 sha256 ops in 3.00s
+Doing sha256 ops for 3s on 16384 size blocks: 66951 sha256 ops in 3.00s
+version: 3.5.9
+built on: Tue Sep 29 14:05:00 2026 UTC
+options: bn(64,64)
+compiler: gcc -fPIC -pthread -m64 -Wa,--noexecstack -Wall -O3 -DOPENSSL_USE_NODELETE -DL_ENDIAN -DOPENSSL_PIC -DOPENSSL_BUILDING_OPENSSL -DNDEBUG
+CPUINFO: OPENSSL_ia32cap=0x7ffaf3ffffebffff:0x00000000021c2fbb:0x0000000000000000:0x0000000000000000:0x0000000000000000
+The 'numbers' are in 1000s of bytes per second processed.
+type             16 bytes     64 bytes    256 bytes   1024 bytes   8192 bytes  16384 bytes
+sha256           42825.29k   111180.27k   235753.98k   323422.21k   360128.51k   365641.73k
+
+===== -evp sha512
+You have chosen to measure elapsed time instead of user CPU time.
+Doing sha512 ops for 3s on 16 size blocks: 6473710 sha512 ops in 3.00s
+Doing sha512 ops for 3s on 64 size blocks: 6501654 sha512 ops in 3.00s
+Doing sha512 ops for 3s on 256 size blocks: 3200206 sha512 ops in 3.00s
+Doing sha512 ops for 3s on 1024 size blocks: 1281730 sha512 ops in 3.00s
+Doing sha512 ops for 3s on 8192 size blocks: 195352 sha512 ops in 3.00s
+Doing sha512 ops for 3s on 16384 size blocks: 98796 sha512 ops in 3.00s
+version: 3.5.9
+built on: Tue Sep 29 14:05:00 2026 UTC
+options: bn(64,64)
+compiler: gcc -fPIC -pthread -m64 -Wa,--noexecstack -Wall -O3 -DOPENSSL_USE_NODELETE -DL_ENDIAN -DOPENSSL_PIC -DOPENSSL_BUILDING_OPENSSL -DNDEBUG
+CPUINFO: OPENSSL_ia32cap=0x7ffaf3ffffebffff:0x00000000021c2fbb:0x0000000000000000:0x0000000000000000:0x0000000000000000
+The 'numbers' are in 1000s of bytes per second processed.
+type             16 bytes     64 bytes    256 bytes   1024 bytes   8192 bytes  16384 bytes
+sha512           34526.45k   138701.95k   273084.25k   437497.17k   533441.19k   539557.89k
+
+===== -evp aes-128-cbc
+You have chosen to measure elapsed time instead of user CPU time.
+Doing AES-128-CBC ops for 3s on 16 size blocks: 98378717 AES-128-CBC ops in 3.00s
+Doing AES-128-CBC ops for 3s on 64 size blocks: 28668400 AES-128-CBC ops in 3.00s
+Doing AES-128-CBC ops for 3s on 256 size blocks: 7492333 AES-128-CBC ops in 3.00s
+Doing AES-128-CBC ops for 3s on 1024 size blocks: 1892071 AES-128-CBC ops in 3.00s
+Doing AES-128-CBC ops for 3s on 8192 size blocks: 237494 AES-128-CBC ops in 3.00s
+Doing AES-128-CBC ops for 3s on 16384 size blocks: 118580 AES-128-CBC ops in 3.00s
+version: 3.5.9
+built on: Tue Sep 29 14:05:00 2026 UTC
+options: bn(64,64)
+compiler: gcc -fPIC -pthread -m64 -Wa,--noexecstack -Wall -O3 -DOPENSSL_USE_NODELETE -DL_ENDIAN -DOPENSSL_PIC -DOPENSSL_BUILDING_OPENSSL -DNDEBUG
+CPUINFO: OPENSSL_ia32cap=0x7ffaf3ffffebffff:0x00000000021c2fbb:0x0000000000000000:0x0000000000000000:0x0000000000000000
+The 'numbers' are in 1000s of bytes per second processed.
+type             16 bytes     64 bytes    256 bytes   1024 bytes   8192 bytes  16384 bytes
+AES-128-CBC     524686.49k   611592.53k   639345.75k   645826.90k   648516.95k   647604.91k
+
+===== -evp aes-256-cbc
+You have chosen to measure elapsed time instead of user CPU time.
+Doing AES-256-CBC ops for 3s on 16 size blocks: 74624627 AES-256-CBC ops in 3.00s
+Doing AES-256-CBC ops for 3s on 64 size blocks: 20890994 AES-256-CBC ops in 3.00s
+Doing AES-256-CBC ops for 3s on 256 size blocks: 5397778 AES-256-CBC ops in 3.00s
+Doing AES-256-CBC ops for 3s on 1024 size blocks: 1358151 AES-256-CBC ops in 3.00s
+Doing AES-256-CBC ops for 3s on 8192 size blocks: 170456 AES-256-CBC ops in 3.00s
+Doing AES-256-CBC ops for 3s on 16384 size blocks: 85027 AES-256-CBC ops in 3.00s
+version: 3.5.9
+built on: Tue Sep 29 14:05:00 2026 UTC
+options: bn(64,64)
+compiler: gcc -fPIC -pthread -m64 -Wa,--noexecstack -Wall -O3 -DOPENSSL_USE_NODELETE -DL_ENDIAN -DOPENSSL_PIC -DOPENSSL_BUILDING_OPENSSL -DNDEBUG
+CPUINFO: OPENSSL_ia32cap=0x7ffaf3ffffebffff:0x00000000021c2fbb:0x0000000000000000:0x0000000000000000:0x0000000000000000
+The 'numbers' are in 1000s of bytes per second processed.
+type             16 bytes     64 bytes    256 bytes   1024 bytes   8192 bytes  16384 bytes
+AES-256-CBC     397998.01k   445674.54k   460610.39k   463582.21k   465458.52k   464360.79k
+
+===== -evp aes-128-gcm
+You have chosen to measure elapsed time instead of user CPU time.
+Doing AES-128-GCM ops for 3s on 16 size blocks: 8483758 AES-128-GCM ops in 3.00s
+Doing AES-128-GCM ops for 3s on 64 size blocks: 8121291 AES-128-GCM ops in 3.00s
+Doing AES-128-GCM ops for 3s on 256 size blocks: 6937504 AES-128-GCM ops in 3.00s
+Doing AES-128-GCM ops for 3s on 1024 size blocks: 4003849 AES-128-GCM ops in 3.00s
+Doing AES-128-GCM ops for 3s on 8192 size blocks: 871273 AES-128-GCM ops in 3.00s
+Doing AES-128-GCM ops for 3s on 16384 size blocks: 461284 AES-128-GCM ops in 3.00s
+version: 3.5.9
+built on: Tue Sep 29 14:05:00 2026 UTC
+options: bn(64,64)
+compiler: gcc -fPIC -pthread -m64 -Wa,--noexecstack -Wall -O3 -DOPENSSL_USE_NODELETE -DL_ENDIAN -DOPENSSL_PIC -DOPENSSL_BUILDING_OPENSSL -DNDEBUG
+CPUINFO: OPENSSL_ia32cap=0x7ffaf3ffffebffff:0x00000000021c2fbb:0x0000000000000000:0x0000000000000000:0x0000000000000000
+The 'numbers' are in 1000s of bytes per second processed.
+type             16 bytes     64 bytes    256 bytes   1024 bytes   8192 bytes  16384 bytes
+AES-128-GCM      45246.71k   173254.21k   592000.34k  1366647.13k  2379156.14k  2519225.69k
+
+===== -evp chacha20-poly1305
+You have chosen to measure elapsed time instead of user CPU time.
+Doing ChaCha20-Poly1305 ops for 3s on 16 size blocks: 37955591 ChaCha20-Poly1305 ops in 3.00s
+Doing ChaCha20-Poly1305 ops for 3s on 64 size blocks: 17967732 ChaCha20-Poly1305 ops in 3.00s
+Doing ChaCha20-Poly1305 ops for 3s on 256 size blocks: 9539372 ChaCha20-Poly1305 ops in 3.00s
+Doing ChaCha20-Poly1305 ops for 3s on 1024 size blocks: 4255823 ChaCha20-Poly1305 ops in 3.00s
+Doing ChaCha20-Poly1305 ops for 3s on 8192 size blocks: 564674 ChaCha20-Poly1305 ops in 3.00s
+Doing ChaCha20-Poly1305 ops for 3s on 16384 size blocks: 279658 ChaCha20-Poly1305 ops in 3.00s
+version: 3.5.9
+built on: Tue Sep 29 14:05:00 2026 UTC
+options: bn(64,64)
+compiler: gcc -fPIC -pthread -m64 -Wa,--noexecstack -Wall -O3 -DOPENSSL_USE_NODELETE -DL_ENDIAN -DOPENSSL_PIC -DOPENSSL_BUILDING_OPENSSL -DNDEBUG
+CPUINFO: OPENSSL_ia32cap=0x7ffaf3ffffebffff:0x00000000021c2fbb:0x0000000000000000:0x0000000000000000:0x0000000000000000
+The 'numbers' are in 1000s of bytes per second processed.
+type             16 bytes     64 bytes    256 bytes   1024 bytes   8192 bytes  16384 bytes
+ChaCha20-Poly1305   202429.82k   383311.62k   814026.41k  1452654.25k  1541936.47k  1527305.56k
+
+
+exit: 0
+duration_s: 108

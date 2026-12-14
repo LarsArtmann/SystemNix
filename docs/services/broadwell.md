@@ -84,6 +84,14 @@ the client key is armed, the door, the LAN profile. It stops, with nothing copie
 evaluate; no static profile `broadwell-lan`; a machine it cannot reach; an armed key whose recipient the machine's
 live SSH host key does not derive (the public key only, `ssh-to-age`).
 
+A machine whose host key is not the one this user's `known_hosts` holds for its address is refused by name, with
+what to do: an installer stick booted there leaves its own key behind. That stood on evo-x2 from 2026-12-11 to
+2026-12-14 for this machine (the stick's key for 192.168.1.47, accepted at first contact) and would have stopped
+the first deploy at `Host key verification failed`. Read the machine's key on its console
+(`cat /etc/ssh/ssh_host_ed25519_key.pub`), compare it, then `ssh-keygen -R 192.168.1.47` and add its line. The
+installed system's key is the one that derives the anchored recipient; a `ssh-keyscan` of the address proves
+nothing.
+
 `BROADWELL_TARGET=user@host` overrides the target. The manual form, with none of those guards:
 
 ```bash
@@ -133,6 +141,15 @@ user service has `MemoryHigh = "2G"`, `MemoryMax = "3G"`; neither may use swap (
 
 For a password prompt instead of autologin, replace the greetd session with a greeter; that is out of scope here.
 
+## Benchmark
+
+Two runs of this machine are recorded in [`bench/results/finn-2019-laptop/`](../../bench/results/finn-2019-laptop/):
+on the NixOS 24.11 installer, before the disk was erased, and on this system about fifty minutes after its first
+boot (the desktop was up). [`bench/README.md`](../../bench/README.md) says what a run directory holds, how a run
+is made, and when two runs may be compared. The second run's README holds the comparison: CPU, memory, crypto and
+compression agree within 5.2% except `sysbench threads`; the UnixBench composite score is 21% and 27% lower; the
+fio reads are 1.9 to 3.6 times faster.
+
 ## The client key
 
 crush's key on this box is not a provider key: it is the ai-meter client key `crush-broadwell`, the same value on both
@@ -175,13 +192,18 @@ laptop off: remove the client on evo-x2 and deploy; the key it holds is worth no
   fallback to a direct provider key on purpose (owner ruling): evo-x2 down means no AI on this laptop.
 - **Observation points**, read-only, for the deploy app, the verify script and the tests: `broadwell.crush.clientKeyArmed`,
   `ageRecipient`, `clientKeyPath`, `aiMeterUrl`, `aiMeterHealthUrl`, and `broadwell.lanAddress`.
+- **What a call costs in time:** the small slot is `zai/glm-4.7-flash`, evo-x2's pin (`platforms/nixos/users/home.nix`). Measured
+  2026-12-14 through the door with this host's key: 12 to 82 seconds per call on that model (median 40 over ten calls), 3 to
+  5 seconds on `zai/glm-5.3-flash`, and every call sent without a thinking field came back with reasoning tokens. Expect
+  compaction and `verify --calls` to take their time; the small-slot row in `docs/todo/services.md` holds the question
+  whether both pins move.
 
 ## Checks
 
 | Check | What it proves | Cost |
 | ----- | -------------- | ---- |
 | `checks.x86_64-linux.broadwell-config` | the module, by evaluation: the address, the profile, the trust bundle, the route, armed and unarmed, the refusals | seconds |
-| `checks.x86_64-linux.broadwell-boot` | a VM boots the configuration twice: the address before and after reboot, the MAC, the secret, the certificate chain, and the verify script's five sections run in the guest, with four refusals | about 3 minutes |
+| `checks.x86_64-linux.broadwell-boot` | a VM boots the configuration twice: the address before and after reboot, the MAC, the secret, the certificate chain, and the verify script's five sections run in the guest, with four refusals | about 3 minutes, plus whatever the host's memory-emergency guard pauses the build for (its waits outlast one pause) |
 | `checks.x86_64-linux.broadwell-deploy` | the deploy script against a scripted machine (`tests/broadwell-deploy-scenarios.sh`): every refusal and what it protects, what it puts on the machine's stdin, its exit codes; real `ssh-to-age` on keys made in the build | under a minute |
 | `checks.x86_64-linux.ai-meter-vm` | the server side: the LAN door's registry entries, a client on another host, the persistent key in the proxy's mirror | minutes |
 

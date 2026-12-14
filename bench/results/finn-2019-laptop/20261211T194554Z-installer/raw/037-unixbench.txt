@@ -1,0 +1,159 @@
+$ mkdir -p "$T/ub" && cd "$T/ub" && ubench -i $UB -c 1 -c $N
+started: 2026-12-11T20:05:40+00:00  threads: 4  seconds: 30
+
+sh: line 1: 3dinfo: command not found
+
+   #    #  #    #  #  #    #          #####   ######  #    #   ####   #    #
+   #    #  ##   #  #   #  #           #    #  #       ##   #  #    #  #    #
+   #    #  # #  #  #    ##            #####   #####   # #  #  #       ######
+   #    #  #  # #  #    ##            #    #  #       #  # #  #       #    #
+   #    #  #   ##  #   #  #           #    #  #       #   ##  #    #  #    #
+    ####   #    #  #  #    #          #####   ######  #    #   ####   #    #
+
+   Version 6.0.1                      Based on the Byte Magazine Unix Benchmark
+
+   Multi-CPU version                  Version 5 revisions by Ian Smith,
+                                      Sunnyvale, CA, USA
+   May 19, 2026                       johantheghost at yahoo period com
+
+------------------------------------------------------------------------------
+   Use directories for:
+      * File I/O tests (named fs***) = /tmp/bench-run-input.Q0fF3S/ub/unixbench/temp
+      * Results                      = /tmp/bench-run-input.Q0fF3S/ub/unixbench/results
+------------------------------------------------------------------------------
+
+
+1 x Dhrystone 2 using register variables  1 2 3
+
+1 x Double-Precision Whetstone  1 2 3
+
+1 x Execl Throughput  1
+
+1 x File Copy 1024 bufsize 2000 maxblocks  1
+
+1 x File Copy 256 bufsize 500 maxblocks  1
+
+1 x File Copy 4096 bufsize 8000 maxblocks  1
+
+1 x Pipe Throughput  1 2 3
+
+1 x Pipe-based Context Switching  1 2 3
+
+1 x Process Creation  1
+
+1 x System Call Overhead  1 2 3
+
+1 x Shell Scripts (1 concurrent)  1
+
+1 x Shell Scripts (8 concurrent)  1
+
+4 x Dhrystone 2 using register variables  1 2 3
+
+4 x Double-Precision Whetstone  1 2 3
+
+4 x Execl Throughput  1
+
+4 x File Copy 1024 bufsize 2000 maxblocks  1
+
+4 x File Copy 256 bufsize 500 maxblocks  1
+
+4 x File Copy 4096 bufsize 8000 maxblocks  1
+
+4 x Pipe Throughput  1 2 3
+
+4 x Pipe-based Context Switching  1 2 3
+
+4 x Process Creation  1
+
+4 x System Call Overhead  1 2 3
+
+4 x Shell Scripts (1 concurrent)  1
+
+4 x Shell Scripts (8 concurrent)  1
+
+========================================================================
+   BYTE UNIX Benchmarks (Version 6.0.1)
+
+   System: nixos: GNU/Linux
+   OS: GNU/Linux -- 6.6.87 -- #1-NixOS SMP PREEMPT_DYNAMIC Thu Apr 10 12:37:44 UTC 2025
+   Machine: x86_64 (unknown)
+   Language: en_US.utf8 (charmap="UTF-8", collate="UTF-8")
+   CPU 0: Intel(R) Core(TM) i5-5300U CPU @ 2.30GHz (4589.2 bogomips)
+          Hyper-Threading, x86-64, MMX, Physical Address Ext, SYSENTER/SYSEXIT, SYSCALL/SYSRET, Intel virtualization
+   CPU 1: Intel(R) Core(TM) i5-5300U CPU @ 2.30GHz (4589.2 bogomips)
+          Hyper-Threading, x86-64, MMX, Physical Address Ext, SYSENTER/SYSEXIT, SYSCALL/SYSRET, Intel virtualization
+   CPU 2: Intel(R) Core(TM) i5-5300U CPU @ 2.30GHz (4589.2 bogomips)
+          Hyper-Threading, x86-64, MMX, Physical Address Ext, SYSENTER/SYSEXIT, SYSCALL/SYSRET, Intel virtualization
+   CPU 3: Intel(R) Core(TM) i5-5300U CPU @ 2.30GHz (4589.2 bogomips)
+          Hyper-Threading, x86-64, MMX, Physical Address Ext, SYSENTER/SYSEXIT, SYSCALL/SYSRET, Intel virtualization
+   20:05:40  up 889 days  2:02,  1 user,  load average: 1.15, 1.20, 1.11; runlevel 
+
+------------------------------------------------------------------------
+Benchmark Run: Fri Dec 11 2026 20:05:40 - 20:14:38
+4 CPUs in system; running 1 parallel copy of tests
+
+Dhrystone 2 using register variables       26042211.6 lps   (10.0 s, 2 samples)
+Double-Precision Whetstone                     4842.3 MWIPS (10.0 s, 2 samples)
+Execl Throughput                               2695.6 lps   (29.5 s, 1 samples)
+File Copy 1024 bufsize 2000 maxblocks        769602.0 KBps  (30.0 s, 1 samples)
+File Copy 256 bufsize 500 maxblocks          216240.0 KBps  (30.0 s, 1 samples)
+File Copy 4096 bufsize 8000 maxblocks       1902136.0 KBps  (30.0 s, 1 samples)
+Pipe Throughput                             1015144.2 lps   (10.0 s, 2 samples)
+Pipe-based Context Switching                 112286.7 lps   (10.0 s, 2 samples)
+Process Creation                               5904.4 lps   (30.0 s, 1 samples)
+Shell Scripts (1 concurrent)                   3343.4 lpm   (60.0 s, 1 samples)
+Shell Scripts (8 concurrent)                    992.9 lpm   (60.1 s, 1 samples)
+System Call Overhead                         819460.0 lps   (10.0 s, 2 samples)
+
+System Benchmarks Index Values               BASELINE       RESULT    INDEX
+Dhrystone 2 using register variables         116700.0   26042211.6   2231.6
+Double-Precision Whetstone                       55.0       4842.3    880.4
+Execl Throughput                                 43.0       2695.6    626.9
+File Copy 1024 bufsize 2000 maxblocks          3960.0     769602.0   1943.4
+File Copy 256 bufsize 500 maxblocks            1655.0     216240.0   1306.6
+File Copy 4096 bufsize 8000 maxblocks          5800.0    1902136.0   3279.5
+Pipe Throughput                               12440.0    1015144.2    816.0
+Pipe-based Context Switching                   4000.0     112286.7    280.7
+Process Creation                                126.0       5904.4    468.6
+Shell Scripts (1 concurrent)                     42.4       3343.4    788.5
+Shell Scripts (8 concurrent)                      6.0        992.9   1654.9
+System Call Overhead                          15000.0     819460.0    546.3
+                                                                   ========
+System Benchmarks Index Score                                         980.0
+
+------------------------------------------------------------------------
+Benchmark Run: Fri Dec 11 2026 20:14:38 - 20:23:37
+4 CPUs in system; running 4 parallel copies of tests
+
+Dhrystone 2 using register variables       53785107.8 lps   (10.0 s, 2 samples)
+Double-Precision Whetstone                    15685.3 MWIPS (10.0 s, 2 samples)
+Execl Throughput                               6702.5 lps   (29.1 s, 1 samples)
+File Copy 1024 bufsize 2000 maxblocks       2007079.0 KBps  (30.0 s, 1 samples)
+File Copy 256 bufsize 500 maxblocks          549836.0 KBps  (30.0 s, 1 samples)
+File Copy 4096 bufsize 8000 maxblocks       4231210.0 KBps  (30.0 s, 1 samples)
+Pipe Throughput                             2543821.4 lps   (10.0 s, 2 samples)
+Pipe-based Context Switching                 414441.4 lps   (10.0 s, 2 samples)
+Process Creation                              20175.8 lps   (30.0 s, 1 samples)
+Shell Scripts (1 concurrent)                   7106.9 lpm   (60.0 s, 1 samples)
+Shell Scripts (8 concurrent)                   1026.4 lpm   (60.1 s, 1 samples)
+System Call Overhead                        2349151.4 lps   (10.0 s, 2 samples)
+
+System Benchmarks Index Values               BASELINE       RESULT    INDEX
+Dhrystone 2 using register variables         116700.0   53785107.8   4608.8
+Double-Precision Whetstone                       55.0      15685.3   2851.9
+Execl Throughput                                 43.0       6702.5   1558.7
+File Copy 1024 bufsize 2000 maxblocks          3960.0    2007079.0   5068.4
+File Copy 256 bufsize 500 maxblocks            1655.0     549836.0   3322.3
+File Copy 4096 bufsize 8000 maxblocks          5800.0    4231210.0   7295.2
+Pipe Throughput                               12440.0    2543821.4   2044.9
+Pipe-based Context Switching                   4000.0     414441.4   1036.1
+Process Creation                                126.0      20175.8   1601.3
+Shell Scripts (1 concurrent)                     42.4       7106.9   1676.2
+Shell Scripts (8 concurrent)                      6.0       1026.4   1710.7
+System Call Overhead                          15000.0    2349151.4   1566.1
+                                                                   ========
+System Benchmarks Index Score                                        2409.8
+
+
+exit: 0
+duration_s: 1077

@@ -346,10 +346,14 @@ fi
 # The metered calls themselves, on request (they cost a few tokens upstream).
 if ((call)); then
   if ((armed)); then
-    completion="$(door_request POST /v1/zai/chat/completions '{"model":"glm-4.7-flash","messages":[{"role":"user","content":"Reply with the single word ok."}],"max_tokens":5,"stream":false}' 240)"
+    # 300 s for a five-token answer: z.ai served glm-4.7-flash in 12 to 82
+    # seconds per call on 2026-12-14 (ten calls through this door, median
+    # 40, whatever the token count; the door itself answers in 20 ms).
+    waited=$SECONDS
+    completion="$(door_request POST /v1/zai/chat/completions '{"model":"glm-4.7-flash","messages":[{"role":"user","content":"Reply with the single word ok."}],"max_tokens":5,"stream":false}' 300)"
     code="${completion##*$'\n'}"
     body="${completion%$'\n'*}"
-    info "a chat completion through the door (glm-4.7-flash, max_tokens 5): HTTP $code, $(cut -c1-160 <<<"$body")"
+    info "a chat completion through the door (glm-4.7-flash, max_tokens 5): HTTP $code in $((SECONDS - waited)) s, $(cut -c1-160 <<<"$body")"
     equals "the door serves lars a chat completion with the rendered key" 200 "$code"
   else
     bad "CALL=1 on an unarmed host: there is no client key to call with"
@@ -357,10 +361,12 @@ if ((call)); then
 fi
 if ((crush_call)); then
   # The evo-x2 probe shape (scripts/crush-rc-test.sh, --probe): one trivial
-  # answer through crush's own streaming client.
+  # answer through crush's own streaming client. 420 s because one call on
+  # this model took up to 82 seconds (above) and crush may make two.
   crush_rc=0
-  crush_answer="$(as_lars timeout 180 crush run -q -m zai/glm-4.7-flash "Reply with exactly: RC-OK" 2>&1)" || crush_rc=$?
-  info "headless crush run as lars on zai/glm-4.7-flash: exit code $crush_rc, said: $(tr '\n' ' ' <<<"$crush_answer" | cut -c1-120)"
+  waited=$SECONDS
+  crush_answer="$(as_lars timeout 420 crush run -q -m zai/glm-4.7-flash "Reply with exactly: RC-OK" 2>&1)" || crush_rc=$?
+  info "headless crush run as lars on zai/glm-4.7-flash: exit code $crush_rc in $((SECONDS - waited)) s, said: $(tr '\n' ' ' <<<"$crush_answer" | cut -c1-120)"
   has "crush itself completes a call through the door (zai/glm-4.7-flash said RC-OK)" 'RC-OK' "$crush_answer"
 fi
 

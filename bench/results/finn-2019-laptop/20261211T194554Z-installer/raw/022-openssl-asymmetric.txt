@@ -1,0 +1,52 @@
+$ openssl speed -seconds $OS -elapsed rsa2048 rsa4096 ed25519 ecdsap256 ecdhp256
+started: 2026-12-11T19:57:55+00:00  threads: 4  seconds: 30
+
+You have chosen to measure elapsed time instead of user CPU time.
+Doing 2048 bits private rsa sign ops for 3s: 4204 2048 bits private RSA sign ops in 3.00s
+Doing 2048 bits public rsa verify ops for 3s: 144064 2048 bits public RSA verify ops in 3.00s
+Doing 2048 bits public rsa encrypt ops for 3s: 133717 2048 bits public RSA encrypt ops in 3.00s
+Doing 2048 bits private rsa decrypt ops for 3s: 4087 2048 bits private RSA decrypt ops in 3.00s
+Doing 4096 bits private rsa sign ops for 3s: 632 4096 bits private RSA sign ops in 3.00s
+Doing 4096 bits public rsa verify ops for 3s: 40879 4096 bits public RSA verify ops in 3.00s
+Doing 4096 bits public rsa encrypt ops for 3s: 39495 4096 bits public RSA encrypt ops in 3.00s
+Doing 4096 bits private rsa decrypt ops for 3s: 630 4096 bits private RSA decrypt ops in 3.00s
+Doing 256 bits sign ecdsa ops for 3s: 104804 256 bits ECDSA sign ops in 3.00s
+Doing 256 bits verify ecdsa ops for 3s: 36723 256 bits ECDSA verify ops in 3.00s
+Doing 256 bits  ecdh ops for 3s: 48081 256-bits ECDH ops in 3.00s
+Doing 253 bits sign Ed25519 ops for 3s: 70263 253 bits Ed25519 sign ops in 3.00s 
+Doing 253 bits verify Ed25519 ops for 3s: 21690 253 bits Ed25519 verify ops in 3.00s
+Doing rsa2048 keygen ops for 3s: 52 rsa2048 KEM keygen ops in 3.10s
+Doing rsa2048 encaps ops for 3s: 127054 rsa2048 KEM encaps ops in 3.00s
+Doing rsa2048 decaps ops for 3s: 4196 rsa2048 KEM decaps ops in 3.00s
+Doing rsa4096 keygen ops for 3s: 3 rsa4096 KEM keygen ops in 3.34s
+Doing rsa4096 encaps ops for 3s: 38628 rsa4096 KEM encaps ops in 3.00s
+Doing rsa4096 decaps ops for 3s: 631 rsa4096 KEM decaps ops in 3.00s
+Doing rsa2048 keygen ops for 3s: 52 rsa2048 signature keygen ops in 3.05s
+Doing rsa2048 signs ops for 3s: 4200 rsa2048 signature sign ops in 3.00s
+Doing rsa2048 verify ops for 3s: 143913 rsa2048 signature verify ops in 3.00s
+Doing rsa4096 keygen ops for 3s: 7 rsa4096 signature keygen ops in 3.54s
+Doing rsa4096 signs ops for 3s: 632 rsa4096 signature sign ops in 3.00s
+Doing rsa4096 verify ops for 3s: 40882 rsa4096 signature verify ops in 3.00s
+version: 3.5.9
+built on: Tue Sep 29 14:05:00 2026 UTC
+options: bn(64,64)
+compiler: gcc -fPIC -pthread -m64 -Wa,--noexecstack -Wall -O3 -DOPENSSL_USE_NODELETE -DL_ENDIAN -DOPENSSL_PIC -DOPENSSL_BUILDING_OPENSSL -DNDEBUG
+CPUINFO: OPENSSL_ia32cap=0x7ffaf3ffffebffff:0x00000000021c2fbb:0x0000000000000000:0x0000000000000000:0x0000000000000000
+                   sign    verify    encrypt   decrypt   sign/s verify/s  encr./s  decr./s
+rsa  2048 bits 0.000714s 0.000021s 0.000022s 0.000734s   1401.3  48021.3  44572.3   1362.3
+rsa  4096 bits 0.004747s 0.000073s 0.000076s 0.004762s    210.7  13626.3  13165.0    210.0
+                              sign    verify    sign/s verify/s
+ 256 bits ecdsa (nistp256)   0.0000s   0.0001s  34934.7  12241.0
+                              op      op/s
+ 256 bits ecdh (nistp256)   0.0001s  16027.0
+                              sign    verify    sign/s verify/s
+ 253 bits EdDSA (Ed25519)   0.0000s   0.0001s  23421.0   7230.0
+                               keygen    encaps    decaps keygens/s  encaps/s  decaps/s
+                    rsa2048 0.059615s 0.000024s 0.000715s      16.8   42351.3    1398.7
+                    rsa4096 1.113333s 0.000078s 0.004754s       0.9   12876.0     210.3
+                               keygen     signs    verify keygens/s    sign/s  verify/s
+                    rsa2048 0.058654s 0.000714s 0.000021s      17.0    1400.0   47971.0
+                    rsa4096 0.505714s 0.004747s 0.000073s       2.0     210.7   13627.3
+
+exit: 0
+duration_s: 76

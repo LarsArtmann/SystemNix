@@ -1,0 +1,16 @@
+$ stress-ng --memcpy 1 --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-memcpy-1.yaml)"
+started: 2026-12-11T19:52:25+00:00  threads: 4  seconds: 30
+
+stress-ng: info:  [9698] setting to a 30 secs run per stressor
+stress-ng: info:  [9698] dispatching hogs: 1 memcpy
+stress-ng: metrc: [9698] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [9698]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [9698] memcpy             6460     30.00     29.95      0.00       215.31         215.67
+stress-ng: info:  [9698] skipped: 0
+stress-ng: info:  [9698] passed: 1: memcpy (1)
+stress-ng: info:  [9698] failed: 0
+stress-ng: info:  [9698] metrics untrustworthy: 0
+stress-ng: info:  [9698] successful run completed in 30.00 secs
+
+exit: 0
+duration_s: 30

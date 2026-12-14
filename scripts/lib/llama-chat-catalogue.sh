@@ -176,16 +176,23 @@ llama_chat_rc_reasoning_records() {
   done <"$rcfile"
 }
 
+# Every command whose failure is a VERDICT, not an abort, is guarded: the
+# battery runs under errexit, so an unguarded `$(...)` that returns 1 would end
+# the whole battery instead of printing its FAIL line.
 check_llama_chat_thinking_levels() {
   if [ -z "${CRUSH_RC:-}" ] || [ ! -r "${CRUSH_RC:-}" ]; then
     report_skip "llama-chat thinking levels - no crushrc to read (programs.crush-config not enabled)"
+    return 0
+  fi
+  if ! systemctl list-unit-files 'llama-chat*' --no-legend 2>/dev/null | grep -q llama-chat; then
+    report_skip "llama-chat thinking levels - unit absent from systemd"
     return 0
   fi
   local preset records
   # ExecStart renders as `{ path=… ; argv[]=… ; … }`, so the arg value ends at
   # the next space or `;` — hence the excluded characters in the class.
   preset="$(systemctl show llama-chat -p ExecStart --value 2>/dev/null |
-    sed -n 's/.*--models-preset \([^; ][^; ]*\).*/\1/p' | head -1)"
+    sed -n 's/.*--models-preset \([^; ][^; ]*\).*/\1/p' | head -1 || true)"
   if [ -z "$preset" ] || [ ! -r "$preset" ]; then
     report_skip "llama-chat thinking levels - unit is not in router mode (no readable --models-preset in its ExecStart)"
     return 0
@@ -208,8 +215,9 @@ check_llama_chat_thinking_levels() {
       report_fail "llama-chat thinking levels - $alias: template source unreadable ($model)"
       continue
     fi
-    tmpl="$(llama_chat_template_levels "$model")"
-    rc=$?
+    tmpl=""
+    rc=0
+    tmpl="$(llama_chat_template_levels "$model")" || rc=$?
     if [ "$rc" -ne 0 ] || [ -z "$tmpl" ]; then
       report_fail "llama-chat thinking levels - $alias: no effort levels readable in its chat template ($model; a template that states them another way needs the reader in scripts/lib/llama-chat-catalogue.sh extended)"
       continue

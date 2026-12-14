@@ -221,8 +221,16 @@ fi
 echo "lan profile    ${LAN_ADDRESS1}  resolvers ${LAN_DNS}"
 # What a refusal protects: a deploy copies and activates, verify copies nothing.
 if [ "$ACTION" = verify ]; then undone=verified; else undone=deployed; fi
-ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" true ||
+# An installer stick booted at the machine's address leaves its own key in
+# known_hosts (that stood from 2026-12-11 to 2026-12-14 on evo-x2, for this
+# machine): ssh stops before it authenticates, and its sentence says why.
+refuse_unreachable() {
+  if [[ $1 == *"Host key verification failed"* ]]; then
+    die "cannot SSH to ${TARGET}: its host key is not the one known_hosts holds for that address (an installer stick booted there leaves its own behind). Read the machine's key on its console (cat /etc/ssh/ssh_host_ed25519_key.pub), compare it, then drop the old lines with ssh-keygen -R ${TARGET#*@}; nothing was ${undone}"
+  fi
   die "cannot SSH to ${TARGET} (broadwell must be up with root's key authorized); nothing was ${undone}"
+}
+ssh_err="$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" true 2>&1)" || refuse_unreachable "$ssh_err"
 
 if [ "$ACTION" = verify ]; then
   verify

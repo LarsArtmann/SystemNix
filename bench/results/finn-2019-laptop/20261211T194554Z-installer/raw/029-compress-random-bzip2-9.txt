@@ -1,0 +1,11 @@
+$ bench_compress random bzip2-9
+started: 2026-12-11T20:00:23+00:00  threads: 4  seconds: 30
+
+Benchmark 1: bzip2 -9 -c /tmp/bench-run-input.Q0fF3S/random.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    2.502 s   ±   0.002 s      2.500 s   …   2.504 s
+  Memory         7.8 MiB ±     0.1 MiB      7.8 MiB …     7.9 MiB
+ 
+
+exit: 0
+duration_s: 11

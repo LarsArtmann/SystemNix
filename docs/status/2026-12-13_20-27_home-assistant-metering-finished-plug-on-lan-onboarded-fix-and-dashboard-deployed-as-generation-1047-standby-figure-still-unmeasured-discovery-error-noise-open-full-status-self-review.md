@@ -186,3 +186,31 @@ Queue ledger of this session: one row closed; three ready rows minted into the q
 **Review of the other session's diff as it stood at 22:16 (read, not run):** the unit is not ordered after `pocket-id-provision.service` (the recipe in `docs/agents/sso-dns.md` step 4); nothing keeps `homeassistant.auth_providers` unset, which the linking depends on; it asks for the `groups` scope (harmless with Pocket ID); its Gatus check pins the 302 to the welcome page, which my scratch walk confirms.
 
 **Not verified here:** the end of the sign-in. It needs the owner's passkey; neither session can complete a real login.
+
+### Addendum 2 (2026-12-14 02:45): the change is carried, proven and on master; the deploy waits for the gate
+
+**The other session stopped.** Its harness run ended 23:10 with 17 passed and 1 failed (`pocket-id-client-dropped`: an eval accident, not the assertion), and nothing of its worktree `~/.cache/hass-oidc/wt2` was ported; it wrote nothing after 23:05 and ran no process at 01:10. The owner then sent this session on again, so I carried its whole change set (module, three harness legs, a post-deploy smoke line, runbook, glossary, feature row, registry table, a library todo row) and completed it. A note in its proof directory (`PORTED-BY-ANOTHER-SESSION.txt`) says what landed, so a resumed session does not port its worktree a second time.
+
+**Four defects of the carried change, each found by a gate or a leg and fixed before the deploy:**
+
+- **The rollback lever did not evaluate.** `services.home-assistant.pocketId.enable = false` rendered the registry entry's client as an empty set (`lib.optionalAttrs false`), the registry counts an entry that has the key as a client, and the eval died on the client's missing name (the other session's failing leg, 23:10). The entry now carries `null` when the sign-in is off. Leg `pocket-id-off` passes.
+- **The Gatus condition named a question mark.** `pat(*/auth/oidc/welcome?redirect_uri=*)` and the bracketed form both fail `gatus-pattern-lint` (any `?` inside `pat()` is refused); the check now carries two globs, `pat(*/auth/oidc/welcome*)` and `pat(*redirect_uri=*)`. Rebuilt green.
+- **The README's Gatus count was not re-stamped.** `doc-counts` reads the README's embedded command line: 351 asserted, 352 true. Re-stamped 351 to 352 (counted with that command on the changed tree). The glossary row says 352 as well.
+- **The post-deploy smoke judged the first answer.** The component takes over the login page 4 to 7 s after the listener (the other session's own measured trap), so a probe right after a restart reads the password page and fails. The probe now reads again inside a 30 s window. Against a fixture server: a slow takeover passes after 10 s, a password page alone fails after 30 s, a wrong redirect fails after 30 s.
+
+**Added to the carried change:** two assertions (the client the YAML names is the one the registry registers; no `auth_providers` under `homeassistant`, because the sign-in links to the password provider's account) and four harness legs for them and for the callback.
+
+**Evidence (worktree `~/.cache/home-assistant/wt15`, master `c5b5e88e5` plus the change):**
+
+| Gate | Result |
+| --- | --- |
+| `scripts/negative-test-lints.sh`, groups `homeassistant`, `homeassistant-control`, `controls` (01:17 to 02:31) | 33 passed, 5 failed: every `homeassistant` leg green on the final module text (19 legs: 15 existing, the rollback lever, the client dropped, the callback, the component dropped, the component unlinked from the gate) |
+| the 5 failures | one harness bug of mine (`password-login-dropped`: a two-line sed expression is rejected by the harness; rewritten on one line, its mutated module is byte-identical to the one I evaluated by hand, which threw the assertion text); `gatus-pattern-lint` and `doc-counts` on the untouched copy before the two fixes above (both rebuilt green after); `nix-import-lint` (two dangling references in `platforms/nixos/rpi3/default.nix`, another session's file); `PAP_ICONS_DIR` (the control's own attribute is missing, unrelated) |
+| `gatus-pattern-lint`, `doc-counts` rebuilt on the final tree | rc 0 and rc 0 |
+| `nix fmt -- <9 files> --fail-on-change` | 0 changed |
+| shellcheck of the two scripts, copies alone, cwd outside the repo | 0 findings |
+| todo gate | rc 0 |
+
+**Port (02:35:51):** `git apply --check`, `git apply`, then `git apply -R --check` (every hunk present exactly); the module and the harness are byte-identical to the proven worktree. **Not committed at 02:40:** the auto-commit daemon has answered "batch queue full, will retry on next stale sweep" for this repository since 02:33.
+
+**Deploy:** the frozen worktree `~/.cache/home-assistant/wt-deploy` is master `f93cc0373` plus this one change (no other session's uncommitted edit). The gate was shut at 02:37 (a guard trip; io pressure 80, load 131). The deploy and its verification follow below.

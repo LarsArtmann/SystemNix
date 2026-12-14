@@ -1,0 +1,120 @@
+# CPU benchmark suite and its recorded runs
+
+`bench-run`, the toolchain it measures with, the script that compares two runs, and every run
+recorded so far. This is the versioned copy. The machines' runs are pulled from them into
+`/mnt/pool/archive/cpu-benchmarks/` on the pool first (raw, unedited, the same files), and this
+directory holds the final copy (owner's answer to the 2026-12-11 question where the results
+belong). The bootable stick that should carry the same tools is
+LarsArtmann/SystemNix#152.
+
+## Layout
+
+| Path                             | What                                                                                                                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bench-run`                      | the runner: a warm-up, one process per test, an environment snapshot, a manifest and a summary. `./bench-run --list` prints every test with its category (40 on 2026-12-14)         |
+| `toolchain/`                     | the pinned toolchain, a flake of its own with its own lock. Nothing in the tree imports it, on purpose: the tools stay on the nixpkgs revision the recorded runs were measured with |
+| `compare-installer-vs-nixos.sh`  | prints the comparison tables of a run's README: `compare-installer-vs-nixos.sh <first run directory> <second run directory>`                                                        |
+| `results/<machine>/<timestamp>/` | one recorded run, complete                                                                                                                                                          |
+
+## What is in a run directory
+
+| File            | What                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `README.md`     | what was run, on which system, what the rows mean, and (for the second run) the comparison with the first             |
+| `manifest.tsv`  | test, category, start time, duration, exit code, output file, in execution order                                      |
+| `summary.txt`   | the manifest plus the headline numbers grepped from the raw output                                                    |
+| `raw/`          | verbatim tool output, plus the yaml or json a tool can emit                                                           |
+| `environment/`  | lscpu, cpuinfo, dmidecode, lshw, lsblk, sensors, cpufreq, tool paths and versions, the store closure, input checksums |
+| `freq-temp.log` | every 2 s: average MHz, hottest sensor, power supply state                                                            |
+| `skipped.txt`   | tests that were selected but not run, with the reason                                                                 |
+| `launcher/`     | the script that started the run and the output and exit files of its systemd unit                                     |
+| `bench-run`     | the exact runner that produced the run                                                                                |
+| `SHA256SUMS`    | hashes of the run's files                                                                                             |
+
+A recorded run is evidence. Nothing under `results/` is edited, formatted or linted: each run
+is byte for byte what was pulled from the machine, and `cd <run> && sha256sum -c SHA256SUMS`
+proves it (92 and 91 files on 2026-12-14).
+
+## Recorded runs
+
+Dell Latitude E5450 (2015), Intel Core i5-5300U (2 cores, 4 threads), 8 GiB RAM, Samsung SSD
+850 EVO 500 GB. It is called `finn-2019-laptop` after its name in the other archives on the
+pool; as a NixOS host it is `broadwell` (`docs/services/broadwell.md`).
+
+| Run                                                                                           | System                                                                              | Manifest rows |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------- |
+| [`20261211T194554Z-installer`](results/finn-2019-laptop/20261211T194554Z-installer/README.md) | the NixOS 24.11 installer, run from RAM, the disk still holding Windows             | 41            |
+| [`20261212T025221Z-nixos`](results/finn-2019-laptop/20261212T025221Z-nixos/README.md)         | the installed NixOS 27.05, kernel 6.18.67, about fifty minutes after its first boot | 40            |
+
+Both ran with the same tool closure and the same input bytes, on mains. What the second
+README's comparison says: CPU, memory, crypto and compression agree within 5.2% except
+`sysbench threads` (21.8% fewer events); the UnixBench composite score is 20.8% (1 copy) and
+27.1% (4 copies) lower, in its File Copy, Pipe Throughput and System Call Overhead tests; the
+three fio reads are 1.9 to 3.6 times faster. The first run has one row with a non-zero exit
+(`geekbench`, 127, explained there); the second has none.
+
+## Build the toolchain
+
+```bash
+nix build ./bench/toolchain --no-link --print-out-paths          # bench-tools
+nix build ./bench/toolchain#bench-tools-unixbench --no-link --print-out-paths
+nix build ./bench/toolchain#bench-tools-geekbench --no-link --print-out-paths
+```
+
+`flake.lock` is the pin: nixpkgs f13cc2263db2091fb4650f8029eb334455cbde33
+(27.05.20261206.f13cc22). Built from this directory on 2026-12-14, the default output is
+`/nix/store/1s55957nmayg26m6gx929qi323w9lm13-bench-tools` and the UnixBench extra is
+`/nix/store/ywpfb83nqc7g4pr6wkvjlsl8z5y4245l-bench-tools-unixbench`: the two store paths both
+recorded runs name in `environment/toolchain.txt`. The maintained runner ran five tiny tests
+from this directory with that toolchain on the same day (exit 0, nothing skipped). `nix flake
+update` moves the pin and starts a new suite version: it is a decision, never a side effect,
+and runs from two versions are not comparable.
+
+## Run a machine
+
+1. Get the identical tool closure onto the target, so the results stay comparable:
+   `nix copy --to ssh://root@<address> $(nix build ./bench/toolchain --no-link --print-out-paths)`.
+   If `nix copy` cannot start the remote store, use the export form:
+   `nix-store --export $(nix-store -qR <path>) | ssh root@<address> 'PATH=/run/current-system/sw/bin:$PATH nix-store --import'`.
+2. On the target, as root:
+   `PATH=/nix/store/<hash>-bench-tools/bin:$PATH BENCH_NO_NIX=1 ./bench-run -o /root/<machine>-<timestamp> -d /dev/<disk>`
+3. Categories are `cpu memory crypto compress mixed disk long`. Without a test list every test
+   runs except the opt-in ones: `long` (UnixBench, an hour and more on a slow machine, needs
+   `bench-tools-unixbench` on PATH), `geekbench` (unfree, and every run is uploaded to the
+   public Geekbench Browser), and `disk`, which needs `-d`. A tool missing from PATH is
+   recorded in `skipped.txt`, not as a manifest row.
+4. Pull the run directory to the pool archive under
+   `/mnt/pool/archive/cpu-benchmarks/<machine>/`, add `SHA256SUMS`, `launcher/` and `README.md`,
+   then copy it here under `results/<machine>/` and check the sums.
+
+With nix and internet on the target, `./bench-run` alone also works: it wraps itself in
+`nix shell`. The tools then follow the target's nixpkgs, the closure differs from the recorded
+runs, and `environment/toolchain.txt` shows that.
+
+The core closure is 452 MB and the UnixBench extra 487 MB. On a live system they land in the
+RAM-backed store, so stop the desktop first (`systemctl isolate multi-user.target`) when the
+machine has little RAM.
+
+## Compare runs only when
+
+- `environment/toolchain-pin.txt` names the same nixpkgs revision,
+- `manifest.tsv` lists the same tests,
+- the machine ran on mains (last column of `freq-temp.log`),
+- durations are read as whole seconds: 0 means under one second.
+
+## Do not
+
+- **Do not measure on evo-x2.** It is a shared agent host (load average 60 to 150 on 32 cores on
+  2026-12-11). A run there is a correctness check only (`-t 1`, `BENCH_INPUT_MIB=2`,
+  `BENCH_7ZIP_ITER=1`), never a number.
+- **Do not edit a runner while a run is executing it.** Bash reads scripts incrementally; the
+  2026-12-11 smoke run ended in `cho: command not found` and no summary after an edit.
+
+## The maintained runner against the recorded ones
+
+`bench-run` here is the maintained copy. On 2026-12-14 it is the copy inside the second
+recorded run plus two lint fixes (a shellcheck note for the command templates, and `N=$(nproc)`
+declared before it is exported): every test registration is identical. It has no `.sh` suffix,
+so BuildFlow's shfmt and shellcheck steps do not see it: run `shellcheck bench/bench-run` and
+`bench-run --list` after an edit. The copies inside the runs are the ones that produced them
+and never change.

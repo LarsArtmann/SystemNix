@@ -364,6 +364,17 @@
           # routing (upstream sets the start-limit bounds itself).
           systemd.services.pim-sync = {
             inherit onFailure;
+            # Not wanted by multi-user.target (2026-12-14, the
+            # bank-sync-qonto-corpus pattern of 2026-11-25). Upstream wants
+            # this oneshot there, so a oneshot that is inactive after every
+            # run is started again by EVERY switch transaction; while the
+            # Google grant is revoked (since 2026-12-06) that put one failed
+            # unit into every activation's exit 4. The first run of a boot
+            # is the timer's (OnBootSec 10min, Persistent), as upstream
+            # already declares it. The list is forced: this file's config
+            # sorts before the imported module's, and a plain list would
+            # merge with upstream's entry.
+            wantedBy = lib.mkForce [ ];
             serviceConfig = {
               # Order matters: the ExecCondition gate runs FIRST (skip
               # while placeholders remain), then seed, then the shape

@@ -1,0 +1,4 @@
+$ cat /nix/store/1s55957nmayg26m6gx929qi323w9lm13-bench-tools/bench-tools-pin
+nixpkgs f13cc2263db2091fb4650f8029eb334455cbde33 (27.05.20261206.f13cc22)
+sysbench stress-ng _7zz openssl zstd xz gzip bzip2 hyperfine fio nbench stressapptest dmidecode lshw lm_sensors smartmontools util-linux pciutils
+[exit 0]

@@ -1,0 +1,16 @@
+$ stress-ng --cpu $N --cpu-method all --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-cpu-max-all.yaml)"
+started: 2026-12-12T03:55:22+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [20716] setting to a 30 secs run per stressor
+stress-ng: info:  [20716] dispatching hogs: 4 cpu
+stress-ng: metrc: [20716] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [20716]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [20716] cpu               97961     30.00    118.86      0.00      3265.03         824.14
+stress-ng: info:  [20716] skipped: 0
+stress-ng: info:  [20716] passed: 4: cpu (4)
+stress-ng: info:  [20716] failed: 0
+stress-ng: info:  [20716] metrics untrustworthy: 0
+stress-ng: info:  [20716] successful run completed in 30.01 secs
+
+exit: 0
+duration_s: 30

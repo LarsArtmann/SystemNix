@@ -343,6 +343,12 @@ in
           # "reasoning_effort", whatever the slot line or the model
           # declaration says (captured for glm-4.7-flash with and without
           # --think; crush-config docs/testing.md "Wire capture").
+          # The absence is crush's, not the model's: sent no thinking field,
+          # z.ai reasons anyway (glm-4.7-flash spent reasoning tokens on all
+          # five calls of 2026-12-14 whose usage was read; only an explicit
+          # "thinking":{"type":"disabled"} got none), and it served that
+          # model in 12 to 82 s per call where glm-5.3-flash answered in
+          # about 4 s (ten and six calls, same door, same hour).
           # Large stays per-project (.crushrc slot lines; picker store elsewhere).
           model small zai/glm-4.7-flash
         fi

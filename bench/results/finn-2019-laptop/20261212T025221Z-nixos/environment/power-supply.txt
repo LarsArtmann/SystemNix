@@ -1,0 +1,2 @@
+$ power_state
+AC:type=Mains,online=1, BAT0:type=Battery,status=Full,capacity=100, [exit 0]

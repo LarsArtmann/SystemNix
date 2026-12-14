@@ -1,0 +1,6 @@
+$ bench_fio randread-4k-qd32 randread 4k libaio 32
+started: 2026-12-12T04:31:02+01:00  threads: 4  seconds: 30
+
+
+exit: 0
+duration_s: 31

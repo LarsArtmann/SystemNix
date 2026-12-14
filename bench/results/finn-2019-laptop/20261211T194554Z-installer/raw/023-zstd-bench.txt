@@ -1,0 +1,14 @@
+$ zstd -b1 -b3 -b9 -b19 -i3
+started: 2026-12-11T19:59:11+00:00  threads: 4  seconds: 30
+
+
+                                                                      
+ |-Lorem ipsum       :  10000000 -> 
+ |-Lorem ipsum       :  10000000 ->   2305368 (x4.338),   1.44 MB/s 
+ |-Lorem ipsum       :  10000000 ->   2305368 (x4.338),   1.44 MB/s,  512.3 MB/s
+ /-Lorem ipsum       :  10000000 ->   2305368 (x4.338),   1.44 MB/s,  512.3 MB/s
+ =-Lorem ipsum       :  10000000 ->   2305368 (x4.338),   1.44 MB/s,  512.6 MB/s
+19#
+
+exit: 0
+duration_s: 11

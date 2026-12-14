@@ -1,0 +1,13 @@
+$ lsblk -o NAME,SIZE,TYPE,FSTYPE,MODEL,SERIAL,ROTA,TRAN
+NAME     SIZE TYPE FSTYPE   MODEL                     SERIAL           ROTA TRAN
+loop0    2.4G loop squashfs                                               1 
+sda    465.8G disk          Samsung SSD 850 EVO 500GB S21JNXAGA07919B     0 sata
+├─sda1   499M part ntfs                                                   0 
+├─sda2   100M part vfat                                                   0 
+├─sda3    16M part                                                        0 
+├─sda4 464.6G part ntfs                                                   0 
+└─sda5   565M part ntfs                                                   0 
+sdb    116.6G disk iso9660  SanDisk 3.2 Gen1          A200447030F43524    1 usb
+├─sdb1   2.5G part iso9660                                                1 
+└─sdb2     3M part vfat                                                   1 
+[exit 0]

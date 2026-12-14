@@ -1,0 +1,35 @@
+$ 7zz b $ITER7 -mmt=$N
+started: 2026-12-11T19:55:28+00:00  threads: 4  seconds: 30
+
+
+7-Zip (z) 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
+ 64-bit locale=en_US.UTF-8 Threads:4 OPEN_MAX:4096, ASM
+
+ mt=4
+Compiler:  ver:16.2.0 GCC 16.2.0 : SSE2
+Linux : 6.6.87 : #1-NixOS SMP PREEMPT_DYNAMIC Thu Apr 10 12:37:44 UTC 2025 : x86_64
+PageSize:4KB HPS:2MB THPS:2MB THP:madvise hwcap:2 hwcap2:2
+Intel(R) Core(TM) i5-5300U CPU @ 2.30GHz
+(306D4)  (LP)
+
+1T CPU Freq (MHz):  2813  2884  2881  2884  2885  2884  2884
+2T CPU Freq (MHz): 197% 2652   199% 2686  
+4T CPU Freq (MHz): 395% 2468   384% 2406  
+
+RAM size:    7827 MB (LP),  # CPU hardware threads:   4
+RAM usage:    889 MB (LP),  # Benchmark threads:      4
+
+                       Compressing  |                  Decompressing
+Dict     Speed Usage    R/U Rating  |      Speed Usage    R/U Rating
+         KiB/s     %   MIPS   MIPS  |      KiB/s     %   MIPS   MIPS
+
+22:      11710   322   3540  11392  |     137517   396   2960  11732
+23:      10883   318   3490  11089  |     135423   394   2973  11718
+24:      11634   335   3735  12509  |     133882   395   2976  11749
+25:      11427   329   3965  13047  |     132025   395   2971  11750
+----------------------------------  | ------------------------------
+Avr:     11413   326   3682  12009  |     134712   395   2970  11737
+Tot:             361   3326  11873
+
+exit: 0
+duration_s: 39

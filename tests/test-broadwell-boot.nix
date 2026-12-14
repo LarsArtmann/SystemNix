@@ -194,6 +194,15 @@ in
   };
 
   testScript = ''
+    import datetime as dt
+
+    # This host's memory-emergency guard may SIGSTOP a whole build tree, the
+    # driver included, for up to an hour at a time. An action's timeout is
+    # wall-clock time, so the waits below must outlast one pause: the run of
+    # 2026-12-13 22:18 died in its second wait_for_unit, 2870 paused seconds
+    # against the 15-minute default.
+    a_pause = dt.timedelta(seconds=5400)
+
     def the_address(where):
         # Every profile that exists was declared: each is a keyfile under
         # /run, and none is a NetworkManager-made default profile ("Wired
@@ -292,7 +301,10 @@ in
         assert len(kept) >= 20, f"{where}: only {len(kept)} ok lines, a section did not run:\n{out}"
         assert any("crush keeps zai unconfigured while the door is closed" in line for line in lines), f"{where}:\n{out}"
         assert any("crush keeps gemini unconfigured while the door is closed" in line for line in lines), f"{where}:\n{out}"
+        # The verdicts themselves belong in the log: a count proves that
+        # sections ran, not which checks they made.
         print(f"VERIFIED {where}: {len(kept)} checks")
+        print("\n".join(line for line in lines))
 
     def the_proof_fails(where):
         # A verdict is worth what its refusal is: each wrong expectation must
@@ -330,7 +342,7 @@ in
     # Without allow_reboot QEMU runs with -no-reboot and exits at the guest's
     # reset (kaby's first run of 2026-12-11 ended in "Shell disconnected").
     broadwell.start(allow_reboot=True)
-    broadwell.wait_for_unit("multi-user.target")
+    broadwell.wait_for_unit("multi-user.target", timeout=a_pause)
 
     with open(verify) as probe:
         probe.readline()
@@ -345,7 +357,7 @@ in
     # shutdown can wait on nix-daemon workers that outlived the Home Manager
     # activation, so the reboot takes a while.
     broadwell.reboot()
-    broadwell.wait_for_unit("multi-user.target")
+    broadwell.wait_for_unit("multi-user.target", timeout=a_pause)
 
     the_address("after the reboot")
     the_profile("after the reboot")

@@ -1,0 +1,3 @@
+# A recorded run is evidence, and each run's SHA256SUMS covers all of its
+# files, logs included: the root's `*.log` rule must not drop them.
+!*.log

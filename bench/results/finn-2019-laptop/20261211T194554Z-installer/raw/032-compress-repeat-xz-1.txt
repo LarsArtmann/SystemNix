@@ -1,0 +1,11 @@
+$ bench_compress repeat xz-1
+started: 2026-12-11T20:00:37+00:00  threads: 4  seconds: 30
+
+Benchmark 1: xz -1 -T1 -c /tmp/bench-run-input.Q0fF3S/repeat.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    6.018 s   ±   0.039 s      5.973 s   …   6.042 s
+  Memory        11.0 MiB ±     0.0 MiB     11.0 MiB …    11.0 MiB
+ 
+
+exit: 0
+duration_s: 24

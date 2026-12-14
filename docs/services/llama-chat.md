@@ -420,6 +420,64 @@ template text, a path there renders AS the prompt):
 field alone, needs a template of our own or an upstream change: that is the
 `[decision]` row there.
 
+### What a thinking turn costs, per effort level (measured 2026-12-14)
+
+Fourteen streamed completions through the real client path (ai-meter `:8107`
+with the crush key → public socket → router → the loaded Qwen4 child) on
+generations 1047 and 1048, `temperature: 0`, one sample per cell, on a box
+under IO storm (io PSI `some` 60 to 90 %) while other consumers used the same
+slot. Two prompts: **sheep** (one arithmetic trap, "all but 9 run away") and
+**seats** (five friends in a row, three placement rules, the answer is Ben).
+Seconds: *queue* until the first delta (the slot was busy), *generate* from
+the first delta to the last.
+
+| Request shape | Prompt, token cap | queue | generate | completion tokens | reasoning | result |
+| --- | --- | --- | --- | --- | --- | --- |
+| plain (thinking off) | sheep, 1024 | 266.6 | 10.8 | 175 | none | **9**, then the working written as content: wrong |
+| `low` | sheep, 1024 | 296.1 | 19.1 | 62 | 119 chars | 22, right |
+| `high` | sheep, 1024 | lost at the gate twice (below) | | | | |
+| `xhigh` | sheep, 1024 | 35.1 | 8.7 | 73 | 138 chars | 22, right |
+| plain | seats, 1024 | 124.4 | 40.6 | 1024, cut | none | no answer: the working filled the cap as content |
+| `low` | seats, 1024 | 168.3 | 5.8 | 148 | 341 chars | Ben, right |
+| `low` | seats, 4096 | 18.6 | 56.7 | 884 | 3,144 chars | Ben, right |
+| `high` | seats, 1024 | 1.5 | 50.9 | 1024, cut | 3,015 chars | no answer: the reasoning hit the cap |
+| `high` | seats, 4096 | 21.2 | 49.1 | 674 | 1,518 chars | Ben, right, with the row |
+| `xhigh` | seats, 4096 | 39.8 | 264.0 | 4096, cut | 14,247 chars | no answer: still reasoning at the cap |
+
+What the numbers say:
+
+- **A level sets the reasoning length; the time follows the tokens.** Decode
+  ran at 3 to 25 tokens/s across the legs (the same box, the same storm), so
+  the slot is held for reasoning plus answer at a varying rate: `xhigh` spent
+  4,096 tokens and 264 s without an answer on a puzzle `low` solved with 148
+  tokens in 6 s.
+- **One sample per cell is a direction, not a table.** Two `low` runs on one
+  prompt and settings produced 148 and 884 completion tokens.
+- **A thinking answer needs headroom.** At a 1024-token cap the `high` turn
+  never reached its answer; `xhigh` did not at 4096. A consumer that caps
+  output in the hundreds gets no answer at `high` and above.
+- **The queue is the larger cost on a shared slot.** The wait for the first
+  delta ranged from 1.5 s to 296 s. ai-meter's ledger for 21:55 to 02:07 CET
+  (198 llama-chat requests, all through the crush key) shows why: agent
+  sessions with 33,000 to 114,000 prompt tokens, one turn of 640 s and 8,192
+  output tokens, and 163 in-flight minutes inside the single hour 22:00 to
+  23:00. Through the lens in the interactive TUI one short turn took 9 min
+  16 s, of which 8 s were thinking.
+- **A wait past 300 s fails the request.** Nine of the 198 ledger lines are
+  HTTP 502 after 300 to 306 s (`ai_meter_error`, `upstream_unreachable`: "net
+  http: timeout awaiting response headers"): the brain was `loaded` and
+  serving, the router held the request in the child's queue, and ai-meter's
+  upstream header timeout ended it. Four were this probe's legs. Six more
+  lines are 499: the client hung up first, four of them at about 300 s (crush
+  abandons a stream that sends nothing for 5 min). The TUI of crush v1.0.0
+  waited 9 min for its answer, so not every crush path gives up there. Row
+  in `docs/todo/ai-stack.md`.
+
+In the interactive TUI (v1.0.0, the deployed `crushrc`) the picker lists
+`llama-chat-thinking — Local llama.cpp (qwen4-35b-a3b-uncensored, thinking)`
+beside the plain entry, and a turn shows the reasoning as a block with
+"Thought for 8s" above the answer.
+
 ## Consumers
 
 - **crush** (`platforms/nixos/users/home.nix`, lines rendered by

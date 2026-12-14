@@ -1,0 +1,16 @@
+$ stress-ng --cpu 1 --cpu-method crc16 --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-cpu-1-crc16.yaml)"
+started: 2026-12-12T03:56:22+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [21149] setting to a 30 secs run per stressor
+stress-ng: info:  [21149] dispatching hogs: 1 cpu
+stress-ng: metrc: [21149] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [21149]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [21149] cpu               25641     30.00     29.96      0.00       854.59         855.89
+stress-ng: info:  [21149] skipped: 0
+stress-ng: info:  [21149] passed: 1: cpu (1)
+stress-ng: info:  [21149] failed: 0
+stress-ng: info:  [21149] metrics untrustworthy: 0
+stress-ng: info:  [21149] successful run completed in 30.01 secs
+
+exit: 0
+duration_s: 30

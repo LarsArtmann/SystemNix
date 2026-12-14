@@ -178,3 +178,47 @@ Items 14 to 20 are deliberately not in a library: each is either one command, ca
 - Data points on existing rows: `docs/todo/ai-stack.md` row 35 (the 64-minute cold load), `docs/todo/desktop.md` row 68 (the polkit slot), `docs/todo/stability.md` row 20 (45 trips in one day).
 - `AGENTS.md`: one bullet, a request to an on-demand brain is a load. `docs/services/llama-chat.md` "Operations": the same rule in one sentence.
 - Queue `TODO_LIST.md`: nothing added, by the intake rule (36 over the cap). The three `[ready]` rows above are promotable one-liners once rows close.
+
+## Close-out 2026-12-14: the follow-ups of §f, executed
+
+The same session, resumed at 22:40 on 2026-12-13 and cut twice more for
+length (about 01:10 and 01:30 on 2026-12-14); finished at 02:30 on 2026-12-14. State read
+live on generation 1048: another session's deploy started 23:46:20, profile
+and running system agree, "Boot-entry anchored" is in its log, and its
+post-deploy battery finished at 01:33:36 with the three PASS lines this
+close-out was waiting for (items 4 and 5).
+
+| # | Item of §f | Outcome | Evidence |
+| --- | --- | --- | --- |
+| 3 | Lens verification: TUI, generation at low and xhigh | **Done.** The picker of crush v1.0.0 on the deployed `crushrc` lists `llama-chat-thinking — Local llama.cpp (qwen4-35b-a3b-uncensored, thinking)`; one turn shows the reasoning as a block with "Thought for 8s" above the answer 22. Through the real client path at every level, brain `loaded`: `low` and `xhigh` return `reasoning_content` then 22 where the plain lens answers 9. | `~/.cache/llama-chat-thinking/tui-thinking-turn.txt`; ten streamed legs in `~/.cache/llama-chat-thinking/levels/`; `docs/services/llama-chat.md` "What a thinking turn costs, per effort level" |
+| 4 | Pin `reasoningEfforts` against the brain's template | **Done and proven in a deploy.** Post-deploy §14 leg 5 reads the record levels of the deployed `crushrc` and the levels the template accepts from the file the running unit's preset names; no endpoint, so it cannot wake the brain. The 23:46 deploy's battery (finished 01:33:36) printed `PASS llama-chat thinking levels - qwen4-35b-a3b-uncensored: levels low,high,xhigh and default high are accepted by the brain's chat template`. In tree since 02:15, live with the next deploy: the errexit guard (below). | `scripts/lib/llama-chat-catalogue.sh`, `scripts/test-llama-chat-catalogue.sh` (27 of 27; 18 new legs, under errexit as the battery runs), seven mutations each red, `checks.x86_64-linux.llama-chat-catalogue-selftest` builds. The first version had the bug the seventh mutation pins: an unguarded read of the template aborted the battery under errexit instead of printing its FAIL |
+| 5 | Checkout default of the post-deploy crush legs | **Done and proven in a deploy.** The chain is `$CRUSH_CONFIG_SRC`, the sibling checkout, `$HOME/projects/crush-config`. Both legs passed by hand against the live rc, and the 23:46 deploy's battery printed `PASS Crush - live rc matrix OK: OK: 139 live-rc checks passed on crush v1.0.0` and `PASS Crush - wire: glm-5.3-flash sends thinking enabled at effort max`: their first run ever. | "OK: 139 live-rc checks passed on crush v1.0.0" (4 s); "WIRE-CAPTURE … thinking=enabled reasoning_effort=max"; the battery app builds under the strict shellcheck |
+| 6 | Triage `pim-sync.service` | **Done, premise corrected.** It has failed on every run since 2026-12-06 07:38:30 (revoked Google grants, the owner gate of the runbook), not since 16:54:41; that failure was the switch transaction starting the oneshot. The activation half is fixed in tree: the service is no longer wanted by `multi-user.target`. | `journalctl -u pim-sync` (about 10 failed runs an hour); eval: `wantedBy` of the service `[]`, of the timer `["timers.target"]` |
+| 7 | sshd load | **Done.** The counter is the cgroup total of the processes of non-interactive SSH sessions. The holder is `gortex daemon start` of the CV project (289 GiB written), left running by another session; 0.21 core over the last 5.5 hours, 158,024 CPU-seconds at 02:00. | `/proc/<pid>/cgroup` of the cgroup's 52 tasks; `docs/todo/stability.md` row |
+| 8 | Polkit slot unowned | **Diagnosed further, not fixed.** Two restarts of `dms.service` (21:59:21 by hand, 00:37:56 by the activation) left the slot unowned at 01:55. DMS's "Initialized successfully" line is printed unconditionally. Cause not found. | `docs/services/dms.md` and the `docs/todo/desktop.md` row |
+| 9 | Cost of a thinking turn per level | **Done under storm, one sample per cell.** Reasoning rises with the level (a five-seat puzzle: `low` 148 to 884 tokens, `high` 674, `xhigh` 4,096 with no answer in 264 s); a 1024-token cap cuts a `high` turn before its answer; decode 3 to 25 tokens/s. Calm-box numbers do not exist. | the runbook table above; ai-meter's ledger |
+| 14 | `llamathink` group once more | **Done.** 8 of 8 on the final tree, run under a user unit (`llamathink-negtest-0213`) so a cut turn cannot kill it | `~/.cache/llama-chat-thinking/negtest-llamathink.log` |
+| 15 | Trash the cache directory | The crush source checkout (267 MB) and the scratch trees trashed; the small evidence files named here stay until the owner has read this | `~/.cache/llama-chat-thinking/` |
+| 1, 2, 10, 13 | Owner decisions | Unchanged. A cost data point was added to the defaults row (question 1) | `docs/todo/ai-stack.md` |
+| 11 | Upstream issue | Not filed, as before (blocked on the owner) | `docs/todo/upstream.md` |
+| 12, 16 to 20 | — | Unchanged | §f |
+
+### Corrections to this report
+
+- **Timeline, 16:54.** Generation 1047's activation began about 16:42, when home-manager's part stopped `dms.service` (16:43:33); 16:54:41 is the pim-sync start inside that same transaction and the profile was written at 16:55:50. The pim-sync row's "fails on every start since the generation 1047 activation" was wrong in the same way: the unit has failed on every run since 2026-12-06 07:38:30 (item 6).
+- **The plain lens's answer, for the record.** On the sheep prompt of the cost table the plain lens answers 9 (wrong) and writes its working as content; the thinking lens answers 22.
+
+### New findings
+
+1. **A request that waits more than 300 s for the single slot fails as HTTP 502 while the brain is healthy.** ai-meter's ledger for 21:55 to 02:07 CET holds 198 llama-chat requests (all through the crush key): 9 are 502 `upstream_unreachable` ("net/http: timeout awaiting response headers") after 300 to 306 s and 6 are 499 (the client hung up). The brain was `loaded`; the router held the requests in the child's queue. The queue is real: agent sessions ran 33,000 to 114,000-token prompts (163 in-flight minutes inside the hour 22:00 to 23:00), and the TUI turn above waited 9 min 16 s for 8 s of thinking. Row in `docs/todo/ai-stack.md`.
+2. **The first version of this section said the 23:46 deploy's battery had been cut. It had not: I read its log 2.5 minutes before it finished.** At 01:31 the log ended inside "System & Desktop Checks" with no `deploy exited` line; at 01:33:36 it ended with `deploy exited code=0 … after 6436s`, and §12 to §28 are all there. A deploy log without its exit line is a log still being written unless no holder is alive (`pgrep -af 'bin/deploy'`); the rule is in AGENTS.md now.
+3. **The first version of the new leg could have ended the battery instead of failing.** The battery runs under errexit; an unguarded read of the template returned 1 on a template without levels, which under errexit exits the script before its FAIL line. The fixture harness had run without errexit, so 26 legs were green over it. Since 02:15 the harness runs under errexit, a 27th leg (unit absent) and a seventh mutation pin the guard; in tree, live with the next deploy.
+4. **The terminal tool cannot start a shell in a session that lived through a generation switch** ("could not start /run/current-system/sw/bin/fish: no such file or directory", twice, while the path is valid in the tool shell). A TUI is still reachable through a detached tmux pane.
+
+### Still the owner's
+
+- The three questions of §g.
+- A re-login on evo-x2 for the polkit slot, or a ruling on the DMS build.
+- The pim-sync re-consent (publish the app, `scripts/pim-sync-consent.sh`, then `--reseed`).
+- Whether the 300 s upstream header timeout of ai-meter should rise for llama-chat, or the brain's queue should answer 429 earlier.
+
