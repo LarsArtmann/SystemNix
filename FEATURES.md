@@ -525,7 +525,7 @@ The DNS blocker uses dnsblockd's embedded sdns recursive resolver — the sole D
 | `das-link-recovery-check.sh`  | ✅         | DAS outage diagnostics         | Read-only USB-tree/by-id/zombie-mount/ext4-damage/shadow triage + decision tree (v2: no phantom greens)        |
 | `dnsblockd-goroutine-dump.sh` | ✅         | Wedge forensics runbook        | Confirms wedge, snapshots fds, SIGQUITs (dump→journal, systemd restarts), verifies recovery                    |
 | `audit-go-deps.sh`            | ✅         | Go dep audit                   | go.mod requires vs flake.lock pins; ancestry + tree-diff; 1569 OK / 46 WARN-DIVERGED on first run              |
-| `bench/bench-run` (`bench/`)  | ✅         | CPU benchmark runner           | 40 tests in 7 categories, warm-up, environment snapshot, manifest and summary; the pinned toolchain is `bench/toolchain/` (its own lock), two recorded runs are in `bench/results/` (2026-12-14) |
+| `bench/bench-run` (`bench/`)  | ✅         | CPU benchmark runner           | 40 tests in 7 categories, warm-up, environment snapshot, manifest and summary; the pinned toolchain is `bench/toolchain/` (its own lock), two recorded runs are in `bench/results/` (2026-12-14), and `bench/redact-run.sh` takes a machine's serial numbers and UUID out of a run before it is committed (check `bench-redact`) |
 | ~~`check-image-updates.sh`~~  | 🚫 REMOVED | Docker image drift             | Removed with Docker 2026-10-08                                                                                 |
 
 ---
