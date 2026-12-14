@@ -14,6 +14,7 @@ LarsArtmann/SystemNix#152.
 | `bench-run`                      | the runner: a warm-up, one process per test, an environment snapshot, a manifest and a summary. `./bench-run --list` prints every test with its category (40 on 2026-12-14)         |
 | `toolchain/`                     | the pinned toolchain, a flake of its own with its own lock. Nothing in the tree imports it, on purpose: the tools stay on the nixpkgs revision the recorded runs were measured with |
 | `compare-installer-vs-nixos.sh`  | prints the comparison tables of a run's README: `compare-installer-vs-nixos.sh <first run directory> <second run directory>`                                                        |
+| `redact-run.sh`                 | takes what identifies one physical machine out of a run directory before it is committed here: `redact-run.sh results/<machine>/<run>`. A second pass changes nothing; a directory on the pool is refused |
 | `results/<machine>/<timestamp>/` | one recorded run, complete                                                                                                                                                          |
 
 ## What is in a run directory
@@ -31,9 +32,17 @@ LarsArtmann/SystemNix#152.
 | `bench-run`     | the exact runner that produced the run                                                                                |
 | `SHA256SUMS`    | hashes of the run's files                                                                                             |
 
-A recorded run is evidence. Nothing under `results/` is edited, formatted or linted: each run
-is byte for byte what was pulled from the machine, and `cd <run> && sha256sum -c SHA256SUMS`
-proves it (92 and 91 files on 2026-12-14).
+A recorded run is evidence, and nothing under `results/` is edited for content, format or
+lint: each run is what was pulled from the machine, and `cd <run> && sha256sum -c SHA256SUMS`
+proves every file the run wrote (92 and 91 files on 2026-12-14). One difference to the pool archive
+is deliberate, because this repository is public: what identifies one physical machine reads
+`<redacted>` here. That is the serial numbers, the system UUID, asset tags and the OEM's strings of
+`environment/dmidecode.txt`, the `SERIAL` column of `environment/lsblk.txt`, the `serial` and `uuid`
+values of `environment/lshw.json` that are not MAC addresses, and a disk serial a README quotes.
+`redact-run.sh` makes that difference and refreshes the lines of `SHA256SUMS` it touches; three
+files of the first run and four of the second differ from the archive, and the archive holds the
+originals. The check `checks.x86_64-linux.bench-redact` proves what the script takes out, what it
+leaves, and that it writes nothing when a taken-out value sits in a file it does not know.
 
 ## Recorded runs
 
@@ -85,7 +94,8 @@ and runs from two versions are not comparable.
    recorded in `skipped.txt`, not as a manifest row.
 4. Pull the run directory to the pool archive under
    `/mnt/pool/archive/cpu-benchmarks/<machine>/`, add `SHA256SUMS`, `launcher/` and `README.md`,
-   then copy it here under `results/<machine>/` and check the sums.
+   then copy it here under `results/<machine>/`, run `bench/redact-run.sh` on that copy and check
+   the sums. The archive stays as it was recorded.
 
 With nix and internet on the target, `./bench-run` alone also works: it wraps itself in
 `nix shell`. The tools then follow the target's nixpkgs, the closure differs from the recorded
