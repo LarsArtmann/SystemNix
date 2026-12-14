@@ -52,7 +52,7 @@
           default =
             inputs.tracking-papers.packages.${pkgs.stdenv.hostPlatform.system}.tracking-papers-web.overrideAttrs
               {
-                vendorHash = "sha256-+RT0zEog+u5/eo/lHjrkPHf6N4JrDvZDgF9yRVJV7ek=";
+                vendorHash = "sha256-kTG32K5iHnSp3HuVojThccICTdvlO/07Q9Ko1kU/z4A=";
               };
           defaultText = lib.literalExpression "inputs.tracking-papers.packages.\${pkgs.stdenv.hostPlatform.system}.tracking-papers-web";
           description = "tracking-papers-web package.";

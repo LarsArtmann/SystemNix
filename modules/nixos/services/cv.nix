@@ -286,7 +286,7 @@
       # spec j3M8T5yp, got 8hqwEhXw; applied from
       # /var/log/systemnix-deploys/2026-12-13_04-21-06.log with the same script.
       cvPkg = inputs.cv.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
-        vendorHash = "sha256-8hqwEhXwPXYiTwUhXU9acFTqysrP79LCCI6r9Zbbuag=";
+        vendorHash = "sha256-q+4/WT5fOFXQKo4Q9BfJ9MfRHtTjFQeEOmtgT/gQZow=";
       };
     in
     {
