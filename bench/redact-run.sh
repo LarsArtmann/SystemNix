@@ -71,8 +71,9 @@ redact_dmidecode() {
 }
 
 # One column of a fixed-width table: the cell between the SERIAL and the
-# ROTA heading, on every row of a whole device. The cell keeps its width; a
-# column narrower than the mark gets the mark'"'"'s head, cut to the width. A
+# ROTA heading, on every row of a whole device. The cell keeps its width: a
+# column too narrow for the mark and a separating space gets the mark'"'"'s head,
+# cut to leave that one space. A
 # partition'"'"'s row opens with a tree glyph and carries no serial.
 redact_lsblk() {
   awk -v mark="$MARK" -v keep="$VALUES" "$STRIP_CR"$'\n'"$SAYS_NOTHING"$'\n''
