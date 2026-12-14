@@ -20,19 +20,22 @@ die() {
   exit 1
 }
 
-# Lines with a key that names one unit. A value that says nothing (Not
-# Specified, To Be Filled By O.E.M., one repeated character) stays.
+# A value that says nothing (Not Specified, To Be Filled By O.E.M., one
+# repeated character) is no identifier and stays where it is.
+readonly SAYS_NOTHING='
+  function says_nothing(value,   first, i) {
+    if (value == "" || value == mark || value == "Not Specified") return 1
+    if (value ~ /^To Be Filled By O\.E\.M\.?$/) return 1
+    if (value == "Default string" || value == "None" || value == "Unknown") return 1
+    if (value == "No Enclosure") return 1
+    first = substr(value, 1, 1)
+    for (i = 2; i <= length(value); i++) if (substr(value, i, 1) != first) return 0
+    return 1
+  }'
+
+# Lines with a key that names one unit.
 redact_dmidecode() {
-  awk -v mark="$MARK" -v keep="$VALUES" '
-    function says_nothing(value,   first, i) {
-      if (value == "" || value == mark || value == "Not Specified") return 1
-      if (value ~ /^To Be Filled By O\.E\.M\.?$/) return 1
-      if (value == "Default string" || value == "None" || value == "Unknown") return 1
-      if (value == "No Enclosure") return 1
-      first = substr(value, 1, 1)
-      for (i = 2; i <= length(value); i++) if (substr(value, i, 1) != first) return 0
-      return 1
-    }
+  awk -v mark="$MARK" -v keep="$VALUES" "$SAYS_NOTHING" '
     /^[ \t]*(Serial Number|UUID|Asset Tag|OEM-specific Information): / {
       key = $0
       sub(/: .*$/, ":", key)
@@ -58,7 +61,7 @@ redact_dmidecode() {
 # One column of a fixed-width table: the cell between the SERIAL and the
 # ROTA heading, on every data row. The cell keeps its width.
 redact_lsblk() {
-  awk -v mark="$MARK" -v keep="$VALUES" '
+  awk -v mark="$MARK" -v keep="$VALUES" "$SAYS_NOTHING" '
     !seen_heading && /^[ \t]*NAME .*SERIAL .*ROTA/ {
       first = index($0, "SERIAL")
       after = index($0, "ROTA")
@@ -68,10 +71,10 @@ redact_lsblk() {
     }
     seen_heading && /^[^ \t$[]/ && first {
       cell = substr($0, first, after - first)
-      if (cell ~ /[^ \t]/) {
-        value = cell
-        gsub(/[ \t]/, "", value)
-        if (value != mark) print value >> keep
+      value = cell
+      gsub(/[ \t]/, "", value)
+      if (!says_nothing(value)) {
+        print value >> keep
         pad = after - first - length(mark)
         $0 = substr($0, 1, first - 1) mark (pad > 0 ? sprintf("%" pad "s", "") : "") substr($0, after)
       }
