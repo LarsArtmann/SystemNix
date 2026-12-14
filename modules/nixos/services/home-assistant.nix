@@ -454,53 +454,56 @@ _: {
           initial = cfg.energyPrice;
           icon = "mdi:cash";
         };
-        template.sensor = [
-          {
-            name = "Metered plug power";
-            unique_id = "metered_plug_power";
-            unit_of_measurement = "W";
-            device_class = "power";
-            state_class = "measurement";
-            state = sumShellyPower;
-          }
-          {
-            name = "Metered plug energy";
-            unique_id = "metered_plug_energy";
-            unit_of_measurement = "kWh";
-            device_class = "energy";
-            state_class = "total_increasing";
-            state = maxShellyEnergy;
-          }
-          {
-            name = "Metered plug cost today";
-            unique_id = "metered_plug_cost_today";
-            unit_of_measurement = "PLN";
-            state = costOfEnergy "sensor.metered_plug_energy_daily";
-          }
-          {
-            name = "Metered plug cost this month";
-            unique_id = "metered_plug_cost_this_month";
-            unit_of_measurement = "PLN";
-            state = costOfEnergy "sensor.metered_plug_energy_monthly";
-          }
-          {
-            # 24 h: what the load behind the plug costs per day if it never
-            # switches off. Read it while the display is in the state in
-            # question.
-            name = "Metered plug cost per day at current power";
-            unique_id = "metered_plug_cost_per_day";
-            unit_of_measurement = "PLN";
-            state = costOfPower "24";
-          }
-          {
-            # 730.5 h: the mean month.
-            name = "Metered plug cost per month at current power";
-            unique_id = "metered_plug_cost_per_month";
-            unit_of_measurement = "PLN";
-            state = costOfPower "730.5";
-          }
-        ]
-        ++ displaySensors;
+        template = {
+          sensor = [
+            {
+              name = "Metered plug power";
+              unique_id = "metered_plug_power";
+              unit_of_measurement = "W";
+              device_class = "power";
+              state_class = "measurement";
+              state = sumShellyPower;
+            }
+            {
+              name = "Metered plug energy";
+              unique_id = "metered_plug_energy";
+              unit_of_measurement = "kWh";
+              device_class = "energy";
+              state_class = "total_increasing";
+              state = maxShellyEnergy;
+            }
+            {
+              name = "Metered plug cost today";
+              unique_id = "metered_plug_cost_today";
+              unit_of_measurement = "PLN";
+              state = costOfEnergy "sensor.metered_plug_energy_daily";
+            }
+            {
+              name = "Metered plug cost this month";
+              unique_id = "metered_plug_cost_this_month";
+              unit_of_measurement = "PLN";
+              state = costOfEnergy "sensor.metered_plug_energy_monthly";
+            }
+            {
+              # 24 h: what the load behind the plug costs per day if it never
+              # switches off. Read it while the display is in the state in
+              # question.
+              name = "Metered plug cost per day at current power";
+              unique_id = "metered_plug_cost_per_day";
+              unit_of_measurement = "PLN";
+              state = costOfPower "24";
+            }
+            {
+              # 730.5 h: the mean month.
+              name = "Metered plug cost per month at current power";
+              unique_id = "metered_plug_cost_per_month";
+              unit_of_measurement = "PLN";
+              state = costOfPower "730.5";
+            }
+          ]
+          ++ displaySensors;
+        }
+        // (lib.optionalAttrs displays.enable { binary_sensor = [ plugLoadSensor ]; });
         utility_meter = builtins.listToAttrs (
           map
             (cycle: {
@@ -531,7 +534,6 @@ _: {
         };
       }
       // (lib.optionalAttrs displays.enable {
-        template.binary_sensor = [ plugLoadSensor ];
         command_line = [ { sensor = telemetrySensor; } ];
         sensor = hoursSensors;
       })
@@ -740,7 +742,9 @@ _: {
       # Every entity id this module defines, whichever YAML key it sits in:
       # the dashboard may only name these.
       moduleEntities =
-        map (sensor: "sensor.${entitySlug sensor.name}") haConfig.template.sensor
+        # `or [ ]` so that a template key a merge dropped reaches the
+        # dashboard assertion below with its message, and not an eval error.
+        map (sensor: "sensor.${entitySlug sensor.name}") (haConfig.template.sensor or [ ])
         ++ map (meter: "sensor.${entitySlug meter.name}") (builtins.attrValues haConfig.utility_meter)
         ++ map (sensor: "binary_sensor.${entitySlug sensor.name}") (haConfig.template.binary_sensor or [ ])
         ++ map (entry: "sensor.${entitySlug entry.sensor.name}") (haConfig.command_line or [ ])
