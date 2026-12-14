@@ -10,13 +10,20 @@ set -uo pipefail
 : "${redactScript:?}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+mark='<redacted>'
 
 failures=0
 passes=0
 check() {
   local name="$1"
   shift
-  if "$@" >/dev/null 2>&1; then echo "ok    $name"; passes=$((passes + 1)); else echo "FAIL  $name"; failures=$((failures + 1)); fi
+  if "$@" >/dev/null 2>&1; then
+    echo "ok    $name"
+    passes=$((passes + 1))
+  else
+    echo "FAIL  $name"
+    failures=$((failures + 1))
+  fi
 }
 holds() { grep -rqe "$1" "$2"; }
 lacks() { ! grep -rqe "$1" "$2"; }
@@ -26,25 +33,29 @@ rota_lines_up() {
   awk 'NR == 2 { column = index($0, "ROTA") } NR == 3 { exit !(substr($0, column, 2) == "0 ") }' "$1"
 }
 
-# A run as the runner and the archive leave it: the environment snapshot, a
-# README written afterwards, and a checksum list over the first only.
+# The checksum list as the archive makes it: over what the run wrote, which
+# does not include the list itself nor a README written afterwards.
+list_sums() {
+  local run="$1"
+  (cd "$run" && find . -type f ! -name SHA256SUMS ! -name README.md | sort | xargs sha256sum) >"$tmp/sums"
+  cat "$tmp/sums" >"$run/SHA256SUMS"
+}
+
+# A run as the runner and the archive leave it: the environment snapshot with
+# its checksum list, and a README written afterwards.
 make_run() {
   local run="$1"
   mkdir -p "$run/environment"
-  cat >"$run/README.md" <<'EOF'
-# A run
-
-Both ran on the same disk (serial `S21JNXABCD1234A`). What differs is the kernel.
-EOF
   printf 'test\tcategory\nsysbench-cpu-1\tcpu\n' >"$run/manifest.tsv"
-  cat >"$run/environment/lsblk.txt" <<'EOF'
-$ lsblk -o NAME,SIZE,TYPE,FSTYPE,MODEL,SERIAL,ROTA,TRAN
-NAME     SIZE TYPE FSTYPE MODEL                     SERIAL          ROTA TRAN
-sda    465.8G disk         Samsung SSD 850 EVO 500GB S21JNXABCD1234A     0 sata
-├─sda1     1G part vfat                                                  0 
-sdb    116.6G disk iso9660 SanDisk 3.2 Gen1          A200447030F43524    1 usb
-[exit 0]
-EOF
+  {
+    echo '$ lsblk -o NAME,SIZE,TYPE,FSTYPE,MODEL,SERIAL,ROTA,TRAN'
+    row() { printf '%-10s%7s %-5s %-8s %-26s %-16s %-5s %s\n' "$@"; }
+    row NAME SIZE TYPE FSTYPE MODEL SERIAL ROTA TRAN
+    row sda 465.8G disk '' 'Samsung SSD 850 EVO 500GB' S21JNXABCD1234A 0 sata
+    row '├─sda1' 1G part vfat '' '' 0 ''
+    row sdb 116.6G disk iso9660 'SanDisk 3.2 Gen1' A200447030F43524 1 usb
+    echo '[exit 0]'
+  } >"$run/environment/lsblk.txt"
   awk '{ sub(/^    /, "\t"); print }' >"$run/environment/dmidecode.txt" <<'EOF'
 Handle 0x0004, DMI type 1, 27 bytes
 System Information
@@ -91,7 +102,12 @@ $ lshw -json -quiet
     } ]
 }
 EOF
-  (cd "$run" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum >SHA256SUMS)
+  list_sums "$run"
+  cat >"$run/README.md" <<'EOF'
+# A run
+
+Both ran on the same disk (serial `S21JNXABCD1234A`). What differs is the kernel.
+EOF
 }
 
 echo "--- a run directory"
@@ -110,11 +126,11 @@ check "a placeholder asset tag stays" holds 'Asset Tag: To Be Filled By O.E.M' "
 check "Not Specified stays" holds 'Asset Tag: Not Specified' "$run/environment/dmidecode.txt"
 check "the product name stays" holds 'Product Name: Latitude E5450' "$run/environment/dmidecode.txt"
 check "a part number stays" holds 'Part Number: HMA41GS6AFR8N-TD' "$run/environment/dmidecode.txt"
-check "an OEM string loses its value" holds 'String 1: <redacted>' "$run/environment/dmidecode.txt"
-check "the disk model stays in lsblk" holds 'Samsung SSD 850 EVO 500GB <redacted>' "$run/environment/lsblk.txt"
+check "an OEM string loses its value" holds "String 1: $mark" "$run/environment/dmidecode.txt"
+check "the disk model stays in lsblk" holds "Samsung SSD 850 EVO 500GB $mark" "$run/environment/lsblk.txt"
 check "a MAC address, a port, stays in lshw" holds '"serial" : "20:47:47:aa:e3:99"' "$run/environment/lshw.json"
-check "the UUID is a string still" holds '"uuid" : "<redacted>"' "$run/environment/lshw.json"
-check "the README keeps its sentence" holds 'disk (serial `<redacted>`)' "$run/README.md"
+check "the UUID is a string still" holds "\"uuid\" : \"$mark\"" "$run/environment/lshw.json"
+check "the README keeps its sentence" holds "disk (serial \`$mark\`)" "$run/README.md"
 check "the checksum list passes on the copy" sums_pass "$run"
 check "the README, written after the list, has no line in it" [ "$(awk '$2 == "./README.md"' "$run/SHA256SUMS" | wc -l)" -eq 0 ]
 check "lshw's JSON still parses" jq -e '.children[1].serial == "<redacted>"' "$run/environment/lshw.json"
@@ -133,7 +149,7 @@ echo "--- a value the script does not know a file for"
 other="$tmp/other"
 make_run "$other"
 echo "disk serial S21JNXABCD1234A" >"$other/summary.txt"
-(cd "$other" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum >SHA256SUMS)
+list_sums "$other"
 before="$(digest "$other")"
 "$redactScript" "$other" >"$out" 2>&1
 rc=$?
