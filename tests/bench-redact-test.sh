@@ -7,6 +7,9 @@
 # failed.
 set -uo pipefail
 
+# Bytes, not characters, as in the script: the build sandbox has no UTF-8 locale.
+export LC_ALL=C
+
 : "${redactScript:?}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -35,11 +38,12 @@ holds() { grep -rqe "$1" "$2"; }
 lacks() { ! grep -rqe "$1" "$2"; }
 sums_pass() { (cd "$1" && sha256sum --quiet -c SHA256SUMS); }
 digest() { (cd "$1" && find . -type f | sort | xargs sha256sum | sha256sum); }
-# Every data row carries its ROTA digit where the heading has ROTA.
+# Every row of a whole device carries its ROTA digit where the heading has
+# ROTA. There are two such rows in the fixture.
 rota_lines_up() {
   awk 'NR == 2 { column = index($0, "ROTA") }
-    NR > 2 && /^[^$[]/ && NF { rest = substr($0, column); if (rest !~ /^[01] +[a-z]* *$/) off++ }
-    END { exit !(off == 0 && NR > 3) }' "$1"
+    NR > 2 && /^[a-z]/ && NF { rows++; rest = substr($0, column); if (rest !~ /^[01] +[a-z]* *$/) off++ }
+    END { exit !(off == 0 && rows == 2) }' "$1"
 }
 
 # lshw's file opens with the command it ran and closes with the exit line;
@@ -144,6 +148,7 @@ out="$tmp/out"
 files=(environment/dmidecode.txt environment/lsblk.txt environment/lshw.json README.md)
 lines_before=()
 for file in "${files[@]}"; do lines_before+=("$(wc -l <"$run/$file")"); done
+partition_row_before="$(grep -a -v '^[ -~]' "$run/environment/lsblk.txt" | sed -n '2p')"
 redact 0 "$run"
 check "the first pass exits 0" [ "$rc" -eq 0 ]
 for i in "${!files[@]}"; do
@@ -167,6 +172,7 @@ check "the checksum list passes on the copy" sums_pass "$run"
 check "the README, written after the list, has no line in it" [ "$(awk '$2 == "./README.md"' "$run/SHA256SUMS" | wc -l)" -eq 0 ]
 check "lshw's JSON still parses" lshw_json_parses "$run/environment/lshw.json"
 check "lsblk's ROTA column still lines up" rota_lines_up "$run/environment/lsblk.txt"
+check "the partition's row is as it was" [ "$partition_row_before" = "$(grep -a -v '^[ -~]' "$run/environment/lsblk.txt" | sed -n '2p')" ]
 
 echo "--- a second pass"
 before="$(digest "$run")"
