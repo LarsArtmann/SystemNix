@@ -27,6 +27,8 @@ die() {
 
 # A line of a CRLF file keeps its CR: it is taken off before a rule reads the
 # line, and every print puts it back.
+# Awk program text, read by awk and not by this shell.
+# shellcheck disable=SC2016
 readonly STRIP_CR='{
   cr = ""
   if ($0 ~ /\r$/) { cr = "\r"; sub(/\r$/, "") }
