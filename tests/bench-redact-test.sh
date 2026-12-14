@@ -29,8 +29,11 @@ holds() { grep -rqe "$1" "$2"; }
 lacks() { ! grep -rqe "$1" "$2"; }
 sums_pass() { (cd "$1" && sha256sum --quiet -c SHA256SUMS); }
 digest() { (cd "$1" && find . -type f | sort | xargs sha256sum | sha256sum); }
+# Every data row carries its ROTA digit where the heading has ROTA.
 rota_lines_up() {
-  awk 'NR == 2 { column = index($0, "ROTA") } NR == 3 { exit !(substr($0, column, 2) == "0 ") }' "$1"
+  awk 'NR == 2 { column = index($0, "ROTA") }
+    NR > 2 && /^[^$[]/ && NF { rest = substr($0, column); if (rest !~ /^[01] +[a-z]* *$/) off++ }
+    END { exit !(off == 0 && NR > 3) }' "$1"
 }
 
 # One pass of the script. What it said is printed when it did not exit with
