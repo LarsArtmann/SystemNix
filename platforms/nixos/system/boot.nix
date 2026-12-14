@@ -10,6 +10,9 @@ let
     ioTier
     serviceOneshotDefaults
     ;
+  # Reclaim floor for the interactive desktop on evo-x2 only (the host of
+  # the 2026-12-14 movie storm); 0 elsewhere, where 6G would be most of RAM.
+  desktopFloor = if config.networking.hostName == "evo-x2" then "6G" else "0";
 
   # Ceiling for active GPU buffer object allocations (TTM pages, 4 KiB each).
   # 31457280 pages × 4096 = 120 GiB. GTT-first architecture (2026-09-02): the BIOS
@@ -715,7 +718,7 @@ in
   # full unit (the 2026-12-12 no-desktop class, systemd-shape-audit class
   # 11). NOTE: a changed drop-in restarts user@1000.service at the deploy
   # that carries it, which logs the desktop session out once.
-  systemd.services."user@${toString config.users.primaryUserUid or 1000}" = {
+  systemd.services."user@1000" = {
     overrideStrategy = "asDropin";
     serviceConfig = {
       MemoryLow = desktopFloor;
