@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# bench/redact-run.sh on made-up run directories (tests/test-bench-redact.nix):
+# what it takes out, what it leaves, that the checksum list still passes,
+# that a second pass changes nothing, and what it refuses.
+#
+# Every line starts with ok or FAIL. The exit code is 0 only when nothing
+# failed.
+set -uo pipefail
+
+: "${redactScript:?}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+failures=0
+passes=0
+check() {
+  local name="$1"
+  shift
+  if "$@" >/dev/null 2>&1; then echo "ok    $name"; passes=$((passes + 1)); else echo "FAIL  $name"; failures=$((failures + 1)); fi
+}
+holds() { grep -rqe "$1" "$2"; }
+lacks() { ! grep -rqe "$1" "$2"; }
+sums_pass() { (cd "$1" && sha256sum --quiet -c SHA256SUMS); }
+digest() { (cd "$1" && find . -type f | sort | xargs sha256sum | sha256sum); }
+rota_lines_up() {
+  awk 'NR == 2 { column = index($0, "ROTA") } NR == 3 { exit !(substr($0, column, 2) == "0 ") }' "$1"
+}
+
+# A run as the runner and the archive leave it: the environment snapshot, a
+# README written afterwards, and a checksum list over the first only.
+make_run() {
+  local run="$1"
+  mkdir -p "$run/environment"
+  cat >"$run/README.md" <<'EOF'
+# A run
+
+Both ran on the same disk (serial `S21JNXABCD1234A`). What differs is the kernel.
+EOF
+  printf 'test\tcategory\nsysbench-cpu-1\tcpu\n' >"$run/manifest.tsv"
+  cat >"$run/environment/lsblk.txt" <<'EOF'
+$ lsblk -o NAME,SIZE,TYPE,FSTYPE,MODEL,SERIAL,ROTA,TRAN
+NAME     SIZE TYPE FSTYPE MODEL                     SERIAL          ROTA TRAN
+sda    465.8G disk         Samsung SSD 850 EVO 500GB S21JNXABCD1234A     0 sata
+├─sda1     1G part vfat                                                  0 
+sdb    116.6G disk iso9660 SanDisk 3.2 Gen1          A200447030F43524    1 usb
+[exit 0]
+EOF
+  awk '{ sub(/^    /, "\t"); print }' >"$run/environment/dmidecode.txt" <<'EOF'
+Handle 0x0004, DMI type 1, 27 bytes
+System Information
+    Manufacturer: Dell Inc.
+    Product Name: Latitude E5450
+    Serial Number: 8ABC123
+    UUID: 4C4C4544-0042-5A10-8038-B1C04F4D3532
+    SKU Number: 06E5
+
+Handle 0x0011, DMI type 11, 5 bytes
+OEM Strings
+    String 1: Dell System
+    String 2: 1[03]
+    String 3: 8ABC123[4]
+
+Handle 0x0013, DMI type 203, 14 bytes
+OEM-specific Type
+    OEM-specific Information: 0x03AB0001
+
+Handle 0x1100, DMI type 17, 40 bytes
+Memory Device
+    Serial Number: 0000
+    Asset Tag: To Be Filled By O.E.M
+    Part Number: HMA41GS6AFR8N-TD
+
+Handle 0x0034, DMI type 3, 24 bytes
+Chassis Information
+    Serial Number: 8ABC123
+    Asset Tag: Not Specified
+EOF
+  cat >"$run/environment/lshw.json" <<'EOF'
+$ lshw -json -quiet
+{
+  "id" : "broadwell",
+  "class" : "system",
+  "serial" : "8ABC123",
+  "uuid" : "4C4C4544-0042-5A10-8038-B1C04F4D3532",
+  "children" : [ {
+      "class" : "network",
+      "serial" : "20:47:47:aa:e3:99"
+    }, {
+      "class" : "disk",
+      "serial" : "S21JNXABCD1234A"
+    } ]
+}
+EOF
+  (cd "$run" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum >SHA256SUMS)
+}
+
+echo "--- a run directory"
+run="$tmp/run"
+make_run "$run"
+out="$tmp/out"
+"$redactScript" "$run" >"$out" 2>&1
+rc=$?
+check "the first pass exits 0" [ "$rc" -eq 0 ]
+check "the first pass names the four files" grep -qe 'took the identifiers out of 4 file(s): environment/dmidecode.txt environment/lsblk.txt environment/lshw.json README.md' "$out"
+for value in 8ABC123 S21JNXABCD1234A A200447030F43524 4C4C4544-0042-5A10-8038-B1C04F4D3532 0x03AB0001; do
+  check "no file of the run holds $value any more" lacks "$value" "$run"
+done
+check "a memory serial of one repeated character stays" holds 'Serial Number: 0000' "$run/environment/dmidecode.txt"
+check "a placeholder asset tag stays" holds 'Asset Tag: To Be Filled By O.E.M' "$run/environment/dmidecode.txt"
+check "Not Specified stays" holds 'Asset Tag: Not Specified' "$run/environment/dmidecode.txt"
+check "the product name stays" holds 'Product Name: Latitude E5450' "$run/environment/dmidecode.txt"
+check "a part number stays" holds 'Part Number: HMA41GS6AFR8N-TD' "$run/environment/dmidecode.txt"
+check "an OEM string loses its value" holds 'String 1: <redacted>' "$run/environment/dmidecode.txt"
+check "the disk model stays in lsblk" holds 'Samsung SSD 850 EVO 500GB <redacted>' "$run/environment/lsblk.txt"
+check "a MAC address, a port, stays in lshw" holds '"serial" : "20:47:47:aa:e3:99"' "$run/environment/lshw.json"
+check "the UUID is a string still" holds '"uuid" : "<redacted>"' "$run/environment/lshw.json"
+check "the README keeps its sentence" holds 'disk (serial `<redacted>`)' "$run/README.md"
+check "the checksum list passes on the copy" sums_pass "$run"
+check "the README, written after the list, has no line in it" [ "$(awk '$2 == "./README.md"' "$run/SHA256SUMS" | wc -l)" -eq 0 ]
+check "lshw's JSON still parses" jq -e '.children[1].serial == "<redacted>"' "$run/environment/lshw.json"
+check "lsblk's ROTA column still lines up" rota_lines_up "$run/environment/lsblk.txt"
+
+echo "--- a second pass"
+before="$(digest "$run")"
+"$redactScript" "$run" >"$out" 2>&1
+rc=$?
+check "the second pass exits 0" [ "$rc" -eq 0 ]
+check "the second pass says there is nothing to do" grep -qe 'nothing to redact' "$out"
+check "the second pass changes no byte" [ "$before" = "$(digest "$run")" ]
+check "the checksum list still passes" sums_pass "$run"
+
+echo "--- a value the script does not know a file for"
+other="$tmp/other"
+make_run "$other"
+echo "disk serial S21JNXABCD1234A" >"$other/summary.txt"
+(cd "$other" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum >SHA256SUMS)
+before="$(digest "$other")"
+"$redactScript" "$other" >"$out" 2>&1
+rc=$?
+check "the pass fails" [ "$rc" -ne 0 ]
+check "the refusal names the file" grep -qe 'summary.txt still holds a value this script takes out elsewhere' "$out"
+check "the refusal names the search" grep -qeF "grep -nF 'S21JNXABCD1234A'" "$out"
+check "the refusal says nothing was changed" grep -qe 'Nothing was changed' "$out"
+check "the directory is as it was" [ "$before" = "$(digest "$other")" ]
+check "the checksum list passes there" sums_pass "$other"
+
+echo "--- what is refused"
+"$redactScript" /mnt/pool/archive/cpu-benchmarks/finn-2019-laptop/20261212T025221Z-nixos >"$out" 2>&1
+rc=$?
+check "a directory under /mnt is refused" [ "$rc" -ne 0 ]
+check "the refusal names the archive rule" grep -qe 'under /mnt: an archive keeps a run as it was recorded' "$out"
+mkdir -p "$tmp/not-a-run"
+"$redactScript" "$tmp/not-a-run" >"$out" 2>&1
+rc=$?
+check "a directory without the three files is refused" [ "$rc" -ne 0 ]
+check "the refusal names the three files" grep -qe 'README.md, manifest.tsv and SHA256SUMS' "$out"
+"$redactScript" >"$out" 2>&1
+rc=$?
+check "no argument is the usage" [ "$rc" -eq 2 ]
+check "the usage names the script" grep -qe 'usage: bench/redact-run.sh <run directory>' "$out"
+
+echo "--- $passes passed, $failures failed"
+[ "$failures" -eq 0 ]
