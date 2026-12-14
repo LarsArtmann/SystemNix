@@ -562,6 +562,15 @@ Queue row "rpi3-dns .53 failover drill" owns the drill. Its checklist, and where
   to 16:57:20 (18 s). evo-x2 was FAULT 10 s after the first failed probe each time and MASTER again 3 to 4 s after the
   probe succeeded. Still not measured: parity from a client while the Pi holds `.53` (nobody probed it). A root-free
   chance is evo-x2's next deploy: keepalived was stopped for 96 s on 2026-12-13, 00:08:53 to 00:10:29.
+- **Both nodes on the fixed module since 2026-12-14 17:27** (deploy 6, above). The precondition of the procedure below is met. Left: the
+  forced part (root on evo-x2, and the owner's go after the power fix), and the parity reading from a client while the Pi holds `.53`. That
+  reading is left to a passive watcher that needs no root: the transient user unit `dns-vip-parity-watch` on evo-x2 (started 2026-12-14
+  17:30:29 for six hours) sends one `dig` per second through `.53` and, whenever the block answer through the address is the Pi's, eight
+  names through `.53`, evo-x2 and the Pi. Its log is `~/.cache/tq-000001a2/run-1786729696/drill/parity-watch.log`: a `window N: the Pi
+  holds` line opens each capture, and a `baseline` line every two minutes shows what evo-x2 answered meanwhile. evo-x2 deploys are the
+  usual cause of a window: the Pi held the address seven times on 2026-12-14 before the watcher started (01:00:48 for 102 s, 01:29:35 for
+  12 s, 04:38:24 for 13 s, 07:40:14 for 43 s, 09:06:24 for 13 s, 10:32:04 for 23 s, 14:56:14 for 18 s), and nobody probed `.53` inside
+  any of them.
 
 Procedure for the owner, or for a session with root on evo-x2, after both nodes run the fixed module:
 
