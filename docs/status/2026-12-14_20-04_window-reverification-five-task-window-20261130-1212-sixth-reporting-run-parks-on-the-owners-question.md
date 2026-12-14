@@ -76,4 +76,8 @@ One, unchanged, recorded in the queue journal at 19:50:12 as ref `8ddea8bd79ca4e
 | `nix flake check` | not run by this pass (the fourth pass ran it: all checks passed in 7 minutes outside the pool) |
 | Queue writes | none: no row appended, reworded or ticked |
 
+## Holding outcome (2026-12-14 22:46, written during the same run)
+
+This run has held its lease since 20:08:33, with one command that polls once a minute (cut by its own limit of 2 h 35 min at 22:43:33 and resumed). In that time no process was killed in the pool: the kernel log's last `Killed process` line is still 19:56:31, the pool unit's `oom_kill` counter is 10, and the unit was not restarted after 19:57:01. The owner's question is unanswered, `.tq-verify` and the pool's `memory.max` are unchanged, and the task is still `running` under `worker-22160` with its lease renewing (22:50:53 at 22:45). The queue journaled 25 claims and 25 requeues since 20:05 and 8 `error.observed` facts, no completion. The tree received nine daemon auto-commits of other sessions' work since 21:57 and carried sixteen files of theirs in flight at 22:45; none of that is this task's. The run keeps holding; if the pool's three-hour task timeout ends it at about 23:00:53, the gate runs as after every exit, and the note at the top of this report stands.
+
 Task-Queue-ID: 000001a26af0da8c49793174f29400000000
