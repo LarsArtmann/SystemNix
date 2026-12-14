@@ -51,6 +51,22 @@ _: {
         else
           null;
 
+      # The virtualHosts that need a name in the minted leaf: every dotted
+      # host outside the two zones this Caddy serves. A site whose address
+      # says http:// is plain HTTP by declaration and never gets a
+      # certificate (the clip listener of the home-assistant module).
+      mintSanForeignHosts =
+        let
+          stripScheme = k: lib.last (lib.splitString "://" k);
+          tlsSites = builtins.filter (k: !lib.hasPrefix "http://" k) (
+            builtins.attrNames config.services.caddy.virtualHosts
+          );
+          dottedHosts = builtins.filter (h: lib.hasInfix "." h) (map stripScheme tlsSites);
+        in
+        builtins.filter (
+          h: !(lib.hasSuffix ".${domain}" h || (cloudDomain != null && lib.hasSuffix ".${cloudDomain}" h))
+        ) dottedHosts;
+
       tlsConfig = ''
         tls ${activeCert} ${activeKey} {
           protocols tls1.2 tls1.3
@@ -781,32 +797,12 @@ _: {
           # instead. Negative-tested: scripts/negative-test-lints.sh group
           # `caddy` leg mint-third-zone.
           {
-            assertion =
-              let
-                stripScheme = k: lib.last (lib.splitString "://" k);
-                dottedHosts = builtins.filter (h: lib.hasInfix "." h) (
-                  map stripScheme (builtins.attrNames config.services.caddy.virtualHosts)
-                );
-                foreignHosts = builtins.filter (
-                  h: !(lib.hasSuffix ".${domain}" h || (cloudDomain != null && lib.hasSuffix ".${cloudDomain}" h))
-                ) dottedHosts;
-              in
-              foreignHosts == [ ];
+            assertion = mintSanForeignHosts == [ ];
             message =
               "caddy mint SAN coverage: vHost(s) outside the two minted zones (${domain}${
                 lib.optionalString (cloudDomain != null) ", ${cloudDomain}"
               }) — the minted leaf would not cover them and TLS fails at first handshake: "
-              + lib.concatStringsSep ", " (
-                let
-                  stripScheme = k: lib.last (lib.splitString "://" k);
-                  dottedHosts = builtins.filter (h: lib.hasInfix "." h) (
-                    map stripScheme (builtins.attrNames config.services.caddy.virtualHosts)
-                  );
-                in
-                builtins.filter (
-                  h: !(lib.hasSuffix ".${domain}" h || (cloudDomain != null && lib.hasSuffix ".${cloudDomain}" h))
-                ) dottedHosts
-              )
+              + lib.concatStringsSep ", " mintSanForeignHosts
               + ". Extend the mint SAN list (dnsblockd-cert-mint script) or move the vHost into a minted zone.";
           }
           # vHost.lanOnly is enforced by plainVHost alone. On "protected" the
@@ -1198,6 +1194,28 @@ _: {
                       respond "problems — tq incident sink: POST /report, embed /beacon.js" 200
                     }
                     ${serverErrorRoute}
+                  '';
+                };
+              }
+              # The clip listener of Home Assistant's announcements
+              # (services.home-assistant.announcements). A Google Cast device
+              # fetches the clip Home Assistant makes for it over HTTP from an
+              # IP address: it resolves no LAN name and trusts no private
+              # certificate. Only the clip path reaches Home Assistant,
+              # everything else on this listener is a 404, and the instance
+              # itself stays behind hass.<domain>. No commonConfig here: that
+              # is the set for browser pages, and this listener serves a
+              # media receiver one kind of file.
+              // lib.optionalAttrs ((config.services.home-assistant.announcements or { }).enable or false) {
+                "${config.services.home-assistant.announcements.clipAddress}" = {
+                  extraConfig = ''
+                    @clip path /api/tts_proxy/*
+                    handle @clip {
+                      ${proxyTo ports.home-assistant}
+                    }
+                    handle {
+                      respond 404
+                    }
                   '';
                 };
               }
