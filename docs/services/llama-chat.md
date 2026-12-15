@@ -270,8 +270,9 @@ Checked and NOT changed:
 
 - `services.llama-chat.slots` is the number of inference slots on the iGPU
   posture (llama.cpp `--parallel`), rendered as `--parallel N --no-kv-unified`.
-  Default 1; evo-x2 is still on 1 (2026-12-11): the flip to 4 is gated on
-  the Qwen4 soak (the soak record at the end of this section).
+  Default 1; evo-x2 is set to 4 since 2026-12-15 by owner directive, deploy
+  pending (it overrides the soak gate below; the record's memory arithmetic
+  and load-stall signature are the deploy-day reading).
 - A slot is an independent KV context of `ctxSize` tokens. That many requests
   decode in one batch and that many conversations keep their context in
   place. More conversations than slots wait in the queue, or come back through
