@@ -905,7 +905,7 @@
         <div class="card card-problem">
           <h4>A new defect of mine is live since DDC/CI first answered (05:26)</h4>
           <p>
-            <code>home-assistant.nix:379</code> uses <code>is startswith</code>, a Jinja test that does
+            <code>modules/nixos/services/home-assistant.nix:379</code> uses <code>is startswith</code>, a Jinja test that does
             not exist. The sensor falls back to <code>unknown</code> exactly when the monitor shows a
             picture. One line fixes it; not applied, because the owner asked for a report and a stop.
           </p>
