@@ -1160,25 +1160,30 @@ in
       audiblesync.enable = true;
       # pim-sync — Google People ↔ Stalwart CardDAV contacts sync (oneshot
       # + 5min jittered timer; Stalwart single truth, Google a sync edge).
-      # ENABLED 2026-11-27, DRY-RUN ONLY; the remaining owner gates are the
-      # Google side (docs/services/pim-sync.md): (1) GCP OAuth client,
-      # publishing status "In production" (testing tokens die after 7 days
-      # — InboxClean lesson; console-only, the Desktop client has no gcloud
-      # API), (2) per-account browser consent tokens (4 clicks). DONE
-      # agent-side: the Stalwart DAV account + app password on
+      # ENABLED 2026-11-27, GO LIVE 2026-12-15 (both Google gates closed:
+      # app published + four grants renewed; runbook has the sequence).
+      # DONE agent-side: the Stalwart DAV account + app password on
       # mail.artmann.tech (2026-11-18) and the dashboard bearer token
       # (2026-11-27).
       # enable = true is SAFE while those keys are still PLACEHOLDER
       # because the wrapper adds an ExecCondition secret gate: the unit is
       # SKIPPED (inactive, no failure, no OnFailure) until every material
       # is real, so the 5min timer cannot become an alert storm or trip the
-      # failed-unit exit-4 deploy trap (dmarc-monitor class). live = false:
-      # dry-run until the owner reviews the first reports and says GO.
+      # failed-unit exit-4 deploy trap (dmarc-monitor class). GO LIVE
+      # 2026-12-15: grants renewed through the automated consent flow, the
+      # full-sync 400 root-caused upstream (requestSyncToken must repeat
+      # on every listing page; pim-sync 310fdd3) and the lock floated.
+      # Runbook: docs/services/pim-sync.md.
       # Wrapper: modules/nixos/services/pim-sync.nix pre-wires the package
       # pin, gate, onFailure, registry + catalog entries. Plan:
       # docs/planning/2026-11-04_19-35_pim-sync-systemnix-integration-wave.md
       pim-sync.enable = true;
-      pim-sync.live = false;
+      pim-sync.live = true;
+      # Per-leg change cap for live runs (the guard refuses an uncapped
+      # --live, ErrNoCap). 1000 sits above the first full-sync projection
+      # (546 personal contacts; work similar) so the first live run can
+      # build both books; tighten once the steady state is incremental.
+      pim-sync.maxChanges = 1000;
       # DAV host, pinned rather than inherited (2026-12-07): the
       # upstream default named the telephony vhost (pbx.artmann.tech)
       # until pim-sync 429367a, which answers every PROPFIND with 403
