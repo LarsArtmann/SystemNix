@@ -140,6 +140,12 @@
             }
             return value
           }
+          # The current value of a --brief line: the fourth field, except for
+          # a CNC line, where the fourth and fifth are the maximum and the
+          # seventh the value ("VCP F7 CNC x00 xff x00 x02" is 2).
+          function current(type, plain, cnc) {
+            return type == "CNC" ? cnc : plain
+          }
           $1 != "VCP" { next }
           $2 == "10" && $3 == "C" { print "brightness=" $4; seen++; next }
           $2 == "14" && $3 == "SNC" {
@@ -187,50 +193,54 @@
           # 50, mode 2), but nobody has compared them with its OSD yet. A
           # code that map does not name stays its number.
           $2 == "15" {
-            print "picture_mode_code=" $4
-            if ($4 == "x01") print "picture_mode=reader"
-            else if ($4 == "x06") print "picture_mode=color-weakness"
-            else if ($4 == "x0b") print "picture_mode=custom"
-            else if ($4 == "x0d") print "picture_mode=rts-game"
-            else if ($4 == "x0e") print "picture_mode=custom-game"
-            else if ($4 == "x0f") print "picture_mode=srgb"
-            else if ($4 == "x1c") print "picture_mode=fps-game-1"
-            else if ($4 == "x1d") print "picture_mode=fps-game-2"
-            else if ($4 == "x1e") print "picture_mode=fps"
-            else if ($4 == "x1f") print "picture_mode=rts"
-            else if ($4 == "x20") print "picture_mode=photo"
-            else if ($4 == "x27") print "picture_mode=hdr-effect"
-            else if ($4 == "x30") print "picture_mode=cinema"
-            else if ($4 == "x31") print "picture_mode=vivid"
-            else print "picture_mode=" $4
+            value = current($3, $4, $7)
+            print "picture_mode_code=" value
+            if (value == "x01") print "picture_mode=reader"
+            else if (value == "x06") print "picture_mode=color-weakness"
+            else if (value == "x0b") print "picture_mode=custom"
+            else if (value == "x0d") print "picture_mode=rts-game"
+            else if (value == "x0e") print "picture_mode=custom-game"
+            else if (value == "x0f") print "picture_mode=srgb"
+            else if (value == "x1c") print "picture_mode=fps-game-1"
+            else if (value == "x1d") print "picture_mode=fps-game-2"
+            else if (value == "x1e") print "picture_mode=fps"
+            else if (value == "x1f") print "picture_mode=rts"
+            else if (value == "x20") print "picture_mode=photo"
+            else if (value == "x27") print "picture_mode=hdr-effect"
+            else if (value == "x30") print "picture_mode=cinema"
+            else if (value == "x31") print "picture_mode=vivid"
+            else print "picture_mode=" value
             next
           }
-          $2 == "F6" { print "energy_saving_code=" $4; next }
+          $2 == "F6" { print "energy_saving_code=" current($3, $4, $7); next }
           $2 == "F7" {
-            print "response_time_code=" $4
-            if ($4 == "x00") print "response_time=off"
-            else if ($4 == "x01") print "response_time=faster"
-            else if ($4 == "x02") print "response_time=fast"
-            else if ($4 == "x03") print "response_time=normal"
-            else print "response_time=" $4
+            value = current($3, $4, $7)
+            print "response_time_code=" value
+            if (value == "x00") print "response_time=off"
+            else if (value == "x01") print "response_time=faster"
+            else if (value == "x02") print "response_time=fast"
+            else if (value == "x03") print "response_time=normal"
+            else print "response_time=" value
             next
           }
           $2 == "F8" {
-            print "adaptive_sync_code=" $4
-            if ($4 == "x00") print "adaptive_sync=off"
-            else if ($4 == "x02") print "adaptive_sync=basic"
-            else if ($4 == "x03") print "adaptive_sync=extended"
-            else print "adaptive_sync=" $4
+            value = current($3, $4, $7)
+            print "adaptive_sync_code=" value
+            if (value == "x00") print "adaptive_sync=off"
+            else if (value == "x02") print "adaptive_sync=basic"
+            else if (value == "x03") print "adaptive_sync=extended"
+            else print "adaptive_sync=" value
             next
           }
-          $2 == "F9" { print "black_stabilizer=" hex(substr($4, 2)); next }
+          $2 == "F9" { print "black_stabilizer=" hex(substr(current($3, $4, $7), 2)); next }
           $2 == "FE" {
-            print "gamma_mode_code=" $4
-            if ($4 == "x02") print "gamma_mode=mode-1"
-            else if ($4 == "x03") print "gamma_mode=mode-2"
-            else if ($4 == "x04") print "gamma_mode=mode-3"
-            else if ($4 == "x13") print "gamma_mode=mode-4"
-            else print "gamma_mode=" $4
+            value = current($3, $4, $7)
+            print "gamma_mode_code=" value
+            if (value == "x02") print "gamma_mode=mode-1"
+            else if (value == "x03") print "gamma_mode=mode-2"
+            else if (value == "x04") print "gamma_mode=mode-3"
+            else if (value == "x13") print "gamma_mode=mode-4"
+            else print "gamma_mode=" value
             next
           }
           END { if (seen != expected) exit 1 }
