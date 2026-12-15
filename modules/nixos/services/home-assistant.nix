@@ -542,6 +542,14 @@ _: {
           external_url = url;
         };
         default_config = { };
+        # Sensor history keeps 365 days. The recorder's schema default is 10
+        # (CONF_PURGE_KEEP_DAYS, recorder/__init__.py of the locked 2026.12.1
+        # package), and with default_config alone that is what applied. This
+        # instance records ~8.7k states in 2 days, so 365 days is ~500 MB of
+        # SQLite. The only literal "forever" is auto_purge = false, which
+        # never prunes anything, so the floor is a year and purge keeps
+        # running above it.
+        recorder.purge_keep_days = 365;
         input_number.electricity_price = {
           name = "Electricity price";
           mode = "box";
