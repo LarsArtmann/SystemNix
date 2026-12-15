@@ -2501,6 +2501,15 @@ in
         enable = true;
       };
 
+      # Storbi — inventory web app (items, stock, orders, packages). Go
+      # HTTP API + Templ/HTMX pages over SQLite in /var/lib/storbi, no app
+      # auth: loopback 8494 behind the protected registry vHost
+      # storbi.home.lan (journal-serve posture). Runbook:
+      # docs/services/storbi.md.
+      storbi = {
+        enable = true;
+      };
+
       # Overview — local project dashboard (discovers git repos, shows stats/activity)
       overview = {
         enable = true;
