@@ -131,15 +131,15 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 
 | Section | What holds when every line is ok |
 | ------- | -------------------------------- |
-| `system` | the running toplevel is the configuration's (`EXPECTED`, unless `--any-system`); short and fully qualified hostname; no unit failed; the journal's errors listed |
+| `system` | the running toplevel is the configuration's (`EXPECTED`, unless `--any-system`); short and fully qualified hostname; no unit failed; the journal's errors listed; the console keymap is `de-latin1` and the second console holds the German map |
 | `units` | sshd, NetworkManager, `acpid` and `broadwell-lid-backlight` (the lid handler, see [Desktop](#desktop)) and `home-manager-lars` are active |
 | `key` | armed: `/run/secrets/ai-meter-client-key` exists, `lars users 0400`, not empty, readable by lars. Unarmed: it does not exist. Either way: no file under `/run/secrets` is named like a provider key, and no file there, in lars' crushrc or in crush's configuration files holds a key of a provider's shape (`sk-`, `AIza`, `ghp_`, the z.ai form) |
 | `route` | lars' crushrc and crush.json are rendered; the crushrc carries the body-checked gate and routes zai and gemini through the door with the client key; the rc loads (`crush models`, exit 0); as lars under a TTY, both providers read "not configured" while the door is closed, and configured when it is open |
 | `door` | the door's name resolves here; lars' curl gets the health body, which is also the proof that the system bundle trusts the certificate; armed: no key gets 401 and the rendered key gets 200 on `/v1/stats` |
 | `network` | the default route leaves by the wired device; its permanent MAC did not change; `broadwell-lan` is active on it with the declared address, gateway, method and resolvers; no `Wired connection N`; each resolver is in `/etc/resolv.conf`; `broadwell.home.lan` resolves |
 | `disk`, `boot`, `hardware` | root is btrfs labelled `nixos-broadwell`, `/boot` vfat labelled `broadwell`, btrfs reports no device errors, zram swap; systemd-boot on the ESP with nixos entries, Linux first in the firmware boot order; i915 drives the panel and nouveau stays unloaded (battery, backlight, wifi and rfkill are reported); the lid state is readable and the lid handler's last run succeeded (laptop only) |
-| `desktop` | lars exists with fish, root and lars have no password, lars may sudo without one; crush runs as lars; the labwc session is up with a Wayland socket, `foot` and the Helium user service (laptop only: the VM has no GPU) |
-| `CALL=1`, `CRUSH=1` | one tiny chat completion through the door with the rendered key, and one headless `crush run` as lars, both on zai (`--calls`); a 429 whose body names the concurrency limit is evo-x2's full ai-meter, which verify says in a line of its own |
+| `desktop` | lars exists with fish, root and lars have no password, lars may sudo without one; crush runs as lars; the labwc session is up with a Wayland socket, `foot`, the Helium user service and the German layout (laptop only: the VM has no GPU) |
+| `CALL=1`, `CRUSH=1` | one tiny chat completion through the door with the rendered key, and one headless `crush run` as lars, both on zai (`--calls`); a 429 whose body names the concurrency limit is evo-x2's full ai-meter, which verify says in a line of its own. Measured on 2026-12-15: the completion is a few tokens, the headless `crush run` sends about 25,000 prompt tokens and makes a side call on glm-5-turbo, and neither model has a price row |
 
 `CHECKS="system units key route network"` names the sections (an unknown name fails); the VM test runs exactly those
 five, so `door`, `hardware`, `desktop` and the two calls are proven only on the laptop. A missing or malformed input is named
@@ -153,6 +153,16 @@ What the labwc session gives:
 - Helium on W-b and from the Super menu (`systemctl --user start helium.service`).
 - Volume and brightness keys via `pamixer` and `brightnessctl` (raise, lower, mute; +5%, 5%-).
 - Poweroff on the power key (`XF86PowerOff`).
+- A German keyboard: the built-in one is QWERTZ, and both places that read a layout take that from one fact,
+  `broadwell.keyboardLayout` (`platforms/nixos/broadwell/keyboard.nix`, owner 2026-12-15).
+
+**The keyboard.** The text consoles run the map `de-latin1` (`console.keyMap`, loaded on every console and in the
+initrd's shell), and the labwc session starts on `de` with a 105-key model: `~/.config/labwc/environment` carries
+`XKB_DEFAULT_LAYOUT=de` and `XKB_DEFAULT_MODEL=pc105`, which labwc reads before it builds its keymap, so `foot`, Helium
+and XWayland get the compositor's map. `services.xserver.xkb` plays no part here: no X server runs on this box. The
+session's half takes effect with the next session (`systemctl restart greetd` ends the running one and starts a new
+one); the console's half with the switch. `verify` proves both: the console in the `system` section (in the VM too), the
+session in the `desktop` section (laptop only). A US keyboard plugged into USB gets the German map too.
 
 **The lid** (owner, 2026-12-15: the laptop is used like a server): closing it changes nothing for the machine, on AC
 as on battery, and only the panel goes dark. `platforms/nixos/broadwell/lid.nix` has logind ignore the switch
