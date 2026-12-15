@@ -140,8 +140,8 @@ vars, stored in its PostgreSQL. The polling task runs every 10 min by default
   `queue=0` on every collector run; `journalctl -u mail-relay-metrics` prints
   `queue=` per run and node_exporter logs `broken pipe` per aborted scrape).
   Since 2026-12-14 the check pins `client.timeout = "15s"` (the unset gatus
-  5.38.0 default measured at 10 s; in tree, deploy pending at writing), so
-  only a scrape slower than that fails it.
+  5.38.0 default measured at 10 s; live since generation 1055, Gatus restarted
+  2026-12-15 01:59), so only a scrape slower than that fails it.
   The collector itself failing (`mv ... Operation not permitted`) is the
   textfile foreign-owner class — fixed 2026-09-06 (mktemp + AmbientCapabilities
   CAP_FOWNER, self-healing; regression-tested), guarded by
