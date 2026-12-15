@@ -114,14 +114,14 @@ skip() {
 
 whole_number() {
   case "$2" in
-    '' | *[!0-9]*) die "FLAKE_WALK_$1 must be a whole number, got '$2'" ;;
+  '' | *[!0-9]*) die "FLAKE_WALK_$1 must be a whole number, got '$2'" ;;
   esac
 }
 
 number_or_zero() {
   case "$1" in
-    '' | *[!0-9]*) printf '0' ;;
-    *) printf '%s' "$1" ;;
+  '' | *[!0-9]*) printf '0' ;;
+  *) printf '%s' "$1" ;;
   esac
 }
 
@@ -275,23 +275,23 @@ classify() {
   error_fetch_text=""
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
-      error:*)
-        if [ -n "$block" ]; then
-          classify_block "$block"
-        fi
-        block=$line
-        ;;
-      warning:* | trace:* | "checking "* | "derivation evaluated"* | "evaluating "* | "evaluation warning:"*)
-        if [ -n "$block" ]; then
-          classify_block "$block"
-        fi
-        block=""
-        ;;
-      *)
-        if [ -n "$block" ]; then
-          block+=$'\n'"$line"
-        fi
-        ;;
+    error:*)
+      if [ -n "$block" ]; then
+        classify_block "$block"
+      fi
+      block=$line
+      ;;
+    warning:* | trace:* | "checking "* | "derivation evaluated"* | "evaluating "* | "evaluation warning:"*)
+      if [ -n "$block" ]; then
+        classify_block "$block"
+      fi
+      block=""
+      ;;
+    *)
+      if [ -n "$block" ]; then
+        block+=$'\n'"$line"
+      fi
+      ;;
     esac
   done <"$1"
   if [ -n "$block" ]; then
@@ -389,7 +389,7 @@ prune_logs() {
     ts=${f##*/walk-}
     ts=${ts%.log}
     case "$ts" in
-      *[!0-9]*) continue ;;
+    *[!0-9]*) continue ;;
     esac
     if [ "$ts" -lt "$cutoff" ]; then
       rm -f -- "${f:?}"
@@ -446,8 +446,8 @@ main() {
   local arg
   for arg in "$@"; do
     case "$arg" in
-      --force) force_arg=1 ;;
-      *) die "unknown argument '$arg' (the only one is --force)" ;;
+    --force) force_arg=1 ;;
+    *) die "unknown argument '$arg' (the only one is --force)" ;;
     esac
   done
   whole_number MEM_FLOOR_KIB "$mem_floor_kib"
@@ -524,7 +524,7 @@ main() {
   local mem
   mem=$(mem_available_kib) || mem=""
   case "$mem" in
-    '' | *[!0-9]*) die "MemAvailable is not readable in $meminfo" ;;
+  '' | *[!0-9]*) die "MemAvailable is not readable in $meminfo" ;;
   esac
   if [ "$mem" -lt "$mem_floor_kib" ]; then
     skip "MemAvailable is $((mem / 1024)) MiB, under the $((mem_floor_kib / 1024)) MiB floor"
@@ -585,26 +585,26 @@ main() {
   fi
 
   case "$verdict" in
-    pass | partial | fail)
-      finish_ts=$(date +%s)
-      finish_verdict=$verdict
-      finish_key=$key
-      write_stamp "$state_dir/last-finish" "$finish_ts $verdict $key"
-      rm -f -- "${state_dir:?}/last-attempt"
-      attempt_ts=0
-      attempt_outcome=""
-      attempt_count=0
-      ;;
-    inconclusive)
-      attempt_ts=$(date +%s)
-      attempt_count=$((attempt_count + 1))
-      write_stamp "$state_dir/last-attempt" "$attempt_ts $key $attempt_outcome $attempt_count"
-      ;;
-    *)
-      rm -f -- "${state_dir:?}/last-attempt"
-      attempt_ts=0
-      attempt_outcome=""
-      ;;
+  pass | partial | fail)
+    finish_ts=$(date +%s)
+    finish_verdict=$verdict
+    finish_key=$key
+    write_stamp "$state_dir/last-finish" "$finish_ts $verdict $key"
+    rm -f -- "${state_dir:?}/last-attempt"
+    attempt_ts=0
+    attempt_outcome=""
+    attempt_count=0
+    ;;
+  inconclusive)
+    attempt_ts=$(date +%s)
+    attempt_count=$((attempt_count + 1))
+    write_stamp "$state_dir/last-attempt" "$attempt_ts $key $attempt_outcome $attempt_count"
+    ;;
+  *)
+    rm -f -- "${state_dir:?}/last-attempt"
+    attempt_ts=0
+    attempt_outcome=""
+    ;;
   esac
   run_outcome=$verdict
   prune_logs
@@ -617,32 +617,32 @@ main() {
   log "VERDICT $verdict: nix exited $walk_rc after $walk_duration s, $errors_real real, $errors_benign benign and $errors_fetch fetch error block(s) (tree $key, forced=$forced)"
   print_error_messages "$log_file"
   case "$verdict" in
-    pass)
-      finish 0
-      ;;
-    partial)
-      log "partial: $errors_benign block(s) could not be evaluated; read $log_file"
-      finish 0
-      ;;
-    fail)
-      log "FAIL: fix the error above and commit; the new tree is walked at a later tick (or now: touch $state_dir/force and start the unit)"
-      finish 1
-      ;;
-    inconclusive)
-      log "INCONCLUSIVE ($attempt_outcome, attempt $attempt_count of $max_inconclusive): nothing was learned about the flake; read $log_file"
-      finish 1
-      ;;
-    yielded)
-      log "yielded: the walk stopped for the deploy; the tree stays due"
-      finish 0
-      ;;
-    interrupted)
-      log "interrupted: the unit was stopped; the tree stays due"
-      finish 0
-      ;;
-    *)
-      die "unknown verdict '$verdict'"
-      ;;
+  pass)
+    finish 0
+    ;;
+  partial)
+    log "partial: $errors_benign block(s) could not be evaluated; read $log_file"
+    finish 0
+    ;;
+  fail)
+    log "FAIL: fix the error above and commit; the new tree is walked at a later tick (or now: touch $state_dir/force and start the unit)"
+    finish 1
+    ;;
+  inconclusive)
+    log "INCONCLUSIVE ($attempt_outcome, attempt $attempt_count of $max_inconclusive): nothing was learned about the flake; read $log_file"
+    finish 1
+    ;;
+  yielded)
+    log "yielded: the walk stopped for the deploy; the tree stays due"
+    finish 0
+    ;;
+  interrupted)
+    log "interrupted: the unit was stopped; the tree stays due"
+    finish 0
+    ;;
+  *)
+    die "unknown verdict '$verdict'"
+    ;;
   esac
 }
 

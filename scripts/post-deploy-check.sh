@@ -3189,7 +3189,7 @@ if systemctl cat architecture-catalog-sync.service >/dev/null 2>&1; then
         _cat_leg="sync leg unproven (no serving generation readable under $_cat_gen_dir) - check journalctl -u architecture-catalog-sync, then the hub CI"
         if [ -n "$_cat_newest" ] &&
           _cat_gen_epoch=$(date -d "${_cat_newest:0:8} ${_cat_newest:9:2}:${_cat_newest:11:2}:${_cat_newest:13:2}" +%s 2>/dev/null); then
-          _cat_gen_age=$(( ($(date +%s) - _cat_gen_epoch) / 3600 ))
+          _cat_gen_age=$((($(date +%s) - _cat_gen_epoch) / 3600))
           if [ "$_cat_gen_age" -lt 3 ]; then
             _cat_leg="sync leg green (generation $_cat_newest is under 3h old), so the hub CI build is the stale one - read it with scripts/ci-log.sh --list, then --why <run>, in the eventcatalog-hub checkout"
           else

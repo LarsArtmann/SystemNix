@@ -144,12 +144,12 @@ llama_chat_rc_reasoning_records() {
   local rcfile=$1 preset=$2 line rest id alias levels default toks i
   while IFS= read -r line; do
     case "$line" in
-      *'model add '*) ;;
-      *) continue ;;
+    *'model add '*) ;;
+    *) continue ;;
     esac
     case "$line" in
-      *'--reasoning-level '*) ;;
-      *) continue ;;
+    *'--reasoning-level '*) ;;
+    *) continue ;;
     esac
     rest="$(printf '%s' "$line" | sed -E 's/"[^"]*"//g; s/^[[:space:]]*//')"
     read -r -a toks <<<"$rest"
@@ -161,14 +161,14 @@ llama_chat_rc_reasoning_records() {
     levels="" default=""
     for ((i = 3; i < ${#toks[@]}; i++)); do
       case "${toks[i]}" in
-        --reasoning-level)
-          levels="${levels:+$levels,}${toks[i + 1]:-}"
-          i=$((i + 1))
-          ;;
-        --reasoning-effort)
-          default="${toks[i + 1]:-}"
-          i=$((i + 1))
-          ;;
+      --reasoning-level)
+        levels="${levels:+$levels,}${toks[i + 1]:-}"
+        i=$((i + 1))
+        ;;
+      --reasoning-effort)
+        default="${toks[i + 1]:-}"
+        i=$((i + 1))
+        ;;
       esac
     done
     [ -n "$levels" ] || continue
@@ -238,8 +238,8 @@ check_llama_chat_thinking_levels() {
     while IFS= read -r l; do
       [ -n "$l" ] || continue
       case ",$levels," in
-        *",$l,"*) ;;
-        *) extra="$extra $l" ;;
+      *",$l,"*) ;;
+      *) extra="$extra $l" ;;
       esac
     done <<<"$tmpl"
     if [ -n "$extra" ]; then

@@ -87,9 +87,9 @@ mk_ca expired_soon 1 || {
 openssl x509 -in "$SCRATCH/current.pem" -addtrust serverAuth -trustout \
   -out "$SCRATCH/current-trusted.pem" 2>/dev/null &&
   [ -s "$SCRATCH/current-trusted.pem" ] || {
-  echo "FATAL: cannot wrap the fixture CA as a TRUSTED certificate" >&2
-  exit 1
-}
+    echo "FATAL: cannot wrap the fixture CA as a TRUSTED certificate" >&2
+    exit 1
+  }
 grep -q '^-----BEGIN TRUSTED CERTIFICATE-----$' "$SCRATCH/current-trusted.pem" || {
   echo "FATAL: the fixture TRUSTED file is not a TRUSTED CERTIFICATE block" >&2
   exit 1
