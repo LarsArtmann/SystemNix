@@ -11,6 +11,7 @@ let
   blocklists = import ../../common/dns-blocklists.nix;
   inherit (import ../../../lib/default.nix lib) ports;
   dnsLocal = import ../../common/dns-local.nix;
+  dnsBlockerRegistry = import ../../common/dns-blocker-devices.nix;
   inherit (config.networking.local)
     lanIP
     piIP
@@ -192,6 +193,17 @@ in
         whitelist
         extraDomains
         categories
+        ;
+
+      # Device registry + owners: single source of truth in
+      # platforms/common/dns-blocker-devices.nix, shared with evo-x2. This
+      # host carried NO registry until 2026-12-15, so every client (the
+      # MacBook's block-page visit included) showed as "unconfigured" here
+      # — the failover resolver attributed nobody. The evidence discipline
+      # travels with the registry file.
+      inherit (dnsBlockerRegistry)
+        devices
+        users
         ;
 
       enableDNSSEC = true;

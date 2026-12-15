@@ -32,6 +32,7 @@ let
   blocklists = import ../../common/dns-blocklists.nix;
   inherit (import ../../../lib/default.nix lib) ports;
   dnsLocal = import ../../common/dns-local.nix;
+  dnsBlockerRegistry = import ../../common/dns-blocker-devices.nix;
   lanIP = builtins.head config.networking.interfaces.eno1.ipv4.addresses;
   serverIP = lanIP.address;
 in
@@ -81,65 +82,17 @@ in
       trackingMode = "FULL";
 
       # Household device registry — named attribution in Top Clients,
-      # per-device pause, device-scoped temp-allows. Inventory 2026-09-30
-      # (/proc/net/arp + repo knowledge). CORRECTED 2026-10-28: this comment
-      # used to promise owner-confirm markers for unknown identities — both
-      # were resolved since (pixel6 decommissioned 2026-10-01, .62 confirmed
-      # as the MacBook 2026-10-04), so NO unverified entry remains here and a
-      # future unknown must get a fresh marker rather than inheriting this
-      # claim. The VRRP virtualIP (.53) and blockIP (.200) are NOT devices.
-      devices = [
-        {
-          id = "evo-x2";
-          name = "evo-x2 (this host)";
-          ips = [ "192.168.1.150" ];
-        }
-        {
-          id = "rpi3-dns";
-          name = "Raspberry Pi 3 (DNS failover)";
-          ips = [ "192.168.1.151" ];
-        }
-        {
-          id = "lan-router";
-          name = "LAN Router / Gateway";
-          ips = [ "192.168.1.1" ];
-        }
-        {
-          # Identity CONFIRMED by owner 2026-10-04: .62 is Lars's MacBook
-          # Air. The 2026-09-30 ARP inventory guessed "LG TV SSCR2" by
-          # elimination — but that TV is evo-x2's DP-2 monitor (niri
-          # outputs), and the Realtek NIC (00:e0:4c:…) is the Mac's USB
-          # ethernet adapter. Wi-Fi IPs (Apple OUI) are NOT covered: add
-          # that IP here too if the Mac roams, or it shows as a raw row.
-          id = "macbook";
-          name = "MacBook Air";
-          ips = [ "192.168.1.62" ];
-        }
-        {
-          # The second x86 box (2026-12-10). Its address is the one both
-          # resolvers publish for it (dns-local.nix hostRecords).
-          id = "kaby";
-          name = "kaby (home server)";
-          ips = [ dnsLocal.hostRecords.kaby ];
-        }
-        {
-          # The Latitude E5450 laptop (2026-12-11). Its address is the lease
-          # the router hands it, published as its record (dns-local.nix
-          # hostRecords).
-          id = "broadwell";
-          name = "broadwell (laptop)";
-          ips = [ dnsLocal.hostRecords.broadwell ];
-        }
-      ];
-      users = [
-        {
-          name = "Lars";
-          devices = [
-            "evo-x2"
-            "macbook"
-          ];
-        }
-      ];
+      # per-device pause, device-scoped temp-allows. Single source of truth
+      # in platforms/common/dns-blocker-devices.nix, shared with rpi3-dns so
+      # the two resolvers can never drift (rpi3 ran with NO registry until
+      # 2026-12-15 — every client was "unconfigured" during failover). The
+      # evidence discipline travels with the registry file: identities carry
+      # their confirmation status, and the VRRP virtualIP (.53) and blockIP
+      # (.200) are NOT devices.
+      inherit (dnsBlockerRegistry)
+        devices
+        users
+        ;
 
       # Forward via DNS-over-TLS to trusted resolvers. Root recursion WORKS
       # without forwarders since upstream 8e598c01 (T299) — these are a

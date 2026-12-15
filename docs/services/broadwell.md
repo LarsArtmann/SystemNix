@@ -82,8 +82,8 @@ proves the booted system against the configuration's toplevel.
 
 **How the first one went (2026-12-15, now generation 2).** It ran from a clean worktree of commit `4c398290f`, because other
 sessions were mid-edit in the main tree; the system it built, `xql3hfphgd1ddr8bj10a1arzm3pn7mps`, was the same derivation from both
-trees. `test` copied 55 paths and activated in 4 s. The first `verify --any-system` FAILED with four lines, none of them about the
-machine's configuration: three were defects in the verify script, in sections no VM runs (lars' commands began in root's home,
+trees. `test` copied 55 paths and activated in 4 s. The first `verify --any-system` FAILED on five lines (four causes), none of them about the
+machine's configuration: three causes were defects in the verify script, in sections no VM runs (lars' commands began in root's home,
 where crush 1.0.0 exits; the shell check's pattern matched no real passwd line; the ledger request named stdout by a path, which
 curl 8.23.0 refuses), and one was a profile NetworkManager had made for itself while `test` restarted it. Both are pinned by
 `checks.broadwell-deploy` now. The second verify passed with 66 lines, `switch` passed, the reboot took 35 s, and `verify` against
