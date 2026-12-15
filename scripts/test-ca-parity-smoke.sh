@@ -19,9 +19,12 @@
 #   CA trusted but a DIFFERENT CA served       -> FAIL (retired key keeps trust)
 #   CA served but NOT in the bundle            -> FAIL (trust side lost rotation)
 #   identical, single entry, healthy           -> PASS
-#   identical, appended exactly 2x             -> WARN (documented buildcatrust
-#                                               steady state — tripwire)
+#   identical, one plain + one p11-kit TRUSTED  -> PASS (documented buildcatrust
+#                                               steady state)
 #   identical, appended >2x                    -> WARN (real second writer)
+#   identical, two PLAIN copies                -> WARN (real second writer: the
+#                                               same count 2 the steady state
+#                                               has, so only the SHAPE tells)
 #   identical but expiring within 90 days      -> WARN (trust cliff)
 # Run: bash scripts/test-ca-parity-smoke.sh   (also a flake check)
 set -uo pipefail
@@ -76,6 +79,21 @@ mk_ca expired_soon 1 || {
   echo "FATAL: cannot generate the near-expiry fixture CA" >&2
   exit 1
 }
+# The p11-kit TRUSTED form buildcatrust puts beside the plain block: the SAME
+# DER with trust rules appended. `-addtrust`/`-trustout` are deprecated in
+# openssl 3.x but still emit the real wrapper (3.5.9, live 2026-12-15); if a
+# future openssl drops them this leg fails loudly instead of the probe going
+# untested.
+openssl x509 -in "$SCRATCH/current.pem" -addtrust serverAuth -trustout \
+  -out "$SCRATCH/current-trusted.pem" 2>/dev/null &&
+  [ -s "$SCRATCH/current-trusted.pem" ] || {
+  echo "FATAL: cannot wrap the fixture CA as a TRUSTED certificate" >&2
+  exit 1
+}
+grep -q '^-----BEGIN TRUSTED CERTIFICATE-----$' "$SCRATCH/current-trusted.pem" || {
+  echo "FATAL: the fixture TRUSTED file is not a TRUSTED CERTIFICATE block" >&2
+  exit 1
+}
 
 echo "§22 dnsblockd CA parity — verdict branch fixtures"
 
@@ -124,16 +142,16 @@ CA_PARITY_BUNDLE="$SCRATCH/bundle-ok.pem" \
   dnsblockd_ca_parity_smoke
 expect PASS "single identical entry -> PASS"
 
-# 7. identical but appended exactly twice (the DOCUMENTED live steady state:
-#    nixpkgs buildcatrust emits the pki entry as a plain + p11-kit TRUSTED
-#    pair; the WARN stays as the tripwire against copy drift)
-cat "$SCRATCH/other.pem" "$SCRATCH/current.pem" "$SCRATCH/current.pem" \
-  >"$SCRATCH/bundle-dup.pem"
+# 7. identical, one plain block plus its p11-kit TRUSTED twin — the DOCUMENTED
+#    live steady state (nixpkgs buildcatrust). A documented, self-consistent
+#    shape is a PASS: what earns a WARN is a shape the pair cannot explain.
+cat "$SCRATCH/other.pem" "$SCRATCH/current.pem" "$SCRATCH/current-trusted.pem" \
+  >"$SCRATCH/bundle-pair.pem"
 reset
-CA_PARITY_BUNDLE="$SCRATCH/bundle-dup.pem" \
+CA_PARITY_BUNDLE="$SCRATCH/bundle-pair.pem" \
   CA_PARITY_SOPS="$SCRATCH/current.pem" \
   dnsblockd_ca_parity_smoke
-expect WARN "identical CA appended 2x -> WARN (documented buildcatrust steady state)"
+expect PASS "plain + p11-kit TRUSTED pair -> PASS (documented buildcatrust steady state)"
 
 # 8. identical but inside the 90-day expiry window
 cat "$SCRATCH/other.pem" "$SCRATCH/expired_soon.pem" >"$SCRATCH/bundle-expiring.pem"
@@ -153,9 +171,20 @@ CA_PARITY_BUNDLE="$SCRATCH/bundle-trip.pem" \
   dnsblockd_ca_parity_smoke
 expect WARN "identical CA appended 3x -> WARN (above steady state: real second writer)"
 
+# 10. identical, TWO PLAIN copies — the count 2 the documented steady state
+#     also has, but without the TRUSTED half: the case a count-only verdict
+#     waves through as "benign 2x" while a second writer owns the extra block.
+cat "$SCRATCH/other.pem" "$SCRATCH/current.pem" "$SCRATCH/current.pem" \
+  >"$SCRATCH/bundle-dup.pem"
+reset
+CA_PARITY_BUNDLE="$SCRATCH/bundle-dup.pem" \
+  CA_PARITY_SOPS="$SCRATCH/current.pem" \
+  dnsblockd_ca_parity_smoke
+expect WARN "two PLAIN copies -> WARN (same count as the steady state, wrong shape)"
+
 echo ""
 if [ "$TEST_FAILURES" -eq 0 ]; then
-  echo "PASS: all 9 dnsblockd CA-parity fixture legs"
+  echo "PASS: all 10 dnsblockd CA-parity fixture legs"
   exit 0
 fi
 echo "FAIL: $TEST_FAILURES dnsblockd CA-parity fixture leg(s)"

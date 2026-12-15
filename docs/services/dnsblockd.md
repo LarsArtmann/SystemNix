@@ -100,10 +100,14 @@ CA. `post-deploy-check.sh §22` now compares them every deploy
 (`scripts/lib/ca-parity-smoke.sh`): missing CA in the bundle → FAIL (the
 trust side lost the rotation), a DIFFERENT `dnsblockd-CA`
 also trusted → FAIL (a retired key keeps trust, so a leaked old key still
-MITMs), identical but appended exactly 2x → WARN (the documented
-buildcatrust steady state below — kept as the tripwire against copy drift)
-and >2x → WARN (a REAL second writer — hunt it), inside 90 days of expiry →
-WARN.
+MITMs), identical as one plain + one p11-kit TRUSTED block → PASS (the
+documented buildcatrust steady state below), ANY other copy shape (two
+plain, two TRUSTED, three or more) → WARN (a REAL second writer — hunt it),
+inside 90 days of expiry → WARN. The verdict classifies the SHAPE, not the
+copy count: 2 copies is both the steady state and a second writer, so a
+count-only verdict is blind to exactly the case it was built for (since
+2026-12-15; a documented steady state is not a warning, and a WARN that
+fires on every deploy teaches the operator to skip the line).
 
 Rotating therefore means ONE commit touching BOTH sides plus the sops
 re-encrypt, then a deploy, then `nix run .#post-deploy-check` — the §22
@@ -114,12 +118,20 @@ openssl x509 -in /run/secrets/dnsblockd_ca_cert -noout -fingerprint -sha256
 openssl crl2pkcs7 -nocrl -certfile /etc/ssl/certs/ca-certificates.crt \
   | openssl pkcs7 -print_certs -noout | grep -A1 'CN=dnsblockd-CA'
 # duplicate-counter (buildcatrust double-emission, resolved 2026-10-30):
-# count the CA's base64 body in the RAW bundle — 2 = the plain + TRUSTED
-# pair, >2 or a fingerprint mismatch = a real second writer:
+# the total body count is 2 in the steady state, but 2 is also what a second
+# writer produces — count the SHAPES, which is what the §22 verdict does:
 grep -c 'MIIFSzCCAzOgAwIBAgIUDqspDh2XW' /etc/ssl/certs/ca-certificates.crt
+# ...and that the CA's own copy is one PLAIN + one TRUSTED block (the awk in
+# scripts/lib/ca-parity-smoke.sh does exactly this, keyed on the CA's DER):
+awk '/-----BEGIN TRUSTED CERTIFICATE-----/{k="t";next}
+     /-----BEGIN CERTIFICATE-----/{k="p";next}
+     /-----END (TRUSTED )?CERTIFICATE-----/{k="";next}
+     k&&/^MIIFSzCCAzOgAwIBAgIUDqspDh2XW/{n[k]++}
+     END{printf "plain=%d trusted=%d\n", n["p"], n["t"]}' \
+  /etc/ssl/certs/ca-certificates.crt
 ```
 
-Fixture harness: `bash scripts/test-ca-parity-smoke.sh` (9 legs, real
+Fixture harness: `bash scripts/test-ca-parity-smoke.sh` (10 legs, real
 certs), also a flake check (`checks.dnsblockd-ca-parity-selftest`).
 Live state 2026-10-28: WARN — trusted and identical, but the bundle carries
 the same CA **twice**. **Second writer IDENTIFIED 2026-10-30: it is nixpkgs
@@ -138,10 +150,15 @@ DER fingerprints identical `EE:A9:E1:…:49:88`); the
 the duplication is the trust-rules bundle's emission, not app-side. Repo
 consequence: rotation still touches exactly ONE inline entry — the duplicate
 regenerates identically on every rebuild, needs no action, and the §22
-duplicate-WARN remains the durable tripwire if a future nixpkgs change ever
-makes the copies diverge. Re-verified live 2026-11-03 (grep count 2,
-fingerprints identical `EE:A9:E1:…:49:88`, `cn=dnsblockd-CA:eea9e1be`
-name line present).
+shape verdict remains the durable tripwire if a future nixpkgs change ever
+makes the copies diverge or adds a third. Re-verified live 2026-11-03 (grep
+count 2, fingerprints identical `EE:A9:E1:…:49:88`, `cn=dnsblockd-CA:eea9e1be`
+name line present) and again 2026-12-15, when the §22 verdict moved from WARN
+to PASS on the pair shape: 1 plain block (bundle line 7892) + 1 p11-kit
+TRUSTED block (line 7928), both the same DER, one `cn=dnsblockd-CA:eea9e1be`
+name line, so the deploy report's line reads `PASS dnsblockd CA parity - trust
+anchor == serving CA (…): one plain + one p11-kit TRUSTED copy, the documented
+buildcatrust steady state`.
 
 - **Block-page PHANTOM-200: a "blocked" domain answers HTTP 200 with the block-page HTML — API clients fail with JSON-parse errors, never network errors (found live 2026-09-29 on `monitoring.googleapis.com`)** — blocklists classify parts of `googleapis.com` as telemetry; the SigNoz GCP integration's scrapes hit the block page until the domain was whitelisted in `platforms/common/dns-blocklists.nix`. When an HTTPS API integration mysteriously returns HTML: `dig +short <host> @127.0.0.1` — the block IP (192.168.1.200) vs a real answer is the whole diagnosis. **Second instance found live 2026-10-14:** GeoMetrikks's default public-IP echo `api64.ipify.org` (HaGeZi telemetry category) returned the block page, breaking the app's JSON parse → its `map-home-undetected` advisory; `ipify.org` is now whitelisted in `dns-blocklists.nix`.
 - **Wildcard `*.home.lan` RESOLVES since 2026-10-12** (dnsblockd `d5a22a4b` fixed RFC 4592 lookup + owner-name synthesis; configured-but-dead 2026-10-07→10-12 while LocalZoneStore was exact-match only) — unknown zone names answer with the server IP so Caddy's `https://*.home.lan` catch-all serves the branded 404; exact records and the apex still win. Consequence (2026-10-17, live-diagnosed): any client with search-domain completion resolves FAILED public names (offline, or typo'd/NXDOMAIN while online) onto this host through the wildcard — evo-x2 + rpi3-dns therefore dropped the `search` line from their managed resolv.conf (`dns-resolver.nix`, 2026-10-17; bare-label typing like `ping forge` no longer resolves there, measured usage zero; TLS bare-label SNI never worked anyway). Other LAN clients (MacBook) own their resolver config — owner decision tracked in `docs/todo/services.md`. Diagnosis: dnsblockd repo `docs/research/2026-10-17_search-domain-wildcard-offline-resolution-diagnosis.md`
