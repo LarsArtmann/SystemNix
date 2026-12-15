@@ -249,9 +249,9 @@ lib.mkIf config.broadwell.desktop.enable (
     hardware.bluetooth.enable = true;
 
     # A laptop lid closes.
-    services.logind = {
-      lidSwitch = "suspend";
-      lidSwitchExternalPower = "suspend";
+    services.logind.settings.Login = {
+      HandleLidSwitch = "suspend";
+      HandleLidSwitchExternalPower = "suspend";
     };
 
   }
