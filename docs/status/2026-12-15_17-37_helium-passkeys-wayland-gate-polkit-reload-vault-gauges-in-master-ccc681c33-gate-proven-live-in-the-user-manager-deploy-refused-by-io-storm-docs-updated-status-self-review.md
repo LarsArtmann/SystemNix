@@ -87,7 +87,7 @@ this session touched (cgroup `io.pressure` some avg10 at 16:05:
 ## e) Found, not of this wave
 
 - **`nix-import-lint` is red at `ccc681c33` for a foreign reason:** `platforms/nixos/rpi3/default.nix:349` and `:354` reference `platforms/nixos/secrets/netbird-rpi3.yaml`, which is not in the tree (`.gitignore:145`, `secrets*`; the references came with `0d13e976f`, 2026-12-13 20:54). `nix flake check` fails on it for every session until the file is added with `git add -f` or the reference is removed. The gate's own count shows the new file of this wave is referenced: 441 `.nix` files, 437 used, 4 intentional orphans, 0 orphans.
-- **The auto-commit daemon has not committed since 15:35:05.** At 17:29 the tree held 28 modified files of several sessions, four of them staged (`CHANGELOG.md`, `docs/services/broadwell.md` among them): the staged-entry stall class of AGENTS.md is suspected, and the daemon's own unit is I/O-stalled (above). Nothing was committed by hand; the uncommitted docs of this wave ride the next sweep.
+- **The auto-commit daemon stood still from 15:35:05 to 17:55.** At 17:29 the tree held 28 modified files of several sessions, four of them staged (`CHANGELOG.md`, `docs/services/broadwell.md` among them): the staged-entry stall class of AGENTS.md is suspected, and the daemon's own unit is I/O-stalled (above). Nothing was committed by hand. It resumed on its own at 17:55:26 (`aae6f3a75`, 30 files) and swept the rest by 18:06, so every doc of this wave, this report included, is in HEAD; the "uncommitted" reading of section a is that of 17:29.
 
 ## f) Open items
 

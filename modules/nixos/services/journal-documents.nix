@@ -145,24 +145,24 @@
         };
       };
 
-      config = lib.mkMerge [
-        # Loud misconfig even where the units below stay off (no paperless
-        # module in scope).
-        (lib.mkIf cfg.enable {
-          assertions = [
-            {
-              assertion = paperlessPresent && config.services.paperless.enable;
-              message = "services.journal-documents.enable requires services.paperless.enable: the token mint (journal-paperless-token) runs drf_create_token against the paperless DB";
-            }
-            {
-              assertion = lib.hasPrefix "/var/lib/" cfg.stateDir;
-              message = "services.journal-documents.stateDir must live under /var/lib — StateDirectory creates and owns it: ${cfg.stateDir}";
-            }
-          ];
-        })
+      config = lib.mkIf cfg.enable (
+        lib.mkMerge [
+          {
+            # Loud misconfig even where the units below stay off (no
+            # paperless module in scope).
+            assertions = [
+              {
+                assertion = paperlessPresent && config.services.paperless.enable;
+                message = "services.journal-documents.enable requires services.paperless.enable: the token mint (journal-paperless-token) runs drf_create_token against the paperless DB";
+              }
+              {
+                assertion = lib.hasPrefix "/var/lib/" cfg.stateDir;
+                message = "services.journal-documents.stateDir must live under /var/lib — StateDirectory creates and owns it: ${cfg.stateDir}";
+              }
+            ];
+          }
 
-        (
-          lib.mkIf (cfg.enable && paperlessEnabled) {
+          (lib.mkIf paperlessEnabled {
             # Idempotent DRF token mint. Inline `script` (not
             # writeShellScript) so the eval regression test can assert on
             # the command content without IFD (bank-sync precedent).
@@ -311,8 +311,8 @@
                 Persistent = true;
               };
             };
-          }
-        )
-      ];
+          })
+        ]
+      );
     };
 }

@@ -269,6 +269,13 @@ lib.mkIf config.broadwell.desktop.enable (
         "labwc/menu.xml".text = labwcMenu;
         "labwc/autostart".source = labwcAutostart;
         "labwc/shutdown".source = labwcShutdown;
+        # The built-in keyboard's layout (platforms/nixos/broadwell/keyboard.nix):
+        # labwc reads this file before it builds its keymap. 105 keys: the
+        # Latitude's row has the Windows keys.
+        "labwc/environment".text = ''
+          XKB_DEFAULT_LAYOUT=${config.broadwell.keyboardLayout}
+          XKB_DEFAULT_MODEL=pc105
+        '';
       };
 
       # The packaged entry would run a second, uncapped browser; every launch

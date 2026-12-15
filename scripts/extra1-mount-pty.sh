@@ -71,28 +71,26 @@ if [ -e "$fifo" ] && [ ! -p "$fifo" ]; then
 fi
 [ -p "$fifo" ] || mkfifo -m 600 "$fifo"
 
-# The write end stays open: script(1) ends when its stdin reaches EOF.
-({
-  sleep "$feed_after_seconds"
-  cat "$pass_file"
-  sleep 43200
-} >"$fifo") &
-
-# Erase the passphrase once the mount answers.
-(
-  for ((attempt = 0; attempt < mount_wait_seconds; attempt++)); do
-    if findmnt -n "$mountpoint" >/dev/null; then
-      : >"$pass_file"
-      trash "$pass_file" || true
-      exit 0
-    fi
-    sleep 1
-  done
-) &
-
 # script(1) hands the command line to `sh -c`, so every path is quoted for it.
 command="$(printf '%q ' "$apfs_fuse" -o uid=1000,gid=100 -v 0 "$part" "$mountpoint")"
-script -q -e -c "$command" /dev/null <"$fifo" >/dev/null &
-status=0
-wait $! || status=$?
-exit "$status"
+
+# The write end stays open: script(1) ends when its stdin reaches EOF. The
+# same job erases the passphrase once the mount answers.
+(
+  {
+    sleep "$feed_after_seconds"
+    cat "$pass_file"
+    for ((attempt = 0; attempt < mount_wait_seconds; attempt++)); do
+      if findmnt -n "$mountpoint" >/dev/null; then
+        : >"$pass_file"
+        trash "$pass_file" || true
+        break
+      fi
+      sleep 1
+    done
+    sleep 43200
+  } >"$fifo"
+) &
+
+# This process becomes script(1), so the unit's exit status is apfs-fuse's.
+exec script -q -e -c "$command" /dev/null <"$fifo" >/dev/null

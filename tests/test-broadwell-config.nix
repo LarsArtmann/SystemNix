@@ -212,7 +212,7 @@ let
     {
       # platforms/nixos/broadwell/keyboard.nix: the Latitude's keyboard is German.
       name = "installed: the console map is the German one (the Latitude's keyboard is QWERTZ)";
-      pass = installed.console.keyMap == "de-latin1";
+      pass = installed.broadwell.keyboardLayout == "de" && installed.console.keyMap == "de-latin1";
     }
     {
       name = "installed: labwc starts on the German layout and a 105-key model";

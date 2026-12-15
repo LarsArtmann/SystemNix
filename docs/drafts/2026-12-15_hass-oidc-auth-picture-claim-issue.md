@@ -1,40 +1,89 @@
 Title: Propagate the OIDC `picture` claim to the Home Assistant user's profile picture
 
-Filed 2026-12-15 to christiaangoossens/hass-oidc-auth. Body:
+Venue: https://github.com/christiaangoossens/hass-oidc-auth/discussions/499 (Ideas). Filed 2026-12-15 15:43Z as issue #498 through the API; the maintainer converted it to an Ideas discussion at 16:07Z (the repo routes feature requests there, `.github/ISSUE_TEMPLATE/config.yml`). Body rewritten 17:11Z after a self-review: Pocket ID version corrected (2.19.3, not 2.14.0), Home Assistant side made exact, suggested change added. The repo's AI policy (`CONTRIBUTING.md` "AI use") requires the submitter to have reviewed the text and to answer questions without a bot.
+
 ---
-TL;DR: The integration fetches userinfo but only copies the `display_name`/`username`/`groups` claims, so a provider's `picture` claim is dropped and the Home Assistant user (and its person entity) never gets the provider avatar. Feature request: propagate `picture` to the user's profile picture.
+**TL;DR:** The integration fetches userinfo but keeps only the `display_name`, `username` and `groups` claims, so a provider's `picture` claim is dropped and the person it creates for the user never gets the provider avatar. Feature request: store the `picture` image and set it as the picture of the user's person.
+
+**Versions:** Home Assistant Core 2026.12.1, integration v1.4.0 (`main` at `868beb1` checked too), Pocket ID 2.19.3.
 
 ## Problem
 
-Versions: hass-oidc-auth v1.4.0 (the current release), Home Assistant 2026.12.1, Pocket ID 2.14.0.
-
-Pocket ID maps the user avatar into `picture` by default - `backend/internal/claimmappingpolicy/bootstrap.go:27` at `1021118`:
+**1. The provider sends it.** With the `profile` scope requested, Pocket ID adds the avatar URL to the claims:
 
 ```go
-{ClaimName: "picture", SourceType: MappingSourceUserField, SourceValue: string(UserFieldPicture), Scope: datatype.StringList{"profile"}, IDToken: true, UserInfo: true},
+// pocket-id v2.19.3, backend/internal/oidc/claims_service.go:169
+claims["picture"] = s.baseURL + "/api/users/" + user.ID + "/profile-picture.png"
 ```
 
-The integration requests that scope (`custom_components/auth_oidc/config/const.py:52`, `REQUIRED_SCOPES = "openid profile"`) and fetches userinfo (`custom_components/auth_oidc/tools/oidc_client.py:714`), but then:
+Its test pins that (`backend/internal/oidc/claims_service_test.go:180-188`), the discovery document lists `picture` under `claims_supported`, and the request log of my instance answers `200` on that path. On current `main` the route is registered public, no authentication (`backend/internal/users/module.go:185`, `authz.Public`, at `1021118`).
 
-- the merge loop only copies `groups`/`display_name`/`username` into the id_token (`tools/oidc_client.py:718-722`)
-- the user-details dict carries only `sub`/`display_name`/`username`/`role` (`tools/oidc_client.py:736-744`)
+**2. The integration drops it.** `REQUIRED_SCOPES = "openid profile"` (`custom_components/auth_oidc/config/const.py:52`), userinfo is fetched (`tools/oidc_client.py:714`), then only three claims are taken over:
 
-`picture` arrives in `userinfo` and is discarded. `grep -ri picture` and `grep -ri avatar` over the component return zero hits in v1.4.0 and on `main` (`868beb1`).
+```python
+# tools/oidc_client.py:718-722
+for claim in (
+    self.groups_claim,
+    self.display_name_claim,
+    self.username_claim,
+):
+```
 
-Home Assistant cannot pick it up on its side either: the auth-provider contract has no picture field (`homeassistant/auth/models.py:148-154`, `UserMeta` is `name`/`is_active`/`group`/`local_only` in 2026.12.1), and a person entity only accepts a picture that was already uploaded to Home Assistant (`homeassistant/components/person/__init__.py:399-408`; the entity reads it from its config in `person/entity.py:70`). So there is no path at all from a provider avatar to the person page - today the only way is a manual upload through the profile UI.
+The result has `sub`, `display_name`, `username` and `role` (`tools/oidc_client.py:736-744`), `UserDetails` has the same four fields (`tools/types.py:9-23`), and the `claims:` config knows only those three (`config/schema.py:101-108`). `grep -ri picture` and `grep -ri avatar` find nothing in v1.4.0 or on `main`. There is no setting for it.
+
+**3. Home Assistant cannot fill the gap from the auth side.** `UserMeta` (`homeassistant/auth/models.py:148`) and `async_update_user` (`homeassistant/auth/__init__.py:380-387`) carry name, is_active, group and local_only, nothing else. The picture is a field of the person entry (`homeassistant/components/person/__init__.py:166`, `:176`), which the entity renders (`person/entity.py:70`).
+
+**Reproduce:** sign in through Pocket ID with `features.automatic_person_creation` on (default), open `/config/person`. The new person has no picture.
+
+Today it has to be set by hand in Home Assistant, user by user.
 
 ## Goal
 
-As a user behind an avatar-sending provider (Pocket ID, Authentik, Authelia, ...), I want the `picture` claim to become my Home Assistant user's profile picture, so the linked person entity shows the avatar on `/config/person` without a manual upload.
+As a user of a provider that issues `picture`, I want the avatar to land on my Home Assistant person, so it shows on `/config/person` and everywhere HA displays people, without uploading it a second time.
 
-|                      | today                        | desired                      |
-| -------------------- | ---------------------------- | ---------------------------- |
-| OIDC sign-in         | works                        | same                         |
-| User profile picture | never set from the provider  | set from the `picture` claim |
-| Person entity avatar | empty until manual upload    | mirrors the provider avatar  |
+|                         | today                               | desired             |
+| ----------------------- | ----------------------------------- | ------------------- |
+| OIDC sign-in            | works                               | same                |
+| `picture` claim         | fetched with userinfo, then dropped | stored and used     |
+| Picture of the person   | empty until it is set by hand       | the provider avatar |
+| Users without the claim | unchanged                           | unchanged           |
 
-The seam is `parse_user_details` in `tools/oidc_client.py` plus wherever the metadata is applied (`provider.py`, `async_user_meta_for_credentials`). Since HA's `UserMeta` cannot carry a picture, the component would need to download the claim's URL and set the user's picture through HA's own image/user APIs - a design choice I leave to you. A flag to disable the behavior makes sense too (some providers send oversized or non-image URLs).
+## Suggested change
 
-Searched open and closed issues and PRs for `picture`/`avatar`/`profile`: nothing existing.
+Nothing new is needed in Home Assistant, so no core patching:
+
+- **Store the image** the way the profile page does. The `image_upload` integration accepts gif, jpeg and png only, checks that Pillow can decode the file and caps it at 10 MB (`homeassistant/components/image_upload/__init__.py:87-92`, `:111`, `:31`), then serves it without authentication from `/api/image/serve/<id>/original` (`:194-196`).
+- **Set it on the person.** The person storage collection takes `picture` on update (`homeassistant/components/person/__init__.py:176`). The "must be an uploaded image" rule (`:48-52`, `:399-410`) guards the self-service `person/update_own_profile` command only.
+
+In the integration that could look like:
+
+```python
+# tools/types.py
+class UserDetails(TypedDict):
+    ...
+    # URL of the user's picture, None if the claim is missing
+    picture: str | None
+
+# tools/oidc_client.py, parse_user_details(): read it like the other claims
+"picture": self._get_string_claim(id_token, self.picture_claim),
+```
+
+and next to the person creation that `async_user_created` already does (`provider.py:320-343`, `_async_create_person` at `:345`): fetch the picture with a plain GET, store it through `image_upload`, then
+
+```python
+coll = hass.data[DATA_PERSON].storage_collection
+coll.async_update_item(person_id, {CONF_PICTURE: f"/api/image/serve/{image_id}/original"})
+```
+
+Decisions I would leave to you:
+
+- [ ] When to apply: only while the person has no picture, or follow the provider on every login (a `features.*` option)
+- [ ] Fetching: `https` only, host allowlisted (the issuer origin by default), with a size cap, so a hostile or broken provider cannot use the integration as a request proxy
+- [ ] A failed picture sync never blocks or delays the sign-in, only a warning like `_async_create_person` logs today
+- [ ] Existing users get it on their next login, not only on first sign-in
+
+I have not checked whether the frontend CSP allows pointing `picture` at the provider URL instead of storing a copy. Storing avoids that question.
+
+Searched open and closed issues and PRs and the discussions for `picture`, `avatar` and `profile picture`: nothing existing.
 
 💘 Generated with Crush
