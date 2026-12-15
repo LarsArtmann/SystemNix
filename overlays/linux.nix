@@ -47,12 +47,18 @@ let
   # for the PREVIOUS source rev, so `file-and-image-renamer-5f7b237-go-modules`
   # fails specified zrR3zEmu… / got 0O/Nf5y… and the package builds for
   # nobody. got read first-hand from the 2026-12-12 03:xx §11 FOD enumeration.
+  # Re-pinned 2026-12-15: the input moved to b73172d, whose go-modules hash
+  # moved again (specified 0O/Nf5y… / got 6oSJTnzJ…, the day's toplevel
+  # build FOD). got confirmed equal to the store's already-built
+  # file-and-image-renamer-b73172d-go-modules narHash (nix hash convert).
+  # Upstream's own bake at b73172d was not read (private input, not
+  # fetched), so the shim stays; drop per the usual protocol once
+  # upstream's bake equals this got. The upstream re-bake row is in
+  # docs/todo/upstream.md.
   # Must sit AFTER file-and-image-renamer.overlays.default in the list below.
-  # Drop per the usual protocol when upstream's bake equals this got; the
-  # upstream re-bake row is in docs/todo/upstream.md.
   fileAndImageRenamerVendorHashShim = _final: prev: {
     file-and-image-renamer = prev.file-and-image-renamer.overrideAttrs {
-      vendorHash = "sha256-0O/Nf5y+UGUapl+XuHx9mqGKYSxR4RJnDflNj7ftl8o=";
+      vendorHash = "sha256-6oSJTnzJZrFaFpL+DDyqbfMhtYc2t7UHPugj2n0aS6M=";
     };
   };
 
