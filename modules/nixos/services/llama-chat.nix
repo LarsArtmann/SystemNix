@@ -257,7 +257,9 @@ _: {
           + lib.optionalString (cfg.loadMode == "mmap") " --lazy-mode on"
           + " --parallel ${toString cfg.slots} --no-kv-unified"
         )
-        + lib.optionalString (!cfg.router.enable && cfg.kvCacheType != "f16") " --cache-type-k ${cfg.kvCacheType} --cache-type-v ${cfg.kvCacheType}"
+        + lib.optionalString (
+          !cfg.router.enable && cfg.kvCacheType != "f16"
+        ) " --cache-type-k ${cfg.kvCacheType} --cache-type-v ${cfg.kvCacheType}"
         + lib.optionalString (cfg.extraArgs != [ ]) (
           " " + lib.concatMapStringsSep " " lib.escapeShellArg cfg.extraArgs
         );
