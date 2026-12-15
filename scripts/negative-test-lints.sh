@@ -1994,12 +1994,11 @@ eval_case homeassistant pocket-id-off pass '' \
 # auth_oidc key and fails the build.
 build_case homeassistant oidc-component-unlinked 'config.services.home-assistant.configCheck' fail 'auth_oidc' \
   'sed:modules/nixos/services/home-assistant.nix:/ln -s "\$customComponentsDir" config\/custom_components/d'
-# The integrations the owner adds in the UI are loaded the way a config flow
-# loads them, in the module path the unit gets. cast is known to the package
-# (so listing it in extraComponents would add its client library) but that
-# library is not in this unit's path: the state an unloadable flow is in.
-build_case homeassistant unloadable-flow 'config.services.home-assistant.configCheck' fail "cast: Home Assistant cannot load it" \
-  'sed:modules/nixos/services/home-assistant.nix:s|                for domain in domains:$|                for domain in domains + ["cast"]:|'
+# An integration the owner adds in the UI is loaded the way a config flow
+# loads it, in the module path the unit gets. apple_tv is known to the
+# package but pyatv is not in the unit's path (cast is, with announcements).
+build_case homeassistant unloadable-flow 'config.services.home-assistant.configCheck' fail "apple_tv: Home Assistant cannot load it" \
+  'sed:modules/nixos/services/home-assistant.nix:s|                for domain in domains:$|                for domain in domains + ["apple_tv"]:|'
 # A template on integration_entities() renders once and never follows a plug
 # added in the UI afterwards (2026-12-13: 0.0 W for as long as the instance ran).
 build_case homeassistant template-on-integration-entities 'config.services.home-assistant.configCheck' fail 'integration_entities\(' \
