@@ -1577,6 +1577,11 @@ _: {
         systemd.services.home-assistant = {
           inherit onFailure;
           startLimitBurst = 5;
+          # Home Assistant's speech entry retries until the speech server
+          # answers; this order spares the first announcement after a boot
+          # the retry.
+          after = lib.optionals speech.enable [ "wyoming-piper-${speechServer}.service" ];
+          wants = lib.optionals speech.enable [ "wyoming-piper-${speechServer}.service" ];
           startLimitIntervalSec = 300;
           # Appended to upstream's preStart (types.lines): first start only.
           # Home Assistant owns the store file from then on. To apply changed
