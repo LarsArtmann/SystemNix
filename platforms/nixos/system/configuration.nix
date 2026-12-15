@@ -1427,6 +1427,10 @@ in
       home-assistant = {
         enable = true;
         displays.enable = true;
+        # Turns on the Nest Audio speaker as a media player, the local
+        # speech server, and the clip listener of Caddy at the speaker's
+        # address.
+        announcements.enable = true;
       };
       # Samples the monitor (DP-1, with DDC/CI) and the TV (DP-2) every 15 s
       # for Home Assistant; no web surface. Runbook:
