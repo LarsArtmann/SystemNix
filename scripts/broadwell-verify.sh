@@ -82,9 +82,12 @@ lars_uid="$(id -u lars 2>/dev/null || echo 1000)"
 # From a directory lars can read: the caller's may be root's home, and crush
 # 1.0.0 exits on a working directory it cannot stat ("Failed to get current
 # working directory"), which is what the laptop answered on 2026-12-15.
-as_lars() {
-  (cd / && runuser -u lars -- env HOME=/home/lars XDG_RUNTIME_DIR=/run/user/"$lars_uid" "$@")
+as_lars_in() {
+  local directory=$1
+  shift
+  (cd "$directory" && runuser -u lars -- env HOME=/home/lars XDG_RUNTIME_DIR=/run/user/"$lars_uid" "$@")
 }
+as_lars() { as_lars_in / "$@"; }
 key_mode() { stat -c '%U %G %a' "$1" 2>/dev/null | grep -qx 'lars users 400'; }
 first_boot_entry_is_linux() {
   local order first
@@ -134,6 +137,13 @@ provider_header() {
 # The addresses a text names, sorted: NetworkManager prints a profile's
 # resolvers in its own punctuation, the configuration in keyfile syntax.
 addresses_in() { grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' <<<"$1" | sort | tr '\n' ' '; }
+# What a 429 of the door says when the provider is full: ai-meter on evo-x2
+# let the key in, queued the call under the client's name and dropped it at
+# its time limit without a slot. Nothing on this machine is wrong then.
+door_full_hint() {
+  grep -qiE 'concurrency limit|held this call' <<<"$1" &&
+    info "the key is fine: evo-x2's ai-meter queued this call and dropped it when the provider had no slot in time. Run --calls again when evo-x2 is quieter"
+}
 
 # The inputs, named: a missing one is a caller's mistake, not a machine's.
 for name in $checks; do
@@ -388,6 +398,7 @@ if ((call)); then
     body="${completion%$'\n'*}"
     info "a chat completion through the door (glm-4.7-flash, max_tokens 5): HTTP $code in $((SECONDS - waited)) s, $(cut -c1-160 <<<"$body")"
     equals "the door serves lars a chat completion with the rendered key" 200 "$code"
+    door_full_hint "$body"
   else
     bad "CALL=1 on an unarmed host: there is no client key to call with"
   fi
@@ -396,11 +407,16 @@ if ((crush_call)); then
   # The evo-x2 probe shape (scripts/crush-rc-test.sh, --probe): one trivial
   # answer through crush's own streaming client. 420 s because one call on
   # this model took up to 82 seconds (above) and crush may make two.
+  # crush run keeps its project directory, `.crush`, where it is started (from
+  # `/` the laptop answered "mkdir /.crush: permission denied"): it starts in
+  # a directory of lars' own under his runtime directory, gone at the next boot.
+  crush_scratch="$(runuser -u lars -- mktemp -d "/run/user/$lars_uid/broadwell-verify.XXXXXX" 2>/dev/null || echo /home/lars)"
   crush_rc=0
   waited=$SECONDS
-  crush_answer="$(as_lars timeout 420 crush run -q -m zai/glm-4.7-flash "Reply with exactly: RC-OK" 2>&1)" || crush_rc=$?
-  info "headless crush run as lars on zai/glm-4.7-flash: exit code $crush_rc in $((SECONDS - waited)) s, said: $(tr '\n' ' ' <<<"$crush_answer" | cut -c1-120)"
+  crush_answer="$(as_lars_in "$crush_scratch" timeout 420 crush run -q -m zai/glm-4.7-flash "Reply with exactly: RC-OK" 2>&1)" || crush_rc=$?
+  info "headless crush run as lars on zai/glm-4.7-flash: exit code $crush_rc in $((SECONDS - waited)) s, said: $(tr '\n' ' ' <<<"$crush_answer" | cut -c1-160)"
   has "crush itself completes a call through the door (zai/glm-4.7-flash said RC-OK)" 'RC-OK' "$crush_answer"
+  door_full_hint "$crush_answer"
 fi
 
 if ((fail)); then
