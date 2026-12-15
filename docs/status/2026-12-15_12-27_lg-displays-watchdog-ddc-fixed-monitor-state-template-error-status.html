@@ -1,0 +1,1342 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LG displays status 2026-12-15 12:27: watchdog and DDC/CI fixed live, one template error live</title>
+    <style>
+      /* =========================================================================
+         BAUHAUS DARK — Dashboard template
+         Design language: form follows function. Primary colors on graphite.
+         Zero external dependencies: system fonts, no CDN, no build step.
+         Token architecture: see references/bauhaus-tokens.md
+         ========================================================================= */
+
+      :root {
+        /* --- Primitive palette (Bauhaus Dark) --- */
+        --color-graphite: #0e0e10;
+        --color-graphite-2: #18181d;
+        --color-graphite-3: #16161a;
+        --color-bone: #f4f4f0;
+        --color-red: #ff6b6b;
+        --color-blue: #6eb5ff;
+        --color-yellow: #f4d35e;
+        --color-amber: #ffb347;
+        --color-hairline: rgba(244, 244, 240, 0.12);
+        --color-hairline-strong: rgba(244, 244, 240, 0.25);
+
+        /* --- Semantic layer (shared vocabulary with editorial template) --- */
+        --surface: var(--color-graphite);
+        --surface-raised: var(--color-graphite-2);
+        --surface-sunken: var(--color-graphite-3);
+        --text: var(--color-bone);
+        --text-muted: rgba(244, 244, 240, 0.72);
+        --text-faint: rgba(244, 244, 240, 0.45);
+        --border: var(--color-hairline);
+        --border-strong: var(--color-hairline-strong);
+        --accent: var(--color-amber);
+        --problem: var(--color-red);
+        --solution: var(--color-blue);
+        --warning: var(--color-yellow);
+
+        /* --- Backward-compatible aliases (do not break consumer skills) --- */
+        --bg: var(--surface);
+        --bg-elevated: var(--surface-raised);
+        --bg-sunken: var(--surface-sunken);
+        --bg-card: var(--surface-raised);
+        --bg-code: var(--surface-sunken);
+        --ink: var(--text);
+        --ink-secondary: var(--text-muted);
+        --ink-muted: var(--text-faint);
+        --rose: var(--problem);
+        --rose-glow: color-mix(in srgb, var(--problem) 15%, transparent);
+        --emerald: var(--solution);
+        --emerald-glow: color-mix(in srgb, var(--solution) 15%, transparent);
+        --amber-glow: color-mix(in srgb, var(--warning) 15%, transparent);
+        --coral: var(--problem);
+        --coral-light: color-mix(in srgb, var(--problem) 15%, transparent);
+        --teal: var(--solution);
+        --teal-light: color-mix(in srgb, var(--solution) 15%, transparent);
+        --amber-light: color-mix(in srgb, var(--warning) 20%, transparent);
+
+        /* --- Shape --- */
+        --radius: 0px; /* Bauhaus default: sharp corners */
+        --radius-sm: 0px;
+
+        /* --- Type stacks (system only — zero external fonts) --- */
+        --font-heading:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-mono:
+          ui-monospace, "Cascadia Code", "Source Code Pro", "JetBrains Mono",
+          Menlo, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+      /* Sticky-header offset for anchor jumps */
+      section[id],
+      [id] {
+        scroll-margin-top: 60px;
+      }
+
+      body {
+        background: var(--surface);
+        color: var(--text);
+        font-family: var(--font-body);
+        font-size: 15px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      /* --- Accessibility: keyboard focus --- */
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      a:focus-visible {
+        outline-offset: -1px;
+      }
+
+      /* --- Full-bleed top bar --- */
+      .top-bar {
+        background: var(--text);
+        color: var(--surface);
+        padding: 0.6rem 2rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      /* --- Layout: optional sticky sidebar TOC --- */
+      .layout {
+        display: flex;
+        gap: 2.5rem;
+        padding: 2rem;
+      }
+      .sidebar {
+        width: 220px;
+        flex-shrink: 0;
+        position: sticky;
+        top: 1rem;
+        align-self: flex-start;
+        height: calc(100vh - 2rem);
+        overflow-y: auto;
+        display: none;
+      }
+      .sidebar nav {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+      .sidebar .label {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--accent);
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 2px solid var(--border-strong);
+      }
+      .sidebar a {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        text-decoration: none;
+        padding: 0.45rem 0.75rem;
+        border-left: 2px solid transparent;
+        transition: all 0.15s ease;
+        line-height: 1.4;
+        font-weight: 500;
+      }
+      .sidebar a:hover,
+      .sidebar a.active {
+        color: var(--accent);
+        border-left-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 8%, transparent);
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+      }
+
+      /* --- Headings --- */
+      h1,
+      h2,
+      h3,
+      h4 {
+        font-family: var(--font-heading);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      h1 {
+        font-size: clamp(1.8rem, 4vw, 2.6rem);
+        line-height: 1.1;
+        margin: 0 0 0.6rem;
+      }
+      h2 {
+        font-size: 1.4rem;
+        margin: 2.5rem 0 1rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 2px solid var(--border-strong);
+        display: flex;
+        align-items: baseline;
+        gap: 0.6rem;
+      }
+      h2 .num {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        color: var(--accent);
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+      h3 {
+        font-size: 1.1rem;
+        margin: 0 0 0.4rem;
+        font-weight: 700;
+      }
+      h4 {
+        font-size: 0.98rem;
+        margin: 0 0 0.3rem;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 1rem;
+      }
+
+      /* --- Hero --- */
+      .hero {
+        padding: 1.5rem 0 1.5rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 2px solid var(--border-strong);
+      }
+      .hero-badge {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--surface);
+        background: var(--accent);
+        padding: 0.3rem 0.7rem;
+        margin-bottom: 0.9rem;
+      }
+      .hero-subtitle {
+        font-size: 1.05rem;
+        color: var(--text-muted);
+        max-width: 70ch;
+        margin: 0;
+      }
+
+      /* Bauhaus signature: geometric shape cluster (optional) */
+      .hero-shapes {
+        position: relative;
+        height: 80px;
+        margin-bottom: 1rem;
+      }
+      .hero-shapes .circle {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 56px;
+        height: 56px;
+        background: var(--problem);
+        border-radius: 50%;
+      }
+      .hero-shapes .square {
+        position: absolute;
+        top: 24px;
+        left: 72px;
+        width: 48px;
+        height: 48px;
+        background: var(--solution);
+      }
+      .hero-shapes .tri {
+        position: absolute;
+        top: 8px;
+        left: 140px;
+        width: 0;
+        height: 0;
+        border-left: 28px solid transparent;
+        border-right: 28px solid transparent;
+        border-bottom: 48px solid var(--warning);
+      }
+
+      /* --- General cards --- */
+      .card {
+        background: var(--surface-raised);
+        border: 1px solid var(--border);
+        padding: 1.1rem 1.3rem;
+        margin-bottom: 1rem;
+        border-left: 4px solid var(--border-strong);
+      }
+      .card-problem {
+        border-left-color: var(--problem);
+        background: color-mix(
+          in srgb,
+          var(--problem) 8%,
+          var(--surface-raised)
+        );
+      }
+      .card-solution {
+        border-left-color: var(--solution);
+        background: color-mix(
+          in srgb,
+          var(--solution) 8%,
+          var(--surface-raised)
+        );
+      }
+      .card-warning {
+        border-left-color: var(--warning);
+        background: color-mix(
+          in srgb,
+          var(--warning) 8%,
+          var(--surface-raised)
+        );
+      }
+
+      /* --- Issue cards --- */
+      .issue {
+        background: var(--surface-raised);
+        border: 1px solid var(--border);
+        padding: 1.1rem 1.3rem;
+        margin-bottom: 1rem;
+        border-left: 4px solid var(--border-strong);
+      }
+      .issue-critical {
+        border-left-color: var(--problem);
+        background: color-mix(
+          in srgb,
+          var(--problem) 8%,
+          var(--surface-raised)
+        );
+      }
+      .issue-important {
+        border-left-color: var(--warning);
+        background: color-mix(
+          in srgb,
+          var(--warning) 8%,
+          var(--surface-raised)
+        );
+      }
+      .issue-nice {
+        border-left-color: var(--solution);
+        background: color-mix(
+          in srgb,
+          var(--solution) 8%,
+          var(--surface-raised)
+        );
+      }
+      .issue h3 {
+        margin-bottom: 0.3rem;
+      }
+      .issue .where {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        color: var(--text-faint);
+        margin: 0.2rem 0 0.6rem;
+      }
+      .issue p:last-child {
+        margin-bottom: 0;
+      }
+
+      /* --- Severity badges (used inside issue cards) --- */
+      .severity {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        padding: 0.2rem 0.55rem;
+        margin-bottom: 0.6rem;
+        color: var(--surface);
+      }
+      .severity-critical {
+        background: var(--problem);
+      }
+      .severity-important {
+        background: var(--warning);
+      }
+      .severity-nice {
+        background: var(--solution);
+      }
+
+      /* --- Inline badges (used in tables) --- */
+      .badge {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 0.18rem 0.5rem;
+        border: 1px solid var(--border-strong);
+        color: var(--text-muted);
+      }
+      .badge-critical {
+        color: var(--problem);
+        border-color: var(--problem);
+      }
+      .badge-high {
+        color: var(--warning);
+        border-color: var(--warning);
+      }
+      .badge-medium {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+      .badge-low {
+        color: var(--text-muted);
+      }
+      .badge-fixed {
+        color: var(--solution);
+        border-color: var(--solution);
+      }
+
+      /* --- Callouts (used inside issues or standalone) --- */
+      .callout {
+        margin: 0.8rem 0 0;
+        padding: 0.7rem 0.9rem;
+        border-left: 3px solid var(--border-strong);
+        background: color-mix(in srgb, var(--text) 5%, transparent);
+        font-size: 0.9rem;
+      }
+      .callout strong {
+        display: inline-block;
+        margin-right: 0.4rem;
+      }
+      .callout-solution {
+        border-left-color: var(--solution);
+        background: color-mix(in srgb, var(--solution) 10%, transparent);
+      }
+      .callout-warning {
+        border-left-color: var(--warning);
+        background: color-mix(in srgb, var(--warning) 10%, transparent);
+      }
+
+      /* --- Stat cards / scorecards (aliased vocabulary) --- */
+      .stat-grid,
+      .scorecard {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 0.75rem;
+        margin: 1rem 0 1.5rem;
+      }
+      .stat-card,
+      .score-card {
+        background: var(--surface-raised);
+        border: 1px solid var(--border);
+        padding: 1.1rem 1rem;
+        position: relative;
+      }
+      .stat-card::before,
+      .score-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: var(--border-strong);
+      }
+      .stat-bad,
+      .score-bad {
+        /* default top bar already set */
+      }
+      .stat-bad::before,
+      .score-bad::before {
+        background: var(--problem);
+      }
+      .stat-good::before,
+      .score-good::before {
+        background: var(--solution);
+      }
+      .stat-warn::before,
+      .score-warn::before {
+        background: var(--warning);
+      }
+      .stat-value,
+      .score {
+        font-family: var(--font-heading);
+        font-size: 2rem;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.03em;
+        color: var(--text);
+      }
+      .stat-bad .stat-value,
+      .score-bad .score {
+        color: var(--problem);
+      }
+      .stat-good .stat-value,
+      .score-good .score {
+        color: var(--solution);
+      }
+      .stat-warn .stat-value,
+      .score-warn .score {
+        color: var(--warning);
+      }
+      .stat-label,
+      .score-card .label {
+        font-family: var(--font-mono);
+        font-size: 0.65rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--text-faint);
+        margin-top: 0.5rem;
+      }
+
+      /* --- Strengths list --- */
+      .strengths {
+        display: grid;
+        gap: 0.5rem;
+        margin: 1rem 0 1.5rem;
+      }
+      .strength {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.8rem;
+        padding: 0.7rem 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .strength .check {
+        font-family: var(--font-mono);
+        font-weight: 700;
+        color: var(--solution);
+        font-size: 1.1rem;
+        line-height: 1.4;
+      }
+      .strength .text strong {
+        display: block;
+        margin-bottom: 0.15rem;
+      }
+      .strength .text span {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+      }
+
+      /* --- Tables --- */
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0 1.5rem;
+        font-size: 0.9rem;
+      }
+      th {
+        text-align: left;
+        padding: 0.6rem 0.9rem;
+        background: var(--surface-raised);
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        border-bottom: 1px solid var(--border-strong);
+      }
+      td {
+        padding: 0.6rem 0.9rem;
+        border-bottom: 1px solid var(--border);
+      }
+      tr:hover td {
+        background: var(--surface-raised);
+      }
+
+      /* --- Before/After comparison --- */
+      .compare-header {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin: 1rem 0 0.5rem;
+      }
+      .compare-before,
+      .compare-after {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        padding: 0.4rem 0.7rem;
+        color: var(--surface);
+      }
+      .compare-before {
+        background: var(--problem);
+      }
+      .compare-after {
+        background: var(--solution);
+      }
+      .compare-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+      }
+      .compare-row pre {
+        margin: 0;
+      }
+
+      /* --- Code blocks + syntax highlighting --- */
+      pre {
+        background: var(--surface-sunken);
+        border: 1px solid var(--border);
+        padding: 1rem 1.2rem;
+        margin: 1rem 0;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        line-height: 1.65;
+        overflow-x: auto;
+      }
+      code {
+        font-family: var(--font-mono);
+      }
+      p code,
+      li code,
+      td code {
+        font-size: 0.88em;
+        background: var(--surface-sunken);
+        padding: 0.1rem 0.35rem;
+      }
+      .tok-keyword {
+        color: var(--accent);
+      } /* func, type, struct, if, return */
+      .tok-type {
+        color: var(--warning);
+      } /* int, string, bool, error */
+      .tok-string {
+        color: var(--solution);
+      } /* "quoted strings" */
+      .tok-comment {
+        color: var(--text-faint);
+        font-style: italic;
+      }
+      .tok-func {
+        color: #74a9ff;
+      } /* function names */
+      .tok-number {
+        color: var(--accent);
+      } /* 42, 3.14 */
+      .tok-generic {
+        color: var(--problem);
+      } /* T, ID in generics */
+      .tok-builtin {
+        color: #4dd9ff;
+      } /* make, len, append */
+      .tok-punct {
+        color: var(--text-muted);
+      } /* { } ( ) ; = : */
+      .tok-attr {
+        color: var(--accent);
+      } /* Nix attribute names */
+
+      /* --- Dependency tree / ASCII diagrams --- */
+      .dep-tree {
+        background: var(--surface-sunken);
+        border: 1px solid var(--border);
+        padding: 1rem 1.2rem;
+        margin: 1rem 0;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        line-height: 1.7;
+        white-space: pre;
+        overflow-x: auto;
+      }
+      .dep-tree .root {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .dep-tree .ok {
+        color: var(--solution);
+      }
+      .dep-tree .unwanted {
+        color: var(--problem);
+      }
+
+      /* --- Inline node-and-arrow diagrams --- */
+      .diagram {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 1rem;
+        margin: 1rem 0;
+        background: var(--surface-raised);
+        border: 1px solid var(--border);
+      }
+      .node {
+        display: inline-block;
+        padding: 0.35rem 0.7rem;
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        font-weight: 600;
+        background: var(--surface-sunken);
+        border: 1px solid var(--border-strong);
+      }
+      .node-core {
+        background: var(--accent);
+        color: var(--surface);
+        border-color: var(--accent);
+      }
+      .node-problem {
+        background: var(--problem);
+        color: var(--surface);
+        border-color: var(--problem);
+      }
+      .node-good {
+        background: var(--solution);
+        color: var(--surface);
+        border-color: var(--solution);
+      }
+      .arrow {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+      }
+
+      /* --- Grids (responsive) --- */
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+
+      /* --- Inline TOC (alternative to sidebar) --- */
+      .toc {
+        background: var(--surface-raised);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+        padding: 1rem 1.3rem;
+        margin: 1rem 0 1.5rem;
+      }
+      .toc h3 {
+        margin-bottom: 0.5rem;
+      }
+      .toc ul {
+        list-style: none;
+        padding: 0;
+      }
+      .toc li {
+        margin: 0.25rem 0;
+      }
+      .toc a {
+        color: var(--text-muted);
+        text-decoration: none;
+        font-size: 0.9rem;
+      }
+      .toc a:hover {
+        color: var(--accent);
+      }
+
+      /* --- Migration / numbered steps --- */
+      .migration-step {
+        display: grid;
+        grid-template-columns: 48px 1fr;
+        gap: 1rem;
+        margin: 1rem 0;
+        padding: 1rem;
+        background: var(--surface-raised);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+      }
+      .migration-num {
+        font-family: var(--font-mono);
+        font-weight: 800;
+        font-size: 1.5rem;
+        color: var(--accent);
+        line-height: 1;
+      }
+      .migration-content h4 {
+        margin-bottom: 0.2rem;
+      }
+      .migration-content p {
+        margin-bottom: 0;
+        color: var(--text-muted);
+        font-size: 0.92rem;
+      }
+
+      /* --- Footer --- */
+      .footer {
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.8rem;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+      }
+
+      /* --- Responsive --- */
+      @media (min-width: 1024px) {
+        .sidebar {
+          display: block;
+        }
+      }
+      @media (max-width: 768px) {
+        .layout {
+          flex-direction: column;
+          padding: 1rem;
+        }
+        .top-bar {
+          padding: 0.6rem 1rem;
+          flex-wrap: wrap;
+          gap: 0.3rem;
+        }
+        .grid-2,
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+        .compare-header,
+        .compare-row {
+          grid-template-columns: 1fr;
+        }
+        .stat-grid,
+        .scorecard {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .migration-step {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Full-bleed top bar (optional — remove for quieter reports) -->
+    <div class="top-bar">
+      <span>STATUS REPORT &middot; SELF-REVIEW</span>
+      <span>2026-12-15 12:27 CET</span>
+      <span>LG DISPLAYS &middot; SYSTEMNIX &middot; SESSION REPORT 2 OF 2</span>
+    </div>
+
+    <div class="layout">
+      <aside class="sidebar" data-nav>
+        <nav>
+          <div class="label">Contents</div>
+          <a href="#summary">Summary</a>
+          <a href="#verified">Verified / not verified</a>
+          <a href="#done">a) Fully done</a>
+          <a href="#partial">b) Partially done</a>
+          <a href="#notstarted">c) Not started</a>
+          <a href="#fucked">d) Fucked up</a>
+          <a href="#findings">Hacking mode: findings</a>
+          <a href="#selfreview">Self-review</a>
+          <a href="#improve">e) What to improve</a>
+          <a href="#next">f) Next (31)</a>
+          <a href="#questions">g) Questions</a>
+        </nav>
+      </aside>
+
+      <main class="main">
+        <div class="hero">
+          <div class="hero-badge">Status &middot; LG displays</div>
+          <h1>Watchdog loop and blind DDC/CI fixed and live; one template error of mine is live</h1>
+          <p class="hero-subtitle">
+            Second report of the LG display session. Generation 1056 runs the sampler without one
+            restart since 08:57:59. Home Assistant's Monitor state reads
+            <code>unknown</code> whenever the monitor shows a picture: one Jinja line, not yet fixed.
+            The firmware question is settled by research. Companion of the Markdown report of 12:27
+            and the first report of 03:12.
+          </p>
+        </div>
+
+        <h2 id="summary"><span class="num">00</span>Summary</h2>
+        <div class="stat-grid">
+          <div class="stat-card stat-good">
+            <div class="stat-value">0</div>
+            <div class="stat-label">Restarts or watchdog kills since 08:57:59 (48 kills by 03:41)</div>
+          </div>
+          <div class="stat-card stat-bad">
+            <div class="stat-value">1</div>
+            <div class="stat-label">Live defect: Monitor state is unknown while the monitor is on</div>
+          </div>
+          <div class="stat-card stat-warn">
+            <div class="stat-value">6</div>
+            <div class="stat-label">Items partially done (scratch proof, docs, negative tests, cleanup)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">31</div>
+            <div class="stat-label">Tasks on the next list; 3 should not wait</div>
+          </div>
+        </div>
+        <div class="card card-solution">
+          <h4>Both live defects of the first report are fixed, in the tree and on the host</h4>
+          <p>
+            The delivered unit carries <code>NotifyAccess=all</code> and the two root
+            <code>ExecStartPre</code> lines that relabel the i2c device nodes. Both causes were found
+            by probes, not by reading; the first report's cause and remedy were wrong.
+          </p>
+        </div>
+        <div class="card card-problem">
+          <h4>A new defect of mine is live since DDC/CI first answered (05:26)</h4>
+          <p>
+            <code>home-assistant.nix:379</code> uses <code>is startswith</code>, a Jinja test that does
+            not exist. The sensor falls back to <code>unknown</code> exactly when the monitor shows a
+            picture. One line fixes it; not applied, because the owner asked for a report and a stop.
+          </p>
+        </div>
+        <div class="card">
+          <h4>Firmware: nothing to update on the monitor, the TV is unread</h4>
+          <p>
+            LG's only documented monitor path needs a USB cable; the candidate models have no USB
+            port and LG lists no firmware for them. The TV updates from its menu or an
+            <code>.epk</code> on USB; its version list sits behind a session-tokened API, and the TV
+            was off the network all session.
+          </p>
+        </div>
+
+        <h2 id="verified"><span class="num">01</span>What this report verified, and what it did not</h2>
+        <table>
+          <thead>
+            <tr><th>Claim</th><th>How it was read (12:20 unless dated)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>The watchdog loop is over</td><td><code>systemctl show display-telemetry.service</code>: active, <code>NRestarts=0</code>, started 2026-12-15 08:57:59; journal since 04:45 has 0 lines "Watchdog timeout" (48 at 03:41)</td></tr>
+            <tr><td>The fix is in the delivered unit, not only in my runtime repair</td><td><code>systemctl cat</code>: unit file line 27 <code>NotifyAccess=all</code>, both <code>ExecStartPre</code> lines present</td></tr>
+            <tr><td>Which notify setting a shell loop needs</td><td>Five transient units at 04:33 (15 s watchdog): a child's <code>WATCHDOG=1</code> is killed under <code>NotifyAccess=exec</code> (1 timeout, 2447 pings sent) and survives under <code>all</code> (0 timeouts, 7344 pings); a child-sent <code>WATCHDOG_PID</code> changes nothing</td></tr>
+            <tr><td>The watchdog limit does not shrink to the ping interval</td><td>Three units at 04:37 under <code>all</code>: 5 s cadence survives, a 14 s gap survives, a 16 s gap is killed 15 s after the last ping</td></tr>
+            <tr><td>The sampler works in the unit's shape</td><td>Transient unit 05:37:40 to 05:39:20 (DynamicUser, group i2c, ProtectSystem strict, WatchdogSec 30): "DDC/CI answers" within 3 s, no kill (eight-feature build)</td></tr>
+            <tr><td>Why a DDC read fails is reported</td><td>Built sampler as <code>nobody</code> (05:35): <code>ddc_error: "permission"</code>, detail names <code>/dev/i2c-10</code> and EACCES(13); as root: <code>null</code></td></tr>
+            <tr><td>The LG-specific reads decode</td><td>Sample 08:23 (14 features, 2 s): custom, fast, <code>xff</code>, 50, mode-2, <code>x00</code></td></tr>
+            <tr><td>The host eval is green on the final tree</td><td>08:5x: rc 0, no failed assertion, 14 template sensors incl. <code>monitor_picture_mode</code></td></tr>
+            <tr><td>The config gate passed the <code>unreadable</code> change</td><td>07:4x: <code>failures: []</code>, <code>log_warnings: []</code>, rc 0</td></tr>
+            <tr><td>Live Home Assistant</td><td>12:20: brightness 30, picture mode custom, TV absent, hours showing today 0.0, <b>Monitor state unknown</b></td></tr>
+            <tr><td>The cause of that unknown</td><td>Home Assistant journal since 04:45: 7 lines <code>No test named 'startswith' found</code>, at 05:26, 06:05, 07:38, 07:54, 08:58, 10:03, 10:15</td></tr>
+            <tr><td>The TV is off the network</td><td><code>/proc/net/arp</code>: 192.168.1.10 flags 0x0, mac all zero; ports 3000 and 3001 closed</td></tr>
+          </tbody>
+        </table>
+        <div class="callout callout-warning">
+          <strong>Not verified here</strong>
+          The scratch Home Assistant proof never ran (two failed starts on the scratch config; the
+          third version has a precheck and was not started). The final 14-feature sampler was not run
+          in the transient unit shape (one run as root, and the live unit since 08:57). The config
+          gate was not re-run by me after the picture-mode sensor and the new assertion. The negative
+          tests were not run. The LG code names are not confirmed against this monitor's OSD. The
+          firmware findings come from two research subagents and were not re-read first hand.
+        </div>
+
+        <h2 id="done"><span class="num">02</span>a) Fully done</h2>
+        <table>
+          <thead>
+            <tr><th>Item</th><th>Evidence</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Watchdog loop: cause found by probe and fixed</td><td>Five probe units (04:33), three cadence units (04:37); unit file line 27; live <code>NRestarts=0</code> since 08:57:59</td><td><span class="badge badge-fixed">Done</span></td></tr>
+            <tr><td>i2c device nodes relabelled, live (04:1x) and durably</td><td><code>crw-rw----+ root i2c</code>; both <code>ExecStartPre</code> lines in the delivered unit; lars reads DDC without sudo</td><td><span class="badge badge-fixed">Done</span></td></tr>
+            <tr><td>Sampler reports why a DDC read gave nothing</td><td><code>ddc_error</code>, <code>ddc_error_detail</code>; proven as <code>nobody</code> at 05:35</td><td><span class="badge badge-fixed">Done</span></td></tr>
+            <tr><td>Home Assistant state <code>unreadable</code> apart from <code>silent</code></td><td>Config gate rc 0 (07:4x); live in 1056; not yet exercised</td><td><span class="badge badge-fixed">Done</span></td></tr>
+            <tr><td>LG-specific reads: picture mode, response time, adaptive sync, Black Stabilizer, gamma mode, energy-saving code</td><td>Sample 08:23; live <code>sensor.monitor_picture_mode</code> = custom</td><td><span class="badge badge-fixed">Done</span></td></tr>
+            <tr><td>Assertion: the rendered template list must hold the module's own sensors</td><td>Eval 08:5x green; fails naming the missing ids when the list is replaced</td><td><span class="badge badge-fixed">Done</span></td></tr>
+            <tr><td>Read-only scan of every advertised VCP code</td><td><code>vcp-standard.txt</code>, <code>vcp-lg.txt</code> under <code>~/.cache/lg-monitor/</code></td><td><span class="badge badge-fixed">Done</span></td></tr>
+            <tr><td>Research: monitor model and firmware, LG code map, webOS reads, hotel mode, firmware list API, root status</td><td>Three subagent reports; findings in section 06</td><td><span class="badge badge-fixed">Done</span></td></tr>
+            <tr><td>First report and its index entry</td><td>03:12 report, <code>docs/status/README.md</code></td><td><span class="badge badge-fixed">Done</span></td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="partial"><span class="num">03</span>b) Partially done</h2>
+        <table>
+          <thead>
+            <tr><th>Item</th><th>Works</th><th>Open</th><th>Effort</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Home Assistant "Monitor state"</td><td>absent, blank, asleep and unreadable branches render</td><td><span class="badge badge-critical">unknown</span> whenever the monitor shows a picture (line 379). Fix: <code>.startswith("DisplayPort")</code>, then eval, gate, deploy</td><td>S</td></tr>
+            <tr><td>Hours sensors</td><td>Plug hours live</td><td>"Monitor hours showing" is 0.0 because of the line above</td><td>with the fix</td></tr>
+            <tr><td>Scratch Home Assistant proof</td><td>Harness with eight variants and a <code>check_config</code> precheck</td><td>Never ran; needs one start and a read of its trace</td><td>M</td></tr>
+            <tr><td>Documentation</td><td>First report, this report</td><td>Runbook (its watchdog sentence is wrong), HA runbook, desktop guide, domain language, changelog, research note, Service Matrix</td><td>M</td></tr>
+            <tr><td>Negative tests</td><td>Three legs written on 2026-12-14</td><td>Never run</td><td>M</td></tr>
+            <tr><td>Final sampler in the unit's shape</td><td>One run as root; live since 08:57 with "DDC/CI answers"</td><td>A transient-unit run of the 14-feature build under a watchdog</td><td>S</td></tr>
+            <tr><td>Cleanup</td><td>Evidence under <code>~/.cache/lg-monitor/</code></td><td>The <code>/run</code> drop-in (redundant now), <code>/run/lg-monitor-test</code> (root), the worktree</td><td>S</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="notstarted"><span class="num">04</span>c) Not started</h2>
+        <table>
+          <thead>
+            <tr><th>Item</th><th>Why not</th><th>Still wanted</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>TV: firmware version and state over SSAP</td><td>The TV was off the network at every probe</td><td>Yes, when it is on</td></tr>
+            <tr><td>TV: the firmware list (browser session for LG's API)</td><td>Needs a browser with a session</td><td>Yes</td></tr>
+            <tr><td>TV: Home Assistant <code>webostv</code> integration</td><td>Needs a pairing prompt accepted on the TV</td><td>Owner's call</td></tr>
+            <tr><td>Control of the monitor and a standby automation</td><td>Writes need the owner's go-ahead; nothing was written</td><td>Owner's call</td></tr>
+            <tr><td>Post-deploy leg for <code>display-telemetry</code></td><td>Not reached</td><td>Yes</td></tr>
+            <tr><td>Contract test for the unit's shape</td><td>Not reached</td><td>Yes</td></tr>
+            <tr><td>Annotation of the first report</td><td>This report records the two wrong statements; the old file is untouched</td><td>Yes</td></tr>
+            <tr><td>Harvest into <code>TODO_LIST.md</code> and the services library</td><td>Report, then stop</td><td>When allowed</td></tr>
+            <tr><td>Deploy from this session</td><td>Two other deploys carried the tree; the one-line template fix is not deployed</td><td>After the fix</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="fucked"><span class="num">05</span>d) Totally fucked up</h2>
+
+        <div class="issue issue-critical">
+          <span class="severity severity-critical">Live</span>
+          <h3>d1. Home Assistant "Monitor state" reads unknown whenever the monitor shows a picture</h3>
+          <div class="where">modules/nixos/services/home-assistant.nix:379</div>
+          <p>
+            The state template tests <code>(reading['input'] | default("")) is startswith("DisplayPort")</code>.
+            <code>startswith</code> is a filter and a string method in Jinja, not a test. The render
+            fails with <code>No test named 'startswith' found</code> and the sensor falls back to
+            <code>unknown</code>. Seven such errors since 05:26, the first moment the sampler delivered
+            DDC/CI. The one sensor the dashboard leads with says nothing while the monitor is on, and
+            "Monitor hours showing" stays 0. The config check validates structure and never renders a
+            template; the scratch proof that renders them never got an instance running.
+          </p>
+          <div class="callout callout-solution">
+            <strong>Fix (not applied)</strong>
+            <code>(reading['input'] | default("")).startswith("DisplayPort")</code>, then eval, config
+            gate, scratch proof, deploy.
+          </div>
+        </div>
+
+        <div class="issue issue-important">
+          <span class="severity severity-important">Wrong claim</span>
+          <h3>d2. The first report's cause for the watchdog loop was wrong</h3>
+          <div class="where">docs/status/2026-12-15_03-12 report</div>
+          <p>
+            It said <code>NotifyAccess=main</code> refuses the forked ping and
+            <code>NotifyAccess=exec</code> cures it. Applied at 04:10: the loop went on (6 more kills).
+            The probes at 04:33 show that only <code>all</code> accepts a child's <code>WATCHDOG=1</code>.
+            Between 04:10 and 04:45 the unit was "fixed" on an inference that was labelled as one.
+          </p>
+        </div>
+
+        <div class="issue issue-important">
+          <span class="severity severity-important">No-op remedy</span>
+          <h3>d3. The first report's remedy for the device nodes did nothing</h3>
+          <div class="where">docs/status/2026-12-15_03-12 report</div>
+          <p>
+            It said <code>udevadm trigger --action=add --subsystem-match=i2c</code>. Run at 04:0x: rc 0,
+            nodes unchanged. The nodes belong to <code>i2c-dev</code>; <code>i2c</code> names the
+            adapters. The activation script of generation 1055 reloads neither the rules nor the
+            devices, so <code>control --reload</code> belongs in the remedy too.
+          </p>
+        </div>
+
+        <div class="issue issue-important">
+          <span class="severity severity-important">Fleet-wide</span>
+          <h3>d4. I broke every evaluation of every session for about three minutes (05:05 to 05:08)</h3>
+          <div class="where">modules/nixos/services/display-telemetry.nix</div>
+          <p>
+            A multiedit of mine carried a no-op second edit that joined the header comment and
+            <code>_: {</code> into one line. The parse check ran in a later call, not in the same
+            batch. The rule exists in AGENTS.md; I did not follow it.
+          </p>
+        </div>
+
+        <div class="issue issue-important">
+          <span class="severity severity-important">Lost time</span>
+          <h3>d5. Two attempts at the scratch instance failed on the scratch config (07:47, 07:58)</h3>
+          <div class="where">~/.cache/lg-monitor/scratch-harness.py</div>
+          <p>
+            A <code>homeassistant</code> block copied from a config whose coordinates are filled in at
+            run time, then two optional <code>http</code> keys of the wrong type. Both trivial; the
+            config precheck came only with the third version.
+          </p>
+        </div>
+
+        <div class="issue issue-important">
+          <span class="severity severity-important">False reading</span>
+          <h3>d6. I read the TV as "on the network" for one step</h3>
+          <div class="where">tv.home.lan resolves to 192.168.1.150</div>
+          <p>
+            That address answers on 3000, 3001 and 8080. It is this host (8080 serves SigNoz's page,
+            and it has no ARP entry of its own): <code>tv.home.lan</code> is a vHost's name, not the
+            television's address. Caught before anything was sent to it. Nothing was written to the TV.
+          </p>
+        </div>
+
+        <div class="issue issue-nice">
+          <span class="severity severity-nice">Stale</span>
+          <h3>d7. The first report and its index entry are stale and partly wrong</h3>
+          <div class="where">docs/status/2026-12-15_03-12 report, docs/status/README.md</div>
+          <p>
+            d2, d3, "crash-looping", "34 kills", "not deployed": they need the annotation pass, not a
+            rewrite.
+          </p>
+        </div>
+
+        <div class="card card-warning">
+          <h4>d8. Two of three research subagents died on the provider's five-hour usage limit (about 07:35)</h4>
+          <p>
+            "Your limit will reset at 2026-12-15 14:07:58". On the owner's order both were resumed at
+            about 07:50 and delivered. No provider switch was made.
+          </p>
+        </div>
+
+        <h2 id="findings"><span class="num">06</span>What "hacking mode" found (reads only)</h2>
+        <p>Nothing was written to a display. The monitor was read over DDC/CI, every advertised code, as lars through the seat ACL.</p>
+        <table>
+          <thead>
+            <tr><th>Code</th><th>Meaning on LG (source)</th><th>This monitor</th><th>Confidence</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>0x15</code></td><td>Picture mode: 1 Reader, 6 Color Weakness, 0x0B Custom, 0x20 Photo, 0x30 Cinema, 0x31 Vivid, game modes in between (cweiske.de map; ddcutil issue 276 confirms 1 and 0x30 on an "LG HDR 4K")</td><td>0x0B = Custom, which fits the colour preset "user" and RGB gains 50/50/50</td><td><span class="badge badge-medium">Medium</span></td></tr>
+            <tr><td><code>0xF7</code></td><td>Response time: 0 Off, 1 Faster, 2 Fast, 3 Normal</td><td>2 = Fast</td><td><span class="badge badge-medium">Medium</span></td></tr>
+            <tr><td><code>0xF9</code></td><td>Black Stabilizer, 0 to 100</td><td>50</td><td><span class="badge badge-medium">Medium</span></td></tr>
+            <tr><td><code>0xFE</code></td><td>Gamma mode: 2, 3, 4, 19 = Mode 1 to 4</td><td>3 = Mode 2</td><td><span class="badge badge-medium">Medium</span></td></tr>
+            <tr><td><code>0xF8</code></td><td>Adaptive-Sync: 0 Off, 2 Basic, 3 Extended</td><td>0xFF: no valid value, and the EDID says no VRR</td><td><span class="badge badge-high">High</span></td></tr>
+            <tr><td><code>0xF6</code></td><td>SMART ENERGY SAVING, 0 to 2</td><td>0</td><td>code only</td></tr>
+            <tr><td><code>0xE4</code> to <code>0xEB</code>, <code>0xEF</code></td><td>Unknown, readable</td><td>0x23, 0xB2, 0xC024, 0x8023, 0x420C, 0x1A02</td><td><span class="badge badge-low">None</span></td></tr>
+            <tr><td><code>0xFD</code>, <code>0xFF</code>, <code>0xB2</code></td><td>Not readable</td><td>ERR</td><td></td></tr>
+          </tbody>
+        </table>
+        <div class="callout callout-warning">
+          <strong>Never write these to this monitor</strong>
+          <code>0xE4 00</code> is a factory reset on LGs. A write to <code>0xF6</code> reboots the
+          display. A write to <code>0x60</code> flashes the screen. The bricking path of ddcutil issue
+          419 was the input switch through the service side-channel at I2C source address
+          <code>0x50</code>, not an ordinary feature write. No report exists of a monitor harmed by
+          read-only polling.
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h4>Firmware, monitor</h4>
+            <p>
+              32UL500-W: "HDMI 2, DisplayPort 1, Headphone Out", no USB. 32UR500-B and 32UR500K-B: the
+              same, no USB. LG's support pages list a manual and a Windows display driver, no firmware
+              ("Software upgrades include device drivers and firmware updates only for specific
+              models"). LG's help article: "connect your monitor using a USB cable (USB A to C, USB A to
+              B, USB C to C, Thunderbolt)". Community paths that exist: reflashing the SPI chip with a
+              programmer after opening the case, and <code>rtdflash</code> over a USB-to-DDC bridge for
+              some Realtek scalers (not documented for this LG class). The EDID code 0x7824 is in the
+              linux-hardware EDID database and names no model.
+            </p>
+          </div>
+          <div class="card">
+            <h4>Firmware and data, TV (65UP75003LF)</h4>
+            <p>
+              Software-version read: <code>ssap://com.webos.service.update/getCurrentSWInformation</code>
+              (the answer carries <code>major_ver</code> and <code>minor_ver</code>). Also working with a
+              paired key: <code>ssap://system/getSystemInfo</code>,
+              <code>ssap://com.webos.applicationManager/getForegroundAppInfo</code>,
+              <code>ssap://audio/getVolume</code> and
+              <code>ssap://com.webos.service.tvpower/power/getPowerState</code> (subscribable). The
+              firmware list of lg.com is filled by a session-tokened API that answers empty lists
+              anonymously: a browser session is needed. Root: the <code>faultmanager</code> exploit is
+              documented for webOS 4.0 to 9 with no patched firmware as of January 2025; it gives SSH
+              and privileged luna calls, and "reckless changes to the system can brick your TV". Hotel
+              mode effects: community lore only. Home Assistant's <code>webostv</code> needs "LG Connect
+              Apps" and a pairing prompt accepted on the TV.
+            </p>
+          </div>
+        </div>
+        <p class="hero-subtitle">Source of this section: two research subagents (pages fetched 2026-12-15 through a reader proxy). Not re-read first hand.</p>
+
+        <h2 id="selfreview"><span class="num">07</span>Self-review</h2>
+        <div class="grid-3">
+          <div class="card card-problem">
+            <h4>What I forgot</h4>
+            <ol>
+              <li>That a template has to be rendered to be tested. I added <code>unreadable</code> and a new sensor to a template whose <code>showing</code> branch had never once rendered anywhere.</li>
+              <li>To annotate the first report when its two claims were overturned (04:33 and 04:0x).</li>
+              <li>To remove the runtime drop-in after the deploy made it redundant, and to remove <code>/run/lg-monitor-test</code> and the worktree.</li>
+              <li>To re-run the config gate after the last two edits (picture-mode sensor, new assertion).</li>
+              <li>To parse-check in the same batch as the edit (d4).</li>
+            </ol>
+          </div>
+          <div class="card card-warning">
+            <h4>What I could have done better</h4>
+            <ol>
+              <li>Probe before repairing. The five watchdog probes took two minutes; run first, the loop would have ended at 04:12 instead of 04:45.</li>
+              <li>Write the scratch harness as "validate the config, then start" from its first version.</li>
+              <li>Read the Jinja line I wrote. <code>is startswith</code> reads wrong to anyone who writes Jinja weekly.</li>
+              <li>Keep the tree's parse check in the same command as the edit, every time.</li>
+              <li>Finish the documentation before adding features. The runbook still explains the watchdog in the words that were wrong.</li>
+            </ol>
+          </div>
+          <div class="card card-solution">
+            <h4>What I can still improve</h4>
+            <ol>
+              <li>Make the scratch proof a repository script with one command and a pass/fail exit, run for every template change before it is left in the shared tree.</li>
+              <li>Add a cheap grep guard for Jinja tests that do not exist (<code>is startswith</code>, <code>is endswith</code>, <code>is contains</code>) to the pre-commit hook.</li>
+              <li>Say in the runbook what the config gate does not do: it validates every component named and never renders a template.</li>
+              <li>Pin the unit's shape in a contract test: <code>NotifyAccess = "all"</code> when <code>WatchdogSec</code> is set and the main process is a shell script.</li>
+              <li>Rename or document the <code>tv.home.lan</code> vHost.</li>
+            </ol>
+          </div>
+        </div>
+
+        <h2 id="improve"><span class="num">08</span>e) What we should improve</h2>
+        <table>
+          <thead>
+            <tr><th>Problem</th><th>Impact</th><th>Fix</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>A template change can reach production without ever being rendered</td><td>Live sensor unknown since 05:26</td><td>The scratch proof as a gate before the tree; the Jinja grep guard in pre-commit</td></tr>
+            <tr><td>The config gate's <code>failures: []</code> reads as a full check</td><td>It hides every runtime error class</td><td>Name its scope in the runbook and in the gate's own output line</td></tr>
+            <tr><td>Shell services with a watchdog have no shape check</td><td>60+ watchdog kills in one night</td><td>Contract test: shell main process plus <code>WatchdogSec</code> means <code>NotifyAccess = "all"</code></td></tr>
+            <tr><td>A new udev rule does not reach existing nodes</td><td>The feature's main data path was dead after its first deploy</td><td>Keep the root <code>ExecStartPre</code> pattern; record the trap in the desktop guide</td></tr>
+            <tr><td>Runtime repairs outlive their purpose</td><td>A drop-in in <code>/run</code> now duplicates the unit file</td><td>Remove the drop-in right after the deploy that carries the fix</td></tr>
+            <tr><td>The monitor's idle draw is known and unused</td><td>24.7 W for hours while nobody looks (measured 2026-12-14)</td><td>A standby automation through DDC/CI <code>0xD6</code>, behind the owner's go-ahead</td></tr>
+            <tr><td>The TV's data path stops at the kernel's connector</td><td>Power, volume and app of the TV are unknown to Home Assistant</td><td>The <code>webostv</code> integration, or four SSAP reads from the sampler, once the TV is on</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="next"><span class="num">09</span>f) Next: 31 tasks</h2>
+        <table>
+          <thead>
+            <tr><th>#</th><th>Task</th><th>Impact</th><th>Effort</th><th>Category</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td>Fix line 379: <code>.startswith("DisplayPort")</code> instead of <code>is startswith</code>; parse in the same batch</td><td><span class="badge badge-critical">Critical</span></td><td>S</td><td>Bug</td></tr>
+            <tr><td>2</td><td>Run the scratch proof (third harness, with its <code>check_config</code> precheck) on the fixed tree; every variant must PASS</td><td><span class="badge badge-critical">Critical</span></td><td>M</td><td>Quality</td></tr>
+            <tr><td>3</td><td>Eval, config gate, transient-unit run of the 14-feature sampler, then deploy; verify Monitor state = showing and <code>NRestarts=0</code></td><td><span class="badge badge-critical">Critical</span></td><td>M</td><td>Bug</td></tr>
+            <tr><td>4</td><td>Remove the <code>/run</code> drop-in, reload; verify the unit still shows <code>all</code> from its own file</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Cleanup</td></tr>
+            <tr><td>5</td><td>Remove <code>/run/lg-monitor-test</code> (root) and the worktree <code>~/.cache/lg-monitor/wt</code></td><td><span class="badge badge-low">Low</span></td><td>S</td><td>Cleanup</td></tr>
+            <tr><td>6</td><td>Annotate the first report (two wrong statements, a pointer to this one) and its README entry</td><td><span class="badge badge-high">High</span></td><td>S</td><td>Documentation</td></tr>
+            <tr><td>7</td><td>Rewrite <code>docs/services/display-telemetry.md</code>: file table (<code>ddc_error</code>, the LG codes), watchdog section, relabel, firmware section, code table, four new traps</td><td><span class="badge badge-high">High</span></td><td>M</td><td>Documentation</td></tr>
+            <tr><td>8</td><td><code>docs/services/home-assistant.md</code>: display sensors, their seven states, the picture-mode sensor, what the config gate does not check</td><td><span class="badge badge-high">High</span></td><td>M</td><td>Documentation</td></tr>
+            <tr><td>9</td><td><code>docs/agents/desktop.md</code>: the <code>i2c</code> finding, <code>i2c-dev</code>, the relabel, that <code>ddcutil</code> now works for lars</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Documentation</td></tr>
+            <tr><td>10</td><td><code>docs/DOMAIN_LANGUAGE.md</code>: Display telemetry, Monitor state and its states, the metered plug's load threshold</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Documentation</td></tr>
+            <tr><td>11</td><td>Research note <code>docs/research/2026-12-15_lg-displays-firmware-and-telemetry.md</code> with the three reports' sources</td><td><span class="badge badge-medium">Medium</span></td><td>M</td><td>Documentation</td></tr>
+            <tr><td>12</td><td><code>CHANGELOG.md</code> entry: display telemetry, Home Assistant display sensors, the <code>i2c</code> group, the two fixes</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Documentation</td></tr>
+            <tr><td>13</td><td>AGENTS.md lesson: a shell loop's watchdog ping needs <code>NotifyAccess=all</code>; a new udev rule does not relabel existing nodes; <code>tv.home.lan</code> is not the television</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Documentation</td></tr>
+            <tr><td>14</td><td>Run <code>CASES=homeassistant,homeassistant-control</code>; repair the three new legs if they do not fire; add a leg for the new assertion</td><td><span class="badge badge-high">High</span></td><td>M</td><td>Quality</td></tr>
+            <tr><td>15</td><td>Contract test <code>tests/test-display-telemetry.nix</code> (notify access with a watchdog, the relabel lines, the group)</td><td><span class="badge badge-high">High</span></td><td>S</td><td>Quality</td></tr>
+            <tr><td>16</td><td>Pre-commit grep guard for Jinja tests that do not exist</td><td><span class="badge badge-high">High</span></td><td>S</td><td>Quality</td></tr>
+            <tr><td>17</td><td>Turn the scratch harness into a repository script (or a flake check) with a pass/fail exit</td><td><span class="badge badge-high">High</span></td><td>M</td><td>Quality</td></tr>
+            <tr><td>18</td><td>Post-deploy leg for <code>display-telemetry</code>: unit steady, file under 60 s old, DDC not null when the monitor is driven, Monitor state not unknown</td><td><span class="badge badge-high">High</span></td><td>S</td><td>Quality</td></tr>
+            <tr><td>19</td><td>Regenerate the Service Matrix</td><td><span class="badge badge-low">Low</span></td><td>S</td><td>Documentation</td></tr>
+            <tr><td>20</td><td>Harvest this list into <code>TODO_LIST.md</code> and the services library (at most three queue rows)</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Cleanup</td></tr>
+            <tr><td>21</td><td>TV on: read <code>getCurrentSWInformation</code> and <code>getSystemInfo</code> over SSAP with the registered key; record the firmware version</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Feature</td></tr>
+            <tr><td>22</td><td>TV on: read volume, foreground app and power state over SSAP; decide which four reads the sampler should take</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Feature</td></tr>
+            <tr><td>23</td><td>Owner, in a browser: open the 65UP75003LF support page and read the software versions</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Feature</td></tr>
+            <tr><td>24</td><td>Owner, at the TV: Settings, General, About this TV, Check for updates: present or hidden</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Feature</td></tr>
+            <tr><td>25</td><td>Decide on Home Assistant <code>webostv</code> for the TV (pairing prompt on the TV)</td><td><span class="badge badge-low">Low</span></td><td>M</td><td>Feature</td></tr>
+            <tr><td>26</td><td>Owner's go-ahead, then: control the monitor (brightness through <code>0x10</code>, standby through <code>0xD6</code>), standard codes only, each write proven once</td><td><span class="badge badge-medium">Medium</span></td><td>M</td><td>Feature</td></tr>
+            <tr><td>27</td><td>Standby automation: monitor to standby when the seat is idle for N minutes; measure the saved kWh against 2026-12-14</td><td><span class="badge badge-medium">Medium</span></td><td>M</td><td>Feature</td></tr>
+            <tr><td>28</td><td>Confirm the LG code names at the OSD: change response time, Black Stabilizer and gamma once by hand and compare with the sample</td><td><span class="badge badge-medium">Medium</span></td><td>S</td><td>Feature</td></tr>
+            <tr><td>29</td><td>After a day: compare "Monitor hours showing" with the plug's hours under load; record what the usage counter counts (2666 at 23:19, 2669 at 04:11, 2671 at 05:35, 2673 at 08:15)</td><td><span class="badge badge-low">Low</span></td><td>S</td><td>Feature</td></tr>
+            <tr><td>30</td><td>Read <code>0xC1</code>, <code>0x69</code>, <code>0x87</code>, <code>0xCC</code> (not advertised, readable on the 49U950A-W): auto-brightness flag, colour temperature in K, sharpness, OSD language</td><td><span class="badge badge-low">Low</span></td><td>S</td><td>Feature</td></tr>
+            <tr><td>31</td><td>Rename or document the <code>tv.home.lan</code> vHost so the name stops reading as the television's address</td><td><span class="badge badge-low">Low</span></td><td>S</td><td>Cleanup</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="questions"><span class="num">10</span>g) Questions I cannot answer myself</h2>
+        <div class="migration-step">
+          <div class="migration-num">1</div>
+          <div class="migration-content">
+            <h4>May I write to the monitor?</h4>
+            <p>
+              Everything so far is read-only. The two things worth writing are standard codes:
+              brightness (<code>0x10</code>) and standby (<code>0xD6</code>), which would let an
+              automation put the monitor to sleep when the desk is idle (it drew 24.7 W for about ten
+              idle hours on 2026-12-14). I would write standard codes only, never
+              <code>0xE2</code> to <code>0xFF</code>, and prove each write once while you are at the
+              desk.
+            </p>
+          </div>
+        </div>
+        <div class="migration-step">
+          <div class="migration-num">2</div>
+          <div class="migration-content">
+            <h4>When may the next deploy run?</h4>
+            <p>
+              The one-line template fix needs one to reach Home Assistant (the box was at io PSI 84 %
+              and load 126 at 12:20). Until then Monitor state reads <code>unknown</code> while the
+              monitor is on. Now, at a calmer hour, or with the next deploy another session starts
+              anyway?
+            </p>
+          </div>
+        </div>
+        <div class="migration-step">
+          <div class="migration-num">3</div>
+          <div class="migration-content">
+            <h4>For the TV: will you accept a pairing prompt on its screen, and is the update entry visible?</h4>
+            <p>
+              The Home Assistant <code>webostv</code> integration and every firmware question need the
+              TV on and one look at its menu (Settings, General, About this TV, Check for updates). I
+              found no citable source for what hotel mode hides, and the TV has been off the network
+              all session.
+            </p>
+          </div>
+        </div>
+
+        <div class="callout callout-solution">
+          <strong>First to do</strong>
+          Tasks 1 to 3 should not wait: the one-line fix, the scratch proof, then the deploy that
+          makes Monitor state read <code>showing</code>.
+        </div>
+
+        <footer class="footer">
+          Generated 2026-12-15 &middot; Markdown twin:
+          docs/status/2026-12-15_12-27_lg-displays-watchdog-and-ddc-fixed-live-gen-1056-monitor-state-template-error-live-firmware-settled-by-research-status-self-review.md
+          &middot; HEAD at report time dfa3157a9 &middot; generation 1056
+        </footer>
+      </main>
+    </div>
+
+    <!-- Progressive-enhancement scrollspy. Nav still works without JS via anchor links. -->
+    <script>
+      (function () {
+        if (!("IntersectionObserver" in window)) return;
+        var nav = document.querySelector("[data-nav]");
+        if (!nav) return;
+        var links = nav.querySelectorAll('a[href^="#"]');
+        var ids = Array.from(links).map(function (l) {
+          return l.getAttribute("href").slice(1);
+        });
+        var sections = ids
+          .map(function (id) {
+            return document.getElementById(id);
+          })
+          .filter(Boolean);
+        if (!sections.length) return;
+        var observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                links.forEach(function (link) {
+                  link.classList.toggle(
+                    "active",
+                    link.getAttribute("href") === "#" + entry.target.id,
+                  );
+                });
+              }
+            });
+          },
+          { rootMargin: "-80px 0px -60% 0px", threshold: 0 },
+        );
+        sections.forEach(function (s) {
+          observer.observe(s);
+        });
+      })();
+    </script>
+  </body>
+</html>

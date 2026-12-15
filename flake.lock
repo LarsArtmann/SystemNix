@@ -1030,11 +1030,11 @@
         "nixpkgs-dprint": "nixpkgs-dprint"
       },
       "locked": {
-        "lastModified": 1797237982,
-        "narHash": "sha256-KBoG4vRckDlCasFgt+WwDmoMEhyvo5PK1szgXLXNFTQ=",
+        "lastModified": 1797338772,
+        "narHash": "sha256-IUGSU7HQSP4e8sxfQljAZDgTeKmWvyu2WorsdJkQHOk=",
         "ref": "refs/heads/master",
-        "rev": "b30cc7667ffff95c20953d69f1b0f8cfe15864f8",
-        "revCount": 2390,
+        "rev": "f339372343d03bcb5f4168fc145e452c269caa73",
+        "revCount": 2496,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crm"
       },
@@ -1057,11 +1057,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797193065,
-        "narHash": "sha256-OZzD1mWaFWsQ4QIp38N2u7tnfYGjXqIbus0xMkPhW7Y=",
+        "lastModified": 1797317287,
+        "narHash": "sha256-HOb6XCxEa1B+beit+AK3rieqDApEQvaMqknpK7TbuO4=",
         "ref": "refs/heads/master",
-        "rev": "1e61482f36b63cf30da61c92dd00e4ffeac99b4d",
-        "revCount": 908,
+        "rev": "70d50e4cdc2fdb8bba111237ac692eabca471100",
+        "revCount": 924,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crush-config"
       },
@@ -1818,11 +1818,11 @@
         "vision-review-agent-src": "vision-review-agent-src"
       },
       "locked": {
-        "lastModified": 1796972917,
-        "narHash": "sha256-9Ou/RyZQ0FX/GZ3FZSjurfyKqaChX0yJbeNFf80e7wo=",
+        "lastModified": 1797337854,
+        "narHash": "sha256-66ugmgaL5PrXA9zSPPZLahLM9qbWzg53iecRRLxkiiM=",
         "ref": "refs/heads/master",
-        "rev": "5f7b237bebfb7e6c8fb0bf4659531549ced5bf81",
-        "revCount": 2020,
+        "rev": "b73172d7f43a146a64f31c7a4f1f9a75f0603c72",
+        "revCount": 2024,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/file-and-image-renamer"
       },
