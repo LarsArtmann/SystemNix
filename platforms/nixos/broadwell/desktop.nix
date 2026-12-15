@@ -248,12 +248,6 @@ lib.mkIf config.broadwell.desktop.enable (
     # The Intel 7265 card. No applet under labwc: bluetoothctl only.
     hardware.bluetooth.enable = true;
 
-    # A laptop lid closes.
-    services.logind.settings.Login = {
-      HandleLidSwitch = "suspend";
-      HandleLidSwitchExternalPower = "suspend";
-    };
-
   }
   # An option that no imported module declares is an eval error even when its
   # value would be empty, so the home is only defined where Home Manager is

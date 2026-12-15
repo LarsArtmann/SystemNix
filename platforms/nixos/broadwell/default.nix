@@ -118,6 +118,7 @@ in
     ../system/primary-user.nix
     ../system/local-network.nix
     ./desktop.nix
+    ./lid.nix
   ];
 
   options.broadwell = {
