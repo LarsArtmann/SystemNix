@@ -103,7 +103,25 @@
         restartIfChanged = lib.mkForce false;
         reloadIfChanged = lib.mkForce false;
       };
-      polkit.restartIfChanged = false;
+      # polkit reads its actions at start and at a reload, and it keeps watching its action
+      # directory by the inode /run/current-system/sw/share/polkit-1/actions had when it
+      # started: after a switch the watch stays on the old generation, and an action a package
+      # newly ships is never read (KeePassXC Quick Unlock, 2026-12-11). A switch reloads a
+      # changed unit only when it carries X-ReloadIfChanged (switch-to-configuration-ng,
+      # handle_modified_unit), and polkit's restartTriggers entry, the system path, makes the
+      # unit "changed" on nearly every switch: with the restart off and no reload, nothing
+      # happened until a reboot. The reload re-reads actions and rules and keeps the registered
+      # authentication agents. nixpkgs warns when a reloadTriggers entry sits beside
+      # reloadIfChanged, so its rules trigger is cleared here and the rules file is a
+      # restartTriggers entry instead: a change to it changes the unit, which the reload reads.
+      polkit = {
+        restartIfChanged = false;
+        reloadIfChanged = true;
+        reloadTriggers = lib.mkForce [ ];
+        restartTriggers = lib.optionals config.security.polkit.enable [
+          config.environment.etc."polkit-1/rules.d/10-nixos.rules".source
+        ];
+      };
 
       # nix-daemon: deprioritize builds so SSH/desktop/services keep I/O priority.
       # BFQ respects IOSchedulingClass — nix builds get best-effort/7 (lowest BE),

@@ -1016,6 +1016,43 @@ run_case policyguards darwin-idle-lock-off browser-policy-guards fail "the darwi
 run_case policyguards comment-control browser-policy-guards pass '' \
   'append:flake/parts/checks/browser-policy-guards.nix:# negative-test immunity control'
 
+# ── keepassxc autostart unit: through the Wayland gate, with the vault (2026-12-15) ──
+# The two home-manager assertions in platforms/nixos/desktop/niri-wrapped.nix
+# reach the evo-x2 toplevel as "lars profile:" system assertions. A bare
+# start (the shape until 2026-12-12) aborted with a core dump whenever the
+# compositor was down and ran into the start limit on 2026-12-11; a start
+# without the database path shows the welcome screen instead of the vault.
+# Each leg deletes one element of the ExecStart list; the addresses are
+# anchored on the argument lines, so they cannot touch the assertions.
+eval_case keepassxcunit bare-exec-start fail 'ExecStart must start through wayland-wait-gate' \
+  'sed:platforms/nixos/desktop/niri-wrapped.nix:/^            (lib.getExe pkgs.wayland-wait-gate)$/d'
+eval_case keepassxcunit vault-missing fail 'ExecStart must name the vault' \
+  'sed:platforms/nixos/desktop/niri-wrapped.nix:/^            (systemdExecArg keepassxcVault)$/d'
+
+# ── polkit reloads when its unit changes (2026-12-15) ──
+# KeePassXC Quick Unlock's action is a policy file that the running polkitd
+# reads at start and at a reload only; switch-to-configuration-ng reloads a
+# changed unit only with X-ReloadIfChanged, and polkit is never restarted on
+# a switch (2026-12-11: the action shipped and stayed unknown for a day). The
+# assertions in modules/nixos/desktop/keepassxc-quick-unlock.nix pin the
+# reload, the policy file as a trigger that changes the unit, and the absence
+# of reloadTriggers beside it (nixpkgs warns on that pair).
+eval_case polkitreload reload-off fail 'polkit must reload when its unit changes' \
+  'sed:platforms/nixos/system/networking.nix:/^      polkit = {$/,/^      };$/ s|reloadIfChanged = true;|reloadIfChanged = false;|'
+eval_case polkitreload policy-trigger-lost fail 'store path must be one of polkit' \
+  'sed:modules/nixos/desktop/keepassxc-quick-unlock.nix:/^        systemd.services.polkit.restartTriggers = /d'
+eval_case polkitreload reload-triggers-back fail 'must not carry reloadTriggers beside reloadIfChanged' \
+  'sed:platforms/nixos/system/networking.nix:/^      polkit = {$/,/^      };$/ s|reloadTriggers = lib.mkForce \[ \];|reloadTriggers = lib.mkForce [ "probe" ];|'
+
+# ── wayland-wait-gate: a compositor socket counts only under its runtime directory (2026-12-15) ──
+# The gate that starts keepassxc.service waits for a LISTEN wayland-N socket
+# under XDG_RUNTIME_DIR (find_display in pkgs/wayland-wait-gate.nix). Scenario
+# 8 of its selftest plants listening sockets of that name in a subdirectory
+# and in another directory and requires the gate to keep waiting; with the
+# directory prefix dropped from the match, the gate admits one of them.
+run_case waylandgate outside-runtime-dir wayland-wait-gate-selftest fail 'FAIL: selftest 8' \
+  'sed:pkgs/wayland-wait-gate.nix:s|("^" dir "/wayland-|("wayland-|'
+
 # ── vhost⇒registry blind-spot audit (2026-10-25 §f.3) ──
 # A hand-rolled caddy vHost with no services.integration entry is
 # invisible to every registry fan-out (tile/gatus/OIDC) — the class that

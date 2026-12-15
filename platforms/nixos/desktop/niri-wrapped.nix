@@ -21,6 +21,22 @@ let
   fireCloseShader = builtins.readFile ../../../assets/shaders/fire-close.glsl;
   circleOpenShader = builtins.readFile ../../../assets/shaders/circle-open.glsl;
 
+  # The vault keepassxc.service opens at login (owner decision 2026-12-12:
+  # the KeePassXC database copied from the MacBook, 1 MiB). The file is user
+  # data: Nix names it, nothing here creates or copies it.
+  keepassxcVault = "${config.home.homeDirectory}/Documents/KeePassXC/MyAllKey's.kdbx";
+  keepassxcUnit = config.systemd.user.services.keepassxc;
+  # One ExecStart argument as systemd reads it (systemd.unit(5)): the quoting
+  # of NixOS' escapeSystemdExecArg, which nixos/lib does not export through lib.
+  systemdExecArg = arg: lib.replaceStrings [ "%" "$" ] [ "%%" "$$" ] (builtins.toJSON arg);
+  # The arguments of a unit's ExecStart, whether it was given as a list or as one string.
+  execStartArgs =
+    unit:
+    if builtins.isList unit.Service.ExecStart then
+      unit.Service.ExecStart
+    else
+      [ unit.Service.ExecStart ];
+
   ssh-suspend-guard = pkgs.writeShellApplication {
     name = "ssh-suspend-guard";
     runtimeInputs = [
@@ -942,12 +958,28 @@ in
           Description = "KeePassXC password manager (the passkey vault behind Helium)";
           After = [ "graphical-session.target" ];
           PartOf = [ "graphical-session.target" ];
-          StartLimitBurst = 3;
-          StartLimitIntervalSec = 120;
+          # The same window as helium.service above. Between 23:50 and 23:59 on
+          # 2026-12-11 the compositor was restarted four times: helium came
+          # back (restart counter 8 of 10) and this unit, then at 3 per 120 s,
+          # stayed dead for the rest of the session. The gate in ExecStart
+          # makes each attempt a wait of up to 60 s, so this limit only
+          # counts crashes of KeePassXC itself.
+          StartLimitBurst = 10;
+          StartLimitIntervalSec = 300;
         };
         Service = {
           Type = "simple";
-          ExecStart = lib.getExe pkgs.keepassxc;
+          # Through the Wayland gate (pkgs/wayland-wait-gate.nix): it holds the
+          # start until a compositor listens, then runs KeePassXC with the
+          # vault. Without it Qt aborts whenever the compositor is down at
+          # start, a core dump per attempt, and that is exactly the moment
+          # systemd restarts this unit. One list element per argument: the
+          # vault's name carries an apostrophe.
+          ExecStart = [
+            (lib.getExe pkgs.wayland-wait-gate)
+            (lib.getExe pkgs.keepassxc)
+            (systemdExecArg keepassxcVault)
+          ];
           # on-failure, not serviceDefaultsUser's always: quitting the vault
           # is a deliberate act and must not be undone 5 s later.
           Restart = "on-failure";
@@ -956,6 +988,23 @@ in
         Install.WantedBy = [ "graphical-session.target" ];
       };
     };
+
+    # keepassxc.service must open the named vault through the Wayland gate
+    # (2026-12-12). A bare start crashed its way into the start limit on
+    # 2026-12-11, and a start without the path shows the welcome screen
+    # instead of the vault.
+    assertions = [
+      {
+        assertion =
+          (execStartArgs keepassxcUnit) != [ ]
+          && lib.head (execStartArgs keepassxcUnit) == lib.getExe pkgs.wayland-wait-gate;
+        message = "systemd.user.services.keepassxc: ExecStart must start through wayland-wait-gate (pkgs/wayland-wait-gate.nix), as a list whose first element is the gate. A bare start aborts with a core dump whenever the compositor is down, which is when systemd restarts the unit; on 2026-12-11 that exhausted the start limit and the vault stayed down for the rest of the session.";
+      }
+      {
+        assertion = lib.elem (systemdExecArg keepassxcVault) (execStartArgs keepassxcUnit);
+        message = "systemd.user.services.keepassxc: ExecStart must name the vault (${keepassxcVault}) as an argument, so that database opens at login (owner decision 2026-12-12).";
+      }
+    ];
 
     # No idle lock where the unit above starts the vault (owner ruling O1 = a,
     # 2026-12-08). KeePassXC locks after 15 idle minutes by default

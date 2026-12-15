@@ -785,6 +785,18 @@
           touch $out
         '';
 
+        # wayland-wait-gate selftest: the ten-scenario fixture run of the exec
+        # gate keepassxc.service starts through (nothing listens, listening
+        # socket, WAYLAND_DISPLAY honored, stale WAYLAND_DISPLAY, compositor up
+        # after the wait began, zero budget, sockets outside the runtime
+        # directory, usage, argument and exit-status pass-through). Same
+        # store-artifact proof shape as the gates above: systemd-socket-activate
+        # stands in for the compositor.
+        wayland-wait-gate-selftest = pkgs.runCommand "wayland-wait-gate-selftest" { } ''
+          ${pkgs.wayland-wait-gate}/bin/wayland-wait-gate selftest
+          touch $out
+        '';
+
         # io-attribution.sh — the measured-window IO attribution loop the
         # 2026-10-31 + 2026-11-02 storm sessions scriptified after two
         # consecutive ad-hoc pipeline manglings. The selftest pins the delta

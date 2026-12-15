@@ -73,6 +73,9 @@
     # (freeze-6 rule (a) automation; wired live 2026-11-05 after freezes
     # #47/#48 — the package sat unwired since 2026-10-17).
     post-crash-calm-gate = prev.callPackage ../pkgs/post-crash-calm-gate.nix { };
+    # Exec gate for graphical user units: waits for a listening Wayland
+    # socket, then execs the client (keepassxc.service; 2026-12-12).
+    wayland-wait-gate = prev.callPackage ../pkgs/wayland-wait-gate.nix { };
     # Web apps served to OpenCloud via WEB_ASSET_APPS_PATH (JSON Viewer, Unzip).
     opencloud-web-apps = prev.callPackage ../pkgs/opencloud-web-apps.nix { };
   })
