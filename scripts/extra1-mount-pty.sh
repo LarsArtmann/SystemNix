@@ -66,17 +66,17 @@ part="$2"
 if findmnt -n "$mountpoint" >/dev/null; then
   fail "something is already mounted at $mountpoint"
 fi
-# script(1) hands the command line to `sh -c`.
-case "$apfs_fuse $part $mountpoint" in
-*[[:space:]]*) fail "a path with whitespace is not supported" ;;
-esac
 if [ -e "$fifo" ] && [ ! -p "$fifo" ]; then
   fail "$fifo exists and is not a FIFO"
 fi
 [ -p "$fifo" ] || mkfifo -m 600 "$fifo"
 
 # The write end stays open: script(1) ends when its stdin reaches EOF.
-( { sleep "$feed_after_seconds"; cat "$pass_file"; sleep 43200; } >"$fifo" ) &
+({
+  sleep "$feed_after_seconds"
+  cat "$pass_file"
+  sleep 43200
+} >"$fifo") &
 
 # Erase the passphrase once the mount answers.
 (
@@ -90,7 +90,9 @@ fi
   done
 ) &
 
-script -q -e -c "$apfs_fuse -o uid=1000,gid=100 -v 0 $part $mountpoint" /dev/null <"$fifo" >/dev/null &
+# script(1) hands the command line to `sh -c`, so every path is quoted for it.
+command="$(printf '%q ' "$apfs_fuse" -o uid=1000,gid=100 -v 0 "$part" "$mountpoint")"
+script -q -e -c "$command" /dev/null <"$fifo" >/dev/null &
 status=0
 wait $! || status=$?
 exit "$status"

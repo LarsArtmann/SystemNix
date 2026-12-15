@@ -2027,9 +2027,9 @@ eval_case homeassistant ddc-without-i2c-group fail 'services.display-telemetry: 
 # wyoming loads the speech server's entity. A refactor that drops either
 # from the list must fail eval, not the owner's first announcement.
 eval_case homeassistant announce-cast-dropped fail 'extraComponents must carry "cast" and "wyoming" while announcements are on' \
-  'sed:modules/nixos/services/home-assistant.nix:s|^            "cast"$|            "castx"|'
+  'sed:modules/nixos/services/home-assistant.nix:s|^            "cast"$|            # "cast"|'
 eval_case homeassistant announce-wyoming-dropped fail 'extraComponents must carry "cast" and "wyoming" while announcements are on' \
-  'sed:modules/nixos/services/home-assistant.nix:s|^            "wyoming"$|            "wyomingx"|'
+  'sed:modules/nixos/services/home-assistant.nix:s|^            "wyoming"$|            # "wyoming"|'
 # The speaker fetches every clip from the address in internal_url, and it
 # resolves no LAN name and trusts no private certificate: a URL that is not
 # the clip address must fail eval here, not at the first announcement.
@@ -2046,11 +2046,10 @@ eval_case homeassistant announce-without-caddy fail 'announcements needs service
 eval_case homeassistant announce-speech-net-open fail 'the speech server must keep IPAddressDeny=any with IPAddressAllow=localhost' \
   'sed:modules/nixos/services/home-assistant.nix:s|              IPAddressAllow = "localhost";|              IPAddressAllow = "0.0.0.0/0";|'
 # The clip address is plain HTTP by declaration: a Google Cast device trusts
-# no private certificate. An address with https:// is a site Caddy serves
-# under TLS, lands in the minted certificate's host list and must fail eval
-# at the Caddy assertion, not at the speaker's first fetch.
+# no private certificate. An https:// address (the option is read-only, so it
+# can only change in the module) is a TLS site for Caddy and must fail eval.
 eval_case homeassistant announce-https-clip-address fail 'caddy mint SAN coverage' \
-  'sed:platforms/nixos/system/configuration.nix:s|^        announcements.enable = true;$|        announcements.enable = true;\n        announcements.clipAddress = "https://192.168.1.150:8120";|'
+  'sed:modules/nixos/services/home-assistant.nix:s|      clipAddress = "http://${lanIP}:${toString ports.home-assistant-media}";|      clipAddress = "https://192.168.1.150:8120";|'
 # Green control (own group so it runs beside the fail legs): a comment-only
 # mutation must leave the toplevel eval green.
 eval_case homeassistant-control comment-control pass '' \

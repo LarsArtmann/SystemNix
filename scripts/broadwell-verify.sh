@@ -191,6 +191,11 @@ if want system; then
   info "hosts file, this host: $(grep -w broadwell /etc/hosts 2>/dev/null | tr '\t' ' ' | tr '\n' ';')"
   info "kernel $(uname -r), $(nproc) CPUs, up $(cut -d' ' -f1 /proc/uptime)s, state: $(systemctl is-system-running 2>&1)"
   equals "no unit failed" "" "$(systemctl --failed --no-legend --plain 2>/dev/null | tr '\n' ';')"
+  # The console map is the German one (platforms/nixos/broadwell/keyboard.nix):
+  # what /etc/vconsole.conf names, and what the second console really holds.
+  # A US map has y on 21, z on 44 and a bracket on 26.
+  equals "the console keymap is the German one" de-latin1 "$(sed -n 's/^KEYMAP=//p' /etc/vconsole.conf)"
+  has "the second console holds the German map (keycode 21 gives z)" '^keycode +21 = z( |$)' "$(dumpkeys -C /dev/tty2 2>/dev/null)"
   info "journal: $(journalctl -b -p err --no-pager -q 2>/dev/null | wc -l | tr -d ' ') lines at priority err or worse this boot; the last 8:"
   journalctl -b -p err --no-pager -o short-iso 2>/dev/null | tail -n 8 | sed 's/^/      /'
 fi
@@ -379,6 +384,11 @@ if want desktop; then
   has "lars may sudo without a password" 'NOPASSWD: ALL' "$(sudo -l -U lars)"
   check "crush runs as lars" runuser -u lars -- crush --version
   check "labwc session is up" pgrep -x labwc
+  # labwc read its environment file before it built its keymap, so a process
+  # the session started carries the layout (platforms/nixos/broadwell/keyboard.nix).
+  # The compositor's own environ is what it was started with: setenv leaves no
+  # trace there, so every process is read.
+  has "labwc's session runs on the German layout" '^XKB_DEFAULT_LAYOUT=de$' "$(for environ in /proc/[0-9]*/environ; do tr '\0' '\n' < "$environ" 2>/dev/null; done)"
   has "a Wayland socket exists for lars" '^wayland-' "$(ls "/run/user/$lars_uid/" 2>/dev/null)"
   check "foot runs in the session" pgrep -x foot
   check "the Helium user service exists" as_lars systemctl --user cat helium.service
@@ -386,7 +396,10 @@ if want desktop; then
   info "greeter: $(systemctl show -p ActiveState --value greetd.service), seat sessions: $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1, $3, $5}' | tr '\n' ';')"
 fi
 
-# The metered calls themselves, on request (they cost a few tokens upstream).
+# The metered calls themselves, on request. Measured on 2026-12-15 through the
+# door: the direct completion is a few tokens, and the headless `crush run`
+# sends about 25,000 prompt tokens (its own system prompt) and makes a side
+# call on glm-5-turbo. Neither model has a price row in ai-meter.
 if ((call)); then
   if ((armed)); then
     # 300 s for a five-token answer: z.ai served glm-4.7-flash in 12 to 82

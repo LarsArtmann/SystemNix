@@ -1,16 +1,16 @@
 # Home Assistant (meters the display behind the Shelly Plug M Gen3 and prices its energy)
 
 **Module:** `modules/nixos/services/home-assistant.nix` (`services.home-assistant`, enabled in `platforms/nixos/system/configuration.nix`)
-**Package:** nixpkgs `home-assistant` 2026.12.1 (the locked nixpkgs) with the `default_config`, `shelly` and `energy` components
+**Package:** nixpkgs `home-assistant` 2026.12.1 (the locked nixpkgs) with the `default_config`, `shelly` and `energy` components (and, since the announcements were switched on for evo-x2 on 2026-12-15, `cast` and `wyoming`)
 **Listen:** `127.0.0.1:8117` (`lib/ports.nix` `home-assistant`; upstream's 8123 belongs to signoz-clickhouse-http on this host)
 **Web:** `https://hass.home.lan` (plain vHost: the sign-in is Home Assistant's own login page, which the `auth_oidc` custom component hands over to Pocket ID; never forward-auth on top)
-**State:** `/var/lib/hass` (the `hass` user's home, `0700`): owner account, the Shelly config entry, history, the utility-meter cycle totals. Regenerable in minutes; not in the offsite Borg set.
-**Live:** since generation 1045 (unit start 2026-12-13 00:10:26); the fixed templates and the module's dashboard since generation 1047 (deployed 2026-12-13 17:07, unit start 16:43:35). The owner account exists since 2026-12-13 11:45 (the sign-in is kept off-repo, see How to use it), the plug is on the LAN at `192.168.1.153` since 11:29, its Shelly entry since 15:03, and the metered sensors read live (about 25 W, about 20 PLN a month at that power); the Pocket ID sign-in since generation 1049 (deployed 2026-12-14 04:17 to 04:48, unit start 04:27:20); the Gatus check in its redirect-free form live since 07:40 the same day (a raw switch of another session, in every profile generation from 1050 on), green from 07:44.
+**State:** `/var/lib/hass` (the `hass` user's home, `0700`): owner account, the Shelly config entry, history, the utility-meter cycle totals; with the announcements also the Cast and Wyoming entries, made once (How to use it). Regenerable in minutes; not in the offsite Borg set.
+**Live:** since generation 1045 (unit start 2026-12-13 00:10:26); the fixed templates and the module's dashboard since generation 1047 (deployed 2026-12-13 17:07, unit start 16:43:35). The owner account exists since 2026-12-13 11:45 (the sign-in is kept off-repo, see How to use it), the plug is on the LAN at `192.168.1.153` since 11:29, its Shelly entry since 15:03, and the metered sensors read live (about 25 W, about 20 PLN a month at that power); the Pocket ID sign-in since generation 1049 (deployed 2026-12-14 04:17 to 04:48, unit start 04:27:20); the Gatus check in its redirect-free form live since 07:40 the same day (a raw switch of another session, in every profile generation from 1050 on), green from 07:44. The speaker announcements are switched on for evo-x2 since 2026-12-15 and were not deployed when this was written.
 **Research:** [../research/2026-12-11_display-power-cost-shelly-plug-m-home-assistant.md](../research/2026-12-11_display-power-cost-shelly-plug-m-home-assistant.md) (cost answer and sources), [../research/2026-12-10_home-assistant-fit-nest-audio-open-software-review.md](../research/2026-12-10_home-assistant-fit-nest-audio-open-software-review.md) (fit review)
 
 ## What it is and why
 
-The owner asked what it costs to run both LG displays of evo-x2 around the clock instead of leaving one in its auto-off mode, and bought a Shelly Plug M Gen3 (13 A / 3000 W, V/A/W/Wh metering) to measure it. Home Assistant reads the plug over the LAN and turns its kWh into PLN. That is its only job; nothing else is automated through it.
+The owner asked what it costs to run both LG displays of evo-x2 around the clock instead of leaving one in its auto-off mode, and bought a Shelly Plug M Gen3 (13 A / 3000 W, V/A/W/Wh metering) to measure it. Home Assistant reads the plug over the LAN and turns its kWh into PLN. That is what it was adopted for; nothing is automated through it.
 
 It runs on the nixpkgs module `services.home-assistant`, which is upstream's "Core" install form. The Home Assistant project supports HA OS and Container only (it dropped Core at the end of 2025), and HA OS needs a hypervisor this host does not run. This is a doctrine exception the owner asked for: the cost is that upstream support pages assume HA OS.
 
@@ -18,13 +18,18 @@ The research note above holds the label-figure answer at 1.10 PLN per kWh: about
 
 The measured answer (2026-12-14, from the recorder, at 1.10 PLN per kWh): from 15:03 on 2026-12-13 to 14:36 on 2026-12-14 the display drew 24.3 to 24.8 W in every hour, around the clock, so a day of it costs about 0.65 kWh and 0.65 PLN and a month about 20 PLN. At 14:36:57 the plug's relay was switched off and on again (not by Home Assistant, which runs no automation; Home Assistant's browser session of the owner was last used at 14:36:50, seven seconds before); the relay has been on since 14:37:02 and the plug has reported 0.0 W, its lowest value, from 14:37:21 to 22:09. The off state of this display therefore costs nothing the plug can measure: left to switch itself off it saves the whole pro-rata of about 20 PLN a month, run around the clock it costs that. Not measured: the second display (no plug; its comparison rests on this display's figures), and which off state the display is in since 14:37 (its auto-off, or a sleep for want of a signal).
 
+The speaker announcements are its second job, switched on for evo-x2 on 2026-12-15 through `services.home-assistant.announcements.enable` (off by default; not deployed when this was written): the owner's Google Nest Audio becomes a media player through the Cast integration, and a local speech server (Wyoming Piper, its voice from the Nix store) turns the text of the action `script.announce` into speech. No cloud service is involved: the text is synthesized on this host, and the speaker fetches the clip over HTTP from it. The module defines no automation that speaks; each announcement is called by hand (How to use it).
+
 ## Units
 
 | Unit | Runs as | Role |
 | ---- | ------- | ---- |
 | `home-assistant.service` | `hass` (system user, home `/var/lib/hass`) | The server. Sandbox is upstream's (`ProtectSystem=strict`, `ProtectHome=yes`, `DevicePolicy=closed`, `SystemCallFilter=@system-service` without the privileged group, `CAP_NET_ADMIN` + `CAP_NET_RAW` because upstream files shelly under its Bluetooth users, which also switches `hardware.bluetooth` on). This module adds `MemoryMax=1G`, `MemoryHigh=819M`, `Restart=always` after 5 s, a start limit of 5 in 300 s and `OnFailure=notify-failure@`. Upstream's `ExecStartPre` symlinks `/etc/home-assistant/configuration.yaml` into `/var/lib/hass/`. This module appends a `preStart` step that copies `/etc/home-assistant/http-store.json` to `/var/lib/hass/.storage/http` when that file does not exist yet, so only at the first start. |
+| `wyoming-piper-home-assistant.service` | `DynamicUser` (systemd makes a user at each start; there is none on the host) | The speech server of the announcements: Wyoming Piper 2.5.4 from nixpkgs turns the text of an announcement into speech for Home Assistant. Listens on `127.0.0.1:8119` (`lib/ports.nix` `wyoming-piper`; upstream's 10200 is not used), and its zeroconf announcement is off, so nothing on the LAN hears of it. Upstream's NixOS module supplies the sandbox; this module adds the network edge, `IPAddressDeny=any` with `IPAddressAllow=localhost` (loopback only: a voice file missing from the store fails the request instead of being fetched into the state directory; an assertion fails the eval when the rendered unit loses the two keys), `MemoryMax=1G`, `CPUQuota=800%` (eight cores, not the fleet's two: a 3.5 s sentence took 12.3 to 17.2 s under two, Measured), `Restart=always` after 5 s and `OnFailure=notify-failure@`. Its voice model (108.9 MB) is fetched at build time under its hash, so the server needs no network at start. |
 
-`configuration.yaml` is rendered from `services.home-assistant.config` in the module. Everything that does not depend on the plug's entity ids is declarative; the owner account and the plug's config entry are made in the UI once and live in `/var/lib/hass`.
+The announcements add a listener of their own: the clip site at `http://192.168.1.150:8120` (`lib/ports.nix` `home-assistant-media`), a Caddy site that `modules/nixos/services/caddy.nix` renders from this module's `announcements.clipAddress` (one value, internal: the site and `homeassistant.internal_url` are both it). It is plain HTTP because the speaker fetches its clip over HTTP (it resolves no LAN name and trusts no private certificate); it proxies `/api/tts_proxy/*` to Home Assistant on the loopback port and answers 404 to everything else. Start order: `home-assistant.service` is ordered after and wants `wyoming-piper-home-assistant.service`, which spares the first announcement after a boot the speech entry's retry (Traps).
+
+`configuration.yaml` is rendered from `services.home-assistant.config` in the module. Everything that does not depend on the plug's entity ids is declarative; the owner account, the plug's config entry and the announcements' Wyoming entry are made in the UI once and live in `/var/lib/hass`.
 
 Live on generation 1045 (read 00:19 to 00:57 on 2026-12-13, under the post-switch I/O storm): one process from the start (`NRestarts` 0), `MemoryCurrent` 346 to 407 MB of the 1 GiB, `memory.events` `high`, `max`, `oom` all 0, `CapEff` `0000000000003000`, `NoNewPrivs` 1, the listener on `127.0.0.1:8117` only at +9, +26 and +37 minutes (the seeded HTTP store holds past the five-minute trial), `/manifest.json` 200, `/auth/providers` 400 `onboarding_required`, the same through Caddy. The journal carries no `Setup failed`, `Invalid config`, `Pending HTTP config` or `not confirmed` line; its 10 `ERROR` lines are the flow noise described under Measured. No alert for it reached the Gatus alert relay in that hour.
 
@@ -90,12 +95,20 @@ If the instance is ever rebuilt (`/var/lib/hass` removed), the first-start steps
 3. In Home Assistant: Settings > Devices & services. The plug shows up under Discovered; confirm it. If it does not: Add integration, search Shelly, host `192.168.1.153`.
 4. Check the price: Settings > Devices & services > Helpers > "Electricity price".
 5. Read the values under Developer Tools > States with the filter `metered`.
+6. Make the Wyoming entry of the announcements again (Making the speaker speak below); the Cast entry is discovered again over mDNS by itself.
 
 Answering the cost question with the plug:
 
 - Put the plug on the display that is in auto-off mode. Read `sensor.metered_plug_power` in each state of that display (desktop idle, SDR video, HDR video, standby).
 - `sensor.metered_plug_cost_per_day_at_current_power` and `sensor.metered_plug_cost_per_month_at_current_power` are the 24/7 cost of whatever is behind the plug at that moment.
 - After a day, `sensor.metered_plug_cost_today` is what the display really cost; the monthly cycle is the month so far.
+
+Making the speaker speak (the announcements, switched on for evo-x2 on 2026-12-15 and not deployed when this was written; after the deploy one step is left for the owner, the Wyoming entry):
+
+- The entities: `media_player.nestaudio6203` (the Google Nest Audio, "NestAudio6203", a media player through the Cast integration), `tts.piper` (the speech engine, the local speech server through the Wyoming entry), `input_text.announcement` (the helper: the text to say, at most 200 characters) and `script.announce` ("Announce on the speaker").
+- In the UI: the "Speaker" view of the Energy cost dashboard (`https://hass.home.lan/energy-cost`) shows the four. Type the text under "Text to say" and press "Announce"; the speaker's media control sits under it.
+- From a script, an automation or Developer Tools: call the service `script.announce` with `{"message": "..."}` (`POST /api/services/script/announce`); without `message` the helper's text is spoken. The script is queued, so a second call waits for the first clip to end (at most 10), and it speaks with the voice `en_GB-cori-high` unless `services.home-assistant.announcements.voice` names another (`en_US-ryan-high` and `de_DE-thorsten-high` are in the module's voice list).
+- The two config entries, made once and kept in `/var/lib/hass`. The Cast entry ("Google Cast") appears by itself: Home Assistant discovers the speaker over mDNS, nothing to do. The Wyoming entry (title `piper`) is made by hand: Settings > Devices & services > Add integration, Wyoming, host `127.0.0.1`, port 8119 (or once through the config-flow API). Without it there is no `tts.piper`.
 
 ## Measured (2026-12-11)
 
@@ -130,6 +143,20 @@ All on evo-x2 with the nixpkgs package at the locked revision.
 
 The arithmetic of the cost sensors was proven with two fake Shelly-style sensors (21.5 W, 0.423 kWh, price 1.04), on 2026.11.3 and again on 2026.12.1: power 21.5, energy 0.423, cost per day 0.54, cost per month 16.33. On 2026.12.1 the three cycle meters read `unknown` four seconds after the fake source appeared and 0.077 after the fake energy grew to 0.5 kWh (the growth, not the total), with cost today and this month 0.08: a cycle meter starts at 0 at the first change of its source (`start()` in the `utility_meter` sensor).
 
+**The announcements (2026-12-14/15).** Measured on evo-x2, on the speech server unit as the module defines it, and for the end to end on a scratch Home Assistant 2026.12.1 with the host's own configuration file. The live host had not been deployed with the announcements when this was written; nothing here is from it.
+
+| Probe | Result |
+| ----- | ------ |
+| Speech server start to `Ready` | Under 1 s (04:35:59 to 04:36:00). |
+| Synthesis of a 3.5 s sentence, load 133 to 157 | With `CPUQuota` 200%: 17.2 s, 12.3 s, 14.4 s. With 800%: 6.3 s (first call), 3.35 s, 3.49 s, 3.17 s. With no quota: 6.4 s, 3.3 s, 2.7 s. On a quiet box 0.6 to 1.2 s. Hence the unit's 800%. |
+| Memory of the speech server | Peak 279 MB (200%), 283 MB (no quota), 358 MB (800%). Idle for one hour: 657 ms of CPU, at most 93.6 MB. |
+| The whole chain, 2026-12-15 13:41:48 | `script.announce` answered 200; 6 s later the speaker (192.168.1.15) fetched `/api/tts_proxy/9_Z7CH6siRjDz0UqCM6N8w.mp3` from the address Home Assistant names and got 200 `audio/mpeg`, 26710 bytes; the player went from `off` to `idle` to `playing` to `idle`. |
+| The negative control: the same call with nothing listening at the clip address, 13:59 | The player stayed `off` and the journal logged `Failed to cast media <url> from internal_url (<url>). Please make sure the URL is: Reachable from the cast device and either a publicly resolvable hostname or an IP address`. That line is the signature of a broken speaker path (Monitoring). |
+
+How the clip reaches the speaker, read in the source of Home Assistant 2026.12.1: `tts.speak` (`components/tts/entity.py`) calls `media_player.play_media` with a `media-source://tts/...` id and `announce: true`; `components/tts/media_source.py` resolves it to a URL under Home Assistant's internal URL, and the Cast integration hands that URL to the speaker's Default Media Receiver, which fetches it. So the speaker must be able to reach the clip address.
+
+Not verified: the live announcement on the deployed host, the speaker's behaviour while it plays music (interrupt, resume), and the latency of a whole announcement under a quiet load.
+
 ## Security
 
 - **Home Assistant 2026.12.1 pins orjson 3.13.0, and orjson has disclosed critical vulnerabilities.** The hotfix is Home Assistant 2026.12.2 (2026-12-10), which replaced orjson with meteorjson; Nabu Casa switched its remote-access service off for 2026.12.1 and older. The locked nixpkgs carries 2026.12.1, so the bump is a nixpkgs lock move (row in `docs/todo/services.md`). Exploitation needs attacker-influenced JSON, and this instance is on the LAN only, behind its own login. Onboarded since 2026-12-13 11:45.
@@ -140,13 +167,17 @@ The arithmetic of the cost sensors was proven with two fake Shelly-style sensors
 - The owner password stays as the break-glass login: `https://hass.home.lan/?skip_oidc_redirect=true` shows Home Assistant's password page.
 - An anonymous `/api/` call is answered with 401 and nothing else, but see the traps: it is logged as a failed login.
 - The owner password and the script token of this instance live off-repo in `~/.config/home-assistant/` on evo-x2 (directory 0700, files 0600), the same pattern as the router credentials; they never go into the repo, a chat or a command line.
+- The speech server of the announcements binds loopback only (`127.0.0.1:8119`), and its unit's network edge is `IPAddressDeny=any` with `IPAddressAllow=localhost`: nothing reaches it from the LAN, and it reaches nothing itself (a voice file missing from the store fails the request instead of being fetched into the state directory). Its zeroconf announcement is off, its voice is in the Nix store, and an assertion fails the eval when the two keys are opened on the rendered unit.
+- The announcements put one plain-HTTP listener on the LAN address: the clip site at `http://192.168.1.150:8120`, served by Caddy. It is plain because the speaker fetches over HTTP (it resolves no LAN name and trusts no private certificate). It is acceptable because it serves one path family, `/api/tts_proxy/*`, proxied to Home Assistant, and answers 404 to everything else; it is bound to the LAN address, so it is reachable from the LAN only, and the instance itself stays behind `https://hass.home.lan` with its sign-in. No cloud service is part of an announcement: the text is synthesized on this host and the clip goes to the speaker on the LAN.
 
 ## Monitoring
 
 - Gatus "Home Assistant": `/` answers 200 with `<title>Home Assistant</title>` in under 2 s, every 60 s.
 - Gatus "Home Assistant Backend": `/auth/providers` answers under 500 in under 2 s. It is 400 until onboarding and 200 after; Caddy's 502 is the failure it is for.
 - Gatus "Home Assistant Sign-in": `/auth/oidc/callback` answers 400 every 60 s, the component's own route without a sign-in cookie. 404 there means the `auth_oidc` component is not loaded and the login page is Home Assistant's own password page. The door itself (`/auth/authorize`, 302 to the welcome route) is probed by the post-deploy battery through the loopback port with Caddy's headers and by hand through Caddy (Verify by hand). Gatus cannot probe the door: it follows a 302 to its own host and port over https and fails, which kept this check red from its first deploy (2026-12-14 04:28) to 07:44: 0 successes in 32, 60 and 60 executions of the hours 04, 05 and 06, 16 of 50 in the hour of 07. This form is green since (60 of 60 in each full hour from 08:00).
-- `OnFailure=notify-failure@` raises a Discord toast when the unit fails. No Prometheus metrics: Home Assistant has none without its `prometheus` component.
+- Gatus "Home Assistant Speech": a TCP connect to `127.0.0.1:8119` every 60 s (`[CONNECTED] == true`). Red means the speech server takes no connections, so no announcement can be spoken; read `journalctl -u wyoming-piper-home-assistant -n 50`.
+- Gatus "Home Assistant Speaker Path": `http://192.168.1.150:8120/api/tts_proxy/healthcheck.wav` must answer 404 in under 2 s, every 60 s: Caddy on the LAN address proxies the clip path to Home Assistant, which answers 404 for a clip it never made. A refused connection means Caddy is not listening on the clip address; 502 means Home Assistant is down (Caddy's answer when its upstream is down). Green proves the listener and the proxy, not the speaker's own network path to them (Verify by hand). A broken speaker path shows in the journal of the unit as `Failed to cast media <url> from internal_url (<url>). Please make sure the URL is: Reachable from the cast device and either a publicly resolvable hostname or an IP address` (Measured: logged when nothing listened at the clip address, and the player stayed `off`). With these two checks the evo-x2 configuration carries 354 Gatus endpoints since 2026-12-15 (352 before).
+- `OnFailure=notify-failure@` raises a Discord toast when the unit fails (the speech server's unit carries the same). No Prometheus metrics: Home Assistant has none without its `prometheus` component.
 
 ## Traps
 
@@ -177,6 +208,10 @@ The arithmetic of the cost sensors was proven with two fake Shelly-style sensors
 - **The component's Python dependencies reach the unit through the package's `PYTHONPATH`, not through the component link.** A scratch instance started with the previous generation's environment fails with `Setup failed for custom integration 'auth_oidc': No module named 'joserfc'` although `custom_components/auth_oidc` is linked (2026-12-13). Take a scratch unit's environment from the generation under test.
 - **`/auth/oidc/redirect` is a page once the sign-in cookie exists.** With it the route answers 200 and a script that navigates to Pocket ID; without it, 302 back to the welcome route. A probe of the sign-in door stops at the first 302 (`/auth/authorize` to `/auth/oidc/welcome`).
 - **`preferred_username` is the link.** The first sign-in links the Pocket ID identity to the password account whose username equals the token's `preferred_username`. Renaming the Pocket ID user afterwards leaves the link in place (it is stored by subject).
+- **An access token from the onboarding lives 30 minutes.** The access token that the code exchange at `/auth/token` hands out (the onboarding of the live instance, Measured) lives 1800 s, and after that it is no good; the refresh token mints the next one (`grant_type=refresh_token`). A script that holds the first token alone stops working after those 30 minutes. The long-lived token made in the UI and kept in `~/.config/home-assistant/api-token` does not expire that way; scripts use that one.
+- **The Wyoming entry is made by hand again after a rebuilt instance.** Both entries live in the instance's store, not in the YAML. On a rebuilt instance (`/var/lib/hass` removed) the Cast entry comes back through mDNS discovery by itself; the Wyoming entry (host `127.0.0.1`, port 8119) is the one step to repeat, in the UI or through the config-flow API, before `tts.piper` exists again.
+- **A test announcement is spoken aloud wherever the speaker stands: lower its volume first and put it back after.** Read `volume_level` from the state of `media_player.nestaudio6203`, set a low level with `media_player.volume_set`, call `script.announce`, then set that level again (Verify by hand has the commands).
+- **The speech entry retries after a boot until the speech server is up.** Home Assistant's Wyoming entry retries until the speech server answers; `home-assistant.service` is ordered after and wants `wyoming-piper-home-assistant.service`, which spares the first announcement after a boot the retry; without that order the first announcement would meet it.
 
 ## Verify by hand
 
@@ -202,6 +237,35 @@ The entity states without an account: Home Assistant's REST API needs the owner'
 
 The build-time gate alone: `nix build --no-link -L '.#nixosConfigurations.evo-x2.config.services.home-assistant.configCheck'`; its build log ends with the JSON report. To probe a change to the gate or to a mutation of the YAML without a build: the derivation runs `PYTHONPATH=<the package's pythonPath> <python with homeassistant>/bin/python <the script> <a directory holding configuration.yaml>` (both paths are in `nix derivation show` of the gate's derivation), which takes about 15 seconds by hand.
 
+The announcements, once the deploy that carries them has happened (same place as the block above):
+
+```bash
+ss -ltnH '( sport = :8119 or sport = :8120 )'   # 127.0.0.1:8119 (the speech server, loopback only) and 192.168.1.150:8120 (Caddy's clip listener); nothing on 0.0.0.0
+systemctl is-active wyoming-piper-home-assistant.service
+journalctl -u wyoming-piper-home-assistant -n 5 --no-pager        # its Ready line: under 1 s after the start
+curl -s -o /dev/null -w '%{http_code}\n' http://192.168.1.150:8120/                               # 404: the clip listener serves the clip path only
+curl -s -o /dev/null -w '%{http_code}\n' http://192.168.1.150:8120/api/tts_proxy/healthcheck.wav    # 404: Caddy up and Home Assistant behind it (502 = Home Assistant down)
+```
+
+A quiet announcement through the API. The token is read inside a shell substitution into the header, which curl takes from a process substitution: it is never printed and never on curl's command line.
+
+```bash
+P=http://127.0.0.1:8117; E=media_player.nestaudio6203
+auth() { printf 'Authorization: Bearer %s\n' "$(cat ~/.config/home-assistant/api-token)"; }
+call() { curl -s -o /dev/null -w '%{http_code}\n' -X POST -H @<(auth) -H 'Content-Type: application/json' -d "$2" "$P/api/services/$1"; }
+V=$(curl -s -H @<(auth) "$P/api/states/$E" | sed -n 's/.*"volume_level": *\([0-9.]*\).*/\1/p')   # the speaker's level, to put back
+call media_player/volume_set "{\"entity_id\":\"$E\",\"volume_level\":0.1}"                        # 200
+call script/announce '{"message":"Announcement test"}'                                          # 200, and the speaker speaks
+call media_player/volume_set "{\"entity_id\":\"$E\",\"volume_level\":$V}"                       # 200, the level is back
+
+# The evidence of the one announcement
+journalctl -u home-assistant --since '-5 min' --no-pager | grep -c 'Failed to cast media'       # 0: no broken speaker path (Monitoring)
+sudo grep tts_proxy /var/log/caddy/access-http:__192.168.1.150:8120.log | tail -n 3            # the speaker (192.168.1.15) fetching /api/tts_proxy/<id>.mp3, status 200
+curl -s -H @<(auth) "$P/api/states/$E" | grep -o '"state": *"[a-z]*"'                          # idle afterwards (off before the first announcement, playing while the clip runs)
+```
+
+The access file is the per-site one of the clip site (`access-<site>.log` with `/` as `_`, [caddy.md](./caddy.md), Logs).
+
 ## Rollback
 
 `services.home-assistant.enable = false` in `platforms/nixos/system/configuration.nix`, then deploy. `/var/lib/hass` and the `hass` user stay behind; remove the directory by hand when the deployment is over for good.
@@ -209,3 +273,5 @@ The build-time gate alone: `nix build --no-link -L '.#nixosConfigurations.evo-x2
 The sign-in alone: `services.home-assistant.pocketId.enable = false`, then deploy, returns the password login (the registry entry then carries no client and the package no component; the client stays registered in Pocket ID and is harmless). The `pocket-id-off` leg of `scripts/negative-test-lints.sh` keeps that state evaluating. Without a deploy, the password page is at `https://hass.home.lan/?skip_oidc_redirect=true`.
 
 The registry entry must carry `oidc = null` when the sign-in is off, never an empty set: the registry counts an entry that merely has the key as a client and the eval then fails on the client's missing name (the failing `pocket-id-client-dropped` leg of 2026-12-13 23:10).
+
+The announcements alone: `services.home-assistant.announcements.enable = false` in `platforms/nixos/system/configuration.nix`, then deploy. That removes the speech server unit `wyoming-piper-home-assistant.service`, the Caddy site at the clip address (nothing listens on `192.168.1.150:8120` any more), the `cast` and `wyoming` components from the package, the two Gatus checks, the "Speaker" view of the dashboard, and `script.announce` and `input_text.announcement` from the YAML; `media_player.nestaudio6203` and `tts.piper` go with the components; `homeassistant.internal_url` goes back to `https://hass.home.lan`. What stays is in the instance's store (`/var/lib/hass`): the two config entries, "Google Cast" and `piper`, harmless there. Leave them: when the announcements are switched on again they are in place, and no step by hand is needed then.

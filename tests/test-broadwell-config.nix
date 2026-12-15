@@ -210,6 +210,17 @@ let
         && lib.hasInfix "labwc-autologin" installed.services.greetd.settings.default_session.command;
     }
     {
+      # platforms/nixos/broadwell/keyboard.nix: the Latitude's keyboard is German.
+      name = "installed: the console map is the German one (the Latitude's keyboard is QWERTZ)";
+      pass = installed.console.keyMap == "de-latin1";
+    }
+    {
+      name = "installed: labwc starts on the German layout and a 105-key model";
+      pass =
+        larsHome.xdg.configFile ? "labwc/environment"
+        && larsHome.xdg.configFile."labwc/environment".text == "XKB_DEFAULT_LAYOUT=de\nXKB_DEFAULT_MODEL=pc105\n";
+    }
+    {
       name = "installed: both accounts are key-only and sshd refuses passwords";
       pass =
         installed.users.users.lars.hashedPassword == "!"

@@ -202,8 +202,15 @@ the fixed tree):** it died at the `crm` export build. The mirror's crm tip
 modules): `hash mismatch in fixed-output derivation
 …templ-0.3.1100-go-modules.drv`. The crm checkout filled both the same
 day (`f7f98d4c` at 12:21, `f3393723` at 13:46, on GitHub). CI clones the
-Forgejo mirror, which syncs every 2 hours, so the fix reaches a build at
-the probe's next dispatch (19:18) or at the next hub push. That build is
+Forgejo mirror, which syncs every 2 hours. Run #671 (15:20, after an
+owner-approved `scripts/mirror-sync-sources.sh crm` and
+`scripts/ci-dispatch.sh build.yml`) got past the hashes and died at crm's
+compile error: `internal/httpapi/dashboard_templ.go` was stale against
+`dashboard.go` at `f3393723`, and the crm checkout's own tip was
+mid-flight as well (27 commits unpushed at 15:27). The hub clones every
+source's branch tip, so the catalog stays on the 2026-11-26 dist until a
+compiling crm tip is on the mirror; then the next build is the probe's
+dispatch (19:18) or a hub push. That build is
 the first since #464 to reach error insights, the per-source governance
 lint and the site build (`@eventcatalog/core` ^5.23.1 has not run there
 yet), so it may stop at a later step.

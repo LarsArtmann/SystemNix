@@ -19,6 +19,10 @@
 #                 feeds the laptop, passes in the guest on every section a
 #                 VM shares with the machine (system, units, key, route,
 #                 network), and fails the way it must on a wrong expectation.
+#   the keyboard   the console map is the German one, and the second console
+#                 holds it (platforms/nixos/broadwell/keyboard.nix). The
+#                 session's half, labwc's XKB environment, is pinned by
+#                 tests/test-broadwell-config.nix: this VM has no desktop.
 #
 # The driver reaches the guest through the test backdoor (a root shell on a
 # virtio console), so the guest needs no address for the test itself.
@@ -272,6 +276,21 @@ in
         # The vm profile has no desktop: the test VM has no GPU.
         broadwell.fail("systemctl is-enabled greetd.service")
 
+    def the_keyboard(where):
+        # The console map is the German one, and it is loaded: the file the
+        # system declares says so, and the second console holds the map
+        # (platforms/nixos/broadwell/keyboard.nix). A US map has y on 21,
+        # z on 44 and a bracket on 26.
+        broadwell.succeed("grep -qx KEYMAP=de-latin1 /etc/vconsole.conf")
+        keys = {}
+        for line in broadwell.succeed("dumpkeys -C /dev/tty2").splitlines():
+            fields = line.split()
+            if len(fields) >= 4 and fields[0] == "keycode":
+                keys[int(fields[1])] = fields[3]
+        for number, want in [(21, "z"), (44, "y"), (26, "+udiaeresis")]:
+            got = keys.get(number)
+            assert got == want, f"{where}: keycode {number} gives {got!r}, want the German {want!r}"
+
     verify = "${verifyScript}"
     fed = "set -a; . /etc/broadwell-test/facts; set +a; export CHECKS='system units key route network'"
 
@@ -352,6 +371,7 @@ in
 
     the_address("after the first boot")
     the_profile("after the first boot")
+    the_keyboard("after the first boot")
     the_proof("after the first boot")
     the_proof_fails("after the first boot")
 
@@ -363,6 +383,7 @@ in
 
     the_address("after the reboot")
     the_profile("after the reboot")
+    the_keyboard("after the reboot")
     the_proof("after the reboot")
   '';
 }

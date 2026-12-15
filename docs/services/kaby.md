@@ -9,7 +9,7 @@
 
 The house's second x86 box, replacing nothing: an Intel i7-7700K (Kaby Lake, 4 cores / 8 threads), 32 GB DDR4-2400, a
 GeForce GTX 1080 (GP104, 8 GB). The owner's ruling of 2026-12-11 makes the 2 TB NVMe that was the Extra1 disk its boot
-and root drive, once that disk is rescued and wiped (the plan:
+and root drive, once that disk is rescued and wiped; the three unreadable entries are rescued (2026-12-15: the owner renamed them on the Mac, and the copy tool's rerun found every entry, 459,672 of 459,672), so the check of the 16 remaining all-zero files on the Mac (the `docs/todo/storage.md` row) still belongs before the wipe (the plan:
 `docs/planning/2026-12-10_02-55_SUPERB-extra1-backup-completion-and-kaby-first-class-host.md`). It is a quiet server
 with an optional desktop:
 

@@ -275,6 +275,7 @@ drift red. Regenerate after any registry change:
 | signoz | signoz | 8080 | protected | signoz | 3 | /mnt/pool/backups/clickhouse |
 | storage-collector-freshness | — | — | none | storage-collector-freshness | 1 | — |
 | storage-history | — | — | none | storage-history | — | /mnt/pool/backups/restic-storage-history |
+| storbi | storbi | 8494 | protected | storbi | 2 | — |
 | summit-planner | summit-planner | 7612 | plain | summit-planner.service | 1 | /mnt/pool/backups/summit-planner |
 | system-health | — | — | none | system-health | 44 | — |
 | systemd-graph | graph | 8847 | plain | systemd-graph | 1 | — |

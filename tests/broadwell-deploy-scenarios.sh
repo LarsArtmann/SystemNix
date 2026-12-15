@@ -427,6 +427,29 @@ else
   ok "the shell check refuses a shell that is not fish"
 fi
 
+# The console map is read two ways by the script: the file, and what a console
+# holds. Each pattern is read from the script and run on texts of both shapes
+# (platforms/nixos/broadwell/keyboard.nix).
+keymap_pattern="$(sed -n "s/^  has \"the second console holds the German map (keycode 21 gives z)\" '\([^']*\)'.*/\1/p" "$verifyScript")"
+layout_pattern="$(sed -n "s/^  has \"labwc's session runs on the German layout\" '\([^']*\)'.*/\1/p" "$verifyScript")"
+matches() { grep -qE -- "$1" <<<"$2"; }
+if [ -n "$keymap_pattern" ] && [ -n "$layout_pattern" ]; then ok "the keyboard checks' patterns are read from the script"; else bad "the keyboard checks' patterns were not found in the script"; fi
+if matches "$keymap_pattern" $'keymap keycode 1-255\nkeycode  21 = z Z z Z leftarrow Leftarrow leftarrow Leftarrow\nkeycode 210 = z' && ! matches "$keymap_pattern" $'keycode  21 = y Y y Y\nkeycode 210 = z Z'; then
+  ok "the console check tells the German map from the US one"
+else
+  bad "the console check does not tell the German map from the US one: $keymap_pattern"
+fi
+if matches "$layout_pattern" $'XDG_SESSION_TYPE=wayland\nXKB_DEFAULT_MODEL=pc105\nXKB_DEFAULT_LAYOUT=de' && ! matches "$layout_pattern" $'XKB_DEFAULT_MODEL=pc105\nXKB_DEFAULT_LAYOUT=us'; then
+  ok "the session check tells the German layout from the US one"
+else
+  bad "the session check does not tell the German layout from the US one: $layout_pattern"
+fi
+if grep -qF 'equals "the console keymap is the German one" de-latin1 "$(sed -n '"'"'s/^KEYMAP=//p'"'"' /etc/vconsole.conf)"' "$verifyScript"; then
+  ok "the console keymap is compared with /etc/vconsole.conf"
+else
+  bad "the console keymap is not read from /etc/vconsole.conf"
+fi
+
 echo "--- the app"
 if [ -z "$app" ]; then
   echo "skip   the app: not given (app=<store path of the deploy-broadwell program>)"

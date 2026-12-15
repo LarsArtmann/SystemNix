@@ -728,11 +728,13 @@
     # go-error-family) ride inputs of the storbi flake itself and are
     # vendored in a network-enabled FOD under ITS pins; see the
     # storbi.nixpkgs deliberate row in lib/lock-audit.nix. flake-parts
-    # follows the root (eval-only dep; the only direct one — treefmt rides
-    # storbi's own go-nix-helpers input and stays on its lock).
+    # follows the root (eval-only dep); the treefmt edge under storbi's
+    # go-nix-helpers follows the root too (the cvagent deep-hop class —
+    # eval-only, the lock-audit demands it graph-wide).
     storbi = {
       url = "git+ssh://git@github.com/LarsArtmann/storbi?ref=refs/heads/master";
       inputs.flake-parts.follows = "flake-parts";
+      inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
     };
 
     # qmd — on-device hybrid search (BM25 + vector embeddings + LLM rerank)
