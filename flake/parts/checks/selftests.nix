@@ -1570,6 +1570,31 @@
           touch $out
         '';
 
+        # The deploy's own outcome record LIED twice (2026-12-11 22:58,
+        # 2026-12-12 21:23): a log of "deploy exited code=0" for a run whose
+        # output stopped mid-§11 with no summary and no switch. A dead
+        # `sudo tee` raises SIGPIPE on the next write, bash dies on it and its
+        # EXIT trap reports 0. The trap now records a 0 without the
+        # end-of-script marker as UNFINISHED and exits 70. Staged as the real
+        # scripts/ tree because the fixture EXTRACTS the trap from deploy.sh
+        # (a copy would keep passing while the script regressed).
+        deploy-exit-record-selftest = pkgs.runCommand "deploy-exit-record-selftest" { } ''
+          scratch=$(mktemp -d)
+          mkdir -p "$scratch/scripts"
+          cp ${root}/scripts/deploy.sh "$scratch/scripts/deploy.sh"
+          cp ${root}/scripts/test-deploy-exit-record.sh "$scratch/scripts/test-deploy-exit-record.sh"
+          ${pkgs.bash}/bin/bash "$scratch/scripts/test-deploy-exit-record.sh"
+          # Negative leg: without the marker the fixture MUST fail, or it is
+          # asserting nothing (same planted-defect discipline as the gate legs).
+          sed -i 's/^DEPLOY_REACHED_END=1$/\# marker removed by the negative leg/' "$scratch/scripts/deploy.sh"
+          if ${pkgs.bash}/bin/bash "$scratch/scripts/test-deploy-exit-record.sh" > "$scratch/mutant.log" 2>&1; then
+            echo "FAIL: the fixture passes a deploy.sh whose end marker was removed"
+            cat "$scratch/mutant.log"
+            exit 1
+          fi
+          touch $out
+        '';
+
         # The pre-commit hook's shellcheck leg is the stricter bar
         # (warning; CI's shellcheck job is error-level) but only fires
         # on STAGED files — this fixture proves it end-to-end so
