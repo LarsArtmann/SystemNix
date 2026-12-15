@@ -29,7 +29,7 @@ export TOPLEVEL=/nix/store/00000000000000000000000000000000-nixos-system-rpi3-dn
 mkdir -p "$fake" "$HOME"
 
 # The fakes. Each names itself in the record of calls, then answers.
-cat > "$fake/nix" <<'FAKE'
+cat >"$fake/nix" <<'FAKE'
 #!/usr/bin/env bash
 set -uo pipefail
 printf 'nix %s\n' "$*" >> "$CALLS"
@@ -50,13 +50,13 @@ case "$*" in
   ;;
 esac
 FAKE
-cat > "$fake/nixos-rebuild" <<'FAKE'
+cat >"$fake/nixos-rebuild" <<'FAKE'
 #!/usr/bin/env bash
 set -uo pipefail
 printf 'nixos-rebuild %s\n' "$*" >> "$CALLS"
 exit "${REBUILD_EXIT:-0}"
 FAKE
-cat > "$fake/ssh" <<'FAKE'
+cat >"$fake/ssh" <<'FAKE'
 #!/usr/bin/env bash
 set -uo pipefail
 printf 'ssh' >> "$CALLS"
@@ -193,10 +193,10 @@ bad() {
   echo "FAIL  $*"
   failed=$((failed + 1))
 }
-has_text() { grep -qF -- "$2" <<< "$1"; }
+has_text() { grep -qF -- "$2" <<<"$1"; }
 show() {
   local line
-  while IFS= read -r line; do echo "      | $line"; done <<< "$1"
+  while IFS= read -r line; do echo "      | $line"; done <<<"$1"
 }
 runs=0
 # run <args>: the script once, with a fresh record. Sets OUT, RC, CALLS
@@ -218,12 +218,18 @@ expect() {
   local name=$1 kind=$2 text=$3 want=${4:-} got
   case "$kind" in
   rc_is)
-    if [ "$RC" = "$text" ]; then ok "$name (exit $RC)"; else bad "$name: exit $RC, want $text"; show "$OUT"; fi
+    if [ "$RC" = "$text" ]; then ok "$name (exit $RC)"; else
+      bad "$name: exit $RC, want $text"
+      show "$OUT"
+    fi
     ;;
-  says) if has_text "$OUT" "$text"; then ok "$name"; else bad "$name: the output does not say: $text"; show "$OUT"; fi ;;
+  says) if has_text "$OUT" "$text"; then ok "$name"; else
+    bad "$name: the output does not say: $text"
+    show "$OUT"
+  fi ;;
   lacks) if has_text "$OUT" "$text"; then bad "$name: the output says: $text"; else ok "$name"; fi ;;
-  called) if has_text "$(cat "$CALLS" 2> /dev/null)" "$text"; then ok "$name"; else bad "$name: nothing was called with: $text"; fi ;;
-  uncalled) if has_text "$(cat "$CALLS" 2> /dev/null)" "$text"; then bad "$name: something was called with: $text"; else ok "$name"; fi ;;
+  called) if has_text "$(cat "$CALLS" 2>/dev/null)" "$text"; then ok "$name"; else bad "$name: nothing was called with: $text"; fi ;;
+  uncalled) if has_text "$(cat "$CALLS" 2>/dev/null)" "$text"; then bad "$name: something was called with: $text"; else ok "$name"; fi ;;
   count)
     got="$(count_lines "$CALLS" "$text")"
     if [ "$got" = "$want" ]; then ok "$name ($got)"; else bad "$name: $got times, want $want"; fi
@@ -237,12 +243,18 @@ expect() {
 #   says <text>
 expect_fed() {
   local name=$1 n=$2 kind=$3 a=${4:-} got fed
-  if [ ! -f "$STDIN/$n" ]; then bad "$name: there was no login $n on stdin"; return; fi
+  if [ ! -f "$STDIN/$n" ]; then
+    bad "$name: there was no login $n on stdin"
+    return
+  fi
   fed="$(cat "$STDIN/$n")"
   case "$kind" in
   starts)
     got="$(head -n "$a" "$STDIN/$n")"
-    if [ "$got" = "$(printf '%b' "$5")" ]; then ok "$name"; else bad "$name: stdin starts with:"; show "$got"; fi
+    if [ "$got" = "$(printf '%b' "$5")" ]; then ok "$name"; else
+      bad "$name: stdin starts with:"
+      show "$got"
+    fi
     ;;
   says) if has_text "$fed" "$a"; then ok "$name"; else bad "$name: stdin does not carry: $a"; fi ;;
   *) bad "expect_fed: unknown kind '$kind'" ;;
@@ -269,7 +281,7 @@ expect_order() {
   shift
   local previous=0 line text problem=""
   for text in "$@"; do
-    line="$(grep -nF -- "$text" "$MACHINE" 2> /dev/null | head -n 1 | cut -d: -f1)"
+    line="$(grep -nF -- "$text" "$MACHINE" 2>/dev/null | head -n 1 | cut -d: -f1)"
     if [ -z "$line" ]; then
       problem="$problem"$'\n'"      '$text' is not in the record"
     elif [ "$line" -le "$previous" ]; then
@@ -282,7 +294,7 @@ expect_order() {
   else
     bad "$name:"
     echo "$problem"
-    show "$(cat "$MACHINE" 2> /dev/null)"
+    show "$(cat "$MACHINE" 2>/dev/null)"
   fi
 }
 

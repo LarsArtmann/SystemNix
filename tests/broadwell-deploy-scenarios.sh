@@ -39,7 +39,7 @@ cp "$deployScript" "$bin/broadwell-deploy.sh"
 cp "$verifyScript" "$bin/broadwell-verify.sh"
 
 # The fakes. Each names itself in the record of calls, then answers.
-cat > "$fake/nix" <<'EOF'
+cat >"$fake/nix" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
 printf 'nix %s\n' "$*" >> "$CALLS"
@@ -57,13 +57,13 @@ case "$*" in
   ;;
 esac
 EOF
-cat > "$fake/nixos-rebuild" <<'EOF'
+cat >"$fake/nixos-rebuild" <<'EOF'
 #!/usr/bin/env bash
 printf 'nixos-rebuild %s\n' "$*" >> "$CALLS"
 printf 'NIX_SSHOPTS=%s\n' "${NIX_SSHOPTS:-}" >> "$CALLS"
 exit "${REBUILD_EXIT:-0}"
 EOF
-cat > "$fake/ssh" <<'EOF'
+cat >"$fake/ssh" <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
 printf 'ssh' >> "$CALLS"
@@ -108,10 +108,10 @@ done
 
 ssh-keygen -q -t ed25519 -N '' -C anchored -f "$tmp/anchored"
 ssh-keygen -q -t ed25519 -N '' -C other -f "$tmp/other"
-: > "$tmp/empty.pub"
-echo "not a key at all" > "$tmp/garbage.pub"
-anchored="$(ssh-to-age < "$tmp/anchored.pub")"
-other="$(ssh-to-age < "$tmp/other.pub")"
+: >"$tmp/empty.pub"
+echo "not a key at all" >"$tmp/garbage.pub"
+anchored="$(ssh-to-age <"$tmp/anchored.pub")"
+other="$(ssh-to-age <"$tmp/other.pub")"
 
 # What the real `nix eval` answers: the facts, in the shapes the scenarios
 # need. The key pairs exist only here; their recipients are real derivations.
@@ -124,14 +124,14 @@ write_facts() {
       key_path: $key_path,
       door: "https://ai-meter-api.home.lan/health",
       lan: $lan,
-    }' > "$facts/$1.json"
+    }' >"$facts/$1.json"
 }
 the_lan='{"address1":"192.0.2.10/24,192.0.2.1","dns":"192.0.2.53;192.0.2.151;","gateway":"192.0.2.1","method":"manual"}'
 write_facts armed true "$anchored" /run/secrets/ai-meter-client-key "$the_lan"
 write_facts unarmed false "" /run/secrets/ai-meter-client-key "$the_lan"
 write_facts no-lan true "$anchored" /run/secrets/ai-meter-client-key null
 write_facts quoted true "$anchored" "/run/secrets/it's" "$the_lan"
-printf 'ok    stand-in machine\nVERIFY PASS\n' > "$facts/verify-answer"
+printf 'ok    stand-in machine\nVERIFY PASS\n' >"$facts/verify-answer"
 
 export FACTS_JSON="$facts/armed.json"
 export HOST_KEY_PUB="$tmp/anchored.pub"
@@ -147,10 +147,10 @@ bad() {
   echo "FAIL  $*"
   failed=$((failed + 1))
 }
-has_text() { grep -qF -- "$2" <<< "$1"; }
+has_text() { grep -qF -- "$2" <<<"$1"; }
 show() {
   local line
-  while IFS= read -r line; do echo "      | $line"; done <<< "$1"
+  while IFS= read -r line; do echo "      | $line"; done <<<"$1"
 }
 # run <args>: the script once, with a fresh record. Sets OUT and RC.
 run() {
@@ -169,11 +169,17 @@ count_calls() {
 expect() {
   local name=$1 kind=$2 text=$3 want=${4:-} got
   case "$kind" in
-  rc_is) if [ "$RC" = "$text" ]; then ok "$name (exit $RC)"; else bad "$name: exit $RC, want $text"; show "$OUT"; fi ;;
-  says) if has_text "$OUT" "$text"; then ok "$name"; else bad "$name: the output does not say: $text"; show "$OUT"; fi ;;
+  rc_is) if [ "$RC" = "$text" ]; then ok "$name (exit $RC)"; else
+    bad "$name: exit $RC, want $text"
+    show "$OUT"
+  fi ;;
+  says) if has_text "$OUT" "$text"; then ok "$name"; else
+    bad "$name: the output does not say: $text"
+    show "$OUT"
+  fi ;;
   lacks) if has_text "$OUT" "$text"; then bad "$name: the output says: $text"; else ok "$name"; fi ;;
-  called) if has_text "$(cat "$CALLS" 2> /dev/null)" "$text"; then ok "$name"; else bad "$name: nothing was called with: $text"; fi ;;
-  uncalled) if has_text "$(cat "$CALLS" 2> /dev/null)" "$text"; then bad "$name: something was called with: $text"; else ok "$name"; fi ;;
+  called) if has_text "$(cat "$CALLS" 2>/dev/null)" "$text"; then ok "$name"; else bad "$name: nothing was called with: $text"; fi ;;
+  uncalled) if has_text "$(cat "$CALLS" 2>/dev/null)" "$text"; then bad "$name: something was called with: $text"; else ok "$name"; fi ;;
   count)
     got="$(count_calls "$text")"
     if [ "$got" = "$want" ]; then ok "$name ($got)"; else bad "$name: $got times, want $want"; fi
@@ -188,12 +194,18 @@ expect() {
 #   says <text> | lacks <text>
 expect_fed() {
   local name=$1 n=$2 kind=$3 a=${4:-} b=${5:-} fed got
-  if [ ! -f "$STDIN/$n" ]; then bad "$name: there was no login $n on stdin"; return; fi
+  if [ ! -f "$STDIN/$n" ]; then
+    bad "$name: there was no login $n on stdin"
+    return
+  fi
   fed="$(cat "$STDIN/$n")"
   case "$kind" in
   starts)
     got="$(head -n "$a" "$STDIN/$n")"
-    if [ "$got" = "$(printf '%b' "$b")" ]; then ok "$name"; else bad "$name: stdin starts with:"; show "$got"; fi
+    if [ "$got" = "$(printf '%b' "$b")" ]; then ok "$name"; else
+      bad "$name: stdin starts with:"
+      show "$got"
+    fi
     ;;
   rest)
     if tail -n "+$((a + 1))" "$STDIN/$n" | cmp -s - "$b"; then ok "$name"; else bad "$name: stdin after $a lines is not $b"; fi
@@ -365,7 +377,7 @@ expect_fed "no request names stdout by a path" 1 lacks "/dev/stdout"
 # crush 1.0.0 exits on a working directory it cannot stat, and root's is one:
 # lars' commands leave the caller's directory first. runuser is a fake here
 # that only drops its own arguments, so the test's user stands in for lars.
-cat > "$fake/runuser" <<'EOF'
+cat >"$fake/runuser" <<'EOF'
 #!/usr/bin/env bash
 while [ "$1" != -- ]; do shift; done
 shift
@@ -380,9 +392,9 @@ unreadable=0
 stat_ok=1
 if cd "$tmp/locked"; then
   chmod 000 .
-  stat . > /dev/null 2>&1 || unreadable=1
+  stat . >/dev/null 2>&1 || unreadable=1
   stat_ok=0
-  as_lars stat . > /dev/null 2>&1 && stat_ok=1
+  as_lars stat . >/dev/null 2>&1 && stat_ok=1
   chmod 700 "$tmp/locked"
   cd "$tmp" || exit 1
 fi
@@ -411,28 +423,28 @@ echo "--- the app"
 if [ -z "$app" ]; then
   echo "skip   the app: not given (app=<store path of the deploy-broadwell program>)"
 else
-app_dir="$(dirname "$app")"
-if [ -x "$app" ]; then ok "the app's program is executable"; else bad "the app's program is not executable: $app"; fi
-if [ -f "$app_dir/broadwell-verify.sh" ] && cmp -s "$app_dir/broadwell-verify.sh" "$verifyScript"; then
-  ok "the app ships the verify script beside its wrapper, unchanged"
-else
-  bad "the app does not ship scripts/broadwell-verify.sh beside its wrapper"
-fi
-app_text="$(cat "$app" 2> /dev/null)"
-for tool in coreutils gnugrep jq- nixos-rebuild openssh ssh-to-age; do
-  if grep -qF -- "-$tool" <<< "$app_text"; then
-    ok "the wrapper puts $tool on PATH"
+  app_dir="$(dirname "$app")"
+  if [ -x "$app" ]; then ok "the app's program is executable"; else bad "the app's program is not executable: $app"; fi
+  if [ -f "$app_dir/broadwell-verify.sh" ] && cmp -s "$app_dir/broadwell-verify.sh" "$verifyScript"; then
+    ok "the app ships the verify script beside its wrapper, unchanged"
   else
-    bad "the wrapper does not put $tool on PATH"
+    bad "the app does not ship scripts/broadwell-verify.sh beside its wrapper"
   fi
-done
-# The wrapper as shipped: no fake is needed for these two.
-OUT="$("$app" --help 2>&1)"
-RC=$?
-if [ "$RC" -eq 0 ] && has_text "$OUT" "or verify:"; then ok "the shipped wrapper answers --help"; else bad "the shipped wrapper does not answer --help (exit $RC)"; fi
-OUT="$("$app" frobnicate 2>&1)"
-RC=$?
-if [ "$RC" -eq 1 ] && has_text "$OUT" "nothing was deployed"; then ok "the shipped wrapper refuses an unknown action"; else bad "the shipped wrapper does not refuse an unknown action (exit $RC)"; fi
+  app_text="$(cat "$app" 2>/dev/null)"
+  for tool in coreutils gnugrep jq- nixos-rebuild openssh ssh-to-age; do
+    if grep -qF -- "-$tool" <<<"$app_text"; then
+      ok "the wrapper puts $tool on PATH"
+    else
+      bad "the wrapper does not put $tool on PATH"
+    fi
+  done
+  # The wrapper as shipped: no fake is needed for these two.
+  OUT="$("$app" --help 2>&1)"
+  RC=$?
+  if [ "$RC" -eq 0 ] && has_text "$OUT" "or verify:"; then ok "the shipped wrapper answers --help"; else bad "the shipped wrapper does not answer --help (exit $RC)"; fi
+  OUT="$("$app" frobnicate 2>&1)"
+  RC=$?
+  if [ "$RC" -eq 1 ] && has_text "$OUT" "nothing was deployed"; then ok "the shipped wrapper refuses an unknown action"; else bad "the shipped wrapper does not refuse an unknown action (exit $RC)"; fi
 fi
 
 echo "--- $pass passed, $failed failed"

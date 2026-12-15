@@ -161,7 +161,9 @@ in
                 LAN_DNS = lan.dns;
               };
             in
-            lib.concatMapStringsSep "\n" (name: "${name}=${lib.escapeShellArg facts.${name}}") (builtins.attrNames facts)
+            lib.concatMapStringsSep "\n" (name: "${name}=${lib.escapeShellArg facts.${name}}") (
+              builtins.attrNames facts
+            )
             + "\n";
           # The address eth0 has before NetworkManager starts: the reference
           # for "the hardware address stayed" in the script.
