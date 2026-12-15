@@ -119,8 +119,30 @@ _: {
               CacheDirectoryMode = "0700";
               Environment = "XDG_CACHE_HOME=/var/cache/${runtimeDir}";
               UMask = "0022";
-              # The sampler pings the watchdog after every sample; a sample
-              # is seconds, so two minutes of silence is a wedged sampler.
+              # Before the sampler starts, the udev rules are applied once more
+              # to the i2c device nodes. hardware.i2c.enable ships the rule that
+              # gives the i2c group its devices, but udev applies a rule when a
+              # device event fires: a switch that adds the rule leaves the nodes
+              # that already exist as they were (root, 0600) until a reboot, so
+              # the sampler could not open the bus (generation 1055, 2026-12-15).
+              # The nodes belong to the i2c-dev subsystem; --subsystem-match=i2c
+              # names the adapters and reaches none of them. The "+" prefix runs
+              # the command as root outside the sandbox, because udevadm writes
+              # to /sys.
+              ExecStartPre = lib.optionals ddcWanted [
+                "+${pkgs.systemd}/bin/udevadm control --reload"
+                "+${pkgs.systemd}/bin/udevadm trigger --action=change --subsystem-match=i2c-dev"
+              ];
+              # The sampler pings the watchdog after every sample; a sample is
+              # seconds (a DDC/CI read gives up after 20 s), so two minutes of
+              # silence is a wedged sampler. The ping is a forked
+              # systemd-notify, and the service manager accepts WATCHDOG=1 from
+              # a child process only under NotifyAccess = "all": under "main"
+              # and "exec" every ping is dropped and the unit is killed at
+              # every timeout (generation 1055; probed with transient units on
+              # 2026-12-15). The limit stays the configured one, it does not
+              # shrink to twice the ping interval (same probe).
+              NotifyAccess = "all";
               WatchdogSec = "2min";
               ExecStart = "${sampler}/bin/display-telemetry loop ${telemetryFile} ${toString cfg.intervalSeconds} ${displayArgs}";
             }

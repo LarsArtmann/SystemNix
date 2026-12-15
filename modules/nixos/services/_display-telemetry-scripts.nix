@@ -24,7 +24,8 @@
       # desktop drives it, what the display reports over DDC/CI (power mode,
       # brightness, color preset, input source, volume, mute, its own
       # usage-hour counter, its firmware level). A display that does not
-      # answer reports "ddc": null; that is a sample, not a failure.
+      # answer reports "ddc": null and "ddc_error": why (permission, no-bus,
+      # timeout, partial, silent); that is a sample, not a failure.
       #
       # DDC/CI is read only while the connector is connected, enabled and
       # not blanked: a display the desktop has switched off is left alone.
@@ -110,18 +111,25 @@
         printf '%s' "$value"
       }
 
-      # One DDC/CI read of the reported features. Prints key=value lines;
-      # returns 1 when the display does not answer or answers incompletely.
-      # The hex spellings are ddcutil's --brief output. This monitor answers
-      # input source 0x00 while it shows its DisplayPort input (measured
-      # 2026-12-14 on the 31.5" LG: the capability string lists 0x0f for
-      # DisplayPort-1), so both read as DisplayPort-1.
+      # One DDC/CI read of the reported features. Sets ddc_reply to key=value
+      # lines; returns 1 when the display does not answer or answers
+      # incompletely, and then leaves ddcutil's output in ddc_raw and its exit
+      # status in ddc_rc for ddc_failure. It sets variables, it does not print:
+      # called in a $(...) it would set them in a subshell and the caller would
+      # read an empty output as "partial" (seen 2026-12-15). The hex spellings
+      # are ddcutil's --brief output. This monitor answers input source 0x00
+      # while it shows its DisplayPort input (measured 2026-12-14 on the 31.5"
+      # LG: the capability string lists 0x0f for DisplayPort-1), so both read
+      # as DisplayPort-1.
+      ddc_raw=""
+      ddc_rc=0
+      ddc_reply=""
       ddc_read() {
-        local reply
-        if ! reply=$(timeout --foreground "$ddc_timeout_seconds" ddcutil --bus "$1" getvcp 10 14 60 62 8D C0 C9 D6 --brief 2>&1); then
+        ddc_raw=$(timeout --foreground "$ddc_timeout_seconds" ddcutil --bus "$1" getvcp 10 14 60 62 8D C0 C9 D6 --brief 2>&1) || ddc_rc=$?
+        if [ "$ddc_rc" -ne 0 ]; then
           return 1
         fi
-        printf '%s\n' "$reply" | awk -v expected="$ddc_features" '
+        ddc_reply=$(printf '%s\n' "$ddc_raw" | awk -v expected="$ddc_features" '
           function hex(text,  value, position, digit) {
             value = 0
             for (position = 1; position <= length(text); position++) {
@@ -170,7 +178,32 @@
             next
           }
           END { if (seen != expected) exit 1 }
-        '
+        ')
+      }
+
+      # Why a DDC/CI read gave nothing, from ddcutil's output and status:
+      #   permission  the i2c device node is not open to this user (the udev
+      #               rule that gives it to the i2c group was not applied)
+      #   no-bus      the kernel gives the connector no i2c bus
+      #   timeout     ddcutil ran out of its time limit
+      #   partial     ddcutil ended, but the display did not answer every feature
+      #   silent      the bus is open and the display does not answer
+      ddc_failure() {
+        local text="$1" rc="$2"
+        if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+          printf 'timeout'
+        elif printf '%s' "$text" | awk 'BEGIN { IGNORECASE = 1 } /permission denied|eacces|not readable and writable|insufficient permission/ { found = 1 } END { exit found ? 0 : 1 }'; then
+          printf 'permission'
+        elif [ "$rc" -eq 0 ]; then
+          printf 'partial'
+        else
+          printf 'silent'
+        fi
+      }
+
+      # The first line ddcutil printed, cut to one journal line.
+      ddc_detail() {
+        printf '%s\n' "$1" | awk 'NF { print substr($0, 1, 160); exit }'
       }
 
       # key=value lines on stdin as one JSON object: a value that is JSON
@@ -188,7 +221,11 @@
           ddc_state[$connector]=$state
           case "$state" in
             answers) log "$connector: DDC/CI answers" ;;
-            silent) log "$connector: DDC/CI does not answer (no i2c bus, or the display is silent)" ;;
+            permission) log "$connector: DDC/CI unreadable: the i2c device is not open to the i2c group (the udev rule was not applied to the node)" ;;
+            no-bus) log "$connector: DDC/CI unreadable: the kernel gives this connector no i2c bus" ;;
+            timeout) log "$connector: DDC/CI read ran out of its $ddc_timeout_seconds s limit" ;;
+            partial) log "$connector: DDC/CI answers, but not every feature" ;;
+            silent) log "$connector: DDC/CI silent: the bus is open and the display does not answer" ;;
             skipped) log "$connector: DDC/CI not read (the desktop does not drive this display)" ;;
           esac
         fi
@@ -202,7 +239,7 @@
       }
 
       sample() {
-        local started collected='{}' spec connector mode dir status enabled dpms model serial bus reply
+        local started collected='{}' spec connector mode dir status enabled dpms model serial bus reply failure error detail
         started=$(date +%s)
         for spec in "''${displays[@]}"; do
           connector=''${spec%%:*}
@@ -214,15 +251,24 @@
           model=$(edid_descriptor "$dir" fc)
           serial=$(edid_descriptor "$dir" ff)
           reply=null
+          error=null
+          detail=""
           if [ "$mode" = plain ]; then
             :
           elif [ "$status" = connected ] && [ "$enabled" = enabled ] && [ "$dpms" = On ]; then
             bus=$(connector_bus "$dir") || bus=""
-            if [ -n "$bus" ] && reply=$(ddc_read "''${bus#i2c-}"); then
+            ddc_rc=0
+            if [ -z "$bus" ]; then
+              note_ddc_state "$connector" no-bus
+              error='"no-bus"'
+            elif ddc_read "''${bus#i2c-}"; then
               note_ddc_state "$connector" answers
-              reply=$(printf '%s\n' "$reply" | lines_to_json)
+              reply=$(printf '%s\n' "$ddc_reply" | lines_to_json)
             else
-              note_ddc_state "$connector" silent
+              failure=$(ddc_failure "$ddc_raw" "$ddc_rc")
+              detail=$(ddc_detail "$ddc_raw")
+              note_ddc_state "$connector" "$failure"
+              error=$(printf '%s' "$failure" | jq -R .)
               reply=null
             fi
           else
@@ -236,6 +282,8 @@
             --arg enabled "$enabled" \
             --arg dpms "$dpms" \
             --argjson ddc "$reply" \
+            --argjson ddc_error "$error" \
+            --arg ddc_error_detail "$detail" \
             --argjson displays "$collected" \
             '$displays + { ($connector): {
                  model: ($model | if . == "" then null else . end),
@@ -243,7 +291,12 @@
                  connected: ($status == "connected"),
                  enabled: ($enabled == "enabled"),
                  dpms: ($dpms | if . == "" then null else . end),
-                 ddc: $ddc
+                 ddc: $ddc,
+                 # Why ddc is null while the desktop drives the display:
+                 # permission, no-bus, timeout, partial or silent. Null
+                 # when the display answers or is not read.
+                 ddc_error: $ddc_error,
+                 ddc_error_detail: ($ddc_error_detail | if . == "" then null else . end)
                } }')
         done
         write_sample "$started" "$collected"
@@ -286,6 +339,9 @@
           while true; do
             sample
             if [ -n "''${NOTIFY_SOCKET:-}" ]; then
+              # The ping comes from a forked systemd-notify, which the service
+              # manager accepts only under NotifyAccess = "all" (the unit in
+              # display-telemetry.nix).
               systemd-notify WATCHDOG=1 || true
             fi
             sleep "$interval" || true

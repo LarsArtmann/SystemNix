@@ -356,11 +356,16 @@ _: {
       #                2026-12-14, the monitor then still answers DDC/CI,
       #                draws 0.0 W, and its connector still reads dpms On)
       #   silent       the desktop sends a picture and the display does not answer
+      #   unreadable   the desktop sends a picture and the sampler cannot open
+      #                the display's i2c bus (the udev rule was not applied to
+      #                the device node, or the connector has no bus): a fault
+      #                of this host, not of the display
       #   blank        the display is connected and the desktop sends nothing
       #   absent       the display is not connected: off, unplugged
       # The kernel's view alone cannot tell "showing" from "asleep": both
       # read connected, enabled and dpms On. A display without DDC/CI (the
-      # first argument false) is classified from the kernel's view only.
+      # first argument false) is classified from the kernel's view only. The
+      # sampler tells "unreadable" from "silent" in the sample's ddc_error.
       displayStateOf = readsDdc: connector: ''
         ${readingsOf connector}
         {% if not display['connected'] | default(false) %}
@@ -369,6 +374,8 @@ _: {
           blank
         {% elif not ${lib.boolToString readsDdc} %}
           showing
+        {% elif display['ddc_error'] | default("") in ["permission", "no-bus"] %}
+          unreadable
         {% elif reading['power_mode'] | default("") == "on" and (reading['input'] | default("")) is startswith("DisplayPort") %}
           showing
         {% elif reading['power_mode'] | default("") == "on" %}

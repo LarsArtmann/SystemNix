@@ -87,6 +87,13 @@ first_boot_entry_is_linux() {
   first="${order%%,*}"
   [[ -n $first ]] && efibootmgr 2>/dev/null | grep -q "^Boot$first\* Linux Boot Manager"
 }
+lid_state_readable() {
+  # Where nothing matches, the loop runs on the pattern itself, not a file.
+  local file
+  for file in /proc/acpi/button/lid/*/state; do
+    [ -r "$file" ]
+  done
+}
 sshd_setting() {
   local dump
   dump="$(sshd -T 2>/dev/null)" || return 1
@@ -327,6 +334,11 @@ if want hardware; then
   info "display controllers: $(lspci -n -d ::03xx 2>/dev/null | awk '{print $1, $3}' | tr '\n' ';')"
   info "microcode: $(dmesg 2>/dev/null | grep -i -m 2 "microcode" | sed 's/^\[[^]]*\] //' | tr '\n' ';')"
   info "backlight: $(for b in /sys/class/backlight/*; do printf '%s=%s/%s ' "$(basename "$b")" "$(cat "$b/brightness" 2>/dev/null)" "$(cat "$b/max_brightness" 2>/dev/null)"; done)"
+  # The lid backlight handler (platforms/nixos/broadwell/lid.nix) reads the
+  # kernel's lid state, and runs once at boot.
+  info "lid: $(cat /proc/acpi/button/lid/*/state 2>/dev/null | tr '\n' ';')"
+  check "the lid state is readable (the lid backlight handler reads it)" lid_state_readable
+  equals "the lid handler's last run ended in success" success "$(systemctl show -p Result --value broadwell-lid-backlight.service 2>/dev/null)"
   info "battery: $(cat /sys/class/power_supply/BAT0/capacity 2>/dev/null)% ($(cat /sys/class/power_supply/BAT0/status 2>/dev/null)), AC online: $(cat /sys/class/power_supply/AC/online 2>/dev/null)"
   info "rfkill: $(rfkill list 2>/dev/null | tr '\n' ';' | tr -s ' ')"
   # The wifi is not associated: wifi.scan-rand-mac-address=true gives an

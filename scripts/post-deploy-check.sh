@@ -3178,7 +3178,25 @@ if systemctl cat architecture-catalog-sync.service >/dev/null 2>&1; then
         grep -q '^architecture_catalog_fresh 1$' "$_acm_prom"; then
         report_pass "Architecture Catalog - freshness collector healthy (fresh=1, no scrape errors)"
       else
-        report_warn "Architecture Catalog - freshness flags degraded in $_acm_prom: $(grep -E '^architecture_catalog_(fresh|stamp_age|scrape_errors)' "$_acm_prom" | tr '\n' ' ') - hub CI or dist sync stale; check journalctl -u architecture-catalog-sync"
+        # Name the stale leg instead of offering both. Every successful sync
+        # writes a generation named for its own start time (YYYYMMDD-HHMMSSmmm,
+        # local time), so a generation under 3h old proves the sync leg (hourly
+        # timer) and leaves the hub CI build as the stale one. The sync journal
+        # was green through the 2026-11-03 (6 days) and 2026-12-09 (19 days)
+        # outages; the CI leg is read with the hub repo's scripts/ci-log.sh.
+        _cat_gen_dir=${_cat_root%/*}/generations
+        _cat_newest=$(find "$_cat_gen_dir" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort | tail -1) || _cat_newest=""
+        _cat_leg="sync leg unproven (no serving generation readable under $_cat_gen_dir) - check journalctl -u architecture-catalog-sync, then the hub CI"
+        if [ -n "$_cat_newest" ] &&
+          _cat_gen_epoch=$(date -d "${_cat_newest:0:8} ${_cat_newest:9:2}:${_cat_newest:11:2}:${_cat_newest:13:2}" +%s 2>/dev/null); then
+          _cat_gen_age=$(( ($(date +%s) - _cat_gen_epoch) / 3600 ))
+          if [ "$_cat_gen_age" -lt 3 ]; then
+            _cat_leg="sync leg green (generation $_cat_newest is under 3h old), so the hub CI build is the stale one - read it with scripts/ci-log.sh --list, then --why <run>, in the eventcatalog-hub checkout"
+          else
+            _cat_leg="sync leg stale too (newest generation $_cat_newest is ${_cat_gen_age}h old; the timer is hourly) - check journalctl -u architecture-catalog-sync first, then the hub CI with scripts/ci-log.sh"
+          fi
+        fi
+        report_warn "Architecture Catalog - freshness flags degraded in $_acm_prom: $(grep -E '^architecture_catalog_(fresh|stamp_age|scrape_errors)' "$_acm_prom" | tr '\n' ' ') - $_cat_leg"
       fi
     else
       report_warn "Architecture Catalog - collector textfile missing (first run pending; timer fires within 5 min)"
