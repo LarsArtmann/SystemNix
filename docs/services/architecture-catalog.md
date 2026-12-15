@@ -193,10 +193,20 @@ a hub guard that fails seconds after checkout when the tarball is missing
 or off its pin). Run #668 passed that guard and died at 09:30:44 with
 `RUN signal: terminated`: the 08:45 deploy's activation stopped the runner
 unit (a switch restarts `forgejo-runner-evo\x2dx2`), and a killed job is
-not retried; the next build is whatever the 6-hourly probe dispatches.
-That build is the first since #464 to reach error insights, the
-per-source governance lint and the site build (`@eventcatalog/core`
-^5.23.1 has not run there yet), so it may stop at a later step.
+not retried.
+
+**Third cause (run #670, the probe's dispatch at 13:18, the first build on
+the fixed tree):** it died at the `crm` export build. The mirror's crm tip
+`0e4ad83b` carried placeholder vendor hashes in its `flake.nix`
+(`sha256-AAAA…` for the `templ` 0.3.1100 override and for crm's own
+modules): `hash mismatch in fixed-output derivation
+…templ-0.3.1100-go-modules.drv`. The crm checkout filled both the same
+day (`f7f98d4c` at 12:21, `f3393723` at 13:46, on GitHub). CI clones the
+Forgejo mirror, which syncs every 2 hours, so the fix reaches a build at
+the probe's next dispatch (19:18) or at the next hub push. That build is
+the first since #464 to reach error insights, the per-source governance
+lint and the site build (`@eventcatalog/core` ^5.23.1 has not run there
+yet), so it may stop at a later step.
 
 The post-deploy §15 WARN names the stale leg: every successful sync writes
 a generation named for its start time, so a serving generation under 3 h
