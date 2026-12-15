@@ -12,6 +12,7 @@
 - [BFQ I/O Priority Tiers](#bfq-io-priority-tiers-evo-x2)
 - [Activation, profile anchoring & deploy exit codes](#activation-profile-anchoring--deploy-exit-codes)
 - [ExecCondition, Wants and blanket reset-failed](#execcondition-wants-and-blanket-reset-failed-2026-11-29)
+- [polkit reads a new action only after a reload, and a switch reloads a unit only with `X-ReloadIfChanged` (2026-12-15)](#polkit-reads-a-new-action-only-after-a-reload-and-a-switch-reloads-a-unit-only-with-x-reloadifchanged-2026-12-15)
 - [Boot mirror (Samsung 2nd boot disk)](#boot-mirror-samsung-2nd-boot-disk)
 - [Docker & Containers](#docker--containers)
 
@@ -106,15 +107,15 @@ The evo-x2 has a 2TB QLC NVMe (Lexar NQ790) with an SLC write cache that BTRFS C
 
 **Tier system** (lower BE priority = higher I/O precedence):
 
-| Tier              | Helper               | BFQ Class/Pri  | Services                                    | Purpose                                 |
-| ----------------- | -------------------- | -------------- | ------------------------------------------- | --------------------------------------- |
-| Interactive       | `ioTier.interactive` | BE/1           | sshd                                        | SSH must always respond                 |
-| Desktop           | `ioTier.desktop`     | BE/3           | niri, dms, pipewire, crush (wrapper)        | Compositor/audio must stay responsive   |
-| Service (default) | `ioTier.service`     | BE/4           | Most services                               | Default for unclassified services       |
-| Heavy DB          | `ioTier.heavyDB`     | BE/5           | clickhouse, monitor365-server               | Latency-sensitive databases             |
-| Background        | `ioTier.background`  | BE/6           | signoz, discordsync, browser-history        | Standard daemons tolerating I/O latency |
-| Build             | `ioTier.build`       | BE/7 + Nice=10 | nix-daemon, forgejo-runner, PMA             | Batch builds and CI — lowest BE         |
-| Maintenance       | `ioTier.maintenance` | idle + Nice=10 | fstrim, clamav                              | Only runs when nothing else needs I/O   |
+| Tier              | Helper               | BFQ Class/Pri  | Services                             | Purpose                                 |
+| ----------------- | -------------------- | -------------- | ------------------------------------ | --------------------------------------- |
+| Interactive       | `ioTier.interactive` | BE/1           | sshd                                 | SSH must always respond                 |
+| Desktop           | `ioTier.desktop`     | BE/3           | niri, dms, pipewire, crush (wrapper) | Compositor/audio must stay responsive   |
+| Service (default) | `ioTier.service`     | BE/4           | Most services                        | Default for unclassified services       |
+| Heavy DB          | `ioTier.heavyDB`     | BE/5           | clickhouse, monitor365-server        | Latency-sensitive databases             |
+| Background        | `ioTier.background`  | BE/6           | signoz, discordsync, browser-history | Standard daemons tolerating I/O latency |
+| Build             | `ioTier.build`       | BE/7 + Nice=10 | nix-daemon, forgejo-runner, PMA      | Batch builds and CI — lowest BE         |
+| Maintenance       | `ioTier.maintenance` | idle + Nice=10 | fstrim, clamav                       | Only runs when nothing else needs I/O   |
 
 **Usage:** Import `ioTier` from `lib/default.nix`, merge with `harden {}` via `mkMerge`:
 
@@ -150,6 +151,25 @@ serviceConfig = lib.mkMerge [
 
 - `harden{}`'s `RestrictSUIDSGID=true` (lib/systemd.nix) installs a seccomp deny-list that blocks chmod/fchmod/fchmodat/fchmodat2/mkdir/mknod/open(O_CREAT) whenever the REQUESTED mode carries a setuid or setgid bit — under a service's `|| true` cleanup idioms that failure is INVISIBLE, so an entire repair walk can be a silent no-op for weeks (the hermes dirs walk `chmod 2770` was: any drifted state dir could never re-converge, and the heal ran on every start forever). Any unit whose JOB is setting setgid/setuid modes needs `RestrictSUIDSGID = lib.mkForce false;` (hermes-perms-heal precedent).
 - The filter compares only the syscall's mode ARGUMENT: a chmod whose requested mode lacks sxid bits passes (numeric `0700` on a plain dir is fine), so ORDER matters when the target still carries setgid: strip the sxid bit first (`chmod g-s`), then apply the numeric mode. Empirically (VM, kernel 7.3, CapEff `0x1b` incl. CAP_FSETID): `chmod 0700` on a STILL-SETGID dir EPERMs; `chmod g-s` then `chmod 0700` converges to 700. Diagnose with a probe battery before trusting a theory — the first plausible explanation (kernel privilege check) was falsified by `CapEff` in the log.
+
+## polkit reads a new action only after a reload, and a switch reloads a unit only with `X-ReloadIfChanged` (2026-12-15)
+
+**What happened.** `modules/nixos/desktop/keepassxc-quick-unlock.nix` installs a polkit policy file into the system path. The running polkitd keeps watching its action directory by the inode `/run/current-system/sw/share/polkit-1/actions` had when it started, so after a switch the new generation's directory went unnoticed: the action shipped on 2026-12-08 and stayed unknown ("No action with action id org.keepassxc.KeePassXC.unlockDatabase") until a manual `systemctl reload polkit` on 2026-12-12.
+
+**Why a `reloadTriggers` entry alone cannot fix it** (read in the locked nixpkgs, `pkgs/by-name/sw/switch-to-configuration-ng/src/main.rs`):
+
+- `compare_units` returns "changed" for ANY difference outside a short ignore list. `X-Restart-Triggers` is not ignored, and the nixpkgs polkit unit sets it to the system path, which changes on nearly every switch.
+- `handle_modified_unit` then reloads only when the unit carries `X-ReloadIfChanged=true`. With the flag absent and `X-RestartIfChanged=false`, the unit is skipped. polkit has `restartIfChanged = false` on purpose: a restart would drop every registered authentication agent.
+- So a changed `X-Reload-Triggers` entry never reaches a reload in a switch that also changed the system path, which is every switch that changes anything in it.
+- nixpkgs puts a warning into `config.warnings` when a unit has both `reloadIfChanged = true` and a non-empty `reloadTriggers`.
+
+**The shape that works** (`systemd.services.polkit` in `platforms/nixos/system/networking.nix`; four assertions in `modules/nixos/desktop/keepassxc-quick-unlock.nix`; negative legs `polkitreload` in `scripts/negative-test-lints.sh`):
+
+- `reloadIfChanged = true`, `reloadTriggers = lib.mkForce [ ]`, and everything that must cause a reload as a `restartTriggers` entry (the rules file, the policy file): a change to one of them changes the unit, and the reload reads it.
+- A reload re-reads the action pool and the JavaScript rules only; registered authentication agents stay.
+- Read after a switch: polkitd's PID is unchanged (`systemctl show polkit.service -p MainPID`), the journal carries `Reloading Authorization Manager`, and `pkaction --action-id org.keepassxc.KeePassXC.unlockDatabase` prints the action. A failed reload is activation exit code 4.
+
+**Rules.** Never pair `reloadIfChanged` with `reloadTriggers` (the warning, and the trigger is dead anyway). Never "fix" a unit that is skipped on a switch by forcing a restart of something that holds registrations. Prove a reload from the daemon's PID and its journal line, never from the unit file.
 
 ## Boot mirror (Samsung 2nd boot disk)
 
