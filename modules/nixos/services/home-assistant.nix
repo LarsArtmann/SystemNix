@@ -686,7 +686,9 @@ _: {
               required = false;
               # An empty body: the gate refuses `text:` with nothing under
               # it ("Only one type can be specified").
-              selector.text = { type = "text"; };
+              selector.text = {
+                type = "text";
+              };
             };
           };
           sequence = [
@@ -1457,27 +1459,30 @@ _: {
             assertion = !displays.enable || config.services.display-telemetry.enable;
             message = "services.home-assistant.displays needs services.display-telemetry (the sampler that publishes the display telemetry file the display sensors read)";
           }
-          (let
-            # The metered plug sensors and the display sensors are joined
-            # into one template list. A merge that replaces the list instead
-            # of extending it (a "//" on the config, 2026-12-14) drops them
-            # from the YAML while every component still validates. This
-            # reads the list Home Assistant will load and names what is
-            # missing.
-            expected = [
-              "metered_plug_power"
-              "metered_plug_energy"
-              "metered_plug_cost_today"
-              "metered_plug_cost_this_month"
-              "metered_plug_cost_per_day"
-            ] ++ lib.optionals displays.enable (map (sensor: sensor.unique_id) displaySensors);
-            rendered = map (sensor: sensor.unique_id or null) (haConfig.template.sensor or [ ]);
-            missing = builtins.filter (uniqueId: !builtins.elem uniqueId rendered) expected;
-          in
-          {
-            assertion = missing == [ ];
-            message = "services.home-assistant: template sensors this module defines are missing from the configuration Home Assistant loads (a merge replaced the list?): ${builtins.concatStringsSep ", " missing}";
-          })
+          (
+            let
+              # The metered plug sensors and the display sensors are joined
+              # into one template list. A merge that replaces the list instead
+              # of extending it (a "//" on the config, 2026-12-14) drops them
+              # from the YAML while every component still validates. This
+              # reads the list Home Assistant will load and names what is
+              # missing.
+              expected = [
+                "metered_plug_power"
+                "metered_plug_energy"
+                "metered_plug_cost_today"
+                "metered_plug_cost_this_month"
+                "metered_plug_cost_per_day"
+              ]
+              ++ lib.optionals displays.enable (map (sensor: sensor.unique_id) displaySensors);
+              rendered = map (sensor: sensor.unique_id or null) (haConfig.template.sensor or [ ]);
+              missing = builtins.filter (uniqueId: !builtins.elem uniqueId rendered) expected;
+            in
+            {
+              assertion = missing == [ ];
+              message = "services.home-assistant: template sensors this module defines are missing from the configuration Home Assistant loads (a merge replaced the list?): ${builtins.concatStringsSep ", " missing}";
+            }
+          )
           {
             assertion = !cfg.pocketId.enable || pocketIdClientRegistered;
             message = "services.home-assistant: Pocket ID sign-in is on, but the Pocket ID client it needs is not registered. services.integration.home-assistant.oidc must be the client this module declares: the clientId under services.home-assistant.pocketId, callback ${url}/auth/oidc/callback, public with PKCE. Pocket ID refuses the sign-in redirect otherwise";
@@ -1527,8 +1532,13 @@ _: {
             assertion =
               !speech.enable
               || (
-                lib.toList (config.systemd.services."wyoming-piper-${speechServer}".serviceConfig.IPAddressDeny or [ ]) == [ "any" ]
-                && lib.toList (config.systemd.services."wyoming-piper-${speechServer}".serviceConfig.IPAddressAllow or [ ]) == [ "localhost" ]
+                lib.toList (
+                  config.systemd.services."wyoming-piper-${speechServer}".serviceConfig.IPAddressDeny or [ ]
+                ) == [ "any" ]
+                &&
+                  lib.toList (
+                    config.systemd.services."wyoming-piper-${speechServer}".serviceConfig.IPAddressAllow or [ ]
+                  ) == [ "localhost" ]
               );
             message = "services.home-assistant.announcements: the speech server must keep IPAddressDeny=any with IPAddressAllow=localhost: Home Assistant reaches it on loopback, and with the network open a voice file missing from the store would be fetched into the state directory instead of failing";
           }
@@ -1729,7 +1739,8 @@ _: {
             ];
             homepage = {
               name = "Home Assistant";
-              description = "Shelly plug metering: display power in W, energy and cost in PLN"
+              description =
+                "Shelly plug metering: display power in W, energy and cost in PLN"
                 + lib.optionalString speech.enable "; spoken announcements on the Google Cast speaker";
               icon = "home-assistant.png";
             };
