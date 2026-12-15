@@ -173,8 +173,8 @@ let
   # module). The module's own assertions are NOT checked here: they fire in
   # the VM node's system build, which is what the negative legs
   # (scripts/negative-test-lints.sh, group aimeter) build.
-  renderConfig =
-    settings:
+  renderConfigAt =
+    llamaChatSlots: settings:
     (pkgs.nixos {
       imports = [
         aiMeterModule
@@ -203,7 +203,7 @@ let
             # coupling leg re-renders it at 2.
             options.services.llama-chat.slots = lib.mkOption {
               type = lib.types.ints.positive;
-              default = 4;
+              default = llamaChatSlots;
             };
           }
         )
@@ -219,6 +219,7 @@ let
         }
       ];
     }).config;
+  renderConfig = renderConfigAt 4;
   renderModule = settings: (renderConfig settings).sops.templates."ai-meter-config".content;
 
   defaultRender = renderModule { };
@@ -367,8 +368,15 @@ let
       message = "priorityAgingSeconds and interactiveReserve must land inside the zai admission block beside its existing keys";
     }
     {
+      # The default render (no host extras) is the gate's own shape; the
+      # class-queue settings the host sets land on every gated upstream,
+      # this one included, which is why the server's slot count has to stay
+      # above any interactiveReserve.
       assertion =
-        upstreamByName.llama-chat.admission == {
+        let
+          gate = lib.findFirst (up: up.name == "llama-chat") null defaultConfig.upstreams;
+        in
+        gate.admission == {
           slot_only = true;
           max_concurrency = 4;
           max_wait_seconds = 330;
@@ -376,10 +384,19 @@ let
       message = "llama-chat must carry a slot-only gate of slots x 1 and the 330s cold-load budget, with no rejection code";
     }
     {
-      assertion = lib.sort builtins.lessThan (map (up: up.name) (builtins.filter (up: up ? admission) defaultConfig.upstreams)) == [
-        "llama-chat"
-        "zai"
-      ];
+      assertion =
+        upstreamByName.llama-chat.admission.interactive_reserve == 2
+        && upstreamByName.llama-chat.admission.priority_aging_seconds == 45;
+      message = "interactiveReserve and priorityAgingSeconds must reach the llama-chat gate too (they are host-wide class settings)";
+    }
+    {
+      assertion =
+        lib.sort builtins.lessThan (
+          map (up: up.name) (builtins.filter (up: up ? admission) defaultConfig.upstreams)
+        ) == [
+          "llama-chat"
+          "zai"
+        ];
       message = "only zai (learned allowance) and llama-chat (slot-only) may carry an admission block by default";
     }
     {
@@ -387,9 +404,9 @@ let
       # --parallel): a higher gate would only move the queue into the server.
       assertion =
         let
-          gate = lib.findFirst (up: up.name == "llama-chat") null (
-            builtins.fromJSON (renderModule { services.llama-chat.slots = 2; })
-          ).upstreams;
+          gate =
+            lib.findFirst (up: up.name == "llama-chat") null
+              (builtins.fromJSON (renderConfigAt 2 { }).sops.templates."ai-meter-config".content).upstreams;
         in
         gate != null && gate.admission.max_concurrency == 2;
       message = "the llama-chat gate must follow services.llama-chat.slots (a slots flip cannot leave it behind)";
