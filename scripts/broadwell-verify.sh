@@ -388,7 +388,7 @@ if want desktop; then
   # the session started carries the layout (platforms/nixos/broadwell/keyboard.nix).
   # The compositor's own environ is what it was started with: setenv leaves no
   # trace there, so every process is read.
-  has "labwc's session runs on the German layout" '^XKB_DEFAULT_LAYOUT=de$' "$(for environ in /proc/[0-9]*/environ; do tr '\0' '\n' < "$environ" 2>/dev/null; done)"
+  has "labwc's session runs on the German layout" '^XKB_DEFAULT_LAYOUT=de$' "$(for environ in /proc/[0-9]*/environ; do tr '\0' '\n' <"$environ" 2>/dev/null; done)"
   has "a Wayland socket exists for lars" '^wayland-' "$(ls "/run/user/$lars_uid/" 2>/dev/null)"
   check "foot runs in the session" pgrep -x foot
   check "the Helium user service exists" as_lars systemctl --user cat helium.service
