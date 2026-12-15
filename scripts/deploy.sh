@@ -19,16 +19,38 @@ sudo find "$DEPLOY_LOG_DIR" -type f -mtime +30 -delete 2>/dev/null || true
 # (query: journalctl -t systemnix-deploy), plus a 30-line context tail so a
 # post-mortem never depends on the terminal that died. Best-effort: the trap
 # itself must never mask the original exit code.
+#
+# "code=0" is not a verdict (2026-12-12, two runs): when the `sudo tee` above
+# stops reading, the next write raises SIGPIPE, bash dies on it and hands its
+# EXIT trap a status of 0 — the log then reads "deploy exited code=0" for a
+# run that stopped mid-battery with no summary and no switch (2026-12-11
+# 22:58 and 2026-12-12 21:23, both inside §11; reproduced on a scratch script:
+# a dead reader leaves an EXIT trap reporting 0 while the outer status is 141).
+# Two defences: a PIPE trap so the shell survives the write and the death is
+# recorded, and an end marker so a 0 without it is reported as UNFINISHED.
+DEPLOY_LOG_BROKEN=0
+DEPLOY_REACHED_END=0
+trap 'DEPLOY_LOG_BROKEN=1' PIPE
 deploy_exit_record() {
   local code=$?
   # SC2155: declare and assign separately — a single `local x="$(cmd)"`
   # masks the command's exit status with `local`'s.
   local summary
-  summary="deploy exited code=$code at $(date '+%F %T') after ${SECONDS}s (log: $DEPLOY_LOG_FILE)"
+  if [ "$code" -eq 0 ] && [ "$DEPLOY_REACHED_END" -eq 0 ]; then
+    # No verdict was reached, so 0 is not a success: either the log writer
+    # died (SIGPIPE) or the shell was signalled mid-run. Report it as what it
+    # is and exit non-zero, so no caller reads a truncated run as a deploy.
+    code=70
+    summary="deploy UNFINISHED code=$code at $(date '+%F %T') after ${SECONDS}s (no end-of-script marker: the log writer stopped reading or the shell was signalled mid-run — a SIGPIPE death reports 0 through this trap; log: $DEPLOY_LOG_FILE)"
+  elif [ "$DEPLOY_LOG_BROKEN" -eq 1 ]; then
+    summary="deploy exited code=$code at $(date '+%F %T') after ${SECONDS}s (the log writer died during the run, so this log's middle may be incomplete; log: $DEPLOY_LOG_FILE)"
+  else
+    summary="deploy exited code=$code at $(date '+%F %T') after ${SECONDS}s (log: $DEPLOY_LOG_FILE)"
+  fi
   echo "$summary" | sudo tee -a "$DEPLOY_LOG_FILE" >/dev/null 2>&1 || true
   printf '%s\n' "$summary" | timeout 10 sudo systemd-cat -t systemnix-deploy 2>/dev/null || true
   tail -n 30 "$DEPLOY_LOG_FILE" 2>/dev/null | timeout 10 sudo systemd-cat -t systemnix-deploy-tail 2>/dev/null || true
-  return "$code"
+  exit "$code"
 }
 trap deploy_exit_record EXIT
 
@@ -1515,3 +1537,8 @@ else
   echo "❌ Deploy aborted — fix pre-deploy failures first"
   exit 1
 fi
+
+# Reached only when the run finished its own work. The EXIT trap treats a 0
+# WITHOUT this marker as an unfinished run, because a SIGPIPE death reaches
+# it as 0 (see the note above deploy_exit_record).
+DEPLOY_REACHED_END=1
