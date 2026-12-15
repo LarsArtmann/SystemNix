@@ -162,6 +162,40 @@ fixed hub-side 2026-11-03 (lock regen to core 5.8.0 + a
 `.githooks/pre-commit` prevention gate, armed via `core.hooksPath`;
 remains owner-push-gated at report time).
 
+The hub's `stale-sources.yml` probe (every 6 h) answers OVERDUE once the
+served stamp is too old and dispatches one rebuild per probe. A rebuild
+that dies on a late step spends the whole source build first (about 21 min
+on this host), so a dead late step costs that much CI every 6 hours until
+it is fixed.
+
+**2026-11-26 17:47 to 2026-12-15, 19 days (the second outage of this
+shape):** the sync leg ran green every hour, the probe went OVERDUE 74
+times through 2026-12-15 01:17, and every build it dispatched died. Two
+hub-side causes in sequence, read from the hub's `scripts/ci-log.sh`:
+
+1. 85 build runs (#467 to #602) died within 11-39 s at the hub's
+   docs-index gate: a status report
+   (`docs/status/2026-11-26_17-15_career-funnel-catalog-truth-and-command-sourcing-status.md`)
+   was not named in the hub's `docs/status/README.md`. Cleared by 18:33 on
+   2026-12-09.
+2. 28 build runs (#603 to #662) built every source and then died at
+   `sha256sum: tools/erraudit/erraudit-v0.7.0-src.tgz: No such file or
+   directory`. Hub commit `0f14460` (2026-12-09 02:01, an unattributed
+   auto-commit) had deleted the vendored erraudit tarball and
+   `.buildflow.yml` from the working tree. The actor is not established;
+   the hub's `.buildflow.yml` had vanished the same way on 2026-11-14.
+
+The tarball was written back from `0f14460^` on 2026-12-15 04:41 and
+matches the pin in `scripts/error-insights.sh` (`f726f946…`). CI sees it
+with the next push of the hub to `origin` (agents never push). The first
+run after that push is the first since #464 to reach error insights, the
+per-source governance lint and the site build (`@eventcatalog/core`
+^5.23.1 has not run there yet), so it may stop at a later step.
+
+The post-deploy §15 WARN names the stale leg: every successful sync writes
+a generation named for its start time, so a serving generation under 3 h
+old proves the sync leg and leaves the hub CI build as the stale one.
+
 ## Operations
 
 - **Manual sync:** `sudo systemctl start architecture-catalog-sync` (idempotent;
