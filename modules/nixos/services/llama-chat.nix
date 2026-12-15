@@ -585,8 +585,8 @@ _: {
 
         ctxSize = lib.mkOption {
           type = lib.types.int;
-          default = 131072;
-          description = "Context window per slot, so per conversation (tokens); the iGPU posture sizes the server's total context as slots x ctxSize. Qwen4-35B-A3B is a hybrid recurrent/attention MoE: by the GGUF header's shapes only 10 of 41 layers keep a KV cache (2 kv heads x 256 dim -> ~20 KiB/token), so 128k costs ~2.5 GiB of KV at f16 and about half that at q8_0; native max is 1048576. 128k covers long email threads with tool-call history at ~27x the measured real turn (4.9k tokens). Measured in the server's own log on 2026-12-11 at 131072 with q8_0: a 1360 MiB KV buffer (131072 cells, 10 layers), a 63 MiB recurrent state and 625 MiB of compute buffers. After any bump read those lines again: llama.cpp's buffer plan decides, not this arithmetic.";
+          default = 204800;
+          description = "Context window per slot, so per conversation (tokens); the iGPU posture sizes the server's total context as slots x ctxSize. Qwen4-35B-A3B is a hybrid recurrent/attention MoE: by the GGUF header's shapes only 10 of 41 layers keep a KV cache (2 kv heads x 256 dim -> ~20 KiB/token), so 200k costs ~4.1 GiB of KV at f16 and about half that at q8_0; native max is 1048576. 200k is ~42x the measured real turn (4.9k tokens), enough for long email threads with tool-call history and for crush's agent loop; crush's plain and thinking lenses take this value as their --context-window, so its auto-compaction starts at 184,800 tokens. Measured in the server's own log on 2026-12-11 at 131072 with q8_0: a 1360 MiB KV buffer (131072 cells, 10 layers), a 63 MiB recurrent state and 625 MiB of compute buffers; 204800 cells is 1.5625x that cell count, so about 2.1 GiB of KV by the same shape (arithmetic, not measured). After any bump read those lines again: llama.cpp's buffer plan decides, not this arithmetic.";
         };
 
         slots = lib.mkOption {
@@ -597,9 +597,10 @@ _: {
             how many requests are decoded in one batch and how many
             conversations keep their KV context without a swap through the
             host prompt cache. Each slot owns ctxSize tokens of KV cache,
-            allocated at load and pinned in GTT: about 1.3 GiB per slot at
-            ctxSize 131072 with kvCacheType q8_0 (1360 MiB measured), about
-            2.5 GiB at f16, which MemoryMax does not bound. 1 (default)
+            allocated at load and pinned in GTT: about 2.1 GiB per slot at
+            the default ctxSize 204800 with kvCacheType q8_0 (1360 MiB
+            measured at 131072, scaled by the cell count), about 4.1 GiB at
+            f16, which MemoryMax does not bound. 1 (default)
             serializes every request,
             the posture from 2026-11-28 to 2026-12-11. Only the igpu
             accelerator renders it: on cpu a value other than 1 fails the
