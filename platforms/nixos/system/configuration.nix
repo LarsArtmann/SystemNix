@@ -1911,12 +1911,13 @@ in
       llama-chat.rocblasHipblaslt = true;
       # q8_0 KV cache. Qwen4-35B-A3B is hybrid, like the Qwen3.6 brain before
       # it: by the GGUF header's shapes 10 of 41 layers keep KV at
-      # ~20 KiB/token, so the 128k window drops from ~2.5 GiB to ~1.3 GiB and
+      # ~20 KiB/token, so the 200k window drops from ~4.1 GiB to ~2.1 GiB and
       # a KV read only rivals the active-weight read near full context. No
       # speed gain is expected at the measured real turn (4.9k tokens); the
       # saving is GTT. The router passes the key to every preset (Bonsai too).
       # Verified in the server's own log 2026-12-11: 1360 MiB of KV for
-      # 131072 cells at q8_0.
+      # 131072 cells at q8_0 (the then-default; 204800 cells scale by the
+      # cell count to about 2.1 GiB).
       llama-chat.kvCacheType = "q8_0";
 
       # Second brain on the SAME unit, zero cost until a request names it:
