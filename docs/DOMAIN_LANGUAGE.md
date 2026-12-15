@@ -95,7 +95,7 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | Term                  | Definition                                                                          |
 | --------------------- | ----------------------------------------------------------------------------------- |
 | **SigNoz**            | OpenTelemetry-native observability platform. Traces, metrics, logs                  |
-| **Gatus**             | Automated health check monitor. 352 endpoints (2026-12-14, counted on the evo-x2 configuration; the three Home Assistant checks and the two BTRFS pool checks are among them), Discord alerts on failure |
+| **Gatus**             | Automated health check monitor. 354 endpoints (2026-12-15, counted on the evo-x2 configuration; the five Home Assistant checks and the two BTRFS pool checks are among them), Discord alerts on failure |
 | **system-health**     | Prometheus textfile collector for systemd state, memory, GPUActive, DuckDB pressure |
 | **Post-deploy check** | Functional smoke test that verifies services work (not just that they're alive)     |
 | **Infra health bridge** | Loopback HTTP daemon of `services.infra-health` (`127.0.0.1:8114`, Go package `pkgs/infra-health`) that probes PostgreSQL and every enabled Redis server in their own protocol (SSLRequest, PING) and answers 200 `ok`, or 503 with one line per failing target; the Gatus checks "Infra Health Bridge", "PostgreSQL" and "Redis" and the PostgreSQL and Redis tiles of PapDashboard read its routes `/healthz`, `/postgres` and `/redis`. It replaces bare TCP-connect checks for infrastructure that speaks no HTTP |
@@ -121,10 +121,22 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 
 | Term | Definition |
 | --- | --- |
-| **Home Assistant** | nixpkgs `services.home-assistant` on `127.0.0.1:8117`, fronted as `hass.home.lan`. It has one job, reading the metered plug and pricing its energy; no other automation runs through it. Users sign in through Pocket ID: the `auth_oidc` custom component takes over Home Assistant's login page and links the Pocket ID user `lars` to the owner account at the first sign-in; every other Pocket ID identity is denied. The owner's password is the break-glass login, and the vHost is plain, because the sign-in is Home Assistant's own |
+| **Home Assistant** | nixpkgs `services.home-assistant` on `127.0.0.1:8117`, fronted as `hass.home.lan`. It has two jobs, reading the metered plug and pricing its energy, and speaking announcements on the speaker; no other automation runs through it. Users sign in through Pocket ID: the `auth_oidc` custom component takes over Home Assistant's login page and links the Pocket ID user `lars` to the owner account at the first sign-in; every other Pocket ID identity is denied. The owner's password is the break-glass login, and the vHost is plain, because the sign-in is Home Assistant's own |
 | **Metered plug** | The Shelly Plug M Gen3 behind an LG display, at `192.168.1.153` on the LAN, read by Home Assistant's `shelly` integration. The metered sensors take every `shelly` sensor by device: power is summed per device, energy is the largest reading per device (one Shelly switch exposes three entities with the energy class). A second plug joins without a config change. Until a plug reports a number the sensors are `unknown`, never 0 |
 | **Electricity price** | The `input_number.electricity_price` helper in PLN per kWh: what the owner pays, all-in. It starts at `services.home-assistant.energyPrice` (1.10) and is edited in the UI |
 | **HTTP settings store** | `/var/lib/hass/.storage/http`, where Home Assistant keeps bind address, port and trusted proxies from 2026.12 on. The module renders it at build time and the unit seeds it at the first start; a YAML `http:` block is only a five-minute trial there, and the module refuses one |
+
+## Speaker Announcements
+
+| Term | Definition |
+| --- | --- |
+| **Announcement** | One spoken message on the speaker, played by calling `script.announce` with a `message`, otherwise with the text of the `input_text.announcement` helper; the script is queued, so announcements play one after another |
+| **Speech server** | Wyoming Piper 2.5.4 on this host, unit `wyoming-piper-home-assistant.service`, listening on loopback only: it turns announcement text into speech, and Home Assistant exposes it as the entity `tts.piper` |
+| **Clip** | The audio file Home Assistant makes from a speech request and serves under `/api/tts_proxy/` |
+| **Clip address** | `services.home-assistant.announcements.clipAddress`, the plain HTTP address the speaker fetches a clip from; it is Home Assistant's `internal_url` |
+| **Clip listener** | The Caddy site at the clip address: it proxies the clip path to Home Assistant and answers 404 everywhere else |
+| **Speaker** | The Google Nest Audio as a Cast device, the media player `media_player.nestaudio6203` |
+| **Wyoming entry** | The one config entry made by hand (Settings, Devices and services, Add integration, Wyoming); the Cast entry appears by itself through mDNS discovery |
 
 ## Local AI
 
