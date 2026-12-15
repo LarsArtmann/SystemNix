@@ -762,6 +762,18 @@ in
         # sync_on_commit) on the next deploy — until then the twins are
         # kept in sync by dual-push (lead-engine precedent).
         "rack-twin"
+        # Flipped 2026-12-15 (forgejo-flip@nextd): was a GitHub pull mirror
+        # created 2026-11-18 as the Forgejo-CI activation precondition and
+        # lagging master. Native now with full import verified (master =
+        # GitHub HEAD, PRs carried); the flip attached the push mirror and
+        # the next push flowed to GitHub within seconds (sync_on_commit).
+        # HAS .github/workflows/ci.yml (billing-dead, kept for history +
+        # Dependabot per nextd AGENTS.md) AND .forgejo/workflows/ci.yml
+        # (the live gate): mirror pushes touching .github/workflows need
+        # the sync PAT workflow scope (gogenfilter precedent). Local dev
+        # origin = forgejo@forgejo.home.lan, `github` remote = fallback
+        # mirror target (audiblesync pattern).
+        "nextd"
       ];
       immich = {
         enable = true;
