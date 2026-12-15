@@ -1898,6 +1898,21 @@ in
       # Rollback = "cpu".
       llama-chat.accelerator = "igpu";
 
+      # 4 inference slots (2026-12-15, owner directive "set it to min 4";
+      # overrides the soak gate recorded in docs/services/llama-chat.md
+      # "Slots": the 2026-12-11 Qwen4 arms never completed, a load-time
+      # stall under memory pressure that the record says does not track
+      # the slot count, unlike the 2026-11-25 request-time wedge, which
+      # the explicit count + --no-kv-unified avoid). Renders --parallel 4
+      # --no-kv-unified and a 819200 total context: each slot keeps its
+      # own 204800-token window, q8_0 KV pins about 8.4 GiB of GTT over
+      # the 26.4 GiB of weights. ai-meter's slot_only gate derives
+      # max_concurrency 4 from this line (derived, not hand-copied).
+      # Deploy into a calm window: the load wants about 45 GiB of
+      # MemAvailable (38.8 GiB at edit time). Rollback: drop this line
+      # (default 1).
+      llama-chat.slots = 4;
+
       # Brain (2026-12-11, owner directive: the default AI model is
       # Qwen4-35B-A3B-Uncensored-AD-Q5_K_M): set in the module defaults
       # (modelPath, alias, loadMode, memoryMax — scripts/bench-cold-load.sh
