@@ -193,7 +193,7 @@ and prefills where the Qwen3.6 brain sat under load.
 
 - `/health` 200 after 111 s. The server's own log: weights loaded in 55 s, `load_mode = mmap`, `per_layer_token_embd.weight` "lazy read enabled", then 51 s more until the port listened.
 - Cost while loaded: 18 GB of `MemAvailable` plus 14.9 GB more in zram; cgroup peak 28.4 GB, no `high` or `max` event.
-- Buffers the server allocated (`--verbose`): 25,583 MiB of weights on `ROCm0` (GTT), 14,649 MiB + 515 MiB `CPU_Mapped`, KV 1,360 MiB (131072 cells, 10 layers, q8_0), recurrent state 63 MiB, compute buffers 571 MiB on the device and 54 MiB on the host. The 128k KV arithmetic in the `ctxSize` option holds.
+- Buffers the server allocated (`--verbose`): 25,583 MiB of weights on `ROCm0` (GTT), 14,649 MiB + 515 MiB `CPU_Mapped`, KV 1,360 MiB (131072 cells, 10 layers, q8_0), recurrent state 63 MiB, compute buffers 571 MiB on the device and 54 MiB on the host. The KV arithmetic in the `ctxSize` option holds (131072 cells then; 204800 now).
 - The six short probes repeated with the same verdicts (22-31 tok/s decode; the very first prompt spent 1.5 s in page-ins).
 
 Long prompts, each ending `finish_reason=stop` with a correct two-sentence answer about the records:
@@ -251,7 +251,7 @@ decode 32-39 tok/s and prefill 588-738 tok/s under live load, or the calm-ish
 | Change | Where | Verified | Expected | Rollback |
 | ----- | ----- | -------- | -------- | -------- |
 | `ROCBLAS_USE_HIPBLASLT=1` | `services.llama-chat.rocblasHipblaslt` | the unit's rocblas 7.2.4 names the variable and dlopens `libhipblaslt.so.1` by rpath; hipblaslt 7.2.4 ships gfx1151 code objects; the "on" arm benchmarked without a rocBLAS error | community: the largest ROCm prefill gain (one source: 349 to 986 tok/s pp512 on a 7B) | delete the line |
-| q8_0 KV cache | `services.llama-chat.kvCacheType` | a `[*]` INI key reaches the child's argv as `--cache-type-k q8_0` (llama.cpp 1.1.0, scratch router) | no speed gain at the 4.9k-token real turn; the 128k KV window halves, 2.6 to 1.3 GiB of GTT (Qwen3.6 figures; Qwen4's KV is the same size by its header shapes) | delete the line |
+| q8_0 KV cache | `services.llama-chat.kvCacheType` | a `[*]` INI key reaches the child's argv as `--cache-type-k q8_0` (llama.cpp 1.1.0, scratch router) | no speed gain at the 4.9k-token real turn; the KV window halves, 2.6 to 1.3 GiB of GTT at 128k (Qwen3.6 figures; Qwen4's KV is the same size by its header shapes, so the 200k default goes 4.1 to 2.1 GiB) | delete the line |
 
 Checked and NOT changed:
 
@@ -288,15 +288,16 @@ Checked and NOT changed:
   one fixed KV buffer and `-c` is the total context split over the slots,
   so every preset carries `slots x ctxSize`.
 - Budget: 10 of 41 layers keep KV at about 20 KiB per token, so one slot of
-  131072 tokens pins about 2.5 GiB of GTT at f16 and about 1.3 GiB at q8_0.
-  Allocated at load, not bounded by `MemoryMax`. Four slots are about 5.3 GiB
+  204800 tokens (the default) pins about 4.1 GiB of GTT at f16 and about
+  2.1 GiB at q8_0. Allocated at load, not bounded by `MemoryMax`. Four slots
+  are about 8.4 GiB
   of system RAM on top of the brain's 28.3 GB (26.4 GiB) of weights, and
   this host's `MemAvailable` ranged from 10 to 46 GiB in the 2026-12-11
   rehearsals. The host prompt cache parks a conversation's state in plain
   RAM, sized by its tokens (a parked Bonsai state of about 7,500 tokens was
   993 MiB): at Qwen4's 10.5 KiB per token a 65,000-token agent prompt parks
   at about 670 MiB, so the default `--cache-ram` of 8192 MiB holds about a
-  dozen of those beside the slots, or six full 131k contexts (arithmetic,
+  dozen of those beside the slots, or four full 200k contexts (arithmetic,
   not soaked).
 - Live verification (after a deploy):
 
@@ -305,7 +306,7 @@ Checked and NOT changed:
   curl -s http://127.0.0.1:8851/v1/models | /run/current-system/sw/bin/jq -r '.data[] | select(.status.value == "loaded") | .status.args | index("--port") as $i | .[$i + 1]'
   curl -s http://127.0.0.1:<port>/props | /run/current-system/sw/bin/jq '.total_slots' # the configured count
   journalctl -u llama-chat.service --since '-1h' -o cat | grep 'load_model: initializing'
-  # n_slots = <slots>, n_ctx_slot = 131072, kv_unified = 'false'
+  # n_slots = <slots>, n_ctx_slot = 204800, kv_unified = 'false'
   ```
 
 - Rollback: `services.llama-chat.slots = 1;` plus a deploy.
@@ -538,12 +539,15 @@ beside the plain entry, and a turn shows the reasoning as a block with
     elsewhere (configuration.nix etc., leaving this module's default stale)
     is INVISIBLE to that derive — pass `MODEL=<gguf>` to the bench
     explicitly in that case.
-- Context and thinking (2026-11-28, context doubled 2026-12-08): `ctxSize`
-  defaults to 131072. Qwen4-35B-A3B is a hybrid like the Qwen3.6 brain (one
-  full-attention layer in four): by its GGUF header's shapes 10 of 41 layers
-  keep a KV cache (~20 KiB/token), so 128k costs ~2.5 GiB at f16 and about
-  half at q8_0, and the native max is 1048576 — the old 32k default was a
-  leftover from the CPU era. Thinking is
+- Context and thinking (2026-11-28, context doubled 2026-12-08 and raised to
+  200k 2026-12-15): `ctxSize` defaults to 204800. Qwen4-35B-A3B is a hybrid
+  like the Qwen3.6 brain (one full-attention layer in four): by its GGUF
+  header's shapes 10 of 41 layers keep a KV cache (~20 KiB/token), so 200k
+  costs ~4.1 GiB at f16 and about half at q8_0, and the native max is
+  1048576 — the old 32k default was a leftover from the CPU era. Crush's
+  plain and thinking lenses take this value as their `--context-window`
+  (`_llama-chat-crush.nix`), so its auto-compaction starts at 184,800
+  tokens. Thinking is
   OFF server-side by default (`thinkingDefault = false`) because the InboxClean
   turn budget cannot absorb a 600-token think block; every consumer can override
   per request with `chat_template_kwargs: {"enable_thinking": true}` on
