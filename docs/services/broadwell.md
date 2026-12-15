@@ -87,7 +87,8 @@ machine's configuration: three were defects in the verify script, in sections no
 where crush 1.0.0 exits; the shell check's pattern matched no real passwd line; the ledger request named stdout by a path, which
 curl 8.23.0 refuses), and one was a profile NetworkManager had made for itself while `test` restarted it. Both are pinned by
 `checks.broadwell-deploy` now. The second verify passed with 66 lines, `switch` passed, the reboot took 35 s, and `verify` against
-the pinned toplevel passed with 67. `--calls` found z.ai at its concurrency limit, see [Open items](#open-items).
+the pinned toplevel passed with 67. `--calls` was dropped once by a full z.ai (429 after the door's 270 s, 51 calls waiting)
+and passed at 13:07: the completion with 200 in 137 s, the headless `crush run` with `RC-OK` in 249 s.
 
 Before the first byte is copied the app evaluates the configuration once and prints what it found: the address, whether
 the client key is armed, the door, the LAN profile. It stops, with nothing copied, on: a configuration that does not
@@ -289,10 +290,10 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
 
 ## Open items
 
-- `verify --calls` has no served call yet (2026-12-15): z.ai sat at its concurrency limit on evo-x2 the whole morning
-  (51 calls waiting at 12:39), so both metered calls were dropped after the door's 270 s. The key itself is proven (200 on
-  `/v1/stats`, and the dropped calls are counted under `crush-broadwell` on the meter). Run it again when z.ai has a slot.
 - The real lid movement is not seen yet (see [Desktop](#desktop)).
+- `verify --calls` depends on z.ai having a slot on evo-x2: its first run of 2026-12-15 (08:23) was dropped after the door's
+  270 s with 51 calls waiting, its second (13:01) was served. Read the queue before a run ([Traps](#traps)).
+- The laptop runs commit `4c398290f`. What the main tree gained after it reaches it with the next deploy.
 - The static address, the client key and the AI route are live since generation 2 (2026-12-15 08:08) and verified after the
   reboot.
 - `192.168.1.151`, the DNS backup node, still answered `broadwell.home.lan` with evo-x2's address on 2026-12-13 (a
