@@ -80,6 +80,15 @@ while the person who deployed is still there; `switch` only moves the boot defau
 boot-time half (the address before anything resolves, the key rendered at boot, crush's gate); the last `verify`
 proves the booted system against the configuration's toplevel.
 
+**How the first one went (2026-12-15, now generation 2).** It ran from a clean worktree of commit `4c398290f`, because other
+sessions were mid-edit in the main tree; the system it built, `xql3hfphgd1ddr8bj10a1arzm3pn7mps`, was the same derivation from both
+trees. `test` copied 55 paths and activated in 4 s. The first `verify --any-system` FAILED with four lines, none of them about the
+machine's configuration: three were defects in the verify script, in sections no VM runs (lars' commands began in root's home,
+where crush 1.0.0 exits; the shell check's pattern matched no real passwd line; the ledger request named stdout by a path, which
+curl 8.23.0 refuses), and one was a profile NetworkManager had made for itself while `test` restarted it. Both are pinned by
+`checks.broadwell-deploy` now. The second verify passed with 66 lines, `switch` passed, the reboot took 35 s, and `verify` against
+the pinned toplevel passed with 67. `--calls` found z.ai at its concurrency limit, see [Open items](#open-items).
+
 Before the first byte is copied the app evaluates the configuration once and prints what it found: the address, whether
 the client key is armed, the door, the LAN profile. It stops, with nothing copied, on: a configuration that does not
 evaluate; no static profile `broadwell-lan`; a machine it cannot reach; an armed key whose recipient the machine's
@@ -111,7 +120,7 @@ crushrc has the same route.
 
 **Reading the meter:** the calls are evo-x2's, under the client's name:
 `curl -s localhost:8108/metrics | grep 'ai_meter_requests_total{client="crush-broadwell"'` on evo-x2, before and
-after `verify --calls`.
+after `verify --calls` (the series of this client exist since its first call, on 2026-12-15).
 
 ### What verify proves
 
@@ -129,10 +138,10 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 | `network` | the default route leaves by the wired device; its permanent MAC did not change; `broadwell-lan` is active on it with the declared address, gateway, method and resolvers; no `Wired connection N`; each resolver is in `/etc/resolv.conf`; `broadwell.home.lan` resolves |
 | `disk`, `boot`, `hardware` | root is btrfs labelled `nixos-broadwell`, `/boot` vfat labelled `broadwell`, btrfs reports no device errors, zram swap; systemd-boot on the ESP with nixos entries, Linux first in the firmware boot order; i915 drives the panel and nouveau stays unloaded (battery, backlight, wifi and rfkill are reported); the lid state is readable and the lid handler's last run succeeded (laptop only) |
 | `desktop` | lars exists with fish, root and lars have no password, lars may sudo without one; crush runs as lars; the labwc session is up with a Wayland socket, `foot` and the Helium user service (laptop only: the VM has no GPU) |
-| `CALL=1`, `CRUSH=1` | one tiny chat completion through the door with the rendered key, and one headless `crush run` as lars (`--calls`) |
+| `CALL=1`, `CRUSH=1` | one tiny chat completion through the door with the rendered key, and one headless `crush run` as lars, both on zai (`--calls`); a 429 whose body names the concurrency limit is evo-x2's full ai-meter, which verify says in a line of its own |
 
 `CHECKS="system units key route network"` names the sections (an unknown name fails); the VM test runs exactly those
-five. A missing or malformed input is named as the caller's mistake before anything is read.
+five, so `door`, `hardware`, `desktop` and the two calls are proven only on the laptop.
 
 ## Desktop
 
@@ -150,9 +159,13 @@ script, `lid-backlight`, from acpid on every lid event. Closing it turns the bac
 `/run/broadwell-lid-backlight` (gone at the next boot); opening it gives that value back. The same script runs once at
 boot (`broadwell-lid-backlight.service`), so a machine started with the lid closed never lights the panel. Read what it
 did: `journalctl -b -u acpid -u broadwell-lid-backlight` (every run logs one line per backlight: off with the value it
-keeps, or back to that value). The script is proven
-against fake trees by `checks.broadwell-config` and runs in the VM's boot; **it has not been tried on the real lid yet**
-(the laptop was off the LAN when it was written).
+keeps, or back to that value). The script is proven against fake trees by `checks.broadwell-config` and runs in the VM's boot.
+**Tried on the laptop on 2026-12-15, with one gap.** After the activation the handler was run by hand with a false lid state and
+the real backlight: closed gave brightness 0, `bl_power` 4 and the saved value 937; a second closed event kept 937; open gave
+937 back and removed the saved file. acpid loaded the rule, `logind.conf` carries the two lines, and after the reboot the boot run
+ended in success. **Not seen yet: a real lid movement**, the ACPI event from the kernel to acpid. Close the lid, wait a few
+seconds, open it, then read `journalctl -b -u acpid`: `lid closed: backlight intel_backlight off (it was N)` and
+`lid open: backlight intel_backlight back to N`, and `uptime` must have grown across it (no suspend).
 
 Memory limits (`desktop.nix`): the session slice `user-1000` has `MemoryHigh = "4G"`, `MemoryMax = "6G"`; the Helium
 user service has `MemoryHigh = "2G"`, `MemoryMax = "3G"`; neither may use swap (`MemorySwapMax = 0`).
@@ -257,11 +270,30 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
   retired no-op in this nixpkgs.
 - **The repo's shared secret module (`modules/nixos/services/sops.nix`) is not imported**: its dnsblockd CA block is
   unguarded, so it would hand this host the CA private key.
+- **`crush` as lars needs a directory lars can read, and `crush run` one he can write**: crush 1.0.0 exits on a working
+  directory it cannot stat (`Failed to get current working directory`, from root's home), and keeps its project directory,
+  `.crush`, where it is started (`mkdir /.crush: permission denied`, from `/`). `as_lars` starts in `/`; the headless run of
+  `--calls` starts in a directory of lars' own under `/run/user/1000`, gone at the next boot. Both were answered by the
+  laptop on 2026-12-15.
+- **curl writes a body to `-o -`, never to a path that names stdout**: into a pipe, curl 8.23.0 fails with error 23
+  (`client returned ERROR on write`) and only the HTTP code is left.
+- **After `test` on a running machine NetworkManager may hold a profile it made itself** (`Wired connection N`,
+  autoconnect priority -999, under `/run`, gone at a reboot): it appears during the restart, before the declared profile is
+  active, and verify fails on it. `nmcli connection delete uuid <its uuid>` removes it; the declared profile stays active.
+  It did not come back after the reboot.
+- **A 429 from the door whose body names the concurrency limit is evo-x2's full ai-meter**, not this machine: the key was
+  accepted and the call was queued under `crush-broadwell`, then dropped at the door's 270 s. Read the queue as lars:
+  `curl -sS -H "Authorization: Bearer $(cat /run/secrets/ai-meter-client-key)" https://ai-meter-api.home.lan/v1/stats |
+  jq '.upstreams[] | select(.name=="zai") | .gate'` (`waiting` against `inflight` and `limit`).
 
 ## Open items
 
-- The static address, the client key and the AI route are not on the machine yet (2026-12-13): it has been off the LAN
-  since the install was verified. The deploy is the five steps above.
+- `verify --calls` has no served call yet (2026-12-15): z.ai sat at its concurrency limit on evo-x2 the whole morning
+  (51 calls waiting at 12:39), so both metered calls were dropped after the door's 270 s. The key itself is proven (200 on
+  `/v1/stats`, and the dropped calls are counted under `crush-broadwell` on the meter). Run it again when z.ai has a slot.
+- The real lid movement is not seen yet (see [Desktop](#desktop)).
+- The static address, the client key and the AI route are live since generation 2 (2026-12-15 08:08) and verified after the
+  reboot.
 - `192.168.1.151`, the DNS backup node, still answered `broadwell.home.lan` with evo-x2's address on 2026-12-13 (a
   generation behind; not this host's to deploy).
 - No armed VM test: the armed host is proven by evaluation, by evo-x2's real render, by the deploy app's recipient
