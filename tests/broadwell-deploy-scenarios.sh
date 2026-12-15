@@ -355,6 +355,58 @@ expect "a machine lost before the script ran is named as one" says "verify ended
 FACTS_JSON="$facts/quoted.json" run verify
 expect_fed "a value with a single quote arrives whole" 1 starts 3 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/it'\\''s'"
 
+# What the laptop answered on its first real verify (2026-12-15): three
+# defects no stand-in above can show, since the script is kept, never run.
+echo "--- the verify script's own legs"
+run verify
+expect_fed "the ledger goes to curl's own stdout" 1 says "-o - -w"
+expect_fed "no request names stdout by a path" 1 lacks "/dev/stdout"
+
+# crush 1.0.0 exits on a working directory it cannot stat, and root's is one:
+# lars' commands leave the caller's directory first. runuser is a fake here
+# that only drops its own arguments, so the test's user stands in for lars.
+cat > "$fake/runuser" <<'EOF'
+#!/usr/bin/env bash
+while [ "$1" != -- ]; do shift; done
+shift
+exec "$@"
+EOF
+sed -i "1s|^#!/usr/bin/env bash\$|#!$(command -v bash)|" "$fake/runuser"
+chmod +x "$fake/runuser"
+eval "lars_uid=1000
+$(sed -n '/^as_lars() {$/,/^}$/p' "$verifyScript")"
+mkdir "$tmp/locked"
+unreadable=0
+stat_ok=1
+if cd "$tmp/locked"; then
+  chmod 000 .
+  stat . > /dev/null 2>&1 || unreadable=1
+  stat_ok=0
+  as_lars stat . > /dev/null 2>&1 && stat_ok=1
+  chmod 700 "$tmp/locked"
+  cd "$tmp" || exit 1
+fi
+if [ "$unreadable" = 1 ]; then
+  if [ "$stat_ok" = 1 ]; then ok "lars' commands run from a directory lars can read"; else bad "lars' commands inherit a directory lars cannot read"; fi
+else
+  bad "the stand-in for a directory lars cannot read is readable here (this test must not run as root)"
+fi
+
+# A passwd line has seven fields, and the fifth may be empty or any name.
+fish_pattern="$(sed -n "s/^  has \"lars exists with fish\" '\([^']*\)'.*/\1/p" "$verifyScript")"
+passwd_line_matches() { grep -qE -- "$fish_pattern" <<<"$1"; }
+if [ -n "$fish_pattern" ]; then ok "the shell check's pattern is read from the script"; else bad "the shell check's pattern was not found in the script"; fi
+if passwd_line_matches 'lars:x:1000:100::/home/lars:/run/current-system/sw/bin/fish' && passwd_line_matches 'lars:x:1000:100:Lars Artmann:/home/lars:/nix/store/0000-fish/bin/fish'; then
+  ok "the shell check accepts a passwd line of lars with fish"
+else
+  bad "the shell check refuses a passwd line of lars with fish: $fish_pattern"
+fi
+if passwd_line_matches 'lars:x:1000:100::/home/lars:/run/current-system/sw/bin/bash' || passwd_line_matches 'lars:x:1000:100::/home/lars:/run/current-system/sw/bin/fishd'; then
+  bad "the shell check accepts a line whose shell is not fish"
+else
+  ok "the shell check refuses a shell that is not fish"
+fi
+
 echo "--- the app"
 if [ -z "$app" ]; then
   echo "skip   the app: not given (app=<store path of the deploy-broadwell program>)"

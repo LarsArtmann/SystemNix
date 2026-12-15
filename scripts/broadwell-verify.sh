@@ -79,7 +79,12 @@ lacks() {
 }
 want() { [[ $checks == all ]] || [[ " $checks " == *" $1 "* ]]; }
 lars_uid="$(id -u lars 2>/dev/null || echo 1000)"
-as_lars() { runuser -u lars -- env HOME=/home/lars XDG_RUNTIME_DIR=/run/user/"$lars_uid" "$@"; }
+# From a directory lars can read: the caller's may be root's home, and crush
+# 1.0.0 exits on a working directory it cannot stat ("Failed to get current
+# working directory"), which is what the laptop answered on 2026-12-15.
+as_lars() {
+  (cd / && runuser -u lars -- env HOME=/home/lars XDG_RUNTIME_DIR=/run/user/"$lars_uid" "$@")
+}
 key_mode() { stat -c '%U %G %a' "$1" 2>/dev/null | grep -qx 'lars users 400'; }
 first_boot_entry_is_linux() {
   local order first
@@ -112,9 +117,12 @@ sshd_says() {
 # One request to the door as lars, with the rendered key. Prints the body, a
 # newline, and the HTTP code. The key rides stdin into curl's header file
 # syntax (`-H @-`): neither in curl's command line nor on disk.
+# `-o -`, never a path that names stdout: curl 8.23.0 writes the body through
+# such a path into a pipe with error 23 ("client returned ERROR on write"),
+# and only the HTTP code is left.
 door_request() {
   local method=$1 path=$2 body=${3:-} max_time=${4:-30}
-  local args=(-sS --max-time "$max_time" -o /dev/stdout -w $'\n%{http_code}' -X "$method" -H @- "$base$path")
+  local args=(-sS --max-time "$max_time" -o - -w $'\n%{http_code}' -X "$method" -H @- "$base$path")
   if [[ -n $body ]]; then args+=(-H "Content-Type: application/json" -d "$body"); fi
   printf 'Authorization: Bearer %s\n' "$(cat "$key_path")" | runuser -u lars -- env HOME=/home/lars curl "${args[@]}"
 }
@@ -351,7 +359,8 @@ if want desktop; then
   for unit in greetd bluetooth; do
     check "unit $unit is active" systemctl is-active "$unit"
   done
-  has "lars exists with fish" "^lars:.:/home/lars:.*fish\$" "$(getent passwd lars)"
+  # A passwd line is name:password:uid:gid:GECOS:home:shell; GECOS may hold anything but a colon.
+  has "lars exists with fish" '^lars:[^:]*:[^:]*:[^:]*:[^:]*:/home/lars:[^:]*/fish$' "$(getent passwd lars)"
   sshd_says "ssh refuses passwords" passwordauthentication no
   sshd_says "sshd refuses root passwords" permitrootlogin prohibit-password
   sshd_says "sshd refuses interactive prompts" kbdinteractiveauthentication no

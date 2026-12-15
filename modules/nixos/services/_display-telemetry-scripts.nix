@@ -23,9 +23,11 @@
       # serial number) and, for a connector listed with ":ddc" while the
       # desktop drives it, what the display reports over DDC/CI (power mode,
       # brightness, color preset, input source, volume, mute, its own
-      # usage-hour counter, its firmware level). A display that does not
-      # answer reports "ddc": null and "ddc_error": why (permission, no-bus,
-      # timeout, partial, silent); that is a sample, not a failure.
+      # usage-hour counter, its firmware level, and where the display has
+      # them its picture mode, response time, adaptive sync, Black Stabilizer
+      # and gamma mode). A display that does not answer reports "ddc": null
+      # and "ddc_error": why (permission, no-bus, timeout, partial, silent);
+      # that is a sample, not a failure.
       #
       # DDC/CI is read only while the connector is connected, enabled and
       # not blanked: a display the desktop has switched off is left alone.
@@ -125,7 +127,7 @@
       ddc_rc=0
       ddc_reply=""
       ddc_read() {
-        ddc_raw=$(timeout --foreground "$ddc_timeout_seconds" ddcutil --bus "$1" getvcp 10 14 60 62 8D C0 C9 D6 --brief 2>&1) || ddc_rc=$?
+        ddc_raw=$(timeout --foreground "$ddc_timeout_seconds" ddcutil --bus "$1" getvcp 10 14 60 62 8D C0 C9 D6 15 F6 F7 F8 F9 FE --brief 2>&1) || ddc_rc=$?
         if [ "$ddc_rc" -ne 0 ]; then
           return 1
         fi
@@ -175,6 +177,60 @@
             else if ($4 == "x05") print "power_mode=off"
             else print "power_mode=" $4
             seen++
+            next
+          }
+          # LG-specific codes, optional: they do not count towards "answered",
+          # so a monitor without them still reads as answering. The names
+          # follow the DDC map of another Realtek-era LG (cweiske.de/
+          # protocols/lg-49U950A-W.htm, found 2026-12-15): the values this
+          # monitor reports match the defaults of that map (custom, fast,
+          # 50, mode 2), but nobody has compared them with its OSD yet. A
+          # code that map does not name stays its number.
+          $2 == "15" {
+            print "picture_mode_code=" $4
+            if ($4 == "x01") print "picture_mode=reader"
+            else if ($4 == "x06") print "picture_mode=color-weakness"
+            else if ($4 == "x0b") print "picture_mode=custom"
+            else if ($4 == "x0d") print "picture_mode=rts-game"
+            else if ($4 == "x0e") print "picture_mode=custom-game"
+            else if ($4 == "x0f") print "picture_mode=srgb"
+            else if ($4 == "x1c") print "picture_mode=fps-game-1"
+            else if ($4 == "x1d") print "picture_mode=fps-game-2"
+            else if ($4 == "x1e") print "picture_mode=fps"
+            else if ($4 == "x1f") print "picture_mode=rts"
+            else if ($4 == "x20") print "picture_mode=photo"
+            else if ($4 == "x27") print "picture_mode=hdr-effect"
+            else if ($4 == "x30") print "picture_mode=cinema"
+            else if ($4 == "x31") print "picture_mode=vivid"
+            else print "picture_mode=" $4
+            next
+          }
+          $2 == "F6" { print "energy_saving_code=" $4; next }
+          $2 == "F7" {
+            print "response_time_code=" $4
+            if ($4 == "x00") print "response_time=off"
+            else if ($4 == "x01") print "response_time=faster"
+            else if ($4 == "x02") print "response_time=fast"
+            else if ($4 == "x03") print "response_time=normal"
+            else print "response_time=" $4
+            next
+          }
+          $2 == "F8" {
+            print "adaptive_sync_code=" $4
+            if ($4 == "x00") print "adaptive_sync=off"
+            else if ($4 == "x02") print "adaptive_sync=basic"
+            else if ($4 == "x03") print "adaptive_sync=extended"
+            else print "adaptive_sync=" $4
+            next
+          }
+          $2 == "F9" { print "black_stabilizer=" hex(substr($4, 2)); next }
+          $2 == "FE" {
+            print "gamma_mode_code=" $4
+            if ($4 == "x02") print "gamma_mode=mode-1"
+            else if ($4 == "x03") print "gamma_mode=mode-2"
+            else if ($4 == "x04") print "gamma_mode=mode-3"
+            else if ($4 == "x13") print "gamma_mode=mode-4"
+            else print "gamma_mode=" $4
             next
           }
           END { if (seen != expected) exit 1 }
