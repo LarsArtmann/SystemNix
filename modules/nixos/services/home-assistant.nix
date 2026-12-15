@@ -376,7 +376,7 @@ _: {
           showing
         {% elif display['ddc_error'] | default("") in ["permission", "no-bus"] %}
           unreadable
-        {% elif reading['power_mode'] | default("") == "on" and (reading['input'] | default("")) is startswith("DisplayPort") %}
+        {% elif reading['power_mode'] | default("") == "on" and (reading['input'] | default("")).startswith("DisplayPort") %}
           showing
         {% elif reading['power_mode'] | default("") == "on" %}
           other-input
