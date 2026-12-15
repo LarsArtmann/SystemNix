@@ -92,6 +92,15 @@ _: {
             assertion = !ddcWanted || config.hardware.i2c.enable;
             message = "services.display-telemetry: a display with ddc = true needs hardware.i2c.enable (the i2c group and its /dev/i2c-* permissions)";
           }
+          {
+            # The sampler pings the watchdog from a forked systemd-notify, and
+            # the service manager accepts a child's ping only under "all": a
+            # merge that drops the setting makes the manager drop every ping
+            # and kill the unit at every timeout (generation 1055 looped about
+            # sixty times in one night, 2026-12-14/15).
+            assertion = config.systemd.services.display-telemetry.serviceConfig.NotifyAccess == "all";
+            message = "services.display-telemetry: the unit sets WatchdogSec and pings from a forked child, so NotifyAccess must stay \"all\" (under main or exec every ping is dropped and the watchdog kills the unit every two minutes)";
+          }
         ];
 
         systemd.services.display-telemetry = {

@@ -457,7 +457,12 @@
               # devt identity, not path identity: a replug can hand the same
               # by-id path to a different node (sd letter reuse), and a
               # foreign filesystem may sit at the mountpoint.
-              [ "$(stat -c %t:%T -- "$hsrc" 2>/dev/null || true)" = "$(stat -c %t:%T -- "$dev" 2>/dev/null || true)" ] || return 1
+              # stat -L on the configured device: it is a by-id SYMLINK, and
+              # a bare stat reads the link's own rdev (0:0). Without -L this
+              # comparison failed on every run from 2026-11-03 to 2026-12-15,
+              # so the fast path never ran and every activation tore the
+              # mount down (the runner lost its job on 12-15: #668, #674).
+              [ "$(stat -c %t:%T -- "$hsrc" 2>/dev/null || true)" = "$(stat -L -c %t:%T -- "$dev" 2>/dev/null || true)" ] || return 1
               timeout 10 ls -A "$mnt" >/dev/null 2>&1
             }
 

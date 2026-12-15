@@ -31,7 +31,7 @@ usage: nix run .#deploy-broadwell -- [action] [flake-url] [options]
                    configuration's toplevel (after `test`, which activates
                    without switching)
     --calls        also make one chat completion through the door and one
-                   headless crush run as lars (a few tokens upstream)
+                   headless crush run as lars (about 25,000 prompt tokens)
 
 The target is root@<broadwell.lanAddress> of the broadwell configuration (the
 static address of the laptop's wired jack);

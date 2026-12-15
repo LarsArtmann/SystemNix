@@ -450,6 +450,28 @@ else
   bad "the console keymap is not read from /etc/vconsole.conf"
 fi
 
+# The loop that reads every process's environment, as the script runs it: on a
+# live machine it finds a variable of a live process (the shell below exports
+# one, and the loop's own children inherit it) and prints no error, although
+# most environments are unreadable here and kernel threads have none.
+session_loop="$(sed -n 's/^  session_environments="\$(\(.*\))"$/\1/p' "$verifyScript")"
+if [ -n "$session_loop" ]; then
+  # A process exec'd with the variable, alive while the loop runs: bash's own
+  # environ stays the one it was started with, exported or not.
+  XKB_DEFAULT_LAYOUT=de sleep 120 &
+  with_layout=$!
+  session_environments="$(eval "$session_loop" 2>"$tmp/environ-errors")"
+  kill "$with_layout" 2>/dev/null
+  wait "$with_layout" 2>/dev/null
+  if [ ! -s "$tmp/environ-errors" ] && grep -qEx -- 'XKB_DEFAULT_LAYOUT=de' <<<"$session_environments"; then
+    ok "the session check reads a live process's environment and prints no error"
+  else
+    bad "the session check finds no live process with the layout, or prints errors: [$(head -c 200 "$tmp/environ-errors")]"
+  fi
+else
+  bad "the session check's loop was not found in the script"
+fi
+
 echo "--- the app"
 if [ -z "$app" ]; then
   echo "skip   the app: not given (app=<store path of the deploy-broadwell program>)"

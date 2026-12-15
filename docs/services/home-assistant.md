@@ -1,16 +1,18 @@
-# Home Assistant (meters the display behind the Shelly Plug M Gen3 and prices its energy)
+# Home Assistant (the display's energy cost and the health series the phone uploads)
 
 **Module:** `modules/nixos/services/home-assistant.nix` (`services.home-assistant`, enabled in `platforms/nixos/system/configuration.nix`)
-**Package:** nixpkgs `home-assistant` 2026.12.1 (the locked nixpkgs) with the `default_config`, `shelly` and `energy` components (and, since the announcements were switched on for evo-x2 on 2026-12-15, `cast` and `wyoming`)
+**Health and backup modules:** `home-assistant-health.nix` (`services.home-assistant.health`) and `home-assistant-backup.nix` (`services.home-assistant.dbBackup`) in the same directory, both on for evo-x2
+**Health and backup modules:** `home-assistant-health.nix` (`services.home-assistant.health`) and `home-assistant-backup.nix` (`services.home-assistant.dbBackup`) in the same directory, both on for evo-x2
+**Package:** nixpkgs `home-assistant` 2026.12.1 (the locked nixpkgs) with the `default_config`, `shelly` and `energy` components (and, live since generation 1058 on 2026-12-15, the `cast` and `wyoming` components of the announcements)
 **Listen:** `127.0.0.1:8117` (`lib/ports.nix` `home-assistant`; upstream's 8123 belongs to signoz-clickhouse-http on this host)
 **Web:** `https://hass.home.lan` (plain vHost: the sign-in is Home Assistant's own login page, which the `auth_oidc` custom component hands over to Pocket ID; never forward-auth on top)
-**State:** `/var/lib/hass` (the `hass` user's home, `0700`): owner account, the Shelly config entry, history, the utility-meter cycle totals; with the announcements also the Cast and Wyoming entries, made once (How to use it). Regenerable in minutes; not in the offsite Borg set.
-**Live:** since generation 1045 (unit start 2026-12-13 00:10:26); the fixed templates and the module's dashboard since generation 1047 (deployed 2026-12-13 17:07, unit start 16:43:35). The owner account exists since 2026-12-13 11:45 (the sign-in is kept off-repo, see How to use it), the plug is on the LAN at `192.168.1.153` since 11:29, its Shelly entry since 15:03, and the metered sensors read live (about 25 W, about 20 PLN a month at that power); the Pocket ID sign-in since generation 1049 (deployed 2026-12-14 04:17 to 04:48, unit start 04:27:20); the Gatus check in its redirect-free form live since 07:40 the same day (a raw switch of another session, in every profile generation from 1050 on), green from 07:44. The speaker announcements are switched on for evo-x2 since 2026-12-15 and were not deployed when this was written.
+**State:** `/var/lib/hass` (the `hass` user's home, `0700`): owner account, the Shelly config entry, history, the utility-meter cycle totals; with the announcements also the Cast and Wyoming entries, made once on 2026-12-15 (How to use it). Regenerable in minutes for the plug's half. Its history is the only copy of the phone's body series since 2026-12-15, so the database is copied to the pool every night (Health, the database copy); `/var/lib/hass` itself is not in the offsite Borg set.
+**Live:** since generation 1045 (unit start 2026-12-13 00:10:26); the fixed templates and the module's dashboard since generation 1047 (deployed 2026-12-13 17:07, unit start 16:43:35). The owner account exists since 2026-12-13 11:45 (the sign-in is kept off-repo, see How to use it), the plug is on the LAN at `192.168.1.153` since 11:29, its Shelly entry since 15:03, and the metered sensors read live (about 25 W, about 20 PLN a month at that power); the Pocket ID sign-in since generation 1049 (deployed 2026-12-14 04:17 to 04:48, unit start 04:27:20); the Gatus check in its redirect-free form live since 07:40 the same day (a raw switch of another session, in every profile generation from 1050 on), green from 07:44. The speaker announcements are live since generation 1058 (`system-1058`, deployed 2026-12-15 from the frozen worktree at commit `69368adbc` with `DEPLOY_FORCE_PRESSURE=2`: battery 156 passed, 0 failed, 18:39:10 to 19:23:29; the activation ended with exit code 4 because `pim-sync.service` failed to start, a unit that had failed before the deploy; the units since 18:54:20): `script.announce` and `input_text.announcement` existed right after the restart, the two config entries were made at about 19:33 and `tts.piper` and `media_player.nestaudio6203` appeared within a minute after them; the first live announcement, 19:38:29, reached the speaker 6.3 s later (Measured).
 **Research:** [../research/2026-12-11_display-power-cost-shelly-plug-m-home-assistant.md](../research/2026-12-11_display-power-cost-shelly-plug-m-home-assistant.md) (cost answer and sources), [../research/2026-12-10_home-assistant-fit-nest-audio-open-software-review.md](../research/2026-12-10_home-assistant-fit-nest-audio-open-software-review.md) (fit review)
 
 ## What it is and why
 
-The owner asked what it costs to run both LG displays of evo-x2 around the clock instead of leaving one in its auto-off mode, and bought a Shelly Plug M Gen3 (13 A / 3000 W, V/A/W/Wh metering) to measure it. Home Assistant reads the plug over the LAN and turns its kWh into PLN. That is what it was adopted for; nothing is automated through it.
+The owner asked what it costs to run both LG displays of evo-x2 around the clock instead of leaving one in its auto-off mode, and bought a Shelly Plug M Gen3 (13 A / 3000 W, V/A/W/Wh metering) to measure it. Home Assistant reads the plug over the LAN and turns its kWh into PLN. That is what it was adopted for. Since 2026-12-15 it has a second job: the body and activity series the owner's phone uploads (see Health). It reads, derives and shows; nothing is automated through it.
 
 It runs on the nixpkgs module `services.home-assistant`, which is upstream's "Core" install form. The Home Assistant project supports HA OS and Container only (it dropped Core at the end of 2025), and HA OS needs a hypervisor this host does not run. This is a doctrine exception the owner asked for: the cost is that upstream support pages assume HA OS.
 
@@ -18,7 +20,7 @@ The research note above holds the label-figure answer at 1.10 PLN per kWh: about
 
 The measured answer (2026-12-14, from the recorder, at 1.10 PLN per kWh): from 15:03 on 2026-12-13 to 14:36 on 2026-12-14 the display drew 24.3 to 24.8 W in every hour, around the clock, so a day of it costs about 0.65 kWh and 0.65 PLN and a month about 20 PLN. At 14:36:57 the plug's relay was switched off and on again (not by Home Assistant, which runs no automation; Home Assistant's browser session of the owner was last used at 14:36:50, seven seconds before); the relay has been on since 14:37:02 and the plug has reported 0.0 W, its lowest value, from 14:37:21 to 22:09. The off state of this display therefore costs nothing the plug can measure: left to switch itself off it saves the whole pro-rata of about 20 PLN a month, run around the clock it costs that. Not measured: the second display (no plug; its comparison rests on this display's figures), and which off state the display is in since 14:37 (its auto-off, or a sleep for want of a signal).
 
-The speaker announcements are its second job, switched on for evo-x2 on 2026-12-15 through `services.home-assistant.announcements.enable` (off by default; not deployed when this was written): the owner's Google Nest Audio becomes a media player through the Cast integration, and a local speech server (Wyoming Piper, its voice from the Nix store) turns the text of the action `script.announce` into speech. No cloud service is involved: the text is synthesized on this host, and the speaker fetches the clip over HTTP from it. The module defines no automation that speaks; each announcement is called by hand (How to use it).
+The speaker announcements are another job of this instance, switched on for evo-x2 on 2026-12-15 through `services.home-assistant.announcements.enable` (off by default; live since generation 1058 the same day): the owner's Google Nest Audio becomes a media player through the Cast integration, and a local speech server (Wyoming Piper, its voice from the Nix store) turns the text of the action `script.announce` into speech. No cloud service is involved: the text is synthesized on this host, and the speaker fetches the clip over HTTP from it. The module defines no automation that speaks; each announcement is called by hand (How to use it).
 
 ## Units
 
@@ -29,7 +31,7 @@ The speaker announcements are its second job, switched on for evo-x2 on 2026-12-
 
 The announcements add a listener of their own: the clip site at `http://192.168.1.150:8120` (`lib/ports.nix` `home-assistant-media`), a Caddy site that `modules/nixos/services/caddy.nix` renders from this module's `announcements.clipAddress` (one value, internal: the site and `homeassistant.internal_url` are both it). It is plain HTTP because the speaker fetches its clip over HTTP (it resolves no LAN name and trusts no private certificate); it proxies `/api/tts_proxy/*` to Home Assistant on the loopback port and answers 404 to everything else. Start order: `home-assistant.service` is ordered after and wants `wyoming-piper-home-assistant.service`, which spares the first announcement after a boot the speech entry's retry (Traps).
 
-`configuration.yaml` is rendered from `services.home-assistant.config` in the module. Everything that does not depend on the plug's entity ids is declarative; the owner account, the plug's config entry and the announcements' Wyoming entry are made in the UI once and live in `/var/lib/hass`.
+`configuration.yaml` is rendered from `services.home-assistant.config` in the module. Everything that does not depend on the plug's entity ids is declarative; the owner account, the plug's config entry and the announcements' two entries are made once (How to use it) and live in `/var/lib/hass`.
 
 Live on generation 1045 (read 00:19 to 00:57 on 2026-12-13, under the post-switch I/O storm): one process from the start (`NRestarts` 0), `MemoryCurrent` 346 to 407 MB of the 1 GiB, `memory.events` `high`, `max`, `oom` all 0, `CapEff` `0000000000003000`, `NoNewPrivs` 1, the listener on `127.0.0.1:8117` only at +9, +26 and +37 minutes (the seeded HTTP store holds past the five-minute trial), `/manifest.json` 200, `/auth/providers` 400 `onboarding_required`, the same through Caddy. The journal carries no `Setup failed`, `Invalid config`, `Pending HTTP config` or `not confirmed` line; its 10 `ERROR` lines are the flow noise described under Measured. No alert for it reached the Gatus alert relay in that hour.
 
@@ -59,6 +61,118 @@ The templates find the plug through the entity registry, not through `integratio
 `https://hass.home.lan/energy-cost` ("Energy cost" in the sidebar) shows the answer to the owner's question in two groups: what the load costs per day and per month if it ran like this all the time (power now and the two "at current power" costs), and what it really used (energy and cost today and this month, the price). A second tab holds the energy per day and the power of the last two days.
 
 The dashboard is declared in the module. `lovelace.dashboards."energy-cost"` in `configuration.yaml` names a file in YAML mode, the module renders that file (`/etc/home-assistant/energy-cost.yaml`), and the unit's `preStart` links it into `/var/lib/hass` at every start, so a new generation's dashboard shows without a copy step and a rebuilt instance gets it back without a UI step. An assertion fails the eval when the dashboard names an entity the module does not define (a typo there is a card reading "Entity not found", and no error anywhere at build time). The default dashboard is Home Assistant's own; the plug's own entities are under its "Devices" tile.
+
+## Health (the phone's series)
+
+In tree since 2026-12-15 (`home-assistant-health.nix` and `home-assistant-backup.nix`, both on for evo-x2); live with the next deploy. Proven before it, on a frozen copy of master `65d4428ae` with the change: Home Assistant's own config check is green on the merged YAML (12 components validated, among them `sensor`, `template`, `lovelace` and `input_number`; 0 failures, 0 warnings), the eval has no failing assertion, and the negative legs of group `hahealth` pass 7 of 7 (`CASES=hahealth,hahealth-control,homeassistant-control scripts/negative-test-lints.sh`).
+
+Since 2026-12-15 the companion app on the owner's phone ("motorola edge 60", Android 17, app 2026.12.3-full) uploads its sensors to Home Assistant, about 146 entities named `sensor.motorola_edge_60_<name>`. Among them are the body values openScale writes into Health Connect (openScale with openScale-sync; a weigh-in stays on the phone and reaches Home Assistant through the app): weight, body fat, body water, bone mass, lean body mass, basal metabolic rate. The daily counters come from the phone itself: steps, distance, floors, calories, hydration. There is no wearable: the entities for heart rate, sleep, blood pressure, oxygen, glucose and temperature exist and read `unknown`.
+
+The app registers the body sensors in base units and without a state class (`sensor.motorola_edge_60_weight` is `114700.0` in `g`): Home Assistant keeps their history but no long-term statistics, and a tile of one shows the raw number. `modules/nixos/services/home-assistant-health.nix` (`services.home-assistant.health`, on for evo-x2) derives readable sensors from them. It only reads: nothing in this repository writes to the phone, and the instance runs no automation.
+
+| Entity | Unit | Formula |
+| ------ | ---- | ------- |
+| `sensor.body_weight` | kg | The phone's weight in grams, divided by 1000. |
+| `sensor.body_mass_index` | | Weight in kg over the square of the height in m. The height is the phone's `height` sensor when it has a number, else the helper `input_number.body_height` (centimetres). `unknown` until a height exists. |
+| `sensor.body_fat` | % | The phone's body fat. |
+| `sensor.body_water`, `sensor.lean_body_mass`, `sensor.bone_mass` | kg | The phone's masses in grams, divided by 1000. |
+| `sensor.basal_metabolic_rate` | kcal/day | The phone's value. |
+| `sensor.active_calories`, `sensor.total_calories` | kcal | The phone's calorie counters (`total_increasing`), without the energy device class, which Home Assistant would convert to kWh. |
+| `sensor.last_weighed` | timestamp | When the phone's weight last changed. |
+| `sensor.weight_change_in_7_days`, `sensor.weight_change_in_28_days` | kg | Newest minus oldest weight of the last 7 and 28 days (the `statistics` platform). `0.0` while the window holds one value. |
+| `sensor.weight_7_day_average` | kg | Mean weight of the last 7 days. |
+| `sensor.body_fat_change_in_7_days` | % | Newest minus oldest body fat of the last 7 days. |
+
+A derived sensor renders `{{ none }}` when its source is `unknown`, `unavailable` or missing, so it is `unknown` and never a zero. The statistics sensors load their window from the recorder at every start, so they survive restarts as long as the recorder keeps the source (365 days). A window shorter than its full length shows what exists: the 28-day change is the change since the first recorded weigh-in until 28 days have passed.
+
+**Set the height once.** The tile "Body height" on the Health dashboard opens the helper; a value set there stays across restarts (the helper has no `initial`, so nothing overrides it). The index reads `unknown` until then.
+
+### The Health dashboard
+
+`https://hass.home.lan/health-overview` ("Health" in the sidebar; Home Assistant refuses a dashboard path without a hyphen, so not `/health`) has three tabs. **Body**: today's values, the trend tiles, weight by week and by month, body composition and body fat by month. **Activity**: today's steps, distance, calories and floors, and steps, distance and active calories by day for a week. **Phone**: battery, charging, connection, detected activity, the app version, and when the phone last reported. It is rendered the way the energy dashboard is (`/etc/home-assistant/health-overview.yaml`, linked into `/var/lib/hass` at every start), and the eval fails when it names an entity its module neither defines nor reads from the phone (`sensor.<phone>_*`, `binary_sensor.<phone>_*`).
+
+**Privacy.** The phone uploads what it is allowed to, among it the geocoded location (the home address), the public IP address, the Wi-Fi BSSID and network name, the SIM names, the text of the last notification and the last used app. None of these are on the Health dashboard. They are in the recorder database, which keeps 365 days, and so in its nightly copy on the pool, which the offsite Borg job carries to the StorageBox. To keep them out of both: switch those sensors off in the companion app (Settings > Companion app > Manage sensors); they then stop updating and their rows age out with the year.
+
+### The database copy
+
+Home Assistant keeps its history in one SQLite file, `/var/lib/hass/home-assistant_v2.db`, and the phone's series live nowhere else on this host. `modules/nixos/services/home-assistant-backup.nix` (`services.home-assistant.dbBackup`, on for evo-x2) copies it onto the pool every night through the house generator `lib/mkSqliteBackupUnit`: an online `.backup` of the live WAL database, `quick_check` on the copy, an atomic rename, and retention by age.
+
+| Unit | Runs as | Role |
+| ---- | ------- | ---- |
+| `home-assistant-backup-dir.service` | root | Creates `/mnt/pool/backups/home-assistant` on the pool (`mkPoolDirUnit`; mount-gated, so a detached pool is a clean dependency failure). |
+| `home-assistant-backup.service` | root, `CAP_DAC_READ_SEARCH` | Writes `/mnt/pool/backups/home-assistant/home-assistant-db-<date>.sqlite` and keeps 14 days. The capability lets root read behind the `0700` state directory; without it the script finds no database, exits 0 with "nothing to back up", and every night looks green. |
+
+`home-assistant-backup.timer` fires at 03:10 to 03:13 (between Signoz at 03:00 and CV at 03:17, before the restic pass at 05:45) and ten minutes after a boot, where a catch-up that lost to a slow pool device is replayed (an assertion keeps that trigger). The directory is registered with `services.restic-app-dumps`, and it lies in the offsite Borg path set (`/mnt/pool/backups`). The freshness row `services.backup-coordination.backups.home-assistant` feeds `backup_healthy{{backup="home-assistant"}}` and the Gatus check "Backup Freshness: home-assistant" (stale after 25 hours, alert to Discord).
+
+Size (measured 2026-12-15, read as root): 7.3 MB and 22,962 rows after 2.6 days, about 2.8 MB a day, so about 1 GB after a year and 14 GB as fourteen copies; the pool has 11 TB free. The phone is not what writes most of it: the first rows of a day are `sensor.display_telemetry`, the Shelly energy sensor and the plug's hours sensors.
+
+Restore, with the unit stopped and the broken file kept beside it:
+
+```bash
+systemctl stop home-assistant
+mv /var/lib/hass/home-assistant_v2.db "/var/lib/hass/home-assistant_v2.db.broken-$(date +%F)"
+rm -f /var/lib/hass/home-assistant_v2.db-wal /var/lib/hass/home-assistant_v2.db-shm
+install -o hass -g hass -m 0640 /mnt/pool/backups/home-assistant/home-assistant-db-<date>.sqlite /var/lib/hass/home-assistant_v2.db
+systemctl start home-assistant
+```
+
+A copy is read without touching it: `sqlite3 'file:/mnt/pool/backups/home-assistant/home-assistant-db-<date>.sqlite?immutable=1' 'select count(*) from states;'` (the header still says WAL; a plain read-only open would create sidecar files on the pool).
+
+## Health (the phone's series)
+
+In tree since 2026-12-15 (`home-assistant-health.nix` and `home-assistant-backup.nix`, both on for evo-x2); live with the next deploy. Proven before it, on a frozen copy of master `65d4428ae` with the change: Home Assistant's own config check is green on the merged YAML (12 components validated, among them `sensor`, `template`, `lovelace` and `input_number`; 0 failures, 0 warnings), the eval has no failing assertion, and the negative legs of group `hahealth` pass 7 of 7 (`CASES=hahealth,hahealth-control,homeassistant-control scripts/negative-test-lints.sh`).
+
+Since 2026-12-15 the companion app on the owner's phone ("motorola edge 60", Android 17, app 2026.12.3-full) uploads its sensors to Home Assistant, about 146 entities named `sensor.motorola_edge_60_<name>`. Among them are the body values openScale writes into Health Connect (openScale with openScale-sync; a weigh-in stays on the phone and reaches Home Assistant through the app): weight, body fat, body water, bone mass, lean body mass, basal metabolic rate. The daily counters come from the phone itself: steps, distance, floors, calories, hydration. There is no wearable: the entities for heart rate, sleep, blood pressure, oxygen, glucose and temperature exist and read `unknown`.
+
+The app registers the body sensors in base units and without a state class (`sensor.motorola_edge_60_weight` is `114700.0` in `g`): Home Assistant keeps their history but no long-term statistics, and a tile of one shows the raw number. `modules/nixos/services/home-assistant-health.nix` (`services.home-assistant.health`, on for evo-x2) derives readable sensors from them. It only reads: nothing in this repository writes to the phone, and the instance runs no automation.
+
+| Entity | Unit | Formula |
+| ------ | ---- | ------- |
+| `sensor.body_weight` | kg | The phone's weight in grams, divided by 1000. |
+| `sensor.body_mass_index` | | Weight in kg over the square of the height in m. The height is the phone's `height` sensor when it has a number, else the helper `input_number.body_height` (centimetres). `unknown` until a height exists. |
+| `sensor.body_fat` | % | The phone's body fat. |
+| `sensor.body_water`, `sensor.lean_body_mass`, `sensor.bone_mass` | kg | The phone's masses in grams, divided by 1000. |
+| `sensor.basal_metabolic_rate` | kcal/day | The phone's value. |
+| `sensor.active_calories`, `sensor.total_calories` | kcal | The phone's calorie counters (`total_increasing`), without the energy device class, which Home Assistant would convert to kWh. |
+| `sensor.last_weighed` | timestamp | When the phone's weight last changed. |
+| `sensor.weight_change_in_7_days`, `sensor.weight_change_in_28_days` | kg | Newest minus oldest weight of the last 7 and 28 days (the `statistics` platform). `0.0` while the window holds one value. |
+| `sensor.weight_7_day_average` | kg | Mean weight of the last 7 days. |
+| `sensor.body_fat_change_in_7_days` | % | Newest minus oldest body fat of the last 7 days. |
+
+A derived sensor renders `{{ none }}` when its source is `unknown`, `unavailable` or missing, so it is `unknown` and never a zero. The statistics sensors load their window from the recorder at every start, so they survive restarts as long as the recorder keeps the source (365 days). A window shorter than its full length shows what exists: the 28-day change is the change since the first recorded weigh-in until 28 days have passed.
+
+**Set the height once.** The tile "Body height" on the Health dashboard opens the helper; a value set there stays across restarts (the helper has no `initial`, so nothing overrides it). The index reads `unknown` until then.
+
+### The Health dashboard
+
+`https://hass.home.lan/health-overview` ("Health" in the sidebar; Home Assistant refuses a dashboard path without a hyphen, so not `/health`) has three tabs. **Body**: today's values, the trend tiles, weight by week and by month, body composition and body fat by month. **Activity**: today's steps, distance, calories and floors, and steps, distance and active calories by day for a week. **Phone**: battery, charging, connection, detected activity, the app version, and when the phone last reported. It is rendered the way the energy dashboard is (`/etc/home-assistant/health-overview.yaml`, linked into `/var/lib/hass` at every start), and the eval fails when it names an entity its module neither defines nor reads from the phone (`sensor.<phone>_*`, `binary_sensor.<phone>_*`).
+
+**Privacy.** The phone uploads what it is allowed to, among it the geocoded location (the home address), the public IP address, the Wi-Fi BSSID and network name, the SIM names, the text of the last notification and the last used app. None of these are on the Health dashboard. They are in the recorder database, which keeps 365 days, and so in its nightly copy on the pool, which the offsite Borg job carries to the StorageBox. To keep them out of both: switch those sensors off in the companion app (Settings > Companion app > Manage sensors); they then stop updating and their rows age out with the year.
+
+### The database copy
+
+Home Assistant keeps its history in one SQLite file, `/var/lib/hass/home-assistant_v2.db`, and the phone's series live nowhere else on this host. `modules/nixos/services/home-assistant-backup.nix` (`services.home-assistant.dbBackup`, on for evo-x2) copies it onto the pool every night through the house generator `lib/mkSqliteBackupUnit`: an online `.backup` of the live WAL database, `quick_check` on the copy, an atomic rename, and retention by age.
+
+| Unit | Runs as | Role |
+| ---- | ------- | ---- |
+| `home-assistant-backup-dir.service` | root | Creates `/mnt/pool/backups/home-assistant` on the pool (`mkPoolDirUnit`; mount-gated, so a detached pool is a clean dependency failure). |
+| `home-assistant-backup.service` | root, `CAP_DAC_READ_SEARCH` | Writes `/mnt/pool/backups/home-assistant/home-assistant-db-<date>.sqlite` and keeps 14 days. The capability lets root read behind the `0700` state directory; without it the script finds no database, exits 0 with "nothing to back up", and every night looks green. |
+
+`home-assistant-backup.timer` fires at 03:10 to 03:13 (between Signoz at 03:00 and CV at 03:17, before the restic pass at 05:45) and ten minutes after a boot, where a catch-up that lost to a slow pool device is replayed (an assertion keeps that trigger). The directory is registered with `services.restic-app-dumps`, and it lies in the offsite Borg path set (`/mnt/pool/backups`). The freshness row `services.backup-coordination.backups.home-assistant` feeds `backup_healthy{{backup="home-assistant"}}` and the Gatus check "Backup Freshness: home-assistant" (stale after 25 hours, alert to Discord).
+
+Size (measured 2026-12-15, read as root): 7.3 MB and 22,962 rows after 2.6 days, about 2.8 MB a day, so about 1 GB after a year and 14 GB as fourteen copies; the pool has 11 TB free. The phone is not what writes most of it: the first rows of a day are `sensor.display_telemetry`, the Shelly energy sensor and the plug's hours sensors.
+
+Restore, with the unit stopped and the broken file kept beside it:
+
+```bash
+systemctl stop home-assistant
+mv /var/lib/hass/home-assistant_v2.db "/var/lib/hass/home-assistant_v2.db.broken-$(date +%F)"
+rm -f /var/lib/hass/home-assistant_v2.db-wal /var/lib/hass/home-assistant_v2.db-shm
+install -o hass -g hass -m 0640 /mnt/pool/backups/home-assistant/home-assistant-db-<date>.sqlite /var/lib/hass/home-assistant_v2.db
+systemctl start home-assistant
+```
+
+A copy is read without touching it: `sqlite3 'file:/mnt/pool/backups/home-assistant/home-assistant-db-<date>.sqlite?immutable=1' 'select count(*) from states;'` (the header still says WAL; a plain read-only open would create sidecar files on the pool).
 
 ## Retention
 
@@ -95,7 +209,7 @@ If the instance is ever rebuilt (`/var/lib/hass` removed), the first-start steps
 3. In Home Assistant: Settings > Devices & services. The plug shows up under Discovered; confirm it. If it does not: Add integration, search Shelly, host `192.168.1.153`.
 4. Check the price: Settings > Devices & services > Helpers > "Electricity price".
 5. Read the values under Developer Tools > States with the filter `metered`.
-6. Make the Wyoming entry of the announcements again (Making the speaker speak below); the Cast entry is discovered again over mDNS by itself.
+6. Make the announcements' two entries again if they are not there (Making the speaker speak below): Wyoming by hand, and Google Cast too when it has not appeared by itself after a few minutes (it did within a minute on a fresh scratch instance, but not within 36 minutes on the live instance after a restart).
 
 Answering the cost question with the plug:
 
@@ -103,12 +217,12 @@ Answering the cost question with the plug:
 - `sensor.metered_plug_cost_per_day_at_current_power` and `sensor.metered_plug_cost_per_month_at_current_power` are the 24/7 cost of whatever is behind the plug at that moment.
 - After a day, `sensor.metered_plug_cost_today` is what the display really cost; the monthly cycle is the month so far.
 
-Making the speaker speak (the announcements, switched on for evo-x2 on 2026-12-15 and not deployed when this was written; after the deploy one step is left for the owner, the Wyoming entry):
+Making the speaker speak (the announcements, live for evo-x2 since generation 1058 on 2026-12-15; the two config entries are made, so no step is left for the owner):
 
 - The entities: `media_player.nestaudio6203` (the Google Nest Audio, "NestAudio6203", a media player through the Cast integration), `tts.piper` (the speech engine, the local speech server through the Wyoming entry), `input_text.announcement` (the helper: the text to say, at most 200 characters) and `script.announce` ("Announce on the speaker").
 - In the UI: the "Speaker" view of the Energy cost dashboard (`https://hass.home.lan/energy-cost`) shows the four. Type the text under "Text to say" and press "Announce"; the speaker's media control sits under it.
 - From a script, an automation or Developer Tools: call the service `script.announce` with `{"message": "..."}` (`POST /api/services/script/announce`); without `message` the helper's text is spoken. The script is queued, so a second call waits for the first clip to end (at most 10), and it speaks with the voice `en_GB-cori-high` unless `services.home-assistant.announcements.voice` names another (`en_US-ryan-high` and `de_DE-thorsten-high` are in the module's voice list).
-- The two config entries, made once and kept in `/var/lib/hass`. The Cast entry ("Google Cast") appears by itself: Home Assistant discovers the speaker over mDNS, nothing to do. The Wyoming entry (title `piper`) is made by hand: Settings > Devices & services > Add integration, Wyoming, host `127.0.0.1`, port 8119 (or once through the config-flow API). Without it there is no `tts.piper`.
+- The two config entries, made once and kept in `/var/lib/hass`. On a freshly onboarded scratch instance the Cast entry ("Google Cast") appeared by itself through mDNS discovery within a minute; on the live instance it had not appeared 36 minutes after the restart, and both entries were made through the config-flow API on 2026-12-15 at about 19:33: the Wyoming entry (title `piper`, host `127.0.0.1`, port 8119: the flow takes host and port) and the Cast entry (the flow needs no input, two steps). By hand in the UI: Settings > Devices & services > Add integration, Wyoming, and Google Cast if it is not there after a few minutes. Without the Wyoming entry there is no `tts.piper`; `tts.piper` and `media_player.nestaudio6203` appeared within a minute after the two entries were made.
 
 ## Measured (2026-12-11)
 
@@ -143,7 +257,7 @@ All on evo-x2 with the nixpkgs package at the locked revision.
 
 The arithmetic of the cost sensors was proven with two fake Shelly-style sensors (21.5 W, 0.423 kWh, price 1.04), on 2026.11.3 and again on 2026.12.1: power 21.5, energy 0.423, cost per day 0.54, cost per month 16.33. On 2026.12.1 the three cycle meters read `unknown` four seconds after the fake source appeared and 0.077 after the fake energy grew to 0.5 kWh (the growth, not the total), with cost today and this month 0.08: a cycle meter starts at 0 at the first change of its source (`start()` in the `utility_meter` sensor).
 
-**The announcements (2026-12-14/15).** Measured on evo-x2, on the speech server unit as the module defines it, and for the end to end on a scratch Home Assistant 2026.12.1 with the host's own configuration file. The live host had not been deployed with the announcements when this was written; nothing here is from it.
+**The announcements (2026-12-14/15).** Measured on evo-x2, on the speech server unit as the module defines it, and for the end to end on a scratch Home Assistant 2026.12.1 with the host's own configuration file; the last three rows are from the live instance, generation 1058, after the deploy of 2026-12-15.
 
 | Probe | Result |
 | ----- | ------ |
@@ -152,10 +266,13 @@ The arithmetic of the cost sensors was proven with two fake Shelly-style sensors
 | Memory of the speech server | Peak 279 MB (200%), 283 MB (no quota), 358 MB (800%). Idle for one hour: 657 ms of CPU, at most 93.6 MB. |
 | The whole chain, 2026-12-15 13:41:48 | `script.announce` answered 200; 6 s later the speaker (192.168.1.15) fetched `/api/tts_proxy/9_Z7CH6siRjDz0UqCM6N8w.mp3` from the address Home Assistant names and got 200 `audio/mpeg`, 26710 bytes; the player went from `off` to `idle` to `playing` to `idle`. |
 | The negative control: the same call with nothing listening at the clip address, 13:59 | The player stayed `off` and the journal logged `Failed to cast media <url> from internal_url (<url>). Please make sure the URL is: Reachable from the cast device and either a publicly resolvable hostname or an IP address`. That line is the signature of a broken speaker path (Monitoring). |
+| Generation 1058, 2026-12-15 (the announcements live) | Deployed from the frozen worktree at commit `69368adbc` with `DEPLOY_FORCE_PRESSURE=2` (the memory guard tripped every few minutes all day, so the entry gates could not pass): battery 156 passed, 0 failed, 18:39:10 to 19:23:29 (2659 s). The activation ended with exit code 4 because `pim-sync.service` failed to start, a unit that had failed before the deploy; it is not part of this feature. Profile generation `system-1058` (the deploy script repaired the profile anchor); the boot entry's `init=` is the running system, and the boot mirror's preferred entry is the same. Units since 18:54:20: the speech server logged `Ready` (one warning: one voice is not advertised because it needs an extra), Home Assistant active, Caddy active (its stop needed SIGKILL after the stop timeout, as at 17:57 with another session's restart), Gatus restarted 18:54:22. Listeners `127.0.0.1:8117`, `127.0.0.1:8119` and `192.168.1.150:8120`. The journal since the restart has no `No module named 'pychromecast'` any more; its only missing module is `automower_ble` (discovery of an integration the package does not carry). `script.announce` and `input_text.announcement` existed right after the restart; `tts.piper` and `media_player.nestaudio6203` appeared within a minute after the two entries were made (19:33, How to use it). |
+| The whole chain on the live instance, 2026-12-15 19:38:29 | `script.announce` answered 200; 6.3 s later, at 19:38:34, the speaker (192.168.1.15) fetched `GET /api/tts_proxy/BCfk7Op3phiiks6WW7Lglw.mp3` through the clip listener and got 200 with 38075 bytes (Caddy's access log `/var/log/caddy/access-http:__192.168.1.150:8120.log`, readable with sudo); the player went from `off` to `idle` to `playing`. The test set its volume to 0.08 first and put 0.3718 back afterwards. |
+| The two Gatus checks of the announcements, 2026-12-15 19:46 | 354 endpoints in its database; "Home Assistant Speech" 49 of 49 results OK (the connect takes 0.2 to 0.8 ms); "Home Assistant Speaker Path" 49 of 49 results OK (404 in 1.9 to 3.1 ms). |
 
 How the clip reaches the speaker, read in the source of Home Assistant 2026.12.1: `tts.speak` (`components/tts/entity.py`) calls `media_player.play_media` with a `media-source://tts/...` id and `announce: true`; `components/tts/media_source.py` resolves it to a URL under Home Assistant's internal URL, and the Cast integration hands that URL to the speaker's Default Media Receiver, which fetches it. So the speaker must be able to reach the clip address.
 
-Not verified: the live announcement on the deployed host, the speaker's behaviour while it plays music (interrupt, resume), and the latency of a whole announcement under a quiet load.
+Not verified: the speaker's behaviour while it plays music (interrupt, resume); the latency of a whole announcement under a quiet load (6.3 s from the call to the speaker's fetch under the load of 2026-12-15); and whether the Cast entry appears by itself on the live instance after a reboot or a restart (it did not within 36 minutes after the restart of 18:54).
 
 ## Security
 
@@ -191,6 +308,22 @@ Not verified: the live announcement on the deployed host, the speaker's behaviou
 - **Shelly RPC shape (firmware 1.8.99):** `POST http://<plug>/rpc` with `{"id": 1, "method": "Shelly.GetStatus"}`. The component keys carry their index (`"switch:0"`, not `switch` then `0`), and `Switch.SetConfig` wraps its fields in `config`; a wrong shape answers `-103 Missing or bad argument`. Never send `Switch.Set` from a probe: it is the relay.
 - **Provisioning the plug from its web page can lose the save while it retries a network.** The plug retries a stored network it cannot join every eleven seconds, and its setup network leaves the air for about four seconds each time. On 2026-12-11 five Wi-Fi passwords that the page reported as saved never reached the plug: `sys.cfg_rev` in `Shelly.GetStatus` stayed at 5, while any `WiFi.SetConfig` moves it (measured the same evening: 5 to 6, back to 7). Send the settings as one retried `WiFi.SetConfig` (the `sta` object carries `ssid`, `pass`, `enable`, `is_open`, `ipv4mode`, `ip`, `netmask`, `gw`, `nameserver`), then read `cfg_rev` back. Such a change needs no restart and the plug reconnects by itself; `Shelly.Reboot` is optional.
 - Jinja binds `| filter` tighter than `*`: a cost template needs the whole product in parentheses before `| round(2)`.
+- **The statistics platform's YAML schema takes neither `icon` nor `default_entity_id`** (2026.12.1): the build-time gate fails on both (`'default_entity_id' is an invalid option for 'sensor.statistics'`). Its entity id is the slug of its name, so the health module declares that id beside the name, an assertion checks that the two agree, and the dashboard tiles carry the icons.
+- **A dashboard's url path must contain a hyphen** (2026.12.1, `lovelace/const.py`): `lovelace.dashboards.health` fails the config check with `Url path needs to contain a hyphen (-)`. The Health dashboard is `health-overview`.
+- **`states('x') | float(none) / 1000` is `float(none / 1000)`.** Jinja binds `|` tighter than `/`, and the default is evaluated at once, so an `unknown` source raises `TypeError` at every render (2026-12-15 through `/api/template`). Write `(states('x') | float(none)) / 1000`, or `float(0)` where a zero is harmless.
+- A template sensor with `state_class: null` in the YAML is rejected (`expected SensorStateClass ... got None`): leave the key out for a timestamp sensor.
+- The phone's body sensors carry no state class: the recorder keeps their history but no long-term statistics. A derived sensor with `state_class: measurement` has both.
+- `lib.concatMapStrings` maps over a list in the locked nixpkgs (there is no `concatMapStringsChar`): `lib.strings.stringToCharacters` first for a string.
+- A new pool-leaf unit (`*-backup-dir`) needs its name in `services.io-tier-coverage-audit.allow` (mkdir-only I/O at boot) and in the provisioner list of `scripts/deploy.sh` (the deploy-restart audit), or the eval fails on one of the two.
+- A backup of a database behind a `0700` state directory runs as root with `CAP_DAC_READ_SEARCH` (`caps` of `mkSqliteBackupUnit`); a root that obeys the mode finds no file and reports success.
+- **The statistics platform's YAML schema takes neither `icon` nor `default_entity_id`** (2026.12.1): the build-time gate fails on both (`'default_entity_id' is an invalid option for 'sensor.statistics'`). Its entity id is the slug of its name, so the health module declares that id beside the name, an assertion checks that the two agree, and the dashboard tiles carry the icons.
+- **A dashboard's url path must contain a hyphen** (2026.12.1, `lovelace/const.py`): `lovelace.dashboards.health` fails the config check with `Url path needs to contain a hyphen (-)`. The Health dashboard is `health-overview`.
+- **`states('x') | float(none) / 1000` is `float(none / 1000)`.** Jinja binds `|` tighter than `/`, and the default is evaluated at once, so an `unknown` source raises `TypeError` at every render (2026-12-15 through `/api/template`). Write `(states('x') | float(none)) / 1000`, or `float(0)` where a zero is harmless.
+- A template sensor with `state_class: null` in the YAML is rejected (`expected SensorStateClass ... got None`): leave the key out for a timestamp sensor.
+- The phone's body sensors carry no state class: the recorder keeps their history but no long-term statistics. A derived sensor with `state_class: measurement` has both.
+- `lib.concatMapStrings` maps over a list in the locked nixpkgs (there is no `concatMapStringsChar`): `lib.strings.stringToCharacters` first for a string.
+- A new pool-leaf unit (`*-backup-dir`) needs its name in `services.io-tier-coverage-audit.allow` (mkdir-only I/O at boot) and in the provisioner list of `scripts/deploy.sh` (the deploy-restart audit), or the eval fails on one of the two.
+- A backup of a database behind a `0700` state directory runs as root with `CAP_DAC_READ_SEARCH` (`caps` of `mkSqliteBackupUnit`); a root that obeys the mode finds no file and reports success.
 - Caddy dials `localhost:8117` and the server binds `127.0.0.1` only; that works, but a second listener on `::1` would not be reached.
 - A transient-unit probe of this unit must pass its command on the `systemd-run` command line: `ProtectHome=yes` also hides `/run/user`, and `PrivateTmp=yes` hides `/tmp`, so a launcher file under either dies with exit status 203 (`EXEC`, "No such file or directory"). Inside such a unit `cp` needs its absolute path, and `SystemCallFilter` must be passed as two properties.
 - **The first-run dialog's last step creates four integrations, three of which cannot load on this build** (Measured, 2026-12-13 15:10). Finish onboarding through the API on a rebuilt instance: `POST /api/onboarding/core_config`, then delete the `shopping_list` and `google_translate` entries it creates; otherwise the owner's first sign-in starts with an error in the log and a failed integration under Settings.
@@ -209,9 +342,11 @@ Not verified: the live announcement on the deployed host, the speaker's behaviou
 - **`/auth/oidc/redirect` is a page once the sign-in cookie exists.** With it the route answers 200 and a script that navigates to Pocket ID; without it, 302 back to the welcome route. A probe of the sign-in door stops at the first 302 (`/auth/authorize` to `/auth/oidc/welcome`).
 - **`preferred_username` is the link.** The first sign-in links the Pocket ID identity to the password account whose username equals the token's `preferred_username`. Renaming the Pocket ID user afterwards leaves the link in place (it is stored by subject).
 - **An access token from the onboarding lives 30 minutes.** The access token that the code exchange at `/auth/token` hands out (the onboarding of the live instance, Measured) lives 1800 s, and after that it is no good; the refresh token mints the next one (`grant_type=refresh_token`). A script that holds the first token alone stops working after those 30 minutes. The long-lived token made in the UI and kept in `~/.config/home-assistant/api-token` does not expire that way; scripts use that one.
-- **The Wyoming entry is made by hand again after a rebuilt instance.** Both entries live in the instance's store, not in the YAML. On a rebuilt instance (`/var/lib/hass` removed) the Cast entry comes back through mDNS discovery by itself; the Wyoming entry (host `127.0.0.1`, port 8119) is the one step to repeat, in the UI or through the config-flow API, before `tts.piper` exists again.
+- **Do not count on the Cast entry appearing by itself: make both entries when one is missing.** Both entries live in the instance's store, not in the YAML. On a freshly onboarded scratch instance the Cast entry ("Google Cast") appeared by itself through mDNS discovery within a minute; on the live instance it had not appeared 36 minutes after the restart of 2026-12-15, and both entries were made through the config-flow API at about 19:33 (the Wyoming entry, title `piper`, host `127.0.0.1`, port 8119: the flow takes host and port; the Cast entry: the flow needs no input, two steps). So after a rebuilt instance (`/var/lib/hass` removed), or after a restart that leaves `media_player.nestaudio6203` missing: Settings > Devices & services > Add integration, Wyoming, and Google Cast if it is not there after a few minutes. Without the Wyoming entry there is no `tts.piper`. Whether the Cast entry appears by itself on the live instance after a reboot or a restart is not verified (Measured).
 - **A test announcement is spoken aloud wherever the speaker stands: lower its volume first and put it back after.** Read `volume_level` from the state of `media_player.nestaudio6203`, set a low level with `media_player.volume_set`, call `script.announce`, then set that level again (Verify by hand has the commands).
 - **The speech entry retries after a boot until the speech server is up.** Home Assistant's Wyoming entry retries until the speech server answers; `home-assistant.service` is ordered after and wants `wyoming-piper-home-assistant.service`, which spares the first announcement after a boot the retry; without that order the first announcement would meet it.
+- **The config gate does not fail on a script whose action names a service that does not exist.** Home Assistant checks the format of a service name only: a script that calls a service nothing provides (a typo in the name, or a service of an integration the instance does not carry) is green at the config check and fails at the first call. The eval legs catch a component dropped from `extraComponents`, not a wrong service name, so read the names of a new script against Developer Tools > Actions before the deploy (negative tests of the groups `homeassistant` and `homeassistant-control`, 2026-12-15: 31 passed, 0 failed, committed in `aae6f3a75`).
+- **`services.home-assistant.announcements.clipAddress` is read-only and internal: it comes from the module's default.** No configuration sets it; the clip address changes only in the module (`clipAddress = …` in `modules/nixos/services/home-assistant.nix`; the Caddy site and `homeassistant.internal_url` both read it), and the leg `announce-https-clip-address` of `scripts/negative-test-lints.sh` mutates that line for that reason (an `https://` clip address is a TLS site for Caddy and must fail eval).
 
 ## Verify by hand
 
@@ -231,13 +366,17 @@ curl -s -o /dev/null -w '%{http_code}\n' https://hass.home.lan/                 
 curl -s -o /dev/null -w '%{http_code}\n' https://hass.home.lan/auth/providers     # the same through Caddy
 curl -s -X POST http://192.168.1.153/rpc -H 'Content-Type: application/json' \
   -d '{"id":1,"method":"Shelly.GetStatus"}' | grep -o '"output":[a-z]*'   # true: the plug's relay is on
+systemctl list-timers home-assistant-backup.timer                         # the next 03:10 slot
+systemctl start home-assistant-backup.service && ls -l /mnt/pool/backups/home-assistant/   # one file per day
 ```
+
+The health sensors from a script that reads the off-repo token itself (the token never goes on a command line): `GET /api/states/sensor.body_weight` answers `114.7` with unit `kg`; `sensor.body_mass_index` is `unknown` until the height is set; `sensor.weight_change_in_7_days` is `0.0` until a second weigh-in is seven days old or the weight moved. `GET /api/lovelace/config/health-overview` answers the dashboard's three views as JSON, which proves the file parsed (Home Assistant reads a YAML dashboard at request time, not at the config check). The phone's own half: `GET /api/states/sensor.motorola_edge_60_weight`.
 
 The entity states without an account: Home Assistant's REST API needs the owner's token, but `/var/lib/hass/.storage/core.restore_state` holds every entity the instance created, readable as root: `sudo python3 -c 'import json,sys; [print(s["state"]["entity_id"], s["state"]["state"]) for s in json.load(open(sys.argv[1]))["data"]]' /var/lib/hass/.storage/core.restore_state | grep metered`. After onboarding the UI is the way: Developer Tools > States, filter `metered`. From a script: `GET /api/states` on `http://127.0.0.1:8117` with `Authorization: Bearer` and the off-repo token (no `sudo` needed; the script reads the token file itself, the token never goes on a command line).
 
 The build-time gate alone: `nix build --no-link -L '.#nixosConfigurations.evo-x2.config.services.home-assistant.configCheck'`; its build log ends with the JSON report. To probe a change to the gate or to a mutation of the YAML without a build: the derivation runs `PYTHONPATH=<the package's pythonPath> <python with homeassistant>/bin/python <the script> <a directory holding configuration.yaml>` (both paths are in `nix derivation show` of the gate's derivation), which takes about 15 seconds by hand.
 
-The announcements, once the deploy that carries them has happened (same place as the block above):
+The announcements, live since generation 1058 (same place as the block above; the three listeners are the ones the live host showed on 2026-12-15):
 
 ```bash
 ss -ltnH '( sport = :8119 or sport = :8120 )'   # 127.0.0.1:8119 (the speech server, loopback only) and 192.168.1.150:8120 (Caddy's clip listener); nothing on 0.0.0.0
@@ -247,28 +386,32 @@ curl -s -o /dev/null -w '%{http_code}\n' http://192.168.1.150:8120/             
 curl -s -o /dev/null -w '%{http_code}\n' http://192.168.1.150:8120/api/tts_proxy/healthcheck.wav    # 404: Caddy up and Home Assistant behind it (502 = Home Assistant down)
 ```
 
-A quiet announcement through the API. The token is read inside a shell substitution into the header, which curl takes from a process substitution: it is never printed and never on curl's command line.
+A quiet announcement through the API, the test that ran on the live instance at 19:38:29 on 2026-12-15 (Measured: volume 0.08 first, 0.3718 put back, the clip fetched 6.3 s after the call). The token is read inside a shell substitution into the header, which curl takes from a process substitution: it is never printed and never on curl's command line.
 
 ```bash
 P=http://127.0.0.1:8117; E=media_player.nestaudio6203
 auth() { printf 'Authorization: Bearer %s\n' "$(cat ~/.config/home-assistant/api-token)"; }
 call() { curl -s -o /dev/null -w '%{http_code}\n' -X POST -H @<(auth) -H 'Content-Type: application/json' -d "$2" "$P/api/services/$1"; }
 V=$(curl -s -H @<(auth) "$P/api/states/$E" | sed -n 's/.*"volume_level": *\([0-9.]*\).*/\1/p')   # the speaker's level, to put back
-call media_player/volume_set "{\"entity_id\":\"$E\",\"volume_level\":0.1}"                        # 200
+call media_player/volume_set "{\"entity_id\":\"$E\",\"volume_level\":0.08}"                       # 200
 call script/announce '{"message":"Announcement test"}'                                          # 200, and the speaker speaks
 call media_player/volume_set "{\"entity_id\":\"$E\",\"volume_level\":$V}"                       # 200, the level is back
 
 # The evidence of the one announcement
 journalctl -u home-assistant --since '-5 min' --no-pager | grep -c 'Failed to cast media'       # 0: no broken speaker path (Monitoring)
-sudo grep tts_proxy /var/log/caddy/access-http:__192.168.1.150:8120.log | tail -n 3            # the speaker (192.168.1.15) fetching /api/tts_proxy/<id>.mp3, status 200
+sudo grep tts_proxy /var/log/caddy/access-http:__192.168.1.150:8120.log | tail -n 3            # the speaker (192.168.1.15) fetching GET /api/tts_proxy/<id>.mp3, status 200 (the first live one at 19:38:34: BCfk7Op3phiiks6WW7Lglw.mp3, 38075 bytes)
 curl -s -H @<(auth) "$P/api/states/$E" | grep -o '"state": *"[a-z]*"'                          # idle afterwards (off before the first announcement, playing while the clip runs)
 ```
 
-The access file is the per-site one of the clip site (`access-<site>.log` with `/` as `_`, [caddy.md](./caddy.md), Logs).
+The access file is the per-site one of the clip site, `/var/log/caddy/access-http:__192.168.1.150:8120.log` (`access-<site>.log` with `/` as `_`, [caddy.md](./caddy.md), Logs); it is readable with sudo.
 
 ## Rollback
 
 `services.home-assistant.enable = false` in `platforms/nixos/system/configuration.nix`, then deploy. `/var/lib/hass` and the `hass` user stay behind; remove the directory by hand when the deployment is over for good.
+
+Health alone: `services.home-assistant.health.enable = false` in `platforms/nixos/system/configuration.nix`, then deploy. The dashboard, its sensors and the height helper go; the phone's own sensors stay. The database copy alone: `services.home-assistant.dbBackup.enable = false`, then deploy; the copies stay on the pool until their fourteen days pass.
+
+Health alone: `services.home-assistant.health.enable = false` in `platforms/nixos/system/configuration.nix`, then deploy. The dashboard, its sensors and the height helper go; the phone's own sensors stay. The database copy alone: `services.home-assistant.dbBackup.enable = false`, then deploy; the copies stay on the pool until their fourteen days pass.
 
 The sign-in alone: `services.home-assistant.pocketId.enable = false`, then deploy, returns the password login (the registry entry then carries no client and the package no component; the client stays registered in Pocket ID and is harmless). The `pocket-id-off` leg of `scripts/negative-test-lints.sh` keeps that state evaluating. Without a deploy, the password page is at `https://hass.home.lan/?skip_oidc_redirect=true`.
 

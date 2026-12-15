@@ -1795,6 +1795,27 @@
           touch $out
         '';
 
+        # The §29 display telemetry verdicts must never go quiet (two
+        # deploys of 2026-12-14/15 passed with the sampler's data path dead:
+        # a watchdog kill loop, an i2c bus it could not open, a template
+        # that fails at render). Fixture-driven through the SAME
+        # scripts/lib/display-telemetry-probe.sh post-deploy-check.sh
+        # sources, with wiring pins on the battery and a mutation leg.
+        post-deploy-display-telemetry-selftest =
+          pkgs.runCommand "post-deploy-display-telemetry-selftest"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-post-deploy-display-telemetry.sh "$scratch/scripts/test-post-deploy-display-telemetry.sh"
+              cp ${root}/scripts/lib/display-telemetry-probe.sh "$scratch/scripts/lib/display-telemetry-probe.sh"
+              cp ${root}/scripts/post-deploy-check.sh "$scratch/scripts/post-deploy-check.sh"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-post-deploy-display-telemetry.sh"
+              touch $out
+            '';
+
         # The PSI emitter's percent semantics must never drift back to
         # fractions (the T4 class: /proc/pressure speaks PERCENT, a 0.50
         # fraction threshold stood red for 8 days; 2026-11-12 fixture).

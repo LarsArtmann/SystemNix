@@ -44,6 +44,29 @@
 # Timer: daily 04:30 + 10m jitter — after the books backup (03:30) and off
 # the 01:00-03:00 btrbk peak. Persistent: downtime catches up.
 #
+# Freshness — a failing timer unit goes quiet after its first toast
+# (notify-failure@%n allows ONE toast per unit per hour), so the job is
+# watched by a stamp it advances, never by unit state: a run that completed
+# all three legs touches <stateDir>/last_success, and the house check module
+# (backup-coordination — the drive-paperless / google-sync "freshness
+# sentinel" pattern: its backup-health-metrics collector + one Gatus check
+# per row, "Backup Freshness: journal-documents", Discord alert) pages when
+# the stamp grows older than maxAgeHours. A dead timer, a failed run and a
+# never-run job all read as one stale row.
+#
+# Boot trigger — a Persistent catch-up fires at timers.target (boot+7 s) and
+# can lose to a slow device: the pool's device job has a 90 s timeout, the
+# mint dies `dependency` behind its RequiresMountsFor, and the catch-up's
+# stamp is already written, so nothing replays it before the next calendar
+# slot (2026-12-01 crush-daily-backup lesson, docs/agents/systemd.md). The
+# timer therefore carries a boot-settled second trigger (OnBootSec=10min,
+# the kdump-retention / bank-sync-qonto-corpus / miniflux-backup shape) and
+# is ordered after the pool mount (miniflux-backup): the boot leg runs once
+# the DAS has enumerated and paperless-web is up. That extra run per boot
+# is an idempotent no-op (every journal command is). The 10 min value is
+# self-pinned by an eval assertion (miniflux / immich precedent) so a later
+# edit cannot silently drop it.
+#
 # Nothing is enabled here: configuration.nix imports the module and sets
 # services.journal-documents.enable.
 { inputs, ... }: {
@@ -110,7 +133,8 @@
             State directory for the pulled documents.v1 export — deployment
             state, not books. Created and owned by the unit through
             StateDirectory, so it must live under /var/lib. The export is
-            overwritten on every run.
+            overwritten on every run; the freshness stamp (last_success)
+            lives here too.
           '';
         };
 
@@ -130,6 +154,18 @@
           type = lib.types.str;
           default = "*-*-* 04:30:00";
           description = "Pipeline calendar (local time). Default: daily 04:30, after the journal books backup (03:30) and off the 01:00-03:00 btrbk peak.";
+        };
+
+        maxAgeHours = lib.mkOption {
+          type = lib.types.ints.positive;
+          default = 25;
+          description = ''
+            Freshness budget of the backup-coordination row watching this
+            job: the row (and its own Gatus check) goes red when
+            <stateDir>/last_success is older than this. 25 fits the daily
+            default calendar — one missed run before the alert; raise it
+            together with the calendar.
+          '';
         };
 
         package = lib.mkOption {
@@ -158,6 +194,15 @@
               {
                 assertion = lib.hasPrefix "/var/lib/" cfg.stateDir;
                 message = "services.journal-documents.stateDir must live under /var/lib — StateDirectory creates and owns it: ${cfg.stateDir}";
+              }
+              {
+                # Self-pin (the 2026-12-01 consumed-catch-up class): read the
+                # RENDERED timer config, so a later edit dropping the
+                # boot-settled trigger fails eval instead of silently eating
+                # the next post-outage catch-up (miniflux-backup /
+                # immich-db-backup precedent).
+                assertion = !paperlessEnabled || (config.systemd.timers.journal-documents.timerConfig.OnBootSec or null) == "10min";
+                message = "journal-documents.timer: OnBootSec must stay 10min — without it the Persistent catch-up fires at timers.target before the DAS enumerates, the token mint dies behind the pool mount's device timeout, and the lost run is never replayed (2026-12-01 crush-daily-backup lesson)";
               }
             ];
           }
@@ -280,6 +325,9 @@
                 }
               ];
 
+              # Explicit: the freshness stamp is written with touch.
+              path = [ pkgs.coreutils ];
+
               script = ''
                 set -eu
                 JOURNAL=${lib.getExe' cfg.package "journal"}
@@ -299,17 +347,56 @@
                 # 3/3 stamp: write journal_entry_id back onto the archive
                 # documents.
                 "$JOURNAL" documents stamp --config journal.yaml
+
+                # Freshness sentinel (drive-paperless / google-sync pattern):
+                # only a run that completed all three legs advances it. The
+                # backup-coordination row below reads its mtime — a stale or
+                # missing stamp pages, so a dead timer or a failed run can
+                # never pass as green.
+                touch "${cfg.stateDir}/last_success"
               '';
             };
 
             systemd.timers.journal-documents = {
-              description = "Daily journal documents pipeline (Paperless-ngx archive → kernel → stamp-back)";
+              description = "Daily journal documents pipeline (Paperless-ngx archive → kernel → stamp-back) + one boot-settled run";
               wantedBy = [ "timers.target" ];
+              # Boot-settled ordering (the miniflux-backup 2026-12-01 shape):
+              # the boot leg is evaluated only once the pool mount's job has
+              # settled — the pipeline's pool dependency rides the mint's
+              # RequiresMountsFor and paperless-web's own mount gating.
+              after = [ "mnt-pool.mount" ];
               timerConfig = {
                 OnCalendar = cfg.calendar;
                 RandomizedDelaySec = "10min";
                 Persistent = true;
+                # Boot-settled second trigger: a Persistent catch-up fires
+                # at timers.target (boot+7 s) and can lose to a slow device
+                # (the pool's 90 s device timeout eats the mint behind its
+                # RequiresMountsFor, and the catch-up's stamp is already
+                # written — the 2026-12-01 crush-daily-backup lesson,
+                # docs/agents/systemd.md). Ten minutes in the DAS has
+                # enumerated; the extra run per boot is an idempotent no-op.
+                # Pinned by the assertion above.
+                OnBootSec = "10min";
               };
+            };
+
+            # Freshness sentinel (drive-paperless / google-sync pattern) on
+            # the house check module: the unit touches <stateDir>/last_success
+            # only after all three legs succeeded, and backup-coordination's
+            # collector (backup-health-metrics, every 5 min) turns its mtime
+            # into backup_healthy{backup="journal-documents"} — one Gatus
+            # endpoint per row ("Backup Freshness: journal-documents",
+            # Discord alert) pages when it grows older than maxAgeHours. A
+            # dead timer, a failed run and a never-run job all read as one
+            # stale row. UNGUARDED like drive-paperless's row: eval scopes
+            # that enable this module MUST co-import backup-coordination.nix
+            # — an options?-guard does not survive the mkIf push-down
+            # (integration.nix trap, 2026-09-15).
+            services.backup-coordination.backups.journal-documents = {
+              directory = cfg.stateDir;
+              filePattern = "last_success";
+              maxAgeHours = cfg.maxAgeHours;
             };
           })
         ]

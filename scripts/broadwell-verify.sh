@@ -387,8 +387,15 @@ if want desktop; then
   # labwc read its environment file before it built its keymap, so a process
   # the session started carries the layout (platforms/nixos/broadwell/keyboard.nix).
   # The compositor's own environ is what it was started with: setenv leaves no
-  # trace there, so every process is read.
-  has "labwc's session runs on the German layout" '^XKB_DEFAULT_LAYOUT=de$' "$(for environ in /proc/[0-9]*/environ; do tr '\0' '\n' <"$environ" 2>/dev/null; done)"
+  # trace there, so every process is read. Kernel threads have no environment:
+  # the group's redirect swallows that (2026-12-15: 133 error lines without it).
+  session_environments="$(for environ in /proc/[0-9]*/environ; do { tr '\0' '\n' <"$environ"; } 2>/dev/null; done)"
+  has "labwc's session runs on the German layout" '^XKB_DEFAULT_LAYOUT=de$' "$session_environments"
+  # A session started before the file existed carries nothing: an old session,
+  # not a wrong machine. `systemctl restart greetd` is not the way: the running
+  # session is not part of that unit and survives it, and greetd starts a second
+  # compositor on the same seat (seen on the laptop, 2026-12-15).
+  grep -qEx -- 'XKB_DEFAULT_LAYOUT=de' <<<"$session_environments" || info "no process carries XKB_DEFAULT_LAYOUT=de: the session is older than labwc/environment. End it from labwc's menu (Log out), and greetd starts a new one about 30 s later, or reboot"
   has "a Wayland socket exists for lars" '^wayland-' "$(ls "/run/user/$lars_uid/" 2>/dev/null)"
   check "foot runs in the session" pgrep -x foot
   check "the Helium user service exists" as_lars systemctl --user cat helium.service

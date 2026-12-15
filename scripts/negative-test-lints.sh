@@ -2055,6 +2055,28 @@ eval_case homeassistant announce-https-clip-address fail 'caddy mint SAN coverag
 eval_case homeassistant-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control)|'
 
+# home-assistant health and backup (home-assistant-health.nix and
+# home-assistant-backup.nix, both on for evo-x2): the Health dashboard may only
+# name entities its module defines or reads from the phone (the energy
+# dashboard's rule; the phone prefix ends in the underscore, so a neighbouring
+# slug is still a typo); Home Assistant's own config check rejects an unknown
+# key and a characteristic the statistics platform does not know; the
+# pool-resident timer must keep its boot-settled trigger.
+eval_case hahealth dashboard-unknown-entity fail 'the Health dashboard names an entity' \
+  'sed:modules/nixos/services/home-assistant-health.nix:s|tile "sensor.body_mass_index" "Body mass index"|tile "sensor.body_mass_indx" "Body mass index"|'
+eval_case hahealth dashboard-neighbouring-phone-slug fail 'the Health dashboard names an entity' \
+  'sed:modules/nixos/services/home-assistant-health.nix:s|tile "sensor.body_water" "Body water"|tile "sensor.motorola_edge_60x_weight" "Body water"|'
+build_case hahealth unknown-template-key 'config.services.home-assistant.configCheck' fail "homeassistant.config \(ERROR\): Invalid config for 'template'" \
+  'sed:modules/nixos/services/home-assistant-health.nix:s|unit_of_measurement = "kg";|unit_of_measuremnt = "kg";|'
+build_case hahealth unknown-statistic 'config.services.home-assistant.configCheck' fail 'not supported for the configured source sensor' \
+  'sed:modules/nixos/services/home-assistant-health.nix:s|state_characteristic = "change";|state_characteristic = "changes";|'
+eval_case hahealth timer-without-boot-trigger fail 'home-assistant-backup.timer: OnBootSec must stay 10min' \
+  'sed:modules/nixos/services/home-assistant-backup.nix:s|                  OnBootSec = "10min";|                  OnBootSec = "5min";|'
+# Green control (own group so it runs beside the fail legs): a comment-only
+# mutation must leave the toplevel eval green.
+eval_case hahealth-control comment-control pass '' \
+  'sed:modules/nixos/services/home-assistant-health.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control)|'
+
 # ── tq-agent-pool storm re-pull: the 2026-12-08 "tq Agent Pool Service" regression ──
 # Pure-eval contract (tests/test-tq-agent-pool.nix): the pool's entry gate
 # must record refusals where the re-pull leg reads them, the timer must stay

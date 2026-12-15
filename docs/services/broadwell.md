@@ -37,6 +37,11 @@ ai-meter, see [The client key](#the-client-key) and [The AI route](#the-ai-route
 - **Disk:** unencrypted by owner decision. ZFS is disabled (`boot.supportedFilesystems.zfs = mkForce false`).
 - **stateVersion:** `27.05` (the nixpkgs pin's release at install time; the other small hosts carry 25.11).
 - **Desktop login:** the desktop logs `lars` in without a password (greetd autologin). SSH stays key-only.
+- **Keyboard:** German (`broadwell.keyboardLayout`, see [Desktop](#desktop)); the text consoles and the labwc session
+  both take it from that one fact.
+- **Fingerprint reader:** a Broadcom BCM5880 with a swipe sensor (`0a5c:5804`), without a driver: libfprint lists no
+  device of that vendor, and nothing binds to it on this machine (no hidraw node; read on 2026-12-15). There is nothing
+  to enable here; a reader that libfprint supports, plugged into USB, would be the way to `fprintd`.
 
 ## Install
 
@@ -61,6 +66,11 @@ The shape of it, which is what the configuration depends on:
 
 The installed config mounts **labels, not UUIDs** (`hardware.nix`), so the two labels `nixos-broadwell` and
 `broadwell` ARE the contract. `--no-root-password` is correct: root is key-only.
+
+The stick the installer ran from (a SanDisk with the 24.11 image, `nixos-gnome-24.11-x86_64`) can be pulled once the
+machine runs from its own disk: nothing of the installed system is on it. Checked on 2026-12-15: not mounted, root,
+`/nix/store` and `/boot` on the internal Samsung SSD, swap in zram, and the firmware's first boot entry the Linux Boot
+Manager of the internal ESP.
 
 ## Deploy
 
@@ -89,6 +99,13 @@ curl 8.23.0 refuses), and one was a profile NetworkManager had made for itself w
 `checks.broadwell-deploy` now. The second verify passed with 66 lines, `switch` passed, the reboot took 35 s, and `verify` against
 the pinned toplevel passed with 67. `--calls` was dropped once by a full z.ai (429 after the door's 270 s, 51 calls waiting)
 and passed at 13:07: the completion with 200 in 137 s, the headless `crush run` with `RC-OK` in 249 s.
+
+**How the second one went (2026-12-15 19:27 to 20:01, now generation 3).** It carried the German keyboard
+(`platforms/nixos/broadwell/keyboard.nix`) on top of commit `d04043852`, again from a worktree: that commit plus the six
+files of the change, staged. `test` took 39 s, `verify --any-system` passed with 69 lines on the activated system, `switch`
+passed, the reboot took 25 s, and `verify` against the pinned toplevel passed with 70. The first verify of that evening
+FAILED on one line, a check that was two hours old: it read every process's environment, printed 133 error lines, and
+named a remedy that does not work (the two traps about `/proc` and greetd below).
 
 Before the first byte is copied the app evaluates the configuration once and prints what it found: the address, whether
 the client key is armed, the door, the LAN profile. It stops, with nothing copied, on: a configuration that does not
@@ -160,8 +177,10 @@ What the labwc session gives:
 initrd's shell), and the labwc session starts on `de` with a 105-key model: `~/.config/labwc/environment` carries
 `XKB_DEFAULT_LAYOUT=de` and `XKB_DEFAULT_MODEL=pc105`, which labwc reads before it builds its keymap, so `foot`, Helium
 and XWayland get the compositor's map. `services.xserver.xkb` plays no part here: no X server runs on this box. The
-session's half takes effect with the next session (`systemctl restart greetd` ends the running one and starts a new
-one); the console's half with the switch. `verify` proves both: the console in the `system` section (in the VM too), the
+session's half takes effect with the next session (log out from labwc's menu: greetd starts a new session about 30 s
+later, as after a reboot); the console's half with the switch. Do not `systemctl restart greetd` for it: the running
+session is not part of that unit and survives it, and greetd starts a second compositor on the same seat (seen on
+2026-12-15; a reboot ended it). `verify` proves both: the console in the `system` section (in the VM too), the
 session in the `desktop` section (laptop only). A US keyboard plugged into USB gets the German map too.
 
 **The lid** (owner, 2026-12-15: the laptop is used like a server): closing it changes nothing for the machine, on AC
@@ -293,6 +312,13 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
   autoconnect priority -999, under `/run`, gone at a reboot): it appears during the restart, before the declared profile is
   active, and verify fails on it. `nmcli connection delete uuid <its uuid>` removes it; the declared profile stays active.
   It did not come back after the reboot.
+- **`systemctl restart greetd` does not end the running session**: the session is a PAM scope of its own
+  (`session-N.scope`), it survives the unit, and the new greetd starts a second compositor on the same seat (two labwc
+  processes in two sessions, seen on 2026-12-15; the reboot ended it). A changed session file is read by the next session:
+  log out from labwc's menu, and greetd starts a new one about 30 s later, or reboot.
+- **A check that reads other processes' `/proc/<pid>/environ` wraps the read in a group and silences the group**: kernel
+  threads have no environment, and `< "$file" 2>/dev/null` fails in the shell before the second redirect takes effect
+  (133 error lines on the first run of the keyboard check, none after). The scenario test runs that loop.
 - **A 429 from the door whose body names the concurrency limit is evo-x2's full ai-meter**, not this machine: the key was
   accepted and the call was queued under `crush-broadwell`, then dropped at the door's 270 s. Read the queue as lars:
   `curl -sS -H "Authorization: Bearer $(cat /run/secrets/ai-meter-client-key)" https://ai-meter-api.home.lan/v1/stats |

@@ -8,6 +8,7 @@
 # Usage: nix run .#post-deploy-check
 #        or: ./scripts/post-deploy-check.sh
 #        ./scripts/post-deploy-check.sh --section-26-only   (the kdump capture contract alone)
+#        ./scripts/post-deploy-check.sh --section-29-only   (the display telemetry sampler and Home Assistant's render of it)
 set -euo pipefail
 
 DOMAIN="${SYSTEMNIX_DOMAIN:-home.lan}"
@@ -598,8 +599,20 @@ case "${1:-}" in
   if [ "$FAIL" -gt 0 ]; then exit 1; fi
   exit 0
   ;;
+--section-29-only)
+  # Sourced here as well as in the sources block below: that block sits
+  # under the first live probe, on purpose above nothing.
+  # shellcheck source=scripts/lib/display-telemetry-probe.sh disable=SC1091
+  source "$(dirname "${BASH_SOURCE[0]}")/lib/display-telemetry-probe.sh"
+  echo "=== §29 Display telemetry (section-only run) ==="
+  display_telemetry_section
+  echo ""
+  echo -e "${GREEN}PASS: $PASS${NC}  ${RED}FAIL: $FAIL${NC}  ${YELLOW}SKIP: $SKIP${NC}  WARN: $WARN${NC}"
+  if [ "$FAIL" -gt 0 ]; then exit 1; fi
+  exit 0
+  ;;
 --section-*-only)
-  echo "no section-only runner for '$1' (supported: --section-26-only)" >&2
+  echo "no section-only runner for '$1' (supported: --section-26-only, --section-29-only)" >&2
   exit 2
   ;;
 esac
@@ -792,6 +805,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/signoz-dashboards-drift.sh"
 # flake check).
 # shellcheck source=scripts/lib/llama-chat-catalogue.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/llama-chat-catalogue.sh"
+
+# Display telemetry sampler and Home Assistant's render of its file (§29;
+# fixture-tested by scripts/test-post-deploy-display-telemetry.sh + the
+# post-deploy-display-telemetry-selftest flake check).
+# shellcheck source=scripts/lib/display-telemetry-probe.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/display-telemetry-probe.sh"
 
 # --- Infrastructure ---
 check_local "Caddy metrics" "2019" "/metrics" "200" "" 2>/dev/null || true
@@ -3694,6 +3713,17 @@ if unit_enabled parca.service && [ -n "$PORT_PARCA" ]; then
 else
   report_skip "Parca - not deployed, or port name 'parca' missing from this generation's manifest (enable services.parca)"
 fi
+
+# --- §29 Display telemetry (services.display-telemetry, services.home-assistant.displays) ---
+# The sampler feeds the display sensors of the energy dashboard, and two
+# deploys in a row passed with its data path dead: a unit its watchdog
+# killed about sixty times a night, an i2c bus the sampler could not open,
+# a template that fails at render. Every one of those is visible in the
+# unit, the published sample or Home Assistant's journal, so that is what
+# this section reads (lib/display-telemetry-probe.sh).
+echo ""
+echo "=== §29 Display telemetry ==="
+display_telemetry_section
 
 # --- Summary ---
 echo ""

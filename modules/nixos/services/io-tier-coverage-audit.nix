@@ -120,6 +120,9 @@
             "dnsblockd-cert-mint"
             "geometrikks-backup-dir"
             "geometrikks-db-provision"
+            # home-assistant-backup-dir: mkPoolDirUnit mkdir leaf creator on
+            # the HDD pool (browser-history-backup-dir class), metadata-only.
+            "home-assistant-backup-dir"
             "hermes-github-verify"
             "inboxclean-backup-dir"
             "invoices-dashboard-backup-dir"

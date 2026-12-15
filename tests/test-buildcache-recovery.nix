@@ -41,12 +41,20 @@ in
       # Whole-disk ext4 (no partition table): the by-id serial parser returns
       # null for /dev/vdb, which is exactly the "udev recovery rule skipped"
       # path production uses for non-by-id devices.
+      #
+      # The module's device is a SYMLINK to that disk, the shape production
+      # configures (/dev/disk/by-id/...): a bare stat on a symlink reads the
+      # link's own rdev (0:0), which kept the healthy fast path from ever
+      # running from 2026-11-03 to 2026-12-15 while this fixture used the
+      # plain node and stayed green. tmpfiles-dev creates the link in
+      # sysinit, before the mount or the recovery unit can run.
       services.buildcache = {
         enable = true;
-        device = "/dev/vdb";
+        device = "/dev/buildcache-test-link";
         wholeDiskDevice = "/dev/vdb";
         recoveryRestartUnits = [ "buildcache-consumer-test.service" ];
       };
+      systemd.tmpfiles.rules = [ "L+ /dev/buildcache-test-link - - - - /dev/vdb" ];
 
       # qemu-vm mkVMOverride REPLACES the whole `fileSystems` option with
       # virtualisation.fileSystems (pool-recovery/test-cv precedent), so the

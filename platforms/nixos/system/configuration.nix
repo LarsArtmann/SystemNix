@@ -1436,6 +1436,11 @@ in
         # speech server, and the clip listener of Caddy at the speaker's
         # address.
         announcements.enable = true;
+        # The Health dashboard over the body and activity series the phone
+        # uploads (Health Connect, with openScale's weigh-ins), and the nightly
+        # copy of the database onto the pool.
+        health.enable = true;
+        dbBackup.enable = true;
       };
       # Samples the monitor (DP-1, with DDC/CI) and the TV (DP-2) every 15 s
       # for Home Assistant; no web surface. Runbook:

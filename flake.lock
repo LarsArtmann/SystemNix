@@ -271,11 +271,11 @@
         "wise-go": "wise-go"
       },
       "locked": {
-        "lastModified": 1797197597,
-        "narHash": "sha256-8TDd4yaALxMqGFnKvc+do5lF81mE032Lqhg7OLP2FTQ=",
+        "lastModified": 1797363220,
+        "narHash": "sha256-FE7o5M9prscuKHKxb1nW5t6lcMZy6fx1xN+wfsAS9K8=",
         "ref": "refs/heads/master",
-        "rev": "95fecdcf4a6ca92766402c91a4108a2560bb58e6",
-        "revCount": 3117,
+        "rev": "f0b5fd543423790bb68239ee328f9d28e85c73ff",
+        "revCount": 3227,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/bank-sync"
       },
@@ -3053,16 +3053,16 @@
     "go-branded-id": {
       "flake": false,
       "locked": {
-        "lastModified": 1793773973,
-        "narHash": "sha256-ePR/UtghUFA/h6820yeo5xQpMNqFMqHAOquejqHQ5pM=",
+        "lastModified": 1795271164,
+        "narHash": "sha256-ElQJ0DYqNDc7rBxQy07jVsKmZ6xJSCnF19JrIv/L/Ts=",
         "owner": "LarsArtmann",
         "repo": "go-branded-id",
-        "rev": "8a4230f6c633231fc1afa4d37b2b14966a0f08c1",
+        "rev": "dcc52f5067e8cf05eab191f9d071ae67b3c7c84a",
         "type": "github"
       },
       "original": {
         "owner": "LarsArtmann",
-        "ref": "v0.7.1",
+        "ref": "v0.8.0",
         "repo": "go-branded-id",
         "type": "github"
       }

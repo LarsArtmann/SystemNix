@@ -318,15 +318,18 @@ _: {
         unique_id = "display_telemetry";
         device_class = "timestamp";
         icon = "mdi:monitor-eye";
-        # A missing file (the sampler not started) reads as an empty object,
-        # not as an error in the journal at every poll.
+        # A missing file (the sampler not started) reads as an empty object.
+        # Its missing measured_at needs the default: without it the render
+        # raises UndefinedError and the journal takes an error line at every
+        # poll for as long as the sampler is away (seen in the scratch
+        # instance, 2026-12-15: four lines in ten seconds).
         command = "${pkgs.coreutils}/bin/cat ${telemetryFile} 2>/dev/null || echo {}";
         command_timeout = 5;
         json_attributes = [ "displays" ];
         availability = ''
-          {{ as_timestamp(now()) - (value_json.measured_at | float(0)) < ${toString displays.staleSeconds} }}
+          {{ as_timestamp(now()) - (value_json.measured_at | default(0) | float(0)) < ${toString displays.staleSeconds} }}
         '';
-        value_template = "{{ (value_json.measured_at | float(0)) | timestamp_local }}";
+        value_template = "{{ (value_json.measured_at | default(0) | float(0)) | timestamp_local }}";
         scan_interval.seconds = 15;
       };
 
@@ -1489,6 +1492,38 @@ _: {
             {
               assertion = missing == [ ];
               message = "services.home-assistant: template sensors this module defines are missing from the configuration Home Assistant loads (a merge replaced the list?): ${builtins.concatStringsSep ", " missing}";
+            }
+          )
+          (
+            let
+              # Jinja's tests are infix: "x is none", "x is defined". The
+              # filters startswith, endswith and contains are tests in no
+              # template engine: "x is startswith(y)" passes every structural
+              # check, Home Assistant fails the render and the sensor reads
+              # unknown (monitor_state, 2026-12-15, for ten hours). The
+              # config gate validates what a component names and never
+              # renders a template, so this reads every string of the
+              # template sensors for the slip.
+              stringsIn =
+                value:
+                if builtins.isString value then
+                  [ value ]
+                else if builtins.isAttrs value then
+                  builtins.concatLists (map stringsIn (builtins.attrValues value))
+                else if builtins.isList value then
+                  builtins.concatLists (map stringsIn value)
+                else
+                  [ ];
+              filterAsTest = builtins.match ".*[ (|]is +(startswith|endswith|contains|lower|upper|trim|replace|tojson|wordcount|regex_match)\\(.*";
+              offenders = builtins.filter (text: filterAsTest text != null) (
+                stringsIn (haConfig.template or { })
+              );
+            in
+            {
+              assertion = offenders == [ ];
+              message = "services.home-assistant: a template sensor uses a filter as a Jinja test (${
+                builtins.substring 0 60 (builtins.head (offenders ++ [ "" ]))
+              }): Jinja has no such test, Home Assistant fails the render and the sensor reads unknown. Use the filter or the string method: (value | default(\"\")).startswith(\"x\")";
             }
           )
           {
