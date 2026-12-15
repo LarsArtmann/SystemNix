@@ -80,7 +80,7 @@ c = 32768
 model = /data/models/llm/Ternary-Bonsai-2.5-27B-GGUF/Ternary-Bonsai-2.5-27B-Q2_0.gguf
 
 [qwen4-35b-a3b-uncensored]
-c = 131072
+c = 204800
 model = /data/models/llm/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf
 INI
 
@@ -190,7 +190,7 @@ version = 1
 load-on-startup = false
 
 [qwen4-35b-a3b-uncensored]
-c = 131072
+c = 204800
 model = $WORK/brain-qwen.gguf
 
 [cmp]
@@ -232,7 +232,7 @@ mk_rc() { # <file> <lines...>
   shift
   printf '%s\n' "$@" >"$f"
 }
-PLAIN='  model add llama-chat/qwen4-35b-a3b-uncensored --name "Local (plain)" --context-window 131072'
+PLAIN='  model add llama-chat/qwen4-35b-a3b-uncensored --name "Local (plain)" --context-window 204800'
 OTHER='  model add openai/gpt-x --thinking always --reasoning-level low'
 mk_rc "$WORK/rc-ok" \
   '# a comment that mentions model add llama-chat-thinking/qwen4 --reasoning-level low' \

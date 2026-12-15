@@ -1689,7 +1689,7 @@ run_case llamachat preset-id-stale llama-chat-accelerator fail 'the default brai
 run_case llamachat preset-shard2 llama-chat-accelerator fail 'the default brain path is' \
   'sed:modules/nixos/services/llama-chat.nix:s|-00001-of-00002\.gguf";|-00002-of-00002.gguf";|'
 run_case llamachat ctx-below-gate llama-chat-accelerator fail 'the primary context is' \
-  'sed:modules/nixos/services/llama-chat.nix:s|default = 131072;|default = 32768;|'
+  'sed:modules/nixos/services/llama-chat.nix:s|default = 204800;|default = 32768;|'
 run_case llamachat loadmode-default-none llama-chat-accelerator fail 'lost the load mode' \
   'sed:modules/nixos/services/llama-chat.nix:s|default = "mmap";|default = "none";|'
 run_case llamachat lazy-unconditional llama-chat-accelerator fail 'still carries --lazy-mode' \
