@@ -10694,11 +10694,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797342673,
-        "narHash": "sha256-fXpsD7Zcodf7lux2Rq1BwJHg38X3HrSuiYQkmEx9qw8=",
+        "lastModified": 1797370450,
+        "narHash": "sha256-zjEvCCGMq+PTFJK4S9DZQ37Bd/BspArsuRoWmAX8lA8=",
         "ref": "refs/heads/master",
-        "rev": "310fdd3c5b0f828d17c5e38d0d0cf609adb5e5f8",
-        "revCount": 460,
+        "rev": "f91f98810ac32554aee18c687d9912c16f9ba7be",
+        "revCount": 461,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/pim-sync"
       },
