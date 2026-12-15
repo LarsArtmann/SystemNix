@@ -159,6 +159,12 @@
         # free 84xx.
         media-atlas = 8493;
 
+        # storbi — inventory web app (items, stock, orders, packages), the
+        # next free 84xx: loopback bind behind the protected registry vHost
+        # storbi.home.lan (no app auth — journal-serve posture). Upstream
+        # module owns the unit, user, state dir and the readiness gate.
+        storbi = 8494;
+
         # Immich machine-learning service (the hub dials it for text-query
         # embeddings, --immich-ml-url; Immich's own upstream default, dial-only
         # from the hub — immich.nix owns the bind).

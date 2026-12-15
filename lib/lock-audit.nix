@@ -66,6 +66,8 @@
       "vendorHash validated against upstream's own locked nixpkgs (baked upstream; the 04:33 reports-system integration report specifies the no-follow; first-hand eval probe at input declaration 2026-11-28); following would re-tool the go-modules FOD on every root-nixpkgs bump — the journal wave class";
     "knowledge-graph.nixpkgs" =
       "vendorHash validated against upstream's own locked nixpkgs (go_1_27 toolchain, baked upstream; first-hand eval probe at input declaration 2026-12-03); following would re-tool the go-modules FOD on every root-nixpkgs bump — the invoices wave class";
+    "storbi.nixpkgs" =
+      "vendorHash validated against upstream's own locked nixpkgs (baked upstream via go-standard deps FOD; first-hand probe 2026-12-15 built green through its own pins); following would re-tool the go-modules FOD on every root-nixpkgs bump — the journal wave class";
   },
 }:
 let
