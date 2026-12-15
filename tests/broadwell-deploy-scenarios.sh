@@ -373,7 +373,7 @@ echo "--- the verify script's own legs"
 run verify
 expect_fed "the ledger goes to curl's own stdout" 1 says "-o - -w"
 expect_fed "no request names stdout by a path" 1 lacks "/dev/stdout"
-expect_fed "the headless crush run starts in a directory of lars' own" 1 says 'as_lars_in "$crush_scratch" timeout'
+expect_fed "the headless crush run starts in a directory of lars' own" 1 says "as_lars_in \"\$crush_scratch\" timeout"
 expect_fed "a full provider is named as not this machine's fault" 1 says "the key is fine"
 
 # crush 1.0.0 exits on a working directory it cannot stat, and root's is one:
