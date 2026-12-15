@@ -373,6 +373,8 @@ echo "--- the verify script's own legs"
 run verify
 expect_fed "the ledger goes to curl's own stdout" 1 says "-o - -w"
 expect_fed "no request names stdout by a path" 1 lacks "/dev/stdout"
+expect_fed "the headless crush run starts in a directory of lars' own" 1 says 'as_lars_in "$crush_scratch" timeout'
+expect_fed "a full provider is named as not this machine's fault" 1 says "the key is fine"
 
 # crush 1.0.0 exits on a working directory it cannot stat, and root's is one:
 # lars' commands leave the caller's directory first. runuser is a fake here
@@ -386,7 +388,7 @@ EOF
 sed -i "1s|^#!/usr/bin/env bash\$|#!$(command -v bash)|" "$fake/runuser"
 chmod +x "$fake/runuser"
 eval "lars_uid=1000
-$(sed -n '/^as_lars() {$/,/^}$/p' "$verifyScript")"
+$(sed -n '/^as_lars_in() {$/,/^as_lars() /p' "$verifyScript")"
 mkdir "$tmp/locked"
 unreadable=0
 stat_ok=1
@@ -402,6 +404,12 @@ if [ "$unreadable" = 1 ]; then
   if [ "$stat_ok" = 1 ]; then ok "lars' commands run from a directory lars can read"; else bad "lars' commands inherit a directory lars cannot read"; fi
 else
   bad "the stand-in for a directory lars cannot read is readable here (this test must not run as root)"
+fi
+mkdir "$tmp/writable"
+if [ "$(as_lars_in "$tmp/writable" pwd)" = "$tmp/writable" ]; then
+  ok "a directory of lars' own can be named for lars' commands"
+else
+  bad "a named directory does not reach lars' commands"
 fi
 
 # A passwd line has seven fields, and the fifth may be empty or any name.
