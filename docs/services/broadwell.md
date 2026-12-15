@@ -141,7 +141,8 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 | `CALL=1`, `CRUSH=1` | one tiny chat completion through the door with the rendered key, and one headless `crush run` as lars, both on zai (`--calls`); a 429 whose body names the concurrency limit is evo-x2's full ai-meter, which verify says in a line of its own |
 
 `CHECKS="system units key route network"` names the sections (an unknown name fails); the VM test runs exactly those
-five, so `door`, `hardware`, `desktop` and the two calls are proven only on the laptop.
+five, so `door`, `hardware`, `desktop` and the two calls are proven only on the laptop. A missing or malformed input is named
+as the caller's mistake before anything is read.
 
 ## Desktop
 
