@@ -1457,6 +1457,27 @@ _: {
             assertion = !displays.enable || config.services.display-telemetry.enable;
             message = "services.home-assistant.displays needs services.display-telemetry (the sampler that publishes the display telemetry file the display sensors read)";
           }
+          (let
+            # The metered plug sensors and the display sensors are joined
+            # into one template list. A merge that replaces the list instead
+            # of extending it (a "//" on the config, 2026-12-14) drops them
+            # from the YAML while every component still validates. This
+            # reads the list Home Assistant will load and names what is
+            # missing.
+            expected = [
+              "metered_plug_power"
+              "metered_plug_energy"
+              "metered_plug_cost_today"
+              "metered_plug_cost_this_month"
+              "metered_plug_cost_per_day"
+            ] ++ lib.optionals displays.enable (map (sensor: sensor.unique_id) displaySensors);
+            rendered = map (sensor: sensor.unique_id or null) (haConfig.template.sensor or [ ]);
+            missing = builtins.filter (uniqueId: !builtins.elem uniqueId rendered) expected;
+          in
+          {
+            assertion = missing == [ ];
+            message = "services.home-assistant: template sensors this module defines are missing from the configuration Home Assistant loads (a merge replaced the list?): ${builtins.concatStringsSep ", " missing}";
+          })
           {
             assertion = !cfg.pocketId.enable || pocketIdClientRegistered;
             message = "services.home-assistant: Pocket ID sign-in is on, but the Pocket ID client it needs is not registered. services.integration.home-assistant.oidc must be the client this module declares: the clientId under services.home-assistant.pocketId, callback ${url}/auth/oidc/callback, public with PKCE. Pocket ID refuses the sign-in redirect otherwise";
