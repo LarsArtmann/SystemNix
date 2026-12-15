@@ -306,7 +306,7 @@ _: {
       # access to the display's i2c bus.
       telemetryFile = config.services.display-telemetry.file;
       telemetryEntity = "sensor.display_telemetry";
-      displays = cfg.displays;
+      inherit (cfg) displays;
 
       # The sensor's state is the sample time, so it changes with every
       # sample and the sensors below follow it: Home Assistant re-renders a
@@ -1600,7 +1600,7 @@ _: {
         # policy, memory bound and failure toast to upstream's sandbox.
         services.wyoming.piper.servers.${speechServer} = lib.mkIf speech.enable {
           enable = true;
-          voice = speech.voice;
+          inherit (speech) voice;
           uri = "tcp://127.0.0.1:${toString speechPort}";
           # No announcement on the LAN: Home Assistant gets the address from
           # the entry docs/services/home-assistant.md creates once.

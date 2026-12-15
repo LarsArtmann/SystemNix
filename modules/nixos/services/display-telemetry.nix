@@ -31,7 +31,7 @@ _: {
         onFailure
         ioTier
         ;
-      sampler = (import ./_display-telemetry-scripts.nix { inherit pkgs; }).sampler;
+      inherit ((import ./_display-telemetry-scripts.nix { inherit pkgs; })) sampler;
       runtimeDir = "display-telemetry";
       telemetryFile = "/run/${runtimeDir}/telemetry.json";
       # "DP-1:ddc DP-2:plain" on the command line.
