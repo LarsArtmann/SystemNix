@@ -1473,6 +1473,17 @@ _: {
             assertion = !speech.enable || config.services.caddy.enable;
             message = "services.home-assistant.announcements needs services.caddy: the site at ${speech.clipAddress} is the speaker's only path to a clip";
           }
+          {
+            # toListOf: the option accepts one value or a list. Read from the
+            # RENDERED unit, so a later override that opens it fails here.
+            assertion =
+              !speech.enable
+              || (
+                lib.toList (config.systemd.services."wyoming-piper-${speechServer}".serviceConfig.IPAddressDeny or [ ]) == [ "any" ]
+                && lib.toList (config.systemd.services."wyoming-piper-${speechServer}".serviceConfig.IPAddressAllow or [ ]) == [ "localhost" ]
+              );
+            message = "services.home-assistant.announcements: the speech server must keep IPAddressDeny=any with IPAddressAllow=localhost: Home Assistant reaches it on loopback, and with the network open a voice file missing from the store would be fetched into the state directory instead of failing";
+          }
         ];
 
         services.home-assistant = {
@@ -1539,10 +1550,10 @@ _: {
           extraArgs = [
             # The voice from the Nix store (piperVoice), after upstream's
             # state directory: wyoming-piper searches its data directories in
-            # order and downloads nothing under --local-files-only.
+            # order and takes the first one for what it ever downloads
+            # (the network edge of the unit keeps that to nothing).
             "--data-dir"
             "${piperVoice}"
-            "--local-files-only"
           ];
         };
 
@@ -1552,6 +1563,13 @@ _: {
             (harden { MemoryMax = "1G"; })
             (serviceDefaults { })
             ioTier.background
+            # The network edge of the unit, not of a flag: loopback only. The
+            # voice is in the store, and a file missing there must fail the
+            # request, not be fetched into the state directory.
+            {
+              IPAddressAllow = "localhost";
+              IPAddressDeny = "any";
+            }
           ];
         };
 
