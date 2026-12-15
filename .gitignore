@@ -227,3 +227,8 @@ pkgs/gatus-alert-relay/gatus-alert-relay
 
 ## Store directories a tool run with cwd = repo root writes there (daemon-sweep guard, 2026-12-09)
 /data/
+
+## The daemon-pause lease marker: a bare `git add -A`/bare commit by a parallel
+## session swept it into the tree once (2026-12-15, `8ae40f5f6`), and a checked-out
+## marker stalls the auto-commit daemon. Presence is read with `ls .tq/`.
+.tq/
