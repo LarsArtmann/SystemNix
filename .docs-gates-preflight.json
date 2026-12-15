@@ -1,0 +1,9 @@
+{
+  "recorded": "2026-12-15T17:13:54Z",
+  "lines": [
+    "### 67. Set GOMEMLIMIT beside MemoryMax and pick the storbi log level on evo-x2 (harvested 2026-12-15)",
+    "### 68. Float SystemNix's storbi input lock after notable pushes (harvested 2026-12-15)",
+    "### 69. scripts/gate.sh prints HEAD and tree dirty state at start (harvested 2026-12-15)",
+    "- A self-review series under docs/reviews/ (the status series has no review counterpart; idea from the 2026-09-26 Pareto report item 47)"
+  ]
+}
