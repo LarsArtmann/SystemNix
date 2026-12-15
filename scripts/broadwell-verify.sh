@@ -171,7 +171,9 @@ if want system; then
 fi
 
 if want units; then
-  for unit in sshd NetworkManager home-manager-lars; do
+  # acpid and broadwell-lid-backlight: a closed lid keeps the machine running
+  # and turns the panel off (platforms/nixos/broadwell/lid.nix).
+  for unit in sshd NetworkManager acpid broadwell-lid-backlight home-manager-lars; do
     check "unit $unit is active" systemctl is-active "$unit"
   done
 fi

@@ -195,6 +195,16 @@ let
             # SystemNix's option — stock NixOS does not carry it, and the
             # ai-meter module reads it for its service-user default.
             options.users.primaryUser = lib.mkOption { type = lib.types.str; };
+            # services.llama-chat's slot count: the module derives the
+            # llama-chat gate's max_concurrency from it when the option
+            # exists. The stub stands in for the brain's module (a VM has no
+            # llama-chat) and sits above the host-wide interactiveReserve = 2
+            # so that assertion stays satisfiable beside the gate; the
+            # coupling leg re-renders it at 2.
+            options.services.llama-chat.slots = lib.mkOption {
+              type = lib.types.ints.positive;
+              default = 4;
+            };
           }
         )
         {
@@ -292,7 +302,7 @@ let
   # testScript below (`map (_: "")`) never evaluated these elements from
   # 2026-12-03 on, so no check failed; testScript forces the list with
   # deepSeq now, and every check was green on the day of the repair.
-  defaultRenderHash = "9babc0a3d164ba0bd4e39cbc11dfbf87c46f895a7c38a453e2fcf6ee6b342787";
+  defaultRenderHash = "de738f9247aba64605902230d9036c547b5eb3447ead0bd480401429d6564c06";
 
   renderChecks = map (a: if a.assertion then null else throw "ai-meter module render: ${a.message}") [
     {
@@ -301,7 +311,7 @@ let
     }
     {
       assertion = builtins.hashString "sha256" defaultRender == defaultRenderHash;
-      message = "the default render is no longer byte-identical to the pre-options render";
+      message = "the default render is no longer byte-identical to the pre-options render (sha256 ${builtins.hashString "sha256" defaultRender}, pinned ${defaultRenderHash})";
     }
     {
       assertion =
@@ -355,6 +365,34 @@ let
         && upstreamByName.zai.admission.max_concurrency == 8
         && upstreamByName.zai.admission.quota_reset_utc_offset_hours == 8;
       message = "priorityAgingSeconds and interactiveReserve must land inside the zai admission block beside its existing keys";
+    }
+    {
+      assertion =
+        upstreamByName.llama-chat.admission == {
+          slot_only = true;
+          max_concurrency = 4;
+          max_wait_seconds = 330;
+        };
+      message = "llama-chat must carry a slot-only gate of slots x 1 and the 330s cold-load budget, with no rejection code";
+    }
+    {
+      assertion = lib.sort builtins.lessThan (map (up: up.name) (builtins.filter (up: up ? admission) defaultConfig.upstreams)) == [
+        "llama-chat"
+        "zai"
+      ];
+      message = "only zai (learned allowance) and llama-chat (slot-only) may carry an admission block by default";
+    }
+    {
+      # The gate follows services.llama-chat.slots (the server's own
+      # --parallel): a higher gate would only move the queue into the server.
+      assertion =
+        let
+          gate = lib.findFirst (up: up.name == "llama-chat") null (
+            builtins.fromJSON (renderModule { services.llama-chat.slots = 2; })
+          ).upstreams;
+        in
+        gate != null && gate.admission.max_concurrency == 2;
+      message = "the llama-chat gate must follow services.llama-chat.slots (a slots flip cannot leave it behind)";
     }
     {
       assertion =
@@ -472,6 +510,14 @@ in
               default = { };
             };
             config.sops.placeholder = lib.mapAttrs (_: _: "") config.sops.secrets;
+            # The brain's slot option, as the render stubs declare it: the
+            # ai-meter module derives the llama-chat gate's slot count from
+            # it, and this node sets interactiveReserve = 2 (which must stay
+            # below every gated upstream's max_concurrency).
+            options.services.llama-chat.slots = lib.mkOption {
+              type = lib.types.ints.positive;
+              default = 4;
+            };
           }
         )
       ];

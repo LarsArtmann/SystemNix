@@ -6,7 +6,8 @@
 
 ## Role
 
-A laptop for the desk: SSH for the owner, a light desktop, and crush for the primary user. The machine is a Dell Latitude
+A laptop for the desk: SSH for the owner, a light desktop, and crush for the primary user. Used like a server since
+2026-12-15: it runs with its lid closed ([Desktop](#desktop)). The machine is a Dell Latitude
 E5450: Intel Core i5-5300U (Broadwell, 2 cores / 4 threads), 8 GB RAM, a Samsung SSD 850 EVO 500 GB on SATA, Intel HD
 Graphics 5500 for the panel, a GeForce 830M dGPU that is parked (nouveau blacklisted), an Intel Wireless 7265 for WiFi
 and Bluetooth, UEFI boot. The desktop is the Raspberry Pi 3's (labwc + Helium + foot), re-sized for 8 GB.
@@ -121,7 +122,7 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 | Section | What holds when every line is ok |
 | ------- | -------------------------------- |
 | `system` | the running toplevel is the configuration's (`EXPECTED`, unless `--any-system`); short and fully qualified hostname; no unit failed; the journal's errors listed |
-| `units` | sshd, NetworkManager and `home-manager-lars` are active |
+| `units` | sshd, NetworkManager, `acpid` and `broadwell-lid-backlight` (the lid handler, see [Desktop](#desktop)) and `home-manager-lars` are active |
 | `key` | armed: `/run/secrets/ai-meter-client-key` exists, `lars users 0400`, not empty, readable by lars. Unarmed: it does not exist. Either way: no file under `/run/secrets` is named like a provider key, and no file there, in lars' crushrc or in crush's configuration files holds a key of a provider's shape (`sk-`, `AIza`, `ghp_`, the z.ai form) |
 | `route` | lars' crushrc and crush.json are rendered; the crushrc carries the body-checked gate and routes zai and gemini through the door with the client key; the rc loads (`crush models`, exit 0); as lars under a TTY, both providers read "not configured" while the door is closed, and configured when it is open |
 | `door` | the door's name resolves here; lars' curl gets the health body, which is also the proof that the system bundle trusts the certificate; armed: no key gets 401 and the rendered key gets 200 on `/v1/stats` |
@@ -140,7 +141,18 @@ What the labwc session gives:
 - `foot` on W-Return; a `foot` is also started by the session's autostart.
 - Helium on W-b and from the Super menu (`systemctl --user start helium.service`).
 - Volume and brightness keys via `pamixer` and `brightnessctl` (raise, lower, mute; +5%, 5%-).
-- Poweroff on the power key (`XF86PowerOff`); lid closes to suspend (`services.logind.lidSwitch = "suspend"`).
+- Poweroff on the power key (`XF86PowerOff`).
+
+**The lid** (owner, 2026-12-15: the laptop is used like a server): closing it changes nothing for the machine, on AC
+as on battery, and only the panel goes dark. `platforms/nixos/broadwell/lid.nix` has logind ignore the switch
+(`services.logind.settings.Login.HandleLidSwitch` and `HandleLidSwitchExternalPower` are `ignore`) and runs one
+script, `lid-backlight`, from acpid on every lid event. Closing it turns the backlight off and keeps its value under
+`/run/broadwell-lid-backlight` (gone at the next boot); opening it gives that value back. The same script runs once at
+boot (`broadwell-lid-backlight.service`), so a machine started with the lid closed never lights the panel. Read what it
+did: `journalctl -b -u acpid -u broadwell-lid-backlight` (every run logs one line per backlight: off with the value it
+keeps, or back to that value). The script is proven
+against fake trees by `checks.broadwell-config` and runs in the VM's boot; **it has not been tried on the real lid yet**
+(the laptop was off the LAN when it was written).
 
 Memory limits (`desktop.nix`): the session slice `user-1000` has `MemoryHigh = "4G"`, `MemoryMax = "6G"`; the Helium
 user service has `MemoryHigh = "2G"`, `MemoryMax = "3G"`; neither may use swap (`MemorySwapMax = 0`).

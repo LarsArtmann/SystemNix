@@ -242,7 +242,7 @@ in
         # No unit of the installed profile failed on the way up.
         failed = broadwell.succeed("systemctl --failed --no-legend --plain").strip()
         assert failed == "", f"{where}: failed units:\n{failed}"
-        broadwell.succeed("systemctl is-active NetworkManager.service sshd.service home-manager-lars.service")
+        broadwell.succeed("systemctl is-active NetworkManager.service sshd.service acpid.service broadwell-lid-backlight.service home-manager-lars.service")
         broadwell.succeed("test -f /home/lars/.config/crush/crushrc")
         broadwell.succeed("test -f /home/lars/.config/crush/crush.json")
         broadwell.succeed("runuser -u lars -- crush --version")

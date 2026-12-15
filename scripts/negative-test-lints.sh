@@ -1522,7 +1522,14 @@ run_case aimeter provider-without-source ai-meter-vm fail \
   'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { quotaSource = newOptions.quotaSource // { enable = false; }; });|'
 run_case aimeter provider-on-ungated-upstream ai-meter-vm fail \
   'only allowed on an upstream with an admission block' \
-  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { upstreams = newOptions.upstreams // { llama-chat.quotaProvider = "zai"; }; });|'
+  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { upstreams = newOptions.upstreams // { synthetic.quotaProvider = "zai"; }; });|'
+# The llama-chat gate is derived from services.llama-chat.slots, never a
+# literal: a hand-set count would leave the gate behind on a slots flip and
+# move the queue into the server where nothing sees it. The mutation freezes
+# the count at the fixture's 4, so the shape leg still passes and only the
+# coupling leg fails, with its own marker.
+run_case aimeter gate-ignores-slots ai-meter-vm fail 'the llama-chat gate must follow services.llama-chat.slots' \
+  'sed:modules/nixos/services/ai-meter.nix:s|llamaChatSlots = if options ? services.llama-chat then config.services.llama-chat.slots else 1;|llamaChatSlots = 4;|'
 
 # The llama-rag leak collector's CAP_SYS_PTRACE (2026-11-29): the collector
 # is root, the module's servers run as the primary user, and `ss -tlnp` maps

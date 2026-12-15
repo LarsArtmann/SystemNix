@@ -299,6 +299,13 @@ Checked and NOT changed:
   at about 670 MiB, so the default `--cache-ram` of 8192 MiB holds about a
   dozen of those beside the slots, or four full 200k contexts (arithmetic,
   not soaked).
+- The meter gates it (in tree 2026-12-15, deploy pending): ai-meter's
+  `llama-chat` upstream is a `slot_only` gate whose `max_concurrency` is
+  derived from `services.llama-chat.slots` and whose wait budget is 330 s,
+  so parallel consumers queue visibly (`queue_ms`, the admission gauges)
+  instead of each holding a client timeout with nothing to show for it.
+  It adds no throughput: the slot count stays the limit
+  (`docs/services/ai-meter.md` "Admission control").
 - Live verification (after a deploy):
 
   ```bash

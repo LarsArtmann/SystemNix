@@ -43,6 +43,9 @@ let
   rcText = larsHome.xdg.configFile."crush/crushrc".text;
   crushJson = larsHome.xdg.configFile."crush/crush.json".text;
 
+  # The lid backlight handler as the machine runs it.
+  lidBacklight = installed.systemd.services.broadwell-lid-backlight.serviceConfig.ExecStart;
+
   # The CA the box trusts for the LAN door, as the platform module read it
   # out of the dnsblockd nodes' own trust anchor.
   trustedCertificates = installed.security.pki.certificates;
@@ -184,6 +187,20 @@ let
     {
       name = "installed: nouveau is the one blacklisted kernel module (the dGPU drives nothing)";
       pass = installed.boot.blacklistedKernelModules == [ "nouveau" ];
+    }
+    {
+      name = "installed: a closed lid changes nothing for logind, on AC and on battery (used like a server)";
+      pass =
+        installed.services.logind.settings.Login.HandleLidSwitch == "ignore"
+        && installed.services.logind.settings.Login.HandleLidSwitchExternalPower == "ignore";
+    }
+    {
+      name = "installed: acpid runs the lid backlight handler for every lid event, and once at boot after the saved brightness is restored";
+      pass =
+        installed.services.acpid.enable
+        && installed.services.acpid.handlers.lid-backlight.event == "button/lid.*"
+        && installed.systemd.services ? broadwell-lid-backlight
+        && lib.elem "systemd-backlight@backlight:intel_backlight.service" installed.systemd.services.broadwell-lid-backlight.after;
     }
     {
       name = "installed: greetd logs lars in without a prompt into the labwc session";
@@ -350,6 +367,43 @@ let
       || fail "the certificate in security.pki.certificates is not the dnsblockd CA of platforms/nixos/system/dns-blocker-config.nix"
     test "$(openssl x509 -in ${caFile} -noout -ext basicConstraints | tail -n 1 | tr -d ' ')" = "CA:TRUE" \
       || fail "the certificate in security.pki.certificates is not a CA"
+
+    # The lid backlight handler (platforms/nixos/broadwell/lid.nix) against
+    # fake trees: closed, open, a second event while closed, and the VM.
+    lid_fake=$(mktemp -d)
+    lid_mk() {
+      mkdir -p "$lid_fake/$1/backlight/intel_backlight" "$lid_fake/$1/lid/LID0" "$lid_fake/$1/run"
+      echo 937 > "$lid_fake/$1/backlight/intel_backlight/max_brightness"
+      echo "$3" > "$lid_fake/$1/backlight/intel_backlight/brightness"
+      [ -z "$2" ] || echo "state: $2" > "$lid_fake/$1/lid/LID0/state"
+    }
+    lid_run() {
+      LID_BACKLIGHT_ROOT="$lid_fake/$1/backlight" LID_LID_STATE_DIR="$lid_fake/$1/lid" LID_BACKLIGHT_SAVED_DIR="$lid_fake/$1/run" \
+        "${lidBacklight}" > "$lid_fake/out" 2>&1 \
+        || fail "the lid backlight handler exits non-zero ($1): $(cat "$lid_fake/out")"
+    }
+    lid_value() { cat "$lid_fake/$1/backlight/intel_backlight/brightness"; }
+    lid_saved() { cat "$lid_fake/$1/run/intel_backlight" 2>/dev/null || echo none; }
+    lid_mk a closed 600
+    lid_run a
+    test "$(lid_value a)" = 0 || fail "lid closed: the backlight is not off"
+    test "$(lid_saved a)" = 600 || fail "lid closed: the brightness to restore was not kept"
+    echo 1 > "$lid_fake/a/backlight/intel_backlight/brightness"
+    lid_run a
+    test "$(lid_saved a)" = 600 || fail "a second lid event while closed made 0 the value to restore"
+    echo "state: open" > "$lid_fake/a/lid/LID0/state"
+    lid_run a
+    test "$(lid_value a)" = 600 || fail "lid open: the backlight is not back at its saved value"
+    test "$(lid_saved a)" = none || fail "lid open: the saved brightness outlived the reopening"
+    # No lid state readable (a machine without a lid): nothing is touched.
+    lid_mk b "" 600
+    lid_run b
+    test "$(lid_value b)" = 600 || fail "without a readable lid state the handler touched the backlight"
+    grep -q "no readable lid state" "$lid_fake/out" || fail "without a readable lid state the handler said nothing"
+    # No backlight (the VM): exit 0.
+    lid_mk c closed 600
+    mv "$lid_fake/c/backlight" "$lid_fake/c/backlight-away"
+    lid_run c
     touch $out
   '';
 in

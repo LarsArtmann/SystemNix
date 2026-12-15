@@ -1560,7 +1560,14 @@ _: {
         systemd.services."wyoming-piper-${speechServer}" = lib.mkIf speech.enable {
           inherit onFailure;
           serviceConfig = lib.mkMerge [
-            (harden { MemoryMax = "1G"; })
+            # Eight cores, not harden's two: a 3.5 s sentence took 12 to 17 s
+            # under the quota of two and 3.2 to 6.3 s under eight (2026-12-15,
+            # load 133, the same sandbox), and nobody waits that long for an
+            # announcement. Memory measured at 358 MB under eight cores.
+            (harden {
+              MemoryMax = "1G";
+              CPUQuota = "800%";
+            })
             (serviceDefaults { })
             ioTier.background
             # The network edge of the unit, not of a flag: loopback only. The

@@ -87,6 +87,15 @@
       # URLs stay eval-able in isolation (prod hosts set the domain).
       domain = if config.networking.domain != null then config.networking.domain else "home.lan";
 
+      # The local chat brain's own slot count (services.llama-chat.slots
+      # renders llama.cpp `--parallel N`). The gate's max_concurrency MUST be
+      # that number: a higher one only moves the queue from the proxy into the
+      # server, where nothing can see it (ai-meter docs/ADMISSION.md, "No
+      # rejection signals"). Derived, not hand-copied, so a slots flip cannot
+      # leave the gate behind; a host or VM without the module falls back to
+      # the single-slot default.
+      llamaChatSlots = if options ? services.llama-chat then config.services.llama-chat.slots else 1;
+
       # The LAN API's own name under the domain: the viewer entry owns
       # `ai-meter`, and one registry entry is one vHost. The name is a
       # contract with the clients on other hosts, so it lives in one file
@@ -257,9 +266,23 @@
           api_key = "${config.sops.placeholder.ai-meter-synthetic-key}";
         }
         {
+          # The local chat brain behind a slot-only gate (2026-12-15). It
+          # never answers 429 - llama.cpp queues inside itself - so the gate
+          # names no rejection code and is just a slot count. Ungated, three
+          # things stay invisible: `queue_ms` is 0 on every ledger line, the
+          # admission gauges never move, and a client's local-first fallback
+          # is dead (ai-meter docs/ADMISSION.md "No rejection signals").
+          # max_wait_seconds 330 covers the brain's 2m29s cold load after its
+          # idle unload: the module default 30 would 429 every legitimate
+          # cold call, and paperless-triage allows a call 300s.
           name = "llama-chat";
           base_url = "http://127.0.0.1:${toString ports.llama-chat}/v1";
           api_key = "unused";
+          admission = {
+            slot_only = true;
+            max_concurrency = llamaChatSlots;
+            max_wait_seconds = 330;
+          };
         }
       ]
       # Rendered only while the FastFlowLM server exists. Owner directive
@@ -452,9 +475,9 @@
         };
       };
 
-      # The upstreams that carry an admission block (today: zai). The proxy's
-      # class-queue settings live inside that block, so they apply to exactly
-      # these.
+      # The upstreams that carry an admission block (zai learns its limit
+      # from 429s; llama-chat is slot-only). The proxy's class-queue settings
+      # live inside that block, so they apply to exactly these.
       gatedUpstreams = builtins.filter (up: up ? admission) upstreams;
       gatedNames = map (up: up.name) gatedUpstreams;
       # Ported from the ai-meter flake's module (nix/nixos-module.nix):

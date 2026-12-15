@@ -52,7 +52,7 @@ let
         [ ! -e "$dir/bl_power" ] || echo 0 > "$dir/bl_power"
         cat "$saved" > "$dir/brightness"
         echo "lid open: backlight $device back to $(cat "$saved")"
-        rm -f "$saved"
+        rm -- "$saved"
       fi
     done
   '';

@@ -159,6 +159,27 @@ window opens a circuit. The rules, the measurements behind them and the
 traps are written where the code is: `docs/ADMISSION.md` in the ai-meter
 repository.
 
+**The local chat brain has a gate too, of a different kind (in tree
+2026-12-15, deploy pending).** `llama-chat` never answers 429: llama.cpp
+queues inside itself, so a gate that waits for a rejection signal waits
+forever (`docs/ADMISSION.md`, "No rejection signals"). It therefore carries
+`slot_only = true` and no code set, which leaves a slot count:
+
+- `max_concurrency` is derived from `services.llama-chat.slots` (the same
+  number the module renders as `--parallel`), never hand-copied: a gate
+  above the server's own count only moves the queue into the server, where
+  nothing sees it. `tests/test-ai-meter.nix` pins the derivation.
+- `max_wait_seconds = 330`, not the module default 30: the brain unloads
+  after an idle hour and pays about 2 m 29 s on the next call, and
+  paperless-triage allows a call 300 s. 30 s would answer 429 to every
+  legitimate cold call.
+- What it buys: `queue_ms` becomes real on the ledger lines (0 for every
+  ungated call), the `ai_meter_admission_*` gauges and
+  `ai_meter_admission_wait_seconds` move, and the clients' local-first
+  fallback (`routing.localFirst`) stops being dead code.
+- What it does not buy: throughput. One slot stays one slot; parallel
+  agents still wait in the queue until `services.llama-chat.slots` rises.
+
 - **Wait budget: `max_wait_seconds = 270`** (module default 30). One call
   may queue and retry for 270 s in total; then it gets `429` with
   `Retry-After: 1` and a message that names the limit and says how many

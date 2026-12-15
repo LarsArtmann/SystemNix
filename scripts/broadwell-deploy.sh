@@ -4,8 +4,8 @@
 # (it builds locally whenever no --build-host is given).
 #
 # The shape of scripts/rpi3-deploy.sh, minus the DNS failover probes: broadwell
-# is the Dell Latitude E5450 laptop (not a server), a plain desktop box, and
-# nothing on it serves the household. What is broadwell's own: the target
+# is the Dell Latitude E5450 laptop (a desktop box that runs with its lid
+# closed), and nothing on it serves the household. What is broadwell's own: the target
 # address is broadwell.lanAddress, the static address of its wired jack (the
 # NetworkManager profile `broadwell-lan`, docs/services/broadwell.md), and the
 # script says whether the ai-meter client key is armed and proves the machine
