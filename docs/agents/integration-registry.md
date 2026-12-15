@@ -208,6 +208,7 @@ drift red. Regenerate after any registry change:
 | cv | cv | 8098 | plain | cv | 12 | /mnt/pool/backups/cv |
 | cvagent | cvagent | 8787 | protected | cvagent | 2 | — |
 | discordsync | discordsync | 8085 | protected | discordsync | 4 | /mnt/pool/backups/discordsync |
+| display-telemetry | — | — | none | display-telemetry | — | — |
 | dmarc-monitor | — | — | — | — | — | — |
 | dnsblock | dnsblock | — | — | — | — | — |
 | dnsblockd | dnsblockd | — | none | dnsblockd | 4 | /mnt/pool/backups/dnsblockd |
@@ -219,7 +220,7 @@ drift red. Regenerate after any registry change:
 | gotenberg | — | — | none | gotenberg | — | — |
 | health-dashboard | health | 8103 | protected | health-dashboard | 2 | — |
 | hermes | — | — | none | hermes | — | — |
-| home-assistant | hass | 8117 | plain | home-assistant | 3 | — |
+| home-assistant | hass | 8117 | plain | home-assistant | 5 | — |
 | immich | immich | 2283 | plain | immich | — | /mnt/pool/services/immich/database-backup |
 | inboxclean | inbox | 8099 | protected | inboxclean | 6 | /mnt/pool/backups/inboxclean |
 | indexer-web | index | 8105 | protected | indexer-web | 2 | — |
