@@ -154,7 +154,7 @@ The monitor reports firmware level `3.2` (VCP `0xC9`). There is nothing to updat
 
 The service menu is the one place on the monitor itself that may name its firmware, and it was not opened: it needs a hand at the monitor and a look at its screen. The procedure for models with a joystick ([factory-reset.com](https://factory-reset.com/wiki/LG_Monitor_Service_Menu)): power off, press the joystick left, left, left, right, power on by pressing the joystick, press it once more and choose "Menu" instead of the normal settings menu. The page says of the button models that the factory service mode shows "product model, manufacturer date, F-ENGINE chipset version, lcd panel number and etc."; it does not say a firmware version is among them.
 
-The television updates from its own menu or from an `.epk` file. What was and was not found about its firmware, its hotel mode and reading it over the network is in [the research note](../research/2026-12-15_lg-displays-firmware-and-telemetry.md).
+The television updates from its own menu or from an `.epk` file. What was and was not found about its firmware, its hotel mode and reading it over the network was researched on 2026-12-15; the research note (`docs/research/2026-12-15_lg-displays-firmware-and-telemetry.md`) is referenced here but has not landed in the tree yet.
 
 ## Unit shape
 
