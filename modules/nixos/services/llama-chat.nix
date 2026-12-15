@@ -89,10 +89,11 @@
 #     2026-11-28, because the 2026-11-25 request-time wedge on the pinned
 #     embeddings build spun in amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu with
 #     four AUTO-sized slots taken at once while /health stayed 200 —
-#     liveness cannot see that class. evo-x2 still runs 1 slot; the flip to
-#     `slots = 4` waits for the concurrency soak on the real brain that
-#     docs/services/llama-chat.md ("Slots") records. Soak overlapping
-#     requests on the real model BEFORE deploying a change here;
+#     liveness cannot see that class. evo-x2 runs 4 slots since 2026-12-15
+#     (owner directive "set it to min 4", overriding the soak gate; the
+#     Qwen4 soak record never completed, docs/services/llama-chat.md
+#     "Slots"). Any future slot-count change still soaks overlapping
+#     requests on the real model BEFORE deploying it here;
 #   - the render group + strict device cgroup (lib/rocm.nix deviceCgroup):
 #     /dev/kfd and renderD128 only, so libdrm's device enumeration cannot
 #     open the NPU node (the 2026-09-04 D-state corpse class);
