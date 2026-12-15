@@ -717,6 +717,24 @@
       inputs.treefmt-nix.follows = "treefmt-nix";
     };
 
+    # storbi — inventory management web app (items, stock, orders,
+    # packages/shipments; Go HTTP API + server-rendered Templ/HTMX UI over
+    # SQLite), served as the loopback storbi.service (modules/nixos/
+    # services/storbi.nix; runbook docs/services/storbi.md). PRIVATE repo:
+    # git+ssh + CI deploy key (owner ceremony, not yet provisioned).
+    # NON-FOLLOWER class for nixpkgs (invoices precedent): upstream's
+    # packages.default bakes a vendorHash that reproduces under its own
+    # lock — the three private Go deps (go-cqrs-lite, go-branded-id,
+    # go-error-family) ride inputs of the storbi flake itself and are
+    # vendored in a network-enabled FOD under ITS pins; see the
+    # storbi.nixpkgs deliberate row in lib/lock-audit.nix. flake-parts
+    # follows the root (eval-only dep; the only direct one — treefmt rides
+    # storbi's own go-nix-helpers input and stays on its lock).
+    storbi = {
+      url = "git+ssh://git@github.com/LarsArtmann/storbi?ref=refs/heads/master";
+      inputs.flake-parts.follows = "flake-parts";
+    };
+
     # qmd — on-device hybrid search (BM25 + vector embeddings + LLM rerank)
     # for markdown and code; global CLI + MCP server (stdio/HTTP) for Crush.
     # nixpkgs is deliberately NOT followed: upstream's nodeModules FOD hash
