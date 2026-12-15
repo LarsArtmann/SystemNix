@@ -13,6 +13,11 @@ usage: nix run .#deploy-rpi3 -- [action] [flake-url]
 
 The target is root@<networking.local.piIP> of the rpi3-dns configuration, so
 the address has one source of truth; RPI3_TARGET=user@host overrides it.
+
+After switch the Pi is probed. Its resolver answers nothing for about half a
+minute after every start, so the probe waits up to RPI3_RESOLVER_WAIT seconds
+(120) for one answer. Exit code 3 then means the switch completed and the
+resolver stayed silent; 0 skips the wait.
 EOF
 }
 
@@ -126,17 +131,64 @@ fi
 
 if [ "$ACTION" = "switch" ]; then
   echo "--- post-switch probe on ${TARGET}"
-  ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" '
-    export PATH=/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin
-    for unit in dnsblockd keepalived; do
-      printf "%-14s %s\n" "$unit" "$(systemctl is-active "$unit" 2>&1)"
-    done
-    printf "dnsblockd mem  %s\n" "$(systemctl show dnsblockd -p MemoryCurrent --value 2>&1)"
-    printf "resolver       %s\n" "$(grep ^nameserver /etc/resolv.conf | tr "\n" " ")"
-    printf "local answer   %s\n" "$(dig +short +time=3 +tries=1 home.lan @127.0.0.1 2>&1 | head -n 1)"
-    printf "forward answer %s\n" "$(dig +short +time=3 +tries=1 example.com @127.0.0.1 2>&1 | head -n 1)"
-    printf "ntp synced     %s\n" "$(timedatectl show -p NTPSynchronized --value 2>&1)"
-  ' || echo "✗ the post-switch probe could not run; check the Pi by hand"
+  # dnsblockd answers nothing for about 35 s after every start, until its
+  # blocklists are loaded (deploy 6: started 17:28:04, first answer 17:28:40),
+  # so the DNS legs read right after the switch came out blank while nothing
+  # was wrong. This login waits for one answer before it reads them, and the
+  # block-page login below runs after it. A resolver that stays silent ends
+  # the script with exit code 3: the switch is on the Pi, its DNS is not up.
+  resolver_wait="${RPI3_RESOLVER_WAIT:-120}"
+  case "$resolver_wait" in
+  '' | *[!0-9]*)
+    die "RPI3_RESOLVER_WAIT must be a whole number of seconds, not '${resolver_wait}' (the switch itself completed; the probe did not run)"
+    ;;
+  esac
+  # The wait rides stdin in front of the script, like the block-page probe's
+  # address and ports, so the remote command stays a constant.
+  resolver_script="$(
+    cat <<'PROBE'
+      export PATH=/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin
+      for unit in dnsblockd keepalived; do
+        printf "%-14s %s\n" "$unit" "$(systemctl is-active "$unit" 2>&1)"
+      done
+      printf "dnsblockd mem  %s\n" "$(systemctl show dnsblockd -p MemoryCurrent --value 2>&1)"
+      printf "resolver       %s\n" "$(grep ^nameserver /etc/resolv.conf | tr "\n" " ")"
+      printf "resolver wait  up to %s s for an answer to home.lan @127.0.0.1\n" "$RESOLVER_WAIT"
+      began=$SECONDS
+      answer=""
+      while [ "$RESOLVER_WAIT" -gt 0 ] && [ $((SECONDS - began)) -lt "$RESOLVER_WAIT" ]; do
+        answer="$(dig +short +time=2 +tries=1 home.lan @127.0.0.1 2>/dev/null | head -n 1)"
+        [ -n "$answer" ] && break
+        sleep 2
+      done
+      waited=$((SECONDS - began))
+      if [ -n "$answer" ]; then
+        printf "resolver ready %s s later (home.lan answers %s)\n" "$waited" "$answer"
+      elif [ "$RESOLVER_WAIT" -eq 0 ]; then
+        printf "resolver ready not waited for (RPI3_RESOLVER_WAIT=0)\n"
+      else
+        printf "✗ resolver     no answer to home.lan @127.0.0.1 in %s s: dnsblockd %s, %s restarts. Its last lines:\n" "$waited" \
+          "$(systemctl is-active dnsblockd 2>&1)" "$(systemctl show dnsblockd -p NRestarts --value 2>&1)"
+        journalctl -u dnsblockd -n 8 --no-pager -o cat 2>&1 | cut -c1-200
+      fi
+      printf "local answer   %s\n" "$(dig +short +time=3 +tries=1 home.lan @127.0.0.1 2>&1 | head -n 1)"
+      printf "forward answer %s\n" "$(dig +short +time=3 +tries=1 example.com @127.0.0.1 2>&1 | head -n 1)"
+      printf "ntp synced     %s\n" "$(timedatectl show -p NTPSynchronized --value 2>&1)"
+      [ -n "$answer" ] || [ "$RESOLVER_WAIT" -eq 0 ] || exit 3
+PROBE
+  )"
+  resolver_rc=0
+  {
+    printf 'RESOLVER_WAIT=%s\n' "$resolver_wait"
+    printf '%s\n' "$resolver_script"
+  } | ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'bash -s' || resolver_rc=$?
+  resolver_silent=0
+  if [ "$resolver_rc" -eq 3 ]; then
+    resolver_silent=1
+    echo "✗ nixos-rebuild exited 0, but the Pi's resolver answered nothing for ${resolver_wait} s after the switch: read the dnsblockd journal on the Pi (docs/services/rpi3-dns.md) before trusting this deploy"
+  elif [ "$resolver_rc" -ne 0 ]; then
+    echo "✗ the post-switch probe could not run; check the Pi by hand"
+  fi
 
   # The block-page listener binds one LAN address. A firewall without its
   # ports turns every block page into a connection timeout while every DNS
@@ -175,4 +227,5 @@ PROBE
     } | ssh -o BatchMode=yes -o ConnectTimeout=10 "$TARGET" 'bash -s' || probe_rc=$?
     [ "$probe_rc" -eq 0 ] || echo "✗ the block-page probe could not run; check the Pi by hand"
   fi
+  [ "$resolver_silent" -eq 0 ] || exit 3
 fi

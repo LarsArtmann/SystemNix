@@ -464,9 +464,21 @@ default. The flake attribute is `rpi3-dns`; `.#pi3` does not exist.
 move and adds a post-switch probe: unit states, `MemoryCurrent`, resolv.conf, two `dig` answers and NTP, and finally the
 block-page listener (its two ports in `nixos-fw`, and a block page fetched from the listener's own address;
 `RPI3_TARGET=user@host` overrides the target). The probe ran live for the first time on 2026-12-14 (deploy 6): the unit states,
-`MemoryCurrent`, the resolver line, NTP and the two block-page ports were right, but its three DNS legs came out empty because it runs
-seconds after the switch, while the Pi's dnsblockd still loads its blocklists (the resolver answered from 17:28:40 on). It needs a
-readiness wait (its queue row). The script does keep a log: `~/.cache/rpi3/deploy-<stamp>.log` on evo-x2.
+`MemoryCurrent`, the resolver line, NTP and the two block-page ports were right, but its three DNS legs came out empty because it ran
+seconds after the switch, while the Pi's dnsblockd still loads its blocklists (the resolver answered from 17:28:40 on). The script
+does keep a log: `~/.cache/rpi3/deploy-<stamp>.log` on evo-x2.
+
+**Readiness wait (in tree since 2026-12-15; first live run at the next Pi deploy).** The probe's first login waits for the resolver
+before it reads the DNS legs: it asks `dig +short home.lan @127.0.0.1` every 2 s for up to `RPI3_RESOLVER_WAIT` seconds (the default
+is 120; `0` skips the wait and its verdict; any other value that is not a whole number stops the script before the probe runs) and
+prints `resolver ready <n> s later (home.lan answers <address>)`. The local and the forward answer follow it, and the block-page
+login runs after that. A resolver that is still silent at the end of the wait is the failure it is: the `✗ resolver` line carries
+dnsblockd's state, its restart count and its last eight journal lines, the block-page leg still runs, and the script then exits 3.
+Checked against a stand-in Pi, not yet on a cold real one: `checks.x86_64-linux.rpi3-deploy`
+(`tests/rpi3-deploy-scenarios.sh`, 85 scenarios) gives the wrapper fakes for `nix`, `nixos-rebuild` and `ssh` and runs the scripts
+it puts on stdin with the Pi's tools as functions; four one-line mutants of the wrapper (no wait, no sleep, no exit in the remote
+script, no exit in the wrapper) each fail it. On 2026-12-15 00:21 the probe's text was fed to the real Pi over one read-only login
+and printed `resolver ready 0 s later`; the waited and the silent branch have run in the stand-in only.
 
 Deploy outcomes so far: 1 rc=255 (the build-host flag, nothing built); 2 broke mid store copy (`error: write of 4096
 bytes: Broken pipe`, 2026-12-04 23:44:45) because the Pi reset under the closure copy (reset defect above); 3 rc=255,
@@ -487,6 +499,12 @@ user's unit reload failed; `status=4/NOPERMISSION` is systemd's name for the exi
 look: that user's manager environment (`DBUS_SESSION_BUS_ADDRESS` must be `unix:path=/run/user/<uid>/bus`) and
 `journalctl -u nixos-rebuild-switch-to-configuration.service` plus the journal window around it on the Pi. The
 post-switch probe does not run after a failed switch.
+
+Exit code 3 means `nixos-rebuild` exited 0 and the Pi's resolver answered nothing for the whole readiness wait: the
+switch is on the Pi and its DNS did not come up. Read the `✗ resolver` line (dnsblockd's state, restart count, last
+journal lines) and `journalctl -u dnsblockd` on the Pi before the deploy is called good. A probe login that cannot run
+at all (the Pi unreachable after the switch) prints `✗ the post-switch probe could not run; check the Pi by hand` and
+leaves the exit code at 0, where `scripts/broadwell-deploy.sh` exits 3 (queued).
 
 ### Verify after a deploy
 
