@@ -186,9 +186,15 @@ hub-side causes in sequence, read from the hub's `scripts/ci-log.sh`:
    the hub's `.buildflow.yml` had vanished the same way on 2026-11-14.
 
 The tarball was written back from `0f14460^` on 2026-12-15 04:41 and
-matches the pin in `scripts/error-insights.sh` (`f726f946…`). CI sees it
-with the next push of the hub to `origin` (agents never push). The first
-run after that push is the first since #464 to reach error insights, the
+matches the pin in `scripts/error-insights.sh` (`f726f946…`). It reached
+the hub's `origin` with the owner's pushes that morning (`5db79ca` at
+08:10; `83dd69a` at 09:22 also carries `scripts/check-vendored-artifacts.sh`,
+a hub guard that fails seconds after checkout when the tarball is missing
+or off its pin). Run #668 passed that guard and died at 09:30:44 with
+`RUN signal: terminated`: the 08:45 deploy's activation stopped the runner
+unit (a switch restarts `forgejo-runner-evo\x2dx2`), and a killed job is
+not retried; the next build is whatever the 6-hourly probe dispatches.
+That build is the first since #464 to reach error insights, the
 per-source governance lint and the site build (`@eventcatalog/core`
 ^5.23.1 has not run there yet), so it may stop at a later step.
 
