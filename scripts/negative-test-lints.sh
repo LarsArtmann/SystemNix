@@ -2022,6 +2022,35 @@ eval_case homeassistant display-sensors-replace-plug-sensors fail 'the Energy co
 # creates; without it no unprivileged process on the host can open /dev/i2c-*.
 eval_case homeassistant ddc-without-i2c-group fail 'services.display-telemetry: a display with ddc = true needs hardware.i2c.enable' \
   'sed:platforms/nixos/system/configuration.nix:s|hardware.i2c.enable = true;|hardware.i2c.enable = false;|'
+# Spoken announcements (2026-12-15). The module adds two components and
+# script.announce calls them: cast makes the speaker a media player and
+# wyoming loads the speech server's entity. A refactor that drops either
+# from the list must fail eval, not the owner's first announcement.
+eval_case homeassistant announce-cast-dropped fail 'extraComponents must carry "cast" and "wyoming" while announcements are on' \
+  'sed:modules/nixos/services/home-assistant.nix:s|^            "cast"$|            "castx"|'
+eval_case homeassistant announce-wyoming-dropped fail 'extraComponents must carry "cast" and "wyoming" while announcements are on' \
+  'sed:modules/nixos/services/home-assistant.nix:s|^            "wyoming"$|            "wyomingx"|'
+# The speaker fetches every clip from the address in internal_url, and it
+# resolves no LAN name and trusts no private certificate: a URL that is not
+# the clip address must fail eval here, not at the first announcement.
+eval_case homeassistant announce-internal-url-drift fail 'homeassistant.internal_url must be the clip address' \
+  'sed:modules/nixos/services/home-assistant.nix:s|          internal_url = if speech.enable then clipAddress else url;|          internal_url = "http://127.0.0.1:8123";|'
+# The site at the clip address is the speaker's only path to a clip, and
+# only Caddy serves it: switching Caddy off on the host must fail eval.
+eval_case homeassistant announce-without-caddy fail 'announcements needs services.caddy' \
+  'sed:platforms/nixos/system/configuration.nix:s|caddy.enable = true;|caddy.enable = false;|'
+# The speech server is reached on loopback only. Its network edge lives in
+# the unit, so a later override that opens it must fail eval: with the
+# network open, a voice file missing from the store is fetched into the
+# state directory instead of failing the request.
+eval_case homeassistant announce-speech-net-open fail 'the speech server must keep IPAddressDeny=any with IPAddressAllow=localhost' \
+  'sed:modules/nixos/services/home-assistant.nix:s|              IPAddressAllow = "localhost";|              IPAddressAllow = "0.0.0.0/0";|'
+# The clip address is plain HTTP by declaration: a Google Cast device trusts
+# no private certificate. An address with https:// is a site Caddy serves
+# under TLS, lands in the minted certificate's host list and must fail eval
+# at the Caddy assertion, not at the speaker's first fetch.
+eval_case homeassistant announce-https-clip-address fail 'caddy mint SAN coverage' \
+  'sed:platforms/nixos/system/configuration.nix:s|^        announcements.enable = true;$|        announcements.enable = true;\n        announcements.clipAddress = "https://192.168.1.150:8120";|'
 # Green control (own group so it runs beside the fail legs): a comment-only
 # mutation must leave the toplevel eval green.
 eval_case homeassistant-control comment-control pass '' \
