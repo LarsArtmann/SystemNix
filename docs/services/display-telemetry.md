@@ -86,6 +86,40 @@ Schema 1. A sample taken while the monitor was in standby (2026-12-14 23:19):
 - The sampler only reads. It never writes a VCP feature: LG-specific writes have bricked monitors (ddcutil issue 419, an LG 38WN95CP-W).
 - The i2c bus is resolved per connector from `/sys/class/drm/card*-<connector>/i2c-*` (here `i2c-10` for `card1-DP-1`, the amdgpu aux bus), never hardcoded.
 
+## The Home Assistant sensors
+
+`services.home-assistant.displays` turns the file into eight template sensors. They read it through one `command_line` sensor, `sensor.display_telemetry` (the sample time as its state, the sample under its `displays` attribute), and they render again whenever that entity changes. Once the sample is older than `staleSeconds` (90) all of them are `unavailable`: a dead sampler cannot pass old readings off as current ones. A missing file reads as an empty sample, which makes them `unavailable` without an error line.
+
+| Entity | State |
+| ------ | ----- |
+| `sensor.monitor_state` | what the monitor does with this host's picture (table below) |
+| `sensor.monitor_power_mode` | `on`, `standby`, `off` (VCP `0xD6`) |
+| `sensor.monitor_input_source` | `DisplayPort-1`, `HDMI-1`, `HDMI-2`, or the raw code (VCP `0x60`) |
+| `sensor.monitor_brightness` | percent (VCP `0x10`) |
+| `sensor.monitor_picture_mode` | LG's picture mode (VCP `0x15`), `custom` on this monitor |
+| `sensor.monitor_firmware` | the firmware level (VCP `0xC9`), `3.2` |
+| `sensor.monitor_usage_hours` | the monitor's usage counter in hours (VCP `0xC0`). It is not "hours showing": it rose by two in ten hours of 2026-12-14 of which the monitor showed a picture for under two |
+| `sensor.tv_state` | the same classification for the television, from the kernel's view alone (its DDC/CI does not answer on this link) |
+
+`monitor_state` and `tv_state` are decided top down, and the first line that matches wins:
+
+| State | When |
+| ----- | ---- |
+| `absent` | the connector is not connected |
+| `blank` | connected, and the desktop does not drive it (`enabled` false, or `dpms` not `On`) |
+| `showing` | the desktop drives it and the display shows this host: with DDC/CI, power mode `on` on a DisplayPort input; without, the kernel's view alone |
+| `other-input` | the display is on and shows another device's input |
+| `asleep` | the desktop drives it and the display ignores it (standby, or off at its own button) |
+| `unreadable` | the desktop drives it and the sampler cannot ask: `ddc_error` is `permission` or `no-bus`, a fault of this host |
+| `silent` | the desktop drives it, the bus is open, and the display does not answer |
+
+**A template is proven only by rendering it.** The build-time gate of the Home Assistant module validates the YAML and loads every component; it never renders a template. Generations 1056 to 1058 shipped `monitor_state` with `is startswith("DisplayPort")`, a filter written as a Jinja test: the gate was green, `hass --script check_config` was green, and every render failed ("No test named 'startswith'"), so the sensor read `unknown` from its first deploy on 2026-12-14 22:31 to the evening of 2026-12-15. Two guards exist since:
+
+- an eval assertion in `home-assistant.nix` refuses a filter written as a Jinja test in any template sensor (leg `filter-as-jinja-test` in `scripts/negative-test-lints.sh`);
+- post-deploy §29 fails on a template error in the instance's journal.
+
+To prove a change to these templates before a deploy, run the rendered config in a scratch instance. The rendered config comes from `nix eval --json .#nixosConfigurations.evo-x2.config.services.home-assistant.config`; the instance is the deployed `hass` with a scratch config directory, the unit's `PYTHONPATH` and `XDG_DATA_HOME` on the loopback port. Write samples into the file the `command_line` sensor reads and read the entity states through the REST API with a scratch token. Nine samples cover the table: the seven monitor states, the television showing, and a stale sample. On 2026-12-15 the fixed templates rendered all nine as expected and the old template failed the two in which the monitor shows a picture.
+
 ## DDC/CI facts about this monitor (2026-12-14, evo-x2)
 
 - MCCS 2.1, VCP 2.1, Realtek controller (VCP `0xC8`). Firmware level `3.2` (VCP `0xC9` = `xff xff x03 x02`: major and minor are the third and fourth byte).
@@ -113,7 +147,8 @@ LG keeps its own VCP codes above `0xE4`. The names below are from Christian Weis
 
 The monitor reports firmware level `3.2` (VCP `0xC9`). There is nothing to update it with:
 
-- LG documents one path, its OnScreen Control application over USB: "To update the monitor software (firmware), connect your monitor using a USB cable (USB A to C, USB A to B, USB C to C, Thunderbolt)" (LG help library, read on 2026-12-15; the link is in the research note). This monitor has no USB port: its connectors are two HDMI, one DisplayPort and a headphone jack.
+- LG documents one path, its OnScreen Control application over USB: "To update the monitor software (firmware), connect your monitor using a USB cable (USB A to C, USB A to B, USB C to C, Thunderbolt)" ([LG help library](https://www.lg.com/sa_en/support/product-support/troubleshoot/help-library/cs-CT52000037-20153819322127/), read 2026-12-15). This monitor has no USB port: its connectors are two HDMI, one DisplayPort and a headphone jack.
+- LG's [Indian help library](https://www.lg.com/in/support/product-support/troubleshoot/help-library/cs-CT52006899-20155181425809/) closes the other two doors (read 2026-12-15 by the research pass; the US page answers 403 to a client that is not a browser): OnScreen Control "is only available on certain models. Check your owner's manual to see if your monitor is supported"; "If [OnScreen Control] is not listed in the monitor driver downloads, your monitor may not support the app"; and "Can I update the firmware using only an HDMI or DP cable? A. No. In addition to an HDMI or DP cable for video output, you must also connect a USB cable (e.g., USB-A to USB-C, USB-A to USB-B, USB-C to USB-C, or Thunderbolt) for data communication to update the firmware." The 32UL500-W support page lists no OnScreen Control.
 - It is one of LG's 32" budget 4K line (the EDID name "LG HDR 4K" is shared across it). The product pages of the [32UL500-W](https://www.lg.com/us/monitors/lg-32ul500-w-4k-uhd-monitor) and the [32UR500-B](https://www.lg.com/ca_en/monitors/uhd-4k-5k/32ur500-b/) list no USB; the [32UL500-W support page](https://www.lg.com/us/support/product/lg-32UL500-W.AUS) lists a manual, a software guide and a Windows driver named `LG_HDR_4K.zip` after this EDID name, and no firmware. LG's other support pages, which need a browser session this host cannot fake, were not read.
 - The other two ways are opening the case and reading the firmware chip with a programmer ([one owner's dump of an LG 29WK600, board and chip named](https://github.com/E-AhrixOne/LG-29WK600-firmware-dump)), and [`rtdflash`](https://github.com/naorunaoru/rtdflash), which drives some Realtek scaler boards over a USB-to-DDC bridge and documents no LG of this kind.
 
