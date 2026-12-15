@@ -448,6 +448,25 @@ _: {
           availability = telemetryAvailable;
           state = readingOf displays.monitorConnector "firmware";
         }
+        {
+          # What the monitor reports about its picture, as attributes of one
+          # sensor. The names are decoded after the DDC map of another
+          # Realtek-era LG (the sampler says which): they fit this monitor's
+          # defaults, but nobody has compared them with its OSD yet.
+          name = "Monitor picture mode";
+          unique_id = "monitor_picture_mode";
+          icon = "mdi:palette-swatch-variant";
+          availability = telemetryAvailable;
+          state = readingOf displays.monitorConnector "picture_mode";
+          attributes = {
+            response_time = readingOf displays.monitorConnector "response_time";
+            adaptive_sync = readingOf displays.monitorConnector "adaptive_sync";
+            black_stabilizer = readingOf displays.monitorConnector "black_stabilizer";
+            gamma_mode = readingOf displays.monitorConnector "gamma_mode";
+            color_preset = readingOf displays.monitorConnector "color_preset";
+            energy_saving_code = readingOf displays.monitorConnector "energy_saving_code";
+          };
+        }
       ];
 
       plugLoadSensor = {
@@ -801,11 +820,12 @@ _: {
                   (tile "sensor.monitor_brightness" "Brightness")
                   (tile "sensor.monitor_input_source" "Input source")
                   (tile "sensor.monitor_power_mode" "Power mode")
+                  (tile "sensor.monitor_picture_mode" "Picture mode")
                   (tile "binary_sensor.metered_plug_load" "Plug under load")
                 ];
                 grid_options = {
                   columns = 12;
-                  rows = 5;
+                  rows = 6;
                 };
               }
               {
