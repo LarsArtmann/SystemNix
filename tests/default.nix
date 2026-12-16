@@ -50,6 +50,13 @@ in
   };
 
   searxng = makeTest (import ./test-searxng.nix { inherit pkgs; });
+
+  hydra = makeTest (
+    import ./test-hydra.nix {
+      inherit pkgs;
+      lib = pkgs.lib;
+    }
+  );
   caddy-auth-patterns = makeTest (import ./test-caddy-auth.nix { inherit pkgs; });
   caddy-mint = makeTest (import ./test-caddy-mint.nix { inherit pkgs inputs; });
   gatus-patterns = makeTest (import ./test-gatus-patterns.nix { inherit pkgs; });

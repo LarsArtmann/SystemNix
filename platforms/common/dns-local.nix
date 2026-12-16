@@ -56,6 +56,7 @@
     "nextd"
     "hass"
     "tracking-papers"
+    "hydra"
     "storbi"
   ];
 

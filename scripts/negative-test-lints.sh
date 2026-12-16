@@ -1952,6 +1952,20 @@ eval_case parca server-network-opened fail 'services.parca: the server must keep
 eval_case parca-control comment-control pass '' \
   'sed:modules/nixos/services/parca.nix:1s|^# Runbook: docs/services/parca.md$|# Runbook: docs/services/parca.md (control)|'
 
+# hydra: the sign-in layer and the DNS name, pinned by integration.nix's
+# assertions (a native OIDC client behind a forward-auth vHost is the
+# double-auth loop; a name absent from dns-local.nix is served by neither
+# resolver), and the IO-tier census entry of the pool-leaf creator.
+eval_case hydra oidc-behind-forward-auth fail 'register a native OIDC client .oidc. behind vHost.layer' \
+  'sed:modules/nixos/services/hydra.nix:s|vHost.layer = "plain";|vHost.layer = "protected";|'
+eval_case hydra dns-name-dropped fail 'subdomain.s. missing from platforms/common/dns-local.nix' \
+  'sed:platforms/common/dns-local.nix:/^    "hydra"$/d'
+eval_case hydra backup-dir-tier-census-dropped fail 'io-tier-coverage-audit: boot-gated unit.s. without an IO tier' \
+  'sed:modules/nixos/services/io-tier-coverage-audit.nix:/^            "hydra-backup-dir"$/d'
+# Green control: a comment-only mutation must leave the toplevel eval green.
+eval_case hydra-control comment-control pass '' \
+  'sed:modules/nixos/services/hydra.nix:1s|^# Runbook: docs/services/hydra.md$|# Runbook: docs/services/hydra.md (control)|'
+
 # home-assistant: the network edge and the purpose of the deployment,
 # pinned by config.assertions in home-assistant.nix (scratch boots
 # 2026-12-11). The trusted_proxies pattern is indentation-anchored: the

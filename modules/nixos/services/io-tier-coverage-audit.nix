@@ -124,6 +124,7 @@
             # the HDD pool (browser-history-backup-dir class), metadata-only.
             "home-assistant-backup-dir"
             "hermes-github-verify"
+            "hydra-backup-dir"
             "inboxclean-backup-dir"
             "invoices-dashboard-backup-dir"
             "indexer-web-secret-key"

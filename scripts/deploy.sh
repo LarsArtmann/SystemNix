@@ -1092,7 +1092,13 @@ if nix run .#pre-deploy-check; then
   # re-runs converge after DB restores; a FRESH mint try-restarts the
   # declared consumer units.
   phase "Provisioner convergence (restart oneshots) ==="
-  for provisioner in signoz-provision signoz-retention pocket-id-provision browser-history-oidc-setup browser-history-agent-token-provision forgejo-generate-token forgejo-oidc-setup forgejo-ssh-keys forgejo-hermes-token twenty-fix-collation dnsblockd-attach-ip crowdsec-setup bank-sync-storage-dir google-sync-dirs audible-sync-dirs audiblesync-backup-dir cv-backup-dir crm-backup-dir inboxclean-backup-dir miniflux-backup-dir paperless-db-backup-dir browser-history-backup-dir crush-daily-backup-dir discordsync-db-backup-dir clickhouse-db-backup-dir miniflux-oidc-setup miniflux-feeds-setup llama-rag-model-fetch hermes-github-verify tq-storage-dir tq-bootstrap boot-mirror-sync hot-user-caches-nix-bootstrap restic-app-dumps-setup discordsync-attachments-dir borg-offsite-dir geometrikks-db-provision geometrikks-backup-dir restic-storage-history-setup ai-meter-keys opencloud-storage-dir media-atlas-archive-perms media-atlas-backup-dir rust-cache-projects-links dnsblockd-allowlist-backup-dir timesheets-backup-dir invoices-dashboard-backup-dir summit-planner-backup-dir reports-system-backup-dir home-assistant-backup-dir; do
+  # hydra-secrets: idempotent host-secret bootstrap (existing files never rewritten).
+  # (hydra-forgejo-token is restarted by its own is-active block below:
+  # it is only indirectly enabled, forgejo-hermes-token pattern.)
+  # hydra-provision: idempotent converger for the Hydra project, jobsets,
+  # Forgejo webhooks and the owner admin role.
+  # hydra-backup-dir: mount-gated pool leaf creator for the nightly dump.
+  for provisioner in signoz-provision signoz-retention pocket-id-provision browser-history-oidc-setup browser-history-agent-token-provision forgejo-generate-token hydra-secrets hydra-provision hydra-backup-dir forgejo-oidc-setup forgejo-ssh-keys forgejo-hermes-token twenty-fix-collation dnsblockd-attach-ip crowdsec-setup bank-sync-storage-dir google-sync-dirs audible-sync-dirs audiblesync-backup-dir cv-backup-dir crm-backup-dir inboxclean-backup-dir miniflux-backup-dir paperless-db-backup-dir browser-history-backup-dir crush-daily-backup-dir discordsync-db-backup-dir clickhouse-db-backup-dir miniflux-oidc-setup miniflux-feeds-setup llama-rag-model-fetch hermes-github-verify tq-storage-dir tq-bootstrap boot-mirror-sync hot-user-caches-nix-bootstrap restic-app-dumps-setup discordsync-attachments-dir borg-offsite-dir geometrikks-db-provision geometrikks-backup-dir restic-storage-history-setup ai-meter-keys opencloud-storage-dir media-atlas-archive-perms media-atlas-backup-dir rust-cache-projects-links dnsblockd-allowlist-backup-dir timesheets-backup-dir invoices-dashboard-backup-dir summit-planner-backup-dir reports-system-backup-dir home-assistant-backup-dir; do
     # borg-offsite-dir: idempotent /mnt/hot/borg cache-dir bootstrap (offsite
     # Borg leg; gated on services.offsite-borg.enable — re-run converges).
     # restic-app-dumps-setup: idempotent repo-password bootstrap (creates
@@ -1251,6 +1257,17 @@ if nix run .#pre-deploy-check; then
     if cv_oidc_gate_decide "$cv_before" "$cv_after"; then
       sudo systemctl restart cv-server.service 2>/dev/null || true
     fi
+  fi
+
+  # Hydra's Forgejo tokens, same indirect-unit class as cv-oidc-env above
+  # (deploy-restart-audit, 2026-12-15): hydra-forgejo-token is only
+  # wantedBy=forgejo.service, so the provisioner loop's is-enabled gate
+  # skips it. Re-runs revalidate both tokens and re-install the evaluator's
+  # credential and the commit-status authorization; hydra-notify reads that
+  # authorization at start only, so it restarts with the token unit.
+  if systemctl is-active --quiet hydra-forgejo-token.service 2>/dev/null; then
+    sudo systemctl restart hydra-forgejo-token.service 2>/dev/null || true
+    sudo systemctl restart hydra-notify.service 2>/dev/null || true
   fi
 
   # Kith CRM's Pocket ID bridge, same indirect-unit class as cv-oidc-env

@@ -1416,6 +1416,40 @@ in
       # parca.home.lan. The server's state is the hot-db "parca" subvolume
       # (entries above). Runbook: docs/services/parca.md.
       parca.enable = true;
+      # Hydra CI builds the repositories listed here from their Forgejo
+      # mirrors and reports each build back to Forgejo as a commit status,
+      # at hydra.home.lan. The lint jobset keeps SystemNix's static checks
+      # green on every commit; the hosts jobset builds the toplevel of the
+      # smaller hosts once an hour (evo-x2 included once the first wave has
+      # settled: its evaluation is the heaviest on this host).
+      # Runbook: docs/services/hydra.md.
+      hydra-ci = {
+        enable = true;
+        forgejoMirrors.LarsArtmann = config.users.primaryUser;
+        jobsets = [
+          {
+            name = "systemnix-lint";
+            repo = "${config.users.primaryUser}/SystemNix";
+            only = [
+              "statix"
+              "deadnix"
+              "module-shape-lint"
+              "textfile-emission-lint"
+            ];
+          }
+          {
+            name = "systemnix-hosts";
+            repo = "${config.users.primaryUser}/SystemNix";
+            kind = "hosts";
+            only = [
+              "kaby"
+              "broadwell"
+            ];
+            checkinterval = 3600;
+            keepnr = 2;
+          }
+        ];
+      };
       # Home Assistant meters the display behind the Shelly Plug M Gen3 and
       # prices its energy at hass.home.lan (it signs users in itself, so a
       # plain vHost), and shows what the displays on this host are doing,

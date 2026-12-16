@@ -162,6 +162,9 @@
             #    per-entry mount units; with entries = {} (pre-wave) nothing
             #    pulls it BY DESIGN (also in deploy-restart-audit.allowUnits).
             "hot-db-bootstrap"
+            # ── Disabled on purpose: Hydra's outbound-statistics unit for the
+            #    public NixOS instance (services.hydra-ci keeps it unstarted).
+            "hydra-send-stats"
           ];
           description = ''
             Units the stray-unit audit accepts as deliberately unstarted by the

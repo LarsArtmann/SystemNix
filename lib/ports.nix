@@ -429,6 +429,23 @@
         # tracking-papers.home.lan to it (plain layer — no app auth).
         tracking-papers = 8118;
 
+        # hydra — the Hydra CI web UI (services.hydra, enabled through
+        # services.hydra-ci), loopback-only; Caddy proxies hydra.<domain> to
+        # it. Not upstream's 3000: forgejo owns that one on this host.
+        hydra = 8121;
+
+        # hydra-queue-runner — the queue runner's REST socket (queue state),
+        # and on the next port its Prometheus metrics listener. Both
+        # loopback-only. Not upstream's 8080 and 9198: signoz owns 8080 here
+        # and 9198 is already bound on this host.
+        hydra-queue-runner = 8122;
+
+        # hydra-queue-runner-grpc — the queue runner's gRPC listener, to
+        # which this host's own builder connects (loopback, token
+        # authenticated). Upstream's default, registered so the unit text
+        # passes the port audit.
+        hydra-queue-runner-grpc = 50051;
+
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (
