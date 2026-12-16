@@ -228,7 +228,10 @@ RUNNER_TOKEN="$(printf '%s' "$facts" | jq -r '.runner.registrationArmed // false
 RUNNER_URL="$(printf '%s' "$facts" | jq -r '.runner.url // ""')"
 RUNNER_UNIT="$(printf '%s' "$facts" | jq -r '.runner.unit // ""')"
 RUNNER_STATE="$(printf '%s' "$facts" | jq -r '.runner.stateDir // ""')"
-RUNNER_LABELS="$(printf '%s' "$facts" | jq -r '.runner.labels // ""')"
+# The labels are a list in the configuration; as words, each without its
+# type, is what the banner and the verify script read (the first deploy of
+# 2026-12-16 printed the list as JSON: `runs-on [ "broadwell ]`).
+RUNNER_LABELS="$(printf '%s' "$facts" | jq -r '.runner.labels // [] | if type == "array" then join(" ") else . end')"
 RUNNER_JOBS="$(printf '%s' "$facts" | jq -r '.runner.nixBuildJobs // ""')"
 RUNNER_CORES="$(printf '%s' "$facts" | jq -r '.runner.nixBuildCores // ""')"
 RUNNER_TOKEN_PATH="$(printf '%s' "$facts" | jq -r '.runner.registrationTokenPath // ""')"

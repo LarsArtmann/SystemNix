@@ -122,7 +122,7 @@ other="$(ssh-to-age <"$tmp/other.pub")"
 # The runner's facts as the real evaluation answers them for the installed
 # laptop (platforms/nixos/broadwell/forgejo-runner.nix). A scenario may pass
 # another object, or null for a configuration that predates the runner.
-runner_on='{"enable":true,"registrationArmed":false,"url":"https://forgejo.home.lan","unit":"forgejo-runner-broadwell.service","stateDir":"/var/lib/forgejo-runner/broadwell","labels":"broadwell:host","nixBuildJobs":1,"nixBuildCores":4,"registrationTokenPath":"/run/secrets/forgejo-runner-registration","cacheRoot":"/var/lib/forgejo-runner-cache"}'
+runner_on='{"enable":true,"registrationArmed":false,"url":"https://forgejo.home.lan","unit":"forgejo-runner-broadwell.service","stateDir":"/var/lib/forgejo-runner/broadwell","labels":["broadwell:host"],"nixBuildJobs":1,"nixBuildCores":4,"registrationTokenPath":"/run/secrets/forgejo-runner-registration","cacheRoot":"/var/lib/forgejo-runner-cache"}'
 write_facts() {
   jq -n --arg armed "$2" --arg recipient "$3" --arg key_path "$4" --argjson lan "$5" --argjson runner "${6:-$runner_on}" '
     {
@@ -143,6 +143,7 @@ write_facts quoted true "$anchored" "/run/secrets/it's" "$the_lan"
 write_facts no-runner true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" null
 write_facts runner-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" '{"enable":false}'
 write_facts runner-token false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.registrationArmed = true' <<<"$runner_on")"
+write_facts runner-two-labels false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.labels = ["broadwell:host", "lint:host"]' <<<"$runner_on")"
 printf 'ok    stand-in machine\nVERIFY PASS\n' >"$facts/verify-answer"
 
 export FACTS_JSON="$facts/armed.json"
@@ -390,6 +391,11 @@ expect_fed "a runner the configuration does not declare is fed as off" 1 says "R
 FACTS_JSON="$facts/runner-token.json" run test
 expect "a declared registration token makes the deploy prove the machine's key" called "cat /etc/ssh/ssh_host_ed25519_key.pub"
 expect "the banner names the declared registration token" says "registration token declared"
+FACTS_JSON="$facts/runner-two-labels.json" run test
+expect "two labels are two names in the banner, as words" says "runner         on: jobs whose workflow says runs-on broadwell lint, for https://forgejo.home.lan"
+expect "the banner prints no JSON" lacks "[ \""
+FACTS_JSON="$facts/runner-two-labels.json" run verify
+expect_fed "two labels reach verify as two words" 1 says "RUNNER_LABELS='broadwell:host lint:host'"
 
 VERIFY_EXIT=1 run verify
 expect "verify exits with the script's code on a failing machine" rc_is 1
