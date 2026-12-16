@@ -504,6 +504,11 @@ if want runner; then
       bad "the rendered connection exists ($runner_state/connection-config.yaml)"
     else
       ok "the rendered connection exists ($runner_state/connection-config.yaml)"
+      # The daemon reads it, and only the daemon's own user may: 0400, and
+      # not root's (the daemon is a dynamic user; the root leg that renders
+      # the file hands it to that user).
+      equals "the rendered connection is for its owner alone (0400)" 400 "$(stat -c '%a' "$runner_state/connection-config.yaml" 2>/dev/null)"
+      check "the rendered connection is not root's (the daemon must be able to read it)" test "$(stat -c '%u' "$runner_state/connection-config.yaml" 2>/dev/null)" != 0
       lacks "the rendered connection holds no placeholder" '@(UUID|TOKEN)@' "$connection"
       has "the rendered connection names the Forgejo the configuration names" "^[[:space:]]*url:[[:space:]]*${runner_url//./\\.}[[:space:]]*\$" "$connection"
       for label in $runner_labels; do

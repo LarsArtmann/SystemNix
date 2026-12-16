@@ -608,6 +608,7 @@ runner_leg() {
   [ "${LEG_PAIR:-good}" != open ] || chmod 644 "$machine/state/.token"
   if [ -z "${LEG_CONNECTION_MISSING:-}" ]; then
     printf '%s\n' "${LEG_CONNECTION-$runner_connection_good}" > "$machine/state/connection-config.yaml"
+    chmod "${LEG_CONNECTION_MODE:-400}" "$machine/state/connection-config.yaml"
   fi
   if [ -n "${LEG_TOKEN_FILE:-}" ]; then
     printf 'registration_token: the-registration-token\n' > "$machine/secrets/registration"
@@ -684,6 +685,8 @@ LEG_CONNECTION="$(printf '%s' "$runner_connection_good" | sed 's/^    - broadwel
 leg_refuses "a connection without the declared label" "carries the label broadwell:host"
 LEG_CONNECTION_MISSING=1 runner_leg
 leg_refuses "no rendered connection" "the rendered connection exists"
+LEG_CONNECTION_MODE=644 runner_leg
+leg_refuses "a connection others can read" "for its owner alone"
 LEG_LABELS="broadwell:host native:host" runner_leg
 leg_refuses "the native label in the facts" "none of evo-x2's"
 LEG_JOBS=4 LEG_NIX_JOBS=1 runner_leg
