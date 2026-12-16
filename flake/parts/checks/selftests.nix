@@ -1882,6 +1882,28 @@
               touch $out
             '';
 
+        # The bank-sync sync-state verdict of the post-deploy battery: a
+        # deploy does not restart the unit, so the since-start error counter
+        # must not decide; one storm-time SQLITE_BUSY failed every deploy of
+        # 2026-12-16 until the verdict read the live state.
+        bank-sync-sync-state-selftest =
+          pkgs.runCommand "bank-sync-sync-state-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.gnused
+                pkgs.gnugrep
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-bank-sync-sync-state.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/bank-sync-sync-state.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-bank-sync-sync-state.sh"
+              touch $out
+            '';
+
         # A journal read that finds nothing must never end the post-deploy
         # battery: journalctl --grep exits 1 on no match, and under errexit
         # six deploys of 2026-12-15 stopped at the cvagent leg, before §25
