@@ -1601,6 +1601,7 @@ _: {
                   group = "Monitoring";
                   url = "http://localhost:${toString nodePort}/metrics";
                   interval = "60s";
+                  client.timeout = "15s";
                   conditions = [
                     "[STATUS] == 200"
                     "[BODY] == pat(*node_memory_MemAvailable_bytes*)"

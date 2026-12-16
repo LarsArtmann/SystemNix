@@ -433,7 +433,9 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
 
 - **Enabled is not registered.** A unit without a condition starts, fails at its first leg and restarts forever:
   110 failed starts on the laptop on 2026-12-16, between two deploys. `ConditionPathExists` on either file (the
-  identity or the token) makes such a start a skip: inactive, not failed.
+  identity or the token) makes such a start a skip: inactive, not failed. Each entry needs the pipe (`|/path`, a
+  trigger: one that applies is enough): plain entries are one AND, and that unit never starts again once the
+  token is retired (the VM test found it on 2026-12-17, before the laptop did).
 - **An attribute beside `lib.mkIf` is not read.** `{ ... } // lib.optionalAttrs ...` after an `mkIf` block is a
   module of another kind: the module system takes a condition and a content from it and nothing else. Put it
   inside (the first runner deploy, 2026-12-16).

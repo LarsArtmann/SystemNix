@@ -619,11 +619,17 @@ printf 'max-jobs = %s\ncores = %s\n' "${LEG_NIX_JOBS:-1}" "${LEG_NIX_CORES:-4}"
 EOF
 # The cache tree is answered as the root leg makes it: the build sandbox
 # refuses a stand-in the setgid bit on a directory of another group (chmod:
-# "Operation not permitted", 2026-12-16). Everything else is the real stat's.
+# "Operation not permitted", 2026-12-16). The registration token, on a leg
+# that says so, as sops-nix renders it: root's, 0400 (the sandbox makes every
+# file the builder's). Everything else is the real stat's.
 cat >"$runner_fakes/stat" <<'EOF'
 #!/usr/bin/env bash
 if [ "$1" = -c ] && [ "$2" = '%U:%G:%a' ] && [ "$3" = "$LEG_CACHE_DIR" ]; then
   echo "${LEG_CACHE_STAT-root:forgejo-runner-cache:2770}"
+  exit 0
+fi
+if [ -n "${LEG_TOKEN_AS_SOPS:-}" ] && [ "$1" = -c ] && [ "$2" = '%U %a' ] && [ "$3" = "$LEG_TOKEN_PATH" ]; then
+  echo "root 400"
   exit 0
 fi
 exec "@REAL_STAT@" "$@"
@@ -672,7 +678,7 @@ runner_leg() {
     export LEG_ABSENT="${LEG_ABSENT:-0}" LEG_QUIET="${LEG_QUIET:-}" LEG_JOURNAL_FILE="$machine/journal/since-boot" LEG_JOBS="${LEG_JOBS:-1}" LEG_CORES="${LEG_CORES:-4}"
     export LEG_CACHE_DIR="$machine/cache" LEG_CACHE_STAT="${LEG_CACHE_STAT-root:forgejo-runner-cache:2770}"
     : >"$machine/asks"
-    export LEG_ASKS_FILE="$machine/asks"
+    export LEG_ASKS_FILE="$machine/asks" LEG_TOKEN_PATH="$machine/secrets/registration" LEG_TOKEN_AS_SOPS="${LEG_TOKEN_AS_SOPS:-}"
     export LEG_NIX_JOBS="${LEG_NIX_JOBS-${LEG_JOBS:-1}}" LEG_NIX_CORES="${LEG_NIX_CORES-${LEG_CORES:-4}}"
     eval "$runner_verdicts"
     want() { [ "$1" = runner ]; }
@@ -740,7 +746,7 @@ LEG_PAIR=absent runner_leg
 leg_refuses "no identity, no token, and a unit that says it runs" "not registered yet: no token declared, no identity, and the runner unit is inactive"
 LEG_PAIR=absent LEG_TOKEN=true runner_leg
 leg_refuses "a declared token and no identity yet" "the runner's identity is written"
-LEG_LATE_START=1 LEG_TOKEN=true LEG_TOKEN_FILE=1 runner_leg
+LEG_LATE_START=1 LEG_TOKEN=true LEG_TOKEN_FILE=1 LEG_TOKEN_AS_SOPS=1 runner_leg
 leg_passes "a declared token and a runner the timer starts while verify asks: the section waits for the start"
 LEG_LATE_START=1 LEG_TOKEN=true LEG_CONNECTION_MISSING=1 runner_leg
 leg_refuses "a runner the timer started, without a connection" "the rendered connection exists"

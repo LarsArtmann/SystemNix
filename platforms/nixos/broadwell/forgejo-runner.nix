@@ -447,10 +447,13 @@ in
           # skips the start: inactive, not failed, and no restart loop (the
           # laptop's first day, 2026-12-16: 110 failed starts in two hours,
           # and a boot test's `system` section would count one). Either file
-          # lets it run.
+          # lets it run: the pipe makes each a trigger (one that applies is
+          # enough). Two plain conditions are one AND, and then a registered
+          # machine, whose token is gone, would never start again (the VM
+          # test found it, 2026-12-17, before the laptop did).
           unitConfig.ConditionPathExists = [
-            "${stateDir}/.uuid"
-            cfg.registrationTokenPath
+            "|${stateDir}/.uuid"
+            "|${cfg.registrationTokenPath}"
           ];
           # The service's own `path`, which NixOS writes as the unit's PATH
           # (nixpkgs gives the list its first entries). Inside serviceConfig

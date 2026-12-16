@@ -268,9 +268,11 @@ let
     # two hours).
     skippedWhenUnregistered =
       config:
+      # Each with the pipe: a trigger. Two plain conditions are one AND, and
+      # then a registered machine, whose token is gone, never starts.
       (runnerService config).unitConfig.ConditionPathExists == [
-        "${config.broadwell.forgejoRunner.stateDir}/.uuid"
-        config.broadwell.forgejoRunner.registrationTokenPath
+        "|${config.broadwell.forgejoRunner.stateDir}/.uuid"
+        "|${config.broadwell.forgejoRunner.registrationTokenPath}"
       ];
     nixLimits =
       config:
@@ -513,9 +515,19 @@ let
       module = { systemd.services.${runnerName}.unitConfig.ConditionPathExists = lib.mkOverride 0 [ "/run/systemd/system" ]; };
     }
     {
-      fact = "a unit that only a token lets run (a registered machine would never start again)";
+      fact = "two plain conditions (one AND: a registered machine, its token gone, would never start again)";
       pin = "skippedWhenUnregistered";
-      module = { systemd.services.${runnerName}.unitConfig.ConditionPathExists = lib.mkOverride 0 [ "/run/secrets/${registration}" ]; };
+      module = {
+        systemd.services.${runnerName}.unitConfig.ConditionPathExists = lib.mkOverride 0 [
+          "/var/lib/forgejo-runner/broadwell/.uuid"
+          "/run/secrets/${registration}"
+        ];
+      };
+    }
+    {
+      fact = "only the identity lets the unit run (a machine with a token and no identity would never register)";
+      pin = "skippedWhenUnregistered";
+      module = { systemd.services.${runnerName}.unitConfig.ConditionPathExists = lib.mkOverride 0 [ "|/var/lib/forgejo-runner/broadwell/.uuid" ]; };
     }
   ];
   mutationCases =
