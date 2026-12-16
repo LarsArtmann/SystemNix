@@ -421,6 +421,19 @@
       url = "github:LarsArtmann/offline-banner?ref=refs/heads/master";
     };
 
+    # pink-ribbon — fluffy pink bow that follows the pointer while the clock is
+    # in 19:00-21:00 or 01:00-03:00 or the pointer moves fast (Quickshell
+    # overlay on a wlr layer of the overlay layer, plus a libinput tracker in
+    # Go). Standalone repo, one NixOS module; the wrapper module
+    # modules/nixos/desktop/pink-ribbon-cursor.nix imports it and
+    # platforms/nixos/system/configuration.nix enables
+    # services.pink-ribbon-cursor. The niri layer rule that keeps the bow out
+    # of screencasts lives with the niri config
+    # (platforms/nixos/desktop/niri-wrapped.nix).
+    pink-ribbon = {
+      url = "github:LarsArtmann/pink-ribbon?ref=refs/heads/master";
+    };
+
     # quotaboard — AI coding-plan quota dashboard (Z.ai GLM + Synthetic):
     # web UI + JSON API + DankMaterialShell bar widget (dms-plugin/).
     # Native-since-inception Forgejo-primary repo (2026-11-02, media-atlas
@@ -1770,6 +1783,9 @@
     cv.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
     pim-sync.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
     tracking-papers.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
+    # pink-ribbon is module-only consumption for this flake (a user unit plus
+    # two packages, all built from the root nixpkgs): its nixpkgs follows root.
+    pink-ribbon.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs =

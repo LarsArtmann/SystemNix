@@ -10708,6 +10708,27 @@
         "url": "ssh://git@github.com/LarsArtmann/pim-sync"
       }
     },
+    "pink-ribbon": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797406673,
+        "narHash": "sha256-/5Rxi2pySSOVFDQ9C3ZhivDxR38kqGcgINZoxWuCmB0=",
+        "owner": "LarsArtmann",
+        "repo": "pink-ribbon",
+        "rev": "5f64ca5abd706c4d7f9f870dc690d76f41850120",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "ref": "refs/heads/master",
+        "repo": "pink-ribbon",
+        "type": "github"
+      }
+    },
     "printer-monitor": {
       "flake": false,
       "locked": {
@@ -11481,6 +11502,7 @@
         "papdashboard": "papdashboard",
         "paperless-gpt-src": "paperless-gpt-src",
         "pim-sync": "pim-sync",
+        "pink-ribbon": "pink-ribbon",
         "project-dependency-graph": "project-dependency-graph",
         "project-discovery-daemon": "project-discovery-daemon_3",
         "project-meta": "project-meta_2",

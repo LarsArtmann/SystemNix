@@ -126,6 +126,14 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **parca-agent**      | The root eBPF sampler behind Parca: 19 samples per second per CPU, every process, kernel and user stacks, nothing instrumented. While it is dead no samples are collected, although the server keeps serving what it stored |
 | **Profile freshness** | `parca_profile_fresh{window="10m"}`: 1 while the Parca server holds process labels for the last 10 minutes. The gauge that separates an idle host from a blind one |
 
+## Pointer Decoration
+
+| Term | Definition |
+| --- | --- |
+| **Pink ribbon cursor** | The pink bow that follows the pointer on evo-x2 (19:00-21:00 and 01:00-03:00 always, plus any fast motion). Quickshell overlay plus a Go libinput tracker, upstream `github:LarsArtmann/pink-ribbon`, one NixOS line to enable. |
+| **Clock window** | A local-time span `HH:MM-HH:MM` in which the bow shows without motion; the defaults are 19:00-21:00 and 01:00-03:00, and a window may wrap midnight. |
+| **Hole probe** | The click-through overlay window minus a small hole at the estimated pointer: while the pointer is inside, a `MouseArea` reports the real position, which becomes the tracker's next fix. |
+
 ## Home Energy Metering
 
 | Term | Definition |

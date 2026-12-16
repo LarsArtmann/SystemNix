@@ -1399,6 +1399,7 @@ in
       focus-new-windows.enable = true;
       shutdown-overlay.enable = true;
       offline-banner.enable = true;
+      pink-ribbon-cursor.enable = true;
       niri-desktop.enable = true;
       keepassxc-quick-unlock.enable = true;
       # niri-session-manager (upstream LarsArtmann/niri-session-manager):

@@ -42,7 +42,10 @@ let
   execStartLines =
     unit:
     builtins.filter (line: line != "") (
-      if builtins.isList unit.Service.ExecStart then unit.Service.ExecStart else [ unit.Service.ExecStart ]
+      if builtins.isList unit.Service.ExecStart then
+        unit.Service.ExecStart
+      else
+        [ unit.Service.ExecStart ]
     );
   keepassxcLines = execStartLines keepassxcUnit;
   keepassxcLine = if keepassxcLines == [ ] then "" else lib.head keepassxcLines;
@@ -222,6 +225,17 @@ let
             background-effect {
                 blur true
             }
+        }
+
+        // Keep the pink ribbon bow out of screencasts and recordings. The
+        // overlay is a layer-shell surface with the namespace
+        // pink-ribbon:cursor (pink-ribbon-cursor/shell.qml), so a window-rule
+        // cannot match it and a layer-rule can. "screencast" only,
+        // deliberately: screenshots (grim, niri's screenshot action) still
+        // capture the bow, which is what its verification recipes crop.
+        layer-rule {
+            match namespace="pink-ribbon:cursor"
+            block-out-from "screencast"
         }
       '';
     in
@@ -1005,8 +1019,7 @@ in
     assertions = [
       {
         assertion =
-          keepassxcLines != [ ]
-          && lib.hasPrefix "${lib.getExe pkgs.wayland-wait-gate} " keepassxcLine;
+          keepassxcLines != [ ] && lib.hasPrefix "${lib.getExe pkgs.wayland-wait-gate} " keepassxcLine;
         message = "systemd.user.services.keepassxc: ExecStart must start through wayland-wait-gate (pkgs/wayland-wait-gate.nix). A bare start aborts with a core dump whenever the compositor is down, which is when systemd restarts the unit; on 2026-12-11 that exhausted the start limit and the vault stayed down for the rest of the session.";
       }
       {

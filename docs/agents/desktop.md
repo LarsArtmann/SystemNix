@@ -12,6 +12,7 @@
 - [Desktop gotchas (DMS / Quickshell / Helium)](#desktop-dms--quickshell--helium)
 - [ActivityWatch](#activitywatch)
 - [GUI user units start through the Wayland gate (2026-12-15)](#gui-user-units-start-through-the-wayland-gate-2026-12-15)
+- [Pink ribbon cursor (pointer decoration, 2026-12-16)](#pink-ribbon-cursor-pointer-decoration-2026-12-16)
 
 ## Quickshell (DankMaterialShell)
 
@@ -164,3 +165,25 @@ A login that leaves a greeter behind can cost the next one its session. Four ind
 - `wayland-wait-gate selftest` must run with the nix sandbox's tools only: a probe script with `#!/usr/bin/env bash` has no interpreter there (use the running shell's path), and a nix `''` string's heredoc terminator must sit at the string's common indent.
 
 **Live proofs.** `systemctl --user show keepassxc.service -p LoadState -p ActiveState -p ExecMainStartTimestamp` (`LoadState=loaded`; `bad-setting` is the 2026-12-15 failure); the command line of the process (`/proc/<pid>/cmdline` shows `keepassxc` and the database path, no gate, because the gate `exec`s); and the two gauges on the node exporter's metrics page (read the port from `lib/ports.nix`, never hardcode it): 1 while a graphical session is active.
+
+## Pink ribbon cursor (pointer decoration, 2026-12-16)
+
+A fluffy pink bow hangs beside the pointer while it moves faster than
+1400 px/s or the clock is in 19:00-21:00 / 01:00-03:00. Upstream
+`github:LarsArtmann/pink-ribbon`, wrapper
+`modules/nixos/desktop/pink-ribbon-cursor.nix`, enabled at
+`services.pink-ribbon-cursor.enable`. Runbook:
+[docs/services/pink-ribbon-cursor.md](../services/pink-ribbon-cursor.md).
+
+Traps that cost time when they are not known:
+
+- The overlay is a layer-shell surface on the overlay layer with the namespace
+  `pink-ribbon:cursor`. A window rule cannot match it; the niri config carries
+  a `layer-rule` with `block-out-from "screencast"` so calls and recordings do
+  not show the bow (screenshots still do, which is how it is verified).
+- The unit needs a user in the `input` group (the module asserts it), and a
+  switch does not start a newly added user unit: `systemctl --user start
+  pink-ribbon-cursor.service` once, or log in again.
+- The launcher gets its settings as environment variables from
+  `makeWrapper --set`, so a systemd drop-in cannot retune it: change
+  `services.pink-ribbon-cursor.settings` and redeploy.
