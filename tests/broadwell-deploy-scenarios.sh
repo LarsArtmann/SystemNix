@@ -178,8 +178,9 @@ count_calls() {
 }
 # expect <name> <kind> <text> [n]: a claim about the last run.
 #   rc_is N | says T | lacks T | called T | uncalled T | count P N
+#   before A B   the call A comes before the call B in the record
 expect() {
-  local name=$1 kind=$2 text=$3 want=${4:-} got
+  local name=$1 kind=$2 text=$3 want=${4:-} got after
   case "$kind" in
   rc_is) if [ "$RC" = "$text" ]; then ok "$name (exit $RC)"; else
     bad "$name: exit $RC, want $text"
@@ -195,6 +196,13 @@ expect() {
   count)
     got="$(count_calls "$text")"
     if [ "$got" = "$want" ]; then ok "$name ($got)"; else bad "$name: $got times, want $want"; fi
+    ;;
+  before)
+    got="$(grep -n -F -- "$text" "$CALLS" 2> /dev/null | head -n 1 | cut -d: -f1)"
+    after="$(grep -n -F -- "$want" "$CALLS" 2> /dev/null | head -n 1 | cut -d: -f1)"
+    if [ -n "$got" ] && [ -n "$after" ] && [ "$got" -lt "$after" ]; then ok "$name"; else
+      bad "$name: '$text' does not come before '$want'"
+    fi
     ;;
   *) bad "expect: unknown kind '$kind'" ;;
   esac
