@@ -824,10 +824,15 @@ FAKE
     echo "another_key: x" > "$reg/nokey.yaml"
     # reg_rc <state directory> <token file> [VARIABLE=value ...]: the leg once. Prints the exit code, the output in $REG/out.
     reg_rc() {
-      local state=$1 token_file=$2
+      # The builder runs under `set -e`: a leg that must fail would end the
+      # build here instead of reporting its code.
+      local state=$1 token_file=$2 code
       shift 2
+      set +e
       env REG="$reg" "$@" "${registerScript installed}" "$reg/bin/act_runner" "$state" "$token_file" > "$reg/out" 2>&1
-      echo $?
+      code=$?
+      set -e
+      echo $code
     }
     reg_must() { # <what> <state directory> <token file> [VARIABLE=value ...]
       local what=$1

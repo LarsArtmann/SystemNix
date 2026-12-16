@@ -254,7 +254,9 @@ in
     server.succeed("curl --fail http://localhost:3000/")
     version = json.loads(server.succeed("curl --fail --silent http://localhost:3000/api/v1/version"))["version"]
     broadwell.wait_for_unit("multi-user.target", timeout=a_pause)
-    print(f"the stand-in Forgejo is {version}; the runner's binary says: " + broadwell.succeed("forgejo-runner --version").strip())
+    start_line = broadwell.succeed(f"systemctl show -p ExecStart --value {unit}")
+    runner_binary = start_line.split("argv[]=")[1].split()[0].strip()
+    print(f"the stand-in Forgejo is {version}; the runner's binary says: " + broadwell.succeed(f"{runner_binary} --version").strip())
 
     # 1. No token: the unit says so, and the forge is not asked.
     broadwell.systemctl("start forgejo-runner-broadwell-ensure.service")
@@ -290,7 +292,8 @@ in
     broadwell.succeed(f"test \"$(stat -c '%U' {state}/.token)\" != root")
     broadwell.fail(f"test -e {state}/.runner")
     broadwell.fail(f"grep -q -e '@UUID@' -e '@TOKEN@' {state}/connection-config.yaml")
-    broadwell.fail(f"cat {state}/connection-config.yaml 2>/dev/null")
+    broadwell.succeed(f"test \"$(stat -c '%a' {state}/connection-config.yaml)\" = 400")
+    broadwell.fail(f"runuser -u lars -- test -r {state}/connection-config.yaml")
     listed = json.loads(server.succeed("curl --fail --silent -u test:totallysafe http://localhost:3000/api/v1/admin/actions/runners"))
     runners = listed.get("runners", []) if isinstance(listed, dict) else listed
     mine = [runner for runner in runners if runner.get("name") == "broadwell"]
@@ -311,10 +314,10 @@ in
 
     server.succeed("git config --global user.email test@localhost")
     server.succeed("git config --global user.name test")
+    body = json.dumps({"auto_init": True, "default_branch": "main", "description": "the first job", "name": "laptop", "private": False})
     server.succeed(
         "curl --fail --silent -u test:totallysafe -H 'Accept: application/json' -H 'Content-Type: application/json'"
-        ' -d \'{"auto_init": true, "default_branch": "main", "description": "the first job", "name": "laptop", "private": false}\''
-        " http://localhost:3000/api/v1/user/repos"
+        f" -d '{body}' http://localhost:3000/api/v1/user/repos"
     )
     server.succeed("git clone http://test:totallysafe@localhost:3000/test/laptop.git /root/laptop")
     server.succeed("mkdir -p /root/laptop/.forgejo/workflows")

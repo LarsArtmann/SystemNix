@@ -186,7 +186,9 @@ let
     chmod u+w ./connection-config.yaml
     ${lib.getExe pkgs.replace-secret} '@UUID@' ./.uuid ./connection-config.yaml
     ${lib.getExe pkgs.replace-secret} '@TOKEN@' ./.token ./connection-config.yaml
-    chmod u-w ./connection-config.yaml
+    # For the unit's user alone, like the pair: the copy of a store file is
+    # readable by everyone, and this one holds the token.
+    chmod 0400 ./connection-config.yaml
   '';
 
   # Not in the boot transaction (see the head): this timer is what starts
