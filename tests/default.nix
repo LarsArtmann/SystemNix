@@ -183,37 +183,37 @@ in
         ];
       }
       ''
-        initrd=${inputs.self.nixosConfigurations.kaby.config.system.build.initialRamdisk}/initrd
-        # A NixOS initrd is a plain cpio archive (the early microcode) followed
-        # by the main archive, zstd or xz compressed. The frame is found by its
-        # magic, read as bytes (C locale); a file without one is read as plain
-        # cpio.
-        export LC_ALL=C
-        zoff=$({ grep -a -b -o -m 1 -P '\x28\xB5\x2F\xFD' "$initrd" || true; } | head -n 1 | cut -d: -f1)
-        xoff=$({ grep -a -b -o -m 1 -P '\xFD7zXZ\x00' "$initrd" || true; } | head -n 1 | cut -d: -f1)
-        if [ -n "$zoff" ] && { [ -z "$xoff" ] || [ "$zoff" -lt "$xoff" ]; }; then
-          tail -c +"$((zoff + 1))" "$initrd" | zstd -dc > main.cpio
-        elif [ -n "$xoff" ]; then
-          tail -c +"$((xoff + 1))" "$initrd" | xz -dc > main.cpio
-        else
-          cp "$initrd" main.cpio
-        fi
-        # Module files only, by base name without ".ko" and its compression
-      # suffix. The delimiter is "#": with "|" it would turn the alternation
-      # "\|" into a literal pipe (four builds of this line, 2026-12-16).
-      cpio -it --quiet < main.cpio | sed -n -e '/\.ko\(\.zst\|\.xz\)\{0,1\}$/ { s#.*/##; s#\.ko.*$##; p; }' | tr '-' '_' > modules
-        count=$(wc -l < modules)
-        [ "$count" -gt 0 ] || { echo "kaby-initrd-modules: no module file found in $initrd"; exit 1; }
-        missing=0
-        while read -r name; do
-          want=''${name//-/_}
-          if ! grep -q -x -F "$want" modules; then
-            echo "kaby-initrd-modules: $name is declared in platforms/nixos/kaby/hardware.nix and is not in kaby's initrd"
-            missing=1
+          initrd=${inputs.self.nixosConfigurations.kaby.config.system.build.initialRamdisk}/initrd
+          # A NixOS initrd is a plain cpio archive (the early microcode) followed
+          # by the main archive, zstd or xz compressed. The frame is found by its
+          # magic, read as bytes (C locale); a file without one is read as plain
+          # cpio.
+          export LC_ALL=C
+          zoff=$({ grep -a -b -o -m 1 -P '\x28\xB5\x2F\xFD' "$initrd" || true; } | head -n 1 | cut -d: -f1)
+          xoff=$({ grep -a -b -o -m 1 -P '\xFD7zXZ\x00' "$initrd" || true; } | head -n 1 | cut -d: -f1)
+          if [ -n "$zoff" ] && { [ -z "$xoff" ] || [ "$zoff" -lt "$xoff" ]; }; then
+            tail -c +"$((zoff + 1))" "$initrd" | zstd -dc > main.cpio
+          elif [ -n "$xoff" ]; then
+            tail -c +"$((xoff + 1))" "$initrd" | xz -dc > main.cpio
+          else
+            cp "$initrd" main.cpio
           fi
-        done < ${declaredList}
-        [ "$missing" = 0 ]
-        echo "kaby-initrd-modules: $count module files in the initrd, every declared name present" > $out
+          # Module files only, by base name without ".ko" and its compression
+        # suffix. The delimiter is "#": with "|" it would turn the alternation
+        # "\|" into a literal pipe (four builds of this line, 2026-12-16).
+        cpio -it --quiet < main.cpio | sed -n -e '/\.ko\(\.zst\|\.xz\)\{0,1\}$/ { s#.*/##; s#\.ko.*$##; p; }' | tr '-' '_' > modules
+          count=$(wc -l < modules)
+          [ "$count" -gt 0 ] || { echo "kaby-initrd-modules: no module file found in $initrd"; exit 1; }
+          missing=0
+          while read -r name; do
+            want=''${name//-/_}
+            if ! grep -q -x -F "$want" modules; then
+              echo "kaby-initrd-modules: $name is declared in platforms/nixos/kaby/hardware.nix and is not in kaby's initrd"
+              missing=1
+            fi
+          done < ${declaredList}
+          [ "$missing" = 0 ]
+          echo "kaby-initrd-modules: $count module files in the initrd, every declared name present" > $out
       '';
   kaby-network = makeTest (import ./test-kaby-network.nix { inherit pkgs inputs; });
   kaby-fallback-boot = makeTest (import ./test-kaby-fallback-boot.nix { inherit pkgs inputs; });
