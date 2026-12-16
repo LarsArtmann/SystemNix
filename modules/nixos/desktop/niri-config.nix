@@ -513,8 +513,7 @@ _: {
             # root-vs-user-bus DAC question. Session-aware like the post-deploy desktop probe
             # (scripts/post-deploy-check.sh): no graphical session → owned=1
             # is legitimate (SSH-only); only session-active + unowned pages.
-          user = {
-            services = {
+          user.services = {
               polkit-agent-metrics = {
                 description = "Polkit agent slot-ownership metrics for node_exporter textfile";
                 serviceConfig = lib.mkMerge [
@@ -593,7 +592,7 @@ _: {
               };
             };
 
-            timers = {
+          user.timers = {
               polkit-agent-metrics = {
                 description = "Collect polkit agent slot-ownership metrics every 5m";
                 wantedBy = [ "timers.target" ];
@@ -604,7 +603,6 @@ _: {
                 };
               };
             };
-          };
           };
         };
 
