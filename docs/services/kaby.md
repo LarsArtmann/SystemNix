@@ -203,19 +203,35 @@ an address. The sweep at 17:20, with that echo excluded, read like the one at 15
 
 **Read the box by what it shows, in this order. Each sign has one meaning:**
 
-1. **No splash at power-on, no white text, the monitor says no signal.** Nothing on the disk has run. This is the
+1. **The board's debug LED shows `A2` and keeps it (the owner's sign of 2026-12-16, 19:00).** `A2` is AMI's "IDE
+   Detect", the stage at which the firmware looks for drives. It comes after memory training, after the video and
+   console initialisation and after USB, so CPU, memory and graphics passed and nothing on the disk has run. Power off
+   fully and on again once (cold boots that hang at `A2` and start on the second try are reported); reseat the M.2
+   drive and its screw; unplug every other drive and every USB device; then clear CMOS (the jumper, or the battery out
+   for a minute), which is the vendor's documented step for `A0` and `A2`. The LED keeps the last code, so `A2` beside
+   a running system means nothing; beside a dark monitor it is a drive that is not found or does not answer, and the
+   display cable is a second suspect (DisplayPort against HDMI is a reported pair).
+2. **No splash at power-on, no white text, the monitor says no signal.** Nothing on the disk has run. This is the
    board, the card or the cable. The M.2 slot of most Z270 boards sits under the graphics card, so after that install
    the card is the first suspect: reseat it and its power cables, then try the board's own video output with another
    cable or input, and read the board's Q-LEDs (CPU, DRAM, VGA, BOOT) and any beep code.
-2. **The splash shows.** Press the setup key (DEL or F2 on most boards). The board must boot UEFI, not CSM: a legacy
+3. **The splash shows.** Press the setup key (DEL or F2 on most boards). The board must boot UEFI, not CSM: a legacy
    boot cannot load systemd-boot (the comment at the top of `platforms/nixos/kaby/hardware.nix`). In the boot menu the
    disk appears as `UEFI: CT2000P3PSSD8…`: the firmware finds `\EFI\BOOT\BOOTX64.EFI` without a boot entry, which is how
    the disk was installed. Pick it.
-3. **The `Nixos` menu of systemd-boot shows and Linux stops.** A photo of the last line is the evidence; stage 1 names
+4. **The `Nixos` menu of systemd-boot shows and Linux stops.** A photo of the last line is the evidence; stage 1 names
    a missing device or module on its own.
-4. **`kaby login:` shows.** The box is up. It answers on the LAN within a minute, and the first-boot proof above runs
+5. **`kaby login:` shows.** The box is up. It answers on the LAN within a minute, and the first-boot proof above runs
    over SSH. A prompt with a silent LAN points at the interface (cable, `enp` name, the `kaby-lan` profile), and the
    deploy wrapper's probes name it.
+
+Sources for `A2`: ASUS FAQ 1043948 ("boot up device abnormal": reconnect the SATA cables, reseat the M.2 drive and its
+screw, try another cable, port or drive, clear CMOS), AMI's checkpoint list, MSI's debug code table; the forum threads
+are listed in the report of 2026-12-16. On the drive: Crucial names no firmware fix for the 2 TB P3 Plus on boards of
+that generation, it speaks PCIe 4.0 x4 and NVMe 1.4 and is built to fall back to PCIe 3.0 x4, and the non-detection
+reports of that era are forum reports traced to firmware settings (CSM, Secure Boot, RST), lane sharing or an old
+BIOS. One gap is ours: the drive was partitioned and installed through the USB enclosure and has never been tested
+as NVMe.
 
 **What evo-x2 can hold of that without the box:** `checks.x86_64-linux.kaby-initrd-modules` reads the module files of
 the installed host's real initrd against the names `hardware.nix` declares, and `checks.x86_64-linux.kaby-fallback-boot`
