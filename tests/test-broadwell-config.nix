@@ -215,7 +215,9 @@ let
       ]
       && service.ReadWritePaths == [ root ]
       && service.UMask == "002"
-      && service.SupplementaryGroups == [ "forgejo-runner-cache" ];
+      && service.SupplementaryGroups == [ "forgejo-runner-cache" ]
+      # Declared, so that it exists before the unit's namespace is set up.
+      && config.systemd.tmpfiles.rules == [ "d ${root} 2770 root forgejo-runner-cache -" ];
     memory =
       config:
       (runnerService config).serviceConfig.MemoryMax == "5G"
@@ -227,9 +229,9 @@ let
       == [
         "${config.services.forgejo-runner.package}/bin/${config.services.forgejo-runner.package.meta.mainProgram} daemon --config ${config.broadwell.forgejoRunner.stateDir}/connection-config.yaml"
       ];
-    # The pre-start lines in their order: register (once, root), the cache
-    # tree (root), then the render, which needs the pair. `preStart` is where
-    # the module system puts a script FIRST.
+    # The two pre-start lines in their order: register (once, as root), then
+    # the render, which needs the pair. `preStart` is where the module system
+    # puts a script FIRST.
     order =
       config:
       let
@@ -240,18 +242,16 @@ let
         register = lib.splitString " " (builtins.elemAt lines 0);
         runner = config.services.forgejo-runner.package;
       in
-      builtins.length lines == 3
+      builtins.length lines == 2
       && builtins.length register == 4
       && lib.hasPrefix "+/nix/store/" (builtins.elemAt register 0)
       && lib.hasSuffix "-forgejo-runner-broadwell-register/bin/forgejo-runner-broadwell-register" (builtins.elemAt register 0)
       && lib.hasSuffix "-${runner.name}/bin/act_runner" (builtins.elemAt register 1)
       && builtins.elemAt register 2 == config.broadwell.forgejoRunner.stateDir
       && builtins.elemAt register 3 == config.broadwell.forgejoRunner.registrationTokenPath
-      && lib.hasSuffix "-forgejo-runner-broadwell-cache" (builtins.elemAt lines 1)
-      && lib.hasSuffix "-forgejo-runner-broadwell-render" (builtins.elemAt lines 2)
+      && lib.hasSuffix "-forgejo-runner-broadwell-render" (builtins.elemAt lines 1)
       && lib.hasPrefix "+" (builtins.elemAt lines 0)
-      && lib.hasPrefix "+" (builtins.elemAt lines 1)
-      && !(lib.hasPrefix "+" (builtins.elemAt lines 2))
+      && !(lib.hasPrefix "+" (builtins.elemAt lines 1))
       && (runnerService config).preStart == "";
     nixLimits =
       config:
@@ -291,7 +291,7 @@ let
     memory = "the jobs' own processes are capped at 5 GB, 3 GB of them swap";
     anonymous = "the runner is a dynamic user: no account, no home of an owner";
     start = "the daemon runs on the rendered connection, not on the store copy";
-    order = "register, then the cache tree, then the render";
+    order = "register, then the render";
     nixLimits = "nix builds one derivation at a time, four threads each, and the shared numbers come first";
     storeCap = "the daily GC keeps 150 GB free for a CI store";
     trim = "the cache tree is trimmed daily by the shared script, which waits while a job runs";
@@ -383,6 +383,11 @@ let
           "GOMODCACHE=/mnt/buildcache/ci-runner-cache/gomodcache"
         ];
       };
+    }
+    {
+      fact = "no rule that makes the cache tree before the unit starts";
+      pin = "caches";
+      module = { systemd.tmpfiles.rules = lib.mkForce [ ]; };
     }
     {
       fact = "no memory cap";

@@ -212,6 +212,9 @@ in
     # This host's memory-emergency guard may SIGSTOP a whole build tree, the
     # driver included, for up to an hour at a time (tests/test-broadwell-boot.nix).
     a_pause = dt.timedelta(seconds=5400)
+    a_registration = dt.timedelta(seconds=300)
+    a_moment = dt.timedelta(seconds=120)
+    a_job = dt.timedelta(seconds=1200)
 
     unit = "forgejo-runner-broadwell.service"
     state = "/var/lib/forgejo-runner/broadwell"
@@ -282,11 +285,16 @@ in
     assert unit not in transaction, "the runner is part of the boot transaction:\n" + transaction
     assert "forgejo-runner-broadwell-ensure.timer" in transaction, "the ensure timer is not started at boot:\n" + transaction
     print("right after the boot the runner is: " + broadwell.succeed(f"systemctl is-active {unit} || true").strip())
+    # The cache tree exists before the runner's first start (a tmpfiles rule:
+    # a unit's namespace is set up before its first Exec line, and it names
+    # the tree), owned as the jobs need it.
+    broadwell.succeed("test \"$(stat -c '%U:%G:%a' /var/lib/forgejo-runner-cache)\" = root:forgejo-runner-cache:2770")
+    print("the cache tree, right after the boot: " + broadwell.succeed("stat -c '%U:%G:%a' /var/lib/forgejo-runner-cache").strip())
 
     # 1. No token: the unit says so, and the forge is not asked.
     broadwell.systemctl("start forgejo-runner-broadwell-ensure.service")
     broadwell.wait_until_succeeds(
-        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'there is no registration token'", timeout=180
+        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'there is no registration token'", timeout=a_registration
     )
     broadwell.fail(f"test -e {state}/.uuid")
     assert "declared successfully" not in the_journal(), "the runner declared itself without a registration"
@@ -308,7 +316,7 @@ in
     )
     broadwell.wait_for_unit(unit, timeout=a_pause)
     broadwell.wait_until_succeeds(
-        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'declared successfully'", timeout=300
+        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'declared successfully'", timeout=a_registration
     )
     journal = the_journal()
     assert journal.count("the identity is written") == 1, journal
@@ -330,7 +338,7 @@ in
     # 3. A second start asks nothing: the identity is the two files.
     broadwell.systemctl(f"restart {unit}")
     broadwell.wait_for_unit(unit, timeout=a_pause)
-    broadwell.wait_until_succeeds(f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'nothing to do'", timeout=120)
+    broadwell.wait_until_succeeds(f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'nothing to do'", timeout=a_moment)
     assert the_journal().count("the identity is written") == 1
 
     # 4. The proof, then a job.
@@ -362,7 +370,7 @@ in
         return False
 
     print("waiting for the laptop's job")
-    retry(the_job_ran, 1200)
+    retry(the_job_ran, a_job)
     journal = the_journal()
     assert "built on the runner" in journal, "the job's build through the nix daemon left no trace:\n" + journal
     assert "this must never run on the laptop" not in journal
@@ -399,7 +407,7 @@ in
     # 6. The timer is what brings a stopped runner back: started again, its
     #    two moments lie in the past, so it elapses at once.
     broadwell.systemctl("start forgejo-runner-broadwell-ensure.timer")
-    broadwell.wait_for_unit(unit, timeout=300)
+    broadwell.wait_for_unit(unit, timeout=a_registration)
     print("the ensure timer brought the runner back: " + broadwell.succeed("systemctl show -p ActiveEnterTimestamp --value forgejo-runner-broadwell-ensure.service").strip())
 
     # 7. The trim runs on a real tree.
@@ -415,7 +423,7 @@ in
     print("right after the boot the runner is: " + broadwell.succeed(f"systemctl is-active {unit} || true").strip())
     broadwell.wait_for_unit(unit, timeout=a_pause)
     broadwell.wait_until_succeeds(
-        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'declared successfully'", timeout=300
+        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'declared successfully'", timeout=a_registration
     )
     journal = the_journal()
     assert "nothing to do" in journal and "the identity is written" not in journal, journal

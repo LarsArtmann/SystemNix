@@ -476,6 +476,11 @@ if want runner; then
       state="$(systemctl is-active "$runner_unit" 2>/dev/null)"
     done
     check "the runner unit is active ($runner_unit)" test "$state" = active
+    # What a unit that is not active died of: its result, the exit status of
+    # its main process, how often it restarted (226 is a set-up step, before
+    # any line of the unit ran).
+    [[ $state == active ]] ||
+      info "the runner unit's state: $(systemctl show -p SubState -p Result -p ExecMainStatus -p NRestarts --value "$runner_unit" 2>/dev/null | tr '\n' ' ')"
     journal_text="$(journalctl -u "$runner_unit" -b --no-pager -q -o cat 2>/dev/null || true)"
     # Only the runner's own words: its registration leg and its error lines.
     words="$(grep -E '^registration: |level=(error|fatal)' <<<"$journal_text" | tail -n 4 | tr '\n' '|' | cut -c1-500)"

@@ -166,7 +166,7 @@ let
         exit 1
       fi
       # The pair is read by the unit's own user at every start (the render
-      # leg, the last of the three).
+      # leg, the second and last).
       owner="$(stat -c '%u:%g' "$state")"
       printf '%s' "$uuid" > "$state/.uuid"
       printf '%s' "$secret" > "$state/.token"
@@ -177,17 +177,10 @@ let
     '';
   };
 
-  # Root leg at every start: the cache tree, owned by a static group the
-  # runner joins (a DynamicUser cannot own a directory), setgid so every
-  # subdirectory made by a job inherits the group.
-  prepareCache = pkgs.writeShellScript "forgejo-runner-broadwell-cache" ''
-    install -d -o root -g ${cacheGroup} -m 2770 ${cacheRoot}
-  '';
-
   # The connection the daemon runs with, at every start: the store config
   # with the identity's pair in place of the placeholders. It runs as the
-  # unit's own user, AFTER the two root legs (a first start registers the
-  # identity first). replace-secret, so the token is never on a command line.
+  # unit's own user, AFTER the root leg (a first start registers the identity
+  # first). replace-secret, so the token is never on a command line.
   render = pkgs.writeShellScript "forgejo-runner-broadwell-render" ''
     cp ${instance.configFile} ./connection-config.yaml
     chmod u+w ./connection-config.yaml
@@ -360,6 +353,18 @@ in
 
       users.groups.${cacheGroup} = { };
 
+      # The cache tree exists before any unit that names it in ReadWritePaths
+      # starts. systemd sets a unit's mount namespace up before its first
+      # Exec line, a root leg included, and a missing path fails the unit at
+      # step NAMESPACE (226) before a script of ours runs: that is what the
+      # first VM test saw on 2026-12-16, when a root leg still made the tree.
+      # tmpfiles makes it at every activation and at every boot: root's
+      # (a DynamicUser cannot own a directory), of the group the runner
+      # joins, setgid so what a job makes inherits the group.
+      systemd.tmpfiles.rules = [
+        "d ${cacheRoot} 2770 root ${cacheGroup} -"
+      ];
+
       services.forgejo-runner = {
         package = runnerPackage;
         instances.${name} = {
@@ -415,11 +420,10 @@ in
             "npm_config_cache=${cacheRoot}/npm"
           ];
           ExecStartPre = [
-            # Order is the list: register (once), the cache tree, then the
-            # render, which needs the pair the first line may have written.
-            # Not in `preStart`: the module system puts that FIRST.
+            # Order is the list: register (once, as root), then the render,
+            # which needs the pair the first line may have written. Not in
+            # `preStart`: the module system puts that FIRST.
             "+${lib.getExe register} ${lib.getExe' runnerPackage "act_runner"} ${stateDir} ${cfg.registrationTokenPath}"
-            ("+" + prepareCache)
             render
           ];
           ExecStart = lib.mkForce "${lib.getExe runnerPackage} daemon --config ${stateDir}/connection-config.yaml";
