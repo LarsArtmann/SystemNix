@@ -394,12 +394,14 @@ let
       fact = "the render in preStart, before the registration";
       pin = "order";
       module = {
-        systemd.services.${runnerName}.preStart = "cp /dev/null ./connection-config.yaml";
-        systemd.services.${runnerName}.serviceConfig.ExecStartPre = lib.mkOverride 0 (
-          lib.filter (line: !(lib.hasSuffix "-forgejo-runner-broadwell-render" line)) (
-            lib.toList installed.systemd.services.${runnerName}.serviceConfig.ExecStartPre
-          )
-        );
+        systemd.services.${runnerName} = {
+          preStart = "cp /dev/null ./connection-config.yaml";
+          serviceConfig.ExecStartPre = lib.mkOverride 0 (
+            lib.filter (line: !(lib.hasSuffix "-forgejo-runner-broadwell-render" line)) (
+              lib.toList installed.systemd.services.${runnerName}.serviceConfig.ExecStartPre
+            )
+          );
+        };
       };
     }
     {

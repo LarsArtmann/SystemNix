@@ -6,6 +6,8 @@
 #   nix run .#deploy-broadwell -- verify          (scripts/broadwell-deploy.sh)
 #   EXPECTED=<toplevel> ARMED=true HEALTH=<url> KEY_PATH=<path> \
 #   LAN_ADDRESS1=<address/prefix,gateway> LAN_DNS="<ip;ip;>" \
+#   RUNNER=false RUNNER_TOKEN=false RUNNER_URL=<url> RUNNER_UNIT=<unit> \
+#   RUNNER_STATE=<dir> RUNNER_LABELS="<label label>" RUNNER_JOBS=<n> RUNNER_CORES=<n> \
 #   [CHECKS=<sections>] [CALL=1] [CRUSH=1] bash -s < scripts/broadwell-verify.sh
 #
 # Every input is the configuration's, read by one evaluation of the broadwell
@@ -13,11 +15,16 @@
 # here. ARMED says whether the ai-meter client key is declared for this host.
 # LAN_ADDRESS1 and LAN_DNS are the `broadwell-lan` profile's own
 # `ipv4.address1` and `ipv4.dns` (NetworkManager's keyfile syntax).
+# The RUNNER facts are the Forgejo runner's (broadwell.forgejoRunner): RUNNER
+# says whether the configuration declares it, RUNNER_TOKEN whether its
+# registration token is declared, the rest what it connects to and where it
+# keeps its identity.
 #
 # CHECKS selects what to prove (default all): system units key route door
-# network disk boot hardware desktop. A VM proves the first five of those
-# (tests/test-broadwell-boot.nix); disk, boot, hardware and desktop need the
-# laptop. CALL=1 adds ONE tiny chat completion through the door with the
+# network disk boot hardware desktop runner. A VM proves the first five and
+# the last (tests/test-broadwell-boot.nix, tests/test-broadwell-runner.nix);
+# disk, boot, hardware and desktop need the laptop. CALL=1 adds ONE tiny chat
+# completion through the door with the
 # rendered key; CRUSH=1 adds ONE headless crush run as lars, which proves
 # crush itself calls through the door (and leaves one short session in lars'
 # crush data).
@@ -39,13 +46,22 @@ if [ -z "${BROADWELL_VERIFY_FED:-}" ]; then
   exit $?
 fi
 
-all_checks="system units key route door network disk boot hardware desktop"
+all_checks="system units key route door network disk boot hardware desktop runner"
 expected=${EXPECTED:-}
 armed_text=${ARMED:-}
 health=${HEALTH:-}
 key_path=${KEY_PATH:-}
 lan_address1=${LAN_ADDRESS1:-}
 lan_dns=${LAN_DNS:-}
+runner_declared=${RUNNER:-false}
+runner_token=${RUNNER_TOKEN:-false}
+runner_url=${RUNNER_URL:-}
+runner_unit=${RUNNER_UNIT:-}
+runner_state=${RUNNER_STATE:-}
+runner_labels=${RUNNER_LABELS:-}
+runner_jobs=${RUNNER_JOBS:-}
+runner_cores=${RUNNER_CORES:-}
+on_expected_system=''
 checks=${CHECKS:-all}
 call=${CALL:-0}
 crush_call=${CRUSH:-0}
@@ -144,6 +160,27 @@ door_full_hint() {
   grep -qiE 'concurrency limit|held this call' <<<"$1" &&
     info "the key is fine: evo-x2's ai-meter queued this call and dropped it when the provider had no slot in time. Run --calls again when evo-x2 is quieter"
 }
+# The runner's identity: both halves of the pair, readable by their owner
+# alone, and no second connection source beside them (v13 refuses the two
+# together). `test` and stat follow the symlink a DynamicUser's state
+# directory is.
+runner_identity_present() {
+  [ -s "$runner_state/.uuid" ] && [ -s "$runner_state/.token" ] &&
+    [ "$(stat -c '%a' "$runner_state/.token" 2>/dev/null)" = 400 ] &&
+    [ ! -e "$runner_state/.runner" ]
+}
+# The registration token as sops-nix renders it: for root alone.
+runner_token_rendered() {
+  [[ -n "$(ls /run/secrets/forgejo-runner-registration 2>/dev/null)" ]] &&
+    [ "$(stat -c '%U %a' /run/secrets/forgejo-runner-registration 2>/dev/null)" = "root 400" ]
+}
+# The cache tree as the root leg makes it at every start: owned by the
+# static group the runner joins, setgid so what a job makes inherits it.
+runner_cache_tree() {
+  local owner mode
+  read -r owner mode < <(stat -c '%U:%G %a' /var/lib/forgejo-runner-cache 2>/dev/null)
+  [[ $owner == root:forgejo-runner-cache && $mode == 2770 ]]
+}
 
 # The inputs, named: a missing one is a caller's mistake, not a machine's.
 for name in $checks; do
@@ -169,6 +206,17 @@ for name in call crush_call; do
   *) bad "${name^^} is '${!name}', not 0 or 1" ;;
   esac
 done
+for name in runner_declared runner_token; do
+  case "${!name}" in
+  true | false) ;;
+  *) bad "${name^^} is '${!name}', not true or false" ;;
+  esac
+done
+if want runner; then
+  for name in runner_url runner_unit runner_state runner_labels runner_jobs runner_cores; do
+    [[ -n ${!name:-} ]] || bad "${name^^} is not set: nix run .#deploy-broadwell -- verify feeds this script (docs/services/broadwell.md, \"Deploy\")"
+  done
+fi
 if ((fail)); then
   echo "VERIFY FAILED"
   exit 1
@@ -181,6 +229,7 @@ if want system; then
   running="$(readlink /run/current-system)"
   if [[ -n $expected ]]; then
     equals "the running system is the configuration's toplevel" "$expected" "$running"
+    [[ $running == "$expected" ]] && on_expected_system=1 || on_expected_system=0
   else
     info "running system: $running"
   fi
@@ -401,6 +450,72 @@ if want desktop; then
   check "the Helium user service exists" as_lars systemctl --user cat helium.service
   info "graphical session units: $(as_lars systemctl --user --no-legend --plain list-units 'graphical-session.target' 'labwc-session.target' 'pipewire.service' 'pipewire-pulse.service' 'wireplumber.service' 2>/dev/null | awk '{print $1, $3, $4}' | tr '\n' ';')"
   info "greeter: $(systemctl show -p ActiveState --value greetd.service), seat sessions: $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1, $3, $5}' | tr '\n' ';')"
+fi
+
+# The Forgejo runner (platforms/nixos/broadwell/forgejo-runner.nix): what the
+# machine does with the job a workflow sends it. Two things are never
+# printed: the connection file (it holds the runner's token) and the jobs'
+# own output (a job may echo what its secrets are; the journal is not masked
+# as the web log is). The connection file is asked line by line; of the
+# journal only the runner's own lines are shown.
+if want runner; then
+  if ! systemctl cat "$runner_unit" >/dev/null 2>&1; then
+    # A generation from before the runner has no unit to ask.
+    if [[ $runner_declared == true && $on_expected_system == 1 ]]; then
+      bad "the configuration declares the runner, but the running system has no unit $runner_unit"
+    else
+      info "no unit $runner_unit on the running system: a generation from before the runner (the switch brings it)"
+    fi
+  else
+    runner_short=${runner_unit%.service}
+    state="$(systemctl is-active "$runner_unit" 2>/dev/null)"
+    check "the runner unit is active ($runner_unit)" test "$state" = active
+    journal_text="$(journalctl -u "$runner_unit" -b --no-pager -q -o cat 2>/dev/null || true)"
+    # Only the runner's own words: its registration leg and its error lines.
+    complaints="$(grep -E '^registration: |level=(error|fatal)' <<<"$journal_text" | tail -n 4 | tr '\n' '|' | cut -c1-500)"
+    [[ -z $complaints ]] || info "the runner's own words, its last complaints: $complaints"
+    if runner_identity_present; then
+      ok "the runner's identity is written (uuid and token, 0400, no .runner beside them)"
+      [[ $runner_token != true ]] ||
+        info "the runner is registered while the registration token is still declared: the token has done its work, retire it (docs/services/broadwell.md, \"The runner\")"
+    else
+      bad "the runner's identity is written (uuid and token, 0400, no .runner beside them)"
+    fi
+    has "the runner declared itself at the Forgejo (journal since boot)" 'declared successfully' "$journal_text"
+    # After its last declaration the runner had a good connection: an error
+    # since then is a connection that went bad, or a job the runner lost.
+    lacks "no error of the runner's since its last declaration" 'level=(error|fatal)' "${journal_text##*declared successfully}"
+    jobs="$(grep -c 'msg="task [0-9]* repo is ' <<<"$journal_text" || true)"
+    last="$(grep 'msg="task [0-9]* repo is ' <<<"$journal_text" | tail -n 1 | sed -E 's/.*msg="task ([0-9]+) repo is ([^ ]+) .*/task \1 of \2/')"
+    info "jobs taken since boot: $jobs, the last: ${last:-none}"
+    connection="$(cat "$runner_state/connection-config.yaml" 2>/dev/null || true)"
+    if [[ -z $connection ]]; then
+      bad "the rendered connection exists ($runner_state/connection-config.yaml)"
+    else
+      ok "the rendered connection exists ($runner_state/connection-config.yaml)"
+      lacks "the rendered connection holds no placeholder" '@(UUID|TOKEN)@' "$connection"
+      has "the rendered connection names the Forgejo the configuration names" "^[[:space:]]*url:[[:space:]]*${runner_url//./\\.}[[:space:]]*\$" "$connection"
+      for label in $runner_labels; do
+        has "the rendered connection carries the label $label" "^[[:space:]]*-[[:space:]]+${label//:/\\:}[[:space:]]*\$" "$connection"
+      done
+    fi
+    lacks "the labels carry none of evo-x2's (native)" '(^|[[:space:]])native(:|[[:space:]]|\$)' "$runner_labels"
+    if [[ $runner_token == true ]]; then
+      check "the registration token is rendered for root alone (0400)" runner_token_rendered
+    else
+      check "no registration token is rendered" test ! -e /run/secrets/forgejo-runner-registration
+    fi
+    equals "the runner is a dynamic user (no account, no home of an owner)" yes "$(systemctl show -p DynamicUser --value "$runner_unit" 2>/dev/null)"
+    nix_config="$(nix config show 2>/dev/null || true)"
+    equals "nix builds one derivation at a time (the shared 4 are evo-x2's)" "$runner_jobs" "$(sed -n 's/^max-jobs = //p' <<<"$nix_config")"
+    equals "a build gets the machine's threads, not the shared eight" "$runner_cores" "$(sed -n 's/^cores = //p' <<<"$nix_config")"
+    check "the cache tree is root's, of the runner's cache group, setgid" runner_cache_tree
+    check "the ensure timer is active" systemctl is-active "$runner_short-ensure.timer"
+    check "the trim timer is active" systemctl is-active "$runner_short-cache-trim.timer"
+    equals "the last cache trim ended in success" success "$(systemctl show -p Result --value "$runner_short-cache-trim.service" 2>/dev/null)"
+    info "runner unit: memory cap, CPU used since boot, active since: $(systemctl show -p MemoryMax -p CPUUsageNSec -p ActiveEnterTimestamp --value "$runner_unit" 2>/dev/null | tr '\n' ' ')"
+    info "disk: $(df -h /nix/store 2>/dev/null | awk 'NR == 2 {print $3 " used, " $4 " free of " $2 " (" $5 ")"}')"
+  fi
 fi
 
 # The metered calls themselves, on request. Measured on 2026-12-15 through the
