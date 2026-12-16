@@ -8,12 +8,19 @@
 #   2 spaced/pretty JSON                    → PASS (serializer change must not
 #                                             read as a missing model)
 #   3 a preset model missing from the list   → FAIL naming that model
-#   4 a model LOADED at rest                 → FAIL (load-on-startup=false)
+#   4 a model LOADED at the probe            → WARN (loaded on demand inside
+#                                             the idle TTL; the preset pins
+#                                             load-on-startup = false)
 #   5 endpoint dead                          → FAIL (unreachable)
 #   6 unit not in router mode                → SKIP (no --models-preset)
 #   7 unit absent from systemd               → SKIP
 #   8 port unresolvable (no manifest)        → SKIP
 #   9 preset with no model sections          → FAIL (empty generated INI)
+#  4b a per-model `load-on-startup = true`  → FAIL (weights mapped at start,
+#                                             whatever the probe sees)
+#  4c a [*] block without the pin           → FAIL (weightless by omission
+#                                             is not a contract)
+#  4d `load-on-startup = TRUE`               → FAIL (case-insensitive read)
 #
 # Leg 3 is the one that matters most: the assertion exists because a model id
 # that never reaches /v1/models is invisible to every other check — the unit is
@@ -137,12 +144,52 @@ ES_SINGLE="{ path=/nix/store/x-llama-server ; argv[]=/nix/store/x-llama-server -
 run_case "all-listed-none-loaded" pass 'lists all 2 preset model' "$LISTING_OK" "$ES_ROUTER" 1 8850
 run_case "spaced-json" pass 'lists all 2 preset model' "$LISTING_SPACED" "$ES_ROUTER" 1 8850
 run_case "model-missing" fail 'absent from /v1/models: bonsai-2\.5-27b-q2_0' "$LISTING_MISSING" "$ES_ROUTER" 1 8850
-run_case "loaded-at-rest" fail 'LOADED at rest' "$LISTING_LOADED" "$ES_ROUTER" 1 8850
+run_case "loaded-on-demand" warn 'LOADED at the probe \(qwen4-35b-a3b-uncensored' "$LISTING_LOADED" "$ES_ROUTER" 1 8850
 run_case "endpoint-dead" fail 'unreachable on the manifest port' "" "$ES_ROUTER" 1 8850
 run_case "not-router-mode" skip 'not in router mode' "$LISTING_OK" "$ES_SINGLE" 1 8850
 run_case "unit-absent" skip 'unit absent from systemd' "$LISTING_OK" "$ES_SINGLE" 0 8850
 run_case "port-unresolvable" skip 'port unresolvable' "$LISTING_OK" "$ES_ROUTER" 1 ""
 run_case "empty-preset" fail 'has no model sections' "$LISTING_OK" "$ES_ROUTER_EMPTY" 1 8850
+
+# A per-model override that asks for a load at start must FAIL even when the
+# probe sees every model unloaded (the router may not have mapped it yet).
+PRESET_PRELOAD="$WORK/preset-preload.ini"
+cat >"$PRESET_PRELOAD" <<'INI'
+version = 1
+
+[*]
+dedup-cache-models = true
+load-on-startup = false
+
+[bonsai-2.5-27b-q2_0]
+model = /data/models/llm/Ternary-Bonsai-2.5-27B-GGUF/Ternary-Bonsai-2.5-27B-Q2_0.gguf
+load-on-startup = true
+
+[qwen4-35b-a3b-uncensored]
+model = /data/models/llm/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf
+INI
+PRESET_UNPINNED="$WORK/preset-unpinned.ini"
+cat >"$PRESET_UNPINNED" <<'INI'
+version = 1
+
+[*]
+dedup-cache-models = true
+
+[qwen4-35b-a3b-uncensored]
+model = /data/models/llm/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf
+
+[bonsai-2.5-27b-q2_0]
+model = /data/models/llm/Ternary-Bonsai-2.5-27B-GGUF/Ternary-Bonsai-2.5-27B-Q2_0.gguf
+INI
+PRESET_PRELOAD_CAPS="$WORK/preset-preload-caps.ini"
+sed 's/^load-on-startup = true$/load-on-startup = TRUE/' "$PRESET_PRELOAD" >"$PRESET_PRELOAD_CAPS"
+
+es_of() { # <preset>
+  printf '{ path=/nix/store/x-llama-server ; argv[]=/nix/store/x-llama-server --models-preset %s --models-max 1 ; }' "$1"
+}
+run_case "per-model-preload" fail 'asks for a load at start.*load-on-startup = true' "$LISTING_OK" "$(es_of "$PRESET_PRELOAD")" 1 8850
+run_case "star-block-unpinned" fail "\[\*\] section no longer pins load-on-startup = false" "$LISTING_OK" "$(es_of "$PRESET_UNPINNED")" 1 8850
+run_case "preload-uppercase" fail 'asks for a load at start.*load-on-startup = TRUE' "$LISTING_OK" "$(es_of "$PRESET_PRELOAD_CAPS")" 1 8850
 
 # ---- thinking levels (2026-12-13) ------------------------------------------
 # Stand-ins: a GGUF is the magic, binary filler, then the template text; the

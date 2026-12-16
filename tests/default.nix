@@ -198,7 +198,10 @@ in
         else
           cp "$initrd" main.cpio
         fi
-        cpio -it --quiet < main.cpio | sed -n 's|.*/\([^/]*\)\.ko\(\.zst\|\.xz\)\{0,1\}$|\1|p' | tr '-' '_' > modules
+        # Module files only, by base name without ".ko" and its compression
+      # suffix. The delimiter is "#": with "|" it would turn the alternation
+      # "\|" into a literal pipe (four builds of this line, 2026-12-16).
+      cpio -it --quiet < main.cpio | sed -n -e '/\.ko\(\.zst\|\.xz\)\{0,1\}$/ { s#.*/##; s#\.ko.*$##; p; }' | tr '-' '_' > modules
         count=$(wc -l < modules)
         [ "$count" -gt 0 ] || { echo "kaby-initrd-modules: no module file found in $initrd"; exit 1; }
         missing=0

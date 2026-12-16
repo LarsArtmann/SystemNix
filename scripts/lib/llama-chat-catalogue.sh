@@ -11,8 +11,12 @@
 #   (1) every preset section the RUNNING unit names appears in the listing —
 #       the ids are read from the preset file the unit's own ExecStart names, so
 #       a hardcoded id list cannot pass while the unit serves something else;
-#   (2) nothing is LOADED at rest (`load-on-startup = false`) — a boot that maps
-#       23.4 GB is the freeze #40/#43 seed.
+#   (2) the preset pins `load-on-startup = false` — a boot that maps 23.4 GB
+#       is the freeze #40/#43 seed. A model that is loaded AT THE PROBE is a
+#       WARN, not a FAIL (2026-12-16): the router loads on demand and keeps
+#       a model for its idle TTL, so every real request inside that window
+#       made the old leg fail (6 of the deploys of 2026-12-14..16); the unit's
+#       own start contract is what forbids a LOADED start.
 #
 # The second assertion (2026-12-13) reads no endpoint: every crush model
 # record that declares reasoning levels over a preset model must name levels
@@ -38,7 +42,7 @@ check_llama_chat_catalogue() {
     return 0
   fi
 
-  local preset ids total listing missing id
+  local preset ids total listing missing id preload pinned loaded
   # ExecStart renders as `{ path=… ; argv[]=… ; … }`, so the arg value ends at
   # the next space or `;` — hence the excluded characters in the class.
   preset="$(systemctl show llama-chat -p ExecStart --value 2>/dev/null |
@@ -73,12 +77,28 @@ check_llama_chat_catalogue() {
     fi
   done <<<"$ids"
 
+  # The start contract, read from the preset the unit names: a `true` in ANY
+  # section (the [*] block or a per-model override) makes the router map
+  # weights at start, and a [*] block without the pin says the same by
+  # omission. Every command whose failure is a verdict is guarded (errexit).
+  preload="$(grep -i -E '^[[:space:]]*load-on-startup[[:space:]]*=[[:space:]]*(true|1|yes|on)[[:space:]]*$' "$preset" 2>/dev/null | head -1 || true)"
+  if sed -n '/^\[\*\]$/,/^$/p' "$preset" 2>/dev/null | grep -q -x -F 'load-on-startup = false'; then
+    pinned=1
+  else
+    pinned=0
+  fi
+
   if [ -n "$missing" ]; then
     report_fail "llama-chat router - preset model(s) absent from /v1/models:$missing"
+  elif [ -n "$preload" ]; then
+    report_fail "llama-chat router - the preset asks for a load at start ($preload): the router must start weightless"
+  elif [ "$pinned" -ne 1 ]; then
+    report_fail "llama-chat router - the [*] section no longer pins load-on-startup = false: the router must start weightless"
   elif printf '%s' "$listing" | grep -qE '"value"[[:space:]]*:[[:space:]]*"loaded"'; then
-    report_fail "llama-chat router - a model is LOADED at rest (load-on-startup must be false: a boot that maps 23.4 GB is the freeze #40/#43 seed)"
+    loaded="$(printf '%s' "$listing" | tr '{' '\n' | grep -E '"value"[[:space:]]*:[[:space:]]*"loaded"' | sed -n 's/^"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | tr '\n' ' ' || true)"
+    report_warn "llama-chat router - preset model(s) LOADED at the probe (${loaded:-one}): a request loaded it on demand and the idle TTL keeps it; load-on-startup = false is pinned in the preset, so nothing loaded at start"
   else
-    report_pass "llama-chat router - /v1/models lists all ${total} preset model(s), none loaded"
+    report_pass "llama-chat router - /v1/models lists all ${total} preset model(s), none loaded; the preset pins load-on-startup = false"
   fi
 }
 
