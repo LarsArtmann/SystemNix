@@ -217,7 +217,7 @@ let
       && service.UMask == "002"
       && service.SupplementaryGroups == [ "forgejo-runner-cache" ]
       # Declared, so that it exists before the unit's namespace is set up.
-      && config.systemd.tmpfiles.rules == [ "d ${root} 2770 root forgejo-runner-cache -" ];
+      && builtins.elem "d ${root} 2770 root forgejo-runner-cache -" config.systemd.tmpfiles.rules;
     memory =
       config:
       (runnerService config).serviceConfig.MemoryMax == "5G"

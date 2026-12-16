@@ -59,7 +59,7 @@ in
       (import ../platforms/nixos/kaby/hardware.nix).boot.initrd.availableKernelModules;
 
     # Boot from the installed image, through a boot loader, on a firmware whose
-    # variables no installer has touched: the disk of 2026-16-12 as kaby's
+    # variables no installer has touched: the disk of 2026-12-16 as kaby's
     # board sees it.
     virtualisation.useBootLoader = true;
     virtualisation.useEFIBoot = true;

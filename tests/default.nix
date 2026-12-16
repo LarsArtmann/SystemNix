@@ -161,6 +161,56 @@ in
   knowledge-graph-vm = makeTest (import ./test-knowledge-graph-vm.nix { inherit pkgs inputs; });
   dns-failover = makeTest (import ./test-dns-failover.nix { inherit pkgs inputs; });
   kaby-config = import ./test-kaby-config.nix { inherit pkgs inputs system; };
+  # The initrd of the installed kaby carries every module its disk geometry
+  # names. A name that is missing from that list, spelled another way, or
+  # renamed by a kernel drops out of the archive without a word, and the disk
+  # then boots from fewer places: the first disk of 2026-12-16 lacked `uas`
+  # that way, found four hours after it had left for the machine. This unpacks
+  # the real archive and reads the names of its module files.
+  kaby-initrd-modules =
+    let
+      declared = (import ../platforms/nixos/kaby/hardware.nix).boot.initrd.availableKernelModules;
+      declaredList = pkgs.writeText "kaby-initrd-declared-modules" (
+        pkgs.lib.concatStringsSep "\n" declared
+      );
+    in
+    pkgs.runCommand "kaby-initrd-modules"
+      {
+        nativeBuildInputs = [
+          pkgs.zstd
+          pkgs.xz
+        ];
+      }
+      ''
+        initrd=${inputs.self.nixosConfigurations.kaby.config.system.build.initialRamdisk}
+        # A NixOS initrd is a plain cpio archive (the early microcode) followed
+        # by the main archive, zstd or xz compressed. The frame is found by its
+        # magic, read as bytes (C locale); a file without one is read as plain
+        # cpio.
+        export LC_ALL=C
+        zoff=$(grep -a -b -o -m 1 -P '\x28\xB5\x2F\xFD' "$initrd" | head -n 1 | cut -d: -f1)
+        xoff=$(grep -a -b -o -m 1 -P '\xFD7zXZ\x00' "$initrd" | head -n 1 | cut -d: -f1)
+        if [ -n "$zoff" ] && { [ -z "$xoff" ] || [ "$zoff" -lt "$xoff" ]; }; then
+          tail -c +"$((zoff + 1))" "$initrd" | zstd -dc > main.cpio
+        elif [ -n "$xoff" ]; then
+          tail -c +"$((xoff + 1))" "$initrd" | xz -dc > main.cpio
+        else
+          cp "$initrd" main.cpio
+        fi
+        cpio -it --quiet < main.cpio | sed -n 's|.*/\([^/]*\)\.ko\(\.zst\|\.xz\)\{0,1\}$|\1|p' | tr '-' '_' > modules
+        count=$(wc -l < modules)
+        [ "$count" -gt 0 ] || { echo "kaby-initrd-modules: no module file found in $initrd"; exit 1; }
+        missing=0
+        while read -r name; do
+          want=''${name//-/_}
+          if ! grep -q -x -F "$want" modules; then
+            echo "kaby-initrd-modules: $name is declared in platforms/nixos/kaby/hardware.nix and is not in kaby's initrd"
+            missing=1
+          fi
+        done < ${declaredList}
+        [ "$missing" = 0 ]
+        echo "kaby-initrd-modules: $count module files in the initrd, every declared name present" > $out
+      '';
   kaby-network = makeTest (import ./test-kaby-network.nix { inherit pkgs inputs; });
   kaby-fallback-boot = makeTest (import ./test-kaby-fallback-boot.nix { inherit pkgs inputs; });
   broadwell-config = import ./test-broadwell-config.nix { inherit pkgs inputs system; };
