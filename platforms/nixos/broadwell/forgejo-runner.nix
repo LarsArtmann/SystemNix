@@ -172,6 +172,18 @@ let
     install -d -o root -g ${cacheGroup} -m 2770 ${cacheRoot}
   '';
 
+  # The connection the daemon runs with, at every start: the store config
+  # with the identity's pair in place of the placeholders. It runs as the
+  # unit's own user, AFTER the two root legs (a first start registers the
+  # identity first). replace-secret, so the token is never on a command line.
+  render = pkgs.writeShellScript "forgejo-runner-broadwell-render" ''
+    cp ${instance.configFile} ./connection-config.yaml
+    chmod u+w ./connection-config.yaml
+    ${lib.getExe pkgs.replace-secret} '@UUID@' ./.uuid ./connection-config.yaml
+    ${lib.getExe pkgs.replace-secret} '@TOKEN@' ./.token ./connection-config.yaml
+    chmod u-w ./connection-config.yaml
+  '';
+
   # Not in the boot transaction (see the head): this timer is what starts
   # the runner, two minutes after a boot and every five minutes after that.
   ensure = pkgs.writeShellScript "forgejo-runner-broadwell-ensure" ''
@@ -372,21 +384,15 @@ in
             "npm_config_cache=${cacheRoot}/npm"
           ];
           ExecStartPre = [
+            # Order is the list: register (once), the cache tree, then the
+            # render, which needs the pair the first line may have written.
+            # Not in `preStart`: the module system puts that FIRST.
             "+${lib.getExe register} ${lib.getExe' runnerPackage "act_runner"} ${stateDir} ${cfg.registrationTokenPath}"
             ("+" + prepareCache)
+            render
           ];
           ExecStart = lib.mkForce "${lib.getExe runnerPackage} daemon --config ${stateDir}/connection-config.yaml";
         };
-        # The connection the daemon runs with: the store config with the
-        # identity's pair in place of the placeholders. replace-secret, so the
-        # token is never on a command line.
-        preStart = ''
-          cp ${instance.configFile} ./connection-config.yaml
-          chmod u+w ./connection-config.yaml
-          ${lib.getExe pkgs.replace-secret} '@UUID@' ./.uuid ./connection-config.yaml
-          ${lib.getExe pkgs.replace-secret} '@TOKEN@' ./.token ./connection-config.yaml
-          chmod u-w ./connection-config.yaml
-        '';
       };
 
       systemd.services."${unit}-ensure" = {
