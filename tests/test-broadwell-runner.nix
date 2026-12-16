@@ -104,9 +104,12 @@ let
           - name: a build through the nix daemon, as an account the daemon does not trust
             run: |
               set -eu
-              export PROOF_BUILDER="$(readlink -f "$(command -v bash)")"
-              nix-build --no-out-link --expr 'derivation { name = "ci-proof"; system = "x86_64-linux"; builder = builtins.getEnv "PROOF_BUILDER"; args = ["-c" "echo built on the runner > $out"]; }'
-              cat result
+              # The builder must be an input of the derivation: a path the
+              # sandbox does not hold cannot be executed (the first run of
+              # this step, 2026-12-17).
+              export PROOF_BUILDER="$(dirname "$(dirname "$(readlink -f "$(command -v bash)")")")"
+              printf 'let bash = %s; in derivation { name = "ci-proof"; system = "x86_64-linux"; builder = "''${bash}/bin/bash"; inputSrcs = [ bash ]; args = ["-c" "echo built on the runner > $out"]; }' "$PROOF_BUILDER" > "$HOME/proof.nix"
+              cat "$(nix-build --no-out-link --file "$HOME/proof.nix")"
       not-here:
         runs-on: native
         steps:
@@ -225,6 +228,12 @@ in
     services.openssh.settings.PermitRootLogin = lib.mkForce "prohibit-password";
     users.users.root.hashedPasswordFile = lib.mkForce null;
     virtualisation.memorySize = 2048;
+    # The VM has no route out, and a name that does not resolve costs a build
+    # a minute per substituter (2026-12-17: 125 s of retries before one
+    # derivation was built): the machine's are taken out here. What the job
+    # proves about the daemon does not depend on them.
+    nix.settings.substituters = lib.mkForce [ ];
+    nix.settings.extra-substituters = lib.mkForce [ ];
   };
 
   testScript = ''
@@ -445,7 +454,9 @@ in
         if job["status"] == "success":
             return True
         if job["status"] in ("failure", "cancelled", "skipped"):
-            raise Exception(f"the laptop's job ended in {job['status']}:\n{the_journal()}")
+            # What the job said (its output, and the line of each step's end).
+            said = [line for line in the_journal().splitlines() if " | " in line or " - Main " in line]
+            raise Exception(f"the laptop's job ended in {job['status']}:\n" + "\n".join(said[-60:]))
         return False
 
     print("waiting for the laptop's job")
