@@ -1958,6 +1958,31 @@
               touch $out
             '';
 
+        # The polkit agent verdict of the collector, deploy.sh's heal and the
+        # post-deploy battery: the session-bus name probe it replaced could
+        # not pass (libpolkit-agent takes no session-bus name: 19 FAIL, 3 SKIP,
+        # 0 PASS through a registered agent), and the heal built on it
+        # restarted a healthy polkitd at every deploy with a desktop.
+        polkit-agent-selftest =
+          pkgs.runCommand "polkit-agent-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.gnused
+                pkgs.gnugrep
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib" "$scratch/modules/nixos/desktop"
+              cp ${root}/scripts/test-polkit-agent.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/polkit-agent.sh "$scratch/scripts/lib/"
+              cp ${root}/scripts/deploy.sh "$scratch/scripts/"
+              cp ${root}/modules/nixos/desktop/niri-config.nix "$scratch/modules/nixos/desktop/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-polkit-agent.sh"
+              touch $out
+            '';
+
         # A journal read that finds nothing must never end the post-deploy
         # battery: journalctl --grep exits 1 on no match, and under errexit
         # six deploys of 2026-12-15 stopped at the cvagent leg, before §25
@@ -2588,6 +2613,7 @@
               cp ${root}/scripts/lib/pap-ingest-probe.sh "$scratch/lib/pap-ingest-probe.sh"
               cp ${root}/scripts/lib/media-atlas-auth-gate-probe.sh "$scratch/lib/media-atlas-auth-gate-probe.sh"
               cp ${root}/scripts/lib/unit-enabled-probe.sh "$scratch/lib/unit-enabled-probe.sh"
+              cp ${root}/scripts/lib/polkit-agent.sh "$scratch/lib/polkit-agent.sh"
               cp ${root}/scripts/test-post-deploy-probe-fixtures.sh "$scratch/test-post-deploy-probe-fixtures.sh"
               # /usr/bin/env does not exist in the sandbox.
               sed -i "1s|.*|#!${pkgs.bash}/bin/bash|" "$scratch/test-post-deploy-probe-fixtures.sh"

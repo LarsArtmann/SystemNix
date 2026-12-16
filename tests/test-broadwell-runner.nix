@@ -104,11 +104,13 @@ let
           - name: a build through the nix daemon, as an account the daemon does not trust
             run: |
               set -eu
-              # The builder must be an input of the derivation: a path the
-              # sandbox does not hold cannot be executed (the first run of
-              # this step, 2026-12-17).
+              # The builder must be an input of the derivation, and as the store
+              # path it is, with its closure: a path the sandbox does not hold
+              # cannot be executed, and a bare path literal is copied as a
+              # source, without the loader bash needs (two runs of this step,
+              # 2026-12-17).
               export PROOF_BUILDER="$(dirname "$(dirname "$(readlink -f "$(command -v bash)")")")"
-              printf 'let bash = %s; in derivation { name = "ci-proof"; system = "x86_64-linux"; builder = "''${bash}/bin/bash"; inputSrcs = [ bash ]; args = ["-c" "echo built on the runner > $out"]; }' "$PROOF_BUILDER" > "$HOME/proof.nix"
+              printf 'let bash = builtins.storePath "%s"; in derivation { name = "ci-proof"; system = "x86_64-linux"; builder = "''${bash}/bin/bash"; args = ["-c" "echo built on the runner > $out"]; }' "$PROOF_BUILDER" > "$HOME/proof.nix"
               cat "$(nix-build --no-out-link "$HOME/proof.nix")"
       not-here:
         runs-on: native
