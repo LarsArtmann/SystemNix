@@ -551,6 +551,29 @@ _: {
           external_url = url;
         };
         default_config = { };
+        # Written as a list here, never through automations.yaml: the
+        # upstream module renders exactly this attribute set, so a file in
+        # the state directory that nothing includes is never read. The
+        # 2026-12-15 "Toggle Monitor Power" sat in that file with no
+        # automation key above it, and no automation entity existed until
+        # this entry (the post-deploy battery reads the entity).
+        automation = lib.optional monitorTag.enable {
+          id = "toggle_monitor_power";
+          alias = "Toggle Monitor Power";
+          mode = "single";
+          triggers = [
+            {
+              trigger = "tag";
+              tag_id = monitorTag.tagId;
+            }
+          ];
+          actions = [
+            {
+              action = "switch.toggle";
+              target.entity_id = monitorTag.plug;
+            }
+          ];
+        };
         # Sensor history keeps 3650 days (~10 years). The recorder's schema
         # default is 10 (CONF_PURGE_KEEP_DAYS, recorder/__init__.py of the
         # locked 2026.12.1 package), and with default_config alone that is
@@ -1584,6 +1607,38 @@ _: {
         '';
       };
 
+      options.services.home-assistant.monitorTag = {
+        enable = lib.mkEnableOption ''
+          the automation that switches the metered plug on or off when the
+          owner's phone scans its NFC tag
+        '';
+
+        tagId = lib.mkOption {
+          type = lib.types.strMatching "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+          # The id Home Assistant gave the tag when the phone first read it
+          # (tag store, 2026-12-15); the owner wrote it on the tag.
+          default = "4292c04d-e78e-4857-aa97-9d1711e568ff";
+          description = ''
+            Id of the NFC tag, as it stands in Home Assistant's tag list
+            (Settings, Devices and services, Tags). A tag written as a Home
+            Assistant tag carries this id.
+          '';
+        };
+
+        plug = lib.mkOption {
+          type = lib.types.strMatching "switch\\.[a-z0-9_]+";
+          # Entity id of the Shelly integration's relay: the device name the
+          # owner gave the plug (lg monitor 1), its MAC suffix and the
+          # channel, joined by underscores.
+          default = "switch.shellyplugmg3_70af09f3e538_lg_monitor_1_left";
+          description = ''
+            The switch entity the scan toggles: the metered plug's relay.
+            It follows the name the plug carries in the Shelly integration,
+            so renaming the plug there moves this default.
+          '';
+        };
+      };
+
       options.services.home-assistant.configCheck = lib.mkOption {
         type = lib.types.package;
         internal = true;
@@ -1799,6 +1854,10 @@ _: {
           {
             assertion = httpConfig.server_port == port;
             message = "services.home-assistant: http.server_port must be the registered port (lib/ports.nix home-assistant): the vHost and the Gatus checks dial that number";
+          }
+          {
+            assertion = monitorTag.enable -> (cfg.config ? automation && cfg.config.automation != [ ]);
+            message = "services.home-assistant: the monitor tag automation must reach configuration.yaml: without an automation key Home Assistant reads no automation at all (the 2026-12-15 tag scan did nothing)";
           }
           {
             assertion = builtins.elem "shelly" cfg.extraComponents;
