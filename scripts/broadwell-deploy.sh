@@ -125,6 +125,7 @@ verify() {
     printf 'RUNNER=%s\nRUNNER_TOKEN=%s\n' "$RUNNER" "$RUNNER_TOKEN"
     printf 'RUNNER_URL=%s\nRUNNER_UNIT=%s\nRUNNER_STATE=%s\n' "$(quote "$RUNNER_URL")" "$(quote "$RUNNER_UNIT")" "$(quote "$RUNNER_STATE")"
     printf 'RUNNER_LABELS=%s\nRUNNER_JOBS=%s\nRUNNER_CORES=%s\n' "$(quote "$RUNNER_LABELS")" "$(quote "$RUNNER_JOBS")" "$(quote "$RUNNER_CORES")"
+    printf 'RUNNER_TOKEN_PATH=%s\nRUNNER_CACHE=%s\n' "$(quote "$RUNNER_TOKEN_PATH")" "$(quote "$RUNNER_CACHE")"
     [ "$VERIFY_EXPECTED" = false ] || printf 'EXPECTED=%s\n' "$(quote "$toplevel")"
     [ "$VERIFY_CALLS" = true ] && printf 'CALL=1\nCRUSH=1\n'
     cat "$verify_script"
@@ -222,6 +223,8 @@ RUNNER_STATE="$(printf '%s' "$facts" | jq -r '.runner.stateDir // ""')"
 RUNNER_LABELS="$(printf '%s' "$facts" | jq -r '.runner.labels // ""')"
 RUNNER_JOBS="$(printf '%s' "$facts" | jq -r '.runner.nixBuildJobs // ""')"
 RUNNER_CORES="$(printf '%s' "$facts" | jq -r '.runner.nixBuildCores // ""')"
+RUNNER_TOKEN_PATH="$(printf '%s' "$facts" | jq -r '.runner.registrationTokenPath // ""')"
+RUNNER_CACHE="$(printf '%s' "$facts" | jq -r '.runner.cacheRoot // ""')"
 
 TARGET="${BROADWELL_TARGET:-root@${BROADWELL_ADDRESS}}"
 

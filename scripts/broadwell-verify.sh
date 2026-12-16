@@ -8,6 +8,7 @@
 #   LAN_ADDRESS1=<address/prefix,gateway> LAN_DNS="<ip;ip;>" \
 #   RUNNER=false RUNNER_TOKEN=false RUNNER_URL=<url> RUNNER_UNIT=<unit> \
 #   RUNNER_STATE=<dir> RUNNER_LABELS="<label label>" RUNNER_JOBS=<n> RUNNER_CORES=<n> \
+#   RUNNER_TOKEN_PATH=<path> RUNNER_CACHE=<dir> [RUNNER_CACHE_OWNER=<user:group>] \
 #   [CHECKS=<sections>] [CALL=1] [CRUSH=1] bash -s < scripts/broadwell-verify.sh
 #
 # Every input is the configuration's, read by one evaluation of the broadwell
@@ -61,6 +62,10 @@ runner_state=${RUNNER_STATE:-}
 runner_labels=${RUNNER_LABELS:-}
 runner_jobs=${RUNNER_JOBS:-}
 runner_cores=${RUNNER_CORES:-}
+runner_token_path=${RUNNER_TOKEN_PATH:-}
+runner_cache=${RUNNER_CACHE:-}
+# A stand-in machine cannot own a directory as root (tests/broadwell-deploy-scenarios.sh).
+runner_cache_owner=${RUNNER_CACHE_OWNER:-root:forgejo-runner-cache}
 on_expected_system=''
 checks=${CHECKS:-all}
 call=${CALL:-0}
@@ -171,15 +176,8 @@ runner_identity_present() {
 }
 # The registration token as sops-nix renders it: for root alone.
 runner_token_rendered() {
-  [[ -n "$(ls /run/secrets/forgejo-runner-registration 2>/dev/null)" ]] &&
-    [ "$(stat -c '%U %a' /run/secrets/forgejo-runner-registration 2>/dev/null)" = "root 400" ]
-}
-# The cache tree as the root leg makes it at every start: owned by the
-# static group the runner joins, setgid so what a job makes inherits it.
-runner_cache_tree() {
-  local owner mode
-  read -r owner mode < <(stat -c '%U:%G %a' /var/lib/forgejo-runner-cache 2>/dev/null)
-  [[ $owner == root:forgejo-runner-cache && $mode == 2770 ]]
+  [[ -n "$(ls "$runner_token_path" 2>/dev/null)" ]] &&
+    [ "$(stat -c '%U %a' "$runner_token_path" 2>/dev/null)" = "root 400" ]
 }
 
 # The inputs, named: a missing one is a caller's mistake, not a machine's.
@@ -213,7 +211,7 @@ for name in runner_declared runner_token; do
   esac
 done
 if want runner; then
-  for name in runner_url runner_unit runner_state runner_labels runner_jobs runner_cores; do
+  for name in runner_url runner_unit runner_state runner_labels runner_jobs runner_cores runner_token_path runner_cache; do
     [[ -n ${!name:-} ]] || bad "${name^^} is not set: nix run .#deploy-broadwell -- verify feeds this script (docs/services/broadwell.md, \"Deploy\")"
   done
 fi
@@ -501,15 +499,22 @@ if want runner; then
     fi
     lacks "the labels carry none of evo-x2's (native)" '(^|[[:space:]])native(:|[[:space:]]|\$)' "$runner_labels"
     if [[ $runner_token == true ]]; then
-      check "the registration token is rendered for root alone (0400)" runner_token_rendered
+      if runner_token_rendered; then
+        ok "the registration token is rendered for root alone (0400)"
+      else
+        bad "the registration token is declared ($runner_token_path) but not rendered for root alone (0400)"
+      fi
     else
-      check "no registration token is rendered" test ! -e /run/secrets/forgejo-runner-registration
+      check "no registration token is rendered" test ! -e "$runner_token_path"
     fi
     equals "the runner is a dynamic user (no account, no home of an owner)" yes "$(systemctl show -p DynamicUser --value "$runner_unit" 2>/dev/null)"
     nix_config="$(nix config show 2>/dev/null || true)"
     equals "nix builds one derivation at a time (the shared 4 are evo-x2's)" "$runner_jobs" "$(sed -n 's/^max-jobs = //p' <<<"$nix_config")"
     equals "a build gets the machine's threads, not the shared eight" "$runner_cores" "$(sed -n 's/^cores = //p' <<<"$nix_config")"
-    check "the cache tree is root's, of the runner's cache group, setgid" runner_cache_tree
+    # As the root leg makes it at every start: owned by the static group the
+    # runner joins (a DynamicUser cannot own a directory), setgid so what a
+    # job makes inherits the group.
+    equals "the cache tree is root's, of the runner's cache group, setgid" "$runner_cache_owner 2770" "$(stat -c '%U:%G %a' "$runner_cache" 2>/dev/null)"
     check "the ensure timer is active" systemctl is-active "$runner_short-ensure.timer"
     check "the trim timer is active" systemctl is-active "$runner_short-cache-trim.timer"
     equals "the last cache trim ended in success" success "$(systemctl show -p Result --value "$runner_short-cache-trim.service" 2>/dev/null)"
