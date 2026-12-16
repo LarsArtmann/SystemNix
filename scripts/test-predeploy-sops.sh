@@ -252,6 +252,7 @@ GATE_OUT=$(
 ) || GATE_RC=$?
 expect "foreign+ours-red exit code" "$GATE_RC" "1"
 expect_contains "foreign+ours-red: FAIL names ours" "$GATE_OUT" "secrets/one.yaml does not decrypt"
+expect "foreign+ours-red: no FAIL names the foreign file" "$(printf '%s\n' "$GATE_OUT" | grep -c 'foreign.yaml does not decrypt')" "0"
 rm -rf "$scratch"
 
 echo ""
