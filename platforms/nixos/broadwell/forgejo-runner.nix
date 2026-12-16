@@ -28,9 +28,11 @@
 #                  credential. Once the identity is written the token is not
 #                  read again, and its file can go.
 #   the boot       does not wait for it. The unit is in no target: a timer
-#                  starts it two minutes after a boot and every five minutes
-#                  after that, so a Forgejo that is down holds no boot job,
-#                  and no start limit is ever hit.
+#                  starts it two minutes after a boot and every minute after
+#                  that, so a Forgejo that is down holds no boot job, and no
+#                  start limit is ever hit. On a machine with neither an
+#                  identity nor a token every start is skipped (the unit's
+#                  condition): inactive, not failed.
 #   the cache      is on this disk (/var/lib/forgejo-runner-cache), capped by
 #                  the trim script evo-x2 runs (scripts/ci-runner-cache-trim.sh),
 #                  at 30 GiB.
@@ -229,7 +231,9 @@ let
   };
 
   # Not in the boot transaction (see the head): this timer is what starts
-  # the runner, two minutes after a boot and every five minutes after that.
+  # the runner, two minutes after a boot and every minute after that (evo-x2
+  # runs the same at one minute): a token that arrives, or a stop, is a
+  # minute old at most.
   ensure = pkgs.writeShellScript "forgejo-runner-broadwell-ensure" ''
     state="$(${pkgs.systemd}/bin/systemctl show -p ActiveState --value ${unit}.service)"
     case "$state" in
@@ -499,8 +503,8 @@ in
           wantedBy = [ "timers.target" ];
           timerConfig = {
             OnBootSec = "2min";
-            OnUnitActiveSec = "5min";
-            AccuracySec = "1min";
+            OnUnitActiveSec = "1min";
+            AccuracySec = "1s";
           };
         };
 
