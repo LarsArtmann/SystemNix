@@ -30,12 +30,22 @@ let
   # of NixOS' escapeSystemdExecArg, which nixos/lib does not export through lib.
   systemdExecArg = arg: lib.replaceStrings [ "%" "$" ] [ "%%" "$$" ] (builtins.toJSON arg);
   # keepassxc.service's start command, the gate, KeePassXC and the vault, as
-  # ONE string. home-manager renders a list as one ExecStart= line per
-  # element (its modules/systemd.nix, listsAsDuplicateKeys) and a Type=simple
-  # unit takes the last line as its command: as a list this shipped on
-  # 2026-12-15 with the vault as the executable, systemd refused the unit
-  # (bad-setting) and KeePassXC was down from 22:14 to 04:26.
+  # ONE line. home-manager turns a bare string into a one-element list and
+  # renders one ExecStart= line per element (its modules/systemd.nix,
+  # listsAsDuplicateKeys); a Type=simple unit takes the last line as its
+  # command. Written as a three-element list this shipped on 2026-12-15 with
+  # the vault as the executable: systemd refused the unit (bad-setting) and
+  # KeePassXC was down from 22:14 to 04:26.
   keepassxcExecStart = "${lib.getExe pkgs.wayland-wait-gate} ${lib.getExe pkgs.keepassxc} ${systemdExecArg keepassxcVault}";
+  # The ExecStart= lines a unit renders: one per element of its list, empty
+  # elements dropped (the [ "" "one line" ] idiom resets the list).
+  execStartLines =
+    unit:
+    builtins.filter (line: line != "") (
+      if builtins.isList unit.Service.ExecStart then unit.Service.ExecStart else [ unit.Service.ExecStart ]
+    );
+  keepassxcLines = execStartLines keepassxcUnit;
+  keepassxcLine = if keepassxcLines == [ ] then "" else lib.head keepassxcLines;
 
   ssh-suspend-guard = pkgs.writeShellApplication {
     name = "ssh-suspend-guard";
@@ -988,30 +998,32 @@ in
     # keepassxc.service must open the named vault through the Wayland gate
     # (2026-12-12). A bare start crashed its way into the start limit on
     # 2026-12-11, and a start without the path shows the welcome screen
-    # instead of the vault. ExecStart is tested as the ONE string systemd
-    # reads, never as a list: see keepassxcExecStart.
+    # instead of the vault. The assertions read the ExecStart= LINES the unit
+    # renders (execStartLines), never the Nix value as written: one line, the
+    # gate first, KeePassXC in the middle, the vault last. See
+    # keepassxcExecStart for the list that rendered three.
     assertions = [
       {
         assertion =
-          builtins.isString keepassxcUnit.Service.ExecStart
-          && lib.head (lib.splitString " " keepassxcUnit.Service.ExecStart) == lib.getExe pkgs.wayland-wait-gate;
+          keepassxcLines != [ ]
+          && lib.hasPrefix "${lib.getExe pkgs.wayland-wait-gate} " keepassxcLine;
         message = "systemd.user.services.keepassxc: ExecStart must start through wayland-wait-gate (pkgs/wayland-wait-gate.nix). A bare start aborts with a core dump whenever the compositor is down, which is when systemd restarts the unit; on 2026-12-11 that exhausted the start limit and the vault stayed down for the rest of the session.";
       }
       {
-        assertion =
-          builtins.isString keepassxcUnit.Service.ExecStart
-          && lib.hasInfix " ${lib.getExe pkgs.keepassxc} " keepassxcUnit.Service.ExecStart;
+        # Prefix tests, not lib.hasInfix: a store path in a match pattern is
+        # refused in pure evaluation.
+        assertion = lib.hasPrefix "${lib.getExe pkgs.keepassxc} " (
+          lib.removePrefix "${lib.getExe pkgs.wayland-wait-gate} " keepassxcLine
+        );
         message = "systemd.user.services.keepassxc: ExecStart must run ${lib.getExe pkgs.keepassxc} between the gate and the vault.";
       }
       {
-        assertion =
-          builtins.isString keepassxcUnit.Service.ExecStart
-          && lib.hasSuffix " ${systemdExecArg keepassxcVault}" keepassxcUnit.Service.ExecStart;
+        assertion = lib.hasSuffix " ${systemdExecArg keepassxcVault}" keepassxcLine;
         message = "systemd.user.services.keepassxc: ExecStart must name the vault (${keepassxcVault}) as its last argument, so that database opens at login (owner decision 2026-12-12).";
       }
       {
-        assertion = builtins.isString keepassxcUnit.Service.ExecStart;
-        message = "systemd.user.services.keepassxc: ExecStart must be ONE string, which renders as one ExecStart= line. home-manager renders a list as one ExecStart= line per element and a Type=simple unit takes the last line as its command: as a list on 2026-12-15 the vault became the executable, systemd refused the unit and KeePassXC was down from 22:14 to 04:26.";
+        assertion = builtins.length keepassxcLines == 1;
+        message = "systemd.user.services.keepassxc: ExecStart must render as ONE ExecStart= line. home-manager renders one line per element of its list and a Type=simple unit takes the last one as its command: as a three-element list on 2026-12-15 the vault became the executable, systemd refused the unit and KeePassXC was down from 22:14 to 04:26. Give one string, or [ \"\" \"one line\" ].";
       }
     ];
 
