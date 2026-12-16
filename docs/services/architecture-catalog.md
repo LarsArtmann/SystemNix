@@ -208,12 +208,20 @@ owner-approved `scripts/mirror-sync-sources.sh crm` and
 compile error: `internal/httpapi/dashboard_templ.go` was stale against
 `dashboard.go` at `f3393723`, and the crm checkout's own tip was
 mid-flight as well (27 commits unpushed at 15:27). The hub clones every
-source's branch tip, so the catalog stays on the 2026-11-26 dist until a
-compiling crm tip is on the mirror; then the next build is the probe's
-dispatch (19:18) or a hub push. That build is
-the first since #464 to reach error insights, the per-source governance
-lint and the site build (`@eventcatalog/core` ^5.23.1 has not run there
-yet), so it may stop at a later step.
+source's branch tip. crm's compiling tip (`911047f4`) reached the mirror
+at 16:34, and two more host events stopped the next builds: #672 and
+#673 hung in the Forgejo preflight because every TLS handshake on
+`192.168.1.150:443` hung after Caddy's certificate-maintenance goroutine
+panicked at 16:10:27 (restarted with the owner's approval at 17:57:49),
+and #674 was killed at 19:11:31 by a deploy's activation: the build-cache
+recovery tore a healthy mount down on every activation (its healthy fast
+path compared device numbers through a bare `stat` on a by-id symlink;
+fixed in `modules/nixos/services/buildcache.nix` the same day, live from
+22:22). Run #677 (19:57 to 21:09, 71 minutes under the storm) was the
+first green build since #464: 2434 pages, every lint clean, 4 of 12
+sources rendered unauditable for error insights (crm, nix-email,
+telephony, zlota44). The 22:00 sync served it, and the probe at 01:17
+read FRESH.
 
 The post-deploy §15 WARN names the stale leg: every successful sync writes
 a generation named for its start time, so a serving generation under 3 h
