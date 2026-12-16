@@ -541,6 +541,25 @@
           systemd.user.services.monitor365-graphical-helper.wantedBy = [
             "graphical-session.target"
           ];
+          # The helper exits CLEANLY when the agent broadcasts Shutdown over
+          # the IPC socket — every agent stop/restart does this (deploy
+          # restarts, the health watchdog). `wantedBy` above only fires on
+          # the next graphical-session start, so one agent restart ended
+          # screenshot + clipboard collection until the next logout:
+          # observed 2026-12-13 00:20:29 (deploy restart of monitor365.service),
+          # three days of no screenshots with the session up the whole time.
+          # Revive the helper whenever the agent's IPC socket reappears.
+          systemd.user.paths.monitor365-graphical-helper-revive = {
+            description = "Revive Monitor365 graphical helper when the agent IPC socket appears";
+            wantedBy = [ "graphical-session.target" ];
+            pathConfig = {
+              PathExists = config.services.monitor365-graphical-helper.socketPath or "/run/monitor365/agent.sock";
+              Unit = "monitor365-graphical-helper.service";
+            };
+          };
+          # A helper CRASH (not a clean agent-requested exit) also killed
+          # collection until the next socket churn — restart it on failure.
+          systemd.user.services.monitor365-graphical-helper.serviceConfig.Restart = "on-failure";
         })
 
         # ── Server defaults ────────────────────────────────────────
