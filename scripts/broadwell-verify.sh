@@ -480,8 +480,11 @@ if want runner; then
     # a machine between its install and the minting of a token, not a fault
     # (the laptop's first day, 2026-12-16: 110 failed starts in two hours).
     # What needs a registered runner is not asked of such a machine.
+    # No identity at all, and no token declared. A pair that is there and
+    # wrong (a .runner beside it, a token others can read) is a fault of a
+    # registered machine, and is asked for below.
     unregistered=0
-    if ! runner_identity_present && [[ $runner_token != true ]]; then
+    if [[ ! -e "$runner_state/.uuid" && ! -e "$runner_state/.token" && $runner_token != true ]]; then
       unregistered=1
     fi
     if [[ $unregistered == 1 ]]; then
