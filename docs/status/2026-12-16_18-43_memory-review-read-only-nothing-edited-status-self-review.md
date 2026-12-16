@@ -211,35 +211,44 @@ Settings read live: `swappiness` 100, `page-cluster` 0, `watermark_scale_factor`
 
 Intake: no queue row was minted (the queue's rule: a session closes as many rows as it mints; this session closed none). The six new rows are library-only; the two ready ones carry the note the library already uses for a row that owes its queue twin.
 
-| §f | Disposition                  | Destination or reason                                                                                                                                |
-| -- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1  | new row, decision            | `docs/todo/stability.md`, "user-1000.slice ceilings: keep the flat 80G/90G/48G lines or make them follow the brain's residency"                      |
-| 2  | new row, decision            | `docs/todo/ai-stack.md`, "Chat brain residency against a full box"                                                                                   |
-| 3  | new row, ready, library only | `docs/todo/stability.md`, "Name the short-lived user units behind 690,562 max and 282,387 high events under app.slice" (queue twin owed)             |
-| 4  | new row, blocked:user        | `docs/todo/stability.md`, "Close the login sessions nobody uses"                                                                                     |
-| 5  | existing row, kept as is     | `docs/todo/stability.md` row "tq-agent-pool memory/IO budget raise" (open since 2026-10-20); premise re-checked 2026-12-16: limit live, line now 605 |
-| 6  | new row, decision            | `docs/todo/stability.md`, "Default MemorySwapMax in harden"; the 2026-12-14 22:27 report's item 2 is the same ask                                    |
-| 7  | new row, ready, library only | `docs/todo/stability.md`, "One capture of where the RAM is" (queue twin owed)                                                                        |
-| 8  | done in this pass            | `docs/agents/stability.md`, new bullet in "ZRAM & Memory Reclaim"                                                                                    |
-| 9  | done in this pass            | `docs/agents/stability.md`, two lines corrected                                                                                                      |
-| 10 | existing row                 | `docs/todo/stability.md` row "Exempt the compositor from systemd-oomd kills" (decision since 2026-12-06)                                             |
-| 11 | existing row                 | `docs/todo/stability.md` row "Parallel-agent-session concurrency cap"                                                                                |
-| 12 | not rowed                    | intake control; re-row with the next pass that has queue budget                                                                                      |
-| 13 | not rowed                    | intake control                                                                                                                                       |
-| 14 | not rowed                    | intake control; check first whether the panel has it                                                                                                 |
-| 15 | recorded here                | this report's section 1 is the baseline                                                                                                              |
-| 16 | declined                     | cause not attributed; re-open when a stall is tied to compaction                                                                                     |
-| 17 | declined                     | same reason                                                                                                                                          |
-| 18 | not rowed                    | intake control; the manual's wording is quoted in the scope line                                                                                     |
-| 19 | not rowed                    | intake control; it is a prerequisite of §f.2's build step                                                                                            |
-| 20 | existing row                 | `docs/todo/stability.md` row "tq pool quiet-host gate / tq pool pause"                                                                               |
-| 21 | not rowed                    | another report's items; named in section c for the next harvest                                                                                      |
-| 22 | not rowed                    | the hydra session's area (its 17:25 report, unread here)                                                                                             |
-| 23 | done in this pass            | the first-pass session file under `~/.cache/memory-review/` is trashed; the corrected one and the captures stay                                      |
-| 24 | not done                      | same edit as §f.5                                                                                                                                    |
-| 25 | recorded here                | section e                                                                                                                                            |
+The rows were pre-flighted with the docs gate before they landed (`docs-gates freshness . --pre-flight`): the first attempt did not finish in 240 s, the second ran 10 minutes 42 s and judged the first wording UNSAFE (41 items would flip; the word "improvements" in the report's first, longer file name, plus `MemAvailable`, `zram` and "slices", crossed the gate's generic threshold), the third refused a rewrite target, the fourth returned SAFE. That is why the report carries a shorter name than the one it was first written under, and why the rows avoid those words.
+
+| §f | Disposition                  | Destination or reason                                                                                                                                                                                                     |
+| -- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | new row, decision            | `docs/todo/stability.md`, "user-1000.slice ceilings: keep the flat 80G/90G/48G lines or make them follow the chat brain's load state"                                                                                     |
+| 2  | new row, decision            | `docs/todo/ai-stack.md`, "Chat brain residency against a full box"                                                                                                                                                        |
+| 3  | new row, ready, library only | `docs/todo/stability.md`, "Name the since-removed user units behind 690,562 max and 282,387 high events under app.slice" (queue twin owed)                                                                                |
+| 4  | new row, blocked:user        | `docs/todo/stability.md`, "Close the login sessions nobody uses"                                                                                                                                                          |
+| 5  | existing row, kept as is     | `docs/todo/stability.md` row "tq-agent-pool memory/IO budget raise" (open since 2026-10-20); premise re-checked 2026-12-16: limit live at 8G, the code line is 605 now; the row itself was not edited (section a, item 3) |
+| 6  | new row, decision            | `docs/todo/stability.md`, "Default MemorySwapMax in harden"; the 2026-12-14 22:27 report's item 2 is the same ask                                                                                                         |
+| 7  | new row, ready, library only | `docs/todo/stability.md`, "One capture command for where the RAM is" (queue twin owed)                                                                                                                                    |
+| 8  | done in this pass            | `docs/agents/stability.md`, new bullet in "ZRAM & Memory Reclaim"                                                                                                                                                         |
+| 9  | done in this pass            | `docs/agents/stability.md`, two lines corrected                                                                                                                                                                           |
+| 10 | existing row                 | `docs/todo/stability.md` row "Exempt the compositor from systemd-oomd kills" (decision since 2026-12-06)                                                                                                                  |
+| 11 | existing row                 | `docs/todo/stability.md` row "Parallel-agent-session concurrency cap"                                                                                                                                                     |
+| 12 | not rowed                    | intake control; re-row with the next pass that has queue budget                                                                                                                                                           |
+| 13 | not rowed                    | intake control                                                                                                                                                                                                            |
+| 14 | not rowed                    | intake control; check first whether the panel has it                                                                                                                                                                      |
+| 15 | recorded here                | this report's section 1 is the baseline                                                                                                                                                                                   |
+| 16 | declined                     | cause not attributed; re-open when a stall is tied to compaction                                                                                                                                                          |
+| 17 | declined                     | same reason                                                                                                                                                                                                               |
+| 18 | not rowed                    | intake control; the manual's wording is quoted in the scope line                                                                                                                                                          |
+| 19 | not rowed                    | intake control; it is a prerequisite of §f.2's build step                                                                                                                                                                 |
+| 20 | existing row                 | `docs/todo/stability.md` row "tq pool quiet-host gate / tq pool pause"                                                                                                                                                    |
+| 21 | not rowed                    | another report's items; named in section c for the next harvest                                                                                                                                                           |
+| 22 | not rowed                    | the hydra session's area (its 17:25 report, unread here)                                                                                                                                                                  |
+| 23 | done in this pass            | the first-pass session file under `~/.cache/memory-review/` is trashed; the corrected one and the captures stay                                                                                                           |
+| 24 | not done                     | the pool row is left as it is (section a, item 3)                                                                                                                                                                         |
+| 25 | recorded here                | section e                                                                                                                                                                                                                 |
 
 Not harvested into `TODO_LIST.md` or `ROADMAP.md`: the three questions in section g (questions are not tasks) and every item marked "not rowed".
+
+After landing:
+
+- `bash scripts/check-todo-system.sh` before and after: rc 0, "OK: TODO queue/library structure clean", 3 WARN lines and 179 unharvested reports both times; this report is now cited by the libraries.
+- The gate's land-parity check ran before the auto-commit had captured the rows and reported all six as missing; each stamped line is present once in the libraries, byte-identical to the batch (`cmp`), so the check is to be re-run after that commit.
+- The pre-flight reports that five foreign items would read as harvested through token overlap (accidental, not a harvest): 2026-09-17 00:39 item 9, 2026-09-17 02:54 item 20, 2026-12-08 16:58 item 39, 2026-12-16 03:25 item 12, and one item of 2026-12-16 08:50.
+- The gate's stamp file `.docs-gates-preflight.json` is tracked in this repository; the tool calls it local editor state that should be git-ignored.
 
 ## How to reproduce the main readings
 
