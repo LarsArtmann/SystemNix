@@ -644,7 +644,7 @@ pool_bound_skip() {
 # modules/nixos/services/ordering-cycle-audit.nix; this is the runtime tripwire.
 _cycle_count="$(journalctl --since '-30min' --no-pager 2>/dev/null | grep -c 'deleted to break ordering cycle' || true)"
 if [ "${_cycle_count:-0}" -gt 0 ]; then
-  _cycle_first="$(journalctl --since '-30min' --no-pager 2>/dev/null | grep -m2 'Found ordering cycle' | cut -c1-160 | tr '\n' ';')"
+  _cycle_first="$(journalctl --since '-30min' --no-pager 2>/dev/null | grep -m2 'Found ordering cycle' | cut -c1-160 | tr '\n' ';' || true)"
   report_fail "Ordering-cycle deletions - ${_cycle_count} start job(s) deleted in the switch window (-30min): ${_cycle_first} — the named unit(s) are DOWN; fix the ordering (wantedBy late-applications.target, never after=multi-user.target chains)"
 else
   report_pass "Ordering-cycle deletions - none in the switch window (systemd start graph clean)"
@@ -3470,7 +3470,14 @@ fi
 
 # Scan freshness: the combined scan+mesh unit must have converged once in
 # the last 26h (the timer window plus the ~100min runtime budget).
-_cv_scan_done="$(journalctl -u cvagent-scan.service --since '-26 hours' --grep 'done: scanned=' -o cat 2>/dev/null | tail -n1)"
+# Both reads of the scan's journal end in `|| true`: journalctl exits 1
+# when its --grep matches nothing (systemd 262), and under errexit and
+# pipefail that status ended this battery at the next line. Six deploys,
+# 2026-12-15 08:45 to 23:05, printed "cvagent - dashboard unit active" and
+# then nothing: no §25 to §29, no summary, and a FAIL that was written to
+# be seen ("no done line in 26h") never printed. A read that may be empty
+# is guarded; the verdict below says what the emptiness means.
+_cv_scan_done="$(journalctl -u cvagent-scan.service --since '-26 hours' --grep 'done: scanned=' -o cat 2>/dev/null | tail -n1 || true)"
 if [ -n "$_cv_scan_done" ]; then
   _cv_failed="$(printf '%s' "$_cv_scan_done" | sed -n 's/.*failed=\([0-9]*\).*/\1/p')"
   _cv_scanned="$(printf '%s' "$_cv_scan_done" | sed -n 's/.*scanned=\([0-9]*\).*/\1/p')"
@@ -3487,7 +3494,7 @@ fi
 
 # Mesh export: the export line names the CV checkout; some artifact under
 # it must be younger than the same 26h window.
-_cv_mesh_dir="$(journalctl -u cvagent-scan.service --since '-26 hours' --grep 'exported variant patch' -o cat 2>/dev/null | tail -n1 | sed -n 's/.*to //p')"
+_cv_mesh_dir="$(journalctl -u cvagent-scan.service --since '-26 hours' --grep 'exported variant patch' -o cat 2>/dev/null | tail -n1 | sed -n 's/.*to //p' || true)"
 if [ -n "$_cv_mesh_dir" ] && [ -d "$_cv_mesh_dir" ]; then
   if [ -n "$(find "$_cv_mesh_dir" -type f -mmin '-1560' -print -quit 2>/dev/null)" ]; then
     report_pass "cvagent mesh export - artifacts fresh under $_cv_mesh_dir"
