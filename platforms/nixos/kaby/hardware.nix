@@ -44,6 +44,7 @@
     "nvme"
     "sd_mod"
     "usb_storage"
+    "uas"
     "ehci_pci"
     "xhci_pci"
   ];
