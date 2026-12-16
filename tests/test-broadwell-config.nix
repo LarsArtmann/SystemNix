@@ -229,9 +229,10 @@ let
       == [
         "${config.services.forgejo-runner.package}/bin/${config.services.forgejo-runner.package.meta.mainProgram} daemon --config ${config.broadwell.forgejoRunner.stateDir}/connection-config.yaml"
       ];
-    # The two pre-start lines in their order: register (once, as root), then
-    # the render, which needs the pair. `preStart` is where the module system
-    # puts a script FIRST.
+    # The three pre-start lines in their order, all root's (`+`): register
+    # (once), the clean workspace tree, then the render, which needs the
+    # pair. `preStart` is where the module system puts a script FIRST, and
+    # it would run as the unit's own user.
     order =
       config:
       let
@@ -242,16 +243,16 @@ let
         register = lib.splitString " " (builtins.elemAt lines 0);
         runner = config.services.forgejo-runner.package;
       in
-      builtins.length lines == 2
+      builtins.length lines == 3
       && builtins.length register == 4
       && lib.hasPrefix "+/nix/store/" (builtins.elemAt register 0)
       && lib.hasSuffix "-forgejo-runner-broadwell-register/bin/forgejo-runner-broadwell-register" (builtins.elemAt register 0)
       && lib.hasSuffix "-${runner.name}/bin/act_runner" (builtins.elemAt register 1)
       && builtins.elemAt register 2 == config.broadwell.forgejoRunner.stateDir
       && builtins.elemAt register 3 == config.broadwell.forgejoRunner.registrationTokenPath
-      && lib.hasSuffix "-forgejo-runner-broadwell-render" (builtins.elemAt lines 1)
-      && lib.hasPrefix "+" (builtins.elemAt lines 0)
-      && !(lib.hasPrefix "+" (builtins.elemAt lines 1))
+      && lib.hasSuffix "-forgejo-runner-broadwell-clean" (builtins.elemAt lines 1)
+      && lib.hasSuffix "-forgejo-runner-broadwell-render" (builtins.elemAt lines 2)
+      && builtins.all (line: lib.hasPrefix "+" line) lines
       && (runnerService config).preStart == "";
     nixLimits =
       config:
@@ -291,7 +292,7 @@ let
     memory = "the jobs' own processes are capped at 5 GB, 3 GB of them swap";
     anonymous = "the runner is a dynamic user: no account, no home of an owner";
     start = "the daemon runs on the rendered connection, not on the store copy";
-    order = "register, then the render";
+    order = "register, then a clean workspace tree, then the render, all three as root";
     nixLimits = "nix builds one derivation at a time, four threads each, and the shared numbers come first";
     storeCap = "the daily GC keeps 150 GB free for a CI store";
     trim = "the cache tree is trimmed daily by the shared script, which waits while a job runs";
@@ -860,16 +861,13 @@ FAKE
       || fail "register: .token is not the token the forgejo answered"
     test "$(stat -c '%a' "$reg/first/.uuid")" = 400 && test "$(stat -c '%a' "$reg/first/.token")" = 400 \
       || fail "register: the pair is readable by others than its owner"
-    test "$(stat -c '%u:%g' "$reg/first/.token")" = "$(stat -c '%u:%g' "$reg/first")" \
-      || fail "register: the pair is not owned like the state directory (the unit's user could not read it)"
+    # The pair is root's alone (this builder is not root): nothing hands it
+    # to the unit's user or to a job. The number of a dynamic user changes
+    # with every switch, and a file of an earlier start may be nobody's.
+    ! grep -q chown "${registerScript installed}" \
+      || fail "register: something gives the pair away (chown): only root reads it, in the render leg"
     # Where the unit runs, the state directory is a SYMLINK (a dynamic user's
-    # state lives under /var/lib/private), and the link belongs to root: the
-    # owner is read through the link, or the pair belongs to root and the
-    # unit's user cannot read it (the VM test's finding of 2026-12-16). Here
-    # the link and its target have one owner, so this is pinned by the text,
-    # and by a leg that runs the script through a link.
-    grep -q 'stat -L -c' "${registerScript installed}" \
-      || fail "register: the owner of the state directory is not read through the link (stat without -L)"
+    # state lives under /var/lib/private): the leg runs once through a link.
     mkdir "$reg/linked-real"
     ln -s "$reg/linked-real" "$reg/linked"
     reg_must "a state directory that is a symlink" "$reg/linked" "$reg/token.yaml"

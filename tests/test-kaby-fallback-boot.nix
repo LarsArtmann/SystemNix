@@ -80,10 +80,13 @@ in
     # Nothing wrote a boot entry for it: the image was installed with
     # --variables=no and the firmware started from its factory variables.
     status = kaby.succeed("bootctl status")
-    assert "No boot loaders listed in EFI variables" in status, f"the firmware lists boot loaders:\n{status}"
+    assert "no boot loaders listed in efi variables" in status.lower(), f"the firmware lists boot loaders:\n{status}"
 
-    # The loader that ran is the one of the removable media path. It records
-    # its own image path as an EFI variable in UTF-16; the NUL bytes go first.
+    # The loader that ran is the one of the removable media path. bootctl names
+    # the running image under "Loader:", and the loader records the same path
+    # as an EFI variable in UTF-16 (the NUL bytes go first).
+    loader = [line.strip() for line in status.splitlines() if line.strip().startswith("Loader:")]
+    assert loader and loader[0].endswith("EFI/BOOT/BOOTX64.EFI"), f"the running loader is {loader!r}:\n{status}"
     kaby.succeed("tr -d '\\0' < /sys/firmware/efi/efivars/LoaderImageName-* | grep -q -i 'EFI.BOOT.BOOTX64.EFI'")
 
     # The running system is the image's own installation: both filesystems by
