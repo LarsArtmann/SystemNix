@@ -1969,6 +1969,9 @@ eval_case homeassistant shelly-dropped fail 'services.home-assistant: extraCompo
 # server onto the default bind five minutes later (Home Assistant 2026.12).
 eval_case homeassistant http-in-yaml fail 'services.home-assistant.config must not carry an http block' \
   'sed:modules/nixos/services/home-assistant.nix:s|config = haConfig;|config = haConfig // { http = { server_host = "0.0.0.0"; }; };|'
+# The coordinates of the home are sops secrets: this repository is public.
+eval_case homeassistant location-in-yaml fail 'services.home-assistant.config must not carry latitude or longitude under homeassistant' \
+  'sed:modules/nixos/services/home-assistant.nix:s|country = "PL";|country = "PL"; latitude = 52.0; longitude = 21.0;|'
 # The build-time gate, one leg per class Home Assistant's check reports a
 # rejected config in (read the module header), each pinned to the report line
 # of that class: a rejection it only logs (an unknown key in a template

@@ -15,9 +15,10 @@
 #                 asks nothing: the identity is the two files.
 #   the job       a workflow whose job says `runs-on: broadwell` runs on this
 #                 runner and succeeds: nix, go and node on PATH, a build
-#                 through nix-daemon, the caches writable, no home of the
-#                 owner, no key. The same workflow's `runs-on: native` job
-#                 does not come here.
+#                 through nix-daemon, the caches writable, and neither of the
+#                 two keys of this machine within reach (the host key that
+#                 decrypts its secrets, the registration token). The same
+#                 workflow's `runs-on: native` job does not come here.
 #   the proof     the `runner` section of scripts/broadwell-verify.sh passes
 #                 on the guest, and fails where it must.
 #   the boot      after a reboot the token is gone (it lived in /run) and the
@@ -91,7 +92,9 @@ let
               gcc --version | head -n 1
               mkdir -p "$GOCACHE" "$GOMODCACHE" "$npm_config_cache"
               date > "$GOCACHE/from-the-laptop"
-              test ! -e /home/lars
+              test "$(id -u)" != 0
+              test "$(id -u)" != "$(id -u lars)"
+              test ! -r /etc/ssh/ssh_host_ed25519_key
               test ! -e /run/secrets/ai-meter-client-key
               test ! -r /run/secrets/forgejo-runner-registration
               id
@@ -213,6 +216,8 @@ in
 
     unit = "forgejo-runner-broadwell.service"
     state = "/var/lib/forgejo-runner/broadwell"
+    # The server's own command line, by its path: a login shell resets PATH.
+    forgejo = "${pkgs.forgejo-lts}/bin/forgejo"
 
     def the_journal():
         return broadwell.succeed(f"journalctl -u {unit} -b --no-pager -q -o cat")
@@ -222,6 +227,18 @@ in
             "curl --fail --silent -u test:totallysafe http://localhost:3000/api/v1/repos/test/laptop/actions/jobs"
         )
         return json.loads(answer)
+
+    def the_runners():
+        # The admin's list of runners. The route was `/admin/runners` from
+        # its first day and `/admin/actions/runners` beside it in some
+        # versions: both are asked, and a 404 on both is the finding.
+        for route in ("admin/runners", "admin/actions/runners"):
+            code = server.succeed(
+                f"curl --silent -o /tmp/runners.json -w '%{{http_code}}' -u test:totallysafe http://localhost:3000/api/v1/{route}"
+            ).strip()
+            if code == "200":
+                return json.loads(server.succeed("cat /tmp/runners.json"))
+        raise Exception(f"the forge lists its runners under neither route (last HTTP {code})")
 
     def the_job(name):
         data = the_jobs()
@@ -257,6 +274,14 @@ in
     start_line = broadwell.succeed(f"systemctl show -p ExecStart --value {unit}")
     runner_binary = start_line.split("argv[]=")[1].split()[0].strip()
     print(f"the stand-in Forgejo is {version}; the runner's binary says: " + broadwell.succeed(f"{runner_binary} --version").strip())
+    print("the unit's start, as the machine holds it: " + start_line.strip())
+
+    # In no boot transaction: no way of wants or requires leads from the
+    # boot's target to the unit (its timers are there, as they must be).
+    transaction = broadwell.succeed("systemctl list-dependencies --plain --all multi-user.target")
+    assert unit not in transaction, "the runner is part of the boot transaction:\n" + transaction
+    assert "forgejo-runner-broadwell-ensure.timer" in transaction, "the ensure timer is not started at boot:\n" + transaction
+    print("right after the boot the runner is: " + broadwell.succeed(f"systemctl is-active {unit} || true").strip())
 
     # 1. No token: the unit says so, and the forge is not asked.
     broadwell.systemctl("start forgejo-runner-broadwell-ensure.service")
@@ -269,11 +294,11 @@ in
     # 2. The token, minted the way evo-x2's runner mints its own, and the
     #    retry that was already due: the unit restarts by itself.
     server.succeed(
-        "su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo forgejo admin user create"
+        f"su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo {forgejo} admin user create"
         " --admin --username test --password totallysafe --email test@localhost --must-change-password=false'"
     )
     token = server.succeed(
-        "su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo forgejo actions generate-runner-token'"
+        f"su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo {forgejo} actions generate-runner-token'"
     ).strip()
     assert re.fullmatch(r"[A-Za-z0-9_-]{20,}", token), f"the registration token has another shape: {len(token)} characters"
     broadwell.succeed(
@@ -294,7 +319,7 @@ in
     broadwell.fail(f"grep -q -e '@UUID@' -e '@TOKEN@' {state}/connection-config.yaml")
     broadwell.succeed(f"test \"$(stat -c '%a' {state}/connection-config.yaml)\" = 400")
     broadwell.fail(f"runuser -u lars -- test -r {state}/connection-config.yaml")
-    listed = json.loads(server.succeed("curl --fail --silent -u test:totallysafe http://localhost:3000/api/v1/admin/actions/runners"))
+    listed = the_runners()
     runners = listed.get("runners", []) if isinstance(listed, dict) else listed
     mine = [runner for runner in runners if runner.get("name") == "broadwell"]
     assert mine, f"the forge lists no runner named broadwell: {listed}"
@@ -353,9 +378,11 @@ in
     broadwell.fail(f"test -e {state}/.runner")
 
     # 5. The proof after a job, and its refusal on a stopped runner: a real
-    #    machine, no stand-in.
+    #    machine, no stand-in. The ensure timer is stopped with the runner,
+    #    so that nothing brings it back while the proof reads it.
     lines = the_proof("after the job", "true")
     assert any("jobs taken since boot: 1, the last: task" in line for line in lines), lines
+    broadwell.systemctl("stop forgejo-runner-broadwell-ensure.timer")
     broadwell.systemctl(f"stop {unit}")
     broadwell.fail(f"systemctl is-active {unit}")
     target = "/etc/broadwell-test/broadwell-verify.sh"
@@ -369,9 +396,11 @@ in
     assert refused, out
     print("VERIFIED the proof refuses a stopped runner")
 
-    # 6. The ensure timer's leg is what brings a stopped runner back.
-    broadwell.systemctl("start forgejo-runner-broadwell-ensure.service")
+    # 6. The timer is what brings a stopped runner back: started again, its
+    #    two moments lie in the past, so it elapses at once.
+    broadwell.systemctl("start forgejo-runner-broadwell-ensure.timer")
     broadwell.wait_for_unit(unit, timeout=300)
+    print("the ensure timer brought the runner back: " + broadwell.succeed("systemctl show -p ActiveEnterTimestamp --value forgejo-runner-broadwell-ensure.service").strip())
 
     # 7. The trim runs on a real tree.
     broadwell.systemctl("start forgejo-runner-broadwell-cache-trim.service")
@@ -383,9 +412,7 @@ in
     broadwell.reboot()
     broadwell.wait_for_unit("multi-user.target", timeout=a_pause)
     broadwell.succeed("test ! -e /run/secrets/forgejo-runner-registration")
-    right_after = broadwell.succeed(f"systemctl is-active {unit} || true").strip()
-    print(f"right after the boot the runner is: {right_after}")
-    assert right_after in ("inactive", "activating"), f"the runner was part of the boot transaction: {right_after}"
+    print(f"right after the boot the runner is: " + broadwell.succeed(f"systemctl is-active {unit} || true").strip())
     broadwell.wait_for_unit(unit, timeout=a_pause)
     broadwell.wait_until_succeeds(
         f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'declared successfully'", timeout=300

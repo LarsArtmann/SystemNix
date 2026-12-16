@@ -562,7 +562,7 @@ EOF
 cat >"$runner_fakes/nix" <<'EOF'
 #!/usr/bin/env bash
 [ "$*" = "config show" ] || { echo "stand-in nix: unexpected call: $*" >&2; exit 1; }
-printf 'max-jobs = %s\ncores = %s\n' "${LEG_JOBS:-1}" "${LEG_CORES:-4}"
+printf 'max-jobs = %s\ncores = %s\n' "${LEG_NIX_JOBS:-1}" "${LEG_NIX_CORES:-4}"
 EOF
 # The cache tree is answered as the root leg makes it: the build sandbox
 # refuses a stand-in the setgid bit on a directory of another group (chmod:
@@ -587,6 +587,10 @@ runner_journal_good=$'registration: the identity is present, nothing to do\n[ci/
 runner_connection_good=$'log:\n  level: debug\nrunner:\n  capacity: 1\n  labels:\n    - broadwell:host\nserver:\n  connections:\n    default:\n      url: https://forgejo.home.lan\n      uuid: 11111111-2222-3333-4444-555555555555\n      token: the-runner-secret'
 # runner_leg: the section once on a healthy stand-in, unless a LEG_ name says
 # otherwise. Prints what the script prints. Sets LEG_OUT and LEG_FAILED.
+# LEG_JOBS and LEG_CORES are what the configuration declares (the section's
+# inputs); LEG_NIX_JOBS and LEG_NIX_CORES what the machine's nix says, the
+# declared numbers unless a leg says otherwise: the two must be able to differ,
+# or a leg could not show the section comparing them.
 runner_leg() {
   local machine owner
   machine="$(mktemp -d)"
@@ -613,6 +617,7 @@ runner_leg() {
     export PATH="$machine/bin:$PATH"
     export LEG_ABSENT="${LEG_ABSENT:-0}" LEG_QUIET="${LEG_QUIET:-}" LEG_JOURNAL_FILE="$machine/journal/since-boot" LEG_JOBS="${LEG_JOBS:-1}" LEG_CORES="${LEG_CORES:-4}"
     export LEG_CACHE_DIR="$machine/cache" LEG_CACHE_STAT="${LEG_CACHE_STAT-root:forgejo-runner-cache:2770}"
+    export LEG_NIX_JOBS="${LEG_NIX_JOBS-${LEG_JOBS:-1}}" LEG_NIX_CORES="${LEG_NIX_CORES-${LEG_CORES:-4}}"
     eval "$runner_verdicts"
     want() { [ "$1" = runner ]; }
     fail=0
@@ -681,10 +686,14 @@ LEG_CONNECTION_MISSING=1 runner_leg
 leg_refuses "no rendered connection" "the rendered connection exists"
 LEG_LABELS="broadwell:host native:host" runner_leg
 leg_refuses "the native label in the facts" "none of evo-x2's"
-LEG_JOBS=4 runner_leg
-leg_refuses "the shared build numbers on the laptop" "one derivation at a time"
-LEG_CORES=8 runner_leg
-leg_refuses "eight threads for a build" "a build gets the machine's threads"
+LEG_JOBS=4 LEG_NIX_JOBS=1 runner_leg
+leg_refuses "a configuration that declares four builds at a time" "one derivation at a time"
+LEG_NIX_JOBS=4 runner_leg
+leg_refuses "a machine that builds four at a time" "one derivation at a time"
+LEG_CORES=8 LEG_NIX_CORES=4 runner_leg
+leg_refuses "a configuration that declares eight threads" "a build gets the machine's threads"
+LEG_NIX_CORES=8 runner_leg
+leg_refuses "a machine that gives a build eight threads" "a build gets the machine's threads"
 LEG_CACHE_STAT=root:forgejo-runner-cache:755 runner_leg
 leg_refuses "a cache tree that is not setgid" "the cache tree is"
 LEG_CACHE_STAT=nixbld1:nixbld:2770 runner_leg
@@ -723,7 +732,7 @@ runner_input_leg() {
     want() { [ "$1" = runner ]; }
     fail=0
     runner_declared="${LEG_DECLARED:-true}"
-    runner_token="${LEG_TOKEN:-false}"
+    runner_token="${LEG_TOKEN-false}"
     runner_url="${LEG_URL-https://forgejo.home.lan}"
     runner_unit=forgejo-runner-broadwell.service
     runner_state=/var/lib/forgejo-runner/broadwell

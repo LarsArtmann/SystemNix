@@ -1770,7 +1770,9 @@ _: {
             message = "services.home-assistant: http.server_host must stay \"127.0.0.1\": the registry vHost is the only way in, and a wider bind puts the not-yet-onboarded server on every interface";
           }
           {
-            assertion = !(cfg.config.homeassistant or { } ? latitude) && !(cfg.config.homeassistant or { } ? longitude);
+            # The upstream module's config type fills latitude and longitude
+            # in as null: a set coordinate is a value that is not null.
+            assertion = (lib.attrByPath [ "homeassistant" "latitude" ] null cfg.config) == null && (lib.attrByPath [ "homeassistant" "longitude" ] null cfg.config) == null;
             message = "services.home-assistant.config must not carry latitude or longitude under homeassistant: this repository is public and configuration.yaml lands world-readable in the nix store; the location comes from the sops secrets behind services.home-assistant.location";
           }
           {
@@ -1882,7 +1884,7 @@ _: {
           {
             assertion =
               !cfg.pocketId.enable
-              || !(cfg.config.homeassistant or { } ? auth_providers)
+              || (lib.attrByPath [ "homeassistant" "auth_providers" ] null cfg.config) == null
               || cfg.config.homeassistant.auth_providers == [ ];
             message = "services.home-assistant.config must not name auth_providers under homeassistant while Pocket ID sign-in is on: Home Assistant loads a listed provider from its own package only, and the sign-in links a Pocket ID identity to an account of the password provider, which must stay in place";
           }

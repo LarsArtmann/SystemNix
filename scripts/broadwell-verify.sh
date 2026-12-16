@@ -502,7 +502,9 @@ if want runner; then
       lacks "the rendered connection holds no placeholder" '@(UUID|TOKEN)@' "$connection"
       has "the rendered connection names the Forgejo the configuration names" "^[[:space:]]*url:[[:space:]]*${runner_url//./\\.}[[:space:]]*\$" "$connection"
       for label in $runner_labels; do
-        has "the rendered connection carries the label $label" "^[[:space:]]*-[[:space:]]+${label//:/\\:}[[:space:]]*\$" "$connection"
+        # The type's colon in a bracket: `\:` is undefined in a POSIX regex,
+        # and GNU grep warns about it.
+        has "the rendered connection carries the label $label" "^[[:space:]]*-[[:space:]]+${label//:/[:]}[[:space:]]*\$" "$connection"
       done
     fi
     lacks "the labels carry none of evo-x2's (native)" '(^|[[:space:]])native(:|[[:space:]]|$)' "$runner_labels"
