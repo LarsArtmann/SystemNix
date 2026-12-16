@@ -2,6 +2,7 @@
 
 - **Date:** 2026-09-23 18:15
 - **Status:** PLANNED (not started)
+- **Update 2026-12-16:** T01 to T04 shipped (`services.catalog`, ADR-008, `tests/test-catalog.nix`). The DNS derivation (T05 to T07), the health-dashboard remotes (T08) and the typed and dynamic records (T20 to T24) continue in the [local-DNS plan](./2026-12-16_17-03_SUPERB-local-dns-fully-leveraged-one-zone-never-blank-names-service-directory-runtime-registration.md); the other tasks of this plan are not covered there.
 - **Scope:** `~/projects/SystemNix` (primary), `~/projects/dnsblockd`, `~/projects/nsfw-classifier` (pilot)
 - **Origin:** Discovery discussion for nsfw-server on the LAN → "make services more dynamic in SystemNix-style, config inside the services, enable Data Meshes"
 

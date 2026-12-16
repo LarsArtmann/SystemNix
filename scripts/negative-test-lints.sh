@@ -2044,6 +2044,16 @@ build_case homeassistant template-on-integration-entities 'config.services.home-
 # a card reading "Entity not found" and no error anywhere at build time.
 eval_case homeassistant dashboard-unknown-entity fail 'the Energy cost dashboard names an entity' \
   'sed:modules/nixos/services/home-assistant.nix:s|tile "sensor.metered_plug_power" "Power now"|tile "sensor.metered_plug_powers" "Power now"|'
+# The gate proves every service a script action names against the deployed
+# package (2026-12-16): Home Assistant's own check stays green on a service
+# the package does not have, and the script then fails on every call.
+build_case homeassistant action-unknown 'config.services.home-assistant.configCheck' fail 'script.announce -> tts.speakx: not a service of Home Assistant' \
+  'sed:modules/nixos/services/home-assistant.nix:s|action = "tts.speak";|action = "tts.speakx";|'
+# The gate proves every card feature the dashboard names against the deployed
+# frontend's registry (2026-12-16: a "text-input" feature rendered as a red
+# "Configuration error" chip on the live view while every gate was green).
+build_case homeassistant feature-unknown 'config.services.home-assistant.configCheck' fail 'dashboard feature type \\"?text-input\\"?: not a card feature of the deployed frontend' \
+  'sed:modules/nixos/services/home-assistant.nix:s|name = "Text to say";|name = "Text to say";\n                    features = [ { type = "text-input"; } ];|'
 # The display sensors read the display-telemetry sampler's file: without the
 # sampler they would be unavailable for good and nothing would say why
 # (2026-12-14). The mutation turns the sampler off where evo-x2 enables it.
@@ -2132,6 +2142,17 @@ eval_case hahealth db-copy-as-root fail 'home-assistant-backup.service must run 
 # mutation must leave the toplevel eval green.
 eval_case hahealth-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant-health.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control)|'
+
+# ── home-assistant labs preview features (labsPreviewFeatures) ──
+# A feature id the deployed package does not register must fail the config
+# gate: the labs component prunes unknown keys from its store silently at
+# the next start, so a typo would be a declaration that never applies and
+# no error anywhere. The green control proves the clean declaration (zone.
+# improved_presence_detection) passes the same gate.
+build_case halabs unknown-feature 'config.services.home-assistant.configCheck' fail 'the deployed package has no such preview feature' \
+  'sed:platforms/nixos/system/configuration.nix:s|"zone.improved_presence_detection"|"zone.improved_presense_detection"|'
+build_case halabs-control comment-control 'config.services.home-assistant.configCheck' pass '' \
+  'sed:platforms/nixos/system/configuration.nix:1s|^      home-assistant = {$|      home-assistant = { # control|'
 
 # ── tq-agent-pool storm re-pull: the 2026-12-08 "tq Agent Pool Service" regression ──
 # Pure-eval contract (tests/test-tq-agent-pool.nix): the pool's entry gate
