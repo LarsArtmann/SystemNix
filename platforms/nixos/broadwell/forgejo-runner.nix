@@ -165,35 +165,55 @@ let
         echo "registration: register left no uuid and token in $state/.runner" >&2
         exit 1
       fi
-      # The pair is read by the unit's own user at every start (the render
-      # leg, the second and last), so it belongs to the owner of the state
-      # directory. That path is a SYMLINK where the unit runs (a dynamic
-      # user's state directory lives under /var/lib/private): `stat` without
-      # -L answers the link's owner, root, and the render leg cannot read
-      # the pair (the VM test found exactly that on 2026-12-16).
-      owner="$(stat -L -c '%u:%g' "$state")"
+      # The pair is root's alone. Only the render leg reads it, and that
+      # leg is root's too: the number of a dynamic user changes with every
+      # switch (evo-x2 learned it on 2026-11-08), so nothing may depend on
+      # a file of the unit's user being readable at the next start (the VM
+      # test met a pair the render could not read on 2026-12-16). Neither
+      # the daemon nor a job can read the pair: the daemon gets what it
+      # needs in the rendered connection.
       printf '%s' "$uuid" > "$state/.uuid"
       printf '%s' "$secret" > "$state/.token"
-      chown "$owner" "$state/.uuid" "$state/.token"
       chmod 0400 "$state/.uuid" "$state/.token"
       rm -f ./.runner
       echo "registration: the identity is written (uuid ''${uuid:0:8}...)"
     '';
   };
 
+  # Root leg at every start: the workspaces of the jobs that ran before.
+  # No job runs while the unit starts, and a workspace made by the dynamic
+  # user of an earlier start may belong to a number nobody has now: the
+  # next job could not write into it (evo-x2's run #235 class). A start
+  # with a clean tree cannot meet one, and the tree cannot grow.
+  cleanWorkspaces = pkgs.writeShellApplication {
+    name = "forgejo-runner-broadwell-clean";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      rm -rf --one-file-system ${stateDir}/.cache/act
+    '';
+  };
+
   # The connection the daemon runs with, at every start: the store config
-  # with the identity's pair in place of the placeholders. It runs as the
-  # unit's own user, AFTER the root leg (a first start registers the identity
-  # first). replace-secret, so the token is never on a command line.
-  render = pkgs.writeShellScript "forgejo-runner-broadwell-render" ''
-    cp ${instance.configFile} ./connection-config.yaml
-    chmod u+w ./connection-config.yaml
-    ${lib.getExe pkgs.replace-secret} '@UUID@' ./.uuid ./connection-config.yaml
-    ${lib.getExe pkgs.replace-secret} '@TOKEN@' ./.token ./connection-config.yaml
-    # For the unit's user alone, like the pair: the copy of a store file is
-    # readable by everyone, and this one holds the token.
-    chmod 0400 ./connection-config.yaml
-  '';
+  # with the identity's pair in place of the placeholders. A root leg, as on
+  # evo-x2: it reads the pair, which is root's. The rendered file is made
+  # the unit's own user's, for that user alone: the owner of the state
+  # directory, which is what `.` is here (the path the unit names is a
+  # symlink to it). replace-secret, so the token is never on a command line.
+  render = pkgs.writeShellApplication {
+    name = "forgejo-runner-broadwell-render";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.replace-secret
+    ];
+    text = ''
+      cp ${instance.configFile} ./connection-config.yaml
+      chmod u+w ./connection-config.yaml
+      ${lib.getExe pkgs.replace-secret} '@UUID@' ./.uuid ./connection-config.yaml
+      ${lib.getExe pkgs.replace-secret} '@TOKEN@' ./.token ./connection-config.yaml
+      chown "$(stat -c '%u:%g' .)" ./connection-config.yaml
+      chmod 0400 ./connection-config.yaml
+    '';
+  };
 
   # Not in the boot transaction (see the head): this timer is what starts
   # the runner, two minutes after a boot and every five minutes after that.
@@ -374,7 +394,8 @@ in
         instances.${name} = {
           enable = true;
           # The real uuid and token are written into the rendered copy at
-          # every start (the render leg): the store copy carries placeholders.
+          # every start (the render leg, as root): the store copy carries
+          # placeholders.
           settings = runnerSettings // {
             server.connections.default = {
               url = cfg.url;
@@ -424,11 +445,14 @@ in
             "npm_config_cache=${cacheRoot}/npm"
           ];
           ExecStartPre = [
-            # Order is the list: register (once, as root), then the render,
+            # Order is the list, and all three lines are root's (`+`):
+            # register (once), a clean workspace tree, then the render,
             # which needs the pair the first line may have written. Not in
-            # `preStart`: the module system puts that FIRST.
+            # `preStart`: the module system puts that FIRST, and it runs as
+            # the unit's own user.
             "+${lib.getExe register} ${lib.getExe' runnerPackage "act_runner"} ${stateDir} ${cfg.registrationTokenPath}"
-            render
+            "+${lib.getExe cleanWorkspaces}"
+            "+${lib.getExe render}"
           ];
           ExecStart = lib.mkForce "${lib.getExe runnerPackage} daemon --config ${stateDir}/connection-config.yaml";
         };
