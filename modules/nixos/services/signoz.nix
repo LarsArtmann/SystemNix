@@ -1264,15 +1264,15 @@ in
                     ReadWritePaths = [ "/var/lib/signoz-collector" ];
                   }
                   (harden {
-                    MemoryMax = lib.mkForce "1G";
+                    MemoryMax = lib.mkForce "1536M";
                   })
                   (serviceDefaults { RestartSec = "10"; })
                   ioTier.background
                   {
-                    # 75% of MemoryMax (1G) — matches the query service pattern.
+                    # 75% of MemoryMax (1536M) — matches the query service pattern.
                     # Was 384MiB (37.5%, cargo-culted from a 512M service) since
                     # the ZRAM tuning commit; normalized 2026-08-14.
-                    Environment = [ "GOMEMLIMIT=768MiB" ];
+                    Environment = [ "GOMEMLIMIT=1152MiB" ];
                   }
                 ];
               };
@@ -1599,8 +1599,8 @@ in
                   };
                   memory_limiter = {
                     check_interval = "1s";
-                    limit_mib = 768;
-                    spike_limit_mib = 192;
+                    limit_mib = 1152;
+                    spike_limit_mib = 288;
                   };
                   # Stamps host.name/host.id/os.type onto metrics so SigNoz's
                   # Hosts page can key inventory by host (see the hostmetrics
