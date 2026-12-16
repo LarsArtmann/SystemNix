@@ -189,8 +189,8 @@ in
         # magic, read as bytes (C locale); a file without one is read as plain
         # cpio.
         export LC_ALL=C
-        zoff=$(grep -a -b -o -m 1 -P '\x28\xB5\x2F\xFD' "$initrd" | head -n 1 | cut -d: -f1)
-        xoff=$(grep -a -b -o -m 1 -P '\xFD7zXZ\x00' "$initrd" | head -n 1 | cut -d: -f1)
+        zoff=$({ grep -a -b -o -m 1 -P '\x28\xB5\x2F\xFD' "$initrd" || true; } | head -n 1 | cut -d: -f1)
+        xoff=$({ grep -a -b -o -m 1 -P '\xFD7zXZ\x00' "$initrd" || true; } | head -n 1 | cut -d: -f1)
         if [ -n "$zoff" ] && { [ -z "$xoff" ] || [ "$zoff" -lt "$xoff" ]; }; then
           tail -c +"$((zoff + 1))" "$initrd" | zstd -dc > main.cpio
         elif [ -n "$xoff" ]; then
