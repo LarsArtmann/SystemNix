@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # polkit-agent.sh: is an authentication agent there for a graphical session?
 #
 # polkitd reaches an agent through the listener object that libpolkit-agent
@@ -36,6 +37,7 @@
 # post-deploy battery's desktop leg. Fixture legs: scripts/test-polkit-agent.sh.
 
 polkit_agent_state() {
+  # shellcheck disable=SC2034  # both are the verdict's message for the caller
   POLKIT_AGENT_UNIT=""
   POLKIT_AGENT_DETAIL=""
   local runtime="$1"
@@ -59,6 +61,7 @@ polkit_agent_state() {
       return 0
       ;;
   esac
+  # shellcheck disable=SC2034  # the verdict's message for the caller
   POLKIT_AGENT_UNIT="$unit"
   rc=0
   detail="$(XDG_RUNTIME_DIR="$runtime" systemctl --user is-active "$unit" 2>/dev/null)" || rc=$?
@@ -75,6 +78,7 @@ polkit_agent_state() {
       # miss), and the capture carries its own guard.
       hits="$(journalctl --user -u "$unit" --since "$since" --no-pager 2>/dev/null | grep -cF -- "$signature" || true)"
       if [ "${hits:-0}" -gt 0 ]; then
+        # shellcheck disable=SC2034  # the verdict's message for the caller
         POLKIT_AGENT_DETAIL="$unit active, but its journal since $since carries: $signature"
         echo unowned
         return 0

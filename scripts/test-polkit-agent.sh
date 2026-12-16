@@ -55,12 +55,13 @@ STUB_SESSION=active
 STUB_UNIT=active
 STUB_JOURNAL=""
 STUB_UNIT_ASKED=0
-STUB_SEEN_RUNTIME=""
+STUB_RUNTIME_FILE="$scratch/seen-runtime"
 
 systemctl() {
   case "$*" in
     *" is-active graphical-session.target")
-      STUB_SEEN_RUNTIME="${XDG_RUNTIME_DIR:-}"
+      # Written to a file: the lib calls this inside a substitution.
+      printf '%s' "${XDG_RUNTIME_DIR:-}" >"$STUB_RUNTIME_FILE"
       case "$STUB_SESSION" in
         active) echo active; return 0 ;;
         inactive) echo inactive; return 3 ;;
@@ -127,10 +128,19 @@ leg "1 session active, agent unit active" owned $'polkit-gnome.service\n' active
 leg "2 agent unit inactive" unowned $'polkit-gnome.service\n' active inactive ""
 leg "3 agent unit not in the user manager" unowned $'polkit-gnome.service\n' active missing ""
 leg "4 no graphical session" no-session $'polkit-gnome.service\n' inactive active ""
-[ "$STUB_UNIT_ASKED" -eq 0 ] && ok "4 no session: the agent unit was never asked" || bad "4 no session: the agent unit was asked ($STUB_UNIT_ASKED)"
+if [ "$STUB_UNIT_ASKED" -eq 0 ]; then
+  ok "4 no session: the agent unit was never asked"
+else
+  bad "4 no session: the agent unit was asked ($STUB_UNIT_ASKED)"
+fi
 leg "5 user manager unreachable" error $'polkit-gnome.service\n' unreachable active ""
 leg "6 contract file missing" undeclared '' active active ""
-leg "7 contract file empty" undeclared '' active active ""
+: >"$scratch/empty"
+STUB_SESSION=active
+STUB_UNIT=active
+POLKIT_AGENT_CONTRACT="$scratch/empty" polkit_agent_state /run/user/4242 >"$scratch/out"
+got="$(cat "$scratch/out")"
+[ "$got" = undeclared ] && ok "7 contract file empty → $got" || bad "7 contract file empty → got '$got'"
 leg "8 contract names a path, not a unit" undeclared $'../etc/passwd\n' active active ""
 
 POLKIT_AGENT_UNIT=""
@@ -183,7 +193,8 @@ STUB_SESSION=active
 STUB_UNIT=active
 printf 'polkit-gnome.service\n' >"$scratch/leg12"
 POLKIT_AGENT_CONTRACT="$scratch/leg12" polkit_agent_state /run/user/4242 >/dev/null
-[ "$STUB_SEEN_RUNTIME" = /run/user/4242 ] && ok "12 the runtime dir argument reaches systemctl" || bad "12 systemctl saw runtime '$STUB_SEEN_RUNTIME'"
+seen="$(cat "$STUB_RUNTIME_FILE")"
+[ "$seen" = /run/user/4242 ] && ok "12 the runtime dir argument reaches systemctl" || bad "12 systemctl saw runtime '$seen'"
 
 # 13 the default contract path is the file the module writes.
 if grep -q 'POLKIT_AGENT_CONTRACT:-/etc/systemnix/polkit-agent-unit' "$here/lib/polkit-agent.sh"; then
