@@ -533,8 +533,11 @@ if want runner; then
     # (2026-12-16) logged "Unknown key 'path'" ten times and gave a job no tool.
     unit_environment="$(systemctl show -p Environment --value "$runner_unit" 2>/dev/null)"
     for tool in nix go git nodejs curl; do
+      # A tool's directory is <hash>-<tool>-<version>/bin in the store path.
       case " $unit_environment " in
-        *"PATH="*"/${tool}-"*) ok "a job finds ${tool} on the unit's PATH" ;;
+        *"-${tool}-"*/bin:* | *"-${tool}-"*/bin)
+          ok "a job finds ${tool} on the unit's PATH"
+          ;;
         *) bad "a job finds no ${tool} on the unit's PATH (the unit's environment names no such directory)" ;;
       esac
     done

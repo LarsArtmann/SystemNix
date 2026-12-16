@@ -141,10 +141,18 @@ let
       token="$(sed -n 's/^registration_token:[[:space:]]*//p' "$token_file" | head -n 1)"
       [ -n "$token" ] || token="$(head -n 1 "$token_file")"
       token="$(printf '%s' "$token" | tr -d '[:space:]')"
-      if [ -z "$token" ]; then
+      # A registration token is twenty or more signs of base64's alphabet,
+      # and nothing else is taken for one: another key's line is no token.
+      if [ "''${#token}" -lt 20 ]; then
         echo "registration: $token_file holds no registration token" >&2
         exit 1
       fi
+      case "$token" in
+        *[!A-Za-z0-9_-]*)
+          echo "registration: $token_file holds no registration token (another key's line is not one)" >&2
+          exit 1
+          ;;
+      esac
       cd "$state"
       rm -f ./.runner
       # The token is the one argument a process list could show, for the

@@ -885,7 +885,7 @@ FAKE
     # As sops-nix renders the secret: the value of the one key, bare, with
     # no newline (the laptop's first deploy, 2026-12-16).
     printf 'the-registration-token' > "$reg/bare.yaml"
-    printf 'registration_token:  spaced-token  \n' > "$reg/spaced.yaml"
+    printf 'registration_token:  spaced-token-0123456789abcd  \n' > "$reg/spaced.yaml"
     echo "another_key: x" > "$reg/nokey.yaml"
     : > "$reg/empty.yaml"
     # reg_rc <state directory> <token file> [VARIABLE=value ...]: the leg once. Prints the exit code, the output in $REG/out.
@@ -948,7 +948,7 @@ FAKE
     : > "$reg/calls"
     reg_must "a token with spaces around it" "$reg/second" "$reg/spaced.yaml"
     test "$(cat "$reg/second/.token")" = the-runner-secret || fail "register: a token with spaces around it was not read"
-    grep -q -- "--token spaced-token" "$reg/calls" || fail "register: the spaces of the token were not cut: $(cat "$reg/calls")"
+    grep -q -- "--token spaced-token-0123456789abcd" "$reg/calls" || fail "register: the spaces of the token were not cut: $(cat "$reg/calls")"
 
     # Where the unit runs, the state directory is a SYMLINK (a dynamic user's
     # state lives under /var/lib/private): the leg runs once through a link.

@@ -217,7 +217,7 @@ Intake: no queue row was minted (the queue's rule: a session closes as many rows
 | 2  | new row, decision            | `docs/todo/ai-stack.md`, "Chat brain residency against a full box"                                                                                   |
 | 3  | new row, ready, library only | `docs/todo/stability.md`, "Name the short-lived user units behind 690,562 max and 282,387 high events under app.slice" (queue twin owed)             |
 | 4  | new row, blocked:user        | `docs/todo/stability.md`, "Close the login sessions nobody uses"                                                                                     |
-| 5  | existing row, data added     | `docs/todo/stability.md` row "tq-agent-pool memory/IO budget raise" (open since 2026-10-20); premise re-checked 2026-12-16: limit live, line now 605 |
+| 5  | existing row, kept as is     | `docs/todo/stability.md` row "tq-agent-pool memory/IO budget raise" (open since 2026-10-20); premise re-checked 2026-12-16: limit live, line now 605 |
 | 6  | new row, decision            | `docs/todo/stability.md`, "Default MemorySwapMax in harden"; the 2026-12-14 22:27 report's item 2 is the same ask                                    |
 | 7  | new row, ready, library only | `docs/todo/stability.md`, "One capture of where the RAM is" (queue twin owed)                                                                        |
 | 8  | done in this pass            | `docs/agents/stability.md`, new bullet in "ZRAM & Memory Reclaim"                                                                                    |
@@ -236,7 +236,7 @@ Intake: no queue row was minted (the queue's rule: a session closes as many rows
 | 21 | not rowed                    | another report's items; named in section c for the next harvest                                                                                      |
 | 22 | not rowed                    | the hydra session's area (its 17:25 report, unread here)                                                                                             |
 | 23 | done in this pass            | the first-pass session file under `~/.cache/memory-review/` is trashed; the corrected one and the captures stay                                      |
-| 24 | done in this pass            | same edit as §f.5                                                                                                                                    |
+| 24 | not done                      | same edit as §f.5                                                                                                                                    |
 | 25 | recorded here                | section e                                                                                                                                            |
 
 Not harvested into `TODO_LIST.md` or `ROADMAP.md`: the three questions in section g (questions are not tasks) and every item marked "not rowed".
