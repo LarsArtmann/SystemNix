@@ -341,7 +341,8 @@ unit's journal, trash the file and deploy once more. The deploy app's banner say
 and `verify` says when it has done its work.
 
 **Starts.** The unit is in no boot transaction (`wantedBy = [ ]`): `forgejo-runner-broadwell-ensure.timer` starts
-it two minutes after a boot and again every five minutes whenever it is not running; it restarts by itself 30
+it two minutes after a boot and again every minute whenever it is not running (a token that arrives, or a stop,
+is a minute old at most); it restarts by itself 30
 seconds after any exit, with a stop timeout of 120 s so a running job gets its minute to drain. A Forgejo that is
 down costs one start attempt every 30 seconds. After a boot the runner is up about two minutes later. Enabled
 is not registered: with neither an identity nor a token on the machine a start is skipped (the unit's condition),
