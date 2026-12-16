@@ -202,10 +202,12 @@ for name in call crush_call; do
   *) bad "${name^^} is '${!name}', not 0 or 1" ;;
   esac
 done
-for name in runner_declared runner_token; do
-  case "${!name}" in
+# Named as the deploy app feeds them (the variables' names are not).
+for entry in runner_declared:RUNNER runner_token:RUNNER_TOKEN; do
+  variable=${entry%%:*}
+  case "${!variable}" in
   true | false) ;;
-  *) bad "${name^^} is '${!name}', not true or false" ;;
+  *) bad "${entry##*:} is '${!variable}', not true or false" ;;
   esac
 done
 if want runner; then
@@ -476,8 +478,8 @@ if want runner; then
     check "the runner unit is active ($runner_unit)" test "$state" = active
     journal_text="$(journalctl -u "$runner_unit" -b --no-pager -q -o cat 2>/dev/null || true)"
     # Only the runner's own words: its registration leg and its error lines.
-    complaints="$(grep -E '^registration: |level=(error|fatal)' <<<"$journal_text" | tail -n 4 | tr '\n' '|' | cut -c1-500)"
-    [[ -z $complaints ]] || info "the runner's own words, its last complaints: $complaints"
+    words="$(grep -E '^registration: |level=(error|fatal)' <<<"$journal_text" | tail -n 4 | tr '\n' '|' | cut -c1-500)"
+    [[ -z $words ]] || info "the runner's own words, the last of them (a job's output is not among them): $words"
     if runner_identity_present; then
       ok "the runner's identity is written (uuid and token, 0400, no .runner beside them)"
       [[ $runner_token != true ]] ||

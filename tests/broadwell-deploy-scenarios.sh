@@ -517,7 +517,7 @@ for fn in ok bad info check equals has lacks runner_identity_present runner_toke
 "; else bad "the verify script's $fn was not found"; fi
 done
 runner_section="$(sed -n '/^if want runner; then$/,/^fi$/p' "$verifyScript")"
-runner_inputs="$(sed -n '/^for name in runner_declared runner_token; do$/,/^fi$/p' "$verifyScript")"
+runner_inputs="$(sed -n '/^for entry in runner_declared:RUNNER runner_token:RUNNER_TOKEN; do$/,/^fi$/p' "$verifyScript")"
 if [ "$(grep -c '^fi$' <<<"$runner_inputs")" = 1 ] && grep -q '^if want runner; then$' <<<"$runner_inputs"; then
   ok "the section's input checks were found in the script"
 else
@@ -590,7 +590,7 @@ runner_connection_good=$'log:\n  level: debug\nrunner:\n  capacity: 1\n  labels:
 runner_leg() {
   local machine owner
   machine="$(mktemp -d)"
-  mkdir -p "$machine/bin" "$machine/journal" "$machine/secrets" "$machine/cache"
+  mkdir -p "$machine/bin" "$machine/journal" "$machine/secrets" "$machine/cache" "$machine/state"
   cp "$runner_fakes"/* "$machine/bin/"
   printf '%s\n' "${LEG_JOURNAL-$runner_journal_good}" > "$machine/journal/since-boot"
   case "${LEG_PAIR:-good}" in
@@ -617,7 +617,7 @@ runner_leg() {
     want() { [ "$1" = runner ]; }
     fail=0
     runner_declared="${LEG_DECLARED:-true}"
-    runner_token="${LEG_TOKEN:-false}"
+    runner_token="${LEG_TOKEN-false}"
     runner_url=https://forgejo.home.lan
     runner_unit=forgejo-runner-broadwell.service
     runner_state="$machine/state"
@@ -697,7 +697,7 @@ leg_refuses "an error after the declaration" "since its last declaration"
 LEG_JOURNAL="level=error msg=\"connect: connection refused\" func=\"[poller]\"
 $runner_journal_good" runner_leg
 leg_passes "an error from before the last declaration is no failure"
-if grep -q 'its last complaints: registration:' <<<"$LEG_OUT" || grep -q "its last complaints:.*connection refused" <<<"$LEG_OUT"; then ok "the runner's own complaints are reported"; else
+if grep -q 'the last of them.*registration: the identity is present' <<<"$LEG_OUT" && grep -q 'the last of them.*connection refused' <<<"$LEG_OUT"; then ok "the runner's own words are reported"; else
   bad "the runner's own complaints are not reported: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
 fi
 LEG_TOKEN=true runner_leg
