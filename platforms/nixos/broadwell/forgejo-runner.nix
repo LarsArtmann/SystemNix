@@ -358,160 +358,166 @@ in
   };
 
   config =
-    lib.mkIf cfg.enable {
-      assertions = [
-        {
-          assertion =
-          runnerLabels != [ ] && builtins.all (label: lib.hasSuffix ":host" label) runnerLabels;
-          message = "broadwell.forgejoRunner.labels must name host labels (\"name:host\"): this box has no container runtime, got ${lib.concatStringsSep ", " cfg.labels}";
-        }
-        {
-          assertion = !builtins.any (label: lib.hasPrefix "native" label) runnerLabels;
-          message = "broadwell.forgejoRunner.labels must not carry evo-x2's label `native`: workflows on it name paths that exist on evo-x2 only (docs/services/broadwell.md, \"The runner\")";
-        }
-        {
-          assertion = cfg.cacheLimitBytes > 2 * 1024 * 1024 * 1024;
-          message = "broadwell.forgejoRunner.cacheLimitBytes must leave room for a trim (the script evicts to four fifths of it)";
-        }
-      ];
+    lib.mkIf cfg.enable (
+      {
+        assertions = [
+          {
+            assertion =
+            runnerLabels != [ ] && builtins.all (label: lib.hasSuffix ":host" label) runnerLabels;
+            message = "broadwell.forgejoRunner.labels must name host labels (\"name:host\"): this box has no container runtime, got ${lib.concatStringsSep ", " cfg.labels}";
+          }
+          {
+            assertion = !builtins.any (label: lib.hasPrefix "native" label) runnerLabels;
+            message = "broadwell.forgejoRunner.labels must not carry evo-x2's label `native`: workflows on it name paths that exist on evo-x2 only (docs/services/broadwell.md, \"The runner\")";
+          }
+          {
+            assertion = cfg.cacheLimitBytes > 2 * 1024 * 1024 * 1024;
+            message = "broadwell.forgejoRunner.cacheLimitBytes must leave room for a trim (the script evicts to four fifths of it)";
+          }
+        ];
 
-      users.groups.${cacheGroup} = { };
+        users.groups.${cacheGroup} = { };
 
-      # The cache tree exists before any unit that names it in ReadWritePaths
-      # starts. systemd sets a unit's mount namespace up before its first
-      # Exec line, a root leg included, and a missing path fails the unit at
-      # step NAMESPACE (226) before a script of ours runs: that is what the
-      # first VM test saw on 2026-12-16, when a root leg still made the tree.
-      # tmpfiles makes it at every activation and at every boot: root's
-      # (a DynamicUser cannot own a directory), of the group the runner
-      # joins, setgid so what a job makes inherits the group.
-      systemd.tmpfiles.rules = [
-        "d ${cacheRoot} 2770 root ${cacheGroup} -"
-      ];
+        # The cache tree exists before any unit that names it in ReadWritePaths
+        # starts. systemd sets a unit's mount namespace up before its first
+        # Exec line, a root leg included, and a missing path fails the unit at
+        # step NAMESPACE (226) before a script of ours runs: that is what the
+        # first VM test saw on 2026-12-16, when a root leg still made the tree.
+        # tmpfiles makes it at every activation and at every boot: root's
+        # (a DynamicUser cannot own a directory), of the group the runner
+        # joins, setgid so what a job makes inherits the group.
+        systemd.tmpfiles.rules = [
+          "d ${cacheRoot} 2770 root ${cacheGroup} -"
+        ];
 
-      services.forgejo-runner = {
-        package = runnerPackage;
-        instances.${name} = {
-          enable = true;
-          # The real uuid and token are written into the rendered copy at
-          # every start (the render leg, as root): the store copy carries
-          # placeholders.
-          settings = runnerSettings // {
-            server.connections.default = {
-              url = cfg.url;
-              uuid = "@UUID@";
-              token = "@TOKEN@";
+        services.forgejo-runner = {
+          package = runnerPackage;
+          instances.${name} = {
+            enable = true;
+            # The real uuid and token are written into the rendered copy at
+            # every start (the render leg, as root): the store copy carries
+            # placeholders.
+            settings = runnerSettings // {
+              server.connections.default = {
+                url = cfg.url;
+                uuid = "@UUID@";
+                token = "@TOKEN@";
+              };
             };
           };
         };
-      };
 
-      # nix.conf puts extraOptions last, and the last line wins: the shared
-      # settings there (4 derivations, 8 threads each) are evo-x2's numbers.
-      # One derivation at a time keeps the two cores and the 8 GB to one build.
-      nix = {
-        extraOptions = lib.mkAfter ''
+        # nix.conf puts extraOptions last, and the last line wins: the shared
+        # settings there (4 derivations, 8 threads each) are evo-x2's numbers.
+        # One derivation at a time keeps the two cores and the 8 GB to one build.
+        nix = {
+          extraOptions = lib.mkAfter ''
 
-          # broadwell runs CI on two cores (forgejo-runner.nix)
-          build-max-jobs = ${toString cfg.nixBuildJobs}
-          cores = ${toString cfg.nixBuildCores}
-        '';
-        # The daily GC (nix-gc.timer) stops deleting at this much free space:
-        # with the shared 30 GB a CI store could grow to 430 GB. 150 GB keeps
-        # the store under about 310 GB.
-        settings.max-free = 150 * 1024 * 1024 * 1024;
-      };
+            # broadwell runs CI on two cores (forgejo-runner.nix)
+            build-max-jobs = ${toString cfg.nixBuildJobs}
+            cores = ${toString cfg.nixBuildCores}
+          '';
+          # The daily GC (nix-gc.timer) stops deleting at this much free space:
+          # with the shared 30 GB a CI store could grow to 430 GB. 150 GB keeps
+          # the store under about 310 GB.
+          settings.max-free = 150 * 1024 * 1024 * 1024;
+        };
 
-      systemd.services.${unit} = {
-        wantedBy = lib.mkForce [ ];
-        serviceConfig = {
-          Restart = lib.mkForce "always";
-          # Slow enough that the default start limit (five in ten seconds) is
-          # never reached: a Forgejo that is down is retried for as long as it
-          # is down, without a timer to clear a limit.
-          RestartSec = lib.mkForce "30s";
-          # Outlives runner.shutdown_timeout, so the drain is never cut short.
-          TimeoutStopSec = "120s";
-          # The jobs' own processes. A build through nix is nix-daemon's.
-          MemoryMax = "5G";
-          MemorySwapMax = "3G";
-          UMask = "002";
-          SupplementaryGroups = [ cacheGroup ];
-          ReadWritePaths = [ cacheRoot ];
-          path = jobTools;
-          Environment = [
-            "GOMODCACHE=${cacheRoot}/gomodcache"
-            "GOCACHE=${cacheRoot}/gocache"
-            "npm_config_cache=${cacheRoot}/npm"
-          ];
-          ExecStartPre = [
-            # Order is the list, and all three lines are root's (`+`):
-            # register (once), a clean workspace tree, then the render,
-            # which needs the pair the first line may have written. Not in
-            # `preStart`: the module system puts that FIRST, and it runs as
-            # the unit's own user.
-            "+${lib.getExe register} ${lib.getExe' runnerPackage "act_runner"} ${stateDir} ${cfg.registrationTokenPath}"
-            "+${lib.getExe cleanWorkspaces}"
-            "+${lib.getExe render}"
-          ];
-          ExecStart = lib.mkForce "${lib.getExe runnerPackage} daemon --config ${stateDir}/connection-config.yaml";
+        systemd.services.${unit} = {
+          wantedBy = lib.mkForce [ ];
+          serviceConfig = {
+            Restart = lib.mkForce "always";
+            # Slow enough that the default start limit (five in ten seconds) is
+            # never reached: a Forgejo that is down is retried for as long as it
+            # is down, without a timer to clear a limit.
+            RestartSec = lib.mkForce "30s";
+            # Outlives runner.shutdown_timeout, so the drain is never cut short.
+            TimeoutStopSec = "120s";
+            # The jobs' own processes. A build through nix is nix-daemon's.
+            MemoryMax = "5G";
+            MemorySwapMax = "3G";
+            UMask = "002";
+            SupplementaryGroups = [ cacheGroup ];
+            ReadWritePaths = [ cacheRoot ];
+            path = jobTools;
+            Environment = [
+              "GOMODCACHE=${cacheRoot}/gomodcache"
+              "GOCACHE=${cacheRoot}/gocache"
+              "npm_config_cache=${cacheRoot}/npm"
+            ];
+            ExecStartPre = [
+              # Order is the list, and all three lines are root's (`+`):
+              # register (once), a clean workspace tree, then the render,
+              # which needs the pair the first line may have written. Not in
+              # `preStart`: the module system puts that FIRST, and it runs as
+              # the unit's own user.
+              "+${lib.getExe register} ${lib.getExe' runnerPackage "act_runner"} ${stateDir} ${cfg.registrationTokenPath}"
+              "+${lib.getExe cleanWorkspaces}"
+              "+${lib.getExe render}"
+            ];
+            ExecStart = lib.mkForce "${lib.getExe runnerPackage} daemon --config ${stateDir}/connection-config.yaml";
+          };
         };
-      };
 
-      systemd.services."${unit}-ensure" = {
-        description = "Start the Forgejo runner if it is not running";
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = ensure;
+        systemd.services."${unit}-ensure" = {
+          description = "Start the Forgejo runner if it is not running";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = ensure;
+          };
         };
-      };
-      systemd.timers."${unit}-ensure" = {
-        description = "Start the Forgejo runner outside the boot transaction, and again whenever it is not running";
-        wantedBy = [ "timers.target" ];
-        timerConfig = {
-          OnBootSec = "2min";
-          OnUnitActiveSec = "5min";
-          AccuracySec = "1min";
+        systemd.timers."${unit}-ensure" = {
+          description = "Start the Forgejo runner outside the boot transaction, and again whenever it is not running";
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnBootSec = "2min";
+            OnUnitActiveSec = "5min";
+            AccuracySec = "1min";
+          };
         };
-      };
 
-      systemd.services."${unit}-cache-trim" = {
-        description = "Keep the Forgejo runner's cache tree under its cap";
-        serviceConfig = {
-          Type = "oneshot";
-          Environment = [
-            "CI_CACHE_ROOT=${cacheRoot}"
-            "CI_CACHE_MOUNT=/"
-            "CI_CACHE_LIMIT_BYTES=${toString cfg.cacheLimitBytes}"
-            "CI_CACHE_TARGET_BYTES=${toString (cfg.cacheLimitBytes * 4 / 5)}"
-            "CI_CACHE_MIN_AGE_SECONDS=86400"
-            "CI_CACHE_BUSY_CGROUP=${runnerCgroupProcs}"
-            "CI_CACHE_MAX_IO_PSI=45"
-          ];
-          ExecStart = lib.getExe trimScript;
-          ProtectSystem = "strict";
-          ProtectHome = true;
-          PrivateTmp = true;
-          ReadWritePaths = [ cacheRoot ];
+        systemd.services."${unit}-cache-trim" = {
+          description = "Keep the Forgejo runner's cache tree under its cap";
+          serviceConfig = {
+            Type = "oneshot";
+            Environment = [
+              "CI_CACHE_ROOT=${cacheRoot}"
+              "CI_CACHE_MOUNT=/"
+              "CI_CACHE_LIMIT_BYTES=${toString cfg.cacheLimitBytes}"
+              "CI_CACHE_TARGET_BYTES=${toString (cfg.cacheLimitBytes * 4 / 5)}"
+              "CI_CACHE_MIN_AGE_SECONDS=86400"
+              "CI_CACHE_BUSY_CGROUP=${runnerCgroupProcs}"
+              "CI_CACHE_MAX_IO_PSI=45"
+            ];
+            ExecStart = lib.getExe trimScript;
+            ProtectSystem = "strict";
+            ProtectHome = true;
+            PrivateTmp = true;
+            ReadWritePaths = [ cacheRoot ];
+          };
         };
-      };
-      systemd.timers."${unit}-cache-trim" = {
-        description = "Daily look at the Forgejo runner's cache tree";
-        wantedBy = [ "timers.target" ];
-        timerConfig = {
-          OnCalendar = "*-*-* 06:00:00";
-          Persistent = true;
-          RandomizedDelaySec = "30m";
+        systemd.timers."${unit}-cache-trim" = {
+          description = "Daily look at the Forgejo runner's cache tree";
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnCalendar = "*-*-* 06:00:00";
+            Persistent = true;
+            RandomizedDelaySec = "30m";
+          };
         };
-      };
-    }
-    // lib.optionalAttrs (options ? sops) {
-      sops.secrets = lib.optionalAttrs (cfg.enable && cfg.registrationArmed) {
-        forgejo-runner-registration = {
-          sopsFile = cfg.registrationFile;
-          key = "registration_token";
-          mode = "0400";
+      }
+      // lib.optionalAttrs (options ? sops) {
+        # Inside the `mkIf`. Beside it these lines were a module of their
+        # own: the module system reads a condition and a content from that,
+        # and nothing else, so the first deploy (2026-12-16 17:37) activated
+        # a system that was armed and declared no token.
+        sops.secrets = lib.optionalAttrs cfg.registrationArmed {
+          forgejo-runner-registration = {
+            sopsFile = cfg.registrationFile;
+            key = "registration_token";
+            mode = "0400";
+          };
         };
-      };
-    };
+      }
+    );
 }
