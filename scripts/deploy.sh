@@ -119,6 +119,8 @@ restart_media_atlas_provisioners() {
 # desktop and restarted a healthy polkitd (2026-12-16 22:30). The post-deploy
 # battery's polkit leg reads the result.
 polkit_agent_heal() {
+  # shellcheck source=scripts/lib/polkit-agent.sh disable=SC1091
+  source "$PWD/scripts/lib/polkit-agent.sh"
   local runtime uid state unit detail
   local found=0
   for runtime in /run/user/[0-9]*; do
