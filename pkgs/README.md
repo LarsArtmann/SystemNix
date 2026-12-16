@@ -11,7 +11,6 @@ Custom Nix package definitions used across SystemNix. All packages are built via
 | [aw-watcher-utilization](#aw-watcher-utilization) | Python   | All      | ActivityWatch system utilization watcher |
 | [netwatch](#netwatch)                             | Rust     | Linux    | Real-time network diagnostics TUI        |
 | [openaudible](#openaudible)                       | AppImage | Linux    | Audible audiobook manager                |
-| [gortex](#gortex)                                 | Go       | Linux    | Code graph CLI with an MCP server        |
 
 > **Note:** The following tools are provided via upstream flake input overlays — no local package file needed:
 > dnsblockd, emeet-pixyd, monitor365, file-and-image-renamer, golangci-lint-auto-configure,
@@ -58,14 +57,9 @@ Desktop application for managing Audible audiobooks. Wrapped AppImage.
 - **Platform:** Linux only (x86_64)
 - **Install:** Included in `platforms/common/packages/base.nix` for Linux
 
-### gortex
+### gortex — REMOVED
 
-Code-intelligence engine by [zzet/gortex](https://github.com/zzet/gortex): it indexes repositories into a queryable knowledge graph and serves it to the CLI and to MCP clients (`gortex mcp`). Packaged as the upstream release binary.
-
-- **Source:** `gortex.nix` (static Go release binary from GitHub releases, Apache-2.0)
-- **Platform:** Linux only (x86_64)
-- **Install:** `environment.systemPackages` in `platforms/nixos/system/configuration.nix`
-- **Rule:** never run `gortex install` or `gortex init` on this host; the Crush MCP is declared per project (`docs/agents/shell-devtools.md`)
+Removed 2026-12-16 (owner decision): the evaluation trial of 2026-11-29 is dropped — the per-user daemon's IO writes (1.24 TiB and 683 GiB lifetime on the two long-lived daemons) repeatedly tripped the memory-emergency-guard and refused other sessions' deploys. The package, its overlay and flake entries, the system PATH entry and both project MCP wirings are gone; wiring facts and measurements live on in `docs/status/2026-11-29_10-52_gortex-packaged-in-tree-not-live-cv-profileagent-mcp-wired-inert-until-deploy-full-status-self-review-status.md`.
 
 ## Adding a New Package
 
