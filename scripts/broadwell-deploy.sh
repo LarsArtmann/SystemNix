@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# Deploy broadwell over SSH: build on this host, copy the closure, switch
-# there. Generations and boot entries on broadwell are managed by nixos-rebuild
-# (it builds locally whenever no --build-host is given).
+# Deploy broadwell over SSH: build ON BROADWELL, switch there. Generations and
+# boot entries on broadwell are managed by nixos-rebuild. The laptop builds
+# its own system (owner direction 2026-12-16: evo-x2 is overloaded, and a
+# deploy must not add to it): the flake and its inputs are copied there first
+# (inputs that need credentials are read here, not fetched there), then
+# nixos-rebuild evaluates and builds on that machine. BROADWELL_BUILD_HOST=here
+# builds on this host and copies the closure, which suits a laptop that is
+# too small for its own closure.
 #
 # The shape of scripts/rpi3-deploy.sh, minus the DNS failover probes: broadwell
 # is the Dell Latitude E5450 laptop (a desktop box that runs with its lid
@@ -36,6 +41,9 @@ usage: nix run .#deploy-broadwell -- [action] [flake-url] [options]
 The target is root@<broadwell.lanAddress> of the broadwell configuration (the
 static address of the laptop's wired jack);
 BROADWELL_TARGET=user@host overrides it.
+The system is built on the target itself;
+BROADWELL_BUILD_HOST=user@host builds on another machine, BROADWELL_BUILD_HOST=here
+on this host (the closure is copied from there).
 
 Exit codes: 0 the action is done and, after a switch, the machine answered
 again; 1 refused, or verify found the machine wrong; 3 nixos-rebuild exited 0,
@@ -227,8 +235,10 @@ RUNNER_TOKEN_PATH="$(printf '%s' "$facts" | jq -r '.runner.registrationTokenPath
 RUNNER_CACHE="$(printf '%s' "$facts" | jq -r '.runner.cacheRoot // ""')"
 
 TARGET="${BROADWELL_TARGET:-root@${BROADWELL_ADDRESS}}"
+# Where the system is built: the target itself, unless another host is named.
+BUILD_HOST="${BROADWELL_BUILD_HOST:-$TARGET}"
 
-echo "=== broadwell deploy: ${ACTION} -> ${TARGET} (flake ${FLAKE}) ==="
+echo "=== broadwell deploy: ${ACTION} -> ${TARGET} (flake ${FLAKE}, built on ${BUILD_HOST}) ==="
 case "$ARMED" in
 true)
   echo "client key     armed: the switch renders ${KEY_PATH}, and crush's zai and gemini go through evo-x2's ai-meter"
@@ -291,10 +301,20 @@ if [ "$ARMED" = true ] || [ "$RUNNER_TOKEN" = true ]; then
     die "broadwell's host key derives the age recipient ${live_recipient}, not ${RECIPIENT}, the one .sops.yaml binds to &broadwell: the switch could not decrypt the ai-meter client key. Encrypt the key file for this machine (docs/services/broadwell.md, \"The client key\"); nothing was deployed"
 fi
 
+build_options=()
+if [ "$BUILD_HOST" != here ]; then
+  # The flake as a store path, with every input of its lock: copied from
+  # here, where the credentials that fetch them live. nixos-rebuild would
+  # copy the flake alone and leave the inputs to the build host.
+  nix flake archive --to "ssh://${BUILD_HOST}" "${FLAKE}" > /dev/null \
+    || die "the flake and its inputs could not be copied to ${BUILD_HOST}; nothing was ${undone}"
+  build_options=(--build-host "$BUILD_HOST")
+fi
 rebuild_rc=0
 NIX_SSHOPTS="${ssh_options[*]}" nixos-rebuild "$ACTION" \
   --flake "${FLAKE}#broadwell" \
   --target-host "$TARGET" \
+  "${build_options[@]}" \
   --no-write-lock-file || rebuild_rc=$?
 if [ "$rebuild_rc" -ne 0 ]; then
   triage "$rebuild_rc"
