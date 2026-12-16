@@ -806,6 +806,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/signoz-dashboards-drift.sh"
 # shellcheck source=scripts/lib/llama-chat-catalogue.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/llama-chat-catalogue.sh"
 
+# bank-sync sync-state verdict (fixture-tested by
+# scripts/test-bank-sync-sync-state.sh + the bank-sync-sync-state-selftest
+# flake check).
+# shellcheck source=scripts/lib/bank-sync-sync-state.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/bank-sync-sync-state.sh"
+
 # Display telemetry sampler and Home Assistant's render of its file (§29;
 # fixture-tested by scripts/test-post-deploy-display-telemetry.sh + the
 # post-deploy-display-telemetry-selftest flake check).
@@ -1523,35 +1529,30 @@ if $banksync_enabled; then
   fi
   # Invisible-outage guard: the dashboard above can be green while every
   # sync cycle fails (2026-08: 129 consecutive sync errors, 0 transactions,
-  # dashboard fine). Judged on the LIVE state (2026-12-16), not on the
-  # since-start counter: a deploy does not restart bank-sync, so the old
-  # "counter is process-fresh" premise failed the next deploy after ONE
-  # storm-time failure (2026-12-16 10:42: exit 3 on 4 errors, the service
-  # recovered by itself 30 min later). Three readings decide:
-  #   - sustained_failure, or any provider at 2+ consecutive failures → FAIL;
-  #   - a failed cycle whose logged cause is NOT a storage timeout → FAIL;
-  #   - only isolated storage timeouts (SQLITE_BUSY / deadline: the HDD pool
-  #     under an I/O storm) with every provider at most 1 deep → WARN.
+  # dashboard fine). Judged on the LIVE state (2026-12-16) by the sourced
+  # bank_sync_sync_state (scripts/lib/bank-sync-sync-state.sh, fixture-pinned):
+  # a deploy does not restart bank-sync, so the old "counter is process-fresh"
+  # premise failed the next deploy after ONE storm-time failure (2026-12-16
+  # 10:42: exit 3 on 4 errors, the service recovered by itself 30 min later).
   banksync_metrics="$(curl -s --compressed --max-time 10 "http://127.0.0.1:8097/metrics" 2>/dev/null || true)"
-  banksync_errors="$(sed -n 's/^bank_sync_sync_errors_total \([0-9]*\).*/\1/p' <<<"$banksync_metrics" | head -1 || true)"
-  banksync_sustained="$(sed -n 's/^bank_sync_sync_sustained_failure \([0-9]*\).*/\1/p' <<<"$banksync_metrics" | head -1 || true)"
-  banksync_worst="$(sed -n 's/^bank_sync_sync_consecutive_failures{[^}]*} \([0-9]*\).*/\1/p' <<<"$banksync_metrics" | sort -n | tail -1 || true)"
-  if [ -z "$banksync_errors" ]; then
-    report_fail "Bank-Sync - /metrics answered but lacks bank_sync_sync_errors_total"
-  elif [ "$banksync_errors" -eq 0 ] && [ "${banksync_worst:-0}" -eq 0 ]; then
-    report_pass "Bank-Sync - sync cycles clean (sync_errors_total 0)"
-  elif [ "${banksync_sustained:-0}" -eq 1 ] || [ "${banksync_worst:-0}" -ge 2 ]; then
-    report_fail "Bank-Sync - sync cycles failing (sync_errors_total $banksync_errors, worst provider at $banksync_worst consecutive failures, sustained_failure=${banksync_sustained:-unknown}): journalctl -u bank-sync -n 100"
-  else
-    # Every capture of a journalctl pipeline carries `|| true`: a pipeline
-    # that matches nothing exits 1 and would end the battery under errexit.
-    banksync_causes="$(journalctl -u bank-sync --since '-26 hours' --no-pager -o cat 2>/dev/null | grep -E 'caused by:' | tail -20 || true)"
-    if [ -n "$banksync_causes" ] && ! grep -v -q -i -E 'database is locked|SQLITE_BUSY|context deadline exceeded|status probe exceeded deadline' <<<"$banksync_causes"; then
-      report_warn "Bank-Sync - $banksync_errors failed cycle(s) since the last start, every one an isolated storage timeout (SQLITE_BUSY / deadline on the HDD pool, the I/O-storm class); every provider is at most 1 consecutive failure deep and the last sync succeeded"
-    else
-      report_fail "Bank-Sync - sync cycles failing (sync_errors_total $banksync_errors): a failed cycle whose cause is not a storage timeout: ${banksync_causes##*$'\n'}"
-    fi
-  fi
+  # Every capture of a journalctl pipeline carries `|| true`: a pipeline
+  # that matches nothing exits 1 and would end the battery under errexit.
+  banksync_causes="$(journalctl -u bank-sync --since '-26 hours' --no-pager -o cat 2>/dev/null | grep -E 'caused by:' | tail -20 || true)"
+  banksync_state="$(bank_sync_sync_state "$banksync_metrics" "$banksync_causes" || true)"
+  case "$banksync_state" in
+    clean)
+      report_pass "Bank-Sync - sync cycles clean (sync_errors_total 0)"
+      ;;
+    storage-timeouts\ *)
+      report_warn "Bank-Sync - ${banksync_state#storage-timeouts }"
+      ;;
+    failing\ *)
+      report_fail "Bank-Sync - sync cycles failing: ${banksync_state#failing } (journalctl -u bank-sync -n 100)"
+      ;;
+    *)
+      report_fail "Bank-Sync - sync state unreadable (${banksync_state:-no verdict}): journalctl -u bank-sync -n 100"
+      ;;
+  esac
   if grep -q '^bank_sync_last_sync_timestamp_seconds' <<<"${banksync_metrics:-}"; then
     report_pass "Bank-Sync - at least one sync succeeded (last-sync timestamp present)"
   else
