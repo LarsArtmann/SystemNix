@@ -507,7 +507,9 @@
                   # it is older than metricsMaxAgeSeconds, so this fails
                   # when the timer stopped or the publisher broke. Gatus
                   # cannot compare a timestamp against now; the expirer is
-                  # the clock, this check is only its read-out.
+                  # the clock, this check is only its read-out. A timer that
+                  # was stopped by hand (the runbook's kill switch) reads the
+                  # same as a broken one, so the alert names that probe first.
                   name = "pim-sync-metrics-published";
                   group = "Monitoring";
                   url = "http://localhost:${toString config.services.prometheus.exporters.node.port}/metrics";
@@ -516,7 +518,7 @@
                     "[STATUS] == 200"
                     "[BODY] == pat(*\npimsync_metrics_published_unix *)"
                   ];
-                  alert = "pim-sync no longer publishes its leg metrics: node-exporter stopped serving pimsync_metrics_published_unix, so the sync timer has not published for longer than the configured max age or the publisher failed. Check: journalctl -u pim-sync.service and journalctl -u pim-sync-metrics-expire.service, then the collector file pim-sync.prom in the node-exporter textfile dir. Runbook: docs/services/pim-sync.md.";
+                  alert = "pim-sync no longer publishes its leg metrics: node-exporter stopped serving pimsync_metrics_published_unix. First read the timer (systemctl is-active pim-sync.timer): inactive means it was stopped by hand (the kill switch), and this alert is expected until systemctl start pim-sync.timer. Active means the timer runs but has not published for longer than the configured max age, or the publisher failed: check journalctl -u pim-sync.service and journalctl -u pim-sync-metrics-expire.service, then the collector file pim-sync.prom in the node-exporter textfile dir. Runbook: docs/services/pim-sync.md.";
                 }
               ];
               monitored = true;

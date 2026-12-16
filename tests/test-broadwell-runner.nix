@@ -323,6 +323,12 @@ in
     while outcome[0] != 0 and tries < 12:
         tries += 1
         outcome = broadwell.execute(question)
+        if outcome[0] != 0 and tries == 1:
+            # What a miss looks like on both sides (a run on the laptop,
+            # 2026-12-16: twelve misses and not one word on why).
+            print("the first miss, curl's own words: " + broadwell.succeed("${pkgs.curl}/bin/curl --silent --show-error --max-time 10 -o /dev/null " + forge_url + "/api/v1/version 2>&1 || true").strip())
+            print("the guest: the name is " + broadwell.succeed("getent hosts " + forgejoHost).strip() + "; its route: " + broadwell.succeed("ip route get " + serverAddress).strip())
+            print("the stand-in: its route back: " + server.succeed("ip route get 192.168.1.1").strip() + "; rp_filter (all, eth0, eth1): " + " ".join(server.succeed("sysctl -n net.ipv4.conf.all.rp_filter net.ipv4.conf.eth0.rp_filter net.ipv4.conf.eth1.rp_filter").split()) + "; listening: " + " ".join(server.succeed("ss -ltn | grep 3000 || true").split()))
         if outcome[0] != 0:
             time.sleep(10)
     if outcome[0] != 0:

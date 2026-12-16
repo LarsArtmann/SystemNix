@@ -901,10 +901,21 @@
         # directory, usage, argument and exit-status pass-through). Same
         # store-artifact proof shape as the gates above: systemd-socket-activate
         # stands in for the compositor.
-        wayland-wait-gate-selftest = pkgs.runCommand "wayland-wait-gate-selftest" { } ''
-          ${pkgs.wayland-wait-gate}/bin/wayland-wait-gate selftest
-          touch $out
-        '';
+        # Linux-only (the same trap as prom-tmp-janitor-selftest below): the
+        # gate's closure carries iproute2, which nixpkgs refuses to evaluate on
+        # darwin, and the aarch64-darwin leg of `nix flake check --all-systems`
+        # broke on it (2026-12-16). A named no-op keeps the check name set
+        # stable across systems.
+        wayland-wait-gate-selftest =
+          if pkgs.stdenv.hostPlatform.isLinux then
+            pkgs.runCommand "wayland-wait-gate-selftest" { } ''
+              ${pkgs.wayland-wait-gate}/bin/wayland-wait-gate selftest
+              touch $out
+            ''
+          else
+            pkgs.runCommand "wayland-wait-gate-selftest-linux-only-noop" { } ''
+              touch $out
+            '';
 
         # io-attribution.sh — the measured-window IO attribution loop the
         # 2026-10-31 + 2026-11-02 storm sessions scriptified after two
