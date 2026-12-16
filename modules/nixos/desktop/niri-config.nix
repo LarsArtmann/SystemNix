@@ -520,6 +520,8 @@ _: {
               };
             };
 
+          };
+
           # Polkit agent SLOT-OWNERSHIP collector (2026-10-04 polkit report
           # §f.11): DMS registers org.freedesktop.PolicyKit1.AuthenticationAgent
           # once at startup and NEVER retries, so a deploy that touches the
@@ -611,6 +613,8 @@ _: {
                   }
                 ];
               };
+            };
+
           user.timers = {
             polkit-agent-metrics = {
               description = "Collect polkit agent slot-ownership metrics every 5m";
