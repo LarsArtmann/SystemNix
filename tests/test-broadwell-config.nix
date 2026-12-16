@@ -295,7 +295,9 @@ let
     pass = runnerPins.${pin} installed;
   }) (builtins.attrNames runnerPins);
 
-  # The installed configuration with one fact broken on purpose.
+  # The installed configuration with one fact broken on purpose. The pins on
+  # read-only options (identity) have no mutation: a second definition of
+  # such an option is an error, which is the module system refusing it.
   brokenConfig =
     module: (inputs.self.nixosConfigurations.broadwell.extendModules { modules = [ module ]; }).config;
   # The mutations carry mkForce where the module's definition is plain: two
@@ -418,11 +420,6 @@ let
       fact = "a trim timer nobody wants";
       pin = "trim";
       module = { systemd.timers."${runnerName}-cache-trim".wantedBy = lib.mkOverride 0 [ ]; };
-    }
-    {
-      fact = "a token path of another name";
-      pin = "identity";
-      module = { broadwell.forgejoRunner.registrationTokenPath = lib.mkOverride 0 "/run/secrets/another"; };
     }
   ];
   mutationCases =
