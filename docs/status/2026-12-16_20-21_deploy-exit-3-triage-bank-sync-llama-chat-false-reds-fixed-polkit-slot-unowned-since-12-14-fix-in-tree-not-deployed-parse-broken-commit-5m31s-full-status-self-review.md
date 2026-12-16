@@ -1,6 +1,6 @@
 # Deploy exit 3 (2026-12-16 10:05): two false-red battery legs rewritten, the polkit agent slot that stood unowned for two days gets an owner, a truthful metric and a heal. Nothing deployed. Two parse-broken commits of mine sat in HEAD for 5 min 31 s.
 
-**Report time:** 2026-12-16 20:21 CET (`date`). **HEAD at report time:** `71b34dba7` (`git rev-parse --short HEAD`, 21:31; my last code edit is in the working tree: one message line in `scripts/deploy.sh`).
+**Report time:** 2026-12-16 20:21 CET (`date`). **HEAD at report time:** `71b34dba7` (`git rev-parse --short HEAD`, 21:14:57). **HEAD when the report was finished:** `aea61dc40` (22:08:51; working tree clean, every edit of this session committed by the daemon).
 
 ---
 
@@ -9,7 +9,7 @@
 **Verified at report time (fresh commands, outputs quoted below):**
 
 - Deploy anchor: `readlink /run/current-system` is `/nix/store/0yiwbm52z1ar0amvywvf24ijmb1yhnf6-nixos-system-evo-x2-27.05.20261209.a349d4b`, the newest profile link is `system-1063-link` (20:21 and 21:40). Nothing of this session is live.
-- The seven deploy attempts after 17:23, from their logs under `/var/log/systemnix-deploys/` (tails and FAIL lines read; the 20:24 one finished at 20:59:08).
+- The eight deploy attempts after 17:23, from their logs under `/var/log/systemnix-deploys/` (tails and FAIL lines read; the 21:54 one finished at 22:01:42, a ninth was in flight at 22:08).
 - Live state at 20:26 to 20:35: `polkit.prom`, `systemctl show` of nine units, bank-sync `/metrics`, the session-bus name `org.freedesktop.PolicyKit1.AuthenticationAgent`, `systemctl --failed`.
 - Every commit of `modules/nixos/desktop/niri-config.nix` since 16:19: does it parse (`nix-instantiate --parse` on `git show <c>:<file>`), and which system timers it names.
 - The home-manager unit and the dms environment by `nix eval` of the flake (rc 0).
@@ -34,7 +34,7 @@
 
 The request was to fix a pasted deploy log (`2026-12-16_10-05-43.log`, exit 3). The paste described generation 1061 and was five hours old when I started: another session had deployed HEAD `facc2c941` at 14:13 (`2026-12-16_14-13-25.log`, `deploy exited code=0` at 15:14:21, `PASS: 222 FAIL: 5`). So the work became a triage of five standing FAILs. Four of the five were not deploy regressions: two battery legs judged the wrong thing, one was a real outage two days old, one is a defect in another repository.
 
-The box was in an I/O storm the whole session (load 93 to 199, io PSI avg10 60 to 78 percent in the evening batteries). I did not deploy. All seven deploy attempts by other sessions since 17:23 were refused or blocked.
+The box was in an I/O storm the whole session (load 93 to 199, io PSI avg10 60 to 78 percent in the evening batteries). I did not deploy. All eight deploy attempts by other sessions since 17:23 were refused or blocked.
 
 ---
 
@@ -110,7 +110,7 @@ Mine:
 Not mine, seen today:
 
 7. **GUI authentication has been dead since 2026-12-14 04:17**, two days and sixteen hours, and no monitor said so.
-8. **The deploy is frozen by the storm.** Seven attempts since 17:23: exit 12 within seconds three times (gate refusals; the 17:29 one is the guard-trip recency gate: 17:23, 17:27, 17:29); blocked with 3 failed (17:30:51, among them `forgejo-runner-broadwell.yaml does not decrypt with the live host key`); blocked with 2 failed (18:55:19), 1 failed (19:04:53) and 2 failed (20:24:17, after 2092 s, on `eval-relevant tree MUTATED during §11`), the three later ones on `✗ nixosConfigurations.evo-x2 evaluation failed` with no error text. The three commits those batteries deployed evaluate rc 0 from a clean worktree, so the shared tree's churn failed them, and it took me three evaluations to learn that.
+8. **The deploy is frozen by the storm.** Eight attempts since 17:23: exit 12 within seconds three times (gate refusals; the 17:29 one is the guard-trip recency gate: 17:23, 17:27, 17:29); blocked with 3 failed (17:30:51, among them `forgejo-runner-broadwell.yaml does not decrypt with the live host key`); blocked with 2 failed (18:55:19), 1 failed (19:04:53) and 2 failed (20:24:17, after 2092 s, on `eval-relevant tree MUTATED during §11`), the three later ones on `✗ nixosConfigurations.evo-x2 evaluation failed` with no error text. The three commits those batteries deployed evaluate rc 0 from a clean worktree, so the shared tree's churn failed them, and it took me three evaluations to learn that. The eighth (21:54:27, HEAD `55ae6b15d`, which carries every change of this session) passed its eval step and was blocked by `✗ Metric 'signoz_logs_pipeline_stale' ABSENT` and by the §11 dry-run (`exit 102`, the tree moved again).
 9. **The offsite backup exited 2 and nobody looked** (as far as this session can tell).
 10. **180 status reports carry an unharvested §f section** (gate WARN at 20:3x).
 
@@ -191,7 +191,9 @@ Ordered by impact. Impact, effort, category, and where the item is tracked. "Not
 - Minted (one queue row this session): "Triage the offsite Borg run that exited 2 at 06:30:05 on 2026-12-16", `TODO_LIST.md` under `### storage` and `docs/todo/storage.md`.
 - Library-only rows added: "browser-history-agent exits 1 when the server rejects every visit of a batch" (`[blocked:push]`, `docs/todo/services.md`, earlier in the session) and "First live run of the rewritten battery legs" (`[watch]`, `docs/todo/services.md`).
 - Deliberately not harvested: every item in (f) 4, 5, 10, 11, 13, 16, 21 to 23 and 27 to 30, each with its reason in the list. The items marked "existing row" are already tracked and were not re-read.
-- Gate after the edits: see the last line of the session; before them it read `WARN: 180 unharvested §f-bearing report(s)` and `OK: TODO queue/library structure clean`.
+  **HARVESTED at authoring time**, as far as the items were this session's to place; every other (f) item names its existing row or its reason for not being harvested.
+
+- Gate before the edits (20:3x): `open queue rows 3605 exceed the ratchet cap 3555 (+50)`, `132 queue/library entry drift(s)`, `180 unharvested §f-bearing report(s)`. Gate after them (22:08): 3604 open rows (+49; one minted, one closed), 132 drifts, 181 unharvested (this report, until the pass that reads its harvest statement). `OK: TODO queue/library structure clean` both times.
 
 ## Evidence commands
 

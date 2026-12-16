@@ -319,7 +319,7 @@ in
     #    inactive and not failed, nothing restarts, and the forge is not asked.
     broadwell.systemctl("start forgejo-runner-broadwell-ensure.service")
     broadwell.wait_until_succeeds(
-        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'Skipped due to'", timeout=a_registration
+        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -qE 'skipped, unmet condition check|Skipped due to'", timeout=a_registration
     )
     assert broadwell.succeed(f"systemctl is-active {unit} || true").strip() == "inactive", "the runner runs with neither an identity nor a token"
     broadwell.fail(f"systemctl is-failed {unit}")
