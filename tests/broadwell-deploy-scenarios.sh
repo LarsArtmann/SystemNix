@@ -51,6 +51,10 @@ case "$*" in
 "eval --raw "*"#nixosConfigurations.broadwell.config.system.build.toplevel")
   printf '%s\n' "$TOPLEVEL"
   ;;
+"flake archive --to ssh://"*)
+  # The flake and its inputs, copied to the build host.
+  exit "${ARCHIVE_EXIT:-0}"
+  ;;
 *)
   echo "fake nix: unexpected call: $*" >&2
   exit 1
@@ -229,6 +233,7 @@ run --help
 expect "help exits 0" rc_is 0
 expect "help names verify" says "or verify:"
 expect "help names verify's options" says "--any-system"
+expect "help names where the system is built" says "BROADWELL_BUILD_HOST"
 expect "help runs nothing" uncalled "nix "
 
 run frobnicate
@@ -285,7 +290,10 @@ expect "a machine that hands out something that is no key copies nothing" uncall
 
 run test
 expect "an armed deploy to the anchored machine proceeds" rc_is 0
-expect "it rebuilds once, with the action and the target" called "nixos-rebuild test --flake .#broadwell --target-host root@192.0.2.10 --no-write-lock-file"
+expect "it rebuilds once, with the action, the target and the build host" called "nixos-rebuild test --flake .#broadwell --target-host root@192.0.2.10 --build-host root@192.0.2.10 --no-write-lock-file"
+expect "the target builds its own system" says "(flake ., built on root@192.0.2.10)"
+expect "the flake and its inputs are copied to the build host first" called "nix flake archive --to ssh://root@192.0.2.10 ."
+expect "that copy comes before the rebuild" before "nix flake archive --to ssh://root@192.0.2.10 ." "nixos-rebuild test"
 expect "it rebuilds exactly once" count "^nixos-rebuild " 1
 expect "nixos-rebuild logs in with the script's own ssh options" called "NIX_SSHOPTS=-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=6"
 expect "it says the key is armed" says "client key     armed: the switch renders /run/secrets/ai-meter-client-key"
@@ -300,14 +308,28 @@ expect "an unarmed deploy says the key is not armed" says "client key     not ar
 expect "an unarmed deploy says why" says "does not carry broadwell's age recipient"
 
 BROADWELL_TARGET=lars@192.0.2.99 run test /some/flake
-expect "BROADWELL_TARGET overrides the target" called "nixos-rebuild test --flake /some/flake#broadwell --target-host lars@192.0.2.99 --no-write-lock-file"
+expect "BROADWELL_TARGET overrides the target" called "nixos-rebuild test --flake /some/flake#broadwell --target-host lars@192.0.2.99 --build-host lars@192.0.2.99 --no-write-lock-file"
+expect "the copy takes the flake URL too" called "nix flake archive --to ssh://lars@192.0.2.99 /some/flake"
 expect "the flake URL is used for the facts" called "nix eval --json /some/flake#nixosConfigurations.broadwell"
 expect "the flake URL is used for the recipient pre-check" called "ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=6 lars@192.0.2.99 cat /etc/ssh/ssh_host_ed25519_key.pub"
+
+echo "--- where the system is built (2026-12-16: the laptop builds itself)"
+BROADWELL_BUILD_HOST=here run test
+expect "BROADWELL_BUILD_HOST=here builds on this host" rc_is 0
+expect "it rebuilds without a build host" called "nixos-rebuild test --flake .#broadwell --target-host root@192.0.2.10 --no-write-lock-file"
+expect "it copies no flake to the target" uncalled "nix flake archive"
+BROADWELL_BUILD_HOST=builder@192.0.2.7 run test
+expect "BROADWELL_BUILD_HOST names another build host" called "nixos-rebuild test --flake .#broadwell --target-host root@192.0.2.10 --build-host builder@192.0.2.7 --no-write-lock-file"
+expect "the flake is copied to that host" called "nix flake archive --to ssh://builder@192.0.2.7 ."
+ARCHIVE_EXIT=1 run test
+expect "a flake that cannot be copied refuses" rc_is 1
+expect "it rebuilds nothing" uncalled "nixos-rebuild "
+expect "it says what it could not copy" says "the flake and its inputs could not be copied to root@192.0.2.10; nothing was deployed"
 
 echo "--- switch"
 run switch
 expect "a switch exits 0" rc_is 0
-expect "a switch rebuilds with switch" called "nixos-rebuild switch --flake .#broadwell --target-host root@192.0.2.10 --no-write-lock-file"
+expect "a switch rebuilds with switch" called "nixos-rebuild switch --flake .#broadwell --target-host root@192.0.2.10 --build-host root@192.0.2.10 --no-write-lock-file"
 expect "a switch logs in once more, for the probe" count " bash -s" 1
 expect_fed "the probe's stdin starts with its three facts" 1 starts 3 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'"
 expect_fed "the probe's stdin carries the probe" 1 says "client key"
