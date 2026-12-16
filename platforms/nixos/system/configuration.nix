@@ -1442,6 +1442,8 @@ in
         # copy of the database onto the pool.
         health.enable = true;
         dbBackup.enable = true;
+        # The home location from sops secrets, never from this tree.
+        location.enable = true;
       };
       # Samples the monitor (DP-1, with DDC/CI) and the TV (DP-2) every 15 s
       # for Home Assistant; no web surface. Runbook:
