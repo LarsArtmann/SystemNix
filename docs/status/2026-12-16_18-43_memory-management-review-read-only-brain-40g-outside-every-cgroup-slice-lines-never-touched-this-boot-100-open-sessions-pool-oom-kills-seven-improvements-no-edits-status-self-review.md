@@ -33,50 +33,50 @@
 
 ## 1. The four questions and what was measured
 
-| Question | Answer given then | What holds after this report's re-reads |
-| -------- | ----------------- | --------------------------------------- |
-| Explain `MemoryMax=100G` | Not a rendered unit on this box; the nearest is `user-1000.slice` with `MemoryHigh=80G`, `MemoryMax=90G`, `MemorySwapMax=48G` (`boot.nix:693`). `G` is binary. A `max` line is a hard per-cgroup limit: charge is reclaimed and pages go to zram; a cgroup OOM kill follows only when nothing is left | Holds. The slice's lines were not touched this boot |
-| Would we up that? | No, not on that evidence | The conclusion stands; two of its numbers were wrong (section 2) |
-| I paid for 128 GB and want to use 126 GB | Flat lines on a box whose largest consumer is invisible to cgroups are wrong in both directions: 23 GiB promised that do not exist while the brain is loaded, 16 GiB withheld while it sleeps | Holds as arithmetic. It was not observed as an event this boot |
-| Can we improve anything? | Seven items, ranked | Four were already listed by the 2026-12-14 22:27 report; one decision row on the pool has been open since 2026-10-20 |
+| Question                                 | Answer given then                                                                                                                                                                                                                                                                                     | What holds after this report's re-reads                                                                              |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Explain `MemoryMax=100G`                 | Not a rendered unit on this box; the nearest is `user-1000.slice` with `MemoryHigh=80G`, `MemoryMax=90G`, `MemorySwapMax=48G` (`boot.nix:693`). `G` is binary. A `max` line is a hard per-cgroup limit: charge is reclaimed and pages go to zram; a cgroup OOM kill follows only when nothing is left | Holds. The slice's lines were not touched this boot                                                                  |
+| Would we up that?                        | No, not on that evidence                                                                                                                                                                                                                                                                              | The conclusion stands; two of its numbers were wrong (section 2)                                                     |
+| I paid for 128 GB and want to use 126 GB | Flat lines on a box whose largest consumer is invisible to cgroups are wrong in both directions: 23 GiB promised that do not exist while the brain is loaded, 16 GiB withheld while it sleeps                                                                                                         | Holds as arithmetic. It was not observed as an event this boot                                                       |
+| Can we improve anything?                 | Seven items, ranked                                                                                                                                                                                                                                                                                   | Four were already listed by the 2026-12-14 22:27 report; one decision row on the pool has been open since 2026-10-20 |
 
 ### Where the RAM was (this boot, started 2026-12-12 22:03:20; MemTotal 123.9 GiB)
 
-| Reading | Brain loaded (about 16:05) | Two minutes after its 16:15:44 unload (16:17:30) | Reload window (16:17:35 to 16:21:31, time not pinned) | Loaded again (18:35, `model loaded` at 17:40:32) |
-| ------- | -------------------------- | ------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------ |
-| `MemAvailable` | 31.2, then 28.2 GiB | 66.8 GiB | 36.5 GiB | 23.7 GiB |
-| `MemFree` | 7.0 GiB | 48.7 GiB | 15.6 GiB | 11.1 GiB |
-| Cached | 30.5 GiB | not read | 29.9 GiB | 21.0 GiB |
-| `GPUActive` | 39.7 GiB | 4.5 GiB | not read | 42.7 GiB |
-| `mem_info_gtt_used` | 40G | 4.5G | not read | 43G |
-| `llama-chat.service` cgroup | not read | not read | not read | 6.1 GiB resident, 674 MiB swap |
+| Reading                     | Brain loaded (about 16:05) | Two minutes after its 16:15:44 unload (16:17:30) | Reload window (16:17:35 to 16:21:31, time not pinned) | Loaded again (18:35, `model loaded` at 17:40:32) |
+| --------------------------- | -------------------------- | ------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------ |
+| `MemAvailable`              | 31.2, then 28.2 GiB        | 66.8 GiB                                         | 36.5 GiB                                              | 23.7 GiB                                         |
+| `MemFree`                   | 7.0 GiB                    | 48.7 GiB                                         | 15.6 GiB                                              | 11.1 GiB                                         |
+| Cached                      | 30.5 GiB                   | not read                                         | 29.9 GiB                                              | 21.0 GiB                                         |
+| `GPUActive`                 | 39.7 GiB                   | 4.5 GiB                                          | not read                                              | 42.7 GiB                                         |
+| `mem_info_gtt_used`         | 40G                        | 4.5G                                             | not read                                              | 43G                                              |
+| `llama-chat.service` cgroup | not read                   | not read                                         | not read                                              | 6.1 GiB resident, 674 MiB swap                   |
 
 Other readings of the first pass: `user.slice` 30G resident and 18G swap, `system.slice` 28G and 14G, zram 29.9 GiB of originals in 8.3 GiB of RAM (ratio 3.6 to 3.7), SwapTotal 62.0 GiB.
 
 ### Login sessions (100 scopes, read at about 17:05)
 
-| Oldest process in the scope | Scopes | Resident | In zram |
-| --------------------------- | ------ | -------- | ------- |
-| under 6 hours | 22 | 4.7 GiB | 0.4 GiB |
-| 6 to 24 hours | 24 | 1.5 GiB | 2.3 GiB |
-| 1 to 2 days | 34 | 8.3 GiB | 6.5 GiB |
-| over 2 days | 20 | 5.3 GiB | 5.8 GiB |
-| of which with a process still stopped (state T) | 8 | 4.3 GiB | 5.2 GiB |
+| Oldest process in the scope                     | Scopes | Resident | In zram |
+| ----------------------------------------------- | ------ | -------- | ------- |
+| under 6 hours                                   | 22     | 4.7 GiB  | 0.4 GiB |
+| 6 to 24 hours                                   | 24     | 1.5 GiB  | 2.3 GiB |
+| 1 to 2 days                                     | 34     | 8.3 GiB  | 6.5 GiB |
+| over 2 days                                     | 20     | 5.3 GiB  | 5.8 GiB |
+| of which with a process still stopped (state T) | 8      | 4.3 GiB  | 5.2 GiB |
 
 By 18:35 three newer scopes held 3.3, 2.8 and 1.5 GiB (`session-10956`, `session-10951`, `session-10600`).
 
 ### The boot's counters (uptime 327,438 s at the read)
 
-| Counter | Value | Reading |
-| ------- | ----- | ------- |
-| `pgsteal_file` | 7,663,323,877 pages (28.5 TiB) | file pages reclaimed |
-| `workingset_refault_file` | 2,681,563,482 pages (9.98 TiB) | about a third of it read back |
-| `pswpout` / `pswpin` | 727,711,578 / 580,848,107 pages (2.71 / 2.16 TiB) | zram traffic |
-| memory PSI `some` / `full`, total | 9,320 s / 5,518 s | 2.8 % / 1.7 % of uptime |
-| `pgmajfault` | 654,724,205 | about 2,000 per second |
-| `compact_stall` / `compact_fail` | 1,507,225 / 1,061,580 | 70 % of direct compactions failed |
-| `thp_fault_alloc` / `thp_fault_fallback` | 632,220 / 850,098 | more fallbacks than allocations |
-| `oom_kill` | 10 | all in `tq-agent-pool.service` |
+| Counter                                  | Value                                             | Reading                           |
+| ---------------------------------------- | ------------------------------------------------- | --------------------------------- |
+| `pgsteal_file`                           | 7,663,323,877 pages (28.5 TiB)                    | file pages reclaimed              |
+| `workingset_refault_file`                | 2,681,563,482 pages (9.98 TiB)                    | about a third of it read back     |
+| `pswpout` / `pswpin`                     | 727,711,578 / 580,848,107 pages (2.71 / 2.16 TiB) | zram traffic                      |
+| memory PSI `some` / `full`, total        | 9,320 s / 5,518 s                                 | 2.8 % / 1.7 % of uptime           |
+| `pgmajfault`                             | 654,724,205                                       | about 2,000 per second            |
+| `compact_stall` / `compact_fail`         | 1,507,225 / 1,061,580                             | 70 % of direct compactions failed |
+| `thp_fault_alloc` / `thp_fault_fallback` | 632,220 / 850,098                                 | more fallbacks than allocations   |
+| `oom_kill`                               | 10                                                | all in `tq-agent-pool.service`    |
 
 Settings read live: `swappiness` 100, `page-cluster` 0, `watermark_scale_factor` 100, `watermark_boost_factor` 0, `vfs_cache_pressure` 150, `dirty_ratio` 5, `dirty_background_ratio` 1, huge pages `madvise` and `defrag` `madvise`, MGLRU on with `min_ttl_ms` 1000, zram zstd at 62.0 GiB with no backing device.
 
@@ -147,16 +147,16 @@ Settings read live: `swappiness` 100, `page-cluster` 0, `watermark_scale_factor`
 
 ## e) WHAT WE SHOULD IMPROVE
 
-| Pattern | Impact | Fix |
-| ------- | ------ | --- |
+| Pattern                                              | Impact                                                      | Fix                                                                                                           |
+| ---------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | A review starts probing before it reads its siblings | duplicate findings (four of seven here), wrong attributions | first command of any diagnosis: `rg -il <topic> docs/status/ docs/todo/`, then read the hits' follow-up lists |
-| Hand-rolled probes, repeated | three walks, one wrong read | one capture script to a file (`scripts/memory-where.sh`), then grep |
-| A hierarchical cgroup counter quoted alone | a parent blamed for its children | quote `memory.events.local` beside `memory.events`, always |
-| A ceiling sized without its workload | the pool kills its own evals | size from measured peaks per task class; the ruling row exists since October |
-| A load that reads pressure but not headroom | a 40 GiB load into a full box | a `MemAvailable` floor before the model start |
-| A hardening helper without a swap default | capped units spill into zram | a default `MemorySwapMax`, or an audit that fails the gap |
-| Sessions without an end | 17 GiB physical in day-old scopes | admission cap (row exists) and a keep-list |
-| Old decision rows get no new data | a two-month-old ruling waits with stale numbers | append dated data points to the row itself |
+| Hand-rolled probes, repeated                         | three walks, one wrong read                                 | one capture script to a file (`scripts/memory-where.sh`), then grep                                           |
+| A hierarchical cgroup counter quoted alone           | a parent blamed for its children                            | quote `memory.events.local` beside `memory.events`, always                                                    |
+| A ceiling sized without its workload                 | the pool kills its own evals                                | size from measured peaks per task class; the ruling row exists since October                                  |
+| A load that reads pressure but not headroom          | a 40 GiB load into a full box                               | a `MemAvailable` floor before the model start                                                                 |
+| A hardening helper without a swap default            | capped units spill into zram                                | a default `MemorySwapMax`, or an audit that fails the gap                                                     |
+| Sessions without an end                              | 17 GiB physical in day-old scopes                           | admission cap (row exists) and a keep-list                                                                    |
+| Old decision rows get no new data                    | a two-month-old ruling waits with stale numbers             | append dated data points to the row itself                                                                    |
 
 ## Self-review
 
@@ -211,33 +211,33 @@ Settings read live: `swappiness` 100, `page-cluster` 0, `watermark_scale_factor`
 
 Intake: no queue row was minted (the queue's rule: a session closes as many rows as it mints; this session closed none). The six new rows are library-only; the two ready ones carry the note the library already uses for a row that owes its queue twin.
 
-| §f  | Disposition                  | Destination or reason                                                                                                                  |
-| --- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | new row, decision            | `docs/todo/stability.md`, "user-1000.slice ceilings: keep the flat 80G/90G/48G lines or make them follow the brain's residency"        |
-| 2   | new row, decision            | `docs/todo/ai-stack.md`, "Chat brain residency against a full box"                                                                     |
-| 3   | new row, ready, library only | `docs/todo/stability.md`, "Name the short-lived user units behind 690,562 max and 282,387 high events under app.slice" (queue twin owed) |
-| 4   | new row, blocked:user        | `docs/todo/stability.md`, "Close the login sessions nobody uses"                                                                       |
-| 5   | existing row, data added     | `docs/todo/stability.md` row "tq-agent-pool memory/IO budget raise" (open since 2026-10-20); premise re-checked 2026-12-16: limit live, line now 605 |
-| 6   | new row, decision            | `docs/todo/stability.md`, "Default MemorySwapMax in harden"; the 2026-12-14 22:27 report's item 2 is the same ask                     |
-| 7   | new row, ready, library only | `docs/todo/stability.md`, "One capture of where the RAM is" (queue twin owed)                                                          |
-| 8   | done in this pass            | `docs/agents/stability.md`, new bullet in "ZRAM & Memory Reclaim"                                                                     |
-| 9   | done in this pass            | `docs/agents/stability.md`, two lines corrected                                                                                        |
-| 10  | existing row                 | `docs/todo/stability.md` row "Exempt the compositor from systemd-oomd kills" (decision since 2026-12-06)                               |
-| 11  | existing row                 | `docs/todo/stability.md` row "Parallel-agent-session concurrency cap"                                                                  |
-| 12  | not rowed                    | intake control; re-row with the next pass that has queue budget                                                                       |
-| 13  | not rowed                    | intake control                                                                                                                        |
-| 14  | not rowed                    | intake control; check first whether the panel has it                                                                                 |
-| 15  | recorded here                | this report's section 1 is the baseline                                                                                                |
-| 16  | declined                     | cause not attributed; re-open when a stall is tied to compaction                                                                      |
-| 17  | declined                     | same reason                                                                                                                           |
-| 18  | not rowed                    | intake control; the manual's wording is quoted in the scope line                                                                     |
-| 19  | not rowed                    | intake control; it is a prerequisite of §f.2's build step                                                                            |
-| 20  | existing row                 | `docs/todo/stability.md` row "tq pool quiet-host gate / tq pool pause"                                                                |
-| 21  | not rowed                    | another report's items; named in section c for the next harvest                                                                       |
-| 22  | not rowed                    | the hydra session's area (its 17:25 report, unread here)                                                                            |
-| 23  | done in this pass            | the first-pass session file under `~/.cache/memory-review/` is trashed; the corrected one and the captures stay                       |
-| 24  | done in this pass            | same edit as §f.5                                                                                                                     |
-| 25  | recorded here                | section e                                                                                                                             |
+| §f | Disposition                  | Destination or reason                                                                                                                                |
+| -- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | new row, decision            | `docs/todo/stability.md`, "user-1000.slice ceilings: keep the flat 80G/90G/48G lines or make them follow the brain's residency"                      |
+| 2  | new row, decision            | `docs/todo/ai-stack.md`, "Chat brain residency against a full box"                                                                                   |
+| 3  | new row, ready, library only | `docs/todo/stability.md`, "Name the short-lived user units behind 690,562 max and 282,387 high events under app.slice" (queue twin owed)             |
+| 4  | new row, blocked:user        | `docs/todo/stability.md`, "Close the login sessions nobody uses"                                                                                     |
+| 5  | existing row, data added     | `docs/todo/stability.md` row "tq-agent-pool memory/IO budget raise" (open since 2026-10-20); premise re-checked 2026-12-16: limit live, line now 605 |
+| 6  | new row, decision            | `docs/todo/stability.md`, "Default MemorySwapMax in harden"; the 2026-12-14 22:27 report's item 2 is the same ask                                    |
+| 7  | new row, ready, library only | `docs/todo/stability.md`, "One capture of where the RAM is" (queue twin owed)                                                                        |
+| 8  | done in this pass            | `docs/agents/stability.md`, new bullet in "ZRAM & Memory Reclaim"                                                                                    |
+| 9  | done in this pass            | `docs/agents/stability.md`, two lines corrected                                                                                                      |
+| 10 | existing row                 | `docs/todo/stability.md` row "Exempt the compositor from systemd-oomd kills" (decision since 2026-12-06)                                             |
+| 11 | existing row                 | `docs/todo/stability.md` row "Parallel-agent-session concurrency cap"                                                                                |
+| 12 | not rowed                    | intake control; re-row with the next pass that has queue budget                                                                                      |
+| 13 | not rowed                    | intake control                                                                                                                                       |
+| 14 | not rowed                    | intake control; check first whether the panel has it                                                                                                 |
+| 15 | recorded here                | this report's section 1 is the baseline                                                                                                              |
+| 16 | declined                     | cause not attributed; re-open when a stall is tied to compaction                                                                                     |
+| 17 | declined                     | same reason                                                                                                                                          |
+| 18 | not rowed                    | intake control; the manual's wording is quoted in the scope line                                                                                     |
+| 19 | not rowed                    | intake control; it is a prerequisite of §f.2's build step                                                                                            |
+| 20 | existing row                 | `docs/todo/stability.md` row "tq pool quiet-host gate / tq pool pause"                                                                               |
+| 21 | not rowed                    | another report's items; named in section c for the next harvest                                                                                      |
+| 22 | not rowed                    | the hydra session's area (its 17:25 report, unread here)                                                                                             |
+| 23 | done in this pass            | the first-pass session file under `~/.cache/memory-review/` is trashed; the corrected one and the captures stay                                      |
+| 24 | done in this pass            | same edit as §f.5                                                                                                                                    |
+| 25 | recorded here                | section e                                                                                                                                            |
 
 Not harvested into `TODO_LIST.md` or `ROADMAP.md`: the three questions in section g (questions are not tasks) and every item marked "not rowed".
 
