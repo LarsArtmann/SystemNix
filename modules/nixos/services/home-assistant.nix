@@ -1785,7 +1785,9 @@ _: {
           {
             # The upstream module's config type fills latitude and longitude
             # in as null: a set coordinate is a value that is not null.
-            assertion = (lib.attrByPath [ "homeassistant" "latitude" ] null cfg.config) == null && (lib.attrByPath [ "homeassistant" "longitude" ] null cfg.config) == null;
+            assertion =
+              (lib.attrByPath [ "homeassistant" "latitude" ] null cfg.config) == null
+              && (lib.attrByPath [ "homeassistant" "longitude" ] null cfg.config) == null;
             message = "services.home-assistant.config must not carry latitude or longitude under homeassistant: this repository is public and configuration.yaml lands world-readable in the nix store; the location comes from the sops secrets behind services.home-assistant.location";
           }
           {
