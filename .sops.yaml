@@ -6,7 +6,8 @@ keys:
   - &rpi3-dns age1avvpvy5kky6vu40sp4rq268k3st7mselxzkmyr43848med2l9u9s432k3q
   # broadwell: ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub, run on the
   # laptop. A new installation of the laptop mints a new host key: re-derive
-  # this anchor, replace it here and run `sops updatekeys` on the file below.
+  # this anchor, replace it here and run `sops updatekeys` on the laptop's
+  # files below.
   - &broadwell age1vhg764j8dhr2y43rt9jdh3799h34eg32udpjnhz8577u4ecp3skq8eake3
 
 creation_rules:
@@ -32,8 +33,9 @@ creation_rules:
           - *evo-x2
           - *rpi3-dns
   # The laptop's ai-meter client key (2026-12-12). A PER-INSTANCE file, and
-  # the only secret the laptop holds: owner ruling 2026-12-12, no raw
-  # provider key on broadwell, its AI calls go through evo-x2's ai-meter.
+  # the only long-lived secret the laptop holds (owner ruling 2026-12-12, no
+  # raw provider key on broadwell, its AI calls go through evo-x2's ai-meter;
+  # the runner's registration token, the next rule, is retired once used).
   # Both hosts are recipients because evo-x2's ai-meter authenticates the
   # client against the same value and must be able to decrypt and rotate it
   # from the desk. Must sit before the generic
@@ -42,6 +44,18 @@ creation_rules:
     key_groups:
       - age:
           - *evo-x2
+          - *broadwell
+  # The laptop's Forgejo runner registration (2026-12-16). A PER-INSTANCE
+  # file for the laptop ALONE: the one-time token with which its runner
+  # declares itself at evo-x2's Forgejo. No other host reads it, and evo-x2
+  # is no recipient on purpose: it mints such tokens itself and has no use
+  # for this one. Once the runner is registered its identity is two files in
+  # the runner's state directory on the laptop, and this file and this rule
+  # are retired together (docs/services/broadwell.md, "The runner"). Must
+  # sit before the generic ^platforms/nixos/secrets/[^/]+\.yaml$ rule.
+  - path_regex: ^platforms/nixos/secrets/forgejo-runner-broadwell\.yaml$
+    key_groups:
+      - age:
           - *broadwell
   - path_regex: ^platforms/nixos/secrets/[^/]+\.yaml$
     key_groups:

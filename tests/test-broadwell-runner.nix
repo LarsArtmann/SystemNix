@@ -50,7 +50,8 @@ let
   # (192.168.1.47/24, platforms/common/dns-local.nix) and reaches it directly.
   serverAddress = "192.168.1.150";
   forgejoHost = "forgejo.home.lan";
-  forgejoUrl = "http://${forgejoHost}:3000";
+  forgejoPort = 3000;
+  forgejoUrl = "http://${forgejoHost}:${toString forgejoPort}";
 
   # The LAN facts the profile composes, from their single sources (the
   # verify script is fed as `deploy-broadwell verify` feeds it).
@@ -150,6 +151,12 @@ in
         };
       };
     };
+    # A test VM runs the NixOS firewall. evo-x2's Caddy admits the LAN; the
+    # stand-in has no Caddy, so it admits the one port of the forge itself.
+    # Without this line the runner's first call was not refused but dropped:
+    # "Cannot ping the Forgejo instance server: deadline_exceeded", one line
+    # a minute, for as long as the test cared to wait (2026-12-16).
+    networking.firewall.allowedTCPPorts = [ forgejoPort ];
     environment.systemPackages = [
       pkgs.git
       pkgs.curl
@@ -300,7 +307,13 @@ in
     assert "declared successfully" not in the_journal(), "the runner declared itself without a registration"
 
     # 2. The token, minted the way evo-x2's runner mints its own, and the
-    #    retry that was already due: the unit restarts by itself.
+    #    retry that was already due: the unit restarts by itself. First what
+    #    the laptop has on the real network: the forge answers this machine.
+    reached = json.loads(
+        broadwell.succeed("${pkgs.curl}/bin/curl --fail --silent " + forge_url + "/api/v1/version")
+    )["version"]
+    assert reached == version, f"the stand-in answers this machine as {reached}, itself as {version}"
+    print("the stand-in Forgejo answers the guest: " + reached)
     server.succeed(
         f"su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo {forgejo} admin user create"
         " --admin --username test --password totallysafe --email test@localhost --must-change-password=false'"
