@@ -1816,6 +1816,30 @@
               touch $out
             '';
 
+        # A journal read that finds nothing must never end the post-deploy
+        # battery: journalctl --grep exits 1 on no match, and under errexit
+        # six deploys of 2026-12-15 stopped at the cvagent leg, before §25
+        # to §29. Pins the guard on every journal capture of the battery and
+        # its libs, with the trap and a mutation leg.
+        post-deploy-journal-reads-selftest =
+          pkgs.runCommand "post-deploy-journal-reads-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.gnused
+                pkgs.gnugrep
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts"
+              cp ${root}/scripts/test-post-deploy-journal-reads.sh "$scratch/scripts/"
+              cp ${root}/scripts/post-deploy-check.sh "$scratch/scripts/"
+              cp -r ${root}/scripts/lib "$scratch/scripts/lib"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-post-deploy-journal-reads.sh"
+              touch $out
+            '';
+
         # The PSI emitter's percent semantics must never drift back to
         # fractions (the T4 class: /proc/pressure speaks PERCENT, a 0.50
         # fraction threshold stood red for 8 days; 2026-11-12 fixture).
