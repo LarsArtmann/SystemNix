@@ -138,6 +138,20 @@ in
         prefixLength = lib.toInt prefix;
       }
     ];
+    # The VLAN the harness gives both VMs is 192.168.1.0/24 as well (the
+    # guest is .1 on it, this VM .2), and this VM's eth0 carries the forge's
+    # real address. The guest's call for .150 arrives on eth1 and is answered
+    # over eth1 only when .1 routes back through it: of two connected routes
+    # of one prefix the kernel prefers the one a boot unit inserted first,
+    # a race (four runs on evo-x2 won it, the first on the laptop, 2026-12-16,
+    # lost it: the firewall's reverse-path check dropped every call). One
+    # host route settles it.
+    networking.interfaces.eth1.ipv4.routes = [
+      {
+        address = "192.168.1.1";
+        prefixLength = 32;
+      }
+    ];
     services.forgejo = {
       enable = true;
       # The package evo-x2 runs (modules/nixos/services/forgejo.nix).

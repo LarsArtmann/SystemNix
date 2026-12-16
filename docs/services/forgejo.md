@@ -862,9 +862,13 @@ dedicated leg; the reconcile stale probe (`gh api`) still cannot separate
 ### Reliability posture (2026-11-24 "make it more reliable" wave)
 
 The availability model is convergence, not redundancy: ONE runner unit on
-evo-x2 (labels `[native]`, capacity 2), no second runner on any host — "at
-least 1 available" has a single point of failure by design. Three layers
-bound the dark windows:
+evo-x2 (labels `[native]`, capacity 2), no second runner for `native` on any
+host — "at least 1 available" has a single point of failure by design. (A
+second runner exists since 2026-12-16, on broadwell: label `broadwell`,
+capacity 1, opt-in per workflow with `runs-on: broadwell`, a step to take
+load off this host; it is no redundancy for `native`.
+[broadwell.md](broadwell.md), "The runner".) Three layers bound the dark
+windows:
 
 | Layer                                                                    | Covers                                                          | Worst-case gap |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------- | -------------- |
