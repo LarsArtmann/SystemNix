@@ -1457,7 +1457,6 @@ in
       home-assistant = {
         enable = true;
         displays.enable = true;
-        displays.television.enable = true;
         # Turns on the Nest Audio speaker as a media player, the local
         # speech server, and the clip listener of Caddy at the speaker's
         # address.
