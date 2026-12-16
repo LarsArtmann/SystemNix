@@ -219,5 +219,85 @@ else
   bad "13 niri-config.nix no longer writes the contract file"
 fi
 
-printf '=== polkit-agent-selftest: %s passed, %s failed ===\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
+
+# 14 deploy.sh's polkit_agent_heal rules by the same verdict and leaves a
+# healthy polkitd alone: its first version read the bus name and restarted
+# polkitd at every deploy with a desktop (2026-12-16 22:30).
+DEPLOY="$here/deploy.sh"
+if [ -r "$DEPLOY" ] && grep -q '^polkit_agent_heal() {$' "$DEPLOY"; then
+  mkdir -p "$scratch/h/scripts/lib"
+  cp "$here/lib/polkit-agent.sh" "$scratch/h/scripts/lib/polkit-agent.sh"
+  sed -n '/^polkit_agent_heal() {$/,/^}$/p' "$DEPLOY" >"$scratch/h/heal-fn.sh"
+  printf 'polkit-gnome.service\n' >"$scratch/h/declared"
+  : >"$scratch/h/empty"
+  (
+    cd "$scratch/h" || exit 9
+    # shellcheck source=/dev/null disable=SC1091
+    source "$scratch/h/heal-fn.sh"
+    SUDO_CALLS=0
+    RESTARTS=0
+    sudo() { SUDO_CALLS=$((SUDO_CALLS + 1)); return 0; }
+    systemctl() {
+      case "$*" in
+        *" is-active graphical-session.target")
+          if [ "$H_SESSION" = active ]; then echo active; return 0; fi
+          echo inactive; return 3
+          ;;
+        *"--user is-active polkit-gnome.service")
+          if [ "$H_UNIT" = flip ] && [ "$RESTARTS" -gt 0 ]; then echo active; return 0; fi
+          case "$H_UNIT" in active) echo active; return 0 ;; *) echo inactive; return 3 ;; esac
+          ;;
+        *"--user restart polkit-gnome.service") RESTARTS=$((RESTARTS + 1)); return 0 ;;
+        *) echo "unexpected systemctl call: $*" >&2; return 99 ;;
+      esac
+    }
+    heal_run() { # heal_run <session> <unit> <contract>
+      H_SESSION="$1" H_UNIT="$2" POLKIT_AGENT_CONTRACT="$3" polkit_agent_heal
+      printf 'sudo_calls=%s restarts=%s\n' "$SUDO_CALLS" "$RESTARTS"
+    }
+    has_bus=0
+    for runtime in /run/user/[0-9]*; do [ -S "$runtime/bus" ] && has_bus=1; done
+    H_SESSION=inactive H_UNIT=active POLKIT_AGENT_CONTRACT="$scratch/h/declared" heal_out="$(polkit_agent_heal)"
+    heal_out="$heal_out"$'\n'"$(heal_run inactive active "$scratch/h/declared")"
+    if [ "$has_bus" -eq 1 ]; then
+      out="$(heal_run active active "$scratch/h/declared")"
+      case "$out" in
+        *"✓ Polkit agent registered (uid "*"polkit-gnome.service active)"$'\n'"sudo_calls=0 restarts=0") echo "HEAL_OK_A" ;;
+        *) printf 'HEAL_BAD_A:%s\n' "$out" ;;
+      esac | sed 's/^/OUT:/'
+      out="$(heal_run active flip "$scratch/h/declared")"
+      case "$out" in
+        *"⚠ Polkit agent not running on uid "*"polkit-gnome.service inactive (rc 3)"*"✓ Polkit agent healed (uid "*"polkit-gnome.service active)"$'\n'"sudo_calls=1 restarts=1") echo "HEAL_OK_B" ;;
+        *) printf 'HEAL_BAD_B:%s\n' "$out" ;;
+      esac | sed 's/^/OUT:/'
+      out="$(heal_run active active "$scratch/h/empty")"
+      case "$out" in
+        *"⚠ Polkit agent: uid "*"names no unit"*"sudo_calls=0 restarts=0") echo "HEAL_OK_C" ;;
+        *) printf 'HEAL_BAD_C:%s\n' "$out" ;;
+      esac | sed 's/^/OUT:/'
+    else
+      echo "HEAL_NO_BUS"
+    fi
+    case "$heal_out" in
+      *"- Polkit agent: no graphical session, nothing to heal") echo "HEAL_OK_D" ;;
+      *) printf 'HEAL_BAD_D:%s\n' "$heal_out" ;;
+    esac | sed 's/^/OUT:/'
+  ) >"$scratch/heal.out" 2>&1
+  if grep -q 'HEAL_OK_D' "$scratch/heal.out" && ! grep -q 'HEAL_BAD' "$scratch/heal.out"; then
+    ok "14 the heal is a no-op without a graphical session, and rule-shaped"
+  else
+    bad "14 the heal: $(tr '\n' '|' <"$scratch/heal.out")"
+  fi
+  if grep -q 'HEAL_NO_BUS' "$scratch/heal.out"; then
+    ok "14 the heal's session legs need a session bus (skipped here: none)"
+  elif grep -q 'HEAL_OK_A' "$scratch/heal.out" && grep -q 'HEAL_OK_B' "$scratch/heal.out" && grep -q 'HEAL_OK_C' "$scratch/heal.out"; then
+    ok "14 the heal: registered leaves polkitd alone, a down unit is healed once, undeclared warns"
+  else
+    bad "14 the heal's session legs: $(tr '\n' '|' <"$scratch/heal.out")"
+  fi
+else
+  bad "14 deploy.sh's polkit_agent_heal was not found beside the scripts"
+fi
+
+printf '=== polkit-agent-selftest: %s passed, %s failed ===\n' "$pass" "$fail"
