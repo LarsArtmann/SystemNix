@@ -14,7 +14,7 @@
 | --- | --- |
 | `sensor.monitor_state` renders | `GET /api/states/sensor.monitor_state` at 04:53 on 2026-12-16: `showing`, last changed 02:42:13, the moment the monitor came on. With it `monitor_power_mode` `on`, `monitor_input_source` `DisplayPort-1`, `monitor_picture_mode` `custom`, `monitor_firmware` `3.2`, `monitor_usage_hours` 2684, `tv_state` `absent`, `monitor_hours_showing_today` 2.146 and counting |
 | The instance renders these templates without an error | `journalctl -u home-assistant --since '2026-12-15 22:14:51'` (the unit's start): 0 lines matching `No test named`, `Template(Error|RuntimeError|VariableError)`, `Error rendering`. Before the fix the same grep counted 6 `No test named` lines between 08:57 and 15:00 |
-| The fix is one line and is in the tree | `modules/nixos/services/home-assistant.nix:379`, `.startswith("DisplayPort")` instead of `is startswith("DisplayPort")`, committed in `f78259005` (2026-12-15 15:35); the live `/etc/home-assistant/configuration.yaml` of 1061 carries the method form and no `is startswith` |
+| The fix is one line and is in the tree | **The template defect is fixed and live.** The `displayStateOf` template of `modules/nixos/services/home-assistant.nix`., committed in `f78259005` (2026-12-15 15:35); the live `/etc/home-assistant/configuration.yaml` of 1061 carries the method form and no `is startswith` |
 | The rendered templates are right, not merely error-free | A scratch instance of the deployed `hass` (2026.12.1) on the loopback interface with the freshly rendered config: 9 of 9 samples render as expected (19:45): the seven states of the monitor, the television showing, and a stale sample that turns every display sensor `unavailable` |
 | The proof sees the defect | The same harness on the config that still carries `is startswith` (17:49): the two samples in which the monitor shows a picture FAIL with `monitor=unknown`; the other six pass |
 | A second defect of the same sensor | With no sample file (the first seconds after a deploy, when Home Assistant starts before the sampler) the availability template raised `UndefinedError`: 4 error lines in 10 s in the scratch log of 16:47. Fixed with `default(0)` before `float(0)`; the 19:45 run logged 0 template error lines from its first second |
@@ -35,7 +35,7 @@ Everything of that is done but the deploy itself, which was not needed in the en
 
 ## a) FULLY DONE
 
-1. **The template defect is fixed and live.** `home-assistant.nix:379`. Proven from three sides: the instance's state (`showing`), its journal (0 error lines since 22:14:51), and a scratch instance (9 of 9, with the old template failing the same harness).
+1. **The template defect is fixed and live.** The `displayStateOf` template of `modules/nixos/services/home-assistant.nix`. Proven from three sides: the instance's state (`showing`), its journal (0 error lines since 22:14:51), and a scratch instance (9 of 9, with the old template failing the same harness).
 2. **The templates are total.** An empty sample no longer raises. Found by reading the scratch logs for the new battery leg's regex, proven by the same run (0 lines).
 3. **Two eval assertions** with negative legs that PASS: a filter written as a Jinja test in any template sensor; `NotifyAccess` dropped from the watchdog-pinging sampler.
 4. **Post-deploy §29** (`scripts/lib/display-telemetry-probe.sh`): the unit, the age of the sample, why a DDC/CI read gave nothing, and Home Assistant's journal. `--section-29-only`. Fixtures: 14 cases, a mutation leg, wiring pins; both flake checks green in the sandbox.
