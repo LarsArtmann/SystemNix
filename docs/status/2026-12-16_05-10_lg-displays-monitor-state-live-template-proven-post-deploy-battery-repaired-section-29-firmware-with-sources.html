@@ -893,8 +893,9 @@
           The repaired battery has run inside two real deploys since (10:05 and 14:13: &sect;29 with four PASS, then the
           summary line). And the 24.7 W the plug read were no standby draw: the plug's recorder shows the monitor's
           standby at 0.0 W and a picture at 22 to 44 W by brightness, so the ten hours of 2026-12-14 were the monitor
-          on all night, and a standby write has no saving behind it. The owner said yes to pairing the television; the
-          integration is in the tree (<code>bf4c28ebe</code>) and waits for one deploy and a prompt on its screen.
+          on all night, and a standby write has no saving behind it. The television is not coming into Home Assistant
+          over a network: the owner said yes to pairing in the afternoon and then ruled, about 16:50, that it gets no
+          network connection at all. The integration prepared in between is removed again, never deployed.
         </div>
 
         <h2 id="summary"><span class="num">00</span>Summary</h2>
@@ -1327,14 +1328,14 @@
             <p>
               Nothing of the battery: the deploys of 10:05 and 14:13 on 2026-12-16 carried
               <code>=== §29 Display telemetry ===</code> with four PASS and a <code>PASS:</code> summary line after
-              <code>=== §24 cvagent</code> (corrected at 16:30). Open: pairing the television, which needs one deploy,
-              the television on and a prompt accepted on its screen.
+              <code>=== §24 cvagent</code> (corrected at 16:30). Open: nothing of the battery. The television stays off
+              every network by the owner's ruling of 16:50.
             </p>
           </div>
           <div class="card card-problem">
             <h4>Waiting on the owner</h4>
             <p>
-              The brightness write; the television on for its pairing; its firmware version. Nothing else of the task is open.
+              The brightness write; whether an HDMI CEC adapter is wanted for the television (its ruling: no network). Nothing else of the task is open.
             </p>
           </div>
         </div>
@@ -1399,11 +1400,12 @@
         <div class="migration-step">
           <div class="migration-num">2</div>
           <div class="migration-content">
-            <h4>The television in Home Assistant: answered yes, and prepared</h4>
+            <h4>The television: no network, by your ruling</h4>
             <p>
-              The integration is in the tree since 16:00 (<code>bf4c28ebe</code>) and proven to load. It needs from
-              you: one deploy, the television on and on the network (off since 2026-12-15 04:24), and one prompt
-              accepted on its screen.
+              You said yes to pairing in the afternoon and then that the television gets no network connection. The
+              integration prepared in between is removed again and never was deployed. Without a network the cable is
+              the only way to the television: this host shows no HDMI CEC adapter while its link is down, so its power
+              state and volume would need a USB adapter (about 40 to 50 euros). Wanted, or does it stay as it is?
             </p>
           </div>
         </div>
@@ -1456,7 +1458,7 @@
         </table>
 
         <footer class="footer">
-          Generated 2026-12-16 &middot; Live system read at 04:53 and 05:27 CET &middot; Head d1348dbce at report time &middot; corrected 2026-12-16 16:30 &middot; One stylesheet line added to the shell: links are coloured, because the shell styles none
+          Generated 2026-12-16 &middot; Live system read at 04:53 and 05:27 CET &middot; Head d1348dbce at report time &middot; corrected 2026-12-16 16:30 and 16:55 &middot; One stylesheet line added to the shell: links are coloured, because the shell styles none
         </footer>
       </main>
     </div>
