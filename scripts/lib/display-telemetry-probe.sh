@@ -27,9 +27,11 @@ DT_NOW="${DT_NOW:-}" # fixture override: the epoch the sample's age is taken fro
 # watchdog limit: a sample older than that means the sampler stopped.
 DT_MAX_AGE="${DT_MAX_AGE:-120}"
 # Fixture overrides (empty = read the host).
-DT_UNIT_ENABLED="${DT_UNIT_ENABLED:-}" # yes | no
-DT_UNIT_STATE="${DT_UNIT_STATE:-}"     # active | inactive | failed | ...
-DT_HA_UNIT_ENABLED="${DT_HA_UNIT_ENABLED:-}"
+DT_UNIT_ENABLED="${DT_UNIT_ENABLED:-}"       # yes | no
+DT_UNIT_STATE="${DT_UNIT_STATE:-}"           # active | inactive | failed | ...
+DT_HA_UNIT_ENABLED="${DT_HA_UNIT_ENABLED:-}" # yes | no
+DT_HA_LOAD_STATE="${DT_HA_LOAD_STATE:-}"     # loaded | not-found | ...
+DT_HA_ACTIVE_STATE="${DT_HA_ACTIVE_STATE:-}" # active | inactive | failed | ...
 DT_HA_JOURNAL_FILE="${DT_HA_JOURNAL_FILE:-}" # a file in place of the journal
 DT_HA_SINCE="${DT_HA_SINCE:-}"               # the window the file stands for
 
@@ -113,13 +115,32 @@ display_template_error_first() {
 }
 
 # display_template_errors_leg — the journal of home-assistant since its start.
+# The gate is the unit's load state, not unit_enabled: NixOS links a wants
+# symlink only for wantedBy, and home-assistant.target pulls its service
+# through a Wants= line of its own unit text, so no symlink carries the
+# service's name and unit_enabled answers no for a deployed instance
+# (measured 2026-12-16).
 display_template_errors_leg() {
   local enabled="$DT_HA_UNIT_ENABLED" text="" count=0 first="" started=""
+  local load="$DT_HA_LOAD_STATE" active="$DT_HA_ACTIVE_STATE"
   if [ -z "$enabled" ]; then
-    if unit_enabled home-assistant.service; then enabled=yes; else enabled=no; fi
+    if [ -z "$load" ]; then
+      load="$(systemctl show home-assistant.service -p LoadState --value 2>/dev/null || true)"
+    fi
+    case "$load" in
+    loaded) enabled=yes ;;
+    *) enabled=no ;;
+    esac
   fi
   if [ "$enabled" != yes ]; then
-    report_skip "Home Assistant template render - not deployed (enable services.home-assistant)"
+    report_skip "Home Assistant template render - not deployed (no home-assistant unit on this system)"
+    return 0
+  fi
+  if [ -z "$active" ]; then
+    active="$(systemctl is-active home-assistant.service 2>/dev/null || true)"
+  fi
+  if [ "$active" != active ]; then
+    report_skip "Home Assistant template render - unit is ${active:-unknown}, not active (the Home Assistant legs report that; its journal is not read here)"
     return 0
   fi
   if [ -n "$DT_HA_JOURNAL_FILE" ]; then
