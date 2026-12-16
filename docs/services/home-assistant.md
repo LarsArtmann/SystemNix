@@ -411,7 +411,7 @@ The access file is the per-site one of the clip site, `/var/log/caddy/access-htt
 The Bluetooth sensors, from the deploy that carries `xiaomi_ble` on:
 
 ```bash
-grep -o 'python3.14-xiaomi-ble-[0-9.]*' /etc/systemd/system/home-assistant.service   # the library is on the unit's PYTHONPATH (no line: the generation predates the component)
+grep -o 'python3[0-9.]*-xiaomi-ble-[0-9.]*' /etc/systemd/system/home-assistant.service   # the library is on the unit's PYTHONPATH (no line: the generation predates the component)
 ```
 
 In the UI: Settings > Devices & services > Discovered for the sensor, and Bluetooth for every advertiser the adapter hears.

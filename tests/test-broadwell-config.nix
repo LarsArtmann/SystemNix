@@ -277,6 +277,24 @@ let
       && config.broadwell.forgejoRunner.stateDir == "/var/lib/forgejo-runner/broadwell"
       && config.broadwell.forgejoRunner.registrationTokenPath == "/run/secrets/${registration}"
       && config.broadwell.forgejoRunner.cacheRoot == "/var/lib/forgejo-runner-cache";
+    # Arming is a claim about a file; the secret is what the switch renders.
+    # The first deploy activated a system that was armed and declared no
+    # token (2026-12-16): the declaration sat beside the `mkIf`, where the
+    # module system does not read it.
+    tokenSecret =
+      config:
+      let
+        runner = config.broadwell.forgejoRunner;
+      in
+      if runner.registrationArmed then
+        (config.sops.secrets ? ${registration})
+        && config.sops.secrets.${registration}.sopsFile == runner.registrationFile
+        && config.sops.secrets.${registration}.key == "registration_token"
+        && config.sops.secrets.${registration}.mode == "0400"
+        && config.sops.secrets.${registration}.owner == "root"
+        && config.sops.secrets.${registration}.group == "root"
+      else
+        !(config.sops.secrets ? ${registration});
   };
   runnerSays = {
     label = "the label is broadwell alone, in host mode (native is evo-x2's)";
@@ -297,6 +315,7 @@ let
     storeCap = "the daily GC keeps 150 GB free for a CI store";
     trim = "the cache tree is trimmed daily by the shared script, which waits while a job runs";
     identity = "the state directory, the token path and the cache root are where the runbook says";
+    tokenSecret = "an armed registration token is one secret for root alone, 0400, from the registration file; unarmed, none is declared";
   };
   runnerCases = map (pin: {
     name = "runner: ${runnerSays.${pin}}";
@@ -433,6 +452,21 @@ let
       fact = "a trim timer nobody wants";
       pin = "trim";
       module = { systemd.timers."${runnerName}-cache-trim".wantedBy = lib.mkOverride 0 [ ]; };
+    }
+    {
+      fact = "a registration token declared for another user";
+      pin = "tokenSecret";
+      module = { sops.secrets.${registration}.owner = lib.mkForce "lars"; };
+    }
+    {
+      fact = "a registration token everyone may read";
+      pin = "tokenSecret";
+      module = { sops.secrets.${registration}.mode = lib.mkForce "0444"; };
+    }
+    {
+      fact = "a registration token rendered from another key";
+      pin = "tokenSecret";
+      module = { sops.secrets.${registration}.key = lib.mkForce "token"; };
     }
   ];
   mutationCases =
