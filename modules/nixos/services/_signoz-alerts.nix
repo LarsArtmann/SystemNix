@@ -317,6 +317,21 @@ in
       interval = "10m";
       severity = "warning";
     };
+    # KeePassXC down while a browser is connected (2026-12-16). The vault
+    # behind Helium's passkeys is started by the keepassxc user unit; that
+    # unit shipped with three ExecStart= lines on 2026-12-15, systemd refused
+    # it, and passkeys had no KeePassXC from 22:14 to 04:26 while the honest
+    # gauge said so for six hours and nothing read it. Both gauges come from
+    # the system-health textfile collector. The proxy gauge is 1 while a
+    # keepassxc-proxy helper is alive, which needs a connected browser
+    # extension, so a logged-out session (both 0) stays quiet. Without the
+    # `and`, the rule would fire on every logout.
+    "signoz/rules/keepassxc-down.json".source = mkRule {
+      name = "KeePassXC not running while a browser is connected";
+      description = "system_keepassxc_running is 0 while system_keepassxc_proxy_alive is 1: the passkey vault behind Helium has no KeePassXC. Check: systemctl --user show keepassxc.service -p LoadState -p ActiveState; journalctl --user -u keepassxc.service -n 30. Runbook: docs/agents/desktop.md (GUI user units start through the Wayland gate)";
+      query = "(system_keepassxc_proxy_alive >= 1) and (system_keepassxc_running < 1)";
+      target = 1;
+    };
     # Chronic memory-throttle tripwire (2026-11-11): §17 only sweeps memory
     # throttle counters AT DEPLOY TIME, so a between-deploy thrasher (the
     # mr-sync-dashboard 149k class, 2026-10-10) was invisible again the
