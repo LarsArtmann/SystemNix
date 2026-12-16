@@ -84,7 +84,7 @@ let
           - name: what the job finds on the laptop
             run: |
               set -eu
-              echo "host: $(hostname), home: $HOME, user: $(id -un)"
+              echo "host: $(uname -n), home: $HOME, user: $(id -un)"
               nix --version
               go version
               node --version
@@ -109,7 +109,7 @@ let
               # this step, 2026-12-17).
               export PROOF_BUILDER="$(dirname "$(dirname "$(readlink -f "$(command -v bash)")")")"
               printf 'let bash = %s; in derivation { name = "ci-proof"; system = "x86_64-linux"; builder = "''${bash}/bin/bash"; inputSrcs = [ bash ]; args = ["-c" "echo built on the runner > $out"]; }' "$PROOF_BUILDER" > "$HOME/proof.nix"
-              cat "$(nix-build --no-out-link --file "$HOME/proof.nix")"
+              cat "$(nix-build --no-out-link "$HOME/proof.nix")"
       not-here:
         runs-on: native
         steps:

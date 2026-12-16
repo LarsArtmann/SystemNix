@@ -104,47 +104,61 @@ restart_media_atlas_provisioners() {
   fi
 }
 
-# Polkit agent slot heal (2026-12-16). A desktop session needs a process
-# that owns org.freedesktop.PolicyKit1.AuthenticationAgent on its session bus;
-# polkitd reaches the agent only through that name. Two ways to lose it met
-# live: DMS registered itself with polkitd but never took the name (every
-# deploy battery FAILed from 2026-12-14 04:17, and a real request answered
-# "no agent is available"), and polkitd then refused every other agent with
-# "an authentication agent already exists" for a process that is gone. A
-# polkitd restart is the only thing that drops such a registration, so: with
-# a graphical session active and the slot unowned, restart polkitd and the
-# standalone agent unit (polkit-gnome.service, home-manager). Idempotent, and
-# a no-op without a graphical session. The post-deploy battery's polkit leg
-# reads the result.
+# Polkit agent heal (2026-12-16; verdict rewritten 2026-12-17). A desktop
+# session needs a registered authentication agent, and the one this tree
+# declares is polkit-gnome.service (home-manager; the unit named in
+# /etc/systemnix/polkit-agent-unit). polkit-gnome exits when polkitd refuses
+# its registration, and polkitd keeps refusing "an authentication agent
+# already exists for the given subject" while a registration of a process
+# that is gone stays behind; a polkitd restart is what drops it. So: with a
+# graphical session active and the declared agent unit not active
+# (scripts/lib/polkit-agent.sh, the verdict the collector and the battery
+# share), restart polkitd and the agent unit. Idempotent, and a no-op without
+# a graphical session. The first version of this heal read a session-bus
+# name that no libpolkit-agent agent owns, so it fired at every deploy with a
+# desktop and restarted a healthy polkitd (2026-12-16 22:30). The post-deploy
+# battery's polkit leg reads the result.
 polkit_agent_heal() {
-  local runtime owner
+  local runtime uid state unit detail
+  local found=0
   for runtime in /run/user/[0-9]*; do
     [ -S "$runtime/bus" ] || continue
-    if ! XDG_RUNTIME_DIR="$runtime" systemctl --user is-active --quiet graphical-session.target 2>/dev/null; then
-      continue
-    fi
-    owner="$(XDG_RUNTIME_DIR="$runtime" busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
-      org.freedesktop.DBus GetNameOwner s org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null || true)"
-    if [ -n "$owner" ]; then
-      echo "✓ Polkit agent owns the slot (uid $(basename "$runtime"))"
-      return 0
-    fi
-    echo "⚠ Polkit agent slot UNOWNED on uid $(basename "$runtime") — restarting polkit.service to drop a dead agent's registration, then the agent unit"
-    sudo systemctl restart polkit.service 2>/dev/null || true
-    sleep 2
-    XDG_RUNTIME_DIR="$runtime" systemctl --user restart polkit-gnome.service 2>/dev/null ||
-      echo "  (no polkit-gnome.service in this user manager)"
-    sleep 2
-    owner="$(XDG_RUNTIME_DIR="$runtime" busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
-      org.freedesktop.DBus GetNameOwner s org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null || true)"
-    if [ -n "$owner" ]; then
-      echo "✓ Polkit agent slot healed (uid $(basename "$runtime"))"
-    else
-      echo "⚠ Polkit agent slot still UNOWNED after the heal — GUI auth prompts go nowhere until a re-login (a dms restart was no remedy on 2026-12-14)"
-    fi
-    return 0
+    uid="$(basename "$runtime")"
+    polkit_agent_state "$runtime"
+    state="$POLKIT_AGENT_STATE"
+    unit="$POLKIT_AGENT_UNIT"
+    detail="$POLKIT_AGENT_DETAIL"
+    case "$state" in
+      no-session | error) continue ;;
+      owned)
+        found=1
+        echo "✓ Polkit agent registered (uid $uid: $unit active)"
+        ;;
+      undeclared)
+        found=1
+        echo "⚠ Polkit agent: uid $uid has a graphical session and /etc/systemnix/polkit-agent-unit names no unit — nothing to heal; GUI auth prompts depend on an agent nobody declared"
+        ;;
+      unowned)
+        found=1
+        echo "⚠ Polkit agent not running on uid $uid ($detail) — restarting polkit.service to drop a dead registration, then the agent unit"
+        sudo systemctl restart polkit.service 2>/dev/null || true
+        sleep 2
+        XDG_RUNTIME_DIR="$runtime" systemctl --user restart "$unit" 2>/dev/null ||
+          echo "  (no $unit in this user manager)"
+        sleep 2
+        polkit_agent_state "$runtime"
+        if [ "$POLKIT_AGENT_STATE" = owned ]; then
+          echo "✓ Polkit agent healed (uid $uid: $unit active)"
+        else
+          echo "⚠ Polkit agent still not running after the heal (uid $uid: $POLKIT_AGENT_DETAIL) — GUI auth prompts have no agent until a re-login"
+        fi
+        ;;
+    esac
   done
-  echo "- Polkit agent slot: no graphical session, nothing to heal"
+  if [ "$found" -eq 0 ]; then
+    echo "- Polkit agent: no graphical session, nothing to heal"
+  fi
+  return 0
 }
 
 # Phase timing (2026-10-17): "why does the deploy take so long" was
