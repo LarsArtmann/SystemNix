@@ -255,7 +255,7 @@ in
         # repo it answered 404 on 2026-12-17). The HTTP code is read beside
         # the body, so that a refusal says why.
         code = server.succeed(
-            f"curl --silent -o /tmp/jobs.json -w '%{{http_code}}' -u test:totallysafe http://localhost:3000/api/v1/repos/test/laptop/actions/tasks"
+            "curl --silent -o /tmp/jobs.json -w '%{http_code}' -u test:totallysafe http://localhost:3000/api/v1/repos/test/laptop/actions/tasks"
         ).strip()
         body = server.succeed("cat /tmp/jobs.json")
         assert code == "200", f"the forge's list of the repo's jobs answered HTTP {code}: {body[:400]}"
