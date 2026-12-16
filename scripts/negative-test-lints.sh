@@ -1033,7 +1033,7 @@ eval_case keepassxcunit vault-missing fail 'ExecStart must name the vault' \
   'sed:platforms/nixos/desktop/niri-wrapped.nix:/^  keepassxcExecStart = / s| \${systemdExecArg keepassxcVault}||'
 eval_case keepassxcunit keepassxc-missing fail 'ExecStart must run' \
   'sed:platforms/nixos/desktop/niri-wrapped.nix:/^  keepassxcExecStart = / s|\${lib.getExe pkgs.keepassxc} ||'
-eval_case keepassxcunit list-instead-of-string fail 'ExecStart must be ONE string' \
+eval_case keepassxcunit list-instead-of-string fail 'ExecStart must render as ONE ExecStart= line' \
   'sed:platforms/nixos/desktop/niri-wrapped.nix:/^  keepassxcExecStart = / s|.*|  keepassxcExecStart = [ "${lib.getExe pkgs.wayland-wait-gate}" "${lib.getExe pkgs.keepassxc}" (systemdExecArg keepassxcVault) ];|'
 
 # ── polkit reloads when its unit changes (2026-12-15) ──
@@ -1223,6 +1223,17 @@ eval_case shapeaudit service-key-in-unitconfig fail '\[Service\]-section key\(s\
 # ONESHOT — the audit must throw naming prober → target for both.
 eval_case shapeaudit isactive-oneshot-probe fail 'is-active` probe\(s\) against Type=oneshot' \
   'sed:modules/nixos/services/monitor365.nix:s|is-active --quiet monitor365.service|is-active --quiet monitor365-pool-copy.service|'
+
+# ── systemd-shape-audit class 12 (host side): several ExecStart= lines on a unit that is not oneshot ──
+# One ExecStart= line is rendered per list element and systemd takes the LAST
+# line as the command: keepassxc.service shipped with three on 2026-12-15 and
+# systemd refused it (bad-setting). Leg 1 breaks a home-manager user unit, leg
+# 2 a system unit; the [ "" "one line" ] reset idiom stays allowed. The
+# patterns spell $ and { as bracket classes: escaped forms are ambiguous here.
+eval_case shapeaudit user-unit-list-exec-start fail 'ExecStart of home-manager' \
+  'sed:platforms/nixos/desktop/niri-wrapped.nix:/^  keepassxcExecStart = / s|.*|  keepassxcExecStart = [ "${lib.getExe pkgs.wayland-wait-gate}" "${lib.getExe pkgs.keepassxc}" (systemdExecArg keepassxcVault) ];|'
+eval_case shapeaudit system-unit-list-exec-start fail 'ExecStart of systemd\.services\.[a-z-]+ is a list' \
+  'sed:modules/nixos/services/dns-blocker.nix:/ExecStart = "[$][{]lib[.]getExe pkgs[.]dnsblockd[}] serve -c / s|ExecStart = "[$][{]lib[.]getExe pkgs[.]dnsblockd[}] serve -c [$][{]dnsblockdConfigFile[}]";|ExecStart = [ "${lib.getExe pkgs.dnsblockd}" "serve -c ${dnsblockdConfigFile}" ];|'
 
 # ── io-tier-coverage-audit: boot-gated units must carry an IO tier ──
 # The llama-chat/compsize class (untiered bulk boot I/O on the QLC). Leg 1
