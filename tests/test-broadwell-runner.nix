@@ -84,7 +84,7 @@ let
           - name: what the job finds on the laptop
             run: |
               set -eu
-              echo "host: $(hostname)"
+              echo "host: $(hostname), home: $HOME, user: $(id -un)"
               nix --version
               go version
               node --version
@@ -98,6 +98,8 @@ let
               test ! -r /etc/ssh/ssh_host_ed25519_key
               test ! -e /run/secrets/ai-meter-client-key
               test ! -r /run/secrets/forgejo-runner-registration
+              test ! -r /var/lib/forgejo-runner/broadwell/.uuid
+              test ! -r /var/lib/forgejo-runner/broadwell/.token
               id
           - name: a build through the nix daemon, as an account the daemon does not trust
             run: |
@@ -336,7 +338,9 @@ in
     assert token not in journal, "the registration token is in the journal"
     broadwell.succeed(f"test \"$(stat -c '%a' {state}/.token)\" = 400")
     print("the state directory, as the unit sees it: " + broadwell.succeed(f"stat -c 'link: %F, owner %U:%G' {state}; stat -L -c 'target: %F, owner %U:%G, mode %a' {state}; stat -L -c 'the pair: owner %U, mode %a' {state}/.token").strip().replace("\n", "; "))
-    broadwell.succeed(f"test \"$(stat -c '%U' {state}/.token)\" != root")
+    broadwell.succeed(f"test \"$(stat -c '%U %a' {state}/.uuid {state}/.token)\" = 'root 400 root 400'")
+    broadwell.succeed(f"test \"$(stat -c '%U %a' {state}/connection-config.yaml)\" = 'nobody 400'")
+    broadwell.fail(f"runuser -u nobody -- test -r {state}/.token")
     broadwell.fail(f"test -e {state}/.runner")
     broadwell.fail(f"grep -q -e '@UUID@' -e '@TOKEN@' {state}/connection-config.yaml")
     broadwell.succeed(f"test \"$(stat -c '%a' {state}/connection-config.yaml)\" = 400")
@@ -373,7 +377,7 @@ in
     server.succeed("git -C /root/laptop commit -m 'the workflow that sends work to the laptop'")
     server.succeed("git -C /root/laptop push origin main")
 
-    def the_job_ran() -> bool:
+    def the_job_ran(last_try: bool) -> bool:
         job = the_job("here")
         if job is None:
             return False
@@ -392,6 +396,8 @@ in
     tasks = re.findall(r'msg="task (\d+) repo is (\S+)', journal)
     assert len(tasks) == 1 and tasks[0][1] == "test/laptop", tasks
     print(f"the job ran on the laptop: task {tasks[0][0]} of {tasks[0][1]}")
+    print("what the job said of itself: " + next(line.split("| ", 1)[1] for line in journal.splitlines() if "home: " in line and "| " in line).strip())
+    print("the workspace of the job, after the job: " + broadwell.succeed(f"test -e {state}/.cache/act && echo kept || echo gone").strip())
     the_other = the_job("not-here")
     assert the_other is not None and the_other["status"] in ("waiting", "blocked"), f"the native job does not wait: {the_other}"
     print(f"the job on evo-x2's label waits, as it must: {the_other['status']}")
@@ -423,6 +429,10 @@ in
     broadwell.systemctl("start forgejo-runner-broadwell-ensure.timer")
     broadwell.wait_for_unit(unit, timeout=a_registration)
     print("the ensure timer brought the runner back: " + broadwell.succeed("systemctl show -p ActiveEnterTimestamp --value forgejo-runner-broadwell-ensure.service").strip())
+    # Every start begins with a clean workspace tree: whatever the jobs of
+    # an earlier start left (and their dynamic user's number) is gone.
+    broadwell.succeed(f"test ! -e {state}/.cache/act")
+    print("the workspace of the job, after the restart: gone, as every start makes it")
 
     # 7. The trim runs on a real tree.
     broadwell.systemctl("start forgejo-runner-broadwell-cache-trim.service")
