@@ -165,7 +165,8 @@ let
         echo "registration: register left no uuid and token in $state/.runner" >&2
         exit 1
       fi
-      # The pair is read by the unit's own user at every start (preStart).
+      # The pair is read by the unit's own user at every start (the render
+      # leg, the last of the three).
       owner="$(stat -c '%u:%g' "$state")"
       printf '%s' "$uuid" > "$state/.uuid"
       printf '%s' "$secret" > "$state/.token"
@@ -364,7 +365,7 @@ in
         instances.${name} = {
           enable = true;
           # The real uuid and token are written into the rendered copy at
-          # every start (preStart): the store copy carries placeholders.
+          # every start (the render leg): the store copy carries placeholders.
           settings = runnerSettings // {
             server.connections.default = {
               url = cfg.url;

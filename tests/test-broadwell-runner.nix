@@ -208,7 +208,6 @@ in
     import datetime as dt
     import json
     import re
-    import time
 
     # This host's memory-emergency guard may SIGSTOP a whole build tree, the
     # driver included, for up to an hour at a time (tests/test-broadwell-boot.nix).
@@ -218,6 +217,7 @@ in
     state = "/var/lib/forgejo-runner/broadwell"
     # The server's own command line, by its path: a login shell resets PATH.
     forgejo = "${pkgs.forgejo-lts}/bin/forgejo"
+    forge_url = "${forgejoUrl}"
 
     def the_journal():
         return broadwell.succeed(f"journalctl -u {unit} -b --no-pager -q -o cat")
@@ -412,7 +412,7 @@ in
     broadwell.reboot()
     broadwell.wait_for_unit("multi-user.target", timeout=a_pause)
     broadwell.succeed("test ! -e /run/secrets/forgejo-runner-registration")
-    print(f"right after the boot the runner is: " + broadwell.succeed(f"systemctl is-active {unit} || true").strip())
+    print("right after the boot the runner is: " + broadwell.succeed(f"systemctl is-active {unit} || true").strip())
     broadwell.wait_for_unit(unit, timeout=a_pause)
     broadwell.wait_until_succeeds(
         f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'declared successfully'", timeout=300
@@ -421,9 +421,15 @@ in
     assert "nothing to do" in journal and "the identity is written" not in journal, journal
     the_proof("after the reboot, on the identity alone", "false")
 
-    # What this server says about the life of a registration token (a
-    # finding for the runbook, not a gate: the table's columns are the
-    # server's business).
+    # What this server says about a registration token (findings for the
+    # runbook, not gates: the table's columns and the answer are the
+    # server's business): its life, and whether one token registers a
+    # second runner.
+    second = broadwell.succeed(
+        f"mkdir -p /tmp/second && cd /tmp/second && {runner_binary} register --no-interactive --instance {forge_url}"
+        f" --name second --labels broadwell:host --token '{token}' 2>&1 || true"
+    )
+    print("a second registration with the token that registered the first says: " + second.strip()[-400:])
     try:
         database = server.succeed("ls /var/lib/forgejo/data/*.db /var/lib/forgejo/*.db 2>/dev/null | head -n 1").strip()
         rows = server.succeed(f"sqlite3 {database} 'select length(token), is_active, exire_time - created_unix from action_runner_token'")
