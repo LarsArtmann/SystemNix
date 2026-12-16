@@ -95,7 +95,9 @@ check_llama_chat_catalogue() {
   elif [ "$pinned" -ne 1 ]; then
     report_fail "llama-chat router - the [*] section no longer pins load-on-startup = false: the router must start weightless"
   elif printf '%s' "$listing" | grep -qE '"value"[[:space:]]*:[[:space:]]*"loaded"'; then
-    loaded="$(printf '%s' "$listing" | tr '{' '\n' | grep -E '"value"[[:space:]]*:[[:space:]]*"loaded"' | sed -n 's/^"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | tr '\n' ' ' || true)"
+    # One line per model object (GNU sed reads \n in the replacement), so the
+    # id and the status stay together; a spaced serializer falls back to "one".
+    loaded="$(printf '%s' "$listing" | sed 's/{"id"/\n{"id"/g' | grep -E '"value"[[:space:]]*:[[:space:]]*\"loaded"' | sed -n 's/^{"id":"\([^"]*\)".*/\1/p' | tr '\n' ' ' || true)"
     report_warn "llama-chat router - preset model(s) LOADED at the probe (${loaded:-one}): a request loaded it on demand and the idle TTL keeps it; load-on-startup = false is pinned in the preset, so nothing loaded at start"
   else
     report_pass "llama-chat router - /v1/models lists all ${total} preset model(s), none loaded; the preset pins load-on-startup = false"
