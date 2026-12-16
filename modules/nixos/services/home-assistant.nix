@@ -3,12 +3,14 @@
 # "Core" install form, unsupported by the Home Assistant project since
 # 2025.12), adopted 2026-12-11 for one job: meter the display behind a
 # Shelly Plug M Gen3 and turn its kWh into PLN. Since 2026-12-14 it also
-# shows what the displays on the host are doing and how long they are on.
+# shows what the displays on the host are doing and how long they are on,
+# and since 2026-12-16 it reads what sensors broadcast over Bluetooth in
+# Xiaomi's format (the temperature and humidity monitor).
 #
 # Wraps the nixpkgs module (services.home-assistant) with SystemNix wiring:
 #   - configuration.yaml rendered from Nix (services.home-assistant.config):
-#     loopback HTTP behind the registry vHost, the shelly + energy
-#     components, one price helper and the "metered plug" sensors.
+#     loopback HTTP behind the registry vHost, the shelly, energy and
+#     xiaomi_ble components, one price helper and the "metered plug" sensors.
 #   - The display sensors (services.home-assistant.displays): the state of
 #     the monitor and the TV, what the monitor reports over DDC/CI (read
 #     from the display-telemetry sampler's file, services.display-telemetry),
@@ -1931,6 +1933,9 @@ _: {
             "default_config"
             "shelly"
             "energy"
+            # Listens through the Bluetooth integration, so that entry must
+            # stay on: switching it off silences every Bluetooth sensor.
+            "xiaomi_ble"
           ]
           ++ lib.optionals speech.enable [
             "cast"

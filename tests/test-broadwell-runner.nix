@@ -429,20 +429,35 @@ in
     assert "nothing to do" in journal and "the identity is written" not in journal, journal
     the_proof("after the reboot, on the identity alone", "false")
 
-    # What this server says about a registration token (findings for the
-    # runbook, not gates: the table's columns and the answer are the
-    # server's business): its life, and whether one token registers a
-    # second runner.
-    second = broadwell.succeed(
-        f"mkdir -p /tmp/second && cd /tmp/second && {runner_binary} register --no-interactive --instance {forge_url}"
-        f" --name second --labels broadwell:host --token '{token}' 2>&1 || true"
-    )
-    print("a second registration with the token that registered the first says: " + second.strip()[-400:])
-    try:
+    # What this server says about a registration token. Findings for the
+    # runbook, not gates: the table's columns and the answers are the
+    # server's business. Asked: how long a token lives, whether one token
+    # registers a second runner, and what minting a new one does to the old.
+    def the_tokens():
         database = server.succeed("ls /var/lib/forgejo/data/*.db /var/lib/forgejo/*.db 2>/dev/null | head -n 1").strip()
-        rows = server.succeed(f"sqlite3 {database} 'select length(token), is_active, exire_time - created_unix from action_runner_token'")
-        print(f"the stand-in's registration tokens (length, active, seconds of life): {rows.strip()}")
-    except Exception as error:
-        print(f"could not read the stand-in's token table: {error}")
+        return server.succeed(
+            f"sqlite3 {database} 'select length(token), is_active, exire_time - created_unix from action_runner_token'"
+        ).strip().replace("\n", "; ")
+
+    def a_registration(name, candidate):
+        return broadwell.succeed(
+            f"mkdir -p /tmp/{name} && cd /tmp/{name} && {runner_binary} register --no-interactive --instance {forge_url}"
+            f" --name {name} --labels broadwell:host --token '{candidate}' 2>&1 || true"
+        ).strip()[-400:]
+
+    def the_tokens_said(when):
+        try:
+            print(f"the stand-in's registration tokens, {when} (length, active, seconds of life): " + the_tokens())
+        except Exception as error:
+            print(f"could not read the stand-in's token table, {when}: {error}")
+
+    the_tokens_said("after one was minted")
+    print("a second registration with the token that registered the first says: " + a_registration("second", token))
+    minted = server.succeed(
+        f"su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo {forgejo} actions generate-runner-token'"
+    ).strip()
+    the_tokens_said("after a second was minted")
+    print("the first token, after a second was minted, says: " + a_registration("third", token))
+    print("the second token says: " + a_registration("fourth", minted))
   '';
 }

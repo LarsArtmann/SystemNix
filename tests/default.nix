@@ -162,6 +162,7 @@ in
   dns-failover = makeTest (import ./test-dns-failover.nix { inherit pkgs inputs; });
   kaby-config = import ./test-kaby-config.nix { inherit pkgs inputs system; };
   kaby-network = makeTest (import ./test-kaby-network.nix { inherit pkgs inputs; });
+  kaby-fallback-boot = makeTest (import ./test-kaby-fallback-boot.nix { inherit pkgs inputs; });
   broadwell-config = import ./test-broadwell-config.nix { inherit pkgs inputs system; };
   broadwell-boot = makeTest (import ./test-broadwell-boot.nix { inherit pkgs inputs; });
   broadwell-runner = makeTest (import ./test-broadwell-runner.nix { inherit pkgs inputs; });
