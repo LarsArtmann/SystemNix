@@ -569,6 +569,11 @@ cat)
   ;;
 is-active)
   if [ -n "${LEG_QUIET:-}" ] && [ "${2%.service}" = "${LEG_QUIET%.service}" ]; then echo inactive; exit 3; fi
+  # A runner the timer starts while verify asks: inactive twice, then active.
+  if [ -n "${LEG_LATE_START:-}" ] && [ "${2%.service}" = forgejo-runner-broadwell ]; then
+    echo "$(( $(cat "$LEG_ASKS_FILE") + 1 ))" >"$LEG_ASKS_FILE"
+    if [ "$(cat "$LEG_ASKS_FILE")" -le 2 ]; then echo inactive; exit 3; fi
+  fi
   echo active
   ;;
 # 0 exactly when the unit is failed, as the real `is-failed` answers.
@@ -598,6 +603,11 @@ show)
   ;;
 esac
 EOF
+# Verify's waits do not take a second here.
+cat >"$runner_fakes/sleep" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
 cat >"$runner_fakes/journalctl" <<'EOF'
 #!/usr/bin/env bash
 cat "$LEG_JOURNAL_FILE"
@@ -618,7 +628,7 @@ if [ "$1" = -c ] && [ "$2" = '%U:%G:%a' ] && [ "$3" = "$LEG_CACHE_DIR" ]; then
 fi
 exec "@REAL_STAT@" "$@"
 EOF
-for program in systemctl journalctl nix; do
+for program in systemctl journalctl nix sleep; do
   sed -i "1s|^#!/usr/bin/env bash\$|#!$(command -v bash)|" "$runner_fakes/$program"
 done
 sed -i -e "1s|^#!/usr/bin/env bash\$|#!$(command -v bash)|" -e "s|@REAL_STAT@|$(command -v stat)|" "$runner_fakes/stat"
@@ -661,6 +671,8 @@ runner_leg() {
     export PATH="$machine/bin:$PATH"
     export LEG_ABSENT="${LEG_ABSENT:-0}" LEG_QUIET="${LEG_QUIET:-}" LEG_JOURNAL_FILE="$machine/journal/since-boot" LEG_JOBS="${LEG_JOBS:-1}" LEG_CORES="${LEG_CORES:-4}"
     export LEG_CACHE_DIR="$machine/cache" LEG_CACHE_STAT="${LEG_CACHE_STAT-root:forgejo-runner-cache:2770}"
+    : >"$machine/asks"
+    export LEG_ASKS_FILE="$machine/asks"
     export LEG_NIX_JOBS="${LEG_NIX_JOBS-${LEG_JOBS:-1}}" LEG_NIX_CORES="${LEG_NIX_CORES-${LEG_CORES:-4}}"
     eval "$runner_verdicts"
     want() { [ "$1" = runner ]; }
@@ -728,6 +740,10 @@ LEG_PAIR=absent runner_leg
 leg_refuses "no identity, no token, and a unit that says it runs" "not registered yet: no token declared, no identity, and the runner unit is inactive"
 LEG_PAIR=absent LEG_TOKEN=true runner_leg
 leg_refuses "a declared token and no identity yet" "the runner's identity is written"
+LEG_LATE_START=1 LEG_TOKEN=true LEG_TOKEN_FILE=1 runner_leg
+leg_passes "a declared token and a runner the timer starts while verify asks: the section waits for the start"
+LEG_LATE_START=1 LEG_TOKEN=true LEG_CONNECTION_MISSING=1 runner_leg
+leg_refuses "a runner the timer started, without a connection" "the rendered connection exists"
 LEG_CONNECTION="$(printf '%s' "$runner_connection_good" | sed 's/^      uuid: .*/      uuid: "@UUID@"/')" runner_leg
 leg_refuses "a placeholder left in the connection" "the rendered connection holds no placeholder"
 LEG_CONNECTION="$(printf '%s' "$runner_connection_good" | sed 's#url: https://forgejo.home.lan#url: https://forgejo.example.org#')" runner_leg

@@ -475,6 +475,18 @@ if want runner; then
       sleep 5
       state="$(systemctl is-active "$runner_unit" 2>/dev/null)"
     done
+    # A declared token is a registration waiting for its start. On a machine
+    # that was not registered that start is the timer's (a skipped unit
+    # restarts by nothing), and the timer comes every minute: so that long,
+    # and a half, is waited.
+    if [[ $runner_token == true && $state == inactive ]]; then
+      for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do
+        sleep 5
+        state="$(systemctl is-active "$runner_unit" 2>/dev/null)"
+        [[ $state == inactive ]] || break
+      done
+      info "a registration token is declared, and the runner was not running: waited up to 90 s for the timer to start it (state now: $state)"
+    fi
     # Enabled is not registered. With neither an identity nor a token the
     # unit's condition skips every start (inactive, not failed): the state of
     # a machine between its install and the minting of a token, not a fault

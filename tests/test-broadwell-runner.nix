@@ -372,6 +372,9 @@ in
         f"; printf '%s' '{token}' > /run/secrets/forgejo-runner-registration"
         "; chmod 0400 /run/secrets/forgejo-runner-registration"
     )
+    # The start is the timer's (a skipped unit restarts by nothing): what the
+    # timer runs, run now, rather than wait for its minute.
+    broadwell.systemctl("start forgejo-runner-broadwell-ensure.service")
     broadwell.wait_for_unit(unit, timeout=a_pause)
     broadwell.wait_until_succeeds(
         f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'declared successfully'", timeout=a_registration
