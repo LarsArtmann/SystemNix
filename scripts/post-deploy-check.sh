@@ -1568,21 +1568,21 @@ if $banksync_enabled; then
   banksync_causes="$(journalctl -u bank-sync --since '-26 hours' --no-pager -o cat 2>/dev/null | grep -E 'caused by:' | tail -20 || true)"
   banksync_state="$(bank_sync_sync_state "$banksync_metrics" "$banksync_causes" || true)"
   case "$banksync_state" in
-    clean)
-      report_pass "Bank-Sync - sync cycles clean (sync_errors_total 0)"
-      ;;
-    storage-timeouts\ *)
-      report_warn "Bank-Sync - ${banksync_state#storage-timeouts }"
-      ;;
-    recovered\ *)
-      report_warn "Bank-Sync - ${banksync_state#recovered } (the since-start counter keeps the history until the next restart)"
-      ;;
-    failing\ *)
-      report_fail "Bank-Sync - sync cycles failing: ${banksync_state#failing } (journalctl -u bank-sync -n 100)"
-      ;;
-    *)
-      report_fail "Bank-Sync - sync state unreadable (${banksync_state:-no verdict}): journalctl -u bank-sync -n 100"
-      ;;
+  clean)
+    report_pass "Bank-Sync - sync cycles clean (sync_errors_total 0)"
+    ;;
+  storage-timeouts\ *)
+    report_warn "Bank-Sync - ${banksync_state#storage-timeouts }"
+    ;;
+  recovered\ *)
+    report_warn "Bank-Sync - ${banksync_state#recovered } (the since-start counter keeps the history until the next restart)"
+    ;;
+  failing\ *)
+    report_fail "Bank-Sync - sync cycles failing: ${banksync_state#failing } (journalctl -u bank-sync -n 100)"
+    ;;
+  *)
+    report_fail "Bank-Sync - sync state unreadable (${banksync_state:-no verdict}): journalctl -u bank-sync -n 100"
+    ;;
   esac
   if grep -q '^bank_sync_last_sync_timestamp_seconds' <<<"${banksync_metrics:-}"; then
     report_pass "Bank-Sync - at least one sync succeeded (last-sync timestamp present)"

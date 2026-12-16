@@ -535,10 +535,10 @@ if want runner; then
     for tool in nix go git nodejs curl; do
       # A tool's directory is <hash>-<tool>-<version>/bin in the store path.
       case " $unit_environment " in
-        *"-${tool}-"*/bin:* | *"-${tool}-"*/bin)
-          ok "a job finds ${tool} on the unit's PATH"
-          ;;
-        *) bad "a job finds no ${tool} on the unit's PATH (the unit's environment names no such directory)" ;;
+      *"-${tool}-"*/bin[[:space:]:]*)
+        ok "a job finds ${tool} on the unit's PATH"
+        ;;
+      *) bad "a job finds no ${tool} on the unit's PATH (the unit's environment names no such directory)" ;;
       esac
     done
     nix_config="$(nix config show 2>/dev/null || true)"

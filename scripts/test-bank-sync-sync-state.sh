@@ -45,11 +45,11 @@ leg() {
   local name="$1" expect="$2" marker="$3" got
   got="$(bank_sync_sync_state "$4" "$5")"
   case "$got" in
-    "$expect"*) ;;
-    *)
-      bad "$name: expected '$expect', got '$got'"
-      return
-      ;;
+  "$expect"*) ;;
+  *)
+    bad "$name: expected '$expect', got '$got'"
+    return
+    ;;
   esac
   if [ -n "$marker" ] && ! grep -qE "$marker" <<<"$got"; then
     bad "$name: verdict '$expect' but '$marker' absent: $got"

@@ -246,7 +246,7 @@ Not harvested into `TODO_LIST.md` or `ROADMAP.md`: the three questions in sectio
 After landing:
 
 - `bash scripts/check-todo-system.sh` before and after: rc 0, "OK: TODO queue/library structure clean", 3 WARN lines and 179 unharvested reports both times; this report is now cited by the libraries.
-- The gate's land-parity check ran before the auto-commit had captured the rows and reported all six as missing; each stamped line is present once in the libraries, byte-identical to the batch (`cmp`), so the check is to be re-run after that commit.
+- The gate's land-parity check reports all six rows as missing, before and after the auto-commit. Each stamped line is present once in the libraries, byte-identical to the batch (`cmp`). The cause is in the gate's defaults: its living docs are `TODO_LIST.md`, `ROADMAP.md` and `CHANGELOG.md` (`internal/config/config_defaults.go:12` in the local `docs-gates` checkout), and this repository's `.docs-gates.json` sets only `audit_max`, so the domain libraries are outside the set the check reads. In this repository that check is blind for library rows; the rows are proven by the byte comparison and by the repository's own todo gate.
 - The pre-flight reports that five foreign items would read as harvested through token overlap (accidental, not a harvest): 2026-09-17 00:39 item 9, 2026-09-17 02:54 item 20, 2026-12-08 16:58 item 39, 2026-12-16 03:25 item 12, and one item of 2026-12-16 08:50.
 - The gate's stamp file `.docs-gates-preflight.json` is tracked in this repository; the tool calls it local editor state that should be git-ignored.
 

@@ -259,7 +259,7 @@ true)
   # What a workflow writes after `runs-on`: each label without its type.
   runner_names=""
   for label in $RUNNER_LABELS; do runner_names="$runner_names ${label%%:*}"; done
-  echo "runner         on: jobs whose workflow says runs-on${runner_names}, for ${RUNNER_URL}$( [ "$RUNNER_TOKEN" = true ] && printf ' (registration token declared: the first start registers the runner)')"
+  echo "runner         on: jobs whose workflow says runs-on${runner_names}, for ${RUNNER_URL}$([ "$RUNNER_TOKEN" = true ] && printf ' (registration token declared: the first start registers the runner)')"
   ;;
 *)
   echo "runner         off"
@@ -309,8 +309,8 @@ if [ "$BUILD_HOST" != here ]; then
   # The flake as a store path, with every input of its lock: copied from
   # here, where the credentials that fetch them live. nixos-rebuild would
   # copy the flake alone and leave the inputs to the build host.
-  nix flake archive --to "ssh://${BUILD_HOST}" "${FLAKE}" > /dev/null \
-    || die "the flake and its inputs could not be copied to ${BUILD_HOST}; nothing was ${undone}"
+  nix flake archive --to "ssh://${BUILD_HOST}" "${FLAKE}" >/dev/null ||
+    die "the flake and its inputs could not be copied to ${BUILD_HOST}; nothing was ${undone}"
   build_options=(--build-host "$BUILD_HOST")
 fi
 rebuild_rc=0
