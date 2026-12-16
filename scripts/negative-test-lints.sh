@@ -1017,17 +1017,24 @@ run_case policyguards comment-control browser-policy-guards pass '' \
   'append:flake/parts/checks/browser-policy-guards.nix:# negative-test immunity control'
 
 # ── keepassxc autostart unit: through the Wayland gate, with the vault (2026-12-15) ──
-# The two home-manager assertions in platforms/nixos/desktop/niri-wrapped.nix
+# The four home-manager assertions in platforms/nixos/desktop/niri-wrapped.nix
 # reach the evo-x2 toplevel as "lars profile:" system assertions. A bare
 # start (the shape until 2026-12-12) aborted with a core dump whenever the
 # compositor was down and ran into the start limit on 2026-12-11; a start
 # without the database path shows the welcome screen instead of the vault.
-# Each leg deletes one element of the ExecStart list; the addresses are
-# anchored on the argument lines, so they cannot touch the assertions.
+# ExecStart is ONE string (keepassxcExecStart in that file's let): three legs
+# cut one word of that definition, and the last puts back the three-element
+# list that shipped on 2026-12-15, when home-manager rendered one ExecStart=
+# line per element and systemd refused the unit. The addresses are anchored
+# on the definition line, so they cannot touch the assertions.
 eval_case keepassxcunit bare-exec-start fail 'ExecStart must start through wayland-wait-gate' \
-  'sed:platforms/nixos/desktop/niri-wrapped.nix:/^            (lib.getExe pkgs.wayland-wait-gate)$/d'
+  'sed:platforms/nixos/desktop/niri-wrapped.nix:/^  keepassxcExecStart = / s|\${lib.getExe pkgs.wayland-wait-gate} ||'
 eval_case keepassxcunit vault-missing fail 'ExecStart must name the vault' \
-  'sed:platforms/nixos/desktop/niri-wrapped.nix:/^            (systemdExecArg keepassxcVault)$/d'
+  'sed:platforms/nixos/desktop/niri-wrapped.nix:/^  keepassxcExecStart = / s| \${systemdExecArg keepassxcVault}||'
+eval_case keepassxcunit keepassxc-missing fail 'ExecStart must run' \
+  'sed:platforms/nixos/desktop/niri-wrapped.nix:/^  keepassxcExecStart = / s|\${lib.getExe pkgs.keepassxc} ||'
+eval_case keepassxcunit list-instead-of-string fail 'ExecStart must be ONE string' \
+  'sed:platforms/nixos/desktop/niri-wrapped.nix:/^  keepassxcExecStart = / s|.*|  keepassxcExecStart = [ "${lib.getExe pkgs.wayland-wait-gate}" "${lib.getExe pkgs.keepassxc}" (systemdExecArg keepassxcVault) ];|'
 
 # ── polkit reloads when its unit changes (2026-12-15) ──
 # KeePassXC Quick Unlock's action is a policy file that the running polkitd
