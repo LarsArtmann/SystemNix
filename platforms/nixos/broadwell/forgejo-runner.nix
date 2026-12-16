@@ -166,8 +166,12 @@ let
         exit 1
       fi
       # The pair is read by the unit's own user at every start (the render
-      # leg, the second and last).
-      owner="$(stat -c '%u:%g' "$state")"
+      # leg, the second and last), so it belongs to the owner of the state
+      # directory. That path is a SYMLINK where the unit runs (a dynamic
+      # user's state directory lives under /var/lib/private): `stat` without
+      # -L answers the link's owner, root, and the render leg cannot read
+      # the pair (the VM test found exactly that on 2026-12-16).
+      owner="$(stat -L -c '%u:%g' "$state")"
       printf '%s' "$uuid" > "$state/.uuid"
       printf '%s' "$secret" > "$state/.token"
       chown "$owner" "$state/.uuid" "$state/.token"
