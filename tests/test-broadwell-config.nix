@@ -64,20 +64,6 @@ let
   # The lines of a file where the last one wins (nix.conf).
   linesStartingWith =
     prefix: text: builtins.filter (line: lib.hasPrefix prefix line) (lib.splitString "\n" text);
-  # The position of the first line ending in a text, -1 when there is none.
-  positionOf =
-    suffix: lines:
-    let
-      walk =
-        index: rest:
-        if rest == [ ] then
-          -1
-        else if lib.hasSuffix suffix (builtins.head rest) then
-          index
-        else
-          walk (index + 1) (builtins.tail rest);
-    in
-    walk 0 lines;
 
   larsHome = installed.home-manager.users.lars;
   rcText = larsHome.xdg.configFile."crush/crushrc".text;
@@ -248,10 +234,11 @@ let
       config:
       let
         lines = lib.toList (runnerService config).serviceConfig.ExecStartPre;
-        first = positionOf "-forgejo-runner-broadwell-register/bin/forgejo-runner-broadwell-register " lines;
+        # The register line carries its three arguments after the script.
+        registers = "-forgejo-runner-broadwell-register/bin/forgejo-runner-broadwell-register /nix/store/${config.services.forgejo-runner.package}/bin/act_runner ${config.broadwell.forgejoRunner.stateDir} ${config.broadwell.forgejoRunner.registrationTokenPath}";
       in
       builtins.length lines == 3
-      && first == 0
+      && lib.hasInfix registers (builtins.elemAt lines 0)
       && lib.hasSuffix "-forgejo-runner-broadwell-cache" (builtins.elemAt lines 1)
       && lib.hasSuffix "-forgejo-runner-broadwell-render" (builtins.elemAt lines 2)
       && lib.hasPrefix "+" (builtins.elemAt lines 0)
@@ -367,7 +354,7 @@ let
       module =
         { pkgs, ... }:
         {
-          systemd.services.${runnerName}.path = lib.mkForce [
+          systemd.services.${runnerName}.serviceConfig.path = lib.mkForce [
             pkgs.nix
             pkgs.jq
             pkgs.python3
