@@ -1,4 +1,4 @@
-# Speaker announcements fail with an unprovisioned voice default — root-caused, patched, sandbox-proven; the host verification stalled 1 h 03 m on a worktree mistake; not deployed (2026-12-16 13:34)
+# Speaker announcements fail with an unprovisioned voice default — root-caused, patched, sandbox-proven, DEPLOYED as gen-1063 and verified end to end; the host verification stalled 1 h 03 m on a worktree mistake (2026-12-16 13:34, updated 15:3x)
 
 **Scope:** why Piper TTS to the Google Nest Audio through Home Assistant "does not work", the fix, and the session's own failures. Owner question opened this session; the owner was actively retrying during the diagnosis (14 attempts visible in the recorder DB between 05:33 and 06:05).
 
@@ -40,13 +40,17 @@ Also found while tracing: the owner's 06:14:27 attempt carried an explicit `"voi
 
 Baseline reproduction on the UNPATCHED server (same session): 182 voices advertised; default-voice synthesize 79 chunks OK; alan-low → 84 s of silence → server logs download attempt + `VoiceNotFoundError`, client gets nothing. Server journal timestamps 06:15:03/06:15:07.
 
-## 3. Not done / stalled (a–c)
+## 3. Not done / stalled (a–c) — UPDATE 15:3x: the deploy happened and everything below this line's "not started" list is now done except the upstream filing
 
-### a) FULLY DONE
-- Root cause, end to end, with protocol-level reproduction (§1).
+### a) FULLY DONE (updated 15:3x)
+- Root cause, end to end, with protocol-level reproduction (§1) — plus the §1.4a correction.
 - Patch written, package builds green (60 tests: 55 pass, 5 disabled on purpose), overlay wired, **already committed into master** (by the sweep, §4d).
 - Sandbox functional proof of all three legs (§2 table).
 - Diagnosis evidence preserved under `~/.cache/tts-fix/` (pristine/patched sources, diff, sandbox logs, recorder-DB queries) — nothing under `/tmp`.
+- **DEPLOYED (update 15:3x):** `DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` from a clean worktree at `facc2c941`, `deploy exited code=0` after 3656 s. Toplevel `0yiwbm52…`, generations system-1062/1063, anchored three ways (profile → current-system → boot entry `init=`, `nixos-77d83a…+3.conf`). Battery: 222 PASS / 5 FAIL that match the pre-existing baseline (advisory per deploy.sh's own baseline compare) / 2 storm-suspect.
+- **Discovered on the way:** the 10:05 deploy (another session, from HEAD after my 09:49 sweep-in) had ALREADY carried this patch live since 10:20:40 — its toplevel `w3vkj10…` differed from system-1061 because of my swept-in overlay, which is also why that deploy's tree showed the fix without a named commit. My 14:13 deploy then converged the rest of the committed wave; the wyoming unit needed no restart (unchanged between the two toplevels).
+- **Live verification, all green:** server advertises exactly `['en_GB-cori-high']`; no-voice synthesis (the UI default path) → 90 chunks in 6.39 s on the live server, `tts_get_url` returns a clip URL, and the UI-exact `play_media` with a bare `media-source://tts/tts.piper?message=…` produced a clip the SPEAKER fetched (Caddy: 192.168.1.15, 200, `/api/tts_proxy/…mp3`, Cast UA) at 15:23:41; `script.announce` quiet test spoke at volume 0.08 (restored to 0.45, the recorder's last known); explicit `en_GB-alan-low` → clean Error event `{"code":"VoiceNotFoundError"}` in 0.11 s; zero download attempts in the journal.
+- **Correction (surface: §1.4a):** the `tts.piper` entity was never degraded — it has always carried only `{friendly_name}` (recorder DB, since creation).
 
 ### b) PARTIALLY DONE
 - **Host-level proof that the unit uses the patched package**: the clean-worktree eval was supposed to show `ExecStart` carrying `l5bcsfija…`. It failed and ate 1 h 03 m (§4d) — and the worktree it ran in is now obsolete (HEAD moved past it; my files are in HEAD). Must be redone from a fresh worktree at `b69c0b1a3`.
