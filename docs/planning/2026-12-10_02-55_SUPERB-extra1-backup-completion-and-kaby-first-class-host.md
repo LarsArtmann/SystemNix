@@ -13,16 +13,16 @@
 
 ### 1.1 The backup (the outcome that matters)
 
-| Fact | Value | How it is known |
-| ---- | ----- | --------------- |
-| Source | Crucial P3 Plus 2 TB (`CT2000P3PSSD8`) over a Realtek RTL9210B USB bridge, `/dev/sde2` | `lsblk`, `udevadm`, `smartctl` |
-| Filesystem | APFS, ONE volume `Extra1`, **FileVault yes**, 348.16 GB consumed, **zero snapshots** | `apfsutil /dev/sde2` |
-| Health | SMART PASSED, 0 % used, 423 h, 0 media errors | `smartctl -A -H` |
-| Mount | `~/mnt/extra1`, `fuse ro`, root-only (no `allow_other`) | `findmnt` |
-| Real content | `root/` with `AI` 113.86 GB, `backups` 197.82 GB, `paid-engagements` 3.22 GB, `go-cache` 0.44 GB, **`docker` 8.2 TB logical in 11 SPARSE files**, macOS metadata dirs ~0 | `find -printf '%s'` sums |
-| Destination | `/mnt/pool/archive/extra1-2026-12-09` (btrfs RAID1, 11 TB free), plain files, `lars:users` | `df`, `ls -ld` |
-| Copy state | **RUNNING** since 02:51:36 as `extra1-copy.service`: `rsync -a --sparse --chown=lars:users --chmod=D755,Fu+rw`, 7 excludes, `EXTRA1_VERIFY=1` | `systemctl is-active`, journal |
-| Tooling | `~/.cache/kaby/extra1-copy.sh` — **not in the repo** (this exact loss happened once already: the 2026-12-09 `~/.cache/timemachine-copy/` vanished) | status report §d |
+| Fact         | Value                                                                                                                                                                    | How it is known                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| Source       | Crucial P3 Plus 2 TB (`CT2000P3PSSD8`) over a Realtek RTL9210B USB bridge, `/dev/sde2`                                                                                   | `lsblk`, `udevadm`, `smartctl` |
+| Filesystem   | APFS, ONE volume `Extra1`, **FileVault yes**, 348.16 GB consumed, **zero snapshots**                                                                                     | `apfsutil /dev/sde2`           |
+| Health       | SMART PASSED, 0 % used, 423 h, 0 media errors                                                                                                                            | `smartctl -A -H`               |
+| Mount        | `~/mnt/extra1`, `fuse ro`, root-only (no `allow_other`)                                                                                                                  | `findmnt`                      |
+| Real content | `root/` with `AI` 113.86 GB, `backups` 197.82 GB, `paid-engagements` 3.22 GB, `go-cache` 0.44 GB, **`docker` 8.2 TB logical in 11 SPARSE files**, macOS metadata dirs ~0 | `find -printf '%s'` sums       |
+| Destination  | `/mnt/pool/archive/extra1-2026-12-09` (btrfs RAID1, 11 TB free), plain files, `lars:users`                                                                               | `df`, `ls -ld`                 |
+| Copy state   | **RUNNING** since 02:51:36 as `extra1-copy.service`: `rsync -a --sparse --chown=lars:users --chmod=D755,Fu+rw`, 7 excludes, `EXTRA1_VERIFY=1`                            | `systemctl is-active`, journal |
+| Tooling      | `~/.cache/kaby/extra1-copy.sh` — **not in the repo** (this exact loss happened once already: the 2026-12-09 `~/.cache/timemachine-copy/` vanished)                       | status report §d               |
 
 ### 1.2 What "done" means (the definition this plan verifies against)
 
@@ -72,77 +72,77 @@ kaby install + first boot, the desktop/AI postures proven on hardware, monitorin
 
 Sorted by impact (what it protects) × customer value (what the owner can use), effort as a tiebreaker.
 
-| ID | Task | Impact | Effort | Owner value | Depends on |
-| -- | ---- | ------ | ------ | ----------- | ---------- |
-| A1 | **Finish and verify the Extra1 copy**: watch to completion, read the three verdicts, resolve a diff/zero hit if one appears, record the numbers | Critical | 60-100 min (mostly waiting) | The whole reason for the session | copy running |
-| A2 | **Productize the copy tool**: `scripts/extra1-apfs-copy.sh` + `nix run .#apfs-copy` + shellcheck + a selftest that reuses today's six fixture cases | High (prevents the 2026-12-09 tool loss) | 60-90 min | Repeatable backup of any APFS disk | — |
-| A3 | **kaby toolset + crush**: crush package, 15-20 CLI tools, fish shell, then the config/credential decision from §G.2 | High | 45-75 min | A server the owner can actually work on | §G.2 |
-| A4 | **kaby deterministic network**: NM keyfile profile (192.168.1.152/24, gw .1, DNS .53), single-source host record in `dns-local.nix`, `kaby.home.lan` on evo-x2 **and** rpi3, proven by `dig` against both | High | 45-60 min | Addressability | §G.2 |
-| A5 | **kaby deploy wrapper** `scripts/kaby-deploy.sh` + app (rpi3 shape: build locally, copy closure, switch, probe) | Medium-high | 45-60 min | One-command deploys; repo rule compliance | A4 |
-| A6 | **Install kaby and prove the first boot** from the ISO (labels, `nixos-install --flake /etc/kaby-flake#kaby`), record it in the runbook | Critical for kaby | 60-100 min | The actual machine | physical access |
-| A7 | **kaby observability**: node_exporter with a LAN-scoped firewall accept, Gatus checks, PapDashboard tile, integration entry; re-derive the doc counts | Medium | 60-90 min | Fleet visibility | A6 |
-| A8 | **Unmount + close the backup round**: `sudo umount`, prove no FUSE process, write the copy's numbers into `docs/agents/storage.md`, decide the disk's fate | Medium-high | 30-45 min | A closed loop | A1 |
-| A9 | **Docs hygiene**: `docs/status/README.md` row, harvest §f into `docs/todo/storage.md` + `docs/todo/services.md`, annotate the 2026-12-09 report's Time-Machine premise inline | Medium | 30-45 min | Findability, no split brain | — |
-| A10 | **Triage the two unrelated red checks**: `nix-import-lint` NIL005 on `platforms/nixos/rpi3/default.nix:346/351` (`secrets/netbird-rpi3.yaml` dangling) and `doc-counts` (gatus 343 vs 344) | Medium | 30-60 min | Green gates for everyone | — |
-| A11 | **AI posture on kaby**: soak the IQ2_XS quant on real hardware, measure decode tok/s + RSS, decide CUDA-6.1 vs Vulkan or close as "not worth it" | Medium | 30-60 min (after install) | Usable AI box | A6 |
-| A12 | **Offsite Borg coverage** for the archive copy if §G.3 says yes (`paths += /mnt/pool/archive/extra1-2026-12-09`), then prove the first fire | Medium | 30-60 min | Third copy, off-site | §G.3 |
+| ID  | Task                                                                                                                                                                                                      | Impact                                   | Effort                      | Owner value                               | Depends on      |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------- | ----------------------------------------- | --------------- |
+| A1  | **Finish and verify the Extra1 copy**: watch to completion, read the three verdicts, resolve a diff/zero hit if one appears, record the numbers                                                           | Critical                                 | 60-100 min (mostly waiting) | The whole reason for the session          | copy running    |
+| A2  | **Productize the copy tool**: `scripts/extra1-apfs-copy.sh` + `nix run .#apfs-copy` + shellcheck + a selftest that reuses today's six fixture cases                                                       | High (prevents the 2026-12-09 tool loss) | 60-90 min                   | Repeatable backup of any APFS disk        | —               |
+| A3  | **kaby toolset + crush**: crush package, 15-20 CLI tools, fish shell, then the config/credential decision from §G.2                                                                                       | High                                     | 45-75 min                   | A server the owner can actually work on   | §G.2            |
+| A4  | **kaby deterministic network**: NM keyfile profile (192.168.1.152/24, gw .1, DNS .53), single-source host record in `dns-local.nix`, `kaby.home.lan` on evo-x2 **and** rpi3, proven by `dig` against both | High                                     | 45-60 min                   | Addressability                            | §G.2            |
+| A5  | **kaby deploy wrapper** `scripts/kaby-deploy.sh` + app (rpi3 shape: build locally, copy closure, switch, probe)                                                                                           | Medium-high                              | 45-60 min                   | One-command deploys; repo rule compliance | A4              |
+| A6  | **Install kaby and prove the first boot** from the ISO (labels, `nixos-install --flake /etc/kaby-flake#kaby`), record it in the runbook                                                                   | Critical for kaby                        | 60-100 min                  | The actual machine                        | physical access |
+| A7  | **kaby observability**: node_exporter with a LAN-scoped firewall accept, Gatus checks, PapDashboard tile, integration entry; re-derive the doc counts                                                     | Medium                                   | 60-90 min                   | Fleet visibility                          | A6              |
+| A8  | **Unmount + close the backup round**: `sudo umount`, prove no FUSE process, write the copy's numbers into `docs/agents/storage.md`, decide the disk's fate                                                | Medium-high                              | 30-45 min                   | A closed loop                             | A1              |
+| A9  | **Docs hygiene**: `docs/status/README.md` row, harvest §f into `docs/todo/storage.md` + `docs/todo/services.md`, annotate the 2026-12-09 report's Time-Machine premise inline                             | Medium                                   | 30-45 min                   | Findability, no split brain               | —               |
+| A10 | **Triage the two unrelated red checks**: `nix-import-lint` NIL005 on `platforms/nixos/rpi3/default.nix:346/351` (`secrets/netbird-rpi3.yaml` dangling) and `doc-counts` (gatus 343 vs 344)                | Medium                                   | 30-60 min                   | Green gates for everyone                  | —               |
+| A11 | **AI posture on kaby**: soak the IQ2_XS quant on real hardware, measure decode tok/s + RSS, decide CUDA-6.1 vs Vulkan or close as "not worth it"                                                          | Medium                                   | 30-60 min (after install)   | Usable AI box                             | A6              |
+| A12 | **Offsite Borg coverage** for the archive copy if §G.3 says yes (`paths += /mnt/pool/archive/extra1-2026-12-09`), then prove the first fire                                                               | Medium                                   | 30-60 min                   | Third copy, off-site                      | §G.3            |
 
 ## 4. Task table B — units of at most 12 minutes
 
 All of A1-A12 decomposed. Same ordering logic; each row is one sitting.
 
-| ID | Parent | Task (≤12 min) | Type |
-| -- | ------ | -------------- | ---- |
-| B01 | A1 | `systemctl is-active extra1-copy` and record the throughput; estimate the ETA from bytes-so-far | check |
-| B02 | A1 | Fix the log-check one-liner: `grep -av 'xfr#'` (progress lines flood a terminal and cost a lost reading) | tooling |
-| B03 | A1 | At the end of the copy phase: read rsync's `Number of files` / `total size` block from the log | check |
-| B04 | A1 | Read the list-comparison verdict line; if it says "differ", dump both lists to a file before doing anything else | check |
-| B05 | A1 | Read the zero-file report; copy every path into the runbook with its size | check |
-| B06 | A1 | Wait for the checksum pass; read `verify-*.txt`; empty = PASS | check |
-| B07 | A1 | Record: duration, files, bytes, excludes, zero count, verdicts — one table into `docs/agents/storage.md` | docs |
-| B08 | A2 | `shellcheck -s bash ~/.cache/kaby/extra1-copy.sh`; fix every finding | code |
-| B09 | A2 | Move the script into `scripts/extra1-apfs-copy.sh` (new file; the running unit keeps reading the old path) | code |
-| B10 | A2 | Add an app wrapper in `flake/parts/apps.nix` (`mkApp`, runtimeInputs: coreutils, findutils, gnugrep, rsync, util-linux) | code |
-| B11 | A2 | Extract today's six fixture cases into `scripts/test-extra1-copy.sh` and wire a `checks.*` selftest | test |
-| B12 | A2 | Re-run the selftest from a clean tree and record the verdict in the commit message | test |
-| B13 | A2 | Change `~/.cache/kaby/extra1-copy.sh` into a one-line pointer that execs the repo script (kill the split-brain copy) | code |
-| B14 | A3 | Decide crush's source (nixpkgs `pkgs.crush` 0.104.0 vs NUR, which evo-x2/rpi3 use) per §G.2 | decision |
-| B15 | A3 | Add the package list to `platforms/nixos/kaby/default.nix` with a one-line justification per group | code |
-| B16 | A3 | Enable fish + set `lars`' shell; keep bash as the root shell | code |
-| B17 | A3 | If §G.2 says parity: add Home Manager + `crush-config` input + sops; else document "no config, no keys" explicitly | code/docs |
-| B18 | A3 | Eval + build the desktop-free posture again; confirm no new warnings | verify |
-| B19 | A4 | Add `kabyIP` + `hostRecords` to `platforms/common/dns-local.nix` (single source of truth) | code |
-| B20 | A4 | Consume `hostRecords` in `platforms/nixos/system/dns-blocker-config.nix` (evo-x2) | code |
-| B21 | A4 | Mirror it in `platforms/nixos/rpi3/default.nix` so failover answers identically | code |
-| B22 | A4 | Add the NM keyfile profile to `platforms/nixos/kaby/default.nix` (method manual, address1 + gateway, dns) | code |
-| B23 | A4 | Eval kaby + evo-x2 + rpi3-dns; run the DNS tests if any assert record sets | verify |
-| B24 | A4 | After deploy: `dig kaby.home.lan @192.168.1.53` and `@192.168.1.151` must both answer 192.168.1.152 | verify |
-| B25 | A5 | Copy the rpi3 deploy shape; strip the dnsblockd probes; target from `networking.local.kabyIP` | code |
-| B26 | A5 | Add the `deploy-kaby` app + usage text; shellcheck | code |
-| B27 | A5 | Dry-run against the box once installed; record the exit code + triage output | verify |
-| B28 | A6 | Build a fresh ISO after A3/A4 land; verify `/etc/kaby-flake` still resolves | build |
-| B29 | A6 | Partition/label on the target (2 labels), mount, `nixos-install --no-root-password` | install |
-| B30 | A6 | First boot: prove `kaby.local`, `192.168.1.152`, SSH as `lars` and `root`, `passwd lars` | verify |
-| B31 | A6 | Record the install in the runbook (date, generation, disk model, labels) | docs |
-| B32 | A7 | node_exporter + LAN-scoped `nixos-fw` accept, mirroring the Pi's pattern | code |
-| B33 | A7 | Gatus checks (SSH/health/freshness) + re-derive the endpoint count into the doc stamp | code/docs |
-| B34 | A7 | PapDashboard tile + icon from the pinned pack; keep the coverage assertion green | code |
-| B35 | A7 | Integration registry entry if anything but SSH is exposed | code |
-| B36 | A8 | `sudo umount /home/lars/mnt/extra1`; prove `pgrep -af apfs-fuse` is empty | check |
-| B37 | A8 | Decide (and write down) keep-as-second-copy vs wipe; if wipe, never before B06 passes | decision |
-| B38 | A9 | Add the report row to `docs/status/README.md` after checking the cadence limit | docs |
-| B39 | A9 | Harvest §f into `docs/todo/storage.md` and `docs/todo/services.md` with `**Source:**` pointers | docs |
-| B40 | A9 | ANNOTATE the 2026-12-09 00:14 report inline: "not a Time Machine volume — zero snapshots" + link here | docs |
-| B41 | A10 | Reproduce NIL005 locally; if the file is genuinely missing, decide: create the sops file or drop the reference | triage |
-| B42 | A10 | Re-derive the gatus endpoint count and either stamp it or revert the stray endpoint | triage |
-| B43 | A11 | Copy IQ2_XS to kaby, enable `kaby.ai.enable`, deploy, `curl /v1/models` | install |
-| B44 | A11 | Measure decode tok/s and RSS on a 500-token generation; write the numbers into the runbook | measure |
-| B45 | A11 | Close or re-open the CUDA/Vulkan decision row with the measurement | decision |
-| B46 | A12 | If yes: add the path to `offsite-borg.paths`, deploy, prove the first archive | code |
-| B47 | A12 | If no: write the decision into the runbook and the TODO row so it stops being asked | docs |
-| B48 | ALL | Add the three new traps to AGENTS.md (apfs `st_blocks=0`, `systemd-run` PATH, sparse-vs-dense) | docs |
-| B49 | ALL | Trash the `/var/tmp/extra1-fixture*` dirs (including the 8 GiB sparse file) and verify | cleanup |
-| B50 | ALL | Final `git status` + commit + push; confirm the daemon did not sweep another session's files into the commit | housekeeping |
+| ID  | Parent | Task (≤12 min)                                                                                                          | Type         |
+| --- | ------ | ----------------------------------------------------------------------------------------------------------------------- | ------------ |
+| B01 | A1     | `systemctl is-active extra1-copy` and record the throughput; estimate the ETA from bytes-so-far                         | check        |
+| B02 | A1     | Fix the log-check one-liner: `grep -av 'xfr#'` (progress lines flood a terminal and cost a lost reading)                | tooling      |
+| B03 | A1     | At the end of the copy phase: read rsync's `Number of files` / `total size` block from the log                          | check        |
+| B04 | A1     | Read the list-comparison verdict line; if it says "differ", dump both lists to a file before doing anything else        | check        |
+| B05 | A1     | Read the zero-file report; copy every path into the runbook with its size                                               | check        |
+| B06 | A1     | Wait for the checksum pass; read `verify-*.txt`; empty = PASS                                                           | check        |
+| B07 | A1     | Record: duration, files, bytes, excludes, zero count, verdicts — one table into `docs/agents/storage.md`                | docs         |
+| B08 | A2     | `shellcheck -s bash ~/.cache/kaby/extra1-copy.sh`; fix every finding                                                    | code         |
+| B09 | A2     | Move the script into `scripts/extra1-apfs-copy.sh` (new file; the running unit keeps reading the old path)              | code         |
+| B10 | A2     | Add an app wrapper in `flake/parts/apps.nix` (`mkApp`, runtimeInputs: coreutils, findutils, gnugrep, rsync, util-linux) | code         |
+| B11 | A2     | Extract today's six fixture cases into `scripts/test-extra1-copy.sh` and wire a `checks.*` selftest                     | test         |
+| B12 | A2     | Re-run the selftest from a clean tree and record the verdict in the commit message                                      | test         |
+| B13 | A2     | Change `~/.cache/kaby/extra1-copy.sh` into a one-line pointer that execs the repo script (kill the split-brain copy)    | code         |
+| B14 | A3     | Decide crush's source (nixpkgs `pkgs.crush` 0.104.0 vs NUR, which evo-x2/rpi3 use) per §G.2                             | decision     |
+| B15 | A3     | Add the package list to `platforms/nixos/kaby/default.nix` with a one-line justification per group                      | code         |
+| B16 | A3     | Enable fish + set `lars`' shell; keep bash as the root shell                                                            | code         |
+| B17 | A3     | If §G.2 says parity: add Home Manager + `crush-config` input + sops; else document "no config, no keys" explicitly      | code/docs    |
+| B18 | A3     | Eval + build the desktop-free posture again; confirm no new warnings                                                    | verify       |
+| B19 | A4     | Add `kabyIP` + `hostRecords` to `platforms/common/dns-local.nix` (single source of truth)                               | code         |
+| B20 | A4     | Consume `hostRecords` in `platforms/nixos/system/dns-blocker-config.nix` (evo-x2)                                       | code         |
+| B21 | A4     | Mirror it in `platforms/nixos/rpi3/default.nix` so failover answers identically                                         | code         |
+| B22 | A4     | Add the NM keyfile profile to `platforms/nixos/kaby/default.nix` (method manual, address1 + gateway, dns)               | code         |
+| B23 | A4     | Eval kaby + evo-x2 + rpi3-dns; run the DNS tests if any assert record sets                                              | verify       |
+| B24 | A4     | After deploy: `dig kaby.home.lan @192.168.1.53` and `@192.168.1.151` must both answer 192.168.1.152                     | verify       |
+| B25 | A5     | Copy the rpi3 deploy shape; strip the dnsblockd probes; target from `networking.local.kabyIP`                           | code         |
+| B26 | A5     | Add the `deploy-kaby` app + usage text; shellcheck                                                                      | code         |
+| B27 | A5     | Dry-run against the box once installed; record the exit code + triage output                                            | verify       |
+| B28 | A6     | Build a fresh ISO after A3/A4 land; verify `/etc/kaby-flake` still resolves                                             | build        |
+| B29 | A6     | Partition/label on the target (2 labels), mount, `nixos-install --no-root-password`                                     | install      |
+| B30 | A6     | First boot: prove `kaby.local`, `192.168.1.152`, SSH as `lars` and `root`, `passwd lars`                                | verify       |
+| B31 | A6     | Record the install in the runbook (date, generation, disk model, labels)                                                | docs         |
+| B32 | A7     | node_exporter + LAN-scoped `nixos-fw` accept, mirroring the Pi's pattern                                                | code         |
+| B33 | A7     | Gatus checks (SSH/health/freshness) + re-derive the endpoint count into the doc stamp                                   | code/docs    |
+| B34 | A7     | PapDashboard tile + icon from the pinned pack; keep the coverage assertion green                                        | code         |
+| B35 | A7     | Integration registry entry if anything but SSH is exposed                                                               | code         |
+| B36 | A8     | `sudo umount /home/lars/mnt/extra1`; prove `pgrep -af apfs-fuse` is empty                                               | check        |
+| B37 | A8     | Decide (and write down) keep-as-second-copy vs wipe; if wipe, never before B06 passes                                   | decision     |
+| B38 | A9     | Add the report row to `docs/status/README.md` after checking the cadence limit                                          | docs         |
+| B39 | A9     | Harvest §f into `docs/todo/storage.md` and `docs/todo/services.md` with `**Source:**` pointers                          | docs         |
+| B40 | A9     | ANNOTATE the 2026-12-09 00:14 report inline: "not a Time Machine volume — zero snapshots" + link here                   | docs         |
+| B41 | A10    | Reproduce NIL005 locally; if the file is genuinely missing, decide: create the sops file or drop the reference          | triage       |
+| B42 | A10    | Re-derive the gatus endpoint count and either stamp it or revert the stray endpoint                                     | triage       |
+| B43 | A11    | Copy IQ2_XS to kaby, enable `kaby.ai.enable`, deploy, `curl /v1/models`                                                 | install      |
+| B44 | A11    | Measure decode tok/s and RSS on a 500-token generation; write the numbers into the runbook                              | measure      |
+| B45 | A11    | Close or re-open the CUDA/Vulkan decision row with the measurement                                                      | decision     |
+| B46 | A12    | If yes: add the path to `offsite-borg.paths`, deploy, prove the first archive                                           | code         |
+| B47 | A12    | If no: write the decision into the runbook and the TODO row so it stops being asked                                     | docs         |
+| B48 | ALL    | Add the three new traps to AGENTS.md (apfs `st_blocks=0`, `systemd-run` PATH, sparse-vs-dense)                          | docs         |
+| B49 | ALL    | Trash the `/var/tmp/extra1-fixture*` dirs (including the 8 GiB sparse file) and verify                                  | cleanup      |
+| B50 | ALL    | Final `git status` + commit + push; confirm the daemon did not sweep another session's files into the commit            | housekeeping |
 
 ## 5. Execution graph
 

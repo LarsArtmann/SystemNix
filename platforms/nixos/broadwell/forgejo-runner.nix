@@ -308,6 +308,22 @@ in
       default = "${unit}.service";
       description = "The runner's unit, for the verify script and the docs.";
     };
+
+    nixBuildJobs = lib.mkOption {
+      type = lib.types.ints.unsigned;
+      default = 1;
+      description = ''
+        How many derivations nix builds at once on this machine while it runs
+        CI. nix.conf puts extraOptions last and the last line wins, so this
+        replaces the shared setting, which is evo-x2's (4).
+      '';
+    };
+
+    nixBuildCores = lib.mkOption {
+      type = lib.types.ints.unsigned;
+      default = 4;
+      description = "How many threads one build gets (this machine has four: two cores, hyperthreading).";
+    };
   };
 
   config =
@@ -352,8 +368,8 @@ in
         extraOptions = lib.mkAfter ''
 
           # broadwell runs CI on two cores (forgejo-runner.nix)
-          build-max-jobs = 1
-          cores = 4
+          build-max-jobs = ${toString cfg.nixBuildJobs}
+          cores = ${toString cfg.nixBuildCores}
         '';
         # The daily GC (nix-gc.timer) stops deleting at this much free space:
         # with the shared 30 GB a CI store could grow to 430 GB. 150 GB keeps

@@ -122,6 +122,9 @@ verify() {
     printf 'ARMED=%s\n' "$ARMED"
     printf 'HEALTH=%s\nKEY_PATH=%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")"
     printf 'LAN_ADDRESS1=%s\nLAN_DNS=%s\n' "$(quote "$LAN_ADDRESS1")" "$(quote "$LAN_DNS")"
+    printf 'RUNNER=%s\nRUNNER_TOKEN=%s\n' "$RUNNER" "$RUNNER_TOKEN"
+    printf 'RUNNER_URL=%s\nRUNNER_UNIT=%s\nRUNNER_STATE=%s\n' "$(quote "$RUNNER_URL")" "$(quote "$RUNNER_UNIT")" "$(quote "$RUNNER_STATE")"
+    printf 'RUNNER_LABELS=%s\nRUNNER_JOBS=%s\nRUNNER_CORES=%s\n' "$(quote "$RUNNER_LABELS")" "$(quote "$RUNNER_JOBS")" "$(quote "$RUNNER_CORES")"
     [ "$VERIFY_EXPECTED" = false ] || printf 'EXPECTED=%s\n' "$(quote "$toplevel")"
     [ "$VERIFY_CALLS" = true ] && printf 'CALL=1\nCRUSH=1\n'
     cat "$verify_script"
@@ -202,6 +205,7 @@ facts="$(nix eval --json "${FLAKE}#nixosConfigurations.broadwell" \
     key_path = c.config.broadwell.crush.clientKeyPath;
     door = c.config.broadwell.crush.aiMeterHealthUrl;
     lan = c.config.networking.networkmanager.ensureProfiles.profiles.broadwell-lan.ipv4 or null;
+    runner = c.config.broadwell.forgejoRunner or null;
   }')" || die "the broadwell configuration did not evaluate; nothing was deployed"
 BROADWELL_ADDRESS="$(printf '%s' "$facts" | jq -r .address)"
 ARMED="$(printf '%s' "$facts" | jq -r .armed)"
@@ -210,6 +214,14 @@ KEY_PATH="$(printf '%s' "$facts" | jq -r .key_path)"
 DOOR="$(printf '%s' "$facts" | jq -r .door)"
 LAN_ADDRESS1="$(printf '%s' "$facts" | jq -r '.lan.address1 // ""')"
 LAN_DNS="$(printf '%s' "$facts" | jq -r '.lan.dns // ""')"
+RUNNER="$(printf '%s' "$facts" | jq -r '.runner.enable // false')"
+RUNNER_TOKEN="$(printf '%s' "$facts" | jq -r '.runner.registrationArmed // false')"
+RUNNER_URL="$(printf '%s' "$facts" | jq -r '.runner.url // ""')"
+RUNNER_UNIT="$(printf '%s' "$facts" | jq -r '.runner.unit // ""')"
+RUNNER_STATE="$(printf '%s' "$facts" | jq -r '.runner.stateDir // ""')"
+RUNNER_LABELS="$(printf '%s' "$facts" | jq -r '.runner.labels // ""')"
+RUNNER_JOBS="$(printf '%s' "$facts" | jq -r '.runner.nixBuildJobs // ""')"
+RUNNER_CORES="$(printf '%s' "$facts" | jq -r '.runner.nixBuildCores // ""')"
 
 TARGET="${BROADWELL_TARGET:-root@${BROADWELL_ADDRESS}}"
 
@@ -226,6 +238,14 @@ false)
   ;;
 esac
 echo "ai-meter door  ${DOOR}"
+case "$RUNNER" in
+true)
+  echo "runner         on: jobs whose workflow says runs-on ${RUNNER_LABELS//:/ }, for ${RUNNER_URL}$( [ "$RUNNER_TOKEN" = true ] && printf ' (registration token declared: the first start registers the runner)')"
+  ;;
+*)
+  echo "runner         off"
+  ;;
+esac
 if [ -z "$LAN_ADDRESS1" ] || [ -z "$LAN_DNS" ]; then
   die "the broadwell configuration declares no static profile broadwell-lan (broadwell.staticAddress.enable); nothing was deployed"
 fi
@@ -247,13 +267,13 @@ if [ "$ACTION" = verify ]; then
   verify
 fi
 
-# Armed means the key file is encrypted for the recipient `.sops.yaml` binds
-# to this host. That binding is a claim about the machine; this proves it,
-# before anything is copied. sops-nix installs every secret in one
-# transaction, so a file the machine cannot decrypt fails the activation. The
-# recipient is derived here from the PUBLIC key the machine hands out: no
-# private key leaves it.
-if [ "$ARMED" = true ]; then
+# Armed means a key file is encrypted for the recipient `.sops.yaml` binds to
+# this host (the ai-meter client key, or the runner's registration token).
+# That binding is a claim about the machine; this proves it, before anything
+# is copied. sops-nix installs every secret in one transaction, so a file the
+# machine cannot decrypt fails the activation. The recipient is derived here
+# from the PUBLIC key the machine hands out: no private key leaves it.
+if [ "$ARMED" = true ] || [ "$RUNNER_TOKEN" = true ]; then
   live_recipient="$(
     ssh "${ssh_options[@]}" "$TARGET" 'cat /etc/ssh/ssh_host_ed25519_key.pub' |
       ssh-to-age
@@ -284,6 +304,7 @@ if [ "$ACTION" = "switch" ]; then
       for unit in sshd NetworkManager greetd home-manager-lars; do
         printf '%-20s %s\n' "$unit" "$(systemctl is-active "$unit" 2>&1)"
       done
+      printf '%-20s %s\n' "runner" "$(systemctl is-active "$RUNNER_UNIT" 2>&1)"
       # sops-nix adds no unit for an empty secrets set, so the key file is the fact.
       if [ -e "$KEY_PATH" ]; then state=rendered; else state="not rendered"; fi
       printf '%-20s %s\n' "client key" "${state}"
@@ -300,7 +321,7 @@ PROBE
   )"
   probe_rc=0
   # The door's URL and the key's path ride stdin in front of the script.
-  printf 'DOOR=%s\nKEY_PATH=%s\n%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$probe_script" |
+  printf 'DOOR=%s\nKEY_PATH=%s\nRUNNER_UNIT=%s\n%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$(quote "$RUNNER_UNIT")" "$probe_script" |
     ssh "${ssh_options[@]}" "$TARGET" 'bash -s' || probe_rc=$?
   if [ "$probe_rc" -ne 0 ]; then
     echo "✗ nixos-rebuild exited 0, but the post-switch probe could not run (ssh exit code ${probe_rc}): broadwell may be restarting its network or sshd, or it may be stuck. Check it by hand before you trust it; on its console or over ssh, nixos-rebuild switch --rollback puts the previous generation back"
