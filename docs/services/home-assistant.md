@@ -172,6 +172,13 @@ If the instance is ever rebuilt (`/var/lib/hass` removed), the first-start steps
 5. Read the values under Developer Tools > States with the filter `metered`.
 6. Make the announcements' two entries again if they are not there (Making the speaker speak below): Wyoming by hand, and Google Cast too when it has not appeared by itself after a few minutes (it did within a minute on a fresh scratch instance, but not within 36 minutes on the live instance after a restart).
 
+Pairing the television (the webOS integration; `services.home-assistant.displays.television.enable`, on for evo-x2 since `bf4c28ebe` on 2026-12-16, deploy pending at 16:30). The integration takes no YAML: it is set up once in the interface and keeps its key in the config store, like the Shelly entry.
+
+1. The television on and on the network (it answered at `192.168.1.10` on 2026-12-14).
+2. Settings > Devices & services > Add integration > LG webOS TV. Type the television's address and select Submit.
+3. The television asks whether Home Assistant may connect. Accept with its remote: the form waits for that answer.
+4. Afterwards `media_player.<its name>` is there (on or off, the volume, the app in front), and the entry sits in `.storage/core.config_entries`. The build already proved that the integration loads: the config check lists `webostv` under `config_flows`.
+
 Answering the cost question with the plug:
 
 - Put the plug on the display that is in auto-off mode. Read `sensor.metered_plug_power` in each state of that display (desktop idle, SDR video, HDR video, standby).

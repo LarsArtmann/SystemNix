@@ -90,3 +90,8 @@ Nothing of the task. Three things wait on the owner (section g).
 - Battery by hand: `~/.cache/lg-monitor/live/battery-040454.log`; check builds `~/.cache/lg-monitor/live/checks-build.log`.
 - Sources: `~/.cache/lg-monitor/sources/` (LG pages, ddcutil issue 419).
 - Deploy logs named above under `/var/log/systemnix-deploys/`.
+
+## Amendment 2026-12-16 16:30
+
+- The battery repair is proven inside two real deploys of this day (10:05 and 14:13: §29 with four PASS, then the summary line). See b) 1 of the [08:30 report](./2026-12-16_08-30_lg-displays-full-status-work-committed-live-fix-verified-guarded-battery-waits-for-a-real-deploy-two-test-leftovers-removed-status-self-review.md).
+- Section g) 1 read the 24.7 W as the monitor's draw while it idles. The plug's recorder says otherwise: the monitor's standby reads 0.0 W, and the 24.7 W were a picture at brightness 30 all night. A DDC/CI standby write has no saving behind it. The dashboard's card carries the correction; the data is in the amendment of the 08:30 report.
