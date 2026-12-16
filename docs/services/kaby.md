@@ -130,6 +130,12 @@ Nothing of this ran on the box: the first boot is still the first proof. The scr
 That is not the toplevel `nix eval --raw .#nixosConfigurations.kaby.config.system.build.toplevel` prints, because the
 override changes the derivation, so the equality of the image path holds again only after the first `deploy-kaby`.
 
+**One gap in the generation on the disk:** its initrd has 59 module files and no `uas.ko` (read from the archive itself),
+while the enclosure on evo-x2 attaches as `uas` (`scsi host1: uas` in the kernel log). So generation 1 boots the disk
+from an M.2 slot (`nvme`) or on SATA (`ahci`), and from a USB enclosure only if the kernel drives that bridge with
+`usb-storage`. `uas` is in `hardware.nix` since 2026-12-16: the next generation's initrd carries it (60 module files,
+proven by a build), and it reaches the disk with the first `deploy-kaby`.
+
 **Why the override belongs in every install that runs on another machine:** `nixos-enter` binds `/sys` into its chroot
 RECURSIVELY, so bootctl inside can reach the EFI variables of the machine that runs the installer. With the option at
 its default, `true`, `bootctl install` would have written a boot entry for the USB disk into evo-x2's firmware and put

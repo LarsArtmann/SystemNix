@@ -86,6 +86,11 @@ let
     pkgs.curl
   ];
 
+  # What the runner is really given, after every module had its say: the
+  # two assertions below read this, not the option, so a second definition of
+  # the labels cannot go round them.
+  runnerLabels = config.services.forgejo-runner.instances.${name}.settings.runner.labels or [ ];
+
   runnerSettings = {
     # debug, for the reason evo-x2 gives: at info the journal is silent
     # between a task's receipt and its end; debug adds the job's own progress.
@@ -330,11 +335,12 @@ in
     lib.mkIf cfg.enable {
       assertions = [
         {
-          assertion = cfg.labels != [ ] && builtins.all (label: lib.hasSuffix ":host" label) cfg.labels;
+          assertion =
+          runnerLabels != [ ] && builtins.all (label: lib.hasSuffix ":host" label) runnerLabels;
           message = "broadwell.forgejoRunner.labels must name host labels (\"name:host\"): this box has no container runtime, got ${lib.concatStringsSep ", " cfg.labels}";
         }
         {
-          assertion = !builtins.any (label: lib.hasPrefix "native" label) cfg.labels;
+          assertion = !builtins.any (label: lib.hasPrefix "native" label) runnerLabels;
           message = "broadwell.forgejoRunner.labels must not carry evo-x2's label `native`: workflows on it name paths that exist on evo-x2 only (docs/services/broadwell.md, \"The runner\")";
         }
         {

@@ -56,19 +56,19 @@ Previous reports on this unit: [2026-12-16 09:45](./2026-12-16_09-45_helium-pass
 
 ## a) FULLY DONE
 
-| What | Evidence | Where |
-| --- | --- | --- |
-| `ExecStart` of `keepassxc.service` is one string, pinned by four assertions on the rendered lines | `864125f4f`, `70f90f290`; live in generation 1062; proven 13:29 | `platforms/nixos/desktop/niri-wrapped.nix` |
-| Audit class 12: a unit that is not `Type=oneshot` and renders several `ExecStart=` lines fails the evaluation (system units, NixOS user units, every home-manager user's units) | `6442c8713`; silent on four hosts (probe about 05:50); the evo-x2 evaluation of the deployed tree passed in the owner's battery | `modules/nixos/services/systemd-shape-audit.nix` |
-| Four `keepassxcunit` legs and two `shapeaudit` legs; one old `shapeaudit` leg repaired (GNU sed 4.10 rejects `\{`) | 4 of 4 and 6 of 6; `41fc27865`, `1e37c6942` | `scripts/negative-test-lints.sh` |
-| SigNoz rule "KeePassXC not running while a browser is connected", and the gauge's HELP text names it | `26d5b7e67`, `0b73c6655`; rule file in the deploy's ADDED list, 80 rules provisioned | `modules/nixos/services/_signoz-alerts.nix`, `system-health.nix` |
-| T11: polkit reads the Quick Unlock action after every switch | live since 2026-12-15 22:14; reloaded 10:20:38, PID 2019 unchanged, `pkaction` prints the action | `modules/nixos/desktop/keepassxc-quick-unlock.nix` |
-| Two vault gauges, honest | `system_keepassxc_running 1`, `system_keepassxc_proxy_alive 1` at 13:49 | `system-health.nix` |
-| The handover: transient unit stopped, the real unit started, proven | 13:29:27; transient unit `not-found` | live |
-| Lessons written: "An `ExecStart` list is a list of lines" and the corrected "GUI user units start through the Wayland gate" | `e24fba5e0`, `86686bf73` | `docs/agents/systemd.md`, `docs/agents/desktop.md` |
-| CHANGELOG (new entry, the 2026-12-15 entry corrected), FEATURES row, the "Wayland gate" term, the plan's rows T10.7, T10.8, T11.6 and its marker, the reports of 03:25 and 09:45 with their README rows and update banners | `d635a3faf`, `86686bf73`, `3a6121677`, `5be89d520` | CHANGELOG, FEATURES, `docs/DOMAIN_LANGUAGE.md`, the plan, `docs/status/` |
-| The Quick Unlock library row ticked, the availability row restamped `[blocked:user]`, one decision row for the vault's master copy | committed with `5be89d520` or earlier | `docs/todo/desktop.md` |
-| Cleanup: watcher stopped, tmux server gone, deploy worktree removed, scratch directory trashed | the commands of the scope line | `~/.cache/helium-passkeys/` (gone) |
+| What                                                                                                                                                                                                                       | Evidence                                                                                                                        | Where                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `ExecStart` of `keepassxc.service` is one string, pinned by four assertions on the rendered lines                                                                                                                          | `864125f4f`, `70f90f290`; live in generation 1062; proven 13:29                                                                 | `platforms/nixos/desktop/niri-wrapped.nix`                               |
+| Audit class 12: a unit that is not `Type=oneshot` and renders several `ExecStart=` lines fails the evaluation (system units, NixOS user units, every home-manager user's units)                                            | `6442c8713`; silent on four hosts (probe about 05:50); the evo-x2 evaluation of the deployed tree passed in the owner's battery | `modules/nixos/services/systemd-shape-audit.nix`                         |
+| Four `keepassxcunit` legs and two `shapeaudit` legs; one old `shapeaudit` leg repaired (GNU sed 4.10 rejects `\{`)                                                                                                         | 4 of 4 and 6 of 6; `41fc27865`, `1e37c6942`                                                                                     | `scripts/negative-test-lints.sh`                                         |
+| SigNoz rule "KeePassXC not running while a browser is connected", and the gauge's HELP text names it                                                                                                                       | `26d5b7e67`, `0b73c6655`; rule file in the deploy's ADDED list, 80 rules provisioned                                            | `modules/nixos/services/_signoz-alerts.nix`, `system-health.nix`         |
+| T11: polkit reads the Quick Unlock action after every switch                                                                                                                                                               | live since 2026-12-15 22:14; reloaded 10:20:38, PID 2019 unchanged, `pkaction` prints the action                                | `modules/nixos/desktop/keepassxc-quick-unlock.nix`                       |
+| Two vault gauges, honest                                                                                                                                                                                                   | `system_keepassxc_running 1`, `system_keepassxc_proxy_alive 1` at 13:49                                                         | `system-health.nix`                                                      |
+| The handover: transient unit stopped, the real unit started, proven                                                                                                                                                        | 13:29:27; transient unit `not-found`                                                                                            | live                                                                     |
+| Lessons written: "An `ExecStart` list is a list of lines" and the corrected "GUI user units start through the Wayland gate"                                                                                                | `e24fba5e0`, `86686bf73`                                                                                                        | `docs/agents/systemd.md`, `docs/agents/desktop.md`                       |
+| CHANGELOG (new entry, the 2026-12-15 entry corrected), FEATURES row, the "Wayland gate" term, the plan's rows T10.7, T10.8, T11.6 and its marker, the reports of 03:25 and 09:45 with their README rows and update banners | `d635a3faf`, `86686bf73`, `3a6121677`, `5be89d520`                                                                              | CHANGELOG, FEATURES, `docs/DOMAIN_LANGUAGE.md`, the plan, `docs/status/` |
+| The Quick Unlock library row ticked, the availability row restamped `[blocked:user]`, one decision row for the vault's master copy                                                                                         | committed with `5be89d520` or earlier                                                                                           | `docs/todo/desktop.md`                                                   |
+| Cleanup: watcher stopped, tmux server gone, deploy worktree removed, scratch directory trashed                                                                                                                             | the commands of the scope line                                                                                                  | `~/.cache/helium-passkeys/` (gone)                                       |
 
 ## b) PARTIALLY DONE
 
@@ -113,32 +113,32 @@ Previous reports on this unit: [2026-12-16 09:45](./2026-12-16_09-45_helium-pass
 
 Impact first. "Owner" marks what only the owner can do or decide.
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Owner: one real login on evo-x2: one KeePassXC, unlock or Quick Unlock, a passkey in Helium; say what happened | Critical | S | Feature |
-| 2 | Add a `LoadState` sweep of the primary user's enabled user units to `scripts/post-deploy-check.sh`; `bad-setting` fails the battery | High | M | Quality |
-| 3 | Triage the five smoke failures of the 10:05 deploy, bank-sync first (the new one) | High | M | Bug |
-| 4 | Read the rule "KeePassXC not running while a browser is connected" back from the live SigNoz rules | Medium | S | Quality |
-| 5 | Check the vault's place in the backup sets: the home snapshots and the offsite Borg job | High | S | Quality |
-| 6 | Read `helium-launch` in `niri-wrapped.nix`: does it wait for the compositor? If not, gate it as KeePassXC is | Medium | S | Feature |
-| 7 | Owner: decide the storm's sources: the Forgejo runner and the projects-management daemon are the writers the guard names; pause or cap them, or accept the storm | High | decision | Decision |
-| 8 | Harvest the open items of this section into the domain libraries when the queue is under its cap | Medium | M | Documentation |
-| 9 | Run `bash scripts/check-todo-system.sh` and the docs-gates battery to completion in a calm window; fix what my rows raise | Medium | S | Quality |
-| 10 | Find why the DMS polkit agent loses its slot at a switch (every battery since 2026-12-13) and make it re-register, or let the check heal it | High | M | Bug |
-| 11 | Owner: O3, the comment on keepassxc#10471: go or no go | Medium | S | Decision |
-| 12 | Owner: which KeePassXC database is master, and whether the MacBook syncs with it | High | S | Decision |
-| 13 | Track `platforms/nixos/secrets/netbird-rpi3.yaml` with `git add -f` and commit at once, so `nix-import-lint` is green | Medium | S | Cleanup |
-| 14 | `browser-history-agent.service` exits 1 when the server rejects its visits; make a rejected batch a warning, or find why they are rejected | Medium | S | Bug |
-| 15 | Close the plan after the owner's login: T04, T20, `scripts/plan-marker.sh <plan> done` | Medium | S | Documentation |
-| 16 | The MacBook steps of the plan (the passkey policy is staged for it) | Medium | M | Feature |
-| 17 | llama-chat: a model was loaded at rest at 10:42; find which request loaded it, and whether the battery's own check does | Medium | S | Bug |
-| 18 | node-exporter logs 845 lines a minute; find the line and silence it | Medium | S | Bug |
-| 19 | cvagent scan has not converged in 26 hours | Medium | M | Bug |
-| 20 | Home Trash holds 19 GB (the battery warns from 10 GB) | Low | S | Cleanup |
-| 21 | A tree check that parses every audit file (`nix-instantiate --parse`) | Medium | S | Quality |
-| 22 | A build-time check that reads the rendered `keepassxc.service` (optional beside the eval assertions) | Low | S | Quality |
-| 23 | The plan file is not `dprint`-canonical in lines 13 to 20: escape the pipe inside the code span first, then format | Low | S | Cleanup |
-| 24 | Auto-Type under niri: decide whether KeePassXC's global Auto-Type is wanted (the portal has no keyboard input) | Low | M | Feature |
+| #  | Task                                                                                                                                                             | Impact   | Effort   | Category      |
+| -- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------- | ------------- |
+| 1  | Owner: one real login on evo-x2: one KeePassXC, unlock or Quick Unlock, a passkey in Helium; say what happened                                                   | Critical | S        | Feature       |
+| 2  | Add a `LoadState` sweep of the primary user's enabled user units to `scripts/post-deploy-check.sh`; `bad-setting` fails the battery                              | High     | M        | Quality       |
+| 3  | Triage the five smoke failures of the 10:05 deploy, bank-sync first (the new one)                                                                                | High     | M        | Bug           |
+| 4  | Read the rule "KeePassXC not running while a browser is connected" back from the live SigNoz rules                                                               | Medium   | S        | Quality       |
+| 5  | Check the vault's place in the backup sets: the home snapshots and the offsite Borg job                                                                          | High     | S        | Quality       |
+| 6  | Read `helium-launch` in `niri-wrapped.nix`: does it wait for the compositor? If not, gate it as KeePassXC is                                                     | Medium   | S        | Feature       |
+| 7  | Owner: decide the storm's sources: the Forgejo runner and the projects-management daemon are the writers the guard names; pause or cap them, or accept the storm | High     | decision | Decision      |
+| 8  | Harvest the open items of this section into the domain libraries when the queue is under its cap                                                                 | Medium   | M        | Documentation |
+| 9  | Run `bash scripts/check-todo-system.sh` and the docs-gates battery to completion in a calm window; fix what my rows raise                                        | Medium   | S        | Quality       |
+| 10 | Find why the DMS polkit agent loses its slot at a switch (every battery since 2026-12-13) and make it re-register, or let the check heal it                      | High     | M        | Bug           |
+| 11 | Owner: O3, the comment on keepassxc#10471: go or no go                                                                                                           | Medium   | S        | Decision      |
+| 12 | Owner: which KeePassXC database is master, and whether the MacBook syncs with it                                                                                 | High     | S        | Decision      |
+| 13 | Track `platforms/nixos/secrets/netbird-rpi3.yaml` with `git add -f` and commit at once, so `nix-import-lint` is green                                            | Medium   | S        | Cleanup       |
+| 14 | `browser-history-agent.service` exits 1 when the server rejects its visits; make a rejected batch a warning, or find why they are rejected                       | Medium   | S        | Bug           |
+| 15 | Close the plan after the owner's login: T04, T20, `scripts/plan-marker.sh <plan> done`                                                                           | Medium   | S        | Documentation |
+| 16 | The MacBook steps of the plan (the passkey policy is staged for it)                                                                                              | Medium   | M        | Feature       |
+| 17 | llama-chat: a model was loaded at rest at 10:42; find which request loaded it, and whether the battery's own check does                                          | Medium   | S        | Bug           |
+| 18 | node-exporter logs 845 lines a minute; find the line and silence it                                                                                              | Medium   | S        | Bug           |
+| 19 | cvagent scan has not converged in 26 hours                                                                                                                       | Medium   | M        | Bug           |
+| 20 | Home Trash holds 19 GB (the battery warns from 10 GB)                                                                                                            | Low      | S        | Cleanup       |
+| 21 | A tree check that parses every audit file (`nix-instantiate --parse`)                                                                                            | Medium   | S        | Quality       |
+| 22 | A build-time check that reads the rendered `keepassxc.service` (optional beside the eval assertions)                                                             | Low      | S        | Quality       |
+| 23 | The plan file is not `dprint`-canonical in lines 13 to 20: escape the pipe inside the code span first, then format                                               | Low      | S        | Cleanup       |
+| 24 | Auto-Type under niri: decide whether KeePassXC's global Auto-Type is wanted (the portal has no keyboard input)                                                   | Low      | M        | Feature       |
 
 Harvest: items 12 and 7 are decisions; item 12 has its library row (`docs/todo/desktop.md`), item 7 waits for the owner. The actionable items 2 to 6, 9, 10, 13 to 24 are deliberately not in `TODO_LIST.md` at authoring time: the queue is above its cap (3600 open rows, `BACKLOG_MAX_OPEN=3555`) and the TODO gate did not finish under the storm. They go in at the next harvest under a calm box.
 

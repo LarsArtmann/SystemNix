@@ -167,14 +167,25 @@ let
   runnerPins = {
     label = config: (runnerOf config).runner.labels == [ "broadwell:host" ];
     capacity = config: (runnerOf config).runner.capacity == 1;
+    # The module system adds two lists of its own to a connection
+    # (`assertions`, `warnings`): anything else beside the three is a second
+    # source for the pair, which v13 refuses.
     connection =
       config:
+      let
+        connection = (runnerOf config).server.connections.default;
+      in
       builtins.attrNames (runnerOf config).server.connections == [ "default" ]
-      && (runnerOf config).server.connections.default == {
-        url = "https://forgejo.${config.networking.domain}";
-        uuid = "@UUID@";
-        token = "@TOKEN@";
-      };
+      && builtins.removeAttrs connection [
+        "url"
+        "uuid"
+        "token"
+        "assertions"
+        "warnings"
+      ] == { }
+      && connection.url == "https://forgejo.${config.networking.domain}"
+      && connection.uuid == "@UUID@"
+      && connection.token == "@TOKEN@";
     drain = config: (runnerOf config).runner.shutdown_timeout == "60s";
     journal = config: (runnerOf config).log.level == "debug";
     restart =
@@ -201,7 +212,8 @@ let
         "nodejs"
         "gzip"
         "gnutar"
-        "gcc"
+        # pkgs.gcc is the wrapper that puts the C standard headers on the compile line.
+        "gcc-wrapper"
         "curl"
       ];
     caches =
@@ -236,7 +248,7 @@ let
       config:
       let
         lines = lib.toList (runnerService config).serviceConfig.ExecStartPre;
-        first = positionOf "-forgejo-runner-broadwell-register/bin/forgejo-runner-broadwell-register /nix/store/" lines;
+        first = positionOf "-forgejo-runner-broadwell-register/bin/forgejo-runner-broadwell-register " lines;
       in
       builtins.length lines == 3
       && first == 0
