@@ -12,7 +12,7 @@ The chain was never broken — the **voice** was. Everything below was verified 
 2. HA resolves the entity's default voice from the list the speech server advertises. wyoming-piper 2.5.4 advertises its **entire embedded catalog (182 voices)** as `installed=True`; the default lands on `en_GB-alan-low` (alphabetically first en_GB voice) — confirmed by the 05:42:46 journal error naming exactly that voice.
 3. The deployment serves exactly ONE voice from the Nix store (`en_GB-cori-high`, the module's `piperVoices` linkFarm); `/var/lib/wyoming/piper` is empty.
 4. On an unprovisioned voice, wyoming-piper runs **`ensure_voice_exists` → a synchronous `urllib` download attempt from huggingface.co INSIDE the asyncio event loop**. Under the day's IO storm that blocked the loop ~84 s (measured on my own probe: request 06:13:4x, download-failure log 06:15:03). During the block: accept queue grew to **Recv-Q 18**, HA's coordinator info fetch failed (`Unable to get info from 127.0.0.1:8119`, 05:34:10, 06:06:18, 06:49:29 and again at 12:34:10).
-4a. **CORRECTED during live verification (surface: this report §1, the runbook draft, CHANGELOG draft):** this report's first version claimed "the `tts.piper` entity degraded to 0 supported languages / 0 voices (attributes all null)". Wrong: the entity has NEVER carried those attributes — the recorder DB shows `{"friendly_name":"piper"}` as its only attributes on every state since its creation 2026-12-15 19:32, including 2026-12-15 19:38 when the first announcement SPOKE. The nulls I read were missing keys under my jq probe, not degradation. The degraded surface was the SERVER's advertised info alone (182 uninstalled voices → the wrong default), not the HA entity.
+   4a. **CORRECTED during live verification (surface: this report §1, the runbook draft, CHANGELOG draft):** this report's first version claimed "the `tts.piper` entity degraded to 0 supported languages / 0 voices (attributes all null)". Wrong: the entity has NEVER carried those attributes — the recorder DB shows `{"friendly_name":"piper"}` as its only attributes on every state since its creation 2026-12-15 19:32, including 2026-12-15 19:38 when the first announcement SPOKE. The nulls I read were missing keys under my jq probe, not degradation. The degraded surface was the SERVER's advertised info alone (182 uninstalled voices → the wrong default), not the HA entity.
 5. The download fails on the unit's live `IPAddressDeny=any` (verified with `systemctl show`; by design — the module's intent is "a missing voice file fails the request, it is never fetched"), then `find_voice` raises `VoiceNotFoundError`, the handler **re-raises and wyoming drops the client connection without an Error event** (reproduced: my client waited out its full 85 s read timeout with zero bytes; the server logged the error only).
 6. Gatus stayed green throughout: its "Home Assistant Speech" check is a TCP connect, which succeeds into a full backlog — **a blind spot** (18 pending connections, check 49-of-49 OK).
 
@@ -31,18 +31,19 @@ Also found while tracing: the owner's 06:14:27 attempt carried an explicit `"voi
 
 **Sandbox proof (patched package `l5bcsfija9bchmb1wv630yb9r8q5490s`, server on a scratch port with the unit's exact data-dir shape):**
 
-| Leg | Result |
-| --- | --- |
-| `Describe` | `advertised voices (1): ['en_GB-cori-high']` (was 182), round trip 0.009 s, startup logs `Not advertising 181 voice(s) that are not installed` |
-| No-voice synthesize (the exact HA UI default path) | **OK, 81 chunks in 3.86 s** |
-| Explicit `en_GB-alan-low` | **Error event at 0.00 s**: `{"code":"VoiceNotFoundError"}` — was an 85 s hang plus silent connection drop |
-| Download dir after all legs | 0 files (no network attempt) |
+| Leg                                                | Result                                                                                                                                         |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Describe`                                         | `advertised voices (1): ['en_GB-cori-high']` (was 182), round trip 0.009 s, startup logs `Not advertising 181 voice(s) that are not installed` |
+| No-voice synthesize (the exact HA UI default path) | **OK, 81 chunks in 3.86 s**                                                                                                                    |
+| Explicit `en_GB-alan-low`                          | **Error event at 0.00 s**: `{"code":"VoiceNotFoundError"}` — was an 85 s hang plus silent connection drop                                      |
+| Download dir after all legs                        | 0 files (no network attempt)                                                                                                                   |
 
 Baseline reproduction on the UNPATCHED server (same session): 182 voices advertised; default-voice synthesize 79 chunks OK; alan-low → 84 s of silence → server logs download attempt + `VoiceNotFoundError`, client gets nothing. Server journal timestamps 06:15:03/06:15:07.
 
 ## 3. Not done / stalled (a–c) — UPDATE 15:3x: the deploy happened and everything below this line's "not started" list is now done except the upstream filing
 
 ### a) FULLY DONE (updated 15:3x)
+
 - Root cause, end to end, with protocol-level reproduction (§1) — plus the §1.4a correction.
 - Patch written, package builds green (60 tests: 55 pass, 5 disabled on purpose), overlay wired, **already committed into master** (by the sweep, §4d).
 - Sandbox functional proof of all three legs (§2 table).
@@ -53,10 +54,12 @@ Baseline reproduction on the UNPATCHED server (same session): 182 voices adverti
 - **Correction (surface: §1.4a):** the `tts.piper` entity was never degraded — it has always carried only `{friendly_name}` (recorder DB, since creation).
 
 ### b) PARTIALLY DONE
+
 - **Host-level proof that the unit uses the patched package**: the clean-worktree eval was supposed to show `ExecStart` carrying `l5bcsfija…`. It failed and ate 1 h 03 m (§4d) — and the worktree it ran in is now obsolete (HEAD moved past it; my files are in HEAD). Must be redone from a fresh worktree at `b69c0b1a3`.
 - The owner's 06:14 explicit-voice attempt: identified as an empty-message no-op, but no direct confirmation of "nothing happened" beyond the absence of a clip fetch in the Caddy log.
 
 ### c) NOT STARTED
+
 - Deploy (gen-1062 would carry this + the whole pending wave incl. the KeepPassXC unit fix from CHANGELOG). The 08:28 attempt by another session was gate-refused (code=12, 4 s; `DEPLOY_FORCE_PRESSURE=2` recorded in its log tail as the escape — the precedent from gen-1058).
 - Post-deploy live verification: `tts.piper` attributes recover (voice_list = [cori-high]), UI default path speaks, alan-low yields a clean fast error, Gatus stays green, Caddy shows the speaker fetching a clip.
 - Quiet live announcement at volume 0.08 per the runbook (owner is present — the speaker is theirs).
@@ -64,6 +67,7 @@ Baseline reproduction on the UNPATCHED server (same session): 182 voices adverti
 - The two adjacent findings (d + f below) are queued nowhere yet.
 
 ### d) TOTALLY FUCKED UP
+
 1. **The 1 h 03 m dead eval.** I copied the patch file into the clean worktree with `cp` but did NOT `git add -N` it — nix evaluates flakes from TRACKED files only, so every eval in that worktree failed with "file referenced but not tracked" (nix's own suggestion line is literally the `git add -N` command my `tail -1` captured). I KNEW this trap (AGENTS.md: untracked file = invisible to eval; I even applied it correctly in the main tree by staging the patch there) and still missed it in the worktree copy. The job auto-backgrounded at 60 s, crawled through the storm for an hour, and I ended my turn with a doomed job instead of verifying its first output.
 2. **`tail -1` on eval output** — the real error was replaced by its last line (the suggestion). Violation of capture-once-then-grep; cost the failure's visibility until now.
 3. **My staged files swept into another session's commit** (`1e37c6942` carries overlays/shared.nix + the patch inside a Forgejo/broadwell message that never mentions them). Exactly the daemon-race class AGENTS.md warns about ("a bare commit sweeps every other staged file"); I left my work staged for ~4 h across the storm. History now attributes the voice fix to a commit named for something else. Repair options exist (move-file follow-up commit naming the attribution) but history rewrite is NOT warranted.
@@ -71,6 +75,7 @@ Baseline reproduction on the UNPATCHED server (same session): 182 voices adverti
 5. The Alan-low probe scripts crashed twice on event `data` types (bytes vs dict vs None) before producing the leg — should have written the drain helper defensively the first time.
 
 ### e) WHAT WE SHOULD IMPROVE (process)
+
 - **End-of-turn rule for background jobs:** never end a turn with a job whose first output hasn't been read; read job_output once before yielding, every time.
 - **Worktree recipe is incomplete without staging:** `git worktree add` + apply diff + `cp` must be `git worktree add` + apply diff + `git add -N <new files>` (or copy tracked content only). This belongs in AGENTS.md next to the tracked-files trap (one-line refinement of an existing bullet).
 - Under a storm, prefer evaluating in the MAIN tree when your files are staged there (staged = visible); reserve the worktree for the deploy's quiescence, not for evals.
@@ -80,6 +85,7 @@ Baseline reproduction on the UNPATCHED server (same session): 182 voices adverti
 ## 4. Next actions, prioritized (up to 50)
 
 **Deploy-critical path (blocks the owner's UI announcements):**
+
 1. Fresh worktree at current HEAD (`b69c0b1a3`) — the fix is already in it.
 2. Eval toplevel + `ExecStart` there; assert the patched store path `l5bcsfija9bchmb1wv630yb9r8q5490s` in the unit. (Also proves main-tree eval health post-sweep.)
 3. Check quiescence + storm level; decide `DEPLOY_FORCE_PRESSURE=2` vs wait (owner call — Q2).
