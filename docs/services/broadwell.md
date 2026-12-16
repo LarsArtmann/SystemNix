@@ -1,13 +1,14 @@
 # broadwell: the Latitude E5450 laptop at the desk (runbook)
 
-**Host config:** `systems/broadwell.nix` (host assembly) + `systems/broadwell-modules.nix` (the module list per profile) + `platforms/nixos/broadwell/default.nix` (the core config, options `broadwell.staticAddress.enable`, `broadwell.crush.enable`) + `platforms/nixos/broadwell/desktop.nix` (labwc, Helium, foot, greetd) + `platforms/nixos/broadwell/hardware.nix` (labelled disk geometry and the boot loader) + `platforms/nixos/broadwell/home.nix` (the primary user's Home Manager home)
+**Host config:** `systems/broadwell.nix` (host assembly) + `systems/broadwell-modules.nix` (the module list per profile) + `platforms/nixos/broadwell/default.nix` (the core config, options `broadwell.staticAddress.enable`, `broadwell.crush.enable`) + `platforms/nixos/broadwell/desktop.nix` (labwc, Helium, foot, greetd) + `platforms/nixos/broadwell/hardware.nix` (labelled disk geometry and the boot loader) + `platforms/nixos/broadwell/home.nix` (the primary user's Home Manager home) + `platforms/nixos/broadwell/forgejo-runner.nix` (the Forgejo Actions runner, option `broadwell.forgejoRunner.enable`)
 **Deploy app:** `nix run .#deploy-broadwell -- [switch | boot | test | build | dry-activate | verify]` (`scripts/broadwell-deploy.sh`; `verify` feeds `scripts/broadwell-verify.sh`)
-**Created:** 2026-12-11, in tree. **Installed:** 2026-12-12. The static address, the ai-meter client key and the AI route (2026-12-13) are in the tree and under test; whether the machine runs them is what `verify` says.
+**Created:** 2026-12-11, in tree. **Installed:** 2026-12-12. The static address, the ai-meter client key and the AI route (2026-12-13) are in the tree and under test; whether the machine runs them is what `verify` says. The Forgejo runner is live since 2026-12-16 ([The runner](#the-runner)).
 
 ## Role
 
 A laptop for the desk: SSH for the owner, a light desktop, and crush for the primary user. Used like a server since
-2026-12-15: it runs with its lid closed ([Desktop](#desktop)). The machine is a Dell Latitude
+2026-12-15: it runs with its lid closed ([Desktop](#desktop)). Since 2026-12-16 it is a second Forgejo Actions runner
+for evo-x2's Forgejo ([The runner](#the-runner)). The machine is a Dell Latitude
 E5450: Intel Core i5-5300U (Broadwell, 2 cores / 4 threads), 8 GB RAM, a Samsung SSD 850 EVO 500 GB on SATA, Intel HD
 Graphics 5500 for the panel, a GeForce 830M dGPU that is parked (nouveau blacklisted), an Intel Wireless 7265 for WiFi
 and Bluetooth, UEFI boot. The desktop is the Raspberry Pi 3's (labwc + Helium + foot), re-sized for 8 GB.
@@ -16,6 +17,7 @@ and Bluetooth, UEFI boot. The desktop is the Raspberry Pi 3's (labwc + Helium + 
 | ------- | ------ | --------- |
 | desktop (default) | `broadwell.desktop.enable = true` in the `system` profile | greetd autologin for `lars`, labwc, Helium, `foot`, PipeWire |
 | crush | `broadwell.crush.enable = true` | the NUR build, a Home Manager home whose rc comes from crush-config, the daily provider-catalog timer, and the ai-meter client key once it is armed |
+| runner | `broadwell.forgejoRunner.enable = true` in the `system` profile | one Forgejo Actions runner for evo-x2's Forgejo (`forgejo-runner-broadwell.service`): label `broadwell`, one job at a time, started by a timer and in no boot transaction |
 
 Deliberately absent: DankMaterialShell, Quickshell, steam, every AI server, the evo-x2 service catalogue, any monitoring,
 and every provider key. This box holds no provider key (owner ruling 2026-12-12): its AI calls go through evo-x2's
@@ -74,8 +76,14 @@ Manager of the internal ESP.
 
 ## Deploy
 
-The toplevel is never built on the laptop. The app builds it on this host (where `nix run` is typed), copies the
-closure over ssh and activates it there.
+The laptop builds its own toplevel (owner direction of 2026-12-16: evo-x2 is overloaded, and a deploy must not add
+to it). The app copies the flake and the inputs of its lock to the laptop first (`nix flake archive`; an input that
+needs credentials is fetched here, not there), then runs `nixos-rebuild --build-host root@<address>`: the derivation
+is evaluated on this host, its closure copied to the laptop (3362 paths the first time) and built there. What stays
+on this host is that one evaluation, about a minute. `BROADWELL_BUILD_HOST=here` builds on this host and copies the
+closure, the way it was before; `BROADWELL_BUILD_HOST=user@host` names another machine. The checks run on the laptop
+the same way: `nix flake archive --to ssh://root@192.168.1.47 --json .` prints the source's store path, and
+`nix build <that path>#checks.x86_64-linux.broadwell-config` runs there.
 
 ```bash
 nix run .#deploy-broadwell -- test                   # activate, the old system stays the boot default
@@ -107,10 +115,21 @@ passed, the reboot took 25 s, and `verify` against the pinned toplevel passed wi
 FAILED on one line, a check that was two hours old: it read every process's environment, printed 133 error lines, and
 named a remedy that does not work (the two traps about `/proc` and greetd below).
 
+**How the runner's deploys went (2026-12-16, 17:36 to 19:45).** Three `test` runs, each built on the laptop. The
+first (17:36) exited 0 and activated a system that called itself armed and declared no token: the secret's
+declaration sat beside the runner's `lib.mkIf`, where the module system reads a condition and a content and
+nothing else. The second (19:15) rendered the token, and the unit failed twice over: systemd had ignored the ten
+`path=` lines of the unit file (a `path` is the service's, not its `serviceConfig`'s), so a job would have found
+no tool; and the register leg looked for a YAML line where sops-nix had written the bare token. The third (19:44)
+registered the runner at 19:45:22 (`declared successfully`, labels `[broadwell]`), and `verify --any-system` passed
+with 93 lines and no failure. Each defect is pinned since: the secret's declaration and the PATH in the config
+check, the two shapes of the token in the registration leg, the PATH on the real unit in the verify script.
+
 Before the first byte is copied the app evaluates the configuration once and prints what it found: the address, whether
 the client key is armed, the door, the LAN profile. It stops, with nothing copied, on: a configuration that does not
 evaluate; no static profile `broadwell-lan`; a machine it cannot reach; an armed key whose recipient the machine's
-live SSH host key does not derive (the public key only, `ssh-to-age`).
+live SSH host key does not derive (the public key only, `ssh-to-age`); an armed registration token (the same
+proof); a flake it cannot copy to the build host.
 
 **Exit codes:** 0, the action is done and, after a switch, the machine answered the probe again; 1, refused, or
 `verify` found the machine wrong; 3, `nixos-rebuild` exited 0 and the machine did not answer the probe afterwards (it
@@ -126,7 +145,8 @@ the first deploy at `Host key verification failed`. Read the machine's key on it
 installed system's key is the one that derives the anchored recipient; a `ssh-keyscan` of the address proves
 nothing.
 
-`BROADWELL_TARGET=user@host` overrides the target. The manual form, with none of those guards:
+`BROADWELL_TARGET=user@host` overrides the target; `BROADWELL_BUILD_HOST` the machine that builds. The manual form,
+with none of those guards:
 
 ```bash
 nixos-rebuild switch --flake .#broadwell --target-host root@192.168.1.47 --no-write-lock-file
@@ -152,6 +172,7 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 | `units` | sshd, NetworkManager, `acpid` and `broadwell-lid-backlight` (the lid handler, see [Desktop](#desktop)) and `home-manager-lars` are active |
 | `key` | armed: `/run/secrets/ai-meter-client-key` exists, `lars users 0400`, not empty, readable by lars. Unarmed: it does not exist. Either way: no file under `/run/secrets` is named like a provider key, and no file there, in lars' crushrc or in crush's configuration files holds a key of a provider's shape (`sk-`, `AIza`, `ghp_`, the z.ai form) |
 | `route` | lars' crushrc and crush.json are rendered; the crushrc carries the body-checked gate and routes zai and gemini through the door with the client key; the rc loads (`crush models`, exit 0); as lars under a TTY, both providers read "not configured" while the door is closed, and configured when it is open |
+| `runner` | the unit is active; the identity pair is written (0400, root's, no `.runner` beside it) and the daemon declared itself at the Forgejo with no error since its last start; the rendered connection exists, is for its owner alone, names the Forgejo and the labels, none of which is `native`; a job finds nix, go, git, nodejs and curl on the unit's PATH; nix builds one derivation at a time with four threads; the cache tree is root's, setgid, of the runner's cache group; the ensure timer and the trim timer are active and the last trim succeeded; a declared registration token is rendered for root alone (0400), and after the registration none is declared |
 | `door` | the door's name resolves here; lars' curl gets the health body, which is also the proof that the system bundle trusts the certificate; armed: no key gets 401 and the rendered key gets 200 on `/v1/stats` |
 | `network` | the default route leaves by the wired device; its permanent MAC did not change; `broadwell-lan` is active on it with the declared address, gateway, method and resolvers; no `Wired connection N`; each resolver is in `/etc/resolv.conf`; `broadwell.home.lan` resolves |
 | `disk`, `boot`, `hardware` | root is btrfs labelled `nixos-broadwell`, `/boot` vfat labelled `broadwell`, btrfs reports no device errors, zram swap; systemd-boot on the ESP with nixos entries, Linux first in the firmware boot order; i915 drives the panel and nouveau stays unloaded (battery, backlight, wifi and rfkill are reported); the lid state is readable and the lid handler's last run succeeded (laptop only) |
@@ -159,8 +180,9 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 | `CALL=1`, `CRUSH=1` | one tiny chat completion through the door with the rendered key, and one headless `crush run` as lars, both on zai (`--calls`); a 429 whose body names the concurrency limit is evo-x2's full ai-meter, which verify says in a line of its own. Measured on 2026-12-15: the completion is a few tokens, the headless `crush run` sends about 25,000 prompt tokens and makes a side call on glm-5-turbo, and neither model has a price row |
 
 `CHECKS="system units key route network"` names the sections (an unknown name fails); the VM test runs exactly those
-five, so `door`, `hardware`, `desktop` and the two calls are proven only on the laptop. A missing or malformed input is named
-as the caller's mistake before anything is read.
+five, so `door`, `hardware`, `desktop` and the two calls are proven only on the laptop. `runner` is the sixth: the
+runner's VM test runs it, and it runs on the laptop. A missing or malformed input is named as the caller's mistake
+before anything is read.
 
 ## Desktop
 
@@ -261,12 +283,94 @@ laptop off: remove the client on evo-x2 and deploy; the key it holds is worth no
   compaction and `verify --calls` to take their time; the small-slot row in `docs/todo/services.md` holds the question
   whether both pins move.
 
+## The runner
+
+Since 2026-12-16 the laptop is a second Forgejo Actions runner for evo-x2's Forgejo
+(`platforms/nixos/broadwell/forgejo-runner.nix`, `broadwell.forgejoRunner.enable = true`). Why: evo-x2 is often
+overloaded, and its one runner builds beside the desktop and the agent sessions. Measured on evo-x2's runner from
+2026-12-14 13:17 to 2026-12-16 08:42: 81 jobs, about 25.5 hours of job time, in two slots.
+
+| What it takes | What it does not take |
+| ------------- | --------------------- |
+| jobs whose workflow says `runs-on: broadwell` | a job that says `runs-on: native`: that label stays evo-x2's alone |
+| one job at a time | a second job while one runs (the Forgejo holds it until a slot is free) |
+| a job that fits two cores, 8 GB and the numbers below | a job that needs more, or a container runtime (this machine has none) |
+| a job whose paths are its own | a job that names evo-x2's disks: five workflows name `/mnt/buildcache/...`, which exists there only |
+
+**The label is opt-in, on purpose.** 44 workflow files say `runs-on: native`. Were the laptop to declare `native`
+too, the Forgejo would hand it any of those jobs, and the five that name evo-x2's paths would fail here. The module
+refuses a `native` label (an assertion), the verify script reads the labels off the rendered connection, and the
+config check pins both. A job moves by one line in its workflow: `runs-on: broadwell`. The match is on the name
+alone; the runner declares `broadwell` in host mode (`broadwell:host`, read as `broadwell`).
+
+**Candidates to move** (the 48 hours above; path-independent as far as their workflow files say, each to be read
+once before it moves): dnsblockd (14 jobs, 360 minutes), modloc (4, 110), ai-meter (6, 75), nextd (20, 64),
+company-master-data (8, 36), quotaboard (1, 17). eventcatalog-hub (27 jobs, 790 minutes) is the largest share and
+was not read. Relief arrives only as workflows are switched: until then the Forgejo sends nothing here.
+
+**Registration (done on 2026-12-16).** A runner declares itself once, with a registration token the Forgejo mints.
+evo-x2's runner mints its own at every start through a local call that needs the forgejo user there; this laptop
+has no such right, so the token came the way a file comes: read on evo-x2 (`/run/forgejo-runner/token`, root's,
+written at its runner's start), encrypted with sops for the laptop's age recipient alone
+(`platforms/nixos/secrets/forgejo-runner-broadwell.yaml`, a first rule in `.sops.yaml` with `*broadwell` and
+nobody else), deployed, and trashed once the runner was registered. Two facts measured on the way: a registration
+token of Forgejo 15.0.12 still registered 24 hours and 32 minutes after it was minted (when one expires is not
+measured); and sops-nix renders the value of the one key the secret names (`key = "registration_token"`), the
+bare token with no line of its own.
+
+The first start wrote the identity, `/var/lib/forgejo-runner/broadwell/.uuid` and `.token`, root's alone (0400),
+and the connection the daemon runs on, `connection-config.yaml`, rendered at every start from the store copy with
+the pair in place of the placeholders and owned by the runner's dynamic user (0400).
+`broadwell.forgejoRunner.registrationArmed` (read-only) says whether a token is declared; it is false again, and
+the rule in `.sops.yaml` stays, inert without a file, for the next registration.
+
+**To register again** (a new installation, or a deleted state directory): mint a token on evo-x2 as the forgejo
+user (`forgejo actions generate-runner-token`), or read `/run/forgejo-runner/token` right after evo-x2's runner
+started; encrypt it for the laptop's recipient from a scratch directory (a `.sops.yaml` in sight refuses a file
+that matches none of its rules):
+
+```bash
+scratch="$(mktemp -d)"; cd "$scratch"
+printf 'registration_token: %s\n' "$token" > registration.yaml
+recipient="$(sed -n 's/^ *- &broadwell //p' "$HOME/projects/SystemNix/.sops.yaml")"
+sops --encrypt --age "$recipient" registration.yaml > "$HOME/projects/SystemNix/platforms/nixos/secrets/forgejo-runner-broadwell.yaml"
+```
+
+then in the tree `git add -f` the file (the directory is gitignored), deploy, read `declared successfully` in the
+unit's journal, trash the file and deploy once more. The deploy app's banner says whether a token is declared,
+and `verify` says when it has done its work.
+
+**Starts.** The unit is in no boot transaction (`wantedBy = [ ]`): `forgejo-runner-broadwell-ensure.timer` starts
+it two minutes after a boot and again every five minutes whenever it is not running; it restarts by itself 30
+seconds after any exit, with a stop timeout of 120 s so a running job gets its minute to drain. A Forgejo that is
+down costs one start attempt every 30 seconds. After a boot the runner is up about two minutes later.
+
+**What a job finds, and what not.** Host mode, as on evo-x2: the job runs as the runner's dynamic user, with nix,
+jq, python3, go, git, nodejs, gzip, tar, gcc and curl on PATH, and with `GOMODCACHE`, `GOCACHE` and
+`npm_config_cache` under `/var/lib/forgejo-runner-cache` (a setgid directory of the group `forgejo-runner-cache`,
+so what a job makes there stays writable after a switch renumbers the dynamic user; trimmed daily at 06:00 to
+30 GiB by the shared trim script, which waits while a job runs). Every start removes the job workspaces of the
+one before (`/var/lib/forgejo-runner/broadwell/.cache/act`). A job cannot read the identity pair, a registration
+token, the SSH host key or anything else under `/run/secrets`. A job can read the rendered connection, which
+carries the runner's own token: host mode gives a job the runner's user, here as on evo-x2. So the label is for
+the owner's own workflows, not for a repository where third-party code runs untrusted.
+
+**What it costs the laptop.** nix builds one derivation at a time with four threads (`build-max-jobs = 1`,
+`cores = 4`, written after the shared lines of `nix.extraOptions`, which carry evo-x2's 4 and 8; the last line
+wins). The daily GC keeps 150 GB free (`max-free`). The unit's memory cap is 5 GB with 3 GB of swap, for the jobs'
+own processes: a build through nix runs in nix-daemon's cgroup and is bounded by the two numbers above.
+
+**Reading it.** `ssh root@192.168.1.47 journalctl -u forgejo-runner-broadwell.service -f`. A job announces itself
+with `task <n> repo is <owner>/<repo>`, its own output lands in the same journal as `[<job>] | ...` lines.
+`nix run .#deploy-broadwell -- verify` runs the `runner` section (see [What verify proves](#what-verify-proves)).
+
 ## Checks
 
 | Check | What it proves | Cost |
 | ----- | -------------- | ---- |
 | `checks.x86_64-linux.broadwell-config` | the module, by evaluation: the address, the profile, the trust bundle, the route, armed and unarmed, the refusals | seconds |
 | `checks.x86_64-linux.broadwell-boot` | a VM boots the configuration twice: the address before and after reboot, the MAC, the secret, the certificate chain, and the verify script's five sections run in the guest, with four refusals | about 3 minutes, plus whatever the host's memory-emergency guard pauses the build for (its waits outlast one pause) |
+| `checks.x86_64-linux.broadwell-runner` | a VM boots the configuration beside a real Forgejo: the unit stays out of the boot transaction, registers itself with a token minted the way evo-x2's runner mints its own, declares the one label, the verify script's `runner` section passes in the guest, a job pushed to the forge runs on the runner (as the dynamic user, with the tools on PATH, a nix build, a write into the cache tree, nothing of root's readable), and the runner is back after a stop, after a reboot and after a refused second registration | about 8 minutes with KVM |
 | `checks.x86_64-linux.broadwell-deploy` | the deploy script against a scripted machine (`tests/broadwell-deploy-scenarios.sh`): every refusal and what it protects, what it puts on the machine's stdin, its exit codes; real `ssh-to-age` on keys made in the build | under a minute |
 | `checks.x86_64-linux.ai-meter-vm` | the server side: the LAN door's registry entries, a client on another host, the persistent key in the proxy's mirror | minutes |
 
@@ -324,12 +428,44 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
   `curl -sS -H "Authorization: Bearer $(cat /run/secrets/ai-meter-client-key)" https://ai-meter-api.home.lan/v1/stats |
   jq '.upstreams[] | select(.name=="zai") | .gate'` (`waiting` against `inflight` and `limit`).
 
+- **An attribute beside `lib.mkIf` is not read.** `{ ... } // lib.optionalAttrs ...` after an `mkIf` block is a
+  module of another kind: the module system takes a condition and a content from it and nothing else. Put it
+  inside (the first runner deploy, 2026-12-16).
+- **`path` is the service's, not its `serviceConfig`'s.** Inside `serviceConfig` it is a key systemd does not
+  know (`Unknown key 'path'`, one line per entry, in the journal of PID 1, not of the unit) and the unit has no
+  tools.
+- **sops-nix renders the value of the one key a secret names**: the bare value, no line of its own. A reader that
+  wants `key: value` finds nothing. This sops-nix names an owner as numbers (`uid`, `gid`; 0 unless given), not as
+  `root`.
+- **systemd sets a unit's mount namespace up before its first `Exec` line, root legs included**: a
+  `ReadWritePaths` entry that does not exist yet fails the unit at `NAMESPACE`. The cache tree is declared with a
+  `systemd.tmpfiles.rules` line, not made by a root leg.
+- **The number of a dynamic user changes with every switch** (evo-x2, 2026-11-08): a file of the unit's user from
+  an earlier start may belong to nobody. The identity pair is root's alone, the legs that touch it are root's, and
+  every start removes the job workspaces of the one before.
+- **A dynamic user's state directory is a symlink** (`/var/lib/forgejo-runner/<name>` to `/var/lib/private/...`):
+  `stat` without `-L` answers the link's owner.
+- **A test VM runs the NixOS firewall.** A stand-in forge on another VM is not reached until its port is admitted,
+  and the runner's call is then dropped, not refused (`deadline_exceeded`).
+- **nixos-rebuild evaluates on this host and builds on the build host**: it copies the derivation's closure, not
+  the flake's inputs. `nix flake archive` goes first (the deploy app does it).
+- **`sops --encrypt` refuses a file that matches no rule of a `.sops.yaml` in sight** (`no matching creation
+  rules found`), `--age` given or not. Encrypt from a directory without one.
+- **`\:` in a POSIX regex is undefined** (GNU grep warns): a bracket `[:]` is right. **`${!var%%:*}` is no
+  indirect expansion**: name the variable first, then `"${!variable}"`.
+
 ## Open items
 
 - The real lid movement is not seen yet (see [Desktop](#desktop)).
 - `verify --calls` depends on z.ai having a slot on evo-x2: its first run of 2026-12-15 (08:23) was dropped after the door's
   270 s with 51 calls waiting, its second (13:01) was served. Read the queue before a run ([Traps](#traps)).
-- The laptop runs commit `4c398290f`. What the main tree gained after it reaches it with the next deploy.
+- The laptop runs what `system` prints on it, to be read after the deploy of 2026-12-16. What the main tree gains after
+  that reaches it with the next deploy.
+- No workflow says `runs-on: broadwell` yet: the runner is registered and idle until jobs are switched to it
+  ([The runner](#the-runner)). A job ran on it only in the VM test; the first real job is the proof still open.
+- The evaluation of a deploy runs on evo-x2 (about a minute per step); the app could evaluate on the build host.
+- When a registration token of the Forgejo expires is not measured (24 hours and 32 minutes after the minting it
+  still registered).
 - The static address, the client key and the AI route are live since generation 2 (2026-12-15 08:08) and verified after the
   reboot.
 - `192.168.1.151`, the DNS backup node, still answered `broadwell.home.lan` with evo-x2's address on 2026-12-13 (a
