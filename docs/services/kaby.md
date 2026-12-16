@@ -3,13 +3,13 @@
 **Host config:** `systems/kaby.nix` (host assembly) + `systems/kaby-modules.nix` (the module list per profile: `system` is the installed machine, `iso` the install image, `vm` the installed machine without its disks, for the VM test) + `platforms/nixos/kaby/default.nix` (the server config; options `kaby.staticAddress.enable`, `kaby.crush.enable`, `kaby.desktop.enable`, `kaby.ai.enable`, and the read-only `kaby.lanAddress` and `kaby.crush.providerKeysArmed`) + `platforms/nixos/kaby/home.nix` (`lars`' Home Manager home: the crush set) + `platforms/nixos/kaby/hardware.nix` (labelled disk geometry and the boot loader)
 **Apps:** `nix run .#kaby-iso` → `result-kaby-iso` (`nixosConfigurations.kaby-iso.config.system.build.isoImage`); `nix run .#deploy-kaby` (`scripts/kaby-deploy.sh`)
 **Checks:** `checks.x86_64-linux.kaby-config` (pure evaluation, `tests/test-kaby-config.nix`) and `checks.x86_64-linux.kaby-network` (VM, `tests/test-kaby-network.nix`)
-**Created:** 2026-12-09. In tree, never installed and never booted on the hardware. Since 2026-12-11 the installed profile carries the static address and the crush set; what is proven about it is under "Tests".
+**Created:** 2026-12-09. Installed onto its disk from evo-x2 on 2026-12-16 ("Install from evo-x2" below); never booted on the hardware yet. Since 2026-12-11 the installed profile carries the static address and the crush set; what is proven about it is under "Tests".
 
 ## Role
 
 The house's second x86 box, replacing nothing: an Intel i7-7700K (Kaby Lake, 4 cores / 8 threads), 32 GB DDR4-2400, a
 GeForce GTX 1080 (GP104, 8 GB). The owner's ruling of 2026-12-11 makes the 2 TB NVMe that was the Extra1 disk its boot
-and root drive, once that disk is rescued and wiped; the three unreadable entries are rescued (2026-12-15: the owner renamed them on the Mac, and the copy tool's rerun found every entry, 459,672 of 459,672), so the check of the 16 remaining all-zero files on the Mac (the `docs/todo/storage.md` row) still belongs before the wipe (the plan:
+and root drive. The disk was rescued on 2026-12-15 (the owner renamed the three unreadable entries on the Mac, and the copy tool's rerun found every entry, 459,672 of 459,672) and wiped on 2026-12-16, after the owner ruled that those three were the entries they cared about, so the 16 remaining all-zero files went with it (the plan:
 `docs/planning/2026-12-10_02-55_SUPERB-extra1-backup-completion-and-kaby-first-class-host.md`). It is a quiet server
 with an optional desktop:
 
@@ -269,7 +269,7 @@ behaviour, not kaby's).
 
 ## Open items
 
-- Never installed, never booted on the hardware: the first boot, the provider keys and the deploy wrapper's first real
+- Installed on 2026-12-16, never booted on the hardware: the first boot, the provider keys and the deploy wrapper's first real
   run are open (plan A6).
 - `kaby.home.lan` answers on a resolver only from that host's deploy that carries the record: evo-x2 since 2026-12-11,
   rpi3-dns from its next deploy.

@@ -92,3 +92,42 @@ Follow-ups deliberately not harvested into `TODO_LIST.md`: items 1 to 4 are this
 - Live states: `python3 ~/.cache/health-connect/hass.py state sensor.body_weight …` (02:50); the phone weight's attributes (03:02): `date` `2026-12-15T01:15:36.345Z`, `source` `com.health.openscale.sync`.
 - Journal since the restart: `journalctl -u home-assistant.service --since '2026-12-15 22:14:00'` → 527 lines, 0 naming the new entities, 0 naming `display_telemetry` (the template errors of that sensor from the afternoon are gone).
 - Pre-deploy: `~/.cache/health-connect/eval12.log` (`configCheck build rc=0`), the gate's report from `nix log /nix/store/z0f4v2knh97b0pj66l87zpm54sh58dii-home-assistant-config-check` (12 components, 0 failures), `journalctl --user -u health-connect-negtest3` (7 passed, 0 failed).
+
+## Addendum (2026-12-16 09:50): the three fixes are in tree and proven; nothing of them is deployed
+
+**Tree:** the two modules carry the fix in the shared tree (committed by the daemon at the next sweep); proven on a frozen copy of master `929354bca` with the change (worktree `wt5`). **Live:** still generation 1061 with the first version, so `sensor.body_mass_index` still reads 458.8, `sensor.last_weighed` still the restart second, and the copy still runs as root. The deploy gates are shut by the storm: 23 guard trips in the hour to 09:41, one every 2.5 minutes, io PSI 65 to 71 %, load 70 to 360 during the morning. I did not force them.
+
+### What changed
+
+1. **The height helper** (`home-assistant-health.nix`): `min: 0`, `initial: 0`. 0 centimetres means not set and the index stays `unknown` (the template's guard `metres > 0` already held that). A value the owner sets in the UI is restored at every start before `initial` is read, so it survives restarts. Read in the running build's source, not assumed: `input_number/entity.py` sets the minimum when there is neither an initial nor a restored value (line 103) and the restored value otherwise (lines 90 to 101). An eval assertion keeps `initial` and `min` at 0.
+2. **`sensor.last_weighed`** renders the phone weight sensor's `date` attribute (`as_datetime | as_local`), guarded to a string that looks like a timestamp; `last_changed` is gone from the module. The text as Nix renders it was evaluated on the live instance: `2026-12-15T02:15:36.345000+01:00` (the weigh-in at 01:15:36Z in local time; before: `2026-12-15T21:14:58+00:00`, the restart).
+3. **The copy runs as `hass`**, the database's owner: `User = "hass"` on `home-assistant-backup.service`, no capability set, and the pool directory unit hands `/mnt/pool/backups/home-assistant` to `hass`. An eval assertion fails a build that runs the copy as anyone else. I chose this over a readiness wait because the wait only moves the race, and over root with `CAP_DAC_OVERRIDE` because of what the scratch proof showed (next section).
+
+### Proof
+
+- **The failure reproduced on a scratch database, and the fix with it** (`~/.cache/health-connect/wal-repro3.sh`, 2026-12-16 08:5x; a write-ahead-log database whose file is `0600` in a `0700` directory of another user, closed by its owner, as Home Assistant's is between its stop and its first open):
+  - as root with `CAP_DAC_READ_SEARCH` only (the unit before): `Error: attempt to write a readonly database`, exit 1, source untouched. This is the error of 22:14:51 word for word.
+  - as the owning user (the unit after): exit 0, a copy of 8192 bytes holding both rows. The sidecars the open created (`-wal`, `-shm`) belong to the owner, and the owner then wrote a third row through them (`3`, `quick_check` `ok`).
+  - an earlier leg of the same morning ran root with `CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE`: the copy succeeded and left `-shm` and `-wal` files owned by root, mode 0644, beside a database owned by another user, which that owner could not have written. That is why the capability was not the fix.
+  - Not reproduced: the exact state of 22:14:51 (Home Assistant between its stop and its first open, during a switch). The reproduction shows the mechanism on a database in that state; the inference that the live database was in it rests on the timing (the timer's LAST and the unit's start are the same second as Home Assistant's start).
+- **The copy method as `hass` against the live database**: not run. The live unit is still the root one; the first run as `hass` comes with the deploy (its timer will fire at once, see f).
+- **Home Assistant's own config check** on the fixed YAML: built at 09:02, `"failures": []`, `"log_warnings": []`; the configuration it validated (`bkimwcxg9zwdn5whxw0i5bbmn0c46k3y-configuration.yaml`) carries `initial: 0`, `min: 0` and the `date` attribute, and no `last_changed`.
+- **The unit as rendered:** `User` = `hass`, `CapabilityBoundingSet` empty.
+- **Negative legs** (`CASES=hahealth,hahealth-control scripts/negative-test-lints.sh`, 09:03 to 09:38, 9 passed, 0 failed): the five earlier legs, and the three new ones: `height-helper-without-initial` (the `initial` line removed), `height-helper-floor-at-50` (`min` back to 50), `db-copy-as-root` (`User = "root"`), each caught by its own assertion's message; the comment-only control stayed green.
+- Formatter (the two modules, `--fail-on-change`: it rewrote the indented string of the new template, content unchanged), `statix` and `deadnix` clean on both modules, `shellcheck -S warning` clean on the test script.
+- **Port:** both module files in the shared tree are byte-identical to the proven ones (`cmp`); the three legs were inserted into the shared `scripts/negative-test-lints.sh`, which another session had changed since the proof base, so that file differs from the worktree's by their lines.
+
+### Found and corrected on the way
+
+- **The runbook's Health section was committed twice** (`68243c46b`, my own port; 56 duplicated lines). The second copy is removed; the two were byte-identical first.
+- The runbook, the domain language and the CHANGELOG now say live since 2026-12-15 22:14 (they said "live with the next deploy" for eleven hours), the phone has 144 entities of which 121 are sensors (they said 146), the Lovelace REST line in "Verify by hand" is replaced by one that works from a script, the unit table names `hass`, and the Traps section has the three new bullets. A note on the timer's first run (it comes at once on a box up for longer than ten minutes) stands beside the timer paragraph.
+- Not mine, noticed while grepping the journal for the error text: **dnsblockd's statistics database has answered `attempt to write a readonly database` since at least 2026-12-13 00:00** (about 2,700 lines since 22:00 yesterday; 575 `batch writer: op failed`). DNS resolves (local and upstream names answered at 09:2x). I did not look further and touched nothing.
+- The other two callers of `mkSqliteBackupUnit` (`browser-history-backup`, `audiblesync-backup`) run as root with the same capability and wrote green copies in the night of 2026-12-16 (02:15, 02:35) with their services up. A run while their service is down would meet the same error by the mechanism above; that was not observed.
+
+### After the deploy (in this order)
+
+1. Read the deploy log for the first run of `home-assistant-backup.service`: the timer's start fires it at once, so it runs against Home Assistant's start, the state it failed in on 2026-12-15. Expected: `wrote /mnt/pool/backups/home-assistant/home-assistant-db-<date>.sqlite`, exit 0, as `hass`.
+2. `stat -c '%U:%G' /mnt/pool/backups/home-assistant` reads `hass:hass`; `ls /var/lib/hass` shows no file owned by root.
+3. **Reset the helper once:** the live helper has 50 stored and restores it (a restored value wins over `initial`), so the index would still read 458.8. Set it to 0 through the service `input_number.set_value` (allowed from the new floor) or have the owner set the real height. Then `sensor.body_mass_index` is `unknown` at 0, or the real index.
+4. `sensor.last_weighed` reads `2026-12-15T02:15:36+01:00`, not the restart second.
+5. The two bullets of the runbook that say "in tree since 2026-12-16" become the live sentence with the generation.

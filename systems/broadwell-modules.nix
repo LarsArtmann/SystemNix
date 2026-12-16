@@ -11,6 +11,11 @@
 #                       disks and the boot loader. The desktop is off there:
 #                       the test VM has no GPU.
 #
+# The Forgejo runner (platforms/nixos/broadwell/forgejo-runner.nix) is on for
+# the installed machine and off for a VM by default: the boot test has no
+# Forgejo to reach. tests/test-broadwell-runner.nix turns it on and brings its
+# own.
+#
 # No install image profile: this host was installed from the stock NixOS
 # installer with `nixos-install --system` (docs/services/broadwell.md); a
 # dedicated live image is tracked in LarsArtmann/SystemNix#152.
@@ -21,6 +26,7 @@
 {
   inputs,
   profile ? "system",
+  forgejoRunner ? profile == "system",
 }:
 let
   inherit (inputs) nixpkgs;
@@ -52,6 +58,7 @@ in
       # installed machine runs (tests/test-broadwell-boot.nix).
       broadwell.staticAddress.enable = true;
       broadwell.crush.enable = true;
+      broadwell.forgejoRunner.enable = forgejoRunner;
     }
   ]
   # The installed configuration is the only profile that may mount labelled

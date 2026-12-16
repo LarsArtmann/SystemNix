@@ -1,8 +1,9 @@
 # broadwell — the Latitude E5450 laptop at the desk (Intel i5-5300U, 8 GB,
 # HD Graphics 5500). Runbook: docs/services/broadwell.md
 #
-# Small on purpose: SSH for the owner, a light desktop, and crush for the
-# primary user, and nothing else. Nothing from evo-x2's desktop monolith or its
+# Small on purpose: SSH for the owner, a light desktop, crush for the
+# primary user and the Forgejo runner, and nothing else. Nothing from evo-x2's
+# desktop monolith or its
 # service catalogue is imported here: the pieces are copied and kept small, the
 # same way rpi3/desktop.nix does it. The desktop itself (labwc + Helium + foot,
 # greetd autologin) is desktop.nix beside this file; this file only declares the
@@ -21,6 +22,11 @@
 #
 # The wired jack answers on one static address (`broadwell.staticAddress`,
 # owner ruling 2026-12-12: reachable must not depend on a lease).
+#
+# The third tenant is the Forgejo runner (`broadwell.forgejoRunner.enable`,
+# 2026-12-16, forgejo-runner.nix beside this file): CI jobs for the Forgejo on
+# evo-x2, only those a workflow sends here by label. It holds no key but the
+# one-time registration token, and reaches the same LAN HTTPS as the door.
 #
 # No disk geometry and no boot loader live in this file: they are in
 # hardware.nix beside it. The `vm` profile boots this exact module without
@@ -63,20 +69,14 @@ let
   # import, so the client URL cannot drift from the vHost.
   aiMeterApi = import ../../common/ai-meter-api.nix;
 
-  ageRecipient = "age1[a-z0-9]+";
-  fileLines = file: builtins.filter builtins.isString (builtins.split "\n" (builtins.readFile file));
-  # The first capture group of every line that matches, in file order.
-  captures =
-    pattern: file:
-    map builtins.head (
-      builtins.filter (found: found != null) (map (line: builtins.match pattern line) (fileLines file))
-    );
-  # The age key `.sops.yaml` binds to `&broadwell`: empty until the anchor exists.
-  broadwellRecipients = captures "[[:space:]]*- &broadwell (${ageRecipient})" cfg.crush.sopsYaml;
-  # The recipients named in the `sops:` metadata of the encrypted key file. The
-  # line shape is the one sops-recipient-audit reads; if sops changes it, both
-  # regexes move together.
-  keyFileRecipients = captures "[[:space:]]*-?[[:space:]]*recipient:[[:space:]]*(${ageRecipient})" cfg.crush.clientKeyFile;
+  # The age key `.sops.yaml` binds to `&broadwell`: empty until the anchor
+  # exists. Both line shapes are parsed by sops-recipients.nix, which
+  # forgejo-runner.nix reads its registration file with too.
+  sopsRecipients = import ./sops-recipients.nix;
+  captures = sopsRecipients.captures;
+  broadwellRecipients = sopsRecipients.ofAnchor "broadwell" cfg.crush.sopsYaml;
+  # The recipients named in the `sops:` metadata of the encrypted key file.
+  keyFileRecipients = sopsRecipients.ofFile cfg.crush.clientKeyFile;
   clientKeyArmed =
     broadwellRecipients != [ ] && builtins.elem (builtins.head broadwellRecipients) keyFileRecipients;
 
@@ -120,6 +120,7 @@ in
     ./desktop.nix
     ./keyboard.nix
     ./lid.nix
+    ./forgejo-runner.nix
   ];
 
   options.broadwell = {
@@ -426,6 +427,15 @@ in
       ];
     })
 
+    # The LAN's HTTPS is signed by the dnsblockd CA, which no public trust
+    # store carries. Two consumers: the ai-meter door, without it the health
+    # gate in the primary user's crush rc never opens (curl refuses the
+    # certificate) and the box silently has no AI provider; and the Forgejo
+    # runner, which reaches evo-x2's Caddy through the same CA.
+    (lib.mkIf (cfg.crush.enable || cfg.forgejoRunner.enable) {
+      security.pki.certificates = [ dnsblockdCa ];
+    })
+
     (lib.mkIf cfg.crush.enable (
       {
         assertions = [
@@ -446,12 +456,6 @@ in
             message = "broadwell.crush.enable needs the primary user (${config.users.primaryUser}) as a normal user.";
           }
         ];
-
-        # The door's certificate is signed by the dnsblockd CA, which no public
-        # trust store carries: without this line the health gate in the primary
-        # user's crush rc never opens (curl refuses the certificate) and the
-        # box silently has no AI provider.
-        security.pki.certificates = [ dnsblockdCa ];
 
         environment.systemPackages = [ pkgs.nur.repos.charmbracelet.crush ];
 

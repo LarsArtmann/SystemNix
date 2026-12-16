@@ -1,0 +1,90 @@
+--- a/wyoming_piper/download.py
++++ b/wyoming_piper/download.py
+@@ -164,25 +164,16 @@
+     if (not voice_files) and (not files_to_download):
+         raise ValueError(f"Unable to find or download voice: {name}")
+
+-    try:
+-        # Download missing or update to date files
+-        download_dir = Path(download_dir)
+-
+-        for file_path in files_to_download:
+-            file_name = Path(file_path).name
+-            if file_name in _SKIP_FILES:
+-                continue
+-
+-            file_url = URL_FORMAT.format(file=file_path)
+-            download_file_path = download_dir / file_name
+-
+-            _LOGGER.debug("Downloading %s to %s", file_url, download_file_path)
+-            _download_file(file_url, download_file_path)
+-
+-            _LOGGER.info("Downloaded %s (%s)", download_file_path, file_url)
+-    except URLError:
+-        # find_voice will fail down the line
+-        _LOGGER.exception("Unexpected error while downloading files for %s", name)
++    if files_to_download:
++        # Downloads are disabled in this deployment (IPAddressDeny=any on the
++        # unit): attempting one runs synchronously inside the asyncio event
++        # loop and blocks every other client for as long as the socket takes
++        # to fail, and it ends in the same VoiceNotFoundError as this raise.
++        # Fail fast instead.
++        _LOGGER.warning(
++            "Voice '%s' is not installed and downloads are disabled", name
++        )
++        raise VoiceNotFoundError(name)
+
+
+ def find_voice(name: str, data_dirs: Iterable[Union[str, Path]]) -> Tuple[Path, Path]:
+--- a/wyoming_piper/__main__.py
++++ b/wyoming_piper/__main__.py
+@@ -51,6 +51,7 @@
+ # Extras already reported as missing. The info is rebuilt on every Describe, so
+ # without this the same warning is logged on each client connection.
+ _WARNED_MISSING_EXTRAS: Set[str] = set()
++_WARNED_NOT_INSTALLED: Set[str] = set()
+
+
+ def _missing_phonemizer_languages() -> Dict[str, str]:
+@@ -404,6 +405,7 @@
+     """
+     missing_phonemizers = _missing_phonemizer_languages()
+     skipped: Dict[str, int] = {}
++    not_installed: List[str] = []
+
+     voices = []
+     for voice_name, voice_info in voices_info.items():
+@@ -416,6 +418,16 @@
+             skipped[extra] = skipped.get(extra, 0) + 1
+             continue
+
++        # A voice with no files in the data dirs is not installed. This used
++        # to advertise the whole catalog as installed, so clients defaulted
++        # to voices whose every request fails after a futile download
++        # attempt. Advertise what the data dirs can actually serve.
++        try:
++            find_voice(voice_name, args.data_dir)
++        except VoiceNotFoundError:
++            not_installed.append(voice_name)
++            continue
++
+         voices.append(
+             TtsVoice(
+                 name=voice_name,
+@@ -450,6 +462,16 @@
+             extra,
+         )
+
++    fresh_not_installed = [n for n in not_installed if n not in _WARNED_NOT_INSTALLED]
++    if fresh_not_installed:
++        _WARNED_NOT_INSTALLED.update(fresh_not_installed)
++        _LOGGER.warning(
++            "Not advertising %d voice(s) that are not installed in --data-dir "
++            "(first: %s)",
++            len(not_installed),
++            ", ".join(sorted(not_installed)[:5]),
++        )
++
+     custom_voice_names: Set[str] = set()
+     for data_dir in args.data_dir:
+         data_dir = Path(data_dir)

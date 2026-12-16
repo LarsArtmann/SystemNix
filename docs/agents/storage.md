@@ -156,6 +156,8 @@ Rules: the freshness script stands down (exit 1) while the nightly unit is FAILE
 | Walk errors | `✓ the directory walks read every entry of both trees`: 0 walk errors, where the 2026-12-10 run had 3 |
 | Disk | unmounted and ejected 2026-12-15 19:13 (`udisksctl power-off -b /dev/sde`: SYNCHRONIZE CACHE, START STOP UNIT, USB disconnect at 19:13:11), after the mount experiments of the evening; the wipe for kaby is the owner's step |
 
+The disk left its backup role on 2026-12-16: partitioned afresh (GPT, 1 GiB ESP `kaby-esp`, btrfs root `nixos-kaby`), kaby's system installed on it from evo-x2 and the Qwen4 Q5_K_M model copied onto it (`docs/services/kaby.md`, "Install from evo-x2"). The enclosure passes no TRIM (`DISC-MAX` 0 B), so this was a reformat, not a flash-level erase: what no new write covered may still sit in the flash. `/mnt/pool/archive/extra1-2026-12-09` is the only copy of the Mac data from now on, and the owner accepted the loss of the 16 unchecked all-zero files (2026-12-16).
+
 The checksum-verdict block of the tree's script has still only met fixtures: the rerun ran in the default mode, without `EXTRA1_VERIFY`, so the block that ends `✓` has not yet seen a source without an unreadable entry.
 
 ## Offsite Borg (Hetzner StorageBox, DORMANT until go-live)

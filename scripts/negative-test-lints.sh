@@ -1210,9 +1210,11 @@ eval_case shapeaudit onfailure-in-serviceconfig fail 'OnFailure nested inside se
 # unit went dark twice (unitConfig.TimeoutStartSec null-cleared by the
 # 2026-11-08 upstream serviceConfig fix, then the whole module disabled in
 # configuration.nix), both times turning the mutation into a silent
-# no-op. btrbk-projects is plain-freeform and always armed on evo-x2.
+# no-op. btrbk-projects is plain-freeform and always armed on evo-x2. The
+# brace is a bracket class: GNU sed 4.10 rejects `\{` as "Unmatched \{", and
+# the leg read as a harness bug until 2026-12-16.
 eval_case shapeaudit service-key-in-unitconfig fail '\[Service\]-section key\(s\) nested inside unitConfig' \
-  'sed:platforms/nixos/system/snapshots.nix:s|^      btrbk-projects = lib.mkIf projectsSubvolArmed \{$|      btrbk-projects = lib.mkIf projectsSubvolArmed {\n        unitConfig.TimeoutStartSec = "10min";|'
+  'sed:platforms/nixos/system/snapshots.nix:s|^      btrbk-projects = lib.mkIf projectsSubvolArmed [{]$|      btrbk-projects = lib.mkIf projectsSubvolArmed {\n        unitConfig.TimeoutStartSec = "10min";|'
 # ── systemd-shape-audit class 10: is-active probes vs oneshot units ──
 # The scrub-guard false-red lesson (2026-08-31) + the guard churn-rearm
 # dead-on-arrival lesson (2026-10-11): is-active reads "inactive" for a
@@ -2089,7 +2091,10 @@ eval_case homeassistant-control comment-control pass '' \
 # dashboard's rule; the phone prefix ends in the underscore, so a neighbouring
 # slug is still a typo); Home Assistant's own config check rejects an unknown
 # key and a characteristic the statistics platform does not know; the
-# pool-resident timer must keep its boot-settled trigger.
+# pool-resident timer must keep its boot-settled trigger; the height helper
+# must start at a floor of 0 (without `initial` Home Assistant starts it at its
+# minimum and the body mass index divides by it); the database copy must run as
+# the database's owner (as root it failed on the first live run, 2026-12-15).
 eval_case hahealth dashboard-unknown-entity fail 'the Health dashboard names an entity' \
   'sed:modules/nixos/services/home-assistant-health.nix:s|tile "sensor.body_mass_index" "Body mass index"|tile "sensor.body_mass_indx" "Body mass index"|'
 eval_case hahealth dashboard-neighbouring-phone-slug fail 'the Health dashboard names an entity' \
@@ -2100,6 +2105,12 @@ build_case hahealth unknown-statistic 'config.services.home-assistant.configChec
   'sed:modules/nixos/services/home-assistant-health.nix:s|state_characteristic = "change";|state_characteristic = "changes";|'
 eval_case hahealth timer-without-boot-trigger fail 'home-assistant-backup.timer: OnBootSec must stay 10min' \
   'sed:modules/nixos/services/home-assistant-backup.nix:s|                  OnBootSec = "10min";|                  OnBootSec = "5min";|'
+eval_case hahealth height-helper-without-initial fail 'input_number.body_height needs initial = 0 and min = 0' \
+  'sed:modules/nixos/services/home-assistant-health.nix:s|^        initial = 0;$||'
+eval_case hahealth height-helper-floor-at-50 fail 'input_number.body_height needs initial = 0 and min = 0' \
+  'sed:modules/nixos/services/home-assistant-health.nix:s|^        min = 0;$|        min = 50;|'
+eval_case hahealth db-copy-as-root fail 'home-assistant-backup.service must run as the database.s owner' \
+  'sed:modules/nixos/services/home-assistant-backup.nix:s|{ User = dbOwner; }|{ User = "root"; }|'
 # Green control (own group so it runs beside the fail legs): a comment-only
 # mutation must leave the toplevel eval green.
 eval_case hahealth-control comment-control pass '' \

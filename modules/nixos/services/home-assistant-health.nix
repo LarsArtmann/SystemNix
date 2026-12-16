@@ -53,7 +53,13 @@ _: {
         {% if not metres %}{% set metres = (states('input_number.body_height') | float(0)) / 100 %}{% endif -%}
         {{ (weight / (metres * metres)) | round(1) if weight is not none and metres > 0 else none }}'';
 
-      lastWeighedState = "{{ states.sensor.${cfg.phone}_weight.last_changed.isoformat() if states('${phoneSensor "weight"}') not in ['unknown', 'unavailable'] else none }}";
+      # The weigh-in time is the phone sensor's `date` attribute: the moment the scale
+      # sync wrote the sample. Not `last_changed`: Home Assistant sets that to the
+      # restart second for every restored state, so the sensor read the restart for the
+      # whole first night (2026-12-15T21:14:58Z was a restart, the weigh-in was 01:15Z).
+      lastWeighedState = ''
+        {% set weighed = state_attr('${phoneSensor "weight"}', 'date') -%}
+        {{ (weighed | as_datetime | as_local).isoformat() if weighed is string and weighed is match('^\d{4}-\d{2}-\d{2}T') and states('${phoneSensor "weight"}') not in ['unknown', 'unavailable'] else none }}'';
 
       templateSensors =
         map
@@ -241,12 +247,17 @@ _: {
         ]
       ) statisticsSensorsRaw;
 
-      # No `initial`: the helper keeps whatever was set in the UI across restarts, and a
-      # value declared here would win over it at every start.
+      # `initial: 0` with `min: 0`: 0 centimetres means "not set" and the index stays
+      # unknown for it. Without `initial` the helper starts at its MINIMUM on the first
+      # start (input_number/entity.py: no initial, no restored value, the minimum), so a
+      # floor of 50 read as 50 cm and the index was 458.8 for the first night
+      # (2026-12-15). A value the owner sets in the UI is restored before `initial` is
+      # read, so it survives restarts.
       heightHelper = {
         name = "Body height";
-        min = 50;
+        min = 0;
         max = 250;
+        initial = 0;
         step = 1;
         unit_of_measurement = "cm";
         mode = "box";
@@ -474,6 +485,13 @@ _: {
             message = "services.home-assistant.health: a statistics sensor's entityId is not the entity id Home Assistant derives from its name: ${
               builtins.concatStringsSep ", " (map (sensor: sensor.name) misnamedStatisticsSensors)
             }";
+          }
+          {
+            # The body mass index divides the weight by the helper's value and treats 0
+            # as "not set". Any other first value is divided in: the helper without
+            # `initial` starts at its minimum.
+            assertion = heightHelper ? initial && heightHelper.initial == 0 && heightHelper.min == 0;
+            message = "services.home-assistant.health: input_number.body_height needs initial = 0 and min = 0 (the body mass index treats 0 as not set; without initial the helper starts at its minimum and the index divides by it, 2026-12-15)";
           }
           {
             assertion = unknownDashboardEntities == [ ];

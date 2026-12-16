@@ -14,7 +14,11 @@
 #     from the display-telemetry sampler's file, services.display-telemetry),
 #     and the hours each display and the load behind the metered plug were on.
 #   - A build-time gate: the rendered configuration.yaml must pass Home
-#     Assistant's own config check at the version being deployed.
+#     Assistant's own config check at the version being deployed. The gate
+#     also proves that every service a script action names, when the name is
+#     not a template, is one the deployed package has or a script the
+#     configuration declares (2026-12-16: a typo in an action name passed
+#     the config check, which validates the shape of an action only).
 #   - Loopback only; Caddy (hass.<domain>, plain vHost) is the only way in.
 #     Users sign in through Pocket ID. Home Assistant 2026.12 has no OpenID
 #     sign-in of its own and takes none from a custom integration, so the
@@ -948,6 +952,61 @@ _: {
           speakerEntity
         ];
 
+      # The services the script actions name, for the config gate. The config
+      # check validates the shape of an action and never the service it
+      # calls: with action = "tts.speakx" it passed and the script would fail
+      # with "Service not found" at every call (2026-12-15). Collected here,
+      # from the configuration Nix renders, as names; the config check below
+      # resolves each against the deployed package.
+      scriptActions =
+        let
+          # The keys of an action that hold more actions: the layout Home
+          # Assistant itself validates (helpers/script.py, _NESTED_BLOCKS):
+          # the sequence, if/then/else, choose with its default, repeat,
+          # parallel. data and target hold none.
+          nested = [
+            "sequence"
+            "then"
+            "else"
+            "default"
+            "choose"
+            "repeat"
+            "parallel"
+          ];
+          # Every action under a node, each with the script it sits in.
+          actionsIn =
+            script: node:
+            if builtins.isList node then
+              builtins.concatMap (actionsIn script) node
+            else if builtins.isAttrs node then
+              (
+                # `action` since 2024.10, `service` before; a template is a
+                # string too and the gate tells it apart.
+                let
+                  target = if node ? action then node.action else node.service or null;
+                in
+                lib.optional (builtins.isString target) {
+                  inherit script;
+                  action = target;
+                }
+              )
+              ++ builtins.concatMap (key: actionsIn script (node.${key} or null)) nested
+            else
+              [ ];
+          scripts = if builtins.isAttrs (cfg.config.script or { }) then cfg.config.script else { };
+        in
+        {
+          # The scripts the configuration declares: each one is a service
+          # script.<name> at runtime that no services.yaml lists.
+          scripts = builtins.attrNames scripts;
+          actions = builtins.concatMap (
+            name:
+            actionsIn "script.${name}" (
+              if builtins.isAttrs scripts.${name} then scripts.${name}.sequence or [ ] else [ ]
+            )
+          ) (builtins.attrNames scripts);
+        };
+
       # Home Assistant's own config check (what `hass --script check_config`
       # runs) without the CLI wrapper around it. Reads every class the
       # check can report, and installs nothing.
@@ -967,7 +1026,11 @@ _: {
             that Home Assistant cannot load together with its config flow
             (the owner adds those in the UI; the YAML never names them),
           - a template that reads integration_entities() (it renders once and
-            never follows an integration added in the UI).
+            never follows an integration added in the UI),
+          - a script action that names, not as a template, a service the
+            deployed package has not and no declared script answers to (the
+            config check validates the shape of an action, not the service
+            it calls).
 
         The check holds every integration to the exact package pins of Home
         Assistant's manifests and skips an integration, and whatever depends on
@@ -981,6 +1044,13 @@ _: {
 
         Nothing is installed: Home Assistant's package installer is replaced
         by a stub, so the check can only see what the deployed package carries.
+
+        The script actions are a second gate over the same configuration:
+        Nix collects every service name a script action names
+        (SCRIPT_ACTIONS), and each one that is not a template must be a
+        service the deployed package has, or a declared script, or listed in
+        ALLOWED_ACTIONS (a service registered at runtime, such as
+        notify.<target>, which no file of the package describes).
 
         Exit 1 on failure, 0 otherwise; a JSON report goes to stdout.
         """
@@ -999,6 +1069,22 @@ _: {
         from homeassistant.helpers import config_validation as cv
         from homeassistant.scripts import check_config
         from homeassistant.util import package as pkg_util
+
+        # PyYAML reads the services.yaml files of the deployed package. Home
+        # Assistant itself depends on it, so its environment carries it; the
+        # column-0 fallback in described_services is for the day that changes.
+        try:
+            import yaml
+        except ImportError:
+            yaml = None
+
+        # The services of the script integration that every instance has,
+        # whatever the configuration declares.
+        SCRIPT_CORE_SERVICES = ("reload", "turn_off", "turn_on", "toggle")
+        # A domain and a service are slugs (homeassistant.util.slugify): this
+        # also keeps a name with a slash or a dot in its second half from
+        # reaching the file system.
+        SLUG = re.compile(r"[a-z0-9_]+")
 
         # "Integration error: default_config - Requirements for recorder not found: ['SQLAlchemy==2.1.9']."
         REQUIREMENTS_MISSING = re.compile(
@@ -1108,6 +1194,94 @@ _: {
             return []
 
 
+        def described_services(services_yaml):
+            """The top-level keys of a services.yaml that name a service.
+
+            A key that starts with a dot names none: Home Assistant drops them
+            before it reads the file (helpers/service.py, _SERVICES_SCHEMA);
+            they carry anchors for the entries below them.
+            """
+            if yaml is None:
+                # No YAML parser in this environment: a top-level key of a
+                # services.yaml starts at column 0.
+                names = re.findall(
+                    r"^([a-z0-9_]+):", services_yaml.read_text(), re.MULTILINE
+                )
+            else:
+                names = yaml.safe_load(services_yaml.read_text())
+            return {str(name) for name in names or [] if not str(name).startswith(".")}
+
+
+        def service_origin(domain, service, declared, cache):
+            """Where the deployed package has a service, or None when it has it not.
+
+            A component has a service when its services.yaml has a top-level key
+            of that name or when it carries a file services/<service>.yaml (the
+            split form). The script integration also answers to the four core
+            services and to one service per script the configuration declares;
+            the package describes the scripts of no configuration. The
+            components are those of the package this script imports, the one
+            being deployed.
+            """
+            if SLUG.fullmatch(domain) is None or SLUG.fullmatch(service) is None:
+                return None
+            if domain == "script":
+                if service in SCRIPT_CORE_SERVICES:
+                    return "script core service"
+                if service in declared:
+                    return "declared script"
+            component = pathlib.Path(ha_config.__file__).parent / "components" / domain
+            if not component.is_dir():
+                return None
+            if domain not in cache:
+                services_file = component / "services.yaml"
+                cache[domain] = described_services(services_file) if services_file.is_file() else set()
+            if service in cache[domain]:
+                return "services.yaml key"
+            if (component / "services" / f"{service}.yaml").is_file():
+                return "services/<service>.yaml"
+            return None
+
+
+        def check_actions(declared, actions, allowed):
+            """Every service the script actions name, resolved against the deployed package.
+
+            Returns the report entries and the failures. A template is not
+            resolved: it names its service at call time. A name the owner
+            lists in ALLOWED_ACTIONS is not resolved either: it is registered
+            at runtime. Every other name is a service the deployed package has,
+            or the gate fails with the script and the name.
+            """
+            cache = {}
+            checked = []
+            failures = []
+            for entry in actions:
+                script, name = entry["script"], entry["action"]
+                domain, _, service = name.partition(".")
+                if "{{" in name or "{%" in name:
+                    origin, ok = "template", True
+                elif name in allowed:
+                    origin, ok = "allowed", True
+                else:
+                    try:
+                        origin = service_origin(domain, service, declared, cache)
+                    except Exception as error:  # noqa: BLE001
+                        failures.append(
+                            f"gate: could not read the services the package describes for {domain}: {error!r}"
+                        )
+                        origin, ok = "unreadable", False
+                    else:
+                        ok = origin is not None
+                        if origin is None:
+                            failures.append(
+                                f"{script} -> {name}: not a service of Home Assistant "
+                                f"(the package has no components/{domain}/services.yaml key "
+                                f"or services/{service}.yaml)"
+                            )
+                checked.append({"script": script, "action": name, "ok": ok, "via": origin})
+            return checked, failures
+
+
         def main(config_dir):
             try:
                 named = named_components(config_dir)
@@ -1128,6 +1302,11 @@ _: {
                 load_config_flows(config_dir, json.loads(os.environ["PROMISED_COMPONENTS"]))
             )
             failures.extend(templates_on_integration_entities(config_dir))
+            collected = json.loads(pathlib.Path(os.environ["SCRIPT_ACTIONS"]).read_text())
+            checked, action_failures = check_actions(
+                collected["scripts"], collected["actions"], json.loads(os.environ["ALLOWED_ACTIONS"])
+            )
+            failures.extend(action_failures)
 
             reported = set()
             for failures_by_domain in (result["except"], result["warn"]):
@@ -1168,11 +1347,18 @@ _: {
                             for logger, level, message in log_records
                             if logging.getLevelName(level) == logging.WARNING
                         ),
+                        "actions": checked,
                         "failures": failures,
                     },
                     indent=2,
                     default=str,
                 )
+            )
+            print(
+                f"actions checked: {len(checked)} (templated: "
+                f"{sum(entry['via'] == 'template' for entry in checked)}, allowed: "
+                f"{sum(entry['via'] == 'allowed' for entry in checked)})",
+                file=sys.stderr,
             )
             return 1 if failures else 0
 
@@ -1188,6 +1374,11 @@ _: {
             passedConfigFile = config.environment.etc."home-assistant/configuration.yaml".source;
             # The integrations the owner adds in the UI; configuration.yaml never names them.
             promisedComponents = builtins.toJSON cfg.extraComponents;
+            # The services the script actions name and the scripts the
+            # configuration declares, for the gate's second check.
+            scriptActions = pkgs.writeText "home-assistant-script-actions.json" (builtins.toJSON scriptActions);
+            # The services the gate must not resolve (registered at runtime).
+            allowedActions = builtins.toJSON cfg.configCheckAllowActions;
             # Linked as the unit links them at start: the check must find a
             # custom component to validate its YAML key.
             inherit customComponentsDir;
@@ -1196,6 +1387,8 @@ _: {
             set -eu
             export HOME=$TMPDIR
             export PROMISED_COMPONENTS="$promisedComponents"
+            export SCRIPT_ACTIONS="$scriptActions"
+            export ALLOWED_ACTIONS="$allowedActions"
             mkdir config
             cp "$passedConfigFile" config/configuration.yaml
             ln -s "$customComponentsDir" config/custom_components
@@ -1208,7 +1401,10 @@ _: {
               exit 1
             fi
             cat result.json
-            touch $out
+            # The report is the output too, so it can be read without the
+            # build log.
+            mkdir "$out"
+            cp result.json "$out/result.json"
           '';
 
       # The HTTP settings in Home Assistant's own store format, rendered by
@@ -1307,8 +1503,28 @@ _: {
           every error and warning the check reports, on the rejections it
           only logs, and on a component the YAML names that the check did
           not validate; counts a Python package at another version than Home
-          Assistant's pin as installed when the deployed package carries it.
-          Internal: scripts/negative-test-lints.sh builds it directly.
+          Assistant's pin as installed when the deployed package carries it;
+          and fails on a script action that names, not as a template, a
+          service the deployed package has not and no declared script answers
+          to (configCheckAllowActions lists the exceptions). Its output holds
+          the JSON report as result.json. Internal:
+          scripts/negative-test-lints.sh builds it directly.
+        '';
+      };
+
+      # A sibling and not a sub-option of configCheck: the module system
+      # allows sub-options under an option whose type supports them only, and
+      # configCheck is a package (it is built as one).
+      options.services.home-assistant.configCheckAllowActions = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = ''
+          Service names the config gate accepts in a script action although
+          the deployed package describes none: services that are registered
+          at runtime only, such as notify.<target> (the notify integration
+          has one service per target). One full name per entry. The gate
+          fails the build on every other service a script action names that
+          is neither a template nor one the package has.
         '';
       };
 

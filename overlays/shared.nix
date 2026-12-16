@@ -137,4 +137,37 @@
       gortex = prev.callPackage ../pkgs/gortex.nix { };
     }
   )
+
+  (_final: prev: {
+    # wyoming-piper (2026-12-16): the speech server of Home Assistant's
+    # announcements advertises its whole 183-voice catalog as installed=True,
+    # so the speaker-card TTS UI (and every client without an explicit voice)
+    # defaults to the alphabetically-first en_GB voice (en_GB-alan-low)
+    # instead of the one voice this deployment serves (en_GB-cori-high from
+    # the Nix store). Each such request then ran a SYNCHRONOUS download
+    # attempt inside the asyncio event loop — under an IO storm that blocked
+    # the loop for ~80 s (2026-12-16 05:42 and 06:15, measured), starved the
+    # accept queue (Recv-Q 18), failed the coordinator's info fetch and left
+    # the tts.piper entity with no languages or voices — and finally dropped
+    # the client connection without an Error event. The owner's 14 failing
+    # attempts of 05:33-06:05 all trace to this. The patch (1) advertises
+    # only voices whose files exist in --data-dir and (2) turns the download
+    # attempt into an immediate VoiceNotFoundError. Drop when upstream
+    # ships both behaviors.
+    wyoming-piper = prev.wyoming-piper.overridePythonAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ../pkgs/wyoming-piper-advertise-provisioned.patch ];
+      # The five tests below assert the behaviors this deployment turns
+      # off on purpose: two download a voice through ensure_voice_exists
+      # (the patch makes that an immediate VoiceNotFoundError) and three
+      # expect catalog voices advertised from empty data dirs (the patch
+      # advertises only installed voices). Everything else passes (55).
+      disabledTests = (old.disabledTests or [ ]) ++ [
+        "test_interrupted_voice_download_leaves_nothing"
+        "test_completed_voice_download_is_written"
+        "test_catalog_voices_hidden_without_phonemizer"
+        "test_catalog_voices_shown_with_phonemizer"
+        "test_chinese_is_never_filtered_by_language"
+      ];
+    });
+  })
 ]

@@ -10,7 +10,7 @@ found, and the deploy that the box refuses.
 
 | Question | Answer |
 | --- | --- |
-| Is the feature in SystemNix? | Yes: flake input `pink-ribbon` (branch ref, follows root nixpkgs, pinned to `5f64ca5`), wrapper `modules/nixos/desktop/pink-ribbon-cursor.nix`, `services.pink-ribbon-cursor.enable = true`, and a niri `layer-rule` that keeps the bow out of screencasts. `nix eval` of the evo-x2 toplevel passes; the toplevel builds (`/nix/store/…-nixos-system-evo-x2-27.05.20261209.a349d4b`) |
+| Is the feature in SystemNix? | Yes, committed in `70f90f290`: flake input `pink-ribbon` (branch ref, follows root nixpkgs, now pinned to `5f64ca5` = 0.1.2), wrapper `modules/nixos/desktop/pink-ribbon-cursor.nix`, `services.pink-ribbon-cursor.enable = true`, and a niri `layer-rule` that keeps the bow out of screencasts. The toplevel evaluated and built twice with the 0.1.0 pin; the 0.1.2-pinned rebuild is UNPROVEN because its eval worker was frozen by the guard (see the 09:00 section) |
 | Is it deployed? | No. Every deploy attempt is refused: first the IO-pressure gate (rc=12), then, with `DEPLOY_FORCE_PRESSURE=1`, the guard trip-recency gate, which demands `=2`; `=2` is the documented freeze path and was not used |
 | Does it work on the desktop right now? | Yes, as a transient user unit `pink-ribbon-cursor-live` started from the 0.1.2 launcher with the module's own sandbox properties (512M). The tracker child runs. It dies with a logout or a user-manager restart, and the deploy replaces it |
 | Did verification find defects? | Two, both shipped in the 0.1.0/0.1.1 packages and both fixed upstream before any deploy: the tracker package installed no binary, and the unit's 256M memory ceiling was already reached by the overlay |
@@ -154,3 +154,51 @@ before starting the deployed unit; the deploy does not stop it by itself.
 5. Re-run `buildflow -s govulncheck` after nixpkgs carries go 1.27.5.
 6. The owner's three unanswered questions still stand: default style and size,
    hosts, and whether the deploy may go in a storm window I judge safe.
+
+## Second pass, 09:00: the guard froze the eval, the storm has owners
+
+The rebuild of the toplevel after the 0.1.2 pin never finished: the nix-daemon
+worker serving it (pgid 2928635) sat in state `T`, SIGSTOPped by the guard's
+zone 6, which fires on "io PSI some avg60 >= 40 % AND max per-disk busy >=
+20 %". The guard's journal says `NO new tree matched (patterns: nix-daemon.
+service …)` on every trip, and `/var/lib/memory-emergency-guard/io-paused`
+listed FIVE nix-daemon workers at once (2429563, 2448076, 2928635, 3064526,
+3065228), i.e. every session's builds, not just mine. The guard resumes on its
+own only at io PSI avg60 below 20 % sustained for 600 s, or at the 3600 s cap.
+My own group was released with `sudo kill -CONT -- -2928635` after the eval
+client was stopped; the eval itself has no verdict and was not retried, because
+a second eval in the same storm would freeze the same way.
+
+A 3-second `/proc/*/io` sample names the writers of the storm:
+
+| Writer | Belongs to | Rate in 3 s |
+| --- | --- | --- |
+| `go build -o /tmp/pma-buildgate-… ./...` (two at once) | `projects-management-automation.service` (the auto-commit daemon's build gate) | 45 MB written, 13 MB read |
+| `gortex daemon start` | `tq-agent-pool.service` | 92 MB + 27 MB written |
+| `gortex daemon start` | user session 5732 (another session) | (the same daemon class) |
+
+Evals in this tree also hit churn, not just pressure: one run died with
+`store path … contents have changed`, a later one with a parse fragment from a
+half-written file of a parallel session (`modules/nixos/services/home-assistant.nix`
+was modified, `scripts/negative-test-lints.sh` too). The tree is being edited
+right now; a deploy battery in this window would race exactly that (§11's
+tree stamp).
+
+Interim delivery moved forward in the same pass:
+
+- The live unit was restarted with `Restart=always` (0.1.2 launcher,
+  `MemoryMax=512M`); it is active with `NRestarts=0` and its tracker child
+  `/nix/store/r7317iap…-pink-ribbon-tracker-0.1.2/bin/pink-ribbon-tracker`
+  running, 325 MB resident.
+- The overlay's layer surface is really on the screen:
+  `niri msg layers` lists `Namespace: "pink-ribbon:cursor"` on `DP-1`.
+- The screencast exclusion is NOT live yet: the niri `layer-rule` ships with
+  the deploy, so until the deploy lands a screencast or a call shows the bow.
+  (`block-out-from "screencast"` only, screenshots still capture it.)
+
+The deploy stays open, with the exact rule to fire it: `nix run .#deploy` once
+`/var/lib/memory-emergency-guard/last-trip` is older than 60 minutes and io PSI
+`some avg10` is acceptable; no `DEPLOY_FORCE_PRESSURE=2`. A watcher
+(`~/.cache/pink-ribbon/wait2.sh`) polled exactly that during the session,
+stopped the transient unit and would have fired the deploy; it ended with the
+session because a `--user` unit cannot survive the activation it triggers.

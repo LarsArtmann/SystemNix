@@ -29,6 +29,9 @@ _: {
       cfg = config.services.home-assistant.dbBackup;
       backupDir = "/mnt/pool/backups/home-assistant";
       unit = "home-assistant-backup";
+      # The account Home Assistant runs as and whose directory holds the database (the
+      # database path below is hardcoded the same way). The copy runs as this account.
+      dbOwner = "hass";
     in
     {
       options.services.home-assistant.dbBackup = {
@@ -47,6 +50,18 @@ _: {
                 assertion = (config.systemd.timers.${unit}.timerConfig.OnBootSec or null) == "10min";
                 message = "${unit}.timer: OnBootSec must stay 10min - without it a catch-up lost to a slow pool device is never replayed (docs/agents/systemd.md)";
               }
+              {
+                # The copy must run as the database's owner. As root with only
+                # CAP_DAC_READ_SEARCH it cannot write the database's sidecars, and a
+                # write-ahead-log database that is closed at that moment needs them:
+                # the first live run (2026-12-15 22:14:51, fired by the timer's start
+                # while Home Assistant was still opening its database) died with
+                # "attempt to write a readonly database" and raised a failure alert.
+                # Root with CAP_DAC_OVERRIDE is no answer either: it leaves root-owned
+                # -wal/-shm files beside the database that Home Assistant cannot write.
+                assertion = config.systemd.services.${unit}.serviceConfig.User == dbOwner;
+                message = "${unit}.service must run as the database's owner (${dbOwner}): a copy as root fails on a closed write-ahead-log database or leaves sidecars Home Assistant cannot write (2026-12-15)";
+              }
             ];
             # One systemd key: the pool-dir unit and the backup pair merge (a dotted
             # systemd.services.* next to a bare systemd = is a duplicate attribute).
@@ -55,6 +70,7 @@ _: {
                 services."${unit}-dir" = mkPoolDirUnit {
                   description = "Create Home Assistant DB backup directory on the HDD pool";
                   directory = backupDir;
+                  owner = dbOwner;
                 };
               }
               (mkSqliteBackupUnit {
@@ -78,11 +94,15 @@ _: {
                 ];
                 timerAfter = [ "mnt-pool.mount" ];
                 onFailureDeps = onFailure;
-                # Home Assistant's state directory is 0700 and belongs to the hass user:
-                # without this capability root sees no database, exits 0 "nothing to back
-                # up", and every night looks green.
-                caps = "CAP_DAC_READ_SEARCH";
-                extraServiceConfig = [ ioTier.background ];
+                # As the database's owner, not as root: the owner may write the -wal/-shm
+                # sidecars a closed write-ahead-log database needs on first open, and
+                # whatever it leaves beside the database belongs to Home Assistant
+                # (the assertion above; the failure of 2026-12-15 22:14:51). No
+                # capability set: the owner needs none for its own files.
+                extraServiceConfig = [
+                  ioTier.background
+                  { User = dbOwner; }
+                ];
               })
             ];
           }
