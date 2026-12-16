@@ -182,7 +182,7 @@ in
         ];
       }
       ''
-        initrd=${inputs.self.nixosConfigurations.kaby.config.system.build.initialRamdisk}
+        initrd=${inputs.self.nixosConfigurations.kaby.config.system.build.initialRamdisk}/initrd
         # A NixOS initrd is a plain cpio archive (the early microcode) followed
         # by the main archive, zstd or xz compressed. The frame is found by its
         # magic, read as bytes (C locale); a file without one is read as plain
