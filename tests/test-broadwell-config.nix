@@ -250,8 +250,8 @@ let
       && lib.hasSuffix "-${runner.name}/bin/act_runner" (builtins.elemAt register 1)
       && builtins.elemAt register 2 == config.broadwell.forgejoRunner.stateDir
       && builtins.elemAt register 3 == config.broadwell.forgejoRunner.registrationTokenPath
-      && lib.hasSuffix "-forgejo-runner-broadwell-clean" (builtins.elemAt lines 1)
-      && lib.hasSuffix "-forgejo-runner-broadwell-render" (builtins.elemAt lines 2)
+      && lib.hasSuffix "-forgejo-runner-broadwell-clean/bin/forgejo-runner-broadwell-clean" (builtins.elemAt lines 1)
+      && lib.hasSuffix "-forgejo-runner-broadwell-render/bin/forgejo-runner-broadwell-render" (builtins.elemAt lines 2)
       && builtins.all (line: lib.hasPrefix "+" line) lines
       && (runnerService config).preStart == "";
     nixLimits =

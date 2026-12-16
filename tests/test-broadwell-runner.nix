@@ -338,7 +338,7 @@ in
     assert token not in journal, "the registration token is in the journal"
     broadwell.succeed(f"test \"$(stat -c '%a' {state}/.token)\" = 400")
     print("the state directory, as the unit sees it: " + broadwell.succeed(f"stat -c 'link: %F, owner %U:%G' {state}; stat -L -c 'target: %F, owner %U:%G, mode %a' {state}; stat -L -c 'the pair: owner %U, mode %a' {state}/.token").strip().replace("\n", "; "))
-    broadwell.succeed(f"test \"$(stat -c '%U %a' {state}/.uuid {state}/.token)\" = 'root 400 root 400'")
+    broadwell.succeed(f"test \"$(stat -c '%U %a' {state}/.uuid {state}/.token | tr '\n' ' ')\" = 'root 400 root 400 '")
     broadwell.succeed(f"test \"$(stat -c '%a' {state}/connection-config.yaml)\" = 400")
     broadwell.succeed(f"test \"$(stat -c '%u' {state}/connection-config.yaml)\" != 0")
     broadwell.fail(f"runuser -u nobody -- test -r {state}/.token")
