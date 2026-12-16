@@ -2845,7 +2845,7 @@
                             )
                             "pim-sync-secret-gate-selftest: ExecStartPre must be upstream's seed script, then the config check with its three paths (client JSON, DAV env file, token seed directory)"
                             (
-                              lib.throwIfNot (svc.SuccessExitStatus == lib.optionals (!live) [ 3 ])
+                              lib.throwIfNot ((svc.SuccessExitStatus or [ ]) == lib.optionals (!live) [ 3 ])
                                 "pim-sync-secret-gate-selftest: SuccessExitStatus must be [ 3 ] under dry-run and empty when live"
                                 (
                                   # 2026-12-07: the DAV host is pinned on this host (the upstream default was the telephony vhost, 403 on every PROPFIND), and the leg metrics must reach BOTH readers: the ui unit, and node-exporter through the ExecStopPost publisher. evo-x2's contract is the ENABLED shape, because an unset metricsFile is what emptied the dashboard: these pins are unconditional and configuration.nix sets the option in the same change.
