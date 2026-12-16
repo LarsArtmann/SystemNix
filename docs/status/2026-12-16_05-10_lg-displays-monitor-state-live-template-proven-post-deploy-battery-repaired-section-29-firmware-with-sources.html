@@ -834,6 +834,16 @@
           grid-template-columns: 1fr;
         }
       }
+      /* Report addition (2026-12-16, documented in the footer): the shell styles no
+         link colour, and the browser default is unreadable on this ground. */
+      main a,
+      main a:visited {
+        color: var(--accent);
+      }
+      main a:hover {
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
     </style>
   </head>
   <body>
@@ -848,17 +858,17 @@
       <aside class="sidebar" data-nav>
         <nav>
           <div class="label">Contents</div>
-          <a href="#summary">Summary</a>
-          <a href="#questions">The two questions</a>
-          <a href="#live">What is live now</a>
-          <a href="#defects">Six defects</a>
-          <a href="#evidence">Evidence</a>
-          <a href="#research">Research</a>
-          <a href="#built">What was built</a>
-          <a href="#status">Status</a>
-          <a href="#selfreview">Self-review</a>
-          <a href="#owner">Questions for the owner</a>
-          <a href="#sources">Sources</a>
+          <a href="#summary"><strong>Summary</strong></a>
+          <a href="#questions"><strong>The two questions</strong></a>
+          <a href="#live"><strong>What is live now</strong></a>
+          <a href="#defects"><strong>Six defects</strong></a>
+          <a href="#evidence"><strong>Evidence</strong></a>
+          <a href="#research"><strong>Research</strong></a>
+          <a href="#built"><strong>What was built</strong></a>
+          <a href="#status"><strong>Status</strong></a>
+          <a href="#selfreview"><strong>Self-review</strong></a>
+          <a href="#owner"><strong>Questions for the owner</strong></a>
+          <a href="#sources"><strong>Sources</strong></a>
         </nav>
       </aside>
 
@@ -874,7 +884,7 @@
           <p class="hero-subtitle">
             The monitor on <code>DP-1</code> and the television behind the metered plug. Third report of the series; the
             Markdown version with every command is
-            <a href="./2026-12-16_05-10_lg-displays-monitor-state-live-template-proven-post-deploy-battery-repaired-section-29-firmware-with-sources-status-self-review.md">in the same directory</a>.
+            <a href="./2026-12-16_05-10_lg-displays-monitor-state-live-template-proven-post-deploy-battery-repaired-section-29-firmware-with-sources-status-self-review.md"><strong>in the same directory</strong></a>.
           </p>
         </div>
 
@@ -942,7 +952,7 @@
           <strong>Why the sampler stays read only</strong>
           The owner of an LG 38WN95CP-W was switching the input with <code>ddcutil</code> when the monitor stopped answering
           every computer while its own menu still worked; LG offered a mainboard exchange, and a later
-          <code>setvcp 0xE4 0x00</code> reset the usage counter (<a href="https://github.com/rockowitz/ddcutil/issues/419">ddcutil issue 419</a>).
+          <code>setvcp 0xE4 0x00</code> reset the usage counter (<a href="https://github.com/rockowitz/ddcutil/issues/419"><strong>ddcutil issue 419</strong></a>).
           On the 49U950A-W a write of <code>1</code> to <code>0xEB</code> locks the joystick.
         </div>
 
@@ -1074,16 +1084,14 @@
         </div>
         <div class="compare-row">
           <div>
-            <pre><code>{% elif reading['power_mode'] | default("") == "on" and (reading['input'] | default("")) <span class="tok-comment">is startswith("DisplayPort")</span> %}
-  showing</code></pre>
+            <pre><code>(reading['input'] | default("")) <span class="tok-comment">is startswith("DisplayPort")</span></code></pre>
           </div>
           <div>
-            <pre><code>{% elif reading['power_mode'] | default("") == "on" and (reading['input'] | default(""))<span class="tok-func">.startswith("DisplayPort")</span> %}
-  showing</code></pre>
+            <pre><code>(reading['input'] | default(""))<span class="tok-func">.startswith("DisplayPort")</span></code></pre>
           </div>
         </div>
         <p>
-          The <code>displayStateOf</code> template in <code>modules/nixos/services/home-assistant.nix</code> (the line with <code>.startswith("DisplayPort")</code>; no line number, the file moves). Jinja has no test named
+          The <code>displayStateOf</code> template in <code>modules/nixos/services/home-assistant.nix</code> (the line with <code>.startswith("DisplayPort")</code>; no line number, the file moves). The changed fragment of that <code>elif</code> line. Jinja has no test named
           <code>startswith</code>; <code>startswith</code> is a method of the string. The template parses, the config
           renders, every structural check passes, and the first render raises.
         </p>
@@ -1178,7 +1186,7 @@
           <strong>Read first hand</strong> means opened or run in this session. <strong>By a subagent</strong> means a
           research subagent reported it and it was not re-read. <strong>From earlier probes</strong> means the live host
           readings of the first two reports. The full note is
-          <a href="../research/2026-12-15_lg-displays-firmware-and-telemetry.md"><code>docs/research/2026-12-15_lg-displays-firmware-and-telemetry.md</code></a>.
+          <a href="../research/2026-12-15_lg-displays-firmware-and-telemetry.md"><strong><code>docs/research/2026-12-15_lg-displays-firmware-and-telemetry.md</code></strong></a>.
         </p>
         <table>
           <thead>
@@ -1192,47 +1200,47 @@
             <tr>
               <td>LG updates monitor firmware only through OnScreen Control over USB; an HDMI or DisplayPort cable alone cannot</td>
               <td><span class="badge badge-medium">By a subagent</span></td>
-              <td><a href="https://www.lg.com/sa_en/support/product-support/troubleshoot/help-library/cs-CT52000037-20153819322127/">LG help library</a>, <a href="https://www.lg.com/in/support/product-support/troubleshoot/help-library/cs-CT52006899-20155181425809/">India</a></td>
+              <td><a href="https://www.lg.com/sa_en/support/product-support/troubleshoot/help-library/cs-CT52000037-20153819322127/"><strong>LG help library</strong></a>, <a href="https://www.lg.com/in/support/product-support/troubleshoot/help-library/cs-CT52006899-20155181425809/"><strong>India</strong></a></td>
             </tr>
             <tr>
               <td>No USB port on the candidates; the support page lists a driver and no firmware</td>
               <td><span class="badge badge-fixed">Read first hand</span></td>
-              <td><a href="https://www.lg.com/us/monitors/lg-32ul500-w-4k-uhd-monitor">32UL500-W</a>, <a href="https://www.lg.com/ca_en/monitors/uhd-4k-5k/32ur500-b/">32UR500-B</a>, <a href="https://www.lg.com/us/support/product/lg-32UL500-W.AUS">support page</a></td>
+              <td><a href="https://www.lg.com/us/monitors/lg-32ul500-w-4k-uhd-monitor"><strong>32UL500-W</strong></a>, <a href="https://www.lg.com/ca_en/monitors/uhd-4k-5k/32ur500-b/"><strong>32UR500-B</strong></a>, <a href="https://www.lg.com/us/support/product/lg-32UL500-W.AUS"><strong>support page</strong></a></td>
             </tr>
             <tr>
               <td>The names of the LG codes (<code>0x15</code>, <code>0xF6</code>, <code>0xF7</code>, <code>0xF8</code>, <code>0xF9</code>, <code>0xFE</code>)</td>
               <td><span class="badge badge-fixed">Read first hand</span></td>
-              <td><a href="https://cweiske.de/protocols/lg-49U950A-W.htm">cweiske.de</a></td>
+              <td><a href="https://cweiske.de/protocols/lg-49U950A-W.htm"><strong>cweiske.de</strong></a></td>
             </tr>
             <tr>
               <td>A monitor that stopped answering after an input switch over DDC/CI; the usage counter reset by <code>0xE4 0x00</code></td>
               <td><span class="badge badge-fixed">Read first hand</span></td>
-              <td><a href="https://github.com/rockowitz/ddcutil/issues/419">ddcutil issue 419</a></td>
+              <td><a href="https://github.com/rockowitz/ddcutil/issues/419"><strong>ddcutil issue 419</strong></a></td>
             </tr>
             <tr>
               <td>Rooting the television: <code>faultmanager</code> "Works on webOS 4.0 and up, including webOS 9. As of January 2025, no patched firmware exists."</td>
               <td><span class="badge badge-fixed">Read first hand</span></td>
-              <td><a href="https://www.webosbrew.org/rooting/">webosbrew</a></td>
+              <td><a href="https://www.webosbrew.org/rooting/"><strong>webosbrew</strong></a></td>
             </tr>
             <tr>
               <td>Pairing needs a prompt on the television's screen ("LG Connect Apps")</td>
               <td><span class="badge badge-fixed">Read first hand</span></td>
-              <td><a href="https://www.home-assistant.io/integrations/webostv/">Home Assistant docs</a></td>
+              <td><a href="https://www.home-assistant.io/integrations/webostv/"><strong>Home Assistant docs</strong></a></td>
             </tr>
             <tr>
               <td>LG's firmware list for the television is served to a browser session only (<code>retrieveManualSoftwareList</code>)</td>
               <td><span class="badge badge-fixed">Read first hand</span></td>
-              <td><a href="https://www.lg.com/uk/support/product-support/cs-65UP75003LF.AEKQ/">LG support</a></td>
+              <td><a href="https://www.lg.com/uk/support/product-support/cs-65UP75003LF.AEKQ/"><strong>LG support</strong></a></td>
             </tr>
             <tr>
               <td>Hotel mode: installer menu <code>1105</code> + OK (Europe); no official document says "Check for updates" is hidden or automatic updates are off</td>
               <td><span class="badge badge-medium">By a subagent</span></td>
-              <td><a href="https://docs.thecloudportal.com/screens/install-webos">thecloudportal</a>, <a href="https://docs.uniguest.com/screens/install-webos-us">uniguest</a></td>
+              <td><a href="https://docs.thecloudportal.com/screens/install-webos"><strong>thecloudportal</strong></a>, <a href="https://docs.uniguest.com/screens/install-webos-us"><strong>uniguest</strong></a></td>
             </tr>
             <tr>
               <td>"Hospitality firmware does not auto-update" is industry lore</td>
               <td><span class="badge badge-low">Unverified</span></td>
-              <td><a href="https://ibeeq.com/knowledge-base/hotel-mode-tv/">iBeeQ</a>, a page that also calls hotel mode unavailable on consumer sets, which the installer menu contradicts</td>
+              <td><a href="https://ibeeq.com/knowledge-base/hotel-mode-tv/"><strong>iBeeQ</strong></a>, a page that also calls hotel mode unavailable on consumer sets, which the installer menu contradicts</td>
             </tr>
             <tr>
               <td>The television answered on 192.168.1.10, ports 3000 and 3001 open, on 2026-12-14; off the network since 2026-12-15 04:24</td>
@@ -1405,37 +1413,37 @@
           <tbody>
             <tr>
               <td>Monitor firmware (LG)</td>
-              <td><a href="https://www.lg.com/sa_en/support/product-support/troubleshoot/help-library/cs-CT52000037-20153819322127/">help library</a> &middot; <a href="https://www.lg.com/in/support/product-support/troubleshoot/help-library/cs-CT52006899-20155181425809/">India</a> &middot; <a href="https://www.lg.com/us/monitors/lg-32ul500-w-4k-uhd-monitor">32UL500-W</a> &middot; <a href="https://www.lg.com/ca_en/monitors/uhd-4k-5k/32ur500-b/">32UR500-B</a> &middot; <a href="https://www.lg.com/us/support/product/lg-32UL500-W.AUS">support</a></td>
+              <td><a href="https://www.lg.com/sa_en/support/product-support/troubleshoot/help-library/cs-CT52000037-20153819322127/"><strong>help library</strong></a> &middot; <a href="https://www.lg.com/in/support/product-support/troubleshoot/help-library/cs-CT52006899-20155181425809/"><strong>India</strong></a> &middot; <a href="https://www.lg.com/us/monitors/lg-32ul500-w-4k-uhd-monitor"><strong>32UL500-W</strong></a> &middot; <a href="https://www.lg.com/ca_en/monitors/uhd-4k-5k/32ur500-b/"><strong>32UR500-B</strong></a> &middot; <a href="https://www.lg.com/us/support/product/lg-32UL500-W.AUS"><strong>support</strong></a></td>
             </tr>
             <tr>
               <td>LG codes over DDC/CI</td>
-              <td><a href="https://cweiske.de/protocols/lg-49U950A-W.htm">cweiske.de</a> &middot; <a href="https://github.com/rockowitz/ddcutil/issues/419">ddcutil 419</a> &middot; <a href="https://github.com/rockowitz/ddcutil/issues/276">ddcutil 276</a></td>
+              <td><a href="https://cweiske.de/protocols/lg-49U950A-W.htm"><strong>cweiske.de</strong></a> &middot; <a href="https://github.com/rockowitz/ddcutil/issues/419"><strong>ddcutil 419</strong></a> &middot; <a href="https://github.com/rockowitz/ddcutil/issues/276"><strong>ddcutil 276</strong></a></td>
             </tr>
             <tr>
               <td>Monitor service menu</td>
-              <td><a href="https://factory-reset.com/wiki/LG_Monitor_Service_Menu">factory-reset.com</a></td>
+              <td><a href="https://factory-reset.com/wiki/LG_Monitor_Service_Menu"><strong>factory-reset.com</strong></a></td>
             </tr>
             <tr>
               <td>Firmware dumps by owners</td>
-              <td><a href="https://github.com/E-AhrixOne/LG-29WK600-firmware-dump">LG-29WK600-firmware-dump</a> &middot; <a href="https://github.com/naorunaoru/rtdflash">rtdflash</a> &middot; <a href="https://github.com/linuxhw/EDID">linuxhw/EDID</a></td>
+              <td><a href="https://github.com/E-AhrixOne/LG-29WK600-firmware-dump"><strong>LG-29WK600-firmware-dump</strong></a> &middot; <a href="https://github.com/naorunaoru/rtdflash"><strong>rtdflash</strong></a> &middot; <a href="https://github.com/linuxhw/EDID"><strong>linuxhw/EDID</strong></a></td>
             </tr>
             <tr>
               <td>Television</td>
-              <td><a href="https://www.home-assistant.io/integrations/webostv/">Home Assistant webostv</a> &middot; <a href="https://www.webosbrew.org/rooting/">webosbrew: rooting</a> &middot; <a href="https://www.lg.com/uk/support/product-support/cs-65UP75003LF.AEKQ/">LG support</a></td>
+              <td><a href="https://www.home-assistant.io/integrations/webostv/"><strong>Home Assistant webostv</strong></a> &middot; <a href="https://www.webosbrew.org/rooting/"><strong>webosbrew: rooting</strong></a> &middot; <a href="https://www.lg.com/uk/support/product-support/cs-65UP75003LF.AEKQ/"><strong>LG support</strong></a></td>
             </tr>
             <tr>
               <td>Hotel mode</td>
-              <td><a href="https://docs.thecloudportal.com/screens/install-webos">thecloudportal</a> &middot; <a href="https://docs.uniguest.com/screens/install-webos-us">uniguest</a> &middot; <a href="https://www.wikihow.com/Display-the-Secret-Menu-in-LG-TVs">wikiHow</a> &middot; <a href="https://ibeeq.com/knowledge-base/hotel-mode-tv/">iBeeQ</a></td>
+              <td><a href="https://docs.thecloudportal.com/screens/install-webos"><strong>thecloudportal</strong></a> &middot; <a href="https://docs.uniguest.com/screens/install-webos-us"><strong>uniguest</strong></a> &middot; <a href="https://www.wikihow.com/Display-the-Secret-Menu-in-LG-TVs"><strong>wikiHow</strong></a> &middot; <a href="https://ibeeq.com/knowledge-base/hotel-mode-tv/"><strong>iBeeQ</strong></a></td>
             </tr>
             <tr>
               <td>In this repository</td>
-              <td><a href="../research/2026-12-15_lg-displays-firmware-and-telemetry.md">the research note</a> &middot; <a href="../services/display-telemetry.md">the runbook</a> &middot; <a href="./2026-12-15_12-27_lg-displays-watchdog-ddc-fixed-monitor-state-template-error-status.html">the second report (HTML)</a></td>
+              <td><a href="../research/2026-12-15_lg-displays-firmware-and-telemetry.md"><strong>the research note</strong></a> &middot; <a href="../services/display-telemetry.md"><strong>the runbook</strong></a> &middot; <a href="./2026-12-15_12-27_lg-displays-watchdog-ddc-fixed-monitor-state-template-error-status.html"><strong>the second report (HTML)</strong></a></td>
             </tr>
           </tbody>
         </table>
 
         <footer class="footer">
-          Generated 2026-12-16 &middot; Live system read at 04:53 and 05:27 CET &middot; Head d1348dbce at report time
+          Generated 2026-12-16 &middot; Live system read at 04:53 and 05:27 CET &middot; Head d1348dbce at report time &middot; One stylesheet line added to the shell: links are coloured, because the shell styles none
         </footer>
       </main>
     </div>
