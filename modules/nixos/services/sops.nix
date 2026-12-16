@@ -269,6 +269,20 @@ in
                 group = "audible-sync";
               } [ "audible_sync_auth_json" ]
             )
+            // lib.optionalAttrs (svcEnabled "home-assistant" && config.services.home-assistant.location.enable) (
+              # The home location of Home Assistant (docs/services/home-assistant.md
+              # "Location"). PLACEHOLDER values until the owner sets them
+              # (sops editor): a value that is not a number leaves the
+              # location alone, so Home Assistant starts either way.
+              mkSecrets "home-assistant.yaml" {
+                owner = "hass";
+                group = "hass";
+              } [
+                "home_assistant_latitude"
+                "home_assistant_longitude"
+                "home_assistant_elevation"
+              ]
+            )
             // lib.optionalAttrs (svcEnabled "pim-sync") (
               # Flip scaffold (2026-11-10): keys landed WITH the file as
               # PLACEHOLDER values (audible-sync precedent) so the owner's

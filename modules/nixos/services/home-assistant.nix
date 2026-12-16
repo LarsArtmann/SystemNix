@@ -1462,6 +1462,94 @@ _: {
         "127.0.0.1"
         "::1"
       ];
+
+      # The home location, written into Home Assistant's own core config
+      # store before every start. The coordinates are sops secrets because
+      # this repository is public and configuration.yaml lands world-readable
+      # in the store: the only plaintext copies are /run/secrets and
+      # /var/lib/hass, both the service user's.
+      locationScript = pkgs.writeText "home-assistant-location.py" ''
+        """Set the home location in Home Assistant's core config store.
+
+        Usage: python home-assistant-location.py <config dir> <latitude file> <longitude file> <elevation file>
+
+        The three files hold one number each (sops secrets). The store file
+        is read, the three values are replaced, everything else in it stays.
+        A value that is missing or not a number leaves the store untouched.
+        Nothing prints the values.
+        """
+
+        import json
+        import math
+        import os
+        import sys
+        from pathlib import Path
+
+        STORE_KEY = "core.config"
+        KEYS = ("latitude", "longitude", "elevation")
+        LIMITS = ((-90.0, 90.0), (-180.0, 180.0), (None, None))
+
+
+        def read_number(path, low, high):
+            try:
+                value = float(Path(path).read_text().strip())
+            except (OSError, ValueError):
+                return None
+            if not math.isfinite(value):
+                return None
+            if (low is not None and value < low) or (high is not None and value > high):
+                return None
+            return value
+
+
+        def main():
+            config_dir, *value_files = sys.argv[1:]
+            values = [
+                read_number(path, low, high)
+                for path, (low, high) in zip(value_files, LIMITS, strict=True)
+            ]
+            if None in values:
+                print(
+                    "home-assistant: location not set: a coordinate secret is missing, "
+                    "a placeholder or out of range; the location in Home Assistant stays as it is",
+                    file=sys.stderr,
+                )
+                return 0
+
+            storage = Path(config_dir, ".storage")
+            store = storage / STORE_KEY
+            document = {"version": 1, "minor_version": 3, "key": STORE_KEY, "data": {}}
+            if store.exists():
+                try:
+                    existing = json.loads(store.read_text())
+                    data = existing["data"]
+                except (ValueError, KeyError, TypeError) as error:
+                    print(
+                        f"home-assistant: {store} is not a core config store Home Assistant "
+                        f"can read ({error!r}); nothing was changed",
+                        file=sys.stderr,
+                    )
+                    return 1
+                document = {**existing, "key": STORE_KEY, "data": data}
+            if all(document["data"].get(key) == value for key, value in zip(KEYS, values, strict=True)):
+                return 0
+
+            document["data"].update(dict(zip(KEYS, values, strict=True)))
+            storage.mkdir(parents=True, exist_ok=True)
+            temporary = storage / f"{STORE_KEY}.tmp"
+            temporary.write_text(json.dumps(document, indent=2) + "\n")
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, store)
+            print(
+                "home-assistant: home location written to the core config store from the sops secrets",
+                file=sys.stderr,
+            )
+            return 0
+
+
+        if __name__ == "__main__":
+            sys.exit(main())
+      '';
     in
     {
       # Platform-truth catalog entry (ADR-008): unconditional — describes
@@ -1537,6 +1625,29 @@ _: {
           The HTTP settings store the unit seeds at its first start, in
           Home Assistant's own format. Internal: scripts/negative-test-lints.sh
           builds it directly.
+        '';
+      };
+
+      options.services.home-assistant.locationScript = lib.mkOption {
+        type = lib.types.package;
+        internal = true;
+        readOnly = true;
+        default = locationScript;
+        description = ''
+          The script that writes the home location from three sops secrets
+          into Home Assistant's core config store. Internal: the selftest in
+          flake/parts/checks/selftests.nix runs it directly.
+        '';
+      };
+
+      options.services.home-assistant.location = {
+        enable = lib.mkEnableOption ''
+          the home location from sops secrets: the keys
+          home_assistant_latitude, home_assistant_longitude and
+          home_assistant_elevation of home-assistant.yaml are written into
+          Home Assistant's own core config store before every start, so the
+          coordinates are in neither this repository nor the nix store. A
+          key that is missing or not a number leaves the location alone
         '';
       };
 
@@ -1655,6 +1766,10 @@ _: {
           {
             assertion = httpConfig.server_host == "127.0.0.1";
             message = "services.home-assistant: http.server_host must stay \"127.0.0.1\": the registry vHost is the only way in, and a wider bind puts the not-yet-onboarded server on every interface";
+          }
+          {
+            assertion = !(cfg.config.homeassistant or { } ? latitude) && !(cfg.config.homeassistant or { } ? longitude);
+            message = "services.home-assistant.config must not carry latitude or longitude under homeassistant: this repository is public and configuration.yaml lands world-readable in the nix store; the location comes from the sops secrets behind services.home-assistant.location";
           }
           {
             assertion =
@@ -1848,6 +1963,12 @@ _: {
             if [ ! -e ${cfg.configDir}/${dashboardFile} ] || [ -L ${cfg.configDir}/${dashboardFile} ]; then
               ln -sfn /etc/home-assistant/${dashboardFile} ${cfg.configDir}/${dashboardFile}
             fi
+            ${lib.optionalString cfg.location.enable ''
+              ${pythonWithHa}/bin/python ${locationScript} ${cfg.configDir} \
+                ${config.sops.secrets.home_assistant_latitude.path} \
+                ${config.sops.secrets.home_assistant_longitude.path} \
+                ${config.sops.secrets.home_assistant_elevation.path} || echo "home-assistant: the location was not applied; starting with the location Home Assistant has" >&2
+            ''}
           '';
           # The sandbox is upstream's (ProtectSystem=strict, closed device
           # policy, its own capability set); this adds the fleet's memory
