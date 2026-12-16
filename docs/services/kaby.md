@@ -13,11 +13,11 @@ and root drive. The disk was rescued on 2026-12-15 (the owner renamed the three 
 `docs/planning/2026-12-10_02-55_SUPERB-extra1-backup-completion-and-kaby-first-class-host.md`). It is a quiet server
 with an optional desktop:
 
-| Posture | Option | What runs |
-| ------- | ------ | --------- |
-| server (default) | none | sshd, NetworkManager with the static profile `kaby-lan`, avahi, zram, the crush set for `lars` (a Home Manager home, the NUR crush build, the daily provider-catalog update); no display manager, no GPU driver |
-| desktop | `kaby.desktop.enable = true` | greetd + tuigreet, niri, pipewire, xdg-desktop-portal-gtk, the NVIDIA driver, `foot`, xwayland-satellite |
-| AI | `kaby.ai.enable = true` | `llama-kaby.service`: llama.cpp's `llama-server`, OpenAI-compatible, CPU only, port `ports.llama-kaby` (8852), firewall-opened on the LAN |
+| Posture          | Option                       | What runs                                                                                                                                                                                                       |
+| ---------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| server (default) | none                         | sshd, NetworkManager with the static profile `kaby-lan`, avahi, zram, the crush set for `lars` (a Home Manager home, the NUR crush build, the daily provider-catalog update); no display manager, no GPU driver |
+| desktop          | `kaby.desktop.enable = true` | greetd + tuigreet, niri, pipewire, xdg-desktop-portal-gtk, the NVIDIA driver, `foot`, xwayland-satellite                                                                                                        |
+| AI               | `kaby.ai.enable = true`      | `llama-kaby.service`: llama.cpp's `llama-server`, OpenAI-compatible, CPU only, port `ports.llama-kaby` (8852), firewall-opened on the LAN                                                                       |
 
 Deliberately absent: the evo-x2 service catalogue, the `modules/nixos/services/*` auto-discovery, DankMaterialShell, Steam,
 any monitoring (evo-x2 scrapes nothing here yet), and the repo's shared sops module (`modules/nixos/services/sops.nix`):
@@ -101,6 +101,53 @@ the owner packages are on no binary cache: on a box without a key that command f
 **Legacy/CSM boot:** `hardware.nix` uses systemd-boot, which needs UEFI. A box set to legacy boot needs
 `boot.loader.grub` instead — swap the loader there, do not fight the firmware.
 
+## Install from evo-x2 (the path taken on 2026-12-16)
+
+The disk sits in a USB enclosure on evo-x2, so the system was installed onto it there and not from the image at the box.
+Nothing of this ran on the box: the first boot is still the first proof. The scratch scripts of that morning are
+`kaby-disk-prep2.sh` and `kaby-install.sh` under `~/.cache/kaby/`, with their logs.
+
+1. **Prepare the disk**, as root in a transient unit, after guards on model (`CT2000P3PSSD8`) and serial: `wipefs
+   --all`, then the two partitions and labels of the contract above with `parted` (`mklabel gpt`, `mkpart ESP fat32
+   1MiB 1025MiB set 1 esp on`, `mkpart root btrfs 1025MiB 100%`), `mkfs.fat -F 32 -n kaby-esp`, `mkfs.btrfs -L
+   nixos-kaby`, the root mounted at `/mnt/kaby`. The enclosure passes no TRIM (`DISC-MAX` 0 B), so this is a reformat,
+   not a flash-level erase.
+2. **Copy the model** onto the root, `/var/lib/llama/models/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M/`: five files,
+   44,551,897,701 bytes, each proven by the sha256 of the bytes read from `/data` against the sha256 of the bytes on the
+   disk (shard 1 `a4effbc4…b7d27`, shard 2 `93667399…c2f25e`, mmproj `2cbab983…f1855`). The owner asked for the model
+   on the disk on 2026-12-16. It is data there: the model kaby serves is the one under "AI inference".
+3. **Build the toplevel with one override**: `boot.loader.efi.canTouchEfiVariables = lib.mkForce false`, through
+   `extendModules` on `nixosConfigurations.kaby` and a one-module file outside the tree. The reason follows below.
+4. **Install**: ESP mounted at `/mnt/kaby/boot`, then `nixos-install --system <toplevel> --root /mnt/kaby
+   --no-root-password --no-channel-copy` (closure 2.6 GB, 815 store paths, 47 seconds).
+5. **Prove on the disk**: `sgdisk -v` finds no problem; `/boot/loader/entries/nixos-….conf` is generation 1 with
+   `root=fstab`; systemd-boot 262.2 lies at `EFI/systemd/systemd-bootx64.efi` and at the fallback
+   `EFI/BOOT/BOOTX64.EFI`; `/nix/var/nix/profiles/system` is the toplevel. Then unmount, `rmdir /mnt/kaby`,
+   `udisksctl power-off -b /dev/sde`.
+
+**Why the override belongs in every install that runs on another machine:** `nixos-enter` binds `/sys` into its chroot
+RECURSIVELY, so bootctl inside can reach the EFI variables of the machine that runs the installer. With the option at
+its default, `true`, `bootctl install` would have written a boot entry for the USB disk into evo-x2's firmware and put
+it first in the boot order. With `false` the builder passes `--variables=no`, and kaby reaches the loader through the
+fallback path, which needs no boot entry. evo-x2's `BootOrder` and `Boot000C` read the same before and after (sha256 of
+the two efivars files). bootctl noticed the chroot by itself ("Running in a chroot, enabling --graceful"); that line was
+not relied on. Later generations, built on kaby from the normal configuration, run `bootctl update` there with the
+option true and add the entry to kaby's own firmware.
+
+**Measured on the way, on a box under an IO storm (io PSI 70 to 83 %, load 80 to 130):**
+
+- `sgdisk --zap-all` ends in a global `sync()`, and that sat for more than 21 minutes in `wb_wait_for_completion` after
+  its four writes were done. `wipefs` is enough before `parted mklabel`; a tool that calls `sync()` is not a tool for a
+  storm (the eject watcher of 2026-12-15 hung the same way).
+- The model read from `/data` ran at 2 to 23 MB/s and stalled in `blk_mq_get_tag`: the root NVMe queue has 256 requests
+  of 128 KB, and the storm holds the slots. Three levers, each measured: `io.weight 1000` on the unit's cgroup took one
+  stretch from 23 to 70 MB/s; `read_ahead_kb` 8192 on `nvme0n1` (was 128) changed nothing measurable and was set back;
+  `ionice -c 1` on the reader took the second shard from 6 to 36 and then 89 MB/s. Shard 1 took 28 minutes, shard 2 six.
+- The ESP was mounted without `fmask=0077,dmask=0077` during the install, so bootctl warned about a world-accessible
+  random seed file; the installed system mounts it with those options.
+- Two slips cost minutes, not data: a retyped store path without its dash failed the script's own guard before anything
+  was written, and the first `nix build --expr` left `.config.system.build.toplevel` off and built nothing.
+
 ## Deploy
 
 ```bash
@@ -161,11 +208,11 @@ Never put an age identity or a key value on a command line: identities come from
 
 Measured sizes of the Qwen4-35B-A3B-Uncensored-AD GGUFs in evo-x2's `/data/models/llm`:
 
-| Quant | Size on disk | Fits 32 GB RAM + 8 GB VRAM? |
-| ----- | ------------ | --------------------------- |
-| IQ2_XS | 22.9 GB | yes, with a small context |
-| IQ3_S | 30.7 GB | no (KV cache and page cache need room) |
-| Q5_K_M | 43.7 GB | **no** — would page from disk on every token |
+| Quant  | Size on disk | Fits 32 GB RAM + 8 GB VRAM?                  |
+| ------ | ------------ | -------------------------------------------- |
+| IQ2_XS | 22.9 GB      | yes, with a small context                    |
+| IQ3_S  | 30.7 GB      | no (KV cache and page cache need room)       |
+| Q5_K_M | 43.7 GB      | **no** — would page from disk on every token |
 
 That is why `kaby.ai.model` defaults to the IQ2_XS first shard, and why copying the Q5_K_M there is a mistake: with
 32 GB the model would mmap-thrash instead of answering. Keep Q5_K_M on evo-x2 (128 GB, iGPU).
@@ -200,11 +247,11 @@ asserted at EVAL time (`builtins.pathExists`), so a typo fails the deploy instea
 
 ## Tests
 
-| Check | Proves | Does not prove |
-| ----- | ------ | -------------- |
-| `checks.x86_64-linux.kaby-config` (`tests/test-kaby-config.nix`, 24 pins, pure evaluation) | the two profiles of one module list: the installed system has the static profile and crush, the image has neither; `kaby.lanAddress` is the DNS record; the profile's composition (prefix, gateway, both resolvers, no interface pin, no NM-made default profile); fish for `lars`, bash for `root`; crush on PATH and the daily timer as `lars`; a Home Manager home with a `crushrc` and a valid `crush.json`; the arming rule on fixtures | anything that needs a boot |
-| `checks.x86_64-linux.kaby-network` (`tests/test-kaby-network.nix`, VM) | the installed profile boots: the machine's NetworkManager profiles are exactly its declared keyfiles and `kaby-lan` is the one active on `eth0` with 192.168.1.152/24, the default route via 192.168.1.1, the profile's resolvers 192.168.1.53 and 192.168.1.151 in `/etc/resolv.conf`; no failed unit; NetworkManager and `home-manager-lars` active and `sops-install-secrets` finished with `success`; `crush --version` runs as `lars`; no secret while unarmed; and all of it again after a reboot | that the resolvers answer `kaby.home.lan` (that needs their deploys); the armed side on the real host; that only `kaby-lan` is declared (the VM harness declares two profiles of its own, `lo` and `eth1`; the pure test pins the real host's profile list) |
-| `checks.x86_64-linux.cloud-domain` (`tests/test-cloud-domain.nix`, pure evaluation) | `kaby.home.lan` is a host record in BOTH resolvers with kaby's address (evo-x2 and the rpi3-dns failover peer), no host is also a service subdomain, and no two hosts share one address | that either resolver runs that config (that needs their deploys) |
+| Check                                                                                      | Proves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Does not prove                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checks.x86_64-linux.kaby-config` (`tests/test-kaby-config.nix`, 24 pins, pure evaluation) | the two profiles of one module list: the installed system has the static profile and crush, the image has neither; `kaby.lanAddress` is the DNS record; the profile's composition (prefix, gateway, both resolvers, no interface pin, no NM-made default profile); fish for `lars`, bash for `root`; crush on PATH and the daily timer as `lars`; a Home Manager home with a `crushrc` and a valid `crush.json`; the arming rule on fixtures                                                            | anything that needs a boot                                                                                                                                                                                                                                  |
+| `checks.x86_64-linux.kaby-network` (`tests/test-kaby-network.nix`, VM)                     | the installed profile boots: the machine's NetworkManager profiles are exactly its declared keyfiles and `kaby-lan` is the one active on `eth0` with 192.168.1.152/24, the default route via 192.168.1.1, the profile's resolvers 192.168.1.53 and 192.168.1.151 in `/etc/resolv.conf`; no failed unit; NetworkManager and `home-manager-lars` active and `sops-install-secrets` finished with `success`; `crush --version` runs as `lars`; no secret while unarmed; and all of it again after a reboot | that the resolvers answer `kaby.home.lan` (that needs their deploys); the armed side on the real host; that only `kaby-lan` is declared (the VM harness declares two profiles of its own, `lo` and `eth1`; the pure test pins the real host's profile list) |
+| `checks.x86_64-linux.cloud-domain` (`tests/test-cloud-domain.nix`, pure evaluation)        | `kaby.home.lan` is a host record in BOTH resolvers with kaby's address (evo-x2 and the rpi3-dns failover peer), no host is also a service subdomain, and no two hosts share one address                                                                                                                                                                                                                                                                                                                 | that either resolver runs that config (that needs their deploys)                                                                                                                                                                                            |
 
 ```bash
 nix build --no-link --keep-going .#checks.x86_64-linux.kaby-config
@@ -243,8 +290,7 @@ behaviour, not kaby's).
 - **A boot-order bug is invisible to an evaluation.** The address depends on `no-auto-default = "*"` plus the explicit
   activation (see "Identity facts"); an eval and a `dig` after a deploy both pass without them.
 - **`lib.mkIf false { … }` does not hide an option path that does not exist.** The ISO profile failed with "The option
-  `home-manager' does not exist" while the block was switched off; blocks that need an optional module are guarded with
-  `lib.optionalAttrs (options ? home-manager)` and `options ? sops`, and the enable flag then asserts what is missing.
+  `home-manager' does not exist" while the block was switched off; blocks that need an optional module are guarded with`lib.optionalAttrs (options ? home-manager)`and`options ? sops`, and the enable flag then asserts what is missing.
 - **Import depth from `platforms/nixos/<host>/`:** `../..` is `platforms`, `../../..` the repo root (`.sops.yaml`,
   `secrets/crush.yaml`).
 - **The VM harness is not a blank machine.** It pins `networking.nameservers` to `[]` at priority 150

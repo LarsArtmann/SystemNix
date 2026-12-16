@@ -126,7 +126,7 @@ Follow-ups deliberately not harvested into `TODO_LIST.md`: items 1 to 4 are this
 
 ### After the deploy (in this order)
 
-1. Read the deploy log for the first run of `home-assistant-backup.service`: the timer's start fires it at once, so it runs against Home Assistant's start, the state it failed in on 2026-12-15. Expected: `wrote /mnt/pool/backups/home-assistant/home-assistant-db-<date>.sqlite`, exit 0, as `hass`.
+1. The deploy changes the service unit, not the timer, so it restarts the copy service's file without a run: the first run as `hass` is the night's at 03:10 unless it is started by hand. Two proofs by hand, in this order: `systemctl start home-assistant-backup.service` while Home Assistant runs (expected: `wrote ...`, exit 0, a few seconds); then the state of 2026-12-15 22:14:51, `systemctl stop home-assistant.service`, `systemctl start home-assistant-backup.service`, `systemctl start home-assistant.service` (about a minute without Home Assistant; expected: the copy succeeds against the closed database, where the root unit died).
 2. `stat -c '%U:%G' /mnt/pool/backups/home-assistant` reads `hass:hass`; `ls /var/lib/hass` shows no file owned by root.
 3. **Reset the helper once:** the live helper has 50 stored and restores it (a restored value wins over `initial`), so the index would still read 458.8. Set it to 0 through the service `input_number.set_value` (allowed from the new floor) or have the owner set the real height. Then `sensor.body_mass_index` is `unknown` at 0, or the real index.
 4. `sensor.last_weighed` reads `2026-12-15T02:15:36+01:00`, not the restart second.

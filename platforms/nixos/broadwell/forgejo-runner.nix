@@ -117,7 +117,10 @@ let
       runner_bin=''${1:?the runner binary}
       state=''${2:?the state directory}
       token_file=''${3:?the registration token file}
-      if [ -s "$runner_bin" ] ...
+      if [ ! -x "$runner_bin" ]; then
+        echo "registration: there is no runner binary at '$runner_bin'" >&2
+        exit 1
+      fi
       if [ -s "$state/.uuid" ] && [ -s "$state/.token" ]; then
         echo "registration: the identity is present, nothing to do"
         exit 0
@@ -138,7 +141,7 @@ let
       # moment of this call: `register` takes no file and no variable. The
       # box has one account that could look (the owner's), and the token is
       # retired with the secret file once the identity exists.
-      act_runner register --no-interactive \
+      "$runner_bin" register --no-interactive \
         --instance ${lib.escapeShellArg cfg.url} \
         --name ${lib.escapeShellArg name} \
         --labels ${lib.escapeShellArg (lib.concatStringsSep "," cfg.labels)} \
@@ -369,7 +372,7 @@ in
             "npm_config_cache=${cacheRoot}/npm"
           ];
           ExecStartPre = [
-            ("+" + lib.getExe register)
+            "+${lib.getExe register} ${lib.getExe' runnerPackage "act_runner"} ${stateDir} ${cfg.registrationTokenPath}"
             ("+" + prepareCache)
           ];
           ExecStart = lib.mkForce "${lib.getExe runnerPackage} daemon --config ${stateDir}/connection-config.yaml";
