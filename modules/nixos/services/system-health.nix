@@ -2199,9 +2199,10 @@ _: {
             # Helium offers KeePassXC passkeys only while the managed policy in
             # extra.json carries the wrapper-free shape (the 2026-10-05 to
             # 2026-12-06 inert-policy class: a "policy" key Chromium drops).
-            # The policy line is the only one Gatus alerts on; the two vault
-            # lines are informational, no alert; 0 during a graphical session
-            # means the keepassxc user unit is not running.
+            # The policy line is the one Gatus alerts on; the two vault lines
+            # feed the SigNoz rule "KeePassXC not running while a browser is
+            # connected" (_signoz-alerts.nix): running 0 beside proxy 1 means
+            # the keepassxc user unit is not running with a browser connected.
             PASSKEY_POLICY_OK=0
             if [ -r /etc/chromium/policies/managed/extra.json ] \
               && jq -e '.["3rdparty"].extensions.oboonakemofpalcgghocfoadofidjkkk.settings.passkeys == true
@@ -2216,7 +2217,7 @@ _: {
             if pgrep -f '^/nix/store/[^ ]*/bin/keepassxc( |''$)' > /dev/null 2>&1; then
               KEEPASSXC_RUNNING=1
             fi
-            echo "# HELP system_keepassxc_running 1 if a KeePassXC main process is alive (informational, no alert; 0 during a graphical session means the keepassxc user unit is not running)"
+            echo "# HELP system_keepassxc_running 1 if a KeePassXC main process is alive (alerted by the SigNoz rule KeePassXC not running while a browser is connected when 0 beside system_keepassxc_proxy_alive 1: the keepassxc user unit is not running)"
             echo "# TYPE system_keepassxc_running gauge"
             echo "system_keepassxc_running ''${KEEPASSXC_RUNNING}"
             KEEPASSXC_PROXY=0
