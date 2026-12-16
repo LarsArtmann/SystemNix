@@ -2152,7 +2152,7 @@ eval_case hahealth-control comment-control pass '' \
 build_case halabs unknown-feature 'config.services.home-assistant.configCheck' fail 'the deployed package has no such preview feature' \
   'sed:platforms/nixos/system/configuration.nix:s|"zone.improved_presence_detection"|"zone.improved_presense_detection"|'
 build_case halabs-control comment-control 'config.services.home-assistant.configCheck' pass '' \
-  'sed:platforms/nixos/system/configuration.nix:1s|^      home-assistant = {$|      home-assistant = { # control|'
+  'sed:platforms/nixos/system/configuration.nix:s|^      home-assistant = {$|      home-assistant = { # control|'
 
 # ── tq-agent-pool storm re-pull: the 2026-12-08 "tq Agent Pool Service" regression ──
 # Pure-eval contract (tests/test-tq-agent-pool.nix): the pool's entry gate
