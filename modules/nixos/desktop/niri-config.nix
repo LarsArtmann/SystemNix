@@ -580,18 +580,26 @@ _: {
                           errors=0
                           owned=1
                           if [ "$session" -eq 1 ]; then
-                            # gdbus exits nonzero on the unowned-name error —
-                            # absorb it and decide from the parsed owner, so
-                            # "no owner" and "probe broke" stay separate
-                            # signals (errors=1 pages on probe death; owned=0
-                            # pages on the dead-agent state).
-                            owner="$(gdbus call --session --dest org.freedesktop.DBus \
+                            # Three outcomes stay separate signals: an owner
+                            # (owned=1), the unowned-name error (owned=0 pages
+                            # on the dead-agent state), any other failure
+                            # (errors=1 pages on probe death). The answer is
+                            # read from gdbus's own exit and text, never from a
+                            # pipeline: under pipefail an unowned name failed
+                            # the old `gdbus | grep | awk` capture, so the
+                            # dead-agent state read as errors=1, owned=1 from
+                            # 2026-10-04 to 2026-12-16.
+                            answer=""
+                            if answer="$(gdbus call --session --dest org.freedesktop.DBus \
                               --object-path /org/freedesktop/DBus \
                               --method org.freedesktop.DBus.GetNameOwner \
-                              org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null \
-                              | grep -oE 'uint32 [0-9]+' | awk '{print $2}')" || errors=1
-                            if [ "$errors" -eq 0 ] && [ -z "$owner" ]; then
+                              org.freedesktop.PolicyKit1.AuthenticationAgent 2>&1)"; then
+                              owner="$(printf '%s' "$answer" | sed -n 's/.*(uint32 \([0-9]*\),).*/\1/p')"
+                              [ -n "$owner" ] || errors=1
+                            elif printf '%s' "$answer" | grep -q 'NameHasNoOwner'; then
                               owned=0
+                            else
+                              errors=1
                             fi
                           fi
 
