@@ -134,7 +134,16 @@
     in
     {
       imports = [
-        inputs.go-health-dashboard.nixosModules.default
+        # The inner module DIRECTLY, not upstream's nixosModules.default: that
+        # wrapper is the inner module plus one line,
+        # `services.health-dashboard.package = self.packages.${pkgs.system}.default;`
+        # — the deprecated pkgs.system alias. The module system evaluates every
+        # definition of a package option (even priority-losing ones), so importing
+        # the wrapper made every evo-x2 eval that renders the unit emit the
+        # "'system' has been renamed" warning. The inner module carries all the
+        # real behavior (options, user/group, unit); our package line below
+        # replaces the wrapper's.
+        (inputs.go-health-dashboard + "/nix/nixos-module.nix")
         # Platform-truth catalog entry (ADR-008): unconditional — the health
         # hub exists platform-wide even where this host has it disabled.
         # Requires nixosModules.catalog (auto-discovered on evo-x2, imported
@@ -163,14 +172,15 @@
         ];
 
         services.health-dashboard = {
-          # mkForce (not mkDefault): the imported upstream module sets the
-          # same option with a plain assignment through the deprecated
-          # pkgs.system alias — mkDefault loses to it silently, and forcing
-          # the unit text then reads the alias and emits the renamed warning
-          # on every evo-x2 eval. Both are the same health-hub drv (their
-          # default aliases it), so this changes only which expression wins.
+          # Plain assignment: importing the upstream inner module directly
+          # (below) means THIS is the only definition of the option. The
+          # wrapper nixosModules.default that upstream ships adds a second
+          # definition through the deprecated pkgs.system alias, and the
+          # module system evaluates EVERY definition of a package option —
+          # even a priority-losing one — so the alias read fired on every
+          # evo-x2 eval that rendered the unit.
           package =
-            lib.mkForce
+            lib.mkDefault
               inputs.go-health-dashboard.packages.${pkgs.stdenv.hostPlatform.system}.health-hub;
           # Loopback from the port registry — never a literal (the raw
           # port must not reach the LAN; the protected vHost fronts it).

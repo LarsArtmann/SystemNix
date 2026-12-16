@@ -135,9 +135,14 @@ let
         echo "Mint one on evo-x2 and put it in platforms/nixos/secrets/forgejo-runner-broadwell.yaml (docs/services/broadwell.md, \"The runner\")" >&2
         exit 1
       fi
-      token="$(sed -n 's/^registration_token:[[:space:]]*//p' "$token_file" | head -n 1 | tr -d '[:space:]')"
+      # sops-nix renders the value of the one key the secret names: the bare
+      # token, no line of its own and no newline (the first deploy of
+      # 2026-12-16 found it so). A whole YAML file is read as well.
+      token="$(sed -n 's/^registration_token:[[:space:]]*//p' "$token_file" | head -n 1)"
+      [ -n "$token" ] || token="$(head -n 1 "$token_file")"
+      token="$(printf '%s' "$token" | tr -d '[:space:]')"
       if [ -z "$token" ]; then
-        echo "registration: $token_file holds no registration_token line" >&2
+        echo "registration: $token_file holds no registration token" >&2
         exit 1
       fi
       cd "$state"
@@ -425,6 +430,12 @@ in
 
         systemd.services.${unit} = {
           wantedBy = lib.mkForce [ ];
+          # The service's own `path`, which NixOS writes as the unit's PATH
+          # (nixpkgs gives the list its first entries). Inside serviceConfig
+          # the word is a key systemd does not know: it logs "Unknown key
+          # 'path'" for every line and ignores them, and a job then finds no
+          # tool (the first deploy, 2026-12-16).
+          path = jobTools;
           serviceConfig = {
             Restart = lib.mkForce "always";
             # Slow enough that the default start limit (five in ten seconds) is
@@ -439,7 +450,6 @@ in
             UMask = "002";
             SupplementaryGroups = [ cacheGroup ];
             ReadWritePaths = [ cacheRoot ];
-            path = jobTools;
             Environment = [
               "GOMODCACHE=${cacheRoot}/gomodcache"
               "GOCACHE=${cacheRoot}/gocache"

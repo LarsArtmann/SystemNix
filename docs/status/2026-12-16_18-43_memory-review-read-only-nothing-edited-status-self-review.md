@@ -101,7 +101,7 @@ Settings read live: `swappiness` 100, `page-cluster` 0, `watermark_scale_factor`
    - `docs/agents/stability.md`, "ZRAM sizing for zram-only swap": the opening sentence said the live device was about 47 GiB on about 94 GiB of visible RAM; it now names 62 GiB on 123.9 GiB and dates the older figures.
    - Same file, "zram compression ratio": 3.2x became 3.6x with the date.
    - Same file, one new bullet with this session's measured facts (the brain's GTT weight, the two boxes the flat lines make, the hierarchical counter, the sessions, the pool).
-   - `docs/todo/stability.md` row "tq-agent-pool memory/IO budget raise": the code reference had moved (`tq-agent-pool.nix:472` to `:605`) and the row now carries the 2026-12-14 data point.
+   - Not done, and why: `docs/todo/stability.md` row "tq-agent-pool memory/IO budget raise" (open since 2026-10-20) still cites `tq-agent-pool.nix:472` (the line is 605 today) and lacks the 2026-12-14 data point. I wrote that edit before pre-flighting it, the auto-commit captured it at 18:59 under the report's first, longer file name, and I reverted it so the living docs stayed at their pre-edit state for the gate; the data point is in section d.
 
 ## b) PARTIALLY DONE
 
@@ -177,9 +177,9 @@ Settings read live: `swappiness` 100, `page-cluster` 0, `watermark_scale_factor`
 
 1. Rule on the slice lines: keep them flat and re-size, or build the follower. High. S to rule, L to build. Decision.
 2. Rule on the brain's residency: a `MemAvailable` floor before a cold load, and how many idle minutes the 40 GiB may stay. Critical. S to rule, M to build. Decision.
-3. Name the short-lived units behind the 690,562 `max` and 282,387 `high` events under `app.slice`. Medium until named. M. Investigation.
+3. Name the since-removed units behind the 690,562 `max` and 282,387 `high` events under `app.slice` (two older items ask the neighbouring questions: 2026-10-10 05:24 §f.50 on counter semantics for short-lived units, and 2026-11-26 08:05 item 7 on a `memory.events.local high` metric per AI unit). Medium until named. M. Investigation.
 4. Name the sessions to keep; close the 8 with a stopped process and the rest older than a day. High. S. Decision.
-5. Pool ceiling: rule on the row open since 2026-10-20 (16G or 32G), now with the 2026-12-14 data point. High. S. Decision.
+5. Pool ceiling: rule on the row open since 2026-10-20 (16G or 32G); its line reference has moved to `tq-agent-pool.nix:605`, and the 2026-12-14 data point is in section d. High. S. Decision.
 6. Default `MemorySwapMax` in `harden`, or an eval-time audit for the gap. Medium. M. Quality.
 7. One capture script for "where the RAM is". Medium. M. Tooling.
 8. Measured facts into `docs/agents/stability.md`. High for the next session. S. Documentation. Done in this pass.
@@ -198,7 +198,7 @@ Settings read live: `swappiness` 100, `page-cluster` 0, `watermark_scale_factor`
 21. Row the five open follow-ups of the 2026-12-14 22:27 report. Medium. S. Process.
 22. The `hydra` units inside the desktop manager's cgroup share its 6 GiB floor (`hydra-chain-3` 4.7 GiB, `hydra-final-1` 1.6 GiB under a 40G line); whether they belong there is the hydra session's question. Low. M. Decision.
 23. Trash the wrong first-pass scratch file. Low. S. Cleanup. Done in this pass.
-24. The pool row's moved line reference. Low. S. Documentation. Done in this pass.
+24. The pool row's moved line reference and its missing data point. Low. S. Documentation. Not done (section a, item 3).
 25. A rule for the next read-only review: siblings first, session-start probe, one capture, `local` beside hierarchical. Low. S. Process. Recorded in section e.
 
 ## g) Questions

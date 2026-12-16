@@ -339,9 +339,12 @@ in
         f"su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo {forgejo} actions generate-runner-token'"
     ).strip()
     assert re.fullmatch(r"[A-Za-z0-9_-]{20,}", token), f"the registration token has another shape: {len(token)} characters"
+    # The file as sops-nix renders the secret on the laptop (the secret
+    # names one key): the bare value, no newline (a hand-written YAML line
+    # stood here until the laptop's first deploy, 2026-12-16).
     broadwell.succeed(
         "mkdir -p /run/secrets"
-        f"; printf 'registration_token: %s\\n' '{token}' > /run/secrets/forgejo-runner-registration"
+        f"; printf '%s' '{token}' > /run/secrets/forgejo-runner-registration"
         "; chmod 0400 /run/secrets/forgejo-runner-registration"
     )
     broadwell.wait_for_unit(unit, timeout=a_pause)
@@ -357,6 +360,13 @@ in
     broadwell.succeed(f"test \"$(stat -c '%a' {state}/connection-config.yaml)\" = 400")
     broadwell.succeed(f"test \"$(stat -c '%u' {state}/connection-config.yaml)\" != 0")
     broadwell.fail(f"runuser -u nobody -- test -r {state}/.token")
+    # What a job inherits. The tools ride the unit's PATH: the laptop's first
+    # deploy logged "Unknown key 'path'" ten times and gave a job no tool.
+    unit_path = broadwell.succeed(f"systemctl show -p Environment --value {unit}").strip()
+    for tool in ["-go-", "-nix-", "-git-", "-nodejs-", "-curl-"]:
+        assert tool in unit_path, f"the unit's PATH names no {tool}: {unit_path[:400]}"
+    print("the unit's PATH, as systemd holds it: " + str(len(unit_path.split("PATH=", 1)[1].split(" ", 1)[0].split(":"))) + " directories")
+    broadwell.fail("journalctl -b _PID=1 --no-pager -q -o cat | grep -F \"Unknown key 'path'\"")
     broadwell.fail(f"test -e {state}/.runner")
     broadwell.fail(f"grep -q -e '@UUID@' -e '@TOKEN@' {state}/connection-config.yaml")
     broadwell.succeed(f"test \"$(stat -c '%a' {state}/connection-config.yaml)\" = 400")

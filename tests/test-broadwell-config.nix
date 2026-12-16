@@ -185,11 +185,18 @@ let
       config.systemd.timers."${runnerName}-ensure".wantedBy == [ "timers.target" ]
       && config.systemd.timers."${runnerName}-ensure".timerConfig.OnBootSec == "2min"
       && config.systemd.timers."${runnerName}-ensure".timerConfig.OnUnitActiveSec == "5min";
+    # The tools ride the service's own `path`, the list NixOS writes as the
+    # unit's PATH. A `path` inside serviceConfig is a key systemd does not
+    # know: it logs one line per entry and ignores them, and a job finds no
+    # tool (the first deploy, 2026-12-16).
     tools =
       config:
-      builtins.all (
-        tool: builtins.elem tool (map (package: package.pname or package.name) (runnerService config).serviceConfig.path)
-      ) [
+      let
+        service = runnerService config;
+        names = map (package: package.pname or package.name) service.path;
+      in
+      !(service.serviceConfig ? path)
+      && builtins.all (tool: builtins.elem tool names) [
         "nix"
         "jq"
         "python3"
@@ -284,15 +291,21 @@ let
     tokenSecret =
       config:
       let
-        runner = config.broadwell.forgejoRunner;
+        secret = config.sops.secrets.${registration};
+        # Root alone, as this sops-nix spells it: a user and a group are
+        # numbers, 0 unless a name is given.
+        forRoot =
+          (secret.uid or 0) == 0
+          && (secret.gid or 0) == 0
+          && (secret.owner or null) == null
+          && (secret.group or null) == null;
       in
-      if runner.registrationArmed then
+      if config.broadwell.forgejoRunner.registrationArmed then
         (config.sops.secrets ? ${registration})
-        && config.sops.secrets.${registration}.sopsFile == runner.registrationFile
-        && config.sops.secrets.${registration}.key == "registration_token"
-        && config.sops.secrets.${registration}.mode == "0400"
-        && config.sops.secrets.${registration}.owner == "root"
-        && config.sops.secrets.${registration}.group == "root"
+        && secret.sopsFile == config.broadwell.forgejoRunner.registrationFile
+        && secret.key == "registration_token"
+        && secret.mode == "0400"
+        && forRoot
       else
         !(config.sops.secrets ? ${registration});
   };
@@ -382,7 +395,7 @@ let
       module =
         { pkgs, ... }:
         {
-          systemd.services.${runnerName}.serviceConfig.path = lib.mkForce [
+          systemd.services.${runnerName}.path = lib.mkForce [
             pkgs.nix
             pkgs.jq
             pkgs.python3
@@ -452,6 +465,15 @@ let
       fact = "a trim timer nobody wants";
       pin = "trim";
       module = { systemd.timers."${runnerName}-cache-trim".wantedBy = lib.mkOverride 0 [ ]; };
+    }
+    {
+      fact = "a job PATH systemd does not read (path inside serviceConfig)";
+      pin = "tools";
+      module =
+        { pkgs, ... }:
+        {
+          systemd.services.${runnerName}.serviceConfig.path = lib.mkForce [ pkgs.go ];
+        };
     }
     {
       fact = "a registration token declared for another user";
@@ -844,7 +866,7 @@ let
     # arguments and answers as `register` does, with a .runner file holding
     # the pair. The script under test is the one the unit runs.
     reg=$(mktemp -d)
-    mkdir -p "$reg/bin" "$reg/first" "$reg/second" "$reg/refused" "$reg/no-pair" "$reg/leftover"
+    mkdir -p "$reg/bin" "$reg/first" "$reg/second" "$reg/bare" "$reg/refused" "$reg/no-pair" "$reg/leftover"
     cat > "$reg/bin/act_runner" <<'FAKE'
     #!/bin/sh
     echo "act_runner $*" >> "$REG/calls"
@@ -860,8 +882,12 @@ let
 FAKE
     chmod +x "$reg/bin/act_runner"
     printf 'registration_token: the-registration-token\n' > "$reg/token.yaml"
+    # As sops-nix renders the secret: the value of the one key, bare, with
+    # no newline (the laptop's first deploy, 2026-12-16).
+    printf 'the-registration-token' > "$reg/bare.yaml"
     printf 'registration_token:  spaced-token  \n' > "$reg/spaced.yaml"
     echo "another_key: x" > "$reg/nokey.yaml"
+    : > "$reg/empty.yaml"
     # reg_rc <state directory> <token file> [VARIABLE=value ...]: the leg once. Prints the exit code, the output in $REG/out.
     reg_rc() {
       # The builder runs under `set -e`: a leg that must fail would end the
@@ -915,6 +941,11 @@ FAKE
     grep -q "nothing to do" "$reg/out" || fail "register: a second start does not say the identity is there: $(cat "$reg/out")"
     test "$(cat "$reg/first/.token")" = the-runner-secret || fail "register: a second start changed the identity"
 
+    : > "$reg/calls"
+    reg_must "a token as sops-nix renders it, bare" "$reg/bare" "$reg/bare.yaml"
+    test "$(cat "$reg/bare/.token")" = the-runner-secret || fail "register: a bare token was not read"
+    test "$(cat "$reg/calls")" = "$want" || fail "register: with a bare token the forgejo was asked as: $(cat "$reg/calls")"
+    : > "$reg/calls"
     reg_must "a token with spaces around it" "$reg/second" "$reg/spaced.yaml"
     test "$(cat "$reg/second/.token")" = the-runner-secret || fail "register: a token with spaces around it was not read"
     grep -q -- "--token spaced-token" "$reg/calls" || fail "register: the spaces of the token were not cut: $(cat "$reg/calls")"
@@ -929,6 +960,9 @@ FAKE
     test ! -e "$reg/linked-real/.runner" || fail "register: through a link the .runner file is left behind"
 
     : > "$reg/calls"
+    reg_must_not "a token file that is empty" "$reg/refused" "$reg/empty.yaml"
+    test ! -s "$reg/calls" || fail "register: it asked the forgejo with an empty token file"
+    test ! -e "$reg/refused/.uuid" && test ! -e "$reg/refused/.token" || fail "register: an empty token file still wrote an identity"
     reg_must_not "no identity and no token file" "$reg/refused" "$reg/absent.yaml"
     grep -q "docs/services/broadwell.md" "$reg/out" || fail "register: without a token it does not name the runbook: $(cat "$reg/out")"
     test ! -s "$reg/calls" || fail "register: it asked the forgejo without a token"
