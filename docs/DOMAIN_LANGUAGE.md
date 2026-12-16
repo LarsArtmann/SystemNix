@@ -90,6 +90,15 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Helium**                   | Ungoogled Chromium fork (Chromium 158). Primary browser. NOT Electron — a full Chromium build |
 | **Managed extension policy** | A Chromium policy for one extension, written under "3rdparty".extensions."<id>" in /etc/chromium/policies/managed. Helium reads that directory only, and the entries there are the policies themselves: a nested "policy" wrapper is dropped and the extension sees nothing. |
 
+## Display Telemetry
+
+| Term | Definition |
+| --- | --- |
+| **Display telemetry** | The sampler (`display-telemetry` service, `modules/nixos/services/display-telemetry.nix`) that reads the monitor on `DP-1` over DDC/CI every few seconds and writes one JSON sample file, and the Home Assistant sensors made from it. Read only: the sampler never writes a VCP feature |
+| **Monitor state** | What the monitor does with this host's picture: `showing`, `asleep`, `other-input`, `unreadable`, `silent`, `blank` or `absent`. `sensor.monitor_state` in Home Assistant; the hours showing are counted from it |
+| **LG code** | A VCP feature code of LG's own that the MCCS standard does not name (`0x15` picture mode, `0xF6` energy saving, `0xF7` response time, `0xF8` Adaptive-Sync, `0xF9` black stabilizer, `0xFE` gamma). Read, never written |
+| **DDC verdict** | Why a DDC/CI read gave nothing: `permission`, `no-bus`, `timeout`, `partial` or `silent`. `sensor.display_telemetry` carries it as `ddc_error`; the post-deploy battery's §29 prints it |
+
 ## Observability
 
 | Term                  | Definition                                                                          |

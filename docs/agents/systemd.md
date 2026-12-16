@@ -13,6 +13,7 @@
 - [Activation, profile anchoring & deploy exit codes](#activation-profile-anchoring--deploy-exit-codes)
 - [ExecCondition, Wants and blanket reset-failed](#execcondition-wants-and-blanket-reset-failed-2026-11-29)
 - [polkit reads a new action only after a reload, and a switch reloads a unit only with `X-ReloadIfChanged` (2026-12-15)](#polkit-reads-a-new-action-only-after-a-reload-and-a-switch-reloads-a-unit-only-with-x-reloadifchanged-2026-12-15)
+- [`WatchdogSec` with a ping from a forked command (2026-12-15 display-telemetry)](#watchdogsec-with-a-ping-from-a-forked-command-2026-12-15-display-telemetry)
 - [Boot mirror (Samsung 2nd boot disk)](#boot-mirror-samsung-2nd-boot-disk)
 - [Docker & Containers](#docker--containers)
 
@@ -170,6 +171,12 @@ serviceConfig = lib.mkMerge [
 - Read after a switch: polkitd's PID is unchanged (`systemctl show polkit.service -p MainPID`), the journal carries `Reloading Authorization Manager`, and `pkaction --action-id org.keepassxc.KeePassXC.unlockDatabase` prints the action. A failed reload is activation exit code 4.
 
 **Rules.** Never pair `reloadIfChanged` with `reloadTriggers` (the warning, and the trigger is dead anyway). Never "fix" a unit that is skipped on a switch by forcing a restart of something that holds registrations. Prove a reload from the daemon's PID and its journal line, never from the unit file.
+
+## `WatchdogSec` with a ping from a forked command (2026-12-15 display-telemetry)
+
+`sd_notify` is accepted only from a process the manager watches: with the default `NotifyAccess = main` that is the main process alone, with `exec` every process of the main service cgroup, with `all` every process of the unit's cgroup hierarchy. A sampler that pings from a forked command (`ExecStart=… exec sampler`, and the sampler runs `systemd-notify WATCHDOG=1` from a child after its own fork) is in neither of the two narrower sets: the manager drops every ping, the watchdog fires after `WatchdogSec`, and the restart policy brings the unit back into the next timeout. Measured on `display-telemetry`: 48 kills between 2026-12-14 22:30 and 2026-12-15 03:41, through three deploys whose units read `active`; five transient units at 04:33: a forked ping is killed under `exec` (1 timeout, 2447 pings sent) and survives under `all` (0 timeouts, 7344 pings), and a child-sent `WATCHDOG_PID` changes nothing.
+
+Rules: a unit with `WatchdogSec` says which process pings, and `NotifyAccess` covers it (`main` only for a main process that pings itself; `all` for a forked command or a wrapper's child). A unit that pings from a fork without `all` passes every structural check: the eval renders, the first start succeeds, `systemctl is-active` says `active (running)` for as long as anyone looks, and the kill loop begins one `WatchdogSec` later. The proof is a count over minutes, never the state of the first second: `systemctl show <unit> -p NRestarts` and `journalctl -u <unit> | grep -c 'Watchdog timeout'`. The display-telemetry module pins its setting with an assertion (negative leg `sampler-notify-access-dropped` in `scripts/negative-test-lints.sh`). Runbook: [docs/services/display-telemetry.md](../services/display-telemetry.md)
 
 ## Boot mirror (Samsung 2nd boot disk)
 
