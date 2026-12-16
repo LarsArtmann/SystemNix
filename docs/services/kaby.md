@@ -325,10 +325,20 @@ asserted at EVAL time (`builtins.pathExists`), so a typo fails the deploy instea
 ```bash
 nix build --no-link --keep-going .#checks.x86_64-linux.kaby-config
 nix build --no-link --keep-going .#checks.x86_64-linux.cloud-domain
+nix build --no-link --keep-going .#checks.x86_64-linux.kaby-initrd-modules
+nix build --no-link --keep-going .#checks.x86_64-linux.kaby-fallback-boot
 # the VM test by hand: build the driver, run it from a scratch directory (it writes into the current one)
 nix build --out-link "$HOME/.cache/kaby/kaby-network-driver" .#checks.x86_64-linux.kaby-network.driver
 cd "$HOME/.cache/kaby" && ./kaby-network-driver/bin/nixos-test-driver
 ```
+
+`kaby-initrd-modules` and `kaby-fallback-boot` are green (2026-12-16, the day the box sat dark): the first in 27
+seconds, and its shell run by hand against generation 1's initrd fails with `uas is declared in
+platforms/nixos/kaby/hardware.nix and is not in kaby's initrd` (59 module files there, 60 on the tree); the second
+in 1 min 50 s once the image existed (the image build took 7 minutes the first time), boot to `multi-user.target` in
+18 seconds. Its two earlier runs failed on the test's own expectations, and both failures showed that its assertions
+read real state: bootctl prints "EFI Variables" with a capital V, and no `LoaderImageName` variable exists in systemd
+262 (the loader's path is read from `bootctl status` instead).
 
 `kaby-config`, `kaby-network` and `cloud-domain` are green (2026-12-11, frozen worktree at `2f608a111` with the test's own
 fixes): `kaby-network` finished in 233 s, first boot, reboot, second boot (1 min 2 s and 50 s to `multi-user.target`).
