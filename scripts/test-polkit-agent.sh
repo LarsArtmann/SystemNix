@@ -15,16 +15,16 @@
 #
 # Legs:
 #   1 session active, agent unit active            → owned
-#   2 agent unit inactive                          → unowned (unit, rc named)
+#   2 agent unit inactive                          → unowned (detail names unit, rc)
 #   3 agent unit not in the user manager (rc 4)   → unowned
 #   4 no graphical session                         → no-session (unit never asked)
 #   5 user manager unreachable (rc 1)              → error
 #   6 contract file missing                        → undeclared
 #   7 contract file empty                          → undeclared
 #   8 contract names a path, not a unit            → undeclared
-#   9 a failure signature on line 2, journal clean → owned
+#   9 a failure signature on line 2, journal clean → owned (unit named)
 #  10 a failure signature on line 2, journal hit   → unowned (signature named)
-#  11 every verdict returns 0 under errexit
+#  11 every verdict returns 0 under errexit, in a substitution too
 #  12 the runtime dir argument reaches systemctl
 #  13 the lib names the contract path the module writes
 #
@@ -48,7 +48,6 @@ bad() {
 }
 
 scratch="$(mktemp -d)"
-printf 'polkit-gnome.service\n' >"$scratch/leg11"
 trap 'rm -rf -- "$scratch"' EXIT
 
 STUB_SESSION=active
@@ -101,7 +100,7 @@ leg_n=0
 # leg <name> <expected word> <contract text or '' for no file> <session> <unit> <journal>
 leg() {
   local name="$1" expect="$2" contract="$3" session="$4" unit="$5" journal="$6"
-  local file got
+  local file
   leg_n=$((leg_n + 1))
   file="$scratch/contract-$leg_n"
   STUB_SESSION="$session"
@@ -110,22 +109,25 @@ leg() {
   STUB_UNIT_ASKED=0
   if [ -n "$contract" ]; then
     printf '%s' "$contract" >"$file"
-    # Called in this shell, not in a substitution: the verdict's globals and
-    # the stubs' counters must reach the assertions.
-    POLKIT_AGENT_CONTRACT="$file" polkit_agent_state /run/user/4242 >"$scratch/out"
   else
-    POLKIT_AGENT_CONTRACT="$scratch/absent" polkit_agent_state /run/user/4242 >"$scratch/out"
+    file="$scratch/absent-$leg_n"
   fi
-  got="$(cat "$scratch/out")"
-  if [ "$got" = "$expect" ]; then
-    ok "$name → $got"
+  # Called in this shell: the answer is the function's globals.
+  POLKIT_AGENT_CONTRACT="$file" polkit_agent_state /run/user/4242
+  if [ "$POLKIT_AGENT_STATE" = "$expect" ]; then
+    ok "$name → $POLKIT_AGENT_STATE"
   else
-    bad "$name → got '$got', expected '$expect'"
+    bad "$name → got '$POLKIT_AGENT_STATE', expected '$expect'"
   fi
 }
 
 leg "1 session active, agent unit active" owned $'polkit-gnome.service\n' active active ""
 leg "2 agent unit inactive" unowned $'polkit-gnome.service\n' active inactive ""
+if [ "$POLKIT_AGENT_DETAIL" = "polkit-gnome.service inactive (rc 3)" ]; then
+  ok "2 unowned: detail '$POLKIT_AGENT_DETAIL'"
+else
+  bad "2 unowned: detail '$POLKIT_AGENT_DETAIL'"
+fi
 leg "3 agent unit not in the user manager" unowned $'polkit-gnome.service\n' active missing ""
 leg "4 no graphical session" no-session $'polkit-gnome.service\n' inactive active ""
 if [ "$STUB_UNIT_ASKED" -eq 0 ]; then
@@ -134,67 +136,76 @@ else
   bad "4 no session: the agent unit was asked ($STUB_UNIT_ASKED)"
 fi
 leg "5 user manager unreachable" error $'polkit-gnome.service\n' unreachable active ""
+case "$POLKIT_AGENT_DETAIL" in
+  *"rc 1"*) ok "5 error: detail '$POLKIT_AGENT_DETAIL'" ;;
+  *) bad "5 error: detail '$POLKIT_AGENT_DETAIL' names no exit" ;;
+esac
 leg "6 contract file missing" undeclared '' active active ""
+
 : >"$scratch/empty"
-STUB_SESSION=active
-STUB_UNIT=active
-POLKIT_AGENT_CONTRACT="$scratch/empty" polkit_agent_state /run/user/4242 >"$scratch/out"
-got="$(cat "$scratch/out")"
-[ "$got" = undeclared ] && ok "7 contract file empty → $got" || bad "7 contract file empty → got '$got'"
+POLKIT_AGENT_CONTRACT="$scratch/empty" polkit_agent_state /run/user/4242
+if [ "$POLKIT_AGENT_STATE" = undeclared ]; then
+  ok "7 contract file empty → $POLKIT_AGENT_STATE"
+else
+  bad "7 contract file empty → got '$POLKIT_AGENT_STATE'"
+fi
 leg "8 contract names a path, not a unit" undeclared $'../etc/passwd\n' active active ""
 
-POLKIT_AGENT_UNIT=""
-POLKIT_AGENT_DETAIL=""
-POLKIT_AGENT_CONTRACT="$scratch/leg9"
 printf 'dms.service\nfailed to register listener\n' >"$scratch/leg9"
 STUB_SESSION=active
 STUB_UNIT=active
 STUB_JOURNAL="some other line"
-polkit_agent_state /run/user/4242 >"$scratch/out"
-got="$(cat "$scratch/out")"
-[ "$got" = owned ] && ok "9 a failure signature on line 2, journal clean → $got" || bad "9 journal clean → got '$got'"
-[ "$POLKIT_AGENT_UNIT" = dms.service ] && ok "9 owned: the unit is named for the message" || bad "9 owned: unit '$POLKIT_AGENT_UNIT'"
+POLKIT_AGENT_CONTRACT="$scratch/leg9" polkit_agent_state /run/user/4242
+if [ "$POLKIT_AGENT_STATE" = owned ]; then
+  ok "9 a failure signature on line 2, journal clean → $POLKIT_AGENT_STATE"
+else
+  bad "9 journal clean → got '$POLKIT_AGENT_STATE'"
+fi
+if [ "$POLKIT_AGENT_UNIT" = dms.service ]; then
+  ok "9 owned: the unit is named for the message"
+else
+  bad "9 owned: unit '$POLKIT_AGENT_UNIT'"
+fi
 STUB_JOURNAL="qml: failed to register listener: already exists"
-polkit_agent_state /run/user/4242 >"$scratch/out"
-got="$(cat "$scratch/out")"
-[ "$got" = unowned ] && ok "10 a failure signature on line 2, journal hit → $got" || bad "10 journal hit → got '$got'"
+POLKIT_AGENT_CONTRACT="$scratch/leg9" polkit_agent_state /run/user/4242
+if [ "$POLKIT_AGENT_STATE" = unowned ]; then
+  ok "10 a failure signature on line 2, journal hit → $POLKIT_AGENT_STATE"
+else
+  bad "10 journal hit → got '$POLKIT_AGENT_STATE'"
+fi
 case "$POLKIT_AGENT_DETAIL" in
   *"failed to register listener"*) ok "10 unowned: the signature is named" ;;
   *) bad "10 unowned: detail '$POLKIT_AGENT_DETAIL' names no signature" ;;
 esac
 
-POLKIT_AGENT_CONTRACT="$scratch/leg2b"
-printf 'polkit-gnome.service\n' >"$scratch/leg2b"
-STUB_SESSION=active
-STUB_UNIT=inactive
-polkit_agent_state /run/user/4242 >"$scratch/out"
-got="$(cat "$scratch/out")"
-[ "$got" = unowned ] && ok "2b unowned with an inactive unit → $got" || bad "2b inactive unit → got '$got'"
-case "$POLKIT_AGENT_DETAIL" in
-  "polkit-gnome.service inactive (rc 3)") ok "2b unowned: detail '$POLKIT_AGENT_DETAIL'" ;;
-  *) bad "2b unowned: detail '$POLKIT_AGENT_DETAIL'" ;;
-esac
-
-# 11 errexit: no verdict may end the caller.
+# 11 errexit: no verdict may end the caller, in a shell or in a substitution.
 out="$(
   set -euo pipefail
   for session in active inactive unreachable; do
     STUB_SESSION="$session"
-    POLKIT_AGENT_CONTRACT="$scratch/absent" polkit_agent_state /run/user/4242 >/dev/null
-    POLKIT_AGENT_CONTRACT="$scratch/leg11" polkit_agent_state /run/user/4242 >/dev/null
+    POLKIT_AGENT_CONTRACT="$scratch/absent-6" polkit_agent_state /run/user/4242
+    [ -n "$POLKIT_AGENT_STATE" ]
+    state="$(POLKIT_AGENT_CONTRACT="$scratch/leg9" polkit_agent_state /run/user/4242; printf '%s' "$POLKIT_AGENT_STATE")"
+    [ -n "$state" ]
   done
   printf 'continued'
 )" || out=""
-[ "$out" = continued ] || bad "11 errexit: a verdict aborted the caller (out='$out')"
-[ "$out" = continued ] && ok "11 errexit: every verdict returns 0"
+if [ "$out" = continued ]; then
+  ok "11 errexit: every verdict returns 0, also inside a substitution"
+else
+  bad "11 errexit: a verdict aborted the caller (out='$out')"
+fi
 
 # 12 the runtime dir argument is what the probes carry.
 STUB_SESSION=active
 STUB_UNIT=active
-printf 'polkit-gnome.service\n' >"$scratch/leg12"
-POLKIT_AGENT_CONTRACT="$scratch/leg12" polkit_agent_state /run/user/4242 >/dev/null
+POLKIT_AGENT_CONTRACT="$scratch/leg9" polkit_agent_state /run/user/4242
 seen="$(cat "$STUB_RUNTIME_FILE")"
-[ "$seen" = /run/user/4242 ] && ok "12 the runtime dir argument reaches systemctl" || bad "12 systemctl saw runtime '$seen'"
+if [ "$seen" = /run/user/4242 ]; then
+  ok "12 the runtime dir argument reaches systemctl"
+else
+  bad "12 systemctl saw runtime '$seen'"
+fi
 
 # 13 the default contract path is the file the module writes.
 if grep -q 'POLKIT_AGENT_CONTRACT:-/etc/systemnix/polkit-agent-unit' "$here/lib/polkit-agent.sh"; then
