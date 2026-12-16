@@ -140,7 +140,7 @@ polkit_agent_heal() {
     if [ -n "$owner" ]; then
       echo "✓ Polkit agent slot healed (uid $(basename "$runtime"))"
     else
-      echo "⚠ Polkit agent slot still UNOWNED after the heal — GUI auth prompts go nowhere (re-login, or restart the dms user service)"
+      echo "⚠ Polkit agent slot still UNOWNED after the heal — GUI auth prompts go nowhere until a re-login (a dms restart was no remedy on 2026-12-14)"
     fi
     return 0
   done

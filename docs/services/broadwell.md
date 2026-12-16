@@ -172,7 +172,7 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 | `units` | sshd, NetworkManager, `acpid` and `broadwell-lid-backlight` (the lid handler, see [Desktop](#desktop)) and `home-manager-lars` are active |
 | `key` | armed: `/run/secrets/ai-meter-client-key` exists, `lars users 0400`, not empty, readable by lars. Unarmed: it does not exist. Either way: no file under `/run/secrets` is named like a provider key, and no file there, in lars' crushrc or in crush's configuration files holds a key of a provider's shape (`sk-`, `AIza`, `ghp_`, the z.ai form) |
 | `route` | lars' crushrc and crush.json are rendered; the crushrc carries the body-checked gate and routes zai and gemini through the door with the client key; the rc loads (`crush models`, exit 0); as lars under a TTY, both providers read "not configured" while the door is closed, and configured when it is open |
-| `runner` | the unit is active; the identity pair is written (0400, root's, no `.runner` beside it) and the daemon declared itself at the Forgejo with no error since its last start; the rendered connection exists, is for its owner alone, names the Forgejo and the labels, none of which is `native`; a job finds nix, go, git, nodejs and curl on the unit's PATH; nix builds one derivation at a time with four threads; the cache tree is root's, setgid, of the runner's cache group; the ensure timer and the trim timer are active and the last trim succeeded; a declared registration token is rendered for root alone (0400), and after the registration none is declared |
+| `runner` | the unit is active; the identity pair is written (0400, root's, no `.runner` beside it) and the daemon declared itself at the Forgejo with no error since its last start; the rendered connection exists, is for its owner alone, names the Forgejo and the labels, none of which is `native`; a job finds nix, go, git, nodejs and curl on the unit's PATH; nix builds one derivation at a time with four threads; the cache tree is root's, setgid, of the runner's cache group; the ensure timer and the trim timer are active and the last trim succeeded; a declared registration token is rendered for root alone (0400), and after the registration none is declared; or, with neither a token declared nor an identity written, the unit is inactive and not failed |
 | `door` | the door's name resolves here; lars' curl gets the health body, which is also the proof that the system bundle trusts the certificate; armed: no key gets 401 and the rendered key gets 200 on `/v1/stats` |
 | `network` | the default route leaves by the wired device; its permanent MAC did not change; `broadwell-lan` is active on it with the declared address, gateway, method and resolvers; no `Wired connection N`; each resolver is in `/etc/resolv.conf`; `broadwell.home.lan` resolves |
 | `disk`, `boot`, `hardware` | root is btrfs labelled `nixos-broadwell`, `/boot` vfat labelled `broadwell`, btrfs reports no device errors, zram swap; systemd-boot on the ESP with nixos entries, Linux first in the firmware boot order; i915 drives the panel and nouveau stays unloaded (battery, backlight, wifi and rfkill are reported); the lid state is readable and the lid handler's last run succeeded (laptop only) |
@@ -343,7 +343,9 @@ and `verify` says when it has done its work.
 **Starts.** The unit is in no boot transaction (`wantedBy = [ ]`): `forgejo-runner-broadwell-ensure.timer` starts
 it two minutes after a boot and again every five minutes whenever it is not running; it restarts by itself 30
 seconds after any exit, with a stop timeout of 120 s so a running job gets its minute to drain. A Forgejo that is
-down costs one start attempt every 30 seconds. After a boot the runner is up about two minutes later.
+down costs one start attempt every 30 seconds. After a boot the runner is up about two minutes later. Enabled
+is not registered: with neither an identity nor a token on the machine a start is skipped (the unit's condition),
+so such a machine shows no failing unit, and `verify` says so in a line instead of asking for a declaration.
 
 **What a job finds, and what not.** Host mode, as on evo-x2: the job runs as the runner's dynamic user, with nix,
 jq, python3, go, git, nodejs, gzip, tar, gcc and curl on PATH, and with `GOMODCACHE`, `GOCACHE` and
@@ -428,6 +430,9 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
   `curl -sS -H "Authorization: Bearer $(cat /run/secrets/ai-meter-client-key)" https://ai-meter-api.home.lan/v1/stats |
   jq '.upstreams[] | select(.name=="zai") | .gate'` (`waiting` against `inflight` and `limit`).
 
+- **Enabled is not registered.** A unit without a condition starts, fails at its first leg and restarts forever:
+  110 failed starts on the laptop on 2026-12-16, between two deploys. `ConditionPathExists` on either file (the
+  identity or the token) makes such a start a skip: inactive, not failed.
 - **An attribute beside `lib.mkIf` is not read.** `{ ... } // lib.optionalAttrs ...` after an `mkIf` block is a
   module of another kind: the module system takes a condition and a content from it and nothing else. Put it
   inside (the first runner deploy, 2026-12-16).

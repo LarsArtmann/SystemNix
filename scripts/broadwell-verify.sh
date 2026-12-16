@@ -475,12 +475,27 @@ if want runner; then
       sleep 5
       state="$(systemctl is-active "$runner_unit" 2>/dev/null)"
     done
-    check "the runner unit is active ($runner_unit)" test "$state" = active
-    # What a unit that is not active died of: its result, the exit status of
-    # its main process, how often it restarted (226 is a set-up step, before
-    # any line of the unit ran).
-    [[ $state == active ]] ||
-      info "the runner unit's state: $(systemctl show -p SubState -p Result -p ExecMainStatus -p NRestarts --value "$runner_unit" 2>/dev/null | tr '\n' ' ')"
+    # Enabled is not registered. With neither an identity nor a token the
+    # unit's condition skips every start (inactive, not failed): the state of
+    # a machine between its install and the minting of a token, not a fault
+    # (the laptop's first day, 2026-12-16: 110 failed starts in two hours).
+    # What needs a registered runner is not asked of such a machine.
+    unregistered=0
+    if ! runner_identity_present && [[ $runner_token != true ]]; then
+      unregistered=1
+    fi
+    if [[ $unregistered == 1 ]]; then
+      check "not registered yet: no token declared, no identity, and the runner unit is inactive ($runner_unit)" test "$state" = inactive
+      check "not registered yet: the runner unit is not failed (a start is skipped)" bash -c '! systemctl is-failed --quiet "$1"' _ "$runner_unit"
+      info "the runner is enabled and not registered: no token is declared and no identity is written. To register it, mint a token on evo-x2 and deploy it (docs/services/broadwell.md, \"The runner\")."
+    else
+      check "the runner unit is active ($runner_unit)" test "$state" = active
+      # What a unit that is not active died of: its result, the exit status of
+      # its main process, how often it restarted (226 is a set-up step, before
+      # any line of the unit ran).
+      [[ $state == active ]] ||
+        info "the runner unit's state: $(systemctl show -p SubState -p Result -p ExecMainStatus -p NRestarts --value "$runner_unit" 2>/dev/null | tr '\n' ' ')"
+    fi
     journal_text="$(journalctl -u "$runner_unit" -b --no-pager -q -o cat 2>/dev/null || true)"
     # Only the runner's own words, and of a unit that runs, only those of its
     # last start (the laptop's first day, 2026-12-16: the words of three
@@ -492,37 +507,41 @@ if want runner; then
     fi
     words="$(grep -E '^registration: |level=(error|fatal)' <<<"$words_text" | tail -n 4 | tr '\n' '|' | cut -c1-500)"
     [[ -z $words ]] || info "the runner's own words, the last of them: $words"
-    if runner_identity_present; then
-      ok "the runner's identity is written (uuid and token, 0400, no .runner beside them)"
-      [[ $runner_token != true ]] ||
-        info "the runner is registered while the registration token is still declared: the token has done its work, retire it (docs/services/broadwell.md, \"The runner\")"
-    else
-      bad "the runner's identity is written (uuid and token, 0400, no .runner beside them)"
-    fi
-    has "the runner declared itself at the Forgejo (journal since boot)" 'declared successfully' "$journal_text"
-    # After its last declaration the runner had a good connection: an error
-    # since then is a connection that went bad, or a job the runner lost.
-    lacks "no error of the runner's since its last declaration" 'level=(error|fatal)' "${journal_text##*declared successfully}"
-    jobs="$(grep -c 'msg="task [0-9]* repo is ' <<<"$journal_text" || true)"
-    last="$(grep 'msg="task [0-9]* repo is ' <<<"$journal_text" | tail -n 1 | sed -E 's/.*msg="task ([0-9]+) repo is ([^ ]+) .*/task \1 of \2/')"
-    info "jobs taken since boot: $jobs, the last: ${last:-none}"
-    connection="$(cat "$runner_state/connection-config.yaml" 2>/dev/null || true)"
-    if [[ -z $connection ]]; then
-      bad "the rendered connection exists ($runner_state/connection-config.yaml)"
-    else
-      ok "the rendered connection exists ($runner_state/connection-config.yaml)"
-      # The daemon reads it, and only the daemon's own user may: 0400, and
-      # not root's (the daemon is a dynamic user; the root leg that renders
-      # the file hands it to that user).
-      equals "the rendered connection is for its owner alone (0400)" 400 "$(stat -c '%a' "$runner_state/connection-config.yaml" 2>/dev/null)"
-      check "the rendered connection is not root's (the daemon must be able to read it)" test "$(stat -c '%u' "$runner_state/connection-config.yaml" 2>/dev/null)" != 0
-      lacks "the rendered connection holds no placeholder" '@(UUID|TOKEN)@' "$connection"
-      has "the rendered connection names the Forgejo the configuration names" "^[[:space:]]*url:[[:space:]]*${runner_url//./\\.}[[:space:]]*\$" "$connection"
-      for label in $runner_labels; do
-        # The type's colon in a bracket: `\:` is undefined in a POSIX regex,
-        # and GNU grep warns about it.
-        has "the rendered connection carries the label $label" "^[[:space:]]*-[[:space:]]+${label//:/[:]}[[:space:]]*\$" "$connection"
-      done
+    # What needs a registered runner: its identity, its declaration, the
+    # connection the daemon runs on.
+    if [[ $unregistered != 1 ]]; then
+      if runner_identity_present; then
+        ok "the runner's identity is written (uuid and token, 0400, no .runner beside them)"
+        [[ $runner_token != true ]] ||
+          info "the runner is registered while the registration token is still declared: the token has done its work, retire it (docs/services/broadwell.md, \"The runner\")"
+      else
+        bad "the runner's identity is written (uuid and token, 0400, no .runner beside them)"
+      fi
+      has "the runner declared itself at the Forgejo (journal since boot)" 'declared successfully' "$journal_text"
+      # After its last declaration the runner had a good connection: an error
+      # since then is a connection that went bad, or a job the runner lost.
+      lacks "no error of the runner's since its last declaration" 'level=(error|fatal)' "${journal_text##*declared successfully}"
+      jobs="$(grep -c 'msg="task [0-9]* repo is ' <<<"$journal_text" || true)"
+      last="$(grep 'msg="task [0-9]* repo is ' <<<"$journal_text" | tail -n 1 | sed -E 's/.*msg="task ([0-9]+) repo is ([^ ]+) .*/task \1 of \2/')"
+      info "jobs taken since boot: $jobs, the last: ${last:-none}"
+      connection="$(cat "$runner_state/connection-config.yaml" 2>/dev/null || true)"
+      if [[ -z $connection ]]; then
+        bad "the rendered connection exists ($runner_state/connection-config.yaml)"
+      else
+        ok "the rendered connection exists ($runner_state/connection-config.yaml)"
+        # The daemon reads it, and only the daemon's own user may: 0400, and
+        # not root's (the daemon is a dynamic user; the root leg that renders
+        # the file hands it to that user).
+        equals "the rendered connection is for its owner alone (0400)" 400 "$(stat -c '%a' "$runner_state/connection-config.yaml" 2>/dev/null)"
+        check "the rendered connection is not root's (the daemon must be able to read it)" test "$(stat -c '%u' "$runner_state/connection-config.yaml" 2>/dev/null)" != 0
+        lacks "the rendered connection holds no placeholder" '@(UUID|TOKEN)@' "$connection"
+        has "the rendered connection names the Forgejo the configuration names" "^[[:space:]]*url:[[:space:]]*${runner_url//./\\.}[[:space:]]*\$" "$connection"
+        for label in $runner_labels; do
+          # The type's colon in a bracket: `\:` is undefined in a POSIX regex,
+          # and GNU grep warns about it.
+          has "the rendered connection carries the label $label" "^[[:space:]]*-[[:space:]]+${label//:/[:]}[[:space:]]*\$" "$connection"
+        done
+      fi
     fi
     lacks "the labels carry none of evo-x2's (native)" '(^|[[:space:]])native(:|[[:space:]]|$)' "$runner_labels"
     if [[ $runner_token == true ]]; then

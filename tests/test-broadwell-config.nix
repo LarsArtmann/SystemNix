@@ -261,6 +261,16 @@ let
       && lib.hasSuffix "-forgejo-runner-broadwell-render/bin/forgejo-runner-broadwell-render" (builtins.elemAt lines 2)
       && builtins.all (line: lib.hasPrefix "+" line) lines
       && (runnerService config).preStart == "";
+    # Enabled is not registered. With neither an identity nor a token a
+    # start is skipped: the unit is inactive, not failed, and there is no
+    # restart loop (the laptop's first day, 2026-12-16: 110 failed starts in
+    # two hours).
+    skippedWhenUnregistered =
+      config:
+      (runnerService config).unitConfig.ConditionPathExists == [
+        "${config.broadwell.forgejoRunner.stateDir}/.uuid"
+        config.broadwell.forgejoRunner.registrationTokenPath
+      ];
     nixLimits =
       config:
       builtins.length (linesStartingWith "build-max-jobs" config.nix.extraOptions) == 2
@@ -329,6 +339,7 @@ let
     trim = "the cache tree is trimmed daily by the shared script, which waits while a job runs";
     identity = "the state directory, the token path and the cache root are where the runbook says";
     tokenSecret = "an armed registration token is one secret for root alone, 0400, from the registration file; unarmed, none is declared";
+    skippedWhenUnregistered = "with neither an identity nor a token a start is skipped: a machine that is enabled and not registered shows no failing unit";
   };
   runnerCases = map (pin: {
     name = "runner: ${runnerSays.${pin}}";
@@ -489,6 +500,16 @@ let
       fact = "a registration token rendered from another key";
       pin = "tokenSecret";
       module = { sops.secrets.${registration}.key = lib.mkForce "token"; };
+    }
+    {
+      fact = "a unit that starts, and fails, on a machine with neither a token nor an identity";
+      pin = "skippedWhenUnregistered";
+      module = { systemd.services.${runnerName}.unitConfig.ConditionPathExists = lib.mkOverride 0 [ "/run/systemd/system" ]; };
+    }
+    {
+      fact = "a unit that only a token lets run (a registered machine would never start again)";
+      pin = "skippedWhenUnregistered";
+      module = { systemd.services.${runnerName}.unitConfig.ConditionPathExists = lib.mkOverride 0 [ "/run/secrets/${registration}" ]; };
     }
   ];
   mutationCases =

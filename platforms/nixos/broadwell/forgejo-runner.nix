@@ -438,6 +438,16 @@ in
 
         systemd.services.${unit} = {
           wantedBy = lib.mkForce [ ];
+          # Enabled is not registered. With neither an identity nor a token
+          # on the machine there is nothing this unit could do, so systemd
+          # skips the start: inactive, not failed, and no restart loop (the
+          # laptop's first day, 2026-12-16: 110 failed starts in two hours,
+          # and a boot test's `system` section would count one). Either file
+          # lets it run.
+          unitConfig.ConditionPathExists = [
+            "${stateDir}/.uuid"
+            cfg.registrationTokenPath
+          ];
           # The service's own `path`, which NixOS writes as the unit's PATH
           # (nixpkgs gives the list its first entries). Inside serviceConfig
           # the word is a key systemd does not know: it logs "Unknown key

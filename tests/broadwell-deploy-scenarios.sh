@@ -571,6 +571,11 @@ is-active)
   if [ -n "${LEG_QUIET:-}" ] && [ "${2%.service}" = "${LEG_QUIET%.service}" ]; then echo inactive; exit 3; fi
   echo active
   ;;
+# 0 exactly when the unit is failed, as the real `is-failed` answers.
+is-failed)
+  [ "${LEG_FAILED:-0}" = 1 ] && exit 0
+  exit 1
+  ;;
 show)
   prop=""
   prev=""
@@ -713,8 +718,16 @@ LEG_PAIR=runner runner_leg
 leg_refuses "a .runner beside the pair" "the runner's identity is written"
 LEG_PAIR=open runner_leg
 leg_refuses "a token others can read" "the runner's identity is written"
+# Enabled is not registered: neither an identity nor a token, the unit
+# inactive and not failed. The section says so and asks nothing else.
+LEG_PAIR=absent LEG_QUIET=forgejo-runner-broadwell.service runner_leg
+leg_passes "a machine that is enabled and not registered passes the section"
+LEG_PAIR=absent LEG_QUIET=forgejo-runner-broadwell.service LEG_FAILED=1 runner_leg
+leg_refuses "a machine that is not registered and has a failed unit" "not registered yet: the runner unit is not failed"
 LEG_PAIR=absent runner_leg
-leg_refuses "no identity" "the runner's identity is written"
+leg_refuses "no identity, no token, and a unit that says it runs" "not registered yet: no token declared, no identity, and the runner unit is inactive"
+LEG_PAIR=absent LEG_TOKEN=true runner_leg
+leg_refuses "a declared token and no identity yet" "the runner's identity is written"
 LEG_CONNECTION="$(printf '%s' "$runner_connection_good" | sed 's/^      uuid: .*/      uuid: "@UUID@"/')" runner_leg
 leg_refuses "a placeholder left in the connection" "the rendered connection holds no placeholder"
 LEG_CONNECTION="$(printf '%s' "$runner_connection_good" | sed 's#url: https://forgejo.home.lan#url: https://forgejo.example.org#')" runner_leg

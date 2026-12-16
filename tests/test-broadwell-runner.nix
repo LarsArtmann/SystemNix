@@ -315,11 +315,15 @@ in
     broadwell.succeed("test \"$(stat -c '%U:%G:%a' /var/lib/forgejo-runner-cache)\" = root:forgejo-runner-cache:2770")
     print("the cache tree, right after the boot: " + broadwell.succeed("stat -c '%U:%G:%a' /var/lib/forgejo-runner-cache").strip())
 
-    # 1. No token: the unit says so, and the forge is not asked.
+    # 1. Neither an identity nor a token: a start is skipped. The unit is
+    #    inactive and not failed, nothing restarts, and the forge is not asked.
     broadwell.systemctl("start forgejo-runner-broadwell-ensure.service")
     broadwell.wait_until_succeeds(
-        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'there is no registration token'", timeout=a_registration
+        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'Skipped due to'", timeout=a_registration
     )
+    assert broadwell.succeed(f"systemctl is-active {unit} || true").strip() == "inactive", "the runner runs with neither an identity nor a token"
+    broadwell.fail(f"systemctl is-failed {unit}")
+    broadwell.succeed(f"test \"$(systemctl show -p NRestarts --value {unit})\" = 0")
     broadwell.fail(f"test -e {state}/.uuid")
     assert "declared successfully" not in the_journal(), "the runner declared itself without a registration"
 
@@ -341,7 +345,7 @@ in
             # What a miss looks like on both sides (a run on the laptop,
             # 2026-12-16: twelve misses and not one word on why).
             print("the first miss, curl's own words: " + broadwell.succeed("${pkgs.curl}/bin/curl --silent --show-error --max-time 10 -o /dev/null " + forge_url + "/api/v1/version 2>&1 || true").strip())
-            print("the guest: the name is " + broadwell.succeed("getent hosts " + forgejoHost).strip() + "; its route: " + broadwell.succeed("ip route get " + serverAddress).strip())
+            print("the guest: the name is " + broadwell.succeed("getent hosts {forgejoHost}").strip() + "; its route: " + broadwell.succeed("ip route get {serverAddress}").strip())
             print("the stand-in: its route back: " + server.succeed("ip route get 192.168.1.1").strip() + "; rp_filter (all, eth0, eth1): " + " ".join(server.succeed("sysctl -n net.ipv4.conf.all.rp_filter net.ipv4.conf.eth0.rp_filter net.ipv4.conf.eth1.rp_filter").split()) + "; listening: " + " ".join(server.succeed("ss -ltn | grep 3000 || true").split()))
         if outcome[0] != 0:
             time.sleep(10)
