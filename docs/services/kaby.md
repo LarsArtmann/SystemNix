@@ -162,6 +162,59 @@ option true and add the entry to kaby's own firmware.
 - Two slips cost minutes, not data: a retyped store path without its dash failed the script's own guard before anything
   was written, and the first `nix build --expr` left `.config.system.build.toplevel` off and built nothing.
 
+## First boot: the box shows no display (2026-12-16)
+
+The NVMe went into an M.2 slot, the box was powered on with a cable to evo-x2's switch, and the monitor stayed dark.
+Everything below was read from evo-x2, without the box. Each line says what it rules out.
+
+**The box is not on the LAN at any level (15:00 to 15:05).** The installed profile sets 192.168.1.152 through the
+`kaby-lan` profile, runs avahi and answers SSH, so a userspace with its interface up would show in three ways. It shows
+in none:
+
+- ARP: `192.168.1.152` stays `00:00:00:00:00:00` with flags `0x0` in `/proc/net/arp` (an entry nobody answered), and
+  `ping` to it loses every packet, while the router (`.1`), rpi3-dns (`.151`) and broadwell (`.47`) answer in the same
+  command.
+- A TCP connect to port 22 of all 254 addresses, then `/proc/net/arp`: 11 distinct devices with a MAC, every one known
+  (the router and one more device of its vendor prefix, two MacBooks, four devices with a random MAC, broadwell,
+  rpi3-dns, the Shelly). A wired NIC on a desktop board has a vendor MAC; none is unknown.
+- Name discovery: mDNS for `kaby.local` is answered by the two MacBooks only (`kaby.local` through DNS is the block
+  IP, `.local` is a blocked name there), and the IPv6 all-nodes ping finds evo-x2 itself, the Pi and the random-MAC
+  devices, no other wired host.
+
+So either the box does not start (nothing on screen, nothing on the wire), or it starts and stops before
+NetworkManager brings the interface up (loader, kernel, stage 1). A box that reached userspace would answer.
+
+**What is proven about the disk's content, from the store copy of generation 1:**
+
+- The initrd carries `nvme`, `ahci`, `libahci`, `sd_mod`, `usb-storage`, `xhci-pci`, `ehci-pci` and `btrfs` (59 module
+  files, read from the archive behind `1yn7sdp83i61wmgicinmnmf9lx8bycdq-nixos-system-kaby-…/initrd`), so the M.2 root
+  is in its reach. Only `uas` is missing (above).
+- The kernel command line is `root=fstab loglevel=4 lsm=landlock,yama,bpf`: no `console=` and no `quiet`, so a working
+  display gets the loader menu, then the kernel's messages, then `kaby login:`.
+- The partition table and the ESP were read on the disk before it left (step 5 above): the ESP with its type and the
+  fallback loader, the entry file, the system profile.
+
+**Read the box by what it shows, in this order. Each sign has one meaning:**
+
+1. **No splash at power-on, no white text, the monitor says no signal.** Nothing on the disk has run. This is the
+   board, the card or the cable. The M.2 slot of most Z270 boards sits under the graphics card, so after that install
+   the card is the first suspect: reseat it and its power cables, then try the board's own video output with another
+   cable or input, and read the board's Q-LEDs (CPU, DRAM, VGA, BOOT) and any beep code.
+2. **The splash shows.** Press the setup key (DEL or F2 on most boards). The board must boot UEFI, not CSM: a legacy
+   boot cannot load systemd-boot (the comment at the top of `platforms/nixos/kaby/hardware.nix`). In the boot menu the
+   disk appears as `UEFI: CT2000P3PSSD8…`: the firmware finds `\EFI\BOOT\BOOTX64.EFI` without a boot entry, which is how
+   the disk was installed. Pick it.
+3. **The `Nixos` menu of systemd-boot shows and Linux stops.** A photo of the last line is the evidence; stage 1 names
+   a missing device or module on its own.
+4. **`kaby login:` shows.** The box is up. It answers on the LAN within a minute, and the first-boot proof above runs
+   over SSH. A prompt with a silent LAN points at the interface (cable, `enp` name, the `kaby-lan` profile), and the
+   deploy wrapper's probes name it.
+
+**What evo-x2 can hold of that without the box:** `checks.x86_64-linux.kaby-initrd-modules` reads the module files of
+the installed host's real initrd against the names `hardware.nix` declares, and `checks.x86_64-linux.kaby-fallback-boot`
+boots the installed profile from a disk image through the removable media path on firmware variables no installer
+touched (Tests, below). Both green leave the board, the card and the cable.
+
 ## Deploy
 
 ```bash
