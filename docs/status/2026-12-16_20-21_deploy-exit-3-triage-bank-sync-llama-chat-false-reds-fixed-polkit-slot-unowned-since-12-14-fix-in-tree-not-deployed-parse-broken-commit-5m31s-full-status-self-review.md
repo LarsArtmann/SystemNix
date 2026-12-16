@@ -8,12 +8,12 @@
 
 **Verified at report time (fresh commands, outputs quoted below):**
 
-- Deploy anchor: `readlink /run/current-system` is `/nix/store/0yiwbm52z1ar0amvywvf24ijmb1yhnf6-nixos-system-evo-x2-27.05.20261209.a349d4b`, the newest profile link is `system-1063-link` (20:21). Nothing of this session is live.
-- The four deploy attempts after 14:13, from their logs under `/var/log/systemnix-deploys/` (tails and FAIL lines read).
+- Deploy anchor: `readlink /run/current-system` is `/nix/store/0yiwbm52z1ar0amvywvf24ijmb1yhnf6-nixos-system-evo-x2-27.05.20261209.a349d4b`, the newest profile link is `system-1063-link` (20:21 and 21:40). Nothing of this session is live.
+- The seven deploy attempts after 17:23, from their logs under `/var/log/systemnix-deploys/` (tails and FAIL lines read; the 20:24 one finished at 20:59:08).
 - Live state at 20:26 to 20:35: `polkit.prom`, `systemctl show` of nine units, bank-sync `/metrics`, the session-bus name `org.freedesktop.PolicyKit1.AuthenticationAgent`, `systemctl --failed`.
 - Every commit of `modules/nixos/desktop/niri-config.nix` since 16:19: does it parse (`nix-instantiate --parse` on `git show <c>:<file>`), and which system timers it names.
 - The home-manager unit and the dms environment by `nix eval` of the flake (rc 0).
-- Full evo-x2 toplevel evaluations: one at HEAD as of 20:04 (rc 0), two at the commits the 18:55 and 19:04 batteries deployed (rc 0 each).
+- Full evo-x2 toplevel evaluations: one at HEAD as of about 20:00 (rc 0), three at the commits the 18:55, 19:04 and 20:24 batteries deployed.
 - The collector's logic run as the user against the real session bus (10 of 10 runs), and `polkit_agent_heal` in five stubbed scenarios.
 - Selftests: `scripts/test-bank-sync-sync-state.sh` (12 legs), `scripts/test-llama-chat-catalogue.sh` (30 legs), `scripts/test-post-deploy-journal-reads.sh`, `scripts/test-post-deploy-probe-fixtures.sh`, all rc 0; `shellcheck -x` on the seven scripts, 0 findings.
 - The TODO gate (`bash scripts/check-todo-system.sh`, rc 0) before my harvest edits.
@@ -34,7 +34,7 @@
 
 The request was to fix a pasted deploy log (`2026-12-16_10-05-43.log`, exit 3). The paste described generation 1061 and was five hours old when I started: another session had deployed HEAD `facc2c941` at 14:13 (`2026-12-16_14-13-25.log`, `deploy exited code=0` at 15:14:21, `PASS: 222 FAIL: 5`). So the work became a triage of five standing FAILs. Four of the five were not deploy regressions: two battery legs judged the wrong thing, one was a real outage two days old, one is a defect in another repository.
 
-The box was in an I/O storm the whole session (load 93 to 199, io PSI avg10 60 percent at 18:55). I did not deploy. Every deploy attempt by other sessions since 17:29 was refused or blocked.
+The box was in an I/O storm the whole session (load 93 to 199, io PSI avg10 60 to 78 percent in the evening batteries). I did not deploy. All seven deploy attempts by other sessions since 17:23 were refused or blocked.
 
 ---
 
@@ -61,7 +61,7 @@ In tree and auto-committed by the daemon. Nothing is live.
 4. **DMS opts out.** `platforms/nixos/desktop/quickshell.nix:445` sets `DMS_DISABLE_POLKIT=1`. Evidence: the evaluated dms unit environment is `["DMS_DISABLE_MATUGEN=1","DMS_DISABLE_POLKIT=1","QS_DISABLE_CRASH_HANDLER=1"]`.
 5. **A standalone agent.** `platforms/nixos/users/home.nix:1463-1464`: `services.polkit-gnome.enable = true` plus `Restart = "on-failure"`, `RestartSec = "10s"`. Evidence: the evaluated unit `polkit-gnome` is wanted by `graphical-session.target` and runs `polkit-gnome-0.105/libexec/polkit-gnome-authentication-agent-1`.
 6. **Deploy-time heal.** `scripts/deploy.sh:119-148` (`polkit_agent_heal`), called at `:1233` right after the `netbird-evox2-login` restart. Evidence: five stubbed scenarios behave as designed (unowned and healable restarts `polkit.service` then `polkit-gnome.service`; owned makes one probe and exits; no graphical session makes one probe and exits; a missing agent unit prints its line and still heals; still unowned prints the re-login advice). `bash -n` and `shellcheck -x` clean.
-7. **Evaluations.** Full evo-x2 toplevel at HEAD as of 20:04, from a detached worktree: rc 0, `…-nixos-system-evo-x2-27.05.20261209.a349d4b.drv`. The two commits the evening batteries deployed, `bbce32a18` and `ac9e6bdf8`, evaluate rc 0 from clean worktrees (130 s and 975 s).
+7. **Evaluations.** Full evo-x2 toplevel in a detached worktree at HEAD as of about 20:00: rc 0, `…-nixos-system-evo-x2-27.05.20261209.a349d4b.drv`. The commits the evening batteries deployed, `bbce32a18`, `ac9e6bdf8` and `51f824878`, each evaluate rc 0 from a clean worktree (130 s, 975 s, 88 s).
 8. **Docs.** `CHANGELOG.md` (new first entry; its proof wording corrected at report time), `docs/agents/desktop.md:19`, `docs/services/bank-sync.md` (first Gotchas bullet), `docs/services/llama-chat.md` (new last section), `docs/services/dms.md` (polkit section superseded, opt-out row updated).
 9. **Harvest.** Closed the queue row "bank-sync smoke counter windowing" (queue and `docs/todo/services.md`), corrected the stale polkit row (queue and `docs/todo/desktop.md`), minted one queue row (offsite Borg), added two library-only rows. Record at the end.
 
@@ -101,7 +101,7 @@ All noticed in the triage, none investigated. Statuses read at 20:26; `Result` r
 Mine:
 
 1. **Two parse-broken commits of an eval-forced file.** `cc8ff2f07` (16:37:16) and `138d2f355` (16:40:03) carry a `modules/nixos/desktop/niri-config.nix` that does not parse (`syntax error, unexpected end of file, expecting ';'` at 633:1). Repaired by `42722aeaf` at 16:42:47. For 5 min 31 s every evo-x2 eval of the committed tree failed for every session. Severity: fleet-wide, short. Root cause: I edited the file in the shared tree in steps and let the daemon commit between them, against the rule that such edits are atomic and parse-checked in the same command. Which sessions hit it: not checked. No deploy switched in that window.
-2. **Two watchdog timers in the wrong manager for 23 minutes.** In `a5fb22325` (16:19:11), `4be27e8f0` (16:22:00) and `56163a7c7` (16:31:33) the file parses but has no system `timers` block: `display-watchdog` and `niri-health-metrics` had no timer, and the polkit probe sat in the user manager. A deploy of that tree would have removed both watchdogs. Restored at 16:42:47. Same root cause as 1.
+2. **Two watchdog timers in the wrong manager for 23 minutes.** In `a5fb22325` (16:19:11), `4be27e8f0` (16:22:00) and `56163a7c7` (16:31:33) the file parses but has no system `timers` block: `display-watchdog` and `niri-health-metrics` had no timer, and the polkit probe sat in the user manager. A deploy of that tree would have left both watchdogs without a timer. Restored at 16:42:47. Same root cause as 1.
 3. **The wrong unit name for two hours.** From `5f622aebe` (17:42) to `1652f8788` (19:42) `platforms/nixos/users/home.nix` defined `systemd.user.services.polkit-gnome-authentication-agent-1`, a second, empty unit: home-manager's module names its unit `polkit-gnome`. The heal in `deploy.sh` named the wrong unit until `251689664`. Harm: none live (no deploy switched; both evening commits evaluate rc 0). Root cause: I overrode a unit without reading the module that defines it.
 4. **I formatted two files of other sessions.** `nix fmt -- … scripts` took the directory and rewrote `scripts/broadwell-deploy.sh` and `scripts/broadwell-verify.sh` (one in-flight line of another session included). All four formatted files rode daemon commit `4f9fa2458` (19:44) before my undo ran. The changes are the pinned formatter's output; `git show -w 4f9fa2458` on the two files lists six changed lines, among them a case pattern that shfmt rewrote. I did not revert them and did not flag it when it happened.
 5. **An overclaimed proof, corrected.** The changelog said the collector was "proven live under the real unit shape". What ran was the script's logic with the unit's environment and the output path redirected. The wording is corrected.
@@ -110,7 +110,7 @@ Mine:
 Not mine, seen today:
 
 7. **GUI authentication has been dead since 2026-12-14 04:17**, two days and sixteen hours, and no monitor said so.
-8. **The deploy is frozen by the storm.** Four attempts since 17:29: exit 12 after 1 s (guard-trip recency gate, 17:29:27); blocked with 3 failed (17:30:51, among them `forgejo-runner-broadwell.yaml does not decrypt with the live host key`); blocked with 2 failed (18:55:19) and 1 failed (19:04:53), each on `✗ nixosConfigurations.evo-x2 evaluation failed` with no error text. Both commits evaluate rc 0 from a clean worktree, so the shared tree's churn failed those batteries, and it took me two evaluations to learn that.
+8. **The deploy is frozen by the storm.** Seven attempts since 17:23: exit 12 within seconds three times (gate refusals; the 17:29 one is the guard-trip recency gate: 17:23, 17:27, 17:29); blocked with 3 failed (17:30:51, among them `forgejo-runner-broadwell.yaml does not decrypt with the live host key`); blocked with 2 failed (18:55:19), 1 failed (19:04:53) and 2 failed (20:24:17, after 2092 s, on `eval-relevant tree MUTATED during §11`), the three later ones on `✗ nixosConfigurations.evo-x2 evaluation failed` with no error text. The three commits those batteries deployed evaluate rc 0 from a clean worktree, so the shared tree's churn failed them, and it took me three evaluations to learn that.
 9. **The offsite backup exited 2 and nobody looked** (as far as this session can tell).
 10. **180 status reports carry an unharvested §f section** (gate WARN at 20:3x).
 
@@ -121,13 +121,13 @@ Not mine, seen today:
 1. **Eval-forced edits belong in a worktree, always.** The rule exists; I broke it twice in one hour. Impact: five minutes of fleet-wide eval failure and a tree that would have removed two watchdogs. Fix: no exception for "small" moves; the atomic batch (edit, parse, restore on failure) is the floor, a detached worktree is the default.
 2. **A lint for orphan unit overrides.** An entry under `systemd.user.services` or `systemd.services` in `platforms/` or `modules/` that only adds `Service` keys and is defined by no imported module is an empty unit. Impact: two hours of a wrong tree here. Fix: an eval-time assertion next to `systemd-shape-audit.nix`, or a rule in `nix-import-lint`.
 3. **Read the defining module before overriding a unit.** The name lives there. Impact: item d3. Fix: one `grep` in the upstream module, then the eval that prints the merged unit, which is what found it.
-4. **Pre-deploy step 2 must print the eval's error lines.** Impact: two sessions blocked tonight without a reason on screen. Two queue rows already ask for it; tonight is one more data point for them.
+4. **Pre-deploy step 2 must print the eval's error lines.** Impact: three sessions blocked tonight without a reason on screen. Two queue rows already ask for it; tonight is one more data point for them.
 5. **A new battery leg needs a run against the live system in its first hour, not a fixture only.** The collector's stub-proof took two minutes and told me more than the eval. Impact: d5. Fix: the scratch-copy run as part of writing the leg.
 6. **Never pass a directory to the formatter.** Impact: d4. Fix: list files; `dprint check <file>` on single files for docs.
-7. **A check that cannot fail is not a check.** The root collector wrote `slot_owned 1` for eleven weeks. Impact: two days of dead auth. Fix: every textfile gauge gets one negative reading in its runbook, taken on the live system.
+7. **A check that cannot fail is not a check.** The root collector has written `slot_owned 1` since 2026-10-04. Impact: two days of dead auth. Fix: every textfile gauge gets one negative reading in its runbook, taken on the live system.
 8. **A metric named "errors total since start" will be read as "errors now".** Fix: the exporter's help text should say so, or the daemon should expose a per-cycle result gauge (the half of the closed row that was not done).
 9. **`TODO_LIST.md` cannot go through the formatter today.** A copy-first run loses three words (186742 against 186739): lines such as `54351154b:` are glued to the next line. Fix: repair those lines by hand before any `dprint fmt` on that file.
-10. **Roughly 80 worktrees sit under `~/.cache`**, many from early December. Each is a checkout another session may still use. Fix: a session removes its own at close-out (mine are removed); a sweep needs its owner.
+10. **79 worktrees sit beside the main checkout under `~/.cache`**, many from early December. Each is a checkout another session may still use. Fix: a session removes its own at close-out (mine are removed); a sweep needs its owner.
 
 ---
 
@@ -169,7 +169,7 @@ Ordered by impact. Impact, effort, category, and where the item is tracked. "Not
 
 25. The storm itself: guard trips every few minutes since the afternoon, load up to 199. Critical, L, Stability. Owned by `docs/todo/stability.md`.
 26. A docs-health HARVEST pass over the 180 reports with an unharvested §f. Medium, L, Cleanup. `docs-health` skill.
-27. Sweep the stale worktrees under `~/.cache` with their owners. Low, M, Cleanup. Not harvested.
+27. Sweep the 79 stale and live worktrees under `~/.cache` with their owners. Low, M, Cleanup. Not harvested.
 28. Repair the `TODO_LIST.md` lines the formatter would mangle, then format the file. Medium, S, Quality. Not harvested: found while formatting.
 29. `docs/services/llama-chat.md` lines 145 to 182 are unformatted. Low, S, Cleanup. Not harvested: another session's region.
 30. Two terms for `docs/DOMAIN_LANGUAGE.md`: "polkit agent slot" and "battery verdict". Low, S, Documentation. Not harvested.
