@@ -953,6 +953,34 @@ if grep -q '^auth_oidc:' /etc/home-assistant/configuration.yaml 2>/dev/null; the
   esac
 fi
 
+# home-assistant: every automation of the rendered configuration.yaml is
+# an entity of the running instance. A file in the state directory that
+# nothing includes reads as configured and runs nothing: the 2026-12-15
+# "Toggle Monitor Power" sat in /var/lib/hass/automations.yaml with no
+# automation key above it, and the tag scan did nothing for a day. The
+# entity set is read from the recorder, which an anonymous API call cannot
+# reach. The capture keeps its own exit status: a query that matches
+# nothing is not an empty set here.
+ha_cfg_automation=""
+if grep -q '^automation:' /etc/home-assistant/configuration.yaml 2>/dev/null; then
+  ha_cfg_automation="list"
+fi
+if [ -n "$ha_cfg_automation" ]; then
+  ha_loaded_automations=$(sudo -n sqlite3 -readonly /var/lib/hass/home-assistant_v2.db \
+    "select count(*) from states_meta where entity_id like 'automation.%'" 2>/dev/null || true)
+  case "$ha_loaded_automations" in
+  '' | *[!0-9]* | 0)
+    echo -e "${RED}FAIL${NC} Home Assistant automations - configuration.yaml lists some and the running instance has none (read '$ha_loaded_automations')"
+    FAIL=$((FAIL + 1))
+    record_fail "Home Assistant automations - none loaded"
+    ;;
+  *)
+    echo -e "${GREEN}PASS${NC} Home Assistant automations loaded ($ha_loaded_automations entity)"
+    PASS=$((PASS + 1))
+    ;;
+  esac
+fi
+
 # DNS: verify local resolution via dnsblockd
 if getent hosts "dash.$DOMAIN" >/dev/null 2>&1; then
   report_pass "DNS - dash.$DOMAIN resolves"
