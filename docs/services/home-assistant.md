@@ -229,6 +229,19 @@ How the clip reaches the speaker, read in the source of Home Assistant 2026.12.1
 
 Not verified: the speaker's behaviour while it plays music (interrupt, resume); the latency of a whole announcement under a quiet load (6.3 s from the call to the speaker's fetch under the load of 2026-12-15); and whether the Cast entry appears by itself on the live instance after a reboot or a restart (it did not within 36 minutes after the restart of 18:54).
 
+## Measured (2026-12-16, the announcement incident)
+
+The server is the patched package `cxbfhkgcsqp…` (same patch, two store hashes: the standalone build `l5bcsfija…` differs only in overlay provenance). The io PSI sat at 68-98 % for most of the day.
+
+| Probe | Result |
+| ----- | ------ |
+| Unpatched server, protocol probe (2026-12-16 ~06:1x) | `Describe` advertised 182 voices; voiceless synthesize 79 chunks OK; explicit `en_GB-alan-low` (the voice a voiceless request resolves to) → 84 s of silence, then the server logs a huggingface.co download attempt + `VoiceNotFoundError` and drops the client connection with no Error event; client probe timed out. Gatus "Home Assistant Speech" (TCP) stayed green throughout; accept backlog Recv-Q 18. |
+| Recorder DB, the owner's attempts 05:33:45-06:05:57 | 14 `play_media` events, all with `voice: (none)`; the 06:14:27 attempt carried `tts_options.voice=en_GB-cori-high` and an EMPTY message (a no-op by itself). Query shape (schema 31+): `events.time_fired_ts` (FLOAT) + `event_types`/`event_data.shared_data` joins; the plain `time_fired` column is empty in this schema. |
+| Coordinator info fetches | Failed at 05:34:10, 06:06:18, 06:49:29 and 12:34:10 (`Unable to get info from 127.0.0.1:8119`); none after the patched server went live at 10:20. |
+| Patched server, sandbox (the unit's exact data-dir shape) | `Describe` = exactly `['en_GB-cori-high']` (round trip 0.009 s), startup logs `Not advertising 181 voice(s) that are not installed`; voiceless synthesize 81 chunks in 3.86 s; `alan-low` → Error event `{"code":"VoiceNotFoundError"}` at 0.00 s; download dir stayed empty. |
+| Patched server, live (2026-12-16 15:0x-15:2x) | `Describe` = one voice; voiceless synthesize 90 chunks in 6.39 s; `alan-low` → clean Error event in 0.11 s; `POST /api/tts_get_url {"platform":"tts.piper","message":…}` (no voice) → clip URL; the UI-exact voiceless `play_media` produced clip `3AEw5e90….mp3`, which the speaker fetched at 15:23:41 (Caddy row: 192.168.1.15, 200, Cast SmartSpeaker UA); quiet `script.announce` at 15:10 spoke at volume 0.08, fetched 200 (volume restored to 0.45, the recorder's last known — the speaker's own attribute reads null while the device is idle/off). |
+| Unit restart economics | The wyoming unit restarted at 10:20:30-31 with the patched binary when the 10:05 wave switched (10:31, generation 1062); the 14:13 deploy (generation 1063) changed the unit not at all and restarted nothing — a restart is needed only when the unit's ExecStart changes. The wyoming HA config entry re-connected without an HA restart at both switches. |
+
 ## Security
 
 - **Home Assistant 2026.12.1 pins orjson 3.13.0, and orjson has disclosed critical vulnerabilities.** The hotfix is Home Assistant 2026.12.2 (2026-12-10), which replaced orjson with meteorjson; Nabu Casa switched its remote-access service off for 2026.12.1 and older. The locked nixpkgs carries 2026.12.1, so the bump is a nixpkgs lock move (row in `docs/todo/services.md`). Exploitation needs attacker-influenced JSON, and this instance is on the LAN only, behind its own login. Onboarded since 2026-12-13 11:45.

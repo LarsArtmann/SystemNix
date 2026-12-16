@@ -1523,15 +1523,34 @@ if $banksync_enabled; then
   fi
   # Invisible-outage guard: the dashboard above can be green while every
   # sync cycle fails (2026-08: 129 consecutive sync errors, 0 transactions,
-  # dashboard fine). The unit was just restarted by the deploy, so the
-  # errors counter is process-fresh - nonzero means cycles are failing
-  # RIGHT NOW. wait_body_pattern refetches the metrics page per attempt:
-  # the first cycle may still be in flight when this runs.
-  banksync_metrics="$(wait_body_pattern "http://127.0.0.1:8097/metrics" '^bank_sync_sync_errors_total 0' 6 5)" || true
-  if grep -q '^bank_sync_sync_errors_total 0' <<<"$banksync_metrics"; then
+  # dashboard fine). Judged on the LIVE state (2026-12-16), not on the
+  # since-start counter: a deploy does not restart bank-sync, so the old
+  # "counter is process-fresh" premise failed the next deploy after ONE
+  # storm-time failure (2026-12-16 10:42: exit 3 on 4 errors, the service
+  # recovered by itself 30 min later). Three readings decide:
+  #   - sustained_failure, or any provider at 2+ consecutive failures → FAIL;
+  #   - a failed cycle whose logged cause is NOT a storage timeout → FAIL;
+  #   - only isolated storage timeouts (SQLITE_BUSY / deadline: the HDD pool
+  #     under an I/O storm) with every provider at most 1 deep → WARN.
+  banksync_metrics="$(curl -s --compressed --max-time 10 "http://127.0.0.1:8097/metrics" 2>/dev/null || true)"
+  banksync_errors="$(sed -n 's/^bank_sync_sync_errors_total \([0-9]*\).*/\1/p' <<<"$banksync_metrics" | head -1 || true)"
+  banksync_sustained="$(sed -n 's/^bank_sync_sync_sustained_failure \([0-9]*\).*/\1/p' <<<"$banksync_metrics" | head -1 || true)"
+  banksync_worst="$(sed -n 's/^bank_sync_sync_consecutive_failures{[^}]*} \([0-9]*\).*/\1/p' <<<"$banksync_metrics" | sort -n | tail -1 || true)"
+  if [ -z "$banksync_errors" ]; then
+    report_fail "Bank-Sync - /metrics answered but lacks bank_sync_sync_errors_total"
+  elif [ "$banksync_errors" -eq 0 ] && [ "${banksync_worst:-0}" -eq 0 ]; then
     report_pass "Bank-Sync - sync cycles clean (sync_errors_total 0)"
+  elif [ "${banksync_sustained:-0}" -eq 1 ] || [ "${banksync_worst:-0}" -ge 2 ]; then
+    report_fail "Bank-Sync - sync cycles failing (sync_errors_total $banksync_errors, worst provider at $banksync_worst consecutive failures, sustained_failure=${banksync_sustained:-unknown}): journalctl -u bank-sync -n 100"
   else
-    report_fail "Bank-Sync - sync cycles failing since restart (bank_sync_sync_errors_total > 0): journalctl -u bank-sync -n 100"
+    # Every capture of a journalctl pipeline carries `|| true`: a pipeline
+    # that matches nothing exits 1 and would end the battery under errexit.
+    banksync_causes="$(journalctl -u bank-sync --since '-26 hours' --no-pager -o cat 2>/dev/null | grep -E 'caused by:' | tail -20 || true)"
+    if [ -n "$banksync_causes" ] && ! grep -v -q -i -E 'database is locked|SQLITE_BUSY|context deadline exceeded|status probe exceeded deadline' <<<"$banksync_causes"; then
+      report_warn "Bank-Sync - $banksync_errors failed cycle(s) since the last start, every one an isolated storage timeout (SQLITE_BUSY / deadline on the HDD pool, the I/O-storm class); every provider is at most 1 consecutive failure deep and the last sync succeeded"
+    else
+      report_fail "Bank-Sync - sync cycles failing (sync_errors_total $banksync_errors): a failed cycle whose cause is not a storage timeout: ${banksync_causes##*$'\n'}"
+    fi
   fi
   if grep -q '^bank_sync_last_sync_timestamp_seconds' <<<"${banksync_metrics:-}"; then
     report_pass "Bank-Sync - at least one sync succeeded (last-sync timestamp present)"

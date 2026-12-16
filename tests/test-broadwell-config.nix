@@ -862,6 +862,18 @@ FAKE
       || fail "register: the pair is readable by others than its owner"
     test "$(stat -c '%u:%g' "$reg/first/.token")" = "$(stat -c '%u:%g' "$reg/first")" \
       || fail "register: the pair is not owned like the state directory (the unit's user could not read it)"
+    # Where the unit runs, the state directory is a SYMLINK (a dynamic user's
+    # state lives under /var/lib/private), and the link belongs to root: the
+    # owner is read through the link, or the pair belongs to root and the
+    # unit's user cannot read it (the VM test's finding of 2026-12-16). Here
+    # the link and its target have one owner, so this is pinned by the text,
+    # and by a leg that runs the script through a link.
+    grep -q 'stat -L -c' "${registerScript installed}" \
+      || fail "register: the owner of the state directory is not read through the link (stat without -L)"
+    mkdir "$reg/linked-real"
+    ln -s "$reg/linked-real" "$reg/linked"
+    reg_must "a state directory that is a symlink" "$reg/linked" "$reg/token.yaml"
+    test "$(cat "$reg/linked-real/.token")" = the-runner-secret || fail "register: through a link the pair is not written into the directory"
     test ! -e "$reg/first/.runner" || fail "register: the .runner file is left beside the pair (a second connection source)"
     want="act_runner register --no-interactive --instance ${runner.url} --name broadwell --labels broadwell:host --token the-registration-token"
     test "$(cat "$reg/calls")" = "$want" \

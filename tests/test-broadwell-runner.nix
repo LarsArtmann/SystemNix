@@ -335,6 +335,7 @@ in
     assert journal.count("the identity is written") == 1, journal
     assert token not in journal, "the registration token is in the journal"
     broadwell.succeed(f"test \"$(stat -c '%a' {state}/.token)\" = 400")
+    print("the state directory, as the unit sees it: " + broadwell.succeed(f"stat -c 'link: %F, owner %U:%G' {state}; stat -L -c 'target: %F, owner %U:%G, mode %a' {state}; stat -L -c 'the pair: owner %U, mode %a' {state}/.token").strip().replace("\n", "; "))
     broadwell.succeed(f"test \"$(stat -c '%U' {state}/.token)\" != root")
     broadwell.fail(f"test -e {state}/.runner")
     broadwell.fail(f"grep -q -e '@UUID@' -e '@TOKEN@' {state}/connection-config.yaml")
