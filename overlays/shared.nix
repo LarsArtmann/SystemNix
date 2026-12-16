@@ -134,7 +134,6 @@
     prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
       openseo = prev.callPackage ../pkgs/openseo.nix { };
       fastflowlm = prev.callPackage ../pkgs/fastflowlm.nix { };
-      gortex = prev.callPackage ../pkgs/gortex.nix { };
     }
   )
 
