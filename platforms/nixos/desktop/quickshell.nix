@@ -448,6 +448,7 @@ in
         # Prevent a repeat of the 2026-06-30 rofi OOM (7 GB leak → compositor killed).
         # 4G is generous for a Qt/QML shell but stops runaway leaks before global OOM.
         MemoryMax = "4G";
+        MemoryLow = lib.mkIf ((osConfig.systemnix.desktopReclaimFloor or "0") != "0") "1G";
         # Restart hardening: upstream Quickshell has an unfixed ScriptModel UAF crash
         # (issue #863) triggered by rapid Wayland toplevel churn (polkit dialogs,
         # window open/close storms). DMS WILL crash occasionally — the goal is fast

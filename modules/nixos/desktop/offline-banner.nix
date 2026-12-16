@@ -53,6 +53,10 @@
       # phase=degraded forever, dwell bug on top).
       config.services.offline-banner.dnsProbeName = "lars.software";
 
+      config.systemd.user.services.offline-banner.serviceConfig.MemoryLow = lib.mkIf (
+        config.services.offline-banner.enable && (config.systemnix.desktopReclaimFloor or "0") != "0"
+      ) "128M";
+
       # Host-contract pin (queue row 1453, executed 2026-11-10; trimmed
       # 2026-12-07). Updated 2026-12-07: upstream's own `module-contract`
       # check now RESOLVES the rendered PATH (`command -v timeout getent

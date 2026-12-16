@@ -63,6 +63,7 @@ in
     ../hardware/hardware-configuration.nix
     # ESSENTIAL MODULES FOR FUNCTIONAL DESKTOP
     ./boot.nix
+    ./desktop-reclaim-floor.nix
     ./boot-mirror.nix # Samsung 2nd boot disk: /boot-mirror ESP mirror + boot-mirror-sync
     ./boot-splash.nix # Plymouth boot splash + rescue/emergency console hand-over, kept out of the kdump capture boot
     # Re-armed 2026-09-29 ~23:40: migrate-journal-hot.sh prepare completed

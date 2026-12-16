@@ -698,6 +698,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/pap-ingest-probe.sh"
 # accept the request).
 # shellcheck source=scripts/lib/media-atlas-auth-gate-probe.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/media-atlas-auth-gate-probe.sh"
+# The polkit agent verdict of the desktop leg (is the declared agent unit
+# active for the graphical session): one implementation with deploy.sh's heal
+# and the collector. Fixture legs: scripts/test-polkit-agent.sh and Leg G of
+# scripts/test-post-deploy-probe-fixtures.sh.
+# shellcheck source=scripts/lib/polkit-agent.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/polkit-agent.sh"
 # Shared storage-history §19 smoke logic (fixture-tested by
 # scripts/test-storage-history-smoke.sh and the
 # storage-history-smoke-selftest flake check — the freshness verdicts feed
@@ -2932,43 +2938,40 @@ if [ "${_qqc_other_count:-0}" -gt 0 ]; then
   report_warn "Desktop - polkit render: ${_qqc_other_count} 'module ... is not installed' journal line(s) OUTSIDE deployed polkit host units in the last 24h (manual/repro QML runs - not deploy health)${_qqc_note}"
 fi
 
-# Desktop: polkit agent SLOT OWNERSHIP (2026-10-04 race aftermath — §f.2 of
-# the polkit report). The render-sanity leg above passes in the
-# dead-agent-no-owner state (live Oct 3→04): zero aborts once the 24h window
-# ages, yet NO process owns org.freedesktop.PolicyKit1.AuthenticationAgent,
-# so every GUI auth request silently goes nowhere. DMS registers the agent
-# once at startup and never retries, so a deploy that touches the race
-# (niri-flake-polkit removal, dms restart) must leave a LIVE owner behind.
-# Session-aware: no graphical session → no agent is legitimate (SSH-only
-# periods); only an ACTIVE session with an unowned slot fails. The bus
-# socket is probed directly — `systemctl --user` cannot tell "no session"
-# from "no bus reachable" (both exit nonzero).
+# Desktop: polkit agent REGISTRATION. The block that stood here looked for an
+# owner of the session-bus name org.freedesktop.PolicyKit1.AuthenticationAgent
+# and could not pass: libpolkit-agent registers the agent's listener object on
+# the agent's SYSTEM bus connection and takes no session-bus name, so no
+# standard agent owns it (19 FAIL, 3 SKIP, 0 PASS in the retained deploy logs
+# of 2026-11-23 to 2026-12-16, through a registered agent; finding and pkcheck
+# A/B of 2026-12-17 in scripts/lib/polkit-agent.sh). The verdict is that lib,
+# one implementation for this battery, deploy.sh's heal and the collector: the
+# agent unit this host declares is active, or not. Session-aware: no graphical
+# session → no agent is legitimate (SSH-only periods). The bus socket stays
+# the gate for "is there a desktop session at all".
 _polkit_uid=$(id -u)
 if [ ! -S "/run/user/${_polkit_uid}/bus" ]; then
-  report_skip "Desktop - polkit agent slot probe (no user session bus — no desktop session)"
+  report_skip "Desktop - polkit agent probe (no user session bus — no desktop session)"
 else
-  _polkit_bus="unix:path=/run/user/${_polkit_uid}/bus"
-  export DBUS_SESSION_BUS_ADDRESS="${_polkit_bus}"
-  if systemctl --user is-active --quiet graphical-session.target; then
-    # An unowned agent name is a verdict to report, not a reason to die:
-    # || true keeps pipefail from turning the empty grep match into an
-    # errexit exit that kills the whole battery without printing a line.
-    _polkit_owner=$(gdbus call --session --dest org.freedesktop.DBus \
-      --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetNameOwner \
-      org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null | grep -oE 'uint32 [0-9]+' | awk '{print $2}' || true)
-    if [ -n "$_polkit_owner" ]; then
-      _polkit_opid=$(gdbus call --session --dest org.freedesktop.DBus \
-        --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetConnectionUnixProcessID \
-        org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null | grep -oE 'uint32 [0-9]+' | awk '{print $2}' || true)
-      report_pass "Desktop - polkit agent OWNS the slot (owner pid ${_polkit_opid:-unknown}; DMS agent registered)"
-    else
-      report_fail "Desktop - graphical session ACTIVE but polkit agent slot UNOWNED — GUI auth dead (the dead-agent-no-owner state; restart dms: systemctl --user restart dms, or re-login — registration does not retry)"
-    fi
-  else
-    report_skip "Desktop - polkit agent slot probe (no graphical session — agent legitimately absent)"
-  fi
-  unset DBUS_SESSION_BUS_ADDRESS
-fi
+  polkit_agent_state "/run/user/${_polkit_uid}"
+  case "$POLKIT_AGENT_STATE" in
+    owned)
+      report_pass "Desktop - polkit agent registered (${POLKIT_AGENT_UNIT} active)"
+      ;;
+    no-session)
+      report_skip "Desktop - polkit agent probe (no graphical session — agent legitimately absent)"
+      ;;
+    unowned)
+      report_fail "Desktop - graphical session ACTIVE but the polkit agent is not running (${POLKIT_AGENT_DETAIL}) — GUI auth has no agent (deploy.sh's heal restarts polkit.service and the agent unit; a re-login does too)"
+      ;;
+    undeclared)
+      report_warn "Desktop - no polkit agent declared (/etc/systemnix/polkit-agent-unit missing or empty), so the probe cannot rule"
+      ;;
+    *)
+      report_warn "Desktop - polkit agent probe unreadable (${POLKIT_AGENT_DETAIL})"
+      ;;
+  esac
+fi  # polkit agent probe
 
 # System pressure (PSI I/O + memory + zram combined zone) - shared,
 # fixture-tested logic (scripts/lib/pressure-report.sh +

@@ -817,6 +817,7 @@ _: {
               Restart = "always";
               RestartSec = "5s";
               MemoryMax = "256M";
+              MemoryLow = lib.mkIf ((config.systemnix.desktopReclaimFloor or "0") != "0") "128M";
             };
             startLimitBurst = 5;
             startLimitIntervalSec = 120;

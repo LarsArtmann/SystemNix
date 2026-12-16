@@ -12,7 +12,7 @@ let
     ;
   # Reclaim floor for the interactive desktop on evo-x2 only (the host of
   # the 2026-12-14 movie storm); 0 elsewhere, where 6G would be most of RAM.
-  desktopFloor = if config.networking.hostName == "evo-x2" then "6G" else "0";
+  desktopFloor = config.systemnix.desktopReclaimFloor;
 
   # Ceiling for active GPU buffer object allocations (TTM pages, 4 KiB each).
   # 31457280 pages × 4096 = 120 GiB. GTT-first architecture (2026-09-02): the BIOS
