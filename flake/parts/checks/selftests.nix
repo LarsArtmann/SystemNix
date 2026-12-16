@@ -281,6 +281,49 @@
               touch $out
             '';
 
+        # home-assistant labs selftest (2026-12-16): the script that merges
+        # the Nix-declared labs preview features into Home Assistant's
+        # core.labs store. A fresh store, a merge that keeps the owner's
+        # own toggle (frontend.winter_mode), a merged store that is not
+        # rewritten on the next run, and a broken store that fails without
+        # changing anything.
+        home-assistant-labs-selftest =
+          pkgs.runCommand "home-assistant-labs-selftest"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+              script = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant.labsScript;
+            }
+            ''
+              set -x
+              scratch=$(mktemp -d)
+
+              ${pkgs.python3}/bin/python "$script" "$scratch/fresh" > "$scratch/fresh.out" 2>&1
+              grep -q "applied from Nix" "$scratch/fresh.out"
+              test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["key"], d["version"], d["minor_version"], d["data"]["preview_feature_status"])' "$scratch/fresh/.storage/core.labs")" = "core.labs 1 1 [{'domain': 'zone', 'preview_feature': 'improved_presence_detection'}]"
+              test "$(stat -c %a "$scratch/fresh/.storage/core.labs")" = 600
+
+              mkdir -p "$scratch/merge/.storage"
+              printf '{"version": 1, "minor_version": 1, "key": "core.labs", "data": {"preview_feature_status": [{"domain": "frontend", "preview_feature": "winter_mode"}]}}' > "$scratch/merge/.storage/core.labs"
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" > "$scratch/merge.out" 2>&1
+              test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["data"]["preview_feature_status"])' "$scratch/merge/.storage/core.labs")" = "[{'domain': 'frontend', 'preview_feature': 'winter_mode'}, {'domain': 'zone', 'preview_feature': 'improved_presence_detection'}]"
+
+              sleep 1
+              before=$(stat -c %Y "$scratch/merge/.storage/core.labs")
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" > "$scratch/again.out" 2>&1
+              test -z "$(cat "$scratch/again.out")"
+              test "$(stat -c %Y "$scratch/merge/.storage/core.labs")" = "$before"
+
+              mkdir -p "$scratch/broken/.storage"
+              printf 'not json' > "$scratch/broken/.storage/core.labs"
+              status=0
+              ${pkgs.python3}/bin/python "$script" "$scratch/broken" > "$scratch/broken.out" 2>&1 || status=$?
+              test "$status" = 1
+              grep -q "nothing was changed" "$scratch/broken.out"
+              test "$(cat "$scratch/broken/.storage/core.labs")" = "not json"
+
+              touch $out
+            '';
+
         # io-writer-attribution fixture selftest (2026-10-28, stability
         # plan M9/F37): replay-mode delta math, ranking, threshold
         # filter, vanished-cgroup tolerance, and the no-argv output

@@ -1468,6 +1468,14 @@ in
         dbBackup.enable = true;
         # The home location from sops secrets, never from this tree.
         location.enable = true;
+        # Home Assistant's stricter zone logic (labs preview): a device is
+        # inside a zone only while its whole GPS accuracy circle fits
+        # inside, and outside once the circle no longer touches it, so a
+        # poor-accuracy device near a zone no longer flaps arrivals.
+        # Nothing GPS-tracked exists here yet (the companion app reports
+        # its own zones and is unaffected); this is the posture for the
+        # first tracker that does.
+        labsPreviewFeatures = [ "zone.improved_presence_detection" ];
       };
       # Samples the monitor (DP-1, with DDC/CI) and the TV (DP-2) every 15 s
       # for Home Assistant; no web surface. Runbook:

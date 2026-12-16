@@ -1121,7 +1121,12 @@ _: {
             it calls),
           - a dashboard feature type the deployed frontend does not have
             (the config check reads no dashboard, and the frontend shows a
-            feature it does not know as a red "Configuration error" chip).
+            feature it does not know as a red "Configuration error" chip),
+          - a labs preview feature services.home-assistant.labsPreviewFeatures
+            names that the deployed package does not register (the labs
+            component prunes unknown keys from its store silently at the
+            next start, so a typo would be a declaration that never
+            applies and no error anywhere).
 
         The check holds every integration to the exact package pins of Home
         Assistant's manifests and skips an integration, and whatever depends on
@@ -1489,6 +1494,30 @@ _: {
             return checked, failures
 
 
+        def check_labs(features):
+            """Every declared labs preview feature, resolved against the registry.
+
+            Returns the report entries and the failures. A feature must
+            sit in the labs registry of the deployed package
+            (homeassistant/generated/labs.py): an unknown id would seed a
+            store key the labs component prunes at the next start.
+            """
+            from homeassistant.generated.labs import LABS_PREVIEW_FEATURES
+
+            checked = []
+            failures = []
+            for full_key in features:
+                domain, _, feature = full_key.partition(".")
+                known = feature in LABS_PREVIEW_FEATURES.get(domain, {})
+                checked.append({"feature": full_key, "ok": known})
+                if not known:
+                    failures.append(
+                        f'labs preview feature "{full_key}": '
+                        "the deployed package has no such preview feature"
+                    )
+            return checked, failures
+
+
         def main(config_dir):
             try:
                 named = named_components(config_dir)
@@ -1523,6 +1552,15 @@ _: {
                 failures.append(registry_failure)
             features_checked, feature_failures = check_feature_types(frontend, copies, declared)
             failures.extend(feature_failures)
+            declared_labs = json.loads(os.environ["LABS_FEATURES"])
+            if not (
+                isinstance(declared_labs, list)
+                and all(isinstance(name, str) for name in declared_labs)
+            ):
+                failures.append("gate: LABS_FEATURES is not a JSON list of labs feature ids")
+                declared_labs = []
+            labs_checked, labs_failures = check_labs(declared_labs)
+            failures.extend(labs_failures)
 
             reported = set()
             for failures_by_domain in (result["except"], result["warn"]):
@@ -1565,6 +1603,7 @@ _: {
                         ),
                         "actions": checked,
                         "feature_types": features_checked,
+                        "labs_features": labs_checked,
                         "feature_registry": {
                             "frontend": frontend,
                             "chunks": sorted(name for name, _ in copies),
@@ -1580,7 +1619,9 @@ _: {
                 f"{sum(entry['via'] == 'template' for entry in checked)}, allowed: "
                 f"{sum(entry['via'] == 'allowed' for entry in checked)}), "
                 f"feature types checked: {len(features_checked)} "
-                f"(frontend: {frontend}, registry chunks: {len(copies)})",
+                f"(frontend: {frontend}, registry chunks: {len(copies)}), "
+                f"labs features checked: {len(labs_checked)} "
+                f"({sum(entry['ok'] for entry in labs_checked)} known)",
                 file=sys.stderr,
             )
             return 1 if failures else 0
@@ -1607,6 +1648,9 @@ _: {
             );
             # The services the gate must not resolve (registered at runtime).
             allowedActions = builtins.toJSON cfg.configCheckAllowActions;
+            # The labs preview features the unit turns on, for the gate's
+            # check against the deployed package's labs registry.
+            labsFeatures = builtins.toJSON cfg.labsPreviewFeatures;
             # Linked as the unit links them at start: the check must find a
             # custom component to validate its YAML key.
             inherit customComponentsDir;
@@ -1618,6 +1662,7 @@ _: {
             export SCRIPT_ACTIONS="$scriptActions"
             export FEATURE_TYPES="$featureTypes"
             export ALLOWED_ACTIONS="$allowedActions"
+            export LABS_FEATURES="$labsFeatures"
             mkdir config
             cp "$passedConfigFile" config/configuration.yaml
             ln -s "$customComponentsDir" config/custom_components
@@ -1781,6 +1826,88 @@ _: {
         if __name__ == "__main__":
             sys.exit(main())
       '';
+
+      # The labs preview features, merged into Home Assistant's own
+      # core.labs store before every start. There is no YAML option: the
+      # store file is read, the declared features are added to
+      # preview_feature_status, and everything already in the file stays
+      # (the owner's own toggles, such as frontend.winter_mode, live
+      # there too). A store that is not a core.labs store fails the step
+      # and changes nothing; Home Assistant moves such a file aside
+      # itself and starts empty.
+      labsScript =
+        let
+          features = builtins.toJSON cfg.labsPreviewFeatures;
+        in
+        pkgs.writeText "home-assistant-labs.py" ''
+          """Merge the Nix-declared labs preview features into the core.labs store.
+
+          Usage: python home-assistant-labs.py <config dir>
+
+          The store file is read, the features are added to
+          preview_feature_status (deduplicated, sorted), and everything
+          already in the file stays. The file is written only when
+          something changed. Nix adds; it never removes: a feature
+          dropped from the list stays on until it is toggled off in
+          Home Assistant's interface.
+          """
+
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          STORE_KEY = "core.labs"
+          FEATURES = ${features}
+
+
+          def main():
+              if not FEATURES:
+                  return 0
+              store = Path(sys.argv[1], ".storage", STORE_KEY)
+              status = []
+              if store.exists():
+                  try:
+                      data = json.loads(store.read_text())["data"]["preview_feature_status"]
+                      for item in data:
+                          status.append((item["domain"], item["preview_feature"]))
+                  except (ValueError, KeyError, TypeError) as error:
+                      print(
+                          f"home-assistant: {store} is not a core.labs store Home Assistant "
+                          f"can read ({error!r}); nothing was changed",
+                          file=sys.stderr,
+                      )
+                      return 1
+              desired = sorted(set(status) | {tuple(f.split(".", 1)) for f in FEATURES})
+              if desired == sorted(status):
+                  return 0
+              document = {
+                  "version": 1,
+                  "minor_version": 1,
+                  "key": STORE_KEY,
+                  "data": {
+                      "preview_feature_status": [
+                          {"domain": domain, "preview_feature": feature}
+                          for domain, feature in desired
+                      ]
+                  },
+              }
+              store.parent.mkdir(parents=True, exist_ok=True)
+              temporary = store.parent / (STORE_KEY + ".tmp")
+              temporary.write_text(json.dumps(document, indent=2) + "\n")
+              os.chmod(temporary, 0o600)
+              os.replace(temporary, store)
+              print(
+                  "home-assistant: labs preview features applied from Nix: "
+                  + ", ".join(FEATURES),
+                  file=sys.stderr,
+              )
+              return 0
+
+
+          if __name__ == "__main__":
+              sys.exit(main())
+        '';
     in
     {
       # Platform-truth catalog entry (ADR-008): unconditional — describes
@@ -1808,6 +1935,25 @@ _: {
           the range of variable all-in prices of a Polish household tariff in
           2026 (energy plus distribution and per-kWh fees; 0.97-1.10 by
           operator, URE-approved 2026 tariffs).
+        '';
+      };
+
+      options.services.home-assistant.labsPreviewFeatures = lib.mkOption {
+        type = lib.types.listOf (lib.types.strMatching "[a-z0-9_]+\\.[a-z0-9_]+");
+        default = [ ];
+        description = ''
+          Labs preview features (Home Assistant's own labs system,
+          Settings, System, Labs) the unit turns on at every start. The
+          ids are `domain.feature`, as the labs registry of the deployed
+          package names them (homeassistant/generated/labs.py); there is
+          no YAML option, the features live in Home Assistant's core.labs
+          store, and the config gate fails the build on an id the deployed
+          package does not register. The unit merges the declared features
+          into the store before every start, beside whatever the owner has
+          toggled there. Nix adds and never removes: a feature dropped
+          from the list stays on until it is toggled off in the
+          interface, and a feature switched off there comes back with the
+          next restart while the list carries it.
         '';
       };
 
@@ -2247,6 +2393,9 @@ _: {
                 ${config.sops.secrets.home_assistant_latitude.path} \
                 ${config.sops.secrets.home_assistant_longitude.path} \
                 ${config.sops.secrets.home_assistant_elevation.path} || echo "home-assistant: the location was not applied; starting with the location Home Assistant has" >&2
+            ''}
+            ${lib.optionalString (cfg.labsPreviewFeatures != [ ]) ''
+              ${pythonWithHa}/bin/python ${labsScript} ${cfg.configDir} || echo "home-assistant: the labs preview features were not applied; starting with the state Home Assistant has" >&2
             ''}
           '';
           # The sandbox is upstream's (ProtectSystem=strict, closed device

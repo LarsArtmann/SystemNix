@@ -426,6 +426,16 @@ in
           # probes `which matugen` and logs warnings. This env var makes DMS skip the
           # probe entirely (Theme.qml:143). Catppuccin Mocha is our global theme.
           "DMS_DISABLE_MATUGEN=1"
+          # DMS must not register a polkit agent (2026-12-16). Its agent
+          # (Quickshell.Services.Polkit) registered itself with polkitd but
+          # never took the session-bus name polkitd needs to reach it: across
+          # three DMS restarts the slot stayed unowned (every deploy battery
+          # FAILed from 2026-12-14 04:17) while polkitd refused every working
+          # agent with "an authentication agent already exists", and a real
+          # request answered "no agent is available". polkit-gnome
+          # (home-manager, services.polkit-gnome in users/home.nix) owns the
+          # slot now; DMS's own auth modal is not used.
+          "DMS_DISABLE_POLKIT=1"
         ];
         # Defense-in-depth: DMS is now the launcher, clipboard, and all modals.
         # Prevent a repeat of the 2026-06-30 rofi OOM (7 GB leak → compositor killed).

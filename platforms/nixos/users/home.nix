@@ -1453,4 +1453,16 @@ in
 
   # Dunst disabled — DankMaterialShell provides its own notification server
   services.dunst.enable = lib.mkForce false;
+
+  # The polkit authentication agent of the desktop (2026-12-16). DMS's own
+  # agent registered with polkitd but was unreachable (quickshell.nix, the
+  # DMS_DISABLE_POLKIT note), so the GTK agent owns the slot again, as it did
+  # before 2026-10-04. It retries every 10 s while registration is refused, so
+  # it comes back by itself once polkitd drops a dead agent's registration
+  # (deploy.sh's polkit_agent_heal restarts polkitd for exactly that).
+  services.polkit-gnome.enable = true;
+  systemd.user.services.polkit-gnome-authentication-agent-1.Service = {
+    Restart = "on-failure";
+    RestartSec = "10s";
+  };
 }

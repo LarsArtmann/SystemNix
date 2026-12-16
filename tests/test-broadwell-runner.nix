@@ -311,11 +311,26 @@ in
     # 2. The token, minted the way evo-x2's runner mints its own, and the
     #    retry that was already due: the unit restarts by itself. First what
     #    the laptop has on the real network: the forge answers this machine.
-    reached = json.loads(
-        broadwell.succeed("${pkgs.curl}/bin/curl --fail --silent " + forge_url + "/api/v1/version")
-    )["version"]
+    # The stand-in finishes its own boot first, and the question is asked
+    # again: its DHCP client waits for a lease that nobody gives, and one
+    # run of 2026-12-16 asked while its interface was not settled (the one
+    # question then waited 135 seconds for an answer that never came).
+    server.wait_for_unit("multi-user.target", timeout=a_moment)
+    question = "${pkgs.curl}/bin/curl --fail --silent --max-time 10 " + forge_url + "/api/v1/version"
+    tries = 0
+    outcome = (1, "")
+    while outcome[0] != 0 and tries < 12:
+        tries += 1
+        outcome = broadwell.execute(question)
+        if outcome[0] != 0:
+            time.sleep(10)
+    if outcome[0] != 0:
+        print("the guest's addresses and routes:\n" + broadwell.succeed("ip -4 address show; ip route show"))
+        print("the stand-in's addresses and routes:\n" + server.succeed("ip -4 address show; ip route show"))
+        raise RuntimeError(f"the stand-in Forgejo does not answer the guest ({forge_url}), 12 tries")
+    reached = json.loads(outcome[1])["version"]
     assert reached == version, f"the stand-in answers this machine as {reached}, itself as {version}"
-    print("the stand-in Forgejo answers the guest: " + reached)
+    print("the stand-in Forgejo answers the guest: " + reached + f", try {tries}")
     server.succeed(
         f"su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo {forgejo} admin user create"
         " --admin --username test --password totallysafe --email test@localhost --must-change-password=false'"

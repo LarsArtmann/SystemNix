@@ -866,12 +866,6 @@ FAKE
     # with every switch, and a file of an earlier start may be nobody's.
     ! grep -q chown "${registerScript installed}" \
       || fail "register: something gives the pair away (chown): only root reads it, in the render leg"
-    # Where the unit runs, the state directory is a SYMLINK (a dynamic user's
-    # state lives under /var/lib/private): the leg runs once through a link.
-    mkdir "$reg/linked-real"
-    ln -s "$reg/linked-real" "$reg/linked"
-    reg_must "a state directory that is a symlink" "$reg/linked" "$reg/token.yaml"
-    test "$(cat "$reg/linked-real/.token")" = the-runner-secret || fail "register: through a link the pair is not written into the directory"
     test ! -e "$reg/first/.runner" || fail "register: the .runner file is left beside the pair (a second connection source)"
     want="act_runner register --no-interactive --instance ${runner.url} --name broadwell --labels broadwell:host --token the-registration-token"
     test "$(cat "$reg/calls")" = "$want" \
@@ -890,6 +884,15 @@ FAKE
     reg_must "a token with spaces around it" "$reg/second" "$reg/spaced.yaml"
     test "$(cat "$reg/second/.token")" = the-runner-secret || fail "register: a token with spaces around it was not read"
     grep -q -- "--token spaced-token" "$reg/calls" || fail "register: the spaces of the token were not cut: $(cat "$reg/calls")"
+
+    # Where the unit runs, the state directory is a SYMLINK (a dynamic user's
+    # state lives under /var/lib/private): the leg runs once through a link.
+    : > "$reg/calls"
+    mkdir "$reg/linked-real"
+    ln -s "$reg/linked-real" "$reg/linked"
+    reg_must "a state directory that is a symlink" "$reg/linked" "$reg/token.yaml"
+    test "$(cat "$reg/linked-real/.token")" = the-runner-secret || fail "register: through a link the pair is not written into the directory"
+    test ! -e "$reg/linked-real/.runner" || fail "register: through a link the .runner file is left behind"
 
     : > "$reg/calls"
     reg_must_not "no identity and no token file" "$reg/refused" "$reg/absent.yaml"

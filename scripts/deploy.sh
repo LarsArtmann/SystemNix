@@ -104,6 +104,49 @@ restart_media_atlas_provisioners() {
   fi
 }
 
+# Polkit agent slot heal (2026-12-16). A desktop session needs a process
+# that owns org.freedesktop.PolicyKit1.AuthenticationAgent on its session bus;
+# polkitd reaches the agent only through that name. Two ways to lose it met
+# live: DMS registered itself with polkitd but never took the name (every
+# deploy battery FAILed from 2026-12-14 04:17, and a real request answered
+# "no agent is available"), and polkitd then refused every other agent with
+# "an authentication agent already exists" for a process that is gone. A
+# polkitd restart is the only thing that drops such a registration, so: with
+# a graphical session active and the slot unowned, restart polkitd and the
+# standalone agent unit (polkit-gnome, home-manager). Idempotent, and a
+# no-op without a graphical session. The post-deploy battery's polkit leg
+# reads the result.
+polkit_agent_heal() {
+  local runtime owner
+  for runtime in /run/user/[0-9]*; do
+    [ -S "$runtime/bus" ] || continue
+    if ! XDG_RUNTIME_DIR="$runtime" systemctl --user is-active --quiet graphical-session.target 2>/dev/null; then
+      continue
+    fi
+    owner="$(XDG_RUNTIME_DIR="$runtime" busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+      org.freedesktop.DBus GetNameOwner s org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null || true)"
+    if [ -n "$owner" ]; then
+      echo "✓ Polkit agent owns the slot (uid $(basename "$runtime"))"
+      return 0
+    fi
+    echo "⚠ Polkit agent slot UNOWNED on uid $(basename "$runtime") — restarting polkit.service to drop a dead agent's registration, then the agent unit"
+    sudo systemctl restart polkit.service 2>/dev/null || true
+    sleep 2
+    XDG_RUNTIME_DIR="$runtime" systemctl --user restart polkit-gnome-authentication-agent-1.service 2>/dev/null ||
+      echo "  (no polkit-gnome-authentication-agent-1.service in this user manager)"
+    sleep 2
+    owner="$(XDG_RUNTIME_DIR="$runtime" busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+      org.freedesktop.DBus GetNameOwner s org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null || true)"
+    if [ -n "$owner" ]; then
+      echo "✓ Polkit agent slot healed (uid $(basename "$runtime"))"
+    else
+      echo "⚠ Polkit agent slot still UNOWNED after the heal — GUI auth prompts go nowhere (re-login, or restart the dms user service)"
+    fi
+    return 0
+  done
+  echo "- Polkit agent slot: no graphical session, nothing to heal"
+}
+
 # Phase timing (2026-10-17): "why does the deploy take so long" was
 # unanswerable from scrollback — the build itself was 11s while the pipeline
 # around it ate minutes. Every major boundary now prints elapsed-phase /
@@ -1185,6 +1228,9 @@ if nix run .#pre-deploy-check; then
   # returns "enabled" once the box settles.
   echo "Restarting provisioner: netbird-evox2-login.service (explicit, indirect-pull)"
   deploy_restart netbird-evox2-login 180
+
+  # Leave a live polkit authentication agent behind (see polkit_agent_heal).
+  polkit_agent_heal
 
   # discordsync-db-heal: RemainAfterExit oneshot pulled INDIRECTLY by
   # discordsync (is-enabled returns rc=1, so the loop above skips it). A
