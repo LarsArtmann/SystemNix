@@ -1,6 +1,6 @@
 Title: Propagate the OIDC `picture` claim to the Home Assistant user's profile picture
 
-Venue: https://github.com/christiaangoossens/hass-oidc-auth/discussions/499 (Ideas). Filed 2026-12-15 15:43Z as issue #498 through the API; the maintainer converted it to an Ideas discussion at 16:07Z (the repo routes feature requests there, `.github/ISSUE_TEMPLATE/config.yml`). Body rewritten 17:11Z after a self-review: Pocket ID version corrected (2.19.3, not 2.14.0), Home Assistant side made exact, suggested change added. The repo's AI policy (`CONTRIBUTING.md` "AI use") requires the submitter to have reviewed the text and to answer questions without a bot.
+Venue: https://github.com/christiaangoossens/hass-oidc-auth/discussions/499 (Ideas). Timeline (CET): filed 2026-12-15 16:43 as issue #498 through the API; converted by the maintainer to an Ideas discussion at 17:07 (the repo routes feature requests there, `.github/ISSUE_TEMPLATE/config.yml`); body rewritten by the agent at 18:11 after a self-review (Pocket ID version corrected to 2.19.3, Home Assistant side made exact, suggested change added); footer and review line added by the owner at 03:26 on 2026-12-16. The repo's AI policy (`CONTRIBUTING.md` "AI use") wants the submitter to have reviewed the text and to answer questions without a bot; the owner's line below records that review. Body below is the live body (GraphQL read 2026-12-16 03:36, carriage returns stripped).
 
 ---
 **TL;DR:** The integration fetches userinfo but keeps only the `display_name`, `username` and `groups` claims, so a provider's `picture` claim is dropped and the person it creates for the user never gets the provider avatar. Feature request: store the `picture` image and set it as the picture of the user's person.
@@ -86,4 +86,6 @@ I have not checked whether the frontend CSP allows pointing `picture` at the pro
 
 Searched open and closed issues and PRs and the discussions for `picture`, `avatar` and `profile picture`: nothing existing.
 
-💘 Generated with Crush
+💘 Generated with GLM-5.4 via Crush
+_Edit: Read and reviewed by Lars Artmann (HUMAN)_
+
