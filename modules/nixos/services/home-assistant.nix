@@ -1435,7 +1435,7 @@ _: {
 
 
         def check_feature_types(frontend, copies, feature_types):
-            """Every feature type the dashboard's features lists name, resolved against the registry.
+            """Every feature type the dashboard names, resolved against the frontend's registry.
 
             Returns the report entries and the failures. A type must have its
             registry line in every copy: the copies are built from one
@@ -1458,8 +1458,8 @@ _: {
                 )
                 if not ok:
                     failures.append(
-                        f'dashboard feature type "{feature_type}": not a card feature of the deployed frontend'
-                        f" ({frontend})"
+                        f'dashboard feature type "{feature_type}": not a card feature'
+                        f" of the deployed frontend ({frontend})"
                     )
             return checked, failures
 
