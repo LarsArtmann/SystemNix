@@ -529,6 +529,8 @@ _: {
 
       # The HTTP settings, rendered into Home Assistant's own store
       # (httpStore below), never into YAML: see the header.
+      monitorTag = cfg.monitorTag;
+
       httpConfig = {
         server_host = "127.0.0.1";
         server_port = port;
