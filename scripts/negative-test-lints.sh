@@ -2022,6 +2022,16 @@ eval_case homeassistant display-sensors-replace-plug-sensors fail 'the Energy co
 # creates; without it no unprivileged process on the host can open /dev/i2c-*.
 eval_case homeassistant ddc-without-i2c-group fail 'services.display-telemetry: a display with ddc = true needs hardware.i2c.enable' \
   'sed:platforms/nixos/system/configuration.nix:s|hardware.i2c.enable = true;|hardware.i2c.enable = false;|'
+# The watchdog ping is a forked systemd-notify: a merge that drops
+# NotifyAccess to "exec" brings back the kill loop of generation 1055
+# (2026-12-15).
+eval_case homeassistant sampler-notify-access-dropped fail 'services.display-telemetry: the unit sets WatchdogSec and pings from a forked child' \
+  'sed:modules/nixos/services/display-telemetry.nix:s|NotifyAccess = "all";|NotifyAccess = "exec";|'
+# "is startswith" is a filter written as a Jinja test: every structural
+# check passes it and the first render fails (monitor_state read unknown
+# for ten hours, 2026-12-15). The mutation restores that line.
+eval_case homeassistant filter-as-jinja-test fail 'services.home-assistant: a template sensor uses a filter as a Jinja test' \
+  'sed:modules/nixos/services/home-assistant.nix:s|default("")).startswith("DisplayPort")|default("")) is startswith("DisplayPort")|'
 # Spoken announcements (2026-12-15). The module adds two components and
 # script.announce calls them: cast makes the speaker a media player and
 # wyoming loads the speech server's entity. A refactor that drops either
