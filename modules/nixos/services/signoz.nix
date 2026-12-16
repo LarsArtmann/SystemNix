@@ -763,7 +763,7 @@ in
                 };
                 serviceConfig = lib.mkMerge [
                   (harden {
-                    MemoryMax = "4G";
+                    MemoryMax = "6G";
                     ReadWritePaths = [
                       "/var/lib/clickhouse"
                       "/var/log/clickhouse-server"
