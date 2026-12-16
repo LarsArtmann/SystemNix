@@ -115,8 +115,12 @@ other="$(ssh-to-age <"$tmp/other.pub")"
 
 # What the real `nix eval` answers: the facts, in the shapes the scenarios
 # need. The key pairs exist only here; their recipients are real derivations.
+# The runner's facts as the real evaluation answers them for the installed
+# laptop (platforms/nixos/broadwell/forgejo-runner.nix). A scenario may pass
+# another object, or null for a configuration that predates the runner.
+runner_on='{"enable":true,"registrationArmed":false,"url":"https://forgejo.home.lan","unit":"forgejo-runner-broadwell.service","stateDir":"/var/lib/forgejo-runner/broadwell","labels":"broadwell:host","nixBuildJobs":1,"nixBuildCores":4,"registrationTokenPath":"/run/secrets/forgejo-runner-registration","cacheRoot":"/var/lib/forgejo-runner-cache"}'
 write_facts() {
-  jq -n --arg armed "$2" --arg recipient "$3" --arg key_path "$4" --argjson lan "$5" '
+  jq -n --arg armed "$2" --arg recipient "$3" --arg key_path "$4" --argjson lan "$5" --argjson runner "${6:-$runner_on}" '
     {
       address: "192.0.2.10",
       armed: ($armed == "true"),
@@ -124,6 +128,7 @@ write_facts() {
       key_path: $key_path,
       door: "https://ai-meter-api.home.lan/health",
       lan: $lan,
+      runner: $runner,
     }' >"$facts/$1.json"
 }
 the_lan='{"address1":"192.0.2.10/24,192.0.2.1","dns":"192.0.2.53;192.0.2.151;","gateway":"192.0.2.1","method":"manual"}'
@@ -131,6 +136,9 @@ write_facts armed true "$anchored" /run/secrets/ai-meter-client-key "$the_lan"
 write_facts unarmed false "" /run/secrets/ai-meter-client-key "$the_lan"
 write_facts no-lan true "$anchored" /run/secrets/ai-meter-client-key null
 write_facts quoted true "$anchored" "/run/secrets/it's" "$the_lan"
+write_facts no-runner true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" null
+write_facts runner-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" '{"enable":false}'
+write_facts runner-token false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.registrationArmed = true' <<<"$runner_on")"
 printf 'ok    stand-in machine\nVERIFY PASS\n' >"$facts/verify-answer"
 
 export FACTS_JSON="$facts/armed.json"
@@ -301,7 +309,7 @@ run switch
 expect "a switch exits 0" rc_is 0
 expect "a switch rebuilds with switch" called "nixos-rebuild switch --flake .#broadwell --target-host root@192.0.2.10 --no-write-lock-file"
 expect "a switch logs in once more, for the probe" count " bash -s" 1
-expect_fed "the probe's stdin starts with its two facts" 1 starts 2 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'"
+expect_fed "the probe's stdin starts with its three facts" 1 starts 3 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'"
 expect_fed "the probe's stdin carries the probe" 1 says "client key"
 expect "a switch points at the verdict" says "nix run .#deploy-broadwell -- verify"
 
@@ -327,16 +335,31 @@ expect "verify rebuilds nothing" uncalled "nixos-rebuild "
 expect "verify evaluated the toplevel" called "nix eval --raw .#nixosConfigurations.broadwell.config.system.build.toplevel"
 expect "verify logs in once" count " bash -s" 1
 expect "verify relays the machine's verdict" says "VERIFY PASS"
-expect_fed "verify's stdin starts with the facts, each a quoted shell word" 1 starts 6 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nEXPECTED='$TOPLEVEL'"
-expect_fed "verify's stdin is then the verify script, unchanged" 1 rest 6 "$verifyScript"
+expect_fed "verify's stdin starts with the facts, each a quoted shell word" 1 starts 16 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nEXPECTED='$TOPLEVEL'"
+expect_fed "verify's stdin is then the verify script, unchanged" 1 rest 16 "$verifyScript"
 
 run verify --any-system
-expect_fed "--any-system leaves the toplevel out of the stdin" 1 rest 5 "$verifyScript"
+expect_fed "--any-system leaves the toplevel out of the stdin" 1 rest 15 "$verifyScript"
 expect "--any-system does not evaluate the toplevel" uncalled "nix eval --raw"
 
 run verify --calls
 expect_fed "--calls asks for the completion" 1 says "CALL=1"
 expect_fed "--calls asks for the crush run" 1 says "CRUSH=1"
+
+echo "--- the runner's facts"
+run test
+expect "the banner says the runner is on" says "runner         on: jobs whose workflow says runs-on broadwell, for https://forgejo.home.lan"
+expect "no token declared, the banner says nothing of a registration" lacks "registration token declared"
+run switch
+expect_fed "the probe asks for the runner's unit" 1 says '"runner" "$(systemctl is-active "$RUNNER_UNIT" 2>&1)"'
+FACTS_JSON="$facts/no-runner.json" run test
+expect "a configuration from before the runner deploys" rc_is 0
+expect "its banner says the runner is off" says "runner         off"
+FACTS_JSON="$facts/runner-off.json" run verify
+expect_fed "a runner the configuration does not declare is fed as off" 1 says "RUNNER=false"
+FACTS_JSON="$facts/runner-token.json" run test
+expect "a declared registration token makes the deploy prove the machine's key" called "cat /etc/ssh/ssh_host_ed25519_key.pub"
+expect "the banner names the declared registration token" says "registration token declared"
 
 VERIFY_EXIT=1 run verify
 expect "verify exits with the script's code on a failing machine" rc_is 1
@@ -471,6 +494,241 @@ if [ -n "$session_loop" ]; then
 else
   bad "the session check's loop was not found in the script"
 fi
+
+echo "--- the runner section of the verify script, on a stand-in machine"
+# The section and the functions it passes verdicts with are read from the
+# script and run here as the script runs them, against a state directory, a
+# connection file and a journal of the shapes the laptop writes. systemctl,
+# journalctl and nix are fakes. What the stand-in cannot show (a directory
+# owned by root, a token sops-nix rendered) is shown by
+# tests/test-broadwell-runner.nix, on a real machine.
+runner_verdicts=""
+for fn in ok bad info check equals has lacks runner_identity_present runner_token_rendered; do
+  body="$(sed -n "/^${fn}() {\$/,/^}\$/p" "$verifyScript")"
+  if [ -n "$body" ]; then runner_verdicts+="$body
+"; else bad "the verify script's $fn was not found"; fi
+done
+runner_section="$(sed -n '/^if want runner; then$/,/^fi$/p' "$verifyScript")"
+runner_inputs="$(sed -n '/^for name in runner_declared runner_token; do$/,/^fi$/p' "$verifyScript")"
+if [ "$(grep -c '^fi$' <<<"$runner_inputs")" = 1 ] && grep -q '^if want runner; then$' <<<"$runner_inputs"; then
+  ok "the section's input checks were found in the script"
+else
+  bad "the section's input checks were not found in the script"
+fi
+runner_fakes="$(mktemp -d)"
+cat >"$runner_fakes/systemctl" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in
+cat)
+  [ "${LEG_ABSENT:-0}" = 1 ] && exit 1
+  echo "# /etc/systemd/system/$2"
+  ;;
+is-active)
+  if [ -n "${LEG_QUIET:-}" ] && [ "${2%.service}" = "${LEG_QUIET%.service}" ]; then echo inactive; exit 3; fi
+  echo active
+  ;;
+show)
+  prop=""
+  prev=""
+  for arg in "$@"; do
+    if [ "$prev" = -p ]; then prop="$arg"; break; fi
+    prev="$arg"
+  done
+  if [ "$prop" = Result ] && [ -n "${LEG_QUIET:-}" ] && [ "${LEG_QUIET%.service}" = forgejo-runner-broadwell-cache-trim ]; then echo failed; exit 0; fi
+  case "$prop" in
+  DynamicUser) echo yes ;;
+  Result) echo success ;;
+  *) echo "[not set]" ;;
+  esac
+  ;;
+*)
+  echo "stand-in systemctl: unexpected call: $*" >&2
+  exit 1
+  ;;
+esac
+EOF
+cat >"$runner_fakes/journalctl" <<'EOF'
+#!/usr/bin/env bash
+cat "$LEG_JOURNAL_FILE"
+EOF
+cat >"$runner_fakes/nix" <<'EOF'
+#!/usr/bin/env bash
+[ "$*" = "config show" ] || { echo "stand-in nix: unexpected call: $*" >&2; exit 1; }
+printf 'max-jobs = %s\ncores = %s\n' "${LEG_JOBS:-1}" "${LEG_CORES:-4}"
+EOF
+for program in systemctl journalctl nix; do
+  sed -i "1s|^#!/usr/bin/env bash\$|#!$(command -v bash)|" "$runner_fakes/$program"
+done
+chmod +x "$runner_fakes"/*
+# The journal of a boot, in the shapes of 2026-12-16: the registration
+# leg's line, the runner's own lines, a job's output (with something a job
+# may echo) and a task line.
+runner_journal_good=$'registration: the identity is present, nothing to do\n[ci/quality]   | MY_JOB_SECRET_12345\nlevel=info msg="task 1382 repo is lars/dnsblockd https://github.com http://localhost:3000" func="[run]" file="[runner.go:269]"\nlevel=info msg="declared successfully" func="[poller]" file="[poller.go:88]"\n[ci/quality]   | ::debug::0\nlevel=info msg="task 1383 repo is lars/nextd https://github.com http://localhost:3000" func="[run]" file="[runner.go:269]"'
+runner_connection_good=$'log:\n  level: debug\nrunner:\n  capacity: 1\n  labels:\n    - broadwell:host\nserver:\n  connections:\n    default:\n      url: https://forgejo.home.lan\n      uuid: 11111111-2222-3333-4444-555555555555\n      token: the-runner-secret'
+# runner_leg: the section once on a healthy stand-in, unless a LEG_ name says
+# otherwise. Prints what the script prints. Sets LEG_OUT and LEG_FAILED.
+runner_leg() {
+  local machine owner
+  machine="$(mktemp -d)"
+  mkdir -p "$machine/bin" "$machine/journal" "$machine/secrets" "$machine/cache"
+  cp "$runner_fakes"/* "$machine/bin/"
+  chmod 2770 "$machine/cache"
+  [ -z "${LEG_CACHE_MODE:-}" ] || chmod "$LEG_CACHE_MODE" "$machine/cache"
+  printf '%s\n' "${LEG_JOURNAL-$runner_journal_good}" > "$machine/journal/since-boot"
+  case "${LEG_PAIR:-good}" in
+  good | runner | open)
+    printf 11111111-2222-3333-4444-555555555555 > "$machine/state/.uuid"
+    printf the-runner-secret > "$machine/state/.token"
+    chmod 400 "$machine/state/.uuid" "$machine/state/.token"
+    ;;
+  esac
+  [ "${LEG_PAIR:-good}" != runner ] || echo '{}' > "$machine/state/.runner"
+  [ "${LEG_PAIR:-good}" != open ] || chmod 644 "$machine/state/.token"
+  if [ -z "${LEG_CONNECTION_MISSING:-}" ]; then
+    printf '%s\n' "${LEG_CONNECTION-$runner_connection_good}" > "$machine/state/connection-config.yaml"
+  fi
+  if [ -n "${LEG_TOKEN_FILE:-}" ]; then
+    printf 'registration_token: the-registration-token\n' > "$machine/secrets/registration"
+    chmod "${LEG_TOKEN_MODE:-400}" "$machine/secrets/registration"
+  fi
+  owner="$(stat -c '%U:%G' "$machine/cache")"
+  LEG_OUT="$(
+    export PATH="$machine/bin:$PATH"
+    export LEG_ABSENT="${LEG_ABSENT:-0}" LEG_QUIET="${LEG_QUIET:-}" LEG_JOURNAL_FILE="$machine/journal/since-boot" LEG_JOBS="${LEG_JOBS:-1}" LEG_CORES="${LEG_CORES:-4}"
+    eval "$runner_verdicts"
+    want() { [ "$1" = runner ]; }
+    fail=0
+    runner_declared="${LEG_DECLARED:-true}"
+    runner_token="${LEG_TOKEN:-false}"
+    runner_url=https://forgejo.home.lan
+    runner_unit=forgejo-runner-broadwell.service
+    runner_state="$machine/state"
+    runner_labels="${LEG_LABELS:-broadwell:host}"
+    runner_jobs="${LEG_JOBS:-1}"
+    runner_cores="${LEG_CORES:-4}"
+    runner_token_path="$machine/secrets/registration"
+    runner_cache="$machine/cache"
+    runner_cache_owner="$owner"
+    on_expected_system="${LEG_ON_EXPECTED:-}"
+    eval "$runner_section"
+    echo "LEG_FAILED=$fail"
+  )"
+  LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
+  LEG_OUT="$(grep -v '^LEG_FAILED=' <<<"$LEG_OUT")"
+}
+# leg_says <name> <text>: the last leg printed a line that starts with FAIL and carries the text.
+leg_refuses() {
+  if grep -q "^FAIL.*$2" <<<"$LEG_OUT"; then ok "$1"; else
+    bad "$1: no FAIL line carries '$2':"
+    show "$LEG_OUT"
+  fi
+}
+leg_passes() {
+  local oks
+  if [ "$LEG_FAILED" = 0 ]; then
+    oks="$(grep -c '^ok' <<<"$LEG_OUT")"
+    ok "$1 ($oks checks)"
+  else
+    bad "$1: the section failed:"
+    show "$LEG_OUT"
+  fi
+}
+
+runner_leg
+leg_passes "a healthy runner passes the section"
+if grep -q '^info  jobs taken since boot: 2, the last: task 1383 of lars/nextd$' <<<"$LEG_OUT"; then ok "the jobs since boot are counted, the last one named"; else
+  bad "the jobs since boot are not reported: $(grep '^info  jobs' <<<"$LEG_OUT")"
+fi
+if has_text "$LEG_OUT" "MY_JOB_SECRET_12345"; then bad "a job's own output is shown: a job may echo its secrets"; else ok "a job's own output is never shown"; fi
+if has_text "$LEG_OUT" "the-runner-secret"; then bad "the runner's token is shown"; else ok "the runner's token is never shown"; fi
+
+LEG_QUIET=forgejo-runner-broadwell.service runner_leg
+leg_refuses "an inactive runner" "the runner unit is active"
+LEG_QUIET=forgejo-runner-broadwell-ensure.timer runner_leg
+leg_refuses "an idle ensure timer" "the ensure timer is active"
+LEG_QUIET=forgejo-runner-broadwell-cache-trim.service runner_leg
+leg_refuses "a failed cache trim" "the last cache trim ended in success"
+LEG_PAIR=runner runner_leg
+leg_refuses "a .runner beside the pair" "the runner's identity is written"
+LEG_PAIR=open runner_leg
+leg_refuses "a token others can read" "the runner's identity is written"
+LEG_PAIR=absent runner_leg
+leg_refuses "no identity" "the runner's identity is written"
+LEG_CONNECTION="$(printf '%s' "$runner_connection_good" | sed 's/^      uuid: .*/      uuid: "@UUID@"/')" runner_leg
+leg_refuses "a placeholder left in the connection" "the rendered connection holds no placeholder"
+LEG_CONNECTION="$(printf '%s' "$runner_connection_good" | sed 's#url: https://forgejo.home.lan#url: https://forgejo.example.org#')" runner_leg
+leg_refuses "a connection to another Forgejo" "names the Forgejo the configuration names"
+LEG_CONNECTION="$(printf '%s' "$runner_connection_good" | sed 's/^    - broadwell:host$/    - native:host/')" runner_leg
+leg_refuses "a connection without the declared label" "carries the label broadwell:host"
+LEG_CONNECTION_MISSING=1 runner_leg
+leg_refuses "no rendered connection" "the rendered connection exists"
+LEG_LABELS="broadwell:host native:host" runner_leg
+leg_refuses "the native label in the facts" "none of evo-x2's"
+LEG_JOBS=4 runner_leg
+leg_refuses "the shared build numbers on the laptop" "one derivation at a time"
+LEG_CORES=8 runner_leg
+leg_refuses "eight threads for a build" "a build gets the machine's threads"
+LEG_CACHE_MODE=755 runner_leg
+leg_refuses "a cache tree that is not setgid" "the cache tree is"
+LEG_JOURNAL="$(grep -v 'declared successfully' <<<"$runner_journal_good")" runner_leg
+leg_refuses "no declaration since boot" "declared itself at the Forgejo"
+LEG_JOURNAL="$runner_journal_good
+level=error msg=\"connect: connection refused\" func=\"[poller]\"" runner_leg
+leg_refuses "an error after the declaration" "since its last declaration"
+LEG_JOURNAL="level=error msg=\"connect: connection refused\" func=\"[poller]\"
+$runner_journal_good" runner_leg
+leg_passes "an error from before the last declaration is no failure"
+if grep -q 'its last complaints: registration:' <<<"$LEG_OUT" || grep -q "its last complaints:.*connection refused" <<<"$LEG_OUT"; then ok "the runner's own complaints are reported"; else
+  bad "the runner's own complaints are not reported: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+LEG_TOKEN=true runner_leg
+leg_refuses "a declared registration token that is not rendered" "not rendered for root alone"
+LEG_TOKEN=true LEG_TOKEN_FILE=1 LEG_TOKEN_MODE=644 runner_leg
+leg_refuses "a registration token others can read" "not rendered for root alone"
+LEG_TOKEN=true LEG_TOKEN_FILE=1 runner_leg
+leg_refuses "a registration token of another owner than root" "not rendered for root alone"
+LEG_ABSENT=1 runner_leg
+leg_passes "a generation from before the runner is no failure"
+if grep -q '^info  no unit forgejo-runner-broadwell.service on the running system: a generation from before the runner' <<<"$LEG_OUT"; then ok "a generation from before the runner is named as one"; else
+  bad "a generation from before the runner is not named: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+LEG_ABSENT=1 LEG_DECLARED=false runner_leg
+leg_passes "no runner declared, no unit, no failure"
+LEG_ABSENT=1 LEG_ON_EXPECTED=1 runner_leg
+leg_refuses "a declared runner that the switched system lacks" "the configuration declares the runner, but the running system has no unit"
+
+# The section's own input checks, apart from the rest.
+runner_input_leg() {
+  (
+    eval "$runner_verdicts"
+    want() { [ "$1" = runner ]; }
+    fail=0
+    runner_declared="${LEG_DECLARED:-true}"
+    runner_token="${LEG_TOKEN:-false}"
+    runner_url="${LEG_URL-https://forgejo.home.lan}"
+    runner_unit=forgejo-runner-broadwell.service
+    runner_state=/var/lib/forgejo-runner/broadwell
+    runner_labels=broadwell:host
+    runner_jobs=1
+    runner_cores=4
+    runner_token_path=/run/secrets/forgejo-runner-registration
+    runner_cache=/var/lib/forgejo-runner-cache
+    eval "$runner_inputs"
+    echo "LEG_FAILED=$fail"
+  )
+}
+LEG_OUT="$(runner_input_leg)"
+LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
+leg_passes "the inputs as the deploy app feeds them pass"
+LEG_OUT="$(LEG_URL= runner_input_leg)"
+LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
+leg_refuses "a missing RUNNER_URL" "RUNNER_URL is not set"
+LEG_OUT="$(LEG_DECLARED=yes runner_input_leg)"
+LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
+leg_refuses "a RUNNER that is neither true nor false" "RUNNER is 'yes', not true or false"
+LEG_OUT="$(LEG_TOKEN= runner_input_leg)"
+LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
+leg_refuses "an empty RUNNER_TOKEN" "RUNNER_TOKEN is '', not true or false"
 
 echo "--- the app"
 if [ -z "$app" ]; then
