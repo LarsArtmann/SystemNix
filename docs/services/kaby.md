@@ -167,7 +167,7 @@ option true and add the entry to kaby's own firmware.
 The NVMe went into an M.2 slot, the box was powered on with a cable to evo-x2's switch, and the monitor stayed dark.
 Everything below was read from evo-x2, without the box. Each line says what it rules out.
 
-**The box is not on the LAN at any level (15:00 to 15:05).** The installed profile sets 192.168.1.152 through the
+**The box is not on the LAN at any level (15:00 to 15:05, and again at 17:20).** The installed profile sets 192.168.1.152 through the
 `kaby-lan` profile, runs avahi and answers SSH, so a userspace with its interface up would show in three ways. It shows
 in none:
 
@@ -183,6 +183,13 @@ in none:
 
 So either the box does not start (nothing on screen, nothing on the wire), or it starts and stops before
 NetworkManager brings the interface up (loader, kernel, stage 1). A box that reached userspace would answer.
+
+**192.168.1.150 is evo-x2's own address on eno1.** A ping answer, an SSH banner or an mDNS line with that source is
+evo-x2 answering itself. A multicast query sent from evo-x2 returns to its own socket as an echo, with that source
+address and the queried name in the packet: on 2026-12-16 at 16:31 three such lines named `kaby` and cost 40 minutes,
+until a successful ping that left no ARP entry and a capture on rpi3-dns (`arping`, `tcpdump`) showed that evo-x2 alone
+answers for the address. A probe drops the packets of its own addresses, and a second vantage point settles who owns
+an address. The sweep at 17:20, with that echo excluded, read like the one at 15:05.
 
 **What is proven about the disk's content, from the store copy of generation 1:**
 
