@@ -1461,7 +1461,7 @@ in
   # it comes back by itself once polkitd drops a dead agent's registration
   # (deploy.sh's polkit_agent_heal restarts polkitd for exactly that).
   services.polkit-gnome.enable = true;
-  systemd.user.services.polkit-gnome-authentication-agent-1.Service = {
+  systemd.user.services.polkit-gnome.Service = {
     Restart = "on-failure";
     RestartSec = "10s";
   };
