@@ -581,6 +581,8 @@ show)
   if [ "$prop" = Result ] && [ -n "${LEG_QUIET:-}" ] && [ "${LEG_QUIET%.service}" = forgejo-runner-broadwell-cache-trim ]; then echo failed; exit 0; fi
   case "$prop" in
   DynamicUser) echo yes ;;
+  # The unit's environment as a job inherits it: one PATH with the tools.
+  Environment) printf '%s\n' "${LEG_UNIT_PATH-HOME=/var/lib/forgejo-runner/broadwell PATH=/nix/store/00000000000000000000000000000000-nix-2.35.6/bin:/nix/store/11111111111111111111111111111111-go-1.27.4/bin:/nix/store/22222222222222222222222222222222-git-2.56.1/bin:/nix/store/33333333333333333333333333333333-nodejs-24.22.3/bin:/nix/store/44444444444444444444444444444444-curl-8.23.0-bin/bin}" ;;
   Result) echo success ;;
   *) echo "[not set]" ;;
   esac
@@ -723,6 +725,10 @@ LEG_CONNECTION_MISSING=1 runner_leg
 leg_refuses "no rendered connection" "the rendered connection exists"
 LEG_CONNECTION_MODE=644 runner_leg
 leg_refuses "a connection others can read" "for its owner alone"
+LEG_UNIT_PATH="PATH=/nix/store/55555555555555555555555555555555-coreutils-9.12/bin" runner_leg
+leg_refuses "a unit whose PATH names no tool (path inside serviceConfig, which systemd ignores)" "a job finds no nix on the unit's PATH"
+LEG_UNIT_PATH="PATH=/nix/store/00000000000000000000000000000000-nix-2.35.6/bin" runner_leg
+leg_refuses "a unit whose PATH names nix and nothing else" "a job finds no go on the unit's PATH"
 LEG_LABELS="broadwell:host native:host" runner_leg
 leg_refuses "the native label in the facts" "none of evo-x2's"
 LEG_JOBS=4 LEG_NIX_JOBS=1 runner_leg

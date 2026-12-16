@@ -37,7 +37,14 @@ in
     # quotaboard, Forgejo-primary): user service (services.quotaboard) +
     # DMS bar widget via programs.dank-material-shell. The module only
     # ASSIGNS into DMS options — this file imports DMS's HM module above.
-    quotaboard.homeModules.quotaboard
+    # The inner module DIRECTLY, not upstream's homeModules.quotaboard:
+    # that wrapper is module.nix plus one line assigning
+    # services.quotaboard.package through the deprecated pkgs.system alias,
+    # and the module system evaluates EVERY definition of a package option
+    # (even the mkForce-losing one) — so the wrapper made every evo-x2 eval
+    # that renders this user unit emit the "'system' has been renamed"
+    # warning. Our mkForce package below replaces the wrapper's line.
+    (quotaboard + "/module.nix")
   ];
 
   options.programs.systemnix-quickshell = {

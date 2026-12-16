@@ -528,6 +528,16 @@ if want runner; then
       check "no registration token is rendered" test ! -e "$runner_token_path"
     fi
     equals "the runner is a dynamic user (no account, no home of an owner)" yes "$(systemctl show -p DynamicUser --value "$runner_unit" 2>/dev/null)"
+    # The tools ride the unit's PATH, as systemd holds it. A `path` inside
+    # serviceConfig is a key systemd does not read: the laptop's first deploy
+    # (2026-12-16) logged "Unknown key 'path'" ten times and gave a job no tool.
+    unit_environment="$(systemctl show -p Environment --value "$runner_unit" 2>/dev/null)"
+    for tool in nix go git nodejs curl; do
+      case " $unit_environment " in
+        *"PATH="*"/${tool}-"*) ok "a job finds ${tool} on the unit's PATH" ;;
+        *) bad "a job finds no ${tool} on the unit's PATH (the unit's environment names no such directory)" ;;
+      esac
+    done
     nix_config="$(nix config show 2>/dev/null || true)"
     equals "nix builds one derivation at a time (the shared 4 are evo-x2's)" "$runner_jobs" "$(sed -n 's/^max-jobs = //p' <<<"$nix_config")"
     equals "a build gets the machine's threads, not the shared eight" "$runner_cores" "$(sed -n 's/^cores = //p' <<<"$nix_config")"
