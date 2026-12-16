@@ -161,6 +161,11 @@ printf '%s\n' "$journal_bug" >"$scratch/journal-bug"
 export DT_NOW="$NOW"
 run_section() { # run_section — with the DT_* overrides of the moment
   VERDICTS=()
+  # Home Assistant reads as running unless a case says otherwise: nothing in
+  # this file may depend on the state of the host it runs on (the first
+  # version read the live unit and failed in the build sandbox).
+  DT_HA_ACTIVE_STATE="${DT_HA_ACTIVE_STATE:-active}"
+  export DT_HA_ACTIVE_STATE
   (
     load_lib "$LIB"
     display_telemetry_section
