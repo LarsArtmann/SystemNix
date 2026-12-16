@@ -486,7 +486,8 @@ if want runner; then
     fi
     if [[ $unregistered == 1 ]]; then
       check "not registered yet: no token declared, no identity, and the runner unit is inactive ($runner_unit)" test "$state" = inactive
-      check "not registered yet: the runner unit is not failed (a start is skipped)" bash -c '! systemctl is-failed --quiet "$1"' _ "$runner_unit"
+      # is-failed answers 0 exactly when the unit is failed.
+      check "not registered yet: the runner unit is not failed (a start is skipped)" test "$(systemctl is-failed --quiet "$runner_unit" >/dev/null 2>&1; echo $?)" != 0
       info "the runner is enabled and not registered: no token is declared and no identity is written. To register it, mint a token on evo-x2 and deploy it (docs/services/broadwell.md, \"The runner\")."
     else
       check "the runner unit is active ($runner_unit)" test "$state" = active
