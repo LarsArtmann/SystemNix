@@ -73,6 +73,17 @@ _: {
           (mkStateDir "/var/lib/niri-health-metrics" "0755" "root" "root")
         ];
 
+        # The polkit slot-ownership collector (below) runs as the primary user.
+        # A polkit.prom written by its root era (until 2026-12-16) sits in the
+        # sticky textfile directory, where nobody but its owner may replace it,
+        # so the switch hands the file over once.
+        system.activationScripts.polkitAgentMetricsOwner = lib.stringAfter [ "users" ] ''
+          prom=/var/lib/prometheus-node-exporter/textfile_collectors/polkit.prom
+          if [ -e "$prom" ] && [ "$(stat -c %U "$prom" 2>/dev/null)" != "${config.users.primaryUser}" ]; then
+            chown "${config.users.primaryUser}:" "$prom" || true
+          fi
+        '';
+
         systemd = {
           user = {
             units =
@@ -513,88 +524,90 @@ _: {
             # PAM-session burst. Session-aware like the post-deploy desktop probe
             # (scripts/post-deploy-check.sh): no graphical session → owned=1
             # is legitimate (SSH-only); only session-active + unowned pages.
-          polkit-agent-metrics = {
-            description = "Polkit agent slot-ownership metrics for node_exporter textfile";
-            serviceConfig = lib.mkMerge [
-              {
-                Type = "oneshot";
-                User = config.users.primaryUser;
-                Environment = [
-                  "XDG_RUNTIME_DIR=/run/user/${toString config.users.users.${config.users.primaryUser}.uid}"
-                  "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${toString config.users.users.${config.users.primaryUser}.uid}/bus"
-                ];
-                ExecStart =
-                  let
-                    polkitMetricsScript = pkgs.writeShellApplication {
-                      name = "polkit-agent-metrics";
-                      runtimeInputs = [
-                        pkgs.glib
-                        pkgs.systemd
-                        pkgs.coreutils
-                        pkgs.gawk
-                        pkgs.gnugrep
-                      ];
-                      text = ''
-                        OUT="/var/lib/prometheus-node-exporter/textfile_collectors/polkit.prom"
-                        TEXTFILE_DIR="/var/lib/prometheus-node-exporter/textfile_collectors"
-                        mkdir -p "$TEXTFILE_DIR"
-                        # mktemp per run: fixed .tmp names collide with stale
-                        # foreign-owned leftovers in this sticky 1777 dir
-                        # (niri.prom 2026-09-04 live class).
-                        TMP="$(mktemp "$TEXTFILE_DIR/polkit.prom.XXXXXX")"
-                        chmod 644 "$TMP"
-                        trap 'rm -f "$TMP"' EXIT
+            polkit-agent-metrics = {
+              description = "Polkit agent slot-ownership metrics for node_exporter textfile";
+              serviceConfig = lib.mkMerge [
+                {
+                  Type = "oneshot";
+                  User = config.users.primaryUser;
+                  Environment = [
+                    "XDG_RUNTIME_DIR=/run/user/${toString config.users.users.${config.users.primaryUser}.uid}"
+                    "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${
+                      toString config.users.users.${config.users.primaryUser}.uid
+                    }/bus"
+                  ];
+                  ExecStart =
+                    let
+                      polkitMetricsScript = pkgs.writeShellApplication {
+                        name = "polkit-agent-metrics";
+                        runtimeInputs = [
+                          pkgs.glib
+                          pkgs.systemd
+                          pkgs.coreutils
+                          pkgs.gnused
+                          pkgs.gnugrep
+                        ];
+                        text = ''
+                          OUT="/var/lib/prometheus-node-exporter/textfile_collectors/polkit.prom"
+                          TEXTFILE_DIR="/var/lib/prometheus-node-exporter/textfile_collectors"
+                          mkdir -p "$TEXTFILE_DIR"
+                          # mktemp per run: fixed .tmp names collide with stale
+                          # foreign-owned leftovers in this sticky 1777 dir
+                          # (niri.prom 2026-09-04 live class).
+                          TMP="$(mktemp "$TEXTFILE_DIR/polkit.prom.XXXXXX")"
+                          chmod 644 "$TMP"
+                          trap 'rm -f "$TMP"' EXIT
 
-                        session=0
-                        if systemctl --user is-active --quiet graphical-session.target; then
-                          session=1
-                        fi
-
-                        errors=0
-                        owned=1
-                        if [ "$session" -eq 1 ]; then
-                          # Three outcomes stay separate signals: an owner
-                          # (owned=1), the unowned-name error (owned=0 pages
-                          # on the dead-agent state), any other failure
-                          # (errors=1 pages on probe death). The answer is
-                          # read from gdbus's own exit and text, never from a
-                          # pipeline: under pipefail an unowned name failed
-                          # the old `gdbus | grep | awk` capture, so the
-                          # dead-agent state read as errors=1, owned=1 from
-                          # 2026-10-04 to 2026-12-16.
-                          answer=""
-                          if answer="$(gdbus call --session --dest org.freedesktop.DBus \
-                            --object-path /org/freedesktop/DBus \
-                            --method org.freedesktop.DBus.GetNameOwner \
-                            org.freedesktop.PolicyKit1.AuthenticationAgent 2>&1)"; then
-                            owner="$(printf '%s' "$answer" | sed -n 's/.*(uint32 \([0-9]*\),).*/\1/p')"
-                            [ -n "$owner" ] || errors=1
-                          elif printf '%s' "$answer" | grep -q 'NameHasNoOwner'; then
-                            owned=0
-                          else
-                            errors=1
+                          session=0
+                          if systemctl --user is-active --quiet graphical-session.target; then
+                            session=1
                           fi
-                        fi
 
-                        {
-                          echo "polkit_agent_slot_owned $owned"
-                          echo "polkit_agent_session_active $session"
-                          echo "polkit_agent_probe_errors $errors"
-                        } > "$TMP"
+                          errors=0
+                          owned=1
+                          if [ "$session" -eq 1 ]; then
+                            # Three outcomes stay separate signals: an owner
+                            # (owned=1), the unowned-name error (owned=0 pages
+                            # on the dead-agent state), any other failure
+                            # (errors=1 pages on probe death). The answer is
+                            # read from gdbus's own exit and text, never from a
+                            # pipeline: under pipefail an unowned name failed
+                            # the old `gdbus | grep | awk` capture, so the
+                            # dead-agent state read as errors=1, owned=1 from
+                            # 2026-10-04 to 2026-12-16.
+                            answer=""
+                            if answer="$(gdbus call --session --dest org.freedesktop.DBus \
+                              --object-path /org/freedesktop/DBus \
+                              --method org.freedesktop.DBus.GetNameOwner \
+                              org.freedesktop.PolicyKit1.AuthenticationAgent 2>&1)"; then
+                              owner="$(printf '%s' "$answer" | sed -n 's/.*(uint32 \([0-9]*\),).*/\1/p')"
+                              [ -n "$owner" ] || errors=1
+                            elif printf '%s' "$answer" | grep -q 'NameHasNoOwner'; then
+                              owned=0
+                            else
+                              errors=1
+                            fi
+                          fi
 
-                        mv "$TMP" "$OUT"
-                      '';
-                    };
-                  in
-                  "${polkitMetricsScript}/bin/polkit-agent-metrics";
-              }
-              {
-                NoNewPrivileges = true;
-                RuntimeMaxSec = "60s";
-                MemoryMax = "128M";
-              }
-            ];
-          };
+                          {
+                            echo "polkit_agent_slot_owned $owned"
+                            echo "polkit_agent_session_active $session"
+                            echo "polkit_agent_probe_errors $errors"
+                          } > "$TMP"
+
+                          mv "$TMP" "$OUT"
+                        '';
+                      };
+                    in
+                    "${polkitMetricsScript}/bin/polkit-agent-metrics";
+                }
+                {
+                  NoNewPrivileges = true;
+                  RuntimeMaxSec = "60s";
+                  MemoryMax = "128M";
+                }
+              ];
+            };
           };
 
           timers = {
@@ -617,15 +630,15 @@ _: {
               };
             };
 
-          polkit-agent-metrics = {
-            description = "Collect polkit agent slot-ownership metrics every 5m";
-            wantedBy = [ "timers.target" ];
-            timerConfig = {
-              OnBootSec = "2min";
-              OnUnitActiveSec = "5min";
-              AccuracySec = "30s";
+            polkit-agent-metrics = {
+              description = "Collect polkit agent slot-ownership metrics every 5m";
+              wantedBy = [ "timers.target" ];
+              timerConfig = {
+                OnBootSec = "2min";
+                OnUnitActiveSec = "5min";
+                AccuracySec = "30s";
+              };
             };
-          };
 
           };
 

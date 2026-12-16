@@ -1371,7 +1371,7 @@ _: {
             line from those.
             """
             return re.compile(
-                r"(^|[,{}])[\"']?" + re.escape(feature_type) + r"[\"']?:[A-Za-z$_][\w$]*\.[\w$]+"
+                r"(^|[,{])[\"']?" + re.escape(feature_type) + r"[\"']?:[A-Za-z$_][\w$]*\.[\w$]+"
             )
 
 
