@@ -179,6 +179,7 @@ in
         nativeBuildInputs = [
           pkgs.zstd
           pkgs.xz
+          pkgs.cpio
         ];
       }
       ''
