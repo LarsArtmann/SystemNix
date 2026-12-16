@@ -1934,17 +1934,6 @@ _: {
             2026); one in standby stays far below this.
           '';
         };
-
-        television = {
-          enable = lib.mkEnableOption ''
-            the television as a media player, through Home Assistant's LG
-            webOS integration: on or off, the volume, the app in front, and
-            a screen switch. The integration takes no YAML: the owner pairs
-            it once in Home Assistant's interface (the television's address,
-            then a prompt accepted on its screen) and the key it receives
-            stays in the config store
-          '';
-        };
       };
 
       options.services.home-assistant.pocketId = {
@@ -2196,9 +2185,6 @@ _: {
           ++ lib.optionals speech.enable [
             "cast"
             "wyoming"
-          ]
-          ++ lib.optionals displays.television.enable [
-            "webostv"
           ];
           inherit customComponents;
         };
