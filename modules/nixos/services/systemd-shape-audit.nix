@@ -56,7 +56,7 @@
         service:
         builtins.filter (line: line != "") (
           let
-            e = (service.serviceConfig.ExecStart or service.Service.ExecStart) or null;
+            e = service.serviceConfig.ExecStart or (service.Service.ExecStart or null);
           in
           if builtins.isList e then e else [ e ]
         );
@@ -66,7 +66,7 @@
         builtins.filter (
           name:
           builtins.length (execStartLines services.${name}) > 1
-          && ((services.${name}.serviceConfig.Type or services.${name}.Service.Type) or "simple") != "oneshot"
+          && (services.${name}.serviceConfig.Type or (services.${name}.Service.Type or "simple")) != "oneshot"
         ) (builtins.attrNames services);
       multiLineStarts =
         map (name: "systemd.services.${name}") (multiLineStart config.systemd.services)
