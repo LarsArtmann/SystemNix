@@ -49,10 +49,13 @@ creation_rules:
   # file for the laptop ALONE: the one-time token with which its runner
   # declares itself at evo-x2's Forgejo. No other host reads it, and evo-x2
   # is no recipient on purpose: it mints such tokens itself and has no use
-  # for this one. Once the runner is registered its identity is two files in
-  # the runner's state directory on the laptop, and this file and this rule
-  # are retired together (docs/services/broadwell.md, "The runner"). Must
-  # sit before the generic ^platforms/nixos/secrets/[^/]+\.yaml$ rule.
+  # for this one. The file exists only between the minting and the runner's
+  # first start: once the runner is registered its identity is two files in
+  # the runner's state directory on the laptop, and the file is trashed (it
+  # was, on 2026-12-16). The rule stays, inert without a file, so the next
+  # registration needs the file alone (docs/services/broadwell.md, "The
+  # runner"). Must sit before the generic
+  # ^platforms/nixos/secrets/[^/]+\.yaml$ rule.
   - path_regex: ^platforms/nixos/secrets/forgejo-runner-broadwell\.yaml$
     key_groups:
       - age:

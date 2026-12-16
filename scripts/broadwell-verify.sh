@@ -482,9 +482,16 @@ if want runner; then
     [[ $state == active ]] ||
       info "the runner unit's state: $(systemctl show -p SubState -p Result -p ExecMainStatus -p NRestarts --value "$runner_unit" 2>/dev/null | tr '\n' ' ')"
     journal_text="$(journalctl -u "$runner_unit" -b --no-pager -q -o cat 2>/dev/null || true)"
-    # Only the runner's own words: its registration leg and its error lines.
-    words="$(grep -E '^registration: |level=(error|fatal)' <<<"$journal_text" | tail -n 4 | tr '\n' '|' | cut -c1-500)"
-    [[ -z $words ]] || info "the runner's own words, the last of them (a job's output is not among them): $words"
+    # Only the runner's own words, and of a unit that runs, only those of its
+    # last start (the laptop's first day, 2026-12-16: the words of three
+    # earlier attempts were what the line showed). Its registration leg and
+    # its error lines; a job's output is not among them.
+    words_text="$journal_text"
+    if [[ $state == active ]]; then
+      words_text="$(journalctl -u "$runner_unit" -b --since "$(systemctl show -p InactiveExitTimestamp --value "$runner_unit" 2>/dev/null)" --no-pager -q -o cat 2>/dev/null || true)"
+    fi
+    words="$(grep -E '^registration: |level=(error|fatal)' <<<"$words_text" | tail -n 4 | tr '\n' '|' | cut -c1-500)"
+    [[ -z $words ]] || info "the runner's own words, the last of them: $words"
     if runner_identity_present; then
       ok "the runner's identity is written (uuid and token, 0400, no .runner beside them)"
       [[ $runner_token != true ]] ||
