@@ -228,6 +228,7 @@
               script = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant.locationScript;
             }
             ''
+              set -x
               run() {
                 home=$1
                 shift
