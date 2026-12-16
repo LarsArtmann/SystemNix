@@ -218,6 +218,42 @@ expect "decrypt-fail exit code" "$GATE_RC" "1"
 expect_contains "decrypt-fail: FAIL names the file" "$GATE_OUT" "does not decrypt with the live host key"
 rm -rf "$scratch"
 
+# Case 7: a per-host file naming another host's recipient only is a
+# WARN-skip, never a FAIL (the broadwell wave: evo-x2's gate must not fail
+# on platforms/nixos/secrets/forgejo-runner-broadwell.yaml, which evo-x2
+# never declares)
+scratch=$(make_fixtures 1)
+FOREIGN_REC="age1foreignrecipientcccccccccccccccccccccccccccccccccccc"
+printf 'broadwell-secret: ENC[AES256_GCM,data:ccc,a:ccc]\nsops:\n    age:\n        - recipient: %s\n          enc: |\n            ccc\n' "$FOREIGN_REC" >"$scratch/secrets/foreign.yaml"
+GATE_OUT=""
+GATE_RC=0
+GATE_OUT=$(
+  SOPS_GATE_NIX="$scratch/bin/nix" SOPS_GATE_BIN_DIR="$scratch/bin" \
+    SOPS_GATE_SOPS_YAML="$scratch/.sops.yaml" SOPS_GATE_SECRETS_DIR="$scratch/secrets" \
+    SOPS_GATE_HOST_KEY_PUB="$scratch/host_key.pub" SOPS_GATE_HOST_KEY="$scratch/host_key" \
+    bash "$GATE" 2>&1
+) || GATE_RC=$?
+expect "foreign-file exit code (skip, not fail)" "$GATE_RC" "0"
+expect "foreign-file: exactly one WARN" "$(printf '%s\n' "$GATE_OUT" | grep -c '^WARN:')" "1"
+expect_contains "foreign-file: WARN names the file" "$GATE_OUT" "secrets/foreign.yaml names another host's recipient"
+expect_contains "foreign-file: PASS counts only smoked files" "$GATE_OUT" "all 2 repo sops files decrypt"
+rm -rf "$scratch"
+
+# Case 8: foreign file skipped does not mask a real decrypt failure of OURS
+scratch=$(make_fixtures 1)
+printf 'broadwell-secret: ENC[AES256_GCM,data:ccc,a:ccc]\nsops:\n    age:\n        - recipient: %s\n          enc: |\n            ccc\n' "$FOREIGN_REC" >"$scratch/secrets/foreign.yaml"
+GATE_OUT=""
+GATE_RC=0
+GATE_OUT=$(
+  SOPS_RC=1 SOPS_GATE_NIX="$scratch/bin/nix" SOPS_GATE_BIN_DIR="$scratch/bin" \
+    SOPS_GATE_SOPS_YAML="$scratch/.sops.yaml" SOPS_GATE_SECRETS_DIR="$scratch/secrets" \
+    SOPS_GATE_HOST_KEY_PUB="$scratch/host_key.pub" SOPS_GATE_HOST_KEY="$scratch/host_key" \
+    bash "$GATE" 2>&1
+) || GATE_RC=$?
+expect "foreign+ours-red exit code" "$GATE_RC" "1"
+expect_contains "foreign+ours-red: FAIL names ours" "$GATE_OUT" "secrets/one.yaml does not decrypt"
+rm -rf "$scratch"
+
 echo ""
 if [ "$TEST_FAILURES" -gt 0 ]; then
   echo "sops-predeploy-gate fixtures: $TEST_FAILURES FAILURE(S) out of $CASE_N"

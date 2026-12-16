@@ -90,8 +90,24 @@ if sudo -n true 2>/dev/null; then
   else
     decrypt_failed=0
     file_count=0
+    skipped_count=0
     for f in "$SOPS_GATE_SECRETS_DIR"/*.yaml; do
       [ -f "$f" ] || continue
+      # Per-host secret files (the broadwell pattern) name their host's
+      # recipients in plaintext metadata, and a host declares a secret only
+      # when the file carries its recipient (platforms/nixos/broadwell/
+      # sops-recipients.nix, the parser the arming conditions share). A file
+      # that names recipients but not ours belongs to another host: this
+      # host never declares it and cannot decrypt it — a WARN-skip, never a
+      # FAIL. No recipients at all (or an empty live recipient) falls
+      # through to the decrypt attempt, so an unknown shape keeps failing
+      # loudly.
+      file_recipients=$(grep -oE 'recipient: age1[a-z0-9]+' "$f" 2>/dev/null || true)
+      if [ -n "$file_recipients" ] && ! grep -q "recipient: $live_recipient" <<<"$file_recipients"; then
+        echo "WARN: $f names another host's recipient only — decrypt smoke skipped (this host never declares it)"
+        skipped_count=$((skipped_count + 1))
+        continue
+      fi
       file_count=$((file_count + 1))
       if ! SOPS_AGE_KEY="$age_key" sops -d "$f" >/dev/null 2>&1; then
         echo "FAIL: $f does not decrypt with the live host key — the switch would fail at activation on this file"
@@ -100,7 +116,11 @@ if sudo -n true 2>/dev/null; then
       fi
     done
     if [ "$decrypt_failed" -eq 0 ]; then
-      echo "PASS: all $file_count repo sops files decrypt with the live host key (full decrypt smoke)"
+      if [ "$skipped_count" -gt 0 ]; then
+        echo "PASS: all $file_count repo sops files decrypt with the live host key (full decrypt smoke; $skipped_count foreign-host file(s) skipped)"
+      else
+        echo "PASS: all $file_count repo sops files decrypt with the live host key (full decrypt smoke)"
+      fi
     fi
   fi
 else

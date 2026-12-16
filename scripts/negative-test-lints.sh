@@ -2052,7 +2052,7 @@ build_case homeassistant action-unknown 'config.services.home-assistant.configCh
 # The gate proves every card feature the dashboard names against the deployed
 # frontend's registry (2026-12-16: a "text-input" feature rendered as a red
 # "Configuration error" chip on the live view while every gate was green).
-build_case homeassistant feature-unknown 'config.services.home-assistant.configCheck' fail 'dashboard feature type \\"?text-input\\"?: not a card feature of the deployed frontend' \
+build_case homeassistant feature-unknown 'config.services.home-assistant.configCheck' fail 'dashboard feature type \\?"?text-input\\?"?: not a card feature of the deployed frontend' \
   'sed:modules/nixos/services/home-assistant.nix:s|name = "Text to say";|name = "Text to say";\n                    features = [ { type = "text-input"; } ];|'
 # The display sensors read the display-telemetry sampler's file: without the
 # sampler they would be unavailable for good and nothing would say why

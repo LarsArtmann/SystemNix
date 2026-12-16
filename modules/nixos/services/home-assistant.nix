@@ -2054,6 +2054,18 @@ _: {
         '';
       };
 
+      options.services.home-assistant.labsScript = lib.mkOption {
+        type = lib.types.package;
+        internal = true;
+        readOnly = true;
+        default = labsScript;
+        description = ''
+          The script that merges the labs preview features into Home
+          Assistant's core.labs store. Internal: the selftest in
+          flake/parts/checks/selftests.nix runs it directly.
+        '';
+      };
+
       options.services.home-assistant.location = {
         enable = lib.mkEnableOption ''
           the home location from sops secrets: the keys
