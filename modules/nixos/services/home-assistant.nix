@@ -1515,6 +1515,8 @@ _: {
                     file=sys.stderr,
                 )
                 return 0
+            # Home Assistant keeps the elevation as a whole number of metres.
+            values[2] = int(values[2])
 
             storage = Path(config_dir, ".storage")
             store = storage / STORE_KEY

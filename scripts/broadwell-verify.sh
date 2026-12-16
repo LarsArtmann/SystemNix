@@ -466,7 +466,15 @@ if want runner; then
     fi
   else
     runner_short=${runner_unit%.service}
+    # A first start registers the runner (a call to the Forgejo), and the
+    # ensure timer starts the unit a moment after a switch: give an
+    # activation up to a minute before it is read as a failure.
     state="$(systemctl is-active "$runner_unit" 2>/dev/null)"
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+      [[ $state == activating ]] || break
+      sleep 5
+      state="$(systemctl is-active "$runner_unit" 2>/dev/null)"
+    done
     check "the runner unit is active ($runner_unit)" test "$state" = active
     journal_text="$(journalctl -u "$runner_unit" -b --no-pager -q -o cat 2>/dev/null || true)"
     # Only the runner's own words: its registration leg and its error lines.

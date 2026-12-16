@@ -146,14 +146,22 @@ let
       # moment of this call: `register` takes no file and no variable. The
       # box has one account that could look (the owner's), and the token is
       # retired with the secret file once the identity exists.
-      "$runner_bin" register --no-interactive \
+      # Whatever the forge answers, a `.runner` is not left behind: the
+      # daemon reads its connection from the rendered config, and a `.runner`
+      # beside it is a second connection source, which v13 refuses.
+      if ! "$runner_bin" register --no-interactive \
         --instance ${lib.escapeShellArg cfg.url} \
         --name ${lib.escapeShellArg name} \
         --labels ${lib.escapeShellArg (lib.concatStringsSep "," cfg.labels)} \
-        --token "$token"
+        --token "$token"; then
+        rm -f ./.runner
+        echo "registration: the Forgejo at ${cfg.url} refused the registration (its reason is above). A registration token is minted on evo-x2 for a short life: a fresh one may be needed (docs/services/broadwell.md, \"The runner\")" >&2
+        exit 1
+      fi
       uuid="$(jq -r '.uuid // empty' ./.runner)"
       secret="$(jq -r '.token // empty' ./.runner)"
       if [ -z "$uuid" ] || [ -z "$secret" ]; then
+        rm -f ./.runner
         echo "registration: register left no uuid and token in $state/.runner" >&2
         exit 1
       fi
@@ -163,8 +171,6 @@ let
       printf '%s' "$secret" > "$state/.token"
       chown "$owner" "$state/.uuid" "$state/.token"
       chmod 0400 "$state/.uuid" "$state/.token"
-      # The daemon reads its connection from the rendered config; a `.runner`
-      # beside it is a second connection source, which v13 refuses.
       rm -f ./.runner
       echo "registration: the identity is written (uuid ''${uuid:0:8}...)"
     '';
