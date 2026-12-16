@@ -189,6 +189,21 @@ _: {
           model = "sha256-RwtN1jTJj4pIUNdib/w9/JB3Riju72YFpt2PiPMKWQM=";
           config = "sha256-nn+1tWcWEsIvPIHL5Gwa6HsDGkYyvLUJ5Jna1vHirew=";
         };
+        "en_GB-alba-medium" = {
+          path = "en/en_GB/alba/medium/en_GB-alba-medium";
+          model = "sha256-H52oCbbaHvQZC7XdbM5PSvgDJ0U56c+eBpMIUVC6w9c=";
+          config = "sha256-7UsfAVqKrl6ybUve7XtxLGYPVpig3ZVKpt+ci+YLkAs=";
+        };
+        "en_GB-jenny_dioco-medium" = {
+          path = "en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium";
+          model = "sha256-YroYOlBM/NiBbsG1DuhW7TGMzJ3SL9C+3X2DnJXfog4=";
+          config = "sha256-LSiAQUXjfPayd9F0F3aaLIT25BVyc2eN/klSQMxuAOk=";
+        };
+        "en_GB-southern_english_female-low" = {
+          path = "en/en_GB/southern_english_female/low/en_GB-southern_english_female-low";
+          model = "sha256-8vN67Rs6CTR29xnRN5ugwLGxz28e+ZKI4uv1ApcaB8M=";
+          config = "sha256-oa9DMQ+HVhYVBuhJooY9NCqYsIU6+eJDdYHTnpki0OU=";
+        };
         "en_US-ryan-high" = {
           path = "en/en_US/ryan/high/en_US-ryan-high";
           model = "sha256-s5kNdgbhg+yNv7pwpGBwdPFi3hoMQS4BgNH/YLsVTso=";
@@ -201,22 +216,32 @@ _: {
         };
       };
       # wyoming-piper looks for <voice>.onnx and <voice>.onnx.json in a
-      # data directory: both files of the chosen voice, flat, under those
-      # names.
-      piperVoice =
-        let
-          voice = piperVoices.${speech.voice};
-        in
-        pkgs.linkFarm "piper-voice-${speech.voice}" {
-          "${speech.voice}.onnx" = pkgs.fetchurl {
-            url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/${voice.path}.onnx";
-            hash = voice.model;
-          };
-          "${speech.voice}.onnx.json" = pkgs.fetchurl {
-            url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/${voice.path}.onnx.json";
-            hash = voice.config;
-          };
-        };
+      # data directory: both files, flat, under those names. Every voice
+      # declared in piperVoices lands in the farm, so the card can name any
+      # of them; `announcements.voice` only picks the default.
+      piperVoice = pkgs.linkFarm "piper-voices" (
+        builtins.concatMap
+          (name:
+            let voice = piperVoices.${name}; in
+            [
+              {
+                name = "${name}.onnx";
+                path = pkgs.fetchurl {
+                  url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/${voice.path}.onnx";
+                  hash = voice.model;
+                };
+              }
+              {
+                name = "${name}.onnx.json";
+                path = pkgs.fetchurl {
+                  url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/${voice.path}.onnx.json";
+                  hash = voice.config;
+                };
+              }
+            ]
+          )
+          (builtins.attrNames piperVoices)
+      );
 
       # The Pocket ID client the registry entry declares (below), read back
       # for the assertion that keeps the two halves of the sign-in together.
