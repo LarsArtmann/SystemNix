@@ -187,3 +187,13 @@ flowchart TD
 1. Which hosted model/price should `counterfactualCosts."qwen4-35b-a3b-uncensored"` use?
 2. Should SystemNix consume `inputs.ai-meter`'s NixOS module directly or keep porting options into its local module?
 3. For chunk-estimated completions, should the full-price policy stand, become zero-price, or stay tokens-only for the dashboard to price (`TODO_LIST.md:465`)?
+
+## 7. Plan-wide acceptance criteria
+
+- ai-meter #3 fixed: a streamed call ending before its first byte writes `ttft_ms: -1` in the ledger and adds no `ai_meter_ttft_seconds_*` or `ai_meter_upstream_ttft_seconds_*` sample.
+- ai-meter #5 fixed: a ledger-entry round-trip preserves `UsageEstimated`, `Admission`, `Attempts`, `QueueMS`, `UpstreamCode`, `Probed`, `Priority`, `TransportError`, `TTFTMS`, `PromptEvalMS` and `DecodeMS`.
+- ai-meter #4 shipped: thinking and plain requests produce distinct ledger/metric/dashboard views and reasoning tokens are exposed when the upstream reports them.
+- ai-meter #6 shipped: spans carry an estimated-usage marker, report cells expose estimated calls/tokens, and the estimate metric is attributable by client/upstream/model.
+- SystemNix #155 shipped: evo-x2 renders `localUpstreams`, `embeddingUpstreams`, `counterfactualCosts` and `llama-chat` `modelState`; live Local Share and Saved By Staying Local are non-zero after local calls while Spend stays $0.
+- SystemNix #151 shipped for ai-meter: the provisioned dashboard equals the project-owned rendered file and the post-deploy drift check passes.
+- All gates green (`go test -race ./...`, ai-meter buildflow, `nix flake check`), live post-deploy checks recorded, and every one of N1-N50 is marked done or explicitly deferred with an owner question.
