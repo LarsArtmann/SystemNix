@@ -217,6 +217,7 @@ in
     import datetime as dt
     import json
     import re
+    import time
 
     # This host's memory-emergency guard may SIGSTOP a whole build tree, the
     # driver included, for up to an hour at a time (tests/test-broadwell-boot.nix).
