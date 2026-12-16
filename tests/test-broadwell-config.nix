@@ -298,8 +298,10 @@ let
   # The installed configuration with one fact broken on purpose.
   brokenConfig =
     module: (inputs.self.nixosConfigurations.broadwell.extendModules { modules = [ module ]; }).config;
+  # The mutations carry mkForce where the module's definition is plain: two
+  # plain definitions of one value are a conflict, an error instead of a pin.
   theNativeLabel = {
-    services.forgejo-runner.instances.broadwell.settings.runner.labels = [
+    services.forgejo-runner.instances.broadwell.settings.runner.labels = lib.mkForce [
       "broadwell:host"
       "native:host"
     ];
@@ -313,7 +315,7 @@ let
     {
       fact = "two slots";
       pin = "capacity";
-      module = { services.forgejo-runner.instances.broadwell.settings.runner.capacity = 2; };
+      module = { services.forgejo-runner.instances.broadwell.settings.runner.capacity = lib.mkForce 2; };
     }
     {
       fact = "another Forgejo";
@@ -323,12 +325,12 @@ let
     {
       fact = "a kill instead of a drain";
       pin = "drain";
-      module = { services.forgejo-runner.instances.broadwell.settings.runner.shutdown_timeout = "0s"; };
+      module = { services.forgejo-runner.instances.broadwell.settings.runner.shutdown_timeout = lib.mkForce "0s"; };
     }
     {
       fact = "a quiet journal";
       pin = "journal";
-      module = { services.forgejo-runner.instances.broadwell.settings.log.level = "info"; };
+      module = { services.forgejo-runner.instances.broadwell.settings.log.level = lib.mkForce "info"; };
     }
     {
       fact = "a restart rule for failures only";

@@ -139,9 +139,9 @@ the two efivars files). bootctl noticed the chroot by itself ("Running in a chro
 not relied on. Later generations, built on kaby from the normal configuration, run `bootctl update` there with the
 option true and add the entry to kaby's own firmware.
 
-**Measured on the way, on a box under an IO storm (io PSI 70 to 83 %, load 80 to 130):**
+**Measured on the way, on a box under an IO storm (io PSI 69 to 84 %, load 80 to 130):**
 
-- `sgdisk --zap-all` ends in a global `sync()`, and that sat for more than 21 minutes in `wb_wait_for_completion` after
+- `sgdisk --zap-all` ends in a global `sync()`, and that sat for more than 20 minutes in `wb_wait_for_completion` after
   its four writes were done. `wipefs` is enough before `parted mklabel`; a tool that calls `sync()` is not a tool for a
   storm (the eject watcher of 2026-12-15 hung the same way).
 - The model read from `/data` ran at 2 to 23 MB/s and stalled in `blk_mq_get_tag`: the root NVMe queue has 256 requests
