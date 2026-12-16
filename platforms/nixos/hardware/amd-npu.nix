@@ -94,11 +94,12 @@ in
     enableDevTools = true;
     memlockLimit = "unlimited";
     package = xrt-amdxdna;
-    # Explicit pin (bank-sync pattern): the upstream option default reads
+    # Explicit pin (bank-sync pattern): the upstream option default is
     # `pkgs.amdxdna-firmware or self.packages.${pkgs.system}.amdxdna-firmware`
-    # — nixpkgs ships no amdxdna-firmware, so the fallback forces the deprecated
-    # pkgs.system alias and emits the renamed warning on every evo-x2 eval.
-    # Same derivation the fallback resolves; this only stops the alias read.
+    # — nixpkgs ships no amdxdna-firmware, so on the out-of-tree-driver path
+    # (kernel < 7.0) the fallback forces the deprecated pkgs.system alias and
+    # would emit the renamed warning. Same derivation the fallback resolves;
+    # this only stops the alias read.
     firmwarePackage = nix-amd-npu.packages.${pkgs.stdenv.hostPlatform.system}.amdxdna-firmware;
   };
 }
