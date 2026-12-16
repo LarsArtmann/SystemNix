@@ -727,3 +727,15 @@ beside the plain entry, and a turn shows the reasoning as a block with
   record with levels but WITHOUT the provider's `enable_thinking` extra body
   is worse than silent: `reasoning_effort` alone is an HTTP 500 on this
   server (the "Thinking" table), so every thinking record keeps both.
+
+## The post-deploy catalogue check (2026-12-16)
+
+The battery's `llama-chat router` leg reads the preset the running unit names and
+`/v1/models`. It FAILs when a preset model is missing, when the preset asks for a
+load at start (`load-on-startup = true` in any section), when the `[*]` section no
+longer pins `load-on-startup = false`, or when the listing is unreachable. A model
+that is LOADED at the probe is a WARN: the router loads on demand and keeps a
+model for its idle TTL, so any real request inside that window left one loaded,
+and the old leg failed 6 of the deploys of 2026-12-14 to 2026-12-16 on it. The
+unit's own start contract is what forbids a LOADED start. Verdict legs:
+`scripts/test-llama-chat-catalogue.sh`.
