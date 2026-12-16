@@ -1,3 +1,5 @@
+> **Corrected 2026-12-16 03:55.** The wave was deployed at 22:14 (another session's 22:09 deploy). The polkit half is live and proven (a reload at every switch, PID unchanged) and the two gauges are live and honest. The `keepassxc` half is not: the unit rendered three `ExecStart=` lines, systemd refuses it, and KeePassXC has not run since 22:14:50. The "proven" of this report covered an attribute value and a hand-written probe, never the generated unit text. Record and fix: [the full status of 2026-12-16 03:25](./2026-12-16_03-25_helium-passkeys-full-status-wave-deployed-22-14-keepassxc-unit-invalid-three-execstart-lines-keePassxc-down-polkit-reload-and-gauges-live-proven-what-was-forgotten-34-next-steps-3-questions.md).
+
 # Helium passkeys, 2026-12-15 17:37: the Wayland gate, the polkit reload and the two vault gauges are in master (`ccc681c33`) and proven; the gate ran in the real user manager; the deploy is refused by an IO storm; docs written, four older reports corrected; status and self-review
 
 `date`: 2026-12-15 17:37 CET. HEAD at report time `f78259005` (master; the daemon's last
