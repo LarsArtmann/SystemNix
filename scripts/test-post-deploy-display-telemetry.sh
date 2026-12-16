@@ -204,8 +204,35 @@ expect_lines "no Home Assistant section" "$out" \
   "FAIL Display telemetry sample - cannot be read" \
   "SKIP Home Assistant template render - not deployed"
 
-# 13. every FAIL of the section carries a stable name and a pointer.
+# 13. the Home Assistant gate is the unit's load state: a system without the
+#     unit skips, a loaded unit that is not running skips, a loaded and
+#     running unit is read (unit_enabled answers no for this service: no
+#     wants symlink carries its name).
+out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=active DT_SAMPLE_FILE="$scratch/healthy" DT_HA_LOAD_STATE=not-found DT_HA_JOURNAL_FILE="$scratch/journal-bug" run_section)"
+expect_lines "no Home Assistant unit" "$out" \
+  "PASS Display telemetry unit - active" \
+  "PASS Display telemetry sample" \
+  "PASS DDC/CI DP-1 - answers" \
+  "SKIP Home Assistant template render - not deployed (no home-assistant unit on this system)"
+out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=active DT_SAMPLE_FILE="$scratch/healthy" DT_HA_LOAD_STATE=loaded DT_HA_ACTIVE_STATE=inactive DT_HA_JOURNAL_FILE="$scratch/journal-bug" run_section)"
+expect_lines "Home Assistant loaded but not running" "$out" \
+  "PASS Display telemetry unit - active" \
+  "PASS Display telemetry sample" \
+  "PASS DDC/CI DP-1 - answers" \
+  "SKIP Home Assistant template render - unit is inactive, not active"
+out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=active DT_SAMPLE_FILE="$scratch/healthy" DT_HA_LOAD_STATE=loaded DT_HA_ACTIVE_STATE=active DT_HA_JOURNAL_FILE="$scratch/journal-clean" run_section)"
+expect_lines "Home Assistant loaded and running" "$out" \
+  "PASS Display telemetry unit - active" \
+  "PASS Display telemetry sample" \
+  "PASS DDC/CI DP-1 - answers" \
+  "PASS Home Assistant template render - no template error"
+
+# 14. every FAIL of the section carries a stable name and a pointer.
+out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=inactive DT_SAMPLE_FILE="$scratch/not-there" DT_HA_UNIT_ENABLED=no run_section)"
+[[ "$out" == *"FAIL Display telemetry unit - inactive (the sampler publishes nothing"* ]] || fail "the unit FAIL lacks its stable name and diagnosis: $out"
 [[ "$out" == *"runbook docs/services/display-telemetry.md"* ]] || fail "a FAIL names no runbook"
+out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=active DT_SAMPLE_FILE="$scratch/healthy" DT_HA_UNIT_ENABLED=yes DT_HA_JOURNAL_FILE="$scratch/journal-bug" run_section)"
+[[ "$out" == *"FAIL Home Assistant template render - 2 template error line(s)"*"runbook docs/services/home-assistant.md"* ]] || fail "the render FAIL lacks its count or its runbook: $out"
 
 # ── Wiring pins ───────────────────────────────────────────────────────
 # The battery must run what was tested: the lib is sourced, the section is
