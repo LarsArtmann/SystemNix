@@ -20,7 +20,9 @@
 #     also proves that every service a script action names, when the name is
 #     not a template, is one the deployed package has or a script the
 #     configuration declares (2026-12-16: a typo in an action name passed
-#     the config check, which validates the shape of an action only).
+#     the config check, which validates the shape of an action only), and
+#     that every feature type a dashboard card names is one the deployed
+#     frontend has (the config check reads no dashboard).
 #   - Loopback only; Caddy (hass.<domain>, plain vHost) is the only way in.
 #     Users sign in through Pocket ID. Home Assistant 2026.12 has no OpenID
 #     sign-in of its own and takes none from a custom integration, so the
@@ -70,7 +72,12 @@
 #     rendered from Nix and linked into the state directory at every
 #     start, so it follows the generations and a rebuilt instance gets it
 #     back without a UI step. An assertion keeps it to the entities this
-#     module defines.
+#     module defines, and the gate keeps its feature types to those the
+#     deployed frontend has (2026-12-16: a "text-input" feature on the
+#     "Text to say" tile was a red "Configuration error" chip with every
+#     gate green; home-assistant-frontend 20261125.5 has no text feature,
+#     and the detail dialog the tile opens on tap is where the value is
+#     edited).
 #   - The first-run dialog of a fresh instance ends with a step that sets
 #     up four integrations (met, radio_browser, shopping_list,
 #     google_translate). Three of them fail on this build (2026-12-13:
@@ -915,11 +922,12 @@ _: {
                 type = "grid";
                 cards = [
                   (heading "Announcements")
+                  # No text feature: the deployed frontend (home-assistant-frontend 20261125.5) has
+                  # none, and one it does not know is a red "Configuration error" chip (2026-12-16).
                   {
                     type = "tile";
                     entity = "input_text.announcement";
                     name = "Text to say";
-                    features = [ { type = "text-input"; } ];
                   }
                   {
                     type = "button";
@@ -951,6 +959,34 @@ _: {
             if builtins.isAttrs value then
               (lib.optional (value ? entity) value.entity)
               ++ lib.concatMap collect (builtins.attrValues (builtins.removeAttrs value [ "entity" ]))
+            else if builtins.isList value then
+              lib.concatMap collect value
+            else
+              [ ];
+        in
+        collect energyCostDashboard;
+      # Every feature type the dashboard names: the `type` of each entry of a
+      # `features` list, wherever the list sits. The type keys of cards,
+      # sections and views name no feature and are not collected. Only the
+      # frontend knows which types exist (it registers them in its JS and
+      # publishes no list the config check reads), so a name it does not have
+      # renders as a red "Configuration error" chip and fails nothing at
+      # build time (2026-12-16: "text-input", every gate green). Collected
+      # here as names; the config check below resolves each against the
+      # deployed frontend package.
+      dashboardFeatureTypes =
+        let
+          collect =
+            value:
+            if builtins.isAttrs value then
+              # A `features` list is read here and not walked again: an entry
+              # that is not an attribute set names no type.
+              (lib.optionals (builtins.isList (value.features or null)) (
+                lib.filter builtins.isString (
+                  map (feature: feature.type or null) (lib.filter builtins.isAttrs value.features)
+                )
+              ))
+              ++ lib.concatMap collect (builtins.attrValues (builtins.removeAttrs value [ "features" ]))
             else if builtins.isList value then
               lib.concatMap collect value
             else
@@ -1057,7 +1093,10 @@ _: {
           - a script action that names, not as a template, a service the
             deployed package has not and no declared script answers to (the
             config check validates the shape of an action, not the service
-            it calls).
+            it calls),
+          - a dashboard feature type the deployed frontend does not have
+            (the config check reads no dashboard, and the frontend shows a
+            feature it does not know as a red "Configuration error" chip).
 
         The check holds every integration to the exact package pins of Home
         Assistant's manifests and skips an integration, and whatever depends on
@@ -1079,9 +1118,16 @@ _: {
         ALLOWED_ACTIONS (a service registered at runtime, such as
         notify.<target>, which no file of the package describes).
 
+        The dashboard feature types are a third gate: Nix collects every
+        type the features lists of the dashboard's cards name
+        (FEATURE_TYPES), and each one must be an entry of the feature
+        registry of the deployed frontend (the home-assistant-frontend
+        package this process imports, on the PYTHONPATH the unit runs with).
+
         Exit 1 on failure, 0 otherwise; a JSON report goes to stdout.
         """
 
+        import importlib.util
         import json
         import logging
         import os
@@ -1112,6 +1158,12 @@ _: {
         # also keeps a name with a slash or a dot in its second half from
         # reaching the file system.
         SLUG = re.compile(r"[a-z0-9_]+")
+        # The frontend's feature registry is found by the registry line of a
+        # feature every frontend has. How far around that line an entry may
+        # sit: the registry is about 1300 characters long today, and the
+        # margin is for its growth.
+        FEATURE_ANCHOR = "light-brightness"
+        FEATURE_WINDOW = 3000
 
         # "Integration error: default_config - Requirements for recorder not found: ['SQLAlchemy==2.1.9']."
         REQUIREMENTS_MISSING = re.compile(
@@ -1309,6 +1361,109 @@ _: {
             return checked, failures
 
 
+        def feature_entry(feature_type):
+            """The line a feature type has in the frontend's feature registry, as a regex.
+
+            The registry is a minified JS object that maps every feature type
+            to a module export, the key quoted or not: "numeric-input":D.Q,
+            toggle:W.N. The feature classes and the card editors name a type
+            without the colon and the export, so the regex tells the registry
+            line from those.
+            """
+            return re.compile(
+                r"(^|[,{])["]?" + re.escape(feature_type) + r"["]?:[A-Za-z$_][\w$]*\.[\w$]+"
+            )
+
+
+        def feature_registry():
+            """The feature registry of the deployed frontend, as the text to search.
+
+            The frontend is the home-assistant-frontend package this process
+            imports (hass_frontend): the builder passes the PYTHONPATH the
+            unit runs with, and that path carries the package. Its
+            frontend_latest directory holds the JS chunks the browser loads.
+            A chunk that has the anchor's registry line holds a copy of the
+            registry: the frontend is built more than once and each build
+            carries its own.
+
+            Returns the frontend as "home-assistant-frontend <version>" for
+            the messages (None when the package is not importable), one
+            (file name, windows) pair per copy, and a failure or None. With
+            a failure there is no copy and nothing is resolved.
+            """
+            spec = importlib.util.find_spec("hass_frontend")
+            if spec is None or spec.origin is None:
+                return (
+                    None,
+                    [],
+                    "gate: home-assistant-frontend is not on the path of this check,"
+                    " so its feature registry cannot be read",
+                )
+            package = pathlib.Path(spec.origin).parent
+            # The version from the package path (the directory named
+            # home-assistant-frontend-<version> above site-packages).
+            frontend = "home-assistant-frontend <version unknown>"
+            for directory in (package, *package.parents):
+                _, found, version = directory.name.partition("home-assistant-frontend-")
+                if found:
+                    frontend = f"home-assistant-frontend {version}"
+                    break
+            anchor = feature_entry(FEATURE_ANCHOR)
+            copies = []
+            try:
+                for chunk in sorted((package / "frontend_latest").glob("*.js")):
+                    text = chunk.read_text(errors="replace")
+                    windows = [
+                        text[max(0, hit.start() - FEATURE_WINDOW) : hit.end() + FEATURE_WINDOW]
+                        for hit in anchor.finditer(text)
+                    ]
+                    if windows:
+                        copies.append((chunk.name, windows))
+            except OSError as error:
+                return (
+                    frontend,
+                    [],
+                    f"gate: could not read the chunks of the deployed frontend: {error!r}",
+                )
+            if not copies:
+                return (
+                    frontend,
+                    [],
+                    f'frontend feature registry not found (anchor "{FEATURE_ANCHOR}": 0 files)',
+                )
+            return frontend, copies, None
+
+
+        def check_feature_types(frontend, copies, feature_types):
+            """Every feature type the dashboard's features lists name, resolved against the registry.
+
+            Returns the report entries and the failures. A type must have its
+            registry line in every copy: the copies are built from one
+            source, so a type missing from one is missing from the frontend.
+            With no copy, or no frontend to read, every type fails.
+            """
+            files = sorted(name for name, _ in copies)
+            checked = []
+            failures = []
+            for feature_type in feature_types:
+                entry = feature_entry(feature_type)
+                found = sorted(
+                    name
+                    for name, windows in copies
+                    if any(entry.search(window) for window in windows)
+                )
+                ok = bool(files) and found == files
+                checked.append(
+                    {"type": feature_type, "ok": ok, "via": ", ".join(found) or None}
+                )
+                if not ok:
+                    failures.append(
+                        f'dashboard feature type "{feature_type}": not a card feature of the deployed frontend'
+                        f" ({frontend})"
+                    )
+            return checked, failures
+
+
         def main(config_dir):
             try:
                 named = named_components(config_dir)
@@ -1334,6 +1489,15 @@ _: {
                 collected["scripts"], collected["actions"], json.loads(os.environ["ALLOWED_ACTIONS"])
             )
             failures.extend(action_failures)
+            declared = json.loads(pathlib.Path(os.environ["FEATURE_TYPES"]).read_text())
+            if not (isinstance(declared, list) and all(isinstance(name, str) for name in declared)):
+                failures.append("gate: FEATURE_TYPES is not a JSON list of feature type names")
+                declared = []
+            frontend, copies, registry_failure = feature_registry()
+            if registry_failure:
+                failures.append(registry_failure)
+            features_checked, feature_failures = check_feature_types(frontend, copies, declared)
+            failures.extend(feature_failures)
 
             reported = set()
             for failures_by_domain in (result["except"], result["warn"]):
@@ -1375,6 +1539,11 @@ _: {
                             if logging.getLevelName(level) == logging.WARNING
                         ),
                         "actions": checked,
+                        "feature_types": features_checked,
+                        "feature_registry": {
+                            "frontend": frontend,
+                            "chunks": sorted(name for name, _ in copies),
+                        },
                         "failures": failures,
                     },
                     indent=2,
@@ -1384,7 +1553,9 @@ _: {
             print(
                 f"actions checked: {len(checked)} (templated: "
                 f"{sum(entry['via'] == 'template' for entry in checked)}, allowed: "
-                f"{sum(entry['via'] == 'allowed' for entry in checked)})",
+                f"{sum(entry['via'] == 'allowed' for entry in checked)}), "
+                f"feature types checked: {len(features_checked)} "
+                f"(frontend: {frontend}, registry chunks: {len(copies)})",
                 file=sys.stderr,
             )
             return 1 if failures else 0
@@ -1404,6 +1575,11 @@ _: {
             # The services the script actions name and the scripts the
             # configuration declares, for the gate's second check.
             scriptActions = pkgs.writeText "home-assistant-script-actions.json" (builtins.toJSON scriptActions);
+            # The feature types the dashboard's features lists name, for the
+            # gate's third check.
+            featureTypes = pkgs.writeText "home-assistant-dashboard-feature-types.json" (
+              builtins.toJSON dashboardFeatureTypes
+            );
             # The services the gate must not resolve (registered at runtime).
             allowedActions = builtins.toJSON cfg.configCheckAllowActions;
             # Linked as the unit links them at start: the check must find a
@@ -1415,6 +1591,7 @@ _: {
             export HOME=$TMPDIR
             export PROMISED_COMPONENTS="$promisedComponents"
             export SCRIPT_ACTIONS="$scriptActions"
+            export FEATURE_TYPES="$featureTypes"
             export ALLOWED_ACTIONS="$allowedActions"
             mkdir config
             cp "$passedConfigFile" config/configuration.yaml
@@ -1610,10 +1787,14 @@ _: {
       };
 
       options.services.home-assistant.monitorTag = {
-        enable = lib.mkEnableOption ''
-          the automation that switches the metered plug on or off when the
-          owner's phone scans its NFC tag
-        '';
+        enable =
+          lib.mkEnableOption ''
+            the automation that switches the metered plug on or off when the
+            owner's phone scans its NFC tag
+          ''
+          // {
+            default = true;
+          };
 
         tagId = lib.mkOption {
           type = lib.types.strMatching "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}";
@@ -1655,8 +1836,9 @@ _: {
           Assistant's pin as installed when the deployed package carries it;
           and fails on a script action that names, not as a template, a
           service the deployed package has not and no declared script answers
-          to (configCheckAllowActions lists the exceptions). Its output holds
-          the JSON report as result.json. Internal:
+          to (configCheckAllowActions lists the exceptions), and on a
+          dashboard feature type the deployed frontend does not have. Its
+          output holds the JSON report as result.json. Internal:
           scripts/negative-test-lints.sh builds it directly.
         '';
       };
