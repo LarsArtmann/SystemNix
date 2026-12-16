@@ -234,11 +234,19 @@ let
       config:
       let
         lines = lib.toList (runnerService config).serviceConfig.ExecStartPre;
-        # The register line carries its three arguments after the script.
-        registers = "-forgejo-runner-broadwell-register/bin/forgejo-runner-broadwell-register /nix/store/${config.services.forgejo-runner.package}/bin/act_runner ${config.broadwell.forgejoRunner.stateDir} ${config.broadwell.forgejoRunner.registrationTokenPath}";
+        # The register line is `+<script> <runner binary> <state directory>
+        # <token file>`, compared word by word: a whole line with a store
+        # path in it is not something to match a pattern against.
+        register = lib.splitString " " (builtins.elemAt lines 0);
+        runner = config.services.forgejo-runner.package;
       in
       builtins.length lines == 3
-      && lib.hasInfix registers (builtins.elemAt lines 0)
+      && builtins.length register == 4
+      && lib.hasPrefix "+/nix/store/" (builtins.elemAt register 0)
+      && lib.hasSuffix "-forgejo-runner-broadwell-register/bin/forgejo-runner-broadwell-register" (builtins.elemAt register 0)
+      && lib.hasSuffix "-${runner.name}/bin/act_runner" (builtins.elemAt register 1)
+      && builtins.elemAt register 2 == config.broadwell.forgejoRunner.stateDir
+      && builtins.elemAt register 3 == config.broadwell.forgejoRunner.registrationTokenPath
       && lib.hasSuffix "-forgejo-runner-broadwell-cache" (builtins.elemAt lines 1)
       && lib.hasSuffix "-forgejo-runner-broadwell-render" (builtins.elemAt lines 2)
       && lib.hasPrefix "+" (builtins.elemAt lines 0)

@@ -1,0 +1,404 @@
+# VM test for broadwell's Forgejo runner (platforms/nixos/broadwell/forgejo-runner.nix).
+#
+# Two machines. One is the installed laptop's module list
+# (systems/broadwell-modules.nix, profile = "vm", the runner on), on the
+# static address the installed machine runs. The other stands in for evo-x2's
+# Forgejo, on evo-x2's address of the LAN, so the guest needs no gateway and
+# no DNS to reach it (its name is in the guest's hosts file). What is proven,
+# in this order:
+#
+#   the refusal   without a registration token the unit says so and asks the
+#                 forge nothing.
+#   one call      with a token, minted by the server's own forgejo command
+#                 line (the way evo-x2's runner registers), the legacy
+#                 registration succeeds against this Forgejo. A second start
+#                 asks nothing: the identity is the two files.
+#   the job       a workflow whose job says `runs-on: broadwell` runs on this
+#                 runner and succeeds: nix, go and node on PATH, a build
+#                 through nix-daemon, the caches writable, no home of the
+#                 owner, no key. The same workflow's `runs-on: native` job
+#                 does not come here.
+#   the proof     the `runner` section of scripts/broadwell-verify.sh passes
+#                 on the guest, and fails where it must.
+#   the boot      after a reboot the token is gone (it lived in /run) and the
+#                 runner is up by itself, on the identity alone: started by
+#                 the ensure timer, in no boot transaction.
+#
+# What it does NOT prove:
+#   - that the laptop reaches the REAL Forgejo, over the LAN's HTTPS under the
+#     dnsblockd CA: that is read on the machine after the deploy
+#     (docs/services/broadwell.md, "The runner");
+#   - how long a registration token lives on the real server: the test
+#     prints what this one writes into its own database.
+{
+  pkgs,
+  inputs,
+  ...
+}:
+let
+  inherit (pkgs) lib;
+
+  broadwell = import ../systems/broadwell-modules.nix {
+    inherit inputs;
+    profile = "vm";
+    forgejoRunner = true;
+  };
+
+  # evo-x2's address on the LAN: where the Forgejo the laptop really talks
+  # to stands. The guest runs the static profile of the installed machine
+  # (192.168.1.47/24, platforms/common/dns-local.nix) and reaches it directly.
+  serverAddress = "192.168.1.150";
+  forgejoHost = "forgejo.home.lan";
+  forgejoUrl = "http://${forgejoHost}:3000";
+
+  # The LAN facts the profile composes, from their single sources (the
+  # verify script is fed as `deploy-broadwell verify` feeds it).
+  localNetwork = (import ../platforms/nixos/system/local-network.nix { inherit lib; }).options.networking.local;
+  prefix = lib.last (lib.splitString "/" localNetwork.subnet.default);
+  gateway = localNetwork.gateway.default;
+  firstResolver = localNetwork.virtualIP.default;
+  secondResolver = localNetwork.piIP.default;
+
+  # Keeps the node unarmed (tests/test-broadwell-config.nix has the rule).
+  unarmedKeyFile = pkgs.writeText "ai-meter-broadwell-unarmed.yaml" (
+    "sops:\n    age:\n"
+    + "        - recipient: age1${lib.concatStrings (lib.genList (_: "e") 58)}\n"
+    + "          enc: |\n            LS0tCg==\n"
+    + "    mac: ENC[AES256_GCM,data:x]\n"
+    + "client_key: ENC[AES256_GCM,data:y]\n"
+  );
+
+  # The workflow a repository would carry to send work to the laptop. No
+  # `uses:` step: an action is fetched from the forge or from github.com, and
+  # this network has neither. Two jobs, one per label: only the first may
+  # ever run here.
+  workflow = pkgs.writeText "laptop.yml" ''
+    name: laptop
+    on: push
+    jobs:
+      here:
+        runs-on: broadwell
+        steps:
+          - name: what the job finds on the laptop
+            run: |
+              set -eu
+              echo "host: $(hostname)"
+              nix --version
+              go version
+              node --version
+              jq --version
+              python3 --version
+              gcc --version | head -n 1
+              mkdir -p "$GOCACHE" "$GOMODCACHE" "$npm_config_cache"
+              date > "$GOCACHE/from-the-laptop"
+              test ! -e /home/lars
+              test ! -e /run/secrets/ai-meter-client-key
+              test ! -r /run/secrets/forgejo-runner-registration
+              id
+          - name: a build through the nix daemon, as an account the daemon does not trust
+            run: |
+              set -eu
+              export PROOF_BUILDER="$(readlink -f "$(command -v bash)")"
+              nix-build --no-out-link --expr 'derivation { name = "ci-proof"; system = "x86_64-linux"; builder = builtins.getEnv "PROOF_BUILDER"; args = ["-c" "echo built on the runner > $out"]; }'
+              cat result
+      not-here:
+        runs-on: native
+        steps:
+          - run: echo "this must never run on the laptop"
+  '';
+
+  # The proof `deploy-broadwell verify` feeds the machine (as in
+  # tests/test-broadwell-boot.nix: a built file, never a bare path).
+  verifyScript = pkgs.writeTextFile {
+    name = "broadwell-verify.sh";
+    executable = true;
+    text = builtins.readFile ../scripts/broadwell-verify.sh;
+    checkPhase = ''${pkgs.lib.getExe pkgs.shellcheck} "$target"'';
+  };
+in
+{
+  name = "broadwell-runner";
+
+  # The harness hands every node a read-only package set (node.pkgs); the
+  # installed profile's list carries its own. A node that builds its own
+  # package set is the only way to boot that list unchanged.
+  node.pkgs = lib.mkForce null;
+
+  nodes.server = {
+    virtualisation.memorySize = 1536;
+    networking.interfaces.eth0.ipv4.addresses = lib.mkForce [
+      {
+        address = serverAddress;
+        prefixLength = lib.toInt prefix;
+      }
+    ];
+    services.forgejo = {
+      enable = true;
+      # The package evo-x2 runs (modules/nixos/services/forgejo.nix).
+      package = pkgs.forgejo-lts;
+      database.type = "sqlite3";
+      settings = {
+        actions.ENABLED = true;
+        service.DISABLE_REGISTRATION = true;
+        server = {
+          DOMAIN = forgejoHost;
+          ROOT_URL = "${forgejoUrl}/";
+          HTTP_ADDR = "0.0.0.0";
+        };
+      };
+    };
+    environment.systemPackages = [
+      pkgs.git
+      pkgs.curl
+      pkgs.jq
+      pkgs.sqlite
+    ];
+  };
+
+  nodes.broadwell = {
+    _module.args = broadwell.specialArgs;
+    imports = broadwell.modules ++ [
+      (
+        { config, ... }:
+        {
+          broadwell.crush.clientKeyFile = unarmedKeyFile;
+          broadwell.forgejoRunner.url = forgejoUrl;
+          # The stand-in has no DNS here: its name is the LAN's.
+          networking.extraHosts = "${serverAddress} ${forgejoHost}\n";
+
+          # What the verify script needs from the module, read by the script
+          # as `deploy-broadwell verify` feeds it: the configuration's own
+          # values, each one shell word.
+          environment.etc."broadwell-test/facts".text =
+            let
+              runner = config.broadwell.forgejoRunner;
+              facts = {
+                ARMED = lib.boolToString config.broadwell.crush.clientKeyArmed;
+                HEALTH = config.broadwell.crush.aiMeterHealthUrl;
+                KEY_PATH = config.broadwell.crush.clientKeyPath;
+                RUNNER = lib.boolToString runner.enable;
+                RUNNER_URL = runner.url;
+                RUNNER_UNIT = runner.unit;
+                RUNNER_STATE = runner.stateDir;
+                RUNNER_LABELS = lib.concatStringsSep " " runner.labels;
+                RUNNER_JOBS = toString runner.nixBuildJobs;
+                RUNNER_CORES = toString runner.nixBuildCores;
+                RUNNER_TOKEN_PATH = runner.registrationTokenPath;
+                RUNNER_CACHE = runner.cacheRoot;
+              };
+            in
+            lib.concatMapStringsSep "\n" (name: "${name}=${lib.escapeShellArg facts.${name}}") (
+              builtins.attrNames facts
+            )
+            + "\n";
+        }
+      )
+    ];
+    # As in tests/test-broadwell-boot.nix: the harness's root login and the
+    # empty password file lose against the module's values under test.
+    services.openssh.settings.PermitRootLogin = lib.mkForce "prohibit-password";
+    users.users.root.hashedPasswordFile = lib.mkForce null;
+    virtualisation.memorySize = 2048;
+  };
+
+  testScript = ''
+    import datetime as dt
+    import json
+    import re
+    import time
+
+    # This host's memory-emergency guard may SIGSTOP a whole build tree, the
+    # driver included, for up to an hour at a time (tests/test-broadwell-boot.nix).
+    a_pause = dt.timedelta(seconds=5400)
+
+    unit = "forgejo-runner-broadwell.service"
+    state = "/var/lib/forgejo-runner/broadwell"
+
+    def the_journal():
+        return broadwell.succeed(f"journalctl -u {unit} -b --no-pager -q -o cat")
+
+    def the_jobs():
+        answer = server.succeed(
+            "curl --fail --silent -u test:totallysafe http://localhost:3000/api/v1/repos/test/laptop/actions/jobs"
+        )
+        return json.loads(answer)
+
+    def the_job(name):
+        data = the_jobs()
+        jobs = data.get("jobs", []) if isinstance(data, dict) else data
+        found = [job for job in jobs if job.get("name") == name]
+        return found[0] if found else None
+
+    def the_proof(where, token_declared):
+        # The proof the laptop gets after a deploy, for its runner section.
+        # Its exit code is the contract, so the script is asked for it.
+        target = "/etc/broadwell-test/broadwell-verify.sh"
+        broadwell.copy_from_host("${verifyScript}", target)
+        out = broadwell.succeed(
+            f"set -a; . /etc/broadwell-test/facts; set +a; export RUNNER_TOKEN={token_declared} CHECKS=runner; bash -s < {target}"
+        )
+        lines = out.strip().splitlines()
+        assert lines[-1] == "VERIFY PASS", f"{where}: the verify script said {lines[-1]!r}:\n{out}"
+        failed = [line for line in lines if line.startswith("FAIL")]
+        assert failed == [], f"{where}: the verify script passed with failures: {failed}"
+        kept = [line for line in lines if line.startswith("ok")]
+        assert len(kept) >= 14, f"{where}: only {len(kept)} ok lines:\n{out}"
+        print(f"VERIFIED {where}: {len(kept)} checks")
+        print("\n".join(line for line in lines))
+        return lines
+
+    start_all()
+
+    server.wait_for_unit("forgejo.service", timeout=a_pause)
+    server.wait_for_open_port(3000)
+    server.succeed("curl --fail http://localhost:3000/")
+    version = json.loads(server.succeed("curl --fail --silent http://localhost:3000/api/v1/version"))["version"]
+    broadwell.wait_for_unit("multi-user.target", timeout=a_pause)
+    print(f"the stand-in Forgejo is {version}; the runner's binary says: " + broadwell.succeed("forgejo-runner --version").strip())
+
+    # 1. No token: the unit says so, and the forge is not asked.
+    broadwell.systemctl("start forgejo-runner-broadwell-ensure.service")
+    broadwell.wait_until_succeeds(
+        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'there is no registration token'", timeout=180
+    )
+    broadwell.fail(f"test -e {state}/.uuid")
+    assert "declared successfully" not in the_journal(), "the runner declared itself without a registration"
+
+    # 2. The token, minted the way evo-x2's runner mints its own, and the
+    #    retry that was already due: the unit restarts by itself.
+    server.succeed(
+        "su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo forgejo admin user create"
+        " --admin --username test --password totallysafe --email test@localhost --must-change-password=false'"
+    )
+    token = server.succeed(
+        "su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo forgejo actions generate-runner-token'"
+    ).strip()
+    assert re.fullmatch(r"[A-Za-z0-9_-]{20,}", token), f"the registration token has another shape: {len(token)} characters"
+    broadwell.succeed(
+        "mkdir -p /run/secrets"
+        f"; printf 'registration_token: %s\\n' '{token}' > /run/secrets/forgejo-runner-registration"
+        "; chmod 0400 /run/secrets/forgejo-runner-registration"
+    )
+    broadwell.wait_for_unit(unit, timeout=a_pause)
+    broadwell.wait_until_succeeds(
+        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'declared successfully'", timeout=300
+    )
+    journal = the_journal()
+    assert journal.count("the identity is written") == 1, journal
+    assert token not in journal, "the registration token is in the journal"
+    broadwell.succeed(f"test \"$(stat -c '%a' {state}/.token)\" = 400")
+    broadwell.succeed(f"test \"$(stat -c '%U' {state}/.token)\" != root")
+    broadwell.fail(f"test -e {state}/.runner")
+    broadwell.fail(f"grep -q -e '@UUID@' -e '@TOKEN@' {state}/connection-config.yaml")
+    broadwell.fail(f"cat {state}/connection-config.yaml 2>/dev/null")
+    listed = json.loads(server.succeed("curl --fail --silent -u test:totallysafe http://localhost:3000/api/v1/admin/actions/runners"))
+    runners = listed.get("runners", []) if isinstance(listed, dict) else listed
+    mine = [runner for runner in runners if runner.get("name") == "broadwell"]
+    assert mine, f"the forge lists no runner named broadwell: {listed}"
+    labels = json.dumps(mine[0].get("labels"))
+    assert "broadwell" in labels and "native" not in labels, labels
+    print(f"the forge lists the runner: name {mine[0].get('name')}, labels {labels}, status {mine[0].get('status')}")
+
+    # 3. A second start asks nothing: the identity is the two files.
+    broadwell.systemctl(f"restart {unit}")
+    broadwell.wait_for_unit(unit, timeout=a_pause)
+    broadwell.wait_until_succeeds(f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'nothing to do'", timeout=120)
+    assert the_journal().count("the identity is written") == 1
+
+    # 4. The proof, then a job.
+    lines = the_proof("after the registration", "true")
+    assert any("jobs taken since boot: 0, the last: none" in line for line in lines), lines
+
+    server.succeed("git config --global user.email test@localhost")
+    server.succeed("git config --global user.name test")
+    server.succeed(
+        "curl --fail --silent -u test:totallysafe -H 'Accept: application/json' -H 'Content-Type: application/json'"
+        ' -d \'{"auto_init": true, "default_branch": "main", "description": "the first job", "name": "laptop", "private": false}\''
+        " http://localhost:3000/api/v1/user/repos"
+    )
+    server.succeed("git clone http://test:totallysafe@localhost:3000/test/laptop.git /root/laptop")
+    server.succeed("mkdir -p /root/laptop/.forgejo/workflows")
+    server.copy_from_host("${workflow}", "/root/laptop/.forgejo/workflows/laptop.yml")
+    server.succeed("git -C /root/laptop add .forgejo")
+    server.succeed("git -C /root/laptop commit -m 'the workflow that sends work to the laptop'")
+    server.succeed("git -C /root/laptop push origin main")
+
+    def the_job_ran() -> bool:
+        job = the_job("here")
+        if job is None:
+            return False
+        if job["status"] == "success":
+            return True
+        if job["status"] in ("failure", "cancelled", "skipped"):
+            raise Exception(f"the laptop's job ended in {job['status']}:\n{the_journal()}")
+        return False
+
+    print("waiting for the laptop's job")
+    retry(the_job_ran, 1200)
+    journal = the_journal()
+    assert "built on the runner" in journal, "the job's build through the nix daemon left no trace:\n" + journal
+    assert "this must never run on the laptop" not in journal
+    assert "uid=0" not in journal, "a job ran as root:\n" + journal
+    tasks = re.findall(r'msg="task (\d+) repo is (\S+)', journal)
+    assert len(tasks) == 1 and tasks[0][1] == "test/laptop", tasks
+    print(f"the job ran on the laptop: task {tasks[0][0]} of {tasks[0][1]}")
+    the_other = the_job("not-here")
+    assert the_other is not None and the_other["status"] in ("waiting", "blocked"), f"the native job does not wait: {the_other}"
+    print(f"the job on evo-x2's label waits, as it must: {the_other['status']}")
+    broadwell.succeed("test -f /var/lib/forgejo-runner-cache/gocache/from-the-laptop")
+    broadwell.succeed("test \"$(stat -c '%G %a' /var/lib/forgejo-runner-cache/gocache/from-the-laptop)\" = 'forgejo-runner-cache 664'")
+    broadwell.fail(f"test -e {state}/.runner")
+
+    # 5. The proof after a job, and its refusal on a stopped runner: a real
+    #    machine, no stand-in.
+    lines = the_proof("after the job", "true")
+    assert any("jobs taken since boot: 1, the last: task" in line for line in lines), lines
+    broadwell.systemctl(f"stop {unit}")
+    broadwell.fail(f"systemctl is-active {unit}")
+    target = "/etc/broadwell-test/broadwell-verify.sh"
+    broadwell.copy_from_host("${verifyScript}", target)
+    broadwell.fail(f"set -a; . /etc/broadwell-test/facts; set +a; export RUNNER_TOKEN=true CHECKS=runner; bash -s < {target}")
+    out = broadwell.succeed(
+        f"set -a; . /etc/broadwell-test/facts; set +a; export RUNNER_TOKEN=true CHECKS=runner; bash -s < {target} || true"
+    )
+    assert out.strip().splitlines()[-1] == "VERIFY FAILED", out
+    refused = [line for line in out.splitlines() if line.startswith("FAIL") and "the runner unit is active" in line]
+    assert refused, out
+    print("VERIFIED the proof refuses a stopped runner")
+
+    # 6. The ensure timer's leg is what brings a stopped runner back.
+    broadwell.systemctl("start forgejo-runner-broadwell-ensure.service")
+    broadwell.wait_for_unit(unit, timeout=300)
+
+    # 7. The trim runs on a real tree.
+    broadwell.systemctl("start forgejo-runner-broadwell-cache-trim.service")
+    broadwell.succeed("test \"$(systemctl show -p Result --value forgejo-runner-broadwell-cache-trim.service)\" = success")
+    print("the trim said: " + broadwell.succeed("journalctl -u forgejo-runner-broadwell-cache-trim.service -b --no-pager -q -o cat | tail -n 3").strip())
+
+    # 8. A reboot: the token lived in /run and is gone; the runner comes up
+    #    by itself, on the identity alone, outside the boot transaction.
+    broadwell.reboot()
+    broadwell.wait_for_unit("multi-user.target", timeout=a_pause)
+    broadwell.succeed("test ! -e /run/secrets/forgejo-runner-registration")
+    right_after = broadwell.succeed(f"systemctl is-active {unit} || true").strip()
+    print(f"right after the boot the runner is: {right_after}")
+    assert right_after in ("inactive", "activating"), f"the runner was part of the boot transaction: {right_after}"
+    broadwell.wait_for_unit(unit, timeout=a_pause)
+    broadwell.wait_until_succeeds(
+        f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'declared successfully'", timeout=300
+    )
+    journal = the_journal()
+    assert "nothing to do" in journal and "the identity is written" not in journal, journal
+    the_proof("after the reboot, on the identity alone", "false")
+
+    # What this server says about the life of a registration token (a
+    # finding for the runbook, not a gate: the table's columns are the
+    # server's business).
+    try:
+        database = server.succeed("ls /var/lib/forgejo/data/*.db /var/lib/forgejo/*.db 2>/dev/null | head -n 1").strip()
+        rows = server.succeed(f"sqlite3 {database} 'select length(token), is_active, exire_time - created_unix from action_runner_token'")
+        print(f"the stand-in's registration tokens (length, active, seconds of life): {rows.strip()}")
+    except Exception as error:
+        print(f"could not read the stand-in's token table: {error}")
+  '';
+}

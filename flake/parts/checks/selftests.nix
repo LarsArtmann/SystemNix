@@ -215,6 +215,71 @@
           touch $out
         '';
 
+        # home-assistant location selftest (2026-12-16): the script that
+        # writes the home location from three secret files into Home
+        # Assistant's core config store. A fresh store, a merge that keeps
+        # every other key, a placeholder that leaves the store alone, an
+        # unchanged location that does not rewrite the file, an unreadable
+        # store that fails, and no value in the script's output.
+        home-assistant-location-selftest =
+          pkgs.runCommand "home-assistant-location-selftest"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+              script = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant.locationScript;
+            }
+            ''
+              run() {
+                home=$1
+                shift
+                mkdir -p "$home"
+                ${pkgs.python3}/bin/python "$script" "$home" "$@" > "$home.out" 2>&1
+              }
+              secret() {
+                printf '%s\n' "$1" > "$scratch/$2"
+                echo "$scratch/$2"
+              }
+              scratch=$(mktemp -d)
+              lat=$(secret 52.100000 lat)
+              lon=$(secret 21.000000 lon)
+              ele=$(secret 100 ele)
+
+              run "$scratch/fresh" "$lat" "$lon" "$ele"
+              grep -q "written to the core config store" "$scratch/fresh.out"
+              test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["key"], d["version"], d["minor_version"], d["data"]["latitude"], d["data"]["longitude"], d["data"]["elevation"], sorted(d["data"]))' "$scratch/fresh/.storage/core.config")" = "core.config 1 3 52.1 21.0 100 ['elevation', 'latitude', 'longitude']"
+              test "$(stat -c %a "$scratch/fresh/.storage/core.config")" = 600
+              ! grep -q "52.1\|21.0" "$scratch/fresh.out"
+
+              mkdir -p "$scratch/merge/.storage"
+              printf '{"version": 1, "minor_version": 4, "key": "core.config", "data": {"latitude": 1.5, "longitude": 2.5, "elevation": 3, "radius": 100, "location_name": "Home", "time_zone": "Europe/Warsaw"}}' > "$scratch/merge/.storage/core.config"
+              run "$scratch/merge" "$lat" "$lon" "$ele"
+              test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["minor_version"], d["data"])' "$scratch/merge/.storage/core.config")" = "4 {'latitude': 52.1, 'longitude': 21.0, 'elevation': 100, 'radius': 100, 'location_name': 'Home', 'time_zone': 'Europe/Warsaw'}"
+
+              placeholder=$(secret PLACEHOLDER placeholder)
+              before=$(stat -c %Y "$scratch/merge/.storage/core.config")
+              run "$scratch/merge" "$placeholder" "$lon" "$ele"
+              grep -q "location not set" "$scratch/merge.out"
+              test "$(stat -c %Y "$scratch/merge/.storage/core.config")" = "$before"
+              out_of_range=$(secret 91.0 out_of_range)
+              run "$scratch/merge" "$out_of_range" "$lon" "$ele"
+              grep -q "location not set" "$scratch/merge.out"
+              test "$(stat -c %Y "$scratch/merge/.storage/core.config")" = "$before"
+
+              sleep 1
+              run "$scratch/merge" "$lat" "$lon" "$ele"
+              test -z "$(cat "$scratch/merge.out")"
+              test "$(stat -c %Y "$scratch/merge/.storage/core.config")" = "$before"
+
+              mkdir -p "$scratch/broken/.storage"
+              printf 'not json' > "$scratch/broken/.storage/core.config"
+              status=0
+              run "$scratch/broken" "$lat" "$lon" "$ele" || status=$?
+              test "$status" = 1
+              grep -q "nothing was changed" "$scratch/broken.out"
+              test "$(cat "$scratch/broken/.storage/core.config")" = "not json"
+
+              touch $out
+            '';
+
         # io-writer-attribution fixture selftest (2026-10-28, stability
         # plan M9/F37): replay-mode delta math, ranking, threshold
         # filter, vanished-cgroup tolerance, and the no-argv output
