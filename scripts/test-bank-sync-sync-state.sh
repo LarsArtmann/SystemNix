@@ -16,6 +16,9 @@
 #   8 metrics without the counter                       → failing
 #   9 errors above zero, no provider line at all        → failing (unknown depth)
 #  10 the live shapes of 2026-12-16 (metrics + journal) → storage-timeouts
+#  11 errors above zero, every provider back at 0      → recovered (even with
+#                                                       an auth cause logged)
+#  12 one deep, a canceled context among the causes   → storage-timeouts
 #
 # Usage: bash scripts/test-bank-sync-sync-state.sh. Exit 0 only when every
 # leg lands its expected verdict. Wired as
@@ -61,11 +64,13 @@ M_SUSTAINED="${M_ISOLATED%bank_sync_sync_sustained_failure 0$'\n'}bank_sync_sync
 M_DEEP=$'bank_sync_sync_errors_total 9\nbank_sync_sync_consecutive_failures{provider="wise"} 2\nbank_sync_sync_consecutive_failures{provider="mercury"} 1\nbank_sync_sync_sustained_failure 0\n'
 M_NO_COUNTER=$'bank_sync_sync_total 90\n'
 M_NO_PROVIDER=$'bank_sync_sync_errors_total 1\nbank_sync_sync_sustained_failure 0\n'
+M_CLEAN_W_ERRORS=$'bank_sync_sync_errors_total 4\nbank_sync_sync_consecutive_failures{provider="mercury"} 0\nbank_sync_sync_consecutive_failures{provider="wise"} 0\nbank_sync_sync_sustained_failure 0\n'
 
 C_STORAGE=$'  caused by: sqliteengine: begin immediate tx: database is locked (5) (SQLITE_BUSY)\n  caused by: [transient:idempotency.check_and_record] claim idempotency key 01M: claimkit.DedupCheckAndRecord: database is locked (5) (SQLITE_BUSY)\n  caused by: typed reader scan balance_lifecycle: context deadline exceeded'
 C_MIXED="${C_STORAGE}"$'\n  caused by: wise: 401 invalid grant token expired'
 C_AUTH=$'  caused by: wise: 401 invalid grant token expired'
 C_DEADLINE_ONLY=$'  caused by: projections.status_timeout: projection status probe exceeded deadline'
+C_CANCELED="${C_DEADLINE_ONLY}"$'\n  caused by: typed reader scan balance_lifecycle: context canceled'
 
 leg "1-clean" clean '^clean$' "$M_CLEAN" ""
 leg "2-isolated-storage-timeouts" storage-timeouts '4 failed cycle.*most 1 failure deep.*context deadline exceeded$' "$M_ISOLATED" "$C_STORAGE"
@@ -75,8 +80,10 @@ leg "5-mixed-causes" failing 'not a storage timeout: .*401 invalid grant' "$M_IS
 leg "6-auth-cause" failing '401 invalid grant' "$M_ISOLATED" "$C_AUTH"
 leg "7-no-cause-logged" failing 'no cause logged' "$M_ISOLATED" ""
 leg "8-counter-absent" failing 'lack bank_sync_sync_errors_total' "$M_NO_COUNTER" "$C_STORAGE"
-leg "9-no-provider-line" failing 'not a storage timeout' "$M_NO_PROVIDER" "$C_STORAGE"
+leg "9-no-provider-line" failing 'no bank_sync_sync_consecutive_failures line' "$M_NO_PROVIDER" "$C_STORAGE"
 leg "10-live-2026-12-16" storage-timeouts '4 failed cycle' "$M_ISOLATED" "$C_DEADLINE_ONLY"
+leg "11-recovered" recovered 'every provider is at 0 consecutive failures' "$M_CLEAN_W_ERRORS" "$C_AUTH"
+leg "12-canceled-context" storage-timeouts 'most 1 failure deep' "$M_ISOLATED" "$C_CANCELED"
 
 # Under the battery's own options an empty cause text and a metrics text
 # without a newline must not abort the caller (errexit: every read is a

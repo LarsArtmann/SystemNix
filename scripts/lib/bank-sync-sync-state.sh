@@ -28,6 +28,9 @@ bank_sync_sync_state() {
   errors="$(sed -n 's/^bank_sync_sync_errors_total \([0-9]*\).*/\1/p' <<<"$metrics" | head -1)"
   sustained="$(sed -n 's/^bank_sync_sync_sustained_failure \([0-9]*\).*/\1/p' <<<"$metrics" | head -1)"
   worst="$(sed -n 's/^bank_sync_sync_consecutive_failures{[^}]*} \([0-9]*\).*/\1/p' <<<"$metrics" | sort -n | tail -1)"
+  # With no per-provider line the depth is UNKNOWN, never 0: "at most one
+  # deep" is then a claim nothing measured.
+  providers="$(sed -n '/^bank_sync_sync_consecutive_failures{/p' <<<"$metrics" | grep -c . || true)"
 
   if [ -z "$errors" ]; then
     printf 'failing metrics lack bank_sync_sync_errors_total\n'
@@ -35,6 +38,10 @@ bank_sync_sync_state() {
   fi
   if [ "$errors" -eq 0 ] && [ "${worst:-0}" -eq 0 ]; then
     printf 'clean\n'
+    return 0
+  fi
+  if [ "${providers:-0}" -eq 0 ]; then
+    printf 'failing %s failed cycle(s) since the last start and no bank_sync_sync_consecutive_failures line to say how deep the providers are\n' "$errors"
     return 0
   fi
   if [ "${sustained:-0}" -eq 1 ] || [ "${worst:-0}" -ge 2 ]; then

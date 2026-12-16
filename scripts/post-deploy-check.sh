@@ -1546,6 +1546,9 @@ if $banksync_enabled; then
     storage-timeouts\ *)
       report_warn "Bank-Sync - ${banksync_state#storage-timeouts }"
       ;;
+    recovered\ *)
+      report_warn "Bank-Sync - ${banksync_state#recovered } (the since-start counter keeps the history until the next restart)"
+      ;;
     failing\ *)
       report_fail "Bank-Sync - sync cycles failing: ${banksync_state#failing } (journalctl -u bank-sync -n 100)"
       ;;
