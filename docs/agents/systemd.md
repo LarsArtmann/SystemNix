@@ -14,6 +14,7 @@
 - [ExecCondition, Wants and blanket reset-failed](#execcondition-wants-and-blanket-reset-failed-2026-11-29)
 - [polkit reads a new action only after a reload, and a switch reloads a unit only with `X-ReloadIfChanged` (2026-12-15)](#polkit-reads-a-new-action-only-after-a-reload-and-a-switch-reloads-a-unit-only-with-x-reloadifchanged-2026-12-15)
 - [`WatchdogSec` with a ping from a forked command (2026-12-15 display-telemetry)](#watchdogsec-with-a-ping-from-a-forked-command-2026-12-15-display-telemetry)
+- [An `ExecStart` list is a list of lines; systemd takes the last one as the command (2026-12-16)](#an-execstart-list-is-a-list-of-lines-systemd-takes-the-last-one-as-the-command-2026-12-16)
 - [Boot mirror (Samsung 2nd boot disk)](#boot-mirror-samsung-2nd-boot-disk)
 - [Docker & Containers](#docker--containers)
 
@@ -177,6 +178,21 @@ serviceConfig = lib.mkMerge [
 `sd_notify` is accepted only from a process the manager watches: with the default `NotifyAccess = main` that is the main process alone, with `exec` every process of the main service cgroup, with `all` every process of the unit's cgroup hierarchy. A sampler that pings from a forked command (`ExecStart=… exec sampler`, and the sampler runs `systemd-notify WATCHDOG=1` from a child after its own fork) is in neither of the two narrower sets: the manager drops every ping, the watchdog fires after `WatchdogSec`, and the restart policy brings the unit back into the next timeout. Measured on `display-telemetry`: 48 kills between 2026-12-14 22:30 and 2026-12-15 03:41, through three deploys whose units read `active`; five transient units at 04:33: a forked ping is killed under `exec` (1 timeout, 2447 pings sent) and survives under `all` (0 timeouts, 7344 pings), and a child-sent `WATCHDOG_PID` changes nothing.
 
 Rules: a unit with `WatchdogSec` says which process pings, and `NotifyAccess` covers it (`main` only for a main process that pings itself; `all` for a forked command or a wrapper's child). A unit that pings from a fork without `all` passes every structural check: the eval renders, the first start succeeds, `systemctl is-active` says `active (running)` for as long as anyone looks, and the kill loop begins one `WatchdogSec` later. The proof is a count over minutes, never the state of the first second: `systemctl show <unit> -p NRestarts` and `journalctl -u <unit> | grep -c 'Watchdog timeout'`. The display-telemetry module pins its setting with an assertion (negative leg `sampler-notify-access-dropped` in `scripts/negative-test-lints.sh`). Runbook: [docs/services/display-telemetry.md](../services/display-telemetry.md)
+
+## An `ExecStart` list is a list of lines; systemd takes the last one as the command (2026-12-16)
+
+In the systemd module options a list value renders one `KEY=` line per element (nixpkgs and home-manager both use `lib.generators.toINI` with `listsAsDuplicateKeys`). That is right for `ExecStartPre`, `ExecStartPost` and the steps of a `Type=oneshot` unit; for any other unit systemd accepts one `ExecStart` and takes the LAST line as the command. home-manager additionally turns a bare string into a one-element list, so `[ "" "one line" ]` is the reset idiom that keeps a later definition from adding a second line.
+
+`keepassxc.service` shipped on 2026-12-15 as `[ (gate) (keepassxc) (vault) ]`, written as an argument list: home-manager rendered three `ExecStart=` lines, the vault path became the executable, and systemd refused the unit (`Executable path contains special characters: …kdbx`, `Unit configuration has fatal error, unit will not be started`, `LoadState=bad-setting`). KeePassXC was down from 22:14:50 to 04:26 while an eval of the Nix value, two assertions comparing the list elements, two negative legs on the same value and a hand-written one-line probe unit were all green.
+
+Rules:
+
+- A command with arguments is one string. In NixOS build it with `lib.escapeSystemdExecArgs`; home-manager's `lib` does not export it (quote by hand, as `platforms/nixos/desktop/niri-wrapped.nix` does).
+- A unit is proven by the file systemd reads, never by the attribute it came from: realise the derivation behind `xdg.configFile."systemd/user/<unit>".source` (home-manager) or read `config.systemd.units."<unit>".text` (NixOS), then count the `ExecStart=` lines. An assertion counts them the same way, as the non-empty elements of the list.
+- `systemd-shape-audit` class 12 fails every host's evaluation for a unit that is not `Type=oneshot` and renders more than one `ExecStart=` line (system units, NixOS user units, every home-manager user's units); legs `shapeaudit` `user-unit-list-exec-start` and `system-unit-list-exec-start`.
+- A drop-in cannot rescue such a unit: the `bad-setting` flag of the base file survives `ExecStart=` in a `service.d` drop-in (tried 2026-12-16 04:23). Start the app as a transient unit instead (`systemd-run --user --unit=<name> --collect <command> <args>`) and deploy the fix.
+- `lib.hasInfix` with a store path in the needle is refused in pure evaluation (a `match` pattern may not carry store context): use prefix and suffix tests.
+- `a.b or (c.d or null)` is the only form of a fallback over two attribute paths; `(a.b or c.d) or null` parses `or` as a variable, and in an eval-forced file (`lib/*-audit.nix`, `modules/nixos/services/*-audit.nix`) that fails every session's evaluation. Test the expression standalone first (`nix-instantiate --eval --strict --json --expr '…'`), then mirror it into the shared file. The mistake was made on 2026-12-16: the audit file carried that parse error twice, for about 25 minutes (05:25 to 05:47), and the daemon committed one of the two versions (`2e7b8f0f7`).
 
 ## Boot mirror (Samsung 2nd boot disk)
 
