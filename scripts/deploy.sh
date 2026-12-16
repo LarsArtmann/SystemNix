@@ -113,8 +113,8 @@ restart_media_atlas_provisioners() {
 # "an authentication agent already exists" for a process that is gone. A
 # polkitd restart is the only thing that drops such a registration, so: with
 # a graphical session active and the slot unowned, restart polkitd and the
-# standalone agent unit (polkit-gnome, home-manager). Idempotent, and a
-# no-op without a graphical session. The post-deploy battery's polkit leg
+# standalone agent unit (polkit-gnome.service, home-manager). Idempotent, and
+# a no-op without a graphical session. The post-deploy battery's polkit leg
 # reads the result.
 polkit_agent_heal() {
   local runtime owner
@@ -132,8 +132,8 @@ polkit_agent_heal() {
     echo "⚠ Polkit agent slot UNOWNED on uid $(basename "$runtime") — restarting polkit.service to drop a dead agent's registration, then the agent unit"
     sudo systemctl restart polkit.service 2>/dev/null || true
     sleep 2
-    XDG_RUNTIME_DIR="$runtime" systemctl --user restart polkit-gnome-authentication-agent-1.service 2>/dev/null ||
-      echo "  (no polkit-gnome-authentication-agent-1.service in this user manager)"
+    XDG_RUNTIME_DIR="$runtime" systemctl --user restart polkit-gnome.service 2>/dev/null ||
+      echo "  (no polkit-gnome.service in this user manager)"
     sleep 2
     owner="$(XDG_RUNTIME_DIR="$runtime" busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
       org.freedesktop.DBus GetNameOwner s org.freedesktop.PolicyKit1.AuthenticationAgent 2>/dev/null || true)"
