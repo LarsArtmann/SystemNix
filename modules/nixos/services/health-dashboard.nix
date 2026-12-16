@@ -163,8 +163,14 @@
         ];
 
         services.health-dashboard = {
+          # mkForce (not mkDefault): the imported upstream module sets the
+          # same option with a plain assignment through the deprecated
+          # pkgs.system alias — mkDefault loses to it silently, and forcing
+          # the unit text then reads the alias and emits the renamed warning
+          # on every evo-x2 eval. Both are the same health-hub drv (their
+          # default aliases it), so this changes only which expression wins.
           package =
-            lib.mkDefault
+            lib.mkForce
               inputs.go-health-dashboard.packages.${pkgs.stdenv.hostPlatform.system}.health-hub;
           # Loopback from the port registry — never a literal (the raw
           # port must not reach the LAN; the protected vHost fronts it).
