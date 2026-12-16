@@ -130,7 +130,7 @@ Harvest rule applied: every item below either landed in `docs/todo/services.md` 
 ## Evidence
 
 - Cache of this session: `~/.cache/xiaomi-monitor2/` (gate report, both test logs, the nixpkgs build log, the formatter proofs: `dprint-runbook.plain.txt`, `runbook.fmt.md`, `runbook-before.fmt.md`, `dl.fmt.md`, the TODO gate output `todo-gate.txt`).
-- Upstream sources saved there: `lib-devices.py`, `lib-parser.py`, `lib-test_parser.py`, `xiaomi_ble.markdown`; the pinned nixpkgs checkout `/nix/store/k4kd569zprh4iiyhjdj9dr75q4c76nia-agx186f1z4nr7x7-source` (`pkgs/servers/home-assistant/component-packages.nix:8817-8846`, `pkgs/development/python-modules/xiaomi-ble/default.nix`).
+- Upstream sources saved there: `lib-devices.py`, `lib-parser.py`, `lib-test_parser.py`, `xiaomi_ble.markdown`; the pinned nixpkgs checkout `/nix/store/k4kd569zprh4iiyhjdj9dr75q4c76nia-agx186f1zsr1bwdq57bf1mcz1x4nr7x7-source` (nixpkgs `c555305170f8bdcc9d420912c04cdf3d6d61d08c`, the lock's rev at 15:35 and at 18:55; `pkgs/servers/home-assistant/component-packages.nix:8817-8846`, `pkgs/development/python-modules/xiaomi-ble/default.nix:21`).
 - Web sources (search agent's report): https://www.mi.com/my/product/mi-temperature-and-humidity-monitor-2/specs/, https://www.home-assistant.io/integrations/xiaomi_ble/, https://github.com/home-assistant/core/issues/76898.
 - The deploy logs of the day: `/var/log/systemnix-deploys/2026-12-16_14-13-25.log` (another session's forced deploy, generation 1063) and the four of 17:23 to 17:35.
 
