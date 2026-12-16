@@ -243,7 +243,10 @@ esac
 echo "ai-meter door  ${DOOR}"
 case "$RUNNER" in
 true)
-  echo "runner         on: jobs whose workflow says runs-on ${RUNNER_LABELS//:/ }, for ${RUNNER_URL}$( [ "$RUNNER_TOKEN" = true ] && printf ' (registration token declared: the first start registers the runner)')"
+  # What a workflow writes after `runs-on`: each label without its type.
+  runner_names=""
+  for label in $RUNNER_LABELS; do runner_names="$runner_names ${label%%:*}"; done
+  echo "runner         on: jobs whose workflow says runs-on${runner_names}, for ${RUNNER_URL}$( [ "$RUNNER_TOKEN" = true ] && printf ' (registration token declared: the first start registers the runner)')"
   ;;
 *)
   echo "runner         off"

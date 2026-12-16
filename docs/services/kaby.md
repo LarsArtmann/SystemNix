@@ -138,8 +138,11 @@ proven by a build), and it reaches the disk with the first `deploy-kaby`.
 
 **Why the override belongs in every install that runs on another machine:** `nixos-enter` binds `/sys` into its chroot
 RECURSIVELY, so bootctl inside can reach the EFI variables of the machine that runs the installer. With the option at
-its default, `true`, `bootctl install` would have written a boot entry for the USB disk into evo-x2's firmware and put
-it first in the boot order. With `false` the builder passes `--variables=no`, and kaby reaches the loader through the
+its default, `true`, `bootctl install` can write a boot entry for the USB disk into evo-x2's firmware and put it
+first in the boot order. That is read from the builder and from `nixos-enter`, never run: the test would have put a
+foreign entry into evo-x2's firmware. bootctl printed that it runs in a chroot and turns on `--graceful`, and its help
+says that flag only keeps a failed variable write from being fatal, so a chroot run is not proven to stay away from the
+variables either. With `false` the builder passes `--variables=no`, and kaby reaches the loader through the
 fallback path, which needs no boot entry. evo-x2's `BootOrder` and `Boot000C` read the same before and after (sha256 of
 the two efivars files). bootctl noticed the chroot by itself ("Running in a chroot, enabling --graceful"); that line was
 not relied on. Later generations, built on kaby from the normal configuration, run `bootctl update` there with the

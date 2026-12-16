@@ -499,12 +499,20 @@ echo "--- the runner section of the verify script, on a stand-in machine"
 # The section and the functions it passes verdicts with are read from the
 # script and run here as the script runs them, against a state directory, a
 # connection file and a journal of the shapes the laptop writes. systemctl,
-# journalctl and nix are fakes. What the stand-in cannot show (a directory
-# owned by root, a token sops-nix rendered) is shown by
-# tests/test-broadwell-runner.nix, on a real machine.
+# journalctl, nix and stat are fakes (stat for the cache tree alone). What the
+# stand-in cannot show (a directory owned by root, a token sops-nix rendered
+# for root) is shown by tests/test-broadwell-runner.nix, on a real machine.
+# A function of the script, by name: a one-liner is its own end.
+runner_function() {
+  awk -v fn="$1" '
+    index($0, fn "() {") == 1 { found = 1; print; if (/}[ \t]*$/) exit; next }
+    found { print }
+    found && /^}/ { exit }
+  ' "$verifyScript"
+}
 runner_verdicts=""
 for fn in ok bad info check equals has lacks runner_identity_present runner_token_rendered; do
-  body="$(sed -n "/^${fn}() {\$/,/^}\$/p" "$verifyScript")"
+  body="$(runner_function "$fn")"
   if [ -n "$body" ]; then runner_verdicts+="$body
 "; else bad "the verify script's $fn was not found"; fi
 done
@@ -556,9 +564,21 @@ cat >"$runner_fakes/nix" <<'EOF'
 [ "$*" = "config show" ] || { echo "stand-in nix: unexpected call: $*" >&2; exit 1; }
 printf 'max-jobs = %s\ncores = %s\n' "${LEG_JOBS:-1}" "${LEG_CORES:-4}"
 EOF
+# The cache tree is answered as the root leg makes it: the build sandbox
+# refuses a stand-in the setgid bit on a directory of another group (chmod:
+# "Operation not permitted", 2026-12-16). Everything else is the real stat's.
+cat >"$runner_fakes/stat" <<'EOF'
+#!/usr/bin/env bash
+if [ "$1" = -c ] && [ "$2" = '%U:%G:%a' ] && [ "$3" = "$LEG_CACHE_DIR" ]; then
+  echo "${LEG_CACHE_STAT-root:forgejo-runner-cache:2770}"
+  exit 0
+fi
+exec "@REAL_STAT@" "$@"
+EOF
 for program in systemctl journalctl nix; do
   sed -i "1s|^#!/usr/bin/env bash\$|#!$(command -v bash)|" "$runner_fakes/$program"
 done
+sed -i -e "1s|^#!/usr/bin/env bash\$|#!$(command -v bash)|" -e "s|@REAL_STAT@|$(command -v stat)|" "$runner_fakes/stat"
 chmod +x "$runner_fakes"/*
 # The journal of a boot, in the shapes of 2026-12-16: the registration
 # leg's line, the runner's own lines, a job's output (with something a job
@@ -572,8 +592,6 @@ runner_leg() {
   machine="$(mktemp -d)"
   mkdir -p "$machine/bin" "$machine/journal" "$machine/secrets" "$machine/cache"
   cp "$runner_fakes"/* "$machine/bin/"
-  chmod 2770 "$machine/cache"
-  [ -z "${LEG_CACHE_MODE:-}" ] || chmod "$LEG_CACHE_MODE" "$machine/cache"
   printf '%s\n' "${LEG_JOURNAL-$runner_journal_good}" > "$machine/journal/since-boot"
   case "${LEG_PAIR:-good}" in
   good | runner | open)
@@ -591,10 +609,10 @@ runner_leg() {
     printf 'registration_token: the-registration-token\n' > "$machine/secrets/registration"
     chmod "${LEG_TOKEN_MODE:-400}" "$machine/secrets/registration"
   fi
-  owner="$(stat -c '%U:%G' "$machine/cache")"
   LEG_OUT="$(
     export PATH="$machine/bin:$PATH"
     export LEG_ABSENT="${LEG_ABSENT:-0}" LEG_QUIET="${LEG_QUIET:-}" LEG_JOURNAL_FILE="$machine/journal/since-boot" LEG_JOBS="${LEG_JOBS:-1}" LEG_CORES="${LEG_CORES:-4}"
+    export LEG_CACHE_DIR="$machine/cache" LEG_CACHE_STAT="${LEG_CACHE_STAT-root:forgejo-runner-cache:2770}"
     eval "$runner_verdicts"
     want() { [ "$1" = runner ]; }
     fail=0
@@ -608,7 +626,6 @@ runner_leg() {
     runner_cores="${LEG_CORES:-4}"
     runner_token_path="$machine/secrets/registration"
     runner_cache="$machine/cache"
-    runner_cache_owner="$owner"
     on_expected_system="${LEG_ON_EXPECTED:-}"
     eval "$runner_section"
     echo "LEG_FAILED=$fail"
@@ -668,8 +685,10 @@ LEG_JOBS=4 runner_leg
 leg_refuses "the shared build numbers on the laptop" "one derivation at a time"
 LEG_CORES=8 runner_leg
 leg_refuses "eight threads for a build" "a build gets the machine's threads"
-LEG_CACHE_MODE=755 runner_leg
+LEG_CACHE_STAT=root:forgejo-runner-cache:755 runner_leg
 leg_refuses "a cache tree that is not setgid" "the cache tree is"
+LEG_CACHE_STAT=nixbld1:nixbld:2770 runner_leg
+leg_refuses "a cache tree of another owner" "the cache tree is"
 LEG_JOURNAL="$(grep -v 'declared successfully' <<<"$runner_journal_good")" runner_leg
 leg_refuses "no declaration since boot" "declared itself at the Forgejo"
 LEG_JOURNAL="$runner_journal_good

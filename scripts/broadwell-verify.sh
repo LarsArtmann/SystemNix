@@ -8,7 +8,7 @@
 #   LAN_ADDRESS1=<address/prefix,gateway> LAN_DNS="<ip;ip;>" \
 #   RUNNER=false RUNNER_TOKEN=false RUNNER_URL=<url> RUNNER_UNIT=<unit> \
 #   RUNNER_STATE=<dir> RUNNER_LABELS="<label label>" RUNNER_JOBS=<n> RUNNER_CORES=<n> \
-#   RUNNER_TOKEN_PATH=<path> RUNNER_CACHE=<dir> [RUNNER_CACHE_OWNER=<user:group>] \
+#   RUNNER_TOKEN_PATH=<path> RUNNER_CACHE=<dir> \
 #   [CHECKS=<sections>] [CALL=1] [CRUSH=1] bash -s < scripts/broadwell-verify.sh
 #
 # Every input is the configuration's, read by one evaluation of the broadwell
@@ -64,8 +64,6 @@ runner_jobs=${RUNNER_JOBS:-}
 runner_cores=${RUNNER_CORES:-}
 runner_token_path=${RUNNER_TOKEN_PATH:-}
 runner_cache=${RUNNER_CACHE:-}
-# A stand-in machine cannot own a directory as root (tests/broadwell-deploy-scenarios.sh).
-runner_cache_owner=${RUNNER_CACHE_OWNER:-root:forgejo-runner-cache}
 on_expected_system=''
 checks=${CHECKS:-all}
 call=${CALL:-0}
@@ -505,7 +503,7 @@ if want runner; then
         has "the rendered connection carries the label $label" "^[[:space:]]*-[[:space:]]+${label//:/\\:}[[:space:]]*\$" "$connection"
       done
     fi
-    lacks "the labels carry none of evo-x2's (native)" '(^|[[:space:]])native(:|[[:space:]]|\$)' "$runner_labels"
+    lacks "the labels carry none of evo-x2's (native)" '(^|[[:space:]])native(:|[[:space:]]|$)' "$runner_labels"
     if [[ $runner_token == true ]]; then
       if runner_token_rendered; then
         ok "the registration token is rendered for root alone (0400)"
@@ -522,7 +520,7 @@ if want runner; then
     # As the root leg makes it at every start: owned by the static group the
     # runner joins (a DynamicUser cannot own a directory), setgid so what a
     # job makes inherits the group.
-    equals "the cache tree is root's, of the runner's cache group, setgid" "$runner_cache_owner 2770" "$(stat -c '%U:%G %a' "$runner_cache" 2>/dev/null)"
+    equals "the cache tree is root's, of the runner's cache group, setgid" root:forgejo-runner-cache:2770 "$(stat -c '%U:%G:%a' "$runner_cache" 2>/dev/null | tr -d ' ')"
     check "the ensure timer is active" systemctl is-active "$runner_short-ensure.timer"
     check "the trim timer is active" systemctl is-active "$runner_short-cache-trim.timer"
     equals "the last cache trim ended in success" success "$(systemctl show -p Result --value "$runner_short-cache-trim.service" 2>/dev/null)"
