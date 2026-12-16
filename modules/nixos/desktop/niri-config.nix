@@ -520,6 +520,7 @@ _: {
                 serviceConfig = lib.mkMerge [
                   {
                     Type = "oneshot";
+                    Environment = [ "PRIMARY_USER=${config.users.primaryUser}" ];
                     ExecStart =
                       let
                         polkitMetricsScript = pkgs.writeShellApplication {
@@ -534,6 +535,13 @@ _: {
                           text = ''
                             OUT="/var/lib/prometheus-node-exporter/textfile_collectors/polkit.prom"
                             TEXTFILE_DIR="/var/lib/prometheus-node-exporter/textfile_collectors"
+                            # The unit is global to every user manager: only the
+                            # primary user's run writes, since any other user's
+                            # session-less probe would overwrite the reading with
+                            # session_active 0 and slot_owned 1.
+                            if [ "$(id -un)" != "$PRIMARY_USER" ]; then
+                            exit 0
+                            fi
                             mkdir -p "$TEXTFILE_DIR"
                             # mktemp per run: fixed .tmp names collide with stale
                             # foreign-owned leftovers in this sticky 1777 dir

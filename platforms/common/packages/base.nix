@@ -331,7 +331,7 @@ let
 
   # Linux-specific utilities
   linuxUtilities = lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-    pkgs.jetbrains.idea
+    pkgs.intellij-idea
     pkgs.openaudible
     pkgs.prismlauncher # Minecraft launcher (MultiMC fork)
 

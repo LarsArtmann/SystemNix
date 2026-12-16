@@ -56,6 +56,6 @@
     pkgs.libva-utils # VA-API diagnostics (vainfo)
     # ROCm monitoring
     pkgs.rocmPackages.rocm-smi # Detailed GPU stats, clocks, memory usage
-    pkgs.nvtopPackages.amd # htop-like GPU monitor
+    pkgs.nvtop # htop-like GPU monitor
   ];
 }

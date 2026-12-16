@@ -412,7 +412,7 @@ let
         systemd.services.${runnerName} = {
           preStart = "cp /dev/null ./connection-config.yaml";
           serviceConfig.ExecStartPre = lib.mkOverride 0 (
-            lib.filter (line: !(lib.hasSuffix "-forgejo-runner-broadwell-render" line)) (
+            lib.filter (line: !(lib.hasSuffix "-render/bin/forgejo-runner-broadwell-render" line)) (
               lib.toList installed.systemd.services.${runnerName}.serviceConfig.ExecStartPre
             )
           );

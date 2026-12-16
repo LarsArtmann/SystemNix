@@ -42,7 +42,7 @@
           type = lib.types.package;
           default = pkgs.callPackage ../../../pkgs/knowledge-graph-site.nix {
             src = inputs.knowledge-graph;
-            dotgen = inputs.knowledge-graph.packages.${pkgs.system}.dotgen;
+            dotgen = inputs.knowledge-graph.packages.${pkgs.stdenv.hostPlatform.system}.dotgen;
           };
           defaultText = lib.literalExpression "pkgs.callPackage ./pkgs/knowledge-graph-site.nix (locked knowledge-graph input)";
           description = "Site derivation: the directory Caddy serves (Observable Framework build of the dotgen artifact)";
