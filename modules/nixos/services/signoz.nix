@@ -1124,13 +1124,13 @@ in
                       "${lib.getExe clearMigrationLock}";
                   }
                   (harden {
-                    MemoryMax = lib.mkForce "1G";
+                    MemoryMax = lib.mkForce "1536M";
                     ReadWritePaths = [ cfg.settings.queryService.dataDir ];
                   })
                   (serviceDefaults { RestartSec = "10"; })
                   ioTier.background
                   {
-                    Environment = [ "GOMEMLIMIT=768MiB" ];
+                    Environment = [ "GOMEMLIMIT=1152MiB" ];
                   }
                 ];
               };
