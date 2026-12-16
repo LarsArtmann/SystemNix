@@ -184,7 +184,8 @@ let
       config:
       config.systemd.timers."${runnerName}-ensure".wantedBy == [ "timers.target" ]
       && config.systemd.timers."${runnerName}-ensure".timerConfig.OnBootSec == "2min"
-      && config.systemd.timers."${runnerName}-ensure".timerConfig.OnUnitActiveSec == "5min";
+      && config.systemd.timers."${runnerName}-ensure".timerConfig.OnUnitActiveSec == "1min"
+      && config.systemd.timers."${runnerName}-ensure".timerConfig.AccuracySec == "1s";
     # The tools ride the service's own `path`, the list NixOS writes as the
     # unit's PATH. A `path` inside serviceConfig is a key systemd does not
     # know: it logs one line per entry and ignores them, and a job finds no
@@ -327,7 +328,7 @@ let
     journal = "the job's own progress lands in the journal (debug, as on evo-x2)";
     restart = "restarts always, slowly, with a stop timeout that outlives the drain";
     outsideTheBoot = "the unit is in no boot transaction";
-    ensureTimer = "a timer starts it two minutes after a boot and every five minutes after";
+    ensureTimer = "a timer starts it two minutes after a boot and every minute after";
     tools = "a job finds nix, jq, python3, go, git, nodejs, gzip, gnutar, gcc and curl on PATH, as on evo-x2";
     caches = "the Go and npm caches are on this disk, under the cache tree the unit may write";
     memory = "the jobs' own processes are capped at 5 GB, 3 GB of them swap";
@@ -394,6 +395,11 @@ let
       fact = "the unit back in the boot transaction";
       pin = "outsideTheBoot";
       module = { systemd.services.${runnerName}.wantedBy = lib.mkOverride 0 [ "multi-user.target" ]; };
+    }
+    {
+      fact = "an ensure timer that comes every five minutes";
+      pin = "ensureTimer";
+      module = { systemd.timers."${runnerName}-ensure".timerConfig.OnUnitActiveSec = lib.mkOverride 0 "5min"; };
     }
     {
       fact = "no ensure timer";
