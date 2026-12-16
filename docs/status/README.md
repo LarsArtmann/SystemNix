@@ -1,3 +1,8 @@
+## The architecture catalog is fresh again after 19 days: the causes are fixed and proven live, a Caddy TLS wedge was restarted with approval, and the build-cache recovery's dead fast path is repaired; one build was cancelled by an ungated dispatch
+
+Report: [2026-12-16_03-24_architecture-catalog-fresh-again-after-19-days-hub-ci-outage-three-causes-caddy-tls-wedge-restarted-buildcache-recovery-fast-path-fixed-live-status-self-review.md](./2026-12-16_03-24_architecture-catalog-fresh-again-after-19-days-hub-ci-outage-three-causes-caddy-tls-wedge-restarted-buildcache-recovery-fast-path-fixed-live-status-self-review.md)
+Hub run #677 (2026-12-15 19:57 to 21:09) is the first green build since #464; the 22:00 sync served it and `architecture_catalog_fresh` reads 1. The outage had a docs-index gate and a vendored erraudit tarball deleted by an auto-commit (restored, guarded since), crm's placeholder vendor hashes and a non-compiling tip, a Caddy certificate-maintenance panic that hung every TLS handshake for 1 h 47 min (restarted 17:57:49), and deploys that killed the runner's job because the build-cache recovery's healthy fast path compared device numbers through a bare `stat` on a by-id symlink (fixed, live since 22:22). The post-deploy WARN now names the stale leg. Open: the Caddy nil dereference, the hub's dispatch guard and alert channel, three questions for the owner.
+
 ## Helium passkeys, full status: the wave was deployed at 22:14 and the keepassxc unit is invalid (three `ExecStart=` lines), so KeePassXC has been down since; the polkit reload and the two gauges are live and proven; what was forgotten, 34 next steps, 3 questions (2026-12-16 03:25)
 
 Report: [2026-12-16_03-25_helium-passkeys-full-status-wave-deployed-22-14-keepassxc-unit-invalid-three-execstart-lines-keePassxc-down-polkit-reload-and-gauges-live-proven-what-was-forgotten-34-next-steps-3-questions.md](./2026-12-16_03-25_helium-passkeys-full-status-wave-deployed-22-14-keepassxc-unit-invalid-three-execstart-lines-keePassxc-down-polkit-reload-and-gauges-live-proven-what-was-forgotten-34-next-steps-3-questions.md)
@@ -490,6 +495,7 @@ routes). Two harness defects found and fixed (a build sandbox has no `/usr/bin/e
 last leg). Not in the shared tree, not deployed (generation 1043 still runs the gen-1042 bridge). Harvest: nothing
 minted; the queue row "llama-chat router mode starves its own socket" and two library rows carry an IN FLIGHT or
 UPDATE clause.
+
 ## Live pool addendum (2026-12-08 23:47, SEV1 bridge batch: self-review and full status)
 
 One STATUS report with the self-review on task `000001a24b5a0f5cc4f7bde7d54900000000` (owner-requested, report-then-wait):
