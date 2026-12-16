@@ -15,8 +15,16 @@
 # of its states; the real host is read only as an implication, so the test
 # does not flip on the day its age recipient is registered.
 #
+# And the Forgejo runner (platforms/nixos/broadwell/forgejo-runner.nix,
+# 2026-12-16): its shape as pins that are FUNCTIONS of a configuration, each
+# asked of the installed one and of one broken on purpose (a pin that stays
+# true when its fact is broken proves nothing), the rule that decides when the
+# registration token is declared, and the registration leg itself against a
+# fake forgejo.
+#
 # tests/test-broadwell-boot.nix boots the installed profile and proves it
-# comes back after a reboot, on the same address.
+# comes back after a reboot, on the same address. tests/test-broadwell-runner.nix
+# boots it beside a Forgejo and lets a job run.
 {
   pkgs,
   inputs,
@@ -38,6 +46,38 @@ let
   armed = installed.broadwell.crush.clientKeyArmed;
   declaredKeys = builtins.attrNames installed.sops.secrets;
   clientKey = "ai-meter-client-key";
+  registration = "forgejo-runner-registration";
+
+  # The Forgejo runner as the machine runs it, and its registration leg: the
+  # one pre-start line that carries the register script, which names its
+  # inputs as arguments (`+<script> <runner binary> <state directory> <token file>`).
+  runner = installed.broadwell.forgejoRunner;
+  runnerService = config: config.systemd.services."forgejo-runner-broadwell";
+  registerLine =
+    config:
+    builtins.head (
+      builtins.filter (line: lib.hasInfix "-forgejo-runner-broadwell-register/bin/" line) (
+        lib.toList (runnerService config).serviceConfig.ExecStartPre
+      )
+    );
+  registerScript = config: lib.removePrefix "+" (builtins.elemAt (lib.splitString " " (registerLine config)) 0);
+  # The lines of a file where the last one wins (nix.conf).
+  linesStartingWith =
+    prefix: text: builtins.filter (line: lib.hasPrefix prefix line) (lib.splitString "\n" text);
+  # The position of the first line ending in a text, -1 when there is none.
+  positionOf =
+    suffix: lines:
+    let
+      walk =
+        index: rest:
+        if rest == [ ] then
+          -1
+        else if lib.hasSuffix suffix (builtins.head rest) then
+          index
+        else
+          walk (index + 1) (builtins.tail rest);
+    in
+    walk 0 lines;
 
   larsHome = installed.home-manager.users.lars;
   rcText = larsHome.xdg.configFile."crush/crushrc".text;
@@ -77,8 +117,16 @@ let
       r: "        - recipient: ${r}\n          enc: |\n            LS0tCg==\n"
     ) recipients
     + "    mac: ENC[AES256_GCM,data:x]\nclient_key: ENC[AES256_GCM,data:y]\n";
-  ruleWith =
-    sopsYamlText: keyFileText:
+  # The real module over the files a case brings: the `.sops.yaml` text, the
+  # client key's text, and the registration file's text ("" for a file
+  # encrypted for nobody, null for no file at all).
+  evaluated =
+    {
+      sopsYamlText,
+      keyFileText,
+      registrationFileText ? null,
+      extra ? [ ],
+    }:
     (lib.nixosSystem {
       inherit system;
       modules = [
@@ -94,10 +142,292 @@ let
           broadwell.crush.sopsYaml = pkgs.writeText "sops.yaml" sopsYamlText;
           broadwell.crush.clientKeyFile = pkgs.writeText "ai-meter-broadwell.yaml" keyFileText;
         }
-      ];
-    }).config.broadwell.crush;
+      ]
+      ++ lib.optional (registrationFileText != null) {
+        broadwell.forgejoRunner.registrationFile = pkgs.writeText "forgejo-runner-broadwell.yaml" registrationFileText;
+      }
+      ++ lib.optional (registrationFileText == null) { broadwell.forgejoRunner.registrationFile = null; }
+      ++ extra;
+    }).config;
+  ruleWith =
+    sopsYamlText: keyFileText:
+    (evaluated { inherit sopsYamlText keyFileText; }).broadwell.crush;
+  registrationArmedWith =
+    sopsYamlText: registrationFileText:
+    (evaluated { inherit sopsYamlText registrationFileText; keyFileText = ""; }).broadwell.forgejoRunner.registrationArmed;
   armedWith = sopsYamlText: keyFileText: (ruleWith sopsYamlText keyFileText).clientKeyArmed;
   recipientWith = sopsYamlText: keyFileText: (ruleWith sopsYamlText keyFileText).ageRecipient;
+
+  # Every runner pin is a function of a configuration. `cases` asks each one
+  # of the installed configuration, and again of one whose fact is broken on
+  # purpose (the mutations below): the pin that names the fact must be the one
+  # that fails.
+  runnerName = "forgejo-runner-broadwell";
+  runnerOf = config: config.services.forgejo-runner.instances.broadwell.settings;
+  runnerPins = {
+    label = config: (runnerOf config).runner.labels == [ "broadwell:host" ];
+    capacity = config: (runnerOf config).runner.capacity == 1;
+    connection =
+      config:
+      builtins.attrNames (runnerOf config).server.connections == [ "default" ]
+      && (runnerOf config).server.connections.default == {
+        url = "https://forgejo.${config.networking.domain}";
+        uuid = "@UUID@";
+        token = "@TOKEN@";
+      };
+    drain = config: (runnerOf config).runner.shutdown_timeout == "60s";
+    journal = config: (runnerOf config).log.level == "debug";
+    restart =
+      config:
+      (runnerService config).serviceConfig.Restart == "always"
+      && (runnerService config).serviceConfig.RestartSec == "30s"
+      && (runnerService config).serviceConfig.TimeoutStopSec == "120s";
+    outsideTheBoot = config: (runnerService config).wantedBy == [ ];
+    ensureTimer =
+      config:
+      config.systemd.timers."${runnerName}-ensure".wantedBy == [ "timers.target" ]
+      && config.systemd.timers."${runnerName}-ensure".timerConfig.OnBootSec == "2min"
+      && config.systemd.timers."${runnerName}-ensure".timerConfig.OnUnitActiveSec == "5min";
+    tools =
+      config:
+      builtins.all (
+        tool: builtins.elem tool (map (package: package.pname or package.name) (runnerService config).serviceConfig.path)
+      ) [
+        "nix"
+        "jq"
+        "python3"
+        "go"
+        "git"
+        "nodejs"
+        "gzip"
+        "gnutar"
+        "gcc"
+        "curl"
+      ];
+    caches =
+      config:
+      let
+        service = (runnerService config).serviceConfig;
+        root = config.broadwell.forgejoRunner.cacheRoot;
+      in
+      service.Environment == [
+        "GOMODCACHE=${root}/gomodcache"
+        "GOCACHE=${root}/gocache"
+        "npm_config_cache=${root}/npm"
+      ]
+      && service.ReadWritePaths == [ root ]
+      && service.UMask == "002"
+      && service.SupplementaryGroups == [ "forgejo-runner-cache" ];
+    memory =
+      config:
+      (runnerService config).serviceConfig.MemoryMax == "5G"
+      && (runnerService config).serviceConfig.MemorySwapMax == "3G";
+    anonymous = config: (runnerService config).serviceConfig.DynamicUser == true;
+    start =
+      config:
+      lib.toList (runnerService config).serviceConfig.ExecStart
+      == [
+        "${config.services.forgejo-runner.package}/bin/${config.services.forgejo-runner.package.meta.mainProgram} daemon --config ${config.broadwell.forgejoRunner.stateDir}/connection-config.yaml"
+      ];
+    # The pre-start lines in their order: register (once, root), the cache
+    # tree (root), then the render, which needs the pair. `preStart` is where
+    # the module system puts a script FIRST.
+    order =
+      config:
+      let
+        lines = lib.toList (runnerService config).serviceConfig.ExecStartPre;
+        first = positionOf "-forgejo-runner-broadwell-register/bin/forgejo-runner-broadwell-register /nix/store/" lines;
+      in
+      builtins.length lines == 3
+      && first == 0
+      && lib.hasSuffix "-forgejo-runner-broadwell-cache" (builtins.elemAt lines 1)
+      && lib.hasSuffix "-forgejo-runner-broadwell-render" (builtins.elemAt lines 2)
+      && lib.hasPrefix "+" (builtins.elemAt lines 0)
+      && lib.hasPrefix "+" (builtins.elemAt lines 1)
+      && !(lib.hasPrefix "+" (builtins.elemAt lines 2))
+      && (runnerService config).preStart == "";
+    nixLimits =
+      config:
+      builtins.length (linesStartingWith "build-max-jobs" config.nix.extraOptions) == 2
+      && lib.last (linesStartingWith "build-max-jobs" config.nix.extraOptions) == "build-max-jobs = 1"
+      && lib.last (linesStartingWith "cores" config.nix.extraOptions) == "cores = 4";
+    storeCap = config: config.nix.settings.max-free == 150 * 1024 * 1024 * 1024;
+    trim =
+      config:
+      let
+        service = config.systemd.services."${runnerName}-cache-trim";
+        root = config.broadwell.forgejoRunner.cacheRoot;
+      in
+      config.systemd.timers."${runnerName}-cache-trim".wantedBy == [ "timers.target" ]
+      && builtins.elem "CI_CACHE_ROOT=${root}" service.serviceConfig.Environment
+      && builtins.elem "CI_CACHE_LIMIT_BYTES=${toString config.broadwell.forgejoRunner.cacheLimitBytes}" service.serviceConfig.Environment
+      && builtins.elem "CI_CACHE_BUSY_CGROUP=/sys/fs/cgroup/system.slice/${config.broadwell.forgejoRunner.unit}/cgroup.procs" service.serviceConfig.Environment
+      && service.serviceConfig.ReadWritePaths == [ root ];
+    identity =
+      config:
+      config.broadwell.forgejoRunner.unit == "${runnerName}.service"
+      && config.broadwell.forgejoRunner.stateDir == "/var/lib/forgejo-runner/broadwell"
+      && config.broadwell.forgejoRunner.registrationTokenPath == "/run/secrets/${registration}"
+      && config.broadwell.forgejoRunner.cacheRoot == "/var/lib/forgejo-runner-cache";
+  };
+  runnerSays = {
+    label = "the label is broadwell alone, in host mode (native is evo-x2's)";
+    capacity = "one job at a time (two cores)";
+    connection = "one connection, to evo-x2's Forgejo by its LAN name, with placeholders for the pair";
+    drain = "a running job gets a minute to finish on a restart";
+    journal = "the job's own progress lands in the journal (debug, as on evo-x2)";
+    restart = "restarts always, slowly, with a stop timeout that outlives the drain";
+    outsideTheBoot = "the unit is in no boot transaction";
+    ensureTimer = "a timer starts it two minutes after a boot and every five minutes after";
+    tools = "a job finds nix, jq, python3, go, git, nodejs, gzip, gnutar, gcc and curl on PATH, as on evo-x2";
+    caches = "the Go and npm caches are on this disk, under the cache tree the unit may write";
+    memory = "the jobs' own processes are capped at 5 GB, 3 GB of them swap";
+    anonymous = "the runner is a dynamic user: no account, no home of an owner";
+    start = "the daemon runs on the rendered connection, not on the store copy";
+    order = "register, then the cache tree, then the render";
+    nixLimits = "nix builds one derivation at a time, four threads each, and the shared numbers come first";
+    storeCap = "the daily GC keeps 150 GB free for a CI store";
+    trim = "the cache tree is trimmed daily by the shared script, which waits while a job runs";
+    identity = "the state directory, the token path and the cache root are where the runbook says";
+  };
+  runnerCases = map (pin: {
+    name = "runner: ${runnerSays.${pin}}";
+    pass = runnerPins.${pin} installed;
+  }) (builtins.attrNames runnerPins);
+
+  # The installed configuration with one fact broken on purpose.
+  brokenConfig =
+    module: (inputs.self.nixosConfigurations.broadwell.extendModules { modules = [ module ]; }).config;
+  theNativeLabel = {
+    services.forgejo-runner.instances.broadwell.settings.runner.labels = [
+      "broadwell:host"
+      "native:host"
+    ];
+  };
+  mutations = [
+    {
+      fact = "the native label on the runner";
+      pin = "label";
+      module = theNativeLabel;
+    }
+    {
+      fact = "two slots";
+      pin = "capacity";
+      module = { services.forgejo-runner.instances.broadwell.settings.runner.capacity = 2; };
+    }
+    {
+      fact = "another Forgejo";
+      pin = "connection";
+      module = { broadwell.forgejoRunner.url = "https://forgejo.example.org"; };
+    }
+    {
+      fact = "a kill instead of a drain";
+      pin = "drain";
+      module = { services.forgejo-runner.instances.broadwell.settings.runner.shutdown_timeout = "0s"; };
+    }
+    {
+      fact = "a quiet journal";
+      pin = "journal";
+      module = { services.forgejo-runner.instances.broadwell.settings.log.level = "info"; };
+    }
+    {
+      fact = "a restart rule for failures only";
+      pin = "restart";
+      module = { systemd.services.${runnerName}.serviceConfig.Restart = lib.mkOverride 0 "on-failure"; };
+    }
+    {
+      fact = "the unit back in the boot transaction";
+      pin = "outsideTheBoot";
+      module = { systemd.services.${runnerName}.wantedBy = lib.mkOverride 0 [ "multi-user.target" ]; };
+    }
+    {
+      fact = "no ensure timer";
+      pin = "ensureTimer";
+      module = { systemd.timers."${runnerName}-ensure".wantedBy = lib.mkOverride 0 [ ]; };
+    }
+    {
+      fact = "no go on the job PATH";
+      pin = "tools";
+      module =
+        { pkgs, ... }:
+        {
+          systemd.services.${runnerName}.path = lib.mkForce [
+            pkgs.nix
+            pkgs.jq
+            pkgs.python3
+            pkgs.git
+            pkgs.nodejs
+            pkgs.gzip
+            pkgs.gnutar
+            pkgs.gcc
+            pkgs.curl
+          ];
+        };
+    }
+    {
+      fact = "a cache in a directory of evo-x2's";
+      pin = "caches";
+      module = {
+        systemd.services.${runnerName}.serviceConfig.Environment = lib.mkForce [
+          "GOMODCACHE=/mnt/buildcache/ci-runner-cache/gomodcache"
+        ];
+      };
+    }
+    {
+      fact = "no memory cap";
+      pin = "memory";
+      module = { systemd.services.${runnerName}.serviceConfig.MemoryMax = lib.mkForce null; };
+    }
+    {
+      fact = "a named account";
+      pin = "anonymous";
+      module = { systemd.services.${runnerName}.serviceConfig.DynamicUser = lib.mkForce false; };
+    }
+    {
+      fact = "the daemon on the store copy";
+      pin = "start";
+      module = { systemd.services.${runnerName}.serviceConfig.ExecStart = lib.mkOverride 0 "/run/current-system/sw/bin/true"; };
+    }
+    {
+      fact = "the render in preStart, before the registration";
+      pin = "order";
+      module = {
+        systemd.services.${runnerName}.preStart = "cp /dev/null ./connection-config.yaml";
+        systemd.services.${runnerName}.serviceConfig.ExecStartPre = lib.mkOverride 0 (
+          lib.filter (line: !(lib.hasSuffix "-forgejo-runner-broadwell-render" line)) (
+            lib.toList installed.systemd.services.${runnerName}.serviceConfig.ExecStartPre
+          )
+        );
+      };
+    }
+    {
+      fact = "the shared build numbers";
+      pin = "nixLimits";
+      module = { nix.extraOptions = lib.mkForce "build-max-jobs = 4\ncores = 8\n"; };
+    }
+    {
+      fact = "the shared store cap";
+      pin = "storeCap";
+      module = { nix.settings.max-free = lib.mkForce (30 * 1024 * 1024 * 1024); };
+    }
+    {
+      fact = "a trim timer nobody wants";
+      pin = "trim";
+      module = { systemd.timers."${runnerName}-cache-trim".wantedBy = lib.mkOverride 0 [ ]; };
+    }
+    {
+      fact = "a token path of another name";
+      pin = "identity";
+      module = { broadwell.forgejoRunner.registrationTokenPath = lib.mkOverride 0 "/run/secrets/another"; };
+    }
+  ];
+  mutationCases =
+    map
+      (mutation: {
+        name = "runner pin refuses ${mutation.fact}";
+        pass = !(runnerPins.${mutation.pin} (brokenConfig mutation.module));
+      })
+      mutations;
 
   cases = [
     {
@@ -300,15 +630,21 @@ let
         && !lib.hasInfix "\n " dnsblockdCaPem;
     }
     {
-      name = "installed: while unarmed, no secret is declared";
-      pass = armed || declaredKeys == [ ];
+      name = "installed: each secret is declared only once its file is armed (the client key, the runner's registration token)";
+      pass =
+        (armed || !builtins.elem clientKey declaredKeys)
+        && (runner.registrationArmed || !builtins.elem registration declaredKeys);
+    }
+    {
+      name = "installed: no secret is declared beyond the client key and the runner's registration token";
+      pass = builtins.all (key: key == clientKey || key == registration) declaredKeys;
     }
     {
       name = "installed: once armed, exactly the ai-meter client key is declared for lars, and no provider key";
       pass =
         !armed
         || (
-          lib.sort builtins.lessThan declaredKeys == [ clientKey ]
+          builtins.filter (key: key != registration) declaredKeys == [ clientKey ]
           && installed.sops.secrets.${clientKey}.sopsFile == installed.broadwell.crush.clientKeyFile
           && installed.sops.secrets.${clientKey}.key == "client_key"
           && installed.sops.secrets.${clientKey}.owner == "lars"
@@ -344,6 +680,45 @@ let
       pass =
         recipientWith (sopsYaml null) (keyFile [ ]) == ""
         && recipientWith (sopsYaml (recipient "b")) (keyFile [ (recipient "e") ]) == recipient "b";
+    }
+    {
+      name = "runner: the forgejo name is one the fleet's DNS list carries";
+      pass = builtins.elem "forgejo" dnsLocal.localSubdomains;
+    }
+    {
+      name = "runner: every assertion of the installed configuration holds";
+      pass = builtins.all (assertion: assertion.assertion) installed.assertions;
+    }
+  ]
+  ++ runnerCases
+  ++ mutationCases
+  ++ [
+    {
+      # The label is refused where it is written, before anything is built.
+      name = "runner: the native label is refused at evaluation";
+      pass = builtins.any (assertion: !assertion.assertion) (brokenConfig theNativeLabel).assertions;
+    }
+    {
+      name = "runner arming rule: no registration file, not armed";
+      pass = registrationArmedWith (sopsYaml (recipient "b")) null == false;
+    }
+    {
+      name = "runner arming rule: anchor registered, file encrypted for nobody, not armed";
+      pass = registrationArmedWith (sopsYaml (recipient "b")) "" == false;
+    }
+    {
+      name = "runner arming rule: anchor registered, file not encrypted for it, not armed";
+      pass = registrationArmedWith (sopsYaml (recipient "b")) (keyFile [ (recipient "e") ]) == false;
+    }
+    {
+      name = "runner arming rule: anchor registered and file encrypted for it, armed";
+      pass = registrationArmedWith (sopsYaml (recipient "b")) (keyFile [ (recipient "b") ]);
+    }
+    {
+      name = "runner arming rule: no anchor, file encrypted for the key of a former installation, not armed";
+      pass =
+        registrationArmedWith (sopsYaml null) (keyFile [ (recipient "b") ]) == false
+        && registrationArmedWith (sopsYaml (recipient "n")) (keyFile [ (recipient "b") ]) == false;
     }
   ];
   broken = map (case: case.name) (builtins.filter (case: !case.pass) cases);
@@ -415,6 +790,100 @@ let
     lid_mk c closed 600
     mv "$lid_fake/c/backlight" "$lid_fake/c/backlight-away"
     lid_run c
+
+    # The runner's registration leg (platforms/nixos/broadwell/forgejo-runner.nix)
+    # against a fake forgejo: `act_runner` is a script that records its
+    # arguments and answers as `register` does, with a .runner file holding
+    # the pair. The script under test is the one the unit runs.
+    reg=$(mktemp -d)
+    mkdir -p "$reg/bin" "$reg/first" "$reg/second" "$reg/refused" "$reg/no-pair" "$reg/leftover"
+    cat > "$reg/bin/act_runner" <<'FAKE'
+    #!/bin/sh
+    echo "act_runner $*" >> "$REG/calls"
+    if [ "''${REGISTER_FAILS:-0}" = 1 ]; then
+      echo "fake forgejo: the token is not valid" >&2
+      exit 1
+    fi
+    if [ "''${REGISTER_NO_PAIR:-0}" = 1 ]; then
+      echo '{"id":1,"name":"broadwell"}' > .runner
+    else
+      echo '{"id":1,"uuid":"11111111-2222-3333-4444-555555555555","token":"the-runner-secret","name":"broadwell"}' > .runner
+    fi
+FAKE
+    chmod +x "$reg/bin/act_runner"
+    printf 'registration_token: the-registration-token\n' > "$reg/token.yaml"
+    printf 'registration_token:  spaced-token  \n' > "$reg/spaced.yaml"
+    echo "another_key: x" > "$reg/nokey.yaml"
+    # reg_rc <state directory> <token file> [VARIABLE=value ...]: the leg once. Prints the exit code, the output in $REG/out.
+    reg_rc() {
+      local state=$1 token_file=$2
+      shift 2
+      env REG="$reg" "$@" "${registerScript installed}" "$reg/bin/act_runner" "$state" "$token_file" > "$reg/out" 2>&1
+      echo $?
+    }
+    reg_must() { # <what> <state directory> <token file> [VARIABLE=value ...]
+      local what=$1
+      shift
+      rc=$(reg_rc "$@")
+      test "$rc" = 0 || fail "register, $what: exit code $rc: $(cat "$reg/out")"
+    }
+    reg_must_not() {
+      local what=$1
+      shift
+      rc=$(reg_rc "$@")
+      test "$rc" != 0 || fail "register, $what: it exited 0: $(cat "$reg/out")"
+    }
+
+    : > "$reg/calls"
+    reg_must "a first start with a token" "$reg/first" "$reg/token.yaml"
+    test "$(cat "$reg/first/.uuid")" = 11111111-2222-3333-4444-555555555555 \
+      || fail "register: .uuid is not the uuid the forgejo answered"
+    test "$(cat "$reg/first/.token")" = the-runner-secret \
+      || fail "register: .token is not the token the forgejo answered"
+    test "$(stat -c '%a' "$reg/first/.uuid")" = 400 && test "$(stat -c '%a' "$reg/first/.token")" = 400 \
+      || fail "register: the pair is readable by others than its owner"
+    test "$(stat -c '%u:%g' "$reg/first/.token")" = "$(stat -c '%u:%g' "$reg/first")" \
+      || fail "register: the pair is not owned like the state directory (the unit's user could not read it)"
+    test ! -e "$reg/first/.runner" || fail "register: the .runner file is left beside the pair (a second connection source)"
+    want="act_runner register --no-interactive --instance ${runner.url} --name broadwell --labels broadwell:host --token the-registration-token"
+    test "$(cat "$reg/calls")" = "$want" \
+      || fail "register: the forgejo was asked as: $(cat "$reg/calls")"
+    ! grep -q "nothing to do" "$reg/out" || fail "register: a first start said there was nothing to do"
+    grep -q "the identity is written" "$reg/out" || fail "register: a first start does not say what it did: $(cat "$reg/out")"
+    ! grep -q the-runner-secret "$reg/out" || fail "register: the runner's own token is printed"
+    ! grep -q the-registration-token "$reg/out" || fail "register: the registration token is printed"
+
+    : > "$reg/calls"
+    reg_must "a second start" "$reg/first" "$reg/token.yaml"
+    test ! -s "$reg/calls" || fail "register: a second start asked the forgejo again"
+    grep -q "nothing to do" "$reg/out" || fail "register: a second start does not say the identity is there: $(cat "$reg/out")"
+    test "$(cat "$reg/first/.token")" = the-runner-secret || fail "register: a second start changed the identity"
+
+    reg_must "a token with spaces around it" "$reg/second" "$reg/spaced.yaml"
+    test "$(cat "$reg/second/.token")" = the-runner-secret || fail "register: a token with spaces around it was not read"
+    grep -q -- "--token spaced-token" "$reg/calls" || fail "register: the spaces of the token were not cut: $(cat "$reg/calls")"
+
+    : > "$reg/calls"
+    reg_must_not "no identity and no token file" "$reg/refused" "$reg/absent.yaml"
+    grep -q "docs/services/broadwell.md" "$reg/out" || fail "register: without a token it does not name the runbook: $(cat "$reg/out")"
+    test ! -s "$reg/calls" || fail "register: it asked the forgejo without a token"
+    test ! -e "$reg/refused/.uuid" && test ! -e "$reg/refused/.token" || fail "register: it wrote an identity without a token"
+    reg_must_not "a token file without the key" "$reg/refused" "$reg/nokey.yaml"
+    test ! -s "$reg/calls" || fail "register: it asked the forgejo with a token file that holds no token"
+    reg_must_not "a forgejo that refuses" "$reg/refused" "$reg/token.yaml" REGISTER_FAILS=1
+    grep -q "the token is not valid" "$reg/out" || fail "register: the forgejo's reason is not in the output"
+    test ! -e "$reg/refused/.uuid" && test ! -e "$reg/refused/.token" || fail "register: a refused registration still wrote an identity"
+    reg_must_not "a forgejo that answers without the pair" "$reg/no-pair" "$reg/token.yaml" REGISTER_NO_PAIR=1
+    test ! -e "$reg/no-pair/.uuid" && test ! -e "$reg/no-pair/.token" \
+      || fail "register: an answer without the pair still wrote an identity"
+    test ! -e "$reg/no-pair/.runner" || fail "register: an answer without the pair leaves a .runner behind"
+
+    # A registration left over from an earlier attempt (another instance,
+    # another pair) is not carried into this one.
+    echo '{"uuid":"99999999-9999-9999-9999-999999999999","token":"stale"}' > "$reg/leftover/.runner"
+    reg_must "a leftover .runner" "$reg/leftover" "$reg/token.yaml"
+    test "$(cat "$reg/leftover/.token")" = the-runner-secret || fail "register: a leftover .runner is reused"
+
     touch $out
   '';
 in

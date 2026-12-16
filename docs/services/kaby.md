@@ -125,6 +125,11 @@ Nothing of this ran on the box: the first boot is still the first proof. The scr
    `EFI/BOOT/BOOTX64.EFI`; `/nix/var/nix/profiles/system` is the toplevel. Then unmount, `rmdir /mnt/kaby`,
    `udisksctl power-off -b /dev/sde`.
 
+**The first-boot proof of this disk differs from step 5 of the image path:** `ssh root@192.168.1.152 readlink
+/run/current-system` must print `/nix/store/1yn7sdp83i61wmgicinmnmf9lx8bycdq-nixos-system-kaby-27.05.20261209.a349d4b`.
+That is not the toplevel `nix eval --raw .#nixosConfigurations.kaby.config.system.build.toplevel` prints, because the
+override changes the derivation, so the equality of the image path holds again only after the first `deploy-kaby`.
+
 **Why the override belongs in every install that runs on another machine:** `nixos-enter` binds `/sys` into its chroot
 RECURSIVELY, so bootctl inside can reach the EFI variables of the machine that runs the installer. With the option at
 its default, `true`, `bootctl install` would have written a boot entry for the USB disk into evo-x2's firmware and put
