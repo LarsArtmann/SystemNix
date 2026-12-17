@@ -688,6 +688,91 @@ if want runner; then
   fi
 fi
 
+# NetBird (platforms/nixos/broadwell/netbird.nix): is this machine a peer of
+# the owner's mesh. Declared is not enrolled: the enrollment needs a key only
+# the owner can mint (docs/services/broadwell.md, "NetBird"), and until its
+# file is armed for this host the daemon runs and is no peer, which is a
+# state, not a fault. What is never printed: the key file. Of the journal
+# only the login unit's own last lines are shown.
+netbird_says() { jq -r "$1" <<<"$netbird_json" 2>/dev/null; }
+if want netbird; then
+  if [[ $netbird_declared != true ]]; then
+    info "NetBird: the configuration declares no client"
+  elif ! systemctl cat "$netbird_unit" >/dev/null 2>&1; then
+    # A generation from before the client has no unit to ask.
+    if [[ $on_expected_system == 1 ]]; then
+      bad "the configuration declares the NetBird client, but the running system has no unit $netbird_unit"
+    else
+      info "no unit $netbird_unit on the running system: a generation from before the client (the switch brings it)"
+    fi
+  else
+    netbird_cli=${netbird_unit%.service}
+    # The daemon is Restart = always: a moment after a switch or a boot it
+    # is still starting. Give an activation up to a minute.
+    state="$(systemctl is-active "$netbird_unit" 2>/dev/null)"
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+      [[ $state == activating ]] || break
+      sleep 5
+      state="$(systemctl is-active "$netbird_unit" 2>/dev/null)"
+    done
+    equals "the NetBird daemon is active ($netbird_unit)" active "$state"
+    # What the daemon says, in its own words, read as JSON (status --json).
+    netbird_json="$("$netbird_cli" status --json 2>/dev/null || true)"
+    daemon_status="$(netbird_says '.daemonStatus // ""')"
+    # With the key armed the login starts with the switch: a refused key, or
+    # a control plane that does not answer, is read as such after a minute.
+    if [[ $netbird_armed == true && $daemon_status != Connected && $state == active ]]; then
+      for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        sleep 5
+        netbird_json="$("$netbird_cli" status --json 2>/dev/null || true)"
+        daemon_status="$(netbird_says '.daemonStatus // ""')"
+        [[ $daemon_status == Connected ]] && break
+      done
+    fi
+    if [[ $daemon_status == Connected ]]; then
+      ok "NetBird is connected (Daemon status: Connected)"
+      info "mesh: address $(netbird_says '.netbirdIp // "?"'), name $(netbird_says '.fqdn // "?"'); control plane $(netbird_says '.management.url // "?"'): $(netbird_says 'if .management.connected then "connected" else "not connected" end'), signal $(netbird_says 'if .signal.connected then "connected" else "not connected" end'); relays $(netbird_says '.relays.available // 0') of $(netbird_says '.relays.total // 0') available; peers $(netbird_says '.peers.connected // 0') of $(netbird_says '.peers.total // 0') connected"
+      info "peers: $(netbird_says '[.peers.details[]? | "\(.fqdn) \(.status) (\(.connectionType))"] | join("; ")' | cut -c1-300)"
+      has "the daemon asks the control plane the configuration names" "NB_MANAGEMENT_URL=$netbird_management" "$(systemctl show -p Environment --value "$netbird_unit" 2>/dev/null)"
+      equals "the mesh interface is up ($netbird_interface)" up "$(cat "/sys/class/net/$netbird_interface/operstate" 2>/dev/null)"
+      netbird_config="$(cat "/etc/$netbird_cli/config.d/50-nixos.json" 2>/dev/null)"
+      if [[ $netbird_mesh != true ]]; then
+        has "NetBird routes none of this machine's traffic (DisableClientRoutes)" '"DisableClientRoutes":[[:space:]]*true' "$netbird_config"
+        has "NetBird does not manage this machine's DNS (DisableDNS)" '"DisableDNS":[[:space:]]*true' "$netbird_config"
+        # This machine is IN the LAN the mesh routes to: its subnet is reached
+        # by its own cable, and by nothing else.
+        device="$(awk '{print $5; exit}' <<<"$(ip -4 route show default)")"
+        IFS=./ read -r o1 o2 o3 o4 lan_prefix <<<"${lan_address1%%,*}"
+        lan_net=$(((o1 << 24) + (o2 << 16) + (o3 << 8) + o4 & 0xffffffff << (32 - lan_prefix)))
+        lan_subnet="$((lan_net >> 24)).$((lan_net >> 16 & 255)).$((lan_net >> 8 & 255)).$((lan_net & 255))/$lan_prefix"
+        equals "the LAN ($lan_subnet) is reached through $device alone: the mesh routes nothing here" "$device " "$(ip -4 route show "$lan_subnet" 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1)}' | sort -u | tr '\n' ' ')"
+      fi
+    elif [[ $netbird_armed != true ]]; then
+      info "not enrolled yet: no enrollment key is armed for this host, so no login is declared (docs/services/broadwell.md, \"NetBird\"); the daemon says: ${daemon_status:-nothing}"
+    else
+      bad "NetBird is not connected, although the enrollment key is armed (the daemon says: ${daemon_status:-nothing}; waited a minute)"
+    fi
+    if [[ $netbird_armed == true ]]; then
+      login_state="$(systemctl is-active "$netbird_login_unit" 2>/dev/null)"
+      info "the login unit ($netbird_login_unit): $login_state"
+      # is-failed answers 0 exactly when the unit is failed. A login that
+      # retries (no control plane answers, or the key is refused) is
+      # "activating", and what it says is read above.
+      if systemctl is-failed --quiet "$netbird_login_unit" >/dev/null 2>&1; then
+        bad "the login unit failed ($netbird_login_unit): the enrollment key may be refused or expired"
+      else
+        ok "the login unit is not failed ($netbird_login_unit: $login_state)"
+      fi
+      if [[ $daemon_status != Connected ]]; then
+        journalctl -u "$netbird_login_unit" -b --no-pager -q -o cat -n 6 2>/dev/null | sed 's/^/      /'
+      fi
+      equals "the enrollment key is rendered for root alone (0400)" "root root 400" "$(stat -c '%U %G %a' "$netbird_key_path" 2>/dev/null)"
+    else
+      check "no login is declared: no enrollment key is armed" test "$(systemctl cat "$netbird_login_unit" >/dev/null 2>&1; echo $?)" != 0
+    fi
+  fi
+fi
+
 # The metered calls themselves, on request. Measured on 2026-12-15 through the
 # door: the direct completion is a few tokens, and the headless `crush run`
 # sends about 25,000 prompt tokens (its own system prompt) and makes a side
