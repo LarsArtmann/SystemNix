@@ -513,7 +513,7 @@ _: {
                   name = "Caddy";
                   group = "Infrastructure";
                   url = "http://127.0.0.1:${toString ports.caddy-metrics}/metrics";
-                  alerts = discordAlert "Caddy reverse proxy down — all services unreachable";
+                  alerts = discordAlert "Caddy down or its loopback metrics listener (:2019) not answering. If the home.lan sites still load, only the listener is broken and no caddy metrics reach SigNoz; if nothing loads, every service is unreachable. Check: journalctl -u caddy, then docs/runbooks/monitoring-runbook.md";
                 })
                 (mkHttpCheck {
                   name = "Pocket ID";
