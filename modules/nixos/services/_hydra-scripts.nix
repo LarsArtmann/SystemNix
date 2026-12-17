@@ -86,7 +86,7 @@ rec {
           pick "hydraJobs" (missing "hydraJobs")
         else
           pick "hydraJobs" (pick "checks" (missing "hydraJobs or checks"));
-      wanted = b.filter (name: name != "") (b.split " " only);
+      wanted = b.filter (name: name != "") (b.filter b.isString (b.split " " only));
       names = b.attrNames set;
       unknown = b.filter (name: !b.elem name names) wanted;
     in
