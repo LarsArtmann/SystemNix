@@ -3,10 +3,9 @@
   lib,
   inputs,
   # Rendered ai-meter dashboard (services.ai-meter.dashboard): its
-  # spend-rate queries are derived from the reference price table. null when
-  # the ai-meter module is not imported; the template is then rendered with
-  # no priced models, so it still ships valid queries instead of the
-  # template's placeholders.
+  # spend-rate and local-first queries are derived from the host's tables.
+  # null when the ai-meter module is not imported; the project's own
+  # renderer then still ships valid queries with no priced models.
   aiMeterDashboard ? null,
 }:
 let
@@ -14,12 +13,7 @@ let
     if aiMeterDashboard != null then
       toString aiMeterDashboard
     else
-      pkgs.writeText "ai-meter-dashboard.json" (
-        (import ./_ai-meter-dashboard.nix { inherit lib; }).render {
-          template = builtins.readFile "${inputs.self}/modules/nixos/services/dashboards/ai-meter.json";
-          costs = { };
-        }
-      );
+      inputs.ai-meter.lib.signoz.dashboard { costs = { }; };
   # SigNoz v5 alerting API payload.
   # op semantics (preserved from the legacy AND/AND_NOT operators):
   #   "above_or_equal" = alert when metric is at/above target (legacy "AND")
