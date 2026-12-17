@@ -275,11 +275,20 @@ in
         # all, and a run's jobs are not one on this Forgejo, 15.0.12.
         return the_json("/repos/test/laptop/actions/tasks")
 
+    def the_database():
+        # The stand-in's own file. One command that fails by nothing: `ls`
+        # of two globs answers 2 when only one has a file, and the driver
+        # runs its commands under pipefail (2026-12-17).
+        path = server.succeed("find /var/lib/forgejo -maxdepth 2 -type f -name '*.db' -print -quit").strip()
+        assert path, "no database file of the forge under /var/lib/forgejo"
+        print("the stand-in's database: " + path)
+        return path
+
     def the_job_statuses():
         # What the forge records of the run's jobs, by name and as its
         # numbers (1 success, 2 failure, 3 cancelled, 4 skipped, 5 waiting,
         # 6 running, 7 blocked), from its database.
-        database = server.succeed("ls /var/lib/forgejo/data/*.db /var/lib/forgejo/*.db 2>/dev/null | head -n 1").strip()
+        database = the_database()
         rows = server.succeed(f"sqlite3 {database} 'select name, status from action_run_job order by id'")
         return {name: int(status) for name, status in (line.split("|") for line in rows.strip().splitlines() if line)}
 
@@ -544,7 +553,7 @@ in
     # server's business. Asked: how long a token lives, whether one token
     # registers a second runner, and what minting a new one does to the old.
     def the_tokens():
-        database = server.succeed("ls /var/lib/forgejo/data/*.db /var/lib/forgejo/*.db 2>/dev/null | head -n 1").strip()
+        database = the_database()
         return server.succeed(
             f"sqlite3 {database} 'select length(token), is_active, exire_time - created_unix from action_runner_token'"
         ).strip().replace("\n", "; ")
