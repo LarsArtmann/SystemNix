@@ -1,6 +1,7 @@
 # Local DNS fully leveraged: one zone model on both resolvers, names that never blank, DNS as the service directory, runtime registration (Pareto plan, 27 tasks, 148 steps)
 
-- **Date:** 2026-12-16 17:03 CET (`date` CLI). **Tree:** HEAD `0a51ac76b` when the research ended (other sessions commit continuously).
+- **Created:** 2026-12-16 17:03 CET (`date` CLI). **Tree:** HEAD `0a51ac76b` when the research ended (other sessions commit continuously).
+- **EXECUTING (instance crush-local-dns-2026-12-17, 2026-12-17 16:32 CET, HEAD `b60810ac5`):** executing (see AGENTS.md plan-execution tombstone)
 - **Request:** "FULLY LEVERAGE (local) DNS!" after the question "Why are we so undynamic? Can't we get better, specially for clustering and distributed cases?", with: read and research first; 20 percent for 80 percent, 4 percent for 64 percent, 1 percent for 51 percent, plus the rest to 100 percent; a comprehensive plan of 30 to 100 minute tasks; then a breakdown to steps of at most 12 minutes; all tasks included and sorted by importance, impact, effort and value; a mermaid execution graph; commit and push.
 - **Status:** PLANNED, not executing. Before any task runs: `scripts/plan-marker.sh <this file> start "<instance>"` and commit the marker (AGENTS.md "Plan-execution tombstone").
 - **Outcome this plan buys:** local DNS becomes the fleet's directory and inventory. Every host, device and service has a true name on both resolvers from one declaration; any client can find a service's host and port from DNS alone; a deploy or a resolver restart never blanks a local name; and a service instance on a second host can announce itself at runtime.
