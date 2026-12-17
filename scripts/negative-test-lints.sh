@@ -2101,9 +2101,12 @@ eval_case homeassistant-control comment-control pass '' \
 # slug is still a typo); Home Assistant's own config check rejects an unknown
 # key and a characteristic the statistics platform does not know; the
 # pool-resident timer must keep its boot-settled trigger; the height helper
-# must start at a floor of 0 (without `initial` Home Assistant starts it at its
-# minimum and the body mass index divides by it); the database copy must run as
-# the database's owner (as root it failed on the first live run, 2026-12-15).
+# must keep a floor of 0 and NO initial (with initial set Home Assistant never
+# restores a value set in the UI and resets it to initial at every start;
+# without it the helper restores the last value and falls back to its minimum,
+# which must be 0 so the body mass index does not divide by it); the database
+# copy must run as the database's owner (as root it failed on the first live
+# run, 2026-12-15).
 eval_case hahealth dashboard-unknown-entity fail 'the Health dashboard names an entity' \
   'sed:modules/nixos/services/home-assistant-health.nix:s|tile "sensor.body_mass_index" "Body mass index"|tile "sensor.body_mass_indx" "Body mass index"|'
 eval_case hahealth dashboard-neighbouring-phone-slug fail 'the Health dashboard names an entity' \
@@ -2114,9 +2117,9 @@ build_case hahealth unknown-statistic 'config.services.home-assistant.configChec
   'sed:modules/nixos/services/home-assistant-health.nix:s|state_characteristic = "change";|state_characteristic = "changes";|'
 eval_case hahealth timer-without-boot-trigger fail 'home-assistant-backup.timer: OnBootSec must stay 10min' \
   'sed:modules/nixos/services/home-assistant-backup.nix:s|                  OnBootSec = "10min";|                  OnBootSec = "5min";|'
-eval_case hahealth height-helper-without-initial fail 'input_number.body_height needs initial = 0 and min = 0' \
-  'sed:modules/nixos/services/home-assistant-health.nix:s|^        initial = 0;$||'
-eval_case hahealth height-helper-floor-at-50 fail 'input_number.body_height needs initial = 0 and min = 0' \
+eval_case hahealth height-helper-with-initial fail 'input_number.body_height needs min = 0 and no initial' \
+  'sed:modules/nixos/services/home-assistant-health.nix:s|^        min = 0;$|        min = 0;\n        initial = 0;|'
+eval_case hahealth height-helper-floor-at-50 fail 'input_number.body_height needs min = 0 and no initial' \
   'sed:modules/nixos/services/home-assistant-health.nix:s|^        min = 0;$|        min = 50;|'
 eval_case hahealth db-copy-as-root fail 'home-assistant-backup.service must run as the database.s owner' \
   'sed:modules/nixos/services/home-assistant-backup.nix:s|{ User = dbOwner; }|{ User = "root"; }|'
