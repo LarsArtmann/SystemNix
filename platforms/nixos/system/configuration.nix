@@ -966,7 +966,9 @@ in
         output = 2.2;
         cachedInput = 0.3;
       };
-      ai-meter.modelState."llama-chat" = { };
+      # model_state.path sits ON the base_url, which already ends in /v1:
+      # the empty default would poll /v1/v1/models and 404 forever.
+      ai-meter.modelState."llama-chat".path = "/models";
       # The proxy's door for clients on other LAN hosts: HTTPS through Caddy
       # (ai-meter-api.home.lan), LAN-only. The proxy's own listener stays on
       # loopback. Live with the deploy that carries this line.
