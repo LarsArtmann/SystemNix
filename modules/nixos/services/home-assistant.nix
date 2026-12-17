@@ -2444,7 +2444,6 @@ _: {
         services.wyoming.piper.servers.${speechServer} = lib.mkIf speech.enable {
           enable = true;
           inherit (speech) voice;
-          speaker = speech.voiceSpeaker;
           uri = "tcp://127.0.0.1:${toString speechPort}";
           # No announcement on the LAN: Home Assistant gets the address from
           # the entry docs/services/home-assistant.md creates once.
@@ -2456,6 +2455,12 @@ _: {
             # (the network edge of the unit keeps that to nothing).
             "--data-dir"
             "${piperVoice}"
+          ] ++ lib.optionals (speech.voiceSpeaker != null) [
+            # The default speaker of a multi-speaker voice (2.5.4 takes the
+            # corpus's name, e.g. p249; nixpkgs's typed speaker option is an
+            # unsigned index for older piper, so this rides extraArgs).
+            "--speaker"
+            speech.voiceSpeaker
           ];
         };
 
