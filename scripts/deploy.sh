@@ -227,6 +227,28 @@ if [ -e "$deploy_lock" ] && [ "$(id -u)" = "0" ] && [ ! -O "$deploy_lock" ]; the
 fi
 # Open in APPEND mode: `>` (O_TRUNC) would wipe the holder's recorded PID
 # before flock even runs, so the abort message always showed an empty PID.
+# A non-root runner facing an unwritable lock (root-owned since the root-run
+# deploy of 2026-12-16 23:30) would die here with a bare Permission denied;
+# say exactly what it is and who can fix it first (the mirror case of the
+# self-heal above, which only helps a root runner).
+if [ -e "$deploy_lock" ] && [ ! -w "$deploy_lock" ]; then
+  nonroot_live=""
+  for proc_dir in /proc/[0-9]*; do
+    holder_pid=${proc_dir##*/}
+    if [ "$holder_pid" = "$$" ]; then continue; fi
+    for fd_link in "$proc_dir"/fd/*; do
+      if [ "$(readlink "$fd_link" 2>/dev/null)" = "$deploy_lock" ]; then
+        nonroot_live="$nonroot_live $holder_pid"
+        break
+      fi
+    done
+  done
+  if [ -z "$nonroot_live" ]; then
+    echo "❌ Lock $deploy_lock is unwritable for uid $(id -u) (owner: $(stat -c %U "$deploy_lock")) and NO process holds it — a stale lock from a higher-privilege run."
+    echo "   Fix (needs root, one command): sudo rm -- '$deploy_lock'"
+    exit 14
+  fi
+fi
 exec 9>>"$deploy_lock"
 if ! flock -n 9; then
   echo "❌ Another deploy is already running (lock: $deploy_lock)."
