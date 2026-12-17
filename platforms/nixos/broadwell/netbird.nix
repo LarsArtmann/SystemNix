@@ -63,7 +63,17 @@
 let
   cfg = config.broadwell.netbird;
 
-  client = config.services.netbird.clients.${cfg.name};
+  # The client's name, as evo-x2's is `evox2` and the Pi's `rpi3`: it names
+  # the units, the interface and the peer in the dashboard. A constant, not
+  # an option: the names of the options this module defines are read while
+  # the module system collects them, and one built from another option's
+  # value is a cycle (2026-12-17: "infinite recursion").
+  name = "broadwell";
+  unit = "netbird-${name}.service";
+  loginUnit = "netbird-${name}-login.service";
+  interface = "nb-${name}";
+
+  client = config.services.netbird.clients.${name};
   setupKeyFile = ../../../platforms/nixos/secrets/netbird-broadwell.yaml;
   # Who may decrypt a file, read without a key: the parser both arming rules
   # of this platform share.
@@ -75,16 +85,6 @@ in
 {
   options.broadwell.netbird = {
     enable = lib.mkEnableOption "the NetBird client on broadwell (this laptop as a peer of the owner's mesh)";
-
-    name = lib.mkOption {
-      type = lib.types.strMatching "[a-z0-9][a-z0-9-]{0,10}";
-      default = "broadwell";
-      description = ''
-        The client's name, as evo-x2's is `evox2` and the Pi's `rpi3`: it
-        names the units (`netbird-<name>`), the interface (`nb-<name>`, at
-        most 15 characters) and the peer in the dashboard.
-      '';
-    };
 
     managementUrl = lib.mkOption {
       type = lib.types.str;
