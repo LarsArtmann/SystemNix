@@ -275,17 +275,48 @@ with zero script edits.
 
 ## Monitoring
 
-- Gatus "Caddy" metrics check (`:2019` admin metrics, `Host: localhost:2019`).
+- Gatus "Caddy" metrics check (`:2019`, the loopback metrics site; any Host
+  is accepted).
 - `caddy` in the integration registry (`monitored = true`, `vHost.layer =
   "none"` — Caddy OWNS the vHost/check surfaces; a self-referential vHost
   would be circular).
-- SigNoz scrapes caddy :2019; `caddy_http_response_duration_seconds.sum`
+- SigNoz scrapes the `:2019` metrics site; `caddy_http_response_duration_seconds.sum`
   (dotted histogram suffix in SigNoz).
 - **Per-host cardinality receipt (F12, live 2026-10-26 post-gen-949): 32
   distinct `host=` labels on the `caddy_http_*` families (~2.7k labelled
   series); 0 `_other` (no unmatched-Host traffic observed). Cardinality is
   bounded by the vHost set, not request paths.**
 - Post-deploy: auth-gateway 500/502 detection (above) + plain-vHost probe.
+
+### No admin API (2026-12-17)
+
+`caddy.nix` sets `admin off` and serves `/metrics` from a loopback site
+(`bind 127.0.0.1`, any Host). An eval assertion pins both halves. Nothing in a
+deploy needs the API: `enableReload` is false, so a config change restarts
+Caddy. `caddy reload` against this host has no endpoint to reach.
+
+Why: the API listened unauthenticated on `localhost:2019`, the address the
+`caddy` CLI posts to by default. On 2026-12-15 at 15:13:23 CET a scratch
+probe of another session ran `caddy reload` with a config that said
+`admin off`; the CLI skipped that probe's instance (no API there) and posted
+to production. Caddy 2.11.9 stops the running admin server as soon as it
+reads `admin off` in the incoming config, before the new config is validated
+(`replaceLocalAdminServer` in `admin.go`). The load was then rejected (HTTP
+400, a cert file the service user could not read): every site kept serving,
+but `/metrics` was gone until `sudo systemctl restart caddy` at 17:57:43.
+The gatus check `Infrastructure/Caddy` was red for that time and its text
+said all services were unreachable.
+
+Reproduced on a scratch loopback port with the pinned binary
+(`~/.cache/caddy-admin-reload/proof.sh`, 2026-12-17): the rejected load
+leaves the admin route refused while the proxied site answers 200;
+`SIGUSR1` brings the route back; with `admin off` and the metrics site a
+reload against the port answers 404 and the site stays up. The site serves
+the same registry the admin route served, minus
+`caddy_admin_http_requests_total`.
+
+If a Caddy ever runs with the API on again, the signature of this state is
+`journalctl -u caddy | grep 'admin endpoint disabled'`.
 
 ## Edge tracing (OpenTelemetry spans, 2026-10-25)
 
