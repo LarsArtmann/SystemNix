@@ -2,7 +2,8 @@
 # HD Graphics 5500). Runbook: docs/services/broadwell.md
 #
 # Small on purpose: SSH for the owner, a light desktop, crush for the
-# primary user and the Forgejo runner, and nothing else. Nothing from evo-x2's
+# primary user, the Forgejo runner and the NetBird client, and nothing else.
+# Nothing from evo-x2's
 # desktop monolith or its
 # service catalogue is imported here: the pieces are copied and kept small, the
 # same way rpi3/desktop.nix does it. The desktop itself (labwc + Helium + foot,
@@ -28,6 +29,11 @@
 # 2026-12-16, forgejo-runner.nix beside this file): CI jobs for the Forgejo on
 # evo-x2, only those a workflow sends here by label. It holds no key but the
 # one-time registration token, and reaches the same LAN HTTPS as the door.
+#
+# The fourth tenant is NetBird (`broadwell.netbird.enable`, 2026-12-17,
+# netbird.nix beside this file): this machine as a peer of the owner's mesh.
+# Its daemon runs from the switch; its login, which needs the enrollment key
+# only the owner can mint, once that key's file is armed for this host.
 #
 # No disk geometry and no boot loader live in this file: they are in
 # hardware.nix beside it. The `vm` profile boots this exact module without
@@ -122,6 +128,7 @@ in
     ./keyboard.nix
     ./lid.nix
     ./forgejo-runner.nix
+    ./netbird.nix
   ];
 
   options.broadwell = {

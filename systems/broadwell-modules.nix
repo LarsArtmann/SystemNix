@@ -14,7 +14,9 @@
 # The Forgejo runner (platforms/nixos/broadwell/forgejo-runner.nix) is on for
 # the installed machine and off for a VM by default: the boot test has no
 # Forgejo to reach. tests/test-broadwell-runner.nix turns it on and brings its
-# own.
+# own. The NetBird client (platforms/nixos/broadwell/netbird.nix) the same
+# way: on for the installed machine, off for a VM, and
+# tests/test-broadwell-netbird.nix turns it on with a key of its own.
 #
 # No install image profile: this host was installed from the stock NixOS
 # installer with `nixos-install --system` (docs/services/broadwell.md); a
@@ -27,6 +29,7 @@
   inputs,
   profile ? "system",
   forgejoRunner ? profile == "system",
+  netbird ? profile == "system",
 }:
 let
   inherit (inputs) nixpkgs;
@@ -59,6 +62,7 @@ in
       broadwell.staticAddress.enable = true;
       broadwell.crush.enable = true;
       broadwell.forgejoRunner.enable = forgejoRunner;
+      broadwell.netbird.enable = netbird;
     }
   ]
   # The installed configuration is the only profile that may mount labelled
