@@ -442,6 +442,12 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
   token is retired (the VM test found it on 2026-12-17, before the laptop did). The journal's words differ with the
   pipe: `skipped, no trigger condition checks were met`, where a plain condition says `skipped, unmet condition
   check ConditionPathExists=...`.
+- **The shared trim script cannot take the root filesystem as its mount.** It cuts the trailing slash off every
+  mount (`MOUNT=${MOUNT%/}` turns `/` into an empty word) and wants the root strictly below the mount. With
+  `CI_CACHE_MOUNT=/` the first trim died on `is not a mountpoint` (the VM test found it on 2026-12-17; a trim a
+  day would have failed on the laptop). The unit names the tree itself as the mount: `ReadWritePaths` binds it
+  into the unit's namespace, where it is a mountpoint, and the root is that directory spelled with a trailing
+  `/.`.
 - **An attribute beside `lib.mkIf` is not read.** `{ ... } // lib.optionalAttrs ...` after an `mkIf` block is a
   module of another kind: the module system takes a condition and a content from it and nothing else. Put it
   inside (the first runner deploy, 2026-12-16).

@@ -545,10 +545,17 @@
               # functions of the JSON files, so they are evaluated once here
               # and the script below prints what they found.
               dashboardFindings =
-                (import (root + "/lib/signoz-dashboard-lint.nix") {
-                  inherit (pkgs) lib;
-                }).findings
-                  dashboards;
+                let
+                  lint = import (root + "/lib/signoz-dashboard-lint.nix") { inherit (pkgs) lib; };
+                in
+                lint.findings dashboards
+                # The ai-meter dashboard ships from the ai-meter input now
+                # (no file in the local dashboards dir), but the document
+                # evo-x2 provisions is still ours to lint: the host-rendered
+                # spec, with the input template's queries spliced in.
+                ++ (lint.validateDashboard "ai-meter.json (rendered)" (
+                  builtins.fromJSON (builtins.readFile inputs.self.nixosConfigurations.evo-x2.config.services.ai-meter.dashboard)
+                ));
               reportDashboards =
                 if dashboardFindings == [ ] then
                   ""

@@ -539,29 +539,33 @@ run_case signoz dashboard-overlap signoz-query-lint fail 'dashboard layout overl
 # section that the old layouts[0]-only check could not see, a PromQL query on
 # a table that the API rejects at deploy time, and a file without the keys
 # SigNoz adds on store (caddy and gcp were re-PUT on every deploy for it).
-# The mutations are jq surgery: the files are pretty-printed JSON.
+# The mutations are jq surgery: the files are pretty-printed JSON. The
+# unit/layout/dangling/orphan legs run against overview.json: the ai-meter
+# dashboard ships from the ai-meter input now, its renderer and template
+# carry their own negative coverage there (ai-meter scripts/negative-lints.sh,
+# spend-promql group), and the host-rendered document is linted positively
+# by signoz-query-lint itself.
 run_case signozdash unit-unknown signoz-query-lint fail "unit id '\\{percent\\}' is unknown" \
-  'jq:modules/nixos/services/dashboards/ai-meter.json:(.spec.panels[] | select(.spec.display.name == "Spend (all-time)") | .spec.plugin.spec.formatting.unit) = "{percent}"'
+  'jq:modules/nixos/services/dashboards/overview.json:(.spec.panels."00778ebc-855b-51b9-acb3-bb6b14670dcf".spec.plugin.spec.formatting.unit) = "{percent}"'
 # Controls: a unit SigNoz renders itself and one built at run time both pass.
 run_case signozdash unit-universal-ok signoz-query-lint pass '' \
-  'jq:modules/nixos/services/dashboards/ai-meter.json:(.spec.panels[] | select(.spec.display.name == "Spend (all-time)") | .spec.plugin.spec.formatting.unit) = "{count}"'
+  'jq:modules/nixos/services/dashboards/overview.json:(.spec.panels."00778ebc-855b-51b9-acb3-bb6b14670dcf".spec.plugin.spec.formatting.unit) = "{count}"'
 run_case signozdash unit-runtime-ok signoz-query-lint pass '' \
-  'jq:modules/nixos/services/dashboards/ai-meter.json:(.spec.panels[] | select(.spec.display.name == "Spend (all-time)") | .spec.plugin.spec.formatting.unit) = "currency:USD"'
-# The Success Rate tile moves onto Requests / min, in the second section.
+  'jq:modules/nixos/services/dashboards/overview.json:(.spec.panels."00778ebc-855b-51b9-acb3-bb6b14670dcf".spec.plugin.spec.formatting.unit) = "currency:USD"'
+# The Memory tile moves onto its left neighbour in the same row.
 run_case signozdash second-section-overlap signoz-query-lint fail 'dashboard layout overlap' \
-  'jq:modules/nixos/services/dashboards/ai-meter.json:(.spec.layouts[1].spec.items[1].x) = 0'
-# The Spend (24h) tile starts at column 11 and is two wide.
+  'jq:modules/nixos/services/dashboards/overview.json:(.spec.layouts[0].spec.items[1].x) = 0'
+# The last tile starts at column 11 and is two wide.
 run_case signozdash grid-overflow signoz-query-lint fail 'exceeds grid width 12' \
-  'jq:modules/nixos/services/dashboards/ai-meter.json:(.spec.layouts[2].spec.items[4].x) = 11'
-run_case signozdash table-promql signoz-query-lint fail "query kind 'signoz/PromQLQuery' is not supported by panel kind 'signoz/TablePanel'" \
-  'jq:modules/nixos/services/dashboards/ai-meter.json:(.spec.panels[] | select(.spec.plugin.kind == "signoz/TablePanel" and .spec.queries[0].spec.plugin.kind == "signoz/CompositeQuery") | .spec.queries) = [{"kind":"scalar","spec":{"name":"A","plugin":{"kind":"signoz/PromQLQuery","spec":{"name":"A","query":"up","disabled":false,"step":0,"stats":false,"legend":""}}}}]'
-run_case signozdash pie-composite-promql signoz-query-lint fail "composite sub-query type 'promql' is not supported by panel kind 'signoz/PieChartPanel'" \
-  'jq:modules/nixos/services/dashboards/ai-meter.json:(.spec.panels[] | select(.spec.plugin.kind == "signoz/PieChartPanel") | .spec.queries[0].spec.plugin) = {"kind":"signoz/CompositeQuery","spec":{"queries":[{"type":"promql","spec":{"name":"A","query":"up"}}]}}'
+  'jq:modules/nixos/services/dashboards/overview.json:(.spec.layouts[0].spec.items[16].x) = 11'
+# The Table/Pie panel-kind legs keep their pure-Nix fixtures in the
+# signoz-dashboard-lint-selftest (the only TablePanel/PieChartPanel lived in
+# the ai-meter dashboard that moved to the input).
 run_case signozdash dangling-reference signoz-query-lint fail "references unknown panel 'nope'" \
-  'jq:modules/nixos/services/dashboards/ai-meter.json:(.spec.layouts[3].spec.items[0].content["$ref"]) = "#/spec/panels/nope"'
-# The Avg Gate Wait tile is removed from its row; its panel is never rendered.
+  'jq:modules/nixos/services/dashboards/overview.json:(.spec.layouts[0].spec.items[0].content["$ref"]) = "#/spec/panels/nope"'
+# The first tile is removed from its row; its panel is never rendered.
 run_case signozdash orphan-panel signoz-query-lint fail "is placed in no layout" \
-  'jq:modules/nixos/services/dashboards/ai-meter.json:del(.spec.layouts[3].spec.items[1])'
+  'jq:modules/nixos/services/dashboards/overview.json:del(.spec.layouts[0].spec.items[0])'
 run_case signozdash missing-server-defaults signoz-query-lint fail 're-PUTs the dashboard on every deploy' \
   'jq:modules/nixos/services/dashboards/caddy.json:del(.spec.duration)'
 # The selftest must fail when a rule leaves the validator: the overlap rule
@@ -571,9 +575,10 @@ run_case signozdash selftest-overlap-rule-dropped signoz-dashboard-lint-selftest
 # A tile two columns wide cuts its title past 17 characters at a 1280 px
 # viewport (measured in headless renders, 2026-11-26 at 1500 px and
 # 2026-11-28 at 1280 px); the four tiles of gcp.json had been cut since
-# September. The Failures / min tile is renamed past the limit.
+# September. The Pool Drives SMART tile (two columns) is renamed past the
+# limit.
 run_case signozdash tile-title-cut signoz-query-lint fail 'the header cuts it with an ellipsis past 17' \
-  'sed:modules/nixos/services/dashboards/ai-meter.json:s/"name": "Failures \/ min"/"name": "Failures per minute today"/'
+  'sed:modules/nixos/services/dashboards/overview.json:s/"name": "Pool Drives SMART"/"name": "Pool Drives SMART report"/'
 run_case signozdash selftest-tile-title-rule-dropped signoz-dashboard-lint-selftest fail 'leg narrowTileTitleCut is false' \
   'sed:lib/signoz-dashboard-lint.nix:s/maxNarrowTileTitle = 17;/maxNarrowTileTitle = 400;/'
 # A line chart spans every gap unless it is in threshold mode: the default drew
@@ -1475,46 +1480,23 @@ run_case bootmetrics open-path-forced-closed bootmetrics-openpath-selftest fail 
   'open variant: transaction_open 1 missing' \
   'sed:modules/nixos/services/boot-metrics.nix:s|tx_open=1|tx_open=0|'
 
-# ── ai-meter-spend-promql: the two spend formulas + the dashboard template ──
-# The reference cost is computed in Go (BreakdownCost, whose total
-# EstimateCost feeds the cumulative counter) AND in generated PromQL (the
-# dashboard's spend-rate queries). Either one
-# drifting alone must fail checks.ai-meter-spend-promql; a template that
-# loses or duplicates a spend placeholder must fail the eval that renders
-# the dashboard, before any unrendered query can be provisioned.
-run_case aimeter promql-scaling-dropped ai-meter-spend-promql fail \
-  'ai-meter-spend-promql: the generated PromQL disagrees' \
-  'sed:modules/nixos/services/_ai-meter-dashboard.nix:s/scale ? 3600,/scale ? 1,/'
-# The per-client query groups by client AND model before the union; with a
-# per-model grouping the outer sum by (client) finds no series at all.
-run_case aimeter client-grouping-dropped ai-meter-spend-promql fail \
-  'ai-meter-spend-promql: the generated PromQL disagrees' \
-  'sed:modules/nixos/services/_ai-meter-dashboard.nix:s/by = "client, model";/by = "model";/'
-# The 24-hour window is a token total, not a rate: scaling it must fail.
-run_case aimeter window-scaled ai-meter-spend-promql fail \
-  'ai-meter-spend-promql: the generated PromQL disagrees' \
-  'sed:modules/nixos/services/_ai-meter-dashboard.nix:s/scale = 1;/scale = 3600;/'
-# A renamed spend panel leaves the dashboard without one of its priced
-# queries; the wiring assertion must catch it before a deploy could.
-run_case aimeter client-panel-renamed ai-meter-spend-promql fail \
-  'must keep exactly one panel each' \
-  'sed:modules/nixos/services/dashboards/ai-meter.json:s/"name": "Spend Rate by Client"/"name": "Spend Rate per Client"/'
+# ── ai-meter spend formulas: upstream-owned negative coverage ──────────────
+# The dashboard template and its renderer moved to the ai-meter input with
+# the local-tracking wave (SystemNix #151): the renderer legs below their
+# day lived on `_ai-meter-dashboard.nix` and `dashboards/ai-meter.json`,
+# both deleted here. The input's own scripts/negative-lints.sh (group
+# spend-promql) carries the same mutations against its renderer and
+# template — promql scaling, client grouping, the 24h window, the renamed
+# panel, the dropped placeholder, the dot-as-escape class and the
+# comment-control pair — and its CI runs them; checks.ai-meter-spend-promql
+# here still guards the HOST side (fixture parity Go-vs-PromQL, panel
+# presence, no leftover placeholder) on every evo-x2 eval.
 # The Go-side mutation legs (a drifted cost formula, a neutered cost replay)
 # were removed 2026-11-26 with the extraction: the Go source is the ai-meter
 # flake input, a locked store path this harness cannot edit. The formula
 # fixture is pinned in the repository's own suite (TestEstimateCost) and run
 # from the locked input by checks.ai-meter-spend-promql; the replay is
 # asserted positively by the ai-meter-vm leg.
-run_case aimeter placeholder-dropped ai-meter-spend-promql fail \
-  'each spend placeholder must occur exactly once' \
-  'sed:modules/nixos/services/dashboards/ai-meter.json:s|"query": "@@spendRate@@"|"query": "vector(0)"|'
-# SigNoz's own PromQL parser rejects the "\." escape promtool accepts, so
-# the selector must stay escape-free; a dot spelled as an escape is dead.
-run_case aimeter dot-as-escape ai-meter-spend-promql fail \
-  'single-backslash escape, which SigNoz' \
-  'sed:modules/nixos/services/_ai-meter-dashboard.nix:s|"\[.\]"|"\\\\."|'
-run_case aimeter comment-control ai-meter-spend-promql pass '' \
-  'sed:modules/nixos/services/_ai-meter-dashboard.nix:s|^{ lib }:$|{ lib }:\n# control comment|'
 # The failure-rate alert under admission control (2026-11-26): on the gate's
 # first night it counted ai-meter's own 429 answers as failures and sat firing
 # for 85 % of 30 hours. Each leg removes one property of the repaired rule

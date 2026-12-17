@@ -233,7 +233,7 @@
             lib.filterAttrs (_: panel: builtins.elem panel.spec.display.name newPanelNames) hostDashboard.spec.panels
           );
           localPanelNames = [
-            "Saved By Staying Local"
+            "Saved By Staying Local (24h)"
             "Local Share"
             "Local Calls / min"
             "Hosted Calls / min"
