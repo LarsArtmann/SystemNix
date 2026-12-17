@@ -112,6 +112,7 @@ The evaluator's git configuration (`GIT_CONFIG_GLOBAL`, `gitConfig` in `_hydra-s
 - **`startLimitBurst` / `startLimitIntervalSec` go at the service attribute level, not in `serviceConfig`.** In `[Service]` systemd logs `Unknown key … ignoring`, so the limits never apply.
 - **The database bootstrap is not idempotent on partial failure.** `hydra-init`'s pre-start gates `createuser`/`createdb` on `/var/lib/hydra/.db-created`; if `createdb` fails after `createuser`, every retry fails on `role "hydra" already exists`. A glibc bump leaves `template1` at the old collation version and makes `createdb` fail (`template database "template1" has a collation version mismatch`); `postgresql-collation-refresh` now runs before `postgresql-setup` and `hydra-init` (2026-12-17). To recover a host already in the partial state: create the `hydra` database as `postgres`, touch `/var/lib/hydra/.db-created`, then start `hydra-init`.
 - **`psql -c` does not expand `-v` variables.** The provisioner's admin grant pipes the SQL over stdin (`printf … | psql -v u=…`); with `-c` it fails at `SELECT :'u'` (`syntax error at or near ":"`).
+- **`builtins.split` returns capture groups as nested lists.** The job expression's `only` parser must filter `b.isString` before splitting; without it a non-empty `only` yields `[ ]` in `unknown` and the error path dies with `cannot coerce a list to a string` (2026-12-17; the VM test now passes a non-empty `only`).
 
 ## Verify by hand
 

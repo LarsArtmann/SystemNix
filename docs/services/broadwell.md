@@ -2,7 +2,7 @@
 
 **Host config:** `systems/broadwell.nix` (host assembly) + `systems/broadwell-modules.nix` (the module list per profile) + `platforms/nixos/broadwell/default.nix` (the core config, options `broadwell.staticAddress.enable`, `broadwell.crush.enable`) + `platforms/nixos/broadwell/desktop.nix` (labwc, Helium, foot, greetd) + `platforms/nixos/broadwell/hardware.nix` (labelled disk geometry and the boot loader) + `platforms/nixos/broadwell/home.nix` (the primary user's Home Manager home) + `platforms/nixos/broadwell/forgejo-runner.nix` (the Forgejo Actions runner, option `broadwell.forgejoRunner.enable`)
 **Deploy app:** `nix run .#deploy-broadwell -- [switch | boot | test | build | dry-activate | verify]` (`scripts/broadwell-deploy.sh`; `verify` feeds `scripts/broadwell-verify.sh`)
-**Created:** 2026-12-11, in tree. **Installed:** 2026-12-12. The static address, the ai-meter client key and the AI route (2026-12-13) are in the tree and under test; whether the machine runs them is what `verify` says. The Forgejo runner is live since 2026-12-16 ([The runner](#the-runner)).
+**Created:** 2026-12-11, in tree. **Installed:** 2026-12-12. The static address, the ai-meter client key and the AI route (2026-12-13) are in the tree and under test; whether the machine runs them is what `verify` says. The Forgejo runner is live since 2026-12-16 and the boot default since generation 4 (2026-12-17; [The runner](#the-runner)).
 
 ## Role
 
@@ -124,6 +124,16 @@ no tool; and the register leg looked for a YAML line where sops-nix had written 
 registered the runner at 19:45:22 (`declared successfully`, labels `[broadwell]`), and `verify --any-system` passed
 with 93 lines and no failure. Each defect is pinned since: the secret's declaration and the PATH in the config
 check, the two shapes of the token in the registration leg, the PATH on the real unit in the verify script.
+
+**How the fourth deploy went (2026-12-17 10:38 to 10:45, now generation 4).** From a clean worktree of commit `de874f3f4`, after the
+four checks had run on the laptop from that commit's archive (`broadwell-config` rc 0; `broadwell-deploy` 185 passed, 0 failed;
+`broadwell-runner` rc 0 in 8.6 minutes; `broadwell-boot` rc 0, 34 checks after each boot). `test` took 55 s and activated
+`jcz17y5w7rjl9j26wjijp6hi4cfmsdfi`: the switch removed the token file and restarted the runner on the identity alone. The trim of
+06:16 that morning had failed on the old unit (the mount defect, [Traps](#traps)); one run of the new unit, by hand, ended in
+success. `verify --any-system` passed with 93 lines, `boot` took 16 s, the reboot 50 s. Right after the boot the runner was
+inactive, as it must be; its timer started it 2 minutes and 2 seconds after the boot (10:44:54: `the identity is present,
+nothing to do`, then `declared successfully`), and `verify` against the pinned toplevel passed with 94 lines, after its wait for
+that start.
 
 Before the first byte is copied the app evaluates the configuration once and prints what it found: the address, whether
 the client key is armed, the door, the LAN profile. It stops, with nothing copied, on: a configuration that does not
@@ -482,8 +492,8 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
 - The real lid movement is not seen yet (see [Desktop](#desktop)).
 - `verify --calls` depends on z.ai having a slot on evo-x2: its first run of 2026-12-15 (08:23) was dropped after the door's
   270 s with 51 calls waiting, its second (13:01) was served. Read the queue before a run ([Traps](#traps)).
-- The laptop runs what `system` prints on it, to be read after the deploy of 2026-12-16. What the main tree gains after
-  that reaches it with the next deploy.
+- The laptop runs generation 4, the system of commit `de874f3f4` (activated 2026-12-17 10:39, verified after the reboot).
+  What the main tree gains after that reaches it with the next deploy.
 - No workflow says `runs-on: broadwell` yet: the runner is registered and idle until jobs are switched to it
   ([The runner](#the-runner)). A job ran on it only in the VM test; the first real job is the proof still open.
 - The evaluation of a deploy runs on evo-x2 (about a minute per step); the app could evaluate on the build host.
