@@ -6,7 +6,8 @@
 # desktop monolith or its
 # service catalogue is imported here: the pieces are copied and kept small, the
 # same way rpi3/desktop.nix does it. The desktop itself (labwc + Helium + foot,
-# greetd autologin) is desktop.nix beside this file; this file only declares the
+# greetd autologin, and a fullscreen ghostty running btop at every session
+# start) is desktop.nix beside this file; this file only declares the
 # switch and what hangs off it (the primary user's groups).
 #
 # The other tenant is crush (owner ruling 2026-12-11): `broadwell.crush.enable`
@@ -124,7 +125,7 @@ in
   ];
 
   options.broadwell = {
-    desktop.enable = lib.mkEnableOption "the labwc desktop on broadwell (greetd autologin into labwc, Helium, foot, audio)";
+    desktop.enable = lib.mkEnableOption "the labwc desktop on broadwell (greetd autologin into labwc, Helium, foot, audio, and a fullscreen ghostty running btop at every session start)";
 
     # broadwell's one address in the LAN. Read-only on purpose: the single
     # source is platforms/common/dns-local.nix (hostRecords.broadwell), the

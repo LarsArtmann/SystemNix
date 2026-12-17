@@ -10,6 +10,15 @@
 # core module (default.nix) owns the accounts. evo-x2's desktop monolith
 # (platforms/nixos/system/configuration.nix) is never imported; the pieces
 # reused here are copied on purpose and kept small.
+#
+# The one window the desktop opens by itself (owner, 2026-12-17): btop as
+# root, in a ghostty that starts fullscreen, at a 500 ms update rate. It is
+# evo-x2's monitoring terminal (platforms/nixos/desktop/niri-wrapped.nix
+# spawns `ghostty --title=btop -e btop`) with the two things this box can do
+# and evo-x2 cannot: `sudo` asks for no password here (default.nix), and a
+# window opened later comes to the front of a fullscreen one in labwc 0.20
+# (a new view is raised to the top of the workspace's tree and focused), so
+# btop is behind whatever is open and back when it closes.
 {
   config,
   lib,
@@ -139,6 +148,31 @@ let
     </labwc_config>
   '';
 
+  # The btop window, as the options below name it. `btop --update <ms>` is a
+  # command line flag, which wins over whatever root's own btop.conf says: the
+  # window starts at this rate every time, and a rate changed inside btop
+  # lasts until the window is closed.
+  btopWindow = config.broadwell.desktop.btopWindow;
+  inherit (pkgs) btop ghostty sudo;
+  # --fullscreen is ghostty's own request at start; labwc makes the window
+  # fullscreen as it maps. -e runs exactly this command, without a shell, and
+  # ends the process when the command ends. gtk-single-instance=false: this
+  # window is a process of its own, in a cgroup of its own, whatever other
+  # ghostty windows are open.
+  btopWindowExec = lib.concatStringsSep " " [
+    (lib.getExe ghostty)
+    "--gtk-single-instance=false"
+    "--fullscreen"
+    "--confirm-close-surface=false"
+    "--title=btop"
+    "-e"
+    (lib.getExe sudo)
+    (lib.getExe btop)
+    "--update"
+    (toString btopWindow.updateMs)
+  ];
+  btopWindowService = lib.removeSuffix ".service" btopWindow.unit;
+
   labwcMenu = ''
     <?xml version="1.0"?>
     <openbox_menu>
@@ -160,17 +194,47 @@ let
     </openbox_menu>
   '';
 
+  # labwc runs this at every session start. The btop window is started here
+  # and by no target, so a compositor that died and was restarted by greetd
+  # gets its window again. reset-failed clears the start limit such a
+  # compositor leaves behind (the window cannot start without a display; the
+  # unit is unknown on a system from before it, hence the quiet no-op).
   labwcAutostart = pkgs.writeShellScript "labwc-autostart" ''
     systemctl --user import-environment WAYLAND_DISPLAY DISPLAY
     systemctl --user --no-block start labwc-session.target
-    foot &
+    systemctl --user reset-failed ${btopWindow.unit} 2>/dev/null || true
+    systemctl --user --no-block restart ${btopWindow.unit}
   '';
 
   labwcShutdown = pkgs.writeShellScript "labwc-shutdown" ''
     systemctl --user stop graphical-session.target
   '';
 in
-lib.mkIf config.broadwell.desktop.enable (
+{
+  options.broadwell.desktop.btopWindow = {
+    unit = lib.mkOption {
+      type = lib.types.strMatching "[a-zA-Z0-9@._-]+\\.service";
+      readOnly = true;
+      default = "btop-window.service";
+      description = ''
+        The user unit of the btop window (a systemd unit of the primary
+        user). scripts/broadwell-verify.sh asks the machine for it.
+      '';
+    };
+
+    updateMs = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 500;
+      description = ''
+        btop's update rate in milliseconds (owner, 2026-12-17: 500). Passed
+        on the command line, so it is the rate of every start.
+      '';
+    };
+  };
+
+  config =
+    lib.mkIf config.broadwell.desktop.enable
+      (
   {
     # Mesa with the Intel driver: nothing else on this host enables graphics.
     hardware.graphics = {
@@ -338,8 +402,31 @@ lib.mkIf config.broadwell.desktop.enable (
         };
       };
 
+      # The btop window, the desktop's one window at start (the header of
+      # this file). It restarts always: closed with q or ctrl-c, it is back
+      # three seconds later; after a crash, right away. Five starts in ten
+      # minutes are the limit, so a ghostty that cannot start on this machine
+      # gives up and leaves a failed unit instead of spinning. Part of the
+      # graphical session: the session's end stops the window. It is in no
+      # target: labwc's autostart starts it (above).
+      systemd.user.services.${btopWindowService} = {
+        Unit = {
+          Description = "btop in a fullscreen ghostty";
+          PartOf = [ "graphical-session.target" ];
+          StartLimitBurst = 5;
+          StartLimitIntervalSec = 600;
+        };
+        Service = {
+          Type = "simple";
+          ExecStart = btopWindowExec;
+          Restart = "always";
+          RestartSec = 3;
+        };
+      };
+
       # A polkit agent is needed for the graphical session's privileged prompts.
       services.polkit-gnome.enable = true;
     };
   }
-)
+      );
+}
