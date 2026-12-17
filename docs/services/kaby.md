@@ -207,21 +207,29 @@ an address. The sweep at 17:20, with that echo excluded, read like the one at 15
    Detect", the stage at which the firmware looks for drives. It comes after memory training, after the video and
    console initialisation and after USB, so CPU, memory and graphics passed and nothing on the disk has run. Power off
    fully and on again once (cold boots that hang at `A2` and start on the second try are reported); reseat the M.2
-   drive and its screw; unplug every other drive and every USB device; then clear CMOS (the jumper, or the battery out
-   for a minute), which is the vendor's documented step for `A0` and `A2`. The LED keeps the last code, so `A2` beside
-   a running system means nothing; beside a dark monitor it is a drive that is not found or does not answer, and the
-   display cable is a second suspect (DisplayPort against HDMI is a reported pair).
-2. **No splash at power-on, no white text, the monitor says no signal.** Nothing on the disk has run. This is the
-   board, the card or the cable. The M.2 slot of most Z270 boards sits under the graphics card, so after that install
-   the card is the first suspect: reseat it and its power cables, then try the board's own video output with another
-   cable or input, and read the board's Q-LEDs (CPU, DRAM, VGA, BOOT) and any beep code.
-3. **The splash shows.** Press the setup key (DEL or F2 on most boards). The board must boot UEFI, not CSM: a legacy
+   drive and its screw; unplug every other drive and every USB device; then clear CMOS (the button on the rear panel
+   of this board, or the jumper JBAT1), which is the vendor's documented step for `A0` and `A2`. The LED keeps the
+   last code, so `A2` beside a running system means nothing; beside a dark monitor it is a drive that is not found or
+   does not answer, and the display cable is a second suspect (DisplayPort against HDMI is a reported pair).
+2. **The debug LED shows `00` and keeps it (the owner's second sign, 2026-12-17, fans spinning).** `00` is not a code:
+   MSI's table for the Z270 Gaming M7 lists it only as the CPU temperature after a full boot, and AMI's first checkpoint
+   is `01`. So no code was emitted since reset and the CPU is not running the firmware. In this order: the Clear CMOS
+   button on the rear panel (power off, hold 5 to 10 seconds; on MSI's forum for this board and code two users traced
+   `00` to Fast Boot and to the XMP memory profile); reseat the memory, the card and both power plugs with every USB
+   device unplugged; BIOS FLASHBACK+ with the newest BIOS (`7A57v17`) renamed `MSI.ROM` on a FAT32 stick in the rear
+   port marked for it, which needs nothing but the two power plugs; then one memory stick, no card, the monitor on the
+   board's HDMI or DisplayPort. `00` in that state is the CPU, the board or the PSU.
+3. **No splash at power-on, no white text, the monitor says no signal.** Nothing on the disk has run. This is the
+   board, the card or the cable. On this board the flat slot `M2_1` lies right above the first x16 slot, under the
+   card, so after that install the card is the first suspect: reseat it and its power cables, then try the board's
+   own video output with another cable or input, and read the EZ Debug LEDs beside the digits (CPU, DRAM, VGA, BOOT).
+4. **The splash shows.** Press the setup key (DEL or F2 on most boards). The board must boot UEFI, not CSM: a legacy
    boot cannot load systemd-boot (the comment at the top of `platforms/nixos/kaby/hardware.nix`). In the boot menu the
    disk appears as `UEFI: CT2000P3PSSD8…`: the firmware finds `\EFI\BOOT\BOOTX64.EFI` without a boot entry, which is how
    the disk was installed. Pick it.
-4. **The `Nixos` menu of systemd-boot shows and Linux stops.** A photo of the last line is the evidence; stage 1 names
+5. **The `Nixos` menu of systemd-boot shows and Linux stops.** A photo of the last line is the evidence; stage 1 names
    a missing device or module on its own.
-5. **`kaby login:` shows.** The box is up. It answers on the LAN within a minute, and the first-boot proof above runs
+6. **`kaby login:` shows.** The box is up. It answers on the LAN within a minute, and the first-boot proof above runs
    over SSH. A prompt with a silent LAN points at the interface (cable, `enp` name, the `kaby-lan` profile), and the
    deploy wrapper's probes name it.
 
@@ -232,6 +240,17 @@ that generation, it speaks PCIe 4.0 x4 and NVMe 1.4 and is built to fall back to
 reports of that era are forum reports traced to firmware settings (CSM, Secure Boot, RST), lane sharing or an old
 BIOS. One gap is ours: the drive was partitioned and installed through the USB enclosure and has never been tested
 as NVMe.
+
+The board is an MSI Gaming M7 (the owner, 2026-12-17; the photos of that day show `GAMING M7` on its armor, the digits
+and their `00`, the Crucial in the flat slot between the socket and the card, all four memory sticks lit, the card's
+power plugs in place). With an i7-7700K it is most likely the Z270 Gaming M7 (MS-7A57), which the following is taken
+from; the Z170A Gaming M7 (MS-7976) shares the rear Clear CMOS button and BIOS FLASHBACK+. Its manual: `A2` is "IDE
+Detect"; the EZ Debug LEDs beside the digits stay lit for the part that fails (CPU, DRAM, VGA, BOOT); BIOS FLASHBACK+
+flashes `MSI.ROM` from a FAT32 stick in its own rear port with only ATX_PWR1 and CPU_PWR1 connected; the newest BIOS is
+`7A57v17` (2018-08-03), and `1.2` and `v13` carry its M.2 compatibility fixes; the default "Initiate Graphic Adapter" is
+PEG, so with the card installed the picture leaves the card. The board has three M.2 slots, all on the chipset: `M2_1`
+lies flat between the socket and the first x16 slot, `M2_2` and `M2_3` stand upright under the 24-pin. It has no
+serial-port header, so it has no serial console. Manual: https://download.msi.com/archive/mnu_exe/E7A57v1.0.zip .
 
 **What evo-x2 can hold of that without the box:** `checks.x86_64-linux.kaby-initrd-modules` reads the module files of
 the installed host's real initrd against the names `hardware.nix` declares, and `checks.x86_64-linux.kaby-fallback-boot`
