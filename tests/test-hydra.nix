@@ -87,6 +87,7 @@ in
             branch = "main";
             checkinterval = 5;
             keepnr = 1;
+            only = [ "hello" ];
           }
         ];
       };
