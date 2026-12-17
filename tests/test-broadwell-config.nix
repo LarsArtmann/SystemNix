@@ -623,8 +623,11 @@ let
   btopOf =
     config:
     config.home-manager.users.lars.systemd.user.services.${lib.removeSuffix ".service" config.broadwell.desktop.btopWindow.unit};
-  installedExec =
-    installed.home-manager.users.lars.systemd.user.services.${btopName}.Service.ExecStart;
+  # The unit's command on one line (the module keeps a list of commands).
+  execOf = config: lib.concatStringsSep " " (lib.toList (btopOf config).Service.ExecStart);
+  installedExec = execOf installed;
+  # btop's path is read from the installed command: the configuration's own
+  # packages are not reachable from outside it.
   installedBtop = builtins.elemAt (lib.splitString " " installedExec) 7;
   autostartBodyOf =
     config:
@@ -640,17 +643,13 @@ let
     );
   };
   desktopPins = {
-    fullscreen = config: lib.hasInfix " --fullscreen=true " (btopOf config).Service.ExecStart;
-    ownProcess = config: lib.hasInfix " --gtk-single-instance=false " (btopOf config).Service.ExecStart;
-    asRoot =
-      config:
-      # btop's path is read from the installed command: the configuration's
-      # own packages are not reachable from outside it.
-      lib.hasInfix " -e ${config.security.wrapperDir}/sudo ${installedBtop} " (btopOf config).Service.ExecStart;
+    fullscreen = config: lib.hasInfix " --fullscreen=true " (execOf config);
+    ownProcess = config: lib.hasInfix " --gtk-single-instance=false " (execOf config);
+    asRoot = config: lib.hasInfix " -e ${config.security.wrapperDir}/sudo ${installedBtop} " (execOf config);
     rate =
       config:
       config.broadwell.desktop.btopWindow.updateMs == 500
-      && lib.hasSuffix " --update 500" (btopOf config).Service.ExecStart;
+      && lib.hasSuffix " --update 500" (execOf config);
     restarts =
       config:
       let
