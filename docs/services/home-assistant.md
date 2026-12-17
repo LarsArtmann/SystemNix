@@ -91,7 +91,7 @@ The app registers the body sensors in base units and without a state class (`sen
 
 A derived sensor renders `{{ none }}` when its source is `unknown`, `unavailable` or missing, so it is `unknown` and never a zero. The statistics sensors load their window from the recorder at every start, so they survive restarts as long as the recorder keeps the source (365 days). A window shorter than its full length shows what exists: the 28-day change is the change since the first recorded weigh-in until 28 days have passed.
 
-**Set the height once.** The helper starts at `0` with a floor of `0` (`initial: 0`, `min: 0`), and 0 means not set: the index reads `unknown` until then. The tile "Body height" on the Health dashboard opens it, and a value set there is restored at every start before `initial` is read. Home Assistant starts a helper without `initial` at its minimum, which is why the index read 458.8 for the first night, with a floor of 50.
+**Set the height once.** The helper has `min: 0` and NO `initial`, so 0 means not set and the index reads `unknown` until it is in the tile. A value set there is restored at every start; with none to restore the helper starts at its minimum, 0. Do not add `initial`: in `input_number/entity.py` a configured `initial` is assigned in `__init__`, so `async_added_to_hass` returns before it reads the restored value and every restart resets the helper to `initial` (183 reset to 0 at the 2026-12-16 22:17 restart and stayed there through the one of 2026-12-17). A floor of 50 without `initial` is what made the index read 458.8 on the first night (2026-12-15).
 
 ### The Health dashboard
 
