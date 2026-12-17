@@ -313,10 +313,13 @@ evo-x2's runner mints its own at every start through a local call that needs the
 has no such right, so the token came the way a file comes: read on evo-x2 (`/run/forgejo-runner/token`, root's,
 written at its runner's start), encrypted with sops for the laptop's age recipient alone
 (`platforms/nixos/secrets/forgejo-runner-broadwell.yaml`, a first rule in `.sops.yaml` with `*broadwell` and
-nobody else), deployed, and trashed once the runner was registered. Two facts measured on the way: a registration
-token of Forgejo 15.0.12 still registered 24 hours and 32 minutes after it was minted (when one expires is not
-measured); and sops-nix renders the value of the one key the secret names (`key = "registration_token"`), the
-bare token with no line of its own.
+nobody else), deployed, and trashed once the runner was registered. Facts measured on the way: on the real forge
+(15.0.12) a token minted on 2026-12-15 19:13:32 still registered 24 hours and 32 minutes later; on a stand-in of
+the same version (`checks.broadwell-runner`, 2026-12-17) the token table keeps no expiry at all (`id`, `token` of
+43 characters, `owner_id`, `repo_id`, `is_active`, `created`, `updated`), one token registered four runners
+(`Runner registered successfully.` each time, a new identity in a fresh directory), and minting a second token left
+the first valid. A registration token is a standing key to the forge, not a one-time ticket. And sops-nix renders
+the value of the one key the secret names (`key = "registration_token"`), the bare token with no line of its own.
 
 The first start wrote the identity, `/var/lib/forgejo-runner/broadwell/.uuid` and `.token`, root's alone (0400),
 and the connection the daemon runs on, `connection-config.yaml`, rendered at every start from the store copy with
@@ -484,8 +487,10 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
 - No workflow says `runs-on: broadwell` yet: the runner is registered and idle until jobs are switched to it
   ([The runner](#the-runner)). A job ran on it only in the VM test; the first real job is the proof still open.
 - The evaluation of a deploy runs on evo-x2 (about a minute per step); the app could evaluate on the build host.
-- When a registration token of the Forgejo expires is not measured (24 hours and 32 minutes after the minting it
-  still registered).
+- The registration token of 2026-12-15 19:13 is, by everything measured, still valid at the real forge: on a
+  stand-in of the same version a token never expires, registers any number of runners, and minting another leaves
+  it valid ([The runner](#the-runner)). Deleting it in the forge's administration is the owner's hand; whether
+  15.0.12 offers that was not looked at.
 - The static address, the client key and the AI route are live since generation 2 (2026-12-15 08:08) and verified after the
   reboot.
 - `192.168.1.151`, the DNS backup node, still answered `broadwell.home.lan` with evo-x2's address on 2026-12-13 (a
