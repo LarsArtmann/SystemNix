@@ -20,21 +20,26 @@ When an alert fires, find the service name below and follow the steps.
 
 ### Caddy reverse proxy down
 
-The check (`Infrastructure/Caddy`) requests `http://127.0.0.1:2019/metrics`, the
-loopback metrics site of `caddy.nix`. It fails when Caddy is down or when only
-that listener is gone.
+The check (`Infrastructure/Caddy`) requests `http://127.0.0.1:2019/metrics`: the
+loopback metrics site of `caddy.nix` on a generation that carries `f95b3da94`
+(2026-12-17), Caddy's admin API on an older one. It fails when Caddy is down or
+when only that listener is gone.
 
 - **Impact:** ALL services unreachable (Caddy is the gateway). If the
   `*.home.lan` sites still load, only the metrics listener is broken: no
   `caddy_*` series reach SigNoz while the alert is red.
 - **Fix:** `sudo systemctl restart caddy`
 - **If persistent:** Check TLS certs — `ls -la /run/secrets/` for `dnsblockd_server_cert`/`dnsblockd_server_key`
+- **Which listener is live:** `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:2019/config/apps/`
+  answers 200 on the admin API and 404 on the metrics site; `ss -ltn` shows the
+  same `127.0.0.1:2019` address for both.
 - **History (2026-12-15, 15:13 to 17:57):** this alert fired while every site
   was up. Caddy's admin API served `/metrics` then; a stray `caddy reload` from
-  a scratch probe disabled it and Caddy keeps it down until a restart. The
-  admin API is off since 2026-12-17 and `/metrics` has its own site, so that
-  path is closed. `journalctl -u caddy | grep 'admin endpoint'` names the old
-  signature.
+  a scratch probe disabled it and Caddy keeps it down until a restart. Since
+  2026-12-17 the tree turns the admin API off and gives `/metrics` its own
+  site, so that path closes with the first deployed generation that carries
+  it; until then a reload can still disable the endpoint.
+  `journalctl -u caddy | grep 'admin endpoint'` names the old signature.
 
 ### Pocket ID down — SSO broken
 

@@ -295,6 +295,10 @@ with zero script edits.
 deploy needs the API: `enableReload` is false, so a config change restarts
 Caddy. `caddy reload` against this host has no endpoint to reach.
 
+In the tree since `f95b3da94` (2026-12-17): a generation built before it
+still runs the API. `GET http://127.0.0.1:2019/config/apps/` answers 200
+there and 404 on the site.
+
 Why: the API listened unauthenticated on `localhost:2019`, the address the
 `caddy` CLI posts to by default. On 2026-12-15 at 15:13:23 CET a scratch
 probe of another session ran `caddy reload` with a config that said
