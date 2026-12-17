@@ -10,8 +10,8 @@
 #   RUNNER_STATE=<dir> RUNNER_LABELS="<label label>" RUNNER_JOBS=<n> RUNNER_CORES=<n> \
 #   RUNNER_TOKEN_PATH=<path> RUNNER_CACHE=<dir> \
 #   BTOP_UNIT=<user unit> BTOP_UPDATE_MS=<ms> \
-netbird_login_unit=${NETBIRD_LOGIN_UNIT:-}
-
+#   NETBIRD=false NETBIRD_ARMED=false NETBIRD_UNIT=<unit> NETBIRD_LOGIN_UNIT=<unit> \
+#   NETBIRD_MANAGEMENT=<url> NETBIRD_INTERFACE=<iface> \
 #   NETBIRD_MESH=false NETBIRD_KEY_PATH=<path> \
 #   [CHECKS=<sections>] [CALL=1] [CRUSH=1] bash -s < scripts/broadwell-verify.sh
 #
@@ -80,7 +80,6 @@ netbird_declared=${NETBIRD:-false}
 netbird_armed=${NETBIRD_ARMED:-false}
 netbird_unit=${NETBIRD_UNIT:-}
 netbird_login_unit=${NETBIRD_LOGIN_UNIT:-}
-netbird_login_timer=${NETBIRD_LOGIN_TIMER:-}
 netbird_management=${NETBIRD_MANAGEMENT:-}
 netbird_interface=${NETBIRD_INTERFACE:-}
 netbird_mesh=${NETBIRD_MESH:-false}
