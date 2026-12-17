@@ -208,3 +208,56 @@ nix eval --impure --raw --expr '(builtins.getFlake "git+file://<worktree>").nixo
 bash scripts/test-bank-sync-sync-state.sh; bash scripts/test-llama-chat-catalogue.sh
 bash scripts/check-todo-system.sh
 ```
+
+---
+
+## Live outcome and correction (2026-12-17 01:25, appended; the body above is left as written)
+
+**The deploy.** Another session's deploy started 2026-12-16 22:10:05 (`/var/log/systemnix-deploys/2026-12-16_22-10-05.log`, `HEAD: a810efc35`, every code change of this session in it) ended `deploy exited code=0 at 2026-12-16 22:39:14 after 1749s`. Pre-deploy battery 156 passed, 0 failed. The profile is `system-1064-link`, it equals `/run/current-system`, and the log carries `✓ Boot-entry anchored`. "Nothing of this session is live" above was true at 22:08 and false from 22:39.
+
+**What the first live run said.**
+
+- llama-chat router: `PASS /v1/models lists all 2 preset model(s), none loaded; the preset pins load-on-startup = false` (log line 1168). The false red of six deploys is gone.
+- Bank-Sync: `WARN 4 failed cycle(s) since the last start and none failing now: every provider is at 0 consecutive failures` (line 1185), the two legs before it and the one after PASS. As predicted.
+- Polkit: `FAIL Desktop - graphical session ACTIVE but polkit agent slot UNOWNED` (line 1311), after the heal had restarted polkitd and polkit-gnome on an agent that was registered (lines 1070 and 1071). That FAIL sent this session back to the evidence, and it overturned root cause 3 of this report.
+
+**Root cause 3 was wrong: no outage was ever shown, and the instrument was the defect.**
+
+1. The verdict "slot UNOWNED", in the battery since 2026-11-23, in the gatus check since 2026-10-04 and in the collector, looked for an owner of the session-bus name `org.freedesktop.PolicyKit1.AuthenticationAgent`. No agent built on libpolkit-agent owns it: the library registers the agent's listener object on the agent's SYSTEM bus connection and takes no name (polkit 127, `src/polkitagent/polkitagentlistener.c:220` and `:327`, read in the store source `5abpqsi6y376517vnsb5piikzlvj9vgz-source`). polkit-gnome 0.105 passes that call nothing but an object path (`src/main.c:87`), and quickshell's agent calls the same function (`src/services/polkit/listener.cpp:114`).
+2. That verdict had never passed: 19 FAIL, 3 SKIP and 0 PASS for the polkit leg across the retained deploy logs.
+3. DMS's own agent was registered all along: the dms journal from 2026-12-13 to 22:15 carries `[PolkitService] Initialized successfully` and no `failed to register listener` line, which quickshell logs when the registration call fails (0 hits).
+4. The "real request" of this report named no subject, so polkitd looked for an agent of the agent shell's own session, which has none by design. With a subject (2026-12-17, 00:12 to 00:16): for the desktop session (niri's pid) `pkcheck --allow-user-interaction` WAITED on an agent and was killed at 4 s and at 8 s (rc 124); for the shell's own pid it answered `Authorization requires authentication but no agent is available.` at once (rc 2, 0 s). polkit-gnome logged its attempt to place the dialog (`gdk_monitor_get_workarea: assertion 'GDK_IS_MONITOR (monitor)' failed`, 00:12:11 and 00:14:28); `niri msg outputs` lists nothing at this hour, so the dialog was not seen.
+5. The 2026-12-14 measurements this report repeated (the name unowned after restarts; no object on quickshell's session-bus connection) read the session bus, where this library keeps nothing.
+
+The swap this report proposed (DMS opted out, polkit-gnome in) answered a problem that was not shown to exist. It is live since generation 1064 and it works (point 4). It also changed the owner's desktop from DMS's themed prompt to polkit-gnome's GTK dialog without a reason. Returning to DMS is two lines (last bullet of the polkit section in `docs/services/dms.md`); that is the owner's decision, question 1 below.
+
+**Live now (read 2026-12-17 00:50 to 01:16).** `polkit-gnome.service` active since 22:30:41 with 0 restarts; `dms.service` carries `DMS_DISABLE_POLKIT=1`; `polkit-agent-metrics` runs as `lars` and writes `polkit_agent_slot_owned 0`, `polkit_agent_session_active 1`, `polkit_agent_probe_errors 0` every five minutes. That is the old probe's answer and it is false: the Gatus check "Polkit Agent Slot" pages on it until the next deploy.
+
+**In tree (committed on 2026-12-17, not deployed).** One verdict for every probe, `scripts/lib/polkit-agent.sh`: the agent unit this host declares is active, or not. `/etc/systemnix/polkit-agent-unit` (written next to the collector in `modules/nixos/desktop/niri-config.nix`) names `polkit-gnome.service`; an optional second line is a journal signature of a failed registration. polkit-gnome reaches its main loop only after a successful registration and exits otherwise, so an active unit is a registered agent. Consumers: the collector (the same text, concatenated), the battery's desktop leg and `deploy.sh`'s heal, which now restarts polkitd and the agent unit only when that unit is not active (its first live run restarted a healthy polkitd). Docs corrected with it: `docs/services/dms.md`, `docs/agents/desktop.md`, the CHANGELOG entry, `docs/DOMAIN_LANGUAGE.md` (term "Agent contract"), four TODO rows in the queue and their library twins.
+
+**Verified.**
+
+| What                                                                                    | Result                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `scripts/test-polkit-agent.sh` (lib, 23 legs; 14 of them on the heal)                   | 23 passed, 0 failed, host and Nix sandbox (`checks.x86_64-linux.polkit-agent-selftest`)                                                                                                                                                                            |
+| `scripts/test-post-deploy-probe-fixtures.sh` (Leg G rewritten)                          | 225 passed, 0 failed, host and sandbox (`post-deploy-probe-selftest`)                                                                                                                                                                                              |
+| `scripts/test-post-deploy-journal-reads.sh`                                             | 12 captures guarded, host and sandbox                                                                                                                                                                                                                              |
+| The collector derivation (`writeShellApplication`, shellcheck)                          | builds through a referencing derivation at 01:15:50                                                                                                                                                                                                                |
+| The built collector, run with its output path redirected, against the live user manager | contract naming `polkit-gnome.service`: `slot_owned 1`; no contract: `0`; a unit that does not exist: `0` with `polkit-nope.service inactive (rc 4)` on stderr; a contract naming `dms.service` with a signature its journal carries: `0` with the signature named |
+| evo-x2 toplevel eval, clean worktree `0ca51a6ca`                                        | `/nix/store/4z218q407jm1v01m1qwnqza90pn9rfhj-nixos-system-evo-x2-27.05.20261209.a349d4b.drv`, rc 0                                                                                                                                                                 |
+
+Not verified: the new verdict's first run inside a real deploy (the battery leg, the heal line, `polkit.prom` reading `slot_owned 1`), and a polkit dialog on a display that is on.
+
+**Three mistakes of the second pass, recorded.**
+
+- For about 22 minutes (the module swap at 00:45 to the fix at 01:07) every evo-x2 evaluation of the shared tree failed with `Path 'modules/scripts/lib/polkit-agent.sh' does not exist`: the module read the new lib through `../../scripts/`, which is relative to the module's own directory and one level short. The script selftests were green and the eval was not run in the same batch as the swap.
+- The first text of the collector glued the lib's last line to the script's first (`lib.fileContents` drops the final newline): the eval passed, and the derivation failed `bash -n` with `syntax error: unexpected end of file`. Found at 01:15 by building the derivation, which no deploy had reached.
+- `grep polkit` over a test log found nothing and read for a minute as "the leg did not run"; that harness prints failures only. It had run.
+
+**Self-harvest record for this appendix.** Landed at authoring time: the queue row "Post-deploy polkit verification: after the next deploy the slot is owned again and ONE real prompt renders" and its `docs/todo/desktop.md` twin carry the correction; "Polkit Agent Slot check is green by construction" is closed in the queue and in `docs/todo/monitoring.md`; the `[watch]` row "First live run of the rewritten battery legs" is closed in `docs/todo/services.md`; "First real-session PASS proof of the polkit slot-ownership leg" carries an update in the queue and in the desktop library. Deliberately not harvested: none.
+
+**Questions, replacing section g.**
+
+1. Which prompt serves the desktop: polkit-gnome, which is live and registered and shows a GTK dialog, or DMS's themed prompt, which needs two lines and one deploy to return?
+2. Withdrawn. It asked for permission to restart the desktop shell; nothing needs that now.
+3. Unchanged: did anything change on the browser side on 2026-12-16? Every Helium batch was rejected from 03:16 on.
