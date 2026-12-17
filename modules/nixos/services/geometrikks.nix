@@ -655,6 +655,49 @@
 
         systemd = {
           services = {
+            # glibc upgrades change the collation version; databases (template1
+            # first among them) keep the old recorded version and PostgreSQL
+            # refuses CREATE DATABASE until it is refreshed (2026-12-17:
+            # hydra-init failed on template1 2.42 vs glibc 2.44, leaving role
+            # hydra without a database). Refresh every mismatched database
+            # before setup and Hydra touch the cluster.
+            postgresql-collation-refresh = {
+              description = "Refresh PostgreSQL database collation versions after a glibc change";
+              wantedBy = [ "multi-user.target" ];
+              after = [ "postgresql.service" ];
+              requires = [ "postgresql.service" ];
+              before = [
+                "postgresql-setup.service"
+                "hydra-init.service"
+              ];
+              path = [ config.services.postgresql.package ];
+              serviceConfig = lib.mkMerge [
+                (harden { MemoryMax = "128M"; })
+                (serviceOneshotDefaults { })
+                {
+                  Type = "oneshot";
+                  User = "postgres";
+                  Group = "postgres";
+                  Environment = [
+                    "PGHOST=/run/postgresql"
+                    "PGUSER=postgres"
+                  ];
+                }
+                ioTier.background
+              ];
+              script = ''
+                set -euo pipefail
+                mismatched="$(psql -X -tA -d postgres -v ON_ERROR_STOP=1 -c \
+                  "SELECT quote_ident(datname) FROM pg_database WHERE datcollversion IS NOT NULL AND datcollversion <> pg_database_collation_actual_version(oid) ORDER BY datname;")"
+                for db in $mismatched; do
+                  echo "postgresql-collation-refresh: refreshing collation version of $db"
+                  psql -X -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE $db REFRESH COLLATION VERSION;"
+                done
+                if [ -z "$mismatched" ]; then
+                  echo "postgresql-collation-refresh: every database collation version is current"
+                fi
+              '';
+            };
             # The native service. Same unit name as the former Docker
             # wrapper — switch-to-configuration swaps it atomically.
             geometrikks = {
