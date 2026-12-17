@@ -1485,6 +1485,13 @@ in
         # copy of the database onto the pool.
         health.enable = true;
         dbBackup.enable = true;
+        # Home Assistant's own Overview (/home/overview): the tiles, the
+        # shortcuts and the labels the module declares, merged into the
+        # frontend's stores at every start.
+        overview.enable = true;
+        # Home Assistant's own Energy dashboard (/energy) and its summary on
+        # the Overview, over the metered plug; seeded at the first start.
+        energyDashboard.enable = true;
         # The home location from sops secrets, never from this tree.
         location.enable = true;
         # The GPS zones from a sops secret, never from this tree: Nix adds
