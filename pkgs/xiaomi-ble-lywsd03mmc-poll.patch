@@ -1,0 +1,74 @@
+diff --git a/src/xiaomi_ble/parser.py b/src/xiaomi_ble/parser.py
+--- a/src/xiaomi_ble/parser.py
++++ b/src/xiaomi_ble/parser.py
+@@ -10,6 +10,7 @@
+ import logging
+ import math
+ import struct
++import time
+ from typing import Any
+ 
+ from bleak import BleakClient
+@@ -2126,6 +2127,10 @@
+ class XiaomiBluetoothDeviceData(BluetoothData):
+     """Data for Xiaomi BLE sensors."""
+ 
++    LYWSD03MMC_VALUES_CHARACTERISTIC = "ebe0ccb9-7a0a-4b0c-8a1a-6ff2997da3a6"
++    LYWSD03MMC_BATTERY_CHARACTERISTIC = "ebe0ccc4-7a0a-4b0c-8a1a-6ff2997da3a6"
++    LYWSD03MMC_POLL_INTERVAL = 60.0
++
+     def __init__(self, bindkey: bytes | None = None) -> None:
+         super().__init__()
+         self.set_bindkey(bindkey)
+@@ -2151,6 +2156,10 @@
+         # Until we see a payload, we can't tell if this device is encrypted or not
+         self.pending = True
+ 
++        # Set once a LYWSD03MMC that sends no payload has been read over its
++        # open GATT service, so that it keeps being polled
++        self.poll_for_values = False
++
+         # The last service_info we saw that had a payload
+         # We keep this to help in reauth flows where we want to reprocess and old
+         # value with a new bindkey.
+@@ -2722,6 +2731,12 @@
+         device is working and online. If 24 hours has passed, it may be a good
+         time to poll the device.
+         """
++        if self.device_id == 0x055B and (self.pending or self.poll_for_values):
++            # A LYWSD03MMC on stock firmware 1.0.0_0109 or newer sends no payload
++            # frame: its values are read over its open GATT service instead
++            return last_poll is None or (
++                time.monotonic() - last_poll
++            ) > self.LYWSD03MMC_POLL_INTERVAL
+         if self.pending:
+             # Never need to poll if we are pending as we don't even know what
+             # kind of device we are
+@@ -2736,6 +2751,27 @@
+         """
+         Poll the device to retrieve any values we can't get from passive listening.
+         """
++        if self.device_id == 0x055B:
++            client = await establish_connection(
++                BleakClient, ble_device, ble_device.address
++            )
++            try:
++                values = await client.read_gatt_char(self.LYWSD03MMC_VALUES_CHARACTERISTIC)
++                battery = (await client.read_gatt_char(self.LYWSD03MMC_BATTERY_CHARACTERISTIC))[0]
++            finally:
++                await client.disconnect()
++            temperature_mc, humidity_centi = struct.unpack("<ii", values)
++            self.poll_for_values = True
++            self.pending = False
++            self.update_predefined_sensor(
++                SensorLibrary.TEMPERATURE__CELSIUS, temperature_mc / 1000
++            )
++            self.update_predefined_sensor(
++                SensorLibrary.HUMIDITY__PERCENTAGE, humidity_centi / 100
++            )
++            self.update_predefined_sensor(SensorLibrary.BATTERY__PERCENTAGE, battery)
++            return self._finish_update()
++
+         if self.device_id in [0x03BC, 0x0098]:
+             client = await establish_connection(
+                 BleakClient, ble_device, ble_device.address

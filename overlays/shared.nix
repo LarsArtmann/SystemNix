@@ -45,6 +45,12 @@
           dontUsePytestCheck = true;
         });
       })
+
+      (_pythonFinal: pythonPrev: {
+        xiaomi-ble = pythonPrev.xiaomi-ble.overridePythonAttrs (old: {
+          patches = (old.patches or [ ]) ++ [ ../pkgs/xiaomi-ble-lywsd03mmc-poll.patch ];
+        });
+      })
     ];
 
     catppuccin-gtk = prev.catppuccin-gtk.override {
