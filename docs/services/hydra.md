@@ -107,6 +107,11 @@ The evaluator's git configuration (`GIT_CONFIG_GLOBAL`, `gitConfig` in `_hydra-s
 - **A jobset on an empty repository errors until the first push** (`git rev-parse main` fails in Hydra's cached clone). It heals on the next evaluation.
 - **A build of a job is `buildstatus = 0`** when it succeeded (`builds` has no `revision` column; the revision is on the evaluation).
 - **The writeShellApplication PATH is `runtimeInputs` plus coreutils.** The provisioner needs `gawk` and `gnused` named there, and NixOS runs shellcheck with the optional checks (SC2012, SC2043).
+- **The OIDC secret is a systemd credential, not a file under `/etc`.** `LoadCredential` exposes `hydra-oidc-secret` at `/run/credentials/hydra-server.service/hydra-oidc-secret`; a `client_secret_file` under `/etc/credentials` makes Hydra abort at compile time (`Couldn't open …`). The path is pinned by the module's `extraConfig`.
+- **Our unit environment must double `%` in `HYDRA_DATABASE_URL`, and `HYDRA_CONFIG` is `/var/lib/hydra/hydra.conf`.** Systemd parses `%2F` as a specifier; an unescaped URL is ignored with `Invalid slot` (2026-12-17). Upstream's own units escape it in `dbUrlWithAppName`; the provisioner's shared `hydraEnv` does the same.
+- **`startLimitBurst` / `startLimitIntervalSec` go at the service attribute level, not in `serviceConfig`.** In `[Service]` systemd logs `Unknown key … ignoring`, so the limits never apply.
+- **The database bootstrap is not idempotent on partial failure.** `hydra-init`'s pre-start gates `createuser`/`createdb` on `/var/lib/hydra/.db-created`; if `createdb` fails after `createuser`, every retry fails on `role "hydra" already exists`. A glibc bump leaves `template1` at the old collation version and makes `createdb` fail (`template database "template1" has a collation version mismatch`); `postgresql-collation-refresh` now runs before `postgresql-setup` and `hydra-init` (2026-12-17). To recover a host already in the partial state: create the `hydra` database as `postgres`, touch `/var/lib/hydra/.db-created`, then start `hydra-init`.
+- **`psql -c` does not expand `-v` variables.** The provisioner's admin grant pipes the SQL over stdin (`printf … | psql -v u=…`); with `-c` it fails at `SELECT :'u'` (`syntax error at or near ":"`).
 
 ## Verify by hand
 
