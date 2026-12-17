@@ -748,6 +748,8 @@ LEG_PAIR=absent LEG_TOKEN=true runner_leg
 leg_refuses "a declared token and no identity yet" "the runner's identity is written"
 LEG_LATE_START=1 LEG_TOKEN=true LEG_TOKEN_FILE=1 LEG_TOKEN_AS_SOPS=1 runner_leg
 leg_passes "a declared token and a runner the timer starts while verify asks: the section waits for the start"
+LEG_LATE_START=1 runner_leg
+leg_passes "a registered runner, no token declared, that the timer starts while verify asks (as right after a reboot): the section waits for the start"
 LEG_LATE_START=1 LEG_TOKEN=true LEG_CONNECTION_MISSING=1 runner_leg
 leg_refuses "a runner the timer started, without a connection" "the rendered connection exists"
 LEG_CONNECTION="$(printf '%s' "$runner_connection_good" | sed 's/^      uuid: .*/      uuid: "@UUID@"/')" runner_leg

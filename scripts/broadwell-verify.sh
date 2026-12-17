@@ -475,18 +475,6 @@ if want runner; then
       sleep 5
       state="$(systemctl is-active "$runner_unit" 2>/dev/null)"
     done
-    # A declared token is a registration waiting for its start. On a machine
-    # that was not registered that start is the timer's (a skipped unit
-    # restarts by nothing), and the timer comes every minute: so that long,
-    # and a half, is waited.
-    if [[ $runner_token == true && $state == inactive ]]; then
-      for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do
-        sleep 5
-        state="$(systemctl is-active "$runner_unit" 2>/dev/null)"
-        [[ $state == inactive ]] || break
-      done
-      info "a registration token is declared, and the runner was not running: waited up to 90 s for the timer to start it (state now: $state)"
-    fi
     # Enabled is not registered. With neither an identity nor a token the
     # unit's condition skips every start (inactive, not failed): the state of
     # a machine between its install and the minting of a token, not a fault
@@ -498,6 +486,19 @@ if want runner; then
     unregistered=0
     if [[ ! -e "$runner_state/.uuid" && ! -e "$runner_state/.token" && $runner_token != true ]]; then
       unregistered=1
+    fi
+    # A registered runner that is not running is the timer's to start, and
+    # nothing else's: a minute after a stop, two after a boot, at the next
+    # tick for a machine that just got its first token. So that long is
+    # waited before the unit is read as not running (right after a reboot,
+    # `verify` is there before the timer is).
+    if [[ $unregistered != 1 && $state == inactive ]]; then
+      for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+        sleep 5
+        state="$(systemctl is-active "$runner_unit" 2>/dev/null)"
+        [[ $state == inactive ]] || break
+      done
+      info "the runner was not running: waited up to 150 s for the timer to start it (state now: $state)"
     fi
     if [[ $unregistered == 1 ]]; then
       check "not registered yet: no token declared, no identity, and the runner unit is inactive ($runner_unit)" test "$state" = inactive
