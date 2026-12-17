@@ -1487,6 +1487,10 @@ in
         dbBackup.enable = true;
         # The home location from sops secrets, never from this tree.
         location.enable = true;
+        # The GPS zones from a sops secret, never from this tree: Nix adds
+        # and updates the declared zones by id at every start, and a zone
+        # made in the interface stays until Nix declares it.
+        zones.enable = true;
         # Home Assistant's stricter zone logic (labs preview): a device is
         # inside a zone only while its whole GPS accuracy circle fits
         # inside, and outside once the circle no longer touches it, so a

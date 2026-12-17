@@ -1,3 +1,8 @@
+## Hydra's first-night fixes are proven and live since generation 1069; the evaluator stop and the nightly dump still wait for their live proof
+
+Report: [2026-12-17_16-30_hydra-first-night-fixes-proven-live-since-generation-1069-two-live-proofs-pending-full-status-self-review.md](./2026-12-17_16-30_hydra-first-night-fixes-proven-live-since-generation-1069-two-live-proofs-pending-full-status-self-review.md)
+The dump is written under a part name and renamed after success, the evaluator's stop is no failure, the webhook probe runs every five minutes and the collector and the dump are oneshot units: in tree, proven by a ten-section VM test and three mutation runs that each fail on their own assertion, and live since another session's deploy of 13:06 to 13:43 (generation 1069). Live already: the unit properties, and Hydra's webhook warnings down from about 120 an hour to about 12. Still pending because only time shows them: the next deploy is the first to stop the evaluator under the new unit, and the next dump run is the first to remove the two empty files. One gate stays red on three findings in other sessions' files (`nix-import-lint`).
+
 ## Home Assistant body height reset from 183 cm to 0 at every restart: `input_number` with `initial` never restores; fixed in tree, live since generation 1068 and verified at 183.0 through the restart; full status and self-review (2026-12-17 16:30)
 
 Report: [2026-12-17_16-30_home-assistant-body-height-reset-by-input-number-initial-fixed-live-183-restored-full-status-self-review.md](./2026-12-17_16-30_home-assistant-body-height-reset-by-input-number-initial-fixed-live-183-restored-full-status-self-review.md)

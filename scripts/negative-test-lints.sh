@@ -1970,6 +1970,9 @@ eval_case homeassistant http-in-yaml fail 'services.home-assistant.config must n
 # The coordinates of the home are sops secrets: this repository is public.
 eval_case homeassistant location-in-yaml fail 'services.home-assistant.config must not carry latitude or longitude under homeassistant' \
   'sed:modules/nixos/services/home-assistant.nix:s|country = "PL";|country = "PL"; latitude = 52.0; longitude = 21.0;|'
+# The GPS zones are one sops secret: this repository is public.
+eval_case homeassistant zone-in-yaml fail 'services.home-assistant.config must not carry a zone block' \
+  'sed:modules/nixos/services/home-assistant.nix:s|config = haConfig;|config = haConfig // { zone = [ { name = "Gym"; latitude = 52.0; longitude = 21.0; } ]; };|'
 # The build-time gate, one leg per class Home Assistant's check reports a
 # rejected config in (read the module header), each pinned to the report line
 # of that class: a rejection it only logs (an unknown key in a template

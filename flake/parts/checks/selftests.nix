@@ -324,6 +324,67 @@
               touch $out
             '';
 
+        # home-assistant zones selftest (2026-12-17): the script that
+        # writes the sops-declared GPS zones into Home Assistant's zone
+        # store. A fresh store, a merge that keeps a zone the owner made
+        # in the interface, an update in place by id, a second run that
+        # does not rewrite, and the tolerance paths (placeholder secret,
+        # a zone out of range, a broken store) that change nothing.
+        home-assistant-zones-selftest =
+          pkgs.runCommand "home-assistant-zones-selftest"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+              script = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant.zonesScript;
+            }
+            ''
+              set -x
+              scratch=$(mktemp -d)
+              printf '%s' '[{"id":"gym","name":"Gym","latitude":52.1,"longitude":21.0,"radius":15.0,"icon":"mdi:dumbbell","passive":false},{"id":"market","name":"Market","latitude":52.2,"longitude":21.1,"radius":100}]' > "$scratch/zones.json"
+
+              ${pkgs.python3}/bin/python "$script" "$scratch/fresh" "$scratch/zones.json" > "$scratch/fresh.out" 2>&1
+              grep -q "GPS zones written" "$scratch/fresh.out"
+              test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); items=d["data"]["items"]; print(d["key"], d["version"], d["minor_version"], [i["id"] for i in items], items[0]["radius"], items[1]["radius"], items[0]["icon"])' "$scratch/fresh/.storage/zone")" = "zone 1 1 ['gym', 'market'] 15.0 100.0 mdi:dumbbell"
+              test "$(stat -c %a "$scratch/fresh/.storage/zone")" = 600
+              ! grep -q "52.1\|21.0\|52.2" "$scratch/fresh.out"
+
+              mkdir -p "$scratch/merge/.storage"
+              printf '%s' '{"version": 1, "minor_version": 1, "key": "zone", "data": {"items": [{"id":"cafe","name":"Cafe","latitude":52.3,"longitude":21.2,"radius":50,"icon":"mdi:coffee","passive":false},{"id":"gym","name":"Gym","latitude":1.5,"longitude":2.5,"radius":20,"icon":"mdi:dumbbell","passive":false}]}}' > "$scratch/merge/.storage/zone"
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" "$scratch/zones.json" > "$scratch/merge.out" 2>&1
+              grep -q "GPS zones written" "$scratch/merge.out"
+              test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); items=d["data"]["items"]; print([i["id"] for i in items], items[0]["name"], items[1]["radius"], items[2]["name"])' "$scratch/merge/.storage/zone")" = "['cafe', 'gym', 'market'] Cafe 15.0 Market"
+
+              sleep 1
+              before=$(stat -c %Y "$scratch/merge/.storage/zone")
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" "$scratch/zones.json" > "$scratch/again.out" 2>&1
+              test -z "$(cat "$scratch/again.out")"
+              test "$(stat -c %Y "$scratch/merge/.storage/zone")" = "$before"
+
+              printf 'PLACEHOLDER\n' > "$scratch/placeholder.json"
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" "$scratch/placeholder.json" > "$scratch/placeholder.out" 2>&1
+              grep -q "zones not set" "$scratch/placeholder.out"
+              test "$(stat -c %Y "$scratch/merge/.storage/zone")" = "$before"
+
+              printf '%s' '[{"id":"bad","name":"Bad","latitude":91.0,"longitude":21.0}]' > "$scratch/out-of-range.json"
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" "$scratch/out-of-range.json" > "$scratch/range.out" 2>&1
+              grep -q "zones not set" "$scratch/range.out"
+              test "$(stat -c %Y "$scratch/merge/.storage/zone")" = "$before"
+
+              printf 'not json' > "$scratch/not-json.json"
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" "$scratch/not-json.json" > "$scratch/notjson.out" 2>&1
+              grep -q "zones not set" "$scratch/notjson.out"
+              test "$(stat -c %Y "$scratch/merge/.storage/zone")" = "$before"
+
+              mkdir -p "$scratch/broken/.storage"
+              printf 'not json' > "$scratch/broken/.storage/zone"
+              status=0
+              ${pkgs.python3}/bin/python "$script" "$scratch/broken" "$scratch/zones.json" > "$scratch/broken.out" 2>&1 || status=$?
+              test "$status" = 1
+              grep -q "nothing was changed" "$scratch/broken.out"
+              test "$(cat "$scratch/broken/.storage/zone")" = "not json"
+
+              touch $out
+            '';
+
         # io-writer-attribution fixture selftest (2026-10-28, stability
         # plan M9/F37): replay-mode delta math, ranking, threshold
         # filter, vanished-cgroup tolerance, and the no-argv output
