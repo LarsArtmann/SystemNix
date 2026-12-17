@@ -25,7 +25,7 @@
 ## b) PARTIALLY DONE
 
 1. **Two of my three commits carry daemon heuristic messages.** `27e753cd7` swept the DOMAIN_LANGUAGE.md commit mid-hook while my daemon-pause marker was held; `0d5759269` (flake.lock + go-hotspot float) and `9b0b97129` (15-file batch incl. overlays/shared.nix) landed as daemon commits. CONTENT is verified in HEAD; the written messages are lost. The marker did not hold twice today.
-2. **The pre-commit walk (repo gate) never completed.** It ran 21 minutes, evaluated all five hosts and ~160 checks green INCLUDING every piece of mine, then died on `checks.x86_64-linux.dns-blocker-render`: `labwc-autologin.drv` is not valid — the GC-fixture class already recorded in docs/todo/pipeline.md (2026-12-14, sops.yaml.drv instance). The fixture rebuild then lost three churn races (rc 102 "contents have changed", the shared tree had parallel sessions committing throughout); a quiescence-gated chain (probe confirmed "tree clean + cold for 300 s", daemon-pause held) was launched at 18:1x and its result is not yet read at report time.
+2. **The pre-commit walk (repo gate) never completed.** It ran 21 minutes, evaluated all five hosts and ~160 checks green INCLUDING every piece of mine, then died on `checks.x86_64-linux.dns-blocker-render`: `labwc-autologin.drv` is not valid — the GC-fixture class already recorded in docs/todo/pipeline.md (2026-12-14, sops.yaml.drv instance). Three fixture rebuilds then lost churn races (rc 102 "contents have changed", the shared tree had parallel sessions committing throughout). A quiescence-gated chain finally got a calm window ("tree clean + cold for 300 s", daemon-pause held) at 18:16:22, got PAST the churn, and the check then ran RED on its own content — dnsblockd render assertions (decrypt-requires-TLS listener, gateway asymmetry) that belong to another session's dnsblockd/Caddy work, not to this task. Until that check is green again at HEAD, every eval-relevant commit's walk dies at the same spot; docs-only commits are unaffected.
 3. **The negative-lint homeassistant GROUP was never run** (~15 eval legs, group-only CASES filter, and the whole group was un-runnable until the two breakages were fixed). My single leg is proven by the manual pair above; nightly CI covers the rest.
 4. **go-licenses license-row output under v2.0.1 is unverified.** The tool builds and runs, but `csv` on a real module exits 1 on std-import "does not have module info" errors. Whether that differs from the pre-float binary (which the old override rebuilt with go_1_27 + GOROOT) is unresolved — BuildFlow's analyzers are the consumers ("analyzers lead the fleet toolchain" per the dropped block's comment).
 5. **The zones feature is not deployed.** In tree, eval-proven, secret in place. The seed is idempotent with the live zone (values derived from the live store), so the next deploy applies nothing visible until the owner changes a coordinate — but the flip to "managed by Nix" happens only at that deploy's activation.
@@ -62,6 +62,7 @@
 ## f) WHAT TO DO NEXT (candidate queue — NOT minted into the todo files; triage needed)
 
 Deploy and live behavior
+
 1. Deploy evo-x2 (`nix run .#deploy`) when the entry gates allow — carries the zones seed, the sops key, and both float repairs into a generation.
 2. After that deploy: read `sudo cat /var/lib/hass/.storage/zone` and the unit journal for `GPS zones written` / absence of `zones not set`.
 3. Decide zone identity (§g1): keep the single combined zone or split into Gym / Reception / Packages / Groceries with real coordinates.
@@ -130,6 +131,6 @@ Bigger, only if the owner wants them
 
 ## Evidence paths
 
-- Eval logs and probes: `~/.cache/ha-zones/` (ctl3/mut3 = the green control + failing mutation pair; selftest-build.log = the 51 s green selftest build; dbr-build-*.log = the three churn losses; gol2/gol3.log + gol-csv.* = the go-licenses probe).
+- Eval logs and probes: `~/.cache/ha-zones/` (ctl3/mut3 = the green control + failing mutation pair; selftest-build.log = the 51 s green selftest build; dbr-build-_.log = the three churn losses; gol2/gol3.log + gol-csv._ = the go-licenses probe).
 - Commits (mine or carrying my content): `f19c74f82` (zones feature batch incl. runbook, selftest, negative leg, secret, sops.nix, enable), `90bdcec11`/`1d8f8027e` (domain language), `0d5759269` (go-hotspot float), `9b0b97129` (overlays/shared.nix drop + home-assistant.md, daemon batch), and upstream go-hotspot `ce830ab` (pushed).
 - The go-hotspot repair commit message documents the mechanism; the SystemNix half of the repair is `9b0b97129`'s overlays/shared.nix diff.
