@@ -2147,10 +2147,13 @@ build_case halabs-control comment-control 'config.services.home-assistant.config
 # ── home-assistant Overview (services.home-assistant.overview) ──
 # A tile, a label or a shortcut path that names something this configuration
 # does not define must fail the eval: each is a bare entity id or path in a
-# store no check of Home Assistant reads, so a typo would be a tile with
-# nothing behind it, a name nobody sees or a shortcut to an empty page, and
-# no error anywhere. The green control proves the clean declaration passes
-# the same eval.
+# store no check of Home Assistant reads, so a typo would be a tile that never
+# appears, a name nobody sees or a shortcut to an empty page, and no error
+# anywhere. The green control is the leg that makes the fail legs mean
+# something: a fail leg passes on any eval failure that carries its marker,
+# and on 2026-12-17 all three passed while the clean tree threw the same
+# assertion (a statistics sensor of the health module was missing from the
+# known entities). Read the control first.
 eval_case haoverview unknown-tile fail 'the Overview names an entity this module does not define' \
   'sed:modules/nixos/services/home-assistant.nix:s|^          "sensor.metered_plug_cost_today"$|          "sensor.metered_plug_cost_tomorrow"|'
 eval_case haoverview unknown-label fail 'the Overview labels an entity this module does not define' \
