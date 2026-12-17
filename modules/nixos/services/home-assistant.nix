@@ -2238,6 +2238,10 @@ _: {
             message = "services.home-assistant: extraComponents must carry \"shelly\": it is the integration this deployment exists for and nixpkgs' default component list does not include it";
           }
           {
+            assertion = builtins.elem "xiaomi_ble" cfg.extraComponents;
+            message = "services.home-assistant: extraComponents must carry \"xiaomi_ble\": it is the integration that reads the owner's Bluetooth temperature and humidity sensor. The config gate proves that every entry of the list loads, not that this one is in it, so a list written without it silences the sensor and no gate turns red";
+          }
+          {
             assertion = !(cfg.config ? http) || cfg.config.http == null;
             message = "services.home-assistant.config must not carry an http block: Home Assistant keeps its HTTP settings in the store this module seeds at the first start, and an http block in YAML is staged as a trial that restarts the server onto the default bind five minutes later";
           }

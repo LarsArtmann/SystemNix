@@ -1960,6 +1960,8 @@ eval_case homeassistant port-decoupled fail 'services.home-assistant: http.serve
   'sed:modules/nixos/services/home-assistant.nix:s|server_port = port;|server_port = 8118;|'
 eval_case homeassistant shelly-dropped fail 'services.home-assistant: extraComponents must carry' \
   'sed:modules/nixos/services/home-assistant.nix:/^            "shelly"$/d'
+eval_case homeassistant xiaomi-ble-dropped fail 'extraComponents must carry "xiaomi_ble"' \
+  'sed:modules/nixos/services/home-assistant.nix:/^            "xiaomi_ble"$/d'
 # The HTTP settings belong in the store the unit seeds, never in YAML: an
 # http block in configuration.yaml is staged as a trial that restarts the
 # server onto the default bind five minutes later (Home Assistant 2026.12).
