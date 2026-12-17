@@ -102,24 +102,21 @@
       # both sides import.
       lanApiSubdomain = (import ../../../platforms/common/ai-meter-api.nix).subdomain;
 
-      # The SigNoz dashboard ships with its spend-rate queries derived from
-      # cfg.costs, so a price row that lands late restates the chart's whole
-      # history (why: _ai-meter-dashboard.nix). Rendered from the template
-      # next to the other dashboards; signoz.nix provisions this file in its
-      # place.
-      # The dashboard file is also the one source of the range the page opens
-      # on: a first-time viewer of the dashboard gets its `duration`, and the
-      # viewer page passes the same value as the iframe's `relativeTime`, which
-      # wins over a range the viewer's browser remembers from an earlier visit.
-      dashboardFile = ./dashboards/ai-meter.json;
+      # The SigNoz dashboard comes from the ai-meter repository, rendered
+      # with the host's spend table and local-first facts, so the queries
+      # move with the code that emits their metrics (SystemNix #151). The
+      # old local template is gone; the input's `spec.duration` is still
+      # the one source of the range the viewer opens on.
+      dashboard = inputs.ai-meter.lib.signoz.dashboard {
+        inherit (cfg)
+          costs
+          counterfactualCosts
+          localUpstreams
+          embeddingUpstreams
+          ;
+      };
+      dashboardFile = inputs.ai-meter.lib.signoz.dashboardTemplate;
       dashboardRange = (builtins.fromJSON (builtins.readFile dashboardFile)).spec.duration;
-
-      dashboard = pkgs.writeText "ai-meter-dashboard.json" (
-        (import ./_ai-meter-dashboard.nix { inherit lib; }).render {
-          template = builtins.readFile dashboardFile;
-          inherit (cfg) costs;
-        }
-      );
 
       # The ai-meter dashboard's SigNoz UUID (provisioned dashboard slug
       # "systemnix-ai-meter"; live lookup: GET
@@ -301,6 +298,25 @@
         }
       ];
 
+      # The upstreams the host named for model-state reads, keyed by the
+      # upstream's name. A named OpenAI-compatible upstream gains a
+      # background read of its model list; the rendered proxy config is
+      # the only place this travels.
+      upstreamsRenderedWithModelState = map (
+        up:
+        up
+        // lib.optionalAttrs (cfg.modelState ? ${up.name}) {
+          model_state =
+            { }
+            // lib.optionalAttrs (cfg.modelState.${up.name}.path != null) {
+              path = cfg.modelState.${up.name}.path;
+            }
+            // lib.optionalAttrs (cfg.modelState.${up.name}.intervalSeconds != null) {
+              interval_seconds = cfg.modelState.${up.name}.intervalSeconds;
+            };
+        }
+      ) upstreamsRendered;
+
       proxyConfig = builtins.toJSON (
         {
           listen = "127.0.0.1:${toString cfg.port}";
@@ -326,7 +342,7 @@
               };
             }
           ) cfg.clients;
-          upstreams = upstreamsRendered;
+          upstreams = upstreamsRenderedWithModelState;
           costs = lib.mapAttrs (_: cost: {
             inherit (cost) input;
             inherit (cost) output;
@@ -940,6 +956,44 @@
             };
           };
           description = "Per-model cost table (USD per 1M tokens), applied to the WHOLE ledger at every start: adding or changing a row restates all earlier usage. Tokens are always exact; cost only for known models.";
+        };
+
+        counterfactualCosts = lib.mkOption {
+          type = lib.types.attrsOf price;
+          default = { };
+          description = "What each LOCAL model would cost at the hosted model it replaces (USD per 1M tokens), for the dashboard's Saved By Staying Local panel. A second table on purpose: a row in costs would make a model that runs on this machine report spend.";
+        };
+
+        localUpstreams = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = "Upstream names LOCAL to this host, for the dashboard's offload panels (Local Share, Local Calls / min, Hosted Calls / min).";
+        };
+
+        embeddingUpstreams = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = "Upstream names that serve embeddings; the dashboard keeps them out of its speed panels because their answers carry prompt tokens and no completions.";
+        };
+
+        modelState = lib.mkOption {
+          type =
+            lib.types.attrsOf (lib.types.submodule {
+              options = {
+                path = lib.mkOption {
+                  type = lib.types.nullOr lib.types.str;
+                  default = null;
+                  description = "Model-list path on the upstream's baseUrl; null uses the proxy's /v1/models default.";
+                };
+                intervalSeconds = lib.mkOption {
+                  type = lib.types.nullOr lib.types.int;
+                  default = null;
+                  description = "Seconds between model-list reads; null uses the proxy's 30 s default.";
+                };
+              };
+            });
+          default = { };
+          description = "Reads of an upstream's model list in the background, keyed by upstream name, so the dashboard can warn that the next call pays a cold model load. Never on the call path.";
         };
 
         configFile = lib.mkOption {
