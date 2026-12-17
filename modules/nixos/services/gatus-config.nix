@@ -1491,16 +1491,18 @@ _: {
                 (mkHttpCheck {
                   name = "Polkit Agent Slot";
                   group = "Monitoring";
-                  # 2026-10-04 polkit report §f.11: DMS registers the
-                  # org.freedesktop.PolicyKit1.AuthenticationAgent name once at
-                  # startup and never retries — the live Oct 3→04 state was a
-                  # graphical session with an UNOWNED slot (GUI auth silently
-                  # dead) while every render-sanity signal stayed green. The
-                  # polkit-agent-metrics user collector owns the probe; this
-                  # check asserts (line-anchored, phantom-green doctrine): the
-                  # slot IS owned, the probe itself did not die, and the
-                  # session line is present (a degraded textfile fails the
-                  # presence leg). owned=1 also covers the legitimate
+                  # Polkit agent registration (2026-10-04 polkit report §f.11;
+                  # probe corrected 2026-12-17): a graphical session with no
+                  # agent leaves GUI auth silently dead while every
+                  # render-sanity signal stays green. The polkit-agent-metrics
+                  # collector owns the verdict (the declared agent unit is
+                  # active, scripts/lib/polkit-agent.sh; the report's §f.11
+                  # bus-name probe was wrong: libpolkit-agent takes no
+                  # session-bus name, and that check never passed). This check
+                  # asserts (line-anchored, phantom-green doctrine): the
+                  # agent IS registered, the probe itself did not die, and
+                  # the session line is present (a degraded textfile fails
+                  # the presence leg). owned=1 also covers the legitimate
                   # no-graphical-session case, so SSH-only periods stay green.
                   url = "http://localhost:${toString nodePort}/metrics";
                   interval = "5m";
