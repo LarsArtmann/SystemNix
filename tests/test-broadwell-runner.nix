@@ -559,31 +559,56 @@ in
     # runbook, not gates: the table's columns and the answers are the
     # server's business. Asked: how long a token lives, whether one token
     # registers a second runner, and what minting a new one does to the old.
+    # Nothing here may end the test: each answer is printed, or its failure.
     def the_tokens():
+        # Each row as this Forgejo keeps it, the token itself as its length
+        # (the columns changed in version 15: a query that named the old
+        # `is_active` failed, 2026-12-17).
         database = the_database()
-        return server.succeed(
-            f"sqlite3 {database} 'select length(token), is_active, exire_time - created_unix from action_runner_token'"
-        ).strip().replace("\n", "; ")
+        rows = server.succeed(f"sqlite3 -json {database} 'select * from action_runner_token' | jq -c '.[] | .token |= length'")
+        return rows.strip().replace("\n", "; ").replace(" ", "") or "(no row)"
 
     def a_registration(name, candidate):
+        # The runner's deprecated `register`, once per call, from a fresh
+        # directory: what it said, whether it wrote an identity, its code.
         return broadwell.succeed(
             f"mkdir -p /tmp/{name} && cd /tmp/{name} && {runner_binary} register --no-interactive --instance {forge_url}"
-            f" --name {name} --labels broadwell:host --token '{candidate}' 2>&1 || true"
-        ).strip()[-400:]
+            f" --name {name} --labels broadwell:host --token '{candidate}' >/tmp/{name}.log 2>&1;"
+            f" echo \"exit $?; $(test -e /tmp/{name}/.runner && echo 'an identity is written' || echo 'no identity is written');"
+            f" $(grep -v 'has been deprecated' /tmp/{name}.log | tail -n 1)\""
+        ).strip()[-300:]
+
+    def a_registration_said(question, name, candidate):
+        try:
+            print(f"{question}: " + a_registration(name, candidate))
+        except Exception as error:
+            print(f"could not ask whether {question}: {error}")
+
+    def the_runners_said(when):
+        try:
+            listed = the_runners()
+            runners = listed.get("runners", []) if isinstance(listed, dict) else listed
+            names = [(runner.get("name"), runner.get("status")) for runner in runners]
+            print(f"the forge lists as runners, {when} (name, status): {names}")
+        except Exception as error:
+            print(f"could not read the forge's runners, {when}: {error}")
 
     def the_tokens_said(when):
         try:
-            print(f"the stand-in's registration tokens, {when} (length, active, seconds of life): " + the_tokens())
+            print(f"the stand-in's registration tokens, {when}, as it keeps them (the token as its length): " + the_tokens())
         except Exception as error:
             print(f"could not read the stand-in's token table, {when}: {error}")
 
     the_tokens_said("after one was minted")
-    print("a second registration with the token that registered the first says: " + a_registration("second", token))
+    the_runners_said("after the first registration")
+    a_registration_said("a second registration with the token that registered the first says", "second", token)
+    the_runners_said("after the second registration")
     minted = server.succeed(
         f"su -l forgejo -c 'GITEA_WORK_DIR=/var/lib/forgejo FORGEJO_WORK_DIR=/var/lib/forgejo {forgejo} actions generate-runner-token'"
     ).strip()
     the_tokens_said("after a second was minted")
-    print("the first token, after a second was minted, says: " + a_registration("third", token))
-    print("the second token says: " + a_registration("fourth", minted))
+    a_registration_said("the first token, after a second was minted, says", "third", token)
+    a_registration_said("the second token says", "fourth", minted)
+    the_runners_said("at the end")
   '';
 }
