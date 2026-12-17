@@ -510,3 +510,9 @@ Queue harvest of this session: one row minted ("Execute the local-DNS plan, tier
   - Of the last 36 generations 9 changed the unit or its config file (the unit restarts on such a change; not matched one to one against journal stops): 4 package bumps (lock waves) and 5 changes of the config file that only added a name (the services `nextd` and `parca`, then `kaby`, `storbi`, `hydra`) or a device address.
   - Consequence for D3: adding a service name is the routine case and it restarts the resolver today. Two levers follow, both cheap: the unit should not restart for a pure record addition, and dnsblockd should reload its local records on a signal. The second is an upstream ask next to T10 and T11 and is part of T13 (its task line).
 - **2026-12-17, blocked on pressure:** every eval step (T01, T03e and T03f, T04, T05, T06, T07) waited; IO PSI `some avg10` read 61 to 79 percent and the load 66 to 135 during this session.
+
+- **2026-12-17, follow-ups minted by the execution** (kept here, not as queue rows; the queue holds the tier 1 row):
+  - Wire `scripts/test-dns-zone-parity.sh` into the flake checks next to `integration-manifest-loader-selftest` (`flake/parts/checks/`, one explicit leg): today the selftest runs only by hand. Needs one eval.
+  - Give the integration manifest a `hosts` section (the addresses of `local-network.nix`: `lanIP`, gateway, VIP, peer), so `scripts/dns-zone-parity.sh` stops stating the three resolver addresses as literals (the fourth place for LAN addresses today).
+  - Extend the selftest: a resolver that does not answer (`NOANSWER`), the AAAA, PTR and TXT answer parsing, and `--loop`.
+  - Explain the two restarts of dnsblockd without a deploy log (2026-12-14 07:40 and 2026-12-16 21:12): a manual restart or a raw switch; read the sudo journal before claiming either.
