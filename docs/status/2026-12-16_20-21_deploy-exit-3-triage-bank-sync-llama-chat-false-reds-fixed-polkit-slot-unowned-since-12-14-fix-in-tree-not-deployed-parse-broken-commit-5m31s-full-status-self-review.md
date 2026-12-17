@@ -246,7 +246,7 @@ The swap this report proposed (DMS opted out, polkit-gnome in) answered a proble
 | The built collector, run with its output path redirected, against the live user manager | contract naming `polkit-gnome.service`: `slot_owned 1`; no contract: `0`; a unit that does not exist: `0` with `polkit-nope.service inactive (rc 4)` on stderr; a contract naming `dms.service` with a signature its journal carries: `0` with the signature named |
 | evo-x2 toplevel eval, clean worktree `0ca51a6ca`                                        | `/nix/store/4z218q407jm1v01m1qwnqza90pn9rfhj-nixos-system-evo-x2-27.05.20261209.a349d4b.drv`, rc 0                                                                                                                                                                 |
 
-Not verified: the new verdict's first run inside a real deploy (the battery leg, the heal line, `polkit.prom` reading `slot_owned 1`), and a polkit dialog on a display that is on.
+Not verified: the new verdict's first run inside a real deploy (the battery leg, the heal line, `polkit.prom` reading `slot_owned 1`), and a polkit dialog on a display that is on. Read at 01:27: the evo-x2 toplevel eval at `85103d5d1` fails outside this session's files, on `services.ai-meter.counterfactualCosts.qwen4-35b-a3b-uncensored` (an attrset where a number is expected, `platforms/nixos/system/configuration.nix`, the ai-meter work of another session); the collector derivation and both selftests are green from a clean worktree at that commit.
 
 **Three mistakes of the second pass, recorded.**
 
