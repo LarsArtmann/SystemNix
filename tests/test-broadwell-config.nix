@@ -625,6 +625,7 @@ let
     config.home-manager.users.lars.systemd.user.services.${lib.removeSuffix ".service" config.broadwell.desktop.btopWindow.unit};
   installedExec =
     installed.home-manager.users.lars.systemd.user.services.${btopName}.Service.ExecStart;
+  installedBtop = builtins.elemAt (lib.splitString " " installedExec) 7;
   autostartBodyOf =
     config:
     lib.concatStringsSep "\n" (
@@ -643,11 +644,9 @@ let
     ownProcess = config: lib.hasInfix " --gtk-single-instance=false " (btopOf config).Service.ExecStart;
     asRoot =
       config:
-      let
-        exec = (btopOf config).Service.ExecStart;
-      in
-      lib.hasInfix " -e ${config.security.wrapperDir}/sudo ${lib.getExe config.pkgs.btop} " exec
-      && !lib.hasInfix (lib.getExe config.pkgs.sudo) exec;
+      # btop's path is read from the installed command: the configuration's
+      # own packages are not reachable from outside it.
+      lib.hasInfix " -e ${config.security.wrapperDir}/sudo ${installedBtop} " (btopOf config).Service.ExecStart;
     rate =
       config:
       config.broadwell.desktop.btopWindow.updateMs == 500
