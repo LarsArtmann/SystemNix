@@ -837,8 +837,7 @@ _: {
                 trimmed config.services.caddy.virtualHosts.":${toString ports.caddy-metrics}".extraConfig
               )
               && config.services.caddy.virtualHosts.":${toString ports.caddy-metrics}".logFormat == null;
-            message = ''
-              caddy: the admin API must stay off and /metrics must keep its loopback site (`:${toString ports.caddy-metrics}` with `metrics`, no access log); docs/services/caddy.md "Monitoring" has both halves and the 2026-12-15 incident.'';
+            message = ''caddy: the admin API must stay off and /metrics must keep its loopback site (`:${toString ports.caddy-metrics}` with `metrics`, no access log); docs/services/caddy.md "Monitoring" has both halves and the 2026-12-15 incident.'';
           }
         ];
 
@@ -1319,27 +1318,27 @@ _: {
                   }
                 ))
               )
-              # Loopback metrics site (2026-12-17), outside the map above. It
-              # takes no access log on purpose: nixpkgs gives every vHost one
-              # by default, and a scrape every 30s must not write a file. Serves
-              # the same registry the retired admin route served; bind pins
-              # loopback because default_bind is the LAN address. Any Host is
-              # accepted (gatus, SigNoz, the dashboard and the post-deploy
-              # battery send 127.0.0.1 or localhost).
-              // {
-                ":${toString ports.caddy-metrics}" = {
-                  logFormat = null;
-                  extraConfig = ''
-                    bind 127.0.0.1
-                    handle /metrics {
-                      metrics
-                    }
-                    handle {
-                      respond 404
-                    }
-                  '';
-                };
+            # Loopback metrics site (2026-12-17), outside the map above. It
+            # takes no access log on purpose: nixpkgs gives every vHost one
+            # by default, and a scrape every 30s must not write a file. Serves
+            # the same registry the retired admin route served; bind pins
+            # loopback because default_bind is the LAN address. Any Host is
+            # accepted (gatus, SigNoz, the dashboard and the post-deploy
+            # battery send 127.0.0.1 or localhost).
+            // {
+              ":${toString ports.caddy-metrics}" = {
+                logFormat = null;
+                extraConfig = ''
+                  bind 127.0.0.1
+                  handle /metrics {
+                    metrics
+                  }
+                  handle {
+                    respond 404
+                  }
+                '';
               };
+            };
         };
 
         networking.firewall.allowedTCPPorts = [
