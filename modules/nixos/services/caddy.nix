@@ -820,6 +820,25 @@ _: {
                 )
               );
           }
+          # Admin API off + loopback metrics site (2026-12-17): with the API
+          # on, any local process stops its endpoint with one POST /load (the
+          # 2026-12-15 incident); without the site, gatus, SigNoz and the
+          # dashboard lose every caddy_* series. Exact trimmed-line matches:
+          # an infix test would pass on the explanatory comments.
+          {
+            assertion =
+              let
+                trimmed = s: map lib.strings.trim (lib.splitString "\n" s);
+                site = config.services.caddy.virtualHosts ? ":${toString ports.caddy-metrics}";
+              in
+              lib.elem "admin off" (trimmed config.services.caddy.globalConfig)
+              && site
+              && lib.elem "metrics" (
+                trimmed config.services.caddy.virtualHosts.":${toString ports.caddy-metrics}".extraConfig
+              );
+            message = ''
+              caddy: the admin API must stay off and /metrics must keep its loopback site (`:${toString ports.caddy-metrics}` with `metrics`); docs/services/caddy.md "Monitoring" has both halves and the 2026-12-15 incident.'';
+          }
         ];
 
         # Derived vHost layer map for scripts/post-deploy-check.sh: one
@@ -883,6 +902,17 @@ _: {
           '';
           globalConfig = ''
             auto_https off
+            # No admin API (2026-12-17): the loopback admin endpoint was the one
+            # production surface an unprivileged process could change. A stray
+            # `caddy reload` (CLI default address localhost:2019) posted an
+            # `admin off` config there on 2026-12-15; caddy stops the running
+            # admin server before it validates the new config, so the rejected
+            # load left the endpoint dead until a restart (2h44m; gatus
+            # "Infrastructure/Caddy" paged, the proxy itself stayed up).
+            # /metrics is served by the loopback site below instead. Deploys
+            # never reload (enableReload = false), so nothing needs the API.
+            # Runbook: docs/services/caddy.md "Monitoring".
+            admin off
             # Bind to the LAN IP only, never 0.0.0.0 (f43a28a3: the original
             # `bind` inside servers {} was invalid Caddy syntax; default_bind
             # is the global-option form). Live-verified 2026-09-30: dnsblockd
@@ -1287,7 +1317,27 @@ _: {
                     };
                   }
                 ))
-              );
+              )
+              # Loopback metrics site (2026-12-17), outside the map above: the
+              # per-host access log is for named vHosts, and a scrape every
+              # 30s must not write one. Serves the same registry the retired
+              # admin route served; bind pins loopback because default_bind is
+              # the LAN address. Any Host is accepted (gatus, SigNoz, the
+              # dashboard and the post-deploy battery send 127.0.0.1 or
+              # localhost).
+              // {
+                ":${toString ports.caddy-metrics}" = {
+                  extraConfig = ''
+                    bind 127.0.0.1
+                    handle /metrics {
+                      metrics
+                    }
+                    handle {
+                      respond 404
+                    }
+                  '';
+                };
+              };
         };
 
         networking.firewall.allowedTCPPorts = [
