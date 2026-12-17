@@ -12,6 +12,8 @@
 #     and history graphs
 #   - the body mass index from that weight and a height set once in Home Assistant
 #   - the weight's change and mean over seven days, and its change over four weeks
+#   - the day's steps as a sensor of their own, the tile of the Overview
+#     (services.home-assistant.overview)
 #   - the YAML dashboard "Health" (https://hass.home.lan/health-overview): its own file and sidebar
 #     entry beside the energy dashboard, so the two never share a rendered file
 _: {
@@ -159,6 +161,19 @@ _: {
               icon = "mdi:fire";
               unit_of_measurement = "kcal";
               source = phoneSensor "total_calories_burned";
+              digits = 0;
+              state_class = "total_increasing";
+            }
+            # The day's steps as the phone counts them. The phone's own sensor carries no
+            # state class and shows the device's name on a tile; this one gets long-term
+            # statistics and a name that fits the Overview's tile.
+            {
+              name = "Steps";
+              unique_id = "health_steps";
+              default_entity_id = "sensor.steps";
+              icon = "mdi:walk";
+              unit_of_measurement = "steps";
+              source = phoneSensor "daily_steps";
               digits = 0;
               state_class = "total_increasing";
             }

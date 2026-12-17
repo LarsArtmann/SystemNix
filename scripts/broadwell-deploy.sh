@@ -134,6 +134,7 @@ verify() {
     printf 'RUNNER_URL=%s\nRUNNER_UNIT=%s\nRUNNER_STATE=%s\n' "$(quote "$RUNNER_URL")" "$(quote "$RUNNER_UNIT")" "$(quote "$RUNNER_STATE")"
     printf 'RUNNER_LABELS=%s\nRUNNER_JOBS=%s\nRUNNER_CORES=%s\n' "$(quote "$RUNNER_LABELS")" "$(quote "$RUNNER_JOBS")" "$(quote "$RUNNER_CORES")"
     printf 'RUNNER_TOKEN_PATH=%s\nRUNNER_CACHE=%s\n' "$(quote "$RUNNER_TOKEN_PATH")" "$(quote "$RUNNER_CACHE")"
+    printf 'BTOP_UNIT=%s\nBTOP_UPDATE_MS=%s\n' "$(quote "$BTOP_UNIT")" "$(quote "$BTOP_UPDATE_MS")"
     [ "$VERIFY_EXPECTED" = false ] || printf 'EXPECTED=%s\n' "$(quote "$toplevel")"
     [ "$VERIFY_CALLS" = true ] && printf 'CALL=1\nCRUSH=1\n'
     cat "$verify_script"
@@ -215,6 +216,7 @@ facts="$(nix eval --json "${FLAKE}#nixosConfigurations.broadwell" \
     door = c.config.broadwell.crush.aiMeterHealthUrl;
     lan = c.config.networking.networkmanager.ensureProfiles.profiles.broadwell-lan.ipv4 or null;
     runner = c.config.broadwell.forgejoRunner or null;
+    desktop = c.config.broadwell.desktop.btopWindow or null;
   }')" || die "the broadwell configuration did not evaluate; nothing was deployed"
 BROADWELL_ADDRESS="$(printf '%s' "$facts" | jq -r .address)"
 ARMED="$(printf '%s' "$facts" | jq -r .armed)"
@@ -236,6 +238,10 @@ RUNNER_JOBS="$(printf '%s' "$facts" | jq -r '.runner.nixBuildJobs // ""')"
 RUNNER_CORES="$(printf '%s' "$facts" | jq -r '.runner.nixBuildCores // ""')"
 RUNNER_TOKEN_PATH="$(printf '%s' "$facts" | jq -r '.runner.registrationTokenPath // ""')"
 RUNNER_CACHE="$(printf '%s' "$facts" | jq -r '.runner.cacheRoot // ""')"
+# The btop window's facts (platforms/nixos/broadwell/desktop.nix); empty for
+# a configuration from before the window.
+BTOP_UNIT="$(printf '%s' "$facts" | jq -r '.desktop.unit // ""')"
+BTOP_UPDATE_MS="$(printf '%s' "$facts" | jq -r '.desktop.updateMs // ""')"
 
 TARGET="${BROADWELL_TARGET:-root@${BROADWELL_ADDRESS}}"
 # Where the system is built: the target itself, unless another host is named.
@@ -263,6 +269,14 @@ true)
   ;;
 *)
   echo "runner         off"
+  ;;
+esac
+case "$BTOP_UNIT" in
+'')
+  echo "desktop        no btop window: a configuration from before it"
+  ;;
+*)
+  echo "desktop        btop window: ${BTOP_UNIT}, btop updating every ${BTOP_UPDATE_MS} ms"
   ;;
 esac
 if [ -z "$LAN_ADDRESS1" ] || [ -z "$LAN_DNS" ]; then
@@ -334,6 +348,12 @@ if [ "$ACTION" = "switch" ]; then
         printf '%-20s %s\n' "$unit" "$(systemctl is-active "$unit" 2>&1)"
       done
       printf '%-20s %s\n' "runner" "$(systemctl is-active "$RUNNER_UNIT" 2>&1)"
+      # The btop window is a unit of lars' own manager.
+      if [ -n "$BTOP_UNIT" ]; then
+        printf '%-20s %s\n' "btop window" "$(runuser -u lars -- env XDG_RUNTIME_DIR="/run/user/$(id -u lars)" systemctl --user is-active "$BTOP_UNIT" 2>&1)"
+      else
+        printf '%-20s %s\n' "btop window" "none"
+      fi
       # sops-nix adds no unit for an empty secrets set, so the key file is the fact.
       if [ -e "$KEY_PATH" ]; then state=rendered; else state="not rendered"; fi
       printf '%-20s %s\n' "client key" "${state}"
@@ -350,7 +370,7 @@ PROBE
   )"
   probe_rc=0
   # The door's URL and the key's path ride stdin in front of the script.
-  printf 'DOOR=%s\nKEY_PATH=%s\nRUNNER_UNIT=%s\n%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$(quote "$RUNNER_UNIT")" "$probe_script" |
+  printf 'DOOR=%s\nKEY_PATH=%s\nRUNNER_UNIT=%s\nBTOP_UNIT=%s\n%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$(quote "$RUNNER_UNIT")" "$(quote "$BTOP_UNIT")" "$probe_script" |
     ssh "${ssh_options[@]}" "$TARGET" 'bash -s' || probe_rc=$?
   if [ "$probe_rc" -ne 0 ]; then
     echo "✗ nixos-rebuild exited 0, but the post-switch probe could not run (ssh exit code ${probe_rc}): broadwell may be restarting its network or sshd, or it may be stuck. Check it by hand before you trust it; on its console or over ssh, nixos-rebuild switch --rollback puts the previous generation back"

@@ -385,6 +385,123 @@
               touch $out
             '';
 
+        # home-assistant overview selftest (2026-12-17): the script that
+        # merges the Nix-declared tiles and shortcuts into the frontend's
+        # settings store. A fresh store, a merge that keeps the owner's own
+        # tile and shortcuts and carries a declared shortcut's label where
+        # it sits, a merged store that is not rewritten on the next run, and
+        # a broken store that fails without changing anything. The expected
+        # tiles and shortcuts are read from the fresh store, so the test
+        # holds for any declaration.
+        home-assistant-overview-selftest =
+          pkgs.runCommand "home-assistant-overview-selftest"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+              script = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant.overviewScript;
+            }
+            ''
+              set -x
+              scratch=$(mktemp -d)
+
+              ${pkgs.python3}/bin/python "$script" "$scratch/fresh" > "$scratch/fresh.out" 2>&1
+              grep -q "Overview applied from Nix" "$scratch/fresh.out"
+              test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); h=d["data"]["home"]; print(d["key"], d["version"], d["minor_version"], h["favorite_entities"][0], all(isinstance(e, str) for e in h["favorite_entities"]), all(s["type"] == "custom" for s in h["shortcuts"]))' "$scratch/fresh/.storage/frontend.system_data")" = "frontend.system_data 1 1 sensor.metered_plug_power True True"
+              test "$(stat -c %a "$scratch/fresh/.storage/frontend.system_data")" = 600
+
+              mkdir -p "$scratch/merge/.storage"
+              printf '%s' '{"version": 1, "minor_version": 1, "key": "frontend.system_data", "data": {"core": {"default_panel": "home"}, "home": {"welcome_banner_dismissed": true, "favorite_entities": ["person.lars", "sensor.body_weight", "sensor.metered_plug_power"], "shortcuts": [{"type": "summary", "key": "media_players"}, {"type": "summary", "key": "maintenance", "hidden": true}, {"type": "custom", "path": "/energy-cost", "label": "OLD LABEL", "icon": "mdi:x"}, {"type": "custom", "path": "/owner"}]}}}' > "$scratch/merge/.storage/frontend.system_data"
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" > "$scratch/merge.out" 2>&1
+              grep -q "Overview applied from Nix" "$scratch/merge.out"
+              test "$(python3 -c '
+              import json, sys
+              fresh = json.load(open(sys.argv[1]))["data"]["home"]
+              document = json.load(open(sys.argv[2]))
+              home = document["data"]["home"]
+              tiles = fresh["favorite_entities"]
+              customs = [s for s in fresh["shortcuts"] if s["type"] == "custom"]
+              declared = [s for s in customs if s["path"] == "/energy-cost"][0]
+              others = [s for s in customs if s["path"] != "/energy-cost"]
+              kept = [{"type": "summary", "key": "media_players"}, {"type": "summary", "key": "maintenance", "hidden": True}, declared, {"type": "custom", "path": "/owner"}]
+              print(list(document["data"]) == ["core", "home"], home["welcome_banner_dismissed"] is True, home["favorite_entities"] == tiles + ["person.lars"], home["shortcuts"][:4] == kept, home["shortcuts"][4:] == others, declared["label"] == "Energy cost", declared["icon"] == "mdi:cash", declared["color"] == "amber")
+              ' "$scratch/fresh/.storage/frontend.system_data" "$scratch/merge/.storage/frontend.system_data")" = "True True True True True True True True"
+
+              sleep 1
+              before=$(stat -c %Y "$scratch/merge/.storage/frontend.system_data")
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" > "$scratch/again.out" 2>&1
+              test -z "$(cat "$scratch/again.out")"
+              test "$(stat -c %Y "$scratch/merge/.storage/frontend.system_data")" = "$before"
+
+              mkdir -p "$scratch/broken/.storage"
+              printf 'not json' > "$scratch/broken/.storage/frontend.system_data"
+              status=0
+              ${pkgs.python3}/bin/python "$script" "$scratch/broken" > "$scratch/broken.out" 2>&1 || status=$?
+              test "$status" = 1
+              grep -q "nothing was changed" "$scratch/broken.out"
+              test "$(cat "$scratch/broken/.storage/frontend.system_data")" = "not json"
+
+              touch $out
+            '';
+
+        # home-assistant overview labels selftest (2026-12-17): the script
+        # that sets the Nix-declared names and icons in the entity registry.
+        # No registry yet (a rebuilt instance at its first start) is no
+        # error, a registry gets the declared names and icons and nothing
+        # else (the owner's tile, an entity named by its device, a field
+        # Nix does not declare), an entity that is not registered is named
+        # in the journal, a registry already carrying the labels is not
+        # rewritten, and a broken registry fails without changing anything.
+        home-assistant-overview-labels-selftest =
+          pkgs.runCommand "home-assistant-overview-labels-selftest"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+              script = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant.overviewLabelsScript;
+            }
+            ''
+              set -x
+              scratch=$(mktemp -d)
+
+              ${pkgs.python3}/bin/python "$script" "$scratch/fresh" > "$scratch/fresh.out" 2>&1
+              test -z "$(ls "$scratch/fresh")"
+              grep -q "no entity registry yet" "$scratch/fresh.out"
+
+              mkdir -p "$scratch/merge/.storage"
+              printf '%s' '{"version": 1, "minor_version": 24, "key": "core.entity_registry", "data": {"entities": [
+                {"entity_id": "sensor.metered_plug_power", "name": null, "icon": null, "has_entity_name": false, "device_id": null, "original_name": "Metered plug power", "platform": "template"},
+                {"entity_id": "sensor.metered_plug_cost_today", "name": "Changed in the interface", "icon": null, "has_entity_name": false, "device_id": null},
+                {"entity_id": "sensor.metered_plug_cost_this_month", "name": "Owner name stays", "icon": "mdi:owner-icon", "has_entity_name": false, "device_id": null},
+                {"entity_id": "media_player.nestaudio6203", "name": null, "icon": null, "has_entity_name": true, "device_id": "5a0b0683", "original_name": null},
+                {"entity_id": "person.lars", "name": "The owner", "icon": "mdi:human", "has_entity_name": false, "device_id": null}
+              ]}}' > "$scratch/merge/.storage/core.entity_registry"
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" > "$scratch/merge.out" 2>&1
+              grep -q "Overview labels applied from Nix: sensor.metered_plug_power, sensor.metered_plug_cost_today, sensor.metered_plug_cost_this_month" "$scratch/merge.out"
+              grep -q "Overview label not applied to an entity not registered yet: sensor.body_mass_index, sensor.body_weight, sensor.monitor_hours_showing_today, sensor.weight_change_in_7_days, script.announce" "$scratch/merge.out"
+              test "$(python3 -c '
+              import json, sys
+              document = json.load(open(sys.argv[1]))
+              entities = {e["entity_id"]: e for e in document["data"]["entities"]}
+              power, today, month = entities["sensor.metered_plug_power"], entities["sensor.metered_plug_cost_today"], entities["sensor.metered_plug_cost_this_month"]
+              speaker, owner = entities["media_player.nestaudio6203"], entities["person.lars"]
+              print(document["version"], document["minor_version"], document["key"], len(entities), power["name"], power["icon"], power["original_name"], today["name"], today["icon"], month["name"], month["icon"], speaker["name"], speaker["has_entity_name"], owner["name"], owner["icon"])
+              ' "$scratch/merge/.storage/core.entity_registry")" = "1 24 core.entity_registry 5 Metered power None Metered plug power Cost today mdi:cash Cost this month mdi:owner-icon None True The owner mdi:human"
+              test "$(stat -c %a "$scratch/merge/.storage/core.entity_registry")" = 600
+
+              sleep 1
+              before=$(stat -c %Y "$scratch/merge/.storage/core.entity_registry")
+              ${pkgs.python3}/bin/python "$script" "$scratch/merge" > "$scratch/again.out" 2>&1
+              grep -q "not applied to an entity named by its device" "$scratch/again.out"
+              test "$(stat -c %Y "$scratch/merge/.storage/core.entity_registry")" = "$before"
+
+              mkdir -p "$scratch/broken/.storage"
+              printf '%s' '{"version": 1, "minor_version": 24, "key": "core.entity_registry", "data": {"entities": {"not": "a list"}}}' > "$scratch/broken/.storage/core.entity_registry"
+              status=0
+              ${pkgs.python3}/bin/python "$script" "$scratch/broken" > "$scratch/broken.out" 2>&1 || status=$?
+              test "$status" = 1
+              grep -q "nothing was changed" "$scratch/broken.out"
+              grep -q "not a list of registry entries" "$scratch/broken.out"
+
+              touch $out
+            '';
+
         # io-writer-attribution fixture selftest (2026-10-28, stability
         # plan M9/F37): replay-mode delta math, ranking, threshold
         # filter, vanished-cgroup tolerance, and the no-argv output

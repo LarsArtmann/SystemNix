@@ -78,6 +78,13 @@
 #     gate green; home-assistant-frontend 20261125.5 has no text feature,
 #     and the detail dialog the tile opens on tap is where the value is
 #     edited).
+#   - The Overview (/home/overview, the page the instance opens on) is
+#     Home Assistant's own generated home panel: it takes neither YAML nor
+#     a dashboard config. Since 2026-12-17 the unit merges the tiles,
+#     shortcuts and labels Nix declares into the two stores the frontend
+#     reads before every start, and seeds Home Assistant's own Energy
+#     dashboard at the first start (services.home-assistant.overview and
+#     services.home-assistant.energyDashboard).
 #   - The first-run dialog of a fresh instance ends with a step that sets
 #     up four integrations (met, radio_browser, shopping_list,
 #     google_translate). Three of them fail on this build (2026-12-13:
@@ -948,6 +955,10 @@ _: {
         ++ lib.optionals speech.enable [
           {
             title = "Speaker";
+            # The Overview's "Speaker" shortcut opens this view by name. A
+            # view without a path is reached by its index, and the next view
+            # inserted before it would move that.
+            path = "speaker";
             type = "sections";
             sections = [
               {
@@ -1046,6 +1057,24 @@ _: {
           "script.announce"
           speakerEntity
         ];
+
+      # The entities a tile or a label of the Overview may name: every entity
+      # id this module and the health module define (the merged config the
+      # unit loads), with each template sensor under the id it chooses
+      # (default_entity_id) beside the id its name gives.
+      overviewKnownEntities =
+        moduleEntities
+        ++ map (sensor: "sensor.${entitySlug sensor.name}") (cfg.config.template.sensor or [ ])
+        ++ map (sensor: sensor.default_entity_id) (
+          lib.filter (sensor: (sensor.default_entity_id or null) != null) (cfg.config.template.sensor or [ ])
+        );
+      # The dashboards a shortcut of the Overview may open: this module's
+      # Energy cost dashboard, the health module's, and Home Assistant's own
+      # Energy dashboard when the unit seeds it.
+      overviewDashboards =
+        [ "/energy-cost" ]
+        ++ lib.optionals healthEnabled [ "/health-overview" ]
+        ++ lib.optionals cfg.energyDashboard.enable [ "/energy" ];
 
       # The services the script actions name, for the config gate. The config
       # check validates the shape of an action and never the service it
@@ -2071,6 +2100,339 @@ _: {
           if __name__ == "__main__":
               sys.exit(main())
         '';
+
+      # The Overview (services.home-assistant.overview): what Home Assistant's
+      # own home panel shows (/home/overview, the page the instance opens
+      # on). The panel takes neither YAML nor a dashboard config; the
+      # frontend of 2026.12 (tag 20261125.5, src/data/frontend.ts and
+      # home_shortcuts.ts) reads two stores, and the unit merges the
+      # declared data into each before every start:
+      #   - frontend.system_data, key "home": favorite_entities (the tiles
+      #     under Favorites, in order) and shortcuts (the cards under
+      #     Summaries, in order: the summaries the frontend offers and the
+      #     custom ones, which open a path). With no favorites stored the
+      #     panel guesses them (this instance showed "Body height").
+      #   - core.entity_registry: the name and icon of a tile's entity. A
+      #     tile is 178 px wide on a desktop and shows the name on one
+      #     line, so a name past about 14 characters is cut ("Monitor
+      #     hours showing today"); the panel renders its cards itself, so
+      #     the registry is the only place a tile can be named. An entity
+      #     that belongs to a device is named by it (the interface shows
+      #     "NestAudio6203 Speaker"), which no registry name changes.
+      # Nix adds and sets, it never removes: a declared tile or shortcut
+      # removed in the interface comes back with the next start, a tile or
+      # shortcut added there stays after the declared ones, and a name
+      # changed there is the declared one again after the next start. To
+      # change any of it, change it here.
+      # `or false`: the health module is not imported on every host.
+      healthEnabled = config.services.home-assistant.health.enable or false;
+      overviewTiles =
+        [
+          "sensor.metered_plug_power"
+          "sensor.metered_plug_cost_today"
+          "sensor.metered_plug_cost_this_month"
+        ]
+        ++ lib.optionals cfg.displays.enable [
+          "sensor.monitor_state"
+          "sensor.monitor_hours_showing_today"
+        ]
+        ++ lib.optionals healthEnabled [
+          "sensor.body_weight"
+          "sensor.body_mass_index"
+          "sensor.weight_change_in_7_days"
+          "sensor.steps"
+        ]
+        ++ lib.optionals speech.enable [
+          speakerEntity
+          "script.announce"
+        ];
+      overviewLabels = {
+        "sensor.metered_plug_power".name = "Metered power";
+        "sensor.metered_plug_cost_today" = {
+          name = "Cost today";
+          icon = "mdi:cash";
+        };
+        "sensor.metered_plug_cost_this_month" = {
+          name = "Cost this month";
+          icon = "mdi:cash";
+        };
+      }
+      // lib.optionalAttrs cfg.displays.enable {
+        "sensor.monitor_hours_showing_today".name = "Monitor on today";
+      }
+      // lib.optionalAttrs healthEnabled {
+        "sensor.body_weight".name = "Weight";
+        "sensor.body_mass_index".name = "BMI";
+        "sensor.weight_change_in_7_days".name = "Weight, 7 days";
+      }
+      // lib.optionalAttrs speech.enable {
+        "script.announce".name = "Announce";
+      };
+      overviewShortcuts =
+        [
+          {
+            path = "/energy-cost";
+            label = "Energy cost";
+            icon = "mdi:cash";
+            color = "amber";
+          }
+        ]
+        ++ lib.optionals healthEnabled [
+          {
+            path = "/health-overview";
+            label = "Health";
+            icon = "mdi:heart-pulse";
+            color = "red";
+          }
+        ]
+        ++ lib.optionals speech.enable [
+          {
+            path = "/energy-cost/speaker";
+            label = "Speaker";
+            icon = "mdi:speaker-message";
+            color = "blue";
+          }
+        ];
+      overviewScript =
+        let
+          favorites = builtins.toJSON cfg.overview.favorites;
+          shortcuts = builtins.toJSON (
+            map (shortcut: { type = "custom"; } // (lib.filterAttrs (_: value: value != null) shortcut))
+              cfg.overview.shortcuts
+          );
+        in
+        pkgs.writeText "home-assistant-overview.py" ''
+          """Merge the Nix-declared Overview into Home Assistant's frontend settings store.
+
+          Usage: python home-assistant-overview.py <config dir>
+
+          The store frontend.system_data holds the frontend's own settings
+          under one key each; the Overview (the generated "home" panel)
+          reads its key "home": favorite_entities (the tiles under
+          Favorites, in order) and shortcuts (the cards under Summaries, in
+          order). The declared tiles come first, then whatever the owner
+          added in the interface. A declared shortcut, known by its path,
+          carries the declared label, icon and color where it sits, and one
+          the store does not have is appended; the owner's other shortcuts
+          and every summary stay as they are. The file is written only when
+          something changed. Nix adds and never removes: a declared tile
+          or shortcut removed in the interface comes back with the next
+          start.
+          """
+
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          STORE_KEY = "frontend.system_data"
+          FAVORITES = ${favorites}
+          SHORTCUTS = ${shortcuts}
+
+
+          def merge_favorites(stored):
+              if not isinstance(stored, list) or not all(isinstance(item, str) for item in stored):
+                  raise TypeError("favorite_entities is not a list of entity ids")
+              return FAVORITES + [item for item in stored if item not in FAVORITES]
+
+
+          def merge_shortcuts(stored):
+              if not isinstance(stored, list) or not all(isinstance(item, dict) for item in stored):
+                  raise TypeError("shortcuts is not a list of shortcuts")
+              pending = {item["path"]: item for item in SHORTCUTS}
+              placed = set()
+              merged = []
+              for item in stored:
+                  path = item.get("path") if item.get("type") == "custom" else None
+                  if path in pending:
+                      if path not in placed:
+                          merged.append(pending[path])
+                          placed.add(path)
+                  else:
+                      merged.append(item)
+              merged += [item for path, item in pending.items() if path not in placed]
+              return merged
+
+
+          def main():
+              store = Path(sys.argv[1], ".storage", STORE_KEY)
+              envelope = {"version": 1, "minor_version": 1, "key": STORE_KEY, "data": {}}
+              try:
+                  document = json.loads(store.read_text()) if store.exists() else dict(envelope)
+                  data = document["data"]
+                  home = data["home"] if "home" in data else {}
+                  if not isinstance(data, dict) or not isinstance(home, dict):
+                      raise TypeError("home is not an object")
+                  before = dict(home)
+                  home["favorite_entities"] = merge_favorites(home.get("favorite_entities", []))
+                  home["shortcuts"] = merge_shortcuts(home.get("shortcuts", []))
+              except (ValueError, KeyError, TypeError) as error:
+                  print(
+                      f"home-assistant: {store} is not a frontend settings store Home Assistant "
+                      f"can read ({error!r}); nothing was changed",
+                      file=sys.stderr,
+                  )
+                  return 1
+              if home == before:
+                  return 0
+              data["home"] = home
+              store.parent.mkdir(parents=True, exist_ok=True)
+              temporary = store.parent / (STORE_KEY + ".tmp")
+              temporary.write_text(json.dumps(document, indent=2) + "\n")
+              os.chmod(temporary, 0o600)
+              os.replace(temporary, store)
+              print(
+                  "home-assistant: Overview applied from Nix: "
+                  f"{len(home['favorite_entities'])} tiles, {len(home['shortcuts'])} shortcuts",
+                  file=sys.stderr,
+              )
+              return 0
+
+
+          if __name__ == "__main__":
+              sys.exit(main())
+        '';
+      overviewLabelsScript =
+        let
+          labels = builtins.toJSON cfg.overview.labels;
+        in
+        pkgs.writeText "home-assistant-overview-labels.py" ''
+          """Set the Nix-declared Overview labels in Home Assistant's entity registry.
+
+          Usage: python home-assistant-overview-labels.py <config dir>
+
+          The registry (core.entity_registry) holds the name and icon an
+          entity shows in the interface. Every declared label is set on its
+          entity; a name or icon that is null is not declared and leaves
+          what the registry has. An entity the registry does not have yet
+          is skipped and named in the journal: a rebuilt instance
+          registers its entities during its first run, so they get their
+          labels at the next start. An entity that belongs to a device is
+          skipped too: the interface shows its name behind the device's,
+          which no registry name changes. The file is written only when
+          something changed. Nix sets and never clears: a name changed in
+          the interface is the declared one again after the next start.
+          """
+
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          STORE_KEY = "core.entity_registry"
+          # Parsed, not written as a literal: a label's null is JSON and not Python.
+          LABELS = json.loads(
+              """
+          ${labels}
+              """
+          )
+
+
+          def main():
+              store = Path(sys.argv[1], ".storage", STORE_KEY)
+              if not store.exists():
+                  print(
+                      "home-assistant: no entity registry yet, so no Overview label was applied;"
+                      " they apply at the next start",
+                      file=sys.stderr,
+                  )
+                  return 0
+              try:
+                  document = json.loads(store.read_text())
+                  entities = document["data"]["entities"]
+                  if not isinstance(entities, list) or not all(
+                      isinstance(entry, dict) and isinstance(entry.get("entity_id"), str)
+                      for entry in entities
+                  ):
+                      raise TypeError("data.entities is not a list of registry entries")
+              except (ValueError, KeyError, TypeError) as error:
+                  print(
+                      f"home-assistant: {store} is not an entity registry Home Assistant "
+                      f"can read ({error!r}); nothing was changed",
+                      file=sys.stderr,
+                  )
+                  return 1
+              changed = []
+              device_named = []
+              registered = set()
+              for entry in entities:
+                  registered.add(entry["entity_id"])
+                  label = LABELS.get(entry["entity_id"])
+                  if label is None:
+                      continue
+                  if entry.get("has_entity_name") and entry.get("device_id"):
+                      device_named.append(entry["entity_id"])
+                      continue
+                  for field in ("name", "icon"):
+                      if label.get(field) is not None and entry.get(field) != label[field]:
+                          entry[field] = label[field]
+                          if entry["entity_id"] not in changed:
+                              changed.append(entry["entity_id"])
+              missing = [entity_id for entity_id in LABELS if entity_id not in registered]
+              for reason, entity_ids in (
+                  ("an entity not registered yet", missing),
+                  ("an entity named by its device", device_named),
+              ):
+                  if entity_ids:
+                      print(
+                          "home-assistant: Overview label not applied to "
+                          f"{reason}: {', '.join(entity_ids)}",
+                          file=sys.stderr,
+                      )
+              if not changed:
+                  return 0
+              store.parent.mkdir(parents=True, exist_ok=True)
+              temporary = store.parent / (STORE_KEY + ".tmp")
+              temporary.write_text(json.dumps(document, indent=2) + "\n")
+              os.chmod(temporary, 0o600)
+              os.replace(temporary, store)
+              print(
+                  "home-assistant: Overview labels applied from Nix: " + ", ".join(changed),
+                  file=sys.stderr,
+              )
+              return 0
+
+
+          if __name__ == "__main__":
+              sys.exit(main())
+        '';
+
+      # Home Assistant's own Energy dashboard (/energy), seeded from Nix at
+      # the first start like the HTTP settings store. With no preferences
+      # the energy integration is unconfigured (its websocket API answers
+      # "No prefs") and writes none until an admin saves its dialog, and the
+      # Overview shows its "Today's energy" summary only for a configured
+      # grid source. The document is the storage envelope as the component
+      # writes it (homeassistant/components/energy/data.py,
+      # _EnergyPreferencesStore: version 1, minor version 5 on 2026.12.1)
+      # with the grid source in the shape the dialog saves; the component
+      # migrates an older minor version at load, as it does for every
+      # instance's stored file. The dashboard prices nothing on purpose:
+      # the price helper stays the single price source, and the Energy cost
+      # dashboard is where the PLN figures live.
+      energyStore = pkgs.writeText "home-assistant-energy-store.json" (builtins.toJSON {
+        version = 1;
+        minor_version = 5;
+        key = "energy";
+        data = {
+          energy_sources = [
+            {
+              type = "grid";
+              stat_energy_from = "sensor.metered_plug_energy";
+              stat_energy_to = null;
+              stat_cost = null;
+              entity_energy_price = null;
+              number_energy_price = null;
+              stat_compensation = null;
+              entity_energy_price_export = null;
+              number_energy_price_export = null;
+            }
+          ];
+          device_consumption = [ ];
+          device_consumption_water = [ ];
+          device_consumption_gas = [ ];
+        };
+      });
     in
     {
       # Platform-truth catalog entry (ADR-008): unconditional — describes
@@ -2238,6 +2600,149 @@ _: {
           The script that merges the labs preview features into Home
           Assistant's core.labs store. Internal: the selftest in
           flake/parts/checks/selftests.nix runs it directly.
+        '';
+      };
+
+      options.services.home-assistant.overviewScript = lib.mkOption {
+        type = lib.types.package;
+        internal = true;
+        readOnly = true;
+        default = overviewScript;
+        description = ''
+          The script that merges the Overview's tiles and shortcuts into
+          Home Assistant's frontend settings store. Internal: the selftest
+          in flake/parts/checks/selftests.nix runs it directly.
+        '';
+      };
+
+      options.services.home-assistant.overviewLabelsScript = lib.mkOption {
+        type = lib.types.package;
+        internal = true;
+        readOnly = true;
+        default = overviewLabelsScript;
+        description = ''
+          The script that sets the Overview's labels in Home Assistant's
+          entity registry. Internal: the selftest in
+          flake/parts/checks/selftests.nix runs it directly.
+        '';
+      };
+
+      options.services.home-assistant.overview = {
+        enable = lib.mkEnableOption ''
+          Home Assistant's own Overview (/home/overview, the page the
+          instance opens on): the tiles, the shortcuts and the labels
+          declared here are merged into the frontend's stores before every
+          start, because the panel takes neither YAML nor a dashboard
+          config. Nix adds and sets, it never removes: a declared tile or
+          shortcut removed in the interface comes back with the next
+          start, one added there stays after the declared ones, and a name
+          changed there is the declared one again after the next start
+        '';
+
+        favorites = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = overviewTiles;
+          description = ''
+            The entities shown as tiles under Favorites, in this order and
+            before whatever the owner added in the interface. Each must be
+            an entity this module or the health module defines (an
+            assertion fails the build on any other). A tile is a plain
+            card: the entity's state, its area, and the history the
+            detail dialog opens on tap. What a tile is called is the
+            entity's name in the entity registry, see labels
+          '';
+        };
+
+        shortcuts = lib.mkOption {
+          type = lib.types.listOf (lib.types.submodule {
+            options = {
+              path = lib.mkOption {
+                type = lib.types.strMatching "/.*";
+                description = ''
+                  The path the shortcut opens: a dashboard's path, with the
+                  path or the index of one of its views after it. It must
+                  be one of the dashboards the configuration serves (an
+                  assertion fails the build on any other)
+                '';
+              };
+              label = lib.mkOption {
+                type = lib.types.str;
+                description = "The text on the shortcut's card.";
+              };
+              icon = lib.mkOption {
+                type = lib.types.str;
+                description = "The card's icon, an mdi: name.";
+              };
+              color = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = ''
+                  The card's color, as the shortcut editor names it
+                  (amber, red, blue, ...). Null leaves the theme's.
+                '';
+              };
+            };
+          });
+          default = overviewShortcuts;
+          description = ''
+            The custom shortcuts under Summaries, in this order. A
+            shortcut is known by its path: one the store already has
+            carries the declared label, icon and color where it sits, one
+            it lacks is appended, and the owner's other shortcuts and the
+            summaries the frontend offers stay as they are
+          '';
+        };
+
+        labels = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.submodule {
+            options = {
+              name = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = ''
+                  The name the entity shows in the interface: on the
+                  Overview, in History and on every dashboard that shows
+                  no name of its own. A tile is 178 px wide on a desktop,
+                  so a name past about 14 characters is cut. Null leaves
+                  what the entity registry has.
+                '';
+              };
+              icon = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = ''
+                  The entity's icon, an mdi: name. Null leaves what the
+                  entity registry has.
+                '';
+              };
+            };
+          });
+          default = overviewLabels;
+          description = ''
+            The name and icon of the entities of the Overview, by entity
+            id, set in the entity registry before every start. Each must
+            be an entity this module or the health module defines (an
+            assertion fails the build on any other). An entity that
+            belongs to a device is skipped and named in the journal: the
+            interface shows such a name behind the device's, which no
+            registry name changes. An entity the registry does not have
+            yet is skipped the same way and gets its label at the next
+            start, which is how a rebuilt instance gets all of them
+          '';
+        };
+      };
+
+      options.services.home-assistant.energyDashboard = {
+        enable = lib.mkEnableOption ''
+          Home Assistant's own Energy dashboard (/energy) and its summary
+          on the Overview, over the metered plug: the unit seeds the energy
+          preferences store at its first start with the plug's energy
+          sensor as the grid source. Home Assistant owns the file from
+          then on, so what the owner configures in the interface stays. To
+          apply the seed again: stop the unit, delete .storage/energy,
+          start. The dashboard prices nothing on purpose: the price helper
+          stays the single price source, and the Energy cost dashboard is
+          where the PLN figures live
         '';
       };
 
@@ -2437,6 +2942,33 @@ _: {
             message = "services.home-assistant: the Energy cost dashboard names an entity this module does not define: ${builtins.concatStringsSep ", " (lib.subtractLists moduleEntities dashboardEntities)} (a typo there is a card reading \"Entity not found\" and no error at build time)";
           }
           {
+            # A tile of the Overview is a bare entity id in a store no check of
+            # Home Assistant reads: a typo is a tile with nothing behind it.
+            assertion =
+              !cfg.overview.enable
+              || builtins.all (entity: builtins.elem entity overviewKnownEntities) cfg.overview.favorites;
+            message = "services.home-assistant: the Overview names an entity this module does not define: ${builtins.concatStringsSep ", " (lib.subtractLists overviewKnownEntities cfg.overview.favorites)} (a typo there is a tile with nothing behind it and no error at build time)";
+          }
+          {
+            assertion =
+              !cfg.overview.enable
+              || builtins.all (entity: builtins.elem entity overviewKnownEntities) (
+                builtins.attrNames cfg.overview.labels
+              );
+            message = "services.home-assistant: the Overview labels an entity this module does not define: ${builtins.concatStringsSep ", " (lib.subtractLists overviewKnownEntities (builtins.attrNames cfg.overview.labels))}";
+          }
+          {
+            assertion =
+              !cfg.overview.enable
+              || builtins.all (
+                shortcut:
+                builtins.any (
+                  dashboard: shortcut.path == dashboard || lib.hasPrefix "${dashboard}/" shortcut.path
+                ) overviewDashboards
+              ) cfg.overview.shortcuts;
+            message = "services.home-assistant: the Overview has a shortcut to a path no dashboard of this configuration serves: ${builtins.concatStringsSep ", " (map (shortcut: shortcut.path) cfg.overview.shortcuts)} (it opens an empty page and no error at build time)";
+          }
+          {
             # The display sensors read the sampler's file; without the
             # sampler they would be unavailable for good and say nothing
             # about why.
@@ -2584,6 +3116,10 @@ _: {
 
         environment.etc."home-assistant/http-store.json".source = httpStore;
         environment.etc."home-assistant/${dashboardFile}".source = dashboardYaml;
+        environment.etc."home-assistant/energy-store.json" = {
+          inherit (cfg.energyDashboard) enable;
+          source = energyStore;
+        };
 
         systemd.services.home-assistant = {
           inherit onFailure;
@@ -2620,6 +3156,18 @@ _: {
             ''}
             ${lib.optionalString (cfg.labsPreviewFeatures != [ ]) ''
               ${pythonWithHa}/bin/python ${labsScript} ${cfg.configDir} || echo "home-assistant: the labs preview features were not applied; starting with the state Home Assistant has" >&2
+            ''}
+            ${lib.optionalString cfg.overview.enable ''
+              ${pythonWithHa}/bin/python ${overviewScript} ${cfg.configDir} || echo "home-assistant: the Overview was not applied; starting with the Overview Home Assistant has" >&2
+              ${pythonWithHa}/bin/python ${overviewLabelsScript} ${cfg.configDir} || echo "home-assistant: the Overview labels were not applied; starting with the names Home Assistant has" >&2
+            ''}
+            ${lib.optionalString cfg.energyDashboard.enable ''
+              # First start only, like the HTTP settings store above.
+              if [ ! -e ${cfg.configDir}/.storage/energy ]; then
+                mkdir -p ${cfg.configDir}/.storage
+                cp /etc/home-assistant/energy-store.json ${cfg.configDir}/.storage/energy
+                chmod 0600 ${cfg.configDir}/.storage/energy
+              fi
             ''}
           '';
           # The sandbox is upstream's (ProtectSystem=strict, closed device

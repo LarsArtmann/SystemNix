@@ -9,6 +9,7 @@
 #   RUNNER=false RUNNER_TOKEN=false RUNNER_URL=<url> RUNNER_UNIT=<unit> \
 #   RUNNER_STATE=<dir> RUNNER_LABELS="<label label>" RUNNER_JOBS=<n> RUNNER_CORES=<n> \
 #   RUNNER_TOKEN_PATH=<path> RUNNER_CACHE=<dir> \
+#   BTOP_UNIT=<user unit> BTOP_UPDATE_MS=<ms> \
 #   [CHECKS=<sections>] [CALL=1] [CRUSH=1] bash -s < scripts/broadwell-verify.sh
 #
 # Every input is the configuration's, read by one evaluation of the broadwell
@@ -19,7 +20,8 @@
 # The RUNNER facts are the Forgejo runner's (broadwell.forgejoRunner): RUNNER
 # says whether the configuration declares it, RUNNER_TOKEN whether its
 # registration token is declared, the rest what it connects to and where it
-# keeps its identity.
+# keeps its identity. The BTOP facts are the desktop's btop window's
+# (broadwell.desktop.btopWindow): empty for a configuration from before it.
 #
 # CHECKS selects what to prove (default all): system units key route door
 # network disk boot hardware desktop runner. A VM proves the first five and
@@ -64,6 +66,8 @@ runner_jobs=${RUNNER_JOBS:-}
 runner_cores=${RUNNER_CORES:-}
 runner_token_path=${RUNNER_TOKEN_PATH:-}
 runner_cache=${RUNNER_CACHE:-}
+btop_unit=${BTOP_UNIT:-}
+btop_update_ms=${BTOP_UPDATE_MS:-}
 on_expected_system=''
 checks=${CHECKS:-all}
 call=${CALL:-0}
@@ -121,6 +125,15 @@ lid_state_readable() {
     [ -r "$file" ]
   done
 }
+# A process's parent, and the program it runs: the binary its `exe` links to,
+# matched as a shell pattern (`*-sudo-*/bin/sudo`). The pattern is unquoted on
+# purpose; callers pass theirs quoted.
+parent_of() { awk '{print $4}' "/proc/$1/stat" 2>/dev/null; }
+exe_is() { [[ $(readlink "/proc/$2/exe" 2>/dev/null) == $1 ]]; }
+# A process's command line (NUL-separated, as the kernel keeps it) on one line,
+# and its resident memory in KiB.
+cmdline_of() { tr '\0' ' ' <"/proc/$1/cmdline" 2>/dev/null; }
+resident_kib_of() { awk '/^VmRSS/ {print $2}' "/proc/$1/status" 2>/dev/null; }
 sshd_setting() {
   local dump
   dump="$(sshd -T 2>/dev/null)" || return 1
@@ -444,7 +457,43 @@ if want desktop; then
   # compositor on the same seat (seen on the laptop, 2026-12-15).
   grep -qEx -- 'XKB_DEFAULT_LAYOUT=de' <<<"$session_environments" || info "no process carries XKB_DEFAULT_LAYOUT=de: the session is older than labwc/environment. End it from labwc's menu (Log out), and greetd starts a new one about 30 s later, or reboot"
   has "a Wayland socket exists for lars" '^wayland-' "$(ls "/run/user/$lars_uid/" 2>/dev/null)"
-  check "foot runs in the session" pgrep -x foot
+  # The desktop's one window at start (platforms/nixos/broadwell/desktop.nix):
+  # btop as root in a fullscreen ghostty, at the configuration's update rate.
+  # It is a unit of lars' own manager, so it is asked as lars. Two things no
+  # command here can read: that the window is fullscreen, and that it is on
+  # top. Both are a screenshot by hand (grim is installed for it:
+  # WAYLAND_DISPLAY=wayland-0 grim shot.png).
+  if [[ -z $btop_unit ]]; then
+    info "the configuration names no btop window: a generation from before it, nothing is asked"
+  elif ! as_lars systemctl --user cat "$btop_unit" >/dev/null 2>&1; then
+    info "no user unit $btop_unit on the running system: a generation from before the btop window (the switch brings the unit, the next session start opens the window)"
+  else
+    btop_state="$(as_lars systemctl --user is-active "$btop_unit" 2>/dev/null)"
+    equals "the btop window's unit is active ($btop_unit)" active "$btop_state"
+    if [[ $btop_state != active ]]; then
+      info "the btop window's unit: $(as_lars systemctl --user show -p SubState -p Result -p ExecMainStatus -p NRestarts --value "$btop_unit" 2>/dev/null | tr '\n' ' '); its last lines: $(as_lars journalctl --user -u "$btop_unit" -b -n 3 -q -o cat 2>/dev/null | tr '\n' ';' | cut -c1-240)"
+    fi
+    btop_main="$(as_lars systemctl --user show -p MainPID --value "$btop_unit" 2>/dev/null)"
+    check "the unit's main process is a ghostty" exe_is '*-ghostty-*/bin/*ghostty*' "$btop_main"
+    # btop as root, under one or two sudo, under that ghostty: `sudo btop`
+    # itself. A btop of somebody else's session (the owner's own, over ssh)
+    # has another parent and is not the window's.
+    window_btop=""
+    for pid in $(pgrep -u root -x btop 2>/dev/null); do
+      parent="$(parent_of "$pid")"
+      while exe_is '*/bin/sudo' "$parent"; do
+        grand="$(parent_of "$parent")"
+        [ -n "$grand" ] && [ "$grand" != 1 ] && [ "$grand" != "$parent" ] || break
+        parent=$grand
+      done
+      if [ "$parent" = "$btop_main" ]; then window_btop=$pid; fi
+    done
+    check "btop runs as root under sudo under the window's ghostty (sudo btop)" test -n "$window_btop"
+    if [ -n "$window_btop" ]; then
+      has "btop is started at the configuration's update rate (--update $btop_update_ms ms)" "(^| )--update $btop_update_ms( |\$)" "$(cmdline_of "$window_btop")"
+      info "the window's resident memory: ghostty $(resident_kib_of "$btop_main") KiB, btop $(resident_kib_of "$window_btop") KiB"
+    fi
+  fi
   check "the Helium user service exists" as_lars systemctl --user cat helium.service
   info "graphical session units: $(as_lars systemctl --user --no-legend --plain list-units 'graphical-session.target' 'labwc-session.target' 'pipewire.service' 'pipewire-pulse.service' 'wireplumber.service' 2>/dev/null | awk '{print $1, $3, $4}' | tr '\n' ';')"
   info "greeter: $(systemctl show -p ActiveState --value greetd.service), seat sessions: $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1, $3, $5}' | tr '\n' ';')"
@@ -503,7 +552,10 @@ if want runner; then
     if [[ $unregistered == 1 ]]; then
       check "not registered yet: no token declared, no identity, and the runner unit is inactive ($runner_unit)" test "$state" = inactive
       # is-failed answers 0 exactly when the unit is failed.
-      check "not registered yet: the runner unit is not failed (a start is skipped)" test "$(systemctl is-failed --quiet "$runner_unit" >/dev/null 2>&1; echo $?)" != 0
+      check "not registered yet: the runner unit is not failed (a start is skipped)" test "$(
+        systemctl is-failed --quiet "$runner_unit" >/dev/null 2>&1
+        echo $?
+      )" != 0
       info "the runner is enabled and not registered: no token is declared and no identity is written. To register it, mint a token on evo-x2 and deploy it (docs/services/broadwell.md, \"The runner\")."
     else
       check "the runner unit is active ($runner_unit)" test "$state" = active

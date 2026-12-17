@@ -122,9 +122,13 @@ other="$(ssh-to-age <"$tmp/other.pub")"
 # The runner's facts as the real evaluation answers them for the installed
 # laptop (platforms/nixos/broadwell/forgejo-runner.nix). A scenario may pass
 # another object, or null for a configuration that predates the runner.
+# The btop window's facts as the installed laptop's evaluation answers them
+# (platforms/nixos/broadwell/desktop.nix); null for a configuration from
+# before the window.
 runner_on='{"enable":true,"registrationArmed":false,"url":"https://forgejo.home.lan","unit":"forgejo-runner-broadwell.service","stateDir":"/var/lib/forgejo-runner/broadwell","labels":["broadwell:host"],"nixBuildJobs":1,"nixBuildCores":4,"registrationTokenPath":"/run/secrets/forgejo-runner-registration","cacheRoot":"/var/lib/forgejo-runner-cache"}'
+desktop_on='{"unit":"btop-window.service","updateMs":500}'
 write_facts() {
-  jq -n --arg armed "$2" --arg recipient "$3" --arg key_path "$4" --argjson lan "$5" --argjson runner "${6:-$runner_on}" '
+  jq -n --arg armed "$2" --arg recipient "$3" --arg key_path "$4" --argjson lan "$5" --argjson runner "${6:-$runner_on}" --argjson desktop "${7:-$desktop_on}" '
     {
       address: "192.0.2.10",
       armed: ($armed == "true"),
@@ -133,6 +137,7 @@ write_facts() {
       door: "https://ai-meter-api.home.lan/health",
       lan: $lan,
       runner: $runner,
+      desktop: $desktop,
     }' >"$facts/$1.json"
 }
 the_lan='{"address1":"192.0.2.10/24,192.0.2.1","dns":"192.0.2.53;192.0.2.151;","gateway":"192.0.2.1","method":"manual"}'
@@ -141,6 +146,7 @@ write_facts unarmed false "" /run/secrets/ai-meter-client-key "$the_lan"
 write_facts no-lan true "$anchored" /run/secrets/ai-meter-client-key null
 write_facts quoted true "$anchored" "/run/secrets/it's" "$the_lan"
 write_facts no-runner true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" null
+write_facts no-btop true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" null
 write_facts runner-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" '{"enable":false}'
 write_facts runner-token false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.registrationArmed = true' <<<"$runner_on")"
 write_facts runner-two-labels false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.labels = ["broadwell:host", "lint:host"]' <<<"$runner_on")"
@@ -199,8 +205,8 @@ expect() {
     if [ "$got" = "$want" ]; then ok "$name ($got)"; else bad "$name: $got times, want $want"; fi
     ;;
   before)
-    got="$(grep -n -F -- "$text" "$CALLS" 2> /dev/null | head -n 1 | cut -d: -f1)"
-    after="$(grep -n -F -- "$want" "$CALLS" 2> /dev/null | head -n 1 | cut -d: -f1)"
+    got="$(grep -n -F -- "$text" "$CALLS" 2>/dev/null | head -n 1 | cut -d: -f1)"
+    after="$(grep -n -F -- "$want" "$CALLS" 2>/dev/null | head -n 1 | cut -d: -f1)"
     if [ -n "$got" ] && [ -n "$after" ] && [ "$got" -lt "$after" ]; then ok "$name"; else
       bad "$name: '$text' does not come before '$want'"
     fi
@@ -340,7 +346,7 @@ run switch
 expect "a switch exits 0" rc_is 0
 expect "a switch rebuilds with switch" called "nixos-rebuild switch --flake .#broadwell --target-host root@192.0.2.10 --build-host root@192.0.2.10 --no-write-lock-file"
 expect "a switch logs in once more, for the probe" count " bash -s" 1
-expect_fed "the probe's stdin starts with its three facts" 1 starts 3 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'"
+expect_fed "the probe's stdin starts with its four facts" 1 starts 4 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nBTOP_UNIT='btop-window.service'"
 expect_fed "the probe's stdin carries the probe" 1 says "client key"
 expect "a switch points at the verdict" says "nix run .#deploy-broadwell -- verify"
 
@@ -366,16 +372,28 @@ expect "verify rebuilds nothing" uncalled "nixos-rebuild "
 expect "verify evaluated the toplevel" called "nix eval --raw .#nixosConfigurations.broadwell.config.system.build.toplevel"
 expect "verify logs in once" count " bash -s" 1
 expect "verify relays the machine's verdict" says "VERIFY PASS"
-expect_fed "verify's stdin starts with the facts, each a quoted shell word" 1 starts 16 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nEXPECTED='$TOPLEVEL'"
-expect_fed "verify's stdin is then the verify script, unchanged" 1 rest 16 "$verifyScript"
+expect_fed "verify's stdin starts with the facts, each a quoted shell word" 1 starts 18 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nEXPECTED='$TOPLEVEL'"
+expect_fed "verify's stdin is then the verify script, unchanged" 1 rest 18 "$verifyScript"
 
 run verify --any-system
-expect_fed "--any-system leaves the toplevel out of the stdin" 1 rest 15 "$verifyScript"
+expect_fed "--any-system leaves the toplevel out of the stdin" 1 rest 17 "$verifyScript"
 expect "--any-system does not evaluate the toplevel" uncalled "nix eval --raw"
 
 run verify --calls
 expect_fed "--calls asks for the completion" 1 says "CALL=1"
 expect_fed "--calls asks for the crush run" 1 says "CRUSH=1"
+
+echo "--- the btop window's facts"
+run test
+expect "the banner names the btop window and its update rate" says "desktop        btop window: btop-window.service, btop updating every 500 ms"
+FACTS_JSON="$facts/no-btop.json" run test
+expect "a configuration from before the btop window deploys" rc_is 0
+expect "its banner says there is no btop window" says "desktop        no btop window"
+FACTS_JSON="$facts/no-btop.json" run switch
+expect_fed "the probe is fed no btop window on such a configuration" 1 says "BTOP_UNIT=''"
+FACTS_JSON="$facts/no-btop.json" run verify
+expect_fed "verify is fed an empty BTOP_UNIT" 1 says "BTOP_UNIT=''"
+expect_fed "verify is fed an empty BTOP_UPDATE_MS" 1 says "BTOP_UPDATE_MS=''"
 
 echo "--- the runner's facts"
 run test
@@ -655,22 +673,22 @@ runner_leg() {
   machine="$(mktemp -d)"
   mkdir -p "$machine/bin" "$machine/journal" "$machine/secrets" "$machine/cache" "$machine/state"
   cp "$runner_fakes"/* "$machine/bin/"
-  printf '%s\n' "${LEG_JOURNAL-$runner_journal_good}" > "$machine/journal/since-boot"
+  printf '%s\n' "${LEG_JOURNAL-$runner_journal_good}" >"$machine/journal/since-boot"
   case "${LEG_PAIR:-good}" in
   good | runner | open)
-    printf 11111111-2222-3333-4444-555555555555 > "$machine/state/.uuid"
-    printf the-runner-secret > "$machine/state/.token"
+    printf 11111111-2222-3333-4444-555555555555 >"$machine/state/.uuid"
+    printf the-runner-secret >"$machine/state/.token"
     chmod 400 "$machine/state/.uuid" "$machine/state/.token"
     ;;
   esac
-  [ "${LEG_PAIR:-good}" != runner ] || echo '{}' > "$machine/state/.runner"
+  [ "${LEG_PAIR:-good}" != runner ] || echo '{}' >"$machine/state/.runner"
   [ "${LEG_PAIR:-good}" != open ] || chmod 644 "$machine/state/.token"
   if [ -z "${LEG_CONNECTION_MISSING:-}" ]; then
-    printf '%s\n' "${LEG_CONNECTION-$runner_connection_good}" > "$machine/state/connection-config.yaml"
+    printf '%s\n' "${LEG_CONNECTION-$runner_connection_good}" >"$machine/state/connection-config.yaml"
     chmod "${LEG_CONNECTION_MODE:-400}" "$machine/state/connection-config.yaml"
   fi
   if [ -n "${LEG_TOKEN_FILE:-}" ]; then
-    printf 'registration_token: the-registration-token\n' > "$machine/secrets/registration"
+    printf 'registration_token: the-registration-token\n' >"$machine/secrets/registration"
     chmod "${LEG_TOKEN_MODE:-400}" "$machine/secrets/registration"
   fi
   LEG_OUT="$(
@@ -839,6 +857,115 @@ leg_refuses "a RUNNER that is neither true nor false" "RUNNER is 'yes', not true
 LEG_OUT="$(LEG_TOKEN= runner_input_leg)"
 LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
 leg_refuses "an empty RUNNER_TOKEN" "RUNNER_TOKEN is '', not true or false"
+
+echo "--- the btop window's block of the verify script, on a stand-in machine"
+# The block is read from the script and run as the script runs it, against the
+# process table the laptop showed on 2026-12-17: ghostty (lars) -> sudo ->
+# sudo -> btop (root), and beside it the btop of an ssh session of the owner's.
+# systemctl, pgrep and readlink are fakes; what a process runs, whose child it
+# is and its command line are answered from one table, a line per process:
+# "pid user parent program command line". What no stand-in can show (a window
+# that is not fullscreen) is a screenshot by hand.
+btop_processes_good=$'23983 lars 1014 ghostty-1.4.0/bin/.ghostty-wrapped ghostty --fullscreen=true -e sudo btop --update 500\n24083 root 23983 sudo-1.9.17p2/bin/sudo sudo btop --update 500\n24087 root 24083 sudo-1.9.17p2/bin/sudo sudo btop --update 500\n24088 root 24087 btop-1.4.8/bin/btop btop --update 500\n5864 root 5842 sudo-1.9.17p2/bin/sudo sudo btop\n5865 root 5864 btop-1.4.8/bin/btop btop'
+btop_processes_one_sudo=$'23983 lars 1014 ghostty-1.4.0/bin/.ghostty-wrapped ghostty\n24083 root 23983 sudo-1.9.17p2/bin/sudo sudo btop --update 500\n24088 root 24083 btop-1.4.8/bin/btop btop --update 500'
+btop_processes_foot=$'23983 lars 1014 foot-1.28.0/bin/foot foot\n5864 root 5842 sudo-1.9.17p2/bin/sudo sudo btop\n5865 root 5864 btop-1.4.8/bin/btop btop'
+btop_processes_no_btop=$'23983 lars 1014 ghostty-1.4.0/bin/.ghostty-wrapped ghostty\n5864 root 5842 sudo-1.9.17p2/bin/sudo sudo btop\n5865 root 5864 btop-1.4.8/bin/btop btop'
+btop_processes_lars=$'23983 lars 1014 ghostty-1.4.0/bin/.ghostty-wrapped ghostty\n24088 lars 23983 btop-1.4.8/bin/btop btop --update 500'
+btop_processes_slow=$'23983 lars 1014 ghostty-1.4.0/bin/.ghostty-wrapped ghostty\n24083 root 23983 sudo-1.9.17p2/bin/sudo sudo btop --update 2000\n24088 root 24083 btop-1.4.8/bin/btop btop --update 2000'
+btop_verdicts="$runner_verdicts
+$(runner_function parent_of)
+$(runner_function exe_is)
+$(runner_function resident_kib_of)"
+btop_block="$(sed -n '/^  # The desktop.s one window at start/,/^  check "the Helium user service exists"/p' "$verifyScript" | sed '$d')"
+if [ -n "$btop_block" ] && grep -q '^  fi$' <<<"$btop_block" && ! grep -q 'the Helium' <<<"$btop_block"; then
+  ok "the btop window's block was found in the script, whole"
+else
+  bad "the btop window's block was not found in the script"
+fi
+# btop_leg: the block once, as the script runs it. Sets LEG_OUT and LEG_FAILED.
+#   LEG_PROCESSES  the process table (the healthy window, with the owner's own)
+#   LEG_UNIT=absent  the running system has no such user unit
+#   LEG_STATE        what is-active answers (active)
+#   LEG_FACTS=none   a configuration that names no window
+#   LEG_RATE         the configuration's update rate (500)
+btop_leg() {
+  LEG_OUT="$(
+    table="${LEG_PROCESSES-$btop_processes_good}" btop_leg_once
+  )"
+  LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
+  LEG_OUT="$(grep -v '^LEG_FAILED=' <<<"$LEG_OUT")"
+}
+btop_leg_once() {
+  local table="${table-}"
+  eval "$btop_verdicts"
+  as_lars() { "$@"; }
+  systemctl() {
+    case "$1 $2" in
+    "--user cat")
+      [ "${LEG_UNIT:-present}" != absent ] || return 1
+      echo "# /home/lars/.config/systemd/user/$3"
+      ;;
+    "--user is-active") echo "${LEG_STATE:-active}" ;;
+    "--user show") echo "23983" ;;
+    *)
+      echo "stand-in systemctl: unexpected call: $*" >&2; return 1
+      ;;
+    esac
+  }
+  journalctl() { echo "info(gtk_ghostty_surface): surface content scale: x=1 y=1"; }
+  pgrep() { command awk '$2 == "root" && $4 ~ /^btop/ { print $1 }' <<<"$table"; }
+  readlink() {
+    local program pid
+    pid="${1#/proc/}"
+    pid="${pid%/exe}"
+    program="$(command awk -v pid="$pid" '$1 == pid { print $4; exit }' <<<"$table")"
+    [ -n "$program" ] || return 1
+    echo "/nix/store/00000000000000000000000000000000-$program"
+  }
+  # The script's own helpers read /proc through awk: the two shapes it asks.
+  awk() {
+    case "$1" in
+    '{print $4}')
+      command awk -v pid="$(printf '%s' "$2" | command sed -E 's#^/proc/([0-9]+)/stat$#\1#')" '$1 == pid { print $3; exit }' <<<"$table"
+      ;;
+    '/^VmRSS/ {print $2}') echo 7244 ;;
+    *)
+      echo "stand-in awk: unexpected call: $*" >&2; return 1
+      ;;
+    esac
+  }
+  cmdline_of() { command awk -v pid="$1" '$1 == pid { $1 = $2 = $3 = $4 = ""; sub(/^ +/, ""); print; exit }' <<<"$table"; }
+  fail=0
+  if [ "${LEG_FACTS:-named}" = none ]; then btop_unit=""; else btop_unit=btop-window.service; fi
+  btop_update_ms="${LEG_RATE:-500}"
+  eval "$btop_block"
+  echo "LEG_FAILED=$fail"
+}
+btop_leg
+leg_passes "a healthy window passes the block"
+if grep -q "^info  the window's resident memory: ghostty 7244 KiB, btop 7244 KiB" <<<"$LEG_OUT"; then ok "the window's memory is reported"; else
+  bad "the window's memory is not reported: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+LEG_PROCESSES=$btop_processes_one_sudo btop_leg
+leg_passes "a window whose btop sits under one sudo (not two) passes the block"
+LEG_PROCESSES=$btop_processes_slow LEG_RATE=2000 btop_leg
+leg_passes "the rate asked is the configuration's (2000 here), not a number of the script"
+LEG_PROCESSES=$btop_processes_foot btop_leg
+leg_refuses "a window whose main process is not a ghostty" "the unit's main process is a ghostty"
+LEG_PROCESSES=$btop_processes_no_btop btop_leg
+leg_refuses "a ghostty without a btop under sudo (the owner's own btop is not the window's)" "btop runs as root under sudo under the window's ghostty"
+LEG_PROCESSES=$btop_processes_lars btop_leg
+leg_refuses "a btop of lars' own under the window" "btop runs as root under sudo under the window's ghostty"
+LEG_PROCESSES=$btop_processes_slow btop_leg
+leg_refuses "a window at 2000 ms where the configuration says 500" "update rate (--update 500 ms)"
+LEG_STATE=inactive btop_leg
+leg_refuses "a closed window, before the restart brings it back" "the btop window's unit is active"
+if grep -q '^info  the btop window.s unit: ' <<<"$LEG_OUT"; then ok "a closed window's unit state is reported"; else bad "a closed window's unit state is not reported"; fi
+LEG_UNIT=absent btop_leg
+leg_passes "a generation from before the btop window is no failure"
+LEG_FACTS=none btop_leg
+leg_passes "a configuration that names no window asks nothing"
+if [ "$(grep -vc '^info' <<<"$LEG_OUT")" = 0 ]; then ok "such a configuration is named, and nothing else is asked"; else bad "a configuration without the window is asked about it: $(grep -v '^info' <<<"$LEG_OUT" | tr '\n' '|')"; fi
 
 echo "--- the app"
 if [ -z "$app" ]; then
