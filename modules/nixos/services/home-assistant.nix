@@ -1834,6 +1834,162 @@ _: {
             sys.exit(main())
       '';
 
+      # The GPS zones, written into Home Assistant's own zone store
+      # before every start. The zones are one sops secret (a JSON array)
+      # because this repository is public: a zone names a place on the
+      # map the owner goes to. Nix adds and updates by id; a zone the
+      # owner made in Home Assistant that Nix does not declare stays.
+      zonesScript = pkgs.writeText "home-assistant-zones.py" ''
+        """Set the GPS zones in Home Assistant's zone store.
+
+        Usage: python home-assistant-zones.py <config dir> <zones secret file>
+
+        The secret file holds one JSON array of zones. Every zone carries
+        an id (a Home Assistant slug), a name, a latitude and a longitude,
+        and may carry a radius (default 100), an icon and passive (default
+        false). The store file is read, the declared zones are added or
+        replaced by id, everything else in it stays. The file is written
+        only when something changed. A secret that is missing or not a
+        valid zones array leaves the store untouched. Nothing prints the
+        coordinates.
+        """
+
+        import json
+        import math
+        import os
+        import re
+        import sys
+        from pathlib import Path
+
+        STORE_KEY = "zone"
+        ID_PATTERN = re.compile(r"[a-z0-9]+(_[a-z0-9]+)*")
+
+
+        def read_zones(path):
+            try:
+                zones = json.loads(Path(path).read_text().strip())
+            except (OSError, ValueError):
+                return None
+            if not isinstance(zones, list):
+                return None
+            prepared = []
+            for zone in zones:
+                if not isinstance(zone, dict):
+                    return None
+                zone_id = zone.get("id")
+                name = zone.get("name")
+                latitude = zone.get("latitude")
+                longitude = zone.get("longitude")
+                radius = zone.get("radius", 100.0)
+                icon = zone.get("icon")
+                passive = zone.get("passive", False)
+                if not isinstance(zone_id, str) or not ID_PATTERN.fullmatch(zone_id):
+                    return None
+                if not isinstance(name, str) or not name:
+                    return None
+                for value in (latitude, longitude):
+                    if (
+                        not isinstance(value, (int, float))
+                        or isinstance(value, bool)
+                        or not math.isfinite(value)
+                    ):
+                        return None
+                if not -90.0 <= latitude <= 90.0 or not -180.0 <= longitude <= 180.0:
+                    return None
+                if (
+                    not isinstance(radius, (int, float))
+                    or isinstance(radius, bool)
+                    or not math.isfinite(radius)
+                    or radius < 0
+                ):
+                    return None
+                if icon is not None and not isinstance(icon, str):
+                    return None
+                if not isinstance(passive, bool):
+                    return None
+                prepared.append(
+                    {
+                        "id": zone_id,
+                        "name": name,
+                        "latitude": latitude,
+                        "longitude": longitude,
+                        "radius": float(radius),
+                        "icon": icon,
+                        "passive": passive,
+                    }
+                )
+            return prepared
+
+
+        def main():
+            config_dir, secret = sys.argv[1:]
+            zones = read_zones(secret)
+            if zones is None:
+                print(
+                    "home-assistant: zones not set: the zones secret is missing, "
+                    "a placeholder or not a valid zones array; the zones in "
+                    "Home Assistant stay as they are",
+                    file=sys.stderr,
+                )
+                return 0
+
+            storage = Path(config_dir, ".storage")
+            store = storage / STORE_KEY
+            document = {
+                "version": 1,
+                "minor_version": 1,
+                "key": STORE_KEY,
+                "data": {"items": []},
+            }
+            if store.exists():
+                try:
+                    existing = json.loads(store.read_text())
+                    data = existing["data"]
+                    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+                        raise ValueError("data.items is not a list")
+                except (ValueError, KeyError, TypeError) as error:
+                    print(
+                        f"home-assistant: {store} is not a zone store Home Assistant "
+                        f"can read ({error!r}); nothing was changed",
+                        file=sys.stderr,
+                    )
+                    return 1
+                document = {**existing, "key": STORE_KEY, "data": data}
+
+            declared = {zone["id"]: zone for zone in zones}
+            merged = []
+            placed = set()
+            for item in document["data"]["items"]:
+                item_id = item.get("id") if isinstance(item, dict) else None
+                if item_id in declared:
+                    merged.append(declared[item_id])
+                    placed.add(item_id)
+                else:
+                    merged.append(item)
+            for zone_id, zone in declared.items():
+                if zone_id not in placed:
+                    merged.append(zone)
+
+            if merged == document["data"]["items"]:
+                return 0
+
+            document["data"]["items"] = merged
+            storage.mkdir(parents=True, exist_ok=True)
+            temporary = storage / f"{STORE_KEY}.tmp"
+            temporary.write_text(json.dumps(document, indent=2) + "\n")
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, store)
+            print(
+                "home-assistant: GPS zones written to the zone store from the sops secret",
+                file=sys.stderr,
+            )
+            return 0
+
+
+        if __name__ == "__main__":
+            sys.exit(main())
+      '';
+
       # The labs preview features, merged into Home Assistant's own
       # core.labs store before every start. There is no YAML option: the
       # store file is read, the declared features are added to
@@ -2061,6 +2217,18 @@ _: {
         '';
       };
 
+      options.services.home-assistant.zonesScript = lib.mkOption {
+        type = lib.types.package;
+        internal = true;
+        readOnly = true;
+        default = zonesScript;
+        description = ''
+          The script that writes the zones from the sops secret into Home
+          Assistant's zone store. Internal: the selftest in
+          flake/parts/checks/selftests.nix runs it directly.
+        '';
+      };
+
       options.services.home-assistant.labsScript = lib.mkOption {
         type = lib.types.package;
         internal = true;
@@ -2081,6 +2249,19 @@ _: {
           Home Assistant's own core config store before every start, so the
           coordinates are in neither this repository nor the nix store. A
           key that is missing or not a number leaves the location alone
+        '';
+      };
+
+      options.services.home-assistant.zones = {
+        enable = lib.mkEnableOption ''
+          the GPS zones from a sops secret: the key home_assistant_zones of
+          home-assistant.yaml holds the zones as one JSON array and is
+          written into Home Assistant's own zone store before every start,
+          so the coordinates are in neither this repository nor the nix
+          store. Nix adds and updates the declared zones by id; a zone the
+          owner made in Home Assistant that Nix does not declare stays. A
+          secret that is missing or not a valid zones array leaves the
+          zones alone
         '';
       };
 
@@ -2219,6 +2400,10 @@ _: {
               (lib.attrByPath [ "homeassistant" "latitude" ] null cfg.config) == null
               && (lib.attrByPath [ "homeassistant" "longitude" ] null cfg.config) == null;
             message = "services.home-assistant.config must not carry latitude or longitude under homeassistant: this repository is public and configuration.yaml lands world-readable in the nix store; the location comes from the sops secrets behind services.home-assistant.location";
+          }
+          {
+            assertion = !(cfg.config ? zone) || cfg.config.zone == null;
+            message = "services.home-assistant.config must not carry a zone block: this repository is public and configuration.yaml lands world-readable in the nix store; the GPS zones come from the sops secret behind services.home-assistant.zones";
           }
           {
             assertion =
@@ -2428,6 +2613,10 @@ _: {
                 ${config.sops.secrets.home_assistant_latitude.path} \
                 ${config.sops.secrets.home_assistant_longitude.path} \
                 ${config.sops.secrets.home_assistant_elevation.path} || echo "home-assistant: the location was not applied; starting with the location Home Assistant has" >&2
+            ''}
+            ${lib.optionalString cfg.zones.enable ''
+              ${pythonWithHa}/bin/python ${zonesScript} ${cfg.configDir} \
+                ${config.sops.secrets.home_assistant_zones.path} || echo "home-assistant: the zones were not applied; starting with the zones Home Assistant has" >&2
             ''}
             ${lib.optionalString (cfg.labsPreviewFeatures != [ ]) ''
               ${pythonWithHa}/bin/python ${labsScript} ${cfg.configDir} || echo "home-assistant: the labs preview features were not applied; starting with the state Home Assistant has" >&2
