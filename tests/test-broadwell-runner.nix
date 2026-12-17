@@ -545,7 +545,9 @@ in
     broadwell.wait_for_unit("multi-user.target", timeout=a_pause)
     broadwell.succeed("test ! -e /run/secrets/forgejo-runner-registration")
     print("right after the boot the runner is: " + broadwell.succeed(f"systemctl is-active {unit} || true").strip())
-    broadwell.wait_for_unit(unit, timeout=a_pause)
+    # wait_for_unit reads an inactive unit without a job as a failure at
+    # once; this one is the timer's, two minutes off (run 21, 2026-12-17).
+    broadwell.wait_until_succeeds(f"systemctl is-active {unit}", timeout=a_pause)
     broadwell.wait_until_succeeds(
         f"journalctl -u {unit} -b --no-pager -q -o cat | grep -q 'declared successfully'", timeout=a_registration
     )
