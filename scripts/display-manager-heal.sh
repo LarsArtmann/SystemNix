@@ -95,14 +95,19 @@ user_manager_running() {
   [[ -d "/run/user/$uid" ]]
 }
 
+user_bus_reachable() {
+  local user="$1"
+  systemctl --user --machine="${user}@.host" show-environment >/dev/null 2>&1
+}
+
 unit_active() {
-  local uid="$1" unit="$2"
-  XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user --quiet is-active "$unit" >/dev/null 2>&1
+  local user="$1" unit="$2"
+  systemctl --user --machine="${user}@.host" --quiet is-active "$unit" >/dev/null 2>&1
 }
 
 unit_stop() {
-  local uid="$1" unit="$2"
-  XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user --job-timeout=8s stop "$unit" >/dev/null 2>&1
+  local user="$1" unit="$2"
+  systemctl --user --machine="${user}@.host" --job-timeout=8s stop "$unit" >/dev/null 2>&1
 }
 
 check_restore_storm() {
@@ -137,9 +142,14 @@ heal_user() {
     return 0
   fi
 
+  if ! user_bus_reachable "$user"; then
+    warn "user '$user': cannot reach the user manager (--machine=$user@.host failed) — stale session units cannot be checked or stopped; logins may bounce with 'A niri session is already running'"
+    return 0
+  fi
+
   local stale=()
   for unit in "${units[@]}"; do
-    if unit_active "$uid" "$unit"; then
+    if unit_active "$user" "$unit"; then
       stale+=("$unit")
     fi
   done
@@ -154,14 +164,16 @@ heal_user() {
   note "user '$user': stale headless session unit(s): ${stale[*]}"
   note "Why this blocks logins: a compositor running without a logind seat makes niri-session reject every new login with 'A niri session is already running'. Reassure: nothing visible is lost — the stale session has no outputs; saved windows restore at the next login. Stopping explicitly (an explicit stop does not trip Restart=on-failure; kill -9 would resurrect them headless)."
 
+  systemctl --user --machine="${user}@.host" unset-environment XDG_SESSION_ID XDG_VTNR >/dev/null 2>&1 || true
+  unit_stop "$user" "graphical-session.target" || true
   for unit in "${stale[@]}"; do
-    unit_stop "$uid" "$unit" || true
+    unit_stop "$user" "$unit" || true
   done
-  XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user reset-failed >/dev/null 2>&1 || true
+  systemctl --user --machine="${user}@.host" reset-failed >/dev/null 2>&1 || true
 
   local survivors=()
   for unit in "${stale[@]}"; do
-    if unit_active "$uid" "$unit"; then
+    if unit_active "$user" "$unit"; then
       survivors+=("$unit")
     fi
   done
@@ -170,7 +182,7 @@ heal_user() {
     note "Healed: stopped ${stale[*]} for '$user' — logins will work again. Verify: journalctl -u display-manager | grep display-manager-heal"
     broadcast "display-manager-heal: fixed a stale graphical session for '$user' (stopped ${stale[*]}) — logins work again; no visible state was lost"
   else
-    warn "Could not stop ${survivors[*]} for '$user' — the next login may bounce back to the greeter. Fix (do NOT kill -9: SIGKILL counts as a failure and Restart=on-failure resurrects them headless): sudo XDG_RUNTIME_DIR=/run/user/$uid systemctl --user stop ${survivors[*]}. Escape: the greeter stays up either way; only the login step is affected."
+    warn "Could not stop ${survivors[*]} for '$user' — the next login may bounce back to the greeter. Fix (do NOT kill -9: SIGKILL counts as a failure and Restart=on-failure resurrects them headless): sudo systemctl --user --machine=$user@.host stop ${survivors[*]}. Escape: the greeter stays up either way; only the login step is affected."
     broadcast "display-manager-heal: could not fix a stale graphical session for '$user' (${survivors[*]}) — see journalctl -u display-manager for the manual fix"
   fi
 
