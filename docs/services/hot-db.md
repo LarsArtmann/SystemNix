@@ -33,12 +33,12 @@ doctrine), dump-only RPO.
   exporter alive and too slow to answer, every subvol mounted throughout,
   all resolved within 4 minutes). Several Storage checks red at once is the
   scrape; one red check is the mount. Without the Gatus database two
-  journals tell them apart: `journalctl -u prometheus-node-exporter
-  --grep 'Requests rejected'` prints one line a minute while the exporter
-  drops scrapes (`dropped=` is that minute's count; journald's rate limit
-  swallows some lines in the heaviest minutes, so a silent minute proves
-  nothing), and `journalctl -u gatus-alert-relay --grep 'state='` times
-  each wave. Pattern: docs/agents/monitoring.md, "A
+  journals tell them apart. `journalctl -u prometheus-node-exporter --grep 'Requests rejected'`
+  prints one line a minute while the exporter drops scrapes (`dropped=` is
+  that minute's count; journald's rate limit swallows some lines in the
+  heaviest minutes, so a silent minute proves nothing), and
+  `journalctl -u gatus-alert-relay --grep 'state='` times each wave.
+  Pattern: docs/agents/monitoring.md, "A
   metrics-backed check cannot tell a dead scrape from a bad value".
 
 ## Current state
