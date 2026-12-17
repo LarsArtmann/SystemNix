@@ -10,6 +10,9 @@
 #   RUNNER_STATE=<dir> RUNNER_LABELS="<label label>" RUNNER_JOBS=<n> RUNNER_CORES=<n> \
 #   RUNNER_TOKEN_PATH=<path> RUNNER_CACHE=<dir> \
 #   BTOP_UNIT=<user unit> BTOP_UPDATE_MS=<ms> \
+netbird_login_unit=${NETBIRD_LOGIN_UNIT:-}
+
+#   NETBIRD_MESH=false NETBIRD_KEY_PATH=<path> \
 #   [CHECKS=<sections>] [CALL=1] [CRUSH=1] bash -s < scripts/broadwell-verify.sh
 #
 # Every input is the configuration's, read by one evaluation of the broadwell
@@ -22,11 +25,16 @@
 # registration token is declared, the rest what it connects to and where it
 # keeps its identity. The BTOP facts are the desktop's btop window's
 # (broadwell.desktop.btopWindow): empty for a configuration from before it.
+# The NETBIRD facts are the NetBird client's (broadwell.netbird): NETBIRD says
+# whether the configuration declares it, NETBIRD_ARMED whether the enrollment
+# key's file is armed for this host, the rest what it is called and where it
+# logs in; empty for a configuration from before it.
 #
 # CHECKS selects what to prove (default all): system units key route door
-# network disk boot hardware desktop runner. A VM proves the first five and
-# the last (tests/test-broadwell-boot.nix, tests/test-broadwell-runner.nix);
-# disk, boot, hardware and desktop need the laptop. CALL=1 adds ONE tiny chat
+# network disk boot hardware desktop runner netbird. A VM proves the first
+# five and the runner (tests/test-broadwell-boot.nix,
+# tests/test-broadwell-runner.nix); disk, boot, hardware, desktop and netbird
+# need the laptop. CALL=1 adds ONE tiny chat
 # completion through the door with the
 # rendered key; CRUSH=1 adds ONE headless crush run as lars, which proves
 # crush itself calls through the door (and leaves one short session in lars'
@@ -49,7 +57,7 @@ if [ -z "${BROADWELL_VERIFY_FED:-}" ]; then
   exit $?
 fi
 
-all_checks="system units key route door network disk boot hardware desktop runner"
+all_checks="system units key route door network disk boot hardware desktop runner netbird"
 expected=${EXPECTED:-}
 armed_text=${ARMED:-}
 health=${HEALTH:-}
@@ -68,6 +76,15 @@ runner_token_path=${RUNNER_TOKEN_PATH:-}
 runner_cache=${RUNNER_CACHE:-}
 btop_unit=${BTOP_UNIT:-}
 btop_update_ms=${BTOP_UPDATE_MS:-}
+netbird_declared=${NETBIRD:-false}
+netbird_armed=${NETBIRD_ARMED:-false}
+netbird_unit=${NETBIRD_UNIT:-}
+netbird_login_unit=${NETBIRD_LOGIN_UNIT:-}
+netbird_login_timer=${NETBIRD_LOGIN_TIMER:-}
+netbird_management=${NETBIRD_MANAGEMENT:-}
+netbird_interface=${NETBIRD_INTERFACE:-}
+netbird_mesh=${NETBIRD_MESH:-false}
+netbird_key_path=${NETBIRD_KEY_PATH:-}
 on_expected_system=''
 checks=${CHECKS:-all}
 call=${CALL:-0}
@@ -222,6 +239,27 @@ for entry in runner_declared:RUNNER runner_token:RUNNER_TOKEN; do
   true | false) ;;
   *) bad "${entry##*:} is '${!variable}', not true or false" ;;
   esac
+done
+# The NetBird facts come as a block: none (a configuration from before the
+# client) or all of them.
+netbird_facts=0
+for name in netbird_unit netbird_login_unit netbird_management netbird_interface netbird_key_path; do
+  [[ -n ${!name:-} ]] && netbird_facts=$((netbird_facts + 1))
+done
+if ((netbird_facts == 0)); then
+  netbird_declared=false
+else
+  for entry in netbird_declared:NETBIRD netbird_armed:NETBIRD_ARMED netbird_mesh:NETBIRD_MESH; do
+    variable=${entry%%:*}
+    case "${!variable}" in
+    true | false) ;;
+    *) bad "${entry##*:} is '${!variable}', not true or false" ;;
+    esac
+  done
+  for name in netbird_unit netbird_login_unit netbird_management netbird_interface netbird_key_path; do
+    [[ -n ${!name:-} ]] || bad "$name is not set: nix run .#deploy-broadwell -- verify feeds this script (docs/services/broadwell.md, \"Deploy\")"
+  done
+  case "$netbird_unit" in *.service) ;; *) bad "NETBIRD_UNIT is '$netbird_unit', not a unit's name" ;; esac
 done
 if want runner; then
   for name in runner_url runner_unit runner_state runner_labels runner_jobs runner_cores runner_token_path runner_cache; do
