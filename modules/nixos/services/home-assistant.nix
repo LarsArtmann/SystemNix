@@ -1059,15 +1059,22 @@ _: {
         ];
 
       # The entities a tile or a label of the Overview may name: every entity
-      # id this module and the health module define (the merged config the
-      # unit loads), with each template sensor under the id it chooses
-      # (default_entity_id) beside the id its name gives.
-      overviewKnownEntities =
-        moduleEntities
-        ++ map (sensor: "sensor.${entitySlug sensor.name}") (cfg.config.template.sensor or [ ])
+      # id the merged configuration defines (this module's and the health
+      # module's: the health module's statistics sensors, such as
+      # sensor.weight_change_in_7_days, are in the merged config and not in
+      # haConfig), each under the id Home Assistant derives from its name and,
+      # for a template sensor, under the id it chooses (default_entity_id).
+      entityIdsOf =
+        ha:
+        map (sensor: "sensor.${entitySlug sensor.name}") (ha.template.sensor or [ ])
+        ++ map (meter: "sensor.${entitySlug meter.name}") (builtins.attrValues (ha.utility_meter or { }))
+        ++ map (sensor: "binary_sensor.${entitySlug sensor.name}") (ha.template.binary_sensor or [ ])
+        ++ map (entry: "sensor.${entitySlug entry.sensor.name}") (ha.command_line or [ ])
+        ++ map (sensor: "sensor.${entitySlug sensor.name}") (ha.sensor or [ ])
         ++ map (sensor: sensor.default_entity_id) (
-          lib.filter (sensor: (sensor.default_entity_id or null) != null) (cfg.config.template.sensor or [ ])
+          lib.filter (sensor: (sensor.default_entity_id or null) != null) (ha.template.sensor or [ ])
         );
+      overviewKnownEntities = moduleEntities ++ entityIdsOf cfg.config;
       # The dashboards a shortcut of the Overview may open: this module's
       # Energy cost dashboard, the health module's, and Home Assistant's own
       # Energy dashboard when the unit seeds it.
@@ -2943,11 +2950,12 @@ _: {
           }
           {
             # A tile of the Overview is a bare entity id in a store no check of
-            # Home Assistant reads: a typo is a tile with nothing behind it.
+            # Home Assistant reads: an id that does not exist renders no tile
+            # at all (measured, 2026-12-17).
             assertion =
               !cfg.overview.enable
               || builtins.all (entity: builtins.elem entity overviewKnownEntities) cfg.overview.favorites;
-            message = "services.home-assistant: the Overview names an entity this module does not define: ${builtins.concatStringsSep ", " (lib.subtractLists overviewKnownEntities cfg.overview.favorites)} (a typo there is a tile with nothing behind it and no error at build time)";
+            message = "services.home-assistant: the Overview names an entity this module does not define: ${builtins.concatStringsSep ", " (lib.subtractLists overviewKnownEntities cfg.overview.favorites)} (an entity that does not exist renders no tile at all, and no error at build time)";
           }
           {
             assertion =
