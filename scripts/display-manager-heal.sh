@@ -164,7 +164,7 @@ heal_user() {
   note "user '$user': stale headless session unit(s): ${stale[*]}"
   note "Why this blocks logins: a compositor running without a logind seat makes niri-session reject every new login with 'A niri session is already running'. Reassure: nothing visible is lost — the stale session has no outputs; saved windows restore at the next login. Stopping explicitly (an explicit stop does not trip Restart=on-failure; kill -9 would resurrect them headless)."
 
-  systemctl --user --machine="${user}@.host" unset-environment XDG_SESSION_ID XDG_VTNR >/dev/null 2>&1 || true
+  systemctl --user --machine="${user}@.host" unset-environment XDG_SESSION_ID XDG_VTNR WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP NIRI_SOCKET >/dev/null 2>&1 || true
   unit_stop "$user" "graphical-session.target" || true
   for unit in "${stale[@]}"; do
     unit_stop "$user" "$unit" || true
