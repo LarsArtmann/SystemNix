@@ -232,11 +232,21 @@
 
   # Nightly dump of the Hydra database (custom format, postgres superuser
   # over peer auth); build logs and the store are not state of record.
+  # pg_dump creates its output file before it connects, so a failed run left an
+  # empty `hydra-<date>.dump` behind, and the freshness check read that empty
+  # file as a backup (first live night, 2026-12-17: the database did not exist
+  # yet). The dump is written under a part name and renamed once pg_dump has
+  # succeeded; empty dumps of earlier failed runs are removed.
   backup = pkgs.writeShellScript "hydra-backup" ''
     set -euo pipefail
     dst="${backupDir}/hydra-$(date +%Y-%m-%d).dump"
-    ${postgresqlPackage}/bin/pg_dump --format=custom --file="$dst" hydra
-    chmod 0644 "$dst"
+    part="${backupDir}/.hydra-$(date +%Y-%m-%d).dump.part"
+    trap 'rm -f "$part"' EXIT
+    ${postgresqlPackage}/bin/pg_dump --format=custom --file="$part" hydra
+    chmod 0644 "$part"
+    mv -f "$part" "$dst"
+    find ${backupDir} -name "hydra-*.dump" -size 0 -delete
+    find ${backupDir} -name ".hydra-*.dump.part" -mtime +1 -delete
     find ${backupDir} -name "hydra-*.dump" -mtime +14 -delete
     echo "hydra-backup: wrote $dst"
   '';

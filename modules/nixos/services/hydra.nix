@@ -513,6 +513,11 @@ _: {
                   # Evaluations run without restrict-eval: hide the write token
                   # and the provisioner password from every evaluated flake.
                   InaccessiblePaths = [ secretsDir ];
+                  # The evaluator ends with status 1 when it is stopped (its
+                  # "received SIGTERM, exiting"), so every deploy's restart
+                  # fired the failure toast. An evaluator that keeps dying
+                  # still trips the start limit and alerts through it.
+                  SuccessExitStatus = [ 1 ];
                 }
                 ioTier.build
               ];
@@ -590,6 +595,10 @@ _: {
                 (harden { MemoryMax = "256M"; })
                 (serviceOneshotDefaults { })
                 {
+                  # A run-once collector: without the type the unit is `simple`,
+                  # `systemctl start` returns before the file exists and five hand
+                  # starts in ten seconds hit the start limit.
+                  Type = "oneshot";
                   User = "hydra";
                   Group = "hydra";
                   ExecStart = lib.getExe ops.metrics;
@@ -632,6 +641,7 @@ _: {
               serviceConfig = lib.mkMerge [
                 (serviceOneshotDefaults { })
                 {
+                  Type = "oneshot";
                   User = "postgres";
                   Group = "postgres";
                   ExecStart = ops.backup;
@@ -673,6 +683,8 @@ _: {
                   name = "Hydra Webhook Endpoint Rejects Unsigned Pushes";
                   path = "/api/push-gitea";
                   method = "POST";
+                  # Each probe is a refused request in Hydra's own log: rarely.
+                  interval = "5m";
                   conditions = [ "[STATUS] == 401" ];
                 }
               ];
