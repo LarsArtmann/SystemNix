@@ -468,17 +468,18 @@
               printf '%s' '{"version": 1, "minor_version": 24, "key": "core.entity_registry", "data": {"entities": [
                 {"entity_id": "sensor.metered_plug_power", "name": null, "icon": "mdi:owner-icon", "has_entity_name": false, "device_id": null, "original_name": "Metered plug power", "platform": "template"},
                 {"entity_id": "sensor.metered_plug_cost_today", "name": "Changed in the interface", "icon": null, "has_entity_name": false, "device_id": null},
-                {"entity_id": "sensor.metered_plug_cost_this_month", "name": "Owner name stays", "icon": null, "has_entity_name": false, "device_id": null},
+                {"entity_id": "sensor.metered_plug_cost_this_month", "name": "Named by its device", "icon": null, "has_entity_name": true, "device_id": "5a0b0683"},
                 {"entity_id": "media_player.nestaudio6203", "name": null, "icon": null, "has_entity_name": true, "device_id": "5a0b0683", "original_name": null},
                 {"entity_id": "person.lars", "name": "The owner", "icon": "mdi:human", "has_entity_name": false, "device_id": null}
               ]}}' > "$scratch/merge/.storage/core.entity_registry"
               ${pkgs.python3}/bin/python "$script" "$scratch/merge" > "$scratch/merge.out" 2>&1
-              grep -q "Overview labels applied from Nix: sensor.metered_plug_power, sensor.metered_plug_cost_today, sensor.metered_plug_cost_this_month" "$scratch/merge.out"
-              # Named in the journal: the declared entities the registry lacks.
+              grep -q "Overview labels applied from Nix: sensor.metered_plug_power, sensor.metered_plug_cost_today" "$scratch/merge.out"
+              # Named in the journal: the declared entities the registry lacks, and
+              # the one a declared label cannot reach because a device names it.
               grep "not applied to an entity not registered yet" "$scratch/merge.out" > "$scratch/missing.out"
               grep -q "sensor.body_weight" "$scratch/missing.out"
               grep -q "script.announce" "$scratch/missing.out"
-              grep -q "not applied to an entity named by its device: media_player.nestaudio6203" "$scratch/merge.out"
+              grep -q "not applied to an entity named by its device: sensor.metered_plug_cost_this_month" "$scratch/merge.out"
               ! grep -q "sensor.metered_plug_power" "$scratch/missing.out"
               test "$(python3 -c '
               import json, sys
@@ -487,7 +488,7 @@
               power, today, month = entities["sensor.metered_plug_power"], entities["sensor.metered_plug_cost_today"], entities["sensor.metered_plug_cost_this_month"]
               speaker, owner = entities["media_player.nestaudio6203"], entities["person.lars"]
               print(document["version"], document["minor_version"], document["key"], len(entities), power["name"], power["icon"], power["original_name"], today["name"], today["icon"], month["name"], month["icon"], speaker["name"], speaker["has_entity_name"], owner["name"], owner["icon"])
-              ' "$scratch/merge/.storage/core.entity_registry")" = "1 24 core.entity_registry 5 Metered power mdi:owner-icon Metered plug power Cost today mdi:cash Cost this month mdi:cash None True The owner mdi:human"
+              ' "$scratch/merge/.storage/core.entity_registry")" = "1 24 core.entity_registry 5 Metered power mdi:owner-icon Metered plug power Cost today mdi:cash Named by its device None None True The owner mdi:human"
               test "$(stat -c %a "$scratch/merge/.storage/core.entity_registry")" = 600
 
               sleep 1
