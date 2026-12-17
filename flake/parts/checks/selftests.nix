@@ -11,6 +11,111 @@
     }:
     {
       checks = {
+        xiaomi-ble-lywsd03mmc-poll-selftest =
+          let
+            python = pkgs.python3.withPackages (ps: [ ps.xiaomi-ble ]);
+            program = pkgs.writeText "xiaomi-ble-lywsd03mmc-poll-selftest.py" ''
+              import asyncio
+              import sys
+              import time
+
+              import xiaomi_ble.parser as parser
+              from home_assistant_bluetooth import BluetoothServiceInfo
+
+              print("library:", parser.__file__)
+              if not hasattr(parser.XiaomiBluetoothDeviceData, "LYWSD03MMC_VALUES_CHARACTERISTIC"):
+                  print("polling for the values is missing")
+                  sys.exit(1)
+
+              ADDRESS = "A4:C1:38:48:87:4C"
+              UUID = "0000fe95-0000-1000-8000-00805f9b34fb"
+              FRAME = bytes.fromhex("30585b05014c874838c1a4280100")
+              READINGS = {
+                  "ebe0ccb9-7a0a-4b0c-8a1a-6ff2997da3a6": bytes.fromhex("b4640000b90e0000"),
+                  "ebe0ccc4-7a0a-4b0c-8a1a-6ff2997da3a6": bytes.fromhex("64"),
+              }
+
+              class Client:
+                  def __init__(self):
+                      self.reads = []
+                      self.disconnected = False
+
+                  async def read_gatt_char(self, uuid):
+                      self.reads.append(uuid)
+                      return READINGS[uuid]
+
+                  async def disconnect(self):
+                      self.disconnected = True
+
+              clients = []
+
+              async def connect(client_class, device, address):
+                  clients.append(Client())
+                  return clients[-1]
+
+              parser.establish_connection = connect
+              info = BluetoothServiceInfo(
+                  name="LYWSD03MMC",
+                  address=ADDRESS,
+                  rssi=-68,
+                  manufacturer_data={},
+                  service_data={UUID: FRAME},
+                  service_uuids=[UUID],
+                  source="selftest",
+              )
+              data = parser.XiaomiBluetoothDeviceData()
+              data.update(info)
+              assert data.device_id == 0x055B and data.pending
+              assert data.poll_needed(info, None) is True
+              assert data.poll_needed(info, time.monotonic()) is False
+
+              class Device:
+                  address = ADDRESS
+
+              update = asyncio.run(data.async_poll(Device()))
+              values = {key.key: value.native_value for key, value in update.entity_values.items()}
+              assert values == {"signal_strength": -68, "temperature": 25.78, "humidity": 37.69, "battery": 100}, values
+              assert sorted(clients[0].reads) == sorted(READINGS) and clients[0].disconnected
+              assert data.pending is False and data.poll_for_values is True
+              assert data.poll_needed(info, time.monotonic()) is False
+              assert data.poll_needed(info, time.monotonic() - 61) is True
+              again = data.update(info)
+              assert {key.key for key in again.entity_values} == {"signal_strength", "temperature", "humidity", "battery"}
+
+              broadcasting = parser.XiaomiBluetoothDeviceData()
+              broadcasting.device_id = 0x055B
+              broadcasting.pending = False
+              assert broadcasting.poll_needed(info, None) is False
+              print("ok", sys.argv[1])
+            '';
+          in
+          pkgs.runCommand "xiaomi-ble-lywsd03mmc-poll-selftest"
+            {
+              nativeBuildInputs = [
+                python
+                pkgs.patch
+              ];
+              inherit program;
+              patchFile = ../../../pkgs/xiaomi-ble-lywsd03mmc-poll.patch;
+              patched = pkgs.python3Packages.xiaomi-ble;
+              sitePackages = python.sitePackages;
+            }
+            ''
+              set -eu
+              ${python}/bin/python "$program" patched
+
+              mkdir -p "$NIX_BUILD_TOP/pristine/xiaomi_ble"
+              cp "$patched/$sitePackages"/xiaomi_ble/*.py "$NIX_BUILD_TOP/pristine/xiaomi_ble/"
+              chmod -R u+w "$NIX_BUILD_TOP/pristine"
+              (cd "$NIX_BUILD_TOP/pristine" && patch -p2 -R < "$patchFile")
+              status=0
+              PYTHONPATH="$NIX_BUILD_TOP/pristine" ${python}/bin/python "$program" pristine > "$NIX_BUILD_TOP/pristine.out" 2>&1 || status=$?
+              test "$status" = 1
+              grep -q "pristine/xiaomi_ble/parser.py" "$NIX_BUILD_TOP/pristine.out"
+              grep -q "polling for the values is missing" "$NIX_BUILD_TOP/pristine.out"
+              touch $out
+            '';
+
         # disko geometry spec guard (Phase-2 plan T16.2/T16.3):
         # eval-checks diskoConfigurations.samsung-tlc against the LIVE
         # geometry and asserts the flake-discovery trap stays closed —
