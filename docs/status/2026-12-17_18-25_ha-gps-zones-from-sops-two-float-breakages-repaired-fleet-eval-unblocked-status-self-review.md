@@ -131,6 +131,6 @@ Bigger, only if the owner wants them
 
 ## Evidence paths
 
-- Eval logs and probes: `~/.cache/ha-zones/` (ctl3/mut3 = the green control + failing mutation pair; selftest-build.log = the 51 s green selftest build; dbr-build-_.log = the three churn losses; gol2/gol3.log + gol-csv._ = the go-licenses probe).
+- Eval logs and probes: `~/.cache/ha-zones/` (ctl3/mut3 = the green control + failing mutation pair; selftest-build.log = the 51 s green selftest build; the three dbr-build attempt logs = the churn losses; gol2/gol3.log and the gol-csv outputs = the go-licenses probe).
 - Commits (mine or carrying my content): `f19c74f82` (zones feature batch incl. runbook, selftest, negative leg, secret, sops.nix, enable), `90bdcec11`/`1d8f8027e` (domain language), `0d5759269` (go-hotspot float), `9b0b97129` (overlays/shared.nix drop + home-assistant.md, daemon batch), and upstream go-hotspot `ce830ab` (pushed).
 - The go-hotspot repair commit message documents the mechanism; the SystemNix half of the repair is `9b0b97129`'s overlays/shared.nix diff.

@@ -167,6 +167,14 @@ option true and add the entry to kaby's own firmware.
 The NVMe went into an M.2 slot, the box was powered on with a cable to evo-x2's switch, and the monitor stayed dark.
 Everything below was read from evo-x2, without the box. Each line says what it rules out.
 
+The box had run Windows 10 until that swap (owner, 2026-12-17), so the swap is the trigger: the drive, or what had
+to be touched to reach the slot, which lies under the card. The clean test is the old SSD back in the same slot:
+Windows booting as before leaves the board, CPU, memory, card and cooler out of it and points at the Crucial or the
+firmware's view of it (BIOS version, the second slot, a test of the drive on evo-x2); no boot with the old SSD points
+back at the handling (card and its power cables, memory, the cooler block) and at the `00` list below. Before the swap
+the CPU ran at 100 degrees in games (owner), which does not explain a `00` (an overheating CPU throttles or the box
+shuts down) and has to be fixed before the box runs all day: the pump block on the CPU is the first suspect.
+
 **The box is not on the LAN at any level (15:00 to 15:05, and again at 17:20).** The installed profile sets 192.168.1.152 through the
 `kaby-lan` profile, runs avahi and answers SSH, so a userspace with its interface up would show in three ways. It shows
 in none:

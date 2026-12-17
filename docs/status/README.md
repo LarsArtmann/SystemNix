@@ -1,3 +1,9 @@
+## Local DNS: plan written and queued, 2 of its 27 tasks done, four landings swept by the auto-commit daemon, one wrong count corrected
+
+Report: [2026-12-17_21-33_local-dns-plan-queued-two-of-27-tasks-done-four-landings-swept-by-the-daemon-restart-count-corrected-full-status-self-review.md](./2026-12-17_21-33_local-dns-plan-queued-two-of-27-tasks-done-four-landings-swept-by-the-daemon-restart-count-corrected-full-status-self-review.md)
+
+The plan (`docs/planning/2026-12-16_17-03_SUPERB-local-dns-fully-leveraged-one-zone-never-blank-names-service-directory-runtime-registration.md`) holds 27 tasks and 148 steps. T02 (the zone parity script and its selftest, 16 checks) and T09 (33 restarts of dnsblockd in 6.5 days, a median of 23 s from stop to start, 29 inside a deploy log, 24 moved `.53`) are done; everything else waits for a calm IO window and for decision D9.
+
 ## Stale headless niri bounced every login; `display-manager` restart could not help because the healer was blind to the user manager — live desktop restored, healer fixed in tree, `/run` drop-in live, durable deploy blocked (2026-12-17 21:30)
 
 Report: [2026-12-17_21-30_stale-headless-niri-bounced-logins-display-manager-restart-blind-fixed-live-healer-fixed-in-tree-dropin-durable-deploy-blocked-full-status-self-review.md](./2026-12-17_21-30_stale-headless-niri-bounced-logins-display-manager-restart-blind-fixed-live-healer-fixed-in-tree-dropin-durable-deploy-blocked-full-status-self-review.md)
