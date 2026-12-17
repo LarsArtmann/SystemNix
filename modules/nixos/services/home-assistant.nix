@@ -204,6 +204,11 @@ _: {
           model = "sha256-8vN67Rs6CTR29xnRN5ugwLGxz28e+ZKI4uv1ApcaB8M=";
           config = "sha256-oa9DMQ+HVhYVBuhJooY9NCqYsIU6+eJDdYHTnpki0OU=";
         };
+        "en_GB-vctk-medium" = {
+          path = "en/en_GB/vctk/medium/en_GB-vctk-medium";
+          model = "sha256-/D2S0maxpsA68qOCFeDu5DDKf7Ng9kHXw9yxfHZwwPM=";
+          config = "sha256-jMWnZ4v4k8Nctv3l0IEvt+K2Ph7vVNslCv1SUndHHy0=";
+        };
         "en_US-ryan-high" = {
           path = "en/en_US/ryan/high/en_US-ryan-high";
           model = "sha256-s5kNdgbhg+yNv7pwpGBwdPFi3hoMQS4BgNH/YLsVTso=";
