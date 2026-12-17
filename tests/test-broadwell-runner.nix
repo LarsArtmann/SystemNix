@@ -274,8 +274,12 @@ in
         # `/actions/tasks` lists no job that waits for a label no runner has,
         # 2026-12-17); `/actions/jobs` of a repo is no route at all.
         runs = the_json("/repos/test/laptop/actions/runs")
-        runs = runs.get("workflow_runs", []) if isinstance(runs, dict) else runs
-        assert runs, "the forge lists no run of the pushed workflow"
+        if isinstance(runs, dict):
+            runs = next((value for value in runs.values() if isinstance(value, list)), [])
+        if not runs:
+            # The run is made a moment after the push: no run yet is no
+            # finding (the caller asks again).
+            return {"jobs": []}
         return the_json(f"/repos/test/laptop/actions/runs/{runs[0]['id']}/jobs")
 
     def the_runners():

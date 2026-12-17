@@ -25,7 +25,7 @@
 | Knob                  | Value                    | Why                                                                                                                                                                                                              |
 | --------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DMS_DISABLE_MATUGEN` | `1`                      | matugen package removed (`enableDynamicTheming = false`); DMS still probes `which matugen` and warns — the env skips the probe (Theme.qml).                                                                      |
-| `DMS_DISABLE_POLKIT`  | `1` (since 2026-12-16)   | See above: polkit-gnome is the agent; the owner's choice is open. |
+| `DMS_DISABLE_POLKIT`  | `1` (since 2026-12-16)   | See above: polkit-gnome is the agent; the owner's choice is open.                                                                                                                                                |
 | `MemoryMax`           | `4G`                     | Defense-in-depth after the 2026-06-30 rofi OOM (7 GB leak → compositor killed); DMS is now launcher, clipboard, and all modals. One real polkit prompt also exercises this cap.                                  |
 | `Restart`             | `always`, `RestartSec 2` | Upstream Quickshell ScriptModel UAF (issue #863) fires on rapid toplevel churn (polkit dialogs, window storms) — crashes are expected, recovery must be fast, backoff prevents the 2026-07-11 288-restart storm. |
 | `StartLimitBurst`     | `30` / 5 min             | Losing the shell is worse than quick restarts; clear with `systemctl --user reset-failed dms`.                                                                                                                   |
@@ -41,8 +41,8 @@
 
 - **Restart:** `systemctl --user restart dms` (owner/interactive shell; agent shells are NNP-sandboxed — ask the owner or use an owner-launched session).
 - **Notifications:** DND semantics, per-app mute rules, `dms ipc call notifications enableDoNotDisturbFor <minutes>`, `dms notify` — full matrix in [docs/agents/desktop.md](../agents/desktop.md) (2026-09-29 storm aftermath; `notificationDndAllowCritical: false` lives in the runtime settings.json).
-- **Desktop-death monitoring:** `niri-health-metrics` textfile collector + Gatus "Niri Compositor" freshness composite own the liveness paging (desktop died / crash loop); DMS itself has no dedicated check — slot-ownership paging is the parked [watch] row.
-- **Open verification (owner at machine):** one real polkit prompt must render DMS-themed under the 4G cap, zero `is not installed` aborts (verified zero in the retained journal window 2026-11-15→23; window pre-dates the disable's deploy, so the 24h leg needs the next graphical-login cycle to complete). → `docs/todo/desktop.md` blocked:user row.
+- **Desktop-death monitoring:** `niri-health-metrics` textfile collector + Gatus "Niri Compositor" freshness composite own the liveness paging (desktop died / crash loop); DMS itself has no dedicated check. Agent registration has its own: the `polkit-agent-metrics` textfile and the Gatus check "Polkit Agent Slot" (since 2026-10-04; its verdict is `scripts/lib/polkit-agent.sh` since 2026-12-17, see the polkit section).
+- **Open verification (owner at machine):** one real polkit prompt must render under the 4G cap, zero `is not installed` aborts (verified zero in the retained journal window 2026-11-15→23; window pre-dates the disable's deploy, so the 24h leg needs the next graphical-login cycle to complete). With polkit-gnome as the agent since 2026-12-16 the prompt is its GTK dialog until the owner returns the desktop to DMS. → `docs/todo/desktop.md` blocked:user row.
 
 ## Related
 
