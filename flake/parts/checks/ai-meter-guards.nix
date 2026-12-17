@@ -6,7 +6,7 @@
 # total) prices the cumulative counter, and the dashboard's spend-rate
 # queries derive it in PromQL from the token counters, so that a price row
 # which lands late restates the chart's whole history
-# (modules/nixos/services/_ai-meter-dashboard.nix). Two implementations of
+# (the ai-meter input's nix/signoz/render-dashboard.nix). Two implementations of
 # one formula drift silently: the first draft of the PromQL divided only its
 # last term by 1e6, and its second forgot the per-hour scaling of the
 # by-model chart. Both were caught right here. So nothing in this check
@@ -54,8 +54,8 @@
 
       checks.ai-meter-spend-promql =
         let
-          renderer = import (root + "/modules/nixos/services/_ai-meter-dashboard.nix") { inherit lib; };
-          template = builtins.readFile (root + "/modules/nixos/services/dashboards/ai-meter.json");
+          renderer = import (inputs.ai-meter + "/nix/signoz/render-dashboard.nix") { inherit lib; };
+          template = builtins.readFile inputs.ai-meter.lib.signoz.dashboardTemplate;
 
           host = inputs.self.nixosConfigurations.evo-x2.config.services.ai-meter;
           hostDashboard = builtins.fromJSON (builtins.readFile host.dashboard);
@@ -221,6 +221,26 @@
             ]
             ++ spendQueries
           );
+          # The dashboard keeps one panel per thinking/estimate surface and,
+          # because this host names a local upstream, one per local-first
+          # panel. Their queries must not carry placeholder text either.
+          newPanelNames = [
+            "Thinking Calls / min"
+            "Reasoning Tokens / min"
+            "Estimated Calls / min"
+          ];
+          newPanelList = lib.attrValues (
+            lib.filterAttrs (_: panel: builtins.elem panel.spec.display.name newPanelNames) hostDashboard.spec.panels
+          );
+          localPanelNames = [
+            "Saved By Staying Local"
+            "Local Share"
+            "Local Calls / min"
+            "Hosted Calls / min"
+          ];
+          localPanelList = lib.attrValues (
+            lib.filterAttrs (_: panel: builtins.elem panel.spec.display.name localPanelNames) hostDashboard.spec.panels
+          );
           wiringHolds =
             assert lib.assertMsg (lib.length spendPanelList == 4)
               "ai-meter-spend-promql: the dashboard must keep exactly one panel each for ${toString spendPanelNames}, found ${toString (lib.length spendPanelList)}";
@@ -228,6 +248,10 @@
               "ai-meter-spend-promql: priced models missing from the dashboard's spend-rate queries: ${toString uncovered}";
             assert lib.assertMsg (offending == [ ])
               "ai-meter-spend-promql: a spend-rate query carries a single-backslash escape, which SigNoz's PromQL parser rejects: ${lib.head offending}";
+            assert lib.assertMsg (lib.length newPanelList == 3)
+              "ai-meter-spend-promql: the dashboard must keep one panel each for ${toString newPanelNames}, found ${toString (lib.length newPanelList)}";
+            assert lib.assertMsg (lib.length localPanelList == 4)
+              "ai-meter-spend-promql: the host names a local upstream, so the dashboard must keep one panel each for ${toString localPanelNames}, found ${toString (lib.length localPanelList)}";
             !lib.hasInfix "@@" (builtins.readFile host.dashboard);
           fixtureDashboard = pkgs.writeText "ai-meter-dashboard-fixture.json" (
             renderer.render {
