@@ -247,17 +247,19 @@ _: {
         ]
       ) statisticsSensorsRaw;
 
-      # `initial: 0` with `min: 0`: 0 centimetres means "not set" and the index stays
-      # unknown for it. Without `initial` the helper starts at its MINIMUM on the first
-      # start (input_number/entity.py: no initial, no restored value, the minimum), so a
-      # floor of 50 read as 50 cm and the index was 458.8 for the first night
-      # (2026-12-15). A value the owner sets in the UI is restored before `initial` is
-      # read, so it survives restarts.
+      # `min: 0` and NO `initial`: 0 centimetres means "not set" and the index
+      # stays unknown for it. A configured `initial` is assigned in
+      # input_number/entity.py `__init__`, which makes `async_added_to_hass`
+      # return before it reads the restored value: every restart then reset a
+      # value set in the UI to `initial` (183 -> 0 on 2026-12-16 22:17 and held
+      # at 0 through the 2026-12-17 restart). Without `initial` Home Assistant
+      # restores the last value, and with none to restore falls back to the
+      # minimum, 0. Without `initial` and with a floor of 50 the first start
+      # read 50 cm and the index was 458.8 for the first night (2026-12-15).
       heightHelper = {
         name = "Body height";
         min = 0;
         max = 250;
-        initial = 0;
         step = 1;
         unit_of_measurement = "cm";
         mode = "box";
@@ -488,10 +490,12 @@ _: {
           }
           {
             # The body mass index divides the weight by the helper's value and treats 0
-            # as "not set". Any other first value is divided in: the helper without
-            # `initial` starts at its minimum.
-            assertion = heightHelper ? initial && heightHelper.initial == 0 && heightHelper.min == 0;
-            message = "services.home-assistant.health: input_number.body_height needs initial = 0 and min = 0 (the body mass index treats 0 as not set; without initial the helper starts at its minimum and the index divides by it, 2026-12-15)";
+            # as "not set". `initial` must stay absent: a configured initial makes
+            # Home Assistant skip the restored value and reset the helper to initial at
+            # every start; without it the helper restores the last value and falls back
+            # to its minimum, which must be 0.
+            assertion = heightHelper.min == 0 && !(heightHelper ? initial);
+            message = "services.home-assistant.health: input_number.body_height needs min = 0 and no initial (with initial set Home Assistant never restores a value set in the UI and resets it at every start; without it the helper starts at its minimum, 0, until a value is set)";
           }
           {
             assertion = unknownDashboardEntities == [ ];
