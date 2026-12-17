@@ -225,27 +225,28 @@ _: {
       # declared in piperVoices lands in the farm, so the card can name any
       # of them; `announcements.voice` only picks the default.
       piperVoice = pkgs.linkFarm "piper-voices" (
-        builtins.concatMap
-          (name:
-            let voice = piperVoices.${name}; in
-            [
-              {
-                name = "${name}.onnx";
-                path = pkgs.fetchurl {
-                  url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/${voice.path}.onnx";
-                  hash = voice.model;
-                };
-              }
-              {
-                name = "${name}.onnx.json";
-                path = pkgs.fetchurl {
-                  url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/${voice.path}.onnx.json";
-                  hash = voice.config;
-                };
-              }
-            ]
-          )
-          (builtins.attrNames piperVoices)
+        builtins.concatMap (
+          name:
+          let
+            voice = piperVoices.${name};
+          in
+          [
+            {
+              name = "${name}.onnx";
+              path = pkgs.fetchurl {
+                url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/${voice.path}.onnx";
+                hash = voice.model;
+              };
+            }
+            {
+              name = "${name}.onnx.json";
+              path = pkgs.fetchurl {
+                url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/${voice.path}.onnx.json";
+                hash = voice.config;
+              };
+            }
+          ]
+        ) (builtins.attrNames piperVoices)
       );
 
       # The Pocket ID client the registry entry declares (below), read back
@@ -2459,7 +2460,8 @@ _: {
             # (the network edge of the unit keeps that to nothing).
             "--data-dir"
             "${piperVoice}"
-          ] ++ lib.optionals (speech.voiceSpeaker != null) [
+          ]
+          ++ lib.optionals (speech.voiceSpeaker != null) [
             # The default speaker of a multi-speaker voice (2.5.4 takes the
             # corpus's name, e.g. p249; nixpkgs's typed speaker option is an
             # unsigned index for older piper, so this rides extraArgs).
