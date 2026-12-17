@@ -1,7 +1,7 @@
 # ai-meter local-AI tracking: trustworthy TTFT and accounting, thinking-mode visibility, estimated-usage surfaces, host local observability (Pareto plan, 15 tasks, 78 steps)
 
 - **Created:** 2026-12-16 19:32 CET (`date` CLI).
-- **EXECUTING (instance crush session 2026-12-16T19:45 CET, 2026-12-16 20:06 CET, HEAD `4f2d14f3d`):** executing (see AGENTS.md plan-execution tombstone)
+- **EXECUTED (instance instance-?, 2026-12-17 21:43 CET, HEAD `cf1cfa567`):** execution finished
 - **Date:** 2026-12-16 19:32 CET (`date` CLI). **Tree:** SystemNix HEAD `5f99d3657`; ai-meter master `b2474c9` (2026-12-16). Other sessions commit continuously.
 - **Request:** From the session that audited ai-meter's Qwen4 thinking vs non-thinking tracking and filed ai-meter #3-#6 and SystemNix #155: read/understand/research/reflect; break down into actionable steps; identify the 20 percent for 80 percent, 4 percent for 64 percent and 1 percent for 51 percent plus the rest to 100 percent; build a very comprehensive plan of 30 to 100 minute tasks covering ALL TODOs; break that into steps of at most 12 minutes each covering ALL TODOs; sort by importance, impact, effort and customer value; write this plan with an execution graph; commit and push.
 - **Status:** PLANNED, not executing. Before any task runs: `scripts/plan-marker.sh <this file> start "<instance>"` and commit the marker (AGENTS.md "Plan-execution tombstone").
