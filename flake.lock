@@ -6197,11 +6197,11 @@
         "nixpkgs": "nixpkgs_7"
       },
       "locked": {
-        "lastModified": 1797441192,
-        "narHash": "sha256-3opy13uWkPOWIJnJla0E6eHSawIcDW0SK6JD0dLSu68=",
+        "lastModified": 1797523847,
+        "narHash": "sha256-qZZjT/zvwLMcD8kbxqfcTQT/DVAdkuNhabN42S3g05A=",
         "owner": "LarsArtmann",
         "repo": "go-hotspot",
-        "rev": "199961a1059f563e5669808f2ecd0a714fbf4159",
+        "rev": "ce830ab3310a80099f47df3d322c3c5c296f8706",
         "type": "github"
       },
       "original": {
