@@ -68,6 +68,12 @@ _: {
               // lib.optionalAttrs (withDescription != null) {
                 inherit (withDescription) description;
               }
+              # A described alert that waits out scrapes of its own (the
+              # hot-db mount checks, 2026-12-17) pages here on the same
+              # scrape, not on the provider default.
+              // lib.optionalAttrs (withDescription != null && withDescription ? failure-threshold) {
+                inherit (withDescription) failure-threshold;
+              }
             )
           ];
         };

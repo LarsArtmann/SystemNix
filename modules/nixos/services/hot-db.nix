@@ -496,6 +496,21 @@
             let
               # `or` guards the minimal-VM shape (no exporters module).
               nodePort = config.services.prometheus.exporters.node.port or 9100;
+              # A scrape that answers nothing fails the presence leg exactly
+              # like a missing mount does, and at the default threshold (3)
+              # that paged the mount checks as detached subvols twice:
+              # 2026-12-14 01:07 (six of them) and 2026-12-16 14:23 (all nine),
+              # an IO and memory storm stall with node-exporter alive and too
+              # slow to answer (each wave about 5 failed scrapes by the alert
+              # timestamps, the subvols mounted throughout, every check
+              # resolved within 4 minutes). The exporter has its
+              # own check (Monitoring/Node Exporter), so a mount check waits
+              # for one collector period (5 min) plus that check's threshold:
+              # a real unmount pages 8 to 13 minutes after the event. The
+              # per-alert value overrides the provider default-alert for that
+              # entry (gatus 5.38.0 on a throwaway config: default at 3 failed
+              # scrapes, these at 8).
+              mountAlertFailureThreshold = 8;
               mkMountCheck =
                 name: metric: desc:
                 mkHttpCheck {
@@ -507,18 +522,18 @@
                     "[BODY] != pat(*${metric} 0\n*)"
                     "[BODY] == pat(*\n${metric} *)"
                   ];
-                  alerts = discordAlert desc;
+                  alerts = map (a: a // { failure-threshold = mountAlertFailureThreshold; }) (discordAlert desc);
                 };
             in
             [
               (mkMountCheck "Hot Tier Mounted" "hot_tier_mounted"
-                "Samsung hot tier toplevel is not mounted — crush session DBs fall back to the QLC root and every hot-db entry consumer is down or condition-skipped. Check: findmnt for the toplevel mount; systemctl status hot-db-metrics; journalctl -b -u hot-db-metrics. Runbook: docs/services/hot-db.md."
+                "Samsung hot tier toplevel failed ${toString mountAlertFailureThreshold} scrapes in a row: either the hot tier is not mounted (crush session DBs fall back to the Lexar root and every hot-db entry consumer is down or condition-skipped), or node-exporter did not answer. Every Storage/Hot check red together with the Node Exporter check (group Monitoring) is the scrape, not the mount; one red check is the mount. Check: findmnt for the toplevel mount; systemctl status hot-db-metrics; journalctl -b -u hot-db-metrics. Runbook: docs/services/hot-db.md."
               )
             ]
             ++ map (
               e:
               mkMountCheck "Hot-DB ${e.name} Mounted" "hot_db_entry_mounted{name=\"${e.name}\"}"
-                "Hot-DB entry ${e.name} is not mounted at its dataDir — the Samsung subvol is detached or a migration window left the entry undeployed. Check: systemctl status hot-db-metrics; findmnt for the entry path; runbook docs/services/hot-db.md."
+                "Hot-DB entry ${e.name} failed ${toString mountAlertFailureThreshold} scrapes in a row: either the Samsung subvol is detached (or a migration window left the entry undeployed), or node-exporter did not answer. Every Storage/Hot check red together with the Node Exporter check (group Monitoring) is the scrape, not the mount; one red check is the subvol. Check: findmnt for the entry path; systemctl status hot-db-metrics; runbook docs/services/hot-db.md."
             ) entryList
           );
         })
