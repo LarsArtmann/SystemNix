@@ -269,18 +269,19 @@ in
         return json.loads(body)
 
     def the_jobs():
-        # The jobs of the run the push caused, the waiting ones included. A
-        # job is a `task` only once a runner took it (the repo's
-        # `/actions/tasks` lists no job that waits for a label no runner has,
-        # 2026-12-17); `/actions/jobs` of a repo is no route at all.
-        runs = the_json("/repos/test/laptop/actions/runs")
-        if isinstance(runs, dict):
-            runs = next((value for value in runs.values() if isinstance(value, list)), [])
-        if not runs:
-            # The run is made a moment after the push: no run yet is no
-            # finding (the caller asks again).
-            return {"jobs": []}
-        return the_json(f"/repos/test/laptop/actions/runs/{runs[0]['id']}/jobs")
+        # The repo's tasks: a job once a runner took it. A job that waits for
+        # a label no runner has is none, so it is read from the forge's own
+        # record (the_job_statuses); `/actions/jobs` of a repo is no route at
+        # all, and a run's jobs are not one on this Forgejo, 15.0.12.
+        return the_json("/repos/test/laptop/actions/tasks")
+
+    def the_job_statuses():
+        # What the forge records of the run's jobs, by name and as its
+        # numbers (1 success, 2 failure, 3 cancelled, 4 skipped, 5 waiting,
+        # 6 running, 7 blocked), from its database.
+        database = server.succeed("ls /var/lib/forgejo/data/*.db /var/lib/forgejo/*.db 2>/dev/null | head -n 1").strip()
+        rows = server.succeed(f"sqlite3 {database} 'select name, status from action_run_job order by id'")
+        return {name: int(status) for name, status in (line.split("|") for line in rows.strip().splitlines() if line)}
 
     def the_runners():
         # The admin's list of runners. The route was `/admin/runners` from
@@ -297,7 +298,7 @@ in
     def the_job(name):
         data = the_jobs()
         if isinstance(data, dict):
-            data = next((data[key] for key in ("jobs", "workflow_runs") if isinstance(data.get(key), list)), [])
+            data = next((data[key] for key in ("workflow_runs", "jobs") if isinstance(data.get(key), list)), [])
         found = [job for job in data if job.get("name") == name]
         return found[0] if found else None
 
@@ -482,9 +483,10 @@ in
     print(f"the job ran on the laptop: task {tasks[0][0]} of {tasks[0][1]}")
     print("what the job said of itself: " + next(line.split("| ", 1)[1] for line in journal.splitlines() if "home: " in line and "| " in line).strip())
     print("the workspace of the job, after the job: " + broadwell.succeed(f"test -e {state}/.cache/act && echo kept || echo gone").strip())
-    the_other = the_job("not-here")
-    assert the_other is not None and the_other["status"] in ("waiting", "blocked"), f"the native job does not wait: {the_other}"
-    print(f"the job on evo-x2's label waits, as it must: {the_other['status']}")
+    the_statuses = the_job_statuses()
+    assert the_statuses.get("here") == 1, the_statuses
+    assert the_statuses.get("not-here") in (5, 7), f"the native job does not wait: {the_statuses}"
+    print(f"the job on evo-x2's label waits, as the forge records it (5 waiting, 7 blocked): {the_statuses['not-here']}")
     broadwell.succeed("test -f /var/lib/forgejo-runner-cache/gocache/from-the-laptop")
     broadwell.succeed("test \"$(stat -c '%G %a' /var/lib/forgejo-runner-cache/gocache/from-the-laptop)\" = 'forgejo-runner-cache 664'")
     broadwell.fail(f"test -e {state}/.runner")

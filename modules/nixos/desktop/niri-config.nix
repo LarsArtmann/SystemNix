@@ -561,7 +561,7 @@ _: {
                           pkgs.gnused
                           pkgs.gnugrep
                         ];
-                        text = lib.fileContents ../../../scripts/lib/polkit-agent.sh + ''
+                        text = lib.fileContents ../../../scripts/lib/polkit-agent.sh + "\n" + ''
                           OUT="/var/lib/prometheus-node-exporter/textfile_collectors/polkit.prom"
                           TEXTFILE_DIR="/var/lib/prometheus-node-exporter/textfile_collectors"
                           mkdir -p "$TEXTFILE_DIR"
