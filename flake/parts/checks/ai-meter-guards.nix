@@ -230,7 +230,9 @@
             "Estimated Calls / min"
           ];
           newPanelList = lib.attrValues (
-            lib.filterAttrs (_: panel: builtins.elem panel.spec.display.name newPanelNames) hostDashboard.spec.panels
+            lib.filterAttrs (
+              _: panel: builtins.elem panel.spec.display.name newPanelNames
+            ) hostDashboard.spec.panels
           );
           localPanelNames = [
             "Saved By Staying Local (24h)"
@@ -239,7 +241,9 @@
             "Hosted Calls / min"
           ];
           localPanelList = lib.attrValues (
-            lib.filterAttrs (_: panel: builtins.elem panel.spec.display.name localPanelNames) hostDashboard.spec.panels
+            lib.filterAttrs (
+              _: panel: builtins.elem panel.spec.display.name localPanelNames
+            ) hostDashboard.spec.panels
           );
           wiringHolds =
             assert lib.assertMsg (lib.length spendPanelList == 4)

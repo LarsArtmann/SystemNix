@@ -554,7 +554,9 @@
                 # evo-x2 provisions is still ours to lint: the host-rendered
                 # spec, with the input template's queries spliced in.
                 ++ (lint.validateDashboard "ai-meter.json (rendered)" (
-                  builtins.fromJSON (builtins.readFile inputs.self.nixosConfigurations.evo-x2.config.services.ai-meter.dashboard)
+                  builtins.fromJSON (
+                    builtins.readFile inputs.self.nixosConfigurations.evo-x2.config.services.ai-meter.dashboard
+                  )
                 ));
               reportDashboards =
                 if dashboardFindings == [ ] then
