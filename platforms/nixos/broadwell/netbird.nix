@@ -1,0 +1,257 @@
+# NetBird on broadwell, a client of the owner's mesh (owner, 2026-12-17: "is
+# the laptop registered in netbird? because it should"). Runbook:
+# docs/services/broadwell.md, "NetBird".
+#
+# Why: this machine is one of the owner's, and the others are peers of one
+# NetBird mesh (evo-x2, the control plane on the pbx server): a peer is
+# reached under its mesh address from every other peer, wherever that one is.
+# The dashboard's list of peers says so too.
+#
+# What it takes: an enrollment key, and only the owner can mint one
+# (docs/services/net-vpn.md: "Enrollment is OWNER-ONLY"). Until the file with
+# it exists and is encrypted for this host, the daemon runs and is no peer.
+#
+# How it is built: the nixpkgs module (services.netbird.clients.broadwell),
+# with what evo-x2's and the Pi's module learned
+# (modules/nixos/services/netbird.nix, docs/services/net-vpn.md). That one
+# is not imported here: it needs services.catalog, lib/default.nix and
+# late-applications.target, and this host's module list is thin on purpose
+# (systems/broadwell-modules.nix). Four things are the laptop's own:
+#
+#   the key        arms the LOGIN alone. The daemon is declared as soon as
+#                  this module is enabled; the secret, and with it the login
+#                  unit, only once the file carries the age recipient
+#                  .sops.yaml binds to `&broadwell` (sops-nix installs every
+#                  declared secret in one transaction, so a file this host
+#                  cannot decrypt would fail the activation). So the key's
+#                  file can go once the machine is enrolled: the daemon keeps
+#                  its identity in its state directory.
+#   the boot       does not wait for the login, and an unreachable
+#                  management server leaves no failed unit behind. The login
+#                  is wanted by multi-user.target and ordered after it, as
+#                  on evo-x2 (systemd 261.3 never queued it from the daemon's
+#                  wants-directory). The script there waits without end until
+#                  the daemon says Connected or NeedsLogin (2026-10-17: a boot
+#                  sat "waiting"); this one waits loginWaitSeconds, then
+#                  exits 75 and systemd tries again (Restart = on-failure, no
+#                  start limit), which is the state "activating", not
+#                  "failed". TimeoutStartSec = 2min stays behind it as the
+#                  bound of the `up` itself.
+#   the network    of the mesh changes nothing here. This box does not leave
+#                  the LAN, and the dashboard hands clients that LAN as a
+#                  route and its resolver as DNS (docs/services/net-vpn.md:
+#                  the `lan` network and the nameserver group): a detour
+#                  through evo-x2 at best. `DisableClientRoutes` and
+#                  `DisableDNS` are in the client's configuration, so its
+#                  routes and /etc/resolv.conf stay the `broadwell-lan`
+#                  profile's (which scripts/broadwell-verify.sh pins in its
+#                  `network` section).
+#   what a peer may do  is the dashboard's (its ACL policies), not this
+#                  module's.
+#
+# What proves it: tests/test-broadwell-config.nix pins the arming rule, the
+# unenrolled and the enrolled shape; tests/test-broadwell-netbird.nix boots
+# an enrolled-looking machine with no management server to reach: the boot
+# does not wait, the login retries and no unit fails; the `netbird` section
+# of scripts/broadwell-verify.sh proves it on the laptop.
+{
+  config,
+  lib,
+  options,
+  ...
+}:
+let
+  cfg = config.broadwell.netbird;
+
+  client = config.services.netbird.clients.${cfg.name};
+  setupKeyFile = ../../../platforms/nixos/secrets/netbird-broadwell.yaml;
+  # Who may decrypt a file, read without a key: the parser both arming rules
+  # of this platform share.
+  sopsRecipients = import ./sops-recipients.nix;
+
+  # systemd's EX_TEMPFAIL: "not yet", the one exit code that means no fault.
+  notYet = 75;
+in
+{
+  options.broadwell.netbird = {
+    enable = lib.mkEnableOption "the NetBird client on broadwell (this laptop as a peer of the owner's mesh)";
+
+    name = lib.mkOption {
+      type = lib.types.strMatching "[a-z0-9][a-z0-9-]{0,10}";
+      default = "broadwell";
+      description = ''
+        The client's name, as evo-x2's is `evox2` and the Pi's `rpi3`: it
+        names the units (`netbird-<name>`), the interface (`nb-<name>`, at
+        most 15 characters) and the peer in the dashboard.
+      '';
+    };
+
+    managementUrl = lib.mkOption {
+      type = lib.types.str;
+      default = "https://netbird.larsartmann.cloud";
+      description = ''
+        The control plane this client logs in at: the self-hosted one on the
+        pbx server (docs/services/net-vpn.md; evo-x2's module names the same
+        one). It rides NB_MANAGEMENT_URL, never the client's configuration:
+        netbird 0.80 and later read a string there as a URL object and crash
+        at startup (evo-x2, 2026-10-06).
+      '';
+    };
+
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 51820;
+      description = "The UDP port the client listens on (NetBird's own default; no other WireGuard runs on this box).";
+    };
+
+    useMeshNetwork = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether this machine takes what the dashboard hands its clients: the
+        mesh's routes, and its DNS. Off, the client's configuration carries
+        `DisableClientRoutes` and `DisableDNS` (what `netbird up
+        --disable-client-routes --disable-dns` would set). This box is in the
+        LAN the mesh routes to, by its own cable, and its resolvers are the
+        dnsblockd nodes already: a mesh route for that network would be a
+        detour through evo-x2 at best, and NetBird's DNS would rewrite
+        /etc/resolv.conf, which the `network` section of
+        scripts/broadwell-verify.sh pins to the `broadwell-lan` profile.
+        Read that section again before this is turned on.
+      '';
+    };
+
+    setupKeyFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = if builtins.pathExists setupKeyFile then setupKeyFile else null;
+      description = ''
+        The encrypted file holding the enrollment key (`netbird_setup_key`),
+        or null: before the owner has minted one, and after it is retired.
+      '';
+    };
+
+    armed = lib.mkOption {
+      type = lib.types.bool;
+      readOnly = true;
+      default =
+        cfg.setupKeyFile != null
+        && config.broadwell.crush.ageRecipient != ""
+        && builtins.elem config.broadwell.crush.ageRecipient (sopsRecipients.ofFile cfg.setupKeyFile);
+      description = ''
+        True once the setup key file exists and carries the age recipient
+        .sops.yaml binds to `&broadwell`. The secret and the login unit are
+        declared only then: sops-nix installs every declared secret in one
+        transaction, so a file this host cannot decrypt would fail the
+        activation.
+      '';
+    };
+
+    setupKeyPath = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = config.sops.secrets.netbird_setup_key.path or "/run/secrets/netbird_setup_key";
+      description = "Where sops-nix renders the enrollment key (once armed).";
+    };
+
+    unit = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "netbird-${cfg.name}.service";
+      description = "The daemon's unit.";
+    };
+
+    loginUnit = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "netbird-${cfg.name}-login.service";
+      description = "The login's unit (once armed).";
+    };
+
+    loginWaitSeconds = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 100;
+      description = ''
+        How long one login attempt waits for the daemon to say whether it is
+        connected or needs a login (the daemon needs the management server
+        for that answer). Past it the attempt ends "not yet" and is tried
+        again half a minute later. A test shortens it
+        (tests/test-broadwell-netbird.nix).
+      '';
+    };
+  };
+
+  config = lib.mkIf cfg.enable (
+    {
+      services.netbird = {
+        clients.${cfg.name} = {
+          port = cfg.port;
+          environment.NB_MANAGEMENT_URL = cfg.managementUrl;
+          config = lib.optionalAttrs (!cfg.useMeshNetwork) {
+            DisableClientRoutes = true;
+            DisableDNS = true;
+          };
+          login = {
+            enable = cfg.armed;
+            setupKeyFile = lib.mkIf cfg.armed cfg.setupKeyPath;
+          };
+        };
+        # evo-x2 is a peer on this LAN: its packets arrive with a mesh
+        # address on the wired device, which a strict reverse-path check
+        # would drop (the same setting the Pi's client runs with).
+        useRoutingFeatures = "client";
+      };
+    }
+    // lib.optionalAttrs (options ? sops) {
+      # Inside the `mkIf`, as forgejo-runner.nix has it: beside it these
+      # lines were a module of their own, and the system that was armed
+      # declared no secret.
+      sops.secrets = lib.optionalAttrs cfg.armed {
+        netbird_setup_key = {
+          sopsFile = cfg.setupKeyFile;
+          key = "netbird_setup_key";
+          mode = "0400";
+        };
+      };
+    }
+    // lib.optionalAttrs cfg.armed {
+      systemd.services.${cfg.loginUnit} = {
+        description = "Log broadwell into NetBird (once, from the enrollment key; a no-op once it is a peer)";
+        # Wanted by the target itself and ordered after it, as on evo-x2:
+        # from the daemon's wants-directory systemd 261.3 never queued it.
+        wantedBy = lib.mkForce [ "multi-user.target" ];
+        after = [
+          cfg.unit
+          "multi-user.target"
+        ];
+        serviceConfig = {
+          # Type is nixpkgs' (oneshot). Inactive after a success, so nothing
+          # runs again until a reboot (the daemon keeps its login by itself).
+          RemainAfterExit = lib.mkForce false;
+          # The bound of `up` itself; the wait before it is the script's own.
+          TimeoutStartSec = "2min";
+          # "Not yet" (no management server answers) and a refused key are
+          # tried again: the unit is then "activating", never "failed".
+          Restart = "on-failure";
+          RestartSec = "30";
+          StartLimitIntervalSec = 0;
+        };
+        # The nixpkgs script with the wait bounded, and with every state that
+        # needs a login treated as one (there: NeedsLogin alone).
+        script = lib.mkForce ''
+          status() { '${lib.getExe client.wrapper}' status 2>&1 || :; }
+          deadline=$((SECONDS + ${toString cfg.loginWaitSeconds}))
+          until status | grep --quiet ': Connected\|NeedsLogin\|LoginFailed\|SessionExpired'; do
+            if (( SECONDS >= deadline )); then
+              echo "NetBird: after $SECONDS s the daemon says neither Connected nor NeedsLogin (no management server answers yet); the next attempt follows"
+              exit ${toString notYet}
+            fi
+            sleep 2
+          done
+          if ! status | grep --quiet ': Connected'; then
+            '${lib.getExe client.wrapper}' up
+          fi
+        '';
+      };
+    }
+  );
+}
