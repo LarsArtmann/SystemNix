@@ -568,7 +568,7 @@ in
         rows = server.succeed(f"sqlite3 -json {database} 'select * from action_runner_token' | jq -c '.[] | .token |= length'")
         return rows.strip().replace("\n", "; ").replace(" ", "") or "(no row)"
 
-    def a_registration(name, candidate):
+    def a_registration_attempt(name, candidate):
         # The runner's deprecated `register`, once per call, from a fresh
         # directory: what it said, whether it wrote an identity, its code.
         return broadwell.succeed(
@@ -580,7 +580,7 @@ in
 
     def a_registration_said(question, name, candidate):
         try:
-            print(f"{question}: " + a_registration(name, candidate))
+            print(f"{question}: " + a_registration_attempt(name, candidate))
         except Exception as error:
             print(f"could not ask whether {question}: {error}")
 
