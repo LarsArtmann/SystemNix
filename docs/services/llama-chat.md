@@ -502,7 +502,14 @@ beside the plain entry, and a turn shows the reasoning as a block with
   the table above needs. Pick the lens in crush's model picker, or name it
   to a headless run (`crush run --model llama-chat-thinking/<alias>`; the
   interactive binary has no model flag). Its default effort is
-  `reasoningEffort`. Both lenses ride the same ai-meter upstream.
+  `reasoningEffort`. Both lenses ride the same ai-meter upstream, and since
+  the 2026-12-16 local-tracking wave (ai-meter #4) the meter separates
+  them: each call carries `thinking_mode` and `reasoning_effort` through
+  the proxy into the ledger, the spans and `ai_meter_thinking_calls_total`,
+  so the dashboard's "Thinking Calls / min" reads the two lenses apart
+  over one served model (never a second load). `ai_meter_tokens_total
+  {kind="reasoning"}` is the reasoning-token subset of the completion
+  tokens the brain reports.
 - **InboxClean** (`modules/nixos/services/inboxclean.nix`):
   `LLM_PROVIDER=openai`, `OPENAI_BASE_URL=http://127.0.0.1:8850/v1` (keyless
   — llama-server ignores Authorization), `LLM_MODEL=<alias>`. The alias and
