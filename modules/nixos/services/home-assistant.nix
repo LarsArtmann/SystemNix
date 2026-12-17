@@ -778,6 +778,7 @@ _: {
                 media_player_entity_id = speakerEntity;
                 message = "{{ message | default(states('input_text.announcement'), true) }}";
                 options.voice = speech.voice;
+                options.speaker = lib.mkIf (speech.voiceSpeaker != null) speech.voiceSpeaker;
               };
             }
           ];
@@ -2170,12 +2171,24 @@ _: {
 
         voice = lib.mkOption {
           type = lib.types.enum (builtins.attrNames piperVoices);
-          default = "en_GB-cori-high";
+          default = "en_GB-vctk-medium";
           description = ''
             The Piper voice that reads announcements. A voice's model is
             part of the Nix store, so the speech server needs no network and
             the store shows which model speaks. To offer another voice add
             it to piperVoices in the module.
+          '';
+        };
+
+        voiceSpeaker = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = "p249";
+          description = ''
+            The speaker inside a multi-speaker voice (a corpus voice such as
+            vctk, whose 109 speakers carry the recorded accents): the id the
+            corpus metadata names, passed as the server's --speaker default
+            and beside options.voice in script.announce. Null for a
+            single-speaker voice.
           '';
         };
 
@@ -2431,6 +2444,7 @@ _: {
         services.wyoming.piper.servers.${speechServer} = lib.mkIf speech.enable {
           enable = true;
           inherit (speech) voice;
+          speaker = speech.voiceSpeaker;
           uri = "tcp://127.0.0.1:${toString speechPort}";
           # No announcement on the LAN: Home Assistant gets the address from
           # the entry docs/services/home-assistant.md creates once.
