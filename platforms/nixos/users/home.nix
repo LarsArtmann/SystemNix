@@ -351,6 +351,15 @@ in
           # about 4 s (ten and six calls, same door, same hour).
           # Large stays per-project (.crushrc slot lines; picker store elsewhere).
           model small zai/glm-4.7-flash
+        else
+          # Fallback observability (2026-12-16, the local-tracking wave):
+          # this is the ONE unmetered path in the rc, the meter's /health
+          # failed at session start and every provider keeps its direct URL
+          # and raw key. One append per crush session into the user's state
+          # dir; the file's tail answers "how long has traffic been
+          # bypassing the meter". The `|| true` keeps a read-only or
+          # missing state dir from aborting the whole rc load.
+          printf '%s meter-down: providers kept direct URLs\n' "$(date -Is)" >> "$HOME/.local/state/crushrc-meter-fallback.log" 2>/dev/null || true
         fi
       ''}
     '';
