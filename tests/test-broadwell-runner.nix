@@ -244,6 +244,11 @@ in
     import re
     import time
 
+    # The last phase reboots the guest. Without allow_reboot QEMU runs with
+    # -no-reboot and exits at the guest's reset, and the driver says "Shell
+    # disconnected" (this test's run 20, 2026-12-17; tests/test-broadwell-boot.nix).
+    broadwell.start(allow_reboot=True)
+
     # This host's memory-emergency guard may SIGSTOP a whole build tree, the
     # driver included, for up to an hour at a time (tests/test-broadwell-boot.nix).
     a_pause = dt.timedelta(seconds=5400)
@@ -523,7 +528,7 @@ in
     #    two moments lie in the past, so it elapses at once.
     broadwell.systemctl("start forgejo-runner-broadwell-ensure.timer")
     broadwell.wait_for_unit(unit, timeout=a_registration)
-    print("the ensure timer brought the runner back: " + broadwell.succeed("systemctl show -p ActiveEnterTimestamp --value forgejo-runner-broadwell-ensure.service").strip())
+    print("the ensure service's last end, and the runner's last start: " + broadwell.succeed("systemctl show -p ExecMainExitTimestamp --value forgejo-runner-broadwell-ensure.service").strip() + "; " + broadwell.succeed(f"systemctl show -p ActiveEnterTimestamp --value {unit}").strip())
     # Every start begins with a clean workspace tree: whatever the jobs of
     # an earlier start left (and their dynamic user's number) is gone.
     broadwell.succeed(f"test ! -e {state}/.cache/act")
