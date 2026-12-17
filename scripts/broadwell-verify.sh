@@ -126,12 +126,12 @@ lid_state_readable() {
   done
 }
 # A process's parent, and the program it runs: the binary its `exe` links to,
-# matched as a shell pattern (`*-sudo-*/bin/sudo`). The pattern is unquoted on
-# purpose; callers pass theirs quoted.
-parent_of() { awk '{print $4}' "/proc/$1/stat" 2>/dev/null; }
-exe_is() { [[ $(readlink "/proc/$2/exe" 2>/dev/null) == $1 ]]; }
+# matched as a shell pattern (`*-sudo-*/bin/sudo`); callers pass theirs quoted.
 # A process's command line (NUL-separated, as the kernel keeps it) on one line,
 # and its resident memory in KiB.
+parent_of() { awk '{print $4}' "/proc/$1/stat" 2>/dev/null; }
+# shellcheck disable=SC2053  # The right-hand side is the pattern.
+exe_is() { [[ $(readlink "/proc/$2/exe" 2>/dev/null) == $1 ]]; }
 cmdline_of() { tr '\0' ' ' <"/proc/$1/cmdline" 2>/dev/null; }
 resident_kib_of() { awk '/^VmRSS/ {print $2}' "/proc/$1/status" 2>/dev/null; }
 sshd_setting() {

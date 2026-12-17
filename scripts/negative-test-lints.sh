@@ -2144,6 +2144,22 @@ build_case halabs unknown-feature 'config.services.home-assistant.configCheck' f
 build_case halabs-control comment-control 'config.services.home-assistant.configCheck' pass '' \
   'sed:platforms/nixos/system/configuration.nix:s|^      home-assistant = {$|      home-assistant = { # control|'
 
+# ── home-assistant Overview (services.home-assistant.overview) ──
+# A tile, a label or a shortcut path that names something this configuration
+# does not define must fail the eval: each is a bare entity id or path in a
+# store no check of Home Assistant reads, so a typo would be a tile with
+# nothing behind it, a name nobody sees or a shortcut to an empty page, and
+# no error anywhere. The green control proves the clean declaration passes
+# the same eval.
+eval_case haoverview unknown-tile fail 'the Overview names an entity this module does not define' \
+  'sed:modules/nixos/services/home-assistant.nix:s|^          "sensor.metered_plug_cost_today"$|          "sensor.metered_plug_cost_tomorrow"|'
+eval_case haoverview unknown-label fail 'the Overview labels an entity this module does not define' \
+  'sed:modules/nixos/services/home-assistant.nix:s|^        "sensor.body_weight".name = "Weight";$|        "sensor.body_wieght".name = "Weight";|'
+eval_case haoverview unknown-dashboard fail 'the Overview has a shortcut to a path no dashboard' \
+  'sed:modules/nixos/services/home-assistant.nix:s|path = "/energy-cost/speaker";|path = "/energy-cst/speaker";|'
+eval_case haoverview-control comment-control pass '' \
+  'sed:modules/nixos/services/home-assistant.nix:s|^      # Nix adds and sets, it never removes: a declared tile or shortcut$|      # Nix adds and sets, it never removes (control): a declared tile or shortcut|'
+
 # ── tq-agent-pool storm re-pull: the 2026-12-08 "tq Agent Pool Service" regression ──
 # Pure-eval contract (tests/test-tq-agent-pool.nix): the pool's entry gate
 # must record refusals where the re-pull leg reads them, the timer must stay
