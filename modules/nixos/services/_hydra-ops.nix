@@ -143,8 +143,8 @@
       sub="$(cat "$work/pocket-id-sub")"
       if [ -n "$sub" ]; then
         export PGHOST=/run/postgresql PGUSER=hydra PGDATABASE=hydra
-        grants="$(psql -X -q -tA -v ON_ERROR_STOP=1 -v u="pocket-id:$sub" -c \
-          "INSERT INTO userroles (username, role) SELECT :'u', 'admin' WHERE EXISTS (SELECT 1 FROM users WHERE username = :'u') ON CONFLICT DO NOTHING; SELECT count(*) FROM userroles WHERE username = :'u' AND role = 'admin';")"
+        sql="INSERT INTO userroles (username, role) SELECT :'u', 'admin' WHERE EXISTS (SELECT 1 FROM users WHERE username = :'u') ON CONFLICT DO NOTHING; SELECT count(*) FROM userroles WHERE username = :'u' AND role = 'admin';"
+        grants="$(printf '%s\n' "$sql" | psql -X -q -tA -v ON_ERROR_STOP=1 -v u="pocket-id:$sub")"
         if [ "$grants" = "1" ]; then
           echo "hydra-provision: Pocket ID identity pocket-id:$sub is administrator"
         else

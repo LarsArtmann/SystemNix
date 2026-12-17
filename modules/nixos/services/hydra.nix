@@ -152,8 +152,8 @@ _: {
       webhookRepos = lib.concatStringsSep " " (map (js: js.repo) cfg.jobsets);
       textfileDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
       hydraEnv = {
-        HYDRA_DATABASE_URL = config.services.hydra.dbUrl;
-        HYDRA_CONFIG = "/etc/hydra/hydra.conf";
+        HYDRA_DATABASE_URL = lib.replaceStrings [ "%" ] [ "%%" ] config.services.hydra.dbUrl;
+        HYDRA_CONFIG = "${stateDir}/hydra.conf";
         HYDRA_DATA = stateDir;
       };
       longRunningLimits = {
@@ -348,7 +348,7 @@ _: {
                       display_name = "Pocket ID"
                       discovery_url = "https://auth.${domain}/.well-known/openid-configuration"
                       client_id = "${cfg.oidc.clientId}"
-                      client_secret_file = "/etc/credentials/hydra-server.service/hydra-oidc-secret"
+                      client_secret_file = "/run/credentials/hydra-server.service/hydra-oidc-secret"
                       require_nbf = 0
                       ca_file = "/etc/ssl/certs/ca-certificates.crt"
                     </provider>
@@ -488,13 +488,13 @@ _: {
               inherit (oidcGate) wants;
               inherit onFailure;
               serviceConfig = lib.mkMerge [
-                longRunningLimits
                 { MemoryMax = "2G"; }
                 ioTier.service
                 (lib.optionalAttrs enableOidc {
                   LoadCredential = [ "hydra-oidc-secret:${pocketIdSecret}" ];
                 })
               ];
+              inherit (longRunningLimits) startLimitBurst startLimitIntervalSec;
             };
             systemd.services.hydra-evaluator = {
               wantedBy = lib.mkForce [ "late-applications.target" ];
@@ -507,7 +507,6 @@ _: {
               environment.GIT_CONFIG_GLOBAL = toString scripts.gitConfig;
               environment.HYDRA_CONFIG = lib.mkForce (toString evaluatorConf);
               serviceConfig = lib.mkMerge [
-                longRunningLimits
                 {
                   MemoryMax = "32G";
                   CPUQuota = "400%";
@@ -517,6 +516,7 @@ _: {
                 }
                 ioTier.build
               ];
+              inherit (longRunningLimits) startLimitBurst startLimitIntervalSec;
             };
             systemd.services.hydra-queue-runner = {
               wantedBy = lib.mkForce [ "late-applications.target" ];
@@ -524,10 +524,10 @@ _: {
               wants = [ "hydra-secrets.service" ];
               inherit onFailure;
               serviceConfig = lib.mkMerge [
-                longRunningLimits
                 { MemoryMax = "8G"; }
                 ioTier.build
               ];
+              inherit (longRunningLimits) startLimitBurst startLimitIntervalSec;
             };
             systemd.services.hydra-notify = {
               wantedBy = lib.mkForce [ "late-applications.target" ];
@@ -541,10 +541,10 @@ _: {
               ];
               inherit onFailure;
               serviceConfig = lib.mkMerge [
-                longRunningLimits
                 { MemoryMax = "1G"; }
                 ioTier.background
               ];
+              inherit (longRunningLimits) startLimitBurst startLimitIntervalSec;
             };
             systemd.services.hydra-builder = {
               wantedBy = lib.mkForce [ "late-applications.target" ];
@@ -552,9 +552,9 @@ _: {
               wants = [ "hydra-secrets.service" ];
               inherit onFailure;
               serviceConfig = lib.mkMerge [
-                longRunningLimits
                 ioTier.build
               ];
+              inherit (longRunningLimits) startLimitBurst startLimitIntervalSec;
             };
             # Outbound statistics of the public NixOS instance: not ours to feed.
             systemd.services.hydra-send-stats.wantedBy = lib.mkForce [ ];
@@ -572,12 +572,9 @@ _: {
 
             systemd.services.hydra-init = {
               inherit onFailure;
+              inherit (longRunningLimits) startLimitBurst startLimitIntervalSec;
               serviceConfig = lib.mkMerge [
-                {
-                  TimeoutStartSec = "5min";
-                  startLimitBurst = 5;
-                  startLimitIntervalSec = 300;
-                }
+                { TimeoutStartSec = "5min"; }
                 ioTier.background
               ];
             };
