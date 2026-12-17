@@ -63,9 +63,6 @@ let
   localNetwork =
     (import ../platforms/nixos/system/local-network.nix { inherit lib; }).options.networking.local;
   prefix = lib.last (lib.splitString "/" localNetwork.subnet.default);
-  gateway = localNetwork.gateway.default;
-  firstResolver = localNetwork.virtualIP.default;
-  secondResolver = localNetwork.piIP.default;
 
   # Keeps the node unarmed (tests/test-broadwell-config.nix has the rule).
   unarmedKeyFile = pkgs.writeText "ai-meter-broadwell-unarmed.yaml" (
