@@ -1,4 +1,4 @@
-# SigNoz's memory limits raised by half, live since generation 1064: no ClickHouse memory-limit error in the 12 hours after the switch (384 failed queries in two bursts the day before); what was forgotten, what went wrong and what is next (2026-12-17 2026-12-17 10:25)
+# SigNoz's memory limits raised by half, live since generation 1064: no ClickHouse memory-limit error in the 12 hours after the switch (384 failed queries in two bursts the day before); what was forgotten, what went wrong and what is next (2026-12-17 10:25)
 
 **Scope.** One owner request of 2026-12-16, "up the memory limit for SigNoz 50%", and only what this session did, verified and noticed around it. Nothing else was researched.
 
@@ -24,7 +24,7 @@
 - The post-deploy battery of the 22:10 deploy: its summary line was not read; only its anchor lines and its exit line were.
 - The next items f9 to f18 were not checked against the tree beyond the greps named in section f.
 
-**Commit:** `de874f3f4` (`git rev-parse --short HEAD`, 2026-12-17 2026-12-17 10:25).
+**Commit:** `de874f3f4` (`git rev-parse --short HEAD`, 2026-12-17 10:25).
 
 ## Timeline
 
