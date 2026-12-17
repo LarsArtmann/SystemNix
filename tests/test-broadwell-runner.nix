@@ -260,17 +260,23 @@ in
     def the_journal():
         return broadwell.succeed(f"journalctl -u {unit} -b --no-pager -q -o cat")
 
-    def the_jobs():
-        # The repo's jobs, as the forge lists them under `tasks` (a job of a
-        # run is a task there; `/actions/jobs` is a run's route, and of a
-        # repo it answered 404 on 2026-12-17). The HTTP code is read beside
-        # the body, so that a refusal says why.
-        code = server.succeed(
-            "curl --silent -o /tmp/jobs.json -w '%{http_code}' -u test:totallysafe http://localhost:3000/api/v1/repos/test/laptop/actions/tasks"
-        ).strip()
-        body = server.succeed("cat /tmp/jobs.json")
-        assert code == "200", f"the forge's list of the repo's jobs answered HTTP {code}: {body[:400]}"
+    def the_json(route):
+        # A GET on the forge's API, as the test user. The HTTP code is read
+        # beside the body, so that a refusal says why.
+        code = server.succeed(f"curl --silent -o /tmp/answer.json -w '%{{http_code}}' -u test:totallysafe http://localhost:3000/api/v1{route}").strip()
+        body = server.succeed("cat /tmp/answer.json")
+        assert code == "200", f"the forge answered HTTP {code} to {route}: {body[:400]}"
         return json.loads(body)
+
+    def the_jobs():
+        # The jobs of the run the push caused, the waiting ones included. A
+        # job is a `task` only once a runner took it (the repo's
+        # `/actions/tasks` lists no job that waits for a label no runner has,
+        # 2026-12-17); `/actions/jobs` of a repo is no route at all.
+        runs = the_json("/repos/test/laptop/actions/runs")
+        runs = runs.get("workflow_runs", []) if isinstance(runs, dict) else runs
+        assert runs, "the forge lists no run of the pushed workflow"
+        return the_json(f"/repos/test/laptop/actions/runs/{runs[0]['id']}/jobs")
 
     def the_runners():
         # The admin's list of runners. The route was `/admin/runners` from
@@ -287,7 +293,7 @@ in
     def the_job(name):
         data = the_jobs()
         if isinstance(data, dict):
-            data = next((data[key] for key in ("workflow_runs", "jobs") if isinstance(data.get(key), list)), [])
+            data = next((data[key] for key in ("jobs", "workflow_runs") if isinstance(data.get(key), list)), [])
         found = [job for job in data if job.get("name") == name]
         return found[0] if found else None
 

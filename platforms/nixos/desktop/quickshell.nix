@@ -433,15 +433,24 @@ in
           # probes `which matugen` and logs warnings. This env var makes DMS skip the
           # probe entirely (Theme.qml:143). Catppuccin Mocha is our global theme.
           "DMS_DISABLE_MATUGEN=1"
-          # DMS must not register a polkit agent (2026-12-16). Its agent
-          # (Quickshell.Services.Polkit) registered itself with polkitd but
-          # never took the session-bus name polkitd needs to reach it: across
-          # three DMS restarts the slot stayed unowned (every deploy battery
-          # FAILed from 2026-12-14 04:17) while polkitd refused every working
-          # agent with "an authentication agent already exists", and a real
-          # request answered "no agent is available". polkit-gnome
-          # (home-manager, services.polkit-gnome in users/home.nix) owns the
-          # slot now; DMS's own auth modal is not used.
+          # DMS registers no polkit agent since 2026-12-16; polkit-gnome
+          # (home-manager, services.polkit-gnome in users/home.nix) does, and
+          # its unit is the one /etc/systemnix/polkit-agent-unit names for
+          # the probes. How that came about, corrected 2026-12-17: the swap
+          # was made on a wrong premise. The battery's "slot UNOWNED" verdict
+          # looked for an owner of the session-bus name
+          # org.freedesktop.PolicyKit1.AuthenticationAgent, which no
+          # libpolkit-agent agent ever takes (the listener object lives on the
+          # agent's system-bus connection), so that verdict had never passed;
+          # DMS's own agent registered all along (no "failed to register
+          # listener" line in four days of journal). polkit-gnome is
+          # registered too (a pkcheck waits on it; the same request for an
+          # agent-less session answers "no agent is available" at once).
+          # Whether DMS's themed prompt or polkit-gnome's GTK dialog serves
+          # this desktop is the owner's choice: removing this line and
+          # services.polkit-gnome in users/home.nix, then naming dms.service
+          # and the signature "failed to register listener" in the contract
+          # file, returns to DMS.
           "DMS_DISABLE_POLKIT=1"
         ];
         # Defense-in-depth: DMS is now the launcher, clipboard, and all modals.
