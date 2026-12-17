@@ -623,18 +623,26 @@ let
   btopOf =
     config:
     config.home-manager.users.lars.systemd.user.services.${lib.removeSuffix ".service" config.broadwell.desktop.btopWindow.unit};
-  # The unit's command on one line (the module keeps a list of commands).
+  # The unit's command on one line (the module keeps a list of commands). For
+  # the patterns, without context: a regular expression may not carry a store
+  # path's context.
   execOf = config: lib.concatStringsSep " " (lib.toList (btopOf config).Service.ExecStart);
+  execTextOf = config: lib.unsafeDiscardStringContext (execOf config);
   installedExec = execOf installed;
   # btop's path is read from the installed command: the configuration's own
   # packages are not reachable from outside it.
-  installedBtop = builtins.elemAt (lib.splitString " " installedExec) 7;
+  installedBtop = builtins.elemAt (lib.splitString " " (execTextOf installed)) 7;
+  # A script's lines without its shebang and its newline at the end (an
+  # indented string leaves an empty last line as well).
+  bodyLinesOf =
+    text:
+    lib.drop 1 (
+      lib.splitString "\n" (lib.removeSuffix "\n" (lib.removeSuffix "\n" text))
+    );
   autostartBodyOf =
     config:
     lib.concatStringsSep "\n" (
-      lib.drop 1 (
-        lib.splitString "\n" config.home-manager.users.lars.xdg.configFile."labwc/autostart".source.text
-      )
+      bodyLinesOf config.home-manager.users.lars.xdg.configFile."labwc/autostart".source.text
     );
   sessionTextOf = config: config.services.greetd.settings.default_session.command.text;
   withExec = from: to: {
@@ -643,13 +651,14 @@ let
     );
   };
   desktopPins = {
-    fullscreen = config: lib.hasInfix " --fullscreen=true " (execOf config);
-    ownProcess = config: lib.hasInfix " --gtk-single-instance=false " (execOf config);
-    asRoot = config: lib.hasInfix " -e ${config.security.wrapperDir}/sudo ${installedBtop} " (execOf config);
+    fullscreen = config: lib.hasInfix " --fullscreen=true " (execTextOf config);
+    ownProcess = config: lib.hasInfix " --gtk-single-instance=false " (execTextOf config);
+    asRoot =
+      config: lib.hasInfix " -e ${config.security.wrapperDir}/sudo ${installedBtop} " (execTextOf config);
     rate =
       config:
       config.broadwell.desktop.btopWindow.updateMs == 500
-      && lib.hasSuffix " --update 500" (execOf config);
+      && lib.hasSuffix " --update 500" (execTextOf config);
     restarts =
       config:
       let
@@ -724,7 +733,7 @@ let
       fact = "a window the graphical session target wants (a compositor restarted by greetd would get none)";
       pin = "sessionBound";
       module = {
-        home-manager.users.lars.systemd.user.services.${btopName}.Unit.WantedBy = lib.mkForce [
+        home-manager.users.lars.systemd.user.services.${btopName}.Install.WantedBy = lib.mkForce [
           "graphical-session.target"
         ];
       };
