@@ -183,7 +183,7 @@
         fi
         echo "# HELP hydra_jobsets_with_error Jobsets whose last evaluation failed."
         echo "# TYPE hydra_jobsets_with_error gauge"
-        echo "hydra_jobsets_with_error $(query 'SELECT count(*) FROM jobsets WHERE enabled = 1 AND errorMsg IS NOT NULL;')"
+        echo "hydra_jobsets_with_error $(query 'SELECT count(*) FROM jobsets WHERE enabled = 1 AND errorMsg IS NOT NULL AND length(errorMsg) > 0;')"
         echo "# HELP hydra_builds_unfinished Builds scheduled or running."
         echo "# TYPE hydra_builds_unfinished gauge"
         echo "hydra_builds_unfinished $(query 'SELECT count(*) FROM builds WHERE finished = 0;')"
