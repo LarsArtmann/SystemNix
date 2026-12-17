@@ -515,9 +515,18 @@ in
           description = "Keep the Forgejo runner's cache tree under its cap";
           serviceConfig = {
             Type = "oneshot";
+            # The shared script trims below a mountpoint only (its guard
+            # against the shadow directory a dead automount leaves), and it
+            # cannot take the root filesystem as that mount: `CI_CACHE_MOUNT=/`
+            # came to its first check as an empty word, and the trim died
+            # there (2026-12-17, the VM test; a trim a day would have failed
+            # on the laptop). Here the mount is the tree itself: ReadWritePaths
+            # binds it into the unit's namespace, where it is a mountpoint.
+            # The root is that same directory spelled with a trailing `/.`,
+            # a directory below the mount to the script's check.
             Environment = [
-              "CI_CACHE_ROOT=${cacheRoot}"
-              "CI_CACHE_MOUNT=/"
+              "CI_CACHE_ROOT=${cacheRoot}/."
+              "CI_CACHE_MOUNT=${cacheRoot}"
               "CI_CACHE_LIMIT_BYTES=${toString cfg.cacheLimitBytes}"
               "CI_CACHE_TARGET_BYTES=${toString (cfg.cacheLimitBytes * 4 / 5)}"
               "CI_CACHE_MIN_AGE_SECONDS=86400"

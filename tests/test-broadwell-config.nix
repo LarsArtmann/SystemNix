@@ -287,7 +287,11 @@ let
         root = config.broadwell.forgejoRunner.cacheRoot;
       in
       config.systemd.timers."${runnerName}-cache-trim".wantedBy == [ "timers.target" ]
-      && builtins.elem "CI_CACHE_ROOT=${root}" service.serviceConfig.Environment
+      # The root with a trailing `/.`, below the mount (the tree itself,
+      # bound into the unit by ReadWritePaths): the shared script refuses the
+      # root filesystem as a mount.
+      && builtins.elem "CI_CACHE_ROOT=${root}/." service.serviceConfig.Environment
+      && builtins.elem "CI_CACHE_MOUNT=${root}" service.serviceConfig.Environment
       && builtins.elem "CI_CACHE_LIMIT_BYTES=${toString config.broadwell.forgejoRunner.cacheLimitBytes}" service.serviceConfig.Environment
       && builtins.elem "CI_CACHE_BUSY_CGROUP=/sys/fs/cgroup/system.slice/${config.broadwell.forgejoRunner.unit}/cgroup.procs" service.serviceConfig.Environment
       && service.serviceConfig.ReadWritePaths == [ root ];
@@ -484,6 +488,26 @@ let
       fact = "a trim timer nobody wants";
       pin = "trim";
       module = { systemd.timers."${runnerName}-cache-trim".wantedBy = lib.mkOverride 0 [ ]; };
+    }
+    {
+      fact = "the root filesystem as the trim's mount (the shared script reads it as an empty word)";
+      pin = "trim";
+      module = {
+        systemd.services."${runnerName}-cache-trim".serviceConfig.Environment = lib.mkOverride 0 [
+          "CI_CACHE_ROOT=/var/lib/forgejo-runner-cache/."
+          "CI_CACHE_MOUNT=/"
+          "CI_CACHE_LIMIT_BYTES=32212254720"
+          "CI_CACHE_TARGET_BYTES=25769803776"
+          "CI_CACHE_MIN_AGE_SECONDS=86400"
+          "CI_CACHE_BUSY_CGROUP=/sys/fs/cgroup/system.slice/forgejo-runner-broadwell.service/cgroup.procs"
+          "CI_CACHE_MAX_IO_PSI=45"
+        ];
+      };
+    }
+    {
+      fact = "a trim unit that does not bind the tree (no mountpoint in its namespace)";
+      pin = "trim";
+      module = { systemd.services."${runnerName}-cache-trim".serviceConfig.ReadWritePaths = lib.mkOverride 0 [ ]; };
     }
     {
       fact = "a job PATH systemd does not read (path inside serviceConfig)";
