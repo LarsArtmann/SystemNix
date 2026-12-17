@@ -356,11 +356,15 @@ so what a job makes there stays writable after a switch renumbers the dynamic us
 one before (`/var/lib/forgejo-runner/broadwell/.cache/act`). A job cannot read the identity pair, a registration
 token, the SSH host key or anything else under `/run/secrets`. A job can read the rendered connection, which
 carries the runner's own token: host mode gives a job the runner's user, here as on evo-x2. So the label is for
-the owner's own workflows, not for a repository where third-party code runs untrusted.
+the owner's own workflows, not for a repository where third-party code runs untrusted. `hostname` is not on
+that PATH (the first job of the VM test died on it, 2026-12-17; `uname -n` is). An untrusted account cannot
+name its own substituters: a job takes the machine's two.
 
 **What it costs the laptop.** nix builds one derivation at a time with four threads (`build-max-jobs = 1`,
 `cores = 4`, written after the shared lines of `nix.extraOptions`, which carry evo-x2's 4 and 8; the last line
-wins). The daily GC keeps 150 GB free (`max-free`). The unit's memory cap is 5 GB with 3 GB of swap, for the jobs'
+wins). The daily GC keeps 150 GB free (`max-free`), and a store operation that finds less starts an automatic GC
+first (on the laptop, with 454 GB free, none does; in the VM test's 1 GB disk, one before every build). The
+unit's memory cap is 5 GB with 3 GB of swap, for the jobs'
 own processes: a build through nix runs in nix-daemon's cgroup and is bounded by the two numbers above.
 
 **Reading it.** `ssh root@192.168.1.47 journalctl -u forgejo-runner-broadwell.service -f`. A job announces itself
