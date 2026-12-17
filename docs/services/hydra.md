@@ -5,7 +5,7 @@
 **Listen:** `127.0.0.1:8121` (web UI; `lib/ports.nix` `hydra`), `127.0.0.1:8122` (queue runner REST; `hydra-queue-runner`), `127.0.0.1:50051` (queue runner gRPC; `hydra-queue-runner-grpc`)
 **Web:** `https://hydra.home.lan` (Layer 1: Hydra's own OIDC sign-in through Pocket ID; LAN visitors read without signing in)
 **State:** `/var/lib/hydra` (PostgreSQL database `hydra` in the shared cluster, build logs, secrets); `/mnt/pool/backups/hydra` (nightly dump)
-**Deploy state:** in tree since 2026-12-15; see "Verify by hand" for the live state
+**Deploy state:** live since generation 1064 (2026-12-16 22:15); the first night's findings are the last traps of this runbook
 
 ## What it is and why
 
@@ -82,7 +82,7 @@ The evaluator's git configuration (`GIT_CONFIG_GLOBAL`, `gitConfig` in `_hydra-s
 
 ## Monitoring
 
-- Gatus: "Hydra" (`/` answers 200) and "Hydra Webhook Endpoint Rejects Unsigned Pushes" (`POST /api/push-gitea` without a signature answers 401, so a broken webhook secret surfaces as a check flip).
+- Gatus: "Hydra" (`/` answers 200, every 30 seconds) and "Hydra Webhook Endpoint Rejects Unsigned Pushes" (`POST /api/push-gitea` without a signature answers 401, so a broken webhook secret surfaces as a check flip; every 5 minutes, because each probe is a refused request in Hydra's own log).
 - Textfile collector `hydra.prom` every 5 minutes: `hydra_last_evaluation_age_seconds`, `hydra_jobsets_with_error`, `hydra_builds_unfinished`, `hydra_builds_failed_last_24h`, `hydra_queue_runner_rest_up`.
 - A failing `hydra-*` unit posts the usual failure toast (`onFailure`).
 
@@ -112,7 +112,14 @@ The evaluator's git configuration (`GIT_CONFIG_GLOBAL`, `gitConfig` in `_hydra-s
 - **`startLimitBurst` / `startLimitIntervalSec` go at the service attribute level, not in `serviceConfig`.** In `[Service]` systemd logs `Unknown key … ignoring`, so the limits never apply.
 - **The database bootstrap is not idempotent on partial failure.** `hydra-init`'s pre-start gates `createuser`/`createdb` on `/var/lib/hydra/.db-created`; if `createdb` fails after `createuser`, every retry fails on `role "hydra" already exists`. A glibc bump leaves `template1` at the old collation version and makes `createdb` fail (`template database "template1" has a collation version mismatch`); `postgresql-collation-refresh` now runs before `postgresql-setup` and `hydra-init` (2026-12-17). To recover a host already in the partial state: create the `hydra` database as `postgres`, touch `/var/lib/hydra/.db-created`, then start `hydra-init`.
 - **`psql -c` does not expand `-v` variables.** The provisioner's admin grant pipes the SQL over stdin (`printf … | psql -v u=…`); with `-c` it fails at `SELECT :'u'` (`syntax error at or near ":"`).
-- **`builtins.split` returns capture groups as nested lists.** The job expression's `only` parser must filter `b.isString` before splitting; without it a non-empty `only` yields `[ ]` in `unknown` and the error path dies with `cannot coerce a list to a string` (2026-12-17; the VM test now passes a non-empty `only`).
+- **`builtins.split` puts `null` between the pieces** (and a nested list for each capture group). The job expression's `only` parser must keep the strings only; without it a list of two names carries a `null` into the unknown-job check and the evaluation dies on it (2026-12-17: ten failed evaluations of both jobsets; the VM test passes two names since).
+- **The project is `flakes`.** The provisioner declares the jobsets in Hydra's default project, so a jobset is `flakes:systemnix-lint`, its page is `/jobset/flakes/systemnix-lint`, and `/api/jobsets?project=flakes` answers an array (`?project=systemnix` is a 404 page).
+- **A failed evaluation leaves no cause in the journal.** The evaluator logs `evaluation failed` at info and writes nothing else; ten failed evaluations of 2026-12-17 (10:03 to 10:29) left only that line. The reason stands on the jobset page and in `jobsets.errormsg` until the next successful evaluation clears it, so read it while it is red.
+- **A failed dump left an empty file, and the freshness check read it as a backup.** `pg_dump` creates its output file before it connects; the first night (database absent after the failed init) left two empty `hydra-<date>.dump` files and the check was green on them. The dump is written under a `.part` name and renamed after success; empty dumps are removed on the next run (2026-12-17).
+- **`hydra-backup` also runs ten minutes after every boot** (`OnBootSec`), not only at 02:50.
+- **The evaluator ends with status 1 when it is stopped**, so every deploy's restart fired the failure toast (`Failed with result 'exit-code'`). `SuccessExitStatus = [ 1 ]` since 2026-12-17; an evaluator that keeps dying still trips the start limit and alerts through it.
+- **What the first deploy restarts.** The generation that first carries Hydra changes `nix.conf` (trusted users, `keep-outputs`), Forgejo's webhook host list and Caddy's vHosts: on 2026-12-16 the nix daemon restarted at 22:15:50, Caddy at 22:17:08, Forgejo at 22:18:21. Nix commands of other sessions fail during that restart.
+- **A run-once unit needs `Type = "oneshot"` in its `serviceConfig`.** `serviceOneshotDefaults` alone leaves the unit `simple`: `systemctl start` returns before the script has run, and five starts inside ten seconds hit the start limit (2026-12-17: `hydra-metrics` and `hydra-backup`).
 
 ## Verify by hand
 
@@ -122,6 +129,9 @@ curl -s -o /dev/null -w '%{http_code}\n' https://hydra.home.lan/            # 20
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://hydra.home.lan/api/push-gitea -d '{}'   # 401
 runuser -u hydra -- psql -X -tA -d hydra -c 'SELECT count(*) FROM jobsetevals;'
 systemctl start hydra-provision.service && journalctl -u hydra-provision -n 20 --no-pager
+curl -s 'http://127.0.0.1:8121/api/jobsets?project=flakes' | jq -c '.[] | {name, nrtotal, errormsg}'   # every errormsg empty
+systemctl start hydra-metrics.service && grep '^hydra_' /var/lib/prometheus-node-exporter/textfile_collectors/hydra.prom
+sudo -n sqlite3 -readonly /var/lib/gatus/gatus.db "select endpoint_name, count(*), sum(success) from endpoint_results r join endpoints e on e.endpoint_id = r.endpoint_id where lower(endpoint_name) like '%hydra%' group by endpoint_name;"
 ```
 
 ## Rollback
