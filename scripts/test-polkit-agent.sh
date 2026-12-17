@@ -237,7 +237,9 @@ if [ -r "$DEPLOY" ] && grep -q '^polkit_agent_heal() {$' "$DEPLOY"; then
     cd "$scratch/h" || exit 9
     # shellcheck source=/dev/null disable=SC1091
     source "$scratch/h/heal-fn.sh"
+    # shellcheck disable=SC2329  # invoked by the sourced heal
     sudo() { echo "SUDO $*" >>"$scratch/h/calls"; return 0; }
+    # shellcheck disable=SC2329  # invoked by the sourced heal and the lib
     systemctl() {
       case "$*" in
         *" is-active graphical-session.target")
