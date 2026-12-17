@@ -267,6 +267,13 @@
                   "[RESPONSE_TIME] < 2000"
                   "[BODY] == pat(*<title>Overview*)"
                 ];
+                # Names its causes (2026-12-17): the probe needs the shared
+                # front of every vHost (dnsblockd answers the name, Caddy
+                # serves it), so it pages together with ~20 sibling checks
+                # whenever that front fails or the host storms while
+                # Overview itself is up — the two pages of 2026-12-15 and
+                # 2026-12-16 (docs/services/overview.md, "Monitoring").
+                alert = "Overview vHost failed: overview.${domain} did not answer 200 with the Overview title within 2 s. This is the full-chain probe, so it is not always Overview. Read it next to the Overview check (the direct :8083 probe): Overview green and other vHost checks red too means the shared front is failing (dnsblockd DNS down or restarting, Caddy) or the host is in a storm (memory or IO pressure), and Overview itself is up. Both red means Overview. Check: journalctl -u dnsblockd -u caddy -u overview --since -30m";
               }
             ];
             homepage = {
