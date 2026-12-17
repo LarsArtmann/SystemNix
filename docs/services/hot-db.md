@@ -23,7 +23,17 @@ doctrine), dump-only RPO.
   `nix build .#checks.x86_64-linux.migrate-hot-db-fixture`)
 - Monitoring: `hot-db-metrics` collector (5 min, fail-closed) →
   `hot_tier_mounted` + `hot_db_entry_mounted{name}` → one anchored Gatus
-  check per entry + the tier toplevel (group "Storage")
+  check per entry + the tier toplevel (group "Storage"). Each check pages
+  after 8 failed scrapes in a row (in tree since 2026-12-17, live at the next
+  deploy): a real unmount pages 8 to 13 minutes after the event, and a
+  node-exporter that stalls for under 8 scrapes pages once, as
+  `Monitoring/Node Exporter`. Before that the default of 3 paged every mount
+  check as a detached subvol in one wave with the Node Exporter check
+  (2026-12-14 01:07 and 2026-12-16 14:23: an IO and memory storm, the
+  exporter alive and too slow to answer, every subvol mounted throughout,
+  all resolved within 4 minutes). Several Storage checks red at once is the
+  scrape; one red check is the mount. Pattern: docs/agents/monitoring.md, "A
+  metrics-backed check cannot tell a dead scrape from a bad value".
 
 ## Current state
 
@@ -170,7 +180,8 @@ refused at the bootstrap:
   unreadable or not a directory (fail-closed).
 - A refused entry gets NO subvol: its mount fails naturally (`nofail` keeps
   the boot alive), the consumer condition-skips/deps-fails, and the anchored
-  `hot_db_entry_mounted{name}` Gatus check alerts within a minute. Healthy
+  `hot_db_entry_mounted{name}` Gatus check pages after 8 failed scrapes (8
+  to 13 minutes: the collector refreshes the gauge every 5). Healthy
   entries keep converging — the refusal has NO shared-unit blast radius.
 - Remediation when it fires deliberately: run the wave
   (`scripts/migrate-hot-db.sh prepare + cutover <name>`) or remove the
