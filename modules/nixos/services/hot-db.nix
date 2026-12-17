@@ -499,7 +499,7 @@
               # A scrape that answers nothing fails the presence leg exactly
               # like a missing mount does, and at the default threshold (3)
               # that paged the mount checks as detached subvols twice:
-              # 2026-12-14 01:07 (six of them) and 2026-12-16 14:23 (all nine),
+              # 2026-12-14 01:07 (six of them) and 2026-12-16 14:23 (all eight),
               # an IO and memory storm stall with node-exporter alive and too
               # slow to answer (each wave about 5 failed scrapes by the alert
               # timestamps, the subvols mounted throughout, every check
