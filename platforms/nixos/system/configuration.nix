@@ -951,6 +951,22 @@ in
       # cv-coaching/cv-tailor (→ synthetic upstream).
       # Runbook: docs/services/ai-meter.md.
       ai-meter.enable = true;
+      # The local-first facts the dashboard needs: which upstreams never
+      # leave the host, which one serves only embeddings, and what the
+      # local brain would cost at its closest hosted reference. The
+      # counterfactual row is a WORKING assumption (2026-12-16): the
+      # uncensored Qwen4 fine-tune has no published hosted price, so it
+      # uses the closest hosted 35B-A3B reference from ai-meter's module
+      # example (0.6/2.2/0.3) until the owner names the real twin. It is
+      # not a spend row and never changes a call's cost.
+      ai-meter.localUpstreams = [ "llama-chat" ];
+      ai-meter.embeddingUpstreams = [ "llama-embeddings" ];
+      ai-meter.counterfactualCosts."qwen4-35b-a3b-uncensored" = {
+        input = 0.6;
+        output = 2.2;
+        cachedInput = 0.3;
+      };
+      ai-meter.modelState."llama-chat" = { };
       # The proxy's door for clients on other LAN hosts: HTTPS through Caddy
       # (ai-meter-api.home.lan), LAN-only. The proxy's own listener stays on
       # loopback. Live with the deploy that carries this line.
