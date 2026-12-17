@@ -26,6 +26,8 @@
 - No `nix flake check` for the pin: the proof is the evo-x2 toplevel evaluation and the one group of the harness.
 - The pressure and memory guard readings after 11:37, and the formatter debt in the lines of other sessions in `AGENTS.md` and `CHANGELOG.md` (the hunks were listed, nothing changed).
 
+**Close-out of the area, 2026-12-17 17:10 (the owner's request of 16:50, "Add Temperature/Humidity Sensor 874C to kitchen"):** the device carries the area `Kitchen` (`kitchen`) since 16:59:13, set through the device registry's update over the websocket (`config/device_registry/update` with `device_id` and `area_id`; the area existed, one of the instance's three, so nothing was created) and proven four ways: read back on a fresh connection at 17:00, `area_devices('kitchen')` through `/api/template` at 17:03 lists the device as the area's only one, `/var/lib/hass/.storage/core.device_registry` (read as root) was written at 16:59:23 and holds the area, and the device page reads "In Kitchen" in a screenshot of 17:10 (the browser's profile trashed afterwards). Question 3 is answered for the area; the readings are still missing (no data frame, no flow in progress at 16:58), so questions 1 and 2 stand. Two things of this afternoon differ from the morning's notes: the instance already had the three areas `Living Room`, `Kitchen` and `Bedroom`, and in 2026.12 the area and device registries answer websocket commands only.
+
 ## What I forgot, what I could have done better, what can still improve
 
 **Forgotten or left out**
