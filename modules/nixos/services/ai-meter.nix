@@ -959,7 +959,23 @@
         };
 
         counterfactualCosts = lib.mkOption {
-          type = lib.types.attrsOf price;
+          type =
+            lib.types.attrsOf (lib.types.submodule {
+              options = {
+                input = lib.mkOption {
+                  type = price;
+                  description = "USD per 1M prompt tokens at the hosted twin.";
+                };
+                output = lib.mkOption {
+                  type = price;
+                  description = "USD per 1M completion tokens at the hosted twin.";
+                };
+                cachedInput = lib.mkOption {
+                  type = price;
+                  description = "USD per 1M cached prompt tokens at the hosted twin.";
+                };
+              };
+            });
           default = { };
           description = "What each LOCAL model would cost at the hosted model it replaces (USD per 1M tokens), for the dashboard's Saved By Staying Local panel. A second table on purpose: a row in costs would make a model that runs on this machine report spend.";
         };
