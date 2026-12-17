@@ -561,41 +561,44 @@ _: {
                           pkgs.gnused
                           pkgs.gnugrep
                         ];
-                        text = lib.fileContents ../../../scripts/lib/polkit-agent.sh + "\n" + ''
-                          OUT="/var/lib/prometheus-node-exporter/textfile_collectors/polkit.prom"
-                          TEXTFILE_DIR="/var/lib/prometheus-node-exporter/textfile_collectors"
-                          mkdir -p "$TEXTFILE_DIR"
-                          # mktemp per run: fixed .tmp names collide with stale
-                          # foreign-owned leftovers in this sticky 1777 dir
-                          # (niri.prom 2026-09-04 live class).
-                          TMP="$(mktemp "$TEXTFILE_DIR/polkit.prom.XXXXXX")"
-                          chmod 644 "$TMP"
-                          trap 'rm -f "$TMP"' EXIT
+                        text =
+                          lib.fileContents ../../../scripts/lib/polkit-agent.sh
+                          + "\n"
+                          + ''
+                            OUT="/var/lib/prometheus-node-exporter/textfile_collectors/polkit.prom"
+                            TEXTFILE_DIR="/var/lib/prometheus-node-exporter/textfile_collectors"
+                            mkdir -p "$TEXTFILE_DIR"
+                            # mktemp per run: fixed .tmp names collide with stale
+                            # foreign-owned leftovers in this sticky 1777 dir
+                            # (niri.prom 2026-09-04 live class).
+                            TMP="$(mktemp "$TEXTFILE_DIR/polkit.prom.XXXXXX")"
+                            chmod 644 "$TMP"
+                            trap 'rm -f "$TMP"' EXIT
 
-                          session=0
-                          owned=1
-                          errors=0
-                          polkit_agent_state "''${XDG_RUNTIME_DIR:?}"
-                          case "$POLKIT_AGENT_STATE" in
-                            owned) session=1 ;;
-                            unowned | undeclared)
-                              session=1
-                              owned=0
-                              ;;
-                            error) errors=1 ;;
-                          esac
-                          if [ -n "$POLKIT_AGENT_DETAIL" ]; then
-                            echo "polkit agent probe: $POLKIT_AGENT_STATE: $POLKIT_AGENT_DETAIL" >&2
-                          fi
+                            session=0
+                            owned=1
+                            errors=0
+                            polkit_agent_state "''${XDG_RUNTIME_DIR:?}"
+                            case "$POLKIT_AGENT_STATE" in
+                              owned) session=1 ;;
+                              unowned | undeclared)
+                                session=1
+                                owned=0
+                                ;;
+                              error) errors=1 ;;
+                            esac
+                            if [ -n "$POLKIT_AGENT_DETAIL" ]; then
+                              echo "polkit agent probe: $POLKIT_AGENT_STATE: $POLKIT_AGENT_DETAIL" >&2
+                            fi
 
-                          {
-                            echo "polkit_agent_slot_owned $owned"
-                            echo "polkit_agent_session_active $session"
-                            echo "polkit_agent_probe_errors $errors"
-                          } > "$TMP"
+                            {
+                              echo "polkit_agent_slot_owned $owned"
+                              echo "polkit_agent_session_active $session"
+                              echo "polkit_agent_probe_errors $errors"
+                            } > "$TMP"
 
-                          mv "$TMP" "$OUT"
-                        '';
+                            mv "$TMP" "$OUT"
+                          '';
                       };
                     in
                     "${polkitMetricsScript}/bin/polkit-agent-metrics";
