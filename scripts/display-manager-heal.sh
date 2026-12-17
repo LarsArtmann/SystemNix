@@ -171,6 +171,12 @@ heal_user() {
   done
   systemctl --user --machine="${user}@.host" reset-failed >/dev/null 2>&1 || true
 
+  local runtime="/run/user/$uid" f
+  for f in "$runtime"/wayland-* "$runtime"/niri.wayland-*.sock "$runtime"/dms-migrate-"$uid"-*.lock; do
+    [[ -S $f || -e $f ]] || continue
+    rm -f -- "$f" || true
+  done
+
   local survivors=()
   for unit in "${stale[@]}"; do
     if unit_active "$user" "$unit"; then
