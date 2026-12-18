@@ -239,6 +239,11 @@ for entry in runner_declared:RUNNER runner_token:RUNNER_TOKEN; do
   *) bad "${entry##*:} is '${!variable}', not true or false" ;;
   esac
 done
+if want runner; then
+  for name in runner_url runner_unit runner_state runner_labels runner_jobs runner_cores runner_token_path runner_cache; do
+    [[ -n ${!name:-} ]] || bad "${name^^} is not set: nix run .#deploy-broadwell -- verify feeds this script (docs/services/broadwell.md, \"Deploy\")"
+  done
+fi
 # The NetBird facts come as a block: none (a configuration from before the
 # client) or all of them.
 netbird_facts=0
@@ -259,11 +264,6 @@ else
     [[ -n ${!name:-} ]] || bad "$name is not set: nix run .#deploy-broadwell -- verify feeds this script (docs/services/broadwell.md, \"Deploy\")"
   done
   case "$netbird_unit" in *.service) ;; *) bad "NETBIRD_UNIT is '$netbird_unit', not a unit's name" ;; esac
-fi
-if want runner; then
-  for name in runner_url runner_unit runner_state runner_labels runner_jobs runner_cores runner_token_path runner_cache; do
-    [[ -n ${!name:-} ]] || bad "${name^^} is not set: nix run .#deploy-broadwell -- verify feeds this script (docs/services/broadwell.md, \"Deploy\")"
-  done
 fi
 if ((fail)); then
   echo "VERIFY FAILED"
@@ -768,7 +768,10 @@ if want netbird; then
       fi
       equals "the enrollment key is rendered for root alone (0400)" "root root 400" "$(stat -c '%U %G %a' "$netbird_key_path" 2>/dev/null)"
     else
-      check "no login is declared: no enrollment key is armed" test "$(systemctl cat "$netbird_login_unit" >/dev/null 2>&1; echo $?)" != 0
+      # The nixpkgs module writes the login unit's file for every client (it
+      # carries the debug bundle's environment); what a login has and a stub
+      # has not is its ExecStart.
+      check "no login is declared: no enrollment key is armed" test -z "$(systemctl show -p ExecStart --value "$netbird_login_unit" 2>/dev/null | tr -d '{}')"
     fi
   fi
 fi
