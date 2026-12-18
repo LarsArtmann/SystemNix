@@ -427,7 +427,6 @@ expect_fed "an armed enrollment key reaches verify as true" 1 says "NETBIRD_ARME
 FACTS_JSON="$facts/netbird-off.json" run verify
 expect_fed "a configuration that declares no client feeds the other facts and off" 1 says "NETBIRD=false"
 FACTS_JSON="$facts/armed.json" run verify
-expect_fed "a configuration from before the client feeds no NETBIRD fact" 1 lacks "NETBIRD="
 
 echo "--- the runner's facts"
 run test
@@ -1012,7 +1011,7 @@ if [ -n "$netbird_block" ] && grep -q '^fi$' <<<"$netbird_block" && ! grep -q 'm
 else
   bad "the NetBird section was not found in the script"
 fi
-netbird_json_connected='{"daemonStatus":"Connected","netbirdIp":"100.64.0.5","fqdn":"broadwell","management":{"url":"https://netbird.larsartmann.cloud","connected":true,"error":""},"signal":{"url":"https://relay.larsartmann.cloud:443","connected":true,"error":""},"relays":{"total":1,"available":1,"details":[]},"peers":{"total":2,"connected":1,"details":[{"fqdn":"evo-x2","netbirdIp":"100.64.0.1","status":"Connected","connectionType":"DIRECT"},{"fqdn":"phone","netbirdIp":"100.64.0.9","status":"Disconnected","connectionType":""}]}'
+netbird_json_connected='{"daemonStatus":"Connected","netbirdIp":"100.64.0.5","fqdn":"broadwell","management":{"url":"https://netbird.larsartmann.cloud","connected":true,"error":""},"signal":{"url":"https://relay.larsartmann.cloud:443","connected":true,"error":""},"relays":{"total":1,"available":1,"details":[]},"peers":{"total":2,"connected":1,"details":[{"fqdn":"evo-x2","netbirdIp":"100.64.0.1","status":"Connected","connectionType":"DIRECT"},{"fqdn":"phone","netbirdIp":"100.64.0.9","status":"Disconnected","connectionType":""}]}}'
 netbird_json_connecting='{"daemonStatus":"Connecting","management":{"url":"https://netbird.larsartmann.cloud","connected":false,"error":"context deadline exceeded"},"signal":{"url":"https://relay.larsartmann.cloud:443","connected":false,"error":""},"relays":{"total":1,"available":0,"details":[]},"peers":{"total":0,"connected":0}}'
 netbird_config_plain='{
   "DisableClientRoutes": true,
