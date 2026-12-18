@@ -857,6 +857,22 @@ let
       config: (config.systemd.timers.netbird-broadwell-watch.timerConfig.OnBootSec or null) == "10min";
     watchRunsEveryFiveMinutes =
       config: (config.systemd.timers.netbird-broadwell-watch.timerConfig.OnUnitActiveSec or null) == "5min";
+    # The watch names the client by its store path, and one run is bounded.
+    # On the bare name it found nothing from its unit (a system service's
+    # PATH is not the system's), read no state and restarted a connected
+    # daemon once an hour for four hours, on 2026-12-18.
+    watchNamesTheClientByStorePath =
+      config:
+      lib.hasInfix "client=/nix/store/" (netbirdOf config).watchScript.text
+      && !(lib.hasInfix "client=netbird-broadwell" (netbirdOf config).watchScript.text);
+    theClientIsAStorePath =
+      config:
+      lib.hasPrefix "/nix/store/" (netbirdOf config).clientExe
+      && lib.hasSuffix "/bin/netbird-broadwell" (netbirdOf config).clientExe;
+    watchBoundsOneRun =
+      config: config.systemd.services.netbird-broadwell-watch.serviceConfig.TimeoutStartSec == "60s";
+    watchFailsOnAnUnreadableState =
+      config: lib.hasInfix "the daemon's state could not be read" (netbirdOf config).watchScript.text;
   };
   netbirdCases = map (pin: {
     name = "netbird, declared: ${pin}";
