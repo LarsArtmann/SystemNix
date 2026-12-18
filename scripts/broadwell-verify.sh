@@ -749,7 +749,14 @@ if want netbird; then
       netbird_wrapper="$(systemctl show -p ExecStart --value "$netbird_unit" 2>/dev/null | sed -n 's/.*path=\([^ ;]*\).*/\1/p')"
       netbird_control_plane_pattern="$(printf '%s' "$netbird_management" | sed -e 's/[.[\*^$]/\\&/g')"
       has "the client's command names the control plane ($netbird_management)" "NB_MANAGEMENT_URL-['\"]?${netbird_control_plane_pattern}" "$(cat "$netbird_wrapper" 2>/dev/null)"
-      equals "the mesh interface is up ($netbird_interface)" up "$(cat "/sys/class/net/$netbird_interface/operstate" 2>/dev/null)"
+      # A WireGuard interface reports `unknown`, not `up`, when it is up (the
+      # laptop read `unknown` while connected, 2026-12-18). `down`, and a
+      # missing interface, are the failures.
+      netbird_link="$(cat "/sys/class/net/$netbird_interface/operstate" 2>/dev/null)"
+      case "$netbird_link" in
+      up | unknown) ok "the mesh interface is up ($netbird_interface: $netbird_link)" ;;
+      *) bad "the mesh interface is up ($netbird_interface): got '${netbird_link}', want up or unknown" ;;
+      esac
       netbird_config="$(cat "/etc/$netbird_cli/config.d/50-nixos.json" 2>/dev/null)"
       if [[ $netbird_mesh != true ]]; then
         has "NetBird routes none of this machine's traffic (DisableClientRoutes)" '"DisableClientRoutes":[[:space:]]*true' "$netbird_config"

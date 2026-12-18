@@ -1174,6 +1174,8 @@ LEG_LAN_ROUTES=$'192.0.2.0/24 dev eno1 proto kernel scope link src 192.0.2.10\n1
 leg_refuses "a LAN that is routed through the mesh as well" "the mesh routes nothing here"
 LEG_LINK=down netbird_leg
 leg_refuses "a mesh interface that is down" "the mesh interface is up"
+LEG_LINK=unknown netbird_leg
+leg_passes "a WireGuard interface's 'unknown' operstate is an interface that is up"
 LEG_STATE=inactive LEG_STATUS_JSON="" netbird_leg
 leg_refuses "a daemon that is not running" "the NetBird daemon is active"
 LEG_UNIT=absent netbird_leg
