@@ -79,6 +79,17 @@ from this directory with that toolchain on the same day (exit 0, nothing skipped
 update` moves the pin and starts a new suite version: it is a decision, never a side effect,
 and runs from two versions are not comparable.
 
+The three commands are also the flake's proof, and it needs one: Nix hands `outputs` a `self`
+beside its inputs, so the function takes `{ nixpkgs, ... }`. From 2026-12-15 to 2026-12-18 it
+took `{ nixpkgs }` (a dead-code fix that dropped the unused argument) and nothing could
+evaluate the flake: `nix build` reports that as `does not provide attribute
+'packages.x86_64-linux.default'`, and only
+`nix eval --impure --expr '(builtins.getFlake (toString ./bench/toolchain)).packages.x86_64-linux.default'`
+names the cause (`function 'outputs' called with unexpected argument 'self'`). Built again on
+2026-12-18 with the three commands above: the same two store paths, so the same closure the
+recorded runs name (the Geekbench extra is
+`/nix/store/h5b3dvz1zy52p4yg2nmf4xld5b9xpq1f-bench-tools-geekbench`).
+
 ## Run a machine
 
 1. Get the identical tool closure onto the target, so the results stay comparable:
