@@ -47,6 +47,8 @@ let
   declaredKeys = builtins.attrNames installed.sops.secrets;
   clientKey = "ai-meter-client-key";
   registration = "forgejo-runner-registration";
+  # The secret the NetBird client declares while its enrollment key is armed.
+  netbirdSetupKey = "netbird_setup_key";
 
   # The Forgejo runner as the machine runs it, and its registration leg: the
   # one pre-start line that carries the register script, which names its
@@ -1290,15 +1292,17 @@ let
         && (runner.registrationArmed || !builtins.elem registration declaredKeys);
     }
     {
-      name = "installed: no secret is declared beyond the client key and the runner's registration token";
-      pass = builtins.all (key: key == clientKey || key == registration) declaredKeys;
+      name = "installed: no secret is declared beyond the client key, the runner's registration token and the NetBird enrollment key (the last only while its file is in the tree)";
+      pass =
+        builtins.all (key: key == clientKey || key == registration || key == netbirdSetupKey) declaredKeys
+        && (builtins.elem netbirdSetupKey declaredKeys) == netbirdKeyIsArmed;
     }
     {
       name = "installed: once armed, exactly the ai-meter client key is declared for lars, and no provider key";
       pass =
         !armed
         || (
-          builtins.filter (key: key != registration) declaredKeys == [ clientKey ]
+          builtins.filter (key: key != registration && key != netbirdSetupKey) declaredKeys == [ clientKey ]
           && installed.sops.secrets.${clientKey}.sopsFile == installed.broadwell.crush.clientKeyFile
           && installed.sops.secrets.${clientKey}.key == "client_key"
           && installed.sops.secrets.${clientKey}.owner == "lars"
