@@ -252,7 +252,7 @@ BTOP_UPDATE_MS="$(printf '%s' "$facts" | jq -r '.desktop.updateMs // ""')"
 # for a configuration from before the client, which feeds none of them. The
 # switch is asked for its value (jq's `//` reads a false as a missing one:
 # a client that is off said "no client" until 2026-12-18).
-NETBIRD="$(printf '%s' "$facts" | jq -r '(.netbird.enable // null) | if . == null then "none" else tostring end')"
+NETBIRD="$(printf '%s' "$facts" | jq -r 'if (.netbird.enable == null) then "none" else (.netbird.enable | tostring) end')"
 NETBIRD_ARMED="$(printf '%s' "$facts" | jq -r '.netbird.armed // false')"
 NETBIRD_MESH="$(printf '%s' "$facts" | jq -r '.netbird.useMeshNetwork // false')"
 NETBIRD_UNIT="$(printf '%s' "$facts" | jq -r '.netbird.unit // ""')"

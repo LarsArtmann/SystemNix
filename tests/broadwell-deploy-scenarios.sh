@@ -1075,7 +1075,7 @@ netbird_leg_once() {
     for file in "$@"; do
       case "$file" in
       /etc/netbird-broadwell/config.d/50-nixos.json) echo "${LEG_CLIENT_CONFIG:-$netbird_config_plain}" ;;
-      /sys/class/netbird-broadwell/operstate) echo "${LEG_LINK:-up}" ;;
+      /sys/class/net/nb-broadwell/operstate) echo "${LEG_LINK:-up}" ;;
       "$netbird_key_path") echo "THE-ENROLLMENT-KEY" ;;
       *)
         echo "stand-in cat: unexpected call: $file" >&2
