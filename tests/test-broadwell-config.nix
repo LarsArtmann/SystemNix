@@ -831,13 +831,14 @@ let
     keyFileText = "";
     netbirdFileText = keyFile [ (recipient "b") ];
   };
-  netbirdEnrolled =
-    (evaluated (
+  netbirdEnrolled = (
+    evaluated (
       netbirdEnrolledFiles
       // {
         extra = [ { broadwell.netbird.enable = true; } ];
       }
-    )).config;
+    )
+  );
   brokenEnrolled =
     module:
     (evaluated (
@@ -848,7 +849,7 @@ let
           module
         ];
       }
-    )).config;
+    ));
   netbirdLoginPins = {
     armed = config: (netbirdOf config).armed;
     loginIsOn = config: (netbirdClientOf config).login.enable;
