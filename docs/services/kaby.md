@@ -266,6 +266,13 @@ flashes `MSI.ROM` from a FAT32 stick in its own rear port with only ATX_PWR1 and
 PEG, so with the card installed the picture leaves the card. The board has three M.2 slots, all on the chipset: `M2_1`
 lies flat between the socket and the first x16 slot, `M2_2` and `M2_3` stand upright under the 24-pin. It has no
 serial-port header, so it has no serial console. Manual: https://download.msi.com/archive/mnu_exe/E7A57v1.0.zip .
+State of 2026-12-17, 22:30 (owner): the knob stood at `0`, the CMOS was cleared with the rear button, the cooler block
+came off and went back on, and the board still shows `00` with the CPU LED lit, so the knob, the settings and the cooler
+are out. What is left: the blind BIOS flash; the CPU power plug at both ends after a power drain (power supply off, hold
+the power button for ten seconds); the bench test outside the case (memory stick in `DIMMB2`, 24-pin and 8-pin only,
+monitor on the board's DisplayPort, start with a screwdriver across pins 6 and 8 of `JFP1`). The CPU LED on the bench
+is the board, the CPU or the power supply, in that order of cost to try. The board offers no other channel to read it
+by: no management chip, no serial header, no debug port; its signs are the digits, the four LEDs and the monitor.
 
 **What evo-x2 can hold of that without the box:** `checks.x86_64-linux.kaby-initrd-modules` reads the module files of
 the installed host's real initrd against the names `hardware.nix` declares, and `checks.x86_64-linux.kaby-fallback-boot`
