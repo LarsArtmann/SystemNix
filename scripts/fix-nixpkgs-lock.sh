@@ -23,7 +23,17 @@ if [[ ! -f $FLAKE_LOCK ]]; then
   exit 1
 fi
 
-current_type="$(jq -r '.nodes.nixpkgs.original.type // "missing"' "$FLAKE_LOCK")"
+# The root input's node is nodes[<root key>.inputs.nixpkgs], never a bare
+# nodes.nixpkgs read: the root key carries a suffix (nixpkgs_14 on
+# 2026-12-17) while the bare key belongs to a nested copy, so a bare read
+# shows and rewrites the WRONG node (the flake-lock-node.sh quirk class).
+node_key="$(jq -r '.root as $r | .nodes[$r].inputs.nixpkgs // empty' "$FLAKE_LOCK")"
+if [[ -z $node_key ]]; then
+  echo "error: root input nixpkgs not found in $FLAKE_LOCK" >&2
+  exit 1
+fi
+
+current_type="$(jq -r --arg k "$node_key" '.nodes[$k].original.type // "missing"' "$FLAKE_LOCK")"
 if [[ $current_type == "github" ]]; then
   echo "nixpkgs node is already github type — nothing to do."
   exit 0
@@ -35,7 +45,7 @@ if [[ ${1:-} == "--latest" ]]; then
   ref="github:NixOS/nixpkgs/nixos-unstable"
   echo "Fetching latest nixos-unstable metadata..."
 else
-  current_rev="$(jq -r '.nodes.nixpkgs.locked.rev // empty' "$FLAKE_LOCK")"
+  current_rev="$(jq -r --arg k "$node_key" '.nodes[$k].locked.rev // empty' "$FLAKE_LOCK")"
   if [[ -z $current_rev ]]; then
     echo "error: cannot determine current rev from $FLAKE_LOCK (use --latest)" >&2
     exit 1
@@ -53,11 +63,11 @@ prefetch_json="$(nix flake prefetch "$ref" --json)"
 original='{"owner":"NixOS","ref":"nixos-unstable","repo":"nixpkgs","type":"github"}'
 locked="$(jq -c '.locked + {narHash: .hash}' <<<"$prefetch_json")"
 
-jq --argjson orig "$original" --argjson lock "$locked" \
-  '.nodes.nixpkgs.original = $orig | .nodes.nixpkgs.locked = $lock' \
+jq --arg nk "$node_key" --argjson orig "$original" --argjson lock "$locked" \
+  '.nodes[$nk].original = $orig | .nodes[$nk].locked = $lock' \
   "$FLAKE_LOCK" >"${FLAKE_LOCK}.tmp" && mv "${FLAKE_LOCK}.tmp" "$FLAKE_LOCK"
 
-new_rev="$(jq -r '.nodes.nixpkgs.locked.rev' "$FLAKE_LOCK")"
+new_rev="$(jq -r --arg k "$node_key" '.nodes[$k].locked.rev' "$FLAKE_LOCK")"
 echo "nixpkgs node is now github type at rev ${new_rev}."
 
 # Re-lock dependents so inputs that follow nixpkgs stay consistent. This uses

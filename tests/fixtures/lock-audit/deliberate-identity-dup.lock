@@ -1,0 +1,88 @@
+{
+  "version": 7,
+  "nodes": {
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "flake-parts": "flake-parts",
+        "lib-a": "lib-a",
+        "lib-b": "lib-b",
+        "tool": "tool"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "narHash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "type": "github"
+      }
+    },
+    "flake-parts": {
+      "locked": {
+        "narHash": "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=",
+        "rev": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "type": "github"
+      }
+    },
+    "tool": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_2",
+        "flake-parts": "flake-parts",
+        "lint": "lint"
+      },
+      "locked": {
+        "narHash": "sha256-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=",
+        "rev": "cccccccccccccccccccccccccccccccccccccccc",
+        "type": "github"
+      }
+    },
+    "lint": {
+      "inputs": {},
+      "locked": {
+        "narHash": "sha256-EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE=",
+        "rev": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "type": "github"
+      }
+    },
+    "lib-a": {
+      "inputs": {
+        "dep": "dep"
+      },
+      "locked": {
+        "narHash": "sha256-1111111111111111111111111111111111111111111=",
+        "rev": "1111111111111111111111111111111111111111",
+        "type": "github"
+      }
+    },
+    "dep": {
+      "locked": {
+        "narHash": "sha256-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD=",
+        "owner": "example",
+        "repo": "dep",
+        "rev": "dddddddddddddddddddddddddddddddddddddddd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "example",
+        "ref": "master",
+        "repo": "dep",
+        "type": "github"
+      }
+    },
+    "lib-b": {
+      "inputs": {},
+      "locked": {
+        "narHash": "sha256-2222222222222222222222222222222222222222222=",
+        "rev": "2222222222222222222222222222222222222222",
+        "type": "github"
+      }
+    },
+    "nixpkgs_2": {
+      "locked": {
+        "narHash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "type": "github"
+      }
+    }
+  }
+}

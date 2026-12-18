@@ -1262,6 +1262,28 @@
                     "ghost.nixpkgs" = "x";
                   }
                 );
+                # identity-duplicate legs (2026-12-17 lock dedup): two nodes
+                # with one `locked` block, and every class that is HELD.
+                identityDup = builtins.toJSON (
+                  auditWith (root + "/tests/fixtures/lock-audit/evil-identity-dup.lock") { }
+                );
+                identityPinned = builtins.toJSON (
+                  auditWith (root + "/tests/fixtures/lock-audit/pinned-identity-dup.lock") { }
+                );
+                identityRevPinned = builtins.toJSON (
+                  auditWith (root + "/tests/fixtures/lock-audit/rev-pinned-identity-dup.lock") { }
+                );
+                identityRootTwin = builtins.toJSON (
+                  auditWith (root + "/tests/fixtures/lock-audit/root-twin.lock") { }
+                );
+                identityDeliberate = builtins.toJSON (
+                  auditWith (root + "/tests/fixtures/lock-audit/deliberate-identity-dup.lock") { }
+                );
+                identityDeliberateAllowed = builtins.toJSON (
+                  auditWith (root + "/tests/fixtures/lock-audit/deliberate-identity-dup.lock") {
+                    "tool.nixpkgs" = "fixture reason";
+                  }
+                );
               };
             in
             pkgs.runCommand "lock-audit-selftest"
@@ -1276,6 +1298,12 @@
                   deepTreefmtPaths
                   allowlisted
                   stale
+                  identityDup
+                  identityPinned
+                  identityRevPinned
+                  identityRootTwin
+                  identityDeliberate
+                  identityDeliberateAllowed
                   ;
               }
               ''
@@ -1305,7 +1333,32 @@
                 [ "$allowlisted" = "[]" ] || fail "deliberate-allowlisted edge flagged (qmd/discordsync class): $allowlisted"
                 echo "$stale" | grep -q 'matches no live edge' \
                   || fail "stale deliberate entry not flagged (table rot): $stale"
-                echo "lock-audit: 9 legs green (clean, dup, drift, infra-dup, alias-collision, deep-treefmt, deep-treefmt-paths, allowlisted, stale-deliberate)"
+                # the verdicts arrive JSON-escaped (quotes are backslashed): match without quote characters
+                echo "$identityDup" | grep -Fq 'lib-b.inputs.dep-src.follows = ' \
+                  && echo "$identityDup" | grep -Fq 'lib-a/dep' \
+                  && echo "$identityDup" | grep -Fq 'tool.inputs.lint.inputs.dep.follows = ' \
+                  && echo "$identityDup" | grep -Fq 'same store path' \
+                  || fail "evil-identity-dup (two floating twins of one locked content, root-level and deep) not flagged with paste-ready lines: $identityDup"
+                echo "$identityPinned" | grep -Fq 'lib-a.inputs.dep.follows = ' \
+                  && echo "$identityPinned" | grep -Fq 'lib-b/dep-src' \
+                  && ! grep -Fq 'lib-b/dep-src (node dep_2' <<<"$identityPinned" \
+                  && ! grep -Fq 'tool/lint/dep (node dep_3' <<<"$identityPinned" \
+                  || fail "pinned-identity-dup: a tag-pinned canonical and a rev-pinned twin are both held, the floating member follows the canonical: $identityPinned"
+                echo "$identityRevPinned" | grep -Fq 'lib-a.inputs.dep.follows = ' \
+                  && echo "$identityRevPinned" | grep -Fq 'lib-b/dep-src' \
+                  && ! grep -Fq 'dep-src (node dep_2' <<<"$identityRevPinned" \
+                  || fail "rev-pinned-identity-dup: a rev-pinned twin is held and is the canonical the floating member follows, never flagged: $identityRevPinned"
+                echo "$identityRootTwin" | grep -Fq 'lib-a.inputs.dep.follows = ' \
+                  && echo "$identityRootTwin" | grep -Fq 'dep-raw' \
+                  && echo "$identityRootTwin" | grep -Fq 'tool.inputs.lint.inputs.dep.follows = ' \
+                  && ! grep -Fq 'dep-raw (node' <<<"$identityRootTwin" \
+                  && ! grep -Fq 'dep-raw2' <<<"$identityRootTwin" \
+                  || fail "root-twin: two root names over one source are held (never re-pointed); every other member follows the first root name: $identityRootTwin"
+                echo "$identityDeliberate" | grep -Fq 'tool/nixpkgs (node nixpkgs_2' \
+                  || fail "deliberate-identity-dup without its row not flagged: $identityDeliberate"
+                [ "$identityDeliberateAllowed" = "[]" ] \
+                  || fail "a deliberate row must excuse the identity twin too: $identityDeliberateAllowed"
+                echo "lock-audit: 15 legs green (clean, dup, drift, infra-dup, alias-collision, deep-treefmt, deep-treefmt-paths, allowlisted, stale-deliberate, identity-dup, identity-pinned, identity-rev-pinned, identity-root-twin, identity-deliberate, identity-deliberate-allowed)"
                 touch $out
               '';
 

@@ -1469,7 +1469,6 @@
     go-taskqueue.inputs.flake-parts.follows = "flake-parts";
     golangci-lint-auto-configure.inputs.flake-parts.follows = "flake-parts";
     io-surface.inputs.flake-parts.follows = "flake-parts";
-    io-surface.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
     inboxclean.inputs.flake-parts.follows = "flake-parts";
     inboxclean.inputs.treefmt-nix.follows = "treefmt-nix";
     inboxclean.inputs.git-hooks.follows = "git-hooks";
@@ -1483,7 +1482,6 @@
     # journal nixpkgs deliberately NOT followed (FOD-governing go
     # toolchain — deliberate table entry in lib/lock-audit.nix). Deep
     # treefmt copy via its own go-nix-helpers pin (eval-only dep).
-    journal.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
     monitor365.inputs.flake-parts.follows = "flake-parts";
     monitor365.inputs.treefmt-nix.follows = "treefmt-nix";
     nsfw-classifier.inputs.flake-parts.follows = "flake-parts";
@@ -1491,7 +1489,6 @@
     nsfw-classifier.inputs.treefmt-nix.follows = "treefmt-nix";
     # treefmt-nix also arrives NESTED under nsfw-classifier's own go-nix-helpers
     # (eval-only dep — the journal.inputs.go-nix-helpers precedent).
-    nsfw-classifier.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
     # offline-banner is module-only consumption for this flake (eval-safe,
     # no FOD builds ride its inputs) — both edges follow root.
     offline-banner.inputs.nixpkgs.follows = "nixpkgs";
@@ -1501,7 +1498,6 @@
     # pin (no direct input — the flat line here was a no-op override that
     # left the real edge unfollowed and lock-audit red, 2026-10-23;
     # journal.inputs.go-nix-helpers.inputs.treefmt-nix is the precedent).
-    papdashboard.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
     papdashboard.inputs.nixpkgs.follows = "nixpkgs";
     overview.inputs.git-hooks.follows = "git-hooks";
     project-meta.inputs.git-hooks.follows = "git-hooks";
@@ -1567,13 +1563,10 @@
     # same rev as our root pin 3d1f7ed3), and erraudit's go-nix-helpers pin
     # locks its own treefmt copy (27b3b12a vs root 0d6d739a) — eval-only
     # dep, journal/papdashboard deep-override precedent.
-    docs-gates.inputs.erraudit.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
     # crm carries its OWN docs-gates copy (aa6681aa -> erraudit 3d1f7ed3 ->
     # go-nix-helpers): input overrides are per-graph-path, so the root
     # docs-gates override above never reaches crm's subtree and the same
     # deep treefmt copy regrew there (audit failure 2026-11-06).
-    crm.inputs.docs-gates.inputs.erraudit.inputs.go-nix-helpers.inputs.treefmt-nix.follows =
-      "treefmt-nix";
     emeet-pixyd.inputs.nixpkgs.follows = "nixpkgs";
     erraudit.inputs.go-nix-helpers.follows = "go-nix-helpers";
     erraudit.inputs.nixpkgs.follows = "nixpkgs";
@@ -1706,11 +1699,8 @@
     # docs-gates (added 2026-11-13) is eval-only for the collection; its
     # own nixpkgs pin floats unstable — follow ours (the 177d0540 deep
     # copy the lock-audit gate rejected).
-    nixos-modules.inputs.docs-gates.inputs.nixpkgs.follows = "nixpkgs";
     # erraudit's go-nix-helpers locks its own treefmt-nix deep copy —
     # eval-only formatter dep, always safe to follow ours.
-    nixos-modules.inputs.docs-gates.inputs.erraudit.inputs.go-nix-helpers.inputs.treefmt-nix.follows =
-      "treefmt-nix";
     nur.inputs.flake-parts.follows = "flake-parts";
     nur.inputs.nixpkgs.follows = "nixpkgs";
     otel-tui.inputs.flake-utils.follows = "flake-utils";
@@ -1733,8 +1723,6 @@
     # docs-gates -> erraudit -> go-nix-helpers (a copy at a different rev than
     # root's treefmt-nix; eval-only dep, always safe to follow — the
     # journal/bank-sync shape).
-    project-discovery-daemon.inputs.docs-gates.inputs.erraudit.inputs.go-nix-helpers.inputs.treefmt-nix.follows =
-      "treefmt-nix";
     project-meta.inputs.flake-parts.follows = "flake-parts";
     project-meta.inputs.go-nix-helpers.follows = "go-nix-helpers";
     project-meta.inputs.nixpkgs.follows = "nixpkgs";
@@ -1776,16 +1764,179 @@
     inboxclean.inputs.art-dupl.inputs.treefmt-nix.follows = "treefmt-nix";
     library-policy.inputs.art-dupl.inputs.treefmt-nix.follows = "treefmt-nix";
     nsfw-classifier.inputs.go-cqrs-lite.inputs.treefmt-nix.follows = "treefmt-nix";
-    go-taskqueue.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
-    index.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
-    project-dependency-graph.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
-    projects-management-automation.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
-    cv.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
     pim-sync.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
-    tracking-papers.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
     # pink-ribbon is module-only consumption for this flake (a user unit plus
     # two packages, all built from the root nixpkgs): its nixpkgs follows root.
     pink-ribbon.inputs.nixpkgs.follows = "nixpkgs";
+
+    # ─── identity follows (2026-12-17 lock dedup) ───────────────────────
+    # Nix locks one node per input-graph PATH, so one source at one rev is
+    # stored once (same narHash, same store path) and LISTED once per path
+    # that resolves to it: the 2026-12-17 census found 647 nodes for 353
+    # distinct contents. The lines below collapse every twin that no
+    # upstream decision holds apart — 647 → 461 nodes, 353 → 344 distinct
+    # contents, and no derivation moved (every root input's
+    # packages.x86_64-linux, the root packages and devShells, and all six
+    # host closures were compared before and after). Most lines are pure
+    # identity merges (both sides one store path). Five are forward moves
+    # to a root input for a dep its consumer declares FLOATING (docs-gates'
+    # and nixos-modules' lint tools, the helper under tracking-papers, one
+    # flake-parts): measured with the same comparison, zero derivation
+    # change; the old revs on those five paths left the lock (nine).
+    # HELD twins are not listed here, and lib/lock-audit.nix excuses them:
+    #  - an upstream pin: the consumer's own flake.nix declares the input
+    #    at a rev or a tag. `follows` is unconditional: it would override
+    #    that pin and hold the consumer at the twin's rev after its next
+    #    pin bump (silent for a Go `replace`). One store path each.
+    #  - a `deliberate` row in lib/lock-audit.nix (FODs validated against
+    #    the consumer's own pins; hermes-agent's graph).
+    #  - two root names over one source (go-branded-id / brandid-lint,
+    #    art-dupl / art-dupl-src): a root input is never re-pointed, and
+    #    nix refuses a url block and a follows attribute on one root input.
+    # A STALE FLOAT (a consumer's copy of a floating source at an older rev
+    # than root's) is not a twin: moving it re-tools that consumer's build
+    # (nsfw-classifier's go-cqrs-lite was measured: two derivations moved),
+    # so it is left for a lock wave. 42 such revs remained on 2026-12-17 —
+    # list them with the jq line in docs/agents/nix-flakes.md, "Identity
+    # duplicates".
+    # Shape: consumer.inputs.<dep>.follows = "<canonical input path>"; the
+    # canonical is a root input, else a pinned twin, else the member with
+    # inputs, else the shortest path. The audit prints the paste-ready line
+    # for a new twin. A nested line whose consumer path became a follow is
+    # dead and removed in the same change (nix only warns). A consumer that
+    # stops building after a lock wave is fixed by floating its canonical
+    # (`nix flake update <root input of the canonical path>`), never by
+    # deleting the line. Procedure: docs/agents/nix-flakes.md, "Identity
+    # duplicates".
+    crm.inputs.docs-gates.inputs.erraudit.inputs.flake-parts.follows =
+      "audiblesync/go-nix-helpers/flake-parts";
+    inboxclean.inputs.art-dupl.inputs.flake-parts.follows = "audiblesync/go-nix-helpers/flake-parts";
+    library-policy.inputs.art-dupl.inputs.flake-parts.follows =
+      "audiblesync/go-nix-helpers/flake-parts";
+    nsfw-classifier.inputs.art-dupl.inputs.flake-parts.follows =
+      "audiblesync/go-nix-helpers/flake-parts";
+    buildflow.inputs.go-branded-id.follows = "branching-flow/go-branded-id";
+    crush-daily.inputs.go-branded-id.follows = "branching-flow/go-branded-id";
+    go-cqrs-lite.inputs.go-branded-id.follows = "branching-flow/go-branded-id";
+    library-policy.inputs.go-branded-id.follows = "branching-flow/go-branded-id";
+    mr-sync.inputs.go-branded-id.follows = "branching-flow/go-branded-id";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.go-branded-id.follows = "branching-flow/go-branded-id";
+    overview.inputs.go-branded-id.follows = "branching-flow/go-branded-id";
+    project-meta.inputs.go-branded-id.follows = "branching-flow/go-branded-id";
+    projects-management-automation.inputs.go-branded-id.follows = "branching-flow/go-branded-id";
+    crush-daily.inputs.go-error-family.follows = "branching-flow/go-error-family";
+    go-cqrs-lite.inputs.go-error-family.follows = "branching-flow/go-error-family";
+    go-humanize-linter.inputs.go-error-family.follows = "branching-flow/go-error-family";
+    library-policy.inputs.go-error-family.follows = "branching-flow/go-error-family";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.go-error-family.follows =
+      "branching-flow/go-error-family";
+    project-meta.inputs.go-error-family.follows = "branching-flow/go-error-family";
+    projects-management-automation.inputs.go-error-family.follows = "branching-flow/go-error-family";
+    go-cqrs-lite.inputs.go-output.follows = "branching-flow/go-output";
+    library-policy.inputs.go-output.follows = "branching-flow/go-output";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.go-output.follows = "branching-flow/go-output";
+    projects-management-automation.inputs.go-output.follows = "branching-flow/go-output";
+    buildflow.inputs.gogenfilter.follows = "branching-flow/gogenfilter";
+    erraudit.inputs.gogenfilter.follows = "branching-flow/gogenfilter";
+    go-cqrs-lite.inputs.gogenfilter.follows = "branching-flow/gogenfilter";
+    go-humanize-linter.inputs.gogenfilter.follows = "branching-flow/gogenfilter";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.gogenfilter.follows = "branching-flow/gogenfilter";
+    project-meta.inputs.gogenfilter.follows = "branching-flow/gogenfilter";
+    projects-management-automation.inputs.gogenfilter.follows = "branching-flow/gogenfilter";
+    library-policy.inputs.go-dag-app.follows = "buildflow/go-dag-app";
+    go-humanize-linter.inputs.go-linter-sdk.follows = "buildflow/go-linter-sdk";
+    go-cqrs-lite.inputs.go-ndjson.follows = "buildflow/go-ndjson";
+    library-policy.inputs.go-ndjson.follows = "buildflow/go-ndjson";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.go-ndjson.follows = "buildflow/go-ndjson";
+    projects-management-automation.inputs.go-ndjson.follows = "buildflow/go-ndjson";
+    mr-sync.inputs.project-discovery-sdk.follows = "buildflow/project-discovery-sdk";
+    project-meta.inputs.project-discovery-sdk.follows = "buildflow/project-discovery-sdk";
+    projects-management-automation.inputs.project-meta.follows = "buildflow/project-meta";
+    go-cqrs-lite.inputs.samber-do-auditlog.follows = "buildflow/samber-do-auditlog";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.samber-do-auditlog.follows =
+      "buildflow/samber-do-auditlog";
+    projects-management-automation.inputs.samber-do-auditlog.follows = "buildflow/samber-do-auditlog";
+    project-discovery-daemon.inputs.docs-gates.inputs.git-hooks.follows = "crm/docs-gates/git-hooks";
+    crush-daily.inputs.go-cqrs-lite.follows = "crm/go-cqrs-lite";
+    discordsync.inputs.templ-cli.inputs.nixpkgs.follows = "crm/nixpkgs-dprint";
+    go-cqrs-lite.inputs.templ.inputs.nixpkgs.follows = "crm/nixpkgs-dprint";
+    inboxclean.inputs.templ.inputs.nixpkgs.follows = "crm/nixpkgs-dprint";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.templ.inputs.nixpkgs.follows = "crm/nixpkgs-dprint";
+    templ.inputs.gitignore.inputs.nixpkgs.follows = "crm/nixpkgs-dprint";
+    templ.inputs.version.inputs.nixpkgs.follows = "crm/nixpkgs-dprint";
+    library-policy.inputs.go-etag.follows = "crush-daily/go-etag";
+    overview.inputs.go-etag.follows = "crush-daily/go-etag";
+    projects-management-automation.inputs.go-retry.follows = "crush-daily/go-retry";
+    library-policy.inputs.httputil.follows = "crush-daily/httputil";
+    crm.inputs.docs-gates.inputs.erraudit.inputs.go-nix-helpers.follows =
+      "cvagent/go-humanize-linter/go-nix-helpers";
+    cvagent.inputs.go-humanize-linter.inputs.go-nix-helpers.inputs.flake-parts.follows =
+      "discordsync/art-dupl/flake-parts";
+    invoices.inputs.go-nix-helpers.inputs.flake-parts.follows = "discordsync/art-dupl/flake-parts";
+    crush-daily.inputs.go-flightrecorder.follows = "discordsync/go-flightrecorder";
+    crm.inputs.docs-gates.inputs.erraudit.inputs.gogenfilter.follows = "discordsync/gogenfilter";
+    storbi.inputs.templ.inputs.nixpkgs.follows = "discordsync/nixpkgs";
+    buildflow.inputs.docs-gates.follows = "docs-gates";
+    overview.inputs.go-filewatcher.follows = "erraudit/go-filewatcher";
+    project-meta.inputs.go-filewatcher.follows = "erraudit/go-filewatcher";
+    projects-management-automation.inputs.go-filewatcher.follows = "erraudit/go-filewatcher";
+    crm.inputs.docs-gates.inputs.erraudit.inputs.go-filewatcher.follows =
+      "file-and-image-renamer/go-filewatcher-src";
+    crm.inputs.docs-gates.inputs.git-hooks.inputs.flake-compat.follows = "flake-compat";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.flake-parts.follows = "flake-parts";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.cmdguard.follows = "go-cqrs-lite/cmdguard";
+    projects-management-automation.inputs.cmdguard.follows = "go-cqrs-lite/cmdguard";
+    library-policy.inputs.go-atomic-write.follows = "go-cqrs-lite/go-atomic-write";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.go-atomic-write.follows = "go-cqrs-lite/go-atomic-write";
+    project-meta.inputs.go-atomic-write.follows = "go-cqrs-lite/go-atomic-write";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.go-compliance.follows = "go-cqrs-lite/go-compliance";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.md-go-validator.follows = "go-cqrs-lite/md-go-validator";
+    branching-flow.inputs.go-finding.follows = "go-finding";
+    buildflow.inputs.go-finding.follows = "go-finding";
+    go-cqrs-lite.inputs.go-finding.follows = "go-finding";
+    go-humanize-linter.inputs.go-finding.follows = "go-finding";
+    library-policy.inputs.go-finding.follows = "go-finding";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.go-finding.follows = "go-finding";
+    projects-management-automation.inputs.go-finding.follows = "go-finding";
+    cv.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    discordsync.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    go-taskqueue.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    index.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    io-surface.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    journal.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    nsfw-classifier.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    papdashboard.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    project-dependency-graph.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    projects-management-automation.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    storbi.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    browser-history.inputs.hardware-identity.inputs.nixpkgs.follows = "knowledge-graph/nixpkgs";
+    project-discovery-daemon.inputs.docs-gates.inputs.nixpkgs.follows =
+      "library-policy/art-dupl/nixpkgs";
+    projects-management-automation.inputs.go-sse.follows = "library-policy/go-sse";
+    storage-collector.inputs.crane.follows = "monitor365/crane";
+    crm.inputs.docs-gates.inputs.erraudit.inputs.nixpkgs.follows = "nixpkgs";
+    crm.inputs.docs-gates.inputs.git-hooks.inputs.nixpkgs.follows = "nixpkgs";
+    crm.inputs.docs-gates.inputs.nixpkgs.follows = "nixpkgs";
+    audiblesync.inputs.go-nix-helpers.inputs.nix2container.follows = "nsfw-classifier/nix2container";
+    bank-sync.inputs.nix2container.follows = "nsfw-classifier/nix2container";
+    go-nix-helpers.inputs.nix2container.follows = "nsfw-classifier/nix2container";
+    projects-management-automation.inputs.go-composable-business-types.follows = "project-meta/go-composable-business-types";
+    discordsync.inputs.templ-cli.inputs.gitignore.follows = "templ/gitignore";
+    go-cqrs-lite.inputs.templ.inputs.gitignore.follows = "templ/gitignore";
+    inboxclean.inputs.templ.inputs.gitignore.follows = "templ/gitignore";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.templ.inputs.gitignore.follows = "templ/gitignore";
+    storbi.inputs.templ.inputs.gitignore.follows = "templ/gitignore";
+    discordsync.inputs.templ-cli.inputs.version.follows = "templ/version";
+    go-cqrs-lite.inputs.templ.inputs.version.follows = "templ/version";
+    inboxclean.inputs.templ.inputs.version.follows = "templ/version";
+    nsfw-classifier.inputs.go-cqrs-lite.inputs.templ.inputs.version.follows = "templ/version";
+    storbi.inputs.templ.inputs.version.follows = "templ/version";
+    nixos-modules.inputs.docs-gates.follows = "docs-gates";
+    docs-gates.inputs.erraudit.follows = "erraudit";
+    project-discovery-daemon.inputs.docs-gates.inputs.erraudit.follows = "erraudit";
+    audiblesync.inputs.go-nix-helpers.inputs.flake-parts.follows = "flake-parts";
+    tracking-papers.inputs.go-nix-helpers.follows = "go-nix-helpers";
   };
 
   outputs =
@@ -1906,7 +2057,10 @@
           ) true;
       # flake.lock hygiene gate (2026-10-02 dedup): fails eval when a root
       # input re-grows its own infra-dep lock node (blanket lock waves do
-      # this silently). Semantics + deliberate non-follows: lib/lock-audit.nix.
+      # this silently), and since 2026-12-17 when two lock nodes carry one
+      # `locked` content that no upstream pin, root twin or deliberate row
+      # holds apart (the identity-follows group above). Semantics +
+      # deliberate non-follows: lib/lock-audit.nix.
       lockAuditViolations = import ./lib/lock-audit.nix {
         lock = builtins.fromJSON (builtins.readFile ./flake.lock);
       };
@@ -1916,7 +2070,7 @@
           || throw ''
             flake.lock infra-follows audit failed:
               ${lib.concatStringsSep "\n  " lockAuditViolations}
-            Fix: add '<input>.inputs.<dep>.follows = "<dep>";' to the infra-follows group at the end of the inputs attrset in flake.nix (eval-only deps are always safe to follow) — or, for a root-owned edge whose consumer's FODs were validated against its own pin, a documented entry in lib/lock-audit.nix `deliberate`.
+            Fix: add '<input>.inputs.<dep>.follows = "<dep>";' to the infra-follows group at the end of the inputs attrset in flake.nix (eval-only deps are always safe to follow) — or, for a root-owned edge whose consumer's FODs were validated against its own pin, a documented entry in lib/lock-audit.nix `deliberate`. An identity twin's line names its canonical input PATH and belongs in the identity-follows group; never follow a dep a consumer declares at a rev or tag.
           '';
         true;
       allEvalGuards = builtins.seq nixpkgsTarballGuard (

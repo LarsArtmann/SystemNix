@@ -195,6 +195,23 @@
               touch $out
             '';
 
+        # Selftest of scripts/fix-nixpkgs-lock.sh (2026-12-18): the tarball-regression
+        # recovery must address the ROOT nixpkgs node. The root key carries a
+        # suffix whenever other inputs lock their own nixpkgs (nixpkgs_14 on
+        # 2026-12-17) while the bare key belongs to a nested copy, so the bare
+        # read repaired nothing. Three legs: regressed root repaired in place,
+        # healthy lock byte-identical, the bare-key mutation caught. A stub nix
+        # keeps the build offline.
+        fix-nixpkgs-lock-selftest = pkgs.runCommand "fix-nixpkgs-lock-selftest" { } ''
+          scratch=$(mktemp -d)
+          mkdir -p "$scratch/scripts"
+          cp ${root}/scripts/fix-nixpkgs-lock.sh "$scratch/scripts/fix-nixpkgs-lock.sh"
+          cp ${root}/scripts/test-fix-nixpkgs-lock.sh "$scratch/scripts/test-fix-nixpkgs-lock.sh"
+          export PATH=${pkgs.jq}/bin:${pkgs.bash}/bin:$PATH
+          ${pkgs.bash}/bin/bash "$scratch/scripts/test-fix-nixpkgs-lock.sh" "$scratch/scripts/fix-nixpkgs-lock.sh"
+          touch $out
+        '';
+
         # Selftest of scripts/extra1-apfs-copy.sh (2026-12-10): the tool that
         # copies an APFS volume to the pool and then proves what landed
         # (entry list, all-zero scan, optional checksum pass). Fifteen

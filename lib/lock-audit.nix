@@ -36,6 +36,24 @@
 # `lock` is the parsed flake.lock; `deliberate` (optional, attrset
 # "<input>.<dep>" -> reason) overrides the built-in non-follow table — used
 # by the self-test fixtures, which contain none of the real edges.
+#
+# Identity-duplicate guard (2026-12-17 lock dedup): Nix writes one lock node
+# per input-graph PATH, so one source at one rev that several inputs resolve
+# to is stored ONCE (same narHash, same store path) but listed several times.
+# The identity-follows group in flake.nix collapses every such twin that no
+# upstream decision holds apart. A twin is HELD — and excused here — when its
+# owning edge (every node has at most one plain edge into it) is one of:
+#   - a root input (two root names over one source: a raw view and a flake
+#     view, e.g. go-branded-id and brandid-lint) — a root input is never
+#     re-pointed;
+#   - an upstream pin: the consumer's own flake.nix declares the input at a
+#     rev or a tag, which the lock's `original` carries (`rev`, or a `ref`
+#     that is not a branch). A follow would silently hold that consumer at
+#     the twin's rev after its next pin bump — never follow a pin;
+#   - a `deliberate` entry.
+# Anything else is a violation whose fix line is printed verbatim. Canonical
+# (the member the others follow): a root input, then a pinned member, then a
+# member with inputs, then the shortest input path.
 {
   lock,
   deliberate ? {
@@ -68,6 +86,12 @@
       "vendorHash validated against upstream's own locked nixpkgs (go_1_27 toolchain, baked upstream; first-hand eval probe at input declaration 2026-12-03); following would re-tool the go-modules FOD on every root-nixpkgs bump — the invoices wave class";
     "storbi.nixpkgs" =
       "vendorHash validated against upstream's own locked nixpkgs (baked upstream via go-standard deps FOD; first-hand probe 2026-12-15 built green through its own pins); following would re-tool the go-modules FOD on every root-nixpkgs bump — the journal wave class";
+    "hermes-agent.home-manager" =
+      "hermes-agent's graph is held as one set with the rev-pinned nixpkgs-hermes (the gen-992/997-proven graph); its home-manager is identity-equal to the root's today, and a follow would pair it with whatever nixpkgs the root floats to";
+    "hermes-agent.pyproject-build-systems" =
+      "hermes-agent's graph is held as one set with the rev-pinned nixpkgs-hermes (see hermes-agent.home-manager)";
+    "hermes-agent.pyproject-nix" =
+      "hermes-agent's graph is held as one set with the rev-pinned nixpkgs-hermes (see hermes-agent.home-manager)";
   },
 }:
 let
@@ -318,5 +342,121 @@ let
     builtins.map (key: "deliberate allowlist entry '${key}' matches no live edge — remove it") (
       builtins.filter (key: !builtins.elem key activeEdges) (builtins.attrNames deliberate)
     );
+
+  ### Identity-duplicate guard (see the header)
+  # A `ref` that names a branch (default-deny: anything else is a tag).
+  branchRefs = [
+    ""
+    "master"
+    "main"
+    "nixos-unstable"
+    "fork"
+  ];
+  isBranchRef = ref: builtins.match "refs/heads/.*" ref != null || builtins.elem ref branchRefs;
+  isPinnedNode =
+    nodeKey:
+    let
+      original = nodes.${nodeKey}.original or { };
+    in
+    builtins.hasAttr "rev" original || (builtins.hasAttr "ref" original && !(isBranchRef original.ref));
+
+  identityKey = nodeKey: builtins.toJSON nodes.${nodeKey}.locked;
+  identityClasses = builtins.groupBy identityKey (
+    builtins.filter (nodeKey: nodes.${nodeKey} ? locked) (builtins.attrNames nodes)
+  );
+
+  # Rank of a class member as the canonical the others follow (compared as a
+  # list: owning path first, root input, pinned, has inputs, shortest path).
+  nodeRank =
+    nodeKey:
+    let
+      path = shortestInputPaths.${nodeKey} or [ ];
+    in
+    [
+      (if path == [ ] then 1 else 0)
+      (if builtins.elem nodeKey rootNodeKeys then 0 else 1)
+      (if isPinnedNode nodeKey then 0 else 1)
+      (if nodes.${nodeKey} ? inputs then 0 else 1)
+      (builtins.length path)
+    ]
+    ++ path;
+  classCanonical =
+    members:
+    builtins.foldl' (
+      best: nodeKey: if nodeRank nodeKey < nodeRank best then nodeKey else best
+    ) (builtins.head members) members;
+
+  identityExcuse =
+    nodeKey:
+    if builtins.elem nodeKey rootNodeKeys then
+      "root input"
+    else if isPinnedNode nodeKey then
+      "upstream pin"
+    else
+      let
+        owners = inputPathsTo nodeKey;
+      in
+      if owners == [ ] then
+        null
+      else
+        let
+          path = builtins.head owners;
+        in
+        if
+          builtins.length path == 2
+          && builtins.hasAttr "${builtins.head path}.${builtins.elemAt path 1}" deliberate
+        then
+          "deliberate"
+        else
+          null;
+
+  followsLine =
+    path: target:
+    let
+      count = builtins.length path;
+    in
+    "${
+      builtins.concatStringsSep ".inputs." (builtins.genList (i: builtins.elemAt path i) (count - 1))
+    }.inputs.${builtins.elemAt path (count - 1)}.follows = \"${target}\";";
+
+  identityRev =
+    nodeKey:
+    let
+      locked = nodes.${nodeKey}.locked or { };
+    in
+    locked.rev or (locked.narHash or "?");
+
+  identityViolations = builtins.concatMap (
+    key:
+    let
+      members = identityClasses.${key};
+    in
+    if builtins.length members < 2 then
+      [ ]
+    else
+      let
+        canon = classCanonical members;
+        target = showInputPath (shortestInputPaths.${canon} or [ ]);
+      in
+      builtins.concatMap (
+        nodeKey:
+        if nodeKey == canon || identityExcuse nodeKey != null then
+          [ ]
+        else if
+          (inputPathsTo nodeKey) != [ ] && builtins.length (builtins.head (inputPathsTo nodeKey)) > 1
+        then
+          [
+            "input path ${showInputPath (builtins.head (inputPathsTo nodeKey))} (node ${nodeKey}, rev ${identityRev nodeKey}) is a second lock node for the content already locked at ${target} (same store path) — add '${followsLine (builtins.head (inputPathsTo nodeKey)) target}' to the identity-follows group at the end of the inputs attrset in flake.nix and regenerate the lock"
+          ]
+        else if (inputPathsTo nodeKey) != [ ] then
+          [
+            "root input '${builtins.head (builtins.head (inputPathsTo nodeKey))}' (node ${nodeKey}, rev ${identityRev nodeKey}) locks the same content as '${target}' — two root names over one source are a deliberate pair (a raw view and a flake view) or one of them is redundant; a root input is never re-pointed"
+          ]
+        else
+          [
+            "node ${nodeKey} (rev ${identityRev nodeKey}) is a second lock node for the content already locked at ${target} (same store path) and no plain input edge owns it — regenerate the lock (a plain `nix flake lock` in a throwaway worktree)"
+          ]
+      ) members
+  ) (builtins.attrNames identityClasses);
 in
-edgeViolations ++ deepTreefmtViolations ++ staleDeliberate
+edgeViolations ++ deepTreefmtViolations ++ staleDeliberate ++ identityViolations
