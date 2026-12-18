@@ -188,12 +188,15 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 | `door` | the door's name resolves here; lars' curl gets the health body, which is also the proof that the system bundle trusts the certificate; armed: no key gets 401 and the rendered key gets 200 on `/v1/stats` |
 | `network` | the default route leaves by the wired device; its permanent MAC did not change; `broadwell-lan` is active on it with the declared address, gateway, method and resolvers; no `Wired connection N`; each resolver is in `/etc/resolv.conf`; `broadwell.home.lan` resolves |
 | `disk`, `boot`, `hardware` | root is btrfs labelled `nixos-broadwell`, `/boot` vfat labelled `broadwell`, btrfs reports no device errors, zram swap; systemd-boot on the ESP with nixos entries, Linux first in the firmware boot order; i915 drives the panel and nouveau stays unloaded (battery, backlight, wifi and rfkill are reported); the lid state is readable and the lid handler's last run succeeded (laptop only) |
-| `desktop` | lars exists with fish, root and lars have no password, lars may sudo without one; crush runs as lars; the labwc session is up with a Wayland socket, `foot`, the Helium user service and the German layout (laptop only: the VM has no GPU) |
+| `desktop` | lars exists with fish, root and lars have no password, lars may sudo without one; crush runs as lars; the labwc session is up with a Wayland socket, `foot`, the Helium user service and the German layout (laptop only: the VM has no GPU); the btop window is up: its unit is active, and `sudo btop --update 500` runs as root under the window's ghostty (never counted: the btop of an ssh session of the owner's) |
+| `netbird` | the daemon is active and the machine is connected: mesh address and name, control plane and signal connected, relays available, the peers listed; the client's command names the control plane; `nb-broadwell` is up (`unknown` is a WireGuard interface's own word for it); the client routes none of the machine's traffic and manages no DNS (the LAN's subnet is reached by the cable alone); while the enrollment key is armed, it is rendered for root alone and the login unit is not failed. A machine that was never logged in says `not enrolled yet` (information); one that was, and is not connected, fails |
 | `CALL=1`, `CRUSH=1` | one tiny chat completion through the door with the rendered key, and one headless `crush run` as lars, both on zai (`--calls`); a 429 whose body names the concurrency limit is evo-x2's full ai-meter, which verify says in a line of its own. Measured on 2026-12-15: the completion is a few tokens, the headless `crush run` sends about 25,000 prompt tokens and makes a side call on glm-5-turbo, and neither model has a price row |
 
 `CHECKS="system units key route network"` names the sections (an unknown name fails); the VM test runs exactly those
 five, so `door`, `hardware`, `desktop` and the two calls are proven only on the laptop. `runner` is the sixth: the
-runner's VM test runs it, and it runs on the laptop. A missing or malformed input is named as the caller's mistake
+runner's VM test runs it, and it runs on the laptop. `netbird` is the seventh: its VM test runs the refusals in an
+armed guest that has no control plane to reach (the boot that does not wait, the retry, the control plane on the
+command line), and the section runs on the laptop. A missing or malformed input is named as the caller's mistake
 before anything is read.
 
 ## Desktop
