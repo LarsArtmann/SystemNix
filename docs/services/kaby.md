@@ -273,6 +273,18 @@ the power button for ten seconds); the bench test outside the case (memory stick
 monitor on the board's DisplayPort, start with a screwdriver across pins 6 and 8 of `JFP1`). The CPU LED on the bench
 is the board, the CPU or the power supply, in that order of cost to try. The board offers no other channel to read it
 by: no management chip, no serial header, no debug port; its signs are the digits, the four LEDs and the monitor.
+Two more facts of the owner (2026-12-17, 22:50): the CPU power cable was changed at the power supply's side, and
+one fan no longer spins. They matter because the board reached `A2` with the first arrangement, which proves that the
+CPU had power then, and because modular cables and ports are not interchangeable: a cable of another power supply or
+a port meant for graphics cards can put the wrong voltage on the CPU plug. So: back to the cable and the port of the
+`A2` boot first; a fan that stopped with that change points at the output it shares; a meter between yellow and black
+on the CPU plug must read 12 V with the power on. Faults stack here: the first `00` may have had a cause that the CMOS
+reset has already removed, and the changed cable may be what keeps it now.
+And the owner (22:55): the digits sit on `00` from the first second, no code flickers before it. So the CPU never
+runs one instruction of the firmware (the first checkpoint normally shows within a second), which leaves only the CPU's
+power path, the socket and the CPU, or the board. Fans spinning with `00` and the CPU LED is the textbook picture of a
+CPU without its 8-pin power. A fan that stopped can be an effect of the same state: a header in DC mode is set by the
+firmware, which never runs here.
 
 **What evo-x2 can hold of that without the box:** `checks.x86_64-linux.kaby-initrd-modules` reads the module files of
 the installed host's real initrd against the names `hardware.nix` declares, and `checks.x86_64-linux.kaby-fallback-boot`
