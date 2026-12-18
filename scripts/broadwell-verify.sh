@@ -44,6 +44,7 @@
 # VERIFY FAILED, and the exit code is 0 only for VERIFY PASS.
 set -uo pipefail
 export PATH=/run/current-system/sw/bin:/run/wrappers/bin:$PATH
+
 # This script arrives on stdin (`bash -s`), and a command that reads stdin
 # would eat the rest of it (a pty relay did: everything after it was gone,
 # and the script still ended 0). So the script is moved to fd 3 and read
@@ -55,6 +56,7 @@ if [ -z "${BROADWELL_VERIFY_FED:-}" ]; then
   source /dev/fd/3
   exit $?
 fi
+
 all_checks="system units key route door network disk boot hardware desktop runner netbird"
 expected=${EXPECTED:-}
 armed_text=${ARMED:-}
@@ -87,6 +89,7 @@ checks=${CHECKS:-all}
 call=${CALL:-0}
 crush_call=${CRUSH:-0}
 fail=0
+
 ok() { echo "ok    $*"; }
 bad() {
   echo "FAIL  $*"
@@ -203,6 +206,7 @@ runner_token_rendered() {
   [[ -n "$(ls "$runner_token_path" 2>/dev/null)" ]] &&
     [ "$(stat -c '%U %a' "$runner_token_path" 2>/dev/null)" = "root 400" ]
 }
+
 # The inputs, named: a missing one is a caller's mistake, not a machine's.
 for name in $checks; do
   if [[ $name != all && " $all_checks " != *" $name "* ]]; then
@@ -268,6 +272,7 @@ fi
 if [[ $armed_text == true ]]; then armed=1; else armed=0; fi
 base="${health%/health}"
 rc=/home/lars/.config/crush/crushrc
+
 if want system; then
   running="$(readlink /run/current-system)"
   if [[ -n $expected ]]; then
@@ -291,6 +296,7 @@ if want system; then
   info "journal: $(journalctl -b -p err --no-pager -q 2>/dev/null | wc -l | tr -d ' ') lines at priority err or worse this boot; the last 8:"
   journalctl -b -p err --no-pager -o short-iso 2>/dev/null | tail -n 8 | sed 's/^/      /'
 fi
+
 if want units; then
   # acpid and broadwell-lid-backlight: a closed lid keeps the machine running
   # and turns the panel off (platforms/nixos/broadwell/lid.nix).
@@ -298,6 +304,7 @@ if want units; then
     check "unit $unit is active" systemctl is-active "$unit"
   done
 fi
+
 # The client key. With an empty secrets set sops-nix adds no unit, so there is
 # no unit to ask: the key file is the fact. This box holds no provider key.
 if want key; then
@@ -321,6 +328,7 @@ if want key; then
     ok "no file holds a provider key (/run/secrets, lars' crushrc, crush's configuration files)"
   fi
 fi
+
 # The AI route: evo-x2's ai-meter over the LAN door (platforms/common/ai-meter-api.nix).
 if want route; then
   check "lars' crushrc is rendered" test -f "$rc"
@@ -355,6 +363,7 @@ if want route; then
     fi
   done
 fi
+
 # The door as this machine's own user sees it: the name resolves here, the
 # route to evo-x2 exists, the system bundle trusts the certificate (the
 # dnsblockd CA), and the vHost admits this machine's address.
@@ -373,6 +382,7 @@ if want door; then
     equals "the door accepts lars' rendered client key" 200 "$code"
   fi
 fi
+
 # The static wired profile (broadwell.staticAddress.enable), as declared.
 if want network; then
   lan_cidr="${lan_address1%,*}"
@@ -417,6 +427,7 @@ if want network; then
   info "ntp synced: $(timedatectl show -p NTPSynchronized --value 2>/dev/null), time $(date -Is)"
   info "memory: $(free -m | awk '/^Mem:/ {print $2 " MiB total, " $7 " MiB available" }')"
 fi
+
 if want disk; then
   equals "root filesystem" "btrfs" "$(findmnt -n -o FSTYPE /)"
   equals "root volume label" "nixos-broadwell" "$(findmnt -n -o LABEL /)"
@@ -428,6 +439,7 @@ if want disk; then
   check "zram swap is in use" swapon --show
   equals "zram swap devices" "1" "$(swapon --noheadings --show | wc -l | tr -d ' ')"
 fi
+
 if want boot; then
   check "systemd-boot is on the ESP" test -s /boot/EFI/BOOT/BOOTX64.EFI
   has "the ESP carries nixos boot entries" '^nixos-.*\.conf$' "$(ls /boot/loader/entries 2>/dev/null)"
@@ -435,6 +447,7 @@ if want boot; then
   info "efi: $(efibootmgr 2>/dev/null | grep -E '^Boot(Current|Order)' | tr '\n' ';')"
   check "Linux Boot Manager is first in the firmware boot order" first_boot_entry_is_linux
 fi
+
 if want hardware; then
   has "i915 drives the panel" '^i915 ' "$(cat /proc/modules)"
   lacks "nouveau stays unloaded" '^nouveau ' "$(cat /proc/modules)"
@@ -453,6 +466,7 @@ if want hardware; then
   info "wifi permanent address: $(ethtool -P wlp2s0 2>/dev/null | sed 's/^Permanent address: //'), state $(nmcli -g GENERAL.STATE device show wlp2s0 2>/dev/null)"
   info "wifi radio: $(nmcli radio wifi 2>/dev/null), networks seen: $(nmcli --terse --fields SSID device wifi list 2>/dev/null | grep -c .)"
 fi
+
 if want desktop; then
   for unit in greetd bluetooth; do
     check "unit $unit is active" systemctl is-active "$unit"
@@ -521,6 +535,7 @@ if want desktop; then
   info "graphical session units: $(as_lars systemctl --user --no-legend --plain list-units 'graphical-session.target' 'labwc-session.target' 'pipewire.service' 'pipewire-pulse.service' 'wireplumber.service' 2>/dev/null | awk '{print $1, $3, $4}' | tr '\n' ';')"
   info "greeter: $(systemctl show -p ActiveState --value greetd.service), seat sessions: $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1, $3, $5}' | tr '\n' ';')"
 fi
+
 # The Forgejo runner (platforms/nixos/broadwell/forgejo-runner.nix): what the
 # machine does with the job a workflow sends it. Two things are never
 # printed: the connection file (it holds the runner's token) and the jobs'
@@ -672,6 +687,7 @@ if want runner; then
     info "disk: $(df -h /nix/store 2>/dev/null | awk 'NR == 2 {print $3 " used, " $4 " free of " $2 " (" $5 ")"}')"
   fi
 fi
+
 # NetBird (platforms/nixos/broadwell/netbird.nix): is this machine a peer of
 # the owner's mesh. Declared is not enrolled: the enrollment needs a key only
 # the owner can mint (docs/services/broadwell.md, "NetBird"), and until its
@@ -738,16 +754,16 @@ if want netbird; then
       if [[ $netbird_mesh != true ]]; then
         has "NetBird routes none of this machine's traffic (DisableClientRoutes)" '"DisableClientRoutes":[[:space:]]*true' "$netbird_config"
         has "NetBird does not manage this machine's DNS (DisableDNS)" '"DisableDNS":[[:space:]]*true' "$netbird_config"
-    elif [[ $netbird_enrolled == true ]]; then
-      bad "NetBird is not connected, although this machine was enrolled (its stored configuration names $netbird_management; the daemon says: ${daemon_status:-nothing})"
-    elif [[ $netbird_armed != true ]]; then
-      info "not enrolled yet: no enrollment key is armed for this host, so no login is declared (docs/services/broadwell.md, \"NetBird\"); the daemon says: ${daemon_status:-nothing}"
-    else
-      bad "NetBird is not connected, although the enrollment key is armed (the daemon says: ${daemon_status:-nothing}; waited a minute)"
-    fi
+        # This machine is IN the LAN the mesh routes to: its subnet is reached
+        # by its own cable, and by nothing else.
+        device="$(awk '{print $5; exit}' <<<"$(ip -4 route show default)")"
+        IFS=./ read -r o1 o2 o3 o4 lan_prefix <<<"${lan_address1%%,*}"
+        lan_net=$(((o1 << 24) + (o2 << 16) + (o3 << 8) + o4 & 0xffffffff << (32 - lan_prefix)))
         lan_subnet="$((lan_net >> 24)).$((lan_net >> 16 & 255)).$((lan_net >> 8 & 255)).$((lan_net & 255))/$lan_prefix"
         equals "the LAN ($lan_subnet) is reached through $device alone: the mesh routes nothing here" "$device " "$(ip -4 route show "$lan_subnet" 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1)}' | sort -u | tr '\n' ' ')"
       fi
+    elif [[ $netbird_enrolled == true ]]; then
+      bad "NetBird is not connected, although this machine was enrolled (its stored configuration names $netbird_management; the daemon says: ${daemon_status:-nothing})"
     elif [[ $netbird_armed != true ]]; then
       info "not enrolled yet: no enrollment key is armed for this host, so no login is declared (docs/services/broadwell.md, \"NetBird\"); the daemon says: ${daemon_status:-nothing}"
     else
@@ -776,6 +792,7 @@ if want netbird; then
     fi
   fi
 fi
+
 # The metered calls themselves, on request. Measured on 2026-12-15 through the
 # door: the direct completion is a few tokens, and the headless `crush run`
 # sends about 25,000 prompt tokens (its own system prompt) and makes a side
@@ -811,6 +828,7 @@ if ((crush_call)); then
   has "crush itself completes a call through the door (zai/glm-4.7-flash said RC-OK)" 'RC-OK' "$crush_answer"
   door_full_hint "$crush_answer"
 fi
+
 if ((fail)); then
   echo "VERIFY FAILED"
   exit 1
