@@ -19,10 +19,10 @@
 ## b) PARTIALLY DONE
 
 1. **llama-chat `reasoning_tokens` reads 0 despite 357+ thinking-mode calls.** `ai_meter_tokens_total{…llama-chat…,kind="reasoning"} 0`. The thinking_mode classification works, but no reasoning tokens are being counted for llama.cpp upstreams — either the brain answers those prompts without reasoning (plausible for short prompts: my probe "reply with one word" legitimately produced none), or llama.cpp's `usage` does not carry a reasoning-token field the proxy reads. NOT diagnosed — needs one deliberate long-reasoning call and a look at what llama.cpp puts in `usage`. This is the only tracking surface whose end-to-end data path is unproven.
-2. **96 failed model-state reads (5%) with ZERO matching journal lines since 13:40.** The pre-fix binary logged every failure ("model-state read failed"); the fixed binary's failures (presumably timeouts when the router was busy during the 13:06/overnight deploy unit restarts) leave no journal trace. Counter-vs-journal mismatch — behavior gap, not a data problem (ok-rate 95%).
+2. **96 failed model-state reads (5%) since 13:40 — CORRECTED same morning: NOT a logging gap.** The date-qualified journal (my first query hit the documented `--since` midnight trap and read silently empty) shows 42 `model-state read failed`/`answered` lines; the code logs one WARN per failing-episode and one INFO per recovery **by design** (`reportFailure`, internal/meter/modelstate.go: "a router down for an hour is one fact, not 120"). The failures are TIMEOUTS (`context deadline exceeded while awaiting headers` on the router's /v1/models), flapping with the box's I/O storms — the 05:49→05:52 episode fired while a deploy was switching units. Environment, not code.
 3. **Issue comments:** #4 (TTFT) got no live-verification comment — no TTFT evidence was collected this session (needs a stream with ttft capture through the meter). #5 got only a partial mention inside #6's comment rather than a dedicated close-out.
 4. **flake.lock still at ai-meter `87f1df8`** — deliberately (another session's in-flight upstream churn), documented, but the doc-note commit `4b4187e` and any later fixes will reach this repo only after a float.
-5. **The 41→96 "failed" reads' causes** are inferred (switch/timeout moments), not audited line by line — journal has nothing to audit against (see b.2).
+5. **The 41→96 "failed" reads' causes** are storm-timeouts on the router's /v1/models (journal-confirmed error text, see b.2's correction), not audited read-by-read — the episode count (42 log lines) matches the failure pattern.
 
 ## c) NOT STARTED
 
@@ -52,7 +52,7 @@
 1. **[owner]** Counterfactual price/twin ruling for `qwen4-35b-a3b-uncensored` (0.6/2.2/0.3 is the recorded working assumption; "Saved By Staying Local" stays display-only until ruled).
 2. **Diagnose llama-chat `reasoning_tokens = 0`** (b.1): one long-reasoning call, inspect llama.cpp's `usage` fields, decide proxy accounting or template fix.
 3. **Alert rule:** page (or gatus check) when `ai_meter_upstream_model_state_reads_total` ok-rate drops / failed spikes — closes the silent-404 class permanently.
-4. **Explain the 96 silent failures** (b.2): why the fixed binary logs no "model-state read failed" lines — likely timeout-vs-status logging policy upstream; one-line doc or fix.
+4. **~~Explain the 96 silent failures~~ SUPERSEDED (invalid premise — my own `--since` midnight-trap query; logging is deliberate once-per-episode):** the residual ask moved to f.3's alarm rule and f.16's rate watch.
 5. **TTFT live proof** for ai-meter #4 (a stream with ttft capture through the meter; the brain is warm during the day).
 6. **Storm-day stability note:** CI-runner cache over the USB buildcache drives the guard-trip cycles (13/90 min at worst, PSI 92%) — root fix is moving that cache to NVMe (storage owner decision; freeze-#68 class).
 7. **Doctrine refinement candidate (owner):** with parallel sessions storming the box, the 60-min trip-free gate can block a whole day for one-line fixes — consider a "cosmetic fix rides the fleet deploy by default" rule (this session's effective outcome) or a quieter maintenance-window path.
@@ -82,6 +82,6 @@ Per the report convention, the direct follow-ups from §f land in the domain lib
 
 - monitoring.md: alert/freshness rule for model-state reads (f.3) + TTFT live proof (f.5)
 - ai-stack.md: llama-chat reasoning_tokens=0 diagnosis (f.2)
-- upstream.md: silent-failure logging gap (f.4) + auto-settle proposal (f.8)
+- upstream.md: auto-settle proposal (f.8) — the "silent logging" row minted at authoring was REMOVED after verification disproved it (b.2 correction)
 - stability.md: CI-runner cache on USB buildcache as the storm driver (f.6)
 - "Deliberately not harvested": f.1 (owner question, not an agent row), f.2's owner-facing part (g.3), f.7/f.12 (owner doctrine calls), f.14/f.15/f.18 (session hygiene), f.20 (folded into this report itself).
