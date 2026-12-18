@@ -733,7 +733,13 @@ if want netbird; then
       ok "NetBird is connected (Daemon status: Connected)"
       info "mesh: address $(netbird_says '.netbirdIp // "?"'), name $(netbird_says '.fqdn // "?"'); control plane $(netbird_says '.management.url // "?"'): $(netbird_says 'if .management.connected then "connected" else "not connected" end'), signal $(netbird_says 'if .signal.connected then "connected" else "not connected" end'); relays $(netbird_says '.relays.available // 0') of $(netbird_says '.relays.total // 0') available; peers $(netbird_says '.peers.connected // 0') of $(netbird_says '.peers.total // 0') connected"
       info "peers: $(netbird_says '[.peers.details[]? | "\(.fqdn) \(.status) (\(.connectionType))"] | join("; ")' | cut -c1-300)"
-      has "the daemon asks the control plane the configuration names" "NB_MANAGEMENT_URL=$netbird_management" "$(systemctl show -p Environment --value "$netbird_unit" 2>/dev/null)"
+      # The control plane rides the client's command line: the wrapper is a
+      # makeWrapper script whose --set-default names NB_MANAGEMENT_URL (the
+      # daemon unit's own environment does not carry it, 2026-12-18). A
+      # daemon that was logged in keeps it in its stored configuration too.
+      netbird_wrapper="$(systemctl show -p ExecStart --value "$netbird_unit" 2>/dev/null | sed -n 's/.*path=\([^ ;]*\).*/\1/p')"
+      netbird_control_plane_pattern="$(printf '%s' "$netbird_management" | sed -e 's/[.[\*^$]/\\&/g')"
+      has "the client's command names the control plane ($netbird_management)" "NB_MANAGEMENT_URL-['\"]?${netbird_control_plane_pattern}" "$(cat "$netbird_wrapper" 2>/dev/null)"
       equals "the mesh interface is up ($netbird_interface)" up "$(cat "/sys/class/net/$netbird_interface/operstate" 2>/dev/null)"
       netbird_config="$(cat "/etc/$netbird_cli/config.d/50-nixos.json" 2>/dev/null)"
       if [[ $netbird_mesh != true ]]; then
