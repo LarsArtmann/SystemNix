@@ -105,13 +105,15 @@ let
     ) recipients
     + "    mac: ENC[AES256_GCM,data:x]\nclient_key: ENC[AES256_GCM,data:y]\n";
   # The real module over the files a case brings: the `.sops.yaml` text, the
-  # client key's text, and the registration file's text ("" for a file
-  # encrypted for nobody, null for no file at all).
+  # client key's text, the registration file's text ("" for a file
+  # encrypted for nobody, null for no file at all) and the NetBird setup
+  # key's text (null for no file at all).
   evaluated =
     {
       sopsYamlText,
       keyFileText,
       registrationFileText ? null,
+      netbirdFileText ? null,
       extra ? [ ],
     }:
     (lib.nixosSystem {
@@ -134,6 +136,9 @@ let
         broadwell.forgejoRunner.registrationFile = pkgs.writeText "forgejo-runner-broadwell.yaml" registrationFileText;
       }
       ++ lib.optional (registrationFileText == null) { broadwell.forgejoRunner.registrationFile = null; }
+      ++ lib.optional (netbirdFileText != null) {
+        broadwell.netbird.setupKeyFile = pkgs.writeText "netbird-broadwell.yaml" netbirdFileText;
+      }
       ++ extra;
     }).config;
   ruleWith =
@@ -146,6 +151,12 @@ let
     }).broadwell.forgejoRunner.registrationArmed;
   armedWith = sopsYamlText: keyFileText: (ruleWith sopsYamlText keyFileText).clientKeyArmed;
   recipientWith = sopsYamlText: keyFileText: (ruleWith sopsYamlText keyFileText).ageRecipient;
+  netbirdArmedWith =
+    sopsYamlText: netbirdFileText:
+    (evaluated {
+      inherit sopsYamlText netbirdFileText;
+      keyFileText = "";
+    }).broadwell.netbird.armed;
 
   # Every runner pin is a function of a configuration. `cases` asks each one
   # of the installed configuration, and again of one whose fact is broken on
@@ -635,10 +646,7 @@ let
   # A script's lines without its shebang and its newline at the end (an
   # indented string leaves an empty last line as well).
   bodyLinesOf =
-    text:
-    lib.drop 1 (
-      lib.splitString "\n" (lib.removeSuffix "\n" (lib.removeSuffix "\n" text))
-    );
+    text: lib.drop 1 (lib.splitString "\n" (lib.removeSuffix "\n" (lib.removeSuffix "\n" text)));
   autostartBodyOf =
     config:
     lib.concatStringsSep "\n" (
@@ -765,6 +773,282 @@ let
     name = "desktop pin refuses ${mutation.fact}";
     pass = !(desktopPins.${mutation.pin} (brokenConfig mutation.module));
   }) desktopMutations;
+
+  # The NetBird client (platforms/nixos/broadwell/netbird.nix). The installed
+  # configuration declares it and holds no enrollment key (the owner mints
+  # one), so `installed` is asked for the shape of a machine that is declared
+  # and not enrolled: the daemon, and no login. The enrolled shape, with the
+  # login, is read from the real module over a file armed for a fixture
+  # recipient (the way the arming rule is read); that evaluation imports no
+  # sops-nix, so what the secret is asked of `installed` alone.
+  netbirdOf = config: config.broadwell.netbird;
+  netbirdClientOf = config: config.services.netbird.clients.broadwell;
+  netbirdLoginOf = config: config.systemd.services.${config.broadwell.netbird.loginUnit};
+  netbirdLoginScriptOf =
+    config: lib.unsafeDiscardStringContext ((netbirdLoginOf config).script or "");
+  netbirdPins = {
+    declared = config: (netbirdOf config).enable;
+    daemonUnit = config: (netbirdOf config).unit == "netbird-broadwell.service";
+    loginUnit = config: (netbirdOf config).loginUnit == "netbird-broadwell-login.service";
+    interface = config: (netbirdOf config).interface == "nb-broadwell";
+    controlPlane = config: (netbirdOf config).managementUrl == "https://netbird.larsartmann.cloud";
+    notArmed = config: (netbirdOf config).armed == false;
+    noKeyFile = config: (netbirdOf config).setupKeyFile == null;
+    whereTheKeyRenders = config: (netbirdOf config).setupKeyPath == "/run/secrets/netbird_setup_key";
+    oneClient = config: builtins.attrNames config.services.netbird.clients == [ "broadwell" ];
+    daemonWantedByTheTarget =
+      config: config.systemd.services.netbird-broadwell.wantedBy == [ "multi-user.target" ];
+    daemonRestarts =
+      config: config.systemd.services.netbird-broadwell.serviceConfig.Restart == "always";
+    noSecret = config: !(config.sops.secrets ? netbird_setup_key);
+    noLogin = config: (netbirdClientOf config).login.enable == false;
+    noLoginScript = config: ((netbirdLoginOf config).serviceConfig.ExecStart or null) == null;
+    urlRidesTheEnvironment =
+      config:
+      ((netbirdClientOf config).environment.NB_MANAGEMENT_URL or null)
+      == "https://netbird.larsartmann.cloud";
+    noUrlInTheConfigFile =
+      config:
+      !(netbirdClientOf config).config ? ManagementUrl
+      && !(netbirdClientOf config).config ? ManagementURL;
+    routesNothing = config: (netbirdClientOf config).config.DisableClientRoutes == true;
+    managesNoDns = config: (netbirdClientOf config).config.DisableDNS == true;
+    clientRoutesOnly = config: config.services.netbird.useRoutingFeatures == "client";
+    reversePathIsLoose = config: config.networking.firewall.checkReversePath == "loose";
+    theInterfaceIsUnmanaged =
+      config: builtins.elem "interface-name:nb-broadwell" config.networking.networkmanager.unmanaged;
+  };
+  netbirdCases = map (pin: {
+    name = "netbird, declared and not enrolled: ${pin}";
+    pass = netbirdPins.${pin} installed;
+  }) (builtins.attrNames netbirdPins);
+
+  # The enrolled shape: the client enabled, a setup key file encrypted for
+  # the recipient the fixture `.sops.yaml` binds to `&broadwell`.
+  netbirdEnrolledFiles = {
+    sopsYamlText = sopsYaml (recipient "b");
+    keyFileText = "";
+    netbirdFileText = keyFile [ (recipient "b") ];
+  };
+  netbirdEnrolled =
+    (evaluated (
+      netbirdEnrolledFiles
+      // {
+        extra = [ { broadwell.netbird.enable = true; } ];
+      }
+    )).config;
+  brokenEnrolled =
+    module:
+    (evaluated (
+      netbirdEnrolledFiles
+      // {
+        extra = [
+          { broadwell.netbird.enable = true; }
+          module
+        ];
+      }
+    )).config;
+  netbirdLoginPins = {
+    armed = config: (netbirdOf config).armed;
+    loginIsOn = config: (netbirdClientOf config).login.enable;
+    loginReadsTheRenderedKey =
+      config: (netbirdClientOf config).login.setupKeyFile == "/run/secrets/netbird_setup_key";
+    loginIsWantedByTheTarget = config: (netbirdLoginOf config).wantedBy == [ "multi-user.target" ];
+    loginFollowsTheTarget = config: builtins.elem "multi-user.target" (netbirdLoginOf config).after;
+    loginFollowsTheDaemon =
+      config: builtins.elem "netbird-broadwell.service" (netbirdLoginOf config).after;
+    loginNeedsTheDaemon =
+      config: builtins.elem "netbird-broadwell.service" (netbirdLoginOf config).requires;
+    loginEndsInactive = config: (netbirdLoginOf config).serviceConfig.RemainAfterExit == false;
+    loginTriesAgain = config: (netbirdLoginOf config).serviceConfig.Restart == "on-failure";
+    loginTriesAgainHalfAMinuteLater = config: (netbirdLoginOf config).serviceConfig.RestartSec == "30";
+    loginHasNoStartLimit = config: (netbirdLoginOf config).serviceConfig.StartLimitIntervalSec == 0;
+    loginIsBounded = config: (netbirdLoginOf config).serviceConfig.TimeoutStartSec == "2min";
+    theWaitIsBounded =
+      config:
+      lib.hasInfix "deadline=$((SECONDS + 100))" (netbirdLoginScriptOf config)
+      && lib.hasInfix "exit 75" (netbirdLoginScriptOf config);
+    everyStateThatNeedsALoginIsOne =
+      config:
+      builtins.all (word: lib.hasInfix word (netbirdLoginScriptOf config)) [
+        "NeedsLogin"
+        "LoginFailed"
+        "SessionExpired"
+      ];
+    theKeyIsReadByTheDaemon =
+      config:
+      !lib.hasInfix "--setup-key" (netbirdLoginScriptOf config)
+      && builtins.any (credential: lib.hasPrefix "setup-key:" credential) (
+        (netbirdLoginOf config).serviceConfig.LoadCredential
+      );
+    theKeyIsNeverEchoed = config: !lib.hasInfix "set -x" (netbirdLoginScriptOf config);
+    theScriptAsksTheDaemonFirst = config: lib.hasInfix " status " (netbirdLoginScriptOf config);
+  };
+  netbirdLoginCases = map (pin: {
+    name = "netbird, enrolled: ${pin}";
+    pass = netbirdLoginPins.${pin} netbirdEnrolled;
+  }) (builtins.attrNames netbirdLoginPins);
+  # The mutations carry mkOverride 0 where the module's definition is a
+  # mkForce (the shape nixpkgs gives the login unit), and mkForce where it is
+  # plain: two plain definitions of one value are a conflict, an error
+  # instead of a pin.
+  netbirdLoginMutations = [
+    {
+      fact = "a login wanted only by the daemon (the nixpkgs shape systemd 261.3 never queued)";
+      pin = "loginIsWantedByTheTarget";
+      module = {
+        systemd.services.netbird-broadwell-login.wantedBy = lib.mkOverride 0 [
+          "netbird-broadwell.service"
+        ];
+      };
+    }
+    {
+      fact = "a login not ordered after the target";
+      pin = "loginFollowsTheTarget";
+      module = {
+        systemd.services.netbird-broadwell-login.after = lib.mkOverride 0 [ "netbird-broadwell.service" ];
+      };
+    }
+    {
+      fact = "a login that does not need the daemon";
+      pin = "loginNeedsTheDaemon";
+      module = {
+        systemd.services.netbird-broadwell-login.requires = lib.mkOverride 0 [ ];
+      };
+    }
+    {
+      fact = "a login that stays active (so it would never ask again)";
+      pin = "loginEndsInactive";
+      module = {
+        systemd.services.netbird-broadwell-login.serviceConfig.RemainAfterExit = lib.mkOverride 0 true;
+      };
+    }
+    {
+      fact = "a login that is not tried again";
+      pin = "loginTriesAgain";
+      module = {
+        systemd.services.netbird-broadwell-login.serviceConfig.Restart = lib.mkForce "no";
+      };
+    }
+    {
+      fact = "a login with a start limit";
+      pin = "loginHasNoStartLimit";
+      module = {
+        systemd.services.netbird-broadwell-login.serviceConfig.StartLimitIntervalSec = lib.mkForce 600;
+      };
+    }
+    {
+      fact = "an unbounded login";
+      pin = "loginIsBounded";
+      module = {
+        systemd.services.netbird-broadwell-login.serviceConfig.TimeoutStartSec = lib.mkForce "infinity";
+      };
+    }
+    {
+      fact = "a login whose wait for the daemon has no bound (the nixpkgs script)";
+      pin = "theWaitIsBounded";
+      module = {
+        systemd.services.netbird-broadwell-login.script = lib.mkOverride 0 ''
+          status() { x status 2>&1 || :; }
+          until status | grep --quiet ': Connected\|NeedsLogin'; do sleep 1; done
+          if status | grep --quiet 'NeedsLogin'; then x up; fi
+        '';
+      };
+    }
+    {
+      fact = "a login that treats NeedsLogin alone as a state to log in from";
+      pin = "everyStateThatNeedsALoginIsOne";
+      module = {
+        systemd.services.netbird-broadwell-login.script = lib.mkOverride 0 ''
+          status() { x status 2>&1 || :; }
+          deadline=$((SECONDS + 100))
+          until status | grep --quiet ': Connected\|NeedsLogin'; do
+            if (( SECONDS >= deadline )); then exit 75; fi
+            sleep 2
+          done
+          if ! status | grep --quiet ': Connected'; then x up; fi
+        '';
+      };
+    }
+    {
+      fact = "a login that passes the key on the command line";
+      pin = "theKeyIsReadByTheDaemon";
+      module = {
+        systemd.services.netbird-broadwell-login.script = lib.mkOverride 0 ''
+          deadline=$((SECONDS + 100))
+          until x status 2>&1 | grep --quiet ': Connected\|NeedsLogin\|LoginFailed\|SessionExpired'; do
+            if (( SECONDS >= deadline )); then exit 75; fi
+            sleep 2
+          done
+          if ! x status 2>&1 | grep --quiet ': Connected'; then x up --setup-key "$(cat "$NB_SETUP_KEY_FILE")"; fi
+        '';
+      };
+    }
+    {
+      fact = "a login that echoes its commands";
+      pin = "theKeyIsNeverEchoed";
+      module = {
+        systemd.services.netbird-broadwell-login.script = lib.mkOverride 0 "set -x\nstatus() { x status 2>&1 || :; }\ndeadline=$((SECONDS + 100))\nexit 75";
+      };
+    }
+    {
+      fact = "a login that is off although the key is armed";
+      pin = "loginIsOn";
+      module = {
+        services.netbird.clients.broadwell.login.enable = lib.mkForce false;
+      };
+    }
+    {
+      fact = "a login that reads another file";
+      pin = "loginReadsTheRenderedKey";
+      module = {
+        services.netbird.clients.broadwell.login.setupKeyFile = lib.mkForce "/etc/another-key";
+      };
+    }
+    {
+      fact = "a control plane URL in the client's configuration (netbird 0.80 and later crash on it)";
+      pin = "noUrlInTheConfigFile";
+      module = {
+        services.netbird.clients.broadwell.config.ManagementUrl = "https://netbird.larsartmann.cloud";
+      };
+    }
+    {
+      fact = "another control plane";
+      pin = "urlRidesTheEnvironment";
+      module = {
+        services.netbird.clients.broadwell.environment.NB_MANAGEMENT_URL =
+          lib.mkForce "https://netbird.example";
+      };
+    }
+    {
+      fact = "a client that takes the mesh's routes and DNS";
+      pin = "routesNothing";
+      module = {
+        broadwell.netbird.useMeshNetwork = true;
+      };
+    }
+    {
+      fact = "a client that takes the mesh's DNS";
+      pin = "managesNoDns";
+      module = {
+        broadwell.netbird.useMeshNetwork = true;
+      };
+    }
+    {
+      fact = "a client that forwards (a routing peer)";
+      pin = "clientRoutesOnly";
+      module = {
+        services.netbird.useRoutingFeatures = lib.mkForce "server";
+      };
+    }
+  ];
+  netbirdLoginMutationCases = map (mutation: {
+    name = "netbird pin refuses ${mutation.fact}";
+    pass =
+      !((netbirdLoginPins.${mutation.pin} or netbirdPins.${mutation.pin}) (
+        brokenEnrolled mutation.module
+      ));
+  }) netbirdLoginMutations;
 
   cases = [
     {
@@ -1033,6 +1317,9 @@ let
   ++ mutationCases
   ++ desktopCases
   ++ desktopMutationCases
+  ++ netbirdCases
+  ++ netbirdLoginCases
+  ++ netbirdLoginMutationCases
   ++ [
     {
       # The label is refused where it is written, before anything is built.
@@ -1060,6 +1347,28 @@ let
       pass =
         registrationArmedWith (sopsYaml null) (keyFile [ (recipient "b") ]) == false
         && registrationArmedWith (sopsYaml (recipient "n")) (keyFile [ (recipient "b") ]) == false;
+    }
+    {
+      name = "netbird arming rule: no setup key file, not armed";
+      pass = netbirdArmedWith (sopsYaml (recipient "b")) null == false;
+    }
+    {
+      name = "netbird arming rule: anchor registered, file encrypted for nobody, not armed";
+      pass = netbirdArmedWith (sopsYaml (recipient "b")) "" == false;
+    }
+    {
+      name = "netbird arming rule: anchor registered, file not encrypted for it, not armed";
+      pass = netbirdArmedWith (sopsYaml (recipient "b")) (keyFile [ (recipient "e") ]) == false;
+    }
+    {
+      name = "netbird arming rule: anchor registered and file encrypted for it, armed";
+      pass = netbirdArmedWith (sopsYaml (recipient "b")) (keyFile [ (recipient "b") ]);
+    }
+    {
+      name = "netbird arming rule: no anchor, file encrypted for the key of a former installation, not armed";
+      pass =
+        netbirdArmedWith (sopsYaml null) (keyFile [ (recipient "b") ]) == false
+        && netbirdArmedWith (sopsYaml (recipient "n")) (keyFile [ (recipient "b") ]) == false;
     }
   ];
   broken = map (case: case.name) (builtins.filter (case: !case.pass) cases);
