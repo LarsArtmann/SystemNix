@@ -514,7 +514,7 @@ Queue harvest of this session: one row minted ("Execute the local-DNS plan, tier
 - **2026-12-17, follow-ups minted by the execution** (kept here, not as queue rows; the queue holds the tier 1 row):
   - Wire `scripts/test-dns-zone-parity.sh` into the flake checks next to `integration-manifest-loader-selftest` (`flake/parts/checks/`, one explicit leg): today the selftest runs only by hand. Needs one eval.
   - Give the integration manifest a `hosts` section (the addresses of `local-network.nix`: `lanIP`, gateway, VIP, peer), so `scripts/dns-zone-parity.sh` stops stating the three resolver addresses as literals (the fourth place for LAN addresses today).
-  - Extend the selftest: a resolver that does not answer (`NOANSWER`), the AAAA, PTR and TXT answer parsing, and `--loop`.
+  - Extend the selftest: done 2026-12-18. Legs 6 to 9 pin the AAAA, PTR and TXT answer parsing, a silent resolver (`NOANSWER`), NXDOMAIN and `--loop`; the loop drill now exits 1 when any round differed.
   - Explain the two restarts of dnsblockd without a deploy log (2026-12-14 07:40 and 2026-12-16 21:12): a manual restart or a raw switch; read the sudo journal before claiming either.
 
 - **2026-12-18, T03 in flight (D9 decided: yes, the owner, 2026-12-17):**

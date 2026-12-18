@@ -17,7 +17,8 @@
 # platforms/nixos/system/dns-blocker-config.nix and platforms/nixos/rpi3/.
 #
 # Exit codes: 0 = every resolver answered the same (a missing manifest is a
-# WARN); 1 = at least one DIFF; 2 = usage error.
+# WARN); 1 = at least one DIFF, in one run or in any round of a --loop drill;
+# 2 = usage error.
 set -euo pipefail
 
 DEFAULT_RESOLVERS="192.168.1.53,127.0.0.1,192.168.1.151"
@@ -121,7 +122,7 @@ run_once() {
 }
 
 main() {
-  local deadline log state
+  local deadline log state worst=0
   if [ "$loop_seconds" -eq 0 ]; then
     run_once
     return $?
@@ -132,9 +133,12 @@ main() {
   while [ "$SECONDS" -lt "$deadline" ]; do
     state=DIFF
     run_once >>"$log" 2>&1 && state=OK
+    [ "$state" = OK ] || worst=1
     printf '%s %s (log: %s)\n' "$(date '+%H:%M:%S')" "$state" "$log"
     sleep 5
   done
+  # The drill's verdict is the worst round, so a caller can gate on it.
+  return "$worst"
 }
 
 main
