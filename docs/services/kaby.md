@@ -315,6 +315,11 @@ cables it ships (`P8` and `P4+4`); its rail table puts CPU1 on `12V2` and CPU2 b
 is the one the board was wired to when it worked; "Only use original be quiet! power cables ... Using not be quiet!
 power cables or cables of older power supply unit series may lead to defects"; and nothing but the overclocking key
 belongs in the `OCK` socket.
+The flash itself ran that morning (one press, the LED beside the button blinked for some minutes and went off, the
+digits `00` while it ran), the CMOS was cleared after it, and the start stayed `00` with and without the Crucial,
+`CPU_PWR1` plugged and `CPU_PWR2` empty (owner). The video read at 30 frames a second: the display's first lit frame
+already reads `00` and no other code follows, so the CPU never runs the firmware; a reflashed BIOS, the knob, the drive
+and the CPU cable are ruled out, and what is left is the start chain of board, CPU's power and CPU.
 
 **What evo-x2 can hold of that without the box:** `checks.x86_64-linux.kaby-initrd-modules` reads the module files of
 the installed host's real initrd against the names `hardware.nix` declares, and `checks.x86_64-linux.kaby-fallback-boot`
