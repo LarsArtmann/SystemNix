@@ -742,6 +742,32 @@ if want netbird; then
       ok "NetBird is connected (Daemon status: Connected)"
       info "mesh: address $(netbird_says '.netbirdIp // "?"'), name $(netbird_says '.fqdn // "?"'); control plane $(netbird_says '.management.url // "?"'): $(netbird_says 'if .management.connected then "connected" else "not connected" end'), signal $(netbird_says 'if .signal.connected then "connected" else "not connected" end'); relays $(netbird_says '.relays.available // 0') of $(netbird_says '.relays.total // 0') available; peers $(netbird_says '.peers.connected // 0') of $(netbird_says '.peers.total // 0') connected"
       info "peers: $(netbird_says '[.peers.details[]? | "\(.fqdn) \(.status) (\(.connectionType))"] | join("; ")' | cut -c1-300)"
+      # A peer is `Idle` until the first packet reaches it: the client
+      # connects a peer lazily (the laptop read four Idle peers while
+      # connected, and two pings made two of them `Connected P2P`,
+      # 2026-12-18).
+      netbird_idle="$(netbird_says '[.peers.details[]? | select(.status == "Idle") | .fqdn] | join(", ")' | cut -c1-200)"
+      [[ -z $netbird_idle ]] || info "an Idle peer is one no packet has reached yet; the client connects a peer at its first packet (idle: $netbird_idle)"
+      # The data plane is asked with one ping: a daemon may be
+      # connected to its control plane while no packet reaches a peer.
+      # evo-x2 is asked, the machine on this LAN; its address is read from
+      # the daemon's own list. Silence is information, not a failure: a
+      # peer that is off is not this machine's fault, and the connection
+      # above is this machine's verdict.
+      netbird_probe_peer="evo-x2"
+      netbird_probe_ip="$(netbird_says "[.peers.details[]? | select(.fqdn | split(\".\")[0] == \"$netbird_probe_peer\") | .netbirdIp] | first // \"\"" | cut -d/ -f1)"
+      if [[ -z $netbird_probe_ip ]]; then
+        info "the mesh's data plane is not probed: the control plane lists no peer $netbird_probe_peer"
+      else
+        netbird_ping="$(ping -c 3 -W 3 "$netbird_probe_ip" 2>&1 || true)"
+        netbird_answered="$(sed -n 's/^.* \([0-9][0-9]*\) received.*/\1/p' <<<"$netbird_ping" | tail -n 1)"
+        netbird_rtt="$(sed -n 's#^rtt min/avg/max/mdev = [0-9.]*/\([0-9.]*\)/.*#\1#p' <<<"$netbird_ping" | tail -n 1)"
+        if [[ ${netbird_answered:-0} -ge 1 ]]; then
+          ok "the mesh carries packets: $netbird_probe_peer ($netbird_probe_ip) answered $netbird_answered of 3 pings${netbird_rtt:+, ${netbird_rtt} ms average}"
+        else
+          info "the mesh carried no packet to $netbird_probe_peer ($netbird_probe_ip): 0 of 3 pings answered (a peer that is off answers nothing; this machine's own connection is the verdict above)"
+        fi
+      fi
       # The control plane rides the client's command line: the wrapper is a
       # makeWrapper script whose --set-default names NB_MANAGEMENT_URL (the
       # daemon unit's own environment does not carry it, 2026-12-18). A
@@ -796,6 +822,25 @@ if want netbird; then
       # carries the debug bundle's environment); what a login has and a stub
       # has not is its ExecStart.
       check "no login is declared: no enrollment key is armed" test -z "$(systemctl show -p ExecStart --value "$netbird_login_unit" 2>/dev/null | tr -d '{}')"
+    fi
+    # The watchdog (the same module): a timer asks every five minutes
+    # whether this machine is still a peer, and restarts the daemon after
+    # three runs without a connection, at most once an hour. Its timer must
+    # be active and its last run must not have failed: a script that cannot
+    # read its state fails, a lost connection does not (that is counted,
+    # and the connection itself is the verdict above). What it alerted this
+    # boot is shown, priority err alone.
+    netbird_watch_timer="${netbird_unit%.service}-watch.timer"
+    if systemctl cat "$netbird_watch_timer" >/dev/null 2>&1; then
+      equals "the NetBird watchdog's timer is active ($netbird_watch_timer)" active "$(systemctl is-active "$netbird_watch_timer" 2>/dev/null)"
+      equals "the NetBird watchdog's last run did not fail" success "$(systemctl show -p Result --value "${netbird_watch_timer%.timer}" 2>/dev/null)"
+      netbird_watch_alerts="$(journalctl -u "${netbird_watch_timer%.timer}" -b -p err --no-pager -q -o cat 2>/dev/null | grep -c .)"
+      info "the watchdog's alerts this boot: $netbird_watch_alerts"
+      if [[ ${netbird_watch_alerts:-0} -gt 0 ]]; then
+        journalctl -u "${netbird_watch_timer%.timer}" -b -p err --no-pager -q -o cat -n 3 2>/dev/null | sed 's/^/      /'
+      fi
+    else
+      info "no NetBird watchdog on the running system: a generation from before it (the switch brings it)"
     fi
   fi
 fi
