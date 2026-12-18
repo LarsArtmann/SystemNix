@@ -296,7 +296,9 @@ The BIOS stick (2026-12-18 09:00, with the owner's yes): `7A57v17` from `https:/
 `$MS1E7A57IMS170`) copied as `MSI.ROM` into the root of one 4 GiB FAT32 partition on the former `rpi3-dns` installer stick
 (a SanDisk 3.2Gen1 of 123 GB; its image was the Pi's, `nixos-system-rpi3-dns-sd-card-27.05.20261201`, rebuildable with
 `nix run .#rpi3-image`), read back with the same checksum. The port for it is the rear USB 2.0 socket printed "BIOS
-FLASHBACK+", right of the Clear CMOS button and beside the HDMI; the button `FLASHB1` sits on the board's right edge.
+FLASHBACK+", right of the Clear CMOS button and beside the HDMI; the button `FLASHB1` sits on the board's right edge
+under the 24-pin and the front-USB headers, directly below the upright `M2_2` slot and above `M2_3` and the SATA ports
+(overview page 25); one press starts it, and the LED beside it flashes until the flash is done.
 An agent shell runs the setuid `sudo` only through a script file or `bash -c` (`/run/wrappers/bin/sudo`, mode 4111: the
 tool shell's own `exec` opens the file and is refused), and `udisksctl` refuses it without a password.
 The owner's photos of 2026-12-18 (Immich, 26 pictures and a 28-second video, read by me): the stick sits in the rear
