@@ -300,13 +300,19 @@ FLASHBACK+", right of the Clear CMOS button and beside the HDMI; the button `FLA
 An agent shell runs the setuid `sudo` only through a script file or `bash -c` (`/run/wrappers/bin/sudo`, mode 4111: the
 tool shell's own `exec` opens the file and is refused), and `udisksctl` refuses it without a password.
 The owner's photos of 2026-12-18 (Immich, 26 pictures and a 28-second video, read by me): the stick sits in the rear
-port printed "BIOS FLASHBACK+"; the power supply is a be quiet! Dark Power 12 (`BN314`) whose socket column reads, top to
-bottom, mainboard, `P8/P4`, `PCIe 4`, `PCIe 2`, `Drives`; in the 09:06 picture `P8/P4`, `PCIe 4` and `PCIe 2` were empty
-because the CPU cable sat in the second `P8/P4` socket (owner), and the owner moved it back to the first at 09:30; the
+port printed "BIOS FLASHBACK+"; the power supply is a be quiet! Dark Power 12 750 W (`BN314`) whose socket column reads, top to
+bottom, mainboard, `P8/P4`, `PCIe 4`, `PCIe 2`, `Drives` (labels read from the photo); in the 09:06 picture `P8/P4`,
+`PCIe 4` and `PCIe 2` were empty because the CPU cable sat in the second `P8/P4` socket (owner), and the owner moved
+it back to the first at 09:30; the
 cooler block is off and the CPU sits in its socket under the closed load plate; the card is seated with both power plugs;
 the 24-pin cable is in. The video shows the start: the memory LEDs and the board's lighting come on at once, the fans
 spin, the digits read `00` from the first frame on them, and one LED beside them stays lit. So the board is powered and
 turns on; only the CPU does not start. The blind flash was the next step, the knob to be back on `0` before any power on.
+That power supply's manual (read by a research agent, text only): two `P8/P4` CPU sockets, each for one of the two CPU
+cables it ships (`P8` and `P4+4`); its rail table puts CPU1 on `12V2` and CPU2 beside the PCIe sockets, so the first socket
+is the one the board was wired to when it worked; "Only use original be quiet! power cables ... Using not be quiet!
+power cables or cables of older power supply unit series may lead to defects"; and nothing but the overclocking key
+belongs in the `OCK` socket.
 
 **What evo-x2 can hold of that without the box:** `checks.x86_64-linux.kaby-initrd-modules` reads the module files of
 the installed host's real initrd against the names `hardware.nix` declares, and `checks.x86_64-linux.kaby-fallback-boot`

@@ -1,3 +1,9 @@
+## Local DNS: census measured, T03 proven on both resolvers but not landed after a wasted calm window, selftest doubled
+
+Report: [2026-12-18_09-31_local-dns-census-measured-t03-proven-not-landed-after-a-wasted-calm-window-selftest-doubled-full-status-self-review.md](./2026-12-18_09-31_local-dns-census-measured-t03-proven-not-landed-after-a-wasted-calm-window-selftest-doubled-full-status-self-review.md)
+
+The live census of evo-x2 (`35a130748`): 38 catalog entries (28 with a subdomain), 95 integration entries (54 with a subdomain), 58 names in the hand-list, 123 records served identically by both resolvers; 29 integration subdomains have no catalog entry, so completing the catalog is 29 entries of work, and `logs` is the one name no registry owns. T03 (true records for `evo-x2`, `rpi3-dns`, `lan-router`, decision D9) is complete in a worktree and proven as far as the real record evaluations of both resolvers; its landing waits for a calm IO window behind a corrected unit. Three of 27 tasks are done.
+
 ## Display-manager heal follow-up: fixture, eval pins and runbook in tree; durable deploy still blocked by another session's stale vendorHashes; live PAM path old, `/run` drop-in holding (2026-12-18 07:04)
 
 Report: [2026-12-18_07-04_display-manager-heal-fixture-eval-pins-runbook-landed-in-tree-durable-deploy-still-blocked-stale-vendorhashes-live-dropin-holding-full-status-self-review.md](./2026-12-18_07-04_display-manager-heal-fixture-eval-pins-runbook-landed-in-tree-durable-deploy-still-blocked-stale-vendorhashes-live-dropin-holding-full-status-self-review.md)
