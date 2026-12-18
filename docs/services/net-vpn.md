@@ -62,6 +62,18 @@ Rollout plan: `docs/planning/2026-09-30_04-51_netbird-larsartmann-cloud-rollout.
   `^platforms/nixos/secrets/netbird-rpi3\.yaml$`, evo-x2 + rpi3 recipients),
   then `nix run .#deploy-rpi3`. Runbook: `docs/services/rpi3-dns.md`
   "NetBird mesh client".
+- **Third client: broadwell, the laptop** (in tree and live since 2026-12-18). It is
+  declared by its own module, `platforms/nixos/broadwell/netbird.nix`, not by
+  `services.netbird-client`: unit `netbird-broadwell`, interface `nb-broadwell`, the
+  self-hosted control plane `https://netbird.larsartmann.cloud`, and neither routes
+  nor DNS from the mesh (`DisableClientRoutes`, `DisableDNS`: the laptop keeps the
+  LAN's resolvers and its own default route). Mesh address `100.112.225.2/16`, name
+  `broadwell.vpn.larsartmann.cloud`. Its key file is
+  `platforms/nixos/secrets/netbird-broadwell.yaml` (one key, `netbird_setup_key`; the
+  `.sops.yaml` rule names `&broadwell` and `&evo-x2` as recipients), and the module
+  arms the login while that file exists. The file stays after the enrollment, as
+  evo-x2's does. How to enroll the laptop again, the watch that keeps it connected,
+  and how the first deploy went: `docs/services/broadwell.md` "NetBird".
 - **DNS prerequisite** (fixed 2026-10-02): `netbird.`/`relay.larsartmann.cloud`
   resolve on the LAN/VPN only via explicit `cloudPublicRecords`
   (platforms/common/dns-local.nix → dnsblockd localRecords on BOTH evo-x2 and
