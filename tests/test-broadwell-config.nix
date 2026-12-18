@@ -795,23 +795,29 @@ let
     config: config.systemd.services.${lib.removeSuffix ".service" config.broadwell.netbird.loginUnit};
   netbirdLoginScriptOf =
     config: lib.unsafeDiscardStringContext ((netbirdLoginOf config).script or "");
+  # Whether the tree holds the laptop's enrollment key: a fact of the file
+  # alone, as the module reads it. The pins on the installed configuration
+  # follow it, so they hold before the key is minted, while it is armed, and
+  # after the file is trashed.
+  netbirdKeyIsArmed = builtins.pathExists ../platforms/nixos/secrets/netbird-broadwell.yaml;
   netbirdPins = {
     declared = config: (netbirdOf config).enable;
     daemonUnit = config: (netbirdOf config).unit == "netbird-broadwell.service";
     loginUnit = config: (netbirdOf config).loginUnit == "netbird-broadwell-login.service";
     interface = config: (netbirdOf config).interface == "nb-broadwell";
     controlPlane = config: (netbirdOf config).managementUrl == "https://netbird.larsartmann.cloud";
-    notArmed = config: (netbirdOf config).armed == false;
-    noKeyFile = config: (netbirdOf config).setupKeyFile == null;
+    armedAsTheFileSays = config: (netbirdOf config).armed == netbirdKeyIsArmed;
+    keyFileAsTheFileSays = config: ((netbirdOf config).setupKeyFile != null) == netbirdKeyIsArmed;
     whereTheKeyRenders = config: (netbirdOf config).setupKeyPath == "/run/secrets/netbird_setup_key";
     oneClient = config: builtins.attrNames config.services.netbird.clients == [ "broadwell" ];
     daemonWantedByTheTarget =
       config: config.systemd.services.netbird-broadwell.wantedBy == [ "multi-user.target" ];
     daemonRestarts =
       config: config.systemd.services.netbird-broadwell.serviceConfig.Restart == "always";
-    noSecret = config: !(config.sops.secrets ? netbird_setup_key);
-    noLogin = config: (netbirdClientOf config).login.enable == false;
-    noLoginScript = config: ((netbirdLoginOf config).serviceConfig.ExecStart or null) == null;
+    secretAsTheFileSays = config: (config.sops.secrets ? netbird_setup_key) == netbirdKeyIsArmed;
+    loginAsTheFileSays = config: (netbirdClientOf config).login.enable == netbirdKeyIsArmed;
+    # Once the file is there, the login is the module's own (wanted by the target, no start limit).
+    onceArmedTheLoginIsTheModules = config: !netbirdKeyIsArmed || (builtins.elem "multi-user.target" (netbirdLoginOf config).wantedBy && (netbirdLoginOf config).unitConfig.StartLimitIntervalSec == 0);
     urlRidesTheEnvironment =
       config:
       ((netbirdClientOf config).environment.NB_MANAGEMENT_URL or null)
@@ -1036,6 +1042,13 @@ let
       module = {
         services.netbird.clients.broadwell.environment.NB_MANAGEMENT_URL =
           lib.mkForce "https://netbird.example";
+      };
+    }
+    {
+      fact = "another control plane in the client's environment, where the wrapper reads it";
+      pin = "urlRidesTheEnvironment";
+      module = {
+        services.netbird.clients.broadwell.environment.NB_MANAGEMENT_URL = lib.mkForce "https://netbird.example";
       };
     }
     {

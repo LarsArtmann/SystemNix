@@ -213,7 +213,9 @@ in
     )
     # The control plane rides the client's command line (the wrapper is a
     # makeWrapper script), not the daemon unit's environment (2026-12-18).
-    wrapper_path = re.search(r"path=([^ ;]*)", prop(daemon, "ExecStart")).group(1)
+    found = re.search(r"path=([^ ;]*)", prop(daemon, "ExecStart"))
+    assert found, prop(daemon, "ExecStart")
+    wrapper_path = found.group(1)
     wrapper_text = broadwell.succeed(f"cat {wrapper_path}")
     wrapper_line = [line for line in wrapper_text.splitlines() if "NB_MANAGEMENT_URL" in line]
     assert wrapper_line and "https://netbird.larsartmann.cloud" in wrapper_line[0], wrapper_text
