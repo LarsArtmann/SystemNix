@@ -719,17 +719,6 @@ if want netbird; then
     # What the daemon says, in its own words, read as JSON (status --json).
     netbird_json="$("$netbird_cli" status --json 2>/dev/null || true)"
     daemon_status="$(netbird_says '.daemonStatus // ""')"
-    # With the key armed the login starts with the switch, and an enrolled daemon
-    # connects a few seconds after its start: either is given a minute before a
-    # missing connection is read as one.
-    if [[ $daemon_status != Connected && $state == active && ( $netbird_armed == true || $netbird_enrolled == true ) ]]; then
-      for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
-        sleep 5
-        netbird_json="$("$netbird_cli" status --json 2>/dev/null || true)"
-        daemon_status="$(netbird_says '.daemonStatus // ""')"
-        [[ $daemon_status == Connected ]] && break
-      done
-    fi
     # Once the machine was logged in, its stored configuration names the
     # control plane (the daemon writes it at the first `up`; a fresh daemon
     # names NetBird's cloud). From then on a lost connection is a failure
@@ -738,6 +727,16 @@ if want netbird; then
     netbird_stored="$(cat "/var/lib/$netbird_cli/config.json" 2>/dev/null | jq -r '.ManagementURL | if type == "object" then "\(.Scheme)://\(.Host)" else tostring end' 2>/dev/null | sed -E 's#^(https://[^/]+):443$#\1#')"
     netbird_enrolled=false
     [[ $netbird_stored == "$netbird_management" ]] && netbird_enrolled=true
+    # With the key armed the login starts with the switch: a refused key, or
+    # a control plane that does not answer, is read as such after a minute.
+    if [[ $netbird_armed == true && $daemon_status != Connected && $state == active ]]; then
+      for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        sleep 5
+        netbird_json="$("$netbird_cli" status --json 2>/dev/null || true)"
+        daemon_status="$(netbird_says '.daemonStatus // ""')"
+        [[ $daemon_status == Connected ]] && break
+      done
+    fi
     if [[ $daemon_status == Connected ]]; then
       ok "NetBird is connected (Daemon status: Connected)"
       info "mesh: address $(netbird_says '.netbirdIp // "?"'), name $(netbird_says '.fqdn // "?"'); control plane $(netbird_says '.management.url // "?"'): $(netbird_says 'if .management.connected then "connected" else "not connected" end'), signal $(netbird_says 'if .signal.connected then "connected" else "not connected" end'); relays $(netbird_says '.relays.available // 0') of $(netbird_says '.relays.total // 0') available; peers $(netbird_says '.peers.connected // 0') of $(netbird_says '.peers.total // 0') connected"
