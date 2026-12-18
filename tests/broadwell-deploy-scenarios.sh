@@ -1001,6 +1001,173 @@ LEG_FACTS=none btop_leg
 leg_passes "a configuration that names no window asks nothing"
 if [ "$(grep -vc '^info' <<<"$LEG_OUT")" = 0 ]; then ok "such a configuration is named, and nothing else is asked"; else bad "a configuration without the window is asked about it: $(grep -v '^info' <<<"$LEG_OUT" | tr '\n' '|')"; fi
 
+echo "--- the NetBird client's section of the verify script, on a stand-in machine"
+# The section is read from the script and run as the script runs it. What the
+# daemon says is one JSON document (`netbird-broadwell status --json`, the
+# shape of 0.85.1); systemctl, ip, cat, stat, sleep and the client's own
+# command are fakes. A stand-in answers at once where the section waits.
+netbird_block="$(sed -n '/^netbird_says() {/,/^# The metered calls themselves/p' "$verifyScript" | sed '$d')"
+if [ -n "$netbird_block" ] && grep -q '^fi$' <<<"$netbird_block" && ! grep -q 'metered calls' <<<"$netbird_block"; then
+  ok "the NetBird section was found in the script, whole"
+else
+  bad "the NetBird section was not found in the script"
+fi
+netbird_json_connected='{"daemonStatus":"Connected","netbirdIp":"100.64.0.5","fqdn":"broadwell","management":{"url":"https://netbird.larsartmann.cloud","connected":true,"error":""},"signal":{"url":"https://relay.larsartmann.cloud:443","connected":true,"error":""},"relays":{"total":1,"available":1,"details":[]},"peers":{"total":2,"connected":1,"details":[{"fqdn":"evo-x2","netbirdIp":"100.64.0.1","status":"Connected","connectionType":"DIRECT"},{"fqdn":"phone","netbirdIp":"100.64.0.9","status":"Disconnected","connectionType":""}]}'
+netbird_json_connecting='{"daemonStatus":"Connecting","management":{"url":"https://netbird.larsartmann.cloud","connected":false,"error":"context deadline exceeded"},"signal":{"url":"https://relay.larsartmann.cloud:443","connected":false,"error":""},"relays":{"total":1,"available":0,"details":[]},"peers":{"total":0,"connected":0}}'
+netbird_config_plain='{
+  "DisableClientRoutes": true,
+  "DisableDNS": true
+}'
+netbird_leg() {
+  LEG_OUT="$(netbird_leg_once)"
+  LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
+  LEG_OUT="$(grep -v '^LEG_FAILED=' <<<"$LEG_OUT")"
+}
+# netbird_leg_once: the section once. What a leg may set:
+#   LEG_FACTS=none     a configuration from before the client (no facts fed)
+#   LEG_DECLARED=false a configuration that declares no client
+#   LEG_ARMED=true     the enrollment key's file is armed (the login is declared)
+#   LEG_MESH=true      the configuration lets the client take the mesh's routes and DNS
+#   LEG_UNIT=absent    the running system has no daemon unit
+#   LEG_NOT_EXPECTED=1 the running system is not the configuration's (after `test`)
+#   LEG_STATE          what is-active answers for the daemon (active)
+#   LEG_STATUS_JSON    what the client answers to `status --json` (Connected)
+#   LEG_LOGIN_STATE, LEG_LOGIN_FAILED, LEG_LOGIN_EXECSTART   the login unit
+#   LEG_MANAGEMENT     the URL in the daemon's environment (the configuration's)
+#   LEG_CLIENT_CONFIG  /etc/netbird-broadwell/config.d/50-nixos.json
+#   LEG_LAN_ROUTES     the routes of the LAN's subnet (the wired jack's alone)
+#   LEG_LINK           the mesh interface's operstate (up)
+#   LEG_KEY_MODE       owner, group and mode of the rendered key (root root 400)
+netbird_leg_once() {
+  want() { return 0; }
+  eval "$netbird_verdicts"
+  systemctl() {
+    case "$1 $2" in
+    "cat $netbird_unit") [ "${LEG_UNIT:-present}" != absent ] || return 1 ;;
+    "is-active $netbird_unit") echo "${LEG_STATE:-active}" ;;
+    "is-active $netbird_login_unit") echo "${LEG_LOGIN_STATE:-inactive}" ;;
+    "is-failed --quiet") [ "${LEG_LOGIN_FAILED:-0}" = 1 ] ;;
+    "show -p")
+      case "$3" in
+      Environment) echo "NB_MANAGEMENT_URL=${LEG_MANAGEMENT:-https://netbird.larsartmann.cloud} NB_LOG_LEVEL=info" ;;
+      ExecStart) echo "${LEG_LOGIN_EXECSTART:-}" ;;
+      *)
+        echo "stand-in systemctl: unexpected property: $3" >&2
+        return 1
+        ;;
+      esac
+      ;;
+    *)
+      echo "stand-in systemctl: unexpected call: $*" >&2
+      return 1
+      ;;
+    esac
+  }
+  netbird-broadwell() {
+    [ "$*" = "status --json" ] || {
+      echo "stand-in netbird-broadwell: unexpected call: $*" >&2
+      return 1
+    }
+    echo "${LEG_STATUS_JSON-$netbird_json_connected}"
+  }
+  journalctl() { echo "NetBird: after 100 s the daemon says neither Connected nor NeedsLogin (no management server answers yet); the next attempt follows"; }
+  cat() {
+    local file
+    for file in "$@"; do
+      case "$file" in
+      /etc/netbird-broadwell/config.d/50-nixos.json) echo "${LEG_CLIENT_CONFIG:-$netbird_config_plain}" ;;
+      /sys/class/netbird-broadwell/operstate) echo "${LEG_LINK:-up}" ;;
+      "$netbird_key_path") echo "THE-ENROLLMENT-KEY" ;;
+      *)
+        echo "stand-in cat: unexpected call: $file" >&2
+        return 1
+        ;;
+      esac
+    done
+  }
+  stat() {
+    [ "$*" = "-c %U %G %a $netbird_key_path" ] || {
+      echo "stand-in stat: unexpected call: $*" >&2
+      return 1
+    }
+    echo "${LEG_KEY_MODE:-root root 400}"
+  }
+  ip() {
+    case "$*" in
+    "-4 route show default") echo "default via 192.0.2.1 dev eno1 proto static" ;;
+    "-4 route show 192.0.2.0/24")
+      printf '%s\n' "${LEG_LAN_ROUTES:-192.0.2.0/24 dev eno1 proto kernel scope link src 192.0.2.10}"
+      ;;
+    *)
+      echo "stand-in ip: unexpected call: $*" >&2
+      return 1
+      ;;
+    esac
+  }
+  sleep() { :; }
+  fail=0
+  on_expected_system=1
+  [ -z "${LEG_NOT_EXPECTED:-}" ] || on_expected_system=0
+  lan_address1="192.0.2.10/24,192.0.2.1"
+  if [ "${LEG_FACTS:-named}" = none ]; then
+    netbird_declared="" netbird_armed="" netbird_mesh="" netbird_unit="" netbird_login_unit="" netbird_management="" netbird_interface="" netbird_key_path=""
+  else
+    netbird_declared="${LEG_DECLARED:-true}" netbird_armed="${LEG_ARMED:-false}" netbird_mesh="${LEG_MESH:-false}"
+    netbird_unit=netbird-broadwell.service netbird_login_unit=netbird-broadwell-login.service
+    netbird_management=https://netbird.larsartmann.cloud netbird_interface=nb-broadwell netbird_key_path=/run/secrets/netbird_setup_key
+  fi
+  eval "$netbird_block"
+  echo "LEG_FAILED=$fail"
+}
+
+LEG_STATUS_JSON=$netbird_json_connecting netbird_leg
+leg_passes "a machine that is not enrolled yet passes the section (no key armed)"
+if grep -q '^info  not enrolled yet: no enrollment key is armed for this host' <<<"$LEG_OUT"; then ok "the owner's missing step is named"; else
+  bad "the owner's missing step is not named: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+LEG_STATUS_JSON=$netbird_json_connected netbird_leg
+leg_passes "an enrolled machine whose key is retired passes the section"
+if grep -q '^ok    NetBird is connected (Daemon status: Connected)' <<<"$LEG_OUT"; then ok "the connection is stated in the daemon's words"; else bad "the connection is not stated"; fi
+if grep -q '^info  peers: evo-x2 Connected (DIRECT); phone Disconnected ()' <<<"$LEG_OUT"; then ok "the peers are named with their state and connection type"; else
+  bad "the peers are not reported: $(grep '^info  peers' <<<"$LEG_OUT")"
+fi
+if grep -q '^info  mesh: address 100.64.0.5, name broadwell; control plane https://netbird.larsartmann.cloud: connected, signal connected; relays 1 of 1 available; peers 1 of 2 connected' <<<"$LEG_OUT"; then ok "the mesh facts are reported"; else
+  bad "the mesh facts are not reported: $(grep '^info  mesh' <<<"$LEG_OUT")"
+fi
+LEG_ARMED=true netbird_leg
+leg_passes "an enrolled machine with its key still armed passes the section"
+if has_text "$LEG_OUT" "THE-ENROLLMENT-KEY"; then bad "the enrollment key is shown"; else ok "the enrollment key is never shown"; fi
+LEG_ARMED=true LEG_MESH=true netbird_leg
+leg_passes "a machine that takes the mesh's routes and DNS is not asked about them"
+LEG_ARMED=true LEG_STATUS_JSON=$netbird_json_connecting netbird_leg
+leg_refuses "an armed key and no connection" "NetBird is not connected, although the enrollment key is armed"
+LEG_ARMED=true LEG_STATUS_JSON=$netbird_json_connecting LEG_LOGIN_FAILED=1 netbird_leg
+leg_refuses "a failed login unit is named" "the login unit failed"
+LEG_ARMED=true LEG_KEY_MODE="root root 444" netbird_leg
+leg_refuses "an enrollment key others can read" "the enrollment key is rendered for root alone"
+LEG_MANAGEMENT=https://netbird.example netbird_leg
+leg_refuses "a daemon that asks another control plane than the configuration names" "the daemon asks the control plane the configuration names"
+LEG_CLIENT_CONFIG='{"DisableClientRoutes":true}' netbird_leg
+leg_refuses "a client that may manage the machine's DNS" "NetBird does not manage this machine's DNS"
+LEG_CLIENT_CONFIG='{"DisableDNS":true}' netbird_leg
+leg_refuses "a client that may route the machine's traffic" "NetBird routes none of this machine's traffic"
+LEG_LAN_ROUTES=$'192.0.2.0/24 dev eno1 proto kernel scope link src 192.0.2.10\n192.0.2.0/24 dev nb-broadwell metric 1' netbird_leg
+leg_refuses "a LAN that is routed through the mesh as well" "the mesh routes nothing here"
+LEG_LINK=down netbird_leg
+leg_refuses "a mesh interface that is down" "the mesh interface is up"
+LEG_STATE=inactive LEG_STATUS_JSON="" netbird_leg
+leg_refuses "a daemon that is not running" "the NetBird daemon is active"
+LEG_UNIT=absent netbird_leg
+leg_refuses "a generation from before the client, on the expected system" "has no unit netbird-broadwell.service"
+LEG_UNIT=absent LEG_NOT_EXPECTED=1 netbird_leg
+leg_passes "a generation from before the client, after a test, is no failure"
+LEG_DECLARED=false netbird_leg
+leg_passes "a configuration that declares no client asks nothing more"
+if [ "$(grep -vc '^info' <<<"$LEG_OUT")" = 0 ]; then ok "such a configuration is named, and nothing else is asked"; else bad "a configuration without the client is asked about it: $(grep -v '^info' <<<"$LEG_OUT" | tr '\n' '|')"; fi
+LEG_FACTS=none netbird_leg
+leg_passes "a configuration from before the client asks nothing"
+if [ "$(grep -vc '^info' <<<"$LEG_OUT")" = 0 ]; then ok "such a configuration is named, and nothing else is asked"; else bad "a configuration from before the client is asked about it: $(grep -v '^info' <<<"$LEG_OUT" | tr '\n' '|')"; fi
+
 echo "--- the app"
 if [ -z "$app" ]; then
   echo "skip   the app: not given (app=<store path of the deploy-broadwell program>)"
