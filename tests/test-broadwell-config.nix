@@ -864,7 +864,7 @@ let
     loginEndsInactive = config: (netbirdLoginOf config).serviceConfig.RemainAfterExit == false;
     loginTriesAgain = config: (netbirdLoginOf config).serviceConfig.Restart == "on-failure";
     loginTriesAgainHalfAMinuteLater = config: (netbirdLoginOf config).serviceConfig.RestartSec == "30";
-    loginHasNoStartLimit = config: (netbirdLoginOf config).serviceConfig.StartLimitIntervalSec == 0;
+    loginHasNoStartLimit = config: (netbirdLoginOf config).unitConfig.StartLimitIntervalSec == 0;
     loginIsBounded = config: (netbirdLoginOf config).serviceConfig.TimeoutStartSec == "2min";
     theWaitIsBounded =
       config:
@@ -936,7 +936,7 @@ let
       fact = "a login with a start limit";
       pin = "loginHasNoStartLimit";
       module = {
-        systemd.services.netbird-broadwell-login.serviceConfig.StartLimitIntervalSec = lib.mkForce 600;
+        systemd.services.netbird-broadwell-login.unitConfig.StartLimitIntervalSec = lib.mkForce 600;
       };
     }
     {

@@ -229,7 +229,17 @@ in
           unit
           "multi-user.target"
         ];
+        # No start limit: a control plane that stays away for an hour costs
+        # twenty attempts, and the twenty-first must still be made. The
+        # interval belongs to [Unit]; in [Service] systemd 261 ignores it,
+        # and the VM test read the default 10 s there (2026-12-18).
+        unitConfig.StartLimitIntervalSec = 0;
         serviceConfig = {
+          # No start limit: a control plane that stays away for an hour costs
+          # twenty attempts, and the twenty-first must still be made. The
+          # interval belongs to [Unit]; in [Service] systemd 261 ignores it,
+          # and the VM test read the default 10 s there (2026-12-18).
+          unitConfig.StartLimitIntervalSec = 0;
           # Type is nixpkgs' (oneshot). Inactive after a success, so nothing
           # runs again until a reboot (the daemon keeps its login by itself).
           RemainAfterExit = lib.mkForce false;
@@ -239,7 +249,7 @@ in
           # tried again: the unit is then "activating", never "failed".
           Restart = "on-failure";
           RestartSec = "30";
-          StartLimitIntervalSec = 0;
+          # (The start limit is a [Unit] fact: unitConfig.StartLimitIntervalSec.)
         };
         # The nixpkgs script with the wait bounded, and with every state that
         # needs a login treated as one (there: NeedsLogin alone).
