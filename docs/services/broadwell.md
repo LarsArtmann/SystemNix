@@ -232,6 +232,25 @@ ended in success. **Not seen yet: a real lid movement**, the ACPI event from the
 seconds, open it, then read `journalctl -b -u acpid`: `lid closed: backlight intel_backlight off (it was N)` and
 `lid open: backlight intel_backlight back to N`, and `uptime` must have grown across it (no suspend).
 
+**The btop window** (owner, 2026-12-17: "by default the desktop always has `sudo btop` inside a ghostty shell open in
+fullscreen and updating every 500ms"). `desktop.nix` runs one user unit of lars, `btop-window.service`:
+`ghostty --fullscreen=true -e sudo btop --update 500`. labwc's autostart starts it at every session start, and
+nothing else does (it is in no target), so a compositor that died and was restarted by greetd gets its window again;
+`reset-failed` goes first, because a start without a display would use up the start limit (5 in 600 s). The unit is
+`Restart = always`, `RestartSec = 3`, and part of the graphical session (the session's end stops it). `sudo` asks for
+no password on this box (btop reads the sensors and the disk as root). `broadwell.desktop.btopWindow.updateMs` (500)
+is the one fact the unit, the config check and `verify` read: btop's `--update` in milliseconds, on the command line
+of every start. Two things learned on the way: a window opened later comes to the front of a fullscreen one in labwc
+0.20, so the window is behind whatever is open and back when it closes; and lars' own manager cannot signal the
+root-owned `sudo` and `btop` under the window (`systemctl --user kill --signal=SIGTERM --kill-whom=all
+btop-window.service` says "Access denied"), but the ghostty dies all the same and the unit starts again (2026-12-17:
+`activating` after 1 s, `active` after 6 s). To close it for a session: `systemctl --user stop btop-window.service`;
+it returns with the next login. It is the boot default since generation 7 (2026-12-17 22:17), started by hand in the
+running session at 22:13 and proven by a screenshot of the panel; the machine was still booted in generation 6 that
+night, so the first boot into it was still to come. `verify`'s `desktop` section reads the window's process tree
+(`ghostty` (lars) -> `sudo` -> `sudo` -> `btop` (root)), its rate and its unit state, and never counts the btop of an
+ssh session of the owner's as the window's.
+
 Memory limits (`desktop.nix`): the session slice `user-1000` has `MemoryHigh = "4G"`, `MemoryMax = "6G"`; the Helium
 user service has `MemoryHigh = "2G"`, `MemoryMax = "3G"`; neither may use swap (`MemorySwapMax = 0`).
 
