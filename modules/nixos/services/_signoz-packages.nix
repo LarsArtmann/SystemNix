@@ -64,7 +64,11 @@ let
       # RE-STALE 2026-11-27 lock wave to b1f271a: spec rYGPHPNb, got VA/pHhxy
       # — the frontend lockfile gained @signozhq/ui 0.4.1-rc.2
       # (ERR_PNPM_NO_OFFLINE_TARBALL), first-hand empty-hash probe.
-      hash = "";
+      # RE-STALE 2026-12-18 float wave to f23dbf1: spec zGcqSi8Z, got tjNpROuV
+      # — the frontend lockfile gained @signozhq/noz-client 1.15.0
+      # (ERR_PNPM_NO_OFFLINE_TARBALL), first-hand empty-hash probe
+      # (~/.cache/signoz-pnpm-probe-2026-12-18.log, 2h42m keep-going run).
+      hash = "sha256-tjNpROuVrFvXh6bpyYVF79VF+tP/msbelEwqYPUeW4s=";
     };
 
     nativeBuildInputs = [
