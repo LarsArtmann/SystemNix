@@ -1,11 +1,3 @@
-    # What the daemon's start really runs: a makeWrapper script whose
-    # --set-default line names the control plane (the unit's own environment
-    # does not carry it; the VM test read that on 2026-12-18).
-    urlRidesTheClientsCommand =
-      config:
-      lib.hasInfix "NB_MANAGEMENT_URL https://netbird.larsartmann.cloud" (
-        lib.unsafeDiscardStringContext ((netbirdClientOf config).wrapper.buildCommand or "")
-      );
 # Pins for broadwell's configuration (pure eval, no VM; 2026-12-11).
 #
 # systems/broadwell-modules.nix builds ONE host out of one platform module:
@@ -818,7 +810,13 @@ let
     loginAsTheFileSays = config: (netbirdClientOf config).login.enable == netbirdKeyIsArmed;
     # Once the file is there, the login is the module's own: wanted by the
     # target, and with no start limit.
-    onceArmedTheLoginIsTheModules = config: !netbirdKeyIsArmed || (builtins.elem "multi-user.target" (netbirdLoginOf config).wantedBy && (netbirdLoginOf config).unitConfig.StartLimitIntervalSec == 0);
+    onceArmedTheLoginIsTheModules =
+      config:
+      !netbirdKeyIsArmed
+      || (
+        builtins.elem "multi-user.target" (netbirdLoginOf config).wantedBy
+        && (netbirdLoginOf config).unitConfig.StartLimitIntervalSec == 0
+      );
     urlRidesTheEnvironment =
       config:
       ((netbirdClientOf config).environment.NB_MANAGEMENT_URL or null)
@@ -1049,7 +1047,8 @@ let
       fact = "another control plane in the client's environment, where the wrapper reads it";
       pin = "urlRidesTheEnvironment";
       module = {
-        services.netbird.clients.broadwell.environment.NB_MANAGEMENT_URL = lib.mkForce "https://netbird.example";
+        services.netbird.clients.broadwell.environment.NB_MANAGEMENT_URL =
+          lib.mkForce "https://netbird.example";
       };
     }
     {

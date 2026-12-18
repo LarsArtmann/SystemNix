@@ -6285,11 +6285,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797523051,
-        "narHash": "sha256-ZV0OJdiV5E9fxrLzdHk3JkDC/cTpWwCICY53RJIGOHM=",
+        "lastModified": 1797601596,
+        "narHash": "sha256-TtiCTvIbXr5aK0JM3ws4kwaZUYptlZhdiqKSUS78ylE=",
         "ref": "refs/heads/master",
-        "rev": "6e9255e60eac04d343f2b7dac041dcc8896a5dab",
-        "revCount": 2033,
+        "rev": "147efc73a6e3705bcda9332f626d31d09b43f117",
+        "revCount": 2075,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/invoices"
       },
