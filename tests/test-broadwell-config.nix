@@ -812,8 +812,8 @@ let
       config:
       !(netbirdClientOf config).config ? ManagementUrl
       && !(netbirdClientOf config).config ? ManagementURL;
-    routesNothing = config: (netbirdClientOf config).config.DisableClientRoutes == true;
-    managesNoDns = config: (netbirdClientOf config).config.DisableDNS == true;
+    routesNothing = config: ((netbirdClientOf config).config.DisableClientRoutes or null) == true;
+    managesNoDns = config: ((netbirdClientOf config).config.DisableDNS or null) == true;
     clientRoutesOnly = config: config.services.netbird.useRoutingFeatures == "client";
     reversePathIsLoose = config: config.networking.firewall.checkReversePath == "loose";
     theInterfaceIsUnmanaged =
