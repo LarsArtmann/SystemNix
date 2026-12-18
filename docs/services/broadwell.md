@@ -459,9 +459,13 @@ the dashboard, a state directory wiped) is enrolled again with nobody at the key
 within five minutes of the daemon saying `NeedsLogin`. What it costs: a reusable, never expiring key stays rendered for
 root at `/run/secrets/netbird_setup_key`, and in the repository encrypted for `&broadwell` and `&evo-x2`. Root on this
 laptop could read the peer's own private key without it; the setup key adds the right to enroll further devices under
-the key's auto-groups. To retire it, trash the file and deploy: the login unit and the secret disappear, the daemon keeps
-its login, `verify` keeps failing on a lost connection, and the watch then puts an alert in the journal instead of
-enrolling again. The choice is the owner's; the default taken on 2026-12-18 is evo-x2's way.
+the key's auto-groups. To retire it, trash the file and deploy: the login's script and its place in the boot go (nixpkgs'
+stub unit file stays, never started), the secret goes, the daemon keeps its login, `verify` keeps failing on a lost
+connection, and the watch then puts an alert in the journal instead of enrolling again. That lever is proven by
+evaluation (2026-12-18, commit `46ddec35f`, two clean worktrees at that commit, the file trashed in one): the daemon's
+unit text, service configuration, environment and derivation are identical on both sides; the login's `ExecStart` and
+its `wantedBy` go; the watch's timer is identical and its script differs in the one line `armed=false`. The choice is
+the owner's; the default taken on 2026-12-18 is evo-x2's way.
 
 **The watch** (`netbird-broadwell-watch.service`, its timer `netbird-broadwell-watch.timer`) keeps the machine a peer
 once the login made it one. Ten minutes after the boot and then every five minutes it asks the daemon (`status --json`)
