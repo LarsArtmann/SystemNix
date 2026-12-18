@@ -833,11 +833,11 @@ if want netbird; then
     netbird_watch_timer="${netbird_unit%.service}-watch.timer"
     if systemctl cat "$netbird_watch_timer" >/dev/null 2>&1; then
       equals "the NetBird watchdog's timer is active ($netbird_watch_timer)" active "$(systemctl is-active "$netbird_watch_timer" 2>/dev/null)"
-      equals "the NetBird watchdog's last run did not fail" success "$(systemctl show -p Result --value "${netbird_watch_timer%.timer}" 2>/dev/null)"
-      netbird_watch_alerts="$(journalctl -u "${netbird_watch_timer%.timer}" -b -p err --no-pager -q -o cat 2>/dev/null | grep -c .)"
+      equals "the NetBird watchdog's last run did not fail" success "$(systemctl show -p Result --value "${netbird_watch_timer%.timer}.service" 2>/dev/null)"
+      netbird_watch_alerts="$(journalctl -u "${netbird_watch_timer%.timer}.service" -b -p err --no-pager -q -o cat 2>/dev/null | grep -c .)"
       info "the watchdog's alerts this boot: $netbird_watch_alerts"
       if [[ ${netbird_watch_alerts:-0} -gt 0 ]]; then
-        journalctl -u "${netbird_watch_timer%.timer}" -b -p err --no-pager -q -o cat -n 3 2>/dev/null | sed 's/^/      /'
+        journalctl -u "${netbird_watch_timer%.timer}.service" -b -p err --no-pager -q -o cat -n 3 2>/dev/null | sed 's/^/      /'
       fi
     else
       info "no NetBird watchdog on the running system: a generation from before it (the switch brings it)"
