@@ -816,7 +816,8 @@ let
       config: config.systemd.services.netbird-broadwell.serviceConfig.Restart == "always";
     secretAsTheFileSays = config: (config.sops.secrets ? netbird_setup_key) == netbirdKeyIsArmed;
     loginAsTheFileSays = config: (netbirdClientOf config).login.enable == netbirdKeyIsArmed;
-    # Once the file is there, the login is the module's own (wanted by the target, no start limit).
+    # Once the file is there, the login is the module's own: wanted by the
+    # target, and with no start limit.
     onceArmedTheLoginIsTheModules = config: !netbirdKeyIsArmed || (builtins.elem "multi-user.target" (netbirdLoginOf config).wantedBy && (netbirdLoginOf config).unitConfig.StartLimitIntervalSec == 0);
     urlRidesTheEnvironment =
       config:
@@ -842,7 +843,7 @@ let
       config: builtins.elem "interface-name:nb-broadwell" config.networking.networkmanager.unmanaged;
   };
   netbirdCases = map (pin: {
-    name = "netbird, declared and not enrolled: ${pin}";
+    name = "netbird, declared: ${pin}";
     pass = netbirdPins.${pin} installed;
   }) (builtins.attrNames netbirdPins);
 

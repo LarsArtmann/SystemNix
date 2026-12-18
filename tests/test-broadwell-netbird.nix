@@ -281,9 +281,9 @@ in
 
     # --- the next attempt starts by itself, and the machine is as it was.
     starts = broadwell.succeed(
-        f"journalctl -u {login} -b --no-pager -q -o cat | grep -c 'Started Log broadwell into NetBird' || true"
+        f"journalctl -u {login} -b --no-pager -q -o cat | grep -c 'Starting Log broadwell into NetBird' || true"
     ).strip()
-    assert int(starts) >= 2, f"the login started {starts} times; the second attempt was not queued:\n{journal}"
+    assert int(starts) >= 2, f"the login began {starts} times; the second attempt was not queued:\n{journal}"
     broadwell.fail(f"systemctl is-failed --quiet {login}")
     failed = broadwell.succeed("systemctl --failed --no-legend --plain")
     assert failed.strip() == "", f"a unit is failed after the retry:\n{failed}"
