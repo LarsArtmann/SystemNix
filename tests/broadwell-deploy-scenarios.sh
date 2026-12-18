@@ -156,7 +156,7 @@ write_facts runner-token false "$anchored" /run/secrets/ai-meter-client-key "$th
 write_facts runner-two-labels false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.labels = ["broadwell:host", "lint:host"]' <<<"$runner_on")"
 write_facts netbird-on true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" "$netbird_on"
 write_facts netbird-armed false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" "$(jq -c '.armed = true' <<<"$netbird_on")"
-write_facts netbird-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" '{"enable":false}'"
+write_facts netbird-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" '{"enable":false}'
 printf 'ok    stand-in machine\nVERIFY PASS\n' >"$facts/verify-answer"
 
 export FACTS_JSON="$facts/armed.json"
