@@ -60,6 +60,18 @@ creation_rules:
     key_groups:
       - age:
           - *broadwell
+  # broadwell's NetBird enrollment key (docs/services/broadwell.md, "NetBird"):
+  # one key, `netbird_setup_key`, minted on the control plane. The file
+  # exists between the minting and the laptop's first login, and the module
+  # arms the login while the file carries `&broadwell`. evo-x2 is the second
+  # recipient so the owner can mint and read the file from there. The rule
+  # stays, inert without a file. Must sit before the generic
+  # ^platforms/nixos/secrets/[^/]+\.yaml$ rule.
+  - path_regex: ^platforms/nixos/secrets/netbird-broadwell\.yaml$
+    key_groups:
+      - age:
+          - *broadwell
+          - *evo-x2
   - path_regex: ^platforms/nixos/secrets/[^/]+\.yaml$
     key_groups:
       - age:

@@ -81,6 +81,11 @@ in
 {
   name = "broadwell-netbird";
 
+  # The harness hands every node a read-only package set (node.pkgs); the
+  # installed profile's list carries its own. A node that builds its own
+  # package set is the only way to boot that list unchanged.
+  node.pkgs = lib.mkForce null;
+
   nodes.broadwell = {
     _module.args = broadwell.specialArgs;
     # The real sops-nix would try to decrypt the armed file at activation
@@ -128,7 +133,6 @@ in
               builtins.attrNames facts
             );
 
-          # A harness hands every node a read-only package set; the
           virtualisation.memorySize = 2048;
           # The caches of the real machine are not this VM's to reach: no
           # minute per substituter is spent on retries.
@@ -139,11 +143,6 @@ in
     ];
     services.openssh.settings.PermitRootLogin = lib.mkForce "prohibit-password";
     users.users.root.hashedPasswordFile = lib.mkForce null;
-    # A harness hands every node a read-only package set (node.pkgs); the
-    # installed profile's list carries its own. A node that builds its own
-    # package set is the only way to boot that list unchanged (as in
-    # tests/test-broadwell-runner.nix: in the node itself, not in a module).
-    node.pkgs = lib.mkForce null;
   };
 
   testScript = ''
