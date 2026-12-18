@@ -135,6 +135,11 @@ verify() {
     printf 'RUNNER_LABELS=%s\nRUNNER_JOBS=%s\nRUNNER_CORES=%s\n' "$(quote "$RUNNER_LABELS")" "$(quote "$RUNNER_JOBS")" "$(quote "$RUNNER_CORES")"
     printf 'RUNNER_TOKEN_PATH=%s\nRUNNER_CACHE=%s\n' "$(quote "$RUNNER_TOKEN_PATH")" "$(quote "$RUNNER_CACHE")"
     printf 'BTOP_UNIT=%s\nBTOP_UPDATE_MS=%s\n' "$(quote "$BTOP_UNIT")" "$(quote "$BTOP_UPDATE_MS")"
+    if [ "$NETBIRD" != none ]; then
+      printf 'NETBIRD=%s\nNETBIRD_ARMED=%s\nNETBIRD_MESH=%s\n' "$NETBIRD" "$NETBIRD_ARMED" "$NETBIRD_MESH"
+      printf 'NETBIRD_UNIT=%s\nNETBIRD_LOGIN_UNIT=%s\n' "$(quote "$NETBIRD_UNIT")" "$(quote "$NETBIRD_LOGIN_UNIT")"
+      printf 'NETBIRD_MANAGEMENT=%s\nNETBIRD_INTERFACE=%s\nNETBIRD_KEY_PATH=%s\n' "$(quote "$NETBIRD_MANAGEMENT")" "$(quote "$NETBIRD_INTERFACE")" "$(quote "$NETBIRD_KEY_PATH")"
+    fi
     [ "$VERIFY_EXPECTED" = false ] || printf 'EXPECTED=%s\n' "$(quote "$toplevel")"
     [ "$VERIFY_CALLS" = true ] && printf 'CALL=1\nCRUSH=1\n'
     cat "$verify_script"
@@ -242,6 +247,16 @@ RUNNER_CACHE="$(printf '%s' "$facts" | jq -r '.runner.cacheRoot // ""')"
 # a configuration from before the window.
 BTOP_UNIT="$(printf '%s' "$facts" | jq -r '.desktop.unit // ""')"
 BTOP_UPDATE_MS="$(printf '%s' "$facts" | jq -r '.desktop.updateMs // ""')"
+# The NetBird client's facts (platforms/nixos/broadwell/netbird.nix); `none`
+# for a configuration from before the client, which feeds none of them.
+NETBIRD="$(printf '%s' "$facts" | jq -r '.netbird.enable // "none"')"
+NETBIRD_ARMED="$(printf '%s' "$facts" | jq -r '.netbird.armed // false')"
+NETBIRD_MESH="$(printf '%s' "$facts" | jq -r '.netbird.useMeshNetwork // false')"
+NETBIRD_UNIT="$(printf '%s' "$facts" | jq -r '.netbird.unit // ""')"
+NETBIRD_LOGIN_UNIT="$(printf '%s' "$facts" | jq -r '.netbird.loginUnit // ""')"
+NETBIRD_MANAGEMENT="$(printf '%s' "$facts" | jq -r '.netbird.managementUrl // ""')"
+NETBIRD_INTERFACE="$(printf '%s' "$facts" | jq -r '.netbird.interface // ""')"
+NETBIRD_KEY_PATH="$(printf '%s' "$facts" | jq -r '.netbird.setupKeyPath // ""')"
 
 TARGET="${BROADWELL_TARGET:-root@${BROADWELL_ADDRESS}}"
 # Where the system is built: the target itself, unless another host is named.
@@ -277,6 +292,21 @@ case "$BTOP_UNIT" in
   ;;
 *)
   echo "desktop        btop window: ${BTOP_UNIT}, btop updating every ${BTOP_UPDATE_MS} ms"
+  ;;
+esac
+case "$NETBIRD" in
+none)
+  echo "netbird        no client: a configuration from before it"
+  ;;
+true)
+  if [ "$NETBIRD_ARMED" = true ]; then
+    echo "netbird        on: a peer of ${NETBIRD_MANAGEMENT} (enrollment key armed: the first start logs in)"
+  else
+    echo "netbird        on: the daemon runs, and is no peer until the enrollment key's file is armed (docs/services/broadwell.md, \"NetBird\")"
+  fi
+  ;;
+*)
+  echo "netbird        off"
   ;;
 esac
 if [ -z "$LAN_ADDRESS1" ] || [ -z "$LAN_DNS" ]; then
@@ -354,6 +384,14 @@ if [ "$ACTION" = "switch" ]; then
       else
         printf '%-20s %s\n' "btop window" "none"
       fi
+      # NetBird: the daemon's unit and what it says; whether this machine is
+      # a peer is the verify's to say (it waits for the login).
+      if [ -n "$NETBIRD_UNIT" ]; then
+        netbird_says="$("${NETBIRD_UNIT%.service}" status 2>/dev/null | sed -n 's/^Daemon status: //p' | sed 's/^/ (/;s/$/)/')"
+        printf '%-20s %s%s\n' "netbird" "$(systemctl is-active "$NETBIRD_UNIT" 2>&1)" "$netbird_says"
+      else
+        printf '%-20s %s\n' "netbird" "none"
+      fi
       # sops-nix adds no unit for an empty secrets set, so the key file is the fact.
       if [ -e "$KEY_PATH" ]; then state=rendered; else state="not rendered"; fi
       printf '%-20s %s\n' "client key" "${state}"
@@ -369,8 +407,8 @@ if [ "$ACTION" = "switch" ]; then
 PROBE
   )"
   probe_rc=0
-  # The door's URL and the key's path ride stdin in front of the script.
-  printf 'DOOR=%s\nKEY_PATH=%s\nRUNNER_UNIT=%s\nBTOP_UNIT=%s\n%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$(quote "$RUNNER_UNIT")" "$(quote "$BTOP_UNIT")" "$probe_script" |
+  # The door's URL, the key's path and two unit names ride stdin in front of the script.
+  printf 'DOOR=%s\nKEY_PATH=%s\nRUNNER_UNIT=%s\nBTOP_UNIT=%s\nNETBIRD_UNIT=%s\n%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$(quote "$RUNNER_UNIT")" "$(quote "$BTOP_UNIT")" "$(quote "$NETBIRD_UNIT")" "$probe_script" |
     ssh "${ssh_options[@]}" "$TARGET" 'bash -s' || probe_rc=$?
   if [ "$probe_rc" -ne 0 ]; then
     echo "✗ nixos-rebuild exited 0, but the post-switch probe could not run (ssh exit code ${probe_rc}): broadwell may be restarting its network or sshd, or it may be stuck. Check it by hand before you trust it; on its console or over ssh, nixos-rebuild switch --rollback puts the previous generation back"

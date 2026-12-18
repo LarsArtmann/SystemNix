@@ -259,7 +259,7 @@ else
     [[ -n ${!name:-} ]] || bad "$name is not set: nix run .#deploy-broadwell -- verify feeds this script (docs/services/broadwell.md, \"Deploy\")"
   done
   case "$netbird_unit" in *.service) ;; *) bad "NETBIRD_UNIT is '$netbird_unit', not a unit's name" ;; esac
-done
+fi
 if want runner; then
   for name in runner_url runner_unit runner_state runner_labels runner_jobs runner_cores runner_token_path runner_cache; do
     [[ -n ${!name:-} ]] || bad "${name^^} is not set: nix run .#deploy-broadwell -- verify feeds this script (docs/services/broadwell.md, \"Deploy\")"
