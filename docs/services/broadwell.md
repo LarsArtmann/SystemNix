@@ -405,6 +405,60 @@ own processes: a build through nix runs in nix-daemon's cgroup and is bounded by
 with `task <n> repo is <owner>/<repo>`, its own output lands in the same journal as `[<job>] | ...` lines.
 `nix run .#deploy-broadwell -- verify` runs the `runner` section (see [What verify proves](#what-verify-proves)).
 
+## NetBird
+
+The laptop is a peer of the owner's mesh (owner, 2026-12-17: "is the laptop registered in netbird? because it
+should"). `platforms/nixos/broadwell/netbird.nix` declares the nixpkgs client `services.netbird.clients.broadwell`
+the way `modules/nixos/services/netbird.nix` declares evo-x2's ([net-vpn](net-vpn.md)): port 51820, the interface
+`nb-broadwell` (left unmanaged by NetworkManager), the control plane `https://netbird.larsartmann.cloud` in the
+client's environment (`NB_MANAGEMENT_URL`: it rides the client's wrapper, a makeWrapper script, and reaches the
+daemon at the first `up`; it is not written into a configuration file, which netbird 0.80 and later refuse), the two
+switches of a machine that is itself in the LAN the mesh routes to (`DisableClientRoutes`, `DisableDNS` in
+`/etc/netbird-broadwell/config.d/50-nixos.json`: the laptop keeps its own route and the LAN's resolvers),
+`services.netbird.useRoutingFeatures = "client"`, `checkReversePath = "loose"` (evo-x2's packets arrive with a mesh
+address on the cable) and UDP 51820 open.
+
+**Enrollment follows one file.** `broadwell.netbird.armed` is true exactly while
+`platforms/nixos/secrets/netbird-broadwell.yaml` exists and carries the age recipient `.sops.yaml` binds to
+`&broadwell` (the runner's rule, `sops-recipients.nix`). While it is true the module declares the secret
+`netbird_setup_key` (root, 0400) and one more unit, `netbird-broadwell-login.service`: a oneshot that waits up to
+100 s for the daemon to say one of `Connected`, `NeedsLogin`, `LoginFailed`, `SessionExpired`, runs `netbird-broadwell
+up` unless it is connected, and says "not yet" (exit 75) otherwise. It is wanted by `multi-user.target` and ordered
+after it (not, as nixpkgs has it, by the daemon's wants-directory: systemd 261.3 never queued it there, on evo-x2),
+so a boot never waits for it; it needs the daemon, ends inactive (nothing runs again until a reboot), is started
+again on failure after 30 s, has no start limit, and is bounded by two minutes. Once the file is gone the login is
+gone and the daemon keeps its login by itself. The key's value is never on a command line and never in a journal: the
+unit loads it as a credential and the daemon reads the file.
+
+**How it went (2026-12-18).** The key is the `personal-devices` setup key the provisioner on pbx keeps
+(`pbx-artmann/docs/runbooks/netbird-deploy.md`: reusable, never expiring, auto-group `lan-route`; the laptop is a
+personal device like the phone). Read from pbx, encrypted into the file above for `&broadwell` and `&evo-x2` (the
+rule sits before the generic one in `.sops.yaml`; the `secrets*` pattern of `.gitignore` needs `git add -f`), and
+committed. The first deploy (`test`, 15:30, commit `67240799f`) decrypted it on the laptop, started the daemon and
+the login, and the login ran five seconds after the daemon's start: `Connected` at 15:30:52, mesh address
+`100.112.225.2/16`, name `broadwell.vpn.larsartmann.cloud`, the relay up, evo-x2, pbx, the phone and one more peer
+in the list. No unit failed, the resolvers are the LAN's two, and the LAN's subnet is reached by the cable alone.
+`verify`'s seventh section, `netbird`, reads all of that on the machine.
+
+**Three things learned.**
+
+- A daemon without a stored configuration names NetBird's cloud (`api.netbird.io`) as its control plane until the
+  first `up` names another: it is the client's default (`profilemanager/config.go`, `DefaultManagementURL`), and the
+  daemon tried it once on the laptop (refused: "no peer auth method provided") before the login rewrote the URL. So
+  the client is deployed with its key in the same generation, never ahead of it.
+- `StartLimitIntervalSec` belongs to `[Unit]`: in `[Service]` systemd 261 ignores it, and the unit kept the default
+  10 s until the VM test read `StartLimitIntervalUSec` off the booted guest (the unit is `unitConfig` now).
+- `systemd.services` is keyed by a unit's name without its suffix (`netbird-broadwell-login`, not
+  `netbird-broadwell-login.service`); the two options of the module carry the suffix, as `systemctl` and the scripts
+  want it.
+
+**To enroll the machine again** (a wiped state directory, a peer deleted in the dashboard): fetch the key from pbx
+(`ssh root@pbx.artmann.tech cat /var/lib/netbird-provision/setup-key-personal`), write it as `netbird_setup_key` into
+`platforms/nixos/secrets/netbird-broadwell.yaml` encrypted by the file's `.sops.yaml` rule, commit it, deploy. The
+login does the rest; after the first `Connected` the file is trashed again (the rule stays, inert). What `verify`
+says meanwhile: `not enrolled yet` (information) while the stored configuration still names the cloud and no key is
+armed; a failure once the stored configuration names the control plane and the daemon is not connected.
+
 ## Checks
 
 | Check | What it proves | Cost |

@@ -60,7 +60,7 @@ media-atlas (the map hub, Layer 1 since 2026-12-07) is the systemd-credential va
 - **`proxyTo` is canonical** — ALL `reverse_proxy` directives use `${proxyTo PORT}`. Never bare `reverse_proxy` — it omits `X-Real-IP`.
 - **`auto_https off`** — `:80` catch-all vhost handles HTTP→HTTPS redirect. TLS certs are sops-managed, not ACME.
 - **`tlsConfig`** — Enforces TLS 1.2+. `strict_sni_host on` prevents serving certs for unrecognized hostnames.
-- **Admin API off since 2026-12-17** (`admin off` in `caddy.nix`; `/metrics` is the loopback site `:2019`, both pinned by an eval assertion). The API was unauthenticated on `localhost:2019`, the `caddy` CLI's default address: a stray `caddy reload` from a scratch probe disabled it for 2h44m on 2026-12-15 while every site kept serving ([docs/services/caddy.md](../services/caddy.md) "No admin API").
+- **Admin API off in the tree since 2026-12-17, live from the first deploy that restarts Caddy on it** (`admin off` in `caddy.nix`; `/metrics` is the loopback site `:2019`, both pinned by an eval assertion; until then `GET http://127.0.0.1:2019/config/apps/` answers 200, as it did on 2026-12-18). The API was unauthenticated on `localhost:2019`, the `caddy` CLI's default address: a stray `caddy reload` from a scratch probe disabled it for 2h44m on 2026-12-15 while every site kept serving ([docs/services/caddy.md](../services/caddy.md) "No admin API").
 - **Native OIDC services use plain `reverse_proxy`** — NOT `protectedVHost`. Forward-auth + native OIDC = double-auth loop.
 
 ### "Proxy" means THREE different things here (pinned 2026-10-28)

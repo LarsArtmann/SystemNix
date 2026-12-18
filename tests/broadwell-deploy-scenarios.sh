@@ -1085,6 +1085,7 @@ netbird_leg_once() {
       /etc/netbird-broadwell/config.d/50-nixos.json) echo "${LEG_CLIENT_CONFIG:-$netbird_config_plain}" ;;
       /sys/class/net/nb-broadwell/operstate) echo "${LEG_LINK:-up}" ;;
       "$netbird_key_path") echo "THE-ENROLLMENT-KEY" ;;
+      /var/lib/netbird-broadwell/config.json) printf '%s\n' "${LEG_STORED:-}" ;;
       "$netbird_fake_wrapper") command cat "$netbird_fake_wrapper" ;;
       *)
         echo "stand-in cat: unexpected call: $file" >&2
@@ -1153,6 +1154,12 @@ LEG_ARMED=true LEG_MESH=true netbird_leg
 leg_passes "a machine that takes the mesh's routes and DNS is not asked about them"
 LEG_ARMED=true LEG_STATUS_JSON=$netbird_json_connecting netbird_leg
 leg_refuses "an armed key and no connection" "NetBird is not connected, although the enrollment key is armed"
+LEG_STORED='{"ManagementURL":{"Scheme":"https","Host":"netbird.larsartmann.cloud:443","Path":""}}' LEG_STATUS_JSON=$netbird_json_connecting netbird_leg
+leg_refuses "a machine that was enrolled and lost the connection, with no key armed" "NetBird is not connected, although this machine was enrolled"
+LEG_STORED='{"ManagementURL":{"Scheme":"https","Host":"api.netbird.io:443"}}' LEG_STATUS_JSON=$netbird_json_connecting netbird_leg
+leg_passes "a daemon whose stored configuration still names the cloud was never logged in: no failure"
+LEG_STORED='{"ManagementURL":{"Scheme":"https","Host":"netbird.larsartmann.cloud:443"}}' netbird_leg
+leg_passes "an enrolled machine, connected, passes with its stored configuration read"
 LEG_ARMED=true LEG_STATUS_JSON=$netbird_json_connecting LEG_LOGIN_FAILED=1 netbird_leg
 leg_refuses "a failed login unit is named" "the login unit failed"
 LEG_ARMED=true LEG_KEY_MODE="root root 444" netbird_leg
