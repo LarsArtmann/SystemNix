@@ -69,8 +69,12 @@ let
   # the module system collects them, and one built from another option's
   # value is a cycle (2026-12-17: "infinite recursion").
   name = "broadwell";
-  unit = "netbird-${name}.service";
-  loginUnit = "netbird-${name}-login.service";
+  daemon = "netbird-${name}";
+  login = "${daemon}-login";
+  # systemd.services is keyed by a unit's name without its suffix; the two
+  # options carry the suffix (what systemctl and the scripts are given).
+  unit = "${daemon}.service";
+  loginUnit = "${login}.service";
   interface = "nb-${name}";
 
   client = config.services.netbird.clients.${name};
@@ -187,82 +191,85 @@ in
     };
   };
 
-  # One attrset with fixed names: the module system reads the names of what
-  # a module defines while it collects them, so none may be built from
-  # another option's value (`optionalAttrs cfg.armed { ... }` beside the
-  # rest was "infinite recursion", 2026-12-17). Conditions belong to the
-  # values, one level down.
-  config = lib.mkIf cfg.enable {
-    services.netbird = {
-      clients.${name} = {
-        port = cfg.port;
-        environment.NB_MANAGEMENT_URL = cfg.managementUrl;
-        config = lib.optionalAttrs (!cfg.useMeshNetwork) {
-          DisableClientRoutes = true;
-          DisableDNS = true;
+  # Fixed names, and none built from another option's value: the module
+  # system reads the names of what a module defines while it collects them,
+  # and `optionalAttrs cfg.armed { ... }` beside the rest was "infinite
+  # recursion" (2026-12-17). A condition on the configuration (`cfg.armed`)
+  # belongs to a value: `mkIf`, or `optionalAttrs` one level down. A
+  # condition on the module list (`options ? sops`) may name an attribute,
+  # the way default.nix and forgejo-runner.nix do it; an empty attrset is no
+  # definition of nothing, but one of the option it names (2026-12-18).
+  config = lib.mkIf cfg.enable (
+    {
+      services.netbird = {
+        clients.${name} = {
+          port = cfg.port;
+          environment.NB_MANAGEMENT_URL = cfg.managementUrl;
+          config = lib.optionalAttrs (!cfg.useMeshNetwork) {
+            DisableClientRoutes = true;
+            DisableDNS = true;
+          };
+          login = {
+            enable = cfg.armed;
+            setupKeyFile = lib.mkIf cfg.armed cfg.setupKeyPath;
+          };
         };
-        login = {
-          enable = cfg.armed;
-          setupKeyFile = lib.mkIf cfg.armed cfg.setupKeyPath;
-        };
+        # evo-x2 is a peer on this LAN: its packets arrive with a mesh
+        # address on the wired device, which a strict reverse-path check
+        # would drop (the same setting the Pi's client runs with).
+        useRoutingFeatures = "client";
       };
-      # evo-x2 is a peer on this LAN: its packets arrive with a mesh
-      # address on the wired device, which a strict reverse-path check
-      # would drop (the same setting the Pi's client runs with).
-      useRoutingFeatures = "client";
-    };
 
-    # `options ? sops` is a fact of the module list, not of the
-    # configuration, so it may name an attribute. Inside the `mkIf`, as
-    # forgejo-runner.nix has it: beside it these lines were a module of
-    # their own, and the system that was armed declared no secret.
-    sops = lib.optionalAttrs (options ? sops) {
-      secrets = lib.optionalAttrs cfg.armed {
+      systemd.services.${login} = lib.mkIf cfg.armed {
+        description = "Log broadwell into NetBird (once, from the enrollment key; a no-op once it is a peer)";
+        # Wanted by the target itself and ordered after it, as on evo-x2:
+        # from the daemon's wants-directory systemd 261.3 never queued it.
+        wantedBy = lib.mkForce [ "multi-user.target" ];
+        after = [
+          unit
+          "multi-user.target"
+        ];
+        serviceConfig = {
+          # Type is nixpkgs' (oneshot). Inactive after a success, so nothing
+          # runs again until a reboot (the daemon keeps its login by itself).
+          RemainAfterExit = lib.mkForce false;
+          # The bound of `up` itself; the wait before it is the script's own.
+          TimeoutStartSec = "2min";
+          # "Not yet" (no management server answers) and a refused key are
+          # tried again: the unit is then "activating", never "failed".
+          Restart = "on-failure";
+          RestartSec = "30";
+          StartLimitIntervalSec = 0;
+        };
+        # The nixpkgs script with the wait bounded, and with every state that
+        # needs a login treated as one (there: NeedsLogin alone).
+        script = lib.mkForce ''
+          status() { '${lib.getExe client.wrapper}' status 2>&1 || :; }
+          deadline=$((SECONDS + ${toString cfg.loginWaitSeconds}))
+          until status | grep --quiet ': Connected\|NeedsLogin\|LoginFailed\|SessionExpired'; do
+            if (( SECONDS >= deadline )); then
+              echo "NetBird: after $SECONDS s the daemon says neither Connected nor NeedsLogin (no management server answers yet); the next attempt follows"
+              exit ${toString notYet}
+            fi
+            sleep 2
+          done
+          if ! status | grep --quiet ': Connected'; then
+            '${lib.getExe client.wrapper}' up
+          fi
+        '';
+      };
+    }
+    // lib.optionalAttrs (options ? sops) {
+      # Inside the `mkIf`, as forgejo-runner.nix has it: beside it these
+      # lines were a module of their own, and the system that was armed
+      # declared no secret.
+      sops.secrets = lib.optionalAttrs cfg.armed {
         netbird_setup_key = {
           sopsFile = cfg.setupKeyFile;
           key = "netbird_setup_key";
           mode = "0400";
         };
       };
-    };
-
-    systemd.services.${loginUnit} = lib.mkIf cfg.armed {
-      description = "Log broadwell into NetBird (once, from the enrollment key; a no-op once it is a peer)";
-      # Wanted by the target itself and ordered after it, as on evo-x2:
-      # from the daemon's wants-directory systemd 261.3 never queued it.
-      wantedBy = lib.mkForce [ "multi-user.target" ];
-      after = [
-        unit
-        "multi-user.target"
-      ];
-      serviceConfig = {
-        # Type is nixpkgs' (oneshot). Inactive after a success, so nothing
-        # runs again until a reboot (the daemon keeps its login by itself).
-        RemainAfterExit = lib.mkForce false;
-        # The bound of `up` itself; the wait before it is the script's own.
-        TimeoutStartSec = "2min";
-        # "Not yet" (no management server answers) and a refused key are
-        # tried again: the unit is then "activating", never "failed".
-        Restart = "on-failure";
-        RestartSec = "30";
-        StartLimitIntervalSec = 0;
-      };
-      # The nixpkgs script with the wait bounded, and with every state that
-      # needs a login treated as one (there: NeedsLogin alone).
-      script = lib.mkForce ''
-        status() { '${lib.getExe client.wrapper}' status 2>&1 || :; }
-        deadline=$((SECONDS + ${toString cfg.loginWaitSeconds}))
-        until status | grep --quiet ': Connected\|NeedsLogin\|LoginFailed\|SessionExpired'; do
-          if (( SECONDS >= deadline )); then
-            echo "NetBird: after $SECONDS s the daemon says neither Connected nor NeedsLogin (no management server answers yet); the next attempt follows"
-            exit ${toString notYet}
-          fi
-          sleep 2
-        done
-        if ! status | grep --quiet ': Connected'; then
-          '${lib.getExe client.wrapper}' up
-        fi
-      '';
-    };
-  };
+    }
+  );
 }

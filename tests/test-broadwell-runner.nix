@@ -264,6 +264,7 @@ in
     # The server's own command line, by its path: a login shell resets PATH.
     forgejo = "${pkgs.forgejo-lts}/bin/forgejo"
     forge_url = "${forgejoUrl}"
+    forgejoBasicAuth = "${forgejoBasicAuth}"
 
     def the_journal():
         return broadwell.succeed(f"journalctl -u {unit} -b --no-pager -q -o cat")

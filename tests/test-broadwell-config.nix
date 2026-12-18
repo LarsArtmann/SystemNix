@@ -783,7 +783,8 @@ let
   # sops-nix, so what the secret is asked of `installed` alone.
   netbirdOf = config: config.broadwell.netbird;
   netbirdClientOf = config: config.services.netbird.clients.broadwell;
-  netbirdLoginOf = config: config.systemd.services.${config.broadwell.netbird.loginUnit};
+  netbirdLoginOf =
+    config: config.systemd.services.${lib.removeSuffix ".service" config.broadwell.netbird.loginUnit};
   netbirdLoginScriptOf =
     config: lib.unsafeDiscardStringContext ((netbirdLoginOf config).script or "");
   netbirdPins = {
