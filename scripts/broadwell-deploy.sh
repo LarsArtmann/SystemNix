@@ -222,6 +222,7 @@ facts="$(nix eval --json "${FLAKE}#nixosConfigurations.broadwell" \
     lan = c.config.networking.networkmanager.ensureProfiles.profiles.broadwell-lan.ipv4 or null;
     runner = c.config.broadwell.forgejoRunner or null;
     desktop = c.config.broadwell.desktop.btopWindow or null;
+    netbird = c.config.broadwell.netbird or null;
   }')" || die "the broadwell configuration did not evaluate; nothing was deployed"
 BROADWELL_ADDRESS="$(printf '%s' "$facts" | jq -r .address)"
 ARMED="$(printf '%s' "$facts" | jq -r .armed)"
