@@ -816,6 +816,14 @@ let
       config:
       ((netbirdClientOf config).environment.NB_MANAGEMENT_URL or null)
       == "https://netbird.larsartmann.cloud";
+    # What the daemon's start really runs: a makeWrapper script whose
+    # --set-default line names the control plane (the unit's own environment
+    # does not carry it; the VM test read that on 2026-12-18).
+    urlRidesTheClientsCommand =
+      config:
+      lib.hasInfix "NB_MANAGEMENT_URL https://netbird.larsartmann.cloud" (
+        lib.unsafeDiscardStringContext ((netbirdClientOf config).wrapper.buildCommand or "")
+      );
     noUrlInTheConfigFile =
       config:
       !(netbirdClientOf config).config ? ManagementUrl

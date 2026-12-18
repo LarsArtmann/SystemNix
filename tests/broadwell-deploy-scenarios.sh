@@ -1052,7 +1052,7 @@ netbird_leg_once() {
       ExecStart)
         # The daemon's start names the client's wrapper (a file); the login
         # unit's is what the "no login declared" check reads.
-        if [ "$4" = "$netbird_unit" ]; then
+        if [ "${!#}" = "$netbird_unit" ]; then
           echo "{ path=$netbird_fake_wrapper ; argv[]=netbird-broadwell service run ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }"
         else
           echo "${LEG_LOGIN_EXECSTART:-}"
