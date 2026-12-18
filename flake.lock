@@ -7680,11 +7680,11 @@
         "templ": "templ_4"
       },
       "locked": {
-        "lastModified": 1797604923,
-        "narHash": "sha256-ZduFrbmralvY5N4py/C7LOD8xSNdoRr+g6hheI2xIjM=",
+        "lastModified": 1797605485,
+        "narHash": "sha256-ts+1HatXGCQn7hujn9viHJEWcggfLEYAb7Dvoy50OVc=",
         "ref": "refs/heads/master",
-        "rev": "4849ce58c69ce0abb4cd2bfffa41c04fa210441a",
-        "revCount": 1785,
+        "rev": "c086caee450fd5d3143d04b900e0988ccf19f831",
+        "revCount": 1786,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/project-dependency-graph"
       },
