@@ -20,6 +20,19 @@
 #   - a missing books dir is a clean condition-skip, never a failure
 #   - the serve CLI handles graceful drain itself (10s, SIGTERM → context
 #     cancel), so no TimeoutStopSec override is needed
+#
+# Paperless token (D10): the served process needs it for ONE action, stamping
+# a document on confirm. It reads the SAME env file the documents pipeline
+# uses (journal-documents.nix): one mint, one file,
+# /run/journal-paperless/env (primary user, 0400, tmpfs), written by
+# journal-paperless-token.service. The dashboard must never be taken down
+# or blocked by the archive: this unit only WANTS the mint (after= for
+# ordering) and reads the file with the "-" prefix (optional). A failed
+# mint or an absent pool still starts the dashboard; only the
+# stamp-on-confirm action then lacks its token, and the mint's own
+# onFailure toast is the alert. The whole block exists only while
+# services.journal-documents.enable is true (the mint unit exists only
+# then); otherwise this unit is exactly what it was.
 { inputs, ... }: {
   flake.nixosModules.journal-serve =
     {
@@ -39,6 +52,12 @@
         ioTier
         ;
       primaryUser = config.users.primaryUser;
+      # The documents module is optional at eval scope (hosts and test
+      # fixtures that import only this file): nothing below touches its
+      # options unless it is declared, and the token block stays off unless
+      # it is enabled.
+      documentsPresent = options ? services.journal-documents;
+      documentsEnabled = documentsPresent && config.services.journal-documents.enable;
     in
     {
       options.services.journal-serve = {
@@ -114,6 +133,23 @@
               ];
             };
           }
+
+          # Paperless token for stamp-on-confirm (header): same mint, same
+          # env file as the documents pipeline. wants + after, never
+          # requires: a failed mint, a detached pool or a stopped postgres
+          # must not block or take down the dashboard. The "-" prefix keeps
+          # a missing file non-fatal: the dashboard starts and only the
+          # stamp action lacks its token. A dashboard (re)start orders after
+          # the mint and pulls it in; whether that re-runs the Django shell
+          # is the mint's own RemainAfterExit decision in
+          # journal-documents.nix, not this unit's.
+          (lib.mkIf documentsEnabled {
+            systemd.services.journal-serve = {
+              after = [ "journal-paperless-token.service" ];
+              wants = [ "journal-paperless-token.service" ];
+              serviceConfig.EnvironmentFile = [ "-/run/journal-paperless/env" ];
+            };
+          })
 
           # Service-integration registry entry: fans out to the Caddy vHost
           # (Layer 2 protected — money data minimum exposure, bank-sync's
