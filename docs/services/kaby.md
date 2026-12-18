@@ -285,6 +285,12 @@ runs one instruction of the firmware (the first checkpoint normally shows within
 power path, the socket and the CPU, or the board. Fans spinning with `00` and the CPU LED is the textbook picture of a
 CPU without its 8-pin power. A fan that stopped can be an effect of the same state: a header in DC mode is set by the
 firmware, which never runs here.
+The manual's own chapter for "The power is not on" (page 117) names three checks: `ATX_PWR1`, `CPU_PWR1` and
+`CPU_PWR2` connected, the Clear CMOS jumper `JBAT1` on Keep Data (not on Clear), and another power supply. On the
+battery it says only that the CMOS memory is powered from a battery on the board (page 42) and that `JDISCH1`
+discharges the board instead of removing it (page 45); its type and the signs of a dead one are not in the manual, so
+"the battery is dead and lost the settings at the power cut" is an inference of 2026-12-17, not a manual fact, and a
+board without settings normally still starts.
 
 **What evo-x2 can hold of that without the box:** `checks.x86_64-linux.kaby-initrd-modules` reads the module files of
 the installed host's real initrd against the names `hardware.nix` declares, and `checks.x86_64-linux.kaby-fallback-boot`
