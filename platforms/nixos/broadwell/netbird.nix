@@ -97,13 +97,19 @@ let
   # own word is `.daemonStatus` of `status --json`; "enrolled" is read as
   # scripts/broadwell-verify.sh reads it (the stored configuration names the
   # control plane). A test hands the script what the daemon would say, as a
-  # file. Alerts go to the journal with priority err (`<3>`, which the
-  # journal's stream protocol reads on a service's stdout).
+  # file, and runs it once without one. The client is named by its store
+  # path: a system service's PATH is not the system's, and on the bare name
+  # the watch found nothing, read no state and restarted a connected daemon
+  # once an hour for four hours (2026-12-18). A state it cannot read is
+  # neither a lost connection nor a reason to restart: the run fails, so
+  # that verify and a failed unit show it, and nothing is counted. Alerts
+  # go to the journal with priority err (`<3>`, which the journal's stream
+  # protocol reads on a service's stdout).
   watchScript = pkgs.writeShellApplication {
     name = watch;
     runtimeInputs = [ pkgs.jq ];
     text = ''
-      client=${daemon}
+      client=${lib.getExe client.wrapper}
       daemon_unit=${unit}
       login_unit=${loginUnit}
       control_plane=${cfg.managementUrl}
@@ -123,8 +129,13 @@ let
       status="$($client status --json 2>/dev/null || true)"
       if [ "$#" -eq 1 ]; then status="$(cat "$1")"; fi
       state="$(jq -r '.daemonStatus // ""' <<<"$status" 2>/dev/null || true)"
-      stored="$(jq -r '.ManagementURL | if type == "object" then "\(.Scheme)://\(.Host)" else tostring end' /var/lib/$client/config.json 2>/dev/null | sed -E 's#^(https://[^/]+):443$#\1#' || true)"
+      stored="$(jq -r '.ManagementURL | if type == "object" then "\(.Scheme)://\(.Host)" else tostring end' /var/lib/${daemon}/config.json 2>/dev/null | sed -E 's#^(https://[^/]+):443$#\1#' || true)"
       if [ "$armed" = true ]; then where_login="; the login unit's work"; else where_login=""; fi
+
+      if [ -z "$state" ]; then
+        alert "the daemon's state could not be read ($client status --json named none): nothing is counted, and the daemon is left alone"
+        exit 1
+      fi
 
       mkdir -p "$state_dir"
       misses="$(number_or_zero "$(count "$state_dir/misses")")"
@@ -275,6 +286,17 @@ in
       description = "The watchdog's timer (ten minutes after the boot, then every five minutes).";
     };
 
+    clientExe = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = lib.getExe client.wrapper;
+      description = ''
+        The client's executable, by its store path: what the login and the
+        watchdog run. Never a bare name: a system service's PATH holds a few
+        packages of nixpkgs and not the system's.
+      '';
+    };
+
     interface = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
@@ -373,6 +395,9 @@ in
         serviceConfig = {
           Type = "oneshot";
           ExecStart = lib.getExe watchScript;
+          # A oneshot has no bound by default, and a read that hangs would
+          # hold the unit (and every later run) for good.
+          TimeoutStartSec = "60s";
         };
       };
 
