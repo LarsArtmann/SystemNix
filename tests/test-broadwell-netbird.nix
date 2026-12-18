@@ -25,6 +25,12 @@
 #   the proof     the `netbird` section of scripts/broadwell-verify.sh, fed
 #                 as `deploy-broadwell verify` feeds it, passes every check
 #                 but the one that needs the control plane.
+#   the watch     the timer is active; the script, given a daemon's words as
+#                 a file, counts nothing on a machine never logged in,
+#                 counts a lost connection, restarts the daemon on the third
+#                 run and not again within the hour, ends the count when
+#                 the daemon is connected, and starts the login when the
+#                 control plane asks for one; the unit itself ends well.
 #
 # What it does NOT prove:
 #   - that broadwell becomes a peer of the real control plane: that is the
@@ -275,6 +281,8 @@ in
         "the NetBird daemon is active",
         "the login unit is not failed",
         "the enrollment key is rendered for root alone (0400)",
+        "the NetBird watchdog's timer is active",
+        "the NetBird watchdog's last run did not fail",
     ):
         assert any(text in line for line in kept), f"no ok line carries {text!r}:\n{out}"
     assert "the-key-of-the-test" not in out, f"the verify script printed the enrollment key:\n{out}"
@@ -293,5 +301,89 @@ in
     assert resolvers_before == resolvers_after, "the resolvers changed under the daemon's restart"
     assert "nameserver 100." not in resolvers_after, f"a mesh resolver is in /etc/resolv.conf:\n{resolvers_after}"
     print("the login's journal, whole:\n" + broadwell.succeed(f"journalctl -u {login} -b --no-pager -q -o cat").strip())
+
+    # --- the watch (netbird-broadwell-watch.service): what it decides on a
+    # daemon's words handed to it as a file. "Enrolled" is what the stored
+    # configuration says, so that file is written for these legs, with the
+    # port the daemon writes. The daemon is restarted once with it: nothing
+    # reaches a control plane from here, so that changes only its start time.
+    watch = "netbird-broadwell-watch.service"
+    timer = "netbird-broadwell-watch.timer"
+    assert broadwell.succeed(f"systemctl is-active {timer}").strip() == "active", "the watchdog's timer is not active"
+    assert the_words(timer, "WantedBy") == ["timers.target"], prop(timer, "WantedBy")
+    # (After carries systemd's implicit edges too: the socket, the targets, the slice.)
+    assert daemon in the_words(watch, "After"), prop(watch, "After")
+    found = re.search(r"path=([^ ;]*)", prop(watch, "ExecStart"))
+    assert found, prop(watch, "ExecStart")
+    watch_path = found.group(1)
+    state_dir = "/var/lib/netbird-broadwell/watch"
+    stored = "/var/lib/netbird-broadwell/config.json"
+
+    def watch_hears(status):
+        broadwell.succeed("printf '%s' '" + status + "' > /tmp/what-the-daemon-says.json")
+        return broadwell.succeed(f"{watch_path} /tmp/what-the-daemon-says.json")
+
+    def daemon_started_at():
+        return prop(daemon, "ActiveEnterTimestampMonotonic")
+
+    connecting = '{"daemonStatus":"Connecting","management":{"connected":false}}'
+    connected = '{"daemonStatus":"Connected","management":{"connected":true}}'
+    needs_login = '{"daemonStatus":"NeedsLogin"}'
+
+    # Never logged in: nothing is counted, whatever the daemon says.
+    broadwell.succeed(f"test ! -e {stored} || mv {stored} /tmp/the-stored-configuration.away")
+    out = watch_hears(connecting)
+    assert "was never logged in at https://netbird.larsartmann.cloud; the login unit's work" in out, out
+    broadwell.succeed(f"test ! -e {state_dir}/misses")
+
+    # Enrolled: two runs without a connection are counted, and restart nothing.
+    broadwell.succeed(
+        "cat > /var/lib/netbird-broadwell/config.json <<EOF\n"
+        + '{"ManagementURL":{"Scheme":"https","Host":"netbird.larsartmann.cloud:443","Path":""}}\n'
+        + "EOF\n"
+        + "chown netbird-broadwell:netbird-broadwell /var/lib/netbird-broadwell/config.json"
+    )
+    started = daemon_started_at()
+    out = watch_hears(connecting)
+    assert "run 1: the daemon is restarted after 3 runs in a row" in out, out
+    out = watch_hears(connecting)
+    assert "run 2: the daemon is restarted after 3 runs in a row" in out, out
+    assert daemon_started_at() == started, "the daemon was restarted before the third run"
+    # The third run restarts the daemon, and says so as an alert (priority
+    # err: the `<3>` the journal's stream protocol reads).
+    out = watch_hears(connecting)
+    assert out.startswith(
+        "<3>NetBird watch: ALERT: no connection for 3 runs in a row (Connecting): the daemon is restarted"
+    ), out
+    broadwell.wait_for_unit(daemon, timeout=a_retry)
+    assert daemon_started_at() != started, "the daemon was not restarted by the third run"
+    print("the watch, third run: " + out.strip())
+
+    # Within the hour nothing is restarted again, and the count goes on.
+    started = daemon_started_at()
+    for run in (1, 2, 3):
+        out = watch_hears(connecting)
+        assert f"run {run}: " in out, out
+    assert daemon_started_at() == started, "the daemon was restarted again within the hour"
+    assert broadwell.succeed(f"cat {state_dir}/misses").strip() == "3"
+    # Connected again: the count ends.
+    out = watch_hears(connected)
+    assert "connected again, after 3 run(s) without a connection" in out, out
+    assert broadwell.succeed(f"cat {state_dir}/misses").strip() == "0"
+
+    # The control plane asks for a login, and a key is armed: the login starts.
+    broadwell.systemctl(f"stop {login}")
+    out = watch_hears(needs_login)
+    assert "the control plane asks for a login again (NeedsLogin): the login unit is started" in out, out
+    broadwell.wait_until_succeeds(f"systemctl show -p ActiveState --value {login} | grep -qx activating", timeout=a_retry)
+
+    # The unit itself, as the timer runs it: it asks the daemon, decides, and
+    # ends well; nothing is left failed.
+    broadwell.systemctl(f"start {watch}")
+    assert prop(watch, "Result") == "success", prop(watch, "Result")
+    assert prop(watch, "ActiveState") == "inactive", prop(watch, "ActiveState")
+    print("the watch's journal, whole:\n" + broadwell.succeed(f"journalctl -u {watch} -b --no-pager -q -o cat").strip())
+    failed = broadwell.succeed("systemctl --failed --no-legend --plain")
+    assert failed.strip() == "", f"a unit is failed after the watch's legs:\n{failed}"
   '';
 }
