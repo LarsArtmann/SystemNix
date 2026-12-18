@@ -841,6 +841,22 @@ let
     reversePathIsLoose = config: config.networking.firewall.checkReversePath == "loose";
     theInterfaceIsUnmanaged =
       config: builtins.elem "interface-name:nb-broadwell" config.networking.networkmanager.unmanaged;
+    # The watch (the same module): a oneshot run by a timer, ordered after
+    # the daemon, ten minutes after the boot and then every five minutes.
+    # What the script decides is proven by tests/test-broadwell-netbird.nix,
+    # with the daemon's words handed to it.
+    watchUnit = config: (netbirdOf config).watchUnit == "netbird-broadwell-watch.service";
+    watchTimer = config: (netbirdOf config).watchTimer == "netbird-broadwell-watch.timer";
+    watchFollowsTheDaemon =
+      config: config.systemd.services.netbird-broadwell-watch.after == [ "netbird-broadwell.service" ];
+    watchIsOneshot =
+      config: config.systemd.services.netbird-broadwell-watch.serviceConfig.Type == "oneshot";
+    watchTimerIsWantedByTimersTarget =
+      config: config.systemd.timers.netbird-broadwell-watch.wantedBy == [ "timers.target" ];
+    watchRunsTenMinutesAfterTheBoot =
+      config: (config.systemd.timers.netbird-broadwell-watch.timerConfig.OnBootSec or null) == "10min";
+    watchRunsEveryFiveMinutes =
+      config: (config.systemd.timers.netbird-broadwell-watch.timerConfig.OnUnitActiveSec or null) == "5min";
   };
   netbirdCases = map (pin: {
     name = "netbird, declared: ${pin}";

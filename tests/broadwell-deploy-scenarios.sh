@@ -1088,7 +1088,7 @@ netbird_leg_once() {
   }
   journalctl() {
     case "$*" in
-    *netbird-broadwell-watch.service) printf '%s\n' "${LEG_WATCH_JOURNAL:-}" ;;
+    *netbird-broadwell-watch.service*) printf '%s\n' "${LEG_WATCH_JOURNAL:-}" ;;
     *) echo "NetBird: after 100 s the daemon says neither Connected nor NeedsLogin (no management server answers yet); the next attempt follows" ;;
     esac
   }
