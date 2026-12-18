@@ -1,3 +1,7 @@
+## The television is rooted and evo-x2 holds the key: SSH that survives a reboot, LG's updates blocked, every DNS query to dnsblockd, the dnsblockd certificate on it; proven on a second boot; hardware read; Home Assistant, dashboard and browser researched only; the decrypt overlay is off for every device (runbook stale)
+
+Report: [2026-12-18_20-00_lg-tv-rooted-ssh-permanent-updates-blocked-dns-to-dnsblockd-proven-by-a-second-boot-hardware-read-home-assistant-dashboard-browser-researched-only-full-status-self-review.md](./2026-12-18_20-00_lg-tv-rooted-ssh-permanent-updates-blocked-dns-to-dnsblockd-proven-by-a-second-boot-hardware-read-home-assistant-dashboard-browser-researched-only-full-status-self-review.md)
+
 ## Flake.lock dedup landed (647 → 461 lock nodes, 353 → 344 contents) behind an eval-time guard; the thirteen `deliberate` nixpkgs floats keep the goal short of one node per source (2026-12-18 09:43)
 
 Report: [2026-12-18_09-43_flake-lock-dedup-landed-647-to-461-lock-nodes-identity-audit-guard-nixpkgs-floats-remain-full-status-self-review.md](./2026-12-18_09-43_flake-lock-dedup-landed-647-to-461-lock-nodes-identity-audit-guard-nixpkgs-floats-remain-full-status-self-review.md)
