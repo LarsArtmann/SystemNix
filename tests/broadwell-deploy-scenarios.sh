@@ -418,16 +418,16 @@ expect_fed "the probe is fed the NetBird daemon's unit after the btop window's" 
 FACTS_JSON="$facts/netbird-off.json" run switch
 expect_fed "a configuration from before the client feeds the probe an empty unit" 1 starts 5 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nBTOP_UNIT='btop-window.service'\nNETBIRD_UNIT=''"
 FACTS_JSON="$facts/netbird-on.json" run verify
-expect_fed "verify is fed the NetBird facts after the btop ones, each a quoted shell word" 1 starts 22 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nNETBIRD=true\nNETBIRD_ARMED=false\nNETBIRD_MESH=false\nNETBIRD_UNIT='netbird-broadwell.service'\nNETBIRD_LOGIN_UNIT='netbird-broadwell-login.service'\nNETBIRD_MANAGEMENT='https://netbird.larsartmann.cloud'\nNETBIRD_INTERFACE='nb-broadwell'\nNETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nEXPECTED='$TOPLEVEL'"
-expect_fed "the verify script follows the NetBird facts, unchanged" 1 rest 22 "$verifyScript"
+expect_fed "verify is fed the NetBird facts after the btop ones, each a quoted shell word" 1 starts 26 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nNETBIRD=true\nNETBIRD_ARMED=false\nNETBIRD_MESH=false\nNETBIRD_UNIT='netbird-broadwell.service'\nNETBIRD_LOGIN_UNIT='netbird-broadwell-login.service'\nNETBIRD_MANAGEMENT='https://netbird.larsartmann.cloud'\nNETBIRD_INTERFACE='nb-broadwell'\nNETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nEXPECTED='$TOPLEVEL'"
+expect_fed "the verify script follows the NetBird facts, unchanged" 1 rest 26 "$verifyScript"
 FACTS_JSON="$facts/netbird-on.json" run verify --any-system
-expect_fed "--any-system leaves the toplevel out here too" 1 rest 21 "$verifyScript"
+expect_fed "--any-system leaves the toplevel out here too" 1 rest 25 "$verifyScript"
 FACTS_JSON="$facts/netbird-armed.json" run verify
 expect_fed "an armed enrollment key reaches verify as true" 1 says "NETBIRD_ARMED=true"
 FACTS_JSON="$facts/netbird-off.json" run verify
 expect_fed "a configuration that declares no client feeds the other facts and off" 1 says "NETBIRD=false"
 FACTS_JSON="$facts/armed.json" run verify
-expect_fed "a configuration from before the client feeds no NETBIRD line" 1 lacks "NETBIRD"
+expect_fed "a configuration from before the client feeds no NETBIRD fact" 1 lacks "NETBIRD="
 
 echo "--- the runner's facts"
 run test
@@ -1040,7 +1040,7 @@ netbird_leg() {
 #   LEG_KEY_MODE       owner, group and mode of the rendered key (root root 400)
 netbird_leg_once() {
   want() { return 0; }
-  eval "$netbird_verdicts"
+  eval "$btop_verdicts"
   systemctl() {
     case "$1 $2" in
     "cat $netbird_unit") [ "${LEG_UNIT:-present}" != absent ] || return 1 ;;

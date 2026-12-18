@@ -249,8 +249,10 @@ RUNNER_CACHE="$(printf '%s' "$facts" | jq -r '.runner.cacheRoot // ""')"
 BTOP_UNIT="$(printf '%s' "$facts" | jq -r '.desktop.unit // ""')"
 BTOP_UPDATE_MS="$(printf '%s' "$facts" | jq -r '.desktop.updateMs // ""')"
 # The NetBird client's facts (platforms/nixos/broadwell/netbird.nix); `none`
-# for a configuration from before the client, which feeds none of them.
-NETBIRD="$(printf '%s' "$facts" | jq -r '.netbird.enable // "none"')"
+# for a configuration from before the client, which feeds none of them. The
+# switch is asked for its value (jq's `//` reads a false as a missing one:
+# a client that is off said "no client" until 2026-12-18).
+NETBIRD="$(printf '%s' "$facts" | jq -r '(.netbird.enable // null) | if . == null then "none" else tostring end')"
 NETBIRD_ARMED="$(printf '%s' "$facts" | jq -r '.netbird.armed // false')"
 NETBIRD_MESH="$(printf '%s' "$facts" | jq -r '.netbird.useMeshNetwork // false')"
 NETBIRD_UNIT="$(printf '%s' "$facts" | jq -r '.netbird.unit // ""')"
