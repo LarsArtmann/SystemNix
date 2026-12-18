@@ -73,5 +73,6 @@ Do these in order, as the primary user unless a step says root:
 
 - `docs/agents/desktop.md` — "Display-manager session teardown" and the user-manager drop-in rule.
 - `scripts/display-manager-heal.sh` — the healer.
-- `modules/nixos/desktop/display-manager-heal.nix` — module and hook wiring.
+- `modules/nixos/desktop/display-manager-heal.nix` — module, hooks and the PAM-order assertion.
+- `scripts/test-display-manager-heal.sh` — the stubbed-`PATH` fixture (live session, stale units, stop order, env scrub, socket cleanup, unreachable bus, closing greeter, survivor). Run it with `bash scripts/test-display-manager-heal.sh`; the flake check is `checks.x86_64-linux.display-manager-heal-selftest`. `HEAL_RUNTIME_ROOT` is a test-only override of `/run/user`.
 - `docs/status/2026-12-17_21-30_stale-headless-niri-bounced-logins-display-manager-restart-blind-fixed-live-healer-fixed-in-tree-dropin-durable-deploy-blocked-full-status-self-review.md` — the 2026-12-17 incident and live recovery.

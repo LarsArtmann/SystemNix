@@ -220,15 +220,20 @@ an address. The sweep at 17:20, with that echo excluded, read like the one at 15
 2. **The debug LED shows `00` and keeps it (the owner's second sign, 2026-12-17, fans spinning).** `00` is not a code:
    MSI's table for the Z270 Gaming M7 lists it only as the CPU temperature after a full boot, and AMI's first checkpoint
    is `01`. So no code was emitted since reset and the CPU is not running the firmware. In this order: the GAME BOOST
-   knob at the bottom corner of the board, under the power and reset buttons, to `0` with the power off (any other
-   position applies an overclock at every power on, stage 8 is 5.0 GHz for the i7-7700K, and a failed one ends here; the
-   red LED beside it, lit in the photos of 2026-12-17, means the knob and not the BIOS is in charge, and a reset does
-   not change the knob); the Clear CMOS button on the rear panel (power off, hold 5 to 10 seconds; on MSI's forum for
+   knob at the bottom corner of the board, under the power and reset buttons, to `0` with the power off (the manual:
+   "CPU - indicates CPU is not detected or fail" is the LED the owner found lit beside the `00`; any knob position other
+   than `0` applies an overclock at every power on, `0` is straight up and stage 11, 5.2 GHz for the i7-7700K, is its
+   left neighbour; the red LED beside it, lit in the photos of 2026-12-17, means the knob and not the BIOS is in charge,
+   and a reset does not change the knob); then power off, power supply off, hold the power button for ten seconds, and
+   press the 8-pin CPU power plug (`CPU_PWR1`, top left of the board) firm at both ends; the Clear CMOS button on the rear panel (power off, hold 5 to 10 seconds; on MSI's forum for
    this board and code two users traced `00` to Fast Boot and to the XMP memory profile); two memory sticks only,
    `DIMMB2` first and then `DIMMA2` (the manual's rule), every USB device unplugged, the card and both power plugs
    reseated; BIOS FLASHBACK+ with the newest BIOS (`7A57v17`) renamed `MSI.ROM` on a FAT32 stick in the rear port
    marked for it, which needs nothing but the two power plugs; then one memory stick, no card, the monitor on the
-   board's HDMI or DisplayPort. `00` in that state is the CPU, the board or the PSU.
+   board's HDMI or DisplayPort; then open the cooler block and look at the CPU and the socket. `00` with the CPU LED
+   in that state is the CPU, the board or the PSU. Neither the thermal paste nor the drive is a step before that: paste
+   matters only once the CPU runs (it is the 100 degrees to fix afterwards), and the firmware has not looked at any
+   drive when the CPU LED is lit.
 3. **No splash at power-on, no white text, the monitor says no signal.** Nothing on the disk has run. This is the
    board, the card or the cable. On this board the flat slot `M2_1` lies right above the first x16 slot, under the
    card, so after that install the card is the first suspect: reseat it and its power cables, then try the board's

@@ -1,3 +1,15 @@
+## Display-manager heal follow-up: fixture, eval pins and runbook in tree; durable deploy still blocked by another session's stale vendorHashes; live PAM path old, `/run` drop-in holding (2026-12-18 07:04)
+
+Report: [2026-12-18_07-04_display-manager-heal-fixture-eval-pins-runbook-landed-in-tree-durable-deploy-still-blocked-stale-vendorhashes-live-dropin-holding-full-status-self-review.md](./2026-12-18_07-04_display-manager-heal-fixture-eval-pins-runbook-landed-in-tree-durable-deploy-still-blocked-stale-vendorhashes-live-dropin-holding-full-status-self-review.md)
+
+The healer fix is now tested and pinned in tree: `scripts/test-display-manager-heal.sh` runs 30 stubbed-`PATH` checks (live session untouched, stale units stopped with the target first, env scrub, socket cleanup, unreachable-bus WARN, closing-greeter reap, survivor WARN), `checks.x86_64-linux.display-manager-heal-selftest` builds, `CASES=displaymanager` passes 2/2, and the sddm PAM args plus `focus-new-windows.wants` are eval-asserted. `docs/services/display-manager.md` is the new runbook; the desktop.md bullet and TODO rows are updated. Live: session `14040` is active with `niri.service` and `dms.service`, but `/etc/pam.d/sddm` still points at the old healer and the `/run` drop-in covers only `display-manager` restarts until reboot. Durable deploy blocked by nine stale vendorHash FODs from another session's lock float (05:25 deploy, exit 1 after 2463s); greeter `c8` remains `State=closing` and was not reaped under the live desktop.
+
+## Home Assistant keeps the bedtime and the wake-up: in tree, committed and proven on a scratch instance with a simulated phone, riding a forced deploy in flight (2026-12-18 06:50)
+
+Report: [2026-12-18_06-50_home-assistant-sleep-bedtime-wake-up-read-from-the-phone-in-tree-proven-on-a-scratch-instance-riding-a-forced-deploy-three-defects-the-proofs-caught-full-status-self-review.md](./2026-12-18_06-50_home-assistant-sleep-bedtime-wake-up-read-from-the-phone-in-tree-proven-on-a-scratch-instance-riding-a-forced-deploy-three-defects-the-proofs-caught-full-status-self-review.md)
+
+`services.home-assistant.sleep` reads three states from the phone every minute and records the bedtime and the wake-up; the Sleep dashboard is at `/sleep-overview`, and the speaker says the wake-up only while its toggle is on (off at the first start). Proven by the config gate, ten negative legs, a replay on the live engine and a scratch instance (33 checks); three defects the proofs caught are fixed; nothing is live until the forced deploy of another session lands.
+
 ## Home Assistant's Overview: full status at 2026-12-18 05:25 (eleven tiles, three shortcuts, eight labels and the "Today's energy" summary live through the API; the declaration in Nix proven without a deploy; a deploy of another session in flight; what was forgotten, what went wrong, what is next)
 
 Report: [2026-12-18_05-25_home-assistant-overview-full-status-eleven-tiles-live-declared-in-nix-deploy-in-flight-what-was-forgotten-what-is-next.md](./2026-12-18_05-25_home-assistant-overview-full-status-eleven-tiles-live-declared-in-nix-deploy-in-flight-what-was-forgotten-what-is-next.md)
