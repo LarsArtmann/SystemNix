@@ -1114,6 +1114,9 @@ netbird_leg_once() {
   }
   sleep() { :; }
   # The client's command, as makeWrapper writes it: the control plane rides a
+  # --set-default line here (the daemon unit's own environment carries none).
+  netbird_fake_wrapper="$tmp/netbird-wrapper-fake.$$"
+  printf '#!/bin/bash\nexport NB_MANAGEMENT_URL=${NB_MANAGEMENT_URL-%s%s%s}\nexport NB_LOG_LEVEL=${NB_LOG_LEVEL-info}\nexec netbird service run "$@"\n' "'" "${LEG_MANAGEMENT:-https://netbird.larsartmann.cloud}" "'" >"$netbird_fake_wrapper"
   fail=0
   on_expected_system=1
   [ -z "${LEG_NOT_EXPECTED:-}" ] || on_expected_system=0

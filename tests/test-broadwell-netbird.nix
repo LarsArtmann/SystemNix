@@ -147,6 +147,7 @@ in
 
   testScript = ''
     import datetime as dt
+    import re
 
     broadwell.start()
 
@@ -210,8 +211,13 @@ in
     broadwell.succeed(
         "jq -e '.DisableClientRoutes == true and .DisableDNS == true' /etc/netbird-broadwell/config.d/50-nixos.json"
     )
-    environment = prop(daemon, "Environment")
-    assert "NB_MANAGEMENT_URL=https://netbird.larsartmann.cloud" in environment, environment
+    # The control plane rides the client's command line (the wrapper is a
+    # makeWrapper script), not the daemon unit's environment (2026-12-18).
+    wrapper_path = re.search(r"path=([^ ;]*)", prop(daemon, "ExecStart")).group(1)
+    wrapper_text = broadwell.succeed(f"cat {wrapper_path}")
+    wrapper_line = [line for line in wrapper_text.splitlines() if "NB_MANAGEMENT_URL" in line]
+    assert wrapper_line and "https://netbird.larsartmann.cloud" in wrapper_line[0], wrapper_text
+    print("the client's command names the control plane: " + wrapper_line[0])
     assert broadwell.succeed(f"stat -c '%U %G %a' {key_path}").strip() == "root root 400"
     # No peer yet: whatever the interface is, it carries no mesh address.
     addresses = broadwell.succeed("ip -4 address show nb-broadwell 2>&1 || true")
