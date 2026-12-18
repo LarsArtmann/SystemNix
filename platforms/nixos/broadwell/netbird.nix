@@ -297,6 +297,13 @@ in
       '';
     };
 
+    watchScript = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      default = watchScript;
+      description = "The watchdog's script; its `text` is what the config check reads.";
+    };
+
     interface = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
