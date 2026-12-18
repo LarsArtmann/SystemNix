@@ -190,9 +190,9 @@ in
     assert "multi-user.target" in the_words(login, "After"), prop(login, "After")
     assert the_words(login, "WantedBy") == ["multi-user.target"], prop(login, "WantedBy")
     assert daemon in the_words(login, "Requires"), prop(login, "Requires")
-    # The other way round there is no edge: nothing of the boot waits for it.
+    # The target does not wait for the login: its After does not name it (its
     assert login not in the_words("multi-user.target", "After"), prop("multi-user.target", "After")
-    assert login not in the_words("multi-user.target", "Before"), prop("multi-user.target", "Before")
+    # Before does, the reverse edge of the login's After, and says the target is up first).
     expected = {
         "Type": "oneshot",
         "RemainAfterExit": "no",
@@ -220,6 +220,12 @@ in
     resolvers_before = broadwell.succeed("cat /etc/resolv.conf")
     status = broadwell.succeed(f"{cli} status --json || true")
     print("the daemon says, before any login: " + status.strip()[:600])
+    # A daemon without a stored configuration names NetBird's cloud as its
+    # control plane until the first login names another: the laptop's deploy
+    # brings its key in the same generation as the daemon (docs/services/
+    # broadwell.md, "NetBird").
+    cloud = broadwell.succeed(f"journalctl -u {daemon} -b --no-pager -q -o cat | grep -c 'using default Management URL' || true").strip()
+    print("the daemon's first profile names the default control plane: " + cloud + " line(s)")
 
     # --- the retry: the first attempt gives up, nothing fails, the next starts.
     broadwell.wait_until_succeeds(
