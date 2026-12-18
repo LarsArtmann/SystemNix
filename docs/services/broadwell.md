@@ -98,6 +98,14 @@ while the person who deployed is still there; `switch` only moves the boot defau
 boot-time half (the address before anything resolves, the key rendered at boot, crush's gate); the last `verify`
 proves the booted system against the configuration's toplevel.
 
+Three rules of 2026-12-18, each paid for once. **Deploy and verify from a clean worktree** (`git worktree add --detach
+<dir> <commit>`): the main tree is shared with every other session, and a `flake.lock` another session had open made
+`verify` expect another toplevel than the machine ran. **A new section of the verify script is run once against the
+live machine, read-only, before the deploy that is to prove it**: the NetBird section's first run failed a healthy
+laptop on a WireGuard interface's `unknown`, one `cat` away. **Check a script after every scripted edit, before it is
+staged** (`bash -n`, then its scenario legs): the auto-commit daemon commits a broken file within minutes, and two of
+master's commits of 2026-12-18 did not parse.
+
 **How the first one went (2026-12-15, now generation 2).** It ran from a clean worktree of commit `4c398290f`, because other
 sessions were mid-edit in the main tree; the system it built, `xql3hfphgd1ddr8bj10a1arzm3pn7mps`, was the same derivation from both
 trees. `test` copied 55 paths and activated in 4 s. The first `verify --any-system` FAILED on five lines (four causes), none of them about the
@@ -136,6 +144,14 @@ nothing to do`, then `declared successfully`), and `verify` against the pinned t
 that start. A `switch` by another session followed at 11:03 (generation 5, built on the laptop from the main tree; it cycled
 `polkit.service` only, the runner unit kept running, and a `verify --any-system` at 11:05 passed with 93 lines): the system
 that booted is generation 4.
+
+**How the window's and the client's deploys went (2026-12-17 22:17, generation 7; 2026-12-18 15:30 and 16:29,
+generation 8).** Both from clean worktrees, after the checks had run. The window (`ecfd0d24c`): `verify --any-system`
+passed with 97 lines, and the unit was started by hand in the running session and photographed; the owner's reboot of
+2026-12-18 06:47:24 was the first boot into it (the window's ghostty is pid 1138, started 06:47:36). The client
+([NetBird](#netbird)): `test` at 15:30 from `67240799f` took four minutes (the laptop builds netbird itself) and
+enrolled the machine; `switch` at 16:29 from `8c00252c2` made generation 8 the default (`ybqq2ppq2y6x9831cpn3dm8g04v28zhb`),
+and `verify` passed with 106 `ok`.
 
 Before the first byte is copied the app evaluates the configuration once and prints what it found: the address, whether
 the client key is armed, the door, the LAN profile. It stops, with nothing copied, on: a configuration that does not
@@ -189,14 +205,15 @@ and the last line is the verdict: `VERIFY PASS` or `VERIFY FAILED`, the exit cod
 | `network` | the default route leaves by the wired device; its permanent MAC did not change; `broadwell-lan` is active on it with the declared address, gateway, method and resolvers; no `Wired connection N`; each resolver is in `/etc/resolv.conf`; `broadwell.home.lan` resolves |
 | `disk`, `boot`, `hardware` | root is btrfs labelled `nixos-broadwell`, `/boot` vfat labelled `broadwell`, btrfs reports no device errors, zram swap; systemd-boot on the ESP with nixos entries, Linux first in the firmware boot order; i915 drives the panel and nouveau stays unloaded (battery, backlight, wifi and rfkill are reported); the lid state is readable and the lid handler's last run succeeded (laptop only) |
 | `desktop` | lars exists with fish, root and lars have no password, lars may sudo without one; crush runs as lars; the labwc session is up with a Wayland socket, `foot`, the Helium user service and the German layout (laptop only: the VM has no GPU); the btop window is up: its unit is active, and `sudo btop --update 500` runs as root under the window's ghostty (never counted: the btop of an ssh session of the owner's) |
-| `netbird` | the daemon is active and the machine is connected: mesh address and name, control plane and signal connected, relays available, the peers listed; the client's command names the control plane; `nb-broadwell` is up (`unknown` is a WireGuard interface's own word for it); the client routes none of the machine's traffic and manages no DNS (the LAN's subnet is reached by the cable alone); while the enrollment key is armed, it is rendered for root alone and the login unit is not failed. A machine that was never logged in says `not enrolled yet` (information); one that was, and is not connected, fails |
+| `netbird` | the daemon is active and the machine is connected: mesh address and name, control plane and signal connected, relays available, the peers listed and one of them (evo-x2) asked with one ping (its silence is information); the client's command names the control plane; `nb-broadwell` is up (`unknown` is a WireGuard interface's own word for it); the client routes none of the machine's traffic and manages no DNS (the LAN's subnet is reached by the cable alone); while the enrollment key is armed, it is rendered for root alone and the login unit is not failed; the watchdog's timer is active and its last run did not fail, and what it alerted this boot is listed. A machine that was never logged in says `not enrolled yet` (information); one that was, and is not connected, fails |
 | `CALL=1`, `CRUSH=1` | one tiny chat completion through the door with the rendered key, and one headless `crush run` as lars, both on zai (`--calls`); a 429 whose body names the concurrency limit is evo-x2's full ai-meter, which verify says in a line of its own. Measured on 2026-12-15: the completion is a few tokens, the headless `crush run` sends about 25,000 prompt tokens and makes a side call on glm-5-turbo, and neither model has a price row |
 
 `CHECKS="system units key route network"` names the sections (an unknown name fails); the VM test runs exactly those
 five, so `door`, `hardware`, `desktop` and the two calls are proven only on the laptop. `runner` is the sixth: the
 runner's VM test runs it, and it runs on the laptop. `netbird` is the seventh: its VM test runs the refusals in an
 armed guest that has no control plane to reach (the boot that does not wait, the retry, the control plane on the
-command line), and the section runs on the laptop. A missing or malformed input is named as the caller's mistake
+command line, the watchdog's decisions), the data plane's ping has its stand-in legs, and the section runs on the
+laptop. A missing or malformed input is named as the caller's mistake
 before anything is read.
 
 ## Desktop
@@ -249,8 +266,9 @@ root-owned `sudo` and `btop` under the window (`systemctl --user kill --signal=S
 btop-window.service` says "Access denied"), but the ghostty dies all the same and the unit starts again (2026-12-17:
 `activating` after 1 s, `active` after 6 s). To close it for a session: `systemctl --user stop btop-window.service`;
 it returns with the next login. It is the boot default since generation 7 (2026-12-17 22:17), started by hand in the
-running session at 22:13 and proven by a screenshot of the panel; the machine was still booted in generation 6 that
-night, so the first boot into it was still to come. `verify`'s `desktop` section reads the window's process tree
+running session at 22:13 and proven by a screenshot of the panel. The first boot into it was the owner's reboot of
+2026-12-18 06:47:24: the window's ghostty is pid 1138, started twelve seconds after the journal's first line, and the
+screenshot of 16:38 that day shows the fullscreen btop after 9 h 50 m and two switches. `verify`'s `desktop` section reads the window's process tree
 (`ghostty` (lars) -> `sudo` -> `sudo` -> `btop` (root)), its rate and its unit state, and never counts the btop of an
 ssh session of the owner's as the window's.
 
@@ -428,10 +446,40 @@ address on the cable) and UDP 51820 open.
 100 s for the daemon to say one of `Connected`, `NeedsLogin`, `LoginFailed`, `SessionExpired`, runs `netbird-broadwell
 up` unless it is connected, and says "not yet" (exit 75) otherwise. It is wanted by `multi-user.target` and ordered
 after it (not, as nixpkgs has it, by the daemon's wants-directory: systemd 261.3 never queued it there, on evo-x2),
-so a boot never waits for it; it needs the daemon, ends inactive (nothing runs again until a reboot), is started
-again on failure after 30 s, has no start limit, and is bounded by two minutes. Once the file is gone the login is
-gone and the daemon keeps its login by itself. The key's value is never on a command line and never in a journal: the
-unit loads it as a credential and the daemon reads the file.
+so a boot never waits for it; it needs the daemon, ends inactive, is started again on failure after 30 s, has no start
+limit, and is bounded by two minutes. It runs again at every deploy (the switch lists it among the units it started)
+and whenever the watch below finds the control plane asking for a login; each of those runs is a one-second no-op once
+the machine is a peer (the laptop's second run, at the switch of 16:29, began and ended in the same second). Once the
+file is gone the login is gone and the daemon keeps its login by itself. The key's value is never on a command line and
+never in a journal: the unit loads it as a credential and the daemon reads the file.
+
+**The file stays armed.** The key's file is not trashed after the enrollment, as the runner's token is: it stays, as
+evo-x2's own does (`platforms/nixos/secrets/netbird.yaml`). What that buys: a peer the control plane loses (deleted in
+the dashboard, a state directory wiped) is enrolled again with nobody at the keyboard, by the login the watch starts
+within five minutes of the daemon saying `NeedsLogin`. What it costs: a reusable, never expiring key stays rendered for
+root at `/run/secrets/netbird_setup_key`, and in the repository encrypted for `&broadwell` and `&evo-x2`. Root on this
+laptop could read the peer's own private key without it; the setup key adds the right to enroll further devices under
+the key's auto-groups. To retire it, trash the file and deploy: the login unit and the secret disappear, the daemon keeps
+its login, `verify` keeps failing on a lost connection, and the watch then puts an alert in the journal instead of
+enrolling again. The choice is the owner's; the default taken on 2026-12-18 is evo-x2's way.
+
+**The watch** (`netbird-broadwell-watch.service`, its timer `netbird-broadwell-watch.timer`) keeps the machine a peer
+once the login made it one. Ten minutes after the boot and then every five minutes it asks the daemon (`status --json`)
+and reads the stored configuration, as `verify` does:
+
+| The daemon says | The machine was | The watch does |
+| --------------- | --------------- | -------------- |
+| `Connected` | enrolled | nothing; a count without a connection ends |
+| anything but `Connected` | never logged in (the stored configuration names the cloud, or there is none) | nothing: the login unit's work, with its own retries |
+| `NeedsLogin`, `LoginFailed`, `SessionExpired` | enrolled, a key armed | starts the login unit, which is a no-op once the machine is a peer again |
+| the same | enrolled, no key armed | an alert in the journal (priority `err`: `journalctl -u netbird-broadwell-watch -p err`) |
+| anything else (`Connecting`, an empty answer) | enrolled | counts the run; the third run in a row restarts the daemon, at most once an hour |
+
+The restart answers the failure evo-x2 had on 2026-10-17: a unit `active/running` for eight hours with the management
+stream lost. There is no push alert: this box has no channel to one, and a peer that is off could not send it anyway. An
+observer's check from evo-x2 over the mesh (ten lines in `gatus-config.nix`) would page each time the laptop is off.
+`verify` reads the timer, the last run's result and the alerts of this boot; the VM test hands the script each line of
+the table.
 
 **How it went (2026-12-18).** The key is the `personal-devices` setup key the provisioner on pbx keeps
 (`pbx-artmann/docs/runbooks/netbird-deploy.md`: reusable, never expiring, auto-group `lan-route`; the laptop is a
@@ -441,7 +489,13 @@ committed. The first deploy (`test`, 15:30, commit `67240799f`) decrypted it on 
 the login, and the login ran five seconds after the daemon's start: `Connected` at 15:30:52, mesh address
 `100.112.225.2/16`, name `broadwell.vpn.larsartmann.cloud`, the relay up, evo-x2, pbx, the phone and one more peer
 in the list. No unit failed, the resolvers are the LAN's two, and the LAN's subnet is reached by the cable alone.
-`verify`'s seventh section, `netbird`, reads all of that on the machine.
+`verify`'s seventh section, `netbird`, reads all of that on the machine. The `switch` (16:29, commit `8c00252c2`) made
+generation 8 the boot default; the laptop was booted that morning (06:47:24) in generation 7, so the client came up
+by two switches, not by a boot, until it is rebooted. `verify` then said `PASS` with 106 `ok`, no `FAIL` and 37 lines of
+information. All four peers read `Idle` at first: the client connects a peer at its first packet. Three pings from the
+laptop to evo-x2's and pbx's mesh addresses and three from evo-x2 to `100.112.225.2` were answered (0.4 to 1.6 ms on
+the cable), and evo-x2 and pbx read `Connected P2P` from then on; the phone and `scout-g-sysesnp`, never pinged,
+stayed `Idle`. At 19:19 the daemon was still connected.
 
 **Three things learned.**
 
@@ -455,12 +509,22 @@ in the list. No unit failed, the resolvers are the LAN's two, and the LAN's subn
   `netbird-broadwell-login.service`); the two options of the module carry the suffix, as `systemctl` and the scripts
   want it.
 
-**To enroll the machine again** (a wiped state directory, a peer deleted in the dashboard): fetch the key from pbx
-(`ssh root@pbx.artmann.tech cat /var/lib/netbird-provision/setup-key-personal`), write it as `netbird_setup_key` into
-`platforms/nixos/secrets/netbird-broadwell.yaml` encrypted by the file's `.sops.yaml` rule, commit it, deploy. The
-login does the rest; after the first `Connected` the file is trashed again (the rule stays, inert). What `verify`
-says meanwhile: `not enrolled yet` (information) while the stored configuration still names the cloud and no key is
-armed; a failure once the stored configuration names the control plane and the daemon is not connected.
+**To enroll the machine again** (a wiped state directory, a peer deleted in the dashboard): read the key from pbx and
+encrypt it in one pipeline, from the repository's root, so that the plaintext lands in no file (the first enrollment
+kept a copy in a cache directory for a quarter of an hour and in a trash directory for four hours):
+
+```bash
+ssh root@pbx.artmann.tech cat /var/lib/netbird-provision/setup-key-personal \
+  | { printf 'netbird_setup_key: '; cat; } \
+  | sops encrypt --filename-override platforms/nixos/secrets/netbird-broadwell.yaml --input-type yaml --output-type yaml /dev/stdin \
+  > platforms/nixos/secrets/netbird-broadwell.yaml
+```
+
+The override names the file whose `.sops.yaml` rule applies (checked with a dummy on 2026-12-18: both recipients).
+`git add -f` it (the `secrets*` pattern ignores it), commit, deploy. The login does the rest. The file may stay, as it
+does now, or be retired after the first `Connected` (see above). What `verify` says meanwhile: `not enrolled yet`
+(information) while the stored configuration still names the cloud and no key is armed; a failure once the stored
+configuration names the control plane and the daemon is not connected.
 
 ## Checks
 
@@ -469,11 +533,13 @@ armed; a failure once the stored configuration names the control plane and the d
 | `checks.x86_64-linux.broadwell-config` | the module, by evaluation: the address, the profile, the trust bundle, the route, armed and unarmed, the refusals | seconds |
 | `checks.x86_64-linux.broadwell-boot` | a VM boots the configuration twice: the address before and after reboot, the MAC, the secret, the certificate chain, and the verify script's five sections run in the guest, with four refusals | about 3 minutes, plus whatever the host's memory-emergency guard pauses the build for (its waits outlast one pause) |
 | `checks.x86_64-linux.broadwell-runner` | a VM boots the configuration beside a real Forgejo 15.0.12: the unit is outside the boot transaction and says so without a token; with a token minted the way evo-x2's runner mints its own it registers once and declares the one label; the verify script's `runner` section passes in the guest and refuses a stopped runner; the timer brings the runner back; a job pushed to the forge runs on it (a user that is neither root nor lars; nix, go, node, jq, python3 and gcc answer; a write into the Go cache; no root-only file readable; a build through the nix daemon), and the job that names `native` does not; the trim runs on a real tree; after a reboot the runner is up again with no token on disk; and what a second registration says is printed as a fact | about 8 minutes with KVM |
-| `checks.x86_64-linux.broadwell-deploy` | the deploy script against a scripted machine (`tests/broadwell-deploy-scenarios.sh`): every refusal and what it protects, what it puts on the machine's stdin, its exit codes; real `ssh-to-age` on keys made in the build | under a minute |
+| `checks.x86_64-linux.broadwell-deploy` | the deploy script against a scripted machine (`tests/broadwell-deploy-scenarios.sh`): every refusal and what it protects, what it puts on the machine's stdin, its exit codes; real `ssh-to-age` on keys made in the build; the verify script's `runner`, `desktop` and `netbird` sections on stand-ins | under a minute |
+| `checks.x86_64-linux.broadwell-netbird` | a VM boots the configuration with a key armed for a fixture recipient (a mock sops module, and no management server anywhere): multi-user.target is up while the login is still in its first wait; the login's shape; the first attempt gives up, no unit is failed and the next starts; the two switches, the control plane on the client's command, the key for root alone; the verify script's `netbird` section passes in the guest but the one check that needs the control plane; the watchdog's decisions on a daemon's words handed to it as a file, the daemon restarted on the third run without a connection and not again within the hour, the login started when the control plane asks for one | about 5 minutes |
 | `checks.x86_64-linux.ai-meter-vm` | the server side: the LAN door's registry entries, a client on another host, the persistent key in the proxy's mirror | minutes |
 
-The VM has no host key of the kind sops-nix uses and no GPU: it proves the unarmed host, and the armed host's
-configuration by evaluation. The armed host on real hardware is what `deploy-broadwell verify --calls` proves.
+The VMs have no host key of the kind sops-nix uses and no GPU: the boot test proves the unarmed host; the runner and
+NetBird tests carry the armed shape with a mock sops module and keys that are nobody's. The armed host on real
+hardware is what `deploy-broadwell verify --calls` proves.
 
 ## Traps
 
@@ -564,6 +630,36 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
   rules found`), `--age` given or not. Encrypt from a directory without one.
 - **`\:` in a POSIX regex is undefined** (GNU grep warns): a bracket `[:]` is right. **`${!var%%:*}` is no
   indirect expansion**: name the variable first, then `"${!variable}"`.
+- **A new secret needs `git add -f`, and an untracked one is invisible to the flake**: `.gitignore`'s `secrets*`
+  matches every file in `platforms/nixos/secrets/`. The NetBird key sat in the tree untracked while the arming rule
+  read "not armed": `builtins.pathExists` is false for a file the flake does not see.
+- **`sops = lib.optionalAttrs ...` inside an `mkIf` block is "The option 'sops' does not exist"**: a condition on the
+  module list (`options ? sops`) may name an attribute only at the top level, beside the `mkIf` (as `default.nix` and
+  `forgejo-runner.nix` do it); a condition on the configuration (`cfg.armed`) goes one level down, into the value.
+- **nixpkgs writes a stub `<client>-login` unit for every client** (it carries the debug bundle's environment):
+  `systemctl show -p ExecStart --value` is empty for the stub; what a login has is its `ExecStart`.
+- **A oneshot without `RemainAfterExit` logs `Starting`, never `Started`**: count its `Starting` lines to count its
+  runs.
+- **A daemon that was never logged in dials `api.netbird.io`** (the client's default) until the first `up` names
+  another: `PermissionDenied ... no peer auth method provided` in its journal is that, not a fault.
+- **The daemon unit's `Environment` does not carry `NB_MANAGEMENT_URL`**: the client's wrapper does (a makeWrapper
+  script, `--set-default`); read `ExecStart`'s `path=` and that file.
+- **A WireGuard interface that is up reports operstate `unknown`**, not `up`: the first `verify` after the enrollment
+  failed a healthy machine on that word.
+- **jq's `a // b` reads `false` as missing**, and `${!#}` is the unit in `systemctl show -p ... <unit>`.
+- **`evaluated {...}` already returns `.config`** (the deploy app's evaluation): one more `.config` is a type error.
+- **A `case` pattern is anchored at both ends**: `*watch.service` does not match `-u watch.service -b`; a stand-in
+  that is to answer a `journalctl` call needs `*watch.service*` (the scenario suite said "not shown" on 2026-12-18).
+- **In a Nix `''` string an empty word in a bash `case` (`in '' | ...`) ends the string**: `[[ $x =~ ^[0-9]+$ ]]`
+  needs no quote pair.
+- **Every commit makes a new toplevel**: `system.configurationRevision` is the commit hash, and nixpkgs puts it into
+  the reload and restart triggers of `polkit.service` and `dbus-broker.service`, into `/etc/dbus-1` and the fish
+  completions. A switch after a commit that changed a document builds 15 derivations (2026-12-18), reloads the two,
+  and starts the login unit again under "new units".
+- **A peer is `Idle` until the first packet reaches it**: four `Idle` peers at the first `status` is a freshly
+  connected client, not a fault.
+- **A trashed file of `~/.cache` goes to `~/.cache/.Trash-1000/`**: the cache filesystem has a trash of its own, and
+  `trash list`, which reads `~/.local/share/Trash`, does not show it. `trash-rm <name>` removes it there too.
 
 ## Open items
 
@@ -584,9 +680,9 @@ configuration by evaluation. The armed host on real hardware is what `deploy-bro
   reboot.
 - `192.168.1.151`, the DNS backup node, still answered `broadwell.home.lan` with evo-x2's address on 2026-12-13 (a
   generation behind; not this host's to deploy).
-- No armed VM test: the armed host is proven by evaluation, by evo-x2's real render, by the deploy app's recipient
-  check and by `verify --calls` on the machine.
-- No monitoring, no offsite inclusion.
+- No armed VM test for the laptop's own key: the VM tests carry a mock sops module and keys that are nobody's; the
+  real render is proven on the machine (`verify`, and `verify --calls` for the client key).
+- No monitoring beyond the NetBird watch and the runner's own restarts, no offsite inclusion.
 - The labwc desktop is a second copy of `platforms/nixos/rpi3/desktop.nix` (candidate for one shared module).
 - No battery warning in the session (labwc has no bar).
 - TLP or power-profiles not configured.
