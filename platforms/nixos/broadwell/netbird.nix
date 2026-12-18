@@ -37,6 +37,16 @@
 #                  start limit), which is the state "activating", not
 #                  "failed". TimeoutStartSec = 2min stays behind it as the
 #                  bound of the `up` itself.
+#   the watch      keeps the machine a peer once it is one. A timer runs a
+#                  short script ten minutes after the boot and then every
+#                  five minutes: a machine the control plane no longer
+#                  knows gets the login started again (a key armed) or an
+#                  alert in the journal (none); a machine enrolled and not
+#                  connected for three runs in a row gets its daemon
+#                  restarted, at most once an hour (2026-10-17: evo-x2's
+#                  unit ran eight hours with the management stream lost).
+#                  There is no push alert: this box has no channel to one,
+#                  and a peer that is off could not send it anyway.
 #   the network    of the mesh changes nothing here. This box does not leave
 #                  the LAN, and the dashboard hands clients that LAN as a
 #                  route and its resolver as DNS (docs/services/net-vpn.md:
@@ -52,12 +62,14 @@
 # What proves it: tests/test-broadwell-config.nix pins the arming rule, the
 # unenrolled and the enrolled shape; tests/test-broadwell-netbird.nix boots
 # an enrolled-looking machine with no management server to reach: the boot
-# does not wait, the login retries and no unit fails; the `netbird` section
+# does not wait, the login retries and no unit fails, and the watch's
+# decisions are taken on a daemon's words handed to it; the `netbird` section
 # of scripts/broadwell-verify.sh proves it on the laptop.
 {
   config,
   lib,
   options,
+  pkgs,
   ...
 }:
 let
@@ -76,6 +88,84 @@ let
   unit = "${daemon}.service";
   loginUnit = "${login}.service";
   interface = "nb-${name}";
+  watch = "${daemon}-watch";
+  # The same rule for the suffix as above.
+  watchUnit = "${watch}.service";
+  watchTimer = "${watch}.timer";
+
+  # What keeps the machine a peer once the login made it one. The daemon's
+  # own word is `.daemonStatus` of `status --json`; "enrolled" is read as
+  # scripts/broadwell-verify.sh reads it (the stored configuration names the
+  # control plane). A test hands the script what the daemon would say, as a
+  # file. Alerts go to the journal with priority err (`<3>`, which the
+  # journal's stream protocol reads on a service's stdout).
+  watchScript = pkgs.writeShellApplication {
+    name = watch;
+    runtimeInputs = [ pkgs.jq ];
+    text = ''
+      client=${daemon}
+      daemon_unit=${unit}
+      login_unit=${loginUnit}
+      control_plane=${cfg.managementUrl}
+      armed=${if cfg.armed then "true" else "false"}
+      state_dir=/var/lib/${daemon}/watch
+      misses_before_restart=3
+      restart_cooldown_seconds=3300
+
+      say() { printf 'NetBird watch: %s\n' "$*"; }
+      alert() { printf '<3>NetBird watch: ALERT: %s\n' "$*"; }
+      count() { cat "$1" 2>/dev/null || echo 0; }
+      # What count() read, as a number: anything else is 0.
+      number_or_zero() {
+        if [[ $1 =~ ^[0-9]+$ ]]; then echo "$1"; else echo 0; fi
+      }
+
+      status="$($client status --json 2>/dev/null || true)"
+      if [ "$#" -eq 1 ]; then status="$(cat "$1")"; fi
+      state="$(jq -r '.daemonStatus // ""' <<<"$status" 2>/dev/null || true)"
+      stored="$(jq -r '.ManagementURL | if type == "object" then "\(.Scheme)://\(.Host)" else tostring end' /var/lib/$client/config.json 2>/dev/null | sed -E 's#^(https://[^/]+):443$#\1#' || true)"
+      if [ "$armed" = true ]; then where_login="; the login unit's work"; else where_login=""; fi
+
+      mkdir -p "$state_dir"
+      misses="$(number_or_zero "$(count "$state_dir/misses")")"
+
+      if [ "$state" = Connected ]; then
+        if [ "$misses" -gt 0 ]; then say "connected again, after $misses run(s) without a connection"; fi
+        echo 0 >"$state_dir/misses"
+        exit 0
+      fi
+
+      if [ "$stored" != "$control_plane" ]; then
+        say "not connected ($state): this machine was never logged in at $control_plane$where_login"
+        exit 0
+      fi
+
+      case "$state" in
+      NeedsLogin | LoginFailed | SessionExpired)
+        if [ "$armed" = true ]; then
+          say "the control plane asks for a login again ($state): the login unit is started"
+          systemctl start --no-block "$login_unit"
+        else
+          alert "the control plane asks for a login again ($state), and no enrollment key is armed: the owner must enroll this machine again (docs/services/broadwell.md, NetBird, To enroll the machine again)"
+        fi
+        echo 0 >"$state_dir/misses"
+        exit 0
+        ;;
+      esac
+
+      misses=$((misses + 1))
+      echo "$misses" >"$state_dir/misses"
+      last_restart="$(number_or_zero "$(count "$state_dir/last-restart")")"
+      if [ "$misses" -ge "$misses_before_restart" ] && [ "$(( $(date +%s) - last_restart ))" -ge "$restart_cooldown_seconds" ]; then
+        alert "no connection for $misses runs in a row ($state): the daemon is restarted"
+        echo 0 >"$state_dir/misses"
+        date +%s >"$state_dir/last-restart"
+        systemctl restart "$daemon_unit"
+      else
+        say "not connected ($state), run $misses: the daemon is restarted after $misses_before_restart runs in a row, at most once an hour"
+      fi
+    '';
+  };
 
   client = config.services.netbird.clients.${name};
   setupKeyFile = ../../../platforms/nixos/secrets/netbird-broadwell.yaml;
@@ -171,6 +261,20 @@ in
       description = "The login's unit (once armed).";
     };
 
+    watchUnit = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = watchUnit;
+      description = "The watchdog's unit: run by its timer, it keeps this machine a peer.";
+    };
+
+    watchTimer = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = watchTimer;
+      description = "The watchdog's timer (ten minutes after the boot, then every five minutes).";
+    };
+
     interface = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
@@ -261,6 +365,26 @@ in
             '${lib.getExe client.wrapper}' up
           fi
         '';
+      };
+
+      systemd.services.${watch} = {
+        description = "Keep broadwell a peer of the mesh (count a lost connection, start the login, restart the daemon)";
+        after = [ unit ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = lib.getExe watchScript;
+        };
+      };
+
+      systemd.timers.${watch} = {
+        description = "Ten minutes after the boot, then every five minutes: is broadwell still a peer of the mesh";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          # The first run leaves the boot's own login attempts alone.
+          OnBootSec = "10min";
+          OnUnitActiveSec = "5min";
+          AccuracySec = "30s";
+        };
       };
     }
     // lib.optionalAttrs (options ? sops) {
