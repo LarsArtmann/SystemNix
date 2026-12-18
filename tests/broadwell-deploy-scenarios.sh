@@ -1048,8 +1048,16 @@ netbird_leg_once() {
     "is-failed --quiet") [ "${LEG_LOGIN_FAILED:-0}" = 1 ] ;;
     "show -p")
       case "$3" in
-      Environment) echo "NB_MANAGEMENT_URL=${LEG_MANAGEMENT:-https://netbird.larsartmann.cloud} NB_LOG_LEVEL=info" ;;
-      ExecStart) echo "${LEG_LOGIN_EXECSTART:-}" ;;
+      Environment) echo "SYSTEMD_UNIT=netbird-broadwell" ;;
+      ExecStart)
+        # The daemon's start names the client's wrapper (a file); the login
+        # unit's is what the "no login declared" check reads.
+        if [ "$4" = "$netbird_unit" ]; then
+          echo "{ path=$netbird_fake_wrapper ; argv[]=netbird-broadwell service run ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }"
+        else
+          echo "${LEG_LOGIN_EXECSTART:-}"
+        fi
+        ;;
       *)
         echo "stand-in systemctl: unexpected property: $3" >&2
         return 1
@@ -1077,6 +1085,7 @@ netbird_leg_once() {
       /etc/netbird-broadwell/config.d/50-nixos.json) echo "${LEG_CLIENT_CONFIG:-$netbird_config_plain}" ;;
       /sys/class/net/nb-broadwell/operstate) echo "${LEG_LINK:-up}" ;;
       "$netbird_key_path") echo "THE-ENROLLMENT-KEY" ;;
+      "$netbird_fake_wrapper") command cat "$netbird_fake_wrapper" ;;
       *)
         echo "stand-in cat: unexpected call: $file" >&2
         return 1
@@ -1104,6 +1113,7 @@ netbird_leg_once() {
     esac
   }
   sleep() { :; }
+  # The client's command, as makeWrapper writes it: the control plane rides a
   fail=0
   on_expected_system=1
   [ -z "${LEG_NOT_EXPECTED:-}" ] || on_expected_system=0
@@ -1145,7 +1155,7 @@ leg_refuses "a failed login unit is named" "the login unit failed"
 LEG_ARMED=true LEG_KEY_MODE="root root 444" netbird_leg
 leg_refuses "an enrollment key others can read" "the enrollment key is rendered for root alone"
 LEG_MANAGEMENT=https://netbird.example netbird_leg
-leg_refuses "a daemon that asks another control plane than the configuration names" "the daemon asks the control plane the configuration names"
+leg_refuses "a client whose command names another control plane" "the client's command names the control plane"
 LEG_CLIENT_CONFIG='{"DisableClientRoutes":true}' netbird_leg
 leg_refuses "a client that may manage the machine's DNS" "NetBird does not manage this machine's DNS"
 LEG_CLIENT_CONFIG='{"DisableDNS":true}' netbird_leg
