@@ -124,11 +124,14 @@ other="$(ssh-to-age <"$tmp/other.pub")"
 # another object, or null for a configuration that predates the runner.
 # The btop window's facts as the installed laptop's evaluation answers them
 # (platforms/nixos/broadwell/desktop.nix); null for a configuration from
-# before the window.
+# before the window. The NetBird client's facts as the installed laptop's
+# evaluation answers them (platforms/nixos/broadwell/netbird.nix); null for a
+# configuration from before the client.
 runner_on='{"enable":true,"registrationArmed":false,"url":"https://forgejo.home.lan","unit":"forgejo-runner-broadwell.service","stateDir":"/var/lib/forgejo-runner/broadwell","labels":["broadwell:host"],"nixBuildJobs":1,"nixBuildCores":4,"registrationTokenPath":"/run/secrets/forgejo-runner-registration","cacheRoot":"/var/lib/forgejo-runner-cache"}'
 desktop_on='{"unit":"btop-window.service","updateMs":500}'
+netbird_on='{"enable":true,"armed":false,"useMeshNetwork":false,"unit":"netbird-broadwell.service","loginUnit":"netbird-broadwell-login.service","managementUrl":"https://netbird.larsartmann.cloud","interface":"nb-broadwell","setupKeyPath":"/run/secrets/netbird_setup_key"}'
 write_facts() {
-  jq -n --arg armed "$2" --arg recipient "$3" --arg key_path "$4" --argjson lan "$5" --argjson runner "${6:-$runner_on}" --argjson desktop "${7:-$desktop_on}" '
+  jq -n --arg armed "$2" --arg recipient "$3" --arg key_path "$4" --argjson lan "$5" --argjson runner "${6:-$runner_on}" --argjson desktop "${7:-$desktop_on}" --argjson netbird "${8:-null}" '
     {
       address: "192.0.2.10",
       armed: ($armed == "true"),
@@ -138,6 +141,7 @@ write_facts() {
       lan: $lan,
       runner: $runner,
       desktop: $desktop,
+      netbird: $netbird,
     }' >"$facts/$1.json"
 }
 the_lan='{"address1":"192.0.2.10/24,192.0.2.1","dns":"192.0.2.53;192.0.2.151;","gateway":"192.0.2.1","method":"manual"}'
@@ -150,6 +154,9 @@ write_facts no-btop true "$anchored" /run/secrets/ai-meter-client-key "$the_lan"
 write_facts runner-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" '{"enable":false}'
 write_facts runner-token false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.registrationArmed = true' <<<"$runner_on")"
 write_facts runner-two-labels false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.labels = ["broadwell:host", "lint:host"]' <<<"$runner_on")"
+write_facts netbird-on true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" "$netbird_on"
+write_facts netbird-armed false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" "$(jq -c '.armed = true' <<<"$netbird_on")"
+write_facts netbird-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" '{"enable":false}'"
 printf 'ok    stand-in machine\nVERIFY PASS\n' >"$facts/verify-answer"
 
 export FACTS_JSON="$facts/armed.json"
@@ -394,6 +401,33 @@ expect_fed "the probe is fed no btop window on such a configuration" 1 says "BTO
 FACTS_JSON="$facts/no-btop.json" run verify
 expect_fed "verify is fed an empty BTOP_UNIT" 1 says "BTOP_UNIT=''"
 expect_fed "verify is fed an empty BTOP_UPDATE_MS" 1 says "BTOP_UPDATE_MS=''"
+
+echo "--- the NetBird client's facts"
+run test
+expect "a configuration from before the NetBird client says so" says "netbird        no client: a configuration from before it"
+FACTS_JSON="$facts/netbird-on.json" run test
+expect "the banner says the daemon runs and no key is armed" says "netbird        on: the daemon runs, and is no peer until the enrollment key's file is armed"
+expect "no key armed, the banner promises no peer" lacks "a peer of"
+FACTS_JSON="$facts/netbird-armed.json" run test
+expect "the banner names the control plane and the armed key" says "netbird        on: a peer of https://netbird.larsartmann.cloud (enrollment key armed: the first start logs in)"
+FACTS_JSON="$facts/netbird-off.json" run test
+expect "a configuration that declares no NetBird client deploys" rc_is 0
+expect "its banner says the client is off" says "netbird        off"
+FACTS_JSON="$facts/netbird-on.json" run switch
+expect_fed "the probe is fed the NetBird daemon's unit after the btop window's" 1 starts 5 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nBTOP_UNIT='btop-window.service'\nNETBIRD_UNIT='netbird-broadwell.service'"
+FACTS_JSON="$facts/netbird-off.json" run switch
+expect_fed "a configuration from before the client feeds the probe an empty unit" 1 starts 5 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nBTOP_UNIT='btop-window.service'\nNETBIRD_UNIT=''"
+FACTS_JSON="$facts/netbird-on.json" run verify
+expect_fed "verify is fed the NetBird facts after the btop ones, each a quoted shell word" 1 starts 22 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nNETBIRD=true\nNETBIRD_ARMED=false\nNETBIRD_MESH=false\nNETBIRD_UNIT='netbird-broadwell.service'\nNETBIRD_LOGIN_UNIT='netbird-broadwell-login.service'\nNETBIRD_MANAGEMENT='https://netbird.larsartmann.cloud'\nNETBIRD_INTERFACE='nb-broadwell'\nNETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nEXPECTED='$TOPLEVEL'"
+expect_fed "the verify script follows the NetBird facts, unchanged" 1 rest 22 "$verifyScript"
+FACTS_JSON="$facts/netbird-on.json" run verify --any-system
+expect_fed "--any-system leaves the toplevel out here too" 1 rest 21 "$verifyScript"
+FACTS_JSON="$facts/netbird-armed.json" run verify
+expect_fed "an armed enrollment key reaches verify as true" 1 says "NETBIRD_ARMED=true"
+FACTS_JSON="$facts/netbird-off.json" run verify
+expect_fed "a configuration that declares no client feeds the other facts and off" 1 says "NETBIRD=false"
+FACTS_JSON="$facts/armed.json" run verify
+expect_fed "a configuration from before the client feeds no NETBIRD line" 1 lacks "NETBIRD"
 
 echo "--- the runner's facts"
 run test
