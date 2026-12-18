@@ -173,7 +173,7 @@ lib.filterAttrs (_: v: v != null) {
   # input + CI deploy key).
   project-dependency-graph =
     flakePkgShim inputs.project-dependency-graph "default"
-      "sha256-TH2DbxWkqw3riYiR+dEUZaAPgpI7eYPo9wYLd9Ogo8I=";
+      "sha256-+mjUiBnV3c8Ne0xE6k2H0pV4nFikFKzZNcRCsXZIiYU=";
   # Keeps ~/.mrconfig in sync with GitHub repos; the PATH binary and
   # modules/nixos/services/mr-sync.nix ride the same input.
   mr-sync = flakePkg inputs.mr-sync;
