@@ -1,3 +1,9 @@
+## Flake.lock dedup landed (647 → 461 lock nodes, 353 → 344 contents) behind an eval-time guard; the thirteen `deliberate` nixpkgs floats keep the goal short of one node per source (2026-12-18 09:43)
+
+Report: [2026-12-18_09-43_flake-lock-dedup-landed-647-to-461-lock-nodes-identity-audit-guard-nixpkgs-floats-remain-full-status-self-review.md](./2026-12-18_09-43_flake-lock-dedup-landed-647-to-461-lock-nodes-identity-audit-guard-nixpkgs-floats-remain-full-status-self-review.md)
+
+The status of the lock dedup at 2026-12-18 09:43 on `d3d7dd093` (the change is `598bb2b74`, 16 files). `flake.nix` carries 120 `identity follows` lines (115 identity merges and 5 forward moves of evaluation-only dependencies) and `lib/lock-audit.nix` fails every evaluation on a new unpinned twin; proven by the consumer and host-closure comparison (no derivation moved), a 15-leg selftest and two check evaluations in the main tree. What was forgotten or could be better: the complete `nix flake check` never passed on the new lock (`crowdsec-render` is red in every tree), the hook's build gate has no verdict, the port into the shared tree left one unmerged index entry for a minute, and the commit carries the daemon's heuristic message. What remains: 55 classes with 172 nodes (106 upstream pins, 9 `deliberate`, 2 root twins), 42 stale-float revs over 32 sources, and above all 21 nixpkgs nodes at 11 revs, 13 of them floats exempt since 2026-10-02 (an owner decision). Three questions for the owner and 26 ranked next tasks, none harvested into the queue at authoring time.
+
 ## Local DNS: census measured, T03 proven on both resolvers but not landed after a wasted calm window, selftest doubled
 
 Report: [2026-12-18_09-31_local-dns-census-measured-t03-proven-not-landed-after-a-wasted-calm-window-selftest-doubled-full-status-self-review.md](./2026-12-18_09-31_local-dns-census-measured-t03-proven-not-landed-after-a-wasted-calm-window-selftest-doubled-full-status-self-review.md)
