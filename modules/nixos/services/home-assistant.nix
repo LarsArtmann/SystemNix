@@ -1074,14 +1074,19 @@ _: {
         ++ map (sensor: sensor.default_entity_id) (
           lib.filter (sensor: (sensor.default_entity_id or null) != null) (ha.template.sensor or [ ])
         );
-      overviewKnownEntities = moduleEntities ++ entityIdsOf cfg.config;
+      overviewKnownEntities =
+        moduleEntities
+        ++ entityIdsOf cfg.config
+        ++ lib.optionals sleepEnabled [ sleepCfg.sleep.stateEntity ];
       # The dashboards a shortcut of the Overview may open: this module's
       # Energy cost dashboard, the health module's, and Home Assistant's own
       # Energy dashboard when the unit seeds it.
-      overviewDashboards =
-        [ "/energy-cost" ]
-        ++ lib.optionals healthEnabled [ "/health-overview" ]
-        ++ lib.optionals cfg.energyDashboard.enable [ "/energy" ];
+      overviewDashboards = [
+        "/energy-cost"
+      ]
+      ++ lib.optionals healthEnabled [ "/health-overview" ]
+      ++ lib.optionals cfg.energyDashboard.enable [ "/energy" ]
+      ++ lib.optionals sleepEnabled [ sleepCfg.sleep.dashboardPath ];
 
       # The services the script actions name, for the config gate. The config
       # check validates the shape of an action and never the service it
@@ -2133,26 +2138,30 @@ _: {
       # change any of it, change it here.
       # `or false`: the health module is not imported on every host.
       healthEnabled = config.services.home-assistant.health.enable or false;
-      overviewTiles =
-        [
-          "sensor.metered_plug_power"
-          "sensor.metered_plug_cost_today"
-          "sensor.metered_plug_cost_this_month"
-        ]
-        ++ lib.optionals cfg.displays.enable [
-          "sensor.monitor_state"
-          "sensor.monitor_hours_showing_today"
-        ]
-        ++ lib.optionals healthEnabled [
-          "sensor.body_weight"
-          "sensor.body_mass_index"
-          "sensor.weight_change_in_7_days"
-          "sensor.steps"
-        ]
-        ++ lib.optionals speech.enable [
-          speakerEntity
-          "script.announce"
-        ];
+      # The sleep module (the bedtime and the wake-up read from the phone)
+      # is not imported on every host either.
+      sleepEnabled = config.services.home-assistant-sleep.enable or false;
+      sleepCfg = config.services.home-assistant-sleep;
+      overviewTiles = [
+        "sensor.metered_plug_power"
+        "sensor.metered_plug_cost_today"
+        "sensor.metered_plug_cost_this_month"
+      ]
+      ++ lib.optionals cfg.displays.enable [
+        "sensor.monitor_state"
+        "sensor.monitor_hours_showing_today"
+      ]
+      ++ lib.optionals healthEnabled [
+        "sensor.body_weight"
+        "sensor.body_mass_index"
+        "sensor.weight_change_in_7_days"
+        "sensor.steps"
+      ]
+      ++ lib.optionals speech.enable [
+        speakerEntity
+        "script.announce"
+      ]
+      ++ lib.optionals sleepEnabled [ sleepCfg.sleep.stateEntity ];
       overviewLabels = {
         "sensor.metered_plug_power".name = "Metered power";
         "sensor.metered_plug_cost_today" = {
@@ -2174,38 +2183,49 @@ _: {
       }
       // lib.optionalAttrs speech.enable {
         "script.announce".name = "Announce";
+      }
+      // lib.optionalAttrs sleepEnabled {
+        ${sleepCfg.sleep.stateEntity}.name = "Sleep";
       };
-      overviewShortcuts =
-        [
-          {
-            path = "/energy-cost";
-            label = "Energy cost";
-            icon = "mdi:cash";
-            color = "amber";
-          }
-        ]
-        ++ lib.optionals healthEnabled [
-          {
-            path = "/health-overview";
-            label = "Health";
-            icon = "mdi:heart-pulse";
-            color = "red";
-          }
-        ]
-        ++ lib.optionals speech.enable [
-          {
-            path = "/energy-cost/speaker";
-            label = "Speaker";
-            icon = "mdi:speaker-message";
-            color = "blue";
-          }
-        ];
+      overviewShortcuts = [
+        {
+          path = "/energy-cost";
+          label = "Energy cost";
+          icon = "mdi:cash";
+          color = "amber";
+        }
+      ]
+      ++ lib.optionals healthEnabled [
+        {
+          path = "/health-overview";
+          label = "Health";
+          icon = "mdi:heart-pulse";
+          color = "red";
+        }
+      ]
+      ++ lib.optionals speech.enable [
+        {
+          path = "/energy-cost/speaker";
+          label = "Speaker";
+          icon = "mdi:speaker-message";
+          color = "blue";
+        }
+      ]
+      ++ lib.optionals sleepEnabled [
+        {
+          path = sleepCfg.sleep.dashboardPath;
+          label = "Sleep";
+          icon = "mdi:bed";
+          color = "purple";
+        }
+      ];
       overviewScript =
         let
           favorites = builtins.toJSON cfg.overview.favorites;
           shortcuts = builtins.toJSON (
-            map (shortcut: { type = "custom"; } // (lib.filterAttrs (_: value: value != null) shortcut))
-              cfg.overview.shortcuts
+            map (
+              shortcut: { type = "custom"; } // (lib.filterAttrs (_: value: value != null) shortcut)
+            ) cfg.overview.shortcuts
           );
         in
         pkgs.writeText "home-assistant-overview.py" ''
@@ -2417,29 +2437,31 @@ _: {
       # instance's stored file. The dashboard prices nothing on purpose:
       # the price helper stays the single price source, and the Energy cost
       # dashboard is where the PLN figures live.
-      energyStore = pkgs.writeText "home-assistant-energy-store.json" (builtins.toJSON {
-        version = 1;
-        minor_version = 5;
-        key = "energy";
-        data = {
-          energy_sources = [
-            {
-              type = "grid";
-              stat_energy_from = "sensor.metered_plug_energy";
-              stat_energy_to = null;
-              stat_cost = null;
-              entity_energy_price = null;
-              number_energy_price = null;
-              stat_compensation = null;
-              entity_energy_price_export = null;
-              number_energy_price_export = null;
-            }
-          ];
-          device_consumption = [ ];
-          device_consumption_water = [ ];
-          device_consumption_gas = [ ];
-        };
-      });
+      energyStore = pkgs.writeText "home-assistant-energy-store.json" (
+        builtins.toJSON {
+          version = 1;
+          minor_version = 5;
+          key = "energy";
+          data = {
+            energy_sources = [
+              {
+                type = "grid";
+                stat_energy_from = "sensor.metered_plug_energy";
+                stat_energy_to = null;
+                stat_cost = null;
+                entity_energy_price = null;
+                number_energy_price = null;
+                stat_compensation = null;
+                entity_energy_price_export = null;
+                number_energy_price_export = null;
+              }
+            ];
+            device_consumption = [ ];
+            device_consumption_water = [ ];
+            device_consumption_gas = [ ];
+          };
+        }
+      );
     in
     {
       # Platform-truth catalog entry (ADR-008): unconditional — describes
@@ -2486,6 +2508,17 @@ _: {
           from the list stays on until it is toggled off in the
           interface, and a feature switched off there comes back with the
           next restart while the list carries it.
+        '';
+      };
+
+      options.services.home-assistant.phone = lib.mkOption {
+        type = lib.types.strMatching "[a-z0-9_]+";
+        default = "motorola_edge_60";
+        description = ''
+          Entity id part of the owner's phone in Home Assistant: its sensors
+          are sensor.<phone>_<name> and binary_sensor.<phone>_<name>, its
+          tracker device_tracker.<phone>. Every module that reads the phone
+          (health, sleep) takes it from here.
         '';
       };
 
@@ -2661,35 +2694,37 @@ _: {
         };
 
         shortcuts = lib.mkOption {
-          type = lib.types.listOf (lib.types.submodule {
-            options = {
-              path = lib.mkOption {
-                type = lib.types.strMatching "/.*";
-                description = ''
-                  The path the shortcut opens: a dashboard's path, with the
-                  path or the index of one of its views after it. It must
-                  be one of the dashboards the configuration serves (an
-                  assertion fails the build on any other)
-                '';
+          type = lib.types.listOf (
+            lib.types.submodule {
+              options = {
+                path = lib.mkOption {
+                  type = lib.types.strMatching "/.*";
+                  description = ''
+                    The path the shortcut opens: a dashboard's path, with the
+                    path or the index of one of its views after it. It must
+                    be one of the dashboards the configuration serves (an
+                    assertion fails the build on any other)
+                  '';
+                };
+                label = lib.mkOption {
+                  type = lib.types.str;
+                  description = "The text on the shortcut's card.";
+                };
+                icon = lib.mkOption {
+                  type = lib.types.str;
+                  description = "The card's icon, an mdi: name.";
+                };
+                color = lib.mkOption {
+                  type = lib.types.nullOr lib.types.str;
+                  default = null;
+                  description = ''
+                    The card's color, as the shortcut editor names it
+                    (amber, red, blue, ...). Null leaves the theme's.
+                  '';
+                };
               };
-              label = lib.mkOption {
-                type = lib.types.str;
-                description = "The text on the shortcut's card.";
-              };
-              icon = lib.mkOption {
-                type = lib.types.str;
-                description = "The card's icon, an mdi: name.";
-              };
-              color = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-                description = ''
-                  The card's color, as the shortcut editor names it
-                  (amber, red, blue, ...). Null leaves the theme's.
-                '';
-              };
-            };
-          });
+            }
+          );
           default = overviewShortcuts;
           description = ''
             The custom shortcuts under Summaries, in this order. A
@@ -2701,29 +2736,31 @@ _: {
         };
 
         labels = lib.mkOption {
-          type = lib.types.attrsOf (lib.types.submodule {
-            options = {
-              name = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-                description = ''
-                  The name the entity shows in the interface: on the
-                  Overview, in History and on every dashboard that shows
-                  no name of its own. A tile is 178 px wide on a desktop,
-                  so a name past about 14 characters is cut. Null leaves
-                  what the entity registry has.
-                '';
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options = {
+                name = lib.mkOption {
+                  type = lib.types.nullOr lib.types.str;
+                  default = null;
+                  description = ''
+                    The name the entity shows in the interface: on the
+                    Overview, in History and on every dashboard that shows
+                    no name of its own. A tile is 178 px wide on a desktop,
+                    so a name past about 14 characters is cut. Null leaves
+                    what the entity registry has.
+                  '';
+                };
+                icon = lib.mkOption {
+                  type = lib.types.nullOr lib.types.str;
+                  default = null;
+                  description = ''
+                    The entity's icon, an mdi: name. Null leaves what the
+                    entity registry has.
+                  '';
+                };
               };
-              icon = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-                description = ''
-                  The entity's icon, an mdi: name. Null leaves what the
-                  entity registry has.
-                '';
-              };
-            };
-          });
+            }
+          );
           default = overviewLabels;
           description = ''
             The name and icon of the entities of the Overview, by entity
@@ -2974,7 +3011,9 @@ _: {
                   dashboard: shortcut.path == dashboard || lib.hasPrefix "${dashboard}/" shortcut.path
                 ) overviewDashboards
               ) cfg.overview.shortcuts;
-            message = "services.home-assistant: the Overview has a shortcut to a path no dashboard of this configuration serves: ${builtins.concatStringsSep ", " (map (shortcut: shortcut.path) cfg.overview.shortcuts)} (it opens an empty page and no error at build time)";
+            message = "services.home-assistant: the Overview has a shortcut to a path no dashboard of this configuration serves: ${
+              builtins.concatStringsSep ", " (map (shortcut: shortcut.path) cfg.overview.shortcuts)
+            } (it opens an empty page and no error at build time)";
           }
           {
             # The display sensors read the sampler's file; without the

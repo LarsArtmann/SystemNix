@@ -1041,6 +1041,16 @@ eval_case keepassxcunit keepassxc-missing fail 'ExecStart must run' \
 eval_case keepassxcunit list-instead-of-string fail 'ExecStart must render as ONE ExecStart= line' \
   'sed:platforms/nixos/desktop/niri-wrapped.nix:/^  keepassxcExecStart = / s|.*|  keepassxcExecStart = [ "${lib.getExe pkgs.wayland-wait-gate}" "${lib.getExe pkgs.keepassxc}" (systemdExecArg keepassxcVault) ];|'
 
+# ── display-manager heal: the sddm PAM arg order and the follower wants (2026-12-18) ──
+# The 2026-12-12 healer shipped `pam_exec.so <healBin> stdout ...`, so the
+# script got `stdout` as $1 and exited 2 on every login; the assertion pins
+# `stdout` first. focus-new-windows must not wants niri.service: with
+# Restart=always that resurrected a headless compositor and blocked logins.
+eval_case displaymanager pam-stdout-after-healer fail 'the sddm PAM rule must put `stdout` before the healer path' \
+  'sed:modules/nixos/desktop/display-manager-heal.nix:/^            args = \[$/{N;N;s|"stdout"\n              healBin|healBin\n              "stdout"|}'
+eval_case displaymanager focus-new-windows-wants-niri fail 'focus-new-windows.service must not wants niri.service' \
+  'sed:modules/nixos/desktop/focus-new-windows.nix:/^          after = \[/s|.*|          wants = [ "niri.service" ];\n          after = [|'
+
 # ── polkit reloads when its unit changes (2026-12-15) ──
 # KeePassXC Quick Unlock's action is a policy file that the running polkitd
 # reads at start and at a reload only; switch-to-configuration-ng reloads a
@@ -2132,6 +2142,24 @@ eval_case hahealth db-copy-as-root fail 'home-assistant-backup.service must run 
 # mutation must leave the toplevel eval green.
 eval_case hahealth-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant-health.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control)|'
+# Home Assistant sleep (CASES=hasleep so the group never runs without its
+# control): the dashboard may name only the module's entities; the clocks
+# must be ordered and the confirmation longer than the settle minutes; the
+# Jinja file must keep every macro the templates call (a renamed macro
+# passes every gate and fails at the first minute of the night); the config
+# gate must refuse an unknown trigger key.
+eval_case hasleep dashboard-unknown-entity fail 'the Sleep dashboard names an entity' \
+  'sed:modules/nixos/services/home-assistant-sleep.nix:s|(tile "sensor.${person}_wake_time" "Wake-up")|(tile "sensor.${person}_wake_tim" "Wake-up")|'
+eval_case hasleep clocks-unordered fail 'the clocks must be ordered' \
+  'sed:modules/nixos/services/home-assistant-sleep.nix:s|          default = "14:00:00";|          default = "21:00:00";|'
+eval_case hasleep confirm-not-longer fail 'confirmMinutes \(20\) must be greater than settleMinutes \(20\)' \
+  'sed:modules/nixos/services/home-assistant-sleep.nix:s|          default = 120;|          default = 20;|'
+eval_case hasleep missing-macro fail 'home-assistant-sleep.jinja lacks a macro' \
+  'sed:modules/nixos/services/home-assistant-sleep.jinja:s|{% macro tick(|{% macro tickx(|'
+build_case hasleep unknown-trigger-key 'config.services.home-assistant.configCheck' fail 'failed to setup triggers and has been disabled' \
+  'sed:modules/nixos/services/home-assistant-sleep.nix:s|              minutes = "/1";|              minute = "/1";|'
+eval_case hasleep-control comment-control pass '' \
+  'sed:modules/nixos/services/home-assistant-sleep.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control)|'
 
 # ── home-assistant labs preview features (labsPreviewFeatures) ──
 # A feature id the deployed package does not register must fail the config
@@ -2154,8 +2182,12 @@ build_case halabs-control comment-control 'config.services.home-assistant.config
 # and on 2026-12-17 all three passed while the clean tree threw the same
 # assertion (a statistics sensor of the health module was missing from the
 # known entities). Read the control first.
+# The tile list is anchored without its indentation: the pinned formatter
+# sets it by the length of the binding (10 spaces on 2026-12-17, 8 after the
+# sleep tile joined and the file was formatted), and a no-op sed is a harness
+# bug, not a pass.
 eval_case haoverview unknown-tile fail 'the Overview names an entity this module does not define' \
-  'sed:modules/nixos/services/home-assistant.nix:s|^          "sensor.metered_plug_cost_today"$|          "sensor.metered_plug_cost_tomorrow"|'
+  'sed:modules/nixos/services/home-assistant.nix:s|^ *"sensor.metered_plug_cost_today"$|          "sensor.metered_plug_cost_tomorrow"|'
 eval_case haoverview unknown-label fail 'the Overview labels an entity this module does not define' \
   'sed:modules/nixos/services/home-assistant.nix:s|^        "sensor.body_weight".name = "Weight";$|        "sensor.body_wieght".name = "Weight";|'
 eval_case haoverview unknown-dashboard fail 'the Overview has a shortcut to a path no dashboard' \

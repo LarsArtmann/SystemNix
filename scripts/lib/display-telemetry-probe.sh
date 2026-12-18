@@ -103,15 +103,18 @@ PYEOF
 # display_template_error_count <journal text>
 # The lines of the text that are a template render error of any class: a
 # test or filter that does not exist, a variable that is not defined, a
-# value of the wrong type. The text is read in full (a here-string, never a
-# pipe into grep -q).
+# value of the wrong type, and the template variable warning (an attribute
+# a template reads that its input lacks: Home Assistant logs it as a warning
+# and the automation runs on with an empty result, so nothing else shows it;
+# the sleep tick of 2026-12-17 read no verdict for a whole scratch night).
+# The text is read in full (a here-string, never a pipe into grep -q).
 display_template_error_count() {
-  grep -c -E 'No test named|Template(Error|RuntimeError|VariableError)|Error rendering' <<<"$1" || true
+  grep -c -E 'No test named|Template(Error|RuntimeError|VariableError)|Error rendering|Template variable warning' <<<"$1" || true
 }
 
 # display_template_error_first <journal text>
 display_template_error_first() {
-  grep -m 1 -E 'No test named|Template(Error|RuntimeError|VariableError)|Error rendering' <<<"$1" | cut -c1-220
+  grep -m 1 -E 'No test named|Template(Error|RuntimeError|VariableError)|Error rendering|Template variable warning' <<<"$1" | cut -c1-220
 }
 
 # display_template_errors_leg — the journal of home-assistant since its start.

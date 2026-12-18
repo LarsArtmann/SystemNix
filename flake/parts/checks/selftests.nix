@@ -170,6 +170,31 @@
           touch $out
         '';
 
+        # display-manager-heal fixture selftest (2026-12-18): the healer's
+        # user-bus calls are stubbed so the root-context blind spot is proven
+        # off-host (the live healer logged "no stale session units" while a
+        # stale niri blocked every login). Every leg asserts the observable
+        # call log: target stop before units, env scrub, socket cleanup,
+        # unreachable-bus WARN, closing-greeter reap and survivor WARN.
+        display-manager-heal-selftest =
+          pkgs.runCommand "display-manager-heal-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.gawk
+                pkgs.gnugrep
+                pkgs.gnused
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts"
+              cp ${root}/scripts/test-display-manager-heal.sh "$scratch/scripts/test-display-manager-heal.sh"
+              cp ${root}/scripts/display-manager-heal.sh "$scratch/scripts/display-manager-heal.sh"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-display-manager-heal.sh"
+              touch $out
+            '';
+
         # Selftest of scripts/extra1-apfs-copy.sh (2026-12-10): the tool that
         # copies an APFS volume to the pool and then proves what landed
         # (entry list, all-zero scan, optional checksum pass). Fifteen

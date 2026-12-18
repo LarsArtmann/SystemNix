@@ -147,6 +147,9 @@ Dec 15 16:47:46 evo-x2 hass[1]: ERROR (MainThread) [homeassistant.helpers.sensor
 journal_variable="$journal_noise
 Dec 15 16:47:46 evo-x2 hass[1]: ERROR (MainThread) [homeassistant.helpers.template] TemplateVariableError: 'x' is undefined"
 [ "$(count_with "$LIB" "$journal_variable")" = 1 ] || fail "a TemplateVariableError was not counted"
+journal_hint="$journal_noise
+Dec 17 18:41:00 evo-x2 hass[1]: 2026-12-17 18:41:00.379+01:00 WARNING (MainThread) [homeassistant.helpers.template] Template variable warning: 'dict object' has no attribute 'known' when rendering '{% import 'sleep.jinja' as sleep %}'"
+[ "$(count_with "$LIB" "$journal_hint")" = 1 ] || fail "a template variable warning was not counted"
 (
   load_lib "$LIB"
   first="$(display_template_error_first "$journal_bug")"

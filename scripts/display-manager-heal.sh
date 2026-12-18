@@ -17,6 +17,7 @@ users=()
 units=()
 storm_threshold=50
 reap_greeters=0
+runtime_root="${HEAL_RUNTIME_ROOT:-/run/user}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -92,7 +93,7 @@ graphical_session_of() {
 
 user_manager_running() {
   local uid="$1"
-  [[ -d "/run/user/$uid" ]]
+  [[ -d "$runtime_root/$uid" ]]
 }
 
 user_bus_reachable() {
@@ -171,7 +172,7 @@ heal_user() {
   done
   systemctl --user --machine="${user}@.host" reset-failed >/dev/null 2>&1 || true
 
-  local runtime="/run/user/$uid" f
+  local runtime="$runtime_root/$uid" f
   for f in "$runtime"/wayland-* "$runtime"/niri.wayland-*.sock "$runtime"/dms-migrate-"$uid"-*.lock; do
     [[ -S $f || -e $f ]] || continue
     rm -f -- "$f" || true

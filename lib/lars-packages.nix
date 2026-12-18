@@ -82,7 +82,7 @@ lib.filterAttrs (_: v: v != null) {
   # /var/log/systemnix-deploys/2026-12-13_04-21-06.log with scripts/fod-hash-diff.sh.
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-zMPn8fujNBDuhSy82eMKnl2xucxiKmGULxGFdRDVC2U=";
+      "sha256-qT1igP9rZ70l/ndeBRIwplTQc7O8YMsQHcaaIyEs4Lk=";
   # git-history → CV-facts CLI (scan/mesh), plus the cvagent.nix timer.
   cvagent = flakePkg inputs.cvagent;
   # NOT flakePkg: go-cqrs-lite's packages.default is a deliberate no-op
@@ -163,7 +163,7 @@ lib.filterAttrs (_: v: v != null) {
   # vendorHash for both module defaults — the two lines move together.
   journal =
     flakePkgShim inputs.journal "default"
-      "sha256-nS38J6HCm0uH+N4u9n+KBDBawkPVUss/apRcnjXgYmo=";
+      "sha256-/YluRvq6NZtfoBr9yEyqr/uKduOJ/+NP6gnegw1Jl/c=";
   library-policy = flakePkg inputs.library-policy;
   md-go-validator =
     flakePkgShim inputs.md-go-validator "default"
@@ -173,7 +173,7 @@ lib.filterAttrs (_: v: v != null) {
   # input + CI deploy key).
   project-dependency-graph =
     flakePkgShim inputs.project-dependency-graph "default"
-      "sha256-nMgP22rTePMLsRCK8kXWqSoeQeohWYFwNPkTfZDe4qw=";
+      "sha256-TH2DbxWkqw3riYiR+dEUZaAPgpI7eYPo9wYLd9Ogo8I=";
   # Keeps ~/.mrconfig in sync with GitHub repos; the PATH binary and
   # modules/nixos/services/mr-sync.nix ride the same input.
   mr-sync = flakePkg inputs.mr-sync;

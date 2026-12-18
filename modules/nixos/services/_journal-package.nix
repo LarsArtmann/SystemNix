@@ -28,5 +28,5 @@
   system,
 }:
 inputs.journal.packages.${system}.default.overrideAttrs (_: {
-  vendorHash = "sha256-nS38J6HCm0uH+N4u9n+KBDBawkPVUss/apRcnjXgYmo=";
+  vendorHash = "sha256-/YluRvq6NZtfoBr9yEyqr/uKduOJ/+NP6gnegw1Jl/c=";
 })

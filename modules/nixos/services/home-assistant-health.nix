@@ -27,7 +27,7 @@ _: {
     let
       cfg = config.services.home-assistant.health;
       ha = config.services.home-assistant;
-      phoneSensor = suffix: "sensor.${cfg.phone}_${suffix}";
+      phoneSensor = suffix: "sensor.${ha.phone}_${suffix}";
       dashboardId = "health-overview";
       dashboardFile = "${dashboardId}.yaml";
 
@@ -320,7 +320,7 @@ _: {
         };
       };
 
-      phoneBinarySensor = suffix: "binary_sensor.${cfg.phone}_${suffix}";
+      phoneBinarySensor = suffix: "binary_sensor.${ha.phone}_${suffix}";
       healthDashboard = {
         title = "Health";
         views = [
@@ -423,7 +423,7 @@ _: {
                     type = "markdown";
                     title = "Data source";
                     content = ''
-                      Last report from the phone **{{ relative_time(states.sensor.${cfg.phone}_last_update_trigger.last_updated) }}**.
+                      Last report from the phone **{{ relative_time(states.sensor.${ha.phone}_last_update_trigger.last_updated) }}**.
 
                       The body values come from Health Connect on the phone (openScale writes its weigh-ins there) through the Home Assistant companion app. This dashboard reads them; nothing here writes to the phone.'';
                   }
@@ -460,8 +460,8 @@ _: {
       isPhoneEntity =
         entity:
         lib.any (prefix: lib.hasPrefix prefix entity) [
-          "sensor.${cfg.phone}_"
-          "binary_sensor.${cfg.phone}_"
+          "sensor.${ha.phone}_"
+          "binary_sensor.${ha.phone}_"
         ];
       unknownDashboardEntities = lib.filter (entity: !isPhoneEntity entity) (
         lib.subtractLists moduleEntities dashboardEntities
@@ -484,11 +484,7 @@ _: {
     {
       options.services.home-assistant.health = {
         enable = lib.mkEnableOption "the Health dashboard and the body sensors derived from the phone's Health Connect upload";
-        phone = lib.mkOption {
-          type = lib.types.strMatching "[a-z0-9_]+";
-          default = "motorola_edge_60";
-          description = "Entity id part of the phone in Home Assistant: its sensors are sensor.<phone>_<name>.";
-        };
+        # The phone is services.home-assistant.phone, shared with the sleep module.
       };
 
       config = lib.mkIf cfg.enable {

@@ -152,7 +152,7 @@ let
     # WITHOUT a rev move (keepgoing-pre.log + audiblesync triage 08-43).
     # RE-STALE 2026-11-24 nixpkgs-root float wave: spec 7NLbdQuy, got
     # wHHylQe3 (first-hand keep-going, toplevel-build3.log).
-    vendorHash = "sha256-wHHylQe3BT7bTPFh+sPZ+1R8uvbjxFyI/3a7Lj6Vbr8=";
+    vendorHash = "sha256-XaC3OHUkS2axY/Z+qfKFp4i0xa5wfmApvqIHD6LktVc=";
     subPackages = [ "cmd/community" ];
     proxyVendor = true;
     tags = [ "timetzdata" ];

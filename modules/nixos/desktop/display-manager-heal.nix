@@ -97,6 +97,14 @@ _: {
               assertion = cfg.sessionUnits != [ ];
               message = "services.display-manager-heal.sessionUnits must not be empty";
             }
+            {
+              assertion =
+                let pamArgs = config.security.pam.services.sddm.rules.auth.display-manager-heal.args;
+                in builtins.length pamArgs >= 2
+                && builtins.elemAt pamArgs 0 == "stdout"
+                && builtins.elemAt pamArgs 1 == healBin;
+              message = "display-manager-heal: the sddm PAM rule must put `stdout` before the healer path";
+            }
           ];
 
           # 1) Every (re)start of the display manager heals first —

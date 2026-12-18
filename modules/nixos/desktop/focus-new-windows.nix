@@ -163,6 +163,13 @@ _: {
       };
 
       config = lib.mkIf cfg.enable {
+        assertions = [
+          {
+            assertion = !(builtins.elem "niri.service" (config.systemd.user.services.focus-new-windows.wants or [ ]));
+            message = "focus-new-windows.service must not wants niri.service: a follower restart would resurrect a headless compositor and block the next login";
+          }
+        ];
+
         systemd.user.services.focus-new-windows = {
           description = "Follow newly opened niri windows to their workspace";
           # No ConditionEnvironment=XDG_SESSION_ID needed (unlike niri.service

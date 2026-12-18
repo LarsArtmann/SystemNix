@@ -84,7 +84,7 @@
       serverPkg =
         inputs.browser-history.packages.${pkgs.stdenv.hostPlatform.system}.browser-history-server.overrideAttrs
           {
-            vendorHash = "sha256-khdasce2qlMDdsbcC/PfOjVK7iry33ledb9We2Xb5r4=";
+            vendorHash = "sha256-woHQZn72J/lXi8Q4e61qStuS9mHACAblb2Ci/ly9bpg=";
           };
       agentPkg =
         inputs.browser-history.packages.${pkgs.stdenv.hostPlatform.system}.browser-history-agent.overrideAttrs

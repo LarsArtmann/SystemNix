@@ -168,10 +168,8 @@ The NVMe went into an M.2 slot, the box was powered on with a cable to evo-x2's 
 Everything below was read from evo-x2, without the box. Each line says what it rules out.
 
 The box had run Windows 10 until that swap (owner, 2026-12-17), so the swap is the trigger: the drive, or what had
-to be touched to reach the slot, which lies under the card. The clean test is the old SSD back in the same slot:
-Windows booting as before leaves the board, CPU, memory, card and cooler out of it and points at the Crucial or the
-firmware's view of it (BIOS version, the second slot, a test of the drive on evo-x2); no boot with the old SSD points
-back at the handling (card and its power cables, memory, the cooler block) and at the `00` list below. Before the swap
+to be touched to reach the slot, which lies under the card. The old SSD, a Samsung 1 TB with that Windows, is in use elsewhere and the owner wants no Windows on this box
+(owner, 2026-12-17), so it is not a test part and the `00` list below stands on its own. Before the swap
 the CPU ran at 100 degrees in games (owner), which does not explain a `00` (an overheating CPU throttles or the box
 shuts down) and has to be fixed before the box runs all day: the pump block on the CPU is the first suspect.
 
@@ -221,11 +219,15 @@ an address. The sweep at 17:20, with that echo excluded, read like the one at 15
    does not answer, and the display cable is a second suspect (DisplayPort against HDMI is a reported pair).
 2. **The debug LED shows `00` and keeps it (the owner's second sign, 2026-12-17, fans spinning).** `00` is not a code:
    MSI's table for the Z270 Gaming M7 lists it only as the CPU temperature after a full boot, and AMI's first checkpoint
-   is `01`. So no code was emitted since reset and the CPU is not running the firmware. In this order: the Clear CMOS
-   button on the rear panel (power off, hold 5 to 10 seconds; on MSI's forum for this board and code two users traced
-   `00` to Fast Boot and to the XMP memory profile); reseat the memory, the card and both power plugs with every USB
-   device unplugged; BIOS FLASHBACK+ with the newest BIOS (`7A57v17`) renamed `MSI.ROM` on a FAT32 stick in the rear
-   port marked for it, which needs nothing but the two power plugs; then one memory stick, no card, the monitor on the
+   is `01`. So no code was emitted since reset and the CPU is not running the firmware. In this order: the GAME BOOST
+   knob at the bottom corner of the board, under the power and reset buttons, to `0` with the power off (any other
+   position applies an overclock at every power on, stage 8 is 5.0 GHz for the i7-7700K, and a failed one ends here; the
+   red LED beside it, lit in the photos of 2026-12-17, means the knob and not the BIOS is in charge, and a reset does
+   not change the knob); the Clear CMOS button on the rear panel (power off, hold 5 to 10 seconds; on MSI's forum for
+   this board and code two users traced `00` to Fast Boot and to the XMP memory profile); two memory sticks only,
+   `DIMMB2` first and then `DIMMA2` (the manual's rule), every USB device unplugged, the card and both power plugs
+   reseated; BIOS FLASHBACK+ with the newest BIOS (`7A57v17`) renamed `MSI.ROM` on a FAT32 stick in the rear port
+   marked for it, which needs nothing but the two power plugs; then one memory stick, no card, the monitor on the
    board's HDMI or DisplayPort. `00` in that state is the CPU, the board or the PSU.
 3. **No splash at power-on, no white text, the monitor says no signal.** Nothing on the disk has run. This is the
    board, the card or the cable. On this board the flat slot `M2_1` lies right above the first x16 slot, under the

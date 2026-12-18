@@ -195,7 +195,7 @@ in
       # (~/.cache/home-assistant/toplevel-build-wt3.log).
       package = lib.mkForce (
         quotaboard.packages.${pkgs.stdenv.hostPlatform.system}.quotaboard.overrideAttrs {
-          vendorHash = "sha256-q8w4VhgyzOAEiz0vb7FYAf6RX5reqspqJqXsE02c2wo=";
+          vendorHash = "sha256-Xj/t1ud0kvHpyhL/0JOMGWEbxsJRIkzpqO0qEpnkgsU=";
         }
       );
     };

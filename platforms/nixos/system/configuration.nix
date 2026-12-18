@@ -1492,6 +1492,10 @@ in
         # Home Assistant's own Energy dashboard (/energy) and its summary on
         # the Overview, over the metered plug; seeded at the first start.
         energyDashboard.enable = true;
+        # The bedtime, the wake-up time and the time in bed read from the
+        # phone, with the Sleep dashboard. Nothing is spoken until the
+        # wake-up toggle is switched on there.
+        sleep.enable = true;
         # The home location from sops secrets, never from this tree.
         location.enable = true;
         # The GPS zones from a sops secret, never from this tree: Nix adds
