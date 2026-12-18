@@ -291,6 +291,14 @@ battery it says only that the CMOS memory is powered from a battery on the board
 discharges the board instead of removing it (page 45); its type and the signs of a dead one are not in the manual, so
 "the battery is dead and lost the settings at the power cut" is an inference of 2026-12-17, not a manual fact, and a
 board without settings normally still starts.
+The BIOS stick (2026-12-18 09:00, with the owner's yes): `7A57v17` from `https://download.msi.com/bos_exe/mb/7A57v17.zip`
+(zip SHA-256 `f3bbf17c…bb646`; the image `E7A57IMS.170`, 16,777,216 bytes, SHA-256 `3a50ca20…6ff79`, boot block string
+`$MS1E7A57IMS170`) copied as `MSI.ROM` into the root of one 4 GiB FAT32 partition on the former `rpi3-dns` installer stick
+(a SanDisk 3.2Gen1 of 123 GB; its image was the Pi's, `nixos-system-rpi3-dns-sd-card-27.05.20261201`, rebuildable with
+`nix run .#rpi3-image`), read back with the same checksum. The port for it is the rear USB 2.0 socket printed "BIOS
+FLASHBACK+", right of the Clear CMOS button and beside the HDMI; the button `FLASHB1` sits on the board's right edge.
+An agent shell runs the setuid `sudo` only through a script file or `bash -c` (`/run/wrappers/bin/sudo`, mode 4111: the
+tool shell's own `exec` opens the file and is refused), and `udisksctl` refuses it without a password.
 
 **What evo-x2 can hold of that without the box:** `checks.x86_64-linux.kaby-initrd-modules` reads the module files of
 the installed host's real initrd against the names `hardware.nix` declares, and `checks.x86_64-linux.kaby-fallback-boot`
