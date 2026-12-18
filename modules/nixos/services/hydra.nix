@@ -52,9 +52,6 @@ _: {
         serviceName = "hydra-server";
       };
       grpcPort = ports.hydra-queue-runner-grpc;
-      patchedHydra = pkgs.hydra.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ../../../pkgs/hydra-require-nbf.patch ];
-      });
       forgejoRewrites = lib.mapAttrsToList (github: forgejo: "${github} ${forgejo}") cfg.forgejoMirrors;
       scripts = import ./_hydra-scripts.nix {
         inherit lib pkgs;
@@ -77,7 +74,7 @@ _: {
         pocketIdDataDir = config.services.pocket-id.dataDir or "/var/lib/pocket-id";
         backupDir = cfg.backup.dir;
         postgresqlPackage = config.services.postgresql.package;
-        hydraCreateUser = "${patchedHydra}/bin/hydra-create-user";
+        hydraCreateUser = "${pkgs.hydra}/bin/hydra-create-user";
       };
       # The fetch worker reads Hydra's config, and Config::General dies on an
       # include it cannot see (the evaluator's namespace hides the secrets
@@ -315,7 +312,7 @@ _: {
             ];
             services.hydra = {
               enable = true;
-              package = patchedHydra;
+              package = pkgs.hydra;
               hydraURL = "https://hydra.${domain}";
               notificationSender = "hydra@${domain}";
               listenHost = "127.0.0.1";
