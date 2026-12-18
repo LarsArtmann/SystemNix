@@ -144,6 +144,30 @@ can make (used 2026-12-12 against generation 1044):
   on the same URL: `curl -s -o /dev/null -w '%{http_code} %{time_total}\n'
   https://knowledge.home.lan/` plus the title count above.
 
+**Reading a `Knowledge Graph` page (2026-12-18):** the check needs the chain
+in front of the site (dnsblockd answers the name, Caddy serves it), so it
+pages while the site itself is fine. The Gatus journal kept since 2026-12-11
+14:41 holds two triggers and nothing else:
+
+- 2026-12-16 20:56:42: dnsblockd was stopped at 20:50:03 and came back at
+  21:14:02 after two refused starts. The host's second nameserver (9.9.9.9)
+  answers NXDOMAIN for every `home.lan` name, so the check could not resolve
+  its URL while dnsblockd was down. 61 checks paged between 20:50 and 21:16,
+  and the relay forwarded 58 reports that the incident API accepted between
+  20:50 and 21:40 (52 distinct checks). Resolved at 21:23:19.
+- 2026-12-15 16:48:52, in the memory and IO storm of that afternoon, beside
+  the memory pressure, `Overview vHost`, `systemd-graph` and
+  `systemd-timer-monitor` pages. The relay's report of it was refused with
+  429, so no task was minted.
+
+The alert text names these causes since 2026-12-18 (in tree, live with the
+next deploy). Two reads separate them: `getent hosts knowledge.home.lan`
+(no answer: DNS, read `journalctl -u dnsblockd`), then the curl above (200:
+the site is up and the page was a transient; anything else: Caddy or the
+site's store path, read `journalctl -u caddy`). Which condition failed on
+each tick was not read: the Gatus result store is root-only. Evidence:
+`docs/status/tasks/2026-12-18_14-25_task-000001a2806f544f50bf4ce4b40f00000000.md`.
+
 ## Tests
 
 Three checks own this module (`tests/default.nix`), all under `nix flake check`:
