@@ -12,7 +12,7 @@
 #   2. The fan-out surfaces: Caddy renders a file_server vHost with the
 #      forward-auth / LAN-bypass split and no reverse_proxy; Gatus carries
 #      one "Knowledge Graph" check on the absolute URL with the body
-#      pattern on the title marker and an auto-generated alert; the
+#      pattern on the title marker and an alert that names its causes; the
 #      dashboard tile and its icon-pack slot name the site's own favicon,
 #      which must exist in the locked input; the catalog row is the
 #      informational no-port mirror.
@@ -36,6 +36,7 @@ let
     ;
 
   titleMarker = "<title>Knowledge Graph</title>";
+  pageAlert = "Knowledge Graph page failed: knowledge.home.lan did not answer 200 with the Knowledge Graph title within 2 s. Nothing runs for this site (Caddy serves a Nix store path read-only), so there is no unit to restart: read the chain in front of it. (1) DNS: the home.lan names are answered by dnsblockd alone (the public fallback answers NXDOMAIN), so while dnsblockd is down or restarting every vHost check pages together (2026-12-16 20:56: dnsblockd stopped at 20:50:03 and back at 21:14:02 after two refused starts; 61 checks paged in those 26 minutes). (2) A host storm of memory or IO pressure (2026-12-15 16:48). (3) Caddy or the site's store path, not seen yet. Two reads separate them: getent hosts knowledge.home.lan (no answer: DNS, journalctl -u dnsblockd --since -30m), then curl -s -o /dev/null -w '%{http_code}' https://knowledge.home.lan/ (200: the site is up and the page was a transient; anything else: Caddy or the root, journalctl -u caddy --since -30m)";
   inherit (import ../lib/default.nix lib) ports;
 
   # The real consumer modules of the registry fan-out, loaded the way
@@ -214,7 +215,7 @@ let
     }
     {
       name = "gatus-group-and-alert";
-      msg = "the check belongs to Development and carries the auto-generated alert, got: ${
+      msg = "the check belongs to Development and carries one alert whose description names what makes the check page (what it demands, DNS, a storm, Caddy, the two reads) and holds no double quote or backslash (Gatus refuses such a config whole), got: ${
         pretty {
           group = gatusCheck.group or "no check";
           alerts = gatusCheck.alerts or [ ];
@@ -224,8 +225,9 @@ let
         gatusCheck != null
         && gatusCheck.group == "Development"
         && builtins.length gatusCheck.alerts == 1
-        &&
-          (lib.head gatusCheck.alerts).description == "Knowledge Graph down — knowledge.home.lan unreachable";
+        && (lib.head gatusCheck.alerts).description == pageAlert
+        && !lib.hasInfix "\"" pageAlert
+        && !lib.hasInfix "\\" pageAlert;
     }
     {
       name = "dashboard-tile";
