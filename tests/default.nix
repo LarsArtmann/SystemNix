@@ -227,6 +227,7 @@ in
   broadwell-config = import ./test-broadwell-config.nix { inherit pkgs inputs system; };
   broadwell-boot = makeTest (import ./test-broadwell-boot.nix { inherit pkgs inputs; });
   broadwell-runner = makeTest (import ./test-broadwell-runner.nix { inherit pkgs inputs; });
+  broadwell-netbird = makeTest (import ./test-broadwell-netbird.nix { inherit pkgs inputs; });
   broadwell-deploy = import ./test-broadwell-deploy.nix { inherit pkgs self; };
   rpi3-deploy = import ./test-rpi3-deploy.nix { inherit pkgs self; };
   bench-redact = import ./test-bench-redact.nix { inherit pkgs; };

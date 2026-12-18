@@ -150,11 +150,12 @@ pages while the site itself is fine. The Gatus journal kept since 2026-12-11
 14:41 holds two triggers and nothing else:
 
 - 2026-12-16 20:56:42: dnsblockd was stopped at 20:50:03 and came back at
-  21:14:02 after two refused starts. The host's second nameserver (9.9.9.9)
-  answers NXDOMAIN for every `home.lan` name, so the check could not resolve
-  its URL while dnsblockd was down. 61 checks paged between 20:50 and 21:16,
-  and the relay forwarded 58 reports that the incident API accepted between
-  20:50 and 21:40 (52 distinct checks). Resolved at 21:23:19.
+  21:14:02 after two refused starts. The name is not in `/etc/hosts`, and
+  the host's second nameserver (9.9.9.9) answers NXDOMAIN for it, so the
+  check could not resolve its URL while dnsblockd was down. 61 checks paged
+  between 20:50 and 21:16, and the relay forwarded 58 reports that the
+  incident API accepted between 20:50 and 21:40 (56 triggers for 48 distinct
+  checks, 2 replays). Resolved at 21:23:19.
 - 2026-12-15 16:48:52, in the memory and IO storm of that afternoon, beside
   the memory pressure, `Overview vHost`, `systemd-graph` and
   `systemd-timer-monitor` pages. The relay's report of it was refused with
