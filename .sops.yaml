@@ -61,11 +61,15 @@ creation_rules:
       - age:
           - *broadwell
   # broadwell's NetBird enrollment key (docs/services/broadwell.md, "NetBird"):
-  # one key, `netbird_setup_key`, minted on the control plane. The file
-  # exists between the minting and the laptop's first login, and the module
-  # arms the login while the file carries `&broadwell`. evo-x2 is the second
-  # recipient so the owner can mint and read the file from there. The rule
-  # stays, inert without a file. Must sit before the generic
+  # one key, `netbird_setup_key`, minted on the control plane. The module
+  # arms the login while the file carries `&broadwell`. The file stays after
+  # the laptop's first login (2026-12-18, evo-x2's way): the login runs again
+  # at every deploy and whenever the laptop's watch finds the control plane
+  # asking for a login, so a lost peer is enrolled again by itself. To retire
+  # the key, trash the file: the module disarms, the login unit and the secret
+  # disappear, the daemon keeps its login, and the rule stays, inert. evo-x2
+  # is the second recipient so the owner can mint and read the file from
+  # there. Must sit before the generic
   # ^platforms/nixos/secrets/[^/]+\.yaml$ rule.
   - path_regex: ^platforms/nixos/secrets/netbird-broadwell\.yaml$
     key_groups:
