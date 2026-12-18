@@ -151,7 +151,9 @@ passed with 97 lines, and the unit was started by hand in the running session an
 2026-12-18 06:47:24 was the first boot into it (the window's ghostty is pid 1138, started 06:47:36). The client
 ([NetBird](#netbird)): `test` at 15:30 from `67240799f` took four minutes (the laptop builds netbird itself) and
 enrolled the machine; `switch` at 16:29 from `8c00252c2` made generation 8 the default (`ybqq2ppq2y6x9831cpn3dm8g04v28zhb`),
-and `verify` passed with 106 `ok`.
+and `verify` passed with 106 `ok`. A third `switch` at 20:37 (`46ddec35f`, generation 9) brought the watch; the read-only
+`verify` before it passed with 106 `ok` on the generation of before (the new lines said what was not there yet); the
+reboot of 20:38:17 reached `Startup finished` in 30 s, and `verify` against the pinned toplevel passed with 109 `ok`.
 
 Before the first byte is copied the app evaluates the configuration once and prints what it found: the address, whether
 the client key is armed, the door, the LAN profile. It stops, with nothing copied, on: a configuration that does not
@@ -495,8 +497,11 @@ the login, and the login ran five seconds after the daemon's start: `Connected` 
 in the list. No unit failed, the resolvers are the LAN's two, and the LAN's subnet is reached by the cable alone.
 `verify`'s seventh section, `netbird`, reads all of that on the machine. The `switch` (16:29, commit `8c00252c2`) made
 generation 8 the boot default; the laptop was booted that morning (06:47:24) in generation 7, so the client came up
-by two switches, not by a boot, until it is rebooted. `verify` then said `PASS` with 106 `ok`, no `FAIL` and 37 lines of
-information. All four peers read `Idle` at first: the client connects a peer at its first packet. Three pings from the
+by two switches until the reboot of 20:38:17, the first boot into a NetBird generation (generation 9, commit
+`46ddec35f`, the one that adds the watch): the daemon was started at 20:38:53, `multi-user.target` was reached at
+20:38:55, the login ran from 20:38:55 to 20:38:57 as the no-op of an enrolled machine, the client was connected with
+two peers before its second minute, and the window's ghostty followed at 20:38:59. `verify` against the pinned toplevel
+said `PASS` with 109 `ok`, no `FAIL` and 40 lines of information (106, 0 and 37 before the reboot). All four peers read `Idle` at first: the client connects a peer at its first packet. Three pings from the
 laptop to evo-x2's and pbx's mesh addresses and three from evo-x2 to `100.112.225.2` were answered (0.4 to 1.6 ms on
 the cable), and evo-x2 and pbx read `Connected P2P` from then on; the phone and `scout-g-sysesnp`, never pinged,
 stayed `Idle`. At 19:19 the daemon was still connected.
@@ -670,9 +675,12 @@ hardware is what `deploy-broadwell verify --calls` proves.
 - The real lid movement is not seen yet (see [Desktop](#desktop)).
 - `verify --calls` depends on z.ai having a slot on evo-x2: its first run of 2026-12-15 (08:23) was dropped after the door's
   270 s with 51 calls waiting, its second (13:01) was served. Read the queue before a run ([Traps](#traps)).
-- The laptop runs generation 5 since 2026-12-17 11:03 (another session's `switch` from the main tree, toplevel
-  `xbapavzbkw48aa99ksvnfaparxmfwdpl`). The system that booted is generation 4, the system of commit `de874f3f4`, the one
-  verified after a reboot. What the main tree gains after that reaches it with the next deploy.
+- The laptop runs generation 9 since 2026-12-18 20:38 (commit `46ddec35f`, toplevel
+  `x09fygd8w6qpb6bfdbask24jppb16rgm`), booted into it the same minute and verified after the boot. What the main tree
+  gains after that reaches it with the next deploy.
+- The NetBird key's file stays armed: whether it is retired is the owner's call ([NetBird](#netbird)).
+- No push alert when the laptop leaves the mesh: the watch heals and writes its journal. An observer's check from
+  evo-x2 over the mesh would page each time the laptop is off.
 - No workflow says `runs-on: broadwell` yet: the runner is registered and idle until jobs are switched to it
   ([The runner](#the-runner)). A job ran on it only in the VM test; the first real job is the proof still open.
 - The evaluation of a deploy runs on evo-x2 (about a minute per step); the app could evaluate on the build host.
