@@ -611,6 +611,13 @@
                       envTemplate.path
                       "/run/bank-sync-paperless/env"
                     ];
+                    # A healthy run waits for the archive to consume every
+                    # document (about 16 s each, measured 2026-12-18: 18
+                    # statements in 5 minutes), and the first run after a
+                    # broken period archives the whole gap. The oneshot
+                    # default of 5 minutes cut such a run off before the
+                    # receipts even started.
+                    TimeoutStartSec = "6h";
                   }
                   (harden {
                     # Ledger writes land next to the DB.
