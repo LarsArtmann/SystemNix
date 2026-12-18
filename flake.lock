@@ -8232,11 +8232,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797458445,
-        "narHash": "sha256-zU6vyhkSy5SDxYBTP7DCI1j8Y5Dyk2CqghM2nrnSLq4=",
+        "lastModified": 1797637972,
+        "narHash": "sha256-LFNQWxlqXB03ctwiN52/Z6t12EYv8SYtwi7ilpDemTE=",
         "ref": "refs/heads/master",
-        "rev": "1f26172e1d41bf2bc0973be39fa9101988bbb048",
-        "revCount": 708,
+        "rev": "bb832b52ab4925690927b67fb413ad34b7d704da",
+        "revCount": 710,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/quotaboard"
       },
