@@ -1003,7 +1003,7 @@ if [ "$(grep -vc '^info' <<<"$LEG_OUT")" = 0 ]; then ok "such a configuration is
 echo "--- the NetBird client's section of the verify script, on a stand-in machine"
 # The section is read from the script and run as the script runs it. What the
 # daemon says is one JSON document (`netbird-broadwell status --json`, the
-# shape of 0.85.1); systemctl, ip, cat, stat, sleep and the client's own
+# shape of 0.85.1); systemctl, ip, cat, stat, sleep, ping and the client's own
 # command are fakes. A stand-in answers at once where the section waits.
 netbird_block="$(sed -n '/^netbird_says() {/,/^# The metered calls themselves/p' "$verifyScript" | sed '$d')"
 if [ -n "$netbird_block" ] && grep -q '^fi$' <<<"$netbird_block" && ! grep -q 'metered calls' <<<"$netbird_block"; then
@@ -1037,18 +1037,27 @@ netbird_leg() {
 #   LEG_LAN_ROUTES     the routes of the LAN's subnet (the wired jack's alone)
 #   LEG_LINK           the mesh interface's operstate (up)
 #   LEG_KEY_MODE       owner, group and mode of the rendered key (root root 400)
+#   LEG_PING=silent    evo-x2, the peer asked with one ping, answers nothing
+#   LEG_PING_IP        the address the stand-in ping expects (100.64.0.1)
+#   LEG_WATCH_TIMER=absent          the running system has no watchdog's timer
+#   LEG_WATCH_TIMER_STATE           what is-active answers for that timer (active)
+#   LEG_WATCH_RESULT                what the watchdog's last run says (success)
+#   LEG_WATCH_JOURNAL               what the watchdog's priority-err journal holds (nothing)
 netbird_leg_once() {
   want() { return 0; }
   eval "$btop_verdicts"
   systemctl() {
     case "$1 $2" in
     "cat $netbird_unit") [ "${LEG_UNIT:-present}" != absent ] || return 1 ;;
+    "cat $netbird_watch_timer") [ "${LEG_WATCH_TIMER:-present}" != absent ] || return 1 ;;
     "is-active $netbird_unit") echo "${LEG_STATE:-active}" ;;
+    "is-active $netbird_watch_timer") echo "${LEG_WATCH_TIMER_STATE:-active}" ;;
     "is-active $netbird_login_unit") echo "${LEG_LOGIN_STATE:-inactive}" ;;
     "is-failed --quiet") [ "${LEG_LOGIN_FAILED:-0}" = 1 ] ;;
     "show -p")
       case "$3" in
       Environment) echo "SYSTEMD_UNIT=netbird-broadwell" ;;
+      Result) echo "${LEG_WATCH_RESULT:-success}" ;;
       ExecStart)
         # The daemon's start names the client's wrapper (a file); the login
         # unit's is what the "no login declared" check reads.
@@ -1077,7 +1086,12 @@ netbird_leg_once() {
     }
     echo "${LEG_STATUS_JSON-$netbird_json_connected}"
   }
-  journalctl() { echo "NetBird: after 100 s the daemon says neither Connected nor NeedsLogin (no management server answers yet); the next attempt follows"; }
+  journalctl() {
+    case "$*" in
+    *netbird-broadwell-watch.service) printf '%s\n' "${LEG_WATCH_JOURNAL:-}" ;;
+    *) echo "NetBird: after 100 s the daemon says neither Connected nor NeedsLogin (no management server answers yet); the next attempt follows" ;;
+    esac
+  }
   cat() {
     local file
     for file in "$@"; do
@@ -1114,6 +1128,28 @@ netbird_leg_once() {
     esac
   }
   sleep() { :; }
+  ping() {
+    # The one ping of the data plane: evo-x2's address in the stand-in's list.
+    [ "$*" = "-c 3 -W 3 ${LEG_PING_IP:-100.64.0.1}" ] || {
+      echo "stand-in ping: unexpected call: $*" >&2
+      return 1
+    }
+    case "${LEG_PING:-answered}" in
+    answered)
+      printf '%s\n' "PING ${LEG_PING_IP:-100.64.0.1} 56(84) bytes of data." "--- ${LEG_PING_IP:-100.64.0.1} ping statistics ---" \
+        "3 packets transmitted, 3 received, 0% packet loss, time 2000ms" \
+        "rtt min/avg/max/mdev = 0.412/0.745/1.024/0.269 ms"
+      ;;
+    silent)
+      printf '%s\n' "--- ${LEG_PING_IP:-100.64.0.1} ping statistics ---" \
+        "3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2000ms"
+      ;;
+    *)
+      echo "stand-in ping: unknown LEG_PING: ${LEG_PING:-answered}" >&2
+      return 1
+      ;;
+    esac
+  }
   # The client's command, as makeWrapper writes it: the control plane rides a
   # --set-default line here (the daemon unit's own environment carries none).
   netbird_fake_wrapper="$tmp/netbird-wrapper-fake.$$"
@@ -1129,6 +1165,7 @@ netbird_leg_once() {
     netbird_unit=netbird-broadwell.service netbird_login_unit=netbird-broadwell-login.service
     netbird_management=https://netbird.larsartmann.cloud netbird_interface=nb-broadwell netbird_key_path=/run/secrets/netbird_setup_key
   fi
+  netbird_watch_timer=netbird-broadwell-watch.timer
   eval "$netbird_block"
   echo "LEG_FAILED=$fail"
 }
@@ -1146,6 +1183,22 @@ if grep -q '^info  peers: evo-x2 Connected (DIRECT); phone Disconnected ()' <<<"
 fi
 if grep -q '^info  mesh: address 100.64.0.5, name broadwell; control plane https://netbird.larsartmann.cloud: connected, signal connected; relays 1 of 1 available; peers 1 of 2 connected' <<<"$LEG_OUT"; then ok "the mesh facts are reported"; else
   bad "the mesh facts are not reported: $(grep '^info  mesh' <<<"$LEG_OUT")"
+fi
+if grep -q '^ok    the mesh carries packets: evo-x2 (100.64.0.1) answered 3 of 3 pings, 0.745 ms average' <<<"$LEG_OUT"; then ok "the data plane is asked with one ping, and its answer is stated"; else
+  bad "the ping's answer is not stated: $(grep -E '^(ok|info).*(mesh carries|carried no packet|not probed)' <<<"$LEG_OUT")"
+fi
+LEG_PING=silent netbird_leg
+leg_passes "a peer that answers nothing is no failure of this machine"
+if grep -q '^info  the mesh carried no packet to evo-x2 (100.64.0.1): 0 of 3 pings answered' <<<"$LEG_OUT"; then ok "a silent peer is named as such"; else
+  bad "a silent peer is not named: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+LEG_STATUS_JSON='{"daemonStatus":"Connected","netbirdIp":"100.64.0.5","fqdn":"broadwell","management":{"url":"https://netbird.larsartmann.cloud","connected":true,"error":""},"signal":{"url":"https://relay.larsartmann.cloud:443","connected":true,"error":""},"relays":{"total":1,"available":1,"details":[]},"peers":{"total":1,"connected":0,"details":[{"fqdn":"phone.vpn.larsartmann.cloud","netbirdIp":"100.64.0.9","status":"Idle","connectionType":""}]}}' netbird_leg
+leg_passes "a mesh whose list has no evo-x2 passes, with no ping made"
+if grep -q '^info  the mesh.s data plane is not probed: the control plane lists no peer evo-x2' <<<"$LEG_OUT"; then ok "the missing probe is named"; else
+  bad "the missing probe is not named: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+if grep -q '^info  an Idle peer is one no packet has reached yet; the client connects a peer at its first packet (idle: phone.vpn.larsartmann.cloud)' <<<"$LEG_OUT"; then ok "an Idle peer is explained"; else
+  bad "an Idle peer is not explained: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
 fi
 LEG_ARMED=true netbird_leg
 leg_passes "an enrolled machine with its key still armed passes the section"
@@ -1176,6 +1229,21 @@ LEG_LINK=down netbird_leg
 leg_refuses "a mesh interface that is down" "the mesh interface is up"
 LEG_LINK=unknown netbird_leg
 leg_passes "a WireGuard interface's 'unknown' operstate is an interface that is up"
+LEG_WATCH_TIMER=absent netbird_leg
+leg_passes "a generation from before the watchdog passes"
+if grep -q '^info  no NetBird watchdog on the running system: a generation from before it' <<<"$LEG_OUT"; then ok "the missing watchdog is named as a generation from before it"; else
+  bad "the missing watchdog is not named: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+LEG_WATCH_TIMER_STATE=inactive netbird_leg
+leg_refuses "a watchdog whose timer is not active" "the NetBird watchdog's timer is active"
+LEG_WATCH_RESULT=exit-code netbird_leg
+leg_refuses "a watchdog whose last run failed" "the NetBird watchdog's last run did not fail"
+LEG_WATCH_JOURNAL='<3>NetBird watch: ALERT: no connection for 3 runs in a row (Connecting): the daemon is restarted' netbird_leg
+leg_passes "a watchdog that alerted is no failure: the connection is the verdict"
+if grep -q '^info  the watchdog.s alerts this boot: 1' <<<"$LEG_OUT"; then ok "the watchdog's alerts are counted"; else
+  bad "the watchdog's alerts are not counted: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+if grep -q '^      <3>NetBird watch: ALERT: no connection for 3 runs' <<<"$LEG_OUT"; then ok "the watchdog's last alert is shown"; else bad "the watchdog's alert is not shown"; fi
 LEG_STATE=inactive LEG_STATUS_JSON="" netbird_leg
 leg_refuses "a daemon that is not running" "the NetBird daemon is active"
 LEG_UNIT=absent netbird_leg
