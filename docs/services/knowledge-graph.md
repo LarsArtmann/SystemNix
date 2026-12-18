@@ -164,9 +164,10 @@ pages while the site itself is fine. The Gatus journal kept since 2026-12-11
 The alert text names these causes since 2026-12-18 (in tree, live with the
 next deploy). Two reads separate them: `getent hosts knowledge.home.lan`
 (no answer: DNS, read `journalctl -u dnsblockd`), then the curl above (200:
-the site is up and the page was a transient; anything else: Caddy or the
-site's store path, read `journalctl -u caddy`). Which condition failed on
-each tick was not read: the Gatus result store is root-only. Evidence:
+the site is up and the page was a transient; anything else: Caddy, the
+site's store path, or a storm still running, read `journalctl -u caddy`).
+Which condition failed on each tick was not read: the Gatus result store is
+root-only. Evidence:
 `docs/status/tasks/2026-12-18_14-25_task-000001a2806f544f50bf4ce4b40f00000000.md`.
 
 ## Tests
