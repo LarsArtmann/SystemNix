@@ -409,24 +409,22 @@ open_unlistable() {
   done
 }
 
-# The path the phone printed, relative to the unit's own directory, in
-# REL_OUT. find keeps the path it was given, so the unit's own prefix goes
-# first; the others are what a phone that resolves /sdcard itself may print
-# (the root first, then the unit).
+# The path the phone printed, the way this run names every file of the
+# phone: relative to the shared storage (DCIM/Camera/a.jpg), in REL_OUT.
+# Returns 1 when the path is not under the shared storage, or lies outside
+# the unit it was listed under. The unit's own directory is the unit's name.
+# find keeps the path it was given, so the root comes first; the other two
+# are what a phone that resolves /sdcard itself may print.
 path_to_rel() {
-  local printed="$1" prefix
+  local printed="$1" unit="${2:-}" prefix
   REL_OUT=""
-  for prefix in "$REMOTE_ROOT/$2/" "/storage/emulated/0/$2/" "/storage/self/primary/$2/"; do
-    if [[ "$printed" == "$prefix"* ]]; then
-      REL_OUT="${printed#"$prefix"}"
-      return 0
-    fi
-  done
   for prefix in "$REMOTE_ROOT/" "/storage/emulated/0/" "/storage/self/primary/"; do
     if [[ "$printed" == "$prefix"* ]]; then
       REL_OUT="${printed#"$prefix"}"
-      REL_OUT=${REL_OUT#"$2/"}
-      return 0
+      if [ -z "$unit" ] || [ "$REL_OUT" = "$unit" ] || [[ "$REL_OUT" == "$unit/"* ]]; then
+        return 0
+      fi
+      return 1
     fi
   done
   return 1
