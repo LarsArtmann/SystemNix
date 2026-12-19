@@ -189,6 +189,8 @@ START_SECONDS=$SECONDS
 LOG_DIR="${PHONE_BACKUP_LOG_DIR:-${HOME:-/tmp}/.cache/phone-backup}"
 mkdir -p -- "$LOG_DIR" 2>/dev/null || LOG_DIR="$(mktemp -d)"
 LOG="${PHONE_BACKUP_LOG:-$LOG_DIR/phone-backup-$RUN_ID.log}"
+# The phone's stderr of the last listing of a directory (phone_children).
+CHILD_ERR="$LOG_DIR/children-$RUN_ID.err"
 
 # ---- state of the run ----
 # The phone's current listing (path relative to the shared storage -> size,
@@ -295,8 +297,10 @@ sq() {
   printf "'%s'" "${1//\'/\'\\\'\'}"
 }
 
+# Every call to the phone. Descriptor 3 is the journal: the adb server that a
+# first call may start must not inherit it.
 adb_cli() {
-  "$ADB" -s "$SERIAL" "$@"
+  "$ADB" -s "$SERIAL" "$@" 3>&-
 }
 
 # A property of the phone, or nothing.
@@ -304,9 +308,60 @@ phone_prop() {
   adb_cli shell -T "getprop $1" </dev/null 2>>"$LOG" | tr -d '\r' || true
 }
 
-# The entries directly under a path on the phone, NUL-separated.
+# The entries directly under a path on the phone, NUL-separated. What the
+# phone says while listing is kept in CHILD_ERR for note_refusals: the phone's
+# stderr comes back apart from its stdout, which `-T` (no terminal) asks for.
 phone_children() {
-  adb_cli exec-out "find $(sq "$1") -mindepth 1 -maxdepth 1 -print0 2>/dev/null" </dev/null 2>>"$LOG" || true
+  : >"$CHILD_ERR"
+  adb_cli shell -T "find $(sq "$1") -mindepth 1 -maxdepth 1 -print0" </dev/null 2>"$CHILD_ERR" || true
+}
+
+# Is this line the phone refusing a path while listing? Sets REFUSAL_TOOL
+# (stat or find) and REFUSAL_PATH; a line of any other shape returns 1.
+parse_refusal() {
+  REFUSAL_TOOL="" REFUSAL_PATH=""
+  case "$1" in
+  "stat: '"* | "find: '"*) ;;
+  *) return 1 ;;
+  esac
+  REFUSAL_TOOL=${1%%:*}
+  REFUSAL_PATH=${1#*\'}
+  REFUSAL_PATH=${REFUSAL_PATH%%\'*}
+  [ -n "$REFUSAL_PATH" ]
+}
+
+# A path the phone would not let adb enter. It is kept once, whatever the pass
+# and the listing, and where it lies decides whether that is Android's rule
+# for an app's own directory or a gap in this copy.
+record_unlistable() {
+  local path="$1"
+  [ -n "$path" ] || return 0
+  [ -z "${UNLISTABLE[$path]+x}" ] || return 0
+  UNLISTABLE["$path"]=1
+  if [ -n "$UNLISTABLE_TXT" ]; then printf '%s\n' "$path" >>"$UNLISTABLE_TXT"; fi
+  case "$path" in
+  "$REMOTE_ROOT"/Android/data/* | "$REMOTE_ROOT"/Android/obb/*) UNREADABLE_APP=$((UNREADABLE_APP + 1)) ;;
+  *) UNREADABLE_OTHER=$((UNREADABLE_OTHER + 1)) ;;
+  esac
+}
+
+# Starts the run's list of the paths the phone refused and writes what was
+# learnt before it (the listings that found the units).
+open_unlistable() {
+  local path
+  : >"$UNLISTABLE_TXT"
+  for path in "${!UNLISTABLE[@]}"; do
+    printf '%s\n' "$path" >>"$UNLISTABLE_TXT"
+  done
+}
+
+# What the phone said while a directory was listed (phone_children).
+note_refusals() {
+  local line
+  [ -s "$CHILD_ERR" ] || return 0
+  while IFS= read -r line; do
+    if parse_refusal "$line"; then record_unlistable "$REFUSAL_PATH"; fi
+  done <"$CHILD_ERR"
 }
 
 # The path the phone printed, relative to the shared storage, in REL_OUT.
