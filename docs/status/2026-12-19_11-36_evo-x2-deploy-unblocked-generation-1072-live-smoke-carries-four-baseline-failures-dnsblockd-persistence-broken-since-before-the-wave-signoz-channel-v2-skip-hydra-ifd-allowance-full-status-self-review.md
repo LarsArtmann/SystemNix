@@ -15,7 +15,7 @@ Full status and self-review of one session: the "fix the blocked `nix run .#depl
 - Boot mirror (09:4x): `diff -rq` of both `loader/entries` trees empty, `preferred` identical on both ESPs.
 - llama-embeddings: `curl 127.0.0.1:8848/health` 200, unit active since 09:28:23, `NRestarts 0`.
 - Repos: `git status -sb` of quotaboard, storbi, media-atlas, invoices, project-dependency-graph and dnsblockd (10:50); `git rev-list --left-right --count origin/master...HEAD` in SystemNix: `0 1` at 10:42.
-- TODO gate `scripts/check-todo-system.sh` at 11:05 (before the row move at 11:30): rc 0, `OK: TODO queue/library structure clean`.
+- TODO gate `scripts/check-todo-system.sh` at 11:05 (before the row move at 11:30) and again at about 11:40 (after it): rc 0 both times, `OK: TODO queue/library structure clean`, 132 queue/library drifts before and after, so the move neither added nor removed one.
 
 **Known only from the session's own compaction summary, not re-read:** everything before 2026-12-18 16:35 (the nine-stale-FOD batch, the storbi, media-atlas, dnsblockd, invoices and project-dependency-graph repairs, the pdg vendorHash, the hydra patch removal). Their commit hashes are quoted as the summary gives them.
 
@@ -163,13 +163,13 @@ Ranked by impact. Impact: Critical, High, Medium, Low. Effort: S (under 30 min),
 33. Identify the seventh new failure of the 01:01 deploy and the `tq` fragment of the 03:07 summary in the two logs. Low, S, Verification.
 34. Reconcile the session-start failed units (nix-build-cleanup, nix-optimise, paperless-exporter) with today's set: none of the three is failed now, and I did not see them recover. Low, S, Verification.
 35. Heavy builds under a declared storm: route the next multi-hour enumeration through `deploy-when-quiescent.sh` or a calm window instead of adding to it. Medium, S, Process.
-36. Run `scripts/check-todo-system.sh` once more after the row move of 11:30 (the 11:05 run predates it). Low, S, Verification.
+36. Run `scripts/check-todo-system.sh` once more after the row move of 11:30. Done at about 11:40: rc 0, structure clean. Low, S, Verification.
 37. Ratchet: open queue rows 3608 against a cap of 3555; the next session should close rows before minting any. Medium, M, Cleanup.
 38. The pre-commit `check-todo` WARN "Daemon-commit amend interlock" and "Next prune-done-todos cycle is due" are the two rows the gate prints first; both are older than this session. Low, M, Cleanup.
 39. Geometrikks: if an import-free evaluation is ever wanted, vendor the two metadata files and redirect the member build with `overrideAttrs` (the comment in `pkgs/geometrikks.nix` says how); not needed while the allowance stands. Low, M, Feature.
 40. Add to the deploy runbook: `systemctl --failed` and the health endpoints of the four baseline checks right after a switch, by hand, because exit 0 will not say it. Medium, S, Documentation.
 
-**Harvest note.** Items 6 and 7 are already in the queue and their libraries (this session). Item 36 I will run before ending; the rest are deliberately not harvested now: the session's three-row allowance is spent and the queue is 53 rows over its ratchet cap. They are written to be pasted as rows by the next session that closes rows first.
+**Harvest note.** Items 6 and 7 are already in the queue and their libraries (this session). Item 36 is done; the rest are deliberately not harvested now: the session's three-row allowance is spent and the queue is 53 rows over its ratchet cap. They are written to be pasted as rows by the next session that closes rows first.
 
 ## g) Questions I can not answer myself
 
