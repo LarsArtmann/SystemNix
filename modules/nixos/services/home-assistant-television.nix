@@ -303,6 +303,9 @@ _: {
             options = parser.parse_args(argv[1:])
 
             config_dir = Path(options.config_dir)
+            config_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            # Everything the step writes belongs to the account Home Assistant runs as:
+            # the owner of its directory.
             owner = config_dir.stat()
             state = config_dir / "television"
             state.mkdir(mode=0o700, exist_ok=True)
