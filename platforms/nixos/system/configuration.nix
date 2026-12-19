@@ -2424,6 +2424,11 @@ in
         # paste-into-sops step, so enabling is safe (the old enable-gating
         # existed only to block 401s from a PLACEHOLDER sops token).
         paperlessArchive.enable = true;
+        # 2026-12-19: archive each Wise transfer's SWIFT MT103 proof of
+        # payment (plain text) beside its receipt. Valid only with a
+        # bank-sync input at or past a21431cc, which carries the flag:
+        # the lock moves in the same change as this line.
+        paperlessArchive.proofs = true;
       };
 
       # tq agent pool — go-taskqueue dogfood (ROUND8 plan): harvests
