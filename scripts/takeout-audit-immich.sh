@@ -532,8 +532,10 @@ selftest() {
   side d.jpg.json '{"photoTakenTime":{"timestamp":"1600000300"},"archived":false}'
 
   # stub curl: answers /api/search/metadata from $pages, records its argv.
+  # Its interpreter is the running bash (there is no /usr/bin/env in a build
+  # sandbox, the same reason the flake check rewrites this script's shebang).
   cat >"$fx/bin/curl" <<'STUB'
-#!/usr/bin/env bash
+#!@BASH@
 set -u
 dir=@FX@/pages
 body=; prev=; hdr=
@@ -557,7 +559,7 @@ case $body in
 esac
 if [ -n "$f" ] && [ -f "$f" ]; then cat "$f"; printf '\n200'; else printf '{"message":"no stub page"}\n500'; fi
 STUB
-  sed -i "s|@FX@|$fx|g" "$fx/bin/curl"
+  sed -i -e "s|@FX@|$fx|g" -e "s|@BASH@|$BASH|g" "$fx/bin/curl"
   chmod +x "$fx/bin/curl"
 
   # happy fixtures: a described+favorited+GPS, b time only, c GPS from geoData,

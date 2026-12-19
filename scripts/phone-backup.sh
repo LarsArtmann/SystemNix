@@ -384,7 +384,7 @@ refusal_state() {
 # and the listing, and where it lies decides whether that is Android's rule
 # for an app's own directory or a gap in this copy.
 record_unlistable() {
-  local path="$1"
+  local path="$1" rel
   # A directory toybox could read but not examine also complains about its
   # own "." and "..": they name nothing beyond it.
   case "$path" in
@@ -393,8 +393,10 @@ record_unlistable() {
   [ -z "${UNLISTABLE[$path]+x}" ] || return 0
   UNLISTABLE["$path"]=1
   if [ -n "$UNLISTABLE_TXT" ]; then printf '%s\n' "$path" >>"$UNLISTABLE_TXT"; fi
-  case "$path" in
-  "$REMOTE_ROOT"/Android/data/* | "$REMOTE_ROOT"/Android/obb/*) UNREADABLE_APP=$((UNREADABLE_APP + 1)) ;;
+  rel="$path"
+  path_to_rel "$path" && rel="$REL_OUT"
+  case "$rel" in
+  Android/data/* | Android/obb/*) UNREADABLE_APP=$((UNREADABLE_APP + 1)) ;;
   *) UNREADABLE_OTHER=$((UNREADABLE_OTHER + 1)) ;;
   esac
 }
