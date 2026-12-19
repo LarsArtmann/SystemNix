@@ -2267,6 +2267,35 @@
               touch $out
             '';
 
+        # The §30 Hydra CI verdicts (the server, both listeners, the
+        # evaluator's journal and mount namespace, the gauges file, the
+        # dump): the first night of the service passed with a jobset that
+        # failed every evaluation, and the first dump run left empty files.
+        # Fixture-driven through the SAME scripts/lib/hydra-probe.sh
+        # post-deploy-check.sh sources, with wiring pins on the battery and
+        # the manifest loader, the section-only runner end to end, and two
+        # mutation legs.
+        post-deploy-hydra-selftest =
+          pkgs.runCommand "post-deploy-hydra-selftest"
+            {
+              # The end-to-end leg runs the real entry point: the manifest
+              # loader reads its file with jq, and the battery sources
+              # lib/unit-enabled-probe.sh above its argument parsing. Both
+              # belong in the sandbox, or that leg fails on the sandbox.
+              nativeBuildInputs = [ pkgs.jq ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-post-deploy-hydra.sh "$scratch/scripts/test-post-deploy-hydra.sh"
+              cp ${root}/scripts/lib/hydra-probe.sh "$scratch/scripts/lib/hydra-probe.sh"
+              cp ${root}/scripts/lib/integration-manifest-loader.sh "$scratch/scripts/lib/integration-manifest-loader.sh"
+              cp ${root}/scripts/lib/unit-enabled-probe.sh "$scratch/scripts/lib/unit-enabled-probe.sh"
+              cp ${root}/scripts/post-deploy-check.sh "$scratch/scripts/post-deploy-check.sh"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-post-deploy-hydra.sh"
+              touch $out
+            '';
+
         # The bank-sync sync-state verdict of the post-deploy battery: a
         # deploy does not restart the unit, so the since-start error counter
         # must not decide; one storm-time SQLITE_BUSY failed every deploy of
