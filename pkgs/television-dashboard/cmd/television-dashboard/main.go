@@ -99,6 +99,9 @@ func run(arguments []string) error {
 	if err != nil {
 		return err
 	}
+	if s.layoutFile == "" {
+		return errors.New("-layout is required")
+	}
 	file, err := layout.Load(s.layoutFile)
 	if err != nil {
 		return err

@@ -98,7 +98,7 @@
         var row = kept(readings, 'row' + g + '-' + r, 'div', 'reading');
         setText(kept(row, 'label' + g + '-' + r, 'dt', null), reading.label);
         var value = kept(row, 'value' + g + '-' + r, 'dd', 'value');
-        setText(kept(value, 'figure' + g + '-' + r, 'span', 'figure'), reading.value);
+        setText(kept(value, 'figure' + g + '-' + r, 'span', null), reading.value);
         setText(kept(value, 'unit' + g + '-' + r, 'span', 'unit'), reading.unit || '');
       }
     }

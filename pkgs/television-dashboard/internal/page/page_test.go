@@ -1,0 +1,153 @@
+package page
+
+import (
+	"io/fs"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func text(t *testing.T, name string) string {
+	t.Helper()
+	raw, err := fs.ReadFile(Files, name)
+	if err != nil {
+		t.Fatalf("the package has no %s: %v", name, err)
+	}
+	return string(raw)
+}
+
+func TestThePageNamesItsFilesAsTheServerServesThem(t *testing.T) {
+	for _, name := range []string{"index.html", "app.css", "app.js"} {
+		if _, err := fs.Stat(Files, name); err != nil {
+			t.Errorf("the package has no %s: %v", name, err)
+		}
+	}
+	page := text(t, "index.html")
+	for _, wanted := range []string{
+		`<html lang="en">`, `<meta name="viewport"`, `<meta name="color-scheme" content="dark">`,
+		`href="/static/app.css"`, `src="/static/app.js"`, `href="/static/font.ttf"`,
+		`<main class="screen">`, `<noscript>`,
+	} {
+		if !strings.Contains(page, wanted) {
+			t.Errorf("the page has no %s", wanted)
+		}
+	}
+	// The browser of a television is old: nothing of the page needs a module
+	// script, and the script asks for nothing modern.
+	for _, modern := range []string{` type="module"`, "importmap", `<script type="importmap"`} {
+		if strings.Contains(page, modern) {
+			t.Errorf("the page uses %s", modern)
+		}
+	}
+}
+
+var (
+	idInPage    = regexp.MustCompile(` id="([^"]+)"`)
+	idAsked     = regexp.MustCompile(`\b(?:byId|put)\('([^']+)'`)
+	idMade      = regexp.MustCompile(`\.id = '([^']+)'`)
+	keptClass   = regexp.MustCompile(`kept\([^,\n]+, [^,\n]+, '[a-z]+', '([a-z][a-z-]*)'\)`)
+	madeClass   = regexp.MustCompile(`make\('[a-z]+', '([a-z][a-z-]*)'`)
+	addedClass  = regexp.MustCompile(`classList\.(?:add|toggle|contains)\('([a-z][a-z-]*)'\)`)
+	classInPage = regexp.MustCompile(`class="([^"]+)"`)
+	cssClass    = regexp.MustCompile(`(^|[\s,>+~])\.([a-z][a-z0-9-]*)`)
+)
+
+func classes(text string) map[string]bool {
+	found := map[string]bool{}
+	for _, expression := range []*regexp.Regexp{keptClass, madeClass, addedClass} {
+		for _, match := range expression.FindAllStringSubmatch(text, -1) {
+			for _, name := range strings.Fields(match[1]) {
+				found[name] = true
+			}
+		}
+	}
+	for _, match := range classInPage.FindAllStringSubmatch(text, -1) {
+		for _, name := range strings.Fields(match[1]) {
+			found[name] = true
+		}
+	}
+	return found
+}
+
+func styledClasses(stylesheet string) map[string]bool {
+	found := map[string]bool{}
+	for _, match := range cssClass.FindAllStringSubmatch(stylesheet, -1) {
+		found[match[2]] = true
+	}
+	return found
+}
+
+func TestEveryElementTheScriptAsksForIsInThePageOrMadeByIt(t *testing.T) {
+	page, script := text(t, "index.html"), text(t, "app.js")
+	have := map[string]bool{}
+	for _, match := range idInPage.FindAllStringSubmatch(page, -1) {
+		have[match[1]] = true
+	}
+	for _, match := range idMade.FindAllStringSubmatch(script, -1) {
+		have[match[1]] = true
+	}
+	if len(have) == 0 {
+		t.Fatalf("no id was found in the page")
+	}
+	for _, match := range idAsked.FindAllStringSubmatch(script, -1) {
+		if !have[match[1]] {
+			t.Errorf("the script asks for #%s, which neither the page has nor the script makes", match[1])
+		}
+	}
+	for id := range have {
+		if !regexp.MustCompile(`'` + regexp.QuoteMeta(id) + `'`).MatchString(script) {
+			t.Errorf("#%s is in the page and the script never names it", id)
+		}
+	}
+}
+
+func TestEveryClassIsStyledAndEveryStyleIsUsed(t *testing.T) {
+	page, script, stylesheet := text(t, "index.html"), text(t, "app.js"), text(t, "app.css")
+	used := classes(page)
+	for name := range classes(script) {
+		used[name] = true
+	}
+	styled := styledClasses(stylesheet)
+	if len(used) == 0 || len(styled) == 0 {
+		t.Fatalf("classes used %d, styled %d", len(used), len(styled))
+	}
+	for name := range used {
+		if !styled[name] {
+			t.Errorf("the class %s is used and has no rule", name)
+		}
+	}
+	for name := range styled {
+		if !used[name] {
+			t.Errorf("the rule for .%s styles nothing", name)
+		}
+	}
+}
+
+func TestTheScreenNeverScrollsAtTelevisionSizes(t *testing.T) {
+	stylesheet := text(t, "app.css")
+	for _, wanted := range []string{
+		// The screen is the viewport, cut rather than scrolled.
+		"height: 100vh;", "overflow: hidden;", "grid-template-rows: minmax(0, 1fr) auto auto;",
+		// ...until a window is too narrow for one screen, then it may scroll.
+		"@media (max-width: 64rem)", "overflow: auto;", "height: auto;",
+		// The days of the forecast share one row.
+		"grid-template-columns: repeat(4, minmax(0, 1fr));",
+		// Nothing moves for someone who asked for less motion.
+		"@media (prefers-reduced-motion: reduce)",
+	} {
+		if !strings.Contains(stylesheet, wanted) {
+			t.Errorf("the stylesheet has no %s", wanted)
+		}
+	}
+	// A size that does not follow the screen's height or width would break
+	// the budget of the screen on another television.
+	pixel := regexp.MustCompile(`[0-9.]+px`)
+	for _, line := range strings.Split(stylesheet, "\n") {
+		if strings.Contains(line, "border") {
+			continue
+		}
+		if pixel.MatchString(line) {
+			t.Errorf("a size in pixels: %s", strings.TrimSpace(line))
+		}
+	}
+}
