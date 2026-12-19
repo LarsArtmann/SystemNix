@@ -47,7 +47,7 @@ var (
 	idMade      = regexp.MustCompile(`\.id = '([^']+)'`)
 	keptClass   = regexp.MustCompile(`kept\([^,\n]+, [^,\n]+, '[a-z0-9]+', '([a-z][a-z-]*)'\)`)
 	madeClass   = regexp.MustCompile(`make\('[a-z]+', '([a-z][a-z-]*)'`)
-	addedClass  = regexp.MustCompile(`classList\.(?:add|toggle|contains)\('([a-z][a-z-]*)'\)`)
+	addedClass  = regexp.MustCompile(`classList\.(?:add|toggle|remove|contains)\('([a-z][a-z-]*)'`)
 	classInPage = regexp.MustCompile(`class="([^"]+)"`)
 	cssClass    = regexp.MustCompile(`\.[a-z][a-z0-9-]*`)
 	cssComment  = regexp.MustCompile(`(?s)/\*.*?\*/`)
@@ -72,10 +72,20 @@ func classes(text string) map[string]bool {
 
 func styledClasses(stylesheet string) map[string]bool {
 	found := map[string]bool{}
-	for _, name := range cssClass.FindAllString(cssComment.ReplaceAllString(stylesheet, ""), -1) {
-		found[strings.TrimPrefix(name, ".")] = true
+	withoutComments := cssComment.ReplaceAllString(stylesheet, "")
+	for _, at := range cssClass.FindAllStringIndex(withoutComments, -1) {
+		// The dot of a file name ("font.ttf") names no class.
+		if at[0] > 0 && isLetter(withoutComments[at[0]-1]) && at[1] < len(withoutComments) && withoutComments[at[1]] == '"' {
+			continue
+		}
+		found[strings.TrimPrefix(withoutComments[at[0]:at[1]], ".")] = true
 	}
 	return found
+	return found
+}
+
+func isLetter(character byte) bool {
+	return character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z'
 }
 
 func TestEveryElementTheScriptAsksForIsInThePageOrMadeByIt(t *testing.T) {
