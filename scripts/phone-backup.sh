@@ -208,7 +208,6 @@ declare -A G_LIST=() G_BYTES=()
 G_KEYS=()
 declare -A U_FILES=() U_BYTES=() U_GOOD=() U_BAD=()
 UNITS=()
-UNITS_DISCOVERED=()
 SEEN_ORDER=()
 DEST="" PREV="" NAME="" META="" LOCK_DIR="" WATCH_PID="" PARENT_REL=""
 # The files a run writes, empty until prepare_dest names them.
@@ -936,11 +935,11 @@ filter_units() {
 
 sort_units() {
   local unit
-  UNITS_DISCOVERED=("${UNITS[@]}")
+  local -a discovered=("${UNITS[@]}")
   UNITS=()
   while read -r unit; do
     UNITS+=("$unit")
-  done < <(for unit in "${UNITS_DISCOVERED[@]}"; do
+  done < <(for unit in "${discovered[@]}"; do
     printf '%s %s\n' "$(unit_rank "$unit")" "$unit"
   done | sort | cut -d' ' -f2-)
 }
@@ -1457,7 +1456,9 @@ prepare_dest() {
   printf '%s\n' "$$" >"$LOCK_DIR/pid"
   INV_ROOT="$META"
   INVENTORY_ERR_LOG="$META/inventory-errors.log"
+  : >"$INVENTORY_ERR_LOG"
   UNLISTABLE_TXT="$META/unlistable.txt"
+  open_unlistable
   VERDICT_TSV="$META/verdict.tsv"
   UNREACHED_TXT="$META/unreached.txt"
   EXTRA_TXT="$META/extra.txt"
@@ -1492,10 +1493,11 @@ main() {
   filter_units
   sort_units
   if [ "$INVENTORY_ONLY" = 1 ]; then
-    INV_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/phone-backup-listing.XXXXXX")"
+    INV_ROOT="$(mktemp -d "$LOG_DIR/listing.XXXXXX")"
     INVENTORY_ERR_LOG="$INV_ROOT/inventory-errors.log"
+    : >"$INVENTORY_ERR_LOG"
     UNLISTABLE_TXT="$INV_ROOT/unlistable.txt"
-    : >"$UNLISTABLE_TXT"
+    open_unlistable
     say "phone: $NAME ($REMOTE_ROOT); the listing is kept in $INV_ROOT"
     inventory_pass 1
     table_row unit 'phone files' size '' ''
@@ -1505,8 +1507,8 @@ main() {
     say ""
     say "${#P_ORDER[@]} files, $(bytes_human "$(listing_total)"), in ${#UNITS[@]} units (Android/data and Android/media count one unit per app)."
     report_unreadable
-    [ "$INVENTORY_BAD" -eq 0 ] || exit 2
-    exit 0
+    if [ "$INVENTORY_BAD" -eq 0 ] && [ "$INVENTORY_NOISE" -eq 0 ]; then exit 0; fi
+    exit 2
   fi
   prepare_dest
   say "run $RUN_ID: $NAME -> $DEST"
@@ -1528,20 +1530,20 @@ main() {
     fi
   fi
   run_pull_pass
-  [ "$DEVICE_LOST" = 0 ] || finish_interrupted
+  [ "$DEVICE_LOST" = 0 ] || finish_stopped "the phone went away" 1
   # The phone may have changed while it was being read: list it again.
   inventory_pass 2
   reload_local
   plan_pass
   if [ "$N_PULL" -gt 0 ]; then
-    say "second pass: $N_PULL file(s) the phone listed since, or that did not arrive yet ($(bytes_human "$N_PULL_BYTES"))"
+    say "second pass: $N_PULL file(s) the phone listed since, or that changed while it was being read ($(bytes_human "$N_PULL_BYTES"))"
     run_pull_pass
   fi
-  [ "$DEVICE_LOST" = 0 ] || finish_interrupted
+  [ "$DEVICE_LOST" = 0 ] || finish_stopped "the phone went away" 1
   if [ "$APKS" = 1 ]; then
     say "APKs of the user apps"
     copy_apks
-    [ "$DEVICE_LOST" = 0 ] || finish_interrupted
+    [ "$DEVICE_LOST" = 0 ] || finish_stopped "the phone went away" 1
   fi
   finish
 }
