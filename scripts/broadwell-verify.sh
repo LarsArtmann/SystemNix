@@ -839,6 +839,24 @@ if want netbird; then
       if [[ ${netbird_watch_alerts:-0} -gt 0 ]]; then
         journalctl -u "${netbird_watch_timer%.timer}.service" -b -p err --no-pager -q -o cat -n 3 2>/dev/null | sed 's/^/      /'
       fi
+      # The watch's own last read, from the two files each of its runs
+      # writes. On 2026-12-18 the watch read nothing on every run (no client
+      # on its unit's PATH), counted a connected daemon as lost and restarted
+      # it once an hour, with a result of success: the connection alone did
+      # not show it.
+      netbird_watch_state="$(cat "/var/lib/${netbird_unit%.service}/watch/state" 2>/dev/null)"
+      netbird_watch_ran="$(cat "/var/lib/${netbird_unit%.service}/watch/last-run" 2>/dev/null)"
+      [[ $netbird_watch_ran =~ ^[0-9]+$ ]] || netbird_watch_ran=
+      netbird_watch_age=$(( $(date +%s) - ${netbird_watch_ran:-0} ))
+      if [[ -z $netbird_watch_ran ]]; then
+        info "the NetBird watchdog has not written its state yet (its first run is ten minutes after the boot)"
+      elif [[ $netbird_watch_state == Connected ]]; then
+        ok "the NetBird watchdog's last run read the daemon connected ($netbird_watch_age s ago)"
+      elif [[ $daemon_status == Connected ]] && (( netbird_watch_age > 360 )); then
+        bad "the NetBird watchdog's last run read '$netbird_watch_state' ($netbird_watch_age s ago) while the daemon is connected: it counts a connection it cannot see"
+      else
+        info "the NetBird watchdog's last run read '$netbird_watch_state' ($netbird_watch_age s ago)"
+      fi
     else
       info "no NetBird watchdog on the running system: a generation from before it (the switch brings it)"
     fi
