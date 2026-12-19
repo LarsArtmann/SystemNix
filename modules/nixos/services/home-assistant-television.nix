@@ -150,12 +150,7 @@ _: {
             the objects are read from the end.
             """
             decoder = json.JSONDecoder()
-            for start in range(len(text)):
-                if text[start] != "{":
-                    continue
-                position = len(text) - 1 - start
-                if text[position] != "{":
-                    continue
+            for position in [index for index, character in enumerate(text) if character == "{"][::-1]:
                 try:
                     document, _ = decoder.raw_decode(text[position:])
                 except ValueError:
