@@ -49,7 +49,8 @@ var (
 	madeClass   = regexp.MustCompile(`make\('[a-z]+', '([a-z][a-z-]*)'`)
 	addedClass  = regexp.MustCompile(`classList\.(?:add|toggle|contains)\('([a-z][a-z-]*)'\)`)
 	classInPage = regexp.MustCompile(`class="([^"]+)"`)
-	cssClass    = regexp.MustCompile(`(^|[\s,>+~.])\.([a-z][a-z0-9-]*)`)
+	cssClass    = regexp.MustCompile(`\.[a-z][a-z0-9-]*`)
+	cssComment  = regexp.MustCompile(`(?s)/\*.*?\*/`)
 )
 
 func classes(text string) map[string]bool {
@@ -71,8 +72,8 @@ func classes(text string) map[string]bool {
 
 func styledClasses(stylesheet string) map[string]bool {
 	found := map[string]bool{}
-	for _, match := range cssClass.FindAllStringSubmatch(stylesheet, -1) {
-		found[match[2]] = true
+	for _, name := range cssClass.FindAllString(cssComment.ReplaceAllString(stylesheet, ""), -1) {
+		found[strings.TrimPrefix(name, ".")] = true
 	}
 	return found
 }
