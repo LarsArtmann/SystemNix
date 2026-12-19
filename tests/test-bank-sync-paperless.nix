@@ -123,6 +123,12 @@ let
     }).config;
 
   archivalOn = eval [ { services.bank-sync.paperlessArchive.enable = true; } ];
+  archivalProofs = eval [
+    {
+      services.bank-sync.paperlessArchive.enable = true;
+      services.bank-sync.paperlessArchive.proofs = true;
+    }
+  ];
   archivalOff = eval [ { } ];
   serviceOff = eval [ { services.bank-sync.enable = lib.mkForce false; } ];
   archivalPaperlessOff = eval [
@@ -203,6 +209,16 @@ let
     {
       name = "oneshot-archives-receipts";
       pass = lib.hasInfix "paperless --receipts" oneshot.serviceConfig.ExecStart;
+    }
+    {
+      name = "oneshot-archives-no-proofs-by-default";
+      pass = !(lib.hasInfix "--mt103" oneshot.serviceConfig.ExecStart);
+    }
+    {
+      name = "oneshot-archives-proofs-when-enabled";
+      pass = lib.hasSuffix "paperless --receipts --mt103" (
+        archivalProofs.systemd.services.bank-sync-paperless.serviceConfig.ExecStart
+      );
     }
     {
       name = "timer-fires-sunday-0300";
