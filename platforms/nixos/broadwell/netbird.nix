@@ -138,6 +138,10 @@ let
       fi
 
       mkdir -p "$state_dir"
+      # What this run read, for the next verify: the watch's own answer is
+      # the only proof that it can read the daemon at all.
+      echo "$state" >"$state_dir/state"
+      date +%s >"$state_dir/last-run"
       misses="$(number_or_zero "$(count "$state_dir/misses")")"
 
       if [ "$state" = Connected ]; then
