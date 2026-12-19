@@ -605,7 +605,8 @@
                     Type = "oneshot";
                     User = "bank-sync";
                     Group = "bank-sync";
-                    ExecStart = "${lib.getExe cfg.package} paperless --receipts"
+                    ExecStart =
+                      "${lib.getExe cfg.package} paperless --receipts"
                       + lib.optionalString cfg.paperlessArchive.proofs " --mt103";
                     Environment = [
                       "BANK_SYNC_DATABASE_PATH=${cfg.dataDir}/data.db"
