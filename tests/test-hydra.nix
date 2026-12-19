@@ -66,6 +66,9 @@ in
 
       virtualisation.memorySize = 6144;
       virtualisation.cores = 2;
+      # Section 15 reads the collector's file through the verdict table the
+      # deploy battery uses (§30), so the proof is the battery's own words.
+      environment.etc."hydra-probe-test/hydra-probe.sh".source = ../scripts/lib/hydra-probe.sh;
       nix.settings.substituters = lib.mkForce [ ];
       # Every jobset evaluates a flake: the evaluator's nix-eval-jobs needs the feature.
       nix.settings.experimental-features = lib.mkBefore [
@@ -481,5 +484,133 @@ in
           machine.succeed("nix-collect-garbage")
           for jobset in ("smoke", "evaluate"):
               machine.succeed(f"test -e {output_of_newest(jobset)}")
+
+      with machine.nested("14. a changed evaluator makes every jobset evaluate again"):
+          # The evaluator reuses the newest evaluation while the input hash
+          # is the same, error or not. Its own program and settings are an
+          # input of every jobset (the fingerprint), so a repair inside the
+          # evaluator is a new evaluation and not a cache hit.
+          def eval_count(jobset):
+              return int(sql(
+                  "SELECT count(*) FROM jobsetevals e JOIN jobsets j ON j.id = e.jobset_id"
+                  f" WHERE j.name = '{jobset}';"
+              ))
+
+          def fingerprint(jobset):
+              jobset_json = json.loads(machine.succeed(
+                  f"curl -fsS -H 'Accept: application/json' http://127.0.0.1:8121/jobset/flakes/{jobset}"
+              ))
+              raw = jobset_json.get("inputs", {})
+              inputs = list(raw.values()) if isinstance(raw, dict) else list(raw)
+              found = [inp for inp in inputs if inp.get("name") == "evaluatorFingerprint"]
+              names = [inp.get("name") for inp in inputs]
+              assert len(found) == 1, f"{jobset}: one evaluatorFingerprint input expected, the jobset carries {names}"
+              return found[0].get("value") or ""
+
+          settings_dir = machine.succeed("dirname $(readlink -f /etc/hydra/evaluator.toml)").strip()
+          # The evaluator's package is the directory its program lives in.
+          evaluator_package = machine.succeed("systemctl show -p ExecStart --value hydra-evaluator.service").split("path=", 1)[1].split(" ;", 1)[0].strip().rsplit("/bin/", 1)[0]
+          before = {}
+          first = {}
+          for name in ("smoke", "evaluate"):
+              value = fingerprint(name)
+              machine.log(f"{name} fingerprint: {value}")
+              assert settings_dir in value, f"{name}: the fingerprint does not name the evaluator's settings {settings_dir}"
+              assert evaluator_package in value, f"{name}: the fingerprint does not name the evaluator's package {evaluator_package}"
+              before[name] = eval_count(name)
+              first[name] = value
+
+          # A second evaluator: the same sources, another fingerprint. The
+          # provisioner declares the jobsets from files its unit names, so
+          # the test hands it two with the fingerprint changed.
+          provision_env = machine.succeed("systemctl show -p Environment --value hydra-provision.service")
+
+          def spec_file(name):
+              marker = name + "=/nix/store/"
+              at = provision_env.index(marker)
+              return "/nix/store/" + provision_env[at + len(marker):].split()[0].rstrip('"')
+
+          # Under /run, not /tmp: the unit sees its own /tmp.
+          machine.succeed("mkdir -p /run/hydra-fingerprint")
+          for name in ("smoke", "evaluate"):
+              spec = json.loads(machine.succeed(f"cat {spec_file(name)}"))
+              spec["inputs"]["evaluatorFingerprint"]["value"] += "-second-evaluator"
+              machine.succeed(f"cat > /run/hydra-fingerprint/{name}.json <<'EOF'\n{json.dumps(spec)}\nEOF")
+          machine.succeed(
+              "mkdir -p /run/systemd/system/hydra-provision.service.d"
+              " && printf '[Service]\nEnvironment=\"HYDRA_JOBSET_SPECS=smoke=/run/hydra-fingerprint/smoke.json evaluate=/run/hydra-fingerprint/evaluate.json\"\n'"
+              " > /run/systemd/system/hydra-provision.service.d/90-second-evaluator.conf"
+              " && systemctl daemon-reload && systemctl restart hydra-provision.service"
+          )
+          for name in ("smoke", "evaluate"):
+              wait_until(
+                  lambda name=name: fingerprint(name).endswith("-second-evaluator") and eval_count(name) > before[name],
+                  f"{name} was not evaluated again after the evaluator's fingerprint changed",
+              )
+              machine.log(f"{name}: {before[name]} evaluations before, {eval_count(name)} after; same sources")
+          # The real evaluator again: its declarations come back with the next run.
+          machine.succeed(
+              "rm -f /run/systemd/system/hydra-provision.service.d/90-second-evaluator.conf"
+              " && systemctl daemon-reload && systemctl restart hydra-provision.service"
+          )
+          for name in ("smoke", "evaluate"):
+              assert fingerprint(name) == first[name], f"{name}: the real fingerprint did not come back: {fingerprint(name)}"
+
+      with machine.nested("15. a store under the builder's floor schedules nothing"):
+          # The builder compares the free space of the store with its floor
+          # and logs nothing when it refuses: on the live host every build
+          # waited for two days at 7.55 percent free against upstream's
+          # floor of 10 (2026-12-17 to 2026-12-19). The floor here is this
+          # module's, and the collector names both numbers.
+          probe = "/etc/hydra-probe-test/hydra-probe.sh"
+          machine.succeed("grep -q '^storeAvailThreshold = 3.0$' /etc/hydra/builder.toml")
+          collect()
+          free = float(gauge("hydra_builder_store_free_percent").split()[1])
+          floor = gauge("hydra_builder_store_free_floor_percent").split()[1]
+          machine.log(f"store free {free} percent, floor {floor}")
+          assert floor == "3.0", f"the collector did not read the floor from the builder's file: {floor}"
+          assert free > 3.0, f"the VM's store has {free} percent free, too little for this section"
+          verdicts = machine.succeed(f"source {probe} && hydra_gauges_verdicts {gauges} $(date +%s)")
+          assert "PASS\tHydra builder - the store has " in verdicts, verdicts
+
+          # A second builder over the same store: the same settings with a
+          # floor above any free space (this store reads 100 percent),
+          # bind-mounted over the builder's file.
+          built_before = good_builds("smoke")
+          machine.succeed("mkdir -p /run/hydra-floor")
+          machine.succeed(
+              "sed 's/^storeAvailThreshold = 3.0$/storeAvailThreshold = 150.0/' /etc/hydra/builder.toml > /run/hydra-floor/builder.toml"
+              " && mount --bind /run/hydra-floor/builder.toml /etc/hydra/builder.toml"
+              " && grep -q '^storeAvailThreshold = 150.0$' /etc/hydra/builder.toml"
+              " && systemctl restart hydra-builder.service"
+          )
+          quiet_since = machine.succeed("date '+%Y-%m-%d %H:%M:%S'").strip()
+          try:
+              push("five")
+              wait_until(
+                  lambda: int(sql("SELECT count(*) FROM builds WHERE finished = 0;")) >= 3,
+                  "the push did not schedule builds under the high floor",
+              )
+              scheduled = int(sql("SELECT count(*) FROM builds WHERE finished = 0;"))
+              time.sleep(75)
+              still = int(sql("SELECT count(*) FROM builds WHERE finished = 0;"))
+              machine.log(f"under the floor: {scheduled} scheduled, {still} unfinished 75 s later")
+              assert still == scheduled and good_builds("smoke") == built_before, "a build ran although the store is under the builder's floor"
+              noise = machine.succeed(
+                  f"journalctl -u hydra-builder -u hydra-queue-runner --since '{quiet_since}' --no-pager | grep -Ec ' WARN | ERROR ' || true"
+              ).strip()
+              assert noise == "0", f"the builder or the runner logged a warning or an error under the floor: {noise} lines"
+              collect()
+              floor = gauge("hydra_builder_store_free_floor_percent").split()[1]
+              assert floor == "150.0", f"the collector did not follow the builder's file: floor {floor}"
+              verdicts = machine.succeed(f"source {probe} && hydra_gauges_verdicts {gauges} $(date +%s)")
+              machine.log(verdicts.strip())
+              assert "FAIL\tHydra builder - the store has " in verdicts and "under the builder floor of 150.0%" in verdicts, verdicts
+          finally:
+              machine.succeed(
+                  "umount /etc/hydra/builder.toml && grep -q '^storeAvailThreshold = 3.0$' /etc/hydra/builder.toml"
+                  " && systemctl restart hydra-builder.service"
+              )
+          wait_until(lambda: good_builds("smoke") == built_before + 2, "the waiting builds did not run once the floor was back")
     '';
 }
