@@ -457,6 +457,16 @@
     ai-meter = {
       url = "git+ssh://git@github.com/LarsArtmann/ai-meter?ref=refs/heads/master";
     };
+    # paperless-facts: answers the seven accounting questions for every
+    # document of the Paperless corpus (invoices and receipts) and serves
+    # them over a loopback HTTP API (services.paperless-facts on evo-x2).
+    # Consumed for its `packages.<system>.paperless-facts` ONLY; the NixOS
+    # module, the token mint, the sync timer, the vHost and the checks
+    # stay in this repo. PRIVATE repo (Forgejo-primary with a GitHub
+    # twin), so the git+ssh URL like ai-meter.
+    paperless-facts = {
+      url = "git+ssh://git@github.com/LarsArtmann/paperless-facts?ref=refs/heads/master";
+    };
 
     quotaboard = {
       # LOCK REVERTED 2026-11-06 (0161f384 → 61801b11, unproven-float
@@ -2109,6 +2119,7 @@
         ./flake/parts/checks/lib-parse-memory.nix
         ./flake/parts/checks/cv-relogin-guards.nix
         ./flake/parts/checks/ai-meter-guards.nix
+        ./flake/parts/checks/paperless-facts-guards.nix
         ./flake/parts/checks/browser-policy-guards.nix
         ./flake/parts/checks/nix-import-lint.nix
         ./flake/parts/checks/systemnix-lint.nix
