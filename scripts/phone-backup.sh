@@ -37,16 +37,19 @@
 #   0  every file the phone lists at the end is on the pool with its size
 #   1  stopped before or during the copy: no phone, no permission for the
 #      directory, not enough space, or the phone went away
-#   2  the copy ran, but files are missing or a batch stalled: the run
-#      directory's _meta/unreached.txt names them and says why
+#   2  the copy ran, but a file is missing, a batch stalled, or a listing did
+#      not parse: the run directory's _meta/unreached.txt names what and why.
+#      Files Android keeps from adb inside Android/data and Android/obb are an
+#      exception: they are listed (README, "Kept from adb by Android") and do
+#      not fail the run, because nothing on this side can reach them.
 #
 # A run leaves in its directory: files/ (the mirror), SHA256SUMS (over
 # files/), README.md, and _meta/: device.txt, df.txt, packages-user.txt,
 # packages-all.txt, dumpsys-package.txt, inventory-1/ and inventory-2/ (the
 # phone's listings, size|mtime|path), verdict.tsv (state|size|mtime|path of
-# every phone file), unreached.txt, extra.txt, done.tsv (the journal a resumed
-# run trusts), inventory-errors.log, pull-<run>.log. Replaced files go to
-# _transfer-artifacts/<run>/.
+# every phone file), unreached.txt, unlistable.txt, extra.txt, done.tsv (the
+# journal a resumed run trusts), inventory-errors.log, pull-<run>.log.
+# Replaced files go to _transfer-artifacts/<run>/.
 #
 # Pipe discipline: every pipeline here reads to EOF, and file tests read the
 # file (no `grep -q` on a pipe): under `set -o pipefail` a match found early
@@ -182,8 +185,36 @@ LOG_DIR="${PHONE_BACKUP_LOG_DIR:-${HOME:-/tmp}/.cache/phone-backup}"
 mkdir -p -- "$LOG_DIR" 2>/dev/null || LOG_DIR="$(mktemp -d)"
 LOG="${PHONE_BACKUP_LOG:-$LOG_DIR/phone-backup-$RUN_ID.log}"
 
+# ---- state of the run ----
+# The phone's current listing (path relative to the shared storage -> size,
+# mtime, unit), the copy on the pool (L_), this run's journal (D_), the
+# previous run's copy (PREV_), and per file that did not arrive its verdict.
+declare -A P_SIZE=() P_MTIME=() P_UNIT=()
+P_ORDER=()
+declare -A L_SIZE=() L_MTIME=()
+L_ORDER=()
+declare -A D_STATE=() D_SIZE=() D_MTIME=()
+declare -A PREV_SIZE=() PREV_MTIME=() PREV_HASH=()
+declare -A TERM=() FAIL_MSG=()
+declare -A G_LIST=() G_BYTES=()
+G_KEYS=()
+declare -A U_FILES=() U_BYTES=() U_GOOD=() U_BAD=()
+UNITS=()
+UNITS_DISCOVERED=()
+SEEN_ORDER=()
+DEST="" PREV="" NAME="" META="" LOCK_DIR="" WATCH_PID="" PARENT_REL=""
+INVENTORY_ERR_LOG=/dev/null
+DEVICE_LOST=0 INVENTORY_BAD=0 INVENTORY_N=0 UNREADABLE_APP=0 UNREADABLE_OTHER=0
+N_PULL=0 N_PULL_BYTES=0 N_KEPT=0 N_REUSED=0 N_TERMINAL=0
+N_GOOD=0 N_BAD=0 N_BAD_ACTIONABLE=0 N_VANISHED=0 N_EXTRA=0 N_REUSED_TOTAL=0
+QUARANTINED=0 APK_FAILURES=0
+
 say() {
   printf '%s\n' "$*" | tee -a -- "$LOG"
+}
+
+log_line() {
+  printf '%s\n' "$*" >>"$LOG"
 }
 
 die() {
@@ -220,9 +251,18 @@ in_list() {
   return 1
 }
 
+# A file of the shared storage inside an app's own external directory, which
+# Android keeps from adb whatever this script does.
+is_app_private() {
+  case "$1" in
+  Android/data/* | Android/obb/*) return 0 ;;
+  esac
+  return 1
+}
+
 bytes_human() {
   local bytes="$1"
-  local kib=$((1024)) mib=$((1024 * 1024)) gib=$((1024 * 1024 * 1024)) tib=$((1024 * 1024 * 1024 * 1024))
+  local kib=1024 mib=$((1024 * 1024)) gib=$((1024 * 1024 * 1024)) tib=$((1024 * 1024 * 1024 * 1024))
   if [ "$bytes" -ge "$tib" ]; then
     printf '%d.%d TiB' $((bytes / tib)) $(((bytes % tib) * 10 / tib))
   elif [ "$bytes" -ge "$gib" ]; then
@@ -260,6 +300,7 @@ phone_children() {
 # other three are what a phone that resolves /sdcard itself may print.
 path_to_rel() {
   local printed="$1" prefix
+  REL_OUT=""
   for prefix in "$REMOTE_ROOT/$2/" "$REMOTE_ROOT/" "/storage/emulated/0/" "/storage/self/primary/"; do
     if [[ "$printed" == "$prefix"* ]]; then
       REL_OUT="${printed#"$prefix"}"
@@ -277,7 +318,7 @@ path_to_rel() {
 # of a file that silently is not there.
 phone_inventory() {
   local unit="$1" out_dir="$2"
-  local out err count_before bad=0 record size mtime printed index
+  local out err count_before bad=0 size mtime printed index line total unreadable other=0 path
   INVENTORY_N=$((INVENTORY_N + 1))
   out="$out_dir/$INVENTORY_N-${unit//\//__}.tsv"
   err="${out%.tsv}.err"
@@ -309,18 +350,47 @@ phone_inventory() {
     say "  WARNING: $bad line(s) of the phone's listing of $unit do not parse; files may be missing from this copy ($out)"
   fi
   if [ -s "$err" ]; then
-    local total unreadable
     total=$(grep -c . "$err" || true)
     unreadable=$(grep -cE "^(stat|find): '" "$err" || true)
-    UNREADABLE_N=$((UNREADABLE_N + unreadable))
+    other=$((total - unreadable))
     {
       printf '## %s\n' "$unit"
       cat -- "$err"
     } >>"$INVENTORY_ERR_LOG"
-    if [ $((total - unreadable)) -gt 0 ]; then
-      say "  WARNING: $((total - unreadable)) other message(s) while listing $unit (kept in _meta/inventory-errors.log)"
+    # One line per path the phone would not read. Which part of the storage
+    # it is in decides whether that is Android's rule or a real gap.
+    while IFS= read -r line; do
+      case "$line" in
+      "stat: '"* | "find: '"*) ;;
+      *) continue ;;
+      esac
+      path=${line#*\'}
+      path=${path%%\'*}
+      printf '%s\n' "$path" >>"$UNLISTABLE_TXT"
+      case "$path" in
+      "$REMOTE_ROOT"/Android/data/* | "$REMOTE_ROOT"/Android/obb/*) UNREADABLE_APP=$((UNREADABLE_APP + 1)) ;;
+      *) UNREADABLE_OTHER=$((UNREADABLE_OTHER + 1)) ;;
+      esac
+    done <"$err"
+    if [ "$other" -gt 0 ]; then
+      say "  WARNING: $other other message(s) while listing $unit (kept in _meta/inventory-errors.log)"
     fi
   fi
+}
+
+# ---- the copy ----
+
+# The bytes under files/ right now: what the watchdog watches.
+dest_bytes() {
+  local size total=0
+  [ -d "$DEST/files" ] || {
+    printf '0\n'
+    return 0
+  }
+  while IFS= read -r size; do
+    total=$((total + size))
+  done < <(find "$DEST/files" -type f -printf '%s\n' 2>/dev/null)
+  printf '%s\n' "$total"
 }
 
 # Runs a command in the background and stops it when the copy on the pool
@@ -351,18 +421,6 @@ run_watched() {
   return "$status"
 }
 
-dest_bytes() {
-  local size total=0
-  [ -d "$DEST/files" ] || {
-    printf '0\n'
-    return 0
-  }
-  while IFS= read -r size; do
-    total=$((total + size))
-  done < <(find "$DEST/files" -type f -printf '%s\n' 2>/dev/null)
-  printf '%s\n' "$total"
-}
-
 # Moves one entry out of files/ into this run's quarantine. Nothing deletes.
 quarantine() {
   local rel="$1" target number=1
@@ -377,6 +435,7 @@ quarantine() {
   printf '%s\n' "$rel" >>"$QUARANTINE_LIST"
 }
 
+# Records in the run's journal that a file is on the pool, whole.
 journal_add() {
   D_STATE["$2"]="$1"
   D_SIZE["$2"]="$3"
@@ -409,9 +468,10 @@ failure_message() {
   while IFS= read -r line; do
     case "$line" in
     *error* | *failed* | *denied* | *"No such file"*)
-      printf '%s\n' "${line#"${line%%[![:space:]]*}"}"
+      line=${line#"${line%%[![:space:]]*}"}
+      printf '%s\n' "$line"
       return 0
-    ;;
+      ;;
     esac
   done <"$ONE_LOG"
 }
@@ -423,15 +483,17 @@ record_failure() {
     reason=stalled
     message="no bytes written for ${STALL_SECONDS}s; the transfer was stopped"
   else
-    if file_contains "$ONE_LOG" "Permission denied"; then
-      reason=denied
-    fi
+    if file_contains "$ONE_LOG" "Permission denied"; then reason=denied; fi
     message="$(failure_message)"
     message="${message:-adb pull exited $status}"
   fi
   TERM["$rel"]="$reason"
   FAIL_MSG["$rel"]="$message"
-  say "  $reason: $rel ($message)"
+  if [ "$reason" = denied ] && is_app_private "$rel"; then
+    log_line "  $reason: $rel ($message)"
+  else
+    say "  $reason: $rel ($message)"
+  fi
 }
 
 # Sets DEVICE_LOST when the phone no longer answers.
@@ -497,7 +559,7 @@ run_pull_pass() {
     device_lost_check
     [ "$DEVICE_LOST" = 0 ] || break
     mapfile -t names < <(printf '%s' "${G_LIST[$parent]}")
-    say "  [$number/${#G_KEYS[@]}] $parent: ${#names[@]} file(s), $(bytes_human "${GROUP_BYTES[$parent]}")"
+    say "  [$number/${#G_KEYS[@]}] $parent: ${#names[@]} file(s), $(bytes_human "${G_BYTES[$parent]}")"
     pull_group "$parent" "$DEST/files/$parent" "${names[@]}"
   done
 }
@@ -566,17 +628,18 @@ link_previous() {
 # order, into the arrays named by the prefix <2>_.
 load_tree() {
   local -n sizes="${2}_SIZE" mtimes="${2}_MTIME" order="${2}_ORDER"
-  local record rest
+  local record rest rel
   sizes=()
   mtimes=()
   order=()
   [ -d "$1/files" ] || return 0
   while IFS= read -r -d '' record; do
     rest=${record#*|}
-    order+=("${rest#*|}")
-    sizes["$order"]=${record%%|*}
-    mtimes["$order"]=${rest%%|*}
-    mtimes["$order"]=${mtimes["$order"]%%.*}
+    rel=${rest#*|}
+    order+=("$rel")
+    sizes["$rel"]=${record%%|*}
+    mtimes["$rel"]=${rest%%|*}
+    mtimes["$rel"]=${mtimes["$rel"]%%.*}
   done < <(find "$1/files" -type f -printf '%s|%T@|%P\0' 2>>"$LOG")
 }
 
@@ -598,7 +661,7 @@ load_prev_hashes() {
   while IFS= read -r line; do
     hash=${line:0:64}
     case "$hash" in
-    *[!0-9a-f]*) continue ;;
+    '' | *[!0-9a-f]*) continue ;;
     esac
     rest=${line:66}
     case "$rest" in
@@ -620,11 +683,6 @@ find_previous() {
     [ -d "$candidate/files" ] || continue
     if [[ "$candidate" < "$DEST" ]]; then PREV="$candidate"; fi
   done
-}
-
-# Reads the copy on the pool again (files were pulled, moved, linked).
-reload_local() {
-  load_tree "$DEST" L
 }
 
 # ---- the unit list: what the shared storage holds, and in which order ----
@@ -660,10 +718,11 @@ unit_rank() {
   Recordings | Records) echo 04 ;;
   Movies) echo 05 ;;
   Music) echo 06 ;;
-  Android/media*) echo 10 ;;
-  Android/obb*) echo 11 ;;
-  Android) echo 12 ;;
-  Android/data*) echo 90 ;;
+  Android/media/*) echo 10 ;;
+  Android/obb/*) echo 11 ;;
+  Android/*) echo 12 ;;
+  Android/data/*) echo 90 ;;
+  Android) echo 91 ;;
   *) echo 50 ;;
   esac
 }
@@ -682,7 +741,7 @@ filter_units() {
     fi
   done
   UNITS=("${kept[@]}")
-  [ "${#UNITS[@]}" -gt 0 ] || die "no unit is left to copy: --only names none of the entries the phone has"
+  [ "${#UNITS[@]}" -gt 0 ] || die "no unit is left to copy: --only names none of the entries the phone has ($(printf '%s ' "${UNITS_DISCOVERED[@]}"))"
 }
 
 sort_units() {
@@ -698,8 +757,11 @@ sort_units() {
 
 # ---- the passes ----
 
+# Lists every unit as the phone sees it now. On the first pass of a real
+# run it also creates the phone's (possibly empty) directories on the pool.
 inventory_pass() {
-  local pass="$1" unit out_dir dirs=() targets=() entry rel start
+  local pass="$1" unit out_dir entry rel start
+  local dirs=() targets=()
   out_dir="$INV_ROOT/inventory-$pass"
   mkdir -p -- "$out_dir"
   P_SIZE=()
@@ -732,11 +794,15 @@ listing_total() {
   printf '%s\n' "$total"
 }
 
+# One row of a table, on the terminal and in the log.
+table_row() {  # unit, phone files, size, whole on the pool, not on the pool
+  say "$(printf '%-44s %12s %12s %12s %12s' "${1:0:44}" "$2" "$3" "$4" "$5")"
+}
+
 print_unit_table() {
-  local unit width=44
-  say "$(printf '%-*s %12s %12s %12s %9s' "$width" unit 'phone files' size 'on the pool' missing)"
+  table_row unit 'phone files' size 'whole' 'not copied'
   for unit in "${UNITS[@]}"; do
-    say "$(printf '%-*s %12s %12s %12s %9s' "$width" "${unit:0:width}" "${U_FILES[$unit]:-0}" "$(bytes_human "${U_BYTES[$unit]:-0}")" "${U_GOOD[$unit]:--}" "${U_BAD[$unit]:--}")"
+    table_row "$unit" "${U_FILES[$unit]:-0}" "$(bytes_human "${U_BYTES[$unit]:-0}")" "${U_GOOD[$unit]:--}" "${U_BAD[$unit]:--}"
   done
 }
 
@@ -753,7 +819,7 @@ write_meta() {
   local property
   : >"$META/device.txt"
   for property in ro.product.marketname ro.product.model ro.product.brand ro.product.manufacturer ro.product.device ro.product.name \
-    ro.build.version.release ro.build.version.sdk ro.build.version.security_patch ro.build.fingerprint ro.serialno; do
+    ro.build.version.release ro.build.version.sdk ro.build.version.security_patch ro.build.display.id ro.serialno; do
     printf '%s=%s\n' "$property" "$(phone_prop "$property")" >>"$META/device.txt"
   done
   {
@@ -771,8 +837,10 @@ write_meta() {
 # With --apks: the APKs of the user apps, so that an app that leaves the
 # store can still be installed.
 copy_apks() {
-  local line apk package directory name apks=() status=0 failures=0
+  local line apk package directory name status=0
+  local apks=()
   [ -s "$META/packages-user.txt" ] || return 0
+  mkdir -p -- "$APK_DIR"
   while read -r line; do
     case "$line" in
     package:*) ;;
@@ -790,30 +858,32 @@ copy_apks() {
     run_watched "$ADB" -s "$SERIAL" pull -a "${apks[@]}" "$APK_DIR/$package/" || status=$?
     cat -- "$ONE_LOG" >>"$PULL_LOG" 2>/dev/null || true
     for name in "${apks[@]}"; do
-      if [ "$status" -eq 0 ] || [ -e "$APK_DIR/$package/${name##*/}" ]; then
+      if [ -e "$APK_DIR/$package/${name##*/}" ]; then
         printf 'copied\t%s\t%s\n' "$package" "${name##*/}" >>"$APK_LIST"
       else
-        failures=$((failures + 1))
+        APK_FAILURES=$((APK_FAILURES + 1))
         printf 'failed\t%s\t%s\n' "$package" "${name##*/}" >>"$APK_LIST"
       fi
     done
     [ "$status" -eq 0 ] || device_lost_check
     [ "$DEVICE_LOST" = 0 ] || break
   done <"$META/packages-user.txt"
-  APK_FAILURES=$failures
 }
 
 # Every phone file against the pool: one row per file, and the files that are
 # not there (or not whole) in unreached.txt with their reason.
 write_verdict() {
   local rel size state seen
-  local good=0 bad=0 vanished=0
+  N_GOOD=0
+  N_BAD=0
+  N_BAD_ACTIONABLE=0
+  N_VANISHED=0
   : >"$VERDICT_TSV"
   : >"$UNREACHED_TXT"
   for seen in "${SEEN_ORDER[@]}"; do
     if [ -z "${P_SIZE[$seen]+x}" ]; then
-      vanished=$((vanished + 1))
-      printf 'vanished\t%s\t%s\t%s\n' 0 0 "$seen" >>"$VERDICT_TSV"
+      N_VANISHED=$((N_VANISHED + 1))
+      printf 'vanished\t0\t0\t%s\n' "$seen" >>"$VERDICT_TSV"
     fi
   done
   for rel in "${P_ORDER[@]}"; do
@@ -822,27 +892,40 @@ write_verdict() {
     if [ -z "$state" ] || [ "${D_SIZE[$rel]:-}" != "$size" ] || [ "${L_SIZE[$rel]:-}" != "$size" ]; then
       state=${TERM[$rel]:-failed}
       if [ "$state" = failed ] && [ -n "${L_SIZE[$rel]:-}" ]; then state=partial; fi
-      bad=$((bad + 1))
-      U_BAD["${P_UNIT[$rel}"]=$((${U_BAD[${P_UNIT[$rel]}]:-0} + 1))
+      N_BAD=$((N_BAD + 1))
+      if [ "$state" != denied ] || ! is_app_private "$rel"; then N_BAD_ACTIONABLE=$((N_BAD_ACTIONABLE + 1)); fi
+      U_BAD["${P_UNIT[$rel]}"]=$((${U_BAD[${P_UNIT[$rel]}]:-0} + 1))
       if [ -n "${L_SIZE[$rel]:-}" ]; then quarantine "$rel"; fi
-      printf '%s\t%s\t%s\t%s\n' "$state" "$size" "${P_MTIME[$rel]}" "$rel" >>"$UNREACHED_TXT"
+      printf '%s\t%s\t%s\n' "$state" "$size" "$rel" >>"$UNREACHED_TXT"
       printf '%s\t%s\t%s\t%s\n' "$state" "$size" "${P_MTIME[$rel]}" "$rel" >>"$VERDICT_TSV"
       continue
     fi
-    good=$((good + 1))
-    U_GOOD["${P_UNIT[$rel}"]}=$((${U_GOOD[${P_UNIT[$rel]}]:-0} + 1))
+    N_GOOD=$((N_GOOD + 1))
+    U_GOOD["${P_UNIT[$rel]}"]}=$((${U_GOOD[${P_UNIT[$rel]}]:-0} + 1))
+    if [ "$state" = reused ]; then N_REUSED_TOTAL=$((N_REUSED_TOTAL + 1)); fi
     printf '%s\t%s\t%s\t%s\n' "$state" "$size" "${P_MTIME[$rel]}" "$rel" >>"$VERDICT_TSV"
   done
-  N_GOOD=$good
-  N_BAD=$bad
-  N_VANISHED=$vanished
+}
+
+# Files that are on the pool but not (or no longer) on the phone: kept, listed.
+list_extras() {
+  local rel
+  N_EXTRA=0
+  : >"$EXTRA_TXT"
+  for rel in "${L_ORDER[@]}"; do
+    if [ -z "${P_SIZE[$rel]+x}" ]; then
+      N_EXTRA=$((N_EXTRA + 1))
+      printf '%s\t%s\n' "${L_SIZE[$rel]}" "$rel" >>"$EXTRA_TXT"
+    fi
+  done
 }
 
 # SHA256SUMS over files/. A file this run hard linked from the previous run
-# takes its hash from that run's manifest: the bytes were not read again, and
-# the hash says so as little as a new one would.
+# takes its hash from that run's manifest: the bytes were not read again.
 write_manifest() {
-  local rel batch=() out="$DEST/SHA256SUMS.new"
+  local rel
+  local batch=()
+  local out="$DEST/SHA256SUMS.new"
   : >"$out"
   for rel in "${L_ORDER[@]}"; do
     if [ "${D_STATE[$rel]:-}" = reused ] && [ -n "${PREV_HASH[$rel]:-}" ]; then
@@ -875,20 +958,47 @@ gnu_escaped() {
   printf '%s\n' "$name"
 }
 
+readme_line() {
+  printf '%s\n' "$*" >>"$README"
+}
+
+# The document beside the copy: what it is, what was checked, how to restore,
+# and what a copy made this way cannot hold.
 write_readme() {
-  local status="$1" rel unit
+  local status="$1" unit state size rel message number=0
   {
-    printf '# Phone backup: %s, %s\n\n' "$NAME" "$TODAY"
-    printf 'Made by `scripts/phone-backup.sh` (SystemNix) on %s on %s (%s).\n\n' "$(hostname)" "$STARTED_LOCAL" "$STARTED_UTC"
+    printf '# Phone backup: %s, %s\n\n' "$NAME" "$(basename -- "$DEST")"
+    printf 'Made by `scripts/phone-backup.sh` (SystemNix) on %s, started %s (%s). The phone was only read.\n\n' "$(hostname)" "$STARTED_LOCAL" "$STARTED_UTC"
     printf -- '- Device: %s (%s), Android %s (SDK %s), build %s, serial %s\n' "$(phone_prop ro.product.marketname)" "$(phone_prop ro.product.model)" "$(phone_prop ro.build.version.release)" "$(phone_prop ro.build.version.sdk)" "$(phone_prop ro.build.display.id)" "$SERIAL"
-    printf -- '- Status: **%s**\n' "$status"
-    printf -- '- On the phone at the end: %s files, %s (%s units). On the pool and whole: %s files. Not on the pool: %s. Vanished from the phone during the run: %s.\n' "${#P_ORDER[@]}" "$(bytes_human "$(listing_total)")" "${#UNITS[@]}" "$N_GOOD" "$N_BAD" "$N_VANISHED"
-    if [ "$QUARANTINED" -gt 0 ]; then
-      printf -- '- Replaced or partial files, kept in `_transfer-artifacts/%s/`: %s (nothing here deletes)\n' "$RUN_ID" "$QUARANTINED"
+    printf -- '- Status: **%s**\n\n' "$status"
+  } >>"$README"
+  if [ "$status" = INTERRUPTED ]; then
+    {
+      cat <<'TEXT'
+The run stopped before its checks: the phone stopped answering adb. What was
+copied is in `files/` and recorded in `_meta/done.tsv`. Run the tool again with
+the same directory (the default for this date) to resume: a file the journal
+holds is left alone, everything else is copied.
+
+TEXT
+    } >>"$README"
+    return 0
+  fi
+  {
+    printf '%s\n\n' '## What this is'
+    printf '%s\n' '`files/` is a plain copy of the phone'"'"'s shared storage (`/sdcard`): every file the adb shell could read, in its place. `_meta/` holds the phone'"'"'s facts and this run'"'"'s evidence.'
+    printf '%s\n' '| | count |'
+    printf '%s\n' '| --- | --- |'
+    printf '| files on the phone at the end of the run | %s (%s) |%s' "${#P_ORDER[@]}" "$(bytes_human "$(listing_total)")" $'\n'
+    printf '| on the pool and whole | %s |%s' "$N_GOOD" $'\n'
+    printf '| not on the pool | %s (see "Files not on the pool") |%s' "$N_BAD" $'\n'
+    printf '| vanished from the phone while the run was going | %s |%s' "$N_VANISHED" $'\n'
+    printf '| copied by an earlier run of this date and left alone | %s |%s' "$N_KEPT_TOTAL" $'\n'
+    if [ -n "$PREV" ]; then
+      printf '| hard links to the run of %s (same size and mtime as the phone lists; not read again) | %s |%s' "$(basename -- "$PREV")" "$N_REUSED_TOTAL" $'\n'
     fi
-    if [ "$N_REUSED" -gt 0 ]; then
-      printf -- '- Hard links to the previous run `%s`: %s files (same size and mtime as the phone lists; their bytes were not read again, and editing one edit
-s both)\n' "${PREV#"$POOL_ROOT"/}" "$N_REUSED_TOTAL"
-    fi
+    printf '| replaced or partial files kept in `_transfer-artifacts/%s/` (nothing here deletes) | %s |%s' "$RUN_ID" "$QUARANTINED" $'\n'
+    printf '| paths Android would not let adb list, under Android/data or Android/obb | %s |%s' "$UNREADABLE_APP" $'\n'
+    printf '%s\n\n' '| paths Android would not let adb list, anywhere else | %s |"
   } >>"$README"
 }
