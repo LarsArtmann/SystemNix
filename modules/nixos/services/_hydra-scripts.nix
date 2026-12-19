@@ -80,6 +80,45 @@ rec {
           b.mapAttrs (_: host: host.config.system.build.toplevel) (
             outputs.nixosConfigurations or (missing "nixosConfigurations")
           )
+        else if kind == "hostEvaluations" then
+          let
+            hosts =
+              (outputs.nixosConfigurations or { })
+              // (outputs.darwinConfigurations or { });
+            # One tiny derivation per host that names the derivation of the
+            # host's system: evaluating the name instantiates that
+            # derivation, and the instantiation is the whole proof. The
+            # name is passed without its context on purpose. A string that
+            # carries a derivation's context makes everything that
+            # derivation produces an input of the job, and the queue runner
+            # builds missing inputs first: the host's whole system would be
+            # built (the VM test's `toy-system` was, 2026-12-18). The build
+            # writes the path down. The JOB is named `<host>-evaluates`
+            # (that name is the commit status Hydra posts); the attribute
+            # of the flake is only the host's name.
+            instantiates =
+              name: host:
+              b.derivation {
+                name = "''${name}-evaluates";
+                system = system;
+                builder = "/bin/sh";
+                args = [ "-c" "printf '%s' \"$systemDrv\" > $out" ];
+                systemDrv = b.unsafeDiscardStringContext host.config.system.build.toplevel.drvPath;
+                preferLocalBuild = true;
+                allowSubstitutes = false;
+              };
+          in
+          if hosts == { } then
+            missing "nixosConfigurations or darwinConfigurations"
+          else
+            b.listToAttrs (
+              b.attrValues (
+                b.mapAttrs (name: host: {
+                  name = "''${name}-evaluates";
+                  value = instantiates name host;
+                }) hosts
+              )
+            )
         else if kind == "checks" then
           pick "checks" (missing "checks")
         else if kind == "hydraJobs" then

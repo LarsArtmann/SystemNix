@@ -59,6 +59,9 @@ in
         # derived from the price table; absent when that module is not
         # imported (the alerts module then ships the unpriced template).
         aiMeterDashboard = (config.services.ai-meter or { }).dashboard or null;
+        # The Hydra rules read the hydra-metrics collector's gauges and
+        # fire for good on a host that has no Hydra.
+        hydraRules = config.services.hydra-ci.enable;
       };
       signozScripts = import ./_signoz-scripts.nix { inherit pkgs cfg config; };
       signozMetrics = import ./_signoz-metrics.nix {

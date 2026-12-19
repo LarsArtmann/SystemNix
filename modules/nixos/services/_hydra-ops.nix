@@ -197,6 +197,13 @@
         else
           echo "hydra_queue_runner_rest_up 0"
         fi
+        # Written last, so it exists only in a file whose every gauge was
+        # read. node_exporter serves a textfile forever, also when its
+        # writer died: this stamp is what tells a quiet Hydra from a blind
+        # collector.
+        echo "# HELP hydra_metrics_published_unix When the collector last read every gauge above."
+        echo "# TYPE hydra_metrics_published_unix gauge"
+        echo "hydra_metrics_published_unix $now"
       } > "$out"
       chmod 0644 "$out"
       mv -f "$out" "$METRICS_DIR/hydra.prom"

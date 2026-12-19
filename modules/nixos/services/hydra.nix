@@ -222,9 +222,10 @@ _: {
                     "checks"
                     "hydraJobs"
                     "hosts"
+                    "hostEvaluations"
                   ];
                   default = "auto";
-                  description = "`auto` builds hydraJobs or checks of the flake; `hosts` builds the system toplevel of every nixosConfiguration.";
+                  description = "`auto` builds hydraJobs or checks of the flake; `hosts` builds the system toplevel of every nixosConfiguration; `hostEvaluations` only instantiates that toplevel of every nixosConfiguration and darwinConfiguration (one job per host, named <host>-evaluates, whose output is the path of the system derivation it proved) and builds none of it.";
                 };
                 only = lib.mkOption {
                   type = lib.types.listOf lib.types.str;
@@ -283,6 +284,25 @@ _: {
           };
         };
 
+        nixKeepBuildClosure = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = ''
+            Whether the nix daemon's garbage collector keeps the build-time
+            closure of every live path (`nix.settings.keep-outputs`, with
+            `keep-derivations`, which is on by default). Upstream's Hydra
+            module turns it on for the WHOLE host: every path that was only
+            needed to build something live stays, so a nightly
+            `nix-collect-garbage --delete-older-than` run reclaims less
+            (this repository removed the setting for that reason,
+            docs/archive/NIX-REVIEW.md; the 2026-09-29 GC-eviction row lists
+            it as one candidate fix, and no decision was taken). Hydra keeps
+            what it must through its own roots (`hydra-update-gc-roots`),
+            so this layer leaves the host's semantics as they were unless
+            this is set.
+          '';
+        };
+
         backup = {
           enable = lib.mkEnableOption "the nightly Hydra database dump" // {
             default = true;
@@ -310,6 +330,10 @@ _: {
                 message = "services.hydra-ci needs the flakes feature on the nix daemon (nix.settings.experimental-features): every jobset evaluates a flake";
               }
             ];
+            # Upstream's module sets this to true for the whole host; the
+            # option says what that costs and leaves the host's semantics
+            # alone by default.
+            nix.settings.keep-outputs = lib.mkForce cfg.nixKeepBuildClosure;
             services.hydra = {
               enable = true;
               package = pkgs.hydra;

@@ -7,6 +7,13 @@
   # null when the ai-meter module is not imported; the project's own
   # renderer then still ships valid queries with no priced models.
   aiMeterDashboard ? null,
+  # The five Hydra rules (services.hydra-ci) read gauges that only the
+  # hydra-metrics collector writes, and each carries an or-absent branch,
+  # so on a host without Hydra they would fire for good. The SigNoz module
+  # passes whether that service is enabled there. The default is on: a
+  # caller that says nothing ships them as before, and the query lint,
+  # which reads this file as text, still sees them.
+  hydraRules ? true,
 }:
 let
   aiMeterDashboardSource =
@@ -301,11 +308,15 @@ in
     # process labels for the last 10 minutes. A sampler that died leaves a
     # host that merely looks quiet, so this gauge is the one signal that
     # separates "idle" from "blind". Or-absent convention (git-push-lag
-    # pattern): a dead collector must never read as healthy.
+    # pattern): a dead collector must never read as healthy. The comparison
+    # is inverted on purpose: `parca_profile_fresh < 1` is true as the value
+    # 0, which no threshold of 1 reaches (read on the live engine
+    # 2026-12-18: `hydra_builds_unfinished < 1` answered 13 points of 0), so
+    # until then only the absent branch could fire.
     "signoz/rules/parca-profiles-stale.json".source = mkRule {
       name = "Parca Profiles Stale (no samples stored for 10m)";
       description = "parca_profile_fresh is 0: the Parca server holds no process labels for the last 10 minutes, so continuous profiling is blind while every other panel looks normal. parca-agent died, cannot reach the server, or the hot-tier mount /var/lib/parca is absent. Check: systemctl status parca parca-agent; journalctl -u parca-agent -u parca -n 50. Runbook: docs/services/parca.md";
-      query = "(parca_profile_fresh < 1) or absent(parca_profile_fresh)";
+      query = "(1 - parca_profile_fresh) or absent(parca_profile_fresh)";
       target = 1;
       step = 300;
       interval = "10m";
@@ -1193,6 +1204,64 @@ in
       step = 60;
       target = 1;
       interval = "1m";
+    };
+  }
+  // lib.optionalAttrs hydraRules {
+    # Hydra CI (services.hydra-ci, 2026-12-18). The hydra-metrics collector
+    # rewrites its gauges every 5 minutes from Hydra's database. The first
+    # night of the service passed with a jobset whose evaluation failed on
+    # every attempt, and nothing looked at it. Each query here is written so
+    # the firing value is 1 or more: a comparison keeps the metric's own
+    # value, so `x < 1` reads 0 where it is true and never reaches a target
+    # of 1 (invert with `1 - x` instead). Each carries the or-absent branch
+    # of this file's convention: a dead collector must never read as
+    # healthy. Every query was run against the live query engine on
+    # 2026-12-18 before it was written here. The five exist only where
+    # `hydraRules` is on (services.hydra-ci.enable, passed by signoz.nix).
+    "signoz/rules/hydra-metrics-stale.json".source = mkRule {
+      name = "Hydra Metrics Stale (collector silent for 30m)";
+      description = "hydra_metrics_published_unix is older than 30 minutes or absent: the hydra-metrics collector stopped publishing, so every Hydra gauge is a frozen reading. Read journalctl -u hydra-metrics.service (runbook docs/services/hydra.md)";
+      query = "(time() - hydra_metrics_published_unix > 1800) or absent(hydra_metrics_published_unix)";
+      target = 1;
+      step = 300;
+      interval = "10m";
+      severity = "critical";
+    };
+    "signoz/rules/hydra-queue-runner-down.json".source = mkRule {
+      name = "Hydra Queue Runner Down (10m)";
+      description = "hydra_queue_runner_rest_up has been 0 for 10 minutes: Hydra's queue runner does not answer, so no build is scheduled or started while the web interface stays up. Read journalctl -u hydra-queue-runner.service (runbook docs/services/hydra.md)";
+      query = "(1 - max_over_time(hydra_queue_runner_rest_up[10m])) or absent(hydra_queue_runner_rest_up)";
+      target = 1;
+      step = 300;
+      interval = "10m";
+      severity = "critical";
+    };
+    "signoz/rules/hydra-jobset-error.json".source = mkRule {
+      name = "Hydra Jobset Error (an evaluation fails)";
+      description = "hydra_jobsets_with_error is above 0: the last evaluation of a jobset failed (a repository that cannot be fetched, a flake that does not evaluate), so its builds and commit statuses stop without a red build. The jobset's page at hydra.home.lan shows the message (runbook docs/services/hydra.md)";
+      query = "(hydra_jobsets_with_error > 0) or absent(hydra_jobsets_with_error)";
+      target = 1;
+      step = 300;
+      interval = "10m";
+      severity = "warning";
+    };
+    "signoz/rules/hydra-builds-stuck.json".source = mkRule {
+      name = "Hydra Builds Stuck (>2h)";
+      description = "hydra_builds_unfinished has stayed above 0 for two hours: a build is scheduled or running longer than the declared jobsets need (the builder pauses above its IO pressure threshold). The queue at hydra.home.lan/queue shows what waits (runbook docs/services/hydra.md)";
+      query = "min_over_time(hydra_builds_unfinished[2h]) or absent(hydra_builds_unfinished)";
+      target = 1;
+      step = 300;
+      interval = "30m";
+      severity = "warning";
+    };
+    "signoz/rules/hydra-build-failed.json".source = mkRule {
+      name = "Hydra Build Failed";
+      description = "hydra_builds_failed_last_24h rose in the last 15 minutes: a build did not succeed. The job's page at hydra.home.lan has the log and the commit status in Forgejo is red (runbook docs/services/hydra.md)";
+      query = "(delta(hydra_builds_failed_last_24h[15m]) > 0) or absent(hydra_builds_failed_last_24h)";
+      target = 1;
+      step = 300;
+      interval = "5m";
+      severity = "warning";
     };
   };
 
