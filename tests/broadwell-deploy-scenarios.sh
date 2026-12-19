@@ -729,7 +729,7 @@ runner_leg() {
   fi
   LEG_OUT="$(
     export PATH="$machine/bin:$PATH"
-    export LEG_ABSENT="${LEG_ABSENT:-0}" LEG_QUIET="${LEG_QUIET:-}" LEG_JOURNAL_FILE="$machine/journal/since-boot" LEG_JOBS="${LEG_JOBS:-1}" LEG_CORES="${LEG_CORES:-4}"
+    export LEG_ABSENT="${LEG_ABSENT:-0}" LEG_QUIET="${LEG_QUIET:-}" LEG_JOURNAL_FILE="$machine/journal/since-boot" LEG_JOURNAL_RECENT_FILE="${LEG_JOURNAL_RECENT_FILE-$machine/journal/since-boot}" LEG_JOBS="${LEG_JOBS:-1}" LEG_CORES="${LEG_CORES:-4}"
     export LEG_CACHE_DIR="$machine/cache" LEG_CACHE_STAT="${LEG_CACHE_STAT-root:forgejo-runner-cache:2770}"
     : >"$machine/asks"
     export LEG_ASKS_FILE="$machine/asks" LEG_TOKEN_PATH="$machine/secrets/registration" LEG_TOKEN_AS_SOPS="${LEG_TOKEN_AS_SOPS:-}"
