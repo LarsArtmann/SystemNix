@@ -217,7 +217,9 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Job expression**           | The one Nix expression every jobset evaluates: it reads the flake behind the fetched source and takes `hydraJobs` or `checks` (or the system toplevel of every host)                                                                      |
 | **Evaluation jobset**        | A jobset of kind `hostEvaluations`: one job per host that instantiates the system derivation of the host and builds none of it. The job is named `<host>-evaluates` and its output is the path of that derivation                         |
 | **Read token, write token**  | Hydra's two Forgejo tokens: the read token (`read:repository`) only fetches repositories as the evaluator's git credential; the write token (`write:repository`) only posts commit statuses and webhooks and is hidden from the evaluator |
-| **Builder pause thresholds** | The builder stops scheduling new jobs above an IO, CPU or memory pressure threshold or a load average; the load gate is set out of the way on this host because its agent sessions idle above 100                                         |
+| **Builder pause thresholds** | The queue runner gives the builder no job while it reports pressure above its thresholds (10 second averages: the `full` line of the IO and the memory pressure, the `some` line of the CPU pressure) or a load average above its threshold; the load gate is set out of the way on this host because its agent sessions idle above 100 |
+| **Evaluator fingerprint** | The string input of every jobset that names the evaluator's own program and settings (three store paths). The evaluator reuses its newest evaluation while the inputs are the same, error or not, so a changed evaluator is what makes a repaired jobset evaluate again |
+| **Builder floor** | The free space of the nix store, in percent of its size, below which the builder schedules no build and logs nothing (`services.hydra-ci.builder.storeFreePercentFloor`). The collector publishes the store's free percent beside the floor, and the deploy battery's Hydra section fails while the store is under it |
 
 ## Time
 
