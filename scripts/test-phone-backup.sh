@@ -955,35 +955,51 @@ case_lock() {
 }
 
 case_signal() {
-  echo "signal: Ctrl-C ends the run cleanly, and the next run resumes"
+  echo "signal: a stop signal ends the run cleanly, and the next run resumes"
   new_case signal
-  printf '%s\n' "DCIM/Screenshots/Screenshot_1.png" >"$CASE_DIR/hang.txt"
-  local pid waited=0
+  # The first pull call completes and the one after it never ends. SIGTERM
+  # stands in for Ctrl-C: a background job of a script ignores SIGINT, a
+  # script in the foreground of a terminal gets it.
+  echo 1 >"$CASE_DIR/hang-after"
+  local pid waited=0 logged=0 arrived
   RUN_N=$((RUN_N + 1))
   CASE_OUT="$CASE_DIR/stdout-$RUN_N.txt"
   # The watchdog is set far out: only the signal ends the pull that hangs.
-  backup_env PHONE_BACKUP_STALL_SECONDS=120 bash "$BACKUP_SCRIPT" >"$CASE_OUT" 2>&1 &
+  backup_env PHONE_BACKUP_STALL_SECONDS=600 bash "$BACKUP_SCRIPT" >"$CASE_OUT" 2>&1 &
   pid=$!
-  while [ "$waited" -lt 300 ] && ! grep -qF "Screenshot_1.png" "$CASE_DIR/pulls.log" 2>/dev/null; do
+  while [ "$waited" -lt 600 ] && [ ! -f "$CASE_DIR/pull-calls" ]; do
     sleep 0.1
     waited=$((waited + 1))
   done
-  expect_le "$waited" 299 "the pull that hangs has started"
+  expect_le "$waited" 599 "the first pull call completed"
+  logged=$(count_lines "$CASE_DIR/pulls.log")
+  waited=0
+  while [ "$waited" -lt 600 ] && [ "$(count_lines "$CASE_DIR/pulls.log")" -le "$logged" ]; do
+    sleep 0.1
+    waited=$((waited + 1))
+  done
+  expect_le "$waited" 599 "the pull call after it hangs"
   CASE_RC=0
-  kill -INT "$pid"
+  kill -TERM "$pid"
   wait "$pid" || CASE_RC=$?
   expect_eq "$CASE_RC" 130 "the stopped run: exit code 130"
   expect_dest || return 0
-  expect_eq "$(count_files "$DEST/files")" 3 "what arrived before is on the pool"
+  arrived=$(count_files "$DEST/files")
+  if [ "$arrived" -ge 1 ] && [ "$arrived" -lt "${#BASE_FILES[@]}" ]; then
+    echo "  ok   what arrived before is on the pool ($arrived file(s))"
+  else
+    fail "what arrived before is on the pool (got: $arrived of ${#BASE_FILES[@]})"
+  fi
+  expect_eq "$(count_lines "$DEST/_meta/done.tsv")" "$arrived" "the journal names exactly those"
   file_has "Status: INTERRUPTED" "$DEST/README.md" "the README says INTERRUPTED"
-  file_has "because the run was stopped (INT)" "$DEST/README.md" "and why"
-  out_has "STOPPED: the run was stopped (INT) after 3 file(s)" "the output says what is on the pool"
+  file_has "because the run was stopped (TERM)" "$DEST/README.md" "and why"
+  out_has "STOPPED: the run was stopped (TERM) after $arrived file(s)" "the output says what is on the pool"
   expect_no_file "$DEST/_meta/lock" "the lock is gone"
-  rm -f -- "$CASE_DIR/hang.txt"
+  rm -f -- "$CASE_DIR/hang-after" "$CASE_DIR/pull-calls"
   run_backup
   expect_eq "$CASE_RC" 0 "the next run: exit code 0"
   expect_dest || return 0
-  out_has "already whole from an earlier run of this date: 3" "it left alone what had arrived whole"
+  out_has "already whole from an earlier run of this date: $arrived" "it left alone what had arrived whole"
   expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "and every file is whole at the end"
 }
 
