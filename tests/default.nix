@@ -54,7 +54,7 @@ in
   hydra = makeTest (
     import ./test-hydra.nix {
       inherit pkgs;
-      lib = pkgs.lib;
+      inherit (pkgs) lib;
     }
   );
   caddy-auth-patterns = makeTest (import ./test-caddy-auth.nix { inherit pkgs; });
@@ -167,6 +167,8 @@ in
   '';
   knowledge-graph-vm = makeTest (import ./test-knowledge-graph-vm.nix { inherit pkgs inputs; });
   dns-failover = makeTest (import ./test-dns-failover.nix { inherit pkgs inputs; });
+  time-server = makeTest (import ./test-time-server.nix { inherit pkgs inputs; });
+  time-server-config = import ./test-time-server-config.nix { inherit pkgs inputs system; };
   kaby-config = import ./test-kaby-config.nix { inherit pkgs inputs system; };
   # The initrd of the installed kaby carries every module its disk geometry
   # names. A name that is missing from that list, spelled another way, or
