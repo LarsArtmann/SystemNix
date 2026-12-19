@@ -3204,7 +3204,14 @@
         # log evidence), status 9 (parts count, ledger stats, preflight
         # pass/fail/skip, verify stamps green+fail, missing staging +
         # missing root, latest-ledger-cycle fallback on a no-date-suffix
-        # staging basename).
+        # staging basename), audit-immich 21 (Gate G3.5, 2026-12-19: the
+        # checksum join of the Photos product against a stubbed Immich —
+        # all-agree, time differs / tolerance, GPS missing / differs, media
+        # missing, description and favorite differ, archive blind is a WARN,
+        # archived asset joined, Immich unreachable is no verdict, zero media
+        # never passes, usage, bad source, zips source, extracted-only refusal,
+        # the key travels in a 0600 header file and never in argv, paging per
+        # visibility, ISO-date arithmetic against coreutils date).
         takeout-selftests =
           pkgs.runCommand "takeout-selftests"
             {
@@ -3215,6 +3222,7 @@
                 gawk
                 gnugrep
                 gnused
+                jq
                 unzip
                 zip
               ];
@@ -3224,7 +3232,7 @@
               export HOME="$scratch"
               export XDG_CACHE_HOME="$scratch/cache"
               mkdir -p "$XDG_CACHE_HOME"
-              scripts="takeout-verify takeout-dedup takeout-intake takeout-browser-rename takeout-extract takeout-rename-loop takeout-status"
+              scripts="takeout-verify takeout-dedup takeout-intake takeout-browser-rename takeout-extract takeout-rename-loop takeout-status takeout-audit-immich"
               for s in $scripts; do
                 cp ${root}/scripts/"$s".sh "$scratch/$s.sh"
                 sed -i "1s|.*|#!${pkgs.bash}/bin/bash|" "$scratch/$s.sh"
@@ -3251,6 +3259,7 @@
                   takeout-extract) want_pass=9; want_legs=0 ;;
                   takeout-rename-loop) want_pass=0; want_legs=8 ;;
                   takeout-status) want_pass=0; want_legs=9 ;;
+                  takeout-audit-immich) want_pass=1; want_legs=21 ;;
                 esac
                 if [ "$pass" -ne "$want_pass" ] || [ "$legs" -ne "$want_legs" ]; then
                   echo "LEG-COUNT MISMATCH: $s expected $want_pass PASS + $want_legs leg-OK, got $pass + $legs"
