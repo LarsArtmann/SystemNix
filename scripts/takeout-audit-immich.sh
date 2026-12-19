@@ -267,7 +267,7 @@ classify() {
     "$CLASSIFY_AWK" "$work/all.tsv" || die "classification failed"
   [ -s "$work/media.loc" ] || die "no media files under the Google Photos product (zero media is never a pass)"
   SIDE=()
-  while IFS=$'\t' read -r key _ rest; do
+  while IFS=$'\t' read -r key _ _ rest; do
     [ -n "${SIDE[$key]:-}" ] || SIDE[$key]=$rest
   done < <(LC_ALL=C sort -t$'\t' -k1,1 -k2,2n -k3,3n "$work/sides")
 }
