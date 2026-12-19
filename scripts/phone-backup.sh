@@ -747,7 +747,7 @@ run_pull_pass() {
 # lists now (it becomes a hard link). A file whose first attempt in this run
 # ended in a verdict is not tried again in it.
 plan_pass() {
-  local rel size mtime parent
+  local index rel size mtime parent
   G_KEYS=()
   G_LIST=()
   G_BYTES=()
@@ -756,7 +756,8 @@ plan_pass() {
   N_KEPT=0
   N_REUSED=0
   N_TERMINAL=0
-  for rel in "${P_ORDER[@]}"; do
+  for index in "${!P_ORDER[@]}"; do
+    rel=${P_ORDER[$index]}
     size=${P_SIZE["$rel"]}
     mtime=${P_MTIME["$rel"]}
     if [ "${L_SIZE[$rel]:-}" = "$size" ] && [ "${L_MTIME[$rel]:-}" = "$mtime" ]; then
