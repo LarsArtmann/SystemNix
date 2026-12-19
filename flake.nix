@@ -1947,6 +1947,11 @@
     project-discovery-daemon.inputs.docs-gates.inputs.erraudit.follows = "erraudit";
     audiblesync.inputs.go-nix-helpers.inputs.flake-parts.follows = "flake-parts";
     tracking-papers.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    paperless-facts.inputs.flake-parts.follows = "flake-parts";
+    paperless-facts.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    paperless-facts.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
+    paperless-facts.inputs.go-nix-helpers.inputs.nix2container.follows = "nsfw-classifier/nix2container";
+    paperless-facts.inputs.nixpkgs.follows = "knowledge-graph/nixpkgs";
   };
 
   outputs =
