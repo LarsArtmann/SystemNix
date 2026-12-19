@@ -42,7 +42,12 @@ URL (param-NAMES only — never URL values, never cookies):
 
 1. **Request the export** at takeout.google.com; note the expiry (racedriver8k
    export: 2026-11-18 03:13). Register the account + staging root in
-   `scripts/takeout-accounts.tsv`.
+   `scripts/takeout-accounts.tsv`. Before the request, know what a Takeout does
+   not contain (reported 2026-12-19 by a search of support.google.com, not a raw
+   read; re-read answers 9666875 and 3024190 before relying on it): the Locked
+   Folder and the trash are left out (move what you need out of both first),
+   archived items are included, partner-shared items only when saved to your
+   library.
 2. **DOM save**: open the export/download page in the OWNER's logged-in browser
    and save it (Ctrl+S, HTML). Do NOT dictate a filename — the browser default
    ("Google Takeout.html") is fine; intake is glob-based (next step).
@@ -50,13 +55,19 @@ URL (param-NAMES only — never URL values, never cookies):
    `bash scripts/takeout-intake.sh --account <account>` installs ANY
    takeout-looking `.html` from `~/Downloads` as `<staging>/links.html`
    (validated, 0600), then extracts the href-form URIs (`i=0..N`, shared
-   `rapt`) into `href-uris.txt` → `urls.txt` and renders
-   `download-all.html` (23 clickable links) + `parts.tsv` (part → expected
-   bytes).
-4. **Owner-browser downloads** (the ONLY path through the rart wall): owner
-   sets the browser download dir to `<staging>/zips` and clicks the links in
-   `download-all.html` top-to-bottom. The `takeout-g1-rename` loop folds raw
-   `takeout-*.zip` names into `part-NN.zip` (CRC-checked via `unzip -t`).
+   `rapt`) into `href-uris.txt` → `urls.txt` and writes `parts.tsv` (part →
+   expected bytes → file name).
+4. **Owner-browser downloads** (the ONLY path through the rart wall): the owner
+   opens `<staging>/download-all.html` in that browser, sets its download dir
+   to `<staging>/zips` and clicks the parts top to bottom, or the "Download
+   all" button once (that button's behaviour against Google's endpoint is
+   unproven; the single links are the fallback). The page is rendered by
+   `bash scripts/takeout-download.sh <staging> render-page`, which
+   `takeout-download.sh <staging> ingest-html` also runs at its end: one
+   link per part in page order with file name and size, mode 0600 because it
+   carries the signed URLs, and it refuses a link count that differs from
+   the part count. The `takeout-g1-rename` loop folds raw `takeout-*.zip`
+   names into `part-NN.zip` (CRC-checked via `unzip -t`).
 5. **Post-first-part**: optionally re-run `takeout-probe.sh` — if the owner's
    re-auth elevated the shared session, remaining parts may go scripted
    (deliberately opportunistic; never assume it).
@@ -70,6 +81,41 @@ URL (param-NAMES only — never URL values, never cookies):
    does not list is a hard FAIL (the manifest is proven partial) — without
    one, expectations self-derive from the zips with a loud UNPROVEN WARN.
    `--no-hash` skips the SHA256SUMS pass for quick re-runs.
+
+## After the download: extract, import, audit (G3, G3.5)
+
+1. **Import the Photos product only** (the default since 2026-12-19):
+   `bash scripts/takeout-ingest-photos.sh <staging> --dry-run`, then without.
+   `INGEST_SCOPE=photos` feeds immich-go the extracted product tree
+   (`extracted/Takeout`; `takeout-extract.sh --members 'Takeout/Google Photos/*'`
+   makes it from the declared zips when it is absent, and a dry-run without it
+   prints that plan and uploads nothing). The whole-zip feed that ran before
+   put 238 Drive images into the photo library on 2026-11-15; `INGEST_SCOPE=all`
+   keeps it for a replay.
+2. **Stacking**: RAW+JPEG and HEIC+JPEG pairs arrive stacked with the JPEG as
+   the cover, bursts arrive stacked (`INGEST_MANAGE_RAW_JPEG`,
+   `INGEST_MANAGE_HEIC_JPEG`, `INGEST_MANAGE_BURST`; the three values are passed
+   explicitly, so immich-go's default does not decide). The `Keep*` values of
+   immich-go upload one format and skip the other: the wrapper refuses them, the
+   importer never drops a file. The import key carries `stack.create`. The
+   2026-11-15 run passed no stacking flag and left 870 RAW+JPEG pairs side by
+   side.
+3. **Audit by content (G3.5)**: the wrapper runs
+   `scripts/takeout-audit-immich.sh <staging>` after a clean upload and exits
+   1 on a FAIL (`INGEST_SKIP_AUDIT=1` skips it and says so). Every file of the
+   Photos product that is not a JSON sidecar, an extension-less component
+   included, is joined to an Immich asset by the SHA-1 checksum; taken time
+   (1 s), place (0.0001 deg), description and favorite are compared with the
+   sidecar. A file in no asset, or a difference, is a FAIL. The key needs
+   `asset.read` and travels in a 0600 header file, never in argv. Standalone:
+   `bash scripts/takeout-audit-immich.sh <staging> [--source auto|extracted|zips]`.
+   Not covered: albums, tags, stacks, files without a sidecar. Worked
+   example: the G3.5 addendum of the helpless.ai staging's
+   `verification-report.md` (1,755 of 1,755 files, PASS).
+4. **The first run on a new export is the test of the test**: the wrapper's
+   directory feed and its stacking flags were proven against a stub immich-go
+   and the documentation only. Read immich-go's log and the audit line, and
+   record both in the staging's `verification-report.md`.
 
 ## Fleet status (one command)
 
@@ -105,3 +151,13 @@ registered staging with downloaded zips (a MISMATCH blocks any import).
   full browser jar leaks unrelated cookies into the staging root.
 - rart walls recur on EVERY new export request (7-day clock restarts + a NEW
   wall), so this runbook applies per-cycle, not once per account.
+- **A sidecar belongs to exactly one file**: pairing by name prefix lends a
+  sibling's JSON to a shorter name (`PXL_20211106_102753356.MP`, a motion
+  photo video shipped without an extension, took the place of
+  `PXL_20211106_102753356.MP.jpg`). Accept `<media>.supplemental-metadata.json`,
+  `<media>.json`, then `<media>(n).json`, nothing else.
+- **Immich 3.4.3 lists archived assets twice**: the main search listing already
+  contains them and the `visibility: archive` listing returns them again
+  (1,400 of 1,400 on 2026-12-19). Count assets by id before comparing totals.
+- **A Takeout zip holds every product**: `from-google-photos` on whole zips
+  uploads what it finds anywhere in them. Feed it the extracted product tree.
