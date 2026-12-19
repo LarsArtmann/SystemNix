@@ -151,38 +151,25 @@ func TestAnAnswerThatIsNot200IsAnErrorWithoutTheToken(t *testing.T) {
 
 func TestTheTokenFileIsReadPerRequest(t *testing.T) {
 	file := tokenFile(t, "first")
+	var authorizations []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, r.Header.Get("Authorization"))
+		authorizations = append(authorizations, r.Header.Get("Authorization"))
+		_, _ = io.WriteString(w, `[]`)
 	}))
 	defer server.Close()
 	client, _ := New(server.URL, file, nil)
-	states, err := client.States(context.Background())
-	if err == nil {
-		t.Fatalf("the authorization header is no state list, so this is an error: %v", states)
+	for _, token := range []string{"first", "second"} {
+		if err := os.WriteFile(file, []byte(token), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.States(context.Background()); err != nil {
+			t.Fatalf("States with token %s: %v", token, err)
+		}
 	}
-	if err := os.WriteFile(file, []byte("second"), 0o600); err != nil {
-		t.Fatal(err)
+	want := []string{"Bearer first", "Bearer second"}
+	if strings.Join(authorizations, ",") != strings.Join(want, ",") {
+		t.Errorf("sent %v, want %v: a replaced token takes effect without a restart", authorizations, want)
 	}
-	if _, err := client.States(context.Background()); err != nil || true {
-		_ = err
-	}
-	configuration, err := client.Configuration(context.Background())
-	if err == nil {
-		t.Errorf("the authorization header is no configuration either: %+v", configuration)
-	}
-	if !strings.Contains(lastBody(server), "Bearer second") {
-		t.Error("the second request did not carry the replaced token")
-	}
-}
-
-func lastBody(server *httptest.Server) string {
-	response, err := http.Get(server.URL + "/api/config")
-	if err != nil {
-		return ""
-	}
-	defer response.Body.Close()
-	raw, _ := io.ReadAll(response.Body)
-	return string(raw)
 }
 
 func TestNewRefusesWhatItCannotTalkTo(t *testing.T) {
