@@ -270,6 +270,9 @@
                 ProtectSystem = "strict";
               })
               (serviceDefaults { })
+              # Boot-gated, so the IO tier audit demands a tier: a daemon
+              # that answers reads of one ledger file, like browser-history.
+              ioTier.background
             ];
           };
 
