@@ -698,8 +698,9 @@ pull_batch_recursive() {
     [ "$DEVICE_LOST" = 0 ] || return 0
   fi
   half=$(((count + 1) / 2))
-  pull_batch_recursive "$rdir" "$ldir" "${@:0:half}"
-  pull_batch_recursive "$rdir" "$ldir" "${@:half}"
+  local -a first=("${@:1:half}") second=("${@:half+1}")
+  pull_batch_recursive "$rdir" "$ldir" "${first[@]}"
+  pull_batch_recursive "$rdir" "$ldir" "${second[@]}"
 }
 
 # Copies the files of one remote directory, in batches of BATCH_FILES.
@@ -707,6 +708,7 @@ pull_group() {
   local parent="$1" ldir="$2"
   shift 2
   local rdir start count=$#
+  local -a batch=()
   if [ "$parent" = . ]; then
     PARENT_REL=""
     rdir="$REMOTE_ROOT"
@@ -714,8 +716,9 @@ pull_group() {
     PARENT_REL="$parent/"
     rdir="$REMOTE_ROOT/$parent"
   fi
-  for ((start = 0; start < count; start += BATCH_FILES)); do
-    pull_batch_recursive "$rdir" "$ldir" "${@:start:BATCH_FILES}"
+  for ((start = 1; start <= count; start += BATCH_FILES)); do
+    batch=("${@:start:BATCH_FILES}")
+    pull_batch_recursive "$rdir" "$ldir" "${batch[@]}"
   done
 }
 
