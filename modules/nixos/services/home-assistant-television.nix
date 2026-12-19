@@ -485,7 +485,11 @@ _: {
       config = lib.mkIf (config.services.home-assistant.enable && cfg.enable) {
         services.home-assistant.extraComponents = [ "webostv" ];
 
-        systemd.services.home-assistant.execStartPre = [ "+${lib.concatStringsSep " " (pairStep false)}" ];
+        # Outside Home Assistant's sandbox and as root: the step reads lars's
+        # SSH key and writes the config-entry store before the service reads it.
+        systemd.services.home-assistant.serviceConfig.ExecStartPre = [
+          "+${lib.concatStringsSep " " (pairStep false)}"
+        ];
 
         systemd.services.${unit} = {
           inherit onFailure;
