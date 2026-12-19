@@ -172,6 +172,18 @@
                 pkgs.util-linux # findmnt
               ]
               (root + "/scripts/extra1-apfs-copy.sh");
+          phone-backup =
+            mkApp "phone-backup"
+              "Copy everything Android lets adb read from a phone to the HDD pool, then prove what landed against the phone's own listing (resumable, safe to interrupt, read-only on the phone)"
+              [
+                pkgs.android-tools # adb
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.findutils
+                pkgs.gnugrep
+                pkgs.gnused
+              ]
+              (root + "/scripts/phone-backup.sh");
           deploy-kaby =
             mkApp "deploy-kaby"
               "Deploy kaby over SSH: build on this host, copy the closure, switch there, probe the result (target root@kaby.lanAddress; says whether the provider keys are armed)"
