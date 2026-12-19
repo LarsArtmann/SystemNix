@@ -27,7 +27,9 @@
           host = inputs.self.nixosConfigurations.evo-x2.config;
           cfg = host.services.paperless-facts;
           svc = host.systemd.services;
-          api = svc.paperless-facts.serviceConfig;
+          apiUnit = svc.paperless-facts;
+          api = apiUnit.serviceConfig;
+          apiEnv = apiUnit.environment;
           mint = svc."paperless-facts-token".serviceConfig;
           syncUnit = svc."paperless-facts-sync";
           sync = syncUnit.serviceConfig;
@@ -51,8 +53,8 @@
             + pin (api.Type == "notify") "the API unit must be Type=notify (the go-appkit spine sends READY=1 after the listener is up)"
             + pin (toString api.WatchdogSec == "30s") "the API unit lost its WatchdogSec=30s (the spine pings at half the interval; without it a wedged daemon stays green)"
             + pin (api.User == "paperless-facts") "the API unit must run as the service user (the only owner of the state directory)"
-            + pin (lib.elem "APP_ADDR=127.0.0.1:${toString cfg.port}" api.Environment) "the API no longer binds 127.0.0.1 on its registry port: it is either not loopback-only or off the port the vHost proxies to"
-            + pin (lib.elem "APP_LEDGER=${stateDir}/ledger.jsonl" api.Environment) "the API no longer serves the ledger of the sync unit's state directory"
+            + pin (apiEnv.APP_ADDR or null == "127.0.0.1:${toString cfg.port}") "the API no longer binds 127.0.0.1 on its registry port: it is either not loopback-only or off the port the vHost proxies to"
+            + pin (apiEnv.APP_LEDGER or null == "${stateDir}/ledger.jsonl") "the API no longer serves the ledger of the sync unit's state directory"
             + pin (host.services.catalog.paperless-facts.port == cfg.port) "the catalog entry and the service disagree on the port"
             + pin (lib.length sync.ExecStart == 2) "the sync unit must run exactly two steps: snapshot, then sweep"
             + pin (lib.hasInfix "--token-file ${tokenFile}" syncLines) "the snapshot no longer reads the token the mint writes"
