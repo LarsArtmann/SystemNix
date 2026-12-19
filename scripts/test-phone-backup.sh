@@ -375,7 +375,7 @@ pull)
     echo "error: device unauthorized." >&2
     exit 1
   fi
-  do_pull "$@"
+  do_pull "${@:2}"
   ;;
 *)
   echo "fake adb: unsupported call: $*" >&2
@@ -426,6 +426,11 @@ set -uo pipefail
 real="@REAL_STAT@"
 denied="${FAKE_PHONE_DENIED:-}"
 keep=()
+# list file, a path relative to the phone tree
+is_listed() {
+  [ -s "$1" ] || return 1
+  grep -cxF -- "$2" "$1" >/dev/null 2>&1
+}
 for argument in "$@"; do
   case "$argument" in
   -*) keep+=("$argument") ;;
@@ -438,10 +443,6 @@ for argument in "$@"; do
     ;;
   esac
 done
-is_listed() {
-  [ -s "$1" ] || return 1
-  grep -cxF -- "$2" "$1" >/dev/null 2>&1
-}
 [ "${#keep[@]}" -gt 0 ] || exit 1
 exec "$real" "${keep[@]}"
 STAT
@@ -452,19 +453,23 @@ STAT
 
 # ---- the fixture phone ----
 
-# A file of the phone tree with a content that names it, a size and an mtime.
 # A file of the phone tree with exactly `size` bytes and an mtime. Its bytes
 # are a tag (the name, or the fifth argument: a rewrite with the same length
 # and other bytes) and zeros.
 phone_file() {
   local root="$1" rel="$2" size="$3" when="$4" tag="${5:-$2}" body
-  body=$((size - ${#tag} - 1))
-  if [ "$body" -lt 0 ]; then
-    echo "phone_file: $size byte(s) cannot hold the tag $tag" >&2
-    return 1
+  if [ "$size" -gt 0 ]; then
+    body=$((size - ${#tag} - 1))
+    if [ "$body" -lt 0 ]; then
+      echo "phone_file: $size byte(s) cannot hold the tag $tag" >&2
+      return 1
+    fi
+    mkdir -p -- "$root/$(dirname -- "$rel")"
+    { printf '%s|' "$tag"; head -c "$body" /dev/zero; } >"$root/$rel"
+  else
+    mkdir -p -- "$root/$(dirname -- "$rel")"
+    : >"$root/$rel"
   fi
-  mkdir -p -- "$root/$(dirname -- "$rel")"
-  { printf '%s|' "$tag"; head -c "$body" /dev/zero; } >"$root/$rel"
   touch -d "$when" "$root/$rel"
 }
 
@@ -517,7 +522,10 @@ new_case() {
   CASE_OUT=""
   CASE_RC=0
   mkdir -p "$CASE_DIR/phone" "$CASE_DIR/pool" "$CASE_DIR/logs"
-  make_phone_tree "$CASE_DIR/phone"
+  if ! make_phone_tree "$CASE_DIR/phone"; then
+    fail "the fixture phone could not be made"
+    return 1
+  fi
   echo device >"$CASE_DIR/state"
   default_dest
 }
