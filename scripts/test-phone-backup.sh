@@ -903,6 +903,74 @@ case_apks() {
   expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "the shared storage is complete as well"
 }
 
+case_noise() {
+  echo "noise: a message of the phone while listing that is not understood fails the run instead of passing a short copy"
+  new_case noise
+  printf '%s\n' "DCIM" >"$CASE_DIR/noise.txt"
+  run_backup
+  expect_eq "$CASE_RC" 2 "exit code 2"
+  expect_dest || return 0
+  out_has "1 message(s) of the phone while listing DCIM are not understood" "the warning names the unit"
+  out_has "PARTIAL:" "the summary says PARTIAL"
+  out_has "not understood" "and the reason"
+  file_has "xargs: Unknown option r" "$DEST/_meta/inventory-errors.log" "the message itself is kept with the evidence"
+}
+
+case_lock() {
+  echo "lock: a second run on one directory stops at the first, and a lock whose run is gone is cleared"
+  new_case lock
+  local dead pid
+  sleep 0.1 &
+  pid=$!
+  wait "$pid"
+  dead="$pid"
+  mkdir -p "$DEST/_meta/lock"
+  printf '%s\n' "$$" >"$DEST/_meta/lock/pid"
+  run_backup
+  expect_eq "$CASE_RC" 1 "with a live holder: exit code 1"
+  out_has "another run (pid $$) is writing" "the output names the holder"
+  expect_file "$DEST/_meta/lock/pid" "and the lock is left to him"
+  printf '%s\n' "$dead" >"$DEST/_meta/lock/pid"
+  run_backup
+  expect_eq "$CASE_RC" 0 "with a holder that is gone: exit code 0"
+  expect_dest || return 0
+  expect_file "$(find "$DEST/_meta" -maxdepth 1 -name 'stale-lock-*' | head -n 1)" "the old lock is kept aside"
+  expect_no_file "$DEST/_meta/lock" "and no lock is left"
+}
+
+case_signal() {
+  echo "signal: Ctrl-C ends the run cleanly, and the next run resumes"
+  new_case signal
+  printf '%s\n' "DCIM/Screenshots/Screenshot_1.png" >"$CASE_DIR/hang.txt"
+  local pid waited=0
+  RUN_N=$((RUN_N + 1))
+  CASE_OUT="$CASE_DIR/stdout-$RUN_N.txt"
+  # The watchdog is set far out: only the signal ends the pull that hangs.
+  backup_env PHONE_BACKUP_STALL_SECONDS=120 bash "$BACKUP_SCRIPT" >"$CASE_OUT" 2>&1 &
+  pid=$!
+  while [ "$waited" -lt 300 ] && ! grep -qF "Screenshot_1.png" "$CASE_DIR/pulls.log" 2>/dev/null; do
+    sleep 0.1
+    waited=$((waited + 1))
+  done
+  expect_le "$waited" 299 "the pull that hangs has started"
+  CASE_RC=0
+  kill -INT "$pid"
+  wait "$pid" || CASE_RC=$?
+  expect_eq "$CASE_RC" 130 "the stopped run: exit code 130"
+  expect_dest || return 0
+  expect_eq "$(count_files "$DEST/files")" 3 "what arrived before is on the pool"
+  file_has "Status: INTERRUPTED" "$DEST/README.md" "the README says INTERRUPTED"
+  file_has "because the run was stopped (INT)" "$DEST/README.md" "and why"
+  out_has "STOPPED: the run was stopped (INT) after 3 file(s)" "the output says what is on the pool"
+  expect_no_file "$DEST/_meta/lock" "the lock is gone"
+  rm -f -- "$CASE_DIR/hang.txt"
+  run_backup
+  expect_eq "$CASE_RC" 0 "the next run: exit code 0"
+  expect_dest || return 0
+  out_has "already whole from an earlier run of this date: 3" "it left alone what had arrived whole"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "and every file is whole at the end"
+}
+
 count_lines() {
   local total=0 line
   while IFS= read -r line; do
@@ -928,7 +996,11 @@ run_case() {
   space) case_space ;;
   inventory_only) case_inventory_only ;;
   skip) case_skip ;;
+  only) case_only ;;
   apks) case_apks ;;
+  noise) case_noise ;;
+  lock) case_lock ;;
+  signal) case_signal ;;
   *)
     echo "unknown case: $1 (see run_case in $0)" >&2
     exit 2
@@ -950,7 +1022,11 @@ ALL_CASES=(
   space
   inventory_only
   skip
+  only
   apks
+  noise
+  lock
+  signal
 )
 
 make_fake_adb
