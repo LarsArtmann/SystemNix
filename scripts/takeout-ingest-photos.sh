@@ -271,10 +271,12 @@ main() {
 # --- selftest (hermetic: a stub immich-go, a stub audit and a stub extract;
 # fixtures under XDG_CACHE_HOME; no network, no pool) ---
 selftest() {
-  local fx=${XDG_CACHE_HOME:-$HOME/.cache}/takeout-ingest-photos-selftest rc=0 r
+  local fx=${XDG_CACHE_HOME:-$HOME/.cache}/takeout-ingest-photos-selftest rc=0 r port=2283
   rm -rf "$fx"
   local bin=$fx/bin st=$fx/stage st2=$fx/stage2
   mkdir -p "$bin" "$st/zips" "$st/logs" "$st/extracted/Takeout/Google Photos/Photos from 2020" "$st2/zips" "$st2/logs"
+  # the integration manifest the env-key runs fall back to for the URL
+  printf '{"ports":{"immich":%s}}' "$port" >"$fx/manifest.json"
   cp "$(readlink -f "${BASH_SOURCE[0]}")" "$bin/takeout-ingest-photos.sh"
   printf 'zip-one' >"$st/zips/takeout-20261111000000-001.zip"
   printf 'zip-two' >"$st/zips/takeout-20261111000000-002.zip"
@@ -391,13 +393,11 @@ STUB
   has skip-audit-is-worded "was NOT run" "not verified"
 
   # key contract
-  printf '{"ports":{"immich":%s}}' 2283 >"$fx/manifest.json"
   : >"$fx/immich-go.argv"
   PATH="$bin:$PATH" SYSTEMNIX_MANIFEST=$fx/manifest.json TAKEOUT_IMMICH_ENV=$fx/absent.env \
     bash "$bin/takeout-ingest-photos.sh" "$st" >"$fx/out" 2>&1 || r=$?
   check missing-key-dies 2 "$r"
   has missing-key-names-the-converger-and-rotation "immich-api-key-provision" "Rotation:"
-  local port=2283
   run "$st"
   check env-key-falls-back-to-the-manifest-port 0 "$r"
   check manifest-port-url "http://localhost:$port" "$(arg_after --server)"
