@@ -478,29 +478,29 @@
         # Legs: a television that does not answer (nothing is seeded), the
         # first pairing (record written, entry added), a second run that
         # changes nothing, a new key (the entry carries it, Home Assistant
-        # stopped and started around the write), and a broken store.
+        # stopped and started around the write), a host key that is not the
+        # tree's (nothing is sent), and a broken store (fails, changes nothing).
         home-assistant-television-selftest =
           pkgs.runCommand "home-assistant-television-selftest"
             {
               nativeBuildInputs = [ pkgs.python3 ];
               script = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant.televisionScript;
-              fingerprint = "SHA256:bWehjg10YQcr9GP8B0D+BosToOMXO83RYPOjtHpJIZc";
             }
             ''
               set -x
               scratch=$(mktemp -d)
               python=${pkgs.python3}/bin/python
-              fingerprint=SHA256:bWehjg10YQcr9GP8B0D+BosToOMXO83RYPOjtHpJIZc
+              export fingerprint=SHA256:bWehjg10YQcr9GP8B0D+BosToOMXO83RYPOjtHpJIZc
 
-              # The fake television.
-              mkdir -p "$scratch/bin"
+              # The fake television: ssh answers what the pairing store would, the scan
+              # shows any key, and keygen names the fingerprint the tree carries.
+              mkdir -p "$scratch/bin" "$scratch/systemctl-dir"
               cat > "$scratch/bin/ssh-keyscan" <<'SCAN'
               #!/bin/sh
               echo "[192.168.1.10]:22 ssh-ed25519 AAAAFAKE"
               SCAN
               cat > "$scratch/bin/ssh-keygen" <<'KEYGEN'
               #!/bin/sh
-              # The fingerprint the tree carries, whatever the scan held.
               echo "256 $FINGERPRINT (ED25519)"
               KEYGEN
               cat > "$scratch/bin/ssh" <<'SSHBIN'
@@ -525,35 +525,40 @@
                   ;;
               esac
               SSHBIN
-              chmod +x "$scratch/bin/"*
-              cat > "$scratch/systemctl-dir/systemctl" 2>/dev/null || { mkdir -p "$scratch/systemctl-dir"; }
               cat > "$scratch/systemctl-dir/systemctl" <<'SYSCTL'
               #!/bin/sh
               echo "systemctl $*" >> "$LOG"
               SYSCTL
-              chmod +x "$scratch/systemctl-dir/systemctl"
+              chmod +x "$scratch/bin/"* "$scratch/systemctl-dir/systemctl"
               export LOG="$scratch/ssh.log" STATE="$scratch/state"
 
-              step() {
+              # run <wanted exit code> <out file> <args of the step...>: runs the step and fails on another exit code.
+              run() {
+                want="$1"
+                out="$2"
+                shift 2
+                status=0
                 PATH="$scratch/systemctl-dir:$PATH" FINGERPRINT="$fingerprint" \
-                  "$python" "$script" "$1" --host 192.168.1.10 --identity /dev/null --fingerprint "$fingerprint" \
+                  "$python" "$script" "$@" --host 192.168.1.10 --identity /dev/null --fingerprint "$fingerprint" \
                     --title Television --permissions LAUNCH,CONTROL_AUDIO \
-                    --ssh "$scratch/bin/ssh" --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" "''${2:-}"
+                    --ssh "$scratch/bin/ssh" --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" \
+                    > "$out" 2>&1 || status=$?
+                if [ "$status" != "$want" ]; then
+                  echo "exit $status, wanted $want"
+                  cat "$out"
+                  exit 1
+                fi
               }
 
               # A television that does not answer.
-              "$python" "$script" "$scratch/silent" --host 192.168.1.10 --identity /dev/null --fingerprint "$fingerprint" \
-                --title Television --permissions LAUNCH --ssh "$scratch/bin/ssh" \
-                --keyscan ${pkgs.coreutils}/bin/false --keygen "$scratch/bin/ssh-keygen" > "$scratch/silent.out" 2>&1
-              test $? = 0
+              run 0 "$scratch/silent.out" "$scratch/silent" --keyscan ${pkgs.coreutils}/bin/false
               grep -q "no SSH answer from 192.168.1.10" "$scratch/silent.out"
               test -e "$scratch/silent/television/client_key"
               test "$(stat -c %a "$scratch/silent/television/client_key")" = 600
               test ! -e "$scratch/silent/.storage/core.config_entries"
 
               # The first pairing.
-              step "$scratch/first" > "$scratch/first.out" 2>&1
-              test $? = 0
+              run 0 "$scratch/first.out" "$scratch/first"
               grep -q "pairing record was written" "$scratch/first.out"
               grep -q "config entry was added" "$scratch/first.out"
               key=$(cat "$scratch/first/television/client_key")
@@ -571,16 +576,15 @@
               assert entry["title"] == "Television" and entry["source"] == "user" and entry["disabled_by"] is None
               assert len(entry["entry_id"]) == 26 and entry["entry_id"].isalnum(), entry["entry_id"]
               CHECK
-              grep -q -- "-a com.webos.service.secondscreen.gateway luna://com.palm.db/put" "$scratch/ssh.log"
-              grep -q -- "-o StrictHostKeyChecking=yes" "$scratch/ssh.log"
-              grep -q -- "-tt" "$scratch/ssh.log"
+              grep -q -- "-a com.webos.service.secondscreen.gateway luna://com.palm.db/put" "$LOG"
+              grep -q -- "-o StrictHostKeyChecking=yes" "$LOG"
+              grep -q -- "-tt" "$LOG"
 
               # A second run changes nothing and says nothing.
               sleep 1
               before=$(stat -c %Y "$scratch/first/.storage/core.config_entries")
               : > "$LOG"
-              step "$scratch/first" > "$scratch/again.out" 2>&1
-              test $? = 0
+              run 0 "$scratch/again.out" "$scratch/first"
               test -z "$(cat "$scratch/again.out")"
               test "$(stat -c %Y "$scratch/first/.storage/core.config_entries")" = "$before"
               test ! -e "$LOG"
@@ -588,8 +592,7 @@
               # A new key: the entry carries it, and Home Assistant is stopped for the write and started after it.
               printf '%032x' 1234567 > "$scratch/first/television/client_key"
               : > "$LOG"
-              step "$scratch/first" --around-service home-assistant.service > "$scratch/newkey.out" 2>&1
-              test $? = 0
+              run 0 "$scratch/newkey.out" "$scratch/first" --around-service home-assistant.service
               grep -q "now carries the television's key" "$scratch/newkey.out"
               grep -q "was stopped and started" "$scratch/newkey.out"
               test "$(sed -n '1p' "$LOG" | cut -c1-40)" = "systemctl stop home-assistant.service"
@@ -600,10 +603,11 @@
 
               # A host key that is not the tree's: nothing is sent.
               : > "$LOG"
+              status=0
               FINGERPRINT=SHA256:another "$python" "$script" "$scratch/other" --host 192.168.1.10 --identity /dev/null \
                 --fingerprint "$fingerprint" --title Television --permissions LAUNCH --ssh "$scratch/bin/ssh" \
-                --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" > "$scratch/other.out" 2>&1
-              test $? = 0
+                --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" > "$scratch/other.out" 2>&1 || status=$?
+              test "$status" = 0
               grep -q "presents host key SHA256:another" "$scratch/other.out"
               test ! -e "$LOG"
               test ! -e "$scratch/other/.storage/core.config_entries"
@@ -613,8 +617,7 @@
               printf 'not json' > "$scratch/broken/.storage/core.config_entries"
               printf '%032x' 7654321 > "$scratch/broken/television/client_key"
               cp "$scratch/broken/television/client_key" "$scratch/broken/television/registered_key"
-              step "$scratch/broken" > "$scratch/broken.out" 2>&1
-              test $? = 1
+              run 1 "$scratch/broken.out" "$scratch/broken"
               grep -q "nothing was changed" "$scratch/broken.out"
               test "$(cat "$scratch/broken/.storage/core.config_entries")" = "not json"
 
