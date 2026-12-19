@@ -111,9 +111,16 @@ on the pool) and answers completeness and fidelity in one pass. Proposed as gate
 - Folders: `Photos from <year>` and one folder per album. Pixel multi-component shots arrive as
   separate files (`-01.COVER.jpg`, `-02.ORIGINAL.dng`), which `immich-go` stacks only on request
   (`--manage-raw-jpeg`, `--manage-heic-jpeg`, `--manage-burst`).
-- Not in the export: album order, album descriptions, comments and likes, edit history, the
-  trash (excluded by default in the wrapper), and the Locked Folder (unverified: a search of
-  Google's help pages is in flight at authoring time; re-check before any account is deleted).
+- Reported for the export, by a search of Google's help pages and community threads on
+  2026-12-19 (summarized fetch, not a raw read of the pages): archived items are included;
+  edited photos come as the original and a `-edited` copy; items shared by a partner are
+  included only if saved to the library.
+- **Not in the export:** the trash; the Locked Folder (Google's transfer documentation lists
+  Locked Folder content as not transferred, "move the items out before you transfer them",
+  support.google.com/photos/answer/9666875; community reports say the same of the download
+  archive); album order; album descriptions; comments and likes; edit history. **Action for
+  both accounts: move Locked Folder items out and restore anything wanted from the trash
+  before the export is requested.**
 
 ### 4.2 Google Drive
 
@@ -219,9 +226,11 @@ both accounts today), the embeddings server healthy (`bulk_update` is a hard con
 - `download-all.html` has no script; the owner clicks every part. A "Download all" button that
   clicks the links in sequence turns 23 clicks into one click and one browser permission. A
   small change in `scripts/takeout-intake.sh`; the re-auth prompt stays the owner's.
-- Delivery method "Add to Drive", if Takeout offers it for an export of that size, would put
-  the zips where the rclone mirror already pulls: no browser download at all. Unverified
-  (size limit unknown); check the Takeout page when the export is requested.
+- Delivery method "Add to Drive" exists and Google documents no size ceiling for it, but
+  the archive "will count toward your storage" (support.google.com/photos/answer/3024190,
+  summarized fetch 2026-12-19). Where the quota has room it would put the zips where the
+  rclone mirror already pulls: no browser download at all. Links expire in about 7 days and
+  each archive can be downloaded 5 times (same page).
 - One probe worth one command once the OAuth token exists: whether the Drive API still shows
   the "Google Photos" folder to third-party clients after 2025-03-31. If it does, it would
   relieve the download step only (no albums, no sidecars), never replace Takeout.
@@ -232,7 +241,7 @@ both accounts today), the embeddings server healthy (`bulk_update` is a hard con
 | ------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------- |
 | Gmail                                             | mailbox archive on the pool               | `lartyhd@gmail.com` is already synced by InboxClean; `racedriver8k` mail exists only in the mbox |
 | Contacts, Calendar                                | cold archive                              | pim-sync covers `personal` and `work` only; a third account needs an owner mapping |
-| Google Fit                                        | Home Assistant health series              | row queued 2026 (Takeout `Daily activity metrics.csv` to openScale CSV)  |
+| Google Fit                                         | Home Assistant health series                  | one `[blocked:user]` row in `docs/todo/services.md`: Takeout `Daily activity metrics.csv` to openScale CSV |
 | Keep                                              | Paperless (HTML notes) or cold            | owner decision                                                         |
 | Chrome, My Activity, YouTube, Maps, Tasks, Play, Location History | cold archive in the zips      | no app; verified complete by G2                                        |
 | everything else                                   | cold archive in the zips                  | as in both plans                                                       |
@@ -279,7 +288,7 @@ archive needs either a larger box or a signed single-site acceptance (fleet plan
 | `immich-go` 0.32.0 is the latest release                                                       | verified 2026-12-19                            `gh api repos/simulot/immich-go/releases`                                                     |
 | rclone drive metadata keys; `lsjson -M`                                                        | verified 2026-12-19                            rclone drive documentation (fetched); `rclone lsjson --help` of the 1.76.0 binary         |
 | `immich-go` on whole zips imported 238 Drive images                                            | recorded 2026-11-15 and consistent with the audit | `docs/status/2026-11-15_15-17_coverjpg-forensics-drive-photos-already-in-immich-staging-freshened-ci-verdicts.md` |
-| Locked Folder is not in a Takeout; "Add to Drive" has or has not a size limit                  | unverified                                    | check at the next export request                                                           |
+| Locked Folder and trash are not in a Takeout; archived items are; "Add to Drive" has no documented size limit | reported 2026-12-19 by a search fetch of support.google.com (answers 9666875 and 3024190), not a raw read | re-read the two pages before an export is requested |
 | Drive API "Google Photos" folder after 2025-03-31                                               | unverified                                    | one `rclone lsd` after D3                                                                  |
 | `gdrive` (about 1.9 TB) is `lartyhd`'s Drive                                                    | inference                                      | owner confirmation                                                                         |
 
