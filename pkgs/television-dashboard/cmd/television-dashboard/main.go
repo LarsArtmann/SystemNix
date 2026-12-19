@@ -23,6 +23,10 @@ import (
 	"syscall"
 	"time"
 
+	// The time zone of home by name, wherever the service runs: the zone
+	// database travels inside the binary.
+	_ "time/tzdata"
+
 	"github.com/larsartmann/systemnix/television-dashboard/internal/homeassistant"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/layout"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/page"
