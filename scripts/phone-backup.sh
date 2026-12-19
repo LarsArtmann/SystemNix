@@ -239,12 +239,16 @@ cleanup() {
     wait "$WATCH_PID" 2>/dev/null || true
   fi
   if [ -n "${LOCK_DIR:-}" ] && [ -d "$LOCK_DIR" ]; then
+    rm -f -- "${LOCK_DIR}/pid"
     rmdir -- "$LOCK_DIR" 2>/dev/null || true
   fi
+  [ -z "${CHILD_ERR:-}" ] || rm -f -- "$CHILD_ERR"
   exit "$status"
 }
 trap cleanup EXIT
-trap 'exit 130' INT TERM HUP
+trap 'interrupted_by_signal INT' INT
+trap 'interrupted_by_signal TERM' TERM
+trap 'interrupted_by_signal HUP' HUP
 
 # Does the whole of a small file hold a string? Reads the file, never a pipe.
 file_contains() {
