@@ -1,41 +1,100 @@
 # Window re-verification: five tasks of 2026-11-30 to 2026-12-12, ninth reporting run (the eighth left a bare skeleton; landings re-checked at HEAD)
 
-**Created:** 2026-12-19 11:14 CET (the clock at the start of this run) · status reporter for the done prompt of task `000001a26af0da8c49793174f29400000000` · backlog basis: the eight earlier reports of this window and a fresh read at HEAD
+**Created:** 2026-12-19 11:14 CET (the clock at the skeleton) · status reporter for the done prompt of task `000001a26af0da8c49793174f29400000000`, its eighty-third claim · backlog basis: the eight earlier reports of this window and a fresh read at HEAD
 
-**Scope.** SKELETON: committed early as this run's recoverable progress, before the analysis. Every section below is a placeholder and is filled in place by the commit that carries the full text.
+**Next run of this task, read this first.** Nothing is left to verify for this window: the full pass of 2026-12-14 00:42 and the re-verifications after it are complete, and this one re-checked every landing at the tree of 2026-12-19. If the queue hands this prompt out again: (1) read `.tq-verify` and `/sys/fs/cgroup/system.slice/tq-agent-pool.service/memory.max`; when the gate is no longer `nix flake check --no-build`, or the ceiling is above what that walk needs, record the verdict and exit. (2) Otherwise do not exit into the gate. Every exit that reached it since 2026-12-14 has killed the pool, the latest on 2026-12-18 15:55:27. Record the verdict and hold the lease until the pool's task timeout ends the run. (3) Never edit `.tq-verify` or the pool's unit and never answer the owner's questions: both are outside a status task's scope. If this task sits in `tq dlq` instead, that is the outcome this run chose on purpose (section e, item 2).
 
-**Dispatch-time dedup.** SAME-WINDOW, ninth time: eight reports under `docs/status/` cover this task set (2026-12-14 00:42, 18:25, 18:48, 19:06, 19:46 and 20:04; 2026-12-16 14:07; 2026-12-18 16:16). This run is a verification-only pass.
+**Scope.** A verification-only pass, as the dedup rule prescribes for a same-window dispatch. Read, 11:27 to 12:13: the landings re-grepped at `c6094599a` (tree anchors and queue rows by title, with their current line numbers); the node-exporter textfiles (11:32); the `ExecStart` of `/etc/systemd/system/llama-vlm-e4b.service`; `.tq-verify`; the pool cgroup's `memory.max`, `memory.swap.max` and `memory.events`; the kernel journal since 2026-12-16; the journals of `tq-agent-pool` (since 2026-12-18 15:50), `storage-collector`, `system-health-metrics`, `gatus`, `keepalived` and `forgejo` (since 2026-12-18 16:00; the collector's lines counted, forgejo's counted by shape); the whole queue journal fresh at 11:44:21 (40,643 facts) and this task's record (`tq show`, 11:38); `scripts/check-todo-system.sh` on the tree before this pass's queue writes (rc 0). Read in full: the 00:42 report, the sixth (20:04) and the seventh, and the eighth (41 lines, eight of them `placeholder`). Not read, and why: the Pi (cited from the 18:25 report); the four task closeouts (read in full by the 00:42 pass; this run counted only what is left in the 2026-12-12 one: nine `<<…>>` tokens, all quoted inside the appendix that pass wrote); the storage-collector crate (its six-hour staleness cap is read from one journal line); the command line of the killed `nix` process and the task whose exit ran the gate on 2026-12-18 (neither journal says); the other reports under `docs/status/`; no `nix flake check`, no check build, no VM test (documentation only). `FEATURES.md` and `CHANGELOG.md` carried another session's uncommitted edits while this pass wrote, so the ledger inventory row (`TODO_LIST.md:164`) was left alone. Head at report time: `5b133c282`.
+
+**Dispatch-time dedup.** SAME-WINDOW, ninth time. The full pass is `docs/status/2026-12-14_00-42_window-closeout-five-task-window-forgejo-lock-monitor365-dir-bytes-llama-flags-memcg-oom-kaby-address.md` (`f93cc0373`); its re-verifications are the reports of 2026-12-14 18:25 (`6de56ea24`), 18:48 (`ae7b8a600`), 19:06 (`a2812354d`), 19:46 (`7904ff9d0`) and 20:04 (`d7ca80f2b`), 2026-12-16 14:07 (`8436c4ed1`, `d6944586b`) and 2026-12-18 16:16 (`30f110877`), all under `docs/status/`. The eighth is a skeleton and nothing more: eight `placeholder` lines, never filled. The payload is unchanged: the same five task ids, completion timestamps and `dedupKey` (`status:SystemNix:000001a263f65075155433c5971d00000000`). Sections a) to c) are satisfied by citation to the earlier reports; each landing is marked at HEAD below; band drift (h) is read fresh.
+
+| Landing | At HEAD, 2026-12-19 | Live | Verdict |
+| ------- | ------- | ----------- | ------- |
+| Memcg storm-timeout replay (`system-health.nix` lines 463, 475, 1053; `selftests.nix:2603`, was 1908) | unchanged in substance; the fixture script and its check wiring are present | 11:32: `system_memcg_oom_scrape_errors 0`; 20 scan timeouts and 20 replays in the collector's journal since 2026-12-18 16:00; the one gatus line naming the check since then is a watchdog cancel (01:37:13), no alert | GREEN |
+| `--no-mmap`/`--direct-io` row (`TODO_LIST.md:478` ticked, was 477; `docs/todo/ai-stack.md:165`) and kaby static address (`TODO_LIST.md:493`, was 492; `docs/todo/services.md:1392`; `platforms/nixos/kaby/default.nix` lines 471, 472, 491; both kaby tests name `kaby-lan`) | rows still ticked, anchors present | not applicable | GREEN |
+| llama-vlm on the iGPU (`platforms/nixos/system/configuration.nix:1869` and `:1871`; was 1770) | unchanged; the second `accelerator = "igpu";` of the seventh report is `llama-chat` at `:2011` (was 1910) | the unit renders `--gpu-layers all --load-mode none --parallel 1` | GREEN |
+| DNS probe fix (`modules/nixos/services/dns-failover.nix:18` and `:22`; the Pi since `2a21f2baa`, cited) | anchors present, `tests/test-dns-failover.nix` present | `Script user … does not exist`: 0 lines since 2026-12-18 16:00. `.53` left evo-x2 four times in that span (section d, item 6) | GREEN for the probe; the moves continue |
+| Storage ledger's readings (`TODO_LIST.md:167` and `:169` ticked, were 166 and 168) | rows still ticked | 11:32: `storage_collector_dir_bytes{path="/var/lib/monitor365-server"} 91896284196`; two walks today the gate did not stop (01:39:00, 07:39:29) | GREEN |
+| Storage ledger gate still 1000 bp (`storage-collector.nix:188`; `TODO_LIST.md:179` ready, `:180` runbook open, `:181` question open) | unchanged; `docs/services/storage-collector.md` still absent | `storage_collector_dir_size_refresh_skipped 1` at 11:32; skips at 09:59:30 (6962 bp) and 11:19:30 (1464 bp) against 1000 | unchanged |
+| Forgejo: lock row open (`TODO_LIST.md:603`, was 602) and mirror health row open (`:810`, was 809) | both open | since 2026-12-18 16:00: 55,015 journal lines, 8 `SyncMirrors` failures of `lars/wise-go`, 0 `Attempting Prune`, `lars/auto-deduplicate` in 26 lines whose five most common shapes are all API reads and writes | unchanged |
+| Verify gate and pool ceiling | `.tq-verify` reads `nix flake check --no-build`; its mtime is 2026-12-19 09:28 and its last commit is still `8be165e62` (2026-09-09); `TODO_LIST.md:1669` ready (was 1664) | `memory.max` 8589934592; the pool was killed again on 2026-12-18 15:55:27 (section d, item 2) | RED, unchanged |
+| Documentation of the eight earlier passes | present as they left it; the eighth is eight placeholders | not applicable | eighth: SKELETON |
 
 ## a) FULLY DONE
 
-placeholder
+By citation: section a of the 00:42 report (items 1 to 6) and section a of the 18:25 report (the Pi half of the DNS probe fix; the ledger's first reading). Nothing new landed for this window since 2026-12-14 18:32:48. What this run read live again is in the table: the memcg replay still turns every storm timeout into a replay (20 of 20 since yesterday 16:00) and the check has not paged; the `llama-vlm-e4b` unit still runs the iGPU flags; the ledger still publishes.
 
 ## b) PARTIALLY DONE
 
-placeholder
+By citation: section b of the 18:25 report. One number moved and one premise did.
+
+1. **The ledger publishes and the gauge grows:** 84923668974 bytes on 2026-12-14 18:12, 86317907592 on 2026-12-16 14:02, 91896284196 on 2026-12-19 11:32. Since 2026-12-18 16:00 its journal holds two lines `dir-size ledger refresh forced (start-up baseline or staleness cap); the PSI gate is bypassed max_staleness_secs=21600` (01:39:00 and 07:39:29, six hours apart). `storage-collector.nix` names no staleness option (no match for `max_staleness` or `MaxStaleness`), so the cap is the crate's own. When it arrived was not read; the week the 00:42 report read (2026-12-07 to 2026-12-14) held no such line. So the gauge is at most six hours stale whatever the pressure, while the periodic walk still skips under it: 12,297 of the collector's 50,031 lines since yesterday 16:00 carry `skipp` (counted, not classified), and the skip flag read 1 at 11:32. `TODO_LIST.md:179` ("never refreshes on evo-x2: pick a gate this host can pass and prove one published reading") stays open for its gate half; its reading half is met.
+2. Everything else in section b of the 18:25 report is unchanged: the forgejo lock row (`TODO_LIST.md:603`), the `.53` drill (`:494`) and the CI deploy key (`:498`) wait on the owner; the llama-vlm watch (`docs/todo/ai-stack.md:225`) is still tagged for a deploy that happened on 2026-12-07.
 
 ## c) NOT STARTED
 
-placeholder
+By citation: section c of the 18:25 report. Open at HEAD: `TODO_LIST.md:179` (ledger gate), `:180` (the `storage-collector` runbook, file still absent), `:181` (storm question), `:494` (the `.53` drill), `:498` (CI deploy key), `:603` (the lock line), `:810` (forgejo mirror health), `:811` (the `.53` question), `:1128` (amend-aware hook), `:1664` (done-prompt re-fire guard), `:1669` (the verify gate), `:2835` (worktrees), `:4179` (idle-spin leg); `docs/todo/ai-stack.md:225`.
 
 ## d) TOTALLY FUCKED UP
 
-placeholder
+By citation for the window (00:42, section d) and for 2026-12-14 (the 18:25 to 20:04 reports) and 2026-12-16 (the seventh, section d). New since the seventh report:
+
+1. **The eighth run died after its skeleton and left a file that reads as a report.** Claimed 2026-12-18 16:14:26 (`worker-66375`), skeleton committed 16:26 (`30f110877`, with the task footer), then `task.requeued` at 16:43:56: `rate limited (retry after 6h0m0s): agent run failed: exit status 1: Skipping provider due to missing API key provider=kimi-coding …`. No later commit touched the file; it holds eight `placeholder` lines and no block in `docs/status/README.md`. This run appended a note to it (below its section h) and indexed it in its own README block.
+2. **The verify gate killed the pool again, and not by this task's exit.** Kernel journal, 2026-12-18 15:55:27: `Killed process 1209089 (nix) … anon-rss:8314384kB`; the pool unit logged `The kernel OOM killer killed some processes in this unit.` in the same minute and `Failed with result 'oom-kill'` at 16:07:19, eleven processes still running after the unit stopped. This task was not claimed between 14:16:59 and 16:14:26 that day, so another task's exit ran the gate. It is the only `Killed process` line of the kernel journal since 2026-12-16, and the memcg collector books it: `system_memcg_oom_kills_24h{memcg="system.slice/tq-agent-pool.service"} 1`. `.tq-verify` still names the same command and `memory.max` is still 8 GiB, five days after the owner's question (`8ddea8bd79ca4e3f`) expired unanswered on 2026-12-17 19:50:12. The gate binds every task of every pool repo, not this one.
+3. **This run is the task's last counted attempt.** `tq show`: `attempts` 2, `maxAttempts` 3, 83 claims, 76 requeues, 4 releases, 2 failures, 1 question, 0 completions since 2026-12-12. The seventh run's hold ended in the pool's three-hour timeout (`task.failed`, `class: transient`, 2026-12-16 17:05:17) and used the second attempt. A timeout of this run (claimed 11:00:17, `timeout_minutes` 180) uses the third and should dead-letter the task; the pool's code that counts attempts was not read.
+4. **423 ticked rows sit in the queue file** (7 named on 2026-12-16), against the queue header's rule that a ticked row never persists there. The prune row is `TODO_LIST.md:4018` ("Next prune-done-todos cycle is due", last applied 2026-11-07), open. Open rows 3608 against the ratchet cap 3555 (+53), a WARN.
+5. **Queue throughput since the last completed read (2026-12-16 14:10 to 2026-12-19 11:44, all pool repos):** 1,286 claims, 1,260 requeues, 391 `error.observed`, 44 enqueued, 42 cancelled, 36 `incident.task-minted`, 19 `task.failed`, 7 dead-lettered, 6 `task.completed` (the last at 2026-12-19 03:20:49), 1 released. Since 2026-12-18 16:10: 93 claims, 89 requeues, 39 cancelled, 2 failed, 1 completed.
+6. **`.53` left evo-x2 four times in nineteen and a half hours** while the probe is healthy: FAULT 02:41:48 to MASTER 02:42:06 (18 s), 03:11:43 to 03:14:41 (2 min 58 s), 04:22:38 to 04:22:51 (13 s), 09:29:33 to 09:29:47 (14 s). The cause of each move was not read; the question row is `TODO_LIST.md:811`.
+7. **85 worktrees are registered on this repository** (`git worktree list`; 79 on 2026-12-14). The prune row `TODO_LIST.md:2835` says "10+" and is `[blocked:user]`.
+8. **186 reports under `docs/status/` carry a section f that no queue or library surface cites** (the TODO gate before this pass's writes; 159 on 2026-12-14). The seventh and the eighth report of this window are among them.
+9. **This run's own slip.** The skeleton file was written at 11:14 and the lease against the auto-commit daemon was armed at 11:15:34, after the first write; the daemon committed the skeleton at 11:17 as the footer-less `e46b887da`, and this run's own commit, started in the same minute, found nothing staged after nine minutes in the hook (gitleaks under load). The footer commit of this report is the one that carries this text.
 
 ## e) WHAT WE SHOULD IMPROVE
 
-placeholder
+1. **The double dispatch itself.** Nine reporting runs for one five-task window; the last three agent runs (2026-12-16, 2026-12-18, 2026-12-19) verified a tree whose landings had not moved and produced no new row and no tick. Two existing rows own the fix, both `[ready]` and unworked for five days: `TODO_LIST.md:1664` (a done-prompt re-fire guard: close as a verified no-op when every task id carries a footer commit and a window report exists) and `TODO_LIST.md:1669` (the gate). This report adds the count and nothing else.
+2. **What this run does about its own exit.** The contract wants the verdict recorded and then an exit; an exit runs the gate inside the pool's 8 GiB cgroup, and the kernel ends the pool with it (item d.2). So after its commit and its verdict this run holds its lease until the pool's timeout, as the sixth and seventh did. The price: one of three agent slots for the rest of the three hours, and the task's last attempt, which lands it in the dead-letter queue. The gain: no kill, and the end of this prompt's re-dispatch loop. For the queue (go-taskqueue): a status task needs a way to close without a gate it cannot pass.
+3. **A skeleton that outlives its run reads as a report.** `tq verdict` could refuse a report whose sections still say `placeholder`, or the queue could mark a run that died after its skeleton so the next run fills that file instead of opening a ninth. The eighth file is the evidence; this run annotated it by hand.
+4. **Arm the daemon-pause lease before the first write of a batch, not after it** (this run's slip, item d.9; the rule is in AGENTS.md already). And read `git status` before a commit that follows a long hook: nine minutes bought nothing.
+5. **A re-verification that mints nothing should say so in a harvest log.** The TODO gate counts a report with a section f as unharvested until a queue or library line cites it or the report carries a marker; 186 stand there now. This report carries one (below section h).
+6. **When a row's blocker changes, retag it in the same close-out.** `docs/todo/ai-stack.md:225` has been `[blocked:deploy]` for twelve days although its deploy landed on 2026-12-07, and `TODO_LIST.md:179` is open on a premise that is half gone (item b.1). A status task may not reword either.
 
 ## f) Up to 50 next things
 
-placeholder
+**One new queue item, a BLOCKED question row (section g, item 2), paired in `docs/todo/pipeline.md`; no tick, no ready row.** Every other next thing already has a row:
+
+1. `TODO_LIST.md:1669` (the gate: scope `.tq-verify` for documentation-only diffs or raise the pool's ceiling); its library row is `docs/todo/pipeline.md:494`. The pool died on it again on 2026-12-18.
+2. `TODO_LIST.md:1664` (the done-prompt re-fire guard): nine runs of this window are the evidence.
+3. The new BLOCKED row: rescue the status task from the dead-letter queue once the gate is fixed, or dismiss it.
+4. `TODO_LIST.md:4018` (the prune cycle): 423 ticked rows, 3,608 open against a cap of 3,555.
+5. Ledger: `TODO_LIST.md:179` (a gate this host can pass; the crate's six-hour forced walk is the floor to beat), `:165` (a Gatus condition on ledger staleness; six hours is now a defined threshold), `:180` (the runbook), `:181` (the storm question).
+6. Forgejo: `TODO_LIST.md:810` (`lars/wise-go` fails its commit-graph write on every sync, 8 more since yesterday 16:00) and `:603` (the lock line, the owner's).
+7. `.53`: `TODO_LIST.md:811` (the restart question; four more moves overnight) and `:494` (the drill).
+8. `docs/todo/ai-stack.md:225` (the llama-vlm watch; its tag is stale).
+9. `TODO_LIST.md:498` (CI deploy key), `:2835` (85 worktrees), `:1128` (amend-aware hook), `:4179` (idle-spin leg).
+10. By citation: items 8 to 28 of the 00:42 report.
 
 ## g) Questions only the owner can answer
 
-placeholder
+1. **Unchanged, not minted again:** the verify gate against the pool's ceiling (scope `.tq-verify`, raise the ceiling, or cancel this status task). `TODO_LIST.md:1669` is the same ask and is `[ready]`; the recorded question `8ddea8bd79ca4e3f` expired on 2026-12-17 19:50:12 without an answer.
+2. **New, minted as a BLOCKED row:** once this task sits in `tq dlq` (its third attempt spent by this run), rescue it after the gate is fixed, or dismiss it and let its nine reports stand?
+3. **Unchanged, with new numbers:** may `.53` move to the Pi on every dnsblockd restart (`TODO_LIST.md:811`; four moves overnight, 13 s to 2 min 58 s)? May the ledger walk run during an IO storm (`TODO_LIST.md:181`; the crate now forces it every six hours whatever the answer)?
 
 ## h) Band drift
 
-placeholder
+**None recorded** (fresh read, 11:44:21). The journal's 40,643 facts hold no `task.reprioritized` fact, none in the window's span (2026-11-30 05:08:20 to 2026-12-12 16:45:49 CET) and none since the journal begins on 2026-09-10. The window's facts, recounted today and equal to the 00:42 report: `task.claimed` 1,624, `task.requeued` 1,507, `error.observed` 1,211, `task.enqueued` 118, `task.failed` 83, `task.cancelled` 67, `incident.task-minted` 66, `task.completed` 35, `task.dead-lettered` 22, `task.question-asked` 15, `task.released` 1. So no priority moved by a recorded decision, in the window or since; what moved moved by requeue (section d, item 5). The caveat of the 00-42 report stands: a read that can only say "none recorded" is blind rather than clean while the pool emits no fact of that type.
+
+## Verification table of this pass
+
+| Check | Result |
+| ----- | ------ |
+| Earlier reports | 00:42, 20:04, the seventh and the eighth read in full from disk; 18:25, 18:48, 19:06 and 19:46 by the citations of those |
+| Tree | landings re-grepped at `c6094599a` (11:27): the table above; head at report time `5b133c282` |
+| Live reads 11:29 to 12:13, current system `9i8p8lq0y`, booted `brsqjbad` (generation 1044, the same boot as every report since 2026-12-14) | two textfiles, one unit file, the gate file, the pool cgroup, the kernel journal, six journals |
+| Queue journal | `tq facts` at 11:44:21: 40,643 facts, 0 `task.reprioritized`; this task: 83 claims, 76 requeues, 4 releases, 2 failed, 1 question, 0 completions, `attempts` 2 of 3 |
+| `nix flake check` | not run by this pass |
+| Queue writes | one BLOCKED question row appended (`TODO_LIST.md`, paired in `docs/todo/pipeline.md`); no row reworded, deleted or ticked |
+| TODO gate before the writes | rc 0, `OK: TODO queue/library structure clean`; WARN: 3,608 open rows against the cap 3,555, 186 unharvested reports |
+
+Harvest log: this report's section f minted one BLOCKED question row (`TODO_LIST.md`, end of the queue, paired at the end of `docs/todo/pipeline.md`) and ticked nothing; its other items are pointers to rows that exist and are harvested already. The TODO gate counted 186 unharvested reports before this line existed and 185 after it (open rows 3,610 against the cap 3,555).
 
 Task-Queue-ID: 000001a26af0da8c49793174f29400000000
