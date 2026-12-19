@@ -149,7 +149,9 @@ let
         lib.hasInfix "/bin/tq-pool-admission --name tq-agent-pool --psi-max 30 --trip-window-min 0 --refusal-stamp /var/lib/tq-agent-pool/entry-gate.refused" cond
         # toList: the option takes a bare string too, and a gate moved back
         # as one must fail THIS pin, not the eval.
-        && !builtins.any (lib.hasInfix "maintenance-entry-gate") (lib.toList (pool.serviceConfig.ExecStartPre or [ ]));
+        && !builtins.any (lib.hasInfix "maintenance-entry-gate") (
+          lib.toList (pool.serviceConfig.ExecStartPre or [ ])
+        );
     }
     {
       # Suffix match, not full-string equality: the module's ExecStart embeds
@@ -170,7 +172,9 @@ let
       name = "crush-server-flip-not-yet-active";
       pass =
         !builtins.any (lib.hasInfix "--crush-server") (
-          [ pool.serviceConfig.ExecStart ] ++ lib.toList (pool.serviceConfig.ExecStartPre or [ ]) ++ [ (pool.serviceConfig.ExecCondition or "") ]
+          [ pool.serviceConfig.ExecStart ]
+          ++ lib.toList (pool.serviceConfig.ExecStartPre or [ ])
+          ++ [ (pool.serviceConfig.ExecCondition or "") ]
         );
     }
     {
