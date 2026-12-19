@@ -245,7 +245,7 @@ do_pull() {
   mkdir -p -- "$target"
   for remote in "${remotes[@]}"; do
     rel=$(to_rel "$remote")
-    echo "$remote" >>"$cfg/pulls.log"
+    printf '%s\n' "${remote//$'\n'/\\n}" >>"$cfg/pulls.log"
     if is_listed "$cfg/vanish.txt" "$rel"; then
       src=$(to_path "$remote")
       mkdir -p -- "$cfg/vanished"
@@ -261,9 +261,14 @@ do_pull() {
       echo "adb: error: failed to copy remote '$remote': read failed" >&2
       return 1
     fi
-    if is_listed "$cfg/denied.txt" "$rel"; then
+    if is_listed "$cfg/refused.txt" "$rel"; then
+      # A file adb may see but not read (the listing gave its size).
       echo "adb: error: failed to stat remote object '$remote': Permission denied" >&2
       return 1
+    fi
+    if is_listed "$cfg/hang.txt" "$rel"; then
+      # A transfer that does not end on its own.
+      sleep "${FAKE_HANG_SLEEP:-60}"
     fi
     src=$(to_path "$remote")
     if [ ! -e "$src" ]; then
