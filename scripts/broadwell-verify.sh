@@ -861,12 +861,12 @@ if want netbird; then
       netbird_watch_state="$(cat "/var/lib/${netbird_unit%.service}/watch/state" 2>/dev/null)"
       netbird_watch_ran="$(cat "/var/lib/${netbird_unit%.service}/watch/last-run" 2>/dev/null)"
       [[ $netbird_watch_ran =~ ^[0-9]+$ ]] || netbird_watch_ran=
-      netbird_watch_age=$(( $(date +%s) - ${netbird_watch_ran:-0} ))
+      netbird_watch_age=$(($(date +%s) - ${netbird_watch_ran:-0}))
       if [[ -z $netbird_watch_ran ]]; then
         info "the NetBird watchdog has not written its state yet (its first run is ten minutes after the boot)"
       elif [[ $netbird_watch_state == Connected ]]; then
         ok "the NetBird watchdog's last run read the daemon connected ($netbird_watch_age s ago)"
-      elif [[ $daemon_status == Connected ]] && (( netbird_watch_age > 360 )); then
+      elif [[ $daemon_status == Connected ]] && ((netbird_watch_age > 360)); then
         bad "the NetBird watchdog's last run read '$netbird_watch_state' ($netbird_watch_age s ago) while the daemon is connected: it counts a connection it cannot see"
       else
         info "the NetBird watchdog's last run read '$netbird_watch_state' ($netbird_watch_age s ago)"
