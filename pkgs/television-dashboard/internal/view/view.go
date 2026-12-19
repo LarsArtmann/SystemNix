@@ -104,7 +104,12 @@ type Model struct {
 	// Generated is the clock of the server when the model was made, as an
 	// RFC 3339 moment: the browser shows the server's time, not its own.
 	Generated string    `json:"generated"`
-	Title     string    `json:"title"`
+	// Date is the day under the clock, written in the time zone of home.
+	Date string `json:"date"`
+	// MinutesEast is how far home is east of UTC at Generated: the browser
+	// may keep another zone, the clock shows home's.
+	MinutesEast int    `json:"minutesEast"`
+	Title       string `json:"title"`
 	Groups    []Group   `json:"groups"`
 	Toggles   []Toggle  `json:"toggles"`
 	Scripts   []Script  `json:"scripts"`
@@ -132,8 +137,10 @@ func Build(source Source) Model {
 		zone = time.Local
 	}
 	model := Model{
-		Generated: source.Now.Format(time.RFC3339),
-		Title:     source.Layout.Title,
+		Generated:   source.Now.Format(time.RFC3339),
+		Date:        source.Now.In(zone).Format("Saturday 2 January"),
+		MinutesEast: int(source.Now.In(zone).SecondsFromMidnight() / 60),
+		Title:       source.Layout.Title,
 		Problems:  append([]string(nil), source.Problems...),
 		Weather:   Weather{},
 	}
