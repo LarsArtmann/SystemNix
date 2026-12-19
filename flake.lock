@@ -1716,6 +1716,27 @@
         "type": "github"
       }
     },
+    "flake-parts_3": {
+      "inputs": {
+        "nixpkgs-lib": [
+          "paperless-facts",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796169493,
+        "narHash": "sha256-Ljl9I/IJyDOIfWQtXod8f81JnDgc4HoveQrobekrtX4=",
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "rev": "63bf28d1422cb81de4e64a29cb4c7b92ca5d97fc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "type": "github"
+      }
+    },
     "flake-utils": {
       "inputs": {
         "systems": [
@@ -4939,6 +4960,33 @@
         "type": "github"
       }
     },
+    "go-nix-helpers_6": {
+      "inputs": {
+        "flake-parts": [
+          "paperless-facts",
+          "flake-parts"
+        ],
+        "nix2container": "nix2container_2",
+        "nixpkgs": [
+          "paperless-facts",
+          "nixpkgs"
+        ],
+        "treefmt-nix": "treefmt-nix"
+      },
+      "locked": {
+        "lastModified": 1796112370,
+        "narHash": "sha256-61p57WDgIRtdGkwwU+7ZWcJChi3zHeSOlBLGJ0bh2t0=",
+        "owner": "LarsArtmann",
+        "repo": "go-nix-helpers",
+        "rev": "7309f0df9da1920cd9d60e355c7fb7e562ca53b6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "repo": "go-nix-helpers",
+        "type": "github"
+      }
+    },
     "go-output": {
       "flake": false,
       "locked": {
@@ -6979,6 +7027,28 @@
         "type": "github"
       }
     },
+    "nix2container_2": {
+      "inputs": {
+        "nixpkgs": [
+          "paperless-facts",
+          "go-nix-helpers",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793342482,
+        "narHash": "sha256-poBaF2bJUH3yGMav3TSOi7k84jy8BnU8HD6PONQAwak=",
+        "owner": "nlewo",
+        "repo": "nix2container",
+        "rev": "42d1df94f001a9416ef08be7b305144074aca9d2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nlewo",
+        "repo": "nix2container",
+        "type": "github"
+      }
+    },
     "nixos-hardware": {
       "inputs": {
         "nixpkgs": [
@@ -7123,6 +7193,22 @@
     },
     "nixpkgs_11": {
       "locked": {
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_12": {
+      "locked": {
         "lastModified": 1797333387,
         "narHash": "sha256-9v7b6pvlx1WyNgmmyRbquy/NZUev21epOQBK3x6jFUM=",
         "owner": "NixOS",
@@ -7137,7 +7223,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_12": {
+    "nixpkgs_13": {
       "locked": {
         "lastModified": 1769188852,
         "narHash": "sha256-aBAGyMum27K7cP5OR7BMioJOF3icquJMZDDgk6ZEg1A=",
@@ -7153,7 +7239,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_13": {
+    "nixpkgs_14": {
       "locked": {
         "lastModified": 1797333387,
         "narHash": "sha256-9v7b6pvlx1WyNgmmyRbquy/NZUev21epOQBK3x6jFUM=",
@@ -7169,7 +7255,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_14": {
+    "nixpkgs_15": {
       "locked": {
         "lastModified": 1797460341,
         "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
@@ -7185,7 +7271,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_15": {
+    "nixpkgs_16": {
       "locked": {
         "lastModified": 1797333387,
         "narHash": "sha256-9v7b6pvlx1WyNgmmyRbquy/NZUev21epOQBK3x6jFUM=",
@@ -7201,7 +7287,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_16": {
+    "nixpkgs_17": {
       "locked": {
         "lastModified": 1792773339,
         "narHash": "sha256-rZLrzrC6i+jnTAlvPZHogKDulY7WWDEv9hJeHieO7Zw=",
@@ -7217,7 +7303,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_17": {
+    "nixpkgs_18": {
       "locked": {
         "lastModified": 1797333387,
         "narHash": "sha256-9v7b6pvlx1WyNgmmyRbquy/NZUev21epOQBK3x6jFUM=",
@@ -7559,6 +7645,27 @@
         "url": "ssh://git@github.com/LarsArtmann/PapDashboard"
       }
     },
+    "paperless-facts": {
+      "inputs": {
+        "flake-parts": "flake-parts_3",
+        "go-nix-helpers": "go-nix-helpers_6",
+        "nixpkgs": "nixpkgs_11"
+      },
+      "locked": {
+        "lastModified": 1797640598,
+        "narHash": "sha256-RJIEyWIZXSsb5Nxuv31o+Ta3F9Svo1e5lsFfF2vI3rg=",
+        "ref": "refs/heads/master",
+        "rev": "ae02e1007bffa9cc7fbb25b26ba18e7646139d30",
+        "revCount": 161,
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/paperless-facts"
+      },
+      "original": {
+        "ref": "refs/heads/master",
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/paperless-facts"
+      }
+    },
     "paperless-gpt-src": {
       "flake": false,
       "locked": {
@@ -7673,7 +7780,7 @@
         ],
         "go-output": "go-output_9",
         "gogenfilter": "gogenfilter_14",
-        "nixpkgs": "nixpkgs_11",
+        "nixpkgs": "nixpkgs_12",
         "project-discovery-sdk": "project-discovery-sdk_7",
         "project-discovery-sdk-daemon": "project-discovery-sdk-daemon",
         "samber-do-auditlog": "samber-do-auditlog_7",
@@ -8203,7 +8310,7 @@
         "flake-utils": [
           "flake-utils"
         ],
-        "nixpkgs": "nixpkgs_12"
+        "nixpkgs": "nixpkgs_13"
       },
       "locked": {
         "lastModified": 1794973026,
@@ -8254,7 +8361,7 @@
         "go-nix-helpers": [
           "go-nix-helpers"
         ],
-        "nixpkgs": "nixpkgs_13"
+        "nixpkgs": "nixpkgs_14"
       },
       "locked": {
         "lastModified": 1797463911,
@@ -8353,6 +8460,7 @@
         "otel-tui": "otel-tui",
         "overview": "overview",
         "papdashboard": "papdashboard",
+        "paperless-facts": "paperless-facts",
         "paperless-gpt-src": "paperless-gpt-src",
         "pim-sync": "pim-sync",
         "pink-ribbon": "pink-ribbon",
@@ -8381,7 +8489,7 @@
         "todo-list-ai": "todo-list-ai",
         "tracking-papers": "tracking-papers",
         "treefmt-full-flake": "treefmt-full-flake",
-        "treefmt-nix": "treefmt-nix",
+        "treefmt-nix": "treefmt-nix_2",
         "uv2nix": "uv2nix",
         "vision-review-agent": "vision-review-agent",
         "wallpapers-src": "wallpapers-src"
@@ -8755,7 +8863,7 @@
         "go-nix-helpers": [
           "go-nix-helpers"
         ],
-        "nixpkgs": "nixpkgs_14",
+        "nixpkgs": "nixpkgs_15",
         "templ": "templ_6"
       },
       "locked": {
@@ -8778,7 +8886,7 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "nixpkgs": "nixpkgs_15",
+        "nixpkgs": "nixpkgs_16",
         "treefmt-nix": [
           "treefmt-nix"
         ]
@@ -9231,7 +9339,7 @@
     "templ_7": {
       "inputs": {
         "gitignore": "gitignore",
-        "nixpkgs": "nixpkgs_16",
+        "nixpkgs": "nixpkgs_17",
         "version": "version"
       },
       "locked": {
@@ -9254,7 +9362,7 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "nixpkgs": "nixpkgs_17",
+        "nixpkgs": "nixpkgs_18",
         "treefmt-nix": [
           "treefmt-nix"
         ]
@@ -9355,6 +9463,28 @@
       }
     },
     "treefmt-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "paperless-facts",
+          "go-nix-helpers",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795894162,
+        "narHash": "sha256-gd/ELBtxxNGVD6f4pGBsQw3E/Yd6u0qfbZHT2E7NGvQ=",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "rev": "36bb2486e0426bb2b4bee60f62378aa45f8a74e2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "treefmt-nix_2": {
       "inputs": {
         "nixpkgs": [
           "nixpkgs"
