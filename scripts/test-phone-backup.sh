@@ -563,36 +563,48 @@ case_full() {
   echo "full: every readable file lands, with its bytes and its mtime"
   new_case full
   run_backup
-  DEST="$CASE_DIR/pool/fixture-phone"
-  DEST="$(find "$DEST" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
   expect_eq "$CASE_RC" 0 "exit code 0"
-  expect_eq "$(tree_files "$DEST/files")" "$(tree_files "$CASE_DIR/phone")" "files/ holds exactly the phone's regular files"
+  expect_dest || return 0
+  expect_eq "$(count_files "$DEST/files")" "${#BASE_FILES[@]}" "files/ holds as many files as the phone"
+  expect_eq "$(tree_files "$DEST/files")" "$(tree_files "$CASE_DIR/phone")" "and the same names"
   local rel bad=0
-  while IFS= read -r rel; do
+  while IFS= read -r -d '' rel; do
     if ! cmp -s -- "$CASE_DIR/phone/$rel" "$DEST/files/$rel"; then
       bad=$((bad + 1))
     fi
     if [ "$(stat -c %Y -- "$CASE_DIR/phone/$rel")" != "$(stat -c %Y -- "$DEST/files/$rel")" ]; then
       bad=$((bad + 1))
     fi
-  done < <(tree_files "$CASE_DIR/phone")
+  done < <(find "$CASE_DIR/phone" -type f -printf '%P\0')
   expect_eq "$bad" 0 "every file has the phone's bytes and mtime"
   expect_file "$DEST/files/Music/Artist/empty-dir" "the empty directory is there too"
+  expect_file "$DEST/files/Download" "and a directory of the phone"
   expect_file "$DEST/README.md" "README.md"
   expect_file "$DEST/SHA256SUMS" "SHA256SUMS"
   expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "the verdict names every file as copied"
+  expect_eq "$(count_lines "$DEST/_meta/done.tsv")" "${#BASE_FILES[@]}" "the journal names every file"
+  expect_file "$DEST/_meta/inventory-1" "_meta/inventory-1 (the listing before the copy)"
+  expect_file "$DEST/_meta/inventory-2" "_meta/inventory-2 (the listing after it)"
   expect_file "$DEST/_meta/device.txt" "_meta/device.txt"
   file_has "ro.product.model=Fixture Phone X2" "$DEST/_meta/device.txt" "the device facts name the model"
   file_has "package:/data/app/~~aA==/com.fixture.app-bB==/base.apk=com.fixture.app" "$DEST/_meta/packages-user.txt" "the user apps with their APK paths"
+  file_has "package:/system/priv-app/FixtureSystem/FixtureSystem.apk=com.fixture.system" "$DEST/_meta/packages-all.txt" "and every package in the other list"
+  expect_eq "$(count_lines "$DEST/_meta/unlistable.txt")" 0 "nothing was kept from adb"
+  expect_eq "$(count_lines "$DEST/_meta/unreached.txt")" 0 "nothing is unreached"
   local checked
-  checked=$(cd -- "$DEST" && sha256sum -c SHA256SUMS 2>&1 | count_starting "files/")
-  expect_eq "$checked" "${#BASE_FILES[@]}" "SHA256SUMS checks every file"
+  (cd -- "$DEST" && sha256sum -c SHA256SUMS) >"$CASE_DIR/sha256-check.txt" 2>&1
+  expect_eq "$(count_ok "$CASE_DIR/sha256-check.txt")" "${#BASE_FILES[@]}" "SHA256SUMS checks every file"
+  file_has 'files/Documents/two\nlines.txt' "$DEST/SHA256SUMS" "the manifest escapes a name with a newline the way sha256sum reads it"
+  file_has 'files/Documents/back\\slash.txt' "$DEST/SHA256SUMS" "and one with a backslash"
   out_has "CLEAN: ${#BASE_FILES[@]} files" "the summary says CLEAN with the count"
   out_has "Android/media/com.whatsapp" "the unit table shows WhatsApp as its own unit"
   out_has "Android/data/com.ok" "the unit table shows an app's external files as their own unit"
+  out_lacks "WARNING" "and nothing had to be warned about"
   file_has "Status: CLEAN" "$DEST/README.md" "the README carries the status"
+  file_has "| on the pool and whole | ${#BASE_FILES[@]} |" "$DEST/README.md" "and the count of whole files"
   expect_no_file "$DEST/_transfer-artifacts" "nothing was quarantined"
   expect_no_file "$DEST/SHA256SUMS.new" "no half-written manifest is left"
+  expect_no_file "$DEST/_meta/lock" "the lock is gone"
 }
 
 case_denied_app() {
