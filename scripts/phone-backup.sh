@@ -1336,21 +1336,38 @@ finish() {
   if [ "$N_BAD" -gt "$N_BAD_ACTIONABLE" ]; then
     say "  $((N_BAD - N_BAD_ACTIONABLE)) file(s) under Android/data or Android/obb were refused to adb (listed in _meta/unreached.txt)"
   fi
-  if [ "$code" -eq 2 ]; then
-    say "  $N_BAD_ACTIONABLE file(s) are not on the pool, or a listing did not parse: _meta/unreached.txt and _meta/unlistable.txt in $DEST say which and why"
-  fi
+  for reason in "${reasons[@]}"; do
+    say "  not whole: $reason"
+  done
   say "README: $README"
   say "log: $LOG"
   exit "$code"
 }
 
-finish_interrupted() {
+# The end of a run that stopped early: what arrived is described and journaled,
+# nothing is judged. Exit 1 for a phone that went away, 130 for a signal.
+finish_stopped() {
   reload_local
-  write_readme INTERRUPTED
+  write_readme INTERRUPTED "$1"
   say ""
-  say "STOPPED: the phone went away after ${#L_ORDER[@]} file(s) were put on the pool. Nothing was lost: run the same command again to resume (this directory stays the default for today)."
+  say "STOPPED: $1 after ${#L_ORDER[@]} file(s) were put on the pool. Nothing was lost: run the same command again to resume (this directory stays the default for today)."
   say "README: $README"
-  exit 1
+  exit "$2"
+}
+
+# Ctrl-C, a closed terminal or a stop: the pull in flight is ended and what
+# arrived is described, as for a phone that went away.
+interrupted_by_signal() {
+  trap - INT TERM HUP
+  if [ -n "$WATCH_PID" ]; then
+    kill "$WATCH_PID" 2>/dev/null || true
+    wait "$WATCH_PID" 2>/dev/null || true
+    WATCH_PID=""
+  fi
+  if [ -n "$META" ] && [ -d "$META" ]; then
+    finish_stopped "the run was stopped ($1)" 130
+  fi
+  exit 130
 }
 
 # ---- before anything is copied ----
