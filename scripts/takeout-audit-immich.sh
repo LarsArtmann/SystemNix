@@ -142,6 +142,7 @@ B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 # shellcheck disable=SC2016 # an awk program, expanded by awk
 CLASSIFY_AWK='
   { if (only != "" && index($2, only) != 1) { skipped++; next }
+    if ($2 ~ /\/$/) next  # a directory entry of a zip listing
     p = $2; n = split(p, parts, "/"); f = parts[n]; dir = substr(p, 1, length(p) - length(f) - 1)
     if (f ~ /\.json$/) {
       # a sidecar is named after ONE media: <media>.supplemental-metadata.json
