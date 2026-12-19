@@ -30,7 +30,13 @@
 #                 counts a lost connection, restarts the daemon on the third
 #                 run and not again within the hour, ends the count when
 #                 the daemon is connected, and starts the login when the
-#                 control plane asks for one; the unit itself ends well.
+#                 control plane asks for one; a state it cannot read fails
+#                 the run, counts nothing and restarts nothing; what a run
+#                 read is on disk for verify; and the unit's own run, on its
+#                 unit's PATH, reads a state of the daemon (on 2026-12-18
+#                 the client's bare name read nothing on every run, and a
+#                 connected daemon was restarted once an hour for four
+#                 hours).
 #
 # What it does NOT prove:
 #   - that broadwell becomes a peer of the real control plane: that is the
@@ -370,6 +376,21 @@ in
     out = watch_hears(connected)
     assert "connected again, after 3 run(s) without a connection" in out, out
     assert broadwell.succeed(f"cat {state_dir}/misses").strip() == "0"
+    # What a run read is on disk for verify: the state, and the time of the run.
+    assert broadwell.succeed(f"cat {state_dir}/state").strip() == "Connected", "the state the watch read is not on disk"
+    ran = int(broadwell.succeed(f"cat {state_dir}/last-run").strip())
+    assert abs(int(broadwell.succeed("date +%s").strip()) - ran) < 60, "the time of the watch's last run is not on disk"
+
+    # A state it cannot read is no lost connection: the run fails with an
+    # alert, nothing is counted, and the daemon is not restarted.
+    started = daemon_started_at()
+    broadwell.succeed(": > /tmp/what-the-daemon-says.json")
+    out = broadwell.fail(f"{watch_path} /tmp/what-the-daemon-says.json")
+    assert "ALERT: the daemon's state could not be read" in out, out
+    assert "nothing is counted, and the daemon is left alone" in out, out
+    assert broadwell.succeed(f"cat {state_dir}/misses").strip() == "0", "a run that read nothing was counted"
+    assert daemon_started_at() == started, "the daemon was restarted by a run that read nothing"
+    assert broadwell.succeed(f"cat {state_dir}/state").strip() == "Connected", "a run that read nothing wrote its state"
 
     # The control plane asks for a login, and a key is armed: the login starts.
     broadwell.systemctl(f"stop {login}")
@@ -382,6 +403,12 @@ in
     broadwell.systemctl(f"start {watch}")
     assert prop(watch, "Result") == "success", prop(watch, "Result")
     assert prop(watch, "ActiveState") == "inactive", prop(watch, "ActiveState")
+    # That run read the daemon itself, on the unit's own PATH: its state is a
+    # word. An empty one is the defect of 2026-12-18 (no client on that PATH).
+    the_state = broadwell.succeed(f"cat {state_dir}/state").strip()
+    assert the_state != "", "the watchdog's own run read no state: from its unit it does not reach the daemon"
+    print("the watch's own read of the daemon: " + the_state)
+    assert "not connected ()" not in broadwell.succeed(f"journalctl -u {watch} -b --no-pager -q -o cat")
     print("the watch's journal, whole:\n" + broadwell.succeed(f"journalctl -u {watch} -b --no-pager -q -o cat").strip())
     failed = broadwell.succeed("systemctl --failed --no-legend --plain")
     assert failed.strip() == "", f"a unit is failed after the watch's legs:\n{failed}"
