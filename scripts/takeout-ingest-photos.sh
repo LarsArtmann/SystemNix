@@ -97,10 +97,10 @@ CHOICE=""
 # a stacking option: the environment value or its default, and only a value
 # that keeps every file of a pair. Sets CHOICE.
 choice() {
-  local name=$1 def=$2 value allowed="" a
+  local name=$1 value allowed
   value=${!1:-$2}
   shift 2
-  for a in "$@"; do allowed="$allowed $a"; done
+  allowed=" $* "
   case $allowed in
   *" $value "*) ;;
   *)
@@ -322,7 +322,8 @@ STUB
   }
   run() {
     r=0
-    PATH="$bin:$PATH" IMMICH_API_KEY=k-test SYSTEMNIX_MANIFEST=$fx/manifest.json TAKEOUT_IMMICH_ENV=$fx/absent.env \
+    PATH="$bin:$PATH" IMMICH_API_KEY=k-test SYSTEMNIX_MANIFEST=$fx/manifest.json \
+      TAKEOUT_IMMICH_ENV=${TAKEOUT_IMMICH_ENV:-$fx/absent.env} \
       bash "$bin/takeout-ingest-photos.sh" "$@" >"$fx/out" 2>&1 || r=$?
   }
   arg_after() { awk -v f="$1" '$0 == f { getline; print; exit }' "$fx/immich-go.argv"; }
@@ -336,7 +337,7 @@ STUB
   has stacking-values-explicit "--manage-raw-jpeg=StackCoverJPG" "--manage-heic-jpeg=StackCoverJPG" "--manage-burst=Stack" "every file kept"
   check upload-first-argument upload "$(head -n1 "$fx/immich-go.argv")"
   check every-long-flag-is-double-dashed 0 "$(grep -c '^-[A-Za-z][A-Za-z-]*$' "$fx/immich-go.argv" || true)"
-  check connection-flags-precede-the-subcommand "--server" "$(sed -n2p "$fx/immich-go.argv")"
+  check connection-flags-precede-the-subcommand "--server" "$(sed -n '2p' "$fx/immich-go.argv")"
   has env-key-falls-back-to-the-manifest-port "using IMMICH_API_KEY from the environment"
 
   INGEST_MANAGE_RAW_JPEG=StackCoverRaw INGEST_MANAGE_HEIC_JPEG=StackCoverHeic run "$st"
