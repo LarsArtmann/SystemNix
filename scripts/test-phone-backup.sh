@@ -437,7 +437,7 @@ BASE_FILES=(
   "Documents/CubeCallRecorder/2021 call.wav"
   Download/app.bin
   top-level-file.txt
-  Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/IMG-1.jpg
+  "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/IMG-1.jpg"
   Android/media/com.whatsapp/WhatsApp/Databases/msgstore.db.crypt15
   Android/media/org.thoughtcrime.securesms/Signal/backups/signal.backup
   Android/obb/com.game/main.1.com.game.obb

@@ -255,8 +255,8 @@ classify() {
   local work=$1 key rank rest
   : >"$work/media.loc"
   : >"$work/sides"
-  awk -F '\t' "$CLASSIFY_AWK" -v re="${MEDIA_RE//\\/\\\\}" \
-    -v media="$work/media.loc" -v side="$work/sides" "$work/all.tsv" || die "classification failed"
+  awk -F '\t' -v re="${MEDIA_RE//\\/\\\\}" -v media="$work/media.loc" -v side="$work/sides" \
+    "$CLASSIFY_AWK" "$work/all.tsv" || die "classification failed"
   [ -s "$work/media.loc" ] || die "no media files under the Google Photos product (zero media is never a pass)"
   SIDE=()
   while IFS=$'\t' read -r key rank rest; do
