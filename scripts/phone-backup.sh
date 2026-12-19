@@ -869,7 +869,7 @@ discover_units() {
   mapfile -d '' top < <(phone_find "$REMOTE_ROOT" '-mindepth 1 -maxdepth 1 -print0')
   note_refusals
   for entry in "${top[@]}"; do
-    path_to_rel "$entry" "" || continue
+    path_to_rel "$entry" || continue
     entry="$REL_OUT"
     if ! in_list "$entry" "${EXPAND_PARENTS[@]}"; then
       UNITS+=("$entry")
@@ -879,7 +879,7 @@ discover_units() {
     note_refusals
     for child in "${second[@]}"; do
       path_to_rel "$child" "$entry" || continue
-      child="$entry/$REL_OUT"
+      child="$REL_OUT"
       if ! in_list "$child" "${EXPAND_PARENTS[@]}"; then
         UNITS+=("$child")
         continue
@@ -888,7 +888,7 @@ discover_units() {
       note_refusals
       for grandchild in "${third[@]}"; do
         path_to_rel "$grandchild" "$child" || continue
-        UNITS+=("$child/$REL_OUT")
+        UNITS+=("$REL_OUT")
       done
     done
   done
