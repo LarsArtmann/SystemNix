@@ -798,15 +798,13 @@ plan_pass() {
     rel=${P_ORDER[$index]}
     size=${P_SIZE["$rel"]}
     mtime=${P_MTIME["$rel"]}
-    if [ "${L_SIZE[$rel]:-}" = "$size" ] && [ "${L_MTIME[$rel]:-}" = "$mtime" ]; then
-      if [ -n "${D_STATE[$rel]:-}" ] && [ "${D_SIZE[$rel]:-}" = "$size" ] && [ "${D_MTIME[$rel]:-}" = "$mtime" ]; then
-        N_KEPT=$((N_KEPT + 1))
-        continue
-      fi
-      if [ -n "$PREV" ] && [ "${PREV_SIZE[$rel]:-}" = "$size" ] && [ "${PREV_MTIME[$rel]:-}" = "$mtime" ] && link_previous "$rel"; then
-        N_REUSED=$((N_REUSED + 1))
-        continue
-      fi
+    if [ "${L_SIZE[$rel]:-}" = "$size" ] && [ "${L_MTIME[$rel]:-}" = "$mtime" ] && [ -n "${D_STATE[$rel]:-}" ] && [ "${D_SIZE[$rel]:-}" = "$size" ] && [ "${D_MTIME[$rel]:-}" = "$mtime" ]; then
+      N_KEPT=$((N_KEPT + 1))
+      continue
+    fi
+    if [ -n "$PREV" ] && [ "${PREV_SIZE[$rel]:-}" = "$size" ] && [ "${PREV_MTIME[$rel]:-}" = "$mtime" ] && link_previous "$rel"; then
+      N_REUSED=$((N_REUSED + 1))
+      continue
     fi
     # A file whose first attempt in this run ended in a verdict is not tried
     # again in it: a stalled or refused one would end the same way.
@@ -834,6 +832,7 @@ plan_pass() {
 link_previous() {
   local rel="$1" target="$DEST/files/$1"
   mkdir -p -- "${target%/*}"
+  if [ -e "$target" ] || [ -L "$target" ]; then quarantine "$rel"; fi
   if ln -- "$PREV/files/$rel" "$target" 2>>"$LOG"; then
     journal_add reused "$rel" "${P_SIZE[$rel]}" "${P_MTIME[$rel]}"
     return 0
