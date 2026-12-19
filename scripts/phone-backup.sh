@@ -761,17 +761,18 @@ pull_group() {
 
 run_pull_pass() {
   local number=0 parent index rel
-  local names=()
+  local names=() indices=()
   for parent in "${G_KEYS[@]}"; do
     [ "$DEVICE_LOST" = 0 ] || break
     number=$((number + 1))
     device_lost_check
     [ "$DEVICE_LOST" = 0 ] || break
     names=()
-    while IFS= read -r index; do
+    mapfile -t indices < <(printf '%s' "${G_LIST[$parent]}")
+    for index in "${indices[@]}"; do
       rel=${P_ORDER[$index]}
       names+=("${rel##*/}")
-    done <<<"${G_LIST[$parent]}"
+    done
     say "  [$number/${#G_KEYS[@]}] $parent: ${#names[@]} file(s), $(bytes_human "${G_BYTES[$parent]}")"
     pull_group "$parent" "$DEST/files/$parent" "${names[@]}"
   done
