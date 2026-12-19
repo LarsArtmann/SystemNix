@@ -352,6 +352,18 @@ _: {
               };
               evaluatorSettings = {
                 allow_unrestricted_eval = true;
+                # The 2026-12-19 hydra jump (patchedHydra removed: the pinned
+                # nixpkgs source carried verify_nbf upstream) flipped the
+                # evaluator's default for import-from-derivation from allowed
+                # to disabled. monitor365 needs it structurally: crane reads
+                # Cargo.lock out of its assembled prepared-source at eval,
+                # which cannot be restructured in-tree. geometrikks' own IFD
+                # was eliminated instead (uv2nix workspace metadata vendored
+                # under pkgs/geometrikks-metadata/). Without the allowance
+                # every systemnix-evaluates eval dies with "cannot build
+                # ...-prepared-source.drv^out during evaluation" and the
+                # jobset's builds and commit statuses stop.
+                allow_import_from_derivation = true;
                 evaluator_max_memory_size = 24576;
                 max_concurrent_evals = 1;
                 eval_timeout = 7200;
