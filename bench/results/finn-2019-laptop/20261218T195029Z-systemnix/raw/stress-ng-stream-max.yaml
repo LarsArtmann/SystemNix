@@ -1,0 +1,112 @@
+---
+build-info:
+      compiler: 'gcc 16.2.0'
+      source-date-epoch: 315532800
+      stdc-version: '199901L'
+      stdc-hosted: '1'
+
+system-info:
+      stress-ng-version: '0.22.02'
+      run-by: 'root'
+      date-yyyy-mm-dd: '2026:12:18'
+      time-hh-mm-ss: '20:57:00'
+      epoch-secs: 1797623820
+      hostname: 'broadwell'
+      sysname: 'Linux'
+      nodename: 'broadwell'
+      release: '6.18.68'
+      version: '#1-NixOS SMP PREEMPT_DYNAMIC Mon Dec 14 10:16:32 UTC 2026'
+      machine: 'x86_64'
+      compiler: 'gcc 16.2.0'
+      libc: 'glibc 2.44'
+      uptime: 1096
+      totalram: 8199651328
+      freeram: 6338854912
+      sharedram: 129314816
+      bufferram: 3239936
+      totalswap: 4099403776
+      freeswap: 4099403776
+      pagesize: 4096
+      cpus: 4
+      cpus-online: 4
+      ticks-per-second: 100
+
+metrics:
+    - stressor: stream
+      bogo-ops: 40524
+      bogo-ops-per-second-usr-sys-time: 357.144157
+      bogo-ops-per-second-real-time: 1350.648753
+      wall-clock-time: 30.003359
+      user-time: 113.287442
+      system-time: 0.179345
+      cpu-usage-per-instance: 94.545069
+      max-rss: 5236
+      mb-per-sec-memory-read-rate: 1527.722377
+      mb-per-sec-memory-write-rate: 1018.481585
+      mflop-per-sec-double-precision-compute-: 133.494418
+      pages-mmapped: 576.000000
+      percent-pages-swapped: 0.000000
+      percent-pages-physically-contiguous: 40.060764
+      instances:
+          - instance: 0
+            bogo-ops: 8797
+            bogo-ops-per-second-usr-sys-time: 308.320796
+            bogo-ops-per-second-real-time: 293.198207
+            wall-clock-time: 30.003594
+            user-time: 28.494149
+            system-time: 0.037822
+            cpu-usage: 95.095177
+            max-rss: 5236
+            mb-per-sec-memory-read-rate: 1325.662249
+            mb-per-sec-memory-write-rate: 883.774832
+            mflop-per-sec-double-precision-compute-: 115.838135
+            pages-mmapped: 576.000000
+            percent-pages-swapped: 0.000000
+            percent-pages-physically-contiguous: 57.291667
+          - instance: 1
+            bogo-ops: 10543
+            bogo-ops-per-second-usr-sys-time: 371.290533
+            bogo-ops-per-second-real-time: 351.393295
+            wall-clock-time: 30.003418
+            user-time: 28.345469
+            system-time: 0.050084
+            cpu-usage: 94.641060
+            max-rss: 5064
+            mb-per-sec-memory-read-rate: 1589.780772
+            mb-per-sec-memory-write-rate: 1059.853848
+            mflop-per-sec-double-precision-compute-: 138.917164
+            pages-mmapped: 576.000000
+            percent-pages-swapped: 0.000000
+            percent-pages-physically-contiguous: 5.034722
+          - instance: 2
+            bogo-ops: 10854
+            bogo-ops-per-second-usr-sys-time: 382.740242
+            bogo-ops-per-second-real-time: 361.767819
+            wall-clock-time: 30.002669
+            user-time: 28.303040
+            system-time: 0.055619
+            cpu-usage: 94.520455
+            max-rss: 5064
+            mb-per-sec-memory-read-rate: 1637.005984
+            mb-per-sec-memory-write-rate: 1091.337322
+            mflop-per-sec-double-precision-compute-: 143.043766
+            pages-mmapped: 576.000000
+            percent-pages-swapped: 0.000000
+            percent-pages-physically-contiguous: 96.701389
+          - instance: 3
+            bogo-ops: 10330
+            bogo-ops-per-second-usr-sys-time: 366.564180
+            bogo-ops-per-second-real-time: 344.290219
+            wall-clock-time: 30.003757
+            user-time: 28.144784
+            system-time: 0.035820
+            cpu-usage: 93.923585
+            max-rss: 5064
+            mb-per-sec-memory-read-rate: 1558.440505
+            mb-per-sec-memory-write-rate: 1038.960337
+            mflop-per-sec-double-precision-compute-: 136.178609
+            pages-mmapped: 576.000000
+            percent-pages-swapped: 0.000000
+            percent-pages-physically-contiguous: 1.215278
+
+...

@@ -1,0 +1,33 @@
+$ sysbench threads --threads=$N --thread-yields=1000 --thread-locks=2 --time=$S run
+started: 2026-12-18T20:52:30+01:00  threads: 4  seconds: 30
+
+sysbench 1.0.20 (using system LuaJIT 2.1.1791890110)
+
+Running the test with following options:
+Number of threads: 4
+Initializing random number generator from current time
+
+
+Initializing worker threads...
+
+Threads started!
+
+
+General statistics:
+    total time:                          30.0022s
+    total number of events:              31398
+
+Latency (ms):
+         min:                                    0.67
+         avg:                                    3.82
+         max:                                   19.47
+         95th percentile:                        7.56
+         sum:                               119981.89
+
+Threads fairness:
+    events (avg/stddev):           7849.5000/51.29
+    execution time (avg/stddev):   29.9955/0.00
+
+
+exit: 0
+duration_s: 30

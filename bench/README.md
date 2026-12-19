@@ -9,13 +9,13 @@ LarsArtmann/SystemNix#152.
 
 ## Layout
 
-| Path                             | What                                                                                                                                                                                              |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bench-run`                      | the runner: a warm-up, one process per test, an environment snapshot, a manifest and a summary. `./bench-run --list` prints every test with its category (40 on 2026-12-14)                       |
-| `toolchain/`                     | the pinned toolchain, a flake of its own with its own lock. Nothing in the tree imports it, on purpose: the tools stay on the nixpkgs revision the recorded runs were measured with               |
-| `compare-installer-vs-nixos.sh`  | prints the comparison tables of a run's README: `compare-installer-vs-nixos.sh <first run directory> <second run directory>`                                                                      |
-| `redact-run.sh`                  | takes what identifies one physical machine out of a run directory before it is committed here: `redact-run.sh <run directory>`. A second pass changes nothing; a directory on the pool is refused |
-| `results/<machine>/<timestamp>/` | one recorded run, complete                                                                                                                                                                        |
+| Path                             | What                                                                                                                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bench-run`                      | the runner: a warm-up, one process per test, an environment snapshot, a manifest and a summary. `./bench-run --list` prints every test with its category (40 on 2026-12-14)                                        |
+| `toolchain/`                     | the pinned toolchain, a flake of its own with its own lock. Nothing in the tree imports it, on purpose: the tools stay on the nixpkgs revision the recorded runs were measured with                                |
+| `compare-installer-vs-nixos.sh`  | prints the comparison tables of a run's README: `compare-installer-vs-nixos.sh <first run directory> <second run directory>`, for any two runs of the same layout (the 7-Zip rows come out as one combined column) |
+| `redact-run.sh`                  | takes what identifies one physical machine out of a run directory before it is committed here: `redact-run.sh <run directory>`. A second pass changes nothing; a directory on the pool is refused                  |
+| `results/<machine>/<timestamp>/` | one recorded run, complete                                                                                                                                                                                         |
 
 ## What is in a run directory
 
@@ -50,10 +50,11 @@ Dell Latitude E5450 (2015), Intel Core i5-5300U (2 cores, 4 threads), 8 GiB RAM,
 850 EVO 500 GB. It is called `finn-2019-laptop` after its name in the other archives on the
 pool; as a NixOS host it is `broadwell` (`docs/services/broadwell.md`).
 
-| Run                                                                                           | System                                                                              | Manifest rows |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------- |
-| [`20261211T194554Z-installer`](results/finn-2019-laptop/20261211T194554Z-installer/README.md) | the NixOS 24.11 installer, run from RAM, the disk still holding Windows             | 41            |
-| [`20261212T025221Z-nixos`](results/finn-2019-laptop/20261212T025221Z-nixos/README.md)         | the installed NixOS 27.05, kernel 6.18.67, about fifty minutes after its first boot | 40            |
+| Run                                                                                           | System                                                                                                                                                                                   | Manifest rows |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| [`20261211T194554Z-installer`](results/finn-2019-laptop/20261211T194554Z-installer/README.md) | the NixOS 24.11 installer, run from RAM, the disk still holding Windows                                                                                                                  | 41            |
+| [`20261212T025221Z-nixos`](results/finn-2019-laptop/20261212T025221Z-nixos/README.md)         | the installed NixOS 27.05, kernel 6.18.67, about fifty minutes after its first boot                                                                                                      | 40            |
+| [`20261218T195029Z-systemnix`](results/finn-2019-laptop/20261218T195029Z-systemnix/README.md) | the system deployed from this repository (generation 9: the desktop with its btop window, the Forgejo runner, the NetBird client), kernel 6.18.68, twelve minutes after a reboot into it | 40            |
 
 Both ran with the same tool closure and the same input bytes, on mains. What the second
 README's comparison says: CPU, memory, crypto and compression agree within 5.2% except
@@ -61,6 +62,20 @@ README's comparison says: CPU, memory, crypto and compression agree within 5.2% 
 27.1% (4 copies) lower, in its File Copy, Pipe Throughput and System Call Overhead tests; the
 three fio reads are 1.9 to 3.6 times faster. The first run has one row with a non-zero exit
 (`geekbench`, 127, explained there); the second has none.
+
+The third run (2026-12-18) is the answer to "what does the deployed configuration cost":
+against the second, every CPU, memory and crypto row is 0.3% to 5.9% lower, compression is 1%
+to 8% slower, the UnixBench score 1.5% (1 copy) and 2.6% (4 copies) lower, the sequential disk
+read 40% faster. All three runs carry no row with a non-zero exit. The cause of the lower rows
+is not established: the kernel and nixpkgs are a week apart, and this state runs a desktop with
+a btop updating twice a second, a runner and the NetBird client; its README says how to tell
+the two apart. One defect of that state fell into the run: the NetBird daemon was restarted
+once by the laptop's watch, which was broken in that generation (explained there).
+
+**Comparing machines.** The suite has measured one machine, in three states. No second machine
+has a run, so no number says how this laptop compares with any other computer: evo-x2 is never
+measured (below), and no other machine has been spared for the forty minutes and the identical
+tool closure. Every comparison in this directory is between states of one machine.
 
 ## Build the toolchain
 

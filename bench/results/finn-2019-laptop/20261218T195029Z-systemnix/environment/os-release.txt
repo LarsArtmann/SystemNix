@@ -1,0 +1,19 @@
+$ cat /etc/os-release
+ANSI_COLOR="0;38;2;126;186;228"
+BUG_REPORT_URL="https://github.com/NixOS/nixpkgs/issues"
+BUILD_ID="27.05.20261216.23bf328"
+CPE_NAME="cpe:/o:nixos:nixos:27.05"
+DEFAULT_HOSTNAME=nixos
+DOCUMENTATION_URL="https://nixos.org/learn.html"
+HOME_URL="https://nixos.org/"
+ID=nixos
+LOGO="nix-snowflake"
+NAME=NixOS
+PRETTY_NAME="NixOS 27.05 (Axolotl)"
+SUPPORT_URL="https://nixos.org/community.html"
+VENDOR_NAME=NixOS
+VENDOR_URL="https://nixos.org/"
+VERSION="27.05 (Axolotl)"
+VERSION_CODENAME=axolotl
+VERSION_ID="27.05"
+[exit 0]

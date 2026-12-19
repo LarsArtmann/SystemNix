@@ -1,0 +1,16 @@
+$ stress-ng --cpu 1 --cpu-method ackermann --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-cpu-1-ackermann.yaml)"
+started: 2026-12-18T20:54:00+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [8730] setting to a 30 secs run per stressor
+stress-ng: info:  [8730] dispatching hogs: 1 cpu
+stress-ng: metrc: [8730] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [8730]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [8730] cpu               55681     30.00     29.88      0.01      1856.02        1862.78
+stress-ng: info:  [8730] skipped: 0
+stress-ng: info:  [8730] passed: 1: cpu (1)
+stress-ng: info:  [8730] failed: 0
+stress-ng: info:  [8730] metrics untrustworthy: 0
+stress-ng: info:  [8730] successful run completed in 30.00 secs
+
+exit: 0
+duration_s: 30

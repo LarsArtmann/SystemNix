@@ -1,0 +1,11 @@
+$ bench_compress repeat zstd-1
+started: 2026-12-18T21:05:14+01:00  threads: 4  seconds: 30
+
+Benchmark 1: zstd -1 -T1 -c /tmp/bench-run-input.94rnRv/repeat.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time     25.1 ms  ±     0.9 ms      24.2 ms  …    26.1 ms
+  Memory        16.4 MiB ±     0.1 MiB     16.3 MiB …    16.5 MiB
+ 
+
+exit: 0
+duration_s: 0

@@ -1,0 +1,11 @@
+$ bench_compress repeat bzip2-9
+started: 2026-12-18T21:05:55+01:00  threads: 4  seconds: 30
+
+Benchmark 1: bzip2 -9 -c /tmp/bench-run-input.94rnRv/repeat.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    2.588 s   ±   0.022 s      2.566 s   …   2.609 s
+  Memory         7.9 MiB ±     0.0 MiB      7.9 MiB …     7.9 MiB
+ 
+
+exit: 0
+duration_s: 10

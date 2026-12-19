@@ -1,0 +1,11 @@
+$ bench_compress repeat xz-9
+started: 2026-12-18T21:05:42+01:00  threads: 4  seconds: 30
+
+Benchmark 1: xz -9 -T1 -c /tmp/bench-run-input.94rnRv/repeat.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    2.546 s   ±   0.018 s      2.525 s   …   2.557 s
+  Memory       211.1 MiB ±     0.0 MiB    211.1 MiB …   211.2 MiB
+ 
+
+exit: 0
+duration_s: 10

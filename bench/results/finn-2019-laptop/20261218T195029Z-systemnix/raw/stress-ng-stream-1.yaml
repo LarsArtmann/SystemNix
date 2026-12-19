@@ -1,0 +1,67 @@
+---
+build-info:
+      compiler: 'gcc 16.2.0'
+      source-date-epoch: 315532800
+      stdc-version: '199901L'
+      stdc-hosted: '1'
+
+system-info:
+      stress-ng-version: '0.22.02'
+      run-by: 'root'
+      date-yyyy-mm-dd: '2026:12:18'
+      time-hh-mm-ss: '20:56:30'
+      epoch-secs: 1797623790
+      hostname: 'broadwell'
+      sysname: 'Linux'
+      nodename: 'broadwell'
+      release: '6.18.68'
+      version: '#1-NixOS SMP PREEMPT_DYNAMIC Mon Dec 14 10:16:32 UTC 2026'
+      machine: 'x86_64'
+      compiler: 'gcc 16.2.0'
+      libc: 'glibc 2.44'
+      uptime: 1066
+      totalram: 8199651328
+      freeram: 6343757824
+      sharedram: 129306624
+      bufferram: 3239936
+      totalswap: 4099403776
+      freeswap: 4099403776
+      pagesize: 4096
+      cpus: 4
+      cpus-online: 4
+      ticks-per-second: 100
+
+metrics:
+    - stressor: stream
+      bogo-ops: 10362
+      bogo-ops-per-second-usr-sys-time: 348.835225
+      bogo-ops-per-second-real-time: 345.337113
+      wall-clock-time: 30.005463
+      user-time: 29.698619
+      system-time: 0.005950
+      cpu-usage-per-instance: 98.997202
+      max-rss: 12140
+      mb-per-sec-memory-read-rate: 6266.845287
+      mb-per-sec-memory-write-rate: 4177.896858
+      mflop-per-sec-double-precision-compute-: 547.605297
+      pages-mmapped: 2304.000000
+      percent-pages-swapped: 0.000000
+      percent-pages-physically-contiguous: 16.276042
+      instances:
+          - instance: 0
+            bogo-ops: 10362
+            bogo-ops-per-second-usr-sys-time: 348.835225
+            bogo-ops-per-second-real-time: 345.337113
+            wall-clock-time: 30.005463
+            user-time: 29.698619
+            system-time: 0.005950
+            cpu-usage: 98.997202
+            max-rss: 12140
+            mb-per-sec-memory-read-rate: 6266.845287
+            mb-per-sec-memory-write-rate: 4177.896858
+            mflop-per-sec-double-precision-compute-: 547.605297
+            pages-mmapped: 2304.000000
+            percent-pages-swapped: 0.000000
+            percent-pages-physically-contiguous: 16.276042
+
+...
