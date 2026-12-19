@@ -89,8 +89,20 @@ func (c *counters) add(name string, delta int) int {
 	return c.actions[name]
 }
 
-func (c *counters) addClient() int  { return c.add("clients", 1) }
-func (c *counters) dropClient() int { return c.add("clients", -1) }
+// addClient counts an open event stream and says how many are open.
+func (c *counters) addClient() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.clients += 1
+	return c.clients
+}
+
+func (c *counters) dropClient() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.clients -= 1
+	return c.clients
+}
 
 // New makes the server and its routes.
 func New(options Options) (http.Handler, *Server, error) {

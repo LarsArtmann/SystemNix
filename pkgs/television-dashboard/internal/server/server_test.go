@@ -406,7 +406,7 @@ func TestButtonsDoOnlyWhatTheLayoutAllows(t *testing.T) {
 				file = screen
 			}
 			caller := &fakeCaller{}
-			handler, _ := newScreen(t, file, &picture, caller, testCase.origin)
+			handler, _ := newScreen(t, file, &picture, caller, origin)
 			request := httptest.NewRequest(http.MethodPost, testCase.path, strings.NewReader(testCase.body))
 			request.Header.Set("Origin", testCase.origin)
 			request.Header.Set("Content-Type", testCase.kind)
@@ -459,8 +459,14 @@ func TestAScreenThatNamesNoOriginTakesButtonsFromAnywhere(t *testing.T) {
 func TestAHomeAssistantThatRefusesMakesTheButtonSaySo(t *testing.T) {
 	caller := &fakeCaller{err: errors.New("connection refused")}
 	handler, _ := newScreen(t, screen, &picture, caller, origin)
+	bodies := map[string]string{
+		"/api/toggle":   `{"entity":"switch.monitor"}`,
+		"/api/script":   `{"entity":"script.sleep_now"}`,
+		"/api/announce": `{"message":"Hello"}`,
+		"/api/media":    `{"action":"volume_up"}`,
+	}
 	for _, path := range []string{"/api/toggle", "/api/script", "/api/announce", "/api/media"} {
-		request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"entity":"switch.monitor","message":"Hello","action":"volume_up"}`))
+		request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(bodies[path]))
 		request.Header.Set("Origin", origin)
 		request.Header.Set("Content-Type", "application/json")
 		recorder := httptest.NewRecorder()
