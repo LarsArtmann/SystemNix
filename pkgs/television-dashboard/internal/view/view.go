@@ -217,7 +217,7 @@ func buildMedia(entity string, states map[string]homeassistant.State) *Media {
 	media.State = state.State
 	media.On = state.State != "off" && state.State != "standby"
 	if level, ok := state.Attributes["volume_level"].(float64); ok {
-		media.Volume = int(math.Round(level*100 + 0.5))
+		media.Volume = int(math.Round(level * 100))
 	}
 	if muted, ok := state.Attributes["is_volume_muted"].(bool); ok {
 		media.Muted = muted
