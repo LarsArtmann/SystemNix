@@ -125,6 +125,28 @@ redact_lshw() {
   ' "$1"
 }
 
+# The serial number of a board without a DMI table, as /proc/cpuinfo prints it
+# on a single-board computer: one line after the processors, Serial and its
+# value. Model and Revision next to it say what the board is, not which one.
+redact_cpuinfo() {
+  awk -v mark="$MARK" -v keep="$VALUES" "$STRIP_CR"$'\n'"$SAYS_NOTHING"$'\n''
+    /^[ \t]*Serial[ \t]*: *[^ \t]/ {
+      key = $0
+      sub(/:[ \t]*[^ \t].*$/, ":", key)
+      value = $0
+      sub(/^[^:]*:[ \t]*/, "", value)
+      sub(/[ \t]+$/, "", value)
+      if (!says_nothing(value)) {
+        keep_value(value)
+        $0 = key " " mark
+      }
+      print $0 cr
+      next
+    }
+    { print $0 cr }
+  ' "$1"
+}
+
 # What a README quotes as a serial: serial `...`.
 redact_readme() {
   awk -v mark="$MARK" "$STRIP_CR"$'\n''
@@ -144,7 +166,7 @@ redact_readme() {
 }
 
 # A value the files above give up may sit in no file of the run afterwards.
-# The four files are searched as this pass would leave them (their staged
+# The five files are searched as this pass would leave them (their staged
 # copies), so a form this script does not replace in one of them stops the
 # pass too.
 no_leftovers() {
@@ -159,6 +181,7 @@ no_leftovers() {
       "$run/environment/lsblk.txt") look="$tmp/2" ;;
       "$run/environment/lshw.json") look="$tmp/3" ;;
       "$run/README.md") look="$tmp/4" ;;
+      "$run/environment/cpuinfo.txt") look="$tmp/5" ;;
       esac
       if [ "$look" != "$file" ]; then
         held="would still hold a value this script takes out elsewhere, in a form this script does not replace. Take it out of that file by hand, then run again"
@@ -204,12 +227,13 @@ redact_run() {
   : >"$VALUES"
   # Each redacted file is made beside the run first and written only once
   # the whole pass is sure (no_leftovers).
-  while [ "$n" -lt 4 ]; do
+  while [ "$n" -lt 5 ]; do
     case "$n" in
     0) rel=environment/dmidecode.txt redactor=redact_dmidecode ;;
     1) rel=environment/lsblk.txt redactor=redact_lsblk ;;
     2) rel=environment/lshw.json redactor=redact_lshw ;;
     3) rel=README.md redactor=redact_readme ;;
+    4) rel=environment/cpuinfo.txt redactor=redact_cpuinfo ;;
     esac
     n=$((n + 1))
     [ -f "$run/$rel" ] || continue
