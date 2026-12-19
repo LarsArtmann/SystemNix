@@ -471,6 +471,156 @@
               touch $out
             '';
 
+        # home-assistant television selftest (2026-12-19): the step that pairs
+        # the television with Home Assistant and seeds its config entry. The
+        # television is a fake: three shell scripts stand in for ssh,
+        # ssh-keyscan and ssh-keygen, so every leg runs without the machine.
+        # Legs: a television that does not answer (nothing is seeded), the
+        # first pairing (record written, entry added), a second run that
+        # changes nothing, a new key (the entry carries it, Home Assistant
+        # stopped and started around the write), and a broken store.
+        home-assistant-television-selftest =
+          pkgs.runCommand "home-assistant-television-selftest"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+              script = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant.televisionScript;
+              fingerprint = "SHA256:bWehjg10YQcr9GP8B0D+BosToOMXO83RYPOjtHpJIZc";
+            }
+            ''
+              set -x
+              scratch=$(mktemp -d)
+              python=${pkgs.python3}/bin/python
+              fingerprint=SHA256:bWehjg10YQcr9GP8B0D+BosToOMXO83RYPOjtHpJIZc
+
+              # The fake television.
+              mkdir -p "$scratch/bin"
+              cat > "$scratch/bin/ssh-keyscan" <<'SCAN'
+              #!/bin/sh
+              echo "[192.168.1.10]:22 ssh-ed25519 AAAAFAKE"
+              SCAN
+              cat > "$scratch/bin/ssh-keygen" <<'KEYGEN'
+              #!/bin/sh
+              # The fingerprint the tree carries, whatever the scan held.
+              echo "256 $FINGERPRINT (ED25519)"
+              KEYGEN
+              cat > "$scratch/bin/ssh" <<'SSHBIN'
+              #!/bin/sh
+              printf '%s\n' "$@" >> "$LOG"
+              case "$*" in
+                */put*)
+                  key=$(printf '%s' "$*" | sed -n 's/.*"clientKey": *"\([0-9a-f]*\)".*/\1/p')
+                  printf '%s' "$key" > "$STATE"
+                  printf '{}\r\n{"returnValue":true,"results":[{"id":"X","rev":1}]}\r\nConnection to 192.168.1.10 closed.\r\n'
+                  ;;
+                */find*)
+                  if [ -e "$STATE" ]; then
+                    printf '\r\n{"returnValue":true,"results":[{"clientKey":"%s"}]}\r\n' "$(cat "$STATE")"
+                  else
+                    printf '\r\n{"returnValue":true,"results":[]}\r\n'
+                  fi
+                  ;;
+                *)
+                  echo "unexpected" >&2
+                  exit 1
+                  ;;
+              esac
+              SSHBIN
+              chmod +x "$scratch/bin/"*
+              cat > "$scratch/systemctl-dir/systemctl" 2>/dev/null || { mkdir -p "$scratch/systemctl-dir"; }
+              cat > "$scratch/systemctl-dir/systemctl" <<'SYSCTL'
+              #!/bin/sh
+              echo "systemctl $*" >> "$LOG"
+              SYSCTL
+              chmod +x "$scratch/systemctl-dir/systemctl"
+              export LOG="$scratch/ssh.log" STATE="$scratch/state"
+
+              step() {
+                PATH="$scratch/systemctl-dir:$PATH" FINGERPRINT="$fingerprint" \
+                  "$python" "$script" "$1" --host 192.168.1.10 --identity /dev/null --fingerprint "$fingerprint" \
+                    --title Television --permissions LAUNCH,CONTROL_AUDIO \
+                    --ssh "$scratch/bin/ssh" --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" "''${2:-}"
+              }
+
+              # A television that does not answer.
+              "$python" "$script" "$scratch/silent" --host 192.168.1.10 --identity /dev/null --fingerprint "$fingerprint" \
+                --title Television --permissions LAUNCH --ssh "$scratch/bin/ssh" \
+                --keyscan ${pkgs.coreutils}/bin/false --keygen "$scratch/bin/ssh-keygen" > "$scratch/silent.out" 2>&1
+              test $? = 0
+              grep -q "no SSH answer from 192.168.1.10" "$scratch/silent.out"
+              test -e "$scratch/silent/television/client_key"
+              test "$(stat -c %a "$scratch/silent/television/client_key")" = 600
+              test ! -e "$scratch/silent/.storage/core.config_entries"
+
+              # The first pairing.
+              step "$scratch/first" > "$scratch/first.out" 2>&1
+              test $? = 0
+              grep -q "pairing record was written" "$scratch/first.out"
+              grep -q "config entry was added" "$scratch/first.out"
+              key=$(cat "$scratch/first/television/client_key")
+              test "''${#key}" = 32
+              test "$(cat "$scratch/first/television/registered_key")" = "$key"
+              test "$(stat -c %a "$scratch/first/.storage/core.config_entries")" = 600
+              "$python" - "$scratch/first/.storage/core.config_entries" "$key" <<'CHECK'
+              import json, sys
+              document = json.load(open(sys.argv[1]))
+              entries = [e for e in document["data"]["entries"] if e["domain"] == "webostv"]
+              assert document["key"] == "core.config_entries"
+              assert len(entries) == 1, entries
+              entry = entries[0]
+              assert entry["data"] == {"host": "192.168.1.10", "client_secret": sys.argv[2]}, entry
+              assert entry["title"] == "Television" and entry["source"] == "user" and entry["disabled_by"] is None
+              assert len(entry["entry_id"]) == 26 and entry["entry_id"].isalnum(), entry["entry_id"]
+              CHECK
+              grep -q -- "-a com.webos.service.secondscreen.gateway luna://com.palm.db/put" "$scratch/ssh.log"
+              grep -q -- "-o StrictHostKeyChecking=yes" "$scratch/ssh.log"
+              grep -q -- "-tt" "$scratch/ssh.log"
+
+              # A second run changes nothing and says nothing.
+              sleep 1
+              before=$(stat -c %Y "$scratch/first/.storage/core.config_entries")
+              : > "$LOG"
+              step "$scratch/first" > "$scratch/again.out" 2>&1
+              test $? = 0
+              test -z "$(cat "$scratch/again.out")"
+              test "$(stat -c %Y "$scratch/first/.storage/core.config_entries")" = "$before"
+              test ! -e "$LOG"
+
+              # A new key: the entry carries it, and Home Assistant is stopped for the write and started after it.
+              printf '%032x' 1234567 > "$scratch/first/television/client_key"
+              : > "$LOG"
+              step "$scratch/first" --around-service home-assistant.service > "$scratch/newkey.out" 2>&1
+              test $? = 0
+              grep -q "now carries the television's key" "$scratch/newkey.out"
+              grep -q "was stopped and started" "$scratch/newkey.out"
+              test "$(sed -n '1p' "$LOG" | cut -c1-40)" = "systemctl stop home-assistant.service"
+              test "$(grep -c '^systemctl start home-assistant.service' "$LOG")" = 1
+              newkey=$(cat "$scratch/first/television/client_key")
+              grep -q "\"client_secret\": \"$newkey\"" "$scratch/first/.storage/core.config_entries"
+              test "$(cat "$scratch/first/television/registered_key")" = "$newkey"
+
+              # A host key that is not the tree's: nothing is sent.
+              : > "$LOG"
+              FINGERPRINT=SHA256:another "$python" "$script" "$scratch/other" --host 192.168.1.10 --identity /dev/null \
+                --fingerprint "$fingerprint" --title Television --permissions LAUNCH --ssh "$scratch/bin/ssh" \
+                --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" > "$scratch/other.out" 2>&1
+              test $? = 0
+              grep -q "presents host key SHA256:another" "$scratch/other.out"
+              test ! -e "$LOG"
+              test ! -e "$scratch/other/.storage/core.config_entries"
+
+              # A broken store fails without changing anything.
+              mkdir -p "$scratch/broken/.storage" "$scratch/broken/television"
+              printf 'not json' > "$scratch/broken/.storage/core.config_entries"
+              printf '%032x' 7654321 > "$scratch/broken/television/client_key"
+              cp "$scratch/broken/television/client_key" "$scratch/broken/television/registered_key"
+              step "$scratch/broken" > "$scratch/broken.out" 2>&1
+              test $? = 1
+              grep -q "nothing was changed" "$scratch/broken.out"
+              test "$(cat "$scratch/broken/.storage/core.config_entries")" = "not json"
+
+              touch $out
+            '';
+
         # home-assistant zones selftest (2026-12-17): the script that
         # writes the sops-declared GPS zones into Home Assistant's zone
         # store. A fresh store, a merge that keeps a zone the owner made
