@@ -4,12 +4,12 @@
 
 ## How it works
 
-| Unit                             | What it does                                                                                                                                                                              |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `paperless-facts.service`        | The API (`127.0.0.1:8124`, `Type=notify`). Every request opens `ledger.jsonl` itself, so a sweep needs no restart. Routes: `/healthz`, `/api/status`, `/api/documents/{id}/facts`, `/api/census`, `/api/review` |
-| `paperless-facts-token.service`  | Mints a Paperless API token at run time (`drf_create_token` as the paperless user, tmpfs-only, no sops; the paperless-gpt pattern) into `/run/paperless-facts/token` (0400, service user)     |
-| `paperless-facts-sync.service`   | Two steps: `snapshot` (copy every document of the instance into `/var/lib/paperless-facts/corpus`), then `sweep --resume` (read the documents not yet read in this mode and pipeline into the ledger) |
-| `paperless-facts-sync.timer`     | Hourly at `:17`, `Persistent`, so a run missed over a downtime catches up at the next boot                                                                                 |
+| Unit                            | What it does                                                                                                                                                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paperless-facts.service`       | The API (`127.0.0.1:8124`, `Type=notify`). Every request opens `ledger.jsonl` itself, so a sweep needs no restart. Routes: `/healthz`, `/api/status`, `/api/documents/{id}/facts`, `/api/census`, `/api/review` |
+| `paperless-facts-token.service` | Mints a Paperless API token at run time (`drf_create_token` as the paperless user, tmpfs-only, no sops; the paperless-gpt pattern) into `/run/paperless-facts/token` (0400, service user)                       |
+| `paperless-facts-sync.service`  | Two steps: `snapshot` (copy every document of the instance into `/var/lib/paperless-facts/corpus`), then `sweep --resume` (read the documents not yet read in this mode and pipeline into the ledger)           |
+| `paperless-facts-sync.timer`    | Hourly at `:17`, `Persistent`, so a run missed over a downtime catches up at the next boot                                                                                                                      |
 
 - **The token is create-only within a boot.** `drf_create_token` always adds a token, so the mint keeps an existing token until the file is gone (`/run` is tmpfs: one new token per boot, none per deploy).
 - **The roster is the company master data, read at run time.** The sync unit bind-mounts `/home/lars/projects/company-master-data/data/companies` read-only at `/run/paperless-facts-roster`. Without it a tax ID of the owner's entities is one the document lists without a role, so an empty or missing roster fails the sync before anything is read.
@@ -18,20 +18,20 @@
 
 ## Integration surfaces
 
-| Surface               | Where                                                                        | Notes                                                                                                         |
-| --------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| flake input           | `flake.nix` (`paperless-facts`, `git+ssh://git@github.com/LarsArtmann/paperless-facts?ref=refs/heads/master`) | master-tracking float; the GitHub twin of the Forgejo-primary repository                                    |
-| package               | `inputs.paperless-facts.packages.<system>.paperless-facts`                    | built by the upstream flake (its own `vendorHash.nix`)                                                       |
-| module                | `modules/nixos/services/paperless-facts.nix` (enabled in `configuration.nix`) | `services.paperless-facts.{enable,package,port,user,group,roster,timerOnCalendar}`                                      |
-| port                  | `lib/ports.nix` (`paperless-facts` = 8124)                                    | loopback only                                                                                                 |
-| vHost                 | registry entry, `vHost.layer = "protected"`                                  | oauth2-proxy forward-auth outside the LAN, LAN bypass: the API has no sign-in of its own                     |
-| DNS                   | `platforms/common/dns-local.nix` (`paperless-facts`)                         | resolves on evo-x2 and its failover peer                                                                      |
-| dashboard tile        | "Paperless Facts", group Finance, `paperless-ngx.png`                        | links to `https://paperless-facts.home.lan`                                                                   |
-| Gatus                 | "Paperless Facts health" (`/healthz`), "Paperless Facts ledger" (`/api/review`, 200 with a `documents` body) | the second is red until the first sync has read the corpus                                          |
-| catalog               | `services.catalog.paperless-facts`                                            | platform truth (ADR-008)                                                                                      |
-| guards                | `checks.x86_64-linux.paperless-facts-units` and `paperless-facts-cli`        | the unit contract and the flags of the locked binary                                                          |
-| CI                    | `.forgejo/workflows/ci.yml` in the repository (build, vet, race tests) and the Hydra jobset `paperless-facts` (`services.hydra-ci.jobsets`) | the jobset builds the flake's checks from the Forgejo mirror                                                 |
-| mirror                | `services.forgejo.canonicalRepos` (`paperless-facts`)                        | phase 5 attaches the GitHub push mirror on the deploy that carries the entry                                 |
+| Surface        | Where                                                                                                                                       | Notes                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| flake input    | `flake.nix` (`paperless-facts`, `git+ssh://git@github.com/LarsArtmann/paperless-facts?ref=refs/heads/master`)                               | master-tracking float; the GitHub twin of the Forgejo-primary repository                 |
+| package        | `inputs.paperless-facts.packages.<system>.paperless-facts`                                                                                  | built by the upstream flake (its own `vendorHash.nix`)                                   |
+| module         | `modules/nixos/services/paperless-facts.nix` (enabled in `configuration.nix`)                                                               | `services.paperless-facts.{enable,package,port,user,group,roster,timerOnCalendar}`       |
+| port           | `lib/ports.nix` (`paperless-facts` = 8124)                                                                                                  | loopback only                                                                            |
+| vHost          | registry entry, `vHost.layer = "protected"`                                                                                                 | oauth2-proxy forward-auth outside the LAN, LAN bypass: the API has no sign-in of its own |
+| DNS            | `platforms/common/dns-local.nix` (`paperless-facts`)                                                                                        | resolves on evo-x2 and its failover peer                                                 |
+| dashboard tile | "Paperless Facts", group Finance, `paperless-ngx.png`                                                                                       | links to `https://paperless-facts.home.lan`                                              |
+| Gatus          | "Paperless Facts health" (`/healthz`), "Paperless Facts ledger" (`/api/review`, 200 with a `documents` body)                                | the second is red until the first sync has read the corpus                               |
+| catalog        | `services.catalog.paperless-facts`                                                                                                          | platform truth (ADR-008)                                                                 |
+| guards         | `checks.x86_64-linux.paperless-facts-units` and `paperless-facts-cli`                                                                       | the unit contract and the flags of the locked binary                                     |
+| CI             | `.forgejo/workflows/ci.yml` in the repository (build, vet, race tests) and the Hydra jobset `paperless-facts` (`services.hydra-ci.jobsets`) | the jobset builds the flake's checks from the Forgejo mirror                             |
+| mirror         | `services.forgejo.canonicalRepos` (`paperless-facts`)                                                                                       | phase 5 attaches the GitHub push mirror on the deploy that carries the entry             |
 
 ## Ops
 
