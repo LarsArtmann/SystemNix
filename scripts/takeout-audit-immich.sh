@@ -252,7 +252,7 @@ list_zip() {
 classify() {
   # $1 work dir, $2 optional path prefix (a zip holds every product; only
   # members under the prefix are the Google Photos product)
-  local work=$1 only=${2-} key rank rest
+  local work=$1 only=${2-} key rest
   : >"$work/media.loc"
   : >"$work/sides"
   awk -F '\t' -v re="${MEDIA_RE//\\/\\\\}" -v only="$only" -v media="$work/media.loc" -v side="$work/sides" \
