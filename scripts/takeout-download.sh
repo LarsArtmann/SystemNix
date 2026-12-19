@@ -185,7 +185,8 @@ html_escape() {
 # carries the signed download URLs: it lives in the staging root at 0600 and
 # nowhere else. render_page is also the end of ingest-html.
 render_page() {
-  local root=$1 out=$root/download-all.html nurls nparts
+  local root=$1
+  local out=$root/download-all.html nurls nparts
   [ -s "$root/urls.txt" ] || die "no $root/urls.txt to render (owner handoff first: urls.txt, or links.html + ingest-html)"
   [ -s "$root/parts.tsv" ] || die "no $root/parts.tsv (run init or ingest-html first)"
   nurls=$(grep -c '^[[:space:]]*https\?://' "$root/urls.txt" || true)
@@ -210,7 +211,7 @@ button { font: inherit; padding: .4em 1em; cursor: pointer; }
 CSS
       printf '<h1>Takeout: %d parts, in order</h1>\n' "$nparts"
       printf '<p class="warn"><b>Before clicking:</b> set this browser download folder to<br><code>%s</code></p>\n' "$(html_escape <<<"$root/zips")"
-      printf '<p><button id="all" type="button">Download all %d parts</button><span id="progress"></span><br>\n<small>The browser asks once whether this page may download several files: allow it. Each part starts a few seconds after the one before. The single links above and below stay the fallback.</small></p>\n<ol>\n' "$nparts"
+      printf '<p><button id="all" type="button">Download all %d parts</button><span id="progress"></span><br>\n<small>The browser asks once whether this page may download several files: allow it. Each part starts a few seconds after the one before. The single links in the list stay the fallback.</small></p>\n<ol>\n' "$nparts"
       # part i of parts.tsv pairs with link i of urls.txt (both in Takeout page order)
       paste -d '\t' <(grep '^[[:space:]]*https\?://' "$root/urls.txt") \
         <(awk -F'\t' 'NF && !/^#/ { print $2 "\t" $3 }' "$root/parts.tsv") |
