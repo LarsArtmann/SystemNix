@@ -1,0 +1,378 @@
+/* The screen of the television: read from three metres, in the colours of
+   the owner's desktop (Catppuccin Mocha, lavender accent). Everything is
+   sized from the height of the screen, so it is the same on a 720, a 1080
+   and a 2160 pixel viewport. */
+
+@font-face {
+  font-family: "Inter";
+  src: url("/static/font.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --crust: #11111b;
+  --mantle: #181825;
+  --surface: #313244;
+  --outline: #585b70;
+  --faint: #9399b2;
+  --muted: #a6adc8;
+  --soft: #bac2de;
+  --text: #cdd6f4;
+  --lavender: #b4befe;
+  --sky: #89dceb;
+  --red: #f38ba8;
+  --column: minmax(26rem, 1fr);
+}
+
+html {
+  /* Small on a short or narrow screen, never wider than 3.4 % of the width. */
+  font-size: min(2.2vh, 3.4vw);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--crust);
+  color: var(--text);
+  font-family: "Inter", system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Five percent free on every side: what a television cuts off at its edges. */
+.screen {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 5vh 5vw;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) var(--column);
+  grid-template-rows: 1fr auto auto;
+  column-gap: 6vw;
+}
+
+.left {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+/* The clock is the one bold thing on the screen. */
+.time {
+  margin: -2.4vh 0 0 -0.6vw;
+  font-size: 27vh;
+  font-weight: 200;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.colon {
+  display: inline-block;
+  color: var(--lavender);
+  transform: translateY(-0.9vh);
+  transition: opacity 0.5s ease-in-out;
+}
+
+.colon.is-off {
+  opacity: 0.25;
+}
+
+.day {
+  margin: 0 0 0 0.5vw;
+  font-size: 2rem;
+  color: var(--muted);
+}
+
+.weather {
+  margin-top: 4vh;
+}
+
+.now {
+  margin: 0;
+  font-weight: 300;
+  line-height: 1.1;
+}
+
+.degrees {
+  font-size: 5.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.words {
+  margin-left: 1.6rem;
+  font-size: 2.6rem;
+  color: var(--muted);
+}
+
+.summary {
+  margin: 0.5rem 0 0;
+  font-size: 1.6rem;
+  color: var(--muted);
+}
+
+.days {
+  list-style: none;
+  margin: 2rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.day {
+  margin: 0 4rem 0 0;
+}
+
+.day-name,
+.day-words,
+.day-range,
+.day-rain {
+  display: block;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.day-name {
+  font-size: 1.4rem;
+  color: var(--faint);
+}
+
+.day-words {
+  font-size: 1.7rem;
+}
+
+.day-range {
+  font-size: 1.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-rain {
+  font-size: 1.3rem;
+  color: var(--sky);
+}
+
+/* The ledger: what home reports, one line each, grouped by a rule. */
+.ledger {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  min-width: 0;
+}
+
+.group + .group {
+  margin-top: 2.6vh;
+  padding-top: 2.2vh;
+  border-top: 1px solid var(--surface);
+}
+
+.group-name {
+  margin: 0 0 0.5rem;
+  font-size: 1.45rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.readings {
+  margin: 0;
+}
+
+.reading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.32rem 0;
+  font-size: 1.8rem;
+}
+
+.reading dt {
+  color: var(--soft);
+}
+
+.reading .value {
+  margin: 0 0 0 2rem;
+  white-space: nowrap;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  margin-left: 0.4em;
+  font-size: 0.75em;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+/* The buttons, in one band under everything. */
+.controls {
+  grid-column: 1 / 3;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 3vh;
+  padding-top: 3vh;
+  border-top: 1px solid var(--surface);
+}
+
+.button {
+  font: inherit;
+  font-size: 1.7rem;
+  min-height: 2.2rem;
+  min-width: 2.2rem;
+  margin: 0.4rem 1rem 0.4rem 0;
+  padding: 0.5rem 1.6rem;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--lavender);
+}
+
+.button[aria-pressed="true"] {
+  background: var(--lavender);
+  border-color: var(--lavender);
+  color: var(--crust);
+}
+
+.button[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button.symbol {
+  padding: 0.5rem 1.2rem;
+  font-size: 1.9rem;
+}
+
+:focus {
+  outline: 0.25rem solid var(--lavender);
+  outline-offset: 0.2rem;
+}
+
+.announce {
+  display: flex;
+  flex: 1 1 30rem;
+  min-width: 24rem;
+  margin: 0.4rem 1rem 0.4rem 0;
+}
+
+.announce input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-size: 1.6rem;
+  margin: 0;
+  padding: 0.5rem 1.3rem;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  background: var(--mantle);
+  color: var(--text);
+}
+
+.announce input::placeholder {
+  color: var(--faint);
+}
+
+.announce .button {
+  margin-left: 0.8rem;
+}
+
+.media {
+  display: flex;
+  align-items: center;
+  margin: 0.4rem 0;
+}
+
+.media-state {
+  margin: 0 1.2rem 0 0.4rem;
+  font-size: 1.4rem;
+  color: var(--muted);
+}
+
+.status {
+  grid-column: 1 / 3;
+  grid-row: 3;
+  min-height: 2.4rem;
+  margin-top: 1.2vh;
+  font-size: 1.4rem;
+  color: var(--muted);
+}
+
+.notice,
+.problems p {
+  margin: 0.2rem 0;
+}
+
+.problems {
+  color: var(--red);
+}
+
+.noscript {
+  padding: 5vh 5vw;
+  font-size: 2rem;
+}
+
+/* A narrow window (a phone held upright, a small player) gets one column. */
+@media (max-width: 64rem) {
+  .screen {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+  }
+
+  .left,
+  .ledger,
+  .controls,
+  .status {
+    grid-column: 1;
+  }
+
+  .left {
+    grid-row: 1;
+  }
+
+  .ledger {
+    grid-row: 2;
+    margin-top: 4vh;
+  }
+
+  .controls {
+    grid-row: 3;
+  }
+
+  .status {
+    grid-row: 4;
+  }
+
+  .time {
+    font-size: 22vw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .colon {
+    transition: none;
+  }
+}

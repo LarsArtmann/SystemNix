@@ -1,0 +1,285 @@
+/* The page of the television. The server sends whole snapshots of what to
+   show (event stream); this file places them and sends the buttons' orders
+   back. It builds every element once and only changes text afterwards, so a
+   button that has the remote's focus keeps it. */
+(function () {
+  'use strict';
+
+  var model = null;
+  var receivedAt = 0;
+  var built = {};
+  var noticeTimer = null;
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function put(id, value) {
+    var node = byId(id);
+    if (node && node.textContent !== value) {
+      node.textContent = value;
+    }
+  }
+
+  function make(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined && text !== null) {
+      node.textContent = text;
+    }
+    return node;
+  }
+
+  /* A child of the parent that exists once under its key. */
+  function kept(parent, key, tag, className) {
+    if (!built[key]) {
+      built[key] = make(tag, className);
+      parent.appendChild(built[key]);
+    }
+    return built[key];
+  }
+
+  function setText(node, value) {
+    if (node.textContent !== value) {
+      node.textContent = value;
+    }
+  }
+
+  function two(value) {
+    return value < 10 ? '0' + value : String(value);
+  }
+
+  /* The clock: home's time, from the server's clock, ticking on its own. */
+  function tick() {
+    if (!model) {
+      return;
+    }
+    var home = new Date(Date.parse(model.generated) + (Date.now() - receivedAt) + model.minutesEast * 60000);
+    var seconds = home.getUTCSeconds();
+    put('hour', two(home.getUTCHours()));
+    put('minute', two(home.getUTCMinutes()));
+    byId('colon').classList.toggle('is-off', seconds % 2 === 1);
+  }
+
+  function renderWeather(weather) {
+    byId('weather').hidden = !weather.available;
+    if (!weather.available) {
+      return;
+    }
+    put('temperature', weather.temperature);
+    put('words', weather.words);
+    put('summary', weather.summary);
+    var days = byId('days');
+    var list = weather.days || [];
+    for (var index = 0; index < list.length; index += 1) {
+      var day = list[index];
+      var item = kept(days, 'day' + index, 'li', 'day');
+      setText(kept(item, 'day-name' + index, 'span', 'day-name'), day.name);
+      setText(kept(item, 'day-words' + index, 'span', 'day-words'), day.words);
+      setText(kept(item, 'day-range' + index, 'span', 'day-range'), day.range);
+      var rain = kept(item, 'day-rain' + index, 'span', 'day-rain');
+      setText(rain, day.rain >= 20 ? day.rain + ' % rain' : '');
+    }
+  }
+
+  function renderLedger(groups) {
+    var ledger = byId('ledger');
+    var list = groups || [];
+    for (var g = 0; g < list.length; g += 1) {
+      var group = list[g];
+      var section = kept(ledger, 'group' + g, 'section', 'group');
+      setText(kept(section, 'group-name' + g, 'h2', 'group-name'), group.name);
+      var readings = kept(section, 'readings' + g, 'dl', 'readings');
+      var rows = group.readings || [];
+      for (var r = 0; r < rows.length; r += 1) {
+        var reading = rows[r];
+        var row = kept(readings, 'row' + g + '-' + r, 'div', 'reading');
+        setText(kept(row, 'label' + g + '-' + r, 'dt', null), reading.label);
+        var value = kept(row, 'value' + g + '-' + r, 'dd', 'value');
+        setText(kept(value, 'figure' + g + '-' + r, 'span', 'figure'), reading.value);
+        setText(kept(value, 'unit' + g + '-' + r, 'span', 'unit'), reading.unit || '');
+      }
+    }
+  }
+
+  function button(parent, key, text, attributes) {
+    var node = kept(parent, key, 'button', 'button');
+    node.type = 'button';
+    for (var name in attributes) {
+      if (Object.prototype.hasOwnProperty.call(attributes, name)) {
+        node.setAttribute(name, attributes[name]);
+      }
+    }
+    setText(node, text);
+    return node;
+  }
+
+  function renderControls() {
+    var controls = byId('controls');
+    var toggles = model.toggles || [];
+    for (var t = 0; t < toggles.length; t += 1) {
+      var toggle = toggles[t];
+      var node = button(controls, 'toggle' + t, toggle.label, {
+        'data-kind': 'toggle',
+        'data-entity': toggle.entity,
+        'aria-pressed': toggle.on ? 'true' : 'false'
+      });
+      node.disabled = !toggle.available;
+    }
+
+    var scripts = model.scripts || [];
+    for (var s = 0; s < scripts.length; s += 1) {
+      var script = scripts[s];
+      var run = button(controls, 'script' + s, script.label, {
+        'data-kind': 'script',
+        'data-entity': script.entity
+      });
+      run.disabled = !script.available;
+    }
+
+    if (model.announce) {
+      var form = kept(controls, 'announce', 'form', 'announce');
+      var field = kept(form, 'announce-label', 'label', 'visually-hidden');
+      field.setAttribute('for', 'say');
+      setText(field, model.announce.label);
+      var input = kept(form, 'announce-input', 'input', null);
+      input.id = 'say';
+      input.type = 'text';
+      input.maxLength = 500;
+      input.autocomplete = 'off';
+      input.placeholder = model.announce.label;
+      var send = kept(form, 'announce-send', 'button', 'button');
+      send.type = 'submit';
+      send.textContent = 'Say it';
+    }
+
+    var media = byId('controls-media');
+    if (model.media) {
+      if (!media) {
+        media = make('div', 'media');
+        media.id = 'controls-media';
+        controls.appendChild(media);
+      }
+      var player = model.media;
+      var power = button(media, 'media-power', player.on ? 'Turn off' : 'Turn on', {
+        'data-kind': 'media',
+        'data-action': player.on ? 'turn_off' : 'turn_on'
+      });
+      power.classList.add('symbol');
+      button(media, 'media-down', '−', { 'data-kind': 'media', 'data-action': 'volume_down' }).classList.add('symbol');
+      button(media, 'media-up', '+', { 'data-kind': 'media', 'data-action': 'volume_up' }).classList.add('symbol');
+      button(media, 'media-mute', player.muted ? 'Muted' : 'Mute', { 'data-kind': 'media', 'data-action': 'volume_mute' });
+      button(media, 'media-pause', 'Play or pause', { 'data-kind': 'media', 'data-action': 'play_pause' });
+      var state = player.title || player.app || player.state;
+      var volume = player.volume >= 0 ? ' ' + player.volume + ' %' : '';
+      setText(kept(media, 'media-state', 'p', 'media-state'), state + volume);
+    } else if (media) {
+      media.hidden = true;
+    }
+  }
+
+  function renderProblems() {
+    var holder = byId('problems');
+    var list = model.problems || [];
+    for (var index = 0; index < list.length; index += 1) {
+      setText(kept(holder, 'problem' + index, 'p', null), list[index]);
+    }
+    for (var extra = list.length; byId('problems').children.length > extra; extra += 1) {
+      delete built['problem' + extra];
+      holder.removeChild(holder.lastChild);
+    }
+  }
+
+  function render(next) {
+    model = next;
+    receivedAt = Date.now();
+    document.title = model.title || 'Home';
+    put('date', model.date);
+    renderWeather(model.weather || {});
+    renderLedger(model.groups);
+    renderControls();
+    renderProblems();
+    tick();
+  }
+
+  function notice(text) {
+    put('notice', text);
+    if (noticeTimer) {
+      clearTimeout(noticeTimer);
+    }
+    noticeTimer = setTimeout(function () {
+      put('notice', '');
+    }, 6000);
+  }
+
+  function post(path, body) {
+    fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (response) {
+      if (!response.ok) {
+        throw new Error(response.status);
+      }
+    }).catch(function () {
+      notice('That did not go through. Home Assistant may be starting, or the screen lost its connection.');
+    });
+  }
+
+  byId('controls').addEventListener('click', function (event) {
+    var target = event.target;
+    while (target && target !== this && !(target instanceof HTMLButtonElement)) {
+      target = target.parentNode;
+    }
+    if (!(target instanceof HTMLButtonElement) || target.disabled || target.type === 'submit') {
+      return;
+    }
+    var kind = target.getAttribute('data-kind');
+    if (kind === 'toggle' || kind === 'script') {
+      post('/api/' + kind, { entity: target.getAttribute('data-entity') });
+    } else if (kind === 'media') {
+      post('/api/media', { action: target.getAttribute('data-action') });
+    }
+  });
+
+  byId('controls').addEventListener('submit', function (event) {
+    if (!event.target || event.target.className.indexOf('announce') < 0) {
+      return;
+    }
+    event.preventDefault();
+    var input = byId('say');
+    var message = input.value.trim();
+    if (message === '') {
+      return;
+    }
+    input.value = '';
+    post('/api/announce', { message: message });
+  });
+
+  window.addEventListener('online', function () {
+    source.close();
+    source = listen();
+  });
+
+  var source = listen();
+
+  function listen() {
+    var stream = new EventSource('/events');
+    stream.addEventListener('snapshot', function (event) {
+      render(JSON.parse(event.data));
+    });
+    stream.onerror = function () {
+      /* The browser reconnects by itself; the line says what is happening meanwhile. */
+      notice('The connection to the server of this screen is lost; it reconnects by itself.');
+    };
+    stream.onopen = function () {
+      put('notice', '');
+    };
+    return stream;
+  }
+
+  setInterval(tick, 250);
+  tick();
+}());

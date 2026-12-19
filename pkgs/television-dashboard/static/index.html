@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Home</title>
+  <link rel="preload" href="/static/font.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main class="screen">
+    <div class="left">
+      <section class="clock" aria-label="The time at home">
+        <p class="time"><span class="hours" id="hour">––</span><span class="colon" id="colon">:</span><span class="hours" id="minute">––</span></p>
+        <p class="day" id="date"></p>
+      </section>
+      <section class="weather" id="weather" hidden aria-label="The weather at home">
+        <p class="now"><span class="degrees" id="temperature"></span><span class="words" id="words"></span></p>
+        <p class="summary" id="summary"></p>
+        <ul class="days" id="days"></ul>
+      </section>
+    </div>
+
+    <section class="ledger" id="ledger" aria-label="What home reports"></section>
+
+    <section class="controls" id="controls" aria-label="Controls"></section>
+
+    <footer class="status">
+      <p class="notice" id="notice" role="status"></p>
+      <div class="problems" id="problems"></div>
+    </footer>
+  </main>
+  <noscript><p class="noscript">This screen needs JavaScript: it shows what Home Assistant knows, live.</p></noscript>
+</body>
+</html>
