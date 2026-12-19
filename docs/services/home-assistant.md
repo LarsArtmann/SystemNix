@@ -490,6 +490,7 @@ After a scan read `tag.<id without dashes>` in the recorder: its state is the ti
 - **A `template` device tracker takes `in_zones`, or `latitude` and `longitude`, never a `value_template`** (`Either 'in_zones' or both 'latitude' and 'longitude' must be specified`).
 - **`POST /api/template` takes a JSON body**, `{"template": "..."}` with `Content-Type: application/json`; a text body is a 400 (`Invalid JSON specified`). Jinja test names are lower case there: `is not none`; `is not None` is `No test named 'None' found`.
 - **A scratch instance needs the environment of the deployed unit.** Its `PYTHONPATH` carries `hass_frontend` and the components' packages, and a bare `hass` of the package fails on both (`No module named 'hass_frontend'`). `systemd-run -E` refuses them (`Cannot assign environment variable ... Invalid argument`); a wrapper script that exports the unit's `Environment=` lines and then execs `hass` works.
+- **The history API answers only the first day of a longer window** (2026-12-19, 2026.12.2, reads on two entities): `GET /api/history/period/<start>` without an end time returned the rows of the first 24 hours only. `sensor.tv_state` since 2026-12-17 00:00 ended at its change of 18:58:41; its change to `absent` of 2026-12-19 08:37:35 was missing from every window that began before 2026-12-18 09:00 and present in every window that began after it; `sensor.metered_plug_power` since 2026-12-18 00:00 ended at 20:56:26. A change a wide window does not show was still recorded: read one day per request.
 
 ## Verify by hand
 
