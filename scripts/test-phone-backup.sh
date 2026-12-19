@@ -325,7 +325,7 @@ real="@REAL_FIND@"
 hidden="${FAKE_PHONE_HIDDEN:-}"
 start="$1"
 shift
-prune=() entry depth_one=0 previous=""
+prune=() depth_one=0 previous=""
 for entry in "$@"; do
   if [ "$previous" = -maxdepth ] && [ "$entry" = 1 ]; then depth_one=1; fi
   previous="$entry"
