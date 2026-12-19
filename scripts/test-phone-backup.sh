@@ -538,6 +538,7 @@ make_phone_tree() {
 
 CASE_DIR="" CASE_OUT="" CASE_RC=0 RUN_N=0 DEST=""
 BACKUP_ENV_ARGS=()
+ARRIVED=0
 
 new_case() {
   CASE_DIR="$WORK/$1"
@@ -979,7 +980,7 @@ case_signal() {
   # stands in for Ctrl-C: a background job of a script ignores SIGINT, a
   # script in the foreground of a terminal gets it.
   echo 1 >"$CASE_DIR/hang-after"
-  local pid waited=0 logged=0 arrived
+  local pid waited=0 logged=0
   RUN_N=$((RUN_N + 1))
   CASE_OUT="$CASE_DIR/stdout-$RUN_N.txt"
   # The watchdog is set far out: only the signal ends the pull that hangs.
