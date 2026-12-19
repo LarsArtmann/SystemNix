@@ -492,7 +492,7 @@ selftest() {
 
   asset() {
     # id content exif-date [lat lon [description favorite]]
-    local gps="" desc=${5:-} fav=${6:-false}
+    local gps="" desc=${6:-} fav=${7:-false}
     [ -n "${4:-}" ] && gps=",\"latitude\":$4,\"longitude\":$5"
     printf '{"id":"%s","checksum":"%s","fileCreatedAt":"2020-09-13T12:26:40.000Z","exifInfo":{"dateTimeOriginal":"%s"%s},"description":"%s","isFavorite":%s,"isArchived":false}' \
       "$1" "$(b64_of "$2")" "$3" "$gps" "$desc" "$fav"
