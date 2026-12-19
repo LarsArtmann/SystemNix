@@ -45,18 +45,20 @@ let
   };
 
   # ---- Python: uv2nix virtualenv from uv.lock ----
-  # Eval reads the workspace metadata from the IN-TREE copies under
-  # ./geometrikks-metadata/, never from patchedSrc: loadWorkspace forces
-  # the patched FOD at evaluation (import-from-derivation), and Hydra's
-  # evaluator runs with allow-import-from-derivation disabled — that made
-  # the systemnix-evaluates jobset fail ("cannot build ...-src.drv^out
-  # during evaluation", first observed 2026-12-19). Same bytes as the
-  # v0.19.0 source (diffed against both the pristine and the patched
-  # store paths); the BUILD still consumes patchedSrc elsewhere, so the
-  # readability patch keeps reaching every file it patches.
-  # On a version bump: re-sync both metadata files from the new tag.
+  # The workspaceRoot MUST be the full patchedSrc, not a metadata-only
+  # dir: uv2nix derives the workspace member's WHEEL BUILD source from
+  # workspaceRoot, so a pyproject.toml+uv.lock dir alone makes
+  # hatchling build an empty project (proven live 2026-12-19: the
+  # geometrikks-0.19.0 build died in build_wheel under
+  # /build/geometrikks-metadata). The eval-time read of those two files
+  # from the patched FOD is import-from-derivation; Hydra's evaluator
+  # carries allow_import_from_derivation = true for exactly this class
+  # (modules/nixos/services/hydra.nix evaluatorSettings, the monitor365
+  # prepared-source is the structural sibling). If IFD is ever revoked
+  # again, vendor the two files in-tree AND redirect the member build
+  # with `geometrikks.overrideAttrs (old: { src = patchedSrc; })`.
   workspace = uv2nix.lib.workspace.loadWorkspace {
-    workspaceRoot = ./geometrikks-metadata;
+    workspaceRoot = patchedSrc;
   };
 
   overlay = workspace.mkPyprojectOverlay {
