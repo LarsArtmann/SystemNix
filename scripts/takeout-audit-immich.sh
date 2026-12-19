@@ -138,7 +138,8 @@ B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 # directory, name = media name + "." ... + ".json"; a supplemental-metadata
 # sidecar wins, then the shortest name).
 CLASSIFY_AWK='
-  { p = $2; n = split(p, parts, "/"); f = parts[n]; dir = substr(p, 1, length(p) - length(f) - 1)
+  { if (only != "" && index($2, only) != 1) { skipped++; next }
+    p = $2; n = split(p, parts, "/"); f = parts[n]; dir = substr(p, 1, length(p) - length(f) - 1)
     if (f ~ /\.json$/) {
       s = f; sub(/\.json$/, "", s)
       if (s ~ /\.supplemental-metadata$/) { rank = 0; sub(/\.supplemental-metadata$/, "", s) }
@@ -247,10 +248,12 @@ list_zip() {
 # Reads $work/all.tsv (container<TAB>path). Writes media.loc (container<TAB>path
 # of every media file) and fills SIDE[key] = container<TAB>path of the sidecar.
 classify() {
-  local work=$1 key rank rest
+  # $1 work dir, $2 optional path prefix (a zip holds every product; only
+  # members under the prefix are the Google Photos product)
+  local work=$1 only=${2-} key rank rest
   : >"$work/media.loc"
   : >"$work/sides"
-  awk -F '\t' -v re="${MEDIA_RE//\\/\\\\}" -v media="$work/media.loc" -v side="$work/sides" \
+  awk -F '\t' -v re="${MEDIA_RE//\\/\\\\}" -v only="$only" -v media="$work/media.loc" -v side="$work/sides" \
     "$CLASSIFY_AWK" "$work/all.tsv" || die "classification failed"
   [ -s "$work/media.loc" ] || die "no media files under the Google Photos product (zero media is never a pass)"
   SIDE=()
@@ -533,7 +536,7 @@ dir=@FX@/pages
 body=; prev=; hdr=
 for a in "$@"; do
   [ "$prev" = "-d" ] && body=$a
-  case $a in -H@*) hdr=${a#-H@} ;; esac
+  case $a in @*) hdr=${a#@} ;; esac
   prev=$a
 done
 printf '%s\n' "$*" >>"$dir/calls.log"
@@ -560,7 +563,7 @@ STUB
     printf '{"assets":{"items":[%s,%s],"nextPage":"2"}}' \
       "$(asset id-a "$A" 2020-09-13T14:26:40.000+02:00 52.1 21.0 hello true)" \
       "$(asset id-b "$B" 2020-09-13T14:28:20.000+02:00)" >"$pages/page-1.json"
-    printf '{"assets":{"items":[],"nextPage":null}}' >"$pages/page-2.json"
+    printf '{"assets":{"items":[%s],"nextPage":null}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.2 21.2)" >"$pages/page-2.json"
     printf '{"assets":{"items":[%s]}}' "$(asset id-d "$D" 2020-09-13T14:31:40.000+02:00)" >"$pages/archive.json"
   }
 
