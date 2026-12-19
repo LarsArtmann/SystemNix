@@ -118,8 +118,8 @@ count_starting() {
 
 # The state the verdict gives one file.
 verdict_state() {
-  local state size mtime rel
-  while IFS=$'\t' read -r state size mtime rel; do
+  local state rel
+  while IFS=$'\t' read -r state _ _ rel; do
     if [ "$rel" = "$2" ]; then printf '%s\n' "$state"; return 0; fi
   done <"$1/_meta/verdict.tsv"
   printf 'not-in-the-verdict\n'
@@ -152,8 +152,8 @@ expect_arrived() {
 # The regular files under a directory, by count (a name with a newline is
 # one file).
 count_files() {
-  local total=0 entry
-  while IFS= read -r -d '' entry; do
+  local total=0
+  while IFS= read -r -d '' _; do
     total=$((total + 1))
   done < <(find "$1" -type f -print0 2>/dev/null)
   printf '%s\n' "$total"
@@ -643,7 +643,6 @@ case_full() {
   file_has "package:/system/priv-app/FixtureSystem/FixtureSystem.apk=com.fixture.system" "$DEST/_meta/packages-all.txt" "and every package in the other list"
   expect_eq "$(count_lines "$DEST/_meta/unlistable.txt")" 0 "nothing was kept from adb"
   expect_eq "$(count_lines "$DEST/_meta/unreached.txt")" 0 "nothing is unreached"
-  local checked
   (cd -- "$DEST" && sha256sum -c SHA256SUMS) >"$CASE_DIR/sha256-check.txt" 2>&1
   expect_eq "$(count_ok "$CASE_DIR/sha256-check.txt")" "${#BASE_FILES[@]}" "SHA256SUMS checks every file"
   file_has 'files/Documents/two\nlines.txt' "$DEST/SHA256SUMS" "the manifest escapes a name with a newline the way sha256sum reads it"
@@ -771,7 +770,6 @@ case_incremental() {
   expect_eq "$(count_starting reused "$second/_meta/verdict.tsv")" $(( ${#BASE_FILES[@]} - 3 )) "every file that did not change is a hard link"
   expect_eq "$(count_starting copied "$second/_meta/verdict.tsv")" 3 "3 files were copied"
   expect_eq "$(count_lines "$CASE_DIR/pulls.log")" 3 "exactly those 3 were asked of the phone"
-  local checked
   (cd -- "$second" && sha256sum -c SHA256SUMS) >"$CASE_DIR/sha256-check.txt" 2>&1
   expect_eq "$(count_ok "$CASE_DIR/sha256-check.txt")" "${#BASE_FILES[@]}" "the second manifest checks every file"
   expect_eq "$(sha256sum -- "$second/files/$unchanged" | cut -d' ' -f1)" "$(grep -F "  files/$unchanged" "$second/SHA256SUMS" | cut -d' ' -f1)" "the manifest's hash of a hard link is the file's hash"
@@ -820,7 +818,6 @@ case_resume() {
   expect_eq "$(count_lines "$CASE_DIR/pulls.log")" 2 "only those two were asked of the phone"
   expect_eq "$(count_starting copied "$target/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "every file is whole at the end"
   out_has "already whole from an earlier run of this date: $(( ${#BASE_FILES[@]} - 2 ))" "the plan names what the journal holds"
-  local checked
   (cd -- "$target" && sha256sum -c SHA256SUMS) >"$CASE_DIR/sha256-check.txt" 2>&1
   expect_eq "$(count_ok "$CASE_DIR/sha256-check.txt")" "${#BASE_FILES[@]}" "and the manifest checks every file"
 }
