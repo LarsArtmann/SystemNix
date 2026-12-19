@@ -93,13 +93,16 @@ type Poller struct {
 	weatherError string
 }
 
-// New makes a poller. The forecast is left out when the layout shows no
-// weather (forecast may then be nil).
+// New makes the poller, with a first snapshot that says it is waiting: the
+// screen has its shape before Home Assistant answered once. The forecast is
+// left out when the layout shows no weather (forecast may then be nil).
 func New(assistant Assistant, forecast Forecaster, file layout.Layout, cadence Cadence, logger *slog.Logger) *Poller {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Poller{assistant: assistant, forecast: forecast, file: file, cadence: cadence, logger: logger}
+	poller := &Poller{assistant: assistant, forecast: forecast, file: file, cadence: cadence, logger: logger}
+	poller.compose(time.Now())
+	return poller
 }
 
 // Current is the latest snapshot. Before the first round it is empty.
@@ -174,7 +177,14 @@ func (p *Poller) Round(ctx context.Context) Snapshot {
 			}
 		}
 	}
+	p.compose(now)
+	return p.snapshot
+}
 
+// compose makes the snapshot from what the last rounds asked and got. The
+// caller holds the lock. A picture that is the same as the one before keeps
+// its snapshot; only the readiness follows the last answer.
+func (p *Poller) compose(now time.Time) {
 	var report *weather.Report
 	if p.file.Weather {
 		report = p.report
@@ -192,16 +202,15 @@ func (p *Poller) Round(ctx context.Context) Snapshot {
 		// A model of plain strings, numbers and booleans cannot fail to
 		// marshal; if it does, the screen keeps the snapshot it had.
 		p.logger.Error("making the snapshot", "err", err)
-		return p.snapshot
+		return
 	}
 	text := string(raw)
 	if text == p.previous {
 		p.snapshot.Ready = p.statesError == ""
-		return p.snapshot
+		return
 	}
 	p.previous = text
 	p.snapshot = Snapshot{JSON: raw, Ready: p.statesError == "", Version: p.snapshot.Version + 1}
-	return p.snapshot
 }
 
 func (p *Poller) zone() *time.Location {
@@ -238,7 +247,7 @@ func clock(moment time.Time) string {
 	return moment.Format("15:04")
 }
 
-// Problems is what is wrong, for the routes that only report.
+// IsReady says whether the picture is one Home Assistant just confirmed.
 func (s Snapshot) IsReady() bool {
 	return s.Ready && len(s.JSON) > 0
 }
