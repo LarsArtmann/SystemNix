@@ -40,6 +40,7 @@ without a test list every test runs except the opt-in ones:
 knobs (environment variables):
   BENCH_RUNS=N          hyperfine runs per compression command (default 3)
   BENCH_INPUT_MIB=N     size of the two generated compression inputs (default 16)
+  BENCH_SATM_MB=N       memory stressapptest works on, in MB (default: half of MemTotal, from 256 to 8192)
   BENCH_OSSL_SECONDS=N  seconds per openssl speed algorithm (default 3)
   BENCH_UBENCH_ITER=N   unixbench iterations (default 3)
   BENCH_7ZIP_ITER=N     7-Zip benchmark iterations per dictionary size (default: 7-Zip's own)
@@ -61,6 +62,11 @@ ossl=${BENCH_OSSL_SECONDS:-3}
 ubiter=${BENCH_UBENCH_ITER:-3}
 input_mib=${BENCH_INPUT_MIB:-16}
 iter7=${BENCH_7ZIP_ITER:-}
+satm_mb=${BENCH_SATM_MB:-}
+if [[ -n $satm_mb && ! $satm_mb =~ ^[0-9]+$ ]]; then
+  echo "bench-run: BENCH_SATM_MB must be a whole number of megabytes, got '$satm_mb'" >&2
+  exit 2
+fi
 while (($#)); do
   case $1 in
     -o|--out) out=$2; shift 2 ;;
@@ -198,6 +204,7 @@ MEM=$(( $(awk '/^MemTotal/ {print $2}' /proc/meminfo) / 1024 ))
 SATM=$((MEM / 2))
 ((SATM > 8192)) && SATM=8192
 ((SATM < 256)) && SATM=256
+[[ -n $satm_mb ]] && SATM=$satm_mb
 export SATM
 SATM_THREADS=$N
 ((SATM_THREADS > 16)) && SATM_THREADS=16
@@ -259,7 +266,7 @@ store_closure() {
 
 toolchain_pin=$(cd "$(dirname "$(command -v sysbench 2>/dev/null || echo /bin/true)")/.." 2>/dev/null && pwd -P)/bench-tools-pin
 
-echo "bench-run: $N threads, ${MEM} MiB RAM, ${seconds}s per timed test, ${warmup}s warm-up, results in $out"
+echo "bench-run: $N threads, ${MEM} MiB RAM, ${seconds}s per timed test, ${warmup}s warm-up, stressapptest on ${SATM} MB, results in $out"
 {
   snap uname.txt uname -a
   snap os-release.txt cat /etc/os-release
