@@ -194,17 +194,17 @@ func (c *Client) ask(ctx context.Context, latitude, longitude float64) ([]byte, 
 	address := c.address + "?" + query.Encode()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return Report{}, fmt.Errorf("weather: %w", err)
+		return nil, fmt.Errorf("weather: %w", err)
 	}
 	request.Header.Set("Accept", "application/json")
 	response, err := c.http.Do(request)
 	if err != nil {
-		return Report{}, fmt.Errorf("weather: %w", err)
+		return nil, fmt.Errorf("weather: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(response.Body, 4<<20))
 	if err != nil {
-		return Report{}, fmt.Errorf("weather: reading the answer: %w", err)
+		return nil, fmt.Errorf("weather: reading the answer: %w", err)
 	}
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("weather: answered %s", response.Status)
