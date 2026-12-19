@@ -13,6 +13,8 @@
 #   bash scripts/takeout-download.sh <staging-dir> init     # write manifests (idempotent)
 #   bash scripts/takeout-download.sh <staging-dir> start    # download/resume all missing parts
 #   bash scripts/takeout-download.sh <staging-dir> status   # per-part size-band report
+#   bash scripts/takeout-download.sh <staging-dir> render-page  # download-all.html for the owner's browser
+#   bash scripts/takeout-download.sh --selftest
 #
 # Owner handoff (D3): place into the staging root BEFORE start — EITHER:
 #   urls.txt     23 download links, one per line, in Takeout page order, OR
@@ -172,6 +174,75 @@ ingest_html() {
   log "ingested $count part(s) from links.html: urls.txt + parts.tsv (exact sizes + filenames)"
 }
 
+# text -> HTML text or attribute content
+html_escape() {
+  sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'
+}
+
+# Owner download page: one link per part in Takeout page order and a button
+# that starts them one after another (Google lets a download start only from
+# the logged-in browser, so the owner opens this page there). The page
+# carries the signed download URLs: it lives in the staging root at 0600 and
+# nowhere else. render_page is also the end of ingest-html.
+render_page() {
+  local root=$1 out=$root/download-all.html nurls nparts
+  [ -s "$root/urls.txt" ] || die "no $root/urls.txt to render (owner handoff first: urls.txt, or links.html + ingest-html)"
+  [ -s "$root/parts.tsv" ] || die "no $root/parts.tsv (run init or ingest-html first)"
+  nurls=$(grep -c '^[[:space:]]*https\?://' "$root/urls.txt" || true)
+  nparts=$(awk 'NF && !/^#/ { n++ } END { print n + 0 }' "$root/parts.tsv")
+  [ "$nurls" -ge 1 ] || die "urls.txt has no download links"
+  [ "$nurls" -eq "$nparts" ] || die "urls.txt has $nurls links but parts.tsv lists $nparts parts: refusing to pair a link with the wrong part"
+  (
+    umask 077
+    {
+      printf '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Takeout: download all %d parts</title>\n' "$nparts"
+      cat <<'CSS'
+<style>
+body { font-family: system-ui, sans-serif; max-width: 60em; margin: 2em auto; padding: 0 1em; line-height: 1.5; }
+li { margin: .35em 0; }
+.warn { background: #fff4d6; border: 1px solid #e0b94d; padding: .6em 1em; }
+code { background: #f2f2f2; padding: 0 .3em; }
+button { font: inherit; padding: .4em 1em; cursor: pointer; }
+#progress { margin-left: .8em; }
+</style>
+</head>
+<body>
+CSS
+      printf '<h1>Takeout: %d parts, in order</h1>\n' "$nparts"
+      printf '<p class="warn"><b>Before clicking:</b> set this browser download folder to<br><code>%s</code></p>\n' "$(html_escape <<<"$root/zips")"
+      printf '<p><button id="all" type="button">Download all %d parts</button><span id="progress"></span><br>\n<small>The browser asks once whether this page may download several files: allow it. Each part starts a few seconds after the one before. The single links above and below stay the fallback.</small></p>\n<ol>\n' "$nparts"
+      # part i of parts.tsv pairs with link i of urls.txt (both in Takeout page order)
+      paste -d '\t' <(grep '^[[:space:]]*https\?://' "$root/urls.txt") \
+        <(awk -F'\t' 'NF && !/^#/ { print $2 "\t" $3 }' "$root/parts.tsv") |
+        awk -F'\t' '
+          function esc(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); gsub(/"/, "\\&quot;", s); return s }
+          { name = ($3 == "" ? sprintf("part-%02d.zip", NR) : $3)
+            printf "<li><a href=\"%s\" download>part %d - %s - %s</a></li>\n", esc($1), NR, esc(name), esc($2) }'
+      cat <<'JS'
+</ol>
+<script>
+(function () {
+  var links = document.querySelectorAll('a[download]');
+  var i = 0;
+  var progress = document.getElementById('progress');
+  function startNext() {
+    if (i >= links.length) { progress.textContent = 'all ' + links.length + ' started; check the folder'; return; }
+    progress.textContent = 'starting part ' + (i + 1) + ' of ' + links.length;
+    links[i].click();
+    i += 1;
+    setTimeout(startNext, 4000);
+  }
+  document.getElementById('all').addEventListener('click', startNext);
+})();
+</script>
+</body>
+</html>
+JS
+    } >"$out"
+  ) || die "cannot write $out"
+  log "wrote $out ($nparts link(s), mode 0600): open it in the logged-in browser with the download folder set to $root/zips, then Download all"
+}
+
 cmd_status() {
   local root=$1 total=0 ok=0 spec lo hi size name state filename
   [ -d "$root/zips" ] || die "no staging at $root (run init first)"
@@ -269,13 +340,14 @@ cmd_start() {
 }
 
 main() {
-  [ $# -ge 2 ] || die "usage: $0 <staging-dir> init [--no-manifest]|start|status [--attempts N]"
+  [ $# -ge 2 ] || die "usage: $0 <staging-dir> init [--no-manifest]|start|status|ingest-html|render-page [--attempts N]"
   local root=$1 cmd=$2
   case $cmd in
   init) init_staging "$root" "${3:-}" ;;
   ingest-html)
     init_staging "$root"
     ingest_html "$root"
+    render_page "$root"
     ;;
   start)
     local attempts=$DEFAULT_ATTEMPTS
@@ -284,8 +356,60 @@ main() {
     cmd_start "$root" "$attempts"
     ;;
   status) cmd_status "$root" ;;
-  *) die "unknown command: $cmd (init|start|status)" ;;
+  render-page) render_page "$root" ;;
+  *) die "unknown command: $cmd (init|start|status|ingest-html|render-page)" ;;
   esac
 }
 
-main "$@"
+# --- selftest (hermetic: fixtures under XDG_CACHE_HOME) ---
+selftest() {
+  local fx=${XDG_CACHE_HOME:-$HOME/.cache}/takeout-download-selftest st st2 rc=0 r
+  rm -rf "$fx"
+  st=$fx/stage
+  st2=$fx/stage2
+  mkdir -p "$st" "$st2"
+  check() {
+    local name=$1 want=$2 got=$3
+    if [ "$want" = "$got" ]; then echo "leg $name: OK"; else echo "leg $name: FAIL (want '$want', got '$got')"; rc=1; fi
+  }
+  run() {
+    r=0
+    bash "$0" "$@" >"$fx/out" 2>&1 || r=$?
+  }
+
+  printf '# one link per line\nhttps://takeout.google.com/takeout/download?n=1\nhttps://takeout.google.com/takeout/download?n=2\nhttps://takeout.google.com/takeout/download?n=3\n' >"$st/urls.txt"
+  printf '# part\texpected\tfilename\n1\t1 MB\t<b>&one.zip\n2\t2 GB\ttwo.zip\n3\t3 KB\t\n' >"$st/parts.tsv"
+  run "$st" render-page
+  check render-writes-page 0 "$r"
+  check render-mode-600 600 "$(stat -c %a "$st/download-all.html")"
+  check render-one-anchor-per-part 3 "$(grep -c '<li><a href="https://takeout.google.com/takeout/download?n=' "$st/download-all.html")"
+  check render-page-order "1 2 3" "$(grep -o 'download?n=[0-9]' "$st/download-all.html" | cut -d= -f2 | tr '\n' ' ' | sed 's/ $//')"
+  check render-label-names-part-file-size 1 "$(grep -c 'download>part 2 - two.zip - 2 GB</a>' "$st/download-all.html")"
+  check render-escapes-html 1 "$(grep -c 'download>part 1 - &lt;b&gt;&amp;one.zip - 1 MB</a>' "$st/download-all.html")"
+  check render-default-name-for-manifest-row 1 "$(grep -c 'download>part 3 - part-03.zip - 3 KB</a>' "$st/download-all.html")"
+  check render-button-label 1 "$(grep -c '<button id="all" type="button">Download all 3 parts</button>' "$st/download-all.html")"
+  check render-button-clicks-every-anchor 1 "$(grep -c "querySelectorAll('a\\[download\\]')" "$st/download-all.html")"
+
+  # a link count that differs from the part count is refused: no page
+  printf '# one link per line\nhttps://takeout.google.com/takeout/download?n=1\nhttps://takeout.google.com/takeout/download?n=2\n' >"$st/urls.txt"
+  rm -f "$st/download-all.html"
+  run "$st" render-page
+  check render-count-mismatch-refused 1 "$r"
+  check render-count-mismatch-writes-nothing absent "$([ -e "$st/download-all.html" ] && echo present || echo absent)"
+
+  # ingest-html ends with the page: two triplets, two anchors, page order
+  printf '<div>acct@gmail.com</div><a data-download-uri="takeout/download?n=7" data-size="7 MB" data-filename="seven.zip">x</a>\n<a data-download-uri="takeout/download?n=8" data-size="8 MB" data-filename="eight.zip">y</a>\n' >"$st2/links.html"
+  run "$st2" ingest-html
+  check ingest-html-renders-page 0 "$r"
+  check ingest-html-page-anchors 2 "$(grep -c '<li><a href="https://takeout.google.com/takeout/download?n=' "$st2/download-all.html")"
+  check ingest-html-page-order "7 8" "$(grep -o 'download?n=[0-9]' "$st2/download-all.html" | cut -d= -f2 | tr '\n' ' ' | sed 's/ $//')"
+
+  [ "$rc" -eq 0 ] && echo "PASS: takeout-download selftest" || echo "FAIL: takeout-download selftest"
+  exit "$rc"
+}
+
+if [ "${1:-}" = "--selftest" ]; then
+  selftest
+else
+  main "$@"
+fi

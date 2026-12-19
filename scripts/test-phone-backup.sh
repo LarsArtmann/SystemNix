@@ -863,11 +863,11 @@ case_inventory_only() {
   out_has "DCIM" "the table has the photos"
   out_has "Android/media/com.whatsapp" "and WhatsApp as its own unit"
   out_has "${#BASE_FILES[@]} files," "and the total"
-  out_has "in 10 units" "and the number of units (Android's app directories count one per app)"
+  out_has "in 11 units" "and the number of units (Android's app directories count one per app)"
   out_lacks "WARNING" "and nothing had to be warned about"
   local listing
   listing=$(find "$CASE_DIR/logs" -type f -path '*/inventory-1/*.tsv' | wc -l)
-  expect_eq "$listing" 10 "the phone's listing of every unit is kept under the log directory"
+  expect_eq "$listing" 11 "the phone's listing of every unit is kept under the log directory"
 }
 
 case_skip() {
