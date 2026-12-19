@@ -122,9 +122,10 @@ _: {
       #      amplifier class (freezes #20-#22, six post-crash re-fires).
       #      2026-10-17 (M10): the inline tq-pool-psi-gate script was folded
       #      into the SHARED pkgs.maintenance-entry-gate (dedup; same PSI
-      #      band, trip-window deliberately 0 — enabling the 60-min guard
-      #      trip window would need the startLimitBurst re-sized for the
-      #      longer refusal tail).
+      #      band, trip-window deliberately 0: on 2026-10-17 because the
+      #      60-min guard trip window would have needed the startLimitBurst
+      #      re-sized for the longer refusal tail; the ExecCondition skip of
+      #      2026-12-19 removed that cost, the window is a policy choice).
       #   2. tq-pool-io-metrics (below) — cumulative cgroup read/write
       #      accounting + per-device io.stat + live agent count + newest
       #      task log, so the next "~864 GB" morning answers WHICH agent
@@ -222,16 +223,37 @@ _: {
       # refusal and REMOVES it on an admit (pkgs/maintenance-entry-gate.nix
       # --refusal-stamp), so "exists" always means "the LAST gate verdict for
       # this unit was a storm refusal". It lives in the pool unit's own state
-      # dir (StateDirectory on the unit: created before ExecStartPre runs, so
+      # dir (StateDirectory on the unit: created before ExecCondition runs, so
       # the very first gated start can already stamp). Reader:
       # tq-agent-pool-repull below.
       entryGateStamp = "/var/lib/tq-agent-pool/entry-gate.refused";
 
-      # Re-pull helper for a start-limited, gate-refused unit: restart
-      # <unit> when it is NOT running and the entry gate's stamp says its
-      # last verdict was a refusal. Generic on purpose (--unit/--stamp): any
-      # Restart=on-failure unit gated by `maintenance-entry-gate
-      # --refusal-stamp` can ride it.
+      # The pool's ExecCondition leg around the shared entry gate, the
+      # btrfsGcAdmission / btrbkAdmission contract (platforms/nixos/system/
+      # btrfs-health.nix, snapshots.nix). Only the gate's REFUSE verdict (1)
+      # is a skip. Every other non-zero exit (a usage error 64, a gate that
+      # cannot run) escalates to 255, because ExecCondition reads ANY exit
+      # 1-254 as a clean skip (live-probed on systemd 262): unmapped, a
+      # broken gate would hold the pool down behind a green Gatus check.
+      tqPoolAdmission = pkgs.writeShellApplication {
+        name = "tq-pool-admission";
+        runtimeInputs = [ pkgs.maintenance-entry-gate ];
+        text = ''
+          set -uo pipefail
+          rc=0
+          maintenance-entry-gate "$@" || rc=$?
+          case "$rc" in
+            0) exit 0 ;;
+            1) exit 1 ;;
+            *) exit 255 ;;
+          esac
+        '';
+      };
+
+      # Re-pull helper for a gate-skipped unit: restart <unit> when it is NOT
+      # running and the entry gate's stamp says its last verdict was a
+      # refusal. Generic on purpose (--unit/--stamp): any unit gated by
+      # `maintenance-entry-gate --refusal-stamp` can ride it.
       tqGateRepull = pkgs.writeShellApplication {
         name = "tq-agent-pool-repull";
         runtimeInputs = [ pkgs.systemd ];
@@ -260,7 +282,9 @@ _: {
             exit 0
           fi
           echo "tq-agent-pool-repull: $unit is down behind entry-gate refusals and the gate admits again - restarting it"
-          systemctl reset-failed "$unit"
+          # A skipped unit is inactive, not failed, and an unloaded unit
+          # answers reset-failed with an error; the start below is the point.
+          systemctl reset-failed "$unit" || true
           systemctl start --no-block "$unit"
         '';
       };
@@ -547,33 +571,30 @@ _: {
             # pattern, 2026-10-26 class fix): deploy restart coverage is
             # unchanged (is-enabled sees the wants symlink), the gate still
             # refuses storm entries at EVERY start attempt (boot, deploy,
-            # manual), and the refuse-and-refire churn now runs outside the
-            # boot — bounded by the startLimitBurst headroom below with
-            # OnFailure on terminal give-up. Rejected alternatives:
-            # RestartSec backoff holds the transaction LONGER (gaps
-            # overshoot the calm window) and delays pool start;
-            # ExecCondition-skip silently skips deploy-time storm entries
-            # (losing the retry-until-calm the freeze-19/20/21 protection
-            # rides) and strands a boot-pulled unit DOWN until the next
-            # deploy unless a re-pull leg is built (more machinery, worse
-            # deploy-under-storm behavior, no gain over post-gate).
-            # The re-pull leg exists since 2026-12-12 for the TERMINAL state
-            # only (tq-agent-pool-repull below: start-limit-hit after a
-            # storm). The contract here is unchanged: the gate must keep
-            # FAILING the start (ExecStartPre, exit 1) so Restart=on-failure
-            # refires; an ExecCondition skip would still lose every
-            # deploy-time retry.
+            # manual). Since 2026-12-19 a refusal is an ExecCondition SKIP
+            # (the gate line in serviceConfig), so a storm boot no longer
+            # churns here at all; the placement stays as the bound for the
+            # refire churn of a genuine crash loop. The 2026-10-19 rejection
+            # of that skip (no retry-until-calm at deploy time, a boot-pulled
+            # unit stranded until the next deploy unless a re-pull leg is
+            # built) was answered by tq-agent-pool-repull (2026-12-12, now
+            # the gate's only retry). Rejected alternative kept: RestartSec
+            # backoff holds the transaction LONGER (gaps overshoot the calm
+            # window) and delays pool start.
           ];
           wants = [ "tq-storage-dir.service" ];
           # docs/agents/integration-registry.md step 5: start-limit bounds + onFailure on every service.
-          # Sized for the PSI entry gate contract below: at RestartSec=30s,
-          # burst 5 / 300s (upstream's) exhausted in one 2.5-min PSI storm and
-          # left the pool dead until the next deploy (live 2026-10-14 12:41).
-          # 40 retries / 30 min ≈ 20 min of gate-retry headroom, still bounded
-          # for a genuine crash-loop (OnFailure alerts fire either way). A
-          # storm that outlasts it ends in start-limit-hit; tq-agent-pool-
-          # repull.timer then re-pulls the pool once calm (below) — until
-          # 2026-12-12 nothing did (2 h on 2026-11-25, 2 d 13 h on 2026-12-08).
+          # Sized on 2026-10-14 for the gate's refuse-and-refire loop: at
+          # RestartSec=30s the upstream burst 5 / 300s exhausted in one
+          # 2.5-min PSI storm and left the pool dead until the next deploy
+          # (live 2026-10-14 12:41). The gate is an ExecCondition skip since
+          # 2026-12-19 and spends no start, so the budget now bounds a
+          # GENUINE crash-loop only (40 x RestartSec=30s, about 20 min to
+          # failed + OnFailure + the Gatus check). Kept at 40 / 1800 and not
+          # the house 5 / 300: tq-agent-pool-repull starts the pool at most
+          # once a minute (30 per window, under the burst), and a start that
+          # loses the shared-journal lock at boot (`database is locked`, the
+          # 2026-11-25 seed) keeps a 20-min retry instead of 2.5.
           # Upstream ALSO sets serviceConfig.startLimitBurst — systemd ignores
           # keys in [Service] (journal "Unknown key" warnings); [Unit] wins.
           startLimitBurst = 40;
@@ -617,11 +638,10 @@ _: {
               # tq-pool-io-metrics; the SHARED entry gate refuses starts into
               # a live io-PSI storm (crash-loop amplifier class). Behavior-
               # preserving consolidation 2026-10-17: same band (30), trip
-              # window off — flip --trip-window-min to 60 only together with
-              # a startLimitBurst re-size (see the header comment).
+              # window off (a policy choice, see the header comment).
               IOAccounting = true;
               # Home of the entry gate's refusal stamp (entryGateStamp): the
-              # dir exists before ExecStartPre, so a gated start can record
+              # dir exists before ExecCondition, so a gated start can record
               # its verdict from the very first attempt.
               StateDirectory = "tq-agent-pool";
               # Spelled out, not left to systemd's default (0755): the dir
@@ -632,9 +652,21 @@ _: {
               # stamp from it and the re-pull would go silently inert. Pinned
               # by tests/test-tq-agent-pool.nix.
               StateDirectoryMode = "0755";
-              ExecStartPre = [
-                "${lib.getExe pkgs.maintenance-entry-gate} --name tq-agent-pool --psi-max ${toString psiGatePercent} --trip-window-min 0 --refusal-stamp ${entryGateStamp}"
-              ];
+              # The PSI entry gate as an ExecCondition skip (2026-12-19, the
+              # third "tq Agent Pool Service" regression): a refusal exits 1
+              # and the unit lands inactive, not failed. No start of the
+              # budget is spent, no OnFailure fires, the Gatus failed-state
+              # check stays quiet, and tq-agent-pool-repull.timer restarts
+              # the pool in the first calm minute. The failed state, and
+              # with it the Gatus check, is left to a pool that was ADMITTED
+              # and then died. Until this the gate was an ExecStartPre
+              # failure: 40 refusals spent the start budget in 20 min and
+              # the unit sat start-limit-hit until the 5-min re-pull found
+              # calm, so every storm longer than that paged (2026-12-19:
+              # first refusal 01:39, start-limit-hit 01:59, re-pulled 02:10,
+              # alert and a regression task anyway). Pinned by
+              # tests/test-tq-agent-pool.nix.
+              ExecCondition = "${lib.getExe tqPoolAdmission} --name tq-agent-pool --psi-max ${toString psiGatePercent} --trip-window-min 0 --refusal-stamp ${entryGateStamp}";
             }
             ioTier.build
           ];
@@ -737,39 +769,44 @@ _: {
         };
 
         # Storm re-pull (2026-12-12, the "tq Agent Pool Service" regression,
-        # tasks 000001a21238adac2 / 000001a263f69551b): a healthy gate
-        # refusal is a FAILED start and each one spends one of the 40 starts
-        # per 1800 s of the pool unit's budget. A storm that outlasts the
-        # budget (20 min in theory, 40 x RestartSec=30s; 28 min live on
+        # tasks 000001a21238adac2 / 000001a263f69551b): the retry leg of the
+        # pool's entry gate. History: as an ExecStartPre failure every healthy
+        # gate refusal was a FAILED start and each one spent one of the 40
+        # starts per 1800 s of the pool unit's budget. A storm that outlasted
+        # the budget (20 min in theory, 40 x RestartSec=30s; 28 min live on
         # 2026-12-08, the storm's own stalls stretching the gaps) therefore
-        # ended in start-limit-hit with NOTHING to
-        # pull the pool back once calm: 2026-11-25 09:19 -> 11:20 (2 h) and
-        # 2026-12-08 19:19 -> 2026-12-11 08:14 (2 d 13 h; every deploy in
-        # between was refused, so the runbook's "next deploy restarts it"
-        # only holds for deploys that actually switch). A deploy ATTEMPT made
-        # it quieter, not better: deploy.sh's blanket reset-failed clears the
-        # failed flag WITHOUT starting the unit, so the pool sat inactive with
-        # a green failed-state check.
+        # ended in start-limit-hit with NOTHING to pull the pool back once
+        # calm: 2026-11-25 09:19 -> 11:20 (2 h) and 2026-12-08 19:19 ->
+        # 2026-12-11 08:14 (2 d 13 h; every deploy in between was refused,
+        # so the runbook's "next deploy restarts it" only holds for deploys
+        # that actually switch). A deploy ATTEMPT made it quieter, not
+        # better: deploy.sh's blanket reset-failed clears the failed flag
+        # WITHOUT starting the unit, so the pool sat inactive with a green
+        # failed-state check.
         #
-        # This timer is the re-pull leg. Every 5 min it asks the SAME entry
-        # gate (ExecCondition: a storm-time tick skips for free) and, when
-        # calm, restarts the pool IFF it is not running AND its last gate
-        # verdict was a refusal (the stamp). The stamp condition is what
-        # keeps a genuine crash-loop loud: a pool that was ADMITTED and then
-        # failed on its own carries no stamp and stays failed exactly as
-        # before, so the Gatus "tq Agent Pool Service" check keeps meaning
-        # "failed", never "paused by a storm". A manual `systemctl stop` of
-        # a running pool is equally untouched (running implies its last
-        # verdict was an admit, i.e. no stamp).
+        # This timer closed that (live 2026-12-19: start-limit-hit 01:59:11,
+        # re-pulled 02:10:00), but the failed window in between still paged
+        # Gatus and minted a regression task. Since 2026-12-19 the gate is an
+        # ExecCondition skip (no failed state, no start spent) and this timer
+        # is its ONLY retry: every minute it asks the SAME entry gate
+        # (ExecCondition: a storm-time tick skips for free) and, when calm,
+        # restarts the pool IFF it is not running AND its last gate verdict
+        # was a refusal (the stamp). The stamp condition is what keeps a
+        # genuine crash-loop loud: a pool that was ADMITTED and then failed
+        # on its own carries no stamp and stays failed exactly as before, so
+        # the Gatus "tq Agent Pool Service" check keeps meaning "failed",
+        # never "paused by a storm". A manual `systemctl stop` of a running
+        # pool is equally untouched (running implies its last verdict was an
+        # admit, i.e. no stamp).
         systemd.services.tq-agent-pool-repull = {
-          description = "Restart tq-agent-pool once the IO storm that spent its start budget is over";
+          description = "Restart tq-agent-pool in the first calm minute after an entry-gate refusal";
           serviceConfig = lib.mkMerge [
             (harden { MemoryMax = "64M"; })
             (serviceOneshotDefaults { })
             {
               Type = "oneshot";
-              # Same band as the pool's own ExecStartPre: a re-pull tick only
-              # counts when the pool's gate would admit right now.
+              # Same band as the pool's own gate: a re-pull tick only counts
+              # when the pool's gate would admit right now.
               ExecCondition = "${lib.getExe pkgs.maintenance-entry-gate} --name tq-agent-pool-repull --psi-max ${toString psiGatePercent} --trip-window-min 0";
               ExecStart = "${lib.getExe tqGateRepull} --unit tq-agent-pool.service --stamp ${entryGateStamp}";
             }
@@ -777,10 +814,12 @@ _: {
         };
 
         systemd.timers.tq-agent-pool-repull = {
-          description = "Poll for a calm window to re-pull a storm-start-limited tq-agent-pool";
+          description = "Poll for a calm window to re-pull a storm-skipped tq-agent-pool";
           wantedBy = [ "timers.target" ];
           timerConfig = {
-            OnCalendar = "*:0/5";
+            # Every minute: the pool's own restart loop no longer retries a
+            # refusal, so this cadence IS the retry-until-calm contract.
+            OnCalendar = "*:0/1";
             AccuracySec = "30s";
           };
         };
