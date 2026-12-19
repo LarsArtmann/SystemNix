@@ -608,43 +608,61 @@ case_full() {
 }
 
 case_denied_app() {
-  echo "denied_app: what Android keeps from adb under Android/data is listed and does not fail the run"
+  echo "denied_app: what Android keeps from adb under Android/data is listed and does not fail the run; its neighbours still arrive"
   new_case denied_app
-  printf '%s\n' "Android/data/com.denied/secret.bin" >"$CASE_DIR/denied.txt"
+  # Three shapes of refusal, all under Android/data: a file the phone sizes
+  # but adb may not pull (refused.txt), a file the phone names but will not
+  # size (denied.txt), and a directory the phone will not let adb enter
+  # (hidden.txt).
+  printf '%s\n' "Android/data/com.denied/refused.bin" >"$CASE_DIR/refused.txt"
+  printf '%s\n' "Android/data/com.denied/unsized.bin" >"$CASE_DIR/denied.txt"
+  printf '%s\n' "Android/data/com.black" >"$CASE_DIR/hidden.txt"
   mkdir -p "$CASE_DIR/phone/Android/data/com.denied" "$CASE_DIR/phone/Android/data/com.black/private"
   phone_file "$CASE_DIR/phone" "Android/data/com.denied/ok.txt" 500 "2026-11-10T10:00:00"
-  phone_file "$CASE_DIR/phone" "Android/data/com.denied/secret.bin" 1500 "2026-11-11T10:00:00"
+  phone_file "$CASE_DIR/phone" "Android/data/com.denied/refused.bin" 1500 "2026-11-11T10:00:00"
+  phone_file "$CASE_DIR/phone" "Android/data/com.denied/unsized.bin" 1600 "2026-11-11T11:00:00"
   phone_file "$CASE_DIR/phone" "Android/data/com.black/private/x.txt" 700 "2026-11-12T10:00:00"
-  printf '%s\n' "Android/data/com.black" >"$CASE_DIR/hidden.txt"
   run_backup
   expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_dest || return 0
   expect_file "$DEST/files/Android/data/com.denied/ok.txt" "the file beside the refused one arrived (the failed batch was split)"
-  expect_no_file "$DEST/files/Android/data/com.denied/secret.bin" "the refused file is not claimed"
-  expect_no_file "$DEST/files/Android/data/com.black" "the hidden directory's file is not claimed"
-  expect_eq "$(verdict_state "$DEST" "Android/data/com.denied/secret.bin")" denied "the verdict says denied"
-  expect_eq "$(verdict_state "$DEST" "Android/data/com.denied/ok.txt")" copied "the verdict says copied for its neighbour"
-  file_has "Android/data/com.denied/secret.bin" "$DEST/_meta/unreached.txt" "unreached.txt names the refused file"
+  expect_no_file "$DEST/files/Android/data/com.denied/refused.bin" "the refused file is not claimed"
+  expect_no_file "$DEST/files/Android/data/com.denied/unsized.bin" "the file the phone would not size is not claimed"
+  expect_no_file "$DEST/files/Android/data/com.black" "the hidden directory is not claimed"
+  expect_eq "$(verdict_state "$DEST" "Android/data/com.denied/refused.bin")" denied "the verdict says denied for the file adb may not pull"
+  expect_eq "$(verdict_state "$DEST" "Android/data/com.denied/unsized.bin")" denied "and for the file the phone would not size"
+  expect_eq "$(verdict_state "$DEST" "Android/data/com.denied/ok.txt")" copied "the verdict says copied for their neighbour"
+  file_has $'denied\t?\tAndroid/data/com.denied/unsized.bin' "$DEST/_meta/unreached.txt" "the file without a size is listed with a ?"
+  file_has "Android/data/com.denied/refused.bin" "$DEST/_meta/unreached.txt" "unreached.txt names the refused file"
+  file_has "Android/data/com.denied/unsized.bin" "$DEST/_meta/unreached.txt" "and the unsized one"
   file_has "Permission denied" "$DEST/_meta/unreached.txt" "the reason is recorded"
+  file_has "Android keeps an app's own directory from adb" "$DEST/README.md" "the README says why"
   file_has "/sdcard/Android/data/com.black" "$DEST/_meta/unlistable.txt" "unlistable.txt names the hidden directory"
   expect_eq "$(count_lines "$DEST/_meta/unlistable.txt")" 1 "it is named once, although the phone was listed twice"
-  file_has "Android/data/com.denied/secret.bin" "$DEST/README.md" "the README lists the refused file"
+  expect_eq "$(count_lines "$DEST/_meta/unreached.txt")" 2 "two files are not on the pool"
+  file_has "Android/data/com.denied/refused.bin" "$DEST/README.md" "the README lists the refused file"
+  file_has "Android/data/com.denied/unsized.bin" "$DEST/README.md" "and the unsized one"
   out_has "Kept from adb by Android" "the summary points at the README section"
   out_has "1 path(s) under Android/data or Android/obb were kept from adb while listing" "the summary counts the hidden directory"
-  out_has "1 file(s) under Android/data or Android/obb were refused to adb" "the summary counts the refused file"
+  out_has "2 file(s) under Android/data or Android/obb were refused to adb" "the summary counts the two refused files"
   out_has "CLEAN:" "the run is CLEAN"
 }
 
 case_denied_elsewhere() {
-  echo "denied_elsewhere: a refused file outside the app directories fails the run"
+  echo "denied_elsewhere: a refused file outside the app directories fails the run, whichever way it was refused"
   new_case denied_elsewhere
-  printf '%s\n' "Documents/locked.txt" >"$CASE_DIR/denied.txt"
-  phone_file "$CASE_DIR/phone" "Documents/locked.txt" 900 "2026-11-13T10:00:00"
+  printf '%s\n' "Documents/unsized.txt" >"$CASE_DIR/denied.txt"
+  printf '%s\n' "Documents/refused.txt" >"$CASE_DIR/refused.txt"
+  phone_file "$CASE_DIR/phone" "Documents/unsized.txt" 900 "2026-11-13T10:00:00"
+  phone_file "$CASE_DIR/phone" "Documents/refused.txt" 901 "2026-11-13T10:01:00"
   run_backup
   expect_eq "$CASE_RC" 2 "exit code 2"
-  expect_eq "$(verdict_state "$DEST" "Documents/locked.txt")" denied "the verdict says denied"
+  expect_dest || return 0
+  expect_eq "$(verdict_state "$DEST" "Documents/unsized.txt")" denied "the verdict says denied for the file the phone would not size"
+  expect_eq "$(verdict_state "$DEST" "Documents/refused.txt")" denied "and for the file adb may not pull"
   expect_file "$DEST/files/Documents/notes.txt" "the rest of Documents arrived"
   out_has "PARTIAL:" "the summary says PARTIAL"
-  out_has "1 file(s) are not on the pool" "the summary counts the gap"
+  out_has "2 file(s) are not on the pool" "the summary counts the gaps"
   file_has "Status: PARTIAL" "$DEST/README.md" "the README carries the status"
 }
 
