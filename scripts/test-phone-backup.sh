@@ -345,6 +345,8 @@ ADB
 #!/usr/bin/env bash
 # The phone's find: the host's find, which cannot enter the phone's hidden
 # directories (one path relative to the phone tree per line of the list).
+# It complains the way toybox does (read on 0.8.15): the directory it was
+# told to search unquoted and nothing else, an entry below it quoted.
 set -uo pipefail
 real="@REAL_FIND@"
 hidden="${FAKE_PHONE_HIDDEN:-}"
@@ -360,7 +362,11 @@ if [ -n "$hidden" ] && [ -s "$hidden" ]; then
     [ -n "$entry" ] || continue
     dir="${FAKE_PHONE_ROOT:?}/$entry"
     [ -d "$dir" ] || continue
-    if [ "$depth_one" = 0 ] && [[ "$dir" == "$start"* ]]; then
+    if [ "$dir" = "$start" ]; then
+      echo "find: /sdcard/$entry: Permission denied" >&2
+      exit 1
+    fi
+    if [ "$depth_one" = 0 ] && [[ "$dir" == "$start"/* ]]; then
       echo "find: '/sdcard/$entry': Permission denied" >&2
     fi
     prune+=(-path "$dir/*" -o)

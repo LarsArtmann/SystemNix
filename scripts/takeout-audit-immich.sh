@@ -81,14 +81,15 @@ ASSETS_JQ='def items: if (.assets | type) == "object" then (.assets.items // [])
 # --- date arithmetic (days_from_civil: Howard Hinnant's algorithm) and the
 # base64 checksum decode, in awk: one process for the whole join.
 AWK_FUNCS='
-function days_from_civil(y, m, d,    yy, mp, doy, doe, era, yoe) {
-  yy = y - (m <= 2)
-  mp = (m + 9) % 12
+function days_from_civil(y, m, d,    era, yoe, doy, doe, mp) {
+  # days since 1970-01-01 (Howard Hinnant, chrono Compatible Low-Level Date Algorithms)
+  y -= (m <= 2)
+  era = int((y >= 0 ? y : y - 399) / 400)
+  yoe = y - era * 400
+  mp = (m > 2 ? m - 3 : m + 9)
   doy = int((153 * mp + 2) / 5) + d - 1
-  doe = yy * 365 + int(yy / 4) - int(yy / 100) + int(yy / 400) + doy
-  era = int(doe / 146097)
-  yoe = doe - era * 146097
-  return era * 146097 + yoe - int(yoe / 1460) + int(yoe / 36524) - int(yoe / 146096)
+  doe = yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy
+  return era * 146097 + doe - 719468
 }
 # ISO 8601 (T or space separator, fraction, Z or +-HH:MM offset) -> epoch seconds.
 function iso_epoch(s,    y, mo, d, h, mi, se, rest, off, i, j, p, sign, o) {
@@ -377,7 +378,6 @@ main() {
       ;;
   esac
   local root="" src=auto tol=1 gstol=0.0001 report="" no_report=0
-  [ $# -ge 1 ] && root=$1 && shift
   while [ $# -gt 0 ]; do
     case $1 in
       --source) src=${2:-}; shift 2 ;;
@@ -385,7 +385,8 @@ main() {
       --gps-tol) gstol=${2:-}; shift 2 ;;
       --report) report=${2:-}; shift 2 ;;
       --no-report) no_report=1; shift ;;
-      *) die "unknown argument: $1 (see --help)" ;;
+      -*) die "unknown argument: $1 (see --help)" ;;
+      *) [ -z "$root" ] || die "one staging directory only (got $root and $1)"; root=$1; shift ;;
     esac
   done
   [ -n "$root" ] || die "usage: $0 <staging-dir> [--source auto|extracted|zips] (see --help)"
