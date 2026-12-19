@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/larsartmann/systemnix/television-dashboard/internal/layout"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/page"
@@ -37,14 +36,12 @@ func (f *fakeCaller) CallService(_ context.Context, domain, service string, data
 	return f.err
 }
 
-func (f fakeCaller) ordered() []call { return f.calls }
-
 var screen = layout.Layout{
-	Title:   "Home",
-	Groups:  []layout.Group{{Name: "A", Readings: []layout.Item{{Entity: "sensor.power"}}}},
-	Toggles: []layout.Item{{Entity: "switch.monitor"}},
-	Scripts: []layout.Item{{Entity: "script.sleep_now"}},
-	Announce: &layout.Announce{Script: "script.announce", Label: "Say it"},
+	Title:       "Home",
+	Groups:      []layout.Group{{Name: "A", Readings: []layout.Item{{Entity: "sensor.power"}}}},
+	Toggles:     []layout.Item{{Entity: "switch.monitor"}},
+	Scripts:     []layout.Item{{Entity: "script.sleep_now"}},
+	Announce:    &layout.Announce{Script: "script.announce", Label: "Say it"},
 	MediaPlayer: "media_player.television",
 }
 
@@ -76,7 +73,6 @@ func get(t *testing.T, handler http.Handler, path string) *httptest.ResponseReco
 	t.Helper()
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
-	recorder.Body.WriteString("")
 	return recorder
 }
 
@@ -289,9 +285,9 @@ type stiffWriter struct {
 	body   string
 }
 
-func (w *stiffWriter) Header() http.Header       { return w.header }
+func (w *stiffWriter) Header() http.Header           { return w.header }
 func (w *stiffWriter) Write(raw []byte) (int, error) { w.body += string(raw); return len(raw), nil }
-func (w *stiffWriter) WriteHeader(status int)    { w.status = status }
+func (w *stiffWriter) WriteHeader(status int)        { w.status = status }
 
 func TestButtonsDoOnlyWhatTheLayoutAllows(t *testing.T) {
 	cases := []struct {
@@ -299,6 +295,7 @@ func TestButtonsDoOnlyWhatTheLayoutAllows(t *testing.T) {
 		file       layout.Layout
 		path       string
 		origin     string
+		dropOrigin bool
 		kind       string
 		body       string
 		wantStatus int
@@ -378,7 +375,7 @@ func TestButtonsDoOnlyWhatTheLayoutAllows(t *testing.T) {
 		},
 		{
 			name: "a button with no origin at all", path: "/api/toggle",
-			origin: "", kind: "application/json", body: `{"entity":"switch.monitor"}`,
+			origin: origin, dropOrigin: true, kind: "application/json", body: `{"entity":"switch.monitor"}`,
 			wantStatus: http.StatusForbidden, wantAnswer: "Only the page of this screen may press its buttons.",
 		},
 		{
@@ -413,7 +410,7 @@ func TestButtonsDoOnlyWhatTheLayoutAllows(t *testing.T) {
 			request := httptest.NewRequest(http.MethodPost, testCase.path, strings.NewReader(testCase.body))
 			request.Header.Set("Origin", testCase.origin)
 			request.Header.Set("Content-Type", testCase.kind)
-			if testCase.origin == "" {
+			if testCase.dropOrigin {
 				request.Header.Del("Origin")
 			}
 			recorder := httptest.NewRecorder()
@@ -515,13 +512,5 @@ func TestMetricsCountTheButtons(t *testing.T) {
 	server.metrics(recorder, nil)
 	if !strings.Contains(recorder.Body.String(), "television_dashboard_ready 0\n") || !strings.Contains(recorder.Body.String(), `television_dashboard_actions_total{outcome="ok"} 0`) {
 		t.Errorf("a server without any button:\n%s", recorder.Body.String())
-	}
-}
-
-func TestAHalfSecondOfNothingIsNeverACache(t *testing.T) {
-	// The stream sends a comment every twenty seconds so no proxy closes a
-	// quiet connection: the ticker is twenty seconds, not less.
-	if still := 20 * time.Second; still < 15*time.Second {
-		t.Errorf("the keep-alive of the stream is %v", still)
 	}
 }
