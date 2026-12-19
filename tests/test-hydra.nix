@@ -3,7 +3,7 @@
 # Proves the chain a render cannot:
 #   1. the Forgejo CLI mints both tokens and the evaluator receives its git
 #      credential (a PRIVATE repository is fetched)
-#   2. the provisioner creates its admin, the project, the jobset and
+#   2. the provisioner creates its admin, the project, the jobsets and
 #      exactly one push webhook, and converging again changes nothing
 #   3. Hydra's webhook endpoint rejects an unsigned push (401)
 #   4. a flake without inputs is evaluated and built by the local builder,
@@ -13,6 +13,10 @@
 #   7. the gauges read the database, and a planted failure raises them
 #   8. stopping the evaluator is not a failure of the unit
 #   9. a failed database dump leaves no file behind
+#  10. a `hostEvaluations` jobset instantiates a host's system derivation
+#      and builds none of it; a host that does not evaluate turns the jobset
+#      red, and the next good commit turns it green again
+#  11. a garbage collection keeps the outputs of the builds Hydra keeps
 #
 # OIDC is off here: Pocket ID needs a passkey; its first sign-in is the
 # owner's live check. The evaluation path itself (restrict-eval, inputs)
@@ -98,6 +102,16 @@ in
               "hello-again"
             ];
           }
+          # The second jobset of the same repository proves nothing is built
+          # for a host whose system is only evaluated.
+          {
+            name = "evaluate";
+            repo = "testuser/smoke-flake";
+            branch = "main";
+            kind = "hostEvaluations";
+            checkinterval = 5;
+            keepnr = 1;
+          }
         ];
       };
     };
@@ -160,12 +174,22 @@ in
           )
           pushed.append(machine.succeed("cd /tmp/smoke && git rev-parse HEAD").strip())
 
-      with machine.nested("3. the fixture flake, pushed to Forgejo"):
-          machine.succeed(
-              "git config --global user.name test && git config --global user.email test@example.org"
-              " && rm -rf /tmp/smoke && mkdir -p /tmp/smoke && cd /tmp/smoke && git init -q -b main ."
+      def write_flake(broken=False):
+          # `nixosConfigurations.toy` stands in for a host: the job
+          # expression reads `config.system.build.toplevel` and nothing else.
+          # That derivation reads the pushed marker too, so every commit is
+          # a new system derivation, and nothing ever builds it.
+          host = (
+              "    nixosConfigurations.toy.config.system.build.toplevel = builtins.derivation {\n"
+              "      name = \"toy-system\";\n      system = \"x86_64-linux\";\n      builder = \"/bin/sh\";\n"
+              "      args = [ \"-c\" \". ''${self}/marker; echo system-$marker > $out\" ];\n    };\n"
           )
-          machine.succeed("cat > /tmp/smoke/flake.nix <<'EOF'\n"
+          if broken:
+              host += (
+                  "    nixosConfigurations.broken.config.system.build.toplevel"
+                  " = throw \"toy host does not evaluate\";\n"
+              )
+          flake = (
               "{\n  description = \"Hydra VM test fixture\";\n"
               "  outputs = { self }: {\n"
               "    checks.x86_64-linux.hello = builtins.derivation {\n"
@@ -177,8 +201,18 @@ in
               "      args = [ \"-c\" \". ''${self}/marker; echo $marker > $out\" ];\n    };\n"
               "    checks.x86_64-linux.hello-again = builtins.derivation {\n"
               "      name = \"hello-again\";\n      system = \"x86_64-linux\";\n      builder = \"/bin/sh\";\n"
-              "      args = [ \"-c\" \". ''${self}/marker; echo $marker > $out\" ];\n    };\n  };\n}\n"
-              "EOF")
+              "      args = [ \"-c\" \". ''${self}/marker; echo $marker > $out\" ];\n    };\n"
+              + host
+              + "  };\n}\n"
+          )
+          machine.succeed("cat > /tmp/smoke/flake.nix <<'EOF'\n" + flake + "EOF")
+
+      with machine.nested("3. the fixture flake, pushed to Forgejo"):
+          machine.succeed(
+              "git config --global user.name test && git config --global user.email test@example.org"
+              " && rm -rf /tmp/smoke && mkdir -p /tmp/smoke && cd /tmp/smoke && git init -q -b main ."
+          )
+          write_flake()
           machine.succeed("cd /tmp/smoke && git add flake.nix && git commit -qm init")
           push("one")
 
@@ -230,7 +264,18 @@ in
       with machine.nested("6. the builds run and report to Forgejo"):
           deadline = time.time() + 900
           while time.time() < deadline:
-              if sql("SELECT count(*) FROM builds WHERE finished = 1 AND buildstatus = 0;") == "4":
+              built = sql(
+                  "SELECT count(*) FROM builds b JOIN jobsets j ON j.id = b.jobset_id"
+                  " WHERE b.finished = 1 AND b.buildstatus = 0 AND j.name = 'smoke';"
+              )
+              evaluated = sql(
+                  "SELECT count(*) FROM builds b JOIN jobsets j ON j.id = b.jobset_id"
+                  " WHERE b.finished = 1 AND b.buildstatus = 0 AND j.name = 'evaluate';"
+              )
+              # The gauge section reads "no unfinished build": both jobsets
+              # must be through with this revision before the wait ends.
+              pending = sql("SELECT count(*) FROM builds WHERE finished = 0;")
+              if built == "4" and int(evaluated) >= 1 and pending == "0":
                   break
               # An evaluation that cannot fetch its inputs never produces a
               # build: stop waiting once the evaluator has said so for a while.
@@ -302,6 +347,10 @@ in
               assert got == f"{name} {want}", f"{got}, not {want}"
           age = int(gauge("hydra_last_evaluation_age_seconds").split()[1])
           assert age >= 0, f"evaluation age reads {age}"
+          # The stamp exists only in a file whose every gauge was read.
+          stamp = int(gauge("hydra_metrics_published_unix").split()[1])
+          now = int(machine.succeed("date +%s").strip())
+          assert now - 120 <= stamp <= now + 5, f"the collector stamp reads {stamp} at {now}"
           sql(
               "UPDATE builds SET buildstatus = 1 WHERE id = (SELECT min(id) FROM builds);"
               " UPDATE jobsets SET errormsg = 'planted' WHERE name = 'smoke';"
@@ -342,5 +391,95 @@ in
           left = machine.succeed("ls -A /mnt/pool/backups/hydra").strip()
           assert after == size, f"the failed run changed the dump: {size} to {after} bytes"
           assert ".part" not in left and "\n" not in left, f"the failed run left files: {left}"
+
+      def wait_until(check, what, seconds=600):
+          deadline = time.time() + seconds
+          while time.time() < deadline:
+              if check():
+                  return
+              time.sleep(5)
+          machine.execute("journalctl -u hydra-evaluator --no-pager | tail -n 40")
+          machine.log("jobsets: " + sql("SELECT name, errormsg FROM jobsets;")[:600])
+          raise Exception(f"{what} in {seconds} seconds")
+
+      def good_builds(jobset):
+          return int(
+              sql(
+                  "SELECT count(*) FROM builds b JOIN jobsets j ON j.id = b.jobset_id"
+                  f" WHERE b.finished = 1 AND b.buildstatus = 0 AND j.name = '{jobset}';"
+              )
+          )
+
+      def output_of_newest(jobset):
+          # The output of the newest successful build of a jobset.
+          drv = sql(
+              "SELECT b.drvpath FROM builds b JOIN jobsets j ON j.id = b.jobset_id"
+              f" WHERE b.finished = 1 AND b.buildstatus = 0 AND j.name = '{jobset}' ORDER BY b.id DESC LIMIT 1;"
+          )
+          return machine.succeed(f"nix-store -q --outputs {drv}").strip()
+
+      def evaluate_error():
+          # The message of the jobset, or nothing. A jobset that never
+          # failed has NULL; one whose last evaluation succeeded has an
+          # empty string, which this Hydra writes over an earlier error
+          # (the fifth chain read it half a second after the push). Both
+          # mean "no error". "none" stands in for NULL because two quotes
+          # in a row would end the Nix string this script is written in.
+          message = sql("SELECT coalesce(errormsg, 'none') FROM jobsets WHERE name = 'evaluate';")
+          return "" if message in ("", "none") else message
+
+      with machine.nested("11. a host's system derivation is instantiated, not built"):
+          out = output_of_newest("evaluate")
+          system_drv = machine.succeed(f"cat {out}").strip()
+          machine.log("system derivation: " + system_drv)
+          assert system_drv.endswith("-toy-system.drv"), f"the job did not record the system derivation: {system_drv}"
+          machine.succeed(f"test -e {system_drv}")
+          # The proof is the `.drv` file. Its outputs were never built.
+          machine.fail(f"test -e $(nix-store -q --outputs {system_drv})")
+          assert "toy-system" not in sql("SELECT string_agg(job, ',') FROM builds;"), "the host's system became a build of its own"
+          # The job carries the host's name and "-evaluates": that is the
+          # name of the commit status, and it must not read like a build
+          # of the host (the first version named the job after the host).
+          jobs = sql(
+              "SELECT string_agg(DISTINCT b.job, ',') FROM builds b JOIN jobsets j ON j.id = b.jobset_id"
+              " WHERE j.name = 'evaluate';"
+          ).strip()
+          assert jobs == "toy-evaluates", f"the evaluation job is not named <host>-evaluates: {jobs}"
+          status = api(test_token, f"repos/testuser/smoke-flake/commits/{pushed[-1]}/status?limit=50")
+          assert "toy-evaluates" in status, f"the evaluation job reported no status: {status[:300]}"
+
+      with machine.nested("12. a host that does not evaluate is a red jobset"):
+          before = good_builds("evaluate")
+          write_flake(broken=True)
+          machine.succeed("cd /tmp/smoke && git add flake.nix && git commit -qm broken-host")
+          push("three")
+          wait_until(lambda: evaluate_error() != "", "the jobset did not turn red on the broken host")
+          message = evaluate_error()
+          machine.log("errormsg: " + message[:300])
+          assert "toy host does not evaluate" in message, f"the jobset's error does not name the reason: {message[:300]}"
+          assert "broken-evaluates" in message, f"the jobset's error does not name the host: {message[:300]}"
+          # No build exists for the host that did not evaluate. The hosts
+          # that do evaluate still get theirs: the evaluation happened, and
+          # this is what it found.
+          jobs = sql("SELECT string_agg(DISTINCT job, ',') FROM builds;")
+          assert "broken" not in jobs, f"a host that does not evaluate got a build: {jobs}"
+          # The other jobset of the repository is not affected by a host
+          # that does not evaluate.
+          wait_until(lambda: good_builds("smoke") >= 6, "the lint jobset stopped building")
+          write_flake()
+          machine.succeed("cd /tmp/smoke && git add flake.nix && git commit -qm fixed-host")
+          push("four")
+          wait_until(
+              lambda: good_builds("evaluate") > before and evaluate_error() == "",
+              "the jobset did not turn green again",
+          )
+
+      with machine.nested("13. a garbage collection keeps the builds Hydra keeps"):
+          # What `hydra-update-gc-roots` kept survives a collector that keeps
+          # no build-time closure of its own (nixKeepBuildClosure is off).
+          machine.succeed("systemctl start hydra-update-gc-roots.service")
+          machine.succeed("nix-collect-garbage")
+          for jobset in ("smoke", "evaluate"):
+              machine.succeed(f"test -e {output_of_newest(jobset)}")
     '';
 }
