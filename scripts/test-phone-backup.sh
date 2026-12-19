@@ -443,18 +443,24 @@ BASE_FILES=(
   Android/obb/com.game/main.1.com.game.obb
   Android/data/com.ok/files/cache/a.bin
   Android/data/com.ok/files/cache/b.bin
+  Documents/empty.txt
+  "Documents/back\\slash.txt"
+  $'Documents/two\nlines.txt'
 )
 
 # The tree: photos with awkward names, a dotfile, a call recorder, WhatsApp
-# and Signal media, an app's external files, an empty directory and a file
-# at the top level.
+# and Signal media, an app's external files, a zero-length file, a name with
+# a backslash and one with a newline (sha256sum escapes both in a manifest),
+# an empty directory and a file at the top level.
 make_phone_tree() {
-  local root="$1" rel index=0 day
+  local root="$1" rel index=0 day size
   mkdir -p -- "$root/Music/Artist/empty-dir" "$root/Lost.dir"
   for rel in "${BASE_FILES[@]}"; do
     index=$((index + 1))
     day=$(printf '%02d' $((index % 28 + 1)))
-    phone_file "$root" "$rel" $((index * 997)) "2026-11-${day}T10:00:00"
+    size=$((index * 997))
+    [ "$rel" != Documents/empty.txt ] || size=0
+    phone_file "$root" "$rel" "$size" "2026-11-${day}T10:00:00" || return 1
   done
   mkdir -p -- "$root/../data-app/~~aA==/com.fixture.app-bB=="
   printf 'base apk' >"$root/../data-app/~~aA==/com.fixture.app-bB==/base.apk"
