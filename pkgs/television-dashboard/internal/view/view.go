@@ -141,7 +141,7 @@ func Build(source Source) Model {
 		shown := Group{Name: group.Name}
 		for _, reading := range group.Readings {
 			state, _ := source.States[reading.Entity]
-			value, unit := FormatValue(state, zone)
+			value, unit := FormatValue(state, zone, source.Now)
 			shown.Readings = append(shown.Readings, Reading{
 				Entity: reading.Entity,
 				Label:  source.Layout.Label(group.Readings, reading.Entity, state.FriendlyName()),
@@ -208,7 +208,7 @@ func buildMedia(entity string, states map[string]homeassistant.State) *Media {
 // FormatValue is the figure of one state in the shape a person reads:
 // "19.7 W", "134 W", "21 min", "05:08", "showing". A state without a value
 // is Missing.
-func FormatValue(state homeassistant.State, zone *time.Location) (string, string) {
+func FormatValue(state homeassistant.State, zone *time.Location, now time.Time) (string, string) {
 	if !state.HasValue() {
 		return Missing, ""
 	}
@@ -216,7 +216,7 @@ func FormatValue(state homeassistant.State, zone *time.Location) (string, string
 	class := state.DeviceClass()
 	if class == "timestamp" || unit == "ISO8601" {
 		if moment, err := time.Parse(time.RFC3339Nano, state.State); err == nil {
-			return FormatMoment(moment.In(zone)), ""
+			return FormatMoment(moment.In(zone), now), ""
 		}
 	}
 	if class == "date" {
@@ -248,10 +248,10 @@ func FormatValue(state homeassistant.State, zone *time.Location) (string, string
 	return Number(value), unit
 }
 
-// FormatMoment is a moment on the screen: a clock time while it is today,
-// the weekday with it in the same week, the date with it before that.
-func FormatMoment(moment time.Time) string {
-	now := time.Now()
+// FormatMoment is a moment on the screen, seen from now: a clock time while
+// it is today, the weekday with it in the same week, the date with it
+// before that.
+func FormatMoment(moment, now time.Time) string {
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	day := time.Date(moment.Year(), moment.Month(), moment.Day(), 0, 0, 0, 0, moment.Location())
 	switch {
@@ -312,16 +312,6 @@ func Fixed(value float64, decimals int) string {
 // spoken: 3°, −1°.
 func Temperature(degrees float64) string {
 	return Fixed(math.Round(degrees), 0) + "°"
-}
-
-// Clock is an hour and a minute to show, in the time zone of home.
-func Clock(moment time.Time) (string, string) {
-	return moment.Format("15"), moment.Format("04")
-}
-
-// Date is the line under the clock: "Saturday 19 December".
-func Date(moment time.Time) string {
-	return moment.Format("Saturday 2 January")
 }
 
 // BuildWeather is the forecast in words. Without an answer it is the empty
