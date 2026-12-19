@@ -9,6 +9,7 @@
 #        or: ./scripts/post-deploy-check.sh
 #        ./scripts/post-deploy-check.sh --section-26-only   (the kdump capture contract alone)
 #        ./scripts/post-deploy-check.sh --section-29-only   (the display telemetry sampler and Home Assistant's render of it)
+#        ./scripts/post-deploy-check.sh --section-30-only   (Hydra: server, queue runner, evaluator, gauges, dump)
 set -euo pipefail
 
 DOMAIN="${SYSTEMNIX_DOMAIN:-home.lan}"
@@ -611,8 +612,24 @@ case "${1:-}" in
   if [ "$FAIL" -gt 0 ]; then exit 1; fi
   exit 0
   ;;
+--section-30-only)
+  # The manifest loader and the probe library are sourced here as well as
+  # in the sources block below: that block sits under the first live probe,
+  # and this section takes the two port variables from the loader and its
+  # probes from the library.
+  # shellcheck source=scripts/lib/integration-manifest-loader.sh disable=SC1091
+  source "$(dirname "${BASH_SOURCE[0]}")/lib/integration-manifest-loader.sh"
+  # shellcheck source=scripts/lib/hydra-probe.sh disable=SC1091
+  source "$(dirname "${BASH_SOURCE[0]}")/lib/hydra-probe.sh"
+  echo "=== §30 Hydra CI (section-only run) ==="
+  hydra_section "$PORT_HYDRA" "$PORT_HYDRA_QUEUE_RUNNER"
+  echo ""
+  echo -e "${GREEN}PASS: $PASS${NC}  ${RED}FAIL: $FAIL${NC}  ${YELLOW}SKIP: $SKIP${NC}  WARN: $WARN${NC}"
+  if [ "$FAIL" -gt 0 ]; then exit 1; fi
+  exit 0
+  ;;
 --section-*-only)
-  echo "no section-only runner for '$1' (supported: --section-26-only, --section-29-only)" >&2
+  echo "no section-only runner for '$1' (supported: --section-26-only, --section-29-only, --section-30-only)" >&2
   exit 2
   ;;
 esac
@@ -823,6 +840,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/bank-sync-sync-state.sh"
 # post-deploy-display-telemetry-selftest flake check).
 # shellcheck source=scripts/lib/display-telemetry-probe.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/display-telemetry-probe.sh"
+
+# Hydra CI: server, queue runner, evaluator, gauges and dump (§30;
+# fixture-tested by scripts/test-post-deploy-hydra.sh + the
+# post-deploy-hydra-selftest flake check).
+# shellcheck source=scripts/lib/hydra-probe.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/hydra-probe.sh"
 
 # --- Infrastructure ---
 check_local "Caddy metrics" "2019" "/metrics" "200" "" 2>/dev/null || true
@@ -3785,6 +3808,17 @@ fi
 echo ""
 echo "=== §29 Display telemetry ==="
 display_telemetry_section
+
+# --- §30 Hydra CI (services.hydra-ci) ---
+# A web interface that stays up says nothing about the build chain behind
+# it: the queue runner can be dead, an evaluation can fail on every
+# attempt, the collector can stop writing its gauges. The first night of
+# the service passed with a jobset that failed each evaluation and nothing
+# looked at it. This section reads the units, both listeners, the
+# evaluator's journal since the switch, its mount namespace, the gauges
+# file and the newest dump (lib/hydra-probe.sh).
+echo "=== §30 Hydra CI ==="
+hydra_section "$PORT_HYDRA" "$PORT_HYDRA_QUEUE_RUNNER"
 
 # --- Summary ---
 echo ""

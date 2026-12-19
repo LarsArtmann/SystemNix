@@ -61,6 +61,8 @@ PORT_DNSBLOCK_STATS=""
 PORT_INFRA_HEALTH=""
 PORT_PARCA=""
 PORT_PARCA_AGENT=""
+PORT_HYDRA=""
+PORT_HYDRA_QUEUE_RUNNER=""
 if [ "$MANIFEST_OK" = true ]; then
   PORT_POCKET_ID="$(m_port pocket-id)" || true
   PORT_DISCORDSYNC="$(m_port discordsync-api)" || true
@@ -79,6 +81,8 @@ if [ "$MANIFEST_OK" = true ]; then
   PORT_INFRA_HEALTH="$(m_port infra-health)" || true
   PORT_PARCA="$(m_port parca)" || true
   PORT_PARCA_AGENT="$(m_port parca-agent)" || true
+  PORT_HYDRA="$(m_port hydra)" || true
+  PORT_HYDRA_QUEUE_RUNNER="$(m_port hydra-queue-runner)" || true
 
   # vHost probe budget from the same truth Gatus uses (plan T6): the max
   # client.timeout across all checks, never BELOW the caller's floor.
