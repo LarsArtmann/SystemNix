@@ -200,14 +200,10 @@ index_extracted() {
     die "sha1sum failed: $(head -3 "$work/sha1.err")"
   awk '{ i = index($0, "\t"); print substr($0, i + 1) "\t" substr($0, 1, i - 1) }' \
     <(sed 's/^\([0-9a-f]\{40\}\)  /\1\t/' "$work/hashes.raw") >"$work/hashed.tsv"
-  while IFS=$'\t' read -r path h; do
+  while IFS=$'	' read -r path h; do
     sidefile=${SIDE[$(side_key "$path")]:-}
-    if [ -n "$sidefile" ]; then
-      jq -Rs --arg p "$path" "(try fromjson catch {}) | $SIDECAR_JQ" "$sidefile" 2>/dev/null ||
-        printf '%s\t0\t0\t0\t\tfalse\tfalse\t%s\n' "$h" "$path"
-    else
-      printf '%s\t0\t0\t0\t\tfalse\tfalse\t%s\n' "$h" "$path"
-    fi
+    if [ -n "$sidefile" ]; then half=$(sidecar_half "$path" <"$sidefile"); else half=$(no_sidecar_half "$path"); fi
+    printf '%s\t%s\n' "$h" "$half"
   done <"$work/hashed.tsv" | LC_ALL=C sort -t$'\t' -k1,1 -u >"$work/media.tsv"
 }
 
@@ -234,11 +230,11 @@ index_zips() {
     side=${SIDE[$(side_key "$path")]:-}
     if [ -n "$side" ]; then
       esc=$(unzip_escape "${side#*$'\t'}")
-      unzip -p "$zip" "$esc" | jq -Rs --arg p "$path" "(try fromjson catch {}) | $SIDECAR_JQ" 2>/dev/null ||
-        printf '%s\t0\t0\t0\t\tfalse\tfalse\t%s\n' "$h" "$path"
+      half=$(unzip -p "$zip" "$esc" | sidecar_half "$path")
     else
-      printf '%s\t0\t0\t0\t\tfalse\tfalse\t%s\n' "$h" "$path"
+      half=$(no_sidecar_half "$path")
     fi
+    printf '%s\t%s\n' "$h" "$half"
   done <"$work/media.loc" | LC_ALL=C sort -t$'\t' -k1,1 -u >"$work/media.tsv"
 }
 
@@ -266,6 +262,22 @@ classify() {
 side_key() {
   local p=$1
   printf '%s/%s' "${p%/*}" "${p##*/}"
+}
+
+no_sidecar_half() {
+  printf '0\t0\t0\t\tfalse\tfalse\t%s' "$1"
+}
+
+# stdin: one sidecar JSON (anything else reads as no sidecar). Prints the six
+# sidecar fields and the media path, tab separated.
+sidecar_half() {
+  local path=$1 row
+  row=$(jq -Rs -r --arg p "$path" "(try fromjson catch {}) | $SIDECAR_JQ" 2>/dev/null) || row=""
+  if [ -n "$row" ] && [ "$(awk -F'\t' '{ print NF }' <<<"$row")" = 7 ]; then
+    printf '%s' "$row"
+  else
+    no_sidecar_half "$path"
+  fi
 }
 
 # unzip treats member patterns as globs; a name with [ * ? is escaped.
