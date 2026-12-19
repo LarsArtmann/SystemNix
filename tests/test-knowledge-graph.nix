@@ -231,14 +231,14 @@ let
     }
     {
       name = "dashboard-tile";
-      msg = "exactly one tile named Knowledge Graph under Development linking https://knowledge.home.lan, got ${toString tileCount} named, first: ${
+      msg = "exactly one tile named Knowledge Graph under Utilities linking https://knowledge.home.lan, got ${toString tileCount} named, first: ${
         pretty (if tile == null then { } else lib.removeAttrs tile [ "outPath" ])
       }";
       ok =
         tile != null
         && tileCount == 1
         && tile.href == "https://knowledge.home.lan"
-        && tile.group == "Development"
+        && tile.group == "Utilities"
         && tile.icon == "knowledge-graph.png";
     }
     {
