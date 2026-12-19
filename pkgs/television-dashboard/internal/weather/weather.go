@@ -207,6 +207,11 @@ func (c *Client) ask(ctx context.Context, latitude, longitude float64) ([]byte, 
 		return nil, fmt.Errorf("weather: reading the answer: %w", err)
 	}
 	if response.StatusCode != http.StatusOK {
+		// The service names its reason in the body of a refusal; that is
+		// worth more than the status.
+		if _, err := Parse(raw, time.Now()); err != nil {
+			return nil, err
+		}
 		return nil, fmt.Errorf("weather: answered %s", response.Status)
 	}
 	return raw, nil

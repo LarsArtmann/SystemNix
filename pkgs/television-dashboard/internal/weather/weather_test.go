@@ -116,8 +116,8 @@ func TestParseReadsTheColumns(t *testing.T) {
 }
 
 func TestParseKeepsAnHourThatIsRunning(t *testing.T) {
-	// Ten minutes past ten at home: the ten o'clock hour is the one running.
-	now := time.Date(2026, 12, 19, 10, 10, 0, 0, time.UTC)
+	// Ten minutes past ten at home (nine ten UTC): the ten o'clock hour is the one running.
+	now := time.Date(2026, 12, 19, 9, 10, 0, 0, time.UTC)
 	report, err := Parse([]byte(forecastAnswer), now)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
