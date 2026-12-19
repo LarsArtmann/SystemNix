@@ -10,11 +10,9 @@ package main
 
 import (
 	"context"
-	"embed"
 	"errors"
 	"flag"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -26,13 +24,11 @@ import (
 
 	"github.com/larsartmann/systemnix/television-dashboard/internal/homeassistant"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/layout"
+	"github.com/larsartmann/systemnix/television-dashboard/internal/page"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/poller"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/server"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/weather"
 )
-
-//go:embed static/index.html static/app.css static/app.js
-var embedded embed.FS
 
 // The deadline of one request, over what the poller's cadence says.
 const shutdownTimeout = 5 * time.Second
@@ -116,10 +112,6 @@ func run() error {
 		}
 		forecaster = service
 	}
-	static, err := fs.Sub(embedded, "static")
-	if err != nil {
-		return err
-	}
 	tracker := poller.New(assistant, forecaster, file, poller.Cadence{
 		States:        s.poll,
 		Configuration: 12 * time.Hour,
@@ -132,7 +124,7 @@ func run() error {
 		Caller:  assistant,
 		Origin:  s.origin,
 		Font:    s.fontFile,
-		Static:  static,
+		Static:  page.Files,
 		Logger:  logger,
 	})
 	if err != nil {
@@ -156,13 +148,13 @@ func run() error {
 		IdleTimeout: 2 * time.Minute,
 		ErrorLog:    slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
 	}
-	errors := make(chan error, 1)
+	serving := make(chan error, 1)
 	go func() {
 		logger.Info("listening", "address", s.listen, "home_assistant", s.assistant, "weather", forecaster != nil, "origin", s.origin)
-		errors <- httpServer.ListenAndServe()
+		serving <- httpServer.ListenAndServe()
 	}()
 	select {
-	case err := <-errors:
+	case err := <-serving:
 		if !errors.Is(err, http.ErrServerClosed) {
 			return fmt.Errorf("serving: %w", err)
 		}

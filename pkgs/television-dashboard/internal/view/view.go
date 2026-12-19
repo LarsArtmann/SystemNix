@@ -183,7 +183,8 @@ func Build(source Source) Model {
 		}
 		model.Announce = &Announce{Label: label}
 	}
-	if source.Layout.MediaPlayer != "" {
+	// No player, no buttons: a player Home Assistant cannot reach is not shown.
+	if source.Layout.MediaPlayer != "" && source.States[source.Layout.MediaPlayer].HasValue() {
 		model.Media = buildMedia(source.Layout.MediaPlayer, source.States)
 	}
 	if source.Layout.Weather {
@@ -230,6 +231,15 @@ func FormatValue(state homeassistant.State, zone *time.Location, now time.Time) 
 	if class == "date" {
 		if moment, err := time.Parse("2006-01-02", state.State); err == nil {
 			return moment.Format("2 Jan"), ""
+		}
+	}
+	// An input_datetime keeps its moment as "2026-12-19 08:08:16", with no
+	// class and no unit.
+	if class == "" && unit == "" && strings.Contains(state.State, " ") {
+		for _, shape := range []string{"2006-01-02 15:04:05", "2006-01-02 15:04"} {
+			if moment, err := time.ParseInLocation(shape, state.State, zone); err == nil {
+				return FormatMoment(moment, now), ""
+			}
 		}
 	}
 	value, err := strconv.ParseFloat(strings.TrimSpace(state.State), 64)
@@ -339,6 +349,9 @@ func BuildWeather(report *weather.Report, zone *time.Location, now time.Time) We
 		Daylight:    report.Days[0].Sunrise.Format("15:04") + " to " + report.Days[0].Sunset.Format("15:04"),
 	}
 	for _, hour := range report.Hours {
+		if len(shown.Hours) == weather.HoursShown {
+			break
+		}
 		shown.Hours = append(shown.Hours, Hour{
 			Time:        hour.Time.Format("15:04"),
 			Temperature: Temperature(hour.Temperature),
@@ -348,35 +361,83 @@ func BuildWeather(report *weather.Report, zone *time.Location, now time.Time) We
 	}
 	for index, day := range report.Days {
 		name := day.Date.Format("Mon")
-		switch index {
-		case 0:
+		code, rain := day.Code, day.Rain
+		if index == 0 {
 			name = "Today"
-		case 1:
-			name = "Tomorrow"
+			// The day's own code and figure cover its small hours too; the
+			// line says what is still to come.
+			if rest := whatIsLeft(report.Hours, now); len(rest) > 0 {
+				code, rain = dominant(rest), highest(rest)
+			}
 		}
 		shown.Days = append(shown.Days, Day{
 			Name:  name,
-			Words: weather.Describe(day.Code),
+			Words: weather.Describe(code),
 			Range: Temperature(day.Max) + " / " + Temperature(day.Min),
-			Rain:  day.Rain,
+			Rain:  rain,
 		})
 	}
 	shown.Summary = summarize(report, now.In(zone))
 	return shown
 }
 
-// summarize is one sentence over the hours ahead: when rain is likely, or
-// that none is expected in the forecast the screen holds.
+// whatIsLeft is the hours of today from now on.
+func whatIsLeft(hours []weather.Hour, now time.Time) []weather.Hour {
+	var rest []weather.Hour
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	for _, hour := range hours {
+		if hour.Time.Before(today) || !hour.Time.Before(today.AddDate(0, 0, 1)) {
+			continue
+		}
+		rest = append(rest, hour)
+	}
+	return rest
+}
+
+// dominant is the weather code most of the hours carry.
+func dominant(hours []weather.Hour) int {
+	counts := map[int]int{}
+	best, bestCount := 0, -1
+	for _, hour := range hours {
+		counts[hour.Code] += 1
+		if counts[hour.Code] > bestCount {
+			best, bestCount = hour.Code, counts[hour.Code]
+		}
+	}
+	return best
+}
+
+func highest(hours []weather.Hour) int {
+	top := 0
+	for _, hour := range hours {
+		if hour.Rain > top {
+			top = hour.Rain
+		}
+	}
+	return top
+}
+
+// summarize is one sentence over the hours ahead: when rain is likely
+// today, when it is likely later in the forecast, or that none is expected.
 func summarize(report *weather.Report, now time.Time) string {
 	const likely = 50
-	for _, hour := range report.Hours {
+	shown := report.Hours
+	if len(shown) > weather.HoursShown {
+		shown = shown[:weather.HoursShown]
+	}
+	for _, hour := range shown {
 		if hour.Rain >= likely && hour.Time.After(now) {
 			return "Rain likely from " + hour.Time.Format("15:04") + "."
 		}
 	}
-	if len(report.Hours) == 0 {
+	for _, hour := range report.Hours {
+		if hour.Rain >= likely && hour.Time.After(now) {
+			return "Rain likely " + FormatMoment(hour.Time, now) + "."
+		}
+	}
+	if len(shown) == 0 {
 		return "No hourly forecast."
 	}
-	last := report.Hours[len(report.Hours)-1].Time.Add(time.Hour)
+	last := shown[len(shown)-1].Time.Add(time.Hour)
 	return "No rain expected before " + FormatMoment(last, now) + "."
 }

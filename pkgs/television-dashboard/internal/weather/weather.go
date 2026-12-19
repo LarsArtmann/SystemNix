@@ -18,9 +18,10 @@ import (
 // pointed at another one.
 const DefaultAddress = "https://api.open-meteo.com/v1/forecast"
 
-// HoursKept is how many hours of the forecast a report carries, counting
-// the one running.
-const HoursKept = 12
+// HoursShown is how many hours of the forecast the screen's model carries,
+// counting the one running. A report keeps every hour of the horizon: what
+// is left of today decides today's line.
+const HoursShown = 12
 
 // DaysKept is how many days of the forecast a report carries, counting
 // today.
@@ -237,7 +238,7 @@ func (a answer) report(now time.Time) (Report, error) {
 	// The hours before the one running are history.
 	running := now.In(zone).Truncate(time.Hour)
 	for index, wall := range a.Hourly.Time {
-		if len(report.Hours) == HoursKept {
+		if len(report.Hours) == 24*DaysKept {
 			break
 		}
 		moment, err := local(wall)
@@ -259,9 +260,10 @@ func (a answer) report(now time.Time) (Report, error) {
 		if len(report.Days) == DaysKept {
 			break
 		}
-		day, err := local(wall)
+		// A day is written as a date alone; the sunrise and sunset carry a time.
+		day, err := time.ParseInLocation("2006-01-02", wall, zone)
 		if err != nil {
-			return Report{}, err
+			return Report{}, fmt.Errorf("weather: day %q is not a date", wall)
 		}
 		// A day is written as a date alone; the sunrise and sunset carry a time.
 		sunrise, err := local(text(a.Daily.Sunrise, index))

@@ -46,6 +46,17 @@ type Cadence struct {
 	Weather       time.Duration
 	// Timeout bounds one request.
 	Timeout time.Duration
+	// Retry is how long a failed request waits before it is made again
+	// (zero: a minute).
+	Retry time.Duration
+}
+
+// retryAfter is how long a failed request waits before it is made again.
+func (c Cadence) retryAfter() time.Duration {
+	if c.Retry > 0 {
+		return c.Retry
+	}
+	return time.Minute
 }
 
 // DefaultCadence is what the dashboard runs with: states every two seconds
@@ -71,11 +82,15 @@ type Poller struct {
 	statesAt      time.Time
 	statesError   string
 	configuration homeassistant.Configuration
-	configAt      time.Time
-	place         bool
-	report        *weather.Report
-	weatherAt     time.Time
-	weatherError  string
+	// configTried and weatherTried are when the last request for each went
+	// out, answered or not: a failed one waits Retry, an answered one its
+	// cadence.
+	configTried  time.Time
+	place        bool
+	report       *weather.Report
+	weatherTried time.Time
+	weatherAt    time.Time
+	weatherError string
 }
 
 // New makes a poller. The forecast is left out when the layout shows no
@@ -131,14 +146,26 @@ func (p *Poller) Round(ctx context.Context) Snapshot {
 	}
 
 	if p.file.Weather && p.forecast != nil {
-		if !p.place || now.Sub(p.configAt) >= p.cadence.Configuration {
+		// A failed request waits Retry, an answered one its cadence: neither
+		// service may be asked again on every round.
+		configWait := p.cadence.Configuration
+		if !p.place {
+			configWait = p.cadence.retryAfter()
+		}
+		if now.Sub(p.configTried) >= configWait {
+			p.configTried = now
 			if configuration, err := p.assistant.Configuration(ctx); err != nil {
 				p.logger.Warn("home assistant did not say where home is", "err", err)
 			} else {
-				p.configuration, p.configAt, p.place = configuration, now, true
+				p.configuration, p.place = configuration, true
 			}
 		}
-		if p.place && (p.weatherAt.IsZero() || now.Sub(p.weatherAt) >= p.cadence.Weather) {
+		weatherWait := p.cadence.Weather
+		if p.weatherError != "" {
+			weatherWait = p.cadence.retryAfter()
+		}
+		if p.place && now.Sub(p.weatherTried) >= weatherWait {
+			p.weatherTried = now
 			if report, err := p.forecast.Forecast(ctx, p.configuration.Latitude, p.configuration.Longitude); err != nil {
 				p.weatherError = err.Error()
 				p.logger.Warn("no forecast", "err", err)
