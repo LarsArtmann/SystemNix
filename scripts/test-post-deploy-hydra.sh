@@ -75,6 +75,9 @@ expect_lines() {
 }
 
 # write_gauges <path> <stamp> <jobsets with error> [unfinished]
+#   [store free percent] [floor percent]
+# The two builder gauges are written only when named: a file without them
+# stands for a collector older than the gauges.
 write_gauges() {
   {
     echo "# HELP hydra_metrics_published_unix When the collector last read every gauge above."
@@ -86,6 +89,12 @@ write_gauges() {
     echo "hydra_builds_unfinished ${4:-0}"
     echo "# TYPE hydra_queue_runner_rest_up gauge"
     echo "hydra_queue_runner_rest_up 1"
+    if [ "$#" -gt 4 ]; then
+      echo "# TYPE hydra_builder_store_free_percent gauge"
+      echo "hydra_builder_store_free_percent ${5:-}"
+      echo "# TYPE hydra_builder_store_free_floor_percent gauge"
+      echo "hydra_builder_store_free_floor_percent ${6:-}"
+    fi
   } >"$1"
 }
 
@@ -142,6 +151,44 @@ expect_lines "stamp from the future" "$(gauges_of "$LIB" "$scratch/future")" \
 expect_lines "jobset gauge not a number" "$(gauges_of "$LIB" "$scratch/nan")" \
   "PASS	Hydra gauges - 30s old" \
   "FAIL	Hydra gauges - hydra_jobsets_with_error reads seven, not a number"
+
+# 8. the second night: the builder schedules nothing while the store is
+#    under its floor, and says so nowhere. The gauges carry both numbers
+#    as the live host read them on 2026-12-19 (7.55 of 928 GB free,
+#    upstream's floor of 10 still set).
+write_gauges "$scratch/floor-under" $((NOW - 30)) 0 7 7.55 10
+expect_lines "store under the builder's floor" "$(gauges_of "$LIB" "$scratch/floor-under")" \
+  "PASS	Hydra gauges - 30s old (budget 900s)" \
+  "PASS	Hydra jobsets - none in error" \
+  "FAIL	Hydra builder - the store has 7.55% free, under the builder floor of 10%" \
+  "SKIP	Hydra builds - 7 unfinished"
+
+# 9. the same store with this host's floor of 3: the builder schedules.
+write_gauges "$scratch/floor-above" $((NOW - 30)) 0 0 7.55 3
+expect_lines "store above the builder's floor" "$(gauges_of "$LIB" "$scratch/floor-above")" \
+  "PASS	Hydra gauges - 30s old (budget 900s)" \
+  "PASS	Hydra jobsets - none in error" \
+  "PASS	Hydra builder - the store has 7.55% free (floor 3%)"
+
+# 10. exactly on the floor the builder still schedules: it refuses below.
+write_gauges "$scratch/floor-edge" $((NOW - 30)) 0 0 3.00 3
+expect_lines "store exactly on the floor" "$(gauges_of "$LIB" "$scratch/floor-edge")" \
+  "PASS	Hydra gauges - 30s old (budget 900s)" \
+  "PASS	Hydra jobsets - none in error" \
+  "PASS	Hydra builder - the store has 3.00% free (floor 3%)"
+
+# 11. one of the two gauges alone, or one that is not a number, is a FAIL,
+#     never a silent pass.
+write_gauges "$scratch/floor-half" $((NOW - 30)) 0 0 7.55 ""
+expect_lines "floor gauge missing" "$(gauges_of "$LIB" "$scratch/floor-half")" \
+  "PASS	Hydra gauges - 30s old (budget 900s)" \
+  "PASS	Hydra jobsets - none in error" \
+  "FAIL	Hydra builder - the gauges read free space 7.55 and floor nothing, not two numbers"
+write_gauges "$scratch/floor-nan" $((NOW - 30)) 0 0 seven 3
+expect_lines "free gauge not a number" "$(gauges_of "$LIB" "$scratch/floor-nan")" \
+  "PASS	Hydra gauges - 30s old (budget 900s)" \
+  "PASS	Hydra jobsets - none in error" \
+  "FAIL	Hydra builder - the gauges read free space seven and floor 3, not two numbers"
 
 # ── The evaluator journal count ───────────────────────────────────────
 journal_clean="Dec 18 13:32:06 evo-x2 systemd[1]: Stopping Hydra Evaluator...
@@ -377,6 +424,13 @@ out="$(gauges_of "$scratch/lib-mutated.sh" "$scratch/stale")"
 sed 's/OnFailure=|Failed with result/Failed with result/' "$LIB" >"$scratch/lib-mutated-count.sh"
 [ "$(count_with "$scratch/lib-mutated-count.sh" "$journal_onfailure_only")" = 0 ] || fail "the count mutation did not take"
 [ "$(count_with "$LIB" "$journal_onfailure_only")" = 1 ] || fail "the pristine lib does not count the OnFailure line"
+# A builder verdict whose comparison can never say "below" turns a store
+# under the floor into a PASS: that is what proves leg 8 is live.
+sed 's/(a + 0 < b + 0)/(0 < 0)/' "$LIB" >"$scratch/lib-mutated-floor.sh"
+grep -q '(0 < 0)' "$scratch/lib-mutated-floor.sh" || fail "the floor mutation did not take (the check's line changed shape)"
+out="$(gauges_of "$scratch/lib-mutated-floor.sh" "$scratch/floor-under")"
+[[ "$out" == *$'\n''PASS	Hydra builder - the store has 7.55% free (floor 10%)'* ]] || fail "the mutated lib still fails a store under the floor (the mutation leg proves nothing): $out"
+[ "$(gauges_of "$LIB" "$scratch/floor-under" | grep -c '^FAIL	Hydra builder')" = 1 ] || fail "the pristine lib does not fail a store under the floor"
 # Comment-only control: the pristine lib fails a stale file (already
 # asserted in 3).
 

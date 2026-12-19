@@ -7,8 +7,10 @@
 # stays up; an evaluator that a deploy stops and systemd then books as
 # failed; an evaluation that fails on every attempt, so no build ever turns
 # red; a collector that stops writing its gauges, which node_exporter then
-# serves forever; a secrets directory the evaluator's namespace no longer
-# hides; a database dump that stops or comes out empty.
+# serves forever; a builder that schedules nothing while the store is
+# under its floor and says so nowhere; a secrets directory the
+# evaluator's namespace no longer hides; a database dump that stops or
+# comes out empty.
 #
 # The verdict tables are pure (hydra_gauges_verdicts,
 # hydra_evaluator_failure_count, hydra_dump_verdicts) and
@@ -43,6 +45,34 @@ HY_EVALUATOR_PATHS="${HY_EVALUATOR_PATHS:-}"         # the unit's InaccessiblePa
 # hydra_gauge <gauges text> <name> → the gauge's value, or nothing.
 hydra_gauge() {
   awk -v name="$2" '$1 == name { print $2; exit }' <<<"$1"
+}
+
+# hydra_builder_floor_verdict <gauges text>
+# One verdict line: the builder schedules no build while the store has
+# less free space than its floor, and nothing in the journal says so
+# (two days of waiting builds, 2026-12-17 to 2026-12-19). The two gauges
+# are the two numbers the builder compares. A file without either, from
+# a collector older than the gauges, says nothing about the builder.
+hydra_builder_floor_verdict() {
+  local free="" floor="" value=""
+  free="$(hydra_gauge "$1" hydra_builder_store_free_percent)"
+  floor="$(hydra_gauge "$1" hydra_builder_store_free_floor_percent)"
+  if [ -z "$free" ] && [ -z "$floor" ]; then
+    return 0
+  fi
+  for value in "$free" "$floor"; do
+    case "$value" in
+      '' | *[!0-9.]*)
+        printf 'FAIL\tHydra builder - the gauges read free space %s and floor %s, not two numbers\n' "${free:-nothing}" "${floor:-nothing}"
+        return 0
+        ;;
+    esac
+  done
+  if [ "$(awk -v a="$free" -v b="$floor" 'BEGIN { print (a + 0 < b + 0) ? "below" : "above" }')" = below ]; then
+    printf 'FAIL\tHydra builder - the store has %s%% free, under the builder floor of %s%%: it schedules no build while the store is this full and logs nothing, so every build waits (reclaim space on the store or lower services.hydra-ci.builder.storeFreePercentFloor; the waiting builds are not lost)\n' "$free" "$floor"
+  else
+    printf 'PASS\tHydra builder - the store has %s%% free (floor %s%%)\n' "$free" "$floor"
+  fi
 }
 
 # hydra_gauges_verdicts <gauges file> <now epoch>
@@ -83,6 +113,7 @@ hydra_gauges_verdicts() {
   else
     printf 'PASS\tHydra jobsets - none in error\n'
   fi
+  hydra_builder_floor_verdict "$text"
   unfinished="$(hydra_gauge "$text" hydra_builds_unfinished)"
   case "$unfinished" in
     '' | *[!0-9]*) unfinished=0 ;;
