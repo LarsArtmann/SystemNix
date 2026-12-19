@@ -2197,13 +2197,20 @@ eval_case haoverview-control comment-control pass '' \
 
 # ── tq-agent-pool storm re-pull: the 2026-12-08 "tq Agent Pool Service" regression ──
 # Pure-eval contract (tests/test-tq-agent-pool.nix): the pool's entry gate
-# must record refusals where the re-pull leg reads them, the timer must stay
-# armed, and the heal must stay gated (same PSI band) and stamp-guarded. The
-# stamp contract itself lives in the gate's own selftest build.
+# is an ExecCondition SKIP through the admission wrapper (a failing start
+# spent the start budget and paged on every long storm), it must record
+# refusals where the re-pull leg reads them, the timer must stay armed at
+# the retry cadence, and the heal must stay gated (same PSI band) and
+# stamp-guarded. The stamp contract itself lives in the gate's own selftest
+# build.
 run_case tqpoolrepull stamp-dropped tq-agent-pool fail 'tq-agent-pool house wiring regression: .*pool-entry-gate-records-refusals' \
   'sed:modules/nixos/services/tq-agent-pool.nix:s| --refusal-stamp ${entryGateStamp}||'
+run_case tqpoolrepull gate-back-to-failing-start tq-agent-pool fail 'tq-agent-pool house wiring regression: .*pool-entry-gate-is-exec-condition' \
+  'sed:modules/nixos/services/tq-agent-pool.nix:s|ExecCondition = "\${lib.getExe tqPoolAdmission}|ExecStartPre = "\${lib.getExe tqPoolAdmission}|'
+run_case tqpoolrepull admission-wrapper-bypassed tq-agent-pool fail 'tq-agent-pool house wiring regression: .*pool-entry-gate-is-exec-condition' \
+  'sed:modules/nixos/services/tq-agent-pool.nix:s|tqPoolAdmission} --name tq-agent-pool --psi-max|pkgs.maintenance-entry-gate} --name tq-agent-pool --psi-max|'
 run_case tqpoolrepull timer-recalibrated tq-agent-pool fail 'tq-agent-pool house wiring regression: .*repull-timer-armed' \
-  'sed:modules/nixos/services/tq-agent-pool.nix:s|OnCalendar = "\*:0/5";|OnCalendar = "*:0/7";|'
+  'sed:modules/nixos/services/tq-agent-pool.nix:s|OnCalendar = "\*:0/1";|OnCalendar = "*:0/7";|'
 run_case tqpoolrepull heal-ungated tq-agent-pool fail 'tq-agent-pool house wiring regression: .*repull-is-gate-and-stamp-guarded' \
   'sed:modules/nixos/services/tq-agent-pool.nix:s|--name tq-agent-pool-repull --psi-max ${toString psiGatePercent}|--name tq-agent-pool-repull --psi-max 5|'
 run_case tqpoolrepull stamp-guard-bypassed tq-agent-pool fail 'tq-agent-pool house wiring regression: .*repull-is-gate-and-stamp-guarded' \
