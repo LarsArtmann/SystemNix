@@ -1,5 +1,5 @@
 # Runbook: docs/services/paperless-facts.md
-# paperless-facts — answers the seven accounting questions for every
+# paperless-facts: answers the seven accounting questions for every
 # document of the Paperless corpus (invoices and receipts: who the document
 # is for, who issued it, the tax IDs, the dates, the amounts), and serves
 # them over a loopback HTTP API behind the protected vHost
@@ -348,7 +348,7 @@
                     "[STATUS] == 200"
                     "[RESPONSE_TIME] < 500"
                   ];
-                  alert = "Paperless Facts down — paperless-facts.home.lan unreachable. Check: systemctl status paperless-facts, journalctl -u paperless-facts -n 50.";
+                  alert = "Paperless Facts down: paperless-facts.home.lan unreachable. Check: systemctl status paperless-facts, journalctl -u paperless-facts -n 50.";
                 }
                 {
                   name = "Paperless Facts ledger";
@@ -363,7 +363,7 @@
                     # is merely listening. Red until the first sync read.
                     "[BODY] == pat(*\"documents\"*)"
                   ];
-                  alert = "Paperless Facts cannot open its ledger — /api/review no longer answers the document list. Check: journalctl -u paperless-facts-sync -n 50 (the hourly snapshot + sweep), then ls /var/lib/paperless-facts.";
+                  alert = "Paperless Facts cannot open its ledger: /api/review no longer answers the document list. Check: journalctl -u paperless-facts-sync -n 50 (the hourly snapshot + sweep), then ls /var/lib/paperless-facts.";
                 }
               ];
               homepage = {
