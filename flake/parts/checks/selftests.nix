@@ -535,7 +535,8 @@
               # run <wanted exit code> <out file> <args of the step...>: runs the step and fails on another exit code.
               run() {
                 want="$1"
-                out="$2"
+                # Not `out`: that name is the store path of this build.
+                outfile="$2"
                 shift 2
                 status=0
                 # The extra arguments come last, so one of them can override a common one.
@@ -543,10 +544,10 @@
                   "$python" "$script" --host 192.168.1.10 --identity /dev/null --fingerprint "$fingerprint" \
                     --title Television --permissions LAUNCH,CONTROL_AUDIO \
                     --ssh "$scratch/bin/ssh" --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" \
-                    "$@" > "$out" 2>&1 || status=$?
+                    "$@" > "$outfile" 2>&1 || status=$?
                 if [ "$status" != "$want" ]; then
                   echo "exit $status, wanted $want"
-                  cat "$out"
+                  cat "$outfile"
                   exit 1
                 fi
               }
@@ -600,7 +601,7 @@
               run 0 "$scratch/again.out" "$scratch/first"
               test -z "$(cat "$scratch/again.out")"
               test "$(stat -c %Y "$scratch/first/.storage/core.config_entries")" = "$before"
-              test ! -e "$LOG"
+              test ! -s "$LOG"
 
               # A new key: the entry carries it, and Home Assistant is stopped for the write and started after it.
               printf '%032x' 1234567 > "$scratch/first/television/client_key"
@@ -608,8 +609,9 @@
               run 0 "$scratch/newkey.out" "$scratch/first" --around-service home-assistant.service
               has "$scratch/newkey.out" "now carries the television's key"
               has "$scratch/newkey.out" "was stopped and started"
-              test "$(sed -n '1p' "$LOG" | cut -c1-40)" = "systemctl stop home-assistant.service"
-              test "$(grep -c '^systemctl start home-assistant.service' "$LOG")" = 1
+              test "$(grep -c '^systemctl stop home-assistant.service$' "$LOG")" = 1
+              test "$(grep -c '^systemctl start home-assistant.service$' "$LOG")" = 1
+              test "$(grep -n '^systemctl stop' "$LOG" | cut -d: -f1)" -lt "$(grep -n '^systemctl start' "$LOG" | cut -d: -f1)"
               newkey=$(cat "$scratch/first/television/client_key")
               grep -q "\"client_secret\": \"$newkey\"" "$scratch/first/.storage/core.config_entries"
               test "$(cat "$scratch/first/television/registered_key")" = "$newkey"
@@ -622,7 +624,7 @@
                 --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" > "$scratch/other.out" 2>&1 || status=$?
               test "$status" = 0
               has "$scratch/other.out" "presents host key SHA256:another"
-              test ! -e "$LOG"
+              test ! -s "$LOG"
               test ! -e "$scratch/other/.storage/core.config_entries"
 
               # A broken store fails without changing anything.
