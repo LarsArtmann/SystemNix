@@ -381,13 +381,13 @@ STAT
 
 # A file of the phone tree with a content that names it, a size and an mtime.
 phone_file() {
-  local root="$1" rel="$2" size="$3" when="$4" body=$((size / 10))
+  local root="$1" rel="$2" size="$3" when="$4" body
+  body=$((size / 10))
   mkdir -p -- "$root/$(dirname -- "$rel")"
   if [ "$size" -gt 0 ]; then
+    # The size the phone reports is whatever the file has (the prefix and the
+    # zeros), so it only has to be stable, not equal to the argument.
     { printf '%s|' "$rel"; head -c "$body" /dev/zero; } >"$root/$rel"
-    # The size the phone reports is whatever the file has; the tool compares
-    # that number, so it only has to be stable, not equal to the argument.
-    while IFS= read -r line; do :; done <"$root/$rel"
   else
     : >"$root/$rel"
   fi
