@@ -1369,7 +1369,9 @@ finish_stopped() {
 }
 
 # Ctrl-C, a closed terminal or a stop: the pull in flight is ended and what
-# arrived is described, as for a phone that went away.
+# arrived is described, as for a phone that went away. Invoked by the traps
+# above, which shellcheck does not count as a call.
+# shellcheck disable=SC2329
 interrupted_by_signal() {
   trap - INT TERM HUP
   if [ -n "$WATCH_PID" ]; then
