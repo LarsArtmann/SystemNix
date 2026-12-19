@@ -698,28 +698,30 @@ case_incremental() {
   run_backup PHONE_BACKUP_DEST="$first"
   DEST="$first"
   expect_eq "$CASE_RC" 0 "the first run: exit code 0"
+  expect_dest || return 0
   : >"$CASE_DIR/pulls.log"
   phone_file "$CASE_DIR/phone" "DCIM/Camera/IMG_0004.jpg" 12000 "2026-12-01T10:00:00"
   phone_file "$CASE_DIR/phone" "Pictures/Notes/01 ein Foto + groß.jpg" 4000 "2026-12-02T10:00:00"
-  # Rewritten with the same length: only the mtime tells.
-  phone_file "$CASE_DIR/phone" "Documents/notes.txt" 2000 "2026-12-03T10:00:00"
+  # Rewritten with the same length and other bytes: only the mtime tells.
+  phone_file "$CASE_DIR/phone" "Documents/notes.txt" $((6 * 997)) "2026-12-03T10:00:00" rewritten
   rm -f -- "$CASE_DIR/phone/Download/app.bin"
   run_backup PHONE_BACKUP_DEST="$second"
   DEST="$second"
   expect_eq "$CASE_RC" 0 "the second run: exit code 0"
+  expect_dest || return 0
   expect_eq "$(tree_files "$second/files")" "$(tree_files "$CASE_DIR/phone")" "the second directory holds the phone as it is now"
   expect_eq "$(stat -c %i -- "$first/files/$unchanged")" "$(stat -c %i -- "$second/files/$unchanged")" "an unchanged file is the same inode as in the first run"
   expect_ne "$(stat -c %i -- "$first/files/Documents/notes.txt")" "$(stat -c %i -- "$second/files/Documents/notes.txt")" "a file rewritten with the same length is a new copy"
-  expect_eq "$(cat -- "$second/files/Documents/notes.txt")" "$(cat -- "$CASE_DIR/phone/Documents/notes.txt")" "and it has the new bytes"
-  expect_eq "$(cat -- "$first/files/Documents/notes.txt" | cut -c1-19)" "Documents/notes.txt|" "the first run's copy is untouched"
+  expect_same "$second/files/Documents/notes.txt" "$CASE_DIR/phone/Documents/notes.txt" "and it has the new bytes"
+  expect_eq "$(head -c 19 -- "$first/files/Documents/notes.txt")" "Documents/notes.txt|" "the first run's copy still has the old bytes"
   expect_no_file "$second/files/Download/app.bin" "a file deleted on the phone is not in the second run"
   expect_file "$first/files/Download/app.bin" "and is still in the first"
-  expect_eq "$(count_starting reused "$second/_meta/verdict.tsv")" 13 "13 files are hard links"
+  expect_eq "$(count_starting reused "$second/_meta/verdict.tsv")" $(( ${#BASE_FILES[@]} - 3 )) "every file that did not change is a hard link"
   expect_eq "$(count_starting copied "$second/_meta/verdict.tsv")" 3 "3 files were copied"
   expect_eq "$(count_lines "$CASE_DIR/pulls.log")" 3 "exactly those 3 were asked of the phone"
   local checked
-  checked=$(cd -- "$second" && sha256sum -c SHA256SUMS 2>&1 | count_starting "files/")
-  expect_eq "$checked" 16 "the second manifest checks all 16 files"
+  (cd -- "$second" && sha256sum -c SHA256SUMS) >"$CASE_DIR/sha256-check.txt" 2>&1
+  expect_eq "$(count_ok "$CASE_DIR/sha256-check.txt")" "${#BASE_FILES[@]}" "the second manifest checks every file"
   expect_eq "$(sha256sum -- "$second/files/$unchanged" | cut -d' ' -f1)" "$(grep -F "  files/$unchanged" "$second/SHA256SUMS" | cut -d' ' -f1)" "the manifest's hash of a hard link is the file's hash"
   out_has "hard links to the run of 2026-01-05" "the summary names the previous run"
   file_has "hard links to the run of 2026-01-05" "$second/README.md" "so does the README"
