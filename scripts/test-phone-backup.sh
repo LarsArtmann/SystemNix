@@ -523,6 +523,7 @@ make_phone_tree() {
 }
 
 CASE_DIR="" CASE_OUT="" CASE_RC=0 RUN_N=0 DEST=""
+BACKUP_ENV_ARGS=()
 
 new_case() {
   CASE_DIR="$WORK/$1"
@@ -543,15 +544,18 @@ default_dest() {
   DEST="$CASE_DIR/pool/fixture-phone/$(date +%F)"
 }
 
-# The environment of every run: the fake phone and its refusal lists, a
-# watchdog that bites after 2 s, and the case's own directories.
-backup_env() {
-  env PHONE_BACKUP_ADB="$FAKE_ADB" FAKE_PHONE_ROOT="$CASE_DIR/phone" FAKE_PHONE_DIR="$CASE_DIR" \
-    FAKE_PHONE_DENIED="$CASE_DIR/denied.txt" FAKE_PHONE_HIDDEN="$CASE_DIR/hidden.txt" \
-    FAKE_PHONE_REFUSED="$CASE_DIR/refused.txt" FAKE_STALL_SLEEP=6 \
-    PHONE_BACKUP_LOG_DIR="$CASE_DIR/logs" PHONE_BACKUP_POOL_ROOT="$CASE_DIR/pool" \
-    PHONE_BACKUP_NAME=fixture-phone PHONE_BACKUP_STALL_SECONDS=2 PHONE_BACKUP_SAMPLE_SECONDS=0.2 \
-    "$@"
+# The environment of every run, as arguments for env: the fake phone and its
+# refusal lists, a watchdog that bites after 2 s, and the case's own
+# directories. (A command, not a function, is what a case starts in the
+# background when it needs the pid of the tool itself.)
+backup_env_args() {
+  BACKUP_ENV_ARGS=(
+    "PHONE_BACKUP_ADB=$FAKE_ADB" "FAKE_PHONE_ROOT=$CASE_DIR/phone" "FAKE_PHONE_DIR=$CASE_DIR"
+    "FAKE_PHONE_DENIED=$CASE_DIR/denied.txt" "FAKE_PHONE_HIDDEN=$CASE_DIR/hidden.txt"
+    "FAKE_PHONE_REFUSED=$CASE_DIR/refused.txt" "FAKE_STALL_SLEEP=6"
+    "PHONE_BACKUP_LOG_DIR=$CASE_DIR/logs" "PHONE_BACKUP_POOL_ROOT=$CASE_DIR/pool"
+    "PHONE_BACKUP_NAME=fixture-phone" "PHONE_BACKUP_STALL_SECONDS=2" "PHONE_BACKUP_SAMPLE_SECONDS=0.2"
+  )
 }
 
 # One run of the tool, in the foreground. The arguments are VAR=value
@@ -568,7 +572,8 @@ run_backup() {
   RUN_N=$((RUN_N + 1))
   CASE_OUT="$CASE_DIR/stdout-$RUN_N.txt"
   CASE_RC=0
-  backup_env "${assignments[@]}" bash "$BACKUP_SCRIPT" "${options[@]}" >"$CASE_OUT" 2>&1 || CASE_RC=$?
+  backup_env_args
+  env "${BACKUP_ENV_ARGS[@]}" "${assignments[@]}" bash "$BACKUP_SCRIPT" "${options[@]}" >"$CASE_OUT" 2>&1 || CASE_RC=$?
 }
 
 # What a case checks before it looks into the run directory. Without it
@@ -740,7 +745,7 @@ case_incremental() {
   expect_eq "$(stat -c %i -- "$first/files/$unchanged")" "$(stat -c %i -- "$second/files/$unchanged")" "an unchanged file is the same inode as in the first run"
   expect_ne "$(stat -c %i -- "$first/files/Documents/notes.txt")" "$(stat -c %i -- "$second/files/Documents/notes.txt")" "a file rewritten with the same length is a new copy"
   expect_same "$second/files/Documents/notes.txt" "$CASE_DIR/phone/Documents/notes.txt" "and it has the new bytes"
-  expect_eq "$(head -c 19 -- "$first/files/Documents/notes.txt")" "Documents/notes.txt|" "the first run's copy still has the old bytes"
+  expect_eq "$(head -c 20 -- "$first/files/Documents/notes.txt")" "Documents/notes.txt|" "the first run's copy still has the old bytes"
   expect_no_file "$second/files/Download/app.bin" "a file deleted on the phone is not in the second run"
   expect_file "$first/files/Download/app.bin" "and is still in the first"
   expect_eq "$(count_starting reused "$second/_meta/verdict.tsv")" $(( ${#BASE_FILES[@]} - 3 )) "every file that did not change is a hard link"
@@ -965,7 +970,8 @@ case_signal() {
   RUN_N=$((RUN_N + 1))
   CASE_OUT="$CASE_DIR/stdout-$RUN_N.txt"
   # The watchdog is set far out: only the signal ends the pull that hangs.
-  backup_env PHONE_BACKUP_STALL_SECONDS=600 bash "$BACKUP_SCRIPT" >"$CASE_OUT" 2>&1 &
+  backup_env_args
+  env "${BACKUP_ENV_ARGS[@]}" PHONE_BACKUP_STALL_SECONDS=600 bash "$BACKUP_SCRIPT" >"$CASE_OUT" 2>&1 &
   pid=$!
   while [ "$waited" -lt 600 ] && [ ! -f "$CASE_DIR/pull-calls" ]; do
     sleep 0.1
