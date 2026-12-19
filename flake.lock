@@ -959,11 +959,11 @@
         "nixpkgs-dprint": "nixpkgs-dprint"
       },
       "locked": {
-        "lastModified": 1797713212,
-        "narHash": "sha256-ZnAe0FPZMD9e7+5HmG5vUQDB/fn09foK1W6jJ/9i614=",
+        "lastModified": 1797715389,
+        "narHash": "sha256-qLIYAbVSTuubwhyPOZbtIGBRPo/QjRU3DUZlOdY/+b0=",
         "ref": "refs/heads/master",
-        "rev": "f558f8e207a60171bada4417c18e8cf8cc0732a7",
-        "revCount": 2840,
+        "rev": "392ded7997946286a426f556c1aad29dec825369",
+        "revCount": 2841,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crm"
       },
