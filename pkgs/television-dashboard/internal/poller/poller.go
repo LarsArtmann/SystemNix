@@ -73,6 +73,8 @@ type Poller struct {
 	file      layout.Layout
 	cadence   Cadence
 	logger    *slog.Logger
+	// now is the clock the poller reads; a test may set its own.
+	now func() time.Time
 
 	mu       sync.Mutex
 	snapshot Snapshot
@@ -100,8 +102,8 @@ func New(assistant Assistant, forecast Forecaster, file layout.Layout, cadence C
 	if logger == nil {
 		logger = slog.Default()
 	}
-	poller := &Poller{assistant: assistant, forecast: forecast, file: file, cadence: cadence, logger: logger}
-	poller.compose(time.Now())
+	poller := &Poller{assistant: assistant, forecast: forecast, file: file, cadence: cadence, logger: logger, now: time.Now}
+	poller.compose(poller.now())
 	return poller
 }
 
@@ -134,7 +136,7 @@ func (p *Poller) Run(ctx context.Context, publish func(Snapshot)) {
 // time came, and makes the snapshot. A service that does not answer leaves
 // its last answer in place and a line under the problems.
 func (p *Poller) Round(ctx context.Context) Snapshot {
-	now := time.Now()
+	now := p.now()
 	ctx, cancel := context.WithTimeout(ctx, p.cadence.Timeout)
 	defer cancel()
 
@@ -158,9 +160,10 @@ func (p *Poller) Round(ctx context.Context) Snapshot {
 		if now.Sub(p.configTried) >= configWait {
 			p.configTried = now
 			if configuration, err := p.assistant.Configuration(ctx); err != nil {
+				p.placeError = err.Error()
 				p.logger.Warn("home assistant did not say where home is", "err", err)
 			} else {
-				p.configuration, p.place = configuration, true
+				p.configuration, p.place, p.placeError = configuration, true, ""
 			}
 		}
 		weatherWait := p.cadence.Weather
@@ -234,10 +237,15 @@ func (p *Poller) problems(now time.Time) []string {
 	}
 	if p.file.Weather && p.forecast != nil {
 		switch {
-		case p.weatherError != "" && p.weatherAt.IsZero() && p.place:
+		case p.weatherError != "" && p.weatherAt.IsZero():
 			problems = append(problems, "The forecast service is not answering; the weather is missing.")
 		case p.weatherError != "":
 			problems = append(problems, "The forecast is from "+clock(p.weatherAt)+"; the service has not answered since.")
+		case !p.place:
+			// Asked and refused: the forecast needs the place.
+			if !p.configTried.IsZero() {
+				problems = append(problems, "The weather is missing: Home Assistant did not say where home is.")
+			}
 		}
 	}
 	return problems
