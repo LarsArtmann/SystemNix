@@ -948,6 +948,7 @@
         "flake-parts": [
           "flake-parts"
         ],
+        "go-birthday": "go-birthday",
         "go-cqrs-lite": "go-cqrs-lite_3",
         "go-datastar": "go-datastar",
         "go-error-family": "go-error-family_5",
@@ -958,11 +959,11 @@
         "nixpkgs-dprint": "nixpkgs-dprint"
       },
       "locked": {
-        "lastModified": 1797529050,
-        "narHash": "sha256-1zTxytgs28HKhI9Gv5zoaj9nkHK8C1olL4a40ER8EyM=",
+        "lastModified": 1797704434,
+        "narHash": "sha256-k62xFWkhucRsbQAXxtrC9byD+R+mpeMH+gLD8ye/zA4=",
         "ref": "refs/heads/master",
-        "rev": "17361e97baf11dd22294370c9f5f1c59f27d0161",
-        "revCount": 2603,
+        "rev": "cb2fd3bdf9a5dbcd0a257b93ea074dd878e52039",
+        "revCount": 2839,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crm"
       },
@@ -2049,6 +2050,23 @@
         "ref": "refs/heads/master",
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/go-auto-upgrade"
+      }
+    },
+    "go-birthday": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797694956,
+        "narHash": "sha256-zJ6amaj2SgPXdarAIqsOQax2FMh2aQBaBdqGfVUxfVA=",
+        "owner": "LarsArtmann",
+        "repo": "go-birthday",
+        "rev": "030383fb41a098c937caa4b80c960aebec024ac9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "repo": "go-birthday",
+        "rev": "030383fb41a098c937caa4b80c960aebec024ac9",
+        "type": "github"
       }
     },
     "go-branded-id": {
