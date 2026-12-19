@@ -140,7 +140,7 @@ func (c *Client) do(ctx context.Context, method, path, contentType string, body 
 	if err != nil {
 		return nil, fmt.Errorf("home assistant: %s %s: %w", method, path, err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	// A state list of some hundred entities is about 200 KB; eight leaves
 	// room for years of growth and stops a runaway answer.
 	raw, err := io.ReadAll(io.LimitReader(response.Body, 8<<20))
