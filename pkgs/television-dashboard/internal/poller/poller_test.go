@@ -360,8 +360,8 @@ func TestWithoutWeatherInTheLayoutTheForecastIsNeverAsked(t *testing.T) {
 	if problemLines(t, snapshot) != "" || !snapshot.IsReady() {
 		t.Errorf("problems without weather: %q, %s", problemLines(t, snapshot), snapshot.Describe())
 	}
-	if strings.Contains(string(snapshot.JSON), `"available":true`) {
-		t.Errorf("weather is shown: %s", snapshot.JSON)
+	if shown, _ := read(t, snapshot)["weather"].(map[string]any); shown["available"] != false {
+		t.Errorf("weather is shown: %v", shown)
 	}
 }
 

@@ -234,7 +234,7 @@ func (p *Poller) problems(now time.Time) []string {
 	case p.statesError != "" && p.statesAt.IsZero():
 		problems = append(problems, "Home Assistant is not answering; there are no figures yet.")
 	case p.statesError != "":
-		problems = append(problems, "Home Assistant has not answered since "+clock(p.statesAt)+"; the figures are from "+clock(p.statesAt)+".")
+		problems = append(problems, "Home Assistant has not answered since "+p.clock(p.statesAt)+"; the figures are from "+p.clock(p.statesAt)+".")
 	case p.statesAt.IsZero():
 		problems = append(problems, "Waiting for the first answer of Home Assistant.")
 	}
@@ -243,7 +243,7 @@ func (p *Poller) problems(now time.Time) []string {
 		case p.weatherError != "" && p.weatherAt.IsZero():
 			problems = append(problems, "The forecast service is not answering; the weather is missing.")
 		case p.weatherError != "":
-			problems = append(problems, "The forecast is from "+clock(p.weatherAt)+"; the service has not answered since.")
+			problems = append(problems, "The forecast is from "+p.clock(p.weatherAt)+"; the service has not answered since.")
 		case !p.place:
 			// Asked and refused: the forecast needs the place.
 			if !p.configTried.IsZero() {
@@ -254,8 +254,13 @@ func (p *Poller) problems(now time.Time) []string {
 	return problems
 }
 
-func clock(moment time.Time) string {
-	return moment.Format("15:04")
+// clock writes a moment in the time of home.
+func (p *Poller) clock(moment time.Time) string {
+	zone := p.zone()
+	if zone == nil {
+		zone = time.Local
+	}
+	return moment.In(zone).Format("15:04")
 }
 
 // IsReady says whether the picture is one Home Assistant just confirmed.
