@@ -59,8 +59,8 @@ func TestFormatValueShapesAFigureTheWayAPersonReadsIt(t *testing.T) {
 		{"hours under load", state("9.57", "unit_of_measurement", "h"), "9 h 34 min", "", false},
 		{"minutes", state("37.5", "unit_of_measurement", "min"), "38 min", "", false},
 		{"many minutes", state("157", "unit_of_measurement", "min"), "2 h 37 min", "", false},
-		{"exactly ten hours of minutes", state("600", "unit_of_measurement", "min"), "10.0 h", "", false},
-		{"a duration in days", state("2.5", "unit_of_measurement", "d"), "2.5 d", "", false},
+		{"exactly ten hours of minutes", state("600", "unit_of_measurement", "min"), "10 h", "", false},
+		{"a duration in days keeps its unit beside it", state("2.5", "unit_of_measurement", "d"), "2.5", "d", false},
 		{"seconds", state("5999", "unit_of_measurement", "s"), "1 h 40 min", "", false},
 		{"a negative length is no length", state("-5", "unit_of_measurement", "min"), "0 min", "", false},
 		{"a count", state("1367"), "1367", "", false},
@@ -95,7 +95,7 @@ func TestFormatMomentSeesAMomentFromNow(t *testing.T) {
 		{"yesterday evening", time.Date(2026, 12, 18, 23, 30, 0, 0, home), "Fri 23:30"},
 		{"five days back", time.Date(2026, 12, 14, 9, 0, 0, 0, home), "Mon 09:00"},
 		{"six days back", time.Date(2026, 12, 13, 9, 0, 0, 0, home), "13 Dec 09:00"},
-		{"another year", time.Date(2027, 1, 2, 9, 0, 0, 0, home), "2 Jan 09:00"},
+		{"another year", time.Date(2027, 1, 2, 9, 0, 0, 0, home), "2 Jan 2027"},
 		{"a year that passed", time.Date(2026, 1, 2, 9, 0, 0, 0, home), "2 Jan 09:00"},
 	}
 	for _, testCase := range cases {
@@ -121,7 +121,7 @@ func TestFormatDurationNamesEveryUnitItKeeps(t *testing.T) {
 		want  string
 	}{
 		{0.99, "h", "59 min"},
-		{24, "h", "24.0 h"},
+		{24, "h", "24 h"},
 		{59.6, "min", "1 h 00 min"},
 		{90, "s", "2 min"},
 		{5, "days", "5 days"},
@@ -350,14 +350,14 @@ func TestBuildWeatherPutsTheForecastInWords(t *testing.T) {
 	if shown.Hours[0] != (Hour{Time: "18:00", Temperature: "3°", Words: "Overcast", Rain: 10}) {
 		t.Errorf("the first hour: %+v", shown.Hours[0])
 	}
-	if shown.Hours[1] != (Hour{Time: "19:00", Temperature: "2°", Words: "Rain", Rain: 80}) {
+	if shown.Hours[1] != (Hour{Time: "19:00", Temperature: "2°", Words: "Light rain", Rain: 80}) {
 		t.Errorf("the second hour: %+v", shown.Hours[1])
 	}
 	if len(shown.Days) != 4 {
 		t.Fatalf("days: %d", len(shown.Days))
 	}
 	// Today's line says what is still to come, not the whole day.
-	if shown.Days[0] != (Day{Name: "Today", Words: "Rain", Range: "4° / 3°", Rain: 80}) {
+	if shown.Days[0] != (Day{Name: "Today", Words: "Light rain", Range: "4° / 3°", Rain: 80}) {
 		t.Errorf("today: %+v", shown.Days[0])
 	}
 	if shown.Days[1].Name != "Sun" || shown.Days[3].Name != "Tue" || shown.Days[3].Words != "Clear" {
@@ -401,7 +401,7 @@ func TestTheSummaryNamesWhenRainIsLikely(t *testing.T) {
 	if shown.Summary != "No rain expected before Sun 06:00." {
 		t.Errorf("no rain: %q", shown.Summary)
 	}
-	if shown.Days[0].Rain != 0 || shown.Days[0].Words != "Rain" {
+	if shown.Days[0].Rain != 0 || shown.Days[0].Words != "Light rain" {
 		t.Errorf("a dry rest of today: %+v", shown.Days[0])
 	}
 
