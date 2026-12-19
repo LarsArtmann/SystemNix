@@ -284,6 +284,7 @@ selftest() {
   printf 'google_photos_media_files 1\n' >"$st/photos-media-count.txt"
   printf 'photo-a' >"$st/extracted/Takeout/Google Photos/Photos from 2020/a.jpg"
   cp "$st/zips/takeout-20261111000000-001.zip" "$st2/zips/"
+  printf '%s\n' takeout-20261111000000-001.zip >"$st2/logs/declared-zips.txt"
   printf 'google_photos_media_files 1\n' >"$st2/photos-media-count.txt"
 
   # stubs: each records its arguments one per line
@@ -314,17 +315,22 @@ STUB
     local name=$1 want=$2 got=$3
     if [ "$want" = "$got" ]; then echo "leg $name: OK"; else echo "leg $name: FAIL (want '$want', got '$got')"; rc=1; fi
   }
-  has() { # has <name> <fixed string>... : every string is in the last output
-    local name=$1 s
-    shift
+  hasf() { # hasf <file> <name> <fixed string>... : every string is in the file
+    local file=$1 name=$2 s
+    shift 2
     for s in "$@"; do
-      if ! grep -qF -- "$s" "$fx/out"; then echo "leg $name: FAIL (output lacks: $s)"; rc=1; return; fi
+      if ! grep -qF -- "$s" "$file"; then echo "leg $name: FAIL ($file lacks: $s)"; rc=1; return; fi
     done
     echo "leg $name: OK"
   }
+  has() { hasf "$fx/out" "$@"; } # strings of the last run's output
   run() {
+    # runs the wrapper against the stubs; RUN status is r. NO_ENV_KEY=1 leaves
+    # IMMICH_API_KEY unset, so the converger env file (TAKEOUT_IMMICH_ENV) is read.
     r=0
-    PATH="$bin:$PATH" IMMICH_API_KEY=k-test SYSTEMNIX_MANIFEST=$fx/manifest.json \
+    local keyenv=(IMMICH_API_KEY=k-test)
+    [ "${NO_ENV_KEY:-0}" = "1" ] && keyenv=()
+    PATH="$bin:$PATH" "${keyenv[@]}" SYSTEMNIX_MANIFEST=$fx/manifest.json \
       TAKEOUT_IMMICH_ENV=${TAKEOUT_IMMICH_ENV:-$fx/absent.env} \
       bash "$bin/takeout-ingest-photos.sh" "$@" >"$fx/out" 2>&1 || r=$?
   }
@@ -336,7 +342,8 @@ STUB
   run "$st"
   check photos-scope-feeds-the-extracted-product-tree 0 "$r"
   check photos-scope-feed-path "$st/extracted/Takeout" "$(last_arg)"
-  has stacking-values-explicit "--manage-raw-jpeg=StackCoverJPG" "--manage-heic-jpeg=StackCoverJPG" "--manage-burst=Stack" "every file kept"
+  hasf "$fx/immich-go.argv" stacking-values-explicit "--manage-raw-jpeg=StackCoverJPG" "--manage-heic-jpeg=StackCoverJPG" "--manage-burst=Stack"
+  has stacking-values-logged "stacking: raw+jpeg StackCoverJPG, heic+jpeg StackCoverJPG, burst Stack (every file kept)"
   check upload-first-argument upload "$(head -n1 "$fx/immich-go.argv")"
   check every-long-flag-is-double-dashed 0 "$(grep -c '^-[A-Za-z][A-Za-z-]*$' "$fx/immich-go.argv" || true)"
   check connection-flags-precede-the-subcommand "--server" "$(sed -n '2p' "$fx/immich-go.argv")"
@@ -344,7 +351,7 @@ STUB
 
   INGEST_MANAGE_RAW_JPEG=StackCoverRaw INGEST_MANAGE_HEIC_JPEG=StackCoverHeic run "$st"
   check stacking-env-override 0 "$r"
-  has stacking-env-override-flags "--manage-raw-jpeg=StackCoverRaw" "--manage-heic-jpeg=StackCoverHeic"
+  hasf "$fx/immich-go.argv" stacking-env-override-flags "--manage-raw-jpeg=StackCoverRaw" "--manage-heic-jpeg=StackCoverHeic" "--manage-burst=Stack"
 
   rm -f "$fx/immich-go.argv"
   INGEST_MANAGE_RAW_JPEG=KeepRaw run "$st"
@@ -377,7 +384,8 @@ STUB
   has dry-run-names-the-extract-command "would first execute: bash $bin/takeout-extract.sh $st2 --members Takeout/Google Photos/*" "nothing was uploaded"
   check dry-run-uploads-nothing absent "$([ -e "$fx/immich-go.argv" ] && echo present || echo absent)"
   run "$st" --dry-run
-  has dry-run-is-forwarded "--dry-run" "dry-run finished clean"
+  has dry-run-is-forwarded "dry-run finished clean"
+  hasf "$fx/immich-go.argv" dry-run-flag-reaches-immich-go "--dry-run"
 
   printf 'fail' >"$fx/audit.mode"
   run "$st"
@@ -393,9 +401,7 @@ STUB
   has skip-audit-is-worded "was NOT run" "not verified"
 
   # key contract
-  : >"$fx/immich-go.argv"
-  PATH="$bin:$PATH" SYSTEMNIX_MANIFEST=$fx/manifest.json TAKEOUT_IMMICH_ENV=$fx/absent.env \
-    bash "$bin/takeout-ingest-photos.sh" "$st" >"$fx/out" 2>&1 || r=$?
+  NO_ENV_KEY=1 run "$st"
   check missing-key-dies 2 "$r"
   has missing-key-names-the-converger-and-rotation "immich-api-key-provision" "Rotation:"
   run "$st"
@@ -405,18 +411,19 @@ STUB
 
   printf 'IMMICH_API_KEY=k-file\nIMMICH_URL=http://immich.test\n' >"$fx/keys.env"
   chmod 644 "$fx/keys.env"
-  TAKEOUT_IMMICH_ENV=$fx/keys.env run "$st"
+  NO_ENV_KEY=1 TAKEOUT_IMMICH_ENV=$fx/keys.env run "$st"
   check key-file-0644-rejected 2 "$r"
   has key-file-0644-explained "must be 0400"
   chmod 400 "$fx/keys.env"
-  TAKEOUT_IMMICH_ENV=$fx/keys.env run "$st"
+  NO_ENV_KEY=1 TAKEOUT_IMMICH_ENV=$fx/keys.env run "$st"
   check key-file-0400-accepted 0 "$r"
   check key-file-url-used "http://immich.test" "$(arg_after --server)"
   check key-file-key-used "k-file" "$(arg_after --api-key)"
+  # the environment key wins, and a file it makes unreadable-by-rule is never consulted
   chmod 644 "$fx/keys.env"
-  TAKEOUT_IMMICH_ENV=$fx/keys.env IMMICH_API_KEY=k-env run "$st"
+  TAKEOUT_IMMICH_ENV=$fx/keys.env run "$st"
   check env-key-wins-and-the-file-is-not-read 0 "$r"
-  check env-key-value "k-env" "$(arg_after --api-key)"
+  check env-key-value "k-test" "$(arg_after --api-key)"
 
   # zip list contract
   printf '%s\n' takeout-20261111000000-001.zip takeout-20261111000000-009.zip >"$st/logs/declared-zips.txt"
