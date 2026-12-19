@@ -135,6 +135,20 @@ expect_same() {
   if cmp -s -- "$1" "$2"; then echo "  ok   $3"; else fail "$3 ($1 and $2 differ)"; fi
 }
 
+# What arrived before a run stopped is on the pool and in its journal: some
+# of the phone, not all of it. Which files arrived depends on the order the
+# phone lists them in, so the count is read here, not fixed; it lands in
+# ARRIVED for the assertions that follow.
+expect_arrived() {
+  ARRIVED=$(count_files "$1/files")
+  if [ "$ARRIVED" -ge 1 ] && [ "$ARRIVED" -lt "${#BASE_FILES[@]}" ]; then
+    echo "  ok   what arrived before the stop is on the pool ($ARRIVED file(s))"
+  else
+    fail "what arrived before the stop is on the pool (got: $ARRIVED of ${#BASE_FILES[@]})"
+  fi
+  expect_eq "$(count_lines "$1/_meta/done.tsv")" "$ARRIVED" "the journal names exactly those"
+}
+
 # The regular files under a directory, by count (a name with a newline is
 # one file).
 count_files() {
@@ -769,12 +783,11 @@ case_resume() {
   DEST="$target"
   expect_eq "$CASE_RC" 1 "the interrupted run: exit code 1"
   expect_dest || return 0
-  expect_eq "$(count_files "$target/files")" 3 "the first directory's 3 files arrived before the phone went away"
-  expect_eq "$(count_lines "$target/_meta/done.tsv")" 3 "the journal names exactly those"
+  expect_arrived "$target"
   file_has "Status: INTERRUPTED" "$target/README.md" "the README says INTERRUPTED"
   file_has "because the phone went away" "$target/README.md" "and why"
   out_has "the phone no longer answers adb" "the output says the phone went away"
-  out_has "STOPPED: the phone went away after 3 file(s)" "and what is on the pool"
+  out_has "STOPPED: the phone went away after $ARRIVED file(s)" "and what is on the pool"
   expect_no_file "$target/SHA256SUMS" "nothing was judged"
   expect_no_file "$target/_meta/lock" "the lock is gone"
   rm -f -- "$CASE_DIR/unplug-after" "$CASE_DIR/pull-calls"
@@ -783,8 +796,8 @@ case_resume() {
   run_backup PHONE_BACKUP_DEST="$target"
   expect_eq "$CASE_RC" 0 "the resumed run: exit code 0"
   expect_dest || return 0
-  expect_eq "$(count_lines "$CASE_DIR/pulls.log")" $(( ${#BASE_FILES[@]} - 3 )) "it asked the phone for exactly the files that were not there"
-  out_has "already whole from an earlier run of this date: 3" "the plan names what the journal holds"
+  expect_eq "$(count_lines "$CASE_DIR/pulls.log")" $(( ${#BASE_FILES[@]} - ARRIVED )) "it asked the phone for exactly the files that were not there"
+  out_has "already whole from an earlier run of this date: $ARRIVED" "the plan names what the journal holds"
   file_has "Status: CLEAN" "$target/README.md" "the README now says CLEAN"
   : >"$CASE_DIR/pulls.log"
   # A copy that is not what the phone names any more, with the mtime it had:
@@ -990,22 +1003,16 @@ case_signal() {
   wait "$pid" || CASE_RC=$?
   expect_eq "$CASE_RC" 130 "the stopped run: exit code 130"
   expect_dest || return 0
-  arrived=$(count_files "$DEST/files")
-  if [ "$arrived" -ge 1 ] && [ "$arrived" -lt "${#BASE_FILES[@]}" ]; then
-    echo "  ok   what arrived before is on the pool ($arrived file(s))"
-  else
-    fail "what arrived before is on the pool (got: $arrived of ${#BASE_FILES[@]})"
-  fi
-  expect_eq "$(count_lines "$DEST/_meta/done.tsv")" "$arrived" "the journal names exactly those"
+  expect_arrived "$DEST"
   file_has "Status: INTERRUPTED" "$DEST/README.md" "the README says INTERRUPTED"
   file_has "because the run was stopped (TERM)" "$DEST/README.md" "and why"
-  out_has "STOPPED: the run was stopped (TERM) after $arrived file(s)" "the output says what is on the pool"
+  out_has "STOPPED: the run was stopped (TERM) after $ARRIVED file(s)" "the output says what is on the pool"
   expect_no_file "$DEST/_meta/lock" "the lock is gone"
   rm -f -- "$CASE_DIR/hang-after" "$CASE_DIR/pull-calls"
   run_backup
   expect_eq "$CASE_RC" 0 "the next run: exit code 0"
   expect_dest || return 0
-  out_has "already whole from an earlier run of this date: $arrived" "it left alone what had arrived whole"
+  out_has "already whole from an earlier run of this date: $ARRIVED" "it left alone what had arrived whole"
   expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "and every file is whole at the end"
 }
 
