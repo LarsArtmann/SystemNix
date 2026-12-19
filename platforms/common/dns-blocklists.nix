@@ -254,6 +254,7 @@ in
     "licensing.bitmovin.com"
     "smetrics.sbs.com.au"
     "baidu.com"
+    "youtu.be"
   ];
 
   extraDomains = [
