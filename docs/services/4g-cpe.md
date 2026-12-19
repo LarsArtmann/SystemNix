@@ -2,6 +2,7 @@
 
 > The 4G router at `192.168.1.254`. Audit: `docs/reviews/2026-10-29_19-40_router-configuration-review.md`; plan:
 > `docs/planning/2026-10-29_22-18_SUPERB-4g-failover-then-openwrt-pareto-plan.md` (this box becomes the house router `192.168.1.1` at T2).
+> **State 2026-12-19: unplugged (owner).** It answered nothing on the LAN that evening (no ping reply, no ARP reply, ports 22, 23 and 80 silent). The router role of the plan is superseded by `docs/brainstorming/2026-12-19_inline-router-between-isp-gateway-and-lan.md`.
 
 ## Inventory (proven from the device's own syslog)
 
