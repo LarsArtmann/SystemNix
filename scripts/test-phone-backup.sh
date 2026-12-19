@@ -675,17 +675,19 @@ case_stall() {
   run_backup
   finished=$(date +%s)
   expect_eq "$CASE_RC" 2 "exit code 2"
-  expect_le() {
-    if [ "$1" -le "$2" ]; then echo "  ok   $3"; else fail "$3 (got: $1)"; fi
-  }
+  expect_dest || return 0
   expect_le $((finished - started)) 40 "the run did not wait on the stalled transfer"
   expect_eq "$(verdict_state "$DEST" "DCIM/Camera/IMG_0002.jpg")" stalled "the verdict says stalled"
   expect_file "$DEST/files/DCIM/Camera/IMG_0001.jpg" "the file before it in the batch arrived"
   expect_file "$DEST/files/DCIM/Camera/IMG_0003.jpg" "the file after it in the batch arrived"
   expect_no_file "$DEST/files/DCIM/Camera/IMG_0002.jpg" "its partial file is not left under its name"
-  expect_file "$(find "$DEST/_transfer-artifacts" -name 'IMG_0002.jpg' | head -n 1)" "its partial file is kept in the quarantine"
+  local partial
+  partial="$(find "$DEST/_transfer-artifacts" -name 'IMG_0002.jpg' | head -n 1)"
+  expect_file "$partial" "its partial file is kept in the quarantine"
+  expect_eq "$(stat -c %s -- "$partial")" 100 "with the bytes that did arrive"
   out_has "stalled: DCIM/Camera/IMG_0002.jpg" "the stall is reported as it happens"
   out_has "PARTIAL:" "the summary says PARTIAL"
+  out_has "1 file(s) are not on the pool" "the summary counts the gap"
 }
 
 case_incremental() {
