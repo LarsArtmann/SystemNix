@@ -36,7 +36,7 @@ _: {
         ;
 
       cfg = config.services.home-assistant.television;
-      hostRecords = import ../../../platforms/common/dns-local.nix;
+      dnsLocal = import ../../../platforms/common/dns-local.nix;
       # The fingerprint of the television's SSH host key, the same file the
       # apply script of pkgs/television proves it against.
       hostKeyFingerprint = lib.trim (lib.fileContents ../../../pkgs/television/host-key.sha256);
@@ -47,37 +47,39 @@ _: {
       # (outside its sandbox, as root: it reads lars's SSH key) and the pair
       # timer. Everything the step needs is an argument; nothing is read from
       # the environment.
-      pairStep = around: [
-        "${pkgs.python3}/bin/python"
-        "${televisionScript}"
-        config.services.home-assistant.configDir
-        "--host"
-        cfg.host
-        "--identity"
-        cfg.sshIdentity
-        "--fingerprint"
-        hostKeyFingerprint
-        "--title"
-        cfg.name
-        "--permissions"
-        (builtins.toJSON cfg.permissions)
-        "--ssh"
-        "${pkgs.openssh}/bin/ssh"
-        "--keyscan"
-        "${pkgs.openssh}/bin/ssh-keyscan"
-        "--keygen"
-        "${pkgs.openssh}/bin/ssh-keygen"
-      ]
-      ++ lib.optionals around [
-        "--around-service"
-        "home-assistant.service"
-      ];
+      pairStep =
+        around:
+        [
+          "${pkgs.python3}/bin/python"
+          "${televisionScript}"
+          config.services.home-assistant.configDir
+          "--host"
+          cfg.host
+          "--identity"
+          cfg.sshIdentity
+          "--fingerprint"
+          hostKeyFingerprint
+          "--title"
+          cfg.name
+          "--permissions"
+          (lib.concatStringsSep "," cfg.permissions)
+          "--ssh"
+          "${pkgs.openssh}/bin/ssh"
+          "--keyscan"
+          "${pkgs.openssh}/bin/ssh-keyscan"
+          "--keygen"
+          "${pkgs.openssh}/bin/ssh-keygen"
+        ]
+        ++ lib.optionals around [
+          "--around-service"
+          "home-assistant.service"
+        ];
 
       televisionScript = pkgs.writeText "home-assistant-television.py" ''
         """Pair the television with Home Assistant without a prompt, and seed its config entry.
 
         Usage: python home-assistant-television.py <config dir> --host <address> --identity <key file>
-                 --fingerprint <SHA256:...> --title <name> --permissions <json list>
+                 --fingerprint <SHA256:...> --title <name> --permissions <A,B,C>
                  --ssh <path> --keyscan <path> --keygen <path> [--around-service <unit>]
 
         The step keeps one client key under <config dir>/television. While the
@@ -293,7 +295,7 @@ _: {
             parser.add_argument("--identity", required=True)
             parser.add_argument("--fingerprint", required=True)
             parser.add_argument("--title", required=True)
-            parser.add_argument("--permissions", required=True)
+            parser.add_argument("--permissions", help="comma separated, the names of the television's pairing store")
             parser.add_argument("--ssh", required=True)
             parser.add_argument("--keyscan", required=True)
             parser.add_argument("--keygen", required=True)
@@ -330,7 +332,7 @@ _: {
                                     "appId": "io.homeassistant",
                                     "localizedAppNames": {"": "Home Assistant"},
                                     "localizedVendorNames": {"": "SystemNix"},
-                                    "permissions": json.loads(options.permissions),
+                                    "permissions": options.permissions.split(","),
                                     "vendorId": "systemnix",
                                 },
                             }
@@ -382,7 +384,7 @@ _: {
 
         host = lib.mkOption {
           type = lib.types.nonEmptyStr;
-          default = hostRecords.hostRecords.television;
+          default = dnsLocal.hostRecords.television;
           description = "The television's address (hostRecords.television by default).";
         };
 
@@ -463,8 +465,12 @@ _: {
           description = "Pair the television with Home Assistant (a television that was off gets another chance)";
           after = [ "network-online.target" ];
           wants = [ "network-online.target" ];
-          script = lib.concatStringsSep " " (pairStep true);
           serviceConfig = lib.mkMerge [
+            {
+              # Merged outside harden{}: its guard refuses lifecycle keys inside a fragment.
+              Type = "oneshot";
+              ExecStart = lib.concatStringsSep " " (pairStep true);
+            }
             (harden {
               # Root reads lars's key under /home and writes into Home Assistant's directory.
               ProtectHome = lib.mkForce "read-only";
