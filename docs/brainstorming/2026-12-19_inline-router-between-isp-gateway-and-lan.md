@@ -111,3 +111,18 @@ A first version of this note took the Huawei SP310 for an X710-class card. The l
 2. Add a `router` host to the flake with a deploy that switches with rollback, and run its checks from a clean worktree.
 3. Update the 2026-10-29 plan header, its T2 rows and the CPE runbook header.
 4. Cut over in a booked window with the minute-by-minute shape and the rollback ladder of the plan's section 7.
+
+## 11. Switch shortlist checked (2026-12-19, evening)
+
+Evidence for open question 1 and an appliance for question 4. Four Bargain Hardware listings, read from the pasted pages and the vendors' datasheets. Power cost at 1.10 PLN per kWh and about 4.3 PLN per EUR; the per-year and three-year figures are estimates from the typical wattage, not measurements.
+
+- **No listed switch has a 2.5G RJ-45 port.** The Arista 7010T-48 is 10/100/1000 (its datasheet), the Arista 7050TX-64 is 100Mb/1Gb/10G (the 7050T datasheet) and the Dell S3048-ON is 1000BASE-T (Dell spec sheet). The 2.5 Gbps `eno1` link of evo-x2 falls to 1 Gbps on each of them unless the host gets an SFP+ or 10GBASE-T NIC.
+- **EMC Mellanox SX6790, EUR 102.94:** an InfiniBand FDR switch (SwitchX-2, 36 QSFP). The SX67X0 hardware manual: externally managed systems "come without the CPU and management ports and are managed using firmware tools". No VLAN, LACP or counter reads. Not a LAN switch.
+- **Dell S3048-ON, EUR 117.64:** 48x 1G, 4x SFP+, OS9 (OS10 optional). Dell spec sheet: typical 65 W, maximum 87 W, under 36 dBA. About 630 PLN a year. Three-year warranty, 7 in stock.
+- **Arista 7010T-48, EUR 147.05:** 48x 1G, 4x SFP+, EOS. Datasheet: typical 52 W, maximum 65 W. About 500 PLN a year. 90-day warranty, 1 in stock.
+- **Arista 7050TX-64-R, EUR 183.81:** 48x 1/10GBASE-T, 4x QSFP+. Forum readings at the wall: 195 W idle on the same-ASIC 7050TX-72Q, 180 W with the fans at 30% (ServeTheHome power thread, page 3). About 1,700 PLN a year.
+- **Arista 7050QX-32S, from EUR 367.62:** 91 W idle (same thread), 150 W typical (datasheet). QSFP+ only, so RJ-45 devices need a second switch.
+- **Three-year cost, purchase plus power:** 7010T-48 about EUR 500, S3048-ON about EUR 560, 7050TX-64 about EUR 1,400.
+- **New low-power alternative:** MikroTik CRS326-24G-2S+RM, 24x 1G, 2x SFP+, SwOS or RouterOS, 24 W maximum (datasheet). Fewer ports. The CRS326-4C+20G+2Q+RM (20x 2.5G, 4x SFP+, 2x QSFP+) lists from EUR 840 at idealo (November 2026), so it is no bargain.
+- **Router appliance:** MikroTik RB5009UG+S+IN, 7x 1G, 1x 2.5G, 1x 10G SFP+, RouterOS v7, 14 W without attachments and 25 W maximum (datasheet), from EUR 182 at idealo (December 2026). One SFP+ cage, where the proposed layout has two, and RouterOS is not a host of the flake.
+- Datasheet copies: `~/.cache/switch-compare/` on the host of the session.
