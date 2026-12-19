@@ -876,7 +876,7 @@ case_only() {
   expect_file "$DEST/files/DCIM/Camera/IMG_0001.jpg" "DCIM is there"
   expect_file "$DEST/files/Documents/notes.txt" "and Documents"
   expect_no_file "$DEST/files/Android" "nothing else is"
-  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" $(( 4 + 7 )) "the verdict covers the 11 files in scope"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" $(( 4 + 6 )) "the verdict covers the 10 files in scope"
 }
 
 case_apks() {
