@@ -128,6 +128,14 @@
           infra-health = pkgs.callPackage (root + "/pkgs/infra-health.nix") {
             src = lib.sources.cleanSource (root + "/pkgs/infra-health");
           };
+          # television-dashboard — in-tree Go source (pkgs/television-dashboard/),
+          # stdlib only. The screen of the owner's television at
+          # tv.<domain> (modules/nixos/services/television-dashboard.nix);
+          # the Inter font of the page ships beside the binary.
+          television-dashboard = pkgs.callPackage (root + "/pkgs/television-dashboard.nix") {
+            src = lib.sources.cleanSource (root + "/pkgs/television-dashboard");
+            inter = pkgs.inter;
+          };
           # television — the rooted LG television as SystemNix declares it
           # (pkgs/television/): its boot hook, the dnsblockd certificate and
           # the script that puts them there and reads them back. The flake
