@@ -223,8 +223,8 @@ index_zips() {
     done
   fi
   [ -s "$work/all.tsv" ] || die "no zips with Takeout members under $root/zips"
-  classify "$work"
-  local zip path h side esc
+  classify "$work" "Takeout/Google Photos/"
+  local zip path h side esc half
   while IFS=$'\t' read -r zip path; do
     h=$(unzip -p "$zip" "$(unzip_escape "$path")" | sha1sum | cut -d' ' -f1) ||
       die "cannot read member $path from $zip (corrupt zip? run takeout-verify.sh)"
