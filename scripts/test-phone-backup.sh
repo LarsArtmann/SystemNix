@@ -523,8 +523,8 @@ new_case() {
   CASE_RC=0
   mkdir -p "$CASE_DIR/phone" "$CASE_DIR/pool" "$CASE_DIR/logs"
   if ! make_phone_tree "$CASE_DIR/phone"; then
-    fail "the fixture phone could not be made"
-    return 1
+    fail "the fixture phone of case $1 could not be made"
+    exit 1
   fi
   echo device >"$CASE_DIR/state"
   default_dest
