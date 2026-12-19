@@ -219,6 +219,14 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Read token, write token**  | Hydra's two Forgejo tokens: the read token (`read:repository`) only fetches repositories as the evaluator's git credential; the write token (`write:repository`) only posts commit statuses and webhooks and is hidden from the evaluator |
 | **Builder pause thresholds** | The builder stops scheduling new jobs above an IO, CPU or memory pressure threshold or a load average; the load gate is set out of the way on this host because its agent sessions idle above 100                                         |
 
+## Time
+
+| Term                 | Definition                                                                                                                                                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **LAN time server**  | The one host that answers NTP on UDP 123 for the LAN: rpi3-dns, running chrony on its public sources and serving the subnet `services.time-server.allow` names ([docs/services/time-server.md](./docs/services/time-server.md))                     |
+| **Time client**      | A host that lists the LAN time server first and its public servers after it (`services.time-server.client.enable`): evo-x2, kaby and broadwell, each on systemd-timesyncd                                                                            |
+| **Without time**     | The state of a time server that has no synchronised source, as the Pi after a boot with the WAN down: it answers `stratum 0, leap 3`, and every client drops that answer for its next server                                                     |
+
 ## Service Patterns
 
 | Term                       | Definition                                                                                                                    |

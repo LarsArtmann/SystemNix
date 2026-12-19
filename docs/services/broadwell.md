@@ -746,3 +746,5 @@ hardware is what `deploy-broadwell verify --calls` proves.
 - No battery warning in the session (labwc has no bar).
 - TLP or power-profiles not configured.
 - The CMOS coin cell is probably dead (clock was five years off at boot; NTP fixes the clock after every boot).
+  In tree since 2026-12-19 (deploy pending) the box lists the LAN time server `192.168.1.151` before the public
+  pool ([time-server.md](./time-server.md)); a Pi without time answers `stratum 0` and is skipped.
