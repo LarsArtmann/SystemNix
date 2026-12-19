@@ -539,6 +539,11 @@ make_phone_tree() {
 CASE_DIR="" CASE_OUT="" CASE_RC=0 RUN_N=0 DEST=""
 BACKUP_ENV_ARGS=()
 ARRIVED=0
+# The tool runs the way its nix app does: writeShellApplication puts
+# `set -o errexit` in front of the script, so a command that fails where
+# nothing reads its exit code ends the run right there. Every case runs
+# under it, or the suite would prove another script than the one deployed.
+BASH_MODES=(-e -u -o pipefail)
 
 new_case() {
   CASE_DIR="$WORK/$1"
@@ -588,7 +593,7 @@ run_backup() {
   CASE_OUT="$CASE_DIR/stdout-$RUN_N.txt"
   CASE_RC=0
   backup_env_args
-  env "${BACKUP_ENV_ARGS[@]}" "${assignments[@]}" bash "$BACKUP_SCRIPT" "${options[@]}" >"$CASE_OUT" 2>&1 || CASE_RC=$?
+  env "${BACKUP_ENV_ARGS[@]}" "${assignments[@]}" bash "${BASH_MODES[@]}" "$BACKUP_SCRIPT" "${options[@]}" >"$CASE_OUT" 2>&1 || CASE_RC=$?
 }
 
 # What a case checks before it looks into the run directory. Without it
@@ -985,7 +990,7 @@ case_signal() {
   CASE_OUT="$CASE_DIR/stdout-$RUN_N.txt"
   # The watchdog is set far out: only the signal ends the pull that hangs.
   backup_env_args
-  env "${BACKUP_ENV_ARGS[@]}" PHONE_BACKUP_STALL_SECONDS=600 bash "$BACKUP_SCRIPT" >"$CASE_OUT" 2>&1 &
+  env "${BACKUP_ENV_ARGS[@]}" PHONE_BACKUP_STALL_SECONDS=600 bash "${BASH_MODES[@]}" "$BACKUP_SCRIPT" >"$CASE_OUT" 2>&1 &
   pid=$!
   while [ "$waited" -lt 600 ] && [ ! -f "$CASE_DIR/pull-calls" ]; do
     sleep 0.1

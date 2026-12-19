@@ -288,7 +288,6 @@ selftest() {
   cat >"$bin/immich-go" <<'STUB'
 #!@BASH@
 printf '%s\n' "$@" >"@FX@/immich-go.argv"
-: >"@FX@/logs/immich-go.log" 2>/dev/null || true
 STUB
   cat >"$bin/takeout-audit-immich.sh" <<'STUB'
 #!@BASH@
@@ -327,15 +326,17 @@ STUB
       bash "$bin/takeout-ingest-photos.sh" "$@" >"$fx/out" 2>&1 || r=$?
   }
   arg_after() { awk -v f="$1" '$0 == f { getline; print; exit }' "$fx/immich-go.argv"; }
+  arg_after_in() { awk -v f="$2" '$0 == f { getline; print; exit }' "$1"; }
   last_arg() { awk 'END { print }' "$fx/immich-go.argv"; }
+  second_to_last_arg() { awk '{ a = b; b = $0 } END { print a }' "$fx/immich-go.argv"; }
 
   run "$st"
   check photos-scope-feeds-the-extracted-product-tree 0 "$r"
   check photos-scope-feed-path "$st/extracted/Takeout" "$(last_arg)"
   has stacking-values-explicit "--manage-raw-jpeg=StackCoverJPG" "--manage-heic-jpeg=StackCoverJPG" "--manage-burst=Stack" "every file kept"
-  has upload-is-the-first-argument "x"  # replaced below by an argv check
   check upload-first-argument upload "$(head -n1 "$fx/immich-go.argv")"
-  check flags-are-double-dashed-or-values 0 "$(grep -c '^-[A-Za-z][A-Za-z-]*$' "$fx/immich-go.argv" || true)"
+  check every-long-flag-is-double-dashed 0 "$(grep -c '^-[A-Za-z][A-Za-z-]*$' "$fx/immich-go.argv" || true)"
+  check connection-flags-precede-the-subcommand "--server" "$(sed -n2p "$fx/immich-go.argv")"
   has env-key-falls-back-to-the-manifest-port "using IMMICH_API_KEY from the environment"
 
   INGEST_MANAGE_RAW_JPEG=StackCoverRaw INGEST_MANAGE_HEIC_JPEG=StackCoverHeic run "$st"
@@ -354,14 +355,14 @@ STUB
 
   INGEST_SCOPE=all run "$st"
   check scope-all-feeds-the-declared-zips 0 "$r"
-  check scope-all-first-zip "zips/takeout-20261111000000-001.zip" "$(awk 'END { getline_prev = prev } { prev = $0 } END { print "" }' "$fx/immich-go.argv" >/dev/null; awk 'NR > 1 { a[NR - 1] = prev } { prev = $0 } END { print a[NR - 2] }' "$fx/immich-go.argv")"
+  check scope-all-first-zip "zips/takeout-20261111000000-001.zip" "$(second_to_last_arg)"
   check scope-all-last-zip "zips/takeout-20261111000000-002.zip" "$(last_arg)"
 
   # a staging without an extract: the extract runs first, then the tree is fed
   run "$st2"
   check missing-extract-runs-the-extract-first 0 "$r"
-  has extract-scoped-to-the-photos-product "--members" "Takeout/Google Photos/*"
-  check extract-members-argument "Takeout/Google Photos/*" "$(arg_after_members "$fx/extract.argv")"
+  check extract-members-argument "Takeout/Google Photos/*" "$(arg_after_in "$fx/extract.argv" --members)"
+  check extract-receives-the-staging "$st2" "$(head -n1 "$fx/extract.argv")"
   check extract-then-feed "$st2/extracted/Takeout" "$(last_arg)"
   has clean-run-is-audited "auditing the import by content" "content audit PASS"
   check audit-receives-the-staging "$st2" "$(head -n1 "$fx/audit.argv")"
@@ -439,8 +440,6 @@ STUB
   [ "$rc" -eq 0 ] && echo "PASS: takeout-ingest-photos selftest" || echo "FAIL: takeout-ingest-photos selftest"
   exit "$rc"
 }
-
-arg_after_members() { awk '$0 == "--members" { getline; print; exit }' "$1"; }
 
 if [ "${1:-}" = "--selftest" ]; then
   selftest
