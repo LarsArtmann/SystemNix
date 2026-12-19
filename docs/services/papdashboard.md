@@ -56,6 +56,12 @@ options services.papdashboard.dashboard.*   (module defaults: groups, tiles, sea
 - `system.disks` — stat-strip disk list (default `/`, `/data`, `/mnt/pool`), temp warn range 30–95 °C.
 - `groups[].tiles[]` — `name`, `description`, `href` (also the default probe target), optional `checkUrl`
   for metrics-only tiles, optional `icon` (tile logo — see below).
+- `groups[]` order — the `dashboard.groups` default list in `papdashboard.nix` is the display order.
+  A registry tile lands in the group its `homepage.group` names; a name that is not in that list opens
+  a new group at the end, so every group in use is listed there (most without built-in tiles).
+  Regrouped 2026-12-19 by owner ruling: "Review Tools" folded into Monitoring, the new groups
+  Marketing and Career & CRM. The Gatus check groups of the same names are a second taxonomy and
+  did not move.
 - **Coverage is enforced (2026-10-25):** every `services.integration` entry with a `subdomain`
   MUST carry a `homepage` tile — an eval-time assertion in `integration.nix` (fails `nix flake
   check`), so a new web-facing service cannot silently miss the Services tab. Registry tiles with
