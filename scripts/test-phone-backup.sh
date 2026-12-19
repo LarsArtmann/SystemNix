@@ -350,13 +350,24 @@ get-state)
   fi
   ;;
 shell | exec-out)
-  sub="$1"
   shift
   [ "${1:-}" = -T ] && shift
   if [ "$(state)" != device ]; then
     echo "error: device unauthorized." >&2
     exit 1
   fi
+  # A unit in noise.txt gets a message from its listing that the tool cannot
+  # read, as a phone with other tools than expected would say.
+  case "$*" in
+  "find '/sdcard/"*" -type f -print0 | xargs"*)
+    unit=${*#*\'}
+    unit=${unit#/sdcard/}
+    unit=${unit%%\'*}
+    if is_listed "$cfg/noise.txt" "$unit"; then
+      echo "xargs: Unknown option r" >&2
+    fi
+    ;;
+  esac
   run_phone "$*"
   ;;
 pull)
