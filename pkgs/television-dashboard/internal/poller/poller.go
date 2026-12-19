@@ -41,9 +41,9 @@ type Snapshot struct {
 
 // Cadence is how often the poller asks.
 type Cadence struct {
-	States         time.Duration
+	States        time.Duration
 	Configuration time.Duration
-	Weather        time.Duration
+	Weather       time.Duration
 	// Timeout bounds one request.
 	Timeout time.Duration
 }
@@ -67,15 +67,15 @@ type Poller struct {
 	snapshot Snapshot
 	previous string
 	// What the last round asked and got.
-	states         map[string]homeassistant.State
-	statesAt       time.Time
-	statesError    string
-	configuration  homeassistant.Configuration
-	configAt       time.Time
-	place          bool
-	report         *weather.Report
-	weatherAt      time.Time
-	weatherError   string
+	states        map[string]homeassistant.State
+	statesAt      time.Time
+	statesError   string
+	configuration homeassistant.Configuration
+	configAt      time.Time
+	place         bool
+	report        *weather.Report
+	weatherAt     time.Time
+	weatherError  string
 }
 
 // New makes a poller. The forecast is left out when the layout shows no

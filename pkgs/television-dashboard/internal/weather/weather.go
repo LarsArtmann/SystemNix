@@ -109,16 +109,16 @@ func (c column) rounded(index int) int {
 // so one hour is the same position in each of them, and every time is a
 // local wall without an offset.
 type answer struct {
-	TimeZone string  `json:"timezone"`
-	Current  block   `json:"current"`
-	Hourly   series  `json:"hourly"`
-	Daily    daily   `json:"daily"`
-	Error    *bool   `json:"error"`
-	Reason   string  `json:"reason"`
+	TimeZone string `json:"timezone"`
+	Current  block  `json:"current"`
+	Hourly   series `json:"hourly"`
+	Daily    daily  `json:"daily"`
+	Error    *bool  `json:"error"`
+	Reason   string `json:"reason"`
 }
 
 type block struct {
-	Time          string  `json:"time"`
+	Time          string   `json:"time"`
 	Temperature   *float64 `json:"temperature_2m"`
 	Apparent      *float64 `json:"apparent_temperature"`
 	Humidity      *float64 `json:"relative_humidity_2m"`
@@ -136,13 +136,13 @@ type series struct {
 }
 
 type daily struct {
-	Time     []string `json:"time"`
-	Code     column   `json:"weather_code"`
-	Max      column   `json:"temperature_2m_max"`
-	Min      column   `json:"temperature_2m_min"`
-	Sunrise  []string `json:"sunrise"`
-	Sunset   []string `json:"sunset"`
-	Rain     column   `json:"precipitation_probability_max"`
+	Time    []string `json:"time"`
+	Code    column   `json:"weather_code"`
+	Max     column   `json:"temperature_2m_max"`
+	Min     column   `json:"temperature_2m_min"`
+	Sunrise []string `json:"sunrise"`
+	Sunset  []string `json:"sunset"`
+	Rain    column   `json:"precipitation_probability_max"`
 }
 
 func number(value *float64) float64 {

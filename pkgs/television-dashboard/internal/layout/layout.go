@@ -35,11 +35,11 @@ type Announce struct {
 
 // Layout is the whole file.
 type Layout struct {
-	Title   string   `json:"title"`
-	Weather bool     `json:"weather"`
-	Groups  []Group  `json:"groups"`
-	Toggles []Item   `json:"toggles"`
-	Scripts []Item   `json:"scripts"`
+	Title    string    `json:"title"`
+	Weather  bool      `json:"weather"`
+	Groups   []Group   `json:"groups"`
+	Toggles  []Item    `json:"toggles"`
+	Scripts  []Item    `json:"scripts"`
 	Announce *Announce `json:"announce"`
 	// MediaPlayer is the entity the screen's media buttons drive, or ""
 	// when there are none.

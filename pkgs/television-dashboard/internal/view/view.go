@@ -370,5 +370,5 @@ func summarize(report *weather.Report, now time.Time) string {
 		return "No hourly forecast."
 	}
 	last := report.Hours[len(report.Hours)-1].Time.Add(time.Hour)
-	return "No rain expected before " + FormatMoment(last) + "."
+	return "No rain expected before " + FormatMoment(last, now) + "."
 }
