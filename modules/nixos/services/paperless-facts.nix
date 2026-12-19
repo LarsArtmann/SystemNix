@@ -130,11 +130,7 @@
 
         package = lib.mkOption {
           type = lib.types.package;
-          # `or default` until the pushed upstream tip carries the
-          # paperless-facts name (the rename is in flight there).
-          default =
-            inputs.paperless-facts.packages.${pkgs.stdenv.hostPlatform.system}.paperless-facts
-            or inputs.paperless-facts.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          default = inputs.paperless-facts.packages.${pkgs.stdenv.hostPlatform.system}.paperless-facts;
           description = "The paperless-facts package (serve, snapshot, sweep in one binary).";
         };
 
