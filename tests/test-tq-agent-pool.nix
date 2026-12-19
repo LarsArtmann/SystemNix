@@ -48,12 +48,11 @@ let
         # "tq-agent-pool" (evo-x2 scope); minimal stand-in so the module's
         # EnvironmentFile reference evaluates in this bare eval.
         { sops.templates."tq-agent-pool-env" = { }; }
-        # The house pool unit embeds pkgs.maintenance-entry-gate in
-        # ExecStartPre (overlays/shared.nix provides it in the REAL host
-        # eval); stand in a stub so the
-        # pool-entry-gate-execstartpre-preserved leg can assert the gate's
-        # presence without dragging the whole shared overlay into this
-        # hermetic harness.
+        # The house pool unit embeds pkgs.maintenance-entry-gate in its
+        # admission wrapper (overlays/shared.nix provides the gate in the
+        # REAL host eval); stand in a stub so the pool-entry-gate legs can
+        # assert the wiring without dragging the whole shared overlay into
+        # this hermetic harness.
         {
           nixpkgs.overlays = [
             (_final: prev: {
@@ -134,15 +133,21 @@ let
       pass = !builtins.elem "multi-user.target" (pool.after or [ ]);
     }
     {
-      # The bound MOVES the refuse-and-refire churn, it does not remove the
-      # storm gate: a refusal must keep FAILING the start attempt
-      # (ExecStartPre, exit 1) so the upstream Restart= contract refires
-      # until calm — the freeze-19/20/21 protection. An ExecCondition or a
-      # deleted gate would silently skip storm entries instead.
-      name = "pool-entry-gate-execstartpre-preserved";
-      pass = builtins.any (lib.hasInfix "maintenance-entry-gate") (
-        pool.serviceConfig.ExecStartPre or [ ]
-      );
+      # The storm gate (2026-12-19, the third "tq Agent Pool Service"
+      # regression): the entry gate is the unit's ExecCondition, reached
+      # through the admission wrapper. A refusal SKIPS the start (the unit
+      # lands inactive, not failed: no start of the budget spent, and the
+      # Gatus failed-state check stays quiet) and tq-agent-pool-repull.timer
+      # is the retry. It must not be an ExecStartPre again: a failing start
+      # churned the budget and paged on every storm longer than 20 min. The
+      # whole argument tail is pinned: band, trip window, the stamp path.
+      name = "pool-entry-gate-is-exec-condition";
+      pass =
+        let
+          cond = pool.serviceConfig.ExecCondition or "";
+        in
+        lib.hasInfix "/bin/tq-pool-admission --name tq-agent-pool --psi-max 30 --trip-window-min 0 --refusal-stamp /var/lib/tq-agent-pool/entry-gate.refused" cond
+        && !builtins.any (lib.hasInfix "maintenance-entry-gate") (pool.serviceConfig.ExecStartPre or [ ]);
     }
     {
       # Suffix match, not full-string equality: the module's ExecStart embeds
@@ -163,7 +168,7 @@ let
       name = "crush-server-flip-not-yet-active";
       pass =
         !builtins.any (lib.hasInfix "--crush-server") (
-          [ pool.serviceConfig.ExecStart ] ++ (pool.serviceConfig.ExecStartPre or [ ])
+          [ pool.serviceConfig.ExecStart ] ++ (pool.serviceConfig.ExecStartPre or [ ]) ++ [ (pool.serviceConfig.ExecCondition or "") ]
         );
     }
     {
@@ -226,22 +231,22 @@ let
       pass = builtins.any (p: p == fakeTq || p.name == fakeTqName) on.environment.systemPackages;
     }
     {
-      # Storm re-pull (2026-12-12, the "tq Agent Pool Service" regression): a
-      # healthy entry-gate refusal is a FAILED start and each one spends one
-      # of the unit's 40 starts per 1800 s. A storm longer than that budget
-      # ended in start-limit-hit with nothing to pull the pool back once
-      # calm (2 h on 2026-11-25, 2 d 13 h on 2026-12-08). The gate now
-      # records its verdict in a stamp inside the unit's own state dir, and
-      # a timer re-pulls a not-running pool IFF that stamp says the last
-      # verdict was a refusal.
+      # Storm re-pull (2026-12-12, the "tq Agent Pool Service" regression):
+      # a skipped start leaves the pool inactive with nothing to restart it,
+      # so the gate records its verdict in a stamp inside the unit's own
+      # state dir and a timer re-pulls a not-running pool IFF that stamp
+      # says the last verdict was a refusal. (Until 2026-12-19 the refusal
+      # was a FAILED start that spent the 40-per-1800 s budget, and a storm
+      # longer than it left the pool start-limit-hit: 2 h on 2026-11-25,
+      # 2 d 13 h on 2026-12-08.)
       name = "pool-entry-gate-records-refusals";
       pass = lib.hasInfix "--refusal-stamp /var/lib/tq-agent-pool/entry-gate.refused" (
-        builtins.head (pool.serviceConfig.ExecStartPre or [ "" ])
+        pool.serviceConfig.ExecCondition or ""
       );
     }
     {
       # The stamp's directory must exist before the very first gated start
-      # (ExecStartPre runs inside it) — the unit's own StateDirectory.
+      # (ExecCondition runs inside it): the unit's own StateDirectory.
       name = "pool-stamp-dir-is-unit-state-dir";
       # NixOS renders the listOf-str option as one unit-file string.
       pass =
@@ -261,15 +266,18 @@ let
       pass = pool.serviceConfig.StateDirectoryMode or "" == "0755";
     }
     {
+      # Every minute: since the gate is a skip the pool has no restart loop
+      # for a refusal, so the timer's cadence is the retry-until-calm
+      # contract (the 30-s loop before 2026-12-19).
       name = "repull-timer-armed";
       pass =
         on.systemd.timers.tq-agent-pool-repull.wantedBy or [ ] == [ "timers.target" ]
-        && on.systemd.timers.tq-agent-pool-repull.timerConfig.OnCalendar or "" == "*:0/5";
+        && on.systemd.timers.tq-agent-pool-repull.timerConfig.OnCalendar or "" == "*:0/1";
     }
     {
       # The heal must stay CONDITIONED: it asks the same gate as the pool's
-      # own ExecStartPre (ExecCondition — a storm-time tick skips for free)
-      # and reaches the pool unit only through the stamp-guarded helper. A
+      # own gate (ExecCondition: a storm-time tick skips for free) and
+      # reaches the pool unit only through the stamp-guarded helper. A
       # genuine crash-loop (admitted, then failed) carries no stamp and
       # must keep its failed state: the Gatus check keeps meaning "failed".
       name = "repull-is-gate-and-stamp-guarded";
