@@ -211,11 +211,31 @@ df() {
   echo "/data/media/0 120000000 64000000 56000000 54% /storage/emulated"
 }
 
+# A string for a sed expression: its regex characters mean themselves.
+sed_literal() {
+  local s="$1"
+  s=${s//\\/\\\\}
+  s=${s//|/\\|}
+  s=${s//./\\.}
+  s=${s//[/\\[}
+  s=${s//\*/\\*}
+  s=${s//\^/\\^}
+  s=${s//\$/\\\$}
+  printf '%s' "$s"
+}
+
+# The command as the phone's shell runs it, over the fixture tree. What it
+# prints names the phone's own paths again (/sdcard, /data/app).
 run_phone() {
-  local cmd="$1"
+  local cmd="$1" out rc=0
   cmd=${cmd//\/sdcard/"$root"}
   cmd=${cmd//\/data\/app/"$cfg/data-app"}
-  PATH="$devbin:$PATH" eval "$cmd"
+  out="$cfg/stdout.$$"
+  PATH="$devbin:$PATH" eval "$cmd" >"$out"
+  rc=$?
+  sed -e "s|$(sed_literal "$cfg/data-app")|/data/app|g" -e "s|$(sed_literal "$root")|/sdcard|g" "$out"
+  rm -f -- "$out"
+  return "$rc"
 }
 
 do_pull() {
