@@ -1070,13 +1070,21 @@ run_mutations() {
   echo "mutations: each removes one guard from a copy of the script"
   # The expressions are sed programs: their `$` and `\` are sed's.
   # shellcheck disable=SC2016
-  mutate 's|^  half=\$(((count + 1) / 2))$|  return 0|' denied_app "splitting a failed batch (the rest of a directory left behind after one refused file)"
-  mutate 's/-ge "\$STALL_SECONDS"$/-ge 999999/' stall "the stall watchdog (a quiet transfer waited on forever)"
+  mutate 's|^  half=\$(((count + 1) / 2))$|  return 0|' denied_app "splitting a failed batch" "the file beside the refused one arrived"
   # shellcheck disable=SC2016
-  mutate 's/ \&\& \[ "\${PREV_MTIME\[\$rel\]:-}" = "\$mtime" \] \&\& link_previous/ \&\& link_previous/' incremental "the mtime in the reuse of a previous run (a file rewritten with the same length linked to the old copy)"
+  mutate 's/-ge "\$STALL_SECONDS" \]/-ge 999999 ]/' stall "the stall watchdog" "the verdict says stalled"
   # shellcheck disable=SC2016
-  mutate 's/\[ "\${D_SIZE\[\$rel\]:-}" = "\$size" \] \&\& \[ "\${D_MTIME/true \&\& [ "${D_MTIME/' resume "the size check of the journal (a truncated file left as it was)"
-  mutate 's/^    code=2$/    code=0/' denied_elsewhere "the exit code of a partial run"
+  mutate 's/ \&\& \[ "\${PREV_MTIME\[\$rel\]:-}" = "\$mtime" \] \&\& link_previous/ \&\& link_previous/' incremental "the mtime in the reuse of a previous run" "a file rewritten with the same length is a new copy"
+  # shellcheck disable=SC2016
+  mutate 's/\[ "\${L_SIZE\[\$rel\]:-}" = "\$size" \]/true/' resume "the size of the pool copy against the phone's" "the truncated file was copied again"
+  mutate 's/^    code=2$/    code=0/' denied_elsewhere "the exit code of a partial run" "exit code 2"
+  # shellcheck disable=SC2016
+  mutate 's/^      if note_refusal "\$line" "\$unit"; then :; else noise=\$((noise + 1)); fi$/      :/' denied_elsewhere "reading what the phone refused while listing" "the verdict says denied for the file the phone would not size"
+  # shellcheck disable=SC2016
+  mutate 's/ || \[ "\$INVENTORY_NOISE" -gt 0 \]//' noise "the exit code for a listing that is not understood" "exit code 2"
+  # shellcheck disable=SC2016
+  mutate 's/if \[ -n "\$holder" \] && kill -0 "\$holder" 2>\/dev\/null; then/if false; then/' lock "the check that the holder of a lock is alive" "with a live holder: exit code 1"
+  mutate "s|^trap 'interrupted_by_signal INT' INT\$|trap 'exit 130' INT|" signal "the signal trap that describes what arrived" "the README says INTERRUPTED"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
   sed 's|^# What it copies:|# What it copies (control):|' "$BACKUP_SCRIPT" >"$control"
