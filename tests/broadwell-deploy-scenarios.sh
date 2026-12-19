@@ -1043,6 +1043,8 @@ netbird_leg() {
 #   LEG_WATCH_TIMER_STATE           what is-active answers for that timer (active)
 #   LEG_WATCH_RESULT                what the watchdog's last run says (success)
 #   LEG_WATCH_JOURNAL               what the watchdog's priority-err journal holds (nothing)
+#   LEG_WATCH_STATE                 what the watchdog's last run wrote as the daemon's state (nothing: it has not run)
+#   LEG_WATCH_RAN                   when that run wrote its time (seconds of the epoch)
 netbird_leg_once() {
   want() { return 0; }
   eval "$btop_verdicts"
@@ -1100,6 +1102,8 @@ netbird_leg_once() {
       /sys/class/net/nb-broadwell/operstate) echo "${LEG_LINK:-up}" ;;
       "$netbird_key_path") echo "THE-ENROLLMENT-KEY" ;;
       /var/lib/netbird-broadwell/config.json) printf '%s\n' "${LEG_STORED:-}" ;;
+      /var/lib/netbird-broadwell/watch/state) printf '%s\n' "${LEG_WATCH_STATE:-}" ;;
+      /var/lib/netbird-broadwell/watch/last-run) printf '%s\n' "${LEG_WATCH_RAN:-}" ;;
       "$netbird_fake_wrapper") command cat "$netbird_fake_wrapper" ;;
       *)
         echo "stand-in cat: unexpected call: $file" >&2
@@ -1244,6 +1248,22 @@ if grep -q '^info  the watchdog.s alerts this boot: 1' <<<"$LEG_OUT"; then ok "t
   bad "the watchdog's alerts are not counted: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
 fi
 if grep -q '^      <3>NetBird watch: ALERT: no connection for 3 runs' <<<"$LEG_OUT"; then ok "the watchdog's last alert is shown"; else bad "the watchdog's alert is not shown"; fi
+# The watch's own last read (2026-12-18: it read nothing on every run while
+# the daemon was connected, and restarted it once an hour).
+LEG_WATCH_STATE=Connected LEG_WATCH_RAN=$(( $(date +%s) - 120 )) netbird_leg
+leg_passes "a watchdog whose last run read the daemon connected"
+if grep -q "^ok    the NetBird watchdog's last run read the daemon connected (1[0-9][0-9] s ago)" <<<"$LEG_OUT"; then ok "the watchdog's read is named with its age"; else
+  bad "the watchdog's read is not named: $(grep 'watchdog' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+LEG_WATCH_STATE=Connecting LEG_WATCH_RAN=$(( $(date +%s) - 60 )) netbird_leg
+leg_passes "a watchdog whose last run read a daemon that was still connecting a minute ago"
+LEG_WATCH_STATE=Connecting LEG_WATCH_RAN=$(( $(date +%s) - 900 )) netbird_leg
+leg_refuses "a watchdog whose last run read no connection while the daemon is connected" "while the daemon is connected: it counts a connection it cannot see"
+LEG_STATUS_JSON=$netbird_json_connecting LEG_WATCH_STATE=Connecting LEG_WATCH_RAN=$(( $(date +%s) - 900 )) netbird_leg
+leg_passes "a machine that is not enrolled: the watchdog's old read of no connection is no failure"
+if grep -q "^info  the NetBird watchdog's last run read 'Connecting' ([0-9]* s ago)" <<<"$LEG_OUT"; then ok "the watchdog's old read is reported as information"; else
+  bad "the watchdog's old read is not reported: $(grep 'watchdog' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
 LEG_STATE=inactive LEG_STATUS_JSON="" netbird_leg
 leg_refuses "a daemon that is not running" "the NetBird daemon is active"
 LEG_UNIT=absent netbird_leg
