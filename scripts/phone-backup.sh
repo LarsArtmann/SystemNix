@@ -50,8 +50,10 @@
 # files/), README.md, and _meta/: device.txt, df.txt, packages-user.txt,
 # packages-all.txt, dumpsys-package.txt, inventory-1/ and inventory-2/ (the
 # phone's listings, size|mtime|path), verdict.tsv (state|size|mtime|path of
-# every phone file), unreached.txt, unlistable.txt, extra.txt, done.tsv (the
-# journal a resumed run trusts), inventory-errors.log, pull-<run>.log.
+# every phone file), unreached.txt, unlistable.txt, extra.txt (on the pool,
+# no longer on the phone), quarantined.txt, done.tsv (the journal a resumed
+# run trusts), inventory-errors.log, pull-<run>.log, last-pull.log, and with
+# --apks apks/ and apks.tsv.
 # Replaced files go to _transfer-artifacts/<run>/.
 #
 # What the phone runs is toybox (options read on 0.8.15): find -print0 piped
@@ -64,6 +66,10 @@
 # Pipe discipline: every pipeline here reads to EOF, and file tests read the
 # file (no `grep -q` on a pipe): under `set -o pipefail` a match found early
 # turns into SIGPIPE and reads as "not found" (2026-11-27, two dead gates).
+#
+# The script runs under errexit (its nix app puts the same option in front of
+# it): a command that fails where nothing reads its exit code ends the run
+# there, and the EXIT trap leaves the directory without a lock.
 #
 # The README this writes is Markdown: its code spans hold backticks inside
 # single quotes on purpose.
