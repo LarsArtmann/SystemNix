@@ -28,7 +28,7 @@
 html {
   /* Sized from the height of the screen, and never wider than 3 % of it, so
      a window held upright does not overflow. */
-  font-size: min(2vh, 3vw);
+  font-size: min(1.9vh, 2.9vw);
 }
 
 body {
@@ -62,7 +62,7 @@ body {
   box-sizing: border-box;
   padding: 5vh 5vw;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
   grid-template-rows: 1fr auto auto;
   column-gap: 6vw;
 }
@@ -79,9 +79,11 @@ body {
 /* The clock is the one bold thing on the screen. */
 .time {
   margin: -2.4vh 0 0 -0.6vw;
-  font-size: 27vh;
+  /* Never wider than the column: five figures at 13 % of the screen's width fit it. */
+  font-size: min(26vh, 13vw);
   font-weight: 200;
   line-height: 1.02;
+  white-space: nowrap;
   letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums lining-nums;
 }
@@ -139,7 +141,7 @@ body {
 }
 
 .day {
-  margin: 0 4rem 0 0;
+  margin: 0 3rem 0.8rem 0;
 }
 
 .day-name,
@@ -157,11 +159,11 @@ body {
 }
 
 .day-words {
-  font-size: 1.7rem;
+  font-size: 1.5rem;
 }
 
 .day-range {
-  font-size: 1.7rem;
+  font-size: 1.5rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -179,7 +181,7 @@ body {
   align-self: center;
   min-width: 0;
   columns: 2;
-  column-gap: 4vw;
+  column-gap: 3vw;
 }
 
 .group {
@@ -206,10 +208,12 @@ body {
   justify-content: space-between;
   align-items: baseline;
   padding: 0.16rem 0;
-  font-size: 1.7rem;
+  font-size: 1.65rem;
 }
 
 .reading dt {
+  flex: 1 1 auto;
+  min-width: 0;
   color: var(--soft);
 }
 
@@ -377,7 +381,7 @@ body {
   }
 
   .time {
-    font-size: 22vw;
+    font-size: min(22vw, 26vh);
   }
 }
 
