@@ -154,7 +154,10 @@ passed with 97 lines, and the unit was started by hand in the running session an
 enrolled the machine; `switch` at 16:29 from `8c00252c2` made generation 8 the default (`ybqq2ppq2y6x9831cpn3dm8g04v28zhb`),
 and `verify` passed with 106 `ok`. A third `switch` at 20:37 (`46ddec35f`, generation 9) brought the watch; the read-only
 `verify` before it passed with 106 `ok` on the generation of before (the new lines said what was not there yet); the
-reboot of 20:38:17 reached `Startup finished` in 30 s, and `verify` against the pinned toplevel passed with 109 `ok`.
+reboot of 20:38:17 reached `Startup finished` in 30 s, and `verify` against the pinned toplevel passed with 109 `ok`. On
+2026-12-19 followed generation 10 (00:57:50, another session's deploy of master), generation 11 (09:25, the watchdog's fix
+built in a clean worktree) and generation 12 (11:10, master at `0c5377d6b` after all four checks; `verify` against the
+pinned toplevel passed with 110 `ok`, with `--calls` 112).
 
 Before the first byte is copied the app evaluates the configuration once and prints what it found: the address, whether
 the client key is armed, the door, the LAN profile. It stops, with nothing copied, on: a configuration that does not
@@ -511,7 +514,8 @@ a deploy of master by another session (generation 10), which started the stopped
 read the daemon connected on every run, and it logged nothing for the rest of the boot. The whole fix was activated
 as a `test` at 01:37 and made the boot default at 09:25 (generation 11: commit `86ccaf98c` plus the fix as a patch,
 built in a clean worktree while the auto-commit daemon was down, from 00:57 to 01:39; master holds the fix in full
-from `b95cdc63f` on). The timer ran every five minutes from 00:57 through the night: `Connected` in the state file
+from `b95cdc63f` on). A `switch` at 11:10 from master (`0c5377d6b`, generation 12) replaced it: all four checks green
+there, `verify` against the pinned toplevel PASS with 110 `ok` and no `FAIL`, with `--calls` 112. The timer ran every five minutes from 00:57 through the night: `Connected` in the state file
 at every read, no alert, no restart; the daemon has run since 00:37:32.
 
 The first verdict with the new script failed on a line of another section, the runner's: thirty-three errors in its
@@ -716,15 +720,20 @@ hardware is what `deploy-broadwell verify --calls` proves.
   away and nothing when it answers again. Read a poller's errors by their age (the runner's: its last five minutes),
   and list the older ones. The old rule, any error since the runner's last declaration, failed a healthy laptop for
   eight hours after twenty seconds of a restarting Forgejo (2026-12-19).
+- **One run of the boot VM lost a store path in the guest**: `openssl: No such file or directory` at the test's
+  `openssl verify` (2026-12-19 10:26), the same derivations green half an hour before and after, the host store
+  under other sessions' builds. The cause is not established; rerun a red VM check once before reading it as a
+  change.
 
 ## Open items
 
 - The real lid movement is not seen yet (see [Desktop](#desktop)).
 - `verify --calls` depends on z.ai having a slot on evo-x2: its first run of 2026-12-15 (08:23) was dropped after the door's
   270 s with 51 calls waiting, its second (13:01) was served. Read the queue before a run ([Traps](#traps)).
-- The laptop runs generation 9 since 2026-12-18 20:38 (commit `46ddec35f`, toplevel
-  `x09fygd8w6qpb6bfdbask24jppb16rgm`), booted into it the same minute and verified after the boot. What the main tree
-  gains after that reaches it with the next deploy.
+- The laptop runs generation 12 since 2026-12-19 11:10 (master at `0c5377d6b`, toplevel
+  `i9ssg1zs6jnlb2qx07fz4y21h1yy2h4j`), switched, not booted: the running boot is still the one of 2026-12-18 20:38 into
+  generation 9, and a boot into 12 is not seen yet (the window is proven at two boots into 7 and 9). What the main
+  tree gains after that reaches it with the next deploy.
 - The NetBird key's file stays armed: whether it is retired is the owner's call ([NetBird](#netbird)).
 - No push alert when the laptop leaves the mesh: the watch heals and writes its journal. An observer's check from
   evo-x2 over the mesh would page each time the laptop is off.
