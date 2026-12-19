@@ -145,33 +145,33 @@ hyperfine rows carry their own spread.
 
 | Test | Metric | Installed (2026-12-12) | This run | Change |
 | --- | --- | --- | --- | --- |
-| stress-ng stream-1 | bogo ops per second (real time) | bogo ops per second (real time) | 360.72 | 345.34 | -4.3% |
-| stress-ng stream-max | bogo ops per second (real time) | bogo ops per second (real time) | 1381.27 | 1350.65 | -2.2% |
-| stress-ng memcpy-1 | bogo ops per second (real time) | bogo ops per second (real time) | 215.03 | 212.62 | -1.1% |
-| stress-ng memcpy-max | bogo ops per second (real time) | bogo ops per second (real time) | 409.96 | 408.64 | -0.3% |
-| stress-ng stream, 1 thread | MB read per second | MB read per second | 6547.80 | 6266.85 | -4.3% |
-| sysbench memory read, 1 thread | MiB per second | MiB per second | 18132.08 | 17507.58 | -3.4% |
-| sysbench memory write, 1 thread | MiB per second | MiB per second | 15834.23 | 15196.55 | -4.0% |
-| stressapptest | MB per second (memory copy) | MB per second (memory copy) | 7052.04 | 6653.34 | -5.7% |
+| stress-ng stream-1 | bogo ops per second (real time) | 360.72 | 345.34 | -4.3% |
+| stress-ng stream-max | bogo ops per second (real time) | 1381.27 | 1350.65 | -2.2% |
+| stress-ng memcpy-1 | bogo ops per second (real time) | 215.03 | 212.62 | -1.1% |
+| stress-ng memcpy-max | bogo ops per second (real time) | 409.96 | 408.64 | -0.3% |
+| stress-ng stream, 1 thread | MB read per second | 6547.80 | 6266.85 | -4.3% |
+| sysbench memory read, 1 thread | MiB per second | 18132.08 | 17507.58 | -3.4% |
+| sysbench memory write, 1 thread | MiB per second | 15834.23 | 15196.55 | -4.0% |
+| stressapptest | MB per second (memory copy) | 7052.04 | 6653.34 | -5.7% |
 
 ### Crypto
 
 | Test | Metric | Installed (2026-12-12) | This run | Change |
 | --- | --- | --- | --- | --- |
-| openssl speed -evp sha256 | 16384-byte blocks, 1000s of bytes per second | 16384-byte blocks, 1000s of bytes per second | 365619.88k | 359705.26k | -1.6% |
-| openssl speed -evp sha512 | 16384-byte blocks, 1000s of bytes per second | 16384-byte blocks, 1000s of bytes per second | 539437.74k | 532594.69k | -1.3% |
-| openssl speed -evp AES-128-CBC | 16384-byte blocks, 1000s of bytes per second | 16384-byte blocks, 1000s of bytes per second | 647173.46k | 642280.11k | -0.8% |
-| openssl speed -evp AES-256-CBC | 16384-byte blocks, 1000s of bytes per second | 16384-byte blocks, 1000s of bytes per second | 464464.55k | 460395.86k | -0.9% |
-| openssl speed -evp AES-128-GCM | 16384-byte blocks, 1000s of bytes per second | 16384-byte blocks, 1000s of bytes per second | 2527057.24k | 2482705.75k | -1.8% |
-| openssl speed -evp ChaCha20-Poly1305 | 16384-byte blocks, 1000s of bytes per second | 16384-byte blocks, 1000s of bytes per second | 1554066.09k | 1530336.60k | -1.5% |
-| openssl speed, rsa2048 | sign/s | sign/s | 1397.0 | 1374.7 | -1.6% |
-| openssl speed, rsa2048 | verify/s | verify/s | 47471.0 | 46624.3 | -1.8% |
-| openssl speed, rsa4096 | sign/s | sign/s | 211.3 | 207.3 | -1.9% |
-| openssl speed, rsa4096 | verify/s | verify/s | 13652.0 | 13339.0 | -2.3% |
-| openssl speed, Ed25519 | sign/s | sign/s | 23369.7 | 22875.0 | -2.1% |
-| openssl speed, Ed25519 | verify/s | verify/s | 7224.3 | 7098.7 | -1.7% |
-| openssl speed, ECDSA P-256 | sign/s | sign/s | 34851.7 | 33498.0 | -3.9% |
-| openssl speed, ECDSA P-256 | verify/s | verify/s | 12202.7 | 12025.7 | -1.5% |
+| openssl speed -evp sha256 | 16384-byte blocks, 1000s of bytes per second | 365619.88k | 359705.26k | -1.6% |
+| openssl speed -evp sha512 | 16384-byte blocks, 1000s of bytes per second | 539437.74k | 532594.69k | -1.3% |
+| openssl speed -evp AES-128-CBC | 16384-byte blocks, 1000s of bytes per second | 647173.46k | 642280.11k | -0.8% |
+| openssl speed -evp AES-256-CBC | 16384-byte blocks, 1000s of bytes per second | 464464.55k | 460395.86k | -0.9% |
+| openssl speed -evp AES-128-GCM | 16384-byte blocks, 1000s of bytes per second | 2527057.24k | 2482705.75k | -1.8% |
+| openssl speed -evp ChaCha20-Poly1305 | 16384-byte blocks, 1000s of bytes per second | 1554066.09k | 1530336.60k | -1.5% |
+| openssl speed, rsa2048 | sign/s | 1397.0 | 1374.7 | -1.6% |
+| openssl speed, rsa2048 | verify/s | 47471.0 | 46624.3 | -1.8% |
+| openssl speed, rsa4096 | sign/s | 211.3 | 207.3 | -1.9% |
+| openssl speed, rsa4096 | verify/s | 13652.0 | 13339.0 | -2.3% |
+| openssl speed, Ed25519 | sign/s | 23369.7 | 22875.0 | -2.1% |
+| openssl speed, Ed25519 | verify/s | 7224.3 | 7098.7 | -1.7% |
+| openssl speed, ECDSA P-256 | sign/s | 34851.7 | 33498.0 | -3.9% |
+| openssl speed, ECDSA P-256 | verify/s | 12202.7 | 12025.7 | -1.5% |
 
 ### Compression (hyperfine, mean wall time of 3 runs, lower is better)
 
@@ -225,12 +225,12 @@ hyperfine rows carry their own spread.
 
 | Test | Metric | Installed (2026-12-12) | This run | Change |
 | --- | --- | --- | --- | --- |
-| fio seqread 1M, libaio, queue depth 16 | read MB per second | read MB per second | 391.4 | 549.5 | +40.4% |
-| fio seqread 1M, libaio, queue depth 16 | read IOPS | read IOPS | 373.239202 | 524.075924 | +40.4% |
-| fio randread 4k, psync, queue depth 1 | read MB per second | read MB per second | 46.1 | 42.4 | -8.0% |
-| fio randread 4k, psync, queue depth 1 | read IOPS | read IOPS | 11246.033333 | 10340.555315 | -8.1% |
-| fio randread 4k, libaio, queue depth 32 | read MB per second | read MB per second | 385.6 | 396.5 | +2.8% |
-| fio randread 4k, libaio, queue depth 32 | read IOPS | read IOPS | 94130.962301 | 96806.306456 | +2.8% |
+| fio seqread 1M, libaio, queue depth 16 | read MB per second | 391.4 | 549.5 | +40.4% |
+| fio seqread 1M, libaio, queue depth 16 | read IOPS | 373.239202 | 524.075924 | +40.4% |
+| fio randread 4k, psync, queue depth 1 | read MB per second | 46.1 | 42.4 | -8.0% |
+| fio randread 4k, psync, queue depth 1 | read IOPS | 11246.033333 | 10340.555315 | -8.1% |
+| fio randread 4k, libaio, queue depth 32 | read MB per second | 385.6 | 396.5 | +2.8% |
+| fio randread 4k, libaio, queue depth 32 | read IOPS | 94130.962301 | 96806.306456 | +2.8% |
 
 ### How to read the differences
 
