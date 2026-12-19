@@ -103,46 +103,68 @@ derives from the flake domain). Captures `onerror` +
 
 ## Boot placement & PSI entry gate
 
-The pool orders itself `After=multi-user.target` (2026-10-19, stability trio
-item 1) while staying wanted-by it (upstream) — the post-gate pattern from
-llama-chat/netbird-evox2-login. Why: the house `ExecStartPre` entry gate
+The pool is wanted by `late-applications.target` (2026-10-19 boot-transaction
+bound, moved to late-applications membership on 2026-10-26): the post-gate
+pattern from llama-chat/netbird-evox2-login. Why: the house entry gate
 (`maintenance-entry-gate --psi-max 30`, the freeze-19/20/21 storm protection)
-REFUSES starts into a live io-PSI storm, and upstream's
-`Restart=on-failure`/`RestartSec=30s` then refires until a refusal passes —
-on boot 0 (2026-10-18) that loop held the boot transaction ~2min because each
+REFUSES starts into a live io-PSI storm. Wired as a failing start back then,
+upstream's `Restart=on-failure`/`RestartSec=30s` refired until a refusal
+passed, and on boot 0 (2026-10-18) that loop held the boot transaction ~2min
+because each
 auto-restart kept the unit "activating" inside multi-user.target's wait set.
-Post-gate, the churn runs outside the boot; a calm boot starts the pool
-seconds after the target. Two bounds keep the churn sane at ANY start
-attempt: the 2026-10-14 `startLimitBurst` 40/1800s headroom (a storm longer
-than ~20min terminates with OnFailure → PapDashboard alert and the Gatus
-"tq Agent Pool Service" check; the storm re-pull below then brings the pool
-back by itself once calm) and the gate
-itself (a refusal is free — no work enters the storm). Do NOT replace the
-ExecStartPre gate with `ExecCondition`: a skip would silently forgo the
-retry-until-calm at deploy time and leave the pool down with no refire.
+Post-gate, that churn ran outside the boot; a calm boot starts the pool
+seconds after the target.
+
+Since 2026-12-19 (the third "tq Agent Pool Service" regression, task
+000001a28bd9870596bc778fe7b300000000) the gate is the unit's
+**`ExecCondition`**, run through a small admission wrapper (the
+`btrfsGcAdmission` / `btrbkAdmission` contract of
+`platforms/nixos/system/btrfs-health.nix` and `snapshots.nix`): a refusal
+**skips** the start instead of failing it. The unit lands `inactive`, never
+`failed`: no start of the `StartLimitBurst` 40/1800 s budget is spent, no
+OnFailure toast fires, the Gatus "tq Agent Pool Service" check (failed
+state) stays quiet, and a storm boot does not churn at all. A usage error or
+a gate that cannot run exits 255 and FAILS the unit: ExecCondition reads any
+other exit 1-254 as a clean skip, so without the wrapper a broken gate would
+hold the pool down behind a green check.
+
+Before that the gate was an `ExecStartPre` failure. Every healthy refusal
+was a failed start, 40 of them spent the budget in 20 min, and the unit sat
+`start-limit-hit` until the storm re-pull below found calm, so every storm
+longer than about 26 min paged Gatus and minted a fix task (live 2026-12-19:
+first refusal 01:39, `start-limit-hit` 01:59:11, re-pulled 02:10:00, the
+alert and a regression task anyway). The 40/1800 s budget stays as it was:
+it bounds a genuine crash loop (about 20 min to `failed`) and sits above the
+re-pull's one start a minute (30 per window).
 Ordering + want-edge + gate + the re-pull wiring are pinned by
 `tests/test-tq-agent-pool.nix` (negative legs: group `tqpoolrepull` in
 `scripts/negative-test-lints.sh`).
 
-## Storm re-pull (2026-12-12, in tree — live with the next deploy)
+## Storm re-pull (2026-12-12; the gate's only retry since 2026-12-19, in tree — live with the next deploy)
 
-Every healthy gate refusal is a **failed start** and spends one of the 40
-starts per 1800 s, so a storm that outlasts the budget (20 min in theory,
-40 × `RestartSec=30s`; 28 min live on 2026-12-08, the storm's own stalls
-stretching the gaps) ends in
-`start-limit-hit` with the pool dead. Until this leg nothing pulled it back:
-2 h on 2026-11-25 (09:19 → 11:20) and 2 d 13 h on 2026-12-08
-(19:19 → 2026-12-11 08:14 — every deploy in between was refused, so "the
-next deploy restarts it" holds only for deploys that switch; and a deploy
-ATTEMPT makes the state quieter, not better: deploy.sh's blanket
-`reset-failed` clears the failed flag WITHOUT starting the unit, so the
-pool sat `inactive` behind a green failed-state check). Both fired the
-Gatus alert and minted an incident fix task.
+`tq-agent-pool-repull.timer` is the retry leg of the entry gate. Since the
+gate is a skip (2026-12-19) it is the pool's ONLY retry: a skipped unit is
+`inactive` and `Restart=on-failure` does not refire it.
 
-- `tq-agent-pool-repull.timer` (every 5 min) → `tq-agent-pool-repull.service`,
+- `tq-agent-pool-repull.timer` (every minute) → `tq-agent-pool-repull.service`,
   a oneshot whose `ExecCondition` is the SAME entry gate (`--psi-max 30`: a
   storm-time tick skips for free). When calm it restarts the pool **iff the
-  pool is not running and the gate's refusal stamp exists**.
+  pool is not running and the gate's refusal stamp exists**, so the pool is
+  back within about a minute of io-PSI calm.
+- Why the timer exists (2026-12-12): while the gate was a **failed start**,
+  every healthy refusal spent one of the 40 starts per 1800 s, so a storm
+  that outlasted the budget (20 min in theory, 40 × `RestartSec=30s`; 28 min
+  live on 2026-12-08, the storm's own stalls stretching the gaps) ended in
+  `start-limit-hit` with the pool dead, and nothing pulled it back: 2 h on
+  2026-11-25 (09:19 → 11:20) and 2 d 13 h on 2026-12-08
+  (19:19 → 2026-12-11 08:14; every deploy in between was refused, so "the
+  next deploy restarts it" holds only for deploys that switch, and a deploy
+  ATTEMPT makes the state quieter, not better: deploy.sh's blanket
+  `reset-failed` clears the failed flag WITHOUT starting the unit, so the
+  pool sat `inactive` behind a green failed-state check). Both fired the
+  Gatus alert and minted an incident fix task. The timer closed that (live
+  2026-12-19: `start-limit-hit` 01:59:11, re-pulled 02:10:00), but the
+  failed window in between still paged, which is what the skip removes.
 - The stamp (`/var/lib/tq-agent-pool/entry-gate.refused`, the pool unit's
   `StateDirectory`) is written by `maintenance-entry-gate --refusal-stamp`
   on every refusal and removed on every admit, so it exists exactly while
@@ -162,14 +184,26 @@ Gatus alert and minted an incident fix task.
   (`reset-failed` matters inside the first 1800 s, while the start window is
   still populated; later a plain `start` is admitted — nothing auto-issues
   it after `start-limit-hit`).
-- Reading an alert: `maintenance-entry-gate ... REFUSE` lines as the only
-  failures = the storm gate, self-healing; anything else (a `tq[...]` exit,
-  `oom-kill`, `Unknown key`) = the genuine class above.
-- Longer storms still alert by design (the pool IS down while
-  `start-limit-hit`), and the fix task the incident pipeline mints for it
-  cannot run until the pool is back — that dispatch is the open
-  "self-healed outages still dispatch agents" decision row in
-  `docs/todo/monitoring.md`.
+- Reading an alert: a storm pause no longer alerts. `systemctl status
+  tq-agent-pool` reading `inactive (dead)` with `Skipped due to
+  'exec-condition'` in `journalctl -u tq-agent-pool -n 20` is the gate
+  waiting for calm, self-healing; anything else (a `tq[...]` exit,
+  `oom-kill`, `Unknown key`, a condition process exiting 255) = the genuine
+  class above.
+- What a skip costs: a storm pause of any length is silent for Gatus and
+  PapDashboard. Read it from `journalctl -u tq-agent-pool-repull` (one
+  `REFUSE` line per minute while it lasts). A pool that crashes inside a
+  flapping storm alternates admit (crash) and refuse (skip, stamp) and is
+  re-pulled each calm minute; it reaches `failed` only when its admitted
+  starts trip the 40/1800 s budget.
+- Proof state: ExecCondition semantics were probed live on this host's user
+  manager (systemd 262): exit 1 skips (inactive, `is-failed` 1, no
+  auto-restart, `StateDirectory` writable from the condition), exit 255
+  fails and refires, exit 64 is a skip too (hence the wrapper). The pool
+  unit itself runs the new shape from the next deploy; the post-deploy
+  checks are the "Post-deploy verify the tq-agent-pool ExecCondition gate"
+  row in `TODO_LIST.md`. The open "self-healed outages still dispatch agents"
+  decision row in `docs/todo/monitoring.md` stands for every other check.
 
 ## Cutover from the manual round-9 pool (one-time)
 
