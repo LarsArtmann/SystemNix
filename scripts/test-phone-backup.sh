@@ -59,20 +59,6 @@ expect_ne() {
   fi
 }
 
-# Glob match: `want` is an unquoted shell glob.
-expect_match() {
-  local got="$1" want="$2" desc="$3"
-  # shellcheck disable=SC2254
-  case "$got" in
-  $want) echo "  ok   $desc" ;;
-  *)
-    fail "$desc"
-    echo "       want: [$want]"
-    echo "       got:  [$got]"
-    ;;
-  esac
-}
-
 expect_file() {
   if [ -e "$1" ] || [ -L "$1" ]; then echo "  ok   $2"; else fail "$2 (missing: $1)"; fi
 }
