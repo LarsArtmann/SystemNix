@@ -7573,11 +7573,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797640598,
-        "narHash": "sha256-RJIEyWIZXSsb5Nxuv31o+Ta3F9Svo1e5lsFfF2vI3rg=",
+        "lastModified": 1797700609,
+        "narHash": "sha256-af9C9oZmwLtcI8onk04boF2FslvXyrsXcIc6qLuSH0c=",
         "ref": "refs/heads/master",
-        "rev": "ae02e1007bffa9cc7fbb25b26ba18e7646139d30",
-        "revCount": 161,
+        "rev": "27a8645fd0c25e49cd0212552971368b8ba0aeb5",
+        "revCount": 172,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/paperless-facts"
       },
