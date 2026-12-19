@@ -81,7 +81,6 @@ func styledClasses(stylesheet string) map[string]bool {
 		found[strings.TrimPrefix(withoutComments[at[0]:at[1]], ".")] = true
 	}
 	return found
-	return found
 }
 
 func isLetter(character byte) bool {

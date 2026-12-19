@@ -242,7 +242,7 @@ func TestTheStreamSendsTheCurrentPictureAndEveryNewOne(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the stream: %v", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK || !strings.HasPrefix(response.Header.Get("Content-Type"), "text/event-stream") {
 		t.Fatalf("the stream: %d %q", response.StatusCode, response.Header.Get("Content-Type"))
 	}
