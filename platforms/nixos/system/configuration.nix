@@ -901,6 +901,23 @@ in
             }
           ];
         }
+        {
+          # bank-sync receipts plan T22 (2026-12-19): the archive documents
+          # that carry bank-sync's receipt key but address no Wise transfer.
+          # Rule 42 is Paperless's custom-field query (documents/models.py,
+          # RULE_TYPES); it resolves the field by NAME, so no field id is
+          # pinned. Live on 2026-12-19: 987 documents (1433 with the key,
+          # 446 keyed wise/receipt/<transfer id>).
+          name = "Receipts without transaction";
+          icon = "receipt";
+          filterRules = [
+            {
+              ruleType = 42;
+              value = ''
+                ["AND",[["bank_sync_receipt","exists",true],["NOT",["bank_sync_receipt","istartswith","wise/receipt/"]]]]'';
+            }
+          ];
+        }
       ];
       # paperless-gpt — AI enrichment bridge (custom-field extraction +
       # tag-gated background processing) on llama-chat by default (the NPU
@@ -1439,8 +1456,11 @@ in
       # mirrors and reports each build back to Forgejo as a commit status,
       # at hydra.home.lan. The lint jobset keeps SystemNix's static checks
       # green on every commit; the hosts jobset builds the toplevel of the
-      # smaller hosts once an hour (evo-x2 included once the first wave has
-      # settled: its evaluation is the heaviest on this host).
+      # smaller hosts once an hour (evo-x2's toplevel is too heavy a build
+      # for this box: the third jobset only evaluates it); the evaluation
+      # jobset instantiates the system derivation of every host, Darwin
+      # included, so a commit that breaks an evaluation is red before any
+      # deploy or hook reaches it.
       # Runbook: docs/services/hydra.md.
       hydra-ci = {
         enable = true;
@@ -1466,6 +1486,11 @@ in
             ];
             checkinterval = 3600;
             keepnr = 2;
+          }
+          {
+            name = "systemnix-evaluates";
+            repo = "${config.users.primaryUser}/SystemNix";
+            kind = "hostEvaluations";
           }
         ];
       };
