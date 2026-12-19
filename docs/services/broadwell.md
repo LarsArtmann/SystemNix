@@ -476,17 +476,34 @@ and reads the stored configuration, as `verify` does:
 
 | The daemon says                               | The machine was                                                              | The watch does                                                                           |
 | --------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| nothing (no state could be read)              | whatever                                                                     | fails the run and alerts: nothing is counted, the daemon is left alone                   |
 | `Connected`                                   | enrolled                                                                     | nothing; a count without a connection ends                                               |
 | anything but `Connected`                      | never logged in (the stored configuration names the cloud, or there is none) | nothing: the login unit's work, with its own retries                                     |
 | `NeedsLogin`, `LoginFailed`, `SessionExpired` | enrolled, a key armed                                                        | starts the login unit, which is a no-op once the machine is a peer again                 |
 | the same                                      | enrolled, no key armed                                                       | an alert in the journal (priority `err`: `journalctl -u netbird-broadwell-watch -p err`) |
-| anything else (`Connecting`, an empty answer) | enrolled                                                                     | counts the run; the third run in a row restarts the daemon, at most once an hour         |
+| anything else (`Connecting`, ...)             | enrolled                                                                     | counts the run; the third run in a row restarts the daemon, at most once an hour         |
 
 The restart answers the failure evo-x2 had on 2026-10-17: a unit `active/running` for eight hours with the management
 stream lost. There is no push alert: this box has no channel to one, and a peer that is off could not send it anyway. An
 observer's check from evo-x2 over the mesh (ten lines in `gatus-config.nix`) would page each time the laptop is off.
-`verify` reads the timer, the last run's result and the alerts of this boot; the VM test hands the script each line of
-the table.
+The first line is the lesson of the watch's first night: a watch that cannot read is no evidence of a lost
+connection, so an empty answer fails the run (the unit is `failed` until the next one) and restarts nothing. Each run
+writes what it read to `/var/lib/netbird-broadwell/watch/state` and the time of the run to `last-run` beside it.
+`verify` reads the timer, the last run's result, the alerts of this boot and that last read: on a connected machine
+the watch's last run must have read `Connected` too. The VM test hands the script each line of the table and lets the
+unit read the daemon itself once.
+
+**The first night of the watch (2026-12-18).** The script named the client bare, `netbird-broadwell`, and a system
+service's PATH is not the system's (it holds coreutils, findutils, grep, sed and systemd): from its unit the watch
+found no client, read no state, took the empty answer for a lost connection and restarted the connected daemon on the
+third run, then once an hour, from 20:53 to 00:37 (five restarts, about four seconds of mesh each), with a result of
+`success` on every run. `verify` at 20:40 passed: it ran before the watch's first run of that boot (ten minutes after
+the boot) and asked only the timer, the result and the alerts. The count was noticed at 21:30, in one line read
+after the benchmark run (`watch alerts: 1`), and not followed up before the session broke off; the timer was stopped
+at 00:47 and the daemon was connected. The fix names the client by its store path, fails a run that reads no state,
+bounds one run at 60 s, writes each read to disk, and is proven at four places: the config check (the store path in
+the script, the bound), the scenario suite (the four legs of the read, 266 expectations), the VM test (the unit's own
+read names a state; an empty one fails the run and restarts nothing) and the machine (below).
 
 **How it went (2026-12-18).** The key is the `personal-devices` setup key the provisioner on pbx keeps
 (`pbx-artmann/docs/runbooks/netbird-deploy.md`: reusable, never expiring, auto-group `lan-route`; the laptop is a
@@ -670,6 +687,16 @@ hardware is what `deploy-broadwell verify --calls` proves.
   connected client, not a fault.
 - **A trashed file of `~/.cache` goes to `~/.cache/.Trash-1000/`**: the cache filesystem has a trash of its own, and
   `trash list`, which reads `~/.local/share/Trash`, does not show it. `trash-rm <name>` removes it there too.
+- **A system service's PATH is not the system's**: it holds coreutils, findutils, grep, sed and systemd, not
+  `/run/current-system/sw/bin`. Name every binary a script of a unit runs by its store path (`lib.getExe`), as the
+  login does. The first watch named the client bare, read no state on 45 runs and restarted a connected daemon once
+  an hour for four hours, with a result of `success` (2026-12-18).
+- **A test that hands a script its input proves the logic, not the script's own read**: the VM test passed seven
+  times with the watch's status handed over as a file while the watch's real read was broken. Let the test run the
+  real read once and refuse an empty answer.
+- **`verify` right after a boot has not seen the watch run** (its first run is ten minutes after the boot), and a
+  unit's `Result` says nothing about what a script decided: read the watch's state file and its journal after a run.
+  A line read in passing and not followed up (`watch alerts: 1`, 21:30) cost three more restarts.
 
 ## Open items
 
