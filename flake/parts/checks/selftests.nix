@@ -3492,7 +3492,7 @@
         # log evidence), status 9 (parts count, ledger stats, preflight
         # pass/fail/skip, verify stamps green+fail, missing staging +
         # missing root, latest-ledger-cycle fallback on a no-date-suffix
-        # staging basename), audit-immich 22 (Gate G3.5, 2026-12-19: the
+        # staging basename), audit-immich 23 (Gate G3.5, 2026-12-19: the
         # checksum join of the Photos product against a stubbed Immich —
         # all-agree, time differs / tolerance, GPS missing / differs, media
         # missing, description and favorite differ, archive blind is a WARN,
@@ -3501,7 +3501,7 @@
         # the key travels in a 0600 header file and never in argv, paging per
         # visibility, ISO-date arithmetic against coreutils date, an
         # extension-less component is media and never borrows a sibling's
-        # sidecar), download 14 (render-page, 2026-12-19: the owner's
+        # sidecar, an asset the archive listing repeats counts once), download 14 (render-page, 2026-12-19: the owner's
         # download-all.html — one anchor per part in page order with file name
         # and size, mode 0600, HTML escaped, a default name for a manifest row,
         # the button counts every anchor, a link count that differs from the
@@ -3565,7 +3565,7 @@
                   takeout-extract) want_pass=9; want_legs=0 ;;
                   takeout-rename-loop) want_pass=0; want_legs=8 ;;
                   takeout-status) want_pass=0; want_legs=9 ;;
-                  takeout-audit-immich) want_pass=1; want_legs=22 ;;
+                  takeout-audit-immich) want_pass=1; want_legs=23 ;;
                   takeout-download) want_pass=1; want_legs=14 ;;
                   takeout-ingest-photos) want_pass=1; want_legs=53 ;;
                 esac
