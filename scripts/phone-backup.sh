@@ -179,6 +179,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
+SERIAL_GIVEN="${SERIAL:+1}"
 TODAY="$(date +%F)"
 STARTED_LOCAL="$(date '+%Y-%m-%d %H:%M:%S %Z')"
 STARTED_UTC="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
@@ -199,7 +200,7 @@ declare -A L_SIZE=() L_MTIME=()
 L_ORDER=()
 declare -A D_STATE=() D_SIZE=() D_MTIME=()
 declare -A PREV_SIZE=() PREV_MTIME=() PREV_HASH=()
-declare -A TERM=() FAIL_MSG=()
+declare -A TERM=() FAIL_MSG=() UNLISTABLE=()
 declare -A G_LIST=() G_BYTES=()
 G_KEYS=()
 declare -A U_FILES=() U_BYTES=() U_GOOD=() U_BAD=()
@@ -372,11 +373,14 @@ phone_inventory() {
       esac
       path=${line#*\'}
       path=${path%%\'*}
-      printf '%s\n' "$path" >>"$UNLISTABLE_TXT"
-      case "$path" in
-      "$REMOTE_ROOT"/Android/data/* | "$REMOTE_ROOT"/Android/obb/*) UNREADABLE_APP=$((UNREADABLE_APP + 1)) ;;
-      *) UNREADABLE_OTHER=$((UNREADABLE_OTHER + 1)) ;;
-      esac
+      if [ -z "${UNLISTABLE[$path]+x}" ]; then
+        UNLISTABLE["$path"]=1
+        printf '%s\n' "$path" >>"$UNLISTABLE_TXT"
+        case "$path" in
+        "$REMOTE_ROOT"/Android/data/* | "$REMOTE_ROOT"/Android/obb/*) UNREADABLE_APP=$((UNREADABLE_APP + 1)) ;;
+        *) UNREADABLE_OTHER=$((UNREADABLE_OTHER + 1)) ;;
+        esac
+      fi
     done <"$err"
     if [ "$other" -gt 0 ]; then
       say "  WARNING: $other other message(s) while listing $unit (kept in _meta/inventory-errors.log)"
@@ -1165,30 +1169,34 @@ finish_interrupted() {
 # Finds the phone and makes sure adb may talk to it.
 select_device() {
   local listing serial state found=0
+  DEVICE_STATE=""
   listing="$("$ADB" devices -l 2>>"$LOG" | tr -d '\r')" || true
-  if [ -z "$SERIAL" ]; then
-    while read -r serial state _; do
-      case "$serial" in
-      '' | 'List' | '*') continue ;;
-      esac
-      found=$((found + 1))
+  while read -r serial state _; do
+    case "$serial" in
+    '' | 'List' | '*') continue ;;
+    esac
+    found=$((found + 1))
+    if [ -z "$SERIAL" ] || [ "$serial" = "$SERIAL" ]; then
       SERIAL="$serial"
-    done <<<"$listing"
-    if [ "$found" -eq 0 ]; then
-      die "adb lists no phone. By cable: plug it in, unlock it, and accept \"Allow USB debugging?\" on it (tick \"Always allow from this computer\"). Over Wi-Fi: on the phone Settings, Developer options, Wireless debugging, Pair device with pairing code, then here: adb pair PHONE_IP:PAIR_PORT, then run this again. USB debugging itself is switched on in Settings, Developer options (shown after seven taps on the build number in Settings, About phone)."
+      DEVICE_STATE="$state"
     fi
-    if [ "$found" -gt 1 ]; then
-      die "several phones are attached (${listing}); name one: --device SERIAL"
+  done <<<"$listing"
+  if [ -z "$DEVICE_STATE" ]; then
+    if [ -n "${SERIAL_GIVEN:-}" ] && [ "$found" -gt 0 ]; then
+      die "adb does not list the phone $SERIAL; it lists: ${listing}"
     fi
+    die "adb lists no phone. By cable: plug it in, unlock it, and accept \"Allow USB debugging?\" on it (tick \"Always allow from this computer\"). Over Wi-Fi: on the phone Settings, Developer options, Wireless debugging, Pair device with pairing code, then here: adb pair PHONE_IP:PAIR_PORT, then run this again. USB debugging itself is switched on in Settings, Developer options (shown after seven taps on the build number in Settings, About phone)."
   fi
-  state=$(adb_cli get-state </dev/null 2>/dev/null || true)
-  case "$state" in
+  if [ "$found" -gt 1 ] && [ -z "${SERIAL_GIVEN:-}" ]; then
+    die "several phones are attached; name one with --device. adb lists: ${listing}"
+  fi
+  case "$DEVICE_STATE" in
   device) ;;
   unauthorized)
     die "the phone has not trusted this computer yet: unlock it and tap Allow on \"Allow USB debugging?\" (tick \"Always allow from this computer\"), then run this again."
     ;;
   *)
-    die "the phone answers adb with state \"${state:-none}\" (serial $SERIAL): it has to be on, unlocked and in Android, and the cable has to carry data."
+    die "the phone answers adb with state \"$DEVICE_STATE\" (serial $SERIAL): it has to be on, unlocked and in Android, and the cable has to carry data."
     ;;
   esac
   say "phone: $SERIAL"
