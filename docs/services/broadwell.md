@@ -167,8 +167,9 @@ proof); a flake it cannot copy to the build host.
 
 **Exit codes:** 0, the action is done and, after a switch, the machine answered the probe again; 1, refused, or
 `verify` found the machine wrong; 3, `nixos-rebuild` exited 0 and the machine did not answer the probe afterwards (it
-may be restarting its network or sshd, or it may be stuck: check it by hand, and `switch --rollback` puts the
-previous generation back); any other code is `nixos-rebuild`'s own. Every login ends by itself when the machine stops
+may be restarting its network or sshd, or it may be stuck: check it by hand, and `nixos-rebuild switch
+--rollback` on the laptop puts the previous generation back; the app itself has no rollback action); any other
+code is `nixos-rebuild`'s own. Every login ends by itself when the machine stops
 answering (60 s without a reply); the copy of the closure has no time limit.
 
 A machine whose host key is not the one this user's `known_hosts` holds for its address is refused by name, with
