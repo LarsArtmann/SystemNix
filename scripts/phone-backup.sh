@@ -364,51 +364,108 @@ note_refusals() {
   done <"$CHILD_ERR"
 }
 
-# The path the phone printed, relative to the shared storage, in REL_OUT.
-# find keeps the path it was given, so the unit's own prefix goes first; the
-# other three are what a phone that resolves /sdcard itself may print.
+# The path the phone printed, relative to the unit's own directory, in
+# REL_OUT. find keeps the path it was given, so the unit's own prefix goes
+# first; the others are what a phone that resolves /sdcard itself may print
+# (the root first, then the unit).
 path_to_rel() {
   local printed="$1" prefix
   REL_OUT=""
-  for prefix in "$REMOTE_ROOT/$2/" "$REMOTE_ROOT/" "/storage/emulated/0/" "/storage/self/primary/"; do
+  for prefix in "$REMOTE_ROOT/$2/" "/storage/emulated/0/$2/" "/storage/self/primary/$2/"; do
     if [[ "$printed" == "$prefix"* ]]; then
       REL_OUT="${printed#"$prefix"}"
+      return 0
+    fi
+  done
+  for prefix in "$REMOTE_ROOT/" "/storage/emulated/0/" "/storage/self/primary/"; do
+    if [[ "$printed" == "$prefix"* ]]; then
+      REL_OUT="${printed#"$prefix"}"
+      REL_OUT=${REL_OUT#"$2/"}
       return 0
     fi
   done
   return 1
 }
 
-# The phone's own listing of one unit, added to the listing in memory. One
-# device-side pipeline: find lists the regular files, stat gives size and
-# mtime. The phone's stderr comes back apart from its stdout (`shell -T`
-# asks for no terminal), so "stat: '<path>': Permission denied" is counted
-# and kept, and a line that does not parse makes the listing suspect instead
-# of a file that silently is not there.
-phone_inventory() {
-  local unit="$1" out_dir="$2"
-  local out err count_before bad=0 size mtime printed index line total unreadable other=0 path
-  INVENTORY_N=$((INVENTORY_N + 1))
-  out="$out_dir/$INVENTORY_N-${unit//\//__}.tsv"
-  err="${out%.tsv}.err"
-  adb_cli shell -T "find $(sq "$REMOTE_ROOT/$unit") -type f -print0 | xargs -0 stat -c '%s|%Y|%n'" </dev/null >"$out" 2>"$err" || true
-  count_before=${#P_ORDER[@]}
-  while IFS='|' read -r size mtime printed; do
-    if ! path_to_rel "$printed" "$unit"; then
-      bad=$((bad + 1))
-      continue
-    fi
-    case "${size}${mtime}" in
-    '' | *[!0-9]*)
-      bad=$((bad + 1))
-      continue
-      ;;
-    esac
+# One line of the phone's listing: size, mtime and the path as the phone
+# prints it (the path is last, so it may hold a "|" and a newline). Returns 1
+# when the line is not one of the phone's.
+add_listing_line() {
+  local line="$1" unit="$2" size rest mtime printed
+  size=${line%%|*}
+  rest=${line#*|}
+  mtime=${rest%%|*}
+  printed=${rest#*|}
+  case "${size}${mtime}" in
+  '' | *[!0-9]*) return 1 ;;
+  esac
+  path_to_rel "$printed" "$unit" || return 1
+  if [ -z "${P_SIZE[$REL_OUT]+x}" ]; then
     P_ORDER+=("$REL_OUT")
     P_SIZE["$REL_OUT"]=$size
     P_MTIME["$REL_OUT"]=$mtime
     P_UNIT["$REL_OUT"]="$unit"
+  fi
+  return 0
+}
+
+# The phone refused a path while it was being listed. A file it named but
+# would not size (stat) is a file of the phone that cannot arrive: it is part
+# of the listing with no size and gets the verdict "denied" with the phone's
+# words. A path it would not enter (find) goes to the unlistable ones.
+note_refusal() {
+  local line="$1" unit="$2" rel
+  parse_refusal "$line" || return 1
+  if [ "$REFUSAL_TOOL" = stat ] && path_to_rel "$REFUSAL_PATH" "$unit"; then
+    rel="$REL_OUT"
+    if [ -z "${P_SIZE[$rel]+x}" ]; then
+      P_ORDER+=("$rel")
+      P_SIZE["$rel"]=0
+      P_MTIME["$rel"]=0
+      P_UNIT["$rel"]="$unit"
+      P_UNSIZED["$rel"]=1
+    fi
+    if [ -z "${TERM[$rel]+x}" ]; then
+      TERM["$rel"]=denied
+      FAIL_MSG["$rel"]="$line"
+      log_line "  denied while listing: $rel ($line)"
+    fi
+    return 0
+  fi
+  record_unlistable "$REFUSAL_PATH"
+}
+
+# The phone's own listing of one unit, added to the listing in memory. One
+# device-side pipeline: find lists the regular files, stat gives size and
+# mtime. The phone's stderr comes back apart from its stdout (`shell -T`
+# asks for no terminal): a path it refuses is counted and kept (see
+# note_refusal), and any other message or line that does not parse makes the
+# listing suspect, and so the run, instead of a file silently not being there.
+phone_inventory() {
+  local unit="$1" out_dir="$2"
+  local out err count_before bad=0 index line noise=0 pending=""
+  INVENTORY_N=$((INVENTORY_N + 1))
+  out="$out_dir/$INVENTORY_N-${unit//\//__}.tsv"
+  err="${out%.tsv}.err"
+  adb_cli shell -T "find $(sq "$REMOTE_ROOT/$unit") -type f -print0 | xargs -0 -r stat -c '%s|%Y|%n'" </dev/null >"$out" 2>"$err" || true
+  count_before=${#P_ORDER[@]}
+  while IFS= read -r line || [ -n "$line" ]; do
+    if parse_refusal "$line"; then
+      # A phone whose stderr is mixed into its stdout.
+      note_refusal "$line" "$unit"
+      continue
+    fi
+    if [[ "$line" =~ ^[0-9]+\|[0-9]+\| ]]; then
+      if [ -n "$pending" ] && ! add_listing_line "$pending" "$unit"; then bad=$((bad + 1)); fi
+      pending="$line"
+    elif [ -n "$pending" ]; then
+      # The rest of a path that holds a newline.
+      pending+=$'\n'"$line"
+    else
+      bad=$((bad + 1))
+    fi
   done <"$out"
+  if [ -n "$pending" ] && ! add_listing_line "$pending" "$unit"; then bad=$((bad + 1)); fi
   U_FILES["$unit"]=$((${#P_ORDER[@]} - count_before))
   U_BYTES["$unit"]=0
   for ((index = count_before; index < ${#P_ORDER[@]}; index++)); do
@@ -419,34 +476,17 @@ phone_inventory() {
     say "  WARNING: $bad line(s) of the phone's listing of $unit do not parse; files may be missing from this copy ($out)"
   fi
   if [ -s "$err" ]; then
-    total=$(grep -c . "$err" || true)
-    unreadable=$(grep -cE "^(stat|find): '" "$err" || true)
-    other=$((total - unreadable))
     {
       printf '## %s\n' "$unit"
       cat -- "$err"
     } >>"$INVENTORY_ERR_LOG"
-    # One line per path the phone would not read. Which part of the storage
-    # it is in decides whether that is Android's rule or a real gap.
-    while IFS= read -r line; do
-      case "$line" in
-      "stat: '"* | "find: '"*) ;;
-      *) continue ;;
-      esac
-      path=${line#*\'}
-      path=${path%%\'*}
-      if [ -z "${UNLISTABLE[$path]+x}" ]; then
-        UNLISTABLE["$path"]=1
-        printf '%s\n' "$path" >>"$UNLISTABLE_TXT"
-        case "$path" in
-        "$REMOTE_ROOT"/Android/data/* | "$REMOTE_ROOT"/Android/obb/*) UNREADABLE_APP=$((UNREADABLE_APP + 1)) ;;
-        *) UNREADABLE_OTHER=$((UNREADABLE_OTHER + 1)) ;;
-        esac
-      fi
+    while IFS= read -r line || [ -n "$line" ]; do
+      if note_refusal "$line" "$unit"; then :; else noise=$((noise + 1)); fi
     done <"$err"
-    if [ "$other" -gt 0 ]; then
-      say "  WARNING: $other other message(s) while listing $unit (kept in _meta/inventory-errors.log)"
-    fi
+  fi
+  if [ "$noise" -gt 0 ]; then
+    INVENTORY_NOISE=$((INVENTORY_NOISE + noise))
+    say "  WARNING: $noise message(s) of the phone while listing $unit are not understood; the listing may be short ($err, kept in _meta/inventory-errors.log)"
   fi
 }
 
