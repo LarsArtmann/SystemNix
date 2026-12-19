@@ -661,7 +661,10 @@ exit 0
 EOF
 cat >"$runner_fakes/journalctl" <<'EOF'
 #!/usr/bin/env bash
-cat "$LEG_JOURNAL_FILE"
+case " $* " in
+*" --since -5min "*) cat "${LEG_JOURNAL_RECENT_FILE-$LEG_JOURNAL_FILE}" ;;
+*) cat "$LEG_JOURNAL_FILE" ;;
+esac
 EOF
 cat >"$runner_fakes/nix" <<'EOF'
 #!/usr/bin/env bash
@@ -835,7 +838,13 @@ LEG_JOURNAL="$(grep -v 'declared successfully' <<<"$runner_journal_good")" runne
 leg_refuses "no declaration since boot" "declared itself at the Forgejo"
 LEG_JOURNAL="$runner_journal_good
 level=error msg=\"connect: connection refused\" func=\"[poller]\"" runner_leg
-leg_refuses "an error after the declaration" "since its last declaration"
+leg_refuses "an error the runner repeats" "in the last five minutes"
+LEG_JOURNAL_RECENT_FILE=/dev/null LEG_JOURNAL="$runner_journal_good
+level=error msg=\"connect: connection refused\" func=\"[poller]\"" runner_leg
+leg_passes "an error the runner does not repeat: no failure"
+if grep -q '^info  the runner logged 1 error line(s) since its last declaration' <<<"$LEG_OUT"; then ok "an error the runner does not repeat is named with its count"; else
+  bad "the error the runner does not repeat is not named: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
 LEG_JOURNAL="level=error msg=\"connect: connection refused\" func=\"[poller]\"
 $runner_journal_good" runner_leg
 leg_passes "an error from before the last declaration is no failure"
