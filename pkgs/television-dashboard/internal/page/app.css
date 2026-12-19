@@ -23,12 +23,12 @@
   --lavender: #b4befe;
   --sky: #89dceb;
   --red: #f38ba8;
-  --column: minmax(26rem, 1fr);
 }
 
 html {
-  /* Small on a short or narrow screen, never wider than 3.4 % of the width. */
-  font-size: min(2.2vh, 3.4vw);
+  /* Sized from the height of the screen, and never wider than 3 % of it, so
+     a window held upright does not overflow. */
+  font-size: min(2vh, 3vw);
 }
 
 body {
@@ -62,7 +62,7 @@ body {
   box-sizing: border-box;
   padding: 5vh 5vw;
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) var(--column);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   grid-template-rows: 1fr auto auto;
   column-gap: 6vw;
 }
@@ -170,18 +170,24 @@ body {
   color: var(--sky);
 }
 
-/* The ledger: what home reports, one line each, grouped by a rule. */
+/* The ledger: what home reports, one line each. Its groups flow into as
+   many columns as the width holds, so a long ledger never runs off the
+   screen; a group's name is all the structure it needs. */
 .ledger {
   grid-column: 2;
   grid-row: 1;
   align-self: center;
   min-width: 0;
+  columns: 2;
+  column-gap: 4vw;
+}
+
+.group {
+  break-inside: avoid;
 }
 
 .group + .group {
-  margin-top: 2.6vh;
-  padding-top: 2.2vh;
-  border-top: 1px solid var(--surface);
+  margin-top: 3vh;
 }
 
 .group-name {
@@ -199,8 +205,8 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: 0.32rem 0;
-  font-size: 1.8rem;
+  padding: 0.16rem 0;
+  font-size: 1.7rem;
 }
 
 .reading dt {
@@ -340,6 +346,10 @@ body {
   .screen {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto auto auto;
+  }
+
+  .ledger {
+    columns: 1;
   }
 
   .left,
