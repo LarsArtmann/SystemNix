@@ -503,9 +503,20 @@ _: {
               ExecStart = lib.concatStringsSep " " (pairStep true);
             }
             (harden {
-              # Root reads lars's key under /home and writes into Home Assistant's directory.
+              # Root reads lars's key under /home and hands its files to Home
+              # Assistant's user inside that user's directory: chown needs
+              # CAP_CHOWN, a write there CAP_DAC_OVERRIDE, the mode bits of a
+              # file root does not own CAP_FOWNER. The search capability alone
+              # failed every run of this unit at the chown with EPERM (16 runs,
+              # 2026-12-19 09:14 to 11:44, generation 1071), and no build
+              # sandbox sees a dropped capability: only the live unit does.
               ProtectHome = lib.mkForce "read-only";
-              CapabilityBoundingSet = lib.mkForce [ "CAP_DAC_READ_SEARCH" ];
+              CapabilityBoundingSet = lib.mkForce [
+                "CAP_CHOWN"
+                "CAP_DAC_OVERRIDE"
+                "CAP_DAC_READ_SEARCH"
+                "CAP_FOWNER"
+              ];
               MemoryMax = "256M";
             })
             (serviceOneshotDefaults { })
