@@ -38,19 +38,19 @@ the self-hosted apps (Immich, Paperless-ngx, and the rest) with proper metadata.
 
 ## 2. Where things stand (verified 2026-12-19)
 
-| Fact                                                                                                                                                                                    | Evidence (command, 2026-12-19)                                                                                                             |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `racedriver8k`: 0 of 23 parts on disk. The 2026-11-10 export (880 GB) expired 2026-11-18 03:13 and was never re-requested; the registry row still says the clicks are outstanding      | `bash scripts/takeout-status.sh`; `scripts/takeout-accounts.tsv` row 1                                                                      |
-| The `racedriver8k` staging root still holds the 2026-11-11 session credentials: `cookies.json` (2,273 B), `cookies.txt` (21,163 B, Google-only browser jar), `urls.txt`, `urls.body`, `download-all.html` (23 links, no script) | `ls -la /mnt/pool/archive/google-takeout/racedriver8k-2026-11-10`                                                                          |
-| `lars@helpless.ai`: G2 green 2026-11-14, 2,004 assets imported 2026-11-15, ledger 6,582 rows / 19.41 GB, G4 (Drive to OpenCloud) and G5 (documents to Paperless) never ran, the 17.9 GB extract is still on disk | `bash scripts/takeout-status.sh`; `ls` of the staging root                                                                                  |
-| `lartyhd@gmail.com` is in no Takeout or Drive-sync context. The tree knows it as the pim-sync `personal` account, an InboxClean address and the gcloud account                       | `rg -n lartyhd` (hits: `scripts/pim-sync-consent.sh:60`, `docs/services/pim-sync.md:77`, `modules/nixos/services/inboxclean.nix:436`)     |
-| `services.google-sync` and `services.drive-paperless` are dormant: `google-sync.enable = false`, the rclone OAuth token is still the sops placeholder, and no account e-mail is recorded for the remotes `gdrive` (about 1.9 TB My Drive), `gdrive-shared`, `gwork` | `platforms/nixos/system/configuration.nix:1165`; `modules/nixos/services/google-sync.nix:186-204`                                        |
-| OpenCloud is a pilot (`opencloud-production 7.2.4`) and has never received a Drive tree                                                                                                 | `docs/services/opencloud.md:1-8`                                                                                                           |
-| Paperless-ngx 3.3.1: 7,195 documents. Consuming works (625 `consume_file` successes in the last 24 h). 98 `bulk_update` tasks failed today between 01:08 and 06:09 with `dial tcp 127.0.0.1:8848: connect: connection refused` while the embeddings server was down; it listens again since 09:28 | `sudo -u postgres psql -d paperless` over `documents_document` and `documents_paperlesstask`; `journalctl -u llama-embeddings.service`     |
-| Immich 3.4.3: 18,384 assets, 0 stacks. The `takeout-import (nix-managed)` key has 16 permissions: no `asset.delete`, `stack.create` yes                                                                 | `/api/server/version`; `psql -d immich` over `api_key`, `asset`, `stack`                                                                    |
-| Offsite Borg includes `/mnt/pool/services/{immich,paperless}` and `/mnt/pool/backups`, not `/mnt/pool/archive`; the StorageBox is 1 TB                                                   | `docs/services/offsite-borg.md:9,28`                                                                                                      |
-| `immich-go` 0.32.0 (the pinned version) is the latest upstream release (2026-06-25)                                                                                                     | `gh api repos/simulot/immich-go/releases`; `pkgs/by-name/im/immich-go` in the locked nixpkgs                                               |
-| Pool: 10 TB free of 15 TB                                                                                                                                                               | `df -h /mnt/pool`                                                                                                                         |
+| Fact                                                                                                                                                                                                                                                                                              | Evidence (command, 2026-12-19)                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `racedriver8k`: 0 of 23 parts on disk. The 2026-11-10 export (880 GB) expired 2026-11-18 03:13 and was never re-requested; the registry row still says the clicks are outstanding                                                                                                                 | `bash scripts/takeout-status.sh`; `scripts/takeout-accounts.tsv` row 1                                                                 |
+| The `racedriver8k` staging root still holds the 2026-11-11 session credentials: `cookies.json` (2,273 B), `cookies.txt` (21,163 B, Google-only browser jar), `urls.txt`, `urls.body`, `download-all.html` (23 links, no script)                                                                   | `ls -la /mnt/pool/archive/google-takeout/racedriver8k-2026-11-10`                                                                      |
+| `lars@helpless.ai`: G2 green 2026-11-14, 2,004 assets imported 2026-11-15, ledger 6,582 rows / 19.41 GB, G4 (Drive to OpenCloud) and G5 (documents to Paperless) never ran, the 17.9 GB extract is still on disk                                                                                  | `bash scripts/takeout-status.sh`; `ls` of the staging root                                                                             |
+| `lartyhd@gmail.com` is in no Takeout or Drive-sync context. The tree knows it as the pim-sync `personal` account, an InboxClean address and the gcloud account                                                                                                                                    | `rg -n lartyhd` (hits: `scripts/pim-sync-consent.sh:60`, `docs/services/pim-sync.md:77`, `modules/nixos/services/inboxclean.nix:436`)  |
+| `services.google-sync` and `services.drive-paperless` are dormant: `google-sync.enable = false`, the rclone OAuth token is still the sops placeholder, and no account e-mail is recorded for the remotes `gdrive` (about 1.9 TB My Drive), `gdrive-shared`, `gwork`                               | `platforms/nixos/system/configuration.nix:1165`; `modules/nixos/services/google-sync.nix:186-204`                                      |
+| OpenCloud is a pilot (`opencloud-production 7.2.4`) and has never received a Drive tree                                                                                                                                                                                                           | `docs/services/opencloud.md:1-8`                                                                                                       |
+| Paperless-ngx 3.3.1: 7,195 documents. Consuming works (625 `consume_file` successes in the last 24 h). 98 `bulk_update` tasks failed today between 01:08 and 06:09 with `dial tcp 127.0.0.1:8848: connect: connection refused` while the embeddings server was down; it listens again since 09:28 | `sudo -u postgres psql -d paperless` over `documents_document` and `documents_paperlesstask`; `journalctl -u llama-embeddings.service` |
+| Immich 3.4.3: 18,384 assets, 0 stacks. The `takeout-import (nix-managed)` key has 16 permissions: no `asset.delete`, `stack.create` yes                                                                                                                                                           | `/api/server/version`; `psql -d immich` over `api_key`, `asset`, `stack`                                                               |
+| Offsite Borg includes `/mnt/pool/services/{immich,paperless}` and `/mnt/pool/backups`, not `/mnt/pool/archive`; the StorageBox is 1 TB                                                                                                                                                            | `docs/services/offsite-borg.md:9,28`                                                                                                   |
+| `immich-go` 0.32.0 (the pinned version) is the latest upstream release (2026-06-25)                                                                                                                                                                                                               | `gh api repos/simulot/immich-go/releases`; `pkgs/by-name/im/immich-go` in the locked nixpkgs                                           |
+| Pool: 10 TB free of 15 TB                                                                                                                                                                                                                                                                         | `df -h /mnt/pool`                                                                                                                      |
 
 Both earlier plans still carry an `EXECUTING` tombstone from sessions that ended in November.
 Nobody is executing them.
@@ -70,14 +70,14 @@ not in the tree).
 
 ### 3.2 Results
 
-| Field                                                                                                      | Sidecars that carry it | Agree with Immich                      | Verdict                                                              |
-| ---------------------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------- | -------------------------------------------------------------------- |
-| Taken time (`photoTakenTime`) against `fileCreatedAt`                                                      | 1,754 of 1,754         | 1,754, each to the second              | preserved                                                            |
-| Same time against `exifInfo.dateTimeOriginal`                                                              | 1,754                  | 1,754                                  | Immich's own extraction did not move it                              |
-| Coordinates (`geoDataExif`, else `geoData`)                                                                | 1,742                  | 1,741 (1 asset has none in Immich)     | preserved; the one miss is unidentified                               |
-| Completeness: distinct media of the extract found in Immich by checksum                                    | 1,754 (15.31 GB)       | 1,754, 0 missing                       | complete                                                             |
-| Album                                                                                                      | 1 album ("All", 887 files) | present with 888 assets            | recorded 2026-11-15 through the live API                              |
-| Description, favorite, archived, people                                                                    | 0, 0, 0, 0             | not comparable                         | still unproven: this account has none of them                        |
+| Field                                                                   | Sidecars that carry it     | Agree with Immich                  | Verdict                                       |
+| ----------------------------------------------------------------------- | -------------------------- | ---------------------------------- | --------------------------------------------- |
+| Taken time (`photoTakenTime`) against `fileCreatedAt`                   | 1,754 of 1,754             | 1,754, each to the second          | preserved                                     |
+| Same time against `exifInfo.dateTimeOriginal`                           | 1,754                      | 1,754                              | Immich's own extraction did not move it       |
+| Coordinates (`geoDataExif`, else `geoData`)                             | 1,742                      | 1,741 (1 asset has none in Immich) | preserved; the one miss is unidentified       |
+| Completeness: distinct media of the extract found in Immich by checksum | 1,754 (15.31 GB)           | 1,754, 0 missing                   | complete                                      |
+| Album                                                                   | 1 album ("All", 887 files) | present with 888 assets            | recorded 2026-11-15 through the live API      |
+| Description, favorite, archived, people                                 | 0, 0, 0, 0                 | not comparable                     | still unproven: this account has none of them |
 
 What the same audit exposed:
 
@@ -86,8 +86,8 @@ What the same audit exposed:
   All 1,738 components were imported as separate assets and the `stack` table has 0 rows. The
   wrapper passes no `--manage-raw-jpeg`, so every shot shows twice in the timeline.
 - **The import ran over whole Takeout zips, Drive included.** 2,004 uploads against 1,754
-  distinct Photos media: 238 were images from the Drive product folder. For a 543 GB Drive
-  that is an uncontrolled import into the photo library.
+  distinct Photos media: the record attributes 238 of them to images in the Drive product
+  folder. For a 543 GB Drive that is an uncontrolled import into the photo library.
 - **22 "quality upgrade" conflicts kept both versions**, because the key has no `asset.delete`
   (recorded 2026-11-15, unchanged).
 - **No gate compares values.** G3 counts uploads; the comparison above had never been made.
@@ -152,10 +152,10 @@ the Drive API for Drive, files and metadata together; the Takeout Drive folder i
 
 ### 5.1 Per account
 
-| Account              | Mode today                     | Proposed                                            | Drive                                              | Photos                             |
-| -------------------- | ------------------------------ | --------------------------------------------------- | -------------------------------------------------- | ---------------------------------- |
-| `racedriver8k@gmail.com` | `retire` in the registry; owner directive 2026-11-13: no deletion soon | extract and ingest now; deletion stays a later decision | rclone mirror (543 GB in the expired export) plus a metadata snapshot | Takeout (336 GB in the expired export), about 7 parts |
-| `lartyhd@gmail.com`  | not registered                 | `keep`                                              | rclone mirror; probably the `gdrive` remote (about 1.9 TB, an inference) plus a metadata snapshot | Takeout, size unknown              |
+| Account                  | Mode today                                                             | Proposed                                                | Drive                                                                                             | Photos                                                |
+| ------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `racedriver8k@gmail.com` | `retire` in the registry; owner directive 2026-11-13: no deletion soon | extract and ingest now; deletion stays a later decision | rclone mirror (543 GB in the expired export) plus a metadata snapshot                             | Takeout (336 GB in the expired export), about 7 parts |
+| `lartyhd@gmail.com`      | not registered                                                         | `keep`                                                  | rclone mirror; probably the `gdrive` remote (about 1.9 TB, an inference) plus a metadata snapshot | Takeout, size unknown                                 |
 
 ### 5.2 Drive: bring `services.google-sync` live and add a metadata snapshot
 
@@ -206,14 +206,14 @@ a Takeout extract (§4.2), with less to give it.
 
 For "proper metadata" in Paperless:
 
-| Field          | Today                                   | Proposed                                                                                                     |
-| -------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `created`      | modification date                       | a date found in the file name, else the Drive creation time (`btime` from the snapshot), else the modification date |
-| Tags           | `google-drive`, one per remote          | `google-drive`, the account, the first folder level (structure survives the flat archive)                    |
-| Correspondent  | "Google Drive (private)" for everything | none by default; the account only if two accounts must be told apart in one correspondent list                |
-| Original path  | lost                                    | a custom field `original_path` (or a tag), so a document can be found by where it lived                       |
-| Native docs    | PDF (rclone export)                     | unchanged; the Takeout `docx` route is not used                                                              |
-| Not documents   | skipped silently                        | extension-less JSON blobs, zip, images and video stay out (today `.json` is dropped without a journal line; acceptable, but say so in the report) |
+| Field         | Today                                   | Proposed                                                                                                                                          |
+| ------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `created`     | modification date                       | a date found in the file name, else the Drive creation time (`btime` from the snapshot), else the modification date                               |
+| Tags          | `google-drive`, one per remote          | `google-drive`, the account, the first folder level (structure survives the flat archive)                                                         |
+| Correspondent | "Google Drive (private)" for everything | none by default; the account only if two accounts must be told apart in one correspondent list                                                    |
+| Original path | lost                                    | a custom field `original_path` (or a tag), so a document can be found by where it lived                                                           |
+| Native docs   | PDF (rclone export)                     | unchanged; the Takeout `docx` route is not used                                                                                                   |
+| Not documents | skipped silently                        | extension-less JSON blobs, zip, images and video stay out (today `.json` is dropped without a journal line; acceptable, but say so in the report) |
 
 Preconditions before a bulk import: the document count from the metadata snapshot (unknown for
 both accounts today), the embeddings server healthy (`bulk_update` is a hard consumer of it,
@@ -237,14 +237,14 @@ both accounts today), the embeddings server healthy (`bulk_update` is a hard con
 
 ### 5.6 The other products
 
-| Takeout product                                   | Destination                               | State                                                                 |
-| ------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------- |
-| Gmail                                             | mailbox archive on the pool               | `lartyhd@gmail.com` is already synced by InboxClean; `racedriver8k` mail exists only in the mbox |
-| Contacts, Calendar                                | cold archive                              | pim-sync covers `personal` and `work` only; a third account needs an owner mapping |
-| Google Fit                                         | Home Assistant health series                  | one `[blocked:user]` row in `docs/todo/services.md`: Takeout `Daily activity metrics.csv` to openScale CSV |
-| Keep                                              | Paperless (HTML notes) or cold            | owner decision                                                         |
-| Chrome, My Activity, YouTube, Maps, Tasks, Play, Location History | cold archive in the zips      | no app; verified complete by G2                                        |
-| everything else                                   | cold archive in the zips                  | as in both plans                                                       |
+| Takeout product                                                   | Destination                    | State                                                                                                      |
+| ----------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Gmail                                                             | mailbox archive on the pool    | `lartyhd@gmail.com` is already synced by InboxClean; `racedriver8k` mail exists only in the mbox           |
+| Contacts, Calendar                                                | cold archive                   | pim-sync covers `personal` and `work` only; a third account needs an owner mapping                         |
+| Google Fit                                                        | Home Assistant health series   | one `[blocked:user]` row in `docs/todo/services.md`: Takeout `Daily activity metrics.csv` to openScale CSV |
+| Keep                                                              | Paperless (HTML notes) or cold | owner decision                                                                                             |
+| Chrome, My Activity, YouTube, Maps, Tasks, Play, Location History | cold archive in the zips       | no app; verified complete by G2                                                                            |
+| everything else                                                   | cold archive in the zips       | as in both plans                                                                                           |
 
 ### 5.7 Backup posture
 
@@ -255,16 +255,16 @@ archive needs either a larger box or a signed single-site acceptance (fleet plan
 
 ## 6. Decisions for the owner
 
-| #   | Decision                                                                                                    | Recommendation                                                          |
-| --- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| D1  | Modes: is `racedriver8k` still `retire` (one export, zips kept forever, deletion later), and `lartyhd` `keep`? | extract and ingest both now; `lartyhd` = `keep`; deletion stays open     |
-| D2  | Drive via the live mirror instead of Takeout, for both accounts (changes D1 of 2026-11-11)                  | yes                                                                     |
-| D3  | The OAuth go-live of `google-sync`: GCP client, `rclone authorize` per account, sops fill, deploy. Reuse the `pim-sync-prod-larsartmann` project or a new one? | now; it gates D2, §5.4 and the inventory                                 |
-| D4  | Photos import policy: scope to the Photos product; stack RAW under JPEG; stack the conflict pairs; Drive images stay out of the photo import | yes to all four                                                         |
-| D5  | Paperless: all document types from the mirror (D4 of 2026-11-11 stands), plus the metadata table in §5.4    | yes; the count from the metadata snapshot gates the run                 |
-| D6  | OpenCloud: ingest the mirror now, or leave it a pilot until it is production?                               | later; the mirror tree with its snapshot is the file archive for now     |
-| D7  | Shred the stale `racedriver8k` session files (two cookie jars, `urls.txt`, `urls.body`, `download-all.html`) | yes; the sessions died with the export on 2026-11-18                    |
-| D8  | Export shape: all products minus Google Drive, `.zip`, 50 GB parts, one-time for `racedriver8k`, the 2-monthly schedule for `lartyhd` | yes; minus Gmail too for `lartyhd` (InboxClean has it)                  |
+| #  | Decision                                                                                                                                                       | Recommendation                                                       |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| D1 | Modes: is `racedriver8k` still `retire` (one export, zips kept forever, deletion later), and `lartyhd` `keep`?                                                 | extract and ingest both now; `lartyhd` = `keep`; deletion stays open |
+| D2 | Drive via the live mirror instead of Takeout, for both accounts (changes D1 of 2026-11-11)                                                                     | yes                                                                  |
+| D3 | The OAuth go-live of `google-sync`: GCP client, `rclone authorize` per account, sops fill, deploy. Reuse the `pim-sync-prod-larsartmann` project or a new one? | now; it gates D2, §5.4 and the inventory                             |
+| D4 | Photos import policy: scope to the Photos product; stack RAW under JPEG; stack the conflict pairs; Drive images stay out of the photo import                   | yes to all four                                                      |
+| D5 | Paperless: all document types from the mirror (D4 of 2026-11-11 stands), plus the metadata table in §5.4                                                       | yes; the count from the metadata snapshot gates the run              |
+| D6 | OpenCloud: ingest the mirror now, or leave it a pilot until it is production?                                                                                  | later; the mirror tree with its snapshot is the file archive for now |
+| D7 | Shred the stale `racedriver8k` session files (two cookie jars, `urls.txt`, `urls.body`, `download-all.html`)                                                   | yes; the sessions died with the export on 2026-11-18                 |
+| D8 | Export shape: all products minus Google Drive, `.zip`, 50 GB parts, one-time for `racedriver8k`, the 2-monthly schedule for `lartyhd`                          | yes; minus Gmail too for `lartyhd` (InboxClean has it)               |
 
 ## 7. Sequence once the decisions are in
 
@@ -279,18 +279,18 @@ archive needs either a larger box or a signed single-site acceptance (fleet plan
 
 ## 8. Verification status
 
-| Claim                                                                                         | Status                                        | Source                                                                                      |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 1,754 of 1,754 distinct media in Immich; dates, GPS as in §3.2                                 | verified live 2026-12-19                       | `~/.cache/takeout-rereview/audit-checksum.txt`                                              |
-| Sidecar key sets; 2,641 sidecars for 2,641 media                                               | verified live 2026-12-19                       | `~/.cache/takeout-rereview/structure.txt`                                                   |
-| Drive extract: 1,296 of 1,300 mtimes before the export day; no per-file metadata               | verified live 2026-12-19                       | `find -printf '%TY'` over the extract; `structure2.txt`                                     |
-| `immich-go` flag list and JSON mapping                                                         | verified 2026-12-19 in docs and source at main | `docs/commands/upload.md`, `docs/technical.md`, `adapters/googlePhotos/json.go`             |
-| `immich-go` 0.32.0 is the latest release                                                       | verified 2026-12-19                            `gh api repos/simulot/immich-go/releases`                                                     |
-| rclone drive metadata keys; `lsjson -M`                                                        | verified 2026-12-19                            rclone drive documentation (fetched); `rclone lsjson --help` of the 1.76.0 binary         |
-| `immich-go` on whole zips imported 238 Drive images                                            | recorded 2026-11-15 and consistent with the audit | `docs/status/2026-11-15_15-17_coverjpg-forensics-drive-photos-already-in-immich-staging-freshened-ci-verdicts.md` |
-| Locked Folder and trash are not in a Takeout; archived items are; "Add to Drive" has no documented size limit | reported 2026-12-19 by a search fetch of support.google.com (answers 9666875 and 3024190), not a raw read | re-read the two pages before an export is requested |
-| Drive API "Google Photos" folder after 2025-03-31                                               | unverified                                    | one `rclone lsd` after D3                                                                  |
-| `gdrive` (about 1.9 TB) is `lartyhd`'s Drive                                                    | inference                                      | owner confirmation                                                                         |
+| Claim                                                                                                         | Status                                                                                                    | Source                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1,754 of 1,754 distinct media in Immich; dates, GPS as in §3.2                                                | verified live 2026-12-19                                                                                  | `~/.cache/takeout-rereview/audit-checksum.txt`                                                                    |
+| Sidecar key sets; 2,641 sidecars for 2,641 media                                                              | verified live 2026-12-19                                                                                  | `~/.cache/takeout-rereview/structure.txt`                                                                         |
+| Drive extract: 1,296 of 1,300 mtimes before the export day; no per-file metadata                              | verified live 2026-12-19                                                                                  | `find -printf '%TY'` over the extract; `structure2.txt`                                                           |
+| `immich-go` flag list and JSON mapping                                                                        | verified 2026-12-19 in docs and source at main                                                            | `docs/commands/upload.md`, `docs/technical.md`, `adapters/googlePhotos/json.go`                                   |
+| `immich-go` 0.32.0 is the latest release                                                                      | verified 2026-12-19 `gh api repos/simulot/immich-go/releases`                                             |                                                                                                                   |
+| rclone drive metadata keys; `lsjson -M`                                                                       | verified 2026-12-19 rclone drive documentation (fetched); `rclone lsjson --help` of the 1.76.0 binary     |                                                                                                                   |
+| `immich-go` on whole zips imported 238 Drive images                                                           | recorded 2026-11-15 and consistent with the audit                                                         | `docs/status/2026-11-15_15-17_coverjpg-forensics-drive-photos-already-in-immich-staging-freshened-ci-verdicts.md` |
+| Locked Folder and trash are not in a Takeout; archived items are; "Add to Drive" has no documented size limit | reported 2026-12-19 by a search fetch of support.google.com (answers 9666875 and 3024190), not a raw read | re-read the two pages before an export is requested                                                               |
+| Drive API "Google Photos" folder after 2025-03-31                                                             | unverified                                                                                                | one `rclone lsd` after D3                                                                                         |
+| `gdrive` (about 1.9 TB) is `lartyhd`'s Drive                                                                  | inference                                                                                                 | owner confirmation                                                                                                |
 
 ## 9. Rows these decisions would change
 
