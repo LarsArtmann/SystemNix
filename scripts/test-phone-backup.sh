@@ -274,6 +274,13 @@ do_pull() {
   local count=$# target="${!#}" remote rel src dst copied=0
   local remotes=("${@:1:$((count - 1))}")
   mkdir -p -- "$target"
+  # With hang-after every call from the Nth completed one on is a transfer
+  # that never ends (the signal leg).
+  if [ -f "$cfg/hang-after" ] && [ "$(pull_calls)" -ge "$(cat "$cfg/hang-after")" ]; then
+    printf '%s\n' "${remotes[0]}" >>"$cfg/pulls.log"
+    sleep "${FAKE_HANG_SLEEP:-600}"
+    return 1
+  fi
   for remote in "${remotes[@]}"; do
     rel=$(to_rel "$remote")
     printf '%s\n' "${remote//$'\n'/\\n}" >>"$cfg/pulls.log"
@@ -297,10 +304,6 @@ do_pull() {
       echo "adb: error: failed to stat remote object '$remote': Permission denied" >&2
       return 1
     fi
-    if is_listed "$cfg/hang.txt" "$rel"; then
-      # A transfer that does not end on its own.
-      sleep "${FAKE_HANG_SLEEP:-60}"
-    fi
     src=$(to_path "$remote")
     if [ ! -e "$src" ]; then
       echo "adb: error: failed to stat remote object '$remote': No such file or directory" >&2
@@ -310,16 +313,21 @@ do_pull() {
     copied=$((copied + 1))
   done
   echo "$copied file(s) pulled."
-  if [ -f "$cfg/unplug-after" ]; then
-    local pulls=0
-    if [ -f "$cfg/pull-calls" ]; then
-      while IFS= read -r pulls; do :; done <"$cfg/pull-calls"
-    fi
-    pulls=$((pulls + 1))
-    printf '%s\n' "$pulls" >"$cfg/pull-calls"
-    if [ "$pulls" -ge "$(cat "$cfg/unplug-after")" ]; then echo none >"$cfg/state"; fi
+  # The unplug-after and hang-after lists count completed calls.
+  printf '%s\n' "$(( $(pull_calls) + 1 ))" >"$cfg/pull-calls"
+  if [ -f "$cfg/unplug-after" ] && [ "$(pull_calls)" -ge "$(cat "$cfg/unplug-after")" ]; then
+    echo none >"$cfg/state"
   fi
   return 0
+}
+
+# How many pull calls the fake has completed.
+pull_calls() {
+  local calls=0
+  if [ -f "$cfg/pull-calls" ]; then
+    while IFS= read -r calls; do :; done <"$cfg/pull-calls"
+  fi
+  printf '%s\n' "$calls"
 }
 
 if [ "${1:-}" = devices ]; then
@@ -553,7 +561,7 @@ run_backup() {
   local assignments=() options=() argument
   for argument in "$@"; do
     case "$argument" in
-    [A-Z_]+=*) assignments+=("$argument") ;;
+    [A-Z_]*=*) assignments+=("$argument") ;;
     *) options+=("$argument") ;;
     esac
   done
@@ -654,7 +662,7 @@ case_denied_app() {
   file_has $'denied\t?\tAndroid/data/com.denied/unsized.bin' "$DEST/_meta/unreached.txt" "the file without a size is listed with a ?"
   file_has "Android/data/com.denied/refused.bin" "$DEST/_meta/unreached.txt" "unreached.txt names the refused file"
   file_has "Android/data/com.denied/unsized.bin" "$DEST/_meta/unreached.txt" "and the unsized one"
-  file_has "Permission denied" "$DEST/_meta/unreached.txt" "the reason is recorded"
+  file_has "Permission denied" "$DEST/README.md" "the phone's reason is recorded"
   file_has "Android keeps an app's own directory from adb" "$DEST/README.md" "the README says why"
   file_has "/sdcard/Android/data/com.black" "$DEST/_meta/unlistable.txt" "unlistable.txt names the hidden directory"
   expect_eq "$(count_lines "$DEST/_meta/unlistable.txt")" 1 "it is named once, although the phone was listed twice"
