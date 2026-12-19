@@ -278,7 +278,7 @@ do_pull() {
   # that never ends (the signal leg).
   if [ -f "$cfg/hang-after" ] && [ "$(pull_calls)" -ge "$(cat "$cfg/hang-after")" ]; then
     printf '%s\n' "${remotes[0]}" >>"$cfg/pulls.log"
-    sleep "${FAKE_HANG_SLEEP:-600}"
+    sleep "${FAKE_HANG_SLEEP:-60}"
     return 1
   fi
   for remote in "${remotes[@]}"; do
@@ -1116,7 +1116,7 @@ run_mutations() {
   mutate 's/ || \[ "\$INVENTORY_NOISE" -gt 0 \]//' noise "the exit code for a listing that is not understood" "exit code 2"
   # shellcheck disable=SC2016
   mutate 's/if \[ -n "\$holder" \] && kill -0 "\$holder" 2>\/dev\/null; then/if false; then/' lock "the check that the holder of a lock is alive" "with a live holder: exit code 1"
-  mutate "s|^trap 'interrupted_by_signal INT' INT\$|trap 'exit 130' INT|" signal "the signal trap that describes what arrived" "the README says INTERRUPTED"
+  mutate "s|^trap 'interrupted_by_signal TERM' TERM\$|trap 'exit 130' TERM|" signal "the signal trap that describes what arrived" "the README says INTERRUPTED"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
   sed 's|^# What it copies:|# What it copies (control):|' "$BACKUP_SCRIPT" >"$control"
