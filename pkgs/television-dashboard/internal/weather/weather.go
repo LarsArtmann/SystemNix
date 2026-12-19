@@ -11,13 +11,20 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 )
 
 // The address of the forecast, without the query. In a test the client is
 // pointed at another one.
 const DefaultAddress = "https://api.open-meteo.com/v1/forecast"
+
+// HoursKept is how many hours of the forecast a report carries, counting
+// the one running.
+const HoursKept = 12
+
+// DaysKept is how many days of the forecast a report carries, counting
+// today.
+const DaysKept = 4
 
 // Current is what it is like now.
 type Current struct {
@@ -35,7 +42,7 @@ type Current struct {
 type Hour struct {
 	Time        time.Time
 	Temperature float64
-	Rain        int  // percent, the probability of precipitation
+	Rain        int // percent, the probability of precipitation
 	Code        int
 }
 
@@ -52,11 +59,10 @@ type Day struct {
 
 // Report is one forecast for one place, in the place's time zone.
 type Report struct {
-	Fetched  time.Time
-	TimeZone *time.Location
-	Current  Current
-	Hours    []Hour
-	Days     []Day
+	Fetched time.Time
+	Current Current
+	Hours   []Hour
+	Days    []Day
 }
 
 // Client reads the forecast.
@@ -80,35 +86,77 @@ func New(address string, httpClient *http.Client) (*Client, error) {
 	return &Client{address: parsed.String(), http: httpClient}, nil
 }
 
-// The forecast as Open-Meteo writes it: every series is a column, so one
-// hour is the same position in three arrays.
+// column is one series of Open-Meteo's answer: every value of one quantity,
+// in the order of its time series, a value absent where the forecast has
+// none (a null).
+type column []float64
+
+func (c column) at(index int) float64 {
+	if index < 0 || index >= len(c) {
+		return 0
+	}
+	return c[index]
+}
+
+func (c column) rounded(index int) int {
+	if index < 0 || index >= len(c) {
+		return 0
+	}
+	return int(c[index] + 0.5)
+}
+
+// answer is the forecast as Open-Meteo writes it: every series is a column,
+// so one hour is the same position in each of them, and every time is a
+// local wall without an offset.
 type answer struct {
-	TimeZone string `json:"timezone"`
-	Current  struct {
-		Time          time.Time `json:"time"`
-		Temperature   *float64  `json:"temperature_2m"`
-		Apparent      *float64  `json:"apparent_temperature"`
-		Humidity      *int      `json:"relative_humidity_2m"`
-		IsDay         *int      `json:"is_day"`
-		Precipitation *float64  `json:"precipitation"`
-		WindSpeed     *float64  `json:"wind_speed_10m"`
-		Code          *int      `json:"weather_code"`
-	} `json:"current"`
-	Hourly struct {
-		Time        []string   `json:"time"`
-		Temperature []*float64 `json:"temperature_2m"`
-		Rain        []*int     `json:"precipitation_probability"`
-		Code        []*int     `json:"weather_code"`
-	} `json:"hourly"`
-	Daily struct {
-		Time     []string   `json:"time"`
-		Code     []*int     `json:"weather_code"`
-		Max      []*float64 `json:"temperature_2m_max"`
-		Min      []*float64 `json:"temperature_2m_min"`
-		Sunrise  []string   `json:"sunrise"`
-		Sunset   []string   `json:"sunset"`
-		Rain     []*int     `json:"precipitation_probability_max"`
-	} `json:"daily"`
+	TimeZone string  `json:"timezone"`
+	Current  block   `json:"current"`
+	Hourly   series  `json:"hourly"`
+	Daily    daily   `json:"daily"`
+	Error    *bool   `json:"error"`
+	Reason   string  `json:"reason"`
+}
+
+type block struct {
+	Time          string  `json:"time"`
+	Temperature   *float64 `json:"temperature_2m"`
+	Apparent      *float64 `json:"apparent_temperature"`
+	Humidity      *float64 `json:"relative_humidity_2m"`
+	IsDay         *float64 `json:"is_day"`
+	Precipitation *float64 `json:"precipitation"`
+	WindSpeed     *float64 `json:"wind_speed_10m"`
+	Code          *float64 `json:"weather_code"`
+}
+
+type series struct {
+	Time        []string `json:"time"`
+	Temperature column   `json:"temperature_2m"`
+	Rain        column   `json:"precipitation_probability"`
+	Code        column   `json:"weather_code"`
+}
+
+type daily struct {
+	Time     []string `json:"time"`
+	Code     column   `json:"weather_code"`
+	Max      column   `json:"temperature_2m_max"`
+	Min      column   `json:"temperature_2m_min"`
+	Sunrise  []string `json:"sunrise"`
+	Sunset   []string `json:"sunset"`
+	Rain     column   `json:"precipitation_probability_max"`
+}
+
+func number(value *float64) float64 {
+	if value == nil {
+		return 0
+	}
+	return *value
+}
+
+func text(line []string, index int) string {
+	if index < 0 || index >= len(line) {
+		return ""
+	}
+	return line[index]
 }
 
 // Forecast reads the forecast for the next four days at the coordinates.
@@ -117,7 +165,7 @@ func (c *Client) Forecast(ctx context.Context, latitude, longitude float64) (Rep
 	query.Set("latitude", fmt.Sprintf("%.4f", latitude))
 	query.Set("longitude", fmt.Sprintf("%.4f", longitude))
 	query.Set("timezone", "auto")
-	query.Set("forecast_days", "4")
+	query.Set("forecast_days", fmt.Sprint(DaysKept))
 	query.Set("wind_speed_unit", "kmh")
 	query.Set("precipitation_unit", "mm")
 	query.Set("current", "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m")
@@ -134,26 +182,25 @@ func (c *Client) Forecast(ctx context.Context, latitude, longitude float64) (Rep
 	if err != nil {
 		return Report{}, fmt.Errorf("weather: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(response.Body, 4<<20))
 	if err != nil {
 		return Report{}, fmt.Errorf("weather: reading the answer: %w", err)
 	}
 	if response.StatusCode != http.StatusOK {
-		text := strings.Join(strings.Fields(string(raw)), " ")
-		if len(text) > 200 {
-			text = text[:200] + "..."
-		}
-		return Report{}, fmt.Errorf("weather: answered %s: %s", response.Status, text)
+		return Report{}, fmt.Errorf("weather: answered %s", response.Status)
 	}
 	var body answer
 	if err := json.Unmarshal(raw, &body); err != nil {
 		return Report{}, fmt.Errorf("weather: reading the answer: %w", err)
 	}
-	return body.report()
+	return body.report(time.Now())
 }
 
-func (a answer) report() (Report, error) {
+func (a answer) report(now time.Time) (Report, error) {
+	if a.Error != nil && *a.Error {
+		return Report{}, fmt.Errorf("weather: refused the request: %s", a.Reason)
+	}
 	if a.TimeZone == "" {
 		return Report{}, errors.New("weather: the answer names no time zone")
 	}
@@ -161,104 +208,81 @@ func (a answer) report() (Report, error) {
 	if err != nil {
 		return Report{}, fmt.Errorf("weather: time zone %q: %w", a.TimeZone, err)
 	}
-	// Open-Meteo writes its times as local walls without an offset.
 	local := func(wall string) (time.Time, error) {
 		moment, err := time.ParseInLocation("2006-01-02T15:04", wall, zone)
 		if err != nil {
-			return time.Time{}, fmt.Errorf("weather: time %q: %w", wall, err)
+			return time.Time{}, fmt.Errorf("weather: time %q is not a local wall time", wall)
 		}
 		return moment, nil
 	}
-	value := func(number *float64) float64 {
-		if number == nil {
-			return 0
-		}
-		return *number
+
+	currentTime, err := local(a.Current.Time)
+	if err != nil {
+		return Report{}, err
 	}
-	count := func(number *int) int {
-		if number == nil {
-			return 0
-		}
-		return *number
+	report := Report{
+		Fetched: now,
+		Current: Current{
+			Time:          currentTime,
+			Temperature:   number(a.Current.Temperature),
+			Apparent:      number(a.Current.Apparent),
+			Humidity:      int(number(a.Current.Humidity) + 0.5),
+			IsDay:         number(a.Current.IsDay) == 1,
+			Precipitation: number(a.Current.Precipitation),
+			WindSpeed:     number(a.Current.WindSpeed),
+			Code:          int(number(a.Current.Code) + 0.5),
+		},
 	}
 
-	// The current block's time is also a local wall, although the field is
-	// declared as time.Time above only to keep the shape of the answer in one
-	// place; it is re-read from the raw text.
-	current := Current{
-		Time:          time.Time{},
-		Temperature:   value(a.Current.Temperature),
-		Apparent:      value(a.Current.Apparent),
-		Humidity:      count(a.Current.Humidity),
-		IsDay:         count(a.Current.IsDay) == 1,
-		Precipitation: value(a.Current.Precipitation),
-		WindSpeed:     value(a.Current.WindSpeed),
-		Code:          count(a.Current.Code),
-	}
-	report := Report{Fetched: time.Now(), TimeZone: zone, Current: current}
-	if !a.Current.Time.IsZero() {
-		wall := a.Current.Time.Format("2006-01-02T15:04")
-		if moment, err := local(wall); err == nil {
-			report.Current.Time = moment
-		}
-	}
+	// The hours before the one running are history.
+	running := now.In(zone).Truncate(time.Hour)
 	for index, wall := range a.Hourly.Time {
+		if len(report.Hours) == HoursKept {
+			break
+		}
 		moment, err := local(wall)
 		if err != nil {
 			return Report{}, err
 		}
-		// The hours before now are history.
-		if moment.Before(time.Now().In(zone).Truncate(time.Hour)) {
+		if moment.Before(running) {
 			continue
-		}
-		if len(report.Hours) == 12 {
-			break
 		}
 		report.Hours = append(report.Hours, Hour{
 			Time:        moment,
-			Temperature: at(a.Hourly.Temperature, index),
-			Rain:        atInt(a.Hourly.Rain, index),
-			Code:        atInt(a.Hourly.Code, index),
+			Temperature: a.Hourly.Temperature.at(index),
+			Rain:        a.Hourly.Rain.rounded(index),
+			Code:        a.Hourly.Code.rounded(index),
 		})
 	}
+
 	for index, wall := range a.Daily.Time {
+		if len(report.Days) == DaysKept {
+			break
+		}
 		day, err := local(wall)
 		if err != nil {
 			return Report{}, err
 		}
-		sunrise, err := local(a.Daily.Sunrise[index])
+		// A day is written as a date alone; the sunrise and sunset carry a time.
+		sunrise, err := local(text(a.Daily.Sunrise, index))
 		if err != nil {
 			return Report{}, err
 		}
-		sunset, err := local(a.Daily.Sunset[index])
+		sunset, err := local(text(a.Daily.Sunset, index))
 		if err != nil {
 			return Report{}, err
 		}
 		report.Days = append(report.Days, Day{
 			Date:    day,
-			Max:     at(a.Daily.Max, index),
-			Min:     at(a.Daily.Min, index),
+			Max:     a.Daily.Max.at(index),
+			Min:     a.Daily.Min.at(index),
 			Sunrise: sunrise,
 			Sunset:  sunset,
-			Rain:    atInt(a.Daily.Rain, index),
-			Code:    atInt(a.Daily.Code, index),
+			Rain:    a.Daily.Rain.rounded(index),
+			Code:    a.Daily.Code.rounded(index),
 		})
 	}
 	return report, nil
-}
-
-func at(column []*float64, index int) float64 {
-	if index >= len(column) || column[index] == nil {
-		return 0
-	}
-	return *column[index]
-}
-
-func atInt(column []*int, index int) int {
-	if index >= len(column) || column[index] == nil {
-		return 0
-	}
-	return *column[index]
 }
 
 // Describe names a weather code of the World Meteorological Organization the
@@ -286,20 +310,28 @@ func Describe(code int) string {
 		return "Light rain"
 	case 63:
 		return "Rain"
-	case 65, 80:
+	case 65:
 		return "Heavy rain"
 	case 66, 67:
 		return "Freezing rain"
-	case 71, 85:
+	case 71:
 		return "Light snow"
 	case 73:
 		return "Snow"
-	case 75, 77, 86:
+	case 75, 77:
 		return "Heavy snow"
+	case 80:
+		return "Light showers"
 	case 81, 82:
-		return "Rain showers"
-	case 95, 96, 99:
+		return "Showers"
+	case 85:
+		return "Light snow showers"
+	case 86:
+		return "Snow showers"
+	case 95:
 		return "Thunderstorm"
+	case 96, 99:
+		return "Thunderstorm with hail"
 	}
 	return "Changeable"
 }
