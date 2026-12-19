@@ -130,6 +130,16 @@ type Source struct {
 	Now      time.Time
 }
 
+// named is the name the screen uses for an entity: the label of the
+// layout, else Home Assistant's name, else the entity id.
+func named(file layout.Layout, items []layout.Item, entity string, state homeassistant.State) string {
+	name := state.FriendlyName()
+	if name == "" {
+		name = entity
+	}
+	return file.Label(items, entity, name)
+}
+
 // Build makes the model.
 func Build(source Source) Model {
 	zone := source.Zone
@@ -152,7 +162,7 @@ func Build(source Source) Model {
 			value, unit := FormatValue(state, zone, source.Now)
 			shown.Readings = append(shown.Readings, Reading{
 				Entity: reading.Entity,
-				Label:  source.Layout.Label(group.Readings, reading.Entity, state.FriendlyName()),
+				Label:  named(source.Layout, group.Readings, reading.Entity, state),
 				Value:  value,
 				Unit:   unit,
 			})
@@ -163,7 +173,7 @@ func Build(source Source) Model {
 		state, ok := source.States[toggle.Entity]
 		model.Toggles = append(model.Toggles, Toggle{
 			Entity:    toggle.Entity,
-			Label:     source.Layout.Label(source.Layout.Toggles, toggle.Entity, state.FriendlyName()),
+			Label:     named(source.Layout, source.Layout.Toggles, toggle.Entity, state),
 			On:        state.State == "on",
 			Available: ok && state.HasValue(),
 		})
@@ -172,7 +182,7 @@ func Build(source Source) Model {
 		state, ok := source.States[script.Entity]
 		model.Scripts = append(model.Scripts, Script{
 			Entity:    script.Entity,
-			Label:     source.Layout.Label(source.Layout.Scripts, script.Entity, state.FriendlyName()),
+			Label:     named(source.Layout, source.Layout.Scripts, script.Entity, state),
 			Available: ok,
 		})
 	}
@@ -195,7 +205,11 @@ func Build(source Source) Model {
 
 func buildMedia(entity string, states map[string]homeassistant.State) *Media {
 	state := states[entity]
-	media := &Media{Entity: entity, Label: state.FriendlyName(), Volume: -1}
+	label := state.FriendlyName()
+	if label == "" {
+		label = entity
+	}
+	media := &Media{Entity: entity, Label: label, Volume: -1}
 	if !state.HasValue() {
 		media.State = "unavailable"
 		return media
@@ -322,6 +336,10 @@ func Fixed(value float64, decimals int) string {
 	if strings.Contains(text, ".") {
 		text = strings.TrimRight(text, "0")
 		text = strings.TrimSuffix(text, ".")
+	}
+	// A rounded -0.4 is minus zero, which is no number to show.
+	if text == "-0" {
+		text = "0"
 	}
 	return strings.Replace(text, "-", "−", 1)
 }
