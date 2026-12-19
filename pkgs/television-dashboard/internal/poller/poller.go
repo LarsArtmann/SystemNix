@@ -6,7 +6,6 @@ package poller
 import (
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -77,7 +76,6 @@ type Poller struct {
 	report         *weather.Report
 	weatherAt      time.Time
 	weatherError   string
-	hasAskedStates bool
 }
 
 // New makes a poller. The forecast is left out when the layout shows no
@@ -126,7 +124,6 @@ func (p *Poller) Round(ctx context.Context) Snapshot {
 	p.logger.Debug("asked home assistant", "err", err)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.hasAskedStates = true
 	if err != nil {
 		p.statesError = err.Error()
 	} else {
@@ -172,7 +169,7 @@ func (p *Poller) Round(ctx context.Context) Snapshot {
 	}
 	text := string(raw)
 	if text == p.previous {
-		p.snapshot.Ready = err == nil && p.statesError == ""
+		p.snapshot.Ready = p.statesError == ""
 		return p.snapshot
 	}
 	p.previous = text
@@ -213,10 +210,6 @@ func (p *Poller) problems(now time.Time) []string {
 func clock(moment time.Time) string {
 	return moment.Format("15:04")
 }
-
-// ErrNotReady is what the ready route says while Home Assistant has not
-// answered.
-var ErrNotReady = errors.New("home assistant has not answered yet")
 
 // Problems is what is wrong, for the routes that only report.
 func (s Snapshot) IsReady() bool {
