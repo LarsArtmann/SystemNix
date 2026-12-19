@@ -1535,6 +1535,11 @@ in
         # its own zones and is unaffected); this is the posture for the
         # first tracker that does.
         labsPreviewFeatures = [ "zone.improved_presence_detection" ];
+        # The television as a media player, a switch and a notify target,
+        # paired without a prompt: its pairing record is written through the
+        # root access of pkgs/television before every start. Runbook:
+        # docs/services/lg-tv.md.
+        television.enable = true;
       };
       # Samples the monitor (DP-1, with DDC/CI) and the TV (DP-2) every 15 s
       # for Home Assistant; no web surface. Runbook:
