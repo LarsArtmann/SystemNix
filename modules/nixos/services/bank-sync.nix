@@ -145,6 +145,12 @@
             caught.
           '';
         };
+
+        proofs = lib.mkEnableOption ''
+          archiving each Wise transfer's SWIFT MT103 proof of payment as a
+          plain text document beside the weekly receipts (appends --mt103
+          to the archival run)
+        '';
       };
 
       config = lib.mkMerge [
@@ -599,7 +605,8 @@
                     Type = "oneshot";
                     User = "bank-sync";
                     Group = "bank-sync";
-                    ExecStart = "${lib.getExe cfg.package} paperless --receipts";
+                    ExecStart = "${lib.getExe cfg.package} paperless --receipts"
+                      + lib.optionalString cfg.paperlessArchive.proofs " --mt103";
                     Environment = [
                       "BANK_SYNC_DATABASE_PATH=${cfg.dataDir}/data.db"
                       "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:${toString ports.paperless}"
