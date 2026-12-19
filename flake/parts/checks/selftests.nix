@@ -3506,7 +3506,18 @@
         # and size, mode 0600, HTML escaped, a default name for a manifest row,
         # the button counts every anchor, a link count that differs from the
         # part count is refused and writes nothing, ingest-html ends with the
-        # page).
+        # page), ingest-photos 53 (2026-12-19: a stub immich-go records its
+        # argv — scope photos feeds the extracted product tree and runs the
+        # extract first when it is absent, scope all feeds the declared zips,
+        # the three stacking values are explicit and a Keep* value is refused
+        # without an upload, `upload` is the first argument and every long flag
+        # is double-dashed, dry-run prints its plan and uploads nothing, the
+        # content audit runs after a clean run and a FAIL fails the wrapper,
+        # key contract: missing key names the converger and the rotation, a
+        # 0644 file is rejected, a 0400 file is read with its URL, the
+        # environment key wins, the env-key run falls back to the manifest
+        # port; zip list: a declared part that is missing dies naming it, the
+        # legacy part-*.zip glob still feeds, an empty staging dies).
         takeout-selftests =
           pkgs.runCommand "takeout-selftests"
             {
@@ -3527,7 +3538,7 @@
               export HOME="$scratch"
               export XDG_CACHE_HOME="$scratch/cache"
               mkdir -p "$XDG_CACHE_HOME"
-              scripts="takeout-verify takeout-dedup takeout-intake takeout-browser-rename takeout-extract takeout-rename-loop takeout-status takeout-audit-immich takeout-download"
+              scripts="takeout-verify takeout-dedup takeout-intake takeout-browser-rename takeout-extract takeout-rename-loop takeout-status takeout-audit-immich takeout-download takeout-ingest-photos"
               for s in $scripts; do
                 cp ${root}/scripts/"$s".sh "$scratch/$s.sh"
                 sed -i "1s|.*|#!${pkgs.bash}/bin/bash|" "$scratch/$s.sh"
@@ -3556,6 +3567,7 @@
                   takeout-status) want_pass=0; want_legs=9 ;;
                   takeout-audit-immich) want_pass=1; want_legs=22 ;;
                   takeout-download) want_pass=1; want_legs=14 ;;
+                  takeout-ingest-photos) want_pass=1; want_legs=53 ;;
                 esac
                 if [ "$pass" -ne "$want_pass" ] || [ "$legs" -ne "$want_legs" ]; then
                   echo "LEG-COUNT MISMATCH: $s expected $want_pass PASS + $want_legs leg-OK, got $pass + $legs"
