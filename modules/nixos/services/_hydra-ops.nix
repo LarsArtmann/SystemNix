@@ -11,6 +11,7 @@
   secretsDir,
   pocketIdDataDir,
   backupDir,
+  storeDir,
   postgresqlPackage,
   hydraCreateUser,
 }:
@@ -157,12 +158,16 @@
 
   # Textfile collector: the queue runner's own Prometheus page passed
   # through, plus four database gauges (a CI that stopped evaluating, a
-  # jobset whose evaluation errors, unfinished and recently failed builds).
+  # jobset whose evaluation errors, unfinished and recently failed builds)
+  # and the builder's floor: the free space of the store beside the
+  # percent below which the builder schedules nothing.
   metrics = pkgs.writeShellApplication {
     name = "hydra-metrics";
     runtimeInputs = [
       pkgs.coreutils
       pkgs.curl
+      pkgs.gawk
+      pkgs.gnused
       postgresqlPackage
     ];
     text = ''
@@ -197,6 +202,21 @@
         else
           echo "hydra_queue_runner_rest_up 0"
         fi
+        # The builder schedules no build while the store has less free
+        # space than its floor, and it says so nowhere: two days of
+        # scheduled builds and a silent journal (2026-12-17 to 2026-12-19).
+        # Free space is measured as the builder measures it, the blocks a
+        # non-root user gets over all blocks; the floor is read from the
+        # file the builder reads, 10 where the file does not name it.
+        store_free="$(stat -f -c '%a %b' "${storeDir}" | awk '{ printf "%.2f", $1 * 100 / $2 }')"
+        builder_floor="$(sed -n 's/^storeAvailThreshold = \([0-9.]*\)$/\1/p' /etc/hydra/builder.toml)"
+        builder_floor="''${builder_floor%%$'\n'*}"
+        echo "# HELP hydra_builder_store_free_percent Free space of the nix store as the builder measures it: blocks available to a non-root user over all blocks, in percent."
+        echo "# TYPE hydra_builder_store_free_percent gauge"
+        echo "hydra_builder_store_free_percent ''${store_free:-0}"
+        echo "# HELP hydra_builder_store_free_floor_percent The floor below which the builder schedules no build: storeAvailThreshold of the builder's settings."
+        echo "# TYPE hydra_builder_store_free_floor_percent gauge"
+        echo "hydra_builder_store_free_floor_percent ''${builder_floor:-10}"
         # Written last, so it exists only in a file whose every gauge was
         # read. node_exporter serves a textfile forever, also when its
         # writer died: this stamp is what tells a quiet Hydra from a blind

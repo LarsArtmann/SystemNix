@@ -1247,7 +1247,7 @@ in
     };
     "signoz/rules/hydra-builds-stuck.json".source = mkRule {
       name = "Hydra Builds Stuck (>2h)";
-      description = "hydra_builds_unfinished has stayed above 0 for two hours: a build is scheduled or running longer than the declared jobsets need (the builder pauses above its IO pressure threshold). The queue at hydra.home.lan/queue shows what waits (runbook docs/services/hydra.md)";
+      description = "hydra_builds_unfinished has stayed above 0 for two hours: a build is scheduled or running longer than the declared jobsets need. Two causes, in this order: the builder schedules nothing while hydra_builder_store_free_percent is under hydra_builder_store_free_floor_percent, and it says so nowhere (reclaim space on the store or lower services.hydra-ci.builder.storeFreePercentFloor); and it pauses above its IO pressure threshold. The queue at hydra.home.lan/queue shows what waits (runbook docs/services/hydra.md)";
       query = "min_over_time(hydra_builds_unfinished[2h]) or absent(hydra_builds_unfinished)";
       target = 1;
       step = 300;

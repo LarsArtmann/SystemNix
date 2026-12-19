@@ -73,6 +73,9 @@ _: {
         inherit forgejoLocalUrl hydraLocalUrl secretsDir;
         pocketIdDataDir = config.services.pocket-id.dataDir or "/var/lib/pocket-id";
         backupDir = cfg.backup.dir;
+        # Read as upstream's hydra-check-space reads it: there is no option
+        # for the store's directory.
+        storeDir = "/nix/store";
         postgresqlPackage = config.services.postgresql.package;
         hydraCreateUser = "${pkgs.hydra}/bin/hydra-create-user";
       };
@@ -88,6 +91,20 @@ _: {
           )
         )
       );
+      # An input of every jobset that names the evaluator's own program and
+      # settings. The evaluator reuses the newest evaluation while the input
+      # hash is the same, whether or not that evaluation errored
+      # (`previous.hash == hash`, evaluate.rs of the pinned Hydra), so an
+      # error whose cause sits in the evaluator (its nix settings, its
+      # version) outlives the repair until a source input moves. On 2026-12-19
+      # the evaluation jobset stayed red for six hours after its cause was
+      # repaired, because nothing of the flake had changed. Three store
+      # paths: each changes when its file changes, and none is a secret.
+      evaluatorFingerprint = lib.concatStringsSep " " [
+        (toString config.services.hydra.evaluatorPackage)
+        (toString config.environment.etc."hydra/evaluator.toml".source)
+        evaluatorConf
+      ];
       jobsetById = lib.genAttrs (map (js: js.name) cfg.jobsets) (
         name: lib.findFirst (js: js.name == name) (throw "hydra: no jobset ${name}") cfg.jobsets
       );
@@ -136,6 +153,10 @@ _: {
           gitea_http_url = {
             type = "string";
             value = forgejoLocalUrl;
+          };
+          evaluatorFingerprint = {
+            type = "string";
+            value = evaluatorFingerprint;
           };
         };
       };
@@ -280,7 +301,21 @@ _: {
           ioPsiThreshold = lib.mkOption {
             type = lib.types.nullOr lib.types.float;
             default = 60.0;
-            description = "IO PSI (10 s) above which the builder schedules no new job; null disables the gate.";
+            description = "IO pressure (the `full` line of /proc/pressure/io, 10 second average) above which the builder schedules no new job; null disables the gate.";
+          };
+          storeFreePercentFloor = lib.mkOption {
+            type = lib.types.numbers.nonnegative;
+            default = 3.0;
+            description = ''
+              Free space of the nix store, in percent of its size, below
+              which the builder schedules no build. The builder compares
+              the blocks a non-root user can still get against this floor
+              and logs nothing when it refuses, so every build waits
+              forever. Upstream's 10 suits a small store; this host's
+              store had 93 of 928 GB free on 2026-12-19, and Hydra built
+              nothing from 2026-12-17 to that day. Three percent of it is
+              28 GB; §30 of the deploy battery prints both numbers.
+            '';
           };
         };
 
@@ -395,6 +430,8 @@ _: {
               authorizationFile = builderTokenFile;
               settings = {
                 inherit (cfg.builder) maxJobs ioPsiThreshold;
+                # The floor of the `storeFreePercentFloor` option.
+                storeAvailThreshold = cfg.builder.storeFreePercentFloor;
                 buildCores = config.nix.settings.cores;
                 # This host idles at a load average of 100 to 250 under its
                 # agent sessions; upstream's default of 8 would never schedule.
