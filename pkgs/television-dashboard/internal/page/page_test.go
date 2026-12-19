@@ -17,7 +17,7 @@ func text(t *testing.T, name string) string {
 }
 
 func TestThePageNamesItsFilesAsTheServerServesThem(t *testing.T) {
-	for _, name := range []string{"index.html", "app.css", "app.js"} {
+	for _, name := range []string{"index.html", "app.css", "app.js", "mark.svg"} {
 		if _, err := fs.Stat(Files, name); err != nil {
 			t.Errorf("the package has no %s: %v", name, err)
 		}
@@ -25,7 +25,7 @@ func TestThePageNamesItsFilesAsTheServerServesThem(t *testing.T) {
 	page := text(t, "index.html")
 	for _, wanted := range []string{
 		`<html lang="en">`, `<meta name="viewport"`, `<meta name="color-scheme" content="dark">`,
-		`href="/static/app.css"`, `src="/static/app.js"`, `href="/static/font.ttf"`,
+		`href="/static/app.css"`, `src="/static/app.js"`, `href="/static/font.ttf"`, `href="/static/mark.svg"`, `rel="icon"`,
 		`<main class="screen">`, `<noscript>`,
 	} {
 		if !strings.Contains(page, wanted) {

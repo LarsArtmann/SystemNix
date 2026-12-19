@@ -42,7 +42,7 @@ type Options struct {
 	Origin string
 	// Font is a font file served as /static/font.ttf; empty serves none.
 	Font string
-	// Static holds index.html, app.css and app.js at its root.
+	// Static holds index.html, app.css, app.js and mark.svg at its root.
 	Static fs.FS
 	Logger *slog.Logger
 }
@@ -144,6 +144,7 @@ func New(options Options) (http.Handler, *Server, error) {
 	mux.Handle("GET /static/app.css", noStore(server.fileOf("app.css", "text/css; charset=utf-8")))
 	mux.Handle("GET /static/app.js", noStore(server.fileOf("app.js", "text/javascript; charset=utf-8")))
 	mux.HandleFunc("GET /static/font.ttf", server.fontFile)
+	mux.HandleFunc("GET /static/mark.svg", server.markFile)
 	mux.HandleFunc("GET /api/snapshot", server.snapshot)
 	mux.HandleFunc("GET /events", server.events)
 	mux.HandleFunc("POST /api/toggle", server.toggle)
@@ -207,6 +208,19 @@ func (s *Server) page(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-cache")
 	_, _ = w.Write(page)
+}
+
+// markFile serves the mark of the screen: the page's icon and the tile's.
+func (s *Server) markFile(w http.ResponseWriter, _ *http.Request) {
+	raw, err := fs.ReadFile(s.static, "mark.svg")
+	if err != nil {
+		http.Error(w, "the package has no mark", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	// The mark changes only with the package it comes from.
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	_, _ = w.Write(raw)
 }
 
 func (s *Server) fontFile(w http.ResponseWriter, _ *http.Request) {
