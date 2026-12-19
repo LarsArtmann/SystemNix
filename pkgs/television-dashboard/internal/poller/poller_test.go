@@ -94,7 +94,7 @@ func forecast() *fakeForecaster {
 		Hours:   []weather.Hour{{Time: evening, Temperature: 2.6, Rain: 10, Code: 3}},
 		Days: []weather.Day{{
 			Date: time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC),
-			Max: 4, Min: 3,
+			Max:  4, Min: 3,
 			Sunrise: time.Date(2026, 12, 19, 8, 10, 0, 0, time.UTC),
 			Sunset:  time.Date(2026, 12, 19, 15, 55, 0, 0, time.UTC),
 			Code:    3,
@@ -394,7 +394,7 @@ func TestAZoneNobodyKnowsFallsBackToTheServerSClock(t *testing.T) {
 	assistant.place.TimeZone = "Nowhere/Land"
 	poller, _ := start(t, assistant, forecast(), file)
 	model := read(t, poller.Round(context.Background()))
-	_, _, serverOffset := time.Now().Zone()
+	_, serverOffset := time.Now().Zone()
 	if model["minutesEast"] != float64(serverOffset/60) {
 		t.Errorf("minutes east: %v, the server's zone says %d", model["minutesEast"], serverOffset/60)
 	}

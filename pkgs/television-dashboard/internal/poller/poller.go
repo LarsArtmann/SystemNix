@@ -86,7 +86,7 @@ type Poller struct {
 	configuration homeassistant.Configuration
 	place         bool
 	// placeError is why Home Assistant did not say where home is, or "".
-	placeError    string
+	placeError string
 	// configTried and weatherTried are when the last request for each went
 	// out, answered or not: a failed one waits Retry, an answered one its
 	// cadence.
