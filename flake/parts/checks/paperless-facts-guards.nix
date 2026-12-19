@@ -4,13 +4,13 @@
 # and no eval sees a flag renamed in the locked package. Both checks read the
 # HOST config (never a drifted copy), following the dnsblockd-guards pattern.
 #
-#   paperless-facts-units — the API is a notify service with a watchdog on
+#   paperless-facts-units: the API is a notify service with a watchdog on
 #     the registry port over the ledger of its own state dir; the sync unit
 #     takes the token the mint writes, resumes, and binds the roster; the
 #     mint stays active and keeps its runtime directory; the vHost is
 #     protected and the subdomain resolves locally.
 #
-#   paperless-facts-cli — the locked package's binary names the three verbs
+#   paperless-facts-cli: the locked package's binary names the three verbs
 #     and the flags the units pass.
 { inputs, ... }:
 {
