@@ -102,7 +102,10 @@ Options (each one is also the environment variable named beside it):
   --name NAME            PHONE_BACKUP_NAME            directory of the phone (default: its market name)
   --dest DIR             PHONE_BACKUP_DEST            the run directory (default: /mnt/pool/backups/<name>/<date>)
   --only "UNIT ..."      PHONE_BACKUP_ONLY            copy only these entries of the shared storage
-  --skip "UNIT ..."      PHONE_BACKUP_SKIP            leave these entries out
+  --skip "UNIT ..."      PHONE_BACKUP_SKIP            leave these entries out (a UNIT is an entry of the
+                                                    shared storage, or under Android, Android/data and
+                                                    Android/media one of its entries; a name also covers
+                                                    everything under it: "Android/data" is every app's)
   --inventory-only       PHONE_BACKUP_INVENTORY_ONLY  list the phone and print the table; copy nothing
   --no-hash              PHONE_BACKUP_HASH=0          write no SHA256SUMS
   --no-link              PHONE_BACKUP_LINK=0          do not reuse the previous run's unchanged files as hard links
@@ -722,8 +725,8 @@ run_pull_pass() {
 # queues the ones that do by directory. A file is left alone when this run
 # already copied it (the journal says so and the pool copy still matches the
 # phone), or when the previous run's copy has the size and mtime the phone
-# lists now (it becomes a hard link). A file whose last pull stalled or was
-# refused is not tried again in the same run.
+# lists now (it becomes a hard link). A file whose first attempt in this run
+# ended in a verdict is not tried again in it.
 plan_pass() {
   local rel size mtime parent
   G_KEYS=()
@@ -1519,7 +1522,7 @@ main() {
   report_unreadable
   plan_pass
   if [ -n "$PREV" ]; then previous_label="${PREV#"$POOL_ROOT"/}"; else previous_label="no previous run"; fi
-  say "to copy: $N_PULL file(s), $(bytes_human "$N_PULL_BYTES"); already whole from an earlier run of this date: $N_KEPT; hard links to $previous_label: $N_REUSED; not tried again after a stalled or refused pull: $N_TERMINAL"
+  say "to copy: $N_PULL file(s), $(bytes_human "$N_PULL_BYTES"); already whole from an earlier run of this date: $N_KEPT; hard links to $previous_label: $N_REUSED; not tried again after a first attempt failed: $N_TERMINAL"
   if [ "$N_PULL" -gt 0 ]; then
     free_bytes="$(dest_free_bytes)"
     case "$free_bytes" in
