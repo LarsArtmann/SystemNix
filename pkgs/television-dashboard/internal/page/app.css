@@ -27,8 +27,10 @@
 
 html {
   /* Sized from the height of the screen, and never wider than 3 % of it, so
-     a window held upright does not overflow. */
+     a window held upright does not overflow. Nothing scrolls at these sizes
+     (a viewport of half a pixel would otherwise grow a scrollbar). */
   font-size: min(1.9vh, 2.9vw);
+  overflow: hidden;
 }
 
 body {
@@ -367,6 +369,10 @@ body {
 @media (max-width: 64rem) {
   /* One column, and here the page may scroll: a window this narrow is no
      television. */
+  html {
+    overflow: auto;
+  }
+
   .screen {
     height: auto;
     min-height: 100vh;
