@@ -450,6 +450,11 @@
         # passes the port audit.
         hydra-queue-runner-grpc = 50051;
 
+        # paperless-facts: the invoice and receipt fact service over the
+        # Paperless corpus (services.paperless-facts). The HTTP API,
+        # loopback-only; Caddy proxies paperless-facts.<domain> to it.
+        paperless-facts = 8124;
+
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (
