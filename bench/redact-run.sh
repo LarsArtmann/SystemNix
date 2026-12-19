@@ -3,8 +3,9 @@
 #
 # Takes out of a run directory what identifies one physical machine: hardware
 # serial numbers, the system UUID, asset tags, an OEM's own strings and
-# fields, and the disk serial a run's README quotes. The pool archive keeps a
-# run as it was recorded; the copy under bench/results differs from it in
+# fields, the disk serial a run's README quotes, and the board's serial number
+# that /proc/cpuinfo prints where there is no DMI table. The pool archive keeps
+# a run as it was recorded; the copy under bench/results differs from it in
 # these values only, and this script is how it differs. A file that changes
 # gets its line in SHA256SUMS recomputed, so `sha256sum -c SHA256SUMS` passes
 # on the copy too. A second run over the same directory changes nothing.
