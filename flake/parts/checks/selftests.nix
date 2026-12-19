@@ -550,17 +550,26 @@
                 fi
               }
 
+              # has <file> <text>: fails printing the file when the text is not in it.
+              has() {
+                if ! grep -qF -- "$2" "$1"; then
+                  echo "missing in $1: $2"
+                  cat "$1"
+                  exit 1
+                fi
+              }
+
               # A television that does not answer.
               run 0 "$scratch/silent.out" "$scratch/silent" --keyscan ${pkgs.coreutils}/bin/false
-              grep -q "no SSH answer from 192.168.1.10" "$scratch/silent.out"
+              has "$scratch/silent.out" "no SSH answer from 192.168.1.10"
               test -e "$scratch/silent/television/client_key"
               test "$(stat -c %a "$scratch/silent/television/client_key")" = 600
               test ! -e "$scratch/silent/.storage/core.config_entries"
 
               # The first pairing.
               run 0 "$scratch/first.out" "$scratch/first"
-              grep -q "pairing record was written" "$scratch/first.out"
-              grep -q "config entry was added" "$scratch/first.out"
+              has "$scratch/first.out" "pairing record was written"
+              has "$scratch/first.out" "config entry was added"
               key=$(cat "$scratch/first/television/client_key")
               test "''${#key}" = 32
               test "$(cat "$scratch/first/television/registered_key")" = "$key"
@@ -593,8 +602,8 @@
               printf '%032x' 1234567 > "$scratch/first/television/client_key"
               : > "$LOG"
               run 0 "$scratch/newkey.out" "$scratch/first" --around-service home-assistant.service
-              grep -q "now carries the television's key" "$scratch/newkey.out"
-              grep -q "was stopped and started" "$scratch/newkey.out"
+              has "$scratch/newkey.out" "now carries the television's key"
+              has "$scratch/newkey.out" "was stopped and started"
               test "$(sed -n '1p' "$LOG" | cut -c1-40)" = "systemctl stop home-assistant.service"
               test "$(grep -c '^systemctl start home-assistant.service' "$LOG")" = 1
               newkey=$(cat "$scratch/first/television/client_key")
@@ -608,7 +617,7 @@
                 --fingerprint "$fingerprint" --title Television --permissions LAUNCH --ssh "$scratch/bin/ssh" \
                 --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" > "$scratch/other.out" 2>&1 || status=$?
               test "$status" = 0
-              grep -q "presents host key SHA256:another" "$scratch/other.out"
+              has "$scratch/other.out" "presents host key SHA256:another"
               test ! -e "$LOG"
               test ! -e "$scratch/other/.storage/core.config_entries"
 
@@ -618,7 +627,7 @@
               printf '%032x' 7654321 > "$scratch/broken/television/client_key"
               cp "$scratch/broken/television/client_key" "$scratch/broken/television/registered_key"
               run 1 "$scratch/broken.out" "$scratch/broken"
-              grep -q "nothing was changed" "$scratch/broken.out"
+              has "$scratch/broken.out" "nothing was changed"
               test "$(cat "$scratch/broken/.storage/core.config_entries")" = "not json"
 
               touch $out
