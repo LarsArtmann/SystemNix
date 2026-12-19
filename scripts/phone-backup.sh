@@ -317,17 +317,43 @@ phone_children() {
 }
 
 # Is this line the phone refusing a path while listing? Sets REFUSAL_TOOL
-# (stat or find) and REFUSAL_PATH; a line of any other shape returns 1.
+# (stat or find), REFUSAL_PATH and REFUSAL_WHY (the phone's reason); a line of
+# any other shape returns 1. Toybox quotes the path of an entry it could not
+# examine and leaves the path of a directory it could not open unquoted
+# (both read on toybox 0.8.15), so both shapes are taken.
 parse_refusal() {
-  REFUSAL_TOOL="" REFUSAL_PATH=""
-  case "$1" in
-  "stat: '"* | "find: '"*) ;;
+  local line="$1"
+  REFUSAL_TOOL="" REFUSAL_PATH="" REFUSAL_WHY=""
+  case "$line" in
+  "stat: "* | "find: "*) ;;
   *) return 1 ;;
   esac
-  REFUSAL_TOOL=${1%%:*}
-  REFUSAL_PATH=${1#*\'}
-  REFUSAL_PATH=${REFUSAL_PATH%%\'*}
+  REFUSAL_TOOL=${line%%:*}
+  if [[ "$line" == *"'"*"'"* ]]; then
+    REFUSAL_PATH=${line#*\'}
+    REFUSAL_PATH=${REFUSAL_PATH%%\'*}
+    REFUSAL_WHY=${line#*\'"$REFUSAL_PATH"\': }
+  else
+    REFUSAL_PATH=${line#*: }
+    REFUSAL_PATH=${REFUSAL_PATH#"cannot access "}
+    REFUSAL_PATH=${REFUSAL_PATH#"cannot open directory "}
+    REFUSAL_WHY=${REFUSAL_PATH##*: }
+    REFUSAL_PATH=${REFUSAL_PATH%: *}
+  fi
+  case "$REFUSAL_PATH" in
+  /*) ;;
+  *) return 1 ;;
+  esac
   [ -n "$REFUSAL_PATH" ]
+}
+
+# The state a file gets from the phone's reason for refusing it.
+refusal_state() {
+  case "$1" in
+  *"Permission denied"*) printf 'denied' ;;
+  *"No such file"*) printf 'vanished' ;;
+  *) printf 'failed' ;;
+  esac
 }
 
 # A path the phone would not let adb enter. It is kept once, whatever the pass
