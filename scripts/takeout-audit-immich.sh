@@ -4,10 +4,11 @@
 # docs/planning/2026-12-19_14-05_takeout-rereview-lartyhd-racedriver8k-metadata-first.md §5.3).
 #
 # Gate G3 counts uploads. This gate answers the question the owner asks of an
-# import — is it all there, with the right metadata? — by joining every media
-# file of the Google Photos product to an Immich asset through the SHA-1
-# content checksum Immich stores for each asset, then comparing the Takeout
-# sidecar with what Immich shows:
+# import — is it all there, with the right metadata? — by joining every file
+# of the Google Photos product that is not a JSON sidecar (media, including a
+# component Takeout shipped without an extension) to an Immich asset through
+# the SHA-1 content checksum Immich stores for each asset, then comparing the
+# Takeout sidecar with what Immich shows:
 #   taken time   photoTakenTime.timestamp   <-> exifInfo.dateTimeOriginal
 #                                          (fileCreatedAt when there is no EXIF date)
 #   GPS          geoDataExif, else geoData  <-> exifInfo.latitude / longitude
@@ -619,7 +620,6 @@ STUB
   t time-tolerance-accepted 0 "time_differs=0"
 
   # GPS in the sidecar, none in Immich; then a different place
-  printf '{"assets":{"items":[%s]}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00)" >"$pages/page-2.json"
   page2 "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00)" "$E_ASSET"
   run "$st"
   t gps-missing-fails 1 "FAIL [GPS-MISSING] " "c.jpg: sidecar 52.2,21.2, Immich has none"
