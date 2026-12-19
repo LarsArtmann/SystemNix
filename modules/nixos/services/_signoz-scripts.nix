@@ -92,7 +92,20 @@
 
         http GET /api/v1/channels
         if ! ok; then
-          fail "channel list (HTTP $HTTP_STATUS)"
+          # The f23dbf1 signoz moved channel management to
+          # /api/v2/notification_channels (v1 answers a gate_closed 404) and
+          # migrated the legacy alertmanager receiver into it under a slug
+          # name with the human name in displayName. The new API cannot read
+          # the legacy receiver config back (channel_unsupported_kind), so the
+          # v1 drift leg is unportable until this leg is rebuilt on v2; until
+          # then a migrated channel means nothing to do — alertmanager still
+          # fires it from its own store.
+          http GET /api/v2/notification_channels
+          if ok && jq -e --arg n "$CHANNEL_NAME" '.data.channels[]? | select(.displayName == $n)' "$RESP" > /dev/null; then
+            echo "  Channel migrated to the v2 notifications API: $CHANNEL_NAME — legacy management leg skipped"
+          else
+            fail "channel list (HTTP $HTTP_STATUS)"
+          fi
         else
           CHANNEL_ID=$(jq -r --arg n "$CHANNEL_NAME" '.data[]? | select(.name == $n) | .id' "$RESP" | head -1) || true
           if [ -z "$CHANNEL_ID" ]; then
