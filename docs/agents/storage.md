@@ -10,6 +10,7 @@
 - [Hourly btrbk catch-up legs](#hourly-btrbk-catch-up-legs-2026-11-29)
 - [HDD Backup Pool & DAS Topology](#hdd-backup-pool--das-topology-evo-x2-2026-08-17)
 - [External APFS disks → pool archive](#external-apfs-disks--pool-archive-macos-leftovers)
+- [Phones → pool (adb)](#phones--pool-adb)
 - [Offsite Borg (Hetzner StorageBox)](#offsite-borg-hetzner-storagebox-dormant-until-go-live)
 - [Build Cache SSD (`/mnt/buildcache`)](#build-cache-ssd-mntbuildcache)
 
