@@ -63,7 +63,8 @@
 #   its last log lines).
 set -euo pipefail
 
-readonly HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+_here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+readonly HERE=$_here
 
 die() {
   echo "takeout-ingest-photos: ERROR: $*" >&2
