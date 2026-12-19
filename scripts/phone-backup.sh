@@ -80,9 +80,10 @@ BATCH_FILES="${PHONE_BACKUP_BATCH_FILES:-200}"
 FREE_BYTES_IN="${PHONE_BACKUP_FREE_BYTES:-}"
 POOL_ROOT="${PHONE_BACKUP_POOL_ROOT:-/mnt/pool/backups}"
 REMOTE_ROOT="/sdcard"
-# Directories whose children are pulled one by one, so that one app Android
-# refuses to read says nothing about its neighbours.
-EXPAND_PARENTS=("$REMOTE_ROOT/Android" "$REMOTE_ROOT/Android/data" "$REMOTE_ROOT/Android/media")
+# Entries of the shared storage whose children are pulled one by one, so that
+# one app Android refuses to read says nothing about its neighbours (relative
+# to the shared storage).
+EXPAND_PARENTS=(Android Android/data Android/media)
 RESERVE_BYTES=$((1024 * 1024 * 1024))
 DATE_GLOB='20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
 
@@ -189,7 +190,7 @@ START_SECONDS=$SECONDS
 LOG_DIR="${PHONE_BACKUP_LOG_DIR:-${HOME:-/tmp}/.cache/phone-backup}"
 mkdir -p -- "$LOG_DIR" 2>/dev/null || LOG_DIR="$(mktemp -d)"
 LOG="${PHONE_BACKUP_LOG:-$LOG_DIR/phone-backup-$RUN_ID.log}"
-# The phone's stderr of the last listing of a directory (phone_children).
+# The phone's stderr of the last find on it (phone_find).
 CHILD_ERR="$LOG_DIR/children-$RUN_ID.err"
 
 # ---- state of the run ----
@@ -308,12 +309,22 @@ phone_prop() {
   adb_cli shell -T "getprop $1" </dev/null 2>>"$LOG" | tr -d '\r' || true
 }
 
-# The entries directly under a path on the phone, NUL-separated. What the
-# phone says while listing is kept in CHILD_ERR for note_refusals: the phone's
-# stderr comes back apart from its stdout, which `-T` (no terminal) asks for.
-phone_children() {
+# One find on the phone: its first argument is the path, the rest the
+# expression, and the answer comes NUL-separated. What the phone says while
+# listing is kept in CHILD_ERR for note_refusals: the phone's stderr comes
+# back apart from its stdout, which `-T` (no terminal) asks for.
+phone_find() {
   : >"$CHILD_ERR"
-  adb_cli shell -T "find $(sq "$1") -mindepth 1 -maxdepth 1 -print0" </dev/null 2>"$CHILD_ERR" || true
+  adb_cli shell -T "find $(sq "$1") ${*:2}" </dev/null 2>"$CHILD_ERR" || true
+}
+
+# What the phone said during the last phone_find.
+note_refusals() {
+  local line
+  [ -s "$CHILD_ERR" ] || return 0
+  while IFS= read -r line; do
+    if parse_refusal "$line"; then record_unlistable "$REFUSAL_PATH"; fi
+  done <"$CHILD_ERR"
 }
 
 # Is this line the phone refusing a path while listing? Sets REFUSAL_TOOL
@@ -361,7 +372,11 @@ refusal_state() {
 # for an app's own directory or a gap in this copy.
 record_unlistable() {
   local path="$1"
-  [ -n "$path" ] || return 0
+  # A directory toybox could read but not examine also complains about its
+  # own "." and "..": they name nothing beyond it.
+  case "$path" in
+  '' | */. | */..) return 0 ;;
+  esac
   [ -z "${UNLISTABLE[$path]+x}" ] || return 0
   UNLISTABLE["$path"]=1
   if [ -n "$UNLISTABLE_TXT" ]; then printf '%s\n' "$path" >>"$UNLISTABLE_TXT"; fi
@@ -379,15 +394,6 @@ open_unlistable() {
   for path in "${!UNLISTABLE[@]}"; do
     printf '%s\n' "$path" >>"$UNLISTABLE_TXT"
   done
-}
-
-# What the phone said while a directory was listed (phone_children).
-note_refusals() {
-  local line
-  [ -s "$CHILD_ERR" ] || return 0
-  while IFS= read -r line; do
-    if parse_refusal "$line"; then record_unlistable "$REFUSAL_PATH"; fi
-  done <"$CHILD_ERR"
 }
 
 # The path the phone printed, relative to the unit's own directory, in
@@ -437,10 +443,11 @@ add_listing_line() {
 
 # The phone refused a path while it was being listed. A file it named but
 # would not size (stat) is a file of the phone that cannot arrive: it is part
-# of the listing with no size and gets the verdict "denied" with the phone's
-# words. A path it would not enter (find) goes to the unlistable ones.
+# of the listing with no size and carries the phone's reason as its verdict
+# (denied, vanished or failed). A path it would not enter (find) goes to the
+# unlistable ones.
 note_refusal() {
-  local line="$1" unit="$2" rel
+  local line="$1" unit="$2" rel state
   parse_refusal "$line" || return 1
   if [ "$REFUSAL_TOOL" = stat ] && path_to_rel "$REFUSAL_PATH" "$unit"; then
     rel="$REL_OUT"
@@ -452,9 +459,14 @@ note_refusal() {
       P_UNSIZED["$rel"]=1
     fi
     if [ -z "${TERM[$rel]+x}" ]; then
-      TERM["$rel"]=denied
+      state=$(refusal_state "$REFUSAL_WHY")
+      TERM["$rel"]="$state"
       FAIL_MSG["$rel"]="$line"
-      log_line "  denied while listing: $rel ($line)"
+      if [ "$state" = denied ] && is_app_private "$rel"; then
+        log_line "  denied while listing: $rel ($line)"
+      else
+        say "  $state while listing: $rel ($line)"
+      fi
     fi
     return 0
   fi
@@ -518,32 +530,37 @@ phone_inventory() {
 
 # ---- the copy ----
 
-# The bytes under files/ right now: what the watchdog watches.
-dest_bytes() {
-  local size total=0
-  [ -d "$DEST/files" ] || {
-    printf '0\n'
+# The regular files under a directory right now, "bytes count": what the
+# watchdog watches. The count is there for a run of empty files.
+dir_state() {
+  local size total=0 count=0
+  [ -d "$1" ] || {
+    printf '0 0\n'
     return 0
   }
   while IFS= read -r size; do
     total=$((total + size))
-  done < <(find "$DEST/files" -type f -printf '%s\n' 2>/dev/null)
-  printf '%s\n' "$total"
+    count=$((count + 1))
+  done < <(find "$1" -type f -printf '%s\n' 2>/dev/null)
+  printf '%s %s\n' "$total" "$count"
 }
 
-# Runs a command in the background and stops it when the copy on the pool
-# stops growing. Returns the command's status, or 99 when it was stopped.
+# Runs a command in the background and stops it when the files under the
+# first argument stop growing. Returns the command's status, or 99 when it
+# was stopped.
 run_watched() {
+  local watched="$1"
+  shift
   local pid status=0 last now grew_at
-  "$@" >>"$ONE_LOG" 2>&1 </dev/null &
+  "$@" >>"$ONE_LOG" 2>&1 </dev/null 3>&- &
   pid=$!
   WATCH_PID=$pid
-  last=$(dest_bytes)
+  last=$(dir_state "$watched")
   grew_at=$SECONDS
   while kill -0 "$pid" 2>/dev/null; do
     sleep "$SAMPLE_SECONDS"
     kill -0 "$pid" 2>/dev/null || break
-    now=$(dest_bytes)
+    now=$(dir_state "$watched")
     if [ "$now" != "$last" ]; then
       last=$now
       grew_at=$SECONDS
@@ -595,7 +612,7 @@ pull_batch() {
   done
   mkdir -p -- "$ldir"
   : >"$ONE_LOG"
-  run_watched "$ADB" -s "$SERIAL" pull -a "${remotes[@]}" "$ldir/" || status=$?
+  run_watched "$DEST/files" "$ADB" -s "$SERIAL" pull -a "${remotes[@]}" "$ldir/" || status=$?
   cat -- "$ONE_LOG" >>"$PULL_LOG" 2>/dev/null || true
   return "$status"
 }
@@ -731,12 +748,12 @@ plan_pass() {
         continue
       fi
     fi
-    case "${TERM[$rel]:-}" in
-    stalled | denied)
+    # A file whose first attempt in this run ended in a verdict is not tried
+    # again in it: a stalled or refused one would end the same way.
+    if [ -n "${TERM[$rel]+x}" ]; then
       N_TERMINAL=$((N_TERMINAL + 1))
       continue
-      ;;
-    esac
+    fi
     parent=${rel%/*}
     if [ "$parent" = "$rel" ]; then parent=.; fi
     if [ -z "${G_LIST[$parent]+x}" ]; then
@@ -830,24 +847,40 @@ find_previous() {
 
 # ---- the unit list: what the shared storage holds, and in which order ----
 
+# The units of the shared storage: its entries, and under Android, under
+# Android/data and under Android/media the entries one level further down.
+# The listings run one after the other because each one's stderr is read
+# when it is done.
 discover_units() {
   local entry child grandchild
+  local -a top=() second=() third=()
   UNITS=()
-  while IFS= read -r -d '' entry; do
-    if in_list "$entry" "${EXPAND_PARENTS[@]}"; then
-      while IFS= read -r -d '' child; do
-        if in_list "$child" "${EXPAND_PARENTS[@]}"; then
-          while IFS= read -r -d '' grandchild; do
-            UNITS+=("${grandchild#"$REMOTE_ROOT/"}")
-          done < <(phone_children "$child")
-        else
-          UNITS+=("${child#"$REMOTE_ROOT/"}")
-        fi
-      done < <(phone_children "$entry")
-    else
-      UNITS+=("${entry#"$REMOTE_ROOT/"}")
+  mapfile -d '' top < <(phone_find "$REMOTE_ROOT" '-mindepth 1 -maxdepth 1 -print0')
+  note_refusals
+  for entry in "${top[@]}"; do
+    path_to_rel "$entry" "" || continue
+    entry="$REL_OUT"
+    if ! in_list "$entry" "${EXPAND_PARENTS[@]}"; then
+      UNITS+=("$entry")
+      continue
     fi
-  done < <(phone_children "$REMOTE_ROOT")
+    mapfile -d '' second < <(phone_find "$REMOTE_ROOT/$entry" '-mindepth 1 -maxdepth 1 -print0')
+    note_refusals
+    for child in "${second[@]}"; do
+      path_to_rel "$child" "$entry" || continue
+      child="$entry/$REL_OUT"
+      if ! in_list "$child" "${EXPAND_PARENTS[@]}"; then
+        UNITS+=("$child")
+        continue
+      fi
+      mapfile -d '' third < <(phone_find "$REMOTE_ROOT/$child" '-mindepth 1 -maxdepth 1 -print0')
+      note_refusals
+      for grandchild in "${third[@]}"; do
+        path_to_rel "$grandchild" "$child" || continue
+        UNITS+=("$child/$REL_OUT")
+      done
+    done
+  done
 }
 
 # The order of the copy: photos and documents first, what apps left behind
@@ -870,21 +903,35 @@ unit_rank() {
   esac
 }
 
+# Does a unit carry a name the caller gave? The units under Android/data and
+# Android/media are one per app, so a name like "Android/data" has to cover
+# every app's unit: a name is the unit itself and everything under it.
+unit_under() {
+  local unit="$1" name
+  shift
+  for name in "$@"; do
+    if [ "$unit" = "$name" ] || [[ "$unit" == "$name/"* ]]; then return 0; fi
+  done
+  return 1
+}
+
 # Keeps the units the caller named, or all but the ones the caller skipped.
 filter_units() {
   local unit
-  local only=() skip=() kept=()
+  local -a only=() skip=() kept=() discovered=("${UNITS[@]}")
   read -r -a only <<<"$ONLY_IN"
   read -r -a skip <<<"$SKIP_IN"
   for unit in "${UNITS[@]}"; do
     if [ "${#only[@]}" -gt 0 ]; then
-      if in_list "$unit" "${only[@]}"; then kept+=("$unit"); fi
-    elif ! in_list "$unit" "${skip[@]}"; then
+      if unit_under "$unit" "${only[@]}"; then kept+=("$unit"); fi
+    elif ! unit_under "$unit" "${skip[@]}"; then
       kept+=("$unit")
     fi
   done
   UNITS=("${kept[@]}")
-  [ "${#UNITS[@]}" -gt 0 ] || die "no unit is left to copy: --only names none of the entries the phone has ($(printf '%s ' "${UNITS_DISCOVERED[@]}"))"
+  if [ "${#UNITS[@]}" -eq 0 ]; then
+    die "no unit is left to copy: --only and --skip name none of the entries the phone has ($(printf '%s ' "${discovered[@]}"))"
+  fi
 }
 
 sort_units() {
@@ -903,20 +950,23 @@ sort_units() {
 # Lists every unit as the phone sees it now. On the first pass of a real
 # run it also creates the phone's (possibly empty) directories on the pool.
 inventory_pass() {
-  local pass="$1" unit out_dir entry rel start
+  local pass="$1" unit out_dir entry start
   local dirs=() targets=()
   out_dir="$INV_ROOT/inventory-$pass"
   mkdir -p -- "$out_dir"
+  INVENTORY_N=0
   P_SIZE=()
   P_MTIME=()
   P_UNIT=()
+  P_UNSIZED=()
   P_ORDER=()
   U_FILES=()
   U_BYTES=()
   for unit in "${UNITS[@]}"; do
     phone_inventory "$unit" "$out_dir"
     if [ "$pass" = 1 ] && [ "$INVENTORY_ONLY" = 0 ]; then
-      mapfile -d '' dirs < <(adb_cli exec-out "find $(sq "$REMOTE_ROOT/$unit") -type d -print0 2>/dev/null" </dev/null 2>>"$LOG" || true)
+      mapfile -d '' dirs < <(phone_find "$REMOTE_ROOT/$unit" '-type d -print0')
+      note_refusals
       targets=()
       for entry in "${dirs[@]}"; do
         path_to_rel "$entry" "$unit" || continue
@@ -993,12 +1043,12 @@ copy_apks() {
     package=${apk##*=}
     apk=${apk%=*}
     directory=$(dirname -- "$apk")
-    mapfile -d '' apks < <(adb_cli exec-out "find $(sq "$directory") -maxdepth 1 -name '*.apk' -print0 2>/dev/null" </dev/null 2>>"$LOG" || true)
+    mapfile -d '' apks < <(phone_find "$directory" "-maxdepth 1 -name $(sq '*.apk') -print0")
     [ "${#apks[@]}" -gt 0 ] || apks=("$apk")
     mkdir -p -- "$APK_DIR/$package"
     : >"$ONE_LOG"
     status=0
-    run_watched "$ADB" -s "$SERIAL" pull -a "${apks[@]}" "$APK_DIR/$package/" || status=$?
+    run_watched "$APK_DIR/$package" "$ADB" -s "$SERIAL" pull -a "${apks[@]}" "$APK_DIR/$package/" || status=$?
     cat -- "$ONE_LOG" >>"$PULL_LOG" 2>/dev/null || true
     for name in "${apks[@]}"; do
       if [ -e "$APK_DIR/$package/${name##*/}" ]; then
@@ -1039,8 +1089,8 @@ write_verdict() {
       if [ "$state" != denied ] || ! is_app_private "$rel"; then N_BAD_ACTIONABLE=$((N_BAD_ACTIONABLE + 1)); fi
       U_BAD["${P_UNIT[$rel]}"]=$((${U_BAD[${P_UNIT[$rel]}]:-0} + 1))
       if [ -n "${L_SIZE[$rel]:-}" ]; then quarantine "$rel"; fi
-      printf '%s\t%s\t%s\n' "$state" "$size" "$rel" >>"$UNREACHED_TXT"
-      printf '%s\t%s\t%s\t%s\n' "$state" "$size" "${P_MTIME[$rel]}" "$rel" >>"$VERDICT_TSV"
+      printf '%s\t%s\t%s\n' "$state" "$(size_of "$rel")" "$rel" >>"$UNREACHED_TXT"
+      printf '%s\t%s\t%s\t%s\n' "$state" "$(size_of "$rel")" "${P_MTIME[$rel]}" "$rel" >>"$VERDICT_TSV"
       continue
     fi
     N_GOOD=$((N_GOOD + 1))
@@ -1050,6 +1100,10 @@ write_verdict() {
   done
 }
 
+# The size the phone names for a file, or ? when it would not say.
+size_of() {
+  if [ -n "${P_UNSIZED[$1]+x}" ]; then printf '?'; else printf '%s' "${P_SIZE[$1]}"; fi
+}
 
 # SHA256SUMS over files/. A file this run hard linked from the previous run
 # takes its hash from that run's manifest: the bytes were not read again.
@@ -1124,7 +1178,8 @@ TEXT
     printf '| replaced or partial files kept in `_transfer-artifacts/%s/` (nothing here deletes) | %s |\n' "$RUN_ID" "$QUARANTINED"
     printf '| paths Android would not let adb list, under Android/data or Android/obb | %s |\n' "$UNREADABLE_APP"
     printf '| paths Android would not let adb list, anywhere else | %s |\n' "$UNREADABLE_OTHER"
-    printf '| lines of a listing that did not parse | %s |\n\n' "$INVENTORY_BAD"
+    printf '| lines of a listing that did not parse | %s |\n' "$INVENTORY_BAD"
+    printf '| other messages of the phone while it was listed (`_meta/inventory-errors.log`) | %s |\n\n' "$INVENTORY_NOISE"
   } >>"$README"
 }
 
@@ -1161,7 +1216,7 @@ readme_unreached_table() {
     printf '| %s | %s | `%s` | %s |\n' "$state" "$size" "${rel//|/\\|}" "${message//|/\\|}" >>"$README"
   done <"$UNREACHED_TXT"
   if [ "$N_BAD" -gt 300 ]; then
-    printf '| ... | | %s more in `_meta/unreached.txt` | |\n' "$((N_BAD - 300))" >>"$README"
+    printf '| ... | | %s more in `_meta/unreached.txt` |\n' "$((N_BAD - 300))" >>"$README"
   fi
   printf '\n' >>"$README"
 }
@@ -1169,11 +1224,11 @@ readme_unreached_table() {
 # The document beside the copy: what it is, what was checked, how to restore,
 # and what a copy made this way cannot hold.
 write_readme() {
-  local status="$1"
+  local status="$1" why="${2:-}"
   readme_header "$status"
   if [ "$status" = INTERRUPTED ]; then
+    printf 'The run stopped before its checks because %s.\n' "$why" >>"$README"
     cat >>"$README" <<'TEXT'
-The run stopped before its checks because the phone stopped answering adb.
 What was copied is in `files/`, and `_meta/done.tsv` names every file of it
 that arrived whole. Run the tool again (the same directory is the default for
 this date) to resume: a file the journal holds is left alone, the rest is
@@ -1189,8 +1244,8 @@ TEXT
 - The phone was listed before and after the copy: the path, size and mtime of every regular file (`_meta/inventory-1/`, `_meta/inventory-2/`).
 - `_meta/verdict.tsv` holds one row per phone file: its state, size, mtime and path. A `copied` or `reused` file is on the pool with the size the phone names. `reused` means a hard link to the previous run's copy: same size and mtime as the phone lists, and its bytes were not read again.
 - `SHA256SUMS` covers every file under `files/`. From this directory, `sha256sum -c SHA256SUMS` re-checks the copy at any time.
-- `_meta/unreached.txt` lists every file that is not on the pool with its state. `denied`: adb was refused. `stalled`: the transfer stopped writing and was stopped. `partial`: what arrived is not the size the phone names (it is kept under `_transfer-artifacts/`). `failed`: anything else; `_meta/pull-*.log` holds adb's words.
-- `_meta/unlistable.txt` lists the paths the phone would not even list.
+- `_meta/unreached.txt` lists every file that is not on the pool with its state. `denied`: the phone refused to read it. `stalled`: the transfer stopped writing and was stopped. `partial`: what arrived is not the size the phone names (it is kept under `_transfer-artifacts/`). `failed`: anything else; `_meta/pull-*.log` holds adb's words. A `?` as the size: the phone named the file but would not say how big it is.
+- `_meta/unlistable.txt` lists the paths the phone would not let adb enter; what they hold is not known here.
 
 ## Kept from adb by Android
 
