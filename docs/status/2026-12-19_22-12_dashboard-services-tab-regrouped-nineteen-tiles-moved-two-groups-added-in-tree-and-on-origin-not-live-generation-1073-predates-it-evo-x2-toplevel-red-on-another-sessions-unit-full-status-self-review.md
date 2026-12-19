@@ -22,44 +22,44 @@
 
 The tile's group is `services.integration.<name>.homepage.group`, one string in the service's module. Nineteen modules changed that one line, three of them adding the key (`994729ca4`, 17:31:59, twenty files with `papdashboard.nix`); `dashboard.groups` in `modules/nixos/services/papdashboard.nix` lists all twelve groups in display order, and `Review Tools` is gone from it. The order of the groups is the old one, with the two new groups after Productivity.
 
-| Tile | Before | After |
-| --- | --- | --- |
-| ai-meter | Services (no group set) | AI |
-| Hermes | Infrastructure | AI |
-| EMEET PIXY | Infrastructure | Media |
-| GeoMetrikks | Infrastructure | Monitoring |
-| Home Assistant | Services (no group set) | Monitoring |
-| systemd-graph | Review Tools | Monitoring |
-| systemd-timer-monitor | Review Tools | Monitoring |
-| Kith CRM | Productivity | Career & CRM |
-| CV | Development | Career & CRM |
-| CV Agent | Development | Career & CRM |
-| OpenSEO | Productivity | Marketing |
-| Storbi | Productivity | Finance |
-| File Renamer | Productivity | Files |
-| Paperless | Productivity | Files |
-| Knowledge Graph | Development | Utilities |
-| mr-sync | Development | Sync & Backup |
-| pim-sync | Services (no group set) | Sync & Backup |
-| Taskwarrior | Productivity | Sync & Backup |
-| Project Discovery | Services (no group set) | Development |
+| Tile                  | Before                  | After         |
+| --------------------- | ----------------------- | ------------- |
+| ai-meter              | Services (no group set) | AI            |
+| Hermes                | Infrastructure          | AI            |
+| EMEET PIXY            | Infrastructure          | Media         |
+| GeoMetrikks           | Infrastructure          | Monitoring    |
+| Home Assistant        | Services (no group set) | Monitoring    |
+| systemd-graph         | Review Tools            | Monitoring    |
+| systemd-timer-monitor | Review Tools            | Monitoring    |
+| Kith CRM              | Productivity            | Career & CRM  |
+| CV                    | Development             | Career & CRM  |
+| CV Agent              | Development             | Career & CRM  |
+| OpenSEO               | Productivity            | Marketing     |
+| Storbi                | Productivity            | Finance       |
+| File Renamer          | Productivity            | Files         |
+| Paperless             | Productivity            | Files         |
+| Knowledge Graph       | Development             | Utilities     |
+| mr-sync               | Development             | Sync & Backup |
+| pim-sync              | Services (no group set) | Sync & Backup |
+| Taskwarrior           | Productivity            | Sync & Backup |
+| Project Discovery     | Services (no group set) | Development   |
 
 The result, as the rendered file holds it (moved tiles in bold):
 
-| Group | Tiles |
-| --- | --- |
-| Infrastructure (5) | Caddy, PostgreSQL, Redis, DNS Blocker, Pocket ID |
-| Sync & Backup (6) | Browser History, DiscordSync, InboxClean, **mr-sync**, **pim-sync**, **Taskwarrior** |
-| Media (5) | AudibleSync, **EMEET PIXY**, Immich, MediaAtlas, Miniflux |
-| Development (7) | Architecture Catalog, Forgejo, Hydra, index, nextd, Overview, **Project Discovery** |
-| AI (7) | **ai-meter**, Crush Daily, **Hermes**, llama.cpp Chat, llama.cpp RAG, Quotaboard, tq Agent Pool |
-| Monitoring (10) | Node Exporter, Gatus, **GeoMetrikks**, health, **Home Assistant**, Monitor365, Parca, SigNoz, **systemd-graph**, **systemd-timer-monitor** |
-| Productivity (3) | Reports, SearXNG, Summit Planner |
-| Career & CRM (3) | **Kith CRM**, **CV**, **CV Agent** |
-| Marketing (1) | **OpenSEO** |
-| Finance (5) | Bank Sync, Invoices, Hauptbuch, **Storbi**, Timesheets |
-| Files (3) | **File Renamer**, OpenCloud, **Paperless** |
-| Utilities (2) | **Knowledge Graph**, Tracking Papers |
+| Group              | Tiles                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Infrastructure (5) | Caddy, PostgreSQL, Redis, DNS Blocker, Pocket ID                                                                                           |
+| Sync & Backup (6)  | Browser History, DiscordSync, InboxClean, **mr-sync**, **pim-sync**, **Taskwarrior**                                                       |
+| Media (5)          | AudibleSync, **EMEET PIXY**, Immich, MediaAtlas, Miniflux                                                                                  |
+| Development (7)    | Architecture Catalog, Forgejo, Hydra, index, nextd, Overview, **Project Discovery**                                                        |
+| AI (7)             | **ai-meter**, Crush Daily, **Hermes**, llama.cpp Chat, llama.cpp RAG, Quotaboard, tq Agent Pool                                            |
+| Monitoring (10)    | Node Exporter, Gatus, **GeoMetrikks**, health, **Home Assistant**, Monitor365, Parca, SigNoz, **systemd-graph**, **systemd-timer-monitor** |
+| Productivity (3)   | Reports, SearXNG, Summit Planner                                                                                                           |
+| Career & CRM (3)   | **Kith CRM**, **CV**, **CV Agent**                                                                                                         |
+| Marketing (1)      | **OpenSEO**                                                                                                                                |
+| Finance (5)        | Bank Sync, Invoices, Hauptbuch, **Storbi**, Timesheets                                                                                     |
+| Files (3)          | **File Renamer**, OpenCloud, **Paperless**                                                                                                 |
+| Utilities (2)      | **Knowledge Graph**, Tracking Papers                                                                                                       |
 
 Before, Productivity held nine tiles, Development ten, and the default group four. `Review Tools` held two. The Gatus `checks[].group` values were not changed: a Gatus endpoint keeps its history under its group and name, and Gatus is a second taxonomy (question 1).
 
