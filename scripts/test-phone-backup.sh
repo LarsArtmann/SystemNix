@@ -1032,9 +1032,18 @@ ALL_CASES=(
 make_fake_adb
 
 # Removes one guard from a copy of the script and runs the case built for it
-# through this file in single-case mode. `sed` expression, case, guard.
+# through this file in single-case mode. Arguments: a sed expression, the
+# case, the guard in words, and the assertion that must fail without it. A
+# mutant that fails anywhere else proves nothing about the guard, so that is
+# a failure of this suite too.
+MUTATION_N=0
+
 mutate() {
-  local expression="$1" case_name="$2" guard="$3" mutant="$WORK/mutant-$2.sh" rc=0
+  local expression="$1" case_name="$2" guard="$3" expected="$4" rc=0
+  local mutant out
+  MUTATION_N=$((MUTATION_N + 1))
+  mutant="$WORK/mutant-$MUTATION_N.sh"
+  out="$WORK/mutant-$MUTATION_N.out"
   sed "$expression" "$BACKUP_SCRIPT" >"$mutant"
   if cmp -s "$BACKUP_SCRIPT" "$mutant"; then
     fail "the mutation for '$guard' changed nothing (its sed expression no longer matches the script)"
@@ -1044,12 +1053,15 @@ mutate() {
     fail "the mutation for '$guard' does not parse"
     return
   fi
-  PHONE_BACKUP_SCRIPT="$mutant" bash "$0" "$case_name" >"$WORK/mutant-$case_name.out" 2>&1 || rc=$?
-  if [ "$rc" -ne 0 ]; then
-    echo "  ok   without $guard the '$case_name' case fails, as it must"
-  else
+  PHONE_BACKUP_SCRIPT="$mutant" bash "$0" "$case_name" >"$out" 2>&1 || rc=$?
+  if [ "$rc" -eq 0 ]; then
     fail "without $guard the '$case_name' case still PASSES"
-    sed 's/^/       /' "$WORK/mutant-$case_name.out"
+    sed 's/^/       /' "$out"
+  elif grep -qF -- "FAIL $expected" "$out"; then
+    echo "  ok   without $guard the '$case_name' case fails where that guard works"
+  else
+    fail "without $guard the '$case_name' case failed somewhere else than at '$expected'"
+    sed 's/^/       /' "$out"
   fi
 }
 
