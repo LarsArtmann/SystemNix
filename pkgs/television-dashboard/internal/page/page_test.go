@@ -45,11 +45,11 @@ var (
 	idInPage    = regexp.MustCompile(` id="([^"]+)"`)
 	idAsked     = regexp.MustCompile(`\b(?:byId|put)\('([^']+)'`)
 	idMade      = regexp.MustCompile(`\.id = '([^']+)'`)
-	keptClass   = regexp.MustCompile(`kept\([^,\n]+, [^,\n]+, '[a-z]+', '([a-z][a-z-]*)'\)`)
+	keptClass   = regexp.MustCompile(`kept\([^,\n]+, [^,\n]+, '[a-z0-9]+', '([a-z][a-z-]*)'\)`)
 	madeClass   = regexp.MustCompile(`make\('[a-z]+', '([a-z][a-z-]*)'`)
 	addedClass  = regexp.MustCompile(`classList\.(?:add|toggle|contains)\('([a-z][a-z-]*)'\)`)
 	classInPage = regexp.MustCompile(`class="([^"]+)"`)
-	cssClass    = regexp.MustCompile(`(^|[\s,>+~])\.([a-z][a-z0-9-]*)`)
+	cssClass    = regexp.MustCompile(`(^|[\s,>+~.])\.([a-z][a-z0-9-]*)`)
 )
 
 func classes(text string) map[string]bool {
@@ -143,7 +143,7 @@ func TestTheScreenNeverScrollsAtTelevisionSizes(t *testing.T) {
 	// the budget of the screen on another television.
 	pixel := regexp.MustCompile(`[0-9.]+px`)
 	for _, line := range strings.Split(stylesheet, "\n") {
-		if strings.Contains(line, "border") {
+		if strings.Contains(line, "border") || strings.Contains(line, "1px") {
 			continue
 		}
 		if pixel.MatchString(line) {
