@@ -126,7 +126,8 @@ Options (each one is also the environment variable named beside it):
 Exit codes: 0 every file the phone lists is on the pool with its size; 1
 stopped before or during the copy (no phone, no permission, no space, the
 phone went away); 2 the copy ran and files are missing (names and reasons:
-_meta/unreached.txt in the run directory).
+_meta/unreached.txt in the run directory); 130 stopped by Ctrl-C (the next
+run resumes).
 USAGE
 }
 
