@@ -37,11 +37,14 @@
 #   0  every file the phone lists at the end is on the pool with its size
 #   1  stopped before or during the copy: no phone, no permission for the
 #      directory, not enough space, or the phone went away
-#   2  the copy ran, but a file is missing, a batch stalled, or a listing did
-#      not parse: the run directory's _meta/unreached.txt names what and why.
-#      Files Android keeps from adb inside Android/data and Android/obb are an
-#      exception: they are listed (README, "Kept from adb by Android") and do
-#      not fail the run, because nothing on this side can reach them.
+#   2  the copy ran, but a file is missing, a batch stalled, a path outside
+#      the app directories was kept from adb, or a listing did not parse:
+#      the run directory's _meta/unreached.txt and _meta/unlistable.txt name
+#      what and why. Files and paths Android keeps from adb inside
+#      Android/data and Android/obb are an exception: they are listed
+#      (README, "Kept from adb by Android") and do not fail the run, because
+#      nothing on this side can reach them.
+#  130  stopped by Ctrl-C, a closed terminal or a stop; the next run resumes
 #
 # A run leaves in its directory: files/ (the mirror), SHA256SUMS (over
 # files/), README.md, and _meta/: device.txt, df.txt, packages-user.txt,
@@ -50,6 +53,13 @@
 # every phone file), unreached.txt, unlistable.txt, extra.txt, done.tsv (the
 # journal a resumed run trusts), inventory-errors.log, pull-<run>.log.
 # Replaced files go to _transfer-artifacts/<run>/.
+#
+# What the phone runs is toybox (options read on 0.8.15): find -print0 piped
+# into xargs -0 -r stat -c '%s|%Y|%n', its stdout and stderr apart. A line
+# of its stderr that names a path is the phone refusing that path: a file it
+# would not size carries that as its verdict, a path it would not enter is
+# kept in _meta/unlistable.txt. Any other message makes the listing suspect,
+# and so the run (exit 2).
 #
 # Pipe discipline: every pipeline here reads to EOF, and file tests read the
 # file (no `grep -q` on a pipe): under `set -o pipefail` a match found early

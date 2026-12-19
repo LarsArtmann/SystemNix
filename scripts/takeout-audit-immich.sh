@@ -136,15 +136,15 @@ B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 # container<TAB>path lines -> media files and the sidecar of each (same
 # directory, name = media name + "." ... + ".json"; a supplemental-metadata
 # sidecar wins, then the shortest name).
-CLASSIFY_AWK='-F\t
+CLASSIFY_AWK='
   { p = $2; n = split(p, parts, "/"); f = parts[n]; dir = substr(p, 1, length(p) - length(f) - 1)
     if (f ~ /\.json$/) {
       s = f; sub(/\.json$/, "", s)
       if (s ~ /\.supplemental-metadata$/) { rank = 0; sub(/\.supplemental-metadata$/, "", s) }
       else { rank = 1; sub(/\([0-9]+\)$/, "", s) }
-      print dir "/" s "\t" rank "\t" $0 > side; next
+      print dir "/" s "\t" rank "\t" $0 > side; side_count++; next
     }
-    if (tolower(f) ~ re) { print $0 > media; next }
+    if (tolower(f) ~ re) { print $0 > media; media_count++; next }
     other++ }
   END { printf "LIST media=%d sidecars=%d other=%d\n", media_count, side_count, other > "/dev/stderr" }'
 
@@ -217,12 +217,12 @@ index_zips() {
   if [ -s "$root/logs/declared-zips.txt" ]; then
     while IFS= read -r name; do
       [ -n "$name" ] && [ -f "$root/zips/$name" ] || continue
-      list_zip "$root/zips/$name"
+      list_zip "$root/zips/$name" "$work"
     done <"$root/logs/declared-zips.txt"
   else
     for zip in "$root"/zips/*.zip; do
       [ -f "$zip" ] || continue
-      list_zip "$zip"
+      list_zip "$zip" "$work"
     done
   fi
   [ -s "$work/all.tsv" ] || die "no zips with Takeout members under $root/zips"
@@ -243,7 +243,7 @@ index_zips() {
 }
 
 list_zip() {
-  local zip=$1
+  local zip=$1 work=$2
   unzip -Z1 "$zip" | awk -v z="$zip" '{ print z "\t" $0 }' >>"$work/all.tsv" ||
     die "cannot list $zip (corrupt zip? run takeout-verify.sh first)"
 }
@@ -254,8 +254,8 @@ classify() {
   local work=$1 key rank rest
   : >"$work/media.loc"
   : >"$work/sides"
-  awk "$CLASSIFY_AWK" -v re="$MEDIA_RE" -v media="$work/media.loc" -v side="$work/sides" "$work/all.tsv" >&2 ||
-    die "classification failed"
+  awk -F '\t' "$CLASSIFY_AWK" -v re="${MEDIA_RE//\\/\\\\}" \
+    -v media="$work/media.loc" -v side="$work/sides" "$work/all.tsv" || die "classification failed"
   [ -s "$work/media.loc" ] || die "no media files under the Google Photos product (zero media is never a pass)"
   SIDE=()
   while IFS=$'\t' read -r key rank rest; do
@@ -311,7 +311,7 @@ fetch_assets() {
 
 run_join() {
   local work=$1 tol=$2 gstol=$3
-  awk -F'\t' -v B64="$B64" -v tol="$tol" -v gstol="$gstol" -v maxfail="$MAX_FAIL" -v CONVFMT="%.12g" '
+  awk -F'\t' -v B64="$B64" -v tol="$tol" -v gstol="$gstol" -v maxfail="$MAX_FAIL" -v CONVFMT=%.12g "${AWK_FUNCS}'
     function fail(cls, path, detail) {
       nfail[cls]++
       if (shown < maxfail) { shown++; print "FAIL [" cls "] " path ": " detail }
@@ -361,20 +361,18 @@ run_join() {
       printf "AUDIT media=%d joined=%d missing_in_immich=%d time_agree=%d time_differs=%d time_unreadable=%d time_no_sidecar=%d gps_sidecar=%d gps_agree=%d gps_missing=%d gps_differs=%d description_differs=%d favorite_differs=%d sidecar_archived=%d immich_assets=%d immich_without_checksum=%d immich_same_content_twice=%d immich_other_content=%d\n", nm, nj + 0, miss + 0, tagree + 0, tdiff + 0, tunread + 0, tnone + 0, gps + 0, gagree + 0, gmiss + 0, gdiff + 0, ddiff + 0, fdiff + 0, sarch + 0, total + 0, nochecksum + 0, twice + 0, foreign + 0
       if (shown >= maxfail) printf "NOTE further failures are not listed (cap %d)\n", maxfail
       exit (bad > 0) ? 1 : 0
-    }' "$AWK_FUNCS" "$work/media.tsv" "$work/assets.raw"
+    }' "$work/media.tsv" "$work/assets.raw"
 }
 
 PHOTOS=""
-SIDE=()
+declare -A SIDE=()
 
 main() {
-  local selftest=0
   case ${1:-} in
-    --selftest) selftest=1; shift ;;
     --help | -h) usage ;;
     --iso-epoch)
       [ $# -ge 2 ] || die "usage: $0 --iso-epoch <timestamp>"
-      awk -v s="$2" "$AWK_FUNCS" 'BEGIN { print iso_epoch(s) }'
+      awk -v s="$2" "${AWK_FUNCS}"'BEGIN { print iso_epoch(s) }'
       exit 0
       ;;
   esac
@@ -458,7 +456,7 @@ main() {
 # --- selftest (hermetic: fixtures under XDG_CACHE_HOME, curl stubbed on PATH) ---
 selftest() {
   local fx=${XDG_CACHE_HOME:-$HOME/.cache}/takeout-audit-immich-selftest
-  local rc=0 out st pages P
+  local rc=0 out st pages P RUN_RC=0
   rm -rf "$fx"
   st=$fx/stage
   pages=$fx/pages
@@ -466,12 +464,17 @@ selftest() {
   mkdir -p "$P" "$st/logs" "$fx/bin" "$pages"
 
   t() {
-    # name, want-rc, got-rc, [pattern that the output must carry]
-    local name=$1 want=$2 got=$3 pat=${4:-}
-    if [ "$want" = "$got" ] && { [ -z "$pat" ] || grep -q -- "$pat" "$out"; }; then
+    # name, want-rc, [fixed strings the output must carry]
+    local name=$1 want=$2 pat ok=1
+    shift 2
+    [ "$want" = "$RUN_RC" ] || ok=0
+    for pat in "$@"; do
+      grep -qF -- "$pat" "$out" || ok=0
+    done
+    if [ "$ok" = 1 ]; then
       echo "leg $name: OK"
     else
-      echo "leg $name: FAIL (want rc $want, got $got${pat:+, pattern: $pat})"
+      echo "leg $name: FAIL (want rc $want, got $RUN_RC; patterns: $*)"
       sed -n '1,12p' "$out" | sed 's/^/    /'
       rc=1
     fi
@@ -486,9 +489,9 @@ selftest() {
   }
 
   asset() {
-    # id content exif-date [lat lon] [description favorite]
+    # id content exif-date [lat lon [description favorite]]
     local gps="" desc=${5:-} fav=${6:-false}
-    [ -n "${3:-}" ] && gps=",\"latitude\":$3,\"longitude\":$4"
+    [ -n "${4:-}" ] && gps=",\"latitude\":$4,\"longitude\":$5"
     printf '{"id":"%s","checksum":"%s","fileCreatedAt":"2020-09-13T12:26:40.000Z","exifInfo":{"dateTimeOriginal":"%s"%s},"description":"%s","isFavorite":%s,"isArchived":false}' \
       "$1" "$(b64_of "$2")" "$3" "$gps" "$desc" "$fav"
   }
@@ -548,9 +551,10 @@ STUB
   }
 
   run() {
-    # runs the audit as a child process against the stub
+    # runs the audit as a child process against the stub; RUN_RC is its status
+    RUN_RC=0
     PATH="$fx/bin:$PATH" IMMICH_URL=http://immich.test IMMICH_API_KEY=k-test \
-      bash "$SELF_DIR/$(basename "$0")" --no-report "$@" >"$fx/out" 2>&1
+      bash "$SELF_DIR/$(basename "$0")" --no-report "$@" >"$fx/out" 2>&1 || RUN_RC=$?
     out=$fx/out
   }
 
@@ -558,95 +562,96 @@ STUB
   pages_ok
   printf '{"assets":{"items":[%s],"nextPage":null}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.2 21.2)" >"$pages/page-2.json"
   run "$st"
-  t happy-all-agree 0 $? "AUDIT media=4 joined=4 missing_in_immich=0 time_agree=4 time_differs=0 time_unreadable=0 time_no_sidecar=0 gps_sidecar=2 gps_agree=2 gps_missing=0 gps_differs=0 description_differs=0 favorite_differs=0"
-  t happy-verdict 0 $? "VERDICT PASS"
-  t key-in-header-file 0 $? "x-api-key"
-  [ -s "$pages/hdr.ok" ] && [ ! -s "$pages/hdr.bad" ] && echo "leg key-header-file-0600: OK" || { echo "leg key-header-file-0600: FAIL"; rc=1; }
-  grep -q 'k-test' "$pages/calls.log" && { echo "leg key-never-in-argv: FAIL (stub saw the key in its arguments)"; rc=1; } || echo "leg key-never-in-argv: OK"
-  grep -c '"page":1' "$pages/calls.log" | grep -qx 3 && echo "leg paging-first-page-per-visibility: OK" || { echo "leg paging-first-page-per-visibility: FAIL"; rc=1; }
+  t happy-all-agree 0 "AUDIT media=4 joined=4 missing_in_immich=0 time_agree=4 time_differs=0 time_unreadable=0 time_no_sidecar=0 gps_sidecar=2 gps_agree=2 gps_missing=0 gps_differs=0 description_differs=0 favorite_differs=0" "VERDICT PASS"
+  if [ -s "$pages/hdr.ok" ] && [ ! -s "$pages/hdr.bad" ]; then echo "leg key-header-file-0600: OK"; else echo "leg key-header-file-0600: FAIL"; rc=1; fi
+  if grep -q 'k-test' "$pages/calls.log"; then echo "leg key-never-in-argv: FAIL (the stub saw the key in its arguments)"; rc=1; else echo "leg key-never-in-argv: OK"; fi
+  n=$(grep -c '"page":1' "$pages/calls.log" || true)
+  if [ "$n" = 2 ] && grep -q '"page":2' "$pages/calls.log"; then echo "leg paging-follows-nextPage-per-visibility: OK"; else echo "leg paging-follows-nextPage-per-visibility: FAIL (page-1 calls: $n)"; rc=1; fi
 
   # taken time off by 5 s
   printf '{"assets":{"items":[%s,%s],"nextPage":"2"}}' \
     "$(asset id-a "$A" 2020-09-13T14:26:40.000+02:00 52.1 21.0 hello true)" \
     "$(asset id-b "$B" 2020-09-13T14:28:25.000+02:00)" >"$pages/page-1.json"
   run "$st"
-  t time-differs-fails 1 $? "FAIL [TIME] .*b.jpg: sidecar 1600000100 vs Immich 1600000105 (5 s off)"
+  t time-differs-fails 1 "FAIL [TIME] " "b.jpg: sidecar 1600000100 vs Immich 1600000105 (5 s off)"
   run "$st" --time-tol 5
-  t time-tolerance-accepted 0 $?
+  t time-tolerance-accepted 0 "time_differs=0"
 
-  # GPS in the sidecar, none in Immich
+  # GPS in the sidecar, none in Immich; then a different place
   printf '{"assets":{"items":[%s],"nextPage":null}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00)" >"$pages/page-2.json"
   run "$st"
-  t gps-missing-fails 1 $? "FAIL [GPS-MISSING] .*c.jpg"
+  t gps-missing-fails 1 "FAIL [GPS-MISSING] " "c.jpg: sidecar 52.2,21.2, Immich has none"
   printf '{"assets":{"items":[%s],"nextPage":null}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.9 21.2)" >"$pages/page-2.json"
   run "$st"
-  t gps-differs-fails 1 $? "FAIL [GPS-DIFFERS] .*c.jpg"
+  t gps-differs-fails 1 "FAIL [GPS-DIFFERS] " "c.jpg: sidecar 52.2,21.2 vs Immich 52.9,21.2"
 
-  # c.jpg back in agreement; d.jpg now absent from Immich (archive page empty)
+  # c.jpg in agreement again; d.jpg now in no Immich asset (archive page empty)
   printf '{"assets":{"items":[%s],"nextPage":null}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.2 21.2)" >"$pages/page-2.json"
   printf '{"assets":{"items":[]}}' >"$pages/archive.json"
   run "$st"
-  t media-missing-fails 1 $? "FAIL [MISSING] .*d.jpg"
-  t media-missing-counted 1 $? "missing_in_immich=1 "
+  t media-missing-fails 1 "FAIL [MISSING] " "d.jpg: content sha1 " "missing_in_immich=1 "
 
   pages_ok
   sed -i 's/"description":"hello"/"description":""/' "$pages/page-1.json"
   run "$st"
-  t description-differs-fails 1 $? "FAIL [DESCRIPTION] .*a.jpg"
+  t description-differs-fails 1 "FAIL [DESCRIPTION] " "a.jpg: the sidecar has a description"
 
   pages_ok
   sed -i 's/"isFavorite":true/"isFavorite":false/' "$pages/page-1.json"
   run "$st"
-  t favorite-differs-fails 1 $? "FAIL [FAVORITE] .*a.jpg"
+  t favorite-differs-fails 1 "FAIL [FAVORITE] " "a.jpg: the sidecar says favorited"
 
   # a key that cannot list the archive: WARN, verdict from what was covered
   pages_ok
+  printf '{"assets":{"items":[%s,%s],"nextPage":null}}' \
+    "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.2 21.2)" "$(asset id-d "$D" 2020-09-13T14:31:40.000+02:00)" >"$pages/page-2.json"
   touch "$pages/archive.deny"
   run "$st"
-  t archive-blind-is-a-warning 0 $? "WARN archive not covered"
+  t archive-blind-is-a-warning 0 "WARN archive not covered" "VERDICT PASS"
   rm -f "$pages/archive.deny"
 
-  # archived on both sides, listed through the archive page
+  # archived on both sides, reached through the archive page
+  pages_ok
   side d.jpg.json '{"photoTakenTime":{"timestamp":"1600000300"},"archived":true}'
   run "$st"
-  t archived-asset-joined 0 $? "AUDIT media=4 joined=4 .*sidecar_archived=1"
+  t archived-asset-joined 0 "AUDIT media=4 joined=4" "sidecar_archived=1" "VERDICT PASS"
   side d.jpg.json '{"photoTakenTime":{"timestamp":"1600000300"},"archived":false}'
 
   # Immich not answering is no verdict
   touch "$pages/unreachable"
   run "$st"
-  t immich-unreachable-is-no-verdict 2 $? "did not answer"
+  t immich-unreachable-is-no-verdict 2 "did not answer"
   rm -f "$pages/unreachable"
 
   # zero media is never a pass
   mkdir -p "$fx/empty/extracted/Takeout/Google Photos"
   run "$fx/empty"
-  t zero-media-never-passes 2 $? "zero media is never a pass"
+  t zero-media-never-passes 2 "zero media is never a pass"
 
   # usage
   run
-  t usage-error 2 $? "usage:"
+  t usage-error 2 "usage:"
   run "$st" --source bogus
-  t bad-source-rejected 2 $? "--source must be"
+  t bad-source-rejected 2 "--source must be"
 
   # zips source: the Photos product is audited, a Drive image is not media here
-  local st2=$fx/zstage
+  st2=$fx/zstage
   mkdir -p "$st2/zips" "$fx/zsrc/Takeout/Google Photos/Photos from 2020" "$fx/zsrc/Takeout/Drive"
   printf '%s' "$A" >"$fx/zsrc/Takeout/Google Photos/Photos from 2020/a.jpg"
   printf '%s' '{"photoTakenTime":{"timestamp":"1600000000"},"geoDataExif":{"latitude":52.1,"longitude":21.0},"description":"hello","favorited":true}' >"$fx/zsrc/Takeout/Google Photos/Photos from 2020/a.jpg.supplemental-metadata.json"
   printf 'drive image' >"$fx/zsrc/Takeout/Drive/x.jpg"
   (cd "$fx/zsrc" && zip -qr "$st2/zips/takeout-001.zip" Takeout)
   run "$st2" --source zips
-  t zips-source-joins 0 $? "AUDIT media=1 joined=1 missing_in_immich=0 time_agree=1 .*gps_agree=1"
+  t zips-source-joins 0 "AUDIT media=1 joined=1 missing_in_immich=0 time_agree=1" "gps_agree=1" "VERDICT PASS"
   run "$st2" --source extracted
-  t extracted-source-refuses-without-tree 2 $? "no extracted Photos tree"
+  t extracted-source-refuses-without-tree 2 "no extracted Photos tree"
 
   # date arithmetic against coreutils date
-  local s a b dates_ok=1
+  local s a b dates_ok=1 n
   for s in '2020-09-13T12:26:40.000Z' '2020-09-13T14:26:40.000+02:00' '2020-09-13 14:26:40.123456-05:30' \
     '1970-01-01T00:00:00Z' '2024-02-29T23:59:59+00:00' '1999-12-31T23:59:59.999-11:00' '2026-12-19T01:02:03.456789+05:45'; do
-    a=$(bash "$SELF_DIR/$(basename "$0")" --iso-epoch "$s")
-    b=$(date -u -d "$s" +%s)
+    a=$(bash "$SELF_DIR/$(basename "$0")" --iso-epoch "$s" || true)
+    b=$(date -u -d "$s" +%s || true)
     if [ "$a" != "$b" ]; then
       echo "leg iso-epoch-vs-date: FAIL ($s -> $a, date says $b)"
       dates_ok=0
