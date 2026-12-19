@@ -228,6 +228,8 @@ DEST="" PREV="" NAME="" META="" LOCK_DIR="" WATCH_PID="" PARENT_REL=""
 INV_ROOT="" INVENTORY_ERR_LOG="" UNLISTABLE_TXT="" VERDICT_TSV="" UNREACHED_TXT=""
 EXTRA_TXT="" QUARANTINE_LIST="" DONE_TSV="" PULL_LOG="" ONE_LOG="" README=""
 QUARANTINE="" APK_DIR="" APK_LIST=""
+# Where esc_into writes a path for one line of output.
+SHOWN_PATH=""
 DEVICE_LOST=0 INVENTORY_BAD=0 INVENTORY_NOISE=0 INVENTORY_N=0 UNREADABLE_APP=0 UNREADABLE_OTHER=0
 N_PULL=0 N_PULL_BYTES=0 N_KEPT=0 N_REUSED=0 N_TERMINAL=0
 N_GOOD=0 N_BAD=0 N_BAD_ACTIONABLE=0 N_VANISHED=0 N_EXTRA=0 N_REUSED_TOTAL=0
@@ -287,7 +289,7 @@ in_list() {
 # such names.
 esc_into() {
   local -n target="$1"
-  local s="$2" backslash='\'
+  local s="$2" backslash=$'\\'
   case "$s" in
   *\\* | *$'\n'* | *$'\t'*) ;;
   *) target="$s"; return ;;
@@ -301,7 +303,7 @@ esc_into() {
 # What esc_into wrote, back again.
 unesc_into() {
   local -n target="$1"
-  local s="$2" mark=$'\x01' backslash='\'
+  local s="$2" mark=$'\x01' backslash=$'\\'
   case "$s" in
   *\\*) ;;
   *) target="$s"; return ;;
@@ -508,11 +510,11 @@ note_refusal() {
       state=$(refusal_state "$REFUSAL_WHY")
       TERM["$rel"]="$state"
       FAIL_MSG["$rel"]="$line"
-      esc_into SHOWN "$rel"
+      esc_into SHOWN_PATH "$rel"
       if [ "$state" = denied ] && is_app_private "$rel"; then
-        log_line "  denied while listing: $SHOWN ($line)"
+        log_line "  denied while listing: $SHOWN_PATH ($line)"
       else
-        say "  $state while listing: $SHOWN ($line)"
+        say "  $state while listing: $SHOWN_PATH ($line)"
       fi
     fi
     return 0
@@ -634,8 +636,8 @@ quarantine() {
   mkdir -p -- "${target%/*}"
   mv -- "$DEST/files/$rel" "$target" || die "could not move a file aside: $DEST/files/$rel"
   QUARANTINED=$((QUARANTINED + 1))
-  esc_into SHOWN "$rel"
-  printf '%s\n' "$SHOWN" >>"$QUARANTINE_LIST"
+  esc_into SHOWN_PATH "$rel"
+  printf '%s\n' "$SHOWN_PATH" >>"$QUARANTINE_LIST"
 }
 
 # Records in the run's journal that a file is on the pool, whole.
@@ -643,8 +645,8 @@ journal_add() {
   D_STATE["$2"]="$1"
   D_SIZE["$2"]="$3"
   D_MTIME["$2"]="$4"
-  esc_into SHOWN "$2"
-  printf '%s\t%s\t%s\t%s\n' "$1" "$3" "$4" "$SHOWN" >&3
+  esc_into SHOWN_PATH "$2"
+  printf '%s\t%s\t%s\t%s\n' "$1" "$3" "$4" "$SHOWN_PATH" >&3
 }
 
 # One adb invocation. The files share one remote directory, so each keeps its
@@ -693,11 +695,11 @@ record_failure() {
   fi
   TERM["$rel"]="$reason"
   FAIL_MSG["$rel"]="$message"
-  esc_into SHOWN "$rel"
+  esc_into SHOWN_PATH "$rel"
   if [ "$reason" = denied ] && is_app_private "$rel"; then
-    log_line "  $reason: $SHOWN ($message)"
+    log_line "  $reason: $SHOWN_PATH ($message)"
   else
-    say "  $reason: $SHOWN ($message)"
+    say "  $reason: $SHOWN_PATH ($message)"
   fi
 }
 
@@ -1138,8 +1140,8 @@ write_verdict() {
   for seen in "${SEEN_ORDER[@]}"; do
     if [ -z "${P_SIZE[$seen]+x}" ]; then
       N_VANISHED=$((N_VANISHED + 1))
-      esc_into SHOWN "$seen"
-      printf 'vanished\t0\t0\t%s\n' "$SHOWN" >>"$VERDICT_TSV"
+      esc_into SHOWN_PATH "$seen"
+      printf 'vanished\t0\t0\t%s\n' "$SHOWN_PATH" >>"$VERDICT_TSV"
     fi
   done
   for rel in "${P_ORDER[@]}"; do
@@ -1152,16 +1154,16 @@ write_verdict() {
       if [ "$state" != denied ] || ! is_app_private "$rel"; then N_BAD_ACTIONABLE=$((N_BAD_ACTIONABLE + 1)); fi
       U_BAD["${P_UNIT[$rel]}"]=$((${U_BAD[${P_UNIT[$rel]}]:-0} + 1))
       if [ -n "${L_SIZE[$rel]:-}" ]; then quarantine "$rel"; fi
-      esc_into SHOWN "$rel"
-      printf '%s\t%s\t%s\n' "$state" "$(size_of "$rel")" "$SHOWN" >>"$UNREACHED_TXT"
-      printf '%s\t%s\t%s\t%s\n' "$state" "$(size_of "$rel")" "${P_MTIME[$rel]}" "$SHOWN" >>"$VERDICT_TSV"
+      esc_into SHOWN_PATH "$rel"
+      printf '%s\t%s\t%s\n' "$state" "$(size_of "$rel")" "$SHOWN_PATH" >>"$UNREACHED_TXT"
+      printf '%s\t%s\t%s\t%s\n' "$state" "$(size_of "$rel")" "${P_MTIME[$rel]}" "$SHOWN_PATH" >>"$VERDICT_TSV"
       continue
     fi
     N_GOOD=$((N_GOOD + 1))
     U_GOOD["${P_UNIT[$rel]}"]=$((${U_GOOD[${P_UNIT[$rel]}]:-0} + 1))
     if [ "$state" = reused ]; then N_REUSED_TOTAL=$((N_REUSED_TOTAL + 1)); fi
-    esc_into SHOWN "$rel"
-    printf '%s\t%s\t%s\t%s\n' "$state" "$size" "${P_MTIME[$rel]}" "$SHOWN" >>"$VERDICT_TSV"
+    esc_into SHOWN_PATH "$rel"
+    printf '%s\t%s\t%s\t%s\n' "$state" "$size" "${P_MTIME[$rel]}" "$SHOWN_PATH" >>"$VERDICT_TSV"
   done
 }
 
@@ -1355,8 +1357,8 @@ list_extras() {
   for rel in "${L_ORDER[@]}"; do
     if [ -z "${P_SIZE[$rel]+x}" ]; then
       N_EXTRA=$((N_EXTRA + 1))
-      esc_into SHOWN "$rel"
-      printf '%s\t%s\n' "${L_SIZE[$rel]}" "$SHOWN" >>"$EXTRA_TXT"
+      esc_into SHOWN_PATH "$rel"
+      printf '%s\t%s\n' "${L_SIZE[$rel]}" "$SHOWN_PATH" >>"$EXTRA_TXT"
     fi
   done
 }
