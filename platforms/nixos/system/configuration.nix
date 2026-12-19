@@ -765,6 +765,15 @@ in
         # origin = forgejo@forgejo.home.lan, `github` remote = fallback
         # mirror target (audiblesync pattern).
         "nextd"
+        # Native-since-inception (2026-12-19): the repo was local-only
+        # before (auto-commit daemon, no remotes). Created PRIVATE via
+        # SSH push-to-create, GitHub twin created PRIVATE and pushed by
+        # hand. HAS .forgejo/workflows/ci.yml (the live gate, native
+        # runner) and NO .github/workflows, so the repo-scoped sync PAT
+        # suffices (company-master-data precedent). Local dev origin =
+        # forgejo@evo-x2.home.lan, `github` remote = the twin. Phase 5
+        # attaches the push mirror on the next deploy.
+        "paperless-facts"
       ];
       immich = {
         enable = true;
@@ -958,6 +967,13 @@ in
       # bounded API+GPU job (max 5 verdicts, 4000 content chars, ~1s wall),
       # so 75% keeps a real storm out while letting normal days through.
       paperless-triage.psiMaxPercent = 75;
+      # paperless-facts: the invoice and receipt fact service over the
+      # Paperless corpus. A loopback HTTP API behind the protected vHost
+      # paperless-facts.<domain>, an hourly snapshot and sweep on a
+      # timer, and a Paperless API token minted at run time (zero sops).
+      # The roster is the company master data checkout, bound read-only
+      # into the sync unit. Runbook: docs/services/paperless-facts.md.
+      paperless-facts.enable = true;
       # ai-meter — transparent metering proxy for every OpenAI-compatible
       # AI call (tokens, cost, latency, per-client attribution → SigNoz +
       # /var/lib/ai-meter/usage.jsonl). Clients: crush (crushrc extraRc),
@@ -1494,6 +1510,13 @@ in
             name = "systemnix-evaluates";
             repo = "${config.users.primaryUser}/SystemNix";
             kind = "hostEvaluations";
+          }
+          # The invoice and receipt fact service over the Paperless
+          # corpus (services.paperless-facts): every push into its
+          # Forgejo repository builds the flake's checks there.
+          {
+            name = "paperless-facts";
+            repo = "${config.users.primaryUser}/paperless-facts";
           }
         ];
       };

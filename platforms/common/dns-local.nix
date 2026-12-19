@@ -3,6 +3,7 @@
     "auth"
     "immich"
     "paperless"
+    "paperless-facts"
     "forgejo"
     "dash"
     "signoz"
