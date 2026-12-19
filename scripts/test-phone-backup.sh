@@ -411,17 +411,18 @@ STAT
 # ---- the fixture phone ----
 
 # A file of the phone tree with a content that names it, a size and an mtime.
+# A file of the phone tree with exactly `size` bytes and an mtime. Its bytes
+# are a tag (the name, or the fifth argument: a rewrite with the same length
+# and other bytes) and zeros.
 phone_file() {
-  local root="$1" rel="$2" size="$3" when="$4" body
-  body=$((size / 10))
-  mkdir -p -- "$root/$(dirname -- "$rel")"
-  if [ "$size" -gt 0 ]; then
-    # The size the phone reports is whatever the file has (the prefix and the
-    # zeros), so it only has to be stable, not equal to the argument.
-    { printf '%s|' "$rel"; head -c "$body" /dev/zero; } >"$root/$rel"
-  else
-    : >"$root/$rel"
+  local root="$1" rel="$2" size="$3" when="$4" tag="${5:-$2}" body
+  body=$((size - ${#tag} - 1))
+  if [ "$body" -lt 0 ]; then
+    echo "phone_file: $size byte(s) cannot hold the tag $tag" >&2
+    return 1
   fi
+  mkdir -p -- "$root/$(dirname -- "$rel")"
+  { printf '%s|' "$tag"; head -c "$body" /dev/zero; } >"$root/$rel"
   touch -d "$when" "$root/$rel"
 }
 
