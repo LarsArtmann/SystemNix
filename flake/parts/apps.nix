@@ -395,6 +395,17 @@
                 pkgs.jq
               ]
               (root + "/scripts/dns-diagnostics.sh");
+          television = {
+            type = "app";
+            program = "${
+              pkgs.callPackage (root + "/pkgs/television.nix") {
+                src = root + "/pkgs/television";
+                television = (import (root + "/platforms/common/dns-local.nix")).hostRecords.television;
+                localNetworkModule = root + "/platforms/nixos/system/local-network.nix";
+              }
+            }/bin/television-apply";
+            meta.description = "Put SystemNix's files on the rooted television (boot hook, dnsblockd certificate, key), run the hook there and read everything back; --check compares only";
+          };
           dms-restart = {
             type = "app";
             program = "${

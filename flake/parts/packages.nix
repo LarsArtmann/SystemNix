@@ -128,6 +128,16 @@
           infra-health = pkgs.callPackage (root + "/pkgs/infra-health.nix") {
             src = lib.sources.cleanSource (root + "/pkgs/infra-health");
           };
+          # television — the rooted LG television as SystemNix declares it
+          # (pkgs/television/): its boot hook, the dnsblockd certificate and
+          # the script that puts them there and reads them back. The flake
+          # app of the same name runs that script from evo-x2; both call
+          # this file with the same arguments, so the store path is one.
+          television = pkgs.callPackage (root + "/pkgs/television.nix") {
+            src = root + "/pkgs/television";
+            television = (import (root + "/platforms/common/dns-local.nix")).hostRecords.television;
+            localNetworkModule = root + "/platforms/nixos/system/local-network.nix";
+          };
           freebsd-zfs-vm = import (root + "/pkgs/freebsd-zfs-vm.nix") { inherit pkgs; };
           # Native GeoMetrikks (uv2nix + bun frontend; the Docker→native
           # migration pilot — see docs/planning/2026-09-29_*GEOMETRIKKS*).
