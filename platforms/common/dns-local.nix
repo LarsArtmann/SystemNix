@@ -98,5 +98,10 @@
     # it once they run a generation that carries it
     # (docs/services/broadwell.md).
     broadwell = "192.168.1.47";
+    # The rooted LG television on the desk (webOS 6.5.3), on the Wi-Fi by the
+    # owner's ruling of 2026-12-18. The name is `television`: `tv` is the
+    # connector of evo-x2 that drives the same screen (DP-2) and the subdomain
+    # of its dashboard. docs/services/lg-tv.md.
+    television = "192.168.1.10";
   };
 }
