@@ -330,9 +330,8 @@ STUB
     r=0
     local keyenv=(IMMICH_API_KEY=k-test)
     [ "${NO_ENV_KEY:-0}" = "1" ] && keyenv=()
-    PATH="$bin:$PATH" "${keyenv[@]}" SYSTEMNIX_MANIFEST=$fx/manifest.json \
-      TAKEOUT_IMMICH_ENV=${TAKEOUT_IMMICH_ENV:-$fx/absent.env} \
-      bash "$bin/takeout-ingest-photos.sh" "$@" >"$fx/out" 2>&1 || r=$?
+    PATH="$bin:$PATH" SYSTEMNIX_MANIFEST=$fx/manifest.json TAKEOUT_IMMICH_ENV=${TAKEOUT_IMMICH_ENV:-$fx/absent.env} \
+      env "${keyenv[@]}" bash "$bin/takeout-ingest-photos.sh" "$@" >"$fx/out" 2>&1 || r=$?
   }
   arg_after() { awk -v f="$1" '$0 == f { getline; print; exit }' "$fx/immich-go.argv"; }
   arg_after_in() { awk -v f="$2" '$0 == f { getline; print; exit }' "$1"; }
