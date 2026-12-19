@@ -1954,7 +1954,7 @@ eval_case hydra dns-name-dropped fail 'subdomain.s. missing from platforms/commo
   'sed:platforms/common/dns-local.nix:/^    "hydra"$/d'
 eval_case hydra backup-dir-tier-census-dropped fail 'io-tier-coverage-audit: boot-gated unit.s. without an IO tier' \
   'sed:modules/nixos/services/io-tier-coverage-audit.nix:/^            "hydra-backup-dir"$/d'
-eval_case hydra builder-floor-negative fail 'services.hydra-ci.builder.storeFreePercentFloor: a negative floor' \
+eval_case hydra builder-floor-negative fail 'storeFreePercentFloor. is not of type .nonnegative integer' \
   'sed:modules/nixos/services/hydra.nix:s|^            default = 3.0;$|            default = -1.0;|'
 # Green control: a comment-only mutation must leave the toplevel eval green.
 eval_case hydra-control comment-control pass '' \
