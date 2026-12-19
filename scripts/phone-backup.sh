@@ -1298,16 +1298,22 @@ list_extras() {
 # The verdicts after the last pull: quarantine what is not whole, list what
 # is extra, hash what is, write the README, and exit with the run's code.
 finish() {
-  local status="CLEAN" code=0 duration
+  local status="CLEAN" code=0 duration reason
+  local -a reasons=()
   write_verdict
   reload_local
   list_extras
   if [ "$HASH" = 1 ]; then write_manifest; fi
   print_unit_table
-  if [ "$N_BAD_ACTIONABLE" -gt 0 ] || [ "$INVENTORY_BAD" -gt 0 ] || [ "$UNREADABLE_OTHER" -gt 0 ] || [ "$APK_FAILURES" -gt 0 ]; then
+  if [ "$N_BAD_ACTIONABLE" -gt 0 ] || [ "$INVENTORY_BAD" -gt 0 ] || [ "$INVENTORY_NOISE" -gt 0 ] || [ "$UNREADABLE_OTHER" -gt 0 ] || [ "$APK_FAILURES" -gt 0 ]; then
     status=PARTIAL
     code=2
   fi
+  if [ "$N_BAD_ACTIONABLE" -gt 0 ]; then reasons+=("$N_BAD_ACTIONABLE file(s) are not on the pool (_meta/unreached.txt says which and why)"); fi
+  if [ "$UNREADABLE_OTHER" -gt 0 ]; then reasons+=("$UNREADABLE_OTHER path(s) outside Android/data and Android/obb were kept from adb while listing (_meta/unlistable.txt)"); fi
+  if [ "$INVENTORY_BAD" -gt 0 ]; then reasons+=("$INVENTORY_BAD line(s) of a listing did not parse"); fi
+  if [ "$INVENTORY_NOISE" -gt 0 ]; then reasons+=("$INVENTORY_NOISE message(s) of the phone while it was listed are not understood (_meta/inventory-errors.log)"); fi
+  if [ "$APK_FAILURES" -gt 0 ]; then reasons+=("$APK_FAILURES APK(s) of the user apps were not copied (_meta/apks.tsv)"); fi
   write_readme "$status"
   duration=$((SECONDS - START_SECONDS))
   say ""
