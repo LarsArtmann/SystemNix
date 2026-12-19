@@ -1,0 +1,845 @@
+#!/usr/bin/env bash
+# Selftest of scripts/phone-backup.sh, the tool that copies a phone's shared
+# storage to the HDD pool over adb and then proves what landed.
+#
+# The verdicts ARE the product. A copy that calls a file whole that is not,
+# that leaves the rest of a directory behind because one file in it was
+# refused, that waits forever on a transfer that stopped writing, that
+# hard links a changed file to an old copy, or that calls a run clean while
+# files are missing looks exactly like a good run on the terminal. So every
+# leg asserts what the script DID (the tree on the "pool", the files it
+# leaves, the exit code) and what it WROTE (its output), and the mutation
+# legs at the end remove one guard each and prove that the case built for it
+# then fails.
+#
+# Run: bash scripts/test-phone-backup.sh [case ...]
+#   No phone, no pool and no root: a fake adb answers over a fixture tree
+#   with the calls the script makes (devices, get-state, shell, exec-out,
+#   pull). The "phone" is a directory; two wrappers around the host's find
+#   and stat play the paths Android keeps from adb. One leg needs a
+#   directory the user may not write to and is skipped when the suite runs
+#   as root.
+set -uo pipefail
+
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# PHONE_BACKUP_SCRIPT and the case arguments let the mutation legs run ONE
+# case against a mutated copy of the script.
+BACKUP_SCRIPT="${PHONE_BACKUP_SCRIPT:-$REPO_ROOT/scripts/phone-backup.sh}"
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/phone-backup-selftest.XXXXXX")"
+# PHONE_BACKUP_SELFTEST_KEEP=1 leaves the work directory (the fixture phones,
+# every run's output) behind for a look at what a failing assertion saw.
+if [ -z "${PHONE_BACKUP_SELFTEST_KEEP:-}" ]; then
+  trap 'rm -rf "$WORK"' EXIT
+fi
+
+TEST_FAILURES=0
+
+fail() {
+  echo "  FAIL $*"
+  TEST_FAILURES=$((TEST_FAILURES + 1))
+}
+
+expect_eq() {
+  local got="$1" want="$2" desc="$3"
+  if [ "$got" = "$want" ]; then
+    echo "  ok   $desc"
+  else
+    fail "$desc"
+    echo "       want: [$want]"
+    echo "       got:  [$got]"
+  fi
+}
+
+expect_ne() {
+  if [ "$1" != "$2" ]; then
+    echo "  ok   $3"
+  else
+    fail "$3 (both: [$1])"
+  fi
+}
+
+# Glob match: `want` is an unquoted shell glob.
+expect_match() {
+  local got="$1" want="$2" desc="$3"
+  # shellcheck disable=SC2254
+  case "$got" in
+  $want) echo "  ok   $desc" ;;
+  *)
+    fail "$desc"
+    echo "       want: [$want]"
+    echo "       got:  [$got]"
+    ;;
+  esac
+}
+
+expect_file() {
+  if [ -e "$1" ] || [ -L "$1" ]; then echo "  ok   $2"; else fail "$2 (missing: $1)"; fi
+}
+
+expect_no_file() {
+  if [ -e "$1" ] || [ -L "$1" ]; then fail "$2 (present: $1)"; else echo "  ok   $2"; fi
+}
+
+# A fixed string inside a file. These read the file itself, never a pipe, so
+# no match can be lost to SIGPIPE under pipefail.
+file_has() {
+  if grep -qF -- "$1" "$2" 2>/dev/null; then echo "  ok   $3"; else fail "$3 ($2 does not contain: $1)"; fi
+}
+
+file_lacks() {
+  if grep -qF -- "$1" "$2" 2>/dev/null; then fail "$3 ($2 contains: $1)"; else echo "  ok   $3"; fi
+}
+
+# The output of the last run.
+out_has() {
+  file_has "$1" "$CASE_OUT" "$2"
+}
+
+out_lacks() {
+  file_lacks "$1" "$CASE_OUT" "$2"
+}
+
+# The regular files under a directory, relative and sorted.
+tree_files() {
+  (cd -- "$1" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+}
+
+# How many lines of a file start with a word.
+count_starting() {
+  local total=0 line
+  while IFS= read -r line; do
+    case "$line" in
+    "$1"*) total=$((total + 1)) ;;
+    esac
+  done <"$2"
+  printf '%s\n' "$total"
+}
+
+# The state the verdict gives one file.
+verdict_state() {
+  local state size mtime rel
+  while IFS=$'\t' read -r state size mtime rel; do
+    if [ "$rel" = "$2" ]; then printf '%s\n' "$state"; return 0; fi
+  done <"$1/_meta/verdict.tsv"
+  printf 'not-in-the-verdict\n'
+  return 0
+}
+
+# ---- the fake adb ----
+
+make_fake_adb() {
+  local fake="$WORK/fake"
+  mkdir -p "$fake/bin" "$fake/devbin"
+  cat >"$fake/bin/adb" <<'ADB'
+#!/usr/bin/env bash
+# fake adb: the calls scripts/phone-backup.sh makes, answered over a directory.
+set -uo pipefail
+root="${FAKE_PHONE_ROOT:?}"
+cfg="${FAKE_PHONE_DIR:?}"
+devbin=$(dirname "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)")/devbin
+
+is_listed() {  # list file, a path relative to the phone tree
+  [ -s "$1" ] || return 1
+  grep -cxF -- "$2" "$1" >/dev/null 2>&1
+}
+
+state() {
+  if [ -f "$cfg/state" ]; then
+    while IFS= read -r line; do
+      printf '%s\n' "$line"
+    done <"$cfg/state"
+  else
+    echo device
+  fi
+}
+
+# /sdcard/x -> <phone tree>/x, /data/app/x -> <cfg>/data-app/x
+to_path() {
+  case "$1" in
+  /sdcard/*) printf '%s/%s\n' "$root" "${1#/sdcard/}" ;;
+  /data/app/*) printf '%s/data-app/%s\n' "$cfg" "${1#/data/app/}" ;;
+  *) printf '%s\n' "$1" ;;
+  esac
+}
+
+# A path the script gave, relative to where it starts (sdcard, data/app or apk).
+to_rel() {
+  case "$1" in
+  /sdcard/*) printf '%s\n' "${1#/sdcard/}" ;;
+  /data/app/*) printf 'apk:%s\n' "${1#/data/app/}" ;;
+  *) printf '%s\n' "$1" ;;
+  esac
+}
+
+getprop() {
+  case "$1" in
+  ro.product.marketname | ro.product.model) echo "Fixture Phone X2" ;;
+  ro.product.brand) echo fixture ;;
+  ro.product.manufacturer) echo Fixture ;;
+  ro.product.device) echo fixturex2 ;;
+  ro.product.name) echo fixture_retail ;;
+  ro.build.version.release) echo 17 ;;
+  ro.build.version.sdk) echo 37 ;;
+  ro.build.version.security_patch) echo 2026-12-05 ;;
+  ro.build.display.id) echo FXP31.17-12 ;;
+  ro.serialno) echo FAKEPHONE1 ;;
+  *) echo "" ;;
+  esac
+}
+
+pm() {
+  case "$*" in
+  "list packages -3 -f")
+    echo "package:/data/app/~~aA==/com.fixture.app-bB==/base.apk=com.fixture.app"
+    ;;
+  "list packages -f")
+    echo "package:/data/app/~~aA==/com.fixture.app-bB==/base.apk=com.fixture.app"
+    echo "package:/system/priv-app/FixtureSystem/FixtureSystem.apk=com.fixture.system"
+    ;;
+  *) echo "error: unknown command" >&2; return 1 ;;
+  esac
+}
+
+dumpsys() {
+  echo "Packages:"
+  echo "  Package [com.fixture.app] (abcdefghijklmnopqrstuvwxyz):"
+}
+
+df() {
+  echo "Filesystem 1K-blocks Used Available Use% Mounted on"
+  echo "/data/media/0 120000000 64000000 56000000 54% /storage/emulated"
+}
+
+run_phone() {
+  local cmd="$1"
+  cmd=${cmd//\/sdcard/"$root"}
+  cmd=${cmd//\/data\/app/"$cfg/data-app"}
+  PATH="$devbin:$PATH" eval "$cmd"
+}
+
+do_pull() {
+  [ "$1" = -a ] && shift
+  local count=$# target="${!#}" remote rel src dst copied=0
+  local remotes=("${@:1:$((count - 1))}")
+  mkdir -p -- "$target"
+  for remote in "${remotes[@]}"; do
+    rel=$(to_rel "$remote")
+    echo "$remote" >>"$cfg/pulls.log"
+    if is_listed "$cfg/vanish.txt" "$rel"; then
+      src=$(to_path "$remote")
+      mkdir -p -- "$cfg/vanished"
+      mv -- "$src" "$cfg/vanished/${remote##*/}" 2>/dev/null
+      echo "adb: error: failed to stat remote object '$remote': No such file or directory" >&2
+      return 1
+    fi
+    if is_listed "$cfg/stall.txt" "$rel"; then
+      src=$(to_path "$remote")
+      # A transfer that writes the start of the file and then goes quiet.
+      if [ -e "$src" ]; then head -c 100 "$src" >"$target/${remote##*/}" 2>/dev/null; fi
+      sleep "${FAKE_STALL_SLEEP:-6}"
+      echo "adb: error: failed to copy remote '$remote': read failed" >&2
+      return 1
+    fi
+    if is_listed "$cfg/denied.txt" "$rel"; then
+      echo "adb: error: failed to stat remote object '$remote': Permission denied" >&2
+      return 1
+    fi
+    src=$(to_path "$remote")
+    if [ ! -e "$src" ]; then
+      echo "adb: error: failed to stat remote object '$remote': No such file or directory" >&2
+      return 1
+    fi
+    cp -p -- "$src" "$target/${remote##*/}" || return 1
+    copied=$((copied + 1))
+  done
+  echo "$copied file(s) pulled."
+  if [ -f "$cfg/unplug-after" ]; then
+    local pulls=0
+    if [ -f "$cfg/pull-calls" ]; then
+      while IFS= read -r pulls; do :; done <"$cfg/pull-calls"
+    fi
+    pulls=$((pulls + 1))
+    printf '%s\n' "$pulls" >"$cfg/pull-calls"
+    if [ "$pulls" -ge "$(cat "$cfg/unplug-after")" ]; then echo none >"$cfg/state"; fi
+  fi
+  return 0
+}
+
+if [ "${1:-}" = devices ]; then
+  echo "List of devices attached"
+  if [ "$(state)" != none ]; then
+    echo "FAKEPHONE1 $(state) usb:1-1 product:fixture device:fixture model:Fixture_Phone transport_id:1"
+  fi
+  exit 0
+fi
+if [ "${1:-}" != -s ]; then
+  echo "fake adb: unsupported call: $*" >&2
+  exit 2
+fi
+shift
+serial="$1"
+shift
+if [ "$(state)" = none ]; then
+  echo "adb: device '$serial' not found" >&2
+  exit 1
+fi
+case "$1" in
+get-state)
+  if [ "$(state)" = device ]; then
+    echo device
+  else
+    echo "error: device unauthorized." >&2
+    exit 1
+  fi
+  ;;
+shell | exec-out)
+  sub="$1"
+  shift
+  [ "${1:-}" = -T ] && shift
+  if [ "$(state)" != device ]; then
+    echo "error: device unauthorized." >&2
+    exit 1
+  fi
+  run_phone "$*"
+  ;;
+pull)
+  if [ "$(state)" != device ]; then
+    echo "error: device unauthorized." >&2
+    exit 1
+  fi
+  do_pull "$@"
+  ;;
+*)
+  echo "fake adb: unsupported call: $*" >&2
+  exit 2
+  ;;
+esac
+ADB
+  cat >"$fake/devbin/find" <<'FIND'
+#!/usr/bin/env bash
+# The phone's find: the host's find, which cannot enter the phone's hidden
+# directories (one path relative to the phone tree per line of the list).
+set -uo pipefail
+real="@REAL_FIND@"
+hidden="${FAKE_PHONE_HIDDEN:-}"
+start="$1"
+shift
+prune=() entry depth_one=0 previous=""
+for entry in "$@"; do
+  if [ "$previous" = -maxdepth ] && [ "$entry" = 1 ]; then depth_one=1; fi
+  previous="$entry"
+done
+if [ -n "$hidden" ] && [ -s "$hidden" ]; then
+  while IFS= read -r entry; do
+    [ -n "$entry" ] || continue
+    dir="${FAKE_PHONE_ROOT:?}/$entry"
+    [ -d "$dir" ] || continue
+    if [ "$depth_one" = 0 ] && [[ "$dir" == "$start"* ]]; then
+      echo "find: '/sdcard/$entry': Permission denied" >&2
+    fi
+    prune+=(-path "$dir/*" -o)
+  done <"$hidden"
+fi
+if [ "${#prune[@]}" -gt 0 ]; then
+  exec "$real" "$start" \( "${prune[@]:0:$(( ${#prune[@]} - 1 ))}" \) -prune -o "$@"
+fi
+exec "$real" "$start" "$@"
+FIND
+  cat >"$fake/devbin/stat" <<'STAT'
+#!/usr/bin/env bash
+# The phone's stat: the host's stat, which refuses the phone's denied files.
+set -uo pipefail
+real="@REAL_STAT@"
+denied="${FAKE_PHONE_DENIED:-}"
+keep=() argument
+for argument in "$@"; do
+  case "$argument" in
+  -*) keep+=("$argument") ;;
+  *)
+    if is_listed "$denied" "${argument#"${FAKE_PHONE_ROOT:?}"/}"; then
+      echo "stat: '/sdcard/${argument#"${FAKE_PHONE_ROOT:?}"/}': Permission denied" >&2
+    else
+      keep+=("$argument")
+    fi
+    ;;
+  esac
+done
+is_listed() {
+  [ -s "$1" ] || return 1
+  grep -cxF -- "$2" "$1" >/dev/null 2>&1
+}
+[ "${#keep[@]}" -gt 0 ] || exit 1
+exec "$real" "${keep[@]}"
+STAT
+  sed -i "s|@REAL_FIND@|$(command -v find)|; s|@REAL_STAT@|$(command -v stat)|" "$fake/devbin/find" "$fake/devbin/stat"
+  chmod +x "$fake/bin/adb" "$fake/devbin/find" "$fake/devbin/stat"
+  FAKE_ADB="$fake/bin/adb"
+}
+
+# ---- the fixture phone ----
+
+# A file of the phone tree with a content that names it, a size and an mtime.
+phone_file() {
+  local root="$1" rel="$2" size="$3" when="$4" body=$((size / 10))
+  mkdir -p -- "$root/$(dirname -- "$rel")"
+  if [ "$size" -gt 0 ]; then
+    { printf '%s|' "$rel"; head -c "$body" /dev/zero; } >"$root/$rel"
+    # The size the phone reports is whatever the file has; the tool compares
+    # that number, so it only has to be stable, not equal to the argument.
+    while IFS= read -r line; do :; done <"$root/$rel"
+  else
+    : >"$root/$rel"
+  fi
+  touch -d "$when" "$root/$rel"
+}
+
+BASE_FILES=(
+  DCIM/Camera/IMG_0001.jpg
+  DCIM/Camera/IMG_0002.jpg
+  DCIM/Camera/IMG_0003.jpg
+  DCIM/Screenshots/Screenshot_1.png
+  "Pictures/Notes/01 ein Foto + groß.jpg"
+  Documents/notes.txt
+  Documents/.hidden
+  "Documents/CubeCallRecorder/2021 call.wav"
+  Download/app.bin
+  top-level-file.txt
+  Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/IMG-1.jpg
+  Android/media/com.whatsapp/WhatsApp/Databases/msgstore.db.crypt15
+  Android/media/org.thoughtcrime.securesms/Signal/backups/signal.backup
+  Android/obb/com.game/main.1.com.game.obb
+  Android/data/com.ok/files/cache/a.bin
+  Android/data/com.ok/files/cache/b.bin
+)
+
+# The tree: photos with awkward names, a dotfile, a call recorder, WhatsApp
+# and Signal media, an app's external files, an empty directory and a file
+# at the top level.
+make_phone_tree() {
+  local root="$1" rel index=0 day
+  mkdir -p -- "$root/Music/Artist/empty-dir" "$root/Lost.dir"
+  for rel in "${BASE_FILES[@]}"; do
+    index=$((index + 1))
+    day=$(printf '%02d' $((index % 28 + 1)))
+    phone_file "$root" "$rel" $((index * 997)) "2026-11-${day}T10:00:00"
+  done
+  mkdir -p -- "$root/../data-app/~~aA==/com.fixture.app-bB=="
+  printf 'base apk' >"$root/../data-app/~~aA==/com.fixture.app-bB==/base.apk"
+  printf 'split apk' >"$root/../data-app/~~aA==/com.fixture.app-bB==/split_config.arm64_v8a.apk"
+}
+
+CASE_DIR="" CASE_OUT="" CASE_RC=0 RUN_N=0
+
+new_case() {
+  CASE_DIR="$WORK/$1"
+  RUN_N=0
+  CASE_OUT=""
+  CASE_RC=0
+  mkdir -p "$CASE_DIR/phone" "$CASE_DIR/pool" "$CASE_DIR/logs"
+  make_phone_tree "$CASE_DIR/phone"
+  echo device >"$CASE_DIR/state"
+}
+
+# One run of the tool. The arguments are VAR=value assignments and options
+# of the tool, and come last, so a case can override anything set here.
+run_backup() {
+  local assignments=() options=() argument
+  for argument in "$@"; do
+    case "$argument" in
+    [A-Z_]+=*) assignments+=("$argument") ;;
+    *) options+=("$argument") ;;
+    esac
+  done
+  RUN_N=$((RUN_N + 1))
+  CASE_OUT="$CASE_DIR/stdout-$RUN_N.txt"
+  CASE_RC=0
+  env PHONE_BACKUP_ADB="$FAKE_ADB" FAKE_PHONE_ROOT="$CASE_DIR/phone" FAKE_PHONE_DIR="$CASE_DIR" \
+    FAKE_PHONE_DENIED="$CASE_DIR/denied.txt" FAKE_PHONE_HIDDEN="$CASE_DIR/hidden.txt" \
+    FAKE_STALL_SLEEP=6 PHONE_BACKUP_LOG_DIR="$CASE_DIR/logs" PHONE_BACKUP_POOL_ROOT="$CASE_DIR/pool" \
+    PHONE_BACKUP_NAME=fixture-phone PHONE_BACKUP_STALL_SECONDS=2 PHONE_BACKUP_SAMPLE_SECONDS=0.2 \
+    "${assignments[@]}" bash "$BACKUP_SCRIPT" "${options[@]}" >"$CASE_OUT" 2>&1 || CASE_RC=$?
+}
+
+DEST=""
+
+# ---- the cases ----
+
+case_full() {
+  echo "full: every readable file lands, with its bytes and its mtime"
+  new_case full
+  run_backup
+  DEST="$CASE_DIR/pool/fixture-phone"
+  DEST="$(find "$DEST" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_eq "$(tree_files "$DEST/files")" "$(tree_files "$CASE_DIR/phone")" "files/ holds exactly the phone's regular files"
+  local rel bad=0
+  while IFS= read -r rel; do
+    if ! cmp -s -- "$CASE_DIR/phone/$rel" "$DEST/files/$rel"; then
+      bad=$((bad + 1))
+    fi
+    if [ "$(stat -c %Y -- "$CASE_DIR/phone/$rel")" != "$(stat -c %Y -- "$DEST/files/$rel")" ]; then
+      bad=$((bad + 1))
+    fi
+  done < <(tree_files "$CASE_DIR/phone")
+  expect_eq "$bad" 0 "every file has the phone's bytes and mtime"
+  expect_file "$DEST/files/Music/Artist/empty-dir" "the empty directory is there too"
+  expect_file "$DEST/README.md" "README.md"
+  expect_file "$DEST/SHA256SUMS" "SHA256SUMS"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "the verdict names every file as copied"
+  expect_file "$DEST/_meta/device.txt" "_meta/device.txt"
+  file_has "ro.product.model=Fixture Phone X2" "$DEST/_meta/device.txt" "the device facts name the model"
+  file_has "package:/data/app/~~aA==/com.fixture.app-bB==/base.apk=com.fixture.app" "$DEST/_meta/packages-user.txt" "the user apps with their APK paths"
+  local checked
+  checked=$(cd -- "$DEST" && sha256sum -c SHA256SUMS 2>&1 | count_starting "files/")
+  expect_eq "$checked" "${#BASE_FILES[@]}" "SHA256SUMS checks every file"
+  out_has "CLEAN: ${#BASE_FILES[@]} files" "the summary says CLEAN with the count"
+  out_has "Android/media/com.whatsapp" "the unit table shows WhatsApp as its own unit"
+  out_has "Android/data/com.ok" "the unit table shows an app's external files as their own unit"
+  file_has "Status: CLEAN" "$DEST/README.md" "the README carries the status"
+  expect_no_file "$DEST/_transfer-artifacts" "nothing was quarantined"
+  expect_no_file "$DEST/SHA256SUMS.new" "no half-written manifest is left"
+}
+
+case_denied_app() {
+  echo "denied_app: what Android keeps from adb under Android/data is listed and does not fail the run"
+  new_case denied_app
+  printf '%s\n' "Android/data/com.denied/secret.bin" >"$CASE_DIR/denied.txt"
+  mkdir -p "$CASE_DIR/phone/Android/data/com.denied" "$CASE_DIR/phone/Android/data/com.black/private"
+  phone_file "$CASE_DIR/phone" "Android/data/com.denied/ok.txt" 500 "2026-11-10T10:00:00"
+  phone_file "$CASE_DIR/phone" "Android/data/com.denied/secret.bin" 1500 "2026-11-11T10:00:00"
+  phone_file "$CASE_DIR/phone" "Android/data/com.black/private/x.txt" 700 "2026-11-12T10:00:00"
+  printf '%s\n' "Android/data/com.black" >"$CASE_DIR/hidden.txt"
+  run_backup
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_file "$DEST/files/Android/data/com.denied/ok.txt" "the file beside the refused one arrived (the failed batch was split)"
+  expect_no_file "$DEST/files/Android/data/com.denied/secret.bin" "the refused file is not claimed"
+  expect_no_file "$DEST/files/Android/data/com.black" "the hidden directory's file is not claimed"
+  expect_eq "$(verdict_state "$DEST" "Android/data/com.denied/secret.bin")" denied "the verdict says denied"
+  expect_eq "$(verdict_state "$DEST" "Android/data/com.denied/ok.txt")" copied "the verdict says copied for its neighbour"
+  file_has "Android/data/com.denied/secret.bin" "$DEST/_meta/unreached.txt" "unreached.txt names the refused file"
+  file_has "Permission denied" "$DEST/_meta/unreached.txt" "the reason is recorded"
+  file_has "/sdcard/Android/data/com.black" "$DEST/_meta/unlistable.txt" "unlistable.txt names the hidden directory"
+  expect_eq "$(count_lines "$DEST/_meta/unlistable.txt")" 1 "it is named once, although the phone was listed twice"
+  file_has "Android/data/com.denied/secret.bin" "$DEST/README.md" "the README lists the refused file"
+  out_has "Kept from adb by Android" "the summary points at the README section"
+  out_has "1 path(s) under Android/data or Android/obb were kept from adb while listing" "the summary counts the hidden directory"
+  out_has "1 file(s) under Android/data or Android/obb were refused to adb" "the summary counts the refused file"
+  out_has "CLEAN:" "the run is CLEAN"
+}
+
+case_denied_elsewhere() {
+  echo "denied_elsewhere: a refused file outside the app directories fails the run"
+  new_case denied_elsewhere
+  printf '%s\n' "Documents/locked.txt" >"$CASE_DIR/denied.txt"
+  phone_file "$CASE_DIR/phone" "Documents/locked.txt" 900 "2026-11-13T10:00:00"
+  run_backup
+  expect_eq "$CASE_RC" 2 "exit code 2"
+  expect_eq "$(verdict_state "$DEST" "Documents/locked.txt")" denied "the verdict says denied"
+  expect_file "$DEST/files/Documents/notes.txt" "the rest of Documents arrived"
+  out_has "PARTIAL:" "the summary says PARTIAL"
+  out_has "1 file(s) are not on the pool" "the summary counts the gap"
+  file_has "Status: PARTIAL" "$DEST/README.md" "the README carries the status"
+}
+
+case_stall() {
+  echo "stall: a transfer that stops writing is stopped, named, and the rest of its batch still arrives"
+  new_case stall
+  printf '%s\n' "DCIM/Camera/IMG_0002.jpg" >"$CASE_DIR/stall.txt"
+  local started finished
+  started=$(date +%s)
+  run_backup
+  finished=$(date +%s)
+  expect_eq "$CASE_RC" 2 "exit code 2"
+  expect_le() {
+    if [ "$1" -le "$2" ]; then echo "  ok   $3"; else fail "$3 (got: $1)"; fi
+  }
+  expect_le $((finished - started)) 40 "the run did not wait on the stalled transfer"
+  expect_eq "$(verdict_state "$DEST" "DCIM/Camera/IMG_0002.jpg")" stalled "the verdict says stalled"
+  expect_file "$DEST/files/DCIM/Camera/IMG_0001.jpg" "the file before it in the batch arrived"
+  expect_file "$DEST/files/DCIM/Camera/IMG_0003.jpg" "the file after it in the batch arrived"
+  expect_no_file "$DEST/files/DCIM/Camera/IMG_0002.jpg" "its partial file is not left under its name"
+  expect_file "$(find "$DEST/_transfer-artifacts" -name 'IMG_0002.jpg' | head -n 1)" "its partial file is kept in the quarantine"
+  out_has "stalled: DCIM/Camera/IMG_0002.jpg" "the stall is reported as it happens"
+  out_has "PARTIAL:" "the summary says PARTIAL"
+}
+
+case_incremental() {
+  echo "incremental: a second run hard links what did not change and copies what did"
+  new_case incremental
+  local first="$CASE_DIR/pool/fixture-phone/2026-01-05" second="$CASE_DIR/pool/fixture-phone/2026-01-06"
+  local unchanged="Android/obb/com.game/main.1.com.game.obb" rel
+  run_backup PHONE_BACKUP_DEST="$first"
+  DEST="$first"
+  expect_eq "$CASE_RC" 0 "the first run: exit code 0"
+  : >"$CASE_DIR/pulls.log"
+  phone_file "$CASE_DIR/phone" "DCIM/Camera/IMG_0004.jpg" 12000 "2026-12-01T10:00:00"
+  phone_file "$CASE_DIR/phone" "Pictures/Notes/01 ein Foto + groß.jpg" 4000 "2026-12-02T10:00:00"
+  # Rewritten with the same length: only the mtime tells.
+  phone_file "$CASE_DIR/phone" "Documents/notes.txt" 2000 "2026-12-03T10:00:00"
+  rm -f -- "$CASE_DIR/phone/Download/app.bin"
+  run_backup PHONE_BACKUP_DEST="$second"
+  DEST="$second"
+  expect_eq "$CASE_RC" 0 "the second run: exit code 0"
+  expect_eq "$(tree_files "$second/files")" "$(tree_files "$CASE_DIR/phone")" "the second directory holds the phone as it is now"
+  expect_eq "$(stat -c %i -- "$first/files/$unchanged")" "$(stat -c %i -- "$second/files/$unchanged")" "an unchanged file is the same inode as in the first run"
+  expect_ne "$(stat -c %i -- "$first/files/Documents/notes.txt")" "$(stat -c %i -- "$second/files/Documents/notes.txt")" "a file rewritten with the same length is a new copy"
+  expect_eq "$(cat -- "$second/files/Documents/notes.txt")" "$(cat -- "$CASE_DIR/phone/Documents/notes.txt")" "and it has the new bytes"
+  expect_eq "$(cat -- "$first/files/Documents/notes.txt" | cut -c1-19)" "Documents/notes.txt|" "the first run's copy is untouched"
+  expect_no_file "$second/files/Download/app.bin" "a file deleted on the phone is not in the second run"
+  expect_file "$first/files/Download/app.bin" "and is still in the first"
+  expect_eq "$(count_starting reused "$second/_meta/verdict.tsv")" 13 "13 files are hard links"
+  expect_eq "$(count_starting copied "$second/_meta/verdict.tsv")" 3 "3 files were copied"
+  expect_eq "$(count_lines "$CASE_DIR/pulls.log")" 3 "exactly those 3 were asked of the phone"
+  local checked
+  checked=$(cd -- "$second" && sha256sum -c SHA256SUMS 2>&1 | count_starting "files/")
+  expect_eq "$checked" 16 "the second manifest checks all 16 files"
+  expect_eq "$(sha256sum -- "$second/files/$unchanged" | cut -d' ' -f1)" "$(grep -F "  files/$unchanged" "$second/SHA256SUMS" | cut -d' ' -f1)" "the manifest's hash of a hard link is the file's hash"
+  out_has "hard links to the run of 2026-01-05" "the summary names the previous run"
+  file_has "hard links to the run of 2026-01-05" "$second/README.md" "so does the README"
+}
+
+case_resume() {
+  echo "resume: after the phone went away, the same directory continues instead of starting over"
+  new_case resume
+  local target="$CASE_DIR/pool/fixture-phone/2026-01-07" rel
+  echo 1 >"$CASE_DIR/unplug-after"
+  run_backup PHONE_BACKUP_DEST="$target"
+  expect_eq "$CASE_RC" 1 "the interrupted run: exit code 1"
+  DEST="$target"
+  expect_match "$(tree_files "$target/files")" "" "nothing was copied before the phone went away with the first batch"
+  file_has "Status: INTERRUPTED" "$target/README.md" "the README says INTERRUPTED"
+  out_has "the phone no longer answers adb" "the output says the phone went away"
+  rm -f -- "$CASE_DIR/unplug-after" "$CASE_DIR/pull-calls"
+  echo device >"$CASE_DIR/state"
+  : >"$CASE_DIR/pulls.log"
+  # The first batch (DCIM/Camera) did arrive in a run the journal... none
+  # did here, so copy once, then break a file and run a third time.
+  run_backup PHONE_BACKUP_DEST="$target"
+  expect_eq "$CASE_RC" 0 "the resumed run: exit code 0"
+  : >"$CASE_DIR/pulls.log"
+  truncate -s 5 -- "$target/files/Documents/notes.txt"
+  mv -- "$target/files/Download/app.bin" "$CASE_DIR/app.bin.aside"
+  run_backup PHONE_BACKUP_DEST="$target"
+  expect_eq "$CASE_RC" 0 "the third run on the same date: exit code 0"
+  expect_eq "$(cat -- "$target/files/Documents/notes.txt")" "$(cat -- "$CASE_DIR/phone/Documents/notes.txt")" "the truncated file was copied again"
+  expect_file "$target/files/Download/app.bin" "the missing file was copied again"
+  expect_file "$(find "$target/_transfer-artifacts" -name 'notes.txt' | head -n 1)" "the truncated copy is kept in the quarantine"
+  expect_eq "$(count_lines "$CASE_DIR/pulls.log")" 2 "only those two were asked of the phone"
+  expect_eq "$(count_starting copied "$target/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "every file is whole at the end"
+  out_has "already whole from an earlier run of this date: $(( ${#BASE_FILES[@]} - 2 ))" "the plan names what the journal holds"
+}
+
+case_vanished() {
+  echo "vanished: a file that disappears from the phone during the run is reported, not missed"
+  new_case vanished
+  printf '%s\n' "Download/app.bin" >"$CASE_DIR/vanish.txt"
+  run_backup
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_eq "$(verdict_state "$DEST" "Download/app.bin")" vanished "the verdict says vanished"
+  expect_no_file "$DEST/files/Download/app.bin" "it is not on the pool"
+  out_has "1 file(s) vanished from the phone" "the summary counts it"
+}
+
+case_nodevice() {
+  echo "nodevice: no phone is a stop with both ways to connect one"
+  new_case nodevice
+  echo none >"$CASE_DIR/state"
+  run_backup
+  expect_eq "$CASE_RC" 1 "exit code 1"
+  out_has "STOPPED: adb lists no phone" "the output says why it stopped"
+  out_has "Allow USB debugging?" "and names the cable way"
+  out_has "Wireless debugging" "and the wireless way"
+  expect_no_file "$CASE_DIR/pool/fixture-phone" "nothing was created on the pool"
+}
+
+case_unauthorized() {
+  echo "unauthorized: a phone that has not trusted this computer says so"
+  new_case unauthorized
+  echo unauthorized >"$CASE_DIR/state"
+  run_backup
+  expect_eq "$CASE_RC" 1 "exit code 1"
+  out_has "STOPPED: the phone has not trusted this computer yet" "the output says what is missing"
+  out_has "Allow USB debugging?" "and what to tap"
+}
+
+case_nowritable() {
+  echo "nowritable: a pool directory the user may not create is a stop that names the fix"
+  if [ "$(id -u)" = 0 ]; then
+    echo "  SKIP root may write anywhere"
+    return 0
+  fi
+  new_case nowritable
+  chmod 0555 "$CASE_DIR/pool"
+  run_backup
+  chmod 0755 "$CASE_DIR/pool"
+  expect_eq "$CASE_RC" 1 "exit code 1"
+  out_has "STOPPED: cannot create" "the output says what it could not do"
+  out_has "sudo install -d -o '$(id -un)' -g '$(id -gn)' '$CASE_DIR/pool/fixture-phone'" "and the one command that fixes it"
+}
+
+case_space() {
+  echo "space: a copy that does not fit is refused before anything is written"
+  new_case space
+  run_backup PHONE_BACKUP_FREE_BYTES=1000
+  expect_eq "$CASE_RC" 1 "exit code 1"
+  out_has "STOPPED: not enough space" "the output says why it stopped"
+  expect_eq "$(tree_files "$DEST/files")" "" "nothing was written under files/"
+}
+
+case_inventory_only() {
+  echo "inventory_only: the table without a copy"
+  new_case inventory_only
+  run_backup --inventory-only
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_no_file "$CASE_DIR/pool/fixture-phone" "nothing was created on the pool"
+  out_has "DCIM" "the table has the photos"
+  out_has "Android/media/com.whatsapp" "and WhatsApp as its own unit"
+  out_has "${#BASE_FILES[@]} files," "and the total"
+}
+
+case_skip() {
+  echo "skip: units the caller leaves out are neither listed nor copied"
+  new_case skip
+  run_backup --skip "Android/data Android/obb Download"
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_no_file "$DEST/files/Android" "Android/data and Android/obb are not there"
+  expect_no_file "$DEST/files/Download" "Download is not there"
+  expect_file "$DEST/files/Android/media/com.whatsapp/WhatsApp/Databases/msgstore.db.crypt15" "Android/media is"
+  out_lacks "Android/obb/com.game" "and the table does not show them"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" 13 "the verdict covers the 13 files in scope"
+}
+
+case_apks() {
+  echo "apks: with --apks the user app's APKs are copied beside the facts"
+  new_case apks
+  run_backup --apks
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_file "$DEST/_meta/apks/com.fixture.app/base.apk" "the base APK"
+  expect_file "$DEST/_meta/apks/com.fixture.app/split_config.arm64_v8a.apk" "the split APK beside it"
+  expect_eq "$(cat -- "$DEST/_meta/apks/com.fixture.app/split_config.arm64_v8a.apk")" "split apk" "with its bytes"
+  expect_no_file "$DEST/_meta/apks/com.fixture.system" "a system app is not a user app"
+}
+
+count_lines() {
+  local total=0 line
+  while IFS= read -r line; do
+    total=$((total + 1))
+  done <"$1"
+  printf '%s\n' "$total"
+}
+
+# The name of a case maps to its function here, so a typo in the list below
+# is an error instead of a case that silently never runs.
+run_case() {
+  case "$1" in
+  full) case_full ;;
+  denied_app) case_denied_app ;;
+  denied_elsewhere) case_denied_elsewhere ;;
+  stall) case_stall ;;
+  incremental) case_incremental ;;
+  resume) case_resume ;;
+  vanished) case_vanished ;;
+  nodevice) case_nodevice ;;
+  unauthorized) case_unauthorized ;;
+  nowritable) case_nowritable ;;
+  space) case_space ;;
+  inventory_only) case_inventory_only ;;
+  skip) case_skip ;;
+  apks) case_apks ;;
+  *)
+    echo "unknown case: $1 (see run_case in $0)" >&2
+    exit 2
+    ;;
+  esac
+}
+
+ALL_CASES=(
+  full
+  denied_app
+  denied_elsewhere
+  stall
+  incremental
+  resume
+  vanished
+  nodevice
+  unauthorized
+  nowritable
+  space
+  inventory_only
+  skip
+  apks
+)
+
+make_fake_adb
+
+# Removes one guard from a copy of the script and runs the case built for it
+# through this file in single-case mode. `sed` expression, case, guard.
+mutate() {
+  local expression="$1" case_name="$2" guard="$3" mutant="$WORK/mutant-$2.sh" rc=0
+  sed "$expression" "$BACKUP_SCRIPT" >"$mutant"
+  if cmp -s "$BACKUP_SCRIPT" "$mutant"; then
+    fail "the mutation for '$guard' changed nothing (its sed expression no longer matches the script)"
+    return
+  fi
+  if ! bash -n "$mutant"; then
+    fail "the mutation for '$guard' does not parse"
+    return
+  fi
+  PHONE_BACKUP_SCRIPT="$mutant" bash "$0" "$case_name" >"$WORK/mutant-$case_name.out" 2>&1 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "  ok   without $guard the '$case_name' case fails, as it must"
+  else
+    fail "without $guard the '$case_name' case still PASSES"
+    sed 's/^/       /' "$WORK/mutant-$case_name.out"
+  fi
+}
+
+# The mutation legs and the control, for a suite whose cases are all green.
+run_mutations() {
+  echo "mutations: each removes one guard from a copy of the script"
+  # The expressions are sed programs: their `$` and `\` are sed's.
+  # shellcheck disable=SC2016
+  mutate 's|^  half=\$(((count + 1) / 2))$|  return 0|' denied_app "splitting a failed batch (the rest of a directory left behind after one refused file)"
+  mutate 's/-ge "\$STALL_SECONDS"$/-ge 999999/' stall "the stall watchdog (a quiet transfer waited on forever)"
+  # shellcheck disable=SC2016
+  mutate 's/ \&\& \[ "\${PREV_MTIME\[\$rel\]:-}" = "\$mtime" \] \&\& link_previous/ \&\& link_previous/' incremental "the mtime in the reuse of a previous run (a file rewritten with the same length linked to the old copy)"
+  # shellcheck disable=SC2016
+  mutate 's/\[ "\${D_SIZE\[\$rel\]:-}" = "\$size" \] \&\& \[ "\${D_MTIME/true \&\& [ "${D_MTIME/' resume "the size check of the journal (a truncated file left as it was)"
+  mutate 's/^    code=2$/    code=0/' denied_elsewhere "the exit code of a partial run"
+  # Control: a change that is only a comment must leave the suite green.
+  local control="$WORK/control.sh" control_rc=0
+  sed 's|^# What it copies:|# What it copies (control):|' "$BACKUP_SCRIPT" >"$control"
+  PHONE_BACKUP_SCRIPT="$control" bash "$0" full >"$WORK/control.out" 2>&1 || control_rc=$?
+  if [ "$control_rc" -eq 0 ] && ! cmp -s "$BACKUP_SCRIPT" "$control"; then
+    echo "  ok   a comment-only change leaves the suite green (control)"
+  else
+    fail "the comment-only control did not pass cleanly"
+    sed 's/^/       /' "$WORK/control.out"
+  fi
+}
+
+if [ "$#" -gt 0 ]; then
+  for name in "$@"; do
+    run_case "$name"
+  done
+else
+  for name in "${ALL_CASES[@]}"; do
+    run_case "$name"
+  done
+  if [ "$TEST_FAILURES" -ne 0 ]; then
+    # A mutation leg proves that its case FAILS. While a case is already red
+    # every mutation fails for the wrong reason and the leg would vouch for
+    # a guard it never tested.
+    fail "the mutation legs are not run: they prove nothing while a case is red"
+  else
+    run_mutations
+  fi
+fi
+
+if [ "$TEST_FAILURES" -eq 0 ]; then
+  echo "phone-backup selftest OK"
+  exit 0
+fi
+echo "phone-backup selftest FAILED: $TEST_FAILURES assertion(s)"
+exit 1
