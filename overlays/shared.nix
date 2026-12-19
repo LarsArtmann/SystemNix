@@ -53,6 +53,12 @@
       })
     ];
 
+    home-assistant = prev.home-assistant.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [
+        ../pkgs/home-assistant-xiaomi-ble-poll-on-every-advertisement.patch
+      ];
+    });
+
     catppuccin-gtk = prev.catppuccin-gtk.override {
       python3 = prev.python312;
     };

@@ -1,6 +1,4 @@
 diff --git a/src/xiaomi_ble/parser.py b/src/xiaomi_ble/parser.py
---- a/src/xiaomi_ble/parser.py
-+++ b/src/xiaomi_ble/parser.py
 @@ -10,6 +10,7 @@
  import logging
  import math
@@ -20,35 +18,41 @@ diff --git a/src/xiaomi_ble/parser.py b/src/xiaomi_ble/parser.py
      def __init__(self, bindkey: bytes | None = None) -> None:
          super().__init__()
          self.set_bindkey(bindkey)
-@@ -2151,6 +2156,10 @@
+@@ -2151,6 +2156,11 @@
          # Until we see a payload, we can't tell if this device is encrypted or not
          self.pending = True
  
 +        # Set once a LYWSD03MMC that sends no payload has been read over its
 +        # open GATT service, so that it keeps being polled
 +        self.poll_for_values = False
++        self._lywsd03mmc_last_poll = None
 +
          # The last service_info we saw that had a payload
          # We keep this to help in reauth flows where we want to reprocess and old
          # value with a new bindkey.
-@@ -2722,6 +2731,12 @@
+@@ -2722,6 +2732,16 @@
          device is working and online. If 24 hours has passed, it may be a good
          time to poll the device.
          """
 +        if self.device_id == 0x055B and (self.pending or self.poll_for_values):
 +            # A LYWSD03MMC on stock firmware 1.0.0_0109 or newer sends no payload
-+            # frame: its values are read over its open GATT service instead
-+            return last_poll is None or (
-+                time.monotonic() - last_poll
-+            ) > self.LYWSD03MMC_POLL_INTERVAL
++            # frame: its values are read over its open GATT service instead. The
++            # interval is kept here because the caller's last_poll argument has
++            # changed meaning between Home Assistant versions
++            return (
++                self._lywsd03mmc_last_poll is None
++                or time.monotonic() - self._lywsd03mmc_last_poll
++                > self.LYWSD03MMC_POLL_INTERVAL
++            )
          if self.pending:
              # Never need to poll if we are pending as we don't even know what
              # kind of device we are
-@@ -2736,6 +2751,27 @@
+@@ -2736,6 +2756,28 @@
          """
          Poll the device to retrieve any values we can't get from passive listening.
          """
 +        if self.device_id == 0x055B:
++            self._lywsd03mmc_last_poll = time.monotonic()
 +            client = await establish_connection(
 +                BleakClient, ble_device, ble_device.address
 +            )

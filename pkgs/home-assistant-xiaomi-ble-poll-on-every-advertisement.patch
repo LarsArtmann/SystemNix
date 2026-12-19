@@ -1,0 +1,45 @@
+--- a/homeassistant/components/xiaomi_ble/__init__.py
++++ b/homeassistant/components/xiaomi_ble/__init__.py
+@@ -9,11 +9,13 @@
+ from homeassistant.components.bluetooth import (
+     DOMAIN as BLUETOOTH_DOMAIN,
+     BluetoothScanningMode,
++    BluetoothChange,
+     BluetoothServiceInfoBleak,
+     async_ble_device_from_address,
++    async_register_advertisement_callback,
+ )
+ from homeassistant.const import Platform
+-from homeassistant.core import CoreState, HomeAssistant
++from homeassistant.core import CoreState, HomeAssistant, callback
+ from homeassistant.helpers import device_registry as dr
+ from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceRegistry
+ from homeassistant.helpers.dispatcher import async_dispatcher_send
+@@ -183,6 +185,27 @@
+     # only start after all platforms have had a chance to subscribe
+     entry.async_on_unload(coordinator.async_start())
+ 
++    @callback
++    def _async_check_poll_on_every_advertisement(
++        service_info: BluetoothServiceInfoBleak,
++    ) -> None:
++        """See if a sensor whose advertisement never changes is due for a poll."""
++        # The change-driven subscription above is dispatched once for a device that
++        # repeats one frame, so its poll could never be scheduled again
++        # The first frame reaches this path before the device is known
++        if getattr(data, "device_id", None) == 0x055B and (
++            data.pending or data.poll_for_values
++        ):
++            coordinator._async_handle_bluetooth_event(
++                service_info, BluetoothChange.ADVERTISEMENT
++            )
++
++    entry.async_on_unload(
++        async_register_advertisement_callback(
++            hass, _async_check_poll_on_every_advertisement, address
++        )
++    )
++
+ 
+ async def async_unload_entry(hass: HomeAssistant, entry: XiaomiBLEConfigEntry) -> None:
+     """Unload a config entry."""
