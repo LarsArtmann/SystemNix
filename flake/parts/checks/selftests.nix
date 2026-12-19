@@ -538,11 +538,12 @@
                 out="$2"
                 shift 2
                 status=0
+                # The extra arguments come last, so one of them can override a common one.
                 PATH="$scratch/systemctl-dir:$PATH" FINGERPRINT="$fingerprint" \
-                  "$python" "$script" "$@" --host 192.168.1.10 --identity /dev/null --fingerprint "$fingerprint" \
+                  "$python" "$script" --host 192.168.1.10 --identity /dev/null --fingerprint "$fingerprint" \
                     --title Television --permissions LAUNCH,CONTROL_AUDIO \
                     --ssh "$scratch/bin/ssh" --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" \
-                    > "$out" 2>&1 || status=$?
+                    "$@" > "$out" 2>&1 || status=$?
                 if [ "$status" != "$want" ]; then
                   echo "exit $status, wanted $want"
                   cat "$out"
@@ -586,8 +587,11 @@
               assert len(entry["entry_id"]) == 26 and entry["entry_id"].isalnum(), entry["entry_id"]
               CHECK
               grep -q -- "-a com.webos.service.secondscreen.gateway luna://com.palm.db/put" "$LOG"
-              grep -q -- "-o StrictHostKeyChecking=yes" "$LOG"
-              grep -q -- "-tt" "$LOG"
+              # The fake logs one argument per line: the options are each their own line.
+              grep -q -x -- "StrictHostKeyChecking=yes" "$LOG"
+              grep -q -x -- "BatchMode=yes" "$LOG"
+              grep -q -x -- "-tt" "$LOG"
+              grep -q -- "^UserKnownHostsFile=" "$LOG"
 
               # A second run changes nothing and says nothing.
               sleep 1
