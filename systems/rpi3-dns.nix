@@ -58,6 +58,14 @@ nixpkgs.lib.nixosSystem {
     # subset here renders a valid manifest (integration entries absent).
     inputs.self.nixosModules.integration-manifest
     inputs.self.nixosModules.dns-failover
+    # The LAN time server (docs/services/time-server.md): chrony answers NTP
+    # on UDP 123 for the LAN, over the three public addresses the platform
+    # names. The Pi has no RTC, so the upstream module's RTC tracking is off.
+    inputs.self.nixosModules.time-server
+    {
+      services.time-server.enable = true;
+      services.chrony.enableRTCTrimming = false;
+    }
     # NetBird mesh client (2026-12-07): the Pi joins the same self-hosted
     # control plane as evo-x2, so VPN clients reach the failover resolver and
     # the owner can SSH to it off-LAN. Multi-host ready by construction

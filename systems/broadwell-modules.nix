@@ -55,8 +55,11 @@ in
       system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
     }
     ../platforms/nixos/broadwell/default.nix
+    # The LAN time server's client half (docs/services/time-server.md).
+    inputs.self.nixosModules.time-server
     {
       broadwell.desktop.enable = profile == "system";
+      services.time-server.client.enable = true;
       # Both profiles, so the VM test boots the address configuration the
       # installed machine runs (tests/test-broadwell-boot.nix).
       broadwell.staticAddress.enable = true;

@@ -45,11 +45,16 @@ in
       system.configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
     }
     ../platforms/nixos/kaby/default.nix
+    # The LAN time server's client half (docs/services/time-server.md).
+    inputs.self.nixosModules.time-server
     # The image stays on DHCP and without crush: the installer must come up
     # on any network, and it has no host key, so it could not read a secret.
+    # For the same reason only the installed machine lists the LAN time
+    # server first.
     {
       kaby.staticAddress.enable = !isIso;
       kaby.crush.enable = !isIso;
+      services.time-server.client.enable = !isIso;
     }
   ]
   # The installed configuration is the only profile that may mount labelled
