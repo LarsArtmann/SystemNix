@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# @description Puts SystemNix's files on the rooted television and reads every one of them back
+# shellcheck shell=bash
+
+function usage() {
+    cat <<'USAGE'
+television-apply: the rooted television, as SystemNix declares it
+
+  --host <address>    the television (default: its host record, baked in by the tree)
+  --identity <file>   a key whose public half may enter; repeatable (default: ~/.ssh/id_ed25519)
+  --check             compare only: write nothing, exit 1 on any difference
+  -h, --help          this text
+
+It puts the boot hook, the dnsblockd certificate and the public keys on the television, asks the Homebrew
+Channel to keep LG's updates blocked, runs the hook there and reads each of them back. The key file on the
+television holds exactly the keys named here: one given by hand is replaced.
+USAGE
+}
+
+function die() {
+    printf 'television-apply: %s\n' "$*" >&2
+    exit 1
+}
+
+host="${TELEVISION_HOST:-}"
+identities=()
+mode=apply
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --host)
+            [[ $# -ge 2 ]] || die "--host needs an address"
+            host="$2"
+            shift 2
+            ;;
+        --identity)
+            [[ $# -ge 2 ]] || die "--identity needs a file"
+            identities+=("$2")
+            shift 2
+            ;;
+        --check)
+            mode=check
+            shift
+            ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            die "unknown argument: $1 (try --help)"
+            ;;
+    esac
+done
+[[ -n "$host" ]] || die "--host is required (try --help)"
+(( ${#identities[@]} > 0 )) || identities=("${HOME}/.ssh/id_ed25519")
+
+files="${TELEVISION_FILES:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../share/television}"
+[[ -r $files/50-systemnix && -r $files/dnsblockd-ca.pem && -r $files/host-key.sha256 ]] || die "missing files beside the script: $files"
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+: > "$work/authorized_keys"
+for identity in "${identities[@]}"; do
+    [[ -r $identity && -r ${identity}.pub ]] || die "cannot read the key $identity and its .pub file"
+    [[ -s ${identity}.pub ]] || die "${identity}.pub is empty"
+    tr -d '\n' < "${identity}.pub" >> "$work/authorized_keys"
+    printf '\n' >> "$work/authorized_keys"
+done
+
+# The television proves its identity before anything is sent: the host key it presents against the fingerprint in the tree.
+if ! ssh-keyscan -T 6 -t ed25519 "$host" > "$work/known_hosts" 2> /dev/null; then
+    die "no SSH answer from $host"
+fi
+presented="$(ssh-keygen -lf "$work/known_hosts" -E sha256 | awk '{print $2}')"
+expected="$(tr -d ' \t\n' < "$files/host-key.sha256")"
+[[ -n $presented ]] || die "the key scan of $host gave no key"
+[[ $presented == "$expected" ]] || die "$host presents host key $presented, the tree says $expected: nothing was sent"
+
+ssh_options=(-i "$identity" -o "UserKnownHostsFile=$work/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR)
+
+function on_television() {
+    # The words are meant to expand here: the arguments are formed on this host and sent as they are.
+    # shellcheck disable=SC2029
+    ssh "${ssh_options[@]}" "root@$host" "$@"
+}
+
+function read_state() {
+    # One "name value" line per fact, read on the television.
+    on_television 'sh -s' <<'REMOTE'
+hook_sha=$(sha256sum /var/lib/webosbrew/init.d/50-systemnix 2>/dev/null | cut -c1-64)
+ca_sha=$(sha256sum /var/lib/webosbrew/systemnix/dnsblockd-ca.pem 2>/dev/null | cut -c1-64)
+stamp=$(cat /var/lib/webosbrew/systemnix-boot-stamp 2>/dev/null)
+rules=$(iptables -S 2>/dev/null | grep -c -E '^-A SYSTEMNIX')
+telnet_rule=$(iptables -S SYSTEMNIX_IN 2>/dev/null | grep -c -E -- "^-A SYSTEMNIX_IN ! -s @ownerBox@/32 -p tcp -m tcp --dport 23 -j DROP\$")
+dns_rule=$(iptables -S SYSTEMNIX_OUT 2>/dev/null | grep -c -E -- '-d @dns@/32 -j RETURN')
+dropbear=$(pidof dropbear 2>/dev/null | wc -w)
+insecure=0
+for pid in $(pidof dropbear 2>/dev/null); do
+    tr '\000' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q ' -s ' || insecure=$((insecure + 1))
+done
+if mountpoint -q /etc/ssl/certs; then store=mounted; else store=plain; fi
+if test -e /var/luna/preferences/webosbrew_block_updates; then updates=blocked; else updates=allowed; fi
+update_hosts=$(grep -c lge.com /etc/hosts 2>/dev/null)
+key_sha=$(sha256sum /home/root/.ssh/authorized_keys 2>/dev/null | cut -c1-64)
+printf 'hook %s\nca %s\nstamp %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nstore %s\nupdates %s\nupdate_hosts %s\nkeys %s\n' \
+    "$hook_sha" "$ca_sha" "$stamp" "$rules" "$telnet_rule" "$dns_rule" "$dropbear" "$insecure" "$store" "$updates" "$update_hosts" "$key_sha"
+REMOTE
+}
+
+declare -A state=()
+differences=0
+
+function load_state() {
+    local line
+    state=()
+    while read -r line; do
+        state["${line%% *}"]="${line#* }"
+    done < <(read_state)
+}
+
+function expect() {
+    # expect <name> <wanted>: one fact of the television against what this tree carries.
+    local got="${state[$1]-<not read>}"
+    if [[ $got == "$2" ]]; then
+        printf 'ok    %-13s %s\n' "$1" "$got"
+    else
+        printf 'DIFF  %-13s television: %s, tree: %s\n' "$1" "$got" "$2"
+        differences=1
+    fi
+}
+
+function expect_at_least() {
+    # expect_at_least <name> <minimum>: a count that may grow.
+    local got="${state[$1]-<not read>}"
+    if [[ $got =~ ^[0-9]+$ ]] && (( got >= $2 )); then
+        printf 'ok    %-13s %s\n' "$1" "$got"
+    else
+        printf 'DIFF  %-13s television: %s, tree: at least %s\n' "$1" "$got" "$2"
+        differences=1
+    fi
+}
+
+function check_bundle() {
+    # The two-places-one-CA rule, read at apply time: this host's dnsblockd authority against the one the tree carries.
+    local bundle=/etc/ssl/certs/ca-certificates.crt pem subject theirs ours found=0
+    if [[ ! -r $bundle ]]; then
+        printf 'note  this host has no trust bundle at %s: nothing to compare\n' "$bundle"
+        return 0
+    fi
+    awk -v dir="$work" '/^-----BEGIN (TRUSTED )?CERTIFICATE-----/ { n += 1; out = dir "/cert-" n ".pem" } n { print > out }' "$bundle"
+    for pem in "$work"/cert-*.pem; do
+        subject="$(openssl x509 -noout -subject -in "$pem" 2> /dev/null || true)"
+        [[ $subject == *"CN = dnsblockd-CA"* || $subject == *"CN=dnsblockd-CA"* ]] || continue
+        found=1
+        theirs="$(openssl x509 -noout -fingerprint -sha256 -in "$pem" | sed 's/^.*=//')"
+        ours="$(openssl x509 -noout -fingerprint -sha256 -in "$files/dnsblockd-ca.pem" | sed 's/^.*=//')"
+        [[ $theirs == "$ours" ]] || die "this host's dnsblockd authority differs from pkgs/television/dnsblockd-ca.pem: the tree must follow the rotation first"
+    done
+    if (( found )); then
+        printf 'ok    %-13s this host trusts the authority the tree carries\n' "certificate"
+    else
+        printf 'note  %-13s this host does not trust a dnsblockd authority: not compared\n' "certificate"
+    fi
+}
+
+if [[ $mode == apply ]]; then
+    check_bundle
+    load_state
+    stamp_before="${state[stamp]-}"
+
+    on_television 'mkdir -p /var/lib/webosbrew/systemnix /var/lib/webosbrew/init.d /home/root/.ssh && chmod 700 /home/root/.ssh'
+    on_television 'cat > /var/lib/webosbrew/systemnix/dnsblockd-ca.pem && chmod 644 /var/lib/webosbrew/systemnix/dnsblockd-ca.pem' < "$files/dnsblockd-ca.pem"
+    on_television 'cat > /var/lib/webosbrew/init.d/50-systemnix && chmod 755 /var/lib/webosbrew/init.d/50-systemnix' < "$files/50-systemnix"
+    on_television 'umask 077 && cat > /home/root/.ssh/authorized_keys.new && mv /home/root/.ssh/authorized_keys.new /home/root/.ssh/authorized_keys' < "$work/authorized_keys"
+    on_television "luna-send -f -n 1 luna://org.webosbrew.hbchannel.service/setConfiguration '{\"blockUpdates\": true}' > /dev/null 2>&1 || true"
+    on_television 'nohup sh /var/lib/webosbrew/init.d/50-systemnix > /tmp/systemnix-hook.log 2>&1 < /dev/null &'
+    sleep 4
+    printf 'applied to %s at %s\n' "$host" "$(date '+%F %T')"
+fi
+
+load_state
+if [[ $mode == apply ]]; then
+    if [[ -n ${state[stamp]-} && ${state[stamp]} != "$stamp_before" ]]; then
+        printf 'ok    %-13s %s\n' "hook ran" "${state[stamp]}"
+    else
+        printf 'DIFF  %-13s the stamp did not move: the hook did not finish\n' "hook ran"
+        differences=1
+    fi
+fi
+expect hook "$(sha256sum "$files/50-systemnix" | cut -c1-64)"
+expect ca "$(sha256sum "$files/dnsblockd-ca.pem" | cut -c1-64)"
+expect keys "$(sha256sum "$work/authorized_keys" | cut -c1-64)"
+expect updates blocked
+expect_at_least update_hosts 2
+expect rules 6
+expect telnet_rule 1
+expect dns_rule 1
+expect_at_least dropbear 1
+expect insecure 0
+expect store mounted
+hook_log="$(on_television 'cat /tmp/systemnix-hook.log 2>/dev/null')"
+if [[ -z $hook_log ]]; then
+    printf 'ok    %-13s empty\n' "hook log"
+else
+    printf 'DIFF  %-13s %s\n' "hook log" "$hook_log"
+    differences=1
+fi
+
+if (( differences )); then
+    printf 'television-apply: %s\n' "$host differs from the tree (see the DIFF lines)" >&2
+else
+    printf 'television-apply: %s carries what the tree carries (%s)\n' "$host" "$mode"
+fi
+exit "$differences"

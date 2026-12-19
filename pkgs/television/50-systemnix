@@ -1,0 +1,71 @@
+#!/bin/sh
+# 50-systemnix: the Homebrew Channel runs every executable in /var/lib/webosbrew/init.d at each boot, as root,
+# after its own startup.sh, which opened a root shell on port 23 and started an SSH daemon that also takes passwords.
+# SystemNix carries this file (pkgs/television/50-systemnix): `nix run .#television` puts it here and reads it back.
+HBC=/media/developer/apps/usr/palm/services/org.webosbrew.hbchannel.service
+DNS=@dns@
+OWNER_BOX=@ownerBox@
+
+# DNS leaves the television for dnsblockd only: every other destination on port 53 is refused (this firewall cannot
+# redirect), and so is DNS over TLS.
+iptables -N SYSTEMNIX_OUT 2>/dev/null
+iptables -F SYSTEMNIX_OUT
+iptables -C OUTPUT -j SYSTEMNIX_OUT 2>/dev/null || iptables -I OUTPUT 1 -j SYSTEMNIX_OUT
+iptables -A SYSTEMNIX_OUT -o lo -j RETURN
+iptables -A SYSTEMNIX_OUT -d "$DNS" -j RETURN
+for p in udp tcp; do
+    iptables -A SYSTEMNIX_OUT -p "$p" --dport 53 -j REJECT
+done
+iptables -A SYSTEMNIX_OUT -p tcp --dport 853 -j REJECT
+# an earlier version tried to redirect; remove what it left
+iptables -t nat -D OUTPUT -j SYSTEMNIX_DNS 2>/dev/null
+iptables -t nat -F SYSTEMNIX_DNS 2>/dev/null
+iptables -t nat -X SYSTEMNIX_DNS 2>/dev/null
+
+# The root shell of the Homebrew Channel (telnet, port 23) answers evo-x2 only. It is the fallback door for the day
+# SSH fails; `touch /var/luna/preferences/webosbrew_telnet_disabled` ends it from the next boot on.
+iptables -N SYSTEMNIX_IN 2>/dev/null
+iptables -F SYSTEMNIX_IN
+iptables -C INPUT -j SYSTEMNIX_IN 2>/dev/null || iptables -I INPUT 1 -j SYSTEMNIX_IN
+iptables -A SYSTEMNIX_IN -p tcp --dport 23 ! -s "$OWNER_BOX" -j DROP
+
+# SSH with the key only. The daemon is replaced only while none runs or one runs that takes passwords; the swap runs
+# detached, so it cannot cut the session this script runs in.
+mkdir -p /var/lib/webosbrew/sshd
+insecure=0
+pidof dropbear >/dev/null 2>&1 || insecure=1
+for pid in $(pidof dropbear); do
+    tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q ' -s ' || insecure=1
+done
+if [ "$insecure" = 1 ]; then
+    (
+        kill $(pidof dropbear) 2>/dev/null
+        sleep 1
+        "$HBC/bin/dropbear" -R -s -p 22 -P /var/run/dropbear.pid
+    ) >/dev/null 2>&1 </dev/null &
+fi
+
+# The certificate authority of dnsblockd on evo-x2: the block page answers HTTPS with certificates minted from it.
+# The system store sits on a read-only image, so a copy with the authority added is mounted over the folder. A copy
+# of an earlier run is never the source: the overlay is unmounted first.
+CA=/var/lib/webosbrew/systemnix/dnsblockd-ca.pem
+STORE=/tmp/systemnix-certs
+if [ -r "$CA" ]; then
+    if mountpoint -q /etc/ssl/certs; then
+        umount /etc/ssl/certs 2>/dev/null || umount -l /etc/ssl/certs
+    fi
+    if mountpoint -q /etc/ssl/certs; then
+        : # the overlay of the earlier run stays as it is
+    else
+        rm -rf "$STORE"
+        mkdir -p "$STORE"
+        cp -a /etc/ssl/certs/. "$STORE/"
+        cp "$CA" "$STORE/dnsblockd-CA.pem"
+        printf '\n# dnsblockd-CA of evo-x2 (SystemNix)\n' >> "$STORE/ca-certificates.crt"
+        cat "$CA" >> "$STORE/ca-certificates.crt"
+        h=$(openssl x509 -hash -noout -in "$CA" 2>/dev/null) && ln -sf dnsblockd-CA.pem "$STORE/$h.0"
+        mount --bind "$STORE" /etc/ssl/certs
+    fi
+fi
+
+date '+%F %T' > /var/lib/webosbrew/systemnix-boot-stamp
