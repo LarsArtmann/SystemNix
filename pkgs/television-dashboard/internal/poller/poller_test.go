@@ -431,7 +431,7 @@ func TestDescribeNamesTheSnapshot(t *testing.T) {
 	if got := snapshot.Describe(); got != "snapshot version 7, 2 bytes, ready true" {
 		t.Errorf("%q", got)
 	}
-	if !(Snapshot{JSON: []byte("{}"), Ready: false}).IsReady() || (Snapshot{Ready: true}).IsReady() {
+	if (Snapshot{JSON: []byte("{}"), Ready: false}).IsReady() || (Snapshot{Ready: true}).IsReady() {
 		t.Errorf("ready needs an answer and a picture")
 	}
 }

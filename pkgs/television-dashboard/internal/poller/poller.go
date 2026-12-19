@@ -212,11 +212,17 @@ func (p *Poller) compose(now time.Time) {
 	}
 	text := string(raw)
 	if text == p.previous {
-		p.snapshot.Ready = p.statesError == ""
+		p.snapshot.Ready = p.answered()
 		return
 	}
 	p.previous = text
-	p.snapshot = Snapshot{JSON: raw, Ready: p.statesError == "", Version: p.snapshot.Version + 1}
+	p.snapshot = Snapshot{JSON: raw, Ready: p.answered(), Version: p.snapshot.Version + 1}
+}
+
+// answered says whether Home Assistant confirmed the figures: it answered the
+// last request, and it answered once.
+func (p *Poller) answered() bool {
+	return p.statesError == "" && !p.statesAt.IsZero()
 }
 
 func (p *Poller) zone() *time.Location {
