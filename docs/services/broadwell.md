@@ -515,8 +515,9 @@ read the daemon connected on every run, and it logged nothing for the rest of th
 as a `test` at 01:37 and made the boot default at 09:25 (generation 11: commit `86ccaf98c` plus the fix as a patch,
 built in a clean worktree while the auto-commit daemon was down, from 00:57 to 01:39; master holds the fix in full
 from `b95cdc63f` on). A `switch` at 11:10 from master (`0c5377d6b`, generation 12) replaced it: all four checks green
-there, `verify` against the pinned toplevel PASS with 110 `ok` and no `FAIL`, with `--calls` 112. The timer ran every five minutes from 00:57 through the night: `Connected` in the state file
-at every read, no alert, no restart; the daemon has run since 00:37:32.
+there, `verify` against the pinned toplevel PASS with 110 `ok` and no `FAIL`, with `--calls` 112.
+The timer ran every five minutes from 00:57 through the night: `Connected` in the state file at every read, no
+alert, no restart; the daemon has run since 00:37:32.
 
 The first verdict with the new script failed on a line of another section, the runner's: thirty-three errors in its
 journal since 01:09, all of evo-x2's own absences (its switch at 01:36, a stall of a minute at 03:44), the last at
