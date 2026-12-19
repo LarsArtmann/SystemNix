@@ -311,7 +311,7 @@ fetch_assets() {
 
 run_join() {
   local work=$1 tol=$2 gstol=$3
-  awk -F'\t' -v B64="$B64" -v tol="$tol" -v gstol="$gstol" -v maxfail="$MAX_FAIL" -v CONVFMT=%.12g "${AWK_FUNCS}'
+  awk -F'\t' -v B64="$B64" -v tol="$tol" -v gstol="$gstol" -v maxfail="$MAX_FAIL" -v CONVFMT=%.12g "${AWK_FUNCS}"'
     function fail(cls, path, detail) {
       nfail[cls]++
       if (shown < maxfail) { shown++; print "FAIL [" cls "] " path ": " detail }
