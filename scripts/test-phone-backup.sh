@@ -325,7 +325,7 @@ do_pull() {
 pull_calls() {
   local calls=0
   if [ -f "$cfg/pull-calls" ]; then
-    while IFS= read -r calls; do :; done <"$cfg/pull-calls"
+    read -r calls <"$cfg/pull-calls" || calls=0
   fi
   printf '%s\n' "$calls"
 }
