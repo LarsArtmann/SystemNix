@@ -455,6 +455,18 @@ _: {
         };
       };
 
+      options.services.home-assistant.televisionScript = lib.mkOption {
+        type = lib.types.package;
+        internal = true;
+        readOnly = true;
+        default = televisionScript;
+        description = ''
+          The script that pairs the television and seeds its config entry.
+          Internal: the selftest in flake/parts/checks/selftests.nix runs it
+          directly.
+        '';
+      };
+
       config = lib.mkIf (config.services.home-assistant.enable && cfg.enable) {
         services.home-assistant.extraComponents = [ "webostv" ];
 
