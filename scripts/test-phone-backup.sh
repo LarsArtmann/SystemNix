@@ -126,6 +126,37 @@ verdict_state() {
   return 0
 }
 
+expect_le() {
+  if [ "$1" -le "$2" ]; then echo "  ok   $3"; else fail "$3 (got: $1, at most: $2)"; fi
+}
+
+# Two files with the same bytes.
+expect_same() {
+  if cmp -s -- "$1" "$2"; then echo "  ok   $3"; else fail "$3 ($1 and $2 differ)"; fi
+}
+
+# The regular files under a directory, by count (a name with a newline is
+# one file).
+count_files() {
+  local total=0 entry
+  while IFS= read -r -d '' entry; do
+    total=$((total + 1))
+  done < <(find "$1" -type f -print0 2>/dev/null)
+  printf '%s\n' "$total"
+}
+
+# How many lines of a file end with ": OK", what sha256sum -c prints for a
+# file whose bytes are the ones its manifest names.
+count_ok() {
+  local total=0 line
+  while IFS= read -r line; do
+    case "$line" in
+    *": OK") total=$((total + 1)) ;;
+    esac
+  done <"$1"
+  printf '%s\n' "$total"
+}
+
 # ---- the fake adb ----
 
 make_fake_adb() {
@@ -467,7 +498,7 @@ make_phone_tree() {
   printf 'split apk' >"$root/../data-app/~~aA==/com.fixture.app-bB==/split_config.arm64_v8a.apk"
 }
 
-CASE_DIR="" CASE_OUT="" CASE_RC=0 RUN_N=0
+CASE_DIR="" CASE_OUT="" CASE_RC=0 RUN_N=0 DEST=""
 
 new_case() {
   CASE_DIR="$WORK/$1"
@@ -477,10 +508,28 @@ new_case() {
   mkdir -p "$CASE_DIR/phone" "$CASE_DIR/pool" "$CASE_DIR/logs"
   make_phone_tree "$CASE_DIR/phone"
   echo device >"$CASE_DIR/state"
+  default_dest
 }
 
-# One run of the tool. The arguments are VAR=value assignments and options
-# of the tool, and come last, so a case can override anything set here.
+# Where a run of this case lands when the case does not name a directory.
+default_dest() {
+  DEST="$CASE_DIR/pool/fixture-phone/$(date +%F)"
+}
+
+# The environment of every run: the fake phone and its refusal lists, a
+# watchdog that bites after 2 s, and the case's own directories.
+backup_env() {
+  env PHONE_BACKUP_ADB="$FAKE_ADB" FAKE_PHONE_ROOT="$CASE_DIR/phone" FAKE_PHONE_DIR="$CASE_DIR" \
+    FAKE_PHONE_DENIED="$CASE_DIR/denied.txt" FAKE_PHONE_HIDDEN="$CASE_DIR/hidden.txt" \
+    FAKE_PHONE_REFUSED="$CASE_DIR/refused.txt" FAKE_STALL_SLEEP=6 \
+    PHONE_BACKUP_LOG_DIR="$CASE_DIR/logs" PHONE_BACKUP_POOL_ROOT="$CASE_DIR/pool" \
+    PHONE_BACKUP_NAME=fixture-phone PHONE_BACKUP_STALL_SECONDS=2 PHONE_BACKUP_SAMPLE_SECONDS=0.2 \
+    "$@"
+}
+
+# One run of the tool, in the foreground. The arguments are VAR=value
+# assignments and options of the tool, and come last, so a case can override
+# anything set here.
 run_backup() {
   local assignments=() options=() argument
   for argument in "$@"; do
@@ -492,14 +541,21 @@ run_backup() {
   RUN_N=$((RUN_N + 1))
   CASE_OUT="$CASE_DIR/stdout-$RUN_N.txt"
   CASE_RC=0
-  env PHONE_BACKUP_ADB="$FAKE_ADB" FAKE_PHONE_ROOT="$CASE_DIR/phone" FAKE_PHONE_DIR="$CASE_DIR" \
-    FAKE_PHONE_DENIED="$CASE_DIR/denied.txt" FAKE_PHONE_HIDDEN="$CASE_DIR/hidden.txt" \
-    FAKE_STALL_SLEEP=6 PHONE_BACKUP_LOG_DIR="$CASE_DIR/logs" PHONE_BACKUP_POOL_ROOT="$CASE_DIR/pool" \
-    PHONE_BACKUP_NAME=fixture-phone PHONE_BACKUP_STALL_SECONDS=2 PHONE_BACKUP_SAMPLE_SECONDS=0.2 \
-    "${assignments[@]}" bash "$BACKUP_SCRIPT" "${options[@]}" >"$CASE_OUT" 2>&1 || CASE_RC=$?
+  backup_env "${assignments[@]}" bash "$BACKUP_SCRIPT" "${options[@]}" >"$CASE_OUT" 2>&1 || CASE_RC=$?
 }
 
-DEST=""
+# What a case checks before it looks into the run directory. Without it
+# every later assertion would fail on a missing path and say nothing about
+# why; this prints the run's own words.
+expect_dest() {
+  if [ -d "$DEST/_meta" ]; then
+    echo "  ok   the run directory exists (${DEST#"$WORK/"}: exit code $CASE_RC)"
+  else
+    fail "the run directory was not made (${DEST#"$WORK/"}: exit code $CASE_RC)"
+    sed 's/^/       /' "$CASE_OUT"
+    return 1
+  fi
+}
 
 # ---- the cases ----
 
