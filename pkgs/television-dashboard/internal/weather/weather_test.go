@@ -122,8 +122,8 @@ func TestParseKeepsAnHourThatIsRunning(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if len(report.Hours) != 2 || report.Hours[0].Time.Hour() != 10 || report.Hours[0].Time.Day() != 19 || report.Hours[1].Time.Day() != 20 {
-		t.Errorf("kept %v", report.Hours)
+	if len(report.Hours) != 3 || report.Hours[0].Time.Hour() != 10 || report.Hours[0].Time.Day() != 19 || report.Hours[2].Time.Day() != 20 {
+		t.Errorf("kept %v, want ten, eleven and the first hour of tomorrow", report.Hours)
 	}
 }
 
