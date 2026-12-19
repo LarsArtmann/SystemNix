@@ -84,20 +84,22 @@ func TestParseReadsTheColumns(t *testing.T) {
 		t.Fatalf("Parse: %v", err)
 	}
 	current := report.Current
-	if current.Time != time.Date(2026, 12, 19, 10, 15, 0, 0, zone) {
+	if !current.Time.Equal(time.Date(2026, 12, 19, 10, 15, 0, 0, zone)) {
 		t.Errorf("current time %s", current.Time)
 	}
 	if current.Temperature != 3.4 || current.Apparent != 1.0 || current.Humidity != 87 || !current.IsDay || current.Code != 3 || current.WindSpeed != 9.8 {
 		t.Errorf("current %+v", current)
 	}
-	if len(report.Hours) != 4 {
-		t.Fatalf("kept %d hours, want the four from ten o'clock on: %v", len(report.Hours), report.Hours)
+	// The answer holds eight, nine, ten and eleven o'clock today and midnight
+	// tomorrow; from the running hour on that is three.
+	if len(report.Hours) != 3 {
+		t.Fatalf("kept %d hours, want the three from ten o'clock on: %v", len(report.Hours), report.Hours)
 	}
 	first := report.Hours[0]
 	if first.Time.Hour() != 10 || first.Temperature != 3.4 || first.Rain != 0 || first.Code != 3 {
 		t.Errorf("the first hour kept is %+v", first)
 	}
-	if last := report.Hours[3]; last.Time.Day() != 20 || last.Rain != 3 || last.Code != 45 {
+	if last := report.Hours[2]; last.Time.Day() != 20 || last.Rain != 3 || last.Code != 45 {
 		t.Errorf("the last hour kept is %+v", last)
 	}
 	if report.Hours[1].Rain != 5 {
@@ -107,7 +109,7 @@ func TestParseReadsTheColumns(t *testing.T) {
 		t.Fatalf("kept %d days", len(report.Days))
 	}
 	today := report.Days[0]
-	if today.Date != time.Date(2026, 12, 19, 0, 0, 0, 0, zone) {
+	if !today.Date.Equal(time.Date(2026, 12, 19, 0, 0, 0, 0, zone)) {
 		t.Errorf("today %s", today.Date)
 	}
 	if today.Sunrise.Hour() != 7 || today.Sunset.Hour() != 15 || today.Max != 4 || today.Min != 2 || today.Rain != 90 || today.Code != 53 {
