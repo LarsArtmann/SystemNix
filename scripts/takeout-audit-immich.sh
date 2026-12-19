@@ -352,6 +352,12 @@ run_join() {
     }
     {
       total++
+      # one asset can be listed twice (Immich 3.4.3: the main listing already
+      # contains archived assets, and the archive listing returns them again;
+      # probe 2026-12-19, 1,400 of 1,400): every asset is judged once, by id
+      if ($2 != "" && ($2 in seenid)) { repeated++; next }
+      if ($2 != "") seenid[$2] = 1
+      assets++
       h = checksum_hex($1)
       if (h == "") { nochecksum++; next }
       if (!(h in msec)) { foreign++; next }
@@ -386,7 +392,7 @@ run_join() {
       for (i = 1; i <= nm; i++)
         if (!(order[i] in joined)) { miss++; fail("MISSING", mpath[order[i]], "content sha1 " order[i] " is in no Immich asset") }
       bad = miss + tdiff + tunread + gmiss + gdiff + ddiff + fdiff
-      printf "AUDIT media=%d joined=%d missing_in_immich=%d time_agree=%d time_differs=%d time_unreadable=%d time_no_sidecar=%d gps_sidecar=%d gps_agree=%d gps_missing=%d gps_differs=%d description_differs=%d favorite_differs=%d sidecar_archived=%d immich_assets=%d immich_without_checksum=%d immich_same_content_twice=%d immich_other_content=%d\n", nm, nj + 0, miss + 0, tagree + 0, tdiff + 0, tunread + 0, tnone + 0, gps + 0, gagree + 0, gmiss + 0, gdiff + 0, ddiff + 0, fdiff + 0, sarch + 0, total + 0, nochecksum + 0, twice + 0, foreign + 0
+      printf "AUDIT media=%d joined=%d missing_in_immich=%d time_agree=%d time_differs=%d time_unreadable=%d time_no_sidecar=%d gps_sidecar=%d gps_agree=%d gps_missing=%d gps_differs=%d description_differs=%d favorite_differs=%d sidecar_archived=%d immich_assets=%d immich_listing_repeats=%d immich_without_checksum=%d immich_same_content_twice=%d immich_other_content=%d\n", nm, nj + 0, miss + 0, tagree + 0, tdiff + 0, tunread + 0, tnone + 0, gps + 0, gagree + 0, gmiss + 0, gdiff + 0, ddiff + 0, fdiff + 0, sarch + 0, assets + 0, repeated + 0, nochecksum + 0, twice + 0, foreign + 0
       if (shown >= maxfail) printf "NOTE further failures are not listed (cap %d)\n", maxfail
       exit (bad > 0) ? 1 : 0
     }' "$work/media.tsv" "$work/assets.raw"
