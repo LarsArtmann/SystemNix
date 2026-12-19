@@ -84,11 +84,13 @@ type Poller struct {
 	statesAt      time.Time
 	statesError   string
 	configuration homeassistant.Configuration
+	place         bool
+	// placeError is why Home Assistant did not say where home is, or "".
+	placeError    string
 	// configTried and weatherTried are when the last request for each went
 	// out, answered or not: a failed one waits Retry, an answered one its
 	// cadence.
 	configTried  time.Time
-	place        bool
 	report       *weather.Report
 	weatherTried time.Time
 	weatherAt    time.Time
@@ -107,7 +109,8 @@ func New(assistant Assistant, forecast Forecaster, file layout.Layout, cadence C
 	return poller
 }
 
-// Current is the latest snapshot. Before the first round it is empty.
+// Current is the latest snapshot. Before the first round it is the waiting
+// snapshot: the screen's shape, every figure missing, and one line saying so.
 func (p *Poller) Current() Snapshot {
 	p.mu.Lock()
 	defer p.mu.Unlock()
