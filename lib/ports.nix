@@ -30,6 +30,10 @@
         dns-blocker-stats = 9090;
         dns-blocker-block = 8050;
 
+        # NTP (RFC 5905): chronyd on rpi3-dns answers UDP here for the LAN
+        # (modules/nixos/services/time-server.nix).
+        ntp = 123;
+
         forgejo = 3000;
 
         # NATS JetStream — the ADR-0009 mesh broker (services.nats, brought up
