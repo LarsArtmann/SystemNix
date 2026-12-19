@@ -455,6 +455,9 @@ done
 exec "$real" "${keep[@]}"
 STAT
   sed -i "s|@REAL_FIND@|$(command -v find)|; s|@REAL_STAT@|$(command -v stat)|" "$fake/devbin/find" "$fake/devbin/stat"
+  # The bash that runs this suite runs the three too: a build sandbox has no
+  # /usr/bin/env.
+  sed -i "1s|^#!.*|#!$BASH|" "$fake/bin/adb" "$fake/devbin/find" "$fake/devbin/stat"
   chmod +x "$fake/bin/adb" "$fake/devbin/find" "$fake/devbin/stat"
   FAKE_ADB="$fake/bin/adb"
 }
