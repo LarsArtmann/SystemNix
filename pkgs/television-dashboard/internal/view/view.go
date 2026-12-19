@@ -1,0 +1,384 @@
+// Package view turns what Home Assistant and the forecast service answer
+// into the words and figures the screen shows. The browser of a television
+// only places them: every decision about a value's shape is made here.
+package view
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/larsartmann/systemnix/television-dashboard/internal/homeassistant"
+	"github.com/larsartmann/systemnix/television-dashboard/internal/layout"
+	"github.com/larsartmann/systemnix/television-dashboard/internal/weather"
+)
+
+// Missing is what the screen shows for a value Home Assistant does not have.
+const Missing = "—"
+
+// Reading is one figure, ready to show. A state that is text (a display
+// "showing") has no unit.
+type Reading struct {
+	Entity string `json:"entity"`
+	Label  string `json:"label"`
+	Value  string `json:"value"`
+	Unit   string `json:"unit"`
+}
+
+// Group is one set of readings that belongs together.
+type Group struct {
+	Name     string    `json:"name"`
+	Readings []Reading `json:"readings"`
+}
+
+// Toggle is one button that switches an entity.
+type Toggle struct {
+	Entity    string `json:"entity"`
+	Label     string `json:"label"`
+	On        bool   `json:"on"`
+	Available bool   `json:"available"`
+}
+
+// Script is one button that runs a script.
+type Script struct {
+	Entity    string `json:"entity"`
+	Label     string `json:"label"`
+	Available bool   `json:"available"`
+}
+
+// Announce is the field that speaks a text through a script.
+type Announce struct {
+	Label string `json:"label"`
+}
+
+// Media is the media player the buttons drive.
+type Media struct {
+	Entity string `json:"entity"`
+	Label  string `json:"label"`
+	State  string `json:"state"`
+	// On is true while the player is not off.
+	On    bool `json:"on"`
+	Muted bool `json:"muted"`
+	// Volume in percent, or -1 when the player does not say.
+	Volume int    `json:"volume"`
+	Title  string `json:"title"`
+	Artist string `json:"artist"`
+	App    string `json:"app"`
+}
+
+// Hour is one hour of the forecast.
+type Hour struct {
+	Time        string `json:"time"`
+	Temperature string `json:"temperature"`
+	Words       string `json:"words"`
+	Rain        int    `json:"rain"`
+}
+
+// Day is one day of the forecast.
+type Day struct {
+	Name  string `json:"name"`
+	Words string `json:"words"`
+	Range string `json:"range"`
+	Rain  int    `json:"rain"`
+}
+
+// Weather is the forecast, in words. Available is false until the first
+// answer arrived.
+type Weather struct {
+	Available   bool   `json:"available"`
+	Temperature string `json:"temperature"`
+	Apparent    string `json:"apparent"`
+	Words       string `json:"words"`
+	Summary     string `json:"summary"`
+	Humidity    int    `json:"humidity"`
+	Wind        string `json:"wind"`
+	Daylight    string `json:"daylight"`
+	Hours       []Hour `json:"hours"`
+	Days        []Day  `json:"days"`
+}
+
+// Model is everything on the screen, in the shape the browser reads.
+type Model struct {
+	// Generated is the clock of the server when the model was made, as an
+	// RFC 3339 moment: the browser shows the server's time, not its own.
+	Generated string    `json:"generated"`
+	Title     string    `json:"title"`
+	Groups    []Group   `json:"groups"`
+	Toggles   []Toggle  `json:"toggles"`
+	Scripts   []Script  `json:"scripts"`
+	Announce  *Announce `json:"announce"`
+	Media     *Media    `json:"media"`
+	Weather   Weather   `json:"weather"`
+	Problems  []string  `json:"problems"`
+}
+
+// Source is what the model is made from: the layout, what Home Assistant
+// answered last, its time zone, the forecast and what is wrong.
+type Source struct {
+	Layout   layout.Layout
+	States   map[string]homeassistant.State
+	Zone     *time.Location
+	Forecast *weather.Report
+	Problems []string
+	Now      time.Time
+}
+
+// Build makes the model.
+func Build(source Source) Model {
+	zone := source.Zone
+	if zone == nil {
+		zone = time.Local
+	}
+	model := Model{
+		Generated: source.Now.Format(time.RFC3339),
+		Title:     source.Layout.Title,
+		Problems:  append([]string(nil), source.Problems...),
+		Weather:   Weather{},
+	}
+	for _, group := range source.Layout.Groups {
+		shown := Group{Name: group.Name}
+		for _, reading := range group.Readings {
+			state, _ := source.States[reading.Entity]
+			value, unit := FormatValue(state, zone)
+			shown.Readings = append(shown.Readings, Reading{
+				Entity: reading.Entity,
+				Label:  source.Layout.Label(group.Readings, reading.Entity, state.FriendlyName()),
+				Value:  value,
+				Unit:   unit,
+			})
+		}
+		model.Groups = append(model.Groups, shown)
+	}
+	for _, toggle := range source.Layout.Toggles {
+		state, ok := source.States[toggle.Entity]
+		model.Toggles = append(model.Toggles, Toggle{
+			Entity:    toggle.Entity,
+			Label:     source.Layout.Label(source.Layout.Toggles, toggle.Entity, state.FriendlyName()),
+			On:        state.State == "on",
+			Available: ok && state.HasValue(),
+		})
+	}
+	for _, script := range source.Layout.Scripts {
+		state, ok := source.States[script.Entity]
+		model.Scripts = append(model.Scripts, Script{
+			Entity:    script.Entity,
+			Label:     source.Layout.Label(source.Layout.Scripts, script.Entity, state.FriendlyName()),
+			Available: ok,
+		})
+	}
+	if source.Layout.Announce != nil {
+		label := source.Layout.Announce.Label
+		if label == "" {
+			label = "Say it on the speaker"
+		}
+		model.Announce = &Announce{Label: label}
+	}
+	if source.Layout.MediaPlayer != "" {
+		model.Media = buildMedia(source.Layout.MediaPlayer, source.States)
+	}
+	if source.Layout.Weather {
+		model.Weather = BuildWeather(source.Forecast, zone, source.Now)
+	}
+	return model
+}
+
+func buildMedia(entity string, states map[string]homeassistant.State) *Media {
+	state := states[entity]
+	media := &Media{Entity: entity, Label: state.FriendlyName(), Volume: -1}
+	if !state.HasValue() {
+		media.State = "unavailable"
+		return media
+	}
+	media.State = state.State
+	media.On = state.State != "off" && state.State != "standby"
+	if level, ok := state.Attributes["volume_level"].(float64); ok {
+		media.Volume = int(math.Round(level*100 + 0.5))
+	}
+	if muted, ok := state.Attributes["is_volume_muted"].(bool); ok {
+		media.Muted = muted
+	}
+	media.Title = state.Attribute("media_title")
+	media.Artist = state.Attribute("media_artist")
+	media.App = state.Attribute("app_name")
+	return media
+}
+
+// FormatValue is the figure of one state in the shape a person reads:
+// "19.7 W", "134 W", "21 min", "05:08", "showing". A state without a value
+// is Missing.
+func FormatValue(state homeassistant.State, zone *time.Location) (string, string) {
+	if !state.HasValue() {
+		return Missing, ""
+	}
+	unit := state.Unit()
+	class := state.DeviceClass()
+	if class == "timestamp" || unit == "ISO8601" {
+		if moment, err := time.Parse(time.RFC3339Nano, state.State); err == nil {
+			return FormatMoment(moment.In(zone)), ""
+		}
+	}
+	if class == "date" {
+		if moment, err := time.Parse("2006-01-02", state.State); err == nil {
+			return moment.Format("2 Jan"), ""
+		}
+	}
+	value, err := strconv.ParseFloat(strings.TrimSpace(state.State), 64)
+	if err != nil {
+		return state.State, ""
+	}
+	if class == "duration" || unit == "h" || unit == "min" || unit == "s" {
+		return FormatDuration(value, unit), ""
+	}
+	switch unit {
+	case "W":
+		if math.Abs(value) >= 1000 {
+			return Fixed(value/1000, 2), "kW"
+		}
+		return Number(value), unit
+	case "kWh", "PLN", "PLN/kWh", "kcal", "kcal/day":
+		return Fixed(value, 2), unit
+	case "°C", "°F":
+		return Fixed(value, 1), unit
+	}
+	if unit == "" {
+		return Number(value), ""
+	}
+	return Number(value), unit
+}
+
+// FormatMoment is a moment on the screen: a clock time while it is today,
+// the weekday with it in the same week, the date with it before that.
+func FormatMoment(moment time.Time) string {
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	day := time.Date(moment.Year(), moment.Month(), moment.Day(), 0, 0, 0, 0, moment.Location())
+	switch {
+	case day.Equal(today):
+		return moment.Format("15:04")
+	case day.After(today) && day.Before(today.AddDate(0, 0, 7)), day.Before(today) && day.After(today.AddDate(0, 0, -6)):
+		return moment.Format("Mon 15:04")
+	case moment.Year() == now.Year():
+		return moment.Format("2 Jan 15:04")
+	}
+	return moment.Format("2 Jan 2006")
+}
+
+// FormatDuration is a length of time in the unit Home Assistant keeps it
+// (hours, minutes or seconds), shown in the unit a person reads it in.
+func FormatDuration(value float64, unit string) string {
+	var minutes float64
+	switch unit {
+	case "h":
+		minutes = value * 60
+	case "min":
+		minutes = value
+	case "s":
+		minutes = value / 60
+	default:
+		return Number(value) + " " + unit
+	}
+	if minutes < 0 {
+		minutes = 0
+	}
+	rounded := math.Round(minutes)
+	switch {
+	case rounded < 60:
+		return fmt.Sprintf("%d min", int(rounded))
+	case rounded < 600:
+		return fmt.Sprintf("%d h %02d min", int(rounded/60), int(math.Mod(rounded, 60)))
+	}
+	return Fixed(minutes/60, 1) + " h"
+}
+
+// Number is a figure with at most two decimals and none of them spare:
+// 113, 8.63, 0.35.
+func Number(value float64) string {
+	return Fixed(value, 2)
+}
+
+// Fixed is a figure with at most the given decimals, spare ones dropped.
+func Fixed(value float64, decimals int) string {
+	text := strconv.FormatFloat(value, 'f', decimals, 64)
+	if strings.Contains(text, ".") {
+		text = strings.TrimRight(text, "0")
+		text = strings.TrimSuffix(text, ".")
+	}
+	return strings.Replace(text, "-", "−", 1)
+}
+
+// Temperature is a temperature in whole degrees, the way a forecast is
+// spoken: 3°, −1°.
+func Temperature(degrees float64) string {
+	return Fixed(math.Round(degrees), 0) + "°"
+}
+
+// Clock is an hour and a minute to show, in the time zone of home.
+func Clock(moment time.Time) (string, string) {
+	return moment.Format("15"), moment.Format("04")
+}
+
+// Date is the line under the clock: "Saturday 19 December".
+func Date(moment time.Time) string {
+	return moment.Format("Saturday 2 January")
+}
+
+// BuildWeather is the forecast in words. Without an answer it is the empty
+// weather, which says so.
+func BuildWeather(report *weather.Report, zone *time.Location, now time.Time) Weather {
+	if report == nil || len(report.Days) == 0 {
+		return Weather{}
+	}
+	current := report.Current
+	shown := Weather{
+		Available:   true,
+		Temperature: Temperature(current.Temperature),
+		Apparent:    Temperature(current.Apparent),
+		Words:       weather.Describe(current.Code),
+		Humidity:    current.Humidity,
+		Wind:        Fixed(current.WindSpeed, 0) + " km/h",
+		Daylight:    report.Days[0].Sunrise.Format("15:04") + " to " + report.Days[0].Sunset.Format("15:04"),
+	}
+	for _, hour := range report.Hours {
+		shown.Hours = append(shown.Hours, Hour{
+			Time:        hour.Time.Format("15:04"),
+			Temperature: Temperature(hour.Temperature),
+			Words:       weather.Describe(hour.Code),
+			Rain:        hour.Rain,
+		})
+	}
+	for index, day := range report.Days {
+		name := day.Date.Format("Mon")
+		switch index {
+		case 0:
+			name = "Today"
+		case 1:
+			name = "Tomorrow"
+		}
+		shown.Days = append(shown.Days, Day{
+			Name:  name,
+			Words: weather.Describe(day.Code),
+			Range: Temperature(day.Max) + " / " + Temperature(day.Min),
+			Rain:  day.Rain,
+		})
+	}
+	shown.Summary = summarize(report, now.In(zone))
+	return shown
+}
+
+// summarize is one sentence over the hours ahead: when rain is likely, or
+// that none is expected in the forecast the screen holds.
+func summarize(report *weather.Report, now time.Time) string {
+	const likely = 50
+	for _, hour := range report.Hours {
+		if hour.Rain >= likely && hour.Time.After(now) {
+			return "Rain likely from " + hour.Time.Format("15:04") + "."
+		}
+	}
+	if len(report.Hours) == 0 {
+		return "No hourly forecast."
+	}
+	last := report.Hours[len(report.Hours)-1].Time.Add(time.Hour)
+	return "No rain expected before " + FormatMoment(last) + "."
+}
