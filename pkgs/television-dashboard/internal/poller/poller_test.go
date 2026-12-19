@@ -103,7 +103,7 @@ func forecast() *fakeForecaster {
 }
 
 // start makes a poller on its own clock: a Saturday evening at home.
-func start(t *testing.T, assistant *fakeAssistant, forecaster *fakeForecaster, layoutFile layout.Layout) (*Poller, *clock) {
+func start(t *testing.T, assistant *fakeAssistant, forecaster Forecaster, layoutFile layout.Layout) (*Poller, *clock) {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	poller := New(assistant, forecaster, layoutFile, Cadence{
@@ -267,6 +267,7 @@ func TestTheForecastIsAskedAgainOnlyAfterItsWait(t *testing.T) {
 		t.Errorf("still failing: %q", problemLines(t, snapshot))
 	}
 	forecaster.err = nil
+	watch.tick(time.Minute)
 	snapshot = poller.Round(context.Background())
 	if forecaster.asked != 3 {
 		t.Fatalf("asked %d times", forecaster.asked)
