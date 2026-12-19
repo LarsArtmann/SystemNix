@@ -13,6 +13,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -49,28 +50,47 @@ type settings struct {
 }
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "television-dashboard:", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+// parse reads the command line; the usage and a wrong flag go to output.
+func parse(arguments []string, output io.Writer) (settings, error) {
 	var s settings
-	flag.StringVar(&s.listen, "listen", "", "address to serve on, for example 127.0.0.1:8124 (required)")
-	flag.StringVar(&s.assistant, "home-assistant", "", "address of Home Assistant, for example http://127.0.0.1:8117 (required)")
-	flag.StringVar(&s.tokenFile, "token-file", "", "file holding Home Assistant's long-lived access token (required)")
-	flag.StringVar(&s.layoutFile, "layout", "", "the layout file: what the screen shows and may switch (required)")
-	flag.StringVar(&s.origin, "origin", "", "the one origin the page is served from, for example https://tv.example: a button's request with another or no Origin header is refused")
-	flag.StringVar(&s.weatherURL, "weather-url", weather.DefaultAddress, "address of the Open-Meteo forecast; empty shows no weather")
-	flag.StringVar(&s.fontFile, "font-file", "", "a font file served to the page as /static/font.ttf")
-	flag.DurationVar(&s.poll, "poll", 2*time.Second, "how often Home Assistant is asked")
-	flag.DurationVar(&s.weatherEvery, "weather-every", 15*time.Minute, "how often the forecast is asked")
-	flag.DurationVar(&s.timeout, "timeout", 5*time.Second, "budget of one request to Home Assistant or the forecast")
-	flag.StringVar(&s.logFormat, "log-format", "text", "text or json")
-	flag.BoolVar(&s.checkConfig, "check-config", false, "check the layout file and exit")
-	flag.Parse()
+	flags := flag.NewFlagSet("television-dashboard", flag.ContinueOnError)
+	flags.SetOutput(output)
+	flags.StringVar(&s.listen, "listen", "", "address to serve on, for example 127.0.0.1:8124 (required)")
+	flags.StringVar(&s.assistant, "home-assistant", "", "address of Home Assistant, for example http://127.0.0.1:8117 (required)")
+	flags.StringVar(&s.tokenFile, "token-file", "", "file holding Home Assistant's long-lived access token (required)")
+	flags.StringVar(&s.layoutFile, "layout", "", "the layout file: what the screen shows and may switch (required)")
+	flags.StringVar(&s.origin, "origin", "", "the one origin the page is served from, for example https://tv.example: a button's request with another or no Origin header is refused")
+	flags.StringVar(&s.weatherURL, "weather-url", weather.DefaultAddress, "address of the Open-Meteo forecast; empty shows no weather")
+	flags.StringVar(&s.fontFile, "font-file", "", "a font file served to the page as /static/font.ttf")
+	flags.DurationVar(&s.poll, "poll", 2*time.Second, "how often Home Assistant is asked")
+	flags.DurationVar(&s.weatherEvery, "weather-every", 15*time.Minute, "how often the forecast is asked")
+	flags.DurationVar(&s.timeout, "timeout", 5*time.Second, "budget of one request to Home Assistant or the forecast")
+	flags.StringVar(&s.logFormat, "log-format", "text", "text or json")
+	flags.BoolVar(&s.checkConfig, "check-config", false, "check the layout file and exit")
+	if err := flags.Parse(arguments); err != nil {
+		return settings{}, err
+	}
+	if flags.NArg() > 0 {
+		return settings{}, fmt.Errorf("not an option: %s (run with -h for the usage)", flags.Arg(0))
+	}
+	return s, nil
+}
 
+func run(arguments []string) error {
+	s, err := parse(arguments, os.Stderr)
+	if err != nil {
+		// -h printed the usage: that is what was asked for.
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
 	logger, err := newLogger(s.logFormat)
 	if err != nil {
 		return err
@@ -84,13 +104,16 @@ func run() error {
 		return nil
 	}
 	missing := make([]string, 0, 3)
-	for name, value := range map[string]string{
-		"listen":         s.listen,
-		"home-assistant": s.assistant,
-		"token-file":     s.tokenFile,
+	for _, required := range []struct {
+		name  string
+		value string
+	}{
+		{"listen", s.listen},
+		{"home-assistant", s.assistant},
+		{"token-file", s.tokenFile},
 	} {
-		if value == "" {
-			missing = append(missing, name)
+		if required.value == "" {
+			missing = append(missing, required.name)
 		}
 	}
 	if len(missing) > 0 {
