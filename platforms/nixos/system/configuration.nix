@@ -913,8 +913,7 @@ in
           filterRules = [
             {
               ruleType = 42;
-              value = ''
-                ["AND",[["bank_sync_receipt","exists",true],["NOT",["bank_sync_receipt","istartswith","wise/receipt/"]]]]'';
+              value = ''["AND",[["bank_sync_receipt","exists",true],["NOT",["bank_sync_receipt","istartswith","wise/receipt/"]]]]'';
             }
           ];
         }
@@ -1447,6 +1446,10 @@ in
       # HTTP health for PostgreSQL + Redis (neither speaks HTTP): the Gatus
       # "PostgreSQL"/"Redis" checks and the PapDashboard dots read it.
       infra-health.enable = true;
+      # evo-x2 lists the LAN time server (rpi3-dns) before the public pool;
+      # a Pi that is down or not yet synchronised is skipped.
+      # Runbook: docs/services/time-server.md.
+      time-server.client.enable = true;
       # Continuous profiling: whole-host eBPF CPU sampling (parca-agent) plus
       # the Parca server that stores and serves the profiles at
       # parca.home.lan. The server's state is the hot-db "parca" subvolume
