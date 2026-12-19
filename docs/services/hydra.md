@@ -1,11 +1,11 @@
 # Hydra (Nix CI: every declared repository built from its Forgejo mirror, every build reported back)
 
 **Module:** `modules/nixos/services/hydra.nix` (`services.hydra-ci`, enabled in `platforms/nixos/system/configuration.nix`); scripts in `_hydra-scripts.nix` and `_hydra-ops.nix` next to it
-**Package:** nixpkgs `hydra` `0-unstable-2026-12-03` (the locked nixpkgs), plus `hydra-evaluator`, `hydra-queue-runner`, `hydra-builder`; one carry-patch, `pkgs/hydra-require-nbf.patch`
+**Package:** nixpkgs `hydra` of the locked nixpkgs (`0-unstable-2026-12-03` live since generation 1064; `0-unstable-2026-12-10` from the lock change of 2026-12-17, with the next deploy), plus `hydra-evaluator`, `hydra-queue-runner`, `hydra-builder`; no patch (the `nbf` carry-patch of the first generations was removed on 2026-12-18, `de58c6c43`, once the locked nixpkgs shipped a Hydra that carries the line)
 **Listen:** `127.0.0.1:8121` (web UI; `lib/ports.nix` `hydra`), `127.0.0.1:8122` (queue runner REST; `hydra-queue-runner`), `127.0.0.1:50051` (queue runner gRPC; `hydra-queue-runner-grpc`)
 **Web:** `https://hydra.home.lan` (Layer 1: Hydra's own OIDC sign-in through Pocket ID; LAN visitors read without signing in)
 **State:** `/var/lib/hydra` (PostgreSQL database `hydra` in the shared cluster, build logs, secrets); `/mnt/pool/backups/hydra` (nightly dump)
-**Deploy state:** live since generation 1064 (2026-12-16 22:15); the first night's findings are the last traps of this runbook
+**Deploy state:** live since generation 1064 (2026-12-16 22:15); the first night's findings are the last traps of this runbook. In tree on 2026-12-18, live with the next deploy: the evaluation jobset, `keep-outputs` off, the five alert rules, the collector's stamp and the battery section §30.
 
 ## What it is and why
 
@@ -19,18 +19,21 @@ The evaluation path was chosen from a live experiment on this host (2026-12-15, 
 
 ### What a jobset builds
 
-| `kind`      | Jobs taken from the flake                                                           |
-| ----------- | ----------------------------------------------------------------------------------- |
-| `auto`      | `hydraJobs` if the flake has it, else `checks` (the default; zero-touch onboarding) |
-| `checks`    | `checks.<system>`                                                                   |
-| `hydraJobs` | `hydraJobs.<system>`                                                                |
-| `hosts`     | `config.system.build.toplevel` of every `nixosConfigurations` member                |
+| `kind`            | Jobs taken from the flake                                                                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto`            | `hydraJobs` if the flake has it, else `checks` (the default; zero-touch onboarding)                                                                   |
+| `checks`          | `checks.<system>`                                                                                                                                     |
+| `hydraJobs`       | `hydraJobs.<system>`                                                                                                                                  |
+| `hosts`           | `config.system.build.toplevel` of every `nixosConfigurations` member                                                                                  |
+| `hostEvaluations` | one job per member of `nixosConfigurations` and `darwinConfigurations` that instantiates `config.system.build.toplevel.drvPath` and builds none of it |
 
 `only` narrows the set to named attributes; a name that is not a job fails the evaluation with the list of real ones. Onboarding a repository is one line in `services.hydra-ci.jobsets`; nothing in the repository changes.
 
-### The carry-patch
+This host declares three jobsets over SystemNix: `systemnix-lint` (four static checks on every commit), `systemnix-hosts` (the toplevel of `kaby` and `broadwell`, hourly) and `systemnix-evaluates` (`hostEvaluations`: every host, `evo-x2` and the Darwin configuration included). An evaluation job is named `<host>-evaluates` and its output is the path of the system derivation it proved. It is the safety net for the host whose toplevel is too heavy a build for this box: a commit that breaks an evaluation is red there before a deploy or a pre-commit hook reaches it. What it costs, measured on this host (2026-12-18, the six derivations instantiated in one `nix eval` process, probe under `~/.cache/hydra/eval-probe/`): 114 seconds and 7.7 GB, against the evaluator's budget of 24.5 GB (`evaluator_max_memory_size`) and its `MemoryMax` of 32 GB. The job depends on nothing of the host's system: the derivation path reaches it as a plain string, because a derivation path with its context would make the system's outputs inputs of the job, and the queue runner builds missing inputs first. What it leaves in the store is its own derivation and its one-line output.
 
-Hydra's OIDC login on the pinned package requires the `nbf` claim in the ID token (`verify_nbf => 1`, which rejects a token without it). Pocket ID's ID tokens carry no `nbf` (Pocket ID v2.19.3 through its fosite fork: `token/jwt/claims_id_token.go` has no such field). Upstream fixed this in NixOS/hydra#2118 (merged 2026-12-10, after the pinned rev) by adding `require_nbf`; `pkgs/hydra-require-nbf.patch` carries that one line and the provider block sets `require_nbf = 0`. **Lift condition:** drop the patch and the option line when the locked nixpkgs ships a Hydra at or after `2485b9e7d`.
+### The former carry-patch
+
+Hydra's OIDC login on the first pinned package (Hydra `0-unstable-2026-12-03`) required the `nbf` claim in the ID token (`verify_nbf => 1`, which rejects a token without it). Pocket ID's ID tokens carry no `nbf` (Pocket ID v2.19.3 through its fosite fork: `token/jwt/claims_id_token.go` has no such field). Upstream fixed this in NixOS/hydra#2118 (merged 2026-12-10, after the first pinned rev) by adding `require_nbf`; `pkgs/hydra-require-nbf.patch` carried that one line, and the provider block still sets `require_nbf = 0`. The locked nixpkgs moved to a Hydra that already carries the line on 2026-12-17, and a patch applied twice fails the build (`Reversed (or previously applied) patch detected`: two deploy attempts of 2026-12-18 died on `hydra-env`). The patch was dropped on 2026-12-18 (`de58c6c43`) and the module uses `pkgs.hydra` as it is. If the lock is ever moved back to a nixpkgs before that Hydra, take the patch from git history (`git show de58c6c43^:pkgs/hydra-require-nbf.patch`) and apply it again; it fails the build the other way round.
 
 ## Units
 
@@ -77,13 +80,17 @@ The evaluator's git configuration (`GIT_CONFIG_GLOBAL`, `gitConfig` in `_hydra-s
 ## Storage
 
 - `/var/lib/hydra` on the root filesystem: database rows live in the shared PostgreSQL cluster (role `hydra`, peer auth, `pg_trgm` extension, created by `hydra-init`); build logs under `build-logs/` (compressed after three days by `hydra-compress-logs`); evaluator roots under `/nix/var/nix/gcroots/hydra` (upstream's `gc_roots_dir`).
-- Hydra's module sets `nix.settings.keep-outputs = true` and `keep-derivations = true` (upstream requirement, so evaluation roots keep their outputs between `hydra-update-gc-roots` runs). The nightly GC and the auto-GC thresholds are unchanged; `keepnr` (default 3 builds per job) bounds what a jobset keeps.
+- **`keep-outputs` is off here, by an explicit decision.** Upstream's module sets `nix.settings.keep-outputs = true` (beside `keep-derivations`, on by default) for the WHOLE nix daemon: the collector then keeps every path that was only needed to BUILD something live, so a nightly `nix-collect-garbage --delete-older-than 7d` reclaims far less. This repository had the setting once and removed it (`docs/archive/NIX-REVIEW.md`, action 4.4), and the 2026-09-29 GC-eviction row lists it as one candidate fix with no decision taken. `services.hydra-ci.nixKeepBuildClosure` (default `false`) forces the pre-Hydra value back. Hydra needs none of it: it keeps what it must through its own roots (`hydra-update-gc-roots`, twice daily at 02:15 and 14:15: the outputs of the `keepnr` newest finished evaluations with new builds, the newest success per job, and every kept or scheduled build; a root it no longer needs is removed once it is 24 hours old). Between two root updates a build that lost an input to the collector fetches or rebuilds it. Generations 1064 to 1069 ran with `keep-outputs = true` (since 2026-12-16 22:15); the flip is live with the next deploy.
+- Each evaluated revision of SystemNix leaves one `*-source` copy of the tree in the store (about 143 MB), unrooted; 48 such copies existed on 2026-12-18. The nightly GC removes them once it runs: it is `nix-collect-garbage --delete-older-than 7d` behind the IO-pressure admission, and from 2026-12-12 it was skipped or failed every night. `/nix` read 928 GB with 118 GB free on 2026-12-18.
+- This Hydra has no `hydra-gc` and never deletes a database row: evaluations and builds accumulate in PostgreSQL. The database is small (30 builds on 2026-12-18, a 205 KB dump), and `keepnr` bounds what is kept in the store, not what is remembered.
 - `/mnt/pool/backups/hydra`: one `pg_dump` per night in custom format, 14 days (`hydra-backup`); registered in the backup freshness alert. Build logs are not backed up: they are reproducible output.
 
 ## Monitoring
 
 - Gatus: "Hydra" (`/` answers 200, every 30 seconds) and "Hydra Webhook Endpoint Rejects Unsigned Pushes" (`POST /api/push-gitea` without a signature answers 401, so a broken webhook secret surfaces as a check flip; every 5 minutes, because each probe is a refused request in Hydra's own log).
-- Textfile collector `hydra.prom` every 5 minutes: `hydra_last_evaluation_age_seconds`, `hydra_jobsets_with_error`, `hydra_builds_unfinished`, `hydra_builds_failed_last_24h`, `hydra_queue_runner_rest_up`.
+- Textfile collector `hydra.prom` every 5 minutes: `hydra_last_evaluation_age_seconds`, `hydra_jobsets_with_error`, `hydra_builds_unfinished`, `hydra_builds_failed_last_24h`, `hydra_queue_runner_rest_up`, `hydra_metrics_published_unix` (written last, so it exists only in a file whose every gauge was read).
+- SigNoz rules on those gauges (`_signoz-alerts.nix`, channel Discord Alerts), each with an `or absent(...)` branch so a dead collector never reads as healthy: **Hydra Metrics Stale** (the stamp older than 30 minutes; critical), **Hydra Queue Runner Down** (the listener silent for 10 minutes; critical), **Hydra Jobset Error** (a jobset whose last evaluation failed, the first night's silence; warning), **Hydra Builds Stuck** (an unfinished build for two hours; warning) and **Hydra Build Failed** (the failed count rose in the last 15 minutes; warning). Every query was run against the live query engine before it was written (2026-12-18).
+- Post-deploy battery §30 (`scripts/lib/hydra-probe.sh`, `./scripts/post-deploy-check.sh --section-30-only`): the server's unit, the web interface and the queue runner's listener, the evaluator's journal since the switch (no failure booked), its mount namespace hiding the secrets, the gauges file and the newest dump.
 - A failing `hydra-*` unit posts the usual failure toast (`onFailure`).
 
 ## Traps
@@ -120,6 +127,13 @@ The evaluator's git configuration (`GIT_CONFIG_GLOBAL`, `gitConfig` in `_hydra-s
 - **The evaluator ends with status 1 when it is stopped**, so every deploy's restart fired the failure toast (`Failed with result 'exit-code'`). `SuccessExitStatus = [ 1 ]` since 2026-12-17; an evaluator that keeps dying still trips the start limit and alerts through it.
 - **What the first deploy restarts.** The generation that first carries Hydra changes `nix.conf` (trusted users, `keep-outputs`), Forgejo's webhook host list and Caddy's vHosts: on 2026-12-16 the nix daemon restarted at 22:15:50, Caddy at 22:17:08, Forgejo at 22:18:21. Nix commands of other sessions fail during that restart.
 - **A run-once unit needs `Type = "oneshot"` in its `serviceConfig`.** `serviceOneshotDefaults` alone leaves the unit `simple`: `systemctl start` returns before the script has run, and five starts inside ten seconds hit the start limit (2026-12-17: `hydra-metrics` and `hydra-backup`).
+- **A carry-patch outlives the rev it was written for.** The lock moved to a Hydra that already carried the `nbf` line, and the unconditional `patches` entry failed the Hydra build, which is one dependency of evo-x2's toplevel: two deploy attempts stopped on it (2026-12-18, 16:00 and 16:18, `hydra-env`), and the VM test had found it on its own an hour earlier. A patch on a floating upstream package is removed the day the pinned source carries it; a module that keeps one applies it behind a condition on the source.
+- **A derivation path in an environment variable builds that derivation.** A `drvPath` string carries a deep context: given to another derivation it makes every output of the first an input of the second, and Hydra's queue runner builds missing inputs before the job. The first version of the evaluation jobset passed the path as it was, and the VM test watched the queue runner build the fixture's whole `toy-system` before `toy-evaluates`. The path is passed through `unsafeDiscardStringContext`; the VM test's section 11 asserts that the host's output does not exist.
+- **A Nix binding that only the Python script reads is still unused to Nix.** `tests/test-broadwell-runner.nix` read `{forgejoBasicAuth}` in f-strings of its `testScript` without any assignment: deadnix flagged the binding as unused (the only red job on the board, six revisions long) and the VM test would have died on a `NameError`. In a `''` test script the f-string reads a Python variable; `name = "${name}"` is what assigns the Nix value to it.
+- **Two quotes in a row end the Nix string a test script is written in.** `coalesce(errormsg, '')` inside `testScript = '' … ''` closed the script at that column (parse error, 2026-12-18). Write a one-character fallback such as `'none'`.
+- **A mirror lag is an evaluation lag.** `lars/SystemNix` is a pull mirror with `mirror_interval: 2h0m0s`: a push on GitHub reaches Hydra when the mirror syncs, at the latest two hours later.
+- **A jobset without an error carries an empty string, not NULL.** The evaluator writes `""` over an error it recovered from (`set_jobset_error` in `subprojects/hydra-evaluator/src/evaluate.rs` and `ingest.rs` of Hydra `0-unstable-2026-12-10`), and leaves NULL only on a jobset that never failed. A reader that replaces NULL alone by a placeholder (`coalesce(errormsg, 'none')`) reads every healthy jobset as failed: the fifth VM run of 2026-12-18 saw the jobset "red" half a second after a push. The collector's `length(errorMsg) > 0` and the test's helper treat both as no error.
+- **A host that does not evaluate is a red jobset, not a red build or commit status.** nix-eval-jobs reports the job with an error; the evaluator writes `in job ‘<host>-evaluates’:` and the message into the jobset's error and records no build for that host, while the hosts that evaluate get theirs. The commit status of that revision shows only the jobs that evaluated, so what turns red is the jobset's page and the `Hydra Jobset Error` rule (VM test, section 12).
 
 ## Verify by hand
 
@@ -131,9 +145,10 @@ runuser -u hydra -- psql -X -tA -d hydra -c 'SELECT count(*) FROM jobsetevals;'
 systemctl start hydra-provision.service && journalctl -u hydra-provision -n 20 --no-pager
 curl -s 'http://127.0.0.1:8121/api/jobsets?project=flakes' | jq -c '.[] | {name, nrtotal, errormsg}'   # every errormsg empty
 systemctl start hydra-metrics.service && grep '^hydra_' /var/lib/prometheus-node-exporter/textfile_collectors/hydra.prom
+./scripts/post-deploy-check.sh --section-30-only      # the Hydra section of the battery, read-only
 sudo -n sqlite3 -readonly /var/lib/gatus/gatus.db "select endpoint_name, count(*), sum(success) from endpoint_results r join endpoints e on e.endpoint_id = r.endpoint_id where lower(endpoint_name) like '%hydra%' group by endpoint_name;"
 ```
 
 ## Rollback
 
-Set `services.hydra-ci.enable = false` and deploy. The units, the vHost, the DNS name, the Gatus checks and the tile leave with it; `/var/lib/hydra`, the `hydra` role and database in PostgreSQL and the pool dumps stay until removed by hand. The Forgejo webhooks stay registered in Forgejo and fail silently until deleted.
+Set `services.hydra-ci.enable = false` and deploy. The units, the vHost, the DNS name, the Gatus checks and the tile leave with it; `/var/lib/hydra`, the `hydra` role and database in PostgreSQL and the pool dumps stay until removed by hand. The Forgejo webhooks stay registered in Forgejo and fail silently until deleted. The five Hydra rules in `_signoz-alerts.nix` are provisioned only while `services.hydra-ci.enable` is on (the SigNoz module passes the flag), so they leave with the module; without that flag their `or absent(...)` branches would fire for good. The battery's §30 skips by itself, because it first reads whether the unit is enabled.

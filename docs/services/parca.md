@@ -87,7 +87,7 @@ Everything lives in `/var/lib/parca` on the hot tier:
 ## Monitoring
 
 - Gatus "Parca" (`/healthz`), "Parca Profile API" (`/api/profiles/types` must name `parca_agent`) and "Parca Agent" (`http://127.0.0.1:8116/metrics` must contain `parca_agent_num_cpu`), declared in the registry entry. The third one exists because the first two keep passing while the agent is dead: a stored profile type outlives its producer.
-- `parca_profile_fresh{window="10m"}`: 1 while the server holds process labels for the last 10 minutes. The "Parca Profiles Stale" rule fires on 0 and on an absent series. This is the gauge that catches a sampling stack that stopped sampling, which looks exactly like a quiet host.
+- `parca_profile_fresh{window="10m"}`: 1 while the server holds process labels for the last 10 minutes. The "Parca Profiles Stale" rule fires on 0 and on an absent series. This is the gauge that catches a sampling stack that stopped sampling, which looks exactly like a quiet host. (The rule's query is `(1 - parca_profile_fresh) or absent(parca_profile_fresh)` since 2026-12-18. Until then it read `parca_profile_fresh < 1`, and a comparison keeps the metric's own value: a blind host gave the rule a 0, which its threshold of 1 never reached, so only the absent branch could fire. Read on the live engine with the same operator: `hydra_builds_unfinished < 1` answered thirteen points of 0 for a metric that is 0.)
 - `parca_state_bytes{kind=...}` and `parca_debuginfo_build_ids`: growth of the store. On a host that builds all day, watch the debuginfo series for a week before deciding a budget.
 - system-health watches both units (`parca` through the registry entry, `parca-agent` through `extraMonitoredServices`); post-deploy §28 probes the three endpoints.
 
