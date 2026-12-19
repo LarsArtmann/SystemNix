@@ -309,6 +309,10 @@ func FormatDuration(value float64, unit string) string {
 	case "s":
 		minutes = value / 60
 	default:
+		// Days, or a length with no unit at all.
+		if unit == "" {
+			return Number(value)
+		}
 		return Number(value) + " " + unit
 	}
 	if minutes < 0 {
