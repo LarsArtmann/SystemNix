@@ -143,6 +143,30 @@ _: {
             temporary.replace(path)
 
 
+        def answer_of(text, host):
+            """The answer of luna-send inside what ssh printed: the last JSON object that is one.
+
+            luna-send prints its answer after any banner of the connection, so
+            the objects are read from the end.
+            """
+            decoder = json.JSONDecoder()
+            for start in range(len(text)):
+                if text[start] != "{":
+                    continue
+                position = len(text) - 1 - start
+                if text[position] != "{":
+                    continue
+                try:
+                    document, _ = decoder.raw_decode(text[position:])
+                except ValueError:
+                    continue
+                if isinstance(document, dict) and "returnValue" in document:
+                    return document
+            raise TelevisionUnavailable(
+                f"the television's luna-send printed no answer ({text.strip()[:120]!r})"
+            )
+
+
         class Television:
             """One luna call per method, each after the television proved its host key."""
 
@@ -155,14 +179,7 @@ _: {
                     ["luna-send", "-i", "-n", "1", "-a", CALLER, uri, json.dumps(payload)]
                 )
                 answer = run(self.ssh + [remote], 15)
-                text = (answer.stdout + answer.stderr).replace("\r", "")
-                start = text.find("{")
-                if start < 0:
-                    raise TelevisionUnavailable(
-                        f"the television's luna-send printed no answer ({text.strip()[:120]!r})"
-                    )
-                document, _ = json.JSONDecoder().raw_decode(text[start:])
-                return document
+                return answer_of((answer.stdout + answer.stderr).replace("\r", ""), self.options.host)
 
             def profiles(self):
                 answer = self.luna("luna://com.palm.db/find", {"query": {"from": KIND}})
