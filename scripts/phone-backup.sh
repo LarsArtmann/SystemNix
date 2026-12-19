@@ -194,7 +194,7 @@ LOG="${PHONE_BACKUP_LOG:-$LOG_DIR/phone-backup-$RUN_ID.log}"
 # The phone's current listing (path relative to the shared storage -> size,
 # mtime, unit), the copy on the pool (L_), this run's journal (D_), the
 # previous run's copy (PREV_), and per file that did not arrive its verdict.
-declare -A P_SIZE=() P_MTIME=() P_UNIT=()
+declare -A P_SIZE=() P_MTIME=() P_UNIT=() P_UNSIZED=()
 P_ORDER=()
 declare -A L_SIZE=() L_MTIME=()
 L_ORDER=()
