@@ -730,32 +730,48 @@ case_incremental() {
 case_resume() {
   echo "resume: after the phone went away, the same directory continues instead of starting over"
   new_case resume
-  local target="$CASE_DIR/pool/fixture-phone/2026-01-07" rel
+  local target="$CASE_DIR/pool/fixture-phone/2026-01-07" was
+  # The fake unplugs the phone the moment its first pull call has returned.
   echo 1 >"$CASE_DIR/unplug-after"
   run_backup PHONE_BACKUP_DEST="$target"
-  expect_eq "$CASE_RC" 1 "the interrupted run: exit code 1"
   DEST="$target"
-  expect_match "$(tree_files "$target/files")" "" "nothing was copied before the phone went away with the first batch"
+  expect_eq "$CASE_RC" 1 "the interrupted run: exit code 1"
+  expect_dest || return 0
+  expect_eq "$(count_files "$target/files")" 3 "the first directory's 3 files arrived before the phone went away"
+  expect_eq "$(count_lines "$target/_meta/done.tsv")" 3 "the journal names exactly those"
   file_has "Status: INTERRUPTED" "$target/README.md" "the README says INTERRUPTED"
+  file_has "because the phone went away" "$target/README.md" "and why"
   out_has "the phone no longer answers adb" "the output says the phone went away"
+  out_has "STOPPED: the phone went away after 3 file(s)" "and what is on the pool"
+  expect_no_file "$target/SHA256SUMS" "nothing was judged"
+  expect_no_file "$target/_meta/lock" "the lock is gone"
   rm -f -- "$CASE_DIR/unplug-after" "$CASE_DIR/pull-calls"
   echo device >"$CASE_DIR/state"
   : >"$CASE_DIR/pulls.log"
-  # The first batch (DCIM/Camera) did arrive in a run the journal... none
-  # did here, so copy once, then break a file and run a third time.
   run_backup PHONE_BACKUP_DEST="$target"
   expect_eq "$CASE_RC" 0 "the resumed run: exit code 0"
+  expect_dest || return 0
+  expect_eq "$(count_lines "$CASE_DIR/pulls.log")" $(( ${#BASE_FILES[@]} - 3 )) "it asked the phone for exactly the files that were not there"
+  out_has "already whole from an earlier run of this date: 3" "the plan names what the journal holds"
+  file_has "Status: CLEAN" "$target/README.md" "the README now says CLEAN"
   : >"$CASE_DIR/pulls.log"
+  # A copy that is not what the phone names any more, with the mtime it had:
+  # only its size tells.
+  was=$(stat -c %y -- "$target/files/Documents/notes.txt")
   truncate -s 5 -- "$target/files/Documents/notes.txt"
+  touch -d "$was" "$target/files/Documents/notes.txt"
   mv -- "$target/files/Download/app.bin" "$CASE_DIR/app.bin.aside"
   run_backup PHONE_BACKUP_DEST="$target"
   expect_eq "$CASE_RC" 0 "the third run on the same date: exit code 0"
-  expect_eq "$(cat -- "$target/files/Documents/notes.txt")" "$(cat -- "$CASE_DIR/phone/Documents/notes.txt")" "the truncated file was copied again"
+  expect_same "$target/files/Documents/notes.txt" "$CASE_DIR/phone/Documents/notes.txt" "the truncated file was copied again"
   expect_file "$target/files/Download/app.bin" "the missing file was copied again"
   expect_file "$(find "$target/_transfer-artifacts" -name 'notes.txt' | head -n 1)" "the truncated copy is kept in the quarantine"
   expect_eq "$(count_lines "$CASE_DIR/pulls.log")" 2 "only those two were asked of the phone"
   expect_eq "$(count_starting copied "$target/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "every file is whole at the end"
   out_has "already whole from an earlier run of this date: $(( ${#BASE_FILES[@]} - 2 ))" "the plan names what the journal holds"
+  local checked
+  (cd -- "$target" && sha256sum -c SHA256SUMS) >"$CASE_DIR/sha256-check.txt" 2>&1
+  expect_eq "$(count_ok "$CASE_DIR/sha256-check.txt")" "${#BASE_FILES[@]}" "and the manifest checks every file"
 }
 
 case_vanished() {
