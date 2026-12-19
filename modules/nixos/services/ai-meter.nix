@@ -1182,6 +1182,7 @@
                 vHost.root = "${viewer}";
                 monitored = true;
                 homepage = {
+                  group = "AI";
                   icon = "prometheus.png";
                 };
                 checks = [

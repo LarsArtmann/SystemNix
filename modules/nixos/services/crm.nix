@@ -855,7 +855,7 @@
               else
                 {
                   name = "Kith CRM";
-                  group = "Productivity";
+                  group = "Career & CRM";
                   description = "Event-sourced personal CRM (Pocket ID)";
                   icon = "monica.png";
                 };

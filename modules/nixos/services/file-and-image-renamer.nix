@@ -92,7 +92,7 @@
             ];
             homepage = {
               name = "File Renamer";
-              group = "Productivity";
+              group = "Files";
               description = "AI-Powered File & Image Renaming";
               # filebot.png: bundled icon pack has no 'mdi-*' mdi-style icons;
               # filebot is the canonical self-hosted file-rename tool icon.

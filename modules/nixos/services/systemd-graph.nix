@@ -113,7 +113,7 @@ _: {
             ];
             homepage = {
               name = "systemd-graph";
-              group = "Review Tools";
+              group = "Monitoring";
               description = "Live systemd Dependency Graph";
               # No systemd-brand glyph exists in the dashboard-icons pack, so
               # this is the nearest semantic one (a diagramming tool): the

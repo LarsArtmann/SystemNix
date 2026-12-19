@@ -1636,7 +1636,7 @@ _: {
               vHost.layer = "none";
               homepage = {
                 name = "Paperless";
-                group = "Productivity";
+                group = "Files";
                 description = "Document Management (OCR, Office/E-Mail, AI, Archive)";
                 icon = "paperless-ngx.png";
               };

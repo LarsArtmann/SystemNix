@@ -188,7 +188,7 @@
             ];
             homepage = {
               name = "mr-sync";
-              group = "Development";
+              group = "Sync & Backup";
               description = "Repo Portfolio Dashboard";
               icon = "git.png";
             };

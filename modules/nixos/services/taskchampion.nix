@@ -48,7 +48,7 @@ _: {
           monitored = true;
           homepage = {
             name = "Taskwarrior";
-            group = "Productivity";
+            group = "Sync & Backup";
             description = "Task Sync Server (TaskChampion)";
             icon = "taskcafe.png";
           };

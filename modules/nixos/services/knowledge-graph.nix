@@ -91,7 +91,7 @@
             ];
             homepage = {
               name = "Knowledge Graph";
-              group = "Development";
+              group = "Utilities";
               description = "JSON-LD knowledge graph of people, organizations and places";
               icon = tileIcon;
               iconFile = "${inputs.knowledge-graph}/observable/src/observable.png";

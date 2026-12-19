@@ -1089,7 +1089,7 @@
             vHost.layer = "none";
             homepage = {
               name = "Hermes";
-              group = "Infrastructure";
+              group = "AI";
               description = "AI Agent Gateway (Discord, Cron, Messaging)";
               icon = "hermes.png";
             };

@@ -3378,6 +3378,7 @@ _: {
             ];
             homepage = {
               name = "Home Assistant";
+              group = "Monitoring";
               description =
                 "Shelly plug metering: display power in W, energy and cost in PLN"
                 + lib.optionalString speech.enable "; spoken announcements on the Google Cast speaker";

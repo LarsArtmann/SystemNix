@@ -99,7 +99,7 @@
             ];
             homepage = {
               name = "EMEET PIXY";
-              group = "Infrastructure";
+              group = "Media";
               description = "Webcam auto-activation daemon (tracking, privacy, presets)";
               icon = "camera-ui.png";
             };

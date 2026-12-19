@@ -953,7 +953,7 @@
             ];
             homepage = {
               name = "GeoMetrikks";
-              group = "Infrastructure";
+              group = "Monitoring";
               description = "Access-log geo analytics (live world map)";
               icon = "openstreetmap.png";
             };

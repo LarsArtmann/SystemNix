@@ -209,7 +209,7 @@ _: {
           monitored = true;
           homepage = {
             name = "OpenSEO";
-            group = "Productivity";
+            group = "Marketing";
             description = "SEO Suite (Rank Tracking, Keywords, Backlinks)";
             icon = "google-search-console.png";
           };

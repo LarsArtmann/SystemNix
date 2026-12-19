@@ -2387,7 +2387,7 @@
             ];
             homepage = {
               name = "CV";
-              group = "Development";
+              group = "Career & CRM";
               description = "Resume Generator & Career Pipeline";
               icon = "open-resume.png";
             };

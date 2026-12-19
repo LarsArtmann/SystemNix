@@ -228,6 +228,7 @@
             # a URL — the bridge ships no favicon of its own.
             homepage = {
               name = "Project Discovery";
+              group = "Development";
               description = "Repo discovery daemon: metrics, cache, consumers, live watch feed";
               icon = "folder.png";
             };

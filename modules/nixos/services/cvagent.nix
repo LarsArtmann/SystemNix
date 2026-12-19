@@ -308,7 +308,7 @@
                 ];
                 homepage = {
                   name = "CV Agent";
-                  group = "Development";
+                  group = "Career & CRM";
                   description = "Code-derived CV facts — scanned repos, evidence, generated CV";
                   icon = "git.png";
                 };

@@ -135,7 +135,7 @@ _: {
             ];
             homepage = {
               name = "systemd-timer-monitor";
-              group = "Review Tools";
+              group = "Monitoring";
               description = "Systemd Services & Timers Audit";
               # No systemd-brand glyph exists in the dashboard-icons pack, so
               # this is the nearest semantic one (a cron/job monitor): the

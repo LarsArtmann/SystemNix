@@ -636,10 +636,11 @@
               }
               {
                 name = "Media";
-                # Immich and Paperless arrive via the services.integration
-                # registry fan-out (immich.nix / paperless.nix homepage) —
-                # the manual tiles were removed (Paperless 2026-12-07: it
-                # duplicated the registry tile under a second group).
+                # Immich and EMEET PIXY arrive via the services.integration
+                # registry fan-out (immich.nix / emeet-pixyd.nix homepage).
+                # The manual tiles were removed (Paperless 2026-12-07: it
+                # duplicated the registry tile under a second group); the
+                # Paperless tile itself sits in Files since 2026-12-19.
                 tiles = [ ];
               }
               # Kept (even when empty) so registry tiles land in their
@@ -672,30 +673,57 @@
                   # (registry-owned since 2026-10-25, dns-blocker.nix
                   # homepage); EMEET PIXY arrives via the
                   # services.integration registry fan-out (emeet-pixyd.nix
-                  # homepage, Infrastructure, with href).
+                  # homepage, Media, with href).
+                  # GeoMetrikks, systemd-graph and systemd-timer-monitor
+                  # arrive here too: the former "Review Tools" group was
+                  # folded into Monitoring on 2026-12-19 (owner grouping).
                 ];
               }
               # Kept (even when empty) so registry tiles land in their
-              # canonical group position — Taskwarrior and OpenSEO arrive
-              # via the services.integration registry fan-out
-              # (taskchampion.nix / openseo.nix homepage, Productivity,
-              # with href). The manual tiles were removed 2026-10-25: they
-              # duplicated the registry tiles (§g.2 registration) and the
-              # floated PapDashboard binary refuses duplicate names per
-              # group (Immich/Forgejo precedent, start-limit-hit).
+              # canonical group position — Reports, SearXNG and Summit
+              # Planner arrive via the services.integration registry fan-out
+              # (reports-system.nix / searxng.nix / summit-planner.nix
+              # homepage). The manual Taskwarrior and OpenSEO tiles were
+              # removed 2026-10-25: they duplicated the registry tiles (§g.2
+              # registration) and the floated PapDashboard binary refuses
+              # duplicate names per group (Immich/Forgejo precedent,
+              # start-limit-hit).
               {
                 name = "Productivity";
                 tiles = [ ];
               }
+              # The groups below opened at the end of the dashboard in
+              # arrival order until 2026-12-19 (owner grouping): listed
+              # here, each keeps its position. "Career & CRM" holds CV,
+              # CV Agent and Kith CRM; "Marketing" holds OpenSEO.
               {
-                name = "Review Tools";
+                name = "Career & CRM";
+                tiles = [ ];
+              }
+              {
+                name = "Marketing";
+                tiles = [ ];
+              }
+              {
+                name = "Finance";
+                tiles = [ ];
+              }
+              {
+                name = "Files";
+                tiles = [ ];
+              }
+              {
+                name = "Utilities";
                 tiles = [ ];
               }
             ];
             description = ''
-              Dashboard groups in display order. Hermes / Google Sync /
-              Overview / Gatus / FastFlowLM and friends arrive via the
-              services.integration registry fan-out (extraTiles), not here.
+              Dashboard groups in display order. The tiles themselves arrive
+              via the services.integration registry fan-out (extraTiles), not
+              here: a registry tile lands in the group whose name equals its
+              homepage.group, and a tile naming a group that is not in this
+              list opens a new group at the end. Every group in use is
+              therefore listed (most empty) so that its position is fixed.
             '';
           };
 

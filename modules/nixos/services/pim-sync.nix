@@ -524,6 +524,7 @@
               monitored = true;
               homepage = {
                 name = "pim-sync";
+                group = "Sync & Backup";
                 description = "Contacts sync Google ↔ Stalwart: run receipts and mesh health (read-only)";
                 icon = "google-contacts.png";
               };

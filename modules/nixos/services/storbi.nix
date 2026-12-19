@@ -133,7 +133,7 @@
             ];
             homepage = {
               name = "Storbi";
-              group = "Productivity";
+              group = "Finance";
               description = "Inventory — items, stock, orders, packages";
               # Generic pack glyph (dashboard-icons box): the project
               # ships no brand mark; a box is the stored item.
