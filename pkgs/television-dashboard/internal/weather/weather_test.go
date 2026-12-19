@@ -43,7 +43,7 @@ func forecastServer(t *testing.T, answer string, status int, seen *url.Values) *
 	}))
 }
 
-func TestForecastReadsTheColumns(t *testing.T) {
+func TestForecastAsksForTheRightThing(t *testing.T) {
 	var query url.Values
 	server := forecastServer(t, forecastAnswer, http.StatusOK, &query)
 	defer server.Close()
@@ -51,23 +51,15 @@ func TestForecastReadsTheColumns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	zone, err := time.LoadLocation("Europe/Warsaw")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Ten forty in the morning at home: the hours before ten are history.
-	now := time.Date(2026, 12, 19, 9, 40, 0, 0, time.UTC)
-	report, err := client.Forecast(context.Background(), 52.1234, 21.4321)
-	if err != nil {
+	if _, err := client.Forecast(context.Background(), 52.1234, 21.4321); err != nil {
 		t.Fatalf("Forecast: %v", err)
 	}
-
 	for name, want := range map[string]string{
-		"latitude":         "52.1234",
-		"longitude":        "21.4321",
-		"timezone":         "auto",
-		"forecast_days":    fmt.Sprint(DaysKept),
-		"wind_speed_unit":  "kmh",
+		"latitude":           "52.1234",
+		"longitude":          "21.4321",
+		"timezone":           "auto",
+		"forecast_days":      fmt.Sprint(DaysKept),
+		"wind_speed_unit":    "kmh",
 		"precipitation_unit": "mm",
 	} {
 		if query.Get(name) != want {
@@ -78,7 +70,19 @@ func TestForecastReadsTheColumns(t *testing.T) {
 		!strings.Contains(query.Get("daily"), "sunrise") {
 		t.Errorf("the quantities asked for: %v", query)
 	}
+}
 
+func TestParseReadsTheColumns(t *testing.T) {
+	zone, err := time.LoadLocation("Europe/Warsaw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Ten forty in the morning at home (nine forty UTC): the hours before ten are history.
+	now := time.Date(2026, 12, 19, 9, 40, 0, 0, time.UTC)
+	report, err := Parse([]byte(forecastAnswer), now)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
 	current := report.Current
 	if current.Time != time.Date(2026, 12, 19, 10, 15, 0, 0, zone) {
 		t.Errorf("current time %s", current.Time)
@@ -93,8 +97,11 @@ func TestForecastReadsTheColumns(t *testing.T) {
 	if first.Time.Hour() != 10 || first.Temperature != 3.4 || first.Rain != 0 || first.Code != 3 {
 		t.Errorf("the first hour kept is %+v", first)
 	}
+	if last := report.Hours[3]; last.Time.Day() != 20 || last.Rain != 3 || last.Code != 45 {
+		t.Errorf("the last hour kept is %+v", last)
+	}
 	if report.Hours[1].Rain != 5 {
-		t.Errorf("a null in a column became %d, want 0 and the next value in its place", report.Hours[1].Rain)
+		t.Errorf("the second hour's rain is %d, want 5: a null before it in the column shifted nothing", report.Hours[1].Rain)
 	}
 	if len(report.Days) != 2 {
 		t.Fatalf("kept %d days", len(report.Days))
@@ -106,22 +113,17 @@ func TestForecastReadsTheColumns(t *testing.T) {
 	if today.Sunrise.Hour() != 7 || today.Sunset.Hour() != 15 || today.Max != 4 || today.Min != 2 || today.Rain != 90 || today.Code != 53 {
 		t.Errorf("today %+v", today)
 	}
-	_ = now
-	_ = report.Fetched
 }
 
-func TestForecastKeepsEveryHourOfTheHorizon(t *testing.T) {
-	server := forecastServer(t, forecastAnswer, http.StatusOK, nil)
-	defer server.Close()
-	client, _ := New(server.URL, nil)
-	report, err := client.Forecast(context.Background(), 52, 21)
+func TestParseKeepsAnHourThatIsRunning(t *testing.T) {
+	// Ten minutes past ten at home: the ten o'clock hour is the one running.
+	now := time.Date(2026, 12, 19, 10, 10, 0, 0, time.UTC)
+	report, err := Parse([]byte(forecastAnswer), now)
 	if err != nil {
-		t.Fatalf("Forecast: %v", err)
+		t.Fatalf("Parse: %v", err)
 	}
-	// The test's clock is later than the whole answer, so nothing is history
-	// by the clock: the answer holds five hours and every one is kept.
-	if len(report.Hours) != 5 {
-		t.Errorf("kept %d hours, want all five of the answer", len(report.Hours))
+	if len(report.Hours) != 2 || report.Hours[0].Time.Hour() != 10 || report.Hours[0].Time.Day() != 19 || report.Hours[1].Time.Day() != 20 {
+		t.Errorf("kept %v", report.Hours)
 	}
 }
 

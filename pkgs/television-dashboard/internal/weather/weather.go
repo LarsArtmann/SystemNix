@@ -162,6 +162,24 @@ func text(line []string, index int) string {
 
 // Forecast reads the forecast for the next four days at the coordinates.
 func (c *Client) Forecast(ctx context.Context, latitude, longitude float64) (Report, error) {
+	raw, err := c.ask(ctx, latitude, longitude)
+	if err != nil {
+		return Report{}, err
+	}
+	return Parse(raw, time.Now())
+}
+
+// Parse reads one answer of the forecast service as it stands at now: the
+// hours before now are left out.
+func Parse(raw []byte, now time.Time) (Report, error) {
+	var body answer
+	if err := json.Unmarshal(raw, &body); err != nil {
+		return Report{}, fmt.Errorf("weather: reading the answer: %w", err)
+	}
+	return body.report(now)
+}
+
+func (c *Client) ask(ctx context.Context, latitude, longitude float64) ([]byte, error) {
 	query := url.Values{}
 	query.Set("latitude", fmt.Sprintf("%.4f", latitude))
 	query.Set("longitude", fmt.Sprintf("%.4f", longitude))
@@ -189,13 +207,9 @@ func (c *Client) Forecast(ctx context.Context, latitude, longitude float64) (Rep
 		return Report{}, fmt.Errorf("weather: reading the answer: %w", err)
 	}
 	if response.StatusCode != http.StatusOK {
-		return Report{}, fmt.Errorf("weather: answered %s", response.Status)
+		return nil, fmt.Errorf("weather: answered %s", response.Status)
 	}
-	var body answer
-	if err := json.Unmarshal(raw, &body); err != nil {
-		return Report{}, fmt.Errorf("weather: reading the answer: %w", err)
-	}
-	return body.report(time.Now())
+	return raw, nil
 }
 
 func (a answer) report(now time.Time) (Report, error) {
