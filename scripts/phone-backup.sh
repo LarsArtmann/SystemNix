@@ -508,10 +508,11 @@ note_refusal() {
       state=$(refusal_state "$REFUSAL_WHY")
       TERM["$rel"]="$state"
       FAIL_MSG["$rel"]="$line"
+      esc_into SHOWN "$rel"
       if [ "$state" = denied ] && is_app_private "$rel"; then
-        log_line "  denied while listing: $rel ($line)"
+        log_line "  denied while listing: $SHOWN ($line)"
       else
-        say "  $state while listing: $rel ($line)"
+        say "  $state while listing: $SHOWN ($line)"
       fi
     fi
     return 0
@@ -1137,7 +1138,8 @@ write_verdict() {
   for seen in "${SEEN_ORDER[@]}"; do
     if [ -z "${P_SIZE[$seen]+x}" ]; then
       N_VANISHED=$((N_VANISHED + 1))
-      printf 'vanished\t0\t0\t%s\n' "$seen" >>"$VERDICT_TSV"
+      esc_into SHOWN "$seen"
+      printf 'vanished\t0\t0\t%s\n' "$SHOWN" >>"$VERDICT_TSV"
     fi
   done
   for rel in "${P_ORDER[@]}"; do
@@ -1150,14 +1152,16 @@ write_verdict() {
       if [ "$state" != denied ] || ! is_app_private "$rel"; then N_BAD_ACTIONABLE=$((N_BAD_ACTIONABLE + 1)); fi
       U_BAD["${P_UNIT[$rel]}"]=$((${U_BAD[${P_UNIT[$rel]}]:-0} + 1))
       if [ -n "${L_SIZE[$rel]:-}" ]; then quarantine "$rel"; fi
-      printf '%s\t%s\t%s\n' "$state" "$(size_of "$rel")" "$rel" >>"$UNREACHED_TXT"
-      printf '%s\t%s\t%s\t%s\n' "$state" "$(size_of "$rel")" "${P_MTIME[$rel]}" "$rel" >>"$VERDICT_TSV"
+      esc_into SHOWN "$rel"
+      printf '%s\t%s\t%s\n' "$state" "$(size_of "$rel")" "$SHOWN" >>"$UNREACHED_TXT"
+      printf '%s\t%s\t%s\t%s\n' "$state" "$(size_of "$rel")" "${P_MTIME[$rel]}" "$SHOWN" >>"$VERDICT_TSV"
       continue
     fi
     N_GOOD=$((N_GOOD + 1))
     U_GOOD["${P_UNIT[$rel]}"]=$((${U_GOOD[${P_UNIT[$rel]}]:-0} + 1))
     if [ "$state" = reused ]; then N_REUSED_TOTAL=$((N_REUSED_TOTAL + 1)); fi
-    printf '%s\t%s\t%s\t%s\n' "$state" "$size" "${P_MTIME[$rel]}" "$rel" >>"$VERDICT_TSV"
+    esc_into SHOWN "$rel"
+    printf '%s\t%s\t%s\t%s\n' "$state" "$size" "${P_MTIME[$rel]}" "$SHOWN" >>"$VERDICT_TSV"
   done
 }
 
