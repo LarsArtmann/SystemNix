@@ -281,6 +281,39 @@ in_list() {
   return 1
 }
 
+# Writes the path (second argument) into the variable named first, for one
+# line of a file or the terminal: a backslash becomes \\, a newline \n and a
+# tab \t, so that one path stays one line. The way sha256sum and ls -b write
+# such names.
+esc_into() {
+  local -n target="$1"
+  local s="$2" backslash='\'
+  case "$s" in
+  *\\* | *$'\n'* | *$'\t'*) ;;
+  *) target="$s"; return ;;
+  esac
+  s=${s//"$backslash"/"$backslash$backslash"}
+  s=${s//$'\n'/"$backslash"$'n'}
+  s=${s//$'\t'/"$backslash"$'t'}
+  target="$s"
+}
+
+# What esc_into wrote, back again.
+unesc_into() {
+  local -n target="$1"
+  local s="$2" mark=$'\x01' backslash='\'
+  case "$s" in
+  *\\*) ;;
+  *) target="$s"; return ;;
+  esac
+  while [[ "$s" == *"$mark"* ]]; do mark="$mark"$'\x01'; done
+  s=${s//"$backslash$backslash"/"$mark"}
+  s=${s//"$backslash"$'n'/$'\n'}
+  s=${s//"$backslash"$'t'/$'\t'}
+  s=${s//"$mark"/"$backslash"}
+  target="$s"
+}
+
 # A file of the shared storage inside an app's own external directory, which
 # Android keeps from adb whatever this script does.
 is_app_private() {
@@ -600,7 +633,8 @@ quarantine() {
   mkdir -p -- "${target%/*}"
   mv -- "$DEST/files/$rel" "$target" || die "could not move a file aside: $DEST/files/$rel"
   QUARANTINED=$((QUARANTINED + 1))
-  printf '%s\n' "$rel" >>"$QUARANTINE_LIST"
+  esc_into SHOWN "$rel"
+  printf '%s\n' "$SHOWN" >>"$QUARANTINE_LIST"
 }
 
 # Records in the run's journal that a file is on the pool, whole.
@@ -608,7 +642,8 @@ journal_add() {
   D_STATE["$2"]="$1"
   D_SIZE["$2"]="$3"
   D_MTIME["$2"]="$4"
-  printf '%s\t%s\t%s\t%s\n' "$1" "$3" "$4" "$2" >&3
+  esc_into SHOWN "$2"
+  printf '%s\t%s\t%s\t%s\n' "$1" "$3" "$4" "$SHOWN" >&3
 }
 
 # One adb invocation. The files share one remote directory, so each keeps its
@@ -657,10 +692,11 @@ record_failure() {
   fi
   TERM["$rel"]="$reason"
   FAIL_MSG["$rel"]="$message"
+  esc_into SHOWN "$rel"
   if [ "$reason" = denied ] && is_app_private "$rel"; then
-    log_line "  $reason: $rel ($message)"
+    log_line "  $reason: $SHOWN ($message)"
   else
-    say "  $reason: $rel ($message)"
+    say "  $reason: $SHOWN ($message)"
   fi
 }
 
@@ -832,6 +868,7 @@ load_done() {
   local state size mtime rel
   [ -f "$DONE_TSV" ] || return 0
   while IFS=$'\t' read -r state size mtime rel; do
+    unesc_into rel "$rel"
     D_STATE["$rel"]="$state"
     D_SIZE["$rel"]="$size"
     D_MTIME["$rel"]="$mtime"
@@ -1314,7 +1351,8 @@ list_extras() {
   for rel in "${L_ORDER[@]}"; do
     if [ -z "${P_SIZE[$rel]+x}" ]; then
       N_EXTRA=$((N_EXTRA + 1))
-      printf '%s\t%s\n' "${L_SIZE[$rel]}" "$rel" >>"$EXTRA_TXT"
+      esc_into SHOWN "$rel"
+      printf '%s\t%s\n' "${L_SIZE[$rel]}" "$SHOWN" >>"$EXTRA_TXT"
     fi
   done
 }
