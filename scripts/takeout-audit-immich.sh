@@ -650,6 +650,13 @@ STUB
   run "$st"
   t favorite-differs-fails 1 "FAIL [FAVORITE] " "a.jpg: the sidecar says favorited"
 
+  # an asset the archive listing returns again, although the main listing
+  # already holds it: one asset, judged once
+  pages_ok
+  page2 "$C_ASSET" "$D_ASSET" "$E_ASSET"
+  run "$st"
+  t repeated-listing-row-counts-once 0 "AUDIT media=5 joined=5" "immich_assets=5 " "immich_listing_repeats=1 " "immich_same_content_twice=0 " "VERDICT PASS"
+
   # a key that cannot list the archive: WARN, verdict from what was covered
   pages_ok
   page2 "$C_ASSET" "$D_ASSET" "$E_ASSET"
