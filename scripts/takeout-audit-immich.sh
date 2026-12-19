@@ -178,15 +178,14 @@ load_api() {
   APIURL=${APIURL%/}
 }
 
+# One page of a search: $1 visibility word. Prints the response body and its
+# HTTP status as the last line; the caller splits them (a command
+# substitution is a subshell, so the status cannot travel in a variable).
 http_post() {
-  # $1 url, $2 body. Prints the response body; HTTP_CODE holds the status.
-  local out rc=0
-  out=$(curl -sS --max-time 120 -X POST "$1" -H @"$HDRFILE" \
+  local body=$1
+  curl -sS --max-time 120 -X POST "$APIURL/api/search/metadata" -H @"$HDRFILE" \
     -H 'Content-Type: application/json' -H 'Accept: application/json' \
-    -d "$2" -w '\n%{http_code}') || rc=$?
-  HTTP_CODE=${out##*$'\n'}
-  printf '%s' "${out%$'\n'*}"
-  return "$rc"
+    -d "$body" -w '\n%{http_code}'
 }
 
 # media.tsv: sha1, sec, lat, lon, desc, favorited, archived, path (one row per
@@ -286,7 +285,9 @@ fetch_assets() {
     body="{\"page\":$page,\"size\":$PAGE_SIZE,\"withExif\":true,\"isOwner\":true,\"withDeleted\":false}"
     [ "$vis" = archive ] && body=$(jq -c '. + {visibility: "archive"}' <<<"$body")
     code=0
-    resp=$(http_post "$APIURL/api/search/metadata" "$body") || code=$?
+    resp=$(http_post "$body") || code=$?
+    HTTP_CODE=${resp##*$'\n'}
+    resp=${resp%$'\n'*}
     if [ "$code" -ne 0 ]; then
       die "Immich did not answer (curl rc $code, http ${HTTP_CODE:-none}) at $APIURL — no verdict"
     fi
