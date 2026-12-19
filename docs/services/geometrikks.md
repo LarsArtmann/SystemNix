@@ -164,7 +164,7 @@ Source filter and per-site home beacons key on them). Plan + traps:
   ingestion is verified via the UI's live tail).
 - `geometrikks.service` in system-health `monitoredServices` (registry
   `monitored = true` — state/restart-churn metrics).
-- Homepage tile: "GeoMetrikks" (Infrastructure group, `mdi-earth`).
+- Homepage tile: "GeoMetrikks" (Monitoring group, `openstreetmap.png`).
 - Backup: nightly 05:15 `geometrikks-db-backup` pg_dump (peer auth as
   postgres) -> `/mnt/pool/backups/geometrikks/*.sql` (14d retention),
   registered in backup-coordination (maxAge 31h). Restore into any

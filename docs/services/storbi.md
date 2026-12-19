@@ -17,7 +17,7 @@
 | lock follows | inline in the input: `flake-parts` follows root (eval-only) | `nixpkgs` deliberately NOT followed — `lib/lock-audit.nix` `deliberate` entry "storbi.nixpkgs"; go-nix-helpers/treefmt stay on storbi's own lock |
 | unit | `modules/nixos/services/storbi.nix` (thin layer over upstream `nixosModules.default`, enabled in configuration.nix) | own system user, `StateDirectory=storbi`, upstream hardening (ProtectSystem=strict, ProtectHome, SystemCallFilter, empty CapabilityBoundingSet), readiness gate; the layer adds `harden { MemoryMax = "1G" }`, `serviceDefaults`, `ioTier.background`, `onFailure` toast |
 | data | `/var/lib/storbi/storbi.db` (SQLite, WAL) | the TRUTH for items/stock/orders/packages; **NO backup unit yet** — storbi TODO_LIST #61 (SQLite backup + restore drill) is the open work; the registry entry carries no `backup` block until it lands |
-| registry entry | `services.integration.storbi` (in the module) | subdomain `storbi`, **protected vHost**, 2 Gatus checks (`/readyz`, `/`), Productivity tile, `monitored` |
+| registry entry | `services.integration.storbi` (in the module) | subdomain `storbi`, **protected vHost**, 2 Gatus checks (`/readyz`, `/`), Finance tile, `monitored`           |
 | CI auth | pending | read-only deploy key on the storbi repo appended to `NIX_DEPLOY_KEYS_BUNDLE_2` (`storbi_key` in `platforms/nixos/secrets/ci-deploy-keys-bundle2.yaml`) — owner ceremony |
 
 ## Ops
