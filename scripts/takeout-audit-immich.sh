@@ -64,6 +64,7 @@ MAX_FAIL=25
 APIKEY="" APIURL="" HTTP_CODE="" ARCHIVE_DENIED=0 HDRFILE=""
 
 # sidecar JSON (or an unreadable one) -> sec, lat, lon, desc, favorited, archived, path
+# shellcheck disable=SC2016 # a jq program, expanded by jq
 SIDECAR_JQ='def n: if . == null then 0 else (try tonumber catch 0) end;
   (try (.photoTakenTime.timestamp | n) catch 0) as $sec
   | (try (.geoDataExif.latitude | n) catch 0) as $elat | (try (.geoDataExif.longitude | n) catch 0) as $elon
@@ -137,6 +138,7 @@ B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 # container<TAB>path lines -> media files and the sidecar of each (same
 # directory, name = media name + "." ... + ".json"; a supplemental-metadata
 # sidecar wins, then the shortest name).
+# shellcheck disable=SC2016 # an awk program, expanded by awk
 CLASSIFY_AWK='
   { if (only != "" && index($2, only) != 1) { skipped++; next }
     p = $2; n = split(p, parts, "/"); f = parts[n]; dir = substr(p, 1, length(p) - length(f) - 1)
@@ -257,7 +259,7 @@ classify() {
     "$CLASSIFY_AWK" "$work/all.tsv" || die "classification failed"
   [ -s "$work/media.loc" ] || die "no media files under the Google Photos product (zero media is never a pass)"
   SIDE=()
-  while IFS=$'\t' read -r key rank rest; do
+  while IFS=$'\t' read -r key _ rest; do
     [ -n "${SIDE[$key]:-}" ] || SIDE[$key]=$rest
   done < <(LC_ALL=C sort -t$'\t' -k1,1 -k2,2 "$work/sides")
 }
@@ -502,6 +504,7 @@ selftest() {
     local hex esc
     hex=$(printf '%s' "$1" | sha1sum | cut -d' ' -f1)
     esc=$(printf '%s' "$hex" | sed 's/\([0-9a-f]\{2\}\)/\\x\1/g')
+    # shellcheck disable=SC2059 # the format carries the \xNN escapes of the digest
     printf "${esc}X" | head -c 20 | base64 -w0
   }
 
@@ -675,7 +678,12 @@ STUB
     fi
   done
   [ "$dates_ok" = 1 ] && echo "leg iso-epoch-vs-date: OK" || rc=1
-  [ "$(bash "$SELF_DIR/$(basename "$0")" --iso-epoch 'not a date')" = "" ] && echo "leg iso-epoch-rejects-garbage: OK" || { echo "leg iso-epoch-rejects-garbage: FAIL"; rc=1; }
+  if [ "$(bash "$SELF_DIR/$(basename "$0")" --iso-epoch 'not a date')" = "" ]; then
+    echo "leg iso-epoch-rejects-garbage: OK"
+  else
+    echo "leg iso-epoch-rejects-garbage: FAIL"
+    rc=1
+  fi
 
   [ "$rc" -eq 0 ] && echo "PASS: takeout-audit-immich selftest" || echo "FAIL: takeout-audit-immich selftest"
   exit "$rc"
