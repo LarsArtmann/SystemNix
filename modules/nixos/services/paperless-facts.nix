@@ -140,6 +140,18 @@
           description = "Loopback port of the API.";
         };
 
+        user = lib.mkOption {
+          type = lib.types.str;
+          default = "paperless-facts";
+          description = "System user the API and the sync run as (the only owner of the state directory).";
+        };
+
+        group = lib.mkOption {
+          type = lib.types.str;
+          default = "paperless-facts";
+          description = "System group of the service user.";
+        };
+
         roster = lib.mkOption {
           type = lib.types.str;
           default = "/home/${config.users.primaryUser}/projects/company-master-data/data/companies";
@@ -156,13 +168,13 @@
       config = lib.mkMerge [
         { inherit assertions; }
         (lib.mkIf cfg.enable {
-          users.users.paperless-facts = {
+          users.users.${cfg.user} = {
             isSystemUser = true;
-            group = "paperless-facts";
+            group = cfg.group;
             home = stateDir;
             description = "paperless-facts service user";
           };
-          users.groups.paperless-facts = { };
+          users.groups.${cfg.group} = { };
 
           # --- API token mint (runtime, tmpfs-only, zero sops) --------------
           systemd.services.paperless-facts-token = {
@@ -246,8 +258,8 @@
                 # listener is up and WATCHDOG=1 at half this interval.
                 Type = "notify";
                 WatchdogSec = "30s";
-                User = "paperless-facts";
-                Group = "paperless-facts";
+                User = cfg.user;
+                Group = cfg.group;
                 StateDirectory = "paperless-facts";
                 StateDirectoryMode = "0700";
                 ExecStart = "${bin} serve";
@@ -276,8 +288,8 @@
             serviceConfig = lib.mkMerge [
               {
                 Type = "oneshot";
-                User = "paperless-facts";
-                Group = "paperless-facts";
+                User = cfg.user;
+                Group = cfg.group;
                 ExecStartPre = [
                   (lib.getExe apiWaitScript)
                   (lib.getExe rosterCheckScript)
