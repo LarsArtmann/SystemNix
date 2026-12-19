@@ -145,6 +145,39 @@ Both ran on the same disk (serial `S21JNXABCD1234A`). What differs is the kernel
 EOF
 }
 
+# A run from a board without a DMI table: dmidecode gives up no value, lshw
+# knows the board's serial number, /proc/cpuinfo prints it after the
+# processors, and the card's serial sits where lsblk and the README have it.
+make_board() {
+  local run="$1"
+  make_run "$run"
+  cat >"$run/environment/dmidecode.txt" <<'EOF'
+$ dmidecode
+# dmidecode 3.7
+Reading SMBIOS/DMI data from sysfs.
+dmidecode: /sys/firmware/dmi/tables/smbios_entry_point: No such file or directory
+[exit 1]
+EOF
+  cat >"$run/environment/cpuinfo.txt" <<'EOF'
+$ cat /proc/cpuinfo
+processor	: 0
+BogoMIPS	: 38.40
+Features	: fp asimd evtstrm crc32 aes pmu sha1 sha2 crc32
+CPU implementer	: 0x41
+CPU architecture: 8
+CPU variant	: 0x0
+CPU part	: 0xd03
+CPU revision	: 4
+
+Serial		: 00000000a1b2c3d4
+Model		: Raspberry Pi 3 Model B Rev 1.2
+Revision	: a01082
+[exit 0]
+EOF
+  sed -i 's/"serial" : "8ABC123"/"serial" : "00000000a1b2c3d4"/' "$run/environment/lshw.json"
+  sed -i 's/S21JNXABCD1234A/0x1a2b3c4d/' "$run/environment/lsblk.txt" "$run/README.md"
+}
+
 echo "--- a run directory"
 run="$tmp/run"
 make_run "$run"
@@ -282,6 +315,51 @@ before="$(digest "$crlf_value")"
 redact 1 "$crlf_value"
 check "a value taken out of a CRLF file is found in another file" grep -qe "notes.txt still holds a value this script takes out elsewhere" "$out"
 check "the directory is as it was" [ "$before" = "$(digest "$crlf_value")" ]
+
+echo "--- a board without a DMI table: cpuinfo prints its serial number"
+board="$tmp/board"
+make_board "$board"
+board_lines="$(wc -l <"$board/environment/cpuinfo.txt")"
+list_sums "$board"
+redact 0 "$board"
+check "the pass exits 0" [ "$rc" -eq 0 ]
+check "it names cpuinfo.txt among the files" grep -qe 'environment/cpuinfo.txt' "$out"
+check "the Serial line keeps its key and gets the mark" grep -ae "^Serial$(printf '\t\t'): $mark" "$board/environment/cpuinfo.txt"
+check "the board's serial number is in no file any more" lacks 00000000a1b2c3d4 "$board"
+check "the card's serial is in no file any more" lacks 0x1a2b3c4d "$board"
+check "the board's model and revision stay" holds 'Raspberry Pi 3 Model B Rev 1.2' "$board/environment/cpuinfo.txt"
+check "the revision stays" holds 'Revision	: a01082' "$board/environment/cpuinfo.txt"
+check "the CPU part stays" holds 'CPU part	: 0xd03' "$board/environment/cpuinfo.txt"
+check "cpuinfo keeps every line" [ "$board_lines" = "$(wc -l <"$board/environment/cpuinfo.txt")" ]
+check "the checksum list passes" sums_pass "$board"
+before="$(digest "$board")"
+redact 0 "$board"
+check "a second pass changes no byte" [ "$before" = "$(digest "$board")" ]
+
+echo "--- that serial number in a file the script does not know"
+board_other="$tmp/board-other"
+make_board "$board_other"
+echo "board 00000000a1b2c3d4" >"$board_other/notes.txt"
+list_sums "$board_other"
+before="$(digest "$board_other")"
+redact 1 "$board_other"
+check "the pass fails" [ "$rc" -ne 0 ]
+check "the refusal names the file" grep -qe 'notes.txt still holds a value this script takes out elsewhere' "$out"
+check "the directory is as it was" [ "$before" = "$(digest "$board_other")" ]
+
+echo "--- that serial number in a CRLF file"
+board_crlf="$tmp/board-crlf"
+make_board "$board_crlf"
+sed -i 's/$/\r/' "$board_crlf/environment/cpuinfo.txt"
+list_sums "$board_crlf"
+redact 0 "$board_crlf"
+check "the pass exits 0" [ "$rc" -eq 0 ]
+check "cpuinfo keeps a CR on every line" [ "$(grep -ac $'\r$' "$board_crlf/environment/cpuinfo.txt")" -eq "$(wc -l <"$board_crlf/environment/cpuinfo.txt")" ]
+check "the serial is gone" lacks 00000000a1b2c3d4 "$board_crlf"
+check "the checksum list passes" sums_pass "$board_crlf"
+before="$(digest "$board_crlf")"
+redact 0 "$board_crlf"
+check "a second pass changes no byte" [ "$before" = "$(digest "$board_crlf")" ]
 
 echo "--- what is refused"
 redact 1 /mnt/pool/archive/cpu-benchmarks/finn-2019-laptop/20261212T025221Z-nixos
