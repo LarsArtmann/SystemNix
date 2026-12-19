@@ -143,14 +143,21 @@ CLASSIFY_AWK='
   { if (only != "" && index($2, only) != 1) { skipped++; next }
     p = $2; n = split(p, parts, "/"); f = parts[n]; dir = substr(p, 1, length(p) - length(f) - 1)
     if (f ~ /\.json$/) {
+      # a sidecar is named after ONE media: <media>.supplemental-metadata.json
+      # (first choice), <media>.json, or <media>(n).json (last). Anything
+      # else after the media name, the .jpg of a sibling for instance, makes
+      # the file the sidecar of that sibling, never of the shorter name.
       s = f; sub(/\.json$/, "", s)
-      if (s ~ /\.supplemental-metadata$/) { rank = 0; sub(/\.supplemental-metadata$/, "", s) }
-      else { rank = 1; sub(/\([0-9]+\)$/, "", s) }
-      print dir "/" s "\t" rank "\t" $0 > side; side_count++; next
+      rank = 1
+      if (s ~ /\([0-9]+\)$/) { rank = 2; sub(/\([0-9]+\)$/, "", s) }
+      if (s ~ /\.supplemental-metadata$/) { rank -= 2; sub(/\.supplemental-metadata$/, "", s) }
+      print dir "/" s "\t" rank "\t" length(f) "\t" $0 > side; side_count++; next
     }
-    if (tolower(f) ~ re) { print $0 > media; media_count++; next }
-    other++ }
-  END { printf "LIST media=%d sidecars=%d other=%d\n", media_count, side_count, other > "/dev/stderr" }'
+    # everything else in the product is media, a component Takeout shipped
+    # without an extension included (a motion photo video named *.MP)
+    print $0 > media; media_count++
+    if (tolower(f) !~ re) unusual++ }
+  END { printf "LIST media=%d sidecars=%d unusual_names=%d\n", media_count, side_count, unusual > "/dev/stderr" }'
 
 load_api() {
   local envfile=${TAKEOUT_IMMICH_ENV:-/var/lib/immich-api-keys/takeout-import.env}
@@ -261,7 +268,7 @@ classify() {
   SIDE=()
   while IFS=$'\t' read -r key _ rest; do
     [ -n "${SIDE[$key]:-}" ] || SIDE[$key]=$rest
-  done < <(LC_ALL=C sort -t$'\t' -k1,1 -k2,2 "$work/sides")
+  done < <(LC_ALL=C sort -t$'\t' -k1,1 -k2,2n -k3,3n "$work/sides")
 }
 
 side_key() {
@@ -521,11 +528,15 @@ selftest() {
   B=$(printf 'photo-b')
   C=$(printf 'photo-c')
   D=$(printf 'photo-d')
+  E=$(printf 'video-e')
   printf '%s' "$A" >"$P/a.jpg"
   printf '%s' "$B" >"$P/b.jpg"
   printf '%s' "$C" >"$P/c.jpg"
   printf '%s' "$D" >"$P/d.jpg"
-  printf 'not media' >"$P/readme.txt"
+  # a component without an extension, as Takeout ships a motion photo video;
+  # the JSON beside it belongs to a sibling whose name is longer
+  printf '%s' "$E" >"$P/PXL_motion.MP"
+  printf '%s' '{"photoTakenTime":{"timestamp":"1600000300"},"geoDataExif":{"latitude":52.2,"longitude":21.2}}' >"$P/PXL_motion.MP.jpg.supplemental-metadata.json"
   side a.jpg.supplemental-metadata.json '{"title":"a","description":"hello","photoTakenTime":{"timestamp":"1600000000"},"geoDataExif":{"latitude":52.1,"longitude":21.0},"favorited":true}'
   side b.jpg.supplemental-metadata.json '{"photoTakenTime":{"timestamp":"1600000100"},"geoDataExif":{"latitude":0,"longitude":0},"geoData":{"latitude":0,"longitude":0}}'
   side c.jpg.supplemental-metadata.json '{"photoTakenTime":{"timestamp":"1600000200"},"geoData":{"latitude":52.2,"longitude":21.2}}'
@@ -563,13 +574,21 @@ STUB
   chmod +x "$fx/bin/curl"
 
   # happy fixtures: a described+favorited+GPS, b time only, c GPS from geoData,
-  # d archived in Immich, on the archive page.
+  # d archived in Immich, on the archive page, e the extension-less component.
+  E_ASSET=$(asset id-e "$E" 2020-09-13T14:31:40.000+02:00)
+  page2() {
+    local items
+    items=$(IFS=,; printf '%s' "$*")
+    printf '{"assets":{"items":[%s]}}' "$items" >"$pages/page-2.json"
+  }
+  C_ASSET=$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.2 21.2)
+  D_ASSET=$(asset id-d "$D" 2020-09-13T14:31:40.000+02:00)
   pages_ok() {
     printf '{"assets":{"items":[%s,%s],"nextPage":"2"}}' \
       "$(asset id-a "$A" 2020-09-13T14:26:40.000+02:00 52.1 21.0 hello true)" \
       "$(asset id-b "$B" 2020-09-13T14:28:20.000+02:00)" >"$pages/page-1.json"
-    printf '{"assets":{"items":[%s],"nextPage":null}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.2 21.2)" >"$pages/page-2.json"
-    printf '{"assets":{"items":[%s]}}' "$(asset id-d "$D" 2020-09-13T14:31:40.000+02:00)" >"$pages/archive.json"
+    page2 "$C_ASSET" "$E_ASSET"
+    printf '{"assets":{"items":[%s]}}' "$D_ASSET" >"$pages/archive.json"
   }
 
   run() {
@@ -582,9 +601,9 @@ STUB
 
   : >"$pages/calls.log"
   pages_ok
-  printf '{"assets":{"items":[%s],"nextPage":null}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.2 21.2)" >"$pages/page-2.json"
   run "$st"
-  t happy-all-agree 0 "AUDIT media=4 joined=4 missing_in_immich=0 time_agree=4 time_differs=0 time_unreadable=0 time_no_sidecar=0 gps_sidecar=2 gps_agree=2 gps_missing=0 gps_differs=0 description_differs=0 favorite_differs=0" "VERDICT PASS"
+  t happy-all-agree 0 "AUDIT media=5 joined=5 missing_in_immich=0 time_agree=4 time_differs=0 time_unreadable=0 time_no_sidecar=1 gps_sidecar=2 gps_agree=2 gps_missing=0 gps_differs=0 description_differs=0 favorite_differs=0" "VERDICT PASS"
+  t extension-less-component-is-media-without-sidecar 0 "LIST media=5 sidecars=5 unusual_names=1" "time_no_sidecar=1 "
   if [ -s "$pages/hdr.ok" ] && [ ! -s "$pages/hdr.bad" ]; then echo "leg key-header-file-0600: OK"; else echo "leg key-header-file-0600: FAIL"; rc=1; fi
   if grep -q 'k-test' "$pages/calls.log"; then echo "leg key-never-in-argv: FAIL (the stub saw the key in its arguments)"; rc=1; else echo "leg key-never-in-argv: OK"; fi
   n=$(grep -c '"page":1' "$pages/calls.log" || true)
@@ -600,15 +619,16 @@ STUB
   t time-tolerance-accepted 0 "time_differs=0"
 
   # GPS in the sidecar, none in Immich; then a different place
-  printf '{"assets":{"items":[%s],"nextPage":null}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00)" >"$pages/page-2.json"
+  printf '{"assets":{"items":[%s]}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00)" >"$pages/page-2.json"
+  page2 "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00)" "$E_ASSET"
   run "$st"
   t gps-missing-fails 1 "FAIL [GPS-MISSING] " "c.jpg: sidecar 52.2,21.2, Immich has none"
-  printf '{"assets":{"items":[%s],"nextPage":null}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.9 21.2)" >"$pages/page-2.json"
+  page2 "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.9 21.2)" "$E_ASSET"
   run "$st"
   t gps-differs-fails 1 "FAIL [GPS-DIFFERS] " "c.jpg: sidecar 52.2,21.2 vs Immich 52.9,21.2"
 
   # c.jpg in agreement again; d.jpg now in no Immich asset (archive page empty)
-  printf '{"assets":{"items":[%s],"nextPage":null}}' "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.2 21.2)" >"$pages/page-2.json"
+  page2 "$C_ASSET" "$E_ASSET"
   printf '{"assets":{"items":[]}}' >"$pages/archive.json"
   run "$st"
   t media-missing-fails 1 "FAIL [MISSING] " "d.jpg: content sha1 " "missing_in_immich=1 "
@@ -625,8 +645,7 @@ STUB
 
   # a key that cannot list the archive: WARN, verdict from what was covered
   pages_ok
-  printf '{"assets":{"items":[%s,%s],"nextPage":null}}' \
-    "$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.2 21.2)" "$(asset id-d "$D" 2020-09-13T14:31:40.000+02:00)" >"$pages/page-2.json"
+  page2 "$C_ASSET" "$D_ASSET" "$E_ASSET"
   touch "$pages/archive.deny"
   run "$st"
   t archive-blind-is-a-warning 0 "WARN archive not covered" "VERDICT PASS"
@@ -636,7 +655,7 @@ STUB
   pages_ok
   side d.jpg.json '{"photoTakenTime":{"timestamp":"1600000300"},"archived":true}'
   run "$st"
-  t archived-asset-joined 0 "AUDIT media=4 joined=4" "sidecar_archived=1" "VERDICT PASS"
+  t archived-asset-joined 0 "AUDIT media=5 joined=5" "sidecar_archived=1" "VERDICT PASS"
   side d.jpg.json '{"photoTakenTime":{"timestamp":"1600000300"},"archived":false}'
 
   # Immich not answering is no verdict
