@@ -624,9 +624,23 @@ if want runner; then
         bad "the runner's identity is written (uuid and token, 0400, no .runner beside them)"
       fi
       has "the runner declared itself at the Forgejo (journal since boot)" 'declared successfully' "$journal_text"
-      # After its last declaration the runner had a good connection: an error
-      # since then is a connection that went bad, or a job the runner lost.
-      lacks "no error of the runner's since its last declaration" 'level=(error|fatal)' "${journal_text##*declared successfully}"
+      # What matters is whether the runner fails now. It asks the Forgejo
+      # every two seconds, so an error it repeats is seconds old; one hours
+      # old that it did not repeat is history (2026-12-19: twenty seconds of
+      # a restarting Forgejo on evo-x2 failed every verify until a reboot).
+      errors_since_declaration="$(grep -cE 'level=(error|fatal)' <<<"${journal_text##*declared successfully}" || true)"
+      recent_text="$(journalctl -u "$runner_unit" -b --since "-5min" --no-pager -q -o cat 2>/dev/null || true)"
+      recent_errors="$(grep -cE 'level=(error|fatal)' <<<"${recent_text##*declared successfully}" || true)"
+      if [[ ${recent_errors:-0} -gt 0 ]]; then
+        bad "no error of the runner's in the last five minutes ($recent_errors: it asks the Forgejo every two seconds, so it is failing now)"
+      else
+        ok "no error of the runner's in the last five minutes"
+        if [[ ${errors_since_declaration:-0} -gt 0 ]]; then
+          journal_dated="$(journalctl -u "$runner_unit" -b --no-pager -q -o short-iso 2>/dev/null || true)"
+          last_error="$(grep -E 'level=(error|fatal)' <<<"$journal_dated" | tail -n 1 | cut -c1-19 || true)"
+          info "the runner logged $errors_since_declaration error line(s) since its last declaration, the last at ${last_error:-an unknown time}: none in the last five minutes (its words are above)"
+        fi
+      fi
       jobs="$(grep -c 'msg="task [0-9]* repo is ' <<<"$journal_text" || true)"
       last="$(grep 'msg="task [0-9]* repo is ' <<<"$journal_text" | tail -n 1 | sed -E 's/.*msg="task ([0-9]+) repo is ([^ ]+) .*/task \1 of \2/')"
       info "jobs taken since boot: $jobs, the last: ${last:-none}"
