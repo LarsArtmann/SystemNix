@@ -352,7 +352,7 @@ FIND
 set -uo pipefail
 real="@REAL_STAT@"
 denied="${FAKE_PHONE_DENIED:-}"
-keep=() argument
+keep=()
 for argument in "$@"; do
   case "$argument" in
   -*) keep+=("$argument") ;;
