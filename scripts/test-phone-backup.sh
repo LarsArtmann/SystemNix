@@ -780,9 +780,11 @@ case_vanished() {
   printf '%s\n' "Download/app.bin" >"$CASE_DIR/vanish.txt"
   run_backup
   expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_dest || return 0
   expect_eq "$(verdict_state "$DEST" "Download/app.bin")" vanished "the verdict says vanished"
   expect_no_file "$DEST/files/Download/app.bin" "it is not on the pool"
   out_has "1 file(s) vanished from the phone" "the summary counts it"
+  out_has "CLEAN: $(( ${#BASE_FILES[@]} - 1 )) files" "and the run is CLEAN for what the phone still has"
 }
 
 case_nodevice() {
@@ -828,7 +830,9 @@ case_space() {
   run_backup PHONE_BACKUP_FREE_BYTES=1000
   expect_eq "$CASE_RC" 1 "exit code 1"
   out_has "STOPPED: not enough space" "the output says why it stopped"
-  expect_eq "$(tree_files "$DEST/files")" "" "nothing was written under files/"
+  out_has "Leave units out with --skip" "and one way out"
+  expect_eq "$(count_files "$DEST/files")" 0 "nothing was written under files/"
+  expect_no_file "$DEST/_meta/lock" "the lock is gone"
 }
 
 case_inventory_only() {
@@ -840,18 +844,39 @@ case_inventory_only() {
   out_has "DCIM" "the table has the photos"
   out_has "Android/media/com.whatsapp" "and WhatsApp as its own unit"
   out_has "${#BASE_FILES[@]} files," "and the total"
+  out_has "in 10 units" "and the number of units (Android's app directories count one per app)"
+  out_lacks "WARNING" "and nothing had to be warned about"
+  local listing
+  listing=$(find "$CASE_DIR/logs" -type f -path '*/inventory-1/*.tsv' | wc -l)
+  expect_eq "$listing" 10 "the phone's listing of every unit is kept under the log directory"
 }
 
 case_skip() {
-  echo "skip: units the caller leaves out are neither listed nor copied"
+  echo "skip: units the caller leaves out are neither listed nor copied, and a name covers what lies under it"
   new_case skip
   run_backup --skip "Android/data Android/obb Download"
   expect_eq "$CASE_RC" 0 "exit code 0"
-  expect_no_file "$DEST/files/Android" "Android/data and Android/obb are not there"
+  expect_dest || return 0
+  expect_no_file "$DEST/files/Android/data" "Android/data is not there (the name covered every app's unit)"
+  expect_no_file "$DEST/files/Android/obb" "Android/obb is not there"
   expect_no_file "$DEST/files/Download" "Download is not there"
   expect_file "$DEST/files/Android/media/com.whatsapp/WhatsApp/Databases/msgstore.db.crypt15" "Android/media is"
   out_lacks "Android/obb/com.game" "and the table does not show them"
-  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" 13 "the verdict covers the 13 files in scope"
+  out_lacks "Android/data/com.ok" "nor the app's unit under a name that was skipped"
+  out_lacks "Download" "nor the one that was skipped by its own name"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" $(( ${#BASE_FILES[@]} - 4 )) "the verdict covers only the files in scope"
+}
+
+case_only() {
+  echo "only: --only copies the named units and nothing else"
+  new_case only
+  run_backup --only "DCIM Documents"
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_dest || return 0
+  expect_file "$DEST/files/DCIM/Camera/IMG_0001.jpg" "DCIM is there"
+  expect_file "$DEST/files/Documents/notes.txt" "and Documents"
+  expect_no_file "$DEST/files/Android" "nothing else is"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" $(( 4 + 7 )) "the verdict covers the 11 files in scope"
 }
 
 case_apks() {
@@ -859,10 +884,12 @@ case_apks() {
   new_case apks
   run_backup --apks
   expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_dest || return 0
   expect_file "$DEST/_meta/apks/com.fixture.app/base.apk" "the base APK"
   expect_file "$DEST/_meta/apks/com.fixture.app/split_config.arm64_v8a.apk" "the split APK beside it"
   expect_eq "$(cat -- "$DEST/_meta/apks/com.fixture.app/split_config.arm64_v8a.apk")" "split apk" "with its bytes"
   expect_no_file "$DEST/_meta/apks/com.fixture.system" "a system app is not a user app"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "the shared storage is complete as well"
 }
 
 count_lines() {
