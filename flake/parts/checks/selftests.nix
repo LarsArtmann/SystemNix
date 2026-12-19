@@ -497,6 +497,26 @@
           touch $out
         '';
 
+        # Selftest of scripts/phone-backup.sh (2026-12-19): the tool that
+        # copies a phone's shared storage over adb to the pool and then
+        # proves what landed against the phone's own listing. Eighteen cases
+        # (a fake adb answers over a fixture tree; refusals, a stall, a
+        # vanished file, resume, hard links, a signal, the lock), nine
+        # mutation legs and a comment-only control; no phone, no pool and no
+        # root. PATH is what the phone-backup app declares plus cmp, which
+        # the suite itself compares with, so a tool the script calls but the
+        # app does not declare fails here. The suite starts the script with
+        # bash -e -u -o pipefail, the options its app puts in front of it.
+        phone-backup-selftest = pkgs.runCommand "phone-backup-selftest" { } ''
+          export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.diffutils}/bin:${pkgs.findutils}/bin:${pkgs.gnugrep}/bin:${pkgs.gnused}/bin"
+          scratch=$(mktemp -d)
+          mkdir -p "$scratch/scripts"
+          cp ${root}/scripts/phone-backup.sh "$scratch/scripts/phone-backup.sh"
+          cp ${root}/scripts/test-phone-backup.sh "$scratch/scripts/test-phone-backup.sh"
+          ${pkgs.bash}/bin/bash "$scratch/scripts/test-phone-backup.sh"
+          touch $out
+        '';
+
         # Pre-deploy §17 zombie-mount gate negative-path selftest
         # (2026-10-21 task §e.3): the gate BLOCKS deploys, so its FAIL
         # verdicts must be proven against fixtures, not trusted from a
