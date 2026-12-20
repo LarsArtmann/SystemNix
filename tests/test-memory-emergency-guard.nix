@@ -174,6 +174,19 @@ in
       # trip action in this suite sleeps for it, ~20 times per run.
       services.memory-emergency-guard.ioPause.sampleSeconds = 1;
 
+      # 2026-12-20 incident legs: memory-zone trips SIGKILL the largest leaf
+      # unit cgroup (selected from a fixture cgroup tree, really killing the
+      # dummy unit below) and escalate to a forced reboot after 2 s of a
+      # below-floor + swap-exhausted fixture (the dry-run seam records the
+      # reboot instead of rebooting this VM). minTargetGiB=1 so the 13 GiB
+      # fixture hog is eligible; minIntervalSeconds=0 keeps the fixture runs
+      # independent of each other.
+      services.memory-emergency-guard.memoryKill.enable = true;
+      services.memory-emergency-guard.memoryKill.minTargetGiB = 1;
+      services.memory-emergency-guard.memoryKill.minIntervalSeconds = 0;
+      services.memory-emergency-guard.memoryKill.reboot.enable = true;
+      services.memory-emergency-guard.memoryKill.reboot.afterSeconds = 2;
+
       # Dummy stand-ins with the real unit names: backend, per-connection
       # template, and the activation socket. sleep(1) processes so systemctl
       # stop is observable.
@@ -192,6 +205,14 @@ in
         serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
         wantedBy = [ "multi-user.target" ];
         # reset_state restarts it many times within the test window.
+        startLimitBurst = lib.mkForce 100;
+      };
+      # Largest-cgroup memory-kill target (2026-12-20 incident leg): the
+      # guard selects it from the fixture cgroup tree and really SIGKILLs it.
+      systemd.services.memory-hog-fixture = {
+        description = "dummy memory hog for the memoryKill scenario";
+        serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+        wantedBy = [ "multi-user.target" ];
         startLimitBurst = lib.mkForce 100;
       };
       # Backup-class churn unit (one of the guard's backupUnits): scenario 9
@@ -406,7 +427,10 @@ in
               f" ZRAM_DISKSIZE_SRC=/tmp/gt/disksize"
               f" PSI_SRC=/tmp/gt/{case}-psi"
               f" IO_PSI_SRC=/tmp/gt/{case}-iopsi"
-              f" DISKSTATS_SRC=/tmp/gt/{case}-diskstats {extra_env} {script} 2>&1"
+              f" DISKSTATS_SRC=/tmp/gt/{case}-diskstats"
+              f" CGROUP_MEM_SRC=/tmp/gt/{case}-memcg"
+              f" MEMORY_REBOOT_DRY_RUN_FILE=/tmp/gt/{case}-reboot.log"
+              f" {extra_env} {script} 2>&1"
           )
 
       def bring_units_up():
@@ -427,6 +451,7 @@ in
           # The Zone 6 churn-stop target: bring it back so later trips can
           # stop it again (the guard only re-arms it on the io-drain path).
           machine.succeed("systemctl start btrfs-balance-data.service")
+          machine.succeed("systemctl start memory-hog-fixture.service")
           # The scrub instance the churn list must stop via its ExecStop
           # cancel (2026-09-29 phantom); the marker proves ExecStop ran.
           machine.succeed("rm -f /tmp/scrub-cancel-ran")
@@ -457,7 +482,11 @@ in
                           " /var/lib/memory-emergency-guard/cooldown-log.epoch"
                           " /var/lib/memory-emergency-guard/capped-log.epoch"
                           " /var/lib/memory-emergency-guard/drift-log.epoch"
-                          " /var/lib/memory-emergency-guard/cgroup-io.last")
+                          " /var/lib/memory-emergency-guard/cgroup-io.last"
+                          " /var/lib/memory-emergency-guard/memory-kills.count"
+                          " /var/lib/memory-emergency-guard/last-memory-kill"
+                          " /var/lib/memory-emergency-guard/last-memory-kill.tmp"
+                          " /var/lib/memory-emergency-guard/memory-reboot-since")
           machine.succeed("rm -f /var/lib/memory-emergency-guard/restores-*")
           bring_units_up()
 
@@ -1455,5 +1484,74 @@ in
       assert not [p for p in cap_pids if "T" in state_of(p)], "the hard-cap resume must release all 8"
 
       machine.succeed("rm -rf /tmp/cgt9d /tmp/cgt9d-missing /tmp/emptyproc /tmp/fakeproc9d /tmp/churn.pid")
+
+      # --- 10. Memory kill: largest leaf unit cgroup SIGKILLed (2026-12-20) --
+      # The fixture tree carries a protected sshd (85 GiB, must NOT be chosen),
+      # slice parents and the user manager (not leaf units), an eligible
+      # session-20792.scope (10 GiB), and the dummy service (12 GiB + 2 GiB
+      # swap = 14 GiB, the largest eligible leaf). The guard must select and
+      # SIGKILL the dummy unit through real systemd.
+      reset_state()
+      machine.succeed("${writeFakes "killzone" zone1}")
+      machine.succeed(
+          "rm -rf /tmp/gt/killzone-memcg && mkdir -p"
+          " /tmp/gt/killzone-memcg/system.slice/memory-hog-fixture.service"
+          " /tmp/gt/killzone-memcg/system.slice/sshd.service"
+          " /tmp/gt/killzone-memcg/user.slice/user-1000.slice/user@1000.service"
+          " /tmp/gt/killzone-memcg/user.slice/user-1000.slice/session-20792.scope"
+          " && printf '12884901888' > /tmp/gt/killzone-memcg/system.slice/memory-hog-fixture.service/memory.current"
+          " && printf '2147483648' > /tmp/gt/killzone-memcg/system.slice/memory-hog-fixture.service/memory.swap.current"
+          " && printf '91268055040' > /tmp/gt/killzone-memcg/system.slice/sshd.service/memory.current"
+          " && printf '91268055040' > /tmp/gt/killzone-memcg/user.slice/memory.current"
+          " && printf '91268055040' > /tmp/gt/killzone-memcg/user.slice/user-1000.slice/memory.current"
+          " && printf '91268055040' > /tmp/gt/killzone-memcg/user.slice/user-1000.slice/user@1000.service/memory.current"
+          " && printf '10737418240' > /tmp/gt/killzone-memcg/user.slice/user-1000.slice/session-20792.scope/memory.current"
+      )
+      out = run_guard("killzone")
+      assert "MEMORY EMERGENCY memory kill: SIGKILLed largest cgroup memory-hog-fixture.service" in out, (
+          f"the largest eligible leaf cgroup must be SIGKILLed: out=\n{out[-2500:]}"
+      )
+      assert "memory kill: SIGKILLed largest cgroup sshd.service" not in out, (
+          "a protected unit (sshd.service) must never be selected"
+      )
+      assert "memory kill: SIGKILLed largest cgroup session-20792.scope" not in out, (
+          "the smaller eligible scope must not win over the 14 GiB hog"
+      )
+      machine.fail("systemctl is-active --quiet memory-hog-fixture.service")
+      last_kill = machine.succeed("cat /var/lib/memory-emergency-guard/last-memory-kill").split()
+      assert last_kill[0].isdigit() and last_kill[1] == "memory-hog-fixture.service", (
+          f"last-memory-kill must record epoch + unit: {last_kill!r}"
+      )
+      prom = machine.succeed("cat /var/lib/prometheus-node-exporter/textfile_collectors/memory-emergency-guard.prom")
+      assert "memory_emergency_guard_memory_kills_total 1" in prom, (
+          "the memory kill counter must be exported"
+      )
+
+      # --- 11. Last-resort reboot on persistent floor + swap exhaustion -----
+      reset_state()
+      machine.succeed("rm -f /tmp/gt/reboothog-reboot.log")
+      machine.succeed("${writeFakes "reboothog" zone1}")
+      machine.succeed("printf 'SwapTotal: 10000000 kB\\nSwapFree: 0 kB\\n' >> /tmp/gt/reboothog-meminfo")
+      out = run_guard("reboothog")
+      assert "reboot clock started" in out, (
+          f"the floor+swap-exhausted reboot clock must start: out=\n{out[-2500:]}"
+      )
+      machine.fail("test -e /tmp/gt/reboothog-reboot.log")
+      machine.sleep(3)
+      out = run_guard("reboothog")
+      assert "MEMORY EMERGENCY REBOOT:" in out, (
+          f"a persistent floor+swap exhaustion must force the reboot escalation: out=\n{out[-2500:]}"
+      )
+      reboot_log = machine.succeed("cat /tmp/gt/reboothog-reboot.log")
+      assert "MemAvailable=4.0 swap_free=0.0" in reboot_log, (
+          f"the dry-run reboot record must carry the readings: {reboot_log!r}"
+      )
+      # Recovery clears the clock (a healthy run must cancel the pending reboot).
+      machine.succeed("${writeFakes "rebootclear" healthy}")
+      out = run_guard("rebootclear")
+      assert "reboot clock cancelled" in out, (
+          f"recovery must clear the reboot clock: out=\n{out[-2500:]}"
+      )
+      machine.fail("test -e /var/lib/memory-emergency-guard/memory-reboot-since")
     '';
 }
