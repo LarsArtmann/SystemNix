@@ -150,9 +150,13 @@ grep workspace/projects /proc/<pid>/mountinfo   # verify the ro bind
   (`HERMES_WRITE_SAFE_ROOT`) — /tmp paths are denied. The workspace doc v2
   teaches using `./scratch/`; a `/tmp/...` denial in the journal is the
   agent learning that, not a bug.
-- `MemoryMax=24G` / `CPUQuota=400%`: PyTorch/ROCm GPU mappings are NOT RSS;
-  do not blind-cut after looking at `system_service_memory_bytes` (review
-  pending with the disk audit — see TODO_LIST).
+- `MemoryMax=24G` / `CPUQuota=400%`: ordinary RAM and CPU for the gateway
+  and the processes it spawns (browser, language servers, tools). An
+  earlier note here named PyTorch and ROCm mappings; the closure carries
+  neither (365 store paths scanned 2026-12-20, onnxruntime only) and the
+  cgroup peaked at 5.9 GB. The values wait on the re-sizing row in
+  `docs/todo/services.md` ("hermes: re-size MemoryMax"); do not cut them
+  from one reading.
 - Startup deps: `network-online`, `sops-nix`, `dnsblockd` (upstream does
   networked startup). Secrets: sops template `hermes-env` → EnvironmentFile.
 - Known-benign journal noise: `TERMINAL_CWD … deprecated` (see above);

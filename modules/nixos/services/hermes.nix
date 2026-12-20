@@ -921,8 +921,14 @@
             })
             (serviceDefaults { RestartSec = cfg.restartSec; })
             (harden {
-              MemoryMax = "24G"; # PyTorch + ROCm + HIP libraries require significant GPU memory mapping
-              CPUQuota = "400%"; # PyTorch data preprocessing + inference can spike multi-core
+              # Ordinary RAM, not GPU memory: nothing in the hermes closure
+              # carries PyTorch or ROCm (365 store paths scanned 2026-12-20,
+              # onnxruntime only), so this caps the gateway and the
+              # processes it spawns (browser, language servers, tools).
+              MemoryMax = "24G";
+              # The gateway's browser, language servers and tool runs work
+              # beside it.
+              CPUQuota = "400%";
               ProtectHome = false;
               ReadWritePaths = [ cfg.stateDir ];
             })
