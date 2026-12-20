@@ -110,7 +110,7 @@
 14. `dnsblockd` `/health` 503 on `tracking.db` permissions. Impact Medium, effort S, Bug. Rows exist in four libraries; owned by the report of 2026-12-19 11:36.
 15. `inboxclean-sync.service` fails at every activation (exit 4, anchor repaired by hand each time). Impact High, effort S to M, Bug. Rows exist.
 16. `llama-chat router - /v1/models unreachable` under storm (18:57, 200 again at 19:08): a socket-activated bridge probed once during a storm. Impact Low, effort S, Quality. Not filed; fold into 4.
-17. evo-x2's evening I/O storms (85 to 98 % for an hour around 03:00 on 2026-12-20; six guard trips in half an hour): the stability library owns it. Impact Critical for deploys, effort L, Bug.
+17. evo-x2's evening I/O storms (85 to 98 % for an hour around 03:00 on 2026-12-20; six guard trips in 35 minutes around 22:10 on 2026-12-19): the stability library owns it. Impact Critical for deploys, effort L, Bug.
 18. The auto-commit daemon wrote nothing between 02:50 and about 03:20 under that storm. Impact Low, effort S, Quality. Not filed.
 19. The gate refused the 18:24 deploy on `I/O PSI some avg10 = 26.97% WITH disk busy = 101.0%`: the open decision on the `DEPLOY_FORCE_PRESSURE` ladder is the owner's. Impact Medium, Decision. Row exists.
 20. Agent access to Gatus history (API 401, database unreadable). Impact Medium, effort S, Quality. Rows exist in the monitoring library.
