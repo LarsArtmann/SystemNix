@@ -72,7 +72,12 @@ check() {
 }
 holds() { grep -q -- "$1" "$2"; }
 lacks() { ! grep -q -- "$1" "$2"; }
-last_line_is() { [[ $(tail -n 1 "$2") == "$1"* ]]; }
+# Each line of the log starts with the time it was written.
+last_line_is() {
+  local line
+  line=$(tail -n 1 "$2")
+  [[ $line == *" $1" ]]
+}
 unit_state() { manager_systemctl is-active "$1"; }
 # A killed transient unit reads failed until systemd forgets it, then inactive.
 unit_gone() {
