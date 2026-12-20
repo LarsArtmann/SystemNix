@@ -243,7 +243,7 @@ SEEN_ORDER=()
 DEST="" PREV="" NAME="" META="" LOCK_DIR="" WATCH_PID="" PARENT_REL=""
 # The files a run writes, empty until prepare_dest names them.
 INV_ROOT="" INVENTORY_ERR_LOG="" UNLISTABLE_TXT="" VERDICT_TSV="" UNREACHED_TXT=""
-EXTRA_TXT="" QUARANTINE_LIST="" DONE_TSV="" PULL_LOG="" ONE_LOG="" README=""
+EXTRA_TXT="" QUARANTINE_LIST="" DONE_TSV="" PULL_LOG="" ONE_LOG="" README="" LISTING_NOISE_LINE=""
 QUARANTINE="" APK_DIR="" APK_LIST=""
 # Where esc_into writes a path for one line of output.
 SHOWN_PATH=""
@@ -397,6 +397,20 @@ listing_stalled() {
   say ""
   say "STOPPED: $what. Run the same command again."
   exit 1
+}
+
+# What ends the listing of the phone's entries when the phone said something
+# that is not a refusal: a directory the listing lost would never be missed
+# by a later step, so the set of units must be whole before anything is copied.
+listing_unwhole() {
+  die "the phone said something else than a refusal while its entries were listed, so the set of units is not whole: $LISTING_NOISE_LINE"
+}
+
+# A message of the phone while a unit's directories were listed that is not a
+# refusal: the listing may be short, and so the run is not clean.
+listing_noise() {
+  INVENTORY_NOISE=$((INVENTORY_NOISE + 1))
+  say "  WARNING: the phone said this while the directories of $1 were listed, and it is not understood; an empty directory may be missing from this copy: $LISTING_NOISE_LINE"
 }
 
 # What the phone said during the last phone_find: a refusal is kept
