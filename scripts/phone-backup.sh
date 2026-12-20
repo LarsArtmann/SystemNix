@@ -607,41 +607,42 @@ phone_inventory() {
 
 # ---- the copy ----
 
-# The regular files under a directory right now, "bytes count": what the
-# watchdog watches. The count is there for a run of empty files.
+# What is watched right now, "bytes count": the regular files under a
+# directory, or the files named. The count is there for a run of empty files
+# and for a listing that has not started yet.
 dir_state() {
-  local size total=0 count=0
-  [ -d "$1" ] || {
-    printf '0 0\n'
-    return 0
-  }
-  while IFS= read -r size; do
-    total=$((total + size))
-    count=$((count + 1))
-  done < <(find "$1" -type f -printf '%s\n' 2>/dev/null)
+  local path size total=0 count=0
+  for path in "$@"; do
+    if [ -f "$path" ]; then
+      size=$(stat -c %s -- "$path" 2>/dev/null) || size=0
+      total=$((total + size))
+      count=$((count + 1))
+    elif [ -d "$path" ]; then
+      while IFS= read -r size; do
+        total=$((total + size))
+        count=$((count + 1))
+      done < <(find "$path" -type f -printf '%s\n' 2>/dev/null)
+    fi
+  done
   printf '%s %s\n' "$total" "$count"
 }
 
-# Runs a command in the background and stops it when the files under the
-# first argument stop growing. Returns the command's status, or 99 when it
-# was stopped.
-run_watched() {
-  local watched="$1"
-  shift
-  local pid status=0 last now grew_at
-  "$@" >>"$ONE_LOG" 2>&1 </dev/null 3>&- &
-  pid=$!
-  WATCH_PID=$pid
-  last=$(dir_state "$watched")
+# Watches a background command (its pid first) until it ends, or stops it when
+# what the rest of the arguments name has not grown for that many seconds.
+# Returns the command's status, or 99 when it was stopped.
+watch_command() {
+  local pid="$1" limit="$2" status=0 last now grew_at
+  shift 2
+  last=$(dir_state "$@")
   grew_at=$SECONDS
   while kill -0 "$pid" 2>/dev/null; do
     sleep "$SAMPLE_SECONDS"
     kill -0 "$pid" 2>/dev/null || break
-    now=$(dir_state "$watched")
+    now=$(dir_state "$@")
     if [ "$now" != "$last" ]; then
-      last=$now
+      last="$now"
       grew_at=$SECONDS
-    elif [ $((SECONDS - grew_at)) -ge "$STALL_SECONDS" ]; then
+    elif [ $((SECONDS - grew_at)) -ge "$limit" ]; then
       kill "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
       WATCH_PID=""
@@ -650,6 +651,33 @@ run_watched() {
   done
   wait "$pid" || status=$?
   WATCH_PID=""
+  return "$status"
+}
+
+# Runs a command in the background and stops it when the files under the
+# first argument stop growing. Returns the command's status, or 99 when it
+# was stopped.
+run_watched() {
+  local watched="$1"
+  shift
+  "$@" >>"$ONE_LOG" 2>&1 </dev/null 3>&- &
+  WATCH_PID=$!
+  watch_command "$WATCH_PID" "$STALL_SECONDS" "$watched"
+}
+
+# One command of the phone whose output and errors are kept in the two files
+# named first. It runs in the background and is stopped when neither file
+# grows for LIST_SECONDS: a transport that goes silent must not hold the run.
+# Returns the command's status, or 99 when it was stopped. Descriptor 3 is
+# closed as in adb_cli.
+phone_run() {
+  local out="$1" err="$2" status=0
+  shift 2
+  : >"$out"
+  : >"$err"
+  "$ADB" -s "$SERIAL" "$@" </dev/null >"$out" 2>"$err" 3>&- &
+  WATCH_PID=$!
+  watch_command "$WATCH_PID" "$LIST_SECONDS" "$out" "$err" || status=$?
   return "$status"
 }
 
