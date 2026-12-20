@@ -117,7 +117,7 @@ leaves no room for an OTel pipeline, so the direction is pull, not push.
   unmatchable in PromQL (`400 parser error`), while there is **no `instance` label at all** — so `avg by (instance)`
   would silently blend the Pi into evo-x2. The prefix leaves every existing evo-x2 query byte-identical.
 - **The Pi needs its OWN pipeline:** the shared `metrics` pipeline ends in `resourcedetection` (`detector = system`,
-  `override = false`), which would stamp the *collector's* identity (evo-x2) onto a remote target, because the
+  `override = false`), which would stamp the _collector's_ identity (evo-x2) onto a remote target, because the
   `prometheus` receiver sets `service.*` but never `host.name`. Hence pipeline `metrics/rpi3` =
   `[memory_limiter, metrics_transform/rpi3, resource/rpi3, batch]`, no resourcedetection.
 - **Alerts (`_signoz-alerts.nix`, all prefixed `rpi3-`):** `rpi3-metrics-missing`
@@ -147,13 +147,13 @@ graphical.target at 46.8 s. Blame the three units that matter:
 
 dnsblockd's own phase profile (`journalctl -u dnsblockd -b -o short-monotonic`) is the INVERSE of evo-x2's:
 
-| Phase | Pi | Why the Pi differs |
-| --- | --- | --- |
-| `config_load` | 52 ms | |
-| `otel_setup` | 47 ms | |
-| `extras_and_validation` | **26 686 ms** | the 86 MB `mapping.json` parsed into a 2.16 M-entry Go map |
-| `server_init` | 2 346 ms | the WAL is off here (`journal.enable = false`), so this stays cheap |
-| `listeners_start` | 5 258 ms | |
+| Phase                                             | Pi            | Why the Pi differs                                                    |
+| ------------------------------------------------- | ------------- | --------------------------------------------------------------------- |
+| `config_load`                                     | 52 ms         |                                                                       |
+| `otel_setup`                                      | 47 ms         |                                                                       |
+| `extras_and_validation`                           | **26 686 ms** | the 86 MB `mapping.json` parsed into a 2.16 M-entry Go map            |
+| `server_init`                                     | 2 346 ms      | the WAL is off here (`journal.enable = false`), so this stays cheap   |
+| `listeners_start`                                 | 5 258 ms      |                                                                       |
 | `loaded blocklists` (23 files, 2 160 110 domains) | **36 455 ms** | the SAME 2.16 M domains parsed a SECOND time from the raw hosts files |
 
 Two full parses of the same domains per boot, the second finishing 31 s after `:53` already answers. Steady state
@@ -177,16 +177,16 @@ minutes carry both full parses. Anything quoting a CPU percentage from a fresh b
   `persistent = false`.
 
 **Deployed 2026-12-07 11:00 (generation `1i6jvf40…`, deploy log `~/.cache/rpi3/deploy-20261207-105625.log`).** The
-switch's own unit list is the first proof: *"stopping the following units: dnsblockd-otel-observer.timer,
-dnsblockd.service"* — the observer left the generation. After the switch:
+switch's own unit list is the first proof: _"stopping the following units: dnsblockd-otel-observer.timer,
+dnsblockd.service"_ — the observer left the generation. After the switch:
 
-| Signal | Before (gen 7, 10 h uptime) | After (gen `1i6jvf40`, 1 min) |
-| --- | --- | --- |
-| `otlp_endpoint` in the live config | `localhost:4318` (no listener) | **key absent** |
-| `dnsblockd-otel-observer` unit files | 1 service + 1 timer, firing every 60 s | **0**, timer `inactive`, `CPUUsageNSec` unset |
-| `nix-gc.timer` | `Persistent` unset→yes, next elapse from a missed boot window | `OnCalendar=*-*-* 04:30:00`, `Persistent` off |
-| dnsblockd unit CPU, 90 s window | 4 230 ms (**a burst window, see below**) | 245 ms (**a quiet window**) |
-| `processed` artifact | 182 MB (mapping + 104 MB `unbound.conf`) | **83 MB**, `mapping.json` only |
+| Signal                               | Before (gen 7, 10 h uptime)                                   | After (gen `1i6jvf40`, 1 min)                 |
+| ------------------------------------ | ------------------------------------------------------------- | --------------------------------------------- |
+| `otlp_endpoint` in the live config   | `localhost:4318` (no listener)                                | **key absent**                                |
+| `dnsblockd-otel-observer` unit files | 1 service + 1 timer, firing every 60 s                        | **0**, timer `inactive`, `CPUUsageNSec` unset |
+| `nix-gc.timer`                       | `Persistent` unset→yes, next elapse from a missed boot window | `OnCalendar=*-*-* 04:30:00`, `Persistent` off |
+| dnsblockd unit CPU, 90 s window      | 4 230 ms (**a burst window, see below**)                      | 245 ms (**a quiet window**)                   |
+| `processed` artifact                 | 182 MB (mapping + 104 MB `unbound.conf`)                      | **83 MB**, `mapping.json` only                |
 
 **The CPU row is NOT an improvement and must not be quoted as one.** A follow-up probe ten minutes after the deploy
 sampled twelve 10 s windows of the same unit: `23, 490, 3587, 22, 26, 31, 25, 25, 23, 25, 25, 25` ms. The unit has a
@@ -243,6 +243,22 @@ failover node a router — forbidden here), `name = "rpi3"` so its daemon socket
 
 ## Known defects
 
+### A benchmark on this board took it out twice in one night (2026-12-19 and 20; the rules that prevent it are in tree)
+
+The CPU benchmark suite ran on the board on 2026-12-19 and 20. The first run is archived as the record of an incident and the second is the board's first clean measurement (both in `bench/results/rpi3-dns/`, raw under `/mnt/pool/archive/cpu-benchmarks/rpi3-dns/`). What happened, from the board's own journal and the guard that watched it from evo-x2:
+
+- **Run 1, 23:00 to 01:20 (2026-12-19).** Its nineteenth test, `7zip-1`, took 437 MB on a board with 250 MiB free, inside a unit capped at 600M. Zram was full by 23:13:40 (the guard read 55 MiB available and 8 MiB of swap free), `keepalived` entered FAULT at 23:19:36, the journal is silent from 23:16:25 to 01:20:28, and the twentieth test's one-hour timeout ended it at 01:20:27. With evo-x2's dnsblockd restarting from the 23:35 deploy, no node held `.53` from 23:39:14 to 23:40:23. The node answered nothing for two hours and four minutes. The unit's limit did not hold it back: the limit counts the unit's own resident memory, and the kernel feeds a process under it from the page cache of everything else.
+- **Run 2's preparation, 03:46 to 06:02 (2026-12-20).** `/root/bench-run --help` over ssh, without `BENCH_NO_NIX=1`: the runner wrapped itself in `nix shell`, nix evaluated nixpkgs on the board, `keepalived` entered FAULT at 03:49:36, the journal is silent from 03:50:38 to 06:02:19, and the kernel's OOM killer ended it at 06:02:23. evo-x2 stayed MASTER throughout, so the LAN kept its DNS address; `dnsblockd` and `keepalived` were not restarted. The store's garbage collector, which ran at 06:02:21, deleted the benchmark toolchain.
+- **Run 2, 15:27 to 16:25 (2026-12-20): clean.** 40 tests in 58 min 36 s, in a unit with `MemoryMax=330M` and `MemorySwapMax=64M`, 7-Zip at `BENCH_7ZIP_DICT=22`, `stressapptest` at `BENCH_SATM_MB=192`, and `bench-watchdog.sh` beside it on the board. The unit's memory peaked at 239.1 MiB, the lowest `MemAvailable` the guard sampled was 68 MB, the board's DNS answered every one of about 330 queries (slowest 264 ms), and no unit failed.
+
+**What a run on this board needs**, each rule paid for above: every call of the runner with `BENCH_NO_NIX=1`, `--help` included; the run in a unit with the net; the watchdog started first, as its own unit on the board (a guard on evo-x2 ends at its first ssh failure); and the two tests that size themselves sized to what is free. The commands, the watchdog and a table of what each test holds are in [`bench/README.md`](../../bench/README.md), "A board with little memory".
+
+**What the two runs left in `/root` of the board, none of it declared here:** `bench-run`, `bench-watchdog.sh`, `bench-watchdog-test.sh`, the launcher `bench-on-pi.sh`, `pi-start-run2.sh` (the two `systemd-run` lines), `nix-serve-capped` (runs `nix-daemon --stdio` in a unit with `MemoryMax=220M`; `nix copy --to 'ssh-ng://root@192.168.1.151?remote-program=/root/nix-serve-capped' <paths>` is how a closure gets onto the board, because the plain `ssh://` store fails against nix 2.35.6), the roots `/root/bench-tools` and `/root/bench-tools-unixbench` that hold the toolchain against the garbage collector, and leftovers nobody could delete (the board has no `trash`, and `rm` is forbidden): four `/tmp/bench-run-input.*` directories (145 MB), three `/root/bench-dryrun-*` directories, two `/root/.cache/bench-watchdog-test.*` directories, eight `/root/rpi3-dns-systemnix-*` run directories, and `/root/.trash/run-bench-watchdog.pipe-20261220T1445`.
+
+**After an outage of this kind:** the board came back by itself both times, when the kernel killed the test or its timeout ended; nothing else reaches it while it is in that state, it has no controllable plug and no serial console, and a power cycle is by hand. Once it answers again: `systemctl --failed`; `systemctl status bench-run bench-watchdog` (both transient; gone once their script ends); `pgrep -a nix` (nothing of the suite should be left); whether `/nix/store/*-bench-tools*` still exists, because the garbage collection of 04:30 deletes a closure without a root; and `journalctl -u keepalived` for its FAULT and BACKUP lines, which give the outage's length from the board's own record.
+
+Open: `7zip-1` keeps no memory floor in the runner (its own choice takes 437 MB at one thread; run 2 used `BENCH_7ZIP_DICT=22`); the roots and the helper files in `/root` are the owner's to declare or delete; `stressapptest -M 192` left the board 68 MB of `MemAvailable` at its lowest (128 would leave more).
+
 ### The DNS probe never ran: two defects that hid each other (fixed in tree 2026-12-12, live on both nodes since 2026-12-14)
 
 Both nodes, evo-x2 and the Pi, have run `VI_DNS` untracked since the module landed: every keepalived start logs the same
@@ -260,7 +276,6 @@ found, ignoring...` (read on both on 2026-12-12). Two defects, one hiding the ot
   `/dev/null` and `2>&1` to the probe as arguments (it execs the script itself, no shell), so the old command line would
   also have written the resolver's answer into the journal every 5 s.
 
-
 **Live state (read 2026-12-13 22:24).** evo-x2 runs the fix since its keepalived restarted at 00:10:26 (the boot of
 2026-12-12 22:03:35 still logged the three lines): `keepalived_script` exists, none of the three lines is in the journal
 since that restart, and the probe has since put evo-x2 into FAULT three times, each inside a restart of its dnsblockd
@@ -270,7 +285,7 @@ address when its own resolver dies.
 
 **Live state of the Pi (read 2026-12-14 17:29, after deploy 6).** Since generation 10 the Pi runs the fix: `id keepalived_script`
 answers `uid=993(keepalived_script) gid=991(keepalived_script)`. Its keepalived started at 17:28:08 and the journal since then holds 18
-lines, none of them one of the three refusals. The probe decided from its first run: `Script `chk_dns` now returning 9` at 17:28:09
+lines, none of them one of the three refusals. The probe decided from its first run: `Script`chk_dns`now returning 9` at 17:28:09
 (dnsblockd had started at 17:28:04 and was still loading), `now returning 0` at 17:28:40, `VRRP_Script(chk_dns) succeeded` and
 `Entering BACKUP STATE` at 17:28:43, one more 9 at 17:28:52 and 0 again at 17:28:54 (one failed probe; FAULT needs three in a row).
 keepalived took its BACKUP seat only once the probe had succeeded: until then the Pi neither holds nor competes for the address. A dead
@@ -285,7 +300,7 @@ runs the real module on two VMs: the probe is accepted and quiet; the primary's 
 that run: three failed probes at a 5 s interval; the backup holds the address 0.65 s later); it answers again
 (BACKUP within 7 s, MASTER 3.6 s after that); a dead backup
 stays out; with both dead nobody holds the address. The test was red against the old module with the three lines above,
-and red again with only the account fixed (`Script `chk_dns` now returning 127`).
+and red again with only the account fixed (`Script`chk_dns`now returning 127`).
 
 What changes on a node once it runs the fix: its resolver's health now decides. evo-x2's dnsblockd needs minutes for some
 starts (two 600 s readiness overruns on 2026-11-28), and three failed probes in a row are a FAULT (an outage of 11 s
@@ -294,11 +309,11 @@ dnsblockd answers again. That is the designed behavior; it was unreachable befor
 
 Observed on evo-x2 on 2026-12-13, read from both journals:
 
-| dnsblockd on evo-x2 stopped → started | evo-x2 `VI_DNS` | Pi `VI_DNS` | `.53` on the Pi |
-| --- | --- | --- | --- |
-| 02:06:24 → 02:07:08 | FAULT 02:06:36, MASTER again 02:07:19 | MASTER 02:06:36 → BACKUP 02:07:19 | 43 s |
-| 16:43:26 → 16:44:02 | FAULT 16:43:36, MASTER again 16:44:15 | MASTER 16:43:37 → BACKUP 16:44:15 | 38 s |
-| 16:56:49 → 16:57:12 | FAULT 16:57:01, MASTER again 16:57:20 | MASTER 16:57:02 → BACKUP 16:57:20 | 18 s |
+| dnsblockd on evo-x2 stopped → started | evo-x2 `VI_DNS`                       | Pi `VI_DNS`                       | `.53` on the Pi |
+| ------------------------------------- | ------------------------------------- | --------------------------------- | --------------- |
+| 02:06:24 → 02:07:08                   | FAULT 02:06:36, MASTER again 02:07:19 | MASTER 02:06:36 → BACKUP 02:07:19 | 43 s            |
+| 16:43:26 → 16:44:02                   | FAULT 16:43:36, MASTER again 16:44:15 | MASTER 16:43:37 → BACKUP 16:44:15 | 38 s            |
+| 16:56:49 → 16:57:12                   | FAULT 16:57:01, MASTER again 16:57:20 | MASTER 16:57:02 → BACKUP 16:57:20 | 18 s            |
 
 FAULT came 10 s after the first failed probe each time; the Pi's dnsblockd was running throughout (active since
 2026-12-07 11:00:59). Not read: what a client got from `.53` inside those windows. A probe run that overruns its interval
@@ -315,6 +330,7 @@ journalctl -q -u keepalived --since "$(systemctl show keepalived -p ActiveEnterT
 journalctl -q -u keepalived --since "$(systemctl show keepalived -p ActiveEnterTimestamp --value)" \
   | grep -c 'VRRP_Script(chk_dns) succeeded'                                  # above 0 once the probe runs
 ```
+
 evo-x2 on 2026-12-13 printed `0` and `4`; the Pi printed `0` and `1` on 2026-12-14, two minutes after its switch. (The first version
 of this check counted `exited with status` and printed `3` against the healthy probe.)
 
@@ -341,7 +357,7 @@ with `lars` logged in (`reloading user units for lars...`), both rc 0; greetd `N
 ### expand-root-partition fails: grow the root partition by hand
 
 The SD image's `systemd.services.expand-root-partition` computes the partition number with `lsblk -npo MAJ:MIN | awk -F: '{print $2}'`.
-util-linux 2.42.4 pads that single column to the header width, so the value arrives as `179:2  ` (two trailing blanks)
+util-linux 2.42.4 pads that single column to the header width, so the value arrives as `179:2` (two trailing blanks)
 and `sfdisk` answers `failed to parse partition number`. Every fresh card boots with a 2.4 GB root. Diagnosed with its
 mechanism in the 2026-12-04 19-25 status report §a 4. The fix is in tree since 2026-12-06: `platforms/nixos/rpi3/default.nix`
 overrides the unit's `ExecStart` with the upstream script plus `tr -d '[:space:]'` (negative test group `sdimage`). It is NOT
@@ -547,7 +563,7 @@ lines; after it, a user and 0); the voltage grep shows one `detected` and zero `
 that means). `btop` is installed for watching the box. greetd's `NRestarts` is 0 unless the session keeps dying (each
 restart is one compositor start that failed; 32 s between them while the wrapper defect above was live), and
 `journalctl -t niri-session` holds the session wrapper's stderr. The `iptables` line must show the two block-page ports
-(`--dport 80 ` and `--dport 443 `) and the exporter port (`--dport 9400 `, LAN-scoped): without them the Pi resolves
+(`--dport 80` and `--dport 443`) and the exporter port (`--dport 9400`, LAN-scoped): without them the Pi resolves
 blocked names to an address no client can reach, and evo-x2 cannot scrape the Pi. The `ss`/`curl` pair must show the
 exporter listening on the LAN address with node_ series served, and `netbird status` must report `Connected` once
 enrollment has run (the daemon socket is `/var/run/netbird-rpi3/sock`, and `netbird status` without `--daemon-addr`
@@ -618,6 +634,10 @@ Queue row "rpi3-dns .53 failover drill" owns the drill. Its checklist, and where
   names by the per-host block IP only. One hold was different: the Pi sat in FAULT from 2026-12-19 23:19:36 to 01:20:36 while the CPU
   benchmark suite stalled the board (CHANGELOG 2026-12-20, `bench/README.md`), and evo-x2's dnsblockd restart of the 23:35 deploy
   (23:39:02) found no partner: no node held `.53` from 23:39:14 (evo-x2 FAULT) to 23:40:23 (evo-x2 MASTER again).
+- **Timed for real on 2026-12-20 at 03:26**, with the Pi healthy: evo-x2 entered FAULT at 03:26:19 (cause not established), the Pi
+  entered MASTER at 03:26:20 and left it at 03:26:38, the second evo-x2 entered MASTER again (it was BACKUP from 03:26:34). One
+  second from the master's fault to the Pi holding the address, eighteen seconds as MASTER, read from the two journals. No client
+  probed `.53` inside it.
 
 Procedure for the owner, or for a session with root on evo-x2, after both nodes run the fixed module:
 
