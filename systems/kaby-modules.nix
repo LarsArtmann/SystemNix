@@ -47,6 +47,12 @@ in
     ../platforms/nixos/kaby/default.nix
     # The LAN time server's client half (docs/services/time-server.md).
     inputs.self.nixosModules.time-server
+    # The `hwid` CLI is on every host (owner, 2026-12-19). evo-x2 and darwin
+    # take it from lib/lars-packages.nix; this list does not read that set, so
+    # the package is named here for the platform above.
+    {
+      environment.systemPackages = [ inputs.hardware-identity.packages.x86_64-linux.hwid ];
+    }
     # The image stays on DHCP and without crush: the installer must come up
     # on any network, and it has no host key, so it could not read a secret.
     # For the same reason only the installed machine lists the LAN time

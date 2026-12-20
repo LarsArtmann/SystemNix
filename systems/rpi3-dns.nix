@@ -66,6 +66,12 @@ nixpkgs.lib.nixosSystem {
       services.time-server.enable = true;
       services.chrony.enableRTCTrimming = false;
     }
+    # The `hwid` CLI is on every host (owner, 2026-12-19). evo-x2 and darwin
+    # take it from lib/lars-packages.nix; this list does not read that set, so
+    # the package is named here for the platform above.
+    {
+      environment.systemPackages = [ inputs.hardware-identity.packages.aarch64-linux.hwid ];
+    }
     # NetBird mesh client (2026-12-07): the Pi joins the same self-hosted
     # control plane as evo-x2, so VPN clients reach the failover resolver and
     # the owner can SSH to it off-LAN. Multi-host ready by construction
