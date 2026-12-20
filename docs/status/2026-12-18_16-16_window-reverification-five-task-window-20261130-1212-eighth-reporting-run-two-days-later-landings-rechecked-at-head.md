@@ -101,8 +101,8 @@ This skeleton is all the eighth run wrote. The queue requeued that run at 16:43:
 
 The note above is left as written; its last sentence no longer holds. The eight `placeholder` lines were replaced on 2026-12-20 by the eighth run itself, resumed by the owner two days after the pool gave it up, with that run's own readings of 2026-12-18 and fresh reads of 2026-12-20. The ninth report stays the fuller re-verification of 2026-12-19; one of its findings is corrected in section d, item 2.
 
-## Commit note (2026-12-20 21:05)
+## Commit note (2026-12-20 21:20)
 
-The skeleton is `30f110877`. The finished text first rode the daemon's `5dd245337` (20:56): the hand commit of the four files (this report, the ninth report's appendix, its index block and the AGENTS.md bullet) was refused by the pre-commit hook at 20:56:54 on two broken links in `docs/todo/services.md` (root-relative paths to the time-server reports of 2026-12-19 and 2026-12-20, another session's rows), the lease ended with that refusal, and the daemon swept the staged files a moment later. Those two links were repaired in the commit before the one that carries this note; this note is that commit's content.
+The skeleton is `30f110877`, the commit that carries the task's footer. The finished text rode footer-less auto-commits: `5dd245337` (20:56) took this report, the ninth report's appendix, its index block and the AGENTS.md bullet after the pre-commit hook refused their hand commit at 20:56:54 on two broken links in `docs/todo/services.md` (root-relative paths to the time-server reports of 2026-12-19 and 2026-12-20, another session's rows; repaired in `5028e9fdb`), and `8b9e70342` (21:12) took the first version of this note after a second hand commit was skipped by its own guard and the lease went with it. The commit that carries this corrected note carries the footer as well.
 
 Task-Queue-ID: 000001a26af0da8c49793174f29400000000
