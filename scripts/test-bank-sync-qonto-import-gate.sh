@@ -66,19 +66,17 @@ printf 'b,2\n' >"$stage/b.csv"
 # 1. Never imported, daemon active: run.
 STUB_ACTIVE=yes run_check "$stage" 5 a.csv b.csv
 [ "$RC" -eq 0 ] || fail "no stamp and an active daemon must run the import (exit $RC, stderr: $ERR)"
-case "$OUT" in
-  *"bank-sync.service is active; importing" *) ;;
-  *) fail "the run verdict must say why it runs (got: $OUT)" ;;
-esac
+if [[ "$OUT" != *"bank-sync.service is active; importing"* ]]; then
+  fail "the run verdict must say why it runs (got: $OUT)"
+fi
 ok "no stamp, daemon active: run (exit 0)"
 
 # 2. Never imported, daemon never active: fail after the wait, naming it.
 STUB_ACTIVE=no run_check "$stage" 1 a.csv b.csv
 [ "$RC" -eq 255 ] || fail "a daemon that never gets active must fail the unit (exit $RC)"
-case "$ERR" in
-  *"did not reach active within 1s"*) ;;
-  *) fail "the wait verdict must name the wait (got: $ERR)" ;;
-esac
+if [[ "$ERR" != *"did not reach active within 1s"* ]]; then
+  fail "the wait verdict must name the wait (got: $ERR)"
+fi
 ok "no stamp, daemon never active: fail after the wait (exit 255)"
 
 # 3. The daemon gets active on the second poll: run.
@@ -102,10 +100,9 @@ ok "stamp holds one sha256sum line per file"
 # 6. Unchanged since the stamp: skip without asking the daemon.
 STUB_ACTIVE=never-called run_check "$stage" 5 a.csv b.csv
 [ "$RC" -eq 1 ] || fail "unchanged files must skip with exit 1 (exit $RC, stderr: $ERR)"
-case "$OUT" in
-  *"byte-identical to the last complete import"*) ;;
-  *) fail "the skip verdict must say so (got: $OUT)" ;;
-esac
+if [[ "$OUT" != *"byte-identical to the last complete import"* ]]; then
+  fail "the skip verdict must say so (got: $OUT)"
+fi
 ok "unchanged since the stamp: skip (exit 1), the daemon not asked"
 
 # 7. One file changed since the stamp: run again.
@@ -127,10 +124,9 @@ ok "a stamp of another file set: run (exit 0)"
 #     that does not exist, and a mis-wired command line.
 STUB_ACTIVE=yes run_check "$scratch/absent" 1 a.csv
 [ "$RC" -eq 255 ] || fail "a missing stage dir must fail the condition, not skip (exit $RC)"
-case "$ERR" in
-  *"unexpected failure"*) ;;
-  *) fail "the failure verdict must say it is unexpected (got: $ERR)" ;;
-esac
+if [[ "$ERR" != *"unexpected failure"* ]]; then
+  fail "the failure verdict must say it is unexpected (got: $ERR)"
+fi
 ok "a missing stage dir: fail (exit 255), not a skip"
 bash "$GATE" >/dev/null 2>"$scratch/stderr"
 [ "$?" -eq 255 ] || fail "a call without a mode must fail loudly"
