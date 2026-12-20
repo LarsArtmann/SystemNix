@@ -111,10 +111,11 @@ recorded runs name (the Geekbench extra is
 `/nix/store/h5b3dvz1zy52p4yg2nmf4xld5b9xpq1f-bench-tools-geekbench`).
 
 The aarch64 build of the same pin was made on evo-x2 on 2026-12-19 with the last two commands
-above (cross-built, every path substituted from the cache, 4 min 43 s): the default output is
-`/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools` and the UnixBench extra is
-`/nix/store/w39v2iby1aq6kwmvk3v39j0jq5fglswq-bench-tools-unixbench`. The two rpi3-dns runs name them
-in `environment/toolchain.txt`. The closure of the two together is 499 MB.
+above (4 min 43 s: four derivations of its own built there, 25 paths fetched, every tool from the
+cache): the default output is `/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools` and the
+UnixBench extra is `/nix/store/w39v2iby1aq6kwmvk3v39j0jq5fglswq-bench-tools-unixbench`. The two
+rpi3-dns runs name them in `environment/toolchain.txt`. The two closures together are 791 MiB in
+163 paths.
 
 ## Run a machine
 
