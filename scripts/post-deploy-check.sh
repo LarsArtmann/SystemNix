@@ -828,6 +828,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/signoz-dashboards-drift.sh"
 # flake check).
 # shellcheck source=scripts/lib/llama-chat-catalogue.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/llama-chat-catalogue.sh"
+# The failing and warning checks of the Health Hub's /readyz answer
+# (fixture-tested by scripts/test-healthhub-ready-detail.sh and the
+# healthhub-ready-detail-selftest flake check): the hub's line used to
+# print a bare 503.
+# shellcheck source=scripts/lib/healthhub-ready-detail.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/healthhub-ready-detail.sh"
 
 # bank-sync sync-state verdict (fixture-tested by
 # scripts/test-bank-sync-sync-state.sh + the bank-sync-sync-state-selftest
@@ -2076,7 +2082,10 @@ if $healthhub_enabled; then
   if [ "$healthhub_ready" = "200" ]; then
     report_pass "Health Hub - /readyz 200 (federation aggregate: no remote dark or failing; warn tolerated by design)"
   else
-    report_fail "Health Hub - /readyz status '${healthhub_ready:-none}' - a remote is dark or reporting fail (check HEALTH_HUB_REMOTES in the unit + the remote's own /health)"
+    # The answer names which remote fails and why (since 2026-12-20: the
+    # bare "a remote is dark" sent the reader to fetch the body).
+    healthhub_detail="$(healthhub_ready_detail /tmp/.smoke-healthhub-ready)"
+    report_fail "Health Hub - /readyz status '${healthhub_ready:-none}' - ${healthhub_detail:-a remote is dark or reporting fail (check HEALTH_HUB_REMOTES in the unit + the remote's own /health)}"
   fi
 else
   report_skip "Health Hub - module disabled (unit absent)"
