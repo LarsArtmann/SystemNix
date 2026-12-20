@@ -2904,6 +2904,31 @@
               touch $out
             '';
 
+        # The gate and stamp of bank-sync-qonto-import (its ExecCondition
+        # and ExecStartPost): the unit used to run inside every switch
+        # transaction and met the restarting daemon in its startup preflight
+        # (SQLITE_BUSY on the second file, 2026-12-19 23:43; 16 min until
+        # its timeout at the 03:00 deploy of 2026-12-20). The fixtures drive
+        # the exit codes systemd reads (1 skip, 0 run, 255 fail), the wait
+        # for bank-sync.service, and the rule that a failure of the check
+        # itself is never the skip code.
+        bank-sync-qonto-import-gate-selftest =
+          pkgs.runCommand "bank-sync-qonto-import-gate-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.gnugrep
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-bank-sync-qonto-import-gate.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/bank-sync-qonto-import-gate.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-bank-sync-qonto-import-gate.sh"
+              touch $out
+            '';
+
         # The polkit agent verdict of the collector, deploy.sh's heal and the
         # post-deploy battery: the session-bus name probe it replaced could
         # not pass (libpolkit-agent takes no session-bus name: 19 FAIL, 3 SKIP,
