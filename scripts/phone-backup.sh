@@ -72,8 +72,7 @@
 # there, and the EXIT trap leaves the directory without a lock.
 #
 # The README this writes is Markdown: its code spans hold backticks inside
-# single quotes on purpose.
-# shellcheck disable=SC2016
+# single quotes on purpose (one directive per writing function, see there).
 set -euo pipefail
 
 # Callers disagree about PATH (a unit gets none of the NixOS profile), so the
@@ -1217,7 +1216,12 @@ gnu_escaped() {
 }
 
 # ---- the document beside the copy ----
+#
+# Each function below writes Markdown: backticks inside single quotes on
+# purpose. A directive in front of each one, not one for the file, because the
+# nix app puts commands in front of this script, which ends a file-wide one.
 
+# shellcheck disable=SC2016
 readme_header() {
   local status="$1"
   {
@@ -1230,6 +1234,7 @@ readme_header() {
   } >>"$README"
 }
 
+# shellcheck disable=SC2016
 readme_counts_table() {
   cat >>"$README" <<'TEXT'
 ## What this is
@@ -1256,6 +1261,7 @@ TEXT
   } >>"$README"
 }
 
+# shellcheck disable=SC2016
 readme_units_table() {
   local unit
   {
@@ -1270,6 +1276,7 @@ readme_units_table() {
 }
 
 # Every file that is not on the pool, with the reason; at most 300 rows.
+# shellcheck disable=SC2016
 readme_unreached_table() {
   local state size rel message shown=0
   if [ "$N_BAD" -eq 0 ]; then
