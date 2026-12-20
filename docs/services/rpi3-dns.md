@@ -129,6 +129,9 @@ leaves no room for an OTel pipeline, so the direction is pull, not push.
 - **Out-of-band leg:** Gatus check `RPi3 DNS Failover Node` (`/metrics` 200 plus
   `[BODY] == pat(*node_boot_time_seconds*)`). The body assertion matters: the Pi's block page answers 200 for every
   path, so a bare status check would pass even if the exporter were down and the block page answered.
+  It alerted on 2026-12-19 at 23:21 for a real outage: the CPU benchmark suite running on the board
+  ([`bench/README.md`](../../bench/README.md), its "Do not" list) starved it, and the node answered
+  nothing from 23:16 to 01:20.
 - **Deploy order is a correctness requirement:** deploy the Pi first, then evo-x2. Between the two the
   `rpi3-metrics-missing` rule pages by design (`absent()` has nothing to scrape yet). The reverse order pages for the
   whole gap for no reason. **The Pi half is DONE since 2026-12-07 09:14 (generation 7)** and the scrape proven over the
