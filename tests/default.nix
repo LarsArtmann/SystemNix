@@ -169,6 +169,11 @@ in
   dns-failover = makeTest (import ./test-dns-failover.nix { inherit pkgs inputs; });
   time-server = makeTest (import ./test-time-server.nix { inherit pkgs inputs; });
   time-server-config = import ./test-time-server-config.nix { inherit pkgs inputs system; };
+  # The `hwid` CLI on every system's PATH (owner, 2026-12-19), read back from
+  # the evaluated hosts, and the binary run once in the sandbox.
+  hardware-identity-config = import ./test-hardware-identity-config.nix {
+    inherit pkgs inputs system;
+  };
   kaby-config = import ./test-kaby-config.nix { inherit pkgs inputs system; };
   # The initrd of the installed kaby carries every module its disk geometry
   # names. A name that is missing from that list, spelled another way, or
