@@ -428,6 +428,13 @@
         # the clip path only).
         home-assistant-media = 8120;
 
+        # television-dashboard — the screen of the owner's television
+        # (services.television-dashboard): time, weather, a ledger of Home
+        # Assistant readings and a few buttons. Loopback only; Caddy proxies
+        # tv.<domain> to it (plain, LAN only). It is not 8124: the trial ran
+        # there, and paperless-facts took that port in between.
+        television-dashboard = 8125;
+
         # tracking-papers-web — print-log history + gallery viewer
         # (services.tracking-papers-web), loopback-only; Caddy proxies
         # tracking-papers.home.lan to it (plain layer — no app auth).
