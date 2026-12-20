@@ -276,14 +276,14 @@ _A brutally honest audit of every feature the project actually has._
 | DMS calendar/events      | ✅     | `enableCalendarEvents = false` (khal available, disabled)                                                                                                                                                                                                                                         |
 | DMS audio wavelength     | ✅     | cava-based visualizer (`enableAudioWavelength`)                                                                                                                                                                                                                                                   |
 
-### DMS Plugins (13 SystemNix + 2 community)
+### DMS Plugins (12 SystemNix + 2 community)
 
 | Plugin                   | Service           | Bar Pill                                   |
 | ------------------------ | ----------------- | ------------------------------------------ |
 | systemnix-dns-stats      | DNS Blocker       | Queries/blocks                             |
-| systemnix-gpu-monitor    | AMD GPU           | Util % + temp                              |
+| systemnix-gpu-monitor    | AMD GPU           | VRAM used/total + temp                     |
 | systemnix-task-radar     | Taskchampion      | Pending/overdue                            |
-| systemnix-service-health | Gatus             | Up/down dot                                |
+| systemnix-service-health | Gatus             | Status dot + up/total                      |
 | systemnix-btrfs          | btrbk timer       | Days since snapshot + disk %               |
 | systemnix-camera         | eMeet PixyD       | Camera name/off                            |
 | systemnix-servers        | CPU/RAM/Disk      | Triple bar chart                           |
@@ -291,6 +291,7 @@ _A brutally honest audit of every feature the project actually has._
 | systemnix-dual-wan       | WAN failover      | DUAL/PRI/SEC/DOWN (auto-detect interfaces) |
 | systemnix-npu            | AMD NPU           | MHz + load %                               |
 | systemnix-sops           | Sops secrets      | Secret count + key status                  |
+| systemnix-banner         | offline-banner    | net / degraded / offline / banner?         |
 
 Bar placement is decided in one place, `programs.dank-material-shell.settings.barConfigs` in `platforms/nixos/desktop/quickshell.nix` (2026-12-06): `systemnix-camera` and the external `quotaboard` widget sit in the right section; every other plugin above is installed and loaded without a bar slot.
 
@@ -662,7 +663,7 @@ _Counts computed from code; re-verify with `rg` / `ls` before citing._
 | Custom packages        | 59    | `#packages.x86_64-linux` (2026-12-02); 21 `pkgs/*.nix` build files beside `mkLarsPackages` and the flake-input overlays (`ls pkgs/*.nix`) |
 | Gatus health endpoints | 100   | `grep -c 'name = "' modules/nixos/services/gatus-config.nix`                                                                              |
 | Sops secret files      | 16    | `ls platforms/nixos/secrets/*.yaml \| wc -l`                                                                                              |
-| DMS plugins            | 13    | 13 SystemNix (`ls pkgs/dms-plugins/ \| grep -v '^_'`)                                                                                     |
+| DMS plugins            | 12    | 12 SystemNix (`ls pkgs/dms-plugins/ \| grep -v '^_'`)                                                                                     |
 | Architecture patterns  | 7     | See section 11                                                                                                                            |
 | ADRs                   | 13    | 8 canonical (`docs/adr/`) + 5 platform (`docs/architecture/`)                                                                             |
 | NixOS VM tests         | 11    | `ls tests/test-*.nix \| wc -l`                                                                                                            |
