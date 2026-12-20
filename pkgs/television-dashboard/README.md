@@ -33,7 +33,7 @@ Open-Meteo (every 15 min) ───────┘                              
 
 ```sh
 television-dashboard \
-  -listen 127.0.0.1:8124 \
+  -listen 127.0.0.1:8125 \
   -home-assistant http://127.0.0.1:8117 \
   -token-file /run/credentials/television-dashboard.service/token \
   -layout /etc/television-dashboard/layout.json \
