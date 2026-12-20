@@ -762,6 +762,12 @@
               install -D -m 0640 -o bank-sync -g bank-sync "${qontoCsvHolding}" "${qontoStageHolding}"
               install -D -m 0640 -o bank-sync -g bank-sync "${qontoCsvTechFull}" "${qontoStageTechFull}"
               install -D -m 0640 -o bank-sync -g bank-sync "${qontoCsvHoldingFull}" "${qontoStageHoldingFull}"
+              # The stage directory belongs to the import's user: the
+              # import's ExecStartPost writes its stamp (.import.sha256)
+              # there. install -D creates a missing directory as root, and
+              # the first timer run on 2026-12-20 failed on exactly that
+              # ("Permission denied" on the stamp, unit failed after a
+              # complete import).
               # Statement PDFs: preserve the <org>/<year>/ tree — the
               # archival unit derives org + statement month from the path
               # and the YYYY-MM filename prefix.
