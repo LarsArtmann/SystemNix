@@ -1055,6 +1055,7 @@ run_case() {
   denied_app) case_denied_app ;;
   denied_elsewhere) case_denied_elsewhere ;;
   stall) case_stall ;;
+  listing_stall) case_listing_stall ;;
   incremental) case_incremental ;;
   resume) case_resume ;;
   vanished) case_vanished ;;
@@ -1081,6 +1082,7 @@ ALL_CASES=(
   denied_app
   denied_elsewhere
   stall
+  listing_stall
   incremental
   resume
   vanished
@@ -1140,7 +1142,7 @@ run_mutations() {
   # shellcheck disable=SC2016
   mutate 's|^  half=\$(((count + 1) / 2))$|  return 0|' denied_app "splitting a failed batch" "the file beside the refused one arrived"
   # shellcheck disable=SC2016
-  mutate 's/-ge "\$STALL_SECONDS" \]/-ge 999999 ]/' stall "the stall watchdog" "the verdict says stalled"
+  mutate 's/-ge "\$limit" \]/-ge 999999 ]/' stall "the stall watchdog" "the verdict says stalled"
   # shellcheck disable=SC2016
   mutate 's/ \&\& \[ "\${PREV_MTIME\[\$rel\]:-}" = "\$mtime" \] \&\& link_previous/ \&\& link_previous/' incremental "the mtime in the reuse of a previous run" "a file rewritten with the same length is a new copy"
   # shellcheck disable=SC2016
@@ -1153,6 +1155,8 @@ run_mutations() {
   # shellcheck disable=SC2016
   mutate 's/if \[ -n "\$holder" \] && kill -0 "\$holder" 2>\/dev\/null; then/if false; then/' lock "the check that the holder of a lock is alive" "with a live holder: exit code 1"
   mutate "s|^trap 'interrupted_by_signal TERM' TERM\$|trap 'exit 130' TERM|" signal "the signal trap that describes what arrived" "the README says INTERRUPTED"
+  # shellcheck disable=SC2016
+  mutate 's/^  \[ "\$listing_status" -ne 99 \] || listing_stalled "\$unit"$/  :/' listing_stall "the watchdog over a listing of the phone" "the stopped run: exit code 1"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
   sed 's|^# What it copies:|# What it copies (control):|' "$BACKUP_SCRIPT" >"$control"
