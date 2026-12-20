@@ -8,7 +8,7 @@
 # 2026-11-29. What goes and what stays is the rule of
 # scripts/lib/binsh-stale-tmp.sh (fixture test:
 # scripts/test-binsh-stale-tmp.sh).
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 let
   cleanup = pkgs.writeShellApplication {
     name = "binsh-stale-tmp";
