@@ -59,6 +59,7 @@
     "tracking-papers"
     "hydra"
     "storbi"
+    "tv"
   ];
 
   # Public hosts living UNDER the split-horizon cloud zone. dnsblockd is
