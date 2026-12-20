@@ -2085,7 +2085,8 @@ if $healthhub_enabled; then
     # The answer names which remote fails and why (since 2026-12-20: the
     # bare "a remote is dark" sent the reader to fetch the body).
     healthhub_detail="$(healthhub_ready_detail /tmp/.smoke-healthhub-ready)"
-    report_fail "Health Hub - /readyz status '${healthhub_ready:-none}' - ${healthhub_detail:-a remote is dark or reporting fail (check HEALTH_HUB_REMOTES in the unit + the remote's own /health)}"
+    healthhub_why="${healthhub_detail:-a remote is dark or reporting fail}"
+    report_fail "Health Hub - /readyz status '${healthhub_ready:-none}' - $healthhub_why (check HEALTH_HUB_REMOTES in the unit + the remote's own /health)"
   fi
 else
   report_skip "Health Hub - module disabled (unit absent)"
