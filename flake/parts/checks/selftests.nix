@@ -2943,6 +2943,44 @@
               touch $out
             '';
 
+        # The Health Hub line of the post-deploy battery: /readyz names
+        # which remote fails and why. Until 2026-12-20 the battery printed
+        # a bare 503 ("a remote is dark") and the reader fetched the body.
+        healthhub-ready-detail-selftest =
+          pkgs.runCommand "healthhub-ready-detail-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.jq
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-healthhub-ready-detail.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/healthhub-ready-detail.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-healthhub-ready-detail.sh"
+              touch $out
+            '';
+
+        # The verdict for a forward-auth vHost that answers an anonymous
+        # request with a 4xx (pimsync 401, paperless-facts 404, each the
+        # same on the backend's own port): a bare "unexpected status" WARN
+        # on every deploy until 2026-12-20.
+        auth-gateway-verdict-selftest =
+          pkgs.runCommand "auth-gateway-verdict-selftest"
+            {
+              nativeBuildInputs = [ pkgs.coreutils ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-auth-gateway-verdict.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/auth-gateway-verdict.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-auth-gateway-verdict.sh"
+              touch $out
+            '';
+
         # The cleanup ahead of NixOS' binsh activation snippet: a stale
         # directory at /.bin.tmp made the snippet fail at every switch of
         # evo-x2 from 2026-12-19 01:37 to 2026-12-20 (the link landed
