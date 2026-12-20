@@ -3023,6 +3023,22 @@
           touch $out
         '';
 
+        # The journald staleness consume of the system-health collector
+        # (2026-12-20): journald has no self-monitoring, and on 2026-08-18
+        # it froze for hours with zero alerts. The collector reads the
+        # newest journal entry each sweep and derives system_journal_stale
+        # from its age; a FAILED read replays the last completed reading
+        # while it is younger than its budget (the memcg-oom lesson: a
+        # check that fails on its own IO-storm timeout pages on every
+        # storm) and fails closed only past it. Pins the REAL functions
+        # extracted from the staged module across the completed-read,
+        # boundary, replay, budget-edge, unusable-reading and answer-shape
+        # legs, four mutation legs and the wiring pins.
+        system-health-journal-staleness-selftest = pkgs.runCommand "system-health-journal-staleness-selftest" { } ''
+          ${pkgs.bash}/bin/bash ${root}/scripts/test-system-health-journal-staleness.sh ${root}/modules/nixos/services/system-health.nix
+          touch $out
+        '';
+
         # The chronic-red SQL (system-health's GATUS_CHRONIC_RED query) was
         # fixture-verified 2026-11-09 only in an ephemeral ~/.cache run with
         # bare "YYYY-MM-DD HH:MM:SS" timestamps — never the format gatus
