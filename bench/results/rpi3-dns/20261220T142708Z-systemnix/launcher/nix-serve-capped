@@ -1,0 +1,10 @@
+#!/run/current-system/sw/bin/bash
+# The program nix copy starts on the Pi as the receiving end (the remote-program
+# of an ssh-ng store): nix-daemon with the flags nix passes, inside a unit whose
+# memory is capped, because on 2026-12-20 a nix without a net on this board
+# silenced it for two hours.
+export PATH=/run/current-system/sw/bin:$PATH
+exec systemd-run --quiet --pipe --wait --collect \
+  -p MemoryMax=220M -p MemorySwapMax=0 -p OOMScoreAdjust=1000 \
+  -p RuntimeMaxSec=1800 \
+  /run/current-system/sw/bin/nix-daemon "$@"

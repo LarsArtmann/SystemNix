@@ -1,0 +1,11 @@
+$ bench_compress repeat bzip2-9
+started: 2026-12-20T15:59:11+01:00  threads: 4  seconds: 30
+
+Benchmark 1: bzip2 -9 -c /tmp/bench-run-input.DKojFf/repeat.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time   35.644 s   ±   0.166 s     35.452 s   …  35.747 s
+  Memory         7.7 MiB ±     0.0 MiB      7.7 MiB …     7.7 MiB
+ 
+
+exit: 0
+duration_s: 144

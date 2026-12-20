@@ -1,0 +1,6 @@
+2026-12-20T14:45:37 watchdog starts: /sys/fs/cgroup/system.slice/bench-run.service/cgroup.procs does not exist yet, MemAvailable 237 MiB, SwapFree 335 MiB
+2026-12-20T14:45:37 watchdog waits for the run's cgroup
+2026-12-20T14:45:37 watchdog ends: /sys/fs/cgroup/system.slice/bench-run.service/cgroup.procs never appeared in 1800 s
+2026-12-20T15:27:06 watchdog starts: /sys/fs/cgroup/system.slice/bench-run.service/cgroup.procs does not exist yet, MemAvailable 228 MiB, SwapFree 334 MiB
+2026-12-20T15:27:06 watchdog waits for the run's cgroup
+2026-12-20T16:25:56 watchdog ends: MemAvailable 234 MiB, SwapFree 331 MiB

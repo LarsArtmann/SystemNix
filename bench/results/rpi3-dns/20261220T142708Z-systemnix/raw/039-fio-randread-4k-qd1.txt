@@ -1,0 +1,6 @@
+$ bench_fio randread-4k-qd1 randread 4k psync 1
+started: 2026-12-20T16:24:54+01:00  threads: 4  seconds: 30
+
+
+exit: 0
+duration_s: 30

@@ -1,0 +1,41 @@
+# journalctl -u bench-run -u bench-watchdog, read on the board at 2026-12-20 16:27:31 CET
+2026-12-20T15:27:06+01:00 rpi3-dns systemd[1]: Started [systemd-run] /run/current-system/sw/bin/bash /root/bench-watchdog.sh.
+2026-12-20T15:27:08+01:00 rpi3-dns systemd[1]: Started [systemd-run] /run/current-system/sw/bin/bash /root/bench-on-pi.sh.
+2026-12-20T15:27:08+01:00 rpi3-dns bash[537788]: runner: 8c5808017cb4ea9d7bcaa21edaa1697b37bb9680672b67b4f02de3bbb6a27acf  /root/bench-run
+2026-12-20T15:27:19+01:00 rpi3-dns stress-ng[538022]: invoked with 'stress-ng --cpu 4 --cpu-method all --metrics-brief --timeout 60' by user 0 'root'
+2026-12-20T15:27:19+01:00 rpi3-dns stress-ng[538022]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:27:19+01:00 rpi3-dns stress-ng[538022]: memory (MB): total 885.60, free 112.63, shared 3.03, buffer 4.74, swap 442.50, free swap 330.86
+2026-12-20T15:29:51+01:00 rpi3-dns stress-ng[538971]: invoked with 'stress-ng --cpu 1 --cpu-method all --metrics-brief --timeout 30 --yaml /root/rpi3-dns-systemnix-20261220T142708Z/raw/stress-ng-cpu-1-all.yaml' by user 0 'root'
+2026-12-20T15:29:51+01:00 rpi3-dns stress-ng[538971]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:29:51+01:00 rpi3-dns stress-ng[538971]: memory (MB): total 885.60, free 77.31, shared 3.03, buffer 5.76, swap 442.50, free swap 331.70
+2026-12-20T15:30:21+01:00 rpi3-dns stress-ng[539128]: invoked with 'stress-ng --cpu 4 --cpu-method all --metrics-brief --timeout 30 --yaml /root/rpi3-dns-systemnix-20261220T142708Z/raw/stress-ng-cpu-max-all.yaml' by user 0 'root'
+2026-12-20T15:30:21+01:00 rpi3-dns stress-ng[539128]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:30:21+01:00 rpi3-dns stress-ng[539128]: memory (MB): total 885.60, free 84.68, shared 3.01, buffer 5.80, swap 442.50, free swap 331.84
+2026-12-20T15:30:52+01:00 rpi3-dns stress-ng[539318]: invoked with 'stress-ng --cpu 1 --cpu-method ackermann --metrics-brief --timeout 30 --yaml /root/rpi3-dns-systemnix-20261220T142708Z/raw/stress-ng-cpu-1-ackermann.yaml' by user 0 'root'
+2026-12-20T15:30:52+01:00 rpi3-dns stress-ng[539318]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:30:52+01:00 rpi3-dns stress-ng[539318]: memory (MB): total 885.60, free 77.86, shared 3.12, buffer 5.85, swap 442.50, free swap 331.99
+2026-12-20T15:31:22+01:00 rpi3-dns stress-ng[539475]: invoked with 'stress-ng --cpu 1 --cpu-method crc16 --metrics-brief --timeout 30 --yaml /root/rpi3-dns-systemnix-20261220T142708Z/raw/stress-ng-cpu-1-crc16.yaml' by user 0 'root'
+2026-12-20T15:31:22+01:00 rpi3-dns stress-ng[539475]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:31:22+01:00 rpi3-dns stress-ng[539475]: memory (MB): total 885.60, free 73.16, shared 3.09, buffer 5.97, swap 442.50, free swap 332.11
+2026-12-20T15:31:53+01:00 rpi3-dns stress-ng[539663]: invoked with 'stress-ng --cpu 1 --cpu-method fft --metrics-brief --timeout 30 --yaml /root/rpi3-dns-systemnix-20261220T142708Z/raw/stress-ng-cpu-1-fft.yaml' by user 0 'root'
+2026-12-20T15:31:53+01:00 rpi3-dns stress-ng[539663]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:31:53+01:00 rpi3-dns stress-ng[539663]: memory (MB): total 885.60, free 76.86, shared 3.03, buffer 6.01, swap 442.50, free swap 332.19
+2026-12-20T15:32:23+01:00 rpi3-dns stress-ng[539821]: invoked with 'stress-ng --cpu 1 --cpu-method matrixprod --metrics-brief --timeout 30 --yaml /root/rpi3-dns-systemnix-20261220T142708Z/raw/stress-ng-cpu-1-matrixprod.yaml' by user 0 'root'
+2026-12-20T15:32:23+01:00 rpi3-dns stress-ng[539821]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:32:23+01:00 rpi3-dns stress-ng[539821]: memory (MB): total 885.60, free 71.73, shared 3.09, buffer 6.07, swap 442.50, free swap 332.32
+2026-12-20T15:32:53+01:00 rpi3-dns stress-ng[539997]: invoked with 'stress-ng --stream 1 --metrics-brief --timeout 30 --yaml /root/rpi3-dns-systemnix-20261220T142708Z/raw/stress-ng-stream-1.yaml' by user 0 'root'
+2026-12-20T15:32:53+01:00 rpi3-dns stress-ng[539997]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:32:53+01:00 rpi3-dns stress-ng[539997]: memory (MB): total 885.60, free 65.34, shared 3.12, buffer 6.11, swap 442.50, free swap 332.45
+2026-12-20T15:33:24+01:00 rpi3-dns stress-ng[540193]: invoked with 'stress-ng --stream 4 --metrics-brief --timeout 30 --yaml /root/rpi3-dns-systemnix-20261220T142708Z/raw/stress-ng-stream-max.yaml' by user 0 'root'
+2026-12-20T15:33:24+01:00 rpi3-dns stress-ng[540193]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:33:24+01:00 rpi3-dns stress-ng[540193]: memory (MB): total 885.60, free 64.21, shared 3.11, buffer 6.15, swap 442.50, free swap 332.54
+2026-12-20T15:33:54+01:00 rpi3-dns stress-ng[540335]: invoked with 'stress-ng --memcpy 1 --metrics-brief --timeout 30 --yaml /root/rpi3-dns-systemnix-20261220T142708Z/raw/stress-ng-memcpy-1.yaml' by user 0 'root'
+2026-12-20T15:33:54+01:00 rpi3-dns stress-ng[540335]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:33:54+01:00 rpi3-dns stress-ng[540335]: memory (MB): total 885.60, free 70.31, shared 3.10, buffer 6.20, swap 442.50, free swap 332.63
+2026-12-20T15:34:24+01:00 rpi3-dns stress-ng[540527]: invoked with 'stress-ng --memcpy 4 --metrics-brief --timeout 30 --yaml /root/rpi3-dns-systemnix-20261220T142708Z/raw/stress-ng-memcpy-max.yaml' by user 0 'root'
+2026-12-20T15:34:24+01:00 rpi3-dns stress-ng[540527]: system: 'rpi3-dns' Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64
+2026-12-20T15:34:24+01:00 rpi3-dns stress-ng[540527]: memory (MB): total 885.60, free 73.55, shared 3.09, buffer 6.23, swap 442.50, free swap 332.71
+2026-12-20T16:25:55+01:00 rpi3-dns systemd[1]: bench-run.service: Deactivated successfully.
+2026-12-20T16:25:55+01:00 rpi3-dns systemd[1]: bench-run.service: Consumed 1h 28min 9.570s CPU time over 58min 47.427s wall clock time, 239.1M memory peak, 29.8M memory swap peak, 1.4G read from disk, 783.8M written to disk.
+2026-12-20T16:25:56+01:00 rpi3-dns systemd[1]: bench-watchdog.service: Deactivated successfully.
+2026-12-20T16:25:56+01:00 rpi3-dns systemd[1]: bench-watchdog.service: Consumed 15.345s CPU time over 58min 50.562s wall clock time, 2M memory peak, 320K memory swap peak, 240K read from disk, 324K written to disk.

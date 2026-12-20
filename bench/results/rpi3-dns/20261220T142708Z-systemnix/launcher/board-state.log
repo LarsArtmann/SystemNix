@@ -1,0 +1,9 @@
+# the board before and after the run, and what it says now (2026-12-20 16:27:32 CET)
+before the start: 15:27:05 temp 47 C freq 1175 MHz memavail 229 MB swapfree 334 MB load 0.32 dnsblockd active keepalived active
+after the end: 16:27:32 temp 52 C freq 1175 MHz memavail 231 MB swapfree 332 MB load 1.65 dnsblockd active keepalived active bench inactive
+system: /nix/store/zrzr0hfdfrpsb3m27w6b3djvqzdaam3d-nixos-system-rpi3-dns-sd-card-27.05.20261216.23bf328
+boot id: aaa5c444-64cf-4485-8968-5c9d7348168b
+uname: 6.18.65
+units: inactive inactive active active 
+failed units: 0
+inputs kept in /tmp: 37M	/tmp/bench-run-input.DKojFf;37M	/tmp/bench-run-input.ftUr6s;37M	/tmp/bench-run-input.kaiaY3;37M	/tmp/bench-run-input.pJGVeS;

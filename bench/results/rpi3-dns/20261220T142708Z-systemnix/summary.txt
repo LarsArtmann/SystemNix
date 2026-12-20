@@ -1,0 +1,56 @@
+host: rpi3-dns  cpus: 4  kernel: 6.18.65  wall_seconds: 3516
+
+test                        category  started                    duration_s  exit  file
+warmup                      warmup    2026-12-20T15:27:19+01:00  60          0     raw/001-warmup.txt
+sysbench-cpu-1              cpu       2026-12-20T15:28:19+01:00  31          0     raw/002-sysbench-cpu-1.txt
+sysbench-cpu-max            cpu       2026-12-20T15:28:50+01:00  30          0     raw/003-sysbench-cpu-max.txt
+sysbench-threads-max        cpu       2026-12-20T15:29:20+01:00  30          0     raw/004-sysbench-threads-max.txt
+sysbench-mutex-max          cpu       2026-12-20T15:29:50+01:00  1           0     raw/005-sysbench-mutex-max.txt
+stress-ng-cpu-1-all         cpu       2026-12-20T15:29:51+01:00  30          0     raw/006-stress-ng-cpu-1-all.txt
+stress-ng-cpu-max-all       cpu       2026-12-20T15:30:21+01:00  31          0     raw/007-stress-ng-cpu-max-all.txt
+stress-ng-cpu-1-ackermann   cpu       2026-12-20T15:30:52+01:00  30          0     raw/008-stress-ng-cpu-1-ackermann.txt
+stress-ng-cpu-1-crc16       cpu       2026-12-20T15:31:22+01:00  31          0     raw/009-stress-ng-cpu-1-crc16.txt
+stress-ng-cpu-1-fft         cpu       2026-12-20T15:31:53+01:00  30          0     raw/010-stress-ng-cpu-1-fft.txt
+stress-ng-cpu-1-matrixprod  cpu       2026-12-20T15:32:23+01:00  30          0     raw/011-stress-ng-cpu-1-matrixprod.txt
+stress-ng-stream-1          memory    2026-12-20T15:32:53+01:00  30          0     raw/012-stress-ng-stream-1.txt
+stress-ng-stream-max        memory    2026-12-20T15:33:23+01:00  31          0     raw/013-stress-ng-stream-max.txt
+stress-ng-memcpy-1          memory    2026-12-20T15:33:54+01:00  30          0     raw/014-stress-ng-memcpy-1.txt
+stress-ng-memcpy-max        memory    2026-12-20T15:34:24+01:00  30          0     raw/015-stress-ng-memcpy-max.txt
+sysbench-memory-read-1      memory    2026-12-20T15:34:54+01:00  30          0     raw/016-sysbench-memory-read-1.txt
+sysbench-memory-write-1     memory    2026-12-20T15:35:24+01:00  30          0     raw/017-sysbench-memory-write-1.txt
+stressapptest               memory    2026-12-20T15:35:55+01:00  31          0     raw/018-stressapptest.txt
+7zip-1                      compress  2026-12-20T15:36:26+01:00  54          0     raw/019-7zip-1.txt
+7zip-max                    compress  2026-12-20T15:37:20+01:00  60          0     raw/020-7zip-max.txt
+openssl-symmetric           crypto    2026-12-20T15:38:20+01:00  109         0     raw/021-openssl-symmetric.txt
+openssl-asymmetric          crypto    2026-12-20T15:40:09+01:00  133         0     raw/022-openssl-asymmetric.txt
+zstd-bench                  compress  2026-12-20T15:42:22+01:00  60          0     raw/023-zstd-bench.txt
+compress-random-zstd-1      compress  2026-12-20T15:43:22+01:00  4           0     raw/024-compress-random-zstd-1.txt
+compress-random-zstd-19     compress  2026-12-20T15:43:26+01:00  123         0     raw/025-compress-random-zstd-19.txt
+compress-random-xz-1        compress  2026-12-20T15:45:29+01:00  165         0     raw/026-compress-random-xz-1.txt
+compress-random-xz-9        compress  2026-12-20T15:48:14+01:00  177         0     raw/027-compress-random-xz-9.txt
+compress-random-gzip-6      compress  2026-12-20T15:51:11+01:00  26          0     raw/028-compress-random-gzip-6.txt
+compress-random-bzip2-9     compress  2026-12-20T15:51:37+01:00  144         0     raw/029-compress-random-bzip2-9.txt
+compress-repeat-zstd-1      compress  2026-12-20T15:54:01+01:00  4           0     raw/030-compress-repeat-zstd-1.txt
+compress-repeat-zstd-19     compress  2026-12-20T15:54:05+01:00  28          0     raw/031-compress-repeat-zstd-19.txt
+compress-repeat-xz-1        compress  2026-12-20T15:54:33+01:00  165         0     raw/032-compress-repeat-xz-1.txt
+compress-repeat-xz-9        compress  2026-12-20T15:57:18+01:00  87          0     raw/033-compress-repeat-xz-9.txt
+compress-repeat-gzip-6      compress  2026-12-20T15:58:45+01:00  26          0     raw/034-compress-repeat-gzip-6.txt
+compress-repeat-bzip2-9     compress  2026-12-20T15:59:11+01:00  144         0     raw/035-compress-repeat-bzip2-9.txt
+nbench                      mixed     2026-12-20T16:01:35+01:00  262         0     raw/036-nbench.txt
+unixbench                   long      2026-12-20T16:05:57+01:00  1105        0     raw/037-unixbench.txt
+fio-seqread-1M-qd16         disk      2026-12-20T16:24:22+01:00  32          0     raw/038-fio-seqread-1M-qd16.txt
+fio-randread-4k-qd1         disk      2026-12-20T16:24:54+01:00  30          0     raw/039-fio-randread-4k-qd1.txt
+fio-randread-4k-qd32        disk      2026-12-20T16:25:24+01:00  31          0     raw/040-fio-randread-4k-qd32.txt
+
+002-sysbench-cpu-1.txt:    events per second:   308.82
+003-sysbench-cpu-max.txt:    events per second:  1184.80
+019-7zip-1.txt:Tot:              98    672    656
+020-7zip-max.txt:Tot:             327    641   2194
+037-unixbench.txt:System Benchmarks Index Score                                         119.6
+037-unixbench.txt:System Benchmarks Index Score                                         324.6
+036-nbench.txt:Index-split by Andrew D. Balsa (11/97)
+036-nbench.txt:TEST                : Iterations/sec.  : Old Index   : New Index
+037-unixbench.txt:System Benchmarks Index Values               BASELINE       RESULT    INDEX
+037-unixbench.txt:System Benchmarks Index Score                                         119.6
+037-unixbench.txt:System Benchmarks Index Values               BASELINE       RESULT    INDEX
+037-unixbench.txt:System Benchmarks Index Score                                         324.6

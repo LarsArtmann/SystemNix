@@ -1,0 +1,55 @@
+---
+build-info:
+      compiler: 'gcc 16.2.0'
+      source-date-epoch: 315532800
+      stdc-version: '199901L'
+      stdc-hosted: '1'
+
+system-info:
+      stress-ng-version: '0.22.02'
+      run-by: 'root'
+      date-yyyy-mm-dd: '2026:12:20'
+      time-hh-mm-ss: '15:34:24'
+      epoch-secs: 1797777264
+      hostname: 'rpi3-dns'
+      sysname: 'Linux'
+      nodename: 'rpi3-dns'
+      release: '6.18.65'
+      version: '#1-NixOS SMP PREEMPT @315532800'
+      machine: 'aarch64'
+      compiler: 'gcc 16.2.0'
+      libc: 'glibc 2.44'
+      uptime: 1176368
+      totalram: 928620544
+      freeram: 73736192
+      sharedram: 3346432
+      bufferram: 6537216
+      totalswap: 463990784
+      freeswap: 348876800
+      pagesize: 4096
+      cpus: 4
+      cpus-online: 4
+      ticks-per-second: 100
+
+metrics:
+    - stressor: memcpy
+      bogo-ops: 467
+      bogo-ops-per-second-usr-sys-time: 15.809481
+      bogo-ops-per-second-real-time: 15.555190
+      wall-clock-time: 30.022134
+      user-time: 29.531596
+      system-time: 0.007641
+      cpu-usage-per-instance: 98.391531
+      max-rss: 2568
+      instances:
+          - instance: 0
+            bogo-ops: 467
+            bogo-ops-per-second-usr-sys-time: 15.809481
+            bogo-ops-per-second-real-time: 15.555190
+            wall-clock-time: 30.022134
+            user-time: 29.531596
+            system-time: 0.007641
+            cpu-usage: 98.391531
+            max-rss: 2568
+
+...

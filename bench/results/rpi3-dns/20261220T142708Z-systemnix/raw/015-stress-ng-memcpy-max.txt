@@ -1,0 +1,18 @@
+$ stress-ng --memcpy $N --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-memcpy-max.yaml)"
+started: 2026-12-20T15:34:24+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [540527] setting to a 30 secs run per stressor
+stress-ng: info:  [540527] dispatching hogs: 4 memcpy
+stress-ng: info:  [540527] note: boost is disabled and this may impact top performance; setting /sys/devices/system/cpu/cpufreq/boost to 1 may improve performance.
+stress-ng: info:  [540527] note: system has only 406 MB of free memory and swap, recommend using --oom-avoid
+stress-ng: metrc: [540527] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [540527]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [540527] memcpy             1812     30.07    114.08      0.18        60.26          15.86
+stress-ng: info:  [540527] skipped: 0
+stress-ng: info:  [540527] passed: 4: memcpy (4)
+stress-ng: info:  [540527] failed: 0
+stress-ng: info:  [540527] metrics untrustworthy: 0
+stress-ng: info:  [540527] successful run completed in 30.16 secs
+
+exit: 0
+duration_s: 30

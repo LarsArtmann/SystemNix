@@ -1,0 +1,11 @@
+$ bench_compress repeat gzip-6
+started: 2026-12-20T15:58:45+01:00  threads: 4  seconds: 30
+
+Benchmark 1: gzip -6 -c /tmp/bench-run-input.DKojFf/repeat.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    6.034 s   ±   0.179 s      5.912 s   …   6.239 s
+  Memory         5.2 MiB ±     0.5 MiB      4.9 MiB …     5.8 MiB
+ 
+
+exit: 0
+duration_s: 26

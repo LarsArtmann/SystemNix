@@ -1,0 +1,11 @@
+$ bench_compress random zstd-19
+started: 2026-12-20T15:43:26+01:00  threads: 4  seconds: 30
+
+Benchmark 1: zstd -19 -T1 -c /tmp/bench-run-input.DKojFf/random.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time   30.288 s   ±   0.341 s     29.978 s   …  30.653 s
+  Memory       119.2 MiB ±     1.1 MiB    118.5 MiB …   120.5 MiB
+ 
+
+exit: 0
+duration_s: 123

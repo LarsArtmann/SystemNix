@@ -1,0 +1,20 @@
+$ tool_versions
+sysbench	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/sysbench	sysbench 1.0.20
+stress-ng	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/stress-ng	stress-ng, version 0.22.02 (gcc 16.2.0, aarch64 Linux 6.18.65)
+7zz	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/7zz	7-Zip (z) 26.06 (arm64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
+openssl	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/openssl	OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)
+zstd	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/zstd	*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***
+xz	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/xz	xz (XZ Utils) 5.8.4
+gzip	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/gzip	gzip 1.15
+bzip2	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/bzip2	bzip2, a block-sorting file compressor.  Version 1.0.8, 13-Jul-2019.
+hyperfine	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/hyperfine	hyperfine 2.0.0
+fio	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/fio	fio-3.42
+ubench	/nix/store/w39v2iby1aq6kwmvk3v39j0jq5fglswq-bench-tools-unixbench/bin/ubench	Run: unknown option --version
+nbench	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/nbench	Usage: nbench [-v] [-c<FILE>]
+stressapptest	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/stressapptest	2026/12/20-15:27:13(CET) Stats: SAT revision 1.0.11_autoconf, 64 bit binary
+lscpu	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/lscpu	lscpu from util-linux 2.42.4
+sensors	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/sensors	sensors version 3.6.2 with libsensors version 3.6.2
+smartctl	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/smartctl	smartctl 7.5 (build date Jan  1 1980) [aarch64-linux-6.18.65] (local build)
+dmidecode	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/dmidecode	3.7
+lshw	/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools/bin/lshw	Hardware Lister (lshw) - B.02.20
+[exit 0]

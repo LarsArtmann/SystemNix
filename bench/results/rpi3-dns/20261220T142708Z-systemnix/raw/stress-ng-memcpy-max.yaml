@@ -1,0 +1,82 @@
+---
+build-info:
+      compiler: 'gcc 16.2.0'
+      source-date-epoch: 315532800
+      stdc-version: '199901L'
+      stdc-hosted: '1'
+
+system-info:
+      stress-ng-version: '0.22.02'
+      run-by: 'root'
+      date-yyyy-mm-dd: '2026:12:20'
+      time-hh-mm-ss: '15:34:54'
+      epoch-secs: 1797777294
+      hostname: 'rpi3-dns'
+      sysname: 'Linux'
+      nodename: 'rpi3-dns'
+      release: '6.18.65'
+      version: '#1-NixOS SMP PREEMPT @315532800'
+      machine: 'aarch64'
+      compiler: 'gcc 16.2.0'
+      libc: 'glibc 2.44'
+      uptime: 1176398
+      totalram: 928620544
+      freeram: 69328896
+      sharedram: 3354624
+      bufferram: 6578176
+      totalswap: 463990784
+      freeswap: 349044736
+      pagesize: 4096
+      cpus: 4
+      cpus-online: 4
+      ticks-per-second: 100
+
+metrics:
+    - stressor: memcpy
+      bogo-ops: 1812
+      bogo-ops-per-second-usr-sys-time: 15.858696
+      bogo-ops-per-second-real-time: 60.262852
+      wall-clock-time: 30.068275
+      user-time: 114.079029
+      system-time: 0.180049
+      cpu-usage-per-instance: 94.999695
+      max-rss: 2440
+      instances:
+          - instance: 0
+            bogo-ops: 451
+            bogo-ops-per-second-usr-sys-time: 15.878853
+            bogo-ops-per-second-real-time: 15.017169
+            wall-clock-time: 30.032291
+            user-time: 28.364052
+            system-time: 0.038504
+            cpu-usage: 94.573390
+            max-rss: 2440
+          - instance: 1
+            bogo-ops: 451
+            bogo-ops-per-second-usr-sys-time: 15.874114
+            bogo-ops-per-second-real-time: 15.010709
+            wall-clock-time: 30.045216
+            user-time: 28.353403
+            system-time: 0.057632
+            cpu-usage: 94.560928
+            max-rss: 2440
+          - instance: 2
+            bogo-ops: 459
+            bogo-ops-per-second-usr-sys-time: 15.804542
+            bogo-ops-per-second-real-time: 15.223101
+            wall-clock-time: 30.151545
+            user-time: 29.012080
+            system-time: 0.030204
+            cpu-usage: 96.321049
+            max-rss: 2440
+          - instance: 3
+            bogo-ops: 451
+            bogo-ops-per-second-usr-sys-time: 15.878491
+            bogo-ops-per-second-real-time: 15.011293
+            wall-clock-time: 30.044048
+            user-time: 28.349494
+            system-time: 0.053709
+            cpu-usage: 94.538535
+            max-rss: 2440
+
+...

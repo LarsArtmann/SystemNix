@@ -1,0 +1,8 @@
+$ lsblk -o NAME,SIZE,TYPE,FSTYPE,MODEL,SERIAL,ROTA,TRAN
+NAME          SIZE TYPE FSTYPE MODEL SERIAL     ROTA TRAN
+mmcblk0      29.7G disk              <redacted>    0 mmc
+├─mmcblk0p1    30M part vfat                       0 mmc
+└─mmcblk0p2  29.7G part ext4                       0 mmc
+zram0       442.5M disk swap                       0 
+zram1           0B disk                            0 
+[exit 0]

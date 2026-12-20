@@ -1,0 +1,30 @@
+ok    the copy of the script reads the made-up meminfo
+ok    the watchdog is a unit and starts
+ok    it waits for a run that is not there yet
+ok    a board with memory to spare: the run lives
+ok    nothing was logged as low
+ok    a shortage that ends before the third reading: the run lives
+ok    the log says the board recovered
+ok    nothing was killed for it
+ok    a board with 54 MiB available and 8 MiB of swap free: the run is killed
+ok    the log counts three low readings in a row
+ok    the log says it killed the run
+ok    the watchdog ended by itself
+ok    the watchdog ended with status 0
+ok    the log's last line is the end
+ok    a regular file where its pipe should be: the watchdog ends instead of waiting without a timer
+ok    it ends with status 1
+ok    its log says why
+ok    its unit's journal says why too
+--- 18 passed, 0 failed
+--- the log:
+2026-12-20T15:25:30 watchdog starts: /sys/fs/cgroup/system.slice/bench-watchdog-test-537579.service/cgroup.procs does not exist yet, MemAvailable 228 MiB, SwapFree 334 MiB
+2026-12-20T15:25:30 watchdog waits for the run's cgroup
+2026-12-20T15:25:41 low: MemAvailable 54 MiB, SwapFree 8 MiB, reading 1
+2026-12-20T15:25:43 recovered: MemAvailable 9216 MiB, SwapFree 8192 MiB
+2026-12-20T15:25:50 low: MemAvailable 54 MiB, SwapFree 8 MiB, reading 1
+2026-12-20T15:25:52 low: MemAvailable 54 MiB, SwapFree 8 MiB, reading 2
+2026-12-20T15:25:54 low: MemAvailable 54 MiB, SwapFree 8 MiB, reading 3
+2026-12-20T15:25:54 KILLED the run's whole cgroup: MemAvailable 54 MiB and SwapFree 8 MiB for three readings
+2026-12-20T15:25:54 watchdog ends: MemAvailable 54 MiB, SwapFree 8 MiB
+--- kept in /root/.cache/bench-watchdog-test.OqZdQq

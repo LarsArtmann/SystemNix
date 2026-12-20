@@ -1,0 +1,32 @@
+$ 7zz b $ITER7 -mmt=$N
+started: 2026-12-20T15:37:20+01:00  threads: 4  seconds: 30
+
+
+7-Zip (z) 26.06 (arm64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
+ 64-bit arm_v:8-A locale=en_US.UTF-8 Threads:4 OPEN_MAX:4096, ASM
+
+ d=22 mt=4
+Compiler:  ver:16.2.0 GCC 16.2.0 : UNALIGNED
+Linux : 6.18.65 : #1-NixOS SMP PREEMPT @315532800 : aarch64
+PageSize:4KB THPS:2MB THP:madvise hwcap:887:CRC32:ASIMD
+arm64
+ (LP)
+
+1T CPU Freq (MHz):   583   590   591   588   586   584   588
+2T CPU Freq (MHz): 197% 590   197% 589  
+4T CPU Freq (MHz): 378% 564   367% 547  
+
+RAM size:     885 MB (LP),  # CPU hardware threads:   4
+RAM usage:    130 MB (LP),  # Benchmark threads:      4
+
+                       Compressing  |                  Decompressing
+Dict     Speed Usage    R/U Rating  |      Speed Usage    R/U Rating
+         KiB/s     %   MIPS   MIPS  |      KiB/s     %   MIPS   MIPS
+
+22:       1239   281    429   1205  |      37299   373    853   3182
+----------------------------------  | ------------------------------
+Avr:      1239   281    429   1205  |      37299   373    853   3182
+Tot:             327    641   2194
+
+exit: 0
+duration_s: 60

@@ -1,0 +1,67 @@
+---
+build-info:
+      compiler: 'gcc 16.2.0'
+      source-date-epoch: 315532800
+      stdc-version: '199901L'
+      stdc-hosted: '1'
+
+system-info:
+      stress-ng-version: '0.22.02'
+      run-by: 'root'
+      date-yyyy-mm-dd: '2026:12:20'
+      time-hh-mm-ss: '15:33:23'
+      epoch-secs: 1797777203
+      hostname: 'rpi3-dns'
+      sysname: 'Linux'
+      nodename: 'rpi3-dns'
+      release: '6.18.65'
+      version: '#1-NixOS SMP PREEMPT @315532800'
+      machine: 'aarch64'
+      compiler: 'gcc 16.2.0'
+      libc: 'glibc 2.44'
+      uptime: 1176307
+      totalram: 928620544
+      freeram: 67231744
+      sharedram: 3362816
+      bufferram: 6451200
+      totalswap: 463990784
+      freeswap: 348688384
+      pagesize: 4096
+      cpus: 4
+      cpus-online: 4
+      ticks-per-second: 100
+
+metrics:
+    - stressor: stream
+      bogo-ops: 2017
+      bogo-ops-per-second-usr-sys-time: 69.387451
+      bogo-ops-per-second-real-time: 67.173310
+      wall-clock-time: 30.026807
+      user-time: 29.014442
+      system-time: 0.054215
+      cpu-usage-per-instance: 96.809019
+      max-rss: 8748
+      mb-per-sec-memory-read-rate: 812.761225
+      mb-per-sec-memory-write-rate: 541.840817
+      mflop-per-sec-double-precision-compute-: 71.020160
+      pages-mmapped: 1536.000000
+      percent-pages-swapped: 0.000000
+      percent-pages-physically-contiguous: 25.911458
+      instances:
+          - instance: 0
+            bogo-ops: 2017
+            bogo-ops-per-second-usr-sys-time: 69.387451
+            bogo-ops-per-second-real-time: 67.173310
+            wall-clock-time: 30.026807
+            user-time: 29.014442
+            system-time: 0.054215
+            cpu-usage: 96.809019
+            max-rss: 8748
+            mb-per-sec-memory-read-rate: 812.761225
+            mb-per-sec-memory-write-rate: 541.840817
+            mflop-per-sec-double-precision-compute-: 71.020160
+            pages-mmapped: 1536.000000
+            percent-pages-swapped: 0.000000
+            percent-pages-physically-contiguous: 25.911458
+
+...

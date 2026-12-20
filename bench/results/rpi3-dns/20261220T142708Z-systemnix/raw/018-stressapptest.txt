@@ -1,0 +1,28 @@
+$ stressapptest -s $S -M $SATM -m $SATM_THREADS
+started: 2026-12-20T15:35:55+01:00  threads: 4  seconds: 30
+
+2026/12/20-15:35:55(CET) Log: Commandline - stressapptest -s 30 -M 192 -m 4
+2026/12/20-15:35:55(CET) Stats: SAT revision 1.0.11_autoconf, 64 bit binary
+2026/12/20-15:35:55(CET) Log: reproducible @ reproducible on Tue Jan  1 00:00:00 UTC 1980 from open source release
+2026/12/20-15:35:55(CET) Log: 1 nodes, 4 cpus.
+2026/12/20-15:35:55(CET) Log: Prefer plain malloc memory allocation.
+2026/12/20-15:35:55(CET) Log: Using mmap() allocation at 0x7bc4000000.
+2026/12/20-15:35:55(CET) Stats: Starting SAT, 192M, 30 seconds
+2026/12/20-15:35:55(CET) Log: region number 1 exceeds region count 1
+2026/12/20-15:35:55(CET) Log: Region mask: 0x1
+2026/12/20-15:36:05(CET) Log: Seconds remaining: 20
+2026/12/20-15:36:15(CET) Log: Seconds remaining: 10
+2026/12/20-15:36:26(CET) Stats: Found 0 hardware incidents
+2026/12/20-15:36:26(CET) Stats: Completed: 37626.00M in 30.08s 1251.00MB/s, with 0 hardware incidents, 0 errors
+2026/12/20-15:36:26(CET) Stats: Memory Copy: 37626.00M at 1252.82MB/s
+2026/12/20-15:36:26(CET) Stats: File Copy: 0.00M at 0.00MB/s
+2026/12/20-15:36:26(CET) Stats: Net Copy: 0.00M at 0.00MB/s
+2026/12/20-15:36:26(CET) Stats: Data Check: 0.00M at 0.00MB/s
+2026/12/20-15:36:26(CET) Stats: Invert Data: 0.00M at 0.00MB/s
+2026/12/20-15:36:26(CET) Stats: Disk: 0.00M at 0.00MB/s
+2026/12/20-15:36:26(CET) 
+2026/12/20-15:36:26(CET) Status: PASS - please verify no corrected errors
+2026/12/20-15:36:26(CET) 
+
+exit: 0
+duration_s: 31

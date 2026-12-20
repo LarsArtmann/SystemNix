@@ -1,0 +1,11 @@
+$ bench_compress random xz-1
+started: 2026-12-20T15:45:29+01:00  threads: 4  seconds: 30
+
+Benchmark 1: xz -1 -T1 -c /tmp/bench-run-input.DKojFf/random.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time   40.641 s   ±   0.247 s     40.428 s   …  40.912 s
+  Memory        11.3 MiB ±     1.0 MiB     10.7 MiB …    12.5 MiB
+ 
+
+exit: 0
+duration_s: 165

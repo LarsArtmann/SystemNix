@@ -1,0 +1,83 @@
+bench-run: 4 threads, 885 MiB RAM, 30s per timed test, 60s warm-up, stressapptest on 192 MB, results in /root/rpi3-dns-systemnix-20261220T142708Z
+bench-run: start warmup
+bench-run: done warmup exit 0 after 60s
+bench-run: start sysbench-cpu-1
+bench-run: done sysbench-cpu-1 exit 0 after 31s
+bench-run: start sysbench-cpu-max
+bench-run: done sysbench-cpu-max exit 0 after 30s
+bench-run: start sysbench-threads-max
+bench-run: done sysbench-threads-max exit 0 after 30s
+bench-run: start sysbench-mutex-max
+bench-run: done sysbench-mutex-max exit 0 after 1s
+bench-run: start stress-ng-cpu-1-all
+bench-run: done stress-ng-cpu-1-all exit 0 after 30s
+bench-run: start stress-ng-cpu-max-all
+bench-run: done stress-ng-cpu-max-all exit 0 after 31s
+bench-run: start stress-ng-cpu-1-ackermann
+bench-run: done stress-ng-cpu-1-ackermann exit 0 after 30s
+bench-run: start stress-ng-cpu-1-crc16
+bench-run: done stress-ng-cpu-1-crc16 exit 0 after 31s
+bench-run: start stress-ng-cpu-1-fft
+bench-run: done stress-ng-cpu-1-fft exit 0 after 30s
+bench-run: start stress-ng-cpu-1-matrixprod
+bench-run: done stress-ng-cpu-1-matrixprod exit 0 after 30s
+bench-run: start stress-ng-stream-1
+bench-run: done stress-ng-stream-1 exit 0 after 30s
+bench-run: start stress-ng-stream-max
+bench-run: done stress-ng-stream-max exit 0 after 31s
+bench-run: start stress-ng-memcpy-1
+bench-run: done stress-ng-memcpy-1 exit 0 after 30s
+bench-run: start stress-ng-memcpy-max
+bench-run: done stress-ng-memcpy-max exit 0 after 30s
+bench-run: start sysbench-memory-read-1
+bench-run: done sysbench-memory-read-1 exit 0 after 30s
+bench-run: start sysbench-memory-write-1
+bench-run: done sysbench-memory-write-1 exit 0 after 30s
+bench-run: start stressapptest
+bench-run: done stressapptest exit 0 after 31s
+bench-run: start 7zip-1
+bench-run: done 7zip-1 exit 0 after 54s
+bench-run: start 7zip-max
+bench-run: done 7zip-max exit 0 after 60s
+bench-run: start openssl-symmetric
+bench-run: done openssl-symmetric exit 0 after 109s
+bench-run: start openssl-asymmetric
+bench-run: done openssl-asymmetric exit 0 after 133s
+bench-run: start zstd-bench
+bench-run: done zstd-bench exit 0 after 60s
+bench-run: start compress-random-zstd-1
+bench-run: done compress-random-zstd-1 exit 0 after 4s
+bench-run: start compress-random-zstd-19
+bench-run: done compress-random-zstd-19 exit 0 after 123s
+bench-run: start compress-random-xz-1
+bench-run: done compress-random-xz-1 exit 0 after 165s
+bench-run: start compress-random-xz-9
+bench-run: done compress-random-xz-9 exit 0 after 177s
+bench-run: start compress-random-gzip-6
+bench-run: done compress-random-gzip-6 exit 0 after 26s
+bench-run: start compress-random-bzip2-9
+bench-run: done compress-random-bzip2-9 exit 0 after 144s
+bench-run: start compress-repeat-zstd-1
+bench-run: done compress-repeat-zstd-1 exit 0 after 4s
+bench-run: start compress-repeat-zstd-19
+bench-run: done compress-repeat-zstd-19 exit 0 after 28s
+bench-run: start compress-repeat-xz-1
+bench-run: done compress-repeat-xz-1 exit 0 after 165s
+bench-run: start compress-repeat-xz-9
+bench-run: done compress-repeat-xz-9 exit 0 after 87s
+bench-run: start compress-repeat-gzip-6
+bench-run: done compress-repeat-gzip-6 exit 0 after 26s
+bench-run: start compress-repeat-bzip2-9
+bench-run: done compress-repeat-bzip2-9 exit 0 after 144s
+bench-run: start nbench
+bench-run: done nbench exit 0 after 262s
+bench-run: start unixbench
+bench-run: done unixbench exit 0 after 1105s
+bench-run: start fio-seqread-1M-qd16
+bench-run: done fio-seqread-1M-qd16 exit 0 after 32s
+bench-run: start fio-randread-4k-qd1
+bench-run: done fio-randread-4k-qd1 exit 0 after 30s
+bench-run: start fio-randread-4k-qd32
+bench-run: done fio-randread-4k-qd32 exit 0 after 31s
+bench-run: finished after 3516s, 0 test(s) with a non-zero exit, summary in /root/rpi3-dns-systemnix-20261220T142708Z/summary.txt
+bench-run: generated inputs kept in /tmp/bench-run-input.DKojFf

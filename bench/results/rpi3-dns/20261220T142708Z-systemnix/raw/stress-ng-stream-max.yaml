@@ -1,0 +1,112 @@
+---
+build-info:
+      compiler: 'gcc 16.2.0'
+      source-date-epoch: 315532800
+      stdc-version: '199901L'
+      stdc-hosted: '1'
+
+system-info:
+      stress-ng-version: '0.22.02'
+      run-by: 'root'
+      date-yyyy-mm-dd: '2026:12:20'
+      time-hh-mm-ss: '15:33:54'
+      epoch-secs: 1797777234
+      hostname: 'rpi3-dns'
+      sysname: 'Linux'
+      nodename: 'rpi3-dns'
+      release: '6.18.65'
+      version: '#1-NixOS SMP PREEMPT @315532800'
+      machine: 'aarch64'
+      compiler: 'gcc 16.2.0'
+      libc: 'glibc 2.44'
+      uptime: 1176337
+      totalram: 928620544
+      freeram: 74559488
+      sharedram: 3354624
+      bufferram: 6496256
+      totalswap: 463990784
+      freeswap: 348790784
+      pagesize: 4096
+      cpus: 4
+      cpus-online: 4
+      ticks-per-second: 100
+
+metrics:
+    - stressor: stream
+      bogo-ops: 32974
+      bogo-ops-per-second-usr-sys-time: 332.108047
+      bogo-ops-per-second-real-time: 1098.977857
+      wall-clock-time: 30.004244
+      user-time: 98.765606
+      system-time: 0.521359
+      cpu-usage-per-instance: 82.727434
+      max-rss: 4140
+      mb-per-sec-memory-read-rate: 257.073177
+      mb-per-sec-memory-write-rate: 171.382118
+      mflop-per-sec-double-precision-compute-: 22.463397
+      pages-mmapped: 168.000000
+      percent-pages-swapped: 0.000000
+      percent-pages-physically-contiguous: 9.309896
+      instances:
+          - instance: 0
+            bogo-ops: 2638
+            bogo-ops-per-second-usr-sys-time: 104.676010
+            bogo-ops-per-second-real-time: 87.896507
+            wall-clock-time: 30.012569
+            user-time: 25.068114
+            system-time: 0.133458
+            cpu-usage: 83.970059
+            max-rss: 4140
+            mb-per-sec-memory-read-rate: 264.998866
+            mb-per-sec-memory-write-rate: 176.665910
+            mflop-per-sec-double-precision-compute-: 23.155954
+            pages-mmapped: 384.000000
+            percent-pages-swapped: 0.000000
+            percent-pages-physically-contiguous: 15.364583
+          - instance: 1
+            bogo-ops: 10207
+            bogo-ops-per-second-usr-sys-time: 411.372053
+            bogo-ops-per-second-real-time: 340.193790
+            wall-clock-time: 30.003487
+            user-time: 24.652595
+            system-time: 0.159494
+            cpu-usage: 82.697351
+            max-rss: 2988
+            mb-per-sec-memory-read-rate: 256.810687
+            mb-per-sec-memory-write-rate: 171.207125
+            mflop-per-sec-double-precision-compute-: 22.440460
+            pages-mmapped: 96.000000
+            percent-pages-swapped: 0.000000
+            percent-pages-physically-contiguous: 13.541667
+          - instance: 2
+            bogo-ops: 9951
+            bogo-ops-per-second-usr-sys-time: 408.297126
+            bogo-ops-per-second-real-time: 331.683359
+            wall-clock-time: 30.001505
+            user-time: 24.260420
+            system-time: 0.111537
+            cpu-usage: 81.235781
+            max-rss: 2988
+            mb-per-sec-memory-read-rate: 250.345419
+            mb-per-sec-memory-write-rate: 166.896946
+            mflop-per-sec-double-precision-compute-: 21.875516
+            pages-mmapped: 96.000000
+            percent-pages-swapped: 0.000000
+            percent-pages-physically-contiguous: 3.125000
+          - instance: 3
+            bogo-ops: 10178
+            bogo-ops-per-second-usr-sys-time: 408.732909
+            bogo-ops-per-second-real-time: 339.273278
+            wall-clock-time: 29.999415
+            user-time: 24.784477
+            system-time: 0.116870
+            cpu-usage: 83.006108
+            max-rss: 2988
+            mb-per-sec-memory-read-rate: 256.137736
+            mb-per-sec-memory-write-rate: 170.758491
+            mflop-per-sec-double-precision-compute-: 22.381657
+            pages-mmapped: 96.000000
+            percent-pages-swapped: 0.000000
+            percent-pages-physically-contiguous: 5.208333
+
+...

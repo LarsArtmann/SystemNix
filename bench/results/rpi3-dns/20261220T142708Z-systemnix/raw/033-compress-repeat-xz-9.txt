@@ -1,0 +1,11 @@
+$ bench_compress repeat xz-9
+started: 2026-12-20T15:57:18+01:00  threads: 4  seconds: 30
+
+Benchmark 1: xz -9 -T1 -c /tmp/bench-run-input.DKojFf/repeat.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time   21.225 s   ±   0.742 s     20.680 s   …  22.070 s
+  Memory       212.7 MiB ±     0.1 MiB    212.6 MiB …   212.7 MiB
+ 
+
+exit: 0
+duration_s: 87

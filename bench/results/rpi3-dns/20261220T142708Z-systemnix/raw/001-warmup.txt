@@ -1,0 +1,18 @@
+$ stress-ng --cpu $N --cpu-method all --metrics-brief --timeout $WARM
+started: 2026-12-20T15:27:19+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [538022] setting to a 1 min run per stressor
+stress-ng: info:  [538022] dispatching hogs: 4 cpu
+stress-ng: info:  [538022] note: boost is disabled and this may impact top performance; setting /sys/devices/system/cpu/cpufreq/boost to 1 may improve performance.
+stress-ng: info:  [538022] note: system has only 443 MB of free memory and swap, recommend using --oom-avoid
+stress-ng: metrc: [538022] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [538022]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [538022] cpu                5934     60.17    221.83      0.28        98.63          26.72
+stress-ng: info:  [538022] skipped: 0
+stress-ng: info:  [538022] passed: 4: cpu (4)
+stress-ng: info:  [538022] failed: 0
+stress-ng: info:  [538022] metrics untrustworthy: 0
+stress-ng: info:  [538022] successful run completed in 1 min
+
+exit: 0
+duration_s: 60
