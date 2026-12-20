@@ -289,6 +289,8 @@
                   pkgs.systemd
                   pkgs.sops
                   pkgs.ssh-to-age
+                  # §9's port gate reads the live listeners with ss.
+                  pkgs.iproute2
                 ];
                 text = builtins.readFile (root + "/scripts/pre-deploy-check.sh");
               };
