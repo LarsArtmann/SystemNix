@@ -690,10 +690,13 @@
           #      runs: SQLite WAL serializes writers, the import process's
           #      own projection host applies the read tables the daemon
           #      queries, and qonto streams are never touched by the Wise
-          #      sync (no aggregate conflicts). The trailing junk row in
-          #      the technologies export (line 106, date-only, no amount)
-          #      is skipped with errors=1 in the log — the source file is
-          #      a frozen export and stays untouched.
+          #      sync (no aggregate conflicts). NOT safe while the daemon
+          #      STARTS: its preflight holds the database and the import dies
+          #      on SQLITE_BUSY (2026-12-19 23:43), which is why the unit is
+          #      timer-driven and gated since 2026-12-20. The trailing junk
+          #      row in the technologies export (line 106, date-only, no
+          #      amount) is skipped with errors=1 in the log — the source
+          #      file is a frozen export and stays untouched.
           #   2. bank-sync-qonto-paperless: uploads BOTH statement CSVs to
           #      Paperless-ngx with canonical metadata (correspondent
           #      Qonto, type Bank Statement, tags bank-sync+qonto, created
