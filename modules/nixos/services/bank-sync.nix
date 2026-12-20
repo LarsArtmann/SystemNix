@@ -768,6 +768,8 @@
               # the first timer run on 2026-12-20 failed on exactly that
               # ("Permission denied" on the stamp, unit failed after a
               # complete import).
+              chown bank-sync:bank-sync "${cfg.dataDir}/qonto-import"
+              chmod 0750 "${cfg.dataDir}/qonto-import"
               # Statement PDFs: preserve the <org>/<year>/ tree — the
               # archival unit derives org + statement month from the path
               # and the YYYY-MM filename prefix.
