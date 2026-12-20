@@ -381,6 +381,9 @@ phone_find() {
   local status=0
   phone_run "$CHILD_OUT" "$CHILD_ERR" shell -T "find $(sq "$1") ${*:2}" || status=$?
   [ "$status" -ne 99 ] || listing_stalled "$1"
+  # What the phone refused is in CHILD_ERR (note_refusals); its exit code says
+  # nothing beyond that.
+  return 0
 }
 
 # What ends a listing of the phone that stopped answering: a listing that is
@@ -1168,7 +1171,8 @@ copy_apks() {
     package=${apk##*=}
     apk=${apk%=*}
     directory=$(dirname -- "$apk")
-    mapfile -d '' apks < <(phone_find "$directory" "-maxdepth 1 -name $(sq '*.apk') -print0")
+    phone_find "$directory" "-maxdepth 1 -name $(sq '*.apk') -print0"
+    mapfile -d '' apks <"$CHILD_OUT"
     [ "${#apks[@]}" -gt 0 ] || apks=("$apk")
     mkdir -p -- "$APK_DIR/$package"
     : >"$ONE_LOG"
