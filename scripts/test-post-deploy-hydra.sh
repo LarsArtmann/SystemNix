@@ -130,6 +130,23 @@ expect_lines "jobset error" "$(gauges_of "$LIB" "$scratch/errored")" \
   "FAIL	Hydra jobsets - 1 whose last evaluation failed" \
   "SKIP	Hydra builds - 2 unfinished"
 
+# 5b. the same count, named: the collector's hydra_jobset_error series
+#     gives each jobset and its message (until 2026-12-20 the count alone
+#     sent the reader to the web interface for the name). A file without
+#     the series says that it named none.
+write_gauges "$scratch/named" $((NOW - 30)) 2 0
+{
+  echo 'hydra_jobset_error{name="flakes:paperless-facts",message="evaluation failed with exit status 1: cannot fetch GitHub repository"} 1'
+  echo 'hydra_jobset_error{name="flakes:cv",message="attribute \"x\" missing"} 1'
+} >>"$scratch/named"
+expect_lines "jobsets named" "$(gauges_of "$LIB" "$scratch/named")" \
+  "PASS	Hydra gauges - 30s old (budget 900s)" \
+  "FAIL	Hydra jobsets - 2 whose last evaluation failed: flakes:paperless-facts (evaluation failed with exit status 1: cannot fetch GitHub repository); flakes:cv (attribute \"x\" missing): a repository that cannot be fetched" \
+  "SKIP	Hydra builds - 0 unfinished"
+write_gauges "$scratch/unnamed" $((NOW - 30)) 1 0
+expect_lines "jobsets not named" "$(gauges_of "$LIB" "$scratch/unnamed")" \
+  "FAIL	Hydra jobsets - 1 whose last evaluation failed (the collector named none: the file carries no hydra_jobset_error series): a repository that cannot be fetched"
+
 # 6. the age boundary: the budget itself passes, one second past it fails,
 #    and a stamp from the future is not a fresh reading either.
 write_gauges "$scratch/edge" $((NOW - 900)) 0
