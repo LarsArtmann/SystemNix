@@ -676,23 +676,22 @@
               # same two finds could only fail: about 17,500 `find: cannot
               # delete ...: Read-only file system` lines per run in the
               # journal (the §18 service-sanity FAIL of every deploy that
-              # ran this unit) and not one file reclaimed since 2026-11-03.
-              # Best effort: a dead ~/tmp mount or an undeletable entry
-              # costs a count, never the gc's real job.
+              # ran this unit) and not one file was reclaimed. Best effort: a
+              # dead ~/tmp mount or an unreadable directory costs a line,
+              # never the gc's real job (scripts/lib/buildcache-gc-legacy-trim.sh,
+              # fixture test scripts/test-buildcache-gc-legacy-trim.sh).
               ExecStartPre = [
-                "+${pkgs.writeShellScript "buildcache-gc-legacy-lint-trim" ''
-                  for legacy in "${homeDir}/tmp/go-lint" "${homeDir}/tmp/go-lint-analysis"; do
-                    [ -d "$legacy" ] || continue
-                    stale=$(find "$legacy" -xdev -type f -mtime +7 2>/dev/null | wc -l)
-                    if [ "$stale" -gt 0 ]; then
-                      find "$legacy" -xdev -type f -mtime +7 -delete 2>/dev/null || true
-                      find "$legacy" -xdev -depth -mindepth 1 -type d -empty -delete 2>/dev/null || true
-                      echo "buildcache-gc: legacy lint cache $legacy: removed about $stale file(s) older than 7 days"
-                    else
-                      echo "buildcache-gc: legacy lint cache $legacy: nothing older than 7 days"
-                    fi
-                  done
-                ''}"
+                "+${
+                  pkgs.writeShellApplication {
+                    name = "buildcache-gc-legacy-trim";
+                    runtimeInputs = [
+                      pkgs.bash
+                      pkgs.coreutils
+                      pkgs.findutils
+                    ];
+                    text = builtins.readFile ../../../scripts/lib/buildcache-gc-legacy-trim.sh;
+                  }
+                }/bin/buildcache-gc-legacy-trim ${homeDir}/tmp/go-lint ${homeDir}/tmp/go-lint-analysis"
               ];
               # 45min: `go clean -cache` at high-watermark scale (100G+ of
               # small files) is metadata-bound on a DRAM-less USB SSD - 20min
