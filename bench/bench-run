@@ -3,7 +3,16 @@
 # A test's command line is a template: `execute` evaluates it with the run's own variables.
 set -uo pipefail
 
-if [[ ${BENCH_NO_NIX:-0} != 1 && -z ${BENCH_IN_SHELL:-} ]]; then
+# --help and --list need no tool, so they never wrap: `nix shell` evaluates nixpkgs on the
+# board that runs it, and on a board with 1 GB that alone took the board down (2026-12-20).
+needs_tools=1
+for arg in "$@"; do
+  case $arg in
+  -h|--help|-l|--list) needs_tools=0 ;;
+  *) needs_tools=1; break ;;
+  esac
+done
+if ((needs_tools)) && [[ ${BENCH_NO_NIX:-0} != 1 && -z ${BENCH_IN_SHELL:-} ]]; then
   tool_attrs=(sysbench stress-ng _7zz openssl zstd xz gzip bzip2 hyperfine fio unixbench nbench stressapptest dmidecode lshw lm_sensors smartmontools util-linux)
   for arg in "$@"; do
     [[ $arg == geekbench ]] && tool_attrs+=(geekbench)
@@ -47,7 +56,9 @@ knobs (environment variables):
   BENCH_7ZIP_DICT=N     7-Zip benchmark dictionary, 2^N bytes, passed as -md=N (default: 7-Zip's own choice, which follows
                         the machine's total RAM, not what is free)
   BENCH_TIMEOUT=N       per-test kill timeout in seconds (default 3600)
-  BENCH_NO_NIX=1        tools are already in PATH, do not wrap the run in `nix shell`
+  BENCH_NO_NIX=1        tools are already in PATH, do not wrap the run in `nix shell`. On a board with little
+                        memory always set it: without it the run starts in `nix shell`, which evaluates nixpkgs
+                        on that board
 
 a test whose tool is not on PATH is skipped with that reason in skipped.txt, never a failed manifest row;
 so is 7zip-max where less than 228 MiB per thread (two threads at least) is free, and, with
