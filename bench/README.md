@@ -12,6 +12,7 @@ LarsArtmann/SystemNix#152.
 | Path                             | What                                                                                                                                                                                                               |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `bench-run`                      | the runner: a warm-up, one process per test, an environment snapshot, a manifest and a summary. `./bench-run --list` prints every test with its category (40 on 2026-12-14)                                        |
+| `bench-watchdog.sh`              | the watchdog of a run on a board with little memory: started beside the runner as its own unit, outside the run's cgroup. Every two seconds it reads `MemAvailable` and `SwapFree`; when both are low for three readings in a row it kills the run's whole cgroup and says so. It forks nothing and needs no ssh (the VM check `checks.x86_64-linux.bench-watchdog`, 18 checks) |
 | `toolchain/`                     | the pinned toolchain, a flake of its own with its own lock. Nothing in the tree imports it, on purpose: the tools stay on the nixpkgs revision the recorded runs were measured with                                |
 | `compare-installer-vs-nixos.sh`  | prints the comparison tables of a run's README: `compare-installer-vs-nixos.sh <first run directory> <second run directory>`, for any two runs of the same layout (the 7-Zip rows come out as one combined column) |
 | `redact-run.sh`                  | takes what identifies one physical machine out of a run directory before it is committed here: `redact-run.sh <run directory>`. A second pass changes nothing; a directory on the pool is refused                  |
@@ -38,11 +39,13 @@ proves every file the run wrote (92 and 91 files on 2026-12-14). One difference 
 is deliberate, because this repository is public: what identifies one physical machine reads
 `<redacted>` here. That is the serial numbers, the system UUID, asset tags and the OEM's strings of
 `environment/dmidecode.txt`, the `SERIAL` column of `environment/lsblk.txt`, the `serial` and `uuid`
-values of `environment/lshw.json` that are not MAC addresses, and a disk serial a README quotes.
-`redact-run.sh` makes that difference and refreshes the lines of `SHA256SUMS` it touches; three
-files of the first run and four of the second differ from the archive, and the archive holds the
-originals. The check `checks.x86_64-linux.bench-redact` proves what the script takes out, what it
-leaves, and that it writes nothing when a taken-out value sits in a file it does not know.
+values of `environment/lshw.json` that are not MAC addresses, the `Serial` line of
+`environment/cpuinfo.txt` (the one place a board without a DMI table names itself, as the Pi does),
+and a disk serial a README quotes. `redact-run.sh` makes that difference and refreshes the lines of
+`SHA256SUMS` it touches; three files of the laptop's first run, four of its second, and three of
+each rpi3-dns run differ from the archive, and the archive holds the originals. The check
+`checks.x86_64-linux.bench-redact` proves what the script takes out, what it leaves, and that it
+writes nothing when a taken-out value sits in a file it does not know.
 
 ## Recorded runs
 
@@ -83,6 +86,8 @@ tool closure. Every comparison in this directory is between states of one machin
 nix build ./bench/toolchain --no-link --print-out-paths          # bench-tools
 nix build ./bench/toolchain#bench-tools-unixbench --no-link --print-out-paths
 nix build ./bench/toolchain#bench-tools-geekbench --no-link --print-out-paths
+nix build ./bench/toolchain#packages.aarch64-linux.default --no-link --print-out-paths          # for an arm64 board
+nix build ./bench/toolchain#packages.aarch64-linux.bench-tools-unixbench --no-link --print-out-paths
 ```
 
 `flake.lock` is the pin: nixpkgs f13cc2263db2091fb4650f8029eb334455cbde33
@@ -104,6 +109,12 @@ names the cause (`function 'outputs' called with unexpected argument 'self'`). B
 2026-12-18 with the three commands above: the same two store paths, so the same closure the
 recorded runs name (the Geekbench extra is
 `/nix/store/h5b3dvz1zy52p4yg2nmf4xld5b9xpq1f-bench-tools-geekbench`).
+
+The aarch64 build of the same pin was made on evo-x2 on 2026-12-19 with the last two commands
+above (cross-built, every path substituted from the cache, 4 min 43 s): the default output is
+`/nix/store/49zb40r72p21f5pkv9qhyc7b36472lw1-bench-tools` and the UnixBench extra is
+`/nix/store/w39v2iby1aq6kwmvk3v39j0jq5fglswq-bench-tools-unixbench`. The two rpi3-dns runs name them
+in `environment/toolchain.txt`. The closure of the two together is 499 MB.
 
 ## Run a machine
 
