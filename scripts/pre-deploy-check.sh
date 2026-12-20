@@ -77,6 +77,128 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/vendor-freshness.sh"
 # shellcheck source=scripts/lib/zombie-mount-gate.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/zombie-mount-gate.sh"
 
+# Shared §9 port gate (fixture-tested by scripts/test-pre-deploy-port-gate.sh
+# and the pre-deploy-port-gate-selftest flake check): every port the
+# to-be-deployed registry assigns must be free or held by a unit a
+# configuration declares. A squatter fails the deploy before the switch,
+# where on 2026-12-19 paperless-facts met one at its first activation.
+# shellcheck source=scripts/lib/port-gate.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/port-gate.sh"
+
+# §2 body, shared by the full battery and --section-9-only: the evo-x2 eval
+# with its 12 h stamp. The JSON it emits holds the toplevel derivation path,
+# the unit names (deploy.sh's race detector reads them) and the port list
+# the §9 gate reads (enabled registry entries that carry a port).
+PREDEPLOY_EVAL_JSON=""
+PREDEPLOY_EVAL_EXPR='c:
+  let
+    integration = c.config.services.integration;
+    withPort = builtins.filter
+      (name: (integration.${name}.enable or false) && integration.${name}.port != null)
+      (builtins.attrNames integration);
+    ports = builtins.map
+      (name: {
+        port = integration.${name}.port;
+        name = name;
+        unit = if integration.${name}.unit != null then integration.${name}.unit else name;
+      })
+      withPort;
+  in
+  {
+    drv = c.config.system.build.toplevel.drvPath;
+    ports = ports;
+    units = builtins.attrNames c.config.systemd.services;
+  }'
+predeploy_eval_failed() {
+  # predeploy_eval_failed <stderr file> - the eval's own words, not a bare
+  # "failed" (the 2026-12-16 class: a cause hidden behind 2>/dev/null).
+  local shown=0 line
+  while IFS= read -r line; do
+    printf '      %s\n' "$line" | cut -c1-300
+    shown=$((shown + 1))
+    [ "$shown" -lt 12 ] || break
+  done < <(grep -A 7 '^error' "$1" 2>/dev/null | grep -v '^ *$' | head -n 12)
+  [ "$shown" -gt 0 ] || echo "      (the eval printed no error text)"
+  fail "nixosConfigurations.evo-x2 evaluation failed"
+}
+predeploy_eval_system() {
+  echo ""
+  echo "2. Configuration evaluation"
+  # Manifest fold (2026-10-17 eval-dedup): when deploy.sh expects a
+  # race-detector manifest (fresh HEAD), harvest the unit-name list in THIS
+  # eval instead of paying a second deep `nix eval` after the battery —
+  # forcing toplevel.drvPath already forces every unit, so attrNames rides
+  # along nearly free. Single-line JSON; deploy.sh parses it without jq
+  # (its "units" key must stay the LAST key of the object).
+  # Stamp (2026-10-17 evening, M13): the content-keyed skip the battery's
+  # check #1 used before the whole-flake walk left it (2026-12-11). The
+  # toplevel eval is the most expensive eval left, and the identical-tree
+  # re-run path (failed deploy retried minutes later) paid it again. The
+  # sidecar file keeps the whole JSON, so a hit also replays the port list.
+  local evalcheck_stamp="" evalcheck_key evalcheck_sidecar evalcheck_err=""
+  if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    evalcheck_key=$({
+      git rev-parse HEAD 2>/dev/null
+      git diff HEAD 2>/dev/null | sha256sum
+    } | sha256sum | cut -c1-16)
+    evalcheck_stamp="/tmp/systemnix-predeploy-evalcheck-${evalcheck_key}"
+  fi
+  evalcheck_sidecar="${evalcheck_stamp}.json"
+  evalcheck_err="$(mktemp "${TMPDIR:-/tmp}/systemnix-predeploy-evalerr.XXXXXX" 2>/dev/null || echo /dev/null)"
+  evalcheck_hit() {
+    [ -n "$evalcheck_stamp" ] && [ -e "$evalcheck_stamp" ] && [ -z "$(find "$evalcheck_stamp" -mmin +720 2>/dev/null)" ]
+  }
+  if [ -n "${DEPLOY_UNIT_MANIFEST:-}" ]; then
+    if evalcheck_hit && [ -s "$evalcheck_sidecar" ]; then
+      cp "$evalcheck_sidecar" "$DEPLOY_UNIT_MANIFEST"
+      PREDEPLOY_EVAL_JSON="$DEPLOY_UNIT_MANIFEST"
+      pass "nixosConfigurations.evo-x2 evaluates (cached — identical tracked tree passed within 12h; race-detector unit manifest replayed)"
+    elif nix eval --json .#nixosConfigurations.evo-x2 --apply "$PREDEPLOY_EVAL_EXPR" >"$DEPLOY_UNIT_MANIFEST" 2>"$evalcheck_err"; then
+      PREDEPLOY_EVAL_JSON="$DEPLOY_UNIT_MANIFEST"
+      pass "nixosConfigurations.evo-x2 evaluates (race-detector unit manifest emitted)"
+      if [ -n "$evalcheck_stamp" ]; then
+        : >"$evalcheck_stamp"
+        cp "$DEPLOY_UNIT_MANIFEST" "$evalcheck_sidecar"
+      fi
+    else
+      rm -f "$DEPLOY_UNIT_MANIFEST"
+      predeploy_eval_failed "$evalcheck_err"
+    fi
+  elif evalcheck_hit && [ -s "$evalcheck_sidecar" ]; then
+    PREDEPLOY_EVAL_JSON="$evalcheck_sidecar"
+    pass "nixosConfigurations.evo-x2 evaluates (cached — identical tracked tree passed within 12h)"
+  else
+    PREDEPLOY_EVAL_JSON="$(mktemp "${TMPDIR:-/tmp}/systemnix-predeploy-eval.XXXXXX")"
+    if nix eval --json .#nixosConfigurations.evo-x2 --apply "$PREDEPLOY_EVAL_EXPR" >"$PREDEPLOY_EVAL_JSON" 2>"$evalcheck_err"; then
+      pass "nixosConfigurations.evo-x2 evaluates"
+      if [ -n "$evalcheck_stamp" ]; then
+        : >"$evalcheck_stamp"
+        cp "$PREDEPLOY_EVAL_JSON" "$evalcheck_sidecar"
+      fi
+    else
+      rm -f "$PREDEPLOY_EVAL_JSON"
+      PREDEPLOY_EVAL_JSON=""
+      predeploy_eval_failed "$evalcheck_err"
+    fi
+  fi
+  rm -f "$evalcheck_err"
+}
+
+# §9 body: the port gate over the port list of the §2 eval.
+predeploy_port_gate() {
+  echo ""
+  echo "9. Port availability for enabled services"
+  if [ -z "$PREDEPLOY_EVAL_JSON" ] || [ ! -s "$PREDEPLOY_EVAL_JSON" ]; then
+    warn "port gate skipped: no port list (the §2 eval did not run or failed; its line above says which)"
+    return 0
+  fi
+  if ! command -v ss >/dev/null 2>&1; then
+    warn "port gate skipped: ss (iproute) is not on the PATH of this run"
+    return 0
+  fi
+  port_gate_run "$PREDEPLOY_EVAL_JSON"
+}
+
 echo "=== Pre-Deploy Validation ==="
 echo ""
 
@@ -87,6 +209,9 @@ echo ""
 # --section-11-only (2026-10-04): same pattern for the §11 vendorHash
 # FOD gate (it realises and proves the FOD set; see
 # scripts/lib/vendor-freshness.sh).
+# --section-9-only (2026-12-20): the same pattern for the §9 port gate
+# (the §2 eval that lists the registry's ports, then the live listeners).
+SECTION9_ONLY=false
 SECTION10_ONLY=false
 SECTION11_ONLY=false
 SECTION16_ONLY=false
@@ -94,6 +219,7 @@ SECTION18_ONLY=false
 SECTION22_ONLY=false
 for arg in "$@"; do
   case "$arg" in
+  --section-9-only) SECTION9_ONLY=true ;;
   --section-10-only) SECTION10_ONLY=true ;;
   --section-11-only) SECTION11_ONLY=true ;;
   --section-16-only) SECTION16_ONLY=true ;;
@@ -125,7 +251,7 @@ else
   warn "running-vs-pinned audit could not run (non-fatal)"
 fi
 
-if [ "$SECTION10_ONLY" != true ] && [ "$SECTION11_ONLY" != true ] && [ "$SECTION16_ONLY" != true ] && [ "$SECTION18_ONLY" != true ]; then
+if [ "$SECTION9_ONLY" != true ] && [ "$SECTION10_ONLY" != true ] && [ "$SECTION11_ONLY" != true ] && [ "$SECTION16_ONLY" != true ] && [ "$SECTION18_ONLY" != true ]; then
   # 1. Flake syntax validation
   # Why the whole-flake walk (`flake check --no-build`) is no longer run here
   # (2026-12-11): step 2 below gates the deploy target; the walk cost 17-24
