@@ -897,7 +897,13 @@ _: {
               memory_action_desc="sockets + sacrifice units stopped"
               manages_sacrifice=1
               [ -n "$SACRIFICE_UNITS$SOCKET_UNITS" ] || manages_sacrifice=0
-              [ "$manages_sacrifice" = "1" ] || memory_action_desc="I/O churn units only (no socket or sacrifice unit is configured: observe-only mode)"
+              if [ "$manages_sacrifice" = "0" ]; then
+                if [ "$MEMORY_KILL_ENABLE" = "true" ]; then
+                  memory_action_desc="I/O churn units + largest-cgroup memory kill (no socket or sacrifice unit is configured)"
+                else
+                  memory_action_desc="I/O churn units only (no socket or sacrifice unit is configured: observe-only mode)"
+                fi
+              fi
               if [ "$io_split_active" = "1" ]; then
                 run_memory_action=0
                 run_churn_stop=0
@@ -918,6 +924,8 @@ _: {
               if [ "$run_memory_action" = "1" ]; then
                 if [ "$manages_sacrifice" = "1" ]; then
                   echo "MEMORY EMERGENCY: ''${reason} — stopping sockets + ''${SACRIFICE_UNITS} to prevent kernel freeze (2026-08-22 incident class). The socket stays down until memory recovers; flm cold-loads once on restore." >&2
+                elif [ "$MEMORY_KILL_ENABLE" = "true" ]; then
+                  echo "MEMORY EMERGENCY: ''${reason} — stopping the I/O churn units and attempting the largest-cgroup memory kill to relieve pressure (no socket or sacrifice unit is configured; 2026-12-20 incident class)." >&2
                 else
                   echo "MEMORY EMERGENCY: ''${reason} — stopping the I/O churn units to relieve pressure (no socket or sacrifice unit is configured: observe-only mode; 2026-08-22 incident class)." >&2
                 fi
