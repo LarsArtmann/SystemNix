@@ -82,5 +82,31 @@ suite 456 1
 check "one thread, 456 MiB free: nothing is skipped" [ ! -s "$out/skipped.txt" ]
 check "one thread: 7zip-max ran with that thread" grep -q "fake 7zz b -mmt=1" "$out/raw/002-7zip-max.txt"
 
+echo "--- with a dictionary given (BENCH_7ZIP_DICT), the floor follows it: four threads"
+skipped_any() { grep -qxF "$(printf '%s\t%s' "$1" "$2")" "$out/skipped.txt"; }
+BENCH_7ZIP_DICT=22 suite 250 4
+check "4 MiB dictionary, 250 MiB free: nothing is skipped" [ ! -s "$out/skipped.txt" ]
+check "7zip-1 ran with the dictionary" grep -q "fake 7zz b -md=22 -mmt=1" "$out/raw/001-7zip-1.txt"
+check "7zip-max ran with the dictionary and every thread" grep -q "fake 7zz b -md=22 -mmt=4" "$out/raw/002-7zip-max.txt"
+BENCH_7ZIP_DICT=22 suite 59 4
+check "59 MiB free: 7zip-1 is skipped at 60 MiB" skipped_any 7zip-1 "needs about 60 MiB free, 59 MiB available"
+check "59 MiB free: 7zip-max is skipped at 144 MiB" skipped_any 7zip-max "needs about 144 MiB free, 59 MiB available"
+check "59 MiB free: no 7-Zip test has a manifest row" [ "$(wc -l <"$out/manifest.tsv")" -eq 1 ]
+BENCH_7ZIP_DICT=22 suite 143 4
+check "143 MiB free: 7zip-1 has a manifest row" ran 7zip-1
+check "143 MiB free: 7zip-max is skipped at 144 MiB" skipped_any 7zip-max "needs about 144 MiB free, 143 MiB available"
+BENCH_7ZIP_DICT=22 suite 144 4
+check "144 MiB free: nothing is skipped" [ ! -s "$out/skipped.txt" ]
+BENCH_7ZIP_ITER=3 BENCH_7ZIP_DICT=22 suite 250 4
+check "iterations and the dictionary go together" grep -q "fake 7zz b 3 -md=22 -mmt=1" "$out/raw/001-7zip-1.txt"
+
+echo "--- a dictionary that is not a whole number from 12 to 30"
+for value in abc 33; do
+  rc=0
+  BENCH_7ZIP_DICT=$value bash "$runner" -l >"$out.log" 2>&1 || rc=$?
+  check "BENCH_7ZIP_DICT=$value is refused with exit 2" [ "$rc" -eq 2 ]
+  check "BENCH_7ZIP_DICT=$value: the refusal names the knob" grep -q "bench-run: BENCH_7ZIP_DICT must be a whole number from 12 to 30, .* got '$value'" "$out.log"
+done
+
 echo "--- $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
