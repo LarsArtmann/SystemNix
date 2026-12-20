@@ -9,14 +9,14 @@ LarsArtmann/SystemNix#152.
 
 ## Layout
 
-| Path                             | What                                                                                                                                                                                                               |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bench-run`                      | the runner: a warm-up, one process per test, an environment snapshot, a manifest and a summary. `./bench-run --list` prints every test with its category (40 on 2026-12-14)                                        |
+| Path                             | What                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bench-run`                      | the runner: a warm-up, one process per test, an environment snapshot, a manifest and a summary. `./bench-run --list` prints every test with its category (40 on 2026-12-14)                                                                                                                                                                                                     |
 | `bench-watchdog.sh`              | the watchdog of a run on a board with little memory: started beside the runner as its own unit, outside the run's cgroup. Every two seconds it reads `MemAvailable` and `SwapFree`; when both are low for three readings in a row it kills the run's whole cgroup and says so. It forks nothing and needs no ssh (the VM check `checks.x86_64-linux.bench-watchdog`, 18 checks) |
-| `toolchain/`                     | the pinned toolchain, a flake of its own with its own lock. Nothing in the tree imports it, on purpose: the tools stay on the nixpkgs revision the recorded runs were measured with                                |
-| `compare-installer-vs-nixos.sh`  | prints the comparison tables of a run's README: `compare-installer-vs-nixos.sh <first run directory> <second run directory>`, for any two runs of the same layout (the 7-Zip rows come out as one combined column) |
-| `redact-run.sh`                  | takes what identifies one physical machine out of a run directory before it is committed here: `redact-run.sh <run directory>`. A second pass changes nothing; a directory on the pool is refused                  |
-| `results/<machine>/<timestamp>/` | one recorded run, complete                                                                                                                                                                                         |
+| `toolchain/`                     | the pinned toolchain, a flake of its own with its own lock. Nothing in the tree imports it, on purpose: the tools stay on the nixpkgs revision the recorded runs were measured with                                                                                                                                                                                             |
+| `compare-installer-vs-nixos.sh`  | prints the comparison tables of a run's README: `compare-installer-vs-nixos.sh <first run directory> <second run directory>`, for any two runs of the same layout (the 7-Zip rows come out as one combined column)                                                                                                                                                              |
+| `redact-run.sh`                  | takes what identifies one physical machine out of a run directory before it is committed here: `redact-run.sh <run directory>`. A second pass changes nothing; a directory on the pool is refused                                                                                                                                                                               |
+| `results/<machine>/<timestamp>/` | one recorded run, complete                                                                                                                                                                                                                                                                                                                                                      |
 
 ## What is in a run directory
 
@@ -80,10 +80,10 @@ Raspberry Pi 3 Model B Rev 1.2 (2016), Broadcom BCM2837 (4 cores of Cortex-A53 a
 pair (`docs/services/rpi3-dns.md`), and it keeps serving while a run goes on: nothing is stopped for a
 run, so its rows are this board beside its services, with 230 MiB free.
 
-| Run                                                                                            | System                                                                                                                                                                                  | Manifest rows |
-| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| [`20261219T220016Z-systemnix`](results/rpi3-dns/20261219T220016Z-systemnix/README.md)          | the system deployed from this repository (the generation of 2026-12-09), kernel 6.18.65; a deploy of another session switched it in the middle                                             | 40            |
-| [`20261220T142708Z-systemnix`](results/rpi3-dns/20261220T142708Z-systemnix/README.md)          | the system deployed from this repository (the generation of 2026-12-16), kernel 6.18.65, the same boot of the board                                                                       | 40            |
+| Run                                                                                   | System                                                                                                                                         | Manifest rows |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| [`20261219T220016Z-systemnix`](results/rpi3-dns/20261219T220016Z-systemnix/README.md) | the system deployed from this repository (the generation of 2026-12-09), kernel 6.18.65; a deploy of another session switched it in the middle | 40            |
+| [`20261220T142708Z-systemnix`](results/rpi3-dns/20261220T142708Z-systemnix/README.md) | the system deployed from this repository (the generation of 2026-12-16), kernel 6.18.65, the same boot of the board                            | 40            |
 
 The first run is the record of an incident: its nineteenth test, `7zip-1`, took 437 MB on a board
 with 250 MiB free, its twentieth filled zram, and the board answered nothing for two hours and four
@@ -215,18 +215,18 @@ hours.
 What the tests hold, measured beside them on 2026-12-20 (x86_64, the same tool versions, resident
 set at its largest):
 
-| Test                                            | Holds                           |
-| ----------------------------------------------- | ------------------------------- |
-| `xz -9 -T1` on the 16 MiB inputs                | 208 MB, the largest of the suite |
-| `zstd -19 -T1`                                  | 114 MB                          |
-| `zstd -b1 -b3 -b9 -b19`                         | 121 MB                          |
-| `stress-ng --stream` (1 or 4 workers)           | about 110 MB                    |
-| `7zz b` at its own choice, on a 1 GB board      | 419 to 437 MB (1 thread), 895 MB (4) |
-| `7zz b -md=22`                                  | 57 MB (1 thread), 117 to 130 MB (4) |
-| `stressapptest -M 192` on the Pi                | 201 MiB resident, 25 MiB in swap |
-| `xz -1 -T1`, `zstd -1 -T1`                      | 9 MB, 15 MB                     |
-| `gzip -6`, `bzip2 -9`, `nbench`                 | 2 MB, 7 MB, 3 MB                |
-| `stress-ng --memcpy`                            | 19 MB                           |
+| Test                                       | Holds                                |
+| ------------------------------------------ | ------------------------------------ |
+| `xz -9 -T1` on the 16 MiB inputs           | 208 MB, the largest of the suite     |
+| `zstd -19 -T1`                             | 114 MB                               |
+| `zstd -b1 -b3 -b9 -b19`                    | 121 MB                               |
+| `stress-ng --stream` (1 or 4 workers)      | about 110 MB                         |
+| `7zz b` at its own choice, on a 1 GB board | 419 to 437 MB (1 thread), 895 MB (4) |
+| `7zz b -md=22`                             | 57 MB (1 thread), 117 to 130 MB (4)  |
+| `stressapptest -M 192` on the Pi           | 201 MiB resident, 25 MiB in swap     |
+| `xz -1 -T1`, `zstd -1 -T1`                 | 9 MB, 15 MB                          |
+| `gzip -6`, `bzip2 -9`, `nbench`            | 2 MB, 7 MB, 3 MB                     |
+| `stress-ng --memcpy`                       | 19 MB                                |
 
 A net is sized to what the board has free and what its largest test holds: 330M on the Pi, whose
 largest test peaked at 239 MiB. One such net shapes what it holds back: UnixBench's four-copy file
