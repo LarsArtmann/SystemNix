@@ -11,13 +11,342 @@
     }:
     {
       checks = {
-        # The check drives the built Home Assistant package, which nixpkgs
-        # ships for x86_64-linux only (meta.platforms). On another system
-        # there is nothing to drive, and evaluating the package there failed
-        # the darwin half of `nix flake check --all-systems` (2026-12-20).
-        home-assistant-xiaomi-ble-poll-trigger-selftest =
+        # The checks drive the built Home Assistant package and the patched
+        # xiaomi-ble library, which nixpkgs ships for x86_64-linux only
+        # (meta.platforms). On another system there is nothing to drive, and
+        # evaluating the package there failed the darwin half of
+        # `nix flake check --all-systems` (2026-12-20).
+        xiaomi-ble-lywsd03mmc-connection-selftest =
           if !pkgs.stdenv.hostPlatform.isLinux then
-            pkgs.runCommand "home-assistant-xiaomi-ble-poll-trigger-selftest" { } ''
+            pkgs.runCommand "xiaomi-ble-lywsd03mmc-connection-selftest" { } ''
+              echo "not run here: the xiaomi-ble python package exists on x86_64-linux only" > $out
+            ''
+          else
+            let
+              python = pkgs.python3.withPackages (ps: [ ps.xiaomi-ble ]);
+              program = pkgs.writeText "xiaomi-ble-lywsd03mmc-connection-selftest.py" ''
+                """Drive the patched library with a fake sensor: one connection kept, every frame decoded, both modes."""
+
+                import asyncio
+                import os
+                import struct
+                import subprocess
+                import sys
+                import time
+                from types import SimpleNamespace
+
+                import xiaomi_ble.parser as parser
+                from home_assistant_bluetooth import BluetoothServiceInfo
+
+                print("library:", parser.__file__)
+                Data = parser.XiaomiBluetoothDeviceData
+                if not hasattr(Data, "LYWSD03MMC_FRAMES_CHARACTERISTICS"):
+                    print("listening for the frames of the sensor is missing")
+                    sys.exit(1)
+
+                ADDRESS = "A4:C1:38:48:87:4C"
+                UUID = "0000fe95-0000-1000-8000-00805f9b34fb"
+                FRAME = bytes.fromhex("30585b05014c874838c1a4280100")
+                XIAOMI = "ebe0cc{}-7a0a-4b0c-8a1a-6ff2997da3a6"
+                STORED, BATTERY, R7, RB, RC, R1, R9, RD7 = [
+                    XIAOMI.format(part) for part in ("b9", "c4", "b7", "bb", "bc", "c1", "d9", "d7")
+                ]
+                STANDARD = "00002a{}-0000-1000-8000-00805f9b34fb"
+                MODEL, SERIAL, FIRMWARE, HARDWARE, SOFTWARE, LEVEL, PARAMETERS = [
+                    STANDARD.format(part) for part in ("24", "25", "26", "27", "28", "19", "04")
+                ]
+                READINGS = {
+                    STORED: struct.pack("<ii", 25780, 3769),
+                    BATTERY: bytes([100]),
+                    LEVEL: bytes([99]),
+                    MODEL: b"LYWSD03MMC",
+                    SERIAL: b"GL-F1.0-CFMK-LB-ZCX-",
+                    FIRMWARE: b"1.0.0_0109",
+                    HARDWARE: b"B1.4",
+                    SOFTWARE: b"0109",
+                    PARAMETERS: struct.pack("<HHHH", 40, 80, 0, 400),
+                    R7: bytes.fromhex("6e2d8c05"),
+                    RB: bytes.fromhex("fc640000d0258c05eb002be9002b"),
+                    RD7: bytes.fromhex("8c0a6c075514"),
+                }
+                # What the sensor displays: hundredths of a degree, percent, millivolt
+                LIVE = struct.pack("<HBH", 2336, 43, 2985)
+                # Its record frame: counter, time in milliseconds, tenths of a degree, zero, an unknown pair, zero, percent
+                LOG = struct.pack("<iI", 22268, 80168400) + bytes([235, 0, 0x2E, 0x04, 0, 43])
+
+
+                class Characteristic:
+                    def __init__(self, uuid):
+                        self.uuid = uuid
+                        self.properties = ["read", "notify"]
+
+
+                class Client:
+                    def __init__(self):
+                        self.is_connected = True
+                        self.disconnected = False
+                        self.reads = []
+                        self.handlers = {}
+                        self.services = SimpleNamespace(
+                            characteristics={uuid: Characteristic(uuid) for uuid in (R1, RC, RB, R9, STORED)}
+                        )
+
+                    async def read_gatt_char(self, uuid):
+                        self.reads.append(uuid)
+                        return READINGS[uuid]
+
+                    async def start_notify(self, characteristic, callback):
+                        self.handlers[characteristic.uuid] = callback
+
+                    async def disconnect(self):
+                        self.disconnected = True
+                        self.is_connected = False
+
+                    def push(self, uuid, raw):
+                        self.handlers[uuid](Characteristic(uuid), bytearray(raw))
+
+
+                class PushingClient(Client):
+                    """A sensor that pushes its displayed values shortly after a client listens."""
+
+                    async def start_notify(self, characteristic, callback):
+                        await super().start_notify(characteristic, callback)
+                        if characteristic.uuid == R1:
+                            asyncio.get_running_loop().call_later(0.01, self.push, R1, LIVE)
+
+
+                clients = []
+                loss_callbacks = []
+                client_class = Client
+
+
+                async def connect(client_class_, device, address, disconnected_callback=None):
+                    clients.append(client_class())
+                    if disconnected_callback is not None:
+                        loss_callbacks.append(disconnected_callback)
+                    return clients[-1]
+
+
+                parser.establish_connection = connect
+
+
+                class Device:
+                    address = ADDRESS
+
+
+                info = BluetoothServiceInfo(
+                    name="LYWSD03MMC",
+                    address=ADDRESS,
+                    rssi=-68,
+                    manufacturer_data={},
+                    service_data={UUID: FRAME},
+                    service_uuids=[UUID],
+                    source="selftest",
+                )
+
+
+                def contains(actual, expected):
+                    """Every expected value is in the dictionary under its key."""
+                    wrong = {key: value for key, value in expected.items() if actual.get(key) != value}
+                    assert not wrong, (wrong, actual)
+
+
+                def values(update):
+                    return {
+                        key.key: round(value.native_value, 3) if isinstance(value.native_value, float) else value.native_value
+                        for key, value in update.entity_values.items()
+                    }
+
+
+                # The defaults: a connection kept open, a read of the rest every minute
+                assert (Data.LYWSD03MMC_MODE, Data.LYWSD03MMC_POLL_INTERVAL) == ("connected", 60.0)
+
+                forwarded = []
+                data = Data()
+                data.LYWSD03MMC_FRAME_TIMEOUT = 0.05
+                data.lywsd03mmc_frame_callback = lambda: forwarded.append(1)
+                data.update(info)
+                assert data.device_id == 0x055B and data.pending
+                assert data.poll_needed(info, None) is True
+                assert data.poll_needed(info, 0.0) is True, "a sensor that was never connected was not due for a read"
+                assert data.lywsd03mmc_connected is False and data.lywsd03mmc_available() is False
+
+                # The first read connects, listens everywhere the sensor pushes and reads everything it offers
+                update = asyncio.run(data.async_poll(Device()))
+                client = clients[-1]
+                assert not client.disconnected and data.lywsd03mmc_connected, "the connection was closed after one read"
+                assert sorted(client.handlers) == sorted([R1, RC, RB, R9, STORED]), sorted(client.handlers)
+                assert sorted(client.reads) == sorted(READINGS), "a readable point of the sensor was not read"
+                contains(values(update), {"battery": 100, "stored_temperature": 25.78, "stored_humidity": 37.69, "connection": 1.0})
+                assert data.lywsd03mmc_available() is False, "a sensor that pushed nothing counts as available"
+                # Connected, the rest of the sensor is read once a minute by the library's own clock
+                assert data.poll_needed(info, 30.0) is False
+                assert data.poll_needed(info, 61.0) is False, "the clock of the caller, not of the library, set the interval"
+                data._lywsd03mmc_last_poll -= 61
+                assert data.poll_needed(info, None) is True
+
+                # Every frame it pushes is decoded and the displayed pair is handed on at once
+                client.push(R1, LIVE)
+                client.push(RC, LOG)
+                client.push(R1, LIVE)
+                assert len(forwarded) == 2, "a record frame was handed on like a displayed one, or a displayed frame was not"
+                update = asyncio.run(data.async_poll(Device()))
+                assert len(clients) == 1, "a read on an open connection connected again"
+                assert sorted(client.reads[-2:]) == sorted([STORED, BATTERY]), client.reads[-2:]
+                contains(values(update), {
+                    "temperature": 23.36,
+                    "humidity": 43,
+                    "voltage": 2.985,
+                    "frames": 2,
+                    "log_counter": 22268,
+                    "log_timer": 80168.4,
+                    "log_temperature": 23.5,
+                    "log_humidity": 43,
+                    "log_unknown": 11780,
+                })
+                assert data.lywsd03mmc_available() is True
+                # An advertisement of the sensor carries the newest frames to its host
+                contains(values(data.update(info)), {"temperature": 23.36, "humidity": 43, "frames": 2, "connection": 1.0})
+                attributes = data.lywsd03mmc_attributes()
+                assert attributes["mode"] == "connected" and attributes["connected"] is True
+                assert attributes["frames_received"] == 2 and attributes["frame_characteristics"] == {14: "ccbc", 5: "ccc1"}
+                assert attributes["model"] == "LYWSD03MMC" and attributes["serial_number"] == "GL-F1.0-CFMK-LB-ZCX-"
+                assert attributes["registers"]["ccb7"] == "6e2d8c05"
+                # The units of the characteristic are 1.25 ms and 10 ms
+                assert attributes["connection_parameters"] == {"interval_min_ms": 50.0, "interval_max_ms": 100.0, "slave_latency": 0, "supervision_timeout_ms": 4000}, attributes.get("connection_parameters")
+
+                # The stored pair it keeps, pushed as eight bytes, is the same pair as read
+                client.push(STORED, READINGS[STORED])
+                assert len(forwarded) == 3, "the stored pair was not handed on"
+
+                # The sensor lets go: the loss is handed on and the next read connects again
+                loss_callbacks[-1](client)
+                assert data.lywsd03mmc_connected is False and data.lywsd03mmc_attributes()["disconnects"] == 1
+                assert len(forwarded) == 4, "a lost connection was not handed on"
+                assert data.poll_needed(info, 0.0) is True, "a sensor without a connection was not due for a read at once"
+                asyncio.run(data.async_poll(Device()))
+                assert len(clients) == 2 and data.lywsd03mmc_connected, "a lost connection was not made again"
+
+                # Two reads at once while the link is down: the second never
+                # makes a connection of its own
+                loss_callbacks[-1](clients[-1])
+
+                async def slow_connect(*args, **kwargs):
+                    await asyncio.sleep(0.05)
+                    return await connect(*args, **kwargs)
+
+
+                async def together():
+                    return await asyncio.gather(data.async_poll(Device()), data.async_poll(Device()))
+
+
+                parser.establish_connection = slow_connect
+                first, second = asyncio.run(together())
+                assert len(clients) == 3, "a second read while one was on its way connected again"
+                # The values of an update are read when the host asks for them
+                assert "connection" in values(second) and values(first)["connection"] == 1.0, "a read that gave way answered nothing"
+                parser.establish_connection = connect
+                loss_callbacks[-1](clients[-1])
+
+                # The sensor lets go again, and BlueZ holds no object of it: the
+                # connection is looked for again before the read gives up
+                loss_callbacks[-1](clients[-1])
+                attempts = []
+                data.LYWSD03MMC_CONNECT_TIMEOUT = 0.2
+
+                async def gone(*args, **kwargs):
+                    attempts.append(1)
+                    raise parser.BleakNotFoundError("The device disappeared")
+
+                parser.establish_connection = gone
+                update = asyncio.run(data.async_poll(Device()))
+                assert data.lywsd03mmc_connected is False and len(attempts) >= 2, len(attempts)
+                assert values(update)["connection"] == 0.0
+                asyncio.run(data.async_close())
+                assert data.lywsd03mmc_connected is False
+
+                # A sensor that broadcasts its values is left alone
+                broadcasting = Data()
+                broadcasting.device_id = 0x055B
+                broadcasting.pending = False
+                assert broadcasting.poll_needed(info, None) is False
+
+                # The other mode: one connection per read, closed after the displayed pair arrived
+                Data.LYWSD03MMC_MODE = "polled"
+                Data.LYWSD03MMC_POLL_INTERVAL = 300.0
+                parser.establish_connection = connect
+                client_class = PushingClient
+                clients.clear()
+                polled = Data()
+                polled.LYWSD03MMC_FRAME_TIMEOUT = 1.0
+                polled.update(info)
+                assert polled.poll_needed(info, 0.0) is True
+                update = asyncio.run(polled.async_poll(Device()))
+                assert clients[-1].disconnected and polled.lywsd03mmc_connected is False, "a read on schedule kept the connection open"
+                assert polled.lywsd03mmc_available() is True, "a reading of this interval reads as stale between two polls"
+                polled._lywsd03mmc_frame = (time.monotonic() - 1000, polled._lywsd03mmc_frame[1])
+                assert polled.lywsd03mmc_available() is False, "a reading older than three intervals reads as current"
+                contains(values(update), {"temperature": 23.36, "humidity": 43, "voltage": 2.985, "battery": 100, "frames": 1})
+                assert polled.poll_needed(info, None) is False
+                polled._lywsd03mmc_last_poll -= 301
+                assert polled.poll_needed(info, None) is True, "a sensor read on schedule was never read again"
+                Data.LYWSD03MMC_MODE = "connected"
+                Data.LYWSD03MMC_POLL_INTERVAL = 60.0
+
+
+                def setting(environment):
+                    """Import the library once more with these variables set."""
+                    code = "import xiaomi_ble.parser as p; d = p.XiaomiBluetoothDeviceData; print(d.LYWSD03MMC_MODE, d.LYWSD03MMC_POLL_INTERVAL)"
+                    result = subprocess.run([sys.executable, "-c", code], env={**os.environ, **environment}, capture_output=True, text=True)
+                    return result.returncode, result.stdout.strip(), result.stderr
+
+
+                MODE, INTERVAL = "XIAOMI_BLE_LYWSD03MMC_MODE", "XIAOMI_BLE_LYWSD03MMC_INTERVAL"
+                assert setting({})[1] == "connected 60.0"
+                assert setting({MODE: "polled"})[1] == "polled 300.0"
+                assert setting({MODE: "polled", INTERVAL: "60"})[1] == "polled 60.0"
+                assert setting({MODE: "connected", INTERVAL: "10"})[1] == "connected 10.0"
+                refused = setting({MODE: "forever"})
+                assert refused[0] != 0 and MODE in refused[2], refused
+                refused = setting({INTERVAL: "0"})
+                assert refused[0] != 0 and INTERVAL in refused[2], refused
+                refused = setting({INTERVAL: "soon"})
+                assert refused[0] != 0 and INTERVAL in refused[2], refused
+                print("ok", sys.argv[1])
+              '';
+            in
+            pkgs.runCommand "xiaomi-ble-lywsd03mmc-connection-selftest"
+              {
+                nativeBuildInputs = [
+                  python
+                  pkgs.patch
+                ];
+                inherit program;
+                patchFile = ../../../pkgs/xiaomi-ble-lywsd03mmc-connection.patch;
+                patched = pkgs.python3Packages.xiaomi-ble;
+                inherit (python) sitePackages;
+              }
+              ''
+                set -eu
+                ${python}/bin/python "$program" patched
+
+                # The same program on the unpatched library must refuse
+                mkdir -p "$NIX_BUILD_TOP/pristine/xiaomi_ble"
+                cp "$patched/$sitePackages"/xiaomi_ble/*.py "$NIX_BUILD_TOP/pristine/xiaomi_ble/"
+                chmod -R u+w "$NIX_BUILD_TOP/pristine"
+                (cd "$NIX_BUILD_TOP/pristine" && patch -p2 -R < "$patchFile")
+                status=0
+                PYTHONPATH="$NIX_BUILD_TOP/pristine" ${python}/bin/python "$program" pristine > "$NIX_BUILD_TOP/pristine.out" 2>&1 || status=$?
+                test "$status" = 1
+                grep -q "pristine/xiaomi_ble/parser.py" "$NIX_BUILD_TOP/pristine.out"
+                grep -q "listening for the frames of the sensor is missing" "$NIX_BUILD_TOP/pristine.out"
+                touch $out
+              '';
+
+        # Linux only, like the check above.
+        home-assistant-xiaomi-ble-lywsd03mmc-connection-selftest =
+          if !pkgs.stdenv.hostPlatform.isLinux then
+            pkgs.runCommand "home-assistant-xiaomi-ble-lywsd03mmc-connection-selftest" { } ''
               echo "not run here: home-assistant exists on x86_64-linux only" > $out
             ''
           else
@@ -27,12 +356,13 @@
                 ps.aiousbwatcher
                 ps.serialx
               ]);
-              program = pkgs.writeText "home-assistant-xiaomi-ble-poll-trigger-selftest.py" ''
-                """Drive the integration's entry setup with fakes and prove a sensor with one unchanged frame is polled on schedule."""
+              program = pkgs.writeText "home-assistant-xiaomi-ble-lywsd03mmc-connection-selftest.py" ''
+                """Drive the integration's entry setup with fakes and prove a sensor on a kept-open connection yields every reading as an entity."""
 
                 import asyncio
                 import importlib.util
                 import os
+                import struct
                 import sys
                 import time
                 from types import SimpleNamespace
@@ -55,38 +385,104 @@
                 spec.loader.exec_module(component)
                 print("component:", component.__file__)
 
+                sensor_spec = importlib.util.spec_from_file_location(
+                    "homeassistant.components.xiaomi_ble.sensor",
+                    os.path.join(os.path.dirname(MODULE), "sensor.py"),
+                )
+                sensor = importlib.util.module_from_spec(sensor_spec)
+                sys.modules[sensor_spec.name] = sensor
+                sensor_spec.loader.exec_module(sensor)
+
                 ADDRESS = "A4:C1:38:48:87:4C"
                 UUID = "0000fe95-0000-1000-8000-00805f9b34fb"
                 FRAME = bytes.fromhex("30585b05014c874838c1a4280100")
+                XIAOMI = "ebe0cc{}-7a0a-4b0c-8a1a-6ff2997da3a6"
+                STORED, BATTERY, R7, RB, RC, R1, R9, RD7 = [
+                    XIAOMI.format(part) for part in ("b9", "c4", "b7", "bb", "bc", "c1", "d9", "d7")
+                ]
+                STANDARD = "00002a{}-0000-1000-8000-00805f9b34fb"
+                MODEL, SERIAL, FIRMWARE, HARDWARE, SOFTWARE, LEVEL, PARAMETERS = [
+                    STANDARD.format(part) for part in ("24", "25", "26", "27", "28", "19", "04")
+                ]
                 READINGS = {
-                    "ebe0ccb9-7a0a-4b0c-8a1a-6ff2997da3a6": bytes.fromhex("b4640000b90e0000"),
-                    "ebe0ccc4-7a0a-4b0c-8a1a-6ff2997da3a6": bytes.fromhex("64"),
+                    STORED: struct.pack("<ii", 25780, 3769),
+                    BATTERY: bytes([100]),
+                    LEVEL: bytes([99]),
+                    MODEL: b"LYWSD03MMC",
+                    SERIAL: b"GL-F1.0-CFMK-LB-ZCX-",
+                    FIRMWARE: b"1.0.0_0109",
+                    HARDWARE: b"B1.4",
+                    SOFTWARE: b"0109",
+                    PARAMETERS: struct.pack("<HHHH", 40, 80, 0, 400),
+                    R7: bytes.fromhex("6e2d8c05"),
+                    RB: bytes.fromhex("fc640000d0258c05eb002be9002b"),
+                    RD7: bytes.fromhex("8c0a6c075514"),
                 }
+                # What the sensor displays: hundredths of a degree, percent, millivolt
+                LIVE = struct.pack("<HBH", 2336, 43, 2985)
+                LOG = struct.pack("<iI", 22268, 80168400) + bytes([235, 0, 0x2E, 0x04, 0, 43])
+
+
+                def contains(actual, expected):
+                    """Every expected value is in the dictionary under its key."""
+                    wrong = {key: value for key, value in expected.items() if actual.get(key) != value}
+                    assert not wrong, (wrong, actual)
+
+
+                class Characteristic:
+                    def __init__(self, uuid):
+                        self.uuid = uuid
+                        self.properties = ["read", "notify"]
 
 
                 class Client:
                     def __init__(self):
+                        self.is_connected = True
                         self.disconnected = False
+                        self.reads = []
+                        self.handlers = {}
+                        self.services = SimpleNamespace(
+                            characteristics={uuid: Characteristic(uuid) for uuid in (R1, RC, RB, R9, STORED)}
+                        )
 
                     async def read_gatt_char(self, uuid):
+                        self.reads.append(uuid)
                         return READINGS[uuid]
+
+                    async def start_notify(self, characteristic, callback):
+                        self.handlers[characteristic.uuid] = callback
 
                     async def disconnect(self):
                         self.disconnected = True
+                        self.is_connected = False
+
+                    def push(self, uuid, raw):
+                        self.handlers[uuid](Characteristic(uuid), bytearray(raw))
 
 
                 clients = []
+                loss_callbacks = []
 
 
-                async def connect(client_class, device, address):
+                async def connect(client_class, device, address, disconnected_callback=None):
                     clients.append(Client())
+                    if disconnected_callback is not None:
+                        loss_callbacks.append(disconnected_callback)
                     return clients[-1]
 
 
                 parser = importlib.import_module("xiaomi_ble.parser")
                 parser.establish_connection = connect
                 DEVICE = bleak.BLEDevice(ADDRESS, "LYWSD03MMC", details=None)
-                ADVERT = bleak.AdvertisementData(local_name="LYWSD03MMC", manufacturer_data={}, service_data={UUID: FRAME}, service_uuids=[UUID], tx_power=None, rssi=-68, platform_data=(None, None, None, None))
+                ADVERT = bleak.AdvertisementData(
+                    local_name="LYWSD03MMC",
+                    manufacturer_data={},
+                    service_data={UUID: FRAME},
+                    service_uuids=[UUID],
+                    tx_power=None,
+                    rssi=-68,
+                    platform_data={},
+                )
                 service_info = BluetoothServiceInfoBleak(
                     name="LYWSD03MMC",
                     address=ADDRESS,
@@ -105,10 +501,17 @@
                 registered_change = []
                 registered_every = []
                 scheduled = []
+                created = []
+                unloads = []
+                lookup = {"allowed": True}
 
 
                 async def forward_setups(entry, platforms):
                     return None
+
+
+                async def unload_platforms(entry, platforms):
+                    unloads.append(platforms)
 
 
                 hass = SimpleNamespace(
@@ -122,7 +525,9 @@
                     config_entries=SimpleNamespace(
                         async_forward_entry_setups=forward_setups,
                         async_update_entry=lambda entry, **kwargs: None,
+                        async_unload_platforms_or_raise=unload_platforms,
                     ),
+                    async_create_task=lambda coroutine, name=None: created.append((coroutine, name)) or coroutine,
                 )
 
 
@@ -137,7 +542,7 @@
 
 
                 component.async_register_advertisement_callback = register_every
-                component.async_ble_device_from_address = lambda hass_, address, connectable: DEVICE
+                component.async_ble_device_from_address = lambda hass_, address, connectable: DEVICE if lookup["allowed"] else None
                 component.dr.async_get = lambda hass_: None
                 for module in (update_coordinator, passive_processor, active_processor):
                     if hasattr(module, "async_register_callback"):
@@ -160,7 +565,10 @@
                 asyncio.run(component.async_setup_entry(hass, entry))
                 coordinator = entry.runtime_data
                 data = coordinator.device_data
-                assert registered_change and registered_change[0][1].get("address") == ADDRESS, registered_change
+                assert data.lywsd03mmc_frame_callback is not None, "a frame the sensor pushes never reaches the entities"
+                assert data.lywsd03mmc_device_callback is not None, "a retry of the connection never gets a freshly seen device"
+                timers = [coroutine for coroutine, name in created if name == "xiaomi_ble poll on timer"]
+                assert len(timers) == 1, [name for coroutine, name in created]
                 schedule = coordinator._debounced_poll.async_schedule_call
 
 
@@ -179,66 +587,180 @@
                 per_advertisement(service_info)
                 assert scheduled == [], scheduled
 
-                # The change-driven path: the first frame is processed and a poll is due
+                # The change-driven path: the first frame is processed and a read is due
                 coordinator._async_handle_bluetooth_event(service_info, component.BluetoothChange.ADVERTISEMENT)
                 assert data.device_id == 0x055B and data.pending, (data.device_id, data.pending)
                 assert len(scheduled) == 1, scheduled
 
-                # A repeated frame reaches the integration through the new subscription and the poll is still due
-                per_advertisement(service_info)
-                per_advertisement(service_info)
-                assert len(scheduled) == 3, scheduled
-
-                # The poll itself: the function the debouncer runs, with the last frame as its input
+                # The read: the connection is made and kept
                 asyncio.run(coordinator._async_poll())
-                assert coordinator.last_poll_successful is True and coordinator._last_poll is not None
-                assert clients and clients[-1].disconnected
-                assert data.pending is False and data.poll_for_values is True
-                update = asyncio.run(coordinator._poll_method(service_info))
-                values = {key.key: value.native_value for key, value in update.entity_values.items()}
-                assert values == {"signal_strength": -68, "temperature": 25.78, "humidity": 37.69, "battery": 100}, values
+                assert coordinator.last_poll_successful is True
+                client = clients[-1]
+                assert not client.disconnected and data.lywsd03mmc_connected, "the integration let go of the sensor after one read"
+                assert data.pending, "a sensor that pushed nothing counts as read"
 
-                # Right after a read the minute is not over
+                # The sensor platform's processor, registered the way its setup does it
+                processor = sensor.XiaomiPassiveBluetoothDataProcessor(sensor.sensor_update_to_bluetooth_data_update)
+                coordinator.async_register_processor(processor, sensor.SensorEntityDescription)
+                dispatched = []
+                added = []
+                processor.async_add_listener(dispatched.append)
+                processor.async_add_entities_listener(sensor.XiaomiBluetoothSensorEntity, added.extend)
+
+                # A frame arrives: it reaches the entities at once, without a read
+                client.push(R1, LIVE)
+                client.push(RC, LOG)
+                assert data.pending is False and data.poll_for_values is True
+                assert len(dispatched) == 1, "a frame the sensor pushed was not handed to the entities"
+                handed = {
+                    key.key: value
+                    for key, value in dispatched[0].entity_data.items()
+                }
+                contains(handed, {"temperature": 23.36, "humidity": 43, "voltage": 2.985})
+
+                # BlueZ holds no object of a sensor that is connected and not advertising
+                lookup["allowed"] = False
+                update = asyncio.run(coordinator._poll_method(service_info))
+                assert len(clients) == 1, "a read on an open connection connected again"
+                lookup["allowed"] = True
+                processor.async_handle_update(update)
+                values = {key.key: value.native_value for key, value in update.entity_values.items()}
+                contains(values, {
+                    "temperature": 23.36,
+                    "humidity": 43,
+                    "voltage": 2.985,
+                    "stored_temperature": 25.78,
+                    "stored_humidity": 37.69,
+                    "log_unknown": 11780,
+                    "battery": 100,
+                    "frames": 1,
+                })
+
+                # Every value the library reported so far is an entity of the
+                # platform, and one that names no device class carries a name
+                keys = {key.key: key for key in processor.entity_data}
+                # The unit of a value is part of its key: temperature and its degree, for one
+                expected = ["temperature", "humidity", "voltage", "battery", "stored_temperature", "stored_humidity", "log_counter", "log_timer", "log_temperature", "log_humidity", "log_unknown", "frames", "connection"]
+                missing = [name for name in expected if not any(key == name or key.startswith(name + "_") for key in keys)]
+                assert not missing, "a value of the sensor never became an entity: " + ", ".join(missing)
+                descriptionless = sorted(key.key for key in keys.values() if key not in processor.entity_descriptions)
+                assert not descriptionless, "a value of the sensor reached the platform without an entity: " + ", ".join(descriptionless)
+                unnamed = sorted(
+                    key.key
+                    for key in keys.values()
+                    if (description := processor.entity_descriptions[key]).device_class is None
+                    and description.translation_key is None
+                    and description.name is None
+                    and processor.entity_names.get(key) is None
+                )
+                assert not unnamed, "an entity of the sensor has no name: " + ", ".join(unnamed)
+                assert processor.entity_descriptions[keys["connection"]].options == ["connected", "disconnected"]
+
+                # The entities the platform made of these values
+                entities = {entity.entity_key.key: entity for entity in added}
+                assert set(keys) <= set(entities), sorted(set(keys) - set(entities))
+                connection = entities["connection"]
+                frames = entities["frames"]
+                temperature = entities[next(key for key in entities if key.startswith("temperature"))]
+                assert connection.native_value == "connected" and connection.available is True
+                assert frames.extra_state_attributes["connected"] is True and frames.extra_state_attributes["frames_received"] == 1
+                assert frames.extra_state_attributes["model"] == "LYWSD03MMC"
+                assert temperature.available is True and temperature.extra_state_attributes == {}
+
+                # The sensor lets go: its readings last a minute, its connection says so at once
+                loss_callbacks[-1](client)
+                assert connection.native_value == "disconnected" and connection.available is True
+                assert temperature.available is True, "a reading of this minute was hidden at once"
+                data._lywsd03mmc_frame = (time.monotonic() - 120, LIVE)
+                assert temperature.available is False, "a reading older than a minute is shown as current"
+
+                # In the polled mode a reading stays current for three intervals
+                data.LYWSD03MMC_MODE = "polled"
+                data.LYWSD03MMC_POLL_INTERVAL = 300
+                data._lywsd03mmc_frame = (time.monotonic() - 800, LIVE)
+                assert temperature.available is True, "a reading of the last intervals was hidden between two polls"
+                data._lywsd03mmc_frame = (time.monotonic() - 1000, LIVE)
+                assert temperature.available is False, "a reading older than three intervals is shown as current"
+                data._lywsd03mmc_frame = (time.monotonic() - 120, LIVE)
+                data.LYWSD03MMC_MODE = "connected"
+                data.LYWSD03MMC_POLL_INTERVAL = 60
+
+                # Without a connection the sensor is asked again at once, on every advertisement
                 for _ in range(3):
                     per_advertisement(service_info)
-                assert len(scheduled) == 3, scheduled
+                assert len(scheduled) == 4, "a sensor whose connection just broke was not asked again at once"
+                asyncio.run(coordinator._async_poll())
+                assert len(clients) == 2 and data.lywsd03mmc_connected, "a lost connection was not made again"
 
-                # Sixty-one seconds later the next read is due
+                # The sensor repeats one frame while connected: right after a read the minute is not over
+                for _ in range(3):
+                    per_advertisement(service_info)
+                assert len(scheduled) == 4, scheduled
+
+                # A minute later the next read is due
                 data._lywsd03mmc_last_poll -= 61
                 per_advertisement(service_info)
-                assert len(scheduled) == 4, scheduled
+                assert len(scheduled) == 5, scheduled
 
                 # Not while Home Assistant is starting
                 data._lywsd03mmc_last_poll -= 61
                 hass.state = component.CoreState.starting
                 per_advertisement(service_info)
-                assert len(scheduled) == 4, scheduled
+                assert len(scheduled) == 5, scheduled
                 hass.state = component.CoreState.running
 
                 # A sensor that broadcasts its values is left alone
                 data.poll_for_values = False
-                per_advertisement(service_info)
-                assert len(scheduled) == 4, scheduled
-                data.poll_for_values = True
-
-
-                async def failing_connect(client_class, device, address):
-                    raise RuntimeError("sensor not answering")
-
-
-                # A failed read is not retried on every frame either
-                parser.establish_connection = failing_connect
-                asyncio.run(coordinator._async_poll())
-                assert coordinator.last_poll_successful is False, "a failed read was reported as a success"
-                per_advertisement(service_info)
-                assert len(scheduled) == 4, scheduled
+                data.pending = False
                 data._lywsd03mmc_last_poll -= 61
                 per_advertisement(service_info)
                 assert len(scheduled) == 5, scheduled
+                data.poll_for_values = True
+
+                # The timer keeps asking while the sensor is connected and does not advertise
+                data._lywsd03mmc_last_poll -= 61
+                data.LYWSD03MMC_POLL_INTERVAL = 0.01
+
+
+                async def run_timer():
+                    task = asyncio.create_task(timers[0])
+                    await asyncio.sleep(0.2)
+                    task.cancel()
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
+
+
+                asyncio.run(run_timer())
+                assert len(scheduled) >= 8, "the timer never asked for a read of a connected sensor"
+                before = len(scheduled)
+
+                # A sensor that does not answer: the entities learn of it and the next advertisement asks again
+                loss_callbacks[-1](clients[-1])
+
+                async def failing_connect(client_class, device, address, **kwargs):
+                    raise parser.BleakError("sensor not answering")
+
+
+                parser.establish_connection = failing_connect
+                asyncio.run(coordinator._async_poll())
+                assert data.lywsd03mmc_connected is False
+                assert dispatched[-1].entity_data[keys["connection"]] == 0.0, "a sensor that could not be reached still counts as connected"
+                per_advertisement(service_info)
+                assert len(scheduled) == before + 1, scheduled
+
+                # Unloading the entry lets go of the sensor
+                parser.establish_connection = connect
+                asyncio.run(coordinator._async_poll())
+                assert data.lywsd03mmc_connected
+                asyncio.run(component.async_unload_entry(hass, entry))
+                assert len(unloads) == 1, unloads
+                assert data.lywsd03mmc_connected is False and clients[-1].disconnected, "unloading kept the sensor connected"
                 print("ok", MODE)
               '';
             in
-            pkgs.runCommand "home-assistant-xiaomi-ble-poll-trigger-selftest"
+            pkgs.runCommand "home-assistant-xiaomi-ble-lywsd03mmc-connection-selftest"
               {
                 nativeBuildInputs = [
                   python
@@ -246,7 +768,7 @@
                 ];
                 inherit program;
                 homeAssistant = pkgs.home-assistant;
-                componentPatchFile = ../../../pkgs/home-assistant-xiaomi-ble-poll-on-every-advertisement.patch;
+                componentPatchFile = ../../../pkgs/home-assistant-xiaomi-ble-lywsd03mmc-connection.patch;
                 inherit (python) sitePackages;
               }
               ''
@@ -257,6 +779,7 @@
                 export PYTHONPATH="$homeAssistant/$sitePackages:$core_dirs:$sitePackages"
                 python "$program" patched "$component"
 
+                # The same program on the unpatched component must refuse
                 pristine="$NIX_BUILD_TOP/pristine"
                 mkdir -p "$pristine"
                 cp -r "$(dirname "$component")" "$pristine/xiaomi_ble"
@@ -265,140 +788,54 @@
                 status=0
                 python "$program" pristine "$pristine/xiaomi_ble/__init__.py" > "$NIX_BUILD_TOP/pristine.out" 2>&1 || status=$?
                 test "$status" = 1
-                grep -q "the sensor's poll is never re-scheduled" "$NIX_BUILD_TOP/pristine.out"
+                grep -q "a frame the sensor pushes never reaches the entities" "$NIX_BUILD_TOP/pristine.out"
                 touch $out
               '';
 
-        # Linux only, like the check above: xiaomi-ble pulls uart-devices,
-        # a python package nixpkgs does not ship for darwin (2026-12-20).
-        xiaomi-ble-lywsd03mmc-poll-selftest =
-          if !pkgs.stdenv.hostPlatform.isLinux then
-            pkgs.runCommand "xiaomi-ble-lywsd03mmc-poll-selftest" { } ''
-              echo "not run here: the xiaomi-ble python package exists on x86_64-linux only" > $out
-            ''
-          else
-            let
-              python = pkgs.python3.withPackages (ps: [ ps.xiaomi-ble ]);
-              program = pkgs.writeText "xiaomi-ble-lywsd03mmc-poll-selftest.py" ''
-                import asyncio
-                import sys
-                import time
-
-                import xiaomi_ble.parser as parser
-                from home_assistant_bluetooth import BluetoothServiceInfo
-
-                print("library:", parser.__file__)
-                if not hasattr(parser.XiaomiBluetoothDeviceData, "LYWSD03MMC_VALUES_CHARACTERISTIC"):
-                    print("polling for the values is missing")
-                    sys.exit(1)
-
-                ADDRESS = "A4:C1:38:48:87:4C"
-                UUID = "0000fe95-0000-1000-8000-00805f9b34fb"
-                FRAME = bytes.fromhex("30585b05014c874838c1a4280100")
-                READINGS = {
-                    "ebe0ccb9-7a0a-4b0c-8a1a-6ff2997da3a6": bytes.fromhex("b4640000b90e0000"),
-                    "ebe0ccc4-7a0a-4b0c-8a1a-6ff2997da3a6": bytes.fromhex("64"),
-                }
-
-                class Client:
-                    def __init__(self):
-                        self.reads = []
-                        self.disconnected = False
-
-                    async def read_gatt_char(self, uuid):
-                        self.reads.append(uuid)
-                        return READINGS[uuid]
-
-                    async def disconnect(self):
-                        self.disconnected = True
-
-                clients = []
-
-                async def connect(client_class, device, address):
-                    clients.append(Client())
-                    return clients[-1]
-
-                parser.establish_connection = connect
-                info = BluetoothServiceInfo(
-                    name="LYWSD03MMC",
-                    address=ADDRESS,
-                    rssi=-68,
-                    manufacturer_data={},
-                    service_data={UUID: FRAME},
-                    service_uuids=[UUID],
-                    source="selftest",
-                )
-                data = parser.XiaomiBluetoothDeviceData()
-                data.update(info)
-                assert data.device_id == 0x055B and data.pending
-                assert data.poll_needed(info, None) is True
-                assert data.poll_needed(info, time.monotonic()) is True
-                assert data.poll_needed(info, 61.0) is True
-
-                class Device:
-                    address = ADDRESS
-
-                update = asyncio.run(data.async_poll(Device()))
-                values = {key.key: value.native_value for key, value in update.entity_values.items()}
-                assert values == {"signal_strength": -68, "temperature": 25.78, "humidity": 37.69, "battery": 100}, values
-                assert sorted(clients[0].reads) == sorted(READINGS) and clients[0].disconnected
-                assert data.pending is False and data.poll_for_values is True
-                assert data.poll_needed(info, None) is False
-                assert data.poll_needed(info, 61.0) is False
-                data._lywsd03mmc_last_poll -= 61
-                assert data.poll_needed(info, None) is True
-                assert data.poll_needed(info, 0.0) is True
-                again = data.update(info)
-                assert {key.key for key in again.entity_values} == {"signal_strength", "temperature", "humidity", "battery"}
-
-                broadcasting = parser.XiaomiBluetoothDeviceData()
-                broadcasting.device_id = 0x055B
-                broadcasting.pending = False
-                assert broadcasting.poll_needed(info, None) is False
-
-                def refuse(client_class, device, address):
-                    raise RuntimeError("sensor not answering")
-
-                parser.establish_connection = refuse
-                refusing = parser.XiaomiBluetoothDeviceData()
-                refusing.update(info)
-                try:
-                    asyncio.run(refusing.async_poll(Device()))
-                    raise SystemExit("a failed connection was not raised")
-                except RuntimeError:
-                    pass
-                assert refusing.poll_needed(info, None) is False
-                refusing._lywsd03mmc_last_poll -= 61
-                assert refusing.poll_needed(info, None) is True
-                print("ok", sys.argv[1])
-              '';
-            in
-            pkgs.runCommand "xiaomi-ble-lywsd03mmc-poll-selftest"
-              {
-                nativeBuildInputs = [
-                  python
-                  pkgs.patch
-                ];
-                inherit program;
-                patchFile = ../../../pkgs/xiaomi-ble-lywsd03mmc-poll.patch;
-                patched = pkgs.python3Packages.xiaomi-ble;
-                inherit (python) sitePackages;
-              }
+        # How the monitor is read reaches the unit of Home Assistant: the
+        # settings of the host, the other mode and the interval through the
+        # same option, and nothing once it is switched off
+        home-assistant-xiaomi-monitor-env-selftest =
+          let
+            inherit (inputs.self) nixosConfigurations;
+            environment =
+              extra:
+              (nixosConfigurations.evo-x2.extendModules { modules = [ extra ]; })
+              .config.systemd.services.home-assistant.serviceConfig.Environment or [ ];
+            has = lines: name: builtins.any (line: lib.strings.hasPrefix name line) lines;
+            live =
+              nixosConfigurations.evo-x2.config.systemd.services.home-assistant.serviceConfig.Environment or [ ];
+            polled = environment {
+              services.home-assistant.xiaomiMonitor = {
+                enable = true;
+                mode = "polled";
+                pollIntervalSeconds = 300;
+              };
+            };
+            off = environment { services.home-assistant.xiaomiMonitor.enable = lib.mkForce false; };
+            findings = [
+              (lib.optionalString (
+                !(has live "XIAOMI_BLE_LYWSD03MMC_MODE=connected")
+              ) "evo-x2 does not hand the connected mode to Home Assistant\n")
+              (lib.optionalString (has live "XIAOMI_BLE_LYWSD03MMC_INTERVAL=") "evo-x2 hands an interval that the option leaves at its default\n")
+              (lib.optionalString (
+                !(has polled "XIAOMI_BLE_LYWSD03MMC_MODE=polled")
+              ) "the polled mode does not reach the unit\n")
+              (lib.optionalString (
+                !(has polled "XIAOMI_BLE_LYWSD03MMC_INTERVAL=300")
+              ) "the interval of the polled mode does not reach the unit\n")
+              (lib.optionalString (has off "XIAOMI_BLE_LYWSD03MMC_") "a monitor that is switched off still hands a setting to Home Assistant\n")
+            ];
+          in
+          pkgs.runCommand "home-assistant-xiaomi-monitor-env-selftest" { } (
+            if builtins.concatStringsSep "" findings == "" then
+              "touch $out"
+            else
               ''
-                set -eu
-                ${python}/bin/python "$program" patched
-
-                mkdir -p "$NIX_BUILD_TOP/pristine/xiaomi_ble"
-                cp "$patched/$sitePackages"/xiaomi_ble/*.py "$NIX_BUILD_TOP/pristine/xiaomi_ble/"
-                chmod -R u+w "$NIX_BUILD_TOP/pristine"
-                (cd "$NIX_BUILD_TOP/pristine" && patch -p2 -R < "$patchFile")
-                status=0
-                PYTHONPATH="$NIX_BUILD_TOP/pristine" ${python}/bin/python "$program" pristine > "$NIX_BUILD_TOP/pristine.out" 2>&1 || status=$?
-                test "$status" = 1
-                grep -q "pristine/xiaomi_ble/parser.py" "$NIX_BUILD_TOP/pristine.out"
-                grep -q "polling for the values is missing" "$NIX_BUILD_TOP/pristine.out"
-                touch $out
-              '';
+                printf '%s' "${builtins.concatStringsSep "" findings}" >&2
+                exit 1
+              ''
+          );
 
         # disko geometry spec guard (Phase-2 plan T16.2/T16.3):
         # eval-checks diskoConfigurations.samsung-tlc against the LIVE
