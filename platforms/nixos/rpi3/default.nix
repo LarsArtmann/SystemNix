@@ -24,7 +24,9 @@ let
   domain = "home.lan";
   # nixos-hardware's Pi 3 profile builds its vendor kernel through this
   # host's own pkgs. On evo-x2 that is an aarch64 compile under binfmt
-  # emulation (never run here, so its cost is unmeasured); the same
+  # emulation (never run here for the kernel, so its cost is unmeasured; the
+  # emulation itself took 4 min 4 s for the aarch64 `hwid`, a small Rust
+  # CLI, on 2026-12-19); the same
   # expression through an x86_64 to aarch64 cross pkgs set compiles
   # natively (75 min for the kernel under load, 2026-12-04). Source,
   # defconfig and patches are identical because hostPlatform is aarch64
