@@ -17,6 +17,9 @@
 #     "stalled"; a listing of the phone that says nothing for
 #     PHONE_BACKUP_LIST_SECONDS is stopped the same way, and with it the run,
 #     because a listing that is not whole must not be copied from
+#   a directory the first listing lost would never be missed by a later step
+#     -> a message of the phone while its entries are listed that is not a
+#     refusal ends the run before anything is copied
 #   adb pull stops at the first file it cannot read -> a failed batch is
 #     halved until one file is left, so the rest of that directory still
 #     arrives and every file that did not has a reason of its own
@@ -38,7 +41,7 @@
 # Exit codes:
 #   0  every file the phone lists at the end is on the pool with its size
 #   1  stopped before or during the copy: no phone, no permission for the
-#      directory, not enough space, or the phone went away
+#      directory, not enough space, or the phone went away or fell silent
 #   2  the copy ran, but a file is missing, a batch stalled, a path outside
 #      the app directories was kept from adb, or a listing did not parse:
 #      the run directory's _meta/unreached.txt and _meta/unlistable.txt name
