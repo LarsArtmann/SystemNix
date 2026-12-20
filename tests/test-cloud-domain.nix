@@ -27,6 +27,7 @@ let
   cloud = "larsartmann.cloud";
   subdomains = (import ../platforms/common/dns-local.nix).localSubdomains;
   inherit ((import ../lib/ports.nix)) ports;
+  lib = inputs.nixpkgs.lib;
 
   evox2 = inputs.self.nixosConfigurations.evo-x2.config;
   rpi3 = inputs.self.nixosConfigurations.rpi3-dns.config;
@@ -37,6 +38,16 @@ let
   vhosts = evox2.services.caddy.virtualHosts;
   mint = evox2.systemd.services.dnsblockd-cert-mint;
   tls = vhosts."auth.${home}".extraConfig;
+
+  # True when every `handle_errors 404 { ... }` block of a vHost config
+  # declares a `root *` between its own braces. The blocks hold no nested
+  # brace, so each one ends at the first closing brace after its head.
+  handlerDeclaresRoot =
+    cfg:
+    let
+      blocks = builtins.tail (lib.splitString "handle_errors 404 {" cfg);
+    in
+    blocks != [ ] && builtins.all (block: builtins.match "[^}]*root [*] [^}]*[}].*" block != null) blocks;
 
   missingDnsRecords = builtins.filter (s: !dnsRecords ? "${s}.${cloud}.") subdomains;
   mirroredFrom = builtins.filter (s: vhosts ? "${s}.${home}" && !vhosts ? "${s}.${cloud}") subdomains;
@@ -135,9 +146,9 @@ let
     }
     {
       # 2026-10-07: the catch-alls serve a real 404 page (was: redirect to
-      # dash). Per-line matches (builtins.match . does not cross newlines).
-      # A reintroduced redir breaks the contract the gatus "Caddy Catch-All
-      # 404" check enforces at runtime.
+      # dash). A builtins.match pattern must cover the whole config; `.`
+      # crosses newlines. A reintroduced redir breaks the contract the gatus
+      # "Caddy Catch-All 404" check enforces at runtime.
       ok =
         let
           homeCatchAll = vhosts."https://*.${home}".extraConfig or "";
@@ -151,6 +162,17 @@ let
         && !redirectsToDash homeCatchAll
         && !redirectsToDash cloudCatchAll;
       msg = "catch-alls must serve the 404 page (error 404 + handle_errors), not redirect to dash";
+    }
+    {
+      # 2026-12-20: the catch-alls' 404 handler declares its own root. A
+      # handle_errors route belongs to the whole listener and answers every
+      # site that raises a 404 without a handler of its own (knowledge,
+      # catalog, the ai-meter viewer). Rendered without a root until this
+      # date, it served the erroring site's index page under the 404. The VM
+      # test knowledge-graph-vm pins the served body; this pins the config.
+      ok = handlerDeclaresRoot vhosts."https://*.${home}".extraConfig
+        && handlerDeclaresRoot vhosts."https://*.${cloud}".extraConfig;
+      msg = "a catch-all's handle_errors 404 block must declare its own root: it answers the sites that have no handler of their own";
     }
     {
       # The legacy alerts alias used to ride the catch-all redirect; with
