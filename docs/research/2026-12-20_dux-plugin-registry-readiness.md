@@ -13,15 +13,15 @@ Every fact below was read from the registry's own files at commit `215cdbc`
 
 ## 1. Verdict
 
-| Group                   | Plugins                                               | Reason                                                                                                      |
-| ----------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Submit first            | Snippets Launcher (`paste-snippets`, in dms-paste)    | Generic, in use daily, already in its own public repository, close to unique                                 |
-| Extract, then submit    | NPU Monitor, Service Health (Gatus), BTRFS Snapshot   | Unique in the registry and generic, but they live in this repository, which cannot be listed from (section 4) |
-| Hold                    | Dual WAN Monitor                                      | Unique, but it measures less than its name promises (section 6)                                              |
-| Skip: duplicate         | GPU Monitor, Server Resources, Task Radar             | The registry lists fuller equivalents (section 3)                                                            |
-| Skip: private backend   | CRM Monitor, DNS Blocker Stats, Quotaboard             | The backend or the repository is private, so nobody else could run the plugin                                |
-| Skip: SystemNix state   | Offline Banner                                        | Reads the state file of this repository's `offline-banner` unit                                              |
-| Later, optional         | Sops Secrets Monitor, Camera Monitor                  | Unique but narrow: sops-nix users; eMeet Pixy owners (its better home is `emeet-pixyd`)                       |
+| Group                 | Plugins                                             | Reason                                                                                                        |
+| --------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Submit first          | Snippets Launcher (`paste-snippets`, in dms-paste)  | Generic, in use daily, already in its own public repository, close to unique                                  |
+| Extract, then submit  | NPU Monitor, Service Health (Gatus), BTRFS Snapshot | Unique in the registry and generic, but they live in this repository, which cannot be listed from (section 4) |
+| Hold                  | Dual WAN Monitor                                    | Unique, but it measures less than its name promises (section 6)                                               |
+| Skip: duplicate       | GPU Monitor, Server Resources, Task Radar           | The registry lists fuller equivalents (section 3)                                                             |
+| Skip: private backend | CRM Monitor, DNS Blocker Stats, Quotaboard          | The backend or the repository is private, so nobody else could run the plugin                                 |
+| Skip: SystemNix state | Offline Banner                                      | Reads the state file of this repository's `offline-banner` unit                                               |
+| Later, optional       | Sops Secrets Monitor, Camera Monitor                | Unique but narrow: sops-nix users; eMeet Pixy owners (its better home is `emeet-pixyd`)                       |
 
 ## 2. What a listing means
 
@@ -57,22 +57,22 @@ own manifest schema at `d23ea4f6`
 (`.agents/skills/dms-plugin-dev/assets/plugin-schema.json`), run with
 `jsonschema` over every manifest we own.
 
-| Plugin                | Where                        | Unique in the registry | Manifest against the schema       | Host repository license | Verdict             |
-| --------------------- | ---------------------------- | ---------------------- | --------------------------------- | ----------------------- | ------------------- |
-| Snippets Launcher     | dms-paste `plugins/snippets` | Near: `personalDictionary` | Fails: `id` has a hyphen        | None (no LICENSE file)  | Submit first        |
-| NPU Monitor           | `pkgs/dms-plugins/`          | Yes (0 matches)        | Fails: `id` has hyphens           | Proprietary (SystemNix)  | Extract, then submit |
-| Service Health        | `pkgs/dms-plugins/`          | Yes (`uptimeMonitor` is adjacent) | Fails: `id` has hyphens  | Proprietary (SystemNix)  | Extract, then submit |
-| BTRFS Snapshot        | `pkgs/dms-plugins/`          | Yes                    | Fails: `id` has hyphens           | Proprietary (SystemNix)  | Extract, then submit |
-| Dual WAN Monitor      | `pkgs/dms-plugins/`          | Yes                    | Fails: `id` has hyphens           | Proprietary (SystemNix)  | Hold                |
-| Sops Secrets Monitor  | `pkgs/dms-plugins/`          | Yes                    | Fails: `id` has hyphens           | Proprietary (SystemNix)  | Later, optional     |
-| Camera Monitor        | `pkgs/dms-plugins/`          | Yes, for the Pixy      | Fails: `id` has hyphens           | Proprietary (SystemNix)  | Later, optional     |
-| Offline Banner        | `pkgs/dms-plugins/`          | Yes                    | Fails: `id` has hyphens           | Proprietary (SystemNix)  | Skip                |
-| GPU Monitor           | `pkgs/dms-plugins/`          | No: `amdGpuMonitor`, `amdGpuMonitorRevive` | Fails: `id` has hyphens | Proprietary (SystemNix)  | Skip                |
-| Server Resources      | `pkgs/dms-plugins/`          | No: the shell's own system monitor, `dankSystemDoctor` | Fails: `id` has hyphens | Proprietary (SystemNix) | Skip                |
-| Task Radar            | `pkgs/dms-plugins/`          | No: `taskwarrior` and ten more task plugins | Fails: `id` has hyphens | Proprietary (SystemNix)  | Skip                |
-| CRM Monitor           | `pkgs/dms-plugins/`          | Yes                    | Fails: `id` has hyphens           | Proprietary (SystemNix)  | Skip                |
-| DNS Blocker Stats     | `pkgs/dms-plugins/`          | Yes                    | Fails: `id` has hyphens           | Proprietary (SystemNix)  | Skip                |
-| Quotaboard            | `quotaboard/dms-plugin/`     | No: `aiQuotas`, `aiOverviewControl`, `dankAIUsage` | Passes             | MIT, but private         | Skip                |
+| Plugin               | Where                        | Unique in the registry                                 | Manifest against the schema | Host repository license | Verdict              |
+| -------------------- | ---------------------------- | ------------------------------------------------------ | --------------------------- | ----------------------- | -------------------- |
+| Snippets Launcher    | dms-paste `plugins/snippets` | Near: `personalDictionary`                             | Fails: `id` has a hyphen    | None (no LICENSE file)  | Submit first         |
+| NPU Monitor          | `pkgs/dms-plugins/`          | Yes (0 matches)                                        | Fails: `id` has hyphens     | Proprietary (SystemNix) | Extract, then submit |
+| Service Health       | `pkgs/dms-plugins/`          | Yes (`uptimeMonitor` is adjacent)                      | Fails: `id` has hyphens     | Proprietary (SystemNix) | Extract, then submit |
+| BTRFS Snapshot       | `pkgs/dms-plugins/`          | Yes                                                    | Fails: `id` has hyphens     | Proprietary (SystemNix) | Extract, then submit |
+| Dual WAN Monitor     | `pkgs/dms-plugins/`          | Yes                                                    | Fails: `id` has hyphens     | Proprietary (SystemNix) | Hold                 |
+| Sops Secrets Monitor | `pkgs/dms-plugins/`          | Yes                                                    | Fails: `id` has hyphens     | Proprietary (SystemNix) | Later, optional      |
+| Camera Monitor       | `pkgs/dms-plugins/`          | Yes, for the Pixy                                      | Fails: `id` has hyphens     | Proprietary (SystemNix) | Later, optional      |
+| Offline Banner       | `pkgs/dms-plugins/`          | Yes                                                    | Fails: `id` has hyphens     | Proprietary (SystemNix) | Skip                 |
+| GPU Monitor          | `pkgs/dms-plugins/`          | No: `amdGpuMonitor`, `amdGpuMonitorRevive`             | Fails: `id` has hyphens     | Proprietary (SystemNix) | Skip                 |
+| Server Resources     | `pkgs/dms-plugins/`          | No: the shell's own system monitor, `dankSystemDoctor` | Fails: `id` has hyphens     | Proprietary (SystemNix) | Skip                 |
+| Task Radar           | `pkgs/dms-plugins/`          | No: `taskwarrior` and ten more task plugins            | Fails: `id` has hyphens     | Proprietary (SystemNix) | Skip                 |
+| CRM Monitor          | `pkgs/dms-plugins/`          | Yes                                                    | Fails: `id` has hyphens     | Proprietary (SystemNix) | Skip                 |
+| DNS Blocker Stats    | `pkgs/dms-plugins/`          | Yes                                                    | Fails: `id` has hyphens     | Proprietary (SystemNix) | Skip                 |
+| Quotaboard           | `quotaboard/dms-plugin/`     | No: `aiQuotas`, `aiOverviewControl`, `dankAIUsage`     | Passes                      | MIT, but private        | Skip                 |
 
 Before this session every manifest except Quotaboard's failed the schema twice:
 the required `capabilities` field was missing, and the `id` carried hyphens.
@@ -130,31 +130,31 @@ What stands between it and a valid entry:
 
 | Gap                          | State                                                                                                                                 |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `id` must be camelCase       | Owner decision, already tracked in dms-paste's TODO. Staged as a validated diff (below)                                                  |
-| License                      | dms-paste has no LICENSE file. The owner's other plugin repositories use MIT (`emeet-pixyd`, `pink-ribbon`, `quotaboard`)              |
-| Screenshot                   | Required, reachable URL. Must show the launcher with the `:s` query typed; snippet text can be private, so the owner captures it        |
-| Dependency                   | The delete action runs `trash` (trash-cli). Declare it, or move to the built-in `dms trash put` (a behavior change, so declare first)  |
-| `compositors`                | `niri` is what runs daily. `any` is defensible (`send-paste` uses `zwp_virtual_keyboard_v1`) but untested here                         |
-| Live verification on Dux 2.x | dms-paste's TODO already lists it as `blocked:human`: the 2.1.2 port was never verified in a running session                            |
-| Pull request text            | Owner-written, see section 7                                                                                                            |
+| `id` must be camelCase       | Owner decision, already tracked in dms-paste's TODO. Staged as a validated diff (below)                                               |
+| License                      | dms-paste has no LICENSE file. The owner's other plugin repositories use MIT (`emeet-pixyd`, `pink-ribbon`, `quotaboard`)             |
+| Screenshot                   | Required, reachable URL. Must show the launcher with the `:s` query typed; snippet text can be private, so the owner captures it      |
+| Dependency                   | The delete action runs `trash` (trash-cli). Declare it, or move to the built-in `dms trash put` (a behavior change, so declare first) |
+| `compositors`                | `niri` is what runs daily. `any` is defensible (`send-paste` uses `zwp_virtual_keyboard_v1`) but untested here                        |
+| Live verification on Dux 2.x | dms-paste's TODO already lists it as `blocked:human`: the 2.1.2 port was never verified in a running session                          |
+| Pull request text            | Owner-written, see section 7                                                                                                          |
 
 **Staged entry** (`~/.cache/dux-registry/staging/registry-entry/larsartmann-paste-snippets.json`):
 
 ```json
 {
-    "id": "pasteSnippets",
-    "name": "Snippets Launcher",
-    "capabilities": ["launcher"],
-    "category": "productivity",
-    "repo": "https://github.com/LarsArtmann/dms-paste",
-    "path": "plugins/snippets",
-    "author": "LarsArtmann",
-    "description": "Paste multi-line text snippets from the launcher. One plain .txt file per snippet, save the current clipboard as a new snippet with :s > name, recent snippets first, Enter pastes through dms cl send-paste",
-    "dependencies": ["trash-cli"],
-    "compositors": ["niri"],
-    "distro": ["any"],
-    "screenshot": "https://raw.githubusercontent.com/LarsArtmann/dms-paste/master/docs/snippets-launcher.png",
-    "requires_dms": ">=2.1.2"
+  "id": "pasteSnippets",
+  "name": "Snippets Launcher",
+  "capabilities": ["launcher"],
+  "category": "productivity",
+  "repo": "https://github.com/LarsArtmann/dms-paste",
+  "path": "plugins/snippets",
+  "author": "LarsArtmann",
+  "description": "Paste multi-line text snippets from the launcher. One plain .txt file per snippet, save the current clipboard as a new snippet with :s > name, recent snippets first, Enter pastes through dms cl send-paste",
+  "dependencies": ["trash-cli"],
+  "compositors": ["niri"],
+  "distro": ["any"],
+  "screenshot": "https://raw.githubusercontent.com/LarsArtmann/dms-paste/master/docs/snippets-launcher.png",
+  "requires_dms": ">=2.1.2"
 }
 ```
 
@@ -200,12 +200,12 @@ the state, hardcoded colors and font sizes instead of Theme tokens, properties
 that do not exist, and registry fields that do not match what the code does.
 Each plugin below was read against that list.
 
-| Plugin           | Unique because                        | What it needs before a submission                                                                                               |
-| ---------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| NPU Monitor      | No NPU plugin is listed              | Reads sysfs by spawning `sh`, `ls`, `cat` and `awk` every 5 s: file readers instead. Bar pill only: a popout with load and frequency history. An icon of its own (it shares `developer_board` with the GPU monitor) |
-| Service Health   | No Gatus plugin is listed            | `curl` dependency (the registry prefers built-ins: `dms dl`). One dot and a count: a popout naming the endpoints that are down, click through to the dashboard |
+| Plugin           | Unique because                         | What it needs before a submission                                                                                                                                                                                    |
+| ---------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NPU Monitor      | No NPU plugin is listed                | Reads sysfs by spawning `sh`, `ls`, `cat` and `awk` every 5 s: file readers instead. Bar pill only: a popout with load and frequency history. An icon of its own (it shares `developer_board` with the GPU monitor)  |
+| Service Health   | No Gatus plugin is listed              | `curl` dependency (the registry prefers built-ins: `dms dl`). One dot and a count: a popout naming the endpoints that are down, click through to the dashboard                                                       |
 | BTRFS Snapshot   | No snapshot freshness plugin is listed | A host without the timer shows a red `---` forever: an unavailable state or the schema's `startupCheck`. The SystemNix Prometheus file it reads for chunk allocation hides when absent, but belongs behind a setting |
-| Dual WAN Monitor | No WAN or failover plugin is listed  | Reads only the `carrier` flag of two interfaces. It shows neither which WAN carries the default route nor reachability. Either read the routing table (`ip route show default`) or rename it to what it does |
+| Dual WAN Monitor | No WAN or failover plugin is listed    | Reads only the `carrier` flag of two interfaces. It shows neither which WAN carries the default route nor reachability. Either read the routing table (`ip route show default`) or rename it to what it does         |
 
 Two fixes landed in this repository with this assessment: the Service Health
 settings default pointed at Gatus on port 9110, retired since 2026-11-08, while
