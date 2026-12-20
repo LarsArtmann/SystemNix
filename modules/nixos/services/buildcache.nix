@@ -680,7 +680,7 @@
               # Best effort: a dead ~/tmp mount or an undeletable entry
               # costs a count, never the gc's real job.
               ExecStartPre = [
-                "+${pkgs.writeShellScript "buildcache-gc-legacy-lint-trrim" ''
+                "+${pkgs.writeShellScript "buildcache-gc-legacy-lint-trim" ''
                   for legacy in "${homeDir}/tmp/go-lint" "${homeDir}/tmp/go-lint-analysis"; do
                     [ -d "$legacy" ] || continue
                     stale=$(find "$legacy" -xdev -type f -mtime +7 2>/dev/null | wc -l)
