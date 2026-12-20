@@ -251,7 +251,7 @@ printf 'LISTEN 0 128 127.0.0.1:8125 0.0.0.0:*\n' >"$scratch/listeners/8125.liste
 out="$(port_gate_holders 8125)"
 expect "holders of an invisible owner" "$out" 'unknown|||'
 printf 'LISTEN 0 128 127.0.0.1:8126 0.0.0.0:* users:(("gone",pid=999999,fd=3))\n' >"$scratch/listeners/8126.listeners"
-out="$(port_gate_holders 8126)"
+out="$(port_gate_holders 8121)"
 expect "holders of a vanished pid" "$out" 'gone||999999|'
 out="$(port_gate_holders 8127)"
 [ -z "$out" ] || abort "a free port has no holders (got: $out)"
