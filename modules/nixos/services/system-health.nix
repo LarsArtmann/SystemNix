@@ -204,6 +204,16 @@ _: {
       pmaCommitRatioMinCommits = 3;
       pmaCommitRatioPercentThreshold = 90;
 
+      # journald staleness threshold in seconds (the 2026-08-18 freeze:
+      # journald froze at 13:25:36 and every journal read went dark for
+      # hours, with zero alerts; journald has no self-monitoring). The
+      # newest journal entry older than this means nothing reaches the
+      # journal any more. evo-x2 is never quiet: measured 2026-12-20 over
+      # 24h, 2.2M entries and a longest silent gap of 20.5 s, so 900 s is
+      # more than 40 times that gap and still far inside the hour-plus the
+      # freeze lasted.
+      journalStaleThresholdSeconds = 900;
+
       # Pocket ID SQLITE_BUSY event threshold per 24h window. Pocket ID is
       # the ONLY login path for paperless (SSO-only since 2026-09-02), forgejo,
       # gatus, immich and every oauth2-proxy vHost — a degraded (locked) DB is
@@ -499,6 +509,69 @@ _: {
             MEMCG_OOM_TOTAL=$(grep -c . "$3" 2>/dev/null) || MEMCG_OOM_TOTAL=0
             MEMCG_OOM_SCRAPE_ERRORS=0
             echo "system-health: memcg oom journal scan timed out; replaying the last good capture (''${age}s old, budget ''${MEMCG_OOM_MAX_STALE}s)" >&2
+          }
+
+          journal_tail_probe() {
+            # The newest journal entry's __REALTIME_TIMESTAMP (microseconds),
+            # or nothing. Unfiltered on purpose: a filtered -n walks the
+            # whole match set forward (the 2026-11-17 papdashboard lesson),
+            # an unfiltered --reverse -n 1 reads the tail alone (14 ms
+            # live, 2026-12-20).
+            local ts=""
+            ts=$(timeout 60 journalctl --reverse -n 1 --output export --no-pager 2>/dev/null | sed -n 's/^__REALTIME_TIMESTAMP=//p') || ts=""
+            printf '%s\n' "$ts" > "$WALK_DIR/journal-tail"
+          }
+
+          journal_consume() {
+            # Reads the tail probe's answer and sets JOURNAL_AGE_SECONDS,
+            # JOURNAL_STALE and JOURNAL_PROBE_ERRORS. A COMPLETED read is
+            # persisted as the last good reading (<probe epoch> <entry
+            # epoch>, seconds). A FAILED one (timeout, no timestamp) replays
+            # that reading while it is younger than journal_replay_max_age
+            # and recomputes the verdict against the real clock: a frozen
+            # journald is still caught through a storm of timed-out reads,
+            # while the reads themselves page nobody (the memcg-oom lesson
+            # of 2026-12-11). No reading that young fails closed: the two
+            # value gauges stay empty and are not emitted. Returns 0 on
+            # every path.
+            local tail_us="" seen_s="" probe_epoch="" probe_age="" tmp=""
+            if [ -n "''${JOURNAL_PROBE_PID:-}" ]; then
+              wait "$JOURNAL_PROBE_PID" 2>/dev/null || true
+            fi
+            tail_us=$(cat "$WALK_DIR/journal-tail" 2>/dev/null) || tail_us=""
+            case "$tail_us" in *[!0-9]* | "")
+              seen_s=""
+              if [ -f "$JOURNAL_STATE" ]; then
+                read -r probe_epoch seen_s < "$JOURNAL_STATE" 2>/dev/null || { probe_epoch=""; seen_s=""; }
+              fi
+              probe_age=""
+              case "$probe_epoch" in *[!0-9]* | "") probe_age="" ;; *) probe_age=$(( NOW_EPOCH - probe_epoch )) ;; esac
+              case "$seen_s" in *[!0-9]*) seen_s="" ;; esac
+              if [ -z "$probe_age" ] || [ "$probe_age" -lt 0 ] || [ "$probe_age" -ge "$journal_replay_max_age" ]; then
+                seen_s=""
+              fi
+              if [ -n "$seen_s" ]; then
+                echo "system-health: journald tail read failed; replaying the last good reading (''${probe_age}s old, budget ''${journal_replay_max_age}s)" >&2
+              else
+                echo "system-health: journald tail read failed and no reading younger than ''${journal_replay_max_age}s is on hand" >&2
+              fi
+              ;;
+            *)
+              seen_s=$(( tail_us / 1000000 ))
+              tmp=$(mktemp "''${JOURNAL_STATE}.XXXXXX") || tmp=""
+              if [ -n "$tmp" ]; then
+                echo "$NOW_EPOCH $seen_s" > "$tmp"
+                mv "$tmp" "$JOURNAL_STATE" 2>/dev/null || rm -f "$tmp"
+              fi
+              ;;
+            esac
+            if [ -n "$seen_s" ]; then
+              JOURNAL_AGE_SECONDS=$(( NOW_EPOCH - seen_s ))
+              [ "$JOURNAL_AGE_SECONDS" -lt 0 ] && JOURNAL_AGE_SECONDS=0
+              JOURNAL_STALE=0
+              [ "$JOURNAL_AGE_SECONDS" -ge "$journal_stale_after" ] && JOURNAL_STALE=1
+              JOURNAL_PROBE_ERRORS=0
+            fi
           }
 
           emit_service() {
@@ -937,6 +1010,24 @@ _: {
             # pattern is written to be correct under BOTH line shapes.
             walk_cached "$WALK_DIR/pma-commits" "pma-commits" projects-management-automation.service "-24h" "^(?!.*heuristic).*committed changes" 60 &
           fi
+
+          # === journald staleness (the 2026-08-18 freeze class) ===
+          # The same incident as the PMA block: journald froze at 13:25:36
+          # and every journal read went dark for hours with zero alerts,
+          # because nothing watched the journal itself. The probe reads the
+          # newest entry in the background (its budget adds nothing to the
+          # sweep: it is consumed by journal_consume after the oomd block,
+          # by its own pid); the verdict is recomputed from the real clock
+          # on every sweep, replayed or not.
+          JOURNAL_AGE_SECONDS=""
+          JOURNAL_STALE=""
+          JOURNAL_PROBE_ERRORS=1
+          JOURNAL_PROBE_PID=""
+          JOURNAL_STATE="${textfileDir}/.system_health_journal_state"
+          journal_stale_after=${toString journalStaleThresholdSeconds}
+          journal_replay_max_age=1800
+          journal_tail_probe &
+          JOURNAL_PROBE_PID=$!
 
           # === Pocket ID SQLITE_BUSY (auth SPOF) ===
           # Pocket ID is the sole identity provider for the SSO-only surface
@@ -1688,6 +1779,10 @@ _: {
             fi
           fi
 
+          # Unconditional (the probe is not option-gated) and after the oomd
+          # block on purpose: journal_consume waits for its own pid.
+          journal_consume
+
           {
             echo "# HELP system_service_active 1 if systemd service is active, 0 otherwise"
             echo "# TYPE system_service_active gauge"
@@ -1983,6 +2078,22 @@ _: {
               echo "# TYPE system_pma_generate_timeouts_24h gauge"
               echo "system_pma_generate_timeouts_24h ''${PMA_GENERATE_TIMEOUTS_24H}"
             fi
+
+            # journald staleness emission (2026-12-20): a reading on hand
+            # (this sweep's, or the replayed last good one) emits all three
+            # lines; none emits ONLY probe_errors 1, so the Gatus anchored
+            # patterns fail the other two closed.
+            if [ -n "$JOURNAL_AGE_SECONDS" ]; then
+              echo "# HELP system_journal_last_entry_age_seconds Age in seconds of the newest journal entry the last completed tail read returned, against this sweep's clock (0 when that entry is newer); while reads fail it is the last good reading, aged by the real clock"
+              echo "# TYPE system_journal_last_entry_age_seconds gauge"
+              echo "system_journal_last_entry_age_seconds ''${JOURNAL_AGE_SECONDS}"
+              echo "# HELP system_journal_stale 1 when the newest journal entry is at least ${toString journalStaleThresholdSeconds}s old (journald frozen: nothing reaches the journal any more), 0 otherwise"
+              echo "# TYPE system_journal_stale gauge"
+              echo "system_journal_stale ''${JOURNAL_STALE}"
+            fi
+            echo "# HELP system_journal_probe_errors 1 when the journald tail read failed and no reading younger than the replay budget was on hand (fail-closed), 0 otherwise"
+            echo "# TYPE system_journal_probe_errors gauge"
+            echo "system_journal_probe_errors ''${JOURNAL_PROBE_ERRORS}"
 
             # flm composite emission (unconditional walk, 2026-10-24): own
             # gate — a valid flm scan emits both lines even when PMA
@@ -2456,6 +2567,7 @@ _: {
           [ "$collect_pocket_id_busy" = "true" ] && [ "$POCKET_ID_BUSY_SCRAPE_ERRORS" = 1 ] && collector_errors=$((collector_errors + 1))
           [ "$collect_papdashboard_ingest" = "true" ] && [ "$PAPDASHBOARD_INGEST_SCRAPE_ERRORS" = 1 ] && collector_errors=$((collector_errors + 1))
           [ "$collect_memcg_oom" = "true" ] && [ "$MEMCG_OOM_SCRAPE_ERRORS" = 1 ] && collector_errors=$((collector_errors + 1))
+          [ "$JOURNAL_PROBE_ERRORS" = 1 ] && collector_errors=$((collector_errors + 1))
           {
             echo "# HELP system_health_prom_dropped_lines Lines dropped by the publish gate this run (nonzero = an emitter glitched; the named metric is missing for one cycle, NOT the whole file)"
             echo "# TYPE system_health_prom_dropped_lines gauge"
@@ -3011,6 +3123,26 @@ _: {
                   "[BODY] == pat(*\nsystem_flm_crash_trigger_pair_24h 0\n*)"
                 ];
                 alert = "PMA commits are failing or riding heuristic fallbacks — the auto-commit pipeline is degraded (2026-08-22..09-02: 11 days, ~3,800 failed commits on a dead AI provider, invisible to liveness). Failures: journalctl -u projects-management-automation --since -1h --grep 'commit failed'. Fallbacks: same with 'heuristic fallback'. The ratio flag fires at >=90% fallback share once 3+ commits/24h exist — the low-volume dead-LLM class the count thresholds miss. A nonzero system_flm_crash_trigger_pair_24h is the 2026-10-07 crash-trigger signature: a PMA generate request timed out (wrong consumer budget — OPENAI_TIMEOUT not effective) and flm coredumped in the same window (cancel-path heap crash). Correlate: journalctl -u fastflowlm --since -24h --grep 'code=dumped' against PMA deadline-exceeded lines, then check the deployed go-commit timeout wiring.";
+              }
+              {
+                # journald staleness (2026-12-20; the 2026-08-18 freeze, the
+                # same incident the PMA check above closed). Anchored value
+                # legs: the tail read answered (or replayed a reading
+                # younger than its budget) AND the newest entry is younger
+                # than the threshold; an absent line fails closed. The
+                # "SigNoz journald logs pipeline stale" check is the
+                # indirect neighbour: it fires when INGESTION stops, this
+                # one when the JOURNAL does.
+                name = "Journald Stale";
+                group = "Monitoring";
+                url = "http://localhost:${toString nodePort}/metrics";
+                interval = "5m";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*\nsystem_journal_probe_errors 0\n*)"
+                  "[BODY] == pat(*\nsystem_journal_stale 0\n*)"
+                ];
+                alert = "journald is frozen or its journal cannot be read: the newest journal entry is at least ${toString journalStaleThresholdSeconds}s old, or the tail read has failed for 30 minutes. Every journal-based check, the deploy evidence trail and the crash forensics are blind while it lasts (2026-08-18: frozen from 13:25:36 for hours, zero alerts). Check: journalctl -n 1 (does the newest entry move?), systemctl status systemd-journald, /proc/pressure/io. On this host the journal is never quiet for more than a minute (longest silent gap measured over 24h: 20.5 s), so a stale reading is never a quiet day. A frozen journald needs a restart from an owner shell: sudo systemctl restart systemd-journald.";
               }
               {
                 name = "Enabled-but-Inactive Units";
