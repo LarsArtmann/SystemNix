@@ -4,9 +4,10 @@
 #
 # The verdicts ARE the product. A copy that calls a file whole that is not,
 # that leaves the rest of a directory behind because one file in it was
-# refused, that waits forever on a transfer that stopped writing, that
-# hard links a changed file to an old copy, or that calls a run clean while
-# files are missing looks exactly like a good run on the terminal. So every
+# refused, that waits forever on a transfer that stopped writing or on a
+# listing that says nothing, that hard links a changed file to an old copy,
+# or that calls a run clean while files are missing looks exactly like a
+# good run on the terminal. So every
 # leg asserts what the script DID (the tree on the "pool", the files it
 # leaves, the exit code) and what it WROTE (its output), and the mutation
 # legs at the end remove one guard each and prove that the case built for it
@@ -371,6 +372,11 @@ shell | exec-out)
     unit=${*#*\'}
     unit=${unit#/sdcard/}
     unit=${unit%%\'*}
+    # A unit in listing-stall.txt gets a listing that says nothing for a
+    # while: a transport that went silent.
+    if is_listed "$cfg/listing-stall.txt" "$unit"; then
+      sleep "${FAKE_STALL_SLEEP:-6}"
+    fi
     if is_listed "$cfg/noise.txt" "$unit"; then
       echo "xargs: Unknown option r" >&2
     fi
@@ -563,7 +569,7 @@ backup_env_args() {
     "FAKE_PHONE_DENIED=$CASE_DIR/denied.txt" "FAKE_PHONE_HIDDEN=$CASE_DIR/hidden.txt"
     "FAKE_PHONE_REFUSED=$CASE_DIR/refused.txt" "FAKE_STALL_SLEEP=6"
     "PHONE_BACKUP_LOG_DIR=$CASE_DIR/logs" "PHONE_BACKUP_POOL_ROOT=$CASE_DIR/pool"
-    "PHONE_BACKUP_NAME=fixture-phone" "PHONE_BACKUP_STALL_SECONDS=2" "PHONE_BACKUP_SAMPLE_SECONDS=0.2"
+    "PHONE_BACKUP_NAME=fixture-phone" "PHONE_BACKUP_STALL_SECONDS=2" "PHONE_BACKUP_LIST_SECONDS=2" "PHONE_BACKUP_SAMPLE_SECONDS=0.2"
   )
 }
 
@@ -809,6 +815,31 @@ case_resume() {
   out_has "already whole from an earlier run of this date: $(( ${#BASE_FILES[@]} - 2 ))" "the plan names what the journal holds"
   (cd -- "$target" && sha256sum -c SHA256SUMS) >"$CASE_DIR/sha256-check.txt" 2>&1
   expect_eq "$(count_ok "$CASE_DIR/sha256-check.txt")" "${#BASE_FILES[@]}" "and the manifest checks every file"
+}
+
+case_listing_stall() {
+  echo "listing_stall: a listing of the phone that says nothing is stopped, and nothing is copied from it"
+  new_case listing_stall
+  printf '%s\n' "DCIM" >"$CASE_DIR/listing-stall.txt"
+  # Without a run directory (the table only) the stop is said, not written.
+  run_backup --inventory-only
+  expect_eq "$CASE_RC" 1 "the listing-only run: exit code 1"
+  out_has "STOPPED: the phone stopped answering while DCIM was listed (nothing for 2s). Run the same command again." "the output says what stopped"
+  expect_no_file "$DEST/README.md" "no run directory was made"
+  run_backup
+  expect_eq "$CASE_RC" 1 "the stopped run: exit code 1"
+  expect_dest || return 0
+  out_has "STOPPED: the phone stopped answering while DCIM was listed (nothing for 2s) after 0 file(s)" "the output says why it stopped"
+  file_has "Status: INTERRUPTED" "$DEST/README.md" "the README says INTERRUPTED"
+  file_has "because the phone stopped answering while DCIM was listed" "$DEST/README.md" "and why"
+  expect_eq "$(count_files "$DEST/files")" 0 "nothing was copied from a listing that is not whole"
+  expect_no_file "$DEST/SHA256SUMS" "nothing was judged"
+  expect_no_file "$DEST/_meta/lock" "the lock is gone"
+  rm -f -- "$CASE_DIR/listing-stall.txt"
+  run_backup
+  expect_eq "$CASE_RC" 0 "the next run: exit code 0"
+  expect_dest || return 0
+  out_has "CLEAN: ${#BASE_FILES[@]} files" "and every file is whole at the end"
 }
 
 case_vanished() {
