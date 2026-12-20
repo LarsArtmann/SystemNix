@@ -9,14 +9,14 @@
 
 ## What SystemNix does with it
 
-| Piece                                   | Where on the television or this host                               | What it is                                                                                                                                       |
-| --------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The boot hook `50-systemnix`            | `/var/lib/webosbrew/init.d/50-systemnix`                           | DNS to dnsblockd only, the telnet shell limited to evo-x2, SSH with the key only, the certificate authority of dnsblockd, a boot stamp            |
-| `dnsblockd-ca.pem`                      | `/var/lib/webosbrew/systemnix/dnsblockd-ca.pem`                    | The certificate authority of dnsblockd on evo-x2 (the block page answers HTTPS with certificates minted from it)                                 |
-| `authorized_keys`                       | `/home/root/.ssh/authorized_keys`                                  | Exactly the keys `television-apply` names (default: the public half of `~/.ssh/id_ed25519`); the hook starts `dropbear` with the key file there |
-| The update block                        | the marker `/var/luna/preferences/webosbrew_block_updates`         | LG's firmware updates stay off: an update can remove root                                                                                         |
-| The pairing record                      | the television's pairing store, kind `com.webos.secondscreen.gateway.clientprofile:1` | One record for Home Assistant, `vendorId systemnix`, made by the pairing step over SSH (LG's own records stay untouched)       |
-| The pairing step                        | `home-assistant-television-pair.service` (+ timer, every 10 min)   | Pairs the television with Home Assistant without a prompt on the screen and seeds its config entry                                               |
+| Piece                        | Where on the television or this host                                                  | What it is                                                                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| The boot hook `50-systemnix` | `/var/lib/webosbrew/init.d/50-systemnix`                                              | DNS to dnsblockd only, the telnet shell limited to evo-x2, SSH with the key only, the certificate authority of dnsblockd, a boot stamp          |
+| `dnsblockd-ca.pem`           | `/var/lib/webosbrew/systemnix/dnsblockd-ca.pem`                                       | The certificate authority of dnsblockd on evo-x2 (the block page answers HTTPS with certificates minted from it)                                |
+| `authorized_keys`            | `/home/root/.ssh/authorized_keys`                                                     | Exactly the keys `television-apply` names (default: the public half of `~/.ssh/id_ed25519`); the hook starts `dropbear` with the key file there |
+| The update block             | the marker `/var/luna/preferences/webosbrew_block_updates`                            | LG's firmware updates stay off: an update can remove root                                                                                       |
+| The pairing record           | the television's pairing store, kind `com.webos.secondscreen.gateway.clientprofile:1` | One record for Home Assistant, `vendorId systemnix`, made by the pairing step over SSH (LG's own records stay untouched)                        |
+| The pairing step             | `home-assistant-television-pair.service` (+ timer, every 10 min)                      | Pairs the television with Home Assistant without a prompt on the screen and seeds its config entry                                              |
 
 The television runs no Nix: the files it needs live in this tree and are put there by one script.
 
