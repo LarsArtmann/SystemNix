@@ -133,6 +133,7 @@ _: {
             echo "time-server-reanchor: the walk at $last did not reach $address; the next one starts an hour after it"
             exit 0
           fi
+          mkdir -p "$(dirname "$state")"
           echo "$now_s" > "$state"
           echo "time-server-reanchor: systemd-timesyncd follows $before; walking its list again for $address"
           systemctl restart systemd-timesyncd.service
