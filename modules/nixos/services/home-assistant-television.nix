@@ -40,7 +40,6 @@ _: {
       # The fingerprint of the television's SSH host key, the same file the
       # apply script of pkgs/television proves it against.
       hostKeyFingerprint = lib.trim (lib.fileContents ../../../pkgs/television/host-key.sha256);
-      stateDir = "${config.services.home-assistant.configDir}/television";
       unit = "home-assistant-television-pair";
 
       # One step for two callers: the Home Assistant unit before every start
