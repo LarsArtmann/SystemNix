@@ -44,9 +44,11 @@ userdir="$root/.config/systemd/user"
 mkdir -p "$sysdir" "$userdir" "$scratch/proc" "$scratch/bin" "$scratch/listeners"
 
 # A stub ss: the listener lines of a port come from a fixture file, and
-# every call is counted (the run leg must read a shared port once).
-cat >"$scratch/bin/ss" <<'STUB'
-#!/usr/bin/env bash
+# every call is counted (the run leg must read a shared port once). The
+# shebang names the running bash: a build sandbox has no /usr/bin/env.
+{
+  printf '#!%s\n' "${BASH}"
+  cat <<'STUB'
 port="${!#}"
 port="${port##*:}"
 echo "$port" >>"${LISTENER_CALLS:?}"
@@ -57,13 +59,16 @@ fi
 cat "${LISTENERS_DIR:?}/$port.listeners" 2>/dev/null
 exit 0
 STUB
+} >"$scratch/bin/ss"
 # A stub elevation: answers the probe with success and runs the re-read
 # with the privileged fixture selected.
-cat >"$scratch/bin/stub-sudo" <<'STUB'
-#!/usr/bin/env bash
+{
+  printf '#!%s\n' "${BASH}"
+  cat <<'STUB'
 [ "${1:-}" = true ] && exit 0
 SS_FIXTURE_PRIV=1 exec "$@"
 STUB
+} >"$scratch/bin/stub-sudo"
 chmod +x "$scratch/bin/ss" "$scratch/bin/stub-sudo"
 export PATH="$scratch/bin:$PATH"
 

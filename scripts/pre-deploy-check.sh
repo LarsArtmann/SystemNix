@@ -90,6 +90,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/port-gate.sh"
 # the unit names (deploy.sh's race detector reads them) and the port list
 # the §9 gate reads (enabled registry entries that carry a port).
 PREDEPLOY_EVAL_JSON=""
+# A Nix expression, read by nix and never by this shell: its ${name} stays.
+# shellcheck disable=SC2016
 PREDEPLOY_EVAL_EXPR='c:
   let
     integration = c.config.services.integration;
