@@ -2953,6 +2953,30 @@
               touch $out
             '';
 
+        # The legacy lint-cache trim of buildcache-gc (its root
+        # ExecStartPre): inside the unit's read-only sandbox the same trim
+        # only wrote about 17,500 `cannot delete` lines per run into the
+        # journal (the post-deploy service-sanity FAIL of each deploy that
+        # ran the unit) and reclaimed nothing. The fixtures pin the 7-day
+        # gate, the emptied directories that go with it, and that a
+        # directory the trim cannot read costs a line, never the gc.
+        buildcache-gc-legacy-trim-selftest =
+          pkgs.runCommand "buildcache-gc-legacy-trim-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.findutils
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-buildcache-gc-legacy-trim.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/buildcache-gc-legacy-trim.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-buildcache-gc-legacy-trim.sh"
+              touch $out
+            '';
+
         # The polkit agent verdict of the collector, deploy.sh's heal and the
         # post-deploy battery: the session-bus name probe it replaced could
         # not pass (libpolkit-agent takes no session-bus name: 19 FAIL, 3 SKIP,
