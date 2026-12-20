@@ -2240,7 +2240,7 @@ The ten rows worth the first hour of a session, re-ranked at every session start
 - [ ] [blocked:user] **Paperless mail-inbound mailbox decision** — UI-configured → [docs/todo/services.md](docs/todo/services.md) (Source: docs/status/2026-09-29_03-22 §f.33)
 - [ ] [ready] **crush.md "Verify after deploy" rewrite to standing convergence check** → [docs/todo/services.md](docs/todo/services.md) (Source: docs/status/2026-09-29_03-22 §f.46)
 - [ ] [ready] **Verify OIDC login post browser-history binary jump** → [docs/todo/services.md](docs/todo/services.md) (Source: docs/status/2026-09-30_04-33 §f.8)
-- [ ] [blocked:user] **First netbird dashboard login + password → manager** → [docs/todo/services.md](docs/todo/services.md) (Source: docs/status/2026-09-30_05-42 §f.14)
+- [ ] [blocked:user] **First netbird dashboard sign-in + password for the manager** → [docs/todo/services.md](docs/todo/services.md) (Source: docs/status/2026-09-30_05-42 §f.14)
 - [ ] [ready] **Netbird dashboard DNS nameserver group (home.lan + larsartmann.cloud → 192.168.1.53)** → [docs/todo/services.md](docs/todo/services.md) (Source: docs/status/2026-09-30_05-42 §f.21)
 - [ ] [ready] **Netbird dashboard ACL review (single-user)** → [docs/todo/services.md](docs/todo/services.md) (Source: docs/status/2026-09-30_05-42 §f.22)
 - [ ] [ready] **Confirm rels:// relay advertised in netbird status** → [docs/todo/services.md](docs/todo/services.md) (Source: docs/status/2026-09-30_05-42 §f.26)
