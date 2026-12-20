@@ -3,9 +3,10 @@
 Readiness assessment, 2026-12-20. Question from the owner: should some of our Dux
 Shell plugins go into the official registry? Short answer: yes, for four of the
 fourteen we maintain, and one of those is one rename, one license file and one
-screenshot away from a valid submission. The other ten should stay out: three
-duplicate stronger plugins, three need a private backend, one reads a SystemNix
-unit's state, and two are too narrow to be worth the maintenance.
+screenshot away from a valid submission. The other ten should stay out for now:
+three duplicate fuller plugins, three need a private backend, one reads a
+SystemNix unit's state, two are too narrow to be worth the maintenance, and one
+(Dual WAN Monitor) measures less than its name promises.
 
 Every fact below was read from the registry's own files at commit `215cdbc`
 (2026-12-19) and from Dux Shell at the revision this repository locks
