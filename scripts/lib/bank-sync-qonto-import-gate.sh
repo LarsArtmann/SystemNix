@@ -35,7 +35,7 @@ on_exit() {
   if [ "$rc" -eq 0 ] || [ "$rc" -eq 255 ] || { [ "$rc" -eq 1 ] && [ "$SKIPPED" = 1 ]; }; then
     return
   fi
-  echo "bank-sync-qonto-import-gate: unexpected failure (exit $rc); read as a failed condition" >&2
+  echo "bank-sync-qonto-import-gate: unexpected failure (exit $rc); the unit fails, and a stamp it could not write means the next timer run imports again" >&2
   exit 255
 }
 trap on_exit EXIT
@@ -84,6 +84,12 @@ case "$mode" in
     [ "$#" -ge 2 ] || usage
     stage="$1"
     shift
+    # The directory must belong to this user (the stage unit hands it over):
+    # the first timer run on 2026-12-20 met a root-owned one and failed.
+    if [ ! -w "$stage" ]; then
+      echo "bank-sync-qonto-import-gate: cannot write $stage as $(id -un); the stamp stays unwritten and the next timer run imports again. bank-sync-qonto-stage.service hands the directory to bank-sync" >&2
+      exit 255
+    fi
     checksums "$stage" "$@" >"$stage/.import.sha256.new"
     mv "$stage/.import.sha256.new" "$stage/.import.sha256"
     echo "bank-sync-qonto-import: every staged CSV imported; stamp $stage/.import.sha256 written"
