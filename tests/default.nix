@@ -239,5 +239,6 @@ in
   rpi3-deploy = import ./test-rpi3-deploy.nix { inherit pkgs self; };
   bench-redact = import ./test-bench-redact.nix { inherit pkgs; };
   bench-run-memory = import ./test-bench-run-memory.nix { inherit pkgs; };
+  bench-watchdog = import ./test-bench-watchdog.nix { inherit pkgs; };
 }
 // (import ./test-scripts.nix { inherit pkgs self; })
