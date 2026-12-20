@@ -2929,6 +2929,29 @@
               touch $out
             '';
 
+        # The cleanup ahead of NixOS' binsh activation snippet: a stale
+        # directory at /.bin.tmp made the snippet fail at every switch of
+        # evo-x2 from 2026-12-19 01:37 to 2026-12-20 (the link landed
+        # inside the directory and the mv failed). The fixtures pin what
+        # goes (symlinks only), what stays (anything else, named) and that
+        # the cleanup itself never fails the activation.
+        binsh-stale-tmp-selftest =
+          pkgs.runCommand "binsh-stale-tmp-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.findutils
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-binsh-stale-tmp.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/binsh-stale-tmp.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-binsh-stale-tmp.sh"
+              touch $out
+            '';
+
         # The polkit agent verdict of the collector, deploy.sh's heal and the
         # post-deploy battery: the session-bus name probe it replaced could
         # not pass (libpolkit-agent takes no session-bus name: 19 FAIL, 3 SKIP,
