@@ -1974,6 +1974,15 @@ eval_case homeassistant shelly-dropped fail 'services.home-assistant: extraCompo
   'sed:modules/nixos/services/home-assistant.nix:/^            "shelly"$/d'
 eval_case homeassistant xiaomi-ble-dropped fail 'extraComponents must carry "xiaomi_ble"' \
   'sed:modules/nixos/services/home-assistant.nix:/^            "xiaomi_ble"$/d'
+# The way the monitor is read (mode and interval) must reach the unit of
+# Home Assistant: the library reads it from the environment when imported.
+# The second leg sets an interval on evo-x2 first, because the tree leaves
+# the option at its default and a default hands no line to the unit.
+eval_case homeassistant monitor-settings-dropped fail 'does not hand the mode to Home Assistant' \
+  'sed:modules/nixos/services/home-assistant.nix:/XIAOMI_BLE_LYWSD03MMC_MODE=/d'
+eval_case homeassistant monitor-interval-dropped fail 'does not hand the poll interval to Home Assistant' \
+  'sed:platforms/nixos/system/configuration.nix:s|xiaomiMonitor.enable = true;|xiaomiMonitor.enable = true;\n            xiaomiMonitor.pollIntervalSeconds = 300;|' \
+  'sed:modules/nixos/services/home-assistant.nix:/XIAOMI_BLE_LYWSD03MMC_INTERVAL=/d'
 # The HTTP settings belong in the store the unit seeds, never in YAML: an
 # http block in configuration.yaml is staged as a trial that restarts the
 # server onto the default bind five minutes later (Home Assistant 2026.12).
