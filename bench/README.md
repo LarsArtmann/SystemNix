@@ -75,10 +75,41 @@ a btop updating twice a second, a runner and the NetBird client; its README says
 the two apart. One defect of that state fell into the run: the NetBird daemon was restarted
 once by the laptop's watch, which was broken in that generation (explained there).
 
-**Comparing machines.** The suite has measured one machine, in three states. No second machine
-has a run, so no number says how this laptop compares with any other computer: evo-x2 is never
-measured (below), and no other machine has been spared for the forty minutes and the identical
-tool closure. Every comparison in this directory is between states of one machine.
+Raspberry Pi 3 Model B Rev 1.2 (2016), Broadcom BCM2837 (4 cores of Cortex-A53 at 1.2 GHz, `arm64`),
+1 GB of RAM, an SDHC card of 29.7 GiB. It is the fleet's `rpi3-dns`, the BACKUP node of the LAN's DNS
+pair (`docs/services/rpi3-dns.md`), and it keeps serving while a run goes on: nothing is stopped for a
+run, so its rows are this board beside its services, with 230 MiB free.
+
+| Run                                                                                            | System                                                                                                                                                                                  | Manifest rows |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| [`20261219T220016Z-systemnix`](results/rpi3-dns/20261219T220016Z-systemnix/README.md)          | the system deployed from this repository (the generation of 2026-12-09), kernel 6.18.65; a deploy of another session switched it in the middle                                             | 40            |
+| [`20261220T142708Z-systemnix`](results/rpi3-dns/20261220T142708Z-systemnix/README.md)          | the system deployed from this repository (the generation of 2026-12-16), kernel 6.18.65, the same boot of the board                                                                       | 40            |
+
+The first run is the record of an incident: its nineteenth test, `7zip-1`, took 437 MB on a board
+with 250 MiB free, its twentieth filled zram, and the board answered nothing for two hours and four
+minutes; the 17 rows measured before that stand, and its README says which. The second run is the
+first clean run of the board (58 min 36 s, no row with a non-zero exit, its DNS answering from the
+first row to the last): 7-Zip at one dictionary of 4 MiB, `stressapptest` on 192 MB, the run in a
+unit capped at 330M beside the watchdog. Both carry the aarch64 build of the pin and the same input
+bytes as the laptop's runs. What the second README says against the laptop's third run: one core of
+the Pi does a third of the laptop's `sysbench cpu` events and its four cores 42%; nbench's integer
+index is 9.5 times lower and its floating-point index 15 times; one thread streams memory 7.7 times
+slower; `xz -9` takes 8.1 times longer on incompressible bytes; UnixBench's index is 6.4 (1 copy)
+and 5.3 (4 copies) times lower; the card reads 23.1 MB/s where the SSD reads 549.5 MB/s. The Pi's
+two runs agree within 2.8% on their single-thread CPU rows and are 8.8% to 14.4% apart on three
+all-thread rows.
+
+**Comparing machines.** The suite has measured two machines: the laptop in three states and the Pi
+in two. A comparison of the two reads a row only where the row means the same on both. The pin and
+the input bytes are the same everywhere; four things are not. (1) The stress-ng rows with `all`,
+`fft` and `matrixprod` are not CPU speed across architectures: a long double is software on arm64
+(the run's README says so). (2) The 7-Zip rows need one dictionary: 7-Zip picks its rows by total
+RAM, so the laptop's runs measured larger dictionaries than the Pi's `BENCH_7ZIP_DICT=22`, and a
+laptop run with that knob is what would compare them. (3) `stressapptest` copies half of `MemTotal`
+by the runner's rule, 3909 MB on the laptop and 192 MB on the Pi, and its rate follows the size.
+(4) UnixBench's file tests and the fio rows read an SSD there and an SD card here. Every other row
+of a Pi README is a comparison of two machines, and each Pi README also says how far apart the Pi's
+own two runs are. evo-x2 is never measured (below).
 
 ## Build the toolchain
 
@@ -120,9 +151,13 @@ rpi3-dns runs name them in `environment/toolchain.txt`. The two closures togethe
 ## Run a machine
 
 1. Get the identical tool closure onto the target, so the results stay comparable:
-   `nix copy --to ssh://root@<address> $(nix build ./bench/toolchain --no-link --print-out-paths)`.
-   If `nix copy` cannot start the remote store, use the export form:
+   `nix copy --to ssh-ng://root@<address> $(nix build ./bench/toolchain --no-link --print-out-paths)`
+   (the `ssh-ng://` store; the `ssh://` one sends `--serve` to a nix 2.35.6 daemon, which answers
+   `unrecognised flag '--serve'`). If `nix copy` cannot start the remote store, use the export form:
    `nix-store --export $(nix-store -qR <path>) | ssh root@<address> 'PATH=/run/current-system/sw/bin:$PATH nix-store --import'`.
+   Then hold the closure on the target, or its next garbage collection deletes it:
+   `nix-store --add-root /root/bench-tools -r <path>` for each of the two paths (on the Pi its
+   `nix-gc.timer` removed the toolchain at 06:02 on 2026-12-20, five hours after the first run).
 2. On the target, as root:
    `PATH=/nix/store/<hash>-bench-tools/bin:$PATH BENCH_NO_NIX=1 ./bench-run -o /root/<machine>-<timestamp> -d /dev/<disk>`
 3. Categories are `cpu memory crypto compress mixed disk long`. Without a test list every test
@@ -143,18 +178,72 @@ rpi3-dns runs name them in `environment/toolchain.txt`. The two closures togethe
 
 With nix and internet on the target, `./bench-run` alone also works: it wraps itself in
 `nix shell`. The tools then follow the target's nixpkgs, the closure differs from the recorded
-runs, and `environment/toolchain.txt` shows that.
+runs, and `environment/toolchain.txt` shows that. Never on a board with little memory: there every
+call carries `BENCH_NO_NIX=1` (below).
 
 The core closure is 452 MB and the UnixBench extra 487 MB. On a live system they land in the
 RAM-backed store, so stop the desktop first (`systemctl isolate multi-user.target`) when the
 machine has little RAM.
+
+**A board with little memory** (1 GB, or under 300 MiB free beside its services). rpi3-dns paid for
+these rules with two nights of outage in one: each one silenced the LAN's backup DNS node for two
+hours.
+
+- **Every call of the runner carries `BENCH_NO_NIX=1`**, `--help` and `--list` included. Without it
+  the runner wraps itself in `nix shell --impure nixpkgs#sysbench`, and nix evaluating nixpkgs on
+  such a board takes all of its memory: on the Pi, at 03:46:55 on 2026-12-20, the journal went
+  silent at 03:50:38 and the kernel's OOM killer ended it at 06:02:23 (`nix`, 314 MB resident).
+  `--help` and `--list` no longer wrap; nothing named `nix` runs on such a board outside a unit with
+  `MemoryMax`, the receiving end of the copy included.
+- **The run is a unit with a net no test reaches**, and one test that dies at the net is a row with
+  its exit code, not the end of the run:
+  `systemd-run --unit=bench-run -p MemoryMax=330M -p MemorySwapMax=64M -p OOMPolicy=continue -p OOMScoreAdjust=1000 /run/current-system/sw/bin/bash <launcher>`
+  (the launcher puts the two tool paths on PATH and exports `BENCH_NO_NIX=1`).
+- **The watchdog starts first, as its own unit**:
+  `systemd-run --unit=bench-watchdog /run/current-system/sw/bin/bash /root/bench-watchdog.sh`.
+  A unit's limit alone does not keep the board answering: in the first incident the test stayed
+  under `MemoryMax=600M` and the board thrashed for two hours all the same, because the limit counts
+  the unit's own resident memory while the kernel feeds it from the page cache of everything else.
+  The watchdog reads what the whole board has left, every two seconds, and kills the run's cgroup
+  when `MemAvailable` is under 70 MiB and `SwapFree` under 60 MiB for three readings. A guard on
+  another machine cannot do that: ssh does not get into a board in that state.
+- **The two tests that size themselves are sized to what is free**: `BENCH_7ZIP_DICT=22` (7-Zip
+  sizes its benchmark by the machine's TOTAL RAM: 437 MB at one thread on a 1 GB board, 57 MB at
+  dictionary 22) and `BENCH_SATM_MB` (the runner's rule is half of `MemTotal`, 442 MB on the Pi;
+  192 there).
+
+What the tests hold, measured beside them on 2026-12-20 (x86_64, the same tool versions, resident
+set at its largest):
+
+| Test                                            | Holds                           |
+| ----------------------------------------------- | ------------------------------- |
+| `xz -9 -T1` on the 16 MiB inputs                | 208 MB, the largest of the suite |
+| `zstd -19 -T1`                                  | 114 MB                          |
+| `zstd -b1 -b3 -b9 -b19`                         | 121 MB                          |
+| `stress-ng --stream` (1 or 4 workers)           | about 110 MB                    |
+| `7zz b` at its own choice, on a 1 GB board      | 419 to 437 MB (1 thread), 895 MB (4) |
+| `7zz b -md=22`                                  | 57 MB (1 thread), 117 to 130 MB (4) |
+| `stressapptest -M 192` on the Pi                | 201 MiB resident, 25 MiB in swap |
+| `xz -1 -T1`, `zstd -1 -T1`                      | 9 MB, 15 MB                     |
+| `gzip -6`, `bzip2 -9`, `nbench`                 | 2 MB, 7 MB, 3 MB                |
+| `stress-ng --memcpy`                            | 19 MB                           |
+
+A net is sized to what the board has free and what its largest test holds: 330M on the Pi, whose
+largest test peaked at 239 MiB. One such net shapes what it holds back: UnixBench's four-copy file
+copy waited for the card through the page cache of a 330M unit and read half of what it read in a
+600M one (the second run's README says it).
 
 ## Compare runs only when
 
 - `environment/toolchain-pin.txt` names the same nixpkgs revision,
 - `manifest.tsv` lists the same tests,
 - the machine ran on mains (last column of `freq-temp.log`),
-- durations are read as whole seconds: 0 means under one second.
+- durations are read as whole seconds: 0 means under one second,
+- a row that another run's row is held against comes from where both boards had their memory: the
+  run's README says which rows stand and which were measured in or after a storm,
+- across two machines or two settings, only rows that mean the same on both (the stress-ng rows with
+  `all`, `fft` and `matrixprod` across architectures, the 7-Zip rows at two dictionaries, and
+  `stressapptest` at two region sizes do not).
 
 ## Do not
 
@@ -170,6 +259,16 @@ machine has little RAM.
   row by 23:21:54. The one-hour timeout of the test reached it at 01:20:27, after 7581 s. The
   runner skips the test on such a board now (above); the 39 other tests of that run left the node
   answering.
+- **Do not call the runner on a board with little memory without `BENCH_NO_NIX=1`, not even for
+  `--help`.** On 2026-12-20 at 03:46:55 `/root/bench-run --help` on the Pi wrapped itself in
+  `nix shell --impure nixpkgs#sysbench`: nix evaluated nixpkgs on the board, its keepalived went
+  FAULT at 03:49:36, its journal is silent from 03:50:38 to 06:02:19, and only the kernel's OOM
+  killer ended it, at 06:02:23. Two hours and twelve minutes, for a usage text. The runner answers
+  `--help` and `--list` without nix since.
+- **Do not trust a unit's `MemoryMax` to keep a board answering, and do not put the run's guard on
+  another machine.** The first incident stayed under its limit and thrashed anyway; every guard that
+  reached the board through ssh ended at its first ssh failure. `bench-watchdog.sh` runs on the
+  board, forks nothing, and needs no connection.
 - **Do not edit a runner while a run is executing it.** Bash reads scripts incrementally; the
   2026-12-11 smoke run ended in `cho: command not found` and no summary after an edit.
 
@@ -181,3 +280,10 @@ declared before it is exported): every test registration is identical. It has no
 so BuildFlow's shfmt and shellcheck steps do not see it: run `shellcheck bench/bench-run` and
 `bench-run --list` after an edit. The copies inside the runs are the ones that produced them
 and never change.
+
+What the maintained runner has beyond the copy inside the Pi's first run (2026-12-20): a memory
+floor for `7zip-max` (the test is skipped on a board that cannot hold it), `BENCH_7ZIP_DICT`, and
+`--help` and `--list` that no longer start `nix shell`. Beyond the copy inside its second run:
+nothing; that run's copy is the maintained one. `bench-watchdog.sh` is new beside it, and
+`compare-installer-vs-nixos.sh` names each run's disk from its own fio file since 2026-12-20
+(`/dev/sda` in the laptop's runs, `/dev/mmcblk0` in the Pi's).
