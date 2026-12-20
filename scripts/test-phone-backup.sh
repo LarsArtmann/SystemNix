@@ -889,6 +889,19 @@ case_discover_noise() {
   out_has "CLEAN: ${#BASE_FILES[@]} files" "and it is clean"
 }
 
+case_hidden_appdir() {
+  echo "hidden_appdir: a phone that keeps even the list of its app directories from adb is Android's rule too, not a gap in the copy"
+  new_case hidden_appdir
+  printf '%s\n' "Android/data" >"$CASE_DIR/hidden.txt"
+  run_backup
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_dest || return 0
+  out_has "1 path(s) under Android/data or Android/obb were kept from adb while listing" "the summary counts the app directory"
+  out_has "CLEAN: $(( ${#BASE_FILES[@]} - 2 )) files" "every file the phone lists is on the pool"
+  expect_no_file "$DEST/files/Android/data/com.ok/files/cache/a.bin" "nothing under it is claimed"
+  file_has "/sdcard/Android/data" "$DEST/_meta/unlistable.txt" "unlistable.txt names the app directory"
+}
+
 case_vanished() {
   echo "vanished: a file that disappears from the phone during the run is reported, not missed"
   new_case vanished
@@ -1104,6 +1117,7 @@ run_case() {
   stall) case_stall ;;
   listing_stall) case_listing_stall ;;
   discover_noise) case_discover_noise ;;
+  hidden_appdir) case_hidden_appdir ;;
   incremental) case_incremental ;;
   resume) case_resume ;;
   vanished) case_vanished ;;
@@ -1132,6 +1146,7 @@ ALL_CASES=(
   stall
   listing_stall
   discover_noise
+  hidden_appdir
   incremental
   resume
   vanished
@@ -1208,6 +1223,7 @@ run_mutations() {
   mutate 's/^  \[ "\$listing_status" -ne 99 \] || listing_stalled "\$unit"$/  :/' listing_stall "the watchdog over a listing of the phone" "the stopped run: exit code 1"
   # shellcheck disable=SC2016
   mutate 's/^  \[ -z "\$LISTING_NOISE_LINE" \]$/  return 0/' discover_noise "treating a message of the phone while its entries were listed as the end of that listing" "the run with a listing that is not whole: exit code 1"
+  mutate 's/^  Android\/data | Android\/data\/\* | Android\/obb | Android\/obb\/\*) UNREADABLE_APP/  Android\/data\/* | Android\/obb\/*) UNREADABLE_APP/' hidden_appdir "counting the app directories themselves as Android's rule" "exit code 0"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
   sed 's|^# What it copies:|# What it copies (control):|' "$BACKUP_SCRIPT" >"$control"
