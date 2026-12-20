@@ -138,4 +138,25 @@ bash "$GATE" stamp "$stage" >/dev/null 2>&1
 [ "$?" -eq 255 ] || fail "stamp without files must fail loudly"
 ok "a mis-wired command line: fail (exit 255) with the usage"
 
-echo "bank-sync-qonto-import-gate selftest: ${#PASS[@]} of 11 checks passed"
+# 11. A stage dir this user cannot write (the root-owned one the first
+#     timer run met, 2026-12-20): the stamp names it and fails (255),
+#     never a silent success. Root writes everywhere, so root skips this.
+if [ "$(id -u)" -eq 0 ]; then
+  echo "SKIP an unwritable stage dir (running as root: every directory is writable)"
+else
+  locked="$scratch/locked"
+  mkdir -p "$locked"
+  cp "$stage/a.csv" "$locked/"
+  chmod 0555 "$locked"
+  ERR="$(bash "$GATE" stamp "$locked" a.csv 2>&1 >/dev/null)"
+  RC=$?
+  chmod 755 "$locked"
+  [ "$RC" -eq 255 ] || fail "an unwritable stage dir must fail the stamp (exit $RC)"
+  if [[ "$ERR" != *"cannot write $locked"* ]]; then
+    fail "the stamp must name the unwritable directory (got: $ERR)"
+  fi
+  [ ! -e "$locked/.import.sha256" ] || fail "no stamp may exist for an unwritable directory"
+  ok "an unwritable stage dir: the stamp names it and fails (exit 255)"
+fi
+
+echo "bank-sync-qonto-import-gate selftest: ${#PASS[@]} of 11 checks passed (12 when not root)"
