@@ -802,10 +802,14 @@
                   ;;
                 */find*)
                   if [ -e "$STATE" ]; then
-                    printf '\r\n{"returnValue":true,"results":[{"clientKey":"%s"}]}\r\n' "$(cat "$STATE")"
+                    printf '\r\n{"returnValue":true,"results":[{"_id":"OURID","clientKey":"%s"}]}\r\n' "$(cat "$STATE")"
                   else
                     printf '\r\n{"returnValue":true,"results":[]}\r\n'
                   fi
+                  ;;
+                */del*)
+                  unlink "$STATE"
+                  printf '{}\r\n{"returnValue":true,"results":[]}\r\n'
                   ;;
                 *)
                   echo "unexpected" >&2
@@ -819,6 +823,51 @@
               SYSCTL
               chmod +x "$scratch/bin/"* "$scratch/systemctl-dir/systemctl"
               export LOG="$scratch/ssh.log" STATE="$scratch/state"
+              # The television's websocket (2026-12-20): the hello every client sends
+              # first, answered like webOS 6.5.3 answers it, without a key.
+              cat > "$scratch/fake-hello.py" <<'HELLO'
+              import json, socket, sys, threading
+
+              def serve(connection):
+                  try:
+                      data = b""
+                      while b"\r\n\r\n" not in data:
+                          piece = connection.recv(4096)
+                          if not piece:
+                              return
+                          data += piece
+                      connection.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+                      head = connection.recv(2)
+                      remaining = (head[1] & 0x7F) + 4
+                      while remaining > 0:
+                          remaining -= len(connection.recv(remaining))
+                      payload = json.dumps({"id": "hello", "type": "hello", "payload": {
+                          "deviceOS": "webOS", "deviceOSReleaseVersion": "6.5.3", "deviceType": "tv",
+                          "deviceUUID": "c8f34a2a-3221-1b64-16c3-8556b40ab54e"}}).encode()
+                      connection.sendall(bytes([0x81, len(payload)]) + payload)
+                      connection.settimeout(5)
+                      connection.recv(1024)
+                  except OSError:
+                      pass
+                  finally:
+                      connection.close()
+
+              listener = socket.socket()
+              listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+              listener.bind(("127.0.0.1", int(sys.argv[1])))
+              listener.listen(8)
+              while True:
+                  connection, _ = listener.accept()
+                  threading.Thread(target=serve, args=(connection,), daemon=True).start()
+              HELLO
+              hello_port=48300
+              "$python" "$scratch/fake-hello.py" "$hello_port" &
+              for attempt in $(seq 1 50); do
+                if "$python" -c "import socket,sys; socket.create_connection(('127.0.0.1', int(sys.argv[1])), 1).close()" "$hello_port" 2>/dev/null; then
+                  break
+                fi
+                sleep 0.1
+              done
 
               # run <wanted exit code> <out file> <args of the step...>: runs the step and fails on another exit code.
               run() {
@@ -832,6 +881,7 @@
                   "$python" "$script" --host 192.168.1.10 --identity /dev/null --fingerprint "$fingerprint" \
                     --title Television --permissions LAUNCH,CONTROL_AUDIO \
                     --ssh "$scratch/bin/ssh" --keyscan "$scratch/bin/ssh-keyscan" --keygen "$scratch/bin/ssh-keygen" \
+                    --hello "127.0.0.1:$hello_port" \
                     "$@" > "$outfile" 2>&1 || status=$?
                 if [ "$status" != "$want" ]; then
                   echo "exit $status, wanted $want"
@@ -860,6 +910,8 @@
               run 0 "$scratch/first.out" "$scratch/first"
               has "$scratch/first.out" "pairing record was written"
               has "$scratch/first.out" "config entry was added"
+              has "$scratch/first.out" "the device id of the television was read"
+              test "$(cat "$scratch/first/television/device_uuid")" = "c8f34a2a-3221-1b64-16c3-8556b40ab54e"
               key=$(cat "$scratch/first/television/client_key")
               test "''${#key}" = 32
               test "$(cat "$scratch/first/television/registered_key")" = "$key"
@@ -873,6 +925,7 @@
               entry = entries[0]
               assert entry["data"] == {"host": "192.168.1.10", "client_secret": sys.argv[2]}, entry
               assert entry["title"] == "Television" and entry["source"] == "user" and entry["disabled_by"] is None
+              assert entry["unique_id"] == "c8f34a2a-3221-1b64-16c3-8556b40ab54e", entry["unique_id"]
               assert len(entry["entry_id"]) == 26 and entry["entry_id"].isalnum(), entry["entry_id"]
               CHECK
               grep -q -- "-a com.webos.service.secondscreen.gateway luna://com.palm.db/put" "$LOG"
@@ -923,6 +976,67 @@
               run 1 "$scratch/broken.out" "$scratch/broken"
               has "$scratch/broken.out" "nothing was changed"
               test "$(cat "$scratch/broken/.storage/core.config_entries")" = "not json"
+              # An entry from before the step read the device id (the first live pairing,
+              # 2026-12-19): the next run reads it, the entry carries it, Home Assistant is
+              # stopped and started to load it.
+              cp -r "$scratch/first" "$scratch/legacy"
+              unlink "$scratch/legacy/television/device_uuid"
+              "$python" - "$scratch/legacy/.storage/core.config_entries" <<'LEGACY'
+              import json, sys
+              path = sys.argv[1]
+              document = json.load(open(path))
+              for entry in document["data"]["entries"]:
+                  entry["unique_id"] = None
+              json.dump(document, open(path, "w"), indent=2)
+              LEGACY
+              : > "$LOG"
+              run 0 "$scratch/legacy.out" "$scratch/legacy" --around-service home-assistant.service
+              has "$scratch/legacy.out" "the device id of the television was read"
+              has "$scratch/legacy.out" "the config entry now carries the television's device id"
+              has "$scratch/legacy.out" "was stopped and started"
+              test "$(cat "$scratch/legacy/television/device_uuid")" = "c8f34a2a-3221-1b64-16c3-8556b40ab54e"
+              grep -q '"unique_id": "c8f34a2a-3221-1b64-16c3-8556b40ab54e"' "$scratch/legacy/.storage/core.config_entries"
+              test "$(grep -c '^systemctl start home-assistant.service$' "$LOG")" = 1
+
+              # A television whose websocket does not answer: the pairing goes ahead
+              # without the device id, and the next run reads it.
+              run 0 "$scratch/nohello.out" "$scratch/nohello" --hello 127.0.0.1:1
+              has "$scratch/nohello.out" "pairing record was written"
+              has "$scratch/nohello.out" "the device id of the television was not read"
+              test ! -e "$scratch/nohello/television/device_uuid"
+              grep -q '"unique_id": null' "$scratch/nohello/.storage/core.config_entries"
+              run 0 "$scratch/nohello2.out" "$scratch/nohello" --around-service home-assistant.service
+              has "$scratch/nohello2.out" "the device id of the television was read"
+              has "$scratch/nohello2.out" "now carries the television's device id"
+
+              # Starting over (2026-12-20, a key that a session printed): the record of
+              # the old key is deleted on the television, a new key is made and paired, the
+              # entry carries it, and Home Assistant is stopped before the deletion and
+              # started after the write.
+              oldkey=$(cat "$scratch/first/television/client_key")
+              : > "$LOG"
+              run 0 "$scratch/forget.out" "$scratch/first" --forget --around-service home-assistant.service
+              has "$scratch/forget.out" "1 pairing record(s) of the old key were deleted from the television's store"
+              has "$scratch/forget.out" "pairing record was written into the television's store"
+              has "$scratch/forget.out" "the config entry now carries the television's key"
+              has "$scratch/forget.out" "was stopped and started"
+              newkey=$(cat "$scratch/first/television/client_key")
+              test "''${#newkey}" = 32
+              test "$newkey" != "$oldkey"
+              test "$(cat "$scratch/first/television/registered_key")" = "$newkey"
+              grep -q "\"client_secret\": \"$newkey\"" "$scratch/first/.storage/core.config_entries"
+              grep -q -- "luna://com.palm.db/del" "$LOG"
+              test "$(grep -c '^systemctl start home-assistant.service$' "$LOG")" = 1
+              test "$(grep -n '^systemctl stop' "$LOG" | cut -d: -f1)" -lt "$(grep -n 'com.palm.db/del' "$LOG" | cut -d: -f1)"
+              test "$(grep -n 'com.palm.db/del' "$LOG" | cut -d: -f1)" -lt "$(grep -n '^systemctl start' "$LOG" | cut -d: -f1)"
+
+              # Starting over against a television that does not answer: nothing was
+              # forgotten, the key stays, Home Assistant is not touched.
+              : > "$LOG"
+              run 0 "$scratch/forgetoff.out" "$scratch/first" --forget --around-service home-assistant.service --keyscan ${pkgs.coreutils}/bin/false
+              has "$scratch/forgetoff.out" "nothing was forgotten and the key stays"
+              test "$(cat "$scratch/first/television/client_key")" = "$newkey"
+              test ! -s "$LOG"
 
               touch $out
             '';
