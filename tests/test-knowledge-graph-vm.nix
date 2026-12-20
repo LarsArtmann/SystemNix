@@ -14,8 +14,10 @@
 #   2. A LAN client gets the index with the title marker: from loopback and
 #      from an address inside the LAN subnet (both sit in the Layer 2 bypass).
 #   3. file_server semantics: a nested page, a directory index and a data
-#      file serve; a missing path answers 404 (its status is pinned, its
-#      body is not: the edge answers it with the site's index page).
+#      file serve; a missing path answers 404 with the branded not-found
+#      page, never the site's own index (the edge's error routes belong to
+#      the whole listener, so the catch-alls' handler answers this site and
+#      must carry its own root).
 #   4. An EXTERNAL client never reaches the root directly: with the auth
 #      gateway up it is sent to sign in (302), with the gateway down it gets
 #      an error status, never protected content.
@@ -23,6 +25,8 @@
 #      gateway is down.
 #   6. The split-horizon mirror serves the same root under the cloud zone
 #      (one dual-SAN leaf).
+#   7. The same page answers a missing path everywhere the listener's error
+#      route runs: on both catch-alls themselves and on the cloud mirror.
 {
   pkgs,
   inputs,
@@ -38,6 +42,10 @@ let
 
   titleMarker = "<title>Knowledge Graph</title>";
   testDomain = "cloud.test";
+  # The heading of the not-found page caddy.nix renders (notFoundRoot): the
+  # branded page is a caddy module concern, so the marker is shared by every
+  # site this test asks for a missing path.
+  notFoundMarker = "No service at this address";
 
   # Throwaway CA standing in for the sops'd dnsblockd CA (caddy-mint
   # fixture); installed over the mock-sops placeholders before the mint runs.
@@ -233,12 +241,18 @@ in
     assert code == "200" and "fixture-person-page" in body, "directory index: " + code + " " + body[:120]
     code, body, _ = fetch("knowledge.home.lan", "/graph.json")
     assert code == "200" and '"fixture":"graph"' in body, "data file: " + code + " " + body[:120]
-    code, body, _ = fetch("knowledge.home.lan", "/missing.html")
+    code, body, headers = fetch("knowledge.home.lan", "/missing.html")
     assert code == "404", "a missing path must answer 404, got " + code
-    # The status is the contract; the body is not pinned: today the edge
-    # answers unknown paths with the site's index page under the 404
-    # status (also live for catalog.home.lan), and that is not this
-    # module's doing.
+    # The branded not-found page, never the site's own index. handle_errors
+    # routes belong to the whole listener: a site that serves files without a
+    # handler of its own is answered by the catch-alls' handler, which read
+    # THIS site's root until 2026-12-20 (the index page under the 404).
+    assert notFoundMarker in body, "a missing path lacks the branded not-found page: " + body[:200]
+    assert marker not in body, "a missing path answered the site's own index page under the 404"
+    assert "fixture-index-page" not in body, "a missing path answered the site's own index page under the 404"
+    # Not asserted: which of the site's headers the error route carries. It
+    # runs outside the site's directive chain. The line is for the log.
+    print("knowledge.home.lan 404 response headers:\n" + headers)
 
     # 4. External client: the gateway decides, never the file_server ------
     machine.succeed("ip addr add 203.0.113.10/32 dev lo")
@@ -262,5 +276,16 @@ in
     code, body, _ = fetch("knowledge.${testDomain}")
     assert code == "200", "the cloud-zone mirror answered " + code
     assert marker in body, "the cloud-zone mirror lacks the title marker"
+
+    # 7. One error route for the whole listener ----------------------------
+    # Both catch-alls carry the 404 handler and the cloud mirror has none of
+    # its own: all three answer the same page. An unknown host is the
+    # catch-all's own request, so the root inside the handler must not have
+    # changed its answer.
+    for host in ("no-such-site.home.lan", "knowledge.${testDomain}", "no-such-site.${testDomain}"):
+        code, body, _ = fetch(host, "/missing.html")
+        assert code == "404", host + " /missing.html answered " + code
+        assert notFoundMarker in body, host + " /missing.html lacks the branded not-found page: " + body[:200]
+        assert marker not in body, host + " /missing.html answered the knowledge index under the 404"
   '';
 }
