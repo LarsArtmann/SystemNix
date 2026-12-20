@@ -94,7 +94,8 @@
 1. `dns-blocker`: fail the evaluation when a blocklist row normalizes to one label, with an allowlist for the rows kept on purpose. Impact High, effort S to M, Quality. New row in `docs/todo/services.md` and the queue.
 2. `rpi3-dns: give the Pi a way out of a stall that only a power pull ends`: now carries the second occurrence. Impact High (failover peer), effort M, Bug. Row open since 2026-12-06, `docs/todo/stability.md`.
 3. dnsblockd upstream: keep the leading `www.` on a row that would normalize to one label. Impact High, effort M, Bug. Row filed 2026-12-19, `docs/todo/upstream.md`.
-4. `Storm-downgrade the ss-parse smoke probes` and 5. `post-deploy-check: split "not listening" from "non-loopback bind"`: both carry the third occurrence. Impact High (every deploy), effort S and M, Bug. Rows in `docs/todo/pipeline.md`.
+4. `Storm-downgrade the ss-parse smoke probes`: carries the third occurrence (2026-12-19 18:57). Impact High (every deploy), effort S, Bug. Row in `docs/todo/pipeline.md`, open since 2026-10-10.
+5. `post-deploy-check: split "not listening" from "non-loopback bind"`: carries the third occurrence (2026-12-19 18:57). Impact High (every deploy), effort M, Bug. Row in `docs/todo/pipeline.md`, open since 2026-10-25.
 6. Decide `.local` (question 2); if it is to resolve, add `local` to the whitelist and move the pin to 83. Impact Medium, effort S, Decision. Not filed: it is the owner's answer and named in the upstream row.
 7. Run the runbook's "Verify after a deploy" list for generation 13 once the benchmark units are gone. Impact Medium, effort S, Documentation. Part of the Pi-stall row's follow-up; not filed separately.
 
