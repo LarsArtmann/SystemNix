@@ -628,7 +628,7 @@ EOF
     check "no multi-unit stop call" "! grep -E '^stop [^ ]+ [^ ]+$' $STUB_DIR/calls.log | grep -q ."
     if [ "$HOST" = 1 ]; then
       check "host shape: NO socket or sacrifice unit call on a memory trip" "! grep -q 'fastflowlm' $STUB_DIR/calls.log"
-      check "host shape: truthful action wording (no 'sockets + sacrifice units stopped')" "grep -q 'action taken: I/O churn units only (no socket or sacrifice unit is configured: observe-only mode) (trip #1, zone 1)' '$SIM/out' && ! grep -q 'stopping sockets' '$SIM/out' && grep -q 'stopping the I/O churn units to relieve pressure' '$SIM/out'"
+      check "host shape: truthful action wording (no 'sockets + sacrifice units stopped'; memoryKill configured)" "grep -q 'action taken: I/O churn units + largest-cgroup memory kill (no socket or sacrifice unit is configured) (trip #1, zone 1)' '$SIM/out' && ! grep -q 'stopping sockets' '$SIM/out' && grep -q 'attempting the largest-cgroup memory kill' '$SIM/out'"
       check "host shape: no is-active probe (nothing managed)" "! grep -q '^is-active' $STUB_DIR/calls.log"
     else
       check "socket stop is ONE unit per call" "has_call 'stop $SOCKET_UNITS'"
