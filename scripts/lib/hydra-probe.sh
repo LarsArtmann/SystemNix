@@ -56,7 +56,7 @@ hydra_errored_jobset_names() {
     /^hydra_jobset_error\{/ {
       line = $0
       name = line
-      sub(/^.*name="/ "", name)
+      sub(/^.*name="/, "", name)
       sub(/".*$/, "", name)
       message = ""
       if (match(line, /message="/)) {
