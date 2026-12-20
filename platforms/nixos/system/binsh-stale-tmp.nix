@@ -21,21 +21,26 @@ let
   };
 in
 {
-  system.activationScripts.binshStaleTmp = lib.stringAfter [ "stdio" ] ''
-    ${lib.getExe cleanup} /
-  '';
-  system.activationScripts.binsh.deps = [ "binshStaleTmp" ];
+  # Everything under one explicit `config`: a module that mixes a top-level
+  # `config` attribute with bare attribute paths fails the module system's
+  # shape check ("unsupported attribute `system`").
+  config = {
+    system.activationScripts.binshStaleTmp = lib.stringAfter [ "stdio" ] ''
+      ${lib.getExe cleanup} /
+    '';
+    system.activationScripts.binsh.deps = [ "binshStaleTmp" ];
 
-  # `system.activationScripts` is a free attrset: were upstream to rename its
-  # snippet, the deps line above would silently mint an orphan named binsh
-  # and order nothing. The pin is the mechanism this cleanup serves: the
-  # snippet still goes through /.bin.tmp.
-  config.assertions = lib.optional config.environment.createBinSh {
-    assertion = lib.hasInfix "/.bin.tmp" config.system.activationScripts.binsh.text;
-    message = ''
-      binsh-stale-tmp: NixOS' binsh activation snippet no longer uses /.bin.tmp, so the cleanup in
-      platforms/nixos/system/binsh-stale-tmp.nix targets a name that moved (and its deps line
-      may be ordering an orphan). Read nixos/modules/config/shells-environment.nix, then update
-      or remove that module and scripts/lib/binsh-stale-tmp.sh.'';
+    # `system.activationScripts` is a free attrset: were upstream to rename its
+    # snippet, the deps line above would silently mint an orphan named binsh
+    # and order nothing. The pin is the mechanism this cleanup serves: the
+    # snippet still goes through /.bin.tmp.
+    assertions = lib.optional config.environment.createBinSh {
+      assertion = lib.hasInfix "/.bin.tmp" config.system.activationScripts.binsh.text;
+      message = ''
+        binsh-stale-tmp: NixOS' binsh activation snippet no longer uses /.bin.tmp, so the cleanup in
+        platforms/nixos/system/binsh-stale-tmp.nix targets a name that moved (and its deps line
+        may be ordering an orphan). Read nixos/modules/config/shells-environment.nix, then update
+        or remove that module and scripts/lib/binsh-stale-tmp.sh.'';
+    };
   };
 }
