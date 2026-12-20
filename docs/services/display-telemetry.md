@@ -99,7 +99,7 @@ Schema 1. A sample taken while the monitor was in standby (2026-12-14 23:19):
 | `sensor.monitor_picture_mode` | LG's picture mode (VCP `0x15`), `custom` on this monitor |
 | `sensor.monitor_firmware` | the firmware level (VCP `0xC9`), `3.2` |
 | `sensor.monitor_usage_hours` | the monitor's usage counter in hours (VCP `0xC0`). It is not "hours showing": it rose by two in ten hours of 2026-12-14 of which the monitor showed a picture for under two |
-| `sensor.tv_state` | the same classification for the television, from the kernel's view alone (its DDC/CI does not answer on this link) |
+| `sensor.tv_state` | the same classification for the television: from the kernel's view of its connector (its DDC/CI does not answer on this link) and, since 2026-12-20, from the set's media player (`media_player.television`, `services.home-assistant.displays.tvEntity`). With "Turn On Via WiFi" on in the set's network settings its connector stays connected in standby, so the player decides between `showing` and `asleep` |
 
 `monitor_state` and `tv_state` are decided top down, and the first line that matches wins:
 
@@ -107,9 +107,9 @@ Schema 1. A sample taken while the monitor was in standby (2026-12-14 23:19):
 | ----- | ---- |
 | `absent` | the connector is not connected |
 | `blank` | connected, and the desktop does not drive it (`enabled` false, or `dpms` not `On`) |
-| `showing` | the desktop drives it and the display shows this host: with DDC/CI, power mode `on` on a DisplayPort input; without, the kernel's view alone |
+| `showing` | the desktop drives it and the display shows this host: with DDC/CI, power mode `on` on a DisplayPort input; without, the kernel's view alone, and for the television also a media player that is missing or reads `on` |
 | `other-input` | the display is on and shows another device's input |
-| `asleep` | the desktop drives it and the display ignores it (standby, or off at its own button) |
+| `asleep` | the desktop drives it and the display ignores it (standby, or off at its own button); for the television since 2026-12-20, while its media player reads `off` or `unavailable` |
 | `unreadable` | the desktop drives it and the sampler cannot ask: `ddc_error` is `permission` or `no-bus`, a fault of this host |
 | `silent` | the desktop drives it, the bus is open, and the display does not answer |
 
