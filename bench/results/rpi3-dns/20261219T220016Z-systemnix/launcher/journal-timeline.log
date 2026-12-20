@@ -1,0 +1,80 @@
+kernel lines about memory or killed processes, 2026-12-19 22:58:00 to 2026-12-20 02:15:00:
+(end of those)
+first and last hung-task line:
+2026-12-20T01:20:30+01:00 rpi3-dns kernel: INFO: task kworker/3:3:388206 blocked for more than 120 seconds.
+2026-12-20T01:20:32+01:00 rpi3-dns kernel: INFO: task kworker/3:3:388206 blocked for more than 1087 seconds.
+journal entries about dnsblockd, keepalived or oomd, 2026-12-19 22:58:00 to 2026-12-20 02:15:00:
+2026-12-20T01:31:50+01:00 | dnsblockd[252089]: time=2026-12-20T01:31:50.555+01:00 level=WARN msg="batch writer: flush took longer than flush interval" elapsed=1.677631429s batch_size=1 flush_interval=1s
+2026-12-20T01:33:10+01:00 | dnsblockd[252089]: time=2026-12-20T01:33:10.596+01:00 level=WARN msg="batch writer: flush took longer than flush interval" elapsed=2.719003628s batch_size=1 flush_interval=1s
+2026-12-20T01:33:15+01:00 | dnsblockd[252089]: time=2026-12-20T01:33:15.383+01:00 level=WARN msg="batch writer: flush took longer than flush interval" elapsed=2.505872799s batch_size=1 flush_interval=1s
+2026-12-20T01:33:24+01:00 | dnsblockd[252089]: time=2026-12-20T01:33:24.232+01:00 level=WARN msg="batch writer: flush took longer than flush interval" elapsed=1.206784816s batch_size=1 flush_interval=1s
+2026-12-20T01:33:39+01:00 | switch-to-configuration[397242]: stopping the following units: dnsblockd-attach-ip.service, dnsblockd.service, keepalived.service, kmod-static-nodes.service, logrotate-checkconf.serv
+2026-12-20T01:33:39+01:00 | dnsblockd[252089]: time=2026-12-20T01:33:39.456+01:00 level=INFO msg="received signal, shutting down" signal=terminated
+2026-12-20T01:33:40+01:00 | dnsblockd[252089]: time=2026-12-20T01:33:40.333+01:00 level=INFO msg="stopped data retention cleanup loop"
+2026-12-20T01:33:40+01:00 | dnsblockd[252089]: time=2026-12-20T01:33:40.640+01:00 level=WARN msg="tracking database health check failed" error="sql: database is closed"
+2026-12-20T01:33:40+01:00 | systemd[1]: keepalived.service: Deactivated successfully.
+2026-12-20T01:33:40+01:00 | systemd[1]: keepalived.service: Consumed 4h 6min 56.048s CPU time over 5d 8h 5min 33.539s wall clock time, 20.4M memory peak, 3.4M memory swap peak, 18.6G read from disk, 4.3M writte
+2026-12-20T01:33:41+01:00 | dnsblockd[252089]: time=2026-12-20T01:33:41.595+01:00 level=INFO msg="DNS server stopped"
+2026-12-20T01:33:42+01:00 | systemd[1]: dnsblockd.service: Deactivated successfully.
+2026-12-20T01:33:42+01:00 | systemd[1]: dnsblockd.service: Consumed 1h 56min 48.580s CPU time over 2d 14h 23min 11.792s wall clock time, 492.2M memory peak, 366.3M memory swap peak, 31.3G read from disk, 5.3G w
+2026-12-20T01:33:42+01:00 | systemd[1]: dnsblockd-attach-ip.service: Deactivated successfully.
+2026-12-20T01:33:42+01:00 | systemd[1]: Stopped Attach dnsblockd block IP to eth0.
+2026-12-20T01:34:17+01:00 | switch-to-configuration[397242]: starting the following units: dnsblockd-attach-ip.service, dnsblockd.service, keepalived.service, kmod-static-nodes.service, logrotate-checkconf.serv
+2026-12-20T01:34:19+01:00 | systemd[1]: Starting Attach dnsblockd block IP to eth0...
+2026-12-20T01:34:20+01:00 | dnsblockd-attach-ip[398303]: IP 192.168.1.151 already attached to eth0
+2026-12-20T01:34:20+01:00 | systemd[1]: Finished Attach dnsblockd block IP to eth0.
+2026-12-20T01:34:20+01:00 | Keepalived[398320]: WARNING - keepalived was built for newer Linux 7.3.0, running on Linux 6.18.65 #1-NixOS SMP PREEMPT @315532800
+2026-12-20T01:34:20+01:00 | Keepalived[398320]: Command line: '/nix/store/inc177hmabj0swslhjb2h45ksbr5cib6-keepalived-2.4.3/bin/keepalived' '-f'
+2026-12-20T01:34:20+01:00 | Keepalived[398320]:               '/run/keepalived/keepalived.conf' '-p' '/run/keepalived.pid'
+2026-12-20T01:34:20+01:00 | Keepalived[398320]: Configuration file /run/keepalived/keepalived.conf
+2026-12-20T01:34:20+01:00 | Keepalived[398346]: NOTICE: setting config option max_auto_priority should result in better keepalived performance
+2026-12-20T01:34:20+01:00 | Keepalived_vrrp[398350]: (/run/keepalived/keepalived.conf: Line 47) Truncating auth_pass to 8 characters
+2026-12-20T01:34:23+01:00 | dnsblockd[398362]: 2026/12/20 01:34:23 INFO loaded config file path=/nix/store/3yqgd99l9nph8iyhhipwyszq3q7b5y1l-dnsblockd-config.yaml
+2026-12-20T01:34:23+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:23.407+01:00 level=INFO msg="startup phase complete" phase=config_load duration_ms=61
+2026-12-20T01:34:23+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:23.410+01:00 level=INFO msg="startup phase complete" phase=otel_setup duration_ms=2
+2026-12-20T01:34:23+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:23.413+01:00 level=INFO msg="loaded categories" source=/nix/store/m3c4fyvp4bibajjjsi78xbvwdqqy3fza-dnsblockd-categories.json categories=20
+2026-12-20T01:34:47+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:47.695+01:00 level=INFO msg="loaded blocklist mapping" source=/nix/store/xa92rii0cwxzylhxzznvwn6lj1wadxky-dns-blocker-processed/mapping.json 
+2026-12-20T01:34:48+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:48.112+01:00 level=WARN msg="config validation warning" rule=low_port severity=warning error="[warning] low_port: low_port conditional valida
+2026-12-20T01:34:48+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:48.177+01:00 level=INFO msg="startup phase complete" phase=extras_and_validation duration_ms=24767
+2026-12-20T01:34:48+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:48.536+01:00 level=INFO msg="loaded temp allowlist" entries=0
+2026-12-20T01:34:48+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:48.690+01:00 level=INFO msg="loaded CA certificate" path=/run/secrets/dnsblockd_ca_cert
+2026-12-20T01:34:48+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:48.896+01:00 level=INFO msg="started data retention cleanup loop" tracks_days=30 metrics_days=90 interval=1h0m0s
+2026-12-20T01:34:48+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:48.900+01:00 level=INFO msg="tracking service initialized" mode=METADATA_ONLY db=/var/lib/dnsblockd/tracking.db batch_size=500 flush_interval
+2026-12-20T01:34:49+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:49.036+01:00 level=INFO msg="data retention cleanup completed" tracks_deleted=0 metrics_deleted=0 duration=139.157535ms
+2026-12-20T01:34:54+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:54.688+01:00 level=INFO msg="DNS server initialized (embedded recursive resolver)" addr=0.0.0.0 port=53 dot_enabled=false dot_port=853 doh_en
+2026-12-20T01:34:54+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:54.750+01:00 level=INFO msg="startup phase complete" phase=server_init duration_ms=6572
+2026-12-20T01:34:54+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:54.874+01:00 level=INFO msg="DNS TCP server starting" addr=0.0.0.0:53
+2026-12-20T01:34:54+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:54.876+01:00 level=INFO msg="DNS UDP server starting" addr=0.0.0.0:53
+2026-12-20T01:34:57+01:00 | dnsblockd[398362]: WARN  [12-20|01:34:57] DNSSEC verify failed (answer)           query=". IN NS" error="context deadline exceeded"
+2026-12-20T01:34:57+01:00 | dnsblockd[398362]: ERROR [12-20|01:34:57] Root servers update failed              error="context deadline exceeded"
+2026-12-20T01:34:58+01:00 | dnsblockd[398362]: INFO  [12-20|01:34:58] Trust anchor status                     keytag=38696 state=VALID firstseen="Fri Dec  4 23:12:57 UTC 2026"
+2026-12-20T01:34:58+01:00 | dnsblockd[398362]: INFO  [12-20|01:34:58] Trust anchor status                     keytag=20326 state=VALID firstseen="Fri Dec  4 23:12:57 UTC 2026"
+2026-12-20T01:34:58+01:00 | dnsblockd[398362]: INFO  [12-20|01:34:58] Trust anchors refreshed                 path=trust-anchor.db nextrefresh="Sun Dec 20 12:34:58 UTC 2026"
+2026-12-20T01:34:59+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:59.876+01:00 level=WARN msg="health probe not ready within startup budget" error="health: await ready: context deadline exceeded"
+2026-12-20T01:34:59+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:59.905+01:00 level=INFO msg="HTTP block page server starting" addr=192.168.1.151:80 version=ab8e8b7
+2026-12-20T01:34:59+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:59.923+01:00 level=INFO msg="HTTPS block page server starting" addr=192.168.1.151:443
+2026-12-20T01:34:59+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:59.923+01:00 level=INFO msg="stats API server starting" addr=127.0.0.1:9090
+2026-12-20T01:34:59+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:59.924+01:00 level=INFO msg="SSE push ticker started" interval=2s
+2026-12-20T01:34:59+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:59.968+01:00 level=INFO msg="startup phase complete" phase=listeners_start duration_ms=5218
+2026-12-20T01:34:59+01:00 | dnsblockd[398362]: time=2026-12-20T01:34:59.974+01:00 level=INFO msg="startup complete" total_duration_ms=36636 start_error=<nil>
+2026-12-20T01:35:01+01:00 | dnsblockd[398362]: time=2026-12-20T01:35:01.401+01:00 level=INFO msg="analytics shadow warmup step complete" shadow=collections duration=1.373422605s ready=true
+2026-12-20T01:35:01+01:00 | dnsblockd[398362]: time=2026-12-20T01:35:01.509+01:00 level=INFO msg="analytics shadow warmup step complete" shadow=reports duration=107.087972ms ready=true
+2026-12-20T01:35:01+01:00 | dnsblockd[398362]: time=2026-12-20T01:35:01.618+01:00 level=INFO msg="analytics shadow warmup step complete" shadow=folds duration=109.143067ms ready=true
+2026-12-20T01:35:01+01:00 | dnsblockd[398362]: time=2026-12-20T01:35:01.618+01:00 level=INFO msg="analytics shadow warmup complete" duration=1.590413172s
+2026-12-20T01:35:34+01:00 | dnsblockd[398362]: time=2026-12-20T01:35:34.222+01:00 level=INFO msg="loaded blocklists" files=23 domains=2168800 duration_ms=39310
+2026-12-20T01:35:34+01:00 | dnsblockd[398362]: time=2026-12-20T01:35:34.778+01:00 level=INFO msg="DNS initial blocklist load complete" entries=2168800 files=23 urls=0 duration_ms=39876
+2026-12-20T02:04:57+01:00 | dnsblockd[398362]: time=2026-12-20T02:04:57.946+01:00 level=WARN msg="batch writer: flush took longer than flush interval" elapsed=1.034014491s batch_size=1 flush_interval=1s
+units now:
+dnsblockd: Sun 2026-12-20 01:34:55 CET success 0 0 0 
+keepalived: Sun 2026-12-20 01:34:20 CET success 0 0 0 
+cgroup memory events of the bench unit if still listed: [not set] [not set] 
+manifest rows 18 to 23:
+stressapptest	2026-12-19T23:08:59+01:00	36	0
+7zip-1	2026-12-19T23:09:35+01:00	271	0
+7zip-max	2026-12-19T23:14:06+01:00	7581	124
+openssl-symmetric	2026-12-20T01:20:29+01:00	110	0
+openssl-asymmetric	2026-12-20T01:22:20+01:00	135	0
+zstd-bench	2026-12-20T01:24:35+01:00	74	0
+freq-temp.log: 1800 samples, hottest 66 C, lowest avg_mhz avg_mhz kHz
+the run's own exit file: bench-run exit 0
+left in /tmp: 37M	/tmp/bench-run-input.ftUr6s 37M	/tmp/bench-run-input.kaiaY3 37M	/tmp/bench-run-input.pJGVeS 

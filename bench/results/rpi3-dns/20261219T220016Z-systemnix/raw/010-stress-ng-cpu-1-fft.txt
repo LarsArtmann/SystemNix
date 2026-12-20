@@ -1,0 +1,18 @@
+$ stress-ng --cpu 1 --cpu-method fft --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-cpu-1-fft.yaml)"
+started: 2026-12-19T23:04:57+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [388729] setting to a 30 secs run per stressor
+stress-ng: info:  [388729] dispatching hogs: 1 cpu
+stress-ng: info:  [388729] note: boost is disabled and this may impact top performance; setting /sys/devices/system/cpu/cpufreq/boost to 1 may improve performance.
+stress-ng: info:  [388729] note: system has only 389 MB of free memory and swap, recommend using --oom-avoid
+stress-ng: metrc: [388729] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [388729]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [388729] cpu                2394     30.01     29.25      0.03        79.77          81.75
+stress-ng: info:  [388729] skipped: 0
+stress-ng: info:  [388729] passed: 1: cpu (1)
+stress-ng: info:  [388729] failed: 0
+stress-ng: info:  [388729] metrics untrustworthy: 0
+stress-ng: info:  [388729] successful run completed in 30.02 secs
+
+exit: 0
+duration_s: 31

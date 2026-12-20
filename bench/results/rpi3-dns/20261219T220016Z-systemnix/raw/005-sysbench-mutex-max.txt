@@ -1,0 +1,33 @@
+$ sysbench mutex --threads=$((N * 8)) --mutex-num=1 --mutex-locks=2000 --time=$S run
+started: 2026-12-19T23:02:54+01:00  threads: 4  seconds: 30
+
+sysbench 1.0.20 (using system LuaJIT 2.1.1791890110)
+
+Running the test with following options:
+Number of threads: 32
+Initializing random number generator from current time
+
+
+Initializing worker threads...
+
+Threads started!
+
+
+General statistics:
+    total time:                          0.8739s
+    total number of events:              32
+
+Latency (ms):
+         min:                                  527.94
+         avg:                                  784.82
+         max:                                  868.65
+         95th percentile:                      861.95
+         sum:                                25114.27
+
+Threads fairness:
+    events (avg/stddev):           1.0000/0.00
+    execution time (avg/stddev):   0.7848/0.08
+
+
+exit: 0
+duration_s: 1

@@ -1,0 +1,27 @@
+$ stress-ng --stream $N --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-stream-max.yaml)"
+started: 2026-12-19T23:06:28+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [389379] setting to a 30 secs run per stressor
+stress-ng: info:  [389379] dispatching hogs: 4 stream
+stress-ng: info:  [389379] note: boost is disabled and this may impact top performance; setting /sys/devices/system/cpu/cpufreq/boost to 1 may improve performance.
+stress-ng: info:  [389379] note: system has only 386 MB of free memory and swap, recommend using --oom-avoid
+stress-ng: info:  [389381] stream: no L3 cache, and L2 size is small, using built-in default instead
+stress-ng: info:  [389381] stream: using cache size of 2048K
+stress-ng: info:  [389381] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [389381] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [389381] stream: using 3 cache sized buffers for stream operations, total 1536K per stream instance
+stress-ng: info:  [389383] stream: memory rate: 233.53 MB read/sec, 155.69 MB write/sec, 20.41 double precision Mflop/sec (instance 2)
+stress-ng: info:  [389381] stream: memory rate: 247.02 MB read/sec, 164.68 MB write/sec, 21.58 double precision Mflop/sec (instance 0)
+stress-ng: info:  [389384] stream: memory rate: 254.14 MB read/sec, 169.43 MB write/sec, 22.21 double precision Mflop/sec (instance 3)
+stress-ng: info:  [389382] stream: memory rate: 250.54 MB read/sec, 167.03 MB write/sec, 21.89 double precision Mflop/sec (instance 1)
+stress-ng: metrc: [389379] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [389379]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [389379] stream            31792     30.00     87.36      0.43      1059.60         362.12
+stress-ng: info:  [389379] skipped: 0
+stress-ng: info:  [389379] passed: 4: stream (4)
+stress-ng: info:  [389379] failed: 0
+stress-ng: info:  [389379] metrics untrustworthy: 0
+stress-ng: info:  [389379] successful run completed in 30.02 secs
+
+exit: 0
+duration_s: 30

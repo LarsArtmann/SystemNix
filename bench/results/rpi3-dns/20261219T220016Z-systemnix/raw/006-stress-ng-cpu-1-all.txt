@@ -1,0 +1,18 @@
+$ stress-ng --cpu 1 --cpu-method all --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-cpu-1-all.yaml)"
+started: 2026-12-19T23:02:55+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [387845] setting to a 30 secs run per stressor
+stress-ng: info:  [387845] dispatching hogs: 1 cpu
+stress-ng: info:  [387845] note: boost is disabled and this may impact top performance; setting /sys/devices/system/cpu/cpufreq/boost to 1 may improve performance.
+stress-ng: info:  [387845] note: system has only 399 MB of free memory and swap, recommend using --oom-avoid
+stress-ng: metrc: [387845] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [387845]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [387845] cpu                 832     30.36     29.75      0.04        27.40          27.93
+stress-ng: info:  [387845] skipped: 0
+stress-ng: info:  [387845] passed: 1: cpu (1)
+stress-ng: info:  [387845] failed: 0
+stress-ng: info:  [387845] metrics untrustworthy: 0
+stress-ng: info:  [387845] successful run completed in 30.37 secs
+
+exit: 0
+duration_s: 31

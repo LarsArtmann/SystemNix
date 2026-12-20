@@ -1,0 +1,39 @@
+$ nbench
+started: 2026-12-20T01:47:19+01:00  threads: 4  seconds: 30
+
+
+BYTEmark* Native Mode Benchmark ver. 2 (10/95)
+Index-split by Andrew D. Balsa (11/97)
+Linux/Unix* port by Uwe F. Mayer (12/96,11/97)
+
+TEST                : Iterations/sec.  : Old Index   : New Index
+                    :                  : Pentium 90* : AMD K6/233*
+--------------------:------------------:-------------:------------
+NUMERIC SORT        :          250.16  :       6.42  :       2.11
+STRING SORT         :          62.363  :      27.87  :       4.31
+BITFIELD            :      6.6407e+07  :      11.39  :       2.38
+FP EMULATION        :          116.69  :      56.00  :      12.92
+FOURIER             :          8527.1  :       9.70  :       5.45
+ASSIGNMENT          :          5.0216  :      19.11  :       4.96
+IDEA                :          1362.4  :      20.84  :       6.19
+HUFFMAN             :          478.49  :      13.27  :       4.24
+NEURAL NET          :          10.326  :      16.59  :       6.98
+LU DECOMPOSITION    :          229.77  :      11.90  :       8.60
+==========================ORIGINAL BYTEMARK RESULTS==========================
+INTEGER INDEX       : 17.959
+FLOATING-POINT INDEX: 12.417
+Baseline (MSDOS*)   : Pentium* 90, 256 KB L2-cache, Watcom* compiler 10.0
+==============================LINUX DATA BELOW===============================
+CPU                 : 4 CPU
+L2 Cache            : 
+OS                  : Linux 6.18.65
+C compiler          : cc
+libc                : 
+MEMORY INDEX        : 3.705
+INTEGER INDEX       : 5.169
+FLOATING-POINT INDEX: 6.887
+Baseline (LINUX)    : AMD K6/233*, 512 KB L2-cache, gcc 2.7.2.3, libc-5.4.38
+* Trademarks are property of their respective holder.
+
+exit: 0
+duration_s: 261

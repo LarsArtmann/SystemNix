@@ -1,0 +1,4 @@
+$ dmidecode
+# dmidecode 3.7
+# No SMBIOS nor DMI entry point found, sorry.
+[exit 0]

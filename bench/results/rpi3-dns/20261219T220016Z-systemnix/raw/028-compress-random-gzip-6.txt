@@ -1,0 +1,11 @@
+$ bench_compress random gzip-6
+started: 2026-12-20T01:37:09+01:00  threads: 4  seconds: 30
+
+Benchmark 1: gzip -6 -c /tmp/bench-run-input.pJGVeS/random.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    5.874 s   ±   0.037 s      5.843 s   …   5.914 s
+  Memory         4.9 MiB ±     0.0 MiB      4.9 MiB …     4.9 MiB
+ 
+
+exit: 0
+duration_s: 26

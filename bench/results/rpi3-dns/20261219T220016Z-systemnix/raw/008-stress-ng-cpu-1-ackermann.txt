@@ -1,0 +1,18 @@
+$ stress-ng --cpu 1 --cpu-method ackermann --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-cpu-1-ackermann.yaml)"
+started: 2026-12-19T23:03:57+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [388280] setting to a 30 secs run per stressor
+stress-ng: info:  [388280] dispatching hogs: 1 cpu
+stress-ng: info:  [388280] note: boost is disabled and this may impact top performance; setting /sys/devices/system/cpu/cpufreq/boost to 1 may improve performance.
+stress-ng: info:  [388280] note: system has only 391 MB of free memory and swap, recommend using --oom-avoid
+stress-ng: metrc: [388280] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [388280]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [388280] cpu                3538     30.01     29.45      0.03       117.91         120.03
+stress-ng: info:  [388280] skipped: 0
+stress-ng: info:  [388280] passed: 1: cpu (1)
+stress-ng: info:  [388280] failed: 0
+stress-ng: info:  [388280] metrics untrustworthy: 0
+stress-ng: info:  [388280] successful run completed in 30.01 secs
+
+exit: 0
+duration_s: 30

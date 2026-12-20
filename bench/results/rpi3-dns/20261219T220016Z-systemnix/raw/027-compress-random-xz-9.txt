@@ -1,0 +1,13 @@
+$ bench_compress random xz-9
+started: 2026-12-20T01:34:06+01:00  threads: 4  seconds: 30
+
+Benchmark 1: xz -9 -T1 -c /tmp/bench-run-input.pJGVeS/random.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time   43.798 s   ±   7.774 s     39.095 s   …  52.772 s
+  Memory       212.4 MiB ±     0.5 MiB    211.8 MiB …   212.7 MiB
+ 
+  Warning: The first benchmarking run for this command was significantly slower than the rest (52.772 s). This could be caused by (filesystem) caches that were not filled until after the first run. You are already using the '--warmup' option which helps to fill these caches before the actual benchmark. You can either try to increase the warmup count further or re-run this benchmark on a quiet system in case it was a random outlier. Alternatively, consider using the '--prepare' option to clear the caches before each timing run.
+ 
+
+exit: 0
+duration_s: 183

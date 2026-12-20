@@ -1,0 +1,36 @@
+probe start 2026-12-19 22:54:21, 150s on 4 cores, boot aaa5c444
+22:54:21 temp 47 C  freq 1200 MHz  memavail 251 MB
+22:54:26 temp 51 C  freq 1200 MHz  memavail 237 MB
+22:54:32 temp 53 C  freq 1200 MHz  memavail 243 MB
+22:54:37 temp 54 C  freq 1200 MHz  memavail 248 MB
+22:54:42 temp 55 C  freq 1200 MHz  memavail 243 MB
+22:54:48 temp 55 C  freq 1200 MHz  memavail 242 MB
+22:54:53 temp 56 C  freq 1200 MHz  memavail 242 MB
+22:54:58 temp 56 C  freq 1200 MHz  memavail 240 MB
+22:55:04 temp 57 C  freq 1200 MHz  memavail 240 MB
+22:55:09 temp 56 C  freq 1200 MHz  memavail 244 MB
+22:55:15 temp 57 C  freq 1200 MHz  memavail 249 MB
+22:55:20 temp 57 C  freq 1200 MHz  memavail 246 MB
+22:55:25 temp 57 C  freq 1200 MHz  memavail 244 MB
+22:55:31 temp 57 C  freq 1200 MHz  memavail 235 MB
+22:55:36 temp 59 C  freq 1200 MHz  memavail 243 MB
+22:55:42 temp 59 C  freq 1200 MHz  memavail 242 MB
+22:55:47 temp 59 C  freq 1200 MHz  memavail 237 MB
+22:55:53 temp 59 C  freq 1200 MHz  memavail 237 MB
+22:55:58 temp 60 C  freq 1200 MHz  memavail 244 MB
+22:56:03 temp 60 C  freq 1200 MHz  memavail 241 MB
+22:56:09 temp 60 C  freq 1200 MHz  memavail 236 MB
+22:56:14 temp 60 C  freq 1200 MHz  memavail 242 MB
+22:56:19 temp 60 C  freq 1200 MHz  memavail 240 MB
+22:56:25 temp 60 C  freq 1200 MHz  memavail 236 MB
+22:56:30 temp 60 C  freq 1200 MHz  memavail 239 MB
+22:56:35 temp 60 C  freq 1200 MHz  memavail 243 MB
+22:56:41 temp 61 C  freq 1200 MHz  memavail 248 MB
+22:56:46 temp 61 C  freq 1200 MHz  memavail 244 MB
+22:56:52 temp 61 C  freq 1200 MHz  memavail 237 MB
+stress-ng exit 0
+stress-ng: metrc: [386025] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: info:  [386025] successful run completed in 2 mins 30.96 secs
+kernel lines since the start about voltage, clocks or temperature:
+(end of those lines)
+probe end 2026-12-19 22:56:57, temp 56 C

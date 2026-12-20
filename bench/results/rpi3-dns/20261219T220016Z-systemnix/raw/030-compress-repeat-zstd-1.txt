@@ -1,0 +1,13 @@
+$ bench_compress repeat zstd-1
+started: 2026-12-20T01:39:59+01:00  threads: 4  seconds: 30
+
+Benchmark 1: zstd -1 -T1 -c /tmp/bench-run-input.pJGVeS/repeat.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time    241.8 ms  ±     5.1 ms     238.8 ms  …   247.6 ms
+  Memory        21.8 MiB ±     0.1 MiB     21.7 MiB …    21.9 MiB
+ 
+  Warning: The first benchmarking run for this command was significantly slower than the rest (247.6 ms). This could be caused by (filesystem) caches that were not filled until after the first run. You are already using the '--warmup' option which helps to fill these caches before the actual benchmark. You can either try to increase the warmup count further or re-run this benchmark on a quiet system in case it was a random outlier. Alternatively, consider using the '--prepare' option to clear the caches before each timing run.
+ 
+
+exit: 0
+duration_s: 3

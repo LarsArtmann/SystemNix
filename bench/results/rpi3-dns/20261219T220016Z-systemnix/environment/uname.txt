@@ -1,0 +1,3 @@
+$ uname -a
+Linux rpi3-dns 6.18.65 #1-NixOS SMP PREEMPT @315532800 aarch64 GNU/Linux
+[exit 0]

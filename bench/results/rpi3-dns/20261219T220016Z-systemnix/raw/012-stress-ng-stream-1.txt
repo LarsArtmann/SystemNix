@@ -1,0 +1,24 @@
+$ stress-ng --stream 1 --metrics-brief --timeout $S --yaml "$(rawfile stress-ng-stream-1.yaml)"
+started: 2026-12-19T23:05:58+01:00  threads: 4  seconds: 30
+
+stress-ng: info:  [389150] setting to a 30 secs run per stressor
+stress-ng: info:  [389150] dispatching hogs: 1 stream
+stress-ng: info:  [389150] note: boost is disabled and this may impact top performance; setting /sys/devices/system/cpu/cpufreq/boost to 1 may improve performance.
+stress-ng: info:  [389150] note: system has only 383 MB of free memory and swap, recommend using --oom-avoid
+stress-ng: info:  [389152] stream: no L3 cache, and L2 size is small, using built-in default instead
+stress-ng: info:  [389152] stream: using cache size of 2048K
+stress-ng: info:  [389152] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [389152] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [389152] stream: using 3 cache sized buffers for stream operations, total 6144K per stream instance
+stress-ng: info:  [389152] stream: memory rate: 776.60 MB read/sec, 517.73 MB write/sec, 67.86 double precision Mflop/sec (instance 0)
+stress-ng: metrc: [389150] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [389150]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [389150] stream             1927     30.03     28.93      0.05        64.16          66.48
+stress-ng: info:  [389150] skipped: 0
+stress-ng: info:  [389150] passed: 1: stream (1)
+stress-ng: info:  [389150] failed: 0
+stress-ng: info:  [389150] metrics untrustworthy: 0
+stress-ng: info:  [389150] successful run completed in 30.04 secs
+
+exit: 0
+duration_s: 30

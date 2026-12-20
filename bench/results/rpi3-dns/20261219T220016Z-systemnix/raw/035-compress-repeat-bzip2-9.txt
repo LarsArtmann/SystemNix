@@ -1,0 +1,11 @@
+$ bench_compress repeat bzip2-9
+started: 2026-12-20T01:44:55+01:00  threads: 4  seconds: 30
+
+Benchmark 1: bzip2 -9 -c /tmp/bench-run-input.pJGVeS/repeat.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time   35.441 s   ±   0.121 s     35.366 s   …  35.580 s
+  Memory         8.2 MiB ±     0.5 MiB      7.7 MiB …     8.6 MiB
+ 
+
+exit: 0
+duration_s: 144

@@ -1,0 +1,14 @@
+2026-12-19 23:01:54 guard starts: unit bench-run active, boot aaa5c444, journal since 2026-12-19 23:01:53 (the Pi's clock)
+2026-12-19 23:01:55 23:01:55 temp 53 C freq 1200 MHz memavail 245 MB swapfree 327 MB load 2.27 dnsblockd active keepalived active bench active
+2026-12-19 23:01:58 23:01:58 temp 54 C freq 1200 MHz memavail 241 MB swapfree 327 MB load 2.27 dnsblockd active keepalived active bench active
+2026-12-19 23:03:21 23:03:21 temp 55 C freq 1200 MHz memavail 245 MB swapfree 327 MB load 3.09 dnsblockd active keepalived active bench active
+2026-12-19 23:04:45 23:04:44 temp 54 C freq 1200 MHz memavail 245 MB swapfree 327 MB load 2.45 dnsblockd active keepalived active bench active
+2026-12-19 23:06:10 23:06:09 temp 56 C freq 1200 MHz memavail 243 MB swapfree 327 MB load 1.94 dnsblockd active keepalived active bench active
+2026-12-19 23:07:43 23:07:42 temp 61 C freq 1200 MHz memavail 250 MB swapfree 327 MB load 3.05 dnsblockd active keepalived active bench active
+2026-12-19 23:09:29 23:09:28 temp 63 C freq 1200 MHz memavail 174 MB swapfree 50 MB load 3.87 dnsblockd active keepalived active bench active
+2026-12-19 23:10:48 23:10:47 temp 57 C freq 1200 MHz memavail 197 MB swapfree 262 MB load 2.55 dnsblockd active keepalived active bench active
+2026-12-19 23:12:08 23:12:08 temp 57 C freq 1200 MHz memavail 212 MB swapfree 331 MB load 1.99 dnsblockd active keepalived active bench active
+2026-12-19 23:13:40 23:13:40 temp 56 C freq 1200 MHz memavail 55 MB swapfree 8 MB load 1.89 dnsblockd active keepalived active bench active
+2026-12-19 23:15:08 23:15:08 temp 62 C freq 1200 MHz memavail 208 MB swapfree 331 MB load 3.23 dnsblockd active keepalived active bench active
+2026-12-19 23:18:17 unit bench-run is not reachable: the guard ends
+2026-12-19 23:18:25 guard ends after 590 s; boot now not reachable

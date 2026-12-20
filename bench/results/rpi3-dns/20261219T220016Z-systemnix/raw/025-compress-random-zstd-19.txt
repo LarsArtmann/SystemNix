@@ -1,0 +1,11 @@
+$ bench_compress random zstd-19
+started: 2026-12-20T01:25:53+01:00  threads: 4  seconds: 30
+
+Benchmark 1: zstd -19 -T1 -c /tmp/bench-run-input.pJGVeS/random.bin > /dev/null (3 runs)
+                mean     ±       σ          min     …     max
+  Wall Time   58.820 s   ±   4.047 s     54.771 s   …  62.865 s
+  Memory       115.9 MiB ±     2.1 MiB    114.5 MiB …   118.4 MiB
+ 
+
+exit: 0
+duration_s: 232
