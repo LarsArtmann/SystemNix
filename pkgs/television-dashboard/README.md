@@ -14,7 +14,7 @@ Open-Meteo (every 15 min) ───────┘                              
 ## What it does
 
 - **Shows a picture, never decides one.** Everything on the screen and every
-  button comes from one file, the *layout* (JSON, rendered by Nix from
+  button comes from one file, the _layout_ (JSON, rendered by Nix from
   `services.television-dashboard`). The service adds no reading and no button
   of its own.
 - **Polls and pushes.** It asks Home Assistant for every state every two
@@ -41,20 +41,20 @@ television-dashboard \
   -font-file /nix/store/…-inter-4.1/share/fonts/truetype/InterVariable.ttf
 ```
 
-| Flag               | Meaning                                                                                         |
-| ------------------ | ----------------------------------------------------------------------------------------------- |
-| `-listen`          | Address to serve on (required). Loopback: Caddy in front serves `tv.<domain>`.                  |
-| `-home-assistant`  | Address of Home Assistant (required).                                                           |
-| `-token-file`      | A long-lived access token of Home Assistant (required). Read for every request, never logged.   |
-| `-layout`          | The layout file (required). Checked at start; the service refuses a file it cannot show.         |
-| `-origin`          | The one origin the page is served from. A button's request with another or no Origin is refused. |
-| `-weather-url`     | The forecast service; empty shows no weather. Default: Open-Meteo.                               |
-| `-font-file`       | A font file served as `/static/font.ttf`.                                                        |
-| `-poll`            | How often Home Assistant is asked (default 2 s).                                                 |
-| `-weather-every`   | How often the forecast is asked (default 15 min).                                                |
-| `-timeout`         | Budget of one request to either service (default 5 s).                                           |
-| `-log-format`      | `text` (default) or `json`.                                                                      |
-| `-check-config`    | Check the layout file and exit.                                                                  |
+| Flag              | Meaning                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `-listen`         | Address to serve on (required). Loopback: Caddy in front serves `tv.<domain>`.                   |
+| `-home-assistant` | Address of Home Assistant (required).                                                            |
+| `-token-file`     | A long-lived access token of Home Assistant (required). Read for every request, never logged.    |
+| `-layout`         | The layout file (required). Checked at start; the service refuses a file it cannot show.         |
+| `-origin`         | The one origin the page is served from. A button's request with another or no Origin is refused. |
+| `-weather-url`    | The forecast service; empty shows no weather. Default: Open-Meteo.                               |
+| `-font-file`      | A font file served as `/static/font.ttf`.                                                        |
+| `-poll`           | How often Home Assistant is asked (default 2 s).                                                 |
+| `-weather-every`  | How often the forecast is asked (default 15 min).                                                |
+| `-timeout`        | Budget of one request to either service (default 5 s).                                           |
+| `-log-format`     | `text` (default) or `json`.                                                                      |
+| `-check-config`   | Check the layout file and exit.                                                                  |
 
 ## The layout
 
@@ -63,11 +63,16 @@ television-dashboard \
   "title": "Home",
   "weather": true,
   "groups": [
-    {"name": "The desk", "readings": [{"entity": "sensor.metered_plug_power", "label": "Power now"}]}
+    {
+      "name": "The desk",
+      "readings": [
+        { "entity": "sensor.metered_plug_power", "label": "Power now" }
+      ]
+    }
   ],
-  "toggles": [{"entity": "switch.monitor", "label": "Monitor"}],
-  "scripts": [{"entity": "script.sleep_now", "label": "Sleep now"}],
-  "announce": {"script": "script.announce", "label": "Say it"},
+  "toggles": [{ "entity": "switch.monitor", "label": "Monitor" }],
+  "scripts": [{ "entity": "script.sleep_now", "label": "Sleep now" }],
+  "announce": { "script": "script.announce", "label": "Say it" },
   "mediaPlayer": "media_player.television"
 }
 ```
@@ -93,19 +98,19 @@ Home Assistant reports in its configuration.
 
 ## Routes
 
-| Route              | What it does                                                                  |
-| ------------------ | ----------------------------------------------------------------------------- |
-| `GET /`            | The page.                                                                     |
-| `GET /static/…`    | The stylesheet, the script and the font, never cached for long.               |
-| `GET /api/snapshot`| The current picture as JSON.                                                  |
-| `GET /events`      | The picture, then every new one (server-sent events, event name `snapshot`).  |
-| `POST /api/toggle` | `{"entity": "switch.x"}`, for a toggle of the layout.                          |
-| `POST /api/script` | `{"entity": "script.x"}`, for a script of the layout.                          |
-| `POST /api/announce` | `{"message": "…"}`, 1 to 500 characters.                                    |
-| `POST /api/media`  | `{"action": "volume_up"}` and the like, for the layout's media player.        |
-| `GET /healthz`     | Always `ok`.                                                                  |
-| `GET /readyz`      | `ok` while Home Assistant answered the last request, else 503.                |
-| `GET /metrics`     | `television_dashboard_ready`, `_snapshot_version`, `_clients`, `_actions_total`. |
+| Route                | What it does                                                                     |
+| -------------------- | -------------------------------------------------------------------------------- |
+| `GET /`              | The page.                                                                        |
+| `GET /static/…`      | The stylesheet, the script and the font, never cached for long.                  |
+| `GET /api/snapshot`  | The current picture as JSON.                                                     |
+| `GET /events`        | The picture, then every new one (server-sent events, event name `snapshot`).     |
+| `POST /api/toggle`   | `{"entity": "switch.x"}`, for a toggle of the layout.                            |
+| `POST /api/script`   | `{"entity": "script.x"}`, for a script of the layout.                            |
+| `POST /api/announce` | `{"message": "…"}`, 1 to 500 characters.                                         |
+| `POST /api/media`    | `{"action": "volume_up"}` and the like, for the layout's media player.           |
+| `GET /healthz`       | Always `ok`.                                                                     |
+| `GET /readyz`        | `ok` while Home Assistant answered the last request, else 503.                   |
+| `GET /metrics`       | `television_dashboard_ready`, `_snapshot_version`, `_clients`, `_actions_total`. |
 
 ## What the page needs of a browser
 
@@ -134,16 +139,16 @@ every rule has a class, and nothing in the stylesheet is sized in pixels.
 
 ## Layout of the package
 
-| Path                   | Holds                                                             |
-| ---------------------- | ----------------------------------------------------------------- |
-| `cmd/television-dashboard` | The command line and the wiring.                              |
-| `internal/layout`      | The layout file and what it allows.                               |
-| `internal/homeassistant` | The REST client of Home Assistant (states, configuration, services). |
-| `internal/weather`     | The client of Open-Meteo and its reading of the forecast.          |
-| `internal/view`        | The picture in words: the model the browser reads.                 |
-| `internal/poller`      | Asks both services and makes the snapshots.                        |
-| `internal/server`      | The page, the stream, the four button routes, health and metrics.  |
-| `internal/page`        | `index.html`, `app.css`, `app.js`, embedded in the binary.         |
+| Path                       | Holds                                                                |
+| -------------------------- | -------------------------------------------------------------------- |
+| `cmd/television-dashboard` | The command line and the wiring.                                     |
+| `internal/layout`          | The layout file and what it allows.                                  |
+| `internal/homeassistant`   | The REST client of Home Assistant (states, configuration, services). |
+| `internal/weather`         | The client of Open-Meteo and its reading of the forecast.            |
+| `internal/view`            | The picture in words: the model the browser reads.                   |
+| `internal/poller`          | Asks both services and makes the snapshots.                          |
+| `internal/server`          | The page, the stream, the four button routes, health and metrics.    |
+| `internal/page`            | `index.html`, `app.css`, `app.js`, embedded in the binary.           |
 
 See `STACK.md` for what was chosen and what was left out. The service is
 deployed by `modules/nixos/services/television-dashboard.nix`; the runbook is
