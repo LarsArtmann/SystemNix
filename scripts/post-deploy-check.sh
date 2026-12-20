@@ -834,6 +834,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/llama-chat-catalogue.sh"
 # print a bare 503.
 # shellcheck source=scripts/lib/healthhub-ready-detail.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/healthhub-ready-detail.sh"
+# The verdict for a forward-auth vHost that answers an anonymous request
+# with a 4xx (scripts/test-auth-gateway-verdict.sh,
+# auth-gateway-verdict-selftest): its own login or its missing root route
+# is healthy, and is compared with the backend's own port.
+# shellcheck source=scripts/lib/auth-gateway-verdict.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/auth-gateway-verdict.sh"
 
 # bank-sync sync-state verdict (fixture-tested by
 # scripts/test-bank-sync-sync-state.sh + the bank-sync-sync-state-selftest
@@ -2700,6 +2706,24 @@ for entry in "${AUTH_VHOSTS[@]}"; do
     *) echo -e "${YELLOW}SKIP${NC} $vhost unreachable (curl rc $curl_rc)" ;;
     esac
     SKIP=$((SKIP + 1))
+    ;;
+  4*)
+    # The backend answered through the gateway with a refusal of its own
+    # (401: its own login, 404: no root route). The verdict compares it
+    # with the backend's own port: scripts/lib/auth-gateway-verdict.sh
+    # (fixture-tested by scripts/test-auth-gateway-verdict.sh).
+    direct=""
+    if [ "$port" != "-" ] && [ -n "$port" ]; then
+      direct=$(curl -s -o /dev/null -w "%{http_code}" --max-time "$VHOST_PROBE_TIMEOUT" "http://127.0.0.1:$port/" 2>/dev/null) || direct=""
+    fi
+    IFS="$(printf '\t')" read -r auth_verdict auth_message <<<"$(auth_gateway_4xx_line "$vhost" "$status" "$port" "$direct")"
+    if [ "$auth_verdict" = "PASS" ]; then
+      echo -e "${GREEN}PASS${NC} $auth_message"
+      PASS=$((PASS + 1))
+    else
+      echo -e "${YELLOW}WARN${NC} $auth_message"
+      SKIP=$((SKIP + 1))
+    fi
     ;;
   *)
     echo -e "${YELLOW}WARN${NC} $vhost → $status (unexpected status)"
