@@ -829,7 +829,7 @@
                   printf '\r\n{"returnValue":true,"results":[%s]}\r\n' "''${results%,}"
                   ;;
                 */del*)
-                  ids=$(printf '%s' "$*" | sed -n 's/.*"ids":\[\([^]]*\)\].*/\1/p' | tr -d '"' | tr ',' ' ')
+                  ids=$(printf '%s' "$*" | sed -n 's/.*"ids": *\[\([^]]*\)\].*/\1/p' | tr -d '"' | tr ',' ' ')
                   for id in $ids; do
                     unlink "$STATE/$id"
                   done
