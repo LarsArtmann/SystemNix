@@ -202,6 +202,7 @@ in
     machine.wait_for_unit("caddy.service")
 
     marker = "${titleMarker}"
+    not_found_marker = "${notFoundMarker}"
 
     # One request as one client. Name resolution is pinned to loopback (the
     # VM has no DNS), trust is the dnsblockd CA fixture alone, and `source`
@@ -247,7 +248,7 @@ in
     # routes belong to the whole listener: a site that serves files without a
     # handler of its own is answered by the catch-alls' handler, which read
     # THIS site's root until 2026-12-20 (the index page under the 404).
-    assert notFoundMarker in body, "a missing path lacks the branded not-found page: " + body[:200]
+    assert not_found_marker in body, "a missing path lacks the branded not-found page: " + body[:200]
     assert marker not in body, "a missing path answered the site's own index page under the 404"
     assert "fixture-index-page" not in body, "a missing path answered the site's own index page under the 404"
     # Not asserted: which of the site's headers the error route carries. It
@@ -285,7 +286,7 @@ in
     for host in ("no-such-site.home.lan", "knowledge.${testDomain}", "no-such-site.${testDomain}"):
         code, body, _ = fetch(host, "/missing.html")
         assert code == "404", host + " /missing.html answered " + code
-        assert notFoundMarker in body, host + " /missing.html lacks the branded not-found page: " + body[:200]
+        assert not_found_marker in body, host + " /missing.html lacks the branded not-found page: " + body[:200]
         assert marker not in body, host + " /missing.html answered the knowledge index under the 404"
   '';
 }
