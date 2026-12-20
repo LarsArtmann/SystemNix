@@ -2399,6 +2399,8 @@
                       enable = true;
                       socketUnits = [ ];
                       sacrificeUnits = [ ];
+                      memoryKill.enable = true;
+                      memoryKill.reboot.enable = true;
                       ioPause.enable = true;
                     };
                   }
@@ -2422,6 +2424,8 @@
               grep -q -x -F 'SACRIFICE_UNITS=""' ${guardExe} || { echo "FAIL: sacrifice list is not the empty host shape"; exit 1; }
               grep -q -x -F 'SOCKET_UNITS=""' ${guardExe} || { echo "FAIL: socket list is not the empty host shape"; exit 1; }
               grep -q -x -F 'IO_PAUSE_ENABLE="''${IO_PAUSE_ENABLE:-true}"' ${guardExe} || { echo "FAIL: ioPause is not baked on"; exit 1; }
+              grep -q -x -F 'MEMORY_KILL_ENABLE="true"' ${guardExe} || { echo "FAIL: memoryKill is not baked on in the host shape"; exit 1; }
+              grep -q -x -F 'MEMORY_REBOOT_ENABLE="true"' ${guardExe} || { echo "FAIL: memoryKill reboot escalation is not baked on in the host shape"; exit 1; }
               touch $out
             ''
           else
