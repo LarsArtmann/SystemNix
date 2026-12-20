@@ -12,7 +12,12 @@
 # unit of the run (bench-run), BENCH_WATCHDOG_LOG the log
 # (/root/bench-watchdog.log), BENCH_UNIT_CGROUP the run's cgroup
 # (/sys/fs/cgroup/system.slice/<unit>.service).
+# A unit started by systemd-run gets the service manager's PATH, which has no
+# NixOS directory: the first start on the Pi (2026-12-20) ended at once with
+# "mkfifo: command not found". The script sets its own PATH; tests/bench-watchdog-test.sh
+# starts it as a unit too.
 set -u
+export PATH=/run/current-system/sw/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 readonly UNIT=${BENCH_UNIT:-bench-run}
 readonly LOG=${BENCH_WATCHDOG_LOG:-/root/bench-watchdog.log}
 readonly UNIT_CGROUP=${BENCH_UNIT_CGROUP:-/sys/fs/cgroup/system.slice/$UNIT.service}
@@ -41,10 +46,18 @@ meminfo() {
   done </proc/meminfo
 }
 
-[ -p "$FIFO" ] || mkfifo "$FIFO"
 # A FIFO held open for reading and writing by this process alone never delivers a byte:
 # read -t on it waits without a program.
-exec 9<>"$FIFO"
+if [[ ! -p $FIFO ]]; then
+  mkfifo "$FIFO" || {
+    echo "bench-watchdog: cannot make $FIFO" >&2
+    exit 1
+  }
+fi
+if ! exec 9<>"$FIFO"; then
+  echo "bench-watchdog: cannot open $FIFO: without it the loop could not time itself" >&2
+  exit 1
+fi
 meminfo
 log "watchdog starts: $UNIT_PROCS $([[ -e $UNIT_PROCS ]] && echo exists || echo does not exist yet), MemAvailable $avail_mb MiB, SwapFree $swapfree_mb MiB"
 waited=0
