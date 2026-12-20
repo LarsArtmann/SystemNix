@@ -3612,7 +3612,11 @@ if [ -n "$_cv_scan_done" ]; then
     report_pass "cvagent scan - fresh clean run ($_cv_scan_done)"
   fi
 else
-  report_fail "cvagent scan - no 'done: scanned=' line in 26h (nightly never converged; journalctl -u cvagent-scan.service --since '-26 hours' | tail -50)"
+  # The last ERROR line of the scan says why (2026-12-20: every
+  # repository scan failed on an AI extractor without quota, and the bare
+  # FAIL sent the reader to the journal). Guarded like the read above.
+  _cv_scan_error="$(journalctl -u cvagent-scan.service --since '-26 hours' --grep 'ERROR:' -o cat 2>/dev/null | tail -n1 || true)"
+  report_fail "cvagent scan - no 'done: scanned=' line in 26h (nightly never converged${_cv_scan_error:+ - last ERROR line of the scan: ${_cv_scan_error:0:240}}; journalctl -u cvagent-scan.service --since '-26 hours' | tail -50)"
 fi
 
 # Mesh export: the export line names the CV checkout; some artifact under
