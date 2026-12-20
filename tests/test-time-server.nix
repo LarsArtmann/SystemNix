@@ -119,6 +119,9 @@ in
         services.time-server = {
           client.enable = true;
           address = serverIP;
+          # The reference stands in for the public pool: the client's list is
+          # the LAN server, then this one.
+          client.fallbackServers = [ referenceIP ];
         };
       };
   };
@@ -136,6 +139,12 @@ in
     # 1. The server has no time: its source is not running.
     server.wait_for_unit("chronyd.service")
     client.wait_for_unit("systemd-timesyncd.service")
+    # The timer is proven enabled and running, then stopped: the runs below
+    # are started by hand, so one of its own cannot land between two reads.
+    enabled = client.succeed("systemctl is-enabled time-server-reanchor.timer").strip()
+    assert enabled == "enabled", "the re-anchor timer is not enabled: " + enabled
+    assert client.succeed("systemctl is-active time-server-reanchor.timer").strip() == "active"
+    client.succeed("systemctl stop time-server-reanchor.timer")
     addresses = server.succeed("hostname -I")
     assert server_ip in addresses.split(), "the server is not at " + server_ip + " (harness numbering changed?): " + addresses
     restarts = server.succeed("systemctl show -p NRestarts --value chronyd.service").strip()
@@ -147,21 +156,50 @@ in
     followed = client.succeed("timedatectl show -p NTPSynchronized --value").strip()
     assert followed == "no", "the client followed a server without time (NTPSynchronized=" + followed + ")"
 
-    # 2. The source comes up. A chronyd that started without it backs off
-    #    (its poll interval doubles), and the runbook records what that cost
-    #    here: for 180 s after the reference's chronyd was active, the server
-    #    had still not selected it. So the server's chronyd is started afresh, the way the
-    #    Pi starts when its WAN is already up: a fresh chronyd polls with
-    #    iburst. The client is NOT restarted: it has to find the server again
-    #    on its own.
+    # 1b. The fallback comes up while the LAN server does not answer: the
+    #     client walks on to it and keeps it, which is what systemd-timesyncd
+    #     does on a real network (evo-x2 sat on 0.nixos.pool.ntp.org for
+    #     hours on 2026-12-19). The server's chronyd is stopped first: a
+    #     running one picked the reference within seconds in one run of this
+    #     test, and a server that answers gives the client no reason to walk
+    #     on. A re-anchor run while the LAN server is not serving changes
+    #     nothing: timesyncd keeps its process and its server.
+    server.succeed("systemctl stop chronyd.service")
     reference.start()
     reference.wait_for_unit("chronyd.service")
-    server.succeed("systemctl restart chronyd.service")
-    server.wait_for_unit("chronyd.service")
-    server.wait_until_succeeds("chronyc tracking | grep -q 'Leap status *: *Normal'", timeout=120)
     client.wait_until_succeeds("timedatectl show -p NTPSynchronized --value | grep -qx yes", timeout=600)
     status = client.succeed("timedatectl timesync-status")
-    assert "Server: " + server_ip + " (" + server_ip + ")" in status, "the client does not name the LAN time server:\n" + status
+    assert "Server: " + reference_ip + " (" + reference_ip + ")" in status, "the client was expected to follow the fallback:\n" + status
+    pid = client.succeed("systemctl show -p MainPID --value systemd-timesyncd.service").strip()
+    client.succeed("systemctl start time-server-reanchor.service")
+    kept = client.succeed("systemctl show -p MainPID --value systemd-timesyncd.service").strip()
+    assert kept == pid, "the re-anchor restarted timesyncd while the LAN server had no time"
+    kept = client.succeed("timedatectl show-timesync --property=ServerAddress --value").strip()
+    assert kept == reference_ip, "the re-anchor moved the clock while the LAN server had no time: " + kept
+    lines = client.succeed("journalctl -u time-server-reanchor.service --no-pager -o cat")
+    assert "does not serve time yet" in lines, "the run did not say why it left the clock alone:\n" + lines
+
+    # 2. The LAN server gets time. Its chronyd is started with the reference
+    #    already up, the way the Pi starts when its WAN is already up: a
+    #    fresh chronyd polls with iburst. timesyncd itself never goes back to
+    #    an earlier server of its list (its manager_connect, 262.2): the
+    #    re-anchor run makes that walk again.
+    server.succeed("systemctl start chronyd.service")
+    server.wait_for_unit("chronyd.service")
+    server.wait_until_succeeds("chronyc tracking | grep -q 'Leap status *: *Normal'", timeout=120)
+    client.wait_until_succeeds(probe + " | grep -q 'leap=0'", timeout=60)
+    before = client.succeed("timedatectl show-timesync --property=ServerAddress --value").strip()
+    assert before == reference_ip, "the client left the fallback before the re-anchor ran: " + before
+    client.succeed("systemctl start time-server-reanchor.service")
+    status = client.succeed("timedatectl timesync-status")
+    assert "Server: " + server_ip + " (" + server_ip + ")" in status, "the client does not name the LAN time server after the re-anchor:\n" + status
+    after = client.succeed("systemctl show -p MainPID --value systemd-timesyncd.service").strip()
+    assert after != pid, "the re-anchor did not restart timesyncd"
+    lines = client.succeed("journalctl -u time-server-reanchor.service --no-pager -o cat")
+    assert "back on " + server_ip in lines, "the run did not report the return:\n" + lines
+    # A second run on the LAN server is a no-op.
+    client.succeed("systemctl start time-server-reanchor.service")
+    assert client.succeed("systemctl show -p MainPID --value systemd-timesyncd.service").strip() == after, "the re-anchor restarted a timesyncd already on the LAN server"
     with_time = client.succeed(probe).strip()
     assert with_time == "stratum=6 leap=0 mode=4", "a synchronised server must answer the source stratum plus one, answered: " + with_time
 
@@ -173,8 +211,8 @@ in
     timesyncd = server.succeed("systemctl is-active systemd-timesyncd.service || true").strip()
     assert timesyncd == "inactive", "timesyncd must not run beside chronyd on the server: " + timesyncd
     fallback = client.succeed("grep '^FallbackNTP=' /etc/systemd/timesyncd.conf").strip()
-    expected = "FallbackNTP=" + server_ip + " 0.nixos.pool.ntp.org 1.nixos.pool.ntp.org 2.nixos.pool.ntp.org 3.nixos.pool.ntp.org"
-    assert fallback == expected, "the client's list must name the server first and the pool after it:\n" + fallback
+    expected = "FallbackNTP=" + server_ip + " " + reference_ip
+    assert fallback == expected, "the client's list must name the server first and the fallback after it:\n" + fallback
     rules = [line for line in server.succeed("iptables -S nixos-fw").splitlines() if "--dport 123" in line]
     assert len(rules) == 1, "UDP 123 must have exactly one rule:\n" + "\n".join(rules)
     # iptables prints implicit matches (-m udp) in its own dialect; the words
