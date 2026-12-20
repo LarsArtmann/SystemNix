@@ -843,7 +843,7 @@
               # The television's websocket (2026-12-20): the hello every client sends
               # first, answered like webOS 6.5.3 answers it, without a key.
               cat > "$scratch/fake-hello.py" <<'HELLO'
-              import json, socket, sys, threading
+              import json, socket, struct, sys, threading
 
               def serve(connection):
                   try:
@@ -854,14 +854,18 @@
                               return
                           data += piece
                       connection.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
-                      head = connection.recv(2)
-                      remaining = (head[1] & 0x7F) + 4
+                      first = b""
+                      while len(first) < 2:
+                          first += connection.recv(2 - len(first))
+                      remaining = (first[1] & 0x7F) + 4
                       while remaining > 0:
                           remaining -= len(connection.recv(remaining))
                       payload = json.dumps({"id": "hello", "type": "hello", "payload": {
                           "deviceOS": "webOS", "deviceOSReleaseVersion": "6.5.3", "deviceType": "tv",
                           "deviceUUID": "c8f34a2a-3221-1b64-16c3-8556b40ab54e"}}).encode()
-                      connection.sendall(bytes([0x81, len(payload)]) + payload)
+                      # A frame of 126 bytes or more carries its length in two more bytes.
+                      size = struct.pack("!H", len(payload)) if len(payload) >= 126 else b""
+                      connection.sendall(bytes([0x81, 126 if size else len(payload)]) + size + payload)
                       connection.settimeout(5)
                       connection.recv(1024)
                   except OSError:
