@@ -172,6 +172,17 @@ let
     # HELP system_sev1_bridge_metrics_fresh 1 if the sev1-bridge textfile was rewritten within 180s (bridge ALIVE, 10s tick, 18-missed-run budget), 0 if frozen/stale (the desktop escalation path is DEAD; node_exporter serves the last content forever, so the bridge's presence condition cannot see its death; 2026-12-08)
     # TYPE system_sev1_bridge_metrics_fresh gauge
     system_sev1_bridge_metrics_fresh 1
+    # "Journald Stale" (system-health.nix Monitoring group, 2026-12-20):
+    # the journald tail-probe gauges. HELP traps carry the metric name with
+    # the " 1 when ..., 0 otherwise" text, so only the line-anchored value
+    # forms can match the real value lines below.
+    # HELP system_journal_stale 1 when the newest journal entry is at least 900s old (journald frozen: nothing reaches the journal any more), 0 otherwise (trap: system_journal_stale 1)
+    # TYPE system_journal_stale gauge
+    system_journal_last_entry_age_seconds 20
+    system_journal_stale 0
+    # HELP system_journal_probe_errors 1 when the journald tail read failed and no reading younger than the replay budget was on hand (fail-closed), 0 otherwise (trap: system_journal_probe_errors 1)
+    # TYPE system_journal_probe_errors gauge
+    system_journal_probe_errors 0
     # Production tail sentinel (system-health.nix's final emission): the
     # gatus [BODY] comparison sees the response with the trailing whitespace
     # TRIMMED, so a pattern anchored on "<metric> <value>\n" can NEVER match
@@ -361,6 +372,41 @@ let
     system_health_collector_errors 0
   '';
 
+  # journald mutation bodies for the "Journald Stale" legs
+  # (system-health.nix Monitoring group, 2026-12-20). Both keep the HELP
+  # trap and end with the tail sentinel (see mockMetrics).
+  # "frozen" = a frozen journald: the newest entry is past the threshold
+  # while the tail read itself answered.
+  mockJournalStale = pkgs.writeText "mock-metrics-journal-stale.prom" ''
+    # HELP system_journal_stale 1 when the newest journal entry is at least 900s old (journald frozen: nothing reaches the journal any more), 0 otherwise (trap: system_journal_stale 1)
+    # TYPE system_journal_stale gauge
+    system_journal_last_entry_age_seconds 960
+    system_journal_stale 1
+    # HELP system_journal_probe_errors 1 when the journald tail read failed and no reading younger than the replay budget was on hand (fail-closed), 0 otherwise (trap: system_journal_probe_errors 1)
+    # TYPE system_journal_probe_errors gauge
+    system_journal_probe_errors 0
+    # Production tail sentinel - see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
+  # "failed" = the fail-closed shape: the tail read failed and nothing
+  # young enough was on hand, so the collector emits ONLY probe_errors 1
+  # (no stale line at all). The HELP trap still names the stale metric:
+  # only a degenerated (unanchored) glob would go green here.
+  mockJournalProbeFailed = pkgs.writeText "mock-metrics-journal-probe-failed.prom" ''
+    # HELP system_journal_stale 1 when the newest journal entry is at least 900s old (journald frozen: nothing reaches the journal any more), 0 otherwise (trap: system_journal_stale 1)
+    # TYPE system_journal_stale gauge
+    # HELP system_journal_probe_errors 1 when the journald tail read failed and no reading younger than the replay budget was on hand (fail-closed), 0 otherwise (trap: system_journal_probe_errors 1)
+    # TYPE system_journal_probe_errors gauge
+    system_journal_probe_errors 1
+    # Production tail sentinel - see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
   # BTRFS per-fsid mutation bodies (2026-12-13). "metadata fired" = the pool
   # crossed 90% metadata (the live 98% state); "headroom fired" = the pool
   # dropped below the 5 GiB device-unallocated floor. Both keep the HELP
@@ -407,6 +453,8 @@ let
           "/metrics-pimsync-torn": open("${mockPimSyncTorn}").read(),
           "/metrics-sev1-bridge-frozen": open("${mockSev1BridgeFrozen}").read(),
           "/metrics-sev1-bridge-absent": open("${mockSev1BridgeAbsent}").read(),
+          "/metrics-journal-stale": open("${mockJournalStale}").read(),
+          "/metrics-journal-probe-failed": open("${mockJournalProbeFailed}").read(),
           "/metrics-btrfs-metadata-fired": open("${mockBtrfsMetadataFired}").read(),
           "/metrics-btrfs-headroom-fired": open("${mockBtrfsHeadroomFired}").read(),
       }
