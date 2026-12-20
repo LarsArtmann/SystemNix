@@ -583,9 +583,10 @@ _: {
             if not changed:
                 release()
                 return 0
-            if options.around_service:
+            if options.around_service and not held:
                 # Home Assistant keeps the store in memory while it runs: it is stopped
-                # for the write and started after it.
+                # for the write and started after it (after --forget it is stopped
+                # already).
                 run(["systemctl", "stop", options.around_service], 180)
                 held = True
             store.parent.mkdir(parents=True, exist_ok=True)
