@@ -54,13 +54,14 @@ suite() {
 }
 skipped_row() { grep -qxF "$(printf '7zip-max\t%s' "$1")" "$out/skipped.txt"; }
 ran() { grep -q "^$1$(printf '\t')" "$out/manifest.tsv"; }
+not_ran() { ! ran "$1"; }
 
 echo "--- rpi3-dns at the start of its run of 2026-12-19: 250 MiB free, four threads"
 suite 250 4
 check "the runner exits 0" [ "$rc" -eq 0 ]
 check "7zip-max is skipped with its reason" skipped_row "needs about 912 MiB free, 250 MiB available"
 check "nothing else is skipped" [ "$(wc -l <"$out/skipped.txt")" -eq 1 ]
-check "the skipped test has no manifest row" ! ran 7zip-max
+check "the skipped test has no manifest row" not_ran 7zip-max
 check "the skipped test wrote no raw file" [ ! -e "$out/raw/002-7zip-max.txt" ]
 check "7zip-1 runs on the same board" ran 7zip-1
 check "7zip-1 ran with one thread" grep -q "fake 7zz b -mmt=1" "$out/raw/001-7zip-1.txt"

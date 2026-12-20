@@ -233,5 +233,6 @@ in
   broadwell-deploy = import ./test-broadwell-deploy.nix { inherit pkgs self; };
   rpi3-deploy = import ./test-rpi3-deploy.nix { inherit pkgs self; };
   bench-redact = import ./test-bench-redact.nix { inherit pkgs; };
+  bench-run-memory = import ./test-bench-run-memory.nix { inherit pkgs; };
 }
 // (import ./test-scripts.nix { inherit pkgs self; })
