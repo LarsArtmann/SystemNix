@@ -13,11 +13,16 @@ PluginComponent {
     property string statusValue: "---"
     property color statusColor: Theme.primary
 
-    // Pattern: Process + StdioCollector + Timer for periodic data fetching
+    // Pattern: Process + StdioCollector + Timer for periodic data fetching.
+    // The URL travels as argv ($1), never inside the script text: a setting
+    // the user can edit must not become shell syntax.
     Process {
         id: dataProcess
-        command: ["sh", "-c",
-            "curl -sf --max-time 3 " + root.apiUrl + " 2>/dev/null || echo 'ERR'"]
+        command: [
+            "sh", "-c",
+            "curl -sf --max-time 3 \"$1\" 2>/dev/null || echo 'ERR'",
+            "template-probe", root.apiUrl
+        ]
         running: true
 
         stdout: StdioCollector {

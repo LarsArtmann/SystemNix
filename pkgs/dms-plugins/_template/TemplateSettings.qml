@@ -4,7 +4,7 @@ import qs.Widgets
 
 PluginSettings {
     id: root
-    pluginId: "systemnix-template"
+    pluginId: "systemnixTemplate"
 
     StringSetting {
         settingKey: "apiUrl"

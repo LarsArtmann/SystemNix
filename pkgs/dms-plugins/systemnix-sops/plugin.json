@@ -6,6 +6,7 @@
   "author": "SystemNix",
   "icon": "lock",
   "type": "widget",
+  "capabilities": ["dankbar-widget"],
   "component": "./SopsWidget.qml",
   "settings": "./SopsSettings.qml",
   "permissions": ["settings_read", "settings_write"]

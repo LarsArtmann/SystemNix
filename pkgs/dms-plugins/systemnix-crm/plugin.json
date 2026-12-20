@@ -6,6 +6,7 @@
   "author": "SystemNix",
   "icon": "contact_mail",
   "type": "widget",
+  "capabilities": ["dankbar-widget"],
   "component": "./CrmWidget.qml",
   "settings": "./CrmSettings.qml",
   "permissions": ["settings_read", "settings_write"]

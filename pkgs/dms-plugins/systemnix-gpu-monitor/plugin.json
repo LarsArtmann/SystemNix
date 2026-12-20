@@ -6,6 +6,7 @@
   "author": "SystemNix",
   "icon": "developer_board",
   "type": "widget",
+  "capabilities": ["dankbar-widget"],
   "component": "./GpuMonitorWidget.qml",
   "settings": "./GpuMonitorSettings.qml",
   "permissions": ["settings_read", "settings_write"]

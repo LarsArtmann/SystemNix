@@ -6,6 +6,7 @@
   "author": "SystemNix",
   "icon": "server",
   "type": "widget",
+  "capabilities": ["dankbar-widget"],
   "component": "./ServersWidget.qml",
   "settings": "./ServersSettings.qml",
   "permissions": ["settings_read", "settings_write"]

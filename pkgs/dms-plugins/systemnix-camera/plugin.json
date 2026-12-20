@@ -6,6 +6,7 @@
   "author": "SystemNix",
   "icon": "camera",
   "type": "widget",
+  "capabilities": ["dankbar-widget"],
   "component": "./CameraWidget.qml",
   "settings": "./CameraSettings.qml",
   "permissions": ["settings_read", "settings_write"]

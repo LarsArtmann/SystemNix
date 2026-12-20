@@ -6,6 +6,7 @@
   "author": "SystemNix",
   "icon": "wifi_off",
   "type": "widget",
+  "capabilities": ["dankbar-widget"],
   "component": "./BannerWidget.qml",
   "settings": "./BannerSettings.qml",
   "permissions": ["settings_read"]

@@ -6,6 +6,7 @@
   "author": "SystemNix",
   "icon": "shield",
   "type": "widget",
+  "capabilities": ["dankbar-widget"],
   "component": "./DnsStatsWidget.qml",
   "settings": "./DnsStatsSettings.qml",
   "permissions": ["settings_read", "settings_write"]

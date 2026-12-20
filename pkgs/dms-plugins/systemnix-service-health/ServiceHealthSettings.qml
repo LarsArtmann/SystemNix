@@ -9,6 +9,6 @@ PluginSettings {
     StringSetting {
         settingKey: "gatusUrl"
         label: "Gatus statuses URL"
-        defaultValue: "http://127.0.0.1:9110/api/v1/endpoints/statuses"
+        defaultValue: "http://127.0.0.1:9410/api/v1/endpoints/statuses"
     }
 }

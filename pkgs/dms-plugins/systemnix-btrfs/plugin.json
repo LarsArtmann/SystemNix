@@ -6,6 +6,7 @@
   "author": "SystemNix",
   "icon": "snapshot",
   "type": "widget",
+  "capabilities": ["dankbar-widget"],
   "component": "./BtrfsWidget.qml",
   "settings": "./BtrfsSettings.qml",
   "permissions": ["settings_read", "settings_write"]

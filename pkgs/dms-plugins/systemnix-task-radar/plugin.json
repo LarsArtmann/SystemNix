@@ -6,6 +6,7 @@
   "author": "SystemNix",
   "icon": "checklist",
   "type": "widget",
+  "capabilities": ["dankbar-widget"],
   "component": "./TaskRadarWidget.qml",
   "settings": "./TaskRadarSettings.qml",
   "permissions": ["settings_read", "settings_write"]
