@@ -821,6 +821,48 @@ in
             ];
           }
           {
+            # "Journald Stale" (system-health.nix Monitoring group,
+            # 2026-12-20) production conditions verbatim against the
+            # HEALTHY mock: the tail read answered (probe_errors 0 behind
+            # its HELP trap) and the newest entry is young (stale 0).
+            name = "[TEST] Journald Stale (healthy: fresh, probe ok)";
+            url = "http://127.0.0.1:9400/metrics";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\nsystem_journal_probe_errors 0\n*)"
+              "[BODY] == pat(*\nsystem_journal_stale 0\n*)"
+            ];
+          }
+          {
+            # MUTATION (expected RED, see testScript): a frozen journald
+            # (stale 1, the read itself fine) must trip the stale leg on
+            # its own - a green here means the value pattern is vacuous.
+            name = "[TEST-RED] Journald Stale fires on a frozen journald (stale 1)";
+            url = "http://127.0.0.1:9400/metrics-journal-stale";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\nsystem_journal_probe_errors 0\n*)"
+              "[BODY] == pat(*\nsystem_journal_stale 0\n*)"
+            ];
+          }
+          {
+            # MUTATION (expected RED, see testScript): the fail-closed shape
+            # (the tail read failed: probe_errors 1 and no stale line at
+            # all, its HELP trap still naming the metric) must fail BOTH
+            # legs - neither an unanchored glob nor the trap text may keep
+            # the check green.
+            name = "[TEST-RED] Journald Stale fails closed when the tail read failed";
+            url = "http://127.0.0.1:9400/metrics-journal-probe-failed";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*\nsystem_journal_probe_errors 0\n*)"
+              "[BODY] == pat(*\nsystem_journal_stale 0\n*)"
+            ];
+          }
+          {
             # "PapDashboard Services JSON" (papdashboard.nix registry check)
             # production conditions verbatim against the HEALTHY mock: the
             # drift guard must be present and non-zero, with the reject-half
