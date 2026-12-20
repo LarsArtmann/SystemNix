@@ -1366,7 +1366,10 @@
           # standing gate (lib/features-drift.nix + checks.features-drift)
           # fires on ✅-over-disabled and 🔧-over-enabled rows and skips
           # ambiguous-prefix / unmapped files by design. Fixture text mirrors
-          # the FEATURES service-table row shape; maps are synthetic.
+          # the FEATURES service-table row shape; maps are synthetic. Since
+          # 2026-12-20 two more legs: a row that cites a file outside the
+          # module directories is not judged (another host's module that
+          # shares a module's name), one under a module directory still is.
           features-drift-selftest =
             let
               text = ''
@@ -1376,6 +1379,8 @@
                 | Off service    | 🔧     | `off.nix`             | disabled and truthful |
                 | Twin service   | ✅     | `twin.nix`            | ambiguous prefix (twin-a/twin-b) — skipped |
                 | Void service   | ✅     | `void.nix`            | no namespace — skipped |
+                | Laptop client  | ✅     | `platforms/nixos/broadwell/netbird.nix` | another host's module that shares a module name: not judged |
+                | Far sad        | ✅     | `modules/nixos/services/sad.nix` | a full path under a module directory: judged |
               '';
               baseMap = {
                 good = true;
@@ -1384,9 +1389,14 @@
                 off = false;
                 twin-a = true;
                 twin-b = false;
+                netbird = false;
               };
               verdict = import (root + "/lib/features-drift.nix") {
                 inherit text;
+                moduleDirs = [
+                  "modules/nixos/services"
+                  "modules/nixos/desktop"
+                ];
                 moduleFiles = [
                   "good.nix"
                   "sad.nix"
@@ -1394,6 +1404,7 @@
                   "off.nix"
                   "twin.nix"
                   "void.nix"
+                  "netbird.nix"
                 ];
                 enabledMap = baseMap;
               };
@@ -1415,10 +1426,14 @@
                   || fail "🔧-over-enabled row not flagged: $verdictJSON"
                 echo "$verdictJSON" | grep -qv 'good' && echo "$verdictJSON" | grep -qv 'off' \
                   || fail "truthful rows flagged: $verdictJSON"
-                [ "$guarded" = "4" ] || fail "expected 4 guarded rows (good/sad/lazy/off incl. flagged), got $guarded"
+                echo "$verdictJSON" | grep -qv 'netbird' \
+                  || fail "a row citing another host's module (a path outside the module directories) was judged: $verdictJSON"
+                echo "$verdictJSON" | grep -q 'Far sad' \
+                  || fail "a row citing a module by its full path under a module directory was not judged: $verdictJSON"
+                [ "$guarded" = "5" ] || fail "expected 5 guarded rows (good/sad/lazy/off incl. flagged, and far sad), got $guarded"
                 [ "$ambiguous" = "1" ] || fail "expected 1 ambiguous skip (twin), got $ambiguous"
                 [ "$unmapped" = "1" ] || fail "expected 1 unmapped skip (void), got $unmapped"
-                echo "features-drift: 5 legs green (wrong-disabled, wrong-enabled, truthful-clean, ambiguous-skip, unmapped-skip)"
+                echo "features-drift: 7 legs green (wrong-disabled, wrong-enabled, truthful-clean, ambiguous-skip, unmapped-skip, foreign-path-skip, module-path-judged)"
                 touch $out
               '';
 

@@ -56,12 +56,17 @@ in
     # The image stays on DHCP and without crush: the installer must come up
     # on any network, and it has no host key, so it could not read a secret.
     # For the same reason only the installed machine lists the LAN time
-    # server first.
-    {
-      kaby.staticAddress.enable = !isIso;
-      kaby.crush.enable = !isIso;
-      services.time-server.client.enable = !isIso;
-    }
+    # server first. The client half follows systemd-timesyncd, because the
+    # module refuses a client without it and a VM test node runs none
+    # (nixpkgs vm-base.nix turns timesyncd off in every test node).
+    (
+      { config, ... }:
+      {
+        kaby.staticAddress.enable = !isIso;
+        kaby.crush.enable = !isIso;
+        services.time-server.client.enable = !isIso && config.services.timesyncd.enable;
+      }
+    )
   ]
   # The installed configuration is the only profile that may mount labelled
   # partitions; `builtins.pathExists` keeps a missing file from turning every

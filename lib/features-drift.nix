@@ -24,6 +24,7 @@
 #   prefix:    exactly ONE namespace stem.*       -> guarded
 #   ambiguous: 2+ prefix matches (attic->2 …)     -> skipped, counted
 #   unmapped:  no namespace                       -> skipped, counted
+#   foreign:   names a directory outside moduleDirs -> skipped, counted
 #
 # Returns { violations; guarded; skippedAmbiguous; skippedUnmapped; rows }
 # (violations = list of strings, [] = green).
@@ -34,6 +35,9 @@
   # attrset namespace -> enable truth (e.g. { caddy = true; … }) covering
   # every services.<ns> that HAS an enable option
   enabledMap,
+  # directories OUR module files live in (e.g. [ "modules/nixos/services" ]).
+  # A row that cites a path is guarded only under one of them.
+  moduleDirs ? [ ],
 }:
 let
   stems = map (f: builtins.head (builtins.match "(.*)[.]nix" f)) moduleFiles;
@@ -76,9 +80,22 @@ let
         status = builtins.head (builtins.match " ?(✅|🔧|🚫).*" (builtins.head statusCell));
         f = builtins.head (builtins.match "^ *`([^`]*)` *$" (builtins.head fileCells));
         stem = baseNameOf (builtins.head (builtins.match "(.*)[.]nix" f));
+        # A citation that names a directory is one of our module files only
+        # under a module directory. A platform file that shares a module's
+        # name (platforms/nixos/broadwell/netbird.nix beside netbird.nix) is
+        # another host's module: judged by its name alone it read as a ✅
+        # over a disabled service on evo-x2 and failed every eval walk for
+        # two days (2026-12-18 to 2026-12-20).
+        citedDir = builtins.match "(.*)/[^/]*[.]nix" f;
+        ours = citedDir == null || builtins.elem (builtins.head citedDir) moduleDirs;
       in
       {
-        inherit line status stem;
+        inherit
+          line
+          status
+          stem
+          ours
+          ;
       };
 
   serviceRows = builtins.filter (r: r != null) (map rowInfo rows);
@@ -96,7 +113,7 @@ let
       ns = namespaceOf row.stem;
       claimEnabled = row.status == "✅";
     in
-    if !(stemSet ? ${row.stem}) then
+    if !row.ours || !(stemSet ? ${row.stem}) then
       acc // { count = count + 1; }
     else if ns == null then
       let

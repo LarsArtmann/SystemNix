@@ -63,16 +63,22 @@ in
     {
       environment.systemPackages = [ inputs.hardware-identity.packages.x86_64-linux.hwid ];
     }
-    {
-      broadwell.desktop.enable = profile == "system";
-      services.time-server.client.enable = true;
-      # Both profiles, so the VM test boots the address configuration the
-      # installed machine runs (tests/test-broadwell-boot.nix).
-      broadwell.staticAddress.enable = true;
-      broadwell.crush.enable = true;
-      broadwell.forgejoRunner.enable = forgejoRunner;
-      broadwell.netbird.enable = netbird;
-    }
+    (
+      { config, ... }:
+      {
+        broadwell.desktop.enable = profile == "system";
+        # The client half follows systemd-timesyncd, because the module refuses
+        # a client without it and a VM test node runs none (nixpkgs vm-base.nix
+        # turns timesyncd off in every test node).
+        services.time-server.client.enable = config.services.timesyncd.enable;
+        # Both profiles, so the VM test boots the address configuration the
+        # installed machine runs (tests/test-broadwell-boot.nix).
+        broadwell.staticAddress.enable = true;
+        broadwell.crush.enable = true;
+        broadwell.forgejoRunner.enable = forgejoRunner;
+        broadwell.netbird.enable = netbird;
+      }
+    )
   ]
   # The installed configuration is the only profile that may mount labelled
   # partitions; `builtins.pathExists` keeps a missing file from turning every

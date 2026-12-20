@@ -35,18 +35,23 @@
               value = host.config.services.${ns}.enable;
             }) enableNamespaces
           );
+          # FEATURES.md cites our module files by repo-relative path, short
+          # (caddy.nix) or full (modules/nixos/services/caddy.nix). A row that
+          # names a directory is one of ours only under one of these; the
+          # module files are read from the same directories.
+          moduleDirs = [
+            "modules/nixos/services"
+            "modules/nixos/desktop"
+          ];
           moduleFiles =
             let
-              dirs = [
-                (root + "/modules/nixos/services")
-                (root + "/modules/nixos/desktop")
-              ];
+              dirs = map (d: root + "/${d}") moduleDirs;
               all = builtins.concatLists (map (d: builtins.attrNames (builtins.readDir d)) dirs);
             in
             builtins.filter (f: builtins.match ".*[.]nix" f != null && builtins.match "_.*" f == null) all;
           verdict = import (root + "/lib/features-drift.nix") {
             text = builtins.readFile (root + "/FEATURES.md");
-            inherit moduleFiles enabledMap;
+            inherit moduleFiles enabledMap moduleDirs;
           };
           minGuarded = 40;
         in

@@ -50,8 +50,11 @@ let
 
   # Caddy vhost logFormat override (caddy.nix mapAttrs): every vhost's log
   # block must carry mode 0640 — the group-read leg of the caddy acquis fix.
-  caddyLogFormats = map (opts: opts.logFormat or "") (
-    builtins.attrValues evox2.services.caddy.virtualHosts
+  # A vhost that does not log declares logFormat null (the loopback metrics
+  # site since 2026-12-17): it has no log block and is left out, because a
+  # null in this list failed the check at the first vhost in name order.
+  caddyLogFormats = builtins.filter builtins.isString (
+    map (opts: opts.logFormat or null) (builtins.attrValues evox2.services.caddy.virtualHosts)
   );
 
   cases = [
