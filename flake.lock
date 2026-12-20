@@ -959,11 +959,11 @@
         "nixpkgs-dprint": "nixpkgs-dprint"
       },
       "locked": {
-        "lastModified": 1797715389,
-        "narHash": "sha256-qLIYAbVSTuubwhyPOZbtIGBRPo/QjRU3DUZlOdY/+b0=",
+        "lastModified": 1797731836,
+        "narHash": "sha256-B5hGIP+uKRu0QdwfwBG+OPRhhtzIw3akmK1rfuDdaxo=",
         "ref": "refs/heads/master",
-        "rev": "392ded7997946286a426f556c1aad29dec825369",
-        "revCount": 2841,
+        "rev": "25cc95212c8f0fa6bccd2b63d2d4c58907a7b62d",
+        "revCount": 2876,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crm"
       },
@@ -2057,16 +2057,16 @@
       "locked": {
         "lastModified": 1797694956,
         "narHash": "sha256-zJ6amaj2SgPXdarAIqsOQax2FMh2aQBaBdqGfVUxfVA=",
-        "owner": "LarsArtmann",
-        "repo": "go-birthday",
+        "ref": "refs/heads/master",
         "rev": "030383fb41a098c937caa4b80c960aebec024ac9",
-        "type": "github"
+        "revCount": 154,
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/go-birthday"
       },
       "original": {
-        "owner": "LarsArtmann",
-        "repo": "go-birthday",
         "rev": "030383fb41a098c937caa4b80c960aebec024ac9",
-        "type": "github"
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/go-birthday"
       }
     },
     "go-branded-id": {
