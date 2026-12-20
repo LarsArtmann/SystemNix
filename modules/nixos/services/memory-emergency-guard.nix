@@ -1464,7 +1464,7 @@ _: {
             if
               awk -v p="$avail_pct" 'BEGIN { exit !(p < ${toString cfg.absoluteMemAvailableThresholdPercent}) }' &&
                 [ "$swap_free_pct" != "-1" ] &&
-                awk -v f="$swap_free_pct" 'BEGIN { exit !(f <= $MEMORY_REBOOT_SWAP_FREE_PERCENT) }'
+                awk -v f="$swap_free_pct" -v bar="$MEMORY_REBOOT_SWAP_FREE_PERCENT" 'BEGIN { exit !(f <= bar) }'
             then
               if [ ! -f "$MEMORY_REBOOT_SINCE_FILE" ]; then
                 echo "$now" > "$MEMORY_REBOOT_SINCE_FILE"
