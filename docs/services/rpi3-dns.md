@@ -78,7 +78,7 @@ owner question was still open).
   declared, issue #150; before that it existed only as an imperative add to root's profile, 2026-12-05). Firewall:
   22/tcp, 53/tcp+udp (keepalived adds `openFirewall`) and 80/443 tcp, which the dns-blocker module opens for its
   block-page listener (issue #148: until 2026-12-06 the Pi bound `.151:80/443` and dropped both); in tree since
-  2026-12-19 (deploy pending) also 123/udp for the LAN subnet, the time server ([time-server.md](./time-server.md)).
+  2026-12-19, live since generation 13 (switched 2026-12-20 01:35), also 123/udp for the LAN subnet, the time server ([time-server.md](./time-server.md)).
   systemd-timesyncd against 162.159.200.1, 162.159.200.123, 216.239.35.0,
   synchronized in the first boot. In tree since 2026-12-19 (deploy pending) chrony takes its place: the same three
   addresses stay the sources, and the Pi answers NTP for the LAN ([time-server.md](./time-server.md)).

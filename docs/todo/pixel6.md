@@ -19,7 +19,7 @@ Tag legend: `[ready]` agent-actionable · `[blocked:user]` needs sudo/browser/ex
 - [ ] [ready] **Add `backups/pixel6` to btrbk-pool snapshot set + backup-coordination freshness**
 - [ ] [blocked:user] **Manual `btrfs scrub` on the pool** (~66 GB of new data since last scrub)
 - [ ] [decision] **`SIGNAL_RECOVERY_KEY.txt` placement decision (USER)** — plaintext beside the encrypted backup; password manager + delete recommended
-- [ ] [ready] **Recover `/tmp/pixel6-*.sh` transfer scripts into `scripts/`** (or reconstruct from the status reports)
+- [x] [ready] **Recover `/tmp/pixel6-*.sh` transfer scripts into `scripts/`** (or reconstruct from the status reports) — done 2026-12-19: reconstructed from the 2026-08-20 report as `scripts/phone-backup.sh` (app `phone-backup`, selftest check, runbook `docs/agents/storage.md` "Phones -> pool"); the /tmp scripts themselves were gone
 - [ ] [ready] **WAV→FLAC mirror of UCR archive** (54 GB → ~18 GB; tag during conversion)
 - [ ] [ready] **Navidrome audio-archive server (DECIDED over Jellyfin)** — plan: FLAC conversion + tags (mandatory, Navidrome is tags-only) → `modules/nixos/services/navidrome.nix` (port registry, harden + ioTier.background, pool MusicFolder + RequiresMountsFor, `protectedVHost "music"`, homepage tile, Gatus login-body check) → clients (Tempo/Symfonium, Feishin). Later: whisper transcripts → custom tags → search over what was said
 - [ ] [ready] **Whisper transcription batch (GPU) over the 591 calls** — feeds RAG (`:8848`/`:8849` already run) + full-text search
