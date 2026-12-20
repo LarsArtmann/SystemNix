@@ -276,6 +276,7 @@ cleanup() {
     rmdir -- "$LOCK_DIR" 2>/dev/null || true
   fi
   [ -z "${CHILD_ERR:-}" ] || rm -f -- "$CHILD_ERR"
+  [ -z "${CHILD_OUT:-}" ] || rm -f -- "$CHILD_OUT"
   exit "$status"
 }
 trap cleanup EXIT
