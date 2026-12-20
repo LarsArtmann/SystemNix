@@ -381,12 +381,12 @@ shell | exec-out)
       echo "xargs: Unknown option r" >&2
     fi
     ;;
-  "find '/sdcard''"*" -mindepth 1 -maxdepth 1 -print0")
+  "find '/sdcard"*" -mindepth 1 -maxdepth 1 -print0")
     # With discover-noise.txt the phone's answer to a listing of its entries
     # carries a message that is not a refusal (a transport that hiccuped).
     if [ -f "$cfg/discover-noise.txt" ]; then echo "error: closed" >&2; fi
     ;;
-  "find '/sdcard/'"*" -type d -print0")
+  "find '/sdcard/"*" -type d -print0")
     # A unit in dirs-noise.txt gets a message that is not a refusal from its
     # listing of directories.
     unit=${*#*\'}

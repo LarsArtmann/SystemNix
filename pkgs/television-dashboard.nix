@@ -43,6 +43,7 @@ buildGo127Module {
 
   postInstall = ''
     install -Dm644 ${inter}/share/fonts/truetype/InterVariable.ttf $out/share/television-dashboard/font.ttf
+    install -Dm644 internal/page/mark.svg $out/share/television-dashboard/mark.svg
   '';
 
   meta = {

@@ -1521,6 +1521,10 @@ in
           }
         ];
       };
+      # The screen of the owner's television at tv.<domain>: the time, the
+      # weather, what Home Assistant knows and a few buttons, as one page
+      # (plain site, LAN only). Runbook: docs/services/television-dashboard.md.
+      television-dashboard.enable = true;
       # Home Assistant meters the display behind the Shelly Plug M Gen3 and
       # prices its energy at hass.home.lan (it signs users in itself, so a
       # plain vHost), and shows what the displays on this host are doing,
