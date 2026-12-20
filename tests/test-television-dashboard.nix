@@ -32,12 +32,9 @@ let
   dashboard =
     (import ../modules/nixos/services/television-dashboard.nix { })
     .flake.nixosModules.television-dashboard;
-  catalogModule =
-    (import ../modules/nixos/services/catalog.nix { })
-    .flake.nixosModules.catalog;
+  catalogModule = (import ../modules/nixos/services/catalog.nix { }).flake.nixosModules.catalog;
   integrationModule =
-    (import ../modules/nixos/services/integration.nix { })
-    .flake.nixosModules.integration;
+    (import ../modules/nixos/services/integration.nix { }).flake.nixosModules.integration;
   gatusCoverageAuditModule =
     (import ../modules/nixos/services/gatus-coverage-audit.nix { inherit inputs; })
     .flake.nixosModules.gatus-coverage-audit;
@@ -107,8 +104,7 @@ let
     (mod "catalog.nix" "catalog")
     (mod "integration.nix" "integration")
     {
-      options = lib.recursiveUpdate (lib.recursiveUpdate shared.baseStubs shared.portStubs)
-        shared.siblingEnableStubs;
+      options = lib.recursiveUpdate (lib.recursiveUpdate shared.baseStubs shared.portStubs) shared.siblingEnableStubs;
     }
     {
       networking.domain = "home.lan";
@@ -119,7 +115,11 @@ let
     gatusCoverageAuditModule
     dashboard
   ];
-  rendered = (lib.nixosSystem { inherit system; modules = surfaces; }).config;
+  rendered =
+    (lib.nixosSystem {
+      inherit system;
+      modules = surfaces;
+    }).config;
 
   unit = enabled.systemd.services.television-dashboard;
   sc = unit.serviceConfig;
@@ -132,7 +132,14 @@ let
     let
       parts = lib.splitString " " command;
       unquote = s: lib.removePrefix "'" (lib.removeSuffix "'" s);
-      find = rest: if rest == [ ] then null else if builtins.head rest == flag then unquote (builtins.elemAt rest 1) else find (builtins.tail rest);
+      find =
+        rest:
+        if rest == [ ] then
+          null
+        else if builtins.head rest == flag then
+          unquote (builtins.elemAt rest 1)
+        else
+          find (builtins.tail rest);
     in
     find parts;
   flagArg = flagIn execStart;
@@ -142,7 +149,10 @@ let
   # The registry entry lands in the tiles the dashboard module adds to its own groups.
   tile = lib.findFirst (t: t.name == "tv") null rendered.services.papdashboard.extraTiles;
   endpointNamed =
-    name: lib.findFirst (endpoint: endpoint.name or "" == name) null rendered.services.gatus.settings.endpoints;
+    name:
+    lib.findFirst (
+      endpoint: endpoint.name or "" == name
+    ) null rendered.services.gatus.settings.endpoints;
   ready = endpointNamed "Television Dashboard";
   page = endpointNamed "Television Dashboard Page";
 
@@ -161,10 +171,12 @@ let
     }
     {
       name = "token-through-credential";
-      msg = "LoadCredential must carry the token file and -token-file must name %d/token, got ${lib.generators.toPretty { } {
-        credentials = sc.LoadCredential or [ ];
-        flag = flagArg "-token-file";
-      }}";
+      msg = "LoadCredential must carry the token file and -token-file must name %d/token, got ${
+        lib.generators.toPretty { } {
+          credentials = sc.LoadCredential or [ ];
+          flag = flagArg "-token-file";
+        }
+      }";
       ok =
         lib.toList (sc.LoadCredential or [ ]) == [ "token:/home/lars/.config/home-assistant/api-token" ]
         && flagArg "-token-file" == "%d/token";
@@ -186,12 +198,14 @@ let
     }
     {
       name = "dynamic-user-under-hardening";
-      msg = "the unit must be a dynamic user under the tree's hardening, got ${lib.generators.toPretty { } {
-        dynamic = sc.DynamicUser or null;
-        protectSystem = sc.ProtectSystem or null;
-        noNewPrivileges = sc.NoNewPrivileges or null;
-        memoryMax = sc.MemoryMax or null;
-      }}";
+      msg = "the unit must be a dynamic user under the tree's hardening, got ${
+        lib.generators.toPretty { } {
+          dynamic = sc.DynamicUser or null;
+          protectSystem = sc.ProtectSystem or null;
+          noNewPrivileges = sc.NoNewPrivileges or null;
+          memoryMax = sc.MemoryMax or null;
+        }
+      }";
       ok =
         sc.DynamicUser or null == true
         && (sc.ProtectSystem or "") == "full"
@@ -206,17 +220,20 @@ let
     {
       name = "no-home-on-the-command-line";
       msg = "the command line must name no file under /home (the token comes through the credential)";
-      ok = builtins.match ".*(/home/|api-token).*" (builtins.unsafeDiscardStringContext execStart) == null;
+      ok =
+        builtins.match ".*(/home/|api-token).*" (builtins.unsafeDiscardStringContext execStart) == null;
     }
     {
       name = "registry-entry";
-      msg = "the registry entry must be the plain LAN-only site tv with its tile and checks, got ${lib.generators.toPretty { } {
-        inherit (entry) subdomain port;
-        layer = entry.vHost.layer or null;
-        lanOnly = entry.vHost.lanOnly or null;
-        inherit (entry) monitored;
-        icon = (entry.homepage or { }).icon or null;
-      }}";
+      msg = "the registry entry must be the plain LAN-only site tv with its tile and checks, got ${
+        lib.generators.toPretty { } {
+          inherit (entry) subdomain port;
+          layer = entry.vHost.layer or null;
+          lanOnly = entry.vHost.lanOnly or null;
+          inherit (entry) monitored;
+          icon = (entry.homepage or { }).icon or null;
+        }
+      }";
       ok =
         entry.subdomain or null == "tv"
         && entry.port or null == ports.television-dashboard
@@ -225,10 +242,11 @@ let
         && entry.monitored or null == true
         && (entry.homepage or { }).icon or null == "television-dashboard.svg"
         && lib.hasSuffix "/share/television-dashboard/mark.svg" ((entry.homepage or { }).iconFile or "")
-        && checkPaths == [
-          "/readyz"
-          "/"
-        ];
+        &&
+          checkPaths == [
+            "/readyz"
+            "/"
+          ];
     }
     {
       name = "catalog-entry";
@@ -239,10 +257,12 @@ let
     }
     {
       name = "gatus-endpoints";
-      msg = "Gatus must get the readiness check and the page check on the registered port, got ${lib.generators.toPretty { } {
-        ready = ready.url or null;
-        page = page.url or null;
-      }}";
+      msg = "Gatus must get the readiness check and the page check on the registered port, got ${
+        lib.generators.toPretty { } {
+          ready = ready.url or null;
+          page = page.url or null;
+        }
+      }";
       ok =
         ready != null
         && ready.url == "http://127.0.0.1:${toString ports.television-dashboard}/readyz"
@@ -251,16 +271,20 @@ let
     }
     {
       name = "dashboard-tile";
-      msg = "the dashboard tile must link the site and carry the service's own mark, got ${lib.generators.toPretty { } {
-        href = tile.href or null;
-        icon = tile.icon or null;
-      }}";
+      msg = "the dashboard tile must link the site and carry the service's own mark, got ${
+        lib.generators.toPretty { } {
+          href = tile.href or null;
+          icon = tile.icon or null;
+        }
+      }";
       ok = tile != null && tile.href == "https://tv.home.lan" && tile.icon == "television-dashboard.svg";
     }
     {
       name = "disabled-no-unit";
       msg = "the unit and its registry entry must not exist when the dashboard is disabled";
-      ok = !(disabled.systemd.services ? television-dashboard) && !(disabled.services.integration ? television-dashboard);
+      ok =
+        !(disabled.systemd.services ? television-dashboard)
+        && !(disabled.services.integration ? television-dashboard);
     }
     {
       name = "option-reaches-the-command-line";
@@ -270,7 +294,9 @@ let
     {
       name = "branches-distinct";
       msg = "the enabled and disabled hosts must resolve to different configurations";
-      ok = enabled.systemd.services ? television-dashboard && !(disabled.systemd.services ? television-dashboard);
+      ok =
+        enabled.systemd.services ? television-dashboard
+        && !(disabled.systemd.services ? television-dashboard);
     }
   ];
 
