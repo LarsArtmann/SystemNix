@@ -5,7 +5,8 @@
 # reading, kills the run's whole cgroup when memory and swap are low for three
 # readings in a row, and ends by itself when the run's cgroup is gone. The
 # watchdog reads /proc/meminfo by a fixed path: the board is a copy of that
-# file with the path swapped in a copy of the script.
+# file with the path swapped in a copy of the script. With a regular file where
+# its timer pipe should be, it ends at once and says why.
 #
 # Usage: tests/bench-watchdog-test.sh           user units, as the user who runs it;
 #                                               the watchdog unit gets the PATH a system unit gets
@@ -93,7 +94,22 @@ unit_ends() {
   done
   return 1
 }
-status_zero() { [[ $(manager_systemctl show "$1" -p ExecMainStatus --value) == 0 ]]; }
+status_zero() { [[ $(manager_systemctl show "$1" -p ExecMainStatus --value) == 0]]; }
+status_one() { [[ $(manager_systemctl show "$1" -p ExecMainStatus --value) == 1 ]]; }
+journal_holds() { journalctl "${manager[@]}" --quiet --no-pager -o cat -u "$1" 2>/dev/null | grep -q -- "$2"; }
+# The watchdog's environment: $1 its log, $2 its pipe. A user unit gets the PATH
+# a system unit gets.
+env_lines() {
+  printf '%s\n' "BENCH_UNIT=$run" "BENCH_WATCHDOG_LOG=$1" "BENCH_WATCHDOG_FIFO=$2" "BENCH_UNIT_CGROUP=$cgroup"
+  if [[ -n $unit_path ]]; then printf '%s\n' "PATH=$unit_path"; fi
+}
+env_args() {
+  local line
+  ENV_ARGS=()
+  while IFS= read -r line; do
+    ENV_ARGS+=(-E "$line")
+  done < <(env_lines "$1" "$2")
+}
 
 set_low() {
   sed -i 's/^MemAvailable:.*/MemAvailable:        55296 kB/; s/^SwapFree:.*/SwapFree:        8192 kB/' "$tmp/meminfo"
@@ -106,11 +122,8 @@ check "the copy of the script reads the made-up meminfo" grep -q "$tmp/meminfo" 
 
 # --remain-after-exit keeps the watchdog's unit after its process ended, so its
 # exit status can be read.
-set_env=(-E "BENCH_UNIT=$run" -E "BENCH_WATCHDOG_LOG=$tmp/log" -E "BENCH_WATCHDOG_FIFO=$tmp/pipe" -E "BENCH_UNIT_CGROUP=$cgroup")
-if [[ -n $unit_path ]]; then
-  set_env+=(-E "PATH=$unit_path")
-fi
-manager_systemd_run --unit="$watch" --remain-after-exit "${set_env[@]}" "$bash_bin" "$tmp/watchdog.sh"
+env_args "$tmp/log" "$tmp/pipe"
+manager_systemd_run --unit="$watch" --remain-after-exit "${ENV_ARGS[@]}" "$bash_bin" "$tmp/watchdog.sh"
 check "the watchdog is a unit and starts" grep -qx active <(unit_state "$watch")
 sleep 3
 check "it waits for a run that is not there yet" holds "watchdog waits for the run's cgroup" "$tmp/log"
@@ -142,7 +155,19 @@ check "the watchdog ended with status 0" status_zero "$watch"
 sleep 1
 check "the log's last line is the end" last_line_is "watchdog ends: MemAvailable 54 MiB, SwapFree 8 MiB" "$tmp/log"
 
-manager_systemctl stop "$watch" "$run" 2>/dev/null
+
+# A second watchdog whose pipe's path is taken by a regular file: without its
+# timer it must not wait, it must end and say why.
+watch_blocked=$watch-blocked
+touch "$tmp/not-a-pipe"
+env_args "$tmp/log-blocked" "$tmp/not-a-pipe"
+manager_systemd_run --unit="$watch_blocked" --remain-after-exit "${ENV_ARGS[@]}" "$bash_bin" "$tmp/watchdog.sh"
+check "a regular file where its pipe should be: the watchdog ends instead of waiting without a timer" unit_ends "$watch_blocked"
+check "it ends with status 1" status_one "$watch_blocked"
+check "its log says why" holds "exists and is not a pipe" "$tmp/log-blocked"
+check "its unit's journal says why too" journal_holds "$watch_blocked" "exists and is not a pipe"
+
+manager_systemctl stop "$watch" "$run" "$watch_blocked" 2>/dev/null
 echo "--- $passes passed, $failures failed"
 echo "--- the log:"
 cat "$tmp/log"
