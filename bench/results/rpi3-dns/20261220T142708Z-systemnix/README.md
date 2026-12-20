@@ -193,13 +193,24 @@ eleven agree with it within 3.7%.
 Read-only, with `--direct=1`, against the whole of each machine's disk: the laptop's SSD (`/dev/sda`)
 and this board's SDHC card (`/dev/mmcblk0`), which also holds the system the run was made on.
 
-### 7-Zip is not in these tables
+### 7-Zip
 
-This run's two 7-Zip tests measured one dictionary of 4 MiB (`d=22`): `Tot: 98 672 656` at one thread
-and `Tot: 327 641 2194` at four. The laptop's runs left the dictionary to 7-Zip, which follows the
-machine's total RAM, and measured several larger ones (`Tot: 100 4719 4700` and `Tot: 352 3311
-11526`). The rows are not comparable as they are; a laptop run with `BENCH_7ZIP_DICT=22` would make
-them so.
+By default 7-Zip measures four dictionaries, 4 to 32 MiB (its rows 22 to 25), and prints the same
+memory need for them on an 8 GB laptop as on this 1 GB board: 437 MB at one thread, 889 at four.
+This run measured row 22 alone (`BENCH_7ZIP_DICT=22`: 57 MB and 130 MB), so its `Tot` lines are
+not the laptop's; a row against the same row is a comparison. The compressing column of row 22:
+
+| Test                                         | Laptop | This board | Ratio |
+| -------------------------------------------- | ------ | ---------- | ----- |
+| 7-Zip, 1 thread, dictionary 22: R/U MIPS     | 4129   | 467        | 8.8   |
+| 7-Zip, 1 thread, dictionary 22: rating MIPS  | 4102   | 453        | 9.1   |
+| 7-Zip, 4 threads, dictionary 22: R/U MIPS    | 3454   | 429        | 8.1   |
+| 7-Zip, 4 threads, dictionary 22: rating MIPS | 10839  | 1205       | 9.0   |
+
+"Ratio" is the laptop's number divided by this board's. The laptop's `Tot: 100 4719 4700` and
+`Tot: 352 3311 11526` average its four rows; this run's are `Tot: 98 672 656` and `Tot: 327 641
+2194`. The first run of this board measured rows 22 to 25 with the board at the edge of its
+memory.
 
 ## Against the first run
 
@@ -253,8 +264,9 @@ far off they were:
   nothing about the machine, as in every run of this suite.
 - `stressapptest` ran on 192 MB (`BENCH_SATM_MB=192`), not on the 442 MB of the runner's rule; its
   1251.00 MB/s belongs to that region size.
-- The two 7-Zip tests ran at one dictionary of 4 MiB (`BENCH_7ZIP_DICT=22`): comparable with each
-  other and with a future run that sets the same dictionary, not with the laptop's runs as they are.
+- The two 7-Zip tests measured dictionary 22 alone (`BENCH_7ZIP_DICT=22`): their row compares
+  with row 22 of any run, the laptop's included (above); their `Tot` lines compare with those of a
+  run that sets the same dictionary.
 - UnixBench's `File Copy 4096 bufsize 8000 maxblocks` with four copies read 113408 KBps here and
   227931 KBps in the first run (one copy: 214678 and 214079). The four copies fill the page cache
   with 32 MB files each, and the cache of this run's unit was capped at 330M, so they waited for the
