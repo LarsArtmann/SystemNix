@@ -1,6 +1,6 @@
-# perSystem packages — mkLarsPackages (LarsArtmann Go tools, single source of
-# truth in lib/lars-packages.nix) + nixpkgs picks + Linux-only source builds.
-# Split out of flake.nix 2026-10-08.
+# perSystem packages — mkLarsPackages (the LarsArtmann tools, mostly Go; single
+# source of truth in lib/lars-packages.nix) + nixpkgs picks + Linux-only source
+# builds. Split out of flake.nix 2026-10-08.
 {
   inputs,
   root,
