@@ -295,7 +295,7 @@ if failed == [ ] then
       cat "$okLinesPath"
       # The checked layout is the layout the module declares.
       jq -e '.title == "Home" and .weather == true and .mediaPlayer == "media_player.television"
-             and (.groups | length == 3) and (.groups | map(.readings | length) == [ 4 4 7 ])
+             and (.groups | length == 3) and (.groups | map(.readings | length) == [ 4, 4, 7 ])
              and (.toggles | length == 1) and (.scripts | length == 2)
              and .announce.script == "script.announce"' "$layoutPath" > /dev/null
       # The service passes it, and refuses a layout with an entity that is not one.
