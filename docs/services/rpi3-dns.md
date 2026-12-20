@@ -611,6 +611,13 @@ Queue row "rpi3-dns .53 failover drill" owns the drill. Its checklist, and where
 - **Left: the forced legs only** (root on evo-x2, and the owner's go after the power fix; sudo is still refused in agent shells,
   2026-12-14 23:25). Whether the fourteen observed holds close the drill without them is the owner's call. The procedure stays below
   for a session that has root.
+- **Re-read on 2026-12-20.** Sudo is still refused in agent shells (02:55, the no-new-privileges flag), and the Pi's keepalived journal
+  counts 24 more `Entering MASTER STATE` lines since 2026-12-15, the last hold 2026-12-19 18:39:04 to 18:39:27; no client probed `.53`
+  inside any of them. Both nodes asked directly at 03:45 (`@192.168.1.150`, `@192.168.1.151`) answered nine names alike: `home.lan`,
+  `forgejo.home.lan`, `kaby.home.lan`, an unknown `*.home.lan` name, `example.com`, `google.com` and `youtu.be` equal; the two blocked
+  names by the per-host block IP only. One hold was different: the Pi sat in FAULT from 2026-12-19 23:19:36 to 01:20:36 while the CPU
+  benchmark suite stalled the board (CHANGELOG 2026-12-20, `bench/README.md`), and evo-x2's dnsblockd restart of the 23:35 deploy
+  (23:39:02) found no partner: no node held `.53` from 23:39:14 (evo-x2 FAULT) to 23:40:23 (evo-x2 MASTER again).
 
 Procedure for the owner, or for a session with root on evo-x2, after both nodes run the fixed module:
 
