@@ -74,7 +74,7 @@ port_gate_uid() {
 # scope, a slice).
 port_gate_unit() {
   local path seg
-  path="$(awk -F':path=' 'END { print $2 }' "${PORT_GATE_PROC_ROOT:-}/proc/$1/cgroup" 2>/dev/null || true)"
+  path="$(port_gate_cgroup_path "$1")"
   [ -n "$path" ] || return 0
   seg="${path##*/}"
   case "$seg" in
@@ -83,11 +83,45 @@ port_gate_unit() {
   esac
 }
 
+# port_gate_cgroup_path <pid> - the cgroup path from /proc/<pid>/cgroup.
+# The file is `hierarchy-ID:controllers:path` (the cgroup v2 unified line
+# `0::/system.slice/foo.service` has an empty controller field); fall back
+# to the name=systemd hierarchy of a v1 hybrid mount.
+port_gate_cgroup_path() {
+  awk -F: '
+    $2 == "" {
+      p = $3
+      for (i = 4; i <= NF; i++) p = p ":" $i
+      print p
+      found = 1
+      exit
+    }
+    $2 == "name=systemd" {
+      q = $3
+      for (i = 4; i <= NF; i++) q = q ":" $i
+    }
+    END { if (!found && q != "") print q }
+  ' "${PORT_GATE_PROC_ROOT:-}/proc/$1/cgroup" 2>/dev/null || true
+}
+
+# port_gate_manager <pid> - which service manager owns the process: user
+# when its cgroup sits under user.slice, system otherwise. Never the uid:
+# on NixOS nearly every system service runs as a dedicated non-root user,
+# so uid==0 labelled them user units and refused every declared one as a
+# transient (live, 2026-12-20: all 41 deployed services read "no unit").
+port_gate_manager() {
+  case "$(port_gate_cgroup_path "$1")" in
+    /user.slice/*) printf 'user\n' ;;
+    *) printf 'system\n' ;;
+  esac
+}
+
 # port_gate_holders <port> - one holder per listener:
 #   <kind>|<unit>|<pid>|<uid>   (a "|" separates the fields: a tab would
 # collapse an empty unit into its neighbours under IFS)
-# kind: system (root), user, systemd (PID 1: a socket unit holds the port),
-# unknown (the owner is not visible), gone (it vanished between reads).
+# kind: system (system manager), user (user manager), systemd (PID 1: a
+# socket unit holds the port), unknown (the owner is not visible), gone (it
+# vanished between reads).
 port_gate_holders() {
   local port="$1" line pid uid unit kind
   port_gate_listeners "$port" | while IFS= read -r line; do
@@ -107,7 +141,7 @@ port_gate_holders() {
       continue
     fi
     unit="$(port_gate_unit "$pid")"
-    if [ "$uid" = "0" ]; then kind=system; else kind=user; fi
+    kind="$(port_gate_manager "$pid")"
     printf '%s|%s|%s|%s\n' "$kind" "$unit" "$pid" "$uid"
   done
 }

@@ -97,7 +97,7 @@ proc_fixture() {
   # proc_fixture <pid> <uid> <cgroup path>
   mkdir -p "$scratch/proc/$1"
   printf 'Name:\tstub\nUid:\t%s\t%s\t%s\t%s\n' "$2" "$2" "$2" "$2" >"$scratch/proc/$1/status"
-  printf '0::path=%s\n' "$3" >"$scratch/proc/$1/cgroup"
+  printf '0::%s\n' "$3" >"$scratch/proc/$1/cgroup"
 }
 verdict_of() {
   # verdict_of <holders> [<allow>]
