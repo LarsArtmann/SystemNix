@@ -1,0 +1,320 @@
+# Pure-eval test for services.television-dashboard (the screen of the owner's
+# television, modules/nixos/services/television-dashboard.nix and
+# pkgs/television-dashboard). No VM boot: assertions over the resolved
+# config of minimal hosts built with lib.nixosSystem (the pattern of
+# tests/test-infra-health.nix), then one build that runs the service's own
+# check on the layout the module rendered.
+#
+#   1. Enabled: the unit exists, listens on loopback at the registered port,
+#      takes Home Assistant's token through LoadCredential (the command line
+#      names %d/token and no file under /home), names the site as the page's
+#      origin, the layout file is the one the service's own check passed,
+#      and the unit is a dynamic user under the tree's hardening.
+#   2. Disabled: no unit, no registry entry.
+#   3. The registry entry: subdomain tv, plain site, LAN only, monitored,
+#      a tile with the service's own mark, a readiness check and a page check.
+#   4. The catalog entry.
+#   5. The Gatus endpoints and the dashboard tile the entry renders.
+#   6. An option change reaches the command line.
+#   7. The build: the checked layout of the module is the layout the module
+#      declares (the media player, three groups), and the same binary
+#      refuses a layout with an entity that is not one.
+{
+  pkgs,
+  inputs,
+  system,
+}:
+let
+  lib = inputs.nixpkgs.lib;
+  shared = import ./shared.nix lib;
+  mod = shared.mod inputs;
+
+  dashboard =
+    (import ../modules/nixos/services/television-dashboard.nix { })
+    .flake.nixosModules.television-dashboard;
+  catalogModule =
+    (import ../modules/nixos/services/catalog.nix { })
+    .flake.nixosModules.catalog;
+  integrationModule =
+    (import ../modules/nixos/services/integration.nix { })
+    .flake.nixosModules.integration;
+  gatusCoverageAuditModule =
+    (import ../modules/nixos/services/gatus-coverage-audit.nix { inherit inputs; })
+    .flake.nixosModules.gatus-coverage-audit;
+
+  inherit ((import ../lib/default.nix lib)) ports;
+
+  # The same derivation the module builds (same file, same arguments).
+  pkg = pkgs.callPackage ../pkgs/television-dashboard.nix {
+    src = lib.sources.cleanSource ../pkgs/television-dashboard;
+    inter = pkgs.inter;
+  };
+
+  base = [
+    { system.stateVersion = "26.11"; }
+    # Declared on evo-x2 by platforms/nixos/system/primary-user.nix; the
+    # module reads it with a default, and the test host names it.
+    {
+      options.users.primaryUser = lib.mkOption {
+        type = lib.types.str;
+        default = "lars";
+      };
+    }
+    catalogModule
+    integrationModule
+    dashboard
+  ];
+
+  evalConfig =
+    extra:
+    (lib.nixosSystem {
+      inherit system;
+      modules = base ++ extra;
+    }).config;
+
+  enabled = evalConfig [
+    {
+      networking.domain = "home.lan";
+      services.television-dashboard.enable = true;
+    }
+  ];
+  disabled = evalConfig [ { networking.domain = "home.lan"; } ];
+  slower = evalConfig [
+    {
+      networking.domain = "home.lan";
+      services.television-dashboard = {
+        enable = true;
+        pollSeconds = 4;
+      };
+    }
+  ];
+
+  # Host for the consumer surfaces (the Gatus endpoints, the dashboard
+  # tile), loaded the way tests/test-infra-health.nix loads them.
+  surfaces = [
+    { system.stateVersion = "26.11"; }
+    {
+      options.users.primaryUser = lib.mkOption {
+        type = lib.types.str;
+        default = "lars";
+      };
+    }
+    inputs.sops-nix.nixosModules.sops
+    (mod "caddy.nix" "caddy")
+    (mod "gatus-config.nix" "gatus-config")
+    (mod "papdashboard.nix" "papdashboard")
+    (mod "pocket-id.nix" "pocket-id")
+    (mod "catalog.nix" "catalog")
+    (mod "integration.nix" "integration")
+    {
+      options = lib.recursiveUpdate (lib.recursiveUpdate shared.baseStubs shared.portStubs)
+        shared.siblingEnableStubs;
+    }
+    {
+      networking.domain = "home.lan";
+      services.gatus-config.enable = true;
+      sops.templates."gatus-env".content = "";
+      services.television-dashboard.enable = true;
+    }
+    gatusCoverageAuditModule
+    dashboard
+  ];
+  rendered = (lib.nixosSystem { inherit system; modules = surfaces; }).config;
+
+  unit = enabled.systemd.services.television-dashboard;
+  sc = unit.serviceConfig;
+  execStart = sc.ExecStart;
+
+  # Arguments of one flag in the command line (every argument is one
+  # shell-quoted token, or a plain store path).
+  flagArg =
+    flag:
+    let
+      parts = lib.splitString " " execStart;
+      unquote = s: lib.removePrefix "'" (lib.removeSuffix "'" s);
+      find = rest: if rest == [ ] then null else if builtins.head rest == flag then unquote (builtins.elemAt rest 1) else find (builtins.tail rest);
+    in
+    find parts;
+
+  entry = enabled.services.integration.television-dashboard or { };
+  checkPaths = map (check: check.path or "") (entry.checks or [ ]);
+  tile =
+    lib.findFirst (t: t.name == "tv") null
+      (lib.concatLists (map (group: group.tiles) rendered.services.papdashboard.dashboard.groups));
+  endpointNamed =
+    name: lib.findFirst (endpoint: endpoint.name or "" == name) null rendered.services.gatus.settings.endpoints;
+  ready = endpointNamed "Television Dashboard";
+  page = endpointNamed "Television Dashboard Page";
+
+  layoutPath = flagArg "-layout";
+
+  cases = [
+    {
+      name = "enabled-unit-exists";
+      msg = "systemd.services.television-dashboard must exist when the dashboard is enabled";
+      ok = enabled.systemd.services ? television-dashboard;
+    }
+    {
+      name = "loopback-listen-registered-port";
+      msg = "-listen must be 127.0.0.1:${toString ports.television-dashboard}, got ${toString (flagArg "-listen")}";
+      ok = flagArg "-listen" == "127.0.0.1:${toString ports.television-dashboard}";
+    }
+    {
+      name = "token-through-credential";
+      msg = "LoadCredential must carry the token file and -token-file must name %d/token, got ${lib.generators.toPretty { } {
+        credentials = sc.LoadCredential or [ ];
+        flag = flagArg "-token-file";
+      }}";
+      ok =
+        (sc.LoadCredential or [ ]) == [ "token:/home/lars/.config/home-assistant/api-token" ]
+        && flagArg "-token-file" == "%d/token";
+    }
+    {
+      name = "origin-is-the-site";
+      msg = "-origin must be https://tv.home.lan, got ${toString (flagArg "-origin")}";
+      ok = flagArg "-origin" == "https://tv.home.lan";
+    }
+    {
+      name = "layout-is-the-checked-file";
+      msg = "-layout must be the layout after the service's own check, got ${toString layoutPath}";
+      ok = layoutPath != null && lib.hasSuffix "television-dashboard-layout-checked.json" layoutPath;
+    }
+    {
+      name = "home-assistant-address";
+      msg = "-home-assistant must be Home Assistant on loopback, got ${toString (flagArg "-home-assistant")}";
+      ok = flagArg "-home-assistant" == "http://127.0.0.1:${toString ports.home-assistant}";
+    }
+    {
+      name = "dynamic-user-under-hardening";
+      msg = "the unit must be a dynamic user under the tree's hardening, got ${lib.generators.toPretty { } {
+        dynamic = sc.DynamicUser or null;
+        protectSystem = sc.ProtectSystem or null;
+        noNewPrivileges = sc.NoNewPrivileges or null;
+        memoryMax = sc.MemoryMax or null;
+      }}";
+      ok =
+        sc.DynamicUser or null == true
+        && (sc.ProtectSystem or "") == "full"
+        && (sc.NoNewPrivileges or null) == true
+        && (sc.MemoryMax or "") == "128M";
+    }
+    {
+      name = "start-limit-5-per-300s";
+      msg = "startLimitBurst/startLimitIntervalSec must be 5 starts per 300 s";
+      ok = (unit.startLimitBurst or 0) == 5 && (unit.startLimitIntervalSec or 0) == 300;
+    }
+    {
+      name = "no-home-on-the-command-line";
+      msg = "the command line must name no file under /home (the token comes through the credential)";
+      ok = builtins.match ".*(/home/|api-token).*" (builtins.unsafeDiscardStringContext execStart) == null;
+    }
+    {
+      name = "registry-entry";
+      msg = "the registry entry must be the plain LAN-only site tv with its tile and checks, got ${lib.generators.toPretty { } {
+        inherit (entry) subdomain port;
+        layer = entry.vHost.layer or null;
+        lanOnly = entry.vHost.lanOnly or null;
+        inherit (entry) monitored;
+        icon = (entry.homepage or { }).icon or null;
+      }}";
+      ok =
+        entry.subdomain or null == "tv"
+        && entry.port or null == ports.television-dashboard
+        && entry.vHost.layer or null == "plain"
+        && entry.vHost.lanOnly or null == true
+        && entry.monitored or null == true
+        && (entry.homepage or { }).icon or null == "television-dashboard.svg"
+        && lib.hasSuffix "/share/television-dashboard/mark.svg" ((entry.homepage or { }).iconFile or "")
+        && checkPaths == [
+          "/readyz"
+          "/"
+        ];
+    }
+    {
+      name = "catalog-entry";
+      msg = "the catalog entry must name the subdomain and the port";
+      ok =
+        enabled.services.catalog.television-dashboard.subdomain == "tv"
+        && enabled.services.catalog.television-dashboard.port == ports.television-dashboard;
+    }
+    {
+      name = "gatus-endpoints";
+      msg = "Gatus must get the readiness check and the page check on the registered port, got ${lib.generators.toPretty { } {
+        ready = ready.url or null;
+        page = page.url or null;
+      }}";
+      ok =
+        ready != null
+        && ready.url == "http://127.0.0.1:${toString ports.television-dashboard}/readyz"
+        && page != null
+        && page.url == "http://127.0.0.1:${toString ports.television-dashboard}/";
+    }
+    {
+      name = "dashboard-tile";
+      msg = "the dashboard tile must link the site and carry the service's own mark, got ${lib.generators.toPretty { } {
+        href = tile.href or null;
+        icon = tile.icon or null;
+      }}";
+      ok = tile != null && tile.href == "https://tv.home.lan" && tile.icon == "television-dashboard.svg";
+    }
+    {
+      name = "disabled-no-unit";
+      msg = "the unit and its registry entry must not exist when the dashboard is disabled";
+      ok = !(disabled.systemd.services ? television-dashboard) && !(disabled.services.integration ? television-dashboard);
+    }
+    {
+      name = "option-reaches-the-command-line";
+      msg = "pollSeconds = 4 must render -poll 4s";
+      ok = lib.hasInfix "-poll '4s'" slower.systemd.services.television-dashboard.serviceConfig.ExecStart;
+    }
+    {
+      name = "branches-distinct";
+      msg = "the enabled and disabled hosts must resolve to different configurations";
+      ok = enabled.systemd.services ? television-dashboard && !(disabled.systemd.services ? television-dashboard);
+    }
+  ];
+
+  failed = builtins.filter (case: !case.ok) cases;
+  okLines = lib.concatStringsSep "\n" (map (case: "OK   ${case.name}") cases) + "\n";
+  report =
+    "television-dashboard eval test FAILED: ${toString (builtins.length failed)} of"
+    + " ${toString (builtins.length cases)} cases\n"
+    + lib.concatMapStrings (case: "FAIL ${case.name}: ${case.msg}\n") failed;
+in
+if failed == [ ] then
+  pkgs.runCommand "television-dashboard-eval-test"
+    {
+      nativeBuildInputs = [
+        pkg
+        pkgs.jq
+      ];
+      inherit okLines layoutPath;
+      passAsFile = [ "okLines" ];
+    }
+    ''
+      cat "$okLinesPath"
+      # The checked layout is the layout the module declares.
+      jq -e '.title == "Home" and .weather == true and .mediaPlayer == "media_player.television"
+             and (.groups | length == 3) and (.groups | map(.readings | length) == [ 4 4 7 ])
+             and (.toggles | length == 1) and (.scripts | length == 2)
+             and .announce.script == "script.announce"' "$layoutPath" > /dev/null
+      # The service passes it, and refuses a layout with an entity that is not one.
+      television-dashboard -layout "$layoutPath" -check-config
+      printf '%s' '{"groups": [{"name": "A", "readings": [{"entity": "no"}]}]}' > "$TMPDIR/broken.json"
+      if television-dashboard -layout "$TMPDIR/broken.json" -check-config; then
+        echo "the service took a layout with an entity that is not one" >&2
+        exit 1
+      fi
+      echo "television-dashboard eval test: all cases OK, the layout checked"
+      touch $out
+    ''
+else
+  pkgs.runCommand "television-dashboard-eval-test"
+    {
+      inherit report;
+      passAsFile = [ "report" ];
+    }
+    ''
+      cat "$reportPath"
+      exit 1
+    ''

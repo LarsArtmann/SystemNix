@@ -148,6 +148,7 @@ in
   kdump-capture-boot = makeTest (import ./test-kdump-capture-boot.nix { inherit pkgs; });
   port-guard-check = import ./test-port-guard.nix { inherit pkgs self; };
   infra-health = import ./test-infra-health.nix { inherit pkgs inputs system; };
+  television-dashboard = import ./test-television-dashboard.nix { inherit pkgs inputs system; };
   infra-health-vm = makeTest (import ./test-infra-health-vm.nix { inherit pkgs inputs; });
   knowledge-graph = import ./test-knowledge-graph.nix { inherit pkgs inputs system; };
   # Realises dotgen through the locked input's own pins (its go-modules

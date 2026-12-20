@@ -179,7 +179,9 @@ _: {
 
         tokenFile = lib.mkOption {
           type = lib.types.path;
-          default = "/home/${config.users.primaryUser}/.config/home-assistant/api-token";
+          # primaryUser is declared by platforms/nixos/system/primary-user.nix,
+          # which evo-x2 imports; a host without it reads the default here.
+          default = "/home/${config.users.primaryUser or "lars"}/.config/home-assistant/api-token";
           description = ''
             A long-lived access token of Home Assistant (the owner's, of the
             Home Assistant runbook). The service manager reads it for the unit

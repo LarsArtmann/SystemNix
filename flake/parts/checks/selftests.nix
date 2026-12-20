@@ -515,15 +515,16 @@
 
         # Selftest of scripts/phone-backup.sh (2026-12-19): the tool that
         # copies a phone's shared storage over adb to the pool and then
-        # proves what landed against the phone's own listing. Nineteen cases
+        # proves what landed against the phone's own listing. Twenty cases
         # (a fake adb answers over a fixture tree; refusals, a stall, a
-        # listing that goes silent, a vanished file, resume, hard links, a
-        # signal, the lock), ten mutation legs and a comment-only control; no
+        # listing that goes silent, a message of the phone while its
+        # entries are listed, a vanished file, resume, hard links, a signal,
+        # the lock), eleven mutation legs and a comment-only control; no
         # phone, no pool and no root. PATH is what the phone-backup app
-        # declares plus cmp, which
-        # the suite itself compares with, so a tool the script calls but the
-        # app does not declare fails here. The suite starts the script with
-        # bash -e -u -o pipefail, the options its app puts in front of it.
+        # declares plus cmp, which the suite itself compares with, so a
+        # tool the script calls but the app does not declare fails here.
+        # The suite starts the script with bash -e -u -o pipefail, the
+        # options its app puts in front of it.
         phone-backup-selftest = pkgs.runCommand "phone-backup-selftest" { } ''
           export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.diffutils}/bin:${pkgs.findutils}/bin:${pkgs.gnugrep}/bin:${pkgs.gnused}/bin"
           scratch=$(mktemp -d)
@@ -814,18 +815,24 @@
               case "$*" in
                 */put*)
                   key=$(printf '%s' "$*" | sed -n 's/.*"clientKey": *"\([0-9a-f]*\)".*/\1/p')
-                  printf '%s' "$key" > "$STATE"
+                  printf '%s' "$key" > "$STATE/$key"
                   printf '{}\r\n{"returnValue":true,"results":[{"id":"X","rev":1}]}\r\nConnection to 192.168.1.10 closed.\r\n'
                   ;;
                 */find*)
-                  if [ -e "$STATE" ]; then
-                    printf '\r\n{"returnValue":true,"results":[{"_id":"OURID","clientKey":"%s"}]}\r\n' "$(cat "$STATE")"
-                  else
-                    printf '\r\n{"returnValue":true,"results":[]}\r\n'
-                  fi
+                  # One file per paired key, named after it: a store of several records.
+                  results=""
+                  for file in "$STATE"/*; do
+                    if [ -e "$file" ]; then
+                      results="$results{\"_id\":\"$(basename "$file")\",\"clientKey\":\"$(basename "$file")\"},"
+                    fi
+                  done
+                  printf '\r\n{"returnValue":true,"results":[%s]}\r\n' "''${results%,}"
                   ;;
                 */del*)
-                  unlink "$STATE"
+                  ids=$(printf '%s' "$*" | sed -n 's/.*"ids":\[\([^]]*\)\].*/\1/p' | tr -d '"' | tr ',' ' ')
+                  for id in $ids; do
+                    unlink "$STATE/$id"
+                  done
                   printf '{}\r\n{"returnValue":true,"results":[]}\r\n'
                   ;;
                 *)
@@ -839,6 +846,7 @@
               echo "systemctl $*" >> "$LOG"
               SYSCTL
               chmod +x "$scratch/bin/"* "$scratch/systemctl-dir/systemctl"
+              mkdir -p "$scratch/state"
               export LOG="$scratch/ssh.log" STATE="$scratch/state"
               # The television's websocket (2026-12-20): the hello every client sends
               # first, answered like webOS 6.5.3 answers it, without a key.
@@ -3111,10 +3119,12 @@
         # extracted from the staged module across the completed-read,
         # boundary, replay, budget-edge, unusable-reading and answer-shape
         # legs, four mutation legs and the wiring pins.
-        system-health-journal-staleness-selftest = pkgs.runCommand "system-health-journal-staleness-selftest" { } ''
-          ${pkgs.bash}/bin/bash ${root}/scripts/test-system-health-journal-staleness.sh ${root}/modules/nixos/services/system-health.nix
-          touch $out
-        '';
+        system-health-journal-staleness-selftest =
+          pkgs.runCommand "system-health-journal-staleness-selftest" { }
+            ''
+              ${pkgs.bash}/bin/bash ${root}/scripts/test-system-health-journal-staleness.sh ${root}/modules/nixos/services/system-health.nix
+              touch $out
+            '';
 
         # The chronic-red SQL (system-health's GATUS_CHRONIC_RED query) was
         # fixture-verified 2026-11-09 only in an ephemeral ~/.cache run with

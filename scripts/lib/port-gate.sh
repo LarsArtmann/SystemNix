@@ -56,7 +56,7 @@ port_gate_listeners() {
   if [ -n "$out" ]; then
     # A count to end of input, not `| grep -q`: under pipefail an early
     # exit of grep turns a present line into a miss.
-    hidden="$(printf '%s\n' "$out" | grep -cv 'pid=')"
+    hidden="$(printf '%s\n' "$out" | grep -cv 'pid=' || true)"
     if [ "$hidden" -gt 0 ] && port_gate_sudo_ok; then
       # shellcheck disable=SC2086
       out="$(${PORT_GATE_SUDO-sudo -n --} ss -ltnpH "sport = :$port" 2>/dev/null)" || true
@@ -66,7 +66,7 @@ port_gate_listeners() {
 }
 
 port_gate_uid() {
-  awk '/^Uid:/ { print $2; exit }' "${PORT_GATE_PROC_ROOT:-}/proc/$1/status" 2>/dev/null
+  awk '/^Uid:/ { print $2; exit }' "${PORT_GATE_PROC_ROOT:-}/proc/$1/status" 2>/dev/null || true
 }
 
 # port_gate_unit <pid> - the unit (or scope) the process runs in, from its
@@ -74,7 +74,7 @@ port_gate_uid() {
 # scope, a slice).
 port_gate_unit() {
   local path seg
-  path="$(awk -F':path=' 'END { print $2 }' "${PORT_GATE_PROC_ROOT:-}/proc/$1/cgroup" 2>/dev/null)"
+  path="$(awk -F':path=' 'END { print $2 }' "${PORT_GATE_PROC_ROOT:-}/proc/$1/cgroup" 2>/dev/null || true)"
   [ -n "$path" ] || return 0
   seg="${path##*/}"
   case "$seg" in
@@ -84,30 +84,31 @@ port_gate_unit() {
 }
 
 # port_gate_holders <port> - one holder per listener:
-#   <kind> <unit> <pid> <uid>
+#   <kind>|<unit>|<pid>|<uid>   (a "|" separates the fields: a tab would
+# collapse an empty unit into its neighbours under IFS)
 # kind: system (root), user, systemd (PID 1: a socket unit holds the port),
 # unknown (the owner is not visible), gone (it vanished between reads).
 port_gate_holders() {
   local port="$1" line pid uid unit kind
   port_gate_listeners "$port" | while IFS= read -r line; do
     [ -n "$line" ] || continue
-    pid="$(printf '%s' "$line" | sed -n 's/.*pid=\([0-9]\{1,\}\).*/\1/p' | head -n 1)"
+    pid="$(printf '%s' "$line" | sed -n 's/.*pid=\([0-9]\{1,\}\).*/\1/p' | head -n 1 || true)"
     if [ -z "$pid" ]; then
-      printf 'unknown\t\t\t\n'
+      printf 'unknown|||\n'
       continue
     fi
     uid="$(port_gate_uid "$pid")"
     if [ -z "$uid" ]; then
-      printf 'gone\t\t%s\t\n' "$pid"
+      printf 'gone||%s|\n' "$pid"
       continue
     fi
     if [ "$pid" = "1" ]; then
-      printf 'systemd\t\t1\t%s\n' "$uid"
+      printf 'systemd||1|%s\n' "$uid"
       continue
     fi
     unit="$(port_gate_unit "$pid")"
     if [ "$uid" = "0" ]; then kind=system; else kind=user; fi
-    printf '%s\t%s\t%s\t%s\n' "$kind" "$unit" "$pid" "$uid"
+    printf '%s|%s|%s|%s\n' "$kind" "$unit" "$pid" "$uid"
   done
 }
 
@@ -140,6 +141,8 @@ port_gate_declared() {
 }
 
 port_gate_allowed() {
+  # An empty name (a process in no unit) matches no allowlist entry.
+  [ -n "$1" ] || return 1
   case " ${PREDEPLOY_PORT_GATE_ALLOW:-${PORT_GATE_ALLOW:-}} " in
     *" $1 "*) return 0 ;;
     *) return 1 ;;
@@ -181,7 +184,7 @@ port_gate_verdict() {
     printf 'PASS\tport %s (%s) is free\n' "$port" "$name"
     return 0
   fi
-  while IFS=$'\t' read -r kind hun pid uid; do
+  while IFS='|' read -r kind hun pid uid; do
     [ -n "$kind" ] || continue
     case "$kind" in
       unknown)
