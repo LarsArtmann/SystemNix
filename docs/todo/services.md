@@ -854,7 +854,7 @@ Owner answered the extraction-assessment question §g Q2: the mesh grows to **rp
 - [ ] [blocked:user] **Paperless mail-inbound mailbox decision** — UI-configured **Source:** docs/status/2026-09-29_03-22 §f.33
 - [ ] [ready] **crush.md "Verify after deploy" rewrite to standing convergence check** **Source:** docs/status/2026-09-29_03-22 §f.46
 - [ ] [ready] **Verify OIDC login post browser-history binary jump** **Source:** docs/status/2026-09-30_04-33 §f.8
-- [ ] [blocked:user] **First netbird dashboard login + password → manager** **Source:** docs/status/2026-09-30_05-42 §f.14
+- [ ] [blocked:user] **First netbird dashboard sign-in + password for the manager** **Source:** docs/status/2026-09-30_05-42 §f.14
 - [ ] [ready] **Netbird dashboard DNS nameserver group (home.lan + larsartmann.cloud → 192.168.1.53)** **Source:** docs/status/2026-09-30_05-42 §f.21
 - [ ] [ready] **Netbird dashboard ACL review (single-user)** **Source:** docs/status/2026-09-30_05-42 §f.22
 - [ ] [ready] **Confirm rels:// relay advertised in netbird status** **Source:** docs/status/2026-09-30_05-42 §f.26
