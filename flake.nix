@@ -1366,6 +1366,22 @@
       url = "github:LarsArtmann/go-humanize-linter?ref=main";
     };
 
+    # hardware-identity: the `hwid` CLI, this machine's composite hardware
+    # fingerprint (github:LarsArtmann/hardware-identity). On the system PATH
+    # of every host (owner, 2026-12-19: "all my computers"; in tree since
+    # 2026-12-20, live on a host at its next deploy): evo-x2 and
+    # darwin take it from lib/lars-packages.nix, rpi3-dns, kaby and
+    # broadwell list it in systems/, and tests/test-hardware-identity-config.nix
+    # reads it back from every evaluated configuration. PRIVATE repo
+    # (git+ssh). Floats on upstream master, never pinned (owner doctrine
+    # 2026-11-14). The package is `packages.<system>.hwid`; `default` is the
+    # devShell. browser-history keeps its own rev-pinned copy of this input
+    # for its agent module and monitor365 a non-flake tag pin: both are the
+    # consumers' pins, so neither is followed onto this one.
+    hardware-identity = {
+      url = "git+ssh://git@github.com/LarsArtmann/hardware-identity?ref=refs/heads/master";
+    };
+
     # git-hooks.nix + flake-compat — root inputs declared SOLELY to own the
     # shared pin for the infra-follows group (2026-10-08 collapse of 5×
     # git-hooks + 7× flake-compat duplicate lock nodes; rust-overlay
@@ -1775,6 +1791,10 @@
     library-policy.inputs.art-dupl.inputs.treefmt-nix.follows = "treefmt-nix";
     nsfw-classifier.inputs.go-cqrs-lite.inputs.treefmt-nix.follows = "treefmt-nix";
     pim-sync.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
+    # hardware-identity is consumed for one package (the `hwid` CLI on every
+    # host's PATH), a Rust build with no hash to shim: built from the root
+    # nixpkgs, so its nixpkgs follows root.
+    hardware-identity.inputs.nixpkgs.follows = "nixpkgs";
     # pink-ribbon is module-only consumption for this flake (a user unit plus
     # two packages, all built from the root nixpkgs): its nixpkgs follows root.
     pink-ribbon.inputs.nixpkgs.follows = "nixpkgs";
@@ -1950,7 +1970,8 @@
     paperless-facts.inputs.flake-parts.follows = "flake-parts";
     paperless-facts.inputs.go-nix-helpers.follows = "go-nix-helpers";
     paperless-facts.inputs.go-nix-helpers.inputs.treefmt-nix.follows = "treefmt-nix";
-    paperless-facts.inputs.go-nix-helpers.inputs.nix2container.follows = "nsfw-classifier/nix2container";
+    paperless-facts.inputs.go-nix-helpers.inputs.nix2container.follows =
+      "nsfw-classifier/nix2container";
     paperless-facts.inputs.nixpkgs.follows = "knowledge-graph/nixpkgs";
   };
 
