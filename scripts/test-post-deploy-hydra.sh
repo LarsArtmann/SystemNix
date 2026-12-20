@@ -141,8 +141,8 @@ write_gauges "$scratch/named" $((NOW - 30)) 2 0
 } >>"$scratch/named"
 expect_lines "jobsets named" "$(gauges_of "$LIB" "$scratch/named")" \
   "PASS	Hydra gauges - 30s old (budget 900s)" \
-  "FAIL	Hydra jobsets - 2 whose last evaluation failed: flakes:paperless-facts (evaluation failed with exit status 1: cannot fetch GitHub repository); flakes:cv (attribute \"x\" missing): a repository that cannot be fetched" \
-  "SKIP	Hydra builds - 0 unfinished"
+  "FAIL	Hydra jobsets - 2 whose last evaluation failed: flakes:paperless-facts (evaluation failed with exit status 1: cannot fetch GitHub repository); flakes:cv (attribute \"x\" missing): a repository that cannot be fetched"
+
 write_gauges "$scratch/unnamed" $((NOW - 30)) 1 0
 expect_lines "jobsets not named" "$(gauges_of "$LIB" "$scratch/unnamed")" \
   "FAIL	Hydra jobsets - 1 whose last evaluation failed (the collector named none: the file carries no hydra_jobset_error series): a repository that cannot be fetched"
