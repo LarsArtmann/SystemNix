@@ -130,6 +130,32 @@
         ];
         text = builtins.readFile ../../../scripts/archive-qonto-corpus.sh; # path fix (residue session 2026-11-11): ../../ resolved to modules/scripts/
       };
+      # The gate and stamp of the Qonto import (bank-sync-qonto-import): its
+      # ExecCondition skips the unit while the staged CSVs are byte-identical
+      # to the last complete import and otherwise waits for bank-sync.service;
+      # its ExecStartPost writes the stamp after every file was imported.
+      # Fixture-tested by scripts/test-bank-sync-qonto-import-gate.sh.
+      qontoImportGate = pkgs.writeShellApplication {
+        name = "bank-sync-qonto-import-gate";
+        runtimeInputs = [
+          pkgs.bash
+          pkgs.coreutils
+          pkgs.systemd
+        ];
+        text = builtins.readFile ../../../scripts/lib/bank-sync-qonto-import-gate.sh;
+      };
+      # How long the gate waits for bank-sync.service to be `active` (a
+      # daemon in a restart loop under an IO storm never gets there); well
+      # inside the import unit's TimeoutStartSec.
+      qontoImportWaitSeconds = 300;
+      qontoStageNames = lib.concatStringsSep " " (
+        map baseNameOf [
+          qontoStageTech
+          qontoStageHolding
+          qontoStageTechFull
+          qontoStageHoldingFull
+        ]
+      );
     in
     {
       options.services.bank-sync.paperlessArchive = {
@@ -768,11 +794,21 @@
 
           systemd.services.bank-sync-qonto-import = {
             description = "Bank-Sync Qonto historical CSV import (idempotent, convergent)";
-            wantedBy = [ "multi-user.target" ];
-            # After the daemon: a switch that restarts bank-sync.service has
-            # its own journal catch-up — the import waits so the two
-            # projection hosts never replay the same uncheckpointed events
-            # in the same activation window.
+            # Timer-driven since 2026-12-20, never a job of the switch
+            # transaction (the qonto-corpus change of 2026-11-25). With
+            # `wantedBy = [ "multi-user.target" ]` every switch started the
+            # import beside the restarting daemon, and the two met in the
+            # daemon's startup preflight on the same database: SQLITE_BUSY
+            # on the second file (2026-12-19 23:43, exit 69), and an IO
+            # storm held the 03:06 run of 2026-12-20 for 16 min until
+            # TimeoutStartSec killed it while the activation waited. The
+            # timer's OnBootSec keeps the every-boot run.
+            wantedBy = [ "bank-sync-qonto-import.timer" ];
+            # Ordered after the daemon, never pulling it in: the
+            # ExecCondition waits for bank-sync.service to be `active` (its
+            # ExecStartPost readiness gate done, so its journal catch-up is
+            # over and its startup preflight no longer holds the database)
+            # before the import opens it.
             after = [
               "bank-sync-storage-dir.service"
               "bank-sync.service"
@@ -780,7 +816,6 @@
             ];
             wants = [
               "bank-sync-storage-dir.service"
-              "bank-sync.service"
               "bank-sync-qonto-stage.service"
             ];
             unitConfig = {
@@ -816,12 +851,21 @@
                 # key rides along harmlessly and keeps the unit honest if
                 # the import ever grows an API leg).
                 EnvironmentFile = [ envTemplate.path ];
+                # scripts/lib/bank-sync-qonto-import-gate.sh. The condition
+                # skips the unit while the staged CSVs are byte-identical to
+                # the last complete import (the stamp the ExecStartPost
+                # writes after all four files): nothing opens the database.
+                # Otherwise it waits for bank-sync.service; exit 1 is the
+                # skip, 255 a failure systemd reports.
+                ExecCondition = "${lib.getExe qontoImportGate} check ${cfg.dataDir}/qonto-import ${toString qontoImportWaitSeconds} ${qontoStageNames}";
+                ExecStartPost = "${lib.getExe qontoImportGate} stamp ${cfg.dataDir}/qonto-import ${qontoStageNames}";
                 # 15min (was 5min): the startup preflight alone measured 57s
                 # on a calm box (doctor 2026-11-02) and the deploy battery's
                 # daemon-restart contention pushed the whole unit past 300s —
                 # the 2026-11-02 01:09 kill surfaced as a mislabeled
                 # journal_snapshot_divergence (context canceled inside the
-                # preflight), not a real divergence.
+                # preflight), not a real divergence. The bound covers the
+                # gate's wait too, which is why that wait is 5 min.
                 TimeoutStartSec = "15min";
               }
               (harden {
@@ -834,6 +878,22 @@
               # with the daemon or the desktop for I/O.
               ioTier.maintenance
             ];
+          };
+
+          # The import's timer: 15 min after every boot and once a day. No
+          # Persistent: OnBootSec already covers every boot, and a timer
+          # whose OnBootSec lies in the past elapses at once when it starts,
+          # so a switch that (re)creates the timer runs the import once
+          # after it, outside the switch transaction; Persistent would add
+          # a second start at the same boot.
+          systemd.timers.bank-sync-qonto-import = {
+            description = "Bank-Sync Qonto historical CSV import: 15 min after boot + daily";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnBootSec = "15min";
+              OnCalendar = "*-*-* 07:00:00";
+              RandomizedDelaySec = "30m";
+            };
           };
 
           systemd.services.bank-sync-qonto-paperless =
