@@ -1,6 +1,6 @@
 # paperless-facts (invoice and receipt facts over the Paperless corpus)
 
-**Deployed 2026-12-19 as three units behind the protected vHost `paperless-facts.home.lan`.** `paperless-facts` (github:LarsArtmann/paperless-facts, private) answers the seven accounting questions for every document of the Paperless-ngx corpus, invoices and receipts first: who the document is for, who issued it, the tax IDs, the dates, the amounts. It reads a local copy of the corpus, stores one row per document in a ledger, and serves the rows over a loopback HTTP API. **Nothing is written back to Paperless**: the API token only reads.
+**Live on evo-x2 since 2026-12-20: the three units since generation 1075 (03:23), the vHost since 15:25, the hourly sync since generation 1076 (19:12), behind `paperless-facts.home.lan`.** `paperless-facts` (github:LarsArtmann/paperless-facts, private) answers the seven accounting questions for every document of the Paperless-ngx corpus, invoices and receipts first: who the document is for, who issued it, the tax IDs, the dates, the amounts. It reads a local copy of the corpus, stores one row per document in a ledger, and serves the rows over a loopback HTTP API. **Nothing is written back to Paperless**: the API token only reads.
 
 ## How it works
 
