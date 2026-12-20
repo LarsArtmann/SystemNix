@@ -117,7 +117,11 @@ recorded runs name (the Geekbench extra is
    runs except the opt-in ones: `long` (UnixBench, an hour and more on a slow machine, needs
    `bench-tools-unixbench` on PATH), `geekbench` (unfree, and every run is uploaded to the
    public Geekbench Browser), and `disk`, which needs `-d`. A tool missing from PATH is
-   recorded in `skipped.txt`, not as a manifest row.
+   recorded in `skipped.txt`, not as a manifest row. So is `7zip-max` when the machine has less
+   memory free than its all-thread benchmark holds: the runner reads what is free when the test
+   is due and asks for 228 MiB per thread, two threads at least. The figure is 7-Zip's own (26.06
+   prints 437 MB at one thread, 444 at two, 889 at four, 1779 at eight); the peak resident set
+   measured beside it is 419, 456, 895 and 1754 MiB (2026-12-20).
 4. Pull the run directory to the pool archive under
    `/mnt/pool/archive/cpu-benchmarks/<machine>/`, add `SHA256SUMS`, `launcher/` and `README.md`,
    run `bench/redact-run.sh` on a copy of it outside this tree, and move that copy here under
@@ -145,6 +149,15 @@ machine has little RAM.
 - **Do not measure on evo-x2.** It is a shared agent host (load average 60 to 150 on 32 cores on
   2026-12-11). A run there is a correctness check only (`-t 1`, `BENCH_INPUT_MIB=2`,
   `BENCH_7ZIP_ITER=1`), never a number.
+- **Do not give the suite a board that cannot hold `7zip-max`, trusting a limit on its unit to
+  keep the test to itself.** rpi3-dns (885 MiB, 250 MiB free beside its services) ran every
+  category on 2026-12-19 with `MemoryMax=600M` on its unit. 7-Zip shrank its dictionaries to
+  455 MB for the four-thread form, so the test stayed under that limit, and at the 16 MB
+  dictionary the board ran out anyway (23:16): its journal is silent until 01:20:28, its
+  keepalived entered FAULT, and the Gatus check `RPi3 DNS Failover Node` failed three times in a
+  row by 23:21:54. The one-hour timeout of the test reached it at 01:20:27, after 7581 s. The
+  runner skips the test on such a board now (above); the 39 other tests of that run left the node
+  answering.
 - **Do not edit a runner while a run is executing it.** Bash reads scripts incrementally; the
   2026-12-11 smoke run ended in `cho: command not found` and no summary after an edit.
 
