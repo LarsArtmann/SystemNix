@@ -158,6 +158,9 @@ _: {
           CAPPED_LOG_EPOCH_FILE="${stateDir}/capped-log.epoch"
           DRIFT_LOG_EPOCH_FILE="${stateDir}/drift-log.epoch"
           CGROUP_IO_SNAPSHOT="${stateDir}/cgroup-io.last"
+          MEMORY_KILLS_COUNT_FILE="${stateDir}/memory-kills.count"
+          LAST_MEMORY_KILL_FILE="${stateDir}/last-memory-kill"
+          MEMORY_REBOOT_SINCE_FILE="${stateDir}/memory-reboot-since"
           SOCKET_UNITS="${lib.concatStringsSep " " cfg.socketUnits}"
           # The sacrifice list lives in a variable like SOCKET_UNITS (2026-11-26):
           # evo-x2 configures it EMPTY (observe-only), and a helper called with
@@ -166,6 +169,20 @@ _: {
           # writeShellApplication. The VM node never sees that shape (its
           # lists are non-empty), so build BOTH variants after a guard edit.
           SACRIFICE_UNITS="${lib.concatStringsSep " " cfg.sacrificeUnits}"
+          # Memory kill + last-resort reboot (2026-12-20 incident): the
+          # socket/sacrifice lists were empty on evo-x2 and a single bash in
+          # an SSH session scope reached 130 GB while the box sat in reclaim
+          # livelock for 40 minutes. On a memory-zone trip the guard now also
+          # SIGKILLs the largest leaf unit cgroup (memory.current + swap) and,
+          # if the below-floor + swap-exhausted state persists, forces a
+          # reboot as the last resort.
+          MEMORY_KILL_ENABLE="${lib.boolToString cfg.memoryKill.enable}"
+          MEMORY_KILL_PROTECT_UNITS="${lib.concatStringsSep " " cfg.memoryKill.protectUnits}"
+          MEMORY_KILL_MIN_BYTES=${toString (cfg.memoryKill.minTargetGiB * 1024 * 1024 * 1024)}
+          MEMORY_KILL_MIN_INTERVAL_SECONDS=${toString cfg.memoryKill.minIntervalSeconds}
+          MEMORY_REBOOT_ENABLE="${lib.boolToString cfg.memoryKill.reboot.enable}"
+          MEMORY_REBOOT_AFTER_SECONDS=${toString cfg.memoryKill.reboot.afterSeconds}
+          MEMORY_REBOOT_SWAP_FREE_PERCENT=${toString cfg.memoryKill.reboot.swapFreePercent}
           MAX_RESTORES_PER_DAY=${toString cfg.maxRestoresPerDay}
           IO_ACTION_COOLDOWN_SECONDS=${toString cfg.ioActionCooldownSeconds}
           # VM-test seams (like the kernel sources below): an env override
@@ -210,6 +227,13 @@ _: {
           DISKSTATS_SRC="''${DISKSTATS_SRC:-/proc/diskstats}"
           CGROUP_IO_SRC="''${CGROUP_IO_SRC:-/sys/fs/cgroup}"
           CGROUP_IO_SRC="''${CGROUP_IO_SRC%/}"
+          CGROUP_MEM_SRC="''${CGROUP_MEM_SRC:-/sys/fs/cgroup}"
+          CGROUP_MEM_SRC="''${CGROUP_MEM_SRC%/}"
+          # Dry-run seams for the VM regression test: a file path turns the
+          # kill / reboot into an append-only record instead of acting on the
+          # VM's own units (production never sets either variable).
+          MEMORY_KILL_DRY_RUN_FILE="''${MEMORY_KILL_DRY_RUN_FILE:-}"
+          MEMORY_REBOOT_DRY_RUN_FILE="''${MEMORY_REBOOT_DRY_RUN_FILE:-}"
           PROC_ROOT="''${PROC_ROOT:-/proc}"
 
           # One cgroup I/O sample (2026-11-26): ONE find + ONE awk over every
@@ -342,6 +366,96 @@ _: {
             done
           }
 
+          # Largest-cgroup memory scan (2026-12-20 incident): print one line
+          # per LEAF unit cgroup, "<total_bytes> <mem_bytes> <swap_bytes> <unit> <cgroup_path>",
+          # where total = memory.current + memory.swap.current. Only leaf
+          # units (basename *.service / *.scope) are candidates: slices and
+          # the user manager (user@*.service) hold their children's charge
+          # and must never be the target. Protected unit names (config) are
+          # skipped. One find + one awk that opens each file by getline (the
+          # reader shape rule of 2026-11-26: a failed open must not abort the
+          # walk).
+          cgroup_mem_scan() {
+            [ -d "$CGROUP_MEM_SRC" ] || return 0
+            # shellcheck disable=SC2016 # awk program text, never a shell expansion
+            timeout "$CGROUP_WALK_TIMEOUT" find "$CGROUP_MEM_SRC" -name memory.current -readable -print0 2>/dev/null |
+              awk -v root="$CGROUP_MEM_SRC" -v protected="$MEMORY_KILL_PROTECT_UNITS" '
+                BEGIN {
+                  RS = "\0"
+                  n = split(protected, p, " ")
+                  for (i = 1; i <= n; i++) if (p[i] != "") prot[p[i]] = 1
+                }
+                {
+                  f = $0
+                  path = f
+                  if (index(path, root "/") == 1) path = substr(path, length(root) + 2)
+                  sub(/\/memory\.current$/, "", path)
+                  cg = path
+                  m = split(cg, seg, "/")
+                  unit = seg[m]
+                  if (unit !~ /\.(service|scope)$/) { close(f); next }
+                  if (unit in prot) { close(f); next }
+                  if (unit ~ /^user@.*\.service$/) { close(f); next }
+                  mem = 0
+                  if ((getline line < f) > 0) mem = line + 0
+                  close(f)
+                  swap = 0
+                  sf = f
+                  sub(/\/memory\.current$/, "/memory.swap.current", sf)
+                  if ((getline sline < sf) > 0) swap = sline + 0
+                  close(sf)
+                  if (mem + swap > 0) printf "%.0f %.0f %.0f %s %s\n", mem + swap, mem, swap, unit, cg
+                }' 2>/dev/null || true
+          }
+
+          # Memory kill (2026-12-20 incident): SIGKILL the largest leaf unit
+          # cgroup when a memory-zone trip fires, independent of the socket/
+          # sacrifice lists (empty on evo-x2 since FastFlowLM left) and of
+          # the 600 s socket cooldown. Its own minIntervalSeconds bounds the
+          # cadence. A dry-run file seam records instead of signalling (VM
+          # test); production calls systemctl kill against the unit. The unit
+          # name, cgroup and byte counts are logged; argv is deliberately
+          # never read (the journal must not become a secret sink).
+          memory_kill_largest() {
+            local scan top total mem swap unit cg last_kill last_age gib
+            scan=$(cgroup_mem_scan || true)
+            [ -n "$scan" ] || return 0
+            top=$(printf '%s\n' "$scan" | awk 'NR == 1 || $1 + 0 > best { best = $1 + 0; line = $0 } END { print line }')
+            total=$(printf '%s\n' "$top" | awk '{print $1}')
+            mem=$(printf '%s\n' "$top" | awk '{print $2}')
+            swap=$(printf '%s\n' "$top" | awk '{print $3}')
+            unit=$(printf '%s\n' "$top" | awk '{print $4}')
+            cg=$(printf '%s\n' "$top" | awk '{print $5}')
+            [ -n "$unit" ] || return 0
+            [ "$total" -ge "$MEMORY_KILL_MIN_BYTES" ] 2>/dev/null || return 0
+            last_kill=0
+            if [ -f "$LAST_MEMORY_KILL_FILE" ]; then
+              last_kill=$(awk 'NR == 1 { print $1 }' "$LAST_MEMORY_KILL_FILE" 2>/dev/null) || last_kill=0
+            fi
+            last_kill="''${last_kill:-0}"
+            if [ "$last_kill" -gt 0 ] 2>/dev/null; then
+              last_age=$((now - last_kill))
+              if [ "$last_age" -lt "$MEMORY_KILL_MIN_INTERVAL_SECONDS" ]; then
+                return 0
+              fi
+            fi
+            gib=$(awk -v b="$total" 'BEGIN { printf "%.1f", b / 1073741824 }')
+            if [ -n "$MEMORY_KILL_DRY_RUN_FILE" ]; then
+              echo "$now $unit $total $cg" >> "$MEMORY_KILL_DRY_RUN_FILE"
+              echo "MEMORY EMERGENCY memory kill DRY-RUN: would SIGKILL largest cgroup ''${unit} (''${gib} GiB memory+swap, mem=''${mem} B, swap=''${swap} B, cgroup ''${cg})" >&2
+            else
+              if systemctl kill --kill-who=all --signal=SIGKILL "$unit" 2>/dev/null; then
+                echo "MEMORY EMERGENCY memory kill: SIGKILLed largest cgroup ''${unit} (''${gib} GiB memory+swap, mem=''${mem} B, swap=''${swap} B, cgroup ''${cg})" >&2
+              else
+                echo "MEMORY EMERGENCY memory kill FAILED: systemctl kill --kill-who=all --signal=SIGKILL ''${unit} (cgroup ''${cg}, ''${gib} GiB) returned non-zero" >&2
+                return 0
+              fi
+            fi
+            echo "$now $unit $total" > "$LAST_MEMORY_KILL_FILE.tmp" && mv "$LAST_MEMORY_KILL_FILE.tmp" "$LAST_MEMORY_KILL_FILE"
+            memory_kills_total=$((memory_kills_total + 1))
+            echo "$memory_kills_total" > "$MEMORY_KILLS_COUNT_FILE"
+          }
+
           now=$(date +%s)
           CHURN_UNITS="${lib.concatStringsSep " " cfg.ioChurnUnits}"
           BACKUP_UNITS="${lib.concatStringsSep " " cfg.backupUnits}"
@@ -355,6 +469,18 @@ _: {
           mem_total_kb="''${mem_total_kb:-1}"
 
           avail_pct=$(awk -v a="$mem_available_kb" -v t="$mem_total_kb" 'BEGIN { printf "%.1f", a * 100.0 / t }')
+
+          # Swap free percent from /proc/meminfo (last-resort reboot signal,
+          # 2026-12-20 incident: SwapFree hit 0 while MemAvailable sat under
+          # 5%). -1 when unknown or no swap is configured.
+          swap_total_kb=$(awk '/^SwapTotal:/ {print $2}' "$MEMINFO_SRC" 2>/dev/null) || swap_total_kb=0
+          swap_free_kb=$(awk '/^SwapFree:/ {print $2}' "$MEMINFO_SRC" 2>/dev/null) || swap_free_kb=0
+          swap_total_kb="''${swap_total_kb:-0}"
+          swap_free_kb="''${swap_free_kb:-0}"
+          swap_free_pct=-1
+          if [ "$swap_total_kb" -gt 0 ] 2>/dev/null; then
+            swap_free_pct=$(awk -v f="$swap_free_kb" -v t="$swap_total_kb" 'BEGIN { printf "%.1f", f * 100.0 / t }')
+          fi
 
           # zram fill: orig_data_size / disksize. -1 when zram is absent or
           # unreadable (treated as "not full" — the absolute threshold below
@@ -405,6 +531,12 @@ _: {
             tripped_total=$(cat "$COUNT_FILE" 2>/dev/null) || tripped_total=0
           fi
           tripped_total="''${tripped_total:-0}"
+
+          memory_kills_total=0
+          if [ -f "$MEMORY_KILLS_COUNT_FILE" ]; then
+            memory_kills_total=$(cat "$MEMORY_KILLS_COUNT_FILE" 2>/dev/null) || memory_kills_total=0
+          fi
+          memory_kills_total="''${memory_kills_total:-0}"
 
           # Per-zone trip counters + trip history. trips_last_hour is the
           # CHURN signal: trip -> restore -> an alert-driven consumer re-wakes
@@ -731,6 +863,17 @@ _: {
             if [ "$io_split_active" = "0" ] && [ -n "$SOCKET_UNITS" ]; then
               # shellcheck disable=SC2086 # deliberate field split: unit list
               stop_units $SOCKET_UNITS
+            fi
+
+            # Memory kill (2026-12-20 incident): a memory-class trip must
+            # act on the hog itself, not only on the socket/sacrifice lists
+            # (both empty on evo-x2 since FastFlowLM left). Runs outside the
+            # socket cooldown: the 600 s bar guards cold-load restores, not
+            # freeing a floor-breaching cgroup; its own minIntervalSeconds
+            # bounds the kill cadence instead. Zone-6 IO trips never reach it
+            # (io_split_active=1 there).
+            if [ "$io_split_active" = "0" ] && [ "$MEMORY_KILL_ENABLE" = "true" ]; then
+              memory_kill_largest
             fi
 
             if [ "$last_trip" -gt 0 ] && [ "$last_trip_age" -lt "$cooldown_bar" ]; then
@@ -1300,6 +1443,43 @@ _: {
             fi
           fi
 
+          # --- Last-resort auto-reboot (2026-12-20 incident) ---------------
+          # The 90 s hardware WDT never fires while watchdogd keeps petting and
+          # watchdogd 4.1's meminfo reboot is disabled on hosts with swap, so
+          # a box in a reclaim livelock with the swap exhausted can sit for
+          # hours until a human presses the button (2026-12-20: 40+ minutes).
+          # When MemAvailable stays below the absolute floor AND swap stays
+          # exhausted continuously for MEMORY_REBOOT_AFTER_SECONDS, count on
+          # the kill action having failed and force a reboot. A dry-run file
+          # seam keeps the VM test from rebooting its host.
+          if [ "$MEMORY_REBOOT_ENABLE" = "true" ]; then
+            if
+              awk -v p="$avail_pct" 'BEGIN { exit !(p < ${toString cfg.absoluteMemAvailableThresholdPercent}) }' &&
+                [ "$swap_free_pct" != "-1" ] &&
+                awk -v f="$swap_free_pct" 'BEGIN { exit !(f <= $MEMORY_REBOOT_SWAP_FREE_PERCENT) }'
+            then
+              if [ ! -f "$MEMORY_REBOOT_SINCE_FILE" ]; then
+                echo "$now" > "$MEMORY_REBOOT_SINCE_FILE"
+                echo "MEMORY EMERGENCY floor+swap-exhausted: reboot clock started (MemAvailable=''${avail_pct}%, swap free=''${swap_free_pct}%) — forced reboot in ''${MEMORY_REBOOT_AFTER_SECONDS}s unless pressure clears" >&2
+              else
+                reboot_since=$(cat "$MEMORY_REBOOT_SINCE_FILE" 2>/dev/null || echo "$now")
+                reboot_since="''${reboot_since:-$now}"
+                reboot_age=$((now - reboot_since))
+                if [ "$reboot_age" -ge "$MEMORY_REBOOT_AFTER_SECONDS" ]; then
+                  echo "MEMORY EMERGENCY REBOOT: MemAvailable=''${avail_pct}% below floor with swap free=''${swap_free_pct}% for ''${reboot_age}s despite kill actions — forcing reboot (2026-12-20 incident class)" >&2
+                  if [ -n "$MEMORY_REBOOT_DRY_RUN_FILE" ]; then
+                    echo "$now MemAvailable=$avail_pct swap_free=$swap_free_pct age=$reboot_age" >> "$MEMORY_REBOOT_DRY_RUN_FILE"
+                  else
+                    systemctl reboot --force >/dev/null 2>&1 || echo "MEMORY EMERGENCY REBOOT: systemctl reboot --force failed" >&2
+                  fi
+                fi
+              fi
+            elif [ -f "$MEMORY_REBOOT_SINCE_FILE" ]; then
+              rm -f "$MEMORY_REBOOT_SINCE_FILE" 2>/dev/null || true
+              echo "MEMORY EMERGENCY floor+swap-exhausted cleared — reboot clock cancelled (MemAvailable=''${avail_pct}%, swap free=''${swap_free_pct}%)" >&2
+            fi
+          fi
+
           # Zone-6 calm-resume (2026-10-28 §7.1a): SIGCONT the paused driver
           # trees once io PSI some avg60 has stayed below the restore bar for
           # calmSeconds (epoch-file tracked), or at the maxPausedSeconds hard
@@ -1603,6 +1783,23 @@ _: {
             echo "# HELP memory_emergency_guard_zram_fill_percent zram swap fill percent (-1 when zram is absent)"
             echo "# TYPE memory_emergency_guard_zram_fill_percent gauge"
             echo "memory_emergency_guard_zram_fill_percent ''${zram_pct}"
+
+            echo "# HELP memory_emergency_guard_swap_free_percent SwapFree as percent of SwapTotal (-1 when unknown or no swap)"
+            echo "# TYPE memory_emergency_guard_swap_free_percent gauge"
+            echo "memory_emergency_guard_swap_free_percent ''${swap_free_pct}"
+
+            echo "# HELP memory_emergency_guard_memory_kills_total Total largest-cgroup SIGKILL actions taken on memory-zone trips (2026-12-20 incident class)"
+            echo "# TYPE memory_emergency_guard_memory_kills_total counter"
+            echo "memory_emergency_guard_memory_kills_total ''${memory_kills_total}"
+
+            echo "# HELP memory_emergency_guard_last_memory_kill_timestamp_seconds Epoch of the most recent largest-cgroup kill action (0 when none)"
+            echo "# TYPE memory_emergency_guard_last_memory_kill_timestamp_seconds gauge"
+            last_memory_kill_epoch=0
+            if [ -f "$LAST_MEMORY_KILL_FILE" ]; then
+              last_memory_kill_epoch=$(awk 'NR == 1 { print $1 }' "$LAST_MEMORY_KILL_FILE" 2>/dev/null) || last_memory_kill_epoch=0
+            fi
+            last_memory_kill_epoch="''${last_memory_kill_epoch:-0}"
+            echo "memory_emergency_guard_last_memory_kill_timestamp_seconds ''${last_memory_kill_epoch}"
 
             echo "# HELP memory_emergency_guard_psi_some_avg10_percent PSI memory some avg10 stall percent (-1 when PSI is unreadable)"
             echo "# TYPE memory_emergency_guard_psi_some_avg10_percent gauge"
@@ -2051,6 +2248,55 @@ _: {
           type = lib.types.int;
           default = 20;
           description = "Per-boot total that latches sustained_storm regardless of hourly rhythm — a 20-trip boot is structural even if the hourly buckets oscillate under the sustained bar";
+        };
+
+        memoryKill = {
+          enable = lib.mkEnableOption "Memory-zone trips SIGKILL the largest leaf unit cgroup (memory.current + memory.swap.current) — the 2026-12-20 incident class: one bash in an SSH session scope reached 130 GB while every socket/sacrifice list was empty and the box sat in reclaim livelock for 40 minutes";
+          minTargetGiB = lib.mkOption {
+            type = lib.types.ints.unsigned;
+            default = 8;
+            description = "Minimum total memory+swap charge (GiB) of the largest leaf unit cgroup before the memory kill acts; a smaller biggest cgroup is not worth a SIGKILL at a floor breach";
+          };
+          minIntervalSeconds = lib.mkOption {
+            type = lib.types.ints.unsigned;
+            default = 60;
+            description = "Minimum seconds between two largest-cgroup kills (independent of the 600 s socket/sacrifice action cooldown: freeing a floor-breaching cgroup must not wait 10 minutes, but a chain of kills inside one 30 s tick must not happen)";
+          };
+          protectUnits = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [
+              "sshd.service"
+              "systemd-journald.service"
+              "systemd-logind.service"
+              "dbus-broker.service"
+              "systemd-udevd.service"
+              "systemd-oomd.service"
+              "watchdogd.service"
+              "memory-emergency-guard.service"
+              "sev1-escalation.service"
+              "niri.service"
+              "dms.service"
+              "pipewire.service"
+              "wireplumber.service"
+              "pipewire-pulse.service"
+              "polkit-gnome.service"
+              "credentials-store.service"
+            ];
+            description = "Leaf unit names the largest-cgroup memory kill must never select (control plane + desktop shell). The user manager (user@*.service) and all slices are excluded structurally.";
+          };
+          reboot = {
+            enable = lib.mkEnableOption "Last-resort forced reboot when MemAvailable stays below the absolute floor with swap exhausted for reboot.afterSeconds (2026-12-20 incident: the box sat 40 minutes in reclaim livelock because the hardware WDT was kept fed and watchdogd's meminfo reboot is disabled on hosts with swap)";
+            afterSeconds = lib.mkOption {
+              type = lib.types.ints.between 1 86400;
+              default = 120;
+              description = "Seconds the below-floor + swap-exhausted condition must persist continuously before the forced reboot fires";
+            };
+            swapFreePercent = lib.mkOption {
+              type = lib.types.ints.between 0 100;
+              default = 2;
+              description = "SwapFree percent at or below which swap counts as exhausted for the reboot escalation";
+            };
+          };
         };
 
         ioPause = {
