@@ -2989,6 +2989,34 @@
               touch $out
             '';
 
+        # The §9 port gate of the pre-deploy battery: a port of the
+        # to-be-deployed registry must be free or held by a unit a
+        # configuration declares. On 2026-12-19 paperless-facts met a
+        # transient trial unit on its port at its first activation, and the
+        # old §9 (a SearXNG-only probe naming options this tree does not
+        # set) printed nothing. The fixtures pin the verdicts (declared,
+        # transient, login session, no unit, allowed, socket unit, an owner
+        # the user cannot see), the privileged re-read, the run's summary
+        # and the wrapper's `set -Eeuo pipefail` discipline.
+        pre-deploy-port-gate-selftest =
+          pkgs.runCommand "pre-deploy-port-gate-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.gawk
+                pkgs.jq
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-pre-deploy-port-gate.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/port-gate.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-pre-deploy-port-gate.sh"
+              touch $out
+            '';
+
         # The polkit agent verdict of the collector, deploy.sh's heal and the
         # post-deploy battery: the session-bus name probe it replaced could
         # not pass (libpolkit-agent takes no session-bus name: 19 FAIL, 3 SKIP,
