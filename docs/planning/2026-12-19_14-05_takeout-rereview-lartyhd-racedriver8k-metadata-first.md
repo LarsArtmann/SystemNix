@@ -1,8 +1,12 @@
 # Takeout re-review: the two remaining accounts, metadata first
 
-**Status:** PROPOSED (2026-12-19). A review with recommendations; nothing below is executed
-and no earlier decision is changed until the owner answers §6.
+**Status:** PROPOSED, partly executed (2026-12-20). The agent-side tooling of §7 is in tree
+(§10); everything that needs a decision of §6 (D1 to D8) is open, and no earlier decision
+is changed until the owner answers §6.
 **Created:** 2026-12-19 14:05 CET. **HEAD at authoring:** `c6094599a`.
+**EXECUTED (partial; agent session, 2026-12-20 14:35 CET, HEAD `763922d51`):** the agent-side
+steps of §7 are done and listed in §10; the remaining steps wait on the owner's decisions
+(§6), not on an executor.
 **Reviews and proposes amendments to:**
 [2026-11-11 Google Takeout retirement pipeline](./2026-11-11_09-30_google-takeout-retirement-pipeline.md)
 (gates G1 to G7, decisions D1 to D4) and the
