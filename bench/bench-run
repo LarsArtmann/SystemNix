@@ -44,11 +44,14 @@ knobs (environment variables):
   BENCH_OSSL_SECONDS=N  seconds per openssl speed algorithm (default 3)
   BENCH_UBENCH_ITER=N   unixbench iterations (default 3)
   BENCH_7ZIP_ITER=N     7-Zip benchmark iterations per dictionary size (default: 7-Zip's own)
+  BENCH_7ZIP_DICT=N     7-Zip benchmark dictionary, 2^N bytes, passed as -md=N (default: 7-Zip's own choice, which follows
+                        the machine's total RAM, not what is free)
   BENCH_TIMEOUT=N       per-test kill timeout in seconds (default 3600)
   BENCH_NO_NIX=1        tools are already in PATH, do not wrap the run in `nix shell`
 
 a test whose tool is not on PATH is skipped with that reason in skipped.txt, never a failed manifest row;
-so is 7zip-max where less than 228 MiB per thread (two threads at least) is free
+so is 7zip-max where less than 228 MiB per thread (two threads at least) is free, and, with
+BENCH_7ZIP_DICT=N, either 7-Zip test whose dictionary needs more than is free
 EOF
 }
 
@@ -63,6 +66,12 @@ ossl=${BENCH_OSSL_SECONDS:-3}
 ubiter=${BENCH_UBENCH_ITER:-3}
 input_mib=${BENCH_INPUT_MIB:-16}
 iter7=${BENCH_7ZIP_ITER:-}
+dict7=${BENCH_7ZIP_DICT:-}
+if [[ -n $dict7 ]] && { [[ ! $dict7 =~ ^[0-9]+$ ]] || ((dict7 < 12 || dict7 > 30)); }; then
+  echo "bench-run: BENCH_7ZIP_DICT must be a whole number from 12 to 30, the log2 of the dictionary size in bytes, got '$dict7'" >&2
+  exit 2
+fi
+iter7=${iter7}${dict7:+ -md=$dict7}
 satm_mb=${BENCH_SATM_MB:-}
 if [[ -n $satm_mb && ! $satm_mb =~ ^[0-9]+$ ]]; then
   echo "bench-run: BENCH_SATM_MB must be a whole number of megabytes, got '$satm_mb'" >&2
@@ -350,10 +359,23 @@ execute() {
 
 sevenzip_mib_per_thread=228
 free_mib() { awk '/^MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; }
+# With a dictionary given, the need follows it: 7-Zip 26.06 prints 130 MB at 4 MiB and four
+# threads, 455 MB at 16 MiB and four, 437 MB at 32 MiB and one (2026-12-20).
 need_mib() {
-  case $1 in
-    7zip-max) echo $((sevenzip_mib_per_thread * (N < 2 ? 2 : N))) ;;
+  local dict_mib threads=$N
+  ((threads < 2)) && threads=2
+  if [[ -n $dict7 ]]; then
+    dict_mib=$((1 << (dict7 - 20)))
+    case $1 in
+    7zip-1) echo $((14 * dict_mib + 4)) ;;
+    7zip-max) echo $((threads * (7 * dict_mib + 8))) ;;
     *) return 1 ;;
+    esac
+    return 0
+  fi
+  case $1 in
+  7zip-max) echo $((sevenzip_mib_per_thread * threads)) ;;
+  *) return 1 ;;
   esac
 }
 run() {
