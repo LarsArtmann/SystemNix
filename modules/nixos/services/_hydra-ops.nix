@@ -189,6 +189,19 @@
         echo "# HELP hydra_jobsets_with_error Jobsets whose last evaluation failed."
         echo "# TYPE hydra_jobsets_with_error gauge"
         echo "hydra_jobsets_with_error $(query 'SELECT count(*) FROM jobsets WHERE enabled = 1 AND errorMsg IS NOT NULL AND length(errorMsg) > 0;')"
+        # Which jobset, and why (2026-12-20): the count above said "1
+        # whose last evaluation failed" and sent the reader to the web
+        # interface for the name. One series per jobset; the message is
+        # the evaluation's error, flattened and cut to 200 characters in
+        # the database, its backslashes and quotes escaped for the text
+        # format there as well (chr(92) is a backslash, chr(34) a quote).
+        echo "# HELP hydra_jobset_error One for each enabled jobset whose last evaluation failed: the name label is project:jobset, the message label the evaluation's error."
+        echo "# TYPE hydra_jobset_error gauge"
+        query "SELECT project || ':' || jobset || chr(9) || replace(replace(replace(left(replace(errorMsg, chr(10), ' '), 200), chr(13), ' '), chr(92), chr(92) || chr(92)), chr(34), chr(92) || chr(34)) FROM jobsets WHERE enabled = 1 AND errorMsg IS NOT NULL AND length(errorMsg) > 0;" \
+          | while IFS="$(printf '\t')" read -r name message; do
+            [ -n "$name" ] || continue
+            echo "hydra_jobset_error{name=\"$name\",message=\"$message\"} 1"
+          done
         echo "# HELP hydra_builds_unfinished Builds scheduled or running."
         echo "# TYPE hydra_builds_unfinished gauge"
         echo "hydra_builds_unfinished $(query 'SELECT count(*) FROM builds WHERE finished = 0;')"
