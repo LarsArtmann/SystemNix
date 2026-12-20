@@ -28,12 +28,21 @@ readonly LOW_SWAP_MB=60
 readonly WAIT_SECONDS=1800
 if [[ -n ${BENCH_WATCHDOG_FIFO:-} ]]; then
   readonly FIFO=$BENCH_WATCHDOG_FIFO
+elif [[ -n ${INVOCATION_ID:-} && -w /run ]]; then
+  # One pipe per start. A start under systemd gets its invocation ID here, so a
+  # file an earlier start left at a fixed name cannot block the next one.
+  readonly FIFO=/run/bench-watchdog-${INVOCATION_ID}.pipe
 elif [[ -w /run ]]; then
   readonly FIFO=/run/bench-watchdog.pipe
 else
   readonly FIFO=${TMPDIR:-/tmp}/bench-watchdog.pipe
 fi
-log() { printf '%(%FT%T)T %s\n' -1 "$*" >>"$LOG"; }
+log() { printf '%(%FT%T)T %s\n' -1 "$*" >>"$LOG" 2>/dev/null; }
+fail() {
+  log "watchdog ends without running: $*"
+  echo "bench-watchdog: $*" >&2
+  exit 1
+}
 avail_mb=
 swapfree_mb=
 meminfo() {
@@ -46,18 +55,19 @@ meminfo() {
   done </proc/meminfo
 }
 
-# A FIFO held open for reading and writing by this process alone never delivers a byte:
-# read -t on it waits without a program.
+# The timer is a FIFO this process holds open for reading and writing: nothing
+# ever delivers a byte, so read -t on it waits without a program. The read-write
+# redirection makes a regular file where none exists, so the pipe is made first
+# and a file of another kind at its path ends the watchdog: without the timer
+# the loop would spin (2026-12-20, the Pi: a spin wrote "never appeared in 1800 s"
+# within a second).
 if [[ ! -p $FIFO ]]; then
-  mkfifo "$FIFO" || {
-    echo "bench-watchdog: cannot make $FIFO" >&2
-    exit 1
-  }
+  if [[ -e $FIFO ]]; then
+    fail "$FIFO exists and is not a pipe: set BENCH_WATCHDOG_FIFO to a path nothing uses"
+  fi
+  mkfifo "$FIFO" || fail "cannot make the pipe $FIFO"
 fi
-if ! exec 9<>"$FIFO"; then
-  echo "bench-watchdog: cannot open $FIFO: without it the loop could not time itself" >&2
-  exit 1
-fi
+exec 9<>"$FIFO" || fail "cannot open the pipe $FIFO"
 meminfo
 log "watchdog starts: $UNIT_PROCS $([[ -e $UNIT_PROCS ]] && echo exists || echo does not exist yet), MemAvailable $avail_mb MiB, SwapFree $swapfree_mb MiB"
 waited=0
