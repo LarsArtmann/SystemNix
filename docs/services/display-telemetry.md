@@ -56,27 +56,27 @@ Schema 1. A sample taken while the monitor was in standby (2026-12-14 23:19):
 }
 ```
 
-| Field | Source | Meaning |
-| --- | --- | --- |
-| `measured_at` | sampler | epoch second the sample started; Home Assistant treats a sample older than 90 s as gone (`services.home-assistant.displays.staleSeconds`) |
-| `model`, `serial` | EDID string descriptors (`fc`, `ff`) | `null` when the display is disconnected or sends no descriptor (the TV sends no serial) |
-| `connected` | `/sys/class/drm/<connector>/status` | the display's hot-plug is asserted |
-| `enabled`, `dpms` | same directory | the desktop drives the connector; `dpms` is `On`, `Off`, `Standby` or `Suspend` |
-| `ddc` | DDC/CI | `null` when nothing was read or the display did not answer |
-| `ddc.power_mode` | VCP `0xD6` | `on` (`0x01`), `standby` (`0x02` to `0x04`), `off` (`0x05`); the raw value is `power_mode_code` |
-| `ddc.input` | VCP `0x60` | `DisplayPort-1`, `HDMI-1`, `HDMI-2`, or the raw code when the monitor names none of those |
-| `ddc.brightness`, `ddc.volume` | VCP `0x10`, `0x62` | percent |
-| `ddc.color_preset`, `ddc.muted` | VCP `0x14`, `0x8D` | `user1`, `6500k`, `9300k`; `true` or `false` |
-| `ddc.usage_hours` | VCP `0xC0` | the monitor's own usage counter, hours. It is not "hours showing": it rose by two in ten hours on 2026-12-14 of which the monitor showed a picture for under two |
-| `ddc.firmware` | VCP `0xC9` | the firmware level, as major and minor |
-| `ddc.picture_mode` | VCP `0x15` | LG's picture mode (`custom`, `cinema`, `reader`, the game modes), or the raw value when it names none of those (`picture_mode_code` is always the raw value). This monitor answers `x0b`, `custom`. |
-| `ddc.response_time` | VCP `0xF7` | `off`, `faster`, `fast`, `normal` (`response_time_code` raw). This monitor: `fast`. |
-| `ddc.adaptive_sync` | VCP `0xF8` | `off`, `basic`, `extended`. This monitor answers `xff`, no valid value, so the field holds the code. |
-| `ddc.black_stabilizer` | VCP `0xF9` | 0 to 100. |
-| `ddc.gamma_mode` | VCP `0xFE` | `mode-1` to `mode-4` (`gamma_mode_code` raw). This monitor answers `x03`, `mode-2`. |
-| `ddc.energy_saving_code` | VCP `0xF6` | `x00` off, `x01` low, `x02` high. Only the code is published. |
-| `ddc_error` | sampler | why `ddc` is `null`: `permission` (the i2c device node is not open to the i2c group, a fault of this host), `no-bus` (the kernel gives the connector no i2c bus), `timeout`, `partial` (the display answered, but not every feature), `silent` (the bus is open and the display does not answer). `null` when the read succeeded or was not due. |
-| `ddc_error_detail` | ddcutil | the first line ddcutil printed, or `null`. |
+| Field                           | Source                               | Meaning                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `measured_at`                   | sampler                              | epoch second the sample started; Home Assistant treats a sample older than 90 s as gone (`services.home-assistant.displays.staleSeconds`)                                                                                                                                                                                                        |
+| `model`, `serial`               | EDID string descriptors (`fc`, `ff`) | `null` when the display is disconnected or sends no descriptor (the TV sends no serial)                                                                                                                                                                                                                                                          |
+| `connected`                     | `/sys/class/drm/<connector>/status`  | the display's hot-plug is asserted                                                                                                                                                                                                                                                                                                               |
+| `enabled`, `dpms`               | same directory                       | the desktop drives the connector; `dpms` is `On`, `Off`, `Standby` or `Suspend`                                                                                                                                                                                                                                                                  |
+| `ddc`                           | DDC/CI                               | `null` when nothing was read or the display did not answer                                                                                                                                                                                                                                                                                       |
+| `ddc.power_mode`                | VCP `0xD6`                           | `on` (`0x01`), `standby` (`0x02` to `0x04`), `off` (`0x05`); the raw value is `power_mode_code`                                                                                                                                                                                                                                                  |
+| `ddc.input`                     | VCP `0x60`                           | `DisplayPort-1`, `HDMI-1`, `HDMI-2`, or the raw code when the monitor names none of those                                                                                                                                                                                                                                                        |
+| `ddc.brightness`, `ddc.volume`  | VCP `0x10`, `0x62`                   | percent                                                                                                                                                                                                                                                                                                                                          |
+| `ddc.color_preset`, `ddc.muted` | VCP `0x14`, `0x8D`                   | `user1`, `6500k`, `9300k`; `true` or `false`                                                                                                                                                                                                                                                                                                     |
+| `ddc.usage_hours`               | VCP `0xC0`                           | the monitor's own usage counter, hours. It is not "hours showing": it rose by two in ten hours on 2026-12-14 of which the monitor showed a picture for under two                                                                                                                                                                                 |
+| `ddc.firmware`                  | VCP `0xC9`                           | the firmware level, as major and minor                                                                                                                                                                                                                                                                                                           |
+| `ddc.picture_mode`              | VCP `0x15`                           | LG's picture mode (`custom`, `cinema`, `reader`, the game modes), or the raw value when it names none of those (`picture_mode_code` is always the raw value). This monitor answers `x0b`, `custom`.                                                                                                                                              |
+| `ddc.response_time`             | VCP `0xF7`                           | `off`, `faster`, `fast`, `normal` (`response_time_code` raw). This monitor: `fast`.                                                                                                                                                                                                                                                              |
+| `ddc.adaptive_sync`             | VCP `0xF8`                           | `off`, `basic`, `extended`. This monitor answers `xff`, no valid value, so the field holds the code.                                                                                                                                                                                                                                             |
+| `ddc.black_stabilizer`          | VCP `0xF9`                           | 0 to 100.                                                                                                                                                                                                                                                                                                                                        |
+| `ddc.gamma_mode`                | VCP `0xFE`                           | `mode-1` to `mode-4` (`gamma_mode_code` raw). This monitor answers `x03`, `mode-2`.                                                                                                                                                                                                                                                              |
+| `ddc.energy_saving_code`        | VCP `0xF6`                           | `x00` off, `x01` low, `x02` high. Only the code is published.                                                                                                                                                                                                                                                                                    |
+| `ddc_error`                     | sampler                              | why `ddc` is `null`: `permission` (the i2c device node is not open to the i2c group, a fault of this host), `no-bus` (the kernel gives the connector no i2c bus), `timeout`, `partial` (the display answered, but not every feature), `silent` (the bus is open and the display does not answer). `null` when the read succeeded or was not due. |
+| `ddc_error_detail`              | ddcutil                              | the first line ddcutil printed, or `null`.                                                                                                                                                                                                                                                                                                       |
 
 ## Sampling
 
@@ -90,28 +90,28 @@ Schema 1. A sample taken while the monitor was in standby (2026-12-14 23:19):
 
 `services.home-assistant.displays` turns the file into eight template sensors. They read it through one `command_line` sensor, `sensor.display_telemetry` (the sample time as its state, the sample under its `displays` attribute), and they render again whenever that entity changes. Once the sample is older than `staleSeconds` (90) all of them are `unavailable`: a dead sampler cannot pass old readings off as current ones. A missing file reads as an empty sample, which makes them `unavailable` without an error line.
 
-| Entity | State |
-| ------ | ----- |
-| `sensor.monitor_state` | what the monitor does with this host's picture (table below) |
-| `sensor.monitor_power_mode` | `on`, `standby`, `off` (VCP `0xD6`) |
-| `sensor.monitor_input_source` | `DisplayPort-1`, `HDMI-1`, `HDMI-2`, or the raw code (VCP `0x60`) |
-| `sensor.monitor_brightness` | percent (VCP `0x10`) |
-| `sensor.monitor_picture_mode` | LG's picture mode (VCP `0x15`), `custom` on this monitor |
-| `sensor.monitor_firmware` | the firmware level (VCP `0xC9`), `3.2` |
-| `sensor.monitor_usage_hours` | the monitor's usage counter in hours (VCP `0xC0`). It is not "hours showing": it rose by two in ten hours of 2026-12-14 of which the monitor showed a picture for under two |
-| `sensor.tv_state` | the same classification for the television: from the kernel's view of its connector (its DDC/CI does not answer on this link) and, since 2026-12-20, from the set's media player (`media_player.television`, `services.home-assistant.displays.tvEntity`). With "Turn On Via WiFi" on in the set's network settings its connector stays connected in standby, so the player decides between `showing` and `asleep` |
+| Entity                        | State                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sensor.monitor_state`        | what the monitor does with this host's picture (table below)                                                                                                                                                                                                                                                                                                                                                       |
+| `sensor.monitor_power_mode`   | `on`, `standby`, `off` (VCP `0xD6`)                                                                                                                                                                                                                                                                                                                                                                                |
+| `sensor.monitor_input_source` | `DisplayPort-1`, `HDMI-1`, `HDMI-2`, or the raw code (VCP `0x60`)                                                                                                                                                                                                                                                                                                                                                  |
+| `sensor.monitor_brightness`   | percent (VCP `0x10`)                                                                                                                                                                                                                                                                                                                                                                                               |
+| `sensor.monitor_picture_mode` | LG's picture mode (VCP `0x15`), `custom` on this monitor                                                                                                                                                                                                                                                                                                                                                           |
+| `sensor.monitor_firmware`     | the firmware level (VCP `0xC9`), `3.2`                                                                                                                                                                                                                                                                                                                                                                             |
+| `sensor.monitor_usage_hours`  | the monitor's usage counter in hours (VCP `0xC0`). It is not "hours showing": it rose by two in ten hours of 2026-12-14 of which the monitor showed a picture for under two                                                                                                                                                                                                                                        |
+| `sensor.tv_state`             | the same classification for the television: from the kernel's view of its connector (its DDC/CI does not answer on this link) and, since 2026-12-20, from the set's media player (`media_player.television`, `services.home-assistant.displays.tvEntity`). With "Turn On Via WiFi" on in the set's network settings its connector stays connected in standby, so the player decides between `showing` and `asleep` |
 
 `monitor_state` and `tv_state` are decided top down, and the first line that matches wins:
 
-| State | When |
-| ----- | ---- |
-| `absent` | the connector is not connected |
-| `blank` | connected, and the desktop does not drive it (`enabled` false, or `dpms` not `On`) |
-| `showing` | the desktop drives it and the display shows this host: with DDC/CI, power mode `on` on a DisplayPort input; without, the kernel's view alone, and for the television also a media player that is missing or reads `on` |
-| `other-input` | the display is on and shows another device's input |
-| `asleep` | the desktop drives it and the display ignores it (standby, or off at its own button); for the television since 2026-12-20, while its media player reads `off` or `unavailable` |
-| `unreadable` | the desktop drives it and the sampler cannot ask: `ddc_error` is `permission` or `no-bus`, a fault of this host |
-| `silent` | the desktop drives it, the bus is open, and the display does not answer |
+| State         | When                                                                                                                                                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `absent`      | the connector is not connected                                                                                                                                                                                         |
+| `blank`       | connected, and the desktop does not drive it (`enabled` false, or `dpms` not `On`)                                                                                                                                     |
+| `showing`     | the desktop drives it and the display shows this host: with DDC/CI, power mode `on` on a DisplayPort input; without, the kernel's view alone, and for the television also a media player that is missing or reads `on` |
+| `other-input` | the display is on and shows another device's input                                                                                                                                                                     |
+| `asleep`      | the desktop drives it and the display ignores it (standby, or off at its own button); for the television since 2026-12-20, while its media player reads `off` or `unavailable`                                         |
+| `unreadable`  | the desktop drives it and the sampler cannot ask: `ddc_error` is `permission` or `no-bus`, a fault of this host                                                                                                        |
+| `silent`      | the desktop drives it, the bus is open, and the display does not answer                                                                                                                                                |
 
 **A template is proven only by rendering it.** The build-time gate of the Home Assistant module validates the YAML and loads every component; it never renders a template. Generations 1056 to 1058 shipped `monitor_state` with `is startswith("DisplayPort")`, a filter written as a Jinja test: the gate was green, `hass --script check_config` was green, and every render failed ("No test named 'startswith'"), so the sensor read `unknown` from its first deploy on 2026-12-14 22:31 to the evening of 2026-12-15. Two guards exist since:
 
@@ -132,14 +132,14 @@ To prove a change to these templates before a deploy, run the rendered config in
 
 LG keeps its own VCP codes above `0xE4`. The names below are from Christian Weiske's table of the 49U950A-W ([cweiske.de](https://cweiske.de/protocols/lg-49U950A-W.htm), read 2026-12-15): the codes are LG's, the names are that 2019 monitor's, and they were not compared with this monitor's OSD. The read column is what this monitor answered on 2026-12-15 while it showed a picture.
 
-| Code | Weiske's table | This monitor reads | The sampler publishes |
-| --- | --- | --- | --- |
-| `0x15` | picture mode: `01` reader, `06` colour weakness, `0b` custom, `0f` sRGB, `19` DCI-P3, `1e` FPS, `1f` RTS, `27` HDR effect, `30` cinema, `31` vivid | `x0b` | `picture_mode: custom` |
-| `0xF6` | SMART ENERGY SAVING: `0` off, `1` low, `2` high | `x00` | `energy_saving_code: x00` |
-| `0xF7` | response time: `0` off, `1` faster, `2` fast, `3` normal | `x02` | `response_time: fast` |
-| `0xF8` | Adaptive-Sync: `0` off, `2` basic, `3` extended | `xff` (no valid value) | `adaptive_sync: xff` |
-| `0xF9` | black stabilizer, reads 0 to 100 | `50` | `black_stabilizer: 50` |
-| `0xFE` | gamma preset: `02` mode 1 (gamma 2.0), `03` mode 2 (2.2), `04` mode 3 (2.4), `13` mode 4 (2.6) | `x03` | `gamma_mode: mode-2` |
+| Code   | Weiske's table                                                                                                                                     | This monitor reads     | The sampler publishes     |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------- |
+| `0x15` | picture mode: `01` reader, `06` colour weakness, `0b` custom, `0f` sRGB, `19` DCI-P3, `1e` FPS, `1f` RTS, `27` HDR effect, `30` cinema, `31` vivid | `x0b`                  | `picture_mode: custom`    |
+| `0xF6` | SMART ENERGY SAVING: `0` off, `1` low, `2` high                                                                                                    | `x00`                  | `energy_saving_code: x00` |
+| `0xF7` | response time: `0` off, `1` faster, `2` fast, `3` normal                                                                                           | `x02`                  | `response_time: fast`     |
+| `0xF8` | Adaptive-Sync: `0` off, `2` basic, `3` extended                                                                                                    | `xff` (no valid value) | `adaptive_sync: xff`      |
+| `0xF9` | black stabilizer, reads 0 to 100                                                                                                                   | `50`                   | `black_stabilizer: 50`    |
+| `0xFE` | gamma preset: `02` mode 1 (gamma 2.0), `03` mode 2 (2.2), `04` mode 3 (2.4), `13` mode 4 (2.6)                                                     | `x03`                  | `gamma_mode: mode-2`      |
 
 **Never write to this monitor without the owner's word.** An input switch over DDC/CI (`0x60`) is what the owner of an LG 38WN95CP-W was trying when the monitor stopped answering every computer while its own menu still worked ([ddcutil issue 419](https://github.com/rockowitz/ddcutil/issues/419), open since 2024-05-19; LG's support offered a mainboard exchange and its site lists no firmware for that model). `0xE4 00` reset that monitor's usage counter to zero when it was written later in the same thread, a master factory reset. On the 49U950A-W a write of `1` to `0xEB` locks the OSD joystick, and `0x69` ignores writes. Nothing in these reports blames a read.
 
@@ -180,11 +180,11 @@ The read answers `"settings":{"wolwowlOnOff":"true"}`, `/var/luna/preferences/ne
 
 **What was measured** (the set switched off through Home Assistant, then magic packets from evo-x2 to its Wi-Fi address `dc:03:98:77:85:f8`, the address of its `wlan0`; its `eth0` is not connected):
 
-| Run | Turn-off | Out of reach | Packet | Answering again | The set's own log (`/var/log/bootd.log`) |
-| ---- | -------- | ------------ | ------ | --------------- | ------------------------------------- |
-| 1 | 18:18:46 | 18:19:54 (it answered ping and SSH until 18:19:42) | 18:19:54 | not until 18:20:52 at least | no wake named |
-| 1 | | | 18:22:25 | 18:22:38 | `Prepare Resume` with `"reason": "wakeOnWiFi"`, to the second of the packet |
-| 2 | 18:27:38 | 18:27:54 | 18:34:27 | 18:34:32 | `Prepare Resume`, `reason(wakeOnWiFi)` |
+| Run | Turn-off | Out of reach                                       | Packet   | Answering again             | The set's own log (`/var/log/bootd.log`)                                    |
+| --- | -------- | -------------------------------------------------- | -------- | --------------------------- | --------------------------------------------------------------------------- |
+| 1   | 18:18:46 | 18:19:54 (it answered ping and SSH until 18:19:42) | 18:19:54 | not until 18:20:52 at least | no wake named                                                               |
+| 1   |          |                                                    | 18:22:25 | 18:22:38                    | `Prepare Resume` with `"reason": "wakeOnWiFi"`, to the second of the packet |
+| 2   | 18:27:38 | 18:27:54                                           | 18:34:27 | 18:34:32                    | `Prepare Resume`, `reason(wakeOnWiFi)`                                      |
 
 A packet sent ten seconds after the set left the network did not wake it once; a packet sent minutes later woke it within five seconds, twice. The cause of the first miss is not established, nor is a kernel start of the set at 18:21:36 during that standby. Read a failed wake as failed only after a minute, and press the button again. Which form of the packet woke the set was not separated: the tests sent every form at once (broadcast and unicast, ports 9 and 7).
 
