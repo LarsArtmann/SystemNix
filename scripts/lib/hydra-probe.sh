@@ -47,6 +47,30 @@ hydra_gauge() {
   awk -v name="$2" '$1 == name { print $2; exit }' <<<"$1"
 }
 
+# hydra_errored_jobset_names <gauges text> - "name (message); …" for
+# every hydra_jobset_error series the collector wrote (project:jobset and
+# the evaluation's error), empty when it wrote none. The jobset FAIL of
+# the battery used to carry the count alone (2026-12-20).
+hydra_errored_jobset_names() {
+  awk '
+    /^hydra_jobset_error\{/ {
+      line = $0
+      name = line
+      sub(/^.*name="/ "", name)
+      sub(/".*$/, "", name)
+      message = ""
+      if (match(line, /message="/)) {
+        message = substr(line, RSTART + RLENGTH)
+        sub(/"\} 1$/, "", message)
+        gsub(/\\"/, "\"", message)
+      }
+      printf "%s%s", sep, name
+      if (message != "") printf " (%s)", message
+      sep = "; "
+    }
+  ' <<<"$1"
+}
+
 # hydra_builder_floor_verdict <gauges text>
 # One verdict line: the builder schedules no build while the store has
 # less free space than its floor, and nothing in the journal says so
@@ -82,7 +106,7 @@ hydra_builder_floor_verdict() {
 # verdict of its content follows that one. Never fails: an unreadable file
 # is a verdict, not an error of the probe.
 hydra_gauges_verdicts() {
-  local text="" stamp="" age="" errored="" unfinished=""
+  local text="" stamp="" age="" errored="" unfinished="" names="" which=""
   if [ ! -r "$1" ]; then
     printf 'FAIL\tHydra gauges - no file at %s: the collector never published, so nothing watches the jobsets (journalctl -u hydra-metrics.service; runbook docs/services/hydra.md)\n' "$1"
     return 0
@@ -109,7 +133,13 @@ hydra_gauges_verdicts() {
       ;;
   esac
   if [ "$errored" -gt 0 ]; then
-    printf 'FAIL\tHydra jobsets - %s whose last evaluation failed: a repository that cannot be fetched, or a flake that does not evaluate; their builds and commit statuses stop and no build turns red (the jobset page in the web interface shows the message; journalctl -u hydra-evaluator -n 80; runbook docs/services/hydra.md)\n' "$errored"
+    names="$(hydra_errored_jobset_names "$text")"
+    if [ -n "$names" ]; then
+      which=": $names"
+    else
+      which=" (the collector named none: the file carries no hydra_jobset_error series)"
+    fi
+    printf 'FAIL\tHydra jobsets - %s whose last evaluation failed%s: a repository that cannot be fetched, or a flake that does not evaluate; their builds and commit statuses stop and no build turns red (journalctl -u hydra-evaluator -n 80; runbook docs/services/hydra.md)\n' "$errored" "$which"
   else
     printf 'PASS\tHydra jobsets - none in error\n'
   fi
