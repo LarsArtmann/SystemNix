@@ -72,7 +72,7 @@ journalctl -u television-dashboard -n 50 --no-pager
 systemctl show television-dashboard -p ActiveState -p MemoryCurrent -p NRestarts
 ```
 
-From the LAN: `https://tv.<domain>` answers the page (its first bytes name `<main class="screen"`); Gatus shows "Television Dashboard" (readiness, every 60 s) and "Television Dashboard Page" (the page, every 5 min); the dashboard of this host has the tile "tv" with the service's own mark.
+From the LAN: `https://tv.<domain>` answers the page (its first bytes name `<main class="screen"`); read from the Pi on 2026-12-21 with 200 over the LAN address of evo-x2, a host whose store lacks the authority of dnsblockd must skip the verification for that (the certificate is Home Assistant's issuer, and the boot hook of the television adds that authority to the set's store). Gatus shows "Television Dashboard" (readiness, every 60 s) and "Television Dashboard Page" (the page, every 5 min); the dashboard of this host has the tile "tv" with the service's own mark.
 
 A button pressed from the page changes what it names in Home Assistant (the journal of the service logs every action by route and entity, never a body): read `media_player.television` or the switch after pressing, not before.
 
