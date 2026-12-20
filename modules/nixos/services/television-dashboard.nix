@@ -43,8 +43,9 @@ _: {
       domain = config.networking.domain;
       origin = "https://${subdomain}.${domain}";
 
+      # The package file filters its own source (code and page, no prose).
       pkg = pkgs.callPackage ../../../pkgs/television-dashboard.nix {
-        src = lib.sources.cleanSource ../../../pkgs/television-dashboard;
+        directory = ../../../pkgs/television-dashboard;
         inter = pkgs.inter;
       };
 

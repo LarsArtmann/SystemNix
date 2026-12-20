@@ -362,6 +362,12 @@ in
               collect()
               assert gauge("hydra_builds_failed_last_24h").endswith(" 1"), "a failed build raises the failed gauge"
               assert gauge("hydra_jobsets_with_error").endswith(" 1"), "a jobset error raises the jobset gauge"
+              # The jobset is named with its message (2026-12-20: the count
+              # alone sent the reader to the web interface for the name).
+              named = machine.succeed(f"grep '^hydra_jobset_error' {gauges}").strip()
+              project = sql("SELECT project FROM jobsets WHERE name = 'smoke';")
+              want = f'hydra_jobset_error{{name="{project}:smoke",message="planted"}} 1'
+              assert named == want, f"the errored jobset is not named: {named!r}, not {want!r}"
           finally:
               sql(
                   "UPDATE builds SET buildstatus = 0 WHERE id = (SELECT min(id) FROM builds);"
@@ -369,6 +375,8 @@ in
               )
           collect()
           assert gauge("hydra_jobsets_with_error").endswith(" 0"), "the restored jobset reads healthy"
+          named = machine.succeed(f"grep -c '^hydra_jobset_error' {gauges} || true").strip()
+          assert named == "0", f"a restored jobset is still named: {named} series"
 
       with machine.nested("9. stopping the evaluator is not a failure"):
           since = machine.succeed("date '+%Y-%m-%d %H:%M:%S'").strip()

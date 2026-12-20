@@ -2,9 +2,25 @@
   lib,
   buildGo127Module,
   inter,
-  src,
+  directory,
 }:
 
+# The package is built from the module's code and the page's files, never
+# from its prose: an edit of README.md or STACK.md rebuilds nothing (until
+# 2026-12-20 each change to a document made a new derivation of the package).
+let
+  src = lib.fileset.toSource {
+    root = directory;
+    fileset = lib.fileset.unions [
+      (lib.fileset.fileFilter (
+        file: file.hasExt "go" || file.hasExt "mod" || file.hasExt "svg"
+      ) directory)
+      (directory + "/internal/page/index.html")
+      (directory + "/internal/page/app.css")
+      (directory + "/internal/page/app.js")
+    ];
+  };
+in
 # Go 1.27: the page's JSON is encoding/json/v2, which nixpkgs' go_1_26
 # (1.26.12) still keeps behind its build tag (2026-12-20: every package
 # failed "setup failed" under buildGo126Module).

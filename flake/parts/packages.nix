@@ -133,7 +133,7 @@
           # tv.<domain> (modules/nixos/services/television-dashboard.nix);
           # the Inter font of the page ships beside the binary.
           television-dashboard = pkgs.callPackage (root + "/pkgs/television-dashboard.nix") {
-            src = lib.sources.cleanSource (root + "/pkgs/television-dashboard");
+            directory = root + "/pkgs/television-dashboard";
             inter = pkgs.inter;
           };
           # television — the rooted LG television as SystemNix declares it

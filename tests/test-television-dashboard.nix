@@ -43,7 +43,7 @@ let
 
   # The same derivation the module builds (same file, same arguments).
   pkg = pkgs.callPackage ../pkgs/television-dashboard.nix {
-    src = lib.sources.cleanSource ../pkgs/television-dashboard;
+    directory = ../pkgs/television-dashboard;
     inter = pkgs.inter;
   };
 

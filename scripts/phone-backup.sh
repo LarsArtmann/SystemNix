@@ -657,15 +657,16 @@ dir_state() {
 }
 
 # Watches a background command (its pid first) until it ends, or stops it when
-# what the rest of the arguments name has not grown for that many seconds.
-# Returns the command's status, or 99 when it was stopped.
+# what the rest of the arguments name has not grown for that many seconds
+# (the second argument), looking every third argument seconds. Returns the
+# command's status, or 99 when it was stopped.
 watch_command() {
-  local pid="$1" limit="$2" status=0 last now grew_at
-  shift 2
+  local pid="$1" limit="$2" every="$3" status=0 last now grew_at
+  shift 3
   last=$(dir_state "$@")
   grew_at=$SECONDS
   while kill -0 "$pid" 2>/dev/null; do
-    sleep "$SAMPLE_SECONDS"
+    sleep "$every"
     kill -0 "$pid" 2>/dev/null || break
     now=$(dir_state "$@")
     if [ "$now" != "$last" ]; then
@@ -691,7 +692,7 @@ run_watched() {
   shift
   "$@" >>"$ONE_LOG" 2>&1 </dev/null 3>&- &
   WATCH_PID=$!
-  watch_command "$WATCH_PID" "$STALL_SECONDS" "$watched"
+  watch_command "$WATCH_PID" "$STALL_SECONDS" "$SAMPLE_SECONDS" "$watched"
 }
 
 # One command of the phone whose output and errors are kept in the two files
@@ -700,13 +701,17 @@ run_watched() {
 # Returns the command's status, or 99 when it was stopped. Descriptor 3 is
 # closed as in adb_cli.
 phone_run() {
-  local out="$1" err="$2" status=0
+  local out="$1" err="$2" status=0 every
   shift 2
   : >"$out"
   : >"$err"
   "$ADB" -s "$SERIAL" "$@" </dev/null >"$out" 2>"$err" 3>&- &
   WATCH_PID=$!
-  watch_command "$WATCH_PID" "$LIST_SECONDS" "$out" "$err" || status=$?
+  # A listing is two small files, read cheaply: they are looked at five
+  # times a second at most, so a short listing is not kept waiting for the
+  # next sample a copy takes (walking the whole tree costs more).
+  every=$(printf '%s\n%s\n' "${SAMPLE_SECONDS:-1}" 0.2 | sort -g | head -n 1)
+  watch_command "$WATCH_PID" "$LIST_SECONDS" "$every" "$out" "$err" || status=$?
   return "$status"
 }
 
