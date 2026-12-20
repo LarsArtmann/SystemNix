@@ -1,0 +1,78 @@
+#!/run/current-system/sw/bin/bash
+# Stands beside the benchmark on the board it runs on, outside the benchmark's
+# cgroup. Every two seconds it reads MemAvailable and SwapFree from
+# /proc/meminfo; when both are low for three readings in a row it kills the
+# benchmark's whole cgroup and says so.
+# The loop forks nothing and loads no program from disk: on 2026-12-19 a board
+# with 1 GB could not answer ssh for two hours while its memory was that low,
+# and every guard that needed ssh ended with it.
+# Usage: on the board that runs the benchmark, as root, before the run:
+#   systemd-run --unit=bench-watchdog /run/current-system/sw/bin/bash /root/bench-watchdog.sh
+# It waits for the run's cgroup, so it may start first. BENCH_UNIT names the
+# unit of the run (bench-run), BENCH_WATCHDOG_LOG the log
+# (/root/bench-watchdog.log), BENCH_UNIT_CGROUP the run's cgroup
+# (/sys/fs/cgroup/system.slice/<unit>.service).
+set -u
+readonly UNIT=${BENCH_UNIT:-bench-run}
+readonly LOG=${BENCH_WATCHDOG_LOG:-/root/bench-watchdog.log}
+readonly UNIT_CGROUP=${BENCH_UNIT_CGROUP:-/sys/fs/cgroup/system.slice/$UNIT.service}
+readonly UNIT_PROCS=$UNIT_CGROUP/cgroup.procs
+readonly KILLFILE=$UNIT_CGROUP/cgroup.kill
+readonly LOW_AVAIL_MB=70
+readonly LOW_SWAP_MB=60
+readonly WAIT_SECONDS=1800
+if [[ -n ${BENCH_WATCHDOG_FIFO:-} ]]; then
+  readonly FIFO=$BENCH_WATCHDOG_FIFO
+elif [[ -w /run ]]; then
+  readonly FIFO=/run/bench-watchdog.pipe
+else
+  readonly FIFO=${TMPDIR:-/tmp}/bench-watchdog.pipe
+fi
+log() { printf '%(%FT%T)T %s\n' -1 "$*" >>"$LOG"; }
+avail_mb=
+swapfree_mb=
+meminfo() {
+  local key value
+  while read -r key value _; do
+    case $key in
+    MemAvailable:) avail_mb=$((value / 1024)) ;;
+    SwapFree:) swapfree_mb=$((value / 1024)) ;;
+    esac
+  done </proc/meminfo
+}
+
+[ -p "$FIFO" ] || mkfifo "$FIFO"
+# A FIFO held open for reading and writing by this process alone never delivers a byte:
+# read -t on it waits without a program.
+exec 9<>"$FIFO"
+meminfo
+log "watchdog starts: $UNIT_PROCS $([[ -e $UNIT_PROCS ]] && echo exists || echo does not exist yet), MemAvailable $avail_mb MiB, SwapFree $swapfree_mb MiB"
+waited=0
+while [[ ! -e $UNIT_PROCS ]]; do
+  ((waited >= WAIT_SECONDS)) && {
+    log "watchdog ends: $UNIT_PROCS never appeared in $WAIT_SECONDS s"
+    exit 1
+  }
+  ((waited)) || log "watchdog waits for the run's cgroup"
+  read -r -t 1 -u 9 _
+  waited=$((waited + 1))
+done
+low=0
+while [[ -e $UNIT_PROCS ]]; do
+  meminfo
+  if ((avail_mb < LOW_AVAIL_MB && swapfree_mb < LOW_SWAP_MB)); then
+    low=$((low + 1))
+    log "low: MemAvailable $avail_mb MiB, SwapFree $swapfree_mb MiB, reading $low"
+  else
+    ((low)) && log "recovered: MemAvailable $avail_mb MiB, SwapFree $swapfree_mb MiB"
+    low=0
+  fi
+  if ((low >= 3)); then
+    echo 1 >"$KILLFILE"
+    log "KILLED the run's whole cgroup: MemAvailable $avail_mb MiB and SwapFree $swapfree_mb MiB for three readings"
+    break
+  fi
+  read -r -t 2 -u 9 _
+done
+meminfo
+log "watchdog ends: MemAvailable $avail_mb MiB, SwapFree $swapfree_mb MiB"
