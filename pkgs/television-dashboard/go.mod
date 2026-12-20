@@ -1,3 +1,3 @@
 module github.com/larsartmann/systemnix/television-dashboard
 
-go 1.26
+go 1.27

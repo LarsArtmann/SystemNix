@@ -58,4 +58,5 @@
 
 ## Decision log
 
+- 2026-12-20 — `encoding/json/v2` needs Go 1.27 in Nix: nixpkgs' `go_1_26` (1.26.12) keeps the package behind its build tag, so the module floor is 1.27 and the package builds with `buildGo127Module` (the sibling packages in the tree are on 1.26 and json/v1).
 - 2026-12-19 — Foundation written down after the code: the service was built standard-library-only from its first line (the hermetic-build reason above), the tests with `testing` and `httptest`. The fleet default (go-appkit) is declined here, in writing, for the first time in this repository; the owner has not ruled on this decline.

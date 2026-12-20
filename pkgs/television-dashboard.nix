@@ -1,11 +1,14 @@
 {
   lib,
-  buildGo126Module,
+  buildGo127Module,
   inter,
   src,
 }:
 
-buildGo126Module {
+# Go 1.27: the page's JSON is encoding/json/v2, which nixpkgs' go_1_26
+# (1.26.12) still keeps behind its build tag (2026-12-20: every package
+# failed "setup failed" under buildGo126Module).
+buildGo127Module {
   pname = "television-dashboard";
   version = "0.1.0";
 
@@ -18,17 +21,29 @@ buildGo126Module {
   # gatus-alert-relay). STACK.md in the source records what was left out.
   vendorHash = null;
 
-  # The default checkPhase tests only subPackages, so ./... is added to run
-  # every package's tests, the end-to-end run of the command included.
-  checkFlags = [ "./..." ];
+  # The tests of every package, the end-to-end run of the command included.
+  # Not the builder's own phase: it reads a failed `go test` as "no test
+  # files here" whenever the failure text says "build constraints exclude all
+  # Go files" (buildGoDir in nixpkgs' go/module.nix), which is how a missing
+  # import reads. On 2026-12-20 that turned seven failed packages into a
+  # green build. This phase fails on any failure and counts the packages.
+  checkPhase = ''
+    runHook preCheck
+    export GOFLAGS=''${GOFLAGS//-trimpath/}
+    go test -v ./... 2>&1 | tee "$TMPDIR/go-test.log"
+    # One ok line per package with tests: cmd, homeassistant, layout, page,
+    # poller, server, view, weather.
+    test "$(grep -c '^ok ' "$TMPDIR/go-test.log")" = 8
+    if grep -qE '^(FAIL|--- FAIL|panic:)' "$TMPDIR/go-test.log"; then
+      echo "a test failed (see above)" >&2
+      exit 1
+    fi
+    runHook postCheck
+  '';
 
   postInstall = ''
     install -Dm644 ${inter}/share/fonts/truetype/InterVariable.ttf $out/share/television-dashboard/font.ttf
   '';
-
-  # The page is served from the files embedded in the binary; a smoke test
-  # of the binary belongs to the unit-shaped check of the module.
-  doCheck = true;
 
   meta = {
     description = "The screen of the owner's television: time, weather, a ledger of Home Assistant readings and a few buttons, served as one page";
