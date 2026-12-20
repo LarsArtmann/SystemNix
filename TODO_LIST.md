@@ -1269,7 +1269,7 @@ The ten rows worth the first hour of a session, re-ranked at every session start
 - [ ] **SHA256SUMS for Signal + WhatsApp + Cube ACR sets** → [docs/todo/pixel6.md](docs/todo/pixel6.md)
 - [ ] **Full ffprobe sweep over all 591 UCR WAVs** → [docs/todo/pixel6.md](docs/todo/pixel6.md)
 - [ ] **Add `backups/pixel6` to btrbk-pool snapshot set + backup-coordination freshness** → [docs/todo/pixel6.md](docs/todo/pixel6.md)
-- [ ] **Recover `/tmp/pixel6-*.sh` transfer scripts into `scripts/`** → [docs/todo/pixel6.md](docs/todo/pixel6.md)
+- [x] **Recover `/tmp/pixel6-*.sh` transfer scripts into `scripts/`** → [docs/todo/pixel6.md](docs/todo/pixel6.md) — done 2026-12-19: reconstructed as `scripts/phone-backup.sh`
 - [ ] **WAV→FLAC mirror of UCR archive** → [docs/todo/pixel6.md](docs/todo/pixel6.md)
 - [ ] **Navidrome audio-archive server (DECIDED over Jellyfin)** → [docs/todo/pixel6.md](docs/todo/pixel6.md)
 - [ ] **Whisper transcription batch (GPU) over the 591 calls** → [docs/todo/pixel6.md](docs/todo/pixel6.md)
