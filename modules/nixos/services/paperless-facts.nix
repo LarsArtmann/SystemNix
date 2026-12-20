@@ -70,15 +70,18 @@
       '';
 
       # paperless-web is Type=simple: active before Django binds, and at
-      # boot dnsblockd and the pool come up late. /api/ answers 401 to an
-      # anonymous request once the API is up and nothing at all before.
+      # boot dnsblockd and the pool come up late. /api/documents/ answers
+      # 401 to an anonymous request once the API is up and nothing at all
+      # before. (/api/ itself answers 302 to its schema page: the first
+      # live sync on 2026-12-20 waited 180 s on a 302 that was never
+      # accepted.)
       apiWaitScript = pkgs.writeShellApplication {
         name = "paperless-facts-wait-api";
         runtimeInputs = [ pkgs.curl ];
         text = ''
-          url="http://127.0.0.1:${toString paperlessPort}"
+          url="http://127.0.0.1:${toString paperlessPort}/api/documents/"
           for _ in $(seq 1 90); do
-            code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "$url/api/" || true)"
+            code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "$url" || true)"
             case "$code" in
               200 | 401 | 403)
                 echo "paperless-facts-sync: Paperless answers on $url"
