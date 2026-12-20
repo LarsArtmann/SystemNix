@@ -6651,6 +6651,32 @@
         "url": "ssh://git@github.com/LarsArtmann/mic-monitor"
       }
     },
+    "modloc": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "go-nix-helpers": [
+          "go-nix-helpers"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797501988,
+        "narHash": "sha256-vCuZCI/n2WjD7J4QjbwqNf4RVfZiGH/c5eevphQx7KU=",
+        "owner": "LarsArtmann",
+        "repo": "modloc",
+        "rev": "7664fa5d08602fce74d7f5253a82c55ed8789b3f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "repo": "modloc",
+        "type": "github"
+      }
+    },
     "monitor365": {
       "inputs": {
         "clipboard-monitor": "clipboard-monitor",
@@ -8420,6 +8446,7 @@
         "library-policy": "library-policy",
         "md-go-validator": "md-go-validator_2",
         "media-atlas": "media-atlas",
+        "modloc": "modloc",
         "monitor365": "monitor365",
         "mr-sync": "mr-sync",
         "niri": "niri",

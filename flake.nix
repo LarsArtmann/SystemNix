@@ -1342,6 +1342,14 @@
       url = "github:ogulcancelik/herdr";
     };
 
+    # modloc — per-module (nearest go.mod / Cargo.toml) lines-of-code
+    # counter. The Go CLI extracted from nixos-modules on 2026-11-26
+    # (github:LarsArtmann/modloc); imports its nixosModules.modloc on
+    # evo-x2. Floats on master like the other LarsArtmann flakes.
+    modloc = {
+      url = "github:LarsArtmann/modloc";
+    };
+
     # nixos-modules — the LarsArtmann NixOS module collection (pattern
     # modules, eval-time audit gates, the systemd hardening lib spine).
     # Extracted from this tree 2026-11-11 (plan: docs/planning/
@@ -1707,6 +1715,9 @@
     mr-sync.inputs.flake-parts.follows = "flake-parts";
     mr-sync.inputs.go-nix-helpers.follows = "go-nix-helpers";
     mr-sync.inputs.nixpkgs.follows = "nixpkgs";
+    modloc.inputs.flake-parts.follows = "flake-parts";
+    modloc.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    modloc.inputs.nixpkgs.follows = "nixpkgs";
     niri.inputs.nixpkgs.follows = "nixpkgs";
     niri-session-manager.inputs.nixpkgs.follows = "nixpkgs";
     niri-session-manager.inputs.treefmt-nix.follows = "treefmt-nix";
