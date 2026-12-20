@@ -85,6 +85,12 @@
 #     reads before every start, and seeds Home Assistant's own Energy
 #     dashboard at the first start (services.home-assistant.overview and
 #     services.home-assistant.energyDashboard).
+#   - The television is woken by a script (script.turn_on_television, a
+#     tile of the Overview and a button of the Energy cost dashboard): magic
+#     packets to the set's Wi-Fi address. It needs "Turn On Via WiFi" on in
+#     the set's own network settings, and with that switch on the set's
+#     connector stays connected in standby, so the TV state reads the set's
+#     media player beside the kernel's view (services.home-assistant.displays).
 #   - The first-run dialog of a fresh instance ends with a step that sets
 #     up four integrations (met, radio_browser, shopping_list,
 #     google_translate). Three of them fail on this build (2026-12-13:
@@ -418,16 +424,33 @@ _: {
       #   absent       the display is not connected: off, unplugged
       # The kernel's view alone cannot tell "showing" from "asleep": both
       # read connected, enabled and dpms On. A display without DDC/CI (the
-      # first argument false) is classified from the kernel's view only. The
-      # sampler tells "unreadable" from "silent" in the sample's ddc_error.
-      displayStateOf = readsDdc: connector: ''
+      # first argument false) is classified from the kernel's view only,
+      # unless its second argument, a template expression, says the display
+      # is not answering. The sampler tells "unreadable" from "silent" in
+      # the sample's ddc_error.
+      #
+      # The television is that display. With "Turn On Via WiFi" on in its
+      # network settings (since 2026-12-20) its connector also reads
+      # connected, enabled and dpms On while the set is in standby, because
+      # the set keeps the link alive to be woken (measured that day: two
+      # standby windows of 2.5 and 4.5 minutes, DP-2 connected throughout
+      # while the set answered neither ping nor SSH). So the state asks the
+      # set's own integration: its media player reads "on" while the set is
+      # up, and "off" or "unavailable" in standby. Without that entity (the
+      # set is not paired) the kernel's view is all there is, as before.
+      tvAwake = "states.${displays.tvEntity} is none or states('${displays.tvEntity}') == 'on'";
+      displayStateOf = readsDdc: awakeWhen: connector: ''
         ${readingsOf connector}
         {% if not display['connected'] | default(false) %}
           absent
         {% elif not display['enabled'] | default(false) or display['dpms'] | default("") != "On" %}
           blank
         {% elif not ${lib.boolToString readsDdc} %}
-          showing
+          {% if ${awakeWhen} %}
+            showing
+          {% else %}
+            asleep
+          {% endif %}
         {% elif display['ddc_error'] | default("") in ["permission", "no-bus"] %}
           unreadable
         {% elif reading['power_mode'] | default("") == "on" and (reading['input'] | default("")).startswith("DisplayPort") %}
@@ -448,14 +471,14 @@ _: {
           unique_id = "monitor_state";
           icon = "mdi:monitor";
           availability = telemetryAvailable;
-          state = displayStateOf true displays.monitorConnector;
+          state = displayStateOf true "true" displays.monitorConnector;
         }
         {
           name = "TV state";
           unique_id = "tv_state";
           icon = "mdi:television";
           availability = telemetryAvailable;
-          state = displayStateOf false displays.tvConnector;
+          state = displayStateOf false tvAwake displays.tvConnector;
         }
         {
           name = "Monitor brightness";
@@ -722,7 +745,9 @@ _: {
         command_line = [ { sensor = telemetrySensor; } ];
         sensor = hoursSensors;
       })
+      // televisionConfig
       // announcementConfig
+      // scriptConfig
       // pocketIdConfig;
 
       # The Pocket ID sign-in as the auth_oidc custom component reads it.
@@ -759,37 +784,88 @@ _: {
           initial = "";
           max = 200;
         };
-        script.announce = {
-          alias = "Announce on the speaker";
-          icon = "mdi:speaker-message";
-          # Queued, not single: a second call waits for the first clip to
-          # end. Single would drop it while one is playing.
-          mode = "queued";
-          max = 10;
-          fields = {
-            message = {
-              name = "Message";
-              description = "What the speaker says. Left empty: the Announcement helper's text.";
-              required = false;
-              # An empty body: the gate refuses `text:` with nothing under
-              # it ("Only one type can be specified").
-              selector.text = {
-                type = "text";
+      };
+
+      # The scripts, one action each under the key Home Assistant derives
+      # its id from (script.<key>). Both are built in this one attrset: two
+      # attrsets joined with `//` that each carry a `script` key leave only
+      # the right one's scripts.
+      #
+      # The television's turn-on (displays.enable): "Turn On Via WiFi" on
+      # in the set's network settings leaves its Wi-Fi interface listening
+      # for a magic packet in standby, and the set's own log names the wake
+      # `reason(wakeOnWiFi)` (2026-12-20: one packet round woke the set
+      # within five seconds after 4.5 minutes of standby). The packet goes
+      # to both broadcast addresses on the two wake-on-LAN ports, twice with
+      # a pause: one packet round sent about a minute after the set was
+      # switched off did not wake it (cause not established).
+      # docs/services/display-telemetry.md, "Waking the television".
+      scriptConfig = lib.optionalAttrs (speech.enable || displays.enable) {
+        script =
+          lib.optionalAttrs speech.enable {
+            announce = {
+              alias = "Announce on the speaker";
+              icon = "mdi:speaker-message";
+              # Queued, not single: a second call waits for the first clip to
+              # end. Single would drop it while one is playing.
+              mode = "queued";
+              max = 10;
+              fields = {
+                message = {
+                  name = "Message";
+                  description = "What the speaker says. Left empty: the Announcement helper's text.";
+                  required = false;
+                  # An empty body: the gate refuses `text:` with nothing under
+                  # it ("Only one type can be specified").
+                  selector.text = {
+                    type = "text";
+                  };
+                };
               };
+              sequence = [
+                {
+                  action = "tts.speak";
+                  target.entity_id = speechEntity;
+                  data = {
+                    media_player_entity_id = speakerEntity;
+                    message = "{{ message | default(states('input_text.announcement'), true) }}";
+                    options.voice = speech.voice;
+                    options.speaker = lib.mkIf (speech.voiceSpeaker != null) speech.voiceSpeaker;
+                  };
+                }
+              ];
+            };
+          }
+          // lib.optionalAttrs displays.enable {
+            turn_on_television = {
+              alias = "Turn on the television";
+              icon = "mdi:power";
+              mode = "single";
+              sequence = [
+                (magicPacket "255.255.255.255" 9)
+                (magicPacket "192.168.1.255" 9)
+                {
+                  delay.seconds = 3;
+                }
+                (magicPacket "255.255.255.255" 7)
+                (magicPacket "192.168.1.255" 7)
+              ];
             };
           };
-          sequence = [
-            {
-              action = "tts.speak";
-              target.entity_id = speechEntity;
-              data = {
-                media_player_entity_id = speakerEntity;
-                message = "{{ message | default(states('input_text.announcement'), true) }}";
-                options.voice = speech.voice;
-                options.speaker = lib.mkIf (speech.voiceSpeaker != null) speech.voiceSpeaker;
-              };
-            }
-          ];
+      };
+
+      # The television is woken through wake_on_lan, the integration that
+      # owns the service the script above calls; its YAML is empty.
+      televisionConfig = lib.optionalAttrs displays.enable { wake_on_lan = { }; };
+
+      # One magic packet for the television: wake_on_lan sends it as one
+      # UDP datagram to the broadcast address and port given.
+      magicPacket = address: port: {
+        action = "wake_on_lan.send_magic_packet";
+        data = {
+          mac = displays.tvMac;
+          broadcast_address = address;
+          broadcast_port = port;
         };
       };
 
@@ -940,6 +1016,12 @@ _: {
                   (tile "sensor.tv_state" "State")
                   (tile "sensor.tv_hours_showing_today" "Showing today")
                   (tile "sensor.tv_hours_showing_last_7_days" "Showing, last 7 days")
+                  {
+                    type = "button";
+                    entity = "script.turn_on_television";
+                    name = "Turn on";
+                    tap_action.action = "toggle";
+                  }
                   (heading "About")
                   (tile "sensor.monitor_firmware" "Monitor firmware")
                   (tile "sensor.display_telemetry" "Last sample")
@@ -1050,6 +1132,8 @@ _: {
         ++ map (entry: "sensor.${entitySlug entry.sensor.name}") (haConfig.command_line or [ ])
         ++ map (sensor: "sensor.${entitySlug sensor.name}") (haConfig.sensor or [ ])
         ++ [ "input_number.electricity_price" ]
+        # The television's turn-on is a script of this module (scriptConfig).
+        ++ lib.optionals cfg.displays.enable [ "script.turn_on_television" ]
         # The speaker's media player comes from the Cast entry the runbook
         # creates once; the module names its id, so the dashboard may name it.
         ++ lib.optionals speech.enable [
@@ -2150,6 +2234,8 @@ _: {
       ++ lib.optionals cfg.displays.enable [
         "sensor.monitor_state"
         "sensor.monitor_hours_showing_today"
+        # The television's turn-on (scriptConfig): a tile that runs it.
+        "script.turn_on_television"
       ]
       ++ lib.optionals healthEnabled [
         "sensor.body_weight"
@@ -2175,6 +2261,7 @@ _: {
       }
       // lib.optionalAttrs cfg.displays.enable {
         "sensor.monitor_hours_showing_today".name = "Monitor on today";
+        "script.turn_on_television".name = "Turn on TV";
       }
       // lib.optionalAttrs healthEnabled {
         "sensor.body_weight".name = "Weight";
@@ -2817,8 +2904,9 @@ _: {
       options.services.home-assistant.displays = {
         enable = lib.mkEnableOption ''
           the display sensors: what the monitor and the TV are doing, read
-          from the display-telemetry sampler (services.display-telemetry), and
-          how many hours the load behind the metered plug drew power
+          from the display-telemetry sampler (services.display-telemetry),
+          how many hours the load behind the metered plug drew power, and
+          the action that wakes the television (script.turn_on_television)
         '';
 
         staleSeconds = lib.mkOption {
@@ -2842,6 +2930,30 @@ _: {
           type = lib.types.strMatching "[A-Za-z0-9-]+";
           default = "DP-2";
           description = "The DRM connector of the TV, as services.display-telemetry.displays names it.";
+        };
+
+        tvMac = lib.mkOption {
+          type = lib.types.strMatching "([0-9a-f]{2}:){5}[0-9a-f]{2}";
+          default = "dc:03:98:77:85:f8";
+          description = ''
+            The network address of the television, the one a magic packet
+            names to wake it: the address of its Wi-Fi interface (read on the
+            set as wlan0 on 2026-12-20; its Ethernet interface is not
+            connected and has another address).
+          '';
+        };
+
+        tvEntity = lib.mkOption {
+          type = lib.types.strMatching "media_player\\.[a-z0-9_]+";
+          default = "media_player.television";
+          description = ''
+            The television's media player: the entity of the integration the
+            home-assistant-television module pairs. The TV state reads it:
+            the set is up while the entity reads "on" and in standby while
+            it reads "off" or "unavailable". Without the entity (the set
+            is not paired) the TV state is the kernel's view of the
+            connector.
+          '';
         };
 
         loadWatts = lib.mkOption {
