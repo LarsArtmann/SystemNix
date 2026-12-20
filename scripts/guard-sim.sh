@@ -336,7 +336,8 @@ harness_iopause() { # <guard binary> <scenario>
   run_guard_calm_inputs() {
     MEMINFO_SRC="$SIM/gt/meminfo" ZRAM_MM_STAT_SRC="$SIM/gt/mmstat" ZRAM_DISKSIZE_SRC="$SIM/gt/disksize" \
       PSI_SRC="$SIM/gt/psi" IO_PSI_SRC="$SIM/gt/iopsi" DISKSTATS_SRC="$SIM/gt/diskstats" \
-      CGROUP_IO_SRC="$CG" PROC_ROOT="$PROC" CGROUP_SAMPLE_SECONDS=1 \
+      CGROUP_IO_SRC="$CG" CGROUP_MEM_SRC="$SIM/memcg" MEMORY_REBOOT_DRY_RUN_FILE="$SIM/gt/reboot.log" \
+      PROC_ROOT="$PROC" CGROUP_SAMPLE_SECONDS=1 \
       IO_PAUSE_ENABLE=true IO_PAUSE_PATTERNS="$PATTERNS" "$@"
   }
 
@@ -576,7 +577,9 @@ EOF
     : >"$STUB_DIR/calls.log"
     MEMINFO_SRC="$SIM/gt/meminfo" ZRAM_MM_STAT_SRC="$SIM/gt/mmstat" ZRAM_DISKSIZE_SRC="$SIM/gt/disksize" \
       PSI_SRC="$SIM/gt/psi" IO_PSI_SRC="$SIM/gt/iopsi" DISKSTATS_SRC="$SIM/gt/diskstats" \
-      CGROUP_IO_SRC="$SIM/cgt" CGROUP_SAMPLE_SECONDS=1 env "$@" "$SIM/guard" >"$SIM/out" 2>&1
+      CGROUP_IO_SRC="$SIM/cgt" CGROUP_SAMPLE_SECONDS=1 \
+      CGROUP_MEM_SRC="$SIM/memcg" MEMORY_REBOOT_DRY_RUN_FILE="$SIM/gt/reboot.log" \
+      env "$@" "$SIM/guard" >"$SIM/out" 2>&1
     echo "guard rc=$?"
   }
 
