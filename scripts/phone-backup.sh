@@ -14,7 +14,9 @@
 #     remote directory at a time
 #   nothing noticed the stall -> a batch whose output stops growing is stopped
 #     after PHONE_BACKUP_STALL_SECONDS, and its file carries the verdict
-#     "stalled"
+#     "stalled"; a listing of the phone that says nothing for
+#     PHONE_BACKUP_LIST_SECONDS is stopped the same way, and with it the run,
+#     because a listing that is not whole must not be copied from
 #   adb pull stops at the first file it cannot read -> a failed batch is
 #     halved until one file is left, so the rest of that directory still
 #     arrives and every file that did not has a reason of its own
