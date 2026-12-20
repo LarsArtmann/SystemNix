@@ -1,0 +1,132 @@
+# Pure-eval test for where the `hwid` CLI lives (the hardware-identity
+# input; owner, 2026-12-19: every computer of the fleet has it installed).
+# No VM boot.
+#
+#   1. Every system this flake builds lists the package on its system PATH,
+#      read from the evaluated configuration: each nixosConfigurations.*,
+#      the kaby install image included, and the darwin host. evo-x2 and
+#      darwin take it from lib/lars-packages.nix, rpi3-dns, kaby and
+#      broadwell name it in systems/.
+#   2. What a host lists is the input's `hwid` package for that host's own
+#      system, exactly once.
+#   3. The predicate reads an absence: a PATH without the package, or with
+#      another package under its name, fails the same leg.
+#   4. The binary runs: the package of the building system is executed in
+#      the sandbox and prints its usage.
+#
+# A host added to the flake fails the first leg until its name and platform
+# are listed here; the per-host legs below already read it.
+{
+  pkgs,
+  inputs,
+  system,
+}:
+let
+  lib = inputs.nixpkgs.lib;
+
+  hosts =
+    lib.mapAttrs' (
+      name: host: lib.nameValuePair "nixosConfigurations.${name}" host.config
+    ) inputs.self.nixosConfigurations
+    // lib.mapAttrs' (
+      name: host: lib.nameValuePair "darwinConfigurations.${name}" host.config
+    ) inputs.self.darwinConfigurations;
+
+  knownHosts = [
+    "darwinConfigurations.Lars-MacBook-Air"
+    "nixosConfigurations.broadwell"
+    "nixosConfigurations.evo-x2"
+    "nixosConfigurations.kaby"
+    "nixosConfigurations.kaby-iso"
+    "nixosConfigurations.rpi3-dns"
+  ];
+
+  # The platform each system builds for, as its assembly declares it
+  # (hostPlatform in systems/ and the darwin system). A configuration does
+  # not give its platform away: nixpkgs.* is closed to readers.
+  hostSystem = {
+    "darwinConfigurations.Lars-MacBook-Air" = "aarch64-darwin";
+    "nixosConfigurations.broadwell" = "x86_64-linux";
+    "nixosConfigurations.evo-x2" = "x86_64-linux";
+    "nixosConfigurations.kaby" = "x86_64-linux";
+    "nixosConfigurations.kaby-iso" = "x86_64-linux";
+    "nixosConfigurations.rpi3-dns" = "aarch64-linux";
+  };
+
+  hwid = platform: inputs.hardware-identity.packages.${platform}.hwid;
+
+  listed = packages: builtins.filter (package: (package.pname or null) == "hwid") packages;
+
+  # Exactly one package of that name, and it is the input's for `platform`.
+  onPath =
+    platform: packages:
+    builtins.length (listed packages) == 1
+    && (builtins.head (listed packages)).outPath == (hwid platform).outPath;
+
+  describe =
+    name:
+    let
+      packages = hosts.${name}.environment.systemPackages;
+    in
+    "${name} (${hostSystem.${name}}) lists ${toString (builtins.length (listed packages))} package(s) named hwid; expected exactly the input's package ${hwid hostSystem.${name}}.outPath";
+
+  # Another package that answers to the name, so the predicate is proven to
+  # compare more than a name.
+  impostor = pkgs.hello.overrideAttrs (_: {
+    pname = "hwid";
+  });
+
+  runs = pkgs.runCommand "hwid-runs" { nativeBuildInputs = [ (hwid system) ]; } ''
+    hwid -h | grep -q '^usage: hwid'
+    touch $out
+  '';
+
+  cases = [
+    {
+      name = "the-fleets-hosts";
+      msg = "the flake must build the systems this test knows; a host added to it is listed here with its platform, and the legs below read it";
+      ok = builtins.attrNames hosts == knownHosts;
+    }
+    {
+      name = "the-predicate-reads-an-absence";
+      msg = "a PATH without the package, and a PATH with another package under its name, must fail the same predicate";
+      ok = !onPath system [ ] && !onPath system [ impostor ];
+    }
+  ]
+  ++ builtins.map (name: {
+    name = "hwid-on-${name}";
+    msg = describe name;
+    ok = onPath hostSystem.${name} hosts.${name}.environment.systemPackages;
+  }) knownHosts;
+
+  failed = builtins.filter (c: !c.ok) cases;
+  okLines = lib.concatStringsSep "\n" (map (c: "OK   ${c.name}") cases) + "\n";
+  report =
+    "hardware-identity eval test FAILED: ${toString (builtins.length failed)} of"
+    + " ${toString (builtins.length cases)} cases\n"
+    + "fleet: ${lib.concatStringsSep ", " (builtins.attrNames hosts)}\n"
+    + lib.concatMapStrings (c: "FAIL ${c.name}: ${c.msg}\n") failed;
+in
+if failed == [ ] then
+  pkgs.runCommand "hardware-identity-eval-test"
+    {
+      inherit okLines;
+      passAsFile = [ "okLines" ];
+    }
+    ''
+      cat "$okLinesPath"
+      # Building this line built the package for ${system} and ran it.
+      test -e ${runs}
+      echo "hardware-identity eval test: all ${toString (builtins.length cases)} cases OK"
+      touch $out
+    ''
+else
+  pkgs.runCommand "hardware-identity-eval-test"
+    {
+      inherit report;
+      passAsFile = [ "report" ];
+    }
+    ''
+      cat "$reportPath"
+      exit 1
+    ''
