@@ -855,6 +855,31 @@ case_listing_stall() {
   out_has "CLEAN: ${#BASE_FILES[@]} files" "and every file is whole at the end"
 }
 
+case_discover_noise() {
+  echo "discover_noise: a message of the phone while its entries are listed ends the run before anything is copied"
+  new_case discover_noise
+  : >"$CASE_DIR/discover-noise.txt"
+  run_backup
+  expect_eq "$CASE_RC" 1 "the run with a listing that is not whole: exit code 1"
+  out_has "STOPPED: the phone said something else than a refusal while its entries were listed, so the set of units is not whole: error: closed" "the output quotes the message"
+  expect_no_file "$DEST/README.md" "no run directory was made"
+  expect_no_file "$DEST/_meta/lock" "the lock is gone"
+  rm -f -- "$CASE_DIR/discover-noise.txt"
+  # The directories of one unit: the run goes on, but is not clean.
+  printf '%s\n' "DCIM" >"$CASE_DIR/dirs-noise.txt"
+  run_backup
+  expect_eq "$CASE_RC" 2 "the run with a message while the directories of a unit were listed: exit code 2"
+  expect_dest || return 0
+  out_has "WARNING: the phone said this while the directories of DCIM were listed, and it is not understood" "the warning names the unit"
+  out_has "PARTIAL:" "the summary says PARTIAL"
+  expect_eq "$(count_files "$DEST/files")" "${#BASE_FILES[@]}" "every file was still copied"
+  rm -f -- "$CASE_DIR/dirs-noise.txt"
+  run_backup
+  expect_eq "$CASE_RC" 0 "the next run: exit code 0"
+  expect_dest || return 0
+  out_has "CLEAN: ${#BASE_FILES[@]} files" "and it is clean"
+}
+
 case_vanished() {
   echo "vanished: a file that disappears from the phone during the run is reported, not missed"
   new_case vanished
@@ -1069,6 +1094,7 @@ run_case() {
   denied_elsewhere) case_denied_elsewhere ;;
   stall) case_stall ;;
   listing_stall) case_listing_stall ;;
+  discover_noise) case_discover_noise ;;
   incremental) case_incremental ;;
   resume) case_resume ;;
   vanished) case_vanished ;;
@@ -1096,6 +1122,7 @@ ALL_CASES=(
   denied_elsewhere
   stall
   listing_stall
+  discover_noise
   incremental
   resume
   vanished
@@ -1170,6 +1197,8 @@ run_mutations() {
   mutate "s|^trap 'interrupted_by_signal TERM' TERM\$|trap 'exit 130' TERM|" signal "the signal trap that describes what arrived" "the README says INTERRUPTED"
   # shellcheck disable=SC2016
   mutate 's/^  \[ "\$listing_status" -ne 99 \] || listing_stalled "\$unit"$/  :/' listing_stall "the watchdog over a listing of the phone" "the stopped run: exit code 1"
+  # shellcheck disable=SC2016
+  mutate 's/^  \[ -z "\$LISTING_NOISE_LINE" \]$/  return 0/' discover_noise "treating a message of the phone while its entries were listed as the end of that listing" "the run with a listing that is not whole: exit code 1"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
   sed 's|^# What it copies:|# What it copies (control):|' "$BACKUP_SCRIPT" >"$control"
