@@ -399,13 +399,22 @@ listing_stalled() {
   exit 1
 }
 
-# What the phone said during the last phone_find.
+# What the phone said during the last phone_find: a refusal is kept
+# (record_unlistable), and anything else is a message this side does not
+# understand, kept in LISTING_NOISE_LINE. Returns 1 when there was one: what
+# was listed is then not whole, and the caller says what that ends.
 note_refusals() {
   local line
+  LISTING_NOISE_LINE=""
   [ -s "$CHILD_ERR" ] || return 0
-  while IFS= read -r line; do
-    if parse_refusal "$line"; then record_unlistable "$REFUSAL_PATH"; fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    if parse_refusal "$line"; then
+      record_unlistable "$REFUSAL_PATH"
+    else
+      LISTING_NOISE_LINE="${LISTING_NOISE_LINE:-$line}"
+    fi
   done <"$CHILD_ERR"
+  [ -z "$LISTING_NOISE_LINE" ]
 }
 
 # Is this line the phone refusing a path while listing? Sets REFUSAL_TOOL
@@ -983,7 +992,7 @@ discover_units() {
   UNITS=()
   phone_find "$REMOTE_ROOT" '-mindepth 1 -maxdepth 1 -print0'
   mapfile -d '' top <"$CHILD_OUT"
-  note_refusals
+  note_refusals || listing_unwhole
   for entry in "${top[@]}"; do
     path_to_rel "$entry" || continue
     entry="$REL_OUT"
@@ -993,7 +1002,7 @@ discover_units() {
     fi
     phone_find "$REMOTE_ROOT/$entry" '-mindepth 1 -maxdepth 1 -print0'
     mapfile -d '' second <"$CHILD_OUT"
-    note_refusals
+    note_refusals || listing_unwhole
     for child in "${second[@]}"; do
       path_to_rel "$child" "$entry" || continue
       child="$REL_OUT"
@@ -1003,7 +1012,7 @@ discover_units() {
       fi
       phone_find "$REMOTE_ROOT/$child" '-mindepth 1 -maxdepth 1 -print0'
       mapfile -d '' third <"$CHILD_OUT"
-      note_refusals
+      note_refusals || listing_unwhole
       for grandchild in "${third[@]}"; do
         path_to_rel "$grandchild" "$child" || continue
         UNITS+=("$REL_OUT")
@@ -1096,7 +1105,7 @@ inventory_pass() {
     if [ "$pass" = 1 ] && [ "$INVENTORY_ONLY" = 0 ]; then
       phone_find "$REMOTE_ROOT/$unit" '-type d -print0'
       mapfile -d '' dirs <"$CHILD_OUT"
-      note_refusals
+      note_refusals || listing_noise "$unit"
       targets=()
       for entry in "${dirs[@]}"; do
         path_to_rel "$entry" "$unit" || continue
