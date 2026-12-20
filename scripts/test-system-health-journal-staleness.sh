@@ -26,7 +26,7 @@
 #                                stamped in the future) → fail closed
 #   failed read shapes: empty answer, non-numeric answer, missing file
 #   four mutation legs prove the fixture can fail (the budget operator, the
-#   replay-budget clamp, the age clamp, the fail-closed default)
+#   replay-budget clamp, the age clamp, the fail-closed launch default)
 # Static wiring pins: the emission lines, the Gatus anchored patterns, the
 # launch line, the call site, the state-file name, the tail-read command,
 # the collector_errors aggregate line, both budget literals.
@@ -98,7 +98,9 @@ read_budget() { # read_budget <grep -oE pattern> <name>
   fi
 }
 THRESHOLD=""
-THRESHOLD="$(read_budget 'journal_stale_after=[0-9]+' journal_stale_after 900)"
+THRESHOLD="$(grep -oE 'journalStaleThresholdSeconds = [0-9]+' "$MODULE" | cut -d= -f2 | tr -d ' ')"
+if [ "$(printf '%s\n' "$THRESHOLD" | grep -c .)" -eq 1 ] && [ "${THRESHOLD:-0}" -gt 0 ]; then ok; else bad "wiring: journalStaleThresholdSeconds is not defined exactly once"; fi
+THRESHOLD="${THRESHOLD:-900}"
 REPLAY=""
 REPLAY="$(read_budget 'journal_replay_max_age=[0-9]+' journal_replay_max_age 1800)"
 
@@ -141,13 +143,13 @@ run_case() {
     # The launch-block state the function starts from.
     echo 'JOURNAL_AGE_SECONDS=""'
     echo 'JOURNAL_STALE=""'
-    echo 'JOURNAL_PROBE_ERRORS=1'
+    echo 'JOURNAL_PROBE_ERRORS="${DEFAULT_ERRORS:-1}"'
     echo 'JOURNAL_PROBE_PID=""'
     echo 'journal_consume'
     echo 'printf "age=[%s] stale=[%s] errors=[%s]\n" "$JOURNAL_AGE_SECONDS" "$JOURNAL_STALE" "$JOURNAL_PROBE_ERRORS"'
   } >"$dir/run.sh"
   OUT=""
-  OUT="$(NOW_EPOCH="$now" WALK_DIR="$dir/walk" JOURNAL_STATE="$dir/state" \
+  OUT="$(NOW_EPOCH="$now" WALK_DIR="$dir/walk" JOURNAL_STATE="$dir/state" DEFAULT_ERRORS="${DEFAULT_ERRORS:-1}" \
     journal_stale_after="$THRESHOLD" journal_replay_max_age="$REPLAY" \
     bash "$dir/run.sh" 2>"$dir/stderr")" || OUT="$OUT rc=$?"
   NOW="$now"
@@ -279,13 +281,14 @@ fi
 # ── The fail-closed default is launch-block state ──────────────────────
 # journal_consume only ever CLEARS JOURNAL_PROBE_ERRORS (a reading on
 # hand); the flag starts at 1 in the launch block. A launch block that
-# starts it at 0 would read every failed read as a clean sweep, so that
-# line is pinned here by count.
+# started it at 0 would read every failed read as a clean sweep: mutation
+# leg 4 drives exactly that through the same composed script, and the
+# launch-block line is then pinned by count.
+DEFAULT_ERRORS=0
+run_case EMPTYFILE NOSTATE
+if [ "$OUT" = "age=[] stale=[] errors=[0]" ]; then ok; else bad "mutation leg 4 (launch-block default flipped to 0) did not mask a failed read: got '$OUT'"; fi
+DEFAULT_ERRORS=1
 if [ "$(grep -c '^          JOURNAL_PROBE_ERRORS=1$' "$MODULE")" -eq 1 ]; then ok; else bad "wiring: the launch block's fail-closed default JOURNAL_PROBE_ERRORS=1 is not defined exactly once"; fi
-if grep -q 'JOURNAL_PROBE_ERRORS=0$' "$FN_CONSUME_FILE" 2>/dev/null; then bad "unreachable"; fi
-
-# Three mutation legs above drive the extracted function; this one drives
-# the launch-block default itself through the same composed script.
 
 # ── The probe function ──────────────────────────────────────────────────
 # It must hand the consume a bare timestamp (the field name stripped) and
@@ -313,10 +316,10 @@ cat >"$probe_dir/bin/journalctl" <<'STUB'
 exit 1
 STUB
 rm -f "$probe_dir/walk/journal-tail"
-if PATH="$probe_dir/bin:$PATH" bash "$probe_dir/run.sh" 2>"$probe_dir/stderr" && [ ! -s "$probe_dir/walk/journal-tail" ]; then
+if PATH="$probe_dir/bin:$PATH" bash "$probe_dir/run.sh" 2>"$probe_dir/stderr" && [ -z "$(cat "$probe_dir/walk/journal-tail" 2>/dev/null)" ]; then
   ok
 else
-  bad "probe: a failing journalctl must leave an empty answer, not a failure and not a value (rc $?)"
+  bad "probe: a failing journalctl must leave an empty answer, not a failure and not a value (got '$(cat "$probe_dir/walk/journal-tail" 2>/dev/null)')"
 fi
 
 # ── Static wiring pins ──────────────────────────────────────────────────
