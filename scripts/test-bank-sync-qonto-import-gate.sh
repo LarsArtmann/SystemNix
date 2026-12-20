@@ -91,6 +91,7 @@ ok "daemon active after the wait only: fail (exit 255)"
 
 # 5. stamp: records every checksum and leaves no half-written file.
 stamp_out="$(bash "$GATE" stamp "$stage" a.csv b.csv)" || fail "stamp exited $?"
+[ -n "$stamp_out" ] || fail "stamp printed nothing"
 [ -f "$stage/.import.sha256" ] || fail "stamp wrote no $stage/.import.sha256"
 [ ! -e "$stage/.import.sha256.new" ] || fail "stamp left the .new file behind"
 expected="$(cd "$stage" && sha256sum a.csv b.csv)"
