@@ -7,7 +7,10 @@
 # switch). The legs feed holders, unit files and sockets as fixtures and
 # stub the listener reader; the last leg runs the same code under
 # `set -Eeuo pipefail`, the discipline of the battery's wrapper. Exits
-# non-zero on the first violated expectation.
+# non-zero on the first violated expectation. Ports in host form are
+# registered ones (8124, 8121, 8125): services.script-port-audit reads this
+# file like every script, and an unregistered literal fails every evo-x2
+# eval (it did, once, for this file's 8126).
 # Wired as checks.<system>.pre-deploy-port-gate-selftest.
 set -uo pipefail
 
@@ -250,7 +253,7 @@ expect "holders of a visible owner" "$out" 'system|paperless-facts.service|4242|
 printf 'LISTEN 0 128 127.0.0.1:8125 0.0.0.0:*\n' >"$scratch/listeners/8125.listeners"
 out="$(port_gate_holders 8125)"
 expect "holders of an invisible owner" "$out" 'unknown|||'
-printf 'LISTEN 0 128 127.0.0.1:8126 0.0.0.0:* users:(("gone",pid=999999,fd=3))\n' >"$scratch/listeners/8126.listeners"
+printf 'LISTEN 0 128 127.0.0.1:8121 0.0.0.0:* users:(("gone",pid=999999,fd=3))\n' >"$scratch/listeners/8121.listeners"
 out="$(port_gate_holders 8121)"
 expect "holders of a vanished pid" "$out" 'gone||999999|'
 out="$(port_gate_holders 8127)"
