@@ -1,0 +1,112 @@
+# Television Dashboard (the screen of the owner's television)
+
+**Module:** `modules/nixos/services/television-dashboard.nix` (`services.television-dashboard`, enabled in `platforms/nixos/system/configuration.nix`)
+**Package:** `pkgs/television-dashboard/` (Go, standard library only, built by `pkgs/television-dashboard.nix`, exported as `.#television-dashboard`)
+**Listen:** `127.0.0.1:8125` (`lib/ports.nix` `television-dashboard`, option `services.television-dashboard.port`)
+**Site:** `https://tv.<domain>`, a plain Caddy site that answers the LAN only (registry entry `television-dashboard`)
+**Test:** `tests/test-television-dashboard.nix` (`checks.x86_64-linux.television-dashboard`)
+
+## What it is and why
+
+The television on the desk is to show one screen while it is not playing anything: the time, the weather at home, what Home Assistant knows about the desk, the displays and the owner, and a few buttons (the monitor's power, sleep and wake-up, a text that is spoken on the speaker, the volume of the television). A remote cannot scroll and nobody signs in on a television, so the screen is one page that never scrolls, with no login: it is served by evo-x2 and allowed from the LAN only.
+
+The owner ruled on 2026-12-19 that the screen is own software in this tree ("it's my TV, so it should be my software"), not a Home Assistant dashboard: Home Assistant's dashboards are built for a signed-in browser, and the page here has three jobs Home Assistant does not do for a television (a layout rendered from Nix, a screen that holds its last picture with a line saying so when Home Assistant is silent, and buttons that reach only what the layout lists).
+
+The decision on the gateway: the dashboard language is English (the owner answered the three open questions of the 12:10 report only with "go"; the decisions were taken as delegated).
+
+## How it works
+
+- **The service decides nothing.** Every reading and every button is one line of the layout, `services.television-dashboard.layout`, rendered to JSON and checked by the service's own `-check-config` in the build (a layout the screen cannot show fails the build of the host, not the unit at start).
+- **It asks, it is not asked.** Every `pollSeconds` (2) it asks Home Assistant for the states of the layout's entities and every `weatherEveryMinutes` (15) the forecast service (Open-Meteo) for the weather at home; it makes one picture of that and sends it to every open page over one server-sent event stream (`GET /events`).
+- **The last good picture stays.** A reading Home Assistant does not answer is shown `unknown`; when Home Assistant itself stops answering the screen keeps its last picture and the status line says so (`/readyz` answers 503 then).
+- **The token never reaches the page.** The unit gets Home Assistant's long-lived token of the owner (`~/.config/home-assistant/api-token`, the Home Assistant runbook) through `LoadCredential`, reads it for every request from `%d/token`, and sends nothing of it to the browser.
+
+## Routes
+
+| Route                | Who calls it              | What it does                                                                    |
+| -------------------- | ------------------------- | ------------------------------------------------------------------------------- |
+| `GET /`              | the page                  | The page (HTML, one inline script and stylesheet per file under `/static/`).    |
+| `GET /api/snapshot`  | scripts, checks           | The current picture as JSON: time, weather, readings, problems.                 |
+| `GET /events`        | the page                  | The picture, then every new one (server-sent events, event name `snapshot`).    |
+| `POST /api/toggle`   | the page's buttons        | `{"entity": "…"}` for a toggle of the layout.                                   |
+| `POST /api/script`   | the page's buttons        | `{"entity": "…"}` for a script of the layout.                                   |
+| `POST /api/announce` | the page's text field     | `{"message": "…"}` (1 to 500 characters) through the layout's `announce.script`. |
+| `POST /api/media`    | the page's media buttons  | `{"action": "volume_up"}` and the like, for the layout's `mediaPlayer`.         |
+| `GET /healthz`       | checks                    | Always `ok`.                                                                    |
+| `GET /readyz`        | Gatus "Television Dashboard" | `ok` while Home Assistant answered the last request, else 503 with the reason. |
+| `GET /metrics`       | nobody yet                | `television_dashboard_ready`, `_snapshot_version`, `_clients`, `_actions_total` (Prometheus text; no scrape job reads it). |
+
+Every `POST` route answers 403 to a request whose `Origin` is not the site (`-origin`) and 400 to an entity the layout does not list. The page sets no cookie and signs nobody in: the LAN-only site of Caddy is the whole gate.
+
+## The command line the unit runs
+
+Measured on evo-x2 (`nix eval --raw .#nixosConfigurations.evo-x2.config.systemd.services.television-dashboard.serviceConfig.ExecStart`, 2026-12-20):
+
+```
+/nix/store/…-television-dashboard-0.1.0/bin/television-dashboard \
+  -listen 127.0.0.1:8125 \
+  -home-assistant http://127.0.0.1:8117 \
+  -token-file %d/token \
+  -layout /nix/store/…-television-dashboard-layout-checked.json \
+  -origin https://tv.home.lan \
+  -font-file /nix/store/…-television-dashboard-0.1.0/share/television-dashboard/font.ttf \
+  -poll 2s -weather-every 15m -timeout 5s
+```
+
+The unit is a dynamic user under the tree's `harden` and `serviceDefaults` (`MemoryMax` 128M, restart always, `OnFailure` the failure toast). It keeps no state: no `StateDirectory`, nothing under `/var/lib`.
+
+## What the screen shows today
+
+The default layout of the module: three groups of readings (The desk: the metered plug's power and what it costs; Screens: the monitor's state, brightness and hours, the television's hours; You: weight, its change in seven days, steps, active calories, sleep state, time in bed, wake-up time), the weather at home, one toggle (the monitor's power), two script buttons (sleep now, wake up now), the text field for announcements and the media buttons for `media_player.television`.
+
+The entity `media_player.television` exists since 2026-12-20 15:59 CET, when the pairing step wrote the television's device id into the config entry (before that the media player was `media_player.unnamed_device`, the row the `webostv` integration makes for an entry without a unique ID). The id of every entity is pinned by `tests/test-television-dashboard.nix` (three groups of 4, 4 and 7 readings).
+
+## Verify
+
+Read-only, from an agent shell (the service listens on loopback):
+
+```sh
+printf 'GET /readyz HTTP/1.0\r\n\r\n' | timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8125; cat >&3; cat <&3' | tail -1        # ok
+printf 'GET /api/snapshot HTTP/1.0\r\n\r\n' | timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8125; cat >&3; cat <&3' | tail -1  # the picture as JSON
+journalctl -u television-dashboard -n 50 --no-pager
+systemctl show television-dashboard -p ActiveState -p MemoryCurrent -p NRestarts
+```
+
+From the LAN: `https://tv.<domain>` answers the page (its first bytes name `<main class="screen"`); Gatus shows "Television Dashboard" (readiness, every 60 s) and "Television Dashboard Page" (the page, every 5 min); the dashboard of this host has the tile "tv" with the service's own mark.
+
+A button pressed from the page changes what it names in Home Assistant (the journal of the service logs every action by route and entity, never a body): read `media_player.television` or the switch after pressing, not before.
+
+## Monitoring
+
+| Signal                        | Where                                   | Meaning                                                             |
+| ----------------------------- | --------------------------------------- | ------------------------------------------------------------------- |
+| `Television Dashboard`        | Gatus, `/readyz`, 60 s                  | The service answers and Home Assistant answered it (503 otherwise). |
+| `Television Dashboard Page`   | Gatus, `/`, 5 min                       | The page is served.                                                 |
+| unit failed                   | `onFailure` toast (Discord)             | The service died five times in 300 s.                               |
+| tile "tv"                     | PapDashboard, probed like every tile    | The page answers from a browser's point of view.                    |
+
+`/metrics` is served and read by no scrape job (a row for the day the metrics are wanted; the service has no other telemetry by design: standard library only, see `pkgs/television-dashboard/STACK.md`).
+
+## Change the screen
+
+1. Edit the layout in the module's default (or set `services.television-dashboard.layout` in the host file): a reading, a toggle, a script, the announce field or the media player. Every entity must exist in Home Assistant: an id that does not exist shows `unknown` on the screen and names the entity in `problems` of the snapshot.
+2. `nix build --no-link -L .#checks.x86_64-linux.television-dashboard` runs the eval test and the service's check on the rendered layout.
+3. `nix run .#deploy`: the layout file is a store path in the command line, so the unit restarts with it.
+
+To try a layout before it is in the tree: render a JSON file in the shape of `pkgs/television-dashboard/README.md` ("The layout"), check it with `television-dashboard -layout <file> -check-config`, and read the page at the sizes of the television with a headless browser (the measure script of the 2026-12-19 report, `~/.cache/lg-monitor/tv/dash/measure.py`, is scratch, not in the tree).
+
+## Traps
+
+- **Port 8124 is `paperless-facts`.** The trial of 2026-12-19 ran on 8124 before that service registered it; the registered port of the dashboard is 8125 (`lib/ports.nix`). The trial unit `tv-dashboard-trial.service` (a user unit of the owner, scratch, port 8124) ended when the service went live.
+- **`encoding/json/v2` needs Go 1.27 in Nix.** nixpkgs' `go_1_26` (1.26.12) keeps the package behind its build tag; the module floor is `go 1.27` and the package builds with `buildGo127Module` (the sibling packages in the tree are on 1.26 and the first JSON package).
+- **A failed test in `buildGoModule` can pass.** The builder's own test phase reads a failed `go test` as "no test files here" whenever the failure text says "build constraints exclude all Go files" (`buildGoDir` in nixpkgs' `go/module.nix`): on 2026-12-20 seven failed packages made a green build. The package carries its own `checkPhase` that fails on any failure and counts the `ok` lines (eight packages with tests); a new package with tests updates that number.
+- **The media player's id follows the entry's unique ID.** Without the device id in the config entry the `webostv` integration names the media player `media_player.unnamed_device` and its entity row has `unique_id` `None`; the pairing step (`modules/nixos/services/home-assistant-television.nix`, runbook `docs/services/lg-tv.md`) writes the id and restarts Home Assistant once.
+- **A stale row from the time without the id stays in the registry:** `switch.television_screen` (`unique_id` `None_screen`, disabled by the integration) is harmless; it is removed by deleting the device in Home Assistant's interface, not by the tree.
+- **The page never caches.** The files under `/static/` are sent with `no-store`: a television browser keeps a page open for days, and a deploy must reach it at the next load.
+- **The layout is checked in the build, the entities are not.** The check proves the shape of the layout (an entity is `domain.object`, a script is `script.…`); whether Home Assistant knows the entity is seen on the screen (`unknown`) and in `problems` of the snapshot.
+
+## Related
+
+- `docs/services/lg-tv.md`: the television itself (root access, the boot hook, the pairing step).
+- `docs/services/home-assistant.md`: the token, the scripts and the helper entities the layout names.
+- `pkgs/television-dashboard/README.md` and `STACK.md`: the service for its own sake (flags, layout shape, tests, what was left out and why).
