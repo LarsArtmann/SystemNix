@@ -94,7 +94,7 @@ unit_ends() {
   done
   return 1
 }
-status_zero() { [[ $(manager_systemctl show "$1" -p ExecMainStatus --value) == 0]]; }
+status_zero() { [[ $(manager_systemctl show "$1" -p ExecMainStatus --value) == 0 ]]; }
 status_one() { [[ $(manager_systemctl show "$1" -p ExecMainStatus --value) == 1 ]]; }
 journal_holds() { journalctl "${manager[@]}" --quiet --no-pager -o cat -u "$1" 2>/dev/null | grep -q -- "$2"; }
 # The watchdog's environment: $1 its log, $2 its pipe. A user unit gets the PATH
