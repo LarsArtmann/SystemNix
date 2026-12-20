@@ -158,7 +158,7 @@ rpi3-dns runs name them in `environment/toolchain.txt`. The two closures togethe
    `nix-store --export $(nix-store -qR <path>) | ssh root@<address> 'PATH=/run/current-system/sw/bin:$PATH nix-store --import'`.
    Then hold the closure on the target, or its next garbage collection deletes it:
    `nix-store --add-root /root/bench-tools -r <path>` for each of the two paths (on the Pi its
-   `nix-gc.timer` removed the toolchain at 06:02 on 2026-12-20, five hours after the first run).
+   `nix-gc.timer` removed the toolchain at 06:02 on 2026-12-20, hours after the first run had ended).
 2. On the target, as root:
    `PATH=/nix/store/<hash>-bench-tools/bin:$PATH BENCH_NO_NIX=1 ./bench-run -o /root/<machine>-<timestamp> -d /dev/<disk>`
 3. Categories are `cpu memory crypto compress mixed disk long`. Without a test list every test
@@ -187,8 +187,8 @@ RAM-backed store, so stop the desktop first (`systemctl isolate multi-user.targe
 machine has little RAM.
 
 **A board with little memory** (1 GB, or under 300 MiB free beside its services). rpi3-dns paid for
-these rules with two nights of outage in one: each one silenced the LAN's backup DNS node for two
-hours.
+these rules with two outages in one night, each of about two hours, in which the LAN's backup DNS
+node answered nothing.
 
 - **Every call of the runner carries `BENCH_NO_NIX=1`**, `--help` and `--list` included. Without it
   the runner wraps itself in `nix shell --impure nixpkgs#sysbench`, and nix evaluating nixpkgs on
@@ -243,8 +243,8 @@ copy waited for the card through the page cache of a 330M unit and read half of 
 - a row that another run's row is held against comes from where both boards had their memory: the
   run's README says which rows stand and which were measured in or after a storm,
 - across two machines or two settings, only rows that mean the same on both (the stress-ng rows with
-  `all`, `fft` and `matrixprod` across architectures, the 7-Zip rows at two dictionaries, and
-  `stressapptest` at two region sizes do not).
+  `all`, `fft` and `matrixprod` across architectures, a 7-Zip `Tot` over different sets of
+  dictionaries, and `stressapptest` at two region sizes do not).
 
 ## Do not
 
@@ -269,7 +269,10 @@ copy waited for the card through the page cache of a 330M unit and read half of 
 - **Do not trust a unit's `MemoryMax` to keep a board answering, and do not put the run's guard on
   another machine.** The first incident stayed under its limit and thrashed anyway; every guard that
   reached the board through ssh ended at its first ssh failure. `bench-watchdog.sh` runs on the
-  board, forks nothing, and needs no connection.
+  board, forks nothing, and needs no connection. And the one-thread test before the first storm,
+  `7zip-1`, had already taken the board to 55 MiB available and 8 MiB of swap free at 23:13:40,
+  three minutes before its journal went silent: it keeps no memory floor in the runner, and on a
+  board this size it needs `BENCH_7ZIP_DICT`.
 - **Do not edit a runner while a run is executing it.** Bash reads scripts incrementally; the
   2026-12-11 smoke run ended in `cho: command not found` and no summary after an edit.
 
