@@ -473,7 +473,8 @@ refusal_state() {
 
 # A path the phone would not let adb enter. It is kept once, whatever the pass
 # and the listing, and where it lies decides whether that is Android's rule
-# for an app's own directory or a gap in this copy.
+# for an app's own directory or a gap in this copy. The rule covers the two
+# directories themselves: a phone may keep even their list from adb.
 record_unlistable() {
   local path="$1" rel
   # A directory toybox could read but not examine also complains about its
@@ -487,7 +488,7 @@ record_unlistable() {
   rel="$path"
   path_to_rel "$path" && rel="$REL_OUT"
   case "$rel" in
-  Android/data/* | Android/obb/*) UNREADABLE_APP=$((UNREADABLE_APP + 1)) ;;
+  Android/data | Android/data/* | Android/obb | Android/obb/*) UNREADABLE_APP=$((UNREADABLE_APP + 1)) ;;
   *) UNREADABLE_OTHER=$((UNREADABLE_OTHER + 1)) ;;
   esac
 }
