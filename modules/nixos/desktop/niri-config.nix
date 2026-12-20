@@ -158,7 +158,7 @@ _: {
                         # respawns a headless niri after logout, which blocks the
                         # next SDDM login with "A niri session is already running".
                         # Crashes (signals, nonzero) still auto-restart.
-                        + "\nRestart=on-failure\nRestartSec=2s\nOOMScoreAdjust=-1000${reclaimFloor}\nLimitNPROC=infinity\nLimitNOFILE=524288\nIOSchedulingClass=best-effort\nIOSchedulingPriority=3\n"
+                        + "\nRestart=on-failure\nRestartSec=2s\nOOMScoreAdjust=-1000\nManagedOOMPreference=omit${reclaimFloor}\nLimitNPROC=infinity\nLimitNOFILE=524288\nIOSchedulingClass=best-effort\nIOSchedulingPriority=3\n"
                         + "\n[Install]\nWantedBy=graphical-session.target\n"
                       else
                         baseText;
