@@ -300,11 +300,16 @@ let
     {
       # The stage copy stays in the boot transaction: a cheap root copy
       # that makes the CSVs bank-sync-readable, and the import's
-      # ConditionPathExists names its files.
+      # ConditionPathExists names its files. It also hands the stage
+      # directory to the import's user, whose ExecStartPost writes the
+      # stamp there (the first timer run, 2026-12-20, failed on a
+      # root-owned directory).
       name = "qonto-stage-still-runs-in-the-boot-transaction";
       pass =
         builtins.elem "multi-user.target" qontoStage.wantedBy
-        && builtins.elem "bank-sync-qonto-import.service" qontoStage.before;
+        && builtins.elem "bank-sync-qonto-import.service" qontoStage.before
+        && lib.hasInfix "chown bank-sync:bank-sync " qontoStage.script
+        && lib.hasInfix "chmod 0750 " qontoStage.script;
     }
   ];
 
