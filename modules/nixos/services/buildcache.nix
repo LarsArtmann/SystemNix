@@ -766,7 +766,23 @@
             echo "buildcache-gc: after pruning at ''${pct}% usage"
             if [ "$pct" -ge "$watermark" ]; then
               echo "buildcache-gc: usage >= $watermark% - running go clean -cache (cold rebuild is better than a full disk)"
-              go clean -cache
+              # A build that writes into the cache while it is being removed
+              # makes go give up ("unlinkat ...: directory not empty"; the
+              # first time on 2026-12-20, under load). Three attempts, then
+              # a loud failure: the disk stays above the watermark.
+              cleaned=1
+              for attempt in 1 2 3; do
+                if go clean -cache; then
+                  cleaned=0
+                  break
+                fi
+                echo "buildcache-gc: go clean -cache failed (attempt $attempt of 3)" >&2
+                sleep 30
+              done
+              if [ "$cleaned" -ne 0 ]; then
+                echo "buildcache-gc: go clean -cache failed three times (builds kept writing into the cache); usage stays above $watermark% - the next run tries again" >&2
+                exit 1
+              fi
               echo "buildcache-gc: post-clean usage: $(usage)%"
             fi
 
