@@ -159,4 +159,4 @@ else
   ok "an unwritable stage dir: the stamp names it and fails (exit 255)"
 fi
 
-echo "bank-sync-qonto-import-gate selftest: ${#PASS[@]} of 11 checks passed (12 when not root)"
+echo "bank-sync-qonto-import-gate selftest: ${#PASS[@]} checks passed (11 as root, 12 otherwise)"

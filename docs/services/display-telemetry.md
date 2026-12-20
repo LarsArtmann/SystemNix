@@ -166,6 +166,43 @@ The television updates from its own menu or from an `.epk` file. What was and wa
 - Two root `ExecStartPre` lines run before the sampler: `udevadm control --reload` and `udevadm trigger --action=change --subsystem-match=i2c-dev`. udev applies a rule when an event fires for the device, so a generation that adds or changes the i2c rule leaves the device nodes that already exist as they were (root, 0600) until a reboot. That is how the first deploy of this sampler could not open the bus (generation 1055). The nodes belong to the subsystem `i2c-dev`; `i2c` names the adapters.
 - Proven in the unit's sandbox shape on the real monitor (2026-12-14, a transient unit with every key of `harden`, as root because the live system had no `i2c` group yet): one sample in 1.1 s with all eight readings, and the standby sample above.
 
+## Waking the television (2026-12-20)
+
+The set sleeps in standby and is never shut down, and Home Assistant can wake it with a magic packet while **Turn On Via WiFi** is on in the set's own network settings. That switch was `false` from the factory and is `true` since 2026-12-20 18:10 CET, set as root over SSH on the owner's order of that day, through the set's settings service (it files the switch under the category `network`, beside the Wi-Fi and the wired connection):
+
+```bash
+ssh -tt root@television.home.lan "luna-send -n 1 luna://com.webos.settingsservice/setSystemSettings '{\"category\":\"network\",\"settings\":{\"wolwowlOnOff\":\"true\"}}'"
+ssh -tt root@television.home.lan "luna-send -n 1 luna://com.webos.settingsservice/getSystemSettings '{\"category\":\"network\",\"keys\":[\"wolwowlOnOff\"]}'"
+ssh -tt root@television.home.lan "iw phy phy0 wowlan show"
+```
+
+The read answers `"settings":{"wolwowlOnOff":"true"}`, `/var/luna/preferences/network` holds `"wolwowlOnOff":"true"`, and `iw` answers `WoWLAN is enabled: * wake up on magic packet`. The same call with `"false"` switches it off again. `luna-send` needs a terminal (`ssh -tt`) and, as root, no `-a`; a call for the key alone (`{"key":"wolwowlOnOff"}`) answers "There is no matched result from DB". The setting is the set's to lose: a reset or a firmware update may set it back, and then the button below sends packets that nothing hears. The set answers nothing in standby, so nothing reports that.
+
+**What was measured** (the set switched off through Home Assistant, then magic packets from evo-x2 to its Wi-Fi address `dc:03:98:77:85:f8`, the address of its `wlan0`; its `eth0` is not connected):
+
+| Run | Turn-off | Out of reach | Packet | Answering again | The set's own log (`/var/log/bootd.log`) |
+| ---- | -------- | ------------ | ------ | --------------- | ------------------------------------- |
+| 1 | 18:18:46 | 18:19:54 (it answered ping and SSH until 18:19:42) | 18:19:54 | not until 18:20:52 at least | no wake named |
+| 1 | | | 18:22:25 | 18:22:38 | `Prepare Resume` with `"reason": "wakeOnWiFi"`, to the second of the packet |
+| 2 | 18:27:38 | 18:27:54 | 18:34:27 | 18:34:32 | `Prepare Resume`, `reason(wakeOnWiFi)` |
+
+A packet sent ten seconds after the set left the network did not wake it once; a packet sent minutes later woke it within five seconds, twice. The cause of the first miss is not established, nor is a kernel start of the set at 18:21:36 during that standby. Read a failed wake as failed only after a minute, and press the button again. Which form of the packet woke the set was not separated: the tests sent every form at once (broadcast and unicast, ports 9 and 7).
+
+In standby with the switch on:
+
+- the set answers nothing on the network (no ARP, ping, SSH on 22, or the pairing port 3000), and `media_player.television` reads `off`, then `unavailable` within about 20 seconds;
+- its hot-plug line for this host stays asserted: `DP-2` read connected in every probe of both standby windows (2.5 and 4.5 minutes), where it read disconnected during the standby of 2026-12-19 with the switch off. niri keeps the output, so the desktop still extends onto the dark screen, and the kernel's view no longer tells `showing` from standby: `sensor.tv_state` reads the set's media player for it (the table above).
+
+**In Home Assistant** `script.turn_on_television` (declared with the display sensors, `services.home-assistant.displays`) sends four magic packets to `tvMac`, to both broadcast addresses on the two wake-on-LAN ports, twice with three seconds between. It is the tile "Turn on TV" of the Overview and the button "Turn on" of the Energy cost dashboard. `media_player.television` has no turn-on of its own: the `webostv` integration offers a trigger ("TV turn on requested") for an automation that needs the device id the pairing hands out at run time, and the entity reads `unavailable` while the set sleeps.
+
+**Proof after a deploy**: switch the set off through Home Assistant, wait a minute, run `script.turn_on_television` once, then read the cause from the set:
+
+```bash
+ssh -tt root@television.home.lan "grep -E 'Prepare Resume' /var/log/bootd.log | tail -2"
+```
+
+`reason(wakeOnWiFi)` means the packet woke it; `remoteKey` means the remote did. The log's timestamps are the set's own monotonic seconds, not wall time.
+
 ## Monitoring
 
 - Unit state through `services.integration.display-telemetry` (`monitored = true`): system-health reports state, restarts and crash loops.
@@ -198,5 +235,5 @@ journalctl -u display-telemetry -b --no-pager | grep -c 'Watchdog timeout'  # 0
 - **`systemctl is-active` says `active` for a unit that is being killed every two minutes.** The restart policy brings it back inside five seconds, so a look at the state sees `active (running)` and `NRestarts` climbing. The count is the evidence: `systemctl show display-telemetry.service -p NRestarts` and `journalctl -u display-telemetry | grep -c 'Watchdog timeout'`. Three deploys on the night of 2026-12-14/15 were called good on the state alone.
 - **`udevadm trigger --action=add --subsystem-match=i2c` is a no-op for the device nodes.** Run at 04:0x on 2026-12-15: rc 0, nodes unchanged. The nodes belong to `i2c-dev`, and udev needs the rules reloaded first (`udevadm control --reload`). The activation script of a generation reloads neither (read in `/run/current-system/activate`, snippet `udevd`, for generation 1055).
 - **`tv.home.lan` is a Caddy site of this host, not the television.** It resolves to evo-x2 (192.168.1.150); ports 3000, 3001 and 8080 there are this host's services. The television is `television.home.lan` at 192.168.1.10 (the record `television` of `platforms/common/dns-local.nix`, since 2026-12-19; before that it had no name in the local zone). It was read there by ARP on 2026-12-14, with 3000 and 3001 open, off the network from 2026-12-15 04:24, and on the Wi-Fi again since 2026-12-18.
-- **`absent` does not mean the set is off.** The television was on for six hours on 2026-12-19 and read `absent` the whole time: its own power log (`/var/log/bootd.log`, read over SSH) has it `Active` from 17:24:35 until its auto-off (`reason(autoOff)`) at 23:31:52, and `sensor.tv_state` turned `showing` at 23:32:20, after its HDMI 2 input (this host's DP-2) was selected at about 23:32:11. The set evidently asserts the hot-plug line of an input only while that input is selected, so for it `off`, `on another input` and `unplugged` all read `absent`; the states `other-input`, `asleep`, `silent` and `unreadable` cannot be reached for it. Its power-off is a suspend with Quick Start+ on (watched on 2026-12-19 for the auto-off: `Request Power Off`, then `Request Suspend`, then `state(Suspend)`): the next start is an instant boot from a snapshot (the log starts with `Snapshot=YES` and a new uptime), and the set answers nothing on the network while it is off (no ARP, ping or TCP on 22 and 3000 from evo-x2 between 21:06 and 23:26 on 2026-12-19; `wolwowlOnOff`, its wake-on-Wi-Fi switch, is `false`).
+- **`absent` does not mean the set is off.** The television was on for six hours on 2026-12-19 and read `absent` the whole time: its own power log (`/var/log/bootd.log`, read over SSH) has it `Active` from 17:24:35 until its auto-off (`reason(autoOff)`) at 23:31:52, and `sensor.tv_state` turned `showing` at 23:32:20, after its HDMI 2 input (this host's DP-2) was selected at about 23:32:11. The set evidently asserts the hot-plug line of an input only while that input is selected, so for it `on another input` and `unplugged` read `absent`. Until 2026-12-19 `off` did too, and the states `other-input`, `silent` and `unreadable` cannot be reached for it; `asleep` can since the next day ("Waking the television"). Its power-off is a suspend with Quick Start+ on (watched on 2026-12-19 for the auto-off: `Request Power Off`, then `Request Suspend`, then `state(Suspend)`): the next start is an instant boot from a snapshot (the log starts with `Snapshot=YES` and a new uptime), and the set answers nothing on the network while it is off (no ARP, ping or TCP on 22 and 3000 from evo-x2 between 21:06 and 23:26 on 2026-12-19; the same on 2026-12-20 in two standby windows). `wolwowlOnOff`, its wake-on-Wi-Fi switch, was `false` until 2026-12-20 18:10 and is `true` since.
 - **Home Assistant starts before the sampler after a deploy** (08:57:52 against 08:57:59 on 2026-12-15). For those seconds the sample file does not exist and the display sensors are `unavailable`. The templates take an empty sample without an error since the fix of 2026-12-15; before it the journal took an error line per poll for as long as the file was missing.
