@@ -333,6 +333,24 @@ _: {
         }
       '';
 
+      # Not-found route shared by the sites that serve files (the two
+      # catch-alls, `staticVHost`, the timers vHost). A handle_errors route
+      # belongs to the whole listener, not to the site block it is written
+      # in: one of them answers every site that raises a 404 without a
+      # handler of its own (the registry's protected static roots), and a
+      # file_server inside it reads the root of the site that raised the
+      # error. The root is therefore declared inside the block. Until
+      # 2026-12-20 the two catch-alls rendered it without one, and a missing
+      # path on knowledge.<domain> or catalog.<domain> answered with the
+      # site's own index page under the 404.
+      notFoundRoute = ''
+        handle_errors 404 {
+          root * ${notFoundRoot}
+          rewrite * /index.html
+          file_server
+        }
+      '';
+
       forwardAuth = ''
         forward_auth localhost:${toString proxyPort} {
           uri /oauth2/auth
@@ -433,11 +451,7 @@ _: {
           # M10/F46 (2026-10-26): static roots no longer 404 bare — unknown
           # paths get the same branded not-found page as the catch-alls.
           # file_server keeps the ORIGINAL 404 status after the rewrite.
-          handle_errors 404 {
-            root * ${notFoundRoot}
-            rewrite * /index.html
-            file_server
-          }
+          ${notFoundRoute}
         '';
       };
 
@@ -964,10 +978,7 @@ _: {
                     root * ${notFoundRoot}
                     error 404
                     ${serverErrorRoute}
-                    handle_errors 404 {
-                      rewrite * /index.html
-                      file_server
-                    }
+                    ${notFoundRoute}
                   '';
                 };
 
@@ -1162,11 +1173,7 @@ _: {
                       file_server
                     }
                     # M10/F46: unknown paths get the branded 404 (was bare).
-                    handle_errors 404 {
-                      root * ${notFoundRoot}
-                      rewrite * /index.html
-                      file_server
-                    }
+                    ${notFoundRoute}
                   '';
                 };
               }
@@ -1309,10 +1316,7 @@ _: {
                         root * ${notFoundRoot}
                         error 404
                         ${serverErrorRoute}
-                        handle_errors 404 {
-                          rewrite * /index.html
-                          file_server
-                        }
+                        ${notFoundRoute}
                       '';
                     };
                   }
