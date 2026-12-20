@@ -2257,11 +2257,22 @@ in
         enable = true;
         # fastflowlm DISABLED 2026-11-05: the DEFAULT sacrifice/socket lists
         # below name its (now absent) units (stop would no-op, restore would
-        # fail against the missing socket). Empty = the designed
-        # observe-only mode ("nothing is managed, hence nothing is
-        # sacrificed") — the guard keeps detecting/emitting, stops nothing.
+        # fail against the missing socket). Empty sacrifice lists made the
+        # guard observe-only; the 2026-12-20 incident (one bash at 130 GB in
+        # an SSH session scope, 40 min of reclaim livelock, manual power
+        # button) is what memoryKill below closes. The guard still stops no
+        # socket/sacrifice unit here.
         sacrificeUnits = [ ];
         socketUnits = [ ];
+        # 2026-12-20 incident: memory-zone trips SIGKILL the largest leaf
+        # unit cgroup (memory.current + memory.swap.current; desktop and
+        # control-plane units protected) outside the 600 s socket cooldown,
+        # and force a reboot if MemAvailable stays below the absolute floor
+        # with swap exhausted for reboot.afterSeconds (120 s). watchdogd's
+        # meminfo reboot is disabled on swap hosts and the 90 s WDT never
+        # fires while the kernel keeps scheduling watchdogd.
+        memoryKill.enable = true;
+        memoryKill.reboot.enable = true;
         # Zone-6 action split (2026-10-28 §7.1a RATIFIED, plan §10 design):
         # IO-class trips SIGSTOP headless driver trees (never-PTY invariant)
         # instead of stopping the LLM sockets — wrong-tool 4x proven. Live
