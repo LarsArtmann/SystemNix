@@ -475,25 +475,32 @@ if [ "$SECTION9_ONLY" != true ] && [ "$SECTION10_ONLY" != true ] && [ "$SECTION1
     warn "$STALE_BUILDS stale build sandboxes in /nix/var/nix/builds — run 'sudo systemctl start nix-build-cleanup.service' (the same unit the 4h timer fires; removes only sandboxes untouched >1h — do NOT rm -rf blindly, live builds sit there)"
   fi
 
-  # 9. Port availability — check that ports assigned to enabled services are free
-  echo ""
-  echo "9. Port availability for enabled services"
-  CONFLICTED_PORTS=0
-  # Check SearXNG port specifically (common conflict with OTel collector on 8888)
-  SEARXNG_PORT=$(nix eval --raw .#nixosConfigurations.evo-x2.config.services.searx.settings.server.port 2>/dev/null || echo "")
-  SEARXNG_ENABLED=$(nix eval --raw .#nixosConfigurations.evo-x2.config.services.searx.enable 2>/dev/null || echo "false")
-  if [ "$SEARXNG_ENABLED" = "true" ] && [ -n "$SEARXNG_PORT" ]; then
-    if ss -tlnH 2>/dev/null | grep -qE "127\.0\.0\.1:$SEARXNG_PORT\b|0\.0\.0\.0:$SEARXNG_PORT\b"; then
-      fail "Port $SEARXNG_PORT (SearXNG) is already in use — searx.service will crash-loop"
-      ss -tlnH "sport = :$SEARXNG_PORT" 2>/dev/null
-      CONFLICTED_PORTS=$((CONFLICTED_PORTS + 1))
-    else
-      pass "Port $SEARXNG_PORT (SearXNG) is available"
-    fi
-  fi
+  # 9. Port availability — every port the to-be-deployed registry assigns is
+  # free or held by a unit a configuration declares (the body is
+  # predeploy_port_gate: scripts/lib/port-gate.sh). Until 2026-12-20 this
+  # was a SearXNG-only probe whose two evals named options this tree does
+  # not set, so it printed nothing at all: paperless-facts met the squatter
+  # of its port (8124) at its first activation on 2026-12-19 and went
+  # start-limit-hit.
+  predeploy_port_gate
 
 # 10. Metric presence — verify Gatus pat() metric names actually appear in /metrics
-fi # end of skip-when---section-10-only/---section-11-only (sections 1-9)
+fi # end of skip-when---section-9/10/11/16/18-only (sections 1-9)
+
+if [ "$SECTION9_ONLY" = true ]; then
+  predeploy_eval_system
+  predeploy_port_gate
+  echo ""
+  echo "=== Summary: $PASS passed, $WARN warnings, $FAIL failed ==="
+  if [ "$FAIL" -gt 0 ]; then
+    echo ""
+    echo "❌ DEPLOY BLOCKED — fix failures above before deploying"
+    exit 1
+  fi
+  echo ""
+  echo "✅ §9-only run passed — safe (full gate still runs inside nix run .#deploy)"
+  exit 0
+fi
 
 if [ "$SECTION11_ONLY" = true ]; then
   echo ""
