@@ -26,8 +26,9 @@ Every fact below was read from the registry's own files at commit `215cdbc`
 ## 2. What a listing means
 
 The registry is `duxlabs-dev/dux-plugin-registry` ("Official and third party
-plugins and themes for Dux Shell"): 449 plugin entries and 796 theme files on
-2026-12-19, 113 stars, 359 forks. The shell always has it active:
+plugins and themes for Dux Shell"): 449 plugin entries and 50 theme directories
+at `215cdbc` (2026-12-19), 113 stars and 359 forks when read on 2026-12-20.
+The shell always has it active:
 `dms plugin install <id>` resolves against it
 (`core/internal/registries/registries.go`, `officialURL`), and the store at
 `duxlabs.dev/plugins` is built from it.
@@ -219,7 +220,7 @@ their code does not have ("link quality", "dots").
   (`.github/workflows/create-plugin-issue.yml`), where users report problems
   and moderators flag `/broken`, `/unmaintained` or `/deprecated`
   (`MODERATION.md`). The registry had 462 open issues and 30 open pull requests
-  on 2026-12-19.
+  when read on 2026-12-20.
 - **The repository must stay.** A daily check removes a plugin whose repository
   answers 404, 410 or 451 on three consecutive runs (`.github/check_dead_plugins.py`).
   A plugin flagged broken or unmaintained for six months can be purged.
@@ -277,7 +278,7 @@ written with AI assistance.
 - Review pace: `gh api repos/duxlabs-dev/dux-plugin-registry/pulls?state=closed`
   (two pages) with `created_at` and `merged_at`.
 - Upstream: `gh api repos/AvengeMedia/DankMaterialShell` resolves to
-  `duxlabs-dev/dux-shell` (9,450 stars, MIT, latest release v2.2.1 of
+  `duxlabs-dev/dux-shell` (9,450 stars when read, MIT, latest release v2.2.1 of
   2026-12-18). Schema, registry and clipboard sources were read from the store
   copy of the locked input, `d23ea4f6`.
 - Manifests: `jsonschema.Draft7Validator` with the upstream schema over the 15
