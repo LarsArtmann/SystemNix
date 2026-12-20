@@ -47,7 +47,8 @@ knobs (environment variables):
   BENCH_TIMEOUT=N       per-test kill timeout in seconds (default 3600)
   BENCH_NO_NIX=1        tools are already in PATH, do not wrap the run in `nix shell`
 
-a test whose tool is not on PATH is skipped with that reason in skipped.txt, never a failed manifest row
+a test whose tool is not on PATH is skipped with that reason in skipped.txt, never a failed manifest row;
+so is 7zip-max where less than 228 MiB per thread (two threads at least) is free
 EOF
 }
 
@@ -346,14 +347,30 @@ execute() {
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$category" "$at" "$duration" "$rc" "${file#"$out"/}" >> "$out/manifest.tsv"
   echo "bench-run: done $name exit $rc after ${duration}s"
 }
+
+sevenzip_mib_per_thread=228
+free_mib() { awk '/^MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; }
+need_mib() {
+  case $1 in
+    7zip-max) echo $((sevenzip_mib_per_thread * (N < 2 ? 2 : N))) ;;
+    *) return 1 ;;
+  esac
+}
 run() {
-  local tool
+  local tool need free
   selected "$1" "$2" || return 0
   if [[ $2 == disk && -z $DISK ]]; then skipped "$1" "no --disk"; return 0; fi
   tool=$(tool_of "$3")
   if ! command -v "$tool" >/dev/null 2>&1; then
     skipped "$1" "tool not on PATH: $tool"
     return 0
+  fi
+  if need=$(need_mib "$1"); then
+    free=$(free_mib)
+    if ((need > free)); then
+      skipped "$1" "needs about ${need} MiB free, ${free} MiB available"
+      return 0
+    fi
   fi
   execute "$1" "$2" "$3"
 }
