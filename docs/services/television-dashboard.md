@@ -18,14 +18,14 @@ The decision on the gateway: the dashboard language is English (the owner answer
 
 - **The service decides nothing.** Every reading and every button is one line of the layout, `services.television-dashboard.layout`, rendered to JSON and checked by the service's own `-check-config` in the build (a layout the screen cannot show fails the build of the host, not the unit at start).
 - **It asks, it is not asked.** Every `pollSeconds` (2) it asks Home Assistant for the states of the layout's entities and every `weatherEveryMinutes` (15) the forecast service (Open-Meteo) for the weather at home; it makes one picture of that and sends it to every open page over one server-sent event stream (`GET /events`).
-- **The last good picture stays.** A reading Home Assistant does not answer is shown `unknown`; when Home Assistant itself stops answering the screen keeps its last picture and the status line says so (`/readyz` answers 503 then).
+- **The last good picture stays.** A reading Home Assistant does not have is shown as a dash (`—`); when Home Assistant itself stops answering the screen keeps its last picture and the status line says so (`/readyz` answers 503 then).
 - **The token never reaches the page.** The unit gets Home Assistant's long-lived token of the owner (`~/.config/home-assistant/api-token`, the Home Assistant runbook) through `LoadCredential`, reads it for every request from `%d/token`, and sends nothing of it to the browser.
 
 ## Routes
 
 | Route                | Who calls it              | What it does                                                                    |
 | -------------------- | ------------------------- | ------------------------------------------------------------------------------- |
-| `GET /`              | the page                  | The page (HTML, one inline script and stylesheet per file under `/static/`).    |
+| `GET /`              | the page                  | The page (HTML; its stylesheet and its script are served under `/static/`).    |
 | `GET /api/snapshot`  | scripts, checks           | The current picture as JSON: time, weather, readings, problems.                 |
 | `GET /events`        | the page                  | The picture, then every new one (server-sent events, event name `snapshot`).    |
 | `POST /api/toggle`   | the page's buttons        | `{"entity": "…"}` for a toggle of the layout.                                   |
@@ -36,7 +36,7 @@ The decision on the gateway: the dashboard language is English (the owner answer
 | `GET /readyz`        | Gatus "Television Dashboard" | `ok` while Home Assistant answered the last request, else 503 with the reason. |
 | `GET /metrics`       | nobody yet                | `television_dashboard_ready`, `_snapshot_version`, `_clients`, `_actions_total` (Prometheus text; no scrape job reads it). |
 
-Every `POST` route answers 403 to a request whose `Origin` is not the site (`-origin`) and 400 to an entity the layout does not list. The page sets no cookie and signs nobody in: the LAN-only site of Caddy is the whole gate.
+Every `POST` route answers 403 to a request whose `Origin` is not the site (`-origin`) or that names an entity the layout does not list, and 400 to a body it does not understand. The page sets no cookie and signs nobody in: the LAN-only site of Caddy is the whole gate.
 
 ## The command line the unit runs
 
@@ -89,7 +89,7 @@ A button pressed from the page changes what it names in Home Assistant (the jour
 
 ## Change the screen
 
-1. Edit the layout in the module's default (or set `services.television-dashboard.layout` in the host file): a reading, a toggle, a script, the announce field or the media player. Every entity must exist in Home Assistant: an id that does not exist shows `unknown` on the screen and names the entity in `problems` of the snapshot.
+1. Edit the layout in the module's default (or set `services.television-dashboard.layout` in the host file): a reading, a toggle, a script, the announce field or the media player. Every entity must exist in Home Assistant: an id it does not know is shown as a dash and reads `"available": false` in `/api/snapshot` (the `problems` of the snapshot name the services that do not answer, not single readings).
 2. `nix build --no-link -L .#checks.x86_64-linux.television-dashboard` runs the eval test and the service's check on the rendered layout.
 3. `nix run .#deploy`: the layout file is a store path in the command line, so the unit restarts with it.
 
@@ -103,7 +103,7 @@ To try a layout before it is in the tree: render a JSON file in the shape of `pk
 - **The media player's id follows the entry's unique ID.** Without the device id in the config entry the `webostv` integration names the media player `media_player.unnamed_device` and its entity row has `unique_id` `None`; the pairing step (`modules/nixos/services/home-assistant-television.nix`, runbook `docs/services/lg-tv.md`) writes the id and restarts Home Assistant once.
 - **A stale row from the time without the id stays in the registry:** `switch.television_screen` (`unique_id` `None_screen`, disabled by the integration) is harmless; it is removed by deleting the device in Home Assistant's interface, not by the tree.
 - **The page never caches.** The files under `/static/` are sent with `no-store`: a television browser keeps a page open for days, and a deploy must reach it at the next load.
-- **The layout is checked in the build, the entities are not.** The check proves the shape of the layout (an entity is `domain.object`, a script is `script.…`); whether Home Assistant knows the entity is seen on the screen (`unknown`) and in `problems` of the snapshot.
+- **The layout is checked in the build, the entities are not.** The check proves the shape of the layout (an entity is `domain.object`, a script is `script.…`); whether Home Assistant knows the entity is seen on the screen (a dash) and in the `available` field of `/api/snapshot`.
 
 ## Related
 
