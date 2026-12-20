@@ -101,9 +101,13 @@ run "$root"
 [ ! -e "$root/.bin.tmp" ] || fail "a dangling symlink is a symlink: the directory goes"
 ok "a dangling symlink: still a symlink, the directory removed"
 
-# 7. The default root is /: a call without arguments reads /.bin.tmp (proven
-#    by a root that has none: exit 0 and silent, whatever / carries).
-bash "$CLEAN" >/dev/null 2>&1 || fail "a call without a root must exit 0 on this host"
-ok "the default root is /: exit 0"
+# 7. A root given with a trailing slash (the default is /): same verdict.
+root="$scratch/r7"
+mkdir -p "$root/.bin.tmp"
+link "$root/.bin.tmp/bin" "usr/bin"
+run "$root/"
+[ "$RC" -eq 0 ] || fail "a root with a trailing slash must exit 0 (exit $RC, stderr: $ERR)"
+[ ! -e "$root/.bin.tmp" ] || fail "a root with a trailing slash must be cleaned"
+ok "a root with a trailing slash: removed, exit 0"
 
 echo "binsh-stale-tmp selftest: ${#PASS[@]} of 7 checks passed"

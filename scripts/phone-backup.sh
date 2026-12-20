@@ -558,11 +558,12 @@ note_refusal() {
 # listing suspect, and so the run, instead of a file silently not being there.
 phone_inventory() {
   local unit="$1" out_dir="$2"
-  local out err count_before bad=0 index line noise=0 pending=""
+  local out err count_before bad=0 index line noise=0 pending="" listing_status=0
   INVENTORY_N=$((INVENTORY_N + 1))
   out="$out_dir/$INVENTORY_N-${unit//\//__}.tsv"
   err="${out%.tsv}.err"
-  adb_cli shell -T "find $(sq "$REMOTE_ROOT/$unit") -type f -print0 | xargs -0 -r stat -c '%s|%Y|%n'" </dev/null >"$out" 2>"$err" || true
+  phone_run "$out" "$err" shell -T "find $(sq "$REMOTE_ROOT/$unit") -type f -print0 | xargs -0 -r stat -c '%s|%Y|%n'" || listing_status=$?
+  [ "$listing_status" -ne 99 ] || listing_stalled "$unit"
   count_before=${#P_ORDER[@]}
   while IFS= read -r line || [ -n "$line" ]; do
     if parse_refusal "$line"; then
@@ -975,7 +976,8 @@ discover_units() {
   local entry child grandchild
   local -a top=() second=() third=()
   UNITS=()
-  mapfile -d '' top < <(phone_find "$REMOTE_ROOT" '-mindepth 1 -maxdepth 1 -print0')
+  phone_find "$REMOTE_ROOT" '-mindepth 1 -maxdepth 1 -print0'
+  mapfile -d '' top <"$CHILD_OUT"
   note_refusals
   for entry in "${top[@]}"; do
     path_to_rel "$entry" || continue
@@ -984,7 +986,8 @@ discover_units() {
       UNITS+=("$entry")
       continue
     fi
-    mapfile -d '' second < <(phone_find "$REMOTE_ROOT/$entry" '-mindepth 1 -maxdepth 1 -print0')
+    phone_find "$REMOTE_ROOT/$entry" '-mindepth 1 -maxdepth 1 -print0'
+    mapfile -d '' second <"$CHILD_OUT"
     note_refusals
     for child in "${second[@]}"; do
       path_to_rel "$child" "$entry" || continue
@@ -993,7 +996,8 @@ discover_units() {
         UNITS+=("$child")
         continue
       fi
-      mapfile -d '' third < <(phone_find "$REMOTE_ROOT/$child" '-mindepth 1 -maxdepth 1 -print0')
+      phone_find "$REMOTE_ROOT/$child" '-mindepth 1 -maxdepth 1 -print0'
+      mapfile -d '' third <"$CHILD_OUT"
       note_refusals
       for grandchild in "${third[@]}"; do
         path_to_rel "$grandchild" "$child" || continue
@@ -1085,7 +1089,8 @@ inventory_pass() {
   for unit in "${UNITS[@]}"; do
     phone_inventory "$unit" "$out_dir"
     if [ "$pass" = 1 ] && [ "$INVENTORY_ONLY" = 0 ]; then
-      mapfile -d '' dirs < <(phone_find "$REMOTE_ROOT/$unit" '-type d -print0')
+      phone_find "$REMOTE_ROOT/$unit" '-type d -print0'
+      mapfile -d '' dirs <"$CHILD_OUT"
       note_refusals
       targets=()
       for entry in "${dirs[@]}"; do
