@@ -125,22 +125,22 @@ let
   sc = unit.serviceConfig;
   execStart = sc.ExecStart;
 
-  # Arguments of one flag in the command line (every argument is one
+  # Arguments of one flag in a command line (every argument is one
   # shell-quoted token, or a plain store path).
-  flagArg =
-    flag:
+  flagIn =
+    command: flag:
     let
-      parts = lib.splitString " " execStart;
+      parts = lib.splitString " " command;
       unquote = s: lib.removePrefix "'" (lib.removeSuffix "'" s);
       find = rest: if rest == [ ] then null else if builtins.head rest == flag then unquote (builtins.elemAt rest 1) else find (builtins.tail rest);
     in
     find parts;
+  flagArg = flagIn execStart;
 
   entry = enabled.services.integration.television-dashboard or { };
   checkPaths = map (check: check.path or "") (entry.checks or [ ]);
-  tile =
-    lib.findFirst (t: t.name == "tv") null
-      (lib.concatLists (map (group: group.tiles) rendered.services.papdashboard.dashboard.groups));
+  # The registry entry lands in the tiles the dashboard module adds to its own groups.
+  tile = lib.findFirst (t: t.name == "tv") null rendered.services.papdashboard.extraTiles;
   endpointNamed =
     name: lib.findFirst (endpoint: endpoint.name or "" == name) null rendered.services.gatus.settings.endpoints;
   ready = endpointNamed "Television Dashboard";
@@ -166,7 +166,7 @@ let
         flag = flagArg "-token-file";
       }}";
       ok =
-        (sc.LoadCredential or [ ]) == [ "token:/home/lars/.config/home-assistant/api-token" ]
+        lib.toList (sc.LoadCredential or [ ]) == [ "token:/home/lars/.config/home-assistant/api-token" ]
         && flagArg "-token-file" == "%d/token";
     }
     {
@@ -264,8 +264,8 @@ let
     }
     {
       name = "option-reaches-the-command-line";
-      msg = "pollSeconds = 4 must render -poll 4s";
-      ok = lib.hasInfix "-poll '4s'" slower.systemd.services.television-dashboard.serviceConfig.ExecStart;
+      msg = "pollSeconds = 4 must render -poll 4s, got ${toString (flagIn slower.systemd.services.television-dashboard.serviceConfig.ExecStart "-poll")}";
+      ok = flagIn slower.systemd.services.television-dashboard.serviceConfig.ExecStart "-poll" == "4s";
     }
     {
       name = "branches-distinct";
