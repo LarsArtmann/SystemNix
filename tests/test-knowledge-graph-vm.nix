@@ -264,9 +264,10 @@ in
     assert "https://auth.home.lan/oauth2/sign_in" in location[0], "redirect target: " + location[0]
     assert marker not in body, "GATEWAY UP: the external answer carries the protected page"
     machine.succeed("systemctl stop mock-oauth2-proxy.service")
-    code, body, _ = fetch("knowledge.home.lan", source="203.0.113.10")
+    code, body, headers = fetch("knowledge.home.lan", source="203.0.113.10")
     assert code[0] == "5", "external + gateway down must answer an error status, got " + code
     assert marker not in body, "DEAD GATEWAY SERVED THE PROTECTED PAGE (code " + code + ")"
+    print("knowledge.home.lan gateway-down response headers:\n" + headers)
 
     # 5. The LAN bypass never needed the gateway --------------------------
     code, body, _ = fetch("knowledge.home.lan")
@@ -284,9 +285,10 @@ in
     # catch-all's own request, so the root inside the handler must not have
     # changed its answer.
     for host in ("no-such-site.home.lan", "knowledge.${testDomain}", "no-such-site.${testDomain}"):
-        code, body, _ = fetch(host, "/missing.html")
+        code, body, headers = fetch(host, "/missing.html")
         assert code == "404", host + " /missing.html answered " + code
         assert not_found_marker in body, host + " /missing.html lacks the branded not-found page: " + body[:200]
         assert marker not in body, host + " /missing.html answered the knowledge index under the 404"
+        print(host + " 404 response headers:\n" + headers)
   '';
 }

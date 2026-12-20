@@ -82,6 +82,35 @@ cert — residual flap noise around cert-mint/turbulence windows tracked in
 docs/todo/monitoring.md);
 `post-deploy-check.sh` smokes the same URL.
 
+### The handler's root is its own (2026-12-20)
+
+A `handle_errors` route belongs to the whole listener, not to the site block
+it is written in, and one of them answers every site that raises the status
+without a handler of its own. A `file_server` inside it reads the root of
+the site that raised the error: until 2026-12-20 the two catch-alls rendered
+their `handle_errors 404` without a root, so a missing path on
+`knowledge.home.lan`, `catalog.home.lan` and the ai-meter viewer (registry
+entries with a static root behind Layer 2, which render no handler) was
+answered with the site's own index page under the 404 (live 2026-12-12:
+7076 and 156882 bytes, each equal to the site's index).
+
+Since 2026-12-20 (in tree, live from the next deploy) the handler is
+rendered once, `notFoundRoute` in caddy.nix beside `serverErrorRoute`, with
+`root *` inside the block; both catch-alls, `staticVHost` and the timers vHost
+use it. Pins: `checks.cloud-domain` refuses a catch-all whose 404 block
+declares no root, and the VM test `knowledge-graph-vm` requires the branded
+page, and the absence of the site's index, for a missing path on the knowledge
+site, on both catch-alls and on the cloud mirror. Both were shown red on the
+module before the fix.
+
+Not changed by the root: the headers. An error route runs outside the site's
+directive chain, so the page answers with none of `commonConfig`'s security
+headers and with `server: Caddy` (read in the VM: `accept-ranges`, `alt-svc`,
+`content-type`, `server`, `vary` and `content-length` alone). The same holds
+for the catch-alls' own 404 and for the 5xx pages of `serverErrorRoute`; the
+row "Branded error pages answer without the edge's security headers" in
+`docs/todo/services.md` owns that.
+
 ## TLS / cert flow
 
 - `auto_https off` — no ACME, ever. Certificates are static or boot-minted.

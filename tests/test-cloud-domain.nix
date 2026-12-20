@@ -47,7 +47,8 @@ let
     let
       blocks = builtins.tail (lib.splitString "handle_errors 404 {" cfg);
     in
-    blocks != [ ] && builtins.all (block: builtins.match "[^}]*root [*] [^}]*[}].*" block != null) blocks;
+    blocks != [ ]
+    && builtins.all (block: builtins.match "[^}]*root [*] [^}]*[}].*" block != null) blocks;
 
   missingDnsRecords = builtins.filter (s: !dnsRecords ? "${s}.${cloud}.") subdomains;
   mirroredFrom = builtins.filter (s: vhosts ? "${s}.${home}" && !vhosts ? "${s}.${cloud}") subdomains;
@@ -170,7 +171,8 @@ let
       # catalog, the ai-meter viewer). Rendered without a root until this
       # date, it served the erroring site's index page under the 404. The VM
       # test knowledge-graph-vm pins the served body; this pins the config.
-      ok = handlerDeclaresRoot vhosts."https://*.${home}".extraConfig
+      ok =
+        handlerDeclaresRoot vhosts."https://*.${home}".extraConfig
         && handlerDeclaresRoot vhosts."https://*.${cloud}".extraConfig;
       msg = "a catch-all's handle_errors 404 block must declare its own root: it answers the sites that have no handler of their own";
     }
@@ -302,7 +304,9 @@ in
 if failed != [ ] then
   pkgs.runCommand "cloud-domain-test" { } ''
     echo "cloud-domain regression failures:"
-    ${builtins.concatStringsSep "\n" (map (c: "echo ' - ${c.msg}'") failed)}
+    # A message is shell-quoted as one argument: an apostrophe in it used to
+    # end the quoted echo and print a bash parse error instead (2026-12-20).
+    ${builtins.concatStringsSep "\n" (map (c: "echo ${lib.escapeShellArg " - ${c.msg}"}") failed)}
     exit 1
   ''
 else

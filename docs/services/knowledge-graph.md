@@ -204,16 +204,20 @@ nix build .#checks.x86_64-linux.knowledge-graph-vm --no-link -L # boots a VM, ~2
   real caddy module on the dnsblockd-CA mint path: no unit of any kind
   carries the service's name; a LAN client (loopback, and an address inside
   the LAN subnet) gets the index with the title marker; a nested page, a
-  directory index and a data file serve; an external client is sent to sign
-  in (302) while the gateway is up and gets an error status, never the
+  directory index and a data file serve; a missing path answers 404 with
+  the branded not-found page and never the site's own index (the same page
+  answers on both catch-alls and on the cloud mirror, because the edge's
+  error route belongs to the whole listener); an external client is sent to
+  sign in (302) while the gateway is up and gets an error status, never the
   marker, once the gateway is stopped; LAN still gets 200 with the gateway
-  down; the cloud-zone mirror serves the same root.
+  down; the cloud-zone mirror serves the same root. The test also logs,
+  without asserting it, which headers the 404 and the gateway-down answer
+  carry (none of the edge's security headers; see Gotchas).
 
 Not covered, by design: the served root is a fixture with the real site's
 shape (the site build needs its networked cache FODs and is the package's own
-concern), the gateway is a stand-in that answers 401 on `/oauth2/auth` (an
-authenticated external client is never exercised), and the body of a 404 is
-left unpinned (see Gotchas).
+concern), and the gateway is a stand-in that answers 401 on `/oauth2/auth`
+(an authenticated external client is never exercised).
 
 Both checks were shown to fail (2026-12-12, two mutations of the module in
 a detached worktree): with `vHost.layer = "plain"` the eval check fails
@@ -222,6 +226,11 @@ fails at the external-client leg (200 instead of 302); with the root
 pointed at another package the eval check fails `static-root-no-port` and
 `caddy-file-server-with-auth-split` and the VM test fails at the first LAN
 leg (404).
+
+The missing-path leg was shown red on 2026-12-20, on the caddy module
+before its catch-alls' 404 handler declared a root (the state this site
+answered with live until then): the test stopped at `a missing path lacks
+the branded not-found page`, with the site's index in the message.
 
 ## vendorHash drift class
 
@@ -289,16 +298,20 @@ evaluate the flake fail on the fetch; local evals and deploys are unaffected.
 - **No freshness metric**: unlike architecture-catalog there is no sync unit
   to go stale silently; staleness equals the lock rev and is visible in
   `flake.lock`.
-- **A missing path answers 404 with the site's own index page** (the status
-  is right; the body is the index and none of the vHost's security headers
-  ride along). The cause sits in the edge, not here: `handle_errors` routes
-  belong to the whole `:443` server, and the two catch-all vHosts' 404
-  handler (`rewrite * /index.html` + `file_server`, no `root` inside the
-  block) runs for every site without its own handler, with the erroring
-  site's root. Same on `catalog.home.lan`; the timers vHost, which carries
-  its own handler with a `root`, gets the branded page. Row in
-  `docs/todo/services.md`: "Static roots behind Layer 2 answer a missing path
-  with the site's own index page under a 404".
+- **A missing path answered 404 with the site's own index page until
+  2026-12-20** (the status was right; the body was the index). The cause sat
+  in the edge, not here: `handle_errors` routes belong to the whole `:443`
+  server, and the two catch-all vHosts' 404 handler (`rewrite *
+  /index.html` + `file_server`, no `root` inside the block) ran for every
+  site without its own handler, with the erroring site's root. Fixed in
+  `modules/nixos/services/caddy.nix`: the 404 handler is one helper,
+  `notFoundRoute`, with its root inside the block, so this site answers the
+  1633-byte branded page (`docs/services/caddy.md`, "The handler's root is
+  its own"); in tree since 2026-12-20 and live from the next deploy. Still
+  true after the fix: the page carries none of the vHost's security headers,
+  because an error route runs outside the site's directive chain; that is
+  the row "Branded error pages answer without the edge's security headers"
+  in `docs/todo/services.md`.
 
 ## Related
 
