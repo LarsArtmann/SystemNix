@@ -39,6 +39,10 @@ fio() {
 mbps() {
   awk -v v="$1" 'BEGIN { printf "%.1f", v / 1000000 }'
 }
+# The disk a run's fio tests read, as the tool recorded it (/dev/sda on the laptop, /dev/mmcblk0 on the Pi).
+fio_disk() {
+  /run/current-system/sw/bin/jq -r '.jobs[0]["job options"].filename' "$1/raw/fio-seqread-1M-qd16.json" 2>/dev/null || echo '?'
+}
 ub() {
   awk '
     /System Benchmarks Index Values/ { blk++; active = 1; next }
@@ -109,7 +113,7 @@ row 'UnixBench, 4 copies' 'System Benchmarks Index Score' "$(score "$A" | sed -n
 echo
 paste <(ub "$A") <(ub "$B") | awk -F'\t' '{ c = ($1 == 1 ? "1 copy" : "4 copies"); printf "| UnixBench %s, %s | index | %s | %s | %+.1f%% |\n", c, $2, $3, $6, ($6 / $3 - 1) * 100 }'
 echo
-echo "## Disk (fio, read-only against the whole disk /dev/sda)"
+echo "## Disk (fio, read-only against the whole disk $(fio_disk "$A") in the first run, $(fio_disk "$B") in the second)"
 for spec in 'fio-seqread-1M-qd16|seqread 1M, libaio, queue depth 16' 'fio-randread-4k-qd1|randread 4k, psync, queue depth 1' 'fio-randread-4k-qd32|randread 4k, libaio, queue depth 32'; do
   f=${spec%%|*}
   name=${spec#*|}
