@@ -27,9 +27,10 @@ Every fact below was read from the registry's own files at commit `215cdbc`
 
 The registry is `duxlabs-dev/dux-plugin-registry` ("Official and third party
 plugins and themes for Dux Shell"): 449 plugin entries and 796 theme files on
-2026-12-19, 113 stars, 359 forks. The shell always has it active: `dms plugin
-install <id>` resolves against it (`core/internal/registries/registries.go`,
-`officialURL`), and the store at `duxlabs.dev/plugins` is built from it.
+2026-12-19, 113 stars, 359 forks. The shell always has it active:
+`dms plugin install <id>` resolves against it
+(`core/internal/registries/registries.go`, `officialURL`), and the store at
+`duxlabs.dev/plugins` is built from it.
 
 An entry is one JSON file, `plugins/<github-username>-<plugin-name>.json`. Two
 validators run on every pull request (`.github/workflows/validate-pr.yml`):
@@ -91,8 +92,8 @@ The registry does enforce both.
    listing makes the registry copy and redistribute the plugin daily. Listing
    from here would ask others to break our own license.
 2. **Size.** A registry entry points at a repository, with an optional `path`.
-   This repository is 188 MB on GitHub (a 356 MiB pack locally). `dms plugin
-   install` would clone all of it for a 2 KB widget.
+   This repository is 188 MB on GitHub (a 356 MiB pack locally).
+   `dms plugin install` would clone all of it for a 2 KB widget.
 3. **Identity.** Every in-tree `id` is `systemnix-<name>`. The registry requires
    camelCase, and the `id` must equal the Nix `plugins.<attr>` key, the key in
    `plugin_settings.json` and the state file name, so a rename is a change the
@@ -110,11 +111,11 @@ change.
 `plugins/snippets` in `LarsArtmann/dms-paste` (public, 326 KB, `master`). It is
 a launcher plugin on the `:s` trigger: one plain `.txt` file per snippet in
 `~/.local/share/snippets/`, `:s > name` saves the clipboard as a new snippet,
-`:s -name` trashes matches, Enter pastes through `dms cl copy` and `dms cl
-send-paste`. It uses only stock plugin APIs and the shell's own CLI, passes
-every variable to its shell commands as an argument (nothing user-controlled is
-interpolated into shell text), and its logic module has tests in that
-repository.
+`:s -name` trashes matches, Enter pastes through `dms cl copy` and
+`dms cl send-paste`. It uses only stock plugin APIs and the shell's own CLI,
+passes every variable to its shell commands as an argument (nothing
+user-controlled is interpolated into shell text), and its logic module has
+tests in that repository.
 
 The nearest registry plugin is `personalDictionary` ("Text expander for the
 launcher"): entries kept in plugin settings and pasted with `wtype`. Ours keeps
@@ -163,9 +164,13 @@ with the entry added:
 - `generate.py --validate`: passes (fields, `id` pattern, no duplicate `id` or
   `name`).
 - `validate_links.py` against the repository as it is today: two errors, both
-  owner-side: `Screenshot URL unreachable: HTTP 404` and `ID mismatch: registry
-  has 'pasteSnippets' but repository plugin.json has 'paste-snippets'`. The
-  repository URL, the `path` and the `name` passed.
+  owner-side. The repository URL, the `path` and the `name` passed.
+
+  ```
+  Screenshot URL unreachable: HTTP 404
+  ID mismatch: registry has 'pasteSnippets' but repository plugin.json has 'paste-snippets'
+  ```
+
 - `validate_links.py` with `plugin.json` read from the renamed copy instead of
   GitHub: one error left, the screenshot.
 

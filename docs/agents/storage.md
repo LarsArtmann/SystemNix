@@ -180,7 +180,7 @@ The checksum-verdict block of the tree's script has still only met fixtures: the
 
 **Kept from adb by Android:** since Android 11 the adb shell may read little of `Android/data` and `Android/obb` (`Permission denied`). Those files and paths are listed in the README and do not fail the run, because nothing on this side can reach them. A refusal anywhere else does (exit 2). SMS, call logs, the private data of apps and their settings are not reachable over adb at all; the README names them, and they are not a gap of this tool.
 
-**Proven how:** `checks.x86_64-linux.phone-backup-selftest` (`scripts/test-phone-backup.sh`) runs 18 cases against a fake adb over a fixture tree, among them refusals, a stall, a vanished file, resume, hard links, a signal and the lock, plus nine mutation legs that each remove one guard from a copy and a comment-only control; 205 assertions. It binds no phone. **Not yet run on a real phone (2026-12-19):** the first `--inventory-only` on the Motorola edge 60 is the step that meets the phone's toybox.
+**Proven how:** `checks.x86_64-linux.phone-backup-selftest` (`scripts/test-phone-backup.sh`) runs 18 cases against a fake adb over a fixture tree, among them refusals, a stall, a vanished file, resume, hard links, a signal and the lock, plus nine mutation legs that each remove one guard from a copy and a comment-only control; 205 assertions. It binds no phone. **Not yet run on a real phone (2026-12-20):** the Motorola edge 60 was not attached on 2026-12-19 and 20, so not one byte was copied; the first `--inventory-only` on it is the step that meets the phone's toybox.
 
 ## Offsite Borg (Hetzner StorageBox, DORMANT until go-live)
 
