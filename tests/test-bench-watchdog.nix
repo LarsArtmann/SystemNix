@@ -15,7 +15,7 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("multi-user.target")
     # The VM holds the two files as store paths of their own: the test names the
     # watchdog instead of looking for it beside itself.
-    machine.succeed("test -f ${./bench-watchdog.sh}")
-    print(machine.succeed("watchdog=${./bench-watchdog.sh} bash ${./bench-watchdog-test.sh} --system"))
+    machine.succeed("test -f ${../bench/bench-watchdog.sh}")
+    print(machine.succeed("watchdog=${../bench/bench-watchdog.sh} bash ${./bench-watchdog-test.sh} --system"))
   '';
 }

@@ -155,7 +155,6 @@ check "the watchdog ended with status 0" status_zero "$watch"
 sleep 1
 check "the log's last line is the end" last_line_is "watchdog ends: MemAvailable 54 MiB, SwapFree 8 MiB" "$tmp/log"
 
-
 # A second watchdog whose pipe's path is taken by a regular file: without its
 # timer it must not wait, it must end and say why.
 watch_blocked=$watch-blocked
