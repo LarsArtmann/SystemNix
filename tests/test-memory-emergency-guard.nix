@@ -486,6 +486,7 @@ in
                           " /var/lib/memory-emergency-guard/memory-kills.count"
                           " /var/lib/memory-emergency-guard/last-memory-kill"
                           " /var/lib/memory-emergency-guard/last-memory-kill.tmp"
+                          " /var/lib/memory-emergency-guard/last-memory-kill-attempt"
                           " /var/lib/memory-emergency-guard/memory-reboot-since")
           machine.succeed("rm -f /var/lib/memory-emergency-guard/restores-*")
           bring_units_up()
