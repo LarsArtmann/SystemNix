@@ -151,7 +151,7 @@ let
     }
     {
       name = "both-roles-refused";
-      msg = "a host that enables both roles must fail on the both-on assertion and on listing its own address as a source, on nothing else";
+      msg = "a host that enables both roles must fail on the both-on assertion, on listing its own address as a source, and, because chrony switches timesyncd off there, on the re-anchor needing it; on nothing else";
       ok =
         failures {
           services.time-server = {
@@ -162,6 +162,7 @@ let
         } == [
           "time-server: `enable` and `client.enable` are both on; a host is the LAN time server or its client, never both"
           "time-server: the server names its own address (${piAddress}) as a time source (services.chrony.servers, by default networking.timeServers)"
+          "time-server: `client.enable` names the servers of systemd-timesyncd and adds its re-anchor timer; a host that keeps time with another daemon lists its servers there (services.timesyncd.enable is off)"
         ];
     }
     {
@@ -186,6 +187,33 @@ let
           services.time-server.client.enable = true;
           networking.local.lanIP = piAddress;
         } == [ "time-server: a client names its own address (${piAddress}) as the time server" ];
+    }
+    {
+      name = "clients-reach-for-the-pi-again";
+      msg = "every client must run the re-anchor every five minutes: its timer enabled, its run bound to the Pi's address and port";
+      ok = builtins.all (
+        h:
+        h.systemd.timers.time-server-reanchor.wantedBy == [ "timers.target" ]
+        && h.systemd.timers.time-server-reanchor.timerConfig.OnUnitActiveSec == "5min"
+        && lib.hasInfix "${piAddress} 123" h.systemd.services.time-server-reanchor.serviceConfig.ExecStart
+        && h.systemd.services.time-server-reanchor.serviceConfig.IPAddressAllow == [ piAddress ]
+      ) clients;
+    }
+    {
+      name = "server-and-image-have-no-re-anchor";
+      msg = "the Pi and the install image carry no re-anchor timer: only a client returns to the server";
+      ok =
+        !(pi.systemd.timers ? time-server-reanchor)
+        && !((host "kaby-iso").systemd.timers ? time-server-reanchor);
+    }
+    {
+      name = "client-without-timesyncd-refused";
+      msg = "a client that does not run systemd-timesyncd must fail on exactly that assertion";
+      ok =
+        failures {
+          services.time-server.client.enable = true;
+          services.timesyncd.enable = false;
+        } == [ "time-server: `client.enable` names the servers of systemd-timesyncd and adds its re-anchor timer; a host that keeps time with another daemon lists its servers there (services.timesyncd.enable is off)" ];
     }
     {
       name = "server-without-firewall-refused";
