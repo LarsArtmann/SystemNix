@@ -160,6 +160,7 @@ _: {
           CGROUP_IO_SNAPSHOT="${stateDir}/cgroup-io.last"
           MEMORY_KILLS_COUNT_FILE="${stateDir}/memory-kills.count"
           LAST_MEMORY_KILL_FILE="${stateDir}/last-memory-kill"
+          LAST_MEMORY_KILL_ATTEMPT_FILE="${stateDir}/last-memory-kill-attempt"
           MEMORY_REBOOT_SINCE_FILE="${stateDir}/memory-reboot-since"
           SOCKET_UNITS="${lib.concatStringsSep " " cfg.socketUnits}"
           # The sacrifice list lives in a variable like SOCKET_UNITS (2026-11-26):
@@ -417,7 +418,7 @@ _: {
           # name, cgroup and byte counts are logged; argv is deliberately
           # never read (the journal must not become a secret sink).
           memory_kill_largest() {
-            local scan top total mem swap unit cg last_kill last_age gib
+            local scan top total mem swap unit cg last_kill last_attempt last_age_ref last_age gib
             scan=$(cgroup_mem_scan || true)
             [ -n "$scan" ] || return 0
             top=$(printf '%s\n' "$scan" | awk 'NR == 1 || $1 + 0 > best { best = $1 + 0; line = $0 } END { print line }')
@@ -433,8 +434,17 @@ _: {
               last_kill=$(awk 'NR == 1 { print $1 }' "$LAST_MEMORY_KILL_FILE" 2>/dev/null) || last_kill=0
             fi
             last_kill="''${last_kill:-0}"
-            if [ "$last_kill" -gt 0 ] 2>/dev/null; then
-              last_age=$((now - last_kill))
+            last_attempt=0
+            if [ -f "$LAST_MEMORY_KILL_ATTEMPT_FILE" ]; then
+              last_attempt=$(awk 'NR == 1 { print $1 }' "$LAST_MEMORY_KILL_ATTEMPT_FILE" 2>/dev/null) || last_attempt=0
+            fi
+            last_attempt="''${last_attempt:-0}"
+            last_age_ref=$last_kill
+            if [ "$last_attempt" -gt "$last_age_ref" ] 2>/dev/null; then
+              last_age_ref=$last_attempt
+            fi
+            if [ "$last_age_ref" -gt 0 ] 2>/dev/null; then
+              last_age=$((now - last_age_ref))
               if [ "$last_age" -lt "$MEMORY_KILL_MIN_INTERVAL_SECONDS" ]; then
                 return 0
               fi
@@ -448,6 +458,7 @@ _: {
                 echo "MEMORY EMERGENCY memory kill: SIGKILLed largest cgroup ''${unit} (''${gib} GiB memory+swap, mem=''${mem} B, swap=''${swap} B, cgroup ''${cg})" >&2
               else
                 echo "MEMORY EMERGENCY memory kill FAILED: systemctl kill --kill-who=all --signal=SIGKILL ''${unit} (cgroup ''${cg}, ''${gib} GiB) returned non-zero" >&2
+                echo "$now $unit" > "$LAST_MEMORY_KILL_ATTEMPT_FILE"
                 return 0
               fi
             fi

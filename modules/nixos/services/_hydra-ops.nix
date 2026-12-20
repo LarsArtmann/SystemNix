@@ -197,7 +197,7 @@
         # format there as well (chr(92) is a backslash, chr(34) a quote).
         echo "# HELP hydra_jobset_error One for each enabled jobset whose last evaluation failed: the name label is project:jobset, the message label the evaluation's error."
         echo "# TYPE hydra_jobset_error gauge"
-        query "SELECT project || ':' || jobset || chr(9) || replace(replace(replace(left(replace(errorMsg, chr(10), ' '), 200), chr(13), ' '), chr(92), chr(92) || chr(92)), chr(34), chr(92) || chr(34)) FROM jobsets WHERE enabled = 1 AND errorMsg IS NOT NULL AND length(errorMsg) > 0;" \
+        query "SELECT project || ':' || name || chr(9) || replace(replace(replace(left(replace(errorMsg, chr(10), ' '), 200), chr(13), ' '), chr(92), chr(92) || chr(92)), chr(34), chr(92) || chr(34)) FROM jobsets WHERE enabled = 1 AND errorMsg IS NOT NULL AND length(errorMsg) > 0;" \
           | while IFS="$(printf '\t')" read -r name message; do
             [ -n "$name" ] || continue
             echo "hydra_jobset_error{name=\"$name\",message=\"$message\"} 1"
