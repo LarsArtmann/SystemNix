@@ -48,14 +48,14 @@
 
       (_pythonFinal: pythonPrev: {
         xiaomi-ble = pythonPrev.xiaomi-ble.overridePythonAttrs (old: {
-          patches = (old.patches or [ ]) ++ [ ../pkgs/xiaomi-ble-lywsd03mmc-poll.patch ];
+          patches = (old.patches or [ ]) ++ [ ../pkgs/xiaomi-ble-lywsd03mmc-connection.patch ];
         });
       })
     ];
 
     home-assistant = prev.home-assistant.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [
-        ../pkgs/home-assistant-xiaomi-ble-poll-on-every-advertisement.patch
+        ../pkgs/home-assistant-xiaomi-ble-lywsd03mmc-connection.patch
       ];
     });
 
