@@ -60,6 +60,7 @@ _: {
 
           address="$1"
           port="$2"
+          state="/var/lib/time-server-reanchor/last-walk"
 
           # The address systemd-timesyncd is talking to, empty when none.
           current() {
@@ -117,10 +118,26 @@ _: {
             echo "time-server-reanchor: $address does not serve time yet (leap $leap, version $version, mode $mode, stratum $stratum); $before keeps the clock"
             exit 0
           fi
+          # A walk that did not reach the server is not repeated within the
+          # hour: a server this probe accepts and timesyncd refuses would
+          # otherwise restart timesyncd on every run.
+          last=0
+          if [ -f "$state" ]; then
+            read -r last < "$state" || true
+          fi
+          if ! [[ $last =~ ^[0-9]+$ ]]; then
+            last=0
+          fi
+          now_s="$(date +%s)"
+          if [ $(( now_s - last )) -lt 3600 ]; then
+            echo "time-server-reanchor: the walk at $last did not reach $address; the next one starts an hour after it"
+            exit 0
+          fi
+          echo "$now_s" > "$state"
           echo "time-server-reanchor: systemd-timesyncd follows $before; walking its list again for $address"
           systemctl restart systemd-timesyncd.service
           after="$(current)"
-          for _ in 1 2 3 4 5 6 7 8 9 10; do
+          for _ in {1..30}; do
             if [ "$after" = "$address" ]; then
               break
             fi
@@ -128,9 +145,10 @@ _: {
             after="$(current)"
           done
           if [ "$after" != "$address" ]; then
-            echo "time-server-reanchor: systemd-timesyncd names '$after' after the walk, not $address; the next run looks again"
+            echo "time-server-reanchor: systemd-timesyncd names '$after' after the walk, not $address; the next walk starts an hour from now"
             exit 1
           fi
+          echo 0 > "$state"
           echo "time-server-reanchor: back on $address"
         '';
       };
@@ -245,6 +263,7 @@ _: {
             (serviceOneshotDefaults { })
             {
               Type = "oneshot";
+              StateDirectory = "time-server-reanchor";
               ExecStart = "${lib.getExe reanchor} ${cfg.address} ${toString ports.ntp}";
               TimeoutStartSec = "1min";
               RestrictAddressFamilies = [
