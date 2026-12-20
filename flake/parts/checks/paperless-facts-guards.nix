@@ -41,6 +41,7 @@
           tokenFile = "/run/paperless-facts/token";
           rosterMount = "/run/paperless-facts-roster";
           syncLines = lib.concatStringsSep "\n" sync.ExecStart;
+          apiWait = lib.head sync.ExecStartPre;
 
           pin =
             cond: msg:
@@ -61,6 +62,7 @@
             + pin (lib.hasInfix "--state ${stateDir}" (builtins.head sync.ExecStart)) "the snapshot no longer writes into the service's state directory"
             + pin (lib.hasInfix "--resume" (builtins.elemAt sync.ExecStart 1)) "the sweep lost --resume: every hourly run would read all several thousand documents again"
             + pin (lib.hasInfix "--roster ${rosterMount}" syncLines) "the sweep no longer reads the company master data bound into the unit"
+            + pin (lib.length sync.ExecStartPre == 2) "the sync unit must wait for Paperless and check the roster before it reads (two ExecStartPre scripts)"
             + pin (sync.BindReadOnlyPaths == [ "${cfg.roster}:${rosterMount}" ]) "the sync unit no longer binds the master data read-only at the mount the sweep reads"
             + pin (lib.elem "paperless-facts-token.service" syncUnit.requires) "the sync unit no longer requires the token mint: a run before the mint reads no token"
             + pin (mint.RemainAfterExit == true) "the token mint must stay active after it ran (a pull into an inactive oneshot runs it again)"
@@ -71,8 +73,13 @@
             + pin (entry.homepage != null) "the registry entry lost its dashboard tile"
             + pin (lib.elem "paperless-facts" localSubdomains) "paperless-facts is missing from the local subdomains: dnsblockd cannot resolve the vHost";
         in
-        pkgs.runCommand "paperless-facts-units" { } ''
+        pkgs.runCommand "paperless-facts-units" { inherit apiWait; } ''
           ${pins}
+          # The wait script probes /api/documents/, whose anonymous answer is
+          # 401 once the API is up. /api/ answers 302 to its schema page: the
+          # first live sync waited 180 s on a 302 it never accepted.
+          grep -q '/api/documents/' "$apiWait" || { echo 'FAIL: the wait script no longer probes /api/documents/ (a /api/ probe answers 302 and times out)' >&2; exit 1; }
+          grep -q '200 | 401 | 403' "$apiWait" || { echo 'FAIL: the wait script no longer accepts the anonymous answers of a live API' >&2; exit 1; }
           touch $out
         '';
 
