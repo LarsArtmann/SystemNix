@@ -3,7 +3,7 @@
 **Module:** `modules/nixos/services/time-server.nix` (`services.time-server`: the server on rpi3-dns, the client on evo-x2, kaby and broadwell)
 **Server daemon:** chronyd through the nixpkgs module `services.chrony`, which switches `systemd-timesyncd` off on that host
 **Port:** UDP `123` (`lib/ports.nix` `ntp`), admitted by one firewall rule for the LAN subnet
-**State:** live on rpi3-dns since 2026-12-20 01:35 (generation 13; the deploy of 2026-12-19 21:19 ran 4 h 15 min, most of it the copy of 1162 paths onto the SD card) and on evo-x2 as a client since generation 1074 (2026-12-19 23:39). kaby is off and broadwell (generation 12) gets the client half with its next deploy. The clients' re-anchor timer is in tree since 2026-12-20, deploy pending
+**State:** live on rpi3-dns since 2026-12-20 01:35 (generation 13; the deploy of 2026-12-19 21:19 ran 4 h 15 min, most of it the copy of 1162 paths onto the SD card) and on evo-x2 as a client since generation 1074 (2026-12-19 23:39). kaby is off. broadwell has the client half since generation 13 (2026-12-20 14:46, the deploy that carried `hwid`), its re-anchor timer included. On evo-x2 the clients' re-anchor timer is in tree since 2026-12-20, deploy pending
 
 ## What it is and why
 

@@ -732,9 +732,11 @@ hardware is what `deploy-broadwell verify --calls` proves.
 - The real lid movement is not seen yet (see [Desktop](#desktop)).
 - `verify --calls` depends on z.ai having a slot on evo-x2: its first run of 2026-12-15 (08:23) was dropped after the door's
   270 s with 51 calls waiting, its second (13:01) was served. Read the queue before a run ([Traps](#traps)).
-- The laptop runs generation 12 since 2026-12-19 11:10 (master at `0c5377d6b`, toplevel
-  `i9ssg1zs6jnlb2qx07fz4y21h1yy2h4j`), switched, not booted: the running boot is still the one of 2026-12-18 20:38 into
-  generation 9, and a boot into 12 is not seen yet (the window is proven at two boots into 7 and 9). What the main
+- The laptop runs generation 13 since 2026-12-20 14:46 (master at `1426a6c2b` with two uncommitted documentation
+  files, toplevel `1w4zippx393w3fbsimd02hgbwxrjsmi9`; the deploy that carried `hwid` to it, which also started the time
+  client's units: `time-server-reanchor.timer` and a restarted `systemd-timesyncd`; `verify` passed with `--any-system`
+  because master had moved on in between), switched, not booted: the running boot is still the one of 2026-12-18 20:38 into
+  generation 9, and a boot into 13 is not seen yet (the window is proven at two boots into 7 and 9). What the main
   tree gains after that reaches it with the next deploy.
 - The NetBird key's file stays armed: whether it is retired is the owner's call ([NetBird](#netbird)).
 - No push alert when the laptop leaves the mesh: the watch heals and writes its journal. An observer's check from
