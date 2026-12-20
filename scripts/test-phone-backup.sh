@@ -478,6 +478,15 @@ STAT
   # /usr/bin/env.
   sed -i "1s|^#!.*|#!$BASH|" "$fake/bin/adb" "$fake/devbin/find" "$fake/devbin/stat"
   chmod +x "$fake/bin/adb" "$fake/devbin/find" "$fake/devbin/stat"
+  # A fake that does not parse would be read as a phone that says something
+  # odd: that is a failure of this file, said here and not in every case.
+  local script
+  for script in "$fake/bin/adb" "$fake/devbin/find" "$fake/devbin/stat"; do
+    if ! bash -n "$script" 2>&1; then
+      echo "FAIL the generated $script does not parse" >&2
+      exit 2
+    fi
+  done
   FAKE_ADB="$fake/bin/adb"
 }
 
