@@ -386,7 +386,7 @@ shell | exec-out)
     # carries a message that is not a refusal (a transport that hiccuped).
     if [ -f "$cfg/discover-noise.txt" ]; then echo "error: closed" >&2; fi
     ;;
-  "find '/sdcard/'*" -type d -print0")
+  "find '/sdcard/'"*" -type d -print0")
     # A unit in dirs-noise.txt gets a message that is not a refusal from its
     # listing of directories.
     unit=${*#*\'}
