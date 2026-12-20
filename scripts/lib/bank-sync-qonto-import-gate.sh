@@ -16,19 +16,33 @@
 #               bank-sync.service is `active` (past its own ExecStartPost
 #               readiness gate, so its startup preflight is over); the check
 #               polls for that up to <wait-seconds>
-#     exit 255  bank-sync.service never got there: systemd fails the unit
+#     exit 255  bank-sync.service never got there, or the check itself
+#               failed: systemd fails the unit
 #   stamp <stage-dir> <file>...                   the unit's ExecStartPost
 #               (every file imported): records the checksums `check` reads
 #
 # systemd reads an ExecCondition's exit code as: 0 run, 1..254 skip without
-# failing the unit, 255 or a signal fail it. Only `stamp` writes the stamp,
-# after every file was imported, so a run that fails on any of its files
-# imports again at the next timer run.
+# failing the unit, 255 or a signal fail it. Exit 1 therefore belongs to the
+# skip alone (the EXIT trap turns any other failure into 255), or a broken
+# check would read as "nothing to import" forever. Only `stamp` writes the
+# stamp, after every file was imported, so a run that fails on any of its
+# files imports again at the next timer run.
 set -euo pipefail
+
+SKIPPED=0
+on_exit() {
+  rc=$?
+  if [ "$rc" -eq 0 ] || [ "$rc" -eq 255 ] || { [ "$rc" -eq 1 ] && [ "$SKIPPED" = 1 ]; }; then
+    return
+  fi
+  echo "bank-sync-qonto-import-gate: unexpected failure (exit $rc); read as a failed condition" >&2
+  exit 255
+}
+trap on_exit EXIT
 
 usage() {
   echo "usage: $0 check <stage-dir> <wait-seconds> <file>... | stamp <stage-dir> <file>..." >&2
-  exit 2
+  exit 255
 }
 
 # checksums <stage-dir> <file>... - one sha256sum line per file, names
@@ -53,6 +67,7 @@ case "$mode" in
     current="$(checksums "$stage" "$@")"
     if [ -f "$stamp" ] && [ "$current" = "$(cat "$stamp")" ]; then
       echo "bank-sync-qonto-import: the staged CSVs are byte-identical to the last complete import ($stamp); nothing to import"
+      SKIPPED=1
       exit 1
     fi
     for _ in $(seq 1 "$wait"); do
