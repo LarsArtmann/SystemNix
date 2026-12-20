@@ -669,6 +669,31 @@
               # EACCES under ProtectSystem=strict, 2026-08-16). The mount is
               # writable and always exists for this unit.
               WorkingDirectory = cfg.mountPoint;
+              # The legacy lint-cache trim (step 2.5 of the script until
+              # 2026-12-20) runs here, as root and outside the sandbox: the
+              # "+" prefix strips User= and every namespacing option from
+              # this one line. Inside the sandbox (ProtectHome=read-only) the
+              # same two finds could only fail: about 17,500 `find: cannot
+              # delete ...: Read-only file system` lines per run in the
+              # journal (the §18 service-sanity FAIL of every deploy that
+              # ran this unit) and not one file reclaimed since 2026-11-03.
+              # Best effort: a dead ~/tmp mount or an undeletable entry
+              # costs a count, never the gc's real job.
+              ExecStartPre = [
+                "+${pkgs.writeShellScript "buildcache-gc-legacy-lint-trrim" ''
+                  for legacy in "${homeDir}/tmp/go-lint" "${homeDir}/tmp/go-lint-analysis"; do
+                    [ -d "$legacy" ] || continue
+                    stale=$(find "$legacy" -xdev -type f -mtime +7 2>/dev/null | wc -l)
+                    if [ "$stale" -gt 0 ]; then
+                      find "$legacy" -xdev -type f -mtime +7 -delete 2>/dev/null || true
+                      find "$legacy" -xdev -depth -mindepth 1 -type d -empty -delete 2>/dev/null || true
+                      echo "buildcache-gc: legacy lint cache $legacy: removed about $stale file(s) older than 7 days"
+                    else
+                      echo "buildcache-gc: legacy lint cache $legacy: nothing older than 7 days"
+                    fi
+                  done
+                ''}"
+              ];
               # 45min: `go clean -cache` at high-watermark scale (100G+ of
               # small files) is metadata-bound on a DRAM-less USB SSD - 20min
               # was too tight to survive the exact scenario the watermark guard
@@ -689,15 +714,13 @@
               # such device" -> status=226/NAMESPACE. Live evidence: EVERY run
               # from 2026-11-02 17:38 through 2026-11-03 21:11 died this way,
               # silently disabling the only guard that keeps the buildcache
-              # disk off 100%. The two paths held the LEGACY golangci cache
+              # disk off 100%. The two paths hold the LEGACY golangci cache
               # (the wrapper writes /mnt/buildcache/golangci-lint, or the
               # /tmp/bc-fallback tmpfs when the mount is dead, since
-              # 2026-10-10), so no writer needs a hole here; step 2.5's trim is
-              # now a best-effort no-op under ProtectHome=read-only (its find
-              # calls are `|| true`-tolerant) and the ~1.4G residue is an owner
-              # reclaim (docs/todo/storage.md). NEVER put a ReadWritePaths entry
-              # under a mount point with the `-` prefix: gate the MOUNT, not the
-              # path.
+              # 2026-10-10), so no writer needs a hole here: their 7-day trim
+              # is the root ExecStartPre above, outside this sandbox. NEVER
+              # put a ReadWritePaths entry under a mount point with the `-`
+              # prefix: gate the MOUNT, not the path.
               ProtectHome = "read-only";
               ReadWritePaths = [
                 cfg.mountPoint
@@ -730,24 +753,9 @@
             #    (silent weekly prune failure, caught 2026-08-16).
             pnpm store prune --store "$mnt/pnpm-store" || echo "buildcache-gc: pnpm store prune failed (non-fatal)"
 
-            # 2.5. Legacy storm-fallback lint cache: the wrapper's dead-mount
-            #      fallback moved to /tmp/bc-fallback (tmpfs) on 2026-10-10, so
-            #      ~/tmp/go-lint is reclaimable residue (832M at the move).
-            #      7d mtime gate drains the legacy tree and bounds any future
-            #      regrowth (reverted wrapper, stray writer) without touching
-            #      fresh cache. Dirs are optional - skipped when absent.
-            #      BEST EFFORT ONLY since 2026-11-03: this unit no longer holds
-            #      a ReadWritePaths hole for these paths (a `-`-prefixed hole
-            #      under the ~/tmp mount point killed the whole gc with
-            #      226/NAMESPACE while that mount was failed), so under
-            #      ProtectHome=read-only the deletes below fail EACCES and are
-            #      tolerated - the gc's real job (buildcache hygiene) wins.
-            for legacy in "${homeDir}/tmp/go-lint" "${homeDir}/tmp/go-lint-analysis"; do
-              if [ -d "$legacy" ]; then
-                find "$legacy" -xdev -type f -mtime +7 -delete || true
-                find "$legacy" -xdev -depth -mindepth 1 -type d -empty -delete || true
-              fi
-            done
+            # 2.5 was the legacy ~/tmp/go-lint trim. It ran here from 2026-10
+            #     until 2026-12-20, where the read-only home made every delete
+            #     fail; it is the root ExecStartPre of this unit now.
 
             # 4. High watermark: go-build is the only unbounded cache (gopls
             #    mtime refresh defeats Go's 5-day LRU trim). Cold it if needed.
