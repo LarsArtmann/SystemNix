@@ -1,4 +1,5 @@
-# Single source of truth for the LarsArtmann Go tool packages.
+# Single source of truth for the LarsArtmann tool packages: the Go tools, and
+# `hwid`, a Rust build (github:LarsArtmann/hardware-identity).
 #
 # Consumers: flake/parts/packages.nix (`nix build .#<name>`) and
 # platforms/common/packages/base.nix (`attrValues` → PATH on both hosts).
@@ -142,6 +143,14 @@ lib.filterAttrs (_: v: v != null) {
   golangci-lint-auto-configure =
     flakePkgShim inputs.golangci-lint-auto-configure "default"
       "sha256-hTdhtAMOOyem5wbs4ZrRU/p2UiT7okL/2wzOCiCRsK8=";
+  # The `hwid` CLI (this machine's composite hardware fingerprint, the
+  # hardware-identity input): the one Rust tool in this set, on the PATH of
+  # every host that reads it. Taken by name: the input's `default` package is
+  # its devShell. rpi3-dns, kaby and broadwell do not read this set and list
+  # the same package in systems/ (tests/test-hardware-identity-config.nix
+  # reads it back from every host). No FOD hash to shim: cargoLock vendors
+  # without one.
+  hwid = flakePkgNamed inputs.hardware-identity "hwid";
   # Billing CLI + dashboard backend, served by
   # modules/nixos/services/invoices-dashboard.nix on loopback :8110 behind the
   # protected invoices.home.lan vHost (runbook docs/services/invoices-dashboard.md).
