@@ -1,0 +1,237 @@
+--- a/homeassistant/components/xiaomi_ble/__init__.py
++++ b/homeassistant/components/xiaomi_ble/__init__.py
+@@ -1,5 +1,6 @@
+ """The Xiaomi Bluetooth integration."""
+ 
++import asyncio
+ from functools import partial
+ import logging
+ from typing import cast
+@@ -9,11 +10,13 @@
+ from homeassistant.components.bluetooth import (
+     DOMAIN as BLUETOOTH_DOMAIN,
+     BluetoothScanningMode,
++    BluetoothChange,
+     BluetoothServiceInfoBleak,
+     async_ble_device_from_address,
++    async_register_advertisement_callback,
+ )
+ from homeassistant.const import Platform
+-from homeassistant.core import CoreState, HomeAssistant
++from homeassistant.core import CoreState, HomeAssistant, callback
+ from homeassistant.helpers import device_registry as dr
+ from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceRegistry
+ from homeassistant.helpers.dispatcher import async_dispatcher_send
+@@ -126,6 +129,11 @@
+     if bindkey := entry.data.get("bindkey"):
+         kwargs["bindkey"] = bytes.fromhex(bindkey)
+     data = XiaomiBluetoothDeviceData(**kwargs)
++    # The sensor's object in BlueZ exists only around its advertisements, so
++    # every retry of a connection goes to the device as last seen
++    data.lywsd03mmc_device_callback = partial(
++        async_ble_device_from_address, hass, address, True
++    )
+ 
+     def _needs_poll(
+         service_info: BluetoothServiceInfoBleak, last_poll: float | None
+@@ -145,6 +153,12 @@
+     async def _async_poll(service_info: BluetoothServiceInfoBleak) -> SensorUpdate:
+         # BluetoothServiceInfoBleak is defined in HA, otherwise would just pass it
+         # directly to the Xiaomi code
++        if getattr(data, "device_id", None) == 0x055B and (
++            device := data.lywsd03mmc_device
++        ) is not None:
++            # A LYWSD03MMC advertises in short bursts, so the lookup below can
++            # come back empty for a sensor that is connected and readable
++            return await data.async_poll(device)
+         # Make sure the device we have is one that we can connect with
+         # in case its coming from a passive scanner
+         if service_info.connectable:
+@@ -183,7 +197,62 @@
+     # only start after all platforms have had a chance to subscribe
+     entry.async_on_unload(coordinator.async_start())
+ 
++    @callback
++    def _async_forward_frame() -> None:
++        """Hand a frame the sensor pushed to its entities at once."""
++        service_info = coordinator._last_service_info
++        if service_info is None:
++            return
++        try:
++            coordinator.async_set_updated_data(
++                process_service_info(hass, entry, device_registry, service_info)
++            )
++        except Exception:  # noqa: BLE001
++            _LOGGER.exception("Unexpected error forwarding a frame of %s", address)
++
++    data.lywsd03mmc_frame_callback = _async_forward_frame
++
++    @callback
++    def _async_check_poll_on_every_advertisement(
++        service_info: BluetoothServiceInfoBleak,
++    ) -> None:
++        """See if a sensor whose advertisement never changes is due for a poll."""
++        # The change-driven subscription above is dispatched once for a device that
++        # repeats one frame, so its poll could never be scheduled again
++        # The first frame reaches this path before the device is known
++        if getattr(data, "device_id", None) == 0x055B and (
++            data.pending or data.poll_for_values
++        ):
++            coordinator._async_handle_bluetooth_event(
++                service_info, BluetoothChange.ADVERTISEMENT
++            )
++
++    entry.async_on_unload(
++        async_register_advertisement_callback(
++            hass, _async_check_poll_on_every_advertisement, address
++        )
++    )
++
++    async def _async_poll_on_timer() -> None:
++        """Keep polling a sensor that does not advertise while it is connected."""
++        while True:
++            await asyncio.sleep(data.LYWSD03MMC_POLL_INTERVAL)
++            if (
++                hass.state is CoreState.running
++                and (service_info := coordinator._last_service_info) is not None
++                and data.poll_needed(service_info, None)
++            ):
++                coordinator._debounced_poll.async_schedule_call()
++
++    hass.async_create_task(_async_poll_on_timer(), "xiaomi_ble poll on timer")
++
+ 
+ async def async_unload_entry(hass: HomeAssistant, entry: XiaomiBLEConfigEntry) -> None:
+     """Unload a config entry."""
++    coordinator = entry.runtime_data
++    if (
++        isinstance(coordinator, XiaomiActiveBluetoothProcessorCoordinator)
++        and coordinator.device_data.device_id == 0x055B
++    ):
++        await coordinator.device_data.async_close()
+     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+--- a/homeassistant/components/xiaomi_ble/sensor.py
++++ b/homeassistant/components/xiaomi_ble/sensor.py
+@@ -1,6 +1,6 @@
+ """Support for xiaomi ble sensors."""
+ 
+-from typing import cast, override
++from typing import Any, cast, override
+ 
+ from xiaomi_ble import DeviceClass, SensorUpdate, Units
+ from xiaomi_ble.parser import ExtendedSensorDeviceClass
+@@ -218,6 +218,63 @@
+         key=str(ExtendedSensorDeviceClass.PROFILE_ID),
+         icon="mdi:identifier",
+     ),
++    # LYWSD03MMC on stock firmware: the pair it stores, moved once an hour
++    (ExtendedSensorDeviceClass.STORED_TEMPERATURE, Units.TEMP_CELSIUS): SensorEntityDescription(
++        key=str(ExtendedSensorDeviceClass.STORED_TEMPERATURE),
++        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
++        state_class=SensorStateClass.MEASUREMENT,
++        entity_category=EntityCategory.DIAGNOSTIC,
++    ),
++    (ExtendedSensorDeviceClass.STORED_HUMIDITY, Units.PERCENTAGE): SensorEntityDescription(
++        key=str(ExtendedSensorDeviceClass.STORED_HUMIDITY),
++        native_unit_of_measurement=UnitOfRatio.PERCENTAGE,
++        state_class=SensorStateClass.MEASUREMENT,
++        entity_category=EntityCategory.DIAGNOSTIC,
++    ),
++    # LYWSD03MMC: fields of the fourteen-byte frames it pushes
++    (ExtendedSensorDeviceClass.LOG_COUNTER, None): SensorEntityDescription(
++        key=str(ExtendedSensorDeviceClass.LOG_COUNTER),
++        icon="mdi:counter",
++        entity_category=EntityCategory.DIAGNOSTIC,
++    ),
++    (ExtendedSensorDeviceClass.LOG_TIMER, Units.TIME_SECONDS): SensorEntityDescription(
++        key=str(ExtendedSensorDeviceClass.LOG_TIMER),
++        native_unit_of_measurement=UnitOfTime.SECONDS,
++        icon="mdi:timer-outline",
++        entity_category=EntityCategory.DIAGNOSTIC,
++    ),
++    (ExtendedSensorDeviceClass.LOG_TEMPERATURE, Units.TEMP_CELSIUS): SensorEntityDescription(
++        key=str(ExtendedSensorDeviceClass.LOG_TEMPERATURE),
++        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
++        state_class=SensorStateClass.MEASUREMENT,
++        entity_category=EntityCategory.DIAGNOSTIC,
++    ),
++    (ExtendedSensorDeviceClass.LOG_HUMIDITY, Units.PERCENTAGE): SensorEntityDescription(
++        key=str(ExtendedSensorDeviceClass.LOG_HUMIDITY),
++        native_unit_of_measurement=UnitOfRatio.PERCENTAGE,
++        state_class=SensorStateClass.MEASUREMENT,
++        entity_category=EntityCategory.DIAGNOSTIC,
++    ),
++    (ExtendedSensorDeviceClass.LOG_UNKNOWN, None): SensorEntityDescription(
++        key=str(ExtendedSensorDeviceClass.LOG_UNKNOWN),
++        icon="mdi:help-rhombus-outline",
++        entity_category=EntityCategory.DIAGNOSTIC,
++    ),
++    # LYWSD03MMC: whether its connection is up
++    (ExtendedSensorDeviceClass.CONNECTION, None): SensorEntityDescription(
++        key=str(ExtendedSensorDeviceClass.CONNECTION),
++        device_class=SensorDeviceClass.ENUM,
++        options=["connected", "disconnected"],
++        name="Connection",
++        entity_category=EntityCategory.DIAGNOSTIC,
++    ),
++    # LYWSD03MMC: the five-byte frames with its displayed values, counted
++    (ExtendedSensorDeviceClass.FRAMES, None): SensorEntityDescription(
++        key=str(ExtendedSensorDeviceClass.FRAMES),
++        state_class=SensorStateClass.TOTAL_INCREASING,
++        icon="mdi:swap-vertical",
++        entity_category=EntityCategory.DIAGNOSTIC,
++    ),
+ }
+ 
+ 
+@@ -297,6 +354,40 @@
+ 
+     @property
+     @override
++    def native_value(self) -> int | float | str | None:
++        """Return the native value."""
++        if self.entity_key.key == str(ExtendedSensorDeviceClass.CONNECTION):
++            return (
++                "connected"
++                if self.processor.coordinator.device_data.lywsd03mmc_connected
++                else "disconnected"
++            )
++        return self.processor.entity_data.get(self.entity_key)
++
++    @property
++    @override
+     def available(self) -> bool:
+         """Return True if entity is available."""
++        data = self.processor.coordinator.device_data
++        if getattr(data, "device_id", None) == 0x055B:
++            if self.entity_key.key == str(ExtendedSensorDeviceClass.CONNECTION):
++                # It says "disconnected" itself, so it never reads as unavailable
++                return True
++            if data.lywsd03mmc_read:
++                # A sensor that does not advertise while it is connected reads
++                # as away to the Bluetooth manager, and between two polls its
++                # last frame counts for as long as the library says
++                return data.lywsd03mmc_available()
+         return self.processor.coordinator.sleepy_device or super().available
++
++    @property
++    @override
++    def extra_state_attributes(self) -> dict[str, Any]:
++        """Return what the sensor said about itself and about the connection."""
++        data = self.processor.coordinator.device_data
++        if getattr(data, "device_id", None) == 0x055B and self.entity_key.key in (
++            str(ExtendedSensorDeviceClass.FRAMES),
++            str(ExtendedSensorDeviceClass.CONNECTION),
++        ):
++            return data.lywsd03mmc_attributes()
++        return {}
+--- a/homeassistant/components/xiaomi_ble/diagnostics.py
++++ b/homeassistant/components/xiaomi_ble/diagnostics.py
+@@ -40,6 +40,7 @@
+         "bindkey_verified": data.bindkey_verified,
+         "decryption_failed": data.decryption_failed,
+         "unhandled": data.unhandled,
++        "lywsd03mmc": data.lywsd03mmc_attributes(),
+         "last_advertisement": {
+             "connectable": service_info.connectable,
+             "rssi": service_info.rssi,

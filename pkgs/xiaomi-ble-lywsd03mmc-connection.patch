@@ -1,0 +1,549 @@
+--- a/src/xiaomi_ble/parser.py
++++ b/src/xiaomi_ble/parser.py
+@@ -7,14 +7,17 @@
+ from __future__ import annotations
+ 
+ import datetime
++import asyncio
+ import logging
+ import math
++import os
+ import struct
+-from typing import Any
++import time
++from typing import Any, Awaitable, Callable
+ 
+-from bleak import BleakClient
++from bleak import BleakClient, BleakError
+ from bleak.backends.device import BLEDevice
+-from bleak_retry_connector import establish_connection
++from bleak_retry_connector import BleakNotFoundError, establish_connection
+ from bluetooth_data_tools import short_address
+ from bluetooth_sensor_state_data import BluetoothData
+ from Cryptodome.Cipher import AES
+@@ -23,6 +26,7 @@
+ from home_assistant_bluetooth import BluetoothServiceInfo
+ from sensor_state_data import (
+     BinarySensorDeviceClass,
++    DeviceClass,
+     SensorLibrary,
+     SensorUpdate,
+     Units,
+@@ -2126,6 +2130,59 @@
+ class XiaomiBluetoothDeviceData(BluetoothData):
+     """Data for Xiaomi BLE sensors."""
+ 
++    # The pair the sensor stores, moved once an hour, and its battery percentage
++    LYWSD03MMC_VALUES_CHARACTERISTIC = "ebe0ccb9-7a0a-4b0c-8a1a-6ff2997da3a6"
++    LYWSD03MMC_BATTERY_CHARACTERISTIC = "ebe0ccc4-7a0a-4b0c-8a1a-6ff2997da3a6"
++    # The measurement the sensor displays and its frames, pushed to a client that listens here
++    LYWSD03MMC_FRAMES_CHARACTERISTICS = (
++        "ebe0ccb9-7a0a-4b0c-8a1a-6ff2997da3a6",
++        "ebe0ccbb-7a0a-4b0c-8a1a-6ff2997da3a6",
++        "ebe0ccbc-7a0a-4b0c-8a1a-6ff2997da3a6",
++        "ebe0ccc1-7a0a-4b0c-8a1a-6ff2997da3a6",
++        "ebe0ccd9-7a0a-4b0c-8a1a-6ff2997da3a6",
++    )
++    LYWSD03MMC_DEVICE_INFORMATION = {
++        "model": "00002a24-0000-1000-8000-00805f9b34fb",
++        "serial_number": "00002a25-0000-1000-8000-00805f9b34fb",
++        "firmware_revision": "00002a26-0000-1000-8000-00805f9b34fb",
++        "hardware_revision": "00002a27-0000-1000-8000-00805f9b34fb",
++        "software_revision": "00002a28-0000-1000-8000-00805f9b34fb",
++        "battery_level_service": "00002a19-0000-1000-8000-00805f9b34fb",
++        "connection_parameters": "00002a04-0000-1000-8000-00805f9b34fb",
++    }
++    LYWSD03MMC_REGISTERS = (
++        "ebe0ccb7-7a0a-4b0c-8a1a-6ff2997da3a6",
++        "ebe0ccbb-7a0a-4b0c-8a1a-6ff2997da3a6",
++        "ebe0ccd7-7a0a-4b0c-8a1a-6ff2997da3a6",
++    )
++    # "connected" keeps one client to the sensor and returns its newest frame on
++    # every poll, "polled" connects for one frame on every poll
++    LYWSD03MMC_MODE = os.environ.get("XIAOMI_BLE_LYWSD03MMC_MODE", "connected")
++    try:
++        LYWSD03MMC_POLL_INTERVAL = float(
++            os.environ.get(
++                "XIAOMI_BLE_LYWSD03MMC_INTERVAL",
++                "60" if LYWSD03MMC_MODE == "connected" else "300",
++            )
++        )
++    except ValueError as error:
++        raise ValueError(
++            f"XIAOMI_BLE_LYWSD03MMC_INTERVAL is not a number: {error}"
++        ) from error
++    if LYWSD03MMC_POLL_INTERVAL < 1.0:
++        raise ValueError(
++            f"XIAOMI_BLE_LYWSD03MMC_INTERVAL is {LYWSD03MMC_POLL_INTERVAL},"
++            " below one second"
++        )
++    LYWSD03MMC_FRAME_TIMEOUT = 12.0
++    LYWSD03MMC_CONNECT_TIMEOUT = 30.0
++
++    if LYWSD03MMC_MODE not in ("connected", "polled"):
++        raise ValueError(
++            f"XIAOMI_BLE_LYWSD03MMC_MODE is {LYWSD03MMC_MODE!r},"
++            " not connected or polled"
++        )
++
+     def __init__(self, bindkey: bytes | None = None) -> None:
+         super().__init__()
+         self.set_bindkey(bindkey)
+@@ -2151,6 +2208,37 @@
+         # Until we see a payload, we can't tell if this device is encrypted or not
+         self.pending = True
+ 
++        # Set once a LYWSD03MMC that sends no payload has been read over its
++        # open GATT service, so that it keeps being polled
++        self.poll_for_values = False
++        self._lywsd03mmc_last_poll = None
++        self._lywsd03mmc_device: BLEDevice | None = None
++        self._lywsd03mmc_client: BleakClient | None = None
++        self._lywsd03mmc_closing = False
++        self._lywsd03mmc_connected_since: float | None = None
++        self._lywsd03mmc_disconnects = 0
++        self._lywsd03mmc_frames = 0
++        self._lywsd03mmc_frame: tuple[float, bytes] | None = None
++        self._lywsd03mmc_stored: tuple[float, bytes] | None = None
++        self._lywsd03mmc_log: tuple[float, bytes] | None = None
++        self._lywsd03mmc_battery: int | None = None
++        self._lywsd03mmc_rssi: int | None = None
++        self._lywsd03mmc_information: dict[str, bytes] = {}
++        self._lywsd03mmc_registers: dict[str, bytes] = {}
++        self._lywsd03mmc_sources: dict[int, str] = {}
++        self._lywsd03mmc_failed_since = 0.0
++        # Set by a host that knows the sensor's current BLEDevice, such as the
++        # Bluetooth manager of Home Assistant: called before every retry
++        self.lywsd03mmc_device_callback: Callable[[], Awaitable[BLEDevice | None]] | None = None
++        # Set by a host that shows the values: called when the sensor pushed
++        # its displayed values or its stored pair
++        self.lywsd03mmc_frame_callback: Callable[[], None] | None = None
++        self._lywsd03mmc_failure_logged = False
++        # Set while a frame or a lost link of the sensor waits to be stored
++        self._lywsd03mmc_fresh = False
++        # Set while a read of the sensor is on its way
++        self._lywsd03mmc_polling = False
++
+         # The last service_info we saw that had a payload
+         # We keep this to help in reauth flows where we want to reprocess and old
+         # value with a new bindkey.
+@@ -2714,6 +2802,352 @@
+         self.bindkey_verified = True
+         return decrypted_payload
+ 
++    def _lywsd03mmc_on_frame(self, sender: Any, data: bytearray) -> None:
++        """Keep the newest frame of each kind the sensor pushed."""
++        received = time.monotonic()
++        raw = bytes(data)
++        self._lywsd03mmc_fresh = True
++        self._lywsd03mmc_sources[len(raw)] = sender.uuid[4:8]
++        if len(raw) == 5:
++            self._lywsd03mmc_frames += 1
++            self._lywsd03mmc_frame = (received, raw)
++        elif len(raw) == 8:
++            self._lywsd03mmc_stored = (received, raw)
++        elif len(raw) == 14:
++            self._lywsd03mmc_log = (received, raw)
++        if len(raw) in (5, 8) and self.lywsd03mmc_frame_callback is not None:
++            self.lywsd03mmc_frame_callback()
++
++    def _lywsd03mmc_disconnected(self, client: BleakClient) -> None:
++        """Forget a client that the sensor or the adapter let go."""
++        self._lywsd03mmc_client = None
++        self._lywsd03mmc_fresh = True
++        if not self._lywsd03mmc_closing:
++            self._lywsd03mmc_disconnects += 1
++            if self.lywsd03mmc_frame_callback is not None:
++                self.lywsd03mmc_frame_callback()
++
++    @property
++    def lywsd03mmc_connected(self) -> bool:
++        """Return True while a client of the sensor is connected."""
++        client = self._lywsd03mmc_client
++        return client is not None and client.is_connected
++
++    @property
++    def lywsd03mmc_device(self) -> BLEDevice | None:
++        """Return the device the last poll of the sensor connected with."""
++        return self._lywsd03mmc_device
++
++    @property
++    def lywsd03mmc_read(self) -> bool:
++        """Return True once the sensor pushed its displayed values."""
++        return self._lywsd03mmc_frame is not None
++
++    def lywsd03mmc_available(self) -> bool:
++        """Return True while the displayed values of the sensor are current:
++        this minute while it is connected, and three poll intervals past its
++        last frame in the polled mode."""
++        frame = self._lywsd03mmc_frame
++        if frame is None:
++            return False
++        age = time.monotonic() - frame[0]
++        if self.LYWSD03MMC_MODE == "polled":
++            return age < 3 * self.LYWSD03MMC_POLL_INTERVAL
++        return age < 60
++
++    def lywsd03mmc_attributes(self) -> dict[str, Any]:
++        """Return what the sensor said about itself and about the connection."""
++        attributes: dict[str, Any] = {
++            "mode": self.LYWSD03MMC_MODE,
++            "poll_interval": self.LYWSD03MMC_POLL_INTERVAL,
++            "connected": self.lywsd03mmc_connected,
++            "disconnects": self._lywsd03mmc_disconnects,
++            "frames_received": self._lywsd03mmc_frames,
++            "battery_level_service": self._lywsd03mmc_level(
++                "battery_level_service"
++            ),
++            "rssi": self._lywsd03mmc_rssi,
++            "frame_characteristics": dict(self._lywsd03mmc_sources),
++        }
++        frame = self._lywsd03mmc_frame
++        if frame is not None:
++            attributes["last_frame_seconds_ago"] = round(
++                time.monotonic() - frame[0], 1
++            )
++        if self.lywsd03mmc_connected and self._lywsd03mmc_connected_since:
++            attributes["connected_for"] = round(
++                time.monotonic() - self._lywsd03mmc_connected_since
++            )
++        for name in (
++            "model",
++            "serial_number",
++            "firmware_revision",
++            "hardware_revision",
++            "software_revision",
++        ):
++            if name in self._lywsd03mmc_information:
++                attributes[name] = self._lywsd03mmc_information[name].decode(
++                    "ascii", "replace"
++                ).rstrip("\x00")
++        parameters = self._lywsd03mmc_information.get("connection_parameters")
++        if parameters is not None and len(parameters) == 8:
++            minimum, maximum, latency, timeout = struct.unpack("<HHHH", parameters)
++            attributes["connection_parameters"] = {
++                "interval_min_ms": minimum * 1.25,
++                "interval_max_ms": maximum * 1.25,
++                "slave_latency": latency,
++                "supervision_timeout_ms": timeout * 10,
++            }
++        attributes["registers"] = {
++            uuid[4:8]: raw.hex()
++            for uuid, raw in self._lywsd03mmc_registers.items()
++        }
++        return attributes
++
++    def _lywsd03mmc_level(self, name: str) -> int | None:
++        """Return a one-byte characteristic of the device information service."""
++        raw = self._lywsd03mmc_information.get(name)
++        return raw[0] if raw else None
++
++    async def async_close(self) -> None:
++        """Let go of a sensor the poll keeps connected."""
++        client = self._lywsd03mmc_client
++        self._lywsd03mmc_client = None
++        if client is None:
++            return
++        self._lywsd03mmc_closing = True
++        try:
++            if client.is_connected:
++                await client.disconnect()
++        finally:
++            self._lywsd03mmc_closing = False
++
++    async def _async_wait_lywsd03mmc_frame(self, since: float) -> None:
++        """Wait for the sensor to push its displayed values."""
++        deadline = time.monotonic() + self.LYWSD03MMC_FRAME_TIMEOUT
++        while time.monotonic() < deadline:
++            frame = self._lywsd03mmc_frame
++            if frame is not None and frame[0] >= since:
++                return
++            await asyncio.sleep(0.25)
++
++    async def _async_connect_lywsd03mmc(self, ble_device: BLEDevice) -> BleakClient:
++        """Connect to the sensor, which answers a connection only now and then.
++
++        Most attempts end at once with the device not found, so they are
++        repeated until one is accepted or the budget of time is spent.
++        """
++        deadline = time.monotonic() + self.LYWSD03MMC_CONNECT_TIMEOUT
++        while True:
++            try:
++                return await establish_connection(
++                    BleakClient,
++                    ble_device,
++                    ble_device.address,
++                    disconnected_callback=self._lywsd03mmc_disconnected,
++                )
++            except BleakNotFoundError:
++                if time.monotonic() >= deadline:
++                    raise
++                # The object of the sensor in BlueZ exists only around its
++                # advertisements, so a retry goes to a freshly seen device
++                if self.lywsd03mmc_device_callback is not None:
++                    ble_device = await self.lywsd03mmc_device_callback() or ble_device
++                await asyncio.sleep(0.5)
++
++    async def _async_read_lywsd03mmc_device(self, client: BleakClient) -> None:
++        """Read what the sensor says about itself, once per connection.
++
++        A characteristic the sensor does not offer this time is left as it was.
++        """
++        for name, uuid in self.LYWSD03MMC_DEVICE_INFORMATION.items():
++            if name not in self._lywsd03mmc_information or name == "battery_level_service":
++                try:
++                    self._lywsd03mmc_information[name] = await client.read_gatt_char(uuid)
++                except BleakError:
++                    pass
++        for uuid in self.LYWSD03MMC_REGISTERS:
++            try:
++                self._lywsd03mmc_registers[uuid] = await client.read_gatt_char(uuid)
++            except BleakError:
++                pass
++
++    def _lywsd03mmc_store_frames(self) -> None:
++        """Store the newest frames and the battery of the sensor as its values."""
++        self._lywsd03mmc_fresh = False
++        frame = self._lywsd03mmc_frame
++        if frame is not None:
++            hundredths, humidity, millivolts = struct.unpack("<HBH", frame[1])
++            self.update_predefined_sensor(
++                SensorLibrary.TEMPERATURE__CELSIUS, hundredths / 100
++            )
++            self.update_predefined_sensor(SensorLibrary.HUMIDITY__PERCENTAGE, humidity)
++            self.update_predefined_sensor(
++                SensorLibrary.VOLTAGE__ELECTRIC_POTENTIAL_VOLT, millivolts / 1000
++            )
++            self.pending = False
++            self.poll_for_values = True
++        stored = self._lywsd03mmc_stored
++        if stored is not None:
++            stored_mc, stored_centi = struct.unpack("<ii", stored[1])
++            self.update_sensor(
++                str(ExtendedSensorDeviceClass.STORED_TEMPERATURE),
++                Units.TEMP_CELSIUS,
++                stored_mc / 1000,
++                device_class=ExtendedSensorDeviceClass.STORED_TEMPERATURE,
++                name="Stored temperature",
++            )
++            self.update_sensor(
++                str(ExtendedSensorDeviceClass.STORED_HUMIDITY),
++                Units.PERCENTAGE,
++                stored_centi / 100,
++                device_class=ExtendedSensorDeviceClass.STORED_HUMIDITY,
++                name="Stored humidity",
++            )
++        log = self._lywsd03mmc_log
++        if log is not None:
++            counter, timer_ms = struct.unpack("<iI", log[1][:8])
++            self.update_sensor(
++                str(ExtendedSensorDeviceClass.LOG_COUNTER),
++                None,
++                counter,
++                device_class=ExtendedSensorDeviceClass.LOG_COUNTER,
++                name="Log counter",
++            )
++            self.update_sensor(
++                str(ExtendedSensorDeviceClass.LOG_TIMER),
++                Units.TIME_SECONDS,
++                timer_ms / 1000,
++                device_class=ExtendedSensorDeviceClass.LOG_TIMER,
++                name="Log timer",
++            )
++            self.update_sensor(
++                str(ExtendedSensorDeviceClass.LOG_TEMPERATURE),
++                Units.TEMP_CELSIUS,
++                log[1][8] / 10,
++                device_class=ExtendedSensorDeviceClass.LOG_TEMPERATURE,
++                name="Log temperature",
++            )
++            self.update_sensor(
++                str(ExtendedSensorDeviceClass.LOG_HUMIDITY),
++                Units.PERCENTAGE,
++                log[1][13],
++                device_class=ExtendedSensorDeviceClass.LOG_HUMIDITY,
++                name="Log humidity",
++            )
++            self.update_sensor(
++                str(ExtendedSensorDeviceClass.LOG_UNKNOWN),
++                None,
++                int.from_bytes(log[1][10:12], "big"),
++                device_class=ExtendedSensorDeviceClass.LOG_UNKNOWN,
++                name="Log field",
++            )
++        if self._lywsd03mmc_battery is not None:
++            self.update_predefined_sensor(
++                SensorLibrary.BATTERY__PERCENTAGE, self._lywsd03mmc_battery
++            )
++        rssi = self._lywsd03mmc_rssi
++        if rssi is not None and -128 < rssi < 0:
++            self.update_sensor(
++                "signal_strength",
++                Units.SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
++                rssi,
++                device_class=DeviceClass.SIGNAL_STRENGTH,
++                name="Signal strength",
++            )
++        self.update_sensor(
++            str(ExtendedSensorDeviceClass.FRAMES),
++            None,
++            self._lywsd03mmc_frames,
++            device_class=ExtendedSensorDeviceClass.FRAMES,
++            name="Frames received",
++        )
++        self.update_sensor(
++            str(ExtendedSensorDeviceClass.CONNECTION),
++            None,
++            1.0 if self.lywsd03mmc_connected else 0.0,
++            device_class=ExtendedSensorDeviceClass.CONNECTION,
++            name="Connection",
++        )
++
++    def _lywsd03mmc_update(self) -> SensorUpdate:
++        """Return the newest frames and the battery as a sensor update."""
++        self._lywsd03mmc_store_frames()
++        return self._finish_update()
++
++    def update(self, service_info: BluetoothServiceInfo) -> SensorUpdate:
++        """Parse an advertisement; a sensor that pushed frames adds their values."""
++        # The host asks for every frame the sensor pushes, and an
++        # advertisement of the sensor is all it has to parse. A sensor that
++        # pushed nothing since the update before is parsed as upstream does
++        if self._lywsd03mmc_fresh:
++            self._lywsd03mmc_store_frames()
++        return super().update(service_info)
++
++    async def _async_poll_lywsd03mmc(self, ble_device: BLEDevice) -> SensorUpdate:
++        """Read a LYWSD03MMC that sends no measurement in its advertisements.
++
++        The sensor shows one measurement on its display and stores another. The
++        stored pair of LYWSD03MMC_VALUES_CHARACTERISTIC moves once an hour; the
++        displayed one is only pushed, in a five-byte frame, to a client that
++        listens on LYWSD03MMC_FRAMES_CHARACTERISTIC.
++        """
++        self._lywsd03mmc_device = ble_device
++        since = time.monotonic()
++        client = self._lywsd03mmc_client
++        connected_now = False
++        try:
++            if client is None or not client.is_connected:
++                connected_now = True
++                client = await self._async_connect_lywsd03mmc(ble_device)
++                self._lywsd03mmc_client = client
++                self._lywsd03mmc_connected_since = since
++                for characteristic in client.services.characteristics.values():
++                    if (
++                        characteristic.uuid in self.LYWSD03MMC_FRAMES_CHARACTERISTICS
++                        and "notify" in characteristic.properties
++                    ):
++                        await client.start_notify(
++                            characteristic, self._lywsd03mmc_on_frame
++                        )
++                await self._async_read_lywsd03mmc_device(client)
++            self._lywsd03mmc_battery = (
++                await client.read_gatt_char(self.LYWSD03MMC_BATTERY_CHARACTERISTIC)
++            )[0]
++            self._lywsd03mmc_stored = (
++                time.monotonic(),
++                bytes(await client.read_gatt_char(self.LYWSD03MMC_VALUES_CHARACTERISTIC)),
++            )
++            details = getattr(ble_device, "details", None)
++            self._lywsd03mmc_rssi = (
++                details.get("props", {}).get("RSSI") if isinstance(details, dict) else None
++            )
++        except (BleakError, TimeoutError) as error:
++            if not self._lywsd03mmc_failure_logged:
++                _LOGGER.warning(
++                    "%s: could not read the sensor: %s: %s",
++                    ble_device.address,
++                    type(error).__name__,
++                    error,
++                )
++                self._lywsd03mmc_failure_logged = True
++                self._lywsd03mmc_failed_since = time.monotonic()
++            await self.async_close()
++            return self._lywsd03mmc_update()
++        if self._lywsd03mmc_failure_logged:
++            _LOGGER.info(
++                "%s: reads the sensor again after %.0f s without one",
++                ble_device.address,
++                time.monotonic() - self._lywsd03mmc_failed_since,
++            )
++            self._lywsd03mmc_failure_logged = False
++        if self.LYWSD03MMC_MODE == "polled":
++            await self._async_wait_lywsd03mmc_frame(since)
++            await self.async_close()
++        elif connected_now:
++            await self._async_wait_lywsd03mmc_frame(0)
++        return self._lywsd03mmc_update()
++
+     def poll_needed(
+         self, service_info: BluetoothServiceInfo, last_poll: float | None
+     ) -> bool:
+@@ -2722,6 +3156,19 @@
+         device is working and online. If 24 hours has passed, it may be a good
+         time to poll the device.
+         """
++        if self.device_id == 0x055B and (self.pending or self.poll_for_values):
++            # A LYWSD03MMC on stock firmware 1.0.0_0109 or newer sends no payload
++            # frame: its values are read over its open GATT service instead. The
++            # interval is kept here because the caller's last_poll argument has
++            # changed meaning between Home Assistant versions
++            if self.LYWSD03MMC_MODE == "connected" and not self.lywsd03mmc_connected:
++                # A sensor whose connection is gone is asked again at once
++                return True
++            return (
++                self._lywsd03mmc_last_poll is None
++                or time.monotonic() - self._lywsd03mmc_last_poll
++                > self.LYWSD03MMC_POLL_INTERVAL
++            )
+         if self.pending:
+             # Never need to poll if we are pending as we don't even know what
+             # kind of device we are
+@@ -2736,6 +3183,20 @@
+         """
+         Poll the device to retrieve any values we can't get from passive listening.
+         """
++        if self.device_id == 0x055B:
++            self._lywsd03mmc_last_poll = time.monotonic()
++            if self._lywsd03mmc_polling:
++                # Another read of the sensor is on its way. The sensor accepts
++                # a connection only now and then, and two at once would end
++                # each other: this read answers with what is known, and the
++                # other reaches the host through its own caller
++                return self._lywsd03mmc_update()
++            self._lywsd03mmc_polling = True
++            try:
++                return await self._async_poll_lywsd03mmc(ble_device)
++            finally:
++                self._lywsd03mmc_polling = False
++
+         if self.device_id in [0x03BC, 0x0098]:
+             client = await establish_connection(
+                 BleakClient, ble_device, ble_device.address
+--- a/src/xiaomi_ble/const.py
++++ b/src/xiaomi_ble/const.py
+@@ -116,3 +116,23 @@
+ 
+     # Pressure Not Present Duration
+     PRESSURE_NOT_PRESENT_DURATION = "pressure_not_present_duration"
++
++    # LYWSD03MMC on stock firmware: the pair it stores, moved once an hour
++    STORED_TEMPERATURE = "stored_temperature"
++
++    STORED_HUMIDITY = "stored_humidity"
++
++    # LYWSD03MMC: fields of the fourteen-byte log frame it replays
++    LOG_COUNTER = "log_counter"
++
++    LOG_TIMER = "log_timer"
++
++    LOG_TEMPERATURE = "log_temperature"
++
++    LOG_HUMIDITY = "log_humidity"
++
++    LOG_UNKNOWN = "log_unknown"
++
++    # LYWSD03MMC: five-byte frames received since Home Assistant started
++    FRAMES = "frames"
++    CONNECTION = "connection"
