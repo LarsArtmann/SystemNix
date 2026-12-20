@@ -1558,6 +1558,11 @@ in
         # and updates the declared zones by id at every start, and a zone
         # made in the interface stays until Nix declares it.
         zones.enable = true;
+        # The kitchen's Xiaomi temperature and humidity monitor on one
+        # Bluetooth connection: every value it pushes is an entity as the
+        # frame arrives. The other mode, polled every five minutes, is the
+        # switch to flip once the readings are trusted (mode, pollIntervalSeconds).
+        xiaomiMonitor.enable = true;
         # Home Assistant's stricter zone logic (labs preview): a device is
         # inside a zone only while its whole GPS accuracy circle fits
         # inside, and outside once the circle no longer touches it, so a
