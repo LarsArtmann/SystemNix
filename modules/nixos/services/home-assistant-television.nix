@@ -513,6 +513,12 @@ _: {
                     television.connect()
                     records = television.ours(old)
                     if records:
+                        # From the deletion on, Home Assistant is down: a
+                        # running integration would ask to pair again, with
+                        # a prompt on the screen.
+                        if options.around_service:
+                            run(["systemctl", "stop", options.around_service], 180)
+                            held = True
                         television.delete([record["_id"] for record in records])
                         if television.ours(old):
                             raise TelevisionUnavailable("the pairing record survived its deletion")
@@ -521,12 +527,10 @@ _: {
                         f"{error}; nothing was forgotten and the key stays "
                         "(run with --forget again when the television answers)"
                     )
+                    release()
                     return 0
                 finally:
                     television.close()
-                if options.around_service:
-                    run(["systemctl", "stop", options.around_service], 180)
-                    held = True
                 key = secrets.token_hex(16)
                 write_private(key_file, key + "\n", owner)
                 if receipt.exists():
