@@ -81,21 +81,31 @@ _: {
         Usage: python home-assistant-television.py <config dir> --host <address> --identity <key file>
                  --fingerprint <SHA256:...> --title <name> --permissions <A,B,C>
                  --ssh <path> --keyscan <path> --keygen <path> [--around-service <unit>]
+                 [--hello <host:port>] [--forget]
 
         The step keeps one client key under <config dir>/television. While the
         television has no pairing record for that key, the step proves the
         television's host key, writes the record into its pairing store over
         SSH (as the service that owns the store) and keeps a receipt. With the
         receipt in place it puts the config entry into Home Assistant's
-        config-entry store: added once, and carrying the key from then on. A
-        television that does not answer changes nothing there.
+        config-entry store: added once, and carrying the key and the
+        television's device id from then on. A television that does not answer
+        changes nothing there.
+
+        --forget starts over: the record of the current key is deleted on the
+        television, a new key is made and the flow above runs again. For a key
+        that left this machine.
         """
 
         import argparse
+        import base64
         import json
         import os
+        import re
         import secrets
         import shlex
+        import socket
+        import struct
         import subprocess
         import sys
         import tempfile
@@ -200,6 +210,26 @@ _: {
                 if not self.knows(profile["clientKey"]):
                     raise TelevisionUnavailable("the pairing record did not land in the store")
 
+            def ours(self, key):
+                """The pairing records that carry our key.
+
+                The television signs a record it is given with the identity of
+                its own remote application (read on the television on
+                2026-12-20), so the key is the only field that tells ours
+                from LG's: a key made here is 128 bits of chance and matches
+                nothing else.
+                """
+                return [profile for profile in self.profiles() if profile.get("clientKey") == key]
+
+            def delete(self, identities):
+                answer = self.luna("luna://com.palm.db/del", {"ids": identities})
+                if not answer.get("returnValue"):
+                    raise TelevisionUnavailable(
+                        "the television refused to delete a pairing record ("
+                        + str(answer.get("errorText", answer.get("errorCode")))
+                        + ")"
+                    )
+
             def connect(self):
                 """Prove the television's host key, then open the SSH command line."""
                 scan = run(
@@ -242,6 +272,110 @@ _: {
                     self.scratch.cleanup()
 
 
+        class Hello:
+            """One websocket to the television, long enough for its hello and the answer."""
+
+            def __init__(self, address, port, timeout):
+                self.connection = socket.create_connection((address, port), timeout=timeout)
+                self.connection.settimeout(timeout)
+                key = base64.b64encode(secrets.token_bytes(16)).decode()
+                self.connection.sendall(
+                    (
+                        "GET / HTTP/1.1\r\nHost: "
+                        + address
+                        + ":"
+                        + str(port)
+                        + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: "
+                        + key
+                        + "\r\nSec-WebSocket-Version: 13\r\n\r\n"
+                    ).encode()
+                )
+                self.buffer = b""
+                while b"\r\n\r\n" not in self.buffer:
+                    self.buffer += self.take()
+                head, _, self.buffer = self.buffer.partition(b"\r\n\r\n")
+                status = head.split(b"\r\n")[0]
+                if b" 101 " not in status:
+                    raise TelevisionUnavailable(
+                        "the television refused the websocket: " + status.decode(errors="replace")
+                    )
+
+            def take(self):
+                piece = self.connection.recv(65536)
+                if not piece:
+                    raise TelevisionUnavailable("the television closed the connection")
+                return piece
+
+            def exactly(self, count):
+                while len(self.buffer) < count:
+                    self.buffer += self.take()
+                wanted, self.buffer = self.buffer[:count], self.buffer[count:]
+                return wanted
+
+            def send(self, text, opcode=0x1):
+                payload = text.encode() if isinstance(text, str) else text
+                mask = secrets.token_bytes(4)
+                length = len(payload)
+                if length < 126:
+                    header = bytes([0x80 | opcode, 0x80 | length])
+                elif length < 65536:
+                    header = bytes([0x80 | opcode, 0x80 | 126]) + struct.pack("!H", length)
+                else:
+                    header = bytes([0x80 | opcode, 0x80 | 127]) + struct.pack("!Q", length)
+                hidden = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+                self.connection.sendall(header + mask + hidden)
+
+            def receive(self):
+                """The next message; a ping is answered and skipped."""
+                while True:
+                    first, second = self.exactly(2)
+                    final, kind = bool(first & 0x80), first & 0x0F
+                    length = second & 0x7F
+                    if length == 126:
+                        length = struct.unpack("!H", self.exactly(2))[0]
+                    elif length == 127:
+                        length = struct.unpack("!Q", self.exactly(8))[0]
+                    mask = self.exactly(4) if second & 0x80 else b""
+                    payload = self.exactly(length)
+                    if mask:
+                        payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+                    if kind == 0x9:
+                        self.send(payload, 0xA)
+                        continue
+                    if kind == 0x8:
+                        raise TelevisionUnavailable("the television closed the websocket")
+                    if final:
+                        return payload.decode()
+
+            def close(self):
+                try:
+                    self.send(b"", 0x8)
+                except OSError:
+                    pass
+                self.connection.close()
+
+        def device_uuid(address):
+            """The television's device UUID, from the hello every client sends first.
+
+            The hello needs no key. The UUID is what Home Assistant's own
+            pairing flow puts into the config entry as its unique id; without
+            it the integration makes an entity without one, named
+            "unnamed_device" (the first pairing, 2026-12-19).
+            """
+            host, _, port = address.rpartition(":")
+            connection = Hello(host or address, int(port or 3000), 8)
+            try:
+                connection.send(json.dumps({"id": "hello", "type": "hello", "payload": {}}))
+                answer = json.loads(connection.receive())
+            finally:
+                connection.close()
+            if answer.get("type") != "hello":
+                raise TelevisionUnavailable("the television answered " + str(answer.get("type")) + " to the hello")
+            uuid = str(answer.get("payload", {}).get("deviceUUID", ""))
+            if not re.fullmatch(r"[0-9a-fA-F-]{36}", uuid):
+                raise TelevisionUnavailable("the hello names no device UUID")
+            return uuid
+
         def read_store(store):
             """Home Assistant's config-entry store, or the empty one; anything else is an error."""
             if not store.exists():
@@ -260,8 +394,8 @@ _: {
             return document
 
 
-        def seed(document, host, key, title):
-            """The config entry, added once and carrying the key; what changed, or nothing."""
+        def seed(document, host, key, title, uuid):
+            """The config entry, added once and carrying the key and the television's device id; what changed, or nothing."""
             entries = document["data"]["entries"]
             mine = [
                 entry
@@ -286,18 +420,22 @@ _: {
                         "source": "user",
                         "subentries": [],
                         "title": title,
-                        "unique_id": None,
+                        "unique_id": uuid or None,
                         "version": 1,
                     }
                 )
                 return "the config entry was added"
-            changed = ""
+            changed = []
             for entry in mine:
                 if entry["data"].get("client_secret") != key:
                     entry["data"]["client_secret"] = key
                     entry["modified_at"] = now
-                    changed = "the config entry now carries the television's key"
-            return changed
+                    changed.append("the config entry now carries the television's key")
+                if uuid and entry.get("unique_id") != uuid:
+                    entry["unique_id"] = uuid
+                    entry["modified_at"] = now
+                    changed.append("the config entry now carries the television's device id")
+            return "; ".join(changed)
 
 
         def main(argv):
@@ -312,6 +450,15 @@ _: {
             parser.add_argument("--keyscan", required=True)
             parser.add_argument("--keygen", required=True)
             parser.add_argument("--around-service")
+            parser.add_argument(
+                "--hello",
+                help="address and port of the television's websocket (default: the host, port 3000)",
+            )
+            parser.add_argument(
+                "--forget",
+                action="store_true",
+                help="start the pairing over: delete our record on the television, make a new key, pair again",
+            )
             options = parser.parse_args(argv[1:])
 
             config_dir = Path(options.config_dir)
@@ -324,11 +471,71 @@ _: {
             os.chown(state, owner.st_uid, owner.st_gid)
             key_file = state / "client_key"
             receipt = state / "registered_key"
+            uuid_file = state / "device_uuid"
+            uuid = uuid_file.read_text().strip() if uuid_file.exists() else ""
             key = key_file.read_text().strip() if key_file.exists() else ""
             if not key:
                 key = secrets.token_hex(16)
                 write_private(key_file, key + "\n", owner)
                 note("a client key was made for the television")
+
+            def remember_uuid():
+                """Read the device id once and keep it; a television that is off gives another chance."""
+                nonlocal uuid
+                try:
+                    read = device_uuid(options.hello or options.host + ":3000")
+                except (TelevisionUnavailable, OSError, ValueError) as error:
+                    note(f"the device id of the television was not read ({error}); the next run tries again")
+                    return
+                if read != uuid:
+                    uuid = read
+                    write_private(uuid_file, uuid + "\n", owner)
+                    note("the device id of the television was read")
+
+            # Home Assistant is stopped only while its store is written, or
+            # from the moment its old key is deleted on the television: a
+            # running integration would ask to pair again, with a prompt on
+            # the screen. `held` says whether it has to be started again.
+            held = False
+
+            def release():
+                nonlocal held
+                if held:
+                    run(["systemctl", "start", options.around_service], 180)
+                    held = False
+
+            if options.forget:
+                # A key that left this machine is no good any more: its record
+                # goes first, then the flow below makes a new key and pairs again.
+                old = key
+                television = Television(options)
+                try:
+                    television.connect()
+                    records = television.ours(old)
+                    if records:
+                        television.delete([record["_id"] for record in records])
+                        if television.ours(old):
+                            raise TelevisionUnavailable("the pairing record survived its deletion")
+                except TelevisionUnavailable as error:
+                    note(
+                        f"{error}; nothing was forgotten and the key stays "
+                        "(run with --forget again when the television answers)"
+                    )
+                    return 0
+                finally:
+                    television.close()
+                if options.around_service:
+                    run(["systemctl", "stop", options.around_service], 180)
+                    held = True
+                key = secrets.token_hex(16)
+                write_private(key_file, key + "\n", owner)
+                if receipt.exists():
+                    receipt.unlink()
+                uuid = ""
+                note(
+                    f"{len(records)} pairing record(s) of the old key were deleted from the "
+                    "television's store; a new key was made"
+                )
 
             if not receipt.exists() or receipt.read_text().strip() != key:
                 television = Television(options)
@@ -354,6 +561,7 @@ _: {
                         )
                         note("the pairing record was written into the television's store")
                 except TelevisionUnavailable as error:
+                    release()
                     note(
                         f"{error}; the television is not paired now, Home Assistant goes without it "
                         "and the next run tries again"
@@ -362,23 +570,29 @@ _: {
                 finally:
                     television.close()
                 write_private(receipt, key + "\n", owner)
+                uuid = ""
+            if not uuid:
+                remember_uuid()
 
             store = config_dir / ".storage" / STORE_KEY
             document = read_store(store)
             if document is None:
+                release()
                 return 1
-            changed = seed(document, options.host, key, options.title)
+            changed = seed(document, options.host, key, options.title, uuid)
             if not changed:
+                release()
                 return 0
             if options.around_service:
                 # Home Assistant keeps the store in memory while it runs: it is stopped
                 # for the write and started after it.
                 run(["systemctl", "stop", options.around_service], 180)
+                held = True
             store.parent.mkdir(parents=True, exist_ok=True)
             write_private(store, json.dumps(document, indent=2) + "\n", owner)
             note(changed)
+            release()
             if options.around_service:
-                run(["systemctl", "start", options.around_service], 180)
                 note(f"{options.around_service} was stopped and started to load it")
             return 0
 
