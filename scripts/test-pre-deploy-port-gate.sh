@@ -244,6 +244,22 @@ proc_fixture 6002 1000 "/user.slice/user-1000.slice/session-12.scope"
 expect "cgroup of a login session" "$(port_gate_unit 6002)" "session-12.scope"
 ok "cgroup reader: units, scopes and no-unit paths read"
 
+# 14b. The manager comes from the cgroup, never from the uid: a NixOS system
+#      service runs as a dedicated non-root user and is still a system unit
+#      (a uid==0 rule labelled it user on 2026-12-20 and refused all 41
+#      deployed services as "a process in no unit").
+proc_fixture 7001 954 "/system.slice/ai-meter.service"
+expect "manager of a non-root system unit" "$(port_gate_manager 7001)" "system"
+proc_fixture 7002 1000 "/user.slice/user-1000.slice/user@1000.service/app.slice/nextd.service"
+expect "manager of a user unit" "$(port_gate_manager 7002)" "user"
+reset_gate
+printf 'LISTEN 0 128 127.0.0.1:8124 0.0.0.0:* users:(("ai-meter",pid=7001,fd=7))\n' >"$scratch/listeners/8124.listeners"
+: >"$sysdir/ai-meter.service"
+out="$(port_gate_holders 8124)"
+expect "non-root system holder" "$out" 'system|ai-meter.service|7001|954'
+expect "non-root system holder passes the verdict" "$(verdict_of "$out")" "PASS"
+ok "manager from cgroup: non-root system services read as system units"
+
 # 15. The holder reader over a stubbed ss: owner pids resolve, a line
 #     without an owner is unknown, a pid gone meanwhile is gone.
 reset_gate
@@ -336,4 +352,4 @@ out="$(bash "$scratch/strict.sh" 2>&1)"
 expect "strict discipline" "$out" "strict-ok"
 ok "set -Eeuo pipefail: ordinary outcomes do not exit the gate"
 
-echo "pre-deploy-port-gate selftest: ${#PASS[@]} of 20 checks passed"
+echo "pre-deploy-port-gate selftest: ${#PASS[@]} of 21 checks passed"
