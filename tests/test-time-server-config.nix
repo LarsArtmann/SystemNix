@@ -213,7 +213,9 @@ let
         failures {
           services.time-server.client.enable = true;
           services.timesyncd.enable = false;
-        } == [ "time-server: `client.enable` names the servers of systemd-timesyncd and adds its re-anchor timer; a host that keeps time with another daemon lists its servers there (services.timesyncd.enable is off)" ];
+        } == [
+          "time-server: `client.enable` names the servers of systemd-timesyncd and adds its re-anchor timer; a host that keeps time with another daemon lists its servers there (services.timesyncd.enable is off)"
+        ];
     }
     {
       name = "server-without-firewall-refused";

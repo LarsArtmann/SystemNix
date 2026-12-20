@@ -17,6 +17,11 @@
 #   4. bank-sync.enable=false: nothing exists at all.
 #   5. Enabling archival with paperless disabled fails the coupling
 #      assertion (the mint needs the paperless DB).
+#   6. (2026-12-20) The Qonto import is timer-driven, never a job of the
+#      switch transaction: the timer is wanted by timers.target, the unit
+#      by the timer alone, and it opens the database only through its gate
+#      (the stamp ExecCondition, the wait for bank-sync.service, the stamp
+#      ExecStartPost). The stage copy stays in the boot transaction.
 {
   pkgs,
   inputs,
@@ -142,6 +147,17 @@ let
   envFiles = oneshot.serviceConfig.EnvironmentFile;
   mint = archivalOn.systemd.services.bank-sync-paperless-token;
 
+  # 6: the Qonto import's wiring (the gate script itself is driven by
+  # scripts/test-bank-sync-qonto-import-gate.sh; this pins that the unit
+  # stands behind it).
+  qontoImport = archivalOn.systemd.services.bank-sync-qonto-import;
+  qontoTimer = archivalOn.systemd.timers.bank-sync-qonto-import;
+  qontoStage = archivalOn.systemd.services.bank-sync-qonto-stage;
+  qontoStageNames = "technologies_gmbh.csv holding_gmbh.csv technologies_gmbh_full_2025-02-24.csv holding_gmbh_full_2025-02-24.csv";
+  qontoGateExe = builtins.head (
+    lib.splitString " check " qontoImport.serviceConfig.ExecCondition
+  );
+
   cases = [
     {
       # The SCA token.env drop-in was RETIRED with the poison law
@@ -247,6 +263,48 @@ let
         && !(archivalPaperlessOff.systemd.services ? "bank-sync-paperless")
         && !(archivalPaperlessOff.systemd.services ? "bank-sync-paperless-token")
         && !(archivalPaperlessOff.systemd.timers ? "bank-sync-paperless");
+    }
+    {
+      # The import used to sit in multi-user.target's want set, so every
+      # switch started it beside the restarting daemon (SQLITE_BUSY on the
+      # second file, 2026-12-19 23:43; 16 min until its timeout while the
+      # 03:06 activation of 2026-12-20 waited).
+      name = "qonto-import-is-timer-driven-never-in-the-switch-transaction";
+      pass =
+        qontoImport.wantedBy == [ "bank-sync-qonto-import.timer" ]
+        && !(builtins.elem "multi-user.target" qontoImport.wantedBy)
+        && qontoTimer.wantedBy == [ "timers.target" ]
+        && qontoTimer.timerConfig.OnBootSec == "15min"
+        && qontoTimer.timerConfig.OnCalendar == "*-*-* 07:00:00"
+        && !(qontoTimer.timerConfig ? Persistent);
+    }
+    {
+      # The import never pulls the daemon in, is ordered after it, and
+      # reaches the database only through the gate: the ExecCondition (the
+      # stamp, then the wait for bank-sync.service) and the stamp-writing
+      # ExecStartPost are the same program over the same stage dir and the
+      # same four files, or a stamp would not skip what it recorded.
+      name = "qonto-import-gated-by-stamp-and-daemon-readiness";
+      pass =
+        !(builtins.elem "bank-sync.service" qontoImport.wants)
+        && builtins.elem "bank-sync.service" qontoImport.after
+        && lib.hasInfix "bank-sync-qonto-import-gate/bin/bank-sync-qonto-import-gate" qontoGateExe
+        && lib.hasSuffix
+          " check /mnt/pool/services/bank-sync/qonto-import 300 ${qontoStageNames}"
+          qontoImport.serviceConfig.ExecCondition
+        && lib.hasPrefix qontoGateExe qontoImport.serviceConfig.ExecStartPost
+        && lib.hasSuffix
+          " stamp /mnt/pool/services/bank-sync/qonto-import ${qontoStageNames}"
+          qontoImport.serviceConfig.ExecStartPost;
+    }
+    {
+      # The stage copy stays in the boot transaction: a cheap root copy
+      # that makes the CSVs bank-sync-readable, and the import's
+      # ConditionPathExists names its files.
+      name = "qonto-stage-still-runs-in-the-boot-transaction";
+      pass =
+        builtins.elem "multi-user.target" qontoStage.wantedBy
+        && builtins.elem "bank-sync-qonto-import.service" qontoStage.before;
     }
   ];
 
