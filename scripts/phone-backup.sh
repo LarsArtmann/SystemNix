@@ -90,6 +90,7 @@ HASH="${PHONE_BACKUP_HASH:-1}"
 LINK="${PHONE_BACKUP_LINK:-1}"
 APKS="${PHONE_BACKUP_APKS:-0}"
 STALL_SECONDS="${PHONE_BACKUP_STALL_SECONDS:-300}"
+LIST_SECONDS="${PHONE_BACKUP_LIST_SECONDS:-900}"
 SAMPLE_SECONDS="${PHONE_BACKUP_SAMPLE_SECONDS:-10}"
 BATCH_FILES="${PHONE_BACKUP_BATCH_FILES:-200}"
 FREE_BYTES_IN="${PHONE_BACKUP_FREE_BYTES:-}"
@@ -126,6 +127,7 @@ Options (each one is also the environment variable named beside it):
   --no-link              PHONE_BACKUP_LINK=0          do not reuse the previous run's unchanged files as hard links
   --apks                 PHONE_BACKUP_APKS=1          also copy the APKs of the user apps (_meta/apks/)
   --stall-seconds N      PHONE_BACKUP_STALL_SECONDS   a batch that writes nothing for N seconds is stopped (default 300)
+  --list-seconds N       PHONE_BACKUP_LIST_SECONDS    a listing of the phone that says nothing for N seconds is stopped (default 900)
   --help                 this text
 
 Exit codes: 0 every file the phone lists is on the pool with its size; 1
@@ -186,6 +188,12 @@ while [ "$#" -gt 0 ]; do
     shift 2
     ;;
   --stall-seconds=*) STALL_SECONDS="${1#*=}"; shift ;;
+  --list-seconds)
+    need_arg "$@"
+    LIST_SECONDS="$2"
+    shift 2
+    ;;
+  --list-seconds=*) LIST_SECONDS="${1#*=}"; shift ;;
   -h | --help)
     usage
     exit 0
@@ -209,8 +217,10 @@ START_SECONDS=$SECONDS
 LOG_DIR="${PHONE_BACKUP_LOG_DIR:-${HOME:-/tmp}/.cache/phone-backup}"
 mkdir -p -- "$LOG_DIR" 2>/dev/null || LOG_DIR="$(mktemp -d)"
 LOG="${PHONE_BACKUP_LOG:-$LOG_DIR/phone-backup-$RUN_ID.log}"
-# The phone's stderr of the last find on it (phone_find).
+# What the phone printed and said during the last command of it that was
+# kept (phone_run).
 CHILD_ERR="$LOG_DIR/children-$RUN_ID.err"
+CHILD_OUT="$LOG_DIR/children-$RUN_ID.out"
 
 # ---- state of the run ----
 # The phone's current listing (path relative to the shared storage -> size,
@@ -363,12 +373,24 @@ phone_prop() {
 }
 
 # One find on the phone: its first argument is the path, the rest the
-# expression, and the answer comes NUL-separated. What the phone says while
-# listing is kept in CHILD_ERR for note_refusals: the phone's stderr comes
-# back apart from its stdout, which `-T` (no terminal) asks for.
+# expression, and the answer comes NUL-separated in CHILD_OUT. What the phone
+# says while listing is kept in CHILD_ERR for note_refusals: the phone's stderr
+# comes back apart from its stdout, which `-T` (no terminal) asks for.
 phone_find() {
-  : >"$CHILD_ERR"
-  adb_cli shell -T "find $(sq "$1") ${*:2}" </dev/null 2>"$CHILD_ERR" || true
+  local status=0
+  phone_run "$CHILD_OUT" "$CHILD_ERR" shell -T "find $(sq "$1") ${*:2}" || status=$?
+  [ "$status" -ne 99 ] || listing_stalled "$1"
+}
+
+# What ends a listing of the phone that stopped answering: a listing that is
+# not whole must be neither judged nor copied from. In a run directory the
+# stop is written down like any other; without one it is only said.
+listing_stalled() {
+  local what="the phone stopped answering while $1 was listed (nothing for ${LIST_SECONDS}s)"
+  if [ -n "$README" ]; then finish_stopped "$what" 1; fi
+  say ""
+  say "STOPPED: $what. Run the same command again."
+  exit 1
 }
 
 # What the phone said during the last phone_find.
