@@ -106,36 +106,40 @@ _: {
             description = "Buttons that call homeassistant.toggle.";
           };
           scripts = lib.mkOption {
-            type = lib.types.listOf (lib.types.submodule {
-              options = {
-                entity = lib.mkOption {
-                  type = lib.types.strMatching "script\\.[a-z0-9_]+";
-                  description = "A script of Home Assistant.";
+            type = lib.types.listOf (
+              lib.types.submodule {
+                options = {
+                  entity = lib.mkOption {
+                    type = lib.types.strMatching "script\\.[a-z0-9_]+";
+                    description = "A script of Home Assistant.";
+                  };
+                  label = lib.mkOption {
+                    type = lib.types.str;
+                    default = "";
+                    description = "The words on the button.";
+                  };
                 };
-                label = lib.mkOption {
-                  type = lib.types.str;
-                  default = "";
-                  description = "The words on the button.";
-                };
-              };
-            });
+              }
+            );
             default = [ ];
             description = "Buttons that run a script.";
           };
           announce = lib.mkOption {
-            type = lib.types.nullOr (lib.types.submodule {
-              options = {
-                script = lib.mkOption {
-                  type = lib.types.strMatching "script\\.[a-z0-9_]+";
-                  description = "The script that speaks; it takes the text as message.";
+            type = lib.types.nullOr (
+              lib.types.submodule {
+                options = {
+                  script = lib.mkOption {
+                    type = lib.types.strMatching "script\\.[a-z0-9_]+";
+                    description = "The script that speaks; it takes the text as message.";
+                  };
+                  label = lib.mkOption {
+                    type = lib.types.str;
+                    default = "Say something";
+                    description = "The words on the button.";
+                  };
                 };
-                label = lib.mkOption {
-                  type = lib.types.str;
-                  default = "Say something";
-                  description = "The words on the button.";
-                };
-              };
-            });
+              }
+            );
             default = null;
             description = "A text field that speaks its text on a speaker.";
           };
