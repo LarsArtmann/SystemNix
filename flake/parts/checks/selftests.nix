@@ -1056,8 +1056,9 @@
               grep -q "\"client_secret\": \"$newkey\"" "$scratch/first/.storage/core.config_entries"
               grep -q -- "luna://com.palm.db/del" "$LOG"
               test "$(grep -c '^systemctl start home-assistant.service$' "$LOG")" = 1
-              test "$(grep -n '^systemctl stop' "$LOG" | cut -d: -f1)" -lt "$(grep -n 'com.palm.db/del' "$LOG" | cut -d: -f1)"
-              test "$(grep -n 'com.palm.db/del' "$LOG" | cut -d: -f1)" -lt "$(grep -n '^systemctl start' "$LOG" | cut -d: -f1)"
+              # The fake logs two lines per SSH call (the call and its answer): the first deletion.
+              test "$(grep -n '^systemctl stop' "$LOG" | cut -d: -f1)" -lt "$(grep -n 'com.palm.db/del' "$LOG" | head -n 1 | cut -d: -f1)"
+              test "$(grep -n 'com.palm.db/del' "$LOG" | head -n 1 | cut -d: -f1)" -lt "$(grep -n '^systemctl start' "$LOG" | cut -d: -f1)"
 
               # Starting over against a television that does not answer: nothing was
               # forgotten, the key stays, Home Assistant is not touched.
