@@ -2901,6 +2901,42 @@ _: {
         '';
       };
 
+      options.services.home-assistant.xiaomiMonitor = {
+        enable = lib.mkEnableOption ''
+          the reading of the Xiaomi temperature and humidity monitor
+          (LYWSD03MMC) through the xiaomi_ble integration: the patched
+          library and integration keep one Bluetooth connection to the
+          sensor, and every value it pushes and every point it answers
+          becomes an entity of Home Assistant
+        '';
+
+        mode = lib.mkOption {
+          type = lib.types.enum [
+            "connected"
+            "polled"
+          ];
+          default = "connected";
+          description = ''
+            connected keeps one connection to the sensor and shows every
+            frame it pushes as the frame arrives; polled connects for one
+            read every pollIntervalSeconds and lets go in between, which
+            costs the battery far less
+          '';
+        };
+
+        pollIntervalSeconds = lib.mkOption {
+          type = lib.types.nullOr lib.types.ints.positive;
+          default = null;
+          description = ''
+            How often the battery and the stored pair of the sensor are
+            read on the open connection (mode connected), or how often the
+            sensor is connected for one read (mode polled). null keeps the
+            default of the mode: sixty seconds connected, three hundred
+            polled
+          '';
+        };
+      };
+
       options.services.home-assistant.displays = {
         enable = lib.mkEnableOption ''
           the display sensors: what the monitor and the TV are doing, read
@@ -3087,6 +3123,26 @@ _: {
           {
             assertion = builtins.elem "xiaomi_ble" cfg.extraComponents;
             message = "services.home-assistant: extraComponents must carry \"xiaomi_ble\": it is the integration that reads the owner's Bluetooth temperature and humidity sensor. The config gate proves that every entry of the list loads, not that this one is in it, so a list written without it silences the sensor and no gate turns red";
+          }
+          {
+            # The way the monitor is read reaches the sensor's library through
+            # the environment of the unit: the library reads it when imported
+            assertion =
+              !cfg.xiaomiMonitor.enable
+              || builtins.any (
+                line: lib.hasPrefix "XIAOMI_BLE_LYWSD03MMC_MODE=${cfg.xiaomiMonitor.mode}" line
+              ) config.systemd.services.home-assistant.serviceConfig.Environment;
+            message = "services.home-assistant.xiaomiMonitor: the unit of Home Assistant does not hand the mode to Home Assistant (XIAOMI_BLE_LYWSD03MMC_MODE is missing from its Environment)";
+          }
+          {
+            assertion =
+              !cfg.xiaomiMonitor.enable
+              || cfg.xiaomiMonitor.pollIntervalSeconds == null
+              || builtins.any (
+                line:
+                lib.hasPrefix "XIAOMI_BLE_LYWSD03MMC_INTERVAL=${toString cfg.xiaomiMonitor.pollIntervalSeconds}" line
+              ) config.systemd.services.home-assistant.serviceConfig.Environment;
+            message = "services.home-assistant.xiaomiMonitor: the unit of Home Assistant does not hand the poll interval to Home Assistant";
           }
           {
             assertion = !(cfg.config ? http) || cfg.config.http == null;
@@ -3336,6 +3392,17 @@ _: {
             (harden { MemoryMax = "1G"; })
             (serviceDefaults { })
             ioTier.background
+            # How the xiaomi_ble integration reads the monitor. The patched
+            # library reads both when it is imported, so a change takes
+            # effect with the restart that the switch gives a changed unit.
+            (lib.optionalAttrs cfg.xiaomiMonitor.enable {
+              Environment = [
+                "XIAOMI_BLE_LYWSD03MMC_MODE=${cfg.xiaomiMonitor.mode}"
+              ]
+              ++ lib.optionals (cfg.xiaomiMonitor.pollIntervalSeconds != null) [
+                "XIAOMI_BLE_LYWSD03MMC_INTERVAL=${toString cfg.xiaomiMonitor.pollIntervalSeconds}"
+              ];
+            })
           ];
         };
 
