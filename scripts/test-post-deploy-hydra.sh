@@ -145,6 +145,7 @@ expect_lines "jobsets named" "$(gauges_of "$LIB" "$scratch/named")" \
 
 write_gauges "$scratch/unnamed" $((NOW - 30)) 1 0
 expect_lines "jobsets not named" "$(gauges_of "$LIB" "$scratch/unnamed")" \
+  "PASS	Hydra gauges - 30s old (budget 900s)" \
   "FAIL	Hydra jobsets - 1 whose last evaluation failed (the collector named none: the file carries no hydra_jobset_error series): a repository that cannot be fetched"
 
 # 6. the age boundary: the budget itself passes, one second past it fails,

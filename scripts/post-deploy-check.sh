@@ -918,6 +918,18 @@ check_local "Gatus" "9410" "/" "200" "" 2>/dev/null || true
 check_local "Gatus Alert Relay" "9411" "/healthz" "200" "forwarded" 2>/dev/null || true
 
 check_local "DNS Blocker" "9090" "/health" "200" "" 2>/dev/null || true
+# A /health that does not answer 200 has had one cause since 2026-12-16:
+# the tracking database of the daemon is read-only (its files were turned
+# 0444 by an interactive command) and it logs that every 100 s. The
+# daemon's own words go under the FAIL, so the line names the cause
+# instead of a bare status (2026-12-20). The journal read is guarded: no
+# matching line is an ordinary outcome, never an exit.
+if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://localhost:9090/health" 2>/dev/null)" != "200" ]; then
+  dnsblockd_cause="$(journalctl -u dnsblockd.service --since '-15 min' --no-pager -o cat 2>/dev/null | grep -E 'not writable|permission denied|read-only file system' | tail -n 1 || true)"
+  if [ -n "${dnsblockd_cause:-}" ]; then
+    echo "     ↳ the daemon's own journal (last 15 min): ${dnsblockd_cause:0:240}"
+  fi
+fi
 
 # quotaboard (ALWAYS-ON user unit since 2026-11-25: it backs the
 # quotaboard.home.lan vHost and the DMS bar widget, so a refusal here is a
