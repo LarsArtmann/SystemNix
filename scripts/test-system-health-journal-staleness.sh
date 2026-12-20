@@ -292,13 +292,14 @@ if [ "$(grep -c '^          JOURNAL_PROBE_ERRORS=1$' "$MODULE")" -eq 1 ]; then o
 
 # ── The probe function ──────────────────────────────────────────────────
 # It must hand the consume a bare timestamp (the field name stripped) and
-# nothing on failure. Driven with a fake journalctl on the PATH.
+# nothing on failure. Driven with a fake journalctl on the PATH. The stub's
+# shebang names the running bash: a build sandbox has no /usr/bin/env.
 probe_dir="$WORK/probe"
 mkdir -p "$probe_dir/bin" "$probe_dir/walk"
-cat >"$probe_dir/bin/journalctl" <<'STUB'
-#!/usr/bin/env bash
-printf '%s\n' "__CURSOR=s=abc" "__REALTIME_TIMESTAMP=1797773551157284" "__MONOTONIC_TIMESTAMP=123"
-STUB
+{
+  printf '#!%s\n' "$BASH"
+  printf '%s\n' 'printf "%s\n" "__CURSOR=s=abc" "__REALTIME_TIMESTAMP=1797773551157284" "__MONOTONIC_TIMESTAMP=123"'
+} >"$probe_dir/bin/journalctl"
 chmod +x "$probe_dir/bin/journalctl"
 {
   echo "set -euo pipefail"
@@ -311,10 +312,10 @@ if PATH="$probe_dir/bin:$PATH" bash "$probe_dir/run.sh" 2>"$probe_dir/stderr" &&
 else
   bad "probe: the probe did not hand over the bare __REALTIME_TIMESTAMP (got '$(cat "$probe_dir/walk/journal-tail" 2>/dev/null)')"
 fi
-cat >"$probe_dir/bin/journalctl" <<'STUB'
-#!/usr/bin/env bash
-exit 1
-STUB
+{
+  printf '#!%s\n' "$BASH"
+  echo 'exit 1'
+} >"$probe_dir/bin/journalctl"
 rm -f "$probe_dir/walk/journal-tail"
 if PATH="$probe_dir/bin:$PATH" bash "$probe_dir/run.sh" 2>"$probe_dir/stderr" && [ -z "$(cat "$probe_dir/walk/journal-tail" 2>/dev/null)" ]; then
   ok
