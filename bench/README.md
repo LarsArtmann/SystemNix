@@ -103,13 +103,14 @@ all-thread rows.
 in two. A comparison of the two reads a row only where the row means the same on both. The pin and
 the input bytes are the same everywhere; four things are not. (1) The stress-ng rows with `all`,
 `fft` and `matrixprod` are not CPU speed across architectures: a long double is software on arm64
-(the run's README says so). (2) The 7-Zip rows need one dictionary: 7-Zip picks its rows by total
-RAM, so the laptop's runs measured larger dictionaries than the Pi's `BENCH_7ZIP_DICT=22`, and a
-laptop run with that knob is what would compare them. (3) `stressapptest` copies half of `MemTotal`
-by the runner's rule, 3909 MB on the laptop and 192 MB on the Pi, and its rate follows the size.
-(4) UnixBench's file tests and the fio rows read an SSD there and an SD card here. Every other row
-of a Pi README is a comparison of two machines, and each Pi README also says how far apart the Pi's
-own two runs are. evo-x2 is never measured (below).
+(the run's README says so). (2) A 7-Zip `Tot` line is compared only between runs that measured the
+same dictionaries: by default 7-Zip measures rows 22 to 25 on an 8 GB laptop as on a 1 GB Pi (437 MB
+at one thread, 889 at four), and the Pi's second run measured row 22 alone (`BENCH_7ZIP_DICT=22`);
+a row against the same row compares, and that run's README has row 22 against the laptop's. (3)
+`stressapptest` copies half of `MemTotal` by the runner's rule, 3909 MB on the laptop and 192 MB on
+the Pi, and its rate follows the size. (4) UnixBench's file tests and the fio rows read an SSD there
+and an SD card here. Every other row of a Pi README is a comparison of two machines, and each Pi
+README also says how far apart the Pi's own two runs are. evo-x2 is never measured (below).
 
 ## Build the toolchain
 
@@ -208,25 +209,25 @@ hours.
   when `MemAvailable` is under 70 MiB and `SwapFree` under 60 MiB for three readings. A guard on
   another machine cannot do that: ssh does not get into a board in that state.
 - **The two tests that size themselves are sized to what is free**: `BENCH_7ZIP_DICT=22` (7-Zip
-  sizes its benchmark by the machine's TOTAL RAM: 437 MB at one thread on a 1 GB board, 57 MB at
-  dictionary 22) and `BENCH_SATM_MB` (the runner's rule is half of `MemTotal`, 442 MB on the Pi;
-  192 there).
+  sizes its benchmark by the machine's TOTAL RAM, not by what is free, and takes 437 MB at one
+  thread and 889 at four for its rows of up to 32 MiB; at dictionary 22 it holds 57 MB and 130 MB)
+  and `BENCH_SATM_MB` (the runner's rule is half of `MemTotal`, 442 MB on the Pi; 192 there).
 
 What the tests hold, measured beside them on 2026-12-20 (x86_64, the same tool versions, resident
 set at its largest):
 
-| Test                                       | Holds                                |
-| ------------------------------------------ | ------------------------------------ |
-| `xz -9 -T1` on the 16 MiB inputs           | 208 MB, the largest of the suite     |
-| `zstd -19 -T1`                             | 114 MB                               |
-| `zstd -b1 -b3 -b9 -b19`                    | 121 MB                               |
-| `stress-ng --stream` (1 or 4 workers)      | about 110 MB                         |
-| `7zz b` at its own choice, on a 1 GB board | 419 to 437 MB (1 thread), 895 MB (4) |
-| `7zz b -md=22`                             | 57 MB (1 thread), 117 to 130 MB (4)  |
-| `stressapptest -M 192` on the Pi           | 201 MiB resident, 25 MiB in swap     |
-| `xz -1 -T1`, `zstd -1 -T1`                 | 9 MB, 15 MB                          |
-| `gzip -6`, `bzip2 -9`, `nbench`            | 2 MB, 7 MB, 3 MB                     |
-| `stress-ng --memcpy`                       | 19 MB                                |
+| Test                                  | Holds                                        |
+| ------------------------------------- | -------------------------------------------- |
+| `xz -9 -T1` on the 16 MiB inputs      | 208 MB, the largest of the suite             |
+| `zstd -19 -T1`                        | 114 MB                                       |
+| `zstd -b1 -b3 -b9 -b19`               | 121 MB                                       |
+| `stress-ng --stream` (1 or 4 workers) | about 110 MB                                 |
+| `7zz b` at its own choice             | 437 MB (1 thread), 889 to 895 MB (4 threads) |
+| `7zz b -md=22`                        | 57 MB (1 thread), 117 to 130 MB (4)          |
+| `stressapptest -M 192` on the Pi      | 201 MiB resident, 24 MB in swap              |
+| `xz -1 -T1`, `zstd -1 -T1`            | 9 MB, 15 MB                                  |
+| `gzip -6`, `bzip2 -9`, `nbench`       | 2 MB, 7 MB, 3 MB                             |
+| `stress-ng --memcpy`                  | 19 MB                                        |
 
 A net is sized to what the board has free and what its largest test holds: 330M on the Pi, whose
 largest test peaked at 239 MiB. One such net shapes what it holds back: UnixBench's four-copy file
