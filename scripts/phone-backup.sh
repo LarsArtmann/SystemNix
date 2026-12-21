@@ -1584,7 +1584,7 @@ interrupted_by_signal() {
 # The hardware serial a transport's phone names, or nothing (a phone that is
 # not ready answers nothing).
 phone_serial_of() {
-  "$ADB" -s "$1" shell -T getprop ro.serialno </dev/null 2>>"$LOG" | tr -d '\r' || true
+  "$ADB" -s "$1" shell -T getprop ro.serialno </dev/null 2>>"$LOG" 3>&- | tr -d '\r' || true
 }
 
 # Several lines of adb's listing, and one phone: with its wireless debugging
