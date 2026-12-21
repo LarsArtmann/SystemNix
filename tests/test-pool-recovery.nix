@@ -19,9 +19,15 @@
 #   partial — 1 of 2 declared members present (vdb exists but is NOT the
 #     pool fs): the unit must FAIL LOUDLY and must NOT mount anything.
 #     Degraded mounting is a user decision, never automated. The by-label
-#     node is absent here too (no pool fs exists on the node), so this is
+#        node is absent here too (no pool fs exists on the node), so this is
 #     also the leg for a false green: both mount paths fail and the unit says
 #     so instead of "recovered".
+#
+#   6. STUBBED MOUNT (healthy node, step 6): the unit runs with a `mount` in
+#     front of its PATH that answers 0 and mounts nothing — the host's own
+#     libmount did that on 2026-12-20 for a `nofail` line whose device did
+#     not exist, where the VM's libmount answers 32. A zero exit is not a
+#     mount: the unit must fail and say so, never "recovered".
 #
 #   absent — 0 members present: the unit must exit CLEANLY (the DAS-link
 #     Gatus check owns whole-link-down alerting; boots without the DAS must
@@ -44,6 +50,20 @@ let
       pkgs.btrfs-progs
     ];
   };
+
+  # A runtime drop-in for the healthy node: the unit's own PATH with a stub
+  # directory in front, whose `mount` answers 0 and mounts nothing. A later
+  # Environment= line wins over the unit's own.
+  stubMountDropIn = pkgs.writeText "pool-usb-recovery-stub-mount.conf" ''
+    [Service]
+    Environment=PATH=/tmp/stub-mount:${pkgs.lib.makeBinPath [
+      pkgs.util-linux
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.btrfs-progs
+      pkgs.systemd
+    ]}
+  '';
 in
 {
   name = "pool-recovery";
@@ -226,6 +246,41 @@ in
     healthy.succeed("test \"$(findmnt -n -o FSTYPE /mnt/pool)\" = btrfs")
     healthy.succeed("test \"$(cat /var/lib/pool-recovery/recoveries)\" = 2")
     healthy.succeed("systemctl is-active --quiet mnt-pool.mount")
+
+    # 6. STUBBED MOUNT: `mount` answers 0 and mounts nothing (the host's
+    #    libmount on 2026-12-20). Unmounted, both members present: the unit
+    #    tries the fstab mount and then a member, each through the stub, and
+    #    must end failed with the refusal in its own words. The recovery
+    #    counter is the absence proof: only the recovered path advances it.
+    healthy.succeed("systemctl stop mnt-pool.mount")
+    healthy.succeed("mkdir -p /tmp/stub-mount")
+    healthy.succeed(
+        "printf '#!/bin/sh\\necho \"stub mount: $*\" >> /tmp/stub-mount/calls\\nexit 0\\n' > /tmp/stub-mount/mount && chmod +x /tmp/stub-mount/mount"
+    )
+    healthy.succeed("mkdir -p /run/systemd/system/pool-usb-recovery.service.d")
+    healthy.succeed(
+        f"install -m644 {stubMountDropIn} /run/systemd/system/pool-usb-recovery.service.d/10-stub-mount.conf"
+    )
+    healthy.succeed("systemctl daemon-reload")
+    healthy.fail("systemctl start pool-usb-recovery.service")
+    healthy.succeed("systemctl is-failed --quiet pool-usb-recovery.service")
+    healthy.fail("findmnt -n /mnt/pool")
+    healthy.succeed(
+        "journalctl -u pool-usb-recovery.service | grep -q 'is NOT mounted after the recovery attempt'"
+    )
+    healthy.succeed("grep -q 'stub mount: /mnt/pool$' /tmp/stub-mount/calls")
+    healthy.succeed("grep -q 'stub mount: -t btrfs' /tmp/stub-mount/calls")
+    healthy.succeed("test \"$(cat /var/lib/pool-recovery/recoveries)\" = 2")
+    status = healthy.succeed("systemctl show -p ExecMainStatus --value pool-usb-recovery.service").strip()
+    assert status == "1", f"a stubbed mount must end in exit 1, got {status}"
+
+    # The stub was the only difference: without the drop-in the same unmounted
+    # state recovers through the real mount, and the counter advances once.
+    healthy.succeed("rm -r /run/systemd/system/pool-usb-recovery.service.d")
+    healthy.succeed("systemctl daemon-reload")
+    healthy.succeed("systemctl start pool-usb-recovery.service")
+    healthy.succeed("test \"$(findmnt -n -o FSTYPE /mnt/pool)\" = btrfs")
+    healthy.succeed("test \"$(cat /var/lib/pool-recovery/recoveries)\" = 3")
 
     # ---------- partial: 1 of 2 members present → FAIL LOUDLY, mount nothing ----------
     partial.wait_for_unit("multi-user.target")
