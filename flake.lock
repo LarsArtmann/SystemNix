@@ -456,11 +456,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797429777,
-        "narHash": "sha256-bMeuZqhqAnOLSdhLP0Sga9rgB5jgcy3pXQemgOB3Mts=",
+        "lastModified": 1797815699,
+        "narHash": "sha256-NP3zXInPsUtDSRUzHKOsIar9sKn+DzDz/itAeXLdrd0=",
         "ref": "refs/heads/master",
-        "rev": "4dd58eb5170bd72f7432dc40a7208f96743b6ceb",
-        "revCount": 2634,
+        "rev": "5256f6334e8fd3a954c42c5aa371f5ce1ceb4043",
+        "revCount": 2855,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/browser-history"
       },
