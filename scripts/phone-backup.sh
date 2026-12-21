@@ -805,13 +805,27 @@ record_failure() {
   fi
 }
 
-# Sets DEVICE_LOST when the phone no longer answers.
+# Sets DEVICE_LOST when the phone no longer answers. One empty answer is not
+# a phone that left: a transport blinks for a second when the cable's device
+# is listed anew or the same phone logs in over Wi-Fi (read on a Motorola
+# edge 60: one such answer ended a run after 1746 files), so the phone is
+# asked again for RETURN_SECONDS. PHONE_RETURNED says that it was silent and
+# answered again, for the batch that met the blink.
 device_lost_check() {
-  local state
+  local state waited=0
+  PHONE_RETURNED=0
   state=$(adb_cli get-state </dev/null 2>/dev/null || true)
+  while [ "$state" != device ] && [ "$waited" -lt "$RETURN_SECONDS" ]; do
+    sleep 1
+    waited=$((waited + 1))
+    state=$(adb_cli get-state </dev/null 2>/dev/null || true)
+  done
   if [ "$state" != device ]; then
     DEVICE_LOST=1
-    say "the phone no longer answers adb (state: ${state:-none}); what is copied stays, and the next run resumes here"
+    say "the phone no longer answers adb (asked again for ${waited}s, state: ${state:-none}); what is copied stays, and the next run resumes here"
+  elif [ "$waited" -gt 0 ]; then
+    PHONE_RETURNED=1
+    say "the phone did not answer once and answered again after ${waited}s; the run goes on"
   fi
 }
 
@@ -824,6 +838,17 @@ pull_batch_recursive() {
   [ "$DEVICE_LOST" = 0 ] || return 0
   status=0
   pull_batch "$rdir" "$ldir" "$@" || status=$?
+  if [ "$status" -ne 0 ] && [ "$status" -ne 99 ]; then
+    # A batch that failed may have met a phone that blinked: the phone is
+    # asked until it answers again, and then the same batch runs once more,
+    # because the blink cut the transfer and said nothing about the files.
+    device_lost_check
+    [ "$DEVICE_LOST" = 0 ] || return 0
+    if [ "$PHONE_RETURNED" = 1 ]; then
+      status=0
+      pull_batch "$rdir" "$ldir" "$@" || status=$?
+    fi
+  fi
   if [ "$status" -eq 0 ]; then
     for name in "$@"; do
       journal_add copied "$PARENT_REL$name" "${P_SIZE[$PARENT_REL$name]}" "${P_MTIME[$PARENT_REL$name]}"
@@ -833,10 +858,6 @@ pull_batch_recursive() {
   if [ "$count" -eq 1 ]; then
     record_failure "$PARENT_REL$1" "$status"
     return 0
-  fi
-  if [ "$status" -ne 99 ]; then
-    device_lost_check
-    [ "$DEVICE_LOST" = 0 ] || return 0
   fi
   half=$(((count + 1) / 2))
   local -a first=("${@:1:half}") second=("${@:half+1}")
