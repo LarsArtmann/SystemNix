@@ -235,6 +235,10 @@ _: {
           # VM's own units (production never sets either variable).
           MEMORY_KILL_DRY_RUN_FILE="''${MEMORY_KILL_DRY_RUN_FILE:-}"
           MEMORY_REBOOT_DRY_RUN_FILE="''${MEMORY_REBOOT_DRY_RUN_FILE:-}"
+          # Absolute path from runtimeInputs (pkgs.systemd), so the last-resort
+          # reboot never depends on a unit manager's PATH.
+          SYSTEMCTL_BIN="$(command -v systemctl || true)"
+          SYSTEMCTL_BIN="''${SYSTEMCTL_BIN:-systemctl}"
           PROC_ROOT="''${PROC_ROOT:-/proc}"
 
           # One cgroup I/O sample (2026-11-26): ONE find + ONE awk over every
@@ -1469,8 +1473,14 @@ _: {
           # hours until a human presses the button (2026-12-20: 40+ minutes).
           # When MemAvailable stays below the absolute floor AND swap stays
           # exhausted continuously for MEMORY_REBOOT_AFTER_SECONDS, count on
-          # the kill action having failed and force a reboot. A dry-run file
-          # seam keeps the VM test from rebooting its host.
+          # the kill action having failed and request a GRACEFUL reboot
+          # (owner ruling 2026-12-20: graceful shutdown preferred if
+          # possible). `systemctl reboot --no-block` lets systemd run its
+          # orderly shutdown; its own reboot.target JobTimeoutSec=30min /
+          # JobTimeoutAction=reboot-force is the built-in last resort if the
+          # shutdown hangs. Only a failed graceful request falls back to
+          # `systemctl reboot --force` immediately. A dry-run file seam keeps
+          # the VM test from rebooting its host.
           if [ "$MEMORY_REBOOT_ENABLE" = "true" ]; then
             if
               awk -v p="$avail_pct" 'BEGIN { exit !(p < ${toString cfg.absoluteMemAvailableThresholdPercent}) }' &&
@@ -1479,17 +1489,20 @@ _: {
             then
               if [ ! -f "$MEMORY_REBOOT_SINCE_FILE" ]; then
                 echo "$now" > "$MEMORY_REBOOT_SINCE_FILE"
-                echo "MEMORY EMERGENCY floor+swap-exhausted: reboot clock started (MemAvailable=''${avail_pct}%, swap free=''${swap_free_pct}%) — forced reboot in ''${MEMORY_REBOOT_AFTER_SECONDS}s unless pressure clears" >&2
+                echo "MEMORY EMERGENCY floor+swap-exhausted: reboot clock started (MemAvailable=''${avail_pct}%, swap free=''${swap_free_pct}%) — graceful reboot request in ''${MEMORY_REBOOT_AFTER_SECONDS}s unless pressure clears" >&2
               else
                 reboot_since=$(cat "$MEMORY_REBOOT_SINCE_FILE" 2>/dev/null || echo "$now")
                 reboot_since="''${reboot_since:-$now}"
                 reboot_age=$((now - reboot_since))
                 if [ "$reboot_age" -ge "$MEMORY_REBOOT_AFTER_SECONDS" ]; then
-                  echo "MEMORY EMERGENCY REBOOT: MemAvailable=''${avail_pct}% below floor with swap free=''${swap_free_pct}% for ''${reboot_age}s despite kill actions — forcing reboot (2026-12-20 incident class)" >&2
+                  echo "MEMORY EMERGENCY REBOOT: MemAvailable=''${avail_pct}% below floor with swap free=''${swap_free_pct}% for ''${reboot_age}s despite kill actions — requesting graceful reboot (2026-12-20 incident class)" >&2
                   if [ -n "$MEMORY_REBOOT_DRY_RUN_FILE" ]; then
-                    echo "$now MemAvailable=$avail_pct swap_free=$swap_free_pct age=$reboot_age" >> "$MEMORY_REBOOT_DRY_RUN_FILE"
+                    echo "$now MemAvailable=$avail_pct swap_free=$swap_free_pct age=$reboot_age mode=graceful" >> "$MEMORY_REBOOT_DRY_RUN_FILE"
                   else
-                    systemctl reboot --force >/dev/null 2>&1 || echo "MEMORY EMERGENCY REBOOT: systemctl reboot --force failed" >&2
+                    if ! "$SYSTEMCTL_BIN" reboot --no-block >/dev/null 2>&1; then
+                      echo "MEMORY EMERGENCY REBOOT: graceful reboot request failed — falling back to forced reboot" >&2
+                      "$SYSTEMCTL_BIN" reboot --force >/dev/null 2>&1 || echo "MEMORY EMERGENCY REBOOT: forced reboot request failed" >&2
+                    fi
                   fi
                 fi
               fi
@@ -2304,11 +2317,11 @@ _: {
             description = "Leaf unit names the largest-cgroup memory kill must never select (control plane + desktop shell). The user manager (user@*.service) and all slices are excluded structurally.";
           };
           reboot = {
-            enable = lib.mkEnableOption "Last-resort forced reboot when MemAvailable stays below the absolute floor with swap exhausted for reboot.afterSeconds (2026-12-20 incident: the box sat 40 minutes in reclaim livelock because the hardware WDT was kept fed and watchdogd's meminfo reboot is disabled on hosts with swap)";
+            enable = lib.mkEnableOption "Last-resort reboot when MemAvailable stays below the absolute floor with swap exhausted for reboot.afterSeconds (2026-12-20 incident: the box sat 40 minutes in reclaim livelock because the hardware WDT was kept fed and watchdogd's meminfo reboot is disabled on hosts with swap). Requests a GRACEFUL reboot (`systemctl reboot --no-block`; owner ruling 2026-12-20: graceful preferred if possible); only a failed graceful request falls back to `systemctl reboot --force` immediately, and systemd's own reboot.target JobTimeoutSec/JobTimeoutAction=reboot-force is the built-in last resort if the orderly shutdown hangs";
             afterSeconds = lib.mkOption {
               type = lib.types.ints.between 1 86400;
               default = 120;
-              description = "Seconds the below-floor + swap-exhausted condition must persist continuously before the forced reboot fires";
+              description = "Seconds the below-floor + swap-exhausted condition must persist continuously before the graceful reboot request fires";
             };
             swapFreePercent = lib.mkOption {
               type = lib.types.ints.between 0 100;
