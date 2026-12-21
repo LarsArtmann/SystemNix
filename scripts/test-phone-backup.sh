@@ -1325,7 +1325,7 @@ run_mutations() {
   mutate 's/^  \[ -z "\$LISTING_NOISE_LINE" \]$/  return 0/' discover_noise "treating a message of the phone while its entries were listed as the end of that listing" "the run with a listing that is not whole: exit code 1"
   mutate 's/^  Android\/data | Android\/data\/\* | Android\/obb | Android\/obb\/\*) UNREADABLE_APP/  Android\/data\/* | Android\/obb\/*) UNREADABLE_APP/' hidden_appdir "counting the app directories themselves as Android's rule" "exit code 0"
   # shellcheck disable=SC2016
-  mutate 's|^  phone_find "\$REMOTE_ROOT/" '"'"'-mindepth 1 -maxdepth 1 -print0'"'"'$|  phone_find "$REMOTE_ROOT" '"'"'-mindepth 1 -maxdepth 1 -print0'"'"'|' root_slash "the trailing slash of the shared storage root (find follows a symlink only then)" "exit code 0"
+  mutate 's|^  phone_find "\$REMOTE_ROOT/" '"'"'-mindepth 1 -maxdepth 1 -print0'"'"'$|  phone_find "$REMOTE_ROOT" '"'"'-mindepth 1 -maxdepth 1 -print0'"'"'|' full "the trailing slash of the shared storage root (find follows a symlink only then)" "exit code 0"
   # shellcheck disable=SC2016
   mutate 's/\[ "\$waited" -lt "\$RETURN_SECONDS" \]/[ "$waited" -lt 0 ]/' blink "asking a phone that stopped answering again before the run ends" "exit code 0"
   # shellcheck disable=SC2016
