@@ -203,14 +203,16 @@ nix build .#checks.x86_64-linux.knowledge-graph-vm --no-link -L # boots a VM, ~2
 
 - **`knowledge-graph`** (`tests/test-knowledge-graph.nix`) resolves two
   minimal hosts, one with the service enabled and one without, and asserts
-  18 cases on the difference: exactly one registry entry (`subdomain
+  19 cases on the difference: exactly one registry entry (`subdomain
   "knowledge"`, Layer 2 `protected`, the site package as a static root, no
   port); no unit, timer, path, socket, slice or mount; a Caddy vHost that is
   a `file_server` over the package root behind the forward-auth / LAN-bypass
   split, with no `reverse_proxy`; exactly one Gatus check `Knowledge Graph`
   on the absolute URL every 5m with the three conditions, its group, its
   alert and the name pinned in `/etc/hosts` at the LAN address (no pin with
-  the service disabled); one dashboard tile whose icon-pack file exists in the locked input;
+  the service disabled, and none on a host whose `networking.local` declares
+  no `lanIP`, the shape of the VM test); one dashboard tile whose icon-pack
+  file exists in the locked input;
   the catalog row; and the default package, which is `knowledge-graph-site`
   built from the locked input with the input's own `dotgen`, in the shape the
   locked upstream dictates (`frameworkCache` offered exactly while upstream
