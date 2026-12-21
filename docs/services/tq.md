@@ -297,6 +297,10 @@ status. `{task}` is the task id, `<id>-baseline` for the probe.
   `pool-carries-the-user-bus`).
 - The scope lives under the user manager: a switch that restarts
   `user@1000.service` ends a gate in flight. The task keeps its attempt.
+- The pool's deadline ends a gate as before: a `SIGKILL` or `SIGTERM` to the
+  wrapper ends the process it started and the scope reads `inactive` (probed
+  five times on 2026-12-21, a sleep of several minutes in the scope's place).
+  `RuntimeMaxSec` is the last resort for a wrapper that dies another way.
 - Proof that a gate ran there: `journalctl --user --since <time> | grep -E 'Started tq-verify-|tq-verify-.*scope: (Deactivated successfully|Failed)'`
   names one start and one end per gate, and the pool's `MainPID` is the
   same before and after (`systemctl show tq-agent-pool.service -p MainPID -p NRestarts`).
