@@ -170,6 +170,27 @@ Which condition failed on each tick was not read: the Gatus result store is
 root-only. Evidence:
 `docs/status/tasks/2026-12-18_14-25_task-000001a2806f544f50bf4ce4b40f00000000.md`.
 
+**The name is pinned in `/etc/hosts` since 2026-12-22 (in tree, live with the
+next deploy):** the same chain paged a second time on 2026-12-21. dnsblockd
+was stopped at 11:07:05 by a hand restart (`systemctl restart dnsblockd`,
+run without a terminal from this repository's directory, 13 seconds after the
+same user changed the owner and the mode of its database files), its start
+refused at 11:17:19 after ten minutes in the memory guard's zone-6 storm of
+that morning, stopped again at 11:19:05 and `Started` at 11:26:23. The check
+paged at 11:20:13; 20 endpoints triggered between 11:00 and 11:40, among them
+`Overview vHost` and the DNS family. `Architecture Catalog`, the same check
+shape with its name in `/etc/hosts`, paged in neither outage. The module now
+pins `knowledge.<domain>` in `/etc/hosts` (`networking.hosts`, at
+`networking.local.lanIP`, beside the two pins of
+`platforms/nixos/system/networking.nix`): nsswitch reads `files` before `dns`,
+so the check resolves through a dnsblockd restart and keeps what is left of
+its chain, the dnsblockd-CA certificate, Caddy and the site's store path; the
+resolver keeps its own checks. What still pages: a storm that makes the page
+slower than 2 s, Caddy or the store path, and a stale pin if the LAN address
+of the host moves without `networking.local.lanIP` following. Until the deploy
+lands, read the page as on 2026-12-18. Evidence:
+`docs/status/tasks/2026-12-22_00-08_task-000001a2981f1f3c6bbc03675bed00000000.md`.
+
 ## Tests
 
 Three checks own this module (`tests/default.nix`), all under `nix flake check`:
@@ -182,13 +203,14 @@ nix build .#checks.x86_64-linux.knowledge-graph-vm --no-link -L # boots a VM, ~2
 
 - **`knowledge-graph`** (`tests/test-knowledge-graph.nix`) resolves two
   minimal hosts, one with the service enabled and one without, and asserts
-  17 cases on the difference: exactly one registry entry (`subdomain
+  18 cases on the difference: exactly one registry entry (`subdomain
   "knowledge"`, Layer 2 `protected`, the site package as a static root, no
   port); no unit, timer, path, socket, slice or mount; a Caddy vHost that is
   a `file_server` over the package root behind the forward-auth / LAN-bypass
   split, with no `reverse_proxy`; exactly one Gatus check `Knowledge Graph`
-  on the absolute URL every 5m with the three conditions, its group and its
-  alert; one dashboard tile whose icon-pack file exists in the locked input;
+  on the absolute URL every 5m with the three conditions, its group, its
+  alert and the name pinned in `/etc/hosts` at the LAN address (no pin with
+  the service disabled); one dashboard tile whose icon-pack file exists in the locked input;
   the catalog row; and the default package, which is `knowledge-graph-site`
   built from the locked input with the input's own `dotgen`, in the shape the
   locked upstream dictates (`frameworkCache` offered exactly while upstream
