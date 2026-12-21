@@ -1846,7 +1846,15 @@ _: {
                       name = "dnsblockd-init";
                       runtimeInputs = [ pkgs.coreutils ];
                       text = ''
-                        install -d /var/lib/dnsblockd
+                        install -d -m 0755 -o root -g root /var/lib/dnsblockd
+                        for db in tracking.db journal.db; do
+                          for path in "/var/lib/dnsblockd/$db" "/var/lib/dnsblockd/$db-wal" "/var/lib/dnsblockd/$db-shm" "/var/lib/dnsblockd/$db-journal"; do
+                            if [ -e "$path" ]; then
+                              chown root:root "$path"
+                              chmod 0644 "$path"
+                            fi
+                          done
+                        done
                       '';
                     };
                     secretCheck = pkgs.writeShellApplication {
