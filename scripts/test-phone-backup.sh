@@ -16,8 +16,10 @@
 # Run: bash scripts/test-phone-backup.sh [case ...]
 #   No phone, no pool and no root: a fake adb answers over a fixture tree
 #   with the calls the script makes (devices, get-state, shell, exec-out,
-#   pull). The "phone" is a directory; two wrappers around the host's find
-#   and stat play the paths Android keeps from adb. One leg needs a
+#   pull). The "phone" is a directory behind a symlink, as /sdcard is on a
+#   phone (read on a Motorola edge 60: find follows a path it was given only
+#   when it ends in a slash); two wrappers around the host's find and stat
+#   play the paths Android keeps from adb. One leg needs a
 #   directory the user may not write to and is skipped when the suite runs
 #   as root.
 set -uo pipefail
@@ -567,7 +569,11 @@ new_case() {
   RUN_N=0
   CASE_OUT=""
   CASE_RC=0
-  mkdir -p "$CASE_DIR/phone" "$CASE_DIR/pool" "$CASE_DIR/logs"
+  # The shared storage of a phone is a symlink (/sdcard points at
+  # /storage/self/primary, read on a Motorola edge 60), so the fixture's root
+  # is one too: a tool that lists it without a trailing slash lists nothing.
+  mkdir -p "$CASE_DIR/phone-tree" "$CASE_DIR/pool" "$CASE_DIR/logs"
+  ln -s phone-tree "$CASE_DIR/phone"
   if ! make_phone_tree "$CASE_DIR/phone"; then
     fail "the fixture phone of case $1 could not be made"
     exit 1
@@ -644,7 +650,7 @@ case_full() {
     if [ "$(stat -c %Y -- "$CASE_DIR/phone/$rel")" != "$(stat -c %Y -- "$DEST/files/$rel")" ]; then
       bad=$((bad + 1))
     fi
-  done < <(find "$CASE_DIR/phone" -type f -printf '%P\0')
+  done < <(find -H "$CASE_DIR/phone" -type f -printf '%P\0')
   expect_eq "$bad" 0 "every file has the phone's bytes and mtime"
   expect_file "$DEST/files/Music/Artist/empty-dir" "the empty directory is there too"
   expect_file "$DEST/files/Download" "and a directory of the phone"
