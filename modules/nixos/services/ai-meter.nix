@@ -330,9 +330,9 @@
 
       # The per-upstream overlays the host sets by NAME (services.ai-meter.
       # modelState and services.ai-meter.upstreamExtras), laid onto the list
-      # above. Both are null-sized at their defaults, and upstream leaves a
-      # null field out of the render, so a host that sets neither gets the
-      # list exactly as written.
+      # above. Both tables are empty at their defaults, and upstream leaves
+      # a null field out of the render, so a host that sets nothing gets
+      # the list exactly as written.
       upstreamsWithExtras = map (
         up:
         up
@@ -453,10 +453,12 @@
         ) clientList;
       };
 
-      # What upstream's module refuses at eval (its own assertions: the
-      # admission, quota-source and routing contracts, a duplicate upstream
-      # name, no upstream, no client) covers every proxy refusal the old
-      # local copy listed. What is left is the host half:
+      # Upstream's module refuses at eval what the proxy refuses at start
+      # (its assertions: the admission and quota-source contracts, routing,
+      # a duplicate upstream name, no upstream, no client). That replaces
+      # the old local list; its per-upstream key checks went with it, since
+      # every key of the render is now a typed upstream option. What is
+      # left is the host half:
       unknownModelState = builtins.filter (name: !builtins.elem name upstreamNames) (
         lib.attrNames cfg.modelState
       );
