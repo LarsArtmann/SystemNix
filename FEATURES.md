@@ -554,7 +554,7 @@ The justfile was **removed** in favor of direct Nix flake commands. Scripts are 
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | Core        | `nix flake check --no-build` (validate), `nix eval .#nixosConfigurations.evo-x2.config.system.build.toplevel` (quick eval), `nix run .#deploy` (deploy), `nix fmt` (format) | ✅     |
 | Maintenance | `nix flake update` (update inputs), `nix-collect-garbage -d` (clean generations)                                                                                            | ✅     |
-| Flake apps  | `nix run .#deploy`, `nix run .#validate`, `nix run .#dns-diagnostics`                                                                                                       | ✅     |
+| Flake apps  | `nix run .#deploy`, `nix run .#validate`, `nix run .#dns-diagnostics`, `nix run .#phone-backup`                                                                             | ✅     |
 | Diagnostics | `scripts/dns-diagnostics.sh`, `scripts/health-check.sh`, `scripts/verify-deployment.sh`, `scripts/status-report.sh`                                                         | ✅     |
 
 ---
