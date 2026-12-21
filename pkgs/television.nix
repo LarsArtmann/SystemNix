@@ -46,7 +46,8 @@ stdenvNoCC.mkDerivation {
 
   # All three become environment variables of the builder, which is how `substitute` reads the two.
   inherit dns ownerBox television;
-  nativeBuildInputs = [ makeWrapper busybox ];
+  # BusyBox is not on the builder's PATH (its cp would shadow the one of the stdenv): the install check names it.
+  nativeBuildInputs = [ makeWrapper ];
   preferLocalBuild = true;
   allowSubstitutes = false;
 
