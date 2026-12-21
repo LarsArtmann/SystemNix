@@ -516,17 +516,6 @@
           }";
         }
       ];
-
-      # Rendered with the price table's spend queries, as upstream's module
-      # renders it while the service is enabled.
-      disabledDashboard = inputs.ai-meter.lib.signoz.dashboard {
-        inherit (cfg)
-          costs
-          counterfactualCosts
-          localUpstreams
-          embeddingUpstreams
-          ;
-      };
     in
     {
       # Platform-truth catalog entry (ADR-008): unconditional — describes what
@@ -699,15 +688,6 @@
             };
           };
         }
-
-        # Upstream defines its read-only dashboard only while the service
-        # is enabled; signoz.nix reads services.ai-meter.dashboard whenever
-        # this module is imported (its `or null` guards a missing module,
-        # not an undefined option). A disabled host keeps what the old local
-        # option default gave it: the dashboard rendered from the tables.
-        (lib.mkIf (!cfg.enable) {
-          services.ai-meter.dashboard = disabledDashboard;
-        })
 
         (lib.mkIf cfg.enable {
           services.ai-meter = {
