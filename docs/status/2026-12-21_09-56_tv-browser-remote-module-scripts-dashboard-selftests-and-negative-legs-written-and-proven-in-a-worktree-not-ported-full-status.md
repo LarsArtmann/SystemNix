@@ -8,17 +8,17 @@ The state of the browser remote at 09:56 on 2026-12-21, on `a9312d931`. Live gen
 
 ## Where everything is
 
-| Piece | Where | State |
-| --- | --- | --- |
-| Input client | inside the new module, as `pkgs.writeText` | byte-identical to the client proven against the set at 03:41 |
-| Module `home-assistant-television-browser.nix` (981 lines) | worktree, new file | written by the subagent `tv-browser-module` (glm-5.4) from this session's spec; reviewed; one assertion added by this session |
-| `modules/nixos/services/home-assistant.nix` (+13 lines) | worktree | a binding, the Overview shortcut to `/tv-browser`, the path in `overviewDashboards` |
-| `platforms/nixos/system/configuration.nix` (+5 lines) | worktree | `television-browser.enable = true` |
-| `flake/parts/checks/selftests.nix` (+394 lines) | worktree | the `--state` leg of `home-assistant-television-selftest`, and the new `home-assistant-television-input-selftest` |
-| `scripts/negative-test-lints.sh` (+13 lines) | worktree | the group `hatv` (two fail legs) and `hatv-control` |
-| Runbook section "The browser remote" | `docs/services/lg-tv.md`, lines 104 to 161 | in the tree, `dprint check` passes |
-| Glossary rows (Browser remote, Input client, Input socket, Pointer step) | `docs/DOMAIN_LANGUAGE.md`, lines 130 to 133 | in the tree, `dprint check` passes |
-| First report of the day | `docs/status/2026-12-21_03-41_tv-browser-remote-...md` | the measurements on the set and the design |
+| Piece                                                                    | Where                                                  | State                                                                                                                         |
+| ------------------------------------------------------------------------ | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Input client                                                             | inside the new module, as `pkgs.writeText`             | byte-identical to the client proven against the set at 03:41                                                                  |
+| Module `home-assistant-television-browser.nix` (981 lines)               | worktree, new file                                     | written by the subagent `tv-browser-module` (glm-5.4) from this session's spec; reviewed; one assertion added by this session |
+| `modules/nixos/services/home-assistant.nix` (+13 lines)                  | worktree                                               | a binding, the Overview shortcut to `/tv-browser`, the path in `overviewDashboards`                                           |
+| `platforms/nixos/system/configuration.nix` (+5 lines)                    | worktree                                               | `television-browser.enable = true`                                                                                            |
+| `flake/parts/checks/selftests.nix` (+394 lines)                          | worktree                                               | the `--state` leg of `home-assistant-television-selftest`, and the new `home-assistant-television-input-selftest`             |
+| `scripts/negative-test-lints.sh` (+13 lines)                             | worktree                                               | the group `hatv` (two fail legs) and `hatv-control`                                                                           |
+| Runbook section "The browser remote"                                     | `docs/services/lg-tv.md`, lines 104 to 161             | in the tree, `dprint check` passes                                                                                            |
+| Glossary rows (Browser remote, Input client, Input socket, Pointer step) | `docs/DOMAIN_LANGUAGE.md`, lines 130 to 133            | in the tree, `dprint check` passes                                                                                            |
+| First report of the day                                                  | `docs/status/2026-12-21_03-41_tv-browser-remote-...md` | the measurements on the set and the design                                                                                    |
 
 The worktree is `~/.cache/television-browser/wt`, cut at `8a7db4e63`; its diff is five files, 1406 insertions and no deletion. Its logs are under `~/.cache/television-browser/verify/` and `~/.cache/television-browser/agent-a/`.
 

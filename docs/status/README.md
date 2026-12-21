@@ -1,3 +1,9 @@
+## The browser remote of the television: module, scripts, dashboard, selftest and negative legs are written and proven in a worktree (the selftest 39 of 39 in the sandbox, the config gate passes, all 3068 assertions hold); nothing is ported to the tree yet and nothing is deployed (2026-12-21 09:56)
+
+Report: [2026-12-21_09-56_tv-browser-remote-module-scripts-dashboard-selftests-and-negative-legs-written-and-proven-in-a-worktree-not-ported-full-status.md](./2026-12-21_09-56_tv-browser-remote-module-scripts-dashboard-selftests-and-negative-legs-written-and-proven-in-a-worktree-not-ported-full-status.md)
+
+The state of the browser remote at 09:56 on 2026-12-21 on `a9312d931`. In a detached worktree: the module `home-assistant-television-browser` (written by a subagent from this session's spec), the enable line, the Overview shortcut, the selftest of the input client and the `--state` leg of the pairing selftest, the negative group `hatv` with its control. In the tree: the runbook section and the glossary rows. Not done: the port, the full toplevel evaluation, the harness run, three documents, the deploy, the live proof. The subagent pool of Z.ai hit its five-hour limit at 07:25 (it resets at 15:35:58). Three questions are open: who deploys, when the set's screen may be taken, and two lines of another session that keep the Sleep tile off the Overview.
+
 ## The Xiaomi monitor's permanent connection is built, proven in nix and on the real sensor, and not deployed: the guard tripped 97 times in nine hours and another session's ai-meter module failed the evaluation; evo-x2 stays on generation 1077 with the minute poll (2026-12-21 08:46)
 
 Report: [2026-12-21_08-46_xiaomi-monitor2-permanent-connection-built-and-proven-not-deployed-no-calm-hour-and-a-foreign-eval-full-status-self-review.md](./2026-12-21_08-46_xiaomi-monitor2-permanent-connection-built-and-proven-not-deployed-no-calm-hour-and-a-foreign-eval-full-status-self-review.md)
