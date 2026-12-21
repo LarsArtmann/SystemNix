@@ -1013,7 +1013,10 @@ discover_units() {
   local entry child grandchild
   local -a top=() second=() third=()
   UNITS=()
-  phone_find "$REMOTE_ROOT" '-mindepth 1 -maxdepth 1 -print0'
+  # /sdcard is a symlink on a phone, and find does not follow a path it was
+  # given unless it ends in a slash (read on a Motorola edge 60: without the
+  # slash the same command answers nothing, and the run stops).
+  phone_find "$REMOTE_ROOT/" '-mindepth 1 -maxdepth 1 -print0'
   mapfile -d '' top <"$CHILD_OUT"
   note_refusals || listing_unwhole
   for entry in "${top[@]}"; do
