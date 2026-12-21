@@ -131,8 +131,10 @@
         restartUnits = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [
-            "atticd.service"
-            "atticd-bootstrap.service"
+            # atticd.service and atticd-bootstrap.service left this list on
+            # 2026-12-21: the attic was decommissioned on 2026-11-24, both
+            # units are `not-found` on evo-x2, and every recovery run logged
+            # their start as failed (non-fatal), twice on 2026-12-20 alone.
             # monitor365 agent buffers events on the pool
             # (/mnt/pool/services/monitor365, RequiresMountsFor-gated) —
             # re-enabled 2026-10-18, converged here like the immich roster.
