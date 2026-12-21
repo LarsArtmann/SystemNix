@@ -1357,12 +1357,15 @@ gnu_escaped() {
 
 # shellcheck disable=SC2016
 readme_header() {
-  local status="$1"
+  local status="$1" market model device
   {
     printf '# Phone backup: %s, %s\n\n' "$NAME" "$(basename -- "$DEST")"
     printf 'Made by `scripts/phone-backup.sh` (SystemNix) on %s, started %s (%s). The phone was only read.\n' "$(hostname)" "$STARTED_LOCAL" "$STARTED_UTC"
     if [ "$status" != INTERRUPTED ]; then
-      printf -- '- Device: %s (%s), Android %s (SDK %s), build %s, serial %s\n' "$(phone_prop ro.product.marketname)" "$(phone_prop ro.product.model)" "$(phone_prop ro.build.version.release)" "$(phone_prop ro.build.version.sdk)" "$(phone_prop ro.build.display.id)" "$SERIAL"
+      market="$(phone_prop ro.product.marketname)"
+      model="$(phone_prop ro.product.model)"
+      if [ -n "$market" ] && [ "$market" != "$model" ]; then device="$market ($model)"; else device="$model"; fi
+      printf -- '- Device: %s, Android %s (SDK %s), build %s, serial %s\n' "$device" "$(phone_prop ro.build.version.release)" "$(phone_prop ro.build.version.sdk)" "$(phone_prop ro.build.display.id)" "$SERIAL"
     fi
     printf -- '- Status: %s\n\n' "$status"
   } >>"$README"
@@ -1722,6 +1725,13 @@ prepare_dest() {
   PULL_LOG="$META/pull-$RUN_ID.log"
   ONE_LOG="$META/last-pull.log"
   README="$DEST/README.md"
+  # A run that continues the directory of an earlier one writes its own
+  # README: the earlier one goes to _meta/README-before-<run>.md, so the first
+  # lines of README.md say the latest state (read on the first real run: a
+  # clean resume left the word INTERRUPTED on top).
+  if [ -s "$README" ]; then
+    mv -- "$README" "$META/README-before-$RUN_ID.md" || die "cannot move the earlier README aside: $README"
+  fi
   QUARANTINE="$DEST/_transfer-artifacts/$RUN_ID"
   APK_DIR="$META/apks"
   APK_LIST="$META/apks.tsv"
