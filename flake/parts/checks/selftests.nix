@@ -1234,6 +1234,73 @@
               touch $out
             '';
 
+        # home-assistant airspace selftest (2026-12-21): the script that
+        # merges the dashboard resources Nix registers into Home Assistant's
+        # Lovelace resource store, and the config gate's word on the Airspace
+        # dashboard. A fresh store, a merge that updates a declared resource
+        # where it sits (its id stays, the owner's own entry stays), a merged
+        # store that is not rewritten on the next run, a broken store that
+        # fails without changing anything; and the gate's report naming the
+        # Flightradar24 integration among the config flows it loaded and the
+        # card, checked against the file that is served, among the custom
+        # cards.
+        home-assistant-airspace-selftest =
+          let
+            ha = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant;
+            card = ha.airspace.cardPackage;
+          in
+          pkgs.runCommand "home-assistant-airspace-selftest"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+              script = ha.resourcesScript;
+              report = "${ha.configCheck}/result.json";
+              inherit card;
+            }
+            ''
+              set -x
+              scratch=$(mktemp -d)
+              python=${pkgs.python3}/bin/python
+              store=.storage/lovelace_resources
+
+              ${python} "$script" "$scratch/fresh" > "$scratch/fresh.out" 2>&1
+              grep -q "dashboard resources applied from Nix" "$scratch/fresh.out"
+              test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["key"], d["version"], d["minor_version"], len(d["data"]["items"]), d["data"]["items"][0]["type"], sorted(d["data"]["items"][0]))' "$scratch/fresh/$store")" = "lovelace_resources 1 1 1 module ['id', 'type', 'url']"
+              test "$(stat -c %a "$scratch/fresh/$store")" = 600
+              url=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["items"][0]["url"])' "$scratch/fresh/$store")
+              # The URL names the file under the linked directory and carries
+              # the store hash of the package: /local is cached a month.
+              test "$url" = "/local/community/airspace-3d-card/airspace-3d-card.js?${lib.substring 0 32 (baseNameOf card)}"
+              test "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["data"]["items"][0]["id"]))' "$scratch/fresh/$store")" = 32
+
+              mkdir -p "$scratch/merge/.storage"
+              printf '{"version": 1, "minor_version": 1, "key": "lovelace_resources", "data": {"items": [{"id": "owner", "url": "/local/community/other/card.js", "type": "module"}, {"id": "abc", "url": "/local/community/airspace-3d-card/airspace-3d-card.js?old", "type": "js"}]}}' > "$scratch/merge/$store"
+              ${python} "$script" "$scratch/merge" > "$scratch/merge.out" 2>&1
+              # The declared resource is updated in place: second, its id kept.
+              test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]["items"]; print(d[0]["id"], d[1]["id"], d[1]["url"], d[1]["type"], len(d))' "$scratch/merge/$store")" = "owner abc $url module 2"
+
+              sleep 1
+              before=$(stat -c %Y "$scratch/merge/$store")
+              ${python} "$script" "$scratch/merge" > "$scratch/again.out" 2>&1
+              test -z "$(cat "$scratch/again.out")"
+              test "$(stat -c %Y "$scratch/merge/$store")" = "$before"
+
+              mkdir -p "$scratch/broken/.storage"
+              printf 'not json' > "$scratch/broken/$store"
+              status=0
+              ${python} "$script" "$scratch/broken" > "$scratch/broken.out" 2>&1 || status=$?
+              test "$status" = 1
+              grep -q "nothing was changed" "$scratch/broken.out"
+              test "$(cat "$scratch/broken/$store")" = "not json"
+
+              # The gate's report: the integration loaded the way its config
+              # flow loads it, and the card checked against the served file.
+              test -f "${card}/airspace-3d-card.js"
+              test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("flightradar24" in d["config_flows"], d["custom_cards"])' "$report")" = "True [{'type': 'airspace-3d-card', 'file': '${card}/airspace-3d-card.js'}]"
+              grep -q 'customElements.define("airspace-3d-card",' "${card}/airspace-3d-card.js"
+
+              touch $out
+            '';
+
         # home-assistant television selftest (2026-12-19): the step that pairs
         # the television with Home Assistant and seeds its config entry. The
         # television is a fake: three shell scripts stand in for ssh,
