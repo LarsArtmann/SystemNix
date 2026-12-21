@@ -208,7 +208,7 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Displayed pair**    | The temperature and humidity a Monitor 2 shows on its display, pushed in a five-byte frame (hundredths of a degree, percent, millivolt) on characteristic `ebe0ccc1` about every seven seconds while a client is connected; what the temperature and humidity entities of the sensor show |
 | **Record frame**      | The fourteen-byte frame a Monitor 2 pushes on `ebe0ccbc` about once a second: a counter, a time in milliseconds, a temperature in tenths, a humidity in percent and a field of unknown meaning; five diagnostic entities |
 | **Stored pair**       | The temperature and humidity a Monitor 2 on stock firmware keeps in characteristic `ebe0ccb9`, read over the connection. It moves slowly and is not what the display shows: two diagnostic entities |
-| **Connection mode**   | `services.home-assistant.xiaomiMonitor.mode`: `connected` keeps one Bluetooth connection to the monitor and shows every frame as it arrives, `polled` connects for one read every `pollIntervalSeconds` and lets go in between |
+| **Connection mode**   | `services.home-assistant.xiaomiMonitor.mode`: `connected` keeps one Bluetooth connection to the monitor and shows every frame as it arrives, `polled` connects for one read every `pollIntervalSeconds` and lets go in between; switched off (`enable` false) the monitor is left alone and shows only its signal strength |
 
 ## Presence Zones
 
