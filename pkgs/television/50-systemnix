@@ -1,10 +1,17 @@
 #!/bin/sh
-# 50-systemnix: the Homebrew Channel runs every executable in /var/lib/webosbrew/init.d at each boot, as root,
-# after its own startup.sh, which opened a root shell on port 23 and started an SSH daemon that also takes passwords.
-# SystemNix carries this file (pkgs/television/50-systemnix): `nix run .#television` puts it here and reads it back.
+# 50-systemnix: the Homebrew Channel's startup.sh ends with `run-parts /var/lib/webosbrew/init.d`, so this file runs
+# as root at every boot, in a process that carries no environment of note (three variables, no PATH). Everything it
+# needs lives in the four system directories named below. SystemNix carries this file (pkgs/television/50-systemnix):
+# `nix run .#television` puts it here, starts it the same way the boot does and reads the state back.
+PATH=/sbin:/usr/sbin:/bin:/usr/bin
+export PATH
 HBC=/media/developer/apps/usr/palm/services/org.webosbrew.hbchannel.service
 DNS=@dns@
 OWNER_BOX=@ownerBox@
+
+# What each run left behind, for the next diagnosis: the folder survives the boot, so one start line per run stays.
+[ -d /var/lib/webosbrew/systemnix ] && exec >>/var/lib/webosbrew/systemnix/hook.log 2>&1
+echo "== $(date '+%F %T'), kernel up $(cut -d. -f1 /proc/uptime) s: run of $0"
 
 # DNS leaves the television for dnsblockd only: every other destination on port 53 is refused (this firewall cannot
 # redirect), and so is DNS over TLS.
@@ -69,3 +76,6 @@ if [ -r "$CA" ]; then
 fi
 
 date '+%F %T' > /var/lib/webosbrew/systemnix-boot-stamp
+# The proof evo-x2 reads: /tmp is empty at every boot, so this file exists only after a run since the kernel started,
+# and whatever the set's clock was at that time. Its content is how old the kernel was.
+cut -d. -f1 /proc/uptime > /tmp/systemnix-hook-ran
