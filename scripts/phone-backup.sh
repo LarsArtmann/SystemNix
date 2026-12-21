@@ -1581,6 +1581,42 @@ interrupted_by_signal() {
 
 # ---- before anything is copied ----
 
+# The hardware serial a transport's phone names, or nothing (a phone that is
+# not ready answers nothing).
+phone_serial_of() {
+  "$ADB" -s "$1" shell -T getprop ro.serialno </dev/null 2>>"$LOG" | tr -d '\r' || true
+}
+
+# Several lines of adb's listing, and one phone: with its wireless debugging
+# on, a phone on the cable is listed twice, once per transport (read on a
+# Motorola edge 60), and without a word the run would stop at "several
+# phones". Every transport has to be ready and to name the same hardware
+# serial; then the cable's transport is the one used (SERIAL and
+# DEVICE_STATE are set). Returns 1 when it is not one phone.
+one_phone_on_transports() {
+  local serial state rest hardware seen="" cable=""
+  while read -r serial state rest; do
+    case "$serial" in
+    '' | 'List' | '*') continue ;;
+    esac
+    [ "$state" = device ] || return 1
+    hardware=$(phone_serial_of "$serial")
+    [ -n "$hardware" ] || return 1
+    if [ -z "$seen" ]; then
+      seen="$hardware"
+    elif [ "$seen" != "$hardware" ]; then
+      return 1
+    fi
+    case "$rest" in
+    *usb:*) [ -n "$cable" ] || cable="$serial" ;;
+    esac
+  done <<<"$1"
+  [ -n "$cable" ] || return 1
+  SERIAL="$cable"
+  DEVICE_STATE=device
+  say "one phone on several transports (cable and Wi-Fi): the cable's is used"
+}
+
 # Finds the phone and makes sure adb may talk to it.
 select_device() {
   local listing serial state found=0
@@ -1603,7 +1639,8 @@ select_device() {
     die "adb lists no phone. By cable: plug it in, unlock it, and accept \"Allow USB debugging?\" on it (tick \"Always allow from this computer\"). Over Wi-Fi: on the phone Settings, Developer options, Wireless debugging, Pair device with pairing code, then here: adb pair PHONE_IP:PAIR_PORT, then run this again. USB debugging itself is switched on in Settings, Developer options (shown after seven taps on the build number in Settings, About phone)."
   fi
   if [ "$found" -gt 1 ] && [ -z "${SERIAL_GIVEN:-}" ]; then
-    die "several phones are attached; name one with --device. adb lists: ${listing}"
+    one_phone_on_transports "$listing" ||
+      die "several phones are attached; name one with --device. adb lists: ${listing}"
   fi
   case "$DEVICE_STATE" in
   device) ;;
