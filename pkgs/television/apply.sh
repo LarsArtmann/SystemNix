@@ -145,13 +145,15 @@ function expect_at_least() {
 function ran_this_boot() {
     # The proof of the boot, read on the television: /tmp is empty at every boot, so the file the hook writes there
     # exists only after a run since the kernel started, and its content is how old the kernel was then (the set's
-    # clock can be hours behind at a boot, so wall-clock times prove nothing). The label is "ok" or "before".
+    # clock can be hours behind at a boot, so wall-clock times prove nothing). The label is "before" (a reading
+    # before this script acts: never a difference) or "ok" (a check).
     local ran="${state[ran_uptime]-}" now="${state[uptime]-}"
     if [[ ! $ran =~ ^[0-9]+$ ]]; then
         printf '%s  %-13s the hook did not run since the kernel started (up %s s now)\n' "$1" "ran this boot" "${now:-?}"
-        return 1
-    fi
-    if (( ran <= 300 )); then
+        if [[ $1 != before ]]; then
+            differences=1
+        fi
+    elif (( ran <= 300 )); then
         printf '%s  %-13s at boot, %s s after the kernel started\n' "$1" "ran this boot" "$ran"
     else
         printf '%s  %-13s %s s after the kernel started (by hand or from evo-x2, not at boot)\n' "$1" "ran this boot" "$ran"
@@ -185,7 +187,7 @@ if [[ $mode == apply ]]; then
     check_bundle
     load_state
     stamp_before="${state[stamp]-}"
-    ran_this_boot before || true
+    ran_this_boot before
 
     on_television 'mkdir -p /var/lib/webosbrew/systemnix /var/lib/webosbrew/init.d /home/root/.ssh && chmod 700 /home/root/.ssh'
     on_television 'cat > /var/lib/webosbrew/systemnix/dnsblockd-ca.pem && chmod 644 /var/lib/webosbrew/systemnix/dnsblockd-ca.pem' < "$files/dnsblockd-ca.pem"
@@ -211,7 +213,7 @@ if [[ $mode == apply ]]; then
 fi
 expect hook "$(sha256sum "$files/50-systemnix" | cut -c1-64)"
 expect shebang '#!/bin/sh'
-ran_this_boot ok || differences=1
+ran_this_boot ok
 expect ca "$(sha256sum "$files/dnsblockd-ca.pem" | cut -c1-64)"
 expect keys "$(sha256sum "$work/authorized_keys" | cut -c1-64)"
 expect updates blocked
