@@ -113,6 +113,21 @@ _: {
 
       textfileDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
 
+      poolUid = config.users.users.${primaryUser}.uid;
+
+      # The verify gate in a scope of its own (2026-12-21). The pool bounds
+      # itself (MemoryMax below), and every task exit ran the repository's
+      # gate inside that cgroup: the evaluation outgrew the pool and the
+      # kernel ended the pool with it, agents included. go-taskqueue from
+      # 2efea547 starts each gate, and the baseline probe that re-runs a
+      # failed one, through this line, so `sh -c <verify>` runs under the
+      # user manager with a ceiling and a runtime of its own and keeps the
+      # caller's environment, streams and exit status. `{task}` is the task
+      # id (`<id>-baseline` for the probe), so every gate has its own name.
+      # The scope ends with the user manager: a switch that restarts it
+      # fails a gate in flight (the task keeps its attempt: gate-dead).
+      tqVerifyWrapper = "${lib.getExe' pkgs.systemd "systemd-run"} --user --scope --quiet --collect --unit=tq-verify-{task} -p MemoryMax=32G -p MemorySwapMax=0 -p RuntimeMaxSec=45min --";
+
       # Freeze-25 IO discipline (2026-10-14 task queue): the pool's 3 yolo
       # agents read ~864 GB across five zone-6 trip windows in one morning
       # (guard io.stat: +191/+128/+90/+272/+183 GB). Two legs:
@@ -293,6 +308,9 @@ _: {
       config = lib.mkIf cfg.enable {
         services.tq-agent-pool = {
           package = lib.mkDefault tqPkg;
+          # The gate in a scope of its own (tqVerifyWrapper above). One argv
+          # token: the pool splits the line itself.
+          extraArgs = [ "--verify-wrapper" tqVerifyWrapper ];
 
           # The pool execs agents that commit as this user; the synthetic
           # upstream "tq" user would have no repos, git identity or crush
@@ -618,7 +636,16 @@ _: {
               # GOEXPERIMENT must match the interactive session (home.nix):
               # the verify gate and agent-run go commands inherit THIS env
               # (jsonv2 build-constraint dead-letter class).
-              Environment = [ "GOEXPERIMENT=jsonv2" ];
+              Environment = [
+                "GOEXPERIMENT=jsonv2"
+                # What `systemd-run --user` needs from a system unit
+                # (tqVerifyWrapper): without the two the wrapper returns 1
+                # on every gate, which burns attempts instead of reading as
+                # a dead gate. Proven from a transient unit shaped like this
+                # one, with and without them.
+                "XDG_RUNTIME_DIR=/run/user/${toString poolUid}"
+                "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${toString poolUid}/bus"
+              ];
               # The pool's children are LLM agents + builds: generous memory
               # ceiling (2 concurrent agents) and CPU headroom beyond the
               # harden{} 200% default, lowest-but-one BFQ tier like the other
