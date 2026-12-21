@@ -113,7 +113,8 @@ _: {
 
       textfileDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
 
-      poolUid = config.users.users.${primaryUser}.uid;
+      # The pure-eval wiring test declares no user: 1000 is the host's value.
+      poolUid = config.users.users.${primaryUser}.uid or 1000;
 
       # The verify gate in a scope of its own (2026-12-21). The pool bounds
       # itself (MemoryMax below), and every task exit ran the repository's
