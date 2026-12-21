@@ -106,7 +106,7 @@ let
       # same line.
       name = "pool-gate-runs-in-its-own-scope";
       pass =
-        builtins.match ".* --verify-wrapper '?[^ ]*systemd-run --user --scope --quiet --collect --unit=tq-verify-\\{task\\} -p MemoryMax=32G -p MemorySwapMax=0 -p RuntimeMaxSec=45min --'?($| .*).*" pool.serviceConfig.ExecStart
+        builtins.match ".* --verify-wrapper '?[^ ]*systemd-run --user --scope --quiet --collect --unit=tq-verify-[{]task[}] -p MemoryMax=32G -p MemorySwapMax=0 -p RuntimeMaxSec=45min --'.*" pool.serviceConfig.ExecStart
         != null;
     }
     {
