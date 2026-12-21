@@ -28,6 +28,12 @@
 #   "nothing was deleted" could not be checked -> nothing here deletes: a file
 #     that has to be replaced is moved to _transfer-artifacts/, and files that
 #     are on the pool but no longer on the phone are listed, not removed
+#   on its first real run the phone answered nothing once, and the run ended
+#     after 1746 files -> a phone that stopped answering is asked again for
+#     PHONE_BACKUP_RETURN_SECONDS, and a batch that met that blink runs once
+#     more
+#   the same phone was listed twice, on the cable and over Wi-Fi -> transports
+#     that name one hardware serial are one phone, and the cable's is used
 #
 # What it copies: every regular file under /sdcard that the adb shell can
 # read, as one mirror tree. Android/data and Android/media are pulled app by
@@ -61,7 +67,9 @@
 # --apks apks/ and apks.tsv.
 # Replaced files go to _transfer-artifacts/<run>/.
 #
-# What the phone runs is toybox (options read on 0.8.15): find -print0 piped
+# What the phone runs is toybox (options read on 0.8.15, and on 0.8.13 of a
+# Motorola edge 60 with Android 17: /sdcard is a symlink there, and find
+# follows a path it was given only when it ends in a slash): find -print0 piped
 # into xargs -0 -r stat -c '%s|%Y|%n', its stdout and stderr apart. A line
 # of its stderr that names a path is the phone refusing that path: a file it
 # would not size carries that as its verdict, a path it would not enter is
