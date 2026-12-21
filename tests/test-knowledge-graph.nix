@@ -36,7 +36,7 @@ let
     ;
 
   titleMarker = "<title>Knowledge Graph</title>";
-  pageAlert = "Knowledge Graph page failed: knowledge.home.lan did not answer 200 with the Knowledge Graph title within 2 s. Nothing runs for this site (Caddy serves a Nix store path read-only), so there is no unit to restart: read the chain in front of it. (1) DNS: knowledge.home.lan is answered by dnsblockd alone (it is not in /etc/hosts and the public fallback answers NXDOMAIN), so while dnsblockd is down or restarting this check pages beside the other checks that depend on it (2026-12-16 20:56: dnsblockd stopped at 20:50:03 and back at 21:14:02 after two refused starts; 61 checks paged in those 26 minutes). (2) A host storm of memory or IO pressure (2026-12-15 16:48). (3) Caddy or the site's store path, not seen yet. Two reads separate them: getent hosts knowledge.home.lan (no answer: DNS, journalctl -u dnsblockd --since -30m), then curl -s -o /dev/null -w '%{http_code}' https://knowledge.home.lan/ (200: the site is up and the page was a transient; anything else: Caddy, the root, or a storm still running, journalctl -u caddy --since -30m)";
+  pageAlert = "Knowledge Graph page failed: knowledge.home.lan did not answer 200 with the Knowledge Graph title within 2 s. Nothing runs for this site (Caddy serves a Nix store path read-only), so there is no unit to restart: read the chain in front of it. This module pins the name in /etc/hosts (nsswitch reads files before dns), so a dnsblockd restart no longer fails this check: its two pages before the pin (2026-12-16 20:56 and 2026-12-21 11:20) came from resolver outages of 24 and 19 minutes, which the DNS family pages for. What pages now: (1) A host storm of memory or IO pressure that makes the page slower than 2 s (2026-12-15 16:48, beside Memory Pressure; not established). (2) Caddy or the site's store path, not seen yet. (3) A stale pin, if the LAN address of this host moved. Two reads separate them: getent hosts knowledge.home.lan (an address Caddy does not serve on: the pin, in this module), then curl -s -o /dev/null -w '%{http_code}' https://knowledge.home.lan/ (200: the site is up and the page was a transient of the storm; anything else: Caddy or the root, journalctl -u caddy --since -30m)";
   inherit (import ../lib/default.nix lib) ports;
 
   # The real consumer modules of the registry fan-out, loaded the way
@@ -54,8 +54,10 @@ let
     {
       options = lib.recursiveUpdate (lib.recursiveUpdate shared.baseStubs portStubs) siblingEnableStubs;
     }
+    { options.networking.local.lanIP = lib.mkOption { type = lib.types.str; }; }
     {
       networking.domain = "home.lan";
+      networking.local.lanIP = "192.168.1.150";
       services.caddy.enable = true;
       services.gatus-config.enable = true;
       # Options the enabled consumer modules force (caddy TLS cert paths,
@@ -97,6 +99,8 @@ let
   # and so is a derivation input carrying one.
   root = builtins.unsafeDiscardStringContext (toString package);
   vhostText = builtins.unsafeDiscardStringContext vhost;
+  pinnedAddresses = enabled.networking.hosts."192.168.1.150" or [ ];
+  hostsFileText = "\n" + enabled.environment.etc.hosts.text + "\n";
 
   # Every systemd unit-shaped namespace: a static site must add none. The
   # first five are attrsets keyed by unit name; mounts is a list of unit
@@ -230,6 +234,15 @@ let
         && !lib.hasInfix "\\" pageAlert;
     }
     {
+      name = "check-host-pinned-in-etc-hosts";
+      msg = "the module must pin the check's name in /etc/hosts at the LAN address, so a dnsblockd restart does not fail the check, got: ${
+        pretty { "192.168.1.150" = pinnedAddresses; }
+      } file: ${hostsFileText}";
+      ok =
+        pinnedAddresses == [ "knowledge.home.lan" ]
+        && lib.hasInfix "\n192.168.1.150 knowledge.home.lan\n" hostsFileText;
+    }
+    {
       name = "dashboard-tile";
       msg = "exactly one tile named Knowledge Graph under Utilities linking https://knowledge.home.lan, got ${toString tileCount} named, first: ${
         pretty (if tile == null then { } else lib.removeAttrs tile [ "outPath" ])
@@ -282,6 +295,7 @@ let
         && !(disabled.services.catalog ? knowledge-graph)
         && !(disabled.services.caddy.virtualHosts ? "knowledge.home.lan")
         && !(builtins.elem "Knowledge Graph" (map (ep: ep.name) disabled.services.gatus.settings.endpoints))
+        && !(disabled.networking.hosts ? "192.168.1.150")
         && !(builtins.any (t: t.name == "Knowledge Graph") disabled.services.papdashboard.extraTiles);
     }
     {
