@@ -1326,6 +1326,12 @@ run_mutations() {
   mutate 's/^  Android\/data | Android\/data\/\* | Android\/obb | Android\/obb\/\*) UNREADABLE_APP/  Android\/data\/* | Android\/obb\/*) UNREADABLE_APP/' hidden_appdir "counting the app directories themselves as Android's rule" "exit code 0"
   # shellcheck disable=SC2016
   mutate 's|^  phone_find "\$REMOTE_ROOT/" '"'"'-mindepth 1 -maxdepth 1 -print0'"'"'$|  phone_find "$REMOTE_ROOT" '"'"'-mindepth 1 -maxdepth 1 -print0'"'"'|' root_slash "the trailing slash of the shared storage root (find follows a symlink only then)" "exit code 0"
+  # shellcheck disable=SC2016
+  mutate 's/\[ "\$waited" -lt "\$RETURN_SECONDS" \]/[ "$waited" -lt 0 ]/' blink "asking a phone that stopped answering again before the run ends" "exit code 0"
+  # shellcheck disable=SC2016
+  mutate 's/^    if \[ "\$PHONE_RETURNED" = 1 \]; then$/    if false; then/' blink_pull "pulling the batch again after the phone answered" "exit code 0"
+  # shellcheck disable=SC2016
+  mutate 's/^    one_phone_on_transports "\$listing" ||$/    false ||/' two_transports "one phone on two transports counted once" "exit code 0"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
   sed 's|^# What it copies:|# What it copies (control):|' "$BACKUP_SCRIPT" >"$control"
