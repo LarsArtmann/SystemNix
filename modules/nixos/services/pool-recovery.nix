@@ -387,9 +387,49 @@
               # 5. Mount via fstab (by-label). NEVER -o degraded: with a member
               #    missing, btrfs refuses and this unit fails LOUDLY — a
               #    degraded mount is a user decision (2026-08-22 doctrine).
+              #
+              #    A zero exit is not a mount (2026-12-20): libmount answers 0
+              #    for a `nofail` fstab line whose device node does not exist.
+              #    That evening the bridge behind the DAS reported every disk
+              #    as 115 PiB after the owner's hard power-off, udev could not
+              #    read the filesystem label, /dev/disk/by-label/pool never
+              #    appeared, and two runs of this unit (20:11:43, 23:07:30)
+              #    printed "recovered" over an unmounted pool: the I/O proof
+              #    below lists the shadow directory on the root filesystem.
+              #    So the mount is asserted after the call, and a missing fstab
+              #    device falls back to the first present member with the
+              #    fstab's own options: a btrfs mount by any member finds the
+              #    other members itself and still refuses a missing one.
+              mount_pool_by_member() {
+                local dev opts
+                opts="$(
+                  findmnt --fstab -n -o OPTIONS --target "$mnt" 2>/dev/null \
+                    | tr ',' '\n' \
+                    | grep -v -E '^(nofail|noauto|auto|_netdev|comment=.*|x-.*)$' \
+                    | paste -sd,
+                )"
+                for dev in $members; do
+                  [ -b "$dev" ] || continue
+                  echo "pool-usb-recovery: the fstab device did not mount $mnt — mounting by member $dev"
+                  if [ -n "$opts" ]; then
+                    mount -t btrfs -o "$opts" "$dev" "$mnt" && return 0
+                  else
+                    mount -t btrfs "$dev" "$mnt" && return 0
+                  fi
+                done
+                return 1
+              }
+
               if ! findmnt -n -- "$mnt" >/dev/null 2>&1; then
                 echo "pool-usb-recovery: mounting $mnt"
-                mount "$mnt"
+                mount "$mnt" || echo "pool-usb-recovery: the fstab mount answered ${?}: $( [ -e "$(findmnt --fstab -n -o SOURCE --target "$mnt")" ] && echo the device exists || echo its device $(findmnt --fstab -n -o SOURCE --target "$mnt") does not exist )" >&2
+              fi
+              if ! findmnt -n -- "$mnt" >/dev/null 2>&1; then
+                mount_pool_by_member || true
+              fi
+              if ! findmnt -n -- "$mnt" >/dev/null 2>&1; then
+                echo "pool-usb-recovery: $mnt is NOT mounted after the recovery attempt (fstab device and $(for dev in $members; do [ -b "$dev" ] && echo "$dev "; done)tried) — exiting nonzero" >&2
+                exit 1
               fi
 
               # 6. REAL I/O proof, not mount-table presence.
