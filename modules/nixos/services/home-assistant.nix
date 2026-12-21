@@ -2387,21 +2387,21 @@ _: {
 
           if __name__ == "__main__":
             sys.exit(main())
-          '';
+      '';
 
-          # The dashboard resources Nix registers (lovelaceResources), merged into
-          # Home Assistant's lovelace_resources store before every start. The
-          # instance runs in storage mode, Home Assistant's default, where that
-          # file is the list the frontend loads. A resource is known by the path
-          # of its URL: one the store already has is updated where it sits, one
-          # it lacks is appended, and everything else in the file stays (the
-          # Flightradar24 integration and the Marketplace write it too). Nix adds
-          # and updates; it never removes.
-          resourcesScript =
-          let
+      # The dashboard resources Nix registers (lovelaceResources), merged into
+      # Home Assistant's lovelace_resources store before every start. The
+      # instance runs in storage mode, Home Assistant's default, where that
+      # file is the list the frontend loads. A resource is known by the path
+      # of its URL: one the store already has is updated where it sits, one
+      # it lacks is appended, and everything else in the file stays (the
+      # Flightradar24 integration and the Marketplace write it too). Nix adds
+      # and updates; it never removes.
+      resourcesScript =
+        let
           resources = builtins.toJSON (map (resource: { inherit (resource) id url type; }) lovelaceResources);
-          in
-          pkgs.writeText "home-assistant-resources.py" ''
+        in
+        pkgs.writeText "home-assistant-resources.py" ''
           """Merge the Nix-declared dashboard resources into the Lovelace resource store.
 
           Usage: python home-assistant-resources.py <config dir>
@@ -2426,74 +2426,74 @@ _: {
 
 
           def path_of(url):
-            """The URL without its query: what a resource is known by."""
-            return str(url).split("?", 1)[0]
+              """The URL without its query: what a resource is known by."""
+              return str(url).split("?", 1)[0]
 
 
           def main():
-            store = Path(sys.argv[1], ".storage", STORE_KEY)
-            document = {
-              "version": 1,
-              "minor_version": 1,
-              "key": STORE_KEY,
-              "data": {"items": []},
-            }
-            if store.exists():
-              try:
-              document = json.loads(store.read_text())
-              for item in document["data"]["items"]:
-                # The shape of an entry, the way Home Assistant writes it.
-                str(item["id"])
-                path_of(item["url"])
-                str(item["type"])
-              except (ValueError, KeyError, TypeError) as error:
-              print(
-                f"home-assistant: {store} is not a resource store Home Assistant "
-                f"can read ({error!r}); nothing was changed",
-                file=sys.stderr,
-              )
-              return 1
-            merged = [dict(item) for item in document["data"]["items"]]
-            changed = False
-            for resource in RESOURCES:
-              declared = {
-              "id": resource["id"],
-              "url": resource["url"],
-              "type": resource["type"],
+              store = Path(sys.argv[1], ".storage", STORE_KEY)
+              document = {
+                  "version": 1,
+                  "minor_version": 1,
+                  "key": STORE_KEY,
+                  "data": {"items": []},
               }
-              existing = [
-              item for item in merged if path_of(item["url"]) == path_of(declared["url"])
-              ]
-              if existing:
-              first = existing[0]
-              if first["url"] != declared["url"] or first["type"] != declared["type"]:
-                first["url"] = declared["url"]
-                first["type"] = declared["type"]
-                changed = True
-              else:
-              merged.append(declared)
-              changed = True
-            if not changed:
+              if store.exists():
+                  try:
+                      document = json.loads(store.read_text())
+                      for item in document["data"]["items"]:
+                          # The shape of an entry, the way Home Assistant writes it.
+                          str(item["id"])
+                          path_of(item["url"])
+                          str(item["type"])
+                  except (ValueError, KeyError, TypeError) as error:
+                      print(
+                          f"home-assistant: {store} is not a resource store Home Assistant "
+                          f"can read ({error!r}); nothing was changed",
+                          file=sys.stderr,
+                      )
+                      return 1
+              merged = [dict(item) for item in document["data"]["items"]]
+              changed = False
+              for resource in RESOURCES:
+                  declared = {
+                      "id": resource["id"],
+                      "url": resource["url"],
+                      "type": resource["type"],
+                  }
+                  existing = [
+                      item for item in merged if path_of(item["url"]) == path_of(declared["url"])
+                  ]
+                  if existing:
+                      first = existing[0]
+                      if first["url"] != declared["url"] or first["type"] != declared["type"]:
+                          first["url"] = declared["url"]
+                          first["type"] = declared["type"]
+                          changed = True
+                  else:
+                      merged.append(declared)
+                      changed = True
+              if not changed:
+                  return 0
+              document["data"]["items"] = merged
+              store.parent.mkdir(parents=True, exist_ok=True)
+              temporary = store.parent / (STORE_KEY + ".tmp")
+              temporary.write_text(json.dumps(document, indent=2) + "\n")
+              os.chmod(temporary, 0o600)
+              os.replace(temporary, store)
+              print(
+                  "home-assistant: dashboard resources applied from Nix: "
+                  + ", ".join(resource["url"] for resource in RESOURCES),
+                  file=sys.stderr,
+              )
               return 0
-            document["data"]["items"] = merged
-            store.parent.mkdir(parents=True, exist_ok=True)
-            temporary = store.parent / (STORE_KEY + ".tmp")
-            temporary.write_text(json.dumps(document, indent=2) + "\n")
-            os.chmod(temporary, 0o600)
-            os.replace(temporary, store)
-            print(
-              "home-assistant: dashboard resources applied from Nix: "
-              + ", ".join(resource["url"] for resource in RESOURCES),
-              file=sys.stderr,
-            )
-            return 0
 
 
           if __name__ == "__main__":
             sys.exit(main())
-          '';
+      '';
 
-          # The Overview (services.home-assistant.overview): what Home Assistant's
+      # The Overview (services.home-assistant.overview): what Home Assistant's
       # own home panel shows (/home/overview, the page the instance opens
       # on). The panel takes neither YAML nor a dashboard config; the
       # frontend of 2026.12 (tag 20261125.5, src/data/frontend.ts and
