@@ -1859,7 +1859,7 @@ _: {
                 declared_labs = []
             labs_checked, labs_failures = check_labs(declared_labs)
             failures.extend(labs_failures)
-            declared_cards = json.loads(os.environ["CUSTOM_CARDS"])
+            declared_cards = json.loads(pathlib.Path(os.environ["CUSTOM_CARDS"]).read_text())
             if not (
                 isinstance(declared_cards, dict)
                 and isinstance(declared_cards.get("types"), list)
