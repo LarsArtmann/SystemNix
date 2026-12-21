@@ -50,14 +50,17 @@ _: {
       unit = "television-hook";
 
       # Compare, then apply on a difference. The script's own words are the
-      # contract: "no SSH answer from" is its line for a set that is off.
+      # contract: "no SSH answer from" is its line for a set that is off. A test
+      # puts a fake in place of the script through TELEVISION_APPLY; the unit
+      # leaves the variable out, so the generation's script runs.
       compare = pkgs.writeShellApplication {
         name = "television-hook-compare";
         runtimeInputs = [ ];
         text = ''
+          apply="''${TELEVISION_APPLY-${apply}/bin/television-apply}"
           arguments=(--host "${cfg.host}" --identity "${cfg.sshIdentity}")
           set +e
-          reading="$("${apply}/bin/television-apply" --check "''${arguments[@]}" 2>&1)"
+          reading="$("$apply" --check "''${arguments[@]}" 2>&1)"
           status=$?
           set -e
           if (( status == 0 )); then
@@ -71,7 +74,7 @@ _: {
               ;;
           esac
           printf 'the television differs from this generation, applying it:\n%s\n' "$reading"
-          "${apply}/bin/television-apply" "''${arguments[@]}"
+          "$apply" "''${arguments[@]}"
         '';
       };
     in
