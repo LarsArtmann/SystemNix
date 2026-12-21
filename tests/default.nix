@@ -114,6 +114,23 @@ in
       outcome = import ./test-mkFilesystem.nix { inherit (pkgs) lib; };
     in
     pkgs.runCommand "test-mkFilesystem" { } "echo ${outcome} > $out";
+  # evo-x2 must run the Go modloc from the modloc flake input, not the
+  # legacy bash module from nixos-modules (whose store name carries no
+  # "modloc-" prefix). Eval-only: pure package-path equality.
+  modloc-package =
+    let
+      configured = inputs.self.nixosConfigurations.evo-x2.config.programs.modloc.package;
+      expected = inputs.modloc.packages.${system}.default;
+    in
+    pkgs.runCommand "modloc-package-check" { } ''
+      want=${expected}
+      got=${configured}
+      if [ "$got" != "$want" ]; then
+        echo "modloc-package: evo-x2 programs.modloc.package is $got, expected the modloc flake package $want"
+        exit 1
+      fi
+      touch "$out"
+    '';
   mount-gating-audit = import ./test-mount-gating-audit.nix { inherit pkgs inputs system; };
   gatus-coverage-audit = import ./test-gatus-coverage-audit.nix { inherit pkgs inputs system; };
   deploy-restart-audit = import ./test-deploy-restart-audit.nix { inherit pkgs inputs system; };
