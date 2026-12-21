@@ -2272,10 +2272,12 @@ in
         # 2026-12-20 incident: memory-zone trips SIGKILL the largest leaf
         # unit cgroup (memory.current + memory.swap.current; desktop and
         # control-plane units protected) outside the 600 s socket cooldown,
-        # and force a reboot if MemAvailable stays below the absolute floor
-        # with swap exhausted for reboot.afterSeconds (120 s). watchdogd's
-        # meminfo reboot is disabled on swap hosts and the 90 s WDT never
-        # fires while the kernel keeps scheduling watchdogd.
+        # and request a graceful reboot if MemAvailable stays below the
+        # absolute floor with swap exhausted for reboot.afterSeconds (120 s;
+        # owner ruling: graceful preferred if possible; a failed request
+        # falls back to forced reboot). watchdogd's meminfo reboot is
+        # disabled on swap hosts and the 90 s WDT never fires while the
+        # kernel keeps scheduling watchdogd.
         memoryKill.enable = true;
         memoryKill.reboot.enable = true;
         # Zone-6 action split (2026-10-28 §7.1a RATIFIED, plan §10 design):
