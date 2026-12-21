@@ -1,37 +1,35 @@
 # Airspace 3D Card: the Home Assistant dashboard card that draws the aircraft
 # of the Flightradar24 integration over 3D terrain around the home
-# (LarsArtmann/airspace-3d-card, a fork of Eastyuk/airspace-3d-card). The
-# repository ships the built module in dist/, so this is a copy of that one
-# file. The module (modules/nixos/services/home-assistant.nix,
-# services.home-assistant.airspace) serves it under /local and registers it as
-# a Lovelace resource.
+# (LarsArtmann/airspace-3d-card, a fork of Eastyuk/airspace-3d-card).
 #
-# releaseSha256 is the digest GitHub published for the release asset of the
-# tag, so the build proves the file the tag carries is the file the release
-# published. A new version is: version, releaseSha256 and the hash (the last
-# one by leaving it wrong and reading the "got:" line of the build).
+# The package is the release asset: the one built file the project publishes
+# (the same file its README has copied into config/www, and the one the
+# Marketplace installs). The source tag carries no dist/; building it here
+# would need the project's node toolchain for a file that is published.
+# The module (modules/nixos/services/home-assistant.nix,
+# services.home-assistant.airspace) serves the file under /local and
+# registers it as a Lovelace resource.
+#
+# A new version is: version and hash (leave the hash wrong, build, and read
+# the "got:" line), then compare the digest the release page prints.
 {
   lib,
   stdenvNoCC,
-  fetchFromGitHub,
+  fetchurl,
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "airspace-3d-card";
   version = "0.2.4";
 
-  src = fetchFromGitHub {
-    owner = "LarsArtmann";
-    repo = "airspace-3d-card";
-    # The release of 2026-12-21 (v0.2.4).
-    tag = "v${finalAttrs.version}";
-    hash = "sha256-a4/pM5cOgmDQlQE2JKt70HpfifmGHNwY2knN3xIXXOQ=";
+  # The release of 2026-12-21 (v0.2.4). Digest the release page prints:
+  # 29d5dd3a3b0b9ed576ab401d2da4cf21da2a134c85cbf880650ae657e28afef9
+  src = fetchurl {
+    url = "https://github.com/LarsArtmann/airspace-3d-card/releases/download/v${finalAttrs.version}/airspace-3d-card.js";
+    hash = "sha256-KdXdOjsLntV2q0AdLaTPIdoqE0yFy/iAZQrmV+KK/vk=";
   };
 
-  releaseSha256 = "29d5dd3a3b0b9ed576ab401d2da4cf21da2a134c85cbf880650ae657e28afef9";
-
   buildCommand = ''
-    install -Dm644 dist/airspace-3d-card.js "$out/airspace-3d-card.js"
-    echo "${finalAttrs.releaseSha256}  $out/airspace-3d-card.js" | sha256sum -c -
+    install -Dm644 "$src" "$out/airspace-3d-card.js"
   '';
 
   passthru.entrypoint = "airspace-3d-card.js";
