@@ -276,8 +276,8 @@ Classify BEFORE counting the attempt against the task:
 
 ## The gate runs in a scope of its own (2026-12-21)
 
-Until generation 1079 every task's exit ran the gate (`nix flake check
---no-build`) inside the pool's own cgroup, under its `MemoryMax = "8G"`:
+Until generation 1079 every task's exit ran the gate (`nix flake check --no-build`)
+inside the pool's own cgroup, under its `MemoryMax = "8G"`:
 the evaluation outgrew the pool and the kernel ended the pool with it,
 agents included (the queue's status task alone: 83 claims, none
 completed). The pool module now passes `--verify-wrapper`
