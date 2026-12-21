@@ -38,6 +38,12 @@
 #      persistent-key mint dropped every env file for local clients (an
 #      `else` branch swallows the `+` after it), so the file is the fact.
 #      The registry and catalog entries of the door are pinned by shape.
+#  10. The price table is the catalog's (2026-12-21): one row per model of
+#      every catwalk snapshot the crush-config input commits for an
+#      upstream of the default list, each priced as its record, and no
+#      other row. Every hosted upstream of that list is ridden by a crush
+#      provider (crushRoutes): the proxy meters only what is sent through
+#      it.
 {
   pkgs,
   inputs,
@@ -289,21 +295,61 @@ let
     }
   );
 
-  # sha256 of defaultRender, evaluated through the same renderModule with
-  # the same stubs. It started 2026-11-28 at the render before the optional
-  # fields below existed (2a4fd586…, still reproduced at 0c76dba83) and
-  # moved on 2026-12-03 for the glm-5.4 price row (280ec90d7) and on
-  # 2026-12-14 when the fastflowlm upstream left the defaults (owner
-  # directive: no FastFlowLM AI, iGPU only; it renders only while
-  # services.fastflowlm.enable is true). Any intended
-  # change to the rendered defaults (an upstream, a client field, a price)
-  # updates it: compute the new hash with the same stubs, after confirming
-  # the old one on the previous revision. An unintended change is meant to
-  # fail here, before the VM boots. REPAIRED 2026-12-13: the forcing at
-  # testScript below (`map (_: "")`) never evaluated these elements from
-  # 2026-12-03 on, so no check failed; testScript forces the list with
-  # deepSeq now, and every check was green on the day of the repair.
-  defaultRenderHash = "de738f9247aba64605902230d9036c547b5eb3447ead0bd480401429d6564c06";
+  # The default render with the catalog's price rows lifted out. The pin is
+  # a sha256 of THAT text, evaluated through the same renderModule with the
+  # same stubs. It started 2026-11-28 as the sha256 of the whole default
+  # render (2a4fd586…, still reproduced at 0c76dba83), moved on 2026-12-03
+  # for the glm-5.4 price row (280ec90d7) and on 2026-12-14 when the
+  # fastflowlm upstream left the defaults (owner directive: no FastFlowLM
+  # AI, iGPU only; it renders only while services.fastflowlm.enable is
+  # true), to de738f92… . On 2026-12-21 the price table became the
+  # catalog's (one row per model of the catwalk snapshots in the
+  # crush-config input), so the pin stopped covering `costs`: a price that
+  # moves in the catalog must not fail a byte pin of this module's own
+  # render, and the table has its own check below (expectedCosts). The
+  # pinned value is the de738f92… render with its three then-hand-typed
+  # rows lifted out, computed with the same stubs on the revision before.
+  # Any intended change to the other rendered defaults (an upstream, a
+  # client field) updates it: compute the new hash with the same stubs,
+  # after confirming the old one on the previous revision. An unintended
+  # change is meant to fail here, before the VM boots. REPAIRED 2026-12-13:
+  # the forcing at testScript below (`map (_: "")`) never evaluated these
+  # elements from 2026-12-03 on, so no check failed; testScript forces the
+  # list with deepSeq now, and every check was green on the day of the
+  # repair.
+  defaultRenderWithoutCosts = builtins.toJSON (defaultConfig // { costs = { }; });
+  defaultRenderHash = "c2858a3750e852570ccdc0678b1a4fb80f2523f54edf8a4046360af7caba17a6";
+
+  # The price table is the catalog's, restated here from the snapshot files
+  # alone: every upstream of the default render that has a catwalk snapshot
+  # under the crush-config input's modules/home-manager/catwalk/ is priced
+  # whole, one row per model of the snapshot, each priced as its record.
+  # The equality below fails on a dropped row, an extra one or a misread
+  # record. It cannot fail on a catalog that vanished (both sides would be
+  # empty), which is what the two named snapshots below are for.
+  catwalkSnapshotDir = "${inputs.crush-config}/modules/home-manager/catwalk";
+  catalogPrice =
+    pricing:
+    let
+      price = if pricing == null then { } else pricing;
+    in
+    {
+      input = price.input or 0;
+      output = price.output or 0;
+      cached_input = price.cache_hit or 0;
+    };
+  expectedCosts = lib.foldl' (
+    rows: up:
+    rows
+    // lib.optionalAttrs (builtins.pathExists "${catwalkSnapshotDir}/${up.name}.json") (
+      builtins.listToAttrs (
+        map (model: {
+          name = model.id;
+          value = catalogPrice model.pricing;
+        }) (builtins.fromJSON (builtins.readFile "${catwalkSnapshotDir}/${up.name}.json")).models
+      )
+    )
+  ) { } defaultConfig.upstreams;
 
   renderChecks = map (a: if a.assertion then null else throw "ai-meter module render: ${a.message}") [
     {
@@ -311,8 +357,29 @@ let
       message = "the new fields must be the only difference between the default and the full render";
     }
     {
-      assertion = builtins.hashString "sha256" defaultRender == defaultRenderHash;
-      message = "the default render is no longer byte-identical to the pre-options render (sha256 ${builtins.hashString "sha256" defaultRender}, pinned ${defaultRenderHash})";
+      assertion = builtins.hashString "sha256" defaultRenderWithoutCosts == defaultRenderHash;
+      message = "the default render without its price rows is no longer byte-identical to the pinned one (sha256 ${builtins.hashString "sha256" defaultRenderWithoutCosts}, pinned ${defaultRenderHash})";
+    }
+    {
+      assertion = builtins.all (provider: builtins.pathExists "${catwalkSnapshotDir}/${provider}.json") [
+        "zai"
+        "synthetic"
+      ];
+      message = "the crush-config input must carry a catwalk snapshot for zai and synthetic (modules/home-manager/catwalk/<provider>.json): the price table follows them, and an empty catalog prices every model at $0";
+    }
+    {
+      assertion = defaultConfig.costs == expectedCosts;
+      message = "the default price table must be one row per model of every upstream's catwalk snapshot in the crush-config input, each priced as its record (pricing.input, pricing.output, pricing.cache_hit as cached_input)";
+    }
+    {
+      assertion =
+        defaultMachine.services.ai-meter.crushRoutes == {
+          zai = "zai";
+          gemini = "gemini";
+          synthetic = "synthetic";
+        }
+        && defaultMachine.services.ai-meter.unroutedUpstreams == [ ];
+      message = "crushRoutes must carry one route for every hosted upstream of the default list (zai, gemini, synthetic) and no unrouted one: a provider without a route stays on its direct URL in crush, outside the ledger";
     }
     {
       assertion =
@@ -488,14 +555,19 @@ let
     }
   ];
 
-  # The full render minus what the proxy input locked in flake.lock does not
-  # know yet (quota_source and quota_provider: uncommitted in the ai-meter
-  # repository on 2026-11-28). The real binary boots on this in the VM.
+  # The full render minus the quota pair (quota_source and quota_provider),
+  # the one part of it the VM has no counterpart for (no quotaboard listens
+  # there). The real binary boots on this in the VM. The two keys leave
+  # together: a quota provider without its source is a config the proxy
+  # refuses at start ("needs quota_source"). On 2026-12-21 the per-upstream
+  # overlay was renamed from `upstreams` to `upstreamExtras` and this list
+  # kept the old name, so the render carried the provider alone and the
+  # subtest below waited 900 s for a unit that had exited at once.
   bootableConfig = pkgs.writeText "ai-meter-module-config.json" (
     renderModule (
       removeAttrs newOptions [
         "quotaSource"
-        "upstreams"
+        "upstreamExtras"
       ]
     )
   );
