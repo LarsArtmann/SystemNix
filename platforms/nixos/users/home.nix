@@ -56,6 +56,23 @@ let
     crushLlamaChatRc.metered "  " aiMeter.port
   );
 
+  # The crush providers that ride the proxy, rendered inside the meter gate
+  # below: one `provider add` per entry of services.ai-meter.crushRoutes
+  # (crush provider id -> upstream name). The table is the proxy module's,
+  # because its assertion binds it to the hosted upstreams there: a
+  # provider the proxy serves that crush keeps on its direct URL is traffic
+  # outside the ledger (synthetic from 2026-11-12 to 2026-12-21: the
+  # upstream existed for the CV clients while every crush call to it,
+  # 55,283 turns, went straight to synthetic.new). The separator carries
+  # the two spaces the gate's lines keep after the rc string's own indent
+  # is stripped (the first entry sits behind them in the template).
+  crushMeteredRoutesRc = lib.concatStringsSep "\n  " (
+    lib.mapAttrsToList (
+      provider: upstream:
+      ''provider add ${provider} --base-url "http://127.0.0.1:${toString aiMeter.port}/v1/${upstream}" --api-key "$(cat /run/ai-meter-keys/crush)" --disable false''
+    ) (aiMeter.crushRoutes or { })
+  );
+
   # Every home.file mkOutOfStoreSymlink into /mnt/buildcache (see home.file
   # below). The reap inventories in scripts/lib/buildcache-reap-names.sh
   # MUST cover all of them — a symlink added without a reap entry recreates
@@ -297,7 +314,10 @@ in
     # ai-meter metering proxy (services.ai-meter on evo-x2): re-point the
     # OpenAI-compat providers at the loopback proxy so every crush call is
     # metered (attribution key = the runtime-minted client key, read per
-    # session start). Later statements WIN over the renderer's provider
+    # session start). The providers are the proxy module's table,
+    # services.ai-meter.crushRoutes (zai, gemini, synthetic), never a list
+    # typed here: its assertion refuses a hosted upstream without a route.
+    # Later statements WIN over the renderer's provider
     # adds, so these override base URL + key and RE-ENABLE the provider:
     # the meter key is an independent auth path, so a host may run the
     # meter without raw provider key files (crush_key disables
@@ -325,8 +345,7 @@ in
         # dead loopback port. `if` only: a failing statement aborts the WHOLE
         # config load.
         if [ -f /run/ai-meter-keys/crush ] && curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:${toString aiMeter.port}/health" 2>/dev/null; then
-          provider add zai --base-url "http://127.0.0.1:${toString aiMeter.port}/v1/zai" --api-key "$(cat /run/ai-meter-keys/crush)" --disable false
-          provider add gemini --base-url "http://127.0.0.1:${toString aiMeter.port}/v1/gemini" --api-key "$(cat /run/ai-meter-keys/crush)" --disable false
+          ${crushMeteredRoutesRc}
           # Local chat brain through the meter too: same provider ids, so only
           # the base URL and auth path change (later statements win); both
           # lenses ride the one llama-chat upstream.
