@@ -274,6 +274,37 @@ Classify BEFORE counting the attempt against the task:
 3. **Introduced** — the gate fails where the pre-attempt baseline PASSED.
    → The ONLY shape that counts against the task's attempt budget.
 
+## The gate runs in a scope of its own (2026-12-21)
+
+Until generation 1079 every task's exit ran the gate (`nix flake check
+--no-build`) inside the pool's own cgroup, under its `MemoryMax = "8G"`:
+the evaluation outgrew the pool and the kernel ended the pool with it,
+agents included (the queue's status task alone: 83 claims, none
+completed). The pool module now passes `--verify-wrapper`
+(go-taskqueue from `2efea547`): each gate, and the baseline probe that
+re-runs a failed one, starts through
+`systemd-run --user --scope --quiet --collect --unit=tq-verify-{task} -p MemoryMax=32G -p MemorySwapMax=0 -p RuntimeMaxSec=45min -- sh -c <verify>`,
+so the evaluation runs under the user manager with a ceiling and a
+runtime of its own and keeps the pool's environment, streams and exit
+status. `{task}` is the task id, `<id>-baseline` for the probe.
+
+- The pool unit carries `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS`:
+  `systemd-run --user` from a system unit returns 1 without them, on
+  every gate, which burns attempts instead of reading as a dead gate
+  (proven from a transient unit shaped like the pool, with and without
+  them). Both lines and the flag are pinned by
+  `tests/test-tq-agent-pool.nix` (`pool-gate-runs-in-its-own-scope`,
+  `pool-carries-the-user-bus`).
+- The scope lives under the user manager: a switch that restarts
+  `user@1000.service` ends a gate in flight. The task keeps its attempt.
+- Proof that a gate ran there: `journalctl --user --since <time> | grep -E 'Started tq-verify-|tq-verify-.*scope: (Deactivated successfully|Failed)'`
+  names one start and one end per gate, and the pool's `MainPID` is the
+  same before and after (`systemctl show tq-agent-pool.service -p MainPID -p NRestarts`).
+  The gate's own words stay in the task's run log.
+- A pool started without this unit (another host, a shell) exports the
+  two variables itself or leaves the wrapper unset: then the gate is
+  the pool's child again, as before.
+
 ## Rollback
 
 `services.tq-agent-pool.enable = false` in `configuration.nix` + redeploy
