@@ -1184,9 +1184,9 @@ _: {
               named = value.type or null;
             in
             if builtins.isAttrs value then
-              (lib.optionals (builtins.isString named && lib.hasPrefix "custom:" named) (
-                lib.removePrefix "custom:" named
-              ))
+              (lib.optionals (builtins.isString named && lib.hasPrefix "custom:" named) [
+                (lib.removePrefix "custom:" named)
+              ])
               ++ lib.concatMap collect (builtins.attrValues value)
             else if builtins.isList value then
               lib.concatMap collect value
