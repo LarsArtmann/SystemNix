@@ -226,14 +226,14 @@ expect dns_rule 1
 expect_at_least dropbear 1
 expect insecure 0
 expect store mounted
-hook_log="$(on_television 'cat /tmp/systemnix-hook.log 2>/dev/null')"
+hook_log="$(on_television 'cat /tmp/systemnix-hook.log 2>/dev/null || true')"
 if [[ -z $hook_log ]]; then
     printf 'ok    %-13s empty\n' "hook log"
 else
     printf 'DIFF  %-13s %s\n' "hook log" "$hook_log"
     differences=1
 fi
-last_run="$(on_television 'tail -n 1 /var/lib/webosbrew/systemnix/hook.log 2>/dev/null')"
+last_run="$(on_television 'tail -n 1 /var/lib/webosbrew/systemnix/hook.log 2>/dev/null || true')"
 printf 'note  %-13s %s\n' "last run" "${last_run:-none written}"
 
 if (( differences )); then
