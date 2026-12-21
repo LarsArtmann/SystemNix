@@ -116,11 +116,30 @@ in
     pkgs.runCommand "test-mkFilesystem" { } "echo ${outcome} > $out";
   # evo-x2 must run the Go modloc from the modloc flake input, not the
   # legacy bash module from nixos-modules (whose store name carries no
-  # "modloc-" prefix). Eval-only: pure package-path equality.
+  # "modloc-" prefix). Eval-only: pure package-path equality. Negative leg:
+  # the SAME equality/name predicate must REJECT the legacy bash module's
+  # package — evaluated here via evalModules with programs.modloc.enable
+  # (the module also writes environment.systemPackages, a NixOS option bare
+  # evalModules lacks, so that option is stubbed in; pure path-name eval,
+  # nothing is built).
   modloc-package =
     let
       configured = inputs.self.nixosConfigurations.evo-x2.config.programs.modloc.package;
       expected = inputs.modloc.packages.${system}.default;
+      legacyBashPackage =
+        (pkgs.lib.modules.evalModules {
+          modules = [
+            inputs.nixos-modules.nixosModules.modloc
+            {
+              options.environment.systemPackages = pkgs.lib.mkOption {
+                type = pkgs.lib.types.listOf pkgs.lib.types.package;
+                default = [ ];
+              };
+              config.programs.modloc.enable = true;
+            }
+          ];
+          specialArgs = { inherit pkgs; };
+        }).config.programs.modloc.package;
     in
     pkgs.runCommand "modloc-package-check" { } ''
       want=${expected}
@@ -129,6 +148,18 @@ in
         echo "modloc-package: evo-x2 programs.modloc.package is $got, expected the modloc flake package $want"
         exit 1
       fi
+      legacy=${legacyBashPackage}
+      if [ "$legacy" = "$want" ]; then
+        echo "modloc-package: legacy bash module package $legacy satisfies the equality check — the negative proof no longer holds"
+        exit 1
+      fi
+      legacyName=''${legacy##*-}
+      case $legacyName in
+        modloc-*)
+          echo "modloc-package: legacy bash module store name $legacyName looks versioned like the Go flake package — the name discriminator no longer holds"
+          exit 1
+          ;;
+      esac
       touch "$out"
     '';
   mount-gating-audit = import ./test-mount-gating-audit.nix { inherit pkgs inputs system; };
