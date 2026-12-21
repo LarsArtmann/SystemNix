@@ -632,7 +632,7 @@ backup_env_args() {
     "FAKE_PHONE_DENIED=$CASE_DIR/denied.txt" "FAKE_PHONE_HIDDEN=$CASE_DIR/hidden.txt"
     "FAKE_PHONE_REFUSED=$CASE_DIR/refused.txt" "FAKE_STALL_SLEEP=6"
     "PHONE_BACKUP_LOG_DIR=$CASE_DIR/logs" "PHONE_BACKUP_POOL_ROOT=$CASE_DIR/pool"
-    "PHONE_BACKUP_NAME=fixture-phone" "PHONE_BACKUP_STALL_SECONDS=2" "PHONE_BACKUP_LIST_SECONDS=2" "PHONE_BACKUP_SAMPLE_SECONDS=0.2"
+    "PHONE_BACKUP_NAME=fixture-phone" "PHONE_BACKUP_STALL_SECONDS=2" "PHONE_BACKUP_LIST_SECONDS=2" "PHONE_BACKUP_RETURN_SECONDS=1" "PHONE_BACKUP_SAMPLE_SECONDS=0.2"
   )
 }
 
@@ -978,6 +978,57 @@ case_unauthorized() {
   out_has "Allow USB debugging?" "and what to tap"
 }
 
+case_two_transports() {
+  echo "two_transports: one phone on the cable and on Wi-Fi is listed twice, and the cable's transport is used"
+  new_case two_transports
+  : >"$CASE_DIR/two-transports.txt"
+  run_backup
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  out_has "one phone on several transports (cable and Wi-Fi): the cable's is used" "the output says what was listed and what is used"
+  out_has "phone: FAKEPHONE1" "and which transport"
+  expect_dest || return 0
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "every file is copied"
+  expect_eq "$(sort -u "$CASE_DIR/pull-serials.log" | tr '\n' ' ')" "FAKEPHONE1 " "and every pull went over the cable's transport"
+}
+
+case_two_phones() {
+  echo "two_phones: two transports that are two phones stop the run and name the fix"
+  new_case two_phones
+  : >"$CASE_DIR/two-phones.txt"
+  run_backup
+  expect_eq "$CASE_RC" 1 "exit code 1"
+  out_has "several phones are attached; name one with --device" "the output names what to do"
+  expect_no_file "$DEST/README.md" "nothing was started"
+}
+
+case_blink() {
+  echo "blink: a phone that answers nothing once and answers again a second later: the run goes on"
+  new_case blink
+  # The second question (asked before the second directory is pulled) meets a phone that is not there.
+  echo 2 >"$CASE_DIR/blink-at.txt"
+  run_backup
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  out_has "the phone did not answer once and answered again after 1s; the run goes on" "the output says what happened"
+  expect_dest || return 0
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "every file is copied"
+  file_has "Status: CLEAN" "$DEST/README.md" "the README says CLEAN"
+}
+
+case_blink_pull() {
+  echo "blink_pull: a pull that meets the blink is pulled again once the phone answers, and no file carries a verdict"
+  new_case blink_pull
+  # One file per pull, so the batch that meets the blink is one file: without
+  # the second pull it would carry a verdict of failed while the phone is fine.
+  echo 2 >"$CASE_DIR/blink-pull.txt"
+  run_backup PHONE_BACKUP_BATCH_FILES=1
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  out_has "the phone did not answer once and answered again after 1s; the run goes on" "the output says what happened"
+  expect_dest || return 0
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "every file is copied"
+  expect_eq "$(count_starting failed "$DEST/_meta/verdict.tsv")" 0 "and no file carries a verdict of failed"
+  file_has "Status: CLEAN" "$DEST/README.md" "the README says CLEAN"
+}
+
 case_nowritable() {
   echo "nowritable: a pool directory the user may not create is a stop that names the fix"
   if [ "$(id -u)" = 0 ]; then
@@ -1164,6 +1215,10 @@ run_case() {
   vanished) case_vanished ;;
   nodevice) case_nodevice ;;
   unauthorized) case_unauthorized ;;
+  two_transports) case_two_transports ;;
+  two_phones) case_two_phones ;;
+  blink) case_blink ;;
+  blink_pull) case_blink_pull ;;
   nowritable) case_nowritable ;;
   space) case_space ;;
   inventory_only) case_inventory_only ;;
@@ -1193,6 +1248,10 @@ ALL_CASES=(
   vanished
   nodevice
   unauthorized
+  two_transports
+  two_phones
+  blink
+  blink_pull
   nowritable
   space
   inventory_only
