@@ -39,8 +39,12 @@
 #     template takes upstream's `renderedConfig` (services.ai-meter.
 #     renderedConfig) as its content — one renderer, the one that moves
 #     with the proxy's schema.
+#   - the price table: derived from the catwalk snapshot the crush-config
+#     input commits, so a model is never added here by hand.
+#   - which crush providers ride the proxy (crushRoutes), asserted against
+#     the hosted upstreams: the proxy meters only what is sent through it.
 #   - wrapper options only where upstream declares none: lanApi, modelState,
-#     upstreamExtras (per-upstream settings keyed by name) and
+#     upstreamExtras (per-upstream settings keyed by name), crushRoutes and
 #     clients.<name>.persistentKey (a submodule extension). Nothing under
 #     services.ai-meter is declared twice with a different shape.
 #   - the mint that knows persistent keys. It REPLACES the ExecStart of
@@ -284,10 +288,9 @@
           # (cv.nix 2026-11-02 wiring); the proxy copy meters the CV
           # coaching + tailor surfaces routed here (cv-coaching /
           # cv-tailor clients, 2026-11-11 owner decision: Synthetic is
-          # the outbound-drafting provider). syn:large:text deliberately
-          # has NO costs entry — no verified synthetic.new pricing exists
-          # and invented prices are banned (the zai reference-price
-          # doctrine); tokens meter exactly, cost stays $0.
+          # the outbound-drafting provider). Its models are priced by the
+          # catalog like z.ai's (catalogCosts below); the cv-site chat is
+          # the one surface that still calls the base URL below direct.
           name = "synthetic";
           baseUrl = "https://api.synthetic.new/openai/v1";
           apiKey = config.sops.placeholder.ai-meter-synthetic-key;
@@ -349,6 +352,66 @@
       ) upstreams;
 
       upstreamNames = map (up: up.name) upstreams;
+
+      # The price table is crush's catalog, not a hand copy of it
+      # (2026-12-21). The crush-config input commits a byte-for-byte catwalk
+      # snapshot per provider (modules/home-manager/catwalk/<provider>.json
+      # there, kept out of every formatter), and each record of it carries
+      # the model's list price in USD per 1M tokens: pricing.input,
+      # pricing.output and pricing.cache_hit. crush shows that record as a
+      # session's cost, so the spend panels and crush cannot disagree about
+      # a model's price. An upstream of the list with a snapshot is priced
+      # whole, every model it lists; one without a snapshot (gemini's native
+      # transport, the local servers) has no rows, as before. Nothing is
+      # added per model: a model is priced from the day the snapshot carries
+      # it, and the ledger replay restates its earlier calls at that start.
+      # No number is typed by hand here, so none can be invented.
+      catwalkSnapshotDir = "${inputs.crush-config}/modules/home-manager/catwalk";
+      catalogPrice =
+        pricing:
+        let
+          price = if pricing == null then { } else pricing;
+        in
+        {
+          # A record without a price (a free model) prices at zero, which is
+          # what a model without a row costs.
+          input = price.input or 0;
+          output = price.output or 0;
+          cachedInput = price.cache_hit or 0;
+        };
+      catwalkCosts =
+        provider:
+        builtins.listToAttrs (
+          map (model: {
+            name = model.id;
+            value = catalogPrice model.pricing;
+          }) (builtins.fromJSON (builtins.readFile "${catwalkSnapshotDir}/${provider}.json")).models
+        );
+      catalogUpstreams = builtins.filter (
+        name: builtins.pathExists "${catwalkSnapshotDir}/${name}.json"
+      ) upstreamNames;
+      catalogCosts = lib.foldl' (rows: name: rows // catwalkCosts name) { } catalogUpstreams;
+      renderedUpstreamNames = map (up: up.name) cfg.upstreams;
+
+      # The upstreams that leave this host: one that presents a provider
+      # key. The local servers carry the literal key "unused" (they ignore
+      # Authorization) or none.
+      hostedUpstreams = map (up: up.name) (
+        builtins.filter (
+          up: (up.apiKey != null && up.apiKey != "unused") || up.apiKeys != null
+        ) cfg.upstreams
+      );
+      # A hosted upstream that no crush provider rides: crush keeps that
+      # provider on its direct URL, and none of its calls reach the ledger
+      # (synthetic from 2026-11-12 to 2026-12-21, 55,283 crush turns).
+      unriddenUpstreams = builtins.filter (
+        name:
+        !builtins.elem name (builtins.attrValues cfg.crushRoutes)
+        && !builtins.elem name cfg.unroutedUpstreams
+      ) hostedUpstreams;
+      unknownRouteTargets = builtins.filter (name: !builtins.elem name renderedUpstreamNames) (
+        (builtins.attrValues cfg.crushRoutes) ++ cfg.unroutedUpstreams
+      );
 
       # A client's user, as the mint needs it: upstream types `user` as a
       # required string, and this module fills "" where the host named none
@@ -475,21 +538,15 @@
       assertions = [
         {
           assertion = unknownModelState == [ ];
-          message = "services.ai-meter.modelState names an upstream this module does not render; known: ${
-            lib.concatStringsSep ", " upstreamNames
-          }; set: ${lib.concatStringsSep ", " unknownModelState}";
+          message = "services.ai-meter.modelState names an upstream this module does not render; known: ${lib.concatStringsSep ", " upstreamNames}; set: ${lib.concatStringsSep ", " unknownModelState}";
         }
         {
           assertion = unknownExtras == [ ];
-          message = "services.ai-meter.upstreamExtras.<name> names an upstream this module does not render; known: ${
-            lib.concatStringsSep ", " upstreamNames
-          }; set: ${lib.concatStringsSep ", " unknownExtras}";
+          message = "services.ai-meter.upstreamExtras.<name> names an upstream this module does not render; known: ${lib.concatStringsSep ", " upstreamNames}; set: ${lib.concatStringsSep ", " unknownExtras}";
         }
         {
           assertion = negativePrices == { };
-          message = "services.ai-meter.costs / counterfactualCosts: a price is USD per 1M tokens and cannot be negative: ${
-            lib.concatStringsSep ", " (lib.attrNames negativePrices)
-          }";
+          message = "services.ai-meter.costs / counterfactualCosts: a price is USD per 1M tokens and cannot be negative: ${lib.concatStringsSep ", " (lib.attrNames negativePrices)}";
         }
         {
           assertion = builtins.all (client: client.persistentKey != null || client.user != "") (
@@ -509,11 +566,21 @@
           );
           message = "services.ai-meter.clients.<name>.envKey writes that user's env file, so it needs user: ${
             lib.concatStringsSep ", " (
-              lib.attrNames (
-                lib.filterAttrs (_: client: client.envKey != null && client.user == "") cfg.clients
-              )
+              lib.attrNames (lib.filterAttrs (_: client: client.envKey != null && client.user == "") cfg.clients)
             )
           }";
+        }
+        {
+          # The meter meters only what is sent through it. A hosted upstream
+          # that no crush provider rides is a provider crush keeps on its
+          # direct URL: tokens, cost and spans of every call to it are
+          # nowhere.
+          assertion = unriddenUpstreams == [ ];
+          message = "services.ai-meter.crushRoutes: a hosted upstream that no crush provider rides keeps that provider on its direct URL in crush, outside the ledger: ${lib.concatStringsSep ", " unriddenUpstreams}; add crushRoutes.<crush provider id> = \"<upstream>\", or name the upstream in unroutedUpstreams when no crush provider may ride it";
+        }
+        {
+          assertion = unknownRouteTargets == [ ];
+          message = "services.ai-meter.crushRoutes / unroutedUpstreams names an upstream this module does not render; known: ${lib.concatStringsSep ", " renderedUpstreamNames}; set: ${lib.concatStringsSep ", " unknownRouteTargets}";
         }
       ];
     in
@@ -542,39 +609,43 @@
         # system merges the two option sets; upstream's user, envKey,
         # priority and routing stay exactly as declared there.
         clients = lib.mkOption {
-          type = lib.types.attrsOf (lib.types.submodule {
-            options.persistentKey = lib.mkOption {
-              type = lib.types.nullOr (lib.types.submodule {
-                options = {
-                  sopsFile = lib.mkOption {
-                    type = lib.types.path;
-                    description = "The encrypted file holding the key.";
-                  };
-                  key = lib.mkOption {
-                    type = lib.types.str;
-                    description = "The key's name in that file.";
-                  };
-                };
-              });
-              default = null;
-              description = ''
-                A key that outlives the boot, for a client on ANOTHER
-                host: the mint cannot hand that host a file under /run.
-                The value is a sops secret that this host and the client's
-                host both render (a scoped creation rule in .sops.yaml);
-                the mint copies it into the daemon's mirror. With `user`
-                set, the consumer's copy on this host comes from the same
-                file. null mints a key per boot instead.
-              '';
-            };
-            # Upstream's `user` is a required string, and a persistent
-            # client whose consumer is elsewhere has none to name. Leave
-            # it unset for such a client: this fills the empty string,
-            # which means "no consumer copy on this host" to the mint and
-            # the assertions. The priority sits BELOW mkOptionDefault, so
-            # the default crush client below and every host value win.
-            config.user = lib.mkOverride 2000 "";
-          });
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options.persistentKey = lib.mkOption {
+                type = lib.types.nullOr (
+                  lib.types.submodule {
+                    options = {
+                      sopsFile = lib.mkOption {
+                        type = lib.types.path;
+                        description = "The encrypted file holding the key.";
+                      };
+                      key = lib.mkOption {
+                        type = lib.types.str;
+                        description = "The key's name in that file.";
+                      };
+                    };
+                  }
+                );
+                default = null;
+                description = ''
+                  A key that outlives the boot, for a client on ANOTHER
+                  host: the mint cannot hand that host a file under /run.
+                  The value is a sops secret that this host and the client's
+                  host both render (a scoped creation rule in .sops.yaml);
+                  the mint copies it into the daemon's mirror. With `user`
+                  set, the consumer's copy on this host comes from the same
+                  file. null mints a key per boot instead.
+                '';
+              };
+              # Upstream's `user` is a required string, and a persistent
+              # client whose consumer is elsewhere has none to name. Leave
+              # it unset for such a client: this fills the empty string,
+              # which means "no consumer copy on this host" to the mint and
+              # the assertions. The priority sits BELOW mkOptionDefault, so
+              # the default crush client below and every host value win.
+              config.user = lib.mkOverride 2000 "";
+            }
+          );
         };
 
         lanApi = {
@@ -588,39 +659,43 @@
         };
 
         modelState = lib.mkOption {
-          type = lib.types.attrsOf (lib.types.submodule {
-            options = {
-              path = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-                description = "Model-list path on the upstream's baseUrl; null uses the proxy's /v1/models default.";
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options = {
+                path = lib.mkOption {
+                  type = lib.types.nullOr lib.types.str;
+                  default = null;
+                  description = "Model-list path on the upstream's baseUrl; null uses the proxy's /v1/models default.";
+                };
+                intervalSeconds = lib.mkOption {
+                  type = lib.types.nullOr lib.types.int;
+                  default = null;
+                  description = "Seconds between model-list reads; null uses the proxy's default.";
+                };
               };
-              intervalSeconds = lib.mkOption {
-                type = lib.types.nullOr lib.types.int;
-                default = null;
-                description = "Seconds between model-list reads; null uses the proxy's default.";
-              };
-            };
-          });
+            }
+          );
           default = { };
           description = "Reads of an upstream's model list in the background, keyed by upstream name (a name this module does not render fails evaluation), so the dashboard can warn that the next call pays a cold model load. Never on the call path.";
         };
 
         upstreamExtras = lib.mkOption {
-          type = lib.types.attrsOf (lib.types.submodule {
-            options = {
-              quotaProvider = lib.mkOption {
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-                description = ''
-                  The provider id quotaboard tracks for this upstream.
-                  Needs quotaSource.enable and an upstream with an admission
-                  block (both asserted by upstream's module). null renders
-                  nothing.
-                '';
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options = {
+                quotaProvider = lib.mkOption {
+                  type = lib.types.nullOr lib.types.str;
+                  default = null;
+                  description = ''
+                    The provider id quotaboard tracks for this upstream.
+                    Needs quotaSource.enable and an upstream with an admission
+                    block (both asserted by upstream's module). null renders
+                    nothing.
+                  '';
+                };
               };
-            };
-          });
+            }
+          );
           default = { };
           description = ''
             Per-upstream settings on top of the upstream list the module
@@ -630,6 +705,35 @@
             per-name settings, hence this table beside it.
           '';
         };
+
+        crushRoutes = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default = {
+            zai = "zai";
+            gemini = "gemini";
+            synthetic = "synthetic";
+          };
+          description = ''
+            The crush providers that ride the proxy: crush provider id ->
+            the upstream it rides. The host renders one `provider add <id>
+            --base-url .../v1/<upstream>` into the crushrc's meter guard,
+            so every model the provider lists is metered whatever its name
+            and whichever model comes next. Every hosted upstream (one that
+            presents a provider key) must be the target of an entry or be
+            named in unroutedUpstreams; both fail evaluation otherwise.
+          '';
+        };
+
+        unroutedUpstreams = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = ''
+            Hosted upstreams that no crush provider rides, on purpose, each
+            with its reason in a comment where it is set (an upstream that
+            exists for one application's own key alone). The crushRoutes
+            assertion accepts a hosted upstream that stands here.
+          '';
+        };
       };
 
       # The assertions hold whenever the service is enabled, whatever else
@@ -637,6 +741,13 @@
       config = lib.mkMerge [
         {
           inherit assertions;
+
+          # A table from the catalog is empty when the catalog is gone:
+          # priced at $0 everywhere, with no line that says so anywhere
+          # else.
+          warnings = lib.optional (cfg.enable && catalogUpstreams == [ ]) ''
+            services.ai-meter: no upstream of the list has a catwalk snapshot under ${catwalkSnapshotDir}, so every model would be priced at $0. The crush-config input moved or renamed its snapshots; the price table follows them.
+          '';
 
           # Option-default priority, like a `default =` in the declarations
           # upstream owns: a host that names its own clients or price table
@@ -648,44 +759,27 @@
             clients = lib.mkOptionDefault {
               crush.user = primaryUser;
             };
-            costs = lib.mkOptionDefault {
-              # PAYG reference prices (docs.z.ai/guides/overview/pricing;
-              # glm-5.3 and glm-5.3-flash verified 2026-10-17, glm-5.4
-              # 2026-12-03). NOTE: all three models are covered by the GLM
-              # Coding Plan (Max Yearly), which bills credits, not tokens:
-              # real marginal spend is $0. These entries are deliberate
-              # REFERENCE costs (what the traffic would cost pay-as-you-go),
-              # chosen by the owner 2026-10-17 for visibility; spend panels
-              # therefore overstate real subscription spend by design.
-              # glm-5.3-flash mirrors the crush-config model record (the
-              # pricing block of the generated crush.json). Extend per model
-              # as consumers adopt them; unknown models meter tokens exactly
-              # and cost $0.
-              # A row that lands after its model was first used IS the
-              # backfill (glm-5.4: in use from 2026-11-24, same price row
-              # as glm-5.3, published by z.ai by 2026-12-03): the ledger
-              # stores tokens only and ai-meter replays it at the current
-              # table on every start, so the restart that ships the row
-              # prices every earlier call of that model, and the dashboard's
-              # spend-rate queries (derived from this table) redraw their
-              # whole history. Invented prices are banned: a model without
-              # a published price gets no row.
-              "glm-5.3" = {
-                input = 1.4;
-                output = 4.4;
-                cachedInput = 0.26;
-              };
-              "glm-5.3-flash" = {
-                input = 0.15;
-                output = 0.5;
-                cachedInput = 0.03;
-              };
-              "glm-5.4" = {
-                input = 1.4;
-                output = 4.4;
-                cachedInput = 0.26;
-              };
-            };
+            # The catalog's list prices (catalogCosts above) are PAYG
+            # REFERENCE costs: what the traffic would cost pay-as-you-go.
+            # The z.ai rows are the ones that were hand-verified against
+            # docs.z.ai/guides/overview/pricing while this table was typed
+            # by hand (glm-5.3 and glm-5.3-flash on 2026-10-17, glm-5.4 on
+            # 2026-12-03), and they equal the catalog's records. NOTE: those
+            # models are covered by the GLM Coding Plan (Max Yearly), which
+            # bills credits, not tokens: real marginal spend is $0. They are
+            # deliberate REFERENCE costs, chosen by the owner 2026-10-17 for
+            # visibility; spend panels overstate real subscription spend by
+            # design.
+            # A row that lands after its model was first used IS the backfill
+            # (glm-5.4: in use from 2026-11-24, same price row as glm-5.3,
+            # published by z.ai by 2026-12-03): the ledger stores tokens only
+            # and ai-meter replays it at the current table on every start, so
+            # the restart that ships the row prices every earlier call of that
+            # model, and the dashboard's spend-rate queries (derived from this
+            # table) redraw their whole history. A model the catalog does not
+            # list, or lists without a price, meters tokens exactly and costs
+            # $0: no number is typed by hand here, so none can be invented.
+            costs = lib.mkOptionDefault catalogCosts;
           };
         }
 
