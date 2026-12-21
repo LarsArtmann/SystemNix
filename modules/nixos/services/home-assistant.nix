@@ -78,7 +78,7 @@
 #     gate green; home-assistant-frontend 20261125.5 has no text feature,
 #     and the detail dialog the tile opens on tap is where the value is
 #     edited).
-#   - The Airspace dashboard (/airspace) is the same kind of file with the
+#   - The Airspace dashboard (/airspace-3d) is the same kind of file with the
 #     Airspace 3D card over the sensor of the Flightradar24 integration
 #     (services.home-assistant.airspace, 2026-12-21). Dashboard resources
 #     stay in storage mode, Home Assistant's default: the unit merges the
@@ -758,7 +758,7 @@ _: {
           };
         }
         // (lib.optionalAttrs cfg.airspace.enable {
-          "airspace" = {
+          "airspace-3d" = {
             mode = "yaml";
             filename = airspaceFile;
             title = "Airspace";
@@ -1114,7 +1114,7 @@ _: {
         ];
       };
       dashboardYaml = (pkgs.formats.yaml { }).generate dashboardFile energyCostDashboard;
-      # The Airspace dashboard (/airspace): one panel view with the Airspace 3D
+      # The Airspace dashboard (/airspace-3d): one panel view with the Airspace 3D
       # card, which draws the flights of the Flightradar24 integration over 3D
       # terrain around the home. The card reads the entity
       # sensor.flightradar24_current_in_area by default (the integration fixes
@@ -1291,7 +1291,7 @@ _: {
       overviewDashboards = [
         "/energy-cost"
       ]
-      ++ lib.optionals cfg.airspace.enable [ "/airspace" ]
+      ++ lib.optionals cfg.airspace.enable [ "/airspace-3d" ]
       ++ lib.optionals healthEnabled [ "/health-overview" ]
       ++ lib.optionals cfg.energyDashboard.enable [ "/energy" ]
       ++ lib.optionals sleepEnabled [ sleepCfg.sleep.dashboardPath ];
@@ -2580,7 +2580,7 @@ _: {
       ]
       ++ lib.optionals cfg.airspace.enable [
         {
-          path = "/airspace";
+          path = "/airspace-3d";
           label = "Airspace";
           icon = "mdi:airplane";
           color = "cyan";
@@ -3260,7 +3260,7 @@ _: {
 
       options.services.home-assistant.airspace = {
         enable = lib.mkEnableOption ''
-          the Airspace dashboard (/airspace): the Airspace 3D card over the
+          the Airspace dashboard (/airspace-3d): the Airspace 3D card over the
           sensor of the Flightradar24 integration, which the owner adds in
           the interface once the component is in the unit
         '';
