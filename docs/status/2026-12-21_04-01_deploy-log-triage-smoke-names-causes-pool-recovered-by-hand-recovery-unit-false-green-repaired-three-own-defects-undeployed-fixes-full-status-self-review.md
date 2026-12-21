@@ -37,7 +37,7 @@
 | Disk bridge | all four DAS disks still report 253879390758630 sectors (`0xe6e6e6e6e6e6`), so the next boot repeats the outage until the enclosure is power-cycled or the repaired unit is deployed |
 | Failing units | `hydra-metrics.service` (my column defect, every 5 minutes since 22:14), `btrfs-verify-pool-backups.service` (its run of 00:07 fell in the outage), `nix-gc.service` (control process exit 1 at boot), `paperless-exporter.service` (exit 1 at 01:36 after 6 minutes), `service-health-check.service` (the notifier) |
 | Health hub | one failing check (`dnsblockd/reachable`, 503); warnings: cv disk 89.4 %, indexer projection lag 5 h 54 m, `tq/dlq` 559, `tq/projection` behind, no worker heartbeat in 10 minutes |
-| Machine | io PSI some avg60 26 % at 04:00 (70 % at 01:40), load 23 (197 at 01:40); the gates of an unforced deploy refuse in such windows |
+| Machine | io PSI some avg60 27 % at 04:00 (68 % at 01:40), load 23 (197 at 01:40); the gates of an unforced deploy refuse in such windows |
 | Deploy in flight | another session's `DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` since 02:46:58, in its configuration evaluation at 04:00 |
 
 ## a) FULLY DONE
@@ -89,7 +89,7 @@
 | buildcache-gc | root trim proven | the three attempts of `go clean -cache` are not exercised (next gc 05:00) | S |
 | Recovery unit | VM test green | no evo-x2 toplevel evaluation after the last two edits; the host's zero exit of `mount` is not reproduced by the VM (it answers 32 there) | S |
 | Runbooks | lessons and changelog written | no runbook text for the qonto timer (`docs/services/bank-sync.md`), for the jobset series and the SQL read (`docs/services/hydra.md`), for the root trim (`docs/agents/storage.md`) | S |
-| Pool | mounted, consumers up | the mount is hand-made and does not survive a reboot; the bridge still lies; `btrfs-verify-pool-backups` waits for its next run (00:33) | owner step |
+| Pool | mounted, consumers up | the mount is hand-made and does not survive a reboot; the bridge still lies; `btrfs-verify-pool-backups` waits for its next run (Tuesday 00:33) | owner step |
 | Queue files | my rows pass the gate | `TODO_LIST.md` and `docs/todo/services.md` are not formatted on other sessions' rows, so a hand commit of them through the hook's formatter leg would be refused | S |
 | Worktrees | `wt4` was the clean tree of every proof | `wt` (`c5477f01d`), `wt3`, `wt4` under `~/.cache/deploy-2026-12-19-triage/` are not removed | S |
 
@@ -112,7 +112,7 @@
    - The column `jobset` in the new collector series (the table's column is `name`): `hydra-metrics.service` fails every five minutes since 22:14, no Hydra gauge is published, the alert rule's `or absent(...)` branch is the only thing that could fire, and the activation of 22:18 ended with exit 4 on it. Severity: monitoring blind for one service; mitigation: the repair is in tree.
    - The first port gate: 41 false failures in another session's deploy of 21:36 (17 minutes of that session's time).
 2. **The pool outage of 2026-12-20, not mine:** 4 h 38 min without the pool, every pool-bound service down, Gatus paging from 20:23:41; nobody acted for 3 h 50 min (my session was among those interrupted). The recovery unit printed "recovered" twice over an unmounted pool (20:11:43, 23:07:30) because it trusted a zero exit of `mount` and an I/O probe that listed the shadow directory on the root filesystem. Mitigation: mounted by hand; repair in tree.
-3. **Live now:** `hydra-metrics` dead (above); the DNS blocker answers 503 to its dashboard and the health hub's only failing check is that one (files read-only since 2026-12-16 21:12, an interactive command of the owner); the machine was in an I/O storm all night (io PSI 56 to 73 %, load 60 to 197 between 00:38 and 01:40), which blocked every unforced deploy.
+3. **Live now:** `hydra-metrics` dead (above); the DNS blocker answers 503 to its dashboard and the health hub's only failing check is that one (files read-only since 2026-12-16 21:12, an interactive command of the owner); the machine was in an I/O storm all night (io PSI some avg10 35 to 72 % and a load average of 60 to 197 between 00:38 and 03:45), which blocked every unforced deploy.
 4. **Seen and not triaged:** `nix-gc.service` (exit 1 of its control process at boot), `paperless-exporter.service` (exit 1 at 01:36:17 after 6 min 12 s and 3.1 GB), `btrfs-verify-pool-backups.service` (00:07, the outage), `service-health-check.service`.
 5. **A reading I had written down was wrong:** "pool 95.6 % full" (the health hub at 23:08). The pool is 31 % used (4.40 TiB of 14.55 TiB per member, `btrfs filesystem usage`); the check had read the root filesystem behind the empty mount point (the root reads 90 % today; inference from the path the check reads).
 
@@ -160,7 +160,7 @@
 | 13 | Write the three runbook sections (qonto timer, jobset series and SQL read, root trim) | Medium | S | Documentation | harvested (row 1) |
 | 14 | Decide the pool's durable mount source: by-label with fallback, or a member path in the fstab | Medium | S | Decision | owner (question 1) |
 | 15 | Find why the bridge reports 130 PB after a hard power-off (JMS567 firmware state; a udev rule or a boot-time rescan cannot fix it, both were tried) | Medium | M | Bug | row 4222 (other session) |
-| 16 | cvagent scan: the AI extractor's quota; next run 06:00 | Medium | S | Bug | row `docs/todo/services.md` 1464 |
+| 16 | cvagent scan: the AI extractor's retries are exceeded (a quota class); next run 05:54 | Medium | S | Bug | row `docs/todo/services.md` 1464 |
 | 17 | `indexer-web` projection lag (5 h 54 m after the outage): confirm it drains | Medium | S | Bug | none seen |
 | 18 | `tq/dlq` 559 dead-lettered tasks: read the queue | Medium | M | Bug | existing pool rows |
 | 19 | `tq/projection` 30,479 facts behind: the fold is wedged or restarting | Medium | M | Bug | existing pool rows |
