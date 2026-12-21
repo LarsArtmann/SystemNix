@@ -247,3 +247,19 @@ flowchart TD
 ## Next action
 
 Plan is ready for owner review. Full execution starts with C01/C02/C08/C03 once approved.
+
+## Execution status (2026-12-21)
+
+Landed:
+- ai-meter and journal-serve upstream-module wrappers in place.
+- modloc-package check implemented; negative test leg green.
+- Go-vs-bash parity suite: 5 fixtures passing.
+- pbx script sync plus guard script; split-brain guard script wired into pre-commit.
+- Audits/decisions recorded: hermes stays custom; legacy domains retired; todo-list-ai package-only; adoptable/dead/separate-host classifications set; stale inputs classified.
+- docs, CHANGELOG, and status files updated; CHANGELOG overclaim corrected.
+
+Pending:
+- Full evo-x2 toplevel eval/deploy.
+- Removal of legacy bash modloc from nixos-modules.
+- Post-deploy verification.
+- TODO harvest; modloc tag decision; optional safe input floats.
