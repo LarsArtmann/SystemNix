@@ -63,7 +63,7 @@ Nothing destructive happened: no force, no secret in the tree or on a command li
 7. **The deploy gate against the CI of the box.** Hydra's evaluator and queue runner are on the box the guard protects: no sixty-minute window existed in nine hours while they and other sessions built. Whether the builder pauses for one deploy, or the gate learns the cause of a trip, is the owner's decision (one row, `docs/todo/pipeline.md`).
 8. **A report at every question of the owner.** The status at 15:45 of 2026-12-20 and the answers at 07:40 went to chat only; the tree learned the state at 08:46.
 
-## f) Things to get done next (ranked; 22 items, not padded to 50)
+## f) Things to get done next (ranked; 18 items, not padded to 50)
 
 1. Deploy evo-x2 from a clean worktree once the evaluation of HEAD is green and the guard stayed quiet for sixty minutes; never forced. Critical · M · Deploy.
 2. Verify live: the mode line of the unit, the markers of both patches in the package, about fourteen entities, temperature and humidity moving between two reads, the connection entity `connected`, no Traceback; then put the generation into `CHANGELOG.md` line 15, `FEATURES.md` row 83 ("since 2026-12-20" becomes live since the generation) and the runbook. Critical · S · Verification.
