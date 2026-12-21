@@ -431,7 +431,9 @@
                 }
               fi
               if ! findmnt -n -- "$mnt" >/dev/null 2>&1; then
-                mount_pool_by_member || true
+                if ! mount_pool_by_member; then
+                  echo "pool-usb-recovery: no present member could mount $mnt" >&2
+                fi
               fi
               if ! findmnt -n -- "$mnt" >/dev/null 2>&1; then
                 present_list=""
