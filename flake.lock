@@ -5530,11 +5530,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797477772,
-        "narHash": "sha256-7DDVVLRdQSv0V+EACDVJg9dbsF9p9KztOJvwGFN1iHs=",
+        "lastModified": 1797841957,
+        "narHash": "sha256-JJWImBfKqmLvPj9oS9Tv2w9M1//2HVRZqLFeo7PqsZ8=",
         "owner": "LarsArtmann",
         "repo": "go-taskqueue",
-        "rev": "d03bbfad562199d33ccf1c5763d5a055867dbd38",
+        "rev": "2efea5474b99e744c68f2297de0e5eaac9572b01",
         "type": "github"
       },
       "original": {
