@@ -521,6 +521,16 @@
                     unloads.append(platforms)
 
 
+                class Task:
+                    """What the host hands back for a task it created."""
+
+                    def __init__(self, coroutine, name):
+                        self.coroutine, self.name, self.cancelled = coroutine, name, False
+
+                    def cancel(self):
+                        self.cancelled = True
+
+
                 hass = SimpleNamespace(
                     state=component.CoreState.running,
                     is_stopping=False,
@@ -534,7 +544,7 @@
                         async_update_entry=lambda entry, **kwargs: None,
                         async_unload_platforms_or_raise=unload_platforms,
                     ),
-                    async_create_task=lambda coroutine, name=None: created.append((coroutine, name)) or coroutine,
+                    async_create_task=lambda coroutine, name=None: created.append(Task(coroutine, name)) or created[-1],
                 )
 
 
@@ -574,8 +584,8 @@
                 data = coordinator.device_data
                 assert data.lywsd03mmc_frame_callback is not None, "a frame the sensor pushes never reaches the entities"
                 assert data.lywsd03mmc_device_callback is not None, "a retry of the connection never gets a freshly seen device"
-                timers = [coroutine for coroutine, name in created if name == "xiaomi_ble poll on timer"]
-                assert len(timers) == 1, [name for coroutine, name in created]
+                timers = [task for task in created if task.name == "xiaomi_ble poll on timer"]
+                assert len(timers) == 1, [task.name for task in created]
                 schedule = coordinator._debounced_poll.async_schedule_call
 
 
@@ -730,7 +740,7 @@
 
 
                 async def run_timer():
-                    task = asyncio.create_task(timers[0])
+                    task = asyncio.create_task(timers[0].coroutine)
                     await asyncio.sleep(0.2)
                     task.cancel()
                     try:
@@ -763,6 +773,7 @@
                 assert data.lywsd03mmc_connected
                 asyncio.run(component.async_unload_entry(hass, entry))
                 assert len(unloads) == 1, unloads
+                assert timers[0].cancelled, "the timer of an unloaded entry keeps asking for the sensor"
                 assert data.lywsd03mmc_connected is False and clients[-1].disconnected, "unloading kept the sensor connected"
                 print("ok", MODE)
               '';
