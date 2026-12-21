@@ -84,12 +84,12 @@
       serverPkg =
         inputs.browser-history.packages.${pkgs.stdenv.hostPlatform.system}.browser-history-server.overrideAttrs
           {
-            vendorHash = "sha256-woHQZn72J/lXi8Q4e61qStuS9mHACAblb2Ci/ly9bpg=";
+            vendorHash = "sha256-uLxPDe9g4BjWuTqxWZTKeBexGZ5l+xmhoSKuITHUPtU=";
           };
       agentPkg =
         inputs.browser-history.packages.${pkgs.stdenv.hostPlatform.system}.browser-history-agent.overrideAttrs
           {
-            vendorHash = "sha256-ZVQnkrOrRyi6BMcjoWH+wt7aHP77/nZOcZ0Z6uTk4UY=";
+            vendorHash = "sha256-u0tNOcP5jkNy8400wWVCv+/oZ7Bk0kt3pyl49HtXdZk=";
           };
       primaryUser = config.users.primaryUser or "lars";
       sopsEnvPath = config.sops.templates."browser-history-env".path;
