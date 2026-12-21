@@ -689,7 +689,7 @@
             quotaSource.url = lib.mkDefault "http://127.0.0.1:${toString ports.quotaboard}";
             inherit onFailure;
             inherit upstreams;
-            dashboardUrl = dashboardUrl;
+            inherit dashboardUrl;
             # The template carries the placeholders; sops decrypts at
             # activation (upstream's store-file default would hold them
             # unrendered).
