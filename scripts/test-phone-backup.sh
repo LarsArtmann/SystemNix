@@ -861,6 +861,10 @@ case_resume() {
   expect_eq "$(count_lines "$CASE_DIR/pulls.log")" $(( ${#BASE_FILES[@]} - ARRIVED )) "it asked the phone for exactly the files that were not there"
   out_has "already whole from an earlier run of this date: $ARRIVED" "the plan names what the journal holds"
   file_has "Status: CLEAN" "$target/README.md" "the README now says CLEAN"
+  file_lacks "Status: INTERRUPTED" "$target/README.md" "and carries the earlier run's state no more (the latest run's README is the file)"
+  earlier_readme="$(find "$target/_meta" -maxdepth 1 -name 'README-before-*.md' | head -n 1)"
+  expect_file "$earlier_readme" "the earlier README is kept under _meta"
+  file_has "Status: INTERRUPTED" "$earlier_readme" "and still says what it said"
   : >"$CASE_DIR/pulls.log"
   # A copy that is not what the phone names any more, with the mtime it had:
   # only its size tells.
@@ -1332,6 +1336,8 @@ run_mutations() {
   mutate 's/^    if \[ "\$PHONE_RETURNED" = 1 \]; then$/    if false; then/' blink_pull "pulling the batch again after the phone answered" "exit code 0"
   # shellcheck disable=SC2016
   mutate 's/^    one_phone_on_transports "\$listing" ||$/    false ||/' two_transports "one phone on two transports counted once" "exit code 0"
+  # shellcheck disable=SC2016
+  mutate 's/^    mv -- "\$README" "\$META\/README-before-\$RUN_ID.md" || die .*$/    :/' resume "moving the README of the earlier run aside" "and carries the earlier run's state no more (the latest run's README is the file)"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
   sed 's|^# What it copies:|# What it copies (control):|' "$BACKUP_SCRIPT" >"$control"
