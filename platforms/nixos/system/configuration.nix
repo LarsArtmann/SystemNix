@@ -775,6 +775,20 @@ in
         # forgejo@evo-x2.home.lan, `github` remote = the twin. Phase 5
         # attaches the push mirror on the next deploy.
         "paperless-facts"
+        # Native-since-inception (2026-12-21): the screenshot collector
+        # extracted from monitor365 into a collector-utils family sibling
+        # (path dependency `../collector-utils`, resolved locally through
+        # [patch.crates-io]; monitor365 pins it as a flake input). Created
+        # PRIVATE via SSH push-to-create, GitHub twin created PRIVATE and
+        # pushed by hand, tag v0.1.0 on both. HAS .github/workflows/ci.yml
+        # (the family's documented gate matrix; billing-dead) and
+        # .github/dependabot.yml, so the attached mirror only flows
+        # commits that do not touch workflow files until the sync PAT
+        # carries the `workflow` scope (webphone-android precedent). Local
+        # dev origin = forgejo@forgejo.home.lan, `github` remote = the
+        # twin. Phase 5 attaches the push mirror on the next deploy;
+        # until then both remotes are pushed by hand.
+        "screenshot-monitor"
       ];
       immich = {
         enable = true;
