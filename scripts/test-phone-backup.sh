@@ -178,6 +178,14 @@ is_listed() {  # list file, a path relative to the phone tree
   grep -cxF -- "$2" "$1" >/dev/null 2>&1
 }
 
+# Counts a call in a file and prints the new count.
+nth_call() {
+  local count
+  count=$(( $(cat "$1" 2>/dev/null || echo 0) + 1 ))
+  echo "$count" >"$1"
+  printf '%s\n' "$count"
+}
+
 state() {
   if [ -f "$cfg/state" ]; then
     while IFS= read -r line; do
@@ -217,7 +225,9 @@ getprop() {
   ro.build.version.sdk) echo 37 ;;
   ro.build.version.security_patch) echo 2026-12-05 ;;
   ro.build.display.id) echo FXP31.17-12 ;;
-  ro.serialno) echo FAKEPHONE1 ;;
+  ro.serialno)
+    if [ "${serial:-FAKEPHONE1}" != FAKEPHONE1 ] && [ -f "$cfg/two-phones.txt" ]; then echo FAKEPHONE2; else echo FAKEPHONE1; fi
+    ;;
   *) echo "" ;;
   esac
 }
@@ -338,6 +348,12 @@ if [ "${1:-}" = devices ]; then
   if [ "$(state)" != none ]; then
     echo "FAKEPHONE1 $(state) usb:1-1 product:fixture device:fixture model:Fixture_Phone transport_id:1"
   fi
+  # With two-transports.txt the same phone is listed a second time, the way
+  # a phone with its wireless debugging on is (its Wi-Fi transport has no
+  # usb: field); with two-phones.txt the second line is another phone.
+  if [ -f "$cfg/two-transports.txt" ] || [ -f "$cfg/two-phones.txt" ]; then
+    echo "adb-192.168.1.150-37123._adb-tls-connect._tcp. $(state) product:fixture device:fixture model:Fixture_Phone transport_id:2"
+  fi
   exit 0
 fi
 if [ "${1:-}" != -s ]; then
@@ -353,6 +369,19 @@ if [ "$(state)" = none ]; then
 fi
 case "$1" in
 get-state)
+  # A blink: the call a case names in blink-at.txt (the Nth call, counted in
+  # getstate-n), or the first call after a pull met one (blink-once, which a
+  # pull in blink-pull.txt sets), answers as a phone that is gone, once.
+  blink=0
+  if [ -f "$cfg/blink-at.txt" ] && [ "$(nth_call "$cfg/getstate-n")" = "$(cat "$cfg/blink-at.txt")" ]; then blink=1; fi
+  if [ -f "$cfg/blink-once" ]; then
+    rm -f -- "$cfg/blink-once"
+    blink=1
+  fi
+  if [ "$blink" = 1 ]; then
+    echo "adb: device '$serial' not found" >&2
+    exit 1
+  fi
   if [ "$(state)" = device ]; then
     echo device
   else
@@ -404,6 +433,12 @@ pull)
     echo "error: device unauthorized." >&2
     exit 1
   fi
+  if [ -f "$cfg/blink-pull.txt" ] && [ "$(nth_call "$cfg/pull-n")" = "$(cat "$cfg/blink-pull.txt")" ]; then
+    : >"$cfg/blink-once"
+    echo "adb: device '$serial' not found" >&2
+    exit 1
+  fi
+  echo "$serial" >>"$cfg/pull-serials.log"
   do_pull "${@:2}"
   ;;
 *)
