@@ -50,6 +50,10 @@
       };
 
       config = lib.mkIf cfg.enable {
+        networking.hosts = lib.optionalAttrs (options ? networking.local) {
+          ${config.networking.local.lanIP} = [ "knowledge.${domain}" ];
+        };
+
         # Service-integration registry entry: ONE declaration fans out to
         # the Caddy vHost (Layer 2 protected, STATIC root — no port, no
         # daemon), the Gatus checks and the dashboard tile. No backup (a
@@ -86,7 +90,7 @@
                   "[BODY] == pat(*<title>Knowledge Graph</title>*)"
                   "[RESPONSE_TIME] < 2000"
                 ];
-                alert = "Knowledge Graph page failed: knowledge.${domain} did not answer 200 with the Knowledge Graph title within 2 s. Nothing runs for this site (Caddy serves a Nix store path read-only), so there is no unit to restart: read the chain in front of it. (1) DNS: knowledge.${domain} is answered by dnsblockd alone (it is not in /etc/hosts and the public fallback answers NXDOMAIN), so while dnsblockd is down or restarting this check pages beside the other checks that depend on it (2026-12-16 20:56: dnsblockd stopped at 20:50:03 and back at 21:14:02 after two refused starts; 61 checks paged in those 26 minutes). (2) A host storm of memory or IO pressure (2026-12-15 16:48). (3) Caddy or the site's store path, not seen yet. Two reads separate them: getent hosts knowledge.${domain} (no answer: DNS, journalctl -u dnsblockd --since -30m), then curl -s -o /dev/null -w '%{http_code}' https://knowledge.${domain}/ (200: the site is up and the page was a transient; anything else: Caddy, the root, or a storm still running, journalctl -u caddy --since -30m)";
+                alert = "Knowledge Graph page failed: knowledge.${domain} did not answer 200 with the Knowledge Graph title within 2 s. Nothing runs for this site (Caddy serves a Nix store path read-only), so there is no unit to restart: read the chain in front of it. This module pins the name in /etc/hosts (nsswitch reads files before dns), so a dnsblockd restart no longer fails this check: its two pages before the pin (2026-12-16 20:56 and 2026-12-21 11:20) came from resolver outages of 24 and 19 minutes, which the DNS family pages for. What pages now: (1) A host storm of memory or IO pressure that makes the page slower than 2 s (2026-12-15 16:48, beside Memory Pressure; not established). (2) Caddy or the site's store path, not seen yet. (3) A stale pin, if the LAN address of this host moved. Two reads separate them: getent hosts knowledge.${domain} (an address Caddy does not serve on: the pin, in this module), then curl -s -o /dev/null -w '%{http_code}' https://knowledge.${domain}/ (200: the site is up and the page was a transient of the storm; anything else: Caddy or the root, journalctl -u caddy --since -30m)";
               }
             ];
             homepage = {
