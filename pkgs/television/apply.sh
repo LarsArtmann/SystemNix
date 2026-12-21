@@ -210,6 +210,8 @@ if [[ $mode == apply ]]; then
     fi
 fi
 expect hook "$(sha256sum "$files/50-systemnix" | cut -c1-64)"
+expect shebang '#!/bin/sh'
+ran_this_boot ok || differences=1
 expect ca "$(sha256sum "$files/dnsblockd-ca.pem" | cut -c1-64)"
 expect keys "$(sha256sum "$work/authorized_keys" | cut -c1-64)"
 expect updates blocked
@@ -227,6 +229,8 @@ else
     printf 'DIFF  %-13s %s\n' "hook log" "$hook_log"
     differences=1
 fi
+last_run="$(on_television 'tail -n 1 /var/lib/webosbrew/systemnix/hook.log 2>/dev/null')"
+printf 'note  %-13s %s\n' "last run" "${last_run:-none written}"
 
 if (( differences )); then
     printf 'television-apply: %s\n' "$host differs from the tree (see the DIFF lines)" >&2
