@@ -1558,8 +1558,10 @@ run_case aimeter embeddings-comment-control ai-meter-alert-promql pass '' \
 # the VM node, on top of the full option set the node already sets, so the
 # render checks in the test file stay green and the module's own message is
 # the only failure.
+# The assertion text is upstream's module since the split of 2026-12-21,
+# which says maxConcurrency where the local copy said max_concurrency.
 run_case aimeter reserve-past-concurrency ai-meter-vm fail \
-  'interactiveReserve \(8\) must be between 0 and max_concurrency-1' \
+  'interactiveReserve \(8\) must be between 0 and maxConcurrency-1' \
   'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { interactiveReserve = 8; });|'
 # No leg for a negative reserve: the option's type (ints.unsigned) refuses
 # it before any assertion runs; the assertion only ever sees 0 and up.
@@ -1569,9 +1571,12 @@ run_case aimeter stale-below-poll ai-meter-vm fail \
 run_case aimeter provider-without-source ai-meter-vm fail \
   'needs services.ai-meter.quotaSource.enable = true' \
   'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { quotaSource = newOptions.quotaSource // { enable = false; }; });|'
+# The per-upstream overlay is the wrapper option upstreamExtras.<name>
+# (since the module split of 2026-12-21: upstream's own `upstreams` is the
+# list and takes no per-name setting).
 run_case aimeter provider-on-ungated-upstream ai-meter-vm fail \
   'only allowed on an upstream with an admission block' \
-  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { upstreams = newOptions.upstreams // { synthetic.quotaProvider = "zai"; }; });|'
+  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { upstreamExtras = newOptions.upstreamExtras // { synthetic.quotaProvider = "zai"; }; });|'
 # The llama-chat gate is derived from services.llama-chat.slots, never a
 # literal: a hand-set count would leave the gate behind on a slots flip and
 # move the queue into the server where nothing sees it. The mutation freezes
@@ -1579,6 +1584,32 @@ run_case aimeter provider-on-ungated-upstream ai-meter-vm fail \
 # coupling leg fails, with its own marker.
 run_case aimeter gate-ignores-slots ai-meter-vm fail 'the llama-chat gate must follow services.llama-chat.slots' \
   'sed:modules/nixos/services/ai-meter.nix:s|llamaChatSlots = if options ? services.llama-chat then config.services.llama-chat.slots else 1;|llamaChatSlots = 4;|'
+
+# The crush routes (2026-12-21): the proxy meters only what is sent through
+# it, and crush kept its `synthetic` provider on the direct URL for five
+# weeks while the proxy carried that upstream for two other clients (55,283
+# crush turns outside the ledger). services.ai-meter.crushRoutes is the
+# table the crushrc's meter guard renders from, and two assertions bind it
+# to the upstream list. Each leg overrides ONE option on the VM node, like
+# the legs above.
+run_case aimeter route-dropped ai-meter-vm fail \
+  'a hosted upstream that no crush provider rides keeps that provider on its direct URL in crush, outside the ledger: synthetic' \
+  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { crushRoutes = { zai = "zai"; gemini = "gemini"; }; });|'
+run_case aimeter route-typo ai-meter-vm fail \
+  'crushRoutes / unroutedUpstreams names an upstream this module does not render; known: .*; set: synthetik' \
+  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { crushRoutes = { zai = "zai"; gemini = "gemini"; synthetic = "synthetik"; }; unroutedUpstreams = [ "synthetic" ]; });|'
+# The escape hatch is a real one: an upstream named in unroutedUpstreams,
+# with no route, passes both assertions.
+run_case aimeter route-escape-accepted ai-meter-vm pass '' \
+  'sed:tests/test-ai-meter.nix:s|^          newOptions;$|          (newOptions // { crushRoutes = { zai = "zai"; gemini = "gemini"; }; unroutedUpstreams = [ "synthetic" ]; });|'
+# The price table is the catalog's: one row per model of every catwalk
+# snapshot, each priced as its record. A misread record (the cached price
+# dropped) fails the equality in the test file; a comment changes nothing.
+run_case aimeter catalog-price-misread ai-meter-vm fail \
+  'the default price table must be one row per model' \
+  'sed:modules/nixos/services/ai-meter.nix:s|cachedInput = price.cache_hit or 0;|cachedInput = 0;|'
+run_case aimeter catalog-comment-control ai-meter-vm pass '' \
+  'sed:modules/nixos/services/ai-meter.nix:s|^      catalogCosts = lib.foldl|      # control\n      catalogCosts = lib.foldl|'
 
 # The llama-rag leak collector's CAP_SYS_PTRACE (2026-11-29): the collector
 # is root, the module's servers run as the primary user, and `ss -tlnp` maps
