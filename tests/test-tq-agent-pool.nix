@@ -101,6 +101,23 @@ let
       pass = builtins.elem "GOEXPERIMENT=jsonv2" (pool.serviceConfig.Environment or [ ]);
     }
     {
+      # The gate in a scope of its own (2026-12-21): the pool's own bound
+      # must never hold the verify gate, and the wrapped probe rides the
+      # same line.
+      name = "pool-gate-runs-in-its-own-scope";
+      pass =
+        builtins.match ".* --verify-wrapper [^ ]*systemd-run --user --scope --quiet --collect --unit=tq-verify-\\{task\\} -p MemoryMax=32G -p MemorySwapMax=0 -p RuntimeMaxSec=45min -- .*" pool.serviceConfig.ExecStart
+        != null;
+    }
+    {
+      # `systemd-run --user` from a system unit needs the user's runtime
+      # directory and bus: without them every gate returned 1 (proven live).
+      name = "pool-carries-the-user-bus";
+      pass =
+        builtins.any (e: builtins.match "XDG_RUNTIME_DIR=/run/user/[0-9]+" e != null) (pool.serviceConfig.Environment or [ ])
+        && builtins.any (e: builtins.match "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/[0-9]+/bus" e != null) (pool.serviceConfig.Environment or [ ]);
+    }
+    {
       name = "pool-resource-ceilings";
       pass =
         pool.serviceConfig.MemoryMax or null == "8G"
