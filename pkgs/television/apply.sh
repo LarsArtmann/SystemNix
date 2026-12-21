@@ -145,18 +145,20 @@ function expect_at_least() {
 function ran_this_boot() {
     # The proof of the boot, read on the television: /tmp is empty at every boot, so the file the hook writes there
     # exists only after a run since the kernel started, and its content is how old the kernel was then (the set's
-    # clock can be hours behind at a boot, so wall-clock times prove nothing). The label is "before" (a reading
-    # before this script acts: never a difference) or "ok" (a check).
+    # clock can be hours behind at a boot, so wall-clock times prove nothing). "before" is a reading before this
+    # script acts (never a difference); "check" is the comparison.
     local ran="${state[ran_uptime]-}" now="${state[uptime]-}"
     if [[ ! $ran =~ ^[0-9]+$ ]]; then
-        printf '%s  %-13s the hook did not run since the kernel started (up %s s now)\n' "$1" "ran this boot" "${now:-?}"
-        if [[ $1 != before ]]; then
+        if [[ $1 == check ]]; then
+            printf 'DIFF  %-13s the hook did not run since the kernel started (up %s s now)\n' "ran this boot" "${now:-?}"
             differences=1
+        else
+            printf 'before %-13s the hook did not run since the kernel started (up %s s now)\n' "ran this boot" "${now:-?}"
         fi
     elif (( ran <= 300 )); then
-        printf '%s  %-13s at boot, %s s after the kernel started\n' "$1" "ran this boot" "$ran"
+        printf 'ok    %-13s at boot, %s s after the kernel started\n' "ran this boot" "$ran"
     else
-        printf '%s  %-13s %s s after the kernel started (by hand or from evo-x2, not at boot)\n' "$1" "ran this boot" "$ran"
+        printf 'ok    %-13s %s s after the kernel started (by hand or from evo-x2, not at boot)\n' "ran this boot" "$ran"
     fi
 }
 
@@ -213,7 +215,7 @@ if [[ $mode == apply ]]; then
 fi
 expect hook "$(sha256sum "$files/50-systemnix" | cut -c1-64)"
 expect shebang '#!/bin/sh'
-ran_this_boot ok
+ran_this_boot check
 expect ca "$(sha256sum "$files/dnsblockd-ca.pem" | cut -c1-64)"
 expect keys "$(sha256sum "$work/authorized_keys" | cut -c1-64)"
 expect updates blocked
