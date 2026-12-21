@@ -142,6 +142,22 @@ function expect_at_least() {
     fi
 }
 
+function ran_this_boot() {
+    # The proof of the boot, read on the television: /tmp is empty at every boot, so the file the hook writes there
+    # exists only after a run since the kernel started, and its content is how old the kernel was then (the set's
+    # clock can be hours behind at a boot, so wall-clock times prove nothing). The label is "ok" or "before".
+    local ran="${state[ran_uptime]-}" now="${state[uptime]-}"
+    if [[ ! $ran =~ ^[0-9]+$ ]]; then
+        printf '%s  %-13s the hook did not run since the kernel started (up %s s now)\n' "$1" "ran this boot" "${now:-?}"
+        return 1
+    fi
+    if (( ran <= 300 )); then
+        printf '%s  %-13s at boot, %s s after the kernel started\n' "$1" "ran this boot" "$ran"
+    else
+        printf '%s  %-13s %s s after the kernel started (by hand or from evo-x2, not at boot)\n' "$1" "ran this boot" "$ran"
+    fi
+}
+
 function check_bundle() {
     # The two-places-one-CA rule, read at apply time: this host's dnsblockd authority against the one the tree carries.
     local bundle=/etc/ssl/certs/ca-certificates.crt pem subject theirs ours found=0
@@ -169,13 +185,17 @@ if [[ $mode == apply ]]; then
     check_bundle
     load_state
     stamp_before="${state[stamp]-}"
+    ran_this_boot before || true
 
     on_television 'mkdir -p /var/lib/webosbrew/systemnix /var/lib/webosbrew/init.d /home/root/.ssh && chmod 700 /home/root/.ssh'
     on_television 'cat > /var/lib/webosbrew/systemnix/dnsblockd-ca.pem && chmod 644 /var/lib/webosbrew/systemnix/dnsblockd-ca.pem' < "$files/dnsblockd-ca.pem"
     on_television 'cat > /var/lib/webosbrew/init.d/50-systemnix && chmod 755 /var/lib/webosbrew/init.d/50-systemnix' < "$files/50-systemnix"
     on_television 'umask 077 && cat > /home/root/.ssh/authorized_keys.new && mv /home/root/.ssh/authorized_keys.new /home/root/.ssh/authorized_keys' < "$work/authorized_keys"
     on_television "luna-send -f -n 1 luna://org.webosbrew.hbchannel.service/setConfiguration '{\"blockUpdates\": true}' > /dev/null 2>&1 || true"
-    on_television 'nohup sh /var/lib/webosbrew/init.d/50-systemnix > /tmp/systemnix-hook.log 2>&1 < /dev/null &'
+    # Started the way the boot starts it: run-parts executes the file through its shebang. A shebang that named an
+    # interpreter the television does not have failed every boot from 2026-12-18 to 2026-12-21, unseen by a run
+    # through sh. What run-parts says lands in a file of this boot and is read below.
+    on_television 'nohup run-parts /var/lib/webosbrew/init.d > /tmp/systemnix-hook.log 2>&1 < /dev/null &'
     sleep 4
     printf 'applied to %s at %s\n' "$host" "$(date '+%F %T')"
 fi
