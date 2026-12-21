@@ -40,7 +40,11 @@ case "$*" in
     [ "${HEAL_STALE:-0}" = 1 ] && exit 0
     exit 3
     ;;
-  *"--job-timeout=8s stop"*)
+  *"--job-timeout"*)
+    printf '%s\n' "systemctl: unrecognized option '--job-timeout'" >&2
+    exit 1
+    ;;
+  *"--no-block stop"*)
     if [ "${HEAL_STOP_FAIL:-}" = "$last" ]; then
       exit 1
     fi
@@ -169,7 +173,7 @@ out="$(run_healer)" || {
   printf '%s\n' "$out" | sed 's/^/    /'
 }
 assert_contains "$LOG" "active graphical session (14040)"
-assert_not_contains "$LOG" "--job-timeout=8s stop"
+assert_not_contains "$LOG" "--no-block stop"
 assert_not_contains "$LOG" "unset-environment"
 
 echo "=== stale niri/dms: target first, units, env scrub, reset, sockets ==="
@@ -181,9 +185,9 @@ HEAL_STALE=1
 out="$(run_healer)" || fail "healer exited non-zero on stale units"
 assert_contains "$LOG" "stale headless session unit(s): niri.service dms.service"
 assert_contains "$LOG" "unset-environment XDG_SESSION_ID XDG_VTNR WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP NIRI_SOCKET"
-assert_contains "$LOG" "--job-timeout=8s stop graphical-session.target"
-assert_contains "$LOG" "--job-timeout=8s stop niri.service"
-assert_contains "$LOG" "--job-timeout=8s stop dms.service"
+assert_contains "$LOG" "--no-block stop graphical-session.target"
+assert_contains "$LOG" "--no-block stop niri.service"
+assert_contains "$LOG" "--no-block stop dms.service"
 assert_contains "$LOG" "reset-failed"
 assert_contains "$LOG" "Healed: stopped niri.service dms.service"
 if grep -qF -- "--machine=lars@.host" "$LOG"; then
@@ -191,8 +195,8 @@ if grep -qF -- "--machine=lars@.host" "$LOG"; then
 else
   fail "no --machine=lars@.host call"
 fi
-target_line=$(grep -nF -- "--job-timeout=8s stop graphical-session.target" "$LOG" | head -1 | cut -d: -f1)
-niri_line=$(grep -nF -- "--job-timeout=8s stop niri.service" "$LOG" | head -1 | cut -d: -f1)
+target_line=$(grep -nF -- "--no-block stop graphical-session.target" "$LOG" | head -1 | cut -d: -f1)
+niri_line=$(grep -nF -- "--no-block stop niri.service" "$LOG" | head -1 | cut -d: -f1)
 if [ -n "$target_line" ] && [ -n "$niri_line" ] && [ "$target_line" -lt "$niri_line" ]; then
   pass "graphical-session.target is stopped before niri.service"
 else
@@ -211,13 +215,13 @@ reset
 HEAL_BUS_FAIL=1
 out="$(run_healer)" || fail "healer exited non-zero on an unreachable bus"
 assert_contains "$LOG" "cannot reach the user manager"
-assert_not_contains "$LOG" "--job-timeout=8s stop"
+assert_not_contains "$LOG" "--no-block stop"
 
 echo "=== no stale units: clean verdict, no stop ==="
 reset
 out="$(run_healer)" || fail "healer exited non-zero with no stale units"
 assert_contains "$LOG" "no stale session units"
-assert_not_contains "$LOG" "--job-timeout=8s stop"
+assert_not_contains "$LOG" "--no-block stop"
 
 echo "=== no lingering user manager: no systemctl call ==="
 reset
@@ -263,7 +267,7 @@ echo "=== stale path uses --machine for every user-manager call ==="
 reset
 HEAL_STALE=1
 out="$(run_healer)" >/dev/null || fail "healer exited non-zero"
-if grep -E -- '--user --quiet|--user --job-timeout|--user reset-failed|--user unset-environment' "$LOG" | grep -vq -- '--machine='; then
+if grep -E -- '--user --quiet|--user --no-block|--user reset-failed|--user unset-environment' "$LOG" | grep -vq -- '--machine='; then
   fail "a user-manager systemctl call lacks --machine"
 else
   pass "every user-manager systemctl call carries --machine"

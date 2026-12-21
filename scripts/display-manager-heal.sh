@@ -108,7 +108,7 @@ unit_active() {
 
 unit_stop() {
   local user="$1" unit="$2"
-  systemctl --user --machine="${user}@.host" --job-timeout=8s stop "$unit" >/dev/null 2>&1
+  systemctl --user --machine="${user}@.host" --no-block stop "$unit" >/dev/null 2>&1
 }
 
 check_restore_storm() {
@@ -176,6 +176,19 @@ heal_user() {
   for f in "$runtime"/wayland-* "$runtime"/niri.wayland-*.sock "$runtime"/dms-migrate-"$uid"-*.lock; do
     [[ -S $f || -e $f ]] || continue
     rm -f -- "$f" || true
+  done
+
+  local deadline=$((SECONDS + 8)) any
+  while ((SECONDS < deadline)); do
+    any=0
+    for unit in "${stale[@]}"; do
+      if unit_active "$user" "$unit"; then
+        any=1
+        break
+      fi
+    done
+    ((any == 0)) && break
+    sleep 0.25
   done
 
   local survivors=()
