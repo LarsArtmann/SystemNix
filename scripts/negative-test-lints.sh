@@ -2093,6 +2093,27 @@ build_case homeassistant action-unknown 'config.services.home-assistant.configCh
 # "Configuration error" chip on the live view while every gate was green).
 build_case homeassistant feature-unknown 'config.services.home-assistant.configCheck' fail 'dashboard feature type \\?"?text-input\\?"?: not a card feature of the deployed frontend' \
   'sed:modules/nixos/services/home-assistant.nix:s|name = "Text to say";|name = "Text to say";\n                    features = [ { type = "text-input"; } ];|'
+# The Airspace dashboard (2026-12-21). The gate loads the custom component
+# the way the integration's config flow will (flightradar24 has no YAML
+# key), and proves that the `custom:` card the dashboard names is defined by
+# a resource this configuration registers: a typo there is "Custom element
+# doesn't exist" in the browser and nothing at build time. The component
+# legs: a package with an empty manifest in its place must fail the gate;
+# dropping it while the dashboard is on must fail eval; coordinates in the
+# card must fail eval (this repository is public); and the dashboard off
+# must still evaluate.
+build_case homeassistant airspace-component-broken 'config.services.home-assistant.configCheck' fail 'flightradar24: Home Assistant cannot load it' \
+  'sed:modules/nixos/services/home-assistant.nix:s|pkgs.home-assistant-custom-components.flightradar24|(pkgs.writeTextDir "custom_components/flightradar24/manifest.json" "{}") // { isHomeAssistantComponent = true; domain = "flightradar24"; }|'
+build_case homeassistant airspace-card-unregistered 'config.services.home-assistant.configCheck' fail 'no Lovelace resource of this configuration provides it' \
+  'sed:modules/nixos/services/home-assistant.nix:s|card = "airspace-3d-card";|card = "airspace-3d-cardx";|'
+build_case homeassistant airspace-card-typo 'config.services.home-assistant.configCheck' fail 'no Lovelace resource of this configuration provides it' \
+  'sed:modules/nixos/services/home-assistant.nix:s|type = "custom:airspace-3d-card";|type = "custom:airspace-3d-car";|g'
+eval_case homeassistant airspace-component-dropped fail 'must carry flightradar24 while the Airspace dashboard is on' \
+  'sed:modules/nixos/services/home-assistant.nix:s|++ lib.optionals cfg.airspace.enable \[ pkgs.home-assistant-custom-components.flightradar24 \];|++ lib.optionals false [ pkgs.home-assistant-custom-components.flightradar24 ];|'
+eval_case homeassistant airspace-coordinates-in-card fail 'must not carry latitude or longitude' \
+  'sed:platforms/nixos/system/configuration.nix:s|airspace.enable = true;|airspace.enable = true;\n            airspace.card.latitude = 52.0;|'
+eval_case homeassistant airspace-off pass '' \
+  'sed:platforms/nixos/system/configuration.nix:s|airspace.enable = true;|airspace.enable = false;|'
 # The display sensors read the display-telemetry sampler's file: without the
 # sampler they would be unavailable for good and nothing would say why
 # (2026-12-14). The mutation turns the sampler off where evo-x2 enables it.
