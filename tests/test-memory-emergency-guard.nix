@@ -1547,6 +1547,9 @@ in
       assert "MemAvailable=4.0 swap_free=0.0" in reboot_log, (
           f"the dry-run reboot record must carry the readings: {reboot_log!r}"
       )
+      assert "mode=graceful" in reboot_log, (
+          f"the last-resort reboot must request a graceful shutdown (owner ruling): {reboot_log!r}"
+      )
       # Recovery clears the clock (a healthy run must cancel the pending reboot).
       machine.succeed("${writeFakes "rebootclear" healthy}")
       out = run_guard("rebootclear")
