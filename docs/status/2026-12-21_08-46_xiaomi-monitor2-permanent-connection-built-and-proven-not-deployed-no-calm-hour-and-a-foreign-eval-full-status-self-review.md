@@ -62,6 +62,7 @@ Nothing destructive happened: no force, no secret in the tree or on a command li
 6. **The port under the lease.** Three one-off scripts in a cache directory did what the CV repository wraps in `scripts/tq-commit.sh`; this repository has no helper, and the first run went without the lease.
 7. **The deploy gate against the CI of the box.** Hydra's evaluator and queue runner are on the box the guard protects: no sixty-minute window existed in nine hours while they and other sessions built. Whether the builder pauses for one deploy, or the gate learns the cause of a trip, is the owner's decision (one row, `docs/todo/pipeline.md`).
 8. **A report at every question of the owner.** The status at 15:45 of 2026-12-20 and the answers at 07:40 went to chat only; the tree learned the state at 08:46.
+9. **The runbook under the pinned formatter.** `docs/services/home-assistant.md` is red for dprint 0.64.3 on lines that are not mine: the two tables of the Sleep section (lines 169 to 190) and lines 414 and 415. My table of the section "One connection, every value" (lines 301 to 305) was aligned while this report was written; the rest is left to its authors, and the next hand-made commit that carries the file pays for it in the hook.
 
 ## f) Things to get done next (ranked; 18 items, not padded to 50)
 
