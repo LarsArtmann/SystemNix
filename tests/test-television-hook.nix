@@ -189,7 +189,6 @@ if failed == [ ] then
       compare="$(cat "$scriptPath")"
 
       # The hook of the generation keeps the interpreter the television has.
-      hook="$(${pkgs.coreutils}/bin/dirname "$compare")"
       hook="${pkg}/share/television/50-systemnix"
       head -n 1 "$hook" > "$TMPDIR/first"
       grep -qx '#!/bin/sh' "$TMPDIR/first" || {
