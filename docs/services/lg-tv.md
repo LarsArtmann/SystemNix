@@ -100,3 +100,62 @@ The television wakes with its remote or with LG's "Turn on via Wi-Fi" (magic pac
 - [display-telemetry.md](display-telemetry.md): what evo-x2 reads about the set on `DP-2`, and the research note on its firmware and hotel mode.
 - [pkgs/television/README.md](../../pkgs/television/README.md): the files that live on the television and the script that puts them there.
 - [home-assistant.md](home-assistant.md): the instance the pairing step writes into.
+
+## The browser remote
+
+**In the tree:** `modules/nixos/services/home-assistant-television-browser.nix` (`services.home-assistant.television-browser.enable`, on evo-x2), beside the pairing module; live with the next deploy that carries it. Nothing of it is deployed (2026-12-21).
+
+### What it is
+
+Home Assistant's stock `webostv` integration can neither open a page nor move a pointer, click or scroll. webOS keeps those on a second websocket (the input socket) that only a paired client reaches. The module adds what is missing, on evo-x2, with `services.home-assistant.television-browser.enable`. It needs `services.home-assistant.television.enable` (the pairing module beside it): the client runs with the key of Home Assistant's own pairing record (`services.home-assistant.television.stateDirectory`, read-only).
+
+- **The client** (`services.home-assistant.televisionBrowserScript`, internal) is a one-shot Python client. One run is one session for one command: it registers, sends its frames, waits 250 ms and closes; one run takes about 0.6 s on the set.
+- **Three `shell_command` services run it:** `shell_command.television_input_move`, `shell_command.television_input_scroll` and `shell_command.television_input_click`. They take `dx`, `dy` and `times`.
+- **Three helpers hold what the scripts need:** `input_text.television_browser_url` ("TV browser address"), `input_text.television_browser_text` ("TV browser text") and `input_select.television_browser_step` (Fine, Aim, Travel; Aim at the start).
+
+### Use it from Home Assistant
+
+Six script entities do the work; an automation, the dashboard or Developer tools calls them with their fields:
+
+| Script                             | Fields                                                 | What it does                                                                                                                                                             | One step                                                            |
+| ---------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `script.television_browser_open`   | `url`, or none                                         | opens the browser at `url`, or at the address helper when the field is left out, through `webostv.command` `system.launcher/open`                                        | no step                                                             |
+| `script.television_browser_move`   | `direction` (up, down, left, right), `steps` (1 to 20) | Fine: the integration's own arrow buttons, one press per step; Aim: `shell_command.television_input_move`, one frame of value 5 per step; Travel: the same with value 10 | Fine 4 device px, Aim about 31 device px, Travel about 58 device px |
+| `script.television_browser_scroll` | `direction` (up, down), `steps` (1 to 40)              | `shell_command.television_input_scroll`, one frame per step                                                                                                              | about 53 CSS px, whatever the value                                 |
+| `script.television_browser_click`  | none                                                   | `shell_command.television_input_click`: one click of the left button at the pointer                                                                                      | no step                                                             |
+| `script.television_browser_key`    | `key` (back, home, enter)                              | the button, through `webostv.button`                                                                                                                                     | no step                                                             |
+| `script.television_browser_type`   | `text`, or none                                        | the text, or the text helper, through `webostv.command` `com.webos.service.ime/insertText` with `replace: false`                                                         | no step                                                             |
+
+Typed text lands in the field of the page that has the focus, so a click into the field comes first.
+
+Every script starts with the same guard: while `media_player.television` is off, unavailable or has no state, nothing is sent and the script stops with a message. A failed client run stops the script with the client's own words: the script reads `returncode` and `stderr` of the `shell_command`.
+
+**The dashboard "TV browser"** is the YAML dashboard at `hass.home.lan/tv-browser` (`tv-browser.yaml`, written by the module, admin only). It shows a notice when the television is off, a row Open, Back, Home, Type, Enter, the three helpers, and a pad of three rows: scroll up / up / scroll down, left / click / right, Fine / down / Travel. A tap on an arrow moves one step, a held one five; a tap scrolls five steps, a hold twenty.
+
+### The laws of the set's input
+
+Measured on this set (webOS 6.5.3) on 2026-12-21 with a probe page. They are measurements, not promises:
+
+- **A move frame is one pointer step and gets no acknowledgement.** Its step is 12 device px for a value of 1, 31 for 5 and 58 for 10 to 49 (9.6, 24.8 and 46.4 CSS px at a device pixel ratio of 1.25).
+- **The step depends on timing too.** Frames 0.4 s apart with a value of 10 gave 31 px, not 58.
+- **Values of 50 and more are unreliable:** 50 moved nothing in one batch and a whole step in another.
+- **One scroll frame is one step of about 53 CSS px** (about 66 device px) whatever its value, and **a negative dy scrolls down.**
+- **The `ENTER` button is a click at the pointer,** like a click frame.
+- **The arrow buttons move 4 device px** (3.2 CSS px) per press.
+- **The browser reports Chrome 87,** with a viewport of 1536 by 856 CSS px.
+- **A register manifest must ask for all the permissions the pairing record holds,** or the set answers `401 insufficient permissions` for the input socket.
+
+### When something does not move
+
+- **The set is off, unavailable or has no state.** Every script stops with a message before it sends anything; off, the dashboard shows its notice.
+- **The set is on another source.** The browser is not in front; press Open (the probe page's log showed `system.launcher/open` opening it from the background).
+- **A refusal that names permissions** (`401 insufficient permissions` for the input socket). The pairing record and the register disagree: re-pair with the pairing step (above); `--forget` makes a new key and pairs again.
+- **Exit 1 from the client.** The set is unreachable, there is no key, or the set refused it; the script stops with the client's words from `stderr`. Exit 0 is sent, exit 2 is usage (an argument the client does not take).
+- **A move that lands short or long.** Frames get no acknowledgement and the step depends on how far apart they come: take it as a nudge, and press again.
+- **Not proven yet.** That a frame from the client visibly changes the page in the browser (the set accepted the sessions and the frames), and the whole thing as the Home Assistant user inside its sandbox. Nothing is deployed.
+
+### Files
+
+- `modules/nixos/services/home-assistant-television-browser.nix`: the module (the client, the three `shell_command` services, the helpers, the six scripts and the dashboard); in the tree, live with the next deploy that carries it.
+- `docs/services/lg-tv.md`: this runbook, the section you are reading.
+- `flake/parts/checks/selftests.nix`: the selftest, `checks.x86_64-linux.home-assistant-television-input-selftest`.
