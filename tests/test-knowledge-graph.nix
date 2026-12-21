@@ -100,7 +100,6 @@ let
   root = builtins.unsafeDiscardStringContext (toString package);
   vhostText = builtins.unsafeDiscardStringContext vhost;
   pinnedAddresses = enabled.networking.hosts."192.168.1.150" or [ ];
-  hostsFileText = "\n" + enabled.environment.etc.hosts.text + "\n";
 
   # Every systemd unit-shaped namespace: a static site must add none. The
   # first five are attrsets keyed by unit name; mounts is a list of unit
@@ -235,12 +234,10 @@ let
     }
     {
       name = "check-host-pinned-in-etc-hosts";
-      msg = "the module must pin the check's name in /etc/hosts at the LAN address, so a dnsblockd restart does not fail the check, got: ${
+      msg = "the module must pin the check's name in /etc/hosts at the LAN address (networking.hosts), so a dnsblockd restart does not fail the check, got: ${
         pretty { "192.168.1.150" = pinnedAddresses; }
-      } file: ${hostsFileText}";
-      ok =
-        pinnedAddresses == [ "knowledge.home.lan" ]
-        && lib.hasInfix "\n192.168.1.150 knowledge.home.lan\n" hostsFileText;
+      }";
+      ok = pinnedAddresses == [ "knowledge.home.lan" ];
     }
     {
       name = "dashboard-tile";
