@@ -4,6 +4,7 @@
   makeWrapper,
   writeShellApplication,
   replaceVars,
+  busybox,
   coreutils,
   gnugrep,
   gawk,
@@ -45,7 +46,7 @@ stdenvNoCC.mkDerivation {
 
   # All three become environment variables of the builder, which is how `substitute` reads the two.
   inherit dns ownerBox television;
-  nativeBuildInputs = [ makeWrapper ];
+  nativeBuildInputs = [ makeWrapper busybox ];
   preferLocalBuild = true;
   allowSubstitutes = false;
 
@@ -67,15 +68,63 @@ stdenvNoCC.mkDerivation {
     runHook postInstall
   '';
 
+  # The fixup phase rewrites every shebang under $out into the store, which is right for the wrapper and was
+  # fatal for the hook: on the television that path does not exist, so its boot runner answered "can't execute
+  # ... No such file or directory" at every boot from 2026-12-18 to 2026-12-21 while a run through `sh <file>`
+  # passed. The hook keeps the one interpreter the television has.
+  postFixup = ''
+    sed -i '1s|^#!.*$|#!/bin/sh|' "$out/share/television/50-systemnix"
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    hook="$out/share/television/50-systemnix"
+    if [ "$(head -n 1 "$hook")" != "#!/bin/sh" ]; then
+      echo "the hook's first line is not #!/bin/sh: $(head -n 1 "$hook")" >&2
+      exit 1
+    fi
+    if grep -q '/nix/store' "$hook"; then
+      echo "the hook names a store path, and none exists on the television:" >&2
+      grep -n '/nix/store' "$hook" >&2
+      exit 1
+    fi
+    # It runs under BusyBox's ash there, so BusyBox parses it here, not bash.
+    "${busybox}/bin/busybox" sh -n "$hook"
+    # The Homebrew Channel spawns its startup script with three variables and no PATH, and that script ends with
+    # run-parts: start the hook the same way. Its commands find nothing in this sandbox and fail one by one; what
+    # this reads is whether the file starts at all (a broken shebang is "can't execute", and nothing else).
+    scratch="$(mktemp -d)"
+    cp "$hook" "$scratch/50-systemnix"
+    chmod 755 "$scratch/50-systemnix"
+    status=0
+    output="$(env -i "${busybox}/bin/busybox" run-parts "$scratch" 2>&1)" || status=$?
+    case "$output" in
+      *"can't execute"*)
+        echo "$output" >&2
+        echo "run-parts cannot start the hook: its shebang names an interpreter the television does not have" >&2
+        exit 1
+        ;;
+    esac
+    if [ "$status" -eq 0 ]; then
+      # Every command of the hook must fail here: a zero would mean it found the television's tools on this host.
+      echo "the hook ran to its end in the build sandbox, where it must find nothing" >&2
+      exit 1
+    fi
+    runHook postInstallCheck
+  '';
+
   meta = {
     description = "The rooted LG television as SystemNix declares it: its boot hook, the dnsblockd certificate, the host key fingerprint, and the script that puts them on the television and reads them back";
     longDescription = ''
       `nix run .#television` runs the script from evo-x2: it proves the
       television's host key against the fingerprint carried here, writes the
       boot hook, the dnsblockd certificate authority and this host's public
-      key, asks the Homebrew Channel to keep LG's updates blocked, runs the
-      hook there and compares every fact it can read with what the tree
-      carries. `--check` compares only. Runbook: docs/services/lg-tv.md.
+      key, asks the Homebrew Channel to keep LG's updates blocked, starts the
+      hook the way the boot does (BusyBox's run-parts) and compares every fact
+      it can read with what the tree carries, among them that the hook ran
+      since the kernel of the television started. `--check` compares only.
+      Runbook: docs/services/lg-tv.md.
     '';
     platforms = lib.platforms.unix;
     mainProgram = "television-apply";
