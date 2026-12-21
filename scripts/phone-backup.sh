@@ -63,8 +63,9 @@
 # phone's listings, size|mtime|path), verdict.tsv (state|size|mtime|path of
 # every phone file), unreached.txt, unlistable.txt, extra.txt (on the pool,
 # no longer on the phone), quarantined.txt, done.tsv (the journal a resumed
-# run trusts), inventory-errors.log, pull-<run>.log, last-pull.log, and with
-# --apks apks/ and apks.tsv.
+# run trusts), inventory-errors.log, pull-<run>.log, last-pull.log,
+# README-before-<run>.md (the README of the run that a resumed one
+# continued), and with --apks apks/ and apks.tsv.
 # Replaced files go to _transfer-artifacts/<run>/.
 #
 # What the phone runs is toybox (options read on 0.8.15, and on 0.8.13 of a
