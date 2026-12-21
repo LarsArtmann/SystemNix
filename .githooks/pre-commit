@@ -102,6 +102,16 @@ if ! pbxsync_out=$(scripts/check-pbx-backup-pull-sync.sh 2>&1); then
     exit 1
 fi
 
+# Fast guard: a SystemNix module must not declare an option path that a local
+# canonical upstream module also declares — both define the same path and the
+# winner depends on module order, so behavior flips silently when imports
+# change. Milliseconds of runtime.
+if ! splitbrain_out=$(scripts/check-upstream-module-split-brain.sh 2>&1); then
+    echo "$splitbrain_out" >&2
+    log_error "split-brain detected — a SystemNix module owns an option path also declared by a local canonical upstream module."
+    exit 1
+fi
+
 # Fast guard: no shallow `//` merges. serviceConfig loses mkDefault/mkForce
 # priority silently (the documented "always use lib.mkMerge" rule), and any
 # `X = … // (lib.mkIf …)` makes the WHOLE attribute conditional, dropping the
