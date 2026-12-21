@@ -74,31 +74,31 @@ Not this session's, noticed and left alone: an orphan headless Chromium (pid 178
 
 ## f) Next things (23, ranked by impact)
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Decide where the build sources of the r/homeassistant report live and put them there (`build.py`, `src/`, the harness; no comment trees) | High | S | Documentation |
-| 2 | Read the remaining prose of the report against the archive word by word: about 100 idea texts, 12 room intros, 11 general notes, 12 demolition notes, 10 classics | High | L | Quality |
-| 3 | Decide whether the first idea is built from the schedule, and which one | High | S | Decision |
-| 4 | Build 110.8 "on is not On": a test that fails the Home Assistant config gate on a quoted state word | Medium | S | Bug |
-| 5 | Build 110.16 "Ask the human before the logs": name every automation for the person it will interrupt | Medium | S | Feature |
-| 6 | Build 110.11 "Boring sensors first": the list for this house (rack leak, kitchen leak, freezer temperature) as a schedule row in the runbook | Medium | S | Documentation |
-| 7 | Build 102.6 "Motion lights only where they earn their keep": the rule for the first light (hallway and storage before living room) | Medium | S | Feature |
-| 8 | Build 112.10 "The silly ones, on purpose": one deliberate joke automation on the speaker | Low | S | Feature |
-| 9 | Regenerate the revision 1 PDF and look at the contact sheet once | Medium | S | Quality |
-| 10 | Fold the PDF print check into the harness (page count, drawing visible, nothing fixed in print) | Medium | M | Quality |
-| 11 | Run the harness once in a second browser engine | Medium | M | Quality |
-| 12 | Run the report once through a screen reader and write down what breaks | Medium | M | Quality |
-| 13 | Re-run `checks.x86_64-linux.research-index` in a quiet nix window | Medium | S | Quality |
-| 14 | Make the number check of this session a small reusable checker for generated reports | Low | M | Quality |
-| 15 | Rule on commit messages for daemon-driven sessions (question 2) | Medium | S | Decision |
-| 16 | Stop the orphan headless Chromium (pid 178956) by pid after reading who started it, and trash its profile | Medium | S | Cleanup |
-| 17 | Give the research index check a path that survives a busy nix database (a longer timeout or a quiescent window) | Low | S | Pipeline |
-| 18 | Refresh the report when one of the README's three triggers fires | Low | M | Documentation |
-| 19 | Prune the `[x]` row at `TODO_LIST.md` line 4205 to the changelog, as the contract asks | Low | S | Cleanup |
-| 20 | Bring the queue back under its ratchet cap (3,610 open lines by a plain grep against 3,555) | Medium | L | Cleanup |
-| 21 | Decide whether the drawing-set form is reused for another source (question 3) | Low | S | Decision |
-| 22 | Find out whether `/home/lars/.cache` is in a snapshot or backup set, and write the answer next to the evidence-directory rule in `AGENTS.md` | Low | S | Documentation |
-| 23 | Move the long report-specific detail of the two new `AGENTS.md` bullets into `docs/agents/` if the context-tax decision (pipeline library, "AGENTS.md context tax") says so | Low | M | Documentation |
+| #  | Task                                                                                                                                                                        | Impact | Effort | Category      |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ------------- |
+| 1  | Decide where the build sources of the r/homeassistant report live and put them there (`build.py`, `src/`, the harness; no comment trees)                                    | High   | S      | Documentation |
+| 2  | Read the remaining prose of the report against the archive word by word: about 100 idea texts, 12 room intros, 11 general notes, 12 demolition notes, 10 classics           | High   | L      | Quality       |
+| 3  | Decide whether the first idea is built from the schedule, and which one                                                                                                     | High   | S      | Decision      |
+| 4  | Build 110.8 "on is not On": a test that fails the Home Assistant config gate on a quoted state word                                                                         | Medium | S      | Bug           |
+| 5  | Build 110.16 "Ask the human before the logs": name every automation for the person it will interrupt                                                                        | Medium | S      | Feature       |
+| 6  | Build 110.11 "Boring sensors first": the list for this house (rack leak, kitchen leak, freezer temperature) as a schedule row in the runbook                                | Medium | S      | Documentation |
+| 7  | Build 102.6 "Motion lights only where they earn their keep": the rule for the first light (hallway and storage before living room)                                          | Medium | S      | Feature       |
+| 8  | Build 112.10 "The silly ones, on purpose": one deliberate joke automation on the speaker                                                                                    | Low    | S      | Feature       |
+| 9  | Regenerate the revision 1 PDF and look at the contact sheet once                                                                                                            | Medium | S      | Quality       |
+| 10 | Fold the PDF print check into the harness (page count, drawing visible, nothing fixed in print)                                                                             | Medium | M      | Quality       |
+| 11 | Run the harness once in a second browser engine                                                                                                                             | Medium | M      | Quality       |
+| 12 | Run the report once through a screen reader and write down what breaks                                                                                                      | Medium | M      | Quality       |
+| 13 | Re-run `checks.x86_64-linux.research-index` in a quiet nix window                                                                                                           | Medium | S      | Quality       |
+| 14 | Make the number check of this session a small reusable checker for generated reports                                                                                        | Low    | M      | Quality       |
+| 15 | Rule on commit messages for daemon-driven sessions (question 2)                                                                                                             | Medium | S      | Decision      |
+| 16 | Stop the orphan headless Chromium (pid 178956) by pid after reading who started it, and trash its profile                                                                   | Medium | S      | Cleanup       |
+| 17 | Give the research index check a path that survives a busy nix database (a longer timeout or a quiescent window)                                                             | Low    | S      | Pipeline      |
+| 18 | Refresh the report when one of the README's three triggers fires                                                                                                            | Low    | M      | Documentation |
+| 19 | Prune the `[x]` row at `TODO_LIST.md` line 4205 to the changelog, as the contract asks                                                                                      | Low    | S      | Cleanup       |
+| 20 | Bring the queue back under its ratchet cap (3,610 open lines by a plain grep against 3,555)                                                                                 | Medium | L      | Cleanup       |
+| 21 | Decide whether the drawing-set form is reused for another source (question 3)                                                                                               | Low    | S      | Decision      |
+| 22 | Find out whether `/home/lars/.cache` is in a snapshot or backup set, and write the answer next to the evidence-directory rule in `AGENTS.md`                                | Low    | S      | Documentation |
+| 23 | Move the long report-specific detail of the two new `AGENTS.md` bullets into `docs/agents/` if the context-tax decision (pipeline library, "AGENTS.md context tax") says so | Low    | M      | Documentation |
 
 The seven build items (4 to 8 and their kin) are the ideas of the schedule that need nothing bought and take an afternoon; their marks are the report's.
 
