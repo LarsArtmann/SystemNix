@@ -93,6 +93,15 @@ if ! textfile_out=$(scripts/audit-textfile-tmp.sh 2>&1); then
     exit 1
 fi
 
+# Fast guard: the pbx-backup-pull script embedded in its NixOS module must stay
+# verbatim the upstream pbx-artmann copy. Host-only: SKIPs when the pbx-artmann
+# checkout is absent (CI/sandbox). Milliseconds when both files match.
+if ! pbxsync_out=$(scripts/check-pbx-backup-pull-sync.sh 2>&1); then
+    echo "$pbxsync_out" >&2
+    log_error "pbx-backup-pull script drifted from pbx-artmann — re-sync the embedded text."
+    exit 1
+fi
+
 # Fast guard: no shallow `//` merges. serviceConfig loses mkDefault/mkForce
 # priority silently (the documented "always use lib.mkMerge" rule), and any
 # `X = … // (lib.mkIf …)` makes the WHOLE attribute conditional, dropping the
