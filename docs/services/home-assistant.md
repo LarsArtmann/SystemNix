@@ -298,11 +298,11 @@ Entities of the device (area `kitchen`): the temperature and the humidity are th
 
 What the sensor gives, read on the real sensor with the characteristic named for every frame:
 
-| Characteristic | Length   | When                     | Content                                                                                                         |
-| -------------- | -------- | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `ebe0ccc1`     | 5 bytes  | every 6 to 10 s          | hundredths of a degree, percent, millivolt: the displayed pair and the voltage of the cell                       |
-| `ebe0ccbc`     | 14 bytes | about once a second      | a counter, a time in milliseconds, a temperature in tenths, a zero, a 16-bit field of unknown meaning, a humidity |
-| `ebe0ccb9`     | 8 bytes  | read on every poll       | the stored pair: millidegrees and hundredths of a percent, the value the first patch showed                     |
+| Characteristic | Length   | When                | Content                                                                                                           |
+| -------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ebe0ccc1`     | 5 bytes  | every 6 to 10 s     | hundredths of a degree, percent, millivolt: the displayed pair and the voltage of the cell                        |
+| `ebe0ccbc`     | 14 bytes | about once a second | a counter, a time in milliseconds, a temperature in tenths, a zero, a 16-bit field of unknown meaning, a humidity |
+| `ebe0ccb9`     | 8 bytes  | read on every poll  | the stored pair: millidegrees and hundredths of a percent, the value the first patch showed                       |
 
 The bullet above that names `ebe0ccbb` for the fourteen bytes and this file's earlier line that named `ebe0ccbc` for the five-byte frames were both read wrong: the probe of that afternoon grouped its frames by a suffix of the characteristic's name and could not tell them apart. The eight-byte frame came pushed in the probe of 15:29, byte for byte the stored pair, but on no subscribed characteristic in the runs of the evening; the poll reads the pair instead.
 
