@@ -2483,8 +2483,8 @@ _: {
         }
       ]
       ++ lib.optionals healthEnabled [
-      {
-      path = "/health-overview";
+        {
+          path = "/health-overview";
           label = "Health";
           icon = "mdi:heart-pulse";
           color = "red";
