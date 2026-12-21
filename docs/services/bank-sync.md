@@ -137,6 +137,51 @@ Qonto **Business API** credentials are still not wired:
 `bank-sync paperless --provider qonto --receipts` remains optional for future
 live attachment syncs, but the historical archive no longer depends on them.
 
+### The import timer and its stamp (2026-12-20)
+
+`bank-sync-qonto-import.service` imports the four staged CSVs into the daemon's
+`data.db` (the two fragments, then the two full-history exports; rows that are
+already imported are skipped). It runs 15 minutes after every boot and once a
+day at 07:00 with up to 30 minutes of random delay
+(`bank-sync-qonto-import.timer`: `OnBootSec = "15min"`,
+`OnCalendar = "*-*-* 07:00:00"`, `RandomizedDelaySec = "30m"`, no
+`Persistent`). It is never a job of a switch. Until 2026-12-20 it was wanted by
+`multi-user.target`, so every switch started it beside the restarting daemon,
+and the two met in the daemon's startup preflight on the same database
+(SQLITE_BUSY, exit 69, 2026-12-19 23:43); an I/O storm held one run for 16
+minutes until its timeout killed it while the activation waited (2026-12-20
+03:06).
+
+`scripts/lib/bank-sync-qonto-import-gate.sh` stands in front of it:
+
+- `ExecCondition` (`check`): exit 1 when the staged files are byte-identical
+  to the last complete import, and systemd skips the unit without opening the
+  database; exit 0 when a file changed or was never imported and
+  `bank-sync.service` is `active` (its own readiness gate done; polled for up
+  to 300 seconds); exit 255 when the daemon never got there, which fails the
+  unit.
+- `ExecStartPost` (`stamp`): writes `.import.sha256` in the stage directory
+  after every file was imported. A run that fails on any file leaves the old
+  stamp in place and imports again at the next timer run.
+
+The stage directory `<dataDir>/qonto-import` belongs to `bank-sync` (`0750`):
+the stage unit creates it as root, and the first timer run (2026-12-20, 16:54
+to 17:07) imported every file and then failed writing the stamp
+(`Permission denied`). The ownership repair is live since generation 1077.
+
+```console
+systemctl list-timers bank-sync-qonto-import.timer
+journalctl -u bank-sync-qonto-import.service --since today | grep -E 'import completed|every staged CSV|gate'
+sudo -u bank-sync cat /mnt/pool/services/bank-sync/qonto-import/.import.sha256
+```
+
+A complete run ends with `every staged CSV imported; stamp … written`. The
+first timer run after the repair (2026-12-21, 07:19:40 to 07:58:49) took 38
+minutes: the two full-history files were skipped row by row (`imported=0`,
+963 and 117 rows, `errors=0`), their completion lines 17 minutes apart.
+Nothing waits on the unit, so the length costs nothing. A skipped run prints
+no `import completed` line at all.
+
 ## Mercury provider (wired 2026-11-22, token pasted 2026-11-29, daemon enabled 2026-12-11)
 
 Upstream has shipped a full Mercury adapter since 2026-10-29 (REST client
