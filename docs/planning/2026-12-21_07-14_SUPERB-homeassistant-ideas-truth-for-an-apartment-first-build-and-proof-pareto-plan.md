@@ -267,3 +267,8 @@ Total: 126 steps.
 1. **Which ideas of the schedule are built, if any?** The plan assumes 110.8 first (it needs nothing bought and protects every automation), then the two runbook habits (110.16, 110.11). If nothing is to be built, T02, T10 and T11 fall away and the plan is 19 tasks.
 2. **Where do the build sources live?** Options: a `src/` directory beside the report in this public repository (the curated text is already public inside the page; the scripts name this user's home directory), a private repository, or the report alone. Until the answer, the interim copy under `~/.local/state/research-sources/` stands.
 3. **Is the drawing-set form the one wanted, and should it be reused for another source?** It decides whether T12 to T14 and T19 are worth their hours, and whether a second report is drawn the same way.
+
+## Execution log
+
+- 2026-12-21 09:05 CET: **T17 is done.** The three options for each taste idea stand in the decision row of `docs/todo/services.md` (`201c0b0c6`); the todo gate exits 0 and names neither the row nor the report in a warning. Nothing else of this plan is executed.
+- Lesson for T15 and for every commit of this plan: the auto-commit daemon took that edit within a minute and origin carried it soon after, because the daemon-pause lease was armed after the edit and the gate run. Arm the lease before the first edit of a batch and commit at once; this log line is committed that way.
