@@ -1436,6 +1436,9 @@ in
       oauth2-proxy-config.enable = true;
       taskchampion-config.enable = true;
       display-manager-config.enable = true;
+      # DMS lock-screen PAM services (/etc/pam.d/dankshell{,-u2f}) declared in
+      # Nix; DMS settings in platforms/nixos/desktop/quickshell.nix.
+      dms-lock-pam.enable = true;
       audio-config.enable = true;
       smart-audio.enable = true;
       focus-new-windows.enable = true;

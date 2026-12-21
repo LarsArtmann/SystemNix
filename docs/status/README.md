@@ -1,3 +1,9 @@
+## The browser remote of the television: the one-shot input client speaks to the set with Home Assistant's own pairing key (three sessions, the integration undisturbed); nothing is deployed, and in the tree only the shared key path (2026-12-21 03:41)
+
+Report: [2026-12-21_03-41_tv-browser-remote-input-client-proven-against-the-set-with-home-assistants-key-nothing-deployed-tree-work-begun-full-status.md](./2026-12-21_03-41_tv-browser-remote-input-client-proven-against-the-set-with-home-assistants-key-nothing-deployed-tree-work-begun-full-status.md)
+
+The state of the browser remote at 03:41 on 2026-12-21 on `544f05a8e`. Measured on the set: how its browser opens, what one pointer step, one scroll frame, one click and one key are worth, and how text entry lands. The client passes 16 legs against a fake TLS television and three runs against the set with Home Assistant's key (558 to 755 ms each). Not started: the module with the scripts and the dashboard, the selftest, the negative legs, every document, the deploy. Three questions are open: the set's screen for the proof, who deploys, and a sleep reference of another session.
+
 ## The television's dashboard is live and was loaded by the set (five files, event stream held open, certificate trusted); the boot hook did not run at a boot since its installation, so the set's root shell on port 23 answers the LAN until someone runs it; the tree's evo-x2 evaluation fails on the ai-meter module since the lock wave of 01:31 (2026-12-21 02:05)
 
 Report: [2026-12-21_02-05_television-dashboard-live-and-loaded-on-the-set-boot-hook-not-running-at-boot-root-telnet-open-to-the-lan-tree-eval-broken-by-ai-meter-lock-full-status-self-review.md](./2026-12-21_02-05_television-dashboard-live-and-loaded-on-the-set-boot-hook-not-running-at-boot-root-telnet-open-to-the-lan-tree-eval-broken-by-ai-meter-lock-full-status-self-review.md)

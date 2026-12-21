@@ -2158,6 +2158,7 @@
         ./flake/parts/checks/ai-meter-guards.nix
         ./flake/parts/checks/paperless-facts-guards.nix
         ./flake/parts/checks/browser-policy-guards.nix
+        ./flake/parts/checks/dms-lock-pam-guards.nix
         ./flake/parts/checks/nix-import-lint.nix
         ./flake/parts/checks/systemnix-lint.nix
         ./flake/parts/checks/vm-tests.nix

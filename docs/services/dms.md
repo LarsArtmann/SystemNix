@@ -30,6 +30,40 @@
 | `Restart`             | `always`, `RestartSec 2` | Upstream Quickshell ScriptModel UAF (issue #863) fires on rapid toplevel churn (polkit dialogs, window storms) — crashes are expected, recovery must be fast, backoff prevents the 2026-07-11 288-restart storm. |
 | `StartLimitBurst`     | `30` / 5 min             | Losing the shell is worse than quick restarts; clear with `systemctl --user reset-failed dms`.                                                                                                                   |
 
+## Lock-screen authentication (declarative PAM)
+
+**Policy (2026-12-21).** DMS resolves lock-screen PAM at runtime (`Modules/Lock/Pam.qml`). This host keeps that policy in NixOS-rendered PAM files, never in a runtime `dms auth sync`:
+
+- `modules/nixos/desktop/dms-lock-pam.nix` (enabled in `platforms/nixos/system/configuration.nix` as `services.dms-lock-pam.enable = true`) renders two services:
+  - `/etc/pam.d/dankshell` — password-only, minimal (`pam_unix` sufficient + `pam_deny`, account `pam_unix`, password `pam_deny`, session `pam_permit`); no `pam_u2f`/`pam_fprintd`, no gnome-keyring, no `pam_systemd`/`loginuid` side effects.
+  - `/etc/pam.d/dankshell-u2f` — key-only (`pam_u2f` with `cue nouserok timeout=10`); DMS owns OR/AND policy above it, and a custom security-key service must stay key-only.
+- `platforms/nixos/desktop/quickshell.nix` sets `lockPamPath = ""` (Auto), `lockPamExternallyManaged = false`, `lockPamInlineFprint = false`, `lockPamInlineU2f = false`, `lockU2fPamPath = ""`, `enableFprint = false`, `enableU2f = false`, `u2fMode = "or"`. A Home Manager assertion fails eval unless the NixOS module and both services exist; `checks.dms-lock-pam-guards` pins the rendered files, settings and `pamu2fcfg` on PATH.
+- DMS's Auto source prefers the installed `/etc/pam.d/dankshell` over the per-user `~/.local/state/dms/pam/dankshell` fallback from `dms auth resolve-lock`, and `/etc/pam.d/dankshell-u2f` over its bundled key-only asset. No `dms auth sync` (which may ask for sudo in a terminal) is involved.
+- **evo-x2 has no fingerprint reader** (USB probe 2026-12-21), so `enableFprint` stays false and fprintd is not installed. If a reader arrives: enable `services.fprintd.enable = true`, enroll with `fprintd-enroll`, then set `enableFprint = true` and deploy; DMS does not enroll.
+
+**Enroll a security key (U2F).** `pamu2fcfg` comes from `pkgs.pam_u2f` in `home.packages` (`platforms/nixos/users/home.nix`):
+
+```bash
+mkdir -p ~/.config/Yubico
+pamu2fcfg > ~/.config/Yubico/u2f_keys   # touch the key when prompted
+dms auth validate --purpose u2f --path /etc/pam.d/dankshell-u2f
+```
+
+Then set `enableU2f = true` in `platforms/nixos/desktop/quickshell.nix` (keep `u2fMode = "or"` for standalone unlock; `"and"` requires the key after password/fingerprint), deploy, and test the lock screen with a terminal open. `enableU2f = true` with no mapping fails the key check; never point the security-key source at `/etc/pam.d/login`.
+
+**System PAM escape hatch.** `lockPamExternallyManaged = true` hands the whole factor policy and ordering to the NixOS-rendered `/etc/pam.d/login` stack, and suppresses DMS's separate fingerprint/U2F prompts when that stack already includes them. Prefer the declarative `dankshell` service unless an administrator-owned stack (authselect, LDAP, Kerberos, systemd-homed) owns the policy.
+
+**Inspect and validate:**
+
+```bash
+dms auth list-services --json     # dankshell and dankshell-u2f must be listed
+dms auth validate --service dankshell
+dms auth validate --purpose u2f --path /etc/pam.d/dankshell-u2f
+cat /etc/pam.d/dankshell
+```
+
+Upstream reference: https://duxlabs.dev/docs/2.3/dms/lock-screen-authentication (the pinned DMS 2.2-beta already carries the `dms auth` CLI, bundled PAM assets and settings keys).
+
 ## Settings split-brain (HM symlink vs DMS runtime file)
 
 - `plugin_settings.json` is the HM-managed symlink (declarative). `settings.json` STARTED as an HM symlink but DMS replaces it with a real file at runtime (expands 19 declarative keys to 530+ with defaults + UI changes); since 2026-09-29 it is a DMS-owned runtime file — DMS watches it and hot-reloads external edits (jq + atomic mv is a supported mutation path; a parse error makes DMS keep its in-memory copy and log, never clobber). UI edits to either file are ephemeral across rebuilds — only Nix-declared settings survive.

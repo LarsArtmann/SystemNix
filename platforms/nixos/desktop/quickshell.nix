@@ -138,6 +138,17 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion =
+          (osConfig ? services.dms-lock-pam)
+          && osConfig.services.dms-lock-pam.enable
+          && (osConfig.security.pam.services ? dankshell)
+          && (osConfig.security.pam.services ? dankshell-u2f);
+        message = "programs.systemnix-quickshell: services.dms-lock-pam must stay enabled; the DMS lock screen expects the NixOS-declared /etc/pam.d/dankshell and /etc/pam.d/dankshell-u2f services (modules/nixos/desktop/dms-lock-pam.nix)";
+      }
+    ];
+
     # PasteBot-parity paste workflow: registers the paste-snippets launcher
     # plugin (":s" trigger) and mkDefaults the clipboard-parity settings
     # (enterToPaste/clickToPaste/maxHistory 100000/visibleEntryActions=["pin"])
@@ -247,6 +258,21 @@ in
         lockScreenShowDate = true;
         lockScreenShowMediaPlayer = true;
         lockScreenShowPasswordField = true;
+
+        # Lock-screen authentication: NixOS owns the PAM policy. The services
+        # are declared in modules/nixos/desktop/dms-lock-pam.nix and rendered
+        # to /etc/pam.d/dankshell{,-u2f}; DMS's Auto source picks the
+        # installed dankshell service over its user-state resolve-lock copy.
+        # Factors stay off: evo-x2 has no fingerprint reader, and U2F waits
+        # for an enrolled key (pamu2fcfg -> ~/.config/Yubico/u2f_keys).
+        lockPamPath = "";
+        lockPamExternallyManaged = false;
+        lockPamInlineFprint = false;
+        lockPamInlineU2f = false;
+        lockU2fPamPath = "";
+        enableFprint = false;
+        enableU2f = false;
+        u2fMode = "or";
 
         notificationOverlayEnabled = true;
         notificationPopupShadowEnabled = true;

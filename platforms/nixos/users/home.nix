@@ -1078,6 +1078,10 @@ in
       pkgs.ddcutil
       pkgs.wl-clipboard # Wayland clipboard utilities (wl-copy, wl-paste)
       pkgs.gawk # Text processing
+      # pamu2fcfg: enroll a security key for the DMS lock screen's key-only
+      # PAM service (modules/nixos/desktop/dms-lock-pam.nix). Auth stays off
+      # in quickshell.nix until ~/.config/Yubico/u2f_keys exists.
+      pkgs.pam_u2f
 
       # macOS-style opener that works locally AND over SSH
       # (defined in the let block above)
