@@ -12,7 +12,8 @@ television-apply: the rooted television, as SystemNix declares it
   -h, --help          this text
 
 It puts the boot hook, the dnsblockd certificate and the public keys on the television, asks the Homebrew
-Channel to keep LG's updates blocked, runs the hook there and reads each of them back. The key file on the
+Channel to keep LG's updates blocked, starts the hook the way the boot does (BusyBox's run-parts) and reads each
+of them back, with the proof that the hook ran since the kernel of the television started. The key file on the
 television holds exactly the keys named here: one given by hand is replaced.
 USAGE
 }
@@ -88,6 +89,9 @@ function read_state() {
 hook_sha=$(sha256sum /var/lib/webosbrew/init.d/50-systemnix 2>/dev/null | cut -c1-64)
 ca_sha=$(sha256sum /var/lib/webosbrew/systemnix/dnsblockd-ca.pem 2>/dev/null | cut -c1-64)
 stamp=$(cat /var/lib/webosbrew/systemnix-boot-stamp 2>/dev/null)
+shebang=$(head -n 1 /var/lib/webosbrew/init.d/50-systemnix 2>/dev/null)
+ran_uptime=$(cat /tmp/systemnix-hook-ran 2>/dev/null)
+uptime=$(cut -d. -f1 /proc/uptime)
 rules=$(iptables -S 2>/dev/null | grep -c -E '^-A SYSTEMNIX')
 telnet_rule=$(iptables -S SYSTEMNIX_IN 2>/dev/null | grep -c -E -- "^-A SYSTEMNIX_IN ! -s @ownerBox@/32 -p tcp -m tcp --dport 23 -j DROP\$")
 dns_rule=$(iptables -S SYSTEMNIX_OUT 2>/dev/null | grep -c -E -- '-d @dns@/32 -j RETURN')
@@ -100,8 +104,8 @@ if mountpoint -q /etc/ssl/certs; then store=mounted; else store=plain; fi
 if test -e /var/luna/preferences/webosbrew_block_updates; then updates=blocked; else updates=allowed; fi
 update_hosts=$(grep -c lge.com /etc/hosts 2>/dev/null)
 key_sha=$(sha256sum /home/root/.ssh/authorized_keys 2>/dev/null | cut -c1-64)
-printf 'hook %s\nca %s\nstamp %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nstore %s\nupdates %s\nupdate_hosts %s\nkeys %s\n' \
-    "$hook_sha" "$ca_sha" "$stamp" "$rules" "$telnet_rule" "$dns_rule" "$dropbear" "$insecure" "$store" "$updates" "$update_hosts" "$key_sha"
+printf 'hook %s\nca %s\nstamp %s\nshebang %s\nran_uptime %s\nuptime %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nstore %s\nupdates %s\nupdate_hosts %s\nkeys %s\n' \
+    "$hook_sha" "$ca_sha" "$stamp" "$shebang" "$ran_uptime" "$uptime" "$rules" "$telnet_rule" "$dns_rule" "$dropbear" "$insecure" "$store" "$updates" "$update_hosts" "$key_sha"
 REMOTE
 }
 
