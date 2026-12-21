@@ -111,3 +111,14 @@ The seven build items (4 to 8 and their kin) are the ideas of the schedule that 
 ## Harvest note
 
 Section (f) was harvested at authoring time as the TODO contract asks, with one deliberate exception. No queue row was minted: the queue's intake rule asks a session to close as many rows as it mints, and this session closed none. Four library rows carry the owner-gated items (`docs/todo/pipeline.md`: the sources, the commit ruling, the depth of verification; `docs/todo/services.md`: the first idea to build). Items 9 to 20 are agent work that the next session with a closed row to spend may mint from this table; they are deliberately not in the queue for that reason. Item 3 and question 3 are the same decision and have one row.
+
+## Corrections after writing (2026-12-21, 05:55 CET)
+
+Appended, the original text above left as it was written.
+
+1. **Section (d), the "orphan headless Chromium", is wrong, and item 16 of section (f) is void.** The process (pid 178956) runs as the user `hermes` inside a Hermes worker job's scope (`/user.slice/user-975.slice/user@975.service/app.slice/hermes-worker-cron-…-exec-….scope`, read from `/proc/178956/cgroup`) with its own profile directory; it is a service's browser that starts with its unit, not a leftover. Its debugging port is 9322 on loopback, not 39041. Nothing was stopped.
+2. **The owner lives in an apartment with no garden (owner, 2026-12-21 05:04).** The report's garden sheet is corrected in revision 2: nine redlines rewritten, the sheet's header says the room is not here, the only-new filter leaves the garden out, the count of ideas that build on something here reads 40 instead of 42 beside a count of the nine that wait. The harness grew to 34 checks (34 of 34 on the committed build).
+3. **Section (b) 3 and item 13:** the 33-page PDF of revision 2 was printed and looked at as two contact sheets. Three pages carry a single item or a line each (the tail of a sheet); a print-quality item for the plan, not a defect of the content.
+4. **Section (b) 4 and item 13:** `checks.x86_64-linux.research-index` passed at 05:44 on the tree with revision 2 (`nix build --no-link .#checks.x86_64-linux.research-index`, rc 0, in a quieter minute at load 12).
+5. **Section (b) 2 and item 22:** `/home/lars/.cache` is the `@cache-home` subvolume: outside every snapshot (`platforms/nixos/system/snapshots.nix`, `cacheSubvolumes`) and excluded from the offsite Borg job (`platforms/nixos/system/backup.nix`), so the evidence directory had no second copy. The build sources (244 KB) now have one under `~/.local/state/research-sources/2026-12-20_reddit-homeassistant-ideas/` on the root subvolume; where they finally live is still question 1.
+6. **Item 19 is larger than written:** `TODO_LIST.md` holds 432 `[x]` rows by `grep -c -E '^- \[x\]'`, not one.
