@@ -2473,13 +2473,14 @@ _: {
           icon = "mdi:cash";
           color = "amber";
         }
+      ]
       ++ lib.optionals cfg.airspace.enable [
-      {
-      path = "/airspace";
-      label = "Airspace";
-      icon = "mdi:airplane";
-      color = "cyan";
-      }
+        {
+          path = "/airspace";
+          label = "Airspace";
+          icon = "mdi:airplane";
+          color = "cyan";
+        }
       ]
       ++ lib.optionals healthEnabled [
       {
