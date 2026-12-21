@@ -250,6 +250,7 @@
           path = [
             pkgs.util-linux
             pkgs.coreutils
+            pkgs.gnugrep
             pkgs.btrfs-progs
             pkgs.systemd
           ];
@@ -420,12 +421,13 @@
                 return 1
               }
 
-              src="$(findmnt --fstab -n -o SOURCE --target "$mnt" 2>/dev/null || true)"
+              fstab_source="$(findmnt --fstab -n -o SOURCE --target "$mnt" 2>/dev/null || true)"
               if ! findmnt -n -- "$mnt" >/dev/null 2>&1; then
                 echo "pool-usb-recovery: mounting $mnt"
                 mount "$mnt" || {
-                  if [ -e "$src" ]; then state="exists"; else state="does not exist"; fi
-                  echo "pool-usb-recovery: the fstab mount of $mnt answered $? (its device $src $state)" >&2
+                  mount_rc=$?
+                  if [ -e "$fstab_source" ]; then device_state="exists"; else device_state="does not exist"; fi
+                  echo "pool-usb-recovery: the fstab mount of $mnt answered $mount_rc (its device $fstab_source $device_state)" >&2
                 }
               fi
               if ! findmnt -n -- "$mnt" >/dev/null 2>&1; then
@@ -436,7 +438,7 @@
                 for dev in $members; do
                   if [ -b "$dev" ]; then present_list="$present_list $dev"; fi
                 done
-                echo "pool-usb-recovery: $mnt is NOT mounted after the recovery attempt (fstab device $src;$present_list tried)" >&2
+                echo "pool-usb-recovery: $mnt is NOT mounted after the recovery attempt (fstab device $fstab_source;$present_list tried)" >&2
                 exit 1
               fi
 

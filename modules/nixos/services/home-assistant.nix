@@ -2907,7 +2907,9 @@ _: {
           (LYWSD03MMC) through the xiaomi_ble integration: the patched
           library and integration keep one Bluetooth connection to the
           sensor, and every value it pushes and every point it answers
-          becomes an entity of Home Assistant
+          becomes an entity of Home Assistant. A monitor that is switched
+          off is left alone, and Home Assistant shows of it only what the
+          integration shows without the patches
         '';
 
         mode = lib.mkOption {
@@ -3126,11 +3128,16 @@ _: {
           }
           {
             # The way the monitor is read reaches the sensor's library through
-            # the environment of the unit: the library reads it when imported
+            # the environment of the unit: the library reads it when imported.
+            # A switched-off monitor must be told so, or the library keeps
+            # its own default and connects anyway
             assertion =
-              !cfg.xiaomiMonitor.enable
+              !cfg.enable
               || builtins.any (
-                line: lib.hasPrefix "XIAOMI_BLE_LYWSD03MMC_MODE=${cfg.xiaomiMonitor.mode}" line
+                line:
+                lib.hasPrefix "XIAOMI_BLE_LYWSD03MMC_MODE=${
+                  if cfg.xiaomiMonitor.enable then cfg.xiaomiMonitor.mode else "off"
+                }" line
               ) config.systemd.services.home-assistant.serviceConfig.Environment;
             message = "services.home-assistant.xiaomiMonitor: the unit of Home Assistant does not hand the mode to Home Assistant (XIAOMI_BLE_LYWSD03MMC_MODE is missing from its Environment)";
           }
@@ -3395,14 +3402,18 @@ _: {
             # How the xiaomi_ble integration reads the monitor. The patched
             # library reads both when it is imported, so a change takes
             # effect with the restart that the switch gives a changed unit.
-            (lib.optionalAttrs cfg.xiaomiMonitor.enable {
+            # A monitor that is switched off is left alone: the library
+            # answers like the one without the patch.
+            {
               Environment = [
-                "XIAOMI_BLE_LYWSD03MMC_MODE=${cfg.xiaomiMonitor.mode}"
+                "XIAOMI_BLE_LYWSD03MMC_MODE=${
+                  if cfg.xiaomiMonitor.enable then cfg.xiaomiMonitor.mode else "off"
+                }"
               ]
-              ++ lib.optionals (cfg.xiaomiMonitor.pollIntervalSeconds != null) [
+              ++ lib.optionals (cfg.xiaomiMonitor.enable && cfg.xiaomiMonitor.pollIntervalSeconds != null) [
                 "XIAOMI_BLE_LYWSD03MMC_INTERVAL=${toString cfg.xiaomiMonitor.pollIntervalSeconds}"
               ];
-            })
+            }
           ];
         };
 
