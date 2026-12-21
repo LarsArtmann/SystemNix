@@ -271,6 +271,12 @@
                 broadcasting.pending = False
                 assert broadcasting.poll_needed(info, None) is False
 
+                # A sensor that is switched off in the settings is left alone
+                switched_off = Data()
+                switched_off.LYWSD03MMC_MODE = "off"
+                switched_off.update(info)
+                assert switched_off.pending is True and switched_off.poll_needed(info, None) is False, "a switched-off sensor is still asked for"
+
                 # The other mode: one connection per read, closed after the displayed pair arrived
                 Data.LYWSD03MMC_MODE = "polled"
                 Data.LYWSD03MMC_POLL_INTERVAL = 300.0
@@ -306,6 +312,7 @@
                 assert setting({MODE: "polled"})[1] == "polled 300.0"
                 assert setting({MODE: "polled", INTERVAL: "60"})[1] == "polled 60.0"
                 assert setting({MODE: "connected", INTERVAL: "10"})[1] == "connected 10.0"
+                assert setting({MODE: "off"})[1] == "off 300.0"
                 refused = setting({MODE: "forever"})
                 assert refused[0] != 0 and MODE in refused[2], refused
                 refused = setting({INTERVAL: "0"})
@@ -794,7 +801,7 @@
 
         # How the monitor is read reaches the unit of Home Assistant: the
         # settings of the host, the other mode and the interval through the
-        # same option, and nothing once it is switched off
+        # same option, and the mode off once the monitor is switched off
         home-assistant-xiaomi-monitor-env-selftest =
           let
             inherit (inputs.self) nixosConfigurations;
@@ -824,7 +831,8 @@
               (lib.optionalString (
                 !(has polled "XIAOMI_BLE_LYWSD03MMC_INTERVAL=300")
               ) "the interval of the polled mode does not reach the unit\n")
-              (lib.optionalString (has off "XIAOMI_BLE_LYWSD03MMC_") "a monitor that is switched off still hands a setting to Home Assistant\n")
+              (lib.optionalString (! (has off "XIAOMI_BLE_LYWSD03MMC_MODE=off")) "a monitor that is switched off is not left alone\n")
+              (lib.optionalString (has off "XIAOMI_BLE_LYWSD03MMC_INTERVAL=") "a monitor that is switched off still hands an interval to Home Assistant\n")
             ];
           in
           pkgs.runCommand "home-assistant-xiaomi-monitor-env-selftest" { } (
