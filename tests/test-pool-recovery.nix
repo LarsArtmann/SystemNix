@@ -11,10 +11,17 @@
 #        mount holds a devt no current member has).
 #     3. Counters + prom metrics written (mounted=1, recoveries_total=1).
 #     4. udev rule generated with SYSTEMD_WANTS on both member serials.
+#     5. MISSING FSTAB DEVICE (2026-12-20 class): unmounted and the by-label
+#        node absent. libmount answers 0 for a `nofail` line whose device
+#        does not exist, so the unit must not take that exit for a mount:
+#        it asserts the mount and mounts by a member device instead.
 #
 #   partial — 1 of 2 declared members present (vdb exists but is NOT the
 #     pool fs): the unit must FAIL LOUDLY and must NOT mount anything.
-#     Degraded mounting is a user decision, never automated.
+#     Degraded mounting is a user decision, never automated. The by-label
+#     node is absent here too (no pool fs exists on the node), so this is
+#     also the leg for a false green: both mount paths fail and the unit says
+#     so instead of "recovered".
 #
 #   absent — 0 members present: the unit must exit CLEANLY (the DAS-link
 #     Gatus check owns whole-link-down alerting; boots without the DAS must
@@ -205,11 +212,32 @@ in
       "grep -q 'pool_usb_recovery_recoveries_total 1' /var/lib/prometheus-node-exporter/textfile_collectors/pool-recovery.prom"
     )
 
+    # 5. MISSING FSTAB DEVICE: unmounted, by-label node removed and udev held
+    #    so it cannot come back mid-run. The unit mounts by a member and the
+    #    recovery counter advances once more.
+    healthy.succeed("systemctl stop mnt-pool.mount")
+    healthy.succeed("udevadm control --stop-exec-queue")
+    healthy.succeed("rm -f /dev/disk/by-label/pool")
+    healthy.succeed("systemctl start pool-usb-recovery.service")
+    healthy.succeed("udevadm control --start-exec-queue")
+    healthy.succeed(
+      "journalctl -u pool-usb-recovery.service | grep -q 'mounting by member /dev/vdb'"
+    )
+    healthy.succeed("test \"$(findmnt -n -o FSTYPE /mnt/pool)\" = btrfs")
+    healthy.succeed("test \"$(cat /var/lib/pool-recovery/recoveries)\" = 2")
+    healthy.succeed("systemctl is-active --quiet mnt-pool.mount")
+
     # ---------- partial: 1 of 2 members present → FAIL LOUDLY, mount nothing ----------
     partial.wait_for_unit("multi-user.target")
     partial.fail("systemctl start pool-usb-recovery.service")
     partial.succeed("systemctl is-failed --quiet pool-usb-recovery.service")
     partial.fail("findmnt -n /mnt/pool")
+    # The refusal is said in the unit's own words, never a "recovered" over
+    # the shadow directory on the root filesystem.
+    partial.succeed(
+      "journalctl -u pool-usb-recovery.service | grep -q 'is NOT mounted after the recovery attempt'"
+    )
+    partial.fail("journalctl -u pool-usb-recovery.service | grep -q 'pool-usb-recovery: recovered'")
 
     # metrics fail-closed: file written even in the broken state
     partial.succeed("systemctl start pool-recovery-metrics.service")
