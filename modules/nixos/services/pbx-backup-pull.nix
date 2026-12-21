@@ -47,12 +47,14 @@ _: {
       # VERBATIM from pbx-artmann/backups/evo-x2/pbx-backup-pull.sh — do
       # not diverge without updating that repo (and its Go test
       # internal/backuppull, which pins the script's --check contract).
-      # Synced 2026-10-17 evening (M11): the pbx repo had evolved
-      # (--chmod=D700 + sweep-before-pull, the RestrictSUIDSGID EPERM fix)
-      # while THIS copy stayed on the old text — 31 failed pulls since
-      # 10-01 (code 23) with .last-success never written, live-proven again
-      # 2026-10-17 06:20/18:17. The drift itself is queued (verbatim-sync
-      # check idea) in docs/todo/services.md.
+      # Synced 2026-12-21: re-diffed verbatim against the pbx repo — the
+      # only drift found was `cut -d' '` (upstream had dropped the space
+      # after -d), fixed here; all 5 `${…}` defaults stay escaped as
+      # `''${…}` for Nix. Previous sync 2026-10-17 evening (M11) had brought
+      # --chmod=D700 + sweep-before-pull (the RestrictSUIDSGID EPERM fix)
+      # after 31 failed pulls since 10-01 (code 23) with .last-success never
+      # written, live-proven again 2026-10-17 06:20/18:17. The drift itself
+      # is queued (verbatim-sync check idea) in docs/todo/services.md.
       pullScript = pkgs.writeShellApplication {
         name = "pbx-backup-pull";
         # SC2029 (info): both ssh legs expand '$SRC' on the CLIENT side ON
@@ -128,7 +130,7 @@ _: {
           # BEFORE the pull now so a failed pull can no longer skip it.
           sweep_old() {
           	find "$DEST_ROOT" -mindepth 1 -maxdepth 1 -type d -name '20*' -printf '%T@ %p\n' |
-          		sort -rn | tail -n +"$((KEEP + 1))" | cut -d ' ' -f2- | xargs -r rm -rf --
+          		sort -rn | tail -n +"$((KEEP + 1))" | cut -d' ' -f2- | xargs -r rm -rf --
           }
           sweep_old
 

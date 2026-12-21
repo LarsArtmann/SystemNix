@@ -17,7 +17,7 @@
 # Assistant once to load it.
 #
 #   services.home-assistant.television.enable   on evo-x2, next to services.home-assistant.enable
-#   key and receipt                             <configDir>/television/{client_key,registered_key}
+#   key and receipt                             services.home-assistant.television.stateDirectory (read only)
 #   the pairing record on the television        kind com.webos.secondscreen.gateway.clientprofile:1
 _: {
   flake.nixosModules.home-assistant-television =
@@ -41,6 +41,12 @@ _: {
       # apply script of pkgs/television proves it against.
       hostKeyFingerprint = lib.trim (lib.fileContents ../../../pkgs/television/host-key.sha256);
       unit = "home-assistant-television-pair";
+      # Where the step keeps the key of Home Assistant's pairing record (the
+      # receipt and the device id beside it): <config dir>/television. The
+      # browser remote's input client reads the same key (the module
+      # home-assistant-television-browser), so the path is one binding here
+      # and the step takes it as an argument.
+      stateDirectory = "${config.services.home-assistant.configDir}/television";
 
       # One step for two callers: the Home Assistant unit before every start
       # (outside its sandbox, as root: it reads lars's SSH key) and the pair
@@ -52,6 +58,8 @@ _: {
           "${pkgs.python3}/bin/python"
           "${televisionScript}"
           config.services.home-assistant.configDir
+          "--state"
+          stateDirectory
           "--host"
           cfg.host
           "--identity"
@@ -458,6 +466,10 @@ _: {
                 action="store_true",
                 help="start the pairing over: delete our record on the television, make a new key, pair again",
             )
+            parser.add_argument(
+                "--state",
+                help="where the key, the receipt and the device id live (default: <config dir>/television)",
+            )
             options = parser.parse_args(argv[1:])
 
             config_dir = Path(options.config_dir)
@@ -465,8 +477,8 @@ _: {
             # Everything the step writes belongs to the account Home Assistant runs as:
             # the owner of its directory.
             owner = config_dir.stat()
-            state = config_dir / "television"
-            state.mkdir(mode=0o700, exist_ok=True)
+            state = Path(options.state) if options.state else config_dir / "television"
+            state.mkdir(mode=0o700, parents=True, exist_ok=True)
             os.chown(state, owner.st_uid, owner.st_gid)
             key_file = state / "client_key"
             receipt = state / "registered_key"
@@ -686,6 +698,19 @@ _: {
             Home Assistant started is paired at the next look.
           '';
         };
+      };
+
+      options.services.home-assistant.televisionStateDirectory = lib.mkOption {
+        type = lib.types.str;
+        internal = true;
+        readOnly = true;
+        default = stateDirectory;
+        description = ''
+          The directory the pairing step keeps the key of Home Assistant's
+          pairing record in (<config dir>/television): client_key, registered_key
+          and device_uuid. Internal: the browser remote's input client reads the
+          key there.
+        '';
       };
 
       options.services.home-assistant.televisionScript = lib.mkOption {
