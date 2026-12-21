@@ -1580,6 +1580,11 @@ in
         # frame arrives. The other mode, polled every five minutes, is the
         # switch to flip once the readings are trusted (mode, pollIntervalSeconds).
         xiaomiMonitor.enable = true;
+        # The Airspace dashboard (/airspace): the Airspace 3D card over the
+        # sensor of the Flightradar24 integration. The integration's entry
+        # is added once in the interface (docs/services/home-assistant.md,
+        # "Airspace").
+        airspace.enable = true;
         # Home Assistant's stricter zone logic (labs preview): a device is
         # inside a zone only while its whole GPS accuracy circle fits
         # inside, and outside once the circle no longer touches it, so a
