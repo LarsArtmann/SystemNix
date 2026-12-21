@@ -15,6 +15,11 @@
 #        node absent. libmount answers 0 for a `nofail` line whose device
 #        does not exist, so the unit must not take that exit for a mount:
 #        it asserts the mount and mounts by a member device instead.
+#     6. STUBBED MOUNT: a `mount` in front of the unit's PATH answers 0 and
+#        mounts nothing (what the host's libmount did on 2026-12-20 for a
+#        `nofail` line whose device did not exist; the VM's libmount answers
+#        32 there). A zero exit is not a mount: the unit must fail and say
+#        so, never "recovered".
 #
 #   partial — 1 of 2 declared members present (vdb exists but is NOT the
 #     pool fs): the unit must FAIL LOUDLY and must NOT mount anything.
@@ -22,12 +27,6 @@
 #        node is absent here too (no pool fs exists on the node), so this is
 #     also the leg for a false green: both mount paths fail and the unit says
 #     so instead of "recovered".
-#
-#   6. STUBBED MOUNT (healthy node, step 6): the unit runs with a `mount` in
-#     front of its PATH that answers 0 and mounts nothing — the host's own
-#     libmount did that on 2026-12-20 for a `nofail` line whose device did
-#     not exist, where the VM's libmount answers 32. A zero exit is not a
-#     mount: the unit must fail and say so, never "recovered".
 #
 #   absent — 0 members present: the unit must exit CLEANLY (the DAS-link
 #     Gatus check owns whole-link-down alerting; boots without the DAS must
