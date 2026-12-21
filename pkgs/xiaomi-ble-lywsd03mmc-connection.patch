@@ -29,7 +29,7 @@
      SensorLibrary,
      SensorUpdate,
      Units,
-@@ -2126,6 +2130,59 @@
+@@ -2126,6 +2130,60 @@
  class XiaomiBluetoothDeviceData(BluetoothData):
      """Data for Xiaomi BLE sensors."""
  
@@ -59,7 +59,8 @@
 +        "ebe0ccd7-7a0a-4b0c-8a1a-6ff2997da3a6",
 +    )
 +    # "connected" keeps one client to the sensor and returns its newest frame on
-+    # every poll, "polled" connects for one frame on every poll
++    # every poll, "polled" connects for one frame on every poll, "off" leaves
++    # the sensor alone, as the library without this change does
 +    LYWSD03MMC_MODE = os.environ.get("XIAOMI_BLE_LYWSD03MMC_MODE", "connected")
 +    try:
 +        LYWSD03MMC_POLL_INTERVAL = float(
@@ -80,16 +81,16 @@
 +    LYWSD03MMC_FRAME_TIMEOUT = 12.0
 +    LYWSD03MMC_CONNECT_TIMEOUT = 30.0
 +
-+    if LYWSD03MMC_MODE not in ("connected", "polled"):
++    if LYWSD03MMC_MODE not in ("connected", "polled", "off"):
 +        raise ValueError(
 +            f"XIAOMI_BLE_LYWSD03MMC_MODE is {LYWSD03MMC_MODE!r},"
-+            " not connected or polled"
++            " not connected, polled or off"
 +        )
 +
      def __init__(self, bindkey: bytes | None = None) -> None:
          super().__init__()
          self.set_bindkey(bindkey)
-@@ -2151,6 +2208,37 @@
+@@ -2151,6 +2209,37 @@
          # Until we see a payload, we can't tell if this device is encrypted or not
          self.pending = True
  
@@ -127,7 +128,7 @@
          # The last service_info we saw that had a payload
          # We keep this to help in reauth flows where we want to reprocess and old
          # value with a new bindkey.
-@@ -2714,6 +2802,352 @@
+@@ -2714,6 +2803,352 @@
          self.bindkey_verified = True
          return decrypted_payload
  
@@ -480,11 +481,15 @@
      def poll_needed(
          self, service_info: BluetoothServiceInfo, last_poll: float | None
      ) -> bool:
-@@ -2722,6 +3156,19 @@
+@@ -2722,6 +3157,23 @@
          device is working and online. If 24 hours has passed, it may be a good
          time to poll the device.
          """
-+        if self.device_id == 0x055B and (self.pending or self.poll_for_values):
++        if (
++            self.device_id == 0x055B
++            and self.LYWSD03MMC_MODE != "off"
++            and (self.pending or self.poll_for_values)
++        ):
 +            # A LYWSD03MMC on stock firmware 1.0.0_0109 or newer sends no payload
 +            # frame: its values are read over its open GATT service instead. The
 +            # interval is kept here because the caller's last_poll argument has
@@ -500,11 +505,11 @@
          if self.pending:
              # Never need to poll if we are pending as we don't even know what
              # kind of device we are
-@@ -2736,6 +3183,20 @@
+@@ -2736,6 +3188,20 @@
          """
          Poll the device to retrieve any values we can't get from passive listening.
          """
-+        if self.device_id == 0x055B:
++        if self.device_id == 0x055B and self.LYWSD03MMC_MODE != "off":
 +            self._lywsd03mmc_last_poll = time.monotonic()
 +            if self._lywsd03mmc_polling:
 +                # Another read of the sensor is on its way. The sensor accepts
