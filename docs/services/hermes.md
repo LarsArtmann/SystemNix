@@ -4,6 +4,14 @@ Discord bot / AI agent gateway (`hermes gateway run`) running as a systemd
 service. Module: `modules/nixos/services/hermes.nix`; upstream flake input:
 `hermes-agent` (NousResearch), pinned in `flake.nix`.
 
+**Assessment 2026-12-21**: SystemNix stays on its custom `services.hermes`
+module instead of importing `inputs.hermes-agent.nixosModules.hermes-agent`:
+upstream hardcodes the `hermes-agent` unit/wantedBy, lacks the host's
+boot-ordering edges, perms-heal/db-health/GitHub-verify units, pinned
+UID/render group/lingering and sops wiring, and differs on
+state-dir/container semantics. Revisit only with a designed bridge and
+`tests/test-hermes.nix` updates.
+
 - **User**: `hermes` (system user, uid 975, groups: `hermes`, `render` for GPU/TTS)
 - **State**: `/home/hermes` (2770 hermes:hermes — only root and hermes can traverse)
 - **Port**: none (connects OUT to Discord/platform APIs; no HTTP listener)
