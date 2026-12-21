@@ -49,7 +49,8 @@
 #     persistent key.
 #   - the package pin, the port-registry and OTLP endpoints, onFailure, the
 #     house hardening fragment, the registry/catalog/gatus wiring and the
-#     viewer's dashboardUrl.
+#     static viewer page (upstream's `viewer` option is unusable at the
+#     locked rev — see the viewer comment in the module body).
 #
 # Secrets doctrine:
 #   - UPSTREAM provider keys: sops-declared COPIES owned by the ai-meter
@@ -149,10 +150,43 @@
       # SigNoz ai-meter dashboard full-viewport (the signoz registry entry
       # allows this origin via vHost.frameAncestors). Layer 2 protected:
       # LAN bypass, external requests pass oauth2-proxy forward-auth first.
-      # Upstream's module builds the page (services.ai-meter.viewer) from
-      # this URL and the template's own range, so the iframe and the link
-      # open the dashboard on one fixed range in every browser.
-      dashboardUrl = "https://signoz.${domain}/dashboard/${dashboardId}";
+      # The iframe and the link open the dashboard on one fixed range, so the
+      # page looks the same in every browser.
+      #
+      # Rendered here, not through upstream's `viewer`: at the locked rev
+      # that option is read-only WITH a default, so the one definition its
+      # module adds once dashboardUrl is set makes the module system refuse
+      # it ("read-only, but it's set multiple times", reproduced 2026-12-21
+      # with the module alone). Until that is fixed upstream,
+      # services.ai-meter.dashboardUrl stays unset here and `viewer` stays
+      # null; this page is the one the registry serves.
+      dashboardUrl = "https://signoz.${domain}/dashboard/${dashboardId}?relativeTime=${dashboardRange}";
+      viewer = pkgs.writeTextDir "index.html" ''
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>AI Meter - Routed AI Calls</title>
+        <style>
+          html, body { margin: 0; height: 100%; background: #0b1220; color: #e5e7eb;
+            font-family: system-ui, sans-serif; }
+          header { display: flex; align-items: baseline; gap: 1rem; padding: .6rem 1rem; }
+          header h1 { font-size: 1rem; margin: 0; }
+          header a { color: #7dd3fc; font-size: .8rem; }
+          iframe { display: block; width: 100%; height: calc(100% - 2.6rem); border: 0; }
+        </style>
+        </head>
+        <body>
+        <header>
+          <h1>AI Meter</h1>
+          <a href="${dashboardUrl}" target="_top">open in SigNoz</a>
+        </header>
+        <iframe src="${dashboardUrl}"
+                title="AI Meter dashboard"></iframe>
+        </body>
+        </html>
+      '';
 
       # Cloud upstreams (secrets via sops placeholders) + local OpenAI-compat
       # servers (key "unused" — they ignore Authorization). Local ports come
@@ -689,7 +723,7 @@
             quotaSource.url = lib.mkDefault "http://127.0.0.1:${toString ports.quotaboard}";
             inherit onFailure;
             inherit upstreams;
-            inherit dashboardUrl;
+            # (dashboardUrl stays unset: see the viewer page above.)
             # The template carries the placeholders; sops decrypts at
             # activation (upstream's store-file default would hold them
             # unrendered).
@@ -797,7 +831,7 @@
                 inherit (cfg) enable;
                 subdomain = "ai-meter";
                 vHost.layer = "protected";
-                vHost.root = "${cfg.viewer}";
+                vHost.root = "${viewer}";
                 monitored = true;
                 homepage = {
                   group = "AI";
