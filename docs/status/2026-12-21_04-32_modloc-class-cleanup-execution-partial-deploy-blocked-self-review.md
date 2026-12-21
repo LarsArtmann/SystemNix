@@ -119,3 +119,16 @@
 1. **Deploy decision under pressure:** If the pre-deploy pressure gates still refuse when the next calm window arrives, should I wait indefinitely, or do you authorize a `DEPLOY_FORCE_PRESSURE` deploy for this modloc/ai-meter/journal-serve wave once the toplevel builds?
 2. **Adopt or decline the two flagged repos:** Should `darknet-monitor` and/or `bimi-lens` become evo-x2 services now, or stay external with decision rows?
 3. **Modloc release policy:** Do you want `github:LarsArtmann/modloc` tagged/released as a version now, or should it remain rev-versioned (`7664fa5`)?
+
+## Follow-up fixes (2026-12-21 later)
+
+Work completed after the report above:
+
+- **CHANGELOG overclaim corrected:** the entry now states targeted evals only; the full toplevel/deploy pass is still pending, not done.
+- **`modloc-package` negative leg added:** the legacy bash package is now rejected by the check, and the check is green.
+- **pbx and domains TODO rows closed** in the status tracking table.
+- **Two adoptable-repo decision rows added** for `darknet-monitor` and `bimi-lens` (decision still pending owner input, see question g.2).
+- **hermes and journal docs updated** to reflect the current state.
+- **C06 `scripts/check-upstream-module-split-brain.sh` added** and wired into `.githooks/pre-commit`.
+- **ai-meter full-eval fixes:** removed the duplicate `disabledDashboard` assignment (readOnly dashboard conflict) and fixed the `negativePrices == { }` assertion.
+- **Full evo-x2 toplevel eval now GREEN from frozen worktrees:** at `25be3fe2f` plus the ai-meter assertion fix the eval returned rc 0 `/nix/store/w9y5i3dsj39ash9a8k57b78i5v5mb3bs-nixos-system-evo-x2-27.05.20261216.23bf328.drv`; at current HEAD `d1076e359` it returned rc 0 `/nix/store/z1xd5bjya4w28n54b2r1ak0k26d3yp5r-nixos-system-evo-x2-27.05.20261216.23bf328.drv` (worktree `/home/lars/.cache/modloc-wave-wt2`). Deploy remains pending because host load/IO pressure stayed too high to fire `nix run .#deploy` safely.

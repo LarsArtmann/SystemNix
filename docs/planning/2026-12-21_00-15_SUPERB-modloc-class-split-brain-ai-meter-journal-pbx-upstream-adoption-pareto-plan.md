@@ -251,6 +251,7 @@ Plan is ready for owner review. Full execution starts with C01/C02/C08/C03 once 
 ## Execution status (2026-12-21)
 
 Landed:
+
 - ai-meter and journal-serve upstream-module wrappers in place.
 - modloc-package check implemented; negative test leg green.
 - Go-vs-bash parity suite: 5 fixtures passing.
@@ -259,6 +260,7 @@ Landed:
 - docs, CHANGELOG, and status files updated; CHANGELOG overclaim corrected.
 
 Pending:
+
 - Full evo-x2 toplevel eval/deploy.
 - Removal of legacy bash modloc from nixos-modules.
 - Post-deploy verification.
