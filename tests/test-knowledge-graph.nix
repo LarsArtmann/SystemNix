@@ -54,10 +54,8 @@ let
     {
       options = lib.recursiveUpdate (lib.recursiveUpdate shared.baseStubs portStubs) siblingEnableStubs;
     }
-    { options.networking.local.lanIP = lib.mkOption { type = lib.types.str; }; }
     {
       networking.domain = "home.lan";
-      networking.local.lanIP = "192.168.1.150";
       services.caddy.enable = true;
       services.gatus-config.enable = true;
       # Options the enabled consumer modules force (caddy TLS cert paths,
@@ -75,8 +73,19 @@ let
       modules = baseModules ++ [ { system.stateVersion = "26.11"; } ] ++ extra;
     }).config;
 
-  enabled = evalConfig [ { services.knowledge-graph.enable = true; } ];
-  disabled = evalConfig [ ];
+  lanAddress = {
+    options.networking.local.lanIP = lib.mkOption { type = lib.types.str; };
+    config.networking.local.lanIP = "192.168.1.150";
+  };
+  enabled = evalConfig [
+    lanAddress
+    { services.knowledge-graph.enable = true; }
+  ];
+  disabled = evalConfig [ lanAddress ];
+  partialLocal = evalConfig [
+    { options.networking.local.subnet = lib.mkOption { type = lib.types.str; }; }
+    { services.knowledge-graph.enable = true; }
+  ];
 
   entry = enabled.services.integration.knowledge-graph or null;
   package = enabled.services.knowledge-graph.package;
@@ -238,6 +247,13 @@ let
         pretty { "192.168.1.150" = pinnedAddresses; }
       }";
       ok = pinnedAddresses == [ "knowledge.home.lan" ];
+    }
+    {
+      name = "no-pin-without-a-lan-address-option";
+      msg = "a host that declares networking.local without lanIP (the shape of the VM test) must evaluate and get no pin, got: ${
+        pretty (partialLocal.networking.hosts or { })
+      }";
+      ok = !(partialLocal.networking.hosts ? "192.168.1.150");
     }
     {
       name = "dashboard-tile";
