@@ -18,6 +18,7 @@
 #
 #   services.home-assistant.television.enable   on evo-x2, next to services.home-assistant.enable
 #   key and receipt                             services.home-assistant.television.stateDirectory (read only)
+#   the browser remote                          the module home-assistant-television-browser, which reads that key
 #   the pairing record on the television        kind com.webos.secondscreen.gateway.clientprofile:1
 _: {
   flake.nixosModules.home-assistant-television =
@@ -698,19 +699,19 @@ _: {
             Home Assistant started is paired at the next look.
           '';
         };
-      };
 
-      options.services.home-assistant.televisionStateDirectory = lib.mkOption {
-        type = lib.types.str;
-        internal = true;
-        readOnly = true;
-        default = stateDirectory;
-        description = ''
-          The directory the pairing step keeps the key of Home Assistant's
-          pairing record in (<config dir>/television): client_key, registered_key
-          and device_uuid. Internal: the browser remote's input client reads the
-          key there.
-        '';
+        stateDirectory = lib.mkOption {
+          type = lib.types.str;
+          internal = true;
+          readOnly = true;
+          default = stateDirectory;
+          description = ''
+            The directory the pairing step keeps the key of Home Assistant's
+            pairing record in (<config dir>/television): client_key, registered_key
+            and device_uuid. Read only. Internal: the browser remote's input
+            client reads the key there.
+          '';
+        };
       };
 
       options.services.home-assistant.televisionScript = lib.mkOption {
