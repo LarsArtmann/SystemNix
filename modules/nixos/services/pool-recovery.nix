@@ -406,7 +406,7 @@
                   findmnt --fstab -n -o OPTIONS --target "$mnt" 2>/dev/null \
                     | tr ',' '\n' \
                     | grep -v -E '^(nofail|noauto|auto|_netdev|comment=.*|x-.*)$' \
-                    | paste -sd,
+                    | paste -sd, || true
                 )"
                 for dev in $members; do
                   [ -b "$dev" ] || continue
@@ -420,15 +420,23 @@
                 return 1
               }
 
+              src="$(findmnt --fstab -n -o SOURCE --target "$mnt" 2>/dev/null || true)"
               if ! findmnt -n -- "$mnt" >/dev/null 2>&1; then
                 echo "pool-usb-recovery: mounting $mnt"
-                mount "$mnt" || echo "pool-usb-recovery: the fstab mount answered ${?}: $( [ -e "$(findmnt --fstab -n -o SOURCE --target "$mnt")" ] && echo the device exists || echo its device $(findmnt --fstab -n -o SOURCE --target "$mnt") does not exist )" >&2
+                mount "$mnt" || {
+                  if [ -e "$src" ]; then state="exists"; else state="does not exist"; fi
+                  echo "pool-usb-recovery: the fstab mount of $mnt answered $? (its device $src $state)" >&2
+                }
               fi
               if ! findmnt -n -- "$mnt" >/dev/null 2>&1; then
                 mount_pool_by_member || true
               fi
               if ! findmnt -n -- "$mnt" >/dev/null 2>&1; then
-                echo "pool-usb-recovery: $mnt is NOT mounted after the recovery attempt (fstab device and $(for dev in $members; do [ -b "$dev" ] && echo "$dev "; done)tried) — exiting nonzero" >&2
+                present_list=""
+                for dev in $members; do
+                  if [ -b "$dev" ]; then present_list="$present_list $dev"; fi
+                done
+                echo "pool-usb-recovery: $mnt is NOT mounted after the recovery attempt (fstab device $src;$present_list tried)" >&2
                 exit 1
               fi
 
