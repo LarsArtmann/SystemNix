@@ -1262,7 +1262,7 @@
               python=${pkgs.python3}/bin/python
               store=.storage/lovelace_resources
 
-              ${python} "$script" "$scratch/fresh" > "$scratch/fresh.out" 2>&1
+              "$python" "$script" "$scratch/fresh" > "$scratch/fresh.out" 2>&1
               grep -q "dashboard resources applied from Nix" "$scratch/fresh.out"
               test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["key"], d["version"], d["minor_version"], len(d["data"]["items"]), d["data"]["items"][0]["type"], sorted(d["data"]["items"][0]))' "$scratch/fresh/$store")" = "lovelace_resources 1 1 1 module ['id', 'type', 'url']"
               test "$(stat -c %a "$scratch/fresh/$store")" = 600
@@ -1274,20 +1274,20 @@
 
               mkdir -p "$scratch/merge/.storage"
               printf '{"version": 1, "minor_version": 1, "key": "lovelace_resources", "data": {"items": [{"id": "owner", "url": "/local/community/other/card.js", "type": "module"}, {"id": "abc", "url": "/local/community/airspace-3d-card/airspace-3d-card.js?old", "type": "js"}]}}' > "$scratch/merge/$store"
-              ${python} "$script" "$scratch/merge" > "$scratch/merge.out" 2>&1
+              "$python" "$script" "$scratch/merge" > "$scratch/merge.out" 2>&1
               # The declared resource is updated in place: second, its id kept.
               test "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]["items"]; print(d[0]["id"], d[1]["id"], d[1]["url"], d[1]["type"], len(d))' "$scratch/merge/$store")" = "owner abc $url module 2"
 
               sleep 1
               before=$(stat -c %Y "$scratch/merge/$store")
-              ${python} "$script" "$scratch/merge" > "$scratch/again.out" 2>&1
+              "$python" "$script" "$scratch/merge" > "$scratch/again.out" 2>&1
               test -z "$(cat "$scratch/again.out")"
               test "$(stat -c %Y "$scratch/merge/$store")" = "$before"
 
               mkdir -p "$scratch/broken/.storage"
               printf 'not json' > "$scratch/broken/$store"
               status=0
-              ${python} "$script" "$scratch/broken" > "$scratch/broken.out" 2>&1 || status=$?
+              "$python" "$script" "$scratch/broken" > "$scratch/broken.out" 2>&1 || status=$?
               test "$status" = 1
               grep -q "nothing was changed" "$scratch/broken.out"
               test "$(cat "$scratch/broken/$store")" = "not json"
