@@ -200,6 +200,7 @@ in
   television-hook = import ./test-television-hook.nix { inherit pkgs inputs system; };
   infra-health-vm = makeTest (import ./test-infra-health-vm.nix { inherit pkgs inputs; });
   knowledge-graph = import ./test-knowledge-graph.nix { inherit pkgs inputs system; };
+  overview = import ./test-overview.nix { inherit pkgs inputs system; };
   # Realises dotgen through the locked input's own pins (its go-modules
   # vendorHash and toolchain), so a lock float that re-stales the vendorHash
   # fails `nix flake check` here instead of the deploy. It runs the binary
