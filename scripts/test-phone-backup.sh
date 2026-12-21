@@ -838,7 +838,7 @@ case_incremental() {
 case_resume() {
   echo "resume: after the phone went away, the same directory continues instead of starting over"
   new_case resume
-  local target="$CASE_DIR/pool/fixture-phone/2026-01-07" was
+  local target="$CASE_DIR/pool/fixture-phone/2026-01-07" was earlier_readme
   # The fake unplugs the phone the moment its first pull call has returned.
   echo 1 >"$CASE_DIR/unplug-after"
   run_backup PHONE_BACKUP_DEST="$target"
