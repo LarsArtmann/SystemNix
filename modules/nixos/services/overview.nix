@@ -130,6 +130,16 @@
       imports = [ inputs.overview.nixosModules.default ];
 
       config = lib.mkIf cfg.enable {
+        # The "Overview vHost" check below asks an absolute URL. Its name is
+        # pinned here, read through /etc/hosts before any resolver is asked
+        # (nsswitch: files before dns), so a dnsblockd restart no longer
+        # fails the check while Overview itself is up (2026-12-22; the same
+        # pin as knowledge-graph.nix). Only a host that declares its LAN
+        # address gets it; on any other host this block is empty.
+        networking.hosts = lib.optionalAttrs (options ? networking.local.lanIP) {
+          ${config.networking.local.lanIP} = [ "overview.${domain}" ];
+        };
+
         # No vendorHash shim: the input floats on master (2026-10-25 owner
         # directive) and upstream's own vendorHash.nix is correct under the
         # pinned nixpkgs — first-hand probe at e7b2cbb: specified + got both
@@ -267,13 +277,13 @@
                   "[RESPONSE_TIME] < 2000"
                   "[BODY] == pat(*<title>Overview*)"
                 ];
-                # Names its causes (2026-12-17): the probe needs the shared
-                # front of every vHost (dnsblockd answers the name, Caddy
-                # serves it), so it pages together with ~20 sibling checks
-                # whenever that front fails or the host storms while
-                # Overview itself is up — the two pages of 2026-12-15 and
-                # 2026-12-16 (docs/services/overview.md, "Monitoring").
-                alert = "Overview vHost failed: overview.${domain} did not answer 200 with the Overview title within 2 s. This is the full-chain probe, so it is not always Overview. Read it next to the Overview check (the direct :8083 probe): Overview green and other vHost checks red too means the shared front is failing (dnsblockd DNS down or restarting, Caddy) or the host is in a storm (memory or IO pressure), and Overview itself is up. Both red means Overview. Check: journalctl -u dnsblockd -u caddy -u overview --since -30m";
+                # Names its causes (2026-12-17; pin added 2026-12-22). Until
+                # the pin the probe needed dnsblockd to answer its name, so it
+                # paged with ~20 sibling checks whenever the resolver was down
+                # or the host stormed while Overview itself was up: the pages
+                # of 2026-12-15, 2026-12-16 and 2026-12-21 (docs/services/
+                # overview.md, "Monitoring").
+                alert = "Overview vHost failed: overview.${domain} did not answer 200 with the Overview title within 2 s. This module pins the name in /etc/hosts (nsswitch reads files before dns), so a dnsblockd restart no longer fails this check: of its three pages before the pin (2026-12-15 16:39, 2026-12-16 20:58, 2026-12-21 11:20) Overview itself answered 200 in every window, and the two later ones came from resolver outages of 24 and 19 minutes, which the DNS family pages for. What pages now: (1) Caddy or the LAN-bypass forward-auth in front of the page, the auth-gateway 502 class this check exists for. (2) A host storm of memory or IO pressure slower than 2 s (2026-12-15 16:39 paged beside Memory Pressure; not established). (3) Overview itself, and then the backend check Overview is red too. (4) A stale pin, if the LAN address of this host moved. Two reads separate them: getent hosts overview.${domain} (an address Caddy does not serve on: the pin, in this module), then curl -s -o /dev/null -w '%{http_code}' https://overview.${domain}/ (200: the site is up and the page was a transient of the storm; anything else: Caddy or the backend, journalctl -u caddy -u overview --since -30m)";
               }
             ];
             homepage = {
