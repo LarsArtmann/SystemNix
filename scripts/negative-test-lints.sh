@@ -483,7 +483,7 @@ fi
 # by CASES=homeassistant so the group never runs without them): the
 # pristine configuration.yaml must pass Home Assistant's own config check,
 # and the HTTP settings store must render with Home Assistant's own code.
-if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,homeassistant,* ]]; then
+if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,homeassistant,* ]] || [[ ",$FILTER," == *,haairspace,* ]]; then
   dir=$(make_copy "pristine-home-assistant-config-check")
   out=$(build_config_path "$dir" "config.services.home-assistant.configCheck") || status=$? || true
   status=${status:-0}
@@ -2102,18 +2102,22 @@ build_case homeassistant feature-unknown 'config.services.home-assistant.configC
 # dropping it while the dashboard is on must fail eval; coordinates in the
 # card must fail eval (this repository is public); and the dashboard off
 # must still evaluate.
-build_case homeassistant airspace-component-broken 'config.services.home-assistant.configCheck' fail 'flightradar24: Home Assistant cannot load it' \
+build_case haairspace airspace-component-broken 'config.services.home-assistant.configCheck' fail 'flightradar24: Home Assistant cannot load it' \
   'sed:modules/nixos/services/home-assistant.nix:s|pkgs.home-assistant-custom-components.flightradar24|(pkgs.writeTextDir "custom_components/flightradar24/manifest.json" "{}") // { isHomeAssistantComponent = true; domain = "flightradar24"; }|'
-build_case homeassistant airspace-card-unregistered 'config.services.home-assistant.configCheck' fail 'no Lovelace resource of this configuration provides it' \
+build_case haairspace airspace-card-unregistered 'config.services.home-assistant.configCheck' fail 'no Lovelace resource of this configuration provides it' \
   'sed:modules/nixos/services/home-assistant.nix:s|card = "airspace-3d-card";|card = "airspace-3d-cardx";|'
-build_case homeassistant airspace-card-typo 'config.services.home-assistant.configCheck' fail 'no Lovelace resource of this configuration provides it' \
+build_case haairspace airspace-card-typo 'config.services.home-assistant.configCheck' fail 'no Lovelace resource of this configuration provides it' \
   'sed:modules/nixos/services/home-assistant.nix:s|type = "custom:airspace-3d-card";|type = "custom:airspace-3d-car";|g'
-eval_case homeassistant airspace-component-dropped fail 'must carry flightradar24 while the Airspace dashboard is on' \
+eval_case haairspace airspace-component-dropped fail 'must carry flightradar24 while the Airspace dashboard is on' \
   'sed:modules/nixos/services/home-assistant.nix:s|++ lib.optionals cfg.airspace.enable \[ pkgs.home-assistant-custom-components.flightradar24 \];|++ lib.optionals false [ pkgs.home-assistant-custom-components.flightradar24 ];|'
-eval_case homeassistant airspace-coordinates-in-card fail 'must not carry latitude or longitude' \
+eval_case haairspace airspace-coordinates-in-card fail 'must not carry latitude or longitude' \
   'sed:platforms/nixos/system/configuration.nix:s|airspace.enable = true;|airspace.enable = true;\n            airspace.card.latitude = 52.0;|'
-eval_case homeassistant airspace-off pass '' \
+eval_case haairspace airspace-off pass '' \
   'sed:platforms/nixos/system/configuration.nix:s|airspace.enable = true;|airspace.enable = false;|'
+# Green control (own group so it runs beside the fail legs): a comment-only
+# mutation must leave the toplevel eval green.
+eval_case haairspace-control comment-control pass '' \
+  'sed:modules/nixos/services/home-assistant.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control).|'
 # The display sensors read the display-telemetry sampler's file: without the
 # sampler they would be unavailable for good and nothing would say why
 # (2026-12-14). The mutation turns the sampler off where evo-x2 enables it.
