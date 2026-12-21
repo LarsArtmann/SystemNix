@@ -50,7 +50,7 @@
       };
 
       config = lib.mkIf cfg.enable {
-        networking.hosts = lib.optionalAttrs (options ? networking.local) {
+        networking.hosts = lib.optionalAttrs (options ? networking.local.lanIP) {
           ${config.networking.local.lanIP} = [ "knowledge.${domain}" ];
         };
 
