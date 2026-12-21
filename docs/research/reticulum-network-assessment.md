@@ -6,6 +6,19 @@
 
 ---
 
+## 0. Re-check 2026-12-21
+
+Sections 1 to 9 are the 2026-04-15 snapshot. Read these corrections first.
+
+- **The packaging table in section 6 is stale.** The nixpkgs revision this flake pins (`23bf3288d`) carries `python3Packages.rns` 1.6.2 (also `rns` under `pkgs/by-name`), `lxmf` 1.3.2, `lxst`, `nomadnet` 1.5.1 and `sideband` 2.3.2. `rns` was not on cache.nixos.org for that revision that day and built locally in 26 s.
+- **The security review row still holds.** The cryptography page of reticulum.network reads "it has not been externally security audited" (read 2026-12-21).
+- **The license is not a standard open-source license.** The Reticulum License in the source repository grants use, modification and resale with two conditions: no system meant to harm people, and no use that feeds an AI or machine learning training dataset or model development.
+- **Measured footprint.** `rnsd` 1.6.2 with one loopback TCP interface and no peers, 20 s on evo-x2: peak resident set 41,264 kB, and 123 kB written under its config directory (two SQLite stores with write-ahead logs).
+- **The stack table in section 2 is a snapshot.** The resolver is dnsblockd, the git host Forgejo, the identity provider Pocket ID, and a NetBird mesh exists (evo-x2 since 2026-10-06, broadwell since 2026-12-18; the Pi's client waits for its key file).
+- **The "single node mesh" row no longer holds.** The flake now assembles the Pi, kaby, broadwell and the MacBook Air beside evo-x2, and the Pixel 6 phone runs Android 17. The "no radio hardware" row does.
+
+---
+
 ## 1. What Is Reticulum?
 
 Reticulum is a **cryptography-first networking stack** for building local and wide-area mesh networks over heterogeneous physical media. It provides:
