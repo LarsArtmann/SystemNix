@@ -258,7 +258,7 @@ in
     )
     healthy.succeed("mkdir -p /run/systemd/system/pool-usb-recovery.service.d")
     healthy.succeed(
-        f"install -m644 {stubMountDropIn} /run/systemd/system/pool-usb-recovery.service.d/10-stub-mount.conf"
+        "install -m644 ${stubMountDropIn} /run/systemd/system/pool-usb-recovery.service.d/10-stub-mount.conf"
     )
     healthy.succeed("systemctl daemon-reload")
     healthy.fail("systemctl start pool-usb-recovery.service")
