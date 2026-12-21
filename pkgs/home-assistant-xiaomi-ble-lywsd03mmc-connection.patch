@@ -47,7 +47,7 @@
          # Make sure the device we have is one that we can connect with
          # in case its coming from a passive scanner
          if service_info.connectable:
-@@ -183,7 +197,62 @@
+@@ -183,7 +197,69 @@
      # only start after all platforms have had a chance to subscribe
      entry.async_on_unload(coordinator.async_start())
  
@@ -98,7 +98,9 @@
 +            ):
 +                coordinator._debounced_poll.async_schedule_call()
 +
-+    hass.async_create_task(_async_poll_on_timer(), "xiaomi_ble poll on timer")
++    data.lywsd03mmc_timer = hass.async_create_task(
++        _async_poll_on_timer(), "xiaomi_ble poll on timer"
++    )
 +
  
  async def async_unload_entry(hass: HomeAssistant, entry: XiaomiBLEConfigEntry) -> None:
@@ -106,8 +108,13 @@
 +    coordinator = entry.runtime_data
 +    if (
 +        isinstance(coordinator, XiaomiActiveBluetoothProcessorCoordinator)
-+        and coordinator.device_data.device_id == 0x055B
++        and getattr(coordinator.device_data, "device_id", None) == 0x055B
 +    ):
++        # The timer and the connection end with the entry
++        if (
++            timer := getattr(coordinator.device_data, "lywsd03mmc_timer", None)
++        ) is not None:
++            timer.cancel()
 +        await coordinator.device_data.async_close()
      await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
 --- a/homeassistant/components/xiaomi_ble/sensor.py
