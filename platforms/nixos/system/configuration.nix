@@ -1592,6 +1592,11 @@ in
           "DP-2".ddc = false;
         };
       };
+      # The television's boot hook kept true: the set is compared with the
+      # running generation every ten minutes and a difference is applied from
+      # here (its hook failed at every boot from 2026-12-18 to 12-21, unseen).
+      # Runbook: docs/services/lg-tv.md.
+      television-hook.enable = true;
       website-deploy-monitor.enable = true;
       multi-wm.enable = true;
       # Review-only systemd tooling (LAN bypass, no auth) — disabled by
