@@ -1,7 +1,7 @@
 # pbx-backup-pull — Pull-Side PBX Backup (rsync snapshots onto the pool)
 
 **Module:** `modules/nixos/services/pbx-backup-pull.nix` (`services.pbx-backup-pull`, enabled in `platforms/nixos/system/configuration.nix`)
-**Source of truth for the script:** the pbx-artmann repo (`backups/evo-x2/pbx-backup-pull.sh` — embedded verbatim; that repo's `internal/backuppull` Go tests pin its `--check` contract)
+**Source of truth for the script:** the pbx-artmann repo (`backups/evo-x2/pbx-backup-pull.sh` — embedded verbatim; re-diffed and re-synced 2026-12-21; that repo's `internal/backuppull` Go tests pin its `--check` contract)
 **Deployed:** 2026-10-02 (first enable; the first pull fires immediately on the enabling deploy — `Persistent=true`)
 
 ---

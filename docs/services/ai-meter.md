@@ -1,6 +1,6 @@
 # ai-meter — transparent metering proxy for all OpenAI-compatible AI calls
 
-> Layer: `modules/nixos/services/ai-meter.nix` · Binary: its own repository, `github:LarsArtmann/ai-meter`, consumed as flake input `ai-meter` (Go, standard library only; it was in-tree at `pkgs/ai-meter/` until 2026-11-26) · Enabled: evo-x2 (`configuration.nix`)
+> Layer: `modules/nixos/services/ai-meter.nix` · Binary: its own repository, `github:LarsArtmann/ai-meter`, consumed as flake input `ai-meter` (Go, standard library only; it was in-tree at `pkgs/ai-meter/` until 2026-11-26) · Module: imports `inputs.ai-meter.nixosModules.ai-meter`; SystemNix keeps only the host half (persistent client keys, `lanApi`, `modelState`, `upstreamExtras`, sops, registry, hardening) · Enabled: evo-x2 (`configuration.nix`)
 
 ## What it is
 
