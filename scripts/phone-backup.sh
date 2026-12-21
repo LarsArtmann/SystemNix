@@ -96,6 +96,7 @@ LINK="${PHONE_BACKUP_LINK:-1}"
 APKS="${PHONE_BACKUP_APKS:-0}"
 STALL_SECONDS="${PHONE_BACKUP_STALL_SECONDS:-300}"
 LIST_SECONDS="${PHONE_BACKUP_LIST_SECONDS:-900}"
+RETURN_SECONDS="${PHONE_BACKUP_RETURN_SECONDS:-30}"
 SAMPLE_SECONDS="${PHONE_BACKUP_SAMPLE_SECONDS:-10}"
 BATCH_FILES="${PHONE_BACKUP_BATCH_FILES:-200}"
 FREE_BYTES_IN="${PHONE_BACKUP_FREE_BYTES:-}"
@@ -133,11 +134,12 @@ Options (each one is also the environment variable named beside it):
   --apks                 PHONE_BACKUP_APKS=1          also copy the APKs of the user apps (_meta/apks/)
   --stall-seconds N      PHONE_BACKUP_STALL_SECONDS   a batch that writes nothing for N seconds is stopped (default 300)
   --list-seconds N       PHONE_BACKUP_LIST_SECONDS    a listing of the phone that says nothing for N seconds is stopped (default 900)
+  --return-seconds N     PHONE_BACKUP_RETURN_SECONDS  how long a phone that stopped answering is asked again before the run ends (default 30)
   --help                 this text
 
 Exit codes: 0 every file the phone lists is on the pool with its size; 1
 stopped before or during the copy (no phone, no permission, no space, the
-phone went away); 2 the copy ran and files are missing (names and reasons:
+phone went away or fell silent); 2 the copy ran and files are missing (names and reasons:
 _meta/unreached.txt in the run directory); 130 stopped by Ctrl-C (the next
 run resumes).
 USAGE
@@ -199,6 +201,12 @@ while [ "$#" -gt 0 ]; do
     shift 2
     ;;
   --list-seconds=*) LIST_SECONDS="${1#*=}"; shift ;;
+  --return-seconds)
+    need_arg "$@"
+    RETURN_SECONDS="$2"
+    shift 2
+    ;;
+  --return-seconds=*) RETURN_SECONDS="${1#*=}"; shift ;;
   -h | --help)
     usage
     exit 0
@@ -250,7 +258,7 @@ EXTRA_TXT="" QUARANTINE_LIST="" DONE_TSV="" PULL_LOG="" ONE_LOG="" README="" LIS
 QUARANTINE="" APK_DIR="" APK_LIST=""
 # Where esc_into writes a path for one line of output.
 SHOWN_PATH=""
-DEVICE_LOST=0 INVENTORY_BAD=0 INVENTORY_NOISE=0 INVENTORY_N=0 UNREADABLE_APP=0 UNREADABLE_OTHER=0
+DEVICE_LOST=0 PHONE_RETURNED=0 INVENTORY_BAD=0 INVENTORY_NOISE=0 INVENTORY_N=0 UNREADABLE_APP=0 UNREADABLE_OTHER=0
 N_PULL=0 N_PULL_BYTES=0 N_KEPT=0 N_REUSED=0 N_TERMINAL=0
 N_GOOD=0 N_BAD=0 N_BAD_ACTIONABLE=0 N_VANISHED=0 N_EXTRA=0 N_REUSED_TOTAL=0
 QUARANTINED=0 APK_FAILURES=0
