@@ -260,7 +260,7 @@ let
       pollSeconds = 20;
       staleSeconds = 400;
     };
-    upstreams.zai.quotaProvider = "zai";
+    upstreamExtras.zai.quotaProvider = "zai";
   };
   fullConfig = builtins.fromJSON (renderModule newOptions);
   upstreamByName = builtins.listToAttrs (

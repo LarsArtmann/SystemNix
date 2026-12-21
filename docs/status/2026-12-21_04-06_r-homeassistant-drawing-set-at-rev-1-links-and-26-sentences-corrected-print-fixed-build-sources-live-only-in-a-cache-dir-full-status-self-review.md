@@ -122,3 +122,5 @@ Appended, the original text above left as it was written.
 4. **Section (b) 4 and item 13:** `checks.x86_64-linux.research-index` passed at 05:44 on the tree with revision 2 (`nix build --no-link .#checks.x86_64-linux.research-index`, rc 0, in a quieter minute at load 12).
 5. **Section (b) 2 and item 22:** `/home/lars/.cache` is the `@cache-home` subvolume: outside every snapshot (`platforms/nixos/system/snapshots.nix`, `cacheSubvolumes`) and excluded from the offsite Borg job (`platforms/nixos/system/backup.nix`), so the evidence directory had no second copy. The build sources (244 KB) now have one under `~/.local/state/research-sources/2026-12-20_reddit-homeassistant-ideas/` on the root subvolume; where they finally live is still question 1.
 6. **Item 19 is larger than written:** `TODO_LIST.md` holds 432 `[x]` rows by `grep -c -E '^- \[x\]'`, not one.
+
+Plan for what follows (2026-12-21 07:14): `docs/planning/2026-12-21_07-14_SUPERB-homeassistant-ideas-truth-for-an-apartment-first-build-and-proof-pareto-plan.md` (21 tasks, 126 steps, with the errata of section 6 above).

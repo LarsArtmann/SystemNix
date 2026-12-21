@@ -704,7 +704,7 @@
             # quotaboard's loopback listener, from the registry.
             quotaSource.url = lib.mkDefault "http://127.0.0.1:${toString ports.quotaboard}";
             inherit onFailure;
-            inherit upstreams;
+            upstreams = upstreamsWithExtras;
             # (dashboardUrl stays unset: see the viewer page above.)
             # The template carries the placeholders; sops decrypts at
             # activation (upstream's store-file default would hold them
