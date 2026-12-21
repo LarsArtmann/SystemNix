@@ -3,7 +3,7 @@
 **Hardware:** LG 65UP75003LF (65", webOS 6.5.3, firmware 03.53.45), the second display of the desk on evo-x2's `DP-2` (the first is the 31.5" monitor of [display-telemetry.md](display-telemetry.md))
 **Address:** `television.home.lan` = `hostRecords.television` (`platforms/common/dns-local.nix`), 192.168.1.10, on the Wi-Fi (owner ruling 2026-12-18); MAC `dc:03:98:77:85:f8`
 **Root access:** the Homebrew Channel (rooted 2026-12-18); SSH on port 22 with the key of evo-x2 only
-**In the tree:** `pkgs/television/` (the boot hook, the dnsblockd certificate, the host key fingerprint, the apply script; `nix run .#television`) and `modules/nixos/services/home-assistant-television.nix` (the pairing step)
+**In the tree:** `pkgs/television/` (the boot hook, the dnsblockd certificate, the host key fingerprint, the apply script; `nix run .#television`), `modules/nixos/services/television-hook.nix` (the comparison with the running generation on a timer) and `modules/nixos/services/home-assistant-television.nix` (the pairing step)
 
 `tv.home.lan` is **not** the television: it is the dashboard this host serves for it ([television-dashboard.md](television-dashboard.md)).
 
@@ -17,12 +17,13 @@
 | The update block             | the marker `/var/luna/preferences/webosbrew_block_updates`                            | LG's firmware updates stay off: an update can remove root                                                                                       |
 | The pairing record           | the television's pairing store, kind `com.webos.secondscreen.gateway.clientprofile:1` | One record for Home Assistant, `vendorId systemnix`, made by the pairing step over SSH (LG's own records stay untouched)                        |
 | The pairing step             | `home-assistant-television-pair.service` (+ timer, every 10 min)                      | Pairs the television with Home Assistant without a prompt on the screen and seeds its config entry                                              |
+| The hook watch | `television-hook.service` (+ timer, every 10 min) on evo-x2 | The set compared with the running generation; a difference is applied from evo-x2, a set that does not answer is left alone |
 
 The television runs no Nix: the files it needs live in this tree and are put there by one script.
 
 ## Root access and how it is kept narrow
 
-The Homebrew Channel starts, at every boot, a root shell on telnet (port 23) and an SSH daemon that also takes passwords. The hook that SystemNix carries (`pkgs/television/50-systemnix`) runs after it and narrows both:
+The Homebrew Channel starts, at every boot, a root shell on telnet (port 23) and an SSH daemon that also takes passwords. Its startup script ends with `run-parts /var/lib/webosbrew/init.d`, and that is what runs the hook SystemNix carries (`pkgs/television/50-systemnix`): in a process with no environment (the Channel spawns its script with three variables and no `PATH`), which is why the hook sets its own `PATH`. It narrows both doors:
 
 - **Telnet (port 23)** answers evo-x2 only (`iptables`, source 192.168.1.150). It is the fallback door for the day SSH fails; `touch /var/luna/preferences/webosbrew_telnet_disabled` on the television ends it from the next boot on. Whether to close it for good is an open decision (todo `docs/todo/desktop.md`).
 - **SSH (port 22)** takes the key only: the hook replaces a daemon that is not running, or one that takes passwords, by `dropbear -R -s -p 22`, detached.
@@ -38,13 +39,30 @@ nix run .#television             # put the files there, run the hook, read each 
 nix run .#television -- --check  # compare only: write nothing, exit 1 on any difference
 ```
 
-`television-apply` proves the host key, writes the hook, the certificate and the key file, asks the Homebrew Channel to keep the updates blocked, runs the hook over SSH and compares what it reads with the tree. It needs no root on this host (it uses the owner's SSH key). Details and the undo: [pkgs/television/README.md](../../pkgs/television/README.md).
+`television-apply` proves the host key, writes the hook, the certificate and the key file, asks the Homebrew Channel to keep the updates blocked, starts the hook through the set's own `run-parts` (the way the boot starts it) and compares what it reads with the tree. It needs no root on this host (it uses the owner's SSH key). Details and the undo: [pkgs/television/README.md](../../pkgs/television/README.md).
 
-The hook runs at every boot on its own; `systemnix-boot-stamp` under `/var/lib/webosbrew/` names the last boot it ran in:
+Among the lines it prints is the proof of the boot, `ran this boot`: `/tmp` of the set is empty at every boot, the hook writes the age of the kernel there when it runs, and the script reads that file back. `at boot, 40 s after the kernel started` is a boot that worked; `the hook did not run since the kernel started` is the state of 2026-12-18 to 12-21 (below). The wall clock proves nothing there: the set booted two and a half hours behind on 2026-12-20. Each run also leaves one line in `/var/lib/webosbrew/systemnix/hook.log` on the set.
 
 ```sh
-ssh root@television.home.lan 'cat /var/lib/webosbrew/systemnix-boot-stamp; iptables -S SYSTEMNIX_OUT | head -3; pidof dropbear'
+nix run .#television -- --check | grep -E 'ran this boot|shebang|last run'
 ```
+
+## Kept true from evo-x2
+
+`services.television-hook` (on evo-x2) runs the same comparison every ten minutes as root with the owner's key (`television-hook.service`, started by `television-hook.timer`):
+
+- a set that carries what the running generation carries passes;
+- one that differs gets the files of the generation applied from here, then is compared again;
+- one that does not answer (switched off, or its network down) is left alone and the unit passes: nothing reaches a shell of a set that is off, and the next look finds it.
+
+So the set follows the deployed generation without a person: a changed hook is on the set within ten minutes of the deploy, and a hook that failed at a boot is applied ten minutes later at most. A run whose apply fails fails the unit (the usual alert route). Read it:
+
+```sh
+systemctl list-timers television-hook.timer
+journalctl -u television-hook.service -n 20 --no-pager
+```
+
+The script that failed at every boot from 2026-12-18 to 2026-12-21, and what found it: the build had rewritten the hook's shebang into a store path (the fixup phase of the stdenv patches every shebang under `$out`), which does not exist on the set, so its `run-parts` answered `can't execute ... No such file or directory` into `/dev/null` at every boot while every run by hand went through `sh <file>` and passed. The build now refuses a hook whose first line is not `#!/bin/sh` or that names a store path, and starts it under BusyBox's `run-parts` in an empty environment before it leaves the builder. Live with the next deploy that carries the module; until then `nix run .#television` by hand is the watch.
 
 ## The pairing step (Home Assistant without a prompt)
 
@@ -92,7 +110,10 @@ The television wakes with its remote or with LG's "Turn on via Wi-Fi" (magic pac
 - **A key that was printed is burned.** The client key is a secret like any other: never `cat` the key file or the config entry into a session's output; read the entity id (above) or the receipt instead.
 - **`tv.home.lan` is this host.** The television is `television.home.lan` (192.168.1.10); ports 3000, 3001 and 8080 on `tv.home.lan` are evo-x2's services ([display-telemetry.md](display-telemetry.md), "What was learned").
 - **`--forget` against a television that does not answer forgets nothing**: the key stays and the step says so; run it again when the set is on.
-- **The Homebrew Channel's daemon takes passwords until the hook runs.** Between its start and the hook (seconds at boot) port 22 takes a password; the hook replaces it.
+- **The Homebrew Channel's daemon takes passwords until the hook runs.** From its start until the hook has replaced it, port 22 takes a password: about forty seconds at a boot where the hook works, and until the next look of the hook watch where it does not.
+- **A shebang that names the store does not exist on the set.** The stdenv's fixup phase rewrites every shebang under `$out` into a store path, and the set's kernel answers `No such file or directory` at the exec: silent at a boot (the runner's error goes to `/dev/null`), and invisible to a run through `sh <file>` or to `sh -n`. The package restores the line, asserts it after the fixup phase and starts the hook under BusyBox's `run-parts` in an empty environment (the boot's conditions) in the build.
+- **The set's clock is hours behind at a boot** (2 h 28 min on 2026-12-20, corrected later): a file's time from before the correction proves nothing about a boot. The proof is the age of the kernel, which the hook writes itself.
+- **The set keeps no journal** (`/var/log/journal` and `/run/log/journal` do not exist); its log is `/tmp/var/log/legacy-log` (ramfs, gone at the next boot, rotated every few hours, and each SSH connection is a line of it).
 
 ## Related
 
