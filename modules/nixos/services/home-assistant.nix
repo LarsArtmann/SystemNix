@@ -1776,7 +1776,8 @@ _: {
 
         def main(config_dir):
             try:
-                named = named_components(config_dir)            except Exception as error:  # noqa: BLE001
+                named = named_components(config_dir)
+            except Exception as error:  # noqa: BLE001
                 named = []
                 failures = [f"gate: could not read the top-level keys of configuration.yaml: {error!r}"]
             else:
