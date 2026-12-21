@@ -76,6 +76,9 @@ let
   rpi3 = inputs.self.nixosConfigurations.rpi3-dns.config;
   svc = evox2.systemd.services.dnsblockd;
   exec = svc.serviceConfig.ExecStart;
+  dnsblockdInit = builtins.head (
+    builtins.filter (entry: pkgs.lib.hasInfix "dnsblockd-init" entry) svc.serviceConfig.ExecStartPre
+  );
 
   # Allowlist-backup leg (2026-11-08 queue item): pin the inline backup
   # script's safety shape — empty-source guard, atomic mktemp+mv replace,
@@ -839,6 +842,7 @@ else
       inherit
         exec
         backupExec
+        dnsblockdInit
         policiesExec
         trialExec
         ecsExec
@@ -872,6 +876,14 @@ else
         || fail "allowlist backup lost the atomic mv replace (readers can see a half-written allowlist)"
       grep -q 'trap .*rm -f "$tmp".* EXIT' "$backupExec" \
         || fail "allowlist backup lost the torn-run litter trap"
+      INIT="''${dnsblockdInit#+-}"
+      [ -x "$INIT" ] || fail "dnsblockd-init script not realized: $INIT"
+      grep -q 'chown root:root "$path"' "$INIT" \
+        || fail "dnsblockd-init no longer heals database ownership"
+      grep -q 'chmod 0644 "$path"' "$INIT" \
+        || fail "dnsblockd-init no longer heals database permissions"
+      grep -q 'tracking.db journal.db' "$INIT" \
+        || fail "dnsblockd-init no longer covers tracking.db and journal.db"
       [ -f "$PCFG" ] || fail "variant config not realized: $PCFG"
       [ -f "$TCFG" ] || fail "trial variant config not realized: $TCFG"
       [ -f "$ECFG" ] || fail "ecs variant config not realized: $ECFG"
