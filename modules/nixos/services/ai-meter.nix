@@ -486,7 +486,7 @@
           }; set: ${lib.concatStringsSep ", " unknownExtras}";
         }
         {
-          assertion = negativePrices == [ ];
+          assertion = negativePrices == { };
           message = "services.ai-meter.costs / counterfactualCosts: a price is USD per 1M tokens and cannot be negative: ${
             lib.concatStringsSep ", " (lib.attrNames negativePrices)
           }";
