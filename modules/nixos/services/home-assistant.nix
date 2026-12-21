@@ -2386,10 +2386,114 @@ _: {
 
 
           if __name__ == "__main__":
-              sys.exit(main())
-        '';
+            sys.exit(main())
+          '';
 
-      # The Overview (services.home-assistant.overview): what Home Assistant's
+          # The dashboard resources Nix registers (lovelaceResources), merged into
+          # Home Assistant's lovelace_resources store before every start. The
+          # instance runs in storage mode, Home Assistant's default, where that
+          # file is the list the frontend loads. A resource is known by the path
+          # of its URL: one the store already has is updated where it sits, one
+          # it lacks is appended, and everything else in the file stays (the
+          # Flightradar24 integration and the Marketplace write it too). Nix adds
+          # and updates; it never removes.
+          resourcesScript =
+          let
+          resources = builtins.toJSON (map (resource: { inherit (resource) id url type; }) lovelaceResources);
+          in
+          pkgs.writeText "home-assistant-resources.py" ''
+          """Merge the Nix-declared dashboard resources into the Lovelace resource store.
+
+          Usage: python home-assistant-resources.py <config dir>
+
+          Home Assistant keeps its dashboard resources in .storage/lovelace_resources
+          when it runs in storage mode (its default, and the mode of this instance:
+          the Flightradar24 integration and the Marketplace write that file too). The
+          file is read and each declared resource is matched by the path of its URL:
+          one the store already has is updated where it sits (its id and its place
+          stay, the URL carries the version), one it lacks is appended. Everything
+          else in the file stays. The file is written only when something changed.
+          Nix adds and updates; it never removes.
+          """
+
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          STORE_KEY = "lovelace_resources"
+          RESOURCES = ${resources}
+
+
+          def path_of(url):
+            """The URL without its query: what a resource is known by."""
+            return str(url).split("?", 1)[0]
+
+
+          def main():
+            store = Path(sys.argv[1], ".storage", STORE_KEY)
+            document = {
+              "version": 1,
+              "minor_version": 1,
+              "key": STORE_KEY,
+              "data": {"items": []},
+            }
+            if store.exists():
+              try:
+              document = json.loads(store.read_text())
+              for item in document["data"]["items"]:
+                # The shape of an entry, the way Home Assistant writes it.
+                str(item["id"])
+                path_of(item["url"])
+                str(item["type"])
+              except (ValueError, KeyError, TypeError) as error:
+              print(
+                f"home-assistant: {store} is not a resource store Home Assistant "
+                f"can read ({error!r}); nothing was changed",
+                file=sys.stderr,
+              )
+              return 1
+            merged = [dict(item) for item in document["data"]["items"]]
+            changed = False
+            for resource in RESOURCES:
+              declared = {
+              "id": resource["id"],
+              "url": resource["url"],
+              "type": resource["type"],
+              }
+              existing = [
+              item for item in merged if path_of(item["url"]) == path_of(declared["url"])
+              ]
+              if existing:
+              first = existing[0]
+              if first["url"] != declared["url"] or first["type"] != declared["type"]:
+                first["url"] = declared["url"]
+                first["type"] = declared["type"]
+                changed = True
+              else:
+              merged.append(declared)
+              changed = True
+            if not changed:
+              return 0
+            document["data"]["items"] = merged
+            store.parent.mkdir(parents=True, exist_ok=True)
+            temporary = store.parent / (STORE_KEY + ".tmp")
+            temporary.write_text(json.dumps(document, indent=2) + "\n")
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, store)
+            print(
+              "home-assistant: dashboard resources applied from Nix: "
+              + ", ".join(resource["url"] for resource in RESOURCES),
+              file=sys.stderr,
+            )
+            return 0
+
+
+          if __name__ == "__main__":
+            sys.exit(main())
+          '';
+
+          # The Overview (services.home-assistant.overview): what Home Assistant's
       # own home panel shows (/home/overview, the page the instance opens
       # on). The panel takes neither YAML nor a dashboard config; the
       # frontend of 2026.12 (tag 20261125.5, src/data/frontend.ts and
@@ -2860,8 +2964,11 @@ _: {
           and fails on a script action that names, not as a template, a
           service the deployed package has not and no declared script answers
           to (configCheckAllowActions lists the exceptions), and on a
-          dashboard feature type the deployed frontend does not have. Its
-          output holds the JSON report as result.json. Internal:
+          dashboard feature type the deployed frontend does not have, on an
+          integration the owner adds in the interface that the unit's module
+          path cannot load (the custom components included), and on a custom
+          card type a dashboard names that no registered resource file
+          defines. Its output holds the JSON report as result.json. Internal:
           scripts/negative-test-lints.sh builds it directly.
         '';
       };
@@ -2926,6 +3033,18 @@ _: {
         description = ''
           The script that merges the labs preview features into Home
           Assistant's core.labs store. Internal: the selftest in
+          flake/parts/checks/selftests.nix runs it directly.
+        '';
+      };
+
+      options.services.home-assistant.resourcesScript = lib.mkOption {
+        type = lib.types.package;
+        internal = true;
+        readOnly = true;
+        default = resourcesScript;
+        description = ''
+          The script that merges the dashboard resources Nix registers into
+          Home Assistant's Lovelace resource store. Internal: the selftest in
           flake/parts/checks/selftests.nix runs it directly.
         '';
       };
@@ -3135,6 +3254,38 @@ _: {
             sensor is connected for one read (mode polled). null keeps the
             default of the mode: sixty seconds connected, three hundred
             polled
+          '';
+        };
+      };
+
+      options.services.home-assistant.airspace = {
+        enable = lib.mkEnableOption ''
+          the Airspace dashboard (/airspace): the Airspace 3D card over the
+          sensor of the Flightradar24 integration, which the owner adds in
+          the interface once the component is in the unit
+        '';
+
+        cardPackage = lib.mkOption {
+          type = lib.types.package;
+          default = pkgs.callPackage ../../../pkgs/airspace-3d-card.nix { };
+          description = ''
+            The Airspace 3D card: one JavaScript module in the root of the
+            package (passthru.entrypoint names it).
+          '';
+        };
+
+        card = lib.mkOption {
+          type = lib.types.attrsOf lib.types.anything;
+          default = { };
+          description = ''
+            The card's configuration, over the defaults this module renders
+            (ring_unit km, rings 5, 10 and 20) and under its type, which is
+            fixed. The card reads sensor.flightradar24_current_in_area by
+            default and takes the home position from Home Assistant, so
+            latitude and longitude belong in no file of this repository: an
+            assertion fails the build on either key. The places the card
+            marks are public in the repository too; name landmarks, never
+            the home.
           '';
         };
       };
@@ -3466,6 +3617,20 @@ _: {
             message = "services.home-assistant.customComponents must carry auth_oidc while Pocket ID sign-in is on: it is the integration whose YAML key services.home-assistant.config renders";
           }
           {
+            assertion =
+              !cfg.airspace.enable
+              || builtins.any (
+                component: builtins.pathExists "${component}/custom_components/flightradar24"
+              ) cfg.customComponents;
+            message = "services.home-assistant.customComponents must carry flightradar24 while the Airspace dashboard is on: the card reads the sensor of that integration";
+          }
+          {
+            assertion =
+              !cfg.airspace.enable
+              || !(cfg.airspace.card ? latitude || cfg.airspace.card ? longitude);
+            message = "services.home-assistant.airspace.card must not carry latitude or longitude: this repository is public, and the card takes the home position from Home Assistant";
+          }
+          {
             # The YAML key and the registry entry are two readings of one id:
             # a split between them is a redirect Pocket ID refuses.
             assertion =
@@ -3538,6 +3703,7 @@ _: {
 
         environment.etc."home-assistant/http-store.json".source = httpStore;
         environment.etc."home-assistant/${dashboardFile}".source = dashboardYaml;
+        environment.etc."home-assistant/${airspaceFile}".source = airspaceYaml;
         environment.etc."home-assistant/energy-store.json" = {
           inherit (cfg.energyDashboard) enable;
           source = energyStore;
@@ -3590,6 +3756,18 @@ _: {
                 cp /etc/home-assistant/energy-store.json ${cfg.configDir}/.storage/energy
                 chmod 0600 ${cfg.configDir}/.storage/energy
               fi
+            ''}
+            ${lib.concatMapStringsSep "\n" (resource: ''
+              # The card's file is served from a link under the config dir's
+              # www, like the dashboard file: every generation's file, no
+              # copy step. A real directory there is the owner's and stays.
+              mkdir -p ${cfg.configDir}/www/${dirOf resource.directory}
+              if [ ! -e ${cfg.configDir}/www/${resource.directory} ] || [ -L ${cfg.configDir}/www/${resource.directory} ]; then
+                ln -sfn ${resource.package} ${cfg.configDir}/www/${resource.directory}
+              fi
+            '') lovelaceResources}
+            ${lib.optionalString (lovelaceResources != [ ]) ''
+              ${pythonWithHa}/bin/python ${resourcesScript} ${cfg.configDir} || echo "home-assistant: the dashboard resources were not applied; starting with the resources Home Assistant has" >&2
             ''}
           '';
           # The sandbox is upstream's (ProtectSystem=strict, closed device
