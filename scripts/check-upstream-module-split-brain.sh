@@ -46,7 +46,7 @@ for dir in services desktop; do
     modules_scanned=$((modules_scanned + 1))
     grep -q 'flake\.nixosModules\.' "$f" || continue
     if grep -qE 'inputs\.[A-Za-z0-9_.-]+\.nixosModules' "$f"; then
-      [ "$VERBOSE" -eq 1 ] && echo "SKIP (imports upstream): ${f#"${ROOT}/"}"
+      if [ "$VERBOSE" -eq 1 ]; then echo "SKIP (imports upstream): ${f#"${ROOT}/"}"
       continue
     fi
     opts="$(grep -ohE 'options\.(services|programs)\.[A-Za-z0-9_.-]+' "$f" \
@@ -58,7 +58,7 @@ for dir in services desktop; do
       option_paths=$((option_paths + 1))
       printf '%s\t%s\n' "$f" "$opt" >>"${tmpdir}/pairs"
       printf '%s\n' "$opt" >>"${tmpdir}/names"
-      [ "$VERBOSE" -eq 1 ] && echo "CHECK: ${f#"${ROOT}/"} owns options.*.${opt}"
+      if [ "$VERBOSE" -eq 1 ]; then echo "CHECK: ${f#"${ROOT}/"} owns options.*.${opt}"
     done <<<"$opts"
   done
 done
