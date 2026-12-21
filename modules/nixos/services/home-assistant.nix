@@ -1774,6 +1774,48 @@ _: {
             return checked, failures
 
 
+        def check_custom_cards(types, files):
+            """Every custom card type a dashboard names must be defined by a registered resource.
+
+            Only the browser loads the module of a custom card, at request time: a
+            dashboard naming custom:<name> with no resource whose file defines that
+            element shows "Custom element doesn't exist" and fails nothing at build
+            time. Each type is resolved against the resource files this configuration
+            registers (the unit links them under the config dir's www): the file must
+            hold the element's definition, a call of customElements.define with the
+            name as its first argument.
+            """
+            checked, failures = [], []
+            for name in sorted(types):
+                path = files.get(name)
+                if path is None:
+                    failures.append(
+                        f'dashboard custom card type "{name}": '
+                        "no Lovelace resource of this configuration provides it"
+                    )
+                    continue
+                defined = re.compile(
+                    "customElements\\s*\\.\\s*define\\s*\\(\\s*[\"']"
+                    + re.escape(name)
+                    + "[\"']\\s*,"
+                )
+                try:
+                    text = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")
+                except OSError as error:
+                    failures.append(
+                        f'dashboard custom card type "{name}": '
+                        f"its resource file cannot be read: {error!r}"
+                    )
+                    continue
+                if not defined.search(text):
+                    failures.append(
+                        f'dashboard custom card type "{name}": {path} does not define it'
+                    )
+                    continue
+                checked.append({"type": name, "file": path})
+            return checked, failures
+
+
         def main(config_dir):
             try:
                 named = named_components(config_dir)
@@ -1817,6 +1859,18 @@ _: {
                 declared_labs = []
             labs_checked, labs_failures = check_labs(declared_labs)
             failures.extend(labs_failures)
+            declared_cards = json.loads(os.environ["CUSTOM_CARDS"])
+            if not (
+                isinstance(declared_cards, dict)
+                and isinstance(declared_cards.get("types"), list)
+                and isinstance(declared_cards.get("files"), dict)
+            ):
+                failures.append("gate: CUSTOM_CARDS is not a JSON object of types and files")
+                declared_cards = {"types": [], "files": {}}
+            cards_checked, card_failures = check_custom_cards(
+                declared_cards["types"], declared_cards["files"]
+            )
+            failures.extend(card_failures)
 
             reported = set()
             for failures_by_domain in (result["except"], result["warn"]):
@@ -1860,6 +1914,7 @@ _: {
                         "actions": checked,
                         "feature_types": features_checked,
                         "labs_features": labs_checked,
+                        "custom_cards": cards_checked,
                         "feature_registry": {
                             "frontend": frontend,
                             "chunks": sorted(name for name, _ in copies),
@@ -1877,7 +1932,8 @@ _: {
                 f"feature types checked: {len(features_checked)} "
                 f"(frontend: {frontend}, registry chunks: {len(copies)}), "
                 f"labs features checked: {len(labs_checked)} "
-                f"({sum(entry['ok'] for entry in labs_checked)} known)",
+                f"({sum(entry['ok'] for entry in labs_checked)} known), "
+                f"custom cards checked: {len(cards_checked)}",
                 file=sys.stderr,
             )
             return 1 if failures else 0
@@ -1893,7 +1949,18 @@ _: {
             # The file the unit really starts from, not a second render.
             passedConfigFile = config.environment.etc."home-assistant/configuration.yaml".source;
             # The integrations the owner adds in the UI; configuration.yaml never names them.
-            promisedComponents = builtins.toJSON cfg.extraComponents;
+            # The custom components are among them by the domains their package
+            # directories carry: flightradar24 has no YAML key, and the owner
+            # adds it in the interface.
+            promisedComponents = builtins.toJSON (cfg.extraComponents ++ customComponentDomains);
+            # The custom card types the dashboards name and the resource files
+            # that should define them, for the gate's check of the dashboards.
+            customCards = pkgs.writeText "home-assistant-custom-cards.json" (
+              builtins.toJSON {
+                types = customCardTypes;
+                files = customCardFiles;
+              }
+            );
             # The services the script actions name and the scripts the
             # configuration declares, for the gate's second check.
             scriptActions = pkgs.writeText "home-assistant-script-actions.json" (builtins.toJSON scriptActions);
@@ -1915,6 +1982,7 @@ _: {
             set -eu
             export HOME=$TMPDIR
             export PROMISED_COMPONENTS="$promisedComponents"
+            export CUSTOM_CARDS="$customCards"
             export SCRIPT_ACTIONS="$scriptActions"
             export FEATURE_TYPES="$featureTypes"
             export ALLOWED_ACTIONS="$allowedActions"
@@ -2405,10 +2473,17 @@ _: {
           icon = "mdi:cash";
           color = "amber";
         }
+      ++ lib.optionals cfg.airspace.enable [
+      {
+      path = "/airspace";
+      label = "Airspace";
+      icon = "mdi:airplane";
+      color = "cyan";
+      }
       ]
       ++ lib.optionals healthEnabled [
-        {
-          path = "/health-overview";
+      {
+      path = "/health-overview";
           label = "Health";
           icon = "mdi:heart-pulse";
           color = "red";
