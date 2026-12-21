@@ -78,6 +78,21 @@
 #     gate green; home-assistant-frontend 20261125.5 has no text feature,
 #     and the detail dialog the tile opens on tap is where the value is
 #     edited).
+#   - The Airspace dashboard (/airspace) is the same kind of file with the
+#     Airspace 3D card over the sensor of the Flightradar24 integration
+#     (services.home-assistant.airspace, 2026-12-21). Dashboard resources
+#     stay in storage mode, Home Assistant's default: the unit merges the
+#     card into .storage/lovelace_resources before every start, keyed by
+#     the path of its URL. YAML resource mode would turn off the two other
+#     writers of that store, the Flightradar24 integration (it registers
+#     its own three cards there) and the Marketplace. /local is served
+#     with a month of cache, so the query of the URL is the store hash of
+#     the card's package and changes with the file. The config check reads
+#     no dashboard and loads no custom component the YAML does not name,
+#     so the gate loads flightradar24 the way the integration's config
+#     flow will and proves that every `custom:` card type a dashboard
+#     names is defined in the resource file Nix registers. The config
+#     entry of the integration is the owner's step in the interface.
 #   - The Overview (/home/overview, the page the instance opens on) is
 #     Home Assistant's own generated home panel: it takes neither YAML nor
 #     a dashboard config. Since 2026-12-17 the unit merges the tiles,
@@ -732,14 +747,26 @@ _: {
         # YAML mode: the file is rendered from Nix and linked into the state
         # directory, so it follows every generation and a rebuilt instance
         # gets it back without a UI step.
-        lovelace.dashboards."energy-cost" = {
-          mode = "yaml";
-          filename = dashboardFile;
-          title = "Energy cost";
-          icon = "mdi:cash";
-          show_in_sidebar = true;
-          require_admin = false;
-        };
+        lovelace.dashboards = {
+          "energy-cost" = {
+            mode = "yaml";
+            filename = dashboardFile;
+            title = "Energy cost";
+            icon = "mdi:cash";
+            show_in_sidebar = true;
+            require_admin = false;
+          };
+        }
+        // (lib.optionalAttrs cfg.airspace.enable {
+          "airspace" = {
+            mode = "yaml";
+            filename = airspaceFile;
+            title = "Airspace";
+            icon = "mdi:airplane";
+            show_in_sidebar = true;
+            require_admin = false;
+          };
+        });
       }
       // (lib.optionalAttrs displays.enable {
         command_line = [ { sensor = telemetrySensor; } ];
@@ -871,7 +898,18 @@ _: {
 
       customComponents = lib.optionals cfg.pocketId.enable [
         pkgs.home-assistant-custom-components.auth_oidc
-      ];
+      ]
+      # The Airspace dashboard reads the sensor of the Flightradar24
+      # integration (services.home-assistant.airspace). The package is
+      # nixpkgs', so a lock wave carries its updates; the unit gets its
+      # dependencies through the upstream module's extraPackages.
+      ++ lib.optionals cfg.airspace.enable [ pkgs.home-assistant-custom-components.flightradar24 ];
+
+      # The domains of the custom components, as their package directories
+      # carry them (the same read the link farm below makes).
+      customComponentDomains = lib.concatMap (
+        component: builtins.attrNames (builtins.readDir "${component}/custom_components")
+      ) customComponents;
 
       # The custom components in the layout the unit links them into Home
       # Assistant's config dir (one entry per component domain), for the
@@ -1076,6 +1114,91 @@ _: {
         ];
       };
       dashboardYaml = (pkgs.formats.yaml { }).generate dashboardFile energyCostDashboard;
+      # The Airspace dashboard (/airspace): one panel view with the Airspace 3D
+      # card, which draws the flights of the Flightradar24 integration over 3D
+      # terrain around the home. The card reads the entity
+      # sensor.flightradar24_current_in_area by default (the integration fixes
+      # that id) and takes the home position from Home Assistant, so neither
+      # is named here, and neither may be: the coordinates of the home are
+      # sops secrets and this repository is public. YAML mode, like the
+      # Energy cost dashboard.
+      airspaceFile = "airspace.yaml";
+      airspaceCard = cfg.airspace.cardPackage;
+      airspaceCardFile = "${airspaceCard}/${airspaceCard.entrypoint or "${airspaceCard.pname}.js"}";
+      airspaceDashboard = {
+        title = "Airspace";
+        views = [
+          {
+            # A panel view shows one card, edge to edge.
+            type = "panel";
+            cards = [
+              (
+                {
+                  type = "custom:airspace-3d-card";
+                  # The card's own defaults are miles (3, 5 and 10); this
+                  # deployment is metric (unit_system above).
+                  ring_unit = "km";
+                  rings = [
+                    5
+                    10
+                    20
+                  ];
+                }
+                // cfg.airspace.card
+                // { type = "custom:airspace-3d-card"; }
+              )
+            ];
+          }
+        ];
+      };
+      airspaceYaml = (pkgs.formats.yaml { }).generate airspaceFile airspaceDashboard;
+      # The dashboard resources Nix registers: the custom element the file
+      # defines, the package the unit links under the config dir's www (served
+      # at /local) and the URL the frontend loads. /local is served with a
+      # month of cache, so the query of the URL is the store hash of the
+      # package: a file that changed is fetched again, a version that did
+      # not change the file is not.
+      lovelaceResources = lib.optionals cfg.airspace.enable [
+        (rec {
+          card = "airspace-3d-card";
+          package = airspaceCard;
+          file = airspaceCardFile;
+          directory = "community/${card}";
+          url = "/local/${directory}/${baseNameOf file}?${lib.substring 0 32 (baseNameOf package)}";
+          type = "module";
+          # Home Assistant gives a resource it creates itself a random id; this
+          # one is fixed, so a rebuilt instance gets the same entry.
+          id = lib.substring 0 32 (builtins.hashString "sha256" "/local/${directory}/${baseNameOf file}");
+        })
+      ];
+      # Every `custom:` card type the dashboards name, wherever it sits. Only
+      # the browser knows whether the module of a custom card is loaded and
+      # defines its element: one that is not shows "Custom element doesn't
+      # exist" and fails nothing at build time. The config check below
+      # resolves each against the resource files registered above.
+      customCardTypes =
+        let
+          collect =
+            value:
+            let
+              named = value.type or null;
+            in
+            if builtins.isAttrs value then
+              (lib.optionals (builtins.isString named && lib.hasPrefix "custom:" named) (
+                lib.removePrefix "custom:" named
+              ))
+              ++ lib.concatMap collect (builtins.attrValues value)
+            else if builtins.isList value then
+              lib.concatMap collect value
+            else
+              [ ];
+        in
+        lib.unique (
+          collect energyCostDashboard ++ lib.optionals cfg.airspace.enable (collect airspaceDashboard)
+        );
+      customCardFiles = builtins.listToAttrs (
+        map (resource: lib.nameValuePair resource.card resource.file) lovelaceResources
+      );
       # Every entity id the dashboard names, wherever it sits in the config.
       dashboardEntities =
         let
@@ -1163,11 +1286,12 @@ _: {
         ++ entityIdsOf cfg.config
         ++ lib.optionals sleepEnabled [ sleepCfg.sleep.stateEntity ];
       # The dashboards a shortcut of the Overview may open: this module's
-      # Energy cost dashboard, the health module's, and Home Assistant's own
-      # Energy dashboard when the unit seeds it.
+      # Energy cost dashboard, its Airspace dashboard, the health module's,
+      # and Home Assistant's own Energy dashboard when the unit seeds it.
       overviewDashboards = [
         "/energy-cost"
       ]
+      ++ lib.optionals cfg.airspace.enable [ "/airspace" ]
       ++ lib.optionals healthEnabled [ "/health-overview" ]
       ++ lib.optionals cfg.energyDashboard.enable [ "/energy" ]
       ++ lib.optionals sleepEnabled [ sleepCfg.sleep.dashboardPath ];
@@ -1652,8 +1776,7 @@ _: {
 
         def main(config_dir):
             try:
-                named = named_components(config_dir)
-            except Exception as error:  # noqa: BLE001
+                named = named_components(config_dir)            except Exception as error:  # noqa: BLE001
                 named = []
                 failures = [f"gate: could not read the top-level keys of configuration.yaml: {error!r}"]
             else:
