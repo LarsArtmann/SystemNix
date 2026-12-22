@@ -1984,6 +1984,18 @@
     paperless-facts.inputs.go-nix-helpers.inputs.nix2container.follows =
       "nsfw-classifier/nix2container";
     paperless-facts.inputs.nixpkgs.follows = "knowledge-graph/nixpkgs";
+    # The 2026-12-22 08:20 wave (pink-ribbon f2cc3eba to 8186d54a, crush-config
+    # 1de05f51 to b22e6d29) brought nine twins back; the audit named each
+    # line below the same hour (every eval of the tree threw until then).
+    pink-ribbon.inputs.docs-gates.follows = "docs-gates";
+    pink-ribbon.inputs.docs-gates.inputs.erraudit.inputs.flake-parts.follows = "flake-parts";
+    pink-ribbon.inputs.docs-gates.inputs.erraudit.inputs.go-filewatcher.follows = "erraudit/go-filewatcher";
+    pink-ribbon.inputs.docs-gates.inputs.erraudit.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    pink-ribbon.inputs.docs-gates.inputs.erraudit.inputs.go-nix-helpers.inputs.nix2container.follows = "nsfw-classifier/nix2container";
+    pink-ribbon.inputs.docs-gates.inputs.erraudit.inputs.gogenfilter.follows = "branching-flow/gogenfilter";
+    pink-ribbon.inputs.docs-gates.inputs.git-hooks.follows = "git-hooks";
+    pink-ribbon.inputs.docs-gates.inputs.git-hooks.inputs.flake-compat.follows = "flake-compat";
+    buildflow.inputs.erraudit.follows = "erraudit";
   };
 
   outputs =
