@@ -808,9 +808,10 @@ in
         # .forgejo/workflows/ci.yml (the live gate, native runner) and NO
         # .github/workflows, so the repo-scoped sync PAT suffices
         # (paperless-facts precedent). Local dev origin =
-        # forgejo@evo-x2.home.lan, `github` remote = the twin. Phase 5
-        # attaches the push mirror on the next deploy; until then both
-        # remotes are pushed by hand.
+        # forgejo@evo-x2.home.lan, `github` remote = the twin. The
+        # forgejo-github-sync discovery attached the push mirror at
+        # creation (20:54 the same day, 8h + sync_on_commit); phase 5
+        # stays idempotent.
         "mail-facts"
       ];
       immich = {
