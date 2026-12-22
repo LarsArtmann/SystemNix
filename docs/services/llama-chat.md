@@ -171,21 +171,22 @@ router of the pinned build, 2026-12-21).
 The option is `mmproj` (`lib/llama-mmproj.nix`), declared by every module
 that starts a llama.cpp server:
 
-| Value    | Meaning                                                                                                                                                                                  |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `null`   | mounted when the model has one: the default of a catalogue model (`router.models.<id>.mmproj`)                                                                                             |
-| `true`   | the same, and the unit does not start while the model has none: the default of the primary model, of every `llama-vlm` server and of `kaby.ai`                                            |
-| `"path"` | this projector, wherever it lives (another quant's directory); the unit does not start while the file is not there                                                                       |
-| `false`  | none, even beside the model                                                                                                                                                              |
+| Value    | Meaning                                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `null`   | mounted when the model has one: the default of a catalogue model (`router.models.<id>.mmproj`)                                                 |
+| `true`   | the same, and the unit does not start while the model has none: the default of the primary model, of every `llama-vlm` server and of `kaby.ai` |
+| `"path"` | this projector, wherever it lives (another quant's directory); the unit does not start while the file is not there                             |
+| `false`  | none, even beside the model                                                                                                                    |
 
 "Beside the model" is the directory of the unit's `--model` file. A projector
 there is a regular file (or a link to one) named with `mmproj`, ending in
 `.gguf`, starting with the GGUF magic, the first shard of a split one. Its
 name cannot be derived (`mmproj-Model-F16.gguf`, `mmproj.gguf` and
 `mmproj-f16.gguf` are three real layouts), so the directory is listed where
-it is, at the unit's start, never at evaluation: a pure evaluation cannot
-list `/data` (`readDir` there is refused as an impurity; `pathExists` is all
-it has).
+it is, at the unit's start, never at evaluation: a pure evaluation sees
+nothing under `/data` (`readDir` is refused there, and `pathExists` answers
+false for a path outside the store: `builtins.pathExists "/tmp"` reads false
+pure and true impure on nix 2.35.6).
 
 **How the unit mounts it.** In router mode the store preset is a TEMPLATE
 (`llama-chat-models.ini`, carrying only the projectors named as paths). The
@@ -212,9 +213,12 @@ same thing.
 - A file so named that is no GGUF: ignored with one journal line
   (`llama-mmproj: ignoring <file>: not a GGUF file ...`); the model is then
   served text-only under `null` and refused as missing one under `true`.
-- A projector named as a path: its existence is all that is checked (at eval
-  where the model's directory exists, at the start anywhere else); a file
-  there that is no GGUF is llama-server's own error at the load.
+- A projector named as a path that is not there: the start script refuses
+  the start (`llama-mmproj: <file> does not exist, and a model whose
+  projector is missing fails every request ...`). No evaluation checks it on
+  this host: the assertion `lib/llama-mmproj.nix` declares sees a model that
+  is inside the store alone, which is the tests' case. A file there that is
+  no GGUF is llama-server's own error at the load.
 
 **Reading the truth.** `/v1/models` lists each model's
 `architecture.input_modalities`. The router computes the array from the

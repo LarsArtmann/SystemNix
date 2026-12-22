@@ -7,8 +7,10 @@
 # preset section that names no projector lists `input_modalities ["text"]`
 # while the file sits in the model's own directory (weightless scratch
 # router, 2026-12-21). So the unit names it. The directory cannot be read at
-# evaluation (a pure evaluation tests a path and reads no directory outside
-# the store), which is why two STORE scripts look at every start:
+# evaluation (a pure evaluation sees nothing outside the store: no directory,
+# and `pathExists` answers false for a path there, so the fixtures of this
+# test live in the source tree), which is why two STORE scripts look at every
+# start:
 #
 #   llama-mmproj-exec              the ExecStart of every single-model server;
 #   llama-mmproj-preset-llama-chat

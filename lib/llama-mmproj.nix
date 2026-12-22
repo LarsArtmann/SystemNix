@@ -15,9 +15,11 @@
 # lists `["text","image"]`. So the file is found and named HERE.
 #
 # It is found where the model tree is, at the unit's start, not at
-# evaluation: a pure evaluation may test a path (`pathExists`) but reads no
-# directory outside the store (`readDir` on /data fails the eval), and a
-# projector's name is not to guess (`mmproj.gguf`,
+# evaluation: a pure evaluation sees nothing under /data (`readDir` is
+# refused there, and `pathExists` answers false for a path outside the
+# store: `builtins.pathExists "/tmp"` read false pure and true impure on
+# nix 2.35.6, 2026-12-22), and a projector's name is not to guess
+# (`mmproj.gguf`,
 # `mmproj-Qwen4-35B-A3B-F16.gguf`). Two scripts do it:
 #
 #   bin/llama-mmproj-exec   <auto|require|off> <model> <projector or -> -- <command…>
@@ -104,10 +106,11 @@ let
   isOneWord = path: match "[^[:space:]\"'\\\\]*" path != null;
 
   # assertions <option path> <model path> <setting>: what an evaluation can
-  # see of a wrong setting, as a failed assertion. Existence is judged only
-  # where the model's directory is (pathExists, never readDir: pure
-  # evaluation); a machine without the model tree is checked at the unit's
-  # start instead.
+  # see of a wrong setting, as a failed assertion: a relative path and a
+  # path that would not survive a command line, always; a file that is not
+  # there only for a model inside the store (pure evaluation answers
+  # pathExists for store paths alone, so the tests' fixtures are checked
+  # here and a model under /data is checked at the unit's start instead).
   assertions =
     optionPath: modelPath: setting:
     let

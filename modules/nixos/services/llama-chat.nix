@@ -927,8 +927,11 @@ _: {
               }): the crush thinking lens declares exactly these levels and sends that effort in every request.";
             }
           ]
-          # What an evaluation can see of a wrong projector setting (a pure
-          # evaluation tests paths, it reads no directory: lib/llama-mmproj.nix).
+          # What an evaluation can see of a wrong projector setting: a
+          # relative path and a path a command line would split, always; a
+          # file that is not there only for a model inside the store (a
+          # pure evaluation sees nothing under /data; the unit's start
+          # script checks there: lib/llama-mmproj.nix).
           ++ libHelpers.llamaMmproj.assertions "services.llama-chat.mmproj" cfg.modelPath cfg.mmproj
           ++ lib.concatLists (
             lib.mapAttrsToList (

@@ -125,13 +125,18 @@ let
       );
     }
     {
-      # A projector named as a path that is not there is refused at eval where
-      # the model's directory exists (lib/llama-mmproj.nix), as the older
-      # mmprojPath spelling names it too.
+      # A projector named as a path that is not there is an assertion where
+      # the model's directory is (lib/llama-mmproj.nix), as the older
+      # mmprojPath spelling names it too. Pure evaluation answers pathExists
+      # for store paths alone (false for /tmp, for /data), so this model sits
+      # beside the test, in the source copy; a model under /data is the start
+      # script's to check.
       name = "igpu: a projector named as a path that is not there is not caught by an assertion";
       pass =
         builtins.any (a: !a.assertion && lib.hasInfix "does not exist" a.message)
           (eval {
+            services.llama-vlm.servers.dummy.modelPath =
+              lib.mkForce "${dirOf (toString ./default.nix)}/model.gguf";
             services.llama-vlm.servers.dummy.mmprojPath =
               lib.mkForce "${dirOf (toString ./default.nix)}/nope.gguf";
           }).assertions;

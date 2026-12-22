@@ -438,7 +438,11 @@ The open decision is one row in `docs/todo/ai-stack.md`.
 
 `llama-kaby.service` runs as `DynamicUser`, `ProtectSystem = "strict"`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`,
 `NoNewPrivileges`, AF_INET/AF_INET6/AF_UNIX only, `Restart = always` with a 5-in-5-min start limit. The model path is
-asserted at EVAL time (`builtins.pathExists`), so a typo fails the deploy instead of the first request.
+asserted at EVAL time (`builtins.pathExists`), so a typo fails the deploy instead of the first request. That
+assertion holds only where the model is in the store: pure evaluation answers `pathExists` false for a path outside
+it (read on nix 2.35.6, 2026-12-22: `/tmp` and `/data` false pure, true impure), so on kaby itself, with the model
+under `/var/lib/llama/models`, a pure eval fails it whether or not the file is there (open; the projector rule's
+start script checks its own file at every start).
 
 ## Tests
 
