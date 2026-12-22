@@ -1,5 +1,7 @@
 # The browser remote of the television: module, scripts, dashboard, selftest and negative legs are written and proven in a worktree; nothing is ported to the tree yet, and nothing is deployed (2026-12-21 09:56)
 
+> **Superseded in part (2026-12-22 21:50):** the module is in the tree since `84b0b9649` and live since generation 1080 (2026-12-22 17:38), and the remote ran on the set the same evening. The state now is in [the report of 2026-12-22 21:12](./2026-12-22_21-12_tv-browser-remote-live-generation-1080-second-wave-in-tree-set-without-power-full-status.md); what stays open from this report is the pointer-step series, the dashboard seen in a browser and the certificate question.
+
 The state of the browser remote at 09:56 on 2026-12-21, on `a9312d931`. Live generation `27.05.20261216.23bf328`. It continues the report of 03:41 of the same day.
 
 **The ask.** Remote control of the television's native browser from Home Assistant (open a page, pointer, click, scroll, back, text entry), from a dashboard and from scripts. The session was told to work as a manager with subagents of Z.ai (the only pool allowed, at most two at once), then, after the pool ran into its five-hour limit, to carry on itself.
