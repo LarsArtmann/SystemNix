@@ -1,3 +1,9 @@
+## Five-task window, done prompt: the rpi3-dns failover drill, the PMA Gatus checks, the Overview vHost hosts pin and two review-finding fixes of the services batch (2026-12-22 07:40)
+
+Report: [2026-12-22_07-40_done-prompt-five-task-window-pi-dns-failover-drill-pma-gatus-checks-overview-vhost-pin-two-review-finding-fixes-full-status-self-review.md](./2026-12-22_07-40_done-prompt-five-task-window-pi-dns-failover-drill-pma-gatus-checks-overview-vhost-pin-two-review-finding-fixes-full-status-self-review.md)
+
+The state of one done-prompt run at 2026-12-22 07:40 on `b794b12d6`, covering the five queue tasks that completed between 2026-12-14 and 2026-12-22. SKELETON at its first commit: sections a) to h) are placeholders until the filled report lands in the commit that follows.
+
 ## The pool's gate runs in its own scope on the live host: overnight seven gates and three baseline probes ran outside the pool, three above its 8G bound, and the pool kept one process for 19 h 47 min; the scope's 45-minute runtime ended two stalled gates; the release tag of go-taskqueue is not cut (2026-12-22 06:38)
 
 Report: [2026-12-22_06-38_pool-gate-proven-live-seven-gates-three-baselines-outside-the-pool-pool-one-process-19h47-proof-row-unticked-scope-runtime-bound-two-stalled-gates-release-tag-not-cut-full-status.md](./2026-12-22_06-38_pool-gate-proven-live-seven-gates-three-baselines-outside-the-pool-pool-one-process-19h47-proof-row-unticked-scope-runtime-bound-two-stalled-gates-release-tag-not-cut-full-status.md)
@@ -39,6 +45,8 @@ The state of one session at 2026-12-21 04:06 on `3dd5458db`. The report `docs/re
 Report: [2026-12-21_03-46_phone-backup-tool-in-tree-proven-against-a-fake-adb-only-no-byte-copied-phone-never-attached-hdd-pool-sat-unmounted-4h37-after-the-20-11-reboot-full-status-self-review.md](./2026-12-21_03-46_phone-backup-tool-in-tree-proven-against-a-fake-adb-only-no-byte-copied-phone-never-attached-hdd-pool-sat-unmounted-4h37-after-the-20-11-reboot-full-status-self-review.md)
 
 The state of the phone backup and of the pool at 2026-12-21 03:46 on `544f05a8e`. `nix run .#phone-backup` (`scripts/phone-backup.sh`; 21 cases and 12 mutation legs, green in the shell and in the nix sandbox) copies a phone's shared storage to `/mnt/pool/backups/<name>/<date>/` and proves every file against the phone's own listing; it never met a phone, because the Motorola edge 60 was not attached once between 2026-12-19 and 21. On the way the session found the HDD pool unmounted from the 20:11 reboot until another session mounted it by member at 00:49 (`/dev/disk/by-label/pool` is still absent; the fallback in `pool-recovery.nix` waits for a deploy). Runbook: `docs/agents/storage.md`, the section on phones.
+
+Appendix of 2026-12-22: the phone was attached on the afternoon of 2026-12-21, and the copy is on the pool, `CLEAN` (3331 files in 4.1 GiB, in two runs); the suite counts 25 cases and 17 mutation legs now. The report's appendix says what the phone taught the tool and what else changed.
 
 ## The deploy log of 2026-12-19 is triaged and its causes repaired; the pool came back by hand after the hard power-off (4 h 38 min, every pool-bound service down, the recovery unit had said "recovered" twice); three defects of mine reached the shared tree; the repairs of the recovery unit and of the Hydra collector are in tree and not deployed (2026-12-21 04:01)
 
