@@ -1247,11 +1247,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797791414,
-        "narHash": "sha256-fxAfy1egWXQW4VjsseAuaMe5f9+IT9TgBRmyfByGzkE=",
+        "lastModified": 1797949783,
+        "narHash": "sha256-UTDciFV9qUBMZN1uNFkzuLfe19QOmUTlZ5mAWRZK+24=",
         "owner": "LarsArtmann",
         "repo": "dms-paste",
-        "rev": "17b8228221b95ee9e2caf5cdd8c15614d3ee969f",
+        "rev": "d53fa599fd3083c28a562fd47a6cec87cf0855bf",
         "type": "github"
       },
       "original": {
