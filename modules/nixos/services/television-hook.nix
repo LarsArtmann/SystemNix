@@ -18,6 +18,16 @@
 # it. So the set follows the deployed generation without a person, and a hook
 # that fails at a boot is re-applied at the next look, ten minutes at most.
 #
+# The unit needs nothing of this host but the key: it is an SSH client. It runs
+# under a user that exists for the length of the run (DynamicUser) and gets the
+# two halves of the key as credentials, which PID 1 reads from /home before the
+# unit starts. Its first shape ran as root without capabilities and read the
+# key under /home itself: that is no reader (root without CAP_DAC_OVERRIDE
+# cannot open a 0600 file of another user), and the watch failed on each of
+# its 121 runs from 2026-12-21 10:49 to 2026-12-22 07:10 while every line of
+# its evaluation read well. tests/test-television-hook-vm.nix starts the real
+# unit for that reason.
+#
 #   services.television-hook.enable   on evo-x2
 #   the facts compared                read_state in pkgs/television/apply.sh
 #   the proof of the boot             /tmp/systemnix-hook-ran on the set (hook.log beside the certificate: one line per run)
@@ -53,12 +63,17 @@ _: {
       # contract: "no SSH answer from" is its line for a set that is off. A test
       # puts a fake in place of the script through TELEVISION_APPLY; the unit
       # leaves the variable out, so the generation's script runs.
+      #
+      # The key comes from the unit, not from /home: systemd names the
+      # directory of the unit's credentials in CREDENTIALS_DIRECTORY, and the
+      # script refuses to run without it rather than guess a path.
       compare = pkgs.writeShellApplication {
         name = "television-hook-compare";
         runtimeInputs = [ ];
         text = ''
+          : "''${CREDENTIALS_DIRECTORY:?the unit carries no credentials: LoadCredential is missing from it}"
           apply="''${TELEVISION_APPLY-${apply}/bin/television-apply}"
-          arguments=(--host "${cfg.host}" --identity "${cfg.sshIdentity}")
+          arguments=(--host "${cfg.host}" --identity "$CREDENTIALS_DIRECTORY/ssh_key")
           set +e
           reading="$("$apply" --check "''${arguments[@]}" 2>&1)"
           status=$?
@@ -98,8 +113,10 @@ _: {
           default = "/home/lars/.ssh/id_ed25519";
           description = ''
             The private SSH key of evo-x2 that the television's key file names
-            (pkgs/television puts its public half there). The unit runs as root
-            and reads it.
+            (pkgs/television puts its public half there), with its .pub file
+            beside it. PID 1 loads both into the unit as its credentials
+            (LoadCredential): the unit runs under a user of its own and never
+            reads under /home.
           '';
         };
 
@@ -126,8 +143,17 @@ _: {
               ExecStart = "${compare}/bin/television-hook-compare";
             }
             (harden {
-              # Root reads lars's key under /home; nothing there is written.
-              ProtectHome = lib.mkForce "read-only";
+              # No privilege and no fixed name: a user for the length of the
+              # run, the two halves of the key as the only files that are not
+              # the generation's, /home closed (harden's default) and the host
+              # read-only outside the unit's private /tmp, as DynamicUser
+              # implies anyway. The unit is an SSH client.
+              DynamicUser = true;
+              LoadCredential = [
+                "ssh_key:${cfg.sshIdentity}"
+                "ssh_key.pub:${cfg.sshIdentity}.pub"
+              ];
+              ProtectSystem = "strict";
               MemoryMax = "256M";
             })
             (serviceOneshotDefaults { })
