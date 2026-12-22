@@ -94,7 +94,8 @@ in
             "systemd-run --quiet --wait --pipe --collect"
             " -p ProtectHome=read-only -p ProtectSystem=full -p CapabilityBoundingSet="
             " -p NoNewPrivileges=yes"
-            " " + apply + " --check --host 127.0.0.1 --identity " + key + " || true"
+            # The script's refusal goes to stderr, which a succeed() does not return.
+            " " + apply + " --check --host 127.0.0.1 --identity " + key + " 2>&1 || true"
         )
         assert "cannot read the key" in first_shape, first_shape
   '';
