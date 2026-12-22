@@ -896,14 +896,15 @@ _: {
         };
       };
 
-      customComponents = lib.optionals cfg.pocketId.enable [
-        pkgs.home-assistant-custom-components.auth_oidc
-      ]
-      # The Airspace dashboard reads the sensor of the Flightradar24
-      # integration (services.home-assistant.airspace). The package is
-      # nixpkgs', so a lock wave carries its updates; the unit gets its
-      # dependencies through the upstream module's extraPackages.
-      ++ lib.optionals cfg.airspace.enable [ pkgs.home-assistant-custom-components.flightradar24 ];
+      customComponents =
+        lib.optionals cfg.pocketId.enable [
+          pkgs.home-assistant-custom-components.auth_oidc
+        ]
+        # The Airspace dashboard reads the sensor of the Flightradar24
+        # integration (services.home-assistant.airspace). The package is
+        # nixpkgs', so a lock wave carries its updates; the unit gets its
+        # dependencies through the upstream module's extraPackages.
+        ++ lib.optionals cfg.airspace.enable [ pkgs.home-assistant-custom-components.flightradar24 ];
 
       # The domains of the custom components, as their package directories
       # carry them (the same read the link farm below makes).
@@ -1145,7 +1146,9 @@ _: {
                   ];
                 }
                 // cfg.airspace.card
-                // { type = "custom:airspace-3d-card"; }
+                // {
+                  type = "custom:airspace-3d-card";
+                }
               )
             ];
           }
@@ -2388,7 +2391,7 @@ _: {
 
           if __name__ == "__main__":
             sys.exit(main())
-      '';
+        '';
 
       # The dashboard resources Nix registers (lovelaceResources), merged into
       # Home Assistant's lovelace_resources store before every start. The
@@ -2492,7 +2495,7 @@ _: {
 
           if __name__ == "__main__":
             sys.exit(main())
-      '';
+        '';
 
       # The Overview (services.home-assistant.overview): what Home Assistant's
       # own home panel shows (/home/overview, the page the instance opens
@@ -3499,9 +3502,7 @@ _: {
               !cfg.enable
               || builtins.any (
                 line:
-                lib.hasPrefix "XIAOMI_BLE_LYWSD03MMC_MODE=${
-                  if cfg.xiaomiMonitor.enable then cfg.xiaomiMonitor.mode else "off"
-                }" line
+                lib.hasPrefix "XIAOMI_BLE_LYWSD03MMC_MODE=${if cfg.xiaomiMonitor.enable then cfg.xiaomiMonitor.mode else "off"}" line
               ) config.systemd.services.home-assistant.serviceConfig.Environment;
             message = "services.home-assistant.xiaomiMonitor: the unit of Home Assistant does not hand the mode to Home Assistant (XIAOMI_BLE_LYWSD03MMC_MODE is missing from its Environment)";
           }
@@ -3639,8 +3640,7 @@ _: {
           }
           {
             assertion =
-              !cfg.airspace.enable
-              || !(cfg.airspace.card ? latitude || cfg.airspace.card ? longitude);
+              !cfg.airspace.enable || !(cfg.airspace.card ? latitude || cfg.airspace.card ? longitude);
             message = "services.home-assistant.airspace.card must not carry latitude or longitude: this repository is public, and the card takes the home position from Home Assistant";
           }
           {
@@ -3797,9 +3797,7 @@ _: {
             # answers like the one without the patch.
             {
               Environment = [
-                "XIAOMI_BLE_LYWSD03MMC_MODE=${
-                  if cfg.xiaomiMonitor.enable then cfg.xiaomiMonitor.mode else "off"
-                }"
+                "XIAOMI_BLE_LYWSD03MMC_MODE=${if cfg.xiaomiMonitor.enable then cfg.xiaomiMonitor.mode else "off"}"
               ]
               ++ lib.optionals (cfg.xiaomiMonitor.enable && cfg.xiaomiMonitor.pollIntervalSeconds != null) [
                 "XIAOMI_BLE_LYWSD03MMC_INTERVAL=${toString cfg.xiaomiMonitor.pollIntervalSeconds}"
