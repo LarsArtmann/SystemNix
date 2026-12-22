@@ -294,7 +294,12 @@
 
               serviceConfig = lib.mkMerge [
                 (harden {
-                  MemoryMax = "1G";
+                  # The ingest of 7199 documents (52 MB export) peaked at
+                  # 824 MB in the 2026-12-20 rehearsals on a copy of the
+                  # books: 1G left 20% headroom, a kill mid-ingest would
+                  # only cost an idempotent re-run, but the margin is
+                  # cheap. Raise it deliberately after measuring again.
+                  MemoryMax = "1536M";
                   # Books live under /home: read-only home, one RW hole for
                   # the books dir (ingest writes the kernel DB + WAL
                   # siblings); the export dir rides StateDirectory.
