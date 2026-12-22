@@ -198,6 +198,7 @@ in
   infra-health = import ./test-infra-health.nix { inherit pkgs inputs system; };
   television-dashboard = import ./test-television-dashboard.nix { inherit pkgs inputs system; };
   television-hook = import ./test-television-hook.nix { inherit pkgs inputs system; };
+  television-hook-vm = makeTest (import ./test-television-hook-vm.nix { inherit pkgs; });
   infra-health-vm = makeTest (import ./test-infra-health-vm.nix { inherit pkgs inputs; });
   knowledge-graph = import ./test-knowledge-graph.nix { inherit pkgs inputs system; };
   overview = import ./test-overview.nix { inherit pkgs inputs system; };
