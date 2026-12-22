@@ -1,0 +1,32 @@
+#!/@bash@
+# shellcheck shell=bash
+# A stand-in for `libinput debug-events`, for the desk witness of the Home
+# Assistant sleep detection (scripts/test-home-assistant-desk-activity.sh).
+# Three devices are added at once; from there what DESK_ACTIVITY_EVENTS names.
+# The lines have the shape of the real stream (libinput 1.33.0: a leading
+# blank, the event name, the seat); a device added or removed carries none of
+# the tokens the witness counts.
+case "${DESK_ACTIVITY_EVENTS:-with-input}" in
+  with-input)
+    for device in 7 8 9; do
+      printf ' event%s   DEVICE_ADDED      seat0   id=%s caps:dp\n' "$device" "$device"
+    done
+    # A pointer move at five seconds, a key at nine, a device removed at
+    # twelve; the stream ends at fifteen.
+    sleep 5
+    printf ' event7   POINTER_MOTION    +5.001s\t 0.00/  0.00\n'
+    sleep 4
+    printf ' event7   KEYBOARD_KEY      +9.002s\t*** (-1) pressed\t ***\n'
+    sleep 3
+    printf ' event9   DEVICE_REMOVED    seat0   id=9\n'
+    sleep 3
+    ;;
+  quiet)
+    printf ' event7   DEVICE_ADDED      seat0   id=7 caps:dp\n'
+    sleep 15
+    ;;
+  *)
+    echo "unknown DESK_ACTIVITY_EVENTS: $DESK_ACTIVITY_EVENTS" >&2
+    exit 2
+    ;;
+esac

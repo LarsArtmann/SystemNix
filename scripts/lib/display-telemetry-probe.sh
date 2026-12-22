@@ -8,8 +8,10 @@
 # template whose render fails at runtime, so the lead sensor of the energy
 # dashboard read unknown. Nothing looked at either. This section reads four
 # things: the unit, the age of the published sample, what the sample says
-# about each display's DDC/CI read, and whether Home Assistant's journal
-# since its start holds a template error.
+# about each display's DDC/CI read, whether Home Assistant's journal since
+# its start holds a template error, and (2026-12-21) whether the desk
+# witness of the sleep detection runs and keeps its file current, and
+# whether the minute that decides still runs.
 #
 # The verdict table is pure (display_telemetry_sample_verdicts) and
 # fixture-tested by scripts/test-post-deploy-display-telemetry.sh (flake
@@ -34,6 +36,20 @@ DT_HA_LOAD_STATE="${DT_HA_LOAD_STATE:-}"     # loaded | not-found | ...
 DT_HA_ACTIVE_STATE="${DT_HA_ACTIVE_STATE:-}" # active | inactive | failed | ...
 DT_HA_JOURNAL_FILE="${DT_HA_JOURNAL_FILE:-}" # a file in place of the journal
 DT_HA_SINCE="${DT_HA_SINCE:-}"               # the window the file stands for
+# The desk witness the sleep detection reads (desk-activity.service): its
+# file is rewritten every fifteen seconds, so three heartbeats is the budget.
+DT_DESK_UNIT_ENABLED="${DT_DESK_UNIT_ENABLED:-}"     # yes | no
+DT_DESK_UNIT_STATE="${DT_DESK_UNIT_STATE:-}"         # active | inactive | failed | ...
+DT_DESK_STATE_FILE="${DT_DESK_STATE_FILE:-/run/desk-activity/last-input}"
+DT_DESK_MAX_AGE="${DT_DESK_MAX_AGE:-45}"
+# The sleep detection's minute: the age of the sleep tick's last run, read
+# through Home Assistant's API. A tick runs every minute; three is its budget.
+DT_SLEEP_TICK_TOKEN_FILE="${DT_SLEEP_TICK_TOKEN_FILE:-/home/lars/.config/home-assistant/api-token}"
+DT_SLEEP_TICK_ENTITY="${DT_SLEEP_TICK_ENTITY:-automation.lars_sleep_tick}"
+DT_SLEEP_TICK_MAX_AGE="${DT_SLEEP_TICK_MAX_AGE:-180}"
+DT_SLEEP_TICK_PORT="${DT_SLEEP_TICK_PORT:-}"       # fixture override: the port, for the manifest
+DT_SLEEP_TICK_REPLY="${DT_SLEEP_TICK_REPLY:-}"     # fixture override: the API's reply body
+DT_SLEEP_TICK_HTTP="${DT_SLEEP_TICK_HTTP:-200}"    # fixture override: the API's status code
 
 # display_telemetry_sample_verdicts <sample file> <now epoch> <max age seconds>
 # Prints one line per verdict: VERDICT<TAB>text, VERDICT in PASS, FAIL, WARN,
@@ -170,6 +186,150 @@ display_template_errors_leg() {
   fi
 }
 
+# desk_activity_verdict <state file> <now epoch> <max age seconds>
+# Prints one line: VERDICT<TAB>text, from the age of the witness's file.
+desk_activity_verdict() {
+  local file="$1" now="$2" max_age="$3" text="" seen=""
+  text="$(cat "$file" 2>/dev/null || true)"
+  seen="${text#*\"seen_at\":}"
+  seen="${seen%%,*}"
+  case "$seen" in
+  "" | *[!0-9]*)
+    printf 'FAIL\tDesk witness state - no readable state file at %s (the sleep detection cannot tell a quiet desk from a dead witness; journalctl -u desk-activity -n 50; runbook docs/services/home-assistant.md, Sleep)\n' "$file"
+    return 0
+    ;;
+  esac
+  if (( now - seen > max_age )); then
+    printf 'FAIL\tDesk witness state - %s s old, over %s s (the witness stopped publishing; the sleep detection cannot tell a quiet desk from a dead witness; journalctl -u desk-activity -n 50; runbook docs/services/home-assistant.md, Sleep)\n' "$(( now - seen ))" "$max_age"
+  else
+    printf 'PASS\tDesk witness state - %s s old, under %s\n' "$(( now - seen ))" "$max_age"
+  fi
+}
+
+# desk_activity_leg — the desk witness of the sleep detection: the unit and
+# the age of its file. The gate is the unit's load state, as above.
+desk_activity_leg() {
+  local enabled="$DT_DESK_UNIT_ENABLED" state="$DT_DESK_UNIT_STATE" load=""
+  local verdicts="" verdict="" line=""
+  if [ -z "$enabled" ]; then
+    load="$(systemctl show desk-activity.service -p LoadState --value 2>/dev/null || true)"
+    case "$load" in
+    loaded) enabled=yes ;;
+    *) enabled=no ;;
+    esac
+  fi
+  if [ "$enabled" != yes ]; then
+    report_skip "Desk witness - not deployed (no desk-activity unit on this system)"
+    return 0
+  fi
+  if [ -z "$state" ]; then
+    state="$(systemctl is-active desk-activity.service 2>/dev/null || true)"
+  fi
+  if [ "$state" != active ]; then
+    report_fail "Desk witness unit - ${state:-unknown} (it publishes nothing; the sleep detection reads the desk as unknown; journalctl -u desk-activity -n 50; runbook docs/services/home-assistant.md, Sleep)"
+    return 0
+  fi
+  verdicts="$(desk_activity_verdict "$DT_DESK_STATE_FILE" "${DT_NOW:-$(date +%s)}" "$DT_DESK_MAX_AGE")"
+  while IFS=$'\t' read -r verdict line; do
+    [ -n "$verdict" ] || continue
+    case "$verdict" in
+    PASS) report_pass "$line" ;;
+    FAIL) report_fail "$line" ;;
+    *) report_warn "$line" ;;
+    esac
+  done <<<"$verdicts"
+}
+
+# sleep_tick_verdict <now epoch> <max age seconds>
+# Prints one line: VERDICT<TAB>text, from the age of the sleep tick's last
+# run. The call needs the owner's script token, a file outside the tree;
+# without it, or without the automation, the verdict is a SKIP.
+sleep_tick_verdict() {
+  local now="$1" max_age="$2" token="" port="" out="" http="" reply="" triggered="" at="" age=""
+  if [ -n "$DT_SLEEP_TICK_REPLY" ] || [ "$DT_SLEEP_TICK_HTTP" != 200 ]; then
+    reply="$DT_SLEEP_TICK_REPLY"
+    http="$DT_SLEEP_TICK_HTTP"
+  else
+    if [ ! -r "$DT_SLEEP_TICK_TOKEN_FILE" ]; then
+      printf 'SKIP\tSleep tick - not read (no token file at %s)\n' "$DT_SLEEP_TICK_TOKEN_FILE"
+      return 0
+    fi
+    token="$(tr -d '[:space:]' <"$DT_SLEEP_TICK_TOKEN_FILE" 2>/dev/null || true)"
+    if [ -z "$token" ]; then
+      printf 'SKIP\tSleep tick - not read (the token file %s is empty)\n' "$DT_SLEEP_TICK_TOKEN_FILE"
+      return 0
+    fi
+    port="$DT_SLEEP_TICK_PORT"
+    if [ -z "$port" ] && declare -F m_port >/dev/null 2>&1; then
+      port="$(m_port home-assistant 2>/dev/null || true)"
+    fi
+    if [ -z "$port" ]; then
+      port="$(jq -r '.ports["home-assistant"] // empty' "${SYSTEMNIX_MANIFEST:-/etc/systemnix/integration-manifest.json}" 2>/dev/null || true)"
+    fi
+    case "$port" in
+    "" | *[!0-9]*)
+      printf 'SKIP\tSleep tick - not read (no port for home-assistant in the integration manifest)\n'
+      return 0
+      ;;
+    esac
+    # The status code is the last line of curl's output.
+    out="$(curl -s --max-time 10 -w '\n%{http_code}' -H "Authorization: Bearer $token" "http://127.0.0.1:${port}/api/states/${DT_SLEEP_TICK_ENTITY}" 2>/dev/null || true)"
+    http="${out##*$'\n'}"
+    reply="${out%$'\n'*}"
+    [ -n "$http" ] || http=none
+  fi
+  case "$http" in
+  200) ;;
+  404)
+    printf 'SKIP\tSleep tick - not deployed (no %s on this instance)\n' "$DT_SLEEP_TICK_ENTITY"
+    return 0
+    ;;
+  *)
+    printf 'FAIL\tSleep tick - Home Assistant'"'"'s API answered %s for %s (the tick cannot be watched; journalctl -u home-assistant -n 50; runbook docs/services/home-assistant.md)\n' "$http" "$DT_SLEEP_TICK_ENTITY"
+    return 0
+    ;;
+  esac
+  # An empty time is tested before the conversion: date reads an empty
+  # string as today, which would make a tick that never ran look current.
+  triggered="$(printf '%s' "$reply" | jq -r '.attributes.last_triggered // empty' 2>/dev/null || true)"
+  case "$triggered" in
+  "" | null)
+    printf 'FAIL\tSleep tick - %s has no time of a last run (it has not run since the instance started, or its answer was unreadable); journalctl -u home-assistant -n 50; runbook docs/services/home-assistant.md\n' "$DT_SLEEP_TICK_ENTITY"
+    return 0
+    ;;
+  esac
+  at="$(date -d "$triggered" +%s 2>/dev/null || true)"
+  case "$at" in
+  "" | *[!0-9]*)
+    printf 'FAIL\tSleep tick - %s has no time of a last run (it has not run since the instance started, or its answer was unreadable); journalctl -u home-assistant -n 50; runbook docs/services/home-assistant.md\n' "$DT_SLEEP_TICK_ENTITY"
+    return 0
+    ;;
+  esac
+  age=$(( now - at ))
+  if (( age > max_age )); then
+    printf 'FAIL\tSleep tick - last ran %s s ago, over %s (the minute that decides is not running; journalctl -u home-assistant --since -10min; runbook docs/services/home-assistant.md)\n' "$age" "$max_age"
+  else
+    printf 'PASS\tSleep tick - last ran %s s ago, under %s\n' "$age" "$max_age"
+  fi
+}
+
+# sleep_tick_leg — the sleep detection's minute through Home Assistant's
+# API, beside the journal count of the render above: a tick that runs and
+# decides nothing is the shape a journal does not show.
+sleep_tick_leg() {
+  local verdicts="" verdict="" line=""
+  verdicts="$(sleep_tick_verdict "${DT_NOW:-$(date +%s)}" "$DT_SLEEP_TICK_MAX_AGE")"
+  while IFS=$'\t' read -r verdict line; do
+    [ -n "$verdict" ] || continue
+    case "$verdict" in
+    PASS) report_pass "$line" ;;
+    FAIL) report_fail "$line" ;;
+    WARN) report_warn "$line" ;;
+    *) report_skip "$line" ;;
+    esac
+  done <<<"$verdicts"
+}
+
 # display_telemetry_section — §29, called from the battery and by
 # --section-29-only.
 display_telemetry_section() {
@@ -202,4 +362,6 @@ display_telemetry_section() {
     done <<<"$verdicts"
   fi
   display_template_errors_leg
+  desk_activity_leg
+  sleep_tick_leg
 }

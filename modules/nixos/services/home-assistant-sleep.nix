@@ -1,28 +1,44 @@
 # Runbook: docs/services/home-assistant.md
 #
-# Home Assistant sleep: the bedtime, the wake-up time and the time in bed of one
-# person, read from what the phone does, and stops doing, at night; a dashboard
-# for them; and a wake-up the speaker can say.
+# Home Assistant sleep: the bedtime, the wake-up time, the time in bed and the
+# measured sleep of one person, read from the phone's sleep classification,
+# from what the phone does and from the desk; a dashboard for them; and a
+# wake-up the speaker says.
 #
-# The phone is the only witness, so the detection is honest about what a phone
-# can show. A phone that lies untouched is all a night has in common with an
-# evening on the sofa without it, and the sleep classification Android reports
-# was 85 out of 100 at 18:54 one evening while its owner sat awake. So:
+# The owner has no schedule, so nothing here reads a clock. Three witnesses
+# decide, and each has a limit another covers:
+#   - Android's sleep classification (sensor.<phone>_sleep_confidence): high
+#     in a night, and high too one evening while its owner sat awake at a PC
+#     in a dark room (89 to 95, 2026-12-15). After a real wake-up it reports
+#     2 to 21 within minutes, with light; the dips inside a night stay above
+#     40, and the alarm glanced at one night was followed by no report at all
+#   - what the phone does: its screen, lock, foreground app, zone and movement
+#   - the desk (sensor.desk_input_age, written by desk-activity.service): the
+#     last key, pointer move or scroll on the seat. Work from another device
+#     over SSH is not seen: bytes from a client are no hand on a keyboard
+#     here (every command of an agent session is a session with a terminal,
+#     and a full-screen program left open answers its terminal's queries at
+#     about 140 bytes a second; read on 2026-12-21), so the house follows the
+#     phone for that
+# Nobody asleep types or walks, so desk input and walking end a period at
+# once; a use of the phone only opens an episode, judged once the phone has
+# been quiet again for ten minutes.
+# So:
 #   - the logic is one Jinja file (custom_templates/sleep.jinja), a pure function
-#     of what the instance sees and of a clock handed to it, so a recorded night
-#     can run through the same code on the same engine
-#   - the state has three values: awake, settling (the phone has been quiet for
-#     the settle minutes: maybe a night) and asleep (quiet for the confirm
-#     minutes: the house's working definition of sleep)
+#     of what the instance sees, so a recorded night can run through the same
+#     code on the same engine
+#   - the state has three values: awake, settling (maybe a night) and asleep
+#     (the house's working definition of sleep)
 #   - nothing is said at bedtime: it is known only in hindsight. The one spoken
-#     thing is the wake-up, and only after a confirmed night
-#   - the announcement is off until its toggle is switched on in the dashboard
+#     thing is the wake-up: said after a period of three hours and more, and
+#     always when "Wake up now" is pressed by hand
 #   - nothing here writes to the phone
 _: {
   flake.nixosModules.home-assistant-sleep =
     {
       config,
       lib,
+      options,
       pkgs,
       ...
     }:
@@ -33,10 +49,21 @@ _: {
       phone = ha.phone;
       speech = ha.announcements;
       label = lib.toUpper (builtins.substring 0 1 person) + builtins.substring 1 (-1) person;
+      inherit (import ../../../lib/default.nix lib)
+        harden
+        serviceDefaults
+        onFailure
+        ioTier
+        ;
 
       sleepState = "input_select.${person}_sleep";
       bedtimeHelper = "input_datetime.${person}_bedtime";
       wakeHelper = "input_datetime.${person}_wake_time";
+      # Epoch seconds of the first evidence of an episode of the phone in use
+      # while asleep; 0 when no episode is open.
+      stirredHelper = "input_number.${person}_sleep_stirred";
+      confidenceEntity = "sensor.${phone}_sleep_confidence";
+      segmentEntity = "sensor.${phone}_sleep_segment";
       # Helper and script keys carry the bare name (Home Assistant derives
       # the entity id from it: a key with a dot in it is an invalid slug).
       announceToggleName = "sleep_announce_wake";
@@ -46,13 +73,23 @@ _: {
       wakeScript = "script.${wakeScriptName}";
       sleepScript = "script.${sleepScriptName}";
 
+      # The desk witness: a system unit that reads the seat's devices and
+      # writes one file under its runtime directory, and a sensor that reads
+      # the file: the seconds since the last input.
+      deskUnit = "desk-activity";
+      deskFile = "/run/${deskUnit}/last-input";
+      deskSensorId = "sensor.desk_input_age";
+      deskWitness = import ./_home-assistant-desk-activity.nix { inherit pkgs; };
+
       # The logic: linked into the instance and imported by the templates
       # below. Read here for the assertion that the names the templates call
       # exist, so an edited file cannot fail at the first minute of the night.
       jinjaFile = ./home-assistant-sleep.jinja;
       jinja = builtins.readFile jinjaFile;
 
-      clockType = lib.types.strMatching "([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]";
+      # The phone's location flaps to away for seconds at night (seven times
+      # in one night, 2026-12-19): away is leaving once it holds this long.
+      awayMinutes = 15;
 
       importSleep = ''
         {% import 'sleep.jinja' as sleep %}
@@ -62,9 +99,12 @@ _: {
         {
           "settle": ${toString cfg.settleMinutes},
           "confirm": ${toString cfg.confirmMinutes},
-          "night_start": "${cfg.nightStart}",
-          "earliest": "${cfg.earliestWake}",
-          "day": "${cfg.dayStart}"
+          "arousal": ${toString cfg.arousalMinutes},
+          "away": ${toString awayMinutes},
+          "announce_after": ${toString cfg.announceAfterMinutes},
+          "longest": ${toString cfg.longestMinutes},
+          "confidence": ${toString cfg.confidence},
+          "awake": ${toString cfg.awake}
         }
       '';
 
@@ -104,6 +144,18 @@ _: {
           '';
         }
         {
+          # The sleep the phone measured: the length of its newest sleep
+          # segment, in minutes. Nothing until the phone has delivered one.
+          name = "${label} measured sleep";
+          default_entity_id = "sensor.${person}_measured_sleep";
+          unit_of_measurement = "min";
+          icon = "mdi:sleep";
+          state = ''
+            {% set segment = states('${segmentEntity}') %}
+            {{ (segment | float(0) / 60000) | round(0) if segment not in ["unknown", "unavailable", "none"] else none }}
+          '';
+        }
+        {
           # A constant, written once when the instance starts: its last change
           # is the start, which tells a real change of the phone from the
           # write every entity gets at a start.
@@ -112,6 +164,33 @@ _: {
           state = ''{{ "started" }}'';
         }
       ];
+
+      # The desk witness's file, read every quarter minute. Its state is the
+      # seconds since the last input; unknown while the witness has seen
+      # nothing since its start (rendered as none: the word "unknown" from a
+      # sensor with a unit is a warning in the log at every start), and
+      # unavailable once its heartbeat is stale, so a dead witness cannot
+      # pass an old time off as current. The sleep logic reads an unknown or
+      # unavailable desk as no evidence: it blocks nothing.
+      deskSensor = {
+        name = "Desk input age";
+        unique_id = lib.removePrefix "sensor." deskSensorId;
+        icon = "mdi:keyboard-outline";
+        unit_of_measurement = "s";
+        state_class = "measurement";
+        command = "${pkgs.coreutils}/bin/cat ${deskFile} 2>/dev/null || echo {}";
+        command_timeout = 5;
+        json_attributes = [
+          "seen_at"
+          "burst_since"
+        ];
+        # `value_json is defined` first: a file that is empty for a moment
+        # renders an undefined value_json, and a rule that reads it fails
+        # with an error in the log at every poll until the file is whole.
+        value_template = "{{ ((as_timestamp(now()) - (value_json.last_input | float(0))) | round(0)) if value_json is defined and value_json.last_input | default(0) | float(0) > 0 else none }}";
+        availability = "{{ value_json is defined and as_timestamp(now()) - (value_json.seen_at | default(0) | float(0)) < 90 }}";
+        scan_interval.seconds = 15;
+      };
 
       helpers = {
         input_select."${person}_sleep" = {
@@ -123,8 +202,8 @@ _: {
           ];
           icon = "mdi:bed";
         };
-        # Both restore their last value: neither carries an initial, so a
-        # restart inside a night keeps the times of that night.
+        # All restore their last value: none carries an initial, so a restart
+        # inside a night keeps the times of that night.
         input_datetime."${person}_bedtime" = {
           name = "${label}: bedtime";
           has_date = true;
@@ -137,6 +216,14 @@ _: {
           has_time = true;
           icon = "mdi:weather-sunny";
         };
+        input_number."${person}_sleep_stirred" = {
+          name = "${label}: sleep episode";
+          min = 0;
+          max = 4102444800;
+          step = 1;
+          mode = "box";
+          icon = "mdi:bell-sleep";
+        };
       };
 
       nowTimestamp = "{{ as_timestamp(now()) }}";
@@ -145,6 +232,11 @@ _: {
         target.entity_id = entity;
         data.timestamp = timestamp;
       };
+      setStirred = value: {
+        action = "input_number.set_value";
+        target.entity_id = stirredHelper;
+        data.value = value;
+      };
       setState = value: {
         action = "input_select.select_option";
         target.entity_id = sleepState;
@@ -152,42 +244,82 @@ _: {
       };
 
       scripts = {
-        # Ends a period: records the wake-up time and, when the toggle is on,
-        # says the message. A call from the dashboard or the tag has no source.
+        # Ends a period: records the wake-up time and says the message. The
+        # tick passes the wake-up it found (the time the waking began) and
+        # its source; a call from the dashboard or the tag has neither.
         ${wakeScriptName} = {
           alias = "${label}: wake up now";
-          description = "Ends the sleep period: records the wake-up time and, when the toggle is on, speaks the wake-up message on the speaker.";
+          description = "Ends the sleep period: records the wake-up time and says the message on the speaker. Pressed by hand it always speaks; called by the sleep tick it speaks after a period of the announce length, and only while the toggle is on.";
           icon = "mdi:weather-sunny";
           mode = "single";
-          fields.source = {
-            name = "Source";
-            description = "What ended the period: manual, phone or left.";
-            required = false;
-            selector.text.type = "text";
+          fields = {
+            source = {
+              name = "Source";
+              description = "What ended the period: manual, phone, desk, motion or left.";
+              required = false;
+              selector.text.type = "text";
+            };
+            wake = {
+              name = "Wake-up time";
+              description = "The time to record, in seconds since the epoch. Now when not given.";
+              required = false;
+              selector.text.type = "text";
+            };
           };
+          # A template answers text, so the flags are 1 and 0 and the minutes
+          # are read as numbers.
           sequence = [
             {
               variables = {
                 source = ''{{ source | default("manual") }}'';
-                slept = "{{ ((as_timestamp(now()) - (states('${bedtimeHelper}') | as_datetime | as_local | as_timestamp)) / 60) | round(0) | int(0) if is_state('${sleepState}', 'settling') or is_state('${sleepState}', 'asleep') else 0 }}";
+                open = "{{ 1 if is_state('${sleepState}', 'settling') or is_state('${sleepState}', 'asleep') else 0 }}";
+                wake = "{{ wake | default(as_timestamp(now())) | float(0) }}";
               };
             }
-            (setHelper wakeHelper nowTimestamp)
+            {
+              variables = {
+                # Minutes in bed: from the bedtime to the wake-up while a
+                # period is open, else 0.
+                slept = ''
+                  {% set parsed = states('${bedtimeHelper}') | as_datetime %}
+                  {% set bedtime = parsed | as_local | as_timestamp if parsed is not none else none %}
+                  {{ ((wake - bedtime) / 60) | round(0) | int(0) if open | int(0) == 1 and bedtime is not none else 0 }}'';
+                # The sleep the phone measured, when its newest segment ended
+                # inside the period; -1 when the period has none.
+                measured = ''
+                  {% set parsed = states('${bedtimeHelper}') | as_datetime %}
+                  {% set bedtime = parsed | as_local | as_timestamp if parsed is not none else none %}
+                  {% set ended = state_attr('${segmentEntity}', 'end') | float(0) / 1000 %}
+                  {{ (states('${segmentEntity}') | float(0) / 60000) | round(0) | int(0) if open | int(0) == 1 and bedtime is not none and ended >= bedtime and ended <= wake + 900 else -1 }}'';
+              };
+            }
+            { variables.message = cfg.wakeMessage; }
+            {
+              "if" = [
+                {
+                  condition = "template";
+                  value_template = "{{ open | int(0) == 1 }}";
+                }
+              ];
+              "then" = [ (setHelper wakeHelper "{{ wake }}") ];
+            }
+            (setStirred "0")
             (setState "awake")
           ]
           ++ lib.optionals speech.enable [
             {
               "if" = [
                 {
-                  condition = "state";
-                  entity_id = announceToggle;
-                  state = "on";
+                  # Pressed by hand: always. By the tick: while the toggle
+                  # is on, and after a period of the announce length.
+                  condition = "template";
+                  value_template = ''{{ source == "manual" or (is_state('${announceToggle}', "on") and slept | int(0) >= ${toString cfg.announceAfterMinutes}) }}'';
                 }
               ];
               "then" = [
                 {
                   action = "script.announce";
-                  data.message = cfg.wakeMessage;
+                  data.message = "{{ message }}";
                 }
               ];
             }
@@ -202,6 +334,7 @@ _: {
           mode = "single";
           sequence = [
             (setHelper bedtimeHelper nowTimestamp)
+            (setStirred "0")
             (setState "asleep")
           ];
         };
@@ -215,7 +348,7 @@ _: {
         {
           id = "${person}_sleep_tick";
           alias = "${label}: sleep tick";
-          description = "Every minute: settles a quiet evening, moves the bedtime, confirms the night, ends it at the day start.";
+          description = "Every minute: settles a quiet evening, confirms the period, follows the episodes of the phone in use, and ends the period at the wake-up.";
           mode = "single";
           triggers = [
             {
@@ -225,7 +358,7 @@ _: {
           ];
           actions = [
             {
-              variables.verdict = "${importSleep}{{ sleep.tick(sleep.observe('${phone}', '${person}') | from_json, ${thresholds}) | from_json }}";
+              variables.verdict = "${importSleep}{{ sleep.tick(sleep.observe('${phone}', '${person}', '${deskSensorId}') | from_json, ${thresholds}) | from_json }}";
             }
             {
               choose = [
@@ -238,17 +371,22 @@ _: {
                   ];
                   sequence = [
                     (setHelper bedtimeHelper "{{ verdict.bedtime }}")
+                    (setStirred "0")
                     (setState "settling")
                   ];
                 }
                 {
+                  # The quiet period is over without an event.
                   conditions = [
                     {
                       condition = "template";
-                      value_template = "{{ verdict.decision == 'bedtime' }}";
+                      value_template = "{{ verdict.decision == 'awake' }}";
                     }
                   ];
-                  sequence = [ (setHelper bedtimeHelper "{{ verdict.bedtime }}") ];
+                  sequence = [
+                    (setStirred "0")
+                    (setState "awake")
+                  ];
                 }
                 {
                   conditions = [
@@ -260,79 +398,27 @@ _: {
                   sequence = [ (setState "asleep") ];
                 }
                 {
-                  # The phone was unlocked, or changed its app: the night is
-                  # over without an event, and the time of that use is the
-                  # wake-up time.
+                  # The phone was used: the episode is open until it is judged.
                   conditions = [
                     {
                       condition = "template";
-                      value_template = "{{ verdict.decision == 'interrupted' }}";
+                      value_template = "{{ verdict.decision == 'stirred' }}";
                     }
                   ];
-                  sequence = [
-                    (setHelper wakeHelper "{{ verdict.bedtime }}")
-                    (setState "awake")
-                  ];
+                  sequence = [ (setStirred "{{ verdict.stirred }}") ];
                 }
                 {
-                  # A night that ran into the day start has no wake-up time:
-                  # the helper keeps what it held.
+                  # The episode was an arousal: forgotten.
                   conditions = [
                     {
                       condition = "template";
-                      value_template = "{{ verdict.decision == 'day' }}";
+                      value_template = "{{ verdict.decision == 'arousal' }}";
                     }
                   ];
-                  sequence = [ (setState "awake") ];
+                  sequence = [ (setStirred "0") ];
                 }
-              ];
-            }
-          ];
-        }
-        {
-          id = "${person}_sleep_activity";
-          alias = "${label}: sleep activity";
-          description = "An unlock, a screen on for two minutes or leaving home while settling or asleep: the wake-up after a confirmed night at or after the earliest wake time, otherwise a silent end.";
-          mode = "single";
-          triggers = [
-            {
-              trigger = "state";
-              entity_id = "binary_sensor.${phone}_device_locked";
-              to = "off";
-              id = "phone";
-            }
-            {
-              trigger = "state";
-              entity_id = "binary_sensor.${phone}_interactive";
-              to = "on";
-              for = "00:02:00";
-              id = "phone";
-            }
-            {
-              trigger = "state";
-              entity_id = "device_tracker.${phone}";
-              to = "not_home";
-              for = "00:15:00";
-              id = "left";
-            }
-          ];
-          conditions = [
-            {
-              condition = "state";
-              entity_id = sleepState;
-              state = [
-                "settling"
-                "asleep"
-              ];
-            }
-          ];
-          actions = [
-            {
-              variables.verdict = ''${importSleep}{{ sleep.wake({ "at": as_timestamp(now()), "state": states('${sleepState}') }, ${thresholds}) | from_json }}'';
-            }
-            {
-              choose = [
                 {
+                  # The wake-up: recorded at the time the waking began.
                   conditions = [
                     {
                       condition = "template";
@@ -342,14 +428,24 @@ _: {
                   sequence = [
                     {
                       action = wakeScript;
-                      data.source = "{{ trigger.id }}";
+                      data.source = "{{ verdict.source }}";
+                      data.wake = "{{ verdict.wake }}";
                     }
                   ];
                 }
-              ];
-              default = [
-                (setHelper wakeHelper nowTimestamp)
-                (setState "awake")
+                {
+                  # A period past the longest: over without a wake-up time.
+                  conditions = [
+                    {
+                      condition = "template";
+                      value_template = "{{ verdict.decision == 'stale' }}";
+                    }
+                  ];
+                  sequence = [
+                    (setStirred "0")
+                    (setState "awake")
+                  ];
+                }
               ];
             }
           ];
@@ -430,6 +526,7 @@ _: {
                 (tile "sensor.${person}_bedtime" "Bedtime")
                 (tile "sensor.${person}_wake_time" "Wake-up")
                 (tile "sensor.${person}_time_in_bed" "Time in bed")
+                (tile "sensor.${person}_measured_sleep" "Measured sleep")
               ])
               (grid (
                 [
@@ -437,7 +534,14 @@ _: {
                   (button sleepScript "Sleep now")
                   (button wakeScript "Wake up now")
                 ]
-                ++ lib.optionals speech.enable [ (tile announceToggle "Say the wake-up on the speaker") ]
+                ++ lib.optionals speech.enable [ (tile announceToggle "Say the wake-up automatically") ]
+              ))
+              (grid (
+                [
+                  (heading "The witnesses")
+                  (tile confidenceEntity "Sleep confidence (the phone)")
+                ]
+                ++ lib.optionals cfg.desk.enable [ (tile deskSensorId "Seconds since desk input") ]
               ))
               {
                 type = "grid";
@@ -466,13 +570,15 @@ _: {
                     type = "markdown";
                     title = "How it reads the night";
                     content = ''
-                      The phone is the only witness.
+                      The phone and the desk are the witnesses. No clock is read.
 
-                      - **Settling** {{ relative_time(states.${sleepState}.last_changed) if is_state('${sleepState}', 'settling') else "begins" }} when the phone has been quiet for ${toString cfg.settleMinutes} minutes after ${lib.removeSuffix ":00" cfg.nightStart}, at home, with no display showing.
-                      - **Asleep** follows ${toString cfg.confirmMinutes} minutes after a bedtime that lies between ${lib.removeSuffix ":00" cfg.nightStart} and ${lib.removeSuffix ":00" cfg.earliestWake}.
-                      - **Wake-up** is the first use of the phone after ${lib.removeSuffix ":00" cfg.earliestWake}, or leaving home. A quiet period that was not confirmed ends without a word, as does a night without a wake-up at ${lib.removeSuffix ":00" cfg.dayStart}.
+                      - **Settling** begins when the phone has been quiet for ${toString cfg.settleMinutes} minutes: at home, locked and off, with a sleep confidence of ${toString cfg.confidence} and no input at the desk.
+                      - **Asleep** follows ${toString cfg.confirmMinutes} minutes later.
+                      - **Wake-up** is input at the desk, walking or leaving home, at once; or a use of the phone once it has been quiet again for ${toString cfg.arousalMinutes} minutes and its newest report reads awake. An alarm glanced at is forgotten.
 
-                      ${lib.optionalString speech.enable "The speaker says the wake-up only while **Say the wake-up on the speaker** is on."}"
+                      The speaker says the wake-up after ${
+                        toString (cfg.announceAfterMinutes / 60)
+                      } hours in bed${lib.optionalString speech.enable ", while **Say the wake-up automatically** is on"}. **Wake up now** always speaks.
                     '';
                   }
                 ];
@@ -498,25 +604,45 @@ _: {
         else
           [ ];
       dashboardEntities = lib.unique (collectEntities sleepDashboard);
+      # What the dashboard may name: the entities this module defines, the
+      # phone's sleep confidence and, when it runs, the desk witness's sensor.
       moduleEntities =
         (map (sensor: sensor.default_entity_id) templateSensors)
         ++ [
           sleepState
           wakeScript
           sleepScript
+          confidenceEntity
         ]
+        ++ lib.optionals cfg.desk.enable [ deskSensorId ]
         ++ lib.optionals speech.enable [ announceToggle ];
       unknownDashboardEntities = lib.subtractLists moduleEntities dashboardEntities;
+      # Every macro the templates call, and every macro those call in turn.
       missingMacros = lib.filter (macro: !lib.hasInfix "{% macro ${macro}(" jinja) [
         "observe"
         "tick"
-        "wake"
+        "minutes"
+        "after_bedtime"
+        "reads_awake"
+        "report_reads_awake"
       ];
+      # A macro answers text: every place the tick reads one as a truth value
+      # says so, or a "False" would be true.
+      bareMacroCalls = lib.filter (
+        line:
+        # Doubled backslashes: a Nix string drops one before a brace. The
+        # parenthesis is the end of the name (the engine knows no \\b).
+        lib.strings.match
+          ".*\\{%-? *(if|elif) .*(minutes|after_bedtime|reads_awake|report_reads_awake)\\(.*"
+          line != null
+        && !lib.hasInfix "| int" line
+      ) (lib.splitString "\n" jinja);
 
       sleepConfig = {
         template.sensor = templateSensors;
         input_select = helpers.input_select;
         input_datetime = helpers.input_datetime;
+        input_number = helpers.input_number;
         script = scripts;
         automation = automations;
         lovelace.dashboards.${dashboardId} = {
@@ -530,10 +656,14 @@ _: {
       }
       // lib.optionalAttrs speech.enable {
         input_boolean.${announceToggleName} = {
-          name = "Say the wake-up on the speaker";
+          name = "Say the wake-up automatically";
           icon = "mdi:speaker-wireless";
+          # The first value is on: a wake-up that is silent until somebody
+          # finds a switch reads as a wake-up that does not work (2026-12-20).
+          initial = cfg.announce;
         };
-      };
+      }
+      // lib.optionalAttrs cfg.desk.enable { command_line = [ { sensor = deskSensor; } ]; };
     in
     {
       options.services.home-assistant.sleep = {
@@ -546,37 +676,59 @@ _: {
         settleMinutes = lib.mkOption {
           type = lib.types.ints.between 1 180;
           default = 20;
-          description = "Minutes the phone must be quiet, inside the night window, before a period begins.";
+          description = "Minutes the phone must be quiet, at home, locked and off, before a period begins.";
         };
         confirmMinutes = lib.mkOption {
           type = lib.types.ints.between 2 720;
-          default = 120;
-          description = "Minutes after the bedtime, without the phone unlocked or its app changed, before the period counts as sleep.";
+          default = 30;
+          description = "Minutes after the bedtime before the period counts as sleep.";
         };
-        nightStart = lib.mkOption {
-          type = clockType;
-          default = "20:00:00";
-          description = "Clock from which a quiet phone may begin a night.";
+        arousalMinutes = lib.mkOption {
+          type = lib.types.ints.between 1 120;
+          default = 10;
+          description = "Minutes the phone must be quiet again after a use while asleep, before that use is judged: the wake-up when its newest report then reads awake or the phone is in use, otherwise an arousal that is forgotten. At least 3: the tick runs once a minute and counts whole minutes, so a shorter one is judged before an episode opens.";
         };
-        earliestWake = lib.mkOption {
-          type = clockType;
-          default = "05:00:00";
-          description = "Clock from which a use of the phone counts as the wake-up. Before it the period only ends. A night must begin before this clock to be confirmed.";
+        announceAfterMinutes = lib.mkOption {
+          type = lib.types.ints.between 0 720;
+          default = 180;
+          description = "Length of a period from which the speaker says the wake-up the house detected itself. Pressed by hand, the wake-up is always said.";
         };
-        dayStart = lib.mkOption {
-          type = clockType;
-          default = "14:00:00";
-          description = "Clock at which a period still open ends, without a wake-up time.";
+        longestMinutes = lib.mkOption {
+          type = lib.types.ints.between 60 1440;
+          default = 960;
+          description = "Longest sleep period. Beyond it the period ends without a wake-up time: the phone was left behind.";
+        };
+        confidence = lib.mkOption {
+          type = lib.types.ints.between 1 100;
+          default = 70;
+          description = "Sleep confidence from which the phone counts as asleep. A night reads 93 to 97; a nap 50 to 70.";
+        };
+        awake = lib.mkOption {
+          type = lib.types.ints.between 0 99;
+          default = 30;
+          description = "Sleep confidence up to which a report that is newer than the evidence counts as awake. After a real wake-up the phone reports 2 to 21; the dips inside a night stay above 40.";
+        };
+        announce = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "The first value of the toggle: whether the speaker says the wake-ups the house detects itself. The toggle in the dashboard decides from then on; a wake-up pressed by hand is always said.";
         };
         wakeMessage = lib.mkOption {
           type = lib.types.str;
-          default = "Good morning. It is {{ now().strftime('%H:%M') }}. You were in bed for {{ (slept / 60) | int }} hours and {{ (slept % 60) | int }} minutes.";
-          description = "What the speaker says at the wake-up. A Jinja template: `slept` is the minutes in bed and `source` is what ended the period.";
+          default = "Good morning. It is {{ now().strftime('%H:%M') }}.{% if measured | int(-1) >= 0 %} You slept {{ (measured | int(0) / 60) | int }} hours and {{ measured | int(0) % 60 }} minutes.{% elif slept | int(0) > 0 %} You were in bed for {{ (slept | int(0) / 60) | int }} hours and {{ slept | int(0) % 60 }} minutes.{% endif %}";
+          description = "What the speaker says at the wake-up. A Jinja template: `slept` is the minutes in bed, `measured` the minutes of sleep the phone measured inside the period (-1 when it measured none) and `source` is what ended the period.";
         };
         tagId = lib.mkOption {
           type = lib.types.nullOr (lib.types.strMatching "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
           default = null;
           description = "Id of the NFC tag by the bed, as it stands in Home Assistant's tag list: a scan starts a period while awake and ends one otherwise. Null for no tag.";
+        };
+        desk = {
+          enable =
+            (lib.mkEnableOption "the desk witness (desk-activity.service and sensor.desk_input_age)")
+            // {
+              default = true;
+            };
         };
         # Read only, for the main module's Overview: the tile of the sleep
         # state and the shortcut to the Sleep dashboard.
@@ -605,8 +757,21 @@ _: {
             message = "services.home-assistant.sleep: confirmMinutes (${toString cfg.confirmMinutes}) must be greater than settleMinutes (${toString cfg.settleMinutes}).";
           }
           {
-            assertion = cfg.earliestWake < cfg.dayStart && cfg.dayStart < cfg.nightStart;
-            message = "services.home-assistant.sleep: the clocks must be ordered earliestWake < dayStart < nightStart (${cfg.earliestWake}, ${cfg.dayStart}, ${cfg.nightStart}).";
+            assertion = cfg.confidence > cfg.awake;
+            message = "services.home-assistant.sleep: confidence (${toString cfg.confidence}) must be greater than awake (${toString cfg.awake}).";
+          }
+          {
+            # The tick runs once a minute and counts whole minutes. With
+            # less than three the first tick after a use of the phone can
+            # already find the quiet longer than the arousal, and it then
+            # judges an episode that none opened: nothing happens, and the
+            # period never ends (the scratch run of 2026-12-21).
+            assertion = cfg.arousalMinutes >= 3;
+            message = "services.home-assistant.sleep: arousalMinutes (${toString cfg.arousalMinutes}) must be at least 3: the tick runs once a minute and counts whole minutes.";
+          }
+          {
+            assertion = cfg.announceAfterMinutes <= cfg.longestMinutes;
+            message = "services.home-assistant.sleep: announceAfterMinutes (${toString cfg.announceAfterMinutes}) must not be greater than longestMinutes (${toString cfg.longestMinutes}).";
           }
           {
             assertion = unknownDashboardEntities == [ ];
@@ -616,9 +781,50 @@ _: {
             assertion = missingMacros == [ ];
             message = "services.home-assistant.sleep: home-assistant-sleep.jinja lacks a macro the templates call: ${builtins.concatStringsSep ", " missingMacros}";
           }
+          {
+            assertion = bareMacroCalls == [ ];
+            message = "services.home-assistant.sleep: home-assistant-sleep.jinja reads the text of a macro as a condition without | int: ${builtins.concatStringsSep " / " bareMacroCalls}";
+          }
         ];
 
         services.home-assistant.config = sleepConfig;
+
+        systemd.services.${deskUnit} = lib.mkIf cfg.desk.enable {
+          description = "The time of the last input at the desk (the seat's devices)";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "systemd-udev-trigger.service" ];
+          inherit onFailure;
+          startLimitBurst = 5;
+          startLimitIntervalSec = 300;
+          serviceConfig = lib.mkMerge [
+            (harden {
+              MemoryMax = "128M";
+            })
+            (serviceDefaults { })
+            ioTier.background
+            {
+              # The seat's devices belong to the input group.
+              SupplementaryGroups = [ "input" ];
+              RuntimeDirectory = deskUnit;
+              RuntimeDirectoryMode = "0755";
+              UMask = "0022";
+              ExecStart = "${deskWitness}/bin/${deskUnit} ${deskFile} 15";
+            }
+          ];
+        };
+
+        # Registry entry (docs/agents/integration-registry.md step 6): no
+        # vHost, no port and no tile, so it carries the unit-state monitoring
+        # and nothing else. A failed unit raises the failure toast through
+        # onFailure.
+        services.integration = lib.mkIf cfg.desk.enable (
+          lib.optionalAttrs (options ? services.integration) {
+            ${deskUnit} = {
+              vHost.layer = "none";
+              monitored = true;
+            };
+          }
+        );
 
         environment.etc = {
           "home-assistant/${dashboardFile}".source =

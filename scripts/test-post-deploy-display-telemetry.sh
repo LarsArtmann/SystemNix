@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fixture selftest for scripts/lib/display-telemetry-probe.sh (post-deploy
-# §29): the display telemetry sampler and Home Assistant's render of its
-# file. Two deploys passed with that path dead (a watchdog kill loop, an
+# §29): the display telemetry sampler, Home Assistant's render of its file
+# and the desk witness of the sleep detection. Two deploys passed with that path dead (a watchdog kill loop, an
 # i2c bus the sampler could not open, a template that fails at render), so
 # every one of those shapes is a fixture here and must come out as the
 # verdict the battery needs. Exits non-zero on the first violated
@@ -28,6 +28,11 @@ unit_enabled() { return 1; }
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/dt-probe-selftest.XXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
 NOW=1800000000
+# The sleep tick is read through Home Assistant's API with a token file that
+# no fixture has, so every section run below ends with this SKIP; the tick's
+# own cases stand the API's reply in its place.
+tick_skip="SKIP Sleep tick - not read (no token file at /nonexistent/home-assistant-api-token)"
+export DT_SLEEP_TICK_TOKEN_FILE=/nonexistent/home-assistant-api-token
 
 # write_sample <name> <json>
 write_sample() { printf '%s' "$2" >"$scratch/$1"; }
@@ -43,6 +48,14 @@ verdicts_of() {
   (
     load_lib "$1"
     display_telemetry_sample_verdicts "$2" "$NOW" "${3:-120}"
+  )
+}
+
+# desk_verdicts_of <lib> <state file> — the desk witness's one verdict.
+desk_verdicts_of() {
+  (
+    load_lib "$1"
+    desk_activity_verdict "$2" "$NOW" 45
   )
 }
 
@@ -169,6 +182,9 @@ run_section() { # run_section — with the DT_* overrides of the moment
   # version read the live unit and failed in the build sandbox).
   DT_HA_ACTIVE_STATE="${DT_HA_ACTIVE_STATE:-active}"
   export DT_HA_ACTIVE_STATE
+  # The desk witness too: not deployed unless a case says otherwise.
+  DT_DESK_UNIT_ENABLED="${DT_DESK_UNIT_ENABLED:-no}"
+  export DT_DESK_UNIT_ENABLED
   (
     load_lib "$LIB"
     display_telemetry_section
@@ -180,7 +196,9 @@ run_section() { # run_section — with the DT_* overrides of the moment
 out="$(DT_UNIT_ENABLED=no DT_HA_UNIT_ENABLED=yes DT_HA_JOURNAL_FILE="$scratch/journal-clean" run_section)"
 expect_lines "sampler not deployed" "$out" \
   "SKIP Display telemetry - not deployed" \
-  "PASS Home Assistant template render - no template error in its journal since the fixture journal"
+  "PASS Home Assistant template render - no template error in its journal since the fixture journal" \
+  "SKIP Desk witness - not deployed (no desk-activity unit on this system)" \
+  "$tick_skip"
 
 # 9. deployed and healthy.
 out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=active DT_SAMPLE_FILE="$scratch/healthy" DT_HA_UNIT_ENABLED=yes DT_HA_JOURNAL_FILE="$scratch/journal-clean" run_section)"
@@ -188,14 +206,18 @@ expect_lines "healthy section" "$out" \
   "PASS Display telemetry unit - active" \
   "PASS Display telemetry sample - 5s old (budget 120s)" \
   "PASS DDC/CI DP-1 - answers (3 readings, power mode on)" \
-  "PASS Home Assistant template render - no template error"
+  "PASS Home Assistant template render - no template error" \
+  "SKIP Desk witness - not deployed (no desk-activity unit on this system)" \
+  "$tick_skip"
 
 # 10. the first deploy: a unit that is down and a sample that stopped.
 out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=inactive DT_SAMPLE_FILE="$scratch/stale" DT_HA_UNIT_ENABLED=yes DT_HA_JOURNAL_FILE="$scratch/journal-clean" run_section)"
 expect_lines "dead sampler section" "$out" \
   "FAIL Display telemetry unit - inactive" \
   "FAIL Display telemetry sample - 600s old" \
-  "PASS Home Assistant template render"
+  "PASS Home Assistant template render" \
+  "SKIP Desk witness - not deployed (no desk-activity unit on this system)" \
+  "$tick_skip"
 
 # 11. the second deploy: the unit is fine and the template fails at render.
 out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=active DT_SAMPLE_FILE="$scratch/healthy" DT_HA_UNIT_ENABLED=yes DT_HA_JOURNAL_FILE="$scratch/journal-bug" run_section)"
@@ -203,14 +225,18 @@ expect_lines "render failure section" "$out" \
   "PASS Display telemetry unit - active" \
   "PASS Display telemetry sample - 5s old" \
   "PASS DDC/CI DP-1 - answers" \
-  "FAIL Home Assistant template render - 2 template error line(s) in its journal since the fixture journal; first: Dec 15 14:42:59 evo-x2 hass[3681366]: TemplateError"
+  "FAIL Home Assistant template render - 2 template error line(s) in its journal since the fixture journal; first: Dec 15 14:42:59 evo-x2 hass[3681366]: TemplateError" \
+  "SKIP Desk witness - not deployed (no desk-activity unit on this system)" \
+  "$tick_skip"
 
 # 12. without Home Assistant the last leg is a SKIP and the FAIL count of the rest stands.
 out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=failed DT_SAMPLE_FILE="$scratch/not-there" DT_HA_UNIT_ENABLED=no run_section)"
 expect_lines "no Home Assistant section" "$out" \
   "FAIL Display telemetry unit - failed" \
   "FAIL Display telemetry sample - cannot be read" \
-  "SKIP Home Assistant template render - not deployed"
+  "SKIP Home Assistant template render - not deployed" \
+  "SKIP Desk witness - not deployed (no desk-activity unit on this system)" \
+  "$tick_skip"
 
 # 13. the Home Assistant gate is the unit's load state: a system without the
 #     unit skips, a loaded unit that is not running skips, a loaded and
@@ -221,19 +247,25 @@ expect_lines "no Home Assistant unit" "$out" \
   "PASS Display telemetry unit - active" \
   "PASS Display telemetry sample" \
   "PASS DDC/CI DP-1 - answers" \
-  "SKIP Home Assistant template render - not deployed (no home-assistant unit on this system)"
+  "SKIP Home Assistant template render - not deployed (no home-assistant unit on this system)" \
+  "SKIP Desk witness - not deployed (no desk-activity unit on this system)" \
+  "$tick_skip"
 out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=active DT_SAMPLE_FILE="$scratch/healthy" DT_HA_LOAD_STATE=loaded DT_HA_ACTIVE_STATE=inactive DT_HA_JOURNAL_FILE="$scratch/journal-bug" run_section)"
 expect_lines "Home Assistant loaded but not running" "$out" \
   "PASS Display telemetry unit - active" \
   "PASS Display telemetry sample" \
   "PASS DDC/CI DP-1 - answers" \
-  "SKIP Home Assistant template render - unit is inactive, not active"
+  "SKIP Home Assistant template render - unit is inactive, not active" \
+  "SKIP Desk witness - not deployed (no desk-activity unit on this system)" \
+  "$tick_skip"
 out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=active DT_SAMPLE_FILE="$scratch/healthy" DT_HA_LOAD_STATE=loaded DT_HA_ACTIVE_STATE=active DT_HA_JOURNAL_FILE="$scratch/journal-clean" run_section)"
 expect_lines "Home Assistant loaded and running" "$out" \
   "PASS Display telemetry unit - active" \
   "PASS Display telemetry sample" \
   "PASS DDC/CI DP-1 - answers" \
-  "PASS Home Assistant template render - no template error"
+  "PASS Home Assistant template render - no template error" \
+  "SKIP Desk witness - not deployed (no desk-activity unit on this system)" \
+  "$tick_skip"
 
 # 14. every FAIL of the section carries a stable name and a pointer.
 out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=inactive DT_SAMPLE_FILE="$scratch/not-there" DT_HA_UNIT_ENABLED=no run_section)"
@@ -241,6 +273,62 @@ out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=inactive DT_SAMPLE_FILE="$scratch/not-t
 [[ "$out" == *"runbook docs/services/display-telemetry.md"* ]] || fail "a FAIL names no runbook"
 out="$(DT_UNIT_ENABLED=yes DT_UNIT_STATE=active DT_SAMPLE_FILE="$scratch/healthy" DT_HA_UNIT_ENABLED=yes DT_HA_JOURNAL_FILE="$scratch/journal-bug" run_section)"
 [[ "$out" == *"FAIL Home Assistant template render - 2 template error line(s)"*"runbook docs/services/home-assistant.md"* ]] || fail "the render FAIL lacks its count or its runbook: $out"
+
+# 15. the desk witness of the sleep detection (2026-12-21): not deployed is
+#     a SKIP, a unit that is not active is a FAIL, a stale or missing file
+#     is a FAIL, a current file a PASS.
+out="$(DT_UNIT_ENABLED=no DT_HA_UNIT_ENABLED=no DT_DESK_UNIT_ENABLED=yes DT_DESK_UNIT_STATE=activating run_section)"
+expect_lines "desk witness unit not active" "$out" \
+  "SKIP Display telemetry - not deployed (enable services.display-telemetry)" \
+  "SKIP Home Assistant template render - not deployed" \
+  "FAIL Desk witness unit - activating (it publishes nothing" \
+  "$tick_skip"
+printf '{"seen_at":%s,"last_input":0,"burst_since":0}' "$(( NOW - 600 ))" >"$scratch/desk-stale"
+printf '{"seen_at":%s,"last_input":0,"burst_since":0}' "$(( NOW - 3 ))" >"$scratch/desk-fresh"
+out="$(DT_UNIT_ENABLED=no DT_HA_UNIT_ENABLED=no DT_DESK_UNIT_ENABLED=yes DT_DESK_UNIT_STATE=active DT_DESK_STATE_FILE="$scratch/not-there" run_section)"
+expect_lines "desk witness without a file" "$out" \
+  "SKIP Display telemetry - not deployed (enable services.display-telemetry)" \
+  "SKIP Home Assistant template render - not deployed" \
+  "FAIL Desk witness state - no readable state file at" \
+  "$tick_skip"
+out="$(DT_UNIT_ENABLED=no DT_HA_UNIT_ENABLED=no DT_DESK_UNIT_ENABLED=yes DT_DESK_UNIT_STATE=active DT_DESK_STATE_FILE="$scratch/desk-stale" run_section)"
+expect_lines "desk witness stale file" "$out" \
+  "SKIP Display telemetry - not deployed (enable services.display-telemetry)" \
+  "SKIP Home Assistant template render - not deployed" \
+  "FAIL Desk witness state - 600 s old, over 45 s" \
+  "$tick_skip"
+out="$(DT_UNIT_ENABLED=no DT_HA_UNIT_ENABLED=no DT_DESK_UNIT_ENABLED=yes DT_DESK_UNIT_STATE=active DT_DESK_STATE_FILE="$scratch/desk-fresh" run_section)"
+expect_lines "desk witness fresh file" "$out" \
+  "SKIP Display telemetry - not deployed (enable services.display-telemetry)" \
+  "SKIP Home Assistant template render - not deployed" \
+  "PASS Desk witness state - 3 s old, under 45" \
+  "$tick_skip"
+
+# 16. the sleep detection's minute (2026-12-21): a tick that never ran or
+#     ran too long ago is a FAIL, a current one a PASS; an instance without
+#     the automation a SKIP; an API that does not answer a FAIL.
+tick_iso() { date -u -d "@$(( NOW - $1 ))" +%Y-%m-%dT%H:%M:%S.123456+00:00; }
+# The state object as the API answers it (read on the live instance,
+# 2026-12-21): the time of the last run is an attribute.
+tick_reply() { printf '{"entity_id":"automation.lars_sleep_tick","state":"on","attributes":{"id":"lars_sleep_tick","last_triggered":"%s"},"last_changed":"2026-12-20T21:18:42.903366+00:00"}' "$(tick_iso "$1")"; }
+tick_verdicts_of() { (load_lib "$1"; VERDICTS=(); sleep_tick_leg; printf '%s\n' "${VERDICTS[@]}"); }
+out="$(tick_verdicts_of "$LIB")"
+expect_lines "sleep tick without a token file" "$out" "$tick_skip"
+out="$(DT_SLEEP_TICK_REPLY='{"entity_id":"automation.lars_sleep_tick","state":"on","attributes":{"id":"lars_sleep_tick","last_triggered":null}}' tick_verdicts_of "$LIB")"
+expect_lines "sleep tick that never ran" "$out" \
+  "FAIL Sleep tick - automation.lars_sleep_tick has no time of a last run"
+out="$(DT_SLEEP_TICK_REPLY="$(tick_reply 600)" tick_verdicts_of "$LIB")"
+expect_lines "sleep tick too old" "$out" \
+  "FAIL Sleep tick - last ran 600 s ago, over 180"
+out="$(DT_SLEEP_TICK_REPLY="$(tick_reply 30)" tick_verdicts_of "$LIB")"
+expect_lines "sleep tick current" "$out" \
+  "PASS Sleep tick - last ran 30 s ago, under 180"
+out="$(DT_SLEEP_TICK_HTTP=404 DT_SLEEP_TICK_REPLY='{"message":"Entity not found"}' tick_verdicts_of "$LIB")"
+expect_lines "sleep tick not deployed" "$out" \
+  "SKIP Sleep tick - not deployed (no automation.lars_sleep_tick on this instance)"
+out="$(DT_SLEEP_TICK_HTTP=000 tick_verdicts_of "$LIB")"
+expect_lines "sleep tick api silent" "$out" \
+  "FAIL Sleep tick - Home Assistant's API answered 000 for automation.lars_sleep_tick"
 
 # ── Wiring pins ───────────────────────────────────────────────────────
 # The battery must run what was tested: the lib is sourced, the section is
@@ -265,5 +353,23 @@ out="$(verdicts_of "$scratch/lib-mutated.sh" "$scratch/stale")"
 # Comment-only control: the pristine lib fails it (already asserted in 2).
 out="$(verdicts_of "$LIB" "$scratch/stale")"
 [[ "$out" == "FAIL	"* ]] || fail "the pristine lib does not fail a stale sample"
+
+# The desk witness's age check too: a lib where it can never fire turns the
+# stale file into a PASS.
+sed 's/^  if (( now - seen > max_age )); then$/  if false; then  # mutated/' "$LIB" >"$scratch/lib-mutated-desk.sh"
+grep -q '^  if false; then  # mutated$' "$scratch/lib-mutated-desk.sh" || fail "the desk mutation did not take (the age check's line changed shape)"
+out="$(desk_verdicts_of "$scratch/lib-mutated-desk.sh" "$scratch/desk-stale")"
+[[ "$out" == "PASS	Desk witness state - 600 s old"* ]] || fail "the mutated lib still fails a stale desk file (the mutation leg proves nothing): $out"
+out="$(desk_verdicts_of "$LIB" "$scratch/desk-stale")"
+[[ "$out" == "FAIL	"* ]] || fail "the pristine lib does not fail a stale desk file"
+
+# The sleep tick's age check too: a lib where it can never fire turns the
+# old tick into a PASS.
+sed 's/^  if (( age > max_age )); then$/  if false; then  # mutated tick/' "$LIB" >"$scratch/lib-mutated-tick.sh"
+grep -q '^  if false; then  # mutated tick$' "$scratch/lib-mutated-tick.sh" || fail "the tick mutation did not take (the age check's line changed shape)"
+out="$(DT_SLEEP_TICK_REPLY="$(tick_reply 600)" tick_verdicts_of "$scratch/lib-mutated-tick.sh")"
+[[ "$out" == "PASS Sleep tick - last ran 600 s ago"* ]] || fail "the mutated lib still fails an old tick (the mutation leg proves nothing): $out"
+out="$(DT_SLEEP_TICK_REPLY="$(tick_reply 600)" tick_verdicts_of "$LIB")"
+[[ "$out" == "FAIL "* ]] || fail "the pristine lib does not fail an old tick"
 
 echo "post-deploy display telemetry selftest: all expectations held"

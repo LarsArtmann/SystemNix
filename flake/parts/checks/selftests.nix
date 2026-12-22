@@ -3383,7 +3383,11 @@
         post-deploy-display-telemetry-selftest =
           pkgs.runCommand "post-deploy-display-telemetry-selftest"
             {
-              nativeBuildInputs = [ pkgs.python3 ];
+              # jq: the sleep tick's verdict reads the API's reply with it.
+              nativeBuildInputs = [
+                pkgs.jq
+                pkgs.python3
+              ];
             }
             ''
               scratch=$(mktemp -d)
@@ -3392,6 +3396,97 @@
               cp ${root}/scripts/lib/display-telemetry-probe.sh "$scratch/scripts/lib/display-telemetry-probe.sh"
               cp ${root}/scripts/post-deploy-check.sh "$scratch/scripts/post-deploy-check.sh"
               ${pkgs.bash}/bin/bash "$scratch/scripts/test-post-deploy-display-telemetry.sh"
+              touch $out
+            '';
+
+        # The desk witness of the Home Assistant sleep detection: the built
+        # wrapper, with the stand-in of
+        # tests/fixtures/home-assistant-desk-activity in place of its
+        # libinput, under a PATH that holds nothing else (its first run in
+        # the real unit died on mv, 2026-12-20, while the script passed on a
+        # host). Two mutation legs plant the defects the test must see: a
+        # device added counting as input, and a heartbeat that stands still.
+        # An anchor that no longer exists leaves a mutant equal to the
+        # script, which passes the test, and that fails its leg.
+        home-assistant-desk-activity-selftest =
+          let
+            witnessHelper = root + "/modules/nixos/services/_home-assistant-desk-activity.nix";
+            standIn = pkgs.runCommand "desk-activity-stand-in" { } ''
+              mkdir -p $out/bin
+              cp ${root}/tests/fixtures/home-assistant-desk-activity/libinput $out/bin/libinput
+              substituteInPlace $out/bin/libinput \
+                --replace-fail "#!/@bash@" "#!${pkgs.bash}/bin/bash"
+              chmod 0755 $out/bin/libinput
+            '';
+            withStandIn =
+              text:
+              import witnessHelper {
+                inherit pkgs text;
+                libinput = standIn;
+              };
+            text = builtins.readFile (root + "/modules/nixos/services/home-assistant-desk-activity.sh");
+            mutants = {
+              # A device added or removed counts as input.
+              device-added =
+                builtins.replaceStrings
+                  [ "POINTER_[A-Z_]+|KEYBOARD_KEY" ]
+                  [
+                    "POINTER_[A-Z_]+|DEVICE_[A-Z_]+|KEYBOARD_KEY"
+                  ]
+                  text;
+              # The file is rewritten only when input arrives. The variable
+              # stays read (a mutant the wrapper's own lint refuses builds
+              # nothing to test), but the heartbeat can never fall due.
+              no-heartbeat =
+                builtins.replaceStrings
+                  [
+                    "now - held_at >= heartbeat"
+                  ]
+                  [ "now - held_at >= heartbeat + 1000000" ]
+                  text;
+            };
+            # Which check sees a mutant depends on timing: a device that
+            # counts as input is read at the first check or, when its
+            # publish came a second late, where the pointer move should have
+            # opened the burst. Either text is the mutant's own reason.
+            mustFailWith = {
+              device-added = "devices added read as input|the first input did not open the burst";
+              no-heartbeat = "the heartbeat stood still";
+            };
+            mutationLegs = pkgs.lib.mapAttrsToList (
+              name: mutantText:
+              let
+                mutant = withStandIn mutantText;
+              in
+              ''
+                if DESK_ACTIVITY_WRAPPED=${mutant} ${pkgs.bash}/bin/bash "$scratch/scripts/test-home-assistant-desk-activity.sh" > "$scratch/mutant-${name}.log" 2>&1; then
+                  echo "the selftest passed the mutant ${name}" >&2
+                  cat "$scratch/mutant-${name}.log" >&2
+                  exit 1
+                fi
+                if ! grep -qE "${mustFailWith.${name}}" "$scratch/mutant-${name}.log"; then
+                  echo "the mutant ${name} failed for another reason:" >&2
+                  cat "$scratch/mutant-${name}.log" >&2
+                  exit 1
+                fi
+              ''
+            ) mutants;
+          in
+          pkgs.runCommand "home-assistant-desk-activity-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.coreutils
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts"
+              cp ${root}/scripts/test-home-assistant-desk-activity.sh "$scratch/scripts/"
+              DESK_ACTIVITY_WRAPPED=${withStandIn text} ${pkgs.bash}/bin/bash "$scratch/scripts/test-home-assistant-desk-activity.sh"
+              # The mutation legs: each planted defect must fail the test,
+              # and for its own reason.
+              ${pkgs.lib.concatStringsSep "\n" mutationLegs}
               touch $out
             '';
 

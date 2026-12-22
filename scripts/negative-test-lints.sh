@@ -2210,19 +2210,25 @@ eval_case hahealth db-copy-as-root fail 'home-assistant-backup.service must run 
 eval_case hahealth-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant-health.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control)|'
 # Home Assistant sleep (CASES=hasleep so the group never runs without its
-# control): the dashboard may name only the module's entities; the clocks
-# must be ordered and the confirmation longer than the settle minutes; the
-# Jinja file must keep every macro the templates call (a renamed macro
-# passes every gate and fails at the first minute of the night); the config
-# gate must refuse an unknown trigger key.
+# control): the dashboard may name only the module's entities; the
+# confirmation must be longer than the settle minutes and the sleep
+# confidence above the awake confidence; the Jinja file must keep every
+# macro the templates call (a renamed macro passes every gate and fails at
+# the first minute of the night) and must not read the text of a macro as a
+# condition (a "False" is true to an if: 2026-12-20); the config gate must
+# refuse an unknown trigger key.
 eval_case hasleep dashboard-unknown-entity fail 'the Sleep dashboard names an entity' \
   'sed:modules/nixos/services/home-assistant-sleep.nix:s|(tile "sensor.${person}_wake_time" "Wake-up")|(tile "sensor.${person}_wake_tim" "Wake-up")|'
-eval_case hasleep clocks-unordered fail 'the clocks must be ordered' \
-  'sed:modules/nixos/services/home-assistant-sleep.nix:s|          default = "14:00:00";|          default = "21:00:00";|'
 eval_case hasleep confirm-not-longer fail 'confirmMinutes \(20\) must be greater than settleMinutes \(20\)' \
-  'sed:modules/nixos/services/home-assistant-sleep.nix:s|          default = 120;|          default = 20;|'
+  'sed:modules/nixos/services/home-assistant-sleep.nix:/confirmMinutes = lib.mkOption {/,/};/s/default = 30;/default = 20;/'
+eval_case hasleep confidence-not-above-awake fail 'confidence \(20\) must be greater than awake \(30\)' \
+  'sed:modules/nixos/services/home-assistant-sleep.nix:s|          default = 70;|          default = 20;|'
+eval_case hasleep arousal-too-short fail 'arousalMinutes \(1\) must be at least 3' \
+  'sed:modules/nixos/services/home-assistant-sleep.nix:/arousalMinutes = lib.mkOption {/,/};/s/default = 10;/default = 1;/'
 eval_case hasleep missing-macro fail 'home-assistant-sleep.jinja lacks a macro' \
   'sed:modules/nixos/services/home-assistant-sleep.jinja:s|{% macro tick(|{% macro tickx(|'
+eval_case hasleep bare-macro-call fail 'home-assistant-sleep.jinja reads the text of a macro as a condition' \
+  'sed:modules/nixos/services/home-assistant-sleep.jinja:s#{% elif minutes(t, used_since) | int >= p.arousal %}#{% elif minutes(t, used_since) >= p.arousal %}#'
 build_case hasleep unknown-trigger-key 'config.services.home-assistant.configCheck' fail 'failed to setup triggers and has been disabled' \
   'sed:modules/nixos/services/home-assistant-sleep.nix:s|              minutes = "/1";|              minute = "/1";|'
 eval_case hasleep-control comment-control pass '' \

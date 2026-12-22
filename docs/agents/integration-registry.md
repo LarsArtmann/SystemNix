@@ -207,6 +207,7 @@ drift red. Regenerate after any registry change:
 | crush-events | — | — | none | crush-events-collector | 1 | — |
 | cv | cv | 8098 | plain | cv | 12 | /mnt/pool/backups/cv |
 | cvagent | cvagent | 8787 | protected | cvagent | 2 | — |
+| desk-activity | — | — | none | desk-activity | — | — |
 | discordsync | discordsync | 8085 | protected | discordsync | 4 | /mnt/pool/backups/discordsync |
 | display-telemetry | — | — | none | display-telemetry | — | — |
 | dmarc-monitor | — | — | — | — | — | — |
@@ -252,6 +253,7 @@ drift red. Regenerate after any registry change:
 | paperless | paperless | 2892 | none | paperless | 2 | /mnt/pool/services/paperless/export |
 | paperless-consumer | — | — | none | paperless-consumer | — | — |
 | paperless-db | — | — | none | paperless-db | — | /mnt/pool/backups/paperless |
+| paperless-facts | paperless-facts | 8124 | protected | paperless-facts | 2 | — |
 | paperless-gpt | — | 8106 | none | paperless-gpt | 1 | — |
 | paperless-scheduler | — | — | none | paperless-scheduler | — | — |
 | paperless-task-queue | — | — | none | paperless-task-queue | — | — |
@@ -279,11 +281,12 @@ drift red. Regenerate after any registry change:
 | storage-history | — | — | none | storage-history | — | /mnt/pool/backups/restic-storage-history |
 | storbi | storbi | 8494 | protected | storbi | 2 | — |
 | summit-planner | summit-planner | 7612 | plain | summit-planner.service | 1 | /mnt/pool/backups/summit-planner |
-| system-health | — | — | none | system-health | 44 | — |
+| system-health | — | — | none | system-health | 45 | — |
 | systemd-graph | graph | 8847 | plain | systemd-graph | 1 | — |
 | systemd-timer-monitor | timers | — | none | systemd-timer-monitor | 1 | — |
 | taskchampion-sync-server | tasks | 10222 | none | taskchampion-sync-server | — | — |
 | tasks | tasks | 10222 | — | — | — | — |
+| television-dashboard | tv | 8125 | plain | television-dashboard | 2 | — |
 | tika | — | — | none | tika | — | — |
 | timesheets | timesheets | 8109 | protected | timesheets | 2 | /mnt/pool/backups/timesheets |
 | tq-agent-pool | — | — | none | tq-agent-pool | 1 | — |

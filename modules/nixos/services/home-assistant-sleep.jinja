@@ -3,55 +3,85 @@
     instance's custom_templates directory and imports it as
     `{% import 'sleep.jinja' as sleep %}`.
 
-    Times are epoch seconds unless a name says otherwise; clocks are
-    "HH:MM:SS" strings in the instance's time zone, which compare as text. A
-    macro answers JSON text: the caller applies `from_json`. Every macro is a
-    pure function of its arguments, except that `clock` reads `now()` for the
-    time zone alone and `observe` reads the live state.
+    Times are epoch seconds; a time that is not known is none. A macro answers
+    JSON text: the caller applies `from_json`. Every macro is a pure function
+    of its arguments, except that `observe` reads the live state.
+
+    Nothing here reads a clock. The owner has no schedule: a night is what the
+    phone and the desk show, at whatever hour. Three witnesses decide:
+      - the phone's sleep classification (Android's Sleep API): a confidence
+        from 0 to 100 with the light and the motion it saw
+      - what the phone does: its screen, its lock, its foreground app, where
+        it is, whether it moves
+      - the desk (sensor.desk_input_age): the last key, pointer move or scroll
+        on the host's seat. Work over SSH is not seen (the witness says why)
 
     The sleep state (input_select.<person>_sleep) has three values:
       awake     the default. It becomes settling when the phone has been quiet
-                for `settle` minutes inside the night window, at home, with no
-                display of the house showing and the companion app reporting.
-      settling  a quiet period that may be a night. Its start is the bedtime,
-                which moves forward whenever the phone is unlocked or changes
-                its app again; `confirm` minutes without that make it asleep.
-                A use of the phone ends it without an event.
-      asleep    the house's working definition of sleep: the phone has not been
-                unlocked, nor changed its app, for `confirm` minutes. An
-                unlock, a screen on for two minutes or leaving home at or
-                after the earliest wake time is the wake-up; anything else that
-                shows the phone in use only returns to awake. At the day start
-                it returns to awake without a wake-up time.
+                for `settle` minutes at home, locked and off, with a sleep
+                confidence at or above `confidence`, the companion app still
+                reporting when the quiet began and no input at the desk.
+      settling  a quiet period that may be a night. Its start is the bedtime.
+                `confirm` minutes after the bedtime make it asleep. Any use of
+                the phone, input at the desk, movement or a fresh report that
+                reads awake end it without an event.
+      asleep    the house's working definition of sleep. Use of the phone does
+                not end it at once: an alarm glanced at and forgotten is not a
+                morning. The use opens an episode. A report that arrives since
+                the episode began and reads awake ends it at once, and so does
+                the phone once it has been quiet again for `arousal` minutes
+                and then reads awake; the wake-up is at the time the episode
+                began. Anything else was an arousal and is forgotten. Input at the desk and walking end it
+                at once, since nobody asleep types or walks. Leaving ends it
+                too, once the phone has been away for `away` minutes (its
+                location flaps for seconds at night), and a period longer
+                than `longest` ends without one: the phone was left behind.
 
     A restart of Home Assistant is not an event: every entity is written again
     when the instance starts, so a change stamped within two minutes of the
     start is ignored and the phone is unknown until it reports or changes.
 -#}
 
-{#- The local clock of an epoch time, "HH:MM:SS". -#}
-{% macro clock(at) -%}
-{{ as_datetime(at).astimezone(now().tzinfo).strftime("%H:%M:%S") }}
+{#- Whole minutes between two epoch times, -1 when the earlier one is not
+    known (so that every comparison with a threshold reads false). -#}
+{% macro minutes(later, earlier) -%}
+{{ ((later - earlier) / 60) | round(0) | int if earlier is not none else -1 }}
+{%- endmacro %}
+
+{#- 1 when the time lies after the bedtime, which the helper holds in whole
+    seconds (a use counts from one whole second after it), else 0. A macro
+    answers text, so every caller reads it as a number. -#}
+{% macro after_bedtime(o, x) -%}
+{{ 1 if x is not none and o.bedtime is not none and x >= o.bedtime + 1 else 0 }}
 {%- endmacro %}
 
 {#- What the instance knows right now, as the tick reads it. `phone` is the
-    entity id part of the phone and `person` the prefix of the sleep
-    entities. `known` is false while a phone entity is missing, unknown or
-    unavailable; nothing is decided then. `stamps` are the last changes of
-    the phone's screen, brightness, lock and foreground app: the latest is
-    when the phone went quiet. `use_stamps` are the ones a notification
-    cannot move, an unlock or a new foreground app. `feed` is when the
-    companion app last reported anything. A stamp that is not later than the
-    instance start is a write of the start and is left out. -#}
-{% macro observe(phone, person) -%}
+    entity id part of the phone, `person` the prefix of the sleep entities
+    and `desk` the sensor of the seconds since the last input at the desk.
+    `known` is false while a phone entity is missing, unknown or unavailable;
+    nothing is decided then. `stamps` are the last changes of the phone's
+    lock, screen, brightness and foreground app: the latest is when the phone
+    went quiet. `use_stamps` are the lock, the screen and the app, which a
+    notification moves at most for seconds. `feed` is when the companion app
+    last reported anything. `confidence` is the sleep confidence of the
+    newest report, `confidence_at` when it came and `light` what it saw.
+    `desk` holds when the last input was (`at`) and when the current run of
+    input began (`burst`), both none while the witness has seen nothing or is
+    not running. `stirred` is the first evidence of an episode that is open.
+    A stamp that is not later than the instance start is a write of the
+    start and is left out. -#}
+{% macro observe(phone, person, desk) -%}
 {% set locked = "binary_sensor." ~ phone ~ "_device_locked" %}
 {% set screen = "binary_sensor." ~ phone ~ "_interactive" %}
 {% set brightness = "sensor." ~ phone ~ "_screen_brightness" %}
 {% set app = "sensor." ~ phone ~ "_last_used_app" %}
 {% set feed = "sensor." ~ phone ~ "_last_update_trigger" %}
 {% set zone = "device_tracker." ~ phone %}
+{% set confidence = "sensor." ~ phone ~ "_sleep_confidence" %}
+{% set activity = "sensor." ~ phone ~ "_detected_activity" %}
 {% set state = "input_select." ~ person ~ "_sleep" %}
 {% set bedtime = "input_datetime." ~ person ~ "_bedtime" %}
+{% set stirred = "input_number." ~ person ~ "_sleep_stirred" %}
 {% set witness = "sensor." ~ person ~ "_sleep_instance" %}
 {% set needed = [locked, screen, brightness, app, feed, zone] %}
 {% set known = (needed | reject("has_value") | list | count) == 0 %}
@@ -59,89 +89,163 @@
 {% set parsed = states(bedtime) | as_datetime if bedtime is has_value else none %}
 {% set stored = parsed | as_local if parsed is not none else none %}
 {%- set stamps = [states[locked].last_changed, states[screen].last_changed, states[brightness].last_changed, states[app].last_changed] %}
-{%- set use_stamps = [states[locked].last_changed, states[app].last_changed] %}
+{%- set use_stamps = [states[locked].last_changed, states[screen].last_changed, states[app].last_changed] %}
 {%- set reported = as_timestamp(states[feed].last_updated) %}
+{%- set activity_state = states(activity) if activity is has_value else none %}
+{%- set activity_at = as_timestamp(states[activity].last_changed) if activity_state is not none else none %}
+{%- set moving_states = ["on_foot", "walking", "running", "on_bicycle", "in_vehicle"] %}
+{%- set episode = states(stirred) | float(0) if stirred is has_value else 0 %}
+{%- set desk_age = states(desk) | float(none) if desk is has_value else none %}
 {{ {
   "at": as_timestamp(now()),
   "state": states(state) if state is has_value else "awake",
   "known": known,
   "bedtime": as_timestamp(stored) if stored is not none else none,
+  "stirred": episode if episode > 0 else none,
   "stamps": (stamps | map("as_timestamp") | select("gt", started + 120) | list) if known else [],
   "use_stamps": (use_stamps | map("as_timestamp") | select("gt", started + 120) | list) if known else [],
   "feed": reported if known and reported > started + 120 else none,
   "screen": states(screen) if known else "unknown",
+  "locked": states(locked) if known else "unknown",
   "zone": states(zone) if known else "unknown",
-  "monitor": states("sensor.monitor_state")
+  "zone_at": as_timestamp(states[zone].last_changed) if known else none,
+  "desk": {
+    "at": (as_timestamp(now()) - desk_age) | round(0) if desk_age is not none else none,
+    "burst": state_attr(desk, "burst_since") | int(none) if desk is has_value else none
+  },
+  "confidence": states(confidence) | int(none) if confidence is has_value else none,
+  "confidence_at": as_timestamp(states[confidence].last_updated) if confidence is has_value else none,
+  "light": state_attr(confidence, "light") | int(none) if confidence is has_value else none,
+  "moving": activity_state in moving_states and activity_at is not none and activity_at > started + 120,
+  "activity_at": activity_at
 } | tojson }}
 {%- endmacro %}
 
-{#- The minute verdict. `o` is an observation and `p` the thresholds: settle
-    and confirm in minutes, night_start, earliest and day as clocks. Answers
-    a dict whose `decision` is none, settle, bedtime, asleep, interrupted or
-    day; `bedtime` is the time to record as the bedtime, or as the wake-up
-    time of an interrupted night; and, for the trace, the minutes the phone
-    has been quiet and since the bedtime and since the companion app
-    reported. -#}
+{#- Whether the phone's newest report reads awake, whatever its age: a
+    confidence at or below `awake` (after a real wake-up the phone reports 2
+    to 21; the dips inside a night stay above 40) or light of 4 and more (a
+    lamp or daylight; a phone by a sleeper sees 1). A phone lying still in a
+    lit room reports up to 85 with light, so the confidence alone would let
+    an evening in a lit room begin a period every other minute. -#}
+{% macro reads_awake(o, p) -%}
+{{ 1 if (o.confidence is not none and o.confidence <= p.awake) or (o.light is not none and o.light >= 4) else 0 }}
+{%- endmacro %}
+
+{#- 1 when the newest report reads awake and is newer than `ref`. A report
+    that predates the evidence says nothing: the alarm glanced at one night
+    was followed by no report for hours. -#}
+{% macro report_reads_awake(o, p, ref) -%}
+{{ 1 if o.confidence_at is not none and ref is not none and o.confidence_at >= ref and (reads_awake(o, p) | int) == 1 else 0 }}
+{%- endmacro %}
+
+{#- The minute verdict. `o` is an observation and `p` the thresholds: settle,
+    confirm, arousal, away, announce_after and longest in minutes;
+    confidence and awake from 0 to 100. Answers a dict whose `decision` is none, settle,
+    awake, asleep, stirred, arousal, wake or stale. `bedtime` is the time to
+    record as the bedtime; `stirred` the time to record for the episode, and
+    0 to forget it; for a wake, `wake` is the wake-up time, `source` what
+    ended the period (phone, desk, motion or left) and `minutes` its length.
+    For the trace it also carries the minutes the phone has been quiet, in
+    bed and since the last input at the desk, and the confidence. -#}
 {% macro tick(o, p) -%}
-{% set at = as_datetime(o.at) %}
-{% set now_clock = clock(at) %}
-{% set values = o.stamps | select("ne", none) | select("gt", 0) | list %}
+{% set t = o.at %}
+{#- When the witnesses went quiet: the last change of the phone and the last
+    input at the desk (none while the desk witness has seen nothing or is not
+    running). The bedtime is this time, so no input at the desk can lie after
+    it and end the settling it began. -#}
+{% set values = (o.stamps + [ o.desk.at ]) | select("ne", none) | select("gt", 0) | list %}
 {% set since = values | max if values else none %}
-{% set used = o.use_stamps | select("ne", none) | select("gt", 0) | list %}
-{% set used_since = used | max if used else none %}
-{% set quiet = ((at - as_datetime(since)).total_seconds() / 60) | round(0) if since is not none else none %}
-{% set feed = ((at - as_datetime(o.feed)).total_seconds() / 60) | round(0) if o.feed is not none else none %}
-{% set bedtime = o.bedtime if o.bedtime is not none else since %}
-{% set in_bed = ((at - as_datetime(bedtime)).total_seconds() / 60) | round(0) if bedtime is not none else none %}
-{#- The bedtime helper holds whole seconds, so the quiet start it was cut
-    from is a fraction of a second newer than the bedtime on record: a use
-    counts from one whole second after it, or no night would ever confirm
-    (the scratch instance of 2026-12-17 stayed settling for good). -#}
-{% set used_since_bedtime = used_since is not none and o.bedtime is not none and used_since >= o.bedtime + 1 %}
-{% set night = now_clock >= p.night_start or now_clock < "12:00:00" %}
-{% set day = now_clock >= p.day and now_clock < p.night_start %}
+{% set uses = o.use_stamps | select("ne", none) | select("gt", 0) | list %}
+{% set used_since = uses | max if uses else none %}
+{% set quiet = minutes(t, since) | int %}
+{% set feed = minutes(t, o.feed) | int %}
+{% set in_bed = minutes(t, o.bedtime) | int %}
+{% set desk_idle = minutes(t, o.desk.at) | int %}
+{% set used = after_bedtime(o, used_since) | int %}
+{% set typed = after_bedtime(o, o.desk.at) | int %}
+{% set walked = o.moving and after_bedtime(o, o.activity_at) | int %}
+{#- The phone's location flaps to away for seconds at night (seven times in one night, 2026-12-19): away is leaving once it holds. -#}
+{% set away = o.zone != "home" and minutes(t, o.zone_at) | int >= p.away %}
+{% set left = away and after_bedtime(o, o.zone_at) | int %}
 {% set decision = "none" %}
 {% set recorded = none %}
-{% if day and o.state != "awake" %}
-  {% set decision = "day" %}
-{% elif o.state == "awake" %}
-  {#- Settle: the night window, the phone home and off, no display showing,
-      the quiet minutes reached, and the companion app reporting when the
-      quiet period began (a silent feed is no evidence of a quiet phone). -#}
-  {% if night and o.known and o.screen != "on" and o.zone != "not_home" and o.monitor != "showing"
-        and quiet is not none and quiet >= p.settle and feed is not none and feed <= p.settle + 5 %}
+{% set episode = none %}
+{% set woke = none %}
+{% set source = "phone" %}
+{% if o.state == "awake" %}
+  {#- Settle: at home, locked and off, not moving; the quiet minutes reached
+      by the phone and the desk alike (a desk that is not running says
+      nothing); the companion app reporting when the quiet period began (a
+      silent feed is no evidence of a quiet phone); and the phone's own
+      classification at or above the threshold and not reading awake. -#}
+  {% if o.known and o.zone == "home" and o.screen == "off" and o.locked == "on" and not o.moving
+        and since is not none and quiet >= p.settle
+        and o.feed is not none and feed <= p.settle + 5
+        and o.confidence is not none and o.confidence >= p.confidence and (reads_awake(o, p) | int) == 0 %}
     {% set decision = "settle" %}
     {% set recorded = since %}
   {% endif %}
-{% elif o.state == "settling" and (quiet is none or quiet >= p.settle) %}
-  {% if used_since_bedtime %}
-    {#- Unlocked, or a new foreground app, since the recorded bedtime: the
-        quiet period began again later, so the bedtime moves to its start.
-        Without a stamp since the instance start (a restart inside a
-        settling night) the phone is unread, which is not a use: the
-        recorded bedtime stands. -#}
-    {% set decision = "bedtime" %}
-    {% set recorded = since %}
-  {% elif o.bedtime is not none and in_bed >= p.confirm
-        and (clock(o.bedtime) >= p.night_start or clock(o.bedtime) < p.earliest) %}
-    {#- Only a night is confirmed: one that began between the night start and
-        the earliest wake time. A late morning or a lunch without the phone
-        stays a quiet period and ends without a word. -#}
+{% elif o.state == "settling" %}
+  {% if not o.known or o.screen == "on" or o.locked != "on" or o.moving
+        or used or typed or away or report_reads_awake(o, p, o.bedtime) | int %}
+    {#- The phone in use, the desk in use, the phone gone or moving, or a
+        report that reads awake: the quiet period is over without an event. -#}
+    {% set decision = "awake" %}
+  {% elif o.bedtime is not none and in_bed >= p.confirm %}
     {% set decision = "asleep" %}
   {% endif %}
-{% elif o.state == "asleep" and used_since_bedtime %}
-  {#- The phone was unlocked, or changed its app, since the bedtime: the night
-      is over. The use itself was not an event, so this wakes nobody. -#}
-  {% set decision = "interrupted" %}
-  {% set recorded = used_since %}
+{% elif o.state == "asleep" %}
+  {% if o.bedtime is not none and in_bed > p.longest %}
+    {#- No period is this long: the phone was left behind. -#}
+    {% set decision = "stale" %}
+  {% elif left %}
+    {% set decision = "wake" %}
+    {% set woke = o.zone_at if o.zone_at is not none else t %}
+    {% set source = "left" %}
+  {% elif typed or (walked and minutes(t, o.activity_at) | int >= 1) %}
+    {#- Nobody asleep types or walks: the wake-up is now, at the time the
+        input began (the burst, when the witness has it), unless an episode
+        of the phone in use had already opened this waking. -#}
+    {% set began = o.desk.burst if typed and (after_bedtime(o, o.desk.burst) | int) else (o.activity_at if walked else o.desk.at) %}
+    {% set decision = "wake" %}
+    {% set woke = o.stirred if o.stirred is not none and (after_bedtime(o, o.stirred) | int) and o.stirred <= began else began %}
+    {% set source = "desk" if typed else "motion" %}
+  {% elif not used %}
+    {#- No evidence since the bedtime. An open episode whose evidence a
+        start of the instance wiped is forgotten with it. -#}
+    {% if o.stirred is not none %}
+      {% set decision = "arousal" %}
+      {% set episode = 0 %}
+    {% endif %}
+  {% elif o.stirred is not none and o.confidence_at is not none and o.confidence_at >= o.stirred and o.confidence is not none and o.confidence <= p.awake %}
+    {#- The phone reports awake since the episode began: after a real wake-up
+        its confidence drops to 21 and below within two minutes, while a brief
+        use dips to 44 at the lowest. The wake-up, at the time the episode
+        began, without waiting for the quiet. -#}
+    {% set decision = "wake" %}
+    {% set woke = o.stirred %}
+  {% elif minutes(t, used_since) | int >= p.arousal %}
+    {#- The phone has been quiet for the arousal minutes since its last use.
+        An episode is open: judged now. In use, gone, or a fresh report that
+        reads awake: the wake-up, at the time the episode began. Else an
+        arousal, and the episode is forgotten. Without an open episode the
+        evidence is old and was judged already. -#}
+    {% if o.stirred is not none %}
+      {% if o.screen == "on" or o.locked != "on" or away or report_reads_awake(o, p, used_since) | int %}
+        {% set decision = "wake" %}
+        {% set woke = o.stirred %}
+      {% else %}
+        {% set decision = "arousal" %}
+        {% set episode = 0 %}
+      {% endif %}
+    {% endif %}
+  {% elif o.stirred is none %}
+    {#- A new episode: its first evidence is a candidate wake-up time. An
+        episode that is open takes the evidence that follows without moving
+        that time: one waking may use the phone twice. -#}
+    {% set decision = "stirred" %}
+    {% set episode = used_since %}
+  {% endif %}
 {% endif %}
-{{ {"decision": decision, "bedtime": recorded, "quiet": quiet, "in_bed": in_bed, "feed": feed} | tojson }}
-{%- endmacro %}
-
-{#- The verdict for a use of the phone, or leaving home, while settling or
-    asleep. A quiet period that is not confirmed yet ends silently: a lunch
-    break without the phone must not greet the afternoon. Only asleep can
-    become wake, at or after the earliest wake time. -#}
-{% macro wake(o, p) -%}
-{{ {"decision": "wake" if o.state == "asleep" and clock(o.at) >= p.earliest else "awake"} | tojson }}
+{{ {"decision": decision, "bedtime": recorded, "stirred": episode, "wake": woke, "source": source, "minutes": in_bed, "quiet": quiet, "in_bed": in_bed, "desk": desk_idle, "feed": feed, "confidence": o.confidence} | tojson }}
 {%- endmacro %}
