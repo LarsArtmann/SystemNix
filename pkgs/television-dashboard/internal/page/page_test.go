@@ -161,3 +161,73 @@ func TestTheScreenNeverScrollsAtTelevisionSizes(t *testing.T) {
 		}
 	}
 }
+
+// The browser of the television is Chrome 87 (webOS 6.5.3), and nothing loads
+// the page on an engine that old but the set. The lists name interfaces of
+// the script and features of the stylesheet that came after that engine: a
+// line that uses one fails the build instead of the screen. They are a floor,
+// not a proof that the page works on the set; what the set showed is written
+// in its runbook.
+func TestThePageNeedsNothingNewerThanTheSet(t *testing.T) {
+	script := text(t, "app.js") + text(t, "index.html")
+	for _, newer := range []struct{ what, token string }{
+		{"Array.prototype.at", ".at("},
+		{"Object.hasOwn", "Object.hasOwn"},
+		{"structuredClone", "structuredClone"},
+		{"findLast and findLastIndex", "findLast"},
+		{"crypto.randomUUID", "randomUUID"},
+		{"AbortSignal.timeout", "AbortSignal.timeout"},
+		{"AbortSignal.any", "AbortSignal.any"},
+		{"toSorted, toReversed and toSpliced", ".toSorted("},
+		{"Object.groupBy and Map.groupBy", ".groupBy("},
+		{"Promise.withResolvers", "Promise.withResolvers"},
+		{"Promise.try", "Promise.try"},
+		{"Array.fromAsync", "fromAsync"},
+		{"URL.canParse and URL.parse", "URL.canParse"},
+		{"RegExp.escape", "RegExp.escape"},
+		{"the popover of an element", "showPopover"},
+		{"the scrollend event", "scrollend"},
+		{"an element that is inert", " inert"},
+	} {
+		if strings.Contains(script, newer.token) {
+			t.Errorf("the page uses %s (%s), and the browser of the set does not have it", newer.what, newer.token)
+		}
+	}
+
+	stylesheet := text(t, "app.css")
+	for _, newer := range []struct{ what, token string }{
+		{"the selector :has()", ":has("},
+		{"the selectors :is() and :where()", ":is("},
+		{"the selectors :is() and :where()", ":where("},
+		{"aspect-ratio", "aspect-ratio"},
+		{"a container query", "@container"},
+		{"a container query", "container-type"},
+		{"a cascade layer", "@layer"},
+		{"the units of the small and the large viewport", "dvh"},
+		{"the units of the small and the large viewport", "svh"},
+		{"the units of the small and the large viewport", "lvh"},
+		{"color-mix()", "color-mix("},
+		{"oklch()", "oklch("},
+		{"oklab()", "oklab("},
+		{"a scope", "@scope"},
+		{"text-wrap", "text-wrap"},
+		{"subgrid", "subgrid"},
+		{"scrollbar-gutter", "scrollbar-gutter"},
+		{"scrollbar-width", "scrollbar-width"},
+		{"scrollbar-color", "scrollbar-color"},
+		{"accent-color", "accent-color"},
+		{"the rotate property", "rotate:"},
+		{"the scale property", "scale:"},
+		{"the translate property", "translate:"},
+		{"light-dark()", "light-dark("},
+		{"a starting style", "@starting-style"},
+		{"field-sizing", "field-sizing"},
+		{"an anchor", "anchor-name"},
+		{"shape()", "shape("},
+		{"text-box-trim", "text-box"},
+	} {
+		if strings.Contains(stylesheet, newer.token) {
+			t.Errorf("the stylesheet uses %s (%s), and the browser of the set does not have it", newer.what, newer.token)
+		}
+	}
+}
