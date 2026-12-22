@@ -7,14 +7,17 @@
 #
 #   1. Enabled: a oneshot unit whose command is the compare script, heard
 #      when it fails, a timer of ten minutes under the tree's hardening.
-#   2. The script names the generation's apply script, the host and the key.
+#   2. The script names the generation's apply script and the host, and takes
+#      the key from the credentials of the unit: no path under /home reaches
+#      the unit (it runs under a user of its own; the real start of the unit
+#      is tests/test-television-hook-vm.nix).
 #   3. Disabled: no unit, no timer.
-#   4. The options reach the timer and the script.
+#   4. The options reach the timer and the credentials.
 #   5. The build: the hook of the generation keeps the interpreter of the
 #      television (its first line is #!/bin/sh and it names no store path),
 #      and the script passes a set that carries the generation, leaves a set
-#      that does not answer alone, applies one that differs once, and fails
-#      when that apply fails.
+#      that does not answer alone, applies one that differs once, fails
+#      when that apply fails, and refuses to run without its credentials.
 {
   pkgs,
   inputs,
@@ -111,7 +114,7 @@ let
     }
     {
       name = "under-the-hardening";
-      msg = "the unit must run under the tree's hardening with the owner's key readable, got ${
+      msg = "the unit must run under the tree's hardening, got ${
         lib.generators.toPretty { } {
           noNewPrivileges = sc.NoNewPrivileges or null;
           protectHome = sc.ProtectHome or null;
@@ -122,25 +125,45 @@ let
       }";
       ok =
         (sc.NoNewPrivileges or null) == true
-        && (sc.ProtectHome or null) == "read-only"
-        && (sc.ProtectSystem or null) != null
-        && (sc.ProtectSystem or null) != false
+        && (sc.ProtectHome or null) == true
+        && (sc.ProtectSystem or null) == "strict"
         && (sc.MemoryMax or "") == "256M"
         && (sc.Restart or "no") == "no";
     }
     {
+      name = "the-key-is-a-credential-of-a-user-of-its-own";
+      msg = "the unit must run under a dynamic user and load the two halves of the key as credentials, got ${
+        lib.generators.toPretty { } {
+          dynamicUser = sc.DynamicUser or null;
+          loadCredential = sc.LoadCredential or null;
+          capabilityBoundingSet = sc.CapabilityBoundingSet or null;
+          user = sc.User or null;
+        }
+      }";
+      ok =
+        (sc.DynamicUser or null) == true
+        && (sc.LoadCredential or [ ]) == [
+          "ssh_key:/home/lars/.ssh/id_ed25519"
+          "ssh_key.pub:/home/lars/.ssh/id_ed25519.pub"
+        ]
+        && (sc.CapabilityBoundingSet or [ "x" ]) == [ ]
+        && !(sc ? User);
+    }
+    {
       name = "no-key-path-on-the-command-line";
-      msg = "the command line must be the script alone (the key's path lives inside it)";
-      ok = builtins.match ".*/home/.*" (builtins.unsafeDiscardStringContext execStart) == null;
+      msg = "the command line must be the script alone, and the script must name no path under /home";
+      ok =
+        builtins.match ".*/home/.*" (builtins.unsafeDiscardStringContext execStart) == null
+        && !lib.hasInfix "/home/" script;
     }
     {
       name = "script-names-the-generation-and-the-set";
-      msg = "the script must call television-apply --check with the host and the key, and know its line for a set that is off";
+      msg = "the script must call television-apply --check with the host and the credential, and know its line for a set that is off";
       ok =
         lib.hasInfix "television-apply" script
         && lib.hasInfix "--check" script
         && lib.hasInfix ''--host "${host}"'' script
-        && lib.hasInfix ''--identity "/home/lars/.ssh/id_ed25519"'' script
+        && lib.hasInfix ''--identity "$CREDENTIALS_DIRECTORY/ssh_key"'' script
         && lib.hasInfix "no SSH answer from" script;
     }
     {
@@ -151,11 +174,15 @@ let
         && !(disabled.systemd.timers ? television-hook);
     }
     {
-      name = "options-reach-timer-and-script";
-      msg = "interval = 7min and host = 10.9.8.7 must reach the timer and the script";
+      name = "options-reach-timer-credentials-and-script";
+      msg = "interval = 7min, host = 10.9.8.7 and the key must reach the timer, the credentials and the script";
       ok =
         (other.systemd.timers.television-hook.timerConfig.OnUnitActiveSec or null) == "7min"
-        && lib.hasInfix ''--host "10.9.8.7"'' otherScript;
+        && lib.hasInfix ''--host "10.9.8.7"'' otherScript
+        && (other.systemd.services.television-hook.serviceConfig.LoadCredential or [ ]) == [
+          "ssh_key:/home/lars/.ssh/id_ed25519"
+          "ssh_key.pub:/home/lars/.ssh/id_ed25519.pub"
+        ];
     }
     {
       name = "branches-distinct";
@@ -220,13 +247,18 @@ if failed == [ ] then
       FAKE
       chmod 755 "$TMPDIR/fake/bin/television-apply"
 
+      # The credentials of the unit, as systemd hands them to the script.
+      mkdir -p "$TMPDIR/credentials"
+      : > "$TMPDIR/credentials/ssh_key"
+      : > "$TMPDIR/credentials/ssh_key.pub"
+
       run() {
         # run <mode>: one run of the unit's script with the fake in place.
         : > "$TMPDIR/calls"
         status=0
-        TELEVISION_APPLY="$TMPDIR/fake/bin/television-apply" CALLS="$TMPDIR/calls" FAKE_MODE="$1" "$compare" > "$TMPDIR/out" 2>&1 || status=$?
+        CREDENTIALS_DIRECTORY="$TMPDIR/credentials" TELEVISION_APPLY="$TMPDIR/fake/bin/television-apply" CALLS="$TMPDIR/calls" FAKE_MODE="$1" "$compare" > "$TMPDIR/out" 2>&1 || status=$?
       }
-      expected="--check --host ${host} --identity /home/lars/.ssh/id_ed25519"
+      expected="--check --host ${host} --identity $TMPDIR/credentials/ssh_key"
 
       # A set that carries the generation: one read, a pass.
       run same
@@ -244,7 +276,7 @@ if failed == [ ] then
       run differs
       test "$status" = 0
       test "$(cat "$TMPDIR/calls")" = "$expected
-      --host ${host} --identity /home/lars/.ssh/id_ed25519"
+      --host ${host} --identity $TMPDIR/credentials/ssh_key"
       grep -q "applying it" "$TMPDIR/out"
 
       # An apply that fails fails the unit.
@@ -253,7 +285,15 @@ if failed == [ ] then
       test "$(wc -l < "$TMPDIR/calls")" = 2
       grep -q "a write failed" "$TMPDIR/out"
 
-      echo "television-hook eval test: all cases OK, the script's four legs run against the fake"
+      # Without the credentials of the unit the script refuses and calls nothing.
+      : > "$TMPDIR/calls"
+      status=0
+      TELEVISION_APPLY="$TMPDIR/fake/bin/television-apply" CALLS="$TMPDIR/calls" FAKE_MODE=same env -u CREDENTIALS_DIRECTORY "$compare" > "$TMPDIR/out" 2>&1 || status=$?
+      test "$status" != 0
+      test ! -s "$TMPDIR/calls"
+      grep -q "carries no credentials" "$TMPDIR/out"
+
+      echo "television-hook eval test: all cases OK, the script's five legs run against the fake"
       touch $out
     ''
 else
