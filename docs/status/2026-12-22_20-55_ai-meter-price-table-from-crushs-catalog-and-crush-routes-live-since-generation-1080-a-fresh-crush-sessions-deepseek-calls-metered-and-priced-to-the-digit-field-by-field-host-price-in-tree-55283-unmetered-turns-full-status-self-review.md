@@ -34,6 +34,8 @@
 
 The tree now derives the table from what crush itself uses: the two catwalk snapshots that the `crush-config` input carries (`modules/home-manager/catwalk/zai.json` and `synthetic.json`). One model joins when the input floats. The owner's "why can't we be smarter" is answered by that; "did not get tracked at all" by the routes.
 
+**Both causes were diagnosed before.** `docs/status/2026-12-03_11-54_ai-meter-synthetic-deepseek-unmetered-diagnosis-status.md` answered the same question on 2026-12-03 with the same two causes and named the fix (a `provider add synthetic` line inside the meter gate, a price row), and carried it as not started; its queue row was never minted because it waited on an owner question. The hole stayed open for eighteen more days. That report carries the annotation today.
+
 ## b. Evidence
 
 **The census** (2026-12-21, 309 session stores under `~/.local/share/crush` and the project `.crush` directories, assistant messages with a `synthetic` model id, 2026-11-12 to 2026-12-21): 55,283.
@@ -110,4 +112,5 @@ Deliberately not harvested:
 - **Answered**: the question asked why models needed a manual row and why DeepSeek through synthetic was not tracked; both causes are named with evidence, both are closed on master, and the routing one is proven live by a call through the real path with a cost that matches the catalog to the digit.
 - **Not overclaimed**: the per-field host price is called in tree, not live; the old sessions are named as still direct; the census is called counted, not priced; the Hydra attribution carries its inference.
 - **A slip of this session**: the runbook claimed the per-field behaviour eleven hours before the module of the main tree had it. It is corrected, and the lesson is recorded.
+- **Found late**: the 2026-12-03 report had diagnosed both causes and proposed the row; the todo gate listed it as unharvested on the evening of the second day, not the status-report pre-read at the start. It is cited above and annotated.
 - **What I would check next**: the first crush session restarted after generation 1080 that uses DeepSeek heavily, in the dashboard's `Spend Rate by Model` under `syn:small:text` and `hf:deepseek-ai/DeepSeek-V4.1-Flash-1017`.
