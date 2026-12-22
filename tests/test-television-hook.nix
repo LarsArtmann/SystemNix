@@ -27,8 +27,7 @@ let
   lib = inputs.nixpkgs.lib;
 
   hook =
-    (import ../modules/nixos/services/television-hook.nix { })
-    .flake.nixosModules.television-hook;
+    (import ../modules/nixos/services/television-hook.nix { }).flake.nixosModules.television-hook;
 
   dnsLocal = import ../platforms/common/dns-local.nix;
 
@@ -143,11 +142,12 @@ let
       }";
       ok =
         (sc.DynamicUser or null) == true
-        && (sc.LoadCredential or [ ]) == [
-          "ssh_key:/home/lars/.ssh/id_ed25519"
-          "ssh_key.pub:/home/lars/.ssh/id_ed25519.pub"
-        ]
-        # No capability at all: the module system renders the empty set as an empty string.
+        &&
+          (sc.LoadCredential or [ ]) == [
+            "ssh_key:/home/lars/.ssh/id_ed25519"
+            "ssh_key.pub:/home/lars/.ssh/id_ed25519.pub"
+          ]
+        # No capability at all: harden names the empty set as an empty string.
         && (sc.CapabilityBoundingSet or "kept") == ""
         && !(sc ? User);
     }
@@ -171,9 +171,7 @@ let
     {
       name = "disabled-no-unit-no-timer";
       msg = "the unit and the timer must not exist when the module is disabled";
-      ok =
-        !(disabled.systemd.services ? television-hook)
-        && !(disabled.systemd.timers ? television-hook);
+      ok = !(disabled.systemd.services ? television-hook) && !(disabled.systemd.timers ? television-hook);
     }
     {
       name = "options-reach-timer-credentials-and-script";
@@ -181,17 +179,16 @@ let
       ok =
         (other.systemd.timers.television-hook.timerConfig.OnUnitActiveSec or null) == "7min"
         && lib.hasInfix ''--host "10.9.8.7"'' otherScript
-        && (other.systemd.services.television-hook.serviceConfig.LoadCredential or [ ]) == [
-          "ssh_key:/run/keys/another"
-          "ssh_key.pub:/run/keys/another.pub"
-        ];
+        &&
+          (other.systemd.services.television-hook.serviceConfig.LoadCredential or [ ]) == [
+            "ssh_key:/run/keys/another"
+            "ssh_key.pub:/run/keys/another.pub"
+          ];
     }
     {
       name = "branches-distinct";
       msg = "the enabled and disabled hosts must resolve to different configurations";
-      ok =
-        enabled.systemd.services ? television-hook
-        && !(disabled.systemd.services ? television-hook);
+      ok = enabled.systemd.services ? television-hook && !(disabled.systemd.services ? television-hook);
     }
   ];
 

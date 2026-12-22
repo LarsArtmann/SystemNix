@@ -4135,6 +4135,37 @@
               touch $out
             '';
 
+        # §31 of the post-deploy battery must never go quiet: a timer
+        # stopped by hand outlives its reason, because a switch restarts
+        # only the units whose text changed (the watch of the television's
+        # boot hook stayed off from 2026-12-22 07:21 while its fix was in
+        # the tree at 08:09; the laptop's runner watch lost ten hours the
+        # same way on 2026-12-19). Drives the SAME
+        # scripts/lib/wanted-timers-probe.sh post-deploy-check.sh sources,
+        # with wiring pins on the battery, the pure verdict table, a fake
+        # systemd tree through stand-ins for systemctl and journalctl, and
+        # a mutation leg.
+        post-deploy-wanted-timers-selftest =
+          pkgs.runCommand "post-deploy-wanted-timers-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.findutils
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.gawk
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-post-deploy-wanted-timers.sh "$scratch/scripts/test-post-deploy-wanted-timers.sh"
+              cp ${root}/scripts/lib/wanted-timers-probe.sh "$scratch/scripts/lib/wanted-timers-probe.sh"
+              cp ${root}/scripts/post-deploy-check.sh "$scratch/scripts/post-deploy-check.sh"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-post-deploy-wanted-timers.sh"
+              touch $out
+            '';
+
         # The PSI emitter's percent semantics must never drift back to
         # fractions (the T4 class: /proc/pressure speaks PERCENT, a 0.50
         # fraction threshold stood red for 8 days; 2026-11-12 fixture).
@@ -4432,6 +4463,13 @@
               assert lib.hasInfix "/var/lib/borg-offsite/.last_success" (execLines svc.ExecStartPost);
               assert execLines svc.EnvironmentFile == envTemplate;
               assert lib.hasSuffix "borg-env" envTemplate;
+              # A stable name in borg's locks: under the unit's PATH python's
+              # uuid.getnode() finds no interface lister and returns a random
+              # MAC per process, so borg's default host id (FQDN and MAC)
+              # changed for every run, a lock left by an interrupted run read
+              # as another host's, and ten nights ended in "Failed to
+              # create/acquire the lock" (2026-12-13 to 12-22).
+              assert (jobUnit.environment.BORG_HOST_ID or "") == sys.config.networking.hostName;
               true;
             offsiteBorg = sys.config.services.offsite-borg;
             # Every declared mount point under a backed-up path must be

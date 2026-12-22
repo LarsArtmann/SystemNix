@@ -185,6 +185,12 @@ if [ "$MODE" = "real" ]; then
   fi
   export BORG_REPO="$repo_line"
   export BORG_PASSCOMMAND="cat /run/secrets/borg_password"
+  # The name of this host in borg's locks, the same one the job unit sets
+  # (BORG_HOST_ID in platforms/nixos/system/backup.nix, pinned by the
+  # module's assertion): borg's default is the FQDN and a MAC address, and
+  # two runs that name the host differently cannot take over each other's
+  # stale lock.
+  export BORG_HOST_ID="${BORG_HOST_ID:-$(hostname -s)}"
   # Same RSH + cache wiring as the job unit (backup.nix): reuse the warm
   # chunk cache so connect timings are realistic, and fail closed on an
   # unpinned host key. -p 23 is load-bearing (scp-form repo string — the

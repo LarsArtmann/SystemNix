@@ -17,7 +17,7 @@
 | The update block             | the marker `/var/luna/preferences/webosbrew_block_updates`                            | LG's firmware updates stay off: an update can remove root                                                                                       |
 | The pairing record           | the television's pairing store, kind `com.webos.secondscreen.gateway.clientprofile:1` | One record for Home Assistant, `vendorId systemnix`, made by the pairing step over SSH (LG's own records stay untouched)                        |
 | The pairing step             | `home-assistant-television-pair.service` (+ timer, every 10 min)                      | Pairs the television with Home Assistant without a prompt on the screen and seeds its config entry                                              |
-| The hook watch | `television-hook.service` (+ timer, every 10 min) on evo-x2, under a user of its own | The set compared with the running generation; a difference is applied from evo-x2, a set that does not answer is left alone |
+| The hook watch               | `television-hook.service` (+ timer, every 10 min) on evo-x2, under a user of its own  | The set compared with the running generation; a difference is applied from evo-x2, a set that does not answer is left alone                     |
 
 The television runs no Nix: the files it needs live in this tree and are put there by one script.
 

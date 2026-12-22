@@ -184,6 +184,10 @@ grep -c 'Offsite Borg Job Service' /etc/gatus-config.yaml 2>/dev/null || \
 pgrep -af borg    # MUST be empty (or only unrelated borg) before break-lock
 sudo -E borg break-lock   # with the env block above sourced
 
+# Stale lock of the LOCAL cache (the job names it lock.exclusive): borg
+# cannot take that one over by itself. Recipe under "Notes / gotchas",
+# the bullet "A lock of the local cache that borg never takes over".
+
 # Single-file restore (full restore runbook: docs/services/offsite-borg-restore.md)
 sudo -E borg extract ::evo-x2-<timestamp> home/lars/path/to/file
 
@@ -204,6 +208,8 @@ sudo systemctl start borgbackup-job-hetzner.timer  # release the hold
 root; run ad-hoc borg under `sudo -E` with the env above.)
 
 ## Notes / gotchas
+
+- **A lock of the local cache that borg never takes over (`Failed to create/acquire the lock /mnt/hot/borg/cache/<id>/lock.exclusive (timeout)`, then `A repository already exists` and exit 2 in five seconds).** Found on 2026-12-22: every night from 2026-12-13 to 12-22 ended this way, after a run that started on 2026-12-12 at 06:30:00 was interrupted at 06:31:24 during its cache commit (what interrupted it is not known: no deploy log of that hour, no boot evidence, and the journal of that time is gone). Why borg did not heal it: a lock names its holder by `BORG_HOST_ID`, or by the FQDN and python's `uuid.getnode()` when that is unset; under the unit's PATH python finds no command that lists interfaces and returns a random MAC address for every process (measured 2026-12-22: three calls under the unit's PATH gave three addresses, and the lock named a fourth, `b7:ad:b9:ba:42:58`, held by a pid that is dead), so the old holder reads as another host, and borg treats the lock of another host as held. Since 2026-12-22 (in tree, live with the next deploy) the job sets `BORG_HOST_ID` to the host name, the restore drill sets the same name, and `offsite-borg-positive-render` refuses a job without it. Until that deploy, a lock left by an interrupted run needs the same repair by hand. The repair, in this order: read the roster (`sudo cat /mnt/hot/borg/cache/<id>/lock.roster`), prove its pid dead (`test -d /proc/<pid>`) and that no borg runs (`pgrep -x borg`), move `lock.exclusive` and `lock.roster` out of the cache directory (the ones of 2026-12-12 are kept under `/mnt/hot/borg/stale-locks/2026-12-22-run-of-12-12/` for the owner to delete), then prove the lock free with borg's own class rather than with the job: a Python snippet that adds the site directories named in the shebang wrapper (`grep -o "'/nix/store/[^']*'" …-borgbackup-1.4.5/bin/.borg-wrapped`) and runs `Lock(<cache dir> + "/lock", timeout=2, sleep=0.2).acquire()` and `release()` under the interpreter of that wrapper's first line; `Lock(...)` alone takes nothing, `acquire()` does. Done at 17:57 on 2026-12-22: the probe ended `LockTimeout` before the move and `acquired and released` after it. `txn.active` of the interrupted run stays where it is (borg moves it aside at its next commit). The first real run after the repair is the timer's, at 06:30 on 2026-12-23: read `journalctl -u borgbackup-job-hetzner.service --since 06:29` after it.
 
 - **Why the placeholder repo lives in the unit, not sops only**: the nixpkgs
   job needs a static `repo`; the rendered `BORG_REPO` from the

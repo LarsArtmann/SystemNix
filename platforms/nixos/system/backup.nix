@@ -218,6 +218,19 @@ in
             drill to interpolate at build time; see docs/todo/storage.md).
           '';
         }
+        {
+          # The drill and the job unit must name this host the same way in
+          # borg's locks, or neither takes over a lock the other leaves
+          # behind (the job sets BORG_HOST_ID in backup.nix).
+          assertion = lib.hasInfix "BORG_HOST_ID" drillScript;
+          message = ''
+            borg-restore-drill host-id pin: scripts/borg-restore-drill.sh no
+            longer sets BORG_HOST_ID, so the drill names this host by its
+            MAC address while the job unit names it by its host name; add
+            # export BORG_HOST_ID="''${BORG_HOST_ID:-$(hostname -s)}" beside the
+            # drill's BORG_REPO export.
+          '';
+        }
       ];
     }
     (lib.mkIf cfg.enable (
@@ -338,6 +351,16 @@ in
             # (rebuilt on the next run, at WAN-upload cost).
             BORG_CACHE_DIR = "/mnt/hot/borg/cache";
             BORG_CONFIG_DIR = "/mnt/hot/borg/config";
+            # A stable name for this host in borg's locks. Unset, borg names
+            # a host by its FQDN and python's uuid.getnode(); under the
+            # unit's PATH that call finds no command to list interfaces and
+            # returns a random MAC for every process, so a lock left by an
+            # interrupted run read as another host's and was never taken
+            # over: every night from 2026-12-13 to 12-22 ended in "Failed to
+            # create/acquire the lock ... (timeout)". The restore drill sets
+            # the same name (scripts/borg-restore-drill.sh); pinned by
+            # offsite-borg-positive-render.
+            BORG_HOST_ID = config.networking.hostName;
           };
           encryption.mode = "repokey-blake2";
           encryption.passCommand = "cat /run/secrets/borg_password";

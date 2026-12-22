@@ -10,6 +10,7 @@
 #        ./scripts/post-deploy-check.sh --section-26-only   (the kdump capture contract alone)
 #        ./scripts/post-deploy-check.sh --section-29-only   (the display telemetry sampler and Home Assistant's render of it)
 #        ./scripts/post-deploy-check.sh --section-30-only   (Hydra: server, queue runner, evaluator, gauges, dump)
+#        ./scripts/post-deploy-check.sh --section-31-only   (every timer the running generation wants is running)
 set -euo pipefail
 
 DOMAIN="${SYSTEMNIX_DOMAIN:-home.lan}"
@@ -628,8 +629,20 @@ case "${1:-}" in
   if [ "$FAIL" -gt 0 ]; then exit 1; fi
   exit 0
   ;;
+--section-31-only)
+  # The probe library is sourced here as well as in the sources block
+  # below: that block sits under the first live probe.
+  # shellcheck source=scripts/lib/wanted-timers-probe.sh disable=SC1091
+  source "$(dirname "${BASH_SOURCE[0]}")/lib/wanted-timers-probe.sh"
+  echo "=== §31 timers the generation wants (section-only run) ==="
+  wanted_timers_section
+  echo ""
+  echo -e "${GREEN}PASS: $PASS${NC}  ${RED}FAIL: $FAIL${NC}  ${YELLOW}SKIP: $SKIP${NC}  WARN: $WARN${NC}"
+  if [ "$FAIL" -gt 0 ]; then exit 1; fi
+  exit 0
+  ;;
 --section-*-only)
-  echo "no section-only runner for '$1' (supported: --section-26-only, --section-29-only, --section-30-only)" >&2
+  echo "no section-only runner for '$1' (supported: --section-26-only, --section-29-only, --section-30-only, --section-31-only)" >&2
   exit 2
   ;;
 esac
@@ -858,6 +871,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/display-telemetry-probe.sh"
 # post-deploy-hydra-selftest flake check).
 # shellcheck source=scripts/lib/hydra-probe.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/hydra-probe.sh"
+
+# Timers the generation wants: every one of them running (§31; a timer
+# stopped by hand outlives its reason; fixture-tested by
+# scripts/test-post-deploy-wanted-timers.sh + the
+# post-deploy-wanted-timers-selftest flake check).
+# shellcheck source=scripts/lib/wanted-timers-probe.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/wanted-timers-probe.sh"
 
 # --- Infrastructure ---
 check_local "Caddy metrics" "2019" "/metrics" "200" "" 2>/dev/null || true
@@ -3869,6 +3889,18 @@ display_telemetry_section
 # file and the newest dump (lib/hydra-probe.sh).
 echo "=== §30 Hydra CI ==="
 hydra_section "$PORT_HYDRA" "$PORT_HYDRA_QUEUE_RUNNER"
+
+# --- §31 timers the generation wants ---
+# Nothing starts a timer again that a session stopped by hand: not a boot
+# that is still to come, not a switch that leaves its unit as it is, not the
+# deploy that carries what the stop contained. The watch of the television's
+# boot hook was off from 2026-12-22 07:21 past noon while its fix was in the
+# tree at 08:09. The section reads
+# each wanted timer's state and names what is not running (lib/
+# wanted-timers-probe.sh); it starts nothing and fails nothing.
+echo ""
+echo "=== §31 timers the generation wants ==="
+wanted_timers_section
 
 # --- Summary ---
 echo ""
