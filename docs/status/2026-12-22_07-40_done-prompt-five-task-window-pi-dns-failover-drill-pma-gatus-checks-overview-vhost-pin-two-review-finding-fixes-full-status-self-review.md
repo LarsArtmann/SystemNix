@@ -128,8 +128,9 @@ Destinations in brackets. "Row" means an open row exists on both surfaces; NEW m
 
 ## Self-review
 
-- **Forgotten, then caught:** the pins went live at 17:46, between the second dispatch's reads (14:17) and this fill; a report written at 14:33 would have said "not deployed". Every live number above was re-read at 20:53.
-- **Stupid that we do anyway:** two paid dispatches of a done prompt that ended before writing; the skeleton rule kept the artifact and did not keep the analysis, which lived only in the session.
+- **Forgotten, then caught:** the pins went live with generation 1080, deployed at 17:24, between the second dispatch's reads (14:17) and this fill; a report written at 14:33 would have said "not deployed". Every live number above was re-read at 20:53.
+- **Stupid that we do anyway:** two paid dispatches of a done prompt that ended before writing, and a third cut for length at about 21:17 after the rows were written and before the commit was launched; the skeleton rule kept the artifact, not the analysis, which lived only in the session.
+- **The fill landed without its footer.** The lease's deadman was armed for 25 minutes and removed the marker at 21:17:57, while the run was still pre-flighting its commit; the auto-commit daemon then committed the filled report, its index row, the five rows on both surfaces and the CHANGELOG correction in five footless commits between 21:17:59 and 21:18:01 (`955e02b48`, `f7f818a90`, `6532dede7`, `1e2427078`, `f01169d33`), two of them beside another session's lines in `AGENTS.md` and the CHANGELOG. The commit that carries this paragraph is the second one with the footer. For the next run: arm the deadman for 40 minutes, and launch the commit before any gate is run by hand.
 - **Did I lie?** No reading is rounded up: the gate's exit status, the Gatus rows and the PMA gauges are named as unread. The seven deploy attempts are the ones whose logs were opened, not all attempts of the day.
 - **Scope creep:** none. Only documentation moved: this report, its index row, five rows on two surfaces, two status words in the CHANGELOG.
 - **Split brains:** none found. The drill's row and its questions now sit on both surfaces with one wording.
@@ -140,4 +141,4 @@ Destinations in brackets. "Row" means an open row exists on both surfaces; NEW m
 - Commits: `git log --grep 'Task-Queue-ID: <id>'` for the five ids; `git show --stat 10b8a4b47` for the comment fix.
 - Deploys: `/var/log/systemnix-deploys/2026-12-22_{06-43-44,11-46-05,13-26-47,13-54-07,20-29-17,20-39-28,20-53-05}.log`.
 - The hook of the skeleton commit: `~/.cache/tq-done-1a29c408/commit-skeleton.log`.
-- This run's commit is the second one with the footer `000001a29c4087f4bd73492c9fab00000000`; the first is the skeleton, `5fb9771c0`.
+- Commits with the footer `000001a29c4087f4bd73492c9fab00000000`: the skeleton `5fb9771c0` (07:47:16) and the commit that carries the last two bullets of the self-review (after 21:25). The fill itself is in five footless daemon commits of 21:17:59 to 21:18:01: `955e02b48` (this report), `f7f818a90` (`docs/status/README.md`, `docs/todo/pipeline.md`), `6532dede7` (`docs/todo/services.md`), `1e2427078` (`CHANGELOG.md`), `f01169d33` (`TODO_LIST.md`); `git log --grep` on the footer does not find them.
