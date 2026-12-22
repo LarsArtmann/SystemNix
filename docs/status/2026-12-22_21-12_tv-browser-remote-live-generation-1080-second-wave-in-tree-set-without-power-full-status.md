@@ -6,22 +6,24 @@ The state of the browser remote at 21:12 on 2026-12-22, on `50140facb`. Live gen
 
 **In one paragraph.** The module, its selftest, its negative legs, the enable line and the Overview shortcut were ported into the tree at 07:25, proven again in a frozen worktree (the toplevel of all four NixOS hosts, the config gate, the selftest, the count gate, the two fail legs with their control) and deployed at 17:24 after four refusals by the deploy gates. Home Assistant loaded the six scripts, the three helpers, the three `shell_command` services and the dashboard at 17:39, and the client ran inside the unit's sandbox against a set that was off (return code 1 after the connect timeout). The proof on the set could not be made: the set is without power. One defect found live (a call without its field ended in a template error) is fixed in the tree by a second wave that waits for the next deploy. The deploy's smoke test ended with 5 failures out of 243, none of them about Home Assistant or the television.
 
+> **Addendum of 21:50:** the owner turned the set on at 20:52 and ran the remote by hand until 21:14: 25 runs, all finished, the client returned 0 on 14. The proof on the set is made; read the last section.
+
 ## Timeline of the day
 
-| Time | What |
-| --- | --- |
-| 06:40 | The worktree patch moved onto the then HEAD in a second worktree; toplevel of evo-x2 green, the group `hatv` green with its control |
-| 07:22 to 07:25 | Port into the tree; the daemon carried it as `84b0b9649` (five files, 1406 insertions) |
-| 07:40 to 07:58 | `FEATURES.md` row and count, `README.md` count, `CHANGELOG.md` entry, routing row in `AGENTS.md`; all in HEAD by 07:58 |
-| 08:11 | Final proof in the frozen worktree `cb49cb736`: doc-counts, both selftests, config gate, toplevel of evo-x2, rpi3-dns, kaby and broadwell |
-| 11:46 | Deploy refused (exit 12): the guard tripped 279 s before |
-| 13:26 | Deploy refused (exit 12): IO pressure 21 % with the disk busy |
-| 13:54 | Deploy fired from the frozen worktree: the whole battery passed (157 passed, 0 failed, 672 s), then refused at its last re-check: the guard tripped 21 s before |
+| Time           | What                                                                                                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 06:40          | The worktree patch moved onto the then HEAD in a second worktree; toplevel of evo-x2 green, the group `hatv` green with its control                                            |
+| 07:22 to 07:25 | Port into the tree; the daemon carried it as `84b0b9649` (five files, 1406 insertions)                                                                                         |
+| 07:40 to 07:58 | `FEATURES.md` row and count, `README.md` count, `CHANGELOG.md` entry, routing row in `AGENTS.md`; all in HEAD by 07:58                                                         |
+| 08:11          | Final proof in the frozen worktree `cb49cb736`: doc-counts, both selftests, config gate, toplevel of evo-x2, rpi3-dns, kaby and broadwell                                      |
+| 11:46          | Deploy refused (exit 12): the guard tripped 279 s before                                                                                                                       |
+| 13:26          | Deploy refused (exit 12): IO pressure 21 % with the disk busy                                                                                                                  |
+| 13:54          | Deploy fired from the frozen worktree: the whole battery passed (157 passed, 0 failed, 672 s), then refused at its last re-check: the guard tripped 21 s before                |
 | 17:24 to 18:08 | Deploy fired: battery 157 passed; switch at 17:37; profile anchor self-repaired (it still named 1079); boot entry anchored; smoke test 234 passed, 5 failed, 4 skipped; exit 3 |
-| 18:10 to 18:25 | Proof inside Home Assistant; the three services called against the off set; the template error found |
-| 20:17 | Second wave in the tree (`f040f38ce`): missing fields stop with a message; the services answer a call without arguments |
-| 20:50 | Second wave proven in a frozen worktree: config gate builds, scripts render, assertions hold, the control passes |
-| 21:12 | This report; the second wave is not deployed (the guard tripped at 20:39, the box is at load 79) |
+| 18:10 to 18:25 | Proof inside Home Assistant; the three services called against the off set; the template error found                                                                           |
+| 20:17          | Second wave in the tree (`f040f38ce`): missing fields stop with a message; the services answer a call without arguments                                                        |
+| 20:50          | Second wave proven in a frozen worktree: config gate builds, scripts render, assertions hold, the control passes                                                               |
+| 21:12          | This report; the second wave is not deployed (the guard tripped at 20:39, the box is at load 79)                                                                               |
 
 ### a) Fully done
 
@@ -97,3 +99,17 @@ The state of the browser remote at 21:12 on 2026-12-22, on `50140facb`. Live gen
 ## Follow-ups
 
 Harvested at authoring: two queue rows (the Sleep tile lines, the Hydra jobsets) and two library rows (the proof on the set, blocked on the owner; the certificate, a decision), all in `docs/todo/services.md`. The queue stood at 3626 open rows against a cap of 3555 before them; no row was closed by this session today.
+
+## Addendum (21:50): the set was on, and the remote ran on it
+
+Written 38 minutes after the sections above. The owner turned the set on at 20:52 and used the remote by hand until 21:14; this session read the stored traces at 21:35 and touched nothing on the set.
+
+- **25 runs of the six scripts between 20:50:42 and 21:14:07, all finished,** by one account with no parent context (a call from the dashboard or from Developer tools) that this session did not make: `open` 4, `move` 5, `scroll` 4, `click` 5, `key` 5, `type` 2.
+- **The guard worked on the set:** the first run (`open`, 20:50:42, the set still off) stopped in a millisecond with "The television is off or not reachable, so its browser cannot open a page."
+- **The client ran inside Home Assistant 14 times and returned 0 each time** (`move` 5, `scroll` 4, `click` 5): its own line stands in every trace ("1 move frame(s) sent to the television"), a run took 0.76 to 0.93 s, and the service data were the rendered ones (`dx: 10, dy: 0, times: 1` for one step of a move on Travel; `dy: -10, times: 5` for a scroll of five).
+- **`open`, `key` and `type` went through the `webostv` integration:** `system.launcher/open` with the address helper's value, the button `BACK`, and `com.webos.service.ime/insertText`. At 21:13:47 the set reported the Web Browser as its foreground app.
+- **A correction of this report and of the runbook:** `sensor.tv_state` read `absent` because the set's HDMI link to evo-x2 is down (the connector `DP-2` reads `disconnected`), not because the set is off; it read `absent` all evening while the set answered. That trap has been in `docs/services/display-telemetry.md` since 2026-12-19 and is in the remote's runbook now. At 18:25 the set was unreachable by its ports (three timeouts), which stands.
+
+What this changes above: b) 2 is done by the owner's hand; c) 1 is done except for a page's own log of a run made through Home Assistant; d) 1 is half wrong (the ports timed out, the sensor is no evidence of anything); g) 1 needs no answer. The library row of the proof is rewritten to what remains (the pointer-step series and a page's log).
+
+Still not proven: that a frame sent through Home Assistant visibly changed a page (no page log of such a run exists), the dashboard seen in a browser, and the second wave in the running instance.
