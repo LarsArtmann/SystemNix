@@ -789,6 +789,17 @@ in
         # twin. Phase 5 attaches the push mirror on the next deploy;
         # until then both remotes are pushed by hand.
         "screenshot-monitor"
+        # Native-since-inception (2026-12-22): the repo was local-only
+        # before (auto-commit daemon, no remotes). Created PRIVATE via
+        # SSH push-to-create, GitHub twin created PRIVATE and pushed by
+        # hand. HAS .github/workflows/ci.yml (billing-dead), so the
+        # attached mirror only flows commits that do not touch workflow
+        # files until the sync PAT carries the `workflow` scope
+        # (webphone-android precedent). Local dev origin =
+        # forgejo@evo-x2.home.lan, `github` remote = the twin. Phase 5
+        # attaches the push mirror on the next deploy; until then both
+        # remotes are pushed by hand.
+        "SIB"
       ];
       immich = {
         enable = true;
