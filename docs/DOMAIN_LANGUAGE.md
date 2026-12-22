@@ -89,6 +89,7 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Listing**       | What the phone names of every regular file under its shared storage: size, mtime and path, read through its toybox before and after the copy. The second listing is what the copy is compared with                                                                                                                              |
 | **Verdict**       | The state of one phone file after a run (`_meta/verdict.tsv`): `copied` or `reused` (on the pool with the size the phone names; `reused` is a hard link to the previous run's copy), `denied`, `stalled`, `partial` or `failed` (each not on the pool, with its reason), or `vanished` (gone from the phone while the run went) |
 | **Kept from adb** | A file or path under `Android/data` or `Android/obb` that Android does not let the adb shell read. Listed in the README and never a failed run, because nothing on this side can reach it; anywhere else the same refusal is a real gap                                                                                         |
+| **Transport**     | One way adb reaches a phone: the cable, or Wi-Fi with the phone's wireless debugging on. A phone on both is listed twice; the tool reads transports that name one hardware serial as one phone and uses the cable's. Two phones attached stop the run until `--device` names one                                                |
 
 ## Desktop
 
