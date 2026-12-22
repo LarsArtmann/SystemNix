@@ -842,7 +842,9 @@
               (lib.optionalString (
                 !(has polled "XIAOMI_BLE_LYWSD03MMC_INTERVAL=300")
               ) "the interval of the polled mode does not reach the unit\n")
-              (lib.optionalString (! (has off "XIAOMI_BLE_LYWSD03MMC_MODE=off")) "a monitor that is switched off is not left alone\n")
+              (lib.optionalString (
+                !(has off "XIAOMI_BLE_LYWSD03MMC_MODE=off")
+              ) "a monitor that is switched off is not left alone\n")
               (lib.optionalString (has off "XIAOMI_BLE_LYWSD03MMC_INTERVAL=") "a monitor that is switched off still hands an interval to Home Assistant\n")
             ];
           in
@@ -1272,7 +1274,9 @@
               url=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["items"][0]["url"])' "$scratch/fresh/$store")
               # The URL names the file under the linked directory and carries
               # the store hash of the package: /local is cached a month.
-              test "$url" = "/local/community/airspace-3d-card/airspace-3d-card.js?${lib.substring 0 32 (baseNameOf card)}"
+              test "$url" = "/local/community/airspace-3d-card/airspace-3d-card.js?${
+                lib.substring 0 32 (baseNameOf card)
+              }"
               test "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["data"]["items"][0]["id"]))' "$scratch/fresh/$store")" = 32
 
               mkdir -p "$scratch/merge/.storage"
