@@ -234,7 +234,13 @@ else
     differences=1
 fi
 last_run="$(on_television 'tail -n 1 /var/lib/webosbrew/systemnix/hook.log 2>/dev/null || true')"
-printf 'note  %-13s %s\n' "last run" "${last_run:-none written}"
+# The hook writes that line with the clock of the set, and a boot starts hours behind: the date in it is not
+# when the boot happened. Its kernel-up figure is true, and "ran this boot" above is the proof of the boot.
+if [[ -n $last_run ]]; then
+    printf 'note  %-13s %s (the date is what the clock of the set read then; trust the kernel-up figure)\n' "last run" "$last_run"
+else
+    printf 'note  %-13s none written\n' "last run"
+fi
 
 if (( differences )); then
     printf 'television-apply: %s\n' "$host differs from the tree (see the DIFF lines)" >&2

@@ -227,6 +227,14 @@ _: {
       # Whitelist file (used by dnsblockd process for mapping.json generation)
       whitelistFile = pkgs.writeText "dns-blocker-whitelist.txt" (lib.concatLines cfg.whitelist);
 
+      # The keys without a dot that are kept on purpose, one `key<TAB>reason`
+      # per line, for the whole-TLD gate of the mapping's build.
+      singleLabelAllowlistFile = pkgs.writeText "dns-blocker-single-label-allowlist.tsv" (
+        lib.concatLines (
+          lib.mapAttrsToList (key: reason: "${key}\t${reason}") cfg.singleLabelKeys
+        )
+      );
+
       # Build processor arguments: blocklist-file name pairs.
       # NOTE: bl.file is the derivation OUTPUT (a directory) from filterBlocklist;
       # the actual hosts file lives at $out/${name} inside it. Pointing at the
@@ -245,7 +253,10 @@ _: {
       processedBlocklist =
         pkgs.runCommand "dns-blocker-processed"
           {
-            nativeBuildInputs = [ pkgs.dnsblockd ];
+            nativeBuildInputs = [
+              pkgs.dnsblockd
+              pkgs.jq
+            ];
           }
           ''
             mkdir -p $out
@@ -274,6 +285,14 @@ _: {
               exit 1
             fi
             echo "mapping.json: $MAPPING_SIZE bytes — blocklist processing OK"
+
+            # The whole-TLD gate (2026-12-19: the row `www.be` was stored as the
+            # key `be` and every `.be` name answered the block IP). A key of the
+            # mapping that has no dot and is not on singleLabelKeys fails the
+            # build here, so the next such row of a refreshed list fails the
+            # deploy build instead of a household's DNS.
+            bash ${../../../scripts/lib/dns-blocker-single-label-gate.sh} \
+              $out/mapping.json ${singleLabelAllowlistFile}
           '';
 
       # Blocklist file paths for dnsblockd's native DNS blocklist loader.
@@ -822,6 +841,25 @@ _: {
           type = types.listOf types.str;
           default = [ ];
           description = "Additional domains to block (not in blocklists)";
+        };
+
+        singleLabelKeys = mkOption {
+          type = types.attrsOf types.nonEmptyStr;
+          default = {
+            local = "left as it is: whether names under .local resolve is the owner's decision (question 2 of the 2026-12-20 youtu.be status report); the list StevenBlack-everything carries the row `local`";
+            sex = "kept: an adult TLD blocked whole is what the porn list is for (StevenBlack-everything row `www.sex`)";
+            xxx = "kept: an adult TLD blocked whole is what the porn list is for (StevenBlack-everything row `www.xxx`)";
+            broadcasthost = "kept: the hosts-file name of 255.255.255.255, a bare name nothing asks for (StevenBlack-everything row `broadcasthost`; a key of the mappings of 2026-12-12 and of generation 1080 alike)";
+          };
+          description = ''
+            Keys of the processed mapping without a dot that are kept on
+            purpose, each with its reason. dnsblockd strips one leading
+            `www.` from every list row and its matcher walks up the labels,
+            so such a key blocks every name under it: the row `www.be` became
+            the key `be` and blocked the whole .be TLD (2026-12-19). The build
+            of the mapping fails on any other key without a dot, naming the
+            key and its list (scripts/lib/dns-blocker-single-label-gate.sh).
+          '';
         };
 
         blocklistTrialUrls = mkOption {
@@ -1461,12 +1499,23 @@ _: {
       };
 
       config = lib.mkIf cfg.enable {
+        # The mapping derivation with its whole-TLD gate: the handle for the
+        # fixture check that pins the gate's wiring and for a build of the
+        # mapping alone (a list refresh).
+        system.build.dnsBlockerMapping = processedBlocklist;
+
         networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall (
           lib.optional (cfg.blockPort > 0) cfg.blockPort
           ++ lib.optional (cfg.blockTLSPort > 0) cfg.blockTLSPort
         );
 
         assertions = [
+          {
+            assertion = builtins.all (key: builtins.match "[a-z0-9]([a-z0-9-]*[a-z0-9])?" key != null) (
+              builtins.attrNames cfg.singleLabelKeys
+            );
+            message = "services.dns-blocker.singleLabelKeys: every key must be one label without a dot (a-z, 0-9 and inner hyphens), because the gate compares them with the mapping keys that have no dot: ${toString (builtins.attrNames cfg.singleLabelKeys)}";
+          }
           {
             assertion = cfg.allowedNetworks != [ ];
             message = "services.dns-blocker.allowedNetworks must not be empty — an empty ACL makes dnsblockd an open resolver.";

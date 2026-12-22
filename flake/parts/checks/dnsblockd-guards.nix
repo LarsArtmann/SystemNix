@@ -159,6 +159,128 @@
         inherit pkgs;
       };
 
+      # The whole-TLD gate over the processed mapping (2026-12-19: the list row
+      # `www.be` was stored as the key `be` and every `.be` name answered the
+      # block IP). The gate runs in the mapping's own build, which a --no-build
+      # walk never reaches, so this check drives the REAL gate script with the
+      # REAL processor over tiny fixture lists:
+      #   wiring        : the mapping's builder text carries the gate script
+      #                   (eval level: a refactor that drops the call fails here)
+      #   parity        : rpi3-dns keeps the same allowlist (it builds the same
+      #                   mapping from the same lists)
+      #   allowlisted   : the rows the live lists carry (local, broadcasthost,
+      #                   www.sex, www.xxx) pass the host's own allowlist
+      #   planted row   : www.xx is stored as xx and fails the gate, named with
+      #                   its list
+      #   allowlist gap : the same mapping against an allowlist without `local`
+      #                   fails naming local
+      #   unreadable    : a mapping without a key is refused
+      # Negative legs: scripts/negative-test-lints.sh, group dnssinglelabel.
+      checks.dnsblockd-single-label-gate =
+        let
+          evo = inputs.self.nixosConfigurations.evo-x2.config;
+          pi = inputs.self.nixosConfigurations.rpi3-dns.config;
+          gate = ../../../scripts/lib/dns-blocker-single-label-gate.sh;
+          hostKeys = evo.services.dns-blocker.singleLabelKeys;
+          allowlistFile =
+            name: keys:
+            pkgs.writeText name (
+              lib.concatLines (lib.mapAttrsToList (key: reason: "${key}\t${reason}") keys)
+            );
+          allowlist = allowlistFile "fixture-allowlist.tsv" hostKeys;
+          allowlistNoLocal = allowlistFile "fixture-allowlist-no-local.tsv" (
+            lib.filterAttrs (key: _: key != "local") hostKeys
+          );
+          control = pkgs.writeText "fixture-control.txt" ''
+            # one multi-label row and the rows without a dot the live lists carry
+            0.0.0.0 example.com
+            0.0.0.0 sub.example.org
+            0.0.0.0 www.sex
+            0.0.0.0 www.xxx
+            local
+            broadcasthost
+          '';
+          planted = pkgs.writeText "fixture-planted.txt" ''
+            0.0.0.0 example.com
+            0.0.0.0 www.xx
+          '';
+          mapping = evo.system.build.dnsBlockerMapping;
+          mappingBuilder = mapping.drvAttrs.text or mapping.drvAttrs.buildCommand;
+          # An attribute name cannot carry string context, and `toString` of a
+          # path leaves it inside the flake source: interpolated, the script is
+          # the single-file store path the module's builder carries.
+          gatePath = builtins.unsafeDiscardStringContext "${gate}";
+          checks = [
+            {
+              ok = builtins.elem gatePath (builtins.attrNames (builtins.getContext mappingBuilder));
+              msg = "the build of the processed mapping no longer carries scripts/lib/dns-blocker-single-label-gate.sh: the whole-TLD gate is not wired (modules/nixos/services/dns-blocker.nix, processedBlocklist)";
+            }
+            {
+              ok = hostKeys == pi.services.dns-blocker.singleLabelKeys;
+              msg = "evo-x2 and rpi3-dns keep different services.dns-blocker.singleLabelKeys: both build the mapping from the same lists, so one of them fails its build on the keys of the other";
+            }
+            {
+              ok = builtins.all (key: builtins.match "[a-z0-9]([a-z0-9-]*[a-z0-9])?" key != null) (
+                builtins.attrNames hostKeys
+              );
+              msg = "services.dns-blocker.singleLabelKeys: every key must be one label without a dot";
+            }
+          ];
+          failed = builtins.filter (c: !c.ok) checks;
+        in
+        if failed != [ ] then
+          pkgs.runCommand "dnsblockd-single-label-gate" { } ''
+            echo "dnsblockd single-label gate failures:"
+            ${lib.concatStringsSep "\n" (map (c: "echo ' - ${c.msg}'") failed)}
+            exit 1
+          ''
+        else
+          pkgs.runCommand "dnsblockd-single-label-gate"
+            {
+              nativeBuildInputs = [
+                pkgs.dnsblockd
+                pkgs.jq
+              ];
+              script = gate;
+              inherit allowlist allowlistNoLocal control planted;
+            }
+            ''
+              fail() { echo "FAIL dnsblockd-single-label-gate: $1"; exit 1; }
+              process() {
+                dnsblockd process 192.168.1.200 "$TMPDIR/whitelist.txt" "$TMPDIR/unbound.conf" "$TMPDIR/$1.json" "$2" fixture-list > "$TMPDIR/$1.log" 2>&1 \
+                  || fail "the processor did not read $2: $(tail -3 "$TMPDIR/$1.log")"
+              }
+              gate() {
+                bash "$script" "$TMPDIR/$1.json" "$2"
+              }
+              : > "$TMPDIR/whitelist.txt"
+
+              process control "$control"
+              keys=$(jq -r 'keys | join(" ")' "$TMPDIR/control.json")
+              [ "$keys" = "broadcasthost example.com local sex sub.example.org xxx" ] \
+                || fail "the processor stores other keys for the control list than the six expected: got $keys"
+              gate control "$allowlist" || fail "the allowlist of the host refused the control mapping"
+
+              process planted "$planted"
+              if verdict=$(gate planted "$allowlist" 2>&1); then
+                fail "the planted row www.xx passed the gate"
+              fi
+              grep -q "single-label-gate: 'xx' (list: fixture-list)" <<<"$verdict" \
+                || fail "the gate failed on the planted row without naming it and its list: $verdict"
+
+              if verdict=$(gate control "$allowlistNoLocal" 2>&1); then
+                fail "an allowlist without local passed the control mapping"
+              fi
+              grep -q "single-label-gate: 'local' (list: fixture-list)" <<<"$verdict" \
+                || fail "the gate failed on the missing allowlist entry without naming it: $verdict"
+
+              echo '{}' > "$TMPDIR/none.json"
+              if gate none "$allowlist" 2>/dev/null; then
+                fail "a mapping without a key passed the gate"
+              fi
+              touch "$out"
+            '';
+
       # Block-page listener contract (SystemNix issues #148 and #149, 2026-12-05).
       # Green on purpose, so its legs enforce: the dns-blocker-render fixture is
       # red until the gateway ruling and a leg inside it proves nothing.

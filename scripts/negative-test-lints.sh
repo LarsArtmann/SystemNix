@@ -2379,5 +2379,26 @@ eval_case healthsweep socket-list-emptied fail 'health-dashboard-rediscover: can
 eval_case healthsweep-control comment-control pass '' \
   'sed:modules/nixos/services/health-dashboard.nix:2s|^# health-dashboard .* federated go-health hub (health.home.lan).$|# health-dashboard: federated go-health hub (control).|'
 
+# ── dnssinglelabel: the whole-TLD gate over dnsblockd's processed mapping
+# (2026-12-19: the list row `www.be` was stored as the key `be` and every
+# `.be` name answered the block IP). The gate runs in the mapping's own
+# build, and checks.dnsblockd-single-label-gate drives the real script with
+# the real processor over tiny fixture lists. Leg 1 neuters the script (the
+# planted row then passes), leg 2 unwires it from the mapping's builder (the
+# check reads the wiring at eval level), legs 3 and 4 put the two shapes on
+# the allowlist that the module's assertion refuses at eval.
+# Leg 2: `$`, `{` and `}` are literal in a sed BRE; only the dots and the
+# closing backslash of the continued line are escaped.
+run_case dnssinglelabel comment-control dnsblockd-single-label-gate pass '' \
+  'append:scripts/lib/dns-blocker-single-label-gate.sh:# negative-test immunity control'
+run_case dnssinglelabel gate-neutered dnsblockd-single-label-gate fail 'the planted row www.xx passed the gate' \
+  'sed:scripts/lib/dns-blocker-single-label-gate.sh:s|^exit 1$|exit 0|'
+run_case dnssinglelabel gate-unwired dnsblockd-single-label-gate fail 'no longer carries scripts/lib/dns-blocker-single-label-gate.sh' \
+  'sed:modules/nixos/services/dns-blocker.nix:s|bash \${../../../scripts/lib/dns-blocker-single-label-gate\.sh} \\|true #|'
+eval_case dnssinglelabel allowlist-key-with-dot fail 'services.dns-blocker.singleLabelKeys: every key must be one label without a dot' \
+  'sed:modules/nixos/services/dns-blocker.nix:s|^            broadcasthost = "kept:|"be.example" = "a key with a dot";\n            broadcasthost = "kept:|'
+eval_case dnssinglelabel allowlist-reason-empty fail 'dns-blocker.singleLabelKeys.sex. is not of type .nonEmptyStr.' \
+  'sed:modules/nixos/services/dns-blocker.nix:s|^            sex = "kept.*$|            sex = "";|'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]

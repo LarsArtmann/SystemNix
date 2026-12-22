@@ -34,6 +34,7 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Block-IP mode**       | `dnsBlockResponse = "zero_ip"`: upstream's historical name for the ADDRESS answer. A blocked name resolves to the host's block IP (`.200` on evo-x2, `.151` on rpi3-dns), never to 0.0.0.0, and that answer sends the browser to the block page |
 | **Block-page listener** | dnsblockd's HTTP/HTTPS listener on the block IP (`blockPort`/`blockTLSPort`, 80/443). Serves the block page and its visitor forms only; the module opens both ports in the firewall (`openFirewall`)                                            |
 | **Stats listener**      | dnsblockd's second listener, pinned to `127.0.0.1`: dashboard, `/stats` and the admin API. The operator panel is `dnsblock.home.lan` on evo-x2; rpi3-dns has none                                                                               |
+| **Whole-TLD row**       | A list row dnsblockd stores as a key without a dot (`www.be` became `be`), so one row blocks every name under it; the mapping's build fails on one that `services.dns-blocker.singleLabelKeys` does not keep with a reason                      |
 
 ## WiFi Failover
 
