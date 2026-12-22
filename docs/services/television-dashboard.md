@@ -78,14 +78,14 @@ A button pressed from the page changes what it names in Home Assistant (the jour
 
 ## Show it on the set
 
-Written on 2026-12-20 and **not yet run once**: the set was off from the deploy on, so no page of the service was shown on it yet (the row "Dashboard on the television: open it on the set once and read that it loaded" in `docs/todo/desktop.md` holds the ask). With the set on, over the SSH of `docs/services/lg-tv.md` (on a terminal, since `luna-send` prints only there):
+Run once, on 2026-12-21 at 01:23, for 25 seconds: the launch of `com.webos.app.browser` with `https://tv.home.lan` answered, the set's browser fetched the page and its four files over the LAN address, accepted the site's certificate and kept the event stream open, and the input was put back. Not seen: how the page looks on the screen of the set (nothing was watched there; the engine is Chrome 87) and whether the pointer of the remote reaches every button. To look again, with the set on, over the SSH of `docs/services/lg-tv.md` (on a terminal, since `luna-send` prints only there):
 
 ```sh
 /usr/bin/luna-send -i -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}'   # the input it shows now
 /usr/bin/luna-send -i -n 1 luna://com.webos.applicationManager/launch '{"id":"com.webos.app.browser","params":{"target":"https://tv.home.lan"}}'
 ```
 
-Then read from evo-x2 that the page was asked for: Caddy's access log holds requests of 192.168.1.10 for `tv.home.lan` (the page, then `/events`), and `television_dashboard_clients` of `/metrics` counts the open page. Put the input back afterwards with the same launch call and the app the first command named (`com.webos.app.hdmi2` on 2026-12-20). Whether the set's browser trusts the certificate of the site (issued by the authority of dnsblockd, whose certificate the boot hook adds to the set's trust store) is known after the first load; a browser that refuses it needs a plain site of the service for the set.
+Then read from evo-x2 that the page was asked for: Caddy's access log holds requests of 192.168.1.10 for `tv.home.lan` (the page, then `/events`), and `television_dashboard_clients` of `/metrics` counts the open page. Put the input back afterwards with the same launch call and the app the first command named (`com.webos.app.hdmi2` on 2026-12-20). The site's certificate is issued by the authority of dnsblockd, which the boot hook adds to the trust store of the set; the browser of the set accepted it on 2026-12-21.
 
 ## Monitoring
 
