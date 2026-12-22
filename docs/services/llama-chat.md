@@ -134,9 +134,11 @@ out after 30 min; with shard 2 gone the unit starts, the catalogue lists the
 model, and every request naming it fails at request time. No service fetch
 unit, and no sha256 recorded for these files (headers and tensor tallies were
 parsed on 2026-12-09 and 2026-12-11). The F16 projector
-`mmproj-Qwen4-35B-A3B-F16.gguf` sits beside them, mounted by no unit: the
-brain is text-only, and the vendor states vision quality with the edited
-weights still needs testing. The vendor's quality figures are its own (89.66 %
+`mmproj-Qwen4-35B-A3B-F16.gguf` sits beside them and is mounted at every
+start of the unit since 2026-12-22 ("The projector" below), so the brain is
+listed with the `image` input modality. What the images are worth with the
+edited weights is the vendor's claim: no image request was answered on this
+box yet. The vendor's quality figures are its own (89.66 %
 top-1 agreement with the original BF16, 0/20 refusals on its English set);
 none were reproduced on this box.
 
@@ -155,6 +157,97 @@ Source: <https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF>
 xet-bridge ETag, not a sha256)), served as `qwen3.6-35b-a3b-aggressive`. Part
 of the Jan model tree. Rolling back = restore the four module defaults in ONE commit (`modelPath` = this file, `alias` = `qwen3.6-35b-a3b-aggressive`, `loadMode = "none"`, `memoryMax = "48G"`) together with the pins the render check names (`tests/test-llama-chat-accelerator.nix` lists them; `CASES=llamachat bash scripts/negative-test-lints.sh` proves them), then deploy. There is no single swap commit to revert: the auto-commit daemon spread the swap over heuristic commits that carry other sessions' files too. Source:
 <https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive>
+
+## The projector (2026-12-21)
+
+**Rule (owner directive 2026-12-21): a llama.cpp model is always started with
+its projector, `--mmproj <file>`, when it has one.** A model supports images
+when a projector GGUF sits beside its file or one is named for it. llama.cpp
+does not look for one on its own: `--mmproj-auto` serves `-hf` downloads
+only, so the brain was listed `["text"]` while
+`mmproj-Qwen4-35B-A3B-F16.gguf` sat beside its shards (read on a scratch
+router of the pinned build, 2026-12-21).
+
+The option is `mmproj` (`lib/llama-mmproj.nix`), declared by every module
+that starts a llama.cpp server:
+
+| Value    | Meaning                                                                                                                                                                                  |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `null`   | mounted when the model has one: the default of a catalogue model (`router.models.<id>.mmproj`)                                                                                             |
+| `true`   | the same, and the unit does not start while the model has none: the default of the primary model, of every `llama-vlm` server and of `kaby.ai`                                            |
+| `"path"` | this projector, wherever it lives (another quant's directory); the unit does not start while the file is not there                                                                       |
+| `false`  | none, even beside the model                                                                                                                                                              |
+
+"Beside the model" is the directory of the unit's `--model` file. A projector
+there is a regular file (or a link to one) named with `mmproj`, ending in
+`.gguf`, starting with the GGUF magic, the first shard of a split one. Its
+name cannot be derived (`mmproj-Model-F16.gguf`, `mmproj.gguf` and
+`mmproj-f16.gguf` are three real layouts), so the directory is listed where
+it is, at the unit's start, never at evaluation: a pure evaluation cannot
+list `/data` (`readDir` there is refused as an impurity; `pathExists` is all
+it has).
+
+**How the unit mounts it.** In router mode the store preset is a TEMPLATE
+(`llama-chat-models.ini`, carrying only the projectors named as paths). The
+unit's `ExecStartPre` (`llama-mmproj-preset-llama-chat <output file>`) copies
+it to `/run/llama-chat/models.ini` (the unit's `RuntimeDirectory`) and adds
+`mmproj = <file>` to the section of every model that has one; the router
+starts with `--models-preset /run/llama-chat/models.ini`. A `mmproj` key in a
+raw `preset` block is refused at eval, and so is a projector flag in
+`extraArgs` (the router strips it from every child). The single-model posture
+(`router.enable = false`) starts the server through
+`llama-mmproj-exec require <model> - -- <command>`, which appends
+`--mmproj <file>` and then `exec`s the server: the same process in the same
+cgroup, so the leak monitors that count `llama-server` processes read the
+same thing.
+
+**What fails where.**
+
+- `mmproj = true` and no projector beside the model: the start script exits 1
+  before anything loads, the reason in the journal
+  (`llama-mmproj: <model> requires a projector ...`), and the unit stays
+  failed.
+- More than one projector beside a model: the same, naming the files; name
+  the one to mount with the option's path value.
+- A file so named that is no GGUF: ignored with one journal line
+  (`llama-mmproj: ignoring <file>: not a GGUF file ...`); the model is then
+  served text-only under `null` and refused as missing one under `true`.
+- A projector named as a path: its existence is all that is checked (at eval
+  where the model's directory exists, at the start anywhere else); a file
+  there that is no GGUF is llama-server's own error at the load.
+
+**Reading the truth.** `/v1/models` lists each model's
+`architecture.input_modalities`. The router computes the array from the
+projector file it was given (`tools/server/server-models.cpp`,
+`mtmd_get_cap_from_file`, at v1.1.1), so `["text","image"]` means the unit
+mounts one and `["text"]` means it does not:
+
+```bash
+curl -s 127.0.0.1:8850/v1/models | jq -c '.data[] | {id, modalities: .architecture.input_modalities}'
+```
+
+The post-deploy battery reads the same listing ("The post-deploy catalogue
+check"): a model listed text-only while a projector sits beside its file
+FAILS the battery. The preset the unit runs is `/run/llama-chat/models.ini`
+while the unit runs.
+
+**Not proven on this box: what the images are worth.** No image request was
+sent to the brain with the projector mounted (2026-12-21: 8 GB were spare
+and a loaded request needs about 45 GiB). One request settles it on a calm
+box: `POST /v1/chat/completions` on `:8850` with an `image_url` content part
+(a `data:` URI of a small JPEG) and `max_tokens: 200`; read the answer, then
+let the idle TTL unload the child.
+
+**Rollback:** `services.llama-chat.mmproj = false` (the brain text-only, as
+before 2026-12-21); for one catalogue model
+`router.models.<id>.mmproj = false`.
+
+**The same rule elsewhere:** `services.llama-vlm.servers.<name>.mmproj`
+(`true`; the older `mmprojPath` is the path value's other spelling) and
+`kaby.ai.mmproj` (`true`: enabling `kaby.ai` needs the projector beside the
+model, `docs/services/kaby.md`). The two `llama-rag` servers (an embedding
+and a reranking model) carry no projector and no option. The
+`llamacpp-server` launcher names its projector itself.
 
 ## Measured on Qwen4 (2026-12-11, HIP 1.1.1 build under the unit-shaped sandbox)
 
@@ -746,3 +839,12 @@ model for its idle TTL, so any real request inside that window left one loaded,
 and the old leg failed 6 of the deploys of 2026-12-14 to 2026-12-16 on it. The
 unit's own start contract is what forbids a LOADED start. Verdict legs:
 `scripts/test-llama-chat-catalogue.sh`.
+
+Since 2026-12-21 the leg also FAILs when a model is listed without the
+`image` input modality while a projector sits beside the file its own
+`--model` argument names: a model with a projector is always mounted with it
+("The projector"), and the listing is where that is read. The listing is
+parsed with `jq`; without it the leg WARNs that no projector was checked.
+While the unit is not running its runtime preset (`/run/llama-chat/models.ini`)
+is gone, and the store template its `ExecStartPre` copies stands in for the
+ids. Verdict legs 27 to 36 and 1b of the same file.

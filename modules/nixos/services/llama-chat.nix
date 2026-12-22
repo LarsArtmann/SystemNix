@@ -38,6 +38,20 @@
 # memory-emergency-guard ioPause cgroupPatterns += llama-chat.service
 # (2026-11-03, "the re-enable-day guard") and the psi-wait-gate below.
 #
+# THE PROJECTOR since 2026-12-21 (owner directive: "--mmproj is always added
+# for all llama models that support it"): every model is started with
+# `--mmproj <file>` when a projector sits beside it. llama.cpp looks for none
+# on its own, so the brain was listed ["text"] with
+# mmproj-Qwen4-35B-A3B-F16.gguf beside its shards. The file is looked for at
+# the unit's start because a pure evaluation cannot list the model's
+# directory: this unit's only ExecStartPre writes the preset the router
+# loads (/run/llama-chat/models.ini) from the store TEMPLATE with each
+# model's projector added and loads nothing, and the single-model posture
+# starts through llama-mmproj-exec (lib/llama-mmproj.nix). The option is
+# `mmproj`, here and on every catalogue model; a model that requires a
+# projector and owns none fails the start with the reason in the journal.
+# Runbook: docs/services/llama-chat.md "The projector".
+#
 # Where the model runs — `accelerator` (owner directive 2026-11-27: "ALL
 # AI models should be ran on iGPU or NPU and NEVER on the CPU"):
 #
@@ -266,8 +280,10 @@ _: {
         );
 
       # Single-model posture (router.enable = false): one process, one GGUF,
-      # loaded before the port serves. Kept as the rollback path.
-      singleExecStart =
+      # loaded before the port serves. Kept as the rollback path. It starts
+      # through llama-mmproj-exec, which adds `--mmproj <file>` when the brain
+      # has a projector beside it (mmprojLib below).
+      singleExecStart = mmprojLib.execStart mmprojBin cfg.mmproj cfg.modelPath (
         "${llamaServer}"
         + " -m ${cfg.modelPath}"
         + " --alias ${cfg.alias}"
@@ -279,7 +295,38 @@ _: {
         +
           lib.optionalString (cfg.thinkingDefault != null)
             " --chat-template-kwargs '{\"enable_thinking\":${if cfg.thinkingDefault then "true" else "false"}}'"
-        + sharedArgs;
+        + sharedArgs
+      );
+
+      # ---- the projector (owner directive 2026-12-21: "--mmproj is always
+      # added for all llama models that support it") ----------------------
+      # A model supports it when a projector GGUF sits beside it, and
+      # llama.cpp does not look there (lib/llama-mmproj.nix: measured on
+      # 1.1.1, a local `-m` model with its projector in the same directory is
+      # listed text-only until the preset names the file). The directory is
+      # read where it is, at the unit's start, so in the router posture
+      # modelsIni is a TEMPLATE: it carries the projectors named as paths
+      # (checked), and ExecStartPre writes the preset the router loads with
+      # `mmproj = <file>` added to the section of every other model that has
+      # one. The brain (mmproj = true) does not start without its projector;
+      # a catalogue model without one is served text-only.
+      mmprojLib = libHelpers.llamaMmproj;
+      mmprojBin = mmprojLib.bin { inherit pkgs; };
+      modelsRuntimeDir = "llama-chat";
+      modelsRuntimeIni = "/run/${modelsRuntimeDir}/models.ini";
+      mmprojModels = [
+        {
+          id = cfg.alias;
+          model = cfg.modelPath;
+          setting = cfg.mmproj;
+        }
+      ]
+      ++ lib.mapAttrsToList (id: m: {
+        inherit id;
+        model = m.path;
+        setting = m.mmproj;
+      }) cfg.router.models;
+      presetStart = mmprojLib.presetStart pkgs "llama-chat" modelsIni mmprojModels;
 
       # ---- router posture (default since 2026-12-06) ---------------------
       # ONE weightless front process (the router) owns the backend port and
@@ -308,13 +355,15 @@ _: {
       }
       // lib.optionalAttrs (cfg.thinkingDefault != null) {
         chat-template-kwargs = ''{"enable_thinking":${iniScalar cfg.thinkingDefault}}'';
-      };
+      }
+      // lib.optionalAttrs (builtins.isString cfg.mmproj) { mmproj = cfg.mmproj; };
       extraPresets = lib.mapAttrs (
         _id: m:
         {
           model = m.path;
           c = nSlots * m.ctxSize;
         }
+        // lib.optionalAttrs (builtins.isString m.mmproj) { mmproj = m.mmproj; }
         // m.preset
       ) cfg.router.models;
       # `//` keeps the LEFT side on a key collision, so an extra model that
@@ -349,7 +398,7 @@ _: {
       );
       routerExecStart =
         "${llamaServer}"
-        + " --models-preset ${modelsIni}"
+        + " --models-preset ${modelsRuntimeIni}"
         + " --models-max ${toString cfg.router.modelsMax}"
         + " --sleep-idle-seconds ${toString cfg.router.sleepIdleSeconds}"
         + sharedArgs;
@@ -586,6 +635,12 @@ _: {
           description = "Model id reported via /v1/models and accepted in API requests; every consumer's model id follows it (inboxclean LLM_MODEL, paperless-gpt, paperless-triage, browser-history, crush's provider line).";
         };
 
+        # The brain reads images: true (the default) means the unit does not
+        # start while no projector sits beside modelPath (owner directive
+        # 2026-12-21). The file is looked for at every start, because a pure
+        # evaluation reads no directory outside the store.
+        mmproj = libHelpers.llamaMmproj.option true "the primary model (modelPath)";
+
         ctxSize = lib.mkOption {
           type = lib.types.int;
           default = 204800;
@@ -784,6 +839,11 @@ _: {
                     default = 8192;
                     description = "Per-model context (preset key `c`). Pinning it keeps the router's load measurement at that context instead of letting --fit pick the largest that fits.";
                   };
+                  # A catalogue model is served text-only without a projector
+                  # (null); `mmproj` in `preset` is refused: a path there is
+                  # not checked, and a child whose projector is missing fails
+                  # every request.
+                  mmproj = libHelpers.llamaMmproj.option null "this catalogue model (path)";
                   preset = lib.mkOption {
                     type = lib.types.attrsOf (
                       lib.types.oneOf [
@@ -798,7 +858,8 @@ _: {
                       Raw preset keys for this model's INI section: long
                       llama-server option names WITHOUT the leading dashes,
                       e.g. { chat-template-kwargs = "{\"enable_thinking\":false}"; temp = 1.0; }.
-                      Format reference: docs/preset.md upstream.
+                      Format reference: docs/preset.md upstream. The projector
+                      is not set here: use the model's `mmproj` option.
                     '';
                   };
                 };
@@ -864,6 +925,34 @@ _: {
               message = "services.llama-chat.reasoningEffort (${cfg.reasoningEffort}) must be one of the non-empty services.llama-chat.reasoningEfforts (${
                 if cfg.reasoningEfforts == [ ] then "[] (empty)" else toString cfg.reasoningEfforts
               }): the crush thinking lens declares exactly these levels and sends that effort in every request.";
+            }
+          ]
+          # What an evaluation can see of a wrong projector setting (a pure
+          # evaluation tests paths, it reads no directory: lib/llama-mmproj.nix).
+          ++ libHelpers.llamaMmproj.assertions "services.llama-chat.mmproj" cfg.modelPath cfg.mmproj
+          ++ lib.concatLists (
+            lib.mapAttrsToList (
+              id: m:
+              libHelpers.llamaMmproj.assertions "services.llama-chat.router.models.\"${id}\".mmproj" m.path
+                m.mmproj
+            ) cfg.router.models
+          )
+          ++ [
+            {
+              # A projector in a raw preset key skips the check of the mmproj
+              # option, and the start script leaves an existing key alone.
+              assertion = lib.all (m: !(m.preset ? mmproj)) (lib.attrValues cfg.router.models);
+              message = "services.llama-chat.router.models.*.preset must not carry a mmproj key: set the model's mmproj option, which is checked at the unit's start.";
+            }
+            {
+              # The router drops an inherited --mmproj from every child (a
+              # preset must name its own), so a projector on the router's
+              # command line would mount nothing while reading as mounted.
+              assertion =
+                !builtins.any (
+                  a: a == "--mmproj" || a == "-mm" || lib.hasPrefix "--mmproj" a || a == "--no-mmproj"
+                ) cfg.extraArgs;
+              message = "services.llama-chat.extraArgs must not carry a projector flag: the router strips it from every child. Set each model's mmproj option instead.";
             }
           ];
 
@@ -944,7 +1033,13 @@ _: {
                   # nothing at start, so the same gate lives in the bridge, in
                   # front of the request that can spawn a load.
                   ExecStartPre =
-                    lib.mkIf (!cfg.router.enable)
+                    if cfg.router.enable then
+                      # The preset the router loads: the template with each
+                      # model's projector added (mmprojLib above). Runs as the
+                      # service user, so a projector it accepts is one the
+                      # router can read.
+                      "${lib.getExe presetStart} ${modelsRuntimeIni}"
+                    else
                       "${lib.getExe pkgs.psi-wait-gate} --name llama-chat --psi-max 30 --max-wait-sec 900 --on-exhausted refuse";
                   # Single-model: gate budget (15 min) + cold page-in + probe
                   # budget below (the Qwen3.6-era 23.4 GB load measured ~8.3 min
@@ -957,6 +1052,9 @@ _: {
                   # LLAMA_CACHE must exist and be writable before the router
                   # scans it; StateDirectory creates and owns it.
                   StateDirectory = lib.mkIf cfg.router.enable "llama-chat";
+                  # /run/llama-chat holds the preset ExecStartPre writes; it
+                  # goes when the unit stops.
+                  RuntimeDirectory = lib.mkIf cfg.router.enable modelsRuntimeDir;
                   # Start contract (2026-10-08, same doctrine as the daemon
                   # socket contract): "started" means /health serves 200, not
                   # just that execve succeeded. llama-server binds its listener

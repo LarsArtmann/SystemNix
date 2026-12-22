@@ -58,6 +58,7 @@ _: {
       inherit (import ../../../lib/default.nix lib)
         harden
         ioTier
+        llamaMmproj
         ;
       inherit ((import ./_llama-idle-activity.nix { inherit lib pkgs; })) templateActivity;
       inherit (config.users) primaryUser;
@@ -66,6 +67,14 @@ _: {
       # cpu posture and the standalone-module tests never build the HIP
       # package.
       rocm = (import ../../../lib/default.nix lib).rocm { inherit pkgs; };
+
+      # The projector of a server's model is found and mounted at the unit's
+      # start (lib/llama-mmproj.nix): a vision server without it serves no
+      # image, so `mmproj` defaults to true and the unit does not start while
+      # the model has none. The derivation is forced for a server only, so a
+      # module that is imported and not enabled builds nothing.
+      mmprojBin = llamaMmproj.bin { inherit pkgs; };
+      mmprojOf = s: if s.mmprojPath != null then s.mmprojPath else s.mmproj;
       onIgpu = cfg.accelerator == "igpu";
 
       serverType = lib.types.submodule {
@@ -78,10 +87,15 @@ _: {
             type = lib.types.str;
             description = "Main GGUF model file.";
           };
+          # The projector this server mounts, looked for beside the model at
+          # every start (owner directive 2026-12-21: a model with a projector
+          # is always mounted with it). true: the unit does not start without
+          # one, because a vision server without it serves no image.
+          mmproj = llamaMmproj.option true "this server's model (modelPath)";
           mmprojPath = lib.mkOption {
             type = lib.types.nullOr lib.types.str;
             default = null;
-            description = "Multimodal projector GGUF (required for vision models).";
+            description = "The projector to mount, wherever it lives. An older spelling of mmproj's path value; when set it is the projector.";
           };
           port = lib.mkOption {
             type = lib.types.port;
@@ -123,34 +137,34 @@ _: {
       # a Nix list renders as MULTIPLE ExecStart lines (systemd rejects the unit
       # at load: the argv tokens are not absolute executable paths). Join to a
       # single string (caught by pre-deploy-check §12, 2026-09-19).
+      # The command line is the wrapper's from its `--` on (llama-mmproj-exec,
+      # mmprojBin above).
       execStart =
         s:
-        lib.concatStringsSep " " (
-          [
-            (lib.getExe' cfg.package "llama-server")
-            "-m"
-            "${s.modelPath}"
-            "--port"
-            (toString s.backendPort)
-            "-c"
-            (toString s.context)
-          ]
-          # iGPU offload (header narrative): llama-chat's flags. `--parallel 1`
-          # removes the concurrent-GPUVM-allocation path of the 2026-11-25
-          # request-time wedge; overlapping bridges queue instead.
-          ++ lib.optionals onIgpu [
-            "--gpu-layers"
-            "all"
-            "--load-mode"
-            "none"
-            "--parallel"
-            "1"
-          ]
-          ++ lib.optionals (s.mmprojPath != null) [
-            "--mmproj"
-            "${s.mmprojPath}"
-          ]
-          ++ s.extraArgs
+        llamaMmproj.execStart mmprojBin (mmprojOf s) s.modelPath (
+          lib.concatStringsSep " " (
+            [
+              (lib.getExe' cfg.package "llama-server")
+              "-m"
+              "${s.modelPath}"
+              "--port"
+              (toString s.backendPort)
+              "-c"
+              (toString s.context)
+            ]
+            # iGPU offload (header narrative): llama-chat's flags. `--parallel 1`
+            # removes the concurrent-GPUVM-allocation path of the 2026-11-25
+            # request-time wedge; overlapping bridges queue instead.
+            ++ lib.optionals onIgpu [
+              "--gpu-layers"
+              "all"
+              "--load-mode"
+              "none"
+              "--parallel"
+              "1"
+            ]
+            ++ s.extraArgs
+          )
         );
 
       bridgeConn =
@@ -256,12 +270,16 @@ _: {
 
       config = lib.mkIf cfg.enable {
         assertions = lib.concatLists (
-          lib.mapAttrsToList (name: s: [
-            {
-              assertion = s.port != s.backendPort;
-              message = "llama-vlm ${name}: port and backendPort must differ (proxy hop).";
-            }
-          ]) cfg.servers
+          lib.mapAttrsToList (
+            name: s:
+            [
+              {
+                assertion = s.port != s.backendPort;
+                message = "llama-vlm ${name}: port and backendPort must differ (proxy hop).";
+              }
+            ]
+            ++ llamaMmproj.assertions "services.llama-vlm.servers.\"${name}\".mmproj" s.modelPath (mmprojOf s)
+          ) cfg.servers
         );
 
         warnings = lib.optional (cfg.servers != { }) ''

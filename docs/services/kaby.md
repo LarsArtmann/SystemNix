@@ -395,6 +395,23 @@ Measured sizes of the Qwen4-35B-A3B-Uncensored-AD GGUFs in evo-x2's `/data/model
 That is why `kaby.ai.model` defaults to the IQ2_XS first shard, and why copying the Q5_K_M there is a mistake: with
 32 GB the model would mmap-thrash instead of answering. Keep Q5_K_M on evo-x2 (128 GB, iGPU).
 
+**The server mounts the model's projector (2026-12-22; owner directive 2026-12-21: a model with a projector is
+always started with it).** `kaby.ai.mmproj` is `true`: at every start the unit looks beside `kaby.ai.model` for a
+projector (a file named with `mmproj` that ends in `.gguf` and is a GGUF) and does not start without one, because the
+model would answer no image; the reason is in the unit's journal. The IQ2_XS directory holds no projector (read on
+evo-x2, 2026-12-22), so a server on the IQ2_XS shards needs the projector beside them first. The Q5_K_M directory
+copied in step 2 carries it (`mmproj-Qwen4-35B-A3B-F16.gguf`; a projector fits every quant of its model):
+
+```bash
+cp -- /var/lib/llama/models/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M/mmproj-*.gguf /var/lib/llama/models/
+```
+
+Naming it is the other way (`kaby.ai.mmproj =
+"/var/lib/llama/models/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M/mmproj-Qwen4-35B-A3B-F16.gguf"`), and `false` gives a
+text-only server. The listing says what was mounted: `input_modalities` of the model is `["text","image"]` when the
+projector is. Rule and mechanics: `docs/services/llama-chat.md` "The projector"; the unit's shape is pinned by the
+four `ai:` cases of `tests/test-kaby-config.nix`.
+
 To enable:
 
 ```bash

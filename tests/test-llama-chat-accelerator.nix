@@ -344,16 +344,23 @@ let
   # literals, scripts/bench-cold-load.sh's fallback and the llamachat
   # negative legs, and it must land here too, so a half swap (new weights
   # under the old id, or the reverse) stops at this build.
-  # The INI is a store file named on the ExecStart line. The ExecStart
-  # string is passed into the builder as a file (context and all), so the INI
-  # is an input of this build and its path is read off the very line the unit
+  # The INI the unit runs is written at start: ExecStartPre copies the store
+  # TEMPLATE (below) to /run/llama-chat/models.ini and adds each model's
+  # projector there (lib/llama-mmproj.nix), so the pins read the template,
+  # the file that script copies. The ExecStart strings go into the builder as
+  # files (context and all), so the scripts and the template are inputs of
+  # this build and the template's path is read off the very line the unit
   # runs. builtins.match cannot do that: it returns a context-free string, and
   # the first version of this check grepped an unbuilt path.
   presetCheck =
     pkgs.runCommand "llama-chat-preset-ini-check"
       {
-        passAsFile = [ "execStart" ];
+        passAsFile = [
+          "execStart"
+          "execStartPre"
+        ];
         execStart = igpuExec;
+        execStartPre = igpuUnit.serviceConfig.ExecStartPre;
         # The hard-coded copies of the brain's id and path outside the module.
         # (Bash reads `$paperless-gpt` as `$paperless` + "-gpt", so the
         # attribute names carry no hyphen.)
@@ -363,8 +370,9 @@ let
       }
       ''
         fail() { echo "llama-chat preset check FAILED: $1"; exit 1; }
-        ini=$(sed -n 's/.*--models-preset \([^ ;]*\).*/\1/p' "$execStartPath" | head -1)
-        [ -n "$ini" ] || fail "the igpu ExecStart names no --models-preset"
+        ini=$(sed -n 's/^cp -- \([^ ]*\) "\$work"$/\1/p' "$(head -1 "$execStartPrePath" | cut -d' ' -f1)" | head -1)
+        [ -n "$ini" ] || fail "the router's ExecStartPre names no preset template"
+        grep -qF -- '--models-preset /run/llama-chat/models.ini' "$execStartPath" || fail "the router no longer loads the preset its ExecStartPre writes"
         [ -r "$ini" ] || fail "the preset file is unreadable: $ini"
         section=$(sed -n 's/^\[\([^*][^]]*\)\]$/\1/p' "$ini" | head -1)
         model=$(sed -n 's/^model = //p' "$ini" | head -1)
@@ -386,8 +394,8 @@ let
       '';
 
   # Artifact-level pins for the slot rendering in the generated presets, read
-  # the same way as presetCheck reads the INI (the ExecStart line goes into
-  # the builder as a file). Without the unified KV cache the server context is
+  # the same way as presetCheck reads the template (the ExecStartPre line
+  # goes into the builder as a file). Without the unified KV cache the server context is
   # split over the slots, so a preset must carry slots x per-slot context or
   # every conversation gets ctxSize / slots tokens. The expected contexts are
   # read back from the evals, as above (all three run on the iGPU posture).
@@ -398,32 +406,32 @@ let
     pkgs.runCommand "llama-chat-slots-preset-check"
       {
         passAsFile = [
-          "defaultExec"
-          "multiExec"
-          "multiExtraExec"
+          "defaultPre"
+          "multiPre"
+          "multiExtraPre"
         ];
-        defaultExec = igpuExec;
-        inherit multiExec;
-        multiExtraExec = multiExtra.systemd.services.llama-chat.serviceConfig.ExecStart;
+        defaultPre = igpuUnit.serviceConfig.ExecStartPre;
+        multiPre = multi.systemd.services.llama-chat.serviceConfig.ExecStartPre;
+        multiExtraPre = multiExtra.systemd.services.llama-chat.serviceConfig.ExecStartPre;
         defaultContext = slotContext igpu;
         multiContext = slotContext multi;
         extraContext = toString (multiExtra.services.llama-chat.slots * extraModel.ctxSize);
       }
       ''
         fail() { echo "llama-chat slots preset check FAILED: $1"; exit 1; }
-        ini_of() { sed -n 's/.*--models-preset \([^ ;]*\).*/\1/p' "$1" | head -1; }
+        ini_of() { sed -n 's/^cp -- \([^ ]*\) "\$work"$/\1/p' "$(head -1 "$1" | cut -d' ' -f1)" | head -1; }
         context_lines() { awk '/^\[/{s=$0} /^c = /{print s" "$0}' "$1"; }
         # grep -c exits 1 on zero matches; the builder runs under set -e.
         count() { grep -cxF "c = $1" "$2" || true; }
-        ini=$(ini_of "$defaultExecPath")
+        ini=$(ini_of "$defaultPrePath")
         [ -r "$ini" ] || fail "no readable preset for the default posture"
         context_lines "$ini" | sed 's/^\[.*\]/[default]/' | grep -qxF "[default] c = $defaultContext" \
           || fail "the default preset's primary context is not slots x ctxSize (expected $defaultContext)"
-        ini=$(ini_of "$multiExecPath")
+        ini=$(ini_of "$multiPrePath")
         [ -r "$ini" ] || fail "no readable preset for the multi-slot posture"
         n=$(count "$multiContext" "$ini")
         [ "$n" -eq 1 ] || fail "the multi preset's primary context is not slots x ctxSize (expected $multiContext, found $n lines)"
-        ini=$(ini_of "$multiExtraExecPath")
+        ini=$(ini_of "$multiExtraPrePath")
         [ -r "$ini" ] || fail "no readable preset for the multi-slot posture with a secondary model"
         context_lines "$ini" | grep -qxF "[bonsai-2.5-27b-q2_0] c = $extraContext" \
           || fail "the secondary model's context is not slots x ctxSize (expected $extraContext)"

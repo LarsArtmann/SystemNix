@@ -1054,14 +1054,20 @@
         # pin the thinking-levels assertion: a crush model record's reasoning
         # levels must be ones the brain's chat template accepts, read from the
         # file the preset names (seven mutations of the reader proven red).
+        # Eight more (2026-12-21) pin the projector assertion, which reads the
+        # listing with jq and the model's directory with find: a model with a
+        # projector beside its file must be listed with the "image" input
+        # modality, and a verdict without jq says so.
         llama-chat-catalogue-selftest =
           pkgs.runCommand "llama-chat-catalogue-selftest"
             {
               nativeBuildInputs = [
                 pkgs.bash
                 pkgs.coreutils
+                pkgs.findutils
                 pkgs.gnugrep
                 pkgs.gnused
+                pkgs.jq
               ];
             }
             ''

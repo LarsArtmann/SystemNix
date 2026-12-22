@@ -25,6 +25,29 @@
 # Leg 3 is the one that matters most: the assertion exists because a model id
 # that never reaches /v1/models is invisible to every other check — the unit is
 # healthy, /health answers, and only the consumer that names that model fails.
+# Leg 1b (2026-12-21): the preset the unit names is the file its ExecStartPre
+# writes under /run/llama-chat, which is gone while the unit is not running;
+# the store TEMPLATE that script copies stands in for the ids then.
+#
+# The third battery (2026-12-21) pins the projector assertion: a model with a
+# projector beside its file must be listed with the "image" input modality
+# (owner directive: a model with a projector is always mounted with it). The
+# unit finds the file at its start (lib/llama-mmproj.nix) and the router
+# computes the modalities from the file it was given, so the listing says
+# what was mounted:
+#  27 the finder on the shapes the unit's finder takes (the same table as
+#     tests/test-llama-mmproj.nix)                    → the counted files
+#  28 a model mounted with its projector              → PASS, counting it
+#  29 a model listed text-only beside a projector    → FAIL naming the model
+#  30 that, in the spaced JSON form                    → FAIL (still read)
+#  31 that, beside another model that is loaded      → FAIL (not the load WARN)
+#  32 a file that is no GGUF beside the model        → PASS (no projector there)
+#  33 a split projector's first shard beside a model → FAIL (it is one)
+#  34 its second shard alone                         → PASS (none there)
+#  35 a model that lists no arguments                → PASS (nothing to look at)
+#  36 no jq on PATH                                  → WARN saying so
+#  1b the runtime preset is gone, the template readable → PASS
+#  1c neither readable                               → SKIP
 #
 # The second battery (2026-12-13) pins the thinking-levels assertion
 # (check_llama_chat_thinking_levels): every crush model record that declares
@@ -99,14 +122,17 @@ LISTING_SPACED='{"data":[ { "id" : "qwen4-35b-a3b-uncensored", "status": { "valu
 LISTING_MISSING='{"data":[{"id":"qwen4-35b-a3b-uncensored","status":{"value":"unloaded"}}]}'
 LISTING_LOADED='{"data":[{"id":"qwen4-35b-a3b-uncensored","status":{"value":"loaded"}},{"id":"bonsai-2.5-27b-q2_0","status":{"value":"unloaded"}}]}'
 
-# run_case <name> <expected: pass|fail|skip> <marker> <listing> <execstart> <unit-present: 0|1> <port>
+# run_case <name> <expected: pass|fail|skip> <marker> <listing> <execstart> <unit-present: 0|1> <port> [execstartpre] [path]
+#   execstartpre: what `systemctl show llama-chat -p ExecStartPre` prints (default: nothing)
+#   path:         a PATH for the leg (default: this shell's)
 run_case() {
-  local name="$1" expect="$2" marker="$3" listing="$4" execstart="$5" units="$6" port="$7"
+  local name="$1" expect="$2" marker="$3" listing="$4" execstart="$5" units="$6" port="$7" execpre="${8:-}" path="${9:-}"
   local out
   out="$(
     bash -c '
       set -uo pipefail
-      LIB="$1" LISTING="$2" EXECSTART="$3" UNITS="$4" PORT_LLAMA_CHAT="$5" WORK="$6"
+      LIB="$1" LISTING="$2" EXECSTART="$3" UNITS="$4" PORT_LLAMA_CHAT="$5" WORK="$6" EXECPRE="$7"
+      [ -z "$8" ] || PATH="$8"
       report_pass() { printf "VERDICT=pass %s\n" "$*"; }
       report_fail() { printf "VERDICT=fail %s\n" "$*"; }
       report_skip() { printf "VERDICT=skip %s\n" "$*"; }
@@ -114,6 +140,7 @@ run_case() {
       systemctl() {
         case "$*" in
           *list-unit-files*) [ "$UNITS" = 1 ] && printf "llama-chat.service enabled\nllama-chat.socket enabled\n"; return 0 ;;
+          *"show llama-chat -p ExecStartPre"*) [ -n "$EXECPRE" ] && printf "%s" "$EXECPRE"; return 0 ;;
           *"show llama-chat -p ExecStart"*) printf "%s" "$EXECSTART"; return 0 ;;
         esac
         return 0
@@ -122,7 +149,7 @@ run_case() {
       # shellcheck disable=SC1090
       source "$LIB"
       check_llama_chat_catalogue
-    ' _ "$LIB" "$listing" "$execstart" "$units" "$port" "$WORK" 2>&1
+    ' _ "$LIB" "$listing" "$execstart" "$units" "$port" "$WORK" "$execpre" "$path" 2>&1
   )"
   local got
   got="$(printf '%s\n' "$out" | sed -n 's/^VERDICT=\([a-z]*\).*/\1/p' | head -1)"
@@ -190,6 +217,111 @@ es_of() { # <preset>
 run_case "per-model-preload" fail 'asks for a load at start.*load-on-startup = true' "$LISTING_OK" "$(es_of "$PRESET_PRELOAD")" 1 8850
 run_case "star-block-unpinned" fail "\[\*\] section no longer pins load-on-startup = false" "$LISTING_OK" "$(es_of "$PRESET_UNPINNED")" 1 8850
 run_case "preload-uppercase" fail 'asks for a load at start.*load-on-startup = TRUE' "$LISTING_OK" "$(es_of "$PRESET_PRELOAD_CAPS")" 1 8850
+
+# ---- the projector (2026-12-21) ---------------------------------------------
+# Stand-ins, as tests/fixtures/llama-mmproj: a model is a few bytes starting
+# with the GGUF magic, a projector the same under a name with "mmproj".
+mm_dir() { # <name> <projector files...>
+  local name=$1 f
+  shift
+  mkdir -p "$WORK/$name"
+  printf 'GGUF\nmodel\n' >"$WORK/$name/model-00001-of-00002.gguf"
+  for f in "$@"; do
+    printf 'GGUF\nprojector\n' >"$WORK/$name/$f"
+  done
+}
+finder_case() { # <name> <directory> <expected number of projectors>
+  local got
+  got="$(
+    # shellcheck disable=SC1090
+    source "$LIB"
+    llama_mmproj_find "$2" | wc -l
+  )"
+  if [ "$got" -eq "$3" ]; then
+    ok "finder: $1 ($3)"
+  else
+    bad "finder: $1: expected $3 projector(s), got $got"
+  fi
+}
+mm_dir one mmproj-Model-F16.gguf
+mm_dir plain
+mm_dir two mmproj-f16.gguf mmproj-q8_0.gguf
+mm_dir split mmproj-00001-of-00002.gguf mmproj-00002-of-00002.gguf
+mm_dir split-tail mmproj-00002-of-00002.gguf
+mm_dir fake
+printf 'not a gguf\n' >"$WORK/fake/mmproj.gguf"
+mm_dir dirshape
+mkdir "$WORK/dirshape/mmproj.gguf"
+printf 'GGUF\ninner\n' >"$WORK/dirshape/mmproj.gguf/inner.gguf"
+mm_dir target
+printf 'GGUF\nprojector\n' >"$WORK/target/mmproj-F16.gguf"
+mm_dir linked
+ln -s ../target/mmproj-F16.gguf "$WORK/linked/mmproj.gguf"
+
+finder_case one-projector "$WORK/one" 1
+finder_case no-projector "$WORK/plain" 0
+finder_case two-projectors "$WORK/two" 2
+finder_case split-first-shard-only "$WORK/split" 1
+finder_case a-second-shard-alone "$WORK/split-tail" 0
+finder_case a-file-that-is-no-gguf "$WORK/fake" 0
+finder_case a-directory "$WORK/dirshape" 0
+finder_case a-link-to-one "$WORK/linked" 1
+
+# mm_entry <id> <model> <input modalities, JSON> [status] [args tail: , "--mmproj","<file>"]
+mm_entry() {
+  printf '{"id":"%s","status":{"value":"%s","args":["/nix/store/x-llama-server","--model","%s"%s]},"architecture":{"input_modalities":%s,"output_modalities":["text"]}}' \
+    "$1" "${4:-unloaded}" "$2" "${5:-}" "$3"
+}
+# mm_listing <entry>...
+mm_listing() {
+  printf '{"object":"list","data":['
+  local first=1 e
+  for e in "$@"; do
+    [ "$first" -eq 1 ] || printf ','
+    first=0
+    printf '%s' "$e"
+  done
+  printf ']}'
+}
+QWEN_ID=qwen4-35b-a3b-uncensored
+BONSAI_ID=bonsai-2.5-27b-q2_0
+Q="$(mm_entry "$QWEN_ID" "$WORK/one/model-00001-of-00002.gguf" '["text","image"]' unloaded ",\"--mmproj\",\"$WORK/one/mmproj-Model-F16.gguf\"")"
+Q_TEXT="$(mm_entry "$QWEN_ID" "$WORK/one/model-00001-of-00002.gguf" '["text"]')"
+Q_FAKE="$(mm_entry "$QWEN_ID" "$WORK/fake/model-00001-of-00002.gguf" '["text"]')"
+Q_SPLIT="$(mm_entry "$QWEN_ID" "$WORK/split/model-00001-of-00002.gguf" '["text"]')"
+Q_SPLIT_TAIL="$(mm_entry "$QWEN_ID" "$WORK/split-tail/model-00001-of-00002.gguf" '["text"]')"
+B="$(mm_entry "$BONSAI_ID" "$WORK/plain/model-00001-of-00002.gguf" '["text"]')"
+B_LOADED="$(mm_entry "$BONSAI_ID" "$WORK/plain/model-00001-of-00002.gguf" '["text"]' loaded)"
+NOARGS_LISTING='{"data":[{"id":"qwen4-35b-a3b-uncensored","architecture":{"input_modalities":["text"]}},{"id":"bonsai-2.5-27b-q2_0"}]}'
+# The spaced form of the second serializer: every comma and colon padded.
+Q_TEXT_SPACED="$(printf '%s' "$Q_TEXT" | sed 's/[:,]/& /g')"
+PRESET_MM="$PRESET_OK"
+ES_MM="$(es_of "$PRESET_MM")"
+
+run_case "projector-mounted" pass '1 listed with images, none text-only beside a projector' "$(mm_listing "$Q" "$B")" "$ES_MM" 1 8850
+run_case "projector-blind" fail 'listed text-only beside a projector: qwen4-35b-a3b-uncensored ' "$(mm_listing "$Q_TEXT" "$B")" "$ES_MM" 1 8850
+run_case "projector-blind-spaced-json" fail 'listed text-only beside a projector: qwen4-35b-a3b-uncensored ' "$(mm_listing "$Q_TEXT_SPACED" "$B")" "$ES_MM" 1 8850
+run_case "projector-blind-before-a-loaded-model" fail 'listed text-only beside a projector: qwen4-35b-a3b-uncensored ' "$(mm_listing "$Q_TEXT" "$B_LOADED")" "$ES_MM" 1 8850
+run_case "projector-file-that-is-no-gguf" pass '0 listed with images, none text-only beside a projector' "$(mm_listing "$Q_FAKE" "$B")" "$ES_MM" 1 8850
+run_case "projector-split-first-shard-counts" fail 'listed text-only beside a projector: qwen4-35b-a3b-uncensored ' "$(mm_listing "$Q_SPLIT" "$B")" "$ES_MM" 1 8850
+run_case "projector-a-second-shard-alone-is-none" pass '0 listed with images, none text-only beside a projector' "$(mm_listing "$Q_SPLIT_TAIL" "$B")" "$ES_MM" 1 8850
+run_case "listing-without-arguments" pass '0 listed with images, none text-only beside a projector' "$NOARGS_LISTING" "$ES_MM" 1 8850
+
+# No jq: nothing was judged, and the verdict says so instead of passing.
+mkdir -p "$WORK/nojq"
+for tool in bash sed grep head tr dirname find sort; do
+  ln -s "$(command -v "$tool")" "$WORK/nojq/$tool"
+done
+run_case "no-jq-on-path" warn 'NO jq on PATH, so the projector of no model was checked' "$(mm_listing "$Q_TEXT" "$B")" "$ES_MM" 1 8850 "" "$WORK/nojq"
+
+# The preset path while the unit is not running: /run/llama-chat is gone,
+# the template its ExecStartPre copies stands in.
+PRE_START="$WORK/pre-start.sh"
+printf '#! /bin/bash\nset -euo pipefail\nwork=/run/llama-chat/models.ini\ncp -- %s "$work"\nexit 0\n' "$PRESET_OK" >"$PRE_START"
+ES_MM_GONE="$(es_of "$WORK/run/models.ini")"
+ES_PRE_GONE="{ path=$PRE_START ; argv[]=$PRE_START /run/llama-chat/models.ini ; ignore_errors=no ; }"
+run_case "runtime-preset-gone-template-read" pass 'lists all 2 preset model' "$LISTING_OK" "$ES_MM_GONE" 1 8850 "$ES_PRE_GONE"
+run_case "runtime-preset-gone-no-template" skip 'not in router mode' "$LISTING_OK" "$ES_MM_GONE" 1 8850
 
 # ---- thinking levels (2026-12-13) ------------------------------------------
 # Stand-ins: a GGUF is the magic, binary filler, then the template text; the

@@ -27,10 +27,12 @@
 }:
 let
   cfg = config.kaby;
-  inherit (import ../../../lib/default.nix lib) ports;
+  inherit (import ../../../lib/default.nix lib) ports llamaMmproj;
   dnsLocal = import ../../common/dns-local.nix;
 
   llamaModel = cfg.ai.model;
+  # Forced only while kaby.ai.enable is on (ExecStart below).
+  mmprojBin = llamaMmproj.bin { inherit pkgs; };
 
   # The aliases of every evo-x2 shell (common/programs/shell-aliases.nix),
   # minus the one that opens a program this box does not have.
@@ -149,6 +151,11 @@ in
         example = [ "--no-mmap" ];
         description = "Extra llama-server arguments, appended verbatim.";
       };
+
+      # The projector is looked for beside the model at every start of the
+      # unit, and the unit does not start without one (owner directive
+      # 2026-12-21: a model with a projector is always mounted with it).
+      mmproj = llamaMmproj.option true "the server's model (kaby.ai.model)";
     };
 
     # kaby's one address in the LAN. Read-only on purpose: the single source
@@ -394,7 +401,8 @@ in
           assertion = builtins.pathExists llamaModel;
           message = "kaby.ai.model does not exist: ${llamaModel}. Copy the GGUF there first (docs/services/kaby.md).";
         }
-      ];
+      ]
+      ++ llamaMmproj.assertions "kaby.ai.mmproj" (toString llamaModel) cfg.ai.mmproj;
 
       networking.firewall.allowedTCPPorts = [ cfg.ai.port ];
 
@@ -409,24 +417,28 @@ in
           StartLimitBurst = 5;
         };
         serviceConfig = {
-          ExecStart = lib.concatStringsSep " " (
-            [
-              (lib.getExe' pkgs.llama-cpp "llama-server")
-              "--model"
-              llamaModel
-              "--host"
-              "0.0.0.0"
-              "--port"
-              (toString cfg.ai.port)
-              "--ctx-size"
-              (toString cfg.ai.contextSize)
-              "--threads"
-              (toString cfg.ai.threads)
-              "--gpu-layers"
-              (toString cfg.ai.gpuLayers)
-              "--jinja"
-            ]
-            ++ cfg.ai.extraArgs
+          # llama-mmproj-exec starts the server with `--mmproj <file>` when
+          # the model has a projector beside it (lib/llama-mmproj.nix).
+          ExecStart = llamaMmproj.execStart mmprojBin cfg.ai.mmproj (toString llamaModel) (
+            lib.concatStringsSep " " (
+              [
+                (lib.getExe' pkgs.llama-cpp "llama-server")
+                "--model"
+                (toString llamaModel)
+                "--host"
+                "0.0.0.0"
+                "--port"
+                (toString cfg.ai.port)
+                "--ctx-size"
+                (toString cfg.ai.contextSize)
+                "--threads"
+                (toString cfg.ai.threads)
+                "--gpu-layers"
+                (toString cfg.ai.gpuLayers)
+                "--jinja"
+              ]
+              ++ cfg.ai.extraArgs
+            )
           );
           Restart = "always";
           RestartSec = 5;

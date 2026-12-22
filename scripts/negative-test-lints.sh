@@ -1847,6 +1847,52 @@ run_case llamathink render-control llama-chat-accelerator pass '' \
 run_case llamachat render-control llama-chat-accelerator pass '' \
   'append:modules/nixos/services/llama-chat.nix:# llamachat render control'
 
+# ── llamammproj: the projector (lib/llama-mmproj.nix, llama-chat.nix,
+# 2026-12-21) ──
+# Owner directive: "--mmproj is always added for all llama models that support
+# it". The option's defaults, the router's runtime preset and the wrapper's
+# behaviour are pinned by checks.x86_64-linux.llama-mmproj; each leg mutates
+# ONE of them and must fail that check's BUILD with its own marker (an eval
+# error does not count), the last leg is the comment control. The host legs
+# run the evo-x2 toplevel eval, where the extraArgs refusal fires (a projector
+# flag there is stripped from every child; the last leg is the comment
+# control).
+run_case llamammproj brain-default-auto llama-mmproj fail 'the brain requires its projector by default' \
+  'sed:modules/nixos/services/llama-chat.nix:s|libHelpers\.llamaMmproj\.option true "the primary model (modelPath)"|libHelpers.llamaMmproj.option null "the primary model (modelPath)"|'
+run_case llamammproj catalogue-default-require llama-mmproj fail 'a catalogue model is text-only without a projector by default' \
+  'sed:modules/nixos/services/llama-chat.nix:s|libHelpers\.llamaMmproj\.option null "this catalogue model (path)"|libHelpers.llamaMmproj.option true "this catalogue model (path)"|'
+run_case llamammproj router-loads-template llama-mmproj fail 'loads the preset ExecStartPre writes' \
+  'sed:modules/nixos/services/llama-chat.nix:s|--models-preset \${modelsRuntimeIni}|--models-preset ${modelsIni}|'
+run_case llamammproj runtime-directory-moved llama-mmproj fail 'a runtime directory holds that preset' \
+  'sed:modules/nixos/services/llama-chat.nix:s|RuntimeDirectory = lib\.mkIf cfg\.router\.enable modelsRuntimeDir;|RuntimeDirectory = lib.mkIf cfg.router.enable "llama-chat-elsewhere";|'
+run_case llamammproj exec-wrapper-silent llama-mmproj fail 'llama-mmproj exec selftest FAILED' \
+  'sed:lib/llama-mmproj.nix:s|set -- "\$@" --mmproj "\$projector"|set -- "$@"|'
+run_case llamammproj require-never-refuses llama-mmproj fail 'llama-mmproj (exec|preset) selftest FAILED' \
+  'sed:lib/llama-mmproj.nix:s|if \[ "\$mode" = require \]; then|if [ "$mode" = never ]; then|'
+run_case llamammproj finder-ignores-magic llama-mmproj fail 'llama-mmproj exec selftest FAILED' \
+  'sed:lib/llama-mmproj.nix:s|!= "GGUF" \]; then|= "GGUF" ]; then|'
+run_case llamammproj preset-add-lost llama-mmproj fail 'the projector lines of the written preset differ' \
+  'sed:lib/llama-mmproj.nix:s|if (inside && !have) print line|if (0 \&\& inside \&\& !have) print line|'
+# The vision servers and kaby carry the same rule; their own checks pin it.
+run_case llamammproj vlm-assertion-gone llama-vlm-accelerator fail 'a projector named as a path that is not there is not caught by an assertion' \
+  'sed:modules/nixos/services/llama-vlm.nix:s|++ llamaMmproj\.assertions "services\.llama-vlm\.servers\.\\"\${name}\\"\.mmproj" s\.modelPath (mmprojOf s)|++ [ ]|'
+run_case llamammproj kaby-assertion-gone kaby-config fail 'ai: a projector that is not there is not caught by an assertion' \
+  'sed:platforms/nixos/kaby/default.nix:s|++ llamaMmproj\.assertions "kaby\.ai\.mmproj" (toString llamaModel) cfg\.ai\.mmproj;|++ [ ];|'
+run_case llamammproj kaby-server-unwrapped kaby-config fail 'ai: the server starts through llama-mmproj-exec' \
+  'sed:platforms/nixos/kaby/default.nix:s|ExecStart = llamaMmproj\.execStart mmprojBin cfg\.ai\.mmproj (toString llamaModel) (|ExecStart = (|'
+run_case llamammproj control llama-mmproj pass '' \
+  'append:lib/llama-mmproj.nix:# llamammproj control'
+run_case llamammproj vlm-control llama-vlm-accelerator pass '' \
+  'append:modules/nixos/services/llama-vlm.nix:# llamammproj vlm control'
+run_case llamammproj kaby-control kaby-config pass '' \
+  'append:platforms/nixos/kaby/default.nix:# llamammproj kaby control'
+# The host names its llama-chat options one per line (llama-chat.<option>), so
+# the projector flag is inserted after one of them with mkForce.
+eval_case llamammprojhost extraargs-flag fail 'must not carry a projector flag' \
+  'sed:platforms/nixos/system/configuration.nix:/^      llama-chat\.rocblasHipblaslt = true;$/a\      llama-chat.extraArgs = lib.mkForce [ "--mmproj /data/models/llm/x.gguf" ];'
+eval_case llamammprojhost comment-control pass - \
+  'append:platforms/nixos/system/configuration.nix:# llamammprojhost control'
+
 # ── mediaatlasoidc: the hub's Pocket ID wiring assertions (media-atlas.nix,
 # 2026-12-06) ──
 # Three surfaces must describe ONE OAuth client or every sign-in fails at

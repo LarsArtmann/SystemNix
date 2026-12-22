@@ -76,6 +76,40 @@ let
       ];
     }).config.kaby.crush.providerKeysArmed;
 
+  # kaby.ai on the REAL module with a fixture model: the unit's shape and
+  # the projector rule (lib/llama-mmproj.nix) without the box.
+  # A string on purpose: interpolating a path copies the FILE into the store as
+  # its own path on this nix (2.35.6), so `${fixtureModel}` and the unit's
+  # `toString` of it named two paths until 2026-12-22.
+  fixtureModel = toString ./fixtures/llama-mmproj/qwen-like/model-00001-of-00002.gguf;
+  aiWith =
+    extra:
+    (lib.nixosSystem {
+      inherit system;
+      modules = [
+        { _module.args.nix-ssh-config = inputs.nix-ssh-config; }
+        ../platforms/nixos/system/primary-user.nix
+        ../platforms/nixos/system/local-network.nix
+        ../platforms/nixos/kaby/default.nix
+        {
+          # No stateVersion here: the platform module sets it (25.11), and a
+          # second value conflicts when a case walks the whole assertion list.
+          kaby.ai.enable = true;
+          kaby.ai.model = fixtureModel;
+        }
+        extra
+      ];
+    }).config;
+  ai = aiWith { };
+  aiExec = c: c.systemd.services.llama-kaby.serviceConfig.ExecStart;
+  # lib.hasInfix goes through builtins.match, which takes no string with a
+  # store context; these lines name a fixture file.
+  hasInfix =
+    needle: line:
+    lib.hasInfix (builtins.unsafeDiscardStringContext needle) (
+      builtins.unsafeDiscardStringContext line
+    );
+
   cases = [
     {
       name = "installed: kaby.lanAddress is the DNS record of kaby.home.lan";
@@ -202,6 +236,37 @@ let
           (recipient "e")
           (recipient "k")
         ]) == false;
+    }
+    {
+      name = "ai: the server starts through llama-mmproj-exec and requires the model's projector by default (owner directive 2026-12-21)";
+      pass =
+        ai.kaby.ai.mmproj == true
+        && hasInfix "/llama-mmproj-exec require ${fixtureModel} - -- /nix/store/" (aiExec ai)
+        && hasInfix " --model ${fixtureModel} " (aiExec ai);
+    }
+    {
+      name = "ai: mmproj = false renders off";
+      pass = hasInfix "/llama-mmproj-exec off ${fixtureModel} - -- " (
+        aiExec (aiWith {
+          kaby.ai.mmproj = false;
+        })
+      );
+    }
+    {
+      name = "ai: a projector named as a path is the wrapper's argument";
+      pass =
+        hasInfix "/llama-mmproj-exec auto ${fixtureModel} ${dirOf fixtureModel}/mmproj-Model-F16.gguf -- "
+          (
+            aiExec (aiWith {
+              kaby.ai.mmproj = "${dirOf fixtureModel}/mmproj-Model-F16.gguf";
+            })
+          );
+    }
+    {
+      name = "ai: a projector that is not there is not caught by an assertion";
+      pass =
+        builtins.any (a: !a.assertion && hasInfix "does not exist" a.message)
+          (aiWith { kaby.ai.mmproj = "${dirOf fixtureModel}/nope.gguf"; }).assertions;
     }
     {
       name = "image: DHCP, no static profile, no crush";

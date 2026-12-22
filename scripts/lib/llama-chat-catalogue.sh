@@ -7,16 +7,26 @@
 # Why the deploy can assert the catalogue at all: llama.cpp router mode answers
 # /v1/models in milliseconds without mapping a single weight (measured 2026-12-06:
 # router start 1.5 s, RSS ~220 MB, every model `unloaded`), so a post-deploy
-# probe touches no GGUF. Both halves of the contract are asserted:
+# probe touches no GGUF. The contract is asserted in three halves:
 #   (1) every preset section the RUNNING unit names appears in the listing —
-#       the ids are read from the preset file the unit's own ExecStart names, so
-#       a hardcoded id list cannot pass while the unit serves something else;
+#       the ids are read from the preset file the unit's own ExecStart names
+#       (the one its ExecStartPre writes at start; the store template stands
+#       in while the unit is not running), so a hardcoded id list cannot pass
+#       while the unit serves something else;
 #   (2) the preset pins `load-on-startup = false` — a boot that maps 23.4 GB
 #       is the freeze #40/#43 seed. A model that is loaded AT THE PROBE is a
 #       WARN, not a FAIL (2026-12-16): the router loads on demand and keeps
 #       a model for its idle TTL, so every real request inside that window
 #       made the old leg fail (6 of the deploys of 2026-12-14..16); the unit's
 #       own start contract is what forbids a LOADED start.
+#   (3) a model with a projector beside its file is listed with the "image"
+#       input modality (2026-12-21, owner directive: a model with a projector
+#       is always mounted with it, lib/llama-mmproj.nix). The router computes
+#       that array from the projector file it was given
+#       (tools/server/server-models.cpp, mtmd_get_cap_from_file, at v1.1.1),
+#       so the listing says what the unit mounts and nothing loads for it; a
+#       model listed text-only beside a projector is one the unit started
+#       without it.
 #
 # The second assertion (2026-12-13) reads no endpoint: every crush model
 # record that declares reasoning levels over a preset model must name levels
@@ -29,8 +39,47 @@
 # Requires from the sourcing script: PORT_LLAMA_CHAT (integration manifest;
 # catalogue), CRUSH_RC (the deployed crushrc; thinking levels), and
 # report_pass/report_fail/report_skip/report_warn, plus
-# systemctl/curl/head/sed/grep/tr/sort on PATH.
+# systemctl/curl/jq/find/head/dirname/sed/grep/tr/sort on PATH.
 # shellcheck shell=bash disable=SC2034  # sourced, never executed
+
+# llama_mmproj_find <model directory>
+#   The projectors beside a llama.cpp model, one per line, sorted: the files
+#   the unit mounts at its start (lib/llama-mmproj.nix, libexec/llama-mmproj.sh,
+#   mmproj_find): regular files or links to one, named with "mmproj", ending
+#   in ".gguf" and starting with the GGUF magic, the first shard of a split
+#   one. Nothing when there is none. Kept to the same rule as the unit's
+#   finder: scripts/test-llama-chat-catalogue.sh pins both on
+#   tests/fixtures/llama-mmproj.
+llama_mmproj_find() {
+  local dir=$1 file
+  [ -d "$dir" ] || return 0
+  while IFS= read -r file; do
+    [ "$(head -c 4 -- "$file" 2>/dev/null)" = "GGUF" ] || continue
+    printf '%s\n' "$file"
+  done < <(find "$dir" -maxdepth 1 \( -type f -o -xtype f \) -iname '*mmproj*.gguf' \
+    \( ! -name '*-of-*' -o -name '*-00001-of-*' -o -name '*-1-of-*' \) | LC_ALL=C sort)
+}
+
+# llama_mmproj_blind <listing>
+#   The models a llama.cpp router lists WITHOUT the "image" input modality
+#   while a projector sits beside the file their own `--model` argument
+#   names, one id per line. Prints nothing when there are none. Reads three
+#   commands; an unreadable listing reads as none, so the caller reports
+#   whether jq ran at all.
+llama_mmproj_blind() {
+  local id model projectors
+  while IFS=$'\t' read -r id model; do
+    [ -n "$id" ] || continue
+    projectors="$(llama_mmproj_find "$(dirname -- "$model")" | head -1)"
+    [ -n "$projectors" ] || continue
+    printf '%s\n' "$id"
+  done < <(printf '%s' "$1" | jq -r '
+    .data[]?
+    | select(((.architecture.input_modalities // []) | index("image")) == null)
+    | ((.status.args // []) | index("--model")) as $i
+    | select($i != null)
+    | "\(.id)\t\(.status.args[$i + 1])"' 2>/dev/null)
+}
 
 check_llama_chat_catalogue() {
   if ! systemctl list-unit-files 'llama-chat*' --no-legend 2>/dev/null | grep -q llama-chat; then
@@ -47,6 +96,15 @@ check_llama_chat_catalogue() {
   # the next space or `;` — hence the excluded characters in the class.
   preset="$(systemctl show llama-chat -p ExecStart --value 2>/dev/null |
     sed -n 's/.*--models-preset \([^; ][^; ]*\).*/\1/p' | head -1)"
+  if [ -n "$preset" ] && [ ! -r "$preset" ]; then
+    # The unit is not running, so its runtime directory is gone: the store
+    # TEMPLATE its ExecStartPre copies stands in for the ids (the projector
+    # lines that script adds are read from the listing, not from the file).
+    local pre
+    pre="$(systemctl show llama-chat -p ExecStartPre --value 2>/dev/null |
+      sed -n 's/.*path=\([^ ;]*\).*/\1/p' | head -1)"
+    preset="$(sed -n 's/^cp -- \([^ ]*\) "\$work"$/\1/p' "$pre" 2>/dev/null | head -1 || true)"
+  fi
   if [ -z "$preset" ] || [ ! -r "$preset" ]; then
     report_skip "llama-chat router - unit is not in router mode (no readable --models-preset in its ExecStart)"
     return 0
@@ -88,8 +146,20 @@ check_llama_chat_catalogue() {
     pinned=0
   fi
 
+  # The projector of each model (header, third half). Only models listed
+  # text-only are looked at, through the file their own arguments name. jq
+  # is the reader: without it nothing was judged, and the verdict says so.
+  local blind with_images have_jq=1
+  blind="$(llama_mmproj_blind "$listing" | tr '\n' ' ')"
+  blind="${blind% }"
+  command -v jq >/dev/null 2>&1 || have_jq=0
+  with_images="$(printf '%s' "$listing" |
+    jq -r '[.data[]? | select(((.architecture.input_modalities // []) | index("image")) != null)] | length' 2>/dev/null || true)"
+
   if [ -n "$missing" ]; then
     report_fail "llama-chat router - preset model(s) absent from /v1/models:$missing"
+  elif [ -n "${blind// }" ]; then
+    report_fail "llama-chat router - model(s) listed text-only beside a projector: $blind (the unit started without mounting it: its ExecStartPre's lines in journalctl -u llama-chat -n 30; lib/llama-mmproj.nix)"
   elif [ -n "$preload" ]; then
     report_fail "llama-chat router - the preset asks for a load at start ($preload): the router must start weightless"
   elif [ "$pinned" -ne 1 ]; then
@@ -99,8 +169,10 @@ check_llama_chat_catalogue() {
     # id and the status stay together; a spaced serializer falls back to "one".
     loaded="$(printf '%s' "$listing" | sed 's/{"id"/\n{"id"/g' | grep -E '"value"[[:space:]]*:[[:space:]]*\"loaded"' | sed -n 's/^{"id":"\([^"]*\)".*/\1/p' | tr '\n' ' ' || true)"
     report_warn "llama-chat router - preset model(s) LOADED at the probe (${loaded:-one}): a request loaded it on demand and the idle TTL keeps it; load-on-startup = false is pinned in the preset, so nothing loaded at start"
+  elif [ "$have_jq" -ne 1 ]; then
+    report_warn "llama-chat router - /v1/models lists all ${total} preset model(s), none loaded; the preset pins load-on-startup = false; NO jq on PATH, so the projector of no model was checked"
   else
-    report_pass "llama-chat router - /v1/models lists all ${total} preset model(s), none loaded; the preset pins load-on-startup = false"
+    report_pass "llama-chat router - /v1/models lists all ${total} preset model(s), none loaded; the preset pins load-on-startup = false; ${with_images:-0} listed with images, none text-only beside a projector"
   fi
 }
 

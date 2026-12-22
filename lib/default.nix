@@ -566,6 +566,12 @@ in
 
   rocm = import ./rocm.nix;
 
+  # The multimodal projector of a llama.cpp model (llama-server --mmproj):
+  # the one option and the one resolver for every module that starts the
+  # server (llama-chat, llama-vlm, kaby). Owner directive 2026-12-21: a
+  # model with a projector beside it is always mounted with it.
+  llamaMmproj = import ./llama-mmproj.nix lib;
+
   mkFilesystem = import ./filesystems.nix lib;
 
   # wrapWithMemoryLimit: creates a wrapper script that runs a command under a

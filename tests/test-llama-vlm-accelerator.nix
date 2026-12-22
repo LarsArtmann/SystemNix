@@ -74,6 +74,13 @@ let
                 "dummy"
               ];
             };
+            # The defaults: the projector is looked for beside the model at
+            # every start, and the unit does not start without one.
+            servers.plain = {
+              port = ports.llama-vlm-e4b + 1;
+              backendPort = ports.llama-vlm-e4b + 2;
+              modelPath = "/tmp/other.gguf";
+            };
           };
         }
         extra
@@ -105,8 +112,29 @@ let
       pass = lib.hasInfix " --parallel 1 " igpuExec;
     }
     {
-      name = "igpu: ExecStart lost --mmproj (the vision projector)";
-      pass = lib.hasInfix " --mmproj /tmp/mmproj.gguf " igpuExec;
+      # The projector is mounted at start by llama-mmproj-exec
+      # (lib/llama-mmproj.nix), not written into the unit: the wrapper gets
+      # the model and the projector named as a path.
+      name = "igpu: ExecStart no longer runs the server through llama-mmproj-exec with the projector named as a path (the vision projector would never be mounted)";
+      pass = lib.hasInfix "/llama-mmproj-exec auto /tmp/model.gguf /tmp/mmproj.gguf -- " igpuExec;
+    }
+    {
+      name = "igpu: a server without a named projector no longer requires the one beside its model (a vision server would start without vision)";
+      pass = lib.hasInfix "/llama-mmproj-exec require /tmp/other.gguf - -- " (
+        igpu.systemd.services.llama-vlm-plain.serviceConfig.ExecStart
+      );
+    }
+    {
+      # A projector named as a path that is not there is refused at eval where
+      # the model's directory exists (lib/llama-mmproj.nix), as the older
+      # mmprojPath spelling names it too.
+      name = "igpu: a projector named as a path that is not there is not caught by an assertion";
+      pass =
+        builtins.any (a: !a.assertion && lib.hasInfix "does not exist" a.message)
+          (eval {
+            services.llama-vlm.servers.dummy.mmprojPath =
+              lib.mkForce "${dirOf (toString ./default.nix)}/nope.gguf";
+          }).assertions;
     }
     {
       name = "igpu: GPU flags must precede the server's own extraArgs";

@@ -253,6 +253,9 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **Plain lens**    | The crush model entry `llama-chat/<alias>`: the brain with thinking off. Budget-bound turns (the commit daemon) run on it, and it carries no thinking field                                                                                               |
 | **Thinking lens** | The crush model entry `llama-chat-thinking/<alias>`: the same brain, reasoning on every turn. crush wires thinking through the model record, so the lens is a second entry over one served model, never a second load                                     |
 | **Effort level**  | One of the brain's reasoning levels (`services.llama-chat.reasoningEfforts`: low, high and xhigh on the Qwen4 template). A request names it as `reasoning_effort` together with the provider's `enable_thinking` extra body; alone, that field is refused |
+| **Projector**     | The multimodal projector of a llama.cpp model: the GGUF `llama-server` mounts with `--mmproj` so the model reads images. A model supports images when a projector sits beside its file (named with `mmproj`, a GGUF, the first shard of a split one) or its `mmproj` option names one; a model without one is served text-only |
+| **mmproj**        | The option every module that starts a llama.cpp server declares (`lib/llama-mmproj.nix`): `null` mounts a projector found beside the model, `true` also refuses the start without one, a path mounts that file, `false` mounts none. The unit lists the model's directory at its start, because a pure evaluation cannot |
+| **llama-mmproj-exec** | The wrapper a single-model llama.cpp unit starts through: it adds `--mmproj <file>` to the server's command line when the model has a projector and refuses the start when one is required; the chat router's `ExecStartPre` writes the same into its preset (`/run/llama-chat/models.ini`) |
 
 ## Continuous Integration
 
