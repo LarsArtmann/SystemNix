@@ -83,7 +83,7 @@ lib.filterAttrs (_: v: v != null) {
   # /var/log/systemnix-deploys/2026-12-13_04-21-06.log with scripts/fod-hash-diff.sh.
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-qT1igP9rZ70l/ndeBRIwplTQc7O8YMsQHcaaIyEs4Lk=";
+      "sha256-VJ798pfUiJK+ke/G1pZstf0WbeJvYtYMQvvSgqRF+ew=";
   # git-history → CV-facts CLI (scan/mesh), plus the cvagent.nix timer.
   cvagent = flakePkg inputs.cvagent;
   # NOT flakePkg: go-cqrs-lite's packages.default is a deliberate no-op
@@ -172,7 +172,7 @@ lib.filterAttrs (_: v: v != null) {
   # vendorHash for both module defaults — the two lines move together.
   journal =
     flakePkgShim inputs.journal "default"
-      "sha256-/YluRvq6NZtfoBr9yEyqr/uKduOJ/+NP6gnegw1Jl/c=";
+      "sha256-oCup28b1ps+q+wBvpDA5kGGpnzcx3FBRsIuD+miJ7rA=";
   library-policy = flakePkg inputs.library-policy;
   md-go-validator =
     flakePkgShim inputs.md-go-validator "default"
