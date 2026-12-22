@@ -59,6 +59,7 @@ let
         enable = true;
         interval = "7min";
         host = "10.9.8.7";
+        sshIdentity = "/run/keys/another";
       };
     }
   ];
@@ -180,8 +181,8 @@ let
         (other.systemd.timers.television-hook.timerConfig.OnUnitActiveSec or null) == "7min"
         && lib.hasInfix ''--host "10.9.8.7"'' otherScript
         && (other.systemd.services.television-hook.serviceConfig.LoadCredential or [ ]) == [
-          "ssh_key:/home/lars/.ssh/id_ed25519"
-          "ssh_key.pub:/home/lars/.ssh/id_ed25519.pub"
+          "ssh_key:/run/keys/another"
+          "ssh_key.pub:/run/keys/another.pub"
         ];
     }
     {
