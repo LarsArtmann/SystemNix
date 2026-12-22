@@ -149,7 +149,7 @@ in
       }
     ];
 
-    # PasteBot-parity paste workflow: registers the paste-snippets launcher
+    # PasteBot-parity paste workflow: registers the pasteSnippets launcher
     # plugin (":s" trigger) and mkDefaults the clipboard-parity settings
     # (enterToPaste/clickToPaste/maxHistory 100000/visibleEntryActions=["pin"])
     # from the dms-paste input. Pinned by pastebot-parity-audit.nix.
@@ -424,7 +424,7 @@ in
             farmDir = "/run/secrets.d";
           };
         };
-        # Snippets launcher (paste-snippets, github:LarsArtmann/dms-paste):
+        # Snippets launcher (pasteSnippets, github:LarsArtmann/dms-paste):
         # registered by the dms-paste home module via programs.dms-paste —
         # not listed here anymore.
         # Community plugins — launcher-type plugins integrated into DMS spotlight
