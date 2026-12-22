@@ -427,19 +427,17 @@ _: {
 
       # A call without the field its command is made of stops with a message:
       # Home Assistant's own error for a missing field names a template.
-      needs =
-        field: message:
-        {
-          choose = [
-            {
-              conditions = {
-                condition = "template";
-                value_template = "{{ ${field} is not defined }}";
-              };
-              sequence = [ { stop = message; } ];
-            }
-          ];
-        };
+      needs = field: message: {
+        choose = [
+          {
+            conditions = {
+              condition = "template";
+              value_template = "{{ ${field} is not defined }}";
+            };
+            sequence = [ { stop = message; } ];
+          }
+        ];
+      };
 
       scripts = {
         television_browser_open = {
@@ -881,7 +879,7 @@ _: {
           television_input_scroll = lib.trim (
             inputCommand "scroll {{ dx | default(0) | int }} {{ dy | default(0) | int }} {{ times | default(1) | int }}"
           );
-          television_input_click = lib.trim (inputCommand "click {{ times | int(1) }}");
+          television_input_click = lib.trim (inputCommand "click {{ times | default(1) | int }}");
         };
         input_text = {
           television_browser_url = {

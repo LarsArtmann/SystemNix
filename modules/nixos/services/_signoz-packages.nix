@@ -71,7 +71,9 @@ let
       # — the frontend lockfile gained @signozhq/noz-client 1.15.0
       # (ERR_PNPM_NO_OFFLINE_TARBALL), first-hand empty-hash probe
       # (~/.cache/signoz-pnpm-probe-2026-12-18.log, 2h42m keep-going run).
-      hash = "sha256-tjNpROuVrFvXh6bpyYVF79VF+tP/msbelEwqYPUeW4s=";
+      # RE-STALE 2026-12-22 lock wave to afb7844: spec tjNpROuV, got 7kVGW9FQ
+      # (first-hand keep-going pre-build, ~/.cache/deploy-2026-12-22/m-build.err).
+      hash = "sha256-7kVGW9FQOw3P5pWzjSfdGTzJy6qJueChlBC5wUdRAIo=";
     };
 
     nativeBuildInputs = [
