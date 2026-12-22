@@ -56,8 +56,9 @@ in
     machine.succeed("chmod 600 " + key)
 
     with subtest("1. the shape of the unit as systemd sees it"):
-        # systemctl show answers the credentials of a unit as "[unprintable]":
-        # their lines are read from the unit file itself.
+        # systemctl show answers the credentials of a unit as "[unprintable]",
+        # and the unit file carries one LoadCredential line per file: both are
+        # read from the unit file itself.
         shape = machine.succeed(
             "systemctl show television-hook.service"
             " -p DynamicUser -p ProtectHome -p ProtectSystem -p CapabilityBoundingSet"
@@ -68,7 +69,8 @@ in
         # No capability follows the sign.
         assert "CapabilityBoundingSet=" in shape.splitlines(), shape
         unit_file = machine.succeed("systemctl cat television-hook.service")
-        assert "LoadCredential=ssh_key:" + key + " ssh_key.pub:" + key + ".pub" in unit_file, unit_file
+        assert "LoadCredential=ssh_key:" + key + "\n" in unit_file, unit_file
+        assert "LoadCredential=ssh_key.pub:" + key + ".pub\n" in unit_file, unit_file
 
     with subtest("2. the start of the timer reaches the network stage"):
         machine.succeed("systemctl start television-hook.service")
