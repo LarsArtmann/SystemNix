@@ -68,17 +68,22 @@ in
 
     with subtest("2. the start of the timer reaches the network stage"):
         machine.succeed("systemctl start television-hook.service")
-        log = machine.succeed("journalctl -u television-hook.service --no-pager -o cat")
-        assert "cannot read the key" not in log, log
-        assert "does not answer" in log, log
+        # "log" is the driver's own logger, so the journal is read into another name.
+        run_log = machine.succeed("journalctl -u television-hook.service --no-pager -o cat")
+        assert "cannot read the key" not in run_log, run_log
+        assert "does not answer" in run_log, run_log
         assert machine.succeed("systemctl show television-hook.service -p Result --value").strip() == "success"
 
     with subtest("3. control: the first shape of the unit cannot read this key"):
         # The apply script of the generation, read from the unit's own script.
         exec_start = machine.succeed("systemctl show -p ExecStart --value television-hook.service")
-        compare = re.search(r"path=([^ ;]+)", exec_start).group(1)
+        compare_match = re.search(r"path=([^ ;]+)", exec_start)
+        assert compare_match, f"no path in the unit's ExecStart: {exec_start}"
+        compare = compare_match.group(1)
         script = machine.succeed("cat " + compare)
-        apply = re.search(r'apply="\$\{TELEVISION_APPLY-([^}]+)\}"', script).group(1)
+        apply_match = re.search(r'apply="\$\{TELEVISION_APPLY-([^}]+)\}"', script)
+        assert apply_match, f"no apply script named in the unit's script: {script[:400]}"
+        apply = apply_match.group(1)
         first_shape = machine.succeed(
             "systemd-run --quiet --wait --pipe --collect"
             " -p ProtectHome=read-only -p ProtectSystem=full -p CapabilityBoundingSet="
