@@ -147,7 +147,8 @@ let
           "ssh_key:/home/lars/.ssh/id_ed25519"
           "ssh_key.pub:/home/lars/.ssh/id_ed25519.pub"
         ]
-        && (sc.CapabilityBoundingSet or [ "x" ]) == [ ]
+        # No capability at all: the module system renders the empty set as an empty string.
+        && (sc.CapabilityBoundingSet or "kept") == ""
         && !(sc ? User);
     }
     {
