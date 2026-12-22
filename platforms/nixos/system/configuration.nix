@@ -2661,6 +2661,16 @@ in
         enable = true;
       };
 
+      # Receipts documents plan T07/T08 (2026-12-22): the daily documents
+      # pipeline against the books, enabled after two green rehearsals on a
+      # copy (journal 796e5d1 and 72c8a00). It needs a journal input at or
+      # past 796e5d1: that boot reconciles a planned table which predates a
+      # declared field before anything is written. Runbook:
+      # docs/services/journal.md.
+      journal-documents = {
+        enable = true;
+      };
+
       # Real-time mesh ingress (ADR-0009): bank-sync publishes each sync
       # cycle's transactions.v1 envelopes onto NATS JetStream and the
       # journal kernel ingests them through the same import path the file
