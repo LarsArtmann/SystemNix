@@ -24,15 +24,18 @@ let
   # Re-add one (regenerated against the new rev, never hand-edited) only
   # if a future pin carries a sonic older than v1.15.0 again.
   collectorSrcPatched = collectorSrc;
-  srcPatched = pkgs.applyPatches {
-    name = "signoz-${version}-patched";
-    inherit src;
-    patches = [ ./patches/signoz-sonic-go126.patch ];
-  };
+  # Sonic patch RETIRED 2026-12-22: rev b578dad carries sonic v1.15.5 and
+  # loader v0.5.3 on its own (like the collector since 850fd2d), so the
+  # Go-1.26 patch stopped applying in patchPhase (go.sum context moved) and
+  # its LIFT condition (sonic >= 1.15 upstream) fired. Re-add one
+  # (regenerated against the new rev, never hand-edited) only if a future
+  # pin carries a sonic older than v1.15.0 again.
+  srcPatched = src;
 
-  buildGoModule = pkgs.buildGoModule.override { go = pkgs.go_1_26; };
-  # The collector rev 850fd2d declares go >= 1.27.0 in its go.mod; the
-  # Go-1.26 toolchain stops in configurePhase (GOTOOLCHAIN=local).
+  # The main source bumped to go 1.27.0 at b578dad (the collector's
+  # 850fd2d did the same on 2026-12-01): the Go-1.26 toolchain stops in
+  # configurePhase (GOTOOLCHAIN=local), so both builders ride go_1_27.
+  buildGoModule = pkgs.buildGoModule.override { go = pkgs.go_1_27; };
   collectorBuildGoModule = pkgs.buildGoModule.override { go = pkgs.go_1_27; };
 
   # SigNoz frontend: pnpm 10 workspace (engines pin ">=10 <11"), rolldown-vite
@@ -156,7 +159,10 @@ let
     # WITHOUT a rev move (keepgoing-pre.log + audiblesync triage 08-43).
     # RE-STALE 2026-11-24 nixpkgs-root float wave: spec 7NLbdQuy, got
     # wHHylQe3 (first-hand keep-going, toplevel-build3.log).
-    vendorHash = "sha256-XaC3OHUkS2axY/Z+qfKFp4i0xa5wfmApvqIHD6LktVc=";
+    # RE-STALE 2026-12-22 b578dad float (sonic patch retired, go 1.27):
+    # spec XaC3OHUk, got vglYw+8T (first-hand realise,
+    # sib-signoz-realise.log).
+    vendorHash = "sha256-vglYw+8TEjFEmvNJdDM79hnJet4XmDtNoWmI45OSr1M=";
     subPackages = [ "cmd/community" ];
     proxyVendor = true;
     tags = [ "timetzdata" ];
