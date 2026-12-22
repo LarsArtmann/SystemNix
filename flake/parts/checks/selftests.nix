@@ -969,13 +969,16 @@
           touch $out
         '';
 
-        # Selftest of scripts/phone-backup.sh (2026-12-19): the tool that
-        # copies a phone's shared storage over adb to the pool and then
-        # proves what landed against the phone's own listing. Twenty-one
-        # cases (a fake adb answers over a fixture tree; refusals, a stall,
-        # a listing that goes silent, a message of the phone while its
-        # entries are listed, a phone that keeps its app directories' list,
-        # a vanished file, resume, hard links, a signal, the lock), twelve
+        # Selftest of scripts/phone-backup.sh (2026-12-19; first run on a
+        # real phone 2026-12-21): the tool that copies a phone's shared
+        # storage over adb to the pool and then proves what landed against
+        # the phone's own listing. Twenty-five cases (a fake adb answers
+        # over a fixture tree whose root is a symlink, as /sdcard is on a
+        # phone; refusals, a stall, a listing that goes silent, a message of
+        # the phone while its entries are listed, a phone that keeps its app
+        # directories' list, a vanished file, resume, hard links, a signal,
+        # the lock, a phone that answers nothing once, a pull that meets that
+        # blink, one phone on two transports, two phones), seventeen
         # mutation legs and a comment-only control; no phone, no pool and
         # no root. PATH is what the phone-backup app declares plus cmp,
         # which the suite itself compares with, so a tool the script calls
