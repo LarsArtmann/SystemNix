@@ -1293,6 +1293,7 @@ _: {
       ]
       ++ lib.optionals cfg.airspace.enable [ "/airspace-3d" ]
       ++ lib.optionals healthEnabled [ "/health-overview" ]
+      ++ lib.optionals browserEnabled [ "/tv-browser" ]
       ++ lib.optionals cfg.energyDashboard.enable [ "/energy" ]
       ++ lib.optionals sleepEnabled [ sleepCfg.sleep.dashboardPath ];
 
@@ -2518,6 +2519,10 @@ _: {
       # change any of it, change it here.
       # `or false`: the health module is not imported on every host.
       healthEnabled = config.services.home-assistant.health.enable or false;
+      # The browser remote of the television (the module
+      # home-assistant-television-browser) is not imported on every host
+      # either.
+      browserEnabled = config.services.home-assistant.television-browser.enable or false;
       # The sleep module (the bedtime and the wake-up read from the phone)
       # is not imported on every host either.
       sleepEnabled = config.services.home-assistant-sleep.enable or false;
@@ -2592,6 +2597,14 @@ _: {
           label = "Health";
           icon = "mdi:heart-pulse";
           color = "red";
+        }
+      ]
+      ++ lib.optionals browserEnabled [
+        {
+          path = "/tv-browser";
+          label = "TV browser";
+          icon = "mdi:web";
+          color = "teal";
         }
       ]
       ++ lib.optionals speech.enable [

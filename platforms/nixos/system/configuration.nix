@@ -1598,6 +1598,11 @@ in
         # root access of pkgs/television before every start. Runbook:
         # docs/services/lg-tv.md.
         television.enable = true;
+        # The browser of that television as a remote in Home Assistant: six
+        # scripts and the dashboard "TV browser", through one-shot runs of an
+        # input client that reads the key of the pairing above. Runbook:
+        # docs/services/lg-tv.md, "The browser remote".
+        television-browser.enable = true;
       };
       # Samples the monitor (DP-1, with DDC/CI) and the TV (DP-2) every 15 s
       # for Home Assistant; no web surface. Runbook:

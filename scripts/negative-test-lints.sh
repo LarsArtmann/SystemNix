@@ -2268,6 +2268,19 @@ eval_case haoverview unknown-dashboard fail 'the Overview has a shortcut to a pa
 eval_case haoverview-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant.nix:s|^      # Nix adds and sets, it never removes: a declared tile or shortcut$|      # Nix adds and sets, it never removes (control): a declared tile or shortcut|'
 
+# ── television browser remote: the 2026-12-21 module home-assistant-television-browser ──
+# Pure-eval contract: the remote needs the pairing module (it reads the key of
+# Home Assistant's pairing record and sends through its media player), and its
+# dashboard names only entities the module defines (a mistyped name is a card
+# that runs nothing). A fail leg passes on ANY eval failure that carries its
+# marker: the control leg is what makes the two mean something.
+eval_case hatv needs-pairing fail 'home-assistant.television-browser needs' \
+  'sed:platforms/nixos/system/configuration.nix:s|^        television.enable = true;$|        television.enable = false;|'
+eval_case hatv unknown-dashboard-entity fail 'browser remote names an entity' \
+  'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^                  "input_text.television_browser_text"$|                  "input_text.television_browser_texxt"|'
+eval_case hatv-control comment-control pass '' \
+  'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^      dashboardId = "tv-browser";$|      dashboardId = "tv-browser"; # control|'
+
 # ── tq-agent-pool storm re-pull: the 2026-12-08 "tq Agent Pool Service" regression ──
 # Pure-eval contract (tests/test-tq-agent-pool.nix): the pool's entry gate
 # is an ExecCondition SKIP through the admission wrapper (a failing start

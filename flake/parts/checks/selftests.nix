@@ -1595,7 +1595,401 @@
               test "$(cat "$scratch/first/television/client_key")" = "$newkey"
               test ! -s "$LOG"
 
+              # The key directory is an argument (2026-12-21): with --state
+              # the step keeps its files where it is told to, and nothing
+              # under the config directory's own "television" (the browser
+              # remote reads that same key). Without the argument they land
+              # there, as before.
+              mkdir -p "$scratch/elsewhere"
+              run 0 "$scratch/state.out" "$scratch/stated" --state "$scratch/elsewhere"
+              has "$scratch/state.out" "pairing record was written into the television's store"
+              stated=$(cat "$scratch/elsewhere/client_key")
+              test "''${#stated}" = 32
+              test "$(cat "$scratch/elsewhere/registered_key")" = "$stated"
+              test "$(cat "$scratch/elsewhere/device_uuid")" = "c8f34a2a-3221-1b64-16c3-8556b40ab54e"
+              grep -q "\"client_secret\": \"$stated\"" "$scratch/stated/.storage/core.config_entries"
+              test ! -e "$scratch/stated/television/client_key"
+              run 0 "$scratch/default.out" "$scratch/plained"
+              test -s "$scratch/plained/television/client_key"
+
               touch $out
+            '';
+
+        # television input client selftest (2026-12-21): the one-shot client
+        # of the browser remote (home-assistant-television-browser) against
+        # fake TLS televisions: the frames that reach the input socket, the
+        # runs refused before any session, the missing and the foreign key,
+        # a closed port, a bare socket path, a refused socket, the answered
+        # ping, the register manifest, and the key in no output.
+        home-assistant-television-input-selftest =
+          pkgs.runCommand "home-assistant-television-input-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.openssl
+                pkgs.python3
+              ];
+              script =
+                inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant.televisionBrowserScript;
+            }
+            ''
+              # The builder runs with errexit; the legs below expect runs that end with 1 and 2.
+              set +e
+              set -u
+              python=${pkgs.python3}/bin/python
+              scratch=$(mktemp -d)
+              store="$scratch/store"
+              mkdir -p "$store" "$store-bare" "$store-refuse"
+              failed=0
+              report="$scratch/report"
+
+              check() { # <what> <ok: 0 or another status>
+                if [ "$2" -eq 0 ]; then
+                  echo "PASS $1" | tee -a "$report"
+                else
+                  echo "FAIL $1 (exit $2)" | tee -a "$report"
+                  head -c 600 "$scratch/out" 2>/dev/null
+                  failed=$((failed + 1))
+                fi
+              }
+
+              # The certificate of the fake: made here, valid for two days, for an address
+              # nobody resolves (the client verifies nothing).
+              openssl req -x509 -newkey rsa:2048 -sha256 -days 2 -nodes -keyout "$scratch/key.pem" -out "$scratch/cert.pem" -subj "/CN=television.home.lan" 2> "$scratch/openssl.log"
+              # Two pairing keys, both derived here: a fixture holds no literal a secret scan reads as a key.
+              client_key=$(printf 'home assistant' | sha256sum | cut -c1-32)
+              foreign_key=$(printf 'another client' | sha256sum | cut -c1-32)
+              for directory in "$store" "$store-bare" "$store-refuse"; do
+                printf '%s' "$client_key" > "$directory/client_key"
+                printf '%s' "LAUNCH,CONTROL_MOUSE_AND_KEYBOARD" > "$directory/permissions"
+              done
+              : > "$scratch/all.out"
+
+              # The fake television: the main socket answers hello, register and the input
+              # socket request; every input socket pings the client first and logs each
+              # frame line as "session N: <line>".
+              cat > "$scratch/fake-television.py" <<'FAKE'
+              """A stand-in for the television: the websocket a client registers on, and the input socket it is sent to.
+
+              Usage: python fake-television.py <port> <certificate> <private key> <log directory>
+
+              The pairing record is read from <log directory>/client_key and
+              <log directory>/permissions (comma separated). Written there:
+              main.log, one JSON message per line the client sent on the main socket;
+              register.json, the last register; frames.log, one line per text frame of
+              every input socket, each with its session number; pong.log, whether the
+              client answered the ping the input socket starts with.
+              """
+
+              import json
+              import os
+              import socket
+              import ssl
+              import struct
+              import sys
+              import threading
+              import time
+
+              PORT = int(sys.argv[1])
+              DIRECTORY = sys.argv[4]
+              KEY = open(os.path.join(DIRECTORY, "client_key")).read().strip()
+              PERMISSIONS = set(open(os.path.join(DIRECTORY, "permissions")).read().strip().split(","))
+              LOCK = threading.Lock()
+              SESSIONS = 0
+
+
+              def note(name, entry, overwrite=False):
+                  with LOCK:
+                      with open(os.path.join(DIRECTORY, name), "w" if overwrite else "a") as handle:
+                          handle.write((json.dumps(entry) if not isinstance(entry, str) else entry) + "\n")
+
+
+              def recv(connection, count):
+                  data = b""
+                  while len(data) < count:
+                      piece = connection.recv(count - len(data))
+                      if not piece:
+                          return None
+                      data += piece
+                  return data
+
+
+              def read_frame(connection):
+                  """(kind, payload) of the next frame, masked or not; (None, None) at its end."""
+                  header = recv(connection, 2)
+                  if header is None:
+                      return None, None
+                  first, second = header[0], header[1]
+                  kind, length = first & 0x0F, second & 0x7F
+                  if length == 126:
+                      (length,) = struct.unpack("!H", recv(connection, 2))
+                  elif length == 127:
+                      (length,) = struct.unpack("!Q", recv(connection, 8))
+                  mask = recv(connection, 4) if second & 0x80 else None
+                  payload = recv(connection, length) or b""
+                  if mask:
+                      payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+                  return kind, payload
+
+
+              def send_frame(connection, payload, kind):
+                  length = len(payload)
+                  if length < 126:
+                      header = bytes([0x80 | kind, length])
+                  elif length < 65536:
+                      header = bytes([0x80 | kind, 126]) + struct.pack("!H", length)
+                  else:
+                      header = bytes([0x80 | kind, 127]) + struct.pack("!Q", length)
+                  connection.sendall(header + payload)
+
+
+              def handshake(connection):
+                  """The path of the request, or None: the handshake must be a websocket one."""
+                  data = b""
+                  while b"\r\n\r\n" not in data:
+                      piece = connection.recv(4096)
+                      if not piece:
+                          return None
+                      data += piece
+                  lowered = data.lower()
+                  for needed in (b"upgrade: websocket", b"connection: upgrade", b"sec-websocket-key:", b"sec-websocket-version: 13"):
+                      if needed not in lowered:
+                          note("handshake.log", "a request without " + needed.decode())
+                          return None
+                  connection.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")
+                  return data.split(b"\r\n", 1)[0].decode().split(" ")[1]
+
+
+              def main_socket(connection, path, session):
+                  note("main.log", {"session": session, "path": path})
+                  while True:
+                      kind, payload = read_frame(connection)
+                      if kind is None or kind == 8:
+                          break
+                      if kind == 9:
+                          send_frame(connection, payload, 0xA)
+                          continue
+                      if kind != 1:
+                          continue
+                      message = json.loads(payload)
+                      note("main.log", message)
+                      identifier = message.get("id")
+                      if message.get("type") == "hello":
+                          reply = {"id": identifier, "type": "hello", "payload": {"deviceOS": "webOS", "deviceOSReleaseVersion": "6.5.3", "deviceType": "tv", "deviceUUID": "c8f34a2a-3221-1b64-16c3-8556b40ab54e"}}
+                      elif message.get("type") == "register":
+                          body = message.get("payload") or {}
+                          note("register.json", body, overwrite=True)
+                          asked = set((body.get("manifest") or {}).get("permissions") or [])
+                          if body.get("client-key") == KEY and asked <= PERMISSIONS:
+                              reply = {"id": identifier, "type": "registered", "payload": {"pairingType": "PROMPT", "client-key": KEY}}
+                          else:
+                              reply = {"type": "error", "id": identifier, "error": "unpaired"}
+                      elif message.get("type") == "request":
+                          if str(message.get("uri", "")).endswith("getPointerInputSocket"):
+                              if os.environ.get("REFUSE_SOCKET"):
+                                  # What the set answers a register manifest that asked for
+                                  # fewer permissions than the pairing record holds.
+                                  reply = {"type": "response", "id": identifier, "error": os.environ["REFUSE_SOCKET"]}
+                              else:
+                                  resource = "/resources/53ac325973e0da6d114b6ad01ddb25ad568d6c9e/netinput.pointer.sock"
+                                  path = resource if os.environ.get("BARE_SOCKET_PATH") else "wss://127.0.0.1:" + str(PORT) + resource
+                                  reply = {"type": "response", "id": identifier, "payload": {"socketPath": path, "returnValue": True}}
+                          else:
+                              reply = {"type": "response", "id": identifier, "payload": {"returnValue": True}}
+                      else:
+                          reply = {"type": "response", "id": identifier, "payload": {}}
+                      send_frame(connection, json.dumps(reply).encode(), 1)
+
+
+              def input_socket(connection, number):
+                  # The television keeps its sockets with a ping: the client must answer it with a pong before it closes.
+                  send_frame(connection, b"keepalive", 9)
+                  answered = False
+                  while True:
+                      kind, payload = read_frame(connection)
+                      if kind is None or kind == 8:
+                          break
+                      if kind == 0xA:
+                          answered = payload == b"keepalive"
+                      elif kind == 1:
+                          for line in payload.decode().split("\n"):
+                              if line:
+                                  note("frames.log", "session " + str(number) + ": " + line)
+                  note("pong.log", {"session": number, "answered": answered, "closed": kind == 8})
+
+
+              def serve(raw):
+                  global SESSIONS
+                  try:
+                      connection = CONTEXT.wrap_socket(raw, server_side=True)
+                      connection.settimeout(20)
+                      path = handshake(connection)
+                      if path is None:
+                          connection.close()
+                          return
+                      with LOCK:
+                          SESSIONS += 1
+                          number = SESSIONS
+                      note("connections.log", {"number": number, "path": path})
+                      if path.startswith("/resources/"):
+                          input_socket(connection, number)
+                      else:
+                          main_socket(connection, path, number)
+                      connection.close()
+                  except (OSError, ValueError) as error:
+                      note("errors.log", repr(error))
+
+
+              CONTEXT = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+              CONTEXT.load_cert_chain(sys.argv[2], sys.argv[3])
+              LISTENER = socket.socket()
+              LISTENER.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+              LISTENER.bind(("127.0.0.1", PORT))
+              LISTENER.listen(8)
+              while True:
+                  accepted, _ = LISTENER.accept()
+                  threading.Thread(target=serve, args=(accepted,), daemon=True).start()
+              FAKE
+              free_port() {
+                "$python" -c "import socket; s = socket.socket(); s.bind(('127.0.0.1', 0)); print(s.getsockname()[1])"
+              }
+              wait_port() {
+                for attempt in $(seq 1 100); do
+                  if "$python" -c "import socket, sys; socket.create_connection(('127.0.0.1', int(sys.argv[1])), 1).close()" "$1" 2>/dev/null; then
+                    return 0
+                  fi
+                  sleep 0.1
+                done
+                return 1
+              }
+              # Three fakes: one as the set is, one that names a bare input path, one that
+              # refuses the input socket (the environment is read by the fake at its start).
+              port=$(free_port)
+              "$python" "$scratch/fake-television.py" "$port" "$scratch/cert.pem" "$scratch/key.pem" "$store" &
+              fake=$!
+              port_bare=$(free_port)
+              BARE_SOCKET_PATH=1 "$python" "$scratch/fake-television.py" "$port_bare" "$scratch/cert.pem" "$scratch/key.pem" "$store-bare" &
+              fake_bare=$!
+              port_refuse=$(free_port)
+              REFUSE_SOCKET="401 insufficient permissions" "$python" "$scratch/fake-television.py" "$port_refuse" "$scratch/cert.pem" "$scratch/key.pem" "$store-refuse" &
+              fake_refuse=$!
+              wait_port "$port"
+              check "the fake answers on its port" $?
+              wait_port "$port_bare"
+              check "the fake with the bare path answers on its port" $?
+              wait_port "$port_refuse"
+              check "the refusing fake answers on its port" $?
+
+              client() { # <key file> <port> <command and values...>: the run's exit is status, its words in out
+                key_file=$1
+                address=$2
+                shift 2
+                "$python" "$script" --key "$key_file" --address "127.0.0.1:$address" --permissions LAUNCH,CONTROL_MOUSE_AND_KEYBOARD "$@" > "$scratch/out" 2>&1
+                status=$?
+                cat "$scratch/out" >> "$scratch/all.out"
+              }
+
+              want() { # <wanted exit> <what>
+                check "$2" $(( status == $1 ? 0 : status ))
+              }
+
+              client "$store/client_key" "$port" move 10 0 3
+              want 0 "three moves leave with exit 0"
+              client "$store/client_key" "$port" scroll 0 -10 2
+              want 0 "two scroll frames leave with exit 0"
+              client "$store/client_key" "$port" click
+              want 0 "one click leaves with exit 0"
+              client "$store/client_key" "$port" click 3
+              want 0 "three clicks leave with exit 0"
+              client "$store/client_key" "$port" move -10 -10
+              want 0 "a diagonal move leaves with exit 0"
+
+              [ "$(grep -c ': type:move$' "$store/frames.log")" -eq 4 ]
+              check "four move frames reached the socket (3 + 1)" $?
+              [ "$(grep -c ': type:scroll$' "$store/frames.log")" -eq 2 ]
+              check "two scroll frames reached the socket" $?
+              [ "$(grep -c ': type:click$' "$store/frames.log")" -eq 4 ]
+              check "four click frames reached the socket (1 + 3)" $?
+              [ "$(grep -A2 ': type:scroll$' "$store/frames.log" | grep -c ': dy:-10$')" -eq 2 ]
+              check "every scroll frame carries its negative dy" $?
+              [ "$(grep -c ': down:0$' "$store/frames.log")" -eq 4 ]
+              check "every move frame carries down:0" $?
+              [ "$(grep -c ': dx:-10$' "$store/frames.log")" -eq 1 ]
+              check "the diagonal moved left" $?
+              [ "$(grep -c ': dy:-10$' "$store/frames.log")" -eq 3 ]
+              check "the diagonal moved up (two scroll frames, one move)" $?
+
+              before=$(wc -l < "$store/connections.log")
+              client "$store/client_key" "$port" move 50 0
+              want 2 "a value of 50 is refused (exit 2)"
+              client "$store/client_key" "$port" move 0 0
+              want 2 "no movement is refused (exit 2)"
+              client "$store/client_key" "$port" move abc 0
+              want 2 "a word is refused (exit 2)"
+              client "$store/client_key" "$port" click 41
+              want 2 "41 times is refused (exit 2)"
+              client "$store/client_key" "$port" move 10
+              want 2 "one value is refused (exit 2)"
+              [ "$(wc -l < "$store/connections.log")" -eq "$before" ]
+              check "a refused run opens no session" $?
+
+              client "$scratch/missing" "$port" move 1 0
+              want 1 "a missing key file leaves with exit 1"
+              grep -q "not paired" "$scratch/out"
+              check "the missing key names the pairing" $?
+              printf '%s' "$foreign_key" > "$store/other_key"
+              client "$store/other_key" "$port" move 1 0
+              want 1 "a foreign key leaves with exit 1"
+              grep -q "refused" "$scratch/out"
+              check "the foreign key is refused" $?
+              closed=$(free_port)
+              client "$store/client_key" "$closed" move 1 0
+              want 1 "a closed port leaves with exit 1"
+              grep -q "does not answer" "$scratch/out"
+              check "the closed port is named" $?
+
+              client "$store/client_key" "$port_bare" move 1 0
+              want 0 "a bare socket path works"
+              [ "$(grep -c ': type:move$' "$store-bare/frames.log")" -eq 1 ]
+              check "the frame went through the bare path" $?
+
+              client "$store/client_key" "$port_refuse" move 1 0
+              want 1 "a refused input socket leaves with exit 1"
+              grep -q "insufficient permissions" "$scratch/out"
+              check "the refusal carries the television's reason" $?
+              grep -q "permissions" "$scratch/out"
+              check "the refusal names its remedy" $?
+              [ ! -e "$store-refuse/frames.log" ]
+              check "a refused run sends no frame" $?
+
+              [ "$(grep -c '"answered": true' "$store/pong.log")" -eq 5 ]
+              check "every input session answered the set's ping (5)" $?
+              [ "$(grep -c '"closed": true' "$store/pong.log")" -eq 5 ]
+              check "every input session closed its socket (5)" $?
+              [ "$(grep -c '"answered": true' "$store-bare/pong.log")" -eq 1 ]
+              check "the session of the bare path answered the ping too" $?
+              grep -q "$client_key" "$scratch/all.out"
+              check "the pairing key is in no output of the client" $(( $? == 1 ? 0 : 1 ))
+              grep -q "$foreign_key" "$scratch/all.out"
+              check "the foreign key is in no output of the client" $(( $? == 1 ? 0 : 1 ))
+
+              "$python" - "$store/register.json" <<'REGISTER'
+              import json, sys
+
+              manifest = json.load(open(sys.argv[1]))["manifest"]
+              assert manifest["permissions"] == ["CONTROL_MOUSE_AND_KEYBOARD", "LAUNCH"], manifest["permissions"]
+              assert manifest["signed"]["appId"] == "io.homeassistant", manifest["signed"]
+              REGISTER
+              check "the register names Home Assistant's manifest, its permissions sorted" $?
+
+              kill "$fake" "$fake_bare" "$fake_refuse" 2>/dev/null
+              wait "$fake" "$fake_bare" "$fake_refuse" 2>/dev/null
+              if [ "$failed" -ne 0 ]; then
+                echo "$failed check(s) failed; the fakes' logs are under $scratch" | tee -a "$report"
+                mkdir -p "$out"
+                cp "$store"/*.log "$store-bare"/*.log "$scratch/all.out" "$out"/ 2>/dev/null
+                exit 1
+              fi
+              touch "$out"
             '';
 
         # home-assistant zones selftest (2026-12-17): the script that
