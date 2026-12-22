@@ -129,3 +129,39 @@ Twenty-eight items: everything this session's path produced. The list was not pa
 1. **The phone:** when will the Motorola edge 60 be on the cable (or on Wi-Fi with wireless debugging on), and should this session stay open to run the inventory and the copy right then? I tried `adb devices -l` at every read of three days, `adb mdns services`, a ping of its NetBird address and of `192.168.1.150`; nothing of that attaches a phone.
 2. **The bridge:** the report of 04:01 calls the reboot a hard power-off; do you want the DAS link re-enumerated in a quiet window to find out why its bridge answers the capacity question with a placeholder after it? The re-enumeration interrupts the build cache that every other session builds on for the seconds it takes, so I did not do it.
 3. **The Pixel 6:** does `/mnt/pool/backups/pixel6/` stay as it is, is the Motorola now the phone that is backed up, and should a phone's copies have a second copy beyond the pool? The precedent is excluded from every other backup set by a note of 2026-09-22, and I found no later word on it.
+
+## Appendix (2026-12-22): the first real run, and what it changed
+
+Written the morning after by the same task. The text above stays as it was written at 03:46; these lines say what no longer holds and where each follow-up of section f stands.
+
+**No longer holds:**
+
+- "Not one byte was copied" and "Not yet run on a real phone": the owner attached the phone at about 14:25 on 2026-12-21, and the copy is on the pool: `/mnt/pool/backups/motorola-edge-60/2026-12-21/files`, 3331 files in 4.1 GiB, `CLEAN`.
+- "21 cases, 12 mutation legs, 240 assertions": the suite has 25 cases, 17 mutation legs and a control, 268 assertions.
+- The file name of this report says "no-byte-copied-phone-never-attached". It stays, because links to it exist. This appendix is the correction.
+
+**The runs on the Motorola edge 60 (Android 17, toybox 0.8.13):**
+
+- About 14:25: the owner's own `--inventory-only` stopped with `STOPPED: the phone lists nothing under /sdcard`. Cause: `/sdcard` is a symlink on the phone, and `find /sdcard -mindepth 1 -maxdepth 1` prints nothing where `find /sdcard/ ...` lists. Fixed in `discover_units`; the fixture root of the suite is a symlink now, and a leg removes the slash.
+- 14:28: the inventory from this session: 3332 files, 4.1 GiB, 163 units, 58 s, nothing unlistable.
+- 14:39: the copy. It stopped after 1746 files with `the phone no longer answers adb (state: none)`. The phone was attached and answered a minute later: one empty answer of `adb get-state`.
+- 16:09 to 17:01: the same command again, resumed at the journal: `CLEAN: 3331 files (4.1 GiB) on the phone, 3331 on the pool`. Nothing refused, nothing unlistable, nothing left over (`unreached.txt`, `unlistable.txt` and `extra.txt` are empty). One file fewer than at 14:28: the phone's own content moved in between.
+- Afterwards three files (a photo of 2,038,274 bytes, a WhatsApp video of 3,742,162 bytes, a Spotify cache file of 1,286 bytes) were hashed on the phone and on the pool: identical SHA-256, and the mtime on the pool equals the one both listings of the run read from the phone.
+
+**What the phone taught, each fixed in `scripts/phone-backup.sh` and pinned by a case and a mutation leg:**
+
+1. `/sdcard` is a symlink: the tool lists `/sdcard/`.
+2. One empty answer is not a phone that left: the tool asks again for up to 30 s (`--return-seconds`, `PHONE_BACKUP_RETURN_SECONDS`), goes on when the phone answers, and pulls the batch that met that blink once more. The cause of that blink on the phone is not known.
+3. A phone on the cable and on Wi-Fi is listed twice: lines that name one hardware serial are one phone, and the cable's transport is used. The second run was started without `--device` and printed `one phone on several transports (cable and Wi-Fi): the cable's is used`.
+4. The README of a resumed run came out below the first run's `INTERRUPTED` one, and its device line printed an empty market name. The latest run's README is the file now and the earlier one goes to `_meta/README-before-<run>.md`; the README of the real run was split that way by hand on 2026-12-22. The device line fix is proven by the suite only: no run was made after it.
+
+**Proven:** `bash scripts/test-phone-backup.sh` on the host: 268 ok, 0 FAIL, `phone-backup selftest OK`. `nix build .#checks.x86_64-linux.phone-backup-selftest`: rc 0, `/nix/store/3hfx32903bhpv1zvhi7ywlq4ak548v1g-phone-backup-selftest`. Both on the same bytes of both scripts (SHA-256 `65dd32a48040fb0e` and `60b03d85cb134440`, the first sixteen). On the way the suite caught one defect of its own: a new leg named a case that does not exist and read "failed somewhere else" until the case was right.
+
+**Section f, one day later:**
+
+- Done: 1 (the real run), 5 (the runbook's paragraph "Run on a real phone"), 8 (the usage text), 20 (the storage row of the routing table in `AGENTS.md`), 22 (`CHANGELOG.md`), 26 (52 minutes for 3331 files in the second run, beside 1746 files in the first; the precedent's time is not recorded in a comparable way), 24 (the scratch under `~/.cache/phone-backup/` is trashed at the end of this task; the tool's own run logs stay).
+- 6: answered for this box: this session's shell used adb as `lars` with the phone on the cable, no "no permissions". An ssh session was not tried.
+- 7: still open. The Wi-Fi line of Android 17 reads `adb-<serial>-<name>._adb-tls-connect._tcp.`, so it does not name the address; `motorola-edge-60.home.lan` still resolves to `192.168.1.150`.
+- 12, 13, 14, 15, 16, 23, 25: not done. The real run went without `--apks` (23).
+- 17: still waiting for the word to push (101 commits after `cb0e9cf68` at 06:28 on 2026-12-22).
+- New, not harvested: nothing. The four fixes rode the row of item 1, which is ticked in `docs/todo/pixel6.md`.
