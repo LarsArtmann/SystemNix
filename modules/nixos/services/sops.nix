@@ -884,6 +884,13 @@ in
                   # pastes a read-only token from app.mercury.com/settings/tokens.
                   BANK_SYNC_MERCURY_API_KEY = config.sops.placeholder.mercury_api_key;
                   BANK_SYNC_SECURITY_ENCRYPTION_KEY = config.sops.placeholder.encryption_key;
+                  # Not a secret, but every unit that archives into Paperless
+                  # reads this one env file (2026-12-22): the address a new
+                  # document's bank_sync_tx_url field points at, the Caddy
+                  # vHost that serves the dashboard on the LAN and, through
+                  # forward auth, from outside. Without it the stamp is
+                  # skipped and the document carries no transaction address.
+                  BANK_SYNC_DASHBOARD_PUBLIC_URL = "https://banksync.home.lan";
                 };
               };
             }

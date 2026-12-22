@@ -73,13 +73,19 @@ Every linked document carries a custom field pointing at the bank-sync
 transaction, and every matched transaction has a ledger row pointing at the
 document:
 
-| Direction                          | Store                                                | Value                                                                                          |
-| ---------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| document → transaction             | Paperless custom field `bank_sync_receipt`           | `qonto/receipt/<transaction-uuid>`                                                             |
-| document → transaction (clickable) | Paperless custom field `bank_sync_tx_url` (URL type) | `https://banksync.home.lan/partials/transaction?id=<uuid>&provider=qonto`                      |
-| document → statement month         | Paperless custom field `bank_sync_statement`         | `qonto/<balance-id>/<YYYY-MM>`                                                                 |
-| transaction → document             | bank-sync `paperless_receipt_uploads`                | `(provider=qonto, external_id=<uuid>, kind=receipt, document_id, checksum, filename, tx_date)` |
-| statement month → document         | bank-sync `paperless_uploads`                        | `(provider=qonto, balance_id, window_start/end, document_id, checksum)`                        |
+| Direction                          | Store                                                | Value                                                                                                                                             |
+| ---------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| document → transaction             | Paperless custom field `bank_sync_receipt`           | `qonto/receipt/<transaction-uuid>`                                                                                                                |
+| document → transaction (clickable) | Paperless custom field `bank_sync_tx_url` (URL type) | `https://banksync.home.lan/transactions?tx=<transaction-id>&provider=qonto` (plus `&balanceID=<balance id>` when the ledger row named an account) |
+| document → statement month         | Paperless custom field `bank_sync_statement`         | `qonto/<balance-id>/<YYYY-MM>`                                                                                                                    |
+| transaction → document             | bank-sync `paperless_receipt_uploads`                | `(provider=qonto, external_id=<uuid>, kind=receipt, document_id, checksum, filename, tx_date)`                                                    |
+| statement month → document         | bank-sync `paperless_uploads`                        | `(provider=qonto, balance_id, window_start/end, document_id, checksum)`                                                                           |
+
+The clickable address's base comes from `BANK_SYNC_DASHBOARD_PUBLIC_URL` in
+the `bank-sync-env` template (`modules/nixos/services/sops.nix`, set on
+2026-12-22 to `https://banksync.home.lan`, the Caddy vHost): without it
+bank-sync skips the stamp. The stamp runs on upload only, so documents
+archived before that date carry no address until a repair pass exists.
 
 Attachments/invoices are matched deterministically and locally:
 filename date (Europe/Berlin, ±1 day) + absolute amount + counterparty text;
