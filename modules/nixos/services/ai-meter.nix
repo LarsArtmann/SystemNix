@@ -391,6 +391,18 @@
         name: builtins.pathExists "${catwalkSnapshotDir}/${name}.json"
       ) upstreamNames;
       catalogCosts = lib.foldl' (rows: name: rows // catwalkCosts name) { } catalogUpstreams;
+      # One row's prices as definitions weaker than any a host writes and
+      # stronger than the option's own zero: a host that sets one price
+      # (`services.ai-meter.costs.<model>.input`) replaces that price alone
+      # and keeps the row's other two and every other row. The module system
+      # keeps only the highest-priority definitions of an option before it
+      # merges per attribute, so a `lib.mkOptionDefault` around the whole
+      # table made one host row drop the other 28 (read on evo-x2's
+      # configuration on 2026-12-22); around one price it conflicted with
+      # the price option's own default, which sits at that priority too.
+      # 1200 lies between a host definition (1000) and an option default
+      # (1500).
+      catalogPriceDefaults = price: lib.mapAttrs (_: value: lib.mkOverride 1200 value) price;
       renderedUpstreamNames = map (up: up.name) cfg.upstreams;
 
       # The upstreams that leave this host: one that presents a provider
@@ -779,7 +791,7 @@
             # table) redraw their whole history. A model the catalog does not
             # list, or lists without a price, meters tokens exactly and costs
             # $0: no number is typed by hand here, so none can be invented.
-            costs = lib.mkOptionDefault catalogCosts;
+            costs = lib.mapAttrs (_: catalogPriceDefaults) catalogCosts;
           };
         }
 
