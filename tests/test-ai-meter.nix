@@ -372,6 +372,43 @@ let
       message = "the default price table must be one row per model of every upstream's catwalk snapshot in the crush-config input, each priced as its record (pricing.input, pricing.output, pricing.cache_hit as cached_input)";
     }
     {
+      # The catalog's prices are definitions weaker than a host's, field by
+      # field: one host price replaces the catalog's price of that model and
+      # field alone. Around the whole table, the module system's default
+      # made one host row drop every other row (2026-12-22).
+      assertion =
+        let
+          asJson = settings: builtins.toJSON (builtins.fromJSON (renderModule settings)).costs;
+          withPrice = asJson { costs.${"glm-5.4"}.input = 9; };
+          wantPrice = builtins.toJSON (
+            expectedCosts
+            // {
+              ${"glm-5.4"} = expectedCosts.${"glm-5.4"} // {
+                input = 9;
+              };
+            }
+          );
+          withRow = asJson {
+            costs.${"a-hand-model"} = {
+              input = 1;
+              output = 2;
+            };
+          };
+          wantRow = builtins.toJSON (
+            expectedCosts
+            // {
+              ${"a-hand-model"} = {
+                input = 1;
+                output = 2;
+                cached_input = 0.0;
+              };
+            }
+          );
+        in
+        withPrice == wantPrice && withRow == wantRow;
+      message = "a host price must replace the catalog's price of that model and field alone and keep every other row and price (services.ai-meter.costs.<model>.<field>): one host row must not drop the catalog's table";
+    }
+    {
       assertion =
         defaultMachine.services.ai-meter.crushRoutes == {
           zai = "zai";
