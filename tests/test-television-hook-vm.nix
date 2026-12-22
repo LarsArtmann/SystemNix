@@ -51,7 +51,7 @@ in
 
     key = "${keySource}"
     machine.succeed("mkdir -p " + key.rsplit("/", 1)[0])
-    machine.succeed("ssh-keygen -q -t ed25519 -N '' -f " + key)
+    machine.succeed("ssh-keygen -q -t ed25519 -N \"\" -f " + key)
     machine.succeed("chown nobody:nogroup " + key + " " + key + ".pub")
     machine.succeed("chmod 600 " + key)
 
