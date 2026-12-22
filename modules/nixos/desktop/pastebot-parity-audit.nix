@@ -1,5 +1,5 @@
 # Eval-time audit: the PasteBot-parity surface (2026-10-15) — the pickers that
-# replace PasteBot on macOS: niri binds + the paste-snippets DMS launcher
+# replace PasteBot on macOS: niri binds + the pasteSnippets DMS launcher
 # plugin (github:LarsArtmann/dms-paste, extracted from this tree 2026-10-16) —
 # must survive refactors.
 #
@@ -76,7 +76,10 @@
         # Snippets picker (PasteBot cmd+shift+C equivalent) — ":s" comes from
         # the dms-paste plugin's own plugin.json.
         "Mod+Shift+C" = {
-          plugin = "paste-snippets";
+          # Key = the dms-paste manifest id (camelCase since its 2026-12-20
+          # rename); DMS keys the enabled flag by manifest id, so this must
+          # equal the registration key in dms-paste's module.nix.
+          plugin = "pasteSnippets";
         };
         # Emoji picker (github:devnullvoid/dms-emoji-launcher, rev-pinned in
         # quickshell.nix).
