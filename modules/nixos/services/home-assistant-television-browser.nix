@@ -425,6 +425,22 @@ _: {
         ];
       };
 
+      # A call without the field its command is made of stops with a message:
+      # Home Assistant's own error for a missing field names a template.
+      needs =
+        field: message:
+        {
+          choose = [
+            {
+              conditions = {
+                condition = "template";
+                value_template = "{{ ${field} is not defined }}";
+              };
+              sequence = [ { stop = message; } ];
+            }
+          ];
+        };
+
       scripts = {
         television_browser_open = {
           alias = "TV browser: open a page";
@@ -475,6 +491,7 @@ _: {
           };
           sequence = [
             (guard "move the pointer")
+            (needs "direction" "The move needs a direction: up, down, left or right.")
           ]
           ++ [
             {
@@ -550,6 +567,7 @@ _: {
           };
           sequence = [
             (guard "scroll the page")
+            (needs "direction" "The scroll needs a direction: up or down.")
           ]
           ++ [
             { variables.dy = "{{ 10 if direction == 'up' else -10 }}"; }
@@ -596,6 +614,7 @@ _: {
           };
           sequence = [
             (guard "take that key")
+            (needs "key" "The key needs a name: back, home or enter.")
           ]
           ++ [
             {
@@ -857,10 +876,10 @@ _: {
       browserConfig = {
         shell_command = {
           television_input_move = lib.trim (
-            inputCommand "move {{ dx | int(0) }} {{ dy | int(0) }} {{ times | int(1) }}"
+            inputCommand "move {{ dx | default(0) | int }} {{ dy | default(0) | int }} {{ times | default(1) | int }}"
           );
           television_input_scroll = lib.trim (
-            inputCommand "scroll {{ dx | int(0) }} {{ dy | int(0) }} {{ times | int(1) }}"
+            inputCommand "scroll {{ dx | default(0) | int }} {{ dy | default(0) | int }} {{ times | default(1) | int }}"
           );
           television_input_click = lib.trim (inputCommand "click {{ times | int(1) }}");
         };

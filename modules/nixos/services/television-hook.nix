@@ -24,10 +24,9 @@
 # unit starts. Its first shape ran as root without capabilities and read the
 # key under /home itself: that is no reader (root without CAP_DAC_OVERRIDE
 # cannot open a 0600 file of another user), and the watch failed on each of
-# its 129 runs under two generations, from 2026-12-21 10:49 to
-# 2026-12-22 17:58 while every line of
-# its evaluation read well. tests/test-television-hook-vm.nix starts the real
-# unit for that reason.
+# its 129 runs under two generations, from 2026-12-21 10:49 to 2026-12-22
+# 17:58, while every line of its evaluation read well.
+# tests/test-television-hook-vm.nix starts the real unit for that reason.
 #
 #   services.television-hook.enable   on evo-x2
 #   the facts compared                read_state in pkgs/television/apply.sh
