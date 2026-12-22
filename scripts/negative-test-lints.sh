@@ -1611,6 +1611,17 @@ run_case aimeter catalog-price-misread ai-meter-vm fail \
 run_case aimeter catalog-comment-control ai-meter-vm pass '' \
   'sed:modules/nixos/services/ai-meter.nix:s|^      catalogCosts = lib.foldl|      # control\n      catalogCosts = lib.foldl|'
 
+# The catalog's prices are definitions weaker than a host's, field by field.
+# Around the whole table, the module system's default made one host row drop
+# every other row (2026-12-22); at the priority of an option's own default a
+# price conflicts with that default.
+run_case aimeter catalog-host-price-dropped ai-meter-vm fail \
+  'a host price must replace the catalog.s price of that model and field alone' \
+  'sed:modules/nixos/services/ai-meter.nix:s|costs = lib.mapAttrs (_: catalogPriceDefaults) catalogCosts;|costs = lib.mkOptionDefault catalogCosts;|'
+run_case aimeter catalog-price-default-conflict ai-meter-vm fail \
+  'services\.ai-meter\.costs\..*has conflicting definition values' \
+  'sed:modules/nixos/services/ai-meter.nix:s|lib.mkOverride 1200 value|lib.mkOptionDefault value|'
+
 # The llama-rag leak collector's CAP_SYS_PTRACE (2026-11-29): the collector
 # is root, the module's servers run as the primary user, and `ss -tlnp` maps
 # a socket to its pid through /proc/<pid>/fd - unreadable across uids without
