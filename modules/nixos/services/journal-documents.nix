@@ -201,7 +201,9 @@
                 # boot-settled trigger fails eval instead of silently eating
                 # the next post-outage catch-up (miniflux-backup /
                 # immich-db-backup precedent).
-                assertion = !paperlessEnabled || (config.systemd.timers.journal-documents.timerConfig.OnBootSec or null) == "10min";
+                assertion =
+                  !paperlessEnabled
+                  || (config.systemd.timers.journal-documents.timerConfig.OnBootSec or null) == "10min";
                 message = "journal-documents.timer: OnBootSec must stay 10min — without it the Persistent catch-up fires at timers.target before the DAS enumerates, the token mint dies behind the pool mount's device timeout, and the lost run is never replayed (2026-12-01 crush-daily-backup lesson)";
               }
             ];
