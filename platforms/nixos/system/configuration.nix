@@ -800,6 +800,18 @@ in
         # attaches the push mirror on the next deploy; until then both
         # remotes are pushed by hand.
         "SIB"
+        # Native-since-inception (2026-12-22): the tracker service of the
+        # honest e-mail tracking plan in nix-email (the wrapper module and
+        # the pinned package expression stay there). Scaffolded from
+        # go-service-template. Created PRIVATE via SSH push-to-create,
+        # GitHub twin created PRIVATE and pushed by hand. HAS
+        # .forgejo/workflows/ci.yml (the live gate, native runner) and NO
+        # .github/workflows, so the repo-scoped sync PAT suffices
+        # (paperless-facts precedent). Local dev origin =
+        # forgejo@evo-x2.home.lan, `github` remote = the twin. Phase 5
+        # attaches the push mirror on the next deploy; until then both
+        # remotes are pushed by hand.
+        "mail-facts"
       ];
       immich = {
         enable = true;
