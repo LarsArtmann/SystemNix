@@ -156,7 +156,7 @@
       inboxcleanPkg =
         inputs.inboxclean.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs
           {
-            vendorHash = "sha256-lTlA3l93Sbo7GqDLGrwX8zlOekmzEdyCwJcJJFOxl6k=";
+            vendorHash = "sha256-vzNatUk19DbqsEK01lxXmSm9RPF6H0lYrf9K3FSA7mk=";
           };
     in
     {
