@@ -127,7 +127,7 @@ The television wakes with its remote or with LG's "Turn on via Wi-Fi" (magic pac
 
 ## The browser remote
 
-**In the tree:** `modules/nixos/services/home-assistant-television-browser.nix` (`services.home-assistant.television-browser.enable`, on evo-x2), beside the pairing module; live with the next deploy that carries it. Nothing of it is deployed (2026-12-21).
+**Live:** `modules/nixos/services/home-assistant-television-browser.nix` (`services.home-assistant.television-browser.enable`, on evo-x2), beside the pairing module, since generation 1080 (2026-12-22 17:38). Home Assistant loads its six scripts, its three helpers, its three `shell_command` services and its dashboard, and the client runs inside the unit's sandbox. **Open:** the proof on a set that is on (the set was without power on 2026-12-22: `sensor.tv_state` read `absent`). In the tree and live with the next deploy: the second wave of 2026-12-22 (a call without its field stops with a message).
 
 ### What it is
 
@@ -154,7 +154,15 @@ Typed text lands in the field of the page that has the focus, so a click into th
 
 Every script starts with the same guard: while `media_player.television` is off, unavailable or has no state, nothing is sent and the script stops with a message. A failed client run stops the script with the client's own words: the script reads `returncode` and `stderr` of the `shell_command`.
 
+A call without `direction`, or without `key`, stops the script with a message that names the field. The three `shell_command` services can be called without arguments too: the client then refuses with its own words (`a move of 0 0 moves nothing: give a direction`) where Home Assistant's template named only a missing variable before 2026-12-22 (in the tree, live with the next deploy).
+
 **The dashboard "TV browser"** is the YAML dashboard at `hass.home.lan/tv-browser` (`tv-browser.yaml`, written by the module, admin only). It shows a notice when the television is off, a row Open, Back, Home, Type, Enter, the three helpers, and a pad of three rows: scroll up / up / scroll down, left / click / right, Fine / down / Travel. A tap on an arrow moves one step, a held one five; a tap scrolls five steps, a hold twenty.
+
+### What is proven, and what is not
+
+- **Inside Home Assistant (2026-12-22, generation 1080):** the three services, called against a set that was off, ran the client under the unit's Python, read the key, reached the network and returned 1 after about 9 s (the connect timeout). The six scripts and the three helpers stand in the instance.
+- **In nix:** the selftest of the client (39 checks against three fake televisions), the config gate on the rendered configuration, all assertions of evo-x2, and the two negative legs of the group `hatv` with their control.
+- **Open:** a frame on a set that is on, through Home Assistant; the dashboard in the frontend; one clean series for the pointer step.
 
 ### The laws of the set's input
 
@@ -176,10 +184,10 @@ Measured on this set (webOS 6.5.3) on 2026-12-21 with a probe page. They are mea
 - **A refusal that names permissions** (`401 insufficient permissions` for the input socket). The pairing record and the register disagree: re-pair with the pairing step (above); `--forget` makes a new key and pairs again.
 - **Exit 1 from the client.** The set is unreachable, there is no key, or the set refused it; the script stops with the client's words from `stderr`. Exit 0 is sent, exit 2 is usage (an argument the client does not take).
 - **A move that lands short or long.** Frames get no acknowledgement and the step depends on how far apart they come: take it as a nudge, and press again.
-- **Not proven yet.** That a frame from the client visibly changes the page in the browser (the set accepted the sessions and the frames), and the whole thing as the Home Assistant user inside its sandbox. Nothing is deployed.
+- **Not proven yet.** That a frame from the client visibly changes the page in the browser through Home Assistant: the set was without power on 2026-12-22, when the remote went live. Proven the same day: the client runs as the Home Assistant user inside its sandbox.
 
 ### Files
 
-- `modules/nixos/services/home-assistant-television-browser.nix`: the module (the client, the three `shell_command` services, the helpers, the six scripts and the dashboard); in the tree, live with the next deploy that carries it.
+- `modules/nixos/services/home-assistant-television-browser.nix`: the module (the client, the three `shell_command` services, the helpers, the six scripts and the dashboard); live since generation 1080 (2026-12-22).
 - `docs/services/lg-tv.md`: this runbook, the section you are reading.
 - `flake/parts/checks/selftests.nix`: the selftest, `checks.x86_64-linux.home-assistant-television-input-selftest`.
