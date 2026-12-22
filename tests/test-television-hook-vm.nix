@@ -4,7 +4,8 @@
 #
 # Neither reading saw the defect of the unit's first shape: as root without
 # capabilities it could not open the 0600 key of another user, so the watch
-# failed on each of its 121 runs from 2026-12-21 10:49 to 2026-12-22 07:10
+# failed on each of its 129 runs under two generations, from 2026-12-21 10:49 to
+# 2026-12-22 17:58
 # while every line of its evaluation read well. Only systemd starting the unit
 # proves what the unit can read, so this test starts it and reads what it
 # printed:
