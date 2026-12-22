@@ -127,7 +127,7 @@ The television wakes with its remote or with LG's "Turn on via Wi-Fi" (magic pac
 
 ## The browser remote
 
-**Live:** `modules/nixos/services/home-assistant-television-browser.nix` (`services.home-assistant.television-browser.enable`, on evo-x2), beside the pairing module, since generation 1080 (2026-12-22 17:38). Home Assistant loads its six scripts, its three helpers, its three `shell_command` services and its dashboard, and the client runs inside the unit's sandbox. **Open:** the proof on a set that is on (the set was without power on 2026-12-22: `sensor.tv_state` read `absent`). In the tree and live with the next deploy: the second wave of 2026-12-22 (a call without its field stops with a message).
+**Live:** `modules/nixos/services/home-assistant-television-browser.nix` (`services.home-assistant.television-browser.enable`, on evo-x2), beside the pairing module, since generation 1080 (2026-12-22 17:38). Home Assistant loads its six scripts, its three helpers, its three `shell_command` services and its dashboard, and the client runs inside the unit's sandbox. It ran on the set the same evening: 25 runs from the dashboard between 20:50 and 21:14, every script finished, and the client returned 0 on each of its 14 runs. In the tree and live with the next deploy: the second wave of 2026-12-22 (a call without its field stops with a message).
 
 ### What it is
 
@@ -156,13 +156,16 @@ Every script starts with the same guard: while `media_player.television` is off,
 
 A call without `direction`, or without `key`, stops the script with a message that names the field. The three `shell_command` services can be called without arguments too: the client then refuses with its own words (`a move of 0 0 moves nothing: give a direction`) where Home Assistant's template named only a missing variable before 2026-12-22 (in the tree, live with the next deploy).
 
+Every run leaves a trace (Settings, Devices and services, Scripts, the script's menu, Traces): who ran it, each service call with its answer, and the message when a guard ended it. Over the websocket the same is `trace/list` and `trace/get` of the `script` domain.
+
 **The dashboard "TV browser"** is the YAML dashboard at `hass.home.lan/tv-browser` (`tv-browser.yaml`, written by the module, admin only). It shows a notice when the television is off, a row Open, Back, Home, Type, Enter, the three helpers, and a pad of three rows: scroll up / up / scroll down, left / click / right, Fine / down / Travel. A tap on an arrow moves one step, a held one five; a tap scrolls five steps, a hold twenty.
 
 ### What is proven, and what is not
 
 - **Inside Home Assistant (2026-12-22, generation 1080):** the three services, called against a set that was off, ran the client under the unit's Python, read the key, reached the network and returned 1 after about 9 s (the connect timeout). The six scripts and the three helpers stand in the instance.
 - **In nix:** the selftest of the client (39 checks against three fake televisions), the config gate on the rendered configuration, all assertions of evo-x2, and the two negative legs of the group `hatv` with their control.
-- **Open:** a frame on a set that is on, through Home Assistant; the dashboard in the frontend; one clean series for the pointer step.
+- **On the set, through Home Assistant (2026-12-22, 20:50 to 21:14, the owner's hand):** 25 runs of the six scripts in the stored traces, all finished. The first, at 20:50:42 with the set still off, stopped at the guard with its message. The three scripts that run the client did so 14 times (`move` 5, `scroll` 4, `click` 5) and the client returned 0 each time (`1 move frame(s) sent to the television`, about 0.8 to 0.9 s a run); `open`, `key` and `type` went through the `webostv` integration.
+- **Open:** a page's own log of a run made through Home Assistant (the frames of this client landed on a probe page on 2026-12-21, run from evo-x2 directly); the dashboard seen in a browser; one clean series for the pointer step.
 
 ### The laws of the set's input
 
@@ -180,11 +183,12 @@ Measured on this set (webOS 6.5.3) on 2026-12-21 with a probe page. They are mea
 ### When something does not move
 
 - **The set is off, unavailable or has no state.** Every script stops with a message before it sends anything; off, the dashboard shows its notice.
+- **`sensor.tv_state` reads `absent` while the set answers.** That sensor is the kernel's view of the set's HDMI link, not its power ([docs/services/display-telemetry.md](./display-telemetry.md), the trap of 2026-12-19). The remote reads `media_player.television`: while that is on, it runs.
 - **The set is on another source.** The browser is not in front; press Open (the probe page's log showed `system.launcher/open` opening it from the background).
 - **A refusal that names permissions** (`401 insufficient permissions` for the input socket). The pairing record and the register disagree: re-pair with the pairing step (above); `--forget` makes a new key and pairs again.
 - **Exit 1 from the client.** The set is unreachable, there is no key, or the set refused it; the script stops with the client's words from `stderr`. Exit 0 is sent, exit 2 is usage (an argument the client does not take).
 - **A move that lands short or long.** Frames get no acknowledgement and the step depends on how far apart they come: take it as a nudge, and press again.
-- **Not proven yet.** That a frame from the client visibly changes the page in the browser through Home Assistant: the set was without power on 2026-12-22, when the remote went live. Proven the same day: the client runs as the Home Assistant user inside its sandbox.
+- **Not recorded yet.** That a frame sent through Home Assistant visibly changed the page: the remote ran on the set by hand on 2026-12-22 (above) and the frames of the same client landed on a probe page the day before, but no page log exists of a run made through Home Assistant.
 
 ### Files
 
