@@ -17,7 +17,7 @@
 | The update block             | the marker `/var/luna/preferences/webosbrew_block_updates`                            | LG's firmware updates stay off: an update can remove root                                                                                       |
 | The pairing record           | the television's pairing store, kind `com.webos.secondscreen.gateway.clientprofile:1` | One record for Home Assistant, `vendorId systemnix`, made by the pairing step over SSH (LG's own records stay untouched)                        |
 | The pairing step             | `home-assistant-television-pair.service` (+ timer, every 10 min)                      | Pairs the television with Home Assistant without a prompt on the screen and seeds its config entry                                              |
-| The hook watch | `television-hook.service` (+ timer, every 10 min) on evo-x2 | The set compared with the running generation; a difference is applied from evo-x2, a set that does not answer is left alone |
+| The hook watch | `television-hook.service` (+ timer, every 10 min) on evo-x2, under a user of its own | The set compared with the running generation; a difference is applied from evo-x2, a set that does not answer is left alone |
 
 The television runs no Nix: the files it needs live in this tree and are put there by one script.
 
@@ -49,7 +49,7 @@ nix run .#television -- --check | grep -E 'ran this boot|shebang|last run'
 
 ## Kept true from evo-x2
 
-`services.television-hook` (on evo-x2) runs the same comparison every ten minutes as root with the owner's key (`television-hook.service`, started by `television-hook.timer`):
+`services.television-hook` (on evo-x2) runs the same comparison every ten minutes (`television-hook.service`, started by `television-hook.timer`). The unit needs nothing of this host but the owner's key: it runs under a user that exists for the length of the run, and PID 1 hands it the two halves of the key as its credentials (`LoadCredential`) before it starts; the unit never reads under `/home`.
 
 - a set that carries what the running generation carries passes;
 - one that differs gets the files of the generation applied from here, then is compared again;
@@ -62,7 +62,9 @@ systemctl list-timers television-hook.timer
 journalctl -u television-hook.service -n 20 --no-pager
 ```
 
-The script that failed at every boot from 2026-12-18 to 2026-12-21, and what found it: the build had rewritten the hook's shebang into a store path (the fixup phase of the stdenv patches every shebang under `$out`), which does not exist on the set, so its `run-parts` answered `can't execute ... No such file or directory` into `/dev/null` at every boot while every run by hand went through `sh <file>` and passed. The build now refuses a hook whose first line is not `#!/bin/sh` or that names a store path, and starts it under BusyBox's `run-parts` in an empty environment before it leaves the builder. Live with the next deploy that carries the module; until then `nix run .#television` by hand is the watch.
+A run ends in one of three lines: `the television carries what this generation carries`, `the television does not answer (switched off, or its network is down): nothing to compare`, or `the television differs from this generation, applying it:` followed by the script's own lines. It must never print `cannot read the key`. That is the defect of the unit's first shape (live as generation 1079, from 2026-12-21 10:49): it ran as root without capabilities and read the key under `/home` itself, and root without `CAP_DAC_OVERRIDE` cannot open a `0600` file of another user, so each of its 121 runs failed, a toast an hour and a `FAILED:` line from the health checker on every run of it, until the timer was stopped by hand on 2026-12-22 at 07:15. No evaluation of the unit shows what the unit can read; systemd starting it is the proof, and `tests/test-television-hook-vm.nix` is that start (`tests/test-television-hook.nix` reads the shape and runs the script by hand). The unit got its user and its credentials in the tree on 2026-12-22: it is live from the first deploy that carries it, and until a deploy starts the timer again `nix run .#television` by hand is the watch.
+
+The script that failed at every boot from 2026-12-18 to 2026-12-21, and what found it: the build had rewritten the hook's shebang into a store path (the fixup phase of the stdenv patches every shebang under `$out`), which does not exist on the set, so its `run-parts` answered `can't execute ... No such file or directory` into `/dev/null` at every boot while every run by hand went through `sh <file>` and passed. The build now refuses a hook whose first line is not `#!/bin/sh` or that names a store path, and starts it under BusyBox's `run-parts` in an empty environment before it leaves the builder (live since generation 1079, switched 2026-12-21 10:49).
 
 ## The pairing step (Home Assistant without a prompt)
 
@@ -112,6 +114,7 @@ The television wakes with its remote or with LG's "Turn on via Wi-Fi" (magic pac
 - **`--forget` against a television that does not answer forgets nothing**: the key stays and the step says so; run it again when the set is on.
 - **The Homebrew Channel's daemon takes passwords until the hook runs.** From its start until the hook has replaced it, port 22 takes a password: about forty seconds at a boot where the hook works, and until the next look of the hook watch where it does not.
 - **A shebang that names the store does not exist on the set.** The stdenv's fixup phase rewrites every shebang under `$out` into a store path, and the set's kernel answers `No such file or directory` at the exec: silent at a boot (the runner's error goes to `/dev/null`), and invisible to a run through `sh <file>` or to `sh -n`. The package restores the line, asserts it after the fixup phase and starts the hook under BusyBox's `run-parts` in an empty environment (the boot's conditions) in the build.
+- **Root without capabilities is no reader of another user's file.** The tree's `harden` empties the capability set of a unit, and a unit with no `User=` runs as such a root: `-r` on the `0600` key of the owner is false, and no build sandbox and no evaluation of the unit shows it (the pairing step met the same wall at its `chown`, above). The hook watch failed 121 runs that way from 2026-12-21 10:49 to 2026-12-22 07:10. A unit that needs a file gets it as a credential (`LoadCredential`: PID 1 reads it, the unit runs under a user of its own), and its first start belongs in a VM test, before a timer finds it on the host.
 - **The set's clock is hours behind at a boot** (2 h 28 min on 2026-12-20, corrected later): a file's time from before the correction proves nothing about a boot. The proof is the age of the kernel, which the hook writes itself.
 - **The set keeps no journal** (`/var/log/journal` and `/run/log/journal` do not exist); its log is `/tmp/var/log/legacy-log` (ramfs, gone at the next boot, rotated every few hours, and each SSH connection is a line of it).
 
