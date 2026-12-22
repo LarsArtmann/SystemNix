@@ -63,7 +63,8 @@ in
         assert "DynamicUser=yes" in shape, shape
         assert "ProtectHome=yes" in shape, shape
         assert "ProtectSystem=strict" in shape, shape
-        assert "CapabilityBoundingSet=\n" in shape, shape
+        # The last property of the read: no capability follows the sign.
+        assert "CapabilityBoundingSet=" in shape.splitlines(), shape
         assert "LoadCredential=ssh_key:" + key + " ssh_key.pub:" + key + ".pub" in shape, shape
 
     with subtest("2. the start of the timer reaches the network stage"):
