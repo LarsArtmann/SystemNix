@@ -114,6 +114,8 @@ with evidence, what it asserted on weak evidence, or what it never checked at al
 
 ## §c NOT STARTED
 
+> **Annotated 2026-12-22:** items 1 and 2 are DONE. The repoint of crush's `synthetic` provider is live since generation 1080 (2026-12-22 17:46:45), rendered from `services.ai-meter.crushRoutes` and asserted (`984294403`, `dc305dad8`), and the price table is derived from the catwalk snapshots of the `crush-config` input (29 rows). Proof and the open owner questions: `docs/status/2026-12-22_20-55_ai-meter-price-table-from-crushs-catalog-and-crush-routes-live-since-generation-1080-a-fresh-crush-sessions-deepseek-calls-metered-and-priced-to-the-digit-field-by-field-host-price-in-tree-55283-unmetered-turns-full-status-self-review.md`.
+
 1. The fix itself — `provider add synthetic` inside the health gate in `home.nix` `extraRc`.
 2. A `costs` row (or a recorded "Won't") for `syn:large:text` and/or the `hf:` deepseek id.
 3. Decision on model vocabulary: CV sends `syn:large:text`; crush sends
@@ -190,6 +192,8 @@ with evidence, what it asserted on weak evidence, or what it never checked at al
 ## §f NEXT — up to 50 concrete items
 
 Ordered by impact on this finding, then hygiene.
+
+> **HARVESTED 2026-12-22:** items 1 to 4 and 47 are done by the change that report names (a ledger row `client=crush upstream=synthetic` exists: 35 by 20:49); item 48 (`hyper`) is the open decision of row 235 of `docs/todo/ai-stack.md`. The other items of this list were not re-read by the annotating session.
 
 1. Add the `provider add synthetic` repoint inside the health-gated `if` in
    `platforms/nixos/users/home.nix` `extraRc` (pattern identical to zai/gemini).
