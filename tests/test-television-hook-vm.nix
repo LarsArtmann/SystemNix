@@ -80,9 +80,9 @@ in
         compare_match = re.search(r"path=([^ ;]+)", exec_start)
         assert compare_match, f"no path in the unit's ExecStart: {exec_start}"
         compare = compare_match.group(1)
-        script = machine.succeed("cat " + compare)
-        apply_match = re.search(r'apply="\$\{TELEVISION_APPLY-([^}]+)\}"', script)
-        assert apply_match, f"no apply script named in the unit's script: {script[:400]}"
+        compare_text = machine.succeed("cat " + compare)
+        apply_match = re.search(r'apply="\$\{TELEVISION_APPLY-([^}]+)\}"', compare_text)
+        assert apply_match, f"no apply script named in the unit's script: {compare_text[:400]}"
         apply = apply_match.group(1)
         first_shape = machine.succeed(
             "systemd-run --quiet --wait --pipe --collect"
