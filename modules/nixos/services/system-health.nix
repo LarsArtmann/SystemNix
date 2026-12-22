@@ -1015,10 +1015,13 @@ _: {
           # The same incident as the PMA block: journald froze at 13:25:36
           # and every journal read went dark for hours with zero alerts,
           # because nothing watched the journal itself. The probe reads the
-          # newest entry in the background (its budget adds nothing to the
-          # sweep: it is consumed by journal_consume after the oomd block,
-          # by its own pid); the verdict is recomputed from the real clock
-          # on every sweep, replayed or not.
+          # newest entry in the background, started here (right after the
+          # PMA commit walks, not gated by them). Its budget overlaps the
+          # sections up to the oomd block and adds to the sweep only while
+          # the probe itself is still hanging at the barrier there (the
+          # block's bare `wait`, or journal_consume's wait on its pid when
+          # oomd tracking is off): at most the rest of its 60 s. The verdict
+          # is recomputed from the real clock on every sweep, replayed or not.
           JOURNAL_AGE_SECONDS=""
           JOURNAL_STALE=""
           JOURNAL_PROBE_ERRORS=1

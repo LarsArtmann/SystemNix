@@ -301,10 +301,20 @@ status. `{task}` is the task id, `<id>-baseline` for the probe.
   wrapper ends the process it started and the scope reads `inactive` (probed
   five times on 2026-12-21, a sleep of several minutes in the scope's place).
   `RuntimeMaxSec` is the last resort for a wrapper that dies another way.
-- Proof that a gate ran there: `journalctl --user --since <time> | grep -E 'Started tq-verify-|tq-verify-.*scope: (Deactivated successfully|Failed)'`
-  names one start and one end per gate, and the pool's `MainPID` is the
-  same before and after (`systemctl show tq-agent-pool.service -p MainPID -p NRestarts`).
-  The gate's own words stay in the task's run log.
+- Proof that a gate ran there:
+  `journalctl --user --since <time> | grep -E 'tq-verify-.*scope: (Consumed|Failed)'`
+  names one end line per gate with its wall time and memory peak (a scope
+  writes no start line), and the pool's `MainPID` is the same before and
+  after (`systemctl show tq-agent-pool.service -p MainPID -p NRestarts`).
+  The gate's own words stay in the task's run log. First night
+  (2026-12-22): seven gates and three baseline probes, three gates above
+  the pool's bound (23G, 24.8G, 26.9G), the pool's process unchanged from
+  10:51 the day before.
+- `RuntimeMaxSec` ends a gate the pool's own deadline has not reached yet:
+  on the first night two gates of one task ran the full 45 minutes with
+  about 2 minutes of CPU each and were stopped by the scope, and the pool
+  logged the first as `gate-dead` without a burned attempt. The bound is
+  to move above the pool's verify budget (the queue row of 2026-12-22).
 - A pool started without this unit (another host, a shell) exports the
   two variables itself or leaves the wrapper unset: then the gate is
   the pool's child again, as before.

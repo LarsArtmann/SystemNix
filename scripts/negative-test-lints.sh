@@ -2103,7 +2103,7 @@ build_case homeassistant feature-unknown 'config.services.home-assistant.configC
 # card must fail eval (this repository is public); and the dashboard off
 # must still evaluate.
 build_case haairspace airspace-component-broken 'config.services.home-assistant.configCheck' fail 'flightradar24: Home Assistant cannot load it' \
-  'sed:modules/nixos/services/home-assistant.nix:s|pkgs.home-assistant-custom-components.flightradar24|(pkgs.writeTextDir "custom_components/flightradar24/manifest.json" "{}") // { isHomeAssistantComponent = true; domain = "flightradar24"; }|'
+  'sed:modules/nixos/services/home-assistant.nix:s|\[ pkgs.home-assistant-custom-components.flightradar24 \];|[ ((pkgs.writeTextDir "custom_components/flightradar24/manifest.json" "{}") // { isHomeAssistantComponent = true; domain = "flightradar24"; }) ];|'
 build_case haairspace airspace-card-unregistered 'config.services.home-assistant.configCheck' fail 'no Lovelace resource of this configuration provides it' \
   'sed:modules/nixos/services/home-assistant.nix:s|card = "airspace-3d-card";|card = "airspace-3d-cardx";|'
 build_case haairspace airspace-card-typo 'config.services.home-assistant.configCheck' fail 'no Lovelace resource of this configuration provides it' \
