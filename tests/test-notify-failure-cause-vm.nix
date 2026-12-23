@@ -21,15 +21,18 @@
   nodes.machine =
     { lib, ... }:
     {
+      # The REAL host module. It reads the input the toast needs through
+      # `_module.args`, the way evo-x2 hands its inputs to every module.
+      _module.args.inputs = { inherit (inputs) crush-config; };
       imports = [
-        # The REAL host module, with the one input the toast needs.
-        (args: (import ../platforms/nixos/system/scheduled-tasks.nix) (args // { inputs = { inherit (inputs) crush-config; }; }))
+        (import ../platforms/nixos/system/scheduled-tasks.nix)
         (import ../platforms/nixos/system/primary-user.nix)
       ];
       users.primaryUser = "root";
       # The module references the host-overlay package (crush-update-providers);
       # the unit never fires here, it only needs to render.
-      systemd.services.crush-update-providers.serviceConfig.ExecStart = lib.mkForce "${pkgs.coreutils}/bin/true";
+      systemd.services.crush-update-providers.serviceConfig.ExecStart =
+        lib.mkForce "${pkgs.coreutils}/bin/true";
 
       systemd.services.toast-proof = {
         description = "a job that fails after it says why";
