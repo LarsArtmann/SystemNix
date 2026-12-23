@@ -53,12 +53,13 @@ authority over that folder; every fact of the script read `ok` and the browser r
 
 Since 2026-12-23 the hook adds the authority to the browser's own database with `certutil`, at every run: nothing is
 written while the entry is the certificate this tree carries, a missing one is added and one of another certificate
-(a rotation) is replaced. The script reads the entry's fingerprint back as its fact `browser ca`; a set whose
-browser made no database yet is no difference (the hook adds the entry after that first start).
-`tests/test-television-hook-vm.nix` runs the hook on a stand-in of the set (an empty database at that path, BusyBox's
-`sh` and `run-parts`, the real `certutil`) and reads what it wrote after each of five situations. What no test can
-show is the browser of the set trusting the entry: that is read from the access log of the site after a start of the
-browser ([docs/services/lg-tv.md](../../docs/services/lg-tv.md), "The certificate of the dashboard").
+(a rotation) is replaced, and a certificate the hook cannot read leaves the database alone. The script reads the
+entry's fingerprint back as its fact `browser ca`; a set whose browser made no database yet is no difference (the
+hook adds the entry after that first start). `tests/test-television-hook-vm.nix` runs the hook on a stand-in of the
+set (an empty database at that path, BusyBox's `sh` and `run-parts`, the real `certutil`) and reads what it wrote
+after each of six situations. What no test can show is the browser of the set trusting the entry: that is read from
+the access log of the site after a start of the browser
+([docs/services/lg-tv.md](../../docs/services/lg-tv.md), "The certificate of the dashboard").
 
 ## Undo
 
