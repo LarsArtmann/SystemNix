@@ -86,7 +86,7 @@
 
     # 3. the dry run: the same text, no toast, no state
     shown = machine.succeed("systemctl show notify-failure@toast-proof.service -p ExecStart --value")
-    script = re.search(r"path=(\S+) ;", shown).group(1)
+    script = shown.split("path=", 1)[1].split(" ;", 1)[0]
     before = machine.succeed("find /root/.local/state/notify-failure -type f 2>/dev/null | sort")
     out = machine.succeed(f"NOTIFY_FAILURE_DRY_RUN=1 {script} toast-proof.service")
     assert out.strip() == "Scheduled task failed | toast-proof.service [exit 3]: toast-proof: ERROR: refused, the token was --token=REDACTED — check journalctl -u toast-proof.service", out
