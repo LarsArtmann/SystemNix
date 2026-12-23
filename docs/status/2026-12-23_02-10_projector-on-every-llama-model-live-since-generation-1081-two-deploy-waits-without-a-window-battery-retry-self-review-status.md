@@ -42,8 +42,10 @@ at 02:10 on 2026-12-23). Nothing outside this work was researched.
 - kaby: the wiring is render-tested only. Whether `kaby.ai.enable` is on for the real host was
   not established (a grep over `systems/kaby*.nix` printed nothing; the option lines in
   `platforms/nixos/kaby/default.nix` were not attributed).
-- The claim that the intermediate selftest commits `02c1b28d2` and `711cd4523` carried a hollow
-  leg rests on this session's edit history. The commits were not re-read for this report.
+- The hollow-leg window of section d2 was read from the commits at 02:24 (`git show` of
+  `02c1b28d2`, `711cd4523`, `db367eeb8`, grepped for the reset line): the first carries the
+  new leg without the reset, the second the reset before the assignment it depends on, the
+  third the final script.
 - Whether the negative groups `llamammproj` and `llamammprojhost` select their control legs
   under the `CASES=` filter was not re-read. Their 16 legs passed on base `41e58da2c`.
 - The "about half of the polled minutes" figure in section d1 is counted by eye from the poll
@@ -62,9 +64,9 @@ at 02:10 on 2026-12-23). Nothing outside this work was researched.
    brain declare no image input, the projector is mounted and crush still cannot send a picture.
    That was not checked.
 3. My own deploy never happened. The change went live through another session's forced deploy.
-4. A new selftest leg passed for the wrong reason for about eleven minutes (01:38 to 01:49)
-   while the auto-commit daemon committed each intermediate state of the script. The mutation
-   proof caught it; the last commit carries the fix.
+4. A new selftest leg passed for the wrong reason for six minutes (01:38 to 01:44) and the
+   script was red for five more (01:44 to 01:49), while the auto-commit daemon committed each
+   intermediate state of it. The mutation proof caught it; the last commit carries the fix.
 5. `kaby.ai.enable` on the real host was not read, so the reach of the broken `pathExists`
    assertion (section d6) is unknown.
 
@@ -112,7 +114,7 @@ at 02:10 on 2026-12-23). Nothing outside this work was researched.
 | 2 | The listing names the brain `["text","image"]` | The crush model entries' image capability, and the `crushLensCheck` pin for it | not read yet | M |
 | 3 | kaby's wiring renders and its check is green | Deploy to the host, first boot on the hardware, the live `ExecStart` | the host's first boot; `kaby.ai.enable` state unknown | M |
 | 4 | Preset models get their projector line at start | A model added through `services.llama-chat.router.models` (no preset section of its own) | not proven either way | S |
-| 5 | Three of the four llama.cpp units on evo-x2 go through the rule (`llama-chat`, `llama-vlm-e4b`, kaby's server) | `llama-embeddings.service` runs `llama-server` outside the rule (an embedding model, no projector expected) and nothing audits that | none | S |
+| 5 | Two of the three llama.cpp units on evo-x2 go through the rule (`llama-chat`, `llama-vlm-e4b`), and so does kaby's server in tree | `llama-embeddings.service` runs `llama-server` outside the rule (an embedding model, no projector expected) and nothing audits that | none | S |
 
 ## c) NOT STARTED
 
@@ -141,10 +143,12 @@ at 02:10 on 2026-12-23). Nothing outside this work was researched.
    report "NO eligible headless tree matched the attribution", so they paused nothing and still
    closed the gate for an hour. Mitigation used: none by me (waiting); another session forced.
    Adjacent open rows: `docs/todo/pipeline.md` lines 1277 and 1325.
-2. **A hollow selftest leg was in HEAD for about eleven minutes.** The stub counted the curl
-   calls in a file under the leg's shared work directory and the count carried over from the
-   legs before, so `endpoint-slow-then-lists` passed with the retry removed. The mutation proof
-   found it; `db367eeb8` resets the file per leg. Severity: none now; the lesson is in e4.
+2. **A hollow selftest leg was in HEAD for six minutes, a red one for five more.** The stub
+   counted the curl calls in a file under the leg's shared work directory and the count carried
+   over from the legs before, so `endpoint-slow-then-lists` passed with the retry removed
+   (`02c1b28d2`, 01:38). The next commit (`711cd4523`, 01:44) reset the file before the
+   variable it depends on was assigned, so 24 of 50 legs failed; `db367eeb8` (01:49) carries
+   the final script. The mutation proof found both. Severity: none now; the lesson is in e4.
 3. **The session burned 146 minutes in two blocking waits** and was interrupted twice for its
    length. Severity: the owner's time. Cause: my choice (see "Could have been done better" 1).
 
@@ -246,6 +250,6 @@ at 02:10 on 2026-12-23). Nothing outside this work was researched.
   lines 1277 and 1325).
 - Deliberately not harvested, because they are other sessions' findings listed here for their
   next pass: f4 to f9, f13 to f17, f26, f27, f31. They belong to `docs/todo/ai-stack.md`,
-  `docs/todo/services.md`, `docs/todo/hydra.md` and `docs/todo/pipeline.md`.
+  `docs/todo/services.md` and `docs/todo/pipeline.md` (Hydra's runbook is `docs/services/hydra.md`).
 - Deliberately not harvested, because they are small and unranked until the owner answers g1
   and g2: f7, f12, f19 to f25, f28 to f30, f32, f33.
