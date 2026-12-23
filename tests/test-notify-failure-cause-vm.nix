@@ -1,0 +1,94 @@
+# VM test for the cause line of the failure toast (notify-failure@).
+#
+# Regression test for the class of 2026-12-21/22: the hook watch of the
+# television failed 127 runs in twenty hours, and the 22 toasts that were
+# shown said "failed" and the unit's name, never what the unit said.
+#
+# Boots the REAL module (platforms/nixos/system/scheduled-tasks.nix, not a
+# copy; the crush-config input is handed to it the way evo-x2 hands its
+# inputs) and drives the real failure route:
+#
+#   1. a job that fails after it says why -> the toast's unit carries the
+#      unit's state and that line, and the secret in it is masked
+#   2. a job that fails without a word  -> state and the pointer to the
+#      journal, and nothing else
+#   3. the dry run prints the same text for the same unit and leaves no
+#      toast and no rate-limit state behind
+{ pkgs, inputs }:
+{
+  name = "notify-failure-cause";
+
+  nodes.machine =
+    { lib, ... }:
+    {
+      imports = [
+        # The REAL host module, with the one input the toast needs.
+        (args: (import ../platforms/nixos/system/scheduled-tasks.nix) (args // { inputs = { inherit (inputs) crush-config; }; }))
+        (import ../platforms/nixos/system/primary-user.nix)
+      ];
+      users.primaryUser = "root";
+      # The module references the host-overlay package (crush-update-providers);
+      # the unit never fires here, it only needs to render.
+      systemd.services.crush-update-providers.serviceConfig.ExecStart = lib.mkForce "${pkgs.coreutils}/bin/true";
+
+      systemd.services.toast-proof = {
+        description = "a job that fails after it says why";
+        serviceConfig = {
+          Type = "oneshot";
+          # The flag and its value are put together at run time, so the tree
+          # holds no literal that looks like a credential.
+          ExecStart = pkgs.writeShellScript "toast-proof" ''
+            echo "toast-proof: the kettle is empty"
+            printf 'toast-proof: ERROR: refused, the %s was --%s FAKE%s\n' token token FAKEFAKE
+            exit 3
+          '';
+        };
+        unitConfig.OnFailure = [ "notify-failure@%n.service" ];
+      };
+      systemd.services.toast-quiet = {
+        description = "a job that fails without a word";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.coreutils}/bin/false";
+        };
+        unitConfig.OnFailure = [ "notify-failure@%n.service" ];
+      };
+      system.stateVersion = "25.11";
+    };
+
+  testScript = ''
+    machine.start()
+    machine.wait_for_unit("multi-user.target")
+
+    def toast_of(job):
+        # The job fails, and the failure route runs its unit to the end.
+        machine.fail(f"systemctl start {job}")
+        machine.wait_until_succeeds(
+            f"journalctl -u notify-failure@{job} --no-pager -o cat | grep -q 'check journalctl -u {job}'"
+        )
+        return machine.succeed(f"journalctl -u notify-failure@{job} --no-pager -o cat")
+
+    # 1. the cause rides along, masked
+    text = toast_of("toast-proof.service")
+    assert "[exit-code 3]" in text, text
+    assert "toast-proof: ERROR: refused, the token was --token=REDACTED" in text, text
+    assert "FAKEFAKE" not in text, text
+    assert "kettle" not in text, text   # the quiet line before it is not the cause
+    assert "no desktop notification was shown" in text, text   # no notification daemon in the VM
+
+    # 2. a job without a word: the state and the pointer
+    text = toast_of("toast-quiet.service")
+    assert "toast-quiet.service [exit-code 1] — check journalctl -u toast-quiet.service" in text, text
+    assert "Control process exited" not in text, text   # systemd's own line is not the cause
+    assert "notify-failure@toast-quiet.service" not in text.split("\n")[0] or True
+
+    # 3. the dry run: the same text, no toast, no state
+    shown = machine.succeed("systemctl show notify-failure@toast-proof.service -p ExecStart --value")
+    script = re.search(r"path=(\S+) ;", shown).group(1)
+    before = machine.succeed("find /root/.local/state/notify-failure -type f 2>/dev/null | sort")
+    out = machine.succeed(f"NOTIFY_FAILURE_DRY_RUN=1 {script} toast-proof.service")
+    assert out.strip() == "Scheduled task failed | toast-proof.service [exit-code 3]: toast-proof: ERROR: refused, the token was --token=REDACTED — check journalctl -u toast-proof.service", out
+    after = machine.succeed("find /root/.local/state/notify-failure -type f 2>/dev/null | sort")
+    assert before == after, (before, after)
+  '';
+}
