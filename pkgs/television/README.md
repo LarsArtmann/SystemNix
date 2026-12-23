@@ -67,6 +67,7 @@ Nothing of this lives on a partition of its own. On the television:
 ```sh
 rm /var/lib/webosbrew/init.d/50-systemnix          # the next boot runs without the hook
 rm -r /var/lib/webosbrew/systemnix                 # the certificate
+certutil -D -d sql:/mnt/lg/cache/webbrowser/chrome/nssdb -n dnsblockd-CA   # the browser's database without the entry
 iptables -F SYSTEMNIX_OUT; iptables -F SYSTEMNIX_IN  # right now: DNS and the telnet shell are open again
 ```
 
