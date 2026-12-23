@@ -103,13 +103,27 @@ page, and the absence of the site's index, for a missing path on the knowledge
 site, on both catch-alls and on the cloud mirror. Both were shown red on the
 module before the fix.
 
-Not changed by the root: the headers. An error route runs outside the site's
-directive chain, so the page answers with none of `commonConfig`'s security
-headers and with `server: Caddy` (read in the VM: `accept-ranges`, `alt-svc`,
-`content-type`, `server`, `vary` and `content-length` alone). The same holds
-for the catch-alls' own 404 and for the 5xx pages of `serverErrorRoute`; the
-row "Branded error pages answer without the edge's security headers" in
-`docs/todo/services.md` owns that.
+Since 2026-12-23 (in tree, live from the next deploy) the error routes carry
+their own header block. `errorRouteHeaders` in caddy.nix renders
+`securityHeaderLines`, the one list that the site block (`commonConfig`) and
+the error routes share, inside `notFoundRoute` and `serverErrorRoute`: the
+five security headers and `-Server`. Both routes take the frame policy of
+their site: a site that names the ancestors it may be framed by
+(`vHost.frameAncestors`; today SigNoz, framed by ai-meter) drops
+`X-Frame-Options` on its error page as on its other answers and states the
+ancestors in its CSP; every other site keeps `SAMEORIGIN` there. Before the
+change the live edge answered every error page with `server: Caddy` and none
+of the five (read on generation 1084: the 404 of `knowledge.home.lan`, 1633
+bytes, `accept-ranges`, `alt-svc`, `content-length`, `content-type`, `server`
+and `vary` alone). Pins: `tests/test-knowledge-graph-vm.nix` asserts the five
+headers and the absence of `server` on the wire for the knowledge 404, the
+gateway-down 5xx and the three catch-all 404s, and at evaluation over the
+rendered vHost texts of the evo-x2 configuration: every `handle_errors` block
+carries the five, an unframed one `X-Frame-Options "SAMEORIGIN"`, and the
+framed site's block neither that header nor both policies (the VM asks no
+framed site, so that policy is pinned by the evaluation leg alone). A site
+block's rendered text is unchanged by the refactor: `commonConfig` prints the
+same lines from the shared list.
 
 ## TLS / cert flow
 
