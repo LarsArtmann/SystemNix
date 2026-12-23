@@ -132,8 +132,10 @@ name beside shard 1, so both must stay in that directory: with shard 1 gone
 the backend unit skips (`ConditionPathExists`) and the socket's bridges time
 out after 30 min; with shard 2 gone the unit starts, the catalogue lists the
 model, and every request naming it fails at request time. No service fetch
-unit, and no sha256 recorded for these files (headers and tensor tallies were
-parsed on 2026-12-09 and 2026-12-11). The F16 projector
+unit. Since 2026-12-23 every file of the brain's directory has a sha256 in
+`/data/models/llm/registry.json` equal to the Hub's LFS oid (all three hashed
+on that day; headers and tensor tallies were parsed on 2026-12-09 and
+2026-12-11). The F16 projector
 `mmproj-Qwen4-35B-A3B-F16.gguf` sits beside them and is mounted at every
 start of the unit since 2026-12-22 ("The projector" below), so the brain is
 listed with the `image` input modality. What the images are worth with the
@@ -156,7 +158,27 @@ tag. v6 adds a shared-expert update to the GGUF builds and an optional
 rank-8 output adapter (`Qwen4-35B-A3B-Uncensored-Repair-LoRA.gguf`, 4 MB,
 `--lora`); on the vendor's own panel (300 questions, one seed, two A100) the
 Q5_K_M scores 256 → 264 of 300 with it, and the vendor names its accuracy
-interval as one that includes zero. Not tried on this box.
+interval as one that includes zero.
+
+**Two more builds are on disk since 2026-12-23, downloaded at pinned
+revisions on the owner's instruction and not wired into anything:**
+`/data/models/llm/Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-v6/` holds shard 1 of
+`v6` (`59f5ab17…`, commit `dbc6fe05`), the Repair LoRA, and the README of
+that commit; its shard 2 and its projector are hard links to the v1.8
+directory's files, which are the same files on both tags.
+`/data/models/llm/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-Q5_K_P/` holds
+the single-file Q5_K_P of `HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced`
+at `07504065` (48.10 GB, 912 tensors, the n-gram table at Q8_0 inside) and its
+F16 projector, whose weight bytes are the same as the brain's projector (a
+different header). Every file's sha256 equals the Hub's LFS oid and every
+plain file's git blob the Hub's oid; both are registered in
+`/data/models/llm/registry.json`. Neither has been loaded here. The v6 build
+reaches the vendor's figures only with `--lora` naming the Repair LoRA. The
+module writes the primary brain's preset from fixed keys (`model`, `c`,
+`chat-template-kwargs`, `mmproj`) and merges an extra model's
+`router.models.<id>.preset` verbatim, so that flag has no path to the primary
+today; whether the router's preset format accepts a `lora` key was not
+checked (read 2026-12-23).
 
 **Refusals with thinking on are untested for this brain (read
 2026-12-23).** The vendor's refusal runs were made with thinking off (its
