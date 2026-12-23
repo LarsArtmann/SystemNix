@@ -54,28 +54,28 @@ TO=""
 ALL=false
 while [ $# -gt 0 ]; do
   case "$1" in
-    --from)
-      [ $# -ge 2 ] || die "--from needs a revision or a file"
-      FROM=$2
-      shift 2
-      ;;
-    --to)
-      [ $# -ge 2 ] || die "--to needs a revision or a file"
-      TO=$2
-      shift 2
-      ;;
-    --all)
-      ALL=true
-      shift
-      ;;
-    -h | --help)
-      usage
-      exit 0
-      ;;
-    *)
-      usage >&2
-      die "unknown argument: $1"
-      ;;
+  --from)
+    [ $# -ge 2 ] || die "--from needs a revision or a file"
+    FROM=$2
+    shift 2
+    ;;
+  --to)
+    [ $# -ge 2 ] || die "--to needs a revision or a file"
+    TO=$2
+    shift 2
+    ;;
+  --all)
+    ALL=true
+    shift
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    die "unknown argument: $1"
+    ;;
   esac
 done
 
@@ -91,14 +91,14 @@ resolve_lock() {
   if [ -f "$2" ]; then
     cp -- "$2" "$1"
   else
-    git show "$2:flake.lock" > "$1" 2>/dev/null || die "cannot read flake.lock at revision '$2'"
+    git show "$2:flake.lock" >"$1" 2>/dev/null || die "cannot read flake.lock at revision '$2'"
   fi
 }
 
 if [ -z "$TO" ]; then
   if [ -n "$FROM" ]; then
     TO="$root/flake.lock"
-  elif git show HEAD:flake.lock > "$scratch/head.lock" 2>/dev/null && cmp -s "$scratch/head.lock" "$root/flake.lock"; then
+  elif git show HEAD:flake.lock >"$scratch/head.lock" 2>/dev/null && cmp -s "$scratch/head.lock" "$root/flake.lock"; then
     last=$(git log -1 --format=%H -- flake.lock)
     [ -n "$last" ] || die "no commit of this repository changed flake.lock"
     FROM="$last~1"
@@ -142,8 +142,8 @@ to_lines() {
 }
 
 listing=$(list_nodes verify) || die "the two lock files do not read as JSON"
-mapfile -t nodes < <(to_lines <<< "$listing")
-skipped=$(to_lines <<< "$(list_nodes skipped)" | grep -c . || true)
+mapfile -t nodes < <(to_lines <<<"$listing")
+skipped=$(to_lines <<<"$(list_nodes skipped)" | grep -c . || true)
 
 printf 'verify-lock-float: %s -> %s: %s node(s) to verify, %s skipped (no narHash, or a path node)\n' "$FROM" "$TO" "${#nodes[@]}" "$skipped"
 
@@ -151,13 +151,13 @@ printf 'verify-lock-float: %s -> %s: %s node(s) to verify, %s skipped (no narHas
 verify_node() {
   local node=$1 got short rc=0 err
   local locked="$scratch/locked.json"
-  nix eval --impure --json --expr "(builtins.fromJSON (builtins.readFile \"$after_lock\")).nodes.\"$node\".locked" > "$locked" 2> "$scratch/node.err" ||
+  nix eval --impure --json --expr "(builtins.fromJSON (builtins.readFile \"$after_lock\")).nodes.\"$node\".locked" >"$locked" 2>"$scratch/node.err" ||
     {
       printf 'FAIL %s: its locked attrset does not read\n' "$node"
       return 1
     }
   got=$(XDG_CACHE_HOME="$scratch/cache" nix eval --impure --raw --store "$store" \
-    --expr "(builtins.fetchTree (builtins.fromJSON (builtins.readFile \"$locked\"))).narHash" 2> "$scratch/node.err") || rc=$?
+    --expr "(builtins.fetchTree (builtins.fromJSON (builtins.readFile \"$locked\"))).narHash" 2>"$scratch/node.err") || rc=$?
   if [ "$rc" -eq 0 ]; then
     short=${got#sha256-}
     printf 'PASS %s: a fresh fetch hashes to sha256-%s\n' "$node" "${short:0:12}"

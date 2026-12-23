@@ -35,7 +35,7 @@ expect() {
   local name=$1 want=$2 needle=$3 out rc=0
   shift 4
   out=$("$@" 2>&1) || rc=$?
-  if [ "$rc" = "$want" ] && grep -qF -- "$needle" <<< "$out"; then
+  if [ "$rc" = "$want" ] && grep -qF -- "$needle" <<<"$out"; then
     printf 'PASS %s\n' "$name"
     pass=$((pass + 1))
   else
@@ -54,31 +54,31 @@ up="$scratch/up"
 consumer="$scratch/consumer"
 mkdir -p "$up" "$consumer"
 git -C "$up" init -q
-printf '{ description = "upstream"; outputs = { self }: { }; }\n' > "$up/flake.nix"
-printf 'one\n' > "$up/file.txt"
+printf '{ description = "upstream"; outputs = { self }: { }; }\n' >"$up/flake.nix"
+printf 'one\n' >"$up/file.txt"
 git -C "$up" add -A
 commit "$up" one
 
-printf '{ description = "consumer"; inputs.up.url = "git+file://%s"; outputs = { self }: { }; }\n' "$up" > "$consumer/flake.nix"
+printf '{ description = "consumer"; inputs.up.url = "git+file://%s"; outputs = { self }: { }; }\n' "$up" >"$consumer/flake.nix"
 gen_store="local?root=$scratch/gen-store"
-if ! (cd "$consumer" && nix flake lock --store "$gen_store" > "$scratch/lock.log" 2>&1); then
+if ! (cd "$consumer" && nix flake lock --store "$gen_store" >"$scratch/lock.log" 2>&1); then
   printf 'FAIL fixture: nix flake lock did not run:\n'
   cat "$scratch/lock.log"
   exit 1
 fi
 good="$consumer/flake.lock"
 
-printf '{"nodes":{}}' > "$scratch/empty.lock"
+printf '{"nodes":{}}' >"$scratch/empty.lock"
 bogus="sha256-$(head -c 43 /dev/zero | tr '\0' A)="
 
 # variant <nix expression over l> <output lock>
 variant() {
-  nix eval --impure --json --store "$gen_store" --expr "let l = builtins.fromJSON (builtins.readFile \"$good\"); in $1" > "$2"
+  nix eval --impure --json --store "$gen_store" --expr "let l = builtins.fromJSON (builtins.readFile \"$good\"); in $1" >"$2"
 }
 variant 'l // { nodes = l.nodes // { up = l.nodes.up // { locked = l.nodes.up.locked // { narHash = "'"$bogus"'"; }; }; }; }' "$scratch/poisoned.lock"
 variant 'l // { nodes = l.nodes // { local.locked = { type = "path"; path = "/nix/store"; narHash = "'"$bogus"'"; }; }; }' "$scratch/with-path.lock"
 
-nix eval --impure --raw --store "local?root=$scratch/warm-store" --expr "(builtins.fetchTree (builtins.fromJSON (builtins.readFile \"$good\")).nodes.up.locked).narHash" > /dev/null
+nix eval --impure --raw --store "local?root=$scratch/warm-store" --expr "(builtins.fetchTree (builtins.fromJSON (builtins.readFile \"$good\")).nodes.up.locked).narHash" >/dev/null
 
 expect "sound lock passes" 0 "PASS up:" -- bash "$TOOL" --from "$scratch/empty.lock" --to "$good"
 expect "sound lock checks one node" 0 "1 checked, 1 pass, 0 fail" -- bash "$TOOL" --from "$scratch/empty.lock" --to "$good"
