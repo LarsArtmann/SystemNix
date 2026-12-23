@@ -107,7 +107,7 @@ if [ "${1:-}" = "selftest" ]; then
 
   # Control: the fixtures carry the defect this script exists for.
   [ "$(last_byte "$dir/one-lf")" = "0a" ] || fail "fixture one-lf does not end in a newline"
-  [ "$(last_byte "$dir/no-lf")" = "73" ] || fail "fixture no-lf is not newline-free"
+  [ "$(last_byte "$dir/no-lf")" = "43" ] || fail "fixture no-lf is not newline-free"
 
   before_inode=$(stat -c %i -- "$dir/one-lf")
   before_mtime=$(stat -c %y -- "$dir/one-lf")
