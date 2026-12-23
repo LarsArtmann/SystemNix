@@ -28,7 +28,6 @@ let
     portStubs
     siblingEnableStubs
     ;
-  inherit (import ../lib/default.nix lib) ports;
 
   # The sibling stubs without "overview": the real module (the upstream one
   # it imports) declares services.overview.enable itself.
