@@ -18,6 +18,7 @@
 #   systemd's own lines about the unit are never the cause
 #   a line in the JSON log format is found the same way
 #   only systemd's lines, or blanks        -> empty (Finished and Failed to start too)
+#   a unit that ended well                 -> empty
 #   what the stop steps print after the run -> never the cause
 #   a journal without a line that says why -> its last line
 #   a journal that cannot be read          -> empty
@@ -187,6 +188,14 @@ bye'
   out="$(run_strict "$funcs" 'failure_cause x.service')" || bad "leg 6: the function did not end well"
   check "a quiet journal gives its last line" 'bye' "$out"
 
+  # a unit that ended well: its Finished line is not a cause (the dry run
+  # on the host of 2026-12-23 offered the hook watch's as one)
+  FIX_JOURNAL='Starting Keep the television as this generation declares it: its boot hook applied, or applied from here.
+Finished Keep the television as this generation declares it: its boot hook applied, or applied from here.
+television-hook.service: Consumed 2s CPU time'
+  out="$(run_strict "$funcs" 'failure_cause television-hook.service')" || bad "leg 5c: the function did not end well"
+  check "a unit that ended well: empty" '' "$out"
+
   # what the stop steps print after the run is not the cause, even when it
   # says why (read on the host 2026-12-23: pim-sync prints "published
   # metrics to" after systemd's exit line)
@@ -303,7 +312,7 @@ mutate() { # mutate <name> <sed expression> <text the failing leg's line carries
   fi
 }
 mutate "read-past-the-exit-line" 's/ { exit } { print }/ { print }/' "a stop step's line is not the cause"
-mutate "finished-line" 's/|Finished |Failed with result/|Failed with result/' "only systemd lines and blanks: empty"
+mutate "finished-line" 's/|Finished |Failed with result/|Failed with result/' "a unit that ended well: empty"
 mutate "first-line" '0,/tail -n 1 || true)"/s//head -n 1 || true)"/' "the last of two lines that say why"
 mutate "no-fail-closed" '/REDACT_PROGRAM:-}" \] || return 0/d' "leg 9"
 mutate "wide-cut" 's/cut -c1-200/cut -c1-400/' "200 characters at most"
