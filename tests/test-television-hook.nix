@@ -226,6 +226,23 @@ if failed == [ ] then
         exit 1
       fi
 
+      # Where the browser of the set decides: its own NSS database. The hook that mounted a copy of the system store
+      # over /etc/ssl/certs (2026-12-18 to 2026-12-22) passed every line of this test and changed nothing for the
+      # browser, so the words are pinned here and the writes themselves are read in tests/test-television-hook-vm.nix.
+      needs() {
+        grep -qF -- "$1" "$hook" || {
+          echo "the hook no longer carries: $1" >&2
+          exit 1
+        }
+      }
+      needs 'NSSDB=/mnt/lg/cache/webbrowser/chrome/nssdb'
+      needs 'certutil -A -d "sql:$NSSDB" -n dnsblockd-CA -t '
+      needs "-t 'C,,' -i \"\$CA\""
+      if grep -qF 'mount --bind' "$hook" || [ "$(grep -cF 'systemnix-certs' "$hook")" != 1 ]; then
+        echo "the hook mounts a copy of the system store again, and the browser of the set does not read it" >&2
+        exit 1
+      fi
+
       # The fake of the apply script: it records every call and answers as the leg needs.
       mkdir -p "$TMPDIR/fake/bin"
       cat > "$TMPDIR/fake/bin/television-apply" <<'FAKE'
