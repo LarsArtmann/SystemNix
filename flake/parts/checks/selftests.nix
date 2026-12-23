@@ -2650,6 +2650,20 @@
           touch $out
         '';
 
+        # A float can record a narHash that no fetch of the recorded rev yields
+        # (four times, last on 2026-12-22: nix-email). This run is the whole
+        # contract of the tool that detects it: a real nix, no network, two
+        # throwaway git repositories, a sound lock and a poisoned one.
+        verify-lock-float-selftest = pkgs.runCommand "verify-lock-float-selftest" { } ''
+          scratch=$(mktemp -d)
+          mkdir -p "$scratch/scripts"
+          cp ${root}/scripts/verify-lock-float.sh "$scratch/scripts/verify-lock-float.sh"
+          cp ${root}/scripts/test-verify-lock-float.sh "$scratch/scripts/test-verify-lock-float.sh"
+          export PATH=${pkgs.coreutils}/bin:${pkgs.nix}/bin:${pkgs.git}/bin:${pkgs.bash}/bin:$PATH
+          ${pkgs.bash}/bin/bash "$scratch/scripts/test-verify-lock-float.sh"
+          touch $out
+        '';
+
         # Rendered-uniqueness contract for system-health's per-service emit
         # loop (fleet-stabilization F28/F29; the 2026-10-18..25 dup-row
         # blindness class): the REAL rendered collector script (evo-x2 unit
