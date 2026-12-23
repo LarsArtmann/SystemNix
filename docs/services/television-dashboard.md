@@ -72,20 +72,20 @@ journalctl -u television-dashboard -n 50 --no-pager
 systemctl show television-dashboard -p ActiveState -p MemoryCurrent -p NRestarts
 ```
 
-From the LAN: `https://tv.<domain>` answers the page (its first bytes name `<main class="screen"`); read from the Pi on 2026-12-21 with 200 over the LAN address of evo-x2, a host whose store lacks the authority of dnsblockd must skip the verification for that (the certificate is Home Assistant's issuer, and the boot hook of the television adds that authority to the set's store). Gatus shows "Television Dashboard" (readiness, every 60 s) and "Television Dashboard Page" (the page, every 5 min); the dashboard of this host has the tile "tv" with the service's own mark.
+From the LAN: `https://tv.<domain>` answers the page (its first bytes name `<main class="screen"`); read from the Pi on 2026-12-21 with 200 over the LAN address of evo-x2, a host whose store lacks the authority of dnsblockd must skip the verification for that (the certificate is minted from that authority, the issuer of Home Assistant's certificate as well; the browser of the television trusts it since 2026-12-23, [lg-tv.md](lg-tv.md), "The certificate of the dashboard"). Gatus shows "Television Dashboard" (readiness, every 60 s) and "Television Dashboard Page" (the page, every 5 min); the dashboard of this host has the tile "tv" with the service's own mark.
 
 A button pressed from the page changes what it names in Home Assistant (the journal of the service logs every action by route and entity, never a body): read `media_player.television` or the switch after pressing, not before.
 
 ## Show it on the set
 
-Run once, on 2026-12-21 at 01:23, for 25 seconds: the launch of `com.webos.app.browser` with `https://tv.home.lan` answered, the set's browser fetched the page and its four files over the LAN address, accepted the site's certificate and kept the event stream open, and the input was put back. Not seen: how the page looks on the screen of the set (nothing was watched there; the engine is Chrome 87) and whether the pointer of the remote reaches every button. To look again, with the set on, over the SSH of `docs/services/lg-tv.md` (on a terminal, since `luna-send` prints only there):
+Run once, on 2026-12-21 at 01:23, for 25 seconds: the launch of `com.webos.app.browser` with `https://tv.home.lan` answered, the set's browser fetched the page and its four files over the LAN address and kept the event stream open, and the input was put back. How the page came through that night was never shown: the authority of its certificate stood in neither database of the set then. On 2026-12-22 at 21:13 the browser refused the page, from 2026-12-23 at 01:56 it loads it again ([lg-tv.md](lg-tv.md), "The certificate of the dashboard"). Not seen: how the page looks on the screen of the set (nothing was watched there; the engine is Chrome 87) and whether the pointer of the remote reaches every button. To look again, with the set on, over the SSH of `docs/services/lg-tv.md` (on a terminal, since `luna-send` prints only there):
 
 ```sh
 /usr/bin/luna-send -i -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}'   # the input it shows now
 /usr/bin/luna-send -i -n 1 luna://com.webos.applicationManager/launch '{"id":"com.webos.app.browser","params":{"target":"https://tv.home.lan"}}'
 ```
 
-Then read from evo-x2 that the page was asked for: Caddy's access log holds requests of 192.168.1.10 for `tv.home.lan` (the page, then `/events`), and `television_dashboard_clients` of `/metrics` counts the open page. Put the input back afterwards with the same launch call and the app the first command named (`com.webos.app.hdmi2` on 2026-12-20). The site's certificate is issued by the authority of dnsblockd, which the boot hook adds to the trust store of the set; the browser of the set accepted it on 2026-12-21.
+Then read from evo-x2 that the page was asked for: Caddy's access log holds requests of 192.168.1.10 for `tv.home.lan` (the page, then `/events`), and `television_dashboard_clients` of `/metrics` counts the open page. Put the input back afterwards with the same launch call and the app the first command named (`com.webos.app.hdmi2` on 2026-12-20). The site's certificate is minted from the authority of dnsblockd, which the boot hook puts into the database of the set's browser (the browser reads nothing of `/etc/ssl/certs`; [lg-tv.md](lg-tv.md), "The certificate of the dashboard"). A browser that was open when the entry arrived is closed and opened again: `closeByAppId` with the app's id, then the launch above.
 
 ## Monitoring
 
