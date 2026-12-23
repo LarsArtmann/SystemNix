@@ -15,6 +15,14 @@
 - §31: `bash scripts/post-deploy-check.sh --section-31-only` on evo-x2 at 12:19 printed one WARN, `timer television-hook.timer - inactive since Tue 2026-12-22 07:21:41 CET (stopped by hand: /run/current-system/sw/bin/systemctl stop television-hook.timer)`, and nothing else; `bash scripts/test-post-deploy-wanted-timers.sh`: all expectations held.
 - Three vHosts of the first report, read at 18:27 through `openssl s_client` on 192.168.1.150: `inboxclean.home.lan` 404 on `/`, `cvagent.home.lan` 500 on `/`, `inbox.home.lan` no first line in 12 s.
 
+## Addendum (2026-12-23 01:15 CET): both changes are live
+
+Re-pinned before the end of the session, as the guide asks of every "not deployed" claim. Generation 1081 (profile `system-1081-link` written 2026-12-22 22:26:31 and equal to `/run/current-system`; the deploy of 21:56:43, exit code 3 after 2518 s) carries both changes. Eleven minutes after this report was written, the live system answered:
+
+- **§31 ran in that deploy's battery** and printed `PASS wanted timers - 187 timer(s) the generation wants are active (1 inactive by design)` (`/var/log/systemnix-deploys/2026-12-22_21-56-43.log`, line 1027). By hand at 01:06, `--section-31-only`: the same line, `PASS: 1 FAIL: 0 WARN: 0`. No timer of the generation was off: the switch had started `television-hook.timer` again, and under the reshaped unit (in that generation: `LoadCredential` twice, `DynamicUser=yes`) its runs end `television-apply: 192.168.1.10 carries what the tree carries (check)`; no `cannot read the key` line since 22:20, the last run finished at 01:08:04. That is the television session's work, read here only because this report had the watch as off.
+- **The Borg job names its host**: `systemctl show -p Environment borgbackup-job-hetzner.service` carries `BORG_HOST_ID=evo-x2`. Not proven still: a run of the job. The first under it is the timer's, at 06:30 on 2026-12-23.
+
+The rows "Generation", "Offsite Borg" and "Television hook watch" of section 1 are superseded by this addendum, and item f 1 is done. `doc-counts` is green on `c1e3e1514` (`nix build --no-link .#checks.x86_64-linux.doc-counts` rc 0 at 01:06). A deploy attempt of another session ran at 01:03 (`2026-12-23_01-03-49.log`) and was not read.
 ## 1. Live state at 21:45
 
 | What | State |
