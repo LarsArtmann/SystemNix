@@ -80,7 +80,6 @@
     text = toast_of("toast-quiet.service")
     assert "toast-quiet.service [exit-code 1] — check journalctl -u toast-quiet.service" in text, text
     assert "Control process exited" not in text, text   # systemd's own line is not the cause
-    assert "notify-failure@toast-quiet.service" not in text.split("\n")[0] or True
 
     # 3. the dry run: the same text, no toast, no state
     shown = machine.succeed("systemctl show notify-failure@toast-proof.service -p ExecStart --value")
