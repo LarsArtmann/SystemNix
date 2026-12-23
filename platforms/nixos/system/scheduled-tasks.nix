@@ -3,7 +3,6 @@
   pkgs,
   config,
   lib,
-  inputs ? { },
   ...
 }:
 let
@@ -11,8 +10,15 @@ let
   # The one redaction program of the fleet (hooks/redact.sed of the
   # crush-config input): the failure toast quotes a journal line, and a
   # journal line can carry an argument that is a secret. A host without
-  # the input shows no line (fail closed).
-  redactProgram = lib.optionalString (inputs ? crush-config) "${inputs.crush-config}/hooks/redact.sed";
+  # the input shows no line (fail closed). The input is read through
+  # `_module.args`, behind a test: a module argument with a default is
+  # still looked up there when it is used (2026-12-23: `inputs ? { }` in
+  # the head failed every bare test host that imports this file).
+  redactProgram =
+    if (config._module.args ? inputs) && (config._module.args.inputs ? crush-config) then
+      "${config._module.args.inputs.crush-config}/hooks/redact.sed"
+    else
+      "";
   uid = builtins.toString config.users.users.${primaryUser}.uid;
   inherit (import ../../../lib/default.nix lib) harden onFailure;
 
