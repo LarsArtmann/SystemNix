@@ -64,12 +64,16 @@
     machine.wait_for_unit("multi-user.target")
 
     def toast_of(job):
-        # The job fails, and the failure route runs its unit to the end.
+        # The job fails, and the failure route runs its unit to the end. The
+        # toast of x.service is the unit notify-failure@x.service.service: the
+        # instance name carries the job's own suffix (one suffix short reads
+        # nothing, and the first version of this test waited on that).
+        toast = f"notify-failure@{job}.service"
         machine.fail(f"systemctl start {job}")
         machine.wait_until_succeeds(
-            f"journalctl -u notify-failure@{job} --no-pager -o cat | grep -q 'check journalctl -u {job}'"
+            f"journalctl -u {toast} --no-pager -o cat | grep -q 'check journalctl -u {job}'"
         )
-        return machine.succeed(f"journalctl -u notify-failure@{job} --no-pager -o cat")
+        return machine.succeed(f"journalctl -u {toast} --no-pager -o cat")
 
     # 1. the cause rides along, masked
     text = toast_of("toast-proof.service")
@@ -85,7 +89,7 @@
     assert "Control process exited" not in text, text   # systemd's own line is not the cause
 
     # 3. the dry run: the same text, no toast, no state
-    shown = machine.succeed("systemctl show notify-failure@toast-proof.service -p ExecStart --value")
+    shown = machine.succeed("systemctl show notify-failure@toast-proof.service.service -p ExecStart --value")
     script = shown.split("path=", 1)[1].split(" ;", 1)[0]
     before = machine.succeed("find /root/.local/state/notify-failure -type f 2>/dev/null | sort")
     out = machine.succeed(f"NOTIFY_FAILURE_DRY_RUN=1 {script} toast-proof.service")

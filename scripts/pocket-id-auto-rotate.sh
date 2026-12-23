@@ -309,9 +309,13 @@ rotate_secret() {
     secret=$(printf '%s' "$body" | jq -er '.secret // empty' 2>/dev/null) || secret=""
     if [ -n "$secret" ] && { [ "$code" = "201" ] || [ "$code" = "200" ]; }; then
       # Atomic write, mirrored from pocket-id-provision: a killed run must
-      # never leave a truncated secret (crash-looping consumers).
+      # never leave a truncated secret (crash-looping consumers). The file
+      # holds the secret alone, without a trailing newline: systemd hands a
+      # LoadCredential's bytes as they are, and oauth2-proxy sends them as
+      # they are (pocket-id-secret-trim.sh repaired every file on
+      # 2026-12-23).
       tmp=$(mktemp "$SECRETS_DIR/.secret.$client.XXXXXX")
-      printf '%s\n' "$secret" >"$tmp"
+      printf '%s' "$secret" >"$tmp"
       chmod 640 "$tmp"
       chown pocket-id:pocket-id "$tmp"
       mv -f "$tmp" "$SECRETS_DIR/$client"

@@ -67,6 +67,24 @@ _: {
         text = builtins.readFile ../../../scripts/pocket-id-regenerate-guard.sh;
       };
 
+      # A client secret file holds the secret and nothing else. The
+      # provisioner and the auto-rotation wrote every file with a trailing
+      # newline until 2026-12-23, and systemd hands a LoadCredential's bytes
+      # as they are: oauth2-proxy, which reads its client secret file with
+      # os.ReadFile at use time, sent that newline as part of the secret, and
+      # Pocket ID (bcrypt over the exact bytes) answered invalid_client at
+      # the token exchange: every client outside the LAN landed on the
+      # forward-auth error page while the unit was healthy. The provisioner
+      # runs this over its secrets directory before every other step, so a
+      # file written before the fix or restored from an old backup cannot
+      # keep the newline. The body lives in scripts/ like the guard above,
+      # so the selftest runs the REAL artifact.
+      secretTrim = pkgs.writeShellApplication {
+        name = "pocket-id-secret-trim";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = builtins.readFile ../../../scripts/pocket-id-secret-trim.sh;
+      };
+
       # Scheduled OIDC client secret auto-rotation: rotates stale clients
       # via the multi-secret API, atomically rewrites the secret file, then
       # restarts consumer units (the deploy.sh secret-bridge orderings,
@@ -101,6 +119,11 @@ _: {
           mkdir -p "$CLIENT_SECRETS_DIR"
           chown pocket-id:pocket-id "$CLIENT_SECRETS_DIR"
           chmod 750 "$CLIENT_SECRETS_DIR"
+
+          # Before anything reads a secret: every file of the directory holds
+          # the secret alone (no trailing newline). Files written before
+          # 2026-12-23 ended in one; see secretTrim above.
+          ${lib.getExe secretTrim} "$CLIENT_SECRETS_DIR"
 
           echo "=== Pocket ID Provisioning ==="
 
@@ -378,8 +401,11 @@ _: {
                     # memory-emergency-guard kills units under IO pressure).
                     # mktemp (0600) + mv in the same dir = same-fs rename; readers
                     # see the old or the new secret, never a partial one.
+                    # The file holds the secret alone: no trailing newline,
+                    # which systemd's LoadCredential and a reader that does
+                    # not trim would send as part of the secret.
                     TMP_SECRET="$(mktemp "$CLIENT_SECRETS_DIR/.secret.${client.clientId}.XXXXXX")"
-                    printf '%s\n' "$CLIENT_SECRET" > "$TMP_SECRET"
+                    printf '%s' "$CLIENT_SECRET" > "$TMP_SECRET"
                     chmod 640 "$TMP_SECRET"
                     chown pocket-id:pocket-id "$TMP_SECRET"
                     mv -f "$TMP_SECRET" "$SECRET_FILE"

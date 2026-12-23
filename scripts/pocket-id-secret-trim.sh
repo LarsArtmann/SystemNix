@@ -91,7 +91,10 @@ if [ "${1:-}" = "selftest" ]; then
   trap 'rm -rf "$scratch"' EXIT
   dir="$scratch/secrets"
   mkdir -p "$dir/subdir"
-  fixed='2026-07-22 10:11:12.123456789 +0000'
+  # A fixed, sub-second time, written in a zone-independent form; the
+  # assertions compare the file's own read-back, since `stat` shows it in
+  # the zone of whoever runs the selftest (CET on the host, UTC in the build).
+  fixed='2026-07-22 10:11:12.123456789 UTC'
 
   printf 's3cr3t-A\n' >"$dir/one-lf"
   chmod 640 "$dir/one-lf"
@@ -111,6 +114,7 @@ if [ "${1:-}" = "selftest" ]; then
 
   before_inode=$(stat -c %i -- "$dir/one-lf")
   before_mtime=$(stat -c %y -- "$dir/one-lf")
+  before_no_lf=$(stat -c '%s %y' -- "$dir/no-lf")
   out=$(trim_dir "$dir" 2>"$scratch/first.err")
   err=$(cat "$scratch/first.err")
 
@@ -125,7 +129,7 @@ if [ "${1:-}" = "selftest" ]; then
   [ "$(stat -c %y -- "$dir/one-lf")" = "$before_mtime" ] || fail "one-lf: modification time changed"
 
   # Untouched: newline-free, newline-only, empty, hidden, nested.
-  [ "$(stat -c '%s %y' -- "$dir/no-lf")" = "8 $fixed" ] || fail "no-lf: a newline-free file was touched"
+  [ "$(stat -c '%s %y' -- "$dir/no-lf")" = "$before_no_lf" ] || fail "no-lf: a newline-free file was touched"
   [ "$(last_byte "$dir/only-lf")" = "0a" ] || fail "only-lf: changed"
   [ "$(stat -c %s -- "$dir/empty")" -eq 0 ] || fail "empty: changed"
   [ "$(stat -c %s -- "$dir/.secret.client.AbC123")" -eq 2 ] || fail "hidden temp file: changed"
@@ -148,14 +152,14 @@ if [ "${1:-}" = "selftest" ]; then
   if [ "$(id -u)" -ne 0 ]; then
     printf 's3cr3t-D\n' >"$dir/blocked"
     chmod 444 "$dir/blocked"
-    if trim_dir "$dir" 2>"$scratch/blocked.err"; then
+    if (trim_dir "$dir") 2>"$scratch/blocked.err"; then
       fail "an unwritable file did not fail the run"
     fi
     grep -q 'blocked' "$scratch/blocked.err" || fail "the unwritable file is not named in the error"
   fi
 
   # A missing directory, and the usage errors.
-  if trim_dir "$scratch/missing" 2>"$scratch/missing.err"; then
+  if (trim_dir "$scratch/missing") 2>"$scratch/missing.err"; then
     fail "a missing directory is not an error"
   fi
   grep -q 'not a directory' "$scratch/missing.err" || fail "the missing directory is not named in the error"

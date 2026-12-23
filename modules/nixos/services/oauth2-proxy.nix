@@ -50,6 +50,23 @@ _: {
           fi
         '';
       };
+      # Start-time check of the client secret. oauth2-proxy reads its client
+      # secret file with os.ReadFile at use time and sends the bytes as they
+      # are, and systemd hands a LoadCredential the file's bytes as they
+      # are. A trailing whitespace byte (the newline the Pocket ID
+      # provisioner wrote until 2026-12-23) is sent as part of the secret:
+      # Pocket ID compares the bcrypt hash of the exact bytes, answers
+      # invalid_client at the token exchange, and every client outside the
+      # LAN lands on the forward-auth error page while the unit is healthy.
+      # The unit refuses to start on such a credential instead. It runs in
+      # the sandbox as the service user, on the credential copy the process
+      # reads. The body lives in scripts/, so the selftest runs the REAL
+      # artifact (the same rule as the Pocket ID provisioner's guard).
+      checkClientSecret = pkgs.writeShellApplication {
+        name = "oauth2-proxy-client-secret-guard";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = builtins.readFile ../../../scripts/oauth2-proxy-client-secret-guard.sh;
+      };
     in
     {
       options.services.oauth2-proxy-config = {
@@ -122,6 +139,9 @@ _: {
               {
                 ExecStartPre = [
                   "+${lib.getExe checkCookieSecret}"
+                  # In the sandbox, as the service user: it reads the
+                  # credential copy the process reads (no `+` prefix).
+                  (lib.getExe checkClientSecret)
                 ]
                 ++ oidcGate.serviceConfig.ExecStartPre;
                 # Must exceed the 300s OIDC gate budget (slow-boot dnsblockd)
