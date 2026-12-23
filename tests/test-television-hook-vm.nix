@@ -262,5 +262,6 @@ in
         machine.succeed("mv /var/lib/webbrowser-aside " + nssdb)
         start_hook("run-parts")
         assert entry_fingerprint() == tree_fingerprint
+        assert_log_clean()
   '';
 }
