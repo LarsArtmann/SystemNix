@@ -115,18 +115,24 @@ resolve_lock "$after_lock" "$TO"
 
 # list_nodes <verify|skipped>
 list_nodes() {
-  nix eval --impure --json \
-    --arg all "$ALL" --argstr before "$before_lock" --argstr after "$after_lock" --argstr want "$1" --expr '
-    { all, before, after, want }:
+  local expr
+  expr='
     let
-      old = builtins.fromJSON (builtins.readFile before);
-      new = builtins.fromJSON (builtins.readFile after);
+      all = @ALL@;
+      want = "@WANT@";
+      old = builtins.fromJSON (builtins.readFile "@BEFORE@");
+      new = builtins.fromJSON (builtins.readFile "@AFTER@");
       nodes = new.nodes;
       changed = n: !(old.nodes ? ${n}) || !(old.nodes.${n} ? locked) || old.nodes.${n}.locked != nodes.${n}.locked;
       skipped = n: !(nodes.${n} ? locked) || !(nodes.${n}.locked ? narHash) || nodes.${n}.locked.type == "path";
       wanted = n: (if want == "skipped" then skipped n else !(skipped n)) && ((all && want == "verify") || changed n);
     in
     builtins.sort builtins.lessThan (builtins.filter wanted (builtins.attrNames nodes))'
+  expr=${expr//@ALL@/$ALL}
+  expr=${expr//@WANT@/$1}
+  expr=${expr//@BEFORE@/$before_lock}
+  expr=${expr//@AFTER@/$after_lock}
+  nix eval --impure --json --expr "$expr"
 }
 
 to_lines() {
