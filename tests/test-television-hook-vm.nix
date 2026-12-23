@@ -16,7 +16,7 @@
 #   3. The control that makes 2 mean something: the same key, handed to the
 #      apply script in the unit's first shape (root, no capabilities), is
 #      not readable there.
-#   4. to 8. The boot hook of the generation on a stand-in of the set: the
+#   4. to 9. The boot hook of the generation on a stand-in of the set: the
 #      paths the hook names, an empty database where the set's browser keeps
 #      its own, and the tools by their names on the PATH the hook sets. From
 #      2026-12-18 to 2026-12-22 that hook mounted a copy of the system store
@@ -26,7 +26,8 @@
 #      the mount would have passed. So these legs read what the hook wrote
 #      into the database, with the tool of that database, after a second
 #      start, after the browser made its database anew, after a rotation of
-#      the authority, and where there is no database at all. What they cannot
+#      the authority, where there is no database at all, and on a certificate
+#      the hook cannot read. What they cannot
 #      show is the browser of the set trusting it: that was read on the set
 #      (docs/services/lg-tv.md, "The certificate of the dashboard").
 {
@@ -262,6 +263,15 @@ in
         machine.succeed("mv /var/lib/webbrowser-aside " + nssdb)
         start_hook("run-parts")
         assert entry_fingerprint() == tree_fingerprint
+        assert_log_clean()
+
+    with subtest("9. a certificate the hook cannot read leaves the entry alone"):
+        machine.succeed("echo not-a-certificate > " + ca_file)
+        written = digests()
+        start_hook("sh")
+        assert entry_fingerprint() == tree_fingerprint, entry_fingerprint()
+        assert digests() == written, "the database changed at a start whose certificate could not be read"
+        machine.succeed("cp " + share + "/dnsblockd-ca.pem " + ca_file)
         assert_log_clean()
   '';
 }
