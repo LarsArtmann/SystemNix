@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/larsartmann/systemnix/television-dashboard/internal/layout"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/page"
@@ -518,5 +519,61 @@ func TestMetricsCountTheButtons(t *testing.T) {
 	server.metrics(recorder, nil)
 	if !strings.Contains(recorder.Body.String(), "television_dashboard_ready 0\n") || !strings.Contains(recorder.Body.String(), `television_dashboard_actions_total{outcome="ok"} 0`) {
 		t.Errorf("a server without any button:\n%s", recorder.Body.String())
+	}
+}
+
+// The page on the set holds its stream for hours. A stop of the service is
+// what ends it: without that, shutting down waits out its deadline on the
+// open stream (2026-12-22: exit 1 at every stop that found the page open).
+func TestAStreamEndsWhenTheServiceIsToldToStop(t *testing.T) {
+	current := picture
+	stop := make(chan struct{})
+	handler, _, err := New(Options{
+		File:    screen,
+		Current: func() poller.Snapshot { return current },
+		Caller:  &fakeCaller{},
+		Origin:  origin,
+		Static:  page.Files,
+		Logger:  quiet(),
+		Stop:    stop,
+	})
+	if err != nil {
+		t.Fatalf("the server was not made: %v", err)
+	}
+	site := httptest.NewServer(handler)
+	defer site.Close()
+
+	response, err := http.Get(site.URL + "/events")
+	if err != nil {
+		t.Fatalf("the stream: %v", err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	reader := bufio.NewReader(response.Body)
+	if event, _ := reader.ReadString('\n'); !strings.HasPrefix(event, "event: snapshot") {
+		t.Fatalf("the first picture: %q", event)
+	}
+	ended := make(chan error, 1)
+	go func() {
+		_, err := io.ReadAll(reader)
+		ended <- err
+	}()
+	// Until the stop is told, the stream stays open: its end below is the
+	// stop's doing.
+	select {
+	case err := <-ended:
+		t.Fatalf("the stream ended before the stop: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(stop)
+	select {
+	case err := <-ended:
+		if err != nil {
+			t.Errorf("the stream ended with %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatalf("the stream is open three seconds after the stop")
+	}
+	if metrics := get(t, handler, "/metrics").Body.String(); !strings.Contains(metrics, "television_dashboard_clients 0") {
+		t.Errorf("the ended stream is still counted: %s", metrics)
 	}
 }

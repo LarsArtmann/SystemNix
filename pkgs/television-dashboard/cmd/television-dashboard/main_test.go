@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"flag"
 	"fmt"
@@ -330,4 +331,67 @@ func waitFor(t *testing.T, address string) string {
 	}
 	t.Fatalf("the screen never got a picture from %s", address)
 	return ""
+}
+
+// The page on the set holds the event stream for as long as it is open, and
+// a stop arrives while it does. On 2026-12-22 the stop of the switch waited
+// out its deadline on that stream and the service ended with exit 1, which
+// fired the failure route. A stop with a stream open is clean and at once.
+func TestRunStopsCleanlyWhileAPageHoldsTheStream(t *testing.T) {
+	assistant := &fakeHome{}
+	home := httptest.NewServer(http.HandlerFunc(assistant.serve))
+	defer home.Close()
+	address := freePort(t)
+	token := write(t, "token", "a-token\n")
+
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- run([]string{
+			"-listen", address, "-home-assistant", home.URL, "-token-file", token,
+			"-layout", write(t, "layout.json", layoutText), "-poll", "100ms", "-log-format", "json",
+		})
+	}()
+	waitFor(t, "http://"+address)
+	stream, err := http.Get("http://" + address + "/events")
+	if err != nil {
+		t.Fatalf("the stream: %v", err)
+	}
+	defer stream.Body.Close()
+	event, err := bufio.NewReader(stream.Body).ReadString('\n')
+	if err != nil || !strings.HasPrefix(event, "event: snapshot") {
+		t.Fatalf("the first picture of the stream: %q %v", event, err)
+	}
+	metrics, err := http.Get("http://" + address + "/metrics")
+	if err != nil {
+		t.Fatalf("the metrics: %v", err)
+	}
+	counted, _ := io.ReadAll(metrics.Body)
+	_ = metrics.Body.Close()
+	if !strings.Contains(string(counted), "television_dashboard_clients 1") {
+		t.Fatalf("the stream is not counted as open: %s", counted)
+	}
+
+	sent := time.Now()
+	if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatalf("the signal: %v", err)
+	}
+	select {
+	case err := <-stopped:
+		if err != nil {
+			t.Fatalf("the service ended with %v", err)
+		}
+		// Far under the five seconds of the deadline: the stream was told,
+		// not waited out.
+		if took := time.Since(sent); took > 2*time.Second {
+			t.Errorf("the stop took %s: the deadline was waited out", took)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatalf("the service did not stop on SIGTERM")
+	}
+	if _, err := io.ReadAll(stream.Body); err != nil {
+		t.Errorf("the stream did not end cleanly: %v", err)
+	}
+	if _, err := http.Get("http://" + address + "/healthz"); err == nil {
+		t.Errorf("the port still answers after the service stopped")
+	}
 }
