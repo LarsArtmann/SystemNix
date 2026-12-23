@@ -55,7 +55,7 @@ nix run .#television -- --check | grep -E 'ran this boot|shebang|last run'
 - one that differs gets the files of the generation applied from here, then is compared again;
 - one that does not answer (switched off, or its network down) is left alone and the unit passes: nothing reaches a shell of a set that is off, and the next look finds it.
 
-So the set follows the deployed generation without a person: a changed hook is on the set within ten minutes of the deploy, and a hook that failed at a boot is applied ten minutes later at most. A run whose apply fails fails the unit (the usual alert route). Read it:
+So the set follows the deployed generation without a person: a changed hook is on the set within ten minutes of the deploy, and a hook that failed at a boot is applied ten minutes later at most. The same happens to a version put on the set by hand from a tree that is not deployed: on 2026-12-23 a hook of another version was applied at 01:56, and the run of 01:58 wrote the files of the generation over it, started the hook there and compared again. To try a version that is not deployed on the set, stop `television-hook.timer` first and start it after. A run whose apply fails fails the unit (the usual alert route). Read it:
 
 ```sh
 systemctl list-timers television-hook.timer
