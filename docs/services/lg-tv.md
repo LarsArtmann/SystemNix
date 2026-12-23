@@ -11,8 +11,8 @@
 
 | Piece                        | Where on the television or this host                                                  | What it is                                                                                                                                      |
 | ---------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| The boot hook `50-systemnix` | `/var/lib/webosbrew/init.d/50-systemnix`                                              | DNS to dnsblockd only, the telnet shell limited to evo-x2, SSH with the key only, the certificate authority of dnsblockd, a boot stamp          |
-| `dnsblockd-ca.pem`           | `/var/lib/webosbrew/systemnix/dnsblockd-ca.pem`                                       | The certificate authority of dnsblockd on evo-x2 (the block page answers HTTPS with certificates minted from it)                                |
+| The boot hook `50-systemnix` | `/var/lib/webosbrew/init.d/50-systemnix`                                              | DNS to dnsblockd only, the telnet shell limited to evo-x2, SSH with the key only, the authority of dnsblockd in the database of the set's browser, a boot stamp |
+| `dnsblockd-ca.pem`           | `/var/lib/webosbrew/systemnix/dnsblockd-ca.pem`                                       | The certificate authority of dnsblockd on evo-x2 (the dashboard and the block page answer HTTPS with certificates minted from it) |
 | `authorized_keys`            | `/home/root/.ssh/authorized_keys`                                                     | Exactly the keys `television-apply` names (default: the public half of `~/.ssh/id_ed25519`); the hook starts `dropbear` with the key file there |
 | The update block             | the marker `/var/luna/preferences/webosbrew_block_updates`                            | LG's firmware updates stay off: an update can remove root                                                                                       |
 | The pairing record           | the television's pairing store, kind `com.webos.secondscreen.gateway.clientprofile:1` | One record for Home Assistant, `vendorId systemnix`, made by the pairing step over SSH (LG's own records stay untouched)                        |
@@ -28,7 +28,7 @@ The Homebrew Channel starts, at every boot, a root shell on telnet (port 23) and
 - **Telnet (port 23)** answers evo-x2 only (`iptables`, source 192.168.1.150). It is the fallback door for the day SSH fails; `touch /var/luna/preferences/webosbrew_telnet_disabled` on the television ends it from the next boot on. Whether to close it for good is an open decision (todo `docs/todo/desktop.md`).
 - **SSH (port 22)** takes the key only: the hook replaces a daemon that is not running, or one that takes passwords, by `dropbear -R -s -p 22`, detached.
 - **The television proves its identity** before anything is sent to it: `television-apply` and the pairing step compare the host key it presents with `pkgs/television/host-key.sha256` and refuse on a difference (a device that takes the television's address cannot be handed the key).
-- **DNS** leaves the television for dnsblockd only (every other destination on port 53 and DNS over TLS is refused); the system certificate store is overlaid by a copy that carries dnsblockd's authority, so the block page answers HTTPS.
+- **DNS** leaves the television for dnsblockd only (every other destination on port 53 and DNS over TLS is refused). The certificate authority of dnsblockd is a separate matter: the browser of the set decides through its own database ([The certificate of the dashboard](#the-certificate-of-the-dashboard)).
 
 Developer mode: the Homebrew Channel needs LG's developer mode, which runs out (about 50 hours after it is switched on). Whether root survives that limit is an open watch (todo `docs/todo/desktop.md`, "does root survive the developer-mode limit").
 
@@ -65,6 +65,29 @@ journalctl -u television-hook.service -n 20 --no-pager
 A run ends in one of three lines: `the television carries what this generation carries`, `the television does not answer (switched off, or its network is down): nothing to compare`, or `the television differs from this generation, applying it:` followed by the script's own lines. It must never print `cannot read the key`. That is the defect of the unit's first shape (live as generation 1079, from 2026-12-21 10:49): it ran as root without capabilities and read the key under `/home` itself, and root without `CAP_DAC_OVERRIDE` cannot open a `0600` file of another user, so each of its 125 runs failed, the failure route firing on every run and a `FAILED:` line from the health checker on each, until the timer was stopped by hand on 2026-12-22 at 07:21; a generation built from a tree frozen before the reshape started it four more times from 17:38 to 17:58, until a second stop at 18:04. No evaluation of the unit shows what the unit can read; systemd starting it is the proof, and `tests/test-television-hook-vm.nix` is that start (`tests/test-television-hook.nix` reads the shape and runs the script by hand). The unit got its user and its credentials in the tree on 2026-12-22 (`d4b9ef0fb`) and is live since generation 1081, switched at 22:18 that day: its first run at 22:18:00 reached the set and found every fact equal, its second at 22:28:00 the same. A real boot is on record: the set booted at 20:51:01 that day and the hook ran 36 s after the kernel started, which the unit's first run read back (`ran this boot at boot, 37 s after the kernel started`). While its timer is stopped, `nix run .#television` by hand is the watch.
 
 The script that failed at every boot from 2026-12-18 to 2026-12-21, and what found it: the build had rewritten the hook's shebang into a store path (the fixup phase of the stdenv patches every shebang under `$out`), which does not exist on the set, so its `run-parts` answered `can't execute ... No such file or directory` into `/dev/null` at every boot while every run by hand went through `sh <file>` and passed. The build now refuses a hook whose first line is not `#!/bin/sh` or that names a store path, and starts it under BusyBox's `run-parts` in an empty environment before it leaves the builder (live since generation 1079, switched 2026-12-21 10:49).
+
+## The certificate of the dashboard
+
+The dashboard ([television-dashboard.md](television-dashboard.md)) and the block page of dnsblockd answer HTTPS with a certificate minted from the authority `dnsblockd-CA` (`pkgs/television/dnsblockd-ca.pem`). The browser of the set (`com.webos.app.browser`, an engine that reports Chrome 87) decides through NSS and opens two databases for it: the system's, `/etc/pki/nssdb`, which lies on the read-only image of the set, and its own, `/mnt/lg/cache/webbrowser/chrome/nssdb`, which it unpacks from a tarball of its package and unpacks again when the version of that tarball changes. It reads no copy of the system store: from 2026-12-18 to 2026-12-22 the hook mounted a copy of `/etc/ssl/certs` with the authority over that folder (the jail of the browser carried the mount too), `television-apply` read `store mounted`, and the browser refused the page from its first start on 2026-12-22 21:13 on.
+
+Since 2026-12-23 the hook puts the authority into the browser's own database at every run, with `certutil -A -d sql:/mnt/lg/cache/webbrowser/chrome/nssdb -n dnsblockd-CA -t C,, -i <the certificate>`: written only when the entry is missing or is another certificate (a rotation), and the files stay the browser's (uid 6429, gid 5000, read from the directory). The copy of the system store is no longer mounted, and the hook removes the one an earlier run left.
+
+Proven on the set (2026-12-22 and 23; the measure is what reached Caddy's access log for the site, after a fresh start of the browser each time):
+
+- with the entry in the database the browser fetched the page and its four files four to seven seconds after its start (22:58:03, 01:34:32 and 01:58:11);
+- with the entry removed by hand it fetched nothing (01:28:33, read for 35 seconds);
+- the hook of the tree restored the entry after a removal by hand (`nix run .#television` at 01:56:26, `ok browser ca`).
+
+Not shown: whether a browser that is open reads a new entry without a start (the launch call on the open one loaded nothing at 01:31:51), and how the page came through on 2026-12-21 at 01:23, when the authority was in neither database of the set.
+
+Read it: `nix run .#television -- --check | grep 'browser ca'`, and on the set after a start of the browser `certutil -L -d sql:/mnt/lg/cache/webbrowser/chrome/nssdb | grep dnsblockd-CA`. A browser that shows the error page is closed and opened again once the entry is there (on a terminal, since `luna-send` prints only there):
+
+```sh
+/usr/bin/luna-send -i -n 1 luna://com.webos.applicationManager/closeByAppId '{"id":"com.webos.app.browser"}'
+/usr/bin/luna-send -i -n 1 luna://com.webos.applicationManager/launch '{"id":"com.webos.app.browser","params":{"target":"https://tv.home.lan"}}'
+```
+
+Then read from evo-x2 that the page was asked for ([television-dashboard.md](television-dashboard.md), "Show it on the set").
 
 ## The pairing step (Home Assistant without a prompt)
 
@@ -117,6 +140,10 @@ The television wakes with its remote or with LG's "Turn on via Wi-Fi" (magic pac
 - **Root without capabilities is no reader of another user's file.** The tree's `harden` empties the capability set of a unit, and a unit with no `User=` runs as such a root: `-r` on the `0600` key of the owner is false, and no build sandbox and no evaluation of the unit shows it (the pairing step met the same wall at its `chown`, above). The hook watch failed 129 runs that way under two generations, from 2026-12-21 10:49 to 2026-12-22 17:58. A unit that needs a file gets it as a credential (`LoadCredential`: PID 1 reads it, the unit runs under a user of its own), and its first start belongs in a VM test, before a timer finds it on the host.
 - **The set's clock is hours behind at a boot** (2 h 28 min on 2026-12-20, corrected later): a file's time from before the correction proves nothing about a boot. The proof is the age of the kernel, which the hook writes itself.
 - **The set keeps no journal** (`/var/log/journal` and `/run/log/journal` do not exist); its log is `/tmp/var/log/legacy-log` (ramfs, gone at the next boot, rotated every few hours, and each SSH connection is a line of it).
+- **The browser of the set does not read `/etc/ssl/certs`.** The hook mounted a copy of it with the authority of dnsblockd from 2026-12-18 to 2026-12-22, the jail of the browser carried the mount, every fact of `television-apply` read well, and the browser refused the dashboard for as long ([The certificate of the dashboard](#the-certificate-of-the-dashboard)). A test that had read the mount would have passed as well: a fix for a question of trust is proven by the client loading the page, from the access log of the server.
+- **The hook watch of the running generation undoes a newer hook put on the set by hand.** `nix run .#television` from a newer tree writes its hook, and ten minutes later the watch of the deployed generation finds the difference, applies its own (older) hook and reads the set as equal again (2026-12-23, 01:58:12): a change to the hook reaches the set for good with the deploy that carries it.
+- **`luna://com.webos.applicationManager/close` closes nothing by app id** (`no app matched by pid` for `id` and for `processId`); `closeByAppId` with an `id` does.
+- **`certutil -L -n <name>` prints no certificate.** The PEM form a fingerprint is read from needs `-a`: `certutil -L -a -n <name> | openssl x509 -noout -fingerprint -sha256`. And `certutil -A` with a certificate the database already holds under another name exits 0 and adds nothing.
 
 ## Related
 
