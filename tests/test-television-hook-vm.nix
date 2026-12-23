@@ -16,6 +16,19 @@
 #   3. The control that makes 2 mean something: the same key, handed to the
 #      apply script in the unit's first shape (root, no capabilities), is
 #      not readable there.
+#   4. to 8. The boot hook of the generation on a stand-in of the set: the
+#      paths the hook names, an empty database where the set's browser keeps
+#      its own, and the tools by their names on the PATH the hook sets. From
+#      2026-12-18 to 2026-12-22 that hook mounted a copy of the system store
+#      over /etc/ssl/certs and reported nothing wrong while the browser kept
+#      refusing the page (the browser decides through its NSS database and
+#      never read the copy), and no test saw it: one that read the unit or
+#      the mount would have passed. So these legs read what the hook wrote
+#      into the database, with the tool of that database, after a second
+#      start, after the browser made its database anew, after a rotation of
+#      the authority, and where there is no database at all. What they cannot
+#      show is the browser of the set trusting it: that was read on the set
+#      (docs/services/lg-tv.md, "The certificate of the dashboard").
 {
   pkgs,
   ...
@@ -27,6 +40,14 @@ let
   # The key as it is on evo-x2: a file of a user, 0600, not root's. The test
   # makes it after the boot and gives it to nobody.
   keySource = "/var/lib/television-hook-test/key";
+
+  # The package the module builds (the same call), so that the test can name
+  # the hook and the certificate of the generation in the guest.
+  television = pkgs.callPackage ../pkgs/television.nix {
+    src = ../pkgs/television;
+    television = (import ../platforms/common/dns-local.nix).hostRecords.television;
+    localNetworkModule = ../platforms/nixos/system/local-network.nix;
+  };
 in
 {
   name = "television-hook-vm";
@@ -40,7 +61,16 @@ in
       host = "127.0.0.1";
       sshIdentity = keySource;
     };
-    environment.systemPackages = [ pkgs.openssh ];
+    # The tools the hook of the set names by their bare names (it sets the PATH
+    # of the set itself), and the two it needs for the browser's database.
+    environment.systemPackages = with pkgs; [
+      openssh
+      iptables
+      procps
+      busybox
+      nssTools
+      openssl
+    ];
   };
 
   testScript = ''
@@ -98,5 +128,101 @@ in
             " " + apply + " --check --host 127.0.0.1 --identity " + key + " 2>&1 || true"
         )
         assert "cannot read the key" in first_shape, first_shape
+
+    # The stand-in of the set: the hook and the certificate of the generation where the set keeps them, and an
+    # empty database where its browser keeps its own, owned as the set's browser owns it.
+    share = "${television}/share/television"
+    hook_dir = "/var/lib/webosbrew/init.d"
+    ca_file = "/var/lib/webosbrew/systemnix/dnsblockd-ca.pem"
+    hook_run_log = "/var/lib/webosbrew/systemnix/hook.log"
+    nssdb = "/mnt/lg/cache/webbrowser/chrome/nssdb"
+    pristine = "/var/lib/webbrowser-pristine"
+    machine.succeed(
+        "mkdir -p /var/lib/webosbrew/systemnix " + hook_dir + " /mnt/lg/cache/webbrowser/chrome " + pristine
+    )
+    machine.succeed("cp " + share + "/50-systemnix " + hook_dir + "/50-systemnix && chmod 755 " + hook_dir + "/50-systemnix")
+    machine.succeed("cp " + share + "/dnsblockd-ca.pem " + ca_file + " && chmod 644 " + ca_file)
+    machine.succeed("certutil -N -d sql:" + nssdb + " --empty-password")
+    machine.succeed("chown 6429:5000 " + nssdb + " " + nssdb + "/cert9.db " + nssdb + "/key4.db " + nssdb + "/pkcs11.txt")
+    machine.succeed("cp -a " + nssdb + " " + pristine + "/nssdb")
+
+    tree_fingerprint = machine.succeed(
+        "openssl x509 -noout -fingerprint -sha256 -in " + share + "/dnsblockd-ca.pem"
+    ).strip()
+
+    def start_hook(shell):
+        # start_hook("run-parts" | "sh"): the way the boot of the set starts it (run-parts takes the shebang), or
+        # under BusyBox's sh, the shell of the set. The hook writes its own words into hook.log: what run-parts or
+        # the shell print must be nothing, and hook.log must hold one line per start and no other.
+        before = machine.succeed("wc -l < " + hook_run_log + " || true").strip() or "0"
+        if shell == "run-parts":
+            machine.succeed("busybox run-parts " + hook_dir + " > /tmp/systemnix-hook.log 2>&1")
+        else:
+            machine.succeed("busybox sh " + hook_dir + "/50-systemnix > /tmp/systemnix-hook.log 2>&1")
+        words = machine.succeed("cat /tmp/systemnix-hook.log")
+        assert words == "", "the hook printed outside its log: " + words
+        lines = machine.succeed("cat " + hook_run_log).splitlines()
+        assert len(lines) == int(before) + 1, "hook.log after the start: " + "\n".join(lines)
+        assert lines[-1].startswith("== "), "a line of an error in hook.log: " + lines[-1]
+
+    def entry_fingerprint():
+        return machine.succeed(
+            "certutil -L -a -d sql:" + nssdb + " -n dnsblockd-CA | openssl x509 -noout -fingerprint -sha256 2>/dev/null"
+        ).strip()
+
+    def entry_count():
+        return machine.succeed("certutil -L -d sql:" + nssdb + " | grep -c '^dnsblockd-CA ' || true").strip()
+
+    def trust_line():
+        return machine.succeed("certutil -L -d sql:" + nssdb + " | grep '^dnsblockd-CA ' || true").strip()
+
+    def digests():
+        return machine.succeed("sha256sum " + nssdb + "/cert9.db " + nssdb + "/key4.db")
+
+    with subtest("4. the hook puts the authority into the browser's database, trusted as a CA"):
+        assert entry_count() == "0", "the empty database already names the authority"
+        start_hook("sh")
+        assert entry_fingerprint() == tree_fingerprint, entry_fingerprint()
+        assert entry_count() == "1", entry_count()
+        assert trust_line().endswith("C,,  "), trust_line()
+        owner = machine.succeed("stat -c %u:%g " + nssdb + "/cert9.db " + nssdb + "/key4.db").split()
+        assert owner == ["6429:5000", "6429:5000"], owner
+
+    with subtest("5. a second start writes nothing"):
+        written = digests()
+        start_hook("run-parts")
+        assert digests() == written, "the database changed at a start that had nothing to add"
+        assert entry_fingerprint() == tree_fingerprint
+
+    with subtest("6. a database the browser made anew gets the entry back"):
+        # The set's browser unpacks its own database again when its version changes: the entry is gone then.
+        machine.succeed("cp -a " + pristine + "/nssdb/. " + nssdb + "/")
+        assert entry_count() == "0"
+        start_hook("run-parts")
+        assert entry_fingerprint() == tree_fingerprint, entry_fingerprint()
+
+    with subtest("7. a rotation of the authority replaces the entry"):
+        machine.succeed(
+            "openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/other-key.pem -out /tmp/other-ca.pem"
+            " -subj /CN=other-CA -days 2 > /dev/null 2>&1"
+        )
+        other = machine.succeed("openssl x509 -noout -fingerprint -sha256 -in /tmp/other-ca.pem").strip()
+        assert other != tree_fingerprint
+        machine.succeed("cp /tmp/other-ca.pem " + ca_file)
+        start_hook("sh")
+        assert entry_fingerprint() == other, entry_fingerprint()
+        assert entry_count() == "1", "two entries carry the name: " + entry_count()
+        machine.succeed("cp " + share + "/dnsblockd-ca.pem " + ca_file)
+        start_hook("run-parts")
+        assert entry_fingerprint() == tree_fingerprint, entry_fingerprint()
+        assert entry_count() == "1"
+
+    with subtest("8. without a database the hook makes none"):
+        machine.succeed("mv " + nssdb + " /var/lib/webbrowser-aside")
+        start_hook("sh")
+        assert machine.succeed("test -e " + nssdb + " && echo there || echo absent").strip() == "absent"
+        machine.succeed("mv /var/lib/webbrowser-aside " + nssdb)
+        start_hook("run-parts")
+        assert entry_fingerprint() == tree_fingerprint
   '';
 }
