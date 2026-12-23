@@ -145,11 +145,12 @@ run_case() {
         esac
         return 0
       }
-      CURL_N=0
       curl() {
-        CURL_N=$((CURL_N + 1))
+        local n
+        n=$(( $(cat "$WORK/curl-n" 2>/dev/null || echo 0) + 1 ))
+        printf '%s' "$n" > "$WORK/curl-n"
         case "$LISTING" in
-          EMPTY_THEN:*) [ "$CURL_N" -ge 2 ] && printf "%s" "${LISTING#EMPTY_THEN:}" ;;
+          EMPTY_THEN:*) [ "$n" -ge 2 ] && printf "%s" "${LISTING#EMPTY_THEN:}" ;;
           *) printf "%s" "$LISTING" ;;
         esac
       }
