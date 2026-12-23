@@ -82,6 +82,8 @@ The state of the Airspace work at 01:48 on 2026-12-23, on `711cd4523`. The sessi
 
 Harvested rows: item 1 in `docs/todo/services.md` as `[blocked:user]`; item 3 in `TODO_LIST.md` and `docs/todo/services.md` as `[ready]`. Items 4, 5 and 11 to 15 are deliberately not harvested, with the reason beside each.
 
+*Correction of 2026-12-23 06:55 (the second pass of the same session): the items not harvested are every item except 1 and 3 (2, 4 to 10 and 11 to 16), each with its reason beside it; the sentence above names only some of them. The second report is `docs/status/2026-12-23_06-52_airspace-second-pass-prompt-arrived-again-state-unchanged-since-01-48-what-the-first-report-forgot-harvest-without-its-procedure-registry-not-read-full-status-self-review.md`.*
+
 1. **The owner adds the Flightradar24 entry on the live instance** (Settings, Devices and services, Add integration; the radius in metres), and the card is then read with real aircraft, the integration's lines in the journal, and one poll proven from inside the unit's sandbox. Impact Critical; effort S; Feature. Harvested (library only).
 2. **The Overview shortcut "Airspace" is seen rendered** on the live Overview after a sign-in. Impact Medium; effort S; Verification. Not harvested on its own: it is the owner's first look after item 1 and rides that row.
 3. **The post-deploy battery gets a section for the Airspace pieces** (the card link, the one resource entry by URL path, the served file, the dashboard key in the live configuration, the pre-start line of the journal). Impact High; effort M; Quality. Harvested (queue and library).
