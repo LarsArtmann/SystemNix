@@ -3568,6 +3568,158 @@
               touch $out
             '';
 
+        # A Pocket ID client secret file holds the secret alone (no trailing
+        # newline). The provisioner and the auto-rotation wrote every file
+        # with `printf '%s\n'` until 2026-12-23, and systemd hands a
+        # LoadCredential's bytes as they are: oauth2-proxy (os.ReadFile at use
+        # time) sent the newline as part of the secret, Pocket ID's bcrypt
+        # compare answered invalid_client at the token exchange, and every
+        # client outside the LAN landed on the forward-auth error page while
+        # the unit was healthy. Three legs: the repo text of the trimmer and
+        # of oauth2-proxy's start-time guard (selftest, then one planted
+        # defect at a time, each mutant proven to differ from the original);
+        # the RENDERED wrappers the units exec (the provisioner calls the
+        # trimmer before its first API step and writes without the newline,
+        # the rotation script likewise; the guard sits in oauth2-proxy's
+        # ExecStartPre without `+`, so it runs in the sandbox on the
+        # credential copy the process reads, and refuses a newline
+        # credential); and the writers' tripwires.
+        pocket-id-secret-file-selftest =
+          let
+            host = inputs.self.nixosConfigurations.evo-x2;
+            preStartEntries = host.config.systemd.services.oauth2-proxy.serviceConfig.ExecStartPre;
+            guardEntry = lib.findFirst (e: lib.hasInfix "oauth2-proxy-client-secret-guard" e) null preStartEntries;
+            renderedGuard = builtins.head (lib.splitString " " guardEntry);
+            # The provisioner's restartTriggers name its script: the store path
+            # the unit execs, without reading a built output at eval time.
+            provisionExe = lib.head host.config.systemd.services.pocket-id-provision.restartTriggers;
+            # The trimmer as the module builds it (same name, inputs and text),
+            # so the builder can prove the provisioner names exactly this path.
+            trimmer = lib.getExe (host.pkgs.writeShellApplication {
+              name = "pocket-id-secret-trim";
+              runtimeInputs = [ host.pkgs.coreutils ];
+              text = builtins.readFile ${root}/scripts/pocket-id-secret-trim.sh;
+            });
+          in
+          assert guardEntry != null;
+          assert !lib.hasPrefix "+" guardEntry;
+          pkgs.runCommand "pocket-id-secret-file-selftest"
+            {
+              nativeBuildInputs = with pkgs; [
+                bash
+                coreutils
+                gnugrep
+                diffutils
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              trim=${root}/scripts/pocket-id-secret-trim.sh
+              guard=${root}/scripts/oauth2-proxy-client-secret-guard.sh
+              auto=${root}/scripts/pocket-id-auto-rotate.sh
+              mod=${root}/modules/nixos/services/pocket-id.nix
+
+              # The guard sits in oauth2-proxy's ExecStartPre, in the sandbox
+              # (no \`+\`), before the OIDC gate.
+              printf '%s\n' ${lib.escapeShellArgs preStartEntries} >"$scratch/prestart.txt"
+              guard_line=$(grep -n 'oauth2-proxy-client-secret-guard' "$scratch/prestart.txt" | head -n1 | cut -d: -f1)
+              gate_line=$(grep -n 'wait-oidc' "$scratch/prestart.txt" | head -n1 | cut -d: -f1)
+              [ -n "$guard_line" ] || { echo "FAIL: oauth2-proxy's ExecStartPre does not run the client secret guard"; exit 1; }
+              [ -n "$gate_line" ] || { echo "FAIL: oauth2-proxy's ExecStartPre lost its OIDC gate"; exit 1; }
+              [ "$guard_line" -lt "$gate_line" ] ||
+                { echo "FAIL: the client secret guard runs after the OIDC gate"; exit 1; }
+
+              # ── leg 1: repo text ─────────────────────────────────────────────
+              bash "$trim" selftest
+              bash "$guard" selftest
+
+              # A planted defect, one at a time; a mutant that changes nothing proves nothing.
+              mutant() {
+                local src=$1 expr=$2 label=$3
+                cp "$src" "$scratch/mutant.sh"
+                sed -i -E "$expr" "$scratch/mutant.sh"
+                if cmp -s "$src" "$scratch/mutant.sh"; then
+                  echo "FAIL: mutant '$label' changed nothing: its sed matches no text of $src"
+                  exit 1
+                fi
+                if bash "$scratch/mutant.sh" selftest >"$scratch/mutant.out" 2>&1; then
+                  echo "FAIL: mutant '$label' passed the selftest: $(tail -n1 "$scratch/mutant.out")"
+                  exit 1
+                fi
+              }
+              mutant "$trim" 's/truncate -s -1 --/truncate -s 0 --/' "trimmer empties the file"
+              mutant "$trim" '/touch -d "\$stamp"/d' "trimmer does not restore the time"
+              mutant "$trim" 's/= "0a" \]/= "ff" ]/g' "trimmer never sees a newline"
+              mutant "$trim" 's/\[ "\$size" -le 1 \]/[ "$size" -lt 0 ]/' "trimmer empties a newline-only file"
+              mutant "$trim" 's|log "trimmed trailing newline|chmod 600 "$file" \&\& log "trimmed trailing newline|' "trimmer changes the mode"
+              mutant "$trim" 's/while \[ "\$\(last_byte "\$file"\)" = "0a" \] \&\& /while [ "$((cut + 1))" -le 1 ] \&\& /' "trimmer cuts one newline only"
+              mutant "$trim" 's/truncate -s -1 --/true --/' "trimmer never cuts"
+              mutant "$guard" 's/09 \| 0a \| 0b \| 0c \| 0d \| 20/ff/' "guard refuses no byte"
+              mutant "$guard" 's/0a \| 0b/0b/' "guard accepts a newline"
+              mutant "$guard" 's/\[ ! -s "\$file" \]/[ ! -e "$file" ]/' "guard accepts an empty credential"
+              mutant "$guard" 's/\[ ! -f "\$file" \]/[ ! -e "$file" ] \&\& [ 1 -eq 2 ]/' "guard accepts a missing credential"
+              mutant "$guard" 's/holds \$\(stat -c %s -- "\$file"\) bytes/holds $(cat "$file") bytes/' "guard prints the secret"
+
+              # ── leg 2: the rendered wrappers the units exec ────────────────
+              mkdir -p "$scratch/secrets" "$scratch/creds"
+              printf 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n' >"$scratch/secrets/one"
+              touch -d "2026-07-22 18:00:00" "$scratch/secrets/one"
+              before_time=$(stat -c %y "$scratch/secrets/one")
+              ${trimmer} "$scratch/secrets" >"$scratch/trim.out" || { echo "FAIL: the rendered trimmer failed"; exit 1; }
+              grep -q 'trimmed trailing newline: one (33 bytes, now 32)' "$scratch/trim.out" ||
+                { echo "FAIL: the rendered trimmer did not trim: $(cat "$scratch/trim.out")"; exit 1; }
+              [ "$(stat -c %s "$scratch/secrets/one")" -eq 32 ] ||
+                { echo "FAIL: the rendered trimmer left the wrong size: $(stat -c %s "$scratch/secrets/one")"; exit 1; }
+              [ "$(stat -c %y "$scratch/secrets/one")" = "$before_time" ] ||
+                { echo "FAIL: the rendered trimmer changed the time: $(stat -c %y "$scratch/secrets/one")"; exit 1; }
+              ${trimmer} "$scratch/secrets" >"$scratch/trim2.out" ||
+                { echo "FAIL: the rendered trimmer's second run failed"; exit 1; }
+              [ ! -s "$scratch/trim2.out" ] || { echo "FAIL: the rendered trimmer trimmed twice"; exit 1; }
+
+              printf 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n' >"$scratch/creds/client-secret"
+              if CREDENTIALS_DIRECTORY="$scratch/creds" ${renderedGuard} 2>"$scratch/guard.err"; then
+                echo "FAIL: the rendered guard accepted a credential that ends in a newline"
+                exit 1
+              fi
+              grep -q '0x0a' "$scratch/guard.err" ||
+                { echo "FAIL: the rendered guard's refusal does not name the byte: $(cat "$scratch/guard.err")"; exit 1; }
+              grep -q 'invalid_client' "$scratch/guard.err" ||
+                { echo "FAIL: the rendered guard's refusal does not name the symptom: $(cat "$scratch/guard.err")"; exit 1; }
+              printf 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' >"$scratch/creds/client-secret"
+              CREDENTIALS_DIRECTORY="$scratch/creds" ${renderedGuard} 2>"$scratch/guard2.err" ||
+                { echo "FAIL: the rendered guard refused a newline-free credential: $(cat "$scratch/guard2.err")"; exit 1; }
+
+              # The provisioner names that trimmer, before its first API step,
+              # and writes the secret alone.
+              grep -q -F -- "${trimmer}" ${provisionExe} ||
+                { echo "FAIL: the rendered provisioner does not name the trimmer"; exit 1; }
+              trim_line=$(grep -n -F -- "${trimmer}" ${provisionExe} | head -n1 | cut -d: -f1)
+              first_step=$(grep -n '=== Pocket ID Provisioning ===' ${provisionExe} | head -n1 | cut -d: -f1)
+              [ -n "$first_step" ] || { echo "FAIL: the provisioner's first step was not found"; exit 1; }
+              [ "$trim_line" -lt "$first_step" ] ||
+                { echo "FAIL: the rendered provisioner runs the trimmer after its first step"; exit 1; }
+              grep -q -F "pocket-id-secret-trim/bin/pocket-id-secret-trim \"\$CLIENT_SECRETS_DIR\"" ${provisionExe} ||
+                { echo "FAIL: the rendered provisioner does not run the trimmer over its secrets directory"; exit 1; }
+              grep -q -F "printf '%s' \"\$CLIENT_SECRET\" > \"\$TMP_SECRET\"" ${provisionExe} ||
+                { echo "FAIL: the rendered provisioner does not write the secret alone"; exit 1; }
+              if grep -q -F "printf '%s\n' \"\$CLIENT_SECRET\"" ${provisionExe}; then
+                echo "FAIL: the rendered provisioner writes a trailing newline again"
+                exit 1
+              fi
+
+              # ── leg 3: the writers' tripwires on the repo text ──────────────
+              grep -q -F 'getExe secretTrim} "$CLIENT_SECRETS_DIR"' "$mod" ||
+                { echo "FAIL: the provisioner does not run the trimmer over its secrets directory"; exit 1; }
+              grep -q -F "printf '%s' \"\$secret\" >\"\$tmp\"" "$auto" ||
+                { echo "FAIL: the auto-rotation does not write the secret alone"; exit 1; }
+              if grep -q -F "printf '%s\n' \"\$secret\"" "$auto"; then
+                echo "FAIL: the auto-rotation writes a trailing newline again"
+                exit 1
+              fi
+
+              touch $out
+            '';
+
         # The pre-deploy §11 vendorHash-freshness parsers BLOCK deploys
         # on FOD hash mismatch — the greps they replaced matched output
         # nix never produces and warned "unable to determine status" on
