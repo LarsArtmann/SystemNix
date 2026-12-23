@@ -1933,6 +1933,8 @@
               want 2 "a value of 50 is refused (exit 2)"
               client "$store/client_key" "$port" move 0 0
               want 2 "no movement is refused (exit 2)"
+              client "$store/client_key" "$port" scroll 0 0
+              want 2 "a scroll of nothing is refused (exit 2)"
               client "$store/client_key" "$port" move abc 0
               want 2 "a word is refused (exit 2)"
               client "$store/client_key" "$port" click 41
