@@ -299,6 +299,7 @@ in
                   pkgs.systemd
                   pkgs.gnused
                   pkgs.gnugrep
+                  pkgs.gawk
                 ];
                 text = ''
                   UNIT="''${1:-unknown}"
@@ -313,19 +314,26 @@ in
                   # failure_cause <unit>: the last line of the unit's journal
                   # that says why it stopped, masked and cut to the width of
                   # a toast (blanks squeezed, never the line's end); empty
-                  # when the journal cannot be read, says
-                  # nothing, or the redaction program is missing.
+                  # when the journal cannot be read, says nothing, or the
+                  # redaction program is missing.
                   failure_cause() {
                     local unit="$1" line noise
-                    # systemd's own lines about the unit carry the unit's
-                    # name and a colon in front.
-                    noise='^([A-Za-z0-9@._-]+: )?(Scheduled restart|Started |Starting |Stopped |Stopping |Failed with result|Deactivated successfully|Consumed |Main process exited|Control process exited|Job for |Dependenc)'
-                    line="$(journalctl -u "$unit" -n 60 -o cat --no-pager 2>/dev/null |
+                    # systemd's lines about the unit carry the unit's name
+                    # and a colon in front, or nothing.
+                    noise='^([A-Za-z0-9@._-]+: )?(Scheduled restart|Started |Starting |Stopped |Stopping |Finished |Failed with result|Failed to start |Triggering OnFailure|Deactivated successfully|Consumed |Skipped due to)'
+                    # Everything is read up to the line in which systemd
+                    # notes the end of the run that failed: what a unit
+                    # prints after that comes from its stop steps.
+                    read_journal() {
+                      journalctl -u "$unit" -n 60 -o cat --no-pager 2>/dev/null |
+                        awk '/(Main process exited|Control process exited|Failed with result|Failed to start )/ { exit } { print }'
+                    }
+                    line="$(read_journal |
                       grep -v -E "$noise" |
                       grep -E -i '(^|[^a-z])(error|fatal|panic|fail(ailed|ure|s)?|cannot|unable|refused|denied|timeout|timed out|no such|not found|unreachable|deadline|invalid|warn(ing)?)' |
                       tail -n 1 || true)"
                     if [ -z "$line" ]; then
-                      line="$(journalctl -u "$unit" -n 60 -o cat --no-pager 2>/dev/null |
+                      line="$(read_journal |
                         grep -v -E "$noise" |
                         grep -v -E '^[[:space:]]*$' |
                         tail -n 1 || true)"
@@ -339,8 +347,9 @@ in
                   }
 
                   # failure_state <unit>: how the unit stands when the toast
-                  # is made: "exit-code 1", "signal 15", "running" (a unit
-                  # with a restart policy is back already), or nothing.
+                  # is made, in a few words: "exit 3", "signal 15", "timed
+                  # out", "running" (a unit with a restart policy is back
+                  # already), or nothing.
                   failure_state() {
                     local unit="$1" result status sub
                     sub="$(systemctl show "$unit" -p SubState --value 2>/dev/null || true)"
@@ -355,7 +364,33 @@ in
                     if [ -z "$result" ] || [ "$result" = success ]; then
                       return 0
                     fi
-                    printf '%s %s' "$result" "''${status:-?}"
+                    case "$result" in
+                    exit-code)
+                      # The main command left with 0 and the unit failed:
+                      # a step before or after it failed (ExecMainStatus
+                      # says nothing about those).
+                      if [ "$status" = 0 ]; then
+                        printf 'a step before the main command failed'
+                      else
+                        printf 'exit %s' "$status"
+                      fi
+                      ;;
+                    signal)
+                      printf 'signal %s' "''${status:-?}"
+                      ;;
+                    timeout)
+                      printf 'timed out'
+                      ;;
+                    oom-kill)
+                      printf 'killed for memory'
+                      ;;
+                    start-limit-hit)
+                      printf 'start limit hit'
+                      ;;
+                    *)
+                      printf '%s' "$result"
+                      ;;
+                    esac
                   }
 
                   # Rate-limit: ONE desktop notification per unit per hour —
