@@ -127,7 +127,7 @@ The television wakes with its remote or with LG's "Turn on via Wi-Fi" (magic pac
 
 ## The browser remote
 
-**Live:** `modules/nixos/services/home-assistant-television-browser.nix` (`services.home-assistant.television-browser.enable`, on evo-x2), beside the pairing module, since generation 1080 (2026-12-22 17:38). Home Assistant loads its six scripts, its three helpers, its three `shell_command` services and its dashboard, and the client runs inside the unit's sandbox. It ran on the set the same evening: 25 runs from the dashboard between 20:50 and 21:14, every script finished, and the client returned 0 on each of its 14 runs. In the tree and live with the next deploy: the second wave of 2026-12-22 (a call without its field stops with a message).
+**Live:** `modules/nixos/services/home-assistant-television-browser.nix` (`services.home-assistant.television-browser.enable`, on evo-x2), beside the pairing module, since generation 1080 (2026-12-22 17:38). Home Assistant loads its six scripts, its three helpers, its three `shell_command` services and its dashboard, and the client runs inside the unit's sandbox. It ran on the set the same evening: 25 runs from the dashboard between 20:50 and 21:14, every script finished, and the client returned 0 on each of its 14 runs. The second wave of 2026-12-22 is live since generation 1081 (22:17 that day): a call without its field stops with a message.
 
 ### What it is
 
@@ -154,7 +154,7 @@ Typed text lands in the field of the page that has the focus, so a click into th
 
 Every script starts with the same guard: while `media_player.television` is off, unavailable or has no state, nothing is sent and the script stops with a message. A failed client run stops the script with the client's own words: the script reads `returncode` and `stderr` of the `shell_command`.
 
-A call without `direction`, or without `key`, stops the script with a message that names the field. The three `shell_command` services can be called without arguments too: the client then refuses with its own words (`a move of 0 0 moves nothing: give a direction`) where Home Assistant's template named only a missing variable before 2026-12-22 (in the tree, live with the next deploy).
+A call without `direction`, or without `key`, stops the script with a message that names the field. The three `shell_command` services can be called without arguments too: the client then refuses with its own words (`a move of 0 0 moves nothing: give a direction`) where Home Assistant's template named only a missing variable before 2026-12-22 (live since generation 1081). Only `move` without values is refused before the client connects: `click` without `times` is one click at the pointer on the set, wherever it stands, and `scroll` without values reaches the set too.
 
 Every run leaves a trace (Settings, Devices and services, Scripts, the script's menu, Traces): who ran it, each service call with its answer, and the message when a guard ended it. Over the websocket the same is `trace/list` and `trace/get` of the `script` domain.
 
@@ -165,7 +165,9 @@ Every run leaves a trace (Settings, Devices and services, Scripts, the script's 
 - **Inside Home Assistant (2026-12-22, generation 1080):** the three services, called against a set that was off, ran the client under the unit's Python, read the key, reached the network and returned 1 after about 9 s (the connect timeout). The six scripts and the three helpers stand in the instance.
 - **In nix:** the selftest of the client (39 checks against three fake televisions), the config gate on the rendered configuration, all assertions of evo-x2, and the two negative legs of the group `hatv` with their control.
 - **On the set, through Home Assistant (2026-12-22, 20:50 to 21:14, the owner's hand):** 25 runs of the six scripts in the stored traces, all finished. The first, at 20:50:42 with the set still off, stopped at the guard with its message. The three scripts that run the client did so 14 times (`move` 5, `scroll` 4, `click` 5) and the client returned 0 each time (`1 move frame(s) sent to the television`, about 0.8 to 0.9 s a run); `open`, `key` and `type` went through the `webostv` integration.
-- **Open:** a page's own log of a run made through Home Assistant (the frames of this client landed on a probe page on 2026-12-21, run from evo-x2 directly); the dashboard seen in a browser; one clean series for the pointer step.
+- **The second wave in the running instance (2026-12-23 01:43, generation 1081):** `move`, `key` and `scroll`, each called without its field, stopped in a millisecond at their second step with the new message; `shell_command.television_input_move` without fields answered 200 and the client's return code 2 in 0.3 s, where the same call gave 500 `UndefinedError` the evening before.
+- **The dashboard's configuration is served:** over the websocket, `lovelace/config` for `tv-browser` answers one view, "Remote", with its six sections and every button.
+- **Open:** a page's own log of a run made through Home Assistant (the frames of this client landed on a probe page on 2026-12-21, run from evo-x2 directly); the dashboard seen rendered in a browser (six headless loads on the night of 2026-12-23, under another session's deploy, showed its sidebar entry and its page title and never its cards); one clean series for the pointer step.
 
 ### The laws of the set's input
 
