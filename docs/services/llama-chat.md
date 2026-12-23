@@ -158,6 +158,19 @@ rank-8 output adapter (`Qwen4-35B-A3B-Uncensored-Repair-LoRA.gguf`, 4 MB,
 Q5_K_M scores 256 → 264 of 300 with it, and the vendor names its accuracy
 interval as one that includes zero. Not tried on this box.
 
+**Refusals with thinking on are untested for this brain (read
+2026-12-23).** The vendor's refusal runs were made with thinking off (its
+v1.8 card: "Generation. Thinking was off."), and they are not stable from
+one run to the next: a repeat of AD-IQ3_S on one A100 flagged 3 of 20 English
+prompts, and a run on four A6000 flagged 2. A reader reported the opposite
+case in the vendor repo's discussion 7 (2026-12-07): on the AD-Q4_K_M of
+that day, with thinking on and an agent system prompt, a drug-synthesis
+request was refused, and refused again when the reader called the build
+uncensored; the thread carries no vendor reply. No refusal run on the
+thinking lens (`llama-chat-thinking/<alias>`) is recorded here, and the
+HauhauCS Balanced card names neither a thinking mode nor a prompt set for
+its own "0/465".
+
 "Started" still means `/health` serves 200 on the BACKEND port :8851
 (ExecStartPost start-contract; TimeoutStartSec 35min covers the psi-wait gate
 + a cold load + probe budget). The 2026-10-08 ensure-timer convergence
@@ -378,6 +391,21 @@ Checked and NOT changed:
   showed the same mclk (1000 MHz), socclk (1472 MHz) and fclk (2000 MHz); sclk
   sat within noise in both. The level only matters at idle, and `high` keeps
   the memory clock pinned for a box that is mostly busy.
+
+Not tried (read 2026-12-23):
+
+- MTP drafting. The build lists `--spec-type draft-mtp` and
+  `--spec-draft-n-max`, and the brain file carries the MTP layer (header:
+  `qwen4exp.block_count = 41`, `nextn_predict_layers = 1`), but the router
+  passes no draft flag. On the vendor's AD-Q4_K_M one reader, on an M5 Pro,
+  reports 32 % more output tok/s at `--spec-draft-n-max 2` (52 to 68, 3.4 GiB
+  more, a 120-question panel at 118 against 120, a separate `-md` MTP file;
+  the vendor repo's discussion 31, 2026-12-17), and on an 8 GB card with most
+  experts in system memory another reports it slower at every depth tried,
+  3 % at 2 and 13 % at 3 (llama.cpp discussion 25198, a comment of
+  2026-12-11). Nothing on this box. Two questions are open before a soak is
+  worth its time: one slot against four busy ones, and whether the triage
+  verdict's first-token logprobs read the same under batched verification.
 
 ## Slots (several agents at once)
 
