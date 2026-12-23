@@ -1,3 +1,9 @@
+## The done prompt of the five-task window arrived a fifth time and met two reports of its own window: the landings of the window report of 2026-12-22 re-read at HEAD and on the host (2026-12-23 12:05)
+
+Report: [window-reverification-five-task-window-pi-dns-failover-drill-pma-gatus-checks-overview-vhost-pin-two-review-finding-fixes-fifth-prompt-landings-rechecked-at-head-and-on-the-host.md](./window-reverification-five-task-window-pi-dns-failover-drill-pma-gatus-checks-overview-vhost-pin-two-review-finding-fixes-fifth-prompt-landings-rechecked-at-head-and-on-the-host.md)
+
+Skeleton placed and committed first at 2026-12-23 12:05 CET; the re-verification is filled in place. The window (2026-12-14 18:17 to 2026-12-22 06:34): the rpi3-dns .53 drill, the PMA commit-failure and journald-staleness Gatus checks, the Overview vHost hosts pin, and its two review-finding fixes. The full pass is the report of 2026-12-22 07:40; the fourth prompt's re-verification is the report of 21:58.
+
 ## Status of the deploy-log triage session: both changes live, the offsite Borg seed running for the first time in eleven nights, a wrong claim of the session corrected; what was forgotten, what is left (2026-12-23 07:25)
 
 Report: [2026-12-23_07-25_triage-session-status-both-changes-live-offsite-borg-seed-running-first-time-in-eleven-nights-wrong-switch-claim-corrected-what-was-forgotten-full-status-self-review.md](./2026-12-23_07-25_triage-session-status-both-changes-live-offsite-borg-seed-running-first-time-in-eleven-nights-wrong-switch-claim-corrected-what-was-forgotten-full-status-self-review.md)
