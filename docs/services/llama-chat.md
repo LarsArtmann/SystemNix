@@ -142,6 +142,22 @@ box yet. The vendor's quality figures are its own (89.66 %
 top-1 agreement with the original BF16, 0/20 refusals on its English set);
 none were reproduced on this box.
 
+**The files on disk are the vendor's v1.8 build, and its `main` no longer
+serves them (read 2026-12-23).** Two days after the download the vendor
+replaced its eight root GGUF builds on `main` with the v6 build under the
+same file names (Hub tags: `v1.8` is commit `220263cd`, `v6` is `dbc6fe05`).
+Shard 1 of the Q5_K_M is `a4effbc4…` here and on `v1.8`, and `59f5ab17…` on
+`v6` and on `main` (same size, 28,292,243,744 bytes); shard 2 (`93667399…`)
+and the F16 projector (`2cbab983…`) are the same files on both. A fetch by
+name from `main` therefore returns weights that were never soaked here:
+fetch by the source revision that `/data/models/llm/registry.json` records
+(`24ce1079…`; no file of this tree reads that registry), or from the `v1.8`
+tag. v6 adds a shared-expert update to the GGUF builds and an optional
+rank-8 output adapter (`Qwen4-35B-A3B-Uncensored-Repair-LoRA.gguf`, 4 MB,
+`--lora`); on the vendor's own panel (300 questions, one seed, two A100) the
+Q5_K_M scores 256 → 264 of 300 with it, and the vendor names its accuracy
+interval as one that includes zero. Not tried on this box.
+
 "Started" still means `/health` serves 200 on the BACKEND port :8851
 (ExecStartPost start-contract; TimeoutStartSec 35min covers the psi-wait gate
 + a cold load + probe budget). The 2026-10-08 ensure-timer convergence
