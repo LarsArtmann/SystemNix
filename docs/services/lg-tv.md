@@ -206,7 +206,7 @@ Measured on this set (webOS 6.5.3) on 2026-12-21 with a probe page. They are mea
 - **One scroll frame is one step of about 53 CSS px** (about 66 device px) whatever its value, and **a negative dy scrolls down.**
 - **The `ENTER` button is a click at the pointer,** like a click frame.
 - **The arrow buttons move 4 device px** (3.2 CSS px) per press.
-- **The browser reports Chrome 87,** with a viewport of 1536 by 856 CSS px.
+- **The browser reports Chrome 87** (`Chrome/87.0.3945.79`, read again in the site's access log on 2026-12-23), with a viewport of 1536 by 856 CSS px. LG's table of web engines lists Chromium 79 for webOS TV 6.x and Chromium 87 for webOS TV 22 ([LG](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine)), so this set's engine is newer than the one its generation launched with, or its string is; which of the two was not probed.
 - **A register manifest must ask for all the permissions the pairing record holds,** or the set answers `401 insufficient permissions` for the input socket.
 
 ### When something does not move
