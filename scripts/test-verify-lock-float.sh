@@ -13,7 +13,8 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 TOOL="$HERE/verify-lock-float.sh"
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/verify-lock-float-selftest.XXXXXX")
-trap 'rm -rf -- "$scratch"' EXIT
+# nix makes the paths of the private stores read-only
+trap 'chmod -R u+w "$scratch" 2>/dev/null; rm -rf -- "$scratch"' EXIT
 export XDG_CACHE_HOME="$scratch/cache"
 export NIX_CONFIG="${NIX_CONFIG:-}
 experimental-features = nix-command flakes"
@@ -45,6 +46,7 @@ expect() {
 
 # commit <repository> <message>
 commit() {
+  git -C "$1" add -A
   git -C "$1" -c user.name=selftest -c user.email=selftest@example.invalid -c commit.gpgsign=false commit -q -m "$2"
 }
 

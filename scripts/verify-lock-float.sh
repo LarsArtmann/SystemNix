@@ -80,7 +80,8 @@ while [ $# -gt 0 ]; do
 done
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/verify-lock-float.XXXXXX")
-trap 'rm -rf -- "$scratch"' EXIT
+# nix makes the paths of the private store read-only
+trap 'chmod -R u+w "$scratch" 2>/dev/null; rm -rf -- "$scratch"' EXIT
 mkdir -p "$scratch/cache"
 store="local?root=$scratch/store"
 root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
@@ -123,9 +124,10 @@ list_nodes() {
       old = builtins.fromJSON (builtins.readFile "@BEFORE@");
       new = builtins.fromJSON (builtins.readFile "@AFTER@");
       nodes = new.nodes;
+      isInput = n: n != "root";
       changed = n: !(old.nodes ? ${n}) || !(old.nodes.${n} ? locked) || old.nodes.${n}.locked != nodes.${n}.locked;
       skipped = n: !(nodes.${n} ? locked) || !(nodes.${n}.locked ? narHash) || nodes.${n}.locked.type == "path";
-      wanted = n: (if want == "skipped" then skipped n else !(skipped n)) && ((all && want == "verify") || changed n);
+      wanted = n: isInput n && (if want == "skipped" then skipped n else !(skipped n)) && ((all && want == "verify") || changed n);
     in
     builtins.sort builtins.lessThan (builtins.filter wanted (builtins.attrNames nodes))'
   expr=${expr//@ALL@/$ALL}
