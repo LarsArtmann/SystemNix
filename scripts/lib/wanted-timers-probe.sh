@@ -126,7 +126,7 @@ wanted_timers_verdicts() {
       stale++
       since = ($3 == "" ? "a time systemd did not name" : $3)
       how = ($4 == "" ? "no stop command in the sudo journal around then: a switch, a failed start or a dependency" : "stopped by hand: " $4)
-      printf "WARN\ttimer %s - %s since %s (%s); nothing starts it again but a boot, a switch that changes its unit, or a person: start it when this generation carries what the stop contained (systemctl start %s)\n", $1, $2, since, how, $1
+      printf "WARN\ttimer %s - %s since %s (%s); a boot starts it again, and so can a switch (one did on 2026-12-22 although the unit text had not changed): start it when this generation carries what the stop contained (systemctl start %s)\n", $1, $2, since, how, $1
     }
     END {
       if (total == 0) {
