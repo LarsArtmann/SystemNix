@@ -1,6 +1,6 @@
 # The browser of the television trusts the certificate of the dashboard: the authority is in the browser's own NSS database, the page loads after each fresh start and after a reboot of the set; the hook of the tree writes it at every run and reaches the set for good with the next deploy (2026-12-23 06:29)
 
-The state of one session at 06:29 on 2026-12-23, on `0b1b21a6b`. Live generation 1082 (switched at 01:29:50, built from a tree before this change). The session was interrupted three times for length (23:2x, 03:4x and 04:5x); this report closes it.
+The state of one session at 06:29 on 2026-12-23, on `0b1b21a6b`. Live generation 1082 (switched at 01:29:50, built from a tree before this change). At 07:08 the set did not answer on SSH (switched off by then; no request of it since 04:37): its last reads are those of 04:47, one entry of the name and the hook of generation 1082. The session was interrupted three times for length (23:2x, 03:4x and 04:5x); this report closes it.
 
 **The ask.** The owner, on 2026-12-22 at about 21:10: `https://tv.home.lan/` gets blocked by the TV's native browser because certs are not installed or trusted by the browser. fix. The dashboard this host serves for the set ([television-dashboard.md](../services/television-dashboard.md)) showed the certificate interstitial of the set's browser (`com.webos.app.browser`, an engine that reports Chrome 87).
 
