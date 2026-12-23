@@ -184,7 +184,7 @@ in
         start_hook("sh")
         assert entry_fingerprint() == tree_fingerprint, entry_fingerprint()
         assert entry_count() == "1", entry_count()
-        assert trust_line().endswith("C,,  "), trust_line()
+        assert trust_line().split()[-1] == "C,,", trust_line()
         owner = machine.succeed("stat -c %u:%g " + nssdb + "/cert9.db " + nssdb + "/key4.db").split()
         assert owner == ["6429:5000", "6429:5000"], owner
 
