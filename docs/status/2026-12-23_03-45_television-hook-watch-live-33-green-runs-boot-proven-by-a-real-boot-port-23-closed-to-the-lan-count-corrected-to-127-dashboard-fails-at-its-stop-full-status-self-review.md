@@ -1,6 +1,6 @@
 # Television, final state of the session of 2026-12-21 to 12-23: the watch live and green, the boot proven by a real boot, port 23 closed to the LAN; a wrong count of mine corrected; the dashboard fails at its stop
 
-**Scope.** This report covers one session's work: the television (`docs/services/lg-tv.md`), its boot hook, its hook watch (`television-hook.service`), its dashboard page, and what that session met on the way. It describes `1b8c905db` (`git rev-parse --short HEAD` at 03:41 on 2026-12-23); this report, three new queue rows and one corrected sentence in `AGENTS.md` are uncommitted at that pin.
+**Scope.** This report covers one session's work: the television (`docs/services/lg-tv.md`), its boot hook, its hook watch (`television-hook.service`), its dashboard page, and what that session met on the way. It describes `1b8c905db` (`git rev-parse --short HEAD` at 03:41 on 2026-12-23); this report, three new queue rows and one corrected sentence in `AGENTS.md` were uncommitted at that pin and are committed since (the daemon's commits up to `8816a807e`, read at 04:08).
 
 **Verified here** (each a command run in this session, most between 22:15 on 2026-12-22 and 03:41 on 2026-12-23):
 
@@ -92,7 +92,7 @@
 
 ## f) Things to get done next
 
-Nineteen real items, ranked; not padded to fifty. "Row" means the item is in `TODO_LIST.md` and its library with the same title.
+Nineteen real items, ranked; not padded to fifty. "Row" means the item is in `TODO_LIST.md` and its library with the same title. The gate ran after the three rows were added: rc 0, `OK: TODO queue/library structure clean`, and one warning that is not this report's alone: the queue holds 3630 open rows against a cap of 3555 (75 over; three of them are these).
 
 | #  | Task                                                                                                                                                        | Impact | Effort | Category      | State                                        |
 | -- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ------------- | -------------------------------------------- |
