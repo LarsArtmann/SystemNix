@@ -15,7 +15,7 @@
 - The verifier's selftest: `bash scripts/test-verify-lock-float.sh` printed `14 pass, 0 fail` at 17:03 and earlier inside the build sandbox (`nix log` of the flake check `verify-lock-float-selftest`).
 - Hydra: `select errormsg from jobsets where project = 'flakes' and name = 'systemnix-evaluates'` read at 17:04 and 17:20, and the three newest rows of `jobsetevals` for that jobset (ids 74, 71, 68). Hydra's database session runs on GMT; times below are CET.
 - Failed units by `systemctl --failed` (17:02): `nix-build-cleanup.service`, `pim-sync.service`, `service-health-check.service`.
-- `curl http://127.0.0.1:8848/health` answered 503 at 17:02 (a health path; it loads no model).
+- `curl http://127.0.0.1:8848/health` answered 503 at 17:02 and again at 17:34 (a health path; it loads no model).
 - The gates on the documents this session wrote: `bash scripts/check-todo-system.sh` rc 0 (11 WARN lines before and after), `bash scripts/check-doc-links.sh` rc 0, the pinned formatter on the four files with 0 changed, shfmt 0 and shellcheck 0 findings in the two scripts.
 
 **Not verified, and why:**
@@ -38,16 +38,16 @@
    - What: the lock wave `e09ea0012` (2026-12-22 08:21:01) moved node `nix-email` to rev `63ba366a` and recorded `sha256-H/NO6VwnKoW…`; three independent fetches of that rev give `sha256-c3hhFsKI7s71…`.
    - Effect: every evaluation that fetched cold died with `NAR hash mismatch in input 'github:LarsArtmann/nix-email/…'`. Hydra's `flakes:systemnix-evaluates` red since 2026-12-22 23:13; `catalog-inventory-sync.service` failed every hour from 09:00 to 06:00 (22 runs) and passed at 06:57, the first run after the repair; and once the wave's own store path had been collected, every fresh evaluation of the shared tree failed too.
    - Repair: the one hash line, written by nix in a detached worktree under a cold cache, applied to the main tree at 06:49:42; the daemon committed it at 06:51 as `5d714bf9c` (one file); it is on origin since the 12:29 push.
-   - Proof: the single input fetches cold with an empty cache (rc 0, 2 s, 06:52:31); the evo-x2 toplevel derivation evaluates from a clean worktree with the repair (rc 0 in 3 min 38 s, 07:09:49) and failed in 83 s without it (04:47).
+   - Proof: the single input fetches cold with an empty cache (rc 0 at 06:52:31); the evo-x2 toplevel derivation evaluates from a clean worktree with the repair (rc 0 in 3 min 38 s, 07:09:49) and failed in 83 s without it (04:47).
    - No generation is affected: the running system's closure holds no source path of that input; it acts at evaluation time only.
 5. **The verifier, the row of 2026-12-06.** `scripts/verify-lock-float.sh` (mode 755): lists the nodes a float changed between two lock files and has nix verify each recorded hash against a real fetch, in an empty private store with an empty fetcher cache, so no warm path can hide a mismatch. `scripts/test-verify-lock-float.sh`: 14 legs with a real nix and no network, green on the host and in the build sandbox. Wired as the flake check `verify-lock-float-selftest`.
 6. **The whole lock.** 466 nodes, all agree with a fresh fetch (the two `ssh://` nodes by hand). The wave commit itself, through the tool: 86 nodes, 85 pass, `nix-email` the one failure.
-7. **Documentation, written by the second stream at 12:56:20 and read line by line by this one:** the float procedure in `docs/agents/nix-flakes.md` (line 28), a trap in `docs/services/hydra.md`, the CHANGELOG entry, the ticked row and one new `[blocked:push]` row in `docs/todo/pipeline.md` (line 1327). Committed by the daemon at 14:20 (`a196894e3`, `bf853b87e`) with its heuristic message.
+7. **Documentation, written by the second stream at 12:56:20 and read line by line by this one:** the float procedure in `docs/agents/nix-flakes.md` (line 28), a trap in `docs/services/hydra.md` (line 144), the CHANGELOG entry (line 9), the ticked row and one new `[blocked:push]` row in `docs/todo/pipeline.md` (lines 1327 and 1328; line numbers read at 17:34). Committed by the daemon at 14:20 (`a196894e3`, `bf853b87e`) with its heuristic message.
 8. **The failed units classified** (7 at 04:29, 3 at 17:02), and the session's worktrees (ten) and scratch directories removed.
 
 ## b) Partially done
 
-1. **Hydra's evaluation jobset.** The poisoned lock is repaired and proven, and the jobset is still red. Its evaluation of 2026-12-23 14:46 CET (id 74) gets past `nix-email` and fails on `collector-utils_2`: `Failed to open archive (… unable to download 'https://github.com/LarsArtmann/collector-utils/archive/18f52c81….tar.gz': HTTP error 404 … Not Found)`. That is the trap the runbook has carried since 2026-12-21 (`docs/services/hydra.md`, line 143): a private `github:` input, fetched as a tarball by an evaluator that holds no GitHub token, where that source path is not valid in its store. No row tracked it; the open Hydra row in `docs/todo/services.md` (line 1500) now says so.
+1. **Hydra's evaluation jobset.** The poisoned lock is repaired and proven, and the jobset is still red. Its evaluation of 2026-12-23 14:46 CET (id 74) gets past `nix-email` and fails on `collector-utils_2`: `Failed to open archive (… unable to download 'https://github.com/LarsArtmann/collector-utils/archive/18f52c81….tar.gz': HTTP error 404 … Not Found)`. That is the trap the runbook has carried since 2026-12-21 (`docs/services/hydra.md`, line 144): a private `github:` input, fetched as a tarball by an evaluator that holds no GitHub token, where that source path is not valid in its store. No row tracked it; the open Hydra row in `docs/todo/services.md` ("Hydra's three SystemNix jobsets fail every evaluation within a second"; its line moves, 1501 at 19:55) now says so.
 2. **Prevention of the next poisoned hash.** The tool exists and is proven on the real wave; nothing runs it. The daemon's wave commits its lock without a cold fetch, in another repository (the `[blocked:push]` row).
 3. **The cvagent scan.** Classified from its journal as consistent with the GPU stall (its AI extraction fails, then 23 of 31 scans fail, the "systemic" verdict at 06:16). It is one of the five fails that make every deploy exit 3. Not proven, not fixed.
 4. **Commit messages.** The repair `5d714bf9c` and the verifier's commits carry `chore: auto-commit … (heuristic)`; the reason lives in the documents only. This session commits nothing by the owner's rule.
@@ -56,7 +56,7 @@
 
 - A repair for the `collector-utils_2` fetch on Hydra (section f, first item).
 - Reading the errors of `systemnix-hosts` and `systemnix-lint`.
-- The GPU stall itself: decision row in `docs/todo/ai-stack.md` (committed at `8d7d34af8`); embeddings 503 since 01:30.
+- The GPU stall itself: its rows in `docs/todo/ai-stack.md` (the commit `8d7d34af8` of 22:07 touched that file); embeddings answered 503 at every read of this session, and when that began was not read.
 - `pim-sync`: the OAuth consent expired; the owner signs in.
 - `paperless-exporter`: one original missing on disk under the paperless media directory (fails once nightly at 01:31); a data question.
 - `nix-build-cleanup` and `inboxclean-sync` (the latter known since 11-28; not failed at 17:02): not read.
@@ -69,7 +69,7 @@
 3. **I edited the verifier while the 466-node run was still reading it.** bash reads a script by offset; the run's tail died on `syntax error near unexpected token '('` (exit 2) and printed no summary. The 466 verdicts stand (the loop had been parsed); the exit code does not. The rule was in `AGENTS.md`.
 4. **The script was created with mode 644.** The daemon committed it so; a later commit carries 755 (`git ls-files -s`: `100755` for both scripts).
 5. **One overclaim in my message of 13:35, corrected here.** I wrote that Hydra's jobset error "is cleared". What I had read was an empty field at one moment; the next evaluation (14:46) left the jobset red on the next blocker. An empty read is not a verdict; the read to quote is the one after the next evaluation.
-6. **A second stream of the same session worked in the same tree.** It wrote the four documents at 12:56:20 and removed my worktrees and scratch directories while this stream was paused from about 08:25 to 12:55. I caught it three minutes after its writes, before writing the same documents a second time. Two instances spent one budget on one plan.
+6. **A second stream of the same session worked in the same tree.** It wrote the four documents at 12:56:20 and removed my worktrees and scratch directories while this stream was out of its context, from about 08:25 to 12:55. I caught it three minutes after its writes, before writing the same documents a second time. Two instances spent one budget on one plan.
 7. **Small wasted calls:** `nix eval --arg` applied to `--expr` does not apply arguments (nix 2.35.6); `nix derivation show` returned null; three Hydra queries on guessed columns; a psql `to_char` with `:MI`; an anchor comparison through `readlink` without `-f`, which printed `NO` for an anchored system.
 8. **Every deploy now exits 3** until the GPU stall is decided: embeddings (two checks), the CPU sanity check, the cvagent scan, and Hydra's stored error are the five fails of the 12:52 battery.
 
@@ -77,7 +77,7 @@
 
 1. **The daemon's lock wave** (projects-management-automation): fetch fresh, then run `scripts/verify-lock-float.sh` on its own commit before it commits the lock. The lesson of 2026-11-27 is in that repository's notes and the wave did not act on it.
 2. **Hydra and private inputs:** decide the route once (a read-only GitHub token for the evaluator, or nested private inputs spelled to the Forgejo mirror). The same class stopped the jobset on 2026-12-21 and again today.
-3. **The verifier:** a `--only <node>` filter for re-checking a few nodes, and a documented way to run it where an `ssh://` identity exists (92 nodes use that scheme; a transient unit has none).
+3. **The verifier:** a `--only <node>` filter for re-checking a few nodes, and a documented way to run it where an ssh identity exists (the lock spells no ssh address itself; this machine rewrites its git addresses to ssh, and a transient unit holds no key).
 4. **Order of work for an evaluation-breaking defect:** repair as soon as one proof exists, forensics afterwards. A line for `AGENTS.md`, if the owner wants it.
 5. **Two streams of one session:** before writing a document this session planned, read who else is writing it (file modification times within the last minutes, a status report of the same hour). The plan marker rule covers plan files only.
 6. **Hydra's database clock:** its session is GMT; every time read from it moves one hour when written as CET. Worth one line in the runbook.
@@ -101,7 +101,7 @@
 
 **Scope creep?** The verifier was a queued row and the repair's natural companion; the Hydra follow-up is the same error followed one step further. No other scope was taken.
 
-**Tests:** the verifier has 14 legs with a real nix and no network, in the flake check. Not tested: the two `ssh://` nodes from a unit (the tool documents the limit), and the tool against a lock whose node lacks a `narHash` while `--all` is set (the selftest covers the `path` case only).
+**Tests:** the verifier has 14 legs with a real nix and no network, in the flake check. Not tested: the two ssh-fetched nodes from a unit (the tool names that limit itself).
 
 **Inherited claims:** the four documents were re-read against the commands they cite, not against their sources again: the wave commit's node count (86), the 466 nodes, the 22 inventory runs. Each matched this session's own logs.
 
@@ -127,11 +127,15 @@ Harvest record: item 3 is a row since 12:56; item 1 is an annotation on an exist
 ## g) Questions I cannot answer myself
 
 1. **Hydra's private inputs:** should the evaluator get a read-only GitHub token (yours to mint), or should the nested private inputs be spelled to the Forgejo mirror in the lock (I can do that; it changes node types for every consumer)? The runbook names both routes and picks neither.
-2. **The GPU stall:** embeddings has answered 503 since 01:30 and the brain's two units sit above 100 % of one core. Is a reboot or a GPU reset wanted now (it ends every session on the box), or should the box keep running as it is until a quieter hour?
+2. **The GPU stall:** embeddings answers 503 (every read of this session, the last at 17:34) and the brain's two units sat above 100 % of one core at this session's reads. Is a reboot or a GPU reset wanted now (it ends every session on the box), or should the box keep running as it is until a quieter hour?
 3. **The second stream of this session:** a copy of this conversation wrote documents and removed worktrees between 12:56 and 12:59 while this stream was paused. Is that an expected second instance (a resumed copy, a pool run), or a dispatch that should not happen? If it can recur, I will read for it before every document I plan to write.
+
+## Corrections after the first commit
+
+The daemon committed the first version of this file and its index entry before a verification read of 17:34 was carried into it. That read (file modes, commit times, document line numbers, the journal of the inventory sync, the lock, embeddings) changed seven statements of the first version, at 19:55: the runbook's line (143, now 144), the library's rows (one line named, now two), the ssh wording (the lock spells no ssh address; the rewriting is this machine's), the start of the embeddings failure ("since 01:30", a time no read of this session backs; removed), the duration of the cold probe ("2 s", not read; removed), the name of the replaced transcript file, and one test claim that was not this session's to make (removed). A lesson for the next report: numbers written from a compacted summary are re-read before they are written down.
 
 ## Evidence
 
 - Logs and the two lock files compared: `/home/lars/.cache/deploy-2026-12-22/` (`verify-all.log` with the 466 verdicts, `ev-final.*`, `ev-wt-head.err`, `lockfix.patch`, `two.from.lock`, `nixfetch/`).
 - Commits: `e09ea0012` (the wave), `5d714bf9c` (the repair), `a196894e3` and `bf853b87e` (the documents), `8d7d34af8` (the stall's row).
-- The replaced stretch of this session: `.crush/compaction/9af3c9d2-2d9c-49af-ab06-9df82b9613ef/1798042738-648cd914149d.txt`.
+- The replaced stretch of this session: `.crush/compaction/9af3c9d2-2d9c-49af-ab06-9df82b9613ef/1798043165-e12d4ca75e54.txt`.
