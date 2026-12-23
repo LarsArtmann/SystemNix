@@ -36,6 +36,24 @@
   ingest all no-ops, the live file untouched); the journal input at `72c8a00` carries the
   planned-table reconciliation those rehearsals demanded. Original state, kept for the record
   (2026-12-15): `services.journal-documents.enable` defaults to `false` and no host sets it; the enable in configuration.nix waits for a rehearsal on a copy of the database. Enabling it requires the books directory to exist on that host: the unit's `ConditionPathExists = ~/books/journal.yaml` skip leaves `/var/lib/journal-documents/last_success` unwritten, which turns the "Backup Freshness: journal-documents" row red. Enabled path verified 2026-12-15 by a throwaway `extendModules` eval (all three units render, no assertion fires); nothing was built, started or deployed.
+- **A red "Backup Freshness: journal-documents" row on the pipeline's first run was the books database held by its siblings (alert of 2026-12-22 22:32; fixed upstream, in this tree's lock since `6d3b1270a`, live from the next deploy):**
+  the switch that enabled the pipeline (22:17:59) started its timer, and a timer started after its
+  `OnBootSec` has passed runs the unit at once, so the first run sat inside the switch beside the
+  restarting `journal-mesh` and `journal-serve`. All three opened `journal.db` within seconds; the
+  kernel boot of the pipeline and of the dashboard failed on `database is locked (5) (SQLITE_BUSY)`,
+  exit 69 (`UNAVAILABLE`, the CLI's "try again later"), at 22:18:09 while the mesh consumer was
+  still evolving the planned tables (done 22:18:13). The dashboard came back through its own
+  restart (22:18:20); the pipeline is a oneshot with no restart (oneshot + `Restart` is a shape the
+  audit refuses), so the run was lost and no stamp existed, which the row reads as red from its
+  first collection. The owner started the unit by hand at 01:44:01 (`sudo systemctl start
+  journal-documents.service`; idempotent): 7218 documents ingested, the stamp at 01:50:12, the
+  calendar run of 04:34 green. The fix is the journal kernel's own: a boot that loses the books to
+  another process is retried (six tries, 2, 4, 8, 16 and 30 s apart, `busy_timeout=5000`), upstream
+  `86a3aff` (2026-12-23 02:00), in the lock since `6d3b1270a` (journal `6ed8ee6`); the generation
+  deployed at writing runs `72c8a005`, without it. Read the row with
+  `journalctl -u journal-documents --since today --no-pager | grep -E 'SQLITE_BUSY|status=69|documents ingest'`:
+  no ingest line that day means the run died before the ingest; a stamp older than 25 h means two
+  lost runs.
 - **vendorHash drift class**: NON-FOLLOWER — root nixpkgs bumps CANNOT re-hash journal's FOD (its own nixpkgs pin governs the go toolchain). It re-stales only when journal's own lock moves; upstream pushes genuinely fix it (crm class), so re-lock + probe, never a consumer-side shim: `nix build github:LarsArtmann/journal/<rev>#default` first (probe-before-lock), then `nix flake lock --update-input journal`.
 - **License**: proprietary ("All rights reserved") — upstream's flake builds it under its own `allowUnfree` nixpkgs instance (Zlota44 pattern); consuming the built package needs no unfree allowlist downstream.
 - **Dev** (outside Nix): Go 1.27+, `GOEXPERIMENT=jsonv2`, `GOPRIVATE=github.com/larsartmann/*,github.com/LarsArtmann/*` — see the repo's own AGENTS.md.
