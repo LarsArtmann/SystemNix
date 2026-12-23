@@ -4270,6 +4270,22 @@
               touch $out
             '';
 
+        # The cause line of the failure toast (2026-12-23): the hook watch of
+        # the television failed 127 runs in twenty hours, and the 22 toasts
+        # shown said "failed" and the unit's name. The real functions are
+        # extracted from platforms/nixos/system/scheduled-tasks.nix and driven
+        # under set -euo pipefail with journalctl and systemctl answered by
+        # fixtures: which line is the cause, systemd's own lines never, a
+        # secret masked by the fleet's one redaction program, no line without
+        # that program, eleven wiring pins, four mutation legs. The real unit
+        # in a VM: checks.x86_64-linux.notify-failure-cause-vm.
+        notify-failure-cause-selftest =
+          pkgs.runCommand "notify-failure-cause-selftest" { }
+            ''
+              ${pkgs.bash}/bin/bash ${root}/scripts/test-notify-failure-cause.sh ${root}/platforms/nixos/system/scheduled-tasks.nix ${inputs.crush-config}/hooks/redact.sed
+              touch $out
+            '';
+
         # The chronic-red SQL (system-health's GATUS_CHRONIC_RED query) was
         # fixture-verified 2026-11-09 only in an ephemeral ~/.cache run with
         # bare "YYYY-MM-DD HH:MM:SS" timestamps — never the format gatus
