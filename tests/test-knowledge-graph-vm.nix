@@ -55,7 +55,12 @@ let
   # answers carried `server: Caddy` and none of the five headers.
   errorRouteProblems =
     let
-      caddyfile = inputs.self.nixosConfigurations.evo-x2.config.services.caddy.configFile.text;
+      # The text of every site before the formatter sees it (the built
+      # Caddyfile is a derivation an evaluation must not read).
+      edge = inputs.self.nixosConfigurations.evo-x2.config.services.caddy;
+      caddyfile = lib.concatStringsSep "\n" (
+        lib.mapAttrsToList (name: v: name + " {\n" + (v.extraConfig or "") + "\n}") edge.virtualHosts
+      );
       # One pass over the lines: the brace-balanced blocks that open with
       # handle_errors (each now holds a nested header block).
       step =
