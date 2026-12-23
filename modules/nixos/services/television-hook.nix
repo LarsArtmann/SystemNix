@@ -97,8 +97,9 @@ _: {
       options.services.television-hook = {
         enable = lib.mkEnableOption ''
           the television kept as this generation declares it: every ten minutes
-          its boot hook, firewall rules, SSH daemon, certificate store and key
-          file are compared with this generation through the script of
+          its boot hook, firewall rules, SSH daemon, key file and the entry of
+          its certificate authority in the database of the set's browser are
+          compared with this generation through the script of
           pkgs/television, and a difference is applied from here
         '';
 
