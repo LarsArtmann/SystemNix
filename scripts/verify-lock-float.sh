@@ -134,7 +134,7 @@ list_nodes() {
   expr=${expr//@WANT@/$1}
   expr=${expr//@BEFORE@/$before_lock}
   expr=${expr//@AFTER@/$after_lock}
-  nix eval --impure --json --expr "$expr"
+  nix eval --impure --json --store "$store" --expr "$expr"
 }
 
 to_lines() {
@@ -151,7 +151,7 @@ printf 'verify-lock-float: %s -> %s: %s node(s) to verify, %s skipped (no narHas
 verify_node() {
   local node=$1 got short rc=0 err
   local locked="$scratch/locked.json"
-  nix eval --impure --json --expr "(builtins.fromJSON (builtins.readFile \"$after_lock\")).nodes.\"$node\".locked" >"$locked" 2>"$scratch/node.err" ||
+  nix eval --impure --json --store "$store" --expr "(builtins.fromJSON (builtins.readFile \"$after_lock\")).nodes.\"$node\".locked" >"$locked" 2>"$scratch/node.err" ||
     {
       printf 'FAIL %s: its locked attrset does not read\n' "$node"
       return 1
