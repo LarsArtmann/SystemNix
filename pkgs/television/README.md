@@ -5,8 +5,8 @@ the three files that live on it and the script that puts them there:
 
 | File               | Lives on the television at                                      | What it does                                                                                                                                                     |
 | ------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `50-systemnix`     | `/var/lib/webosbrew/init.d/50-systemnix`                        | The boot hook the Homebrew Channel's startup script runs at every boot through `run-parts`: DNS to dnsblockd only, the telnet shell limited to evo-x2, SSH with the key only, the dnsblockd authority mounted into the trust store |
-| `dnsblockd-ca.pem` | `/var/lib/webosbrew/systemnix/dnsblockd-ca.pem`                 | The certificate authority of dnsblockd on evo-x2: the block page answers HTTPS with certificates minted from it                                                    |
+| `50-systemnix`     | `/var/lib/webosbrew/init.d/50-systemnix`                        | The boot hook the Homebrew Channel's startup script runs at every boot through `run-parts`: DNS to dnsblockd only, the telnet shell limited to evo-x2, SSH with the key only, the authority of dnsblockd put into the database of the set's browser |
+| `dnsblockd-ca.pem` | `/var/lib/webosbrew/systemnix/dnsblockd-ca.pem`                 | The certificate authority of dnsblockd on evo-x2: the dashboard and the block page answer HTTPS with certificates minted from it |
 | `host-key.sha256`  | nowhere                                                          | The fingerprint of the television's SSH host key; the script proves it before it sends anything                                                                   |
 | `apply.sh`         | nowhere (it becomes `bin/television-apply`)                      | Puts the three above on the television, starts the hook the way the boot does and reads every fact back, among them whether the hook ran since the kernel of the set started; `--check` compares only |
 
@@ -42,6 +42,23 @@ environment before it leaves the builder.
 `platforms/nixos/system/dns-blocker-config.nix` and the sops secret `dnsblockd_ca_cert`). The script compares it
 with this host's trust bundle before every apply and refuses on a difference, so a rotation of the authority in
 the tree must come with a new copy here.
+
+## Where the browser's trust lives
+
+The browser of the set (`com.webos.app.browser`, an engine that reports Chrome 87) decides through NSS, not through the
+system store: it opens `/etc/pki/nssdb` (on the read-only image of the set) and its own database under
+`/mnt/lg/cache/webbrowser/chrome/nssdb`, which it unpacks from a tarball of its package and unpacks again when the
+version of that tarball changes. From 2026-12-18 to 2026-12-22 the hook mounted a copy of `/etc/ssl/certs` with the
+authority over that folder; every fact of the script read `ok` and the browser refused the dashboard the whole time.
+
+Since 2026-12-23 the hook adds the authority to the browser's own database with `certutil`, at every run: nothing is
+written while the entry is the certificate this tree carries, a missing one is added and one of another certificate
+(a rotation) is replaced. The script reads the entry's fingerprint back as its fact `browser ca`; a set whose
+browser made no database yet is no difference (the hook adds the entry after that first start).
+`tests/test-television-hook-vm.nix` runs the hook on a stand-in of the set (an empty database at that path, BusyBox's
+`sh` and `run-parts`, the real `certutil`) and reads what it wrote after each of five situations. What no test can
+show is the browser of the set trusting the entry: that is read from the access log of the site after a start of the
+browser ([docs/services/lg-tv.md](../../docs/services/lg-tv.md), "The certificate of the dashboard").
 
 ## Undo
 
