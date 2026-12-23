@@ -145,7 +145,15 @@ run_case() {
         esac
         return 0
       }
-      curl() { printf "%s" "$LISTING"; }
+      CURL_N=0
+      curl() {
+        CURL_N=$((CURL_N + 1))
+        case "$LISTING" in
+          EMPTY_THEN:*) [ "$CURL_N" -ge 2 ] && printf "%s" "${LISTING#EMPTY_THEN:}" ;;
+          *) printf "%s" "$LISTING" ;;
+        esac
+      }
+      sleep() { :; }
       # shellcheck disable=SC1090
       source "$LIB"
       check_llama_chat_catalogue
@@ -172,7 +180,8 @@ run_case "all-listed-none-loaded" pass 'lists all 2 preset model' "$LISTING_OK" 
 run_case "spaced-json" pass 'lists all 2 preset model' "$LISTING_SPACED" "$ES_ROUTER" 1 8850
 run_case "model-missing" fail 'absent from /v1/models: bonsai-2\.5-27b-q2_0' "$LISTING_MISSING" "$ES_ROUTER" 1 8850
 run_case "loaded-on-demand" warn 'LOADED at the probe \(qwen4-35b-a3b-uncensored' "$LISTING_LOADED" "$ES_ROUTER" 1 8850
-run_case "endpoint-dead" fail 'unreachable on the manifest port' "" "$ES_ROUTER" 1 8850
+run_case "endpoint-dead" fail 'unreachable on the manifest port \(15 s and 80 s probes' "" "$ES_ROUTER" 1 8850
+run_case "endpoint-slow-then-lists" pass 'lists all 2 preset model' "EMPTY_THEN:$LISTING_OK" "$ES_ROUTER" 1 8850
 run_case "not-router-mode" skip 'not in router mode' "$LISTING_OK" "$ES_SINGLE" 1 8850
 run_case "unit-absent" skip 'unit absent from systemd' "$LISTING_OK" "$ES_SINGLE" 0 8850
 run_case "port-unresolvable" skip 'port unresolvable' "$LISTING_OK" "$ES_ROUTER" 1 ""
