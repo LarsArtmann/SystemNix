@@ -73,7 +73,7 @@
 
     # 1. the cause rides along, masked
     text = toast_of("toast-proof.service")
-    assert "[exit-code 3]" in text, text
+    assert "[exit 3]" in text, text
     assert "toast-proof: ERROR: refused, the token was --token=REDACTED" in text, text
     assert "FAKEFAKE" not in text, text
     assert "kettle" not in text, text   # the quiet line before it is not the cause
@@ -81,7 +81,7 @@
 
     # 2. a job without a word: the state and the pointer
     text = toast_of("toast-quiet.service")
-    assert "toast-quiet.service [exit-code 1] — check journalctl -u toast-quiet.service" in text, text
+    assert "toast-quiet.service [exit 1] — check journalctl -u toast-quiet.service" in text, text
     assert "Control process exited" not in text, text   # systemd's own line is not the cause
 
     # 3. the dry run: the same text, no toast, no state
@@ -89,7 +89,7 @@
     script = re.search(r"path=(\S+) ;", shown).group(1)
     before = machine.succeed("find /root/.local/state/notify-failure -type f 2>/dev/null | sort")
     out = machine.succeed(f"NOTIFY_FAILURE_DRY_RUN=1 {script} toast-proof.service")
-    assert out.strip() == "Scheduled task failed | toast-proof.service [exit-code 3]: toast-proof: ERROR: refused, the token was --token=REDACTED — check journalctl -u toast-proof.service", out
+    assert out.strip() == "Scheduled task failed | toast-proof.service [exit 3]: toast-proof: ERROR: refused, the token was --token=REDACTED — check journalctl -u toast-proof.service", out
     after = machine.succeed("find /root/.local/state/notify-failure -type f 2>/dev/null | sort")
     assert before == after, (before, after)
   '';
