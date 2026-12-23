@@ -60,6 +60,10 @@ fi
 # changes. So the authority goes into its own database, at every run: nothing is written while the entry is this
 # certificate, a missing one is added and one of another certificate (a rotation) is replaced. A browser that was
 # open read the entry after it was closed and opened again (2026-12-22); whether an open one reads it was not shown.
+# An earlier version mounted that copy: remove what it left on a set that has not restarted since.
+if grep -q ' /systemnix-certs /etc/ssl/certs ' /proc/self/mountinfo 2>/dev/null; then
+    umount /etc/ssl/certs 2>/dev/null
+fi
 CA=/var/lib/webosbrew/systemnix/dnsblockd-ca.pem
 NSSDB=/mnt/lg/cache/webbrowser/chrome/nssdb
 if [ -r "$CA" ] && [ -f "$NSSDB/cert9.db" ]; then
