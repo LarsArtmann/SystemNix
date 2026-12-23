@@ -306,11 +306,14 @@ in
 
                   # failure_cause <unit>: the last line of the unit's journal
                   # that says why it stopped, masked and cut to the width of
-                  # a toast; empty when the journal cannot be read, says
+                  # a toast (blanks squeezed, never the line's end); empty
+                  # when the journal cannot be read, says
                   # nothing, or the redaction program is missing.
                   failure_cause() {
                     local unit="$1" line noise
-                    noise='^(Scheduled restart|Started |Starting |Stopped |Stopping |Failed with result|Deactivated successfully|Consumed |Main process exited)'
+                    # systemd's own lines about the unit carry the unit's
+                    # name and a colon in front.
+                    noise='^([A-Za-z0-9@._-]+: )?(Scheduled restart|Started |Starting |Stopped |Stopping |Failed with result|Deactivated successfully|Consumed |Main process exited)'
                     line="$(journalctl -u "$unit" -n 60 -o cat --no-pager 2>/dev/null |
                       grep -v -E "$noise" |
                       grep -E -i '(^|[^a-z])(error|fatal|panic|fail(ailed|ure|s)?|cannot|unable|refused|denied|timeout|timed out|no such|not found|unreachable|deadline|invalid|warn(ing)?)' |
@@ -325,7 +328,7 @@ in
                     [ -n "''${REDACT_PROGRAM:-}" ] || return 0
                     printf '%s\n' "$line" |
                       sed -E -f "$REDACT_PROGRAM" |
-                      tr -s '[:space:]' ' ' |
+                      tr -s '[:blank:]' ' ' |
                       cut -c1-200
                   }
 
