@@ -3,10 +3,16 @@
   pkgs,
   config,
   lib,
+  inputs ? { },
   ...
 }:
 let
   inherit (config.users) primaryUser;
+  # The one redaction program of the fleet (hooks/redact.sed of the
+  # crush-config input): the failure toast quotes a journal line, and a
+  # journal line can carry an argument that is a secret. A host without
+  # the input shows no line (fail closed).
+  redactProgram = lib.optionalString (inputs ? crush-config) "${inputs.crush-config}/hooks/redact.sed";
   uid = builtins.toString config.users.users.${primaryUser}.uid;
   inherit (import ../../../lib/default.nix lib) harden onFailure;
 
@@ -283,9 +289,68 @@ in
                   pkgs.libnotify
                   pkgs.util-linux
                   pkgs.coreutils
+                  # The cause is read from the journal and masked (2026-12-23).
+                  pkgs.systemd
+                  pkgs.gnused
+                  pkgs.gnugrep
                 ];
                 text = ''
                   UNIT="''${1:-unknown}"
+                  # The cause rides along since 2026-12-23: the toasts of
+                  # 2026-12-21 and 22 said "failed" 22 times for one unit
+                  # and never what the unit said. The line comes from the
+                  # unit's own journal and is masked by the one redaction
+                  # program of the fleet; without that program no line is
+                  # shown.
+                  REDACT_PROGRAM="${redactProgram}"
+
+                  # failure_cause <unit>: the last line of the unit's journal
+                  # that says why it stopped, masked and cut to the width of
+                  # a toast; empty when the journal cannot be read, says
+                  # nothing, or the redaction program is missing.
+                  failure_cause() {
+                    local unit="$1" line noise
+                    noise='^(Scheduled restart|Started |Starting |Stopped |Stopping |Failed with result|Deactivated successfully|Consumed |Main process exited)'
+                    line="$(journalctl -u "$unit" -n 60 -o cat --no-pager 2>/dev/null |
+                      grep -v -E "$noise" |
+                      grep -E -i '(^|[^a-z])(error|fatal|panic|fail(ailed|ure|s)?|cannot|unable|refused|denied|timeout|timed out|no such|not found|unreachable|deadline|invalid|warn(ing)?)' |
+                      tail -n 1 || true)"
+                    if [ -z "$line" ]; then
+                      line="$(journalctl -u "$unit" -n 60 -o cat --no-pager 2>/dev/null |
+                        grep -v -E "$noise" |
+                        grep -v -E '^[[:space:]]*$' |
+                        tail -n 1 || true)"
+                    fi
+                    [ -n "$line" ] || return 0
+                    [ -n "''${REDACT_PROGRAM:-}" ] || return 0
+                    printf '%s\n' "$line" |
+                      sed -E -f "$REDACT_PROGRAM" |
+                      tr -s '[:space:]' ' ' |
+                      cut -c1-200
+                  }
+
+                  # failure_state <unit>: how the unit stands when the toast
+                  # is made: "exit-code 1", "signal 15", "running" (a unit
+                  # with a restart policy is back already), or nothing.
+                  failure_state() {
+                    local unit="$1" result status sub
+                    sub="$(systemctl show "$unit" -p SubState --value 2>/dev/null || true)"
+                    case "$sub" in
+                    running | auto-restart)
+                      printf '%s' "$sub"
+                      return 0
+                      ;;
+                    esac
+                    result="$(systemctl show "$unit" -p Result --value 2>/dev/null || true)"
+                    status="$(systemctl show "$unit" -p ExecMainStatus --value 2>/dev/null || true)"
+                    case "$result" in
+                    '' | success)
+                      return 0
+                      ;;
+                    esac
+                    printf '%s %s' "$result" "''${status:-?}"
+                  }
+
                   # Rate-limit: ONE desktop notification per unit per hour —
                   # a crash-looping unit restarts every RestartUSec and must
                   # not become a popup storm (live 2026-09-29: gatus crash-
@@ -297,12 +362,35 @@ in
                   STATE_FILE="$STATE_DIR/''${UNIT//\//_}.last"
                   NOW=$(date +%s)
                   LAST=$(stat -c %Y "$STATE_FILE" 2>/dev/null || echo 0)
+                  CAUSE="$(failure_cause "$UNIT")"
+                  STATE="$(failure_state "$UNIT")"
+                  BODY="$UNIT"
+                  if [ -n "$STATE" ]; then
+                    BODY="$BODY [$STATE]"
+                  fi
+                  if [ -n "$CAUSE" ]; then
+                    BODY="$BODY: $CAUSE"
+                  fi
+                  BODY="$BODY — check journalctl -u $UNIT"
+                  # What the toast would say, without a toast, a state file
+                  # or a rate limit: NOTIFY_FAILURE_DRY_RUN=1 prints the text
+                  # for a real unit of this host.
+                  if [ "''${NOTIFY_FAILURE_DRY_RUN:-}" = 1 ]; then
+                    printf 'Scheduled task failed | %s\n' "$BODY"
+                    exit 0
+                  fi
                   if [ $(( NOW - LAST )) -ge 3600 ]; then
                     # -u normal, NEVER critical: critical urgency bypasses
                     # DMS Do-Not-Disturb, which made DND unable to silence
                     # failure storms (2026-09-29 movie-night incident).
-                    notify-send -u normal "Scheduled task failed" "$UNIT — check journalctl -u $UNIT" 2>/dev/null || \
-                      logger -t "$UNIT" -p user.err "Scheduled task failed — check journalctl -u $UNIT"
+                    # The body goes through stdin: a journal line may hold
+                    # a percent sign, and the text is in the journal of
+                    # this unit whether the desktop showed it or not.
+                    if notify-send -u normal "Scheduled task failed" "$BODY" 2>/dev/null; then
+                      printf '%s\n' "$BODY" | logger -t "$UNIT" -p user.err
+                    else
+                      printf 'no desktop notification was shown: %s\n' "$BODY" | logger -t "$UNIT" -p user.err
+                    fi
                     touch "$STATE_FILE"
                   else
                     logger -t "$UNIT" -p user.info "Scheduled task failed — desktop notification suppressed (rate limit 1/h) — check journalctl -u $UNIT"
