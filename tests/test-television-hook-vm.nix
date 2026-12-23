@@ -145,6 +145,10 @@ in
     machine.succeed("certutil -N -d sql:" + nssdb + " --empty-password")
     machine.succeed("chown 6429:5000 " + nssdb + " " + nssdb + "/cert9.db " + nssdb + "/key4.db " + nssdb + "/pkcs11.txt")
     machine.succeed("cp -a " + nssdb + " " + pristine + "/nssdb")
+    # The hook sets the PATH of the set (/sbin:/usr/sbin:/bin:/usr/bin), where the set keeps its BusyBox tools; on this
+    # system those directories hold sh and env alone, so every tool the hook names is linked there first.
+    for tool in ["date", "cut", "iptables", "pidof", "tr", "grep", "mkdir", "sleep", "openssl", "certutil", "stat", "chown", "umount"]:
+        machine.succeed(f"ln -s \"$(command -v {tool})\" /usr/bin/{tool}")
 
     tree_fingerprint = machine.succeed(
         "openssl x509 -noout -fingerprint -sha256 -in " + share + "/dnsblockd-ca.pem"
@@ -156,12 +160,15 @@ in
         # the shell print must be nothing, and hook.log must hold one line per start and no other.
         before = machine.succeed("wc -l < " + hook_run_log + " || true").strip() or "0"
         if shell == "run-parts":
-            machine.succeed("busybox run-parts " + hook_dir + " > /tmp/systemnix-hook.log 2>&1")
+            command = "busybox run-parts " + hook_dir
         else:
-            machine.succeed("busybox sh " + hook_dir + "/50-systemnix > /tmp/systemnix-hook.log 2>&1")
+            command = "busybox sh " + hook_dir + "/50-systemnix"
+        status, _ = machine.execute(command + " > /tmp/systemnix-hook.log 2>&1")
         words = machine.succeed("cat /tmp/systemnix-hook.log")
-        assert words == "", "the hook printed outside its log: " + words
         lines = machine.succeed("cat " + hook_run_log).splitlines()
+        assert status == 0 and words == "", (
+            f"the hook ended with {status} and printed {words!r}; its log: " + "\n".join(lines)
+        )
         assert len(lines) == int(before) + 1, "hook.log after the start: " + "\n".join(lines)
         assert lines[-1].startswith("== "), "a line of an error in hook.log: " + lines[-1]
 
