@@ -15,9 +15,12 @@
 #   4. The options reach the timer and the credentials.
 #   5. The build: the hook of the generation keeps the interpreter of the
 #      television (its first line is #!/bin/sh and it names no store path),
-#      and the script passes a set that carries the generation, leaves a set
-#      that does not answer alone, applies one that differs once, fails
-#      when that apply fails, and refuses to run without its credentials.
+#      puts the authority into the database of the set's browser and mounts
+#      no copy of the system store (its words are pinned; the writes are
+#      read in tests/test-television-hook-vm.nix), and the script passes a
+#      set that carries the generation, leaves a set that does not answer
+#      alone, applies one that differs once, fails when that apply fails,
+#      and refuses to run without its credentials.
 {
   pkgs,
   inputs,
