@@ -146,31 +146,58 @@ in
     machine.succeed("chown 6429:5000 " + nssdb + " " + nssdb + "/cert9.db " + nssdb + "/key4.db " + nssdb + "/pkcs11.txt")
     machine.succeed("cp -a " + nssdb + " " + pristine + "/nssdb")
     # The hook sets the PATH of the set (/sbin:/usr/sbin:/bin:/usr/bin), where the set keeps its BusyBox tools; on this
-    # system those directories hold sh and env alone, so every tool the hook names is linked there first.
-    for tool in ["date", "cut", "iptables", "pidof", "tr", "grep", "mkdir", "sleep", "openssl", "certutil", "stat", "chown", "umount"]:
+    # system those directories hold sh and env alone, so every tool a hook of this tree names is linked there first.
+    for tool in [
+        "date",
+        "cut",
+        "iptables",
+        "pidof",
+        "tr",
+        "grep",
+        "mkdir",
+        "sleep",
+        "openssl",
+        "certutil",
+        "stat",
+        "chown",
+        "umount",
+        "mountpoint",
+        "rm",
+        "cp",
+        "cat",
+        "ln",
+        "mount",
+    ]:
         machine.succeed(f"ln -s \"$(command -v {tool})\" /usr/bin/{tool}")
 
     tree_fingerprint = machine.succeed(
         "openssl x509 -noout -fingerprint -sha256 -in " + share + "/dnsblockd-ca.pem"
     ).strip()
 
+    starts = [0]
+
     def start_hook(shell):
         # start_hook("run-parts" | "sh"): the way the boot of the set starts it (run-parts takes the shebang), or
-        # under BusyBox's sh, the shell of the set. The hook writes its own words into hook.log: what run-parts or
-        # the shell print must be nothing, and hook.log must hold one line per start and no other.
-        before = machine.succeed("wc -l < " + hook_run_log + " || true").strip() or "0"
+        # under BusyBox's sh, the shell of the set. The hook writes its own words into hook.log, so what run-parts or
+        # the shell print must be nothing. The words in hook.log are read by assert_log_clean, after what the start
+        # wrote into the database: a hook that wrote nothing there fails on that first.
         if shell == "run-parts":
             command = "busybox run-parts " + hook_dir
         else:
             command = "busybox sh " + hook_dir + "/50-systemnix"
         status, _ = machine.execute(command + " > /tmp/systemnix-hook.log 2>&1")
         words = machine.succeed("cat /tmp/systemnix-hook.log")
-        lines = machine.succeed("cat " + hook_run_log).splitlines()
         assert status == 0 and words == "", (
-            f"the hook ended with {status} and printed {words!r}; its log: " + "\n".join(lines)
+            f"the hook ended with {status} and printed {words!r}; its log: "
+            + machine.succeed("cat " + hook_run_log)
         )
-        assert len(lines) == int(before) + 1, "hook.log after the start: " + "\n".join(lines)
-        assert lines[-1].startswith("== "), "a line of an error in hook.log: " + lines[-1]
+        starts[0] += 1
+
+    def assert_log_clean():
+        # One line per start in hook.log and no other: an error of the hook lands there, and nothing else shows it.
+        lines = machine.succeed("cat " + hook_run_log).splitlines()
+        others = [line for line in lines if not line.startswith("== ")]
+        assert len(lines) == starts[0] and not others, "hook.log: " + "\n".join(lines)
 
     def entry_fingerprint():
         return machine.succeed(
@@ -194,12 +221,14 @@ in
         assert trust_line().split()[-1] == "C,,", trust_line()
         owner = machine.succeed("stat -c %u:%g " + nssdb + "/cert9.db " + nssdb + "/key4.db").split()
         assert owner == ["6429:5000", "6429:5000"], owner
+        assert_log_clean()
 
     with subtest("5. a second start writes nothing"):
         written = digests()
         start_hook("run-parts")
         assert digests() == written, "the database changed at a start that had nothing to add"
         assert entry_fingerprint() == tree_fingerprint
+        assert_log_clean()
 
     with subtest("6. a database the browser made anew gets the entry back"):
         # The set's browser unpacks its own database again when its version changes: the entry is gone then.
@@ -207,6 +236,7 @@ in
         assert entry_count() == "0"
         start_hook("run-parts")
         assert entry_fingerprint() == tree_fingerprint, entry_fingerprint()
+        assert_log_clean()
 
     with subtest("7. a rotation of the authority replaces the entry"):
         machine.succeed(
@@ -223,6 +253,7 @@ in
         start_hook("run-parts")
         assert entry_fingerprint() == tree_fingerprint, entry_fingerprint()
         assert entry_count() == "1"
+        assert_log_clean()
 
     with subtest("8. without a database the hook makes none"):
         machine.succeed("mv " + nssdb + " /var/lib/webbrowser-aside")
