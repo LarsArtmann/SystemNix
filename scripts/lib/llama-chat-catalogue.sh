@@ -119,7 +119,11 @@ check_llama_chat_catalogue() {
 
   listing="$(curl -s --max-time 15 "http://127.0.0.1:${PORT_LLAMA_CHAT}/v1/models" 2>/dev/null || true)"
   if [ -z "$listing" ]; then
-    report_fail "llama-chat router - /v1/models unreachable on the manifest port (journalctl -u llama-chat -n 30)"
+    sleep 20
+    listing="$(curl -s --max-time 60 "http://127.0.0.1:${PORT_LLAMA_CHAT}/v1/models" 2>/dev/null || true)"
+  fi
+  if [ -z "$listing" ]; then
+    report_fail "llama-chat router - /v1/models unreachable on the manifest port (15 s and 80 s probes; journalctl -u llama-chat -n 30)"
     return 0
   fi
 
