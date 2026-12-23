@@ -10,20 +10,20 @@ The state of the Airspace work at 01:48 on 2026-12-23, on `711cd4523`. The sessi
 
 ## Timeline
 
-| When | What |
-| --- | --- |
-| 2026-12-21, 10:00 to 14:00 | Sources read (the component 2.8.0 of nixpkgs, its libraries, the fork's release). The card built from the source tag failed (the tag carries no `dist/`), so the package takes the release asset. Module wiring, the gate extension, the enable line. |
-| 2026-12-21, 14:36 to 14:52 | A scratch script with an empty variable copied `/` into a cache directory (section d). Trashed and purged. |
-| 2026-12-21, 16:37 to 17:58 | The card package, the module and its tests land in twenty commits of the auto-commit daemon (16:37 to 17:58, from `69286ba2a` to `5c5d99692`). The gate refuses two first drafts (a dashboard name without a hyphen; a card type no resource declared). |
-| 2026-12-22, 06:58 to 07:25 | Selftest and negative group written and green. |
-| 2026-12-22, 08:21 to about 12:30 | Every evaluation of the tree throws on the lock audit after another session's 08:20 lock wave (section d). |
-| 2026-12-22, about 12:35 | Nine follows lines and a re-lock: the evaluations work again. |
-| 2026-12-22, 14:31 | Scratch instance of the deployed package: onboarding, resources, dashboard, served file, the integration's config form, all read over the API. |
-| 2026-12-22, 17:24 to 17:38:51 | Another session deploys generation 1080. The pre-start logs "dashboard resources applied from Nix" at 17:38:37 and Home Assistant starts at 17:38:51: the first live start of the Airspace pieces. Unknown to this session until 01:10. |
-| 2026-12-22, 17:50 to 21:40 | After a pause: the browser proof (ten runs, section d), the negative group on the day's tree, the formatter, the toplevel evaluation, the documents. The close-out message of about 21:40 says "deploy pending" (stale). |
-| 2026-12-22, 22:17:56 | Generation 1081 restarts Home Assistant (another session's deploy); the Airspace pieces are the same store paths. |
-| 2026-12-23, 01:10 to 02:05 | Re-pin for this report: live since 1080. Four documents corrected, the deadnix check repaired by one line, this report, three rows harvested. |
-| 2026-12-23, 01:29 | Generation 1082 is switched by another session; Home Assistant is not restarted. Read again at 02:04 for this report: the same files and the same live state. |
+| When                             | What                                                                                                                                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-21, 10:00 to 14:00       | Sources read (the component 2.8.0 of nixpkgs, its libraries, the fork's release). The card built from the source tag failed (the tag carries no `dist/`), so the package takes the release asset. Module wiring, the gate extension, the enable line.   |
+| 2026-12-21, 14:36 to 14:52       | A scratch script with an empty variable copied `/` into a cache directory (section d). Trashed and purged.                                                                                                                                              |
+| 2026-12-21, 16:37 to 17:58       | The card package, the module and its tests land in twenty commits of the auto-commit daemon (16:37 to 17:58, from `69286ba2a` to `5c5d99692`). The gate refuses two first drafts (a dashboard name without a hyphen; a card type no resource declared). |
+| 2026-12-22, 06:58 to 07:25       | Selftest and negative group written and green.                                                                                                                                                                                                          |
+| 2026-12-22, 08:21 to about 12:30 | Every evaluation of the tree throws on the lock audit after another session's 08:20 lock wave (section d).                                                                                                                                              |
+| 2026-12-22, about 12:35          | Nine follows lines and a re-lock: the evaluations work again.                                                                                                                                                                                           |
+| 2026-12-22, 14:31                | Scratch instance of the deployed package: onboarding, resources, dashboard, served file, the integration's config form, all read over the API.                                                                                                          |
+| 2026-12-22, 17:24 to 17:38:51    | Another session deploys generation 1080. The pre-start logs "dashboard resources applied from Nix" at 17:38:37 and Home Assistant starts at 17:38:51: the first live start of the Airspace pieces. Unknown to this session until 01:10.                 |
+| 2026-12-22, 17:50 to 21:40       | After a pause: the browser proof (ten runs, section d), the negative group on the day's tree, the formatter, the toplevel evaluation, the documents. The close-out message of about 21:40 says "deploy pending" (stale).                                |
+| 2026-12-22, 22:17:56             | Generation 1081 restarts Home Assistant (another session's deploy); the Airspace pieces are the same store paths.                                                                                                                                       |
+| 2026-12-23, 01:10 to 02:05       | Re-pin for this report: live since 1080. Four documents corrected, the deadnix check repaired by one line, this report, three rows harvested.                                                                                                           |
+| 2026-12-23, 01:29                | Generation 1082 is switched by another session; Home Assistant is not restarted. Read again at 02:04 for this report: the same files and the same live state.                                                                                           |
 
 ## a) Fully done
 
