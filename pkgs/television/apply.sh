@@ -193,6 +193,29 @@ function check_bundle() {
     fi
 }
 
+function browser_trust() {
+    # The entry of the authority in the database of the set's browser against the certificate this tree carries.
+    # A set whose browser made no database yet is no difference: the hook adds the entry at its next run.
+    local got="${state[browser_ca]-<not read>}" want
+    want="$(openssl x509 -noout -fingerprint -sha256 -in "$files/dnsblockd-ca.pem" 2> /dev/null | sed 's/^.*=//')"
+    case "${got#SHA256 Fingerprint=}" in
+        "$want")
+            printf 'ok    %-13s the browser of the set trusts the authority the tree carries\n' "browser ca"
+            ;;
+        no-database)
+            printf 'note  %-13s the browser of the set has no database yet: the hook adds the entry after its first start\n' "browser ca"
+            ;;
+        missing)
+            printf 'DIFF  %-13s the browser of the set does not trust dnsblockd-CA: its database has no such entry\n' "browser ca"
+            differences=1
+            ;;
+        *)
+            printf 'DIFF  %-13s television: %s, tree: %s\n' "browser ca" "${got#SHA256 Fingerprint=}" "$want"
+            differences=1
+            ;;
+    esac
+}
+
 if [[ $mode == apply ]]; then
     check_bundle
     load_state
@@ -233,7 +256,7 @@ expect telnet_rule 1
 expect dns_rule 1
 expect_at_least dropbear 1
 expect insecure 0
-expect store mounted
+browser_trust
 hook_log="$(on_television 'cat /tmp/systemnix-hook.log 2>/dev/null || true')"
 if [[ -z $hook_log ]]; then
     printf 'ok    %-13s empty\n' "hook log"
