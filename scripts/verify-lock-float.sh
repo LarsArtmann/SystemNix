@@ -28,6 +28,10 @@
 # failed fetch; 2 a usage error. Run it after a float and after a lock wave,
 # before the lock is trusted, committed or deployed.
 #
+# Nodes fetched over `ssh://` need a shell that reaches the host by key: a
+# transient user unit had none on 2026-12-23, and both such nodes read as FAIL
+# (`Failed to fetch git repository`) until the same fetch ran from a shell.
+#
 # Repair of a FAIL, in a detached worktree (the diff must be hash lines only):
 #   XDG_CACHE_HOME=$(mktemp -d) nix flake lock --override-input <node> '<original>'
 set -euo pipefail
