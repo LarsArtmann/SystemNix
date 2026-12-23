@@ -1,3 +1,9 @@
+## Status of the deploy-log triage session: both changes live, the offsite Borg seed running for the first time in eleven nights, a wrong claim of the session corrected; what was forgotten, what is left (2026-12-23 07:25)
+
+Report: [2026-12-23_07-25_triage-session-status-both-changes-live-offsite-borg-seed-running-first-time-in-eleven-nights-wrong-switch-claim-corrected-what-was-forgotten-full-status-self-review.md](./2026-12-23_07-25_triage-session-status-both-changes-live-offsite-borg-seed-running-first-time-in-eleven-nights-wrong-switch-claim-corrected-what-was-forgotten-full-status-self-review.md)
+
+The state of one session at 2026-12-23 07:25 on `d947f1fc1`: §31 of the post-deploy battery and the Borg job's `BORG_HOST_ID` are live since generation 1081 and printed their lines in two batteries; the timer's run of 06:30 is creating the first offsite archive since 2026-12-12 (in progress at 07:23, its end not read); the warning of §31 said a switch starts a stopped timer only when its unit changes, which the switch of 17:37 contradicts, corrected in `d947f1fc1`. Open: the end of the seed and the alert path of the failed nights, the mechanism of the switch, the Hydra token, two dangling secret references, three vHost readings, and three questions for the owner.
+
 ## The browser remote of the television: live on the set and run by the owner 25 times, the second wave live, the third in the tree, the dashboard served but never seen drawn; what was forgotten, what went wrong, what is next (2026-12-23 06:51)
 
 Report: [2026-12-23_06-51_tv-browser-remote-live-on-the-set-owner-ran-25-runs-second-wave-live-third-wave-in-tree-dashboard-never-seen-drawn-self-review-full-status.md](./2026-12-23_06-51_tv-browser-remote-live-on-the-set-owner-ran-25-runs-second-wave-live-third-wave-in-tree-dashboard-never-seen-drawn-self-review-full-status.md)
