@@ -138,7 +138,7 @@ in
     nssdb = "/mnt/lg/cache/webbrowser/chrome/nssdb"
     pristine = "/var/lib/webbrowser-pristine"
     machine.succeed(
-        "mkdir -p /var/lib/webosbrew/systemnix " + hook_dir + " /mnt/lg/cache/webbrowser/chrome " + pristine
+        "mkdir -p /var/lib/webosbrew/systemnix " + hook_dir + " " + nssdb + " " + pristine
     )
     machine.succeed("cp " + share + "/50-systemnix " + hook_dir + "/50-systemnix && chmod 755 " + hook_dir + "/50-systemnix")
     machine.succeed("cp " + share + "/dnsblockd-ca.pem " + ca_file + " && chmod 644 " + ca_file)
