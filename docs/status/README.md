@@ -1,3 +1,9 @@
+## The done prompt of the five-task window arrived an eighth time and met five reports of its own window: a verification-only pass over the landings of the window report at HEAD and on the host (generation 1083, unchanged since 13:16); band drift none recorded, no row minted
+
+Report: [2026-12-23_16-38_window-reverification-eighth-prompt-five-task-window-pi-dns-failover-drill-pma-gatus-checks-overview-vhost-pin-two-review-finding-fixes-landings-rechecked-at-head.md](./2026-12-23_16-38_window-reverification-eighth-prompt-five-task-window-pi-dns-failover-drill-pma-gatus-checks-overview-vhost-pin-two-review-finding-fixes-landings-rechecked-at-head.md)
+
+Skeleton committed first at 2026-12-23 16:38 CET, filled in place. The window of 2026-12-14 18:17 to 2026-12-22 06:34 (the rpi3-dns .53 drill, the PMA commit-failure and journald-staleness Gatus checks, the Overview vHost hosts pin, two review-finding fixes) was reported at 2026-12-22 07:40 and re-verified at 21:58, 12:05, 12:51 and 15:05; this pass re-reads each landing, the task's queue record and the journal, and mints nothing.
+
 ## The done prompt of the five-task window arrived a seventh time and met four reports of its own window: every landing of the window report green again at HEAD and on the host, which moved to generation 1083 at 13:16; band drift none recorded, no row minted; the sixth run's lease was released 28 minutes after its complete fill commit, and the record still reads 2 attempts of 3 (2026-12-23 15:05)
 
 Report: [2026-12-23_15-05_window-reverification-seventh-prompt-five-task-window-pi-dns-failover-drill-pma-gatus-checks-overview-vhost-pin-two-review-finding-fixes-landings-rechecked-at-head.md](./2026-12-23_15-05_window-reverification-seventh-prompt-five-task-window-pi-dns-failover-drill-pma-gatus-checks-overview-vhost-pin-two-review-finding-fixes-landings-rechecked-at-head.md)
