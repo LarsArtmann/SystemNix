@@ -69,7 +69,8 @@ NSSDB=/mnt/lg/cache/webbrowser/chrome/nssdb
 if [ -r "$CA" ] && [ -f "$NSSDB/cert9.db" ]; then
     want=$(openssl x509 -noout -fingerprint -sha256 -in "$CA" 2>/dev/null)
     have=$(certutil -L -a -d "sql:$NSSDB" -n dnsblockd-CA 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null)
-    if [ "$have" != "$want" ]; then
+    # A certificate that cannot be read is no reason to touch the database.
+    if [ -n "$want" ] && [ "$have" != "$want" ]; then
         [ -n "$have" ] && certutil -D -d "sql:$NSSDB" -n dnsblockd-CA
         certutil -A -d "sql:$NSSDB" -n dnsblockd-CA -t 'C,,' -i "$CA"
         chown "$(stat -c '%u:%g' "$NSSDB")" "$NSSDB/cert9.db" "$NSSDB/key4.db"
