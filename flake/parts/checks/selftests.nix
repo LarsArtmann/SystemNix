@@ -3598,7 +3598,7 @@
             trimmer = lib.getExe (host.pkgs.writeShellApplication {
               name = "pocket-id-secret-trim";
               runtimeInputs = [ host.pkgs.coreutils ];
-              text = builtins.readFile ${root}/scripts/pocket-id-secret-trim.sh;
+              text = builtins.readFile (root + "/scripts/pocket-id-secret-trim.sh");
             });
           in
           assert guardEntry != null;

@@ -2397,7 +2397,7 @@ run_case dnssinglelabel gate-unwired dnsblockd-single-label-gate fail 'no longer
   'sed:modules/nixos/services/dns-blocker.nix:s|bash \${../../../scripts/lib/dns-blocker-single-label-gate\.sh} \\|true #|'
 eval_case dnssinglelabel allowlist-key-with-dot fail 'services.dns-blocker.singleLabelKeys: every key must be one label without a dot' \
   'sed:modules/nixos/services/dns-blocker.nix:s|^            broadcasthost = "kept:|"be.example" = "a key with a dot";\n            broadcasthost = "kept:|'
-eval_case dnssinglelabel allowlist-reason-empty fail 'dns-blocker.singleLabelKeys.sex. is not of type .nonEmptyStr.' \
+eval_case dnssinglelabel allowlist-reason-empty fail 'dns-blocker.singleLabelKeys.sex. is not of type .non-empty string.' \
   'sed:modules/nixos/services/dns-blocker.nix:s|^            sex = "kept.*$|            sex = "";|'
 
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="

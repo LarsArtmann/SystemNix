@@ -47,6 +47,57 @@ let
   # site this test asks for a missing path.
   notFoundMarker = "No service at this address";
 
+  # Every error route of the REAL render (the Caddyfile of evo-x2) carries
+  # the edge's security headers, and the frame policy of its site follows it
+  # there (eval level; the VM below asserts the same on the wire for the
+  # knowledge site, the catch-alls and the gateway-down 502). A handle_errors
+  # route runs outside the site's directive chain, so until 2026-12-23 its
+  # answers carried `server: Caddy` and none of the five headers.
+  errorRouteProblems =
+    let
+      caddyfile = inputs.self.nixosConfigurations.evo-x2.config.services.caddy.configFile.text;
+      # One pass over the lines: the brace-balanced blocks that open with
+      # handle_errors (each now holds a nested header block).
+      step =
+        state: line:
+        let
+          inherit (state) depth block acc;
+          chars = lib.stringToCharacters line;
+          opens = lib.length (lib.filter (c: c == "{") chars);
+          closes = lib.length (lib.filter (c: c == "}") chars);
+          depth' = depth + opens - closes;
+        in
+        if builtins.match "[ 	]*handle_errors[^
+]*\\{" line != null then
+          { depth = depth'; block = [ line ]; acc = acc; }
+        else if block != [ ] then
+          if depth' == 0 then
+            { depth = 0; block = [ ]; acc = acc ++ [ (lib.concatStringsSep "\n" (block ++ [ line ])) ]; }
+          else
+            { depth = depth'; block = block ++ [ line ]; acc = acc; }
+        else
+          { depth = depth'; block = [ ]; acc = acc; };
+      blocks = (lib.foldl' step { depth = 0; block = [ ]; acc = [ ]; } (lib.splitString "\n" caddyfile)).acc;
+      five = [
+        "Strict-Transport-Security"
+        "X-Content-Type-Options"
+        "Referrer-Policy"
+        "Permissions-Policy"
+        "-Server"
+      ];
+      framed = lib.filter (b: lib.hasInfix "frame-ancestors" b) blocks;
+      plain = lib.filter (b: !lib.hasInfix "frame-ancestors" b) blocks;
+    in
+    lib.optional (blocks == [ ]) "no handle_errors block in the Caddyfile of evo-x2"
+    ++ lib.optional (framed == [ ]) "no error route of a framed site (the render lost its frameAncestors site)"
+    ++ lib.concatMap (b: lib.optional (!lib.all (h: lib.hasInfix h b) five) "an error route lacks one of the five security headers:\n${b}") blocks
+    ++ lib.concatMap (b: lib.optional (lib.hasInfix "X-Frame-Options" b) "the error route of a framed site puts X-Frame-Options back:\n${b}") framed
+    ++ lib.concatMap (
+      b: lib.optional (!lib.hasInfix ''X-Frame-Options "SAMEORIGIN"'' b) "an unframed error route lacks X-Frame-Options SAMEORIGIN:\n${b}"
+    ) plain;
+  errorRoutesPin =
+    if errorRouteProblems == [ ] then "" else throw "caddy error routes (evo-x2 render):\n${lib.concatStringsSep "\n---\n" errorRouteProblems}";
+
   # Throwaway CA standing in for the sops'd dnsblockd CA (caddy-mint
   # fixture); installed over the mock-sops placeholders before the mint runs.
   caFixture = pkgs.runCommand "dnsblockd-test-ca" { nativeBuildInputs = [ pkgs.openssl ]; } ''
@@ -194,6 +245,7 @@ in
     };
 
   testScript = ''
+    ${errorRoutesPin}
     machine.start()
     machine.wait_for_unit("mint-test-ca-fixture.service")
     machine.wait_for_unit("mock-oauth2-proxy.service")
@@ -218,6 +270,32 @@ in
         _, body = machine.execute("cat /tmp/kg-body")
         _, headers = machine.execute("cat /tmp/kg-headers")
         return code, body, headers
+
+    # The security headers of the edge on an error page. An error route runs
+    # outside the site's directive chain and carries its own header block
+    # (errorRouteHeaders in caddy.nix): until 2026-12-23 every error answer
+    # carried `server: Caddy` and none of the five (measured in this VM on
+    # 2026-12-20 and on the live edge on generation 1084).
+    def assert_error_headers(label, headers):
+        lines = {}
+        for line in headers.splitlines():
+            name, sep, value = line.partition(":")
+            if sep:
+                lines[name.strip().lower()] = value.strip()
+        for name in (
+            "strict-transport-security",
+            "x-content-type-options",
+            "x-frame-options",
+            "referrer-policy",
+            "permissions-policy",
+        ):
+            assert name in lines, label + ": the error page lacks the header " + name + ":\n" + headers
+        assert lines["strict-transport-security"].startswith("max-age="), label + ": HSTS: " + headers
+        assert lines["x-content-type-options"] == "nosniff", label + ": nosniff: " + headers
+        assert lines["x-frame-options"] == "SAMEORIGIN", label + ": frame policy: " + headers
+        assert lines["referrer-policy"] == "strict-origin-when-cross-origin", label + ": referrer policy: " + headers
+        assert "server" not in lines, label + ": the error page still names the server:\n" + headers
+        print(label + " response headers:\n" + headers)
 
     # 1. Nothing runs for the service ------------------------------------
     # list-unit-files exits 1 when nothing matches, which is the wanted state.
@@ -251,9 +329,7 @@ in
     assert not_found_marker in body, "a missing path lacks the branded not-found page: " + body[:200]
     assert marker not in body, "a missing path answered the site's own index page under the 404"
     assert "fixture-index-page" not in body, "a missing path answered the site's own index page under the 404"
-    # Not asserted: which of the site's headers the error route carries. It
-    # runs outside the site's directive chain. The line is for the log.
-    print("knowledge.home.lan 404 response headers:\n" + headers)
+    assert_error_headers("knowledge.home.lan 404", headers)
 
     # 4. External client: the gateway decides, never the file_server ------
     machine.succeed("ip addr add 203.0.113.10/32 dev lo")
@@ -267,7 +343,7 @@ in
     code, body, headers = fetch("knowledge.home.lan", source="203.0.113.10")
     assert code[0] == "5", "external + gateway down must answer an error status, got " + code
     assert marker not in body, "DEAD GATEWAY SERVED THE PROTECTED PAGE (code " + code + ")"
-    print("knowledge.home.lan gateway-down response headers:\n" + headers)
+    assert_error_headers("knowledge.home.lan gateway-down " + code, headers)
 
     # 5. The LAN bypass never needed the gateway --------------------------
     code, body, _ = fetch("knowledge.home.lan")
@@ -289,6 +365,6 @@ in
         assert code == "404", host + " /missing.html answered " + code
         assert not_found_marker in body, host + " /missing.html lacks the branded not-found page: " + body[:200]
         assert marker not in body, host + " /missing.html answered the knowledge index under the 404"
-        print(host + " 404 response headers:\n" + headers)
+        assert_error_headers(host + " 404", headers)
   '';
 }
