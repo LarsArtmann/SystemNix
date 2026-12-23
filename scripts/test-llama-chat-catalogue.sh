@@ -131,8 +131,8 @@ run_case() {
   out="$(
     bash -c '
       set -uo pipefail
-      : > "$WORK/curl-n"
       LIB="$1" LISTING="$2" EXECSTART="$3" UNITS="$4" PORT_LLAMA_CHAT="$5" WORK="$6" EXECPRE="$7"
+      : > "$WORK/curl-n"
       [ -z "$8" ] || PATH="$8"
       report_pass() { printf "VERDICT=pass %s\n" "$*"; }
       report_fail() { printf "VERDICT=fail %s\n" "$*"; }
