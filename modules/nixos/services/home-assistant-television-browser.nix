@@ -328,6 +328,8 @@ _: {
             values = [whole(value, "dx" if index == 0 else "dy", VALUE_LIMIT) for index, value in enumerate(arguments[:wanted])]
             if command == "move" and values == [0, 0]:
                 raise argparse.ArgumentTypeError("a move of 0 0 moves nothing: give a direction")
+            if command == "scroll" and values == [0, 0]:
+                raise argparse.ArgumentTypeError("a scroll of 0 0 scrolls nothing: give a direction (up is positive, down is negative)")
             times = count(arguments[wanted]) if len(arguments) > wanted else 1
             return [TEMPLATES[command].format(*values)] * times
 
