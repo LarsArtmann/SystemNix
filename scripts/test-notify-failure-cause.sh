@@ -169,6 +169,8 @@ television-dashboard.service: Consumed 1min 46s CPU time"
 Started x.
 
 Stopping x...
+x.service: Control process exited, code=exited, status=1/FAILURE
+x.service: Failed with result 'exit-code'.
 x.service: Deactivated successfully.
 Stopped x.
 x.service: Consumed 5s CPU time'
@@ -279,7 +281,7 @@ mutate() { # mutate <name> <sed expression> <text the failing leg's line carries
     sed 's/^/    /' "$log" >&2
   fi
 }
-mutate "systemd-exit-line" 's/|Main process exited)/)/' "systemd's lines are not the cause"
+mutate "systemd-exit-line" 's/|Main process exited|Control process exited|Job for |Dependenc)/)/' "systemd's lines are not the cause"
 mutate "first-line" '0,/tail -n 1 || true)"/s//head -n 1 || true)"/' "the last of two lines that say why"
 mutate "no-fail-closed" '/REDACT_PROGRAM:-}" \] || return 0/d' "leg 9"
 mutate "wide-cut" 's/cut -c1-200/cut -c1-400/' "200 characters at most"
