@@ -44,6 +44,10 @@ type Options struct {
 	Font string
 	// Static holds index.html, app.css, app.js and mark.svg at its root.
 	Static fs.FS
+	// Stop is closed when the service is told to stop. It ends every open
+	// event stream, so the server shuts down without waiting for a page to
+	// let go of its connection. Nil is a stop that never comes.
+	Stop   <-chan struct{}
 	Logger *slog.Logger
 }
 
@@ -68,6 +72,7 @@ type Server struct {
 	font     []byte
 	logger   *slog.Logger
 	static   fs.FS
+	stop     <-chan struct{}
 	hub      hub
 	counters counters
 }
@@ -129,6 +134,7 @@ func New(options Options) (http.Handler, *Server, error) {
 		origin:  options.Origin,
 		logger:  logger,
 		static:  options.Static,
+		stop:    options.Stop,
 		hub:     hub{sinks: map[chan []byte]struct{}{}},
 	}
 	if options.Font != "" {
@@ -314,6 +320,8 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-r.Context().Done():
+			return
+		case <-s.stop:
 			return
 		case <-still.C:
 			if _, err := fmt.Fprint(w, ": still here\n\n"); err != nil {

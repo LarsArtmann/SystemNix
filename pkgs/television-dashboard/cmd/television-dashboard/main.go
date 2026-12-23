@@ -35,7 +35,8 @@ import (
 	"github.com/larsartmann/systemnix/television-dashboard/internal/weather"
 )
 
-// The deadline of one request, over what the poller's cadence says.
+// shutdownTimeout is how long a stop waits for the last connection to end
+// by itself; the unit gives the stop ninety seconds.
 const shutdownTimeout = 5 * time.Second
 
 type settings struct {
@@ -148,6 +149,10 @@ func run(arguments []string) error {
 		Weather:       s.weatherEvery,
 		Timeout:       s.timeout,
 	}, logger)
+	// A signal stops the service: the poller ends on it, and so does every
+	// event stream a page holds.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	handler, screen, err := server.New(server.Options{
 		File:    file,
 		Current: tracker.Current,
@@ -155,14 +160,13 @@ func run(arguments []string) error {
 		Origin:  s.origin,
 		Font:    s.fontFile,
 		Static:  page.Files,
+		Stop:    ctx.Done(),
 		Logger:  logger,
 	})
 	if err != nil {
 		return err
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	var running sync.WaitGroup
 	running.Add(1)
 	go func() {
@@ -193,8 +197,12 @@ func run(arguments []string) error {
 	logger.Info("shutting down")
 	shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
+	// The streams ended at the stop. A connection that is still open when
+	// the deadline passes is closed, not waited for: a stop that was asked
+	// for is not a failure of the service.
 	if err := httpServer.Shutdown(shutdown); err != nil {
-		return fmt.Errorf("shutting down: %w", err)
+		logger.Warn("connections were still open at the end of the stop's deadline; closing them", "after", shutdownTimeout.String(), "err", err)
+		_ = httpServer.Close()
 	}
 	running.Wait()
 	return nil
