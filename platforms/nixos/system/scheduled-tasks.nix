@@ -343,11 +343,9 @@ in
                     esac
                     result="$(systemctl show "$unit" -p Result --value 2>/dev/null || true)"
                     status="$(systemctl show "$unit" -p ExecMainStatus --value 2>/dev/null || true)"
-                    case "$result" in
-                    '' | success)
+                    if [ -z "$result" ] || [ "$result" = success ]; then
                       return 0
-                      ;;
-                    esac
+                    fi
                     printf '%s %s' "$result" "''${status:-?}"
                   }
 
