@@ -44,21 +44,24 @@ last_byte() {
   tail -c 1 -- "$1" | od -An -tx1 | tr -d '[:space:]'
 }
 
+# Fails on its own: a caller may run it inside an `if`, where `set -e` is off.
 trim_file() {
-  local file=$1 stamp size name
+  local file=$1 stamp size name cut=0
   [ -f "$file" ] || return 0
   [ "$(last_byte "$file")" = "0a" ] || return 0
-  size=$(stat -c %s -- "$file")
+  size=$(stat -c %s -- "$file") || die "cannot read the size of $file"
   name=$(basename -- "$file")
   if [ "$size" -le 1 ]; then
     warn "$name holds nothing but a newline: not a secret, left alone"
     return 0
   fi
-  stamp=$(stat -c %y -- "$file")
+  stamp=$(stat -c %y -- "$file") || die "cannot read the time of $file"
   while [ "$(last_byte "$file")" = "0a" ] && [ "$(stat -c %s -- "$file")" -gt 1 ]; do
-    truncate -s -1 -- "$file"
+    truncate -s -1 -- "$file" || die "cannot trim $name"
+    cut=$((cut + 1))
+    [ "$cut" -lt "$size" ] || die "$name still ends in a newline after $cut cuts"
   done
-  touch -d "$stamp" -- "$file"
+  touch -d "$stamp" -- "$file" || die "cannot restore the time of $name"
   log "trimmed trailing newline: $name ($size bytes, now $(stat -c %s -- "$file"))"
 }
 
@@ -76,6 +79,13 @@ if [ "${1:-}" = "selftest" ]; then
   fail() {
     echo "$SELF_NAME: selftest: FAIL: $*" >&2
     exit 1
+  }
+  # The file's bytes as a string, trailing newlines included.
+  bytes() {
+    local got
+    got=""
+    IFS= read -r -d '' got < "$1" || true
+    printf '%s' "$got"
   }
   scratch=$(mktemp -d)
   trap 'rm -rf "$scratch"' EXIT
@@ -101,14 +111,13 @@ if [ "${1:-}" = "selftest" ]; then
 
   before_inode=$(stat -c %i -- "$dir/one-lf")
   before_mtime=$(stat -c %y -- "$dir/one-lf")
-
-  out=$(trim_dir "$dir")
-  err=$(trim_dir "$dir" 2>&1 1>&3 3>&- || fail "second run failed") || fail "second run failed"
+  out=$(trim_dir "$dir" 2>"$scratch/first.err")
+  err=$(cat "$scratch/first.err")
 
   # One newline, several newlines, and a newline after an interior one: the secret alone remains.
-  [ "$(cat "$dir/one-lf")" = "s3cr3t-A" ] || fail "one-lf: content is not the secret alone"
-  [ "$(cat "$dir/many-lf")" = "s3cr3t-B" ] || fail "many-lf: content is not the secret alone"
-  [ "$(cat "$dir/interior-lf"; printf x)" = $'line-one\nline-twox' ] || fail "interior-lf: interior newline lost or trailing one kept"
+  [ "$(bytes "$dir/one-lf")" = "s3cr3t-A" ] || fail "one-lf: content is not the secret alone"
+  [ "$(bytes "$dir/many-lf")" = "s3cr3t-B" ] || fail "many-lf: content is not the secret alone"
+  [ "$(bytes "$dir/interior-lf")" = $'line-one\nline-two' ] || fail "interior-lf: interior newline lost or trailing one kept"
 
   # In place: same inode, same mode, same modification time to the nanosecond.
   [ "$(stat -c %i -- "$dir/one-lf")" = "$before_inode" ] || fail "one-lf: inode changed"
@@ -117,21 +126,25 @@ if [ "${1:-}" = "selftest" ]; then
 
   # Untouched: newline-free, newline-only, empty, hidden, nested.
   [ "$(stat -c '%s %y' -- "$dir/no-lf")" = "8 $fixed" ] || fail "no-lf: a newline-free file was touched"
-  [ "$(last_byte "$dir/only-lf")" = "0a" ] && [ "$(stat -c %s -- "$dir/only-lf")" -eq 1 ] || fail "only-lf: emptied"
+  [ "$(last_byte "$dir/only-lf")" = "0a" ] || fail "only-lf: changed"
   [ "$(stat -c %s -- "$dir/empty")" -eq 0 ] || fail "empty: changed"
   [ "$(stat -c %s -- "$dir/.secret.client.AbC123")" -eq 2 ] || fail "hidden temp file: changed"
   [ "$(stat -c %s -- "$dir/subdir/nested")" -eq 2 ] || fail "nested file: changed"
 
-  # The report names exactly the trimmed files.
+  # The report names exactly the trimmed files, with their byte counts.
   [ "$(printf '%s\n' "$out" | grep -c 'trimmed trailing newline: ')" -eq 3 ] || fail "report names not exactly three files: $out"
   printf '%s\n' "$out" | grep -q 'trimmed trailing newline: one-lf (9 bytes, now 8)' || fail "report lacks the byte counts: $out"
-  printf '%s\n' "$out" | grep -q 'only-lf' && fail "report names a file that was not trimmed"
-  printf '%s\n' "$err" | grep -q 'WARN: only-lf holds nothing but a newline' || fail "the newline-only file is not named in a warning"
+  if printf '%s\n' "$out" | grep -q 'only-lf'; then
+    fail "report names a file that was not trimmed: $out"
+  fi
+  printf '%s\n' "$err" | grep -q 'WARN: only-lf holds nothing but a newline' || fail "the newline-only file is not named in a warning: $err"
 
   # Idempotent: a second run trims nothing and changes no time.
+  out=$(trim_dir "$dir" 2>"$scratch/second.err")
   [ -z "$out" ] || fail "second run trimmed again: $out"
+  [ "$(stat -c %y -- "$dir/one-lf")" = "$before_mtime" ] || fail "second run changed a time"
 
-  # A file that cannot be written fails the run.
+  # A file that cannot be written fails the run and is named.
   if [ "$(id -u)" -ne 0 ]; then
     printf 's3cr3t-D\n' >"$dir/blocked"
     chmod 444 "$dir/blocked"
@@ -141,16 +154,18 @@ if [ "${1:-}" = "selftest" ]; then
     grep -q 'blocked' "$scratch/blocked.err" || fail "the unwritable file is not named in the error"
   fi
 
-  # Usage and a missing directory.
-  trim_dir "$scratch/missing" 2>/dev/null && fail "a missing directory is not an error"
-  if bash "$0" 2>"$scratch/usage.err"; then
-    fail "a call without arguments must fail"
+  # A missing directory, and the usage errors.
+  if trim_dir "$scratch/missing" 2>"$scratch/missing.err"; then
+    fail "a missing directory is not an error"
   fi
-  [ "$?" -eq 2 ] || ... 
+  grep -q 'not a directory' "$scratch/missing.err" || fail "the missing directory is not named in the error"
+  rc=0
+  bash "$0" 2>"$scratch/usage.err" || rc=$?
+  [ "$rc" -eq 2 ] || fail "a call without arguments must exit 2, got $rc"
   grep -q 'usage:' "$scratch/usage.err" || fail "the usage error names no usage"
-  if bash "$0" a b 2>/dev/null; then
-    fail "a call with two arguments must fail"
-  fi
+  rc=0
+  bash "$0" a b 2>/dev/null || rc=$?
+  [ "$rc" -eq 2 ] || fail "a call with two arguments must exit 2, got $rc"
 
   echo "$SELF_NAME selftest OK"
   exit 0

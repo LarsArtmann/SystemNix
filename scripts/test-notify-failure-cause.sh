@@ -17,19 +17,22 @@
 #   of two lines that say why, the last one
 #   systemd's own lines about the unit are never the cause
 #   a line in the JSON log format is found the same way
-#   only systemd's lines, or blanks        -> empty
+#   only systemd's lines, or blanks        -> empty (Finished and Failed to start too)
+#   what the stop steps print after the run -> never the cause
 #   a journal without a line that says why -> its last line
 #   a journal that cannot be read          -> empty
 #   a secret in the line                   -> masked (the value never printed)
 #   no redaction program                   -> empty, and no error
 #   runs of blanks become one; 200 characters at most
 #   the journal is asked by unit name, the last 60 lines, messages only
-#   failure_state: exit-code 1, signal 15, running, auto-restart, nothing
+#   failure_state: exit 1, signal 15, timed out, start limit hit, a step
+#                   before the main command, running, auto-restart, nothing
 # Wiring pins: the call sites, the body, the redaction program's path, the
 # dry run, and the two runtime inputs in the toast's own list.
-# Four mutation legs prove the fixture can fail: systemd's exit line taken
-# for the cause, the first line taken instead of the last, the missing
-# program not failing closed, the cut widened past the toast.
+# Five mutation legs prove the fixture can fail: reading past the exit line
+# into the stop steps, systemd's Finished line taken for the cause, the
+# first line taken instead of the last, the missing program not failing
+# closed, the cut widened past the toast.
 #
 # usage: test-notify-failure-cause.sh <scheduled-tasks.nix> <redact.sed>
 set -uo pipefail
@@ -164,15 +167,16 @@ television-dashboard.service: Consumed 1min 46s CPU time"
   out="$(run_strict "$funcs" 'failure_cause y.service')" || bad "leg 4: the function did not end well"
   check "a line in the JSON log format" '{"time":"2026-12-23T01:00:01+01:00","level":"ERROR","msg":"apply: the set did not answer in 30 s"}' "$out"
 
-  # only systemd's lines and blanks
+  # only systemd's lines and blanks (the newer wording too: Finished, Failed to start)
   FIX_JOURNAL='
 Started x.
 
 Stopping x...
 x.service: Control process exited, code=exited, status=1/FAILURE
 x.service: Failed with result 'exit-code'.
-x.service: Deactivated successfully.
-Stopped x.
+x.service: Finished x.
+Failed to start x, the description of the unit.
+x.service: Triggering OnFailure= dependencies.
 x.service: Consumed 5s CPU time'
   out="$(run_strict "$funcs" 'failure_cause x.service')" || bad "leg 5: the function did not end well"
   check "only systemd lines and blanks: empty" '' "$out"
@@ -182,6 +186,16 @@ x.service: Consumed 5s CPU time'
 bye'
   out="$(run_strict "$funcs" 'failure_cause x.service')" || bad "leg 6: the function did not end well"
   check "a quiet journal gives its last line" 'bye' "$out"
+
+  # what the stop steps print after the run is not the cause, even when it
+  # says why (read on the host 2026-12-23: pim-sync prints "published
+  # metrics to" after systemd's exit line)
+  FIX_JOURNAL='the grant of the account expired at 03:00
+pim-sync.service: Main process exited, code=exited, status=1/FAILURE
+pim-sync: ERROR: the metrics could not be published
+pim-sync.service: Failed with result '"'"'exit-code'"'"'.'
+  out="$(run_strict "$funcs" 'failure_cause pim-sync.service')" || bad "leg 5b: the function did not end well"
+  check "a stop step's line is not the cause" 'the grant of the account expired at 03:00' "$out"
 
   # a journal that cannot be read
   FIX_JOURNAL='ERROR: never seen'
@@ -224,7 +238,7 @@ bye'
 
   # how the unit stands
   out="$(FIX_SUB=failed FIX_RESULT=exit-code FIX_STATUS=1 run_strict "$funcs" 'failure_state x.service')" || bad "leg 12: the function did not end well"
-  check "a failed unit" 'exit-code 1' "$out"
+  check "a failed unit" 'exit 1' "$out"
   out="$(FIX_SUB=failed FIX_RESULT=signal FIX_STATUS=15 run_strict "$funcs" 'failure_state x.service')" || bad "leg 13: the function did not end well"
   check "a killed unit" 'signal 15' "$out"
   out="$(FIX_SUB=running run_strict "$funcs" 'failure_state x.service')" || bad "leg 14: the function did not end well"
@@ -233,6 +247,12 @@ bye'
   check "a unit waiting for its restart" 'auto-restart' "$out"
   out="$(FIX_SUB=failed FIX_RESULT=success run_strict "$funcs" 'failure_state x.service')" || bad "leg 16: the function did not end well"
   check "a unit that ended well: nothing" '' "$out"
+  out="$(FIX_SUB=failed FIX_RESULT=exit-code FIX_STATUS=0 run_strict "$funcs" 'failure_state x.service')" || bad "leg 17: the function did not end well"
+  check "a unit that failed around its main command" 'a step before the main command failed' "$out"
+  out="$(FIX_SUB=failed FIX_RESULT=timeout FIX_STATUS=1 run_strict "$funcs" 'failure_state x.service')" || bad "leg 18: the function did not end well"
+  check "a unit that ran out of time" 'timed out' "$out"
+  out="$(FIX_SUB=failed FIX_RESULT=start-limit-hit FIX_STATUS=0 run_strict "$funcs" 'failure_state x.service')" || bad "leg 19: the function did not end well"
+  check "a unit that hit its start limit" 'start limit hit' "$out"
   [ "$FAIL_CNT" = "$failed_before" ]
 }
 
@@ -260,6 +280,7 @@ awk '/"notify-failure@" = \{/ { on = 1 } /"notify-failure-p0@" = \{/ { on = 0 } 
 pin "journalctl in the toast's own list" 'pkgs.systemd' "$WORK/toast.nix"
 pin "sed in the toast's own list" 'pkgs.gnused' "$WORK/toast.nix"
 pin "grep in the toast's own list" 'pkgs.gnugrep' "$WORK/toast.nix"
+pin "awk in the toast's own list" 'pkgs.gawk' "$WORK/toast.nix"
 
 # ── Mutation legs: the same legs against a planted defect ───────────────
 # The mutant's failures are counted inside a subshell, never as ours.
@@ -281,7 +302,8 @@ mutate() { # mutate <name> <sed expression> <text the failing leg's line carries
     sed 's/^/    /' "$log" >&2
   fi
 }
-mutate "systemd-exit-line" 's/|Main process exited|Control process exited|Job for |Dependenc)/)/' "systemd's lines are not the cause"
+mutate "read-past-the-exit-line" 's/ { exit } { print }/ { print }/' "a stop step's line is not the cause"
+mutate "finished-line" 's/|Finished |Failed with result/|Failed with result/' "only systemd lines and blanks: empty"
 mutate "first-line" '0,/tail -n 1 || true)"/s//head -n 1 || true)"/' "the last of two lines that say why"
 mutate "no-fail-closed" '/REDACT_PROGRAM:-}" \] || return 0/d' "leg 9"
 mutate "wide-cut" 's/cut -c1-200/cut -c1-400/' "200 characters at most"
