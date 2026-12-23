@@ -89,7 +89,7 @@ write_functions() { # -> both functions in $1, or fail
 FIXTURES="$WORK/fixtures.sh"
 cat >"$FIXTURES" <<'EOF'
 journalctl() {
-  JOURNAL_ARGS="$*"
+  printf '%s' "$*" >"$JOURNAL_ARGS_FILE"
   [ "${FIX_JOURNAL_RC:-0}" = 0 ] || return 1
   printf '%s\n' "$FIX_JOURNAL"
 }
@@ -103,6 +103,9 @@ systemctl() {
 }
 EOF
 export REDACT_PROGRAM="$REDACT"
+# The arguments of the journal read go through a file: a command
+# substitution is a subshell, and a variable set there stays there.
+export JOURNAL_ARGS_FILE="$WORK/journal-args"
 
 # run_strict <functions file> <shell code>: the code under the unit's mode.
 run_strict() {
@@ -126,7 +129,8 @@ check() { # check <leg> <expected> <actual>
 
 # ── The legs, against one module file ───────────────────────────────────
 run_legs() {
-  local funcs="$WORK/functions.sh" out
+  local funcs="$WORK/functions.sh" out failed_before
+  failed_before="$FAIL_CNT"
   write_functions "$funcs" || return 1
 
   # the line that says why beats a later quiet line
@@ -212,8 +216,9 @@ bye'
 
   # the journal is asked by unit name, the last 60 lines, messages only
   FIX_JOURNAL='ERROR: cause'
-  out="$(run_strict "$funcs" 'JOURNAL_ARGS=; failure_cause the-unit.service >/dev/null; printf "%s" "$JOURNAL_ARGS"')" || bad "leg 11: the function did not end well"
-  check "the journal read" '-u the-unit.service -n 60 -o cat --no-pager' "$out"
+  : >"$JOURNAL_ARGS_FILE"
+  run_strict "$funcs" 'failure_cause the-unit.service >/dev/null' || bad "leg 11: the function did not end well"
+  check "the journal read" '-u the-unit.service -n 60 -o cat --no-pager' "$(cat "$JOURNAL_ARGS_FILE")"
 
   # how the unit stands
   out="$(FIX_SUB=failed FIX_RESULT=exit-code FIX_STATUS=1 run_strict "$funcs" 'failure_state x.service')" || bad "leg 12: the function did not end well"
@@ -226,6 +231,7 @@ bye'
   check "a unit waiting for its restart" 'auto-restart' "$out"
   out="$(FIX_SUB=failed FIX_RESULT=success run_strict "$funcs" 'failure_state x.service')" || bad "leg 16: the function did not end well"
   check "a unit that ended well: nothing" '' "$out"
+  [ "$FAIL_CNT" = "$failed_before" ]
 }
 
 run_legs "$MODULE"
