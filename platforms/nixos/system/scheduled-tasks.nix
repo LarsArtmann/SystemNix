@@ -313,7 +313,7 @@ in
                     local unit="$1" line noise
                     # systemd's own lines about the unit carry the unit's
                     # name and a colon in front.
-                    noise='^([A-Za-z0-9@._-]+: )?(Scheduled restart|Started |Starting |Stopped |Stopping |Failed with result|Deactivated successfully|Consumed |Main process exited)'
+                    noise='^([A-Za-z0-9@._-]+: )?(Scheduled restart|Started |Starting |Stopped |Stopping |Failed with result|Deactivated successfully|Consumed |Main process exited|Control process exited|Job for |Dependenc)'
                     line="$(journalctl -u "$unit" -n 60 -o cat --no-pager 2>/dev/null |
                       grep -v -E "$noise" |
                       grep -E -i '(^|[^a-z])(error|fatal|panic|fail(ailed|ure|s)?|cannot|unable|refused|denied|timeout|timed out|no such|not found|unreachable|deadline|invalid|warn(ing)?)' |
