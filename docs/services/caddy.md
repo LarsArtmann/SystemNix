@@ -94,14 +94,15 @@ entries with a static root behind Layer 2, which render no handler) was
 answered with the site's own index page under the 404 (live 2026-12-12:
 7076 and 156882 bytes, each equal to the site's index).
 
-Since 2026-12-20 (in tree, live from the next deploy) the handler is
+Since 2026-12-20 the handler is
 rendered once, `notFoundRoute` in caddy.nix beside `serverErrorRoute`, with
 `root *` inside the block; both catch-alls, `staticVHost` and the timers vHost
 use it. Pins: `checks.cloud-domain` refuses a catch-all whose 404 block
 declares no root, and the VM test `knowledge-graph-vm` requires the branded
 page, and the absence of the site's index, for a missing path on the knowledge
 site, on both catch-alls and on the cloud mirror. Both were shown red on the
-module before the fix.
+module before the fix. It is live: the branded page answered on generation
+1084 (2026-12-23).
 
 Since 2026-12-23 (in tree, live from the next deploy) the error routes carry
 their own header block. `errorRouteHeaders` in caddy.nix renders
