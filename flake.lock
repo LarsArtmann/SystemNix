@@ -6968,7 +6968,7 @@
       },
       "locked": {
         "lastModified": 1797869103,
-        "narHash": "sha256-H/NO6VwnKoW4ccyb68Gn0WfDp5kpB/YjtIpE7FOpqOA=",
+        "narHash": "sha256-c3hhFsKI7s71wjuGMoBNJlO/c6fhcPfuQXWritrJ4yk=",
         "owner": "LarsArtmann",
         "repo": "nix-email",
         "rev": "63ba366ad2da02a44a2f4dae3d0cb74baab3658f",
