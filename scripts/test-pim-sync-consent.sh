@@ -834,7 +834,7 @@ check "exit 0" test "$rc" -eq 0
 check "four copies restored" test "$(count ': restored ')" -eq 4
 check "the summary says 4 of 4" grep -q '4 of 4 token files restored' "$log"
 for n in "${reseed_names[@]}"; do
-  check "$n byte-equals what sops holds" cmp -s "$sandbox/reseed/plain.tmp" "$cur_tokens_dir/$n" _needs_value_
+  check "$n byte-equals what sops holds" cmp -s <(jq -j --arg key "${reseed_key[$n]}" '.[$key]' "$sandbox/reseed/plain.json") "$cur_tokens_dir/$n"
   check "$n has mode 600" test "$(stat -c '%a' "$cur_tokens_dir/$n")" = "600"
 done
 check "no token value reached the output" test "$(grep -c "fake-$reseed_nonce" "$log" || true)" -eq 0
