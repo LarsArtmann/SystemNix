@@ -23,7 +23,7 @@
 #   a journal without a line that says why -> its last line
 #   a journal that cannot be read          -> empty
 #   a secret in the line                   -> masked (the value never printed)
-#   no redaction program                   -> empty, and no error
+#   no redaction program                   -> shows nothing, and says so in the journal
 #   runs of blanks become one; 200 characters at most
 #   the journal is asked by unit name, the last 60 lines, messages only
 #   failure_state: exit 1, signal 15, timed out, start limit hit, a step
@@ -105,8 +105,13 @@ systemctl() {
   *) return 1 ;;
   esac
 }
+# logger keeps its text and nothing reaches a journal.
+logger() { cat >"$LOGGER_FILE"; }
 EOF
 export REDACT_PROGRAM="$REDACT"
+export UNIT="x.service"
+export LOGGER_FILE="$WORK/logger-text"
+: >"$LOGGER_FILE"
 # The arguments of the journal read go through a file: a command
 # substitution is a subshell, and a variable set there stays there.
 export JOURNAL_ARGS_FILE="$WORK/journal-args"
@@ -228,10 +233,20 @@ pim-sync.service: Failed with result '"'"'exit-code'"'"'.'
     ;;
   esac
 
-  # no redaction program: empty, and no error
+  # no redaction program: nothing is shown, the function ends well, and
+  # the journal says that the cause is withheld (the toast that says
+  # nothing without a word is the class of 2026-12-21 and 22)
   FIX_JOURNAL='ERROR: the cause is here'
+  : >"$LOGGER_FILE"
   out="$(REDACT_PROGRAM= run_strict "$funcs" 'failure_cause x.service')" || bad "leg 9: the function did not end well without the program"
-  check "no redaction program: empty" '' "$out"
+  check "leg 9: no redaction program shows nothing" '' "$out"
+  check "leg 9: no redaction program is said in the journal" 'the cause of x.service is withheld: this host has no redaction program' "$(tr -d '\n' <"$LOGGER_FILE")"
+
+  # with the program nothing is written to the journal by this function
+  : >"$LOGGER_FILE"
+  FIX_JOURNAL='ERROR: the cause is here'
+  run_strict "$funcs" 'failure_cause x.service' >/dev/null || bad "leg 9b: the function did not end well"
+  check "leg 9b: with the program the journal gets nothing from this function" '' "$(cat "$LOGGER_FILE")"
 
   # blanks become one, and 200 characters at most
   FIX_JOURNAL="ERROR:$(printf '\t\t')tabbed   blanks $(head -c 400 /dev/zero | tr '\0' x)"
@@ -282,6 +297,12 @@ pin "the cause goes into the body" 'BODY="$BODY: $CAUSE"'
 pin "the state goes into the body" 'BODY="$BODY [$STATE]"'
 pin "the redaction program is set for the script" 'REDACT_PROGRAM="${redactProgram}"'
 pin "the program is the one of the fleet" 'hooks/redact.sed'
+# The inputs of a real host reach a module through its arguments, those of
+# a bare test host through `_module.args`: both are read (2026-12-23: the
+# second alone left the program empty on evo-x2 while the VM test passed).
+pin "the inputs are read from the module arguments first" 'if moduleArgs ? inputs then'
+pin "the inputs are read from _module.args second" 'config._module.args ? inputs'
+pin "a host that renders the toast must have the program" 'assertion = redactProgram != "";'
 pin "the dry run" 'NOTIFY_FAILURE_DRY_RUN'
 pin "the body goes to the journal through stdin" "printf '%s\\n' \"\$BODY\" | logger -t \"\$UNIT\" -p user.err"
 # The two runtime inputs must sit in the toast's list, not the page's.
@@ -314,7 +335,8 @@ mutate() { # mutate <name> <sed expression> <text the failing leg's line carries
 mutate "read-past-the-exit-line" 's/ { exit } { print }/ { print }/' "a stop step's line is not the cause"
 mutate "finished-line" 's/|Finished |Failed with result/|Failed with result/' "a unit that ended well: empty"
 mutate "first-line" '0,/tail -n 1 || true)"/s//head -n 1 || true)"/' "the last of two lines that say why"
-mutate "no-fail-closed" '/REDACT_PROGRAM:-}" \] || return 0/d' "leg 9"
+# The guard is the whole if block: five lines from the test of the program.
+mutate "no-fail-closed" '/if \[ -z "..\${REDACT_PROGRAM:-}" \]; then/,+4d' "leg 9"
 mutate "wide-cut" 's/cut -c1-200/cut -c1-400/' "200 characters at most"
 
 echo "PASS: $PASS_CNT  FAIL: $FAIL_CNT (legs against the module: $LEGS_FAILED failed)"

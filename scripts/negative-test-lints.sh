@@ -2325,6 +2325,22 @@ eval_case haoverview unknown-dashboard fail 'the Overview has a shortcut to a pa
 eval_case haoverview-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant.nix:s|^      # Nix adds and sets, it never removes: a declared tile or shortcut$|      # Nix adds and sets, it never removes (control): a declared tile or shortcut|'
 
+# ── the cause of the failure toast (notify-failure@) has its mask ──────────
+# The toast quotes a line of the failed unit's journal and masks it with the
+# redaction program of the crush-config input. Without that program the toast
+# says "failed" and nothing else (22 such toasts on 2026-12-21 and 22), and
+# nothing fails: on 2026-12-23 the first version read evo-x2's inputs from a
+# place the module system never puts them, the VM test passed, and only a dry
+# run of the built script on the host showed the empty program. The assertion
+# in the module makes the eval fail instead. Read the control first: a fail
+# leg passes on any eval failure that carries its marker.
+eval_case toastcause inputs-unread fail 'the failure toast of this host has no redaction program' \
+  'sed:platforms/nixos/system/scheduled-tasks.nix:s|if moduleArgs ? inputs then|if false then|'
+eval_case toastcause input-missing fail 'the failure toast of this host has no redaction program' \
+  'sed:platforms/nixos/system/scheduled-tasks.nix:s|flakeInputs ? crush-config|flakeInputs ? crush-config-absent|'
+eval_case toastcause-control comment-control pass '' \
+  'sed:platforms/nixos/system/scheduled-tasks.nix:s|^  # journal line can carry an argument that is a secret. A host without$|  # journal line can carry an argument that is a secret (control). A host without|'
+
 # ── television browser remote: the 2026-12-21 module home-assistant-television-browser ──
 # Pure-eval contract: the remote needs the pairing module (it reads the key of
 # Home Assistant's pairing record and sends through its media player), and its
