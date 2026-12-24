@@ -277,7 +277,8 @@ fake_cell() {
 # it is, so that a line break inside one is a line of its own. Without a
 # table the phone keeps the provider from adb. A column named in
 # <table>.refused-columns is refused on its own; one named in <table>.short
-# loses its last row; a table named in records-stall.txt says nothing.
+# loses its last row; a table named in records-stall.txt says nothing; with
+# <table>.cut-after every column of the table after that one is not answered.
 content() {
   local uri="" projection="" name="" table="" line column index=-1 limit n out
   local -a names=() rows=() cells=()
@@ -315,6 +316,10 @@ content() {
   mapfile -t rows < <(tail -n +2 "$table")
   if [ -n "$projection" ]; then
     column=${projection#_id:}
+    n=$(cat "$cfg/records/$name.answered" 2>/dev/null || echo 0)
+    n=$((n + 1))
+    echo "$n" >"$cfg/records/$name.answered"
+    if [ -f "$cfg/records/$name.cut-after" ] && [ "$n" -gt "$(cat "$cfg/records/$name.cut-after")" ]; then return 0; fi
     for index in "${!names[@]}"; do
       if [ "${names[$index]}" = "$column" ]; then break; fi
     done
@@ -1226,15 +1231,16 @@ case_apks() {
 # cell are a line break, a tab and a backslash in the value, as the tool
 # writes them into its TSV, so the table with its pipes turned into tabs is
 # the TSV the case expects. The first row holds a name shaped like a column
-# inside a value; the second one a line that looks like the start of a row
-# with a wrong number and an id of the table; the third one a line with the
+# inside a value. The second one holds two lines that look like the start of
+# a row: one with a wrong number and an id of the table, one with the id of
+# no row and the table's second column. The third one holds a line with the
 # right number and an id the table does not have.
 make_records() {
   mkdir -p "$1"
   cat >"$1/sms.table" <<'TABLE'
 _id|address|body|date
 1|+49 170 1234567|Hello there, how are you date=, note=5|1700000000000
-2|Alice|first line\nsecond line\nRow: 9 _id=3, body=not a row|1700000001000
+2|Alice|first line\nsecond line\nRow: 9 _id=3, body=not a row\nRow: 1 _id=77, address=not a row either|1700000001000
 3|Bob|see , body= inside and tab\there, then\nRow: 3 _id=99, body=still not a row|null
 4|Carol|last|1700000003000
 TABLE
@@ -1258,7 +1264,7 @@ case_records() {
   expect_same "$DEST/records/sms.tsv" "$CASE_DIR/sms.expected.tsv" "records/sms.tsv holds every value whole (a comma, a shape of a pair, a line break and a tab inside one)"
   tr '|' '\t' <"$CASE_DIR/records/calls.table" >"$CASE_DIR/calls.expected.tsv"
   expect_same "$DEST/records/calls.tsv" "$CASE_DIR/calls.expected.tsv" "records/calls.tsv too"
-  expect_eq "$(grep -c '^Row: ' "$DEST/records/sms.txt")" 6 "the whole answer is as it came: four rows and the two lines inside values that start with Row"
+  expect_eq "$(grep -c '^Row: ' "$DEST/records/sms.txt")" 7 "the whole answer is as it came: four rows and the three lines inside values that start with Row"
   file_has $'read\t4\t3\t0\tsms\t' "$DEST/_meta/records.tsv" "the list of tables says sms was read, four rows and three columns"
   file_has $'read\t2\t4\t0\tcalls\t' "$DEST/_meta/records.tsv" "and calls"
   file_has $'unreadable\t0\t0\t-\tmms\tError while accessing provider:mms' "$DEST/_meta/records.tsv" "a table the phone keeps from adb is said with its reason"
@@ -1313,8 +1319,8 @@ case_records_changed() {
   expect_eq "$CASE_RC" 2 "exit code 2"
   expect_dest || return 0
   out_has "sms: its rows came or went while its columns were read; the table is read again" "the table was read a second time"
-  expect_eq "$(grep -c "^for p in .*content://sms --projection" "$CASE_DIR/shell-commands.log")" 2 "by two commands of the phone"
-  file_has $'4\tCarol\tlast\t' "$DEST/records/sms.tsv" "the row the short column lost says so by an empty field"
+  expect_eq "$(grep -c "^for p in .*content://sms' --projection" "$CASE_DIR/shell-commands.log")" 2 "by two commands of the phone"
+  file_has $'4\t\tCarol\tlast\t' "$DEST/records/sms.tsv" "the row the short column lost says so by an empty field"
   file_has $'partial\t4\t3\t0\tsms\trows came or went while its columns were read (4 joined)' "$DEST/_meta/records.tsv" "the list of tables says the table changed"
   out_has "1 table(s) of the records changed while they were read; run again (_meta/records.tsv)" "and the summary the reason"
 }
@@ -1333,6 +1339,19 @@ case_records_stall() {
   expect_no_file "$DEST/records/settings-global.txt" "and the settings after it were not asked for"
   out_has "WARNING: the records are not whole: the phone stopped answering while calls was read. Run the same command again." "the warning names the table"
   out_has "records: the phone stopped answering while calls was read; run the same command again" "and the reason is in the summary"
+}
+
+case_records_cut() {
+  echo "records_cut: a phone whose answer ends before a column was read makes the run not clean and names the column"
+  new_case records_cut
+  make_records "$CASE_DIR/records"
+  printf '%s\n' 2 >"$CASE_DIR/records/sms.cut-after"
+  run_backup
+  expect_eq "$CASE_RC" 2 "exit code 2"
+  expect_dest || return 0
+  file_has $'partial\t4\t2\t1\tsms\tcolumn(s) the phone would not read: date: the phone\'s answer ended before this column' "$DEST/_meta/records.tsv" "the list of tables names the column its answer ended before"
+  file_has $'_id\taddress\tbody' "$DEST/records/sms.tsv" "the TSV holds the two columns that were read"
+  out_has "1 column(s) of the records were not read (_meta/records.tsv says which tables)" "the reason is in the summary"
 }
 
 case_noise() {
@@ -1453,6 +1472,7 @@ run_case() {
   records_column) case_records_column ;;
   records_changed) case_records_changed ;;
   records_stall) case_records_stall ;;
+  records_cut) case_records_cut ;;
   noise) case_noise ;;
   lock) case_lock ;;
   signal) case_signal ;;
@@ -1491,6 +1511,7 @@ ALL_CASES=(
   records_column
   records_changed
   records_stall
+  records_cut
   noise
   lock
   signal
@@ -1579,7 +1600,17 @@ run_mutations() {
   # shellcheck disable=SC2016
   mutate 's/^  \[ "\$\{BASH_REMATCH\[1\]\}" = "\$3" \] || return 1$/  :/' records "the row number a line must carry to be the start of the next row (a line inside a value that names an id of the table)" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
-  mutate 's/\[ "\$\{#RECORD_IDS\[\@\]\}" -eq 0 \] ||/[ 0 ] ||/' records "the id of the table a line must name to be the start of the next row (a line inside a value that carries the next row number)" "records/sms.tsv holds every value whole"
+  mutate 's/^    \[ "\$\{RECORD_ORDER\[\$3\]\}" = "\$ROW_ID" \] || return 2$/    :/' records "the id a line must name at its row number to be the start of the next row (a line inside a value that carries the next row number)" "records/sms.tsv holds every value whole"
+  # shellcheck disable=SC2016
+  mutate 's/ \&\& \[\[ \$\{line#\*"\$\{BASH_REMATCH\[0\]\}"\} == "\$2="\* \]\]$/ ]]/' records "the second column a row of the table's whole answer must name (a line inside a value that looks like the start of a row)" "records/sms.tsv holds every value whole"
+  # shellcheck disable=SC2016
+  mutate 's/^      if \[ "\$\{BASH_REMATCH\[1\]\}" = "\$expected" \] \&\& \[\[/      if [[/' records "the row numbers in sequence in the table's whole answer (a line inside a value that looks like the start of a row)" "records/sms.tsv holds every value whole"
+  # shellcheck disable=SC2016
+  mutate 's/^      esc_into RECORD_ESCAPED "\$value"$/      RECORD_ESCAPED="$value"/' records "writing a line break and a tab inside a value into the TSV as \\n and \\t" "records/sms.tsv holds every value whole"
+  # shellcheck disable=SC2016
+  mutate 's/^    if \[ "\$RECORD_CHANGED" -gt 0 \] \&\& \[ "\$attempt" -lt 2 \]; then$/    if false; then/' records_changed "reading a table again whose rows came or went" "the table was read a second time"
+  # shellcheck disable=SC2016
+  mutate 's/^  for section in "\$\{wanted\[\@\]\}"; do$/  for section in; do/' records_cut "counting a column whose answer never came as not read" "exit code 2"
   # shellcheck disable=SC2016
   mutate 's/^    if \[ "\$\((\$\{RECORD_VOTES\[\$key\]\} \* 2))" -gt "\$RECORD_ROWS_SEEN" \]; then$/    if [ "${RECORD_VOTES[$key]}" -gt 0 ]; then/' records "the vote that tells a column from a name inside one value" "exit code 0"
   mutate 's/^  records_manifest$/  :/' records "the manifest over records/" "records/SHA256SUMS checks its seven files"

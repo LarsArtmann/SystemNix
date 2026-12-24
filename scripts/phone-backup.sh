@@ -1737,7 +1737,7 @@ record_provider() {
     }
     record_read_columns "$RECORD_COLUMNS_FILE" "${columns[@]}"
     if [ "$RECORD_CHANGED" -gt 0 ] && [ "$attempt" -lt 2 ]; then
-      say "  $name: its rows came or went, or a value looks like the start of a row; the table is read again"
+      say "  $name: its rows came or went while its columns were read, or a value looks like the start of a row; the table is read again"
       continue
     fi
     break
@@ -1753,11 +1753,11 @@ record_provider() {
   notes=()
   if [ "${#RECORD_NOT_READ[@]}" -gt 0 ]; then
     state=partial
-    notes+=("column(s) not read: ${RECORD_NOT_READ_WHY[*]}")
+    notes+=("column(s) the phone would not read: ${RECORD_NOT_READ_WHY[*]}")
   fi
   if [ "$RECORD_CHANGED" -gt 0 ]; then
     state=partial
-    notes+=("rows came or went while its columns were read (${#RECORD_ORDER[@]} rows of its whole answer)")
+    notes+=("rows came or went while its columns were read (${#RECORD_ORDER[@]} joined)")
   fi
   if [ "${#RECORD_READ[@]}" -eq 0 ]; then notes+=("no column was read, so the file holds no row"); fi
   record_state_line "$state" "${#RECORD_ORDER[@]}" "${#RECORD_READ[@]}" "${#RECORD_NOT_READ[@]}" "$name" "${notes[*]}"
