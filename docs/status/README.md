@@ -1,3 +1,9 @@
+## The sign-in of every forward-auth vHost failed from outside the LAN: the Pocket ID client secret files carried a line feed that only oauth2-proxy sent; fifteen files trimmed, a start check on oauth2-proxy, live since generation 1086; the Mac that cannot resolve `*.home.lan` left the server side clean; what was forgotten, what could be better, what is left (2026-12-24 03:33)
+
+Report: [2026-12-24_03-33_oauth2-sign-in-broken-from-outside-the-lan-client-secret-files-carried-a-line-feed-fifteen-trimmed-live-since-generation-1086-mac-left-server-clean-full-status-self-review.md](./2026-12-24_03-33_oauth2-sign-in-broken-from-outside-the-lan-client-secret-files-carried-a-line-feed-fifteen-trimmed-live-since-generation-1086-mac-left-server-clean-full-status-self-review.md)
+
+Written on the owner's prompt (sections a to g) at 2026-12-24 03:33 on `00d2b567b`, by the interactive session that answered the two questions of 2026-12-23 (the oauth2-proxy error on the phone, the Mac that cannot resolve `*.home.lan`). Its state: the client secret fix live since generation 1086 (2026-12-24 01:14), evo-x2 on generation 1087; the server side of the second question clean, the Mac's resolver not read; the owner's decision on mesh peers at the gate open.
+
 ## Home Assistant sleep detection live since generation 1080: the first real night spoke the wake-up at 12:13:00; a deploy from a day-old frozen tree rolled generation 1083 back for 42 minutes and was repaired; the Overview's Sleep tile was never declared
 
 Report: [2026-12-23_20-05_home-assistant-sleep-live-first-night-wake-up-spoken-stale-deploy-rolled-generation-1083-back-repaired-overview-sleep-tile-never-declared-full-status.md](./2026-12-23_20-05_home-assistant-sleep-live-first-night-wake-up-spoken-stale-deploy-rolled-generation-1083-back-repaired-overview-sleep-tile-never-declared-full-status.md)
