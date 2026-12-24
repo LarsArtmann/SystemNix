@@ -1654,7 +1654,7 @@ run_mutations() {
   mutate 's/^    mv -- "\$README" "\$META\/README-before-\$RUN_ID.md" || die .*$/    :/' resume "moving the README of the earlier run aside" "and carries the earlier run's state no more (the latest run's README is the file)"
   mutate 's/^  --no-records) RECORDS=0; shift ;;$/  --no-records) RECORDS=1; shift ;;/' records_off "the --no-records option" "no records/ was made"
   # shellcheck disable=SC2016
-  mutate 's/^      record_state_line unreadable 0 0 - "\$name" "\${reason:-adb said nothing (exit code \$status)}"$/      RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + 1))/' records "counting a table Android keeps from adb as a failed column, which is the phone's rule and not a gap" "exit code 0"
+  mutate 's/^        record_state_line unreadable 0 0 - "\$name" "\${reason:-adb said nothing (exit code \$status)}"$/        RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + 1))/' records "counting a table Android keeps from adb as a failed column, which is the phone's rule and not a gap" "exit code 0"
   # shellcheck disable=SC2016
   mutate 's/^  if \[ "\$RECORD_NOT_READ_N" -gt 0 \] || \[ "\$RECORD_CHANGED_N" -gt 0 \] || \[ -n "\$RECORDS_NOTE" \]; then$/  if [ "$RECORD_CHANGED_N" -gt 0 ] || [ -n "$RECORDS_NOTE" ]; then/' records_column "the exit code for a column that was not read" "exit code 2"
   # shellcheck disable=SC2016
