@@ -12,11 +12,11 @@ system.
 
 ## Variants
 
-| File             | Purpose                                                                 |
-| ---------------- | ----------------------------------------------------------------------- |
-| `mark.svg`       | Icon-only mark on a 64×64 grid (avatars, tiles, favicons)               |
-| `logo-light.svg` | Horizontal lockup for light pages, wordmark in Catppuccin Latte inks    |
-| `logo-dark.svg`  | Horizontal lockup for dark pages, wordmark in Catppuccin Mocha inks     |
+| File             | Purpose                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| `mark.svg`       | Icon-only mark on a 64×64 grid (avatars, tiles, favicons)            |
+| `logo-light.svg` | Horizontal lockup for light pages, wordmark in Catppuccin Latte inks |
+| `logo-dark.svg`  | Horizontal lockup for dark pages, wordmark in Catppuccin Mocha inks  |
 
 The mark is the same in all three files: its dark tile carries its own
 contrast, so it sits unchanged on light and dark surfaces. Embed the lockups
