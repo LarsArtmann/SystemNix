@@ -30,6 +30,12 @@
 #      the hook cannot read. What they cannot
 #      show is the browser of the set trusting it: that was read on the set
 #      (docs/services/lg-tv.md, "The certificate of the dashboard").
+#   10. to 15. The same hook for the second browser of the set, WebOS
+#      Chromium, whose build opens no store of its home: the hook keeps the
+#      authority in a store under that browser's data directory and writes the
+#      flags file its launcher reads. Read the same way, and on a set where that
+#      browser is not installed. The trust itself was read on the set on
+#      2026-12-24 (docs/services/lg-tv.md, "WebOS Chromium").
 {
   pkgs,
   ...
