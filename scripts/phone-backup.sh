@@ -1807,7 +1807,7 @@ readme_counts_table() {
   cat >>"$README" <<'TEXT'
 ## What this is
 
-`files/` is a plain copy of the phone's shared storage (`/sdcard`): every file the adb shell could read, in its place. `_meta/` holds the phone's facts and this run's evidence. `copied` includes what an interrupted earlier run of the same date had already copied whole: its journal is `_meta/done.tsv`.
+`files/` is a plain copy of the phone's shared storage (`/sdcard`): every file the adb shell could read, in its place. `records/` holds what the phone keeps in tables, not in files (SMS, the call log, contacts, the calendar), as far as Android lets the adb shell read it. `_meta/` holds the phone's facts and this run's evidence. `copied` includes what an interrupted earlier run of the same date had already copied whole: its journal is `_meta/done.tsv`.
 
 TEXT
   {
