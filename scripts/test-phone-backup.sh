@@ -535,6 +535,11 @@ shell | exec-out)
     if is_listed "$cfg/dirs-noise.txt" "$unit"; then echo "error: closed" >&2; fi
     ;;
   esac
+  # The columns of a table are counted per command of the phone: a batch the
+  # tool asks for again starts at its first column.
+  for answered in "$cfg"/records/*.answered; do
+    if [ -f "$answered" ]; then : >"$answered"; fi
+  done
   printf '%s\n' "$*" >>"$cfg/shell-commands.log"
   run_phone "$*"
   ;;
@@ -1608,7 +1613,7 @@ run_mutations() {
   # shellcheck disable=SC2016
   mutate 's/^      if \[ "\$\{BASH_REMATCH\[1\]\}" = "\$expected" \] \&\& \[\[/      if [[/' records "the row numbers in sequence in the table's whole answer (a line inside a value that looks like the start of a row)" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
-  mutate 's/^      esc_into RECORD_ESCAPED "\$value"$/      RECORD_ESCAPED="$value"/' records "writing a line break and a tab inside a value into the TSV as \\n and \\t" "records/sms.tsv holds every value whole"
+  mutate 's/^    esc_into RECORD_ESCAPED "\$value"$/    RECORD_ESCAPED="$value"/' records "writing a line break and a tab inside a value into the TSV as \\n and \\t" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
   mutate 's/^    if \[ "\$RECORD_CHANGED" -gt 0 \] \&\& \[ "\$attempt" -lt 2 \]; then$/    if false; then/' records_changed "reading a table again whose rows came or went" "the table was read a second time"
   # shellcheck disable=SC2016
