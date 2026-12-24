@@ -12,13 +12,17 @@ system.
 
 ## Variants
 
-| File             | Purpose                                                              |
-| ---------------- | -------------------------------------------------------------------- |
-| `mark.svg`       | Icon-only mark on a 64×64 grid (avatars, tiles, favicons)            |
-| `logo-light.svg` | Horizontal lockup for light pages, wordmark in Catppuccin Latte inks |
-| `logo-dark.svg`  | Horizontal lockup for dark pages, wordmark in Catppuccin Mocha inks  |
+| File                 | Purpose                                                                      |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `mark.svg`           | Icon-only mark on a 64×64 grid (tiles, favicons)                             |
+| `logo-light.svg`     | Horizontal lockup for light pages, wordmark in Catppuccin Latte inks         |
+| `logo-dark.svg`      | Horizontal lockup for dark pages, wordmark in Catppuccin Mocha inks          |
+| `avatar.svg`         | The mark on a full-bleed tile, for the circle crop of a repository picture   |
+| `avatar.png`         | 1024 × 1024 render of `avatar.svg`, ready to upload                         |
+| `social-preview.svg` | The dark lockup centred on a 1280 × 640 field                               |
+| `social-preview.png` | 1280 × 640 render of `social-preview.svg`, ready to upload                  |
 
-The mark is the same in all three files: its dark tile carries its own
+The mark is the same in every file: its dark tile carries its own
 contrast, so it sits unchanged on light and dark surfaces. Embed the lockups
 with the `<picture prefers-color-scheme>` pattern (see the top of the root
 `README.md`), never as plain text.
@@ -64,8 +68,9 @@ page color.
   bare on a page.
 - Change colors by editing `fill`, `stop-color` and `stroke` values. Never
   retype the wordmark in another font and never reintroduce `<text>`.
-- The three files are edited together: the mark's geometry is identical in
-  `mark.svg` and in both lockups.
+- The three SVGs are edited together: the mark's geometry is identical in
+  `mark.svg` and in both lockups. `avatar.svg` and `social-preview.svg` are
+  rebuilt from them after any change, then the two PNGs are rendered again.
 - Keep clear space around the mark of at least a quarter of the tile's width,
   and never place it on a busy background.
 
@@ -77,9 +82,35 @@ JetBrains Mono 2.304, SIL OFL 1.1). Each glyph was drawn through fontTools'
 by plain advance width (monospace, no kerning). To change the wordmark's text
 or size, regenerate the paths that way; do not edit path data by hand.
 
+## Renders
+
+`avatar.png` and `social-preview.png` are plain renders of the two SVGs beside
+them, so the repository picture and the social preview can be uploaded without
+a toolchain (resvg 0.51.0):
+
+```bash
+resvg -w 1024 avatar.svg avatar.png
+resvg -w 1280 social-preview.svg social-preview.png
+```
+
+`avatar.svg` is `mark.svg` with a full-bleed tile (`64 × 64`, corner radius
+`14`, no border): GitHub and Forgejo crop a repository picture to a circle, and
+the bordered tile of `mark.svg` would leave a transparent ring on its four
+sides. `social-preview.svg` nests `logo-dark.svg` at four times its size in the
+centre of a field that carries the tile's own gradient.
+
 ## Not wired yet
 
-- Repository avatar and social preview on GitHub: both need a PNG upload by
-  the owner (a 1024 px render of `mark.svg` and a 1280 × 640 lockup).
+- Repository picture and social preview on GitHub and Forgejo: `avatar.png` and
+  `social-preview.png` are rendered and ready; the upload is the owner's
+  (repository settings, no API).
 - A dashboard tile: PapDashboard has no SystemNix tile, so the mark has no
   `services.papdashboard.extraIcons` entry.
+
+## Considered and set aside
+
+- A six-pointed crystal, cut by a seam into a lavender macOS half and a
+  sapphire NixOS half around a shared hexagonal core (2026-12-24, a parallel
+  session's draft). It reads as Nix at a glance, but the S is bolder and cleaner
+  at every size down to a 16 px favicon, so the S stayed and the draft was not
+  added to the repository.
