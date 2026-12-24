@@ -83,8 +83,9 @@ fi
 # log under --vmodule=nss_util=3: "Initializing NSS without a persistent database", with $HOME/.pki/nssdb present
 # and readable). The same code opens a second store where --neva-certificates-path names one, so the flags file of
 # its launcher hands it a store under the browser's data directory, and this run keeps the authority in it as above.
-# The launcher reads the file at every start and /tmp is empty at every boot: it is written at every run. A browser
-# that is running reads neither until it is started again.
+# The launcher reads a flags file at every start from the app's directory (it lasts over a restart of the set and an
+# update of the app replaces it) and from /tmp (empty at every boot): both are written at every run, with one line.
+# A browser that is running reads neither until it is started again.
 BROWSER=io.github.sarahahzub.chromium
 BROWSER_DATA=/media/developer/apps/usr/palm/applications/$BROWSER/data
 if [ -d "$BROWSER_DATA" ] && [ -r "$CA" ]; then
@@ -106,7 +107,9 @@ if [ -d "$BROWSER_DATA" ] && [ -r "$CA" ]; then
         chown -R "$(stat -c '%u:%g' "$BROWSER_DATA")" "$NSSDB2"
     fi
     mkdir -p "/tmp/$BROWSER"
-    printf '%s\n' "--neva-certificates-path=$NSSDB2 @browserFlags@" > "/tmp/$BROWSER/browser.flags"
+    printf '%s\n' "--neva-certificates-path=$NSSDB2 @browserFlags@" > "$BROWSER_DATA/../browser.flags"
+    chmod 644 "$BROWSER_DATA/../browser.flags"
+    cp "$BROWSER_DATA/../browser.flags" "/tmp/$BROWSER/browser.flags"
 fi
 
 date '+%F %T' > /var/lib/webosbrew/systemnix-boot-stamp
