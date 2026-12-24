@@ -57,7 +57,8 @@
 #      directory, not enough space, or the phone went away or fell silent
 #   2  the copy ran, but a file is missing, a batch stalled, a path outside
 #      the app directories was kept from adb, a listing did not parse, or a
-#      column of a record was not read: the run directory's
+#      column of a record was not read or the rows of a table came or went
+#      while it was read: the run directory's
 #      _meta/unreached.txt, _meta/unlistable.txt and _meta/records.tsv name
 #      what and why. Files and paths Android keeps from adb inside
 #      Android/data and Android/obb are an exception: they are listed
