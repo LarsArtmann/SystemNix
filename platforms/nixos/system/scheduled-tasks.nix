@@ -4,21 +4,36 @@
   config,
   lib,
   ...
-}:
+}@moduleArgs:
 let
   inherit (config.users) primaryUser;
   # The one redaction program of the fleet (hooks/redact.sed of the
   # crush-config input): the failure toast quotes a journal line, and a
   # journal line can carry an argument that is a secret. A host without
-  # the input shows no line (fail closed). The input is read through
-  # `_module.args`, behind a test: a module argument with a default is
-  # still looked up there when it is used (2026-12-23: `inputs ? { }` in
-  # the head failed every bare test host that imports this file).
-  redactProgram =
-    if (config._module.args ? inputs) && (config._module.args.inputs ? crush-config) then
-      "${config._module.args.inputs.crush-config}/hooks/redact.sed"
+  # the input shows no line (fail closed), says so in the journal, and
+  # fails the assertion below: a rendered toast always has its mask.
+  #
+  # Where the inputs are read (2026-12-23, measured on both sides): the
+  # module system hands a module the arguments a host provides from
+  # outside (`specialArgs`, every real host's `inputs`) to an `@` binding
+  # and to arguments NAMED in the head, and it does not list them in
+  # `config._module.args`. A named `inputs` fails every bare test host
+  # that imports this file, and a default in the head is ignored
+  # (`lib/modules.nix`, `applyModuleArgs`: each named argument becomes
+  # `external or _module.args.<name>`). Those test hosts pass what the
+  # module needs through `_module.args`. So: the binding first, then
+  # `_module.args`. Reading `_module.args` alone left the program empty
+  # on evo-x2 while the VM test passed; and kaby and broadwell handed
+  # their modules no inputs at all.
+  flakeInputs =
+    if moduleArgs ? inputs then
+      moduleArgs.inputs
+    else if config._module.args ? inputs then
+      config._module.args.inputs
     else
-      "";
+      { };
+  redactProgram =
+    if flakeInputs ? crush-config then "${flakeInputs.crush-config}/hooks/redact.sed" else "";
   uid = builtins.toString config.users.users.${primaryUser}.uid;
   inherit (import ../../../lib/default.nix lib) harden onFailure;
 
@@ -142,6 +157,23 @@ in
         Restore the case-arm exclusion (tests/test-tmp-cleanup.nix asserts the
         behavior). See docs/agents/systemd.md "NEVER let any /tmp cleaner touch
         systemd-private-*".
+      '';
+    }
+    {
+      # Every host that renders this toast has the crush-config input: the
+      # cause line is masked by that input's redaction program and is
+      # withheld without it, so a toast without the program says "failed"
+      # and nothing else (the class of 2026-12-21 and 22). Found twice on
+      # 2026-12-23: kaby and broadwell handed their modules no inputs, and
+      # evo-x2's inputs were read from the wrong place.
+      assertion = redactProgram != "";
+      message = ''
+        notify-failure@: the failure toast of this host has no redaction program.
+        The toast quotes a line of the failed unit's journal and withholds it
+        without the program (platforms/nixos/system/scheduled-tasks.nix).
+        A host hands its modules the flake inputs that hold crush-config
+        (specialArgs, as systems/evo-x2.nix does); a bare test host that
+        imports the module passes them through `_module.args.inputs`.
       '';
     }
   ];
@@ -308,14 +340,13 @@ in
                   # and never what the unit said. The line comes from the
                   # unit's own journal and is masked by the one redaction
                   # program of the fleet; without that program no line is
-                  # shown.
+                  # shown and the journal says why.
                   REDACT_PROGRAM="${redactProgram}"
 
                   # failure_cause <unit>: the last line of the unit's journal
                   # that says why it stopped, masked and cut to the width of
                   # a toast (blanks squeezed, never the line's end); empty
-                  # when the journal cannot be read, says nothing, or the
-                  # redaction program is missing.
+                  # when the journal cannot be read or says nothing.
                   failure_cause() {
                     local unit="$1" line noise
                     # systemd's lines about the unit carry the unit's name
@@ -339,7 +370,11 @@ in
                         tail -n 1 || true)"
                     fi
                     [ -n "$line" ] || return 0
-                    [ -n "''${REDACT_PROGRAM:-}" ] || return 0
+                    if [ -z "''${REDACT_PROGRAM:-}" ]; then
+                      printf 'the cause of %s is withheld: this host has no redaction program\n' "$unit" |
+                        logger -t "$UNIT" -p user.warning
+                      return 0
+                    fi
                     printf '%s\n' "$line" |
                       sed -E -f "$REDACT_PROGRAM" |
                       tr -s '[:blank:]' ' ' |
