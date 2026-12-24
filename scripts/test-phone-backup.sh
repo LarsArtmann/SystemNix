@@ -1567,6 +1567,22 @@ run_mutations() {
   mutate 's/^    one_phone_on_transports "\$listing" ||$/    false ||/' two_transports "one phone on two transports counted once" "exit code 0"
   # shellcheck disable=SC2016
   mutate 's/^    mv -- "\$README" "\$META\/README-before-\$RUN_ID.md" || die .*$/    :/' resume "moving the README of the earlier run aside" "and carries the earlier run's state no more (the latest run's README is the file)"
+  mutate 's/^  --no-records) RECORDS=0; shift ;;$/  --no-records) RECORDS=1; shift ;;/' records_off "the --no-records option" "no records/ was made"
+  # shellcheck disable=SC2016
+  mutate 's/^      record_state_line unreadable 0 0 - "\$name" "\${reason:-adb said nothing (exit code \$status)}"$/      RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + 1))/' records "counting a table Android keeps from adb as a failed column, which is the phone's rule and not a gap" "exit code 0"
+  # shellcheck disable=SC2016
+  mutate 's/^  if \[ "\$RECORD_NOT_READ_N" -gt 0 \] || \[ "\$RECORD_CHANGED_N" -gt 0 \] || \[ -n "\$RECORDS_NOTE" \]; then$/  if [ "$RECORD_CHANGED_N" -gt 0 ] || [ -n "$RECORDS_NOTE" ]; then/' records_column "the exit code for a column that was not read" "exit code 2"
+  # shellcheck disable=SC2016
+  mutate 's/ || \[ "\$RECORD_CHANGED_N" -gt 0 \] ||/ ||/' records_changed "the exit code for a table that changed while it was read" "exit code 2"
+  # shellcheck disable=SC2016
+  mutate 's/^    RECORDS_NOTE="the phone stopped answering while \$3 was read"$/    :/' records_stall "the end of the records when the phone stops answering" "exit code 2"
+  # shellcheck disable=SC2016
+  mutate 's/^  \[ "\$\{BASH_REMATCH\[1\]\}" = "\$3" \] || return 1$/  :/' records "the row number a line must carry to be the start of the next row (a line inside a value that names an id of the table)" "records/sms.tsv holds every value whole"
+  # shellcheck disable=SC2016
+  mutate 's/\[ "\$\{#RECORD_IDS\[\@\]\}" -eq 0 \] ||/[ 0 ] ||/' records "the id of the table a line must name to be the start of the next row (a line inside a value that carries the next row number)" "records/sms.tsv holds every value whole"
+  # shellcheck disable=SC2016
+  mutate 's/^    if \[ "\$\((\$\{RECORD_VOTES\[\$key\]\} \* 2))" -gt "\$RECORD_ROWS_SEEN" \]; then$/    if [ "${RECORD_VOTES[$key]}" -gt 0 ]; then/' records "the vote that tells a column from a name inside one value" "exit code 0"
+  mutate 's/^  records_manifest$/  :/' records "the manifest over records/" "records/SHA256SUMS checks its seven files"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
   sed 's|^# What it copies:|# What it copies (control):|' "$BACKUP_SCRIPT" >"$control"
