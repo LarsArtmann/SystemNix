@@ -12,15 +12,13 @@ system.
 
 ## Variants
 
-| File                 | Purpose                                                                      |
-| -------------------- | ---------------------------------------------------------------------------- |
-| `mark.svg`           | Icon-only mark on a 64×64 grid (tiles, favicons)                             |
-| `logo-light.svg`     | Horizontal lockup for light pages, wordmark in Catppuccin Latte inks         |
-| `logo-dark.svg`      | Horizontal lockup for dark pages, wordmark in Catppuccin Mocha inks          |
-| `avatar.svg`         | The mark on a full-bleed tile, for the circle crop of a repository picture   |
-| `avatar.png`         | 1024 × 1024 render of `avatar.svg`, ready to upload                         |
-| `social-preview.svg` | The dark lockup centred on a 1280 × 640 field                               |
-| `social-preview.png` | 1280 × 640 render of `social-preview.svg`, ready to upload                  |
+| File                 | Purpose                                                                    |
+| -------------------- | -------------------------------------------------------------------------- |
+| `mark.svg`           | Icon-only mark on a 64×64 grid (tiles, favicons)                           |
+| `logo-light.svg`     | Horizontal lockup for light pages, wordmark in Catppuccin Latte inks       |
+| `logo-dark.svg`      | Horizontal lockup for dark pages, wordmark in Catppuccin Mocha inks        |
+| `avatar.svg`         | The mark on a full-bleed tile, for the circle crop of a repository picture |
+| `social-preview.svg` | The dark lockup centred on a 1280 by 640 field                             |
 
 The mark is the same in every file: its dark tile carries its own
 contrast, so it sits unchanged on light and dark surfaces. Embed the lockups
@@ -84,9 +82,10 @@ or size, regenerate the paths that way; do not edit path data by hand.
 
 ## Renders
 
-`avatar.png` and `social-preview.png` are plain renders of the two SVGs beside
-them, so the repository picture and the social preview can be uploaded without
-a toolchain (resvg 0.51.0):
+The repository picture and the social preview need PNGs, and this repository
+keeps binaries out of its tree (`.gitignore`: binary documentation is not
+committed), so both are rendered from the two SVGs on demand (resvg 0.51.0,
+run from this directory):
 
 ```bash
 resvg -w 1024 avatar.svg avatar.png
@@ -101,9 +100,9 @@ centre of a field that carries the tile's own gradient.
 
 ## Not wired yet
 
-- Repository picture and social preview on GitHub and Forgejo: `avatar.png` and
-  `social-preview.png` are rendered and ready; the upload is the owner's
-  (repository settings, no API).
+- Repository picture and social preview on GitHub and Forgejo: render
+  `avatar.png` and `social-preview.png` (see Renders), then upload both in the
+  repository settings (no API).
 - A dashboard tile: PapDashboard has no SystemNix tile, so the mark has no
   `services.papdashboard.extraIcons` entry.
 
