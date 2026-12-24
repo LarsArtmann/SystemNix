@@ -974,17 +974,21 @@
         # Selftest of scripts/phone-backup.sh (2026-12-19; first run on a
         # real phone 2026-12-21): the tool that copies a phone's shared
         # storage over adb to the pool and then proves what landed against
-        # the phone's own listing. Twenty-five cases (a fake adb answers
+        # the phone's own listing. Thirty-three cases (a fake adb answers
         # over a fixture tree whose root is a symlink, as /sdcard is on a
         # phone; refusals, a stall, a listing that goes silent, a message of
         # the phone while its entries are listed, a phone that keeps its app
         # directories' list, a vanished file, resume, hard links, a signal,
         # the lock, a phone that answers nothing once, a pull that meets that
-        # blink, one phone on two transports, two phones), seventeen
-        # mutation legs and a comment-only control; no phone, no pool and
-        # no root. PATH is what the phone-backup app declares plus cmp,
-        # which the suite itself compares with, so a tool the script calls
-        # but the app does not declare fails here.
+        # blink, one phone on two transports, two phones, and the tables the
+        # adb shell may read: every value whole, --no-records, a column the
+        # phone would not read, rows that come or go, a phone that stops
+        # answering, an answer that ends early, a line inside a value that
+        # looks like the start of a row), thirty mutation legs and a
+        # comment-only control; no phone, no pool and no root. PATH is what
+        # the phone-backup app declares plus cmp, which the suite itself
+        # compares with, so a tool the script calls but the app does not
+        # declare fails here.
         # The suite starts the script with bash -e -u -o pipefail, the
         # options its app puts in front of it.
         phone-backup-selftest = pkgs.runCommand "phone-backup-selftest" { } ''
