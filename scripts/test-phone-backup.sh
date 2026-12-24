@@ -14,6 +14,8 @@
 # then fails.
 #
 # Run: bash scripts/test-phone-backup.sh [case ...]
+#   "mutations" runs the mutation legs and the control alone (they prove
+#   something only over cases that are green).
 #   No phone, no pool and no root: a fake adb answers over a fixture tree
 #   with the calls the script makes (devices, get-state, shell, exec-out,
 #   pull; for the tables the shell may read, content query and settings
@@ -1632,7 +1634,9 @@ run_mutations() {
   fi
 }
 
-if [ "$#" -gt 0 ]; then
+if [ "${1:-}" = mutations ] && [ "$#" -eq 1 ]; then
+  run_mutations
+elif [ "$#" -gt 0 ]; then
   for name in "$@"; do
     run_case "$name"
   done
