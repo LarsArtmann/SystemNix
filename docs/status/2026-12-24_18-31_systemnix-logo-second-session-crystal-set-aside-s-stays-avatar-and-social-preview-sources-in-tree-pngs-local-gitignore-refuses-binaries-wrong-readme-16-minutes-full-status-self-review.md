@@ -77,43 +77,43 @@ Written on the owner's prompt ("FULL COMPREHENSIVE & DETAILED STATUS UPDATE", se
 
 Ranked by impact. "Owner" marks what only the owner can do. Thirty-five items; nothing was padded to fifty.
 
-| #  | Task                                                                                                                                                                     | Impact   | Effort | Category      |
-| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------ | ------------- |
-| 1  | Owner: upload `docs/brand/avatar.png` of this checkout (ignored by git) as the repository picture on GitHub                                                               | High     | S      | Feature       |
-| 2  | Owner: the same picture on the Forgejo twin                                                                                                                              | High     | S      | Feature       |
-| 3  | Owner: upload `docs/brand/social-preview.png` as the social preview on GitHub                                                                                            | High     | S      | Feature       |
-| 4  | Owner: the same preview on the Forgejo twin                                                                                                                              | High     | S      | Feature       |
-| 5  | Session: annotate the 08:06 report and its entry in `docs/status/README.md`: the choice is closed, and the picture to upload is `avatar.png`, not `mark-1024.png`         | High     | S      | Documentation |
-| 6  | Session: after the uploads, view both repository pages in light and dark mode and record what the circle crop and the preview show                                        | Medium   | S      | Quality       |
-| 7  | Session: harvest section f of this report and the open items of the 08:06 report into the repository's todo files, once the owner says so                                  | Medium   | M      | Documentation |
-| 8  | Session: a flake check for the brand files (XML, unique ids, resolved references, no `<text>`, the S path identical in the five files, resvg renders)                     | Medium   | M      | Quality       |
-| 9  | Session: a flake app that renders the two PNGs with the pinned resvg, so the upload does not depend on a typed store path                                                 | Medium   | S      | Feature       |
-| 10 | Session: one `AGENTS.md` bullet for the lesson of the duplicate build: look at the tree, at the target directory and at the newest reports again before the last step      | Medium   | S      | Documentation |
-| 11 | Session: a claim marker for creative requests, like the plan tombstone of `AGENTS.md` line 195                                                                            | Medium   | S      | Process       |
-| 12 | Session: one scratch directory per session (`mktemp -d` under the topic directory); a line in the crush-config lessons                                                    | Medium   | S      | Process       |
-| 13 | Owner: rule the PNG policy (renders on demand, or force-added like `assets/`); the session writes the answer into the brand README                                        | Medium   | S      | Decision      |
-| 14 | Owner: choose one markdown arbiter (prettier or dprint) so a table cannot be clean under one and red under the other                                                      | Medium   | M      | Decision      |
-| 15 | Session: confirm the verdict at 16 px on a real display and write the result into the brand README                                                                       | Low      | S      | Quality       |
-| 16 | Session: add the circle-crop numbers to the brand README (0.956 for a plain render of `mark.svg`, 1.001 for `avatar.svg`)                                                 | Low      | S      | Documentation |
-| 17 | Session: at the next touch of `AGENTS.md`, name the two derived sources and the circle-crop rule in the brand note (line 172)                                            | Low      | S      | Documentation |
-| 18 | Session: a favicon-size variant of the S for the day a SystemNix page is served                                                                                           | Low      | S      | Feature       |
-| 19 | Session: a monochrome and a `currentColor` variant of the mark                                                                                                            | Low      | S      | Feature       |
-| 20 | Session: a stacked lockup                                                                                                                                                 | Low      | S      | Feature       |
-| 21 | Session: smaller avatar renders (256 and 512 px) for surfaces that want them                                                                                              | Low      | S      | Feature       |
-| 22 | Session: a light social preview for light-mode link previews, if a surface shows one                                                                                      | Low      | S      | Feature       |
-| 23 | Session: a sizes table in the brand README (smallest mark, smallest lockup, clear space) once the 16 px verdict is measured                                               | Low      | S      | Documentation |
-| 24 | Session: a SystemNix tile in PapDashboard, then its `services.papdashboard.extraIcons` entry                                                                               | Low      | M      | Feature       |
-| 25 | Owner: rule the crystal's fate (dropped, or kept where you name); then the session clears this session's files from `~/.cache/systemnix-logo/`                             | Low      | S      | Decision      |
-| 26 | Session: decide whether the branded 404 and 5xx pages of `caddy.nix` carry the mark; leave them if no SystemNix page is served                                             | Low      | S      | Decision      |
-| 27 | Session: write down, or drop, the tracking result in this session's `dist/lock-tr-*.svg` files                                                                            | Low      | S      | Cleanup       |
-| 28 | Session: after the uploads, remove or keep the two ignored PNGs in `docs/brand/`                                                                                          | Low      | S      | Cleanup       |
-| 29 | Session: a licence note for JetBrains Mono (SIL OFL 1.1) in `docs/brand/`                                                                                                 | Low      | S      | Documentation |
-| 30 | Session: a CHANGELOG entry for the brand pack, if that file's convention asks for one                                                                                    | Low      | S      | Documentation |
-| 31 | Session: a controlled experiment on the dprint and prettier table disagreement (one row changed at a time), then one `AGENTS.md` bullet with the exact trigger            | Low      | S      | Quality       |
-| 32 | Session: `git check-ignore -v` before any binary lands in a tree; a line in the lessons                                                                                   | Low      | S      | Process       |
-| 33 | Session: finish a markdown edit in one pass (scratch first, moved into place when final) so the daemon never commits an intermediate state                                | Low      | S      | Process       |
-| 34 | Session: the `question` tool's limits (a `label` per choice, 200 characters per description) into the crush-config reminder                                              | Low      | S      | Process       |
-| 35 | Session: time-box a tool discrepancy: one control, one experiment, then write down what is known                                                                         | Low      | S      | Process       |
+| #  | Task                                                                                                                                                                  | Impact | Effort | Category      |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ------------- |
+| 1  | Owner: upload `docs/brand/avatar.png` of this checkout (ignored by git) as the repository picture on GitHub                                                           | High   | S      | Feature       |
+| 2  | Owner: the same picture on the Forgejo twin                                                                                                                           | High   | S      | Feature       |
+| 3  | Owner: upload `docs/brand/social-preview.png` as the social preview on GitHub                                                                                         | High   | S      | Feature       |
+| 4  | Owner: the same preview on the Forgejo twin                                                                                                                           | High   | S      | Feature       |
+| 5  | Session: annotate the 08:06 report and its entry in `docs/status/README.md`: the choice is closed, and the picture to upload is `avatar.png`, not `mark-1024.png`     | High   | S      | Documentation |
+| 6  | Session: after the uploads, view both repository pages in light and dark mode and record what the circle crop and the preview show                                    | Medium | S      | Quality       |
+| 7  | Session: harvest section f of this report and the open items of the 08:06 report into the repository's todo files, once the owner says so                             | Medium | M      | Documentation |
+| 8  | Session: a flake check for the brand files (XML, unique ids, resolved references, no `<text>`, the S path identical in the five files, resvg renders)                 | Medium | M      | Quality       |
+| 9  | Session: a flake app that renders the two PNGs with the pinned resvg, so the upload does not depend on a typed store path                                             | Medium | S      | Feature       |
+| 10 | Session: one `AGENTS.md` bullet for the lesson of the duplicate build: look at the tree, at the target directory and at the newest reports again before the last step | Medium | S      | Documentation |
+| 11 | Session: a claim marker for creative requests, like the plan tombstone of `AGENTS.md` line 195                                                                        | Medium | S      | Process       |
+| 12 | Session: one scratch directory per session (`mktemp -d` under the topic directory); a line in the crush-config lessons                                                | Medium | S      | Process       |
+| 13 | Owner: rule the PNG policy (renders on demand, or force-added like `assets/`); the session writes the answer into the brand README                                    | Medium | S      | Decision      |
+| 14 | Owner: choose one markdown arbiter (prettier or dprint) so a table cannot be clean under one and red under the other                                                  | Medium | M      | Decision      |
+| 15 | Session: confirm the verdict at 16 px on a real display and write the result into the brand README                                                                    | Low    | S      | Quality       |
+| 16 | Session: add the circle-crop numbers to the brand README (0.956 for a plain render of `mark.svg`, 1.001 for `avatar.svg`)                                             | Low    | S      | Documentation |
+| 17 | Session: at the next touch of `AGENTS.md`, name the two derived sources and the circle-crop rule in the brand note (line 172)                                         | Low    | S      | Documentation |
+| 18 | Session: a favicon-size variant of the S for the day a SystemNix page is served                                                                                       | Low    | S      | Feature       |
+| 19 | Session: a monochrome and a `currentColor` variant of the mark                                                                                                        | Low    | S      | Feature       |
+| 20 | Session: a stacked lockup                                                                                                                                             | Low    | S      | Feature       |
+| 21 | Session: smaller avatar renders (256 and 512 px) for surfaces that want them                                                                                          | Low    | S      | Feature       |
+| 22 | Session: a light social preview for light-mode link previews, if a surface shows one                                                                                  | Low    | S      | Feature       |
+| 23 | Session: a sizes table in the brand README (smallest mark, smallest lockup, clear space) once the 16 px verdict is measured                                           | Low    | S      | Documentation |
+| 24 | Session: a SystemNix tile in PapDashboard, then its `services.papdashboard.extraIcons` entry                                                                          | Low    | M      | Feature       |
+| 25 | Owner: rule the crystal's fate (dropped, or kept where you name); then the session clears this session's files from `~/.cache/systemnix-logo/`                        | Low    | S      | Decision      |
+| 26 | Session: decide whether the branded 404 and 5xx pages of `caddy.nix` carry the mark; leave them if no SystemNix page is served                                        | Low    | S      | Decision      |
+| 27 | Session: write down, or drop, the tracking result in this session's `dist/lock-tr-*.svg` files                                                                        | Low    | S      | Cleanup       |
+| 28 | Session: after the uploads, remove or keep the two ignored PNGs in `docs/brand/`                                                                                      | Low    | S      | Cleanup       |
+| 29 | Session: a licence note for JetBrains Mono (SIL OFL 1.1) in `docs/brand/`                                                                                             | Low    | S      | Documentation |
+| 30 | Session: a CHANGELOG entry for the brand pack, if that file's convention asks for one                                                                                 | Low    | S      | Documentation |
+| 31 | Session: a controlled experiment on the dprint and prettier table disagreement (one row changed at a time), then one `AGENTS.md` bullet with the exact trigger        | Low    | S      | Quality       |
+| 32 | Session: `git check-ignore -v` before any binary lands in a tree; a line in the lessons                                                                               | Low    | S      | Process       |
+| 33 | Session: finish a markdown edit in one pass (scratch first, moved into place when final) so the daemon never commits an intermediate state                            | Low    | S      | Process       |
+| 34 | Session: the `question` tool's limits (a `label` per choice, 200 characters per description) into the crush-config reminder                                           | Low    | S      | Process       |
+| 35 | Session: time-box a tool discrepancy: one control, one experiment, then write down what is known                                                                      | Low    | S      | Process       |
 
 ## g) Questions I cannot answer myself
 
