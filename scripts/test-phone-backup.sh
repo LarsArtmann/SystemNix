@@ -1602,6 +1602,8 @@ run_mutations() {
   # shellcheck disable=SC2016
   mutate 's/^    \[ "\$\{RECORD_ORDER\[\$3\]\}" = "\$ROW_ID" \] || return 2$/    :/' records "the id a line must name at its row number to be the start of the next row (a line inside a value that carries the next row number)" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
+  mutate 's/^  \[ "\$\{#RECORD_IDS\[\@\]\}" -eq 0 \] || \[ -n "\$\{RECORD_IDS\[\$\{ROW_ID\}\]+x\}" \] || return 1$/  :/' records "the id of the table a line must name to be the start of the next row (a line inside a value with the next row number)" "records/sms.tsv holds every value whole"
+  # shellcheck disable=SC2016
   mutate 's/ \&\& \[\[ \$\{line#\*"\$\{BASH_REMATCH\[0\]\}"\} == "\$2="\* \]\]$/ ]]/' records "the second column a row of the table's whole answer must name (a line inside a value that looks like the start of a row)" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
   mutate 's/^      if \[ "\$\{BASH_REMATCH\[1\]\}" = "\$expected" \] \&\& \[\[/      if [[/' records "the row numbers in sequence in the table's whole answer (a line inside a value that looks like the start of a row)" "records/sms.tsv holds every value whole"

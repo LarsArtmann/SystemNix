@@ -281,7 +281,8 @@ declare -A TERM=() FAIL_MSG=() UNLISTABLE=()
 # which would make the next assignment an indexed array whose key `_id` is
 # read as a number.
 declare -A RECORD_VOTES=() RECORD_IDS=() RECORD_SEEN=() RECORD_LINE=() COLUMN_VALUE=()
-RECORD_ORDER=()
+declare -A RECORD_JOINED=()
+RECORD_ORDER=() RECORD_JOIN_ORDER=()
 declare -A G_LIST=() G_BYTES=()
 G_KEYS=()
 declare -A U_FILES=() U_BYTES=() U_GOOD=() U_BAD=()
@@ -1552,6 +1553,7 @@ record_row_starts() {
   [[ ${BASH_REMATCH[3]} == "$2="* ]] || return 1
   ROW_ID=${BASH_REMATCH[2]}
   ROW_REST=${BASH_REMATCH[3]}
+  [ "${#RECORD_IDS[@]}" -eq 0 ] || [ -n "${RECORD_IDS[${ROW_ID}]+x}" ] || return 1
   if [ "$3" -lt "${#RECORD_ORDER[@]}" ]; then
     [ "${RECORD_ORDER[$3]}" = "$ROW_ID" ] || return 2
   fi
@@ -1593,7 +1595,18 @@ record_end_section() {
   for id in "${RECORD_ORDER[@]}"; do
     if [ -z "${COLUMN_VALUE[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
   done
-  for id in "${RECORD_ORDER[@]}" "${COLUMN_IDS[@]}"; do
+  # A row the answer did not have is joined and printed after its rows.
+  RECORD_JOIN_ORDER=("${RECORD_ORDER[@]}")
+  RECORD_JOINED=()
+  for id in "${RECORD_JOIN_ORDER[@]}"; do RECORD_JOINED["$id"]=1; done
+  for id in "${COLUMN_IDS[@]}"; do
+    if [ -z "${RECORD_JOINED[$id]+x}" ]; then
+      RECORD_JOINED["$id"]=1
+      RECORD_JOIN_ORDER+=("$id")
+      RECORD_ORDER+=("$id")
+    fi
+  done
+  for id in "${RECORD_JOIN_ORDER[@]}"; do
     value=${COLUMN_VALUE[$id]-}
     RECORD_LINE["$id"]+=$'\t'
     case "$value" in
@@ -1747,7 +1760,7 @@ record_provider() {
     printf '_id'
     for key in "${RECORD_READ[@]}"; do printf '\t%s' "$key"; done
     printf '\n'
-    for id in "${RECORD_ORDER[@]}"; do printf '%s%s\n' "$id" "${RECORD_LINE[$id]}"; done
+    for id in "${RECORD_ORDER[@]}"; do printf '%s%s\n' "$id" "${RECORD_LINE[$id]-}"; done
   } >"$RECORDS_DIR/$name.tsv"
   state=read
   notes=()
