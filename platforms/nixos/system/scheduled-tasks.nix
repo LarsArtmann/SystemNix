@@ -343,25 +343,43 @@ in
                   # shown and the journal says why.
                   REDACT_PROGRAM="${redactProgram}"
 
-                  # failure_cause <unit>: the last line of the unit's journal
-                  # that says why it stopped, masked and cut to the width of
-                  # a toast (blanks squeezed, never the line's end); empty
-                  # when the journal cannot be read or says nothing.
+                  # failure_cause <unit>: the last line of the unit's last
+                  # run in its journal that says why it stopped, masked and
+                  # cut to the width of a toast (blanks squeezed, never the
+                  # line's end); empty when the journal cannot be read or
+                  # says nothing.
                   failure_cause() {
                     local unit="$1" line noise
                     # systemd's lines about the unit carry the unit's name
                     # and a colon in front, or nothing.
                     noise='^([A-Za-z0-9@._-]+: )?(Scheduled restart|Started |Starting |Stopped |Stopping |Finished |Failed with result|Failed to start |Triggering OnFailure|Deactivated successfully|Consumed |Skipped due to)'
-                    # Everything is read up to the line in which systemd
-                    # notes the end of the run that failed: what a unit
-                    # prints after that comes from its stop steps.
+                    # The last run of the unit is everything after the line
+                    # in which systemd last started it, up to the line in
+                    # which it notes the end of that run. What lies before
+                    # is an earlier run: on the host (2026-12-23) the first
+                    # exit line inside the last 60 journal lines was the
+                    # previous run's, and the toast offered a line of that
+                    # run. What a unit prints after its own exit line comes
+                    # from its stop steps.
                     read_journal() {
-                      journalctl -u "$unit" -n 60 -o cat --no-pager 2>/dev/null |
-                        awk '/(Main process exited|Control process exited|Failed with result|Failed to start )/ { exit } { print }'
+                      journalctl -u "$unit" -n 200 -o cat --no-pager 2>/dev/null |
+                        awk '
+                          { line[NR] = $0 }
+                          END {
+                            start = 1
+                            for (i = 1; i <= NR; i++)
+                              if (line[i] ~ /(^|[A-Za-z0-9@._-]+: )(Starting |Started |Scheduled restart)/)
+                                start = i
+                            for (i = start; i <= NR; i++) {
+                              if (line[i] ~ /(Main process exited|Control process exited|Failed with result|Failed to start )/)
+                                break
+                              print line[i]
+                            }
+                          }'
                     }
                     line="$(read_journal |
                       grep -v -E "$noise" |
-                      grep -E -i '(^|[^a-z])(error|fatal|panic|fail(ailed|ure|s)?|cannot|unable|refused|denied|timeout|timed out|no such|not found|unreachable|deadline|invalid|warn(ing)?)' |
+                      grep -E -i '(^|[^a-z])(error|fatal|panic|fail(ailed|ure|s)?|cannot|unable|refused|denied|timeout|timed out|no such|not found|unreachable|deadline|invalid|warn(ing)?|abort(ed)?|enospc|no space|out of memory|gave up|forbidden|unauthorized|not permitted|killed)' |
                       tail -n 1 || true)"
                     if [ -z "$line" ]; then
                       line="$(read_journal |
