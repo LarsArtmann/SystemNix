@@ -277,6 +277,30 @@ in
       interval = "30m";
       severity = "warning";
     };
+    # Freshness of a scheduled job (2026-12-24). A timer job that silently
+    # stops running leaves no failure anywhere: a timer that is not running,
+    # a unit stuck in its start, a hook watch whose comparison never comes.
+    # The failed-units rule above reads a run that FAILED; this one reads
+    # that no run came, from the age of the timer's last trigger, which
+    # node_exporter's systemd collector exports already (no collector of our
+    # own). Two legs: older than the limit, or absent once the limit has
+    # passed since the boot (a timer keeps no trigger stamp across a boot, so
+    # right after one absent is the normal state of every timer). The absent
+    # leg matches on() : absent() yields the timer's name as its only label
+    # and the boot time carries instance and job, so a plain `and` never
+    # pairs them and that leg could not fire. A run that is skipped by a
+    # condition every time is fresh by this rule: its timer still fires. The
+    # same shape fits the next job: its timer, its unit, three of its
+    # intervals.
+    "signoz/rules/television-hook-watch-stale.json".source = mkRule {
+      name = "Television Hook Watch Stale (>30min without a run)";
+      description = "television-hook.timer (every 10min) has not fired for 30 minutes: the television is no longer compared with the deployed generation, so a changed hook stays off the set (docs/services/lg-tv.md, The hook watch). Read systemctl list-timers television-hook.timer and journalctl -u television-hook.service; a unit stuck in its start keeps its timer from firing again.";
+      query = ''(time() - node_systemd_timer_last_trigger_seconds{name="television-hook.timer"} > 1800) or (absent(node_systemd_timer_last_trigger_seconds{name="television-hook.timer"}) and on() (time() - node_boot_time_seconds > 1800))'';
+      target = 1;
+      step = 300;
+      interval = "10m";
+      severity = "warning";
+    };
     # nextd dispatch queue (2026-12-09): the queue is the fleet's shared
     # what-next surface — a dead daemon drops every agent session to file
     # mode and a stale queue keeps dispatching yesterday's ranking (the
