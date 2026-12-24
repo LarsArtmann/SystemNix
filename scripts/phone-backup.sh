@@ -262,6 +262,8 @@ CHILD_OUT="$LOG_DIR/children-$RUN_ID.out"
 # The phone's answers while a table is being read: its whole answer (kept in
 # records/ when the table has rows) and the batch of its column queries.
 RECORD_ANSWER_FILE="$LOG_DIR/records-$RUN_ID-answer.txt"
+RECORD_IDS_FILE="$LOG_DIR/records-$RUN_ID-ids.txt"
+RECORD_KEYS_FILE="$LOG_DIR/records-$RUN_ID-keys.txt"
 RECORD_COLUMNS_FILE="$LOG_DIR/records-$RUN_ID-columns.txt"
 # The line that starts a section of that answer: this run's id, so that no
 # value can hold it.
@@ -281,7 +283,7 @@ declare -A TERM=() FAIL_MSG=() UNLISTABLE=()
 # The tables being read (records): emptied by assigning (), never by unset,
 # which would make the next assignment an indexed array whose key `_id` is
 # read as a number.
-declare -A RECORD_VOTES=() RECORD_IDS=() RECORD_SEEN=() RECORD_LINE=() COLUMN_VALUE=()
+declare -A RECORD_VOTES=() RECORD_SEEN=() RECORD_LINE=() COLUMN_VALUE=()
 declare -A RECORD_JOINED=()
 RECORD_ORDER=() RECORD_JOIN_ORDER=()
 declare -A G_LIST=() G_BYTES=()
@@ -304,7 +306,7 @@ QUARANTINED=0 APK_FAILURES=0
 # that are empty or that Android kept from adb, columns not read, tables
 # whose rows came or went while they were read, and why the records stopped.
 RECORD_TABLES=0 RECORD_ROWS=0 RECORD_COLUMNS=0 RECORD_EMPTY=0 RECORD_UNREADABLE=0
-RECORD_NOT_READ_N=0 RECORD_CHANGED_N=0 RECORDS_NOTE=""
+RECORD_NOT_READ_N=0 RECORD_CHANGED_N=0 RECORD_NOIDS_N=0 RECORDS_NOTE=""
 
 say() {
   printf '%s\n' "$*" | tee -a -- "$LOG"
@@ -1504,26 +1506,39 @@ record_keys() {
   return 0
 }
 
-# The ids the rows of a table name, in the order of its whole answer. Only
-# a line that looks the way the table's rows start counts: its row number in
-# sequence, then the id, then the table's second column. A line inside a
-# value can look like the start of a row, and then does not name an id.
-record_remember_ids() {
-  local line expected=0
-  local re='^Row: ([0-9]+) _id=([0-9]+), '
-  RECORD_IDS=()
+# The ids of a table's rows, in the phone's own order, from the answer to a
+# query of the _id column alone: it holds no value but ids, so no line of it
+# can look like anything else. Sets RECORD_ORDER (the ids) and RECORD_SEEN.
+# Returns 1 when the answer is not rows numbered 0, 1, 2 ... with an id each,
+# and says what it met in RECORD_IDS_WHY.
+record_reference_ids() {
+  local line number id
+  local re='^Row: ([0-9]+) _id=([0-9]+)$'
   RECORD_ORDER=()
   RECORD_SEEN=()
-  while IFS= read -r line; do
-    if [[ $line =~ $re ]]; then
-      if [ "${BASH_REMATCH[1]}" = "$expected" ] && [[ ${line#*"${BASH_REMATCH[0]}"} == "$2="* ]]; then
-        RECORD_IDS["${BASH_REMATCH[2]}"]=1
-        RECORD_SEEN["${BASH_REMATCH[2]}"]=1
-        RECORD_ORDER+=("${BASH_REMATCH[2]}")
-        expected=$((expected + 1))
-      fi
+  RECORD_IDS_WHY=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    if ! [[ "$line" =~ $re ]]; then
+      RECORD_IDS_WHY="a line of it is not a row: ${line:0:60}"
+      return 1
     fi
+    number=${BASH_REMATCH[1]}
+    id=${BASH_REMATCH[2]}
+    if [ "$number" != "${#RECORD_ORDER[@]}" ]; then
+      RECORD_IDS_WHY="its row $number comes where the phone numbered ${#RECORD_ORDER[@]}"
+      return 1
+    fi
+    if [ -n "${RECORD_SEEN[$id]+x}" ]; then
+      RECORD_IDS_WHY="it names id $id twice"
+      return 1
+    fi
+    RECORD_SEEN["$id"]=1
+    RECORD_ORDER+=("$id")
   done <"$1"
+  if [ "${#RECORD_ORDER[@]}" -eq 0 ]; then
+    RECORD_IDS_WHY="it names no row"
+    return 1
+  fi
   return 0
 }
 
@@ -1541,22 +1556,27 @@ record_columns_command() {
 # Is the line the start of the next row of a section (record_read_columns)?
 # 0 when it is. 1 when it is part of the value before it: the content command
 # writes a line break inside a value as it is, so a line inside a value can
-# look like the start of a row; it is one only when it carries the next row
-# number, the column of its section and, at that number, the id the table's
-# whole answer names (beyond its last row any id: a row that came since).
-# 2 when it carries all of that but the id: the table changed while it was
-# read, or a value holds a line that names the start of a row.
+# look like the start of a row; it is one only when it carries the number of
+# the next row and the column of its section. 2 when it carries both and
+# still cannot be a row of this table: at that number the table's ids name
+# another row, or it is beyond the table's last row (a row that came while
+# the table was read, or a line inside a value). Then ROW_WHY says which.
 # Sets ROW_ID and ROW_REST.
 record_row_starts() {
   local re='^Row: ([0-9]+) _id=([0-9]+), (.*)$'
+  ROW_WHY=""
   [[ "$1" =~ $re ]] || return 1
   [ "${BASH_REMATCH[1]}" = "$3" ] || return 1
   [[ ${BASH_REMATCH[3]} == "$2="* ]] || return 1
   ROW_ID=${BASH_REMATCH[2]}
   ROW_REST=${BASH_REMATCH[3]}
-  [ "${#RECORD_IDS[@]}" -eq 0 ] || [ -n "${RECORD_IDS[${ROW_ID}]+x}" ] || return 1
-  if [ "$3" -lt "${#RECORD_ORDER[@]}" ]; then
-    [ "${RECORD_ORDER[$3]}" = "$ROW_ID" ] || return 2
+  if [ "$3" -ge "${#RECORD_ORDER[@]}" ]; then
+    ROW_WHY="beyond the table's last row (row $3 names id $ROW_ID)"
+    return 2
+  fi
+  if [ "${RECORD_ORDER[$3]}" != "$ROW_ID" ]; then
+    ROW_WHY="$3 names id $ROW_ID where the table's ids name ${RECORD_ORDER[$3]}"
+    return 2
   fi
   return 0
 }
@@ -1571,18 +1591,18 @@ record_keep_row() {
 }
 
 # Ends the section of one column: what it read is joined to the rows of the
-# table, in the order of its whole answer; a row a column does not have, or
-# has and the answer did not, is counted (the table changed while it was
-# read). A section without a row is a column not read, and so is one that
-# met a line it could not place: such a column is left out whole rather than
-# written with a value cut.
+# table, in the order of its ids; a row a column does not have, or has and
+# the ids did not, is counted (the table changed while it was read). A
+# section without a row is a column not read, and so is one that met a line
+# it could not place: such a column is left out whole rather than written
+# with a value cut.
 record_end_section() {
   local key="$1" id value
   record_keep_row
   if [ -n "$COLUMN_BROKEN" ]; then
     RECORD_NOT_READ+=("$key")
     RECORD_NOT_READ_WHY+=("$key: a line that looks like the start of a row $COLUMN_BROKEN: a line break inside a value, or the table changed while it was read")
-    RECORD_CHANGED=$((RECORD_CHANGED + 1))
+    RECORD_BROKEN_N=$((RECORD_BROKEN_N + 1))
     return 0
   fi
   if [ "${#COLUMN_IDS[@]}" -eq 0 ]; then
@@ -1596,7 +1616,7 @@ record_end_section() {
   for id in "${RECORD_ORDER[@]}"; do
     if [ -z "${COLUMN_VALUE[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
   done
-  # A row the answer did not have is joined and printed after its rows.
+  # A row the ids did not have is joined and printed after the table's rows.
   RECORD_JOIN_ORDER=("${RECORD_ORDER[@]}")
   RECORD_JOINED=()
   for id in "${RECORD_JOIN_ORDER[@]}"; do RECORD_JOINED["$id"]=1; done
@@ -1634,6 +1654,7 @@ record_read_columns() {
   RECORD_READ=() RECORD_NOT_READ=() RECORD_NOT_READ_WHY=()
   RECORD_LINE=()
   RECORD_CHANGED=0
+  RECORD_BROKEN_N=0
   COLUMN_CURRENT="" COLUMN_ROW_VALUE="" COLUMN_WORDS="" COLUMN_BROKEN=""
   COLUMN_IDS=()
   COLUMN_VALUE=()
@@ -1670,8 +1691,8 @@ record_read_columns() {
       ;;
     *)
       record_keep_row
-      COLUMN_BROKEN="$expected names id $ROW_ID where the table's answer names ${RECORD_ORDER[$expected]}"
-      say "  a line that looks like the start of a row ${COLUMN_BROKEN}: the column is left out ($section)"
+      COLUMN_BROKEN="$ROW_WHY"
+      say "  a line that looks like the start of a row $COLUMN_BROKEN: the column $section is left out"
       ;;
     esac
   done <"$file"
@@ -1701,90 +1722,134 @@ record_state_line() {
   esac
 }
 
-# Reads one table: its whole answer (<name>.txt), then every column on its
-# own; writes <name>.tsv and the table's line in _meta/records.tsv. A table
-# whose rows came or went in between (a message that arrived) is read a
-# second time, and is one that changed when they still do. The answer of a
-# table that turned out empty or kept from adb stays out of records/: the
-# line of the list says what the phone said.
+# Reads one table: its whole answer (<name>.txt), the ids of its rows, and
+# then every column on its own; writes <name>.tsv and the table's line in
+# _meta/records.tsv. A table whose rows came or went in between (a message
+# that arrived), whose ids did not come as rows, or in which a line of a
+# column's answer could not be placed, is read again from its whole answer,
+# and stays not whole when it still is: a table that changed, a column not
+# read. What the phone answered then is kept beside the list, in _meta/.
+# The answer of a table that turned out empty or kept from adb stays out of
+# records/: the line of the list says what the phone said.
 record_provider() {
-  local name="$1" uri="$2" status=0 rows=0 key state reason attempt
+  local name="$1" uri="$2" status=0 rows=0 key state reason attempt again shown_rows
   local -a keys=() columns=() notes=()
-  record_query "$RECORD_ANSWER_FILE" "content query --uri $(sq "$uri") 2>&1" "$name" || status=$?
-  [ -z "$RECORDS_NOTE" ] || return 0
-  [ "$DEVICE_LOST" = 0 ] || {
-    RECORDS_NOTE="the phone went away while $name was read"
-    return 0
-  }
-  rows=$(record_rows_in "$RECORD_ANSWER_FILE")
-  if [ "$rows" -eq 0 ]; then
-    reason="$(record_reason "$RECORD_ANSWER_FILE")"
-    if [ -n "$reason" ] || [ "$status" -ne 0 ]; then
-      [ -n "$reason" ] || reason="$(record_reason "$CHILD_ERR")"
-      record_state_line unreadable 0 0 - "$name" "${reason:-adb said nothing (exit code $status)}"
-      return 0
-    fi
-    record_state_line empty 0 0 - "$name" ""
-    return 0
-  fi
-  mapfile -t keys < <(record_keys "$RECORD_ANSWER_FILE")
-  if ! in_list _id "${keys[@]}" || [ "${#keys[@]}" -lt 2 ]; then
-    mv -- "$RECORD_ANSWER_FILE" "$RECORDS_DIR/$name.txt" || die "cannot keep the answer of $name: $RECORDS_DIR/$name.txt"
-    record_state_line partial "$rows" 0 - "$name" "the rows name no _id with a second column to join their rows by, so only $name.txt is there"
-    RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + 1))
-    return 0
-  fi
-  record_remember_ids "$RECORD_ANSWER_FILE" "${keys[1]}"
-  columns=()
-  for key in "${keys[@]}"; do
-    if [ "$key" != _id ]; then columns+=("$key"); fi
-  done
+  RECORD_READ=() RECORD_NOT_READ=() RECORD_NOT_READ_WHY=()
+  RECORD_ORDER=()
   attempt=0
+  RECORD_IDS_WHY=""
   while :; do
     attempt=$((attempt + 1))
     status=0
-    record_query "$RECORD_COLUMNS_FILE" "$(record_columns_command "$uri" "${columns[@]}")" "$name" || status=$?
+    : >"$RECORD_ANSWER_FILE"
+    record_query "$RECORD_ANSWER_FILE" "content query --uri $(sq "$uri") 2>&1" "$name" || status=$?
     [ -z "$RECORDS_NOTE" ] || return 0
-    [ "$DEVICE_LOST" = 0 ] || {
+    if [ "$DEVICE_LOST" != 0 ]; then
       RECORDS_NOTE="the phone went away while $name was read"
       return 0
-    }
-    record_read_columns "$RECORD_COLUMNS_FILE" "${columns[@]}"
-    if [ "$RECORD_CHANGED" -gt 0 ] && [ "$attempt" -lt 2 ]; then
-      say "  $name: its rows came or went while its columns were read, or a value looks like the start of a row; the table is read again"
+    fi
+    rows=$(record_rows_in "$RECORD_ANSWER_FILE")
+    if [ "$rows" -eq 0 ]; then
+      reason="$(record_reason "$RECORD_ANSWER_FILE")"
+      if [ -n "$reason" ] || [ "$status" -ne 0 ]; then
+        [ -n "$reason" ] || reason="$(record_reason "$CHILD_ERR")"
+        record_state_line unreadable 0 0 - "$name" "${reason:-adb said nothing (exit code $status)}"
+      else
+        record_state_line empty 0 0 - "$name" ""
+      fi
+      return 0
+    fi
+    record_keys "$RECORD_ANSWER_FILE" >"$RECORD_KEYS_FILE"
+    mapfile -t keys <"$RECORD_KEYS_FILE"
+    if ! in_list _id "${keys[@]}" || [ "${#keys[@]}" -lt 2 ]; then
+      mv -- "$RECORD_ANSWER_FILE" "$RECORDS_DIR/$name.txt" || die "cannot keep the answer of $name: $RECORDS_DIR/$name.txt"
+      record_state_line partial "$rows" 0 - "$name" "the rows of its whole answer name no _id with a second column, so only $name.txt is there"
+      RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + 1))
+      return 0
+    fi
+    columns=()
+    for key in "${keys[@]}"; do
+      if [ "$key" != _id ]; then columns+=("$key"); fi
+    done
+    status=0
+    : >"$RECORD_IDS_FILE"
+    record_query "$RECORD_IDS_FILE" "content query --uri $(sq "$uri") --projection _id 2>&1" "$name" || status=$?
+    [ -z "$RECORDS_NOTE" ] || return 0
+    if [ "$DEVICE_LOST" != 0 ]; then
+      RECORDS_NOTE="the phone went away while $name was read"
+      return 0
+    fi
+    RECORD_CHANGED=0
+    RECORD_BROKEN_N=0
+    if record_reference_ids "$RECORD_IDS_FILE"; then
+      status=0
+      : >"$RECORD_COLUMNS_FILE"
+      record_query "$RECORD_COLUMNS_FILE" "$(record_columns_command "$uri" "${columns[@]}")" "$name" || status=$?
+      [ -z "$RECORDS_NOTE" ] || return 0
+      if [ "$DEVICE_LOST" != 0 ]; then
+        RECORDS_NOTE="the phone went away while $name was read"
+        return 0
+      fi
+      record_read_columns "$RECORD_COLUMNS_FILE" "${columns[@]}"
+      # Fewer "Row" lines in the whole answer than the table has rows: a row
+      # came between the two, so that answer is not the table just read.
+      if [ "$rows" -lt "${#RECORD_ORDER[@]}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
+    else
+      RECORD_CHANGED=0
+      RECORD_BROKEN_N=0
+    fi
+    again=0
+    if [ "$RECORD_CHANGED" -gt 0 ] || [ "$RECORD_BROKEN_N" -gt 0 ] || [ -n "$RECORD_IDS_WHY" ]; then again=1; fi
+    if [ "$again" = 1 ] && [ "$attempt" -lt 2 ]; then
+      say "  $name: ${RECORD_IDS_WHY:-its rows came or went while its columns were read, or a value looks like the start of a row}; the table is read again"
+      RECORD_IDS_WHY=""
       continue
     fi
     break
   done
   mv -- "$RECORD_ANSWER_FILE" "$RECORDS_DIR/$name.txt" || die "cannot keep the answer of $name: $RECORDS_DIR/$name.txt"
-  {
-    printf '_id'
-    for key in "${RECORD_READ[@]}"; do printf '\t%s' "$key"; done
-    printf '\n'
-    for id in "${RECORD_ORDER[@]}"; do printf '%s%s\n' "$id" "${RECORD_LINE[$id]-}"; done
-  } >"$RECORDS_DIR/$name.tsv"
   state=read
   notes=()
-  if [ "${#RECORD_NOT_READ[@]}" -gt 0 ]; then
+  shown_rows=${#RECORD_ORDER[@]}
+  if [ -n "$RECORD_IDS_WHY" ]; then
+    # Without the ids of its rows no column can be joined to them.
     state=partial
-    notes+=("column(s) the phone would not read: ${RECORD_NOT_READ_WHY[*]}")
+    shown_rows=$rows
+    reason="$(record_reason "$CHILD_ERR")"
+    notes+=("the phone's answer on the ids of its rows cannot be read: $RECORD_IDS_WHY${reason:+ (adb said: $reason)}")
+    cp -- "$RECORD_IDS_FILE" "$META/records-$name-ids-$RUN_ID.txt" || die "cannot keep the ids answer of $name in $META"
+    RECORD_NOIDS_N=$((RECORD_NOIDS_N + 1))
+  else
+    {
+      printf '_id'
+      for key in "${RECORD_READ[@]}"; do printf '\t%s' "$key"; done
+      printf '\n'
+      for id in "${RECORD_ORDER[@]}"; do printf '%s%s\n' "$id" "${RECORD_LINE[$id]-}"; done
+    } >"$RECORDS_DIR/$name.tsv"
+    if [ "${#RECORD_NOT_READ[@]}" -gt 0 ]; then
+      state=partial
+      notes+=("column(s) the phone would not read: ${RECORD_NOT_READ_WHY[*]}")
+    fi
+    if [ "$RECORD_CHANGED" -gt 0 ]; then
+      state=partial
+      notes+=("rows came or went while its columns were read (${#RECORD_ORDER[@]} joined)")
+    fi
+    if [ "${#RECORD_READ[@]}" -eq 0 ]; then notes+=("no column was read, so the file holds no row"); fi
+    RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + ${#RECORD_NOT_READ[@]}))
+    if [ "$RECORD_CHANGED" -gt 0 ]; then RECORD_CHANGED_N=$((RECORD_CHANGED_N + 1)); fi
+    if [ "$state" != read ]; then
+      cp -- "$RECORD_COLUMNS_FILE" "$META/records-$name-columns-$RUN_ID.txt" || die "cannot keep the columns answer of $name in $META"
+    fi
   fi
-  if [ "$RECORD_CHANGED" -gt 0 ]; then
-    state=partial
-    notes+=("rows came or went while its columns were read (${#RECORD_ORDER[@]} joined)")
-  fi
-  if [ "${#RECORD_READ[@]}" -eq 0 ]; then notes+=("no column was read, so the file holds no row"); fi
-  record_state_line "$state" "${#RECORD_ORDER[@]}" "${#RECORD_READ[@]}" "${#RECORD_NOT_READ[@]}" "$name" "${notes[*]}"
-  RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + ${#RECORD_NOT_READ[@]}))
-  if [ "$RECORD_CHANGED" -gt 0 ]; then RECORD_CHANGED_N=$((RECORD_CHANGED_N + 1)); fi
+  record_state_line "$state" "$shown_rows" "${#RECORD_READ[@]}" "${#RECORD_NOT_READ[@]}" "$name" "${notes[*]}"
   return 0
 }
 
 # The records of a run: the tables of the phone that are not files, and its
 # settings lists. A table Android keeps from adb is said and does not fail
 # the run (the phone's rule, as for an app's own directory). A column the
-# phone would not read, rows that came or went, or a phone that stopped
-# answering make the run not clean.
+# phone would not read, rows that came or went, ids that did not come, or a
+# phone that stopped answering make the run not clean.
 export_records() {
   local entry name uri namespace status=0 earlier
   mkdir -p -- "$RECORDS_DIR"
@@ -1937,7 +2002,7 @@ readme_records() {
   cat >>"$README" <<'TEXT'
 ## Records read through Android's providers
 
-`records/` holds what the phone keeps in tables, not in files, as far as Android lets the adb shell read it: SMS, MMS, the call log, contacts, the calendar, the user's dictionary. `<table>.txt` is the phone's whole answer to one query, as it came. `<table>.tsv` holds the same rows one per line, `_id` first: every column was read on its own, so no comma or line break inside a value can cut one; a tab, a line break and a backslash inside a value are written `\t`, `\n` and `\\`, and the text of a value is the phone's own. A line inside a value that looks like the start of the next row (`Row: N _id=...`) stays in its value. An empty field is a row the column did not have because its row came or went while the column was read; the table's line above says so. `records/settings-global.txt`, `settings-secure.txt` and `settings-system.txt` are the phone's settings lists. `records/SHA256SUMS` covers them all (`sha256sum -c records/SHA256SUMS` from this directory); the same is in `_meta/records.tsv`.
+`records/` holds what the phone keeps in tables, not in files, as far as Android lets the adb shell read it: SMS, MMS, the call log, contacts, the calendar, the user's dictionary. `<table>.txt` is the phone's whole answer to one query, as it came. `<table>.tsv` holds the same rows one per line, `_id` first: every column was read on its own, so no comma or line break inside a value can cut one; a tab, a line break and a backslash inside a value are written `\t`, `\n` and `\\`, and the text of a value is the phone's own. The rows of a TSV are in the order of the table's own ids, which are read once more on their own. A line inside a value that looks like the start of the next row (`Row: N _id=...`) stays in its value. A column that met a line it could not place, or a row the table did not have a moment before, is left out whole and named above, and the phone's answers to that table are kept in `_meta/records-<table>-*-<run>.txt`. An empty field is a row the column did not have because its row came or went while the column was read; the table's line above says so. `records/settings-global.txt`, `settings-secure.txt` and `settings-system.txt` are the phone's settings lists. `records/SHA256SUMS` covers them all (`sha256sum -c records/SHA256SUMS` from this directory); the same is in `_meta/records.tsv`.
 
 | Table | Rows | Columns read | State | Why |
 | --- | --- | --- | --- | --- |
@@ -2055,6 +2120,7 @@ finish() {
     code=2
   fi
   if [ "$RECORD_NOT_READ_N" -gt 0 ]; then reasons+=("$RECORD_NOT_READ_N column(s) of the records were not read (_meta/records.tsv says which tables)"); fi
+  if [ "$RECORD_NOIDS_N" -gt 0 ]; then reasons+=("$RECORD_NOIDS_N table(s) of the records named no rows that could be read by their ids (_meta/records.tsv says which)"); fi
   if [ "$RECORD_CHANGED_N" -gt 0 ]; then reasons+=("$RECORD_CHANGED_N table(s) of the records changed while they were read; run again (_meta/records.tsv)"); fi
   if [ -n "$RECORDS_NOTE" ]; then reasons+=("records: $RECORDS_NOTE; run the same command again"); fi
   write_readme "$status"
