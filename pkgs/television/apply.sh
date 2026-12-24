@@ -277,8 +277,7 @@ function second_browser() {
             differences=1
             ;;
     esac
-    printf 'note  %-13s WebOS Chromium, installed version\n' "browser2 version" >> /dev/null
-    printf 'note  %-13s WebOS Chromium, installed version: %s\n' "browser2" "${state[browser2_version]-<not read>}"
+    printf 'note  %-13s WebOS Chromium is installed at version %s\n' "browser2 version" "${state[browser2_version]-<not read>}"
 }
 
 if [[ $mode == apply ]]; then
