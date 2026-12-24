@@ -1869,6 +1869,39 @@ readme_unreached_table() {
   printf '\n' >>"$README"
 }
 
+# The tables of the phone that were read, one row of the README per table, or
+# why none was.
+# shellcheck disable=SC2016
+readme_records() {
+  local state rows read_columns not_read name note
+  if [ "$RECORDS" != 1 ]; then
+    {
+      printf '%s\n\n' '## Records read through Android'"'"'s providers'
+      printf '%s\n\n' 'This run was started with `--no-records`, so it read none of the tables the phone keeps (SMS, the call log, contacts, the calendar).'
+    } >>"$README"
+    return 0
+  fi
+  cat >>"$README" <<'TEXT'
+## Records read through Android's providers
+
+`records/` holds what the phone keeps in tables, not in files, as far as Android lets the adb shell read it: SMS, MMS, the call log, contacts, the calendar, the user's dictionary. `<table>.txt` is the phone's whole answer to one query, as it came. `<table>.tsv` holds the same rows one per line, `_id` first: every column was read on its own, so no comma or line break inside a value can cut one; a tab, a line break and a backslash inside a value are written `\t`, `\n` and `\\`, and `null` is what the phone prints for an empty field. `records/settings-global.txt`, `settings-secure.txt` and `settings-system.txt` are the phone's settings lists. `records/SHA256SUMS` covers them all (`sha256sum -c records/SHA256SUMS` from this directory); the same is in `_meta/records.tsv`.
+
+| Table | Rows | Columns read | State | Why |
+| --- | --- | --- | --- | --- |
+
+TEXT
+  if [ ! -s "$RECORDS_LIST" ]; then
+    printf '%s\n\n' '| none | | | | this run read no table |' >>"$README"
+    return 0
+  fi
+  while IFS=$'\t' read -r state rows read_columns not_read name note; do
+    if [ "$not_read" != - ] && [ "$not_read" != 0 ]; then read_columns="$read_columns of $((read_columns + not_read))"; fi
+    printf '| `%s` | %s | %s | %s | %s |\n' "$name" "$rows" "$read_columns" "$state" "${note//|/\\|}" >>"$README"
+  done <"$RECORDS_LIST"
+  printf '%s\n\n' "The attachments of MMS are files in the private storage of the telephony app and are not here. A table that is empty, that this phone does not have, or that it keeps from adb, says so above: that is Android's rule, not a gap of this run. A column that was not read, or rows that came or went while they were read, made this run end with exit code 2." >>"$README"
+  return 0
+}
+
 # The document beside the copy: what it is, what was checked, how to restore,
 # and what a copy made this way cannot hold.
 write_readme() {
