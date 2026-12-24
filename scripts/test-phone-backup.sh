@@ -387,7 +387,7 @@ run_phone() {
   out="$cfg/stdout.$$"
   # In a subshell, as a command of the phone runs on its own: one that ends
   # the shell it is in (a batch cut short) ends only that.
-  PATH="$devbin:$PATH" (eval "$cmd") >"$out"
+  (PATH="$devbin:$PATH"; eval "$cmd") >"$out"
   rc=$?
   sed -e "s|$(sed_literal "$cfg/data-app")|/data/app|g" -e "s|$(sed_literal "$root")|/sdcard|g" "$out"
   rm -f -- "$out"
