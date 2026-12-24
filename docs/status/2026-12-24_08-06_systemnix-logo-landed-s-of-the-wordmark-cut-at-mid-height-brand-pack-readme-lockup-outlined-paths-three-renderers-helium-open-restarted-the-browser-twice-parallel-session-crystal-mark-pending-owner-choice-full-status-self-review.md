@@ -29,7 +29,7 @@ Scope: this session only (the logo, its wiring, and what the session broke on th
 - Why one and the same two-tone SVG rendered with its lower half in one librsvg run and without it in the next: the file was restructured until it rendered the same way in every run, the mechanism was not established.
 - `docs/status/README.md` before this report: `dprint check` printed nothing at 08:22, so the entry added for this report is its only change.
 
-**Noticed on the way, not researched:** `docs/status/` holds 1877 unarchivered reports beside 1436 archived ones, against the "older than 30 days" rule in `docs/README.md`.
+**Noticed on the way, not researched:** `docs/status/` holds 1877 unarchived reports beside 1436 archived ones, against the "older than 30 days" rule in `docs/README.md`.
 
 ## a) FULLY DONE
 
@@ -85,36 +85,36 @@ The second and third self-review questions, "what could you have done better?" a
 
 Ranked by impact. "Owner" marks what only the owner can do.
 
-| #   | Task                                                                                                                                                   | Impact   | Effort   | Category     |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | -------- | ------------ |
-| 1   | Owner: choose the mark, the S (in the tree) or the parallel session's crystal (`~/.cache/systemnix-logo/dist/`)                                         | Critical | S        | Decision     |
-| 2   | Owner: push master (56 ahead) so the lockup reaches GitHub and the Mac checkout                                                                         | High     | S        | Feature      |
-| 3   | Owner: upload `mark-1024.png` as the repository avatar and `social-preview-1280x640.png` as the social preview, on GitHub and on the Forgejo twin       | High     | S        | Feature      |
-| 4   | Make `helium-open` refuse `--headless`, `--screenshot` and `--remote-debugging-port` with a message that names the direct call of the binary, and pin it | High     | S        | Bug          |
-| 5   | After the push: open the README on GitHub in a real browser in both color schemes, and on a machine without JetBrains Mono                              | High     | S        | Quality      |
-| 6   | Prove the `<picture>` swap in Chromium locally (the binary directly, a throwaway `--user-data-dir`, `--force-dark-mode`)                                | Medium   | S        | Quality      |
-| 7   | Add a mechanical brand check: the three SVGs parse, carry no `<text>`, and the mark's path is identical in all three                                    | Medium   | S        | Quality      |
-| 8   | Pin the regeneration toolchain in `docs/brand/README.md`: `fonttools==4.69.1`, the font's store path, the `uv run --with` line                          | Medium   | S        | Documentation |
-| 9   | Keep the parallel session's alternative out of the cache: copy its `dist/` SVGs and `compare.png` where the owner names, or declare it dropped          | Medium   | S        | Cleanup      |
-| 10  | Decide where the generator lives: a Go program under `pkgs/` with a `nix run` app, or the pinned recipe alone                                           | Medium   | M        | Quality      |
-| 11  | Fold the four headless-Helium bullets of `AGENTS.md` into one rule in `docs/agents/desktop.md`, with a one-line pointer                                  | Medium   | M        | Cleanup      |
-| 12  | Claim owner-prompted deliverables with a marker file, so a second session stops and asks                                                                | Medium   | M        | Process      |
-| 13  | Add "rendered by two renderers at 16 and 256 px" to the brand invariants                                                                                | Medium   | S        | Documentation |
-| 14  | Harvest this section into `TODO_LIST.md` and `docs/todo/*.md` in the queue's format, on the owner's word                                                | Medium   | M        | Documentation |
-| 15  | Monochrome and `currentColor` variants of the mark and the wordmark (badges, print, dark on dark)                                                      | Medium   | S        | Feature      |
-| 16  | A stacked lockup (mark above wordmark) for square slots                                                                                                | Medium   | S        | Feature      |
-| 17  | A favicon-size variant (thicker S, no border) for the day a SystemNix surface serves a page                                                            | Low      | S        | Feature      |
-| 18  | A wordmark tracking pass: the default 0.6 em against +0.03 to +0.07 em (the parallel session tried it, this session never did)                          | Low      | S        | Quality      |
-| 19  | Decide the dark lockup's "Nix" ink: Mocha lavender (now, quiet beside `#cdd6f4`) or Mocha blue (clearer)                                                | Low      | S        | Decision     |
-| 20  | Measure the 16 px mark: is the two-tone split visible, and should a favicon variant fuse it                                                             | Low      | S        | Quality      |
-| 21  | Verify the launcher file named in `docs/agents/desktop.md` line 119 (`niri-wrapped.nix`) against the current source                                     | Low      | S        | Documentation |
-| 22  | Decide whether SystemNix gets a PapDashboard tile at all (it is the configuration, not a service); if yes, `services.papdashboard.extraIcons` and §16     | Low      | M        | Decision     |
-| 23  | Read whether the DMS plugins under `pkgs/dms-plugins/systemnix-*/` can carry the mark, and whether they should                                          | Low      | M        | Decision     |
-| 24  | CHANGELOG and FEATURES entries for the brand pack, if the owner counts it as notable                                                                   | Low      | S        | Documentation |
-| 25  | Decide the PNG policy: exports stay outside the tree (now), or `docs/brand/mark-1024.png` is force-added (50 KB) so the avatar source is versioned       | Low      | S        | Decision     |
-| 26  | Trash the exploration leftovers under `~/.cache/systemnix-logo/` once the mark is decided                                                              | Low      | S        | Cleanup      |
-| 27  | Lesson to `references/lessons.md` in the crush-config repo, by commit: list a shared cache directory before writing into it                             | Low      | S        | Process      |
-| 28  | Realign `AGENTS.md` with dprint (red since before this session, rows 100 to 105) in a commit that stages that file alone                                | Low      | S        | Cleanup      |
+| #  | Task                                                                                                                                                     | Impact   | Effort | Category      |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Owner: choose the mark, the S (in the tree) or the parallel session's crystal (`~/.cache/systemnix-logo/dist/`)                                          | Critical | S      | Decision      |
+| 2  | Owner: push master (56 ahead) so the lockup reaches GitHub and the Mac checkout                                                                          | High     | S      | Feature       |
+| 3  | Owner: upload `mark-1024.png` as the repository avatar and `social-preview-1280x640.png` as the social preview, on GitHub and on the Forgejo twin        | High     | S      | Feature       |
+| 4  | Make `helium-open` refuse `--headless`, `--screenshot` and `--remote-debugging-port` with a message that names the direct call of the binary, and pin it | High     | S      | Bug           |
+| 5  | After the push: open the README on GitHub in a real browser in both color schemes, and on a machine without JetBrains Mono                               | High     | S      | Quality       |
+| 6  | Prove the `<picture>` swap in Chromium locally (the binary directly, a throwaway `--user-data-dir`, `--force-dark-mode`)                                 | Medium   | S      | Quality       |
+| 7  | Add a mechanical brand check: the three SVGs parse, carry no `<text>`, and the mark's path is identical in all three                                     | Medium   | S      | Quality       |
+| 8  | Pin the regeneration toolchain in `docs/brand/README.md`: `fonttools==4.69.1`, the font's store path, the `uv run --with` line                           | Medium   | S      | Documentation |
+| 9  | Keep the parallel session's alternative out of the cache: copy its `dist/` SVGs and `compare.png` where the owner names, or declare it dropped           | Medium   | S      | Cleanup       |
+| 10 | Decide where the generator lives: a Go program under `pkgs/` with a `nix run` app, or the pinned recipe alone                                            | Medium   | M      | Quality       |
+| 11 | Fold the four headless-Helium bullets of `AGENTS.md` into one rule in `docs/agents/desktop.md`, with a one-line pointer                                  | Medium   | M      | Cleanup       |
+| 12 | Claim owner-prompted deliverables with a marker file, so a second session stops and asks                                                                 | Medium   | M      | Process       |
+| 13 | Add "rendered by two renderers at 16 and 256 px" to the brand invariants                                                                                 | Medium   | S      | Documentation |
+| 14 | Harvest this section into `TODO_LIST.md` and `docs/todo/*.md` in the queue's format, on the owner's word                                                 | Medium   | M      | Documentation |
+| 15 | Monochrome and `currentColor` variants of the mark and the wordmark (badges, print, dark on dark)                                                        | Medium   | S      | Feature       |
+| 16 | A stacked lockup (mark above wordmark) for square slots                                                                                                  | Medium   | S      | Feature       |
+| 17 | A favicon-size variant (thicker S, no border) for the day a SystemNix surface serves a page                                                              | Low      | S      | Feature       |
+| 18 | A wordmark tracking pass: the default 0.6 em against +0.03 to +0.07 em (the parallel session tried it, this session never did)                           | Low      | S      | Quality       |
+| 19 | Decide the dark lockup's "Nix" ink: Mocha lavender (now, quiet beside `#cdd6f4`) or Mocha blue (clearer)                                                 | Low      | S      | Decision      |
+| 20 | Measure the 16 px mark: is the two-tone split visible, and should a favicon variant fuse it                                                              | Low      | S      | Quality       |
+| 21 | Verify the launcher file named in `docs/agents/desktop.md` line 119 (`niri-wrapped.nix`) against the current source                                      | Low      | S      | Documentation |
+| 22 | Decide whether SystemNix gets a PapDashboard tile at all (it is the configuration, not a service); if yes, `services.papdashboard.extraIcons` and §16    | Low      | M      | Decision      |
+| 23 | Read whether the DMS plugins under `pkgs/dms-plugins/systemnix-*/` can carry the mark, and whether they should                                           | Low      | M      | Decision      |
+| 24 | CHANGELOG and FEATURES entries for the brand pack, if the owner counts it as notable                                                                     | Low      | S      | Documentation |
+| 25 | Decide the PNG policy: exports stay outside the tree (now), or `docs/brand/mark-1024.png` is force-added (50 KB) so the avatar source is versioned       | Low      | S      | Decision      |
+| 26 | Trash the exploration leftovers under `~/.cache/systemnix-logo/` once the mark is decided                                                                | Low      | S      | Cleanup       |
+| 27 | Lesson to `references/lessons.md` in the crush-config repo, by commit: list a shared cache directory before writing into it                              | Low      | S      | Process       |
+| 28 | Realign `AGENTS.md` with dprint (red since before this session, rows 100 to 105) in a commit that stages that file alone                                 | Low      | S      | Cleanup       |
 
 Twenty-eight items. Nothing was padded to fifty.
 
