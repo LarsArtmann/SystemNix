@@ -146,13 +146,17 @@ func TestNewRefusesAnAddressItCannotAsk(t *testing.T) {
 			t.Errorf("%q gave %v", address, err)
 		}
 	}
-	for _, address := range []string{"http://127.0.0.1:8108", "http://127.0.0.1:8108/", "http://example.invalid/meter"} {
-		client, err := New(address, nil)
+	for _, address := range []struct{ given, table string }{
+		{"http://127.0.0.1:8108", "http://127.0.0.1:8108/live.json"},
+		{"http://127.0.0.1:8108/", "http://127.0.0.1:8108/live.json"},
+		{"http://example.invalid/meter", "http://example.invalid/meter/live.json"},
+	} {
+		client, err := New(address.given, nil)
 		if err != nil {
-			t.Fatalf("%q: %v", address, err)
+			t.Fatalf("%q: %v", address.given, err)
 		}
-		if want := address + "/live.json"; client.http == nil || client.live.String() != want {
-			t.Errorf("%q asks %q, wanted %q", address, client.live, want)
+		if client.http == nil || client.live.String() != address.table {
+			t.Errorf("%q asks %q, wanted %q", address.given, client.live, address.table)
 		}
 	}
 }
