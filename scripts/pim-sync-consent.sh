@@ -32,8 +32,10 @@
 # host whose grants died BEFORE a deploy rendered the fresh seeds (the deploy
 # gates can stay shut for hours while the sync is down; 2026-12-22 to 24).
 # --reseed refuses that host's stale seed by design, so this is the step that
-# needs no deploy; the bytes are the ones the deploy renders, and --reseed
-# reads "already matches its seed" after it.
+# needs no deploy. The bytes are the ones the deploy renders, but --reseed is
+# NOT its follow-up: from its first refresh on the sync owns the runtime copy
+# (it rewrites the file), and --reseed would write the consent-time token back
+# over it.
 #
 # A stored token does not say which Google account granted it, so every
 # grant is checked against Google BEFORE it is stored (verify_grant below)
@@ -452,8 +454,10 @@ reseed_tokens() {
 # straight from sops: the step for a host whose grants died before the deploy
 # that renders fresh seeds, where reseed_tokens rightly refuses the stale seed.
 # The bytes are the ones the deploy renders (a string value, no trailing
-# newline), so a later --reseed reads "already matches its seed". Every copy
-# is verified by bytes afterwards. Only file names are printed.
+# newline), so --reseed, where it is still due (a host that deployed fresh
+# seeds while its runtime copies were dead), finds nothing left to do as long
+# as the sync has not refreshed the token since. Every copy is verified by
+# bytes afterwards. Only file names are printed.
 restore_tokens() {
   local name key runtime plain changed=0
   sudo -n true 2>/dev/null || die "passwordless sudo is required: the token files belong to pim-sync (mode 0600)"
@@ -524,4 +528,4 @@ for name in "${accounts[@]}"; do
   consent "$name" calendar
 done
 
-echo "pim-sync-consent: done. Next: $0 --from-sops (it writes the fresh tokens over the runtime copies; no deploy needed), then review the first dry-run in the journal (docs/services/pim-sync.md). After the next deploy, $0 --reseed reads 'already matches its seed' for all four."
+echo "pim-sync-consent: done. Next: $0 --from-sops (it writes the fresh tokens over the runtime copies; no deploy needed), then review the first run in the journal (docs/services/pim-sync.md). --reseed is not part of this: once the sync has refreshed a token the runtime copy owns it."
