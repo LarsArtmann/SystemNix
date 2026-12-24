@@ -16,7 +16,9 @@
 # Run: bash scripts/test-phone-backup.sh [case ...]
 #   No phone, no pool and no root: a fake adb answers over a fixture tree
 #   with the calls the script makes (devices, get-state, shell, exec-out,
-#   pull). The "phone" is a directory behind a symlink, as /sdcard is on a
+#   pull; for the tables the shell may read, content query and settings
+#   list over pipe-separated tables of the case). The "phone" is a
+#   directory behind a symlink, as /sdcard is on a
 #   phone (read on a Motorola edge 60: find follows a path it was given only
 #   when it ends in a slash); two wrappers around the host's find and stat
 #   play the paths Android keeps from adb. One leg needs a
@@ -1219,6 +1221,120 @@ case_apks() {
   expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "the shared storage is complete as well"
 }
 
+# The tables of a case's phone (the directory named first), pipe-separated:
+# the first line the column names, then one row per line. \n, \t and \\ in a
+# cell are a line break, a tab and a backslash in the value, as the tool
+# writes them into its TSV, so the table with its pipes turned into tabs is
+# the TSV the case expects. The first row holds a name shaped like a column
+# inside a value; the second one a line that looks like the start of a row
+# with a wrong number and an id of the table; the third one a line with the
+# right number and an id the table does not have.
+make_records() {
+  mkdir -p "$1"
+  cat >"$1/sms.table" <<'TABLE'
+_id|address|body|date
+1|+49 170 1234567|Hello there, how are you date=, note=5|1700000000000
+2|Alice|first line\nsecond line\nRow: 9 _id=3, body=not a row|1700000001000
+3|Bob|see , body= inside and tab\there, then\nRow: 3 _id=99, body=still not a row|null
+4|Carol|last|1700000003000
+TABLE
+  cat >"$1/calls.table" <<'TABLE'
+_id|number|date|duration|type
+11|+49 170 7654321|1700000100000|65|1
+12|Alice|1700000200000|0|3
+TABLE
+  printf '%s\n' 'adb_wifi_enabled=1' 'fixture_setting=on' >"$1/settings-global.txt"
+}
+
+case_records() {
+  echo "records: the tables the adb shell may read land in records/, every value whole; a table Android keeps from adb is said and does not fail the run"
+  new_case records
+  make_records "$CASE_DIR/records"
+  run_backup
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_dest || return 0
+  expect_file "$DEST/records/sms.txt" "records/sms.txt (the phone's whole answer)"
+  tr '|' '\t' <"$CASE_DIR/records/sms.table" >"$CASE_DIR/sms.expected.tsv"
+  expect_same "$DEST/records/sms.tsv" "$CASE_DIR/sms.expected.tsv" "records/sms.tsv holds every value whole (a comma, a shape of a pair, a line break and a tab inside one)"
+  tr '|' '\t' <"$CASE_DIR/records/calls.table" >"$CASE_DIR/calls.expected.tsv"
+  expect_same "$DEST/records/calls.tsv" "$CASE_DIR/calls.expected.tsv" "records/calls.tsv too"
+  expect_eq "$(grep -c '^Row: ' "$DEST/records/sms.txt")" 6 "the whole answer is as it came: four rows and the two lines inside values that start with Row"
+  file_has $'read\t4\t3\t0\tsms\t' "$DEST/_meta/records.tsv" "the list of tables says sms was read, four rows and three columns"
+  file_has $'read\t2\t4\t0\tcalls\t' "$DEST/_meta/records.tsv" "and calls"
+  file_has $'unreadable\t0\t0\t-\tmms\tError while accessing provider:mms' "$DEST/_meta/records.tsv" "a table the phone keeps from adb is said with its reason"
+  expect_no_file "$DEST/records/mms.tsv" "and has no TSV"
+  file_has 'adb_wifi_enabled=1' "$DEST/records/settings-global.txt" "the settings list of the phone"
+  (cd -- "$DEST" && sha256sum -c records/SHA256SUMS) >"$CASE_DIR/records-sha256-check.txt" 2>&1
+  expect_eq "$(count_ok "$CASE_DIR/records-sha256-check.txt")" 7 "records/SHA256SUMS checks its seven files"
+  file_has '## Records read through Android' "$DEST/README.md" "the README has the section"
+  file_has '| `sms` | 4 | 3 | read |' "$DEST/README.md" "and the row of a table that was read"
+  file_has '| `mms` | 0 | 0 | unreadable | Error while accessing provider:mms' "$DEST/README.md" "and the row of one Android keeps from adb"
+  out_has "records: 2 table(s) of the phone read, 6 row(s) in records/ (7 column(s))" "the summary counts the records"
+  out_has "0 table(s) of the phone were empty and 11 were kept from adb by Android" "and the tables kept from adb"
+  out_lacks "WARNING" "and nothing had to be warned about"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "the shared storage is complete as well"
+}
+
+case_records_off() {
+  echo "records_off: --no-records reads no table and says so"
+  new_case records_off
+  make_records "$CASE_DIR/records"
+  run_backup --no-records
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_dest || return 0
+  expect_no_file "$DEST/records" "no records/ was made"
+  expect_no_file "$DEST/_meta/records.tsv" "and no list of tables"
+  file_has 'started with `--no-records`' "$DEST/README.md" "the README says the run read no table"
+  out_lacks "records:" "and the summary counts none"
+}
+
+case_records_column() {
+  echo "records_column: a column the phone would not read makes the run not clean and is named"
+  new_case records_column
+  make_records "$CASE_DIR/records"
+  printf '%s\n' body >"$CASE_DIR/records/sms.refused-columns"
+  run_backup
+  expect_eq "$CASE_RC" 2 "exit code 2"
+  expect_dest || return 0
+  file_has $'partial\t4\t2\t1\tsms\tcolumn(s) the phone would not read: body: Error while accessing provider:sms' "$DEST/_meta/records.tsv" "the list of tables names the column and the phone's words"
+  file_has $'_id\taddress\tdate' "$DEST/records/sms.tsv" "the TSV holds the two columns that were read"
+  out_has "1 column(s) of the records were not read (_meta/records.tsv says which tables)" "the reason is in the summary"
+  out_has "PARTIAL:" "the summary says PARTIAL"
+  file_has '| `sms` | 4 | 2 of 3 | partial |' "$DEST/README.md" "and the README row counts the columns"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "the shared storage is complete as well"
+}
+
+case_records_changed() {
+  echo "records_changed: rows that come or go while a table is read make it read a second time, and the run is not clean while they still do"
+  new_case records_changed
+  make_records "$CASE_DIR/records"
+  printf '%s\n' date >"$CASE_DIR/records/sms.short"
+  run_backup
+  expect_eq "$CASE_RC" 2 "exit code 2"
+  expect_dest || return 0
+  out_has "sms: its rows came or went while its columns were read; the table is read again" "the table was read a second time"
+  expect_eq "$(grep -c "^for p in .*content://sms --projection" "$CASE_DIR/shell-commands.log")" 2 "by two commands of the phone"
+  file_has $'4\tCarol\tlast\t' "$DEST/records/sms.tsv" "the row the short column lost says so by an empty field"
+  file_has $'partial\t4\t3\t0\tsms\trows came or went while its columns were read (4 joined)' "$DEST/_meta/records.tsv" "the list of tables says the table changed"
+  out_has "1 table(s) of the records changed while they were read; run again (_meta/records.tsv)" "and the summary the reason"
+}
+
+case_records_stall() {
+  echo "records_stall: a phone that stops answering while a table is read leaves the copy whole and the run not clean"
+  new_case records_stall
+  make_records "$CASE_DIR/records"
+  printf '%s\n' calls >"$CASE_DIR/records-stall.txt"
+  run_backup
+  expect_eq "$CASE_RC" 2 "exit code 2"
+  expect_dest || return 0
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "the copy itself is whole"
+  expect_file "$DEST/records/sms.tsv" "the table read before it is there"
+  expect_no_file "$DEST/records/calls.tsv" "the table that said nothing has no TSV"
+  expect_no_file "$DEST/records/settings-global.txt" "and the settings after it were not asked for"
+  out_has "WARNING: the records are not whole: the phone stopped answering while calls was read. Run the same command again." "the warning names the table"
+  out_has "records: the phone stopped answering while calls was read; run the same command again" "and the reason is in the summary"
+}
+
 case_noise() {
   echo "noise: a message of the phone while listing that is not understood fails the run instead of passing a short copy"
   new_case noise
@@ -1332,6 +1448,11 @@ run_case() {
   skip) case_skip ;;
   only) case_only ;;
   apks) case_apks ;;
+  records) case_records ;;
+  records_off) case_records_off ;;
+  records_column) case_records_column ;;
+  records_changed) case_records_changed ;;
+  records_stall) case_records_stall ;;
   noise) case_noise ;;
   lock) case_lock ;;
   signal) case_signal ;;
@@ -1365,6 +1486,11 @@ ALL_CASES=(
   skip
   only
   apks
+  records
+  records_off
+  records_column
+  records_changed
+  records_stall
   noise
   lock
   signal

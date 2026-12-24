@@ -6,7 +6,7 @@
 # twenty hours. The failure route fired 127 times and the 22 toasts that
 # were shown said "failed" and the name of the unit, so each of them cost a
 # journal read before it said anything. The toast now carries how the unit
-# stands and the last line of its journal that says why, masked by the one
+# stands and the last line of its last run that says why, masked by the one
 # redaction program of the fleet (hooks/redact.sed of crush-config), or
 # nothing when the journal cannot be read or that program is missing.
 #
@@ -20,20 +20,23 @@
 #   only systemd's lines, or blanks        -> empty (Finished and Failed to start too)
 #   a unit that ended well                 -> empty
 #   what the stop steps print after the run -> never the cause
+#   the run before the last one             -> never read
+#   a line that says abort or gave up       -> a cause (a guard's stop)
 #   a journal without a line that says why -> its last line
 #   a journal that cannot be read          -> empty
 #   a secret in the line                   -> masked (the value never printed)
 #   no redaction program                   -> shows nothing, and says so in the journal
 #   runs of blanks become one; 200 characters at most
-#   the journal is asked by unit name, the last 60 lines, messages only
+#   the journal is asked by unit name, the last 200 lines, messages only
 #   failure_state: exit 1, signal 15, timed out, start limit hit, a step
 #                   before the main command, running, auto-restart, nothing
 # Wiring pins: the call sites, the body, the redaction program's path, the
 # dry run, and the two runtime inputs in the toast's own list.
-# Five mutation legs prove the fixture can fail: reading past the exit line
-# into the stop steps, systemd's Finished line taken for the cause, the
-# first line taken instead of the last, the missing program not failing
-# closed, the cut widened past the toast.
+# Six mutation legs prove the fixture can fail: reading past the exit line
+# into the stop steps, the run before the last one read instead of the last,
+# systemd's Finished line taken for the cause, the first line taken instead
+# of the last, the missing program not failing closed, the cut widened past
+# the toast.
 #
 # usage: test-notify-failure-cause.sh <scheduled-tasks.nix> <redact.sed>
 set -uo pipefail
@@ -211,6 +214,25 @@ pim-sync.service: Failed with result '"'"'exit-code'"'"'.'
   out="$(run_strict "$funcs" 'failure_cause pim-sync.service')" || bad "leg 5b: the function did not end well"
   check "a stop step's line is not the cause" 'the grant of the account expired at 03:00' "$out"
 
+  # the last run of the unit, never the one before it (read on the host
+  # 2026-12-23: the first exit line inside the window was the previous
+  # run's, and the toast offered a line of that run)
+  FIX_JOURNAL='ERROR: the earlier run said this
+x.service: Main process exited, code=exited, status=1/FAILURE
+x.service: Failed with result '"'"'exit-code'"'"'.
+Starting x, the description of the unit...
+x[7]: all quiet here'
+  out="$(run_strict "$funcs" 'failure_cause x.service')" || bad "leg 11: the function did not end well"
+  check "the last run of the unit is read, not the one before" 'x[7]: all quiet here' "$out"
+
+  # a guard that stops a job in a word of its own (read on the host
+  # 2026-12-23: the build cleaner stops before its main command)
+  FIX_JOURNAL='OK: the guard read the disk
+BTRFS GUARD: ABORT — device-unallocated at 0%, below the floor
+  1. Free extents first, then the runbook steps'
+  out="$(run_strict "$funcs" 'failure_cause nix-build-cleanup.service')" || bad "leg 12: the function did not end well"
+  check "a line that says abort is a cause" 'BTRFS GUARD: ABORT — device-unallocated at 0%, below the floor' "$out"
+
   # a journal that cannot be read
   FIX_JOURNAL='ERROR: never seen'
   FIX_JOURNAL_RC=1
@@ -254,11 +276,11 @@ pim-sync.service: Failed with result '"'"'exit-code'"'"'.'
   check "blanks squeezed" 'ERROR: tabbed blanks' "${out%% x*}"
   check "200 characters at most" 200 "${#out}"
 
-  # the journal is asked by unit name, the last 60 lines, messages only
+  # the journal is asked by unit name, the last 200 lines, messages only
   FIX_JOURNAL='ERROR: cause'
   : >"$JOURNAL_ARGS_FILE"
   run_strict "$funcs" 'failure_cause the-unit.service >/dev/null' || bad "leg 11: the function did not end well"
-  check "the journal read" '-u the-unit.service -n 60 -o cat --no-pager' "$(cat "$JOURNAL_ARGS_FILE")"
+  check "the journal read" '-u the-unit.service -n 200 -o cat --no-pager' "$(cat "$JOURNAL_ARGS_FILE")"
 
   # how the unit stands
   out="$(FIX_SUB=failed FIX_RESULT=exit-code FIX_STATUS=1 run_strict "$funcs" 'failure_state x.service')" || bad "leg 12: the function did not end well"
@@ -332,7 +354,10 @@ mutate() { # mutate <name> <sed expression> <text the failing leg's line carries
     sed 's/^/    /' "$log" >&2
   fi
 }
-mutate "read-past-the-exit-line" 's/ { exit } { print }/ { print }/' "a stop step's line is not the cause"
+mutate "read-past-the-exit-line" 's/^ *break$/  continue/' "a stop step's line is not the cause"
+# The run before the last one is kept out by one assignment in the awk
+# program (start = i at every line in which systemd starts the unit).
+mutate "earlier-run" 's/^ *start = i$/  start = 1/' "the last run of the unit is read, not the one before"
 mutate "finished-line" 's/|Finished |Failed with result/|Failed with result/' "a unit that ended well: empty"
 mutate "first-line" '0,/tail -n 1 || true)"/s//head -n 1 || true)"/' "the last of two lines that say why"
 # The guard is the whole if block: five lines from the test of the program.
