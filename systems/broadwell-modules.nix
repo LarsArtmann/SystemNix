@@ -42,6 +42,10 @@ in
     inherit (inputs) nix-ssh-config;
     # The desktop reads packages.<system>.default from it.
     inherit (inputs) helium;
+    # The flake inputs for the modules that read one (the failure toast
+    # masks the journal line it quotes with crush-config's redaction
+    # program; the module fails the eval without it, 2026-12-23).
+    inherit (inputs.self) inputs;
   };
 
   modules = [
