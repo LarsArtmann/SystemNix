@@ -110,7 +110,8 @@ else
     [ -n "$browser_ca" ] || browser_ca=missing
 fi
 # WebOS Chromium, the second browser: its store under its data directory, the flags file its launcher reads at
-# every start (in /tmp, empty at every boot) and the version it is installed at.
+# every start (in the app's directory: it lasts over a restart of the set, and an update of the app removes it) and
+# the version it is installed at.
 browser2=/media/developer/apps/usr/palm/applications/io.github.sarahahzub.chromium
 browser2_version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$browser2/appinfo.json" 2>/dev/null | head -n 1)
 [ -n "$browser2_version" ] || browser2_version=none
@@ -122,7 +123,7 @@ else
     browser2_ca=$(certutil -L -a -d "sql:$browser2/data/.pki/nssdb" -n dnsblockd-CA 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null)
     [ -n "$browser2_ca" ] || browser2_ca=missing
 fi
-browser2_flags=$(tr '\n' ' ' < /tmp/io.github.sarahahzub.chromium/browser.flags 2>/dev/null | sed 's/ *$//')
+browser2_flags=$(tr '\n' ' ' < "$browser2/browser.flags" 2>/dev/null | sed 's/ *$//')
 [ -n "$browser2_flags" ] || browser2_flags=none
 if test -e /var/luna/preferences/webosbrew_block_updates; then updates=blocked; else updates=allowed; fi
 update_hosts=$(grep -c lge.com /etc/hosts 2>/dev/null)
@@ -268,7 +269,7 @@ function second_browser() {
             if [[ ${state[browser2_ca]-} == no-browser ]]; then
                 printf 'note  %-13s WebOS Chromium is not installed: no flags to keep\n' "browser2 flags"
             else
-                printf 'DIFF  %-13s the flags file is gone (it lives in /tmp, empty at every boot): the hook writes it at its next run\n' "browser2 flags"
+                printf 'DIFF  %-13s the flags file of the launcher is missing from the app\x27s directory (an update of the app removes it): the hook writes it at its next run\n' "browser2 flags"
                 differences=1
             fi
             ;;
