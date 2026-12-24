@@ -22,6 +22,11 @@
   lanFacts ? (import localNetworkModule { inherit lib; }).options.networking.local,
   dns ? lanFacts.virtualIP.default,
   ownerBox ? lanFacts.lanIP.default,
+  # The flags the second browser of the set (WebOS Chromium) starts with beside the one that names its certificate
+  # store. Its debugging port answers on the loopback of the set alone, which nothing reaches but the root shell
+  # the tree already owns, and it is the only way to read what that browser shows (a screenshot, a page's text).
+  # One line; an empty string adds none.
+  browserFlags ? "--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1",
 }:
 let
   share = "$out/share/television";
@@ -35,7 +40,7 @@ let
       openssl
       openssh
     ];
-    text = builtins.readFile (replaceVars (src + "/apply.sh") { inherit dns ownerBox; });
+    text = builtins.readFile (replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags; });
   };
 in
 stdenvNoCC.mkDerivation {
@@ -44,8 +49,8 @@ stdenvNoCC.mkDerivation {
 
   inherit src;
 
-  # All three become environment variables of the builder, which is how `substitute` reads the two.
-  inherit dns ownerBox television;
+  # All four become environment variables of the builder, which is how `substitute` reads them.
+  inherit dns ownerBox television browserFlags;
   # BusyBox is not on the builder's PATH (its cp would shadow the one of the stdenv): the install check names it.
   nativeBuildInputs = [ makeWrapper ];
   preferLocalBuild = true;
@@ -54,7 +59,7 @@ stdenvNoCC.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p "$out/share/television" "$out/bin"
-    substitute 50-systemnix "$out/share/television/50-systemnix" --subst-var dns --subst-var ownerBox
+    substitute 50-systemnix "$out/share/television/50-systemnix" --subst-var dns --subst-var ownerBox --subst-var browserFlags
     chmod 755 "$out/share/television/50-systemnix"
     cp dnsblockd-ca.pem host-key.sha256 "$out/share/television/"
     makeWrapper "${apply}/bin/television-apply" "$out/bin/television-apply" \

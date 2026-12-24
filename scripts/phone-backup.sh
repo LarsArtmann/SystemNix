@@ -258,7 +258,9 @@ LOG="${PHONE_BACKUP_LOG:-$LOG_DIR/phone-backup-$RUN_ID.log}"
 # kept (phone_run).
 CHILD_ERR="$LOG_DIR/children-$RUN_ID.err"
 CHILD_OUT="$LOG_DIR/children-$RUN_ID.out"
-# The phone's answer to the batch of column queries of the table being read.
+# The phone's answers while a table is being read: its whole answer (kept in
+# records/ when the table has rows) and the batch of its column queries.
+RECORD_ANSWER_FILE="$LOG_DIR/records-$RUN_ID-answer.txt"
 RECORD_COLUMNS_FILE="$LOG_DIR/records-$RUN_ID-columns.txt"
 # The line that starts a section of that answer: this run's id, so that no
 # value can hold it.
@@ -278,7 +280,8 @@ declare -A TERM=() FAIL_MSG=() UNLISTABLE=()
 # The tables being read (records): emptied by assigning (), never by unset,
 # which would make the next assignment an indexed array whose key `_id` is
 # read as a number.
-declare -A RECORD_VOTES=() RECORD_IDS=() RECORD_LINE=() RECORD_SEEN=() COLUMN_VALUE=()
+declare -A RECORD_VOTES=() RECORD_IDS=() RECORD_SEEN=() RECORD_LINE=() COLUMN_VALUE=()
+RECORD_ORDER=()
 declare -A G_LIST=() G_BYTES=()
 G_KEYS=()
 declare -A U_FILES=() U_BYTES=() U_GOOD=() U_BAD=()
@@ -1499,14 +1502,25 @@ record_keys() {
   return 0
 }
 
-# The ids the rows of a table name: a line inside a value that looks like
-# the start of a row does not name one of them.
+# The ids the rows of a table name, in the order of its whole answer. Only
+# a line that looks the way the table's rows start counts: its row number in
+# sequence, then the id, then the table's second column. A line inside a
+# value can look like the start of a row, and then does not name an id.
 record_remember_ids() {
-  local line
-  local re='^Row: [0-9]+ _id=([0-9]+),'
+  local line expected=0
+  local re='^Row: ([0-9]+) _id=([0-9]+), '
   RECORD_IDS=()
+  RECORD_ORDER=()
+  RECORD_SEEN=()
   while IFS= read -r line; do
-    if [[ $line =~ $re ]]; then RECORD_IDS["${BASH_REMATCH[1]}"]=1; fi
+    if [[ $line =~ $re ]]; then
+      if [ "${BASH_REMATCH[1]}" = "$expected" ] && [[ ${line#*"${BASH_REMATCH[0]}"} == "$2="* ]]; then
+        RECORD_IDS["${BASH_REMATCH[2]}"]=1
+        RECORD_SEEN["${BASH_REMATCH[2]}"]=1
+        RECORD_ORDER+=("${BASH_REMATCH[2]}")
+        expected=$((expected + 1))
+      fi
+    fi
   done <"$1"
   return 0
 }
@@ -1523,17 +1537,24 @@ record_columns_command() {
 }
 
 # Is the line the start of the next row of a section (record_read_columns)?
-# It must carry the next row number, the column of its section and an id of
-# the table: the content command writes a line break inside a value as it
-# is, so a line inside a value can look like all of that.
+# 0 when it is. 1 when it is part of the value before it: the content command
+# writes a line break inside a value as it is, so a line inside a value can
+# look like the start of a row; it is one only when it carries the next row
+# number, the column of its section and, at that number, the id the table's
+# whole answer names (beyond its last row any id: a row that came since).
+# 2 when it carries all of that but the id: the table changed while it was
+# read, or a value holds a line that names the start of a row.
+# Sets ROW_ID and ROW_REST.
 record_row_starts() {
   local re='^Row: ([0-9]+) _id=([0-9]+), (.*)$'
   [[ "$1" =~ $re ]] || return 1
   [ "${BASH_REMATCH[1]}" = "$3" ] || return 1
   [[ ${BASH_REMATCH[3]} == "$2="* ]] || return 1
-  [ "${#RECORD_IDS[@]}" -eq 0 ] || [ -n "${RECORD_IDS[${BASH_REMATCH[2]}]+x}" ] || return 1
   ROW_ID=${BASH_REMATCH[2]}
   ROW_REST=${BASH_REMATCH[3]}
+  if [ "$3" -lt "${#RECORD_ORDER[@]}" ]; then
+    [ "${RECORD_ORDER[$3]}" = "$ROW_ID" ] || return 2
+  fi
   return 0
 }
 
@@ -1547,29 +1568,32 @@ record_keep_row() {
 }
 
 # Ends the section of one column: what it read is joined to the rows of the
-# table, in the order of the first column read; a row a later column does
-# not have, or has and the first did not, is counted (the table changed
-# while it was read). A section without a row is a column not read.
+# table, in the order of its whole answer; a row a column does not have, or
+# has and the answer did not, is counted (the table changed while it was
+# read). A section without a row is a column not read, and so is one that
+# met a line it could not place: such a column is left out whole rather than
+# written with a value cut.
 record_end_section() {
   local key="$1" id value
   record_keep_row
+  if [ -n "$COLUMN_BROKEN" ]; then
+    RECORD_NOT_READ+=("$key")
+    RECORD_NOT_READ_WHY+=("$key: a line that looks like the start of a row $COLUMN_BROKEN: a line break inside a value, or the table changed while it was read")
+    RECORD_CHANGED=$((RECORD_CHANGED + 1))
+    return 0
+  fi
   if [ "${#COLUMN_IDS[@]}" -eq 0 ]; then
     RECORD_NOT_READ+=("$key")
     RECORD_NOT_READ_WHY+=("$key: ${COLUMN_WORDS:-the phone answered no row}")
     return 0
   fi
-  if [ "${#RECORD_ORDER[@]}" -eq 0 ]; then
-    RECORD_ORDER=("${COLUMN_IDS[@]}")
-    for id in "${COLUMN_IDS[@]}"; do RECORD_SEEN["$id"]=1; done
-  else
-    for id in "${COLUMN_IDS[@]}"; do
-      if [ -z "${RECORD_SEEN[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
-    done
-    for id in "${RECORD_ORDER[@]}"; do
-      if [ -z "${COLUMN_VALUE[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
-    done
-  fi
+  for id in "${COLUMN_IDS[@]}"; do
+    if [ -z "${RECORD_SEEN[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
+  done
   for id in "${RECORD_ORDER[@]}"; do
+    if [ -z "${COLUMN_VALUE[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
+  done
+  for id in "${RECORD_ORDER[@]}" "${COLUMN_IDS[@]}"; do
     value=${COLUMN_VALUE[$id]-}
     RECORD_LINE["$id"]+=$'\t'
     case "$value" in
@@ -1589,14 +1613,14 @@ record_end_section() {
 # _id=<id>, <column>=<value>", and a value runs to the end of its row: a
 # line that is not the start of the next row is part of the value before it.
 record_read_columns() {
-  local file="$1" line section="" expected
+  local file="$1" line section="" expected status
   local -a wanted=()
   shift
   wanted=("$@")
-  RECORD_ORDER=() RECORD_READ=() RECORD_NOT_READ=() RECORD_NOT_READ_WHY=()
-  RECORD_LINE=() RECORD_SEEN=()
+  RECORD_READ=() RECORD_NOT_READ=() RECORD_NOT_READ_WHY=()
+  RECORD_LINE=()
   RECORD_CHANGED=0
-  COLUMN_CURRENT="" COLUMN_ROW_VALUE="" COLUMN_WORDS=""
+  COLUMN_CURRENT="" COLUMN_ROW_VALUE="" COLUMN_WORDS="" COLUMN_BROKEN=""
   COLUMN_IDS=()
   COLUMN_VALUE=()
   while IFS= read -r line || [ -n "$line" ]; do
@@ -1606,23 +1630,36 @@ record_read_columns() {
       section=${line#"$RECORD_MARK "}
       section=${section#_id:}
       expected=0
-      COLUMN_CURRENT="" COLUMN_ROW_VALUE="" COLUMN_WORDS=""
+      COLUMN_CURRENT="" COLUMN_ROW_VALUE="" COLUMN_WORDS="" COLUMN_BROKEN=""
       COLUMN_IDS=()
       COLUMN_VALUE=()
       continue
       ;;
     esac
     [ -n "$section" ] || continue
-    if record_row_starts "$line" "$section" "$expected"; then
+    [ -z "$COLUMN_BROKEN" ] || continue
+    status=0
+    record_row_starts "$line" "$section" "$expected" || status=$?
+    case "$status" in
+    0)
       record_keep_row
       COLUMN_CURRENT="$ROW_ID"
       COLUMN_ROW_VALUE=${ROW_REST#"$section="}
       expected=$((expected + 1))
-    elif [ -n "$COLUMN_CURRENT" ]; then
-      COLUMN_ROW_VALUE+=$'\n'"$line"
-    elif [ -n "$line" ] && [ -z "$COLUMN_WORDS" ]; then
-      COLUMN_WORDS=$line
-    fi
+      ;;
+    1)
+      if [ -n "$COLUMN_CURRENT" ]; then
+        COLUMN_ROW_VALUE+=$'\n'"$line"
+      elif [ -n "$line" ] && [ -z "$COLUMN_WORDS" ]; then
+        COLUMN_WORDS=$line
+      fi
+      ;;
+    *)
+      record_keep_row
+      COLUMN_BROKEN="$expected names id $ROW_ID where the table's answer names ${RECORD_ORDER[$expected]}"
+      say "  a line that looks like the start of a row ${COLUMN_BROKEN}: the column is left out ($section)"
+      ;;
+    esac
   done <"$file"
   [ -z "$section" ] || record_end_section "$section"
   # A column whose section never came: the answer ended before it.
@@ -1652,20 +1689,22 @@ record_state_line() {
 
 # Reads one table: its whole answer (<name>.txt), then every column on its
 # own; writes <name>.tsv and the table's line in _meta/records.tsv. A table
-# is read twice when its rows came or went in between (a message that
-# arrived), and is one that changed when they still do.
+# whose rows came or went in between (a message that arrived) is read a
+# second time, and is one that changed when they still do. The answer of a
+# table that turned out empty or kept from adb stays out of records/: the
+# line of the list says what the phone said.
 record_provider() {
   local name="$1" uri="$2" status=0 rows=0 key state reason attempt
   local -a keys=() columns=() notes=()
-  record_query "$RECORDS_DIR/$name.txt" "content query --uri $(sq "$uri") 2>&1" "$name" || status=$?
+  record_query "$RECORD_ANSWER_FILE" "content query --uri $(sq "$uri") 2>&1" "$name" || status=$?
   [ -z "$RECORDS_NOTE" ] || return 0
   [ "$DEVICE_LOST" = 0 ] || {
     RECORDS_NOTE="the phone went away while $name was read"
     return 0
   }
-  rows=$(record_rows_in "$RECORDS_DIR/$name.txt")
+  rows=$(record_rows_in "$RECORD_ANSWER_FILE")
   if [ "$rows" -eq 0 ]; then
-    reason="$(record_reason "$RECORDS_DIR/$name.txt")"
+    reason="$(record_reason "$RECORD_ANSWER_FILE")"
     if [ -n "$reason" ] || [ "$status" -ne 0 ]; then
       [ -n "$reason" ] || reason="$(record_reason "$CHILD_ERR")"
       record_state_line unreadable 0 0 - "$name" "${reason:-adb said nothing (exit code $status)}"
@@ -1674,13 +1713,14 @@ record_provider() {
     record_state_line empty 0 0 - "$name" ""
     return 0
   fi
-  mapfile -t keys < <(record_keys "$RECORDS_DIR/$name.txt")
-  if ! in_list _id "${keys[@]}"; then
-    record_state_line partial "$rows" 0 - "$name" "the rows name no _id to join their columns by, so only $name.txt is there"
+  mapfile -t keys < <(record_keys "$RECORD_ANSWER_FILE")
+  if ! in_list _id "${keys[@]}" || [ "${#keys[@]}" -lt 2 ]; then
+    mv -- "$RECORD_ANSWER_FILE" "$RECORDS_DIR/$name.txt" || die "cannot keep the answer of $name: $RECORDS_DIR/$name.txt"
+    record_state_line partial "$rows" 0 - "$name" "the rows name no _id with a second column to join their rows by, so only $name.txt is there"
     RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + 1))
     return 0
   fi
-  record_remember_ids "$RECORDS_DIR/$name.txt"
+  record_remember_ids "$RECORD_ANSWER_FILE" "${keys[1]}"
   columns=()
   for key in "${keys[@]}"; do
     if [ "$key" != _id ]; then columns+=("$key"); fi
@@ -1697,26 +1737,27 @@ record_provider() {
     }
     record_read_columns "$RECORD_COLUMNS_FILE" "${columns[@]}"
     if [ "$RECORD_CHANGED" -gt 0 ] && [ "$attempt" -lt 2 ]; then
-      say "  $name: its rows came or went while its columns were read; the table is read again"
+      say "  $name: its rows came or went, or a value looks like the start of a row; the table is read again"
       continue
     fi
     break
   done
+  mv -- "$RECORD_ANSWER_FILE" "$RECORDS_DIR/$name.txt" || die "cannot keep the answer of $name: $RECORDS_DIR/$name.txt"
   {
     printf '_id'
     for key in "${RECORD_READ[@]}"; do printf '\t%s' "$key"; done
     printf '\n'
-    for id in "${RECORD_ORDER[@]}"; do printf '%s\t%s\n' "$id" "${RECORD_LINE[$id]}"; done
+    for id in "${RECORD_ORDER[@]}"; do printf '%s%s\n' "$id" "${RECORD_LINE[$id]}"; done
   } >"$RECORDS_DIR/$name.tsv"
   state=read
   notes=()
   if [ "${#RECORD_NOT_READ[@]}" -gt 0 ]; then
     state=partial
-    notes+=("column(s) the phone would not read: ${RECORD_NOT_READ_WHY[*]}")
+    notes+=("column(s) not read: ${RECORD_NOT_READ_WHY[*]}")
   fi
   if [ "$RECORD_CHANGED" -gt 0 ]; then
     state=partial
-    notes+=("rows came or went while its columns were read (${#RECORD_ORDER[@]} joined)")
+    notes+=("rows came or went while its columns were read (${#RECORD_ORDER[@]} rows of its whole answer)")
   fi
   if [ "${#RECORD_READ[@]}" -eq 0 ]; then notes+=("no column was read, so the file holds no row"); fi
   record_state_line "$state" "${#RECORD_ORDER[@]}" "${#RECORD_READ[@]}" "${#RECORD_NOT_READ[@]}" "$name" "${notes[*]}"

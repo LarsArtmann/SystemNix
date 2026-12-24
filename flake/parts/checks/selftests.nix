@@ -4256,6 +4256,36 @@
               touch $out
             '';
 
+        # Step 1c's tree-distance line (scripts/lib/tree-distance-gate.sh):
+        # how far a detached deploy tree is behind master, and how old its
+        # commit is. Generation 1080 was switched from a worktree frozen ten
+        # hours earlier (2026-12-22), and step 1c said nothing about master.
+        # The legs answer git from a fixture (a detached worktree, a branch,
+        # a copy, no master ref, a commit that cannot be dated, one dated in
+        # the future), read the line and its WARN under the wrapper's
+        # discipline, pin the battery's wiring and fail on three planted
+        # defects. The battery is copied for the wiring leg alone.
+        pre-deploy-tree-distance-selftest =
+          pkgs.runCommand "pre-deploy-tree-distance-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.gawk
+                pkgs.diffutils
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-pre-deploy-tree-distance.sh "$scratch/scripts/"
+              cp ${root}/scripts/pre-deploy-check.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/tree-distance-gate.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-pre-deploy-tree-distance.sh"
+              touch $out
+            '';
+
         # The polkit agent verdict of the collector, deploy.sh's heal and the
         # post-deploy battery: the session-bus name probe it replaced could
         # not pass (libpolkit-agent takes no session-bus name: 19 FAIL, 3 SKIP,

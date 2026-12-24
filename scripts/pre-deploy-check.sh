@@ -85,6 +85,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/zombie-mount-gate.sh"
 # shellcheck source=scripts/lib/port-gate.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/port-gate.sh"
 
+# Step 1c's tree-distance line (fixture-tested by
+# scripts/test-pre-deploy-tree-distance.sh and the
+# pre-deploy-tree-distance-selftest flake check): how far a detached deploy
+# tree is behind master, and how old its commit is. Generation 1080 was
+# switched from a worktree frozen ten hours earlier (2026-12-22).
+# shellcheck source=scripts/lib/tree-distance-gate.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/tree-distance-gate.sh"
+
 # §2 body, shared by the full battery and --section-9-only: the evo-x2 eval
 # with its 12 h stamp. The JSON it emits holds the toplevel derivation path,
 # the unit names (deploy.sh's race detector reads them) and the port list
@@ -311,6 +319,9 @@ if [ "$SECTION9_ONLY" != true ] && [ "$SECTION10_ONLY" != true ] && [ "$SECTION1
     done < <(git log -5 --pretty=format:'%h%x09%ae%x09%s' 2>/dev/null || true)
 
     echo "      deploying HEAD: $(git log -1 --pretty=format:'%h %ae %s' 2>/dev/null || echo unknown)"
+    # How far this tree is behind master: a deploy from a frozen worktree
+    # carries what master held when the worktree was cut, and nothing since.
+    tree_distance_report
     if [ -n "$foreign" ]; then
       warn "recent commits by an identity unknown to this repo's recent history are about to deploy:"
       while IFS= read -r line; do [ -n "$line" ] && echo "        $line"; done <<<"$foreign"

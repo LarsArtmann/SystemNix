@@ -77,6 +77,38 @@ if [ -r "$CA" ] && [ -f "$NSSDB/cert9.db" ]; then
     fi
 fi
 
+# The second browser of the set, WebOS Chromium (io.github.sarahahzub.chromium), opens no store of its home. Its
+# build carries webOS's own choice, the system database alone, which the read-only image holds and the jail of an
+# app does not show; so it starts with no persistent database and trusts nothing of ours (2026-12-24, read from its
+# log under --vmodule=nss_util=3: "Initializing NSS without a persistent database", with $HOME/.pki/nssdb present
+# and readable). The same code opens a second store where --neva-certificates-path names one, so the flags file of
+# its launcher hands it a store under the browser's data directory, and this run keeps the authority in it as above.
+# The launcher reads the file at every start and /tmp is empty at every boot: it is written at every run. A browser
+# that is running reads neither until it is started again.
+BROWSER=io.github.sarahahzub.chromium
+BROWSER_DATA=/media/developer/apps/usr/palm/applications/$BROWSER/data
+if [ -d "$BROWSER_DATA" ] && [ -r "$CA" ]; then
+    NSSDB2=$BROWSER_DATA/.pki/nssdb
+    want2=$(openssl x509 -noout -fingerprint -sha256 -in "$CA" 2>/dev/null)
+    if [ ! -f "$NSSDB2/cert9.db" ] && [ -n "$want2" ]; then
+        mkdir -p "$NSSDB2" && certutil -N --empty-password -d "sql:$NSSDB2"
+    fi
+    have2=
+    if [ -f "$NSSDB2/cert9.db" ]; then
+        have2=$(certutil -L -a -d "sql:$NSSDB2" -n dnsblockd-CA 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null)
+        if [ -n "$want2" ] && [ "$have2" != "$want2" ]; then
+            [ -n "$have2" ] && certutil -D -d "sql:$NSSDB2" -n dnsblockd-CA
+            certutil -A -d "sql:$NSSDB2" -n dnsblockd-CA -t 'C,,' -i "$CA"
+        fi
+    fi
+    if [ -d "$NSSDB2" ]; then
+        # The browser runs as the owner of its data directory and reads the store itself.
+        chown -R "$(stat -c '%u:%g' "$BROWSER_DATA")" "$NSSDB2"
+    fi
+    mkdir -p "/tmp/$BROWSER"
+    printf '%s\n' "--neva-certificates-path=$NSSDB2 @browserFlags@" > "/tmp/$BROWSER/browser.flags"
+fi
+
 date '+%F %T' > /var/lib/webosbrew/systemnix-boot-stamp
 # The proof evo-x2 reads: /tmp is empty at every boot, so this file exists only after a run since the kernel started,
 # and whatever the set's clock was at that time. Its content is how old the kernel was.

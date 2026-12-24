@@ -109,11 +109,26 @@ else
     browser_ca=$(certutil -L -a -d "sql:$nssdb" -n dnsblockd-CA 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null)
     [ -n "$browser_ca" ] || browser_ca=missing
 fi
+# WebOS Chromium, the second browser: its store under its data directory, the flags file its launcher reads at
+# every start (in /tmp, empty at every boot) and the version it is installed at.
+browser2=/media/developer/apps/usr/palm/applications/io.github.sarahahzub.chromium
+browser2_version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$browser2/appinfo.json" 2>/dev/null | head -n 1)
+[ -n "$browser2_version" ] || browser2_version=none
+if [ ! -d "$browser2/data" ]; then
+    browser2_ca=no-browser
+elif [ ! -f "$browser2/data/.pki/nssdb/cert9.db" ]; then
+    browser2_ca=no-database
+else
+    browser2_ca=$(certutil -L -a -d "sql:$browser2/data/.pki/nssdb" -n dnsblockd-CA 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null)
+    [ -n "$browser2_ca" ] || browser2_ca=missing
+fi
+browser2_flags=$(tr '\n' ' ' < /tmp/io.github.sarahahzub.chromium/browser.flags 2>/dev/null | sed 's/ *$//')
+[ -n "$browser2_flags" ] || browser2_flags=none
 if test -e /var/luna/preferences/webosbrew_block_updates; then updates=blocked; else updates=allowed; fi
 update_hosts=$(grep -c lge.com /etc/hosts 2>/dev/null)
 key_sha=$(sha256sum /home/root/.ssh/authorized_keys 2>/dev/null | cut -c1-64)
-printf 'hook %s\nca %s\nstamp %s\nshebang %s\nran_uptime %s\nuptime %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nbrowser_ca %s\nupdates %s\nupdate_hosts %s\nkeys %s\n' \
-    "$hook_sha" "$ca_sha" "$stamp" "$shebang" "$ran_uptime" "$uptime" "$rules" "$telnet_rule" "$dns_rule" "$dropbear" "$insecure" "$browser_ca" "$updates" "$update_hosts" "$key_sha"
+printf 'hook %s\nca %s\nstamp %s\nshebang %s\nran_uptime %s\nuptime %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nbrowser_ca %s\nupdates %s\nupdate_hosts %s\nkeys %s\nbrowser2_ca %s\nbrowser2_flags %s\nbrowser2_version %s\n' \
+    "$hook_sha" "$ca_sha" "$stamp" "$shebang" "$ran_uptime" "$uptime" "$rules" "$telnet_rule" "$dns_rule" "$dropbear" "$insecure" "$browser_ca" "$updates" "$update_hosts" "$key_sha" "$browser2_ca" "$browser2_flags" "$browser2_version"
 REMOTE
 }
 
@@ -216,6 +231,56 @@ function browser_trust() {
     esac
 }
 
+function second_browser() {
+    # WebOS Chromium (io.github.sarahahzub.chromium), the browser that is not LG's: its store against the certificate
+    # this tree carries, and the flags file of its launcher against the line the hook writes (pkgs/television/50-systemnix,
+    # the block after the first browser's). A set without that browser is no difference. The file lives in /tmp, so it
+    # is gone after every boot until the hook runs: that is a difference, the same as an entry that is missing.
+    local got="${state[browser2_ca]-<not read>}" flags_got="${state[browser2_flags]-<not read>}" want flags_want
+    want="$(openssl x509 -noout -fingerprint -sha256 -in "$files/dnsblockd-ca.pem" 2> /dev/null | sed 's/^.*=//')"
+    flags_want="--neva-certificates-path=/media/developer/apps/usr/palm/applications/io.github.sarahahzub.chromium/data/.pki/nssdb @browserFlags@"
+    flags_want="${flags_want% "}"
+    case "${got#SHA256 Fingerprint=}" in
+        "$want")
+            printf 'ok    %-13s WebOS Chromium trusts the authority the tree carries\n' "browser2 ca"
+            ;;
+        no-browser)
+            printf 'note  %-13s WebOS Chromium is not installed: nothing to keep\n' "browser2 ca"
+            ;;
+        no-database)
+            printf 'DIFF  %-13s WebOS Chromium has no certificate store: the hook makes it at its next run\n' "browser2 ca"
+            differences=1
+            ;;
+        missing)
+            printf 'DIFF  %-13s WebOS Chromium does not trust dnsblockd-CA: its store has no such entry\n' "browser2 ca"
+            differences=1
+            ;;
+        *)
+            printf 'DIFF  %-13s television: %s, tree: %s\n' "browser2 ca" "${got#SHA256 Fingerprint=}" "$want"
+            differences=1
+            ;;
+    esac
+    case "$flags_got" in
+        "$flags_want")
+            printf 'ok    %-13s WebOS Chromium starts with the flags the tree carries\n' "browser2 flags"
+            ;;
+        none)
+            if [[ ${state[browser2_ca]-} == no-browser ]]; then
+                printf 'note  %-13s WebOS Chromium is not installed: no flags to keep\n' "browser2 flags"
+            else
+                printf 'DIFF  %-13s the flags file is gone (it lives in /tmp, empty at every boot): the hook writes it at its next run\n' "browser2 flags"
+                differences=1
+            fi
+            ;;
+        *)
+            printf 'DIFF  %-13s television: %s, tree: %s\n' "browser2 flags" "$flags_got" "$flags_want"
+            differences=1
+            ;;
+    esac
+    printf 'note  %-13s WebOS Chromium, installed version\n' "browser2 version" >> /dev/null
+    printf 'note  %-13s WebOS Chromium, installed version: %s\n' "browser2" "${state[browser2_version]-<not read>}"
+}
+
 if [[ $mode == apply ]]; then
     check_bundle
     load_state
@@ -257,6 +322,7 @@ expect dns_rule 1
 expect_at_least dropbear 1
 expect insecure 0
 browser_trust
+second_browser
 hook_log="$(on_television 'cat /tmp/systemnix-hook.log 2>/dev/null || true')"
 if [[ -z $hook_log ]]; then
     printf 'ok    %-13s empty\n' "hook log"
