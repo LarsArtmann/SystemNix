@@ -1900,6 +1900,7 @@ TEXT
 Files and paths under `Android/data` and `Android/obb` that are not in this copy are an app's own external storage, which Android keeps from adb whatever this script does. They do not fail the run, and they are listed above and in `_meta/unlistable.txt`. A path anywhere else that is missing is a real gap and ends the run with exit code 2.
 
 TEXT
+  readme_records
   readme_unreached_table
   cat >>"$README" <<'TEXT'
 ## Restore
