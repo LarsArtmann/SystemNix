@@ -278,7 +278,7 @@ fake_cell() {
 # table the phone keeps the provider from adb. A column named in
 # <table>.refused-columns is refused on its own; one named in <table>.short
 # loses its last row; a table named in records-stall.txt says nothing; with
-# <table>.cut-after every column of the table after that one is not answered.
+# <table>.cut-after the phone's answer ends after that column.
 content() {
   local uri="" projection="" name="" table="" line column index=-1 limit n out
   local -a names=() rows=() cells=()
@@ -319,7 +319,6 @@ content() {
     n=$(cat "$cfg/records/$name.answered" 2>/dev/null || echo 0)
     n=$((n + 1))
     echo "$n" >"$cfg/records/$name.answered"
-    if [ -f "$cfg/records/$name.cut-after" ] && [ "$n" -gt "$(cat "$cfg/records/$name.cut-after")" ]; then return 0; fi
     for index in "${!names[@]}"; do
       if [ "${names[$index]}" = "$column" ]; then break; fi
     done
@@ -338,6 +337,7 @@ content() {
       printf '\n'
       n=$((n + 1))
     done
+    if [ -f "$cfg/records/$name.cut-after" ] && [ "$n" -ge "$(cat "$cfg/records/$name.cut-after")" ]; then exit 0; fi
     return 0
   fi
   n=0
@@ -1323,9 +1323,9 @@ case_records_changed() {
   run_backup
   expect_eq "$CASE_RC" 2 "exit code 2"
   expect_dest || return 0
-  out_has "sms: its rows came or went while its columns were read; the table is read again" "the table was read a second time"
+  out_has "sms: its rows came or went while its columns were read, or a value looks like the start of a row; the table is read again" "the table was read a second time"
   expect_eq "$(grep -c "^for p in .*content://sms' --projection" "$CASE_DIR/shell-commands.log")" 2 "by two commands of the phone"
-  file_has $'4\t\tCarol\tlast\t' "$DEST/records/sms.tsv" "the row the short column lost says so by an empty field"
+  file_has $'4\tCarol\tlast\t' "$DEST/records/sms.tsv" "the row the short column lost says so by an empty field"
   file_has $'partial\t4\t3\t0\tsms\trows came or went while its columns were read (4 joined)' "$DEST/_meta/records.tsv" "the list of tables says the table changed"
   out_has "1 table(s) of the records changed while they were read; run again (_meta/records.tsv)" "and the summary the reason"
 }
