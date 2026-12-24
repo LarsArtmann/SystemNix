@@ -273,5 +273,83 @@ in
         assert digests() == written, "the database changed at a start whose certificate could not be read"
         machine.succeed("cp " + share + "/dnsblockd-ca.pem " + ca_file)
         assert_log_clean()
+
+    # The second browser of the set, WebOS Chromium: the block of the hook after the first browser's (2026-12-24).
+    # Its build opens no store of its home, so the hook keeps the authority in a store under the browser's data
+    # directory and writes the flags file its launcher reads; the file lives in /tmp and is gone at every boot.
+    browser2 = "/media/developer/apps/usr/palm/applications/io.github.sarahahzub.chromium"
+    nssdb2 = browser2 + "/data/.pki/nssdb"
+    flags_file = "/tmp/io.github.sarahahzub.chromium/browser.flags"
+    flags_want = "--neva-certificates-path=" + nssdb2 + " --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1"
+
+    def second_fingerprint():
+        return machine.succeed(
+            "certutil -L -a -d sql:" + nssdb2 + " -n dnsblockd-CA | openssl x509 -noout -fingerprint -sha256 2>/dev/null"
+        ).strip()
+
+    def second_entry_count():
+        return machine.succeed("certutil -L -d sql:" + nssdb2 + " | grep -c '^dnsblockd-CA ' || true").strip()
+
+    def second_digests():
+        return machine.succeed("sha256sum " + nssdb2 + "/cert9.db " + nssdb2 + "/key4.db")
+
+    def flags_line():
+        return machine.succeed("cat " + flags_file + " 2>/dev/null || echo none").strip()
+
+    with subtest("10. without the second browser the hook writes no flags file and makes no store"):
+        machine.succeed("mkdir -p /media/developer/apps/usr/palm/applications")
+        start_hook("sh")
+        assert flags_line() == "none", flags_line()
+        assert machine.succeed("test -e " + browser2 + " && echo there || echo absent").strip() == "absent"
+        assert_log_clean()
+
+    with subtest("11. the hook gives the second browser a store with the authority and the flags the tree carries"):
+        machine.succeed("mkdir -p " + browser2 + "/data && chown 6650:5000 " + browser2 + "/data")
+        start_hook("run-parts")
+        assert second_entry_count() == "1", second_entry_count()
+        assert second_fingerprint() == tree_fingerprint, second_fingerprint()
+        assert machine.succeed("certutil -L -d sql:" + nssdb2 + " | grep '^dnsblockd-CA '").split()[-1] == "C,,"
+        owner = machine.succeed("stat -c %u:%g " + nssdb2 + "/cert9.db " + nssdb2 + "/key4.db " + nssdb2 + "/pkcs11.txt").split()
+        assert owner == ["6650:5000"] * 3, owner
+        assert flags_line() == flags_want, flags_line()
+        assert_log_clean()
+
+    with subtest("12. a second start writes nothing into the store and keeps the flags file"):
+        written = second_digests()
+        machine.succeed("rm " + flags_file)
+        start_hook("sh")
+        assert second_digests() == written, "the store changed at a start that had nothing to add"
+        assert flags_line() == flags_want, flags_line()
+        assert second_entry_count() == "1"
+        assert_log_clean()
+
+    with subtest("13. a rotation of the authority replaces the entry of the second browser too"):
+        machine.succeed("cp /tmp/other-ca.pem " + ca_file)
+        other = machine.succeed("openssl x509 -noout -fingerprint -sha256 -in " + ca_file).strip()
+        start_hook("run-parts")
+        assert second_fingerprint() == other, second_fingerprint()
+        assert second_entry_count() == "1", "two entries carry the name: " + second_entry_count()
+        machine.succeed("cp " + share + "/dnsblockd-ca.pem " + ca_file)
+        start_hook("sh")
+        assert second_fingerprint() == tree_fingerprint, second_fingerprint()
+        assert second_entry_count() == "1"
+        assert_log_clean()
+
+    with subtest("14. a certificate the hook cannot read leaves the second browser's store alone"):
+        machine.succeed("echo not-a-certificate > " + ca_file)
+        written = second_digests()
+        start_hook("sh")
+        assert second_fingerprint() == tree_fingerprint, second_fingerprint()
+        assert second_digests() == written, "the store changed at a start whose certificate could not be read"
+        machine.succeed("cp " + share + "/dnsblockd-ca.pem " + ca_file)
+        assert_log_clean()
+
+    with subtest("15. a store the browser lost is made again with the entry and the owner"):
+        machine.succeed("mv " + browser2 + "/data/.pki /var/lib/webbrowser2-aside")
+        start_hook("run-parts")
+        assert second_fingerprint() == tree_fingerprint, second_fingerprint()
+        owner = machine.succeed("stat -c %u:%g " + nssdb2 + "/cert9.db " + nssdb2 + "/key4.db").split()
+        assert owner == ["6650:5000", "6650:5000"], owner
+        assert_log_clean()
   '';
 }
