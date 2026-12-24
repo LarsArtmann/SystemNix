@@ -286,11 +286,11 @@
         "wise-go": "wise-go"
       },
       "locked": {
-        "lastModified": 1798087219,
-        "narHash": "sha256-vwFdOmwurW20IJN60MmZez2T8B+IHcY00c6/PGGMjd8=",
+        "lastModified": 1798126449,
+        "narHash": "sha256-mWaJ631dYFhWHaMZPi6/uUpPRZ8PzDLboIVeHyhxlmU=",
         "ref": "refs/heads/master",
-        "rev": "c8846567660df48571424c73ba32701d226cd85a",
-        "revCount": 3297,
+        "rev": "45fdac80e945c0dffee1aaa17e44f9ee556a3be6",
+        "revCount": 3299,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/bank-sync"
       },
