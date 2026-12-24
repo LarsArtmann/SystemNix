@@ -163,7 +163,10 @@ cut to seat the cyan signal dot — plus `favicon.svg`, `icon-192.png`, `icon-51
 (lockup for dark surfaces), `logo-light.svg` (lockup for light surfaces), and
 `manifest.webmanifest`. The app serves every file except `logo-light.svg` at
 `/<file name>` with no key. The pinned papdashboard lock entry predates this work, so
-no deployed generation serves the new routes yet.
+no deployed generation serves the new routes yet. The next lock bump and deploy change
+the dashboard's own face by themselves — its tab icon, its touch icon and the mark
+beside its name are these files — and need no module change; the steps below are only
+for a tile that wears the mark.
 
 The package also carries the crossing seam: `passthru.brandAssets`, a flat store path
 holding exactly `papdashboard.svg`, `favicon.svg`, `logo.svg` and `logo-light.svg`, so
