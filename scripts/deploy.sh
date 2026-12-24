@@ -583,6 +583,11 @@ deploy_trip_recency_gate() {
 phase "ENTRY gates: pressure + guard-trip recency (freeze #22 — BEFORE the validation battery) ==="
 deploy_pressure_gate
 deploy_trip_recency_gate
+# A tree older than the running generation is a rollback, and nothing named
+# it before 2026-12-23 (the rollback gate; selftest scripts/test-rollback-gate.sh).
+# shellcheck source=scripts/lib/rollback-gate.sh disable=SC1091
+source "$PWD/scripts/lib/rollback-gate.sh"
+rollback_gate
 
 # Race-detector unit manifest (2026-10-17 eval-dedup): when HEAD is fresh
 # (<15 min — see the race-detector block below) the detector needs the

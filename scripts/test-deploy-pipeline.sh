@@ -628,6 +628,26 @@ else
 fi
 assert_eq "two blanket reset sites remain (pre-switch, and the exit-4 path)" "$(grep -c '^ *sudo systemctl reset-failed 2>/dev/null' "$DEPLOY_SH")" "2"
 
+# The rollback gate runs at entry (2026-12-23): once, at the top level, after
+# the two pressure gates and before the validation battery. A deploy that
+# loses the call runs whatever tree it was started from again (a worktree
+# frozen the day before displaced generation 1083 for 42 minutes). The gate's
+# own decision table is scripts/test-rollback-gate.sh.
+rollback_call_line=$(grep -n '^rollback_gate$' "$DEPLOY_SH" | tail -n 1 | cut -d: -f1)
+rollback_source_line=$(grep -n '^source "\$PWD/scripts/lib/rollback-gate.sh"$' "$DEPLOY_SH" | tail -n 1 | cut -d: -f1)
+rollback_recency_line=$(grep -n '^deploy_trip_recency_gate$' "$DEPLOY_SH" | tail -n 1 | cut -d: -f1)
+rollback_battery_line=$(grep -n '^if nix run .#pre-deploy-check; then' "$DEPLOY_SH" | head -n 1 | cut -d: -f1)
+assert_eq "the deploy script calls the rollback gate exactly once at the top level" "$(grep -c '^rollback_gate$' "$DEPLOY_SH")" "1"
+assert_eq "and loads its lib once at the top level" "$(grep -c '^source "\$PWD/scripts/lib/rollback-gate.sh"$' "$DEPLOY_SH")" "1"
+if [ -n "$rollback_source_line" ] && [ -n "$rollback_call_line" ] && [ -n "$rollback_recency_line" ] && [ -n "$rollback_battery_line" ] &&
+  [ "$rollback_source_line" -lt "$rollback_call_line" ] &&
+  [ "$rollback_recency_line" -lt "$rollback_call_line" ] &&
+  [ "$rollback_call_line" -lt "$rollback_battery_line" ]; then
+  ok "the rollback gate sits after the pressure gates and before the validation battery"
+else
+  bad "the rollback gate must sit after the pressure gates and before the validation battery (source@$rollback_source_line call@$rollback_call_line recency@$rollback_recency_line battery@$rollback_battery_line)"
+fi
+
 rm -rf "$scratch_gate"
 
 # ---------------------------------------------------------------------------
