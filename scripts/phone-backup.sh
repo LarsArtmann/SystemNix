@@ -275,6 +275,10 @@ L_ORDER=()
 declare -A D_STATE=() D_SIZE=() D_MTIME=()
 declare -A PREV_SIZE=() PREV_MTIME=() PREV_HASH=()
 declare -A TERM=() FAIL_MSG=() UNLISTABLE=()
+# The tables being read (records): emptied by assigning (), never by unset,
+# which would make the next assignment an indexed array whose key `_id` is
+# read as a number.
+declare -A RECORD_VOTES=() RECORD_IDS=() RECORD_LINE=() RECORD_SEEN=() COLUMN_VALUE=()
 declare -A G_LIST=() G_BYTES=()
 G_KEYS=()
 declare -A U_FILES=() U_BYTES=() U_GOOD=() U_BAD=()
@@ -1477,7 +1481,6 @@ record_keys() {
   local re='^Row: [0-9]+ '
   RECORD_ROW=""
   RECORD_ROWS_SEEN=0
-  unset RECORD_VOTES
   RECORD_VOTES=()
   RECORD_ORDER_KEYS=()
   while IFS= read -r line; do
@@ -1501,7 +1504,6 @@ record_keys() {
 record_remember_ids() {
   local line
   local re='^Row: [0-9]+ _id=([0-9]+),'
-  unset RECORD_IDS
   RECORD_IDS=()
   while IFS= read -r line; do
     if [[ $line =~ $re ]]; then RECORD_IDS["${BASH_REMATCH[1]}"]=1; fi
@@ -1592,12 +1594,10 @@ record_read_columns() {
   shift
   wanted=("$@")
   RECORD_ORDER=() RECORD_READ=() RECORD_NOT_READ=() RECORD_NOT_READ_WHY=()
-  unset RECORD_LINE RECORD_SEEN
   RECORD_LINE=() RECORD_SEEN=()
   RECORD_CHANGED=0
   COLUMN_CURRENT="" COLUMN_ROW_VALUE="" COLUMN_WORDS=""
   COLUMN_IDS=()
-  unset COLUMN_VALUE
   COLUMN_VALUE=()
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
@@ -1608,7 +1608,6 @@ record_read_columns() {
       expected=0
       COLUMN_CURRENT="" COLUMN_ROW_VALUE="" COLUMN_WORDS=""
       COLUMN_IDS=()
-      unset COLUMN_VALUE
       COLUMN_VALUE=()
       continue
       ;;
