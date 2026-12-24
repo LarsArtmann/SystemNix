@@ -21,8 +21,8 @@ const quotasAnswer = `{
        {"label": "MCP tools (monthly)", "usedPercent": 0, "tone": "success", "detail": "0 of 4k prompts", "resetsAt": "2027-01-02T05:17:46Z", "resetKind": "reset"},
        {"label": "5-hour burst", "usedPercent": 55, "tone": "success", "resetsAt": "2026-12-24T11:58:44Z", "resetKind": "reset", "projectedExhaustAt": "2026-12-24T08:42:37Z"}
      ],
-     "premiumBilling": {"inPeak": true, "multiplier": 3, "peakMultiplier": 3, "offPeakMultiplier": 1, "nextChangeAt": "2026-12-24T17:00:00Z", "schedule": "weekdays 9 to 18"}}
-  ]},
+     "premiumBilling": {"inPeak": true, "multiplier": 3, "peakMultiplier": 3, "offPeakMultiplier": 1, "nextChangeAt": "2026-12-24T17:00:00Z", "schedule": "weekdays 9 to 18"}
+    },
     {"provider": "synthetic", "displayName": "Synthetic.new Subscription", "state": "ok", "fetchedAt": "2026-12-24T07:55:52Z",
      "windows": [
        {"label": "Weekly credits", "usedPercent": 98.48570217142857, "tone": "danger", "detail": "1.5% of the weekly pool left", "resetsAt": "2026-12-24T08:56:59Z", "resetKind": "refill", "refillPercent": 2},
