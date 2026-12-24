@@ -167,6 +167,7 @@ in
         "certutil",
         "stat",
         "chown",
+        "chmod",
         "umount",
         "mountpoint",
         "rm",
