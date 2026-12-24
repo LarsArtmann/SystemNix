@@ -21,8 +21,13 @@
   nodes.machine =
     { lib, ... }:
     {
-      # The REAL host module. It reads the input the toast needs through
-      # `_module.args`, the way evo-x2 hands its inputs to every module.
+      # The REAL host module, on a bare test host: the input the toast needs
+      # is handed over through `_module.args`, the way this tree's test
+      # hosts do it. A real host hands its inputs as module arguments
+      # (`specialArgs`), which the module reads first; that side is pinned
+      # by the module's own assertion and by scripts/test-notify-failure-
+      # cause.sh (2026-12-23: reading `_module.args` alone left the
+      # redaction program empty on evo-x2 while this test passed).
       _module.args.inputs = { inherit (inputs) crush-config; };
       imports = [
         (import ../platforms/nixos/system/scheduled-tasks.nix)
@@ -70,10 +75,19 @@
         # nothing, and the first version of this test waited on that).
         toast = f"notify-failure@{job}.service"
         machine.fail(f"systemctl start {job}")
-        machine.wait_until_succeeds(
-            f"journalctl -u {toast} --no-pager -o cat | grep -q 'check journalctl -u {job}'"
-        )
-        return machine.succeed(f"journalctl -u {toast} --no-pager -o cat")
+        # A count read to the end of the journal, never `grep -q`: the
+        # driver runs every command under pipefail, and an early exit of
+        # grep turns a present line into a failed pipeline. A toast that
+        # does not come fails in a minute, with the unit's journal beside it.
+        read = f"journalctl -u {toast} --no-pager -o cat"
+        waited = f"test \"$({read} | grep -c 'check journalctl -u {job}')\" -gt 0"
+        try:
+            machine.wait_until_succeeds(waited, timeout=60)
+        except Exception:
+            machine.log(f"the journal of {toast}:")
+            machine.log(machine.succeed(f"journalctl -u {toast} --no-pager -o verbose | head -c 6000"))
+            raise
+        return machine.succeed(read)
 
     # 1. the cause rides along, masked
     text = toast_of("toast-proof.service")

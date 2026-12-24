@@ -25,7 +25,7 @@
 #      grace period ago must be purged (files/ + info/ pair) even when the
 #      trash dir is FOREIGN-owned; a late one and an undatable one must
 #      survive. Age is trash-cli's DeletionDate, never the payload's mtime.
-{ pkgs }:
+{ pkgs, inputs }:
 {
   name = "tmp-cleanup";
 
@@ -38,6 +38,10 @@
         (import ../platforms/nixos/system/scheduled-tasks.nix)
         (import ../platforms/nixos/system/primary-user.nix)
       ];
+      # The failure toast the module renders quotes journal lines, so the
+      # module requires crush-config's redaction program (its own
+      # assertion): a bare test host hands the input over here.
+      _module.args.inputs = { inherit (inputs) crush-config; };
       # The module resolves config.users.users.<primaryUser>.uid at eval
       # time — root exists in every VM; the default "lars" does not.
       users.primaryUser = "root";

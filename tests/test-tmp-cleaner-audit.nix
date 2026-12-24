@@ -51,6 +51,10 @@ let
     extraModules:
     (inputs.nixpkgs.lib.nixosSystem {
       inherit system;
+      # The failure toast the module renders quotes journal lines, so the
+      # module requires crush-config's redaction program (its own
+      # assertion): a host hands its inputs as module arguments.
+      specialArgs = { inherit inputs; };
       modules = base ++ [ { system.stateVersion = "26.11"; } ] ++ extraModules;
     }).config.assertions;
 

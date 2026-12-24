@@ -90,7 +90,7 @@ in
   session-boot-audit = import ./test-session-boot-audit.nix { inherit pkgs inputs system; };
   niri-session-config = import ./test-niri-session-config.nix { inherit pkgs; };
   niri-session = makeTest (import ./test-niri-session.nix { inherit pkgs; });
-  tmp-cleanup = makeTest (import ./test-tmp-cleanup.nix { inherit pkgs; });
+  tmp-cleanup = makeTest (import ./test-tmp-cleanup.nix { inherit pkgs inputs; });
   tmp-cleaner-audit = import ./test-tmp-cleaner-audit.nix { inherit pkgs inputs system; };
   service-health-check = import ./test-service-health-check.nix { inherit pkgs inputs system; };
   sops-key-audit = import ./test-sops-key-audit.nix { inherit pkgs inputs system; };
@@ -102,7 +102,9 @@ in
   cloud-domain = import ./test-cloud-domain.nix { inherit pkgs inputs system; };
   dns-blocker-render = import ./test-dns-blocker-render.nix { inherit pkgs inputs system; };
   notify-p0-render = import ./test-notify-p0.nix { inherit pkgs inputs; };
-  notify-failure-cause-vm = makeTest (import ./test-notify-failure-cause-vm.nix { inherit pkgs inputs; });
+  notify-failure-cause-vm = makeTest (
+    import ./test-notify-failure-cause-vm.nix { inherit pkgs inputs; }
+  );
   catalog = import ./test-catalog.nix { inherit pkgs inputs system; };
   systemd-shape-audit = import ./test-systemd-shape-audit.nix { inherit pkgs inputs system; };
   stray-unit-audit = import ./test-stray-unit-audit.nix { inherit pkgs inputs system; };
