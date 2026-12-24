@@ -2119,6 +2119,10 @@ finish() {
     status=PARTIAL
     code=2
   fi
+  if [ "$RECORD_NOIDS_N" -gt 0 ]; then
+    status=PARTIAL
+    code=2
+  fi
   if [ "$RECORD_NOT_READ_N" -gt 0 ]; then reasons+=("$RECORD_NOT_READ_N column(s) of the records were not read (_meta/records.tsv says which tables)"); fi
   if [ "$RECORD_NOIDS_N" -gt 0 ]; then reasons+=("$RECORD_NOIDS_N table(s) of the records named no rows that could be read by their ids (_meta/records.tsv says which)"); fi
   if [ "$RECORD_CHANGED_N" -gt 0 ]; then reasons+=("$RECORD_CHANGED_N table(s) of the records changed while they were read; run again (_meta/records.tsv)"); fi
