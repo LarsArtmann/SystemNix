@@ -383,9 +383,11 @@ reproduced; the journal of that day is gone.
    keeps serving, but the process-wide cache now answers "which config
    manages this certificate" with the broken app.
 2. The cache's maintenance goroutine asks that question for every cached
-   certificate at each OCSP tick (`maintain.go`, `updateOCSPStaples`):
-   `getAutomationPolicyForName` reads `t.Automation.Policies` of the broken
-   app and hits a nil pointer. The tick of that day came at 16:10:27.
+   certificate at each OCSP tick (`maintain.go`, `updateOCSPStaples`): the
+   broken app's policies are provisioned only after its loaders
+   (`tls.go:295-320`), so it finds none for the name and `getConfigForName`
+   dereferences the nil policy (`tls.go:899`, the frame of the reproduced
+   stack). The tick of that day came at 16:10:27.
 3. The panic unwinds `updateOCSPStaples` between its `RLock` and its
    `RUnlock`, which is not deferred, so the cache's read lock stays held.
    Handshakes still succeed until something takes the write lock; from that
