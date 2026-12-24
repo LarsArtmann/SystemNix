@@ -1997,6 +1997,13 @@ finish() {
   if [ "$INVENTORY_BAD" -gt 0 ]; then reasons+=("$INVENTORY_BAD line(s) of a listing did not parse"); fi
   if [ "$INVENTORY_NOISE" -gt 0 ]; then reasons+=("$INVENTORY_NOISE message(s) of the phone while it was listed are not understood (_meta/inventory-errors.log)"); fi
   if [ "$APK_FAILURES" -gt 0 ]; then reasons+=("$APK_FAILURES APK(s) of the user apps were not copied (_meta/apks.tsv)"); fi
+  if [ "$RECORD_NOT_READ_N" -gt 0 ] || [ "$RECORD_CHANGED_N" -gt 0 ] || [ -n "$RECORDS_NOTE" ]; then
+    status=PARTIAL
+    code=2
+  fi
+  if [ "$RECORD_NOT_READ_N" -gt 0 ]; then reasons+=("$RECORD_NOT_READ_N column(s) of the records were not read (_meta/records.tsv says which tables)"); fi
+  if [ "$RECORD_CHANGED_N" -gt 0 ]; then reasons+=("$RECORD_CHANGED_N table(s) of the records changed while they were read; run again (_meta/records.tsv)"); fi
+  if [ -n "$RECORDS_NOTE" ]; then reasons+=("records: $RECORDS_NOTE; run the same command again"); fi
   write_readme "$status"
   duration=$((SECONDS - START_SECONDS))
   say ""
@@ -2015,6 +2022,14 @@ finish() {
   fi
   if [ "$UNREADABLE_APP" -gt 0 ]; then
     say "  $UNREADABLE_APP path(s) under Android/data or Android/obb were kept from adb by Android (README, \"Kept from adb by Android\")"
+  fi
+  if [ "$RECORDS" = 1 ]; then
+    if [ "$RECORD_TABLES" -gt 0 ]; then
+      say "  records: $RECORD_TABLES table(s) of the phone read, $RECORD_ROWS row(s) in records/ ($RECORD_COLUMNS column(s))"
+    fi
+    if [ "$RECORD_EMPTY" -gt 0 ] || [ "$RECORD_UNREADABLE" -gt 0 ]; then
+      say "  $RECORD_EMPTY table(s) of the phone were empty and $RECORD_UNREADABLE were kept from adb by Android (README, \"Records read through Android's providers\")"
+    fi
   fi
   if [ "$N_BAD" -gt "$N_BAD_ACTIONABLE" ]; then
     say "  $((N_BAD - N_BAD_ACTIONABLE)) file(s) under Android/data or Android/obb were refused to adb (listed in _meta/unreached.txt)"
@@ -2272,6 +2287,10 @@ main() {
     run_pull_pass
   fi
   [ "$DEVICE_LOST" = 0 ] || finish_stopped "the phone went away" 1
+  if [ "$RECORDS" = 1 ]; then
+    say "records: what the phone keeps in tables"
+    export_records
+  fi
   if [ "$APKS" = 1 ]; then
     say "APKs of the user apps"
     copy_apks
