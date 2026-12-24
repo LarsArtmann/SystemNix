@@ -77,7 +77,7 @@
 5. **A scratch directory with a copy of a browser profile needs a cleanup that cannot hang.** Fix landed (descriptor, `timeout` on foreign writes, the browser verified gone, the unit's `RuntimeMaxSec`); the lesson is in `AGENTS.md` since this session.
 6. **pim-sync writes personal data of the contacts into the system journal on every run** (names, employers, addresses at INFO; the journal sits on the hot tier and feeds the log pipeline). Impact: the owner's business contacts in a log store, and in any transcript that reads it. Fix: upstream logs the match kind and counts (or a hash) instead of the values; owner's posture first (question 3).
 7. **A session that may not commit leaves heuristic messages behind.** About fifteen daemon commits carry this session; the repository has no `scripts/tq-commit.sh` (the CV repository has). Fix (f14): the helper, or the owner's word to amend the unpushed range.
-8. **Test files land in the tree before their lines are final** when the daemon sweeps mid-edit (d7). Fix: write a multi-line change in one write (I did, but the first version held a half-written line), run the test before the file exists in the tree (a copy under `~/.cache`), then place it.
+8. **Test files land in the tree before their lines are final** when the daemon sweeps mid-edit (d7). Fix: write a multi-line change in one write (I did, and the first committed version still held a check line that did not work), run the test before the file exists in the tree (a copy under `~/.cache`), then place it.
 
 ## f) Next things, ranked by impact
 
