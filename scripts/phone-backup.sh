@@ -1946,8 +1946,8 @@ TEXT
 | Data | Where it lives | What covers it |
 | --- | --- | --- |
 | app-private data (settings, and the databases of apps that keep them inside) | `/data/user/0`, `/data/data` | nothing without root |
-| SMS and call logs | the telephony providers | export on the phone (for example "SMS Backup & Restore" to XML); the files land in the shared storage and the next run copies them |
-| contacts | the contacts provider; the owner's address book is Stalwart | export a VCF on the phone; the next run copies it |
+| SMS, MMS, the call log, contacts and the calendar in a form an app imports again | the phone's providers; `records/` holds their rows as text | export on the phone (for example "SMS Backup & Restore" to XML, a VCF for the contacts, an ICS for the calendar); the files land in the shared storage and the next run copies them |
+| the attachments of MMS | the private storage of the telephony app | nothing without root |
 | Signal | a local backup under `Android/media/org.thoughtcrime.securesms`, encrypted with its passphrase | Signal: Settings, Chats, Chat backups, then keep the passphrase |
 | WhatsApp | `Android/media/com.whatsapp`, as fresh as the phone's last local backup | WhatsApp: Settings, Chats, Chat backup, Back up now, then run this again |
 | photos and videos already uploaded | Immich on the pool | the Immich app on the phone |
