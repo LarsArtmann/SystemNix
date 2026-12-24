@@ -1602,23 +1602,23 @@ run_mutations() {
   # shellcheck disable=SC2016
   mutate 's/^    RECORDS_NOTE="the phone stopped answering while \$3 was read"$/    :/' records_stall "the end of the records when the phone stops answering" "exit code 2"
   # shellcheck disable=SC2016
-  mutate 's/^  \[ "\$\{BASH_REMATCH\[1\]\}" = "\$3" \] || return 1$/  :/' records "the row number a line must carry to be the start of the next row (a line inside a value that names an id of the table)" "records/sms.tsv holds every value whole"
+  mutate 's/^  \[ \"\${BASH_REMATCH\[1\]}\" = \"\$3\" \] || return 1$/  :/' records "the row number a line must carry to be the start of the next row (a line inside a value that names an id of the table)" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
-  mutate 's/^    \[ "\$\{RECORD_ORDER\[\$3\]\}" = "\$ROW_ID" \] || return 2$/    :/' records "the id a line must name at its row number to be the start of the next row (a line inside a value that carries the next row number)" "records/sms.tsv holds every value whole"
+  mutate 's/^    \[ \"\${RECORD_ORDER\[\$3\]}\" = \"\$ROW_ID\" \] || return 2$/    :/' records "the id a line must name at its row number to be the start of the next row (a line inside a value that carries the next row number)" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
-  mutate 's/^  \[ "\$\{#RECORD_IDS\[\@\]\}" -eq 0 \] || \[ -n "\$\{RECORD_IDS\[\$\{ROW_ID\}\]+x\}" \] || return 1$/  :/' records "the id of the table a line must name to be the start of the next row (a line inside a value with the next row number)" "records/sms.tsv holds every value whole"
+  mutate 's/^  \[ \"\${#RECORD_IDS\[@\]}\" -eq 0 \] || \[ -n \"\${RECORD_IDS\[\${ROW_ID}\]+x}\" \] || return 1$/  :/' records "the id of the table a line must name to be the start of the next row (a line inside a value with the next row number)" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
-  mutate 's/ \&\& \[\[ \$\{line#\*"\$\{BASH_REMATCH\[0\]\}"\} == "\$2="\* \]\]$/ ]]/' records "the second column a row of the table's whole answer must name (a line inside a value that looks like the start of a row)" "records/sms.tsv holds every value whole"
+  mutate 's/ \&\& \[\[ \${line#\*\"\${BASH_REMATCH\[0\]}\"} == \"\$2=\"\* \]\]$/ ]]/' records "the second column a row of the table's whole answer must name (a line inside a value that looks like the start of a row)" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
-  mutate 's/^      if \[ "\$\{BASH_REMATCH\[1\]\}" = "\$expected" \] \&\& \[\[/      if [[/' records "the row numbers in sequence in the table's whole answer (a line inside a value that looks like the start of a row)" "records/sms.tsv holds every value whole"
+  mutate 's/^      if \[ \"\${BASH_REMATCH\[1\]}\" = \"\$expected\" \] \&\& \[\[/      if [[/' records "the row numbers in sequence in the table's whole answer (a line inside a value that looks like the start of a row)" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
-  mutate 's/^    esc_into RECORD_ESCAPED "\$value"$/    RECORD_ESCAPED="$value"/' records "writing a line break and a tab inside a value into the TSV as \\n and \\t" "records/sms.tsv holds every value whole"
+  mutate 's/^      esc_into RECORD_ESCAPED \"\$value\"$/      RECORD_ESCAPED=\"\$value\"/' records "writing a line break and a tab inside a value into the TSV as \\n and \\t" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
-  mutate 's/^    if \[ "\$RECORD_CHANGED" -gt 0 \] \&\& \[ "\$attempt" -lt 2 \]; then$/    if false; then/' records_changed "reading a table again whose rows came or went" "the table was read a second time"
+  mutate 's/^    if \[ \"\$RECORD_CHANGED\" -gt 0 \] \&\& \[ \"\$attempt\" -lt 2 \]; then$/    if false; then/' records_changed "reading a table again whose rows came or went" "the table was read a second time"
   # shellcheck disable=SC2016
-  mutate 's/^  for section in "\$\{wanted\[\@\]\}"; do$/  for section in; do/' records_cut "counting a column whose answer never came as not read" "exit code 2"
+  mutate 's/^  for section in \"\${wanted\[@\]}\"; do$/  for section in; do/' records_cut "counting a column whose answer never came as not read" "exit code 2"
   # shellcheck disable=SC2016
-  mutate 's/^    if \[ "\$\((\$\{RECORD_VOTES\[\$key\]\} \* 2))" -gt "\$RECORD_ROWS_SEEN" \]; then$/    if [ "${RECORD_VOTES[$key]}" -gt 0 ]; then/' records "the vote that tells a column from a name inside one value" "exit code 0"
+  mutate 's/^    if \[ \"\$((\${RECORD_VOTES\[\$key\]} \* 2))\" -gt \"\$RECORD_ROWS_SEEN\" \]; then$/    if [ \"${RECORD_VOTES[$key]}\" -gt 0 ]; then/' records "the vote that tells a column from a name inside one value" "exit code 0"
   mutate 's/^  records_manifest$/  :/' records "the manifest over records/" "records/SHA256SUMS checks its seven files"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
