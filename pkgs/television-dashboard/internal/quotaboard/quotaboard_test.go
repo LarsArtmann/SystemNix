@@ -89,7 +89,7 @@ func TestParseReadsThePlansAndTheirWindows(t *testing.T) {
 		t.Errorf("the burst runs dry at %s, wanted %s", burst.ProjectedExhaustAt, want)
 	}
 	tools, _ := zai.Window("MCP tools (monthly)")
-	if !tools.ProjectedExhaustAt.IsZero() || !tools.RefillPercent == nil {
+	if !tools.ProjectedExhaustAt.IsZero() || tools.RefillPercent != nil {
 		t.Errorf("a window the board projects nothing for: %+v", tools)
 	}
 
