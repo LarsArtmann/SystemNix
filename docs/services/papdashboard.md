@@ -180,7 +180,7 @@ Wiring to do AT the next papdashboard lock bump, in the same commit as the bump:
    `homepage.iconFile = cfg.package.brandAssets + "/papdashboard.svg"`. The registry
    copies `iconFile` into the icon pack under the icon's name (the option's documented
    contract since 2026-11-26), which is the timesheets shape without a hand-written
-   `extraIcons` line (`modules/nixos/services/timesheets.nix:303` keeps its own).
+   `extraIcons` line (`modules/nixos/services/timesheets.nix` keeps its hand-written one).
 
 The ordering rule is hard: no module may reference `cfg.package.brandAssets` before the
 lock entry resolves it — the attribute does not exist at the pinned rev (`374871d`,
