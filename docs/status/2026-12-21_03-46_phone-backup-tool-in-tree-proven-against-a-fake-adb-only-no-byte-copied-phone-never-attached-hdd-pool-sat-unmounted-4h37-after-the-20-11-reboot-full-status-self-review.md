@@ -166,3 +166,33 @@ Written the morning after by the same task. The text above stays as it was writt
 - 12, 13, 14, 15, 16, 23, 25: not done. The real run went without `--apks` (23).
 - 17: still waiting for the word to push (101 commits after `cb0e9cf68` at 06:28 on 2026-12-22).
 - New, not harvested: nothing. The four fixes rode the row of item 1, which is ticked in `docs/todo/pixel6.md`.
+
+## Appendix (2026-12-24): the records, read without root
+
+Written on the third day of the same task, after the owner asked what can be had without rooting the phone. He does not want a factory reset, and Motorola's bootloader unlock is one. The root facts stand as the 2026-12-22 appendix states them, with one correction of mine: "probably cannot be unlocked" was an inference from the absent `ro.oem_unlock_supported`, and a search of 2026-12-23 found Motorola's unlock program alive (codes issued in 2026) and unlock and root reports for the Edge 60 family ("scout"), none first-hand for the XT2505-1; no way to root without the unlock is known, so the answer to "what can we do without rooting" is everything the adb shell reads, and that is what this day built.
+
+**No longer holds:**
+
+- "the suite has 25 cases, 17 mutation legs and a control, 268 assertions" (the 2026-12-22 appendix): 33 cases, 30 mutation legs and a control, 319 assertions.
+- "No export of them is in the tree (a `[decision]` row)" (the same appendix, on SMS, MMS, the call log, contacts and the calendar): the tool reads them into `records/` of the run directory; the row in `docs/todo/pixel6.md` stays open on the first real run.
+
+**What a run reads now** (`scripts/phone-backup.sh`, on by default, `--no-records` to read none; the rules are in `docs/agents/storage.md`, "Records"): after the copy, 13 providers (`sms`, `mms`, `mms-parts`, `calls`, `contacts`, `contacts-raw`, `contacts-data`, `contact-groups`, `calendars`, `calendar-events`, `calendar-reminders`, `calendar-attendees`, `user-dictionary`) and the three settings lists (`global`, `secure`, `system`). Per table: the phone's whole answer (`<table>.txt`), the ids of its rows (a query of the `_id` column alone), and every column on its own in one batch; the TSV joins them by position, in the order of the ids. A table that is empty, that the phone does not have, or that Android keeps from adb is said in `_meta/records.tsv` and does not fail the run. Exit code 2 for a column the phone would not read, rows that come or go while a table is read (it is read once more from its whole answer first), a line of an answer that carries the next row's number and still another id or lies beyond the table's last row (that column is left out whole), a table whose ids did not come as rows, and a phone that stops answering; the phone's answers to such a table are kept in `_meta/`.
+
+**What the suite found while this was built.** The first reader was rewritten after a reading of its rules against a hostile value found three ways to a wrong file:
+
+- **A (a wrong value, exit 0):** the row order was taken from the table's whole answer, where a line inside an SMS body can look exactly like the start of the next row (`Row: <next number> _id=<an id of the table>, body=`): the order went wrong, a later column agreed with it, and one row's value was overwritten. The case `records_lookalike` stands on this.
+- **B (a swallowed row, exit 0):** a row that arrived between the whole answer and the column batch (a new id at the next number) was taken for a line inside the last row's value. The case `records_arrived` stands on this.
+- **C (a column missing, exit 0):** the column list is the names most of the first 60 rows name, so a column the phone prints for few rows only would be missing without a word. This one is not fixed and cannot be from here: it cannot happen if `content query` prints every column of every row (a NULL as `key=null`), which the fake adb does and the real phone is unverified on. The first real run reads it off `records/sms.txt`.
+
+The fix for A and B is one rule: the order of the rows comes from the `_id` column alone, which holds nothing a value can imitate, and any line of a column's answer that does not fit that order ends the column (left out whole), the table is read once more, and the run ends with exit code 2 when it still does not fit. An earlier draft of the rewrite also wrote every value twice into the TSV (a list ran over two arrays of ids) and crashed on a table whose no column was read; both are cases now.
+
+**Proven:**
+
+- Host: `bash scripts/test-phone-backup.sh` at 14:17:49 to 14:35:34 CET, `phone-backup selftest OK`, rc 0: 319 assertions in 33 cases, 30 mutation legs (each fails its case), the comment-only control green; log `/home/lars/.cache/phone-backup/suite-full-2.out`. Bytes: SHA-256 `bb03f5f01ccaea06` (`scripts/phone-backup.sh`) and `20ef6d9b58956140` (`scripts/test-phone-backup.sh`), the first sixteen.
+- Sandbox: `nix build --no-link --print-out-paths .#checks.x86_64-linux.phone-backup-selftest` in a detached worktree at `9229f12c7` (the commit that carries both blobs), 15:07:34 to 15:25:12, rc 0, `/nix/store/4gsjw4hwnq0dh1l59sq9w6piv1kl44hw-phone-backup-selftest` from `/nix/store/bidxrx5xj37magfqszqg0gsqdpr5pddi-phone-backup-selftest.drv`, whose source holds the same two SHA-256 sums (read back from the store). The shared tree evaluated again on that day (`nix eval --raw .#checks.x86_64-linux.phone-backup-selftest.drvPath`, rc 0).
+
+**Not proven, and whose hand it needs:**
+
+- The records export on the real phone: none of it. Open questions there: whether the other eight providers answer, how the phone prints a NULL value, whether every row of a table names the same columns (defect C), and whether it numbers its rows the same way twice (the TSV joins by position).
+- The phone did not answer adb on 2026-12-23 nor on 2026-12-24 (`adb devices -l` and `adb mdns services` empty at 06:20 and at 15:19). It was on the home LAN at 15:45: `192.168.1.150` refused a connection and answered on seventeen ports in the ephemeral range, each with `HTTP/1.0 200 OK` and none with the TLS certificate adbd offers, so Wireless debugging was off and no cable was plugged. The scan was one pass over ports 32768 to 60999 with `nmap -sT` (`~/.cache/phone-backup/scan-150.grep`), to find the debugging port without mDNS; it stopped there.
+- The owner's step: on the phone, Developer options, Wireless debugging on (or the cable in), then `nix run .#phone-backup -- --apks` on evo-x2, and the counts of `_meta/records.tsv` against the 2026-12-22 ones (2188, 355, 236, 909, 385).
