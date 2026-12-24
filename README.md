@@ -1,4 +1,7 @@
-# SystemNix
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+  <img src="docs/brand/logo-light.svg" alt="SystemNix" width="320">
+</picture>
 
 **Declarative cross-platform system configuration using Nix.**
 
