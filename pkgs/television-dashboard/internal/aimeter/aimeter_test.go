@@ -146,8 +146,13 @@ func TestNewRefusesAnAddressItCannotAsk(t *testing.T) {
 			t.Errorf("%q gave %v", address, err)
 		}
 	}
-	client, err := New("http://127.0.0.1:8108", nil)
-	if err != nil || client.http == nil || client.live.Path != "/live.json" {
-		t.Errorf("the admin plane: %v", err)
+	for _, address := range []string{"http://127.0.0.1:8108", "http://127.0.0.1:8108/", "http://example.invalid/meter"} {
+		client, err := New(address, nil)
+		if err != nil {
+			t.Fatalf("%q: %v", address, err)
+		}
+		if want := address + "/live.json"; client.http == nil || client.live.String() != want {
+			t.Errorf("%q asks %q, wanted %q", address, client.live, want)
+		}
 	}
 }
