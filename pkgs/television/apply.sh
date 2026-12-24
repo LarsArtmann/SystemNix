@@ -239,7 +239,7 @@ function second_browser() {
     local got="${state[browser2_ca]-<not read>}" flags_got="${state[browser2_flags]-<not read>}" want flags_want
     want="$(openssl x509 -noout -fingerprint -sha256 -in "$files/dnsblockd-ca.pem" 2> /dev/null | sed 's/^.*=//')"
     flags_want="--neva-certificates-path=/media/developer/apps/usr/palm/applications/io.github.sarahahzub.chromium/data/.pki/nssdb @browserFlags@"
-    flags_want="${flags_want% "}"
+    flags_want="${flags_want% }"
     case "${got#SHA256 Fingerprint=}" in
         "$want")
             printf 'ok    %-13s WebOS Chromium trusts the authority the tree carries\n' "browser2 ca"
