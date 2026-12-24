@@ -39,6 +39,9 @@ if [ -z "${PHONE_BACKUP_SELFTEST_KEEP:-}" ]; then
 fi
 
 TEST_FAILURES=0
+# The columns of the table whose batch the fake is answering, counted per
+# command of the phone.
+COLUMN_N=0
 
 fail() {
   echo "  FAIL $*"
@@ -316,6 +319,7 @@ content() {
   mapfile -t rows < <(tail -n +2 "$table")
   if [ -n "$projection" ]; then
     column=${projection#_id:}
+    COLUMN_N=$((COLUMN_N + 1))
     for index in "${!names[@]}"; do
       if [ "${names[$index]}" = "$column" ]; then break; fi
     done
@@ -334,7 +338,7 @@ content() {
       printf '\n'
       n=$((n + 1))
     done
-    if [ -f "$cfg/records/$name.cut-after" ] && [ "$n" -ge "$(cat "$cfg/records/$name.cut-after")" ]; then exit 0; fi
+    if [ -f "$cfg/records/$name.cut-after" ] && [ "$COLUMN_N" -ge "$(cat "$cfg/records/$name.cut-after")" ]; then exit 0; fi
     return 0
   fi
   n=0
@@ -532,6 +536,7 @@ shell | exec-out)
     if is_listed "$cfg/dirs-noise.txt" "$unit"; then echo "error: closed" >&2; fi
     ;;
   esac
+  COLUMN_N=0
   printf '%s\n' "$*" >>"$cfg/shell-commands.log"
   run_phone "$*"
   ;;
