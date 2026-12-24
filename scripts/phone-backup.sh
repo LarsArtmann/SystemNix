@@ -1834,7 +1834,7 @@ record_provider() {
       state=partial
       notes+=("rows came or went while its columns were read (${#RECORD_ORDER[@]} joined)")
     fi
-    if [ "${#RECORD_READ[@]}" -eq 0 ]; then notes+=("no column was read, so the file holds no row"); fi
+    if [ "${#RECORD_READ[@]}" -eq 0 ]; then notes+=("no column was read, so the file holds the ids of its rows and no value"); fi
     RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + ${#RECORD_NOT_READ[@]}))
     if [ "$RECORD_CHANGED" -gt 0 ]; then RECORD_CHANGED_N=$((RECORD_CHANGED_N + 1)); fi
     if [ "$state" != read ]; then

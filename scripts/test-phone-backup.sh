@@ -1408,7 +1408,8 @@ case_records_arrived() {
   expect_eq "$CASE_RC" 2 "exit code 2"
   expect_dest || return 0
   file_has $'partial\t4\t0\t3\tsms\tcolumn(s) the phone would not read: address: a line that looks like the start of a row beyond the table\'s last row (row 4 names id 5)' "$DEST/_meta/records.tsv" "the list of tables names the line and the columns"
-  expect_eq "$(cat -- "$DEST/records/sms.tsv")" _id "the TSV holds no row: not one column was joined"
+  expect_eq "$(cat -- "$DEST/records/sms.tsv")" $'_id\n1\n2\n3\n4' "the TSV holds the ids of the rows and not one column"
+  file_has 'no column was read, so the file holds the ids of its rows and no value' "$DEST/_meta/records.tsv" "and the list says so"
   out_has "sms: its rows came or went while its columns were read, or a value looks like the start of a row; the table is read again" "the table was read again"
   out_has "3 column(s) of the records were not read (_meta/records.tsv says which tables)" "the reason is in the summary"
 }
