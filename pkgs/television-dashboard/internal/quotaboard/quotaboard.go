@@ -57,9 +57,9 @@ type Window struct {
 // Plan is one plan the board tracks. Windows is what the board last read
 // with numbers, absent while the plan is in no state to give them.
 type Plan struct {
-	Name        string   `json:"provider"`
-	DisplayName string   `json:"displayName"`
-	State       string   `json:"state"`
+	Name        string `json:"provider"`
+	DisplayName string `json:"displayName"`
+	State       string `json:"state"`
 	// Error is why the plan did not answer, in the board's words.
 	Error     string    `json:"error"`
 	FetchedAt time.Time `json:"fetchedAt,omitzero"`
