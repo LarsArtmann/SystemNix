@@ -172,7 +172,7 @@ lib.filterAttrs (_: v: v != null) {
   # vendorHash for both module defaults — the two lines move together.
   journal =
     flakePkgShim inputs.journal "default"
-      "sha256-oCup28b1ps+q+wBvpDA5kGGpnzcx3FBRsIuD+miJ7rA=";
+      "sha256-9VIJ++r2N+r5mSZE07hCqimKBL3UHZ33lvUwJmE/Hi4=";
   library-policy = flakePkg inputs.library-policy;
   md-go-validator =
     flakePkgShim inputs.md-go-validator "default"
