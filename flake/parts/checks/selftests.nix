@@ -4335,6 +4335,32 @@
               touch $out
             '';
 
+        # The rollback gate of the deploy script (2026-12-23): a worktree
+        # frozen the day before displaced generation 1083 for 42 minutes,
+        # and no line of the deploy named it. Runs the gate on a real git
+        # repository against a stand-in of the system root, under the deploy
+        # script's own shell options, with two mutation legs.
+        rollback-gate-selftest =
+          pkgs.runCommand "rollback-gate-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.diffutils
+                pkgs.git
+                pkgs.gnugrep
+                pkgs.gnused
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-rollback-gate.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/rollback-gate.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-rollback-gate.sh"
+              touch $out
+            '';
+
         # §31 of the post-deploy battery must never go quiet: a timer
         # stopped by hand outlives its reason, because a switch restarts
         # only the units whose text changed (the watch of the television's
