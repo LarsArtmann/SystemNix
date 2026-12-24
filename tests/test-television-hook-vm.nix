@@ -282,10 +282,12 @@ in
 
     # The second browser of the set, WebOS Chromium: the block of the hook after the first browser's (2026-12-24).
     # Its build opens no store of its home, so the hook keeps the authority in a store under the browser's data
-    # directory and writes the flags file its launcher reads; the file lives in /tmp and is gone at every boot.
+    # directory and writes the flags file its launcher reads; the file sits in the app's directory, lasts over a restart of the set
+    # and is gone after an update of the app until the next run (a copy in /tmp is written for a start by hand).
     browser2 = "/media/developer/apps/usr/palm/applications/io.github.sarahahzub.chromium"
     nssdb2 = browser2 + "/data/.pki/nssdb"
-    flags_file = "/tmp/io.github.sarahahzub.chromium/browser.flags"
+    flags_file = browser2 + "/browser.flags"
+    flags_copy = "/tmp/io.github.sarahahzub.chromium/browser.flags"
     flags_want = "--neva-certificates-path=" + nssdb2 + " --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1"
 
     def second_fingerprint():
@@ -318,11 +320,13 @@ in
         owner = machine.succeed("stat -c %u:%g " + nssdb2 + "/cert9.db " + nssdb2 + "/key4.db " + nssdb2 + "/pkcs11.txt").split()
         assert owner == ["6650:5000"] * 3, owner
         assert flags_line() == flags_want, flags_line()
+        assert machine.succeed("stat -c %a:%u:%g " + flags_file).strip() == "644:0:0", "the launcher must be able to read the file"
+        assert machine.succeed("cat " + flags_copy).strip() == flags_want, "the copy in /tmp"
         assert_log_clean()
 
-    with subtest("12. a second start writes nothing into the store and keeps the flags file"):
+    with subtest("12. a second start writes nothing into the store and writes a removed flags file again"):
         written = second_digests()
-        machine.succeed("rm " + flags_file)
+        machine.succeed("rm " + flags_file + " " + flags_copy)
         start_hook("sh")
         assert second_digests() == written, "the store changed at a start that had nothing to add"
         assert flags_line() == flags_want, flags_line()
