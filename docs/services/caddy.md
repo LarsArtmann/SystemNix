@@ -366,6 +366,60 @@ the same registry the admin route served, minus
 If a Caddy ever runs with the API on again, the signature of this state is
 `journalctl -u caddy | grep 'admin endpoint disabled'`.
 
+### The TLS wedge after a rejected load (2026-12-15)
+
+The 1 h 47 min of 2026-12-15 (16:10:27 to 17:57:49) in which every TLS
+handshake on the LAN address hung while port 80 kept answering is a
+consequence of the rejected load of 15:13:23 above. It was read from the
+source of the pinned release (caddy 2.11.9, certmagic v0.25.6) and
+reproduced; the journal of that day is gone.
+
+1. `TLS.Provision` publishes its certificate-cache callback before it is
+   finished. `certCache.SetOptions` installs `GetConfigForCert`, a closure
+   over the half-provisioned app (`tls.go:220`); the certificate loaders run
+   after it and return the load's error there (`tls.go:226-275`, that day an
+   unreadable cert file); the app's automation state is created further down
+   (`tls.go:295`). The load is rejected with HTTP 400 and the old config
+   keeps serving, but the process-wide cache now answers "which config
+   manages this certificate" with the broken app.
+2. The cache's maintenance goroutine asks that question for every cached
+   certificate at each OCSP tick (`maintain.go`, `updateOCSPStaples`):
+   `getAutomationPolicyForName` reads `t.Automation.Policies` of the broken
+   app and hits a nil pointer. The tick of that day came at 16:10:27.
+3. The panic unwinds `updateOCSPStaples` between its `RLock` and its
+   `RUnlock`, which is not deferred, so the cache's read lock stays held.
+   Handshakes still succeed until something takes the write lock; from that
+   writer on every reader queues behind it and every handshake hangs.
+
+Reproduced on a scratch loopback instance of the pinned binary
+(`~/.cache/tq-000001a2/caddy-repro/repro3.sh`, 2026-12-23, an OCSP interval
+of 2 s, admin and site on their own loopback ports): the rejected load; two
+panics in `tls.cache.maintenance` with the stack
+`certmagic.(*Cache).updateOCSPStaples` over `caddytls.(*TLS).getConfigForName`;
+a handshake still answering 200 (186 bytes) after them; a good changed
+config then hanging on its load (10 s timeout), and the next handshake
+returning nothing in 5 s.
+
+What closes the trigger on this edge: `admin off` (above) and a restart
+instead of a reload (`enableReload` is false), so no in-process load runs on
+production any more, rejected or not (read on generation 1084:
+`/config/apps/` on `:2019` answers 404 and the unit's `ExecReload` is
+empty). The upstream defect stays; the issue is drafted in
+`docs/drafts/2026-12-23_caddy-tls-wedge-after-rejected-load-issue.md` and
+waits for a read of master and the owner's hand.
+
+Visible as what it is: the gatus check `Infrastructure / Caddy TLS
+Handshake (the wedge)` makes one real TLS handshake through the edge every
+minute under a 10 s timeout, and its alert names the cause and the remedy.
+The remedy ends the wedge and nothing else does, the dead goroutine never
+releases the lock: `sudo systemctl restart caddy.service`.
+
+Not proven: which writer took the lock first on that day (a staple refresh
+during a handshake or a later load; the scratch run needed a load). Not
+built: a watchdog that restarts Caddy by itself; whether it is worth
+building although the known trigger is closed is a `[decision]` row in
+`docs/todo/services.md`.
+
 ## Edge tracing (OpenTelemetry spans, 2026-10-25)
 
 Every vHost emits an OTel span per request via the `tracing` directive in
