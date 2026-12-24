@@ -2322,6 +2322,11 @@ eval_case haoverview unknown-label fail 'the Overview labels an entity this modu
   'sed:modules/nixos/services/home-assistant.nix:s|^        "sensor.body_weight".name = "Weight";$|        "sensor.body_wieght".name = "Weight";|'
 eval_case haoverview unknown-dashboard fail 'the Overview has a shortcut to a path no dashboard' \
   'sed:modules/nixos/services/home-assistant.nix:s|path = "/energy-cost/speaker";|path = "/energy-cst/speaker";|'
+# The sleep flag under the name no module declares (the defect of 2026-12-18 to
+# 2026-12-23): false, so the tile, the label and the shortcut are dropped and
+# no list names an unknown entity. The assertion on the flag is what throws.
+eval_case haoverview sleep-flag-another-name fail 'the sleep module is on and the Overview does not carry' \
+  'sed:modules/nixos/services/home-assistant.nix:s|sleepEnabled = config.services.home-assistant.sleep.enable or false;|sleepEnabled = config.services.home-assistant-sleep.enable or false;|'
 eval_case haoverview-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant.nix:s|^      # Nix adds and sets, it never removes: a declared tile or shortcut$|      # Nix adds and sets, it never removes (control): a declared tile or shortcut|'
 

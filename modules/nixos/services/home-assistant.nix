@@ -1287,7 +1287,7 @@ _: {
       overviewKnownEntities =
         moduleEntities
         ++ entityIdsOf cfg.config
-        ++ lib.optionals sleepEnabled [ sleepCfg.sleep.stateEntity ];
+        ++ lib.optionals sleepEnabled [ sleepCfg.stateEntity ];
       # The dashboards a shortcut of the Overview may open: this module's
       # Energy cost dashboard, its Airspace dashboard, the health module's,
       # and Home Assistant's own Energy dashboard when the unit seeds it.
@@ -1298,7 +1298,7 @@ _: {
       ++ lib.optionals healthEnabled [ "/health-overview" ]
       ++ lib.optionals browserEnabled [ "/tv-browser" ]
       ++ lib.optionals cfg.energyDashboard.enable [ "/energy" ]
-      ++ lib.optionals sleepEnabled [ sleepCfg.sleep.dashboardPath ];
+      ++ lib.optionals sleepEnabled [ sleepCfg.dashboardPath ];
 
       # The services the script actions name, for the config gate. The config
       # check validates the shape of an action and never the service it
@@ -2527,9 +2527,13 @@ _: {
       # either.
       browserEnabled = config.services.home-assistant.television-browser.enable or false;
       # The sleep module (the bedtime and the wake-up read from the phone)
-      # is not imported on every host either.
-      sleepEnabled = config.services.home-assistant-sleep.enable or false;
-      sleepCfg = config.services.home-assistant-sleep;
+      # is not imported on every host either. Its switch is read by its own
+      # name: a flag that reads another name is false, and the Overview loses
+      # the tile, the label and the shortcut without one word (2026-12-18 to
+      # 2026-12-23). The assertion at the end of the module fails on that,
+      # and a renamed option set is an evaluation error the first time it is read.
+      sleepEnabled = config.services.home-assistant.sleep.enable or false;
+      sleepCfg = config.services.home-assistant.sleep;
       overviewTiles = [
         "sensor.metered_plug_power"
         "sensor.metered_plug_cost_today"
@@ -2551,7 +2555,7 @@ _: {
         speakerEntity
         "script.announce"
       ]
-      ++ lib.optionals sleepEnabled [ sleepCfg.sleep.stateEntity ];
+      ++ lib.optionals sleepEnabled [ sleepCfg.stateEntity ];
       overviewLabels = {
         "sensor.metered_plug_power".name = "Metered power";
         "sensor.metered_plug_cost_today" = {
@@ -2576,7 +2580,7 @@ _: {
         "script.announce".name = "Announce";
       }
       // lib.optionalAttrs sleepEnabled {
-        ${sleepCfg.sleep.stateEntity}.name = "Sleep";
+        ${sleepCfg.stateEntity}.name = "Sleep";
       };
       overviewShortcuts = [
         {
@@ -2620,7 +2624,7 @@ _: {
       ]
       ++ lib.optionals sleepEnabled [
         {
-          path = sleepCfg.sleep.dashboardPath;
+          path = sleepCfg.dashboardPath;
           label = "Sleep";
           icon = "mdi:bed";
           color = "purple";
@@ -3554,6 +3558,24 @@ _: {
             message = "services.home-assistant: the Overview has a shortcut to a path no dashboard of this configuration serves: ${
               builtins.concatStringsSep ", " (map (shortcut: shortcut.path) cfg.overview.shortcuts)
             } (it opens an empty page and no error at build time)";
+          }
+          {
+            # The tile, the label and the shortcut of the sleep module hang on
+            # one flag. It must be the module's own switch: a flag that reads
+            # another name is false, and all three are gone without one word
+            # (the Overview had no Sleep tile from 2026-12-18 to 2026-12-23).
+            assertion =
+              !(config.services.home-assistant.sleep.enable or false)
+              || (
+                builtins.elem sleepCfg.stateEntity overviewTiles
+                && builtins.elem sleepCfg.stateEntity overviewKnownEntities
+                && builtins.elem sleepCfg.stateEntity (builtins.attrNames overviewLabels)
+                && builtins.elem sleepCfg.dashboardPath overviewDashboards
+                && builtins.any (
+                  shortcut: shortcut.label == "Sleep" && shortcut.path == sleepCfg.dashboardPath
+                ) overviewShortcuts
+              );
+            message = "services.home-assistant: the sleep module is on and the Overview does not carry its tile, its label, its known entity or its shortcut: the flag sleepEnabled must read services.home-assistant.sleep.enable, the module's own switch (a flag that reads another name is false and drops all of them without one word)";
           }
           {
             # The display sensors read the sampler's file; without the
