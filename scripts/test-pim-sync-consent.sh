@@ -811,6 +811,82 @@ check "exit 1" test "$rc" -eq 1
 check "the missing seed is named" grep -q 'seed missing: .*work-calendar.json' "$log"
 end_leg "reseed 6: missing seed named"
 
+echo "== restore section: --from-sops against the sandbox fixture (stale seeds, as on a host that cannot deploy)"
+mv "$sandbox/reseed/away.json" "$cur_seed_dir/work-calendar.json"
+for n in "${reseed_names[@]}"; do printf '{"refresh_token":"stale"}\n' >"$cur_seed_dir/$n"; done
+
+echo "1. --from-sops refuses the consent flags, and --reseed beside it"
+begin_leg
+run_launcher --no-consent-flags "$lbin" ok --from-sops --account work
+check "exit 1" test "$rc" -eq 1
+check "the flag combination is named" grep -q 'takes none of the consent flags' "$log"
+run_launcher --no-consent-flags "$lbin" ok --from-sops --reseed
+check "exit 1 with --reseed beside it" test "$rc" -eq 1
+check "the two modes are named" grep -q 'one of --reseed or --from-sops' "$log"
+end_leg "restore 1: consent flags and --reseed refused"
+
+echo "2. stale seeds, empty runtime dir: four copies from sops, right mode and bytes"
+begin_leg
+find "$cur_tokens_dir" -depth -delete
+mkdir -m 700 "$cur_tokens_dir"
+run_launcher --no-consent-flags "$lbin" ok --from-sops
+check "exit 0" test "$rc" -eq 0
+check "four copies restored" test "$(count ': restored ')" -eq 4
+check "the summary says 4 of 4" grep -q '4 of 4 token files restored' "$log"
+for n in "${reseed_names[@]}"; do
+  check "$n byte-equals what sops holds" cmp -s "$sandbox/reseed/plain.tmp" "$cur_tokens_dir/$n" _needs_value_
+  check "$n has mode 600" test "$(stat -c '%a' "$cur_tokens_dir/$n")" = "600"
+done
+check "no token value reached the output" test "$(grep -c "fake-$reseed_nonce" "$log" || true)" -eq 0
+end_leg "restore 2: four files restored, 0600, byte-equal, no value printed"
+
+echo "3. a second run changes nothing"
+begin_leg
+run_launcher --no-consent-flags "$lbin" ok --from-sops
+check "exit 0" test "$rc" -eq 0
+check "all four already match" test "$(count 'already matches sops')" -eq 4
+check "the summary says 0 of 4" grep -q '0 of 4 token files restored' "$log"
+end_leg "restore 3: idempotent"
+
+echo "4. one dead runtime copy is replaced, the other three are left alone"
+begin_leg
+printf '{"refresh_token":"expired-or-revoked"}\n' >"$cur_tokens_dir/personal-calendar.json"
+run_launcher --no-consent-flags "$lbin" ok --from-sops
+check "exit 0" test "$rc" -eq 0
+check "exactly one copy restored" test "$(count ': restored ')" -eq 1
+check "the summary says 1 of 4" grep -q '1 of 4 token files restored' "$log"
+check "personal-calendar.json equals what sops holds again" cmp -s <(jq -j --arg key "${reseed_key[personal-calendar.json]}" '.[$key]' "$sandbox/reseed/plain.json") "$cur_tokens_dir/personal-calendar.json"
+end_leg "restore 4: dead copy replaced"
+
+echo "5. --reseed still refuses the stale seed; with the seed a deploy renders it reads 'already matches'"
+begin_leg
+run_launcher --no-consent-flags "$lbin" ok --reseed
+check "exit 1 on the stale seed" test "$rc" -eq 1
+check "the undeployed-seed cause is named" grep -q 'has not deployed the latest consent yet' "$log"
+for n in "${reseed_names[@]}"; do
+  jq -j --arg key "${reseed_key[$n]}" '.[$key]' "$sandbox/reseed/plain.json" >"$cur_seed_dir/$n"
+done
+run_launcher --no-consent-flags "$lbin" ok --reseed
+check "exit 0 with the rendered seeds" test "$rc" -eq 0
+check "all four already match their seed" test "$(count 'already matches its seed')" -eq 4
+end_leg "restore 5: a later --reseed sees nothing to do"
+
+echo "6. a sops file without one token is named and nothing is copied"
+begin_leg
+jq 'del(.pim_sync_token_work_calendar)' "$sandbox/reseed/plain.json" |
+  jq -r 'to_entries[] | "\(.key): \(.value|tojson)"' >"$sandbox/reseed/nocalendar.yaml"
+"$bin_dir/sops" -e /dev/stdin <"$sandbox/reseed/nocalendar.yaml" >"$sandbox/reseed/nocalendar.fixture.yaml" 2>"$logs_dir/nocalendar.err" || {
+  fail "cannot build the fixture without the calendar token: $(head -c 300 "$logs_dir/nocalendar.err" | tr '\n' ' ')"
+}
+cur_fixture="$sandbox/reseed/nocalendar.fixture.yaml"
+find "$cur_tokens_dir" -depth -delete
+mkdir -m 700 "$cur_tokens_dir"
+run_launcher --no-consent-flags "$lbin" ok --from-sops
+check "exit 1" test "$rc" -eq 1
+check "the missing token is named" grep -q 'holds no token for pim_sync_token_work_calendar: nothing was copied' "$log"
+check "nothing was copied" test -z "$(ls -A "$cur_tokens_dir")"
+end_leg "restore 6: incomplete sops file named, nothing copied"
+
 echo
 audit_log_file "$master_log" false
 if [ "$failures" -eq 0 ]; then

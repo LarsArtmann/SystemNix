@@ -463,11 +463,13 @@ restore_tokens() {
   chmod 600 "$plain"
   for name in personal.json work.json personal-calendar.json work-calendar.json; do
     key=${token_key[$name]}
-    runtime=$tokens_dir/$name
     jq -j --arg key "$key" '.[$key]' "$plain" >"$work/tokens/$name"
     chmod 600 "$work/tokens/$name"
     jq -e 'type == "object" and (.refresh_token | type == "string" and length > 0)' "$work/tokens/$name" >/dev/null ||
-      die "$sops_file holds no token for $key"
+      die "$sops_file holds no token for $key: nothing was copied"
+  done
+  for name in personal.json work.json personal-calendar.json work-calendar.json; do
+    runtime=$tokens_dir/$name
     if sudo -n cmp -s -- "$work/tokens/$name" "$runtime"; then
       echo "pim-sync-consent: $name already matches sops"
       continue
