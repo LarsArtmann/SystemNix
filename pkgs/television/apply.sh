@@ -235,8 +235,9 @@ function browser_trust() {
 function second_browser() {
     # WebOS Chromium (io.github.sarahahzub.chromium), the browser that is not LG's: its store against the certificate
     # this tree carries, and the flags file of its launcher against the line the hook writes (pkgs/television/50-systemnix,
-    # the block after the first browser's). A set without that browser is no difference. The file lives in /tmp, so it
-    # is gone after every boot until the hook runs: that is a difference, the same as an entry that is missing.
+    # the block after the first browser's). A set without that browser is no difference. The file sits in the
+    # app's directory and is gone after an update of the app until the hook runs: that is a difference, the same as
+    # an entry that is missing.
     local got="${state[browser2_ca]-<not read>}" flags_got="${state[browser2_flags]-<not read>}" want flags_want
     want="$(openssl x509 -noout -fingerprint -sha256 -in "$files/dnsblockd-ca.pem" 2> /dev/null | sed 's/^.*=//')"
     flags_want="--neva-certificates-path=/media/developer/apps/usr/palm/applications/io.github.sarahahzub.chromium/data/.pki/nssdb @browserFlags@"
@@ -269,7 +270,7 @@ function second_browser() {
             if [[ ${state[browser2_ca]-} == no-browser ]]; then
                 printf 'note  %-13s WebOS Chromium is not installed: no flags to keep\n' "browser2 flags"
             else
-                printf 'DIFF  %-13s the flags file of the launcher is missing from the app\x27s directory (an update of the app removes it): the hook writes it at its next run\n' "browser2 flags"
+                printf 'DIFF  %-13s the flags file of the launcher is missing from the app's directory (an update of the app removes it): the hook writes it at its next run\n' "browser2 flags"
                 differences=1
             fi
             ;;
