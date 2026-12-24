@@ -1923,7 +1923,7 @@ readme_records() {
   cat >>"$README" <<'TEXT'
 ## Records read through Android's providers
 
-`records/` holds what the phone keeps in tables, not in files, as far as Android lets the adb shell read it: SMS, MMS, the call log, contacts, the calendar, the user's dictionary. `<table>.txt` is the phone's whole answer to one query, as it came. `<table>.tsv` holds the same rows one per line, `_id` first: every column was read on its own, so no comma or line break inside a value can cut one; a tab, a line break and a backslash inside a value are written `\t`, `\n` and `\\`, and `null` is what the phone prints for an empty field. `records/settings-global.txt`, `settings-secure.txt` and `settings-system.txt` are the phone's settings lists. `records/SHA256SUMS` covers them all (`sha256sum -c records/SHA256SUMS` from this directory); the same is in `_meta/records.tsv`.
+`records/` holds what the phone keeps in tables, not in files, as far as Android lets the adb shell read it: SMS, MMS, the call log, contacts, the calendar, the user's dictionary. `<table>.txt` is the phone's whole answer to one query, as it came. `<table>.tsv` holds the same rows one per line, `_id` first: every column was read on its own, so no comma or line break inside a value can cut one; a tab, a line break and a backslash inside a value are written `\t`, `\n` and `\\`, and the text of a value is the phone's own. A line inside a value that looks like the start of the next row (`Row: N _id=...`) stays in its value. An empty field is a row the column did not have because its row came or went while the column was read; the table's line above says so. `records/settings-global.txt`, `settings-secure.txt` and `settings-system.txt` are the phone's settings lists. `records/SHA256SUMS` covers them all (`sha256sum -c records/SHA256SUMS` from this directory); the same is in `_meta/records.tsv`.
 
 | Table | Rows | Columns read | State | Why |
 | --- | --- | --- | --- | --- |
@@ -1937,7 +1937,7 @@ TEXT
     if [ "$not_read" != - ] && [ "$not_read" != 0 ]; then read_columns="$read_columns of $((read_columns + not_read))"; fi
     printf '| `%s` | %s | %s | %s | %s |\n' "$name" "$rows" "$read_columns" "$state" "${note//|/\\|}" >>"$README"
   done <"$RECORDS_LIST"
-  printf '%s\n\n' "The attachments of MMS are files in the private storage of the telephony app and are not here. A table that is empty, that this phone does not have, or that it keeps from adb, says so above: that is Android's rule, not a gap of this run. A column that was not read, or rows that came or went while they were read, made this run end with exit code 2." >>"$README"
+  printf '%s\n\n' "The attachments of MMS are files in the private storage of the telephony app and are not here. A table that is empty, that this phone does not have, or that it keeps from adb, says so above: that is Android's rule, not a gap of this run. A column that met a line it could not place is left out whole and named above, like one the phone would not read. A column that was not read, or rows that came or went while they were read, made this run end with exit code 2." >>"$README"
   return 0
 }
 
