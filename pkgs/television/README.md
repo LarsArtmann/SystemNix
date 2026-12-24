@@ -61,6 +61,17 @@ after each of six situations. What no test can show is the browser of the set tr
 the access log of the site after a start of the browser
 ([docs/services/lg-tv.md](../../docs/services/lg-tv.md), "The certificate of the dashboard").
 
+The set's second browser, WebOS Chromium (`io.github.sarahahzub.chromium`), opens no store of its home: its build
+reads the system database alone, which the jail of an app does not show, and a store under `$HOME/.pki/nssdb` not
+at all (2026-12-24). The same code opens a store where `--neva-certificates-path` names one. So the hook keeps the
+authority in a store under that browser's data directory (`data/.pki/nssdb`: made where it does not exist, the entry
+added or replaced as for the first browser, the files given to the owner of the data directory) and writes the flags
+file of its launcher at every run, since it lives in `/tmp` (`/tmp/io.github.sarahahzub.chromium/browser.flags`:
+that flag and the parameter `browserFlags` of this package, by default its loopback debugging port).
+`television-apply` reads `browser2 ca`, `browser2 flags` and `browser2 version`; a set without that browser is no
+difference. The same VM test runs those situations (legs 10 to 15). The browser itself is installed by hand;
+nothing here installs it. Runbook: [docs/services/lg-tv.md](../../docs/services/lg-tv.md), "WebOS Chromium".
+
 ## Undo
 
 Nothing of this lives on a partition of its own. On the television:
