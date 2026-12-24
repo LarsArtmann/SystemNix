@@ -9,6 +9,7 @@ Documentation for the SystemNix cross-platform Nix configuration (macOS + NixOS)
 | `agents/`          | Agent knowledge library: domain references split from AGENTS.md                                                           |
 | `architecture/`    | System architecture docs, ADRs, dependency graphs                                                                         |
 | `brainstorming/`   | Design notes, ratified and half-formed — **read before designing anything**, a ratified plan here outranks a fresh design |
+| `brand/`           | Logo and visual identity: mark, lockups, palette (`brand/README.md`)                                                     |
 | `learnings/`       | Lessons learned from debugging and sessions                                                                               |
 | `operations/`      | Operational procedures and post-deployment checklists                                                                     |
 | `planning/`        | Roadmaps, planning documents, unimplemented proposals                                                                     |
