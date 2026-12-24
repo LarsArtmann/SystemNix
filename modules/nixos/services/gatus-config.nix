@@ -546,6 +546,25 @@ _: {
                   ];
                   alerts = discordAlert "Caddy catch-all regressed: an unknown *.home.lan host no longer answers 404 (301/308 = a redirect was reintroduced; TLS failure = the wildcard cert mint broke). The wildcard DNS record still resolves unknown names, so this must stay a 404 page";
                 })
+                # The TLS wedge (2026-12-15: 1 h 47 min; docs/services/caddy.md,
+                # "The TLS wedge"). One real TLS handshake through the edge
+                # every minute under a tight timeout: when it hangs, every
+                # HTTPS site is down while port 80 keeps answering, and only a
+                # restart of Caddy ends it. A plain certificate or service
+                # fault fails fast; a hang is the wedge.
+                (mkHttpCheck {
+                  name = "Caddy TLS Handshake (the wedge)";
+                  group = "Infrastructure";
+                  url = "https://tls-wedge-probe.${domain}/";
+                  interval = "1m";
+                  client.timeout = "10s";
+                  conditions = [
+                    "[STATUS] == 404"
+                    "[RESPONSE_TIME] < 5000"
+                    "[CERTIFICATE_EXPIRATION] > 168h"
+                  ];
+                  alerts = discordAlert "Caddy TLS wedge: a TLS handshake through the edge hangs. Every HTTPS site is down while port 80 still answers (2026-12-15: 1 h 47 min). Read the journal of caddy.service for a panic of tls.cache.maintenance, then: sudo systemctl restart caddy.service. Runbook: docs/services/caddy.md, The TLS wedge";
+                })
                 (mkHttpCheck {
                   name = "ClickHouse";
                   group = "Infrastructure";

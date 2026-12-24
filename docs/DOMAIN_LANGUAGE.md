@@ -57,6 +57,7 @@ Ubiquitous language for the SystemNix infrastructure domain. Terms used consiste
 | **oauth2-proxy**                          | OAuth2 proxy that mediates between Caddy and Pocket ID for Layer 2/Layer 2+ services                                         |
 | **OIDC client**                           | An application registered in Pocket ID with a `clientId` and client secret                                                   |
 | **Client secret provisioning**            | The process of creating an OIDC client in Pocket ID and writing its secret to `/var/lib/pocket-id/client-secrets/<clientId>` |
+| **Client secret file**       | `/var/lib/pocket-id/client-secrets/<clientId>`: the OIDC client's secret and nothing else, 32 characters without a trailing newline. The provisioner writes it and trims every file at its start (2026-12-24); a consumer sends its bytes as they are, and one trailing line feed made Pocket ID answer `invalid_client` |
 | **Double-auth conflict**                  | When a Layer 1 service (native OIDC) is placed behind `protectedVHost` (Layer 2), causing an infinite redirect loop          |
 
 ## Caddy

@@ -3636,7 +3636,9 @@
               # A planted defect, one at a time; a mutant that changes nothing proves nothing.
               mutant() {
                 local src=$1 expr=$2 label=$3
-                cp "$src" "$scratch/mutant.sh"
+                # A copy of a store file is read-only (mode 444): start each mutant afresh.
+                rm -f "$scratch/mutant.sh"
+                cat "$src" >"$scratch/mutant.sh"
                 sed -i -E "$expr" "$scratch/mutant.sh"
                 if cmp -s "$src" "$scratch/mutant.sh"; then
                   echo "FAIL: mutant '$label' changed nothing: its sed matches no text of $src"

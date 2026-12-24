@@ -34,11 +34,18 @@
 #     more
 #   the same phone was listed twice, on the cable and over Wi-Fi -> transports
 #     that name one hardware serial are one phone, and the cable's is used
+#   asked what is open without root (2026-12-22), the adb shell read the
+#     telephony, contacts and calendar providers of that phone (2188 SMS, 355
+#     MMS, 236 calls, 909 contacts, 385 events), which no file of the shared
+#     storage holds -> a run reads them into records/, every column on its
+#     own, so that no comma or line break inside a value can cut it
 #
 # What it copies: every regular file under /sdcard that the adb shell can
 # read, as one mirror tree. Android/data and Android/media are pulled app by
-# app. What it cannot copy (app-private data, SMS, call logs) is a table in
-# the README it writes.
+# app. It also reads what the phone keeps in tables and not in files (SMS,
+# MMS, the call log, contacts, the calendar), as far as Android lets the adb
+# shell: records/. What it cannot copy (app-private data, the attachments of
+# MMS) is a table in the README it writes.
 #
 # Forms:
 #   nix run .#phone-backup -- [options]
@@ -49,8 +56,9 @@
 #   1  stopped before or during the copy: no phone, no permission for the
 #      directory, not enough space, or the phone went away or fell silent
 #   2  the copy ran, but a file is missing, a batch stalled, a path outside
-#      the app directories was kept from adb, or a listing did not parse:
-#      the run directory's _meta/unreached.txt and _meta/unlistable.txt name
+#      the app directories was kept from adb, a listing did not parse, or a
+#      column of a record was not read: the run directory's
+#      _meta/unreached.txt, _meta/unlistable.txt and _meta/records.tsv name
 #      what and why. Files and paths Android keeps from adb inside
 #      Android/data and Android/obb are an exception: they are listed
 #      (README, "Kept from adb by Android") and do not fail the run, because
@@ -65,7 +73,10 @@
 # no longer on the phone), quarantined.txt, done.tsv (the journal a resumed
 # run trusts), inventory-errors.log, pull-<run>.log, last-pull.log,
 # README-before-<run>.md (the README of the run that a resumed one
-# continued), and with --apks apks/ and apks.tsv.
+# continued), with --apks apks/ and apks.tsv, and records/ beside _meta:
+# per table <name>.txt (the phone's whole answer) and <name>.tsv (one row
+# per line), settings-{global,secure,system}.txt, SHA256SUMS over them, and
+# records-before-<run>/ under _meta when a run continued the directory.
 # Replaced files go to _transfer-artifacts/<run>/.
 #
 # What the phone runs is toybox (options read on 0.8.15, and on 0.8.13 of a
@@ -103,6 +114,7 @@ INVENTORY_ONLY="${PHONE_BACKUP_INVENTORY_ONLY:-0}"
 HASH="${PHONE_BACKUP_HASH:-1}"
 LINK="${PHONE_BACKUP_LINK:-1}"
 APKS="${PHONE_BACKUP_APKS:-0}"
+RECORDS="${PHONE_BACKUP_RECORDS:-1}"
 STALL_SECONDS="${PHONE_BACKUP_STALL_SECONDS:-300}"
 LIST_SECONDS="${PHONE_BACKUP_LIST_SECONDS:-900}"
 RETURN_SECONDS="${PHONE_BACKUP_RETURN_SECONDS:-30}"
@@ -141,15 +153,17 @@ Options (each one is also the environment variable named beside it):
   --no-hash              PHONE_BACKUP_HASH=0          write no SHA256SUMS
   --no-link              PHONE_BACKUP_LINK=0          do not reuse the previous run's unchanged files as hard links
   --apks                 PHONE_BACKUP_APKS=1          also copy the APKs of the user apps (_meta/apks/)
+  --no-records           PHONE_BACKUP_RECORDS=0        read none of the phone's tables (SMS, MMS, the call log, contacts, the calendar); by default they are in records/
   --stall-seconds N      PHONE_BACKUP_STALL_SECONDS   a batch that writes nothing for N seconds is stopped (default 300)
   --list-seconds N       PHONE_BACKUP_LIST_SECONDS    a listing of the phone that says nothing for N seconds is stopped (default 900)
   --return-seconds N     PHONE_BACKUP_RETURN_SECONDS  how long a phone that stopped answering is asked again before the run ends (default 30)
   --help                 this text
 
-Exit codes: 0 every file the phone lists is on the pool with its size; 1
+Exit codes: 0 every file the phone lists is on the pool with its size and every column of every record was read; 1
 stopped before or during the copy (no phone, no permission, no space, the
-phone went away or fell silent); 2 the copy ran and files are missing (names and reasons:
-_meta/unreached.txt in the run directory); 130 stopped by Ctrl-C (the next
+phone went away or fell silent); 2 the copy ran and files are missing, or a
+column of a record was not read (names and reasons:
+_meta/unreached.txt and _meta/records.tsv in the run directory); 130 stopped by Ctrl-C (the next
 run resumes).
 USAGE
 }
@@ -198,6 +212,7 @@ while [ "$#" -gt 0 ]; do
   --no-hash) HASH=0; shift ;;
   --no-link) LINK=0; shift ;;
   --apks) APKS=1; shift ;;
+  --no-records) RECORDS=0; shift ;;
   --stall-seconds)
     need_arg "$@"
     STALL_SECONDS="$2"
@@ -243,6 +258,11 @@ LOG="${PHONE_BACKUP_LOG:-$LOG_DIR/phone-backup-$RUN_ID.log}"
 # kept (phone_run).
 CHILD_ERR="$LOG_DIR/children-$RUN_ID.err"
 CHILD_OUT="$LOG_DIR/children-$RUN_ID.out"
+# The phone's answer to the batch of column queries of the table being read.
+RECORD_COLUMNS_FILE="$LOG_DIR/records-$RUN_ID-columns.txt"
+# The line that starts a section of that answer: this run's id, so that no
+# value can hold it.
+RECORD_MARK="@@$RUN_ID@@"
 
 # ---- state of the run ----
 # The phone's current listing (path relative to the shared storage -> size,
@@ -264,13 +284,18 @@ DEST="" PREV="" NAME="" META="" LOCK_DIR="" WATCH_PID="" PARENT_REL=""
 # The files a run writes, empty until prepare_dest names them.
 INV_ROOT="" INVENTORY_ERR_LOG="" UNLISTABLE_TXT="" VERDICT_TSV="" UNREACHED_TXT=""
 EXTRA_TXT="" QUARANTINE_LIST="" DONE_TSV="" PULL_LOG="" ONE_LOG="" README="" LISTING_NOISE_LINE=""
-QUARANTINE="" APK_DIR="" APK_LIST=""
+QUARANTINE="" APK_DIR="" APK_LIST="" RECORDS_DIR="" RECORDS_LIST=""
 # Where esc_into writes a path for one line of output.
 SHOWN_PATH=""
 DEVICE_LOST=0 PHONE_RETURNED=0 INVENTORY_BAD=0 INVENTORY_NOISE=0 INVENTORY_N=0 UNREADABLE_APP=0 UNREADABLE_OTHER=0
 N_PULL=0 N_PULL_BYTES=0 N_KEPT=0 N_REUSED=0 N_TERMINAL=0
 N_GOOD=0 N_BAD=0 N_BAD_ACTIONABLE=0 N_VANISHED=0 N_EXTRA=0 N_REUSED_TOTAL=0
 QUARANTINED=0 APK_FAILURES=0
+# The records of this run: tables read, rows and columns among them, tables
+# that are empty or that Android kept from adb, columns not read, tables
+# whose rows came or went while they were read, and why the records stopped.
+RECORD_TABLES=0 RECORD_ROWS=0 RECORD_COLUMNS=0 RECORD_EMPTY=0 RECORD_UNREADABLE=0
+RECORD_NOT_READ_N=0 RECORD_CHANGED_N=0 RECORDS_NOTE=""
 
 say() {
   printf '%s\n' "$*" | tee -a -- "$LOG"
@@ -1350,6 +1375,411 @@ gnu_escaped() {
   printf '%s\n' "$name"
 }
 
+# ---- records: what the phone keeps in tables, not in files ----
+#
+# The providers Android lets the adb shell read on many phones (name|uri).
+# Read on a Motorola edge 60 with Android 17 on 2026-12-22: the first eight
+# answered the shell; a phone that keeps one says so, and that is its rule.
+RECORD_PROVIDERS=(
+  'sms|content://sms'
+  'mms|content://mms'
+  'mms-parts|content://mms/part'
+  'calls|content://call_log/calls'
+  'contacts|content://com.android.contacts/contacts'
+  'contacts-raw|content://com.android.contacts/raw_contacts'
+  'contacts-data|content://com.android.contacts/data'
+  'contact-groups|content://com.android.contacts/groups'
+  'calendars|content://com.android.calendar/calendars'
+  'calendar-events|content://com.android.calendar/events'
+  'calendar-reminders|content://com.android.calendar/reminders'
+  'calendar-attendees|content://com.android.calendar/attendees'
+  'user-dictionary|content://user_dictionary'
+)
+RECORD_NAMESPACES=(global secure system)
+
+# One command of the phone that reads a table, kept in the file named first.
+# The phone is told to send a provider's errors with its answer, so that file
+# is the whole of what it said. Returns the command's status. A phone that
+# stopped answering ends the records of this run (RECORDS_NOTE); a command
+# that failed for any other reason makes the phone be asked again whether it
+# is still there (device_lost_check).
+record_query() {
+  local status=0
+  phone_run "$1" "$CHILD_ERR" shell -T "$2" || status=$?
+  if [ "$status" -eq 99 ]; then
+    RECORDS_NOTE="the phone stopped answering while $3 was read"
+    return 99
+  fi
+  if [ "$status" -ne 0 ]; then device_lost_check; fi
+  return "$status"
+}
+
+# How many lines of a file start a row of the content command.
+record_rows_in() {
+  local total=0 line
+  while IFS= read -r line; do
+    case "$line" in
+    "Row: "[0-9]*) total=$((total + 1)) ;;
+    esac
+  done <"$1"
+  printf '%s\n' "$total"
+}
+
+# The first line of a file that says something: the reason of a table the
+# phone would not read.
+record_reason() {
+  local line
+  while IFS= read -r line; do
+    if [ -n "$line" ]; then printf '%s\n' "$line"; return 0; fi
+  done <"$1"
+  return 0
+}
+
+# Counts, for record_keys, one name a row starts a pair with.
+record_vote_count() {
+  if [ -z "${RECORD_VOTES[$1]+x}" ]; then
+    RECORD_VOTES["$1"]=1
+    RECORD_ORDER_KEYS+=("$1")
+  else
+    RECORD_VOTES["$1"]=$((${RECORD_VOTES[$1]} + 1))
+  fi
+}
+
+# One row for record_keys: every name that starts a pair after a comma in it
+# is counted, so that a name inside one value loses against the columns.
+record_vote_row() {
+  local body key part
+  local -a parts=()
+  local re='^Row: [0-9]+ (.*)$'
+  RECORD_ROWS_SEEN=$((RECORD_ROWS_SEEN + 1))
+  [[ "$RECORD_ROW" =~ $re ]] || return 0
+  body=${BASH_REMATCH[1]}
+  if [[ $body =~ ^([A-Za-z_][A-Za-z0-9_]*)= ]]; then record_vote_count "${BASH_REMATCH[1]}"; fi
+  IFS=',' read -r -a parts <<<"${body#*=}"
+  for part in "${parts[@]}"; do
+    key=${part# }
+    key=${key%%=*}
+    [[ $part == \ * ]] || continue
+    [[ $key =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    [[ $part == " $key="* ]] || continue
+    record_vote_count "$key"
+  done
+  return 0
+}
+
+# The columns of a table, read from the first rows of its file. The content
+# command writes "Row: N key=value, key=value" with a value as it is, so a
+# value may hold a comma, a line break or the shape of a pair. A name is a
+# column when more than half of those rows start a pair with it. Prints them
+# in the order of the first row.
+record_keys() {
+  local line key
+  local re='^Row: [0-9]+ '
+  RECORD_ROW=""
+  RECORD_ROWS_SEEN=0
+  unset RECORD_VOTES
+  RECORD_VOTES=()
+  RECORD_ORDER_KEYS=()
+  while IFS= read -r line; do
+    if [[ $line =~ $re ]]; then
+      [ "$RECORD_ROWS_SEEN" -lt 60 ] || break
+      [ -z "$RECORD_ROW" ] || record_vote_row
+      RECORD_ROW="$line"
+    elif [ -n "$RECORD_ROW" ]; then
+      RECORD_ROW+=$'\n'"$line"
+    fi
+  done <"$1"
+  [ -z "$RECORD_ROW" ] || record_vote_row
+  for key in "${RECORD_ORDER_KEYS[@]}"; do
+    if [ "$((${RECORD_VOTES[$key]} * 2))" -gt "$RECORD_ROWS_SEEN" ]; then printf '%s\n' "$key"; fi
+  done
+  return 0
+}
+
+# The ids the rows of a table name: a line inside a value that looks like
+# the start of a row does not name one of them.
+record_remember_ids() {
+  local line
+  local re='^Row: [0-9]+ _id=([0-9]+),'
+  unset RECORD_IDS
+  RECORD_IDS=()
+  while IFS= read -r line; do
+    if [[ $line =~ $re ]]; then RECORD_IDS["${BASH_REMATCH[1]}"]=1; fi
+  done <"$1"
+  return 0
+}
+
+# The command that reads every column of a table on the phone in one go.
+# Before each answer the phone prints a line with this run's mark and the
+# column's name; a value cannot hold that line.
+record_columns_command() {
+  local uri="$1" key
+  local -a projections=()
+  shift
+  for key in "$@"; do projections+=("_id:$key"); done
+  printf 'for p in %s; do echo "%s $p"; content query --uri %s --projection "$p" 2>&1; done' "${projections[*]}" "$RECORD_MARK" "$(sq "$uri")"
+}
+
+# Is the line the start of the next row of a section (record_read_columns)?
+# It must carry the next row number, the column of its section and an id of
+# the table: the content command writes a line break inside a value as it
+# is, so a line inside a value can look like all of that.
+record_row_starts() {
+  local re='^Row: ([0-9]+) _id=([0-9]+), (.*)$'
+  [[ "$1" =~ $re ]] || return 1
+  [ "${BASH_REMATCH[1]}" = "$3" ] || return 1
+  [[ ${BASH_REMATCH[3]} == "$2="* ]] || return 1
+  [ "${#RECORD_IDS[@]}" -eq 0 ] || [ -n "${RECORD_IDS[${BASH_REMATCH[2]}]+x}" ] || return 1
+  ROW_ID=${BASH_REMATCH[2]}
+  ROW_REST=${BASH_REMATCH[3]}
+  return 0
+}
+
+# Ends the row a section of record_read_columns is reading.
+record_keep_row() {
+  if [ -n "$COLUMN_CURRENT" ]; then
+    COLUMN_IDS+=("$COLUMN_CURRENT")
+    COLUMN_VALUE["$COLUMN_CURRENT"]="$COLUMN_ROW_VALUE"
+  fi
+  COLUMN_CURRENT=""
+}
+
+# Ends the section of one column: what it read is joined to the rows of the
+# table, in the order of the first column read; a row a later column does
+# not have, or has and the first did not, is counted (the table changed
+# while it was read). A section without a row is a column not read.
+record_end_section() {
+  local key="$1" id value
+  record_keep_row
+  if [ "${#COLUMN_IDS[@]}" -eq 0 ]; then
+    RECORD_NOT_READ+=("$key")
+    RECORD_NOT_READ_WHY+=("$key: ${COLUMN_WORDS:-the phone answered no row}")
+    return 0
+  fi
+  if [ "${#RECORD_ORDER[@]}" -eq 0 ]; then
+    RECORD_ORDER=("${COLUMN_IDS[@]}")
+    for id in "${COLUMN_IDS[@]}"; do RECORD_SEEN["$id"]=1; done
+  else
+    for id in "${COLUMN_IDS[@]}"; do
+      if [ -z "${RECORD_SEEN[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
+    done
+    for id in "${RECORD_ORDER[@]}"; do
+      if [ -z "${COLUMN_VALUE[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
+    done
+  fi
+  for id in "${RECORD_ORDER[@]}"; do
+    value=${COLUMN_VALUE[$id]-}
+    RECORD_LINE["$id"]+=$'\t'
+    case "$value" in
+    *\\* | *$'\n'* | *$'\t'*)
+      esc_into RECORD_ESCAPED "$value"
+      RECORD_LINE["$id"]+="$RECORD_ESCAPED"
+      ;;
+    *) RECORD_LINE["$id"]+="$value" ;;
+    esac
+  done
+  RECORD_READ+=("$key")
+  return 0
+}
+
+# Reads the phone's answer to record_columns_command (the file named first)
+# for the columns named after it. Each column is a section of rows "Row: N
+# _id=<id>, <column>=<value>", and a value runs to the end of its row: a
+# line that is not the start of the next row is part of the value before it.
+record_read_columns() {
+  local file="$1" line section="" expected
+  local -a wanted=()
+  shift
+  wanted=("$@")
+  RECORD_ORDER=() RECORD_READ=() RECORD_NOT_READ=() RECORD_NOT_READ_WHY=()
+  unset RECORD_LINE RECORD_SEEN
+  RECORD_LINE=() RECORD_SEEN=()
+  RECORD_CHANGED=0
+  COLUMN_CURRENT="" COLUMN_ROW_VALUE="" COLUMN_WORDS=""
+  COLUMN_IDS=()
+  unset COLUMN_VALUE
+  COLUMN_VALUE=()
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+    "$RECORD_MARK "*)
+      [ -z "$section" ] || record_end_section "$section"
+      section=${line#"$RECORD_MARK "}
+      section=${section#_id:}
+      expected=0
+      COLUMN_CURRENT="" COLUMN_ROW_VALUE="" COLUMN_WORDS=""
+      COLUMN_IDS=()
+      unset COLUMN_VALUE
+      COLUMN_VALUE=()
+      continue
+      ;;
+    esac
+    [ -n "$section" ] || continue
+    if record_row_starts "$line" "$section" "$expected"; then
+      record_keep_row
+      COLUMN_CURRENT="$ROW_ID"
+      COLUMN_ROW_VALUE=${ROW_REST#"$section="}
+      expected=$((expected + 1))
+    elif [ -n "$COLUMN_CURRENT" ]; then
+      COLUMN_ROW_VALUE+=$'\n'"$line"
+    elif [ -n "$line" ] && [ -z "$COLUMN_WORDS" ]; then
+      COLUMN_WORDS=$line
+    fi
+  done <"$file"
+  [ -z "$section" ] || record_end_section "$section"
+  # A column whose section never came: the answer ended before it.
+  for section in "${wanted[@]}"; do
+    if ! in_list "$section" "${RECORD_READ[@]}" && ! in_list "$section" "${RECORD_NOT_READ[@]}"; then
+      RECORD_NOT_READ+=("$section")
+      RECORD_NOT_READ_WHY+=("$section: the phone's answer ended before this column")
+    fi
+  done
+  return 0
+}
+
+# One table's line in _meta/records.tsv, and the run's counts.
+record_state_line() {
+  local state="$1" rows="$2" read_columns="$3" not_read="$4" name="$5" note="${6:-}"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$state" "$rows" "$read_columns" "$not_read" "$name" "$note" >>"$RECORDS_LIST"
+  case "$state" in
+  read | partial)
+    RECORD_TABLES=$((RECORD_TABLES + 1))
+    RECORD_ROWS=$((RECORD_ROWS + rows))
+    RECORD_COLUMNS=$((RECORD_COLUMNS + read_columns))
+    ;;
+  empty) RECORD_EMPTY=$((RECORD_EMPTY + 1)) ;;
+  unreadable) RECORD_UNREADABLE=$((RECORD_UNREADABLE + 1)) ;;
+  esac
+}
+
+# Reads one table: its whole answer (<name>.txt), then every column on its
+# own; writes <name>.tsv and the table's line in _meta/records.tsv. A table
+# is read twice when its rows came or went in between (a message that
+# arrived), and is one that changed when they still do.
+record_provider() {
+  local name="$1" uri="$2" status=0 rows=0 key state reason attempt
+  local -a keys=() columns=() notes=()
+  record_query "$RECORDS_DIR/$name.txt" "content query --uri $(sq "$uri") 2>&1" "$name" || status=$?
+  [ -z "$RECORDS_NOTE" ] || return 0
+  [ "$DEVICE_LOST" = 0 ] || {
+    RECORDS_NOTE="the phone went away while $name was read"
+    return 0
+  }
+  rows=$(record_rows_in "$RECORDS_DIR/$name.txt")
+  if [ "$rows" -eq 0 ]; then
+    reason="$(record_reason "$RECORDS_DIR/$name.txt")"
+    if [ -n "$reason" ] || [ "$status" -ne 0 ]; then
+      [ -n "$reason" ] || reason="$(record_reason "$CHILD_ERR")"
+      record_state_line unreadable 0 0 - "$name" "${reason:-adb said nothing (exit code $status)}"
+      return 0
+    fi
+    record_state_line empty 0 0 - "$name" ""
+    return 0
+  fi
+  mapfile -t keys < <(record_keys "$RECORDS_DIR/$name.txt")
+  if ! in_list _id "${keys[@]}"; then
+    record_state_line partial "$rows" 0 - "$name" "the rows name no _id to join their columns by, so only $name.txt is there"
+    RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + 1))
+    return 0
+  fi
+  record_remember_ids "$RECORDS_DIR/$name.txt"
+  columns=()
+  for key in "${keys[@]}"; do
+    if [ "$key" != _id ]; then columns+=("$key"); fi
+  done
+  attempt=0
+  while :; do
+    attempt=$((attempt + 1))
+    status=0
+    record_query "$RECORD_COLUMNS_FILE" "$(record_columns_command "$uri" "${columns[@]}")" "$name" || status=$?
+    [ -z "$RECORDS_NOTE" ] || return 0
+    [ "$DEVICE_LOST" = 0 ] || {
+      RECORDS_NOTE="the phone went away while $name was read"
+      return 0
+    }
+    record_read_columns "$RECORD_COLUMNS_FILE" "${columns[@]}"
+    if [ "${#RECORD_ORDER[@]}" -ne "$rows" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
+    if [ "$RECORD_CHANGED" -gt 0 ] && [ "$attempt" -lt 2 ]; then
+      say "  $name: its rows came or went while its columns were read; the table is read again"
+      continue
+    fi
+    break
+  done
+  {
+    printf '_id'
+    for key in "${RECORD_READ[@]}"; do printf '\t%s' "$key"; done
+    printf '\n'
+    for id in "${RECORD_ORDER[@]}"; do printf '%s\t%s\n' "$id" "${RECORD_LINE[$id]}"; done
+  } >"$RECORDS_DIR/$name.tsv"
+  state=read
+  notes=()
+  if [ "${#RECORD_NOT_READ[@]}" -gt 0 ]; then
+    state=partial
+    notes+=("column(s) the phone would not read: ${RECORD_NOT_READ_WHY[*]}")
+  fi
+  if [ "$RECORD_CHANGED" -gt 0 ]; then
+    state=partial
+    notes+=("rows came or went while it was read (${#RECORD_ORDER[@]} joined, its whole answer names $rows)")
+  fi
+  if [ "${#RECORD_READ[@]}" -eq 0 ]; then notes+=("no column was read, so the file holds no row"); fi
+  record_state_line "$state" "${#RECORD_ORDER[@]}" "${#RECORD_READ[@]}" "${#RECORD_NOT_READ[@]}" "$name" "${notes[*]}"
+  RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + ${#RECORD_NOT_READ[@]}))
+  if [ "$RECORD_CHANGED" -gt 0 ]; then RECORD_CHANGED_N=$((RECORD_CHANGED_N + 1)); fi
+  return 0
+}
+
+# The records of a run: the tables of the phone that are not files, and its
+# settings lists. A table Android keeps from adb is said and does not fail
+# the run (the phone's rule, as for an app's own directory). A column the
+# phone would not read, rows that came or went, or a phone that stopped
+# answering make the run not clean.
+export_records() {
+  local entry name uri namespace status=0 earlier
+  mkdir -p -- "$RECORDS_DIR"
+  # What an earlier run of this date left is kept aside: a table this run
+  # cannot read must not show the rows of that one as if they were read now.
+  if [ -n "$(ls -A -- "$RECORDS_DIR" 2>/dev/null)" ]; then
+    earlier="$META/records-before-$RUN_ID"
+    mv -- "$RECORDS_DIR" "$earlier" || die "cannot move the records of the earlier run aside: $RECORDS_DIR"
+    mkdir -p -- "$RECORDS_DIR"
+  fi
+  : >"$RECORDS_LIST"
+  for entry in "${RECORD_PROVIDERS[@]}"; do
+    name=${entry%%|*}
+    uri=${entry#*|}
+    record_provider "$name" "$uri"
+    [ -z "$RECORDS_NOTE" ] || break
+  done
+  if [ -z "$RECORDS_NOTE" ]; then
+    for namespace in "${RECORD_NAMESPACES[@]}"; do
+      status=0
+      record_query "$RECORDS_DIR/settings-$namespace.txt" "settings list $namespace 2>&1" "the $namespace settings" || status=$?
+      if [ -n "$RECORDS_NOTE" ]; then break; fi
+      if [ "$DEVICE_LOST" != 0 ]; then
+        RECORDS_NOTE="the phone went away while the $namespace settings were read"
+        break
+      fi
+    done
+  fi
+  if [ -n "$RECORDS_NOTE" ]; then
+    say "  WARNING: the records are not whole: $RECORDS_NOTE. Run the same command again."
+  fi
+  records_manifest
+}
+
+# SHA256SUMS over records/, with paths as seen from the run directory.
+records_manifest() {
+  local -a files=()
+  local path
+  [ "$HASH" = 1 ] || return 0
+  for path in "$RECORDS_DIR"/*; do
+    [ -f "$path" ] || continue
+    files+=("records/${path##*/}")
+  done
+  if [ "${#files[@]}" -gt 0 ]; then
+    (cd -- "$DEST" && sha256sum -- "${files[@]}") >"$RECORDS_DIR/SHA256SUMS"
+  fi
+}
+
 # ---- the document beside the copy ----
 #
 # Each function below writes Markdown: backticks inside single quotes on
@@ -1736,6 +2166,8 @@ prepare_dest() {
   QUARANTINE="$DEST/_transfer-artifacts/$RUN_ID"
   APK_DIR="$META/apks"
   APK_LIST="$META/apks.tsv"
+  RECORDS_DIR="$DEST/records"
+  RECORDS_LIST="$META/records.tsv"
   find_previous
   if [ "$LINK" = 0 ]; then PREV=""; fi
   load_done

@@ -1,3 +1,9 @@
+## Home Assistant sleep detection live since generation 1080: the first real night spoke the wake-up at 12:13:00; a deploy from a day-old frozen tree rolled generation 1083 back for 42 minutes and was repaired; the Overview's Sleep tile was never declared
+
+Report: [2026-12-23_20-05_home-assistant-sleep-live-first-night-wake-up-spoken-stale-deploy-rolled-generation-1083-back-repaired-overview-sleep-tile-never-declared-full-status.md](./2026-12-23_20-05_home-assistant-sleep-live-first-night-wake-up-spoken-stale-deploy-rolled-generation-1083-back-repaired-overview-sleep-tile-never-declared-full-status.md)
+
+Written on the owner's prompt (sections a to g, the self-review questions answered inside) at 2026-12-23 20:05 on `b259bd302`, by the interactive session that ported the sleep detection into the tree on 2026-12-22, read its first live night and repaired its own stale deploy on 2026-12-23; the daemon commits it (the commit pause of another session is held at authoring).
+
 ## Status and self-review of the brain-candidate downloads of 2026-12-23: two Qwen4 builds on disk (AtomicChat v6 with its Repair LoRA, HauhauCS Balanced Q5_K_P), pinned, hash-verified and registered; /data at 94 % past its critical rule; nothing loaded and the trial not started; what was forgotten, what could be better, what is left (2026-12-23 17:28)
 
 Report: [2026-12-23_17-28_status-two-qwen4-brain-candidates-on-disk-v6-with-repair-lora-and-hauhaucs-balanced-q5-k-p-pinned-hash-verified-registered-data-past-its-critical-rule-trial-not-started-full-status-self-review.md](./2026-12-23_17-28_status-two-qwen4-brain-candidates-on-disk-v6-with-repair-lora-and-hauhaucs-balanced-q5-k-p-pinned-hash-verified-registered-data-past-its-critical-rule-trial-not-started-full-status-self-review.md)

@@ -56,7 +56,7 @@
 
 - A repair for the `collector-utils_2` fetch on Hydra (section f, first item).
 - Reading the errors of `systemnix-hosts` and `systemnix-lint`.
-- The GPU stall itself: its rows in `docs/todo/ai-stack.md` (the commit `8d7d34af8` of 22:07 touched that file); embeddings answered 503 at every read of this session, and when that began was not read.
+- The GPU stall itself: its row is `docs/todo/ai-stack.md` line 239, `[blocked:user]` (reboot evo-x2, or reset the iGPU by hand at the console, to clear the compute wedge that began on 2026-12-22 around 07:00); the commit `8d7d34af8` of 22:07 touched that file for a watch row about the price table, not for this one. Embeddings answered 503 at every read of this session; when that began was not read.
 - `pim-sync`: the OAuth consent expired; the owner signs in.
 - `paperless-exporter`: one original missing on disk under the paperless media directory (fails once nightly at 01:31); a data question.
 - `nix-build-cleanup` and `inboxclean-sync` (the latter known since 11-28; not failed at 17:02): not read.
@@ -71,7 +71,7 @@
 5. **One overclaim in my message of 13:35, corrected here.** I wrote that Hydra's jobset error "is cleared". What I had read was an empty field at one moment; the next evaluation (14:46) left the jobset red on the next blocker. An empty read is not a verdict; the read to quote is the one after the next evaluation.
 6. **A second stream of the same session worked in the same tree.** It wrote the four documents at 12:56:20 and removed my worktrees and scratch directories while this stream was out of its context, from about 08:25 to 12:55. I caught it three minutes after its writes, before writing the same documents a second time. Two instances spent one budget on one plan.
 7. **Small wasted calls:** `nix eval --arg` applied to `--expr` does not apply arguments (nix 2.35.6); `nix derivation show` returned null; three Hydra queries on guessed columns; a psql `to_char` with `:MI`; an anchor comparison through `readlink` without `-f`, which printed `NO` for an anchored system.
-8. **Every deploy now exits 3** until the GPU stall is decided: embeddings (two checks), the CPU sanity check, the cvagent scan, and Hydra's stored error are the five fails of the 12:52 battery.
+8. **Every deploy now exits 3** until the GPU stall is decided: embeddings (two checks), the CPU sanity check, the cvagent scan, and Hydra's stored error are the five fails of the 12:52 battery. That held for that battery: a deploy of another session at 18:12:01 ended with exit 0 (postscript).
 
 ## e) What we should improve
 
@@ -110,7 +110,7 @@
 Twelve items, ranked; the list is not padded to fifty. Rows: "row" means a library row exists or was written with this report.
 
 1. **Hydra: repair the `collector-utils_2` fetch** (token for the evaluator, or the input spelled to the mirror). Row: the open Hydra row in `docs/todo/services.md`, annotated today. Question 1.
-2. **Decide the GPU stall** (embeddings, the brain's units, the cvagent scan, `service-health-check`, and with them the exit 3 of every deploy). Row: `docs/todo/ai-stack.md`. Question 2.
+2. **Decide the GPU stall** (embeddings, the brain's units, the cvagent scan, `service-health-check`, and with them the exit 3 of every deploy). Row: `docs/todo/ai-stack.md` line 239, `[blocked:user]`. Question 2.
 3. **The daemon's lock wave: fetch fresh, run the verifier, then commit.** Row: `docs/todo/pipeline.md` line 1327, `[blocked:push]`.
 4. **Read the errors of `systemnix-hosts` and `systemnix-lint`** (the same database, two more jobsets). Row: the Hydra row covers all three.
 5. **`pim-sync`: sign in again.** Rows exist in four libraries.
@@ -128,14 +128,27 @@ Harvest record: item 3 is a row since 12:56; item 1 is an annotation on an exist
 
 1. **Hydra's private inputs:** should the evaluator get a read-only GitHub token (yours to mint), or should the nested private inputs be spelled to the Forgejo mirror in the lock (I can do that; it changes node types for every consumer)? The runbook names both routes and picks neither.
 2. **The GPU stall:** embeddings answers 503 (every read of this session, the last at 17:34) and the brain's two units sat above 100 % of one core at this session's reads. Is a reboot or a GPU reset wanted now (it ends every session on the box), or should the box keep running as it is until a quieter hour?
-3. **The second stream of this session:** a copy of this conversation wrote documents and removed worktrees between 12:56 and 12:59 while this stream was paused. Is that an expected second instance (a resumed copy, a pool run), or a dispatch that should not happen? If it can recur, I will read for it before every document I plan to write.
+3. **The second stream of this session** is identified in the postscript: another resumed copy of this conversation, alive at 20:00:04. What I cannot decide: when a session is interrupted for length and resumed, is the copy that was interrupted meant to keep running beside the resumed one? If not, one of the two has to yield, and neither can tell which. Tell me which one yields, and whether the tooling should stop the other.
 
 ## Corrections after the first commit
 
 The daemon committed the first version of this file and its index entry before a verification read of 17:34 was carried into it. That read (file modes, commit times, document line numbers, the journal of the inventory sync, the lock, embeddings) changed seven statements of the first version, at 19:55: the runbook's line (143, now 144), the library's rows (one line named, now two), the ssh wording (the lock spells no ssh address; the rewriting is this machine's), the start of the embeddings failure ("since 01:30", a time no read of this session backs; removed), the duration of the cold probe ("2 s", not read; removed), the name of the replaced transcript file, and one test claim that was not this session's to make (removed). A lesson for the next report: numbers written from a compacted summary are re-read before they are written down.
 
+## Postscript, 20:10 CET, after three more interruptions
+
+The session was interrupted three more times for its length after 17:25; each resume began with the same request. What was read between 19:59 and 20:08, on `c52c0c665`:
+
+- **The second stream, identified.** The daemon committed this file and its index entry at 18:00:44 (`c353bb0f1`, `01b69d5d1`). At 20:00:04 the file changed under this stream a second time, and the change was the seven corrections this stream had planned after its own read of 17:34 (the section above), worded by another hand: a second resumed copy of this conversation was alive at 20:00:04 and ran the same plan. The annotation of the Hydra row in `docs/todo/services.md` ("Hydra's three SystemNix jobsets fail every evaluation within a second") is in place; this stream did not write it. From 20:03 this stream wrote this postscript, the citation of the stall's row (section c, section f, Evidence) and the pointer in d, item 8, nothing else.
+- **Host.** No reboot (up since 2026-12-20 20:11); the running system and the profile agree; newest generation `system-1085`. A deploy of another session that started at 18:12:01 ended `deploy exited code=0`; its battery lines were not read.
+- **Failed units (4):** `crm-alarm-projection-lag.service`, `inboxclean-sync.service`, `pim-sync.service`, `service-health-check.service`. `nix-build-cleanup` is no longer among them; `crm-alarm-projection-lag` is new to this session and was not read.
+- **`llama-embeddings`** answered 503 at 17:34 and at 19:59.
+- **Hydra `flakes:systemnix-evaluates`:** newest evaluation 78 at 17:14 CET; the end of its error text is the same `collector-utils_2` 404. Nothing in section b changes.
+- **The lock.** The next wave, `227c4f233` (20:02:31, four lines, one changed hash), is the first since the repair. Through the verifier, from the wave's parent lock to the committed lock, with a cold cache, at 20:08: 1 node to verify, 1 pass, 0 fail (`verify-wave-2008.log`). So the recommendation of e, item 1 was carried out by hand within six minutes of the wave; the wave itself still fetches the way it did.
+- **Corrected in this pass.** `8d7d34af8` is not the stall's row (above). And a sentence of this stream's own, at 17:39, said a parallel report on this session had been written; the index entry it saw was this stream's own. The resume messages themselves are the likely origin of the second stream: this is a reading of the mechanism, not a proof.
+
 ## Evidence
 
 - Logs and the two lock files compared: `/home/lars/.cache/deploy-2026-12-22/` (`verify-all.log` with the 466 verdicts, `ev-final.*`, `ev-wt-head.err`, `lockfix.patch`, `two.from.lock`, `nixfetch/`).
-- Commits: `e09ea0012` (the wave), `5d714bf9c` (the repair), `a196894e3` and `bf853b87e` (the documents), `8d7d34af8` (the stall's row).
+- Commits: `e09ea0012` (the wave), `5d714bf9c` (the repair), `a196894e3` and `bf853b87e` (the documents), `227c4f233` (the next lock wave, 20:02:31, sound through the verifier).
+- The verifier's run on that wave: `verify-wave-2008.log` under the same directory, with `lock.before-wave` beside it.
 - The replaced stretch of this session: `.crush/compaction/9af3c9d2-2d9c-49af-ab06-9df82b9613ef/1798043165-e12d4ca75e54.txt`.
