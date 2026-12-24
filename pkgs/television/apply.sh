@@ -270,7 +270,7 @@ function second_browser() {
             if [[ ${state[browser2_ca]-} == no-browser ]]; then
                 printf 'note  %-13s WebOS Chromium is not installed: no flags to keep\n' "browser2 flags"
             else
-                printf 'DIFF  %-13s the flags file of the launcher is missing from the app's directory (an update of the app removes it): the hook writes it at its next run\n' "browser2 flags"
+                printf 'DIFF  %-13s the flags file of the launcher is missing from the directory of the app (an update of the app removes it): the hook writes it at its next run\n' "browser2 flags"
                 differences=1
             fi
             ;;
