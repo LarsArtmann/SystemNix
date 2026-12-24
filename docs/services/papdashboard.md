@@ -172,22 +172,21 @@ timesheets mark already has.
 
 Wiring to do AT the next papdashboard lock bump, in the same commit as the bump:
 
-1. Wire the mark into the icon pack beside the timesheets precedent — the `brandAssets`
-   shape lives in `modules/nixos/services/timesheets.nix`
-   (`services.papdashboard.extraIcons."timesheets.svg" = cfg.package.brandAssets + "/timesheets.svg";`).
-   The papdashboard line:
-   `services.papdashboard.extraIcons."papdashboard.svg" = cfg.package.brandAssets + "/papdashboard.svg";`
-2. Give the PapDashboard tile `icon: "papdashboard.svg"` through the field the
-   "services.json anatomy" section names for a registry tile's icon:
-   `services.integration.papdashboard.homepage.icon`. The entry currently opts out of
+1. The registry entry (`modules/nixos/services/papdashboard.nix`) currently opts out of
    tile coverage (`noDashboardTile = true` — "the dashboard IS this service"), and an
-   entry may not carry both (the pair fails eval), so a tile that wears the mark
-   presupposes lifting that opt-out in the same commit.
+   entry may not carry both a tile and that opt-out (the pair fails eval). A tile that
+   wears the mark therefore starts with dropping the opt-out: the owner's call.
+2. With a tile, set `homepage.icon = "papdashboard.svg"` and
+   `homepage.iconFile = cfg.package.brandAssets + "/papdashboard.svg"`. The registry
+   copies `iconFile` into the icon pack under the icon's name (the option's documented
+   contract since 2026-11-26), which is the timesheets shape without a hand-written
+   `extraIcons` line (`modules/nixos/services/timesheets.nix:303` keeps its own).
 
 The ordering rule is hard: no module may reference `cfg.package.brandAssets` before the
-lock entry resolves it — the attribute does not exist at the pinned rev, so one
-reference breaks the eval of the whole shared tree, not just this module. Until the
-wiring lands, the tile shows the monogram fallback like any other icon-less tile.
+lock entry resolves it — the attribute does not exist at the pinned rev (`374871d`,
+2026-12-16), so one reference breaks the eval of the whole shared tree, not just this
+module. Until the wiring lands nothing shows a wrong icon: the entry has no tile, and no
+other module references this package's `brandAssets`.
 
 ## Tile dot semantics (read before "fixing" a wrong-looking dot)
 
