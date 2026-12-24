@@ -316,9 +316,6 @@ content() {
   mapfile -t rows < <(tail -n +2 "$table")
   if [ -n "$projection" ]; then
     column=${projection#_id:}
-    n=$(cat "$cfg/records/$name.answered" 2>/dev/null || echo 0)
-    n=$((n + 1))
-    echo "$n" >"$cfg/records/$name.answered"
     for index in "${!names[@]}"; do
       if [ "${names[$index]}" = "$column" ]; then break; fi
     done
@@ -535,11 +532,6 @@ shell | exec-out)
     if is_listed "$cfg/dirs-noise.txt" "$unit"; then echo "error: closed" >&2; fi
     ;;
   esac
-  # The columns of a table are counted per command of the phone: a batch the
-  # tool asks for again starts at its first column.
-  for answered in "$cfg"/records/*.answered; do
-    if [ -f "$answered" ]; then : >"$answered"; fi
-  done
   printf '%s\n' "$*" >>"$cfg/shell-commands.log"
   run_phone "$*"
   ;;
