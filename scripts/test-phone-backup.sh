@@ -255,6 +255,108 @@ df() {
   echo "/data/media/0 120000000 64000000 56000000 54% /storage/emulated"
 }
 
+# A cell of a table with its escapes read (\n a line break, \t a tab, \\
+# a backslash): the value a provider holds.
+fake_cell() {
+  local s="$1" mark=$'\x01'
+  if [[ $s == *\\* ]]; then
+    while [[ $s == *"$mark"* ]]; do mark="$mark"$'\x01'; done
+    s=${s//\\\\/"$mark"}
+    s=${s//\\n/$'\n'}
+    s=${s//\\t/$'\t'}
+    s=${s//"$mark"/\\}
+  fi
+  printf '%s' "$s"
+}
+
+# content query --uri <uri> [--projection '_id:<column>']: a table of
+# $cfg/records printed the way the phone's content command prints one (the
+# name|uri pairs are the tool's): "Row: N key=value, key=value", a value as
+# it is, so that a line break inside one is a line of its own. Without a
+# table the phone keeps the provider from adb. A column named in
+# <table>.refused-columns is refused on its own; one named in <table>.short
+# loses its last row; a table named in records-stall.txt says nothing.
+content() {
+  local uri="" projection="" name="" table="" line column index=-1 limit n out
+  local -a names=() rows=() cells=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+    --uri) uri="$2" ;;
+    --projection) projection="$2" ;;
+    esac
+    shift
+  done
+  case "$uri" in
+  content://sms) name=sms ;;
+  content://mms) name=mms ;;
+  content://mms/part) name=mms-parts ;;
+  content://call_log/calls) name=calls ;;
+  content://com.android.contacts/contacts) name=contacts ;;
+  content://com.android.contacts/raw_contacts) name=contacts-raw ;;
+  content://com.android.contacts/data) name=contacts-data ;;
+  content://com.android.contacts/groups) name=contact-groups ;;
+  content://com.android.calendar/calendars) name=calendars ;;
+  content://com.android.calendar/events) name=calendar-events ;;
+  content://com.android.calendar/reminders) name=calendar-reminders ;;
+  content://com.android.calendar/attendees) name=calendar-attendees ;;
+  content://user_dictionary) name=user-dictionary ;;
+  *) echo "fake adb: unknown provider: $uri" >&2; return 1 ;;
+  esac
+  if is_listed "$cfg/records-stall.txt" "$name"; then sleep "${FAKE_STALL_SLEEP:-6}"; fi
+  table="$cfg/records/$name.table"
+  if [ ! -f "$table" ]; then
+    echo "Error while accessing provider:${uri#content://}"
+    echo "java.lang.SecurityException: Permission Denial: opening provider ${uri#content://} from uid 2000 requires a permission the adb shell does not have"
+    return 1
+  fi
+  IFS='|' read -r -a names <"$table"
+  mapfile -t rows < <(tail -n +2 "$table")
+  if [ -n "$projection" ]; then
+    column=${projection#_id:}
+    for index in "${!names[@]}"; do
+      if [ "${names[$index]}" = "$column" ]; then break; fi
+    done
+    if [ "${names[$index]}" != "$column" ] || is_listed "$cfg/records/$name.refused-columns" "$column"; then
+      echo "Error while accessing provider:${uri#content://}"
+      echo "java.lang.IllegalArgumentException: Invalid column $column"
+      return 1
+    fi
+    limit=${#rows[@]}
+    if is_listed "$cfg/records/$name.short" "$column"; then limit=$((limit - 1)); fi
+    n=0
+    while [ "$n" -lt "$limit" ]; do
+      IFS='|' read -r -a cells <<<"${rows[$n]}"
+      printf 'Row: %s _id=%s, %s=' "$n" "${cells[0]}" "$column"
+      fake_cell "${cells[$index]-}"
+      printf '\n'
+      n=$((n + 1))
+    done
+    return 0
+  fi
+  n=0
+  for line in "${rows[@]}"; do
+    IFS='|' read -r -a cells <<<"$line"
+    printf 'Row: %s ' "$n"
+    for index in "${!names[@]}"; do
+      if [ "$index" -gt 0 ]; then printf ', '; fi
+      printf '%s=' "${names[$index]}"
+      fake_cell "${cells[$index]-}"
+    done
+    printf '\n'
+    n=$((n + 1))
+  done
+  return 0
+}
+
+# settings list <namespace>: the settings list of the fixture, or one line.
+settings() {
+  if [ "${1:-}" != list ]; then
+    echo "fake adb: unsupported call: settings $*" >&2
+    return 1
+  fi
+  if [ -f "$cfg/records/settings-$2.txt" ]; then cat "$cfg/records/settings-$2.txt"; else echo "fixture_setting=1"; fi
+}
+
 # A string for a sed expression: its regex characters mean themselves.
 sed_literal() {
   local s="$1"
@@ -426,6 +528,7 @@ shell | exec-out)
     if is_listed "$cfg/dirs-noise.txt" "$unit"; then echo "error: closed" >&2; fi
     ;;
   esac
+  printf '%s\n' "$*" >>"$cfg/shell-commands.log"
   run_phone "$*"
   ;;
 pull)
