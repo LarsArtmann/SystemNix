@@ -153,6 +153,42 @@ icon = null                   →  monogram fallback (registry tiles: eval WARNI
   A `handle_path /icons/*` bypass would make tile artwork world-readable to unauthenticated
   off-LAN clients for zero functional gain — do not add one.
 
+### PapDashboard's own mark (2026-12-24; in PapDashboard's tree, wiring pending its lock bump)
+
+PapDashboard's master now carries a generated brand set (`scripts/logo.py`, committed
+under `internal/templates/static/`): `papdashboard.svg` — the mark, one "P" on the ink
+tile `#0a0c10`, the cyan-to-purple gradient `#00e5ff` → `#b388ff`, the top-right corner
+cut to seat the cyan signal dot — plus `favicon.svg`, `icon-192.png`, `icon-512.png`,
+`icon-maskable-192.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `logo.svg`
+(lockup for dark surfaces), `logo-light.svg` (lockup for light surfaces), and
+`manifest.webmanifest`. The app serves every file except `logo-light.svg` at
+`/<file name>` with no key. The pinned papdashboard lock entry predates this work, so
+no deployed generation serves the new routes yet.
+
+The package also carries the crossing seam: `passthru.brandAssets`, a flat store path
+holding exactly `papdashboard.svg`, `favicon.svg`, `logo.svg` and `logo-light.svg`, so
+the mark provably rides the same rev as the deployed binary — the property the
+timesheets mark already has.
+
+Wiring to do AT the next papdashboard lock bump, in the same commit as the bump:
+
+1. Wire the mark into the icon pack beside the timesheets precedent — the `brandAssets`
+   shape lives in `modules/nixos/services/timesheets.nix`
+   (`services.papdashboard.extraIcons."timesheets.svg" = cfg.package.brandAssets + "/timesheets.svg";`).
+   The papdashboard line:
+   `services.papdashboard.extraIcons."papdashboard.svg" = cfg.package.brandAssets + "/papdashboard.svg";`
+2. Give the PapDashboard tile `icon: "papdashboard.svg"` through the field the
+   "services.json anatomy" section names for a registry tile's icon:
+   `services.integration.papdashboard.homepage.icon`. The entry currently opts out of
+   tile coverage (`noDashboardTile = true` — "the dashboard IS this service"), and an
+   entry may not carry both (the pair fails eval), so a tile that wears the mark
+   presupposes lifting that opt-out in the same commit.
+
+The ordering rule is hard: no module may reference `cfg.package.brandAssets` before the
+lock entry resolves it — the attribute does not exist at the pinned rev, so one
+reference breaks the eval of the whole shared tree, not just this module. Until the
+wiring lands, the tile shows the monogram fallback like any other icon-less tile.
+
 ## Tile dot semantics (read before "fixing" a wrong-looking dot)
 
 - The PapDashboard server probes every tile's probe URL (`checkUrl`, else `href`) **server-side every 30s**.
