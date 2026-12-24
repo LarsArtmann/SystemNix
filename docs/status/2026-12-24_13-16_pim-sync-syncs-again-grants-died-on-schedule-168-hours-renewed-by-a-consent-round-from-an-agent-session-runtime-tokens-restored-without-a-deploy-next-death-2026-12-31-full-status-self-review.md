@@ -83,31 +83,31 @@
 
 Impact: Critical / High / Medium / Low. Effort: S (under 30 min) / M (30 min to 2 h) / L (over 2 h).
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Owner: publish the app `pim-sync` (Google Auth Platform, project `pim-sync-prod-larsartmann`, Audience, Publish app), then one more consent round (the runbook's transient-unit command, `--from-sops`, one run by hand) | Critical | S | Bug |
-| 2 | If the app is still Testing on 2026-12-30: run the consent round that day, then `--from-sops` (the grants die 2026-12-31 about 05:33 CET) | Critical | S | Bug |
-| 3 | Export the age of the grants (`pim_sync_grant_issued_unix`, written by the launcher beside the token) and page when it passes six days while the app is Testing | High | M | Monitoring |
-| 4 | The queued row "pim-sync: alert when a leg fails": a Gatus condition on the absent `pimsync_leg_last_error` series, its Discord alert, a pin in the pim-sync secret-gate selftest, a leg in `tests/test-gatus-patterns.nix` | High | M | Monitoring |
-| 5 | Read Gatus's sqlite for `pim-sync-metrics-published` and take one screenshot of the dashboard after the fix | Medium | S | Verification |
-| 6 | Tick the three stale pim-sync rows (`docs/todo/services.md` `:1195`, `:1196`, `:1197`) after checking each against the runbook | Medium | S | Cleanup |
-| 7 | Decide the `[decision]` row at `docs/todo/services.md:1406` (skip loudly, or keep failing on every timer fire) | Medium | S | Decision |
-| 8 | Stop the foreign headless Helium under `/tmp/dbg-ext-qmbP6o` (pid 652246, running since 2026-12-20) or record why it runs | Medium | S | Cleanup |
-| 9 | pim-sync upstream: log the match kind and counts instead of names, employers and addresses (after question 3) | Medium | M | Privacy |
-| 10 | A sandbox check that runs `node --check` on the two `.mjs` and shellcheck on the two new `.sh` files | Medium | S | Quality |
-| 11 | Rehearse the `NEED-HELP` path once against a real page with no grant (commands through the FIFO under `timeout`) | Medium | M | Quality |
-| 12 | German pages in the synthetic test (the chooser, the consent button, the unverified interstitial) | Medium | S | Quality |
-| 13 | Decide whether a weekly unattended consent round may exist (question 1); if yes, a timer with the unit's own environment and a log under `~/.cache/pimsync-consent/` | Medium | M | Decision |
-| 14 | `scripts/tq-commit.sh` for this repository (the daemon-pause lease shape the CV repository wraps) | Medium | M | Tooling |
-| 15 | Fix the running unit's description ("dry-run until live=true") | Low | S | Cleanup |
-| 16 | Name the 25 legs in the comment of the launcher selftest in `flake/parts/checks/selftests.nix` | Low | S | Documentation |
-| 17 | Put the agent-run consent beside the owner-run one in the runbook's "Owner side" sequence | Low | S | Documentation |
-| 18 | Research whether the publishing status can be set through gcloud or an API, for an owner-assisted script | Low | M | Research |
-| 19 | A row in `docs/agents/monitoring.md`: a freshness check alone is blind to a failing run (the pim-sync case, with the two dates) | Medium | S | Documentation |
-| 20 | Retire what is left of the 2026-12-15 probe harness under `~/.cache/pimsync-probe/` (the runbook points at the scripts now) | Low | S | Cleanup |
-| 21 | Next deploy of anyone renders the new seeds: read that `--reseed` is not run after it (d2); optionally add a guard to `--reseed` that refuses when the runtime copy is younger than the seed | Medium | S | Bug |
-| 22 | Keep `~/.cache/pimsync-grant-2026-12-23/` (journal capture, round logs) until this report is archived, then trash it | Low | S | Cleanup |
-| 23 | Check whether other Testing OAuth apps in the tree die the same weekly death (grep the runbooks for "Testing" and "seven-day") | Medium | S | Audit |
+| #  | Task                                                                                                                                                                                                                        | Impact   | Effort | Category      |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Owner: publish the app `pim-sync` (Google Auth Platform, project `pim-sync-prod-larsartmann`, Audience, Publish app), then one more consent round (the runbook's transient-unit command, `--from-sops`, one run by hand)    | Critical | S      | Bug           |
+| 2  | If the app is still Testing on 2026-12-30: run the consent round that day, then `--from-sops` (the grants die 2026-12-31 about 05:33 CET)                                                                                   | Critical | S      | Bug           |
+| 3  | Export the age of the grants (`pim_sync_grant_issued_unix`, written by the launcher beside the token) and page when it passes six days while the app is Testing                                                             | High     | M      | Monitoring    |
+| 4  | The queued row "pim-sync: alert when a leg fails": a Gatus condition on the absent `pimsync_leg_last_error` series, its Discord alert, a pin in the pim-sync secret-gate selftest, a leg in `tests/test-gatus-patterns.nix` | High     | M      | Monitoring    |
+| 5  | Read Gatus's sqlite for `pim-sync-metrics-published` and take one screenshot of the dashboard after the fix                                                                                                                 | Medium   | S      | Verification  |
+| 6  | Tick the three stale pim-sync rows (`docs/todo/services.md` `:1195`, `:1196`, `:1197`) after checking each against the runbook                                                                                              | Medium   | S      | Cleanup       |
+| 7  | Decide the `[decision]` row at `docs/todo/services.md:1406` (skip loudly, or keep failing on every timer fire)                                                                                                              | Medium   | S      | Decision      |
+| 8  | Stop the foreign headless Helium under `/tmp/dbg-ext-qmbP6o` (pid 652246, running since 2026-12-20) or record why it runs                                                                                                   | Medium   | S      | Cleanup       |
+| 9  | pim-sync upstream: log the match kind and counts instead of names, employers and addresses (after question 3)                                                                                                               | Medium   | M      | Privacy       |
+| 10 | A sandbox check that runs `node --check` on the two `.mjs` and shellcheck on the two new `.sh` files                                                                                                                        | Medium   | S      | Quality       |
+| 11 | Rehearse the `NEED-HELP` path once against a real page with no grant (commands through the FIFO under `timeout`)                                                                                                            | Medium   | M      | Quality       |
+| 12 | German pages in the synthetic test (the chooser, the consent button, the unverified interstitial)                                                                                                                           | Medium   | S      | Quality       |
+| 13 | Decide whether a weekly unattended consent round may exist (question 1); if yes, a timer with the unit's own environment and a log under `~/.cache/pimsync-consent/`                                                        | Medium   | M      | Decision      |
+| 14 | `scripts/tq-commit.sh` for this repository (the daemon-pause lease shape the CV repository wraps)                                                                                                                           | Medium   | M      | Tooling       |
+| 15 | Fix the running unit's description ("dry-run until live=true")                                                                                                                                                              | Low      | S      | Cleanup       |
+| 16 | Name the 25 legs in the comment of the launcher selftest in `flake/parts/checks/selftests.nix`                                                                                                                              | Low      | S      | Documentation |
+| 17 | Put the agent-run consent beside the owner-run one in the runbook's "Owner side" sequence                                                                                                                                   | Low      | S      | Documentation |
+| 18 | Research whether the publishing status can be set through gcloud or an API, for an owner-assisted script                                                                                                                    | Low      | M      | Research      |
+| 19 | A row in `docs/agents/monitoring.md`: a freshness check alone is blind to a failing run (the pim-sync case, with the two dates)                                                                                             | Medium   | S      | Documentation |
+| 20 | Retire what is left of the 2026-12-15 probe harness under `~/.cache/pimsync-probe/` (the runbook points at the scripts now)                                                                                                 | Low      | S      | Cleanup       |
+| 21 | Next deploy of anyone renders the new seeds: read that `--reseed` is not run after it (d2); optionally add a guard to `--reseed` that refuses when the runtime copy is younger than the seed                                | Medium   | S      | Bug           |
+| 22 | Keep `~/.cache/pimsync-grant-2026-12-23/` (journal capture, round logs) until this report is archived, then trash it                                                                                                        | Low      | S      | Cleanup       |
+| 23 | Check whether other Testing OAuth apps in the tree die the same weekly death (grep the runbooks for "Testing" and "seven-day")                                                                                              | Medium   | S      | Audit         |
 
 **Harvest of this section.** Two of these rows were in the files before the report was written: 1 is `docs/todo/services.md` "pim-sync: publish the OAuth app so the grants stop dying after seven days" (`[blocked:user]`, not harvestable into the queue by rule), 4 is the queue row "pim-sync: alert when a leg fails" with its library twin. The rest is deliberately not harvested here: the queue's intake rule allows three new rows a session and asks for as many closed as minted, this session minted one, and the owner's instruction for this report was to report, not to work on. The three I would harvest first, in this order: 3 (grant age), 21 (the `--reseed` guard), 10 (the sandbox check); 7 and 13 wait on the owner's answers.
 
