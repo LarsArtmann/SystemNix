@@ -1697,7 +1697,6 @@ record_provider() {
       return 0
     }
     record_read_columns "$RECORD_COLUMNS_FILE" "${columns[@]}"
-    if [ "${#RECORD_ORDER[@]}" -ne "$rows" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
     if [ "$RECORD_CHANGED" -gt 0 ] && [ "$attempt" -lt 2 ]; then
       say "  $name: its rows came or went while its columns were read; the table is read again"
       continue
@@ -1718,7 +1717,7 @@ record_provider() {
   fi
   if [ "$RECORD_CHANGED" -gt 0 ]; then
     state=partial
-    notes+=("rows came or went while it was read (${#RECORD_ORDER[@]} joined, its whole answer names $rows)")
+    notes+=("rows came or went while its columns were read (${#RECORD_ORDER[@]} joined)")
   fi
   if [ "${#RECORD_READ[@]}" -eq 0 ]; then notes+=("no column was read, so the file holds no row"); fi
   record_state_line "$state" "${#RECORD_ORDER[@]}" "${#RECORD_READ[@]}" "${#RECORD_NOT_READ[@]}" "$name" "${notes[*]}"
