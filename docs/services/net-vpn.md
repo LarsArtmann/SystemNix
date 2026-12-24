@@ -184,6 +184,7 @@ Rollout plan: `docs/planning/2026-09-30_04-51_netbird-larsartmann-cloud-rollout.
 
 ## Gotchas
 
+- **A peer of the mesh is outside the LAN at Caddy's forward-auth gate (read live 2026-12-24)** — a request that arrives with a `100.112.x.x` address gets the forward-auth of every protected vHost (302 to `auth.home.lan`, where the LAN gets 200): one Pocket ID sign-in per cookie lifetime, by design. The owner's decision whether mesh peers should count as LAN is an open `[decision]` row in [docs/todo/services.md](../todo/services.md); the gate is described in [oauth2-proxy.md](./oauth2-proxy.md).
 - **The mint unit needs `RuntimeDirectory` alongside `ReadWritePaths`** —
   systemd sets up the mount namespace BEFORE any script line runs; a
   `ReadWritePaths` target that no earlier unit creates kills the unit at
