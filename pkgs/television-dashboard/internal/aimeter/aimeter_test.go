@@ -2,7 +2,6 @@ package aimeter
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -111,7 +110,7 @@ func TestLiveNamesItsRefusal(t *testing.T) {
 	defer refused.Close()
 	client, err := New(refused.URL, nil)
 	if err != nil {
-		t.Fatalf(refused.URL)
+		t.Fatalf("the address of a meter that refuses: %v", err)
 	}
 	_, err = client.Live(context.Background())
 	if err == nil || err.Error() != "ai meter: answered 503 Service Unavailable" {
@@ -150,11 +149,5 @@ func TestNewRefusesAnAddressItCannotAsk(t *testing.T) {
 	client, err := New("http://127.0.0.1:8108", nil)
 	if err != nil || client.http == nil || client.live.Path != "/live.json" {
 		t.Errorf("the admin plane: %v", err)
-	}
-	var missing *Client
-	if _, err := missing.Live(context.Background()); !errors.Is(err, http.ErrSchemeMismatch) && err == nil {
-		// A client that was never made has no address to ask; what it
-		// returns is Go's own complaint, not a panic-free answer.
-		t.Logf("a client nobody made: %v", err)
 	}
 }
