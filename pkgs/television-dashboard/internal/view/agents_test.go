@@ -166,10 +166,12 @@ func TestAProviderIsCountedByTheCallsOfAgentsOnly(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			live := aimeter.Live{Calls: testCase.calls}
-			if got := providerReading(agents.Providers[0], agentLoads(agents, live)[1]["zai"], live, home, now); got != (Reading{Label: "Z.ai", Value: testCase.want}) && got.Tone == ToneAccent && testCase.want == "idle" {
-				t.Errorf("got %+v", got)
-			} else if got.Value != testCase.want || got.Tone != map[bool]string{true: ToneAccent, false: ""}[testCase.want != "idle"] {
-				t.Errorf("got %+v, wanted %q", got, testCase.want)
+			want := Reading{Label: "Z.ai", Value: testCase.want}
+			if testCase.want != "idle" {
+				want.Tone = ToneAccent
+			}
+			if got := providerReading(agents.Providers[0], agentLoads(agents, live)[1]["zai"], live, home, now); got != want {
+				t.Errorf("got %+v, wanted %+v", got, want)
 			}
 		})
 	}
@@ -219,7 +221,7 @@ func TestANoteNamesOnlyWhatIsStillToCome(t *testing.T) {
 		{"a reset that has passed", quotaboard.Window{ResetsAt: at(17, 58), ResetKind: quotaboard.ResetFull}, ""},
 		{"a refill", quotaboard.Window{ResetsAt: at(18, 17), ResetKind: quotaboard.ResetRefill, RefillPercent: share(2)}, "refills 18:17"},
 		{"a reset tomorrow", quotaboard.Window{ResetsAt: at(18, 58).AddDate(0, 0, 1), ResetKind: quotaboard.ResetFull}, "resets Sun 18:58"},
-		{"a reset in a month", quotaboard.Window{ResetsAt: at(18, 58).AddDate(0, 0, 30), ResetKind: quotaboard.ResetFull}, "resets 18 Jan 18:58"},
+		{"a reset next year", quotaboard.Window{ResetsAt: at(18, 58).AddDate(0, 0, 30), ResetKind: quotaboard.ResetFull}, "resets 18 Jan 2027"},
 		{"running dry", quotaboard.Window{ProjectedExhaustAt: at(18, 30)}, "runs dry 18:30"},
 		{"running dry and coming back", quotaboard.Window{ProjectedExhaustAt: at(18, 30), ResetsAt: at(20, 58), ResetKind: quotaboard.ResetFull}, "runs dry 18:30 · resets 20:58"},
 		{"dry already", quotaboard.Window{ProjectedExhaustAt: at(18, 10), ResetsAt: at(20, 58), ResetKind: quotaboard.ResetFull}, "resets 20:58"},
@@ -237,11 +239,11 @@ func TestANoteNamesOnlyWhatIsStillToCome(t *testing.T) {
 
 func TestAWindowIsShownWithinTheBarAndInTheToneOfTheBoard(t *testing.T) {
 	cases := []struct {
-		name  string
+		name   string
 		window quotaboard.Window
-		value string
-		used  float64
-		tone  string
+		value  string
+		used   float64
+		tone   string
 	}{
 		{"a figure with spare decimals", quotaboard.Window{Label: "Weekly credits", UsedPercent: 98.48570217142857, Tone: "danger"}, "98.5", 98.48570217142857, ToneDanger},
 		{"a whole figure", quotaboard.Window{Label: "Weekly credits", UsedPercent: 55, Tone: "warning"}, "55", 55, ToneWarning},
