@@ -312,6 +312,18 @@ body {
   margin-left: 1.2rem;
 }
 
+/* The name of a line never breaks, and a figure too long for the line is
+   cut with an ellipsis rather than taking a second line. */
+.has-headline dt {
+  min-width: min-content;
+}
+
+.has-headline .value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The line of one allowance: set in a little under its provider, and a
    thin bar under itself says how much of it is spent. */
 .reading.has-quota {

@@ -257,7 +257,8 @@ func TestThePagePlacesTheHeadlineTheBarAndTheColourOfALine(t *testing.T) {
 	for _, wanted := range []string{
 		".group-title", ".headline", ".headline-value",
 		".tone-accent .headline-value", ".tone-success .value", ".tone-warning .value", ".tone-danger .value",
-		".has-headline .reading", ".reading.has-quota", "var(--used, 0%)", ".note:empty",
+		".has-headline .reading", ".has-headline dt", "text-overflow: ellipsis;",
+		".reading.has-quota", "var(--used, 0%)", ".note:empty",
 	} {
 		if !strings.Contains(stylesheet, wanted) {
 			t.Errorf("the stylesheet has no %s", wanted)
