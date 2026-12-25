@@ -47,9 +47,9 @@ buildGo127Module {
     runHook preCheck
     export GOFLAGS=''${GOFLAGS//-trimpath/}
     go test -v ./... 2>&1 | tee "$TMPDIR/go-test.log"
-    # One ok line per package with tests: cmd, homeassistant, layout, page,
-    # poller, server, view, weather.
-    test "$(grep -c '^ok ' "$TMPDIR/go-test.log")" = 8
+    # One ok line per package with tests: aimeter, cmd, homeassistant,
+    # layout, page, poller, quotaboard, server, view, weather.
+    test "$(grep -c '^ok ' "$TMPDIR/go-test.log")" = 10
     if grep -qE '^(FAIL|--- FAIL|panic:)' "$TMPDIR/go-test.log"; then
       echo "a test failed (see above)" >&2
       exit 1

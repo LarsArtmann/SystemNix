@@ -33,7 +33,7 @@
   # values is an update the hook watch carries out; `null` leaves the browser to whatever installed it.
   # What the second browser opens by itself when the set starts (the hook asks for it at its first run of a boot,
   # where the set would show the home screen of LG); an empty string opens nothing.
-  bootTarget ? "https://tv.home.lan",
+  bootTarget ? (import ../platforms/common/television-facts.nix).dashboard,
   # The hardware address that wakes the set (platforms/common/television-facts.nix, one record with the house).
   televisionMac ? (import ../platforms/common/television-facts.nix).mac,
   browserVersion ? "1.1.39",
