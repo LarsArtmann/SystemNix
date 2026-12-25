@@ -287,10 +287,11 @@ func TestRunServesTheScreenUntilItIsStopped(t *testing.T) {
 			"-origin", "https://tv.example", "-poll", "100ms", "-log-format", "json",
 		})
 	}()
-	snapshot := waitFor(t, "http://"+address)
-	for _, wanted := range []string{`"title":"Home"`, `"value":"22.14"`, `"label":"Power now"`, `"unit":"W"`, `"available":true`, "Overcast", `"problems":[]`} {
-		if !strings.Contains(snapshot, wanted) {
-			t.Errorf("the snapshot has no %s: %s", wanted, snapshot)
+	wanted := []string{`"title":"Home"`, `"value":"22.14"`, `"label":"Power now"`, `"unit":"W"`, `"available":true`, "Overcast", `"problems":[]`}
+	snapshot := waitFor(t, "http://"+address, wanted...)
+	for _, text := range wanted {
+		if !strings.Contains(snapshot, text) {
+			t.Errorf("the snapshot has no %s: %s", text, snapshot)
 		}
 	}
 	home_, err := time.LoadLocation("Europe/Berlin")
@@ -342,23 +343,45 @@ func TestRunServesTheScreenUntilItIsStopped(t *testing.T) {
 	}
 }
 
-// waitFor reads the first picture of the screen, or gives up.
-func waitFor(t *testing.T, address string) string {
+// waitFor reads the first picture of the screen that carries every wanted
+// text, or gives up. The service answers before Home Assistant answered
+// once (a picture that says it is waiting), so a caller that reads figures
+// waits for them: under load the first picture of 200 was that waiting one
+// once in twenty runs.
+func waitFor(t *testing.T, address string, wanted ...string) string {
 	t.Helper()
 	deadline := time.Now().Add(20 * time.Second)
+	picture := ""
 	for time.Now().Before(deadline) {
 		answer, err := http.Get(address + "/api/snapshot")
 		if err == nil {
 			raw, _ := io.ReadAll(answer.Body)
 			_ = answer.Body.Close()
 			if answer.StatusCode == http.StatusOK {
-				return string(raw)
+				picture = string(raw)
+				if shows(picture, wanted) {
+					return picture
+				}
 			}
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Fatalf("the screen never got a picture from %s", address)
+	if len(wanted) == 0 {
+		t.Fatalf("the screen never got a picture from %s", address)
+	} else {
+		t.Fatalf("the screen never showed %q from %s; its last picture: %s", wanted, address, picture)
+	}
 	return ""
+}
+
+// shows says whether a picture carries every wanted text.
+func shows(picture string, wanted []string) bool {
+	for _, text := range wanted {
+		if !strings.Contains(picture, text) {
+			return false
+		}
+	}
+	return true
 }
 
 // The page on the set holds the event stream for as long as it is open, and
