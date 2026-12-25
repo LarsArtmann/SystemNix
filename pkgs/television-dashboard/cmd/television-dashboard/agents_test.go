@@ -109,7 +109,7 @@ func TestRunShowsTheAgentsAtWorkAndTheirQuota(t *testing.T) {
 	snapshot := waitUntil(t, "http://"+address, `"tone":"accent"`)
 	for _, wanted := range []string{
 		`"name":"AI agents"`,
-		`{"entity":"","label":"Busy now","value":"2","unit":"","tone":"accent"}`,
+		`"headline":{"label":"Busy now","value":"2","tone":"accent"}`,
 		`{"entity":"","label":"Z.ai","value":"1 running · 1 waiting","unit":"","tone":"accent"}`,
 		`{"entity":"","label":"5-hour burst","value":"55","unit":"%","tone":"success","used":55,"note":"resets `,
 		`{"entity":"","label":"Local brain","value":"idle","unit":""}`,
@@ -134,7 +134,7 @@ func TestASilentMeterIsNamedAndTheFiguresOfHomeStillCome(t *testing.T) {
 	address, _ := serveAgents(t, "http://127.0.0.1:1", board.URL)
 
 	snapshot := waitUntil(t, "http://"+address, "The AI meter is not answering; the agents are unknown.")
-	for _, wanted := range []string{`{"entity":"","label":"Busy now","value":"—"`, `"value":"22.14"`, `"name":"AI agents"`} {
+	for _, wanted := range []string{`"headline":{"label":"Busy now","value":"—"}`, `"value":"22.14"`, `"name":"AI agents"`} {
 		if !strings.Contains(snapshot, wanted) {
 			t.Errorf("the snapshot has no %s: %s", wanted, snapshot)
 		}

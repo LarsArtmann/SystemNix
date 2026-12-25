@@ -219,21 +219,37 @@ func figure(lines map[string]map[string]any, label string) string {
 	return line["value"].(string)
 }
 
+// headline is the value of the figure beside the name of the block: how
+// many AI agents are in flight.
+func headline(t *testing.T, snapshot Snapshot) string {
+	t.Helper()
+	groups, _ := read(t, snapshot)["groups"].([]any)
+	last := groups[len(groups)-1].(map[string]any)
+	line, _ := last["headline"].(map[string]any)
+	if line == nil {
+		t.Fatalf("the block has no headline: %s", snapshot.JSON)
+	}
+	return line["value"].(string)
+}
+
 func TestTheAgentsAreAskedBesideTheRoundAndTheirAnswerTakenByTheNext(t *testing.T) {
 	meter, board := newMeter(), newBoard()
 	poller, _, _ := withAgents(t, meter, board)
 	snapshot := settled(t, poller)
 	lines := rows(t, snapshot)
-	if len(lines) != 7 {
+	if len(lines) != 6 {
 		t.Fatalf("the block has %d lines: %s", len(lines), snapshot.JSON)
 	}
 	for label, want := range map[string]string{
-		"Busy now": "2", "Z.ai": "1 running · 1 waiting", "5-hour burst": "55 %", "Weekly tokens": "10 %",
+		"Z.ai": "1 running · 1 waiting", "5-hour burst": "55 %", "Weekly tokens": "10 %",
 		"Local brain": "idle", "Kimi": "idle", "Weekly credits": "—",
 	} {
 		if got := figure(lines, label); got != want {
 			t.Errorf("%s: %q, wanted %q", label, got, want)
 		}
+	}
+	if got := headline(t, snapshot); got != "2" {
+		t.Errorf("the agents in flight: %q", got)
 	}
 	if got := lines["5-hour burst"]["note"]; got != "resets 18:58" {
 		t.Errorf("what is still to come for the burst: %v", got)
@@ -259,10 +275,13 @@ func TestAMeterThatHangsHoldsNoFigureOfHomeBack(t *testing.T) {
 
 	first := poller.Round(context.Background())
 	lines := rows(t, first)
-	for _, label := range []string{"Busy now", "Z.ai", "5-hour burst", "Local brain"} {
+	for _, label := range []string{"Z.ai", "5-hour burst", "Local brain"} {
 		if got := figure(lines, label); got != "—" {
 			t.Errorf("%s before the meter answered: %q", label, got)
 		}
+	}
+	if got := headline(t, first); got != "—" {
+		t.Errorf("the agents in flight before the meter answered: %q", got)
 	}
 	if !strings.Contains(string(first.JSON), `"value":"22.14"`) {
 		t.Errorf("the figure of home waited for the meter: %s", first.JSON)
@@ -276,14 +295,14 @@ func TestAMeterThatHangsHoldsNoFigureOfHomeBack(t *testing.T) {
 	await(t, func() bool { return meter.times() == 1 })
 	assistant.states["sensor.power"] = homeassistant.State{EntityID: "sensor.power", State: "99", Attributes: map[string]any{"unit_of_measurement": "W", "friendly_name": "Metered power"}}
 	second := poller.Round(context.Background())
-	if meter.times() != 1 || !strings.Contains(string(second.JSON), `"value":"99"`) || figure(rows(t, second), "Busy now") != "—" {
+	if meter.times() != 1 || !strings.Contains(string(second.JSON), `"value":"99"`) || headline(t, second) != "—" {
 		t.Errorf("the hanging request: meter asked %d times, picture %s", meter.times(), second.JSON)
 	}
 
 	close(meter.held)
 	landed(t, poller)
 	third := poller.Round(context.Background())
-	if got := figure(rows(t, third), "Busy now"); got != "2" {
+	if got := headline(t, third); got != "2" {
 		t.Errorf("after the meter came back: %q", got)
 	}
 	if got := problemLines(t, third); got != "" {
@@ -299,7 +318,7 @@ func TestASilentMeterKeepsItsLastTableAndSaysSo(t *testing.T) {
 	meter.answer(aimeter.Live{}, errors.New("connection refused"))
 	watch.tick(time.Minute)
 	snapshot := settled(t, poller)
-	if got := figure(rows(t, snapshot), "Busy now"); got != "2" {
+	if got := headline(t, snapshot); got != "2" {
 		t.Errorf("a silent meter: the figures of before are gone: %q", got)
 	}
 	if got := problemLines(t, snapshot); got != "The AI meter has not answered since 18:14; the agents are from 18:14." {
@@ -457,7 +476,7 @@ func TestWithoutAQuotaBoardTheBlockCountsTheAgentsAndSaysNothingOfQuotas(t *test
 	poller, _, _ := withAgents(t, meter, nil)
 	snapshot := settled(t, poller)
 	lines := rows(t, snapshot)
-	if got := figure(lines, "Busy now"); got != "2" {
+	if got := headline(t, snapshot); got != "2" {
 		t.Errorf("the agents in flight: %q", got)
 	}
 	if got := figure(lines, "5-hour burst"); got != "—" {
