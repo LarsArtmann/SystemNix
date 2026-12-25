@@ -10,8 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/larsartmann/systemnix/television-dashboard/internal/aimeter"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/homeassistant"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/layout"
+	"github.com/larsartmann/systemnix/television-dashboard/internal/quotaboard"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/weather"
 )
 
@@ -19,12 +21,22 @@ import (
 const Missing = "—"
 
 // Reading is one figure, ready to show. A state that is text (a display
-// "showing") has no unit.
+// "showing") has no unit. Tone, Used and Note belong to the block about the
+// AI agents; a figure of Home Assistant has none of them, on the wire too.
 type Reading struct {
 	Entity string `json:"entity"`
 	Label  string `json:"label"`
 	Value  string `json:"value"`
 	Unit   string `json:"unit"`
+	// Tone colours the figure on the page: ToneAccent while agents are
+	// busy, or the quota board's judgement of an allowance.
+	Tone string `json:"tone,omitzero"`
+	// Used is how much of an allowance is spent, in percent: the bar under
+	// the figure.
+	Used *float64 `json:"used,omitzero"`
+	// Note is the line under the figure: when an allowance comes back, or
+	// until when a provider's quota is spent.
+	Note string `json:"note,omitzero"`
 }
 
 // Group is one set of readings that belongs together.
@@ -120,7 +132,9 @@ type Model struct {
 }
 
 // Source is what the model is made from: the layout, what Home Assistant
-// answered last, its time zone, the forecast and what is wrong.
+// answered last, its time zone, the forecast and what is wrong; for the
+// block about the AI agents, what the meter answered last and the windows
+// the quota board last answered with numbers for each plan.
 type Source struct {
 	Layout   layout.Layout
 	States   map[string]homeassistant.State
@@ -128,6 +142,12 @@ type Source struct {
 	Forecast *weather.Report
 	Problems []string
 	Now      time.Time
+	// Live is the meter's live table as it answered last, or nil until it
+	// answered.
+	Live *aimeter.Live
+	// Quotas are, per plan the layout names, the windows the quota board
+	// last answered with numbers. A plan missing from it has none to show.
+	Quotas map[string][]quotaboard.Window
 }
 
 // named is the name the screen uses for an entity: the label of the
@@ -168,6 +188,10 @@ func Build(source Source) Model {
 			})
 		}
 		model.Groups = append(model.Groups, shown)
+	}
+	// The block about the AI agents is the last group of the ledger.
+	if source.Layout.AI != nil {
+		model.Groups = append(model.Groups, buildAgents(*source.Layout.AI, source.Live, source.Quotas, zone, source.Now))
 	}
 	for _, toggle := range source.Layout.Toggles {
 		state, ok := source.States[toggle.Entity]
