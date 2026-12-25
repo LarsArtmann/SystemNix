@@ -411,6 +411,12 @@ in
     def launches_now():
         return int(machine.succeed(launches).strip())
 
+    def launchers():
+        # What the hook's own search reads: the command lines that carry the launcher of the browser.
+        return machine.succeed(
+            "for f in /proc/[0-9]*/cmdline; do tr '\\0' ' ' < $f 2>/dev/null | grep 'applications/io.github.sarahahzub.chromium/bin/run' && echo; done || true"
+        ).strip().split("\n")
+
     def wait_launches(want, seconds):
         # True when the count of asks reaches want within the seconds (each read takes a moment of its own).
         for _ in range(seconds):
@@ -424,7 +430,10 @@ in
         start_hook("run-parts")
         assert wait_launches(1, 40), "the first ask comes twenty seconds after the run: " + str(launches_now())
         assert "https://tv.home.lan" in machine.succeed("grep 'com.webos.applicationManager/launch' " + luna_log)
-        assert wait_launches(2, 30), "the second ask is forty seconds after the first: " + str(launches_now())
+        assert wait_launches(2, 30), (
+            f"the second ask is forty seconds after the first: {launches_now()} asks, launchers {launchers()}, log: "
+            + machine.succeed("cat " + luna_log)
+        )
         assert wait_launches(3, 40), "the third ask is forty seconds after the second: " + str(launches_now())
         machine.succeed("sleep 50")
         assert launches_now() == 3, "a fourth ask: " + str(launches_now())
