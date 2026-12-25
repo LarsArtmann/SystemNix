@@ -31,18 +31,29 @@ type Reading struct {
 	// Tone colours the figure on the page: ToneAccent while agents are
 	// busy, or the quota board's judgement of an allowance.
 	Tone string `json:"tone,omitzero"`
-	// Used is how much of an allowance is spent, in percent: the bar under
-	// the figure.
+	// Used is how much of an allowance is spent, in percent: the thin bar
+	// under the line.
 	Used *float64 `json:"used,omitzero"`
-	// Note is the line under the figure: when an allowance comes back, or
-	// until when a provider's quota is spent.
+	// Note is what is still to come for the allowance of the line: when it
+	// runs dry, or when it comes back.
 	Note string `json:"note,omitzero"`
 }
 
 // Group is one set of readings that belongs together.
 type Group struct {
-	Name     string    `json:"name"`
-	Readings []Reading `json:"readings"`
+		Name string `json:"name"`
+		// Headline is the group's answer at a glance, set beside its name on
+		// the page: how many AI agents are in flight. A group of what Home
+		// Assistant reports has none.
+		Headline *Headline `json:"headline,omitzero"`
+		Readings []Reading `json:"readings"`
+}
+
+// Headline is a figure with its words, set beside the name of its group.
+type Headline struct {
+		Label string `json:"label"`
+		Value string `json:"value"`
+		Tone  string `json:"tone,omitzero"`
 }
 
 // Toggle is one button that switches an entity.
