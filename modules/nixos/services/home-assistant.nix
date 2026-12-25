@@ -3343,7 +3343,7 @@ _: {
 
         tvMac = lib.mkOption {
           type = lib.types.strMatching "([0-9a-f]{2}:){5}[0-9a-f]{2}";
-          default = "dc:03:98:77:85:f8";
+          default = (import ../../../platforms/common/television-facts.nix).mac;
           description = ''
             The network address of the television, the one a magic packet
             names to wake it: the address of its Wi-Fi interface (read on the
