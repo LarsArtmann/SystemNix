@@ -204,7 +204,7 @@ A start of Home Assistant is not an event. Every entity is written again at a st
 | `sensor.lars_bedtime` | the bedtime |
 | `sensor.lars_wake_time` | the last wake-up |
 | `sensor.lars_time_in_bed` | minutes since the bedtime while settling or asleep; the length of the last period once awake |
-| `sensor.lars_measured_sleep` | the minutes of the phone's newest sleep segment, once the phone has delivered one |
+| `sensor.lars_measured_sleep` | the minutes of the phone's sleep segment of the period: its newest segment when that ended no earlier than the bedtime and no later than a quarter of an hour after the wake-up; `unknown` while the phone's newest segment is another period's (until 2026-12-24 any newest segment, see Known limits) |
 | `sensor.lars_sleep_instance` | the constant `started`: its last change is the start of the instance |
 | `input_boolean.sleep_announce_wake` | whether the speaker says the wake-ups the house detected itself |
 
@@ -236,7 +236,7 @@ After a deploy the battery's display telemetry section (§29) reads the unit and
 - Work from another device over SSH, in the dark and without the seat, is not seen (The desk witness). A phone that lies untouched for an evening while its owner is awake away from the desk can begin a period, and its first use ends that period; a greeting needs `announceAfterMinutes` (180) in bed, so a short evening is silent and a long one is not.
 - A dead desk witness blocks nothing: the house then follows the phone and the light alone, as it did before the witness.
 - The feed of the companion app gates settling: while it is silent no night begins.
-- The phone delivers a sleep segment when it closes one, so "Measured sleep" lags the night.
+- The phone delivers a sleep segment when it closes one, so "Measured sleep" lags the night, and it delivers none for some periods: from the noon of 2026-12-23 to the afternoon of 2026-12-24 it reported no new segment while its confidence followed a night of 5 h 28 min and a nap of 4 h 19 min (both the house's figure; the owner confirmed the nap). Until 2026-12-24 the sensor showed the phone's newest segment whatever period it belonged to (72 minutes from the afternoon of 2026-12-23, beside both). Since 2026-12-24 (in tree, live from the next deploy) the sensor and the wake-up message read the segment through one macro (`segment_of_period`), and a period the phone delivered no segment for shows `unknown`.
 - A wake-up the phone never reports awake (the companion app silent from one day to the next) and that happens away from the desk ends by motion, by leaving or at `longestMinutes`, not at the pick-up: the greeting then follows what ended the period.
 
 ## Airspace (the aircraft over the home)
