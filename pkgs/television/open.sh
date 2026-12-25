@@ -154,7 +154,7 @@ if (( text )) || [[ -n $shot ]]; then
     done
     [[ -n $port ]] || die "no free port of the loopback for the forwarding"
     ssh "${ssh_options[@]}" -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=20 \
-        -L "127.0.0.1/$port:127.0.0.1:9222" "root@$host" < /dev/null &
+        -L "127.0.0.1:$port:127.0.0.1:9222" "root@$host" < /dev/null &
     forward=$!
     trap 'kill "$forward" 2> /dev/null; rm -rf -- "$work"' EXIT
     SECONDS=0
