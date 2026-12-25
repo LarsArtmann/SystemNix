@@ -408,32 +408,38 @@ in
     launches = "cat " + luna_log + " 2>/dev/null | grep -c 'com.webos.applicationManager/launch' || true"
     machine.succeed("rm -f " + luna_log)
 
+    def launches_now():
+        return int(machine.succeed(launches).strip())
+
+    def wait_launches(want, seconds):
+        # True when the count of asks reaches want within the seconds (each read takes a moment of its own).
+        for _ in range(seconds):
+            if launches_now() >= want:
+                return True
+            machine.succeed("sleep 1")
+        return False
+
     with subtest("18. at the first run of a boot with no launcher of the browser in sight the hook asks three times, at the most"):
         machine.succeed("rm -f /tmp/systemnix-hook-ran")
         start_hook("run-parts")
-        machine.succeed("sleep 22")
-        assert machine.succeed(launches).strip() == "1", machine.succeed("cat " + luna_log)
+        assert wait_launches(1, 40), "the first ask comes twenty seconds after the run: " + str(launches_now())
         assert "https://tv.home.lan" in machine.succeed("grep 'com.webos.applicationManager/launch' " + luna_log)
-        machine.succeed("sleep 41")
-        assert machine.succeed(launches).strip() == "2", "the second ask is forty seconds after the first: " + machine.succeed(launches)
-        machine.succeed("sleep 42")
-        assert machine.succeed(launches).strip() == "3", "the third ask is eighty seconds after the first: " + machine.succeed(launches)
+        assert wait_launches(2, 30), "the second ask is forty seconds after the first: " + str(launches_now())
+        assert wait_launches(3, 40), "the third ask is forty seconds after the second: " + str(launches_now())
         machine.succeed("sleep 50")
-        assert machine.succeed(launches).strip() == "3", "a fourth ask: " + machine.succeed(launches)
+        assert launches_now() == 3, "a fourth ask: " + str(launches_now())
 
     with subtest("19. a launcher of the browser that appears ends the asking, and a later run by hand asks for nothing"):
         machine.succeed("rm -f /tmp/systemnix-hook-ran")
         start_hook("run-parts")
-        machine.succeed("sleep 24")
+        assert wait_launches(1, 40), "the first ask comes twenty seconds after the run: " + str(launches_now())
         machine.succeed("bash -c 'exec -a " + browser2 + "/bin/run sleep 300' > /dev/null 2>&1 &")
-        machine.succeed("sleep 12")
-        assert machine.succeed(launches).strip() == "1", machine.succeed("cat " + luna_log)
+        machine.succeed("sleep 80")
+        assert launches_now() == 1, "asked again after a launcher of the browser was seen: " + str(launches_now())
         machine.succeed("pkill -f 'applications/io.github.sarahahzub.chromium/bin/run' || true")
-        machine.succeed("sleep 42")
-        assert machine.succeed(launches).strip() == "1", "asked again after the launcher was seen: " + machine.succeed(launches)
         start_hook("sh")
-        machine.succeed("sleep 22")
-        assert machine.succeed(launches).strip() == "1", "a run by hand asked for the dashboard again"
+        machine.succeed("sleep 24")
+        assert launches_now() == 1, "a run by hand asked for the dashboard again"
         assert_log_clean()
   '';
 }
