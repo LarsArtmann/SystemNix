@@ -19,6 +19,14 @@
 #   7. The build: the checked layout of the module is the layout the module
 #      declares (the media player, three groups), and the same binary
 #      refuses a layout with an entity that is not one.
+#   8. The block about the AI agents: the unit names the AI meter's admin
+#      plane and the quota board on loopback at their registered ports with
+#      the default cadence; the checked layout carries the block the module
+#      declares; ai.enable = false takes the flags and the block away; the
+#      words and the windows set reach the layout; the service refuses a
+#      provider that names a window but no plan.
+#   9. A host is refused whose block reads a plane that does not run on it
+#      (the AI meter, the quota board), unless its providers name no window.
 {
   pkgs,
   inputs,
@@ -47,6 +55,34 @@ let
     inter = pkgs.inter;
   };
 
+  # The switches of the two planes the block about the AI agents reads: the
+  # AI meter's (a system module on a real host) and the quota board's (a unit
+  # of the primary user's home configuration, which the module reads through
+  # home-manager.users.<user>, as modules/nixos/services/quotaboard.nix does).
+  planeStubs = [
+    {
+      options.services.ai-meter.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+      };
+    }
+    {
+      options.home-manager.users = lib.mkOption {
+        type = lib.types.attrsOf (lib.types.submodule {
+          options.services.quotaboard.enable = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+          };
+        });
+        default = { };
+      };
+    }
+  ];
+  planes = {
+    services.ai-meter.enable = true;
+    home-manager.users.lars.services.quotaboard.enable = true;
+  };
+
   base = [
     { system.stateVersion = "26.11"; }
     # Declared on evo-x2 by platforms/nixos/system/primary-user.nix; the
@@ -60,7 +96,7 @@ let
     catalogModule
     integrationModule
     dashboard
-  ];
+  ] ++ planeStubs;
 
   evalConfig =
     extra:
@@ -69,11 +105,13 @@ let
       modules = base ++ extra;
     }).config;
 
+  # A host with both planes on: what evo-x2 is.
   enabled = evalConfig [
     {
       networking.domain = "home.lan";
       services.television-dashboard.enable = true;
     }
+    planes
   ];
   disabled = evalConfig [ { networking.domain = "home.lan"; } ];
   slower = evalConfig [
@@ -84,7 +122,69 @@ let
         pollSeconds = 4;
       };
     }
+    planes
   ];
+  plain = evalConfig [
+    {
+      networking.domain = "home.lan";
+      services.television-dashboard.ai.enable = false;
+    }
+  ];
+  custom = evalConfig [
+    {
+      networking.domain = "home.lan";
+      services.television-dashboard.ai = {
+        name = "Agents";
+        busy = "In flight";
+        agents = [ "crush" ];
+        providers = [
+          {
+            upstream = "zai";
+            label = "Z.ai";
+            quota = "zai";
+            windows = [ "Weekly credits" ];
+          }
+          {
+            upstream = "llama-chat";
+            label = "Brain";
+          }
+        ];
+        quotasEverySeconds = 7;
+      };
+    }
+    planes
+  ];
+  withoutMeter = evalConfig [
+    {
+      networking.domain = "home.lan";
+      home-manager.users.lars.services.quotaboard.enable = true;
+    }
+  ];
+  withoutBoard = evalConfig [
+    {
+      networking.domain = "home.lan";
+      services.ai-meter.enable = true;
+    }
+  ];
+  withoutBoardOrWindows = evalConfig [
+    {
+      networking.domain = "home.lan";
+      services.ai-meter.enable = true;
+      services.television-dashboard.ai.providers = [
+        {
+          upstream = "zai";
+          label = "Z.ai";
+        }
+      ];
+    }
+  ];
+
+  # The messages of the assertions a host fails.
+  refused =
+    host:
+    map (assertion: assertion.message) (
+      builtins.filter (assertion: !assertion.assertion) host.config.assertions
+    );
 
   # Host for the consumer surfaces (the Gatus endpoints, the dashboard
   # tile), loaded the way tests/test-infra-health.nix loads them.
@@ -111,6 +211,8 @@ let
       services.gatus-config.enable = true;
       sops.templates."gatus-env".content = "";
       services.television-dashboard.enable = true;
+      services.ai-meter.enable = true;
+      home-manager.users.${config.users.primaryUser or "lars"}.services.quotaboard.enable = true;
     }
     gatusCoverageAuditModule
     dashboard
