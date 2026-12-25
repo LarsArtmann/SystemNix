@@ -51,7 +51,7 @@ index b7f03de..ab5f29c 100644
                  "no_observed_runs",
 diff --git a/tests/forgejo_without_actions.rs b/tests/forgejo_without_actions.rs
 new file mode 100644
-index 0000000..6ed6394
+index 0000000..53b61f3
 --- /dev/null
 +++ b/tests/forgejo_without_actions.rs
 @@ -0,0 +1,65 @@
@@ -82,15 +82,15 @@ index 0000000..6ed6394
 +fn routes() -> serde_json::Value {
 +    json!([
 +        {
-+            "path": "/repos/acme/import",
++            "path": "/api/v1/repos/acme/import",
 +            "status": 200,
 +            "body": "{\"archived\":false,\"default_branch\":\"main\",\"fork\":false,\"full_name\":\"acme/import\",\"html_url\":\"http://forgejo.example.test/acme/import\",\"id\":7,\"name\":\"import\",\"owner\":{\"login\":\"acme\"}}"
 +        },
-+        { "path": "/repos/acme/import/contents/.forgejo/workflows", "status": 404, "body": "{\"message\":\"object does not exist\"}" },
-+        { "path": "/repos/acme/import/contents/.gitea/workflows", "status": 404, "body": "{\"message\":\"object does not exist\"}" },
-+        { "path": "/repos/acme/import/contents/.github/workflows", "status": 404, "body": "{\"message\":\"object does not exist\"}" },
-+        { "path": "/repos/acme/import/contents", "status": 200, "body": "[]" },
-+        { "path": "/repos/acme/import/actions/runs", "status": 404, "body": "{\"message\":\"workflow run not found\"}" }
++        { "path": "/api/v1/repos/acme/import/contents/.forgejo/workflows", "status": 404, "body": "{\"message\":\"object does not exist\"}" },
++        { "path": "/api/v1/repos/acme/import/contents/.gitea/workflows", "status": 404, "body": "{\"message\":\"object does not exist\"}" },
++        { "path": "/api/v1/repos/acme/import/contents/.github/workflows", "status": 404, "body": "{\"message\":\"object does not exist\"}" },
++        { "path": "/api/v1/repos/acme/import/contents", "status": 200, "body": "[]" },
++        { "path": "/api/v1/repos/acme/import/actions/runs", "status": 404, "body": "{\"message\":\"workflow run not found\"}" }
 +    ])
 +}
 +
@@ -109,7 +109,7 @@ index 0000000..6ed6394
 +    assert!(source.issues.is_empty(), "{:?}", source.issues);
 +    assert!(overview.workflows.is_empty(), "{:?}", overview.workflows);
 +    assert!(
-+        upstream.take().iter().any(|request| request["path"] == "/repos/acme/import/actions/runs"),
++        upstream.take().iter().any(|request| request["path"] == "/api/v1/repos/acme/import/actions/runs"),
 +        "the runs were asked for"
 +    );
 +
