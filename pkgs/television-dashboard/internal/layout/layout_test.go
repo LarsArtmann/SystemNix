@@ -105,11 +105,112 @@ func TestValidateTakesAnEmptyOptionalPart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("refused: %v", err)
 	}
-	if file.Announce != nil || file.MediaPlayer != "" || len(file.Toggles) != 0 || len(file.Scripts) != 0 {
+	if file.Announce != nil || file.MediaPlayer != "" || len(file.Toggles) != 0 || len(file.Scripts) != 0 || file.AI != nil {
 		t.Errorf("optional parts that were not in the file: %+v", file)
 	}
 	if file.Weather {
 		t.Errorf("weather was not asked for")
+	}
+}
+
+// agentLayout is a layout with the block about the AI agents and nothing
+// else: one provider with its quota windows, one local brain without.
+const agentLayout = `{
+  "title": "Home",
+  "ai": {
+    "name": "Agents",
+    "busy": "In flight",
+    "agents": ["crush", "crush-broadwell"],
+    "providers": [
+      {"upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": ["5-hour burst", "Weekly credits"]},
+      {"upstream": "llama-chat", "label": "Local brain"}
+    ]
+  }
+}`
+
+func TestLoadReadsTheAgentBlock(t *testing.T) {
+	file, err := Load(writeLayout(t, agentLayout))
+	if err != nil {
+		t.Fatalf("an agent block on its own is refused: %v", err)
+	}
+	block := file.AI
+	if block == nil {
+		t.Fatal("the block did not arrive")
+	}
+	if block.Title() != "Agents" || block.BusyLabel() != "In flight" {
+		t.Errorf("the words of the block: %q, %q", block.Title(), block.BusyLabel())
+	}
+	if !block.IsAgent("crush") || !block.IsAgent("crush-broadwell") {
+		t.Errorf("the agents: %q", block.Agents)
+	}
+	for _, other := range []string{"paperless-gpt", "crush-other", "", "Crush"} {
+		if block.IsAgent(other) {
+			t.Errorf("%q counts as an agent", other)
+		}
+	}
+	if len(block.Providers) != 2 {
+		t.Fatalf("the providers: %+v", block.Providers)
+	}
+	zai := block.Providers[0]
+	if zai.Upstream != "zai" || zai.Label != "Z.ai" || zai.Quota != "zai" {
+		t.Errorf("the provider: %+v", zai)
+	}
+	if len(zai.Windows) != 2 || zai.Windows[0] != "5-hour burst" || zai.Windows[1] != "Weekly credits" {
+		t.Errorf("the windows: %q", zai.Windows)
+	}
+	local := block.Providers[1]
+	if local.Quota != "" || local.Windows != nil {
+		t.Errorf("a provider without a quota got one: %+v", local)
+	}
+}
+
+func TestTheAgentBlockHasWordsOfItsOwnWhenTheFileSaysNone(t *testing.T) {
+	file, err := Load(writeLayout(t, `{"ai": {"agents": ["crush"], "providers": [{"upstream": "zai", "label": "Z.ai"}]}}`))
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	if got := file.AI.Title(); got != "AI agents" {
+		t.Errorf("the name of the block: %q", got)
+	}
+	if got := file.AI.BusyLabel(); got != "Busy now" {
+		t.Errorf("the words of the first line: %q", got)
+	}
+}
+
+func TestValidateRefusesAnAgentBlockThatCouldNotCountAnAgent(t *testing.T) {
+	oneProvider := `{"upstream": "zai", "label": "Z.ai"}`
+	withPlan := `{"upstream": "zai", "label": "Z.ai", "quota": "zai"}`
+	withWindow := `{"upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": ["5-hour burst"]}`
+	cases := []struct {
+		name string
+		text string
+		want string
+	}{
+		{"a block without a provider", `{"ai": {"agents": ["crush"], "providers": []}}`, "ai: the block names no provider"},
+		{"a block without an agent", `{"ai": {"providers": [` + oneProvider + `]}}`, "ai: the block names no agent"},
+		{"an agent that is two words", `{"ai": {"agents": ["crush pool"], "providers": [` + oneProvider + `]}}`, `agent 1 is not one name without space: "crush pool"`},
+		{"an agent with a space around it", `{"ai": {"agents": [" crush"], "providers": [` + oneProvider + `]}}`, "agent 1 is not one name without space"},
+		{"the same agent twice", `{"ai": {"agents": ["crush", "crush"], "providers": [` + oneProvider + `]}}`, "crush is named twice as an agent"},
+		{"a provider that is a label", `{"ai": {"agents": ["crush"], "providers": [{"upstream": "zai", "label": "Z.ai"}, {"upstream": "Z.ai GLM", "label": "Z.ai"}]}}`, `provider 2 is not one name without space: "Z.ai GLM"`},
+		{"the same upstream twice", `{"ai": {"agents": ["crush"], "providers": [` + oneProvider + `, ` + oneProvider + `]}}`, "upstream zai is named twice"},
+		{"a provider without a label", `{"ai": {"agents": ["crush"], "providers": [{"upstream": "zai", "label": "  "}]}}`, "provider zai has no label"},
+		{"a window without a plan", `{"ai": {"agents": ["crush"], "providers": [{"upstream": "zai", "label": "Z.ai", "windows": ["5-hour burst"]}]}}`, "provider zai names a window but no plan at the quota board"},
+		{"a plan that is a label", `{"ai": {"agents": ["crush"], "providers": [{"upstream": "zai", "label": "Z.ai", "quota": "Z.ai GLM"}]}}`, `the plan of provider zai is not one name without space: "Z.ai GLM"`},
+		{"a window that is empty", `{"ai": {"agents": ["crush"], "providers": [{"upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": [" "]}]}}`, "provider zai names an empty window"},
+		{"the same window twice", `{"ai": {"agents": ["crush"], "providers": [{"upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": ["5-hour burst", "5-hour burst"]}]}}`, `provider zai names the window "5-hour burst" twice`},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			_, err := Load(writeLayout(t, testCase.text))
+			if err == nil || !strings.Contains(err.Error(), testCase.want) {
+				t.Fatalf("wanted an error with %q, got %v", testCase.want, err)
+			}
+		})
+	}
+	// A plan named without a window shows the agents of its provider and
+	// no allowance: nothing to refuse. Two providers may read one plan.
+	if _, err := Load(writeLayout(t, `{"ai": {"agents": ["crush"], "providers": [`+withPlan+`, `+withWindow+`]}}`)); err != nil {
+		t.Errorf("two providers over one plan: %v", err)
 	}
 }
 
