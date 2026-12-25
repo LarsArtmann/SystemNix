@@ -230,7 +230,7 @@ func TestANoteNamesOnlyWhatIsStillToCome(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			if got := quotaNote(testCase.window, home, now); got != testCase.want {
-				t.Errorf("got %q, wanted %q", got.Note, testCase.want)
+				t.Errorf("got %q, wanted %q", got, testCase.want)
 			}
 		})
 	}
