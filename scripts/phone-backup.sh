@@ -1425,15 +1425,21 @@ record_query() {
   return "$status"
 }
 
-# How many lines of a file start a row of the content command.
+# The rows of a file of the content command, which numbers them 0, 1, 2 ...
+# A line starts a row when it carries the next number, so a line inside a
+# value that looks like the start of a row is none. Prints how many lines
+# start like a row, a space, and how many rows there are.
 record_rows_in() {
-  local total=0 line
+  local any=0 total=0 line re='^Row: ([0-9]{1,9}) '
   while IFS= read -r line; do
     case "$line" in
-    "Row: "[0-9]*) total=$((total + 1)) ;;
+    "Row: "*) any=$((any + 1)) ;;
+    *) continue ;;
     esac
+    [[ $line =~ $re ]] || continue
+    if [ "$((10#${BASH_REMATCH[1]}))" -eq "$total" ]; then total=$((total + 1)); fi
   done <"$1"
-  printf '%s\n' "$total"
+  printf '%s %s\n' "$any" "$total"
 }
 
 # The first line of a file that says something: the reason of a table the
@@ -1485,13 +1491,13 @@ record_vote_row() {
 # in the order of the first row.
 record_keys() {
   local line key
-  local re='^Row: [0-9]+ '
+  local re='^Row: ([0-9]{1,9}) '
   RECORD_ROW=""
   RECORD_ROWS_SEEN=0
   RECORD_VOTES=()
   RECORD_ORDER_KEYS=()
   while IFS= read -r line; do
-    if [[ $line =~ $re ]]; then
+    if [[ $line =~ $re ]] && [ "$((10#${BASH_REMATCH[1]}))" -eq "$RECORD_ROWS_SEEN" ]; then
       [ "$RECORD_ROWS_SEEN" -lt 60 ] || break
       [ -z "$RECORD_ROW" ] || record_vote_row
       RECORD_ROW="$line"
@@ -1733,7 +1739,7 @@ record_state_line() {
 # The answer of a table that turned out empty or kept from adb stays out of
 # records/: the line of the list says what the phone said.
 record_provider() {
-  local name="$1" uri="$2" status=0 rows=0 key state reason attempt again shown_rows
+  local name="$1" uri="$2" status=0 rows=0 any=0 key state reason attempt again shown_rows
   local note notes_text whole_short=0
   local -a keys=() columns=() notes=()
   RECORD_READ=() RECORD_NOT_READ=() RECORD_NOT_READ_WHY=()
@@ -1751,8 +1757,8 @@ record_provider() {
       RECORDS_NOTE="the phone went away while $name was read"
       return 0
     fi
-    rows=$(record_rows_in "$RECORD_ANSWER_FILE")
-    if [ "$rows" -eq 0 ]; then
+    read -r any rows < <(record_rows_in "$RECORD_ANSWER_FILE")
+    if [ "$any" -eq 0 ]; then
       reason="$(record_reason "$RECORD_ANSWER_FILE")"
       if [ -n "$reason" ] || [ "$status" -ne 0 ]; then
         [ -n "$reason" ] || reason="$(record_reason "$CHILD_ERR")"
