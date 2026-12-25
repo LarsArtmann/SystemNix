@@ -1762,7 +1762,7 @@ run_mutations() {
   # shellcheck disable=SC2016
   mutate 's|^  body=\${body//\$\x27\\n\x27/, }$|  :|' records "counting the pairs on every line of a row in the vote over the columns" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
-  mutate 's/^      if \[ "\$status" -eq 0 \] && record_no_result "\$RECORD_ANSWER_FILE" \]; then reason=""; fi$/      :/' records_empty "reading the content command's line for a table without a row as an empty table" "the list of tables says the table is empty"
+  mutate 's/^      if \[ "\$status" -eq 0 \] && record_no_result "\$RECORD_ANSWER_FILE"; then reason=""; fi$/      :/' records_empty "reading the content command's line for a table without a row as an empty table" "the list of tables says the table is empty"
   mutate 's/^  records_manifest$/  :/' records "the manifest over records/" "records/SHA256SUMS checks its seven files"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
