@@ -2,6 +2,7 @@ package view
 
 import (
 	"encoding/json/v2"
+	"maps"
 	"testing"
 	"time"
 
@@ -284,9 +285,7 @@ func TestBuildShowsTheMediaPlayerOnlyWhileHomeAssistantHasIt(t *testing.T) {
 	}
 
 	away := map[string]homeassistant.State{}
-	for entity, one := range states {
-		away[entity] = one
-	}
+	maps.Copy(away, states)
 	away["media_player.television"] = state("unavailable")
 	model = Build(Source{Layout: screen, States: away, Now: now})
 	if model.Media != nil {
@@ -294,9 +293,7 @@ func TestBuildShowsTheMediaPlayerOnlyWhileHomeAssistantHasIt(t *testing.T) {
 	}
 
 	off := map[string]homeassistant.State{}
-	for entity, one := range states {
-		off[entity] = one
-	}
+	maps.Copy(off, states)
 	off["media_player.television"] = player("off", 0.155, false, "friendly_name", "Television")
 	model = Build(Source{Layout: screen, States: off, Now: now})
 	if model.Media == nil || model.Media.On || model.Media.Label != "Television" || model.Media.Volume != 16 {

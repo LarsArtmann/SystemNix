@@ -57,13 +57,13 @@ func classes(text string) map[string]bool {
 	found := map[string]bool{}
 	for _, expression := range []*regexp.Regexp{keptClass, madeClass, addedClass} {
 		for _, match := range expression.FindAllStringSubmatch(text, -1) {
-			for _, name := range strings.Fields(match[1]) {
+			for name := range strings.FieldsSeq(match[1]) {
 				found[name] = true
 			}
 		}
 	}
 	for _, match := range classInPage.FindAllStringSubmatch(text, -1) {
-		for _, name := range strings.Fields(match[1]) {
+		for name := range strings.FieldsSeq(match[1]) {
 			found[name] = true
 		}
 	}
@@ -152,7 +152,7 @@ func TestTheScreenNeverScrollsAtTelevisionSizes(t *testing.T) {
 	// A size that does not follow the screen's height or width would break
 	// the budget of the screen on another television.
 	pixel := regexp.MustCompile(`[0-9.]+px`)
-	for _, line := range strings.Split(stylesheet, "\n") {
+	for line := range strings.SplitSeq(stylesheet, "\n") {
 		if strings.Contains(line, "border") || strings.Contains(line, "1px") {
 			continue
 		}

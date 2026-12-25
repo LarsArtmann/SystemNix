@@ -329,7 +329,12 @@ body {
 .reading.has-quota {
   padding: 0.05rem 0 0.3rem 1.4rem;
   font-size: 1.05rem;
-  background: linear-gradient(to right, var(--bar, var(--lavender)) var(--used, 0%), var(--surface) var(--used, 0%)) no-repeat left bottom / 100% 0.16rem content-box;
+  background: linear-gradient(
+      to right,
+      var(--bar, var(--lavender)) var(--used, 0%),
+      var(--surface) var(--used, 0%)
+    )
+    no-repeat left bottom / 100% 0.16rem content-box;
 }
 
 .reading.has-quota .value {
@@ -347,7 +352,6 @@ body {
 .note:empty {
   display: none;
 }
-
 
 /* The buttons, in one band under everything. */
 .controls {

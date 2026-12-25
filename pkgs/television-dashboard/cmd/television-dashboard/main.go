@@ -206,11 +206,9 @@ func run(arguments []string) error {
 	}
 
 	var running sync.WaitGroup
-	running.Add(1)
-	go func() {
-		defer running.Done()
+	running.Go(func() {
 		tracker.Run(ctx, screen.Publish)
-	}()
+	})
 
 	httpServer := &http.Server{
 		Addr:              s.listen,

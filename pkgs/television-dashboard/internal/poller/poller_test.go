@@ -304,7 +304,7 @@ func TestAForecastThatStoppedKeepsTheOldOneAndSaysSo(t *testing.T) {
 func TestThePlaceIsAskedTwiceADay(t *testing.T) {
 	assistant := home()
 	poller, watch := start(t, assistant, forecast(), file)
-	for round := 0; round < 3; round += 1 {
+	for range 3 {
 		poller.Round(context.Background())
 		watch.tick(2 * time.Second)
 	}

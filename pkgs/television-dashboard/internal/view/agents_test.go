@@ -57,7 +57,8 @@ var table = aimeter.Live{
 	},
 }
 
-func share(percent float64) *float64 { return &percent }
+//go:fix inline
+func share(percent float64) *float64 { return new(percent) }
 
 // quotas is what the quota board last answered with numbers for the plans
 // of the block: the burst of z.ai half used and about to run dry, its
@@ -65,7 +66,7 @@ func share(percent float64) *float64 { return &percent }
 var quotas = map[string][]quotaboard.Window{
 	"zai": {
 		{Label: "5-hour burst", UsedPercent: 55, Tone: "success", ResetsAt: at(20, 58), ResetKind: quotaboard.ResetFull, ProjectedExhaustAt: at(18, 30)},
-		{Label: "Weekly credits", UsedPercent: 98.48570217142857, Tone: "danger", ResetsAt: at(18, 17), ResetKind: quotaboard.ResetRefill, RefillPercent: share(2)},
+		{Label: "Weekly credits", UsedPercent: 98.48570217142857, Tone: "danger", ResetsAt: at(18, 17), ResetKind: quotaboard.ResetRefill, RefillPercent: new(float64(2))},
 	},
 }
 
@@ -228,7 +229,7 @@ func TestANoteNamesOnlyWhatIsStillToCome(t *testing.T) {
 		{"nothing to come", quotaboard.Window{Label: "Weekly credits", UsedPercent: 10, Tone: "success"}, ""},
 		{"a reset today", quotaboard.Window{ResetsAt: at(20, 58), ResetKind: quotaboard.ResetFull}, "resets 20:58"},
 		{"a reset that has passed", quotaboard.Window{ResetsAt: at(17, 58), ResetKind: quotaboard.ResetFull}, ""},
-		{"a refill", quotaboard.Window{ResetsAt: at(18, 17), ResetKind: quotaboard.ResetRefill, RefillPercent: share(2)}, "refills 18:17"},
+		{"a refill", quotaboard.Window{ResetsAt: at(18, 17), ResetKind: quotaboard.ResetRefill, RefillPercent: new(float64(2))}, "refills 18:17"},
 		{"a reset tomorrow", quotaboard.Window{ResetsAt: at(18, 58).AddDate(0, 0, 1), ResetKind: quotaboard.ResetFull}, "resets Sun 18:58"},
 		{"a reset next year", quotaboard.Window{ResetsAt: at(18, 58).AddDate(0, 0, 30), ResetKind: quotaboard.ResetFull}, "resets 18 Jan 2027"},
 		{"running dry", quotaboard.Window{ProjectedExhaustAt: at(18, 30)}, "runs dry 18:30"},
@@ -283,7 +284,7 @@ func TestAFigureTravelsWithItsToneItsBarAndItsNoteOrWithNoneOfThem(t *testing.T)
 	figure := Group{Name: "A", Headline: &Headline{Label: "Busy now", Value: "7", Tone: ToneAccent}, Readings: []Reading{
 		{Label: "Power", Value: "22.14", Unit: "W"},
 		{Label: "Z.ai", Value: "quota spent until 18:58", Tone: ToneDanger},
-		{Label: "Weekly credits", Value: "98.5", Unit: "%", Used: share(98.5), Tone: ToneDanger, Note: "refills 18:17"},
+		{Label: "Weekly credits", Value: "98.5", Unit: "%", Used: new(98.5), Tone: ToneDanger, Note: "refills 18:17"},
 	}}
 	raw, err := json.Marshal(figure)
 	if err != nil {

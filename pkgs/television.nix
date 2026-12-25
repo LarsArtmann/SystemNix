@@ -58,7 +58,15 @@ let
       openssh
     ];
     text = builtins.readFile (
-      replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags browserVersion bootTarget; }
+      replaceVars (src + "/apply.sh") {
+        inherit
+          dns
+          ownerBox
+          browserFlags
+          browserVersion
+          bootTarget
+          ;
+      }
     );
   };
   # Wakes the set, opens the dashboard in its second browser (the boot target of the hook) and reads what that

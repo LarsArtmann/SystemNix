@@ -229,11 +229,11 @@ func forecastAnswer(now time.Time) string {
 	repeat := func(value string) string { return strings.TrimSuffix(strings.Repeat(value+",", 12), ",") }
 	days_ := func(value string, count int) string { return strings.TrimSuffix(strings.Repeat(value+",", count), ",") }
 	var times []string
-	for hour := 0; hour < 12; hour += 1 {
+	for hour := range 12 {
 		times = append(times, running.Add(time.Duration(hour)*time.Hour).Format("2006-01-02T15:04"))
 	}
 	var days, sunrises, sunsets []string
-	for day := 0; day < 4; day += 1 {
+	for day := range 4 {
 		date := time.Date(local.Year(), local.Month(), local.Day()+day, 0, 0, 0, 0, zone)
 		days = append(days, date.Format("2006-01-02"))
 		sunrises = append(sunrises, date.Add(8*time.Hour+10*time.Minute).Format("2006-01-02T15:04"))
