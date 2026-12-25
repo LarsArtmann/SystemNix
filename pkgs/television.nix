@@ -53,7 +53,7 @@ let
       openssl
       openssh
     ];
-    text = builtins.readFile (replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags browserVersion; }
+    text = builtins.readFile (replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags browserVersion; });
   };
 in
 stdenvNoCC.mkDerivation {
