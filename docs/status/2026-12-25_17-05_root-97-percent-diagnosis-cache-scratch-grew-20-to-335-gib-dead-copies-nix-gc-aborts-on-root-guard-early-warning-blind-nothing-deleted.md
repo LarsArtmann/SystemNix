@@ -1,0 +1,95 @@
+# Root at 97 percent: the scratch under `~/.cache` grew from 20 to 335 GiB in two months, dead copies hold about 150 GiB more, the nightly nix-gc aborts on a guard that measures the root instead of the store, and the gatus early warning cannot fire this boot; nothing was deleted and no configuration was changed (2026-12-25 17:05)
+
+Written on the owner's prompt "Research and explain our current disk space issues" and the standing instruction (read, understand, break down, execute and verify one step at a time), at 2026-12-25 17:05 on `916674613`, by the interactive session that probed the host read-only on 2026-12-24 and 25. Its state: every figure below was read from the live host (sudo was used for reads only); no file was deleted, no unit was restarted, no configuration was changed; the two defects of section e are harvested as queue rows. Evidence files are under `~/.cache/disk-space/` (unsnapshotted, in no backup).
+
+## a. State (2026-12-25 15:51 CET, boot of 2026-12-21 01:58, generation 1087)
+
+| Filesystem | Size | Used | Free | Use | At chunk level |
+| --- | --- | --- | --- | --- | --- |
+| `/` (Lexar 2 TB, btrfs: `@`, `@cache-home`, `@home-hermes`) | 723G | 674G | 25G | 97% | 1 MiB of the device is not in a chunk; data chunks 664.10 GiB allocated and 639.05 used; metadata 29.17 allocated and 17.82 used (61 percent) |
+| `/data` (same Lexar, btrfs) | 1.1T | 947G | 71G | 94% | 22.44 GiB not in a chunk |
+| Samsung 970 EVO Plus (`/nix`, `~/projects`, `~/tmp`, `/mnt/hot`) | 928G | 564G | 296G | 66% | 3.00 GiB not in a chunk; data chunks 806.48 GiB allocated and 491.23 used |
+| `/mnt/buildcache` (SanDisk 240G, ext4) | 220G | 164G | 45G | 79% | 156 to 200 GiB between 2026-12-23 and 25 |
+| `/mnt/pool` (two 16 TB, RAID1) | 14.55 TiB | 4.7T | 9.8T | 33% | 19.73 TiB not in a chunk; its metadata chunks read 99 percent used, which is harmless with that much room |
+
+The root is the one in trouble. `btrfs_health_critical` has been 1 since the unallocated share fell under 5 percent: no new chunk can be made on that device, and what is left is the free space inside existing chunks (25 GiB of data, 11 GiB of metadata). `/data` is one model download away from full. The Samsung and the pool have room; their problem is shape, not size (section d).
+
+## b. What occupies the root (logical sizes by `du` on 2026-12-24; on-disk sizes by `compsize` where a row says so)
+
+| Tree | Logical | Note |
+| --- | --- | --- |
+| `~/.cache` (`@cache-home`, no snapshots: a delete frees at once) | 335 GiB | 20G on 2026-10-28, 119G on 2026-11-03, 190G on 2026-11-22 |
+| `@` everything else | 575 GiB | of which `/home/lars` 318G, `/var/lib` 188G, `/root` 43G |
+| `@home-hermes` (3 snapshots of its own) | 107 GiB | Hugging Face cache 31G, `go` 21G, venvs 19G, `go-build` 12G |
+| snapshots and rescue copies | about 11 GiB | exclusive against their parents: 4.85, 2.30 and 3.52 GiB for the three dailies |
+
+The logical sum (about 1,020 GiB) against 675 GiB on disk is compression and shared extents, and it is not even: Go build caches compress to a quarter (`go-build.backup` 49G logical is 13G on disk, `cv-go` 22G is 7.4G), while databases do not (`/var/lib/monitor365-server` 101G logical is 92G on disk; `/var/lib/media-atlas` 11G is 11G). So du figures for caches overstate what a delete frees, and du figures for databases are close to it.
+
+Inside `~/.cache`: 3,910 top-level entries, 1,931 of them born in December and 1,471 in November. The largest: `go-build.backup` 51G and `go-mod.backup` 8.7G (copies of the Go caches made on 2026-12-01, after the live `GOCACHE` and `GOMODCACHE` had moved to `/mnt/buildcache`; no report names them), `cv-go` 23G (2026-11-30), `m365fix` 22G (2026-10-29, the `legacy.duckdb` of a `[decision]` row), its own trash `.Trash-1000` 20G (830 entries, 2026-12-20 to 25), `uv` 11G, then session scratch such as `systemnix-forensics`, `gc-tc-fresh`, `vast-ai-benchmark`, `go-apps-merge`, `go-appkit`, `tq-discordsync-backup`. By the entry's own modification time, 27.5 GiB were untouched for 60 days or more, 29.5 GiB for 45 to 59 days and 8.0 GiB for 30 to 44 days: about 65 GiB of scratch nobody has touched for a month, 203 GiB for two weeks.
+
+Dead or stale copies on the snapshotted `@` (a delete frees them only after the snapshots that pin them have gone, three days at most):
+
+| Copy | Size | Fact |
+| --- | --- | --- |
+| `/root/.local/share/Trash/files/retention-diag.duckdb` | 38.85 GiB | in the trash since 2026-11-11 |
+| `/var/lib/monitor365-server/monitor365.duckdb.pre-shrink` | 38.85 GiB | written 2026-11-11, never read since |
+| `~/projects` (the root copy under the Samsung subvolume) | 132G | no file newer than 2026-11-01 |
+| `~/tmp` (same) | 25G | 251,010 entries written 2026-11-02 to 07, none after |
+| `/var/lib/clickhouse` (under the XFS mount) | 27G | no file newer than 2026-11-01 |
+| `/var/log/journal` (under the hot-tier mount), `/var/lib/discordsync`, `/var/lib/dnsblockd`, `/mnt/buildcache` | 6.5G, 5.4G, 4.5G, 2.8G | shadows of the same move |
+| `~/.local/share/Trash/files/pdg-cache` | 17G | the purge of 2026-11-28 stopped at the reset; the body is still there |
+
+Live consumers worth knowing: the monitor365 family is about 150 GiB logical on this disk although the runbooks call the service disabled. `monitor365-server` is running (process and watchdog timer read on 2026-12-25 15:11): its state is 101 GiB logical, 92 GiB on disk (`pre-shrink` 38.85, the live database 15.46, two nightly backups that are reflink copies and share its extents: 4.75 MiB and 0 exclusive, an `archives` directory of about 16G); its graphical helper keeps 24.4 GiB of screenshots in `~/.local/state/monitor365-helper` (20,187 files from 2026-11-29 to 12-24, about 1.2 GiB a day); `~/.cache/m365fix` is another 21G logical, 10G on disk. `~/.local/share/cv-verify` holds 12G of verification runs from October and November.
+
+## c. Growth, and what wrote it
+
+The storage collector keeps about 1.6 days locally (six files of 10 MB), so the fine trend covers 2026-12-23 06:24 to 2026-12-25 09:06 CET:
+
+| Window | Root | `/data` | Samsung | Build cache |
+| --- | --- | --- | --- | --- |
+| 2026-12-23 06:24 to 2026-12-24 05:48 CET | 643.2 to 672.4 GiB (+29.2) | +71.9 in 117 minutes | 634 to 654 GiB | 164 to 200 GiB |
+| 2026-12-24 05:48 to 2026-12-25 09:06 CET | 672.4 to 672.9 GiB (peak 676.8 at 19:27) | flat | 654 to 494 GiB between 01:15 and 01:39, back to 557 | 156 to 179 GiB |
+
+- `/data`: the jump of 71.9 GiB is the two Qwen4 brain candidates of the 17:28 report (77.3 GB; the directories' times are 07:48 and 08:12 on 2026-12-23). `/data` holds 1002G logical: `/data/ai` 544G (models 403G, cache 110G), `/data/models` 296G (`llm` 164G, `self-3d-avatar` 48G, `vision-embed` 26G), Steam 130G, `gcs-staging` 24G, a trash of 11G. It was 28G under `/data/models` on 2026-11-03: the partition's growth is model downloads.
+- Root, 2026-12-23 to 25, by comparing three snapshots with the live tree: `/var/lib/media-atlas` 1.96 to 10.75 GiB (an `atlas.db-wal` of 8.76 GiB that no checkpoint has cleared), `~/esp` and `~/.espressif` 0 to 6.15 GiB (an ESP-IDF install on 2026-12-23 at 19:00), `~/.local/state` +3.1 GiB (the screenshots above), the monitor365 database +0.06 a day. That is about 19 of the 29 GiB; the rest is a long tail of databases and tool caches under 3 GiB each.
+- Root since November: 78 percent on 2026-11-28, 643 GiB on 2026-12-23, 674 GiB on 2026-12-24. Over the same weeks `~/.cache` alone grew by about 145 GiB (190G on 2026-11-22). The scratch is the growth; everything else is a slow drip.
+- The Samsung lost 160 GiB in twenty minutes on 2026-12-24 from 01:15 CET and has regrown 62 GiB since. What deleted them is not established: no garbage-collect or sudo line of that window names it.
+
+## d. The mechanisms that keep it full
+
+1. **A write-only convention.** Every session is told to keep its evidence under `~/.cache/<topic>/`; nothing removes it. The triage row "Triage the ~/.cache regrowth" in `docs/todo/storage.md` has been `[ready]` since 2026-11-03 with the figure 119G; the directory is now 335 GiB.
+2. **Trash nobody empties.** Three trash bodies hold 76 GiB: root's 39G (one file), the user's 19G, the cache subvolume's own 20G.
+3. **Dead copies under mounts.** The move of `~/projects`, `~/tmp` and the service directories to the Samsung and the XFS volume left the originals on the root disk: about 200 GiB logical, waiting for Phase F of that plan.
+4. **State of a service the documents call disabled.** monitor365: a pre-shrink copy, archives, screenshots every half minute, a legacy database in the cache.
+5. **Nothing returns space to the device.** `nix-gc.service` fails every night: `btrfs-gc-guard` aborts on "device-unallocated at 1048576 bytes (0%), below the 5368709120-byte floor" (2026-12-25 00:00; `nix-build-cleanup` the same at 02:39 and 06:40). The guard runs `btrfs-chunk-check /` (`platforms/nixos/system/btrfs-health.nix:173`): it measures the root filesystem, while the store has lived on the Samsung since 2026-09-07. The store would fail the same floor (3.00 GiB), so the outcome is right today and the measurement is still of the wrong device. 54 system generations (1034 to 1087) are retained. Both balance jobs skip by design below 5 GiB and 10 GiB of unallocated space, and the weekly runs of 2026-12-21 were refused by the IO admission gate anyway. So the deadlock is complete: unallocated space can only come from a balance, the balances refuse to run without unallocated space, and on the Samsung 315 GiB of allocated data chunks are empty.
+6. **`/data` has no second copy.** The nightly pool send is skipped on purpose since the known read error (`btrbk-data`: "deliberately SKIPPED ... This failure is the tripwire"). Six local snapshots of 2026-12-01 to 12-23 are all there is.
+
+## e. The gates, and two that do not see it
+
+- The gatus check "Root FS Early Warning (93%)" cannot fire this boot. Its conditions pin `device="/dev/nvme1n1p6"` (`modules/nixos/services/gatus-config.nix:1126-1127`); this boot's root is `/dev/nvme0n1p6`, so both negative patterns match nothing and pass. The metric itself reads 93. This is the second phantom green of that check (the first was the label order, 2026-10-27): a kernel device name is not a stable identity.
+- The deploy gate is byte-based and still passes: FAIL below 5G free, WARN below 15G (`scripts/pre-deploy-check.sh:466-485`); 25G are free. The deploys refused on 2026-12-25 were refused by the pressure gate, a tree that changed mid-run, an evaluation failure and a stale-hash preview, not by disk space.
+- The desktop `disk-monitor` did its job: 95 percent on 2026-12-23 at 20:28, 97 percent on 2026-12-24 at 05:44.
+
+## f. Reclaim plan (owner's hand; nothing of it was done)
+
+| Rank | Action | Frees about | When | Risk |
+| --- | --- | --- | --- | --- |
+| 1 | Purge `~/.cache/.Trash-1000` and `~/.local/share/Trash` (17G is the interrupted `pdg-cache` purge) | 37 GiB | at once | none: already in the trash |
+| 2 | Delete `~/.cache/go-build.backup` and `go-mod.backup` after one look at what they are | 22 GiB on disk (60G logical) | at once | none: the live caches are on `/mnt/buildcache` |
+| 3 | Decide a retention for `~/.cache` scratch (30 days frees about 65 GiB logical; 14 days about 203) and the fate of `cv-go`, `m365fix` | 65 to 200 GiB logical | at once | the evidence of old sessions goes; owner's window |
+| 4 | Empty root's trash and delete `monitor365.duckdb.pre-shrink` (its exports landed on 2026-11-13) | 78 GiB | three days (the snapshots of 2026-12-23 and 24 pin them) | none known |
+| 5 | Phase F of the Samsung move: diff each shadow against its live subvolume, then delete the six shadows | 100 to 200 GiB | three days | needs the diff; `~/tmp` holds 251,010 entries of 2026-11-02 to 07 |
+| 6 | monitor365: a checkpoint or restart for the 8.76 GiB WAL of media-atlas, the relocation decision, a retention for the screenshots | 50 to 90 GiB | three days | service state; owner's decision |
+| 7 | Structural: move `@cache-home` to the Samsung (doctrine C) or give the scratch a sweeper; fix the guard's target and the gatus pattern | stops the refill | a deploy | the two fixes are queue rows |
+
+Ranks 1, 2 and 4 alone take the root from 674G to about 560G (84 percent by df) without touching anything that is read.
+
+## g. Not verified, and the limits of this report
+
+- Per-tree on-disk sizes exist only for the six trees named in section b; the others are logical. A unit is measuring the rest tree by tree (`~/.cache/disk-space/ledger-*.txt`); its figures are not in this report.
+- What freed 10 GiB on the root between 2026-12-23 23:57 and 01:54 CET and 6.8 GiB between 2026-12-24 23:21 and 01:18, and what deleted 160 GiB on the Samsung at 01:15 on 2026-12-24, is not established.
+- The rescue snapshots' exclusive sizes were not measured (a walk over them did not finish in twenty minutes on 2026-12-24).
+- `/data/docker` and `/data/containers` are unreadable as the user and were not sized (about 15G by the last record).
+- The three walks of 2026-12-24 ran into IO pressure twice before the unit of 2026-12-25 ran them in a calm window; figures of `/data`, the build cache and `~/.local` are from that unit (16:11 to 16:32).
+
+Harvested: two queue rows, "Root FS Early Warning gatus check is blind again: its pattern pins the root device name of an older boot" and "btrfs-gc-guard measures the root filesystem, not the nix store's: nix-gc aborts nightly while the store keeps 54 generations". Deliberately not harvested: the purge ranks 1 to 7 (owner's hand; rows for the cache triage, `m365fix` and Phase F exist in `docs/todo/storage.md`) and the short history of the storage collector (a question for its owner, not a defect with a fix in sight).
