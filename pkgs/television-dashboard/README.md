@@ -23,6 +23,11 @@ Quota board (every 30 s) ─────────┘                         
   it to every open page over one event stream. No WebSocket, no subscription.
 - **Keeps the last good picture.** A service that stops answering leaves its
   last answer on the screen and a line under the figures saying so.
+- **Follows a deploy.** A television keeps the page open for days. The page
+  carries the version of its files (one meta, filled in by the service) and
+  asks for the version served each time its stream comes back, which a
+  restart of the service makes it do; another version and it loads itself
+  again.
 - **Presses only what the layout allows.** Each button route checks that the
   request comes from the page's own origin and names an entity the layout
   lists; nothing else reaches Home Assistant.
@@ -169,6 +174,7 @@ Home Assistant reports in its configuration.
 | -------------------- | -------------------------------------------------------------------------------- |
 | `GET /`              | The page.                                                                        |
 | `GET /static/…`      | The stylesheet, the script and the font, never cached for long.                  |
+| `GET /page-version`  | The version of the page's files, for an open page that asks after its stream came back. |
 | `GET /api/snapshot`  | The current picture as JSON.                                                     |
 | `GET /events`        | The picture, then every new one (server-sent events, event name `snapshot`).     |
 | `POST /api/toggle`   | `{"entity": "switch.x"}`, for a toggle of the layout.                            |
