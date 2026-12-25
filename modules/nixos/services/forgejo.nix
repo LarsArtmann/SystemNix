@@ -211,6 +211,9 @@ _: {
         hermesForgejoToken
         hermesForgejoTokenDeliver
         hermesCfg
+        civiewForgejoToken
+        civiewForgejoTokenDeliver
+        civiewCfg
         genRunnerToken
         provisionRunner
         oidcSetupScript
@@ -1195,6 +1198,47 @@ _: {
             (serviceOneshotDefaults { })
           ];
           script = lib.getExe hermesForgejoToken;
+        };
+
+        # The same idiom for CI View (modules/nixos/services/ciview.nix): a
+        # READ-ONLY token of the primary user, staged under the state directory
+        # and delivered to /run as ciview:ciview. No collaborator sweep and no
+        # admin token, so it orders after forgejo.service alone. The viewer
+        # reads what its owner reads; nothing can be written with this token.
+        systemd.services.forgejo-ciview-token = lib.mkIf (civiewCfg.enable or false) {
+          description = "Mint the read-only Forgejo token of CI View";
+          after = [ "forgejo.service" ];
+          wants = [ "forgejo.service" ];
+          wantedBy = [ "forgejo.service" ];
+          startLimitBurst = 5;
+          startLimitIntervalSec = 300;
+          inherit onFailure;
+          restartTriggers = [
+            (lib.getExe civiewForgejoToken)
+            (lib.getExe civiewForgejoTokenDeliver)
+          ];
+          unitConfig.RequiresMountsFor = lib.optionals dedicated [ stateDir ];
+          unitConfig.ConditionPathExists = subvolMigratedCondition;
+          serviceConfig = lib.mkMerge [
+            {
+              Type = "oneshot";
+              # forgejo-user idiom (tokenGen): the CLI runs as the forgejo user
+              # directly, no runuser (PAM cannot open a session inside harden {}).
+              # The only root step is the delivery into /run.
+              User = "forgejo";
+              Group = "forgejo";
+              # 30 readiness tries x (curl --max-time 5 + sleep 1) + the CLI mint
+              TimeoutStartSec = "5min";
+              RemainAfterExit = true;
+              # "+" = full-privilege step: installs the staged token as
+              # ciview:ciview 0400 into /run, on every boot and on every restart
+              # of this unit (deploy.sh restarts it when its scripts change).
+              ExecStartPost = [ ("+" + lib.getExe civiewForgejoTokenDeliver) ];
+            }
+            (harden { })
+            (serviceOneshotDefaults { })
+          ];
+          script = lib.getExe civiewForgejoToken;
         };
 
         systemd.services.forgejo-generate-token = {
