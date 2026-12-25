@@ -48,6 +48,15 @@ func stylesheetText(t *testing.T) string {
 	return squeezed(text(t, "app.css"))
 }
 
+// excerpt is the start of what follows a text in a source, for a message.
+func excerpt(source, after string) string {
+	at := strings.Index(source, after)
+	if at < 0 {
+		return "(no " + after + ")"
+	}
+	return source[at:min(len(source), at+80)]
+}
+
 func TestThePageNamesItsFilesAsTheServerServesThem(t *testing.T) {
 	for _, name := range []string{"index.html", "app.css", "app.js", "mark.svg"} {
 		if _, err := fs.Stat(Files, name); err != nil {
@@ -327,6 +336,6 @@ func TestAPlayerThatIsGoneTakesItsButtonsOffTheScreen(t *testing.T) {
 		}
 	}
 	if !strings.Contains(stylesheet, ".media[hidden] { display: none; }") {
-		t.Errorf("the stylesheet does not hide a hidden media block:\n%s", stylesheet[strings.Index(stylesheet, ".media[hidden]"):][:60])
+		t.Errorf("the stylesheet does not hide a hidden media block; it has:\n%s", excerpt(stylesheet, ".media[hidden]"))
 	}
 }
