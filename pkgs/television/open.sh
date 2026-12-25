@@ -99,10 +99,16 @@ expected="$(tr -d ' \t\n' < "$files/host-key.sha256")"
 [[ $presented == "$expected" ]] || die "$host presents host key $presented, the tree says $expected: nothing was sent"
 ssh_options=(-i "$identity" -o "UserKnownHostsFile=$work/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR)
 # luna-send prints what the set answers only on a terminal, so this one asks for a pseudo-terminal and reads it.
-ssh "${ssh_options[@]}" -tt "root@$host" "luna-send -n 1 luna://com.webos.applicationManager/launch '{\"id\":\"io.github.sarahahzub.chromium\",\"params\":{\"target\":\"$target\"}}' > /dev/null 2>&1; sleep 3; luna-send -n 1 -f luna://com.webos.applicationManager/running '{}'" < /dev/null |
-    tr -d '\r' > "$work/running" 2> /dev/null
-if grep -q '"id":"io.github.sarahahzub.chromium"' "$work/running"; then
-    printf 'WebOS Chromium is running on %s with %s\n' "$host" "$target"
-else
-    die "asked $host to open $target in WebOS Chromium, and the set does not list that browser as running"
-fi
+# The application manager answers an ask at once, also one it drops: a set that has just woken lists no browser for
+# some seconds. So the list is read again until the browser is in it (forty seconds), and each round asks once more.
+browser=io.github.sarahahzub.chromium
+SECONDS=0
+until
+    ssh "${ssh_options[@]}" -tt "root@$host" "luna-send -n 1 luna://com.webos.applicationManager/launch '{\"id\":\"$browser\",\"params\":{\"target\":\"$target\"}}' > /dev/null 2>&1; sleep 3; luna-send -n 1 -f luna://com.webos.applicationManager/running '{}'" < /dev/null |
+        tr -d ' \r' > "$work/running" 2> /dev/null
+    grep -q "\"id\":\"$browser\"" "$work/running"
+do
+    (( SECONDS < 40 )) || die "asked $host for $target in WebOS Chromium, and after $SECONDS s the set does not list that browser as running: read /tmp/$browser/browser.log on the set"
+    sleep 3
+done
+printf 'WebOS Chromium is running on %s and was asked for %s\n' "$host" "$target"

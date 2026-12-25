@@ -236,11 +236,16 @@ function browser_trust() {
     esac
 }
 
+browser_was_running=0
 function install_browser() {
     # The package of the second browser is copied whole and checked by its hash on the television, and the set's own
     # service installs it when the version there is another one (pkgs/television/install-browser.sh). The hook that
     # runs next makes the store and the flags an installation may lack: an install can empty the directory of its data.
+    # An update closes the app, so whether a launcher of the browser runs is read first (its process, as luna-send
+    # answers nothing without a terminal): a browser that ran is asked for the dashboard again below, once the hook
+    # has made what the new installation lacks.
     [[ -n $browser_ipk && ${state[browser2_version]-} != "$browser_version" ]] || return 0
+    on_television 'for f in /proc/[0-9]*/cmdline; do grep -q "applications/io.github.sarahahzub.chromium/bin/run" "$f" 2> /dev/null && exit 0; done; exit 1' && browser_was_running=1
     local remote=/media/developer/systemnix-chromium.ipk sum
     sum="$(sha256sum "$browser_ipk" | cut -c1-64)"
     on_television "cat > $remote" < "$browser_ipk"
@@ -332,6 +337,10 @@ load_state
 if [[ $mode == apply ]]; then
     if [[ -n ${state[stamp]-} && ${state[stamp]} != "$stamp_before" ]]; then
         printf 'ok    %-13s %s\n' "hook ran" "${state[stamp]}"
+        if (( browser_was_running )); then
+            on_television "luna-send -n 1 luna://com.webos.applicationManager/launch '{\"id\":\"io.github.sarahahzub.chromium\",\"params\":{\"target\":\"@bootTarget@\"}}' > /dev/null 2>&1"
+            printf 'ok    %-13s WebOS Chromium ran before its update: asked for @bootTarget@ again\n' "browser2 open"
+        fi
     else
         printf 'DIFF  %-13s the stamp did not move: the hook did not finish\n' "hook ran"
         differences=1

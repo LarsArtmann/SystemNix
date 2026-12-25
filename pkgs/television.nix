@@ -56,7 +56,9 @@ let
       openssl
       openssh
     ];
-    text = builtins.readFile (replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags browserVersion; });
+    text = builtins.readFile (
+      replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags browserVersion bootTarget; }
+    );
   };
   # Wakes the set and opens the dashboard in its second browser (the boot target of the hook).
   open = writeShellApplication {
