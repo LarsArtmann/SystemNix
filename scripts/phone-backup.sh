@@ -1430,14 +1430,15 @@ record_query() {
 # value that looks like the start of a row is none. Prints how many lines
 # start like a row, a space, and how many rows there are.
 record_rows_in() {
-  local any=0 total=0 line re='^Row: ([0-9]{1,9}) '
+  local any=0 total=0 number line re='^Row: ([0-9]{1,9}) '
   while IFS= read -r line; do
     case "$line" in
     "Row: "*) any=$((any + 1)) ;;
     *) continue ;;
     esac
     [[ $line =~ $re ]] || continue
-    if [ "$((10#${BASH_REMATCH[1]}))" -eq "$total" ]; then total=$((total + 1)); fi
+    number=$((10#${BASH_REMATCH[1]}))
+    if [ "$number" -eq "$total" ]; then total=$((total + 1)); fi
   done <"$1"
   printf '%s %s\n' "$any" "$total"
 }
