@@ -230,9 +230,7 @@ _: {
       # The keys without a dot that are kept on purpose, one `key<TAB>reason`
       # per line, for the whole-TLD gate of the mapping's build.
       singleLabelAllowlistFile = pkgs.writeText "dns-blocker-single-label-allowlist.tsv" (
-        lib.concatLines (
-          lib.mapAttrsToList (key: reason: "${key}\t${reason}") cfg.singleLabelKeys
-        )
+        lib.concatLines (lib.mapAttrsToList (key: reason: "${key}\t${reason}") cfg.singleLabelKeys)
       );
 
       # Build processor arguments: blocklist-file name pairs.

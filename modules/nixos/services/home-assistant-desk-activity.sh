@@ -39,14 +39,14 @@ held_input=-1
 held_at=0
 
 publish() {
-  printf '{"seen_at":%s,"last_input":%s,"burst_since":%s}\n' "$now" "$last_input" "$burst_since" > "$file.tmp"
+  printf '{"seen_at":%s,"last_input":%s,"burst_since":%s}\n' "$now" "$last_input" "$burst_since" >"$file.tmp"
   mv -f "$file.tmp" "$file"
   held_input=$last_input
   held_at=$now
 }
 
 input() {
-  if (( last_input == 0 || now - last_input > 300 )); then
+  if ((last_input == 0 || now - last_input > 300)); then
     burst_since=$now
   fi
   last_input=$now
@@ -55,17 +55,17 @@ input() {
 publish
 while :; do
   now=${EPOCHSECONDS:?}
-  if (( (last_input != held_input && now > held_at) || now - held_at >= heartbeat )); then
+  if (((last_input != held_input && now > held_at) || now - held_at >= heartbeat)); then
     publish
   fi
   rc=0
   IFS= read -r -t 1 line || rc=$?
   now=${EPOCHSECONDS:?}
-  if (( rc == 0 )); then
+  if ((rc == 0)); then
     if [[ $line =~ (^|[[:space:]])(POINTER_[A-Z_]+|KEYBOARD_KEY|SCROLL_[A-Z_]+|GESTURE_[A-Z_]+|TOUCH_[A-Z_]+|TABLET_[A-Z_]+|SWITCH_TOGGLE) ]]; then
       input
     fi
-  elif (( rc > 128 )); then
+  elif ((rc > 128)); then
     # No event this second.
     :
   else

@@ -165,7 +165,8 @@ _: {
       config = lib.mkIf cfg.enable {
         assertions = [
           {
-            assertion = !(builtins.elem "niri.service" (config.systemd.user.services.focus-new-windows.wants or [ ]));
+            assertion =
+              !(builtins.elem "niri.service" (config.systemd.user.services.focus-new-windows.wants or [ ]));
             message = "focus-new-windows.service must not wants niri.service: a follower restart would resurrect a headless compositor and block the next login";
           }
         ];

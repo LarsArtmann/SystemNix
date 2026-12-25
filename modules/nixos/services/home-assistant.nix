@@ -1310,9 +1310,7 @@ _: {
           lib.filter (sensor: (sensor.default_entity_id or null) != null) (ha.template.sensor or [ ])
         );
       overviewKnownEntities =
-        moduleEntities
-        ++ entityIdsOf cfg.config
-        ++ lib.optionals sleepEnabled [ sleepCfg.stateEntity ];
+        moduleEntities ++ entityIdsOf cfg.config ++ lib.optionals sleepEnabled [ sleepCfg.stateEntity ];
       # The dashboards a shortcut of the Overview may open: this module's
       # Energy cost dashboard, its Airspace dashboard, the health module's,
       # and Home Assistant's own Energy dashboard when the unit seeds it.

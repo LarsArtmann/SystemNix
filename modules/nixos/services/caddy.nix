@@ -350,13 +350,11 @@ _: {
       # `server: Caddy` and none of the five headers, and so did the live edge
       # until 2026-12-23 (read on generation 1084). Pinned by the header
       # assertions of tests/test-knowledge-graph-vm.nix.
-      errorRouteHeaders =
-        frameAncestors:
-        ''
-          header {
-          ${lib.concatStringsSep "\n" (map (line: "  " + line) (securityHeaderLines frameAncestors))}
-          }
-        '';
+      errorRouteHeaders = frameAncestors: ''
+        header {
+        ${lib.concatStringsSep "\n" (map (line: "  " + line) (securityHeaderLines frameAncestors))}
+        }
+      '';
 
       # Server-error route shared by every upstream-bearing vHost (proxy
       # helpers, hand-written proxy vHosts, catch-alls). Static and
@@ -365,16 +363,14 @@ _: {
       # the same mechanism the catch-all 404 page relies on (sandbox-proven
       # 2026-10-07 against the then-deployed caddy). frameAncestors is the
       # site's (an empty list keeps the global frame policy).
-      serverErrorRoute =
-        frameAncestors:
-        ''
+      serverErrorRoute = frameAncestors: ''
         handle_errors 502 503 504 {
           root * ${serverErrorRoot}
           rewrite * /{err.status_code}.html
         ${errorRouteHeaders frameAncestors}
           file_server
         }
-        '';
+      '';
 
       # Not-found route shared by the sites that serve files (the two
       # catch-alls, `staticVHost`, the timers vHost). A handle_errors route
@@ -386,16 +382,14 @@ _: {
       # 2026-12-20 the two catch-alls rendered it without one, and a missing
       # path on knowledge.<domain> or catalog.<domain> answered with the
       # site's own index page under the 404.
-      notFoundRoute =
-        frameAncestors:
-        ''
+      notFoundRoute = frameAncestors: ''
         handle_errors 404 {
           root * ${notFoundRoot}
           rewrite * /index.html
         ${errorRouteHeaders frameAncestors}
           file_server
         }
-        '';
+      '';
 
       forwardAuth = ''
         forward_auth localhost:${toString proxyPort} {

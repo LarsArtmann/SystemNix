@@ -311,7 +311,10 @@ _: {
           package = lib.mkDefault tqPkg;
           # The gate in a scope of its own (tqVerifyWrapper above). One argv
           # token: the pool splits the line itself.
-          extraArgs = [ "--verify-wrapper" tqVerifyWrapper ];
+          extraArgs = [
+            "--verify-wrapper"
+            tqVerifyWrapper
+          ];
 
           # The pool execs agents that commit as this user; the synthetic
           # upstream "tq" user would have no repos, git identity or crush

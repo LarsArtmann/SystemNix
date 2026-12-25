@@ -99,8 +99,10 @@ _: {
             }
             {
               assertion =
-                let pamArgs = config.security.pam.services.sddm.rules.auth.display-manager-heal.args;
-                in builtins.length pamArgs >= 2
+                let
+                  pamArgs = config.security.pam.services.sddm.rules.auth.display-manager-heal.args;
+                in
+                builtins.length pamArgs >= 2
                 && builtins.elemAt pamArgs 0 == "stdout"
                 && builtins.elemAt pamArgs 1 == healBin;
               message = "display-manager-heal: the sddm PAM rule must put `stdout` before the healer path";
