@@ -282,3 +282,18 @@ func TestThePageNamesALedgerItCouldNotPlace(t *testing.T) {
 		t.Errorf("the stylesheet has no .cut")
 	}
 }
+
+// The script hides the buttons of a media player that is gone by setting
+// hidden. The rule that shows them as a flex row outranks the browser's own
+// rule for a hidden element, so the stylesheet has to hide them itself.
+func TestAPlayerThatIsGoneTakesItsButtonsOffTheScreen(t *testing.T) {
+	script, stylesheet := text(t, "app.js"), text(t, "app.css")
+	for _, wanted := range []string{"media.hidden = true;", ".media[hidden]", "display: none;"} {
+		if !strings.Contains(script, wanted) && !strings.Contains(stylesheet, wanted) {
+			t.Errorf("neither the script nor the stylesheet has %s", wanted)
+		}
+	}
+	if !strings.Contains(stylesheet, ".media[hidden] {\n  display: none;\n}") {
+		t.Errorf("the stylesheet does not hide a hidden media block:\n%s", stylesheet[strings.Index(stylesheet, ".media[hidden]"):][:60])
+	}
+}

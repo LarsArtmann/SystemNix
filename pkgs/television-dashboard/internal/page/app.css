@@ -434,6 +434,13 @@ body {
   margin: 0.4rem 0;
 }
 
+/* The page hides the buttons of a player that is gone. A rule of the page
+   outranks the browser's own for a hidden element, so it says so itself
+   (measured on 2026-12-25: hidden, and still 79 pixels tall). */
+.media[hidden] {
+  display: none;
+}
+
 .media-state {
   min-width: 0;
   margin: 0 1.2rem 0 0.4rem;
