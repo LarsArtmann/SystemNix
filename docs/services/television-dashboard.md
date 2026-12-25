@@ -25,19 +25,19 @@ The decision on the gateway: the dashboard language is English (the owner answer
 
 ## Routes
 
-| Route                | Who calls it                 | What it does                                                                                                               |
-| -------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `GET /`              | the page                     | The page (HTML; its stylesheet and its script are served under `/static/`).                                                |
+| Route                | Who calls it                 | What it does                                                                                                                 |
+| -------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET /`              | the page                     | The page (HTML; its stylesheet and its script are served under `/static/`).                                                  |
 | `GET /page-version`  | the page                     | The version of the page's files: an open page asks for it when its stream comes back, and loads itself again after a deploy. |
-| `GET /api/snapshot`  | scripts, checks              | The current picture as JSON: time, weather, readings, problems.                                                            |
-| `GET /events`        | the page                     | The picture, then every new one (server-sent events, event name `snapshot`).                                               |
-| `POST /api/toggle`   | the page's buttons           | `{"entity": "…"}` for a toggle of the layout.                                                                              |
-| `POST /api/script`   | the page's buttons           | `{"entity": "…"}` for a script of the layout.                                                                              |
-| `POST /api/announce` | the page's text field        | `{"message": "…"}` (1 to 500 characters) through the layout's `announce.script`.                                           |
-| `POST /api/media`    | the page's media buttons     | `{"action": "volume_up"}` and the like, for the layout's `mediaPlayer`.                                                    |
-| `GET /healthz`       | checks                       | Always `ok`.                                                                                                               |
-| `GET /readyz`        | Gatus "Television Dashboard" | `ok` while Home Assistant answered the last request, else 503 with the reason.                                             |
-| `GET /metrics`       | nobody yet                   | `television_dashboard_ready`, `_snapshot_version`, `_clients`, `_actions_total` (Prometheus text; no scrape job reads it). |
+| `GET /api/snapshot`  | scripts, checks              | The current picture as JSON: time, weather, readings, problems.                                                              |
+| `GET /events`        | the page                     | The picture, then every new one (server-sent events, event name `snapshot`).                                                 |
+| `POST /api/toggle`   | the page's buttons           | `{"entity": "…"}` for a toggle of the layout.                                                                                |
+| `POST /api/script`   | the page's buttons           | `{"entity": "…"}` for a script of the layout.                                                                                |
+| `POST /api/announce` | the page's text field        | `{"message": "…"}` (1 to 500 characters) through the layout's `announce.script`.                                             |
+| `POST /api/media`    | the page's media buttons     | `{"action": "volume_up"}` and the like, for the layout's `mediaPlayer`.                                                      |
+| `GET /healthz`       | checks                       | Always `ok`.                                                                                                                 |
+| `GET /readyz`        | Gatus "Television Dashboard" | `ok` while Home Assistant answered the last request, else 503 with the reason.                                               |
+| `GET /metrics`       | nobody yet                   | `television_dashboard_ready`, `_snapshot_version`, `_clients`, `_actions_total` (Prometheus text; no scrape job reads it).   |
 
 Every `POST` route answers 403 to a request whose `Origin` is not the site (`-origin`) or that names an entity the layout does not list, and 400 to a body it does not understand. The page sets no cookie and signs nobody in: the LAN-only site of Caddy is the whole gate.
 
