@@ -231,3 +231,35 @@ func TestThePageNeedsNothingNewerThanTheSet(t *testing.T) {
 		}
 	}
 }
+
+// A figure of the block about the AI agents carries a bar (how much of an
+// allowance is spent) and a line under it (what is still to come), and takes
+// a colour. The line names what the script and the stylesheet must hold;
+// what the set shows is in its runbook.
+func TestALineOfTheLedgerPlacesItsBarItsNoteAndItsColour(t *testing.T) {
+	script, stylesheet := text(t, "app.js"), text(t, "app.css")
+	for _, wanted := range []string{
+		"reading.used !== undefined", "'dd', 'quota'", "'meter', 'used'",
+		"bar.value = reading.used;", "bar.setAttribute('aria-hidden', 'true');",
+		"reading.note || quota", "'span', 'note'",
+		"classList.toggle('tone-accent', reading.tone === 'accent')",
+		"classList.toggle('tone-success', reading.tone === 'success')",
+		"classList.toggle('tone-warning', reading.tone === 'warning')",
+		"classList.toggle('tone-danger', reading.tone === 'danger')",
+		"classList.toggle('has-quota', quota !== null)",
+	} {
+		if !strings.Contains(script, wanted) {
+			t.Errorf("the script has no %s", wanted)
+		}
+	}
+	for _, wanted := range []string{
+		".tone-accent .value", ".tone-success .value", ".tone-warning .value", ".tone-danger .value",
+		".reading.has-quota", ".quota", ".note:empty", ".reading > .note", ".reading.tone-danger .note",
+		"appearance: none;", ".used::-webkit-meter-bar", ".used::-webkit-meter-optimum-value",
+		".tone-danger .used::-webkit-meter-optimum-value",
+	} {
+		if !strings.Contains(stylesheet, wanted) {
+			t.Errorf("the stylesheet has no %s", wanted)
+		}
+	}
+}
