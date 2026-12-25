@@ -9381,11 +9381,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797465464,
-        "narHash": "sha256-sXfUbEszy9Lecs1lL3n7/AazpAUEP3EEmPNr1bBMl9U=",
+        "lastModified": 1798228512,
+        "narHash": "sha256-cV/KGhcLfQd/SP2twNwo5rKTs9gmVgyaVueERPvcN6g=",
         "ref": "refs/heads/master",
-        "rev": "36e8b4d8902cb4bc857b2a24716591c99c613264",
-        "revCount": 1380,
+        "rev": "091b5d910977310665a2c13f1ede7b977712cc9b",
+        "revCount": 1444,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/timesheets"
       },
