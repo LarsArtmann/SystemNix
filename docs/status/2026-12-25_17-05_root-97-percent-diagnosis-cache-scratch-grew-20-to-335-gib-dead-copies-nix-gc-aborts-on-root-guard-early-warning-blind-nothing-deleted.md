@@ -10,22 +10,22 @@ Written on the owner's prompt "Research and explain our current disk space issue
 | `/data` (same Lexar, btrfs) | 1.1T | 947G | 71G | 94% | 22.44 GiB not in a chunk |
 | Samsung 970 EVO Plus (`/nix`, `~/projects`, `~/tmp`, `/mnt/hot`) | 928G | 564G | 296G | 66% | 3.00 GiB not in a chunk; data chunks 806.48 GiB allocated and 491.23 used |
 | `/mnt/buildcache` (SanDisk 240G, ext4) | 220G | 164G | 45G | 79% | 156 to 200 GiB between 2026-12-23 and 25 |
-| `/mnt/pool` (two 16 TB, RAID1) | 14.55 TiB | 4.7T | 9.8T | 33% | 19.73 TiB not in a chunk; its metadata chunks read 99 percent used, which is harmless with that much room |
+| `/mnt/pool` (two 16 TB, RAID1) | 15T | 4.7T | 9.9T | 33% | 19.73 TiB not in a chunk; its metadata chunks read 99 percent used, which is harmless with that much room |
 
-The root is the one in trouble. `btrfs_health_critical` has been 1 since the unallocated share fell under 5 percent: no new chunk can be made on that device, and what is left is the free space inside existing chunks (25 GiB of data, 11 GiB of metadata). `/data` is one model download away from full. The Samsung and the pool have room; their problem is shape, not size (section d).
+The root is the one in trouble. `btrfs_health_critical` reads 1 (the unallocated share is under 5 percent): no new chunk can be made on that device, and what is left is the free space inside existing chunks (25 GiB of data, 11 GiB of metadata). `/data` is one model download away from full. The Samsung and the pool have room; their problem is shape, not size (section d).
 
 ## b. What occupies the root (logical sizes by `du` on 2026-12-24; on-disk sizes by `compsize` where a row says so)
 
-| Tree | Logical | Note |
-| --- | --- | --- |
-| `~/.cache` (`@cache-home`, no snapshots: a delete frees at once) | 335 GiB | 20G on 2026-10-28, 119G on 2026-11-03, 190G on 2026-11-22 |
-| `@` everything else | 575 GiB | of which `/home/lars` 318G, `/var/lib` 188G, `/root` 43G |
-| `@home-hermes` (3 snapshots of its own) | 107 GiB | Hugging Face cache 31G, `go` 21G, venvs 19G, `go-build` 12G |
-| snapshots and rescue copies | about 11 GiB | exclusive against their parents: 4.85, 2.30 and 3.52 GiB for the three dailies |
+| Tree | Logical | On disk | Note |
+| --- | --- | --- | --- |
+| `~/.cache` (`@cache-home`, no snapshots: a delete frees at once) | 335 GiB | 139 GiB (`compsize`, 43 percent: 80 GiB incompressible, 238 GiB at a quarter) | 20G on 2026-10-28, 119G on 2026-11-03, 190G on 2026-11-22 |
+| `@` everything else | 575 GiB | not measured as a whole | of which `/home/lars` 318G, `/var/lib` 188G, `/root` 43G |
+| `@home-hermes` (3 snapshots of its own) | 107 GiB | not measured | Hugging Face cache 31G, `go` 21G, venvs 19G, `go-build` 12G |
+| daily snapshots | - | 2.30 and 3.52 GiB exclusive for those of 2026-12-23 and 24 | the one of 2026-12-21 (4.85 GiB) has rotated since; the two rescue copies were not measured |
 
-The logical sum (about 1,020 GiB) against 675 GiB on disk is compression and shared extents, and it is not even: Go build caches compress to a quarter (`go-build.backup` 49G logical is 13G on disk, `cv-go` 22G is 7.4G), while databases do not (`/var/lib/monitor365-server` 101G logical is 92G on disk; `/var/lib/media-atlas` 11G is 11G). So du figures for caches overstate what a delete frees, and du figures for databases are close to it.
+The logical sum (about 1,020 GiB) against 675 GiB on disk is compression and shared extents, and it is not even, so du figures must be read with the tree in mind: Go build caches compress to about a quarter (`go-build.backup` 49G logical is 13G on disk, `cv-go` 22G is 7.4G, the whole of `~/.cache` 319 GiB is 139 GiB), while databases do not (`/var/lib/monitor365-server` 101G logical is 92G on disk; `/var/lib/media-atlas` 11G is 11G; `/var/lib/inboxclean` 15G is 10G). A du figure for a cache overstates what its delete frees by about four; for a database it is close to it.
 
-Inside `~/.cache`: 3,910 top-level entries, 1,931 of them born in December and 1,471 in November. The largest: `go-build.backup` 51G and `go-mod.backup` 8.7G (copies of the Go caches made on 2026-12-01, after the live `GOCACHE` and `GOMODCACHE` had moved to `/mnt/buildcache`; no report names them), `cv-go` 23G (2026-11-30), `m365fix` 22G (2026-10-29, the `legacy.duckdb` of a `[decision]` row), its own trash `.Trash-1000` 20G (830 entries, 2026-12-20 to 25), `uv` 11G, then session scratch such as `systemnix-forensics`, `gc-tc-fresh`, `vast-ai-benchmark`, `go-apps-merge`, `go-appkit`, `tq-discordsync-backup`. By the entry's own modification time, 27.5 GiB were untouched for 60 days or more, 29.5 GiB for 45 to 59 days and 8.0 GiB for 30 to 44 days: about 65 GiB of scratch nobody has touched for a month, 203 GiB for two weeks.
+Inside `~/.cache` (3,910 top-level entries on 2026-12-25; a day earlier 1,931 of the 3,870 were born in December and 1,471 in November). The largest: `go-build.backup` 51G and `go-mod.backup` 8.7G (copies of the Go caches born on 2026-12-01, while the live `GOCACHE` and `GOMODCACHE` are on `/mnt/buildcache`; no status report names them), `cv-go` 23G (2026-11-30), `m365fix` 22G (2026-10-29, the `legacy.duckdb` of a `[decision]` row), its own trash `.Trash-1000` 20G (830 entries, 2026-12-20 to 25), `uv` 11G, then session scratch such as `systemnix-forensics`, `gc-tc-fresh`, `vast-ai-benchmark`, `go-apps-merge`, `go-appkit`, `tq-discordsync-backup`. By the entry's own modification time, 27.5 GiB were untouched for 60 days or more, 29.5 GiB for 45 to 59 days and 8.0 GiB for 30 to 44 days: about 65 GiB of scratch nobody has touched for a month, 203 GiB for two weeks.
 
 Dead or stale copies on the snapshotted `@` (a delete frees them only after the snapshots that pin them have gone, three days at most):
 
@@ -39,16 +39,16 @@ Dead or stale copies on the snapshotted `@` (a delete frees them only after the 
 | `/var/log/journal` (under the hot-tier mount), `/var/lib/discordsync`, `/var/lib/dnsblockd`, `/mnt/buildcache` | 6.5G, 5.4G, 4.5G, 2.8G | shadows of the same move |
 | `~/.local/share/Trash/files/pdg-cache` | 17G | the purge of 2026-11-28 stopped at the reset; the body is still there |
 
-Live consumers worth knowing: the monitor365 family is about 150 GiB logical on this disk although the runbooks call the service disabled. `monitor365-server` is running (process and watchdog timer read on 2026-12-25 15:11): its state is 101 GiB logical, 92 GiB on disk (`pre-shrink` 38.85, the live database 15.46, two nightly backups that are reflink copies and share its extents: 4.75 MiB and 0 exclusive, an `archives` directory of about 16G); its graphical helper keeps 24.4 GiB of screenshots in `~/.local/state/monitor365-helper` (20,187 files from 2026-11-29 to 12-24, about 1.2 GiB a day); `~/.cache/m365fix` is another 21G logical, 10G on disk. `~/.local/share/cv-verify` holds 12G of verification runs from October and November.
+Live consumers worth knowing: the monitor365 family is about 150 GiB logical on this disk although the runbooks call the service disabled. `monitor365-server` is running (process and watchdog timer read on 2026-12-25 15:11): its state is 101 GiB logical, 92 GiB on disk (`pre-shrink` 38.85, the live database 15.46, two nightly backups that are reflink copies and share its extents: 4.75 MiB and 0 exclusive, an `archives` directory of about 15G); its graphical helper keeps 24.4 GiB of screenshots in `~/.local/state/monitor365-helper` (20,187 files from 2026-11-29 to 12-24, about 1.2 GiB a day); `~/.cache/m365fix` is another 21G logical, 10G on disk. `~/.local/share/cv-verify` holds 12G of verification runs from October and November.
 
 ## c. Growth, and what wrote it
 
-The storage collector keeps about 1.6 days locally (six files of 10 MB), so the fine trend covers 2026-12-23 06:24 to 2026-12-25 09:06 CET:
+The storage collector keeps about 1.6 days locally (six files of 10 MB), so the fine trend covers 2026-12-23 06:24 to 2026-12-25 10:06 CET:
 
 | Window | Root | `/data` | Samsung | Build cache |
 | --- | --- | --- | --- | --- |
 | 2026-12-23 06:24 to 2026-12-24 05:48 CET | 643.2 to 672.4 GiB (+29.2) | +71.9 in 117 minutes | 634 to 654 GiB | 164 to 200 GiB |
-| 2026-12-24 05:48 to 2026-12-25 09:06 CET | 672.4 to 672.9 GiB (peak 676.8 at 19:27) | flat | 654 to 494 GiB between 01:15 and 01:39, back to 557 | 156 to 179 GiB |
+| 2026-12-24 05:48 to 2026-12-25 10:06 CET | 672.4 to 672.9 GiB (peak 676.8 at 19:27) | flat | 654 to 494 GiB between 01:15 and 01:39, back to 557 | 122 to 179 GiB, 164G at 15:51 |
 
 - `/data`: the jump of 71.9 GiB is the two Qwen4 brain candidates of the 17:28 report (77.3 GB; the directories' times are 07:48 and 08:12 on 2026-12-23). `/data` holds 1002G logical: `/data/ai` 544G (models 403G, cache 110G), `/data/models` 296G (`llm` 164G, `self-3d-avatar` 48G, `vision-embed` 26G), Steam 130G, `gcs-staging` 24G, a trash of 11G. It was 28G under `/data/models` on 2026-11-03: the partition's growth is model downloads.
 - Root, 2026-12-23 to 25, by comparing three snapshots with the live tree: `/var/lib/media-atlas` 1.96 to 10.75 GiB (an `atlas.db-wal` of 8.76 GiB that no checkpoint has cleared), `~/esp` and `~/.espressif` 0 to 6.15 GiB (an ESP-IDF install on 2026-12-23 at 19:00), `~/.local/state` +3.1 GiB (the screenshots above), the monitor365 database +0.06 a day. That is about 19 of the 29 GiB; the rest is a long tail of databases and tool caches under 3 GiB each.
@@ -58,10 +58,10 @@ The storage collector keeps about 1.6 days locally (six files of 10 MB), so the 
 ## d. The mechanisms that keep it full
 
 1. **A write-only convention.** Every session is told to keep its evidence under `~/.cache/<topic>/`; nothing removes it. The triage row "Triage the ~/.cache regrowth" in `docs/todo/storage.md` has been `[ready]` since 2026-11-03 with the figure 119G; the directory is now 335 GiB.
-2. **Trash nobody empties.** Three trash bodies hold 76 GiB: root's 39G (one file), the user's 19G, the cache subvolume's own 20G.
+2. **Trash nobody empties.** Three trash bodies hold about 78 GiB logical: root's 39G (one file), the user's 19G, the cache subvolume's own 20G.
 3. **Dead copies under mounts.** The move of `~/projects`, `~/tmp` and the service directories to the Samsung and the XFS volume left the originals on the root disk: about 200 GiB logical, waiting for Phase F of that plan.
 4. **State of a service the documents call disabled.** monitor365: a pre-shrink copy, archives, screenshots every half minute, a legacy database in the cache.
-5. **Nothing returns space to the device.** `nix-gc.service` fails every night: `btrfs-gc-guard` aborts on "device-unallocated at 1048576 bytes (0%), below the 5368709120-byte floor" (2026-12-25 00:00; `nix-build-cleanup` the same at 02:39 and 06:40). The guard runs `btrfs-chunk-check /` (`platforms/nixos/system/btrfs-health.nix:173`): it measures the root filesystem, while the store has lived on the Samsung since 2026-09-07. The store would fail the same floor (3.00 GiB), so the outcome is right today and the measurement is still of the wrong device. 54 system generations (1034 to 1087) are retained. Both balance jobs skip by design below 5 GiB and 10 GiB of unallocated space, and the weekly runs of 2026-12-21 were refused by the IO admission gate anyway. So the deadlock is complete: unallocated space can only come from a balance, the balances refuse to run without unallocated space, and on the Samsung 315 GiB of allocated data chunks are empty.
+5. **Nothing returns space to the device.** `nix-gc.service` fails every night: `btrfs-gc-guard` aborts on "device-unallocated at 1048576 bytes (0%), below the 5368709120-byte floor" (2026-12-25 00:00; `nix-build-cleanup` the same at 02:39 and 06:40). The guard runs `btrfs-chunk-check /` (`platforms/nixos/system/btrfs-health.nix:172`): it measures the root filesystem, while the store has lived on the Samsung since 2026-09-07. The store would fail the same floor (3.00 GiB), so the outcome is right today and the measurement is still of the wrong device. 54 system generations (1034 to 1087) are retained. Both balance jobs skip by design below 5 GiB and 10 GiB of unallocated space, and the weekly runs of 2026-12-21 were refused by the IO admission gate anyway. So the deadlock is complete: unallocated space can only come from a balance, the balances refuse to run without unallocated space, and on the Samsung 315 GiB of allocated data chunks are empty.
 6. **`/data` has no second copy.** The nightly pool send is skipped on purpose since the known read error (`btrbk-data`: "deliberately SKIPPED ... This failure is the tripwire"). Six local snapshots of 2026-12-01 to 12-23 are all there is.
 
 ## e. The gates, and two that do not see it
