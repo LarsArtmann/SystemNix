@@ -166,6 +166,20 @@ pkgs.runCommand "home-assistant-sleep-scratch-config" { } ''
           step = 1;
           initial = 0;
         };
+        scr_segment_start = {
+          name = "scr segment start";
+          min = 0;
+          max = 4102444800;
+          step = 1;
+          initial = 0;
+        };
+        scr_segment = {
+          name = "scr segment";
+          min = 0;
+          max = 100000000;
+          step = 1;
+          initial = 0;
+        };
       };
       input_text = {
         scr_app.name = "scr app";
@@ -234,8 +248,9 @@ pkgs.runCommand "home-assistant-sleep-scratch-config" { } ''
               }
             )
             (standSensor "scr segment" "scr_segment" "sensor.${phone}_sleep_segment"
-              "{{ states('input_number.scr_segment_end') | int }}"
+              "{{ states('input_number.scr_segment') | int }}"
               {
+                start = "{{ states('input_number.scr_segment_start') | int * 1000 }}";
                 end = "{{ states('input_number.scr_segment_end') | int * 1000 }}";
               }
             )
