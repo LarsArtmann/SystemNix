@@ -212,11 +212,11 @@ let
       sops.templates."gatus-env".content = "";
       services.television-dashboard.enable = true;
       services.ai-meter.enable = true;
-      home-manager.users.${config.users.primaryUser or "lars"}.services.quotaboard.enable = true;
+      home-manager.users.lars.services.quotaboard.enable = true;
     }
     gatusCoverageAuditModule
     dashboard
-  ];
+  ] ++ planeStubs;
   rendered =
     (lib.nixosSystem {
       inherit system;
@@ -245,6 +245,9 @@ let
     in
     find parts;
   flagArg = flagIn execStart;
+  flagOf =
+    host: flag:
+    flagIn host.systemd.services.television-dashboard.serviceConfig.ExecStart flag;
 
   entry = enabled.services.integration.television-dashboard or { };
   checkPaths = map (check: check.path or "") (entry.checks or [ ]);
@@ -259,6 +262,8 @@ let
   page = endpointNamed "Television Dashboard Page";
 
   layoutPath = flagArg "-layout";
+  plainLayoutPath = flagOf plain "-layout";
+  customLayoutPath = flagOf custom "-layout";
 
   cases = [
     {
@@ -400,6 +405,67 @@ let
         enabled.systemd.services ? television-dashboard
         && !(disabled.systemd.services ? television-dashboard);
     }
+    {
+      name = "agents-block-names-the-two-planes";
+      msg = "-ai-meter, -quotaboard and -quotas-every must name the two planes on loopback at their registered ports at the default cadence, got ${
+        lib.generators.toPretty { } {
+          meter = flagArg "-ai-meter";
+          board = flagArg "-quotaboard";
+          every = flagArg "-quotas-every";
+        }
+      }";
+      ok =
+        flagArg "-ai-meter" == "http://127.0.0.1:${toString ports.ai-meter-metrics}"
+        && flagArg "-quotaboard" == "http://127.0.0.1:${toString ports.quotaboard}"
+        && flagArg "-quotas-every" == "30s";
+    }
+    {
+      name = "agents-block-off";
+      msg = "ai.enable = false must take the three flags off the command line and need neither plane, got ${
+        lib.generators.toPretty { } {
+          meter = flagOf plain "-ai-meter";
+          board = flagOf plain "-quotaboard";
+          every = flagOf plain "-quotas-every";
+          refused = refused plain;
+        }
+      }";
+      ok =
+        flagOf plain "-ai-meter" == null
+        && flagOf plain "-quotaboard" == null
+        && flagOf plain "-quotas-every" == null
+        && refused plain == [ ]
+        && plainLayoutPath != null;
+    }
+    {
+      name = "agents-block-cadence";
+      msg = "quotasEverySeconds = 7 must render -quotas-every 7s, got ${toString (flagOf custom "-quotas-every")}";
+      ok = flagOf custom "-quotas-every" == "7s" && customLayoutPath != null;
+    }
+    {
+      name = "a-host-without-the-meter-is-refused";
+      msg = "a block that reads the AI meter on a host without it must fail an assertion, got ${
+        lib.generators.toPretty { } (refused withoutMeter)
+      }";
+      ok = builtins.any (
+        message: lib.hasPrefix "services.television-dashboard.ai reads the live table of the AI meter" message
+      ) (refused withoutMeter);
+    }
+    {
+      name = "a-host-without-the-board-is-refused";
+      msg = "quota windows on a host without the quota board must fail an assertion, got ${
+        lib.generators.toPretty { } (refused withoutBoard)
+      }";
+      ok = builtins.any (
+        message: lib.hasPrefix "services.television-dashboard.ai names quota windows and reads the quota board" message
+      ) (refused withoutBoard);
+    }
+    {
+      name = "a-host-without-the-board-and-without-windows-is-taken";
+      msg = "no window named is no quota board needed, got ${
+        lib.generators.toPretty { } (refused withoutBoardOrWindows)
+      }";
+      ok = refused withoutBoardOrWindows == [ ];
+    }
   ];
 
   failed = builtins.filter (case: !case.ok) cases;
@@ -417,7 +483,13 @@ if failed == [ ] then
         pkgs.jq
       ];
       inherit okLines layoutPath;
-      passAsFile = [ "okLines" ];
+      plainLayout = plainLayoutPath;
+      customLayout = customLayoutPath;
+      passAsFile = [
+        "okLines"
+        "plainLayout"
+        "customLayout"
+      ];
     }
     ''
       cat "$okLinesPath"
@@ -426,6 +498,25 @@ if failed == [ ] then
              and (.groups | length == 3) and (.groups | map(.readings | length) == [ 4, 4, 7 ])
              and (.toggles | length == 1) and (.scripts | length == 2)
              and .announce.script == "script.announce"' "$layoutPath" > /dev/null
+      # ... with the block about the AI agents the module declares.
+      jq -e '.ai.name == "AI agents" and .ai.busy == "Busy now"
+             and .ai.agents == [ "crush" "crush-broadwell" ]
+             and .ai.providers == [
+               {"upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": ["5-hour burst"]}
+               {"upstream": "synthetic", "label": "Synthetic.new", "quota": "synthetic", "windows": ["Weekly credits"]}
+               {"upstream": "llama-chat", "label": "Local brain", "quota": null, "windows": []}
+             ]' "$layoutPath" > /dev/null
+      # A screen without the block has no line of it; the words and the
+      # windows set reach the one with it.
+      jq -e 'has("ai") | not' "$plainLayoutPath" > /dev/null
+      jq -e '.ai.name == "Agents" and .ai.busy == "In flight" and .ai.agents == ["crush"]
+             and (.ai.providers | map(.windows) == [["Weekly credits"], []])' "$customLayoutPath" > /dev/null
+      # The service refuses a provider that names a window but no plan.
+      jq '.ai.providers[0].quota = null' "$layoutPath" > "$TMPDIR/no-plan.json"
+      if television-dashboard -layout "$TMPDIR/no-plan.json" -check-config; then
+        echo "the service took a provider that names a window and no plan" >&2
+        exit 1
+      fi
       # The service passes it, and refuses a layout with an entity that is not one.
       television-dashboard -layout "$layoutPath" -check-config
       printf '%s' '{"groups": [{"name": "A", "readings": [{"entity": "no"}]}]}' > "$TMPDIR/broken.json"
