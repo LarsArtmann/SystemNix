@@ -102,8 +102,8 @@ type Poller struct {
 	forecast  Forecaster
 	// meter and board answer for the block about the AI agents; both are nil
 	// without that block.
-	meter Meter
-	board Board
+	meter   Meter
+	board   Board
 	file    layout.Layout
 	cadence Cadence
 	logger  *slog.Logger

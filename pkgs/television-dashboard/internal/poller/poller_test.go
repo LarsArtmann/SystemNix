@@ -105,8 +105,13 @@ func forecast() *fakeForecaster {
 // start makes a poller on its own clock: a Saturday evening at home.
 func start(t *testing.T, assistant *fakeAssistant, forecaster Forecaster, layoutFile layout.Layout) (*Poller, *clock) {
 	t.Helper()
+	return startWith(t, Sources{Assistant: assistant, Forecast: forecaster}, layoutFile)
+}
+
+func startWith(t *testing.T, sources Sources, layoutFile layout.Layout) (*Poller, *clock) {
+	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	poller := New(Sources{Assistant: assistant, Forecast: forecaster}, layoutFile, Cadence{
+	poller := New(sources, layoutFile, Cadence{
 		States:        2 * time.Second,
 		Configuration: 12 * time.Hour,
 		Weather:       15 * time.Minute,
