@@ -502,11 +502,7 @@ if failed == [ ] then
       inherit okLines layoutPath;
       plainLayout = plainLayoutPath;
       customLayout = customLayoutPath;
-      passAsFile = [
-        "okLines"
-        "plainLayout"
-        "customLayout"
-      ];
+      passAsFile = [ "okLines" ];
     }
     ''
       cat "$okLinesPath"
@@ -525,9 +521,9 @@ if failed == [ ] then
              ]' "$layoutPath" > /dev/null
       # A screen without the block has no line of it; the words and the
       # windows set reach the one with it.
-      jq -e 'has("ai") | not' "$plainLayoutPath" > /dev/null
+      jq -e 'has("ai") | not' "$plainLayout" > /dev/null
       jq -e '.ai.name == "Agents" and .ai.busy == "In flight" and .ai.agents == ["crush"]
-             and (.ai.providers | map(.windows) == [["Weekly credits"], []])' "$customLayoutPath" > /dev/null
+             and (.ai.providers | map(.windows) == [["Weekly credits"], []])' "$customLayout" > /dev/null
       # The service refuses a provider that names a window but no plan.
       jq '.ai.providers[0].quota = null' "$layoutPath" > "$TMPDIR/no-plan.json"
       if television-dashboard -layout "$TMPDIR/no-plan.json" -check-config; then
