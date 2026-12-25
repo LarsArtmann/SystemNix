@@ -116,6 +116,38 @@ _: {
         {{ (stored | as_local).isoformat() if stored is not none and (stored | as_local).strftime("%H:%M:%S") != "00:00:00" else none }}
       '';
 
+      # What the phone's sleep segment sensor holds: known while the phone has
+      # delivered a segment, its length in minutes and its end as epoch
+      # seconds.
+      segmentKnown = "(states('${segmentEntity}') not in [\"unknown\", \"unavailable\", \"none\"] and state_attr('${segmentEntity}', 'end') is not none)";
+      segmentMinutes = "((states('${segmentEntity}') | float(0)) / 60000)";
+      segmentEnd = "(state_attr('${segmentEntity}', 'end') | float(0) / 1000)";
+
+      # The phone's figure for the period a `bedtime` names, in minutes, or -1
+      # when the phone's newest segment is not that period's. One macro
+      # decides, for the sensor and for the wake-up message alike.
+      measuredOfPeriod = "sleep.segment_of_period(${segmentMinutes} if ${segmentKnown} else none, ${segmentEnd} if ${segmentKnown} else none, bedtime, wake, now() | as_timestamp)";
+
+      # The sleep the phone measured: the length of the sleep segment of the
+      # period the bedtime helper names, in minutes. Nothing while the phone's
+      # newest segment belongs to another period (its sensor keeps that
+      # segment for days) or the helper holds no bedtime.
+      measuredSleepState = ''
+        {% set stored = states('${bedtimeHelper}') | as_datetime %}
+        {% set bedtime = (stored | as_local | as_timestamp) if stored is not none and (stored | as_local).strftime("%H:%M:%S") != "00:00:00" else none %}
+        {% set w = states('${wakeHelper}') | as_datetime %}
+        {% set wake = (w | as_local | as_timestamp) if w is not none and bedtime is not none and (w | as_local | as_timestamp) > bedtime else none %}
+        {% set n = ${measuredOfPeriod} | int(-1) %}
+        {{ n if n >= 0 else none }}
+      '';
+
+      # The same figure at the wake-up. `open` and `wake` are the script's
+      # variables: the period is still open when the message is composed.
+      measuredAtWake = "${importSleep}" + ''
+        {% set parsed = states('${bedtimeHelper}') | as_datetime %}
+        {% set bedtime = parsed | as_local | as_timestamp if parsed is not none else none %}
+        {{ (${measuredOfPeriod} | int(-1)) if open | int(0) == 1 else -1 }}'';
+
       templateSensors = [
         {
           name = "${label} bedtime";
@@ -144,16 +176,11 @@ _: {
           '';
         }
         {
-          # The sleep the phone measured: the length of its newest sleep
-          # segment, in minutes. Nothing until the phone has delivered one.
           name = "${label} measured sleep";
           default_entity_id = "sensor.${person}_measured_sleep";
           unit_of_measurement = "min";
           icon = "mdi:sleep";
-          state = ''
-            {% set segment = states('${segmentEntity}') %}
-            {{ (segment | float(0) / 60000) | round(0) if segment not in ["unknown", "unavailable", "none"] else none }}
-          '';
+          state = importSleep + measuredSleepState;
         }
         {
           # A constant, written once when the instance starts: its last change
@@ -284,13 +311,10 @@ _: {
                   {% set parsed = states('${bedtimeHelper}') | as_datetime %}
                   {% set bedtime = parsed | as_local | as_timestamp if parsed is not none else none %}
                   {{ ((wake - bedtime) / 60) | round(0) | int(0) if open | int(0) == 1 and bedtime is not none else 0 }}'';
-                # The sleep the phone measured, when its newest segment ended
-                # inside the period; -1 when the period has none.
-                measured = ''
-                  {% set parsed = states('${bedtimeHelper}') | as_datetime %}
-                  {% set bedtime = parsed | as_local | as_timestamp if parsed is not none else none %}
-                  {% set ended = state_attr('${segmentEntity}', 'end') | float(0) / 1000 %}
-                  {{ (states('${segmentEntity}') | float(0) / 60000) | round(0) | int(0) if open | int(0) == 1 and bedtime is not none and ended >= bedtime and ended <= wake + 900 else -1 }}'';
+                # The sleep the phone measured for this period; -1 when the
+                # phone's newest segment is not this period's (the same macro
+                # as the sensor).
+                measured = measuredAtWake;
               };
             }
             { variables.message = cfg.wakeMessage; }
@@ -623,6 +647,7 @@ _: {
         "tick"
         "minutes"
         "after_bedtime"
+        "segment_of_period"
         "reads_awake"
         "report_reads_awake"
       ];
@@ -633,7 +658,7 @@ _: {
         # Doubled backslashes: a Nix string drops one before a brace. The
         # parenthesis is the end of the name (the engine knows no \\b).
         lib.strings.match
-          ".*\\{%-? *(if|elif) .*(minutes|after_bedtime|reads_awake|report_reads_awake)\\(.*"
+          ".*\\{%-? *(if|elif) .*(minutes|after_bedtime|segment_of_period|reads_awake|report_reads_awake)\\(.*"
           line != null
         && !lib.hasInfix "| int" line
       ) (lib.splitString "\n" jinja);
@@ -780,6 +805,18 @@ _: {
           {
             assertion = missingMacros == [ ];
             message = "services.home-assistant.sleep: home-assistant-sleep.jinja lacks a macro the templates call: ${builtins.concatStringsSep ", " missingMacros}";
+          }
+          {
+            # Both readers of the phone's figure go through the one macro. On
+            # 2026-12-24 the sensor showed a segment from the afternoon
+            # before beside a nap of four hours and nineteen minutes, while
+            # the wake-up message, with its own rule, had left it out.
+            assertion =
+              lib.count (
+                sensor: sensor ? state && lib.hasInfix "sleep.segment_of_period(" sensor.state
+              ) templateSensors == 1
+              && lib.hasInfix "sleep.segment_of_period(" (builtins.toJSON scripts);
+            message = "services.home-assistant.sleep: the measured sleep sensor and the wake-up message must both read the phone's segment through the macro segment_of_period (a segment from another day stood on the dashboard on 2026-12-24)";
           }
           {
             assertion = bareMacroCalls == [ ];

@@ -55,6 +55,19 @@
 {{ 1 if x is not none and o.bedtime is not none and x >= o.bedtime + 1 else 0 }}
 {%- endmacro %}
 
+{#- The phone's sleep segment of one period, in whole minutes; -1 when the
+    phone's newest segment is not that period's. `n` is the segment's length
+    in minutes, `ended` its end as epoch seconds, `bedtime` the period's,
+    `wake` the period's wake-up (none while it is open) and `now` the current
+    time. The segment is the period's when it ended no earlier than the
+    bedtime and no later than a quarter of an hour after the wake-up, or than
+    now while the period is open. The phone's sensor keeps its newest segment
+    for days: on 2026-12-24 the dashboard showed 72 minutes from the
+    afternoon before beside a nap of four hours and nineteen minutes. -#}
+{% macro segment_of_period(n, ended, bedtime, wake, now) -%}
+{{ n | round(0) | int if n is not none and ended is not none and bedtime is not none and ended >= bedtime and ended <= ((wake + 900) if wake is not none and wake > bedtime else now + 60) else -1 }}
+{%- endmacro %}
+
 {#- What the instance knows right now, as the tick reads it. `phone` is the
     entity id part of the phone, `person` the prefix of the sleep entities
     and `desk` the sensor of the seconds since the last input at the desk.
