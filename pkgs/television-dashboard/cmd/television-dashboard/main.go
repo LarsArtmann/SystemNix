@@ -1,8 +1,10 @@
 // Command television-dashboard serves the screen of the owner's television
 // at tv.<domain>: the time, the weather at home, what Home Assistant knows,
-// and a few buttons. It reads Home Assistant with a long-lived token and
-// speaks to nothing else on the network; the forecast comes from
-// Open-Meteo, which needs no key.
+// the AI agents at work and a few buttons. It reads Home Assistant with a
+// long-lived token and speaks to nothing else on the network; the forecast
+// comes from Open-Meteo, which needs no key, and the block about the AI
+// agents reads two admin planes of this host that need none either: the
+// meter's live table and the quota board.
 //
 // Everything the screen shows and may switch is one file (the layout,
 // rendered by Nix). The service itself decides nothing about the home.
@@ -27,10 +29,12 @@ import (
 	// database travels inside the binary.
 	_ "time/tzdata"
 
+	"github.com/larsartmann/systemnix/television-dashboard/internal/aimeter"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/homeassistant"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/layout"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/page"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/poller"
+	"github.com/larsartmann/systemnix/television-dashboard/internal/quotaboard"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/server"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/weather"
 )
@@ -46,6 +50,8 @@ type settings struct {
 	layoutFile   string
 	origin       string
 	weatherURL   string
+	meterURL     string
+	boardURL     string
 	fontFile     string
 	poll         time.Duration
 	weatherEvery time.Duration
@@ -73,11 +79,13 @@ func parse(arguments []string, output io.Writer) (settings, error) {
 	flags.StringVar(&s.layoutFile, "layout", "", "the layout file: what the screen shows and may switch (required)")
 	flags.StringVar(&s.origin, "origin", "", "the one origin the page is served from, for example https://tv.example: a button's request with another or no Origin header is refused")
 	flags.StringVar(&s.weatherURL, "weather-url", weather.DefaultAddress, "address of the Open-Meteo forecast; empty shows no weather")
+	flags.StringVar(&s.meterURL, "ai-meter", "", "address of the AI meter's admin plane, for example http://127.0.0.1:8108 (required when the layout has a block about the AI agents)")
+	flags.StringVar(&s.boardURL, "quotaboard", "", "address of the quota board, for example http://127.0.0.1:8791 (required when that block names quota windows)")
 	flags.StringVar(&s.fontFile, "font-file", "", "a font file served to the page as /static/font.ttf")
 	flags.DurationVar(&s.poll, "poll", 2*time.Second, "how often Home Assistant is asked")
 	flags.DurationVar(&s.weatherEvery, "weather-every", 15*time.Minute, "how often the forecast is asked")
 	flags.DurationVar(&s.quotasEvery, "quotas-every", 30*time.Second, "how often the quota board is asked (the AI meter is asked at every poll)")
-	flags.DurationVar(&s.timeout, "timeout", 5*time.Second, "budget of one request to Home Assistant or the forecast")
+	flags.DurationVar(&s.timeout, "timeout", 5*time.Second, "budget of one request to Home Assistant, the forecast, the AI meter or the quota board")
 	flags.StringVar(&s.logFormat, "log-format", "text", "text or json")
 	flags.BoolVar(&s.checkConfig, "check-config", false, "check the layout file and exit")
 	if err := flags.Parse(arguments); err != nil {
@@ -129,8 +137,18 @@ func run(arguments []string) error {
 	if len(missing) > 0 {
 		return fmt.Errorf("-%s is required", strings.Join(missing, " -"))
 	}
-	if s.poll <= 0 || s.timeout <= 0 || s.weatherEvery <= 0 {
-		return errors.New("-poll, -timeout and -weather-every must be longer than zero")
+	if s.poll <= 0 || s.timeout <= 0 || s.weatherEvery <= 0 || s.quotasEvery <= 0 {
+		return errors.New("-poll, -timeout, -weather-every and -quotas-every must be longer than zero")
+	}
+	// The block about the AI agents says at start what it needs: a meter
+	// to count the agents, and a quota board for every window it names.
+	if file.AI != nil && s.meterURL == "" {
+		return errors.New("-ai-meter is required: the layout has a block about the AI agents")
+	}
+	for _, provider := range file.AI.Providers {
+		if len(provider.Windows) > 0 && s.boardURL == "" {
+			return errors.New("-quotaboard is required: the block about the AI agents names quota windows")
+		}
 	}
 
 	assistant, err := homeassistant.New(s.assistant, s.tokenFile, nil)
@@ -145,7 +163,22 @@ func run(arguments []string) error {
 		}
 		forecaster = service
 	}
-	tracker := poller.New(poller.Sources{Assistant: assistant, Forecast: forecaster}, file, poller.Cadence{
+	sources := poller.Sources{Assistant: assistant, Forecast: forecaster}
+	if file.AI != nil {
+		meter, err := aimeter.New(s.meterURL, nil)
+		if err != nil {
+			return err
+		}
+		sources.Meter = meter
+		if s.boardURL != "" {
+			board, err := quotaboard.New(s.boardURL, nil)
+			if err != nil {
+				return err
+			}
+			sources.Board = board
+		}
+	}
+	tracker := poller.New(sources, file, poller.Cadence{
 		States:        s.poll,
 		Configuration: 12 * time.Hour,
 		Weather:       s.weatherEvery,
@@ -187,7 +220,7 @@ func run(arguments []string) error {
 	}
 	serving := make(chan error, 1)
 	go func() {
-		logger.Info("listening", "address", s.listen, "home_assistant", s.assistant, "weather", forecaster != nil, "origin", s.origin)
+		logger.Info("listening", "address", s.listen, "home_assistant", s.assistant, "weather", forecaster != nil, "ai_meter", sources.Meter != nil, "quotaboard", sources.Board != nil, "origin", s.origin)
 		serving <- httpServer.ListenAndServe()
 	}()
 	select {
