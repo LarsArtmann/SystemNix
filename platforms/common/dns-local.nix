@@ -58,6 +58,7 @@
     "hass"
     "tracking-papers"
     "hydra"
+    "ciview"
     "storbi"
     "tv"
   ];
