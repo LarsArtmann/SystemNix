@@ -83,7 +83,7 @@ type Layout struct {
 // when the file says none.
 const (
 	DefaultAgentName = "AI agents"
-	DefaultBusyLabel  = "Busy now"
+	DefaultBusyLabel = "Busy now"
 )
 
 // Title is the line above the block: the layout's, or the one every screen
