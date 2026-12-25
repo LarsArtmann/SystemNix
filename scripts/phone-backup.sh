@@ -1464,14 +1464,17 @@ record_vote_count() {
 }
 
 # One row for record_keys: every name that starts a pair after a comma in it
-# is counted, so that a name inside one value loses against the columns.
+# is counted, so that a name inside one value loses against the columns. A
+# line break inside a value counts as a comma, so the pairs on the next
+# lines of the row are counted as well.
 record_vote_row() {
   local body key part
   local -a parts=()
-  local re='^Row: [0-9]+ (.*)$'
+  local re='^Row: ([0-9]{1,9}) (.*)$'
   RECORD_ROWS_SEEN=$((RECORD_ROWS_SEEN + 1))
   [[ "$RECORD_ROW" =~ $re ]] || return 0
-  body=${BASH_REMATCH[1]}
+  body=${BASH_REMATCH[2]}
+  body=${body//$'\n'/, }
   if [[ $body =~ ^([A-Za-z_][A-Za-z0-9_]*)= ]]; then record_vote_count "${BASH_REMATCH[1]}"; fi
   IFS=',' read -r -a parts <<<"${body#*=}"
   for part in "${parts[@]}"; do

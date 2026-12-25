@@ -1733,6 +1733,8 @@ run_mutations() {
   mutate 's/^    if \[\[ \$line =~ \$re \]\] && \[ "\$((10#\${BASH_REMATCH\[1\]}))" -eq "\$started" \]; then$/    if [[ $line =~ $re ]]; then/' records_vote "counting as a row only a line that carries the next number, in the vote over the columns" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
   mutate 's/^    if \[ "\$number" -eq "\$total" \]; then total=\$((total + 1)); fi$/    total=$((total + 1))/' records_whole_cut "counting as a row of the whole answer only a line that carries the next number" "exit code 2"
+  # shellcheck disable=SC2016
+  mutate 's|^  body=\${body//\$\x27\\n\x27/, }\$|  :|' records "counting the pairs on every line of a row in the vote over the columns" "records/sms.tsv holds every value whole"
   mutate 's/^  records_manifest$/  :/' records "the manifest over records/" "records/SHA256SUMS checks its seven files"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
