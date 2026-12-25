@@ -13,8 +13,8 @@ television-open: wake the television and open the dashboard in its second browse
   --no-wake            the set is awake: ask for the page only
   -h, --help           this text
 
-A wake is six magic packets (the standard wake-on-LAN frame) to both broadcast addresses and both ports the set
-listens on, as the "Turn on TV" tile of Home Assistant sends them. The set then proves its host key against the
+A wake is four magic packets (the standard wake-on-LAN frame, sent by wol) to both broadcast addresses and both
+ports the set listens on, as the "Turn on TV" tile of Home Assistant sends them. The set then proves its host key against the
 fingerprint in the tree before anything else is sent, as television-apply does. Opening the page takes the screen
 of the set: whatever it showed is left for the browser.
 USAGE
@@ -72,31 +72,27 @@ files="${TELEVISION_FILES:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../sh
 [[ -r $files/host-key.sha256 ]] || die "missing files beside the script: $files"
 
 if (( wake )); then
-    # The frame is six bytes of 255 and the hardware address sixteen times. Bash writes a datagram per write on a
-    # /dev/udp path, so every line of the loop is one packet.
-    IFS=: read -r first second third fourth fifth sixth <<< "$mac"
-    frame="$(printf '\xff\xff\xff\xff\xff\xff')"
-    for _ in {1..16}; do
-        frame+="$(printf '%b' "\\x$first\\x$second\\x$third\\x$fourth\\x$fifth\\x$sixth")"
-    done
-    lan_broadcast="${TELEVISION_LAN_BROADCAST:-}"
-    for address in 255.255.255.255 $lan_broadcast; do
+    # A datagram to a broadcast address needs a socket that may broadcast: bash cannot make one (its /dev/udp
+    # answers "Permission denied"), wol can. A packet that could not be sent is counted and said.
+    sent=0
+    for address in 255.255.255.255 ${TELEVISION_LAN_BROADCAST:-}; do
         for port in 9 7; do
-            printf '%s' "$frame" > "/dev/udp/$address/$port" 2> /dev/null || true
+            if wol -i "$address" -p "$port" "$mac" > /dev/null 2>&1; then
+                sent=$((sent + 1))
+            fi
         done
     done
-    printf 'sent six magic packets to %s\n' "$mac"
+    printf 'sent %s of 4 magic packets to %s\n' "$sent" "$mac"
 fi
 
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
-waited=0
+SECONDS=0
 until ssh-keyscan -T 4 -t ed25519 "$host" > "$work/known_hosts" 2> /dev/null; do
-    (( waited >= timeout_seconds )) && die "no SSH answer from $host after $waited s: the set is off or not on the network"
+    (( SECONDS >= timeout_seconds )) && die "no SSH answer from $host after $SECONDS s: the set is off or not on the network"
     sleep 2
-    waited=$((waited + 2))
 done
-(( waited > 0 )) && printf 'the set answered after %s s\n' "$waited"
+(( SECONDS > 1 )) && printf 'the set answered after %s s\n' "$SECONDS"
 presented="$(ssh-keygen -lf "$work/known_hosts" -E sha256 | awk 'NR == 1 {print $2}')"
 expected="$(tr -d ' \t\n' < "$files/host-key.sha256")"
 [[ -n $presented ]] || die "the key scan of $host gave no key"

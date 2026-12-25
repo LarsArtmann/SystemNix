@@ -12,6 +12,7 @@
   openssl,
   openssh,
   fetchurl,
+  wol,
   src,
   # The television's address comes from hostRecords.television
   # (platforms/common/dns-local.nix) and becomes the script's default host.
@@ -64,6 +65,7 @@ let
       coreutils
       gnused
       openssh
+      wol
     ];
     text = builtins.readFile (src + "/open.sh");
   };
