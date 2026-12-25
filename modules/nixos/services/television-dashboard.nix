@@ -79,7 +79,12 @@ _: {
           cfg.layout
           // lib.optionalAttrs cfg.ai.enable {
             ai = {
-              inherit (cfg.ai) name busy agents providers;
+              inherit (cfg.ai)
+                name
+                busy
+                agents
+                providers
+                ;
             };
           }
         )
@@ -501,35 +506,37 @@ _: {
               # The service manager reads the token for the unit; the service
               # finds it under %d and reads it again for every request.
               LoadCredential = "token:${cfg.tokenFile}";
-              ExecStart = lib.escapeShellArgs [
-                (lib.getExe pkg)
-                "-listen"
-                "127.0.0.1:${toString cfg.port}"
-                "-home-assistant"
-                cfg.homeAssistant
-                "-token-file"
-                "%d/token"
-                "-layout"
-                layoutChecked
-                "-origin"
-                origin
-                "-font-file"
-                "${pkg}/share/television-dashboard/font.ttf"
-                "-poll"
-                "${toString cfg.pollSeconds}s"
-                "-weather-every"
-                "${toString cfg.weatherEveryMinutes}m"
-                "-timeout"
-                "${toString cfg.timeoutSeconds}s"
-              ]
-              ++ lib.optionals cfg.ai.enable [
-                "-ai-meter"
-                cfg.ai.meter
-                "-quotaboard"
-                cfg.ai.board
-                "-quotas-every"
-                "${toString cfg.ai.quotasEverySeconds}s"
-              ];
+              ExecStart = lib.escapeShellArgs (
+                [
+                  (lib.getExe pkg)
+                  "-listen"
+                  "127.0.0.1:${toString cfg.port}"
+                  "-home-assistant"
+                  cfg.homeAssistant
+                  "-token-file"
+                  "%d/token"
+                  "-layout"
+                  layoutChecked
+                  "-origin"
+                  origin
+                  "-font-file"
+                  "${pkg}/share/television-dashboard/font.ttf"
+                  "-poll"
+                  "${toString cfg.pollSeconds}s"
+                  "-weather-every"
+                  "${toString cfg.weatherEveryMinutes}m"
+                  "-timeout"
+                  "${toString cfg.timeoutSeconds}s"
+                ]
+                ++ lib.optionals cfg.ai.enable [
+                  "-ai-meter"
+                  cfg.ai.meter
+                  "-quotaboard"
+                  cfg.ai.board
+                  "-quotas-every"
+                  "${toString cfg.ai.quotasEverySeconds}s"
+                ]
+              );
             }
           ];
         };
