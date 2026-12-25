@@ -210,11 +210,34 @@ body {
   margin-top: 3vh;
 }
 
+/* The name of a group, and the figure it answers at a glance beside it. */
 .group-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
   margin: 0 0 0.5rem;
   font-size: 1.45rem;
   font-weight: 500;
   color: var(--muted);
+}
+
+.group-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.headline {
+  flex: 0 0 auto;
+  margin-left: 1.5rem;
+  white-space: nowrap;
+}
+
+.headline-value {
+  margin-left: 0.6rem;
+  font-size: 1.45rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 
 .readings {
@@ -250,90 +273,62 @@ body {
 }
 
 /* The colours of a figure: agents at work in the accent of the screen, an
-   allowance in the quota board's judgement of it. */
-.tone-accent .value {
-  color: var(--lavender);
+   allowance in the quota board's judgement of it. The tone sits on the line
+   and colours its figure and its bar. */
+.tone-accent {
+  --bar: var(--lavender);
 }
 
-.tone-success .value {
-  color: var(--green);
+.tone-success {
+  --bar: var(--green);
 }
 
-.tone-warning .value {
-  color: var(--yellow);
+.tone-warning {
+  --bar: var(--yellow);
 }
 
+.tone-danger {
+  --bar: var(--red);
+}
+
+.tone-accent .value,
+.tone-accent .headline-value,
+.tone-success .value,
+.tone-warning .value,
 .tone-danger .value {
-  color: var(--red);
+  color: var(--bar);
 }
 
-/* A line that carries a bar puts it under the figure, full width; the bar
-   and what is still to come share that line. */
+/* A group with a headline is read at a glance and takes less room than the
+   rest: its lines are smaller. The ledger has two columns, and beside the
+   other groups the second holds about five lines of it, so nothing in the
+   group takes a second line. */
+.has-headline .reading {
+  padding: 0.05rem 0;
+  font-size: 1.4rem;
+}
+
+.has-headline .value {
+  margin-left: 1.2rem;
+}
+
+/* The line of one allowance: set in a little under its provider, and a
+   thin bar under itself says how much of it is spent. */
 .reading.has-quota {
-  flex-wrap: wrap;
+  padding: 0.05rem 0 0.3rem 1.4rem;
+  font-size: 1.05rem;
+  background: linear-gradient(to right, var(--bar, var(--lavender)) var(--used, 0%), var(--surface) var(--used, 0%)) no-repeat left bottom / 100% 0.16rem content-box;
 }
 
-.quota {
-  display: flex;
-  align-items: center;
-  flex: 1 0 100%;
-  min-width: 0;
-  margin: 0.1rem 0 0.3rem;
+.reading.has-quota .value {
+  margin-left: 0.8rem;
 }
 
-/* How much of an allowance is spent. The browser of the set draws a meter
-   of its own unless its appearance is none, and then only these
-   pseudo-elements colour it. */
-.used {
-  -webkit-appearance: none;
-  appearance: none;
-  flex: 1 1 auto;
-  width: 100%;
-  height: 0.55rem;
-  margin: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-}
-
-.used::-webkit-meter-bar {
-  height: 0.55rem;
-  border-radius: 999px;
-  background: var(--surface);
-}
-
-.used::-webkit-meter-optimum-value,
-.used::-webkit-meter-suboptimum-value,
-.used::-webkit-meter-even-less-good-value {
-  border-radius: 999px;
-  background: var(--lavender);
-}
-
-.tone-success .used::-webkit-meter-optimum-value,
-.tone-success .used::-webkit-meter-suboptimum-value,
-.tone-success .used::-webkit-meter-even-less-good-value {
-  background: var(--green);
-}
-
-.tone-warning .used::-webkit-meter-optimum-value,
-.tone-warning .used::-webkit-meter-suboptimum-value,
-.tone-warning .used::-webkit-meter-even-less-good-value {
-  background: var(--yellow);
-}
-
-.tone-danger .used::-webkit-meter-optimum-value,
-.tone-danger .used::-webkit-meter-suboptimum-value,
-.tone-danger .used::-webkit-meter-even-less-good-value {
-  background: var(--red);
-}
-
-/* What is still to come: beside the bar, or on a line of its own under a
-   figure without one (a provider whose quota is spent). */
+/* What comes first for an allowance, at the end of its line. */
 .note {
   flex: 0 0 auto;
-  margin-left: 1.2rem;
-  font-size: 1.25rem;
-  font-weight: 400;
+  margin-left: 0.8rem;
+  white-space: nowrap;
   color: var(--muted);
 }
 
@@ -341,14 +336,6 @@ body {
   display: none;
 }
 
-.reading > .note {
-  flex: 1 0 100%;
-  margin: 0 0 0.3rem;
-}
-
-.reading.tone-danger .note {
-  color: var(--red);
-}
 
 /* The buttons, in one band under everything. */
 .controls {
@@ -455,8 +442,14 @@ body {
 }
 
 .notice,
+.cut,
 .problems p {
   margin: 0.2rem 0;
+}
+
+/* The page's own line: what it could not place on the screen. */
+.cut {
+  color: var(--red);
 }
 
 .problems {
