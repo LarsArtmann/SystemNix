@@ -56,7 +56,11 @@ done
 (( ${#identities[@]} > 0 )) || identities=("${HOME}/.ssh/id_ed25519")
 
 files="${TELEVISION_FILES:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../share/television}"
-[[ -r $files/50-systemnix && -r $files/dnsblockd-ca.pem && -r $files/host-key.sha256 ]] || die "missing files beside the script: $files"
+[[ -r $files/50-systemnix && -r $files/dnsblockd-ca.pem && -r $files/host-key.sha256 && -r $files/install-browser.sh ]] || die "missing files beside the script: $files"
+# The second browser's package (pkgs/television.nix, `browserPackage`): there when the tree pins one.
+browser_version='@browserVersion@'
+browser_ipk=""
+if [[ -e $files/browser.ipk ]]; then browser_ipk="$files/browser.ipk"; fi
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 : > "$work/authorized_keys"
@@ -232,6 +236,19 @@ function browser_trust() {
     esac
 }
 
+function install_browser() {
+    # The package of the second browser is copied whole and checked by its hash on the television, and the set's own
+    # service installs it when the version there is another one (pkgs/television/install-browser.sh). The hook that
+    # runs next makes the store and the flags an installation may lack: an install can empty the directory of its data.
+    [[ -n $browser_ipk && ${state[browser2_version]-} != "$browser_version" ]] || return 0
+    local remote=/media/developer/systemnix-chromium.ipk sum
+    sum="$(sha256sum "$browser_ipk" | cut -c1-64)"
+    on_television "cat > $remote" < "$browser_ipk"
+    [[ $(on_television "sha256sum $remote | cut -c1-64") == "$sum" ]] || die "the package did not arrive whole on $host"
+    on_television "sh -s $remote $browser_version" < "$files/install-browser.sh" || die "WebOS Chromium $browser_version was not installed on $host"
+    on_television "rm -f $remote"
+}
+
 function second_browser() {
     # WebOS Chromium (io.github.sarahahzub.chromium), the browser that is not LG's: its store against the certificate
     # this tree carries, and the flags file of its launcher against the line the hook writes (pkgs/television/50-systemnix,
@@ -279,7 +296,16 @@ function second_browser() {
             differences=1
             ;;
     esac
-    printf 'note  %-13s WebOS Chromium is installed at version %s\n' "browser2 version" "${state[browser2_version]-<not read>}"
+    local version="${state[browser2_version]-<not read>}"
+    if [[ $version == "$browser_version" || -z $browser_ipk ]]; then
+        printf 'ok    %-13s WebOS Chromium %s\n' "browser2 version" "$version"
+    elif [[ $version == none ]]; then
+        printf 'DIFF  %-13s WebOS Chromium is not installed and the tree pins %s: the watch installs it\n' "browser2 version" "$browser_version"
+        differences=1
+    else
+        printf 'DIFF  %-13s television: %s, tree: %s: the watch installs the pinned package\n' "browser2 version" "$version" "$browser_version"
+        differences=1
+    fi
 }
 
 if [[ $mode == apply ]]; then
@@ -287,6 +313,7 @@ if [[ $mode == apply ]]; then
     load_state
     stamp_before="${state[stamp]-}"
     ran_this_boot before
+    install_browser
 
     on_television 'mkdir -p /var/lib/webosbrew/systemnix /var/lib/webosbrew/init.d /home/root/.ssh && chmod 700 /home/root/.ssh'
     on_television 'cat > /var/lib/webosbrew/systemnix/dnsblockd-ca.pem && chmod 644 /var/lib/webosbrew/systemnix/dnsblockd-ca.pem' < "$files/dnsblockd-ca.pem"

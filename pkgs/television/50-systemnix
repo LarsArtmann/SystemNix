@@ -110,6 +110,12 @@ if [ -d "$BROWSER_DATA" ] && [ -r "$CA" ]; then
     printf '%s\n' "--neva-certificates-path=$NSSDB2 @browserFlags@" > "$BROWSER_DATA/../browser.flags"
     chmod 644 "$BROWSER_DATA/../browser.flags"
     cp "$BROWSER_DATA/../browser.flags" "/tmp/$BROWSER/browser.flags"
+    # The dashboard where the set would show the home screen of LG: at the first run since the set started. The
+    # application manager is asked twenty seconds on, in the background, once (a second ask would pull the set back
+    # from an input chosen in between); a run by hand finds the proof file of this boot already there and asks nothing.
+    if [ ! -f /tmp/systemnix-hook-ran ] && [ -n "@bootTarget@" ]; then
+        (sleep 20; luna-send -n 1 luna://com.webos.applicationManager/launch "{\"id\":\"$BROWSER\",\"params\":{\"target\":\"@bootTarget@\"}}" > /dev/null 2>&1) &
+    fi
 fi
 
 date '+%F %T' > /var/lib/webosbrew/systemnix-boot-stamp
