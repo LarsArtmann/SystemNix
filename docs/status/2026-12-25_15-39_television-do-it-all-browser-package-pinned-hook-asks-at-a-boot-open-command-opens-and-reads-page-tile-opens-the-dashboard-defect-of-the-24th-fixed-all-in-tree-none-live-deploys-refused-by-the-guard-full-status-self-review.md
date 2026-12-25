@@ -14,7 +14,7 @@ Written on the owner's answer `DO it all` (2026-12-25 04:53) to the top-ten list
 
 **From memory, not re-read** (the first part of the session was compacted): the four launches that were answered with `returnValue: true` and started nothing (05:28 to 05:43); the wake in six seconds at 05:28; the dashboard on the screen from 05:35, again from 05:56, a picture at 06:02; `chown 6650:5000 /tmp/io.github.sarahahzub.chromium` and three guard loops of dead launchers killed by hand (05:54); the calls on the set at 06:35 that showed `system.launcher` missing and the call on the application manager working.
 
-**Not verified here**: the tile pressed for real; the first real install of 1.1.39 on the set (the set has 1.1.38); the first run of the new hook after a real boot of the set; any deploy: none landed today (mine at 09:59 and at 15:28 were refused by the entry gate, rc 12; those of other sessions at 10:27 ended rc 1 at 10:38).
+**Not verified here**: the whole evaluation of evo-x2 after the repair of 15:21 (two attributes of it were read, the start line of the dashboard service and the tile's script; the toplevel derivation is first evaluated by the deploy, and the `television-hook` check was last built at 10:21); the tile pressed for real; the first real install of 1.1.39 on the set (the set has 1.1.38); the first run of the new hook after a real boot of the set; any deploy: none landed today (mine at 09:59 and at 15:28 were refused by the entry gate, rc 12; those of other sessions at 10:27 ended rc 1 at 10:38).
 
 ## a) FULLY DONE (in the tree, proven as said; live nowhere until a deploy)
 
@@ -29,7 +29,7 @@ Written on the owner's answer `DO it all` (2026-12-25 04:53) to the top-ten list
 
 ## b) PARTIALLY DONE
 
-- The deploy. Everything above is in the tree at `89701ad1a` and live nowhere: the running generation is 1087. My two attempts were refused by the entry gate (`deploy exited code=12` at 09:59:09: trip #17834 at 09:40:52; at 15:28:45: a trip at 15:13:32).
+- The deploy. Everything above is in the tree at `89701ad1a` and live nowhere: the running generation is 1087. At the end of the session the box was in a storm of other sessions (15:52: load 225 over five minutes, IO PSI some 70 %, guard trips at 15:49:42, 15:52:13 and 15:54:43), so the window of sixty minutes without a trip was not in sight. My two attempts were refused by the entry gate (`deploy exited code=12` at 09:59:09: trip #17834 at 09:40:52; at 15:28:45: a trip at 15:13:32).
 
 ## c) NOT STARTED
 
