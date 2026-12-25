@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 )
 
 // Item names one entity and the words the screen uses for it. An empty
@@ -33,6 +34,37 @@ type Announce struct {
 	Label  string `json:"label"`
 }
 
+// AI is the block of the screen about the AI agents of the host: which
+// clients of the meter are agents, and the providers the block shows with
+// the quota windows it shows for each. The addresses of the meter and of the
+// quota board are the service's command line, not this file.
+type AI struct {
+	// Name is the line above the block.
+	Name string `json:"name"`
+	// Busy is the words of the first line, the count of every agent call in
+	// flight.
+	Busy string `json:"busy"`
+	// Agents are the clients of the meter whose calls count as agents. A call
+	// of any other client (a service that reads one document) is not one.
+	Agents []string `json:"agents"`
+	// Providers are the upstreams of the meter the block shows, in its order.
+	Providers []Provider `json:"providers"`
+}
+
+// Provider is one upstream of the meter as the screen names it, with the
+// plan whose quota it shows.
+type Provider struct {
+	Upstream string `json:"upstream"`
+	Label    string `json:"label"`
+	// Quota is the plan at the quota board whose windows the screen shows
+	// under the provider, or "" when it shows none.
+	Quota string `json:"quota"`
+	// Windows are those windows, by the quota board's own labels.
+	Windows []string `json:"windows"`
+}
+
+// TheDefaultName and BusyLabel... 
+
 // Layout is the whole file.
 type Layout struct {
 	Title    string    `json:"title"`
@@ -44,10 +76,46 @@ type Layout struct {
 	// MediaPlayer is the entity the screen's media buttons drive, or ""
 	// when there are none.
 	MediaPlayer string `json:"mediaPlayer"`
+	// AI is the block about the AI agents, or nil when the screen shows none.
+	AI *AI `json:"ai"`
+}
+
+// DefaultAgentName and DefaultBusyLabel are the words of the agent block
+// when the file says none.
+const (
+	DefaultAgentName = "AI agents"
+	DefaultBusyLabel  = "Busy now"
+)
+
+// Title is the line above the block: the layout's, or the one every screen
+// of agents has.
+func (a AI) Title() string {
+	if a.Name != "" {
+		return a.Name
+	}
+	return DefaultAgentName
+}
+
+// BusyLabel is the words of the block's first line.
+func (a AI) BusyLabel() string {
+	if a.Busy != "" {
+		return a.Busy
+	}
+	return DefaultBusyLabel
+}
+
+// IsAgent says whether a call of that client counts as an agent.
+func (a AI) IsAgent(client string) bool {
+	return slices.Contains(a.Agents, client)
 }
 
 // entityID is the shape of every entity id: a domain, a dot, an object id.
 var entityID = regexp.MustCompile(`^[a-z_][a-z0-9_]*\.[a-z0-9_]+$`)
+
+// oneWord is a name at another service: a client of the meter, an upstream,
+// a plan. It is one word without space around it; a label belongs in a
+// label.
+var oneWord = regexp.MustCompile(`^[^\s]+$`)
 
 // Load reads and checks the layout file.
 func Load(path string) (Layout, error) {
@@ -67,7 +135,7 @@ func Load(path string) (Layout, error) {
 
 // Validate refuses a layout the screen could not show faithfully: an entity
 // id that is not one, the same entity twice, a group without a name or
-// without readings.
+// without readings, an agent block that could not count an agent.
 func (l Layout) Validate() error {
 	seen := map[string]string{}
 	check := func(kind string, item Item) error {
@@ -80,8 +148,8 @@ func (l Layout) Validate() error {
 		seen[item.Entity] = kind
 		return nil
 	}
-	if len(l.Groups) == 0 && len(l.Toggles) == 0 && len(l.Scripts) == 0 {
-		return errors.New("nothing to show: no group, no toggle, no script")
+	if len(l.Groups) == 0 && len(l.Toggles) == 0 && len(l.Scripts) == 0 && l.AI == nil {
+		return errors.New("nothing to show: no group, no toggle, no script, no agent block")
 	}
 	for index, group := range l.Groups {
 		if group.Name == "" {
@@ -119,6 +187,60 @@ func (l Layout) Validate() error {
 	}
 	if l.MediaPlayer != "" && domain(l.MediaPlayer) != "media_player" {
 		return fmt.Errorf("%s is not a media player", l.MediaPlayer)
+	}
+	if l.AI != nil {
+		if err := l.AI.validate(); err != nil {
+			return fmt.Errorf("ai: %w", err)
+		}
+	}
+	return nil
+}
+
+// validate refuses an agent block that could not count an agent: no
+// provider, no agent, a name that is no one word, a provider twice, a
+// window without the plan that reports it.
+func (a AI) validate() error {
+	if len(a.Providers) == 0 {
+		return errors.New("the block names no provider")
+	}
+	if len(a.Agents) == 0 {
+		return errors.New("the block names no agent")
+	}
+	for index, agent := range a.Agents {
+		if !oneWord.MatchString(agent) {
+			return fmt.Errorf("agent %d is not one name without space: %q", index+1, agent)
+		}
+		if slices.Contains(a.Agents[:index], agent) {
+			return fmt.Errorf("%s is named twice as an agent", agent)
+		}
+	}
+	for index, provider := range a.Providers {
+		if !oneWord.MatchString(provider.Upstream) {
+			return fmt.Errorf("provider %d is not one name without space: %q", index+1, provider.Upstream)
+		}
+		if slices.ContainsFunc(a.Providers[:index], func(other Provider) bool { return other.Upstream == provider.Upstream }) {
+			return fmt.Errorf("upstream %s is named twice", provider.Upstream)
+		}
+		if strings.TrimSpace(provider.Label) == "" {
+			return fmt.Errorf("provider %s has no label", provider.Upstream)
+		}
+		if provider.Quota == "" {
+			if len(provider.Windows) > 0 {
+				return fmt.Errorf("provider %s names a window but no plan at the quota board", provider.Upstream)
+			}
+			continue
+		}
+		if !oneWord.MatchString(provider.Quota) {
+			return fmt.Errorf("the plan of provider %s is not one name without space: %q", provider.Upstream, provider.Quota)
+		}
+		for at, window := range provider.Windows {
+			if strings.TrimSpace(window) == "" {
+				return fmt.Errorf("provider %s names an empty window", provider.Upstream)
+			}
+			if slices.Contains(provider.Windows[:at], window) {
+				return fmt.Errorf("provider %s names the window %q twice", provider.Upstream, window)
+			}
+		}
 	}
 	return nil
 }
