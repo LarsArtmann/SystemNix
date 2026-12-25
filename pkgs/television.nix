@@ -11,6 +11,7 @@
   gnused,
   openssl,
   openssh,
+  fetchurl,
   src,
   # The television's address comes from hostRecords.television
   # (platforms/common/dns-local.nix) and becomes the script's default host.
@@ -27,6 +28,15 @@
   # the tree already owns, and it is the only way to read what that browser shows (a screenshot, a page's text).
   # One line; an empty string adds none.
   browserFlags ? "--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1",
+  # The second browser's package, pinned by hash: the ipk of its release. `television-apply` copies it to the
+  # television whole and has the set install it when the version the set names is not this one, so a bump of both
+  # values is an update the hook watch carries out; `null` leaves the browser to whatever installed it.
+  browserVersion ? "1.1.38",
+  browserPackage ? fetchurl {
+    url = "https://github.com/sarahahzub/WebOS-Chromium/releases/download/v${browserVersion}/io.github.sarahahzub.chromium_${browserVersion}_arm.ipk";
+    name = "io.github.sarahahzub.chromium_${browserVersion}_arm.ipk";
+    hash = "sha256-S7ndkIjQXtnu4i6+UaLuAbf/TfGztIaSAmtIRAMDGyk=";
+  },
 }:
 let
   share = "$out/share/television";
@@ -40,7 +50,7 @@ let
       openssl
       openssh
     ];
-    text = builtins.readFile (replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags; });
+    text = builtins.readFile (replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags browserVersion; });
   };
 in
 stdenvNoCC.mkDerivation {
@@ -66,7 +76,10 @@ stdenvNoCC.mkDerivation {
     mkdir -p "$out/share/television" "$out/bin"
     substitute 50-systemnix "$out/share/television/50-systemnix" --subst-var dns --subst-var ownerBox --subst-var browserFlags
     chmod 755 "$out/share/television/50-systemnix"
-    cp dnsblockd-ca.pem host-key.sha256 "$out/share/television/"
+    cp dnsblockd-ca.pem host-key.sha256 install-browser.sh "$out/share/television/"
+    ${lib.optionalString (browserPackage != null) ''
+      ln -s "${browserPackage}" "$out/share/television/browser.ipk"
+    ''}
     makeWrapper "${apply}/bin/television-apply" "$out/bin/television-apply" \
       --set TELEVISION_FILES "${share}" --set-default TELEVISION_HOST "$television"
     # The hook runs under busybox sh on the television: it must parse as plain
@@ -102,6 +115,7 @@ stdenvNoCC.mkDerivation {
     fi
     # It runs under BusyBox's ash there, so BusyBox parses it here, not bash.
     "${busybox}/bin/busybox" sh -n "$hook"
+    "${busybox}/bin/busybox" sh -n "$out/share/television/install-browser.sh"
     # The Homebrew Channel spawns its startup script with three variables and no PATH, and that script ends with
     # run-parts: start the hook the same way. Its commands find nothing in this sandbox and fail one by one; what
     # this reads is whether the file starts at all (a broken shebang is "can't execute", and nothing else).
