@@ -19,6 +19,8 @@ import (
 
 	// The time of home by name, on any machine.
 	_ "time/tzdata"
+
+	"github.com/larsartmann/systemnix/television-dashboard/internal/page"
 )
 
 const layoutText = `{
@@ -444,5 +446,48 @@ func TestRunStopsCleanlyWhileAPageHoldsTheStream(t *testing.T) {
 	}
 	if _, err := http.Get("http://" + address + "/healthz"); err == nil {
 		t.Errorf("the port still answers after the service stopped")
+	}
+}
+
+// A page stays open on the set for days, through deploys: it carries the
+// version of its files and asks the service for the one it serves now.
+func TestTheScreenTellsTheVersionOfItsPage(t *testing.T) {
+	assistant := &fakeHome{}
+	home := httptest.NewServer(http.HandlerFunc(assistant.serve))
+	defer home.Close()
+	address := freePort(t)
+	token := write(t, "token", "a-token\n")
+
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- run([]string{
+			"-listen", address, "-home-assistant", home.URL, "-token-file", token,
+			"-layout", write(t, "layout.json", layoutText), "-poll", "100ms", "-log-format", "json",
+		})
+	}()
+	defer func() {
+		_ = syscall.Kill(syscall.Getpid(), syscall.SIGTERM)
+		if err := <-stopped; err != nil {
+			t.Errorf("the service ended with %v", err)
+		}
+	}()
+	waitFor(t, "http://"+address)
+	served, err := http.Get("http://" + address + "/page-version")
+	if err != nil {
+		t.Fatalf("the version: %v", err)
+	}
+	version, _ := io.ReadAll(served.Body)
+	_ = served.Body.Close()
+	if got := strings.TrimSpace(string(version)); got != page.Version() {
+		t.Errorf("the version served is %q; the page is made of %q", got, page.Version())
+	}
+	answer, err := http.Get("http://" + address + "/")
+	if err != nil {
+		t.Fatalf("the page: %v", err)
+	}
+	html, _ := io.ReadAll(answer.Body)
+	_ = answer.Body.Close()
+	if wanted := `<meta name="page-version" content="` + page.Version() + `"`; !strings.Contains(string(html), wanted) {
+		t.Errorf("the page does not carry its version; it has no %s", wanted)
 	}
 }

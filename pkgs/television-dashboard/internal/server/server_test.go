@@ -139,6 +139,55 @@ func TestThePageIsServedWithItsPolicy(t *testing.T) {
 	}
 }
 
+// A page stays open on the set for days, through deploys. It carries the
+// version of its files in one meta, which the service fills in, and asks for
+// the version served when its stream comes back.
+func TestThePageCarriesItsVersionAndNamesTheOneServed(t *testing.T) {
+	handler, _, err := New(Options{
+		File: screen, Current: func() poller.Snapshot { return picture }, Caller: &fakeCaller{},
+		Origin: origin, Static: page.Files, Version: "0a1b2c3d4e5f", Logger: quiet(),
+	})
+	if err != nil {
+		t.Fatalf("the server was not made: %v", err)
+	}
+	served := get(t, handler, "/page-version")
+	if served.Code != http.StatusOK || served.Body.String() != "0a1b2c3d4e5f\n" {
+		t.Errorf("the version served: %d %q", served.Code, served.Body.String())
+	}
+	if served.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("a version that was cached: %q", served.Header().Get("Cache-Control"))
+	}
+	if wanted := `<meta name="page-version" content="0a1b2c3d4e5f"`; !strings.Contains(get(t, handler, "/").Body.String(), wanted) {
+		t.Errorf("the page does not carry its version; it has no %s", wanted)
+	}
+
+	// Without a version the meta stays empty: the page then never loads
+	// itself again.
+	plain, _, err := New(Options{
+		File: screen, Current: func() poller.Snapshot { return picture }, Caller: &fakeCaller{},
+		Origin: origin, Static: page.Files, Logger: quiet(),
+	})
+	if err != nil {
+		t.Fatalf("the server without a version was not made: %v", err)
+	}
+	if get(t, plain, "/").Body.String() != get(t, plain, "/").Body.String() || !strings.Contains(get(t, plain, "/").Body.String(), emptyVersion) {
+		t.Errorf("a page without a version does not keep its empty meta")
+	}
+
+	// A page of another make, with no meta, is served as it is.
+	other, _, err := New(Options{
+		File: screen, Current: func() poller.Snapshot { return picture }, Caller: &fakeCaller{},
+		Origin: origin, Version: "v1", Logger: quiet(),
+		Static: fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("<!doctype html><title>another page</title>")}},
+	})
+	if err != nil {
+		t.Fatalf("the server of another page was not made: %v", err)
+	}
+	if got := get(t, other, "/").Body.String(); got != "<!doctype html><title>another page</title>" {
+		t.Errorf("another page was changed: %q", got)
+	}
+}
+
 func TestThePageFilesAreServedFresh(t *testing.T) {
 	handler, _ := newScreen(t, screen, &picture, &fakeCaller{}, origin)
 	cases := []struct{ path, kind string }{

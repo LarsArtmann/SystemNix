@@ -328,6 +328,28 @@ func TestThePageNamesALedgerItCouldNotPlace(t *testing.T) {
 // The script hides the buttons of a media player that is gone by setting
 // hidden. The rule that shows them as a flex row outranks the browser's own
 // rule for a hidden element, so the stylesheet has to hide them itself.
+// A page stays open on the set for days, through deploys: the files it was
+// loaded from are then older than the ones the service serves. The page
+// carries its version, which the service fills in, and loads itself again
+// when its stream comes back and the version served moved.
+func TestThePageLoadsItselfAgainAfterADeploy(t *testing.T) {
+	page, script := pageText(t), scriptText(t)
+	if wanted := `<meta name="page-version" content=""`; !strings.Contains(page, wanted) {
+		t.Errorf("the page has no %s", wanted)
+	}
+	for _, wanted := range []string{
+		"fetch('/page-version',{cache:'no-store'})", `meta[name='page-version']`, "location.reload();",
+		"served!==own.content", "put('notice','');followADeploy();",
+	} {
+		if !strings.Contains(script, wanted) {
+			t.Errorf("the script has no %s", wanted)
+		}
+	}
+	if version := Version(); len(version) != 12 || strings.Trim(version, "0123456789abcdef") != "" {
+		t.Errorf("the version of the page is %q", version)
+	}
+}
+
 func TestAPlayerThatIsGoneTakesItsButtonsOffTheScreen(t *testing.T) {
 	script, stylesheet := scriptText(t), stylesheetText(t)
 	for _, wanted := range []string{"media.hidden=true;", ".media[hidden]", "display: none;"} {
