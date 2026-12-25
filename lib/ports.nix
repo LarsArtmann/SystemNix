@@ -462,6 +462,11 @@
         # loopback-only; Caddy proxies paperless-facts.<domain> to it.
         paperless-facts = 8124;
 
+        # ciview: CI View, the Forgejo Actions overview of every repository
+        # of the owner (services.ciview). The web UI, loopback-only; Caddy
+        # proxies ciview.<domain> to it.
+        ciview = 8128;
+
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (
