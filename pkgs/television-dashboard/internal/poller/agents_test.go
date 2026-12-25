@@ -161,11 +161,18 @@ func landed(t *testing.T, poller *Poller) {
 	}
 }
 
-// settled makes the round that lets one request of the agents' block out,
-// waits for its answer, and makes the round that takes it: one request.
+// settled makes the round that lets one request of the agents' block out and
+// returns the picture once that round or the next took its answer. Which of
+// the two takes it is not decided here: the request runs beside the round.
 func settled(t *testing.T, poller *Poller) Snapshot {
 	t.Helper()
 	poller.Round(context.Background())
+	poller.mu.Lock()
+	out := poller.agentsBusy
+	poller.mu.Unlock()
+	if !out {
+		return poller.Current()
+	}
 	landed(t, poller)
 	return poller.Round(context.Background())
 }
