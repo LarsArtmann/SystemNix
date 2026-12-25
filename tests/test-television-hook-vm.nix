@@ -36,10 +36,14 @@
 #      flags file its launcher reads. Read the same way, and on a set where that
 #      browser is not installed. The trust itself was read on the set on
 #      2026-12-24 (docs/services/lg-tv.md, "WebOS Chromium").
-#   16. to 18. The install step of that browser against a stand-in of the
+#   16. to 19. The install step of that browser against a stand-in of the
 #      set's install service (the real one exists on the set alone: its first
 #      real run is the first bump of the pinned package), and the dashboard the
-#      hook asks for at the first run of a boot, once and not at a later run.
+#      hook asks for at the first run of a boot: again while no launcher of the
+#      browser is to be found, three times at the most, and nothing at a later
+#      run. That the hook makes no directory of the browser under /tmp: the
+#      launcher makes its own, and one made by root first stopped the browser
+#      (2026-12-25).
 {
   pkgs,
   ...
@@ -288,11 +292,11 @@ in
     # The second browser of the set, WebOS Chromium: the block of the hook after the first browser's (2026-12-24).
     # Its build opens no store of its home, so the hook keeps the authority in a store under the browser's data
     # directory and writes the flags file its launcher reads; the file sits in the app's directory, lasts over a restart of the set
-    # and is gone after an update of the app until the next run (a copy in /tmp is written for a start by hand).
+    # and is gone after an update of the app until the next run. Nothing of the browser is made under /tmp by the hook.
     browser2 = "/media/developer/apps/usr/palm/applications/io.github.sarahahzub.chromium"
     nssdb2 = browser2 + "/data/.pki/nssdb"
     flags_file = browser2 + "/browser.flags"
-    flags_copy = "/tmp/io.github.sarahahzub.chromium/browser.flags"
+    browser_tmp = "/tmp/io.github.sarahahzub.chromium"
     flags_want = "--neva-certificates-path=" + nssdb2 + " --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1"
 
     def second_fingerprint():
@@ -326,12 +330,14 @@ in
         assert owner == ["6650:5000"] * 3, owner
         assert flags_line() == flags_want, flags_line()
         assert machine.succeed("stat -c %a:%u:%g " + flags_file).strip() == "644:0:0", "the launcher must be able to read the file"
-        assert machine.succeed("cat " + flags_copy).strip() == flags_want, "the copy in /tmp"
+        assert machine.succeed("test ! -e " + browser_tmp + " && echo absent || echo there").strip() == "absent", (
+            "the hook made the directory of the browser under /tmp: the launcher makes its own, as the app's user"
+        )
         assert_log_clean()
 
     with subtest("12. a second start writes nothing into the store and writes a removed flags file again"):
         written = second_digests()
-        machine.succeed("rm " + flags_file + " " + flags_copy)
+        machine.succeed("rm " + flags_file)
         start_hook("sh")
         assert second_digests() == written, "the store changed at a start that had nothing to add"
         assert flags_line() == flags_want, flags_line()
@@ -399,13 +405,32 @@ in
         status, words = machine.execute("sh -s /tmp/gone.ipk 1.1.40 < " + share + "/install-browser.sh")
         assert status != 0 and "no package at /tmp/gone.ipk" in words, words
 
-    with subtest("18. at the first run of a boot the hook asks for the dashboard once, and at a later run for nothing"):
+    launches = "cat " + luna_log + " 2>/dev/null | grep -c 'com.webos.applicationManager/launch' || true"
+    machine.succeed("rm -f " + luna_log)
+
+    with subtest("18. at the first run of a boot with no launcher of the browser in sight the hook asks three times, at the most"):
         machine.succeed("rm -f /tmp/systemnix-hook-ran")
         start_hook("run-parts")
         machine.succeed("sleep 22")
-        launches = "cat " + luna_log + " 2>/dev/null | grep -c 'com.webos.applicationManager/launch' || true"
         assert machine.succeed(launches).strip() == "1", machine.succeed("cat " + luna_log)
         assert "https://tv.home.lan" in machine.succeed("grep 'com.webos.applicationManager/launch' " + luna_log)
+        machine.succeed("sleep 41")
+        assert machine.succeed(launches).strip() == "2", "the second ask is forty seconds after the first: " + machine.succeed(launches)
+        machine.succeed("sleep 42")
+        assert machine.succeed(launches).strip() == "3", "the third ask is eighty seconds after the first: " + machine.succeed(launches)
+        machine.succeed("sleep 50")
+        assert machine.succeed(launches).strip() == "3", "a fourth ask: " + machine.succeed(launches)
+
+    with subtest("19. a launcher of the browser that appears ends the asking, and a later run by hand asks for nothing"):
+        machine.succeed("rm -f /tmp/systemnix-hook-ran")
+        start_hook("run-parts")
+        machine.succeed("sleep 24")
+        machine.succeed("bash -c 'exec -a " + browser2 + "/bin/run sleep 300' > /dev/null 2>&1 &")
+        machine.succeed("sleep 12")
+        assert machine.succeed(launches).strip() == "1", machine.succeed("cat " + luna_log)
+        machine.succeed("pkill -f 'applications/io.github.sarahahzub.chromium/bin/run' || true")
+        machine.succeed("sleep 42")
+        assert machine.succeed(launches).strip() == "1", "asked again after the launcher was seen: " + machine.succeed(launches)
         start_hook("sh")
         machine.succeed("sleep 22")
         assert machine.succeed(launches).strip() == "1", "a run by hand asked for the dashboard again"
