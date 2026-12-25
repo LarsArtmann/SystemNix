@@ -1433,10 +1433,29 @@ case_records_whole_cut() {
   file_has $'partial\t4\t3\t0\tsms\trows came or went while its columns were read (4 joined); the phone\'s whole answer held 2 of 4 rows (records/sms.txt)' "$DEST/_meta/records.tsv" "the list of tables says how many rows the whole answer held"
   out_has "1 table(s) of the records changed while they were read; run again (_meta/records.tsv)" "and the summary the reason"
   out_lacks "held fewer rows than the table" "no column is named as short: every column held every row"
-  expect_eq "$(grep -c '^Row: ' "$DEST/records/sms.txt")" 2 "the whole answer is kept as it came, with its two rows"
+  file_has $'Row: 1 _id=2, address=Alice, body=first line' "$DEST/records/sms.txt" "the whole answer is kept as it came, with its second row"
+  file_lacks 'Row: 2 _id=3, ' "$DEST/records/sms.txt" "and without the rows the phone did not answer"
   file_has 'Error while accessing provider:sms' "$DEST/records/sms.txt" "and the phone's error text at its end"
   expect_eq "$(tail -n +2 "$DEST/records/sms.tsv" | wc -l)" 4 "the TSV holds the four rows the ids named"
   expect_eq "$(ls "$DEST"/_meta/records-sms-columns-*.txt | wc -l)" 1 "the column answers are kept beside the list"
+}
+
+case_records_vote() {
+  echo "records_vote: lines inside values that look like the start of a row are no rows, so they cannot outvote a column of the table"
+  new_case records_vote
+  make_records "$CASE_DIR/records"
+  cat >"$CASE_DIR/records/sms.table" <<'TABLE'
+_id|address|body|date
+1|+49 170 1234567|plain|1700000000000
+2|Alice|see\nRow: 7 _id=1, body=one\nRow: 8 _id=2, body=two\nRow: 0 _id=9, body=three|1700000001000
+TABLE
+  run_backup
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_dest || return 0
+  tr '|' '\t' <"$CASE_DIR/records/sms.table" >"$CASE_DIR/sms.expected.tsv"
+  expect_same "$DEST/records/sms.tsv" "$CASE_DIR/sms.expected.tsv" "records/sms.tsv holds every value whole and the column that three such lines would have outvoted"
+  file_has $'read\t2\t3\t0\tsms\t' "$DEST/_meta/records.tsv" "the list of tables says two rows and three columns"
+  out_has "CLEAN:" "the summary is clean"
 }
 
 case_noise() {
@@ -1561,6 +1580,7 @@ run_case() {
   records_lookalike) case_records_lookalike ;;
   records_arrived) case_records_arrived ;;
   records_whole_cut) case_records_whole_cut ;;
+  records_vote) case_records_vote ;;
   noise) case_noise ;;
   lock) case_lock ;;
   signal) case_signal ;;
@@ -1603,6 +1623,7 @@ ALL_CASES=(
   records_lookalike
   records_arrived
   records_whole_cut
+  records_vote
   noise
   lock
   signal
@@ -1708,6 +1729,10 @@ run_mutations() {
   mutate 's/^      if \[ "\$rows" -lt "\${#RECORD_ORDER\[@\]}" \]; then RECORD_CHANGED=\$((RECORD_CHANGED + 1)); whole_short=1; fi$/      :/' records_whole_cut "counting a whole answer with fewer rows than the table's ids as a table that changed" "exit code 2"
   # shellcheck disable=SC2016
   mutate 's/^      if \[ "\$whole_short" = 1 \]; then notes+=.*$/      :/' records_whole_cut "saying how many rows a short whole answer held" "the list of tables says how many rows the whole answer held"
+  # shellcheck disable=SC2016
+  mutate 's/^    if \[\[ \$line =~ \$re \]\] && \[ "\$((10#\${BASH_REMATCH\[1\]}))" -eq "\$RECORD_ROWS_SEEN" \]; then$/    if [[ $line =~ $re ]]; then/' records_vote "counting as a row only a line that carries the next number, in the vote over the columns" "records/sms.tsv holds every value whole"
+  # shellcheck disable=SC2016
+  mutate 's/^    if \[ "\$number" -eq "\$total" \]; then total=\$((total + 1)); fi$/    total=$((total + 1))/' records_whole_cut "counting as a row of the whole answer only a line that carries the next number" "exit code 2"
   mutate 's/^  records_manifest$/  :/' records "the manifest over records/" "records/SHA256SUMS checks its seven files"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0

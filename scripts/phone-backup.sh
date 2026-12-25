@@ -1800,8 +1800,9 @@ record_provider() {
         return 0
       fi
       record_read_columns "$RECORD_COLUMNS_FILE" "${columns[@]}"
-      # Fewer "Row" lines in the whole answer than the table has rows: a row
-      # came between the two, so that answer is not the table just read.
+      # Fewer rows in the whole answer than the table has: a row came between
+      # the two, or the phone ended that answer early, so it is not the
+      # table just read.
       if [ "$rows" -lt "${#RECORD_ORDER[@]}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); whole_short=1; fi
     else
       RECORD_CHANGED=0
