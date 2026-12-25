@@ -49,6 +49,7 @@ type settings struct {
 	fontFile     string
 	poll         time.Duration
 	weatherEvery time.Duration
+	quotasEvery  time.Duration
 	timeout      time.Duration
 	logFormat    string
 	checkConfig  bool
@@ -75,6 +76,7 @@ func parse(arguments []string, output io.Writer) (settings, error) {
 	flags.StringVar(&s.fontFile, "font-file", "", "a font file served to the page as /static/font.ttf")
 	flags.DurationVar(&s.poll, "poll", 2*time.Second, "how often Home Assistant is asked")
 	flags.DurationVar(&s.weatherEvery, "weather-every", 15*time.Minute, "how often the forecast is asked")
+	flags.DurationVar(&s.quotasEvery, "quotas-every", 30*time.Second, "how often the quota board is asked (the AI meter is asked at every poll)")
 	flags.DurationVar(&s.timeout, "timeout", 5*time.Second, "budget of one request to Home Assistant or the forecast")
 	flags.StringVar(&s.logFormat, "log-format", "text", "text or json")
 	flags.BoolVar(&s.checkConfig, "check-config", false, "check the layout file and exit")
@@ -143,10 +145,11 @@ func run(arguments []string) error {
 		}
 		forecaster = service
 	}
-	tracker := poller.New(assistant, forecaster, file, poller.Cadence{
+	tracker := poller.New(poller.Sources{Assistant: assistant, Forecast: forecaster}, file, poller.Cadence{
 		States:        s.poll,
 		Configuration: 12 * time.Hour,
 		Weather:       s.weatherEvery,
+		Quotas:        s.quotasEvery,
 		Timeout:       s.timeout,
 	}, logger)
 	// A signal stops the service: the poller ends on it, and so does every

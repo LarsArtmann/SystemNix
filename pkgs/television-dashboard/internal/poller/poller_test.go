@@ -106,10 +106,11 @@ func forecast() *fakeForecaster {
 func start(t *testing.T, assistant *fakeAssistant, forecaster Forecaster, layoutFile layout.Layout) (*Poller, *clock) {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	poller := New(assistant, forecaster, layoutFile, Cadence{
+	poller := New(Sources{Assistant: assistant, Forecast: forecaster}, layoutFile, Cadence{
 		States:        2 * time.Second,
 		Configuration: 12 * time.Hour,
 		Weather:       15 * time.Minute,
+		Quotas:        30 * time.Second,
 		Timeout:       5 * time.Second,
 		Retry:         time.Minute,
 	}, logger)
