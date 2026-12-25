@@ -18,12 +18,16 @@ The root is the one in trouble. `btrfs_health_critical` reads 1 (the unallocated
 
 | Tree | Logical | On disk | Note |
 | --- | --- | --- | --- |
-| `~/.cache` (`@cache-home`, no snapshots: a delete frees at once) | 335 GiB | 139 GiB (`compsize`, 43 percent: 80 GiB incompressible, 238 GiB at a quarter) | 20G on 2026-10-28, 119G on 2026-11-03, 190G on 2026-11-22 |
-| `@` everything else | 575 GiB | not measured as a whole | of which `/home/lars` 318G, `/var/lib` 188G, `/root` 43G |
-| `@home-hermes` (3 snapshots of its own) | 107 GiB | not measured | Hugging Face cache 31G, `go` 21G, venvs 19G, `go-build` 12G |
+| `~/.cache` (`@cache-home`, no snapshots: a delete frees at once) | 335 GiB | 139 GiB (43 percent: 80 GiB incompressible, 238 GiB at a quarter) | 20G on 2026-10-28, 119G on 2026-11-03, 190G on 2026-11-22 |
+| `@/home/lars` (in `@`, snapshotted) | 312 GiB | 214 GiB (68 percent) | `projects` shadow 132G, `.local` 77G, `tmp` shadow 25G, `go` 23G, `.config` 16G |
+| `@/var/lib` (in `@`, snapshotted) | 186 GiB | 159 GiB (85 percent) | `monitor365-server` 92 GiB on disk, the `clickhouse` shadow 27G, `private` 17G, `inboxclean` 15G, `media-atlas` 11G |
+| `/root` (in `@`) | 43 GiB | about 43 GiB (its trash is one uncompressed DuckDB file of 38.85 GiB) | `.debug` 2.8G |
+| `@home-hermes` (3 snapshots of its own) | 104 GiB | 57 GiB (54 percent) | Hugging Face cache 31G, `go` 21G, venvs 19G, `go-build` 12G |
 | daily snapshots | - | 2.30 and 3.52 GiB exclusive for those of 2026-12-23 and 24 | the one of 2026-12-21 (4.85 GiB) has rotated since; the two rescue copies were not measured |
 
-The logical sum (about 1,020 GiB) against 675 GiB on disk is compression and shared extents, and it is not even, so du figures must be read with the tree in mind: Go build caches compress to about a quarter (`go-build.backup` 49G logical is 13G on disk, `cv-go` 22G is 7.4G, the whole of `~/.cache` 319 GiB is 139 GiB), while databases do not (`/var/lib/monitor365-server` 101G logical is 92G on disk; `/var/lib/media-atlas` 11G is 11G; `/var/lib/inboxclean` 15G is 10G). A du figure for a cache overstates what its delete frees by about four; for a database it is close to it.
+Those four trees are 569 of the 675 GiB on the device. The rest is metadata (about 18 GiB), the snapshots, `/var/cache` (8G), the `journal` shadow (6.5G) and about 20 GiB this ledger does not name.
+
+The logical sum (about 1,020 GiB) against 675 GiB on disk is compression and shared extents, and it is not even, so du figures must be read with the tree in mind: Go build caches compress to about a quarter (`go-build.backup` 49G logical is 13G on disk, `cv-go` 22G is 7.4G, the whole of `~/.cache` 319 GiB is 139 GiB), while databases do not (`/var/lib/monitor365-server` 101G logical is 92G on disk; `/var/lib/media-atlas` 11G is 11G; `/var/lib/inboxclean` 15G is 10G).
 
 Inside `~/.cache` (3,910 top-level entries on 2026-12-25; a day earlier 1,931 of the 3,870 were born in December and 1,471 in November). The largest: `go-build.backup` 51G and `go-mod.backup` 8.7G (copies of the Go caches born on 2026-12-01, while the live `GOCACHE` and `GOMODCACHE` are on `/mnt/buildcache`; no status report names them), `cv-go` 23G (2026-11-30), `m365fix` 22G (2026-10-29, the `legacy.duckdb` of a `[decision]` row), its own trash `.Trash-1000` 20G (830 entries, 2026-12-20 to 25), `uv` 11G, then session scratch such as `systemnix-forensics`, `gc-tc-fresh`, `vast-ai-benchmark`, `go-apps-merge`, `go-appkit`, `tq-discordsync-backup`. By the entry's own modification time, 27.5 GiB were untouched for 60 days or more, 29.5 GiB for 45 to 59 days and 8.0 GiB for 30 to 44 days: about 65 GiB of scratch nobody has touched for a month, 203 GiB for two weeks.
 
@@ -74,19 +78,19 @@ The storage collector keeps about 1.6 days locally (six files of 10 MB), so the 
 
 | Rank | Action | Frees about | When | Risk |
 | --- | --- | --- | --- | --- |
-| 1 | Purge `~/.cache/.Trash-1000` and `~/.local/share/Trash` (17G is the interrupted `pdg-cache` purge) | 37 GiB | at once | none: already in the trash |
-| 2 | Delete `~/.cache/go-build.backup` and `go-mod.backup` after one look at what they are | 22 GiB on disk (60G logical) | at once | none: the live caches are on `/mnt/buildcache` |
-| 3 | Decide a retention for `~/.cache` scratch (30 days frees about 65 GiB logical; 14 days about 203) and the fate of `cv-go`, `m365fix` | 65 to 200 GiB logical | at once | the evidence of old sessions goes; owner's window |
+| 1 | Purge `~/.cache/.Trash-1000` and `~/.local/share/Trash` (17G is the interrupted `pdg-cache` purge) | 20 to 37 GiB (on-disk size not measured) | at once | none: already in the trash |
+| 2 | Delete `~/.cache/go-build.backup` and `go-mod.backup` after one look at what they are | 15 to 22 GiB on disk (60G logical) | at once | none: the live caches are on `/mnt/buildcache` |
+| 3 | Decide a retention for `~/.cache` scratch (30 days frees about 65 GiB logical, 14 days about 203; at the cache's 43 percent that is 28 and 87 on disk) and the fate of `cv-go`, `m365fix` | 28 to 97 GiB on disk | at once | the evidence of old sessions goes; owner's window |
 | 4 | Empty root's trash and delete `monitor365.duckdb.pre-shrink` (its exports landed on 2026-11-13) | 78 GiB | three days (the snapshots of 2026-12-23 and 24 pin them) | none known |
-| 5 | Phase F of the Samsung move: diff each shadow against its live subvolume, then delete the six shadows | 100 to 200 GiB | three days | needs the diff; `~/tmp` holds 251,010 entries of 2026-11-02 to 07 |
-| 6 | monitor365: a checkpoint or restart for the 8.76 GiB WAL of media-atlas, the relocation decision, a retention for the screenshots | 50 to 90 GiB | three days | service state; owner's decision |
+| 5 | Phase F of the Samsung move: diff each shadow against its live subvolume, then delete the six shadows | about 200 GiB logical, less on disk (source trees compress; the ClickHouse parts do not) | three days | needs the diff; `~/tmp` holds 251,010 entries of 2026-11-02 to 07 |
+| 6 | monitor365: a checkpoint or restart for the 8.76 GiB WAL of media-atlas, the relocation decision, a retention for the screenshots | 35 to 50 GiB (WAL 8.8, archives about 15, screenshots 24) | three days | service state; owner's decision |
 | 7 | Structural: move `@cache-home` to the Samsung (doctrine C) or give the scratch a sweeper; fix the guard's target and the gatus pattern | stops the refill | a deploy | the two fixes are queue rows |
 
-Ranks 1, 2 and 4 alone take the root from 674G to about 560G (84 percent by df) without touching anything that is read.
+Ranks 1, 2 and 4 together free about 120 GiB on disk and take the root from 674G to about 555G (79 percent by df) without touching anything that is read. With ranks 3 and 5 it leaves the ninety percent range altogether.
 
 ## g. Not verified, and the limits of this report
 
-- Per-tree on-disk sizes exist only for the six trees named in section b; the others are logical. A unit is measuring the rest tree by tree (`~/.cache/disk-space/ledger-*.txt`); its figures are not in this report.
+- On-disk sizes are measured for the four trees of section b and for six service and cache directories; the subtrees inside them (the `~/projects` shadow, `~/.local`, the `clickhouse` shadow) are being measured tree by tree by a unit (`~/.cache/disk-space/sub-*.txt`) and its figures are not in this report.
 - What freed 10 GiB on the root between 2026-12-23 23:57 and 01:54 CET and 6.8 GiB between 2026-12-24 23:21 and 01:18, and what deleted 160 GiB on the Samsung at 01:15 on 2026-12-24, is not established.
 - The rescue snapshots' exclusive sizes were not measured (a walk over them did not finish in twenty minutes on 2026-12-24).
 - `/data/docker` and `/data/containers` are unreadable as the user and were not sized (about 15G by the last record).
