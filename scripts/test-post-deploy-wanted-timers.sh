@@ -58,21 +58,21 @@ wanted_timers_verdicts "$scratch/states" >"$verdicts" || fail "the verdict table
 printf 'a.timer%sactive%s%s\nb.timer%sinactive%sTue 2026-12-22 07:21:41 CET%s/run/current-system/sw/bin/systemctl stop b.timer\n' \
   "$tab" "$tab" "$tab" "$tab" "$tab" "$tab" >"$scratch/states"
 wanted_timers_verdicts "$scratch/states" >"$verdicts" || fail "the verdict table failed on a stopped timer"
-grep -q "^WARN${tab}timer b.timer - inactive since Tue 2026-12-22 07:21:41 CET (stopped by hand: /run/current-system/sw/bin/systemctl stop b.timer); " "$verdicts" \
-  || fail "a stopped timer is not named with its time and its stop command: $(cat "$verdicts")"
+grep -q "^WARN${tab}timer b.timer - inactive since Tue 2026-12-22 07:21:41 CET (stopped by hand: /run/current-system/sw/bin/systemctl stop b.timer); " "$verdicts" ||
+  fail "a stopped timer is not named with its time and its stop command: $(cat "$verdicts")"
 grep -q '(systemctl start b.timer)$' "$verdicts" || fail "the warning does not name how the timer is started again: $(cat "$verdicts")"
 [ "$(wc -l <"$verdicts")" -eq 1 ] || fail "a stopped timer beside an active one gave $(wc -l <"$verdicts") lines, want the one WARN: $(cat "$verdicts")"
 if grep -q '^FAIL' "$verdicts"; then fail "a stopped timer is a FAIL: it must never fail a deploy"; fi
 
 printf 'c.timer%sfailed%sWed 2026-12-23 01:02:03 CET%s\n' "$tab" "$tab" "$tab" >"$scratch/states"
 wanted_timers_verdicts "$scratch/states" >"$verdicts" || fail "the verdict table failed on a failed timer"
-grep -q "^WARN${tab}timer c.timer - failed since Wed 2026-12-23 01:02:03 CET (no stop command in the sudo journal around then" "$verdicts" \
-  || fail "a failed timer without a stop command is not said so: $(cat "$verdicts")"
+grep -q "^WARN${tab}timer c.timer - failed since Wed 2026-12-23 01:02:03 CET (no stop command in the sudo journal around then" "$verdicts" ||
+  fail "a failed timer without a stop command is not said so: $(cat "$verdicts")"
 
 printf 'a.timer%sactive%s%s\nboot-metrics-emit.timer%sinactive%sTue 2026-12-22 07:21:41 CET%s\n' "$tab" "$tab" "$tab" "$tab" "$tab" "$tab" >"$scratch/states"
 wanted_timers_verdicts "$scratch/states" >"$verdicts" || fail "the verdict table failed on a timer that stops itself"
-[ "$(cat "$verdicts")" = "PASS${tab}wanted timers - 2 timer(s) the generation wants are active (1 inactive by design)" ] \
-  || fail "a timer that stops itself was not passed over: $(cat "$verdicts")"
+[ "$(cat "$verdicts")" = "PASS${tab}wanted timers - 2 timer(s) the generation wants are active (1 inactive by design)" ] ||
+  fail "a timer that stops itself was not passed over: $(cat "$verdicts")"
 
 printf 'a.timer%sunread%s%s\nb.timer%sactive%s%s\n' "$tab" "$tab" "$tab" "$tab" "$tab" "$tab" >"$scratch/states"
 wanted_timers_verdicts "$scratch/states" >"$verdicts" || fail "the verdict table failed on an unread timer"
@@ -102,25 +102,25 @@ reads="$scratch/journal-reads"
 : >"$reads"
 systemctl() {
   case "$1 ${2:-} ${3:-}" in
-    "is-active timers.target " | "is-active multi-user.target " | "is-active x.service ") echo active ;;
-    "is-active unreached.target ") echo inactive ;;
-    "is-active a.timer " | "is-active d.timer ") echo active ;;
-    "is-active b.timer ") echo inactive ;;
-    "is-active c.timer ") return 1 ;;
-    "show b.timer -p")
-      [ "${4:-}" = InactiveEnterTimestamp ] || return 1
-      echo "Tue 2026-12-22 07:21:41 CET"
-      ;;
-    *) return 1 ;;
+  "is-active timers.target " | "is-active multi-user.target " | "is-active x.service ") echo active ;;
+  "is-active unreached.target ") echo inactive ;;
+  "is-active a.timer " | "is-active d.timer ") echo active ;;
+  "is-active b.timer ") echo inactive ;;
+  "is-active c.timer ") return 1 ;;
+  "show b.timer -p")
+    [ "${4:-}" = InactiveEnterTimestamp ] || return 1
+    echo "Tue 2026-12-22 07:21:41 CET"
+    ;;
+  *) return 1 ;;
   esac
 }
 journalctl() {
   echo read >>"$reads"
   case " $* " in
-    *" --since 2026-12-22 07:21:39 --until 2026-12-22 07:21:46 "*)
-      echo "2026-12-22T07:21:41+01:00 evo-x2 sudo[3851387]:     lars : PWD=/home/lars/projects/SystemNix ; USER=root ; COMMAND=/run/current-system/sw/bin/systemctl stop b.timer"
-      ;;
-    *) return 1 ;;
+  *" --since 2026-12-22 07:21:39 --until 2026-12-22 07:21:46 "*)
+    echo "2026-12-22T07:21:41+01:00 evo-x2 sudo[3851387]:     lars : PWD=/home/lars/projects/SystemNix ; USER=root ; COMMAND=/run/current-system/sw/bin/systemctl stop b.timer"
+    ;;
+  *) return 1 ;;
   esac
 }
 export WANTED_TIMERS_ROOT="$scratch/tree"
@@ -143,8 +143,8 @@ journalctl() {
   set -euo pipefail
   wanted_timers_states
 ) >"$states_file" || fail "the collector did not survive a journal read without a match"
-grep -q "^b.timer${tab}inactive${tab}Tue 2026-12-22 07:21:41 CET${tab}$" "$states_file" \
-  || fail "a journal without the stop line left another line than an empty stopper: $(cat "$states_file")"
+grep -q "^b.timer${tab}inactive${tab}Tue 2026-12-22 07:21:41 CET${tab}$" "$states_file" ||
+  fail "a journal without the stop line left another line than an empty stopper: $(cat "$states_file")"
 
 # ── Leg D: the section prints the verdicts through the report helpers ──
 report_pass() { echo "PASS $1"; }
@@ -164,10 +164,10 @@ if grep -q '^PASS' <<<"$section_out"; then fail "the section printed a PASS besi
 # shellcheck disable=SC2329  # the library under test is what calls this stand-in
 systemctl() {
   case "$1 ${2:-} ${3:-}" in
-    "is-active timers.target " | "is-active multi-user.target " | "is-active x.service ") echo active ;;
-    "is-active unreached.target ") echo inactive ;;
-    "is-active "*.timer" ") echo active ;;
-    *) return 1 ;;
+  "is-active timers.target " | "is-active multi-user.target " | "is-active x.service ") echo active ;;
+  "is-active unreached.target ") echo inactive ;;
+  "is-active "*.timer" ") echo active ;;
+  *) return 1 ;;
   esac
 }
 section_out="$(
@@ -185,13 +185,13 @@ if cmp -s "$LIB" "$scratch/lib-mutated.sh"; then
 fi
 systemctl() {
   case "$1 ${2:-} ${3:-}" in
-    "is-active timers.target " | "is-active multi-user.target " | "is-active x.service ") echo active ;;
-    "is-active unreached.target ") echo inactive ;;
-    "is-active a.timer " | "is-active d.timer ") echo active ;;
-    "is-active b.timer ") echo inactive ;;
-    "is-active c.timer ") return 1 ;;
-    "show b.timer -p") echo "Tue 2026-12-22 07:21:41 CET" ;;
-    *) return 1 ;;
+  "is-active timers.target " | "is-active multi-user.target " | "is-active x.service ") echo active ;;
+  "is-active unreached.target ") echo inactive ;;
+  "is-active a.timer " | "is-active d.timer ") echo active ;;
+  "is-active b.timer ") echo inactive ;;
+  "is-active c.timer ") return 1 ;;
+  "show b.timer -p") echo "Tue 2026-12-22 07:21:41 CET" ;;
+  *) return 1 ;;
   esac
 }
 journalctl() { return 1; }

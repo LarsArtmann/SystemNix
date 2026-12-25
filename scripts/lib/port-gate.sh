@@ -78,8 +78,8 @@ port_gate_unit() {
   [ -n "$path" ] || return 0
   seg="${path##*/}"
   case "$seg" in
-    "" | "-" | init.scope | user.slice | user-*.slice | user@*.service | -.slice) return 0 ;;
-    *) printf '%s\n' "$seg" ;;
+  "" | "-" | init.scope | user.slice | user-*.slice | user@*.service | -.slice) return 0 ;;
+  *) printf '%s\n' "$seg" ;;
   esac
 }
 
@@ -111,8 +111,8 @@ port_gate_cgroup_path() {
 # transient (live, 2026-12-20: all 41 deployed services read "no unit").
 port_gate_manager() {
   case "$(port_gate_cgroup_path "$1")" in
-    /user.slice/*) printf 'user\n' ;;
-    *) printf 'system\n' ;;
+  /user.slice/*) printf 'user\n' ;;
+  *) printf 'system\n' ;;
   esac
 }
 
@@ -154,21 +154,21 @@ port_gate_declared() {
     ${PORT_GATE_USER_UNITS:-${PORT_GATE_UNIT_ROOT:-${HOME:-/root}}/.config/systemd/user /etc/systemd/user /run/current-system/etc/systemd/user}; do
     if [ "$kind" = system ]; then
       case "$dir" in
-        # A system unit is declared in the system directory alone.
-        */systemd/user) continue ;;
+      # A system unit is declared in the system directory alone.
+      */systemd/user) continue ;;
       esac
     else
       case "$dir" in
-        */systemd/user) ;;
-        *) continue ;;
+      */systemd/user) ;;
+      *) continue ;;
       esac
     fi
     if [ -e "$dir/$unit" ]; then return 0; fi
     case "$unit" in
-      *@*)
-        tmpl="${unit%%@*}@.${unit##*.}"
-        [ -e "$dir/$tmpl" ] && return 0
-        ;;
+    *@*)
+      tmpl="${unit%%@*}@.${unit##*.}"
+      [ -e "$dir/$tmpl" ] && return 0
+      ;;
     esac
   done
   return 1
@@ -178,8 +178,8 @@ port_gate_allowed() {
   # An empty name (a process in no unit) matches no allowlist entry.
   [ -n "$1" ] || return 1
   case " ${PREDEPLOY_PORT_GATE_ALLOW:-${PORT_GATE_ALLOW:-}} " in
-    *" $1 "*) return 0 ;;
-    *) return 1 ;;
+  *" $1 "*) return 0 ;;
+  *) return 1 ;;
   esac
 }
 
@@ -221,30 +221,30 @@ port_gate_verdict() {
   while IFS='|' read -r kind hun pid uid; do
     [ -n "$kind" ] || continue
     case "$kind" in
-      unknown)
-        unknown=$((unknown + 1))
-        ;;
-      gone)
-        gone=$((gone + 1))
-        ;;
-      systemd)
-        if port_gate_socket_listening "$port"; then
-          good="${good:+$good; }systemd (a socket unit listens on $port)"
-        else
-          bad="${bad:+$bad; }PID 1, and no socket unit of this configuration listens on $port"
-        fi
-        ;;
-      *)
-        if port_gate_allowed "$hun"; then
-          good="${good:+$good; }${hun:-pid $pid} (allowed by PREDEPLOY_PORT_GATE_ALLOW)"
-        elif [ -z "$hun" ]; then
-          bad="${bad:+$bad; }pid $pid (uid $uid), a process in no unit"
-        elif port_gate_declared "$hun" "$kind"; then
-          good="${good:+$good; }$hun"
-        else
-          bad="${bad:+$bad; }$hun (a transient $kind unit: no unit file declares it)"
-        fi
-        ;;
+    unknown)
+      unknown=$((unknown + 1))
+      ;;
+    gone)
+      gone=$((gone + 1))
+      ;;
+    systemd)
+      if port_gate_socket_listening "$port"; then
+        good="${good:+$good; }systemd (a socket unit listens on $port)"
+      else
+        bad="${bad:+$bad; }PID 1, and no socket unit of this configuration listens on $port"
+      fi
+      ;;
+    *)
+      if port_gate_allowed "$hun"; then
+        good="${good:+$good; }${hun:-pid $pid} (allowed by PREDEPLOY_PORT_GATE_ALLOW)"
+      elif [ -z "$hun" ]; then
+        bad="${bad:+$bad; }pid $pid (uid $uid), a process in no unit"
+      elif port_gate_declared "$hun" "$kind"; then
+        good="${good:+$good; }$hun"
+      else
+        bad="${bad:+$bad; }$hun (a transient $kind unit: no unit file declares it)"
+      fi
+      ;;
     esac
   done <<<"$holders"
   if [ -n "$bad" ]; then
@@ -270,7 +270,7 @@ port_gate_run() {
   while IFS=$'\t' read -r port name unit; do
     [ -n "$port" ] || continue
     case "$seen" in
-      *" $port "*) continue ;;
+    *" $port "*) continue ;;
     esac
     seen="$seen$port "
     total=$((total + 1))
@@ -279,18 +279,18 @@ port_gate_run() {
     v="${verdict%%$'\t'*}"
     msg="${verdict#*$'\t'}"
     case "$v" in
-      PASS)
-        if [ -z "$holders" ]; then free=$((free + 1)); else held=$((held + 1)); fi
-        [ "${PORT_GATE_VERBOSE:-0}" = 1 ] && pass "$msg"
-        ;;
-      WARN)
-        warns=$((warns + 1))
-        warn "$msg"
-        ;;
-      FAIL)
-        failures=$((failures + 1))
-        fail "$msg"
-        ;;
+    PASS)
+      if [ -z "$holders" ]; then free=$((free + 1)); else held=$((held + 1)); fi
+      [ "${PORT_GATE_VERBOSE:-0}" = 1 ] && pass "$msg"
+      ;;
+    WARN)
+      warns=$((warns + 1))
+      warn "$msg"
+      ;;
+    FAIL)
+      failures=$((failures + 1))
+      fail "$msg"
+      ;;
     esac
   done < <(jq -r '.ports[] | [.port, .name, .unit] | @tsv' "$json")
   if [ "$total" -eq 0 ]; then

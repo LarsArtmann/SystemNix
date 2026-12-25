@@ -108,7 +108,8 @@ field() { printf '%s' "$reply" | jq -r "$1" 2>/dev/null || true; }
 read_entity() {
   api GET "/api/states/$1"
   [ "$http" = 200 ] || {
-    entity_state=""; return 0
+    entity_state=""
+    return 0
   }
   entity_state="$(field .state)"
 }
@@ -203,7 +204,8 @@ wait_state() {
     read_entity "input_select.${person}_sleep"
     current=$entity_state
     if [ "$current" = "$wanted" ]; then
-      reached="$(seconds "$(field .last_changed)")"; return 0
+      reached="$(seconds "$(field .last_changed)")"
+      return 0
     fi
     [ "$(date +%s)" -lt "$deadline" ] || break
     sleep 2
@@ -253,7 +255,8 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   }
   body="$(curl -s --max-time 10 "$base/api/onboarding" || true)"
   case "$body" in *'"step"'*)
-    ready=yes; break
+    ready=yes
+    break
     ;;
   esac
   sleep 3

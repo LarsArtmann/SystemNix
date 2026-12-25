@@ -371,7 +371,10 @@ selftest() {
   mkdir -p "$st" "$st2"
   check() {
     local name=$1 want=$2 got=$3
-    if [ "$want" = "$got" ]; then echo "leg $name: OK"; else echo "leg $name: FAIL (want '$want', got '$got')"; rc=1; fi
+    if [ "$want" = "$got" ]; then echo "leg $name: OK"; else
+      echo "leg $name: FAIL (want '$want', got '$got')"
+      rc=1
+    fi
   }
   run() {
     r=0

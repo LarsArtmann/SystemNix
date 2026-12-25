@@ -58,43 +58,43 @@ mode="$1"
 shift
 
 case "$mode" in
-  check)
-    [ "$#" -ge 3 ] || usage
-    stage="$1"
-    wait="$2"
-    shift 2
-    stamp="$stage/.import.sha256"
-    current="$(checksums "$stage" "$@")"
-    if [ -f "$stamp" ] && [ "$current" = "$(cat "$stamp")" ]; then
-      echo "bank-sync-qonto-import: the staged CSVs are byte-identical to the last complete import ($stamp); nothing to import"
-      SKIPPED=1
-      exit 1
+check)
+  [ "$#" -ge 3 ] || usage
+  stage="$1"
+  wait="$2"
+  shift 2
+  stamp="$stage/.import.sha256"
+  current="$(checksums "$stage" "$@")"
+  if [ -f "$stamp" ] && [ "$current" = "$(cat "$stamp")" ]; then
+    echo "bank-sync-qonto-import: the staged CSVs are byte-identical to the last complete import ($stamp); nothing to import"
+    SKIPPED=1
+    exit 1
+  fi
+  for _ in $(seq 1 "$wait"); do
+    if systemctl is-active --quiet bank-sync.service; then
+      echo "bank-sync-qonto-import: the staged CSVs changed or were never imported, and bank-sync.service is active; importing"
+      exit 0
     fi
-    for _ in $(seq 1 "$wait"); do
-      if systemctl is-active --quiet bank-sync.service; then
-        echo "bank-sync-qonto-import: the staged CSVs changed or were never imported, and bank-sync.service is active; importing"
-        exit 0
-      fi
-      sleep 1
-    done
-    echo "bank-sync-qonto-import: bank-sync.service did not reach active within ${wait}s; its startup preflight may hold the database, so nothing is imported; the timer runs this again" >&2
+    sleep 1
+  done
+  echo "bank-sync-qonto-import: bank-sync.service did not reach active within ${wait}s; its startup preflight may hold the database, so nothing is imported; the timer runs this again" >&2
+  exit 255
+  ;;
+stamp)
+  [ "$#" -ge 2 ] || usage
+  stage="$1"
+  shift
+  # The directory must belong to this user (the stage unit hands it over):
+  # the first timer run on 2026-12-20 met a root-owned one and failed.
+  if [ ! -w "$stage" ]; then
+    echo "bank-sync-qonto-import-gate: cannot write $stage as $(id -un); the stamp stays unwritten and the next timer run imports again. bank-sync-qonto-stage.service hands the directory to bank-sync" >&2
     exit 255
-    ;;
-  stamp)
-    [ "$#" -ge 2 ] || usage
-    stage="$1"
-    shift
-    # The directory must belong to this user (the stage unit hands it over):
-    # the first timer run on 2026-12-20 met a root-owned one and failed.
-    if [ ! -w "$stage" ]; then
-      echo "bank-sync-qonto-import-gate: cannot write $stage as $(id -un); the stamp stays unwritten and the next timer run imports again. bank-sync-qonto-stage.service hands the directory to bank-sync" >&2
-      exit 255
-    fi
-    checksums "$stage" "$@" >"$stage/.import.sha256.new"
-    mv "$stage/.import.sha256.new" "$stage/.import.sha256"
-    echo "bank-sync-qonto-import: every staged CSV imported; stamp $stage/.import.sha256 written"
-    ;;
-  *)
-    usage
-    ;;
+  fi
+  checksums "$stage" "$@" >"$stage/.import.sha256.new"
+  mv "$stage/.import.sha256.new" "$stage/.import.sha256"
+  echo "bank-sync-qonto-import: every staged CSV imported; stamp $stage/.import.sha256 written"
+  ;;
+*)
+  usage
+  ;;
 esac

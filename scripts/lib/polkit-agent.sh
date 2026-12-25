@@ -50,16 +50,16 @@ polkit_agent_state() {
   rc=0
   detail="$(XDG_RUNTIME_DIR="$runtime" systemctl --user is-active graphical-session.target 2>/dev/null)" || rc=$?
   case "$rc" in
-    0) ;;
-    3)
-      POLKIT_AGENT_STATE=no-session
-      return 0
-      ;;
-    *)
-      POLKIT_AGENT_DETAIL="graphical-session.target unreadable (${detail:-no answer}, rc $rc)"
-      POLKIT_AGENT_STATE=error
-      return 0
-      ;;
+  0) ;;
+  3)
+    POLKIT_AGENT_STATE=no-session
+    return 0
+    ;;
+  *)
+    POLKIT_AGENT_DETAIL="graphical-session.target unreadable (${detail:-no answer}, rc $rc)"
+    POLKIT_AGENT_STATE=error
+    return 0
+    ;;
   esac
   if [ ! -r "$contract" ]; then
     POLKIT_AGENT_STATE=undeclared
@@ -67,10 +67,10 @@ polkit_agent_state() {
   fi
   unit="$(sed -n '1p' "$contract" 2>/dev/null || true)"
   case "$unit" in
-    '' | *[![:alnum:]_.@-]*)
-      POLKIT_AGENT_STATE=undeclared
-      return 0
-      ;;
+  '' | *[![:alnum:]_.@-]*)
+    POLKIT_AGENT_STATE=undeclared
+    return 0
+    ;;
   esac
   # shellcheck disable=SC2034  # the three are the answer for the caller
   POLKIT_AGENT_UNIT="$unit"

@@ -426,7 +426,7 @@ runner_out HY_UNIT_ENABLED=yes HY_NOW="$NOW" HY_SERVER_STATE=inactive HY_WEB_STA
   HY_METRICS_FILE="$scratch/not-there" HY_BACKUP_DIR="$scratch/first-night" HY_BACKUP_ENABLED=yes
 out="$(runner_text)"
 [ "$RUNNER_RC" = 1 ] || fail "the section-only runner on a dead host exited $RUNNER_RC (a FAIL must exit 1): $out"
-case "$out" in *'command not found'*|*'unbound variable'*) fail "the section-only runner broke on the entry point: $out" ;; esac
+case "$out" in *'command not found'* | *'unbound variable'*) fail "the section-only runner broke on the entry point: $out" ;; esac
 [ "$(printf '%s\n' "$out" | grep -c '^FAIL Hydra ')" -ge 4 ] || fail "the section-only runner on a dead host reported fewer than four FAILs: $out"
 case "$out" in *'FAIL: '*"  SKIP: "*) ;; *) fail "the section-only runner on a dead host printed no summary: $out" ;; esac
 

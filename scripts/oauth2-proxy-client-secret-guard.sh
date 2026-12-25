@@ -48,9 +48,9 @@ check() {
   fi
   last=$(last_byte "$file")
   case "$last" in
-    09 | 0a | 0b | 0c | 0d | 20)
-      fail "the client secret credential ends in a whitespace byte (0x$last), and oauth2-proxy sends a credential's bytes as they are: Pocket ID answers invalid_client at the token exchange, the error page of every forward-auth vHost (2026-12-23). A client secret file holds exactly the secret. Fix: pocket-id-provision trims a trailing newline from its secret files when it starts, so restart it and then this unit; any other trailing byte is removed by hand in /var/lib/pocket-id/client-secrets/oauth2-proxy. Runbook: $RUNBOOK"
-      ;;
+  09 | 0a | 0b | 0c | 0d | 20)
+    fail "the client secret credential ends in a whitespace byte (0x$last), and oauth2-proxy sends a credential's bytes as they are: Pocket ID answers invalid_client at the token exchange, the error page of every forward-auth vHost (2026-12-23). A client secret file holds exactly the secret. Fix: pocket-id-provision trims a trailing newline from its secret files when it starts, so restart it and then this unit; any other trailing byte is removed by hand in /var/lib/pocket-id/client-secrets/oauth2-proxy. Runbook: $RUNBOOK"
+    ;;
   esac
   echo "oauth2-proxy: client secret credential holds $(stat -c %s -- "$file") bytes and no trailing whitespace"
 }
@@ -108,7 +108,10 @@ if [ "${1:-}" = "selftest" ]; then
   [ ! -s "$scratch/err" ] || selftest_fail "the pass prints to stderr: $(cat "$scratch/err")"
 
   rc=0
-  (unset CREDENTIALS_DIRECTORY; exec bash "$0") 2>"$scratch/env.err" || rc=$?
+  (
+    unset CREDENTIALS_DIRECTORY
+    exec bash "$0"
+  ) 2>"$scratch/env.err" || rc=$?
   [ "$rc" -eq 1 ] || selftest_fail "without CREDENTIALS_DIRECTORY the check must exit 1, got $rc"
   grep -q 'CREDENTIALS_DIRECTORY' "$scratch/env.err" || selftest_fail "the message does not name the missing variable"
 

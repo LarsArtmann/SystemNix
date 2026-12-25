@@ -39,7 +39,11 @@ for _ in $(seq 1 40); do
   [ "$(grep -c listening "$W/fake.log" || true)" = 2 ] && break
   sleep 0.25
 done
-[ "$(grep -c listening "$W/fake.log" || true)" = 2 ] || { echo "fake servers did not start"; cat "$W/fake.log"; exit 1; }
+[ "$(grep -c listening "$W/fake.log" || true)" = 2 ] || {
+  echo "fake servers did not start"
+  cat "$W/fake.log"
+  exit 1
+}
 
 mkdir -m 700 "$W/profile"
 base="http://127.0.0.2:$P1"

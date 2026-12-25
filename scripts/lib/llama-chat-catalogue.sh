@@ -162,7 +162,7 @@ check_llama_chat_catalogue() {
 
   if [ -n "$missing" ]; then
     report_fail "llama-chat router - preset model(s) absent from /v1/models:$missing"
-  elif [ -n "${blind// }" ]; then
+  elif [ -n "${blind// /}" ]; then
     report_fail "llama-chat router - model(s) listed text-only beside a projector: $blind (the unit started without mounting it: its ExecStartPre's lines in journalctl -u llama-chat -n 30; lib/llama-mmproj.nix)"
   elif [ -n "$preload" ]; then
     report_fail "llama-chat router - the preset asks for a load at start ($preload): the router must start weightless"

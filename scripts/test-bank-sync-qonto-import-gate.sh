@@ -33,15 +33,15 @@ POLLS=0
 systemctl() {
   POLLS=$((POLLS + 1))
   case "${STUB_ACTIVE:-yes}" in
-    yes) return 0 ;;
-    no) return 3 ;;
-    after=*)
-      if [ "$POLLS" -ge "${STUB_ACTIVE#after=}" ]; then return 0; else return 3; fi
-      ;;
-    never-called)
-      echo "SELFTEST FAIL: the daemon was asked although the stamp says skip" >&2
-      exit 99
-      ;;
+  yes) return 0 ;;
+  no) return 3 ;;
+  after=*)
+    if [ "$POLLS" -ge "${STUB_ACTIVE#after=}" ]; then return 0; else return 3; fi
+    ;;
+  never-called)
+    echo "SELFTEST FAIL: the daemon was asked although the stamp says skip" >&2
+    exit 99
+    ;;
   esac
 }
 export -f systemctl

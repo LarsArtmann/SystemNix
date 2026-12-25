@@ -40,14 +40,35 @@ loop_seconds=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --resolvers) resolvers="${2:-}"; shift 2 ;;
-    --types) types="${2:-}"; shift 2 ;;
-    --names) names="${2:-}"; shift 2 ;;
-    --names-from-manifest) use_manifest=true; shift ;;
-    --manifest) MANIFEST_PATH="${2:-}"; shift 2 ;;
-    --loop) loop_seconds="${2:-0}"; shift 2 ;;
-    -h | --help) usage ;;
-    *) printf 'unknown argument: %s\n\n' "$1" >&2; usage ;;
+  --resolvers)
+    resolvers="${2:-}"
+    shift 2
+    ;;
+  --types)
+    types="${2:-}"
+    shift 2
+    ;;
+  --names)
+    names="${2:-}"
+    shift 2
+    ;;
+  --names-from-manifest)
+    use_manifest=true
+    shift
+    ;;
+  --manifest)
+    MANIFEST_PATH="${2:-}"
+    shift 2
+    ;;
+  --loop)
+    loop_seconds="${2:-0}"
+    shift 2
+    ;;
+  -h | --help) usage ;;
+  *)
+    printf 'unknown argument: %s\n\n' "$1" >&2
+    usage
+    ;;
   esac
 done
 

@@ -20,8 +20,14 @@ trap 'rm -rf "$WORK"' EXIT
 
 pass=0
 fail=0
-ok() { pass=$((pass + 1)); printf 'PASS: %s\n' "$*"; }
-bad() { fail=$((fail + 1)); printf 'FAIL: %s\n' "$*"; }
+ok() {
+  pass=$((pass + 1))
+  printf 'PASS: %s\n' "$*"
+}
+bad() {
+  fail=$((fail + 1))
+  printf 'FAIL: %s\n' "$*"
+}
 count_of() { grep -o "$1" | wc -l; }
 
 # Fake dig: the answer follows the name and the query type, so every

@@ -403,23 +403,42 @@ declare -A SIDE=()
 
 main() {
   case ${1:-} in
-    --help | -h) usage ;;
-    --iso-epoch)
-      [ $# -ge 2 ] || die "usage: $0 --iso-epoch <timestamp>"
-      awk -v s="$2" "${AWK_FUNCS}"'BEGIN { print iso_epoch(s) }'
-      exit 0
-      ;;
+  --help | -h) usage ;;
+  --iso-epoch)
+    [ $# -ge 2 ] || die "usage: $0 --iso-epoch <timestamp>"
+    awk -v s="$2" "${AWK_FUNCS}"'BEGIN { print iso_epoch(s) }'
+    exit 0
+    ;;
   esac
   local root="" src=auto tol=1 gstol=0.0001 report="" no_report=0
   while [ $# -gt 0 ]; do
     case $1 in
-      --source) src=${2:-}; shift 2 ;;
-      --time-tol) tol=${2:-}; shift 2 ;;
-      --gps-tol) gstol=${2:-}; shift 2 ;;
-      --report) report=${2:-}; shift 2 ;;
-      --no-report) no_report=1; shift ;;
-      -*) die "unknown argument: $1 (see --help)" ;;
-      *) [ -z "$root" ] || die "one staging directory only (got $root and $1)"; root=$1; shift ;;
+    --source)
+      src=${2:-}
+      shift 2
+      ;;
+    --time-tol)
+      tol=${2:-}
+      shift 2
+      ;;
+    --gps-tol)
+      gstol=${2:-}
+      shift 2
+      ;;
+    --report)
+      report=${2:-}
+      shift 2
+      ;;
+    --no-report)
+      no_report=1
+      shift
+      ;;
+    -*) die "unknown argument: $1 (see --help)" ;;
+    *)
+      [ -z "$root" ] || die "one staging directory only (got $root and $1)"
+      root=$1
+      shift
+      ;;
     esac
   done
   [ -n "$root" ] || die "usage: $0 <staging-dir> [--source auto|extracted|zips] (see --help)"
@@ -439,12 +458,15 @@ main() {
   chmod 600 "$HDRFILE"
 
   case $src in
-    auto | extracted)
-      local d
-      for d in "$root/extracted/Takeout/Google Photos" "$root/extracted/Google Photos" "$root/Google Photos"; do
-        [ -d "$d" ] && { PHOTOS=$d; break; }
-      done
-      ;;
+  auto | extracted)
+    local d
+    for d in "$root/extracted/Takeout/Google Photos" "$root/extracted/Google Photos" "$root/Google Photos"; do
+      [ -d "$d" ] && {
+        PHOTOS=$d
+        break
+      }
+    done
+    ;;
   esac
   if [ -n "$PHOTOS" ]; then
     log "source: extracted Photos tree $PHOTOS"
@@ -586,7 +608,10 @@ STUB
   E_ASSET=$(asset id-e "$E" 2020-09-13T14:31:40.000+02:00)
   page2() {
     local items
-    items=$(IFS=,; printf '%s' "$*")
+    items=$(
+      IFS=,
+      printf '%s' "$*"
+    )
     printf '{"assets":{"items":[%s]}}' "$items" >"$pages/page-2.json"
   }
   C_ASSET=$(asset id-c "$C" 2020-09-13T14:30:00.000+02:00 52.2 21.2)
@@ -612,10 +637,19 @@ STUB
   run "$st"
   t happy-all-agree 0 "AUDIT media=5 joined=5 missing_in_immich=0 time_agree=4 time_differs=0 time_unreadable=0 time_no_sidecar=1 gps_sidecar=2 gps_agree=2 gps_missing=0 gps_differs=0 description_differs=0 favorite_differs=0" "VERDICT PASS"
   t extension-less-component-is-media-without-sidecar 0 "LIST media=5 sidecars=5 unusual_names=1" "time_no_sidecar=1 "
-  if [ -s "$pages/hdr.ok" ] && [ ! -s "$pages/hdr.bad" ]; then echo "leg key-header-file-0600: OK"; else echo "leg key-header-file-0600: FAIL"; rc=1; fi
-  if grep -q 'k-test' "$pages/calls.log"; then echo "leg key-never-in-argv: FAIL (the stub saw the key in its arguments)"; rc=1; else echo "leg key-never-in-argv: OK"; fi
+  if [ -s "$pages/hdr.ok" ] && [ ! -s "$pages/hdr.bad" ]; then echo "leg key-header-file-0600: OK"; else
+    echo "leg key-header-file-0600: FAIL"
+    rc=1
+  fi
+  if grep -q 'k-test' "$pages/calls.log"; then
+    echo "leg key-never-in-argv: FAIL (the stub saw the key in its arguments)"
+    rc=1
+  else echo "leg key-never-in-argv: OK"; fi
   n=$(grep -c '"page":1' "$pages/calls.log" || true)
-  if [ "$n" = 2 ] && grep -q '"page":2' "$pages/calls.log"; then echo "leg paging-follows-nextPage-per-visibility: OK"; else echo "leg paging-follows-nextPage-per-visibility: FAIL (page-1 calls: $n)"; rc=1; fi
+  if [ "$n" = 2 ] && grep -q '"page":2' "$pages/calls.log"; then echo "leg paging-follows-nextPage-per-visibility: OK"; else
+    echo "leg paging-follows-nextPage-per-visibility: FAIL (page-1 calls: $n)"
+    rc=1
+  fi
 
   # taken time off by 5 s
   printf '{"assets":{"items":[%s,%s],"nextPage":"2"}}' \

@@ -283,8 +283,8 @@ expect_lines "desk witness unit not active" "$out" \
   "SKIP Home Assistant template render - not deployed" \
   "FAIL Desk witness unit - activating (it publishes nothing" \
   "$tick_skip"
-printf '{"seen_at":%s,"last_input":0,"burst_since":0}' "$(( NOW - 600 ))" >"$scratch/desk-stale"
-printf '{"seen_at":%s,"last_input":0,"burst_since":0}' "$(( NOW - 3 ))" >"$scratch/desk-fresh"
+printf '{"seen_at":%s,"last_input":0,"burst_since":0}' "$((NOW - 600))" >"$scratch/desk-stale"
+printf '{"seen_at":%s,"last_input":0,"burst_since":0}' "$((NOW - 3))" >"$scratch/desk-fresh"
 out="$(DT_UNIT_ENABLED=no DT_HA_UNIT_ENABLED=no DT_DESK_UNIT_ENABLED=yes DT_DESK_UNIT_STATE=active DT_DESK_STATE_FILE="$scratch/not-there" run_section)"
 expect_lines "desk witness without a file" "$out" \
   "SKIP Display telemetry - not deployed (enable services.display-telemetry)" \
@@ -307,11 +307,16 @@ expect_lines "desk witness fresh file" "$out" \
 # 16. the sleep detection's minute (2026-12-21): a tick that never ran or
 #     ran too long ago is a FAIL, a current one a PASS; an instance without
 #     the automation a SKIP; an API that does not answer a FAIL.
-tick_iso() { date -u -d "@$(( NOW - $1 ))" +%Y-%m-%dT%H:%M:%S.123456+00:00; }
+tick_iso() { date -u -d "@$((NOW - $1))" +%Y-%m-%dT%H:%M:%S.123456+00:00; }
 # The state object as the API answers it (read on the live instance,
 # 2026-12-21): the time of the last run is an attribute.
 tick_reply() { printf '{"entity_id":"automation.lars_sleep_tick","state":"on","attributes":{"id":"lars_sleep_tick","last_triggered":"%s"},"last_changed":"2026-12-20T21:18:42.903366+00:00"}' "$(tick_iso "$1")"; }
-tick_verdicts_of() { (load_lib "$1"; VERDICTS=(); sleep_tick_leg; printf '%s\n' "${VERDICTS[@]}"); }
+tick_verdicts_of() { (
+  load_lib "$1"
+  VERDICTS=()
+  sleep_tick_leg
+  printf '%s\n' "${VERDICTS[@]}"
+); }
 out="$(tick_verdicts_of "$LIB")"
 expect_lines "sleep tick without a token file" "$out" "$tick_skip"
 out="$(DT_SLEEP_TICK_REPLY='{"entity_id":"automation.lars_sleep_tick","state":"on","attributes":{"id":"lars_sleep_tick","last_triggered":null}}' tick_verdicts_of "$LIB")"

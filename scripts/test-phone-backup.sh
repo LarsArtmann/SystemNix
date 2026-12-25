@@ -116,7 +116,10 @@ count_starting() {
 verdict_state() {
   local state rel
   while IFS=$'\t' read -r state _ _ rel; do
-    if [ "$rel" = "$2" ]; then printf '%s\n' "$state"; return 0; fi
+    if [ "$rel" = "$2" ]; then
+      printf '%s\n' "$state"
+      return 0
+    fi
   done <"$1/_meta/verdict.tsv"
   printf 'not-in-the-verdict\n'
   return 0
@@ -689,7 +692,10 @@ phone_file() {
       return 1
     fi
     mkdir -p -- "$root/$(dirname -- "$rel")"
-    { printf '%s|' "$tag"; head -c "$body" /dev/zero; } >"$root/$rel"
+    {
+      printf '%s|' "$tag"
+      head -c "$body" /dev/zero
+    } >"$root/$rel"
   else
     mkdir -p -- "$root/$(dirname -- "$rel")"
     : >"$root/$rel"
@@ -973,7 +979,7 @@ case_incremental() {
   expect_eq "$(head -c 20 -- "$first/files/Documents/notes.txt")" "Documents/notes.txt|" "the first run's copy still has the old bytes"
   expect_no_file "$second/files/Download/app.bin" "a file deleted on the phone is not in the second run"
   expect_file "$first/files/Download/app.bin" "and is still in the first"
-  expect_eq "$(count_starting reused "$second/_meta/verdict.tsv")" $(( ${#BASE_FILES[@]} - 3 )) "every file that did not change is a hard link"
+  expect_eq "$(count_starting reused "$second/_meta/verdict.tsv")" $((${#BASE_FILES[@]} - 3)) "every file that did not change is a hard link"
   expect_eq "$(count_starting copied "$second/_meta/verdict.tsv")" 3 "3 files were copied"
   expect_eq "$(count_lines "$CASE_DIR/pulls.log")" 3 "exactly those 3 were asked of the phone"
   (cd -- "$second" && sha256sum -c SHA256SUMS) >"$CASE_DIR/sha256-check.txt" 2>&1
@@ -1006,7 +1012,7 @@ case_resume() {
   run_backup PHONE_BACKUP_DEST="$target"
   expect_eq "$CASE_RC" 0 "the resumed run: exit code 0"
   expect_dest || return 0
-  expect_eq "$(count_lines "$CASE_DIR/pulls.log")" $(( ${#BASE_FILES[@]} - ARRIVED )) "it asked the phone for exactly the files that were not there"
+  expect_eq "$(count_lines "$CASE_DIR/pulls.log")" $((${#BASE_FILES[@]} - ARRIVED)) "it asked the phone for exactly the files that were not there"
   out_has "already whole from an earlier run of this date: $ARRIVED" "the plan names what the journal holds"
   file_has "Status: CLEAN" "$target/README.md" "the README now says CLEAN"
   file_lacks "Status: INTERRUPTED" "$target/README.md" "and carries the earlier run's state no more (the latest run's README is the file)"
@@ -1027,7 +1033,7 @@ case_resume() {
   expect_file "$(find "$target/_transfer-artifacts" -name 'notes.txt' | head -n 1)" "the truncated copy is kept in the quarantine"
   expect_eq "$(count_lines "$CASE_DIR/pulls.log")" 2 "only those two were asked of the phone"
   expect_eq "$(count_starting copied "$target/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "every file is whole at the end"
-  out_has "already whole from an earlier run of this date: $(( ${#BASE_FILES[@]} - 2 ))" "the plan names what the journal holds"
+  out_has "already whole from an earlier run of this date: $((${#BASE_FILES[@]} - 2))" "the plan names what the journal holds"
   (cd -- "$target" && sha256sum -c SHA256SUMS) >"$CASE_DIR/sha256-check.txt" 2>&1
   expect_eq "$(count_ok "$CASE_DIR/sha256-check.txt")" "${#BASE_FILES[@]}" "and the manifest checks every file"
 }
@@ -1090,7 +1096,7 @@ case_hidden_appdir() {
   expect_eq "$CASE_RC" 0 "exit code 0"
   expect_dest || return 0
   out_has "1 path(s) under Android/data or Android/obb were kept from adb while listing" "the summary counts the app directory"
-  out_has "CLEAN: $(( ${#BASE_FILES[@]} - 2 )) files" "every file the phone lists is on the pool"
+  out_has "CLEAN: $((${#BASE_FILES[@]} - 2)) files" "every file the phone lists is on the pool"
   expect_no_file "$DEST/files/Android/data/com.ok/files/cache/a.bin" "nothing under it is claimed"
   file_has "/sdcard/Android/data" "$DEST/_meta/unlistable.txt" "unlistable.txt names the app directory"
 }
@@ -1105,7 +1111,7 @@ case_vanished() {
   expect_eq "$(verdict_state "$DEST" "Download/app.bin")" vanished "the verdict says vanished"
   expect_no_file "$DEST/files/Download/app.bin" "it is not on the pool"
   out_has "1 file(s) vanished from the phone" "the summary counts it"
-  out_has "CLEAN: $(( ${#BASE_FILES[@]} - 1 )) files" "and the run is CLEAN for what the phone still has"
+  out_has "CLEAN: $((${#BASE_FILES[@]} - 1)) files" "and the run is CLEAN for what the phone still has"
 }
 
 case_nodevice() {
@@ -1236,7 +1242,7 @@ case_skip() {
   out_lacks "Android/obb/com.game" "and the table does not show them"
   out_lacks "Android/data/com.ok" "nor the app's unit under a name that was skipped"
   out_lacks "Download" "nor the one that was skipped by its own name"
-  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" $(( ${#BASE_FILES[@]} - 4 )) "the verdict covers only the files in scope"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" $((${#BASE_FILES[@]} - 4)) "the verdict covers only the files in scope"
 }
 
 case_only() {
@@ -1248,7 +1254,7 @@ case_only() {
   expect_file "$DEST/files/DCIM/Camera/IMG_0001.jpg" "DCIM is there"
   expect_file "$DEST/files/Documents/notes.txt" "and Documents"
   expect_no_file "$DEST/files/Android" "nothing else is"
-  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" $(( 4 + 6 )) "the verdict covers the 10 files in scope"
+  expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" $((4 + 6)) "the verdict covers the 10 files in scope"
 }
 
 case_apks() {

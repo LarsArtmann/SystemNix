@@ -120,7 +120,7 @@ run_case() {
   MISSING) ;;
   EMPTYFILE) : >"$dir/walk/journal-tail" ;;
   AGE:*)
-    printf '%s\n' "$(( (now - ${tail#AGE:}) * 1000000 + 500000 ))" >"$dir/walk/journal-tail"
+    printf '%s\n' "$(((now - ${tail#AGE:}) * 1000000 + 500000))" >"$dir/walk/journal-tail"
     ;;
   *)
     # shellcheck disable=SC2059  # the answer is written verbatim

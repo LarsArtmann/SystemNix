@@ -38,8 +38,8 @@ DT_HA_JOURNAL_FILE="${DT_HA_JOURNAL_FILE:-}" # a file in place of the journal
 DT_HA_SINCE="${DT_HA_SINCE:-}"               # the window the file stands for
 # The desk witness the sleep detection reads (desk-activity.service): its
 # file is rewritten every fifteen seconds, so three heartbeats is the budget.
-DT_DESK_UNIT_ENABLED="${DT_DESK_UNIT_ENABLED:-}"     # yes | no
-DT_DESK_UNIT_STATE="${DT_DESK_UNIT_STATE:-}"         # active | inactive | failed | ...
+DT_DESK_UNIT_ENABLED="${DT_DESK_UNIT_ENABLED:-}" # yes | no
+DT_DESK_UNIT_STATE="${DT_DESK_UNIT_STATE:-}"     # active | inactive | failed | ...
 DT_DESK_STATE_FILE="${DT_DESK_STATE_FILE:-/run/desk-activity/last-input}"
 DT_DESK_MAX_AGE="${DT_DESK_MAX_AGE:-45}"
 # The sleep detection's minute: the age of the sleep tick's last run, read
@@ -47,9 +47,9 @@ DT_DESK_MAX_AGE="${DT_DESK_MAX_AGE:-45}"
 DT_SLEEP_TICK_TOKEN_FILE="${DT_SLEEP_TICK_TOKEN_FILE:-/home/lars/.config/home-assistant/api-token}"
 DT_SLEEP_TICK_ENTITY="${DT_SLEEP_TICK_ENTITY:-automation.lars_sleep_tick}"
 DT_SLEEP_TICK_MAX_AGE="${DT_SLEEP_TICK_MAX_AGE:-180}"
-DT_SLEEP_TICK_PORT="${DT_SLEEP_TICK_PORT:-}"       # fixture override: the port, for the manifest
-DT_SLEEP_TICK_REPLY="${DT_SLEEP_TICK_REPLY:-}"     # fixture override: the API's reply body
-DT_SLEEP_TICK_HTTP="${DT_SLEEP_TICK_HTTP:-200}"    # fixture override: the API's status code
+DT_SLEEP_TICK_PORT="${DT_SLEEP_TICK_PORT:-}"    # fixture override: the port, for the manifest
+DT_SLEEP_TICK_REPLY="${DT_SLEEP_TICK_REPLY:-}"  # fixture override: the API's reply body
+DT_SLEEP_TICK_HTTP="${DT_SLEEP_TICK_HTTP:-200}" # fixture override: the API's status code
 
 # display_telemetry_sample_verdicts <sample file> <now epoch> <max age seconds>
 # Prints one line per verdict: VERDICT<TAB>text, VERDICT in PASS, FAIL, WARN,
@@ -199,10 +199,10 @@ desk_activity_verdict() {
     return 0
     ;;
   esac
-  if (( now - seen > max_age )); then
-    printf 'FAIL\tDesk witness state - %s s old, over %s s (the witness stopped publishing; the sleep detection cannot tell a quiet desk from a dead witness; journalctl -u desk-activity -n 50; runbook docs/services/home-assistant.md, Sleep)\n' "$(( now - seen ))" "$max_age"
+  if ((now - seen > max_age)); then
+    printf 'FAIL\tDesk witness state - %s s old, over %s s (the witness stopped publishing; the sleep detection cannot tell a quiet desk from a dead witness; journalctl -u desk-activity -n 50; runbook docs/services/home-assistant.md, Sleep)\n' "$((now - seen))" "$max_age"
   else
-    printf 'PASS\tDesk witness state - %s s old, under %s\n' "$(( now - seen ))" "$max_age"
+    printf 'PASS\tDesk witness state - %s s old, under %s\n' "$((now - seen))" "$max_age"
   fi
 }
 
@@ -305,8 +305,8 @@ sleep_tick_verdict() {
     return 0
     ;;
   esac
-  age=$(( now - at ))
-  if (( age > max_age )); then
+  age=$((now - at))
+  if ((age > max_age)); then
     printf 'FAIL\tSleep tick - last ran %s s ago, over %s (the minute that decides is not running; journalctl -u home-assistant --since -10min; runbook docs/services/home-assistant.md)\n' "$age" "$max_age"
   else
     printf 'PASS\tSleep tick - last ran %s s ago, under %s\n' "$age" "$max_age"

@@ -314,13 +314,20 @@ STUB
 
   check() {
     local name=$1 want=$2 got=$3
-    if [ "$want" = "$got" ]; then echo "leg $name: OK"; else echo "leg $name: FAIL (want '$want', got '$got')"; rc=1; fi
+    if [ "$want" = "$got" ]; then echo "leg $name: OK"; else
+      echo "leg $name: FAIL (want '$want', got '$got')"
+      rc=1
+    fi
   }
   hasf() { # hasf <file> <name> <fixed string>... : every string is in the file
     local file=$1 name=$2 s
     shift 2
     for s in "$@"; do
-      if ! grep -qF -- "$s" "$file"; then echo "leg $name: FAIL ($file lacks: $s)"; rc=1; return; fi
+      if ! grep -qF -- "$s" "$file"; then
+        echo "leg $name: FAIL ($file lacks: $s)"
+        rc=1
+        return
+      fi
     done
     echo "leg $name: OK"
   }

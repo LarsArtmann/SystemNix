@@ -27,7 +27,7 @@ awk '
   intext { print }
 ' "$module" |
   sed 's/^          //' |
-  sed "s/''\\\${/\${/g" > "$tmp"
+  sed "s/''\\\${/\${/g" >"$tmp"
 
 if ! diff -u "$upstream" "$tmp"; then
   echo "pbx-backup-pull sync: DRIFT between $upstream and the embedded script in $module" >&2

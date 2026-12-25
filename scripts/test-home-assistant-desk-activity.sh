@@ -44,7 +44,7 @@ pass() {
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/desk-activity-selftest.XXXXXX")"
 witness_pid=""
 cleanup() {
-  [ -z "$witness_pid" ] || kill "$witness_pid" 2> /dev/null
+  [ -z "$witness_pid" ] || kill "$witness_pid" 2>/dev/null
   if [ -e "$scratch/.keep" ]; then
     echo "kept the failed run under $scratch" >&2
   else
@@ -92,7 +92,7 @@ start_witness() {
   mkdir -p "$(dirname "$2")"
   export DESK_ACTIVITY_EVENTS="$1"
   # The subshell execs the witness, so the pid is the witness's own.
-  ( witness_exec "$2" 4 ) >"$scratch/witness.log" 2>&1 &
+  (witness_exec "$2" 4) >"$scratch/witness.log" 2>&1 &
   witness_pid=$!
   start_epoch=$(date +%s)
 }
@@ -102,7 +102,7 @@ wait_until() {
   local now
   while :; do
     now=$(date +%s)
-    (( now >= $1 )) && break
+    ((now >= $1)) && break
     sleep 0.25
   done
 }
@@ -121,47 +121,47 @@ read_state() {
 state="$scratch/state-a/last-input"
 start_witness with-input "$state"
 start=$start_epoch
-wait_until $(( start + 1 ))
+wait_until $((start + 1))
 sleep 0.5
 read_state "$state"
 text=$(cat "$state")
 last=$(value_of "$text" last_input)
 [ "$last" = 0 ] || fail "devices added read as input: last_input $last"
 seen=$(value_of "$text" seen_at)
-(( seen >= start )) || fail "heartbeat $seen is older than the start $start"
+((seen >= start)) || fail "heartbeat $seen is older than the start $start"
 pass "a device added is not input, and the heartbeat is current"
-wait_until $(( start + 6 ))
+wait_until $((start + 6))
 sleep 0.75
 text=$(cat "$state")
 last=$(value_of "$text" last_input)
-(( last >= start + 5 && last < start + 8 )) || fail "the pointer move at five seconds is not the last input: $last (start $start)"
+((last >= start + 5 && last < start + 8)) || fail "the pointer move at five seconds is not the last input: $last (start $start)"
 burst=$(value_of "$text" burst_since)
 [ "$burst" = "$last" ] || fail "the first input did not open the burst: burst $burst, last $last"
 pass "a pointer move is input, and it opens the burst"
-wait_until $(( start + 11 ))
+wait_until $((start + 11))
 sleep 0.75
 text=$(cat "$state")
 last=$(value_of "$text" last_input)
-(( last >= start + 9 )) || fail "the key at nine seconds is not the last input: $last (start $start)"
+((last >= start + 9)) || fail "the key at nine seconds is not the last input: $last (start $start)"
 burst=$(value_of "$text" burst_since)
-(( burst >= start + 5 && burst < start + 8 )) || fail "the burst moved: $burst (start $start)"
+((burst >= start + 5 && burst < start + 8)) || fail "the burst moved: $burst (start $start)"
 pass "a key is input, inside the same burst"
 seen=$(value_of "$text" seen_at)
-wait_until $(( start + 14 ))
+wait_until $((start + 14))
 sleep 0.75
 text=$(cat "$state")
 last=$(value_of "$text" last_input)
-(( last <= start + 10 )) || fail "a device removed read as input: last_input $last (start $start)"
+((last <= start + 10)) || fail "a device removed read as input: last_input $last (start $start)"
 pass "a device removed is not input"
 # The heartbeat is four seconds: a publish has come since the read before.
 seen_later=$(value_of "$text" seen_at)
-(( seen_later > seen )) || fail "the heartbeat stood still at $seen"
+((seen_later > seen)) || fail "the heartbeat stood still at $seen"
 pass "the heartbeat goes on while nothing happens"
 wait "$witness_pid" && rc=0 || rc=$?
 witness_pid=""
-(( rc != 0 )) || fail "the witness ended with 0 when its stream ended"
+((rc != 0)) || fail "the witness ended with 0 when its stream ended"
 ended=$(date +%s)
-(( ended >= start + 14 )) || fail "the witness ended before its stream did: $(( ended - start )) s"
+((ended >= start + 14)) || fail "the witness ended before its stream did: $((ended - start)) s"
 pass "a stream that ends ends the witness, non-zero"
 
 # A quiet desk: a device is added and nothing else happens for fifteen
@@ -169,14 +169,14 @@ pass "a stream that ends ends the witness, non-zero"
 state="$scratch/state-b/last-input"
 start_witness quiet "$state"
 start=$start_epoch
-wait_until $(( start + 6 ))
+wait_until $((start + 6))
 sleep 0.75
 read_state "$state"
 text=$(cat "$state")
 last=$(value_of "$text" last_input)
 [ "$last" = 0 ] || fail "a quiet desk read as input: last_input $last"
 seen=$(value_of "$text" seen_at)
-(( seen >= start + 4 )) || fail "no heartbeat by the sixth second: seen_at $seen (start $start)"
+((seen >= start + 4)) || fail "no heartbeat by the sixth second: seen_at $seen (start $start)"
 pass "a quiet desk is not input, and the heartbeat goes on"
 
 echo "desk-activity selftest: $passed passed"

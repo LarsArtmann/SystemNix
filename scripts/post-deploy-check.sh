@@ -3044,23 +3044,23 @@ if [ ! -S "/run/user/${_polkit_uid}/bus" ]; then
 else
   polkit_agent_state "/run/user/${_polkit_uid}"
   case "$POLKIT_AGENT_STATE" in
-    owned)
-      report_pass "Desktop - polkit agent registered (${POLKIT_AGENT_UNIT} active)"
-      ;;
-    no-session)
-      report_skip "Desktop - polkit agent probe (no graphical session — agent legitimately absent)"
-      ;;
-    unowned)
-      report_fail "Desktop - graphical session ACTIVE but the polkit agent is not running (${POLKIT_AGENT_DETAIL}) — GUI auth has no agent (deploy.sh's heal restarts polkit.service and the agent unit; a re-login does too)"
-      ;;
-    undeclared)
-      report_warn "Desktop - no polkit agent declared (/etc/systemnix/polkit-agent-unit missing or empty), so the probe cannot rule"
-      ;;
-    *)
-      report_warn "Desktop - polkit agent probe unreadable (${POLKIT_AGENT_DETAIL})"
-      ;;
+  owned)
+    report_pass "Desktop - polkit agent registered (${POLKIT_AGENT_UNIT} active)"
+    ;;
+  no-session)
+    report_skip "Desktop - polkit agent probe (no graphical session — agent legitimately absent)"
+    ;;
+  unowned)
+    report_fail "Desktop - graphical session ACTIVE but the polkit agent is not running (${POLKIT_AGENT_DETAIL}) — GUI auth has no agent (deploy.sh's heal restarts polkit.service and the agent unit; a re-login does too)"
+    ;;
+  undeclared)
+    report_warn "Desktop - no polkit agent declared (/etc/systemnix/polkit-agent-unit missing or empty), so the probe cannot rule"
+    ;;
+  *)
+    report_warn "Desktop - polkit agent probe unreadable (${POLKIT_AGENT_DETAIL})"
+    ;;
   esac
-fi  # polkit agent probe
+fi # polkit agent probe
 
 # System pressure (PSI I/O + memory + zram combined zone) - shared,
 # fixture-tested logic (scripts/lib/pressure-report.sh +

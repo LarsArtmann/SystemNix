@@ -14,8 +14,8 @@ set -uo pipefail
 
 SCRIPT="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fix-nixpkgs-lock.sh}"
 case $SCRIPT in
-  /*) ;;
-  *) SCRIPT="$PWD/$SCRIPT" ;;
+/*) ;;
+*) SCRIPT="$PWD/$SCRIPT" ;;
 esac
 [ -f "$SCRIPT" ] || {
   echo "fix-nixpkgs-lock.sh not found: $SCRIPT" >&2
@@ -81,8 +81,8 @@ rc=$?
 [ "$(root_field "$WORK/regressed" locked.type)" = github ] || fail "regressed lock: the root node still locks a $(root_field "$WORK/regressed" locked.type)"
 [ "$(jq -r '.nodes.nixpkgs.locked.rev' "$WORK/regressed/flake.lock")" = "$NESTED_REV" ] || fail "regressed lock: the nested copy with the bare key was rewritten"
 case "$out" in
-  *"now github type at rev $ROOT_REV"*) ;;
-  *) fail "regressed lock: the script did not report the repair: $out" ;;
+*"now github type at rev $ROOT_REV"*) ;;
+*) fail "regressed lock: the script did not report the repair: $out" ;;
 esac
 
 # Leg 2: a healthy lock is left byte-identical and reported as done.
@@ -96,8 +96,8 @@ out="$(run_script "$WORK/healthy")"
 rc=$?
 [ "$rc" -eq 0 ] || fail "healthy lock: exit $rc: $out"
 case "$out" in
-  *"already github type"*) ;;
-  *) fail "healthy lock: expected the nothing-to-do report, got: $out" ;;
+*"already github type"*) ;;
+*) fail "healthy lock: expected the nothing-to-do report, got: $out" ;;
 esac
 [ "$(sha256sum "$WORK/healthy/flake.lock" | cut -d' ' -f1)" = "$before" ] || fail "healthy lock: the lock file was rewritten"
 

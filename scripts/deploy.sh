@@ -131,30 +131,30 @@ polkit_agent_heal() {
     unit="$POLKIT_AGENT_UNIT"
     detail="$POLKIT_AGENT_DETAIL"
     case "$state" in
-      no-session | error) continue ;;
-      owned)
-        found=1
-        echo "✓ Polkit agent registered (uid $uid: $unit active)"
-        ;;
-      undeclared)
-        found=1
-        echo "⚠ Polkit agent: uid $uid has a graphical session and /etc/systemnix/polkit-agent-unit names no unit — nothing to heal; GUI auth prompts depend on an agent nobody declared"
-        ;;
-      unowned)
-        found=1
-        echo "⚠ Polkit agent not running on uid $uid ($detail) — restarting polkit.service to drop a dead registration, then the agent unit"
-        sudo systemctl restart polkit.service 2>/dev/null || true
-        sleep 2
-        XDG_RUNTIME_DIR="$runtime" systemctl --user restart "$unit" 2>/dev/null ||
-          echo "  (no $unit in this user manager)"
-        sleep 2
-        polkit_agent_state "$runtime"
-        if [ "$POLKIT_AGENT_STATE" = owned ]; then
-          echo "✓ Polkit agent healed (uid $uid: $unit active)"
-        else
-          echo "⚠ Polkit agent still not running after the heal (uid $uid: $POLKIT_AGENT_DETAIL) — GUI auth prompts have no agent until a re-login"
-        fi
-        ;;
+    no-session | error) continue ;;
+    owned)
+      found=1
+      echo "✓ Polkit agent registered (uid $uid: $unit active)"
+      ;;
+    undeclared)
+      found=1
+      echo "⚠ Polkit agent: uid $uid has a graphical session and /etc/systemnix/polkit-agent-unit names no unit — nothing to heal; GUI auth prompts depend on an agent nobody declared"
+      ;;
+    unowned)
+      found=1
+      echo "⚠ Polkit agent not running on uid $uid ($detail) — restarting polkit.service to drop a dead registration, then the agent unit"
+      sudo systemctl restart polkit.service 2>/dev/null || true
+      sleep 2
+      XDG_RUNTIME_DIR="$runtime" systemctl --user restart "$unit" 2>/dev/null ||
+        echo "  (no $unit in this user manager)"
+      sleep 2
+      polkit_agent_state "$runtime"
+      if [ "$POLKIT_AGENT_STATE" = owned ]; then
+        echo "✓ Polkit agent healed (uid $uid: $unit active)"
+      else
+        echo "⚠ Polkit agent still not running after the heal (uid $uid: $POLKIT_AGENT_DETAIL) — GUI auth prompts have no agent until a re-login"
+      fi
+      ;;
     esac
   done
   if [ "$found" -eq 0 ]; then

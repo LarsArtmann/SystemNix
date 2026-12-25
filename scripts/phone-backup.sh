@@ -184,54 +184,93 @@ while [ "$#" -gt 0 ]; do
     SERIAL="$2"
     shift 2
     ;;
-  --device=*) SERIAL="${1#*=}"; shift ;;
+  --device=*)
+    SERIAL="${1#*=}"
+    shift
+    ;;
   --name)
     need_arg "$@"
     NAME_IN="$2"
     shift 2
     ;;
-  --name=*) NAME_IN="${1#*=}"; shift ;;
+  --name=*)
+    NAME_IN="${1#*=}"
+    shift
+    ;;
   --dest)
     need_arg "$@"
     DEST_IN="$2"
     shift 2
     ;;
-  --dest=*) DEST_IN="${1#*=}"; shift ;;
+  --dest=*)
+    DEST_IN="${1#*=}"
+    shift
+    ;;
   --only)
     need_arg "$@"
     ONLY_IN="$2"
     shift 2
     ;;
-  --only=*) ONLY_IN="${1#*=}"; shift ;;
+  --only=*)
+    ONLY_IN="${1#*=}"
+    shift
+    ;;
   --skip)
     need_arg "$@"
     SKIP_IN="$2"
     shift 2
     ;;
-  --skip=*) SKIP_IN="${1#*=}"; shift ;;
-  --inventory-only) INVENTORY_ONLY=1; shift ;;
-  --no-hash) HASH=0; shift ;;
-  --no-link) LINK=0; shift ;;
-  --apks) APKS=1; shift ;;
-  --no-records) RECORDS=0; shift ;;
+  --skip=*)
+    SKIP_IN="${1#*=}"
+    shift
+    ;;
+  --inventory-only)
+    INVENTORY_ONLY=1
+    shift
+    ;;
+  --no-hash)
+    HASH=0
+    shift
+    ;;
+  --no-link)
+    LINK=0
+    shift
+    ;;
+  --apks)
+    APKS=1
+    shift
+    ;;
+  --no-records)
+    RECORDS=0
+    shift
+    ;;
   --stall-seconds)
     need_arg "$@"
     STALL_SECONDS="$2"
     shift 2
     ;;
-  --stall-seconds=*) STALL_SECONDS="${1#*=}"; shift ;;
+  --stall-seconds=*)
+    STALL_SECONDS="${1#*=}"
+    shift
+    ;;
   --list-seconds)
     need_arg "$@"
     LIST_SECONDS="$2"
     shift 2
     ;;
-  --list-seconds=*) LIST_SECONDS="${1#*=}"; shift ;;
+  --list-seconds=*)
+    LIST_SECONDS="${1#*=}"
+    shift
+    ;;
   --return-seconds)
     need_arg "$@"
     RETURN_SECONDS="$2"
     shift 2
     ;;
-  --return-seconds=*) RETURN_SECONDS="${1#*=}"; shift ;;
+  --return-seconds=*)
+    RETURN_SECONDS="${1#*=}"
+    shift
+    ;;
   -h | --help)
     usage
     exit 0
@@ -366,7 +405,10 @@ esc_into() {
   local s="$2" backslash=$'\\'
   case "$s" in
   *\\* | *$'\n'* | *$'\t'*) ;;
-  *) target="$s"; return ;;
+  *)
+    target="$s"
+    return
+    ;;
   esac
   s=${s//"$backslash"/"$backslash$backslash"}
   s=${s//$'\n'/"$backslash"$'n'}
@@ -380,7 +422,10 @@ unesc_into() {
   local s="$2" mark=$'\x01' backslash=$'\\'
   case "$s" in
   *\\*) ;;
-  *) target="$s"; return ;;
+  *)
+    target="$s"
+    return
+    ;;
   esac
   while [[ "$s" == *"$mark"* ]]; do mark="$mark"$'\x01'; done
   s=${s//"$backslash$backslash"/"$mark"}
@@ -1227,7 +1272,7 @@ listing_total() {
 }
 
 # One row of a table, on the terminal and in the log.
-table_row() {  # unit, phone files, size, whole on the pool, not on the pool
+table_row() { # unit, phone files, size, whole on the pool, not on the pool
   say "$(printf '%-44s %12s %12s %12s %12s' "${1:0:44}" "$2" "$3" "$4" "$5")"
 }
 
@@ -1448,7 +1493,10 @@ record_rows_in() {
 record_reason() {
   local line
   while IFS= read -r line; do
-    if [ -n "$line" ]; then printf '%s\n' "$line"; return 0; fi
+    if [ -n "$line" ]; then
+      printf '%s\n' "$line"
+      return 0
+    fi
   done <"$1"
   return 0
 }
@@ -1637,7 +1685,10 @@ record_end_section() {
     if [ -z "${RECORD_SEEN[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
   done
   for id in "${RECORD_ORDER[@]}"; do
-    if [ -z "${COLUMN_VALUE[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); missing=$((missing + 1)); fi
+    if [ -z "${COLUMN_VALUE[$id]+x}" ]; then
+      RECORD_CHANGED=$((RECORD_CHANGED + 1))
+      missing=$((missing + 1))
+    fi
   done
   if [ "$missing" -gt 0 ]; then RECORD_SHORT+=("$key $((${#RECORD_ORDER[@]} - missing)) of ${#RECORD_ORDER[@]}"); fi
   # A row the ids did not have is joined and printed after the table's rows.
@@ -1821,7 +1872,10 @@ record_provider() {
       # Fewer rows in the whole answer than the table has: a row came between
       # the two, or the phone ended that answer early, so it is not the
       # table just read.
-      if [ "$rows" -lt "${#RECORD_ORDER[@]}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); whole_short=1; fi
+      if [ "$rows" -lt "${#RECORD_ORDER[@]}" ]; then
+        RECORD_CHANGED=$((RECORD_CHANGED + 1))
+        whole_short=1
+      fi
     else
       RECORD_CHANGED=0
       RECORD_BROKEN_N=0

@@ -58,35 +58,50 @@ STUB_RUNTIME_FILE="$scratch/seen-runtime"
 
 systemctl() {
   case "$*" in
-    *" is-active graphical-session.target")
-      # Written to a file: the lib calls this inside a substitution.
-      printf '%s' "${XDG_RUNTIME_DIR:-}" >"$STUB_RUNTIME_FILE"
-      case "$STUB_SESSION" in
-        active) echo active; return 0 ;;
-        inactive) echo inactive; return 3 ;;
-        *)
-          echo "Failed to connect to user scope bus via local transport: No such file or directory" >&2
-          return 1
-          ;;
-      esac
-      ;;
-    "--user is-active polkit-gnome.service" | "--user is-active dms.service")
-      STUB_UNIT_ASKED=$((STUB_UNIT_ASKED + 1))
-      case "$STUB_UNIT" in
-        active) echo active; return 0 ;;
-        inactive) echo inactive; return 3 ;;
-        missing) echo inactive; return 4 ;;
-        *) return 1 ;;
-      esac
-      ;;
-    "--user show polkit-gnome.service -p ExecMainStartTimestamp --value" | "--user show dms.service -p ExecMainStartTimestamp --value")
-      echo "Wed 2026-12-16 22:30:41 CET"
+  *" is-active graphical-session.target")
+    # Written to a file: the lib calls this inside a substitution.
+    printf '%s' "${XDG_RUNTIME_DIR:-}" >"$STUB_RUNTIME_FILE"
+    case "$STUB_SESSION" in
+    active)
+      echo active
       return 0
       ;;
-    *)
-      echo "systemctl stub: unexpected call: $*" >&2
-      return 99
+    inactive)
+      echo inactive
+      return 3
       ;;
+    *)
+      echo "Failed to connect to user scope bus via local transport: No such file or directory" >&2
+      return 1
+      ;;
+    esac
+    ;;
+  "--user is-active polkit-gnome.service" | "--user is-active dms.service")
+    STUB_UNIT_ASKED=$((STUB_UNIT_ASKED + 1))
+    case "$STUB_UNIT" in
+    active)
+      echo active
+      return 0
+      ;;
+    inactive)
+      echo inactive
+      return 3
+      ;;
+    missing)
+      echo inactive
+      return 4
+      ;;
+    *) return 1 ;;
+    esac
+    ;;
+  "--user show polkit-gnome.service -p ExecMainStartTimestamp --value" | "--user show dms.service -p ExecMainStartTimestamp --value")
+    echo "Wed 2026-12-16 22:30:41 CET"
+    return 0
+    ;;
+  *)
+    echo "systemctl stub: unexpected call: $*" >&2
+    return 99
+    ;;
   esac
 }
 
@@ -137,8 +152,8 @@ else
 fi
 leg "5 user manager unreachable" error $'polkit-gnome.service\n' unreachable active ""
 case "$POLKIT_AGENT_DETAIL" in
-  *"rc 1"*) ok "5 error: detail '$POLKIT_AGENT_DETAIL'" ;;
-  *) bad "5 error: detail '$POLKIT_AGENT_DETAIL' names no exit" ;;
+*"rc 1"*) ok "5 error: detail '$POLKIT_AGENT_DETAIL'" ;;
+*) bad "5 error: detail '$POLKIT_AGENT_DETAIL' names no exit" ;;
 esac
 leg "6 contract file missing" undeclared '' active active ""
 
@@ -174,8 +189,8 @@ else
   bad "10 journal hit → got '$POLKIT_AGENT_STATE'"
 fi
 case "$POLKIT_AGENT_DETAIL" in
-  *"failed to register listener"*) ok "10 unowned: the signature is named" ;;
-  *) bad "10 unowned: detail '$POLKIT_AGENT_DETAIL' names no signature" ;;
+*"failed to register listener"*) ok "10 unowned: the signature is named" ;;
+*) bad "10 unowned: detail '$POLKIT_AGENT_DETAIL' names no signature" ;;
 esac
 
 # 11 errexit: no verdict may end the caller, in a shell or in a substitution.
@@ -185,7 +200,10 @@ out="$(
     STUB_SESSION="$session"
     POLKIT_AGENT_CONTRACT="$scratch/absent-6" polkit_agent_state /run/user/4242
     [ -n "$POLKIT_AGENT_STATE" ]
-    state="$(POLKIT_AGENT_CONTRACT="$scratch/leg9" polkit_agent_state /run/user/4242; printf '%s' "$POLKIT_AGENT_STATE")"
+    state="$(
+      POLKIT_AGENT_CONTRACT="$scratch/leg9" polkit_agent_state /run/user/4242
+      printf '%s' "$POLKIT_AGENT_STATE"
+    )"
     [ -n "$state" ]
   done
   printf 'continued'
@@ -238,21 +256,44 @@ if [ -r "$DEPLOY" ] && grep -q '^polkit_agent_heal() {$' "$DEPLOY"; then
     # shellcheck source=/dev/null disable=SC1091
     source "$scratch/h/heal-fn.sh"
     # shellcheck disable=SC2329  # invoked by the sourced heal
-    sudo() { echo "SUDO $*" >>"$scratch/h/calls"; return 0; }
+    sudo() {
+      echo "SUDO $*" >>"$scratch/h/calls"
+      return 0
+    }
     # shellcheck disable=SC2329  # invoked by the sourced heal and the lib
     systemctl() {
       case "$*" in
-        *" is-active graphical-session.target")
-          if [ "$H_SESSION" = active ]; then echo active; return 0; fi
+      *" is-active graphical-session.target")
+        if [ "$H_SESSION" = active ]; then
+          echo active
+          return 0
+        fi
+        echo inactive
+        return 3
+        ;;
+      *"--user is-active polkit-gnome.service")
+        if [ "$H_UNIT" = flip ] && grep -q 'RESTART' "$scratch/h/calls" 2>/dev/null; then
+          echo active
+          return 0
+        fi
+        case "$H_UNIT" in active)
+          echo active
+          return 0
+          ;;
+        *)
           echo inactive
           return 3
           ;;
-        *"--user is-active polkit-gnome.service")
-          if [ "$H_UNIT" = flip ] && grep -q 'RESTART' "$scratch/h/calls" 2>/dev/null; then echo active; return 0; fi
-          case "$H_UNIT" in active) echo active; return 0 ;; *) echo inactive; return 3 ;; esac
-          ;;
-        *"--user restart polkit-gnome.service") echo "RESTART $*" >>"$scratch/h/calls"; return 0 ;;
-        *) echo "unexpected systemctl call: $*" >&2; return 99 ;;
+        esac
+        ;;
+      *"--user restart polkit-gnome.service")
+        echo "RESTART $*" >>"$scratch/h/calls"
+        return 0
+        ;;
+      *)
+        echo "unexpected systemctl call: $*" >&2
+        return 99
+        ;;
       esac
     }
     heal_run() { # heal_run <name> <session> <unit> <contract>
@@ -268,7 +309,7 @@ if [ -r "$DEPLOY" ] && grep -q '^polkit_agent_heal() {$' "$DEPLOY"; then
   if grep -q 'no graphical session, nothing to heal' "$scratch/h/d.out" && [ ! -s "$scratch/h/harness.out" ]; then
     ok "14 the heal is a no-op without a graphical session"
   else
-    bad "14 the heal without a session: $(tr '\n' '|' <"$scratch/h/d.out" "$scratch/h/harness.out")"
+    bad "14 the heal without a session: $(tr '\n' '|' "$scratch/h/harness.out" <"$scratch/h/d.out")"
   fi
   if [ ! -S "/run/user/$(id -u)/bus" ]; then
     ok "14 the heal's session legs need a session bus (skipped here: none)"

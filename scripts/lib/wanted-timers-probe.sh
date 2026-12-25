@@ -44,14 +44,14 @@ wanted_timer_stopper() {
   local timer="$1" since="$2" when from until
   when="$(printf '%s\n' "$since" | awk 'NF >= 3 { print $2, $3 }')"
   [ -n "$when" ] || return 0
-  from="$(date -d "$when 2 seconds ago" '+%Y-%m-%d %H:%M:%S' 2> /dev/null || true)"
-  until="$(date -d "$when 5 seconds" '+%Y-%m-%d %H:%M:%S' 2> /dev/null || true)"
+  from="$(date -d "$when 2 seconds ago" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || true)"
+  until="$(date -d "$when 5 seconds" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || true)"
   if [ -z "$from" ] || [ -z "$until" ]; then
     return 0
   fi
   journalctl _COMM=sudo --since "$from" --until "$until" --no-pager -o short-iso \
-    --grep "COMMAND=.*systemctl .*${timer}\$" -n 1 2> /dev/null \
-    | sed -n 's/.*COMMAND=//p' | head -n 1 || true
+    --grep "COMMAND=.*systemctl .*${timer}\$" -n 1 2>/dev/null |
+    sed -n 's/.*COMMAND=//p' | head -n 1 || true
 }
 
 # wanted_timers_states
@@ -64,31 +64,31 @@ wanted_timers_states() {
   local state since stopper
   declare -A wanted=() seen=()
   [ -d "$root" ] || return 0
-  links="$(find "$root/" -maxdepth 2 -path '*.wants/*.timer' 2> /dev/null || true)"
+  links="$(find "$root/" -maxdepth 2 -path '*.wants/*.timer' 2>/dev/null || true)"
   [ -n "$links" ] || return 0
   while IFS= read -r link; do
     [ -n "$link" ] || continue
     timer="$(basename "$link")"
     wanter="$(basename "$(dirname "$link")" .wants)"
     case "${seen[$timer]:-}" in
-      *"|$wanter|"*) continue ;;
+    *"|$wanter|"*) continue ;;
     esac
     seen["$timer"]="${seen[$timer]:-}|$wanter|"
-    if [ "$(systemctl is-active "$wanter" 2> /dev/null || true)" = active ]; then
+    if [ "$(systemctl is-active "$wanter" 2>/dev/null || true)" = active ]; then
       wanted["$timer"]=1
     fi
-  done <<< "$links"
+  done <<<"$links"
   [ "${#wanted[@]}" -gt 0 ] || return 0
   while IFS= read -r timer; do
-    state="$(systemctl is-active "$timer" 2> /dev/null || true)"
+    state="$(systemctl is-active "$timer" 2>/dev/null || true)"
     if [ -z "$state" ]; then
-      state="$(systemctl is-active "$timer" 2> /dev/null || true)"
+      state="$(systemctl is-active "$timer" 2>/dev/null || true)"
       [ -n "$state" ] || state=unread
     fi
     since=""
     stopper=""
     if [ "$state" != active ]; then
-      since="$(systemctl show "$timer" -p InactiveEnterTimestamp --value 2> /dev/null | head -n 1 || true)"
+      since="$(systemctl show "$timer" -p InactiveEnterTimestamp --value 2>/dev/null | head -n 1 || true)"
       stopper="$(wanted_timer_stopper "$timer" "$since")"
     fi
     printf '%s\t%s\t%s\t%s\n' "$timer" "$state" "$since" "$stopper"
@@ -144,17 +144,17 @@ wanted_timers_verdicts() {
 # wanted_timers_section — §31 of the battery.
 wanted_timers_section() {
   local states verdict text
-  if ! command -v systemctl > /dev/null 2>&1; then
+  if ! command -v systemctl >/dev/null 2>&1; then
     report_skip "wanted timers - no systemctl to ask here"
     return 0
   fi
   states="$(mktemp -t systemnix-wanted-timers.XXXXXX)"
-  wanted_timers_states > "$states"
+  wanted_timers_states >"$states"
   while IFS="$(printf '\t')" read -r verdict text; do
     case "$verdict" in
-      PASS) report_pass "$text" ;;
-      WARN) report_warn "$text" ;;
-      *) report_skip "$text" ;;
+    PASS) report_pass "$text" ;;
+    WARN) report_warn "$text" ;;
+    *) report_skip "$text" ;;
     esac
   done < <(wanted_timers_verdicts "$states")
   rm -f -- "$states"

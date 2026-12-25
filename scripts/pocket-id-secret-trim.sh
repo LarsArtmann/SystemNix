@@ -84,7 +84,7 @@ if [ "${1:-}" = "selftest" ]; then
   bytes() {
     local got
     got=""
-    IFS= read -r -d '' got < "$1" || true
+    IFS= read -r -d '' got <"$1" || true
     printf '%s' "$got"
   }
   scratch=$(mktemp -d)

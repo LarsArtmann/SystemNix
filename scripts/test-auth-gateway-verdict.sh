@@ -35,16 +35,16 @@ line_of() {
 # 1. pimsync: 401 through the gateway, 401 on its own port.
 line="$(line_of "pimsync.home.lan" 401 8111 401)"
 case "$line" in
-  "PASS$(printf '\t')pimsync.home.lan → 401 (auth gateway healthy: the backend on :8111 answers / with the same status"*) ;;
-  *) abort "pimsync shape must PASS (got: $line)" ;;
+"PASS$(printf '\t')pimsync.home.lan → 401 (auth gateway healthy: the backend on :8111 answers / with the same status"*) ;;
+*) abort "pimsync shape must PASS (got: $line)" ;;
 esac
 ok "a 401 the backend gives too: PASS"
 
 # 2. paperless-facts: 404 through the gateway, 404 on its own port.
 line="$(line_of "paperless-facts.home.lan" 404 8124 404)"
 case "$line" in
-  "PASS$(printf '\t')paperless-facts.home.lan → 404 (auth gateway healthy"*) ;;
-  *) abort "paperless-facts shape must PASS (got: $line)" ;;
+"PASS$(printf '\t')paperless-facts.home.lan → 404 (auth gateway healthy"*) ;;
+*) abort "paperless-facts shape must PASS (got: $line)" ;;
 esac
 ok "a 404 the backend gives too: PASS"
 
@@ -52,24 +52,24 @@ ok "a 404 the backend gives too: PASS"
 #    on the port, or anything else.
 line="$(line_of "paperless-facts.home.lan" 404 8124 401)"
 case "$line" in
-  "WARN$(printf '\t')paperless-facts.home.lan → 404 through the gateway but 401 on the backend's own port :8124"*) ;;
-  *) abort "differing answers must WARN (got: $line)" ;;
+"WARN$(printf '\t')paperless-facts.home.lan → 404 through the gateway but 401 on the backend's own port :8124"*) ;;
+*) abort "differing answers must WARN (got: $line)" ;;
 esac
 ok "differing answers through the gateway and on the port: WARN"
 
 # 4. a silent backend: no answer is not the same status.
 line="$(line_of "pimsync.home.lan" 401 8111 "")"
 case "$line" in
-  "WARN$(printf '\t')pimsync.home.lan → 401 through the gateway but no answer on the backend's own port :8111"*) ;;
-  *) abort "a silent backend must WARN (got: $line)" ;;
+"WARN$(printf '\t')pimsync.home.lan → 401 through the gateway but no answer on the backend's own port :8111"*) ;;
+*) abort "a silent backend must WARN (got: $line)" ;;
 esac
 ok "a backend that does not answer its own port: WARN"
 
 # 5. a static vHost (port -): nothing to compare.
 line="$(line_of "signoz.home.lan" 404 - "")"
 case "$line" in
-  "WARN$(printf '\t')signoz.home.lan → 404 through the gateway but no answer on the backend's own port :-"*) ;;
-  *) abort "a static vHost must WARN (got: $line)" ;;
+"WARN$(printf '\t')signoz.home.lan → 404 through the gateway but no answer on the backend's own port :-"*) ;;
+*) abort "a static vHost must WARN (got: $line)" ;;
 esac
 ok "a static vHost: WARN, nothing to compare with"
 
@@ -79,8 +79,8 @@ for shape in "a.home.lan 401 8111 401" "a.home.lan 404 8124 500"; do
   mapfile -t fields < <(line_of $shape | tr '\t' '\n')
   [ "${#fields[@]}" -eq 2 ] || abort "expected two fields for [$shape], got ${#fields[@]}"
   case "${fields[0]}" in
-    PASS | WARN) ;;
-    *) abort "the first field must be PASS or WARN for [$shape] (got: ${fields[0]})" ;;
+  PASS | WARN) ;;
+  *) abort "the first field must be PASS or WARN for [$shape] (got: ${fields[0]})" ;;
   esac
 done
 ok "every line is a verdict and a message, two fields"

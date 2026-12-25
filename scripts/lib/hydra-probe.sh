@@ -33,14 +33,14 @@ HY_MAX_DUMP_AGE="${HY_MAX_DUMP_AGE:-129600}"
 HY_BACKUP_DIR="${HY_BACKUP_DIR:-/mnt/pool/backups/hydra}"
 HY_SECRETS_DIR="${HY_SECRETS_DIR:-/var/lib/hydra/secrets}"
 # Fixture overrides (empty = read the host).
-HY_UNIT_ENABLED="${HY_UNIT_ENABLED:-}"               # yes | no
-HY_SERVER_STATE="${HY_SERVER_STATE:-}"               # active | inactive | failed | ...
-HY_BACKUP_ENABLED="${HY_BACKUP_ENABLED:-}"           # yes | no
-HY_WEB_STATUS="${HY_WEB_STATUS:-}"                   # an HTTP status code
-HY_QUEUE_RUNNER_STATUS="${HY_QUEUE_RUNNER_STATUS:-}" # an HTTP status code
-HY_EVALUATOR_JOURNAL_FILE="${HY_EVALUATOR_JOURNAL_FILE:-}" # a file in place of the journal
+HY_UNIT_ENABLED="${HY_UNIT_ENABLED:-}"                       # yes | no
+HY_SERVER_STATE="${HY_SERVER_STATE:-}"                       # active | inactive | failed | ...
+HY_BACKUP_ENABLED="${HY_BACKUP_ENABLED:-}"                   # yes | no
+HY_WEB_STATUS="${HY_WEB_STATUS:-}"                           # an HTTP status code
+HY_QUEUE_RUNNER_STATUS="${HY_QUEUE_RUNNER_STATUS:-}"         # an HTTP status code
+HY_EVALUATOR_JOURNAL_FILE="${HY_EVALUATOR_JOURNAL_FILE:-}"   # a file in place of the journal
 HY_EVALUATOR_JOURNAL_SINCE="${HY_EVALUATOR_JOURNAL_SINCE:-}" # the window that file stands for
-HY_EVALUATOR_PATHS="${HY_EVALUATOR_PATHS:-}"         # the unit's InaccessiblePaths value
+HY_EVALUATOR_PATHS="${HY_EVALUATOR_PATHS:-}"                 # the unit's InaccessiblePaths value
 
 # hydra_gauge <gauges text> <name> → the gauge's value, or nothing.
 hydra_gauge() {
@@ -86,10 +86,10 @@ hydra_builder_floor_verdict() {
   fi
   for value in "$free" "$floor"; do
     case "$value" in
-      '' | *[!0-9.]*)
-        printf 'FAIL\tHydra builder - the gauges read free space %s and floor %s, not two numbers\n' "${free:-nothing}" "${floor:-nothing}"
-        return 0
-        ;;
+    '' | *[!0-9.]*)
+      printf 'FAIL\tHydra builder - the gauges read free space %s and floor %s, not two numbers\n' "${free:-nothing}" "${floor:-nothing}"
+      return 0
+      ;;
     esac
   done
   if [ "$(awk -v a="$free" -v b="$floor" 'BEGIN { print (a + 0 < b + 0) ? "below" : "above" }')" = below ]; then
@@ -114,12 +114,12 @@ hydra_gauges_verdicts() {
   text="$(cat "$1" 2>/dev/null || true)"
   stamp="$(hydra_gauge "$text" hydra_metrics_published_unix)"
   case "$stamp" in
-    '' | *[!0-9]*)
-      printf 'FAIL\tHydra gauges - %s carries no hydra_metrics_published_unix: a file of a collector that stopped before its last line, or of a generation older than the stamp (journalctl -u hydra-metrics.service; runbook docs/services/hydra.md)\n' "$1"
-      return 0
-      ;;
+  '' | *[!0-9]*)
+    printf 'FAIL\tHydra gauges - %s carries no hydra_metrics_published_unix: a file of a collector that stopped before its last line, or of a generation older than the stamp (journalctl -u hydra-metrics.service; runbook docs/services/hydra.md)\n' "$1"
+    return 0
+    ;;
   esac
-  age=$(( $2 - stamp ))
+  age=$(($2 - stamp))
   if [ "$age" -gt "$HY_MAX_METRICS_AGE" ] || [ "$age" -lt -60 ]; then
     printf 'FAIL\tHydra gauges - %ss old, past the %ss budget: the collector stopped publishing and every Hydra gauge is a frozen reading (journalctl -u hydra-metrics.service; runbook docs/services/hydra.md)\n' "$age" "$HY_MAX_METRICS_AGE"
     return 0
@@ -127,10 +127,10 @@ hydra_gauges_verdicts() {
   printf 'PASS\tHydra gauges - %ss old (budget %ss)\n' "$age" "$HY_MAX_METRICS_AGE"
   errored="$(hydra_gauge "$text" hydra_jobsets_with_error)"
   case "$errored" in
-    '' | *[!0-9]*)
-      printf 'FAIL\tHydra gauges - hydra_jobsets_with_error reads %s, not a number\n' "${errored:-nothing}"
-      return 0
-      ;;
+  '' | *[!0-9]*)
+    printf 'FAIL\tHydra gauges - hydra_jobsets_with_error reads %s, not a number\n' "${errored:-nothing}"
+    return 0
+    ;;
   esac
   if [ "$errored" -gt 0 ]; then
     names="$(hydra_errored_jobset_names "$text")"
@@ -146,7 +146,7 @@ hydra_gauges_verdicts() {
   hydra_builder_floor_verdict "$text"
   unfinished="$(hydra_gauge "$text" hydra_builds_unfinished)"
   case "$unfinished" in
-    '' | *[!0-9]*) unfinished=0 ;;
+  '' | *[!0-9]*) unfinished=0 ;;
   esac
   if [ "$unfinished" -gt 0 ]; then
     printf 'SKIP\tHydra builds - %s unfinished (scheduled or running; the queue page in the web interface lists them)\n' "$unfinished"
@@ -175,8 +175,8 @@ hydra_switch_time() {
   local epoch=""
   epoch="$(stat -c %Y /run/current-system 2>/dev/null || true)"
   case "$epoch" in
-    '' | *[!0-9]*) date -d '-1 hour' '+%F %T' ;;
-    *) date -d "@$epoch" '+%F %T' ;;
+  '' | *[!0-9]*) date -d '-1 hour' '+%F %T' ;;
+  *) date -d "@$epoch" '+%F %T' ;;
   esac
 }
 
@@ -206,13 +206,13 @@ hydra_dump_verdicts() {
   size="${size%% *}"
   name="${newest##* }"
   case "$mtime" in
-    '' | *[!0-9]*) mtime=0 ;;
+  '' | *[!0-9]*) mtime=0 ;;
   esac
   if [ "${size:-0}" -eq 0 ]; then
     printf 'FAIL\tHydra database dump - %s is empty (0 bytes): the dump failed and left its file behind, so a backup that restores nothing stands in the directory (journalctl -u hydra-backup.service; runbook docs/services/hydra.md)\n' "$name"
     return 0
   fi
-  age=$(( now - mtime ))
+  age=$((now - mtime))
   if [ "$age" -gt "$HY_MAX_DUMP_AGE" ]; then
     printf 'WARN\tHydra database dump - %s is %ss old, past the %ss budget: the nightly job stopped or fails (journalctl -u hydra-backup.service; runbook docs/services/hydra.md)\n' "$name" "$age" "$HY_MAX_DUMP_AGE"
   else
@@ -306,9 +306,9 @@ hydra_section() {
   while IFS=$'\t' read -r verdict line; do
     [ -n "$verdict" ] || continue
     case "$verdict" in
-      PASS) report_pass "$line" ;;
-      FAIL) report_fail "$line" ;;
-      *) report_skip "$line" ;;
+    PASS) report_pass "$line" ;;
+    FAIL) report_fail "$line" ;;
+    *) report_skip "$line" ;;
     esac
   done <<<"$verdicts"
 
@@ -320,10 +320,10 @@ hydra_section() {
   while IFS=$'\t' read -r verdict line; do
     [ -n "$verdict" ] || continue
     case "$verdict" in
-      PASS) report_pass "$line" ;;
-      FAIL) report_fail "$line" ;;
-      WARN) report_warn "$line" ;;
-      *) report_skip "$line" ;;
+    PASS) report_pass "$line" ;;
+    FAIL) report_fail "$line" ;;
+    WARN) report_warn "$line" ;;
+    *) report_skip "$line" ;;
     esac
   done <<<"$verdicts"
 }

@@ -49,9 +49,9 @@ for dir in services desktop; do
       if [ "$VERBOSE" -eq 1 ]; then echo "SKIP (imports upstream): ${f#"${ROOT}/"}"; fi
       continue
     fi
-    opts="$(grep -ohE 'options\.(services|programs)\.[A-Za-z0-9_.-]+' "$f" \
-      | sed -E 's/^options\.(services|programs)\.([A-Za-z0-9_-]+).*$/\2/' \
-      | sort -u || true)"
+    opts="$(grep -ohE 'options\.(services|programs)\.[A-Za-z0-9_.-]+' "$f" |
+      sed -E 's/^options\.(services|programs)\.([A-Za-z0-9_-]+).*$/\2/' |
+      sort -u || true)"
     [ -n "$opts" ] || continue
     owning_files=$((owning_files + 1))
     while IFS= read -r opt; do
@@ -85,7 +85,7 @@ for repo_dir in "${PROJECTS_DIR}"/*/; do
   [ -d "$repo_dir" ] || continue
   repo_name="$(basename "$repo_dir")"
   case "$repo_name" in
-    SystemNix* | nixpkgs) continue ;; # justified above
+  SystemNix* | nixpkgs) continue ;; # justified above
   esac
   [ -f "${repo_dir}flake.nix" ] || continue
   grep -qE 'nixosModules[[:space:]]*[=.]' "${repo_dir}flake.nix" || continue
@@ -111,7 +111,7 @@ while IFS= read -r repo_dir; do
   [ -z "$hits" ] && continue
   while IFS= read -r hit; do
     case "$hit" in
-      */tests/* | */test/*) continue ;; # test fixtures, not canonical sources
+    */tests/* | */test/*) continue ;; # test fixtures, not canonical sources
     esac
     while IFS=$'\t' read -r sys_file opt; do
       if grep -qE "options\.(services|programs)\.${opt}[[:space:]]*=" "$hit"; then
