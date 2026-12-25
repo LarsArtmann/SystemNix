@@ -146,6 +146,12 @@
             television = (import (root + "/platforms/common/dns-local.nix")).hostRecords.television;
             localNetworkModule = root + "/platforms/nixos/system/local-network.nix";
           };
+          # ciview — CI View, a read-only viewer of GitHub Actions and Forgejo
+          # Actions runs across many repositories (pkgs/ciview.nix; the source
+          # is fetched by rev, the frontend and the binary are built here). The
+          # service module (modules/nixos/services/ciview.nix) callPackages the
+          # SAME file, so `nix build .#ciview` and the unit share one path.
+          ciview = pkgs.callPackage (root + "/pkgs/ciview.nix") { };
           freebsd-zfs-vm = import (root + "/pkgs/freebsd-zfs-vm.nix") { inherit pkgs; };
           # Native GeoMetrikks (uv2nix + bun frontend; the Docker→native
           # migration pilot — see docs/planning/2026-09-29_*GEOMETRIKKS*).

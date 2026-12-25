@@ -1,0 +1,122 @@
+diff --git a/src/ci/refresh.rs b/src/ci/refresh.rs
+index b7f03de..ab5f29c 100644
+--- a/src/ci/refresh.rs
++++ b/src/ci/refresh.rs
+@@ -10,9 +10,17 @@
+ 
+ use super::{
+     Coverage, Deadline, Discovery, Failure, Health, Inventory, InventoryReader, Issue, Memory, Provider, ProviderError,
+-    Repository, RepositoryKey, RepositorySnapshot, Run, Selection, SourceState, Time, kind_text, matches_branch_scope,
++    Repository, RepositoryKey, RepositorySnapshot, Run, RunPage, Selection, SourceState, Time, kind_text, matches_branch_scope,
+ };
+ 
++/// Whether a failed run listing says that the repository has no Actions at all. Forgejo answers
++/// 404 to the runs of a repository whose Actions unit is off (the mirrors and imports of an
++/// instance): nothing ever ran there and nothing can, which is an empty history, not a failed
++/// read. A later page never starts a history, and GitHub answers an empty page instead.
++fn without_actions(provider: &str, page: i64, failure: &ProviderError) -> bool {
++    provider == "forgejo" && page == 1 && failure.kind == "not_found"
++}
++
+ const REPOSITORY_CONCURRENCY: usize = 4;
+ 
+ /// What collection needs to know of the viewer's configuration.
+@@ -270,6 +278,7 @@ async fn scan(&self, source: &Source, provider: &dyn Provider, repository: &Repo
+ 
+         let mut collected: HashMap<String, Run> = HashMap::new();
+         let mut coverage = Coverage::default();
++        let mut no_actions = false;
+         for page in 1..=self.settings.history_pages {
+             if expired() {
+                 return self.fail(source, repository, prior, now, &Failure::TimedOut);
+@@ -279,6 +288,10 @@ async fn scan(&self, source: &Source, provider: &dyn Provider, repository: &Repo
+             }
+             let runs = match provider.list_runs(repository, page, deadline).await {
+                 Ok(runs) => runs,
++                Err(Failure::Provider(ref failure)) if without_actions(&source.settings.provider, page, failure) => {
++                    no_actions = true;
++                    RunPage { runs: Vec::new(), next: false }
++                }
+                 Err(failure) => return self.fail(source, repository, prior, now, &failure),
+             };
+             let mut bridge = false;
+@@ -394,7 +407,7 @@ async fn scan(&self, source: &Source, provider: &dyn Provider, repository: &Repo
+             run.started_at = timed.started_at;
+             run.finished_at = timed.finished_at;
+         }
+-        if retained.is_empty() {
++        if retained.is_empty() && !no_actions {
+             issues.push(Issue::new(
+                 &repository.full_name,
+                 "no_observed_runs",
+diff --git a/tests/forgejo_without_actions.rs b/tests/forgejo_without_actions.rs
+new file mode 100644
+index 0000000..6ed6394
+--- /dev/null
++++ b/tests/forgejo_without_actions.rs
+@@ -0,0 +1,65 @@
++//! A Forgejo repository whose Actions unit is off answers 404 to its runs, on every pass. That
++//! is an empty history, not a failed read: nothing is reported and the source keeps no issue.
++
++mod common;
++
++use app::ci::Config;
++use app::dashboard::Dashboard;
++use common::Upstream;
++use serde_json::json;
++
++const CONFIG: &str = "
++[viewer]
++refresh_interval = \"10m\"
++history_runs = 3
++history_pages = 2
++branch = \"default\"
++
++[[sources]]
++name = \"forge\"
++provider = \"forgejo\"
++base_url = \"http://forgejo.example.test\"
++repos = [\"acme/import\"]
++";
++
++fn routes() -> serde_json::Value {
++    json!([
++        {
++            "path": "/repos/acme/import",
++            "status": 200,
++            "body": "{\"archived\":false,\"default_branch\":\"main\",\"fork\":false,\"full_name\":\"acme/import\",\"html_url\":\"http://forgejo.example.test/acme/import\",\"id\":7,\"name\":\"import\",\"owner\":{\"login\":\"acme\"}}"
++        },
++        { "path": "/repos/acme/import/contents/.forgejo/workflows", "status": 404, "body": "{\"message\":\"object does not exist\"}" },
++        { "path": "/repos/acme/import/contents/.gitea/workflows", "status": 404, "body": "{\"message\":\"object does not exist\"}" },
++        { "path": "/repos/acme/import/contents/.github/workflows", "status": 404, "body": "{\"message\":\"object does not exist\"}" },
++        { "path": "/repos/acme/import/contents", "status": 200, "body": "[]" },
++        { "path": "/repos/acme/import/actions/runs", "status": 404, "body": "{\"message\":\"workflow run not found\"}" }
++    ])
++}
++
++#[tokio::test]
++async fn a_repository_without_actions_is_an_empty_history() {
++    let upstream = Upstream::start().await;
++    let config = Config::parse(CONFIG).unwrap();
++    let dashboard = Dashboard::from_config(&config, &upstream.http(), &|_| None).unwrap();
++
++    upstream.set(&routes());
++    dashboard.refresh().await;
++
++    let overview = dashboard.overview().unwrap();
++    let source = &overview.sources[0];
++    assert_eq!(source.repositories.len(), 1);
++    assert!(source.issues.is_empty(), "{:?}", source.issues);
++    assert!(overview.workflows.is_empty(), "{:?}", overview.workflows);
++    assert!(
++        upstream.take().iter().any(|request| request["path"] == "/repos/acme/import/actions/runs"),
++        "the runs were asked for"
++    );
++
++    // A later pass reads the runs again and reaches the same verdict.
++    upstream.set(&routes());
++    dashboard.refresh().await;
++
++    let overview = dashboard.overview().unwrap();
++    assert!(overview.sources[0].issues.is_empty(), "{:?}", overview.sources[0].issues);
++}
