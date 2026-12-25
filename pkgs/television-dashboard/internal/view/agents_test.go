@@ -2,6 +2,7 @@ package view
 
 import (
 	"encoding/json/v2"
+	"strings"
 	"testing"
 	"time"
 
@@ -77,25 +78,26 @@ func TestBuildPutsTheAgentsLastInTheLedger(t *testing.T) {
 		t.Fatalf("groups: %d, wanted the %d of the screen and the agents", len(model.Groups), before)
 	}
 	shown := model.Groups[len(model.Groups)-1]
-	if shown.Name != "Agents" || len(shown.Readings) != 7 {
+	if shown.Name != "Agents" || len(shown.Readings) != 6 {
 		t.Fatalf("the block: %+v", shown)
 	}
 	// Every call of an agent counts, at whichever upstream and routed or
-	// not; the document service does not.
-	if got := shown.Readings[0]; got != (Reading{Label: "In flight", Value: "7", Tone: ToneAccent}) {
-		t.Errorf("the agents in flight: %+v", got)
+	// not; the document service does not. The count is the headline beside
+	// the name, not a line of its own.
+	if shown.Headline == nil || *shown.Headline != (Headline{Label: "In flight", Value: "7", Tone: ToneAccent}) {
+		t.Errorf("the agents in flight: %+v", shown.Headline)
 	}
-	if got := shown.Readings[1]; got != (Reading{Label: "Z.ai", Value: "2 running · 1 waiting", Tone: ToneAccent}) {
+	if got := shown.Readings[0]; got != (Reading{Label: "Z.ai", Value: "2 running · 1 waiting", Tone: ToneAccent}) {
 		t.Errorf("z.ai: %+v", got)
 	}
-	burst := shown.Readings[2]
+	burst := shown.Readings[1]
 	if burst.Label != "5-hour burst" || burst.Value != "55" || burst.Unit != "%" || burst.Tone != ToneSuccess || burst.Used == nil || *burst.Used != 55 {
 		t.Errorf("the burst: %+v", burst)
 	}
-	if burst.Note != "runs dry 18:30 · resets 20:58" {
-		t.Errorf("what is still to come for the burst: %q", burst.Note)
+	if burst.Note != "runs dry 18:30" {
+		t.Errorf("what comes first for the burst: %q", burst.Note)
 	}
-	weekly := shown.Readings[3]
+	weekly := shown.Readings[2]
 	if weekly.Value != "98.5" || weekly.Tone != ToneDanger || weekly.Used == nil || *weekly.Used > 98.49 || *weekly.Used < 98.48 {
 		t.Errorf("the weekly pool: %+v", weekly)
 	}
@@ -103,15 +105,16 @@ func TestBuildPutsTheAgentsLastInTheLedger(t *testing.T) {
 		t.Errorf("what is still to come for the pool: %q", weekly.Note)
 	}
 	// A window the plan does not report has no figure, and no bar.
-	if got := shown.Readings[4]; got != (Reading{Label: "Monthly tools", Value: Missing}) {
+	if got := shown.Readings[3]; got != (Reading{Label: "Monthly tools", Value: Missing}) {
 		t.Errorf("a window without numbers: %+v", got)
 	}
 	// The gate of the local brain is closed: the waiting calls get no slot
-	// until the window returns, whatever they do.
-	if got := shown.Readings[5]; got != (Reading{Label: "Local brain", Value: "2 waiting", Tone: ToneDanger, Note: "quota spent until 18:58"}) {
+	// until the window returns, whatever they do. The line says that
+	// instead of the counts.
+	if got := shown.Readings[4]; got != (Reading{Label: "Local brain", Value: "quota spent until 18:58", Tone: ToneDanger}) {
 		t.Errorf("the local brain: %+v", got)
 	}
-	if got := shown.Readings[6]; got != (Reading{Label: "Kimi", Value: "idle"}) {
+	if got := shown.Readings[5]; got != (Reading{Label: "Kimi", Value: "idle"}) {
 		t.Errorf("a provider without calls: %+v", got)
 	}
 }
@@ -121,10 +124,10 @@ func TestTheAgentBlockHasItsShapeBeforeTheMeterAnswered(t *testing.T) {
 	screenWithAgents.AI = &agents
 	groups := Build(Source{Layout: screenWithAgents, States: states, Now: now, Quotas: quotas}).Groups
 	shown := groups[len(groups)-1]
-	if shown.Name != "Agents" || len(shown.Readings) != 7 {
+	if shown.Name != "Agents" || shown.Headline == nil || *shown.Headline != (Headline{Label: "In flight", Value: Missing}) || len(shown.Readings) != 6 {
 		t.Fatalf("the shape of the block: %+v", shown)
 	}
-	for index, label := range []string{"In flight", "Z.ai", "5-hour burst", "Weekly credits", "Monthly tools", "Local brain", "Kimi"} {
+	for index, label := range []string{"Z.ai", "5-hour burst", "Weekly credits", "Monthly tools", "Local brain", "Kimi"} {
 		if got := shown.Readings[index]; got != (Reading{Label: label, Value: Missing}) {
 			t.Errorf("line %d: %+v", index+1, got)
 		}
@@ -143,8 +146,8 @@ func TestABlockWithoutWordsOfItsOwnHasTheUsualOnes(t *testing.T) {
 	plain := agents
 	plain.Name, plain.Busy = "", ""
 	shown := buildAgents(plain, &table, quotas, home, now)
-	if shown.Name != "AI agents" || shown.Readings[0].Label != "Busy now" {
-		t.Errorf("the words of the block: %q, %q", shown.Name, shown.Readings[0].Label)
+	if shown.Name != "AI agents" || shown.Headline == nil || shown.Headline.Label != "Busy now" {
+		t.Errorf("the words of the block: %q, %+v", shown.Name, shown.Headline)
 	}
 }
 
@@ -194,19 +197,25 @@ func TestASpentQuotaIsSaidUntilWhenItReturns(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			live := aimeter.Live{Upstreams: []aimeter.Upstream{{Name: "zai", Gate: testCase.gate}}}
-			got := providerReading(agents.Providers[0], load{}, live, home, now)
-			wantTone := ""
+			live := aimeter.Live{Upstreams: []aimeter.Upstream{{Name: "zai", Gate: testCase.gate}}}
+			want := Reading{Label: "Z.ai", Value: "idle"}
 			if testCase.want != "" {
-				wantTone = ToneDanger
+				want = Reading{Label: "Z.ai", Value: testCase.want, Tone: ToneDanger}
 			}
-			if got.Value != "idle" || got.Note != testCase.want || got.Tone != wantTone {
-				t.Errorf("got %+v, wanted the note %q", got, testCase.want)
+			if got := providerReading(agents.Providers[0], load{}, live, home, now); got != want {
+				t.Errorf("got %+v, wanted %+v", got, want)
 			}
 		})
 	}
+	// The counts give way: the line has room for the one thing or the
+	// other, and whatever waits there waits until the window returns.
+	spent := aimeter.Live{Upstreams: []aimeter.Upstream{{Name: "zai", Gate: &aimeter.Gate{QuotaExhausted: true, QuotaResetAt: at(18, 58)}}}}
+	want := Reading{Label: "Z.ai", Value: "quota spent until 18:58", Tone: ToneDanger}
+	if got := providerReading(agents.Providers[0], load{running: 2, waiting: 62}, spent, home, now); got != want {
+		t.Errorf("got %+v, wanted %+v", got, want)
+	}
 	// An upstream the meter does not list has no gate to read.
-	live := aimeter.Live{}
-	if got := providerReading(agents.Providers[2], load{}, live, home, now); got.Note != "" || got.Tone != "" {
+	if got := providerReading(agents.Providers[2], load{}, aimeter.Live{}, home, now); got != (Reading{Label: "Kimi", Value: "idle"}) {
 		t.Errorf("an upstream the meter does not know: %+v", got)
 	}
 }
@@ -224,7 +233,7 @@ func TestANoteNamesOnlyWhatIsStillToCome(t *testing.T) {
 		{"a reset tomorrow", quotaboard.Window{ResetsAt: at(18, 58).AddDate(0, 0, 1), ResetKind: quotaboard.ResetFull}, "resets Sun 18:58"},
 		{"a reset next year", quotaboard.Window{ResetsAt: at(18, 58).AddDate(0, 0, 30), ResetKind: quotaboard.ResetFull}, "resets 18 Jan 2027"},
 		{"running dry", quotaboard.Window{ProjectedExhaustAt: at(18, 30)}, "runs dry 18:30"},
-		{"running dry and coming back", quotaboard.Window{ProjectedExhaustAt: at(18, 30), ResetsAt: at(20, 58), ResetKind: quotaboard.ResetFull}, "runs dry 18:30 · resets 20:58"},
+		{"running dry first, coming back later", quotaboard.Window{ProjectedExhaustAt: at(18, 30), ResetsAt: at(20, 58), ResetKind: quotaboard.ResetFull}, "runs dry 18:30"},
 		{"dry already", quotaboard.Window{ProjectedExhaustAt: at(18, 10), ResetsAt: at(20, 58), ResetKind: quotaboard.ResetFull}, "resets 20:58"},
 	}
 	for _, testCase := range cases {
@@ -272,19 +281,28 @@ func TestAWindowNobodyReportedHasNoBar(t *testing.T) {
 }
 
 func TestAFigureTravelsWithItsToneItsBarAndItsNoteOrWithNoneOfThem(t *testing.T) {
-	figure := Group{Name: "A", Readings: []Reading{
+	figure := Group{Name: "A", Headline: &Headline{Label: "Busy now", Value: "7", Tone: ToneAccent}, Readings: []Reading{
 		{Label: "Power", Value: "22.14", Unit: "W"},
-		{Label: "Z.ai", Value: "62 waiting", Tone: ToneDanger, Note: "quota spent until 18:58"},
+		{Label: "Z.ai", Value: "quota spent until 18:58", Tone: ToneDanger},
 		{Label: "Weekly credits", Value: "98.5", Unit: "%", Used: share(98.5), Tone: ToneDanger, Note: "refills 18:17"},
 	}}
 	raw, err := json.Marshal(figure)
 	if err != nil {
 		t.Fatalf("marshalling: %v", err)
 	}
-	want := `{"name":"A","readings":[{"entity":"","label":"Power","value":"22.14","unit":"W"},` +
-		`{"entity":"","label":"Z.ai","value":"62 waiting","unit":"","tone":"danger","note":"quota spent until 18:58"},` +
+	want := `{"name":"A","headline":{"label":"Busy now","value":"7","tone":"accent"},"readings":[{"entity":"","label":"Power","value":"22.14","unit":"W"},` +
+		`{"entity":"","label":"Z.ai","value":"quota spent until 18:58","unit":"","tone":"danger"},` +
 		`{"entity":"","label":"Weekly credits","value":"98.5","unit":"%","tone":"danger","used":98.5,"note":"refills 18:17"}]}`
 	if string(raw) != want {
 		t.Errorf("on the wire:\n%s\nwanted:\n%s", raw, want)
+	}
+	// A group of what Home Assistant reports carries none of it, not even
+	// an empty headline.
+	raw, err = json.Marshal(Build(Source{Layout: screen, States: states, Now: now}))
+	if err != nil {
+		t.Fatalf("marshalling: %v", err)
+	}
+	if strings.Contains(string(raw), "headline") || strings.Contains(string(raw), `"tone"`) || strings.Contains(string(raw), `"used"`) || strings.Contains(string(raw), `"note"`) {
+		t.Errorf("a screen without the agents carries their fields:\n%s", raw)
 	}
 }

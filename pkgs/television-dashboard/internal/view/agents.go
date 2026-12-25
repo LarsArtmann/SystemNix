@@ -3,7 +3,6 @@ package view
 import (
 	"fmt"
 	"math"
-	"strings"
 	"time"
 
 	"github.com/larsartmann/systemnix/television-dashboard/internal/aimeter"
