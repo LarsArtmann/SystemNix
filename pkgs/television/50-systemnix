@@ -125,8 +125,10 @@ if [ -d "$BROWSER_DATA" ] && [ -r "$CA" ]; then
                 waits=0
                 while [ "$waits" -lt 4 ]; do
                     sleep 10
+                    # The pattern ends in brackets because the search reads the command line of its own grep, which
+                    # carries the pattern as its argument: written plainly, the first launcher it found was itself.
                     for f in /proc/[0-9]*/cmdline; do
-                        grep -q "applications/$BROWSER/bin/run" "$f" 2> /dev/null && exit 0
+                        grep -q "applications/$BROWSER/bin/ru[n]" "$f" 2> /dev/null && exit 0
                     done
                     waits=$((waits + 1))
                 done
