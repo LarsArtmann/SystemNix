@@ -6606,11 +6606,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797972188,
-        "narHash": "sha256-fa/L8z0n0icp9L7Trqo0oY05S+kD0bVB9RSLPLn95TU=",
+        "lastModified": 1798122355,
+        "narHash": "sha256-v8/alXWFTYhkkHwpBtA660xlo1objFgiom5wXZHxp/E=",
         "ref": "refs/heads/master",
-        "rev": "984d751fc8264c4c7fabd4ae6670fb0054ae50b8",
-        "revCount": 991,
+        "rev": "30b2ecc3966f834740a5696a2f9feefa30cf4dc3",
+        "revCount": 992,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/media-atlas"
       },
