@@ -1702,6 +1702,12 @@ run_mutations() {
   mutate 's/^  for section in "\${wanted\[@\]}"; do$/  for section in; do/' records_cut "counting a column whose answer never came as not read" "exit code 2"
   # shellcheck disable=SC2016
   mutate 's/^    if \[ "\$((\${RECORD_VOTES\[\$key\]} \* 2))" -gt "\$RECORD_ROWS_SEEN" \]; then printf /    if [ "${RECORD_VOTES[$key]}" -gt 0 ]; then printf /' records "the vote that tells a column from a name inside one value" "exit code 0"
+  # shellcheck disable=SC2016
+  mutate 's/^  if \[ "\$missing" -gt 0 \]; then RECORD_SHORT+=.*$/  :/' records_changed "naming a column that held fewer rows than the table" "the list of tables says the table changed and which column lost a row"
+  # shellcheck disable=SC2016
+  mutate 's/^      if \[ "\$rows" -lt "\${#RECORD_ORDER\[@\]}" \]; then RECORD_CHANGED=\$((RECORD_CHANGED + 1)); whole_short=1; fi$/      :/' records_whole_cut "counting a whole answer with fewer rows than the table's ids as a table that changed" "exit code 2"
+  # shellcheck disable=SC2016
+  mutate 's/^      if \[ "\$whole_short" = 1 \]; then notes+=.*$/      :/' records_whole_cut "saying how many rows a short whole answer held" "the list of tables says how many rows the whole answer held"
   mutate 's/^  records_manifest$/  :/' records "the manifest over records/" "records/SHA256SUMS checks its seven files"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0
