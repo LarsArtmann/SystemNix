@@ -29,7 +29,7 @@ Written on the owner's answer `DO it all` (2026-12-25 04:53) to the top-ten list
 
 ## b) PARTIALLY DONE
 
-- The deploy. Everything above is in the tree at `89701ad1a` and live nowhere: the running generation is 1087. At the end of the session the box was in a storm of other sessions (15:52: load 225 over five minutes, IO PSI some 70 %, guard trips at 15:49:42, 15:52:13 and 15:54:43), so the window of sixty minutes without a trip was not in sight. My two attempts were refused by the entry gate (`deploy exited code=12` at 09:59:09: trip #17834 at 09:40:52; at 15:28:45: a trip at 15:13:32).
+- The deploy. Everything above is in the tree at `89701ad1a` and live nowhere: the running generation is 1087. At the end of the session the box was in a storm of other sessions (15:52: load 225 over five minutes, IO PSI some 70 %, guard trips at 15:49:42, 15:52:13 and 15:54:43; then every twenty to thirty minutes another burst, the last read at 16:26:33 after a load of 200 and IO PSI some 87 %), so the window of sixty minutes without a trip was not in sight when the session ended at 16:32. The next session deploys from this tree: `nix run .#deploy` once `cat /var/lib/memory-emergency-guard/last-trip` is more than an hour old, or the owner forces it with `DEPLOY_FORCE_PRESSURE=2`. My two attempts were refused by the entry gate (`deploy exited code=12` at 09:59:09: trip #17834 at 09:40:52; at 15:28:45: a trip at 15:13:32).
 
 ## c) NOT STARTED
 
