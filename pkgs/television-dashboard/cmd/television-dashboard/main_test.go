@@ -407,7 +407,7 @@ func TestRunStopsCleanlyWhileAPageHoldsTheStream(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the stream: %v", err)
 	}
-	defer stream.Body.Close()
+	defer func() { _ = stream.Body.Close() }()
 	event, err := bufio.NewReader(stream.Body).ReadString('\n')
 	if err != nil || !strings.HasPrefix(event, "event: snapshot") {
 		t.Fatalf("the first picture of the stream: %q %v", event, err)

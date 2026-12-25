@@ -270,7 +270,7 @@ func (p *Poller) compose(now time.Time) {
 		Forecast: report,
 		Live:     p.live,
 		Quotas:   p.planWindows(),
-		Problems: p.problems(now),
+		Problems: p.problems(),
 		Now:      now,
 	})
 	raw, err := json.Marshal(model)
@@ -304,7 +304,7 @@ func (p *Poller) zone() *time.Location {
 	return nil
 }
 
-func (p *Poller) problems(now time.Time) []string {
+func (p *Poller) problems() []string {
 	var problems []string
 	switch {
 	case p.statesError != "" && p.statesAt.IsZero():
