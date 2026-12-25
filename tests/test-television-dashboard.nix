@@ -517,7 +517,7 @@ if failed == [ ] then
              and .announce.script == "script.announce"' "$layoutPath" > /dev/null
       # ... with the block about the AI agents the module declares.
       jq -e '.ai.name == "AI agents" and .ai.busy == "Busy now"
-             and .ai.agents == [ "crush" "crush-broadwell" ]
+             and .ai.agents == ["crush", "crush-broadwell"]
              and .ai.providers == [
                {"upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": ["5-hour burst"]},
                {"upstream": "synthetic", "label": "Synthetic.new", "quota": "synthetic", "windows": ["Weekly credits"]},
