@@ -14,6 +14,7 @@
   fetchPnpmDeps,
   nodejs_26,
   pnpm_10,
+  pnpmConfigHook,
   pkg-config,
   aws-lc,
   cacert,
@@ -36,9 +37,9 @@ let
     pname = "ciview-web";
     inherit version src;
     nativeBuildInputs = [
+      pnpmConfigHook
       nodejs_26
       pnpm
-      pnpm.configHook
     ];
     pnpmDeps = fetchPnpmDeps {
       pname = "ciview";
