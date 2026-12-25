@@ -120,15 +120,23 @@ a space in it, a provider that names a window and no plan).
 ## What the block about the agents looks like
 
 On the picture (`/api/snapshot`, the last of `groups`) the block is a group
-with a _headline_: `{ "name": "AI agents", "headline": { "label": "Busy now",
-"value": "7", "tone": "accent" }, "readings": [...] }`. A reading of a
-provider is its calls (`2 running · 1 waiting`, `idle`, or `quota spent until
-18:58` when the meter's gate for it is closed for a spent quota). A reading of
-a quota window is the percent spent (`"value": "98.5", "unit": "%"`), the bar
-(`"used": 98.5`), the judgement of the board (`"tone": "danger"`) and what
-comes first (`"note": "refills 18:17"`: `runs dry HH:MM` while the board
-projects that, else `resets` or `refills`). A figure the service does not have
-is a dash.
+with a _headline_:
+
+```json
+{
+  "name": "AI agents",
+  "headline": { "label": "Busy now", "value": "7", "tone": "accent" },
+  "readings": [{ "entity": "", "label": "Z.ai", "value": "2 running · 1 waiting", "unit": "", "tone": "accent" }]
+}
+```
+
+A reading of a provider is its calls (`2 running · 1 waiting`, `idle`, or
+`quota spent until 18:58` when the meter's gate for it is closed for a spent
+quota). A reading of a quota window is the percent spent (`"value": "98.5"`,
+`"unit": "%"`), the bar (`"used": 98.5`), the judgement of the board
+(`"tone": "danger"`) and what comes first (`"note": "refills 18:17"`:
+`runs dry HH:MM` while the board projects that, else `resets` or `refills`).
+A figure the service does not have is a dash.
 
 The block has the room of about five lines of the ledger beside the other
 groups: its count sits beside its name, a provider is one line and so is each
