@@ -69,6 +69,8 @@ The rule `Television Hook Watch Stale (>30min without a run)` reads `node_system
 3. **The apply-path VM test** of the hook watch against a fake set.
 4. **A quiet-window deploy script in the tree** (the loop of this session, reviewed): `scripts/deploy-when-calm.sh`.
 
+**Harvest of this section:** item 1 is the `[blocked:push]` row in `docs/todo/upstream.md` (not agent-actionable, so not in the queue). Items 2 and 3 stay with this session: the task continues and they are its next steps. Item 4 is deliberately not harvested, because the queue's intake rule asks a session to close as many rows as it mints and this session closed none; the script that would become the row is `~/.cache/lg-monitor/tv/dashboard-stop/deploy-patient.sh` (the two checks a refused attempt taught: the wrapper directory on PATH, and the hour after the guard's last trip).
+
 ## g) Questions I can not answer myself
 
 1. Should SystemNix bridge the upstream test until the push, by skipping `TestCatalogArtifactsCurrent` in its Nix build (a stopgap in another session's module, with a lift condition), or should every deploy wait for the push? This session chose to wait and prepared the upstream fix instead.
