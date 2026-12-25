@@ -57,9 +57,6 @@ var table = aimeter.Live{
 	},
 }
 
-//go:fix inline
-func share(percent float64) *float64 { return new(percent) }
-
 // quotas is what the quota board last answered with numbers for the plans
 // of the block: the burst of z.ai half used and about to run dry, its
 // weekly pool nearly gone and coming back in slices.
