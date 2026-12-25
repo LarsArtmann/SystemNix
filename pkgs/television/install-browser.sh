@@ -26,7 +26,8 @@ fi
 /usr/bin/luna-send -n 1 luna://com.webos.appInstallService/dev/install "{\"id\":\"$id\",\"ipkUrl\":\"$ipk\"}" >> "$log" 2>&1
 echo "luna-send ended with $?" >> "$log"
 waited=0
-while [ "$waited" -lt 90 ]; do
+wait_max=${SYSTEMNIX_INSTALL_WAIT:-90}
+while [ "$waited" -lt "$wait_max" ]; do
     if [ "$(have)" = "$want" ]; then
         echo "installed $want after $waited s"
         exit 0

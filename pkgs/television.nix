@@ -31,6 +31,9 @@
   # The second browser's package, pinned by hash: the ipk of its release. `television-apply` copies it to the
   # television whole and has the set install it when the version the set names is not this one, so a bump of both
   # values is an update the hook watch carries out; `null` leaves the browser to whatever installed it.
+  # What the second browser opens by itself when the set starts (the hook asks for it at its first run of a boot,
+  # where the set would show the home screen of LG); an empty string opens nothing.
+  bootTarget ? "https://tv.home.lan",
   browserVersion ? "1.1.38",
   browserPackage ? fetchurl {
     url = "https://github.com/sarahahzub/WebOS-Chromium/releases/download/v${browserVersion}/io.github.sarahahzub.chromium_${browserVersion}_arm.ipk";
@@ -50,7 +53,7 @@ let
       openssl
       openssh
     ];
-    text = builtins.readFile (replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags browserVersion; });
+    text = builtins.readFile (replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags browserVersion; }
   };
 in
 stdenvNoCC.mkDerivation {
@@ -59,12 +62,13 @@ stdenvNoCC.mkDerivation {
 
   inherit src;
 
-  # All four become environment variables of the builder, which is how `substitute` reads them.
+  # All five become environment variables of the builder, which is how `substitute` reads them.
   inherit
     dns
     ownerBox
     television
     browserFlags
+    bootTarget
     ;
   # BusyBox is not on the builder's PATH (its cp would shadow the one of the stdenv): the install check names it.
   nativeBuildInputs = [ makeWrapper ];
@@ -74,7 +78,7 @@ stdenvNoCC.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p "$out/share/television" "$out/bin"
-    substitute 50-systemnix "$out/share/television/50-systemnix" --subst-var dns --subst-var ownerBox --subst-var browserFlags
+    substitute 50-systemnix "$out/share/television/50-systemnix" --subst-var dns --subst-var ownerBox --subst-var browserFlags --subst-var bootTarget
     chmod 755 "$out/share/television/50-systemnix"
     cp dnsblockd-ca.pem host-key.sha256 install-browser.sh "$out/share/television/"
     ${lib.optionalString (browserPackage != null) ''
