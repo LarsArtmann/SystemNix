@@ -197,7 +197,6 @@ func TestASpentQuotaIsSaidUntilWhenItReturns(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			live := aimeter.Live{Upstreams: []aimeter.Upstream{{Name: "zai", Gate: testCase.gate}}}
-			live := aimeter.Live{Upstreams: []aimeter.Upstream{{Name: "zai", Gate: testCase.gate}}}
 			want := Reading{Label: "Z.ai", Value: "idle"}
 			if testCase.want != "" {
 				want = Reading{Label: "Z.ai", Value: testCase.want, Tone: ToneDanger}
