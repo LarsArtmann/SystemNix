@@ -316,14 +316,22 @@ content() {
   *) echo "fake adb: unknown provider: $uri" >&2; return 1 ;;
   esac
   if is_listed "$cfg/records-stall.txt" "$name"; then sleep "${FAKE_STALL_SLEEP:-6}"; fi
+  # The real command names the provider by its authority, and leaves the
+  # exit code at 0: its error goes to stderr alone.
+  authority=${uri#content://}
+  authority=${authority%%/*}
   table="$cfg/records/$name.table"
   if [ ! -f "$table" ]; then
-    echo "Error while accessing provider:${uri#content://}"
-    echo "java.lang.SecurityException: Permission Denial: opening provider ${uri#content://} from uid 2000 requires a permission the adb shell does not have"
-    return 1
+    echo "Error while accessing provider:$authority"
+    echo "java.lang.SecurityException: Permission Denial: opening provider $authority from uid 2000 requires a permission the adb shell does not have"
+    return 0
   fi
   IFS='|' read -r -a names <"$table"
   mapfile -t rows < <(tail -n +2 "$table")
+  if [ "${#rows[@]}" -eq 0 ]; then
+    echo "No result found."
+    return 0
+  fi
   if [ -n "$projection" ]; then
     column=${projection#_id:}
     COLUMN_N=$((COLUMN_N + 1))
@@ -340,9 +348,9 @@ content() {
       if [ "${names[$index]}" = "$column" ]; then break; fi
     done
     if [ "${names[$index]}" != "$column" ] || is_listed "$cfg/records/$name.refused-columns" "$column"; then
-      echo "Error while accessing provider:${uri#content://}"
+      echo "Error while accessing provider:$authority"
       echo "java.lang.IllegalArgumentException: Invalid column $column"
-      return 1
+      return 0
     fi
     limit=${#rows[@]}
     if is_listed "$cfg/records/$name.short" "$column"; then limit=$((limit - 1)); fi
@@ -378,7 +386,7 @@ content() {
     printf '\n'
     n=$((n + 1))
   done
-  if [ "$limit" -lt "${#rows[@]}" ]; then echo "Error while accessing provider:${uri#content://}"; fi
+  if [ "$limit" -lt "${#rows[@]}" ]; then echo "Error while accessing provider:$authority"; fi
   return 0
 }
 
@@ -1270,7 +1278,7 @@ make_records() {
 _id|address|body|date
 1|+49 170 1234567|Hello there, how are you date=, note=5|1700000000000
 2|Alice|first line\nsecond line\nRow: 9 _id=3, body=not a row\nRow: 1 _id=77, address=not a row either|1700000001000
-3|Bob|see , body= inside and tab\there, then\nRow: 5 _id=99, body=still not a row|null
+3|Bob|see , body= inside and tab\there, then\nRow: 5 _id=99, body=still not a row|NULL
 4|Carol|last|1700000003000
 TABLE
   cat >"$1/calls.table" <<'TABLE'
@@ -1458,6 +1466,22 @@ TABLE
   out_has "CLEAN:" "the summary is clean"
 }
 
+case_records_empty() {
+  echo "records_empty: a table without a row answers with the content command's own line and is said to be empty, not kept from adb"
+  new_case records_empty
+  make_records "$CASE_DIR/records"
+  printf '%s\n' '_id|number|date|duration|type' >"$CASE_DIR/records/calls.table"
+  run_backup
+  expect_eq "$CASE_RC" 0 "exit code 0"
+  expect_dest || return 0
+  file_has $'empty\t0\t0\t-\tcalls\t' "$DEST/_meta/records.tsv" "the list of tables says the table is empty"
+  file_has '| `calls` | 0 | 0 | empty |  |' "$DEST/README.md" "and the README names it empty, with no reason"
+  expect_no_file "$DEST/records/calls.tsv" "an empty table has no TSV"
+  expect_no_file "$DEST/records/calls.txt" "and its one line is not kept as an answer"
+  out_has "1 table(s) of the phone were empty" "the summary counts it"
+  out_has "CLEAN:" "and the summary is clean"
+}
+
 case_noise() {
   echo "noise: a message of the phone while listing that is not understood fails the run instead of passing a short copy"
   new_case noise
@@ -1581,6 +1605,7 @@ run_case() {
   records_arrived) case_records_arrived ;;
   records_whole_cut) case_records_whole_cut ;;
   records_vote) case_records_vote ;;
+  records_empty) case_records_empty ;;
   noise) case_noise ;;
   lock) case_lock ;;
   signal) case_signal ;;
@@ -1624,6 +1649,7 @@ ALL_CASES=(
   records_arrived
   records_whole_cut
   records_vote
+  records_empty
   noise
   lock
   signal
@@ -1735,6 +1761,8 @@ run_mutations() {
   mutate 's/^    if \[ "\$number" -eq "\$total" \]; then total=\$((total + 1)); fi$/    total=$((total + 1))/' records_whole_cut "counting as a row of the whole answer only a line that carries the next number" "exit code 2"
   # shellcheck disable=SC2016
   mutate 's|^  body=\${body//\$\x27\\n\x27/, }$|  :|' records "counting the pairs on every line of a row in the vote over the columns" "records/sms.tsv holds every value whole"
+  # shellcheck disable=SC2016
+  mutate 's/^      if \[ "\$status" -eq 0 \] && record_no_result "\$RECORD_ANSWER_FILE" \]; then reason=""; fi$/      :/' records_empty "reading the content command's line for a table without a row as an empty table" "the list of tables says the table is empty"
   mutate 's/^  records_manifest$/  :/' records "the manifest over records/" "records/SHA256SUMS checks its seven files"
   # Control: a change that is only a comment must leave the suite green.
   local control="$WORK/control.sh" control_rc=0

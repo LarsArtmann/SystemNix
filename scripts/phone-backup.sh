@@ -1453,6 +1453,18 @@ record_reason() {
   return 0
 }
 
+# True when a file holds nothing but the content command's own line for a
+# table that has no row ("No result found.").
+record_no_result() {
+  local line found=0
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    if [ "$line" != "No result found." ]; then return 1; fi
+    found=1
+  done <"$1"
+  [ "$found" = 1 ]
+}
+
 # Counts, for record_keys, one name a row starts a pair with.
 record_vote_count() {
   if [ -z "${RECORD_VOTES[$1]+x}" ]; then
@@ -1765,6 +1777,7 @@ record_provider() {
     read -r any rows < <(record_rows_in "$RECORD_ANSWER_FILE")
     if [ "$any" -eq 0 ]; then
       reason="$(record_reason "$RECORD_ANSWER_FILE")"
+      if [ "$status" -eq 0 ] && record_no_result "$RECORD_ANSWER_FILE"; then reason=""; fi
       if [ -n "$reason" ] || [ "$status" -ne 0 ]; then
         [ -n "$reason" ] || reason="$(record_reason "$CHILD_ERR")"
         record_state_line unreadable 0 0 - "$name" "${reason:-adb said nothing (exit code $status)}"
@@ -2021,7 +2034,7 @@ readme_records() {
   cat >>"$README" <<'TEXT'
 ## Records read through Android's providers
 
-`records/` holds what the phone keeps in tables, not in files, as far as Android lets the adb shell read it: SMS, MMS, the call log, contacts, the calendar, the user's dictionary. `<table>.txt` is the phone's whole answer to one query, as it came. `<table>.tsv` holds the same rows one per line, `_id` first: every column was read on its own, so no comma or line break inside a value can cut one; a tab, a line break and a backslash inside a value are written `\t`, `\n` and `\\`, and the text of a value is the phone's own. The rows of a TSV are in the order of the table's own ids, which are read once more on their own. A line inside a value that looks like the start of the next row (`Row: N _id=...`) stays in its value. A column that met a line it could not place, or a row the table did not have a moment before, is left out whole and named above, and the phone's answers to that table are kept in `_meta/records-<table>-*-<run>.txt`. An empty field is a row the column did not have: its row came or went while the column was read, or the phone's answer to that column ended early. The table's line above says how many rows the whole answer and such a column held, and `<table>.txt` is the whole answer as it came, an error text of the phone included. `records/settings-global.txt`, `settings-secure.txt` and `settings-system.txt` are the phone's settings lists. `records/SHA256SUMS` covers them all (`sha256sum -c records/SHA256SUMS` from this directory); the same is in `_meta/records.tsv`.
+`records/` holds what the phone keeps in tables, not in files, as far as Android lets the adb shell read it: SMS, MMS, the call log, contacts, the calendar, the user's dictionary. `<table>.txt` is the phone's whole answer to one query, as it came. `<table>.tsv` holds the same rows one per line, `_id` first: every column was read on its own, so no comma or line break inside a value can cut one; a tab, a line break and a backslash inside a value are written `\t`, `\n` and `\\`, and the text of a value is the phone's own (a NULL value prints `NULL` and a blob `BLOB`: the content command's words, not this tool's). The rows of a TSV are in the order of the table's own ids, which are read once more on their own. A line inside a value that looks like the start of the next row (`Row: N _id=...`) stays in its value. A column that met a line it could not place, or a row the table did not have a moment before, is left out whole and named above, and the phone's answers to that table are kept in `_meta/records-<table>-*-<run>.txt`. An empty field is a row the column did not have: its row came or went while the column was read, or the phone's answer to that column ended early. The table's line above says how many rows the whole answer and such a column held, and `<table>.txt` is the whole answer as it came, an error text of the phone included. `records/settings-global.txt`, `settings-secure.txt` and `settings-system.txt` are the phone's settings lists. `records/SHA256SUMS` covers them all (`sha256sum -c records/SHA256SUMS` from this directory); the same is in `_meta/records.tsv`.
 
 | Table | Rows | Columns read | State | Why |
 | --- | --- | --- | --- | --- |
