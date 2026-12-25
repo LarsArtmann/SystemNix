@@ -1491,14 +1491,15 @@ record_vote_row() {
 # column when more than half of those rows start a pair with it. Prints them
 # in the order of the first row.
 record_keys() {
-  local line key
+  local line key started=0
   local re='^Row: ([0-9]{1,9}) '
   RECORD_ROW=""
   RECORD_ROWS_SEEN=0
   RECORD_VOTES=()
   RECORD_ORDER_KEYS=()
   while IFS= read -r line; do
-    if [[ $line =~ $re ]] && [ "$((10#${BASH_REMATCH[1]}))" -eq "$RECORD_ROWS_SEEN" ]; then
+    if [[ $line =~ $re ]] && [ "$((10#${BASH_REMATCH[1]}))" -eq "$started" ]; then
+      started=$((started + 1))
       [ "$RECORD_ROWS_SEEN" -lt 60 ] || break
       [ -z "$RECORD_ROW" ] || record_vote_row
       RECORD_ROW="$line"

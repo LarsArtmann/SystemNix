@@ -1730,7 +1730,7 @@ run_mutations() {
   # shellcheck disable=SC2016
   mutate 's/^      if \[ "\$whole_short" = 1 \]; then notes+=.*$/      :/' records_whole_cut "saying how many rows a short whole answer held" "the list of tables says how many rows the whole answer held"
   # shellcheck disable=SC2016
-  mutate 's/^    if \[\[ \$line =~ \$re \]\] && \[ "\$((10#\${BASH_REMATCH\[1\]}))" -eq "\$RECORD_ROWS_SEEN" \]; then$/    if [[ $line =~ $re ]]; then/' records_vote "counting as a row only a line that carries the next number, in the vote over the columns" "records/sms.tsv holds every value whole"
+  mutate 's/^    if \[\[ \$line =~ \$re \]\] && \[ "\$((10#\${BASH_REMATCH\[1\]}))" -eq "\$started" \]; then$/    if [[ $line =~ $re ]]; then/' records_vote "counting as a row only a line that carries the next number, in the vote over the columns" "records/sms.tsv holds every value whole"
   # shellcheck disable=SC2016
   mutate 's/^    if \[ "\$number" -eq "\$total" \]; then total=\$((total + 1)); fi$/    total=$((total + 1))/' records_whole_cut "counting as a row of the whole answer only a line that carries the next number" "exit code 2"
   mutate 's/^  records_manifest$/  :/' records "the manifest over records/" "records/SHA256SUMS checks its seven files"
