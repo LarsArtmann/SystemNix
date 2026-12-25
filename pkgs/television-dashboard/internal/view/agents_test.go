@@ -170,7 +170,8 @@ func TestAProviderIsCountedByTheCallsOfAgentsOnly(t *testing.T) {
 			if testCase.want != "idle" {
 				want.Tone = ToneAccent
 			}
-			if got := providerReading(agents.Providers[0], agentLoads(agents, live)[1]["zai"], live, home, now); got != want {
+			_, loads := agentLoads(agents, live)
+			if got := providerReading(agents.Providers[0], loads["zai"], live, home, now); got != want {
 				t.Errorf("got %+v, wanted %+v", got, want)
 			}
 		})
