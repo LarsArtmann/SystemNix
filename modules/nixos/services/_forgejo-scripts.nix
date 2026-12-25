@@ -18,6 +18,9 @@ let
   # nixosModules.hermes evaluates without error (the deliver script and unit
   # are only wired when hermes is enabled — see forgejo.nix).
   hermesCfg = config.services.hermes or { };
+  # The same for CI View: its token unit and deliver script are wired only
+  # when the ciview module is enabled (see forgejo.nix).
+  civiewCfg = config.services.ciview or { };
   # Shared retry for every call these scripts make to GitHub (2026-12-02).
   # writeShellApplication runs under errexit, so a bare `response=$(curl ...)`
   # dying on ONE blip (curl 6 = name not resolved, 35 = TLS handshake failed)
@@ -2548,6 +2551,114 @@ in
         -m 0400 \
         ${stateDir}/hermes-agent.token \
         /run/hermes-forgejo-token
+    '';
+  };
+
+  # Runs AS the forgejo user (tokenGen idiom) for CI View
+  # (modules/nixos/services/ciview.nix): mints, or reuses, a READ-ONLY token
+  # of the primary user and stages it for civiewForgejoTokenDeliver. The
+  # viewer reads what its owner reads: every repository the owner owns or
+  # belongs to, private ones included, and nothing can be written with it.
+  # Forgejo v15 revokes no token through its API (docs/services/forgejo.md
+  # "Token-API & Actions semantics"), so a valid staged token is reused and
+  # none is ever minted for a trial: each would stay in the table until a
+  # sqlite delete.
+  civiewForgejoToken = pkgs.writeShellApplication {
+    name = "forgejo-ciview-token";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.gnugrep
+    ];
+    text = ''
+      set -euo pipefail
+
+      FORGEJO=${lib.getExe forgejoPkg}
+      export FORGEJO_WORK_DIR=${stateDir}
+      # Persisted forgejo-only staging file: it survives reboots, so the reuse
+      # path works at every start. The /run copy is installed by the unit's
+      # ExecStartPost on each run.
+      STAGED_TOKEN_FILE=${stateDir}/ciview.token
+      TOKEN_OWNER=${primaryUser}
+
+      for _ in $(seq 1 30); do
+        curl -sf --connect-timeout 3 --max-time 5 -o /dev/null "${forgejoUrl}/" && break
+        sleep 1
+      done
+      curl -sf --connect-timeout 3 --max-time 5 -o /dev/null "${forgejoUrl}/" || {
+        echo "ERROR: Forgejo not reachable at ${forgejoUrl} after 30 attempts" >&2
+        exit 1
+      }
+
+      # The validity probe MUST need every scope category the viewer uses:
+      # GET /api/v1/user/repos requires the user AND the repository category
+      # (the group middleware composes AND-style; the hermesForgejoToken
+      # note above reads the same), so a token that lost one of them re-mints.
+      # The scope marker beside the staged token makes a changed WANT_SCOPE
+      # regenerate a token that is still cryptographically valid.
+      WANT_SCOPE=read:repository,read:user,read:organization
+      SCOPE_MARKER=${stateDir}/ciview.token.scope
+      MARKER_SCOPE=""
+      if [ -f "$SCOPE_MARKER" ]; then
+        MARKER_SCOPE=$(cat "$SCOPE_MARKER")
+      fi
+
+      NEED_MINT=1
+      if [ -s "$STAGED_TOKEN_FILE" ]; then
+        CANDIDATE=$(cat "$STAGED_TOKEN_FILE")
+        if [ "$MARKER_SCOPE" != "$WANT_SCOPE" ]; then
+          echo "Existing token scope is ''${MARKER_SCOPE:-UNSET}, want '$WANT_SCOPE'; regenerating"
+        elif curl -sf --connect-timeout 3 --max-time 10 \
+          -H "Authorization: token $CANDIDATE" \
+          "${forgejoUrl}/api/v1/user/repos?limit=1" >/dev/null 2>&1; then
+          echo "Existing ciview token still valid ($WANT_SCOPE)"
+          NEED_MINT=0
+        else
+          echo "Existing token invalid; regenerating"
+        fi
+      fi
+
+      if [ "$NEED_MINT" -eq 1 ]; then
+        TOKEN=$("$FORGEJO" admin user generate-access-token \
+          --username "$TOKEN_OWNER" \
+          --token-name "ciview-$(date +%s)" \
+          --scopes "$WANT_SCOPE" \
+          --raw) || TOKEN=""
+
+        if ! echo "$TOKEN" | grep -qE '^[0-9a-f]{40}$'; then
+          echo "ERROR: token generation failed for $TOKEN_OWNER" >&2
+          exit 1
+        fi
+
+        # Atomic install: the existing 0400 file is read-only even for the
+        # forgejo owner, so a bare redirect would EACCES on regeneration. The
+        # scope marker rides the same mktemp (NOT a secret, readable).
+        TMP_TOKEN_FILE=$(mktemp "$STAGED_TOKEN_FILE.XXXXXX")
+        trap 'rm -f "$TMP_TOKEN_FILE"' EXIT
+        printf '%s' "$TOKEN" > "$TMP_TOKEN_FILE"
+        install -m 0400 "$TMP_TOKEN_FILE" "$STAGED_TOKEN_FILE"
+        printf '%s' "$WANT_SCOPE" > "$TMP_TOKEN_FILE"
+        install -m 0444 "$TMP_TOKEN_FILE" "$SCOPE_MARKER"
+        rm -f "$TMP_TOKEN_FILE"
+        trap - EXIT
+        echo "ciview token staged at $STAGED_TOKEN_FILE (scope: $WANT_SCOPE)"
+      fi
+    '';
+  };
+
+  # Installed by forgejo-ciview-token's "+"-prefixed ExecStartPost (the
+  # hermes idiom above): the staged token as ciview:ciview 0400 in /run.
+  civiewForgejoTokenDeliver = pkgs.writeShellApplication {
+    name = "forgejo-ciview-token-deliver";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      set -euo pipefail
+      install \
+        -o ciview \
+        -g ciview \
+        -m 0400 \
+        ${stateDir}/ciview.token \
+        /run/ciview-forgejo-token
     '';
   };
 
