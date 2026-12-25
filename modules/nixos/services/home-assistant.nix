@@ -102,7 +102,9 @@
 #     services.home-assistant.energyDashboard).
 #   - The television is woken by a script (script.turn_on_television, a
 #     tile of the Overview and a button of the Energy cost dashboard): magic
-#     packets to the set's Wi-Fi address. It needs "Turn On Via WiFi" on in
+#     packets to the set's Wi-Fi address, then (since 2026-12-25) the
+#     dashboard of the set opened in its second browser through the set's
+#     media player. It needs "Turn On Via WiFi" on in
 #     the set's own network settings, and with that switch on the set's
 #     connector stays connected in standby, so the TV state reads the set's
 #     media player beside the kernel's view (services.home-assistant.displays).
@@ -876,6 +878,24 @@ _: {
                 }
                 (magicPacket "255.255.255.255" 7)
                 (magicPacket "192.168.1.255" 7)
+                {
+                  delay.seconds = 14;
+                }
+                {
+                  # The dashboard takes the screen where the home screen of LG would be: the boot hook opens it when
+                  # the set starts, this opens it when the set wakes. The integration asks with its own key; a step
+                  # that fails (a key without the right to launch, a connection not back yet) ends the tile well.
+                  continue_on_error = true;
+                  action = "webostv.command";
+                  target.entity_id = displays.tvEntity;
+                  data = {
+                    command = "system.launcher/launch";
+                    payload = {
+                      app_id = "io.github.sarahahzub.chromium";
+                      params.target = televisionFacts.dashboard;
+                    };
+                  };
+                }
               ];
             };
           };
