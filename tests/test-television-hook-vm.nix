@@ -432,7 +432,7 @@ in
         assert launches_now() == 3, "a fourth ask: " + str(launches_now())
 
     with subtest("19. the directory that the launcher of the browser makes ends the asking, and a later run by hand asks for nothing"):
-        machine.succeed("rm -f /tmp/systemnix-hook-ran")
+        machine.succeed("rm -f /tmp/systemnix-hook-ran " + luna_log)
         start_hook("run-parts")
         assert wait_launches(1, 40), "the first ask comes twenty seconds after the run: " + str(launches_now())
         # The launcher of the browser makes its directory under /tmp at its first line: that is what the hook reads.
