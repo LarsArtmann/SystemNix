@@ -154,9 +154,7 @@ let
   qontoTimer = archivalOn.systemd.timers.bank-sync-qonto-import;
   qontoStage = archivalOn.systemd.services.bank-sync-qonto-stage;
   qontoStageNames = "technologies_gmbh.csv holding_gmbh.csv technologies_gmbh_full_2025-02-24.csv holding_gmbh_full_2025-02-24.csv";
-  qontoGateExe = builtins.head (
-    lib.splitString " check " qontoImport.serviceConfig.ExecCondition
-  );
+  qontoGateExe = builtins.head (lib.splitString " check " qontoImport.serviceConfig.ExecCondition);
 
   cases = [
     {
@@ -289,13 +287,9 @@ let
         !(builtins.elem "bank-sync.service" qontoImport.wants)
         && builtins.elem "bank-sync.service" qontoImport.after
         && lib.hasInfix "bank-sync-qonto-import-gate/bin/bank-sync-qonto-import-gate" qontoGateExe
-        && lib.hasSuffix
-          " check /mnt/pool/services/bank-sync/qonto-import 300 ${qontoStageNames}"
-          qontoImport.serviceConfig.ExecCondition
+        && lib.hasSuffix " check /mnt/pool/services/bank-sync/qonto-import 300 ${qontoStageNames}" qontoImport.serviceConfig.ExecCondition
         && lib.hasPrefix qontoGateExe qontoImport.serviceConfig.ExecStartPost
-        && lib.hasSuffix
-          " stamp /mnt/pool/services/bank-sync/qonto-import ${qontoStageNames}"
-          qontoImport.serviceConfig.ExecStartPost;
+        && lib.hasSuffix " stamp /mnt/pool/services/bank-sync/qonto-import ${qontoStageNames}" qontoImport.serviceConfig.ExecStartPost;
     }
     {
       # The stage copy stays in the boot transaction: a cheap root copy

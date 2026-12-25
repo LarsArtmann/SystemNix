@@ -856,7 +856,8 @@ let
     watchRunsTenMinutesAfterTheBoot =
       config: (config.systemd.timers.netbird-broadwell-watch.timerConfig.OnBootSec or null) == "10min";
     watchRunsEveryFiveMinutes =
-      config: (config.systemd.timers.netbird-broadwell-watch.timerConfig.OnUnitActiveSec or null) == "5min";
+      config:
+      (config.systemd.timers.netbird-broadwell-watch.timerConfig.OnUnitActiveSec or null) == "5min";
     # The watch names the client by its store path, and one run is bounded.
     # On the bare name it found nothing from its unit (a system service's
     # PATH is not the system's), read no state and restarted a connected

@@ -446,4 +446,3 @@ in
         assert_log_clean()
   '';
 }
-

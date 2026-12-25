@@ -114,8 +114,12 @@ let
       # directory and bus: without them every gate returned 1 (proven live).
       name = "pool-carries-the-user-bus";
       pass =
-        builtins.any (e: builtins.match "XDG_RUNTIME_DIR=/run/user/[0-9]+" e != null) (pool.serviceConfig.Environment or [ ])
-        && builtins.any (e: builtins.match "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/[0-9]+/bus" e != null) (pool.serviceConfig.Environment or [ ]);
+        builtins.any (e: builtins.match "XDG_RUNTIME_DIR=/run/user/[0-9]+" e != null) (
+          pool.serviceConfig.Environment or [ ]
+        )
+        && builtins.any (
+          e: builtins.match "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/[0-9]+/bus" e != null
+        ) (pool.serviceConfig.Environment or [ ]);
     }
     {
       name = "pool-resource-ceilings";

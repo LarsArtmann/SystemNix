@@ -55,13 +55,15 @@ let
   # Environment= line wins over the unit's own.
   stubMountDropIn = pkgs.writeText "pool-usb-recovery-stub-mount.conf" ''
     [Service]
-    Environment=PATH=/tmp/stub-mount:${pkgs.lib.makeBinPath [
-      pkgs.util-linux
-      pkgs.coreutils
-      pkgs.gnugrep
-      pkgs.btrfs-progs
-      pkgs.systemd
-    ]}
+    Environment=PATH=/tmp/stub-mount:${
+      pkgs.lib.makeBinPath [
+        pkgs.util-linux
+        pkgs.coreutils
+        pkgs.gnugrep
+        pkgs.btrfs-progs
+        pkgs.systemd
+      ]
+    }
   '';
 in
 {

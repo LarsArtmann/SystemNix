@@ -74,15 +74,36 @@ let
         in
         if builtins.match "[ 	]*handle_errors[^
 ]*\\{" line != null then
-          { depth = depth'; block = [ line ]; acc = acc; }
+          {
+            depth = depth';
+            block = [ line ];
+            acc = acc;
+          }
         else if block != [ ] then
           if depth' == 0 then
-            { depth = 0; block = [ ]; acc = acc ++ [ (lib.concatStringsSep "\n" (block ++ [ line ])) ]; }
+            {
+              depth = 0;
+              block = [ ];
+              acc = acc ++ [ (lib.concatStringsSep "\n" (block ++ [ line ])) ];
+            }
           else
-            { depth = depth'; block = block ++ [ line ]; acc = acc; }
+            {
+              depth = depth';
+              block = block ++ [ line ];
+              acc = acc;
+            }
         else
-          { depth = depth'; block = [ ]; acc = acc; };
-      blocks = (lib.foldl' step { depth = 0; block = [ ]; acc = [ ]; } (lib.splitString "\n" caddyfile)).acc;
+          {
+            depth = depth';
+            block = [ ];
+            acc = acc;
+          };
+      blocks =
+        (lib.foldl' step {
+          depth = 0;
+          block = [ ];
+          acc = [ ];
+        } (lib.splitString "\n" caddyfile)).acc;
       five = [
         "Strict-Transport-Security"
         "X-Content-Type-Options"
@@ -94,14 +115,30 @@ let
       plain = lib.filter (b: !lib.hasInfix "frame-ancestors" b) blocks;
     in
     lib.optional (blocks == [ ]) "no handle_errors block in the Caddyfile of evo-x2"
-    ++ lib.optional (framed == [ ]) "no error route of a framed site (the render lost its frameAncestors site)"
-    ++ lib.concatMap (b: lib.optional (!lib.all (h: lib.hasInfix h b) five) "an error route lacks one of the five security headers:\n${b}") blocks
-    ++ lib.concatMap (b: lib.optional (lib.hasInfix "X-Frame-Options" b) "the error route of a framed site puts X-Frame-Options back:\n${b}") framed
+    ++ lib.optional (
+      framed == [ ]
+    ) "no error route of a framed site (the render lost its frameAncestors site)"
     ++ lib.concatMap (
-      b: lib.optional (!lib.hasInfix ''X-Frame-Options "SAMEORIGIN"'' b) "an unframed error route lacks X-Frame-Options SAMEORIGIN:\n${b}"
+      b:
+      lib.optional (
+        !lib.all (h: lib.hasInfix h b) five
+      ) "an error route lacks one of the five security headers:\n${b}"
+    ) blocks
+    ++ lib.concatMap (
+      b:
+      lib.optional (lib.hasInfix "X-Frame-Options" b) "the error route of a framed site puts X-Frame-Options back:\n${b}"
+    ) framed
+    ++ lib.concatMap (
+      b:
+      lib.optional (
+        !lib.hasInfix ''X-Frame-Options "SAMEORIGIN"'' b
+      ) "an unframed error route lacks X-Frame-Options SAMEORIGIN:\n${b}"
     ) plain;
   errorRoutesPin =
-    if errorRouteProblems == [ ] then "" else throw "caddy error routes (evo-x2 render):\n${lib.concatStringsSep "\n---\n" errorRouteProblems}";
+    if errorRouteProblems == [ ] then
+      ""
+    else
+      throw "caddy error routes (evo-x2 render):\n${lib.concatStringsSep "\n---\n" errorRouteProblems}";
 
   # Throwaway CA standing in for the sops'd dnsblockd CA (caddy-mint
   # fixture); installed over the mock-sops placeholders before the mint runs.
