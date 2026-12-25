@@ -9,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -323,6 +324,73 @@ func (p *Poller) problems(now time.Time) []string {
 			// Asked and refused: the forecast needs the place.
 			if !p.configTried.IsZero() {
 				problems = append(problems, "The weather is missing: Home Assistant did not say where home is.")
+			}
+		}
+	}
+	problems = append(problems, p.agentProblems()...)
+	return problems
+}
+
+// agentProblems are the lines under the screen when the meter or the quota
+// board does not answer, or when the layout names something they do not
+// know. The caller holds the lock.
+func (p *Poller) agentProblems() []string {
+	var problems []string
+	if p.meter == nil {
+		return problems
+	}
+	switch {
+	case p.liveError != "" && p.liveAt.IsZero():
+		problems = append(problems, "The AI meter is not answering; the agents are unknown.")
+	case p.liveError != "":
+		problems = append(problems, "The AI meter has not answered since "+p.clock(p.liveAt)+"; the agents are from "+p.clock(p.liveAt)+".")
+	case p.liveAt.IsZero():
+		problems = append(problems, "Waiting for the first answer of the AI meter.")
+	default:
+		// The meter answered: a provider it does not list has no line that
+		// could count its agents.
+		for _, provider := range p.file.AI.Providers {
+			if _, known := p.live.Upstream(provider.Upstream); !known {
+				problems = append(problems, fmt.Sprintf("The AI meter lists no upstream %q.", provider.Upstream))
+			}
+		}
+	}
+	if p.board != nil {
+		problems = append(problems, p.quotaProblems()...)
+	}
+	return problems
+}
+
+// quotaProblems are the lines of the quota board: the board itself, a plan
+// that stopped answering it, and a window the layout names that the plan
+// does not report.
+func (p *Poller) quotaProblems() []string {
+	var problems []string
+	switch {
+	case p.quotasError != "" && p.quotasAt.IsZero():
+		return []string{"The quota board is not answering; the quotas are missing."}
+	case p.quotasError != "":
+		problems = append(problems, "The quota board has not answered since "+p.clock(p.quotasAt)+"; the quotas are from "+p.clock(p.quotasAt)+".")
+	case p.quotasAt.IsZero():
+		return []string{"Waiting for the first answer of the quota board."}
+	}
+	for _, provider := range p.file.AI.Providers {
+		if provider.Quota == "" {
+			continue
+		}
+		known, had := p.plans[provider.Quota]
+		switch {
+		case !had:
+			// Never gave numbers: its windows are the missing mark.
+		case known.stale && p.quotasError == "":
+			problems = append(problems, fmt.Sprintf("The quota of %s is from %s; the plan did not answer the quota board.", provider.Label, p.clock(known.at)))
+		case known.stale:
+			// The whole board is silent; its line says so.
+		default:
+			for _, label := range provider.Windows {
+				if !slices.ContainsFunc(known.windows, func(window quotaboard.Window) bool { return window.Label == label }) {
+					problems = append(problems, fmt.Sprintf("The plan of %s reports no window %q to the quota board.", provider.Label, label))
+				}
 			}
 		}
 	}
