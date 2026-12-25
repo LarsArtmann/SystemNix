@@ -61,10 +61,10 @@ television-dashboard \
 | `-font-file`      | A font file served as `/static/font.ttf`.                                                        |
 | `-poll`           | How often Home Assistant is asked (default 2 s).                                                 |
 | `-weather-every`  | How often the forecast is asked (default 15 min).                                                |
-| `-timeout`        | Budget of one request to any of the services (default 5 s).                                        |
-| `-ai-meter`       | Address of the AI meter's admin plane: required when the layout has a block about the AI agents.  |
-| `-quotaboard`     | Address of the quota board: required when that block names quota windows.                         |
-| `-quotas-every`   | How often the quota board is asked (default 30 s); the meter is asked at every poll.              |
+| `-timeout`        | Budget of one request to any of the services (default 5 s).                                      |
+| `-ai-meter`       | Address of the AI meter's admin plane: required when the layout has a block about the AI agents. |
+| `-quotaboard`     | Address of the quota board: required when that block names quota windows.                        |
+| `-quotas-every`   | How often the quota board is asked (default 30 s); the meter is asked at every poll.             |
 | `-log-format`     | `text` (default) or `json`.                                                                      |
 | `-check-config`   | Check the layout file and exit.                                                                  |
 
@@ -91,7 +91,12 @@ television-dashboard \
     "busy": "Busy now",
     "agents": ["crush", "crush-broadwell"],
     "providers": [
-      { "upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": ["5-hour burst"] },
+      {
+        "upstream": "zai",
+        "label": "Z.ai",
+        "quota": "zai",
+        "windows": ["5-hour burst"]
+      },
       { "upstream": "llama-chat", "label": "Local brain" }
     ]
   }
@@ -126,7 +131,15 @@ with a _headline_:
 {
   "name": "AI agents",
   "headline": { "label": "Busy now", "value": "7", "tone": "accent" },
-  "readings": [{ "entity": "", "label": "Z.ai", "value": "2 running · 1 waiting", "unit": "", "tone": "accent" }]
+  "readings": [
+    {
+      "entity": "",
+      "label": "Z.ai",
+      "value": "2 running · 1 waiting",
+      "unit": "",
+      "tone": "accent"
+    }
+  ]
 }
 ```
 
