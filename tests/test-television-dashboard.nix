@@ -188,11 +188,15 @@ let
     }
   ];
 
-  # The messages of the assertions a host fails.
+  # The messages of the assertions a host fails that are this module's (a
+  # host of this test has no root file system and no boot loader: those two
+  # failures belong to the base system and are not read here).
   refused =
     host:
-    map (assertion: assertion.message) (
-      builtins.filter (assertion: !assertion.assertion) host.assertions
+    builtins.filter (lib.hasPrefix "services.television-dashboard") (
+      map (assertion: assertion.message) (
+        builtins.filter (assertion: !assertion.assertion) host.assertions
+      )
     );
 
   # Host for the consumer surfaces (the Gatus endpoints, the dashboard
