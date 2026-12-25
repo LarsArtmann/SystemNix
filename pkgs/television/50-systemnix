@@ -125,11 +125,11 @@ if [ -d "$BROWSER_DATA" ] && [ -r "$CA" ]; then
                 waits=0
                 while [ "$waits" -lt 4 ]; do
                     sleep 10
-                    # The pattern ends in brackets because the search reads the command line of its own grep, which
-                    # carries the pattern as its argument: written plainly, the first launcher it found was itself.
-                    for f in /proc/[0-9]*/cmdline; do
-                        grep -q "applications/$BROWSER/bin/ru[n]" "$f" 2> /dev/null && exit 0
-                    done
+                    # That the launcher made its directory under /tmp means the ask was heard: it is its first line,
+                    # and nothing else makes it (this hook makes nothing there). A search over the command lines of
+                    # every process stood here first: its grep found itself, and in the virtual machine it never
+                    # returned (the loop stood in do_wait, three runs; the cause is not established).
+                    [ -d "/tmp/$BROWSER/tmp" ] && exit 0
                     waits=$((waits + 1))
                 done
             done

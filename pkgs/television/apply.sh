@@ -88,6 +88,13 @@ function on_television() {
     ssh "${ssh_options[@]}" "root@$host" "$@"
 }
 
+function on_television_with_a_terminal() {
+    # luna-send prints what the set answers only on a terminal, so this one asks for a pseudo-terminal and reads
+    # it, without the spaces and the line ends of the terminal.
+    # shellcheck disable=SC2029
+    ssh -tt "${ssh_options[@]}" "root@$host" "$@" < /dev/null 2> /dev/null | tr -d ' \r'
+}
+
 function read_state() {
     # One "name value" line per fact, read on the television.
     on_television 'sh -s' <<'REMOTE'
@@ -241,11 +248,13 @@ function install_browser() {
     # The package of the second browser is copied whole and checked by its hash on the television, and the set's own
     # service installs it when the version there is another one (pkgs/television/install-browser.sh). The hook that
     # runs next makes the store and the flags an installation may lack: an install can empty the directory of its data.
-    # An update closes the app, so whether a launcher of the browser runs is read first (its process, as luna-send
-    # answers nothing without a terminal): a browser that ran is asked for the dashboard again below, once the hook
-    # has made what the new installation lacks.
+    # An update closes the app, so whether the set lists the browser as running is read first (the list of its
+    # application manager, on a terminal: without one luna-send prints nothing): a browser that ran is asked for
+    # the dashboard again below, once the hook has made what the new installation lacks.
     [[ -n $browser_ipk && ${state[browser2_version]-} != "$browser_version" ]] || return 0
-    on_television "for f in /proc/[0-9]*/cmdline; do grep -q 'applications/io.github.sarahahzub.chromium/bin/ru[n]' \"\$f\" 2> /dev/null && exit 0; done; exit 1" && browser_was_running=1
+    case "$(on_television_with_a_terminal "luna-send -n 1 -f luna://com.webos.applicationManager/running '{}'")" in
+        *'"id":"io.github.sarahahzub.chromium"'*) browser_was_running=1 ;;
+    esac
     local remote=/media/developer/systemnix-chromium.ipk sum
     sum="$(sha256sum "$browser_ipk" | cut -c1-64)"
     on_television "cat > $remote" < "$browser_ipk"
