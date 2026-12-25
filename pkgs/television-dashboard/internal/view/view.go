@@ -41,19 +41,19 @@ type Reading struct {
 
 // Group is one set of readings that belongs together.
 type Group struct {
-		Name string `json:"name"`
-		// Headline is the group's answer at a glance, set beside its name on
-		// the page: how many AI agents are in flight. A group of what Home
-		// Assistant reports has none.
-		Headline *Headline `json:"headline,omitzero"`
-		Readings []Reading `json:"readings"`
+	Name string `json:"name"`
+	// Headline is the group's answer at a glance, set beside its name on
+	// the page: how many AI agents are in flight. A group of what Home
+	// Assistant reports has none.
+	Headline *Headline `json:"headline,omitzero"`
+	Readings []Reading `json:"readings"`
 }
 
 // Headline is a figure with its words, set beside the name of its group.
 type Headline struct {
-		Label string `json:"label"`
-		Value string `json:"value"`
-		Tone  string `json:"tone,omitzero"`
+	Label string `json:"label"`
+	Value string `json:"value"`
+	Tone  string `json:"tone,omitzero"`
 }
 
 // Toggle is one button that switches an entity.

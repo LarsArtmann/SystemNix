@@ -29,13 +29,21 @@ var quotaTones = map[string]string{
 }
 
 // buildAgents is the group about the AI agents, the last of the ledger: how
-// many calls of agents are in flight, how many at each provider and how many
-// of those still wait for a slot, and how much of each allowance is spent.
-// A call of a client the block does not name as an agent is not counted.
+// many calls of agents are in flight (the headline beside its name), how
+// many at each provider and how many of those still wait for a slot, and
+// how much of each named allowance is spent. A call of a client the block
+// does not name as an agent is not counted.
+//
+// The block has the room of about five lines of the ledger on the screen,
+// so nothing in it takes a second line: a provider whose quota is spent
+// says so instead of its counts, and a window names what comes first.
 func buildAgents(block layout.AI, live *aimeter.Live, quotas map[string][]quotaboard.Window, zone *time.Location, now time.Time) Group {
 	// The shape first, whatever the sources answered: the line of every
 	// provider and of every window, with no figure.
-	shown := Group{Name: block.Title(), Readings: []Reading{{Label: block.BusyLabel(), Value: Missing}}}
+	shown := Group{
+		Name:     block.Title(),
+		Headline: &Headline{Label: block.BusyLabel(), Value: Missing},
+	}
 	for _, provider := range block.Providers {
 		shown.Readings = append(shown.Readings, Reading{Label: provider.Label, Value: Missing})
 		for _, label := range provider.Windows {
@@ -46,11 +54,11 @@ func buildAgents(block layout.AI, live *aimeter.Live, quotas map[string][]quotab
 		return shown
 	}
 	every, loads := agentLoads(block, *live)
-	shown.Readings[0] = Reading{Label: block.BusyLabel(), Value: Number(float64(every))}
+	shown.Headline = &Headline{Label: block.BusyLabel(), Value: Number(float64(every))}
 	if every > 0 {
-		shown.Readings[0].Tone = ToneAccent
+		shown.Headline.Tone = ToneAccent
 	}
-	next := 1
+	next := 0
 	for _, provider := range block.Providers {
 		shown.Readings[next] = providerReading(provider, loads[provider.Upstream], *live, zone, now)
 		next++
@@ -103,31 +111,29 @@ func agentLoads(block layout.AI, live aimeter.Live) (int, map[string]load) {
 	return every, loads
 }
 
-// providerReading is the line of one provider: its calls in flight, and
-// when the meter's gate for it is closed for a spent quota, a line saying
-// until when.
+// providerReading is the line of one provider: its calls in flight, or,
+// when the meter's gate for it is closed for a spent quota, that and until
+// when instead of the counts: nothing is sent there whatever the agents do,
+// and the line has no room for both.
 func providerReading(provider layout.Provider, at load, live aimeter.Live, zone *time.Location, now time.Time) Reading {
 	reading := Reading{Label: provider.Label, Value: at.words()}
 	if at.running+at.waiting > 0 {
 		reading.Tone = ToneAccent
 	}
 	if upstream, known := live.Upstream(provider.Upstream); known && upstream.Gate != nil && upstream.Gate.QuotaExhausted {
-		// The gate answers the calls of this upstream from the upstream's
-		// own quota answer until the window returns: nothing is sent,
-		// whatever the agents do.
-		reading.Tone = ToneDanger
-		reading.Note = "quota spent"
+		reading = Reading{Label: provider.Label, Value: "quota spent", Tone: ToneDanger}
 		if !upstream.Gate.QuotaResetAt.IsZero() && upstream.Gate.QuotaResetAt.After(now) {
-			reading.Note += " until " + FormatMoment(upstream.Gate.QuotaResetAt.In(zone), now)
+			reading.Value += " until " + FormatMoment(upstream.Gate.QuotaResetAt.In(zone), now)
 		}
 	}
 	return reading
 }
 
 // quotaReading is the line of one allowance window: how much of it is
-// spent, as the figure and as the bar, and what is still to come: when it
-// runs dry at the pace the board has seen, and when it comes back. A window
-// the quota board did not report with numbers is Missing.
+// spent, as the figure and as the bar under the line, and what comes first:
+// when it runs dry at the pace the board has seen, else when it comes back,
+// as a whole or as a slice. A window the quota board did not report with
+// numbers is Missing.
 func quotaReading(label string, windows []quotaboard.Window, zone *time.Location, now time.Time) Reading {
 	reading := Reading{Label: label, Value: Missing}
 	for _, window := range windows {
@@ -148,23 +154,21 @@ func quotaReading(label string, windows []quotaboard.Window, zone *time.Location
 	return reading
 }
 
-// quotaNote is what is still to come for a window, in the order it will
-// happen: when it runs dry at the pace the board has seen, and when it
-// comes back, as a whole or as a slice. A moment that has passed is left
-// out: the board will have read the window again since.
+// quotaNote is the first thing still to come for a window: when it runs
+// dry at the pace the board has seen; once that has passed, when it comes
+// back. The line of a window has room for one moment, and the nearer one
+// is the one to act on.
 func quotaNote(window quotaboard.Window, zone *time.Location, now time.Time) string {
-	var words []string
 	if stillToCome(window.ProjectedExhaustAt, now) {
-		words = append(words, "runs dry "+FormatMoment(window.ProjectedExhaustAt.In(zone), now))
+		return "runs dry " + FormatMoment(window.ProjectedExhaustAt.In(zone), now)
 	}
-	if stillToCome(window.ResetsAt, now) {
-		if window.ResetKind == quotaboard.ResetRefill {
-			words = append(words, "refills "+FormatMoment(window.ResetsAt.In(zone), now))
-		} else {
-			words = append(words, "resets "+FormatMoment(window.ResetsAt.In(zone), now))
-		}
+	if !stillToCome(window.ResetsAt, now) {
+		return ""
 	}
-	return strings.Join(words, " · ")
+	if window.ResetKind == quotaboard.ResetRefill {
+		return "refills " + FormatMoment(window.ResetsAt.In(zone), now)
+	}
+	return "resets " + FormatMoment(window.ResetsAt.In(zone), now)
 }
 
 func stillToCome(moment, now time.Time) bool {

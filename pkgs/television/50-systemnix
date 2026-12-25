@@ -127,8 +127,7 @@ if [ -d "$BROWSER_DATA" ] && [ -r "$CA" ]; then
                     sleep 10
                     # That the launcher made its directory under /tmp means the ask was heard: it is its first line,
                     # and nothing else makes it (this hook makes nothing there). A search over the command lines of
-                    # every process stood here first: its grep found itself, and in the virtual machine it never
-                    # returned (the loop stood in do_wait, three runs; the cause is not established).
+                    # every process stood here first and found its own grep (the pattern is one of its arguments).
                     [ -d "/tmp/$BROWSER/tmp" ] && exit 0
                     waits=$((waits + 1))
                 done
