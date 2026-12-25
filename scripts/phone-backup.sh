@@ -1597,7 +1597,7 @@ record_keep_row() {
 # it could not place: such a column is left out whole rather than written
 # with a value cut.
 record_end_section() {
-  local key="$1" id value
+  local key="$1" id value missing=0
   record_keep_row
   if [ -n "$COLUMN_BROKEN" ]; then
     RECORD_NOT_READ+=("$key")
@@ -1614,8 +1614,9 @@ record_end_section() {
     if [ -z "${RECORD_SEEN[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
   done
   for id in "${RECORD_ORDER[@]}"; do
-    if [ -z "${COLUMN_VALUE[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
+    if [ -z "${COLUMN_VALUE[$id]+x}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); missing=$((missing + 1)); fi
   done
+  if [ "$missing" -gt 0 ]; then RECORD_SHORT+=("$key $((${#RECORD_ORDER[@]} - missing)) of ${#RECORD_ORDER[@]}"); fi
   # A row the ids did not have is joined and printed after the table's rows.
   RECORD_JOIN_ORDER=("${RECORD_ORDER[@]}")
   RECORD_JOINED=()
@@ -1652,7 +1653,7 @@ record_read_columns() {
   shift
   wanted=("$@")
   RECORD_READ=() RECORD_NOT_READ=() RECORD_NOT_READ_WHY=()
-  RECORD_LINE=()
+  RECORD_LINE=() RECORD_SHORT=()
   RECORD_CHANGED=0
   RECORD_BROKEN_N=0
   COLUMN_CURRENT="" COLUMN_ROW_VALUE="" COLUMN_WORDS="" COLUMN_BROKEN=""
@@ -1733,6 +1734,7 @@ record_state_line() {
 # records/: the line of the list says what the phone said.
 record_provider() {
   local name="$1" uri="$2" status=0 rows=0 key state reason attempt again shown_rows
+  local note notes_text whole_short=0
   local -a keys=() columns=() notes=()
   RECORD_READ=() RECORD_NOT_READ=() RECORD_NOT_READ_WHY=()
   RECORD_ORDER=()
@@ -1740,6 +1742,7 @@ record_provider() {
   RECORD_IDS_WHY=""
   while :; do
     attempt=$((attempt + 1))
+    whole_short=0
     status=0
     : >"$RECORD_ANSWER_FILE"
     record_query "$RECORD_ANSWER_FILE" "content query --uri $(sq "$uri") 2>&1" "$name" || status=$?
@@ -1793,7 +1796,7 @@ record_provider() {
       record_read_columns "$RECORD_COLUMNS_FILE" "${columns[@]}"
       # Fewer "Row" lines in the whole answer than the table has rows: a row
       # came between the two, so that answer is not the table just read.
-      if [ "$rows" -lt "${#RECORD_ORDER[@]}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); fi
+      if [ "$rows" -lt "${#RECORD_ORDER[@]}" ]; then RECORD_CHANGED=$((RECORD_CHANGED + 1)); whole_short=1; fi
     else
       RECORD_CHANGED=0
       RECORD_BROKEN_N=0
@@ -1833,6 +1836,8 @@ record_provider() {
     if [ "$RECORD_CHANGED" -gt 0 ]; then
       state=partial
       notes+=("rows came or went while its columns were read (${#RECORD_ORDER[@]} joined)")
+      if [ "$whole_short" = 1 ]; then notes+=("the phone's whole answer held $rows of ${#RECORD_ORDER[@]} rows (records/$name.txt)"); fi
+      if [ "${#RECORD_SHORT[@]}" -gt 0 ]; then notes+=("column(s) that held fewer rows than the table: ${RECORD_SHORT[*]}"); fi
     fi
     if [ "${#RECORD_READ[@]}" -eq 0 ]; then notes+=("no column was read, so the file holds the ids of its rows and no value"); fi
     RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + ${#RECORD_NOT_READ[@]}))
@@ -1841,7 +1846,9 @@ record_provider() {
       cp -- "$RECORD_COLUMNS_FILE" "$META/records-$name-columns-$RUN_ID.txt" || die "cannot keep the columns answer of $name in $META"
     fi
   fi
-  record_state_line "$state" "$shown_rows" "${#RECORD_READ[@]}" "${#RECORD_NOT_READ[@]}" "$name" "${notes[*]}"
+  notes_text=""
+  for note in "${notes[@]}"; do notes_text="${notes_text:+$notes_text; }$note"; done
+  record_state_line "$state" "$shown_rows" "${#RECORD_READ[@]}" "${#RECORD_NOT_READ[@]}" "$name" "$notes_text"
   return 0
 }
 
@@ -2002,7 +2009,7 @@ readme_records() {
   cat >>"$README" <<'TEXT'
 ## Records read through Android's providers
 
-`records/` holds what the phone keeps in tables, not in files, as far as Android lets the adb shell read it: SMS, MMS, the call log, contacts, the calendar, the user's dictionary. `<table>.txt` is the phone's whole answer to one query, as it came. `<table>.tsv` holds the same rows one per line, `_id` first: every column was read on its own, so no comma or line break inside a value can cut one; a tab, a line break and a backslash inside a value are written `\t`, `\n` and `\\`, and the text of a value is the phone's own. The rows of a TSV are in the order of the table's own ids, which are read once more on their own. A line inside a value that looks like the start of the next row (`Row: N _id=...`) stays in its value. A column that met a line it could not place, or a row the table did not have a moment before, is left out whole and named above, and the phone's answers to that table are kept in `_meta/records-<table>-*-<run>.txt`. An empty field is a row the column did not have because its row came or went while the column was read; the table's line above says so. `records/settings-global.txt`, `settings-secure.txt` and `settings-system.txt` are the phone's settings lists. `records/SHA256SUMS` covers them all (`sha256sum -c records/SHA256SUMS` from this directory); the same is in `_meta/records.tsv`.
+`records/` holds what the phone keeps in tables, not in files, as far as Android lets the adb shell read it: SMS, MMS, the call log, contacts, the calendar, the user's dictionary. `<table>.txt` is the phone's whole answer to one query, as it came. `<table>.tsv` holds the same rows one per line, `_id` first: every column was read on its own, so no comma or line break inside a value can cut one; a tab, a line break and a backslash inside a value are written `\t`, `\n` and `\\`, and the text of a value is the phone's own. The rows of a TSV are in the order of the table's own ids, which are read once more on their own. A line inside a value that looks like the start of the next row (`Row: N _id=...`) stays in its value. A column that met a line it could not place, or a row the table did not have a moment before, is left out whole and named above, and the phone's answers to that table are kept in `_meta/records-<table>-*-<run>.txt`. An empty field is a row the column did not have: its row came or went while the column was read, or the phone's answer to that column ended early. The table's line above says how many rows the whole answer and such a column held, and `<table>.txt` is the whole answer as it came, an error text of the phone included. `records/settings-global.txt`, `settings-secure.txt` and `settings-system.txt` are the phone's settings lists. `records/SHA256SUMS` covers them all (`sha256sum -c records/SHA256SUMS` from this directory); the same is in `_meta/records.tsv`.
 
 | Table | Rows | Columns read | State | Why |
 | --- | --- | --- | --- | --- |
