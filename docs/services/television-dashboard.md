@@ -151,6 +151,8 @@ To try a layout before it is in the tree: render a JSON file in the shape of `pk
 - **The AI meter's admin plane is `ports.ai-meter-metrics` (8108), not its proxy (8107).** The live table hangs under the admin plane (`/live.json`), which answers the loopback without a key; the proxy on 8107 wants the per-client key of a caller and serves no table.
 - **An edit tool that reports a re-indented edit left a Go struct indented by a tab (2026-12-25).** The `edit` tool applied a block to whitespace-equivalent text and returned the fields of `view.Group` one tab too deep: `gofmt -l` named the file, `gofmt -w` fixed it, and the brackets were whole. Rule for every such note: read the region back and run the formatter of the language in the same command.
 
+- **The formatter of the repository shapes the page's three files too (2026-12-25).** `dprint.json` claims every file but its excludes, so a format run over the tree lays `app.js`, `index.html` and `app.css` out its own way (one argument a line, double quotes, a trailing comma in a wrapped call): the page is the same, and from that day the page tests read the three files in a normal form (`squeezed` and `flat` in `internal/page/page_test.go`, proven on a scratch copy with three planted defects). The format run of that evening turned five tests red by their spelling alone, and every build of the package with them for as long as nobody read them. A test that greps a file for how a line is spelled fails at the next format run: read the file in a normal form, or name what cannot change.
+
 ## Related
 
 - `docs/services/lg-tv.md`: the television itself (root access, the boot hook, the pairing step).
