@@ -204,9 +204,10 @@ go test ./...
 93 % of the statements, with fake services over `httptest` and end-to-end runs
 of `main` against a fake Home Assistant, a fake forecast service, a fake AI
 meter and a fake quota board (`cmd/television-dashboard/main_test.go`,
-`agents_test.go`). The page package's tests read the three files: every id the
-script asks for exists, every class has a rule and every rule has a class, and
-nothing in the stylesheet is sized in pixels. What the page places on a
+`agents_test.go`). The page package's tests read the three files in a normal
+form that the repository's formatter cannot change: every id the script asks
+for exists, every class has a rule and every rule has a class, and nothing in
+the stylesheet is sized in pixels. What the page places on a
 screen is seen in a headless browser at the sizes of the television, not in a
 test (the runbook names the trap).
 
