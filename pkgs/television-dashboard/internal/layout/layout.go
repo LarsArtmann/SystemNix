@@ -42,8 +42,8 @@ type Announce struct {
 type AI struct {
 	// Name is the line above the block.
 	Name string `json:"name"`
-	// Busy is the words of the first line, the count of every agent call in
-	// flight.
+	// Busy is the words beside the count of every agent call in flight, the
+	// headline of the block.
 	Busy string `json:"busy"`
 	// Agents are the clients of the meter whose calls count as agents. A call
 	// of any other client (a service that reads one document) is not one.
