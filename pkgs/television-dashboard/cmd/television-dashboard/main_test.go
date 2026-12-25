@@ -134,8 +134,9 @@ func TestRunRefusesWhatItNeeds(t *testing.T) {
 		arguments := []string{"-layout", layout, "-listen", "127.0.0.1:0", "-home-assistant", "http://127.0.0.1:1", "-token-file", "/run/token"}
 		return append(arguments, more...)
 	}
-	meter := []string{"-ai-meter", "http://127.0.0.1:8108"}
-	both := append(append([]string{}, meter...), "-quotaboard", "http://127.0.0.1:8791")
+	agents := func(more ...string) []string {
+		return append([]string{"-layout", withAgents, "-listen", "127.0.0.1:0", "-home-assistant", "http://127.0.0.1:1", "-token-file", "/run/token"}, more...)
+	}
 	cases := []struct {
 		name      string
 		arguments []string
@@ -149,9 +150,9 @@ func TestRunRefusesWhatItNeeds(t *testing.T) {
 		{"a timeout of nothing", serve(good, "-timeout", "-1s"), "-poll, -timeout, -weather-every and -quotas-every must be longer than zero"},
 		{"a quotas cadence of nothing", serve(good, "-quotas-every", "0s"), "-poll, -timeout, -weather-every and -quotas-every must be longer than zero"},
 		{"a block about the agents without a meter", serve(withAgents), "-ai-meter is required: the layout has a block about the AI agents"},
-		{"quota windows without a quota board", serve(append(append([]string{}, meter...), withAgents)...), "-quotaboard is required: the block about the AI agents names quota windows"},
-		{"a meter without a scheme", serve(append(append([]string{}, "-ai-meter", "127.0.0.1:8108", "-quotaboard", "http://127.0.0.1:8791"), withAgents)...), "ai meter: address"},
-		{"a quota board without a scheme", serve(append(append([]string{}, meter...), "-quotaboard", "127.0.0.1:8791", withAgents)...), "quota board: address"},
+		{"quota windows without a quota board", agents("-ai-meter", "http://127.0.0.1:8108"), "-quotaboard is required: the block about the AI agents names quota windows"},
+		{"a meter without a scheme", agents("-ai-meter", "127.0.0.1:8108", "-quotaboard", "http://127.0.0.1:8791"), "ai meter: address"},
+		{"a quota board without a scheme", agents("-ai-meter", "http://127.0.0.1:8108", "-quotaboard", "127.0.0.1:8791"), "quota board: address"},
 		{"a log format nobody reads", serve(good, "-log-format", "yaml"), `-log-format is text or json, not "yaml"`},
 		{"an assistant without a scheme", []string{"-layout", good, "-listen", "127.0.0.1:0", "-home-assistant", "127.0.0.1:8117", "-token-file", "/run/token"}, "home assistant: address"},
 		{"a word that is no option", serve(good, "somewhere"), "not an option: somewhere"},
