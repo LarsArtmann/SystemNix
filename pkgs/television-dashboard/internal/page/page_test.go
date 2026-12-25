@@ -232,34 +232,52 @@ func TestThePageNeedsNothingNewerThanTheSet(t *testing.T) {
 	}
 }
 
-// A figure of the block about the AI agents carries a bar (how much of an
-// allowance is spent) and a line under it (what is still to come), and takes
-// a colour. The line names what the script and the stylesheet must hold;
-// what the set shows is in its runbook.
-func TestALineOfTheLedgerPlacesItsBarItsNoteAndItsColour(t *testing.T) {
+// The block about the AI agents answers at a glance (a figure beside its
+// name), its lines are dense, and the line of an allowance carries a thin
+// bar and what comes first. The page also names a ledger it could not
+// place: the browser puts what does not fit into a third column beyond the
+// screen, where nobody would see it. These strings name what the script and
+// the stylesheet must hold; what the set shows is in its runbook.
+func TestThePagePlacesTheHeadlineTheBarAndTheColourOfALine(t *testing.T) {
 	script, stylesheet := text(t, "app.js"), text(t, "app.css")
 	for _, wanted := range []string{
-		"reading.used !== undefined", "'dd', 'quota'", "'meter', 'used'",
-		"bar.value = reading.used;", "bar.setAttribute('aria-hidden', 'true');",
-		"reading.note || quota", "'span', 'note'",
-		"classList.toggle('tone-accent', reading.tone === 'accent')",
-		"classList.toggle('tone-success', reading.tone === 'success')",
-		"classList.toggle('tone-warning', reading.tone === 'warning')",
-		"classList.toggle('tone-danger', reading.tone === 'danger')",
-		"classList.toggle('has-quota', quota !== null)",
+		"if (group.headline)", "'span', 'headline'", "'span', 'headline-value'",
+		"setTone(headline, group.headline.tone)", "classList.add('has-headline')",
+		"reading.used !== undefined", "classList.add('has-quota')",
+		"row.style.setProperty('--used', reading.used + '%')", "'dd', 'note'", "setTone(row, reading.tone)",
+		"classList.toggle('tone-accent', tone === 'accent')",
+		"classList.toggle('tone-success', tone === 'success')",
+		"classList.toggle('tone-warning', tone === 'warning')",
+		"classList.toggle('tone-danger', tone === 'danger')",
 	} {
 		if !strings.Contains(script, wanted) {
 			t.Errorf("the script has no %s", wanted)
 		}
 	}
 	for _, wanted := range []string{
-		".tone-accent .value", ".tone-success .value", ".tone-warning .value", ".tone-danger .value",
-		".reading.has-quota", ".quota", ".note:empty", ".reading > .note", ".reading.tone-danger .note",
-		"appearance: none;", ".used::-webkit-meter-bar", ".used::-webkit-meter-optimum-value",
-		".tone-danger .used::-webkit-meter-optimum-value",
+		".group-title", ".headline", ".headline-value",
+		".tone-accent .headline-value", ".tone-success .value", ".tone-warning .value", ".tone-danger .value",
+		".has-headline .reading", ".reading.has-quota", "var(--used, 0%)", ".note:empty",
 	} {
 		if !strings.Contains(stylesheet, wanted) {
 			t.Errorf("the stylesheet has no %s", wanted)
 		}
+	}
+}
+
+func TestThePageNamesALedgerItCouldNotPlace(t *testing.T) {
+	page, script, stylesheet := text(t, "index.html"), text(t, "app.js"), text(t, "app.css")
+	for _, wanted := range []string{`<p class="cut" id="cut" role="status"></p>`} {
+		if !strings.Contains(page, wanted) {
+			t.Errorf("the page has no %s", wanted)
+		}
+	}
+	for _, wanted := range []string{"ledger.scrollWidth > ledger.clientWidth + 1", "put('cut', ", "reportTheCut();", "document.fonts.ready"} {
+		if !strings.Contains(script, wanted) {
+			t.Errorf("the script has no %s", wanted)
+		}
+	}
+	if !strings.Contains(stylesheet, ".cut") {
+		t.Errorf("the stylesheet has no .cut")
 	}
 }
