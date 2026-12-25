@@ -92,12 +92,12 @@ if (( wake )); then
     mac="${TELEVISION_MAC:-}"
     [[ -n $mac ]] || die "the tree names no hardware address of the television"
 fi
-[[ -r $files/read-page.py ]] || [[ $text == 0 && -z $shot ]] || die "missing files beside the script: $files"
 
 files="${TELEVISION_FILES:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../share/television}"
 [[ -r $files/host-key.sha256 ]] || die "missing files beside the script: $files"
+[[ -r $files/read-page.py ]] || [[ $text == 0 && -z $shot ]] || die "missing files beside the script: $files"
 
-if (( wake )) 
+if (( wake )); then
     # A datagram to a broadcast address needs a socket that may broadcast: bash cannot make one (its /dev/udp
     # answers "Permission denied"), wol can. A packet that could not be sent is counted and said.
     sent=0
@@ -110,8 +110,6 @@ if (( wake ))
     done
     printf 'sent %s of 4 magic packets to %s\n' "$sent" "$mac"
 fi
-
-[[ -r $files/host-key.sha256 ]] || die "missing files beside the script: $files"
 
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
