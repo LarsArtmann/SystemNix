@@ -174,7 +174,6 @@ download_glm_model.py
 *.db
 *.db-shm
 *.db-wal
-*.db.pre-*
 
 ## Operating systems
 ._*
@@ -215,6 +214,39 @@ go.work.sum
 
 ## Nix
 .envrc
+
+## Javascript and typescript
+dist/
+build/
+*.tsbuildinfo
+.next/
+.nuxt/
+.docusaurus/
+.eslintcache
+.cache/
+.parcel-cache/
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+## Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.ipynb_checkpoints/
+.hypothesis/
+cython_debug/
+.coverage
+htmlcov/
 # <<< buildflow-managed (.gitignore) <<<
 
 *.qcow2
