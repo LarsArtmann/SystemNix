@@ -370,7 +370,7 @@ in
     # A stand-in of the set's client of its services: it keeps every call, and an install call unpacks a package
     # where the set keeps its apps (the real service exists on the set alone).
     luna_log = "/var/log/systemnix-luna.log"
-    machine.succeed("cat > /usr/bin/luna-send <<'STANDIN'\n#!/bin/sh\nprintf '%s\\n' \"$*\" >> " + luna_log + "\ncase \"$*\" in\n  *com.webos.appInstallService/dev/install*)\n    package=$(printf '%s' \"$*\" | sed -n 's/.*\"ipkUrl\":\"\([^\"]*\)\".*/\1/p')\n    mkdir -p /media/developer/apps && cd /media/developer/apps && ar p \"$package\" fake-data.tar.gz | tar xzf - ;;\nesac\nSTANDIN")
+    machine.succeed("cat > /usr/bin/luna-send <<'STANDIN'\n#!/bin/sh\nprintf '%s\\n' \"$*\" >> " + luna_log + "\ncase \"$*\" in\n  *com.webos.appInstallService/dev/install*)\n    package=$(printf '%s' \"$*\" | sed -n 's/.*\"ipkUrl\":\"\([^\"]*\)\".*/\1/p')\n    mkdir -p /media/developer/apps && cd /media/developer/apps && ${pkgs.binutils}/bin/ar p \"$package\" fake-data.tar.gz | tar xzf - ;;\nesac\nSTANDIN")
     machine.succeed("chmod 755 /usr/bin/luna-send")
     app_id = "io.github.sarahahzub.chromium"
     fake_app = "/tmp/fake-app/usr/palm/applications/" + app_id
