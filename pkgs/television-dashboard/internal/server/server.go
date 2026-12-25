@@ -72,18 +72,18 @@ const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 
 	"connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 type Server struct {
-	file     layout.Layout
-	current  func() poller.Snapshot
-	caller   Caller
-	origin   string
-	font     []byte
-	logger   *slog.Logger
-	static   fs.FS
+	file    layout.Layout
+	current func() poller.Snapshot
+	caller  Caller
+	origin  string
+	font    []byte
+	logger  *slog.Logger
+	static  fs.FS
 	// index is the page with its version filled in; version is the version
 	// served.
-	index   []byte
-	version string
-	stop    <-chan struct{}
+	index    []byte
+	version  string
+	stop     <-chan struct{}
 	hub      hub
 	counters counters
 }
@@ -163,7 +163,7 @@ func New(options Options) (http.Handler, *Server, error) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", server.page)
-	mux.HandleFunc("GET /page-version", server.version)
+	mux.HandleFunc("GET /page-version", server.pageVersion)
 	mux.Handle("GET /static/app.css", noStore(server.fileOf("app.css", "text/css; charset=utf-8")))
 	mux.Handle("GET /static/app.js", noStore(server.fileOf("app.js", "text/javascript; charset=utf-8")))
 	mux.HandleFunc("GET /static/font.ttf", server.fontFile)
@@ -232,9 +232,9 @@ func (s *Server) page(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write(s.index)
 }
 
-// version is what the page asks for when its stream comes back: the version
-// of the files the service serves now.
-func (s *Server) version(w http.ResponseWriter, _ *http.Request) {
+// pageVersion is what the page asks for when its stream comes back: the
+// version of the files the service serves now.
+func (s *Server) pageVersion(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
