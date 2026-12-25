@@ -44,6 +44,11 @@ type Options struct {
 	Font string
 	// Static holds index.html, app.css, app.js and mark.svg at its root.
 	Static fs.FS
+	// Version names the files of the page (page.Version). The page carries
+	// it in one meta, and asks for it at /page-version when its stream comes
+	// back: a page that stayed open through a deploy loads itself again.
+	// Empty names nothing, and the page then stays as it is.
+	Version string
 	// Stop is closed when the service is told to stop. It ends every open
 	// event stream, so the server shuts down without waiting for a page to
 	// let go of its connection. Nil is a stop that never comes.

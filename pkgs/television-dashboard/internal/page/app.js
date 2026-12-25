@@ -377,6 +377,31 @@
 
   var source = listen();
 
+  /* The service is deployed again while this page stays open for days: the
+     files it was loaded from are then older than the ones served. The page
+     knows its own version (a meta the service fills in); each time the stream
+     comes back, as it does after a restart of the service, the page asks for
+     the version served and loads itself again when that moved. */
+  function followADeploy() {
+    var own = document.querySelector('meta[name="page-version"]');
+    if (!own || !own.content) {
+      return;
+    }
+    fetch("/page-version", { cache: "no-store" })
+      .then(function (answer) {
+        return answer.ok ? answer.text() : "";
+      })
+      .then(function (served) {
+        served = served.trim();
+        if (served && served !== own.content) {
+          location.reload();
+        }
+      })
+      .catch(function () {
+        /* Asked and not answered: the next reconnect asks again. */
+      });
+  }
+
   function listen() {
     var stream = new EventSource("/events");
     stream.addEventListener("snapshot", function (event) {
@@ -390,6 +415,7 @@
     };
     stream.onopen = function () {
       put("notice", "");
+      followADeploy();
     };
     return stream;
   }
