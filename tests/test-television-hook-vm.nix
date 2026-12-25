@@ -394,9 +394,9 @@ in
         assert_log_clean()
 
     with subtest("17. a version the package does not carry, and a package that is not there, end with a failure"):
-        status, words = machine.execute("sh -s /tmp/fake.ipk 9.9.9 < " + share + "/install-browser.sh")
+        status, words = machine.execute("SYSTEMNIX_INSTALL_WAIT=4 sh -s /tmp/fake.ipk 9.9.9 < " + share + "/install-browser.sh")
         assert status != 0 and "still at 1.1.39" in words, words
-        status, words = machine.execute("sh -s /tmp/gone.ipk 1.1.39 < " + share + "/install-browser.sh")
+        status, words = machine.execute("sh -s /tmp/gone.ipk 1.1.40 < " + share + "/install-browser.sh")
         assert status != 0 and "no package at /tmp/gone.ipk" in words, words
 
     with subtest("18. at the first run of a boot the hook asks for the dashboard once, and at a later run for nothing"):
