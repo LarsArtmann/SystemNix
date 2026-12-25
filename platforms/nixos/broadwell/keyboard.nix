@@ -37,5 +37,6 @@ in
     description = "The layout the built-in keyboard is printed with; the console map and labwc's are made from it.";
   };
 
-  config.console.keyMap = consoleMaps.${layout} or (throw "broadwell: no console map for the layout '${layout}'");
+  config.console.keyMap =
+    consoleMaps.${layout} or (throw "broadwell: no console map for the layout '${layout}'");
 }
