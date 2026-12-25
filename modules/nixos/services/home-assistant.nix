@@ -168,6 +168,8 @@ _: {
     }:
     let
       cfg = config.services.home-assistant;
+      # What the tree knows of the television besides its address (platforms/common/television-facts.nix).
+      televisionFacts = import ../../../platforms/common/television-facts.nix;
       inherit (config.networking) domain;
       lanIP = config.networking.local.lanIP;
       inherit (import ../../../lib/default.nix lib)
