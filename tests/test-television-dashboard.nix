@@ -68,12 +68,14 @@ let
     }
     {
       options.home-manager.users = lib.mkOption {
-        type = lib.types.attrsOf (lib.types.submodule {
-          options.services.quotaboard.enable = lib.mkOption {
-            type = lib.types.bool;
-            default = false;
-          };
-        });
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            options.services.quotaboard.enable = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+            };
+          }
+        );
         default = { };
       };
     }
@@ -96,7 +98,8 @@ let
     catalogModule
     integrationModule
     dashboard
-  ] ++ planeStubs;
+  ]
+  ++ planeStubs;
 
   evalConfig =
     extra:
@@ -127,29 +130,35 @@ let
   plain = evalConfig [
     {
       networking.domain = "home.lan";
-      services.television-dashboard.ai.enable = false;
+      services.television-dashboard = {
+        enable = true;
+        ai.enable = false;
+      };
     }
   ];
   custom = evalConfig [
     {
       networking.domain = "home.lan";
-      services.television-dashboard.ai = {
-        name = "Agents";
-        busy = "In flight";
-        agents = [ "crush" ];
-        providers = [
-          {
-            upstream = "zai";
-            label = "Z.ai";
-            quota = "zai";
-            windows = [ "Weekly credits" ];
-          }
-          {
-            upstream = "llama-chat";
-            label = "Brain";
-          }
-        ];
-        quotasEverySeconds = 7;
+      services.television-dashboard = {
+        enable = true;
+        ai = {
+          name = "Agents";
+          busy = "In flight";
+          agents = [ "crush" ];
+          providers = [
+            {
+              upstream = "zai";
+              label = "Z.ai";
+              quota = "zai";
+              windows = [ "Weekly credits" ];
+            }
+            {
+              upstream = "llama-chat";
+              label = "Brain";
+            }
+          ];
+          quotasEverySeconds = 7;
+        };
       };
     }
     planes
@@ -183,7 +192,7 @@ let
   refused =
     host:
     map (assertion: assertion.message) (
-      builtins.filter (assertion: !assertion.assertion) host.config.assertions
+      builtins.filter (assertion: !assertion.assertion) host.assertions
     );
 
   # Host for the consumer surfaces (the Gatus endpoints, the dashboard
@@ -216,7 +225,8 @@ let
     }
     gatusCoverageAuditModule
     dashboard
-  ] ++ planeStubs;
+  ]
+  ++ planeStubs;
   rendered =
     (lib.nixosSystem {
       inherit system;
@@ -245,9 +255,7 @@ let
     in
     find parts;
   flagArg = flagIn execStart;
-  flagOf =
-    host: flag:
-    flagIn host.systemd.services.television-dashboard.serviceConfig.ExecStart flag;
+  flagOf = host: flag: flagIn host.systemd.services.television-dashboard.serviceConfig.ExecStart flag;
 
   entry = enabled.services.integration.television-dashboard or { };
   checkPaths = map (check: check.path or "") (entry.checks or [ ]);
@@ -447,7 +455,8 @@ let
         lib.generators.toPretty { } (refused withoutMeter)
       }";
       ok = builtins.any (
-        message: lib.hasPrefix "services.television-dashboard.ai reads the live table of the AI meter" message
+        message:
+        lib.hasPrefix "services.television-dashboard.ai reads the live table of the AI meter" message
       ) (refused withoutMeter);
     }
     {
@@ -456,7 +465,8 @@ let
         lib.generators.toPretty { } (refused withoutBoard)
       }";
       ok = builtins.any (
-        message: lib.hasPrefix "services.television-dashboard.ai names quota windows and reads the quota board" message
+        message:
+        lib.hasPrefix "services.television-dashboard.ai names quota windows and reads the quota board" message
       ) (refused withoutBoard);
     }
     {
