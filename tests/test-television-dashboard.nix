@@ -519,8 +519,8 @@ if failed == [ ] then
       jq -e '.ai.name == "AI agents" and .ai.busy == "Busy now"
              and .ai.agents == [ "crush" "crush-broadwell" ]
              and .ai.providers == [
-               {"upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": ["5-hour burst"]}
-               {"upstream": "synthetic", "label": "Synthetic.new", "quota": "synthetic", "windows": ["Weekly credits"]}
+               {"upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": ["5-hour burst"]},
+               {"upstream": "synthetic", "label": "Synthetic.new", "quota": "synthetic", "windows": ["Weekly credits"]},
                {"upstream": "llama-chat", "label": "Local brain", "quota": null, "windows": []}
              ]' "$layoutPath" > /dev/null
       # A screen without the block has no line of it; the words and the
