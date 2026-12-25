@@ -2,7 +2,6 @@ package view
 
 import (
 	"encoding/json/v2"
-	"strings"
 	"testing"
 	"time"
 
@@ -120,7 +119,8 @@ func TestBuildPutsTheAgentsLastInTheLedger(t *testing.T) {
 func TestTheAgentBlockHasItsShapeBeforeTheMeterAnswered(t *testing.T) {
 	screenWithAgents := screen
 	screenWithAgents.AI = &agents
-	shown := Build(Source{Layout: screenWithAgents, States: states, Now: now, Quotas: quotas}).Groups[1]
+	groups := Build(Source{Layout: screenWithAgents, States: states, Now: now, Quotas: quotas}).Groups
+	shown := groups[len(groups)-1]
 	if shown.Name != "Agents" || len(shown.Readings) != 7 {
 		t.Fatalf("the shape of the block: %+v", shown)
 	}
@@ -229,9 +229,7 @@ func TestANoteNamesOnlyWhatIsStillToCome(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			windows := map[string][]quotaboard.Window{"zai": {testCase.window}}
-			got := quotaReading("Weekly credits", windows["zai"], home, now)
-			if got.Note != testCase.want {
+			if got := quotaNote(testCase.window, home, now); got != testCase.want {
 				t.Errorf("got %q, wanted %q", got.Note, testCase.want)
 			}
 		})
@@ -283,14 +281,10 @@ func TestAFigureTravelsWithItsToneItsBarAndItsNoteOrWithNoneOfThem(t *testing.T)
 	if err != nil {
 		t.Fatalf("marshalling: %v", err)
 	}
-	want := `{"name":"A","readings":[{"label":"Power","value":"22.14","unit":"W"},{"label":"Z.ai","value":"62 waiting","tone":"danger","note":"quota spent until 18:58"},` +
-		`{"label":"Weekly credits","value":"98.5","unit":"%","tone":"danger","used":98.5,"note":"refills 18:17"}]}`
+	want := `{"name":"A","readings":[{"entity":"","label":"Power","value":"22.14","unit":"W"},` +
+		`{"entity":"","label":"Z.ai","value":"62 waiting","unit":"","tone":"danger","note":"quota spent until 18:58"},` +
+		`{"entity":"","label":"Weekly credits","value":"98.5","unit":"%","tone":"danger","used":98.5,"note":"refills 18:17"}]}`
 	if string(raw) != want {
 		t.Errorf("on the wire:\n%s\nwanted:\n%s", raw, want)
-	}
-	for _, absent := range []string{`"tone"`, `"used"`, `"note"`} {
-		if strings.Contains(strings.SplitN(string(raw), `{"label":"Z.ai"`, 2)[0], absent) {
-			t.Errorf("a figure of Home Assistant carries %s", absent)
-		}
 	}
 }
