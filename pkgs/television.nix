@@ -75,13 +75,14 @@ stdenvNoCC.mkDerivation {
 
   inherit src;
 
-  # All five become environment variables of the builder, which is how `substitute` reads them.
+  # All six become environment variables of the builder, which is how `substitute` reads them.
   inherit
     dns
     ownerBox
     television
     browserFlags
     bootTarget
+    mac
     ;
   # BusyBox is not on the builder's PATH (its cp would shadow the one of the stdenv): the install check names it.
   nativeBuildInputs = [ makeWrapper ];
