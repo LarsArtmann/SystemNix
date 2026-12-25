@@ -36,11 +36,11 @@
   bootTarget ? "https://tv.home.lan",
   # The hardware address that wakes the set (platforms/common/television-facts.nix, one record with the house).
   televisionMac ? (import ../platforms/common/television-facts.nix).mac,
-  browserVersion ? "1.1.38",
+  browserVersion ? "1.1.39",
   browserPackage ? fetchurl {
     url = "https://github.com/sarahahzub/WebOS-Chromium/releases/download/v${browserVersion}/io.github.sarahahzub.chromium_${browserVersion}_arm.ipk";
     name = "io.github.sarahahzub.chromium_${browserVersion}_arm.ipk";
-    hash = "sha256-S7ndkIjQXtnu4i6+UaLuAbf/TfGztIaSAmtIRAMDGyk=";
+    hash = "sha256-j4j2KBL5tnk73HnCEtZfu4nXw8/iFImx8iIofDZRDoc=";
   },
 }:
 let
