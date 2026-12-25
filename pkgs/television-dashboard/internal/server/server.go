@@ -5,10 +5,12 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"html"
 	"io/fs"
 	"log/slog"
 	"mime"
@@ -77,7 +79,11 @@ type Server struct {
 	font     []byte
 	logger   *slog.Logger
 	static   fs.FS
-	stop     <-chan struct{}
+	// index is the page with its version filled in; version is the version
+	// served.
+	index   []byte
+	version string
+	stop    <-chan struct{}
 	hub      hub
 	counters counters
 }
@@ -125,9 +131,12 @@ func New(options Options) (http.Handler, *Server, error) {
 	if options.Static == nil {
 		return nil, nil, errors.New("server: no static files given")
 	}
-	if _, err := fs.ReadFile(options.Static, "index.html"); err != nil {
+	index, err := fs.ReadFile(options.Static, "index.html")
+	if err != nil {
 		return nil, nil, fmt.Errorf("server: the static files hold no index.html: %w", err)
 	}
+	// The page carries its version in one meta, which is empty in the file.
+	index = bytes.Replace(index, []byte(emptyVersion), []byte(`name="page-version" content="`+html.EscapeString(options.Version)+`"`), 1)
 	logger := options.Logger
 	if logger == nil {
 		logger = slog.Default()
@@ -139,6 +148,8 @@ func New(options Options) (http.Handler, *Server, error) {
 		origin:  options.Origin,
 		logger:  logger,
 		static:  options.Static,
+		index:   index,
+		version: options.Version,
 		stop:    options.Stop,
 		hub:     hub{sinks: map[chan []byte]struct{}{}},
 	}
@@ -152,6 +163,7 @@ func New(options Options) (http.Handler, *Server, error) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", server.page)
+	mux.HandleFunc("GET /page-version", server.version)
 	mux.Handle("GET /static/app.css", noStore(server.fileOf("app.css", "text/css; charset=utf-8")))
 	mux.Handle("GET /static/app.js", noStore(server.fileOf("app.js", "text/javascript; charset=utf-8")))
 	mux.HandleFunc("GET /static/font.ttf", server.fontFile)
@@ -167,6 +179,10 @@ func New(options Options) (http.Handler, *Server, error) {
 	mux.HandleFunc("GET /metrics", server.metrics)
 	return recoverer(mux, logger), server, nil
 }
+
+// emptyVersion is the meta of the page that names its version before the
+// service fills it in.
+const emptyVersion = `name="page-version" content=""`
 
 // Publish sends a snapshot to every open event stream.
 func (s *Server) Publish(snapshot poller.Snapshot) {
@@ -208,17 +224,21 @@ func (s *Server) fileOf(name, contentType string) http.Handler {
 }
 
 func (s *Server) page(w http.ResponseWriter, _ *http.Request) {
-	page, err := fs.ReadFile(s.static, "index.html")
-	if err != nil {
-		http.Error(w, "the page is missing", http.StatusInternalServerError)
-		return
-	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(page)
+	_, _ = w.Write(s.index)
+}
+
+// version is what the page asks for when its stream comes back: the version
+// of the files the service serves now.
+func (s *Server) version(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(s.version + "\n"))
 }
 
 // markFile serves the mark of the screen: the page's icon and the tile's.

@@ -198,6 +198,7 @@ func run(arguments []string) error {
 		Origin:  s.origin,
 		Font:    s.fontFile,
 		Static:  page.Files,
+		Version: page.Version(),
 		Stop:    ctx.Done(),
 		Logger:  logger,
 	})
