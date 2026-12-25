@@ -34,6 +34,8 @@
   # What the second browser opens by itself when the set starts (the hook asks for it at its first run of a boot,
   # where the set would show the home screen of LG); an empty string opens nothing.
   bootTarget ? "https://tv.home.lan",
+  # The hardware address that wakes the set (platforms/common/television-facts.nix, one record with the house).
+  mac ? (import ../platforms/common/television-facts.nix).mac,
   browserVersion ? "1.1.38",
   browserPackage ? fetchurl {
     url = "https://github.com/sarahahzub/WebOS-Chromium/releases/download/v${browserVersion}/io.github.sarahahzub.chromium_${browserVersion}_arm.ipk";
@@ -55,6 +57,17 @@ let
     ];
     text = builtins.readFile (replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags browserVersion; });
   };
+  # Wakes the set and opens the dashboard in its second browser (the boot target of the hook).
+  open = writeShellApplication {
+    name = "television-open";
+    runtimeInputs = [
+      coreutils
+      gnused
+      openssh
+    ];
+    text = builtins.readFile (src + "/open.sh");
+  };
+  lanBroadcast = "${lib.concatStringsSep "." (lib.take 3 (lib.splitString "." ownerBox))}.255";
 in
 stdenvNoCC.mkDerivation {
   pname = "television";
@@ -86,6 +99,10 @@ stdenvNoCC.mkDerivation {
     ''}
     makeWrapper "${apply}/bin/television-apply" "$out/bin/television-apply" \
       --set TELEVISION_FILES "${share}" --set-default TELEVISION_HOST "$television"
+    makeWrapper "${open}/bin/television-open" "$out/bin/television-open" \
+      --set TELEVISION_FILES "${share}" --set-default TELEVISION_HOST "$television" \
+      --set-default TELEVISION_TARGET "$bootTarget" --set-default TELEVISION_MAC "$mac" \
+      --set-default TELEVISION_LAN_BROADCAST "$lanBroadcast"
     # The hook runs under busybox sh on the television: it must parse as plain
     # POSIX shell, and no placeholder may survive the rendering.
     sh -n "$out/share/television/50-systemnix"
