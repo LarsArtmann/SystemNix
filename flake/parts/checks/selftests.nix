@@ -3594,18 +3594,22 @@
           let
             host = inputs.self.nixosConfigurations.evo-x2;
             preStartEntries = host.config.systemd.services.oauth2-proxy.serviceConfig.ExecStartPre;
-            guardEntry = lib.findFirst (e: lib.hasInfix "oauth2-proxy-client-secret-guard" e) null preStartEntries;
+            guardEntry = lib.findFirst (
+              e: lib.hasInfix "oauth2-proxy-client-secret-guard" e
+            ) null preStartEntries;
             renderedGuard = builtins.head (lib.splitString " " guardEntry);
             # The provisioner's restartTriggers name its script: the store path
             # the unit execs, without reading a built output at eval time.
             provisionExe = lib.head host.config.systemd.services.pocket-id-provision.restartTriggers;
             # The trimmer as the module builds it (same name, inputs and text),
             # so the builder can prove the provisioner names exactly this path.
-            trimmer = lib.getExe (host.pkgs.writeShellApplication {
-              name = "pocket-id-secret-trim";
-              runtimeInputs = [ host.pkgs.coreutils ];
-              text = builtins.readFile (root + "/scripts/pocket-id-secret-trim.sh");
-            });
+            trimmer = lib.getExe (
+              host.pkgs.writeShellApplication {
+                name = "pocket-id-secret-trim";
+                runtimeInputs = [ host.pkgs.coreutils ];
+                text = builtins.readFile (root + "/scripts/pocket-id-secret-trim.sh");
+              }
+            );
           in
           assert guardEntry != null;
           assert !lib.hasPrefix "+" guardEntry;
@@ -4495,12 +4499,10 @@
         # secret masked by the fleet's one redaction program, no line without
         # that program, eleven wiring pins, four mutation legs. The real unit
         # in a VM: checks.x86_64-linux.notify-failure-cause-vm.
-        notify-failure-cause-selftest =
-          pkgs.runCommand "notify-failure-cause-selftest" { }
-            ''
-              ${pkgs.bash}/bin/bash ${root}/scripts/test-notify-failure-cause.sh ${root}/platforms/nixos/system/scheduled-tasks.nix ${inputs.crush-config}/hooks/redact.sed
-              touch $out
-            '';
+        notify-failure-cause-selftest = pkgs.runCommand "notify-failure-cause-selftest" { } ''
+          ${pkgs.bash}/bin/bash ${root}/scripts/test-notify-failure-cause.sh ${root}/platforms/nixos/system/scheduled-tasks.nix ${inputs.crush-config}/hooks/redact.sed
+          touch $out
+        '';
 
         # The chronic-red SQL (system-health's GATUS_CHRONIC_RED query) was
         # fixture-verified 2026-11-09 only in an ephemeral ~/.cache run with

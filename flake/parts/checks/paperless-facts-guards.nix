@@ -51,25 +51,53 @@
             '';
           pins =
             pin cfg.enable "paperless-facts is disabled on evo-x2: the facts of the Paperless corpus are no longer served"
-            + pin (api.Type == "notify") "the API unit must be Type=notify (the go-appkit spine sends READY=1 after the listener is up)"
-            + pin (toString api.WatchdogSec == "30s") "the API unit lost its WatchdogSec=30s (the spine pings at half the interval; without it a wedged daemon stays green)"
-            + pin (api.User == "paperless-facts") "the API unit must run as the service user (the only owner of the state directory)"
-            + pin (apiEnv.APP_ADDR or null == "127.0.0.1:${toString cfg.port}") "the API no longer binds 127.0.0.1 on its registry port: it is either not loopback-only or off the port the vHost proxies to"
-            + pin (apiEnv.APP_LEDGER or null == "${stateDir}/ledger.jsonl") "the API no longer serves the ledger of the sync unit's state directory"
-            + pin (host.services.catalog.paperless-facts.port == cfg.port) "the catalog entry and the service disagree on the port"
-            + pin (lib.length sync.ExecStart == 2) "the sync unit must run exactly two steps: snapshot, then sweep"
+            + pin (
+              api.Type == "notify"
+            ) "the API unit must be Type=notify (the go-appkit spine sends READY=1 after the listener is up)"
+            +
+              pin (toString api.WatchdogSec == "30s")
+                "the API unit lost its WatchdogSec=30s (the spine pings at half the interval; without it a wedged daemon stays green)"
+            + pin (
+              api.User == "paperless-facts"
+            ) "the API unit must run as the service user (the only owner of the state directory)"
+            +
+              pin (apiEnv.APP_ADDR or null == "127.0.0.1:${toString cfg.port}")
+                "the API no longer binds 127.0.0.1 on its registry port: it is either not loopback-only or off the port the vHost proxies to"
+            + pin (
+              apiEnv.APP_LEDGER or null == "${stateDir}/ledger.jsonl"
+            ) "the API no longer serves the ledger of the sync unit's state directory"
+            + pin (
+              host.services.catalog.paperless-facts.port == cfg.port
+            ) "the catalog entry and the service disagree on the port"
+            + pin (
+              lib.length sync.ExecStart == 2
+            ) "the sync unit must run exactly two steps: snapshot, then sweep"
             + pin (lib.hasInfix "--token-file ${tokenFile}" syncLines) "the snapshot no longer reads the token the mint writes"
             + pin (lib.hasInfix "--state ${stateDir}" (builtins.head sync.ExecStart)) "the snapshot no longer writes into the service's state directory"
             + pin (lib.hasInfix "--resume" (builtins.elemAt sync.ExecStart 1)) "the sweep lost --resume: every hourly run would read all several thousand documents again"
             + pin (lib.hasInfix "--roster ${rosterMount}" syncLines) "the sweep no longer reads the company master data bound into the unit"
-            + pin (lib.length sync.ExecStartPre == 2) "the sync unit must wait for Paperless and check the roster before it reads (two ExecStartPre scripts)"
-            + pin (sync.BindReadOnlyPaths == [ "${cfg.roster}:${rosterMount}" ]) "the sync unit no longer binds the master data read-only at the mount the sweep reads"
+            +
+              pin (lib.length sync.ExecStartPre == 2)
+                "the sync unit must wait for Paperless and check the roster before it reads (two ExecStartPre scripts)"
+            + pin (
+              sync.BindReadOnlyPaths == [ "${cfg.roster}:${rosterMount}" ]
+            ) "the sync unit no longer binds the master data read-only at the mount the sweep reads"
             + pin (lib.elem "paperless-facts-token.service" syncUnit.requires) "the sync unit no longer requires the token mint: a run before the mint reads no token"
-            + pin (mint.RemainAfterExit == true) "the token mint must stay active after it ran (a pull into an inactive oneshot runs it again)"
-            + pin (mint.RuntimeDirectoryPreserve == true) "the token mint must preserve its runtime directory (without this a deactivation deletes the token)"
-            + pin (timer.Persistent == true) "the sync timer must be Persistent: a run missed over a downtime catches up at the next boot"
-            + pin (entry.subdomain == "paperless-facts") "the registry entry lost its subdomain: no vHost, no DNS name"
-            + pin (entry.vHost.layer == "protected") "the vHost must stay protected (the API has no sign-in of its own and shows the owner's invoices)"
+            + pin (
+              mint.RemainAfterExit == true
+            ) "the token mint must stay active after it ran (a pull into an inactive oneshot runs it again)"
+            +
+              pin (mint.RuntimeDirectoryPreserve == true)
+                "the token mint must preserve its runtime directory (without this a deactivation deletes the token)"
+            + pin (
+              timer.Persistent == true
+            ) "the sync timer must be Persistent: a run missed over a downtime catches up at the next boot"
+            + pin (
+              entry.subdomain == "paperless-facts"
+            ) "the registry entry lost its subdomain: no vHost, no DNS name"
+            + pin (
+              entry.vHost.layer == "protected"
+            ) "the vHost must stay protected (the API has no sign-in of its own and shows the owner's invoices)"
             + pin (entry.homepage != null) "the registry entry lost its dashboard tile"
             + pin (lib.elem "paperless-facts" localSubdomains) "paperless-facts is missing from the local subdomains: dnsblockd cannot resolve the vHost";
         in

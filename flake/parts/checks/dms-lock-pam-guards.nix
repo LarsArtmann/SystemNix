@@ -43,10 +43,7 @@
           expectedSettings = expectedSettings;
           pamU2fPackaged = lib.any (p: (p.pname or p.name or "") == "pam_u2f") evoHome.home.packages;
         };
-        ok =
-          report.enabled
-          && report.pamU2fPackaged
-          && actualSettings == expectedSettings;
+        ok = report.enabled && report.pamU2fPackaged && actualSettings == expectedSettings;
       in
       {
         checks.dms-lock-pam-guards =

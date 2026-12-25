@@ -184,9 +184,7 @@
           hostKeys = evo.services.dns-blocker.singleLabelKeys;
           allowlistFile =
             name: keys:
-            pkgs.writeText name (
-              lib.concatLines (lib.mapAttrsToList (key: reason: "${key}\t${reason}") keys)
-            );
+            pkgs.writeText name (lib.concatLines (lib.mapAttrsToList (key: reason: "${key}\t${reason}") keys));
           allowlist = allowlistFile "fixture-allowlist.tsv" hostKeys;
           allowlistNoLocal = allowlistFile "fixture-allowlist-no-local.tsv" (
             lib.filterAttrs (key: _: key != "local") hostKeys
@@ -242,7 +240,12 @@
                 pkgs.jq
               ];
               script = gate;
-              inherit allowlist allowlistNoLocal control planted;
+              inherit
+                allowlist
+                allowlistNoLocal
+                control
+                planted
+                ;
             }
             ''
               fail() { echo "FAIL dnsblockd-single-label-gate: $1"; exit 1; }
