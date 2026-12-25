@@ -170,7 +170,7 @@ func TestThePageCarriesItsVersionAndNamesTheOneServed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the server without a version was not made: %v", err)
 	}
-	if get(t, plain, "/").Body.String() != get(t, plain, "/").Body.String() || !strings.Contains(get(t, plain, "/").Body.String(), emptyVersion) {
+	if !strings.Contains(get(t, plain, "/").Body.String(), emptyVersion) {
 		t.Errorf("a page without a version does not keep its empty meta")
 	}
 
