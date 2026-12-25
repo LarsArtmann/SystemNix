@@ -177,6 +177,19 @@ func settled(t *testing.T, poller *Poller) Snapshot {
 	return poller.Round(context.Background())
 }
 
+// await waits until the request of the agents' block reached the service,
+// which happens beside the round that let it out, not within it.
+func await(t *testing.T, happened func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !happened() {
+		if time.Now().After(deadline) {
+			t.Fatal("the request of the agents' block never reached the service")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 // rows are the lines of the block about the AI agents, by label, as the
 // browser reads them.
 func rows(t *testing.T, snapshot Snapshot) map[string]map[string]any {
@@ -260,6 +273,7 @@ func TestAMeterThatHangsHoldsNoFigureOfHomeBack(t *testing.T) {
 
 	// While the request hangs the rounds go on, the figures of home with
 	// them, and nothing asks the meter a second time.
+	await(t, func() bool { return meter.times() == 1 })
 	assistant.states["sensor.power"] = homeassistant.State{EntityID: "sensor.power", State: "99", Attributes: map[string]any{"unit_of_measurement": "W", "friendly_name": "Metered power"}}
 	second := poller.Round(context.Background())
 	if meter.times() != 1 || !strings.Contains(string(second.JSON), `"value":"99"`) || figure(rows(t, second), "Busy now") != "—" {
@@ -465,9 +479,7 @@ func TestARunThatEndsWhileTheRequestIsOutEndsToo(t *testing.T) {
 		poller.Run(ctx, func(Snapshot) {})
 		close(ended)
 	}()
-	for meter.times() == 0 {
-		time.Sleep(time.Millisecond)
-	}
+	await(t, func() bool { return meter.times() == 1 })
 	cancel()
 	select {
 	case <-ended:
