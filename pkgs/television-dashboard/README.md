@@ -6,8 +6,9 @@ buttons. One binary, one page, the standard library of Go only.
 
 ```text
 Home Assistant (REST, every 2 s) ─┐
-                                 ├─▶ poller ─▶ one JSON picture ─▶ server ─▶ page of the television
-Open-Meteo (every 15 min) ───────┘                                  │
+Open-Meteo (every 15 min) ────────┤
+AI meter (live table, every 2 s) ─┼─▶ poller ─▶ one JSON picture ─▶ server ─▶ page of the television
+Quota board (every 30 s) ─────────┘                                  │
                                                                     └─◀ four button routes ─▶ Home Assistant services
 ```
 
@@ -27,7 +28,15 @@ Open-Meteo (every 15 min) ───────┘                              
   lists; nothing else reaches Home Assistant.
 - **Fits a television.** The page is the viewport and never scrolls: a remote
   cannot scroll. Sizes follow the height of the screen (`vh`, and `rem` bound
-  to it), so 720, 1080 and 2160 lines show the same screen.
+  to it), so 720, 1080 and 2160 lines show the same screen. The ledger holds
+  two columns; what does not fit into them the browser would put into a third,
+  beyond the screen, so the page says so under the screen when it does.
+- **Counts the AI agents.** The block of the layout about the AI agents (`ai`)
+  reads the live table of the AI meter and the quotas of the quota board: how
+  many calls of agents are in flight, how many at each provider and still
+  waiting for a slot, and how much of each named allowance is spent. Neither
+  plane is a dependency: one that does not answer costs the block a line under
+  the screen, never a figure of home.
 
 ## Run it
 
@@ -52,7 +61,10 @@ television-dashboard \
 | `-font-file`      | A font file served as `/static/font.ttf`.                                                        |
 | `-poll`           | How often Home Assistant is asked (default 2 s).                                                 |
 | `-weather-every`  | How often the forecast is asked (default 15 min).                                                |
-| `-timeout`        | Budget of one request to either service (default 5 s).                                           |
+| `-timeout`        | Budget of one request to any of the services (default 5 s).                                        |
+| `-ai-meter`       | Address of the AI meter's admin plane: required when the layout has a block about the AI agents.  |
+| `-quotaboard`     | Address of the quota board: required when that block names quota windows.                         |
+| `-quotas-every`   | How often the quota board is asked (default 30 s); the meter is asked at every poll.              |
 | `-log-format`     | `text` (default) or `json`.                                                                      |
 | `-check-config`   | Check the layout file and exit.                                                                  |
 
@@ -73,7 +85,16 @@ television-dashboard \
   "toggles": [{ "entity": "switch.monitor", "label": "Monitor" }],
   "scripts": [{ "entity": "script.sleep_now", "label": "Sleep now" }],
   "announce": { "script": "script.announce", "label": "Say it" },
-  "mediaPlayer": "media_player.television"
+  "mediaPlayer": "media_player.television",
+  "ai": {
+    "name": "AI agents",
+    "busy": "Busy now",
+    "agents": ["crush", "crush-broadwell"],
+    "providers": [
+      { "upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": ["5-hour burst"] },
+      { "upstream": "llama-chat", "label": "Local brain" }
+    ]
+  }
 }
 ```
 
@@ -85,9 +106,34 @@ television-dashboard \
 - `mediaPlayer`: the player the media buttons drive (power, volume, mute, play
   or pause).
 - `weather`: whether the forecast is shown.
+- `ai`: the block about the AI agents, the last of the ledger, or none.
+  `agents` are the clients of the AI meter whose calls count as agents; a
+  call of any other client is not one. `providers` are the upstreams of the
+  meter the block shows, each with the plan at the quota board (`quota`) whose
+  windows (`windows`, by the board's own labels) it shows.
 
 A layout is refused when an entity is named twice, an id is not an entity id,
-a script is not in the `script` domain, or there is nothing to show.
+a script is not in the `script` domain, there is nothing to show, or the block
+about the agents could not count an agent (no agent, no provider, a name with
+a space in it, a provider that names a window and no plan).
+
+## What the block about the agents looks like
+
+On the picture (`/api/snapshot`, the last of `groups`) the block is a group
+with a _headline_: `{ "name": "AI agents", "headline": { "label": "Busy now",
+"value": "7", "tone": "accent" }, "readings": [...] }`. A reading of a
+provider is its calls (`2 running · 1 waiting`, `idle`, or `quota spent until
+18:58` when the meter's gate for it is closed for a spent quota). A reading of
+a quota window is the percent spent (`"value": "98.5", "unit": "%"`), the bar
+(`"used": 98.5`), the judgement of the board (`"tone": "danger"`) and what
+comes first (`"note": "refills 18:17"`: `runs dry HH:MM` while the board
+projects that, else `resets` or `refills`). A figure the service does not have
+is a dash.
+
+The block has the room of about five lines of the ledger beside the other
+groups: its count sits beside its name, a provider is one line and so is each
+window it names. A layout that gives it more lines is cut off the screen, and
+the page says so.
 
 ## What a reading looks like
 
@@ -123,7 +169,10 @@ The main row (clock, weather, ledger) holds about 59 vh in the usual case and
 65 vh when the day words and the summary wrap and the media buttons take a
 second row. A layout with many more readings than fit is cut at the bottom of
 the main row, never are the controls pushed off the screen. About 24 readings
-per ledger column fit at 720 lines.
+per ledger column fit at 720 lines. Sideways the ledger holds two columns: a
+column taller than the main row makes the browser balance its groups into a
+third column that no screen shows, so the page measures its ledger after
+placing it and says under the screen when that happened (`#cut`).
 
 ## Tests
 
@@ -131,11 +180,14 @@ per ledger column fit at 720 lines.
 go test ./...
 ```
 
-92 % of the statements, with fake services over `httptest` and one end-to-end
-run of `main` against a fake Home Assistant and a fake forecast service
-(`cmd/television-dashboard/main_test.go`). The page package's tests read the
-three files: every id the script asks for exists, every class has a rule and
-every rule has a class, and nothing in the stylesheet is sized in pixels.
+93 % of the statements, with fake services over `httptest` and end-to-end runs
+of `main` against a fake Home Assistant, a fake forecast service, a fake AI
+meter and a fake quota board (`cmd/television-dashboard/main_test.go`,
+`agents_test.go`). The page package's tests read the three files: every id the
+script asks for exists, every class has a rule and every rule has a class, and
+nothing in the stylesheet is sized in pixels. What the page places on a
+screen is seen in a headless browser at the sizes of the television, not in a
+test (the runbook names the trap).
 
 ## Layout of the package
 
@@ -145,8 +197,10 @@ every rule has a class, and nothing in the stylesheet is sized in pixels.
 | `internal/layout`          | The layout file and what it allows.                                  |
 | `internal/homeassistant`   | The REST client of Home Assistant (states, configuration, services). |
 | `internal/weather`         | The client of Open-Meteo and its reading of the forecast.            |
+| `internal/aimeter`         | The client of the AI meter's live table: the calls in flight.        |
+| `internal/quotaboard`      | The client of the quota board: the plans and their windows.          |
 | `internal/view`            | The picture in words: the model the browser reads.                   |
-| `internal/poller`          | Asks both services and makes the snapshots.                          |
+| `internal/poller`          | Asks the services and makes the snapshots.                           |
 | `internal/server`          | The page, the stream, the four button routes, health and metrics.    |
 | `internal/page`            | `index.html`, `app.css`, `app.js`, embedded in the binary.           |
 
