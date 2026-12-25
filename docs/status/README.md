@@ -1,3 +1,9 @@
+## Television, full status at the end of the day: the work of the session is in the tree and proven (the pinned browser package, the boot ask, the open command that opens and reads, the tile, the defect of the 24th) and none of it is live, because the guard refused every deploy of the day and storms of other sessions filled the afternoon; a bracket in the file of another session was moved after four hours and fifty-one minutes; full status and self-review
+
+Report: [2026-12-25_18-03_television-full-status-work-of-the-day-in-tree-and-proven-none-live-three-deploys-of-two-sessions-refused-by-the-guard-storms-all-afternoon-a-bracket-of-another-session-moved-full-status-self-review.md](./2026-12-25_18-03_television-full-status-work-of-the-day-in-tree-and-proven-none-live-three-deploys-of-two-sessions-refused-by-the-guard-storms-all-afternoon-a-bracket-of-another-session-moved-full-status-self-review.md)
+
+Written on the owner's prompt (a full status with sections a to g, then wait) at 2026-12-25 18:03 on `0fa1920c5`, by the interactive session of the television work of 2026-12-25 (interrupted four times and resumed; its first report of the day is the one of 15:39, whose verified facts this one carries and updates).
+
 ## Root at 97 percent: the scratch under `~/.cache` grew from 20 to 335 GiB in two months, dead copies hold about 150 GiB more, the nightly nix-gc aborts on a guard that measures the root instead of the store, and the gatus early warning cannot fire this boot; nothing deleted, nothing changed
 
 Report: [2026-12-25_17-05_root-97-percent-diagnosis-cache-scratch-grew-20-to-335-gib-dead-copies-nix-gc-aborts-on-root-guard-early-warning-blind-nothing-deleted.md](./2026-12-25_17-05_root-97-percent-diagnosis-cache-scratch-grew-20-to-335-gib-dead-copies-nix-gc-aborts-on-root-guard-early-warning-blind-nothing-deleted.md)
