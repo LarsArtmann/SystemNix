@@ -412,23 +412,22 @@ in
         return int(machine.succeed(launches).strip())
 
     def wait_launches(want, seconds):
-        # True when the count of asks reaches want within the seconds (each read takes a moment of its own).
-        for _ in range(seconds):
+        # True when the count of asks reaches want within the seconds, waited on the clock of the guest: five
+        # seconds of sleep a round, each round a read of its own (thirty polls of a second once closed the window
+        # before the second ask, forty seconds after the first).
+        for _ in range(max(1, seconds // 5)):
             if launches_now() >= want:
                 return True
-            machine.succeed("sleep 1")
-        return False
+            machine.succeed("sleep 5")
+        return launches_now() >= want
 
     with subtest("18. at the first run of a boot with no launcher of the browser in sight the hook asks three times, at the most"):
         machine.succeed("rm -f /tmp/systemnix-hook-ran")
         start_hook("run-parts")
         assert wait_launches(1, 40), "the first ask comes twenty seconds after the run: " + str(launches_now())
         assert "https://tv.home.lan" in machine.succeed("grep 'com.webos.applicationManager/launch' " + luna_log)
-        assert wait_launches(2, 30), (
-            f"the second ask is forty seconds after the first: {launches_now()} asks, log: "
-            + machine.succeed("cat " + luna_log)
-        )
-        assert wait_launches(3, 40), "the third ask is forty seconds after the second: " + str(launches_now())
+        assert wait_launches(2, 60), "the second ask is forty seconds after the first: " + str(launches_now())
+        assert wait_launches(3, 60), "the third ask is forty seconds after the second: " + str(launches_now())
         machine.succeed("sleep 50")
         assert launches_now() == 3, "a fourth ask: " + str(launches_now())
 
