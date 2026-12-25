@@ -885,15 +885,18 @@ _: {
                 }
                 {
                   # The dashboard takes the screen where the home screen of LG would be: the boot hook opens it when
-                  # the set starts, this opens it when the set wakes. The integration asks with its own key; a step
-                  # that fails (a key without the right to launch, a connection not back yet) ends the tile well.
+                  # the set starts, this opens it when the set wakes. The call is the set's application manager with
+                  # the id of the browser and the page in its params (read on the set on 2026-12-25: the browser
+                  # then shows that page; the service "system.launcher" does not exist there). The integration asks
+                  # with its own key; a step that fails (a key without the right to launch, a connection not back
+                  # yet) ends the tile well.
                   continue_on_error = true;
                   action = "webostv.command";
                   target.entity_id = displays.tvEntity;
                   data = {
-                    command = "system.launcher/launch";
+                    command = "com.webos.applicationManager/launch";
                     payload = {
-                      app_id = "io.github.sarahahzub.chromium";
+                      id = "io.github.sarahahzub.chromium";
                       params.target = televisionFacts.dashboard;
                     };
                   };
