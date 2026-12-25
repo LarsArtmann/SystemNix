@@ -286,7 +286,9 @@ fake_cell() {
 # loses its last row; a table named in records-stall.txt says nothing; with
 # <table>.cut-after the phone's answer ends after that column; a row in
 # <table>.extra-row (pipe-separated, like the table) is printed at the end
-# of every column's answer, as a row that came while the table was read.
+# of every column's answer, as a row that came while the table was read;
+# with <table>.whole-short (a number) the whole answer holds only that many
+# rows and ends with the provider's error text, as one the phone cut short.
 content() {
   local uri="" projection="" name="" table="" line column index=-1 limit n out
   local -a names=() rows=() cells=()
@@ -361,8 +363,11 @@ content() {
     if [ -f "$cfg/records/$name.cut-after" ] && [ "$COLUMN_N" -ge "$(cat "$cfg/records/$name.cut-after")" ]; then exit 0; fi
     return 0
   fi
+  limit=${#rows[@]}
+  if [ -f "$cfg/records/$name.whole-short" ]; then limit=$(cat "$cfg/records/$name.whole-short"); fi
   n=0
   for line in "${rows[@]}"; do
+    [ "$n" -lt "$limit" ] || break
     IFS='|' read -r -a cells <<<"$line"
     printf 'Row: %s ' "$n"
     for index in "${!names[@]}"; do
@@ -373,6 +378,7 @@ content() {
     printf '\n'
     n=$((n + 1))
   done
+  if [ "$limit" -lt "${#rows[@]}" ]; then echo "Error while accessing provider:${uri#content://}"; fi
   return 0
 }
 
@@ -1344,7 +1350,7 @@ case_records_changed() {
   out_has "sms: its rows came or went while its columns were read, or a value looks like the start of a row; the table is read again" "the table was read a second time"
   expect_eq "$(grep -c "^for p in .*content://sms' --projection" "$CASE_DIR/shell-commands.log")" 2 "by two commands of the phone"
   file_has $'4\tCarol\tlast\t' "$DEST/records/sms.tsv" "the row the short column lost says so by an empty field"
-  file_has $'partial\t4\t3\t0\tsms\trows came or went while its columns were read (4 joined)' "$DEST/_meta/records.tsv" "the list of tables says the table changed"
+  file_has $'partial\t4\t3\t0\tsms\trows came or went while its columns were read (4 joined); column(s) that held fewer rows than the table: date 3 of 4' "$DEST/_meta/records.tsv" "the list of tables says the table changed and which column lost a row"
   out_has "1 table(s) of the records changed while they were read; run again (_meta/records.tsv)" "and the summary the reason"
 }
 
@@ -1412,6 +1418,25 @@ case_records_arrived() {
   file_has 'no column was read, so the file holds the ids of its rows and no value' "$DEST/_meta/records.tsv" "and the list says so"
   out_has "sms: its rows came or went while its columns were read, or a value looks like the start of a row; the table is read again" "the table was read again"
   out_has "3 column(s) of the records were not read (_meta/records.tsv says which tables)" "the reason is in the summary"
+}
+
+case_records_whole_cut() {
+  echo "records_whole_cut: a whole answer the phone cut short is not the table its ids name; the table is partial and the run ends with 2"
+  new_case records_whole_cut
+  make_records "$CASE_DIR/records"
+  printf '%s\n' 2 >"$CASE_DIR/records/sms.whole-short"
+  run_backup
+  expect_eq "$CASE_RC" 2 "exit code 2"
+  expect_dest || return 0
+  out_has "sms: its rows came or went while its columns were read, or a value looks like the start of a row; the table is read again" "the table was read again"
+  expect_eq "$(grep -c "^for p in .*content://sms' --projection" "$CASE_DIR/shell-commands.log")" 2 "by two commands of the phone"
+  file_has $'partial\t4\t3\t0\tsms\trows came or went while its columns were read (4 joined); the phone\'s whole answer held 2 of 4 rows (records/sms.txt)' "$DEST/_meta/records.tsv" "the list of tables says how many rows the whole answer held"
+  out_has "1 table(s) of the records changed while they were read; run again (_meta/records.tsv)" "and the summary the reason"
+  out_lacks "held fewer rows than the table" "no column is named as short: every column held every row"
+  expect_eq "$(grep -c '^Row: ' "$DEST/records/sms.txt")" 2 "the whole answer is kept as it came, with its two rows"
+  file_has 'Error while accessing provider:sms' "$DEST/records/sms.txt" "and the phone's error text at its end"
+  expect_eq "$(tail -n +2 "$DEST/records/sms.tsv" | wc -l)" 4 "the TSV holds the four rows the ids named"
+  expect_eq "$(ls "$DEST"/_meta/records-sms-columns-*.txt | wc -l)" 1 "the column answers are kept beside the list"
 }
 
 case_noise() {
@@ -1535,6 +1560,7 @@ run_case() {
   records_cut) case_records_cut ;;
   records_lookalike) case_records_lookalike ;;
   records_arrived) case_records_arrived ;;
+  records_whole_cut) case_records_whole_cut ;;
   noise) case_noise ;;
   lock) case_lock ;;
   signal) case_signal ;;
@@ -1576,6 +1602,7 @@ ALL_CASES=(
   records_cut
   records_lookalike
   records_arrived
+  records_whole_cut
   noise
   lock
   signal
