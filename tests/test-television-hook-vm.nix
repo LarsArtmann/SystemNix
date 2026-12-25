@@ -411,12 +411,6 @@ in
     def launches_now():
         return int(machine.succeed(launches).strip())
 
-    def launchers():
-        # What the hook's own search reads: the command lines that carry the launcher of the browser.
-        return machine.succeed(
-            "for f in /proc/[0-9]*/cmdline; do tr '\\0' ' ' < $f 2>/dev/null | grep 'applications/io.github.sarahahzub.chromium/bin/ru[n]' && echo; done || true"
-        ).strip().split("\n")
-
     def wait_launches(want, seconds):
         # True when the count of asks reaches want within the seconds (each read takes a moment of its own).
         for _ in range(seconds):
@@ -431,23 +425,22 @@ in
         assert wait_launches(1, 40), "the first ask comes twenty seconds after the run: " + str(launches_now())
         assert "https://tv.home.lan" in machine.succeed("grep 'com.webos.applicationManager/launch' " + luna_log)
         assert wait_launches(2, 30), (
-            f"the second ask is forty seconds after the first: {launches_now()} asks, launchers {launchers()}, log: "
+            f"the second ask is forty seconds after the first: {launches_now()} asks, log: "
             + machine.succeed("cat " + luna_log)
-            + " | processes: "
-            + machine.succeed("ps -eo pid,ppid,stat,wchan:16,etimes,args | grep -E '[5]0-systemnix|[r]un-parts|[s]leep' || true")
         )
         assert wait_launches(3, 40), "the third ask is forty seconds after the second: " + str(launches_now())
         machine.succeed("sleep 50")
         assert launches_now() == 3, "a fourth ask: " + str(launches_now())
 
-    with subtest("19. a launcher of the browser that appears ends the asking, and a later run by hand asks for nothing"):
+    with subtest("19. the directory that the launcher of the browser makes ends the asking, and a later run by hand asks for nothing"):
         machine.succeed("rm -f /tmp/systemnix-hook-ran")
         start_hook("run-parts")
         assert wait_launches(1, 40), "the first ask comes twenty seconds after the run: " + str(launches_now())
-        machine.succeed("bash -c 'exec -a " + browser2 + "/bin/run sleep 300' > /dev/null 2>&1 &")
+        # The launcher of the browser makes its directory under /tmp at its first line: that is what the hook reads.
+        machine.succeed("mkdir -p " + browser_tmp + "/tmp")
         machine.succeed("sleep 80")
-        assert launches_now() == 1, "asked again after a launcher of the browser was seen: " + str(launches_now())
-        machine.succeed("pkill -f 'applications/io.github.sarahahzub.chromium/bin/run' || true")
+        assert launches_now() == 1, "asked again after the launcher's directory was there: " + str(launches_now())
+        machine.succeed("rm -r " + browser_tmp)
         start_hook("sh")
         machine.succeed("sleep 24")
         assert launches_now() == 1, "a run by hand asked for the dashboard again"
