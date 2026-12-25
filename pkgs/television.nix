@@ -146,6 +146,8 @@ stdenvNoCC.mkDerivation {
     # It runs under BusyBox's ash there, so BusyBox parses it here, not bash.
     "${busybox}/bin/busybox" sh -n "$hook"
     "${busybox}/bin/busybox" sh -n "$out/share/television/install-browser.sh"
+    # The reader is Python: the interpreter of the package that ships it must be able to parse it.
+    "${reader}/bin/python" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$out/share/television/read-page.py"
     # The Homebrew Channel spawns its startup script with three variables and no PATH, and that script ends with
     # run-parts: start the hook the same way. Its commands find nothing in this sandbox and fail one by one; what
     # this reads is whether the file starts at all (a broken shebang is "can't execute", and nothing else).

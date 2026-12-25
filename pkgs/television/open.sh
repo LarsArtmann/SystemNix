@@ -97,8 +97,7 @@ fi
 files="${TELEVISION_FILES:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../share/television}"
 [[ -r $files/host-key.sha256 ]] || die "missing files beside the script: $files"
 
-files="${TELEVISION_FILES:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../share/television}"
-if (( wake )); then
+if (( wake )) 
     # A datagram to a broadcast address needs a socket that may broadcast: bash cannot make one (its /dev/udp
     # answers "Permission denied"), wol can. A packet that could not be sent is counted and said.
     sent=0
