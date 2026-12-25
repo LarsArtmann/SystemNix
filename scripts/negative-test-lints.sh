@@ -2288,6 +2288,13 @@ eval_case hasleep bare-macro-call fail 'home-assistant-sleep.jinja reads the tex
   'sed:modules/nixos/services/home-assistant-sleep.jinja:s#{% elif minutes(t, used_since) | int >= p.arousal %}#{% elif minutes(t, used_since) >= p.arousal %}#'
 build_case hasleep unknown-trigger-key 'config.services.home-assistant.configCheck' fail 'failed to setup triggers and has been disabled' \
   'sed:modules/nixos/services/home-assistant-sleep.nix:s|              minutes = "/1";|              minute = "/1";|'
+# The phone's figure belongs to its period alone (2026-12-24): the sensor
+# and the wake-up message read the phone's segment through one macro. A
+# reader that drops the macro shows a segment from another day again.
+eval_case hasleep measured-sensor-without-the-macro fail 'the measured sleep sensor and the wake-up message must both read the' \
+  'sed:modules/nixos/services/home-assistant-sleep.nix:s|state = importSleep + measuredSleepState;|state = timestampOf bedtimeHelper;|'
+eval_case hasleep measured-message-without-the-macro fail 'the measured sleep sensor and the wake-up message must both read the' \
+  'sed:modules/nixos/services/home-assistant-sleep.nix:s|measured = measuredAtWake;|measured = "-1";|'
 eval_case hasleep-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant-sleep.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control)|'
 

@@ -19,7 +19,8 @@
 # the time the phone was picked up and the greeting is said once; a second
 # night settles with the desk witness dead (it blocks nothing), is ended by a
 # keystroke at the desk and nothing is said with the toggle off; the two
-# scripts do what they say.
+# scripts do what they say; the phone's measured sleep is shown for its own
+# period alone, never for a segment from another day.
 #
 # Needs the host that runs home-assistant.service (the package and the
 # environment are the deployed unit's), nix, curl and jq. Takes about twenty
@@ -77,7 +78,7 @@ check() {
 renew_token() {
   local renewed
   [ -n "$refresh_token" ] || return 0
-  [ $(( $(date +%s) - token_at )) -lt 1500 ] && return 0
+  [ $(($(date +%s) - token_at)) -lt 1500 ] && return 0
   renewed="$(curl -s --max-time 30 -X POST --data-urlencode 'grant_type=refresh_token' --data-urlencode "refresh_token=$refresh_token" --data-urlencode "client_id=$base/" "$base/auth/token" | jq -r '.access_token // empty' 2>/dev/null || true)"
   [ -n "$renewed" ] || return 0
   token=$renewed
@@ -106,32 +107,47 @@ field() { printf '%s' "$reply" | jq -r "$1" 2>/dev/null || true; }
 # field of the reply is read afterwards: a substitution runs in a subshell.
 read_entity() {
   api GET "/api/states/$1"
-  [ "$http" = 200 ] || { entity_state=""; return 0; }
+  [ "$http" = 200 ] || {
+    entity_state=""; return 0
+  }
   entity_state="$(field .state)"
 }
 
 # st <entity> — the state alone.
-st() { read_entity "$1"; printf '%s' "$entity_state"; }
+st() {
+  read_entity "$1"
+  printf '%s' "$entity_state"
+}
 
 # seconds <ISO time or nothing> — the epoch second, or 0.
 seconds() {
   case "$1" in "" | unknown | unavailable | none) echo 0 ;; *) date -d "$1" +%s 2>/dev/null || echo 0 ;; esac
 }
-within() { [ "$(( $1 - $2 ))" -le "$3" ] && [ "$(( $2 - $1 ))" -le "$3" ]; }
+within() { [ "$(($1 - $2))" -le "$3" ] && [ "$(($2 - $1))" -le "$3" ]; }
 
 # call <domain> <service> [json body]
 call() { api POST "/api/services/$1/$2" "${3:-{\}}"; }
 number() { call input_number set_value "{\"entity_id\":\"input_number.$1\",\"value\":$2}"; }
 text() { call input_text set_value "{\"entity_id\":\"input_text.$1\",\"value\":\"$2\"}"; }
 flag() {
-  if [ "$2" = on ]; then call input_boolean turn_on "{\"entity_id\":\"input_boolean.$1\"}"
+  if [ "$2" = on ]; then
+    call input_boolean turn_on "{\"entity_id\":\"input_boolean.$1\"}"
   else call input_boolean turn_off "{\"entity_id\":\"input_boolean.$1\"}"; fi
 }
-pick_up() { flag scr_screen on; flag scr_locked off; }
-put_down() { flag scr_screen off; flag scr_locked on; }
+pick_up() {
+  flag scr_screen on
+  flag scr_locked off
+}
+put_down() {
+  flag scr_screen off
+  flag scr_locked on
+}
 use_count=0
 # The last use of the phone: the foreground app changed.
-use_app() { use_count=$((use_count + 1)); text scr_app "app$use_count"; }
+use_app() {
+  use_count=$((use_count + 1))
+  text scr_app "app$use_count"
+}
 # report <confidence> <light> — a report of the phone: what it concludes
 # about sleep and the light it saw; the companion app reported just now.
 report() {
@@ -151,7 +167,10 @@ desk_witness() {
     sleep 15
   done
 }
-witness_start() { desk_witness & witness_pid=$!; }
+witness_start() {
+  desk_witness &
+  witness_pid=$!
+}
 said_count() { printf '%s\n' "$1" | grep -c 'Good morning'; }
 # The second of the last announcement, or 0.
 said_at() {
@@ -167,7 +186,7 @@ watch() {
   log "  the state is $entity_state"
 }
 sleep_watch() {
-  local deadline=$(( $(date +%s) + $1 ))
+  local deadline=$(($(date +%s) + $1))
   while [ "$(date +%s)" -lt "$deadline" ]; do
     watch
     sleep 2
@@ -178,12 +197,14 @@ sleep_watch() {
 # the change) and answers 0, or prints that it gave up and answers 1.
 wait_state() {
   local wanted=$1 budget=$2 what=$3 deadline current
-  deadline=$(( $(date +%s) + budget ))
+  deadline=$(($(date +%s) + budget))
   while :; do
     watch
     read_entity "input_select.${person}_sleep"
     current=$entity_state
-    if [ "$current" = "$wanted" ]; then reached="$(seconds "$(field .last_changed)")"; return 0; fi
+    if [ "$current" = "$wanted" ]; then
+      reached="$(seconds "$(field .last_changed)")"; return 0
+    fi
     [ "$(date +%s)" -lt "$deadline" ] || break
     sleep 2
   done
@@ -224,19 +245,31 @@ instance_pid=$!
 # needs no sign-in on 2026.12: the API root and every state do); nothing
 # here reads a state before the token: five refusals ban the loopback.
 ready=no
-deadline=$(( $(date +%s) + 600 ))
+deadline=$(($(date +%s) + 600))
 while [ "$(date +%s)" -lt "$deadline" ]; do
-  [ -d "/proc/$instance_pid" ] || { tail -n 30 "$run/instance.log" >&2; cannot_run "the instance ended before it answered"; }
+  [ -d "/proc/$instance_pid" ] || {
+    tail -n 30 "$run/instance.log" >&2
+    cannot_run "the instance ended before it answered"
+  }
   body="$(curl -s --max-time 10 "$base/api/onboarding" || true)"
-  case "$body" in *'"step"'*) ready=yes; break ;; esac
+  case "$body" in *'"step"'*)
+    ready=yes; break
+    ;;
+  esac
   sleep 3
 done
-[ "$ready" = yes ] || { tail -n 30 "$run/instance.log" >&2; cannot_run "the instance did not answer its onboarding status in ten minutes"; }
+[ "$ready" = yes ] || {
+  tail -n 30 "$run/instance.log" >&2
+  cannot_run "the instance did not answer its onboarding status in ten minutes"
+}
 
 # One admin, by the onboarding's user step, and its token (never printed).
 password="$(head -c 24 /dev/urandom | base64 | tr -d '+/=\n')"
 code="$(curl -s --max-time 30 -X POST -H 'Content-Type: application/json' --data "{\"client_id\":\"$base/\",\"name\":\"Scratch\",\"username\":\"scratch\",\"password\":\"$password\",\"language\":\"en-US\"}" "$base/api/onboarding/users" | jq -r '.auth_code // empty' 2>/dev/null || true)"
-[ -n "$code" ] || { tail -n 20 "$run/instance.log" >&2; cannot_run "the onboarding's user step gave no code"; }
+[ -n "$code" ] || {
+  tail -n 20 "$run/instance.log" >&2
+  cannot_run "the onboarding's user step gave no code"
+}
 signed_in="$(curl -s --max-time 30 -X POST --data-urlencode 'grant_type=authorization_code' --data-urlencode "code=$code" --data-urlencode "client_id=$base/" "$base/auth/token" || true)"
 token="$(printf '%s' "$signed_in" | jq -r '.access_token // empty' 2>/dev/null || true)"
 refresh_token="$(printf '%s' "$signed_in" | jq -r '.refresh_token // empty' 2>/dev/null || true)"
@@ -247,9 +280,12 @@ token_at=$(date +%s)
 # the tick is there (a call to a helper that does not exist yet does
 # nothing and says so only in the log).
 sleep_id="${person}_sleep"
-deadline=$(( $(date +%s) + 300 ))
+deadline=$(($(date +%s) + 300))
 while [ -z "$(st "automation.${sleep_id}_tick")" ] || [ -z "$(st sensor.desk_input_age)" ]; do
-  [ "$(date +%s)" -lt "$deadline" ] || { tail -n 30 "$run/instance.log" >&2; cannot_run "the sleep tick or the desk sensor never appeared"; }
+  [ "$(date +%s)" -lt "$deadline" ] || {
+    tail -n 30 "$run/instance.log" >&2
+    cannot_run "the sleep tick or the desk sensor never appeared"
+  }
   sleep 3
 done
 witness_start
@@ -283,8 +319,11 @@ call input_boolean turn_on '{"entity_id":"input_boolean.sleep_announce_wake"}'
 # write of the start.
 read_entity "sensor.${person}_sleep_instance"
 started="$(seconds "$(field .last_changed)")"
-wait=$(( started + 125 - $(date +%s) ))
-if [ "$wait" -gt 0 ]; then log "  waiting $wait s past the instance's start"; sleep_watch "$wait"; fi
+wait=$((started + 125 - $(date +%s)))
+if [ "$wait" -gt 0 ]; then
+  log "  waiting $wait s past the instance's start"
+  sleep_watch "$wait"
+fi
 
 # ── The first night ──────────────────────────────────────────────────
 put_down_time=$(date +%s)
@@ -301,7 +340,7 @@ reached=""
 wait_state asleep 200 "the confirmation" || true
 # Minutes are counted whole, rounded: two minutes are reached from 90 s on,
 # and the tick that sees them comes within the minute after.
-check "the period is asleep two minutes after the bedtime" "$([ -n "$reached" ] && [ "$(( reached - put_down_time ))" -ge 89 ] && [ "$(( reached - put_down_time ))" -le 180 ] && echo yes || echo no)" "$(( ${reached:-0} - put_down_time )) s after the phone was put down"
+check "the period is asleep two minutes after the bedtime" "$([ -n "$reached" ] && [ "$((reached - put_down_time))" -ge 89 ] && [ "$((reached - put_down_time))" -le 180 ] && echo yes || echo no)" "$((${reached:-0} - put_down_time)) s after the phone was put down"
 
 # A glance at the phone in the night: not the wake-up.
 sleep_watch 20
@@ -331,7 +370,7 @@ recorded="$(seconds "$(field .state)")"
 check "the wake-up time is when the phone was picked up" "$(within "$recorded" "$woke" 2 && echo yes || echo no)" "$(field .state)"
 said="$(st input_text.scr_announced)"
 at="$(said_at "$said")"
-check "the speaker is told the greeting once, at the wake-up" "$([ "$(said_count "$said")" = 1 ] && [ "$at" -ge "$woke" ] && [ "$(( at - woke ))" -le 180 ] && echo yes || echo no)" "${said:0:160}"
+check "the speaker is told the greeting once, at the wake-up" "$([ "$(said_count "$said")" = 1 ] && [ "$at" -ge "$woke" ] && [ "$((at - woke))" -le 180 ] && echo yes || echo no)" "${said:0:160}"
 slept="$(st "sensor.${person}_time_in_bed")"
 case "$slept" in '' | *[!0-9]*) slept=0 ;; esac
 slept="${slept%.*}"
@@ -345,7 +384,7 @@ call input_boolean turn_off '{"entity_id":"input_boolean.sleep_announce_wake"}'
 kill "$witness_pid" 2>/dev/null || true
 wait "$witness_pid" 2>/dev/null || true
 witness_pid=""
-deadline=$(( $(date +%s) + 130 ))
+deadline=$(($(date +%s) + 130))
 while [ "$(st sensor.desk_input_age)" != unavailable ] && [ "$(date +%s)" -lt "$deadline" ]; do sleep 5; done
 check "the desk witness reads unavailable once its heartbeat is stale" "$([ "$(st sensor.desk_input_age)" = unavailable ] && echo yes || echo no)" "$(st sensor.desk_input_age)"
 # The phone that was picked up in the morning is put down again.
@@ -383,9 +422,32 @@ check "Wake up now is awake at once" "$([ "$(st "input_select.$sleep_id")" = awa
 said="$(st input_text.scr_announced)"
 check "Wake up now speaks with the toggle off" "$([ "$said" != "$said_before" ] && [ "$(said_count "$said")" -gt "$(said_count "$said_before")" ] && echo yes || echo no)" "${said:0:160}"
 
+# ── The phone's figure for the period ─────────────────────────────────
+# The phone's sleep segment sensor keeps its newest segment for days. The
+# measured sleep shows a segment only when it ended inside the period the
+# bedtime helper names (2026-12-24: 72 minutes from the afternoon before
+# stood beside a nap of four hours and nineteen minutes). The helpers still
+# hold the period of "Sleep now" and "Wake up now" a moment ago.
+bed="$(seconds "$(st "input_datetime.${person}_bedtime")")"
+woke="$(seconds "$(st "input_datetime.${person}_wake_time")")"
+# segment <minutes> <start> <end> — a sleep segment the phone delivered. Its
+# sensor holds the length in milliseconds, as the phone's own does.
+segment() {
+  number scr_segment "$(($1 * 60000))"
+  number scr_segment_start "$2"
+  number scr_segment_end "$3"
+  sleep 3
+}
+segment 420 "$((bed - 28800))" "$((bed - 3600))"
+check "a segment that ended before the bedtime is not the period's" "$([ "$(st "sensor.${person}_measured_sleep")" = unknown ] && echo yes || echo no)" "$(st "sensor.${person}_measured_sleep")"
+segment 259 "$((woke - 15540))" "$woke"
+check "a segment that ended inside the period is the phone's figure" "$([ "$(st "sensor.${person}_measured_sleep")" = 259 ] && echo yes || echo no)" "$(st "sensor.${person}_measured_sleep")"
+segment 259 "$((woke - 15540))" "$((woke + 1000))"
+check "a segment that ended after the period is not the period's" "$([ "$(st "sensor.${person}_measured_sleep")" = unknown ] && echo yes || echo no)" "$(st "sensor.${person}_measured_sleep")"
+
 errors="$(grep -c -E 'Template variable warning|TemplateError|Error rendering|Error executing script|Invalid config|referenced entities .* are missing' "$run/instance.log" || true)"
 check "the instance's log holds no template error and no missing entity" "$([ "$errors" = 0 ] && echo yes || echo no)" "$errors lines"
 stop_instance
 log "the run is under $run"
-echo "home-assistant sleep scratch: $(( checks - failures )) passed, $failures failed of $checks"
+echo "home-assistant sleep scratch: $((checks - failures)) passed, $failures failed of $checks"
 [ "$failures" -eq 0 ]
