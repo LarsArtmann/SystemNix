@@ -166,18 +166,21 @@ let
   withoutMeter = evalConfig [
     {
       networking.domain = "home.lan";
+      services.television-dashboard.enable = true;
       home-manager.users.lars.services.quotaboard.enable = true;
     }
   ];
   withoutBoard = evalConfig [
     {
       networking.domain = "home.lan";
+      services.television-dashboard.enable = true;
       services.ai-meter.enable = true;
     }
   ];
   withoutBoardOrWindows = evalConfig [
     {
       networking.domain = "home.lan";
+      services.television-dashboard.enable = true;
       services.ai-meter.enable = true;
       services.television-dashboard.ai.providers = [
         {
