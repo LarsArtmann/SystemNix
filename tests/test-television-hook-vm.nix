@@ -433,6 +433,8 @@ in
         assert wait_launches(2, 30), (
             f"the second ask is forty seconds after the first: {launches_now()} asks, launchers {launchers()}, log: "
             + machine.succeed("cat " + luna_log)
+            + " | processes: "
+            + machine.succeed("ps -eo pid,ppid,stat,wchan:16,etimes,args | grep -E '[5]0-systemnix|[r]un-parts|[s]leep' || true")
         )
         assert wait_launches(3, 40), "the third ask is forty seconds after the second: " + str(launches_now())
         machine.succeed("sleep 50")
