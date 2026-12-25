@@ -170,20 +170,20 @@ Home Assistant reports in its configuration.
 
 ## Routes
 
-| Route                | What it does                                                                     |
-| -------------------- | -------------------------------------------------------------------------------- |
-| `GET /`              | The page.                                                                        |
-| `GET /static/…`      | The stylesheet, the script and the font, never cached for long.                  |
+| Route                | What it does                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `GET /`              | The page.                                                                               |
+| `GET /static/…`      | The stylesheet, the script and the font, never cached for long.                         |
 | `GET /page-version`  | The version of the page's files, for an open page that asks after its stream came back. |
-| `GET /api/snapshot`  | The current picture as JSON.                                                     |
-| `GET /events`        | The picture, then every new one (server-sent events, event name `snapshot`).     |
-| `POST /api/toggle`   | `{"entity": "switch.x"}`, for a toggle of the layout.                            |
-| `POST /api/script`   | `{"entity": "script.x"}`, for a script of the layout.                            |
-| `POST /api/announce` | `{"message": "…"}`, 1 to 500 characters.                                         |
-| `POST /api/media`    | `{"action": "volume_up"}` and the like, for the layout's media player.           |
-| `GET /healthz`       | Always `ok`.                                                                     |
-| `GET /readyz`        | `ok` while Home Assistant answered the last request, else 503.                   |
-| `GET /metrics`       | `television_dashboard_ready`, `_snapshot_version`, `_clients`, `_actions_total`. |
+| `GET /api/snapshot`  | The current picture as JSON.                                                            |
+| `GET /events`        | The picture, then every new one (server-sent events, event name `snapshot`).            |
+| `POST /api/toggle`   | `{"entity": "switch.x"}`, for a toggle of the layout.                                   |
+| `POST /api/script`   | `{"entity": "script.x"}`, for a script of the layout.                                   |
+| `POST /api/announce` | `{"message": "…"}`, 1 to 500 characters.                                                |
+| `POST /api/media`    | `{"action": "volume_up"}` and the like, for the layout's media player.                  |
+| `GET /healthz`       | Always `ok`.                                                                            |
+| `GET /readyz`        | `ok` while Home Assistant answered the last request, else 503.                          |
+| `GET /metrics`       | `television_dashboard_ready`, `_snapshot_version`, `_clients`, `_actions_total`.        |
 
 ## What the page needs of a browser
 
