@@ -100,6 +100,26 @@
         var value = kept(row, 'value' + g + '-' + r, 'dd', 'value');
         setText(kept(value, 'figure' + g + '-' + r, 'span', null), reading.value);
         setText(kept(value, 'unit' + g + '-' + r, 'span', 'unit'), reading.unit || '');
+        /* A figure may carry a bar (how much of an allowance is spent) and a
+           line under it (what is still to come), and take a colour: agents
+           at work, or the quota board's judgement of an allowance. */
+        var quota = null;
+        if (reading.used !== undefined) {
+          quota = kept(row, 'quota' + g + '-' + r, 'dd', 'quota');
+          var bar = kept(quota, 'bar' + g + '-' + r, 'meter', 'used');
+          bar.min = '0';
+          bar.max = '100';
+          bar.value = reading.used;
+          bar.setAttribute('aria-hidden', 'true');
+        }
+        if (reading.note || quota) {
+          setText(kept(quota || row, (quota ? 'quota-note' : 'note') + g + '-' + r, 'span', 'note'), reading.note || '');
+        }
+        row.classList.toggle('tone-accent', reading.tone === 'accent');
+        row.classList.toggle('tone-success', reading.tone === 'success');
+        row.classList.toggle('tone-warning', reading.tone === 'warning');
+        row.classList.toggle('tone-danger', reading.tone === 'danger');
+        row.classList.toggle('has-quota', quota !== null);
       }
     }
   }

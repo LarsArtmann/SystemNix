@@ -21,6 +21,8 @@
   --soft: #bac2de;
   --text: #cdd6f4;
   --lavender: #b4befe;
+  --green: #a6e3a1;
+  --yellow: #f9e2af;
   --sky: #89dceb;
   --red: #f38ba8;
 }
@@ -245,6 +247,107 @@ body {
   font-size: 0.75em;
   font-weight: 400;
   color: var(--faint);
+}
+
+/* The colours of a figure: agents at work in the accent of the screen, an
+   allowance in the quota board's judgement of it. */
+.tone-accent .value {
+  color: var(--lavender);
+}
+
+.tone-success .value {
+  color: var(--green);
+}
+
+.tone-warning .value {
+  color: var(--yellow);
+}
+
+.tone-danger .value {
+  color: var(--red);
+}
+
+/* A line that carries a bar puts it under the figure, full width; the bar
+   and what is still to come share that line. */
+.reading.has-quota {
+  flex-wrap: wrap;
+}
+
+.quota {
+  display: flex;
+  align-items: center;
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 0.1rem 0 0.3rem;
+}
+
+/* How much of an allowance is spent. The browser of the set draws a meter
+   of its own unless its appearance is none, and then only these
+   pseudo-elements colour it. */
+.used {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 0.55rem;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.used::-webkit-meter-bar {
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.used::-webkit-meter-optimum-value,
+.used::-webkit-meter-suboptimum-value,
+.used::-webkit-meter-even-less-good-value {
+  border-radius: 999px;
+  background: var(--lavender);
+}
+
+.tone-success .used::-webkit-meter-optimum-value,
+.tone-success .used::-webkit-meter-suboptimum-value,
+.tone-success .used::-webkit-meter-even-less-good-value {
+  background: var(--green);
+}
+
+.tone-warning .used::-webkit-meter-optimum-value,
+.tone-warning .used::-webkit-meter-suboptimum-value,
+.tone-warning .used::-webkit-meter-even-less-good-value {
+  background: var(--yellow);
+}
+
+.tone-danger .used::-webkit-meter-optimum-value,
+.tone-danger .used::-webkit-meter-suboptimum-value,
+.tone-danger .used::-webkit-meter-even-less-good-value {
+  background: var(--red);
+}
+
+/* What is still to come: beside the bar, or on a line of its own under a
+   figure without one (a provider whose quota is spent). */
+.note {
+  flex: 0 0 auto;
+  margin-left: 1.2rem;
+  font-size: 1.25rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.note:empty {
+  display: none;
+}
+
+.reading > .note {
+  flex: 1 0 100%;
+  margin: 0 0 0.3rem;
+}
+
+.reading.tone-danger .note {
+  color: var(--red);
 }
 
 /* The buttons, in one band under everything. */
