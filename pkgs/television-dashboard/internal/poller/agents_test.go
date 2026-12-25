@@ -2,6 +2,7 @@ package poller
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -71,7 +72,7 @@ func (f *fakeMeter) answer(live aimeter.Live, err error) {
 
 // fakeBoard answers like the quota board, in the same way.
 type fakeBoard struct {
-	mu    sync.Mutex
+	mu     sync.Mutex
 	quotas quotaboard.Quotas
 	err    error
 	asked  int
@@ -115,32 +116,33 @@ var busyTable = aimeter.Live{
 	},
 }
 
-// burst is the answer of a quota board that read the plan of z.ai and not
-// the one of Kimi.
-func burst() quotaboard.Quotas {
+// quotasAnswer is the answer of a quota board that read both windows of
+// the plan of z.ai and not the one of Kimi.
+func quotasAnswer() quotaboard.Quotas {
 	return quotaboard.Quotas{Plans: []quotaboard.Plan{
 		{Name: "zai", DisplayName: "Z.ai GLM Coding Plan", State: quotaboard.StateOK, Windows: []quotaboard.Window{
 			{Label: "5-hour burst", UsedPercent: 55, Tone: "success", ResetsAt: time.Date(2026, 12, 19, 17, 58, 0, 0, time.UTC), ResetKind: quotaboard.ResetFull},
+			{Label: "Weekly tokens", UsedPercent: 10, Tone: "success"},
 		}},
 		{Name: "kimi", DisplayName: "Kimi", State: quotaboard.StateError, Error: "context deadline exceeded"},
 	}}
 }
 
-func meter() *fakeMeter {
-	held := &fakeMeter{}
-	held.answer(busyTable, nil)
-	return held
-}
-
-func board() *fakeBoard {
-	answer := &fakeBoard{}
-	answer.answer(burst(), nil)
+func newMeter() *fakeMeter {
+	answer := &fakeMeter{}
+	answer.answer(busyTable, nil)
 	return answer
 }
 
-// agents makes a poller with the block about the AI agents, on the clock of
-// the other tests.
-func agents(t *testing.T, meter Meter, board Board) (*Poller, *clock, *fakeAssistant) {
+func newBoard() *fakeBoard {
+	answer := &fakeBoard{}
+	answer.answer(quotasAnswer(), nil)
+	return answer
+}
+
+// withAgents makes a poller with the block about the AI agents, on the
+// clock of the other tests.
+func withAgents(t *testing.T, meter Meter, board Board) (*Poller, *clock, *fakeAssistant) {
 	t.Helper()
 	assistant := home()
 	poller, watch := startWith(t, Sources{Assistant: assistant, Forecast: forecast(), Meter: meter, Board: board}, agentsFile)
@@ -159,8 +161,8 @@ func landed(t *testing.T, poller *Poller) {
 	}
 }
 
-// settled makes the round that lets the request of the agents' block out,
-// waits for its answer, and makes the round that takes it.
+// settled makes the round that lets one request of the agents' block out,
+// waits for its answer, and makes the round that takes it: one request.
 func settled(t *testing.T, poller *Poller) Snapshot {
 	t.Helper()
 	poller.Round(context.Background())
@@ -188,6 +190,7 @@ func rows(t *testing.T, snapshot Snapshot) map[string]map[string]any {
 	return lines
 }
 
+// figure is the value of a line with its unit.
 func figure(lines map[string]map[string]any, label string) string {
 	line := lines[label]
 	if unit, _ := line["unit"].(string); unit != "" {
@@ -197,15 +200,15 @@ func figure(lines map[string]map[string]any, label string) string {
 }
 
 func TestTheAgentsAreAskedBesideTheRoundAndTheirAnswerTakenByTheNext(t *testing.T) {
-	meter, board := meter(), board()
-	poller, _, _ := agents(t, meter, board)
+	meter, board := newMeter(), newBoard()
+	poller, _, _ := withAgents(t, meter, board)
 	snapshot := settled(t, poller)
 	lines := rows(t, snapshot)
 	if len(lines) != 7 {
 		t.Fatalf("the block has %d lines: %s", len(lines), snapshot.JSON)
 	}
 	for label, want := range map[string]string{
-		"Busy now": "2", "Z.ai": "1 running · 1 waiting", "5-hour burst": "55 %", "Weekly tokens": "—",
+		"Busy now": "2", "Z.ai": "1 running · 1 waiting", "5-hour burst": "55 %", "Weekly tokens": "10 %",
 		"Local brain": "idle", "Kimi": "idle", "Weekly credits": "—",
 	} {
 		if got := figure(lines, label); got != want {
@@ -218,20 +221,21 @@ func TestTheAgentsAreAskedBesideTheRoundAndTheirAnswerTakenByTheNext(t *testing.
 	if got := problemLines(t, snapshot); got != "" {
 		t.Errorf("problems after a good round: %q", got)
 	}
-	// One request to each, and a round with the same answer makes no new
-	// snapshot: the clock did not move.
+	// One request to each; the round that took the answer let none out.
 	if meter.times() != 1 || board.times() != 1 {
 		t.Errorf("asked the meter %d times and the board %d times", meter.times(), board.times())
 	}
-	if again := settled(t, poller); again.Version != snapshot.Version {
+	// The same answer at the same moment is the same picture.
+	again := settled(t, poller)
+	if again.Version != snapshot.Version {
 		t.Errorf("the same answer made a new snapshot: %d then %d", snapshot.Version, again.Version)
 	}
 }
 
 func TestAMeterThatHangsHoldsNoFigureOfHomeBack(t *testing.T) {
-	meter, board := meter(), board()
+	meter, board := newMeter(), newBoard()
 	meter.held = make(chan struct{})
-	poller, _, assistant := agents(t, meter, board)
+	poller, _, assistant := withAgents(t, meter, board)
 
 	first := poller.Round(context.Background())
 	lines := rows(t, first)
@@ -243,12 +247,12 @@ func TestAMeterThatHangsHoldsNoFigureOfHomeBack(t *testing.T) {
 	if !strings.Contains(string(first.JSON), `"value":"22.14"`) {
 		t.Errorf("the figure of home waited for the meter: %s", first.JSON)
 	}
-	if got := problemLines(t, first); got != "Waiting for the first answer of Home Assistant."+"\n"+"Waiting for the first answer of the AI meter."+"\n"+"Waiting for the first answer of the quota board." {
+	if got := problemLines(t, first); got != "Waiting for the first answer of the AI meter.\nWaiting for the first answer of the quota board." {
 		t.Errorf("problems while the request is out: %q", got)
 	}
 
-	// While the request hangs, the rounds go on and ask the meter again
-	// only when it came back.
+	// While the request hangs the rounds go on, the figures of home with
+	// them, and nothing asks the meter a second time.
 	assistant.states["sensor.power"] = homeassistant.State{EntityID: "sensor.power", State: "99", Attributes: map[string]any{"unit_of_measurement": "W", "friendly_name": "Metered power"}}
 	second := poller.Round(context.Background())
 	if meter.times() != 1 || !strings.Contains(string(second.JSON), `"value":"99"`) || figure(rows(t, second), "Busy now") != "—" {
@@ -267,11 +271,11 @@ func TestAMeterThatHangsHoldsNoFigureOfHomeBack(t *testing.T) {
 }
 
 func TestASilentMeterKeepsItsLastTableAndSaysSo(t *testing.T) {
-	meter, board := meter(), board()
-	poller, watch, _ := agents(t, meter, board)
+	meter, board := newMeter(), newBoard()
+	poller, watch, _ := withAgents(t, meter, board)
 	settled(t, poller)
 
-	meter.answer(aimeter.Live{}, errorsNew("connection refused"))
+	meter.answer(aimeter.Live{}, errors.New("connection refused"))
 	watch.tick(time.Minute)
 	snapshot := settled(t, poller)
 	if got := figure(rows(t, snapshot), "Busy now"); got != "2" {
@@ -283,11 +287,11 @@ func TestASilentMeterKeepsItsLastTableAndSaysSo(t *testing.T) {
 }
 
 func TestAMeterThatNeverAnsweredIsNamed(t *testing.T) {
-	meter, board := meter(), board()
-	meter.answer(aimeter.Live{}, errorsNew("connection refused"))
-	poller, _, _ := agents(t, meter, board)
+	meter, board := newMeter(), newBoard()
+	meter.answer(aimeter.Live{}, errors.New("connection refused"))
+	poller, _, _ := withAgents(t, meter, board)
 	snapshot := settled(t, poller)
-	if got := problemLines(t, snapshot); !strings.Contains(got, "The AI meter is not answering; the agents are unknown.") {
+	if got := problemLines(t, snapshot); got != "The AI meter is not answering; the agents are unknown." {
 		t.Errorf("problems: %q", got)
 	}
 	if got := figure(rows(t, snapshot), "Z.ai"); got != "—" {
@@ -296,28 +300,28 @@ func TestAMeterThatNeverAnsweredIsNamed(t *testing.T) {
 }
 
 func TestTheQuotaBoardIsAskedOnItsOwnCadenceAndTheMeterEveryRound(t *testing.T) {
-	meter, board := meter(), board()
-	poller, watch, _ := agents(t, meter, board)
+	meter, board := newMeter(), newBoard()
+	poller, watch, _ := withAgents(t, meter, board)
 	settled(t, poller)
 
 	watch.tick(10 * time.Second)
 	settled(t, poller)
-	if meter.times() != 3 || board.times() != 1 {
+	if meter.times() != 2 || board.times() != 1 {
 		t.Errorf("ten seconds on: the meter %d times, the board %d times", meter.times(), board.times())
 	}
 	watch.tick(21 * time.Second)
 	settled(t, poller)
-	if meter.times() != 5 || board.times() != 2 {
+	if meter.times() != 3 || board.times() != 2 {
 		t.Errorf("thirty-one seconds on: the meter %d times, the board %d times", meter.times(), board.times())
 	}
 }
 
 func TestASilentQuotaBoardKeepsTheConfirmedWindowsAndIsAskedAgainAfterTheWait(t *testing.T) {
-	meter, board := meter(), board()
-	poller, watch, _ := agents(t, meter, board)
+	meter, board := newMeter(), newBoard()
+	poller, watch, _ := withAgents(t, meter, board)
 	settled(t, poller)
 
-	board.answer(quotaboard.Quotas{}, errorsNew("timed out"))
+	board.answer(quotaboard.Quotas{}, errors.New("timed out"))
 	watch.tick(40 * time.Second)
 	snapshot := settled(t, poller)
 	if got := figure(rows(t, snapshot), "5-hour burst"); got != "55 %" {
@@ -326,19 +330,24 @@ func TestASilentQuotaBoardKeepsTheConfirmedWindowsAndIsAskedAgainAfterTheWait(t 
 	if got := problemLines(t, snapshot); got != "The quota board has not answered since 18:14; the quotas are from 18:14." {
 		t.Errorf("problems: %q", got)
 	}
-	// A refused request waits Retry (a minute), not the cadence: at 70
-	// seconds the board is asked again.
+	// A refused request waits Retry (a minute), not the cadence: at seventy
+	// seconds the board is left alone, at a hundred and one asked again.
+	watch.tick(31 * time.Second)
+	settled(t, poller)
+	if board.times() != 2 {
+		t.Errorf("seventy-one seconds on: the board was asked %d times", board.times())
+	}
 	watch.tick(30 * time.Second)
 	settled(t, poller)
 	if board.times() != 3 {
-		t.Errorf("the board was asked %d times", board.times())
+		t.Errorf("a hundred and one seconds on: the board was asked %d times", board.times())
 	}
 }
 
 func TestAQuotaBoardThatNeverAnsweredIsNamed(t *testing.T) {
-	meter, board := meter(), board()
-	board.answer(quotaboard.Quotas{}, errorsNew("connection refused"))
-	poller, _, _ := agents(t, meter, board)
+	meter, board := newMeter(), newBoard()
+	board.answer(quotaboard.Quotas{}, errors.New("connection refused"))
+	poller, _, _ := withAgents(t, meter, board)
 	snapshot := settled(t, poller)
 	if got := problemLines(t, snapshot); got != "The quota board is not answering; the quotas are missing." {
 		t.Errorf("problems: %q", got)
@@ -346,13 +355,12 @@ func TestAQuotaBoardThatNeverAnsweredIsNamed(t *testing.T) {
 }
 
 func TestAPlanThatStoppedAnsweringKeepsItsOldWindowsAndIsNamed(t *testing.T) {
-	meter, board := meter(), board()
-	poller, watch, _ := agents(t, meter, board)
+	meter, board := newMeter(), newBoard()
+	poller, watch, _ := withAgents(t, meter, board)
 	settled(t, poller)
 
-	stopped := burst()
-	stopped.Plans[0].State, stopped.Plans[0].Error = quotaboard.StateError, "context deadline exceeded"
-	stopped.Plans[0].Windows = nil
+	stopped := quotasAnswer()
+	stopped.Plans[0].State, stopped.Plans[0].Error, stopped.Plans[0].Windows = quotaboard.StateError, "context deadline exceeded", nil
 	board.answer(stopped, nil)
 	watch.tick(40 * time.Second)
 	snapshot := settled(t, poller)
@@ -364,7 +372,7 @@ func TestAPlanThatStoppedAnsweringKeepsItsOldWindowsAndIsNamed(t *testing.T) {
 	}
 	// The plan answers again: the line leaves, and the windows are the new
 	// ones.
-	fresh := burst()
+	fresh := quotasAnswer()
 	fresh.Plans[0].Windows[0].UsedPercent = 80
 	board.answer(fresh, nil)
 	watch.tick(40 * time.Second)
@@ -378,8 +386,11 @@ func TestAPlanThatStoppedAnsweringKeepsItsOldWindowsAndIsNamed(t *testing.T) {
 }
 
 func TestAWindowThePlanDoesNotReportIsNamed(t *testing.T) {
-	meter, board := meter(), board()
-	poller, _, _ := agents(t, meter, board)
+	meter, board := newMeter(), newBoard()
+	thin := quotasAnswer()
+	thin.Plans[0].Windows = thin.Plans[0].Windows[:1]
+	board.answer(thin, nil)
+	poller, _, _ := withAgents(t, meter, board)
 	snapshot := settled(t, poller)
 	if got := figure(rows(t, snapshot), "Weekly tokens"); got != "—" {
 		t.Errorf("a window the plan does not report: %q", got)
@@ -390,24 +401,28 @@ func TestAWindowThePlanDoesNotReportIsNamed(t *testing.T) {
 }
 
 func TestAnUpstreamTheMeterDoesNotListIsNamed(t *testing.T) {
-	meter, board := meter(), board()
-	poller, _, _ := agents(t, meter, board)
+	meter, board := newMeter(), newBoard()
+	known := busyTable
+	known.Upstreams = known.Upstreams[:2]
+	meter.answer(known, nil)
+	poller, _, _ := withAgents(t, meter, board)
 	snapshot := settled(t, poller)
 	if got := problemLines(t, snapshot); got != `The AI meter lists no upstream "kimi".` {
 		t.Errorf("problems: %q", got)
 	}
-	// The calls of an upstream the meter lists are counted all the same.
+	// The calls of that upstream are counted all the same: the table lists
+	// them by upstream.
 	if got := figure(rows(t, snapshot), "Kimi"); got != "idle" {
 		t.Errorf("Kimi: %q", got)
 	}
 }
 
 func TestWithoutTheAgentBlockTheMeterIsNeverAsked(t *testing.T) {
-	meter, board := meter(), board()
+	meter, board := newMeter(), newBoard()
 	poller, watch := startWith(t, Sources{Assistant: home(), Forecast: forecast(), Meter: meter, Board: board}, file)
-	settled(t, poller)
+	poller.Round(context.Background())
 	watch.tick(time.Second)
-	settled(t, poller)
+	poller.Round(context.Background())
 	if meter.times() != 0 || board.times() != 0 {
 		t.Errorf("asked the meter %d times and the board %d times", meter.times(), board.times())
 	}
@@ -417,8 +432,8 @@ func TestWithoutTheAgentBlockTheMeterIsNeverAsked(t *testing.T) {
 }
 
 func TestWithoutAQuotaBoardTheBlockCountsTheAgentsAndSaysNothingOfQuotas(t *testing.T) {
-	meter := meter()
-	poller, _, _ := agents(t, meter, nil)
+	meter := newMeter()
+	poller, _, _ := withAgents(t, meter, nil)
 	snapshot := settled(t, poller)
 	lines := rows(t, snapshot)
 	if got := figure(lines, "Busy now"); got != "2" {
@@ -433,9 +448,9 @@ func TestWithoutAQuotaBoardTheBlockCountsTheAgentsAndSaysNothingOfQuotas(t *test
 }
 
 func TestARunThatEndsWhileTheRequestIsOutEndsToo(t *testing.T) {
-	meter, board := meter(), board()
+	meter, board := newMeter(), newBoard()
 	meter.held = make(chan struct{})
-	poller, _, _ := agents(t, meter, board)
+	poller, _, _ := withAgents(t, meter, board)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	ended := make(chan struct{})
@@ -453,12 +468,3 @@ func TestARunThatEndsWhileTheRequestIsOutEndsToo(t *testing.T) {
 		t.Fatal("the run waited for the hanging request")
 	}
 }
-
-// errorsNew is errors.New, named apart from the meter of these tests.
-func errorsNew(text string) error {
-	return &refusal{text: text}
-}
-
-type refusal struct{ text string }
-
-func (r *refusal) Error() string { return r.text }
