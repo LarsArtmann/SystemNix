@@ -114,6 +114,21 @@ func TestFormatMomentKeepsAYearItHasToName(t *testing.T) {
 	}
 }
 
+// A server that keeps another clock than home (UTC against home's CET)
+// still says "today" for what is today at home: the day is counted on the
+// clock of the moment, not on the server's.
+func TestFormatMomentCountsTheDayOnTheClockOfTheMoment(t *testing.T) {
+	server := time.Date(2026, 12, 19, 17, 14, 0, 0, time.UTC)
+	if got := FormatMoment(time.Date(2026, 12, 19, 18, 58, 0, 0, home), server); got != "18:58" {
+		t.Errorf("this evening at home, from a server on UTC: %q", got)
+	}
+	// Half past midnight at home is the next day there and still the old
+	// one on the server's clock.
+	if got := FormatMoment(time.Date(2026, 12, 20, 0, 30, 0, 0, home), time.Date(2026, 12, 19, 23, 14, 0, 0, time.UTC)); got != "00:30" {
+		t.Errorf("just past midnight at home: %q", got)
+	}
+}
+
 func TestFormatDurationNamesEveryUnitItKeeps(t *testing.T) {
 	cases := []struct {
 		value float64

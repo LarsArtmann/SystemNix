@@ -245,7 +245,7 @@ function install_browser() {
     # answers nothing without a terminal): a browser that ran is asked for the dashboard again below, once the hook
     # has made what the new installation lacks.
     [[ -n $browser_ipk && ${state[browser2_version]-} != "$browser_version" ]] || return 0
-    on_television 'for f in /proc/[0-9]*/cmdline; do grep -q "applications/io.github.sarahahzub.chromium/bin/run" "$f" 2> /dev/null && exit 0; done; exit 1' && browser_was_running=1
+    on_television "for f in /proc/[0-9]*/cmdline; do grep -q 'applications/io.github.sarahahzub.chromium/bin/run' \"\$f\" 2> /dev/null && exit 0; done; exit 1" && browser_was_running=1
     local remote=/media/developer/systemnix-chromium.ipk sum
     sum="$(sha256sum "$browser_ipk" | cut -c1-64)"
     on_television "cat > $remote" < "$browser_ipk"

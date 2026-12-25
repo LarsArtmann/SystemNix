@@ -308,7 +308,10 @@ func FormatValue(state homeassistant.State, zone *time.Location, now time.Time) 
 // it is today, the weekday with it in the same week, the date with it
 // before that.
 func FormatMoment(moment, now time.Time) string {
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	// The day is counted on the clock of the moment: "today" is the day of
+	// now on that clock, whatever clock the server itself keeps.
+	here := now.In(moment.Location())
+	today := time.Date(here.Year(), here.Month(), here.Day(), 0, 0, 0, 0, moment.Location())
 	day := time.Date(moment.Year(), moment.Month(), moment.Day(), 0, 0, 0, 0, moment.Location())
 	switch {
 	case day.Equal(today):
