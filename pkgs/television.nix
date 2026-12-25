@@ -13,6 +13,7 @@
   openssh,
   fetchurl,
   wol,
+  python3,
   src,
   # The television's address comes from hostRecords.television
   # (platforms/common/dns-local.nix) and becomes the script's default host.
@@ -60,7 +61,9 @@ let
       replaceVars (src + "/apply.sh") { inherit dns ownerBox browserFlags browserVersion bootTarget; }
     );
   };
-  # Wakes the set and opens the dashboard in its second browser (the boot target of the hook).
+  # Wakes the set, opens the dashboard in its second browser (the boot target of the hook) and reads what that
+  # browser shows: the Python with the one client of the browser's protocol that is not in its standard library.
+  reader = python3.withPackages (ps: [ ps.websocket-client ]);
   open = writeShellApplication {
     name = "television-open";
     runtimeInputs = [
@@ -68,6 +71,7 @@ let
       gnused
       openssh
       wol
+      reader
     ];
     text = builtins.readFile (src + "/open.sh");
   };
@@ -98,7 +102,7 @@ stdenvNoCC.mkDerivation {
     mkdir -p "$out/share/television" "$out/bin"
     substitute 50-systemnix "$out/share/television/50-systemnix" --subst-var dns --subst-var ownerBox --subst-var browserFlags --subst-var bootTarget
     chmod 755 "$out/share/television/50-systemnix"
-    cp dnsblockd-ca.pem host-key.sha256 install-browser.sh "$out/share/television/"
+    cp dnsblockd-ca.pem host-key.sha256 install-browser.sh read-page.py "$out/share/television/"
     ${lib.optionalString (browserPackage != null) ''
       ln -s "${browserPackage}" "$out/share/television/browser.ipk"
     ''}
