@@ -36,6 +36,10 @@
 #      flags file its launcher reads. Read the same way, and on a set where that
 #      browser is not installed. The trust itself was read on the set on
 #      2026-12-24 (docs/services/lg-tv.md, "WebOS Chromium").
+#   16. to 18. The install step of that browser against a stand-in of the
+#      set's install service (the real one exists on the set alone: its first
+#      real run is the first bump of the pinned package), and the dashboard the
+#      hook asks for at the first run of a boot, once and not at a later run.
 {
   pkgs,
   ...
@@ -362,5 +366,50 @@ in
         owner = machine.succeed("stat -c %u:%g " + nssdb2 + "/cert9.db " + nssdb2 + "/key4.db").split()
         assert owner == ["6650:5000", "6650:5000"], owner
         assert_log_clean()
+
+    # A stand-in of the set's client of its services: it keeps every call, and an install call unpacks a package
+    # where the set keeps its apps (the real service exists on the set alone).
+    luna_log = "/var/log/systemnix-luna.log"
+    machine.succeed("cat > /usr/bin/luna-send <<'STANDIN'\n#!/bin/sh\nprintf '%s\\n' \"$*\" >> " + luna_log + "\ncase \"$*\" in\n  *com.webos.appInstallService/dev/install*)\n    package=$(printf '%s' \"$*\" | sed -n 's/.*\"ipkUrl\":\"\([^\"]*\)\".*/\1/p')\n    mkdir -p /media/developer/apps && cd /media/developer/apps && ar p \"$package\" fake-data.tar.gz | tar xzf - ;;\nesac\nSTANDIN")
+    machine.succeed("chmod 755 /usr/bin/luna-send")
+    app_id = "io.github.sarahahzub.chromium"
+    fake_app = "/tmp/fake-app/usr/palm/applications/" + app_id
+    machine.succeed("mkdir -p " + fake_app)
+    machine.succeed("echo '{\"id\": \"" + app_id + "\", \"version\": \"1.1.39\"}' > " + fake_app + "/appinfo.json")
+    machine.succeed("tar czf /tmp/fake-data.tar.gz -C /tmp/fake-app . && ${pkgs.binutils}/bin/ar rc /tmp/fake.ipk /tmp/fake-data.tar.gz")
+    machine.succeed("rm -f " + luna_log)
+    calls = "cat " + luna_log + " 2>/dev/null | grep -c . || true"
+
+    def install(want):
+        return machine.succeed(
+            "SYSTEMNIX_INSTALL_WAIT=4 sh -s /tmp/fake.ipk " + want + " < " + share + "/install-browser.sh"
+        ).strip()
+
+    with subtest("16. the install step asks the service of the set once, reads the version back and asks nothing more"):
+        assert install("1.1.39") == "installed 1.1.39 after 0 s"
+        assert machine.succeed(calls).strip() == "1", machine.succeed("cat " + luna_log)
+        assert '"ipkUrl":"/tmp/fake.ipk"' in machine.succeed("cat " + luna_log)
+        assert install("1.1.39") == "already at 1.1.39"
+        assert machine.succeed(calls).strip() == "1", "a second call for a version the set already names"
+        assert_log_clean()
+
+    with subtest("17. a version the package does not carry, and a package that is not there, end with a failure"):
+        status, words = machine.execute("sh -s /tmp/fake.ipk 9.9.9 < " + share + "/install-browser.sh")
+        assert status != 0 and "still at 1.1.39" in words, words
+        status, words = machine.execute("sh -s /tmp/gone.ipk 1.1.39 < " + share + "/install-browser.sh")
+        assert status != 0 and "no package at /tmp/gone.ipk" in words, words
+
+    with subtest("18. at the first run of a boot the hook asks for the dashboard once, and at a later run for nothing"):
+        machine.succeed("rm -f /tmp/systemnix-hook-ran")
+        start_hook("run-parts")
+        machine.succeed("sleep 22")
+        launches = "cat " + luna_log + " 2>/dev/null | grep -c 'com.webos.applicationManager/launch' || true"
+        assert machine.succeed(launches).strip() == "1", machine.succeed("cat " + luna_log)
+        assert "https://tv.home.lan" in machine.succeed("grep 'com.webos.applicationManager/launch' " + luna_log)
+        start_hook("sh")
+        machine.succeed("sleep 22")
+        assert machine.succeed(launches).strip() == "1", "a run by hand asked for the dashboard again"
+        assert_log_clean()
   '';
 }
+
