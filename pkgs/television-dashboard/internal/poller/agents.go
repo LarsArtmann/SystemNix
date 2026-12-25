@@ -2,6 +2,7 @@ package poller
 
 import (
 	"context"
+	"time"
 
 	"github.com/larsartmann/systemnix/television-dashboard/internal/aimeter"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/quotaboard"

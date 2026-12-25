@@ -1,6 +1,7 @@
 // Package poller keeps one current picture of home. It asks Home Assistant
-// every few seconds and the forecast service every quarter of an hour, and
-// makes a new snapshot whenever something on the screen would change.
+// every few seconds, the forecast service every quarter of an hour, and the
+// meter and the quota board about the AI agents beside every second round,
+// and makes a new snapshot whenever something on the screen would change.
 package poller
 
 import (
@@ -11,8 +12,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/larsartmann/systemnix/television-dashboard/internal/aimeter"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/homeassistant"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/layout"
+	"github.com/larsartmann/systemnix/television-dashboard/internal/quotaboard"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/view"
 	"github.com/larsartmann/systemnix/television-dashboard/internal/weather"
 )
@@ -26,6 +29,27 @@ type Assistant interface {
 // Forecaster is what it needs from the forecast service.
 type Forecaster interface {
 	Forecast(ctx context.Context, latitude, longitude float64) (weather.Report, error)
+}
+
+// Meter is what it needs from the meter: the live table of the calls in
+// flight.
+type Meter interface {
+	Live(ctx context.Context) (aimeter.Live, error)
+}
+
+// Board is what it needs from the quota board.
+type Board interface {
+	Quotas(ctx context.Context) (quotaboard.Quotas, error)
+}
+
+// Sources are the services the poller asks. Assistant is the one the screen
+// cannot do without; a nil Forecast, Meter or Board means the screen shows
+// nothing of that service.
+type Sources struct {
+	Assistant Assistant
+	Forecast  Forecaster
+	Meter     Meter
+	Board     Board
 }
 
 // Snapshot is one picture of the screen, ready to send: the model as the
@@ -44,6 +68,9 @@ type Cadence struct {
 	States        time.Duration
 	Configuration time.Duration
 	Weather       time.Duration
+	// Quotas is how often the quota board is asked. The meter is asked on
+	// every round.
+	Quotas time.Duration
 	// Timeout bounds one request.
 	Timeout time.Duration
 	// Retry is how long a failed request waits before it is made again
@@ -61,18 +88,24 @@ func (c Cadence) retryAfter() time.Duration {
 
 // DefaultCadence is what the dashboard runs with: states every two seconds
 // (a light reading changes every second, and nobody sees two), where home
-// is twice a day, the forecast every fifteen minutes.
+// is twice a day, the forecast every fifteen minutes, the quotas every
+// thirty seconds (the board reads the plans itself; a window that comes
+// back changes from one minute to the next).
 func DefaultCadence() Cadence {
-	return Cadence{States: 2 * time.Second, Configuration: 12 * time.Hour, Weather: 15 * time.Minute, Timeout: 5 * time.Second}
+	return Cadence{States: 2 * time.Second, Configuration: 12 * time.Hour, Weather: 15 * time.Minute, Quotas: 30 * time.Second, Timeout: 5 * time.Second}
 }
 
 // Poller makes the snapshots.
 type Poller struct {
 	assistant Assistant
 	forecast  Forecaster
-	file      layout.Layout
-	cadence   Cadence
-	logger    *slog.Logger
+	// meter and board answer for the block about the AI agents; both are nil
+	// without that block.
+	meter Meter
+	board Board
+	file    layout.Layout
+	cadence Cadence
+	logger  *slog.Logger
 	// now is the clock the poller reads; a test may set its own.
 	now func() time.Time
 
@@ -95,16 +128,41 @@ type Poller struct {
 	weatherTried time.Time
 	weatherAt    time.Time
 	weatherError string
+
+	// agentsBusy is true from the round that let a request to the meter and
+	// the quota board go out until the round that takes its answer: one is
+	// in flight at a time. It belongs to the goroutine of the rounds.
+	agentsBusy bool
+	// agentsDone receives that answer; it holds one, so a request nobody
+	// waits for ends all the same.
+	agentsDone chan agentsAnswer
+	// What those requests asked and got: the meter's table, and per plan the
+	// windows the quota board confirmed.
+	live        *aimeter.Live
+	liveAt      time.Time
+	liveError   string
+	quotasTried time.Time
+	quotasAt    time.Time
+	quotasError string
+	plans       map[string]plan
 }
 
 // New makes the poller, with a first snapshot that says it is waiting: the
 // screen has its shape before Home Assistant answered once. The forecast is
-// left out when the layout shows no weather (forecast may then be nil).
-func New(assistant Assistant, forecast Forecaster, file layout.Layout, cadence Cadence, logger *slog.Logger) *Poller {
+// left out when the layout shows no weather (forecast may then be nil), and
+// so are the meter and the quota board when it has no block about the AI
+// agents. With that block the meter is asked from the first round on, and
+// the quota board too when there is one.
+func New(sources Sources, file layout.Layout, cadence Cadence, logger *slog.Logger) *Poller {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	poller := &Poller{assistant: assistant, forecast: forecast, file: file, cadence: cadence, logger: logger, now: time.Now}
+	poller := &Poller{assistant: sources.Assistant, forecast: sources.Forecast, file: file, cadence: cadence, logger: logger, now: time.Now}
+	if file.AI != nil && sources.Meter != nil {
+		poller.meter = sources.Meter
+		poller.board = sources.Board
+		poller.agentsDone = make(chan agentsAnswer, 1)
+	}
 	poller.compose(poller.now())
 	return poller
 }
@@ -136,10 +194,18 @@ func (p *Poller) Run(ctx context.Context, publish func(Snapshot)) {
 }
 
 // Round asks Home Assistant for the states, and the other two when their
-// time came, and makes the snapshot. A service that does not answer leaves
-// its last answer in place and a line under the problems.
+// time came, and makes the snapshot. The meter's table and, when their time
+// came, the quotas are asked beside the round: one request at a time, so a
+// meter or a quota board that hangs holds no figure of home back. Their
+// answer is taken at the end of this round when it has come, and else at
+// the end of a later one. A service that does not answer leaves its last
+// answer in place and a line under the problems.
 func (p *Poller) Round(ctx context.Context) Snapshot {
 	now := p.now()
+	if p.meter != nil && !p.agentsBusy {
+		p.agentsBusy = true
+		go p.askAgents(ctx, now, p.quotasDue(now))
+	}
 	ctx, cancel := context.WithTimeout(ctx, p.cadence.Timeout)
 	defer cancel()
 
@@ -183,6 +249,7 @@ func (p *Poller) Round(ctx context.Context) Snapshot {
 			}
 		}
 	}
+	p.takeAgents()
 	p.compose(now)
 	return p.snapshot
 }
@@ -200,6 +267,8 @@ func (p *Poller) compose(now time.Time) {
 		States:   p.states,
 		Zone:     p.zone(),
 		Forecast: report,
+		Live:     p.live,
+		Quotas:   p.planWindows(),
 		Problems: p.problems(now),
 		Now:      now,
 	})
