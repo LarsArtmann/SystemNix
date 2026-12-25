@@ -208,9 +208,13 @@ func TestValidateRefusesAnAgentBlockThatCouldNotCountAnAgent(t *testing.T) {
 		})
 	}
 	// A plan named without a window shows the agents of its provider and
-	// no allowance: nothing to refuse. Two providers may read one plan.
-	if _, err := Load(writeLayout(t, `{"ai": {"agents": ["crush"], "providers": [`+withPlan+`, `+withWindow+`]}}`)); err != nil {
-		t.Errorf("two providers over one plan: %v", err)
+	// no allowance: nothing to refuse. Two upstreams may read one plan.
+	shared := `{"upstream": "zai-fast", "label": "Z.ai, the fast lane", "quota": "zai", "windows": ["Weekly credits"]}`
+	if _, err := Load(writeLayout(t, `{"ai": {"agents": ["crush"], "providers": [`+withWindow+`, `+shared+`]}}`)); err != nil {
+		t.Errorf("two upstreams over one plan: %v", err)
+	}
+	if _, err := Load(writeLayout(t, `{"ai": {"agents": ["crush"], "providers": [`+withPlan+`]}}`)); err != nil {
+		t.Errorf("a plan without a window: %v", err)
 	}
 }
 
