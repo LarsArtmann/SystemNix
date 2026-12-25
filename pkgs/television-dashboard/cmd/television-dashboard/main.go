@@ -142,12 +142,14 @@ func run(arguments []string) error {
 	}
 	// The block about the AI agents says at start what it needs: a meter
 	// to count the agents, and a quota board for every window it names.
-	if file.AI != nil && s.meterURL == "" {
-		return errors.New("-ai-meter is required: the layout has a block about the AI agents")
-	}
-	for _, provider := range file.AI.Providers {
-		if len(provider.Windows) > 0 && s.boardURL == "" {
-			return errors.New("-quotaboard is required: the block about the AI agents names quota windows")
+	if file.AI != nil {
+		if s.meterURL == "" {
+			return errors.New("-ai-meter is required: the layout has a block about the AI agents")
+		}
+		for _, provider := range file.AI.Providers {
+			if len(provider.Windows) > 0 && s.boardURL == "" {
+				return errors.New("-quotaboard is required: the block about the AI agents names quota windows")
+			}
 		}
 	}
 

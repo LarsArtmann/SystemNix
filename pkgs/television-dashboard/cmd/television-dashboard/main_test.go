@@ -28,6 +28,21 @@ const layoutText = `{
   "toggles": [{"entity": "switch.monitor", "label": "Monitor"}]
 }`
 
+// agentsLayoutText is that layout with the block about the AI agents.
+const agentsLayoutText = `{
+  "title": "Home",
+  "weather": true,
+  "groups": [{"name": "The desk", "readings": [{"entity": "sensor.power", "label": "Power now"}]}],
+  "toggles": [{"entity": "switch.monitor", "label": "Monitor"}],
+  "ai": {
+    "agents": ["crush", "crush-broadwell"],
+    "providers": [
+      {"upstream": "zai", "label": "Z.ai", "quota": "zai", "windows": ["5-hour burst"]},
+      {"upstream": "llama-chat", "label": "Local brain"}
+    ]
+  }
+}`
+
 func write(t *testing.T, name, text string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), name)
@@ -42,7 +57,8 @@ func TestParseReadsTheCommandLine(t *testing.T) {
 	settings, err := parse([]string{
 		"-listen", "127.0.0.1:8124", "-home-assistant", "http://127.0.0.1:8117", "-token-file", "/run/token",
 		"-layout", "/etc/layout.json", "-origin", "https://tv.example", "-weather-url", "", "-font-file", "/font.ttf",
-		"-poll", "3s", "-weather-every", "20m", "-timeout", "2s", "-log-format", "json", "-check-config",
+		"-poll", "3s", "-weather-every", "20m", "-quotas-every", "45s", "-timeout", "2s", "-log-format", "json", "-check-config",
+		"-ai-meter", "http://127.0.0.1:8108", "-quotaboard", "http://127.0.0.1:8791",
 	}, &output)
 	if err != nil {
 		t.Fatalf("a good command line: %v", err)
@@ -51,7 +67,10 @@ func TestParseReadsTheCommandLine(t *testing.T) {
 		settings.layoutFile != "/etc/layout.json" || settings.origin != "https://tv.example" || settings.weatherURL != "" || settings.fontFile != "/font.ttf" {
 		t.Errorf("the addresses: %+v", settings)
 	}
-	if settings.poll != 3*time.Second || settings.weatherEvery != 20*time.Minute || settings.timeout != 2*time.Second {
+	if settings.meterURL != "http://127.0.0.1:8108" || settings.boardURL != "http://127.0.0.1:8791" {
+		t.Errorf("the meter and the quota board: %+v", settings)
+	}
+	if settings.poll != 3*time.Second || settings.weatherEvery != 20*time.Minute || settings.quotasEvery != 45*time.Second || settings.timeout != 2*time.Second {
 		t.Errorf("the durations: %+v", settings)
 	}
 	if settings.logFormat != "json" || !settings.checkConfig {
@@ -68,11 +87,11 @@ func TestParseHasDefaultsThatServeAScreen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("no arguments: %v", err)
 	}
-	if settings.poll != 2*time.Second || settings.weatherEvery != 15*time.Minute || settings.timeout != 5*time.Second {
+	if settings.poll != 2*time.Second || settings.weatherEvery != 15*time.Minute || settings.quotasEvery != 30*time.Second || settings.timeout != 5*time.Second {
 		t.Errorf("the durations: %+v", settings)
 	}
-	if settings.logFormat != "text" || settings.weatherURL == "" {
-		t.Errorf("the format and the forecast: %+v", settings)
+	if settings.logFormat != "text" || settings.weatherURL == "" || settings.meterURL != "" || settings.boardURL != "" {
+		t.Errorf("the format, the forecast, the meter and the quota board: %+v", settings)
 	}
 }
 
@@ -100,7 +119,7 @@ func TestHelpIsWhatWasAskedFor(t *testing.T) {
 	if !errors.Is(err, flag.ErrHelp) {
 		t.Fatalf("-h: %v", err)
 	}
-	for _, wanted := range []string{"-listen", "-home-assistant", "-token-file", "-layout", "-check-config"} {
+	for _, wanted := range []string{"-listen", "-home-assistant", "-token-file", "-layout", "-check-config", "-ai-meter", "-quotaboard", "-quotas-every"} {
 		if !strings.Contains(output.String(), wanted) {
 			t.Errorf("the usage does not name %s", wanted)
 		}
@@ -109,11 +128,14 @@ func TestHelpIsWhatWasAskedFor(t *testing.T) {
 
 func TestRunRefusesWhatItNeeds(t *testing.T) {
 	good := write(t, "layout.json", layoutText)
+	withAgents := write(t, "agents.json", agentsLayoutText)
 	empty := write(t, "empty.json", "{}")
 	serve := func(layout string, more ...string) []string {
 		arguments := []string{"-layout", layout, "-listen", "127.0.0.1:0", "-home-assistant", "http://127.0.0.1:1", "-token-file", "/run/token"}
 		return append(arguments, more...)
 	}
+	meter := []string{"-ai-meter", "http://127.0.0.1:8108"}
+	both := append(append([]string{}, meter...), "-quotaboard", "http://127.0.0.1:8791")
 	cases := []struct {
 		name      string
 		arguments []string
@@ -123,8 +145,13 @@ func TestRunRefusesWhatItNeeds(t *testing.T) {
 		{"a layout but nothing to serve with", []string{"-layout", good}, "-listen -home-assistant -token-file is required"},
 		{"a layout that is not there", []string{"-layout", good + ".nowhere"}, "layout: "},
 		{"a layout that shows nothing", []string{"-layout", empty, "-listen", "127.0.0.1:0"}, "nothing to show"},
-		{"a poll of nothing", serve(good, "-poll", "0s"), "-poll, -timeout and -weather-every must be longer than zero"},
-		{"a timeout of nothing", serve(good, "-timeout", "-1s"), "-poll, -timeout and -weather-every must be longer than zero"},
+		{"a poll of nothing", serve(good, "-poll", "0s"), "-poll, -timeout, -weather-every and -quotas-every must be longer than zero"},
+		{"a timeout of nothing", serve(good, "-timeout", "-1s"), "-poll, -timeout, -weather-every and -quotas-every must be longer than zero"},
+		{"a quotas cadence of nothing", serve(good, "-quotas-every", "0s"), "-poll, -timeout, -weather-every and -quotas-every must be longer than zero"},
+		{"a block about the agents without a meter", serve(withAgents), "-ai-meter is required: the layout has a block about the AI agents"},
+		{"quota windows without a quota board", serve(append(append([]string{}, meter...), withAgents)...), "-quotaboard is required: the block about the AI agents names quota windows"},
+		{"a meter without a scheme", serve(append(append([]string{}, "-ai-meter", "127.0.0.1:8108", "-quotaboard", "http://127.0.0.1:8791"), withAgents)...), "ai meter: address"},
+		{"a quota board without a scheme", serve(append(append([]string{}, meter...), "-quotaboard", "127.0.0.1:8791", withAgents)...), "quota board: address"},
 		{"a log format nobody reads", serve(good, "-log-format", "yaml"), `-log-format is text or json, not "yaml"`},
 		{"an assistant without a scheme", []string{"-layout", good, "-listen", "127.0.0.1:0", "-home-assistant", "127.0.0.1:8117", "-token-file", "/run/token"}, "home assistant: address"},
 		{"a word that is no option", serve(good, "somewhere"), "not an option: somewhere"},
