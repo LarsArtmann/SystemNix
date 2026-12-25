@@ -11,6 +11,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // Item names one entity and the words the screen uses for it. An empty
@@ -62,8 +63,6 @@ type Provider struct {
 	// Windows are those windows, by the quota board's own labels.
 	Windows []string `json:"windows"`
 }
-
-// TheDefaultName and BusyLabel... 
 
 // Layout is the whole file.
 type Layout struct {
