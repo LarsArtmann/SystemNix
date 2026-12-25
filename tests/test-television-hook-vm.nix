@@ -414,7 +414,7 @@ in
     def launchers():
         # What the hook's own search reads: the command lines that carry the launcher of the browser.
         return machine.succeed(
-            "for f in /proc/[0-9]*/cmdline; do tr '\\0' ' ' < $f 2>/dev/null | grep 'applications/io.github.sarahahzub.chromium/bin/run' && echo; done || true"
+            "for f in /proc/[0-9]*/cmdline; do tr '\\0' ' ' < $f 2>/dev/null | grep 'applications/io.github.sarahahzub.chromium/bin/ru[n]' && echo; done || true"
         ).strip().split("\n")
 
     def wait_launches(want, seconds):
