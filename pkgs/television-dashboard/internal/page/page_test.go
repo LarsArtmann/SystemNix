@@ -16,17 +16,49 @@ func text(t *testing.T, name string) string {
 	return string(raw)
 }
 
+// The formatter of the repository shapes the three files its own way: a long
+// tag or call is wrapped one argument a line, strings are in double quotes
+// and a wrapped call ends with a comma (on 2026-12-25 a format run over the
+// tree laid the script out so, and every string of these tests missed). A test
+// reads a file in a normal form and judges what it says, not how it lies:
+// squeezed keeps one space for a run of whitespace (the page and the
+// stylesheet), flat keeps no whitespace and makes every quote a single one
+// (the script). A wanted text of the script is written flat and without the
+// closing bracket of a call, which the formatter may have moved.
+func squeezed(source string) string {
+	return whitespace.ReplaceAllString(source, " ")
+}
+
+func flat(source string) string {
+	return strings.NewReplacer(`"`, "'", " ", "", "\t", "", "\n", "", "\r", "").Replace(source)
+}
+
+func pageText(t *testing.T) string {
+	t.Helper()
+	return squeezed(text(t, "index.html"))
+}
+
+func scriptText(t *testing.T) string {
+	t.Helper()
+	return flat(text(t, "app.js"))
+}
+
+func stylesheetText(t *testing.T) string {
+	t.Helper()
+	return squeezed(text(t, "app.css"))
+}
+
 func TestThePageNamesItsFilesAsTheServerServesThem(t *testing.T) {
 	for _, name := range []string{"index.html", "app.css", "app.js", "mark.svg"} {
 		if _, err := fs.Stat(Files, name); err != nil {
 			t.Errorf("the package has no %s: %v", name, err)
 		}
 	}
-	page := text(t, "index.html")
+	page := pageText(t)
 	for _, wanted := range []string{
-		`<html lang="en">`, `<meta name="viewport"`, `<meta name="color-scheme" content="dark">`,
+		`<html lang="en">`, `<meta name="viewport"`, `<meta name="color-scheme" content="dark"`,
 		`href="/static/app.css"`, `src="/static/app.js"`, `href="/static/font.ttf"`, `href="/static/mark.svg"`, `rel="icon"`,
-		`<main class="screen">`, `<noscript>`,
+		`<main class="screen">`, `<noscript`,
 	} {
 		if !strings.Contains(page, wanted) {
 			t.Errorf("the page has no %s", wanted)
@@ -42,11 +74,12 @@ func TestThePageNamesItsFilesAsTheServerServesThem(t *testing.T) {
 }
 
 var (
+	whitespace  = regexp.MustCompile(`\s+`)
 	idInPage    = regexp.MustCompile(` id="([^"]+)"`)
 	idAsked     = regexp.MustCompile(`\b(?:byId|put)\('([^']+)'`)
-	idMade      = regexp.MustCompile(`\.id = '([^']+)'`)
-	keptClass   = regexp.MustCompile(`kept\([^,\n]+, [^,\n]+, '[a-z0-9]+', '([a-z][a-z-]*)'\)`)
-	madeClass   = regexp.MustCompile(`make\('[a-z]+', '([a-z][a-z-]*)'`)
+	idMade      = regexp.MustCompile(`\.id='([^']+)'`)
+	keptClass   = regexp.MustCompile(`kept\([^,]+,[^,]+,'[a-z0-9]+','([a-z][a-z-]*)'`)
+	madeClass   = regexp.MustCompile(`make\('[a-z]+','([a-z][a-z-]*)'`)
 	addedClass  = regexp.MustCompile(`classList\.(?:add|toggle|remove|contains)\('([a-z][a-z-]*)'`)
 	classInPage = regexp.MustCompile(`class="([^"]+)"`)
 	cssClass    = regexp.MustCompile(`\.[a-z][a-z0-9-]*`)
@@ -88,7 +121,7 @@ func isLetter(character byte) bool {
 }
 
 func TestEveryElementTheScriptAsksForIsInThePageOrMadeByIt(t *testing.T) {
-	page, script := text(t, "index.html"), text(t, "app.js")
+	page, script := pageText(t), scriptText(t)
 	have := map[string]bool{}
 	for _, match := range idInPage.FindAllStringSubmatch(page, -1) {
 		have[match[1]] = true
@@ -112,7 +145,7 @@ func TestEveryElementTheScriptAsksForIsInThePageOrMadeByIt(t *testing.T) {
 }
 
 func TestEveryClassIsStyledAndEveryStyleIsUsed(t *testing.T) {
-	page, script, stylesheet := text(t, "index.html"), text(t, "app.js"), text(t, "app.css")
+	page, script, stylesheet := pageText(t), scriptText(t), text(t, "app.css")
 	used := classes(page)
 	for name := range classes(script) {
 		used[name] = true
@@ -239,16 +272,16 @@ func TestThePageNeedsNothingNewerThanTheSet(t *testing.T) {
 // screen, where nobody would see it. These strings name what the script and
 // the stylesheet must hold; what the set shows is in its runbook.
 func TestThePagePlacesTheHeadlineTheBarAndTheColourOfALine(t *testing.T) {
-	script, stylesheet := text(t, "app.js"), text(t, "app.css")
+	script, stylesheet := scriptText(t), stylesheetText(t)
 	for _, wanted := range []string{
-		"if (group.headline)", "'span', 'headline'", "'span', 'headline-value'",
-		"setTone(headline, group.headline.tone)", "classList.add('has-headline')",
-		"reading.used !== undefined", "classList.add('has-quota')",
-		"row.style.setProperty('--used', reading.used + '%')", "'dd', 'note'", "setTone(row, reading.tone)",
-		"classList.toggle('tone-accent', tone === 'accent')",
-		"classList.toggle('tone-success', tone === 'success')",
-		"classList.toggle('tone-warning', tone === 'warning')",
-		"classList.toggle('tone-danger', tone === 'danger')",
+		"if(group.headline)", "'span','headline'", "'span','headline-value'",
+		"setTone(headline,group.headline.tone)", "classList.add('has-headline'",
+		"reading.used!==undefined", "classList.add('has-quota'",
+		"row.style.setProperty('--used',reading.used+'%'", "'dd','note'", "setTone(row,reading.tone)",
+		"classList.toggle('tone-accent',tone==='accent'",
+		"classList.toggle('tone-success',tone==='success'",
+		"classList.toggle('tone-warning',tone==='warning'",
+		"classList.toggle('tone-danger',tone==='danger'",
 	} {
 		if !strings.Contains(script, wanted) {
 			t.Errorf("the script has no %s", wanted)
@@ -267,13 +300,13 @@ func TestThePagePlacesTheHeadlineTheBarAndTheColourOfALine(t *testing.T) {
 }
 
 func TestThePageNamesALedgerItCouldNotPlace(t *testing.T) {
-	page, script, stylesheet := text(t, "index.html"), text(t, "app.js"), text(t, "app.css")
+	page, script, stylesheet := pageText(t), scriptText(t), stylesheetText(t)
 	for _, wanted := range []string{`<p class="cut" id="cut" role="status"></p>`} {
 		if !strings.Contains(page, wanted) {
 			t.Errorf("the page has no %s", wanted)
 		}
 	}
-	for _, wanted := range []string{"ledger.scrollWidth > ledger.clientWidth + 1", "put('cut', ", "reportTheCut();", "document.fonts.ready"} {
+	for _, wanted := range []string{"ledger.scrollWidth>ledger.clientWidth+1", "put('cut',", "reportTheCut();", "document.fonts.ready"} {
 		if !strings.Contains(script, wanted) {
 			t.Errorf("the script has no %s", wanted)
 		}
@@ -287,13 +320,13 @@ func TestThePageNamesALedgerItCouldNotPlace(t *testing.T) {
 // hidden. The rule that shows them as a flex row outranks the browser's own
 // rule for a hidden element, so the stylesheet has to hide them itself.
 func TestAPlayerThatIsGoneTakesItsButtonsOffTheScreen(t *testing.T) {
-	script, stylesheet := text(t, "app.js"), text(t, "app.css")
-	for _, wanted := range []string{"media.hidden = true;", ".media[hidden]", "display: none;"} {
+	script, stylesheet := scriptText(t), stylesheetText(t)
+	for _, wanted := range []string{"media.hidden=true;", ".media[hidden]", "display: none;"} {
 		if !strings.Contains(script, wanted) && !strings.Contains(stylesheet, wanted) {
 			t.Errorf("neither the script nor the stylesheet has %s", wanted)
 		}
 	}
-	if !strings.Contains(stylesheet, ".media[hidden] {\n  display: none;\n}") {
+	if !strings.Contains(stylesheet, ".media[hidden] { display: none; }") {
 		t.Errorf("the stylesheet does not hide a hidden media block:\n%s", stylesheet[strings.Index(stylesheet, ".media[hidden]"):][:60])
 	}
 }
