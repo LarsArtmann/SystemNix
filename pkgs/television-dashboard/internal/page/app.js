@@ -90,7 +90,17 @@
     for (var g = 0; g < list.length; g += 1) {
       var group = list[g];
       var section = kept(ledger, 'group' + g, 'section', 'group');
-      setText(kept(section, 'group-name' + g, 'h2', 'group-name'), group.name);
+      var heading = kept(section, 'group-name' + g, 'h2', 'group-name');
+      setText(kept(heading, 'group-title' + g, 'span', 'group-title'), group.name);
+      /* A group may answer at a glance: a figure with its words, beside
+         its name (how many AI agents are in flight). */
+      if (group.headline) {
+        var headline = kept(heading, 'headline' + g, 'span', 'headline');
+        setText(kept(headline, 'headline-label' + g, 'span', null), group.headline.label);
+        setText(kept(headline, 'headline-value' + g, 'span', 'headline-value'), group.headline.value);
+        setTone(headline, group.headline.tone);
+        section.classList.add('has-headline');
+      }
       var readings = kept(section, 'readings' + g, 'dl', 'readings');
       var rows = group.readings || [];
       for (var r = 0; r < rows.length; r += 1) {
@@ -100,28 +110,47 @@
         var value = kept(row, 'value' + g + '-' + r, 'dd', 'value');
         setText(kept(value, 'figure' + g + '-' + r, 'span', null), reading.value);
         setText(kept(value, 'unit' + g + '-' + r, 'span', 'unit'), reading.unit || '');
-        /* A figure may carry a bar (how much of an allowance is spent) and a
-           line under it (what is still to come), and take a colour: agents
-           at work, or the quota board's judgement of an allowance. */
-        var quota = null;
+        /* The line of an allowance carries how much of it is spent as a
+           thin bar under itself, and says what comes first for it. */
         if (reading.used !== undefined) {
-          quota = kept(row, 'quota' + g + '-' + r, 'dd', 'quota');
-          var bar = kept(quota, 'bar' + g + '-' + r, 'meter', 'used');
-          bar.min = '0';
-          bar.max = '100';
-          bar.value = reading.used;
-          bar.setAttribute('aria-hidden', 'true');
+          row.classList.add('has-quota');
+          row.style.setProperty('--used', reading.used + '%');
+          setText(kept(row, 'note' + g + '-' + r, 'dd', 'note'), reading.note || '');
         }
-        if (reading.note || quota) {
-          setText(kept(quota || row, (quota ? 'quota-note' : 'note') + g + '-' + r, 'span', 'note'), reading.note || '');
-        }
-        row.classList.toggle('tone-accent', reading.tone === 'accent');
-        row.classList.toggle('tone-success', reading.tone === 'success');
-        row.classList.toggle('tone-warning', reading.tone === 'warning');
-        row.classList.toggle('tone-danger', reading.tone === 'danger');
-        row.classList.toggle('has-quota', quota !== null);
+        setTone(row, reading.tone);
       }
     }
+  }
+
+  /* setTone colours a node by the tone the server gave its figure: agents
+     at work in the accent of the screen, an allowance in the quota board's
+     judgement of it. The other tones come off, so a figure that was
+     coloured and no longer is loses its colour. */
+  function setTone(node, tone) {
+    node.classList.toggle('tone-accent', tone === 'accent');
+    node.classList.toggle('tone-success', tone === 'success');
+    node.classList.toggle('tone-warning', tone === 'warning');
+    node.classList.toggle('tone-danger', tone === 'danger');
+  }
+
+  /* The ledger holds two columns. What does not fit into them the browser
+     puts into a third, beyond the screen, where nobody sees it: the line
+     under the screen says so instead. It reads the ledger after it was
+     placed, and once the font of the screen is there to place it with. */
+  function reportTheCut() {
+    if (!fontsSettled) {
+      return;
+    }
+    var ledger = byId('ledger');
+    put('cut', ledger.scrollWidth > ledger.clientWidth + 1 ? 'This screen has more to show than fits on it: its end is cut off.' : '');
+  }
+
+  var fontsSettled = !document.fonts || !document.fonts.ready;
+  if (!fontsSettled) {
+    document.fonts.ready.then(function () {
+      fontsSettled = true;
+      reportTheCut();
+    });
   }
 
   function button(parent, key, text, attributes) {
@@ -221,6 +250,7 @@
     renderLedger(model.groups);
     renderControls();
     renderProblems();
+    reportTheCut();
     tick();
   }
 
@@ -282,6 +312,8 @@
     source.close();
     source = listen();
   });
+
+  window.addEventListener('resize', reportTheCut);
 
   var source = listen();
 
