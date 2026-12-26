@@ -166,6 +166,9 @@
             TOKEN = open(sys.argv[1]).read().strip()
             MODE = sys.argv[3]
             ORGS = ["org-%03d" % i for i in range(1, 53)]
+            # The shape Forgejo sends for an organization (username and name;
+            # no login): a stand-in with a field of its own listed every
+            # organization as null on the first live start (2026-12-26).
 
             class Handler(http.server.BaseHTTPRequestHandler):
                 def do_GET(self):
@@ -177,7 +180,13 @@
                         return
                     page = int(self.path.split("page=")[1].split("&")[0])
                     start = (page - 1) * 50
-                    self.reply(200, [{"login": name} for name in ORGS[start:start + 50]])
+                    self.reply(
+                        200,
+                        [
+                            {"id": i, "username": name, "name": name, "full_name": "Organization %d" % i}
+                            for i, name in enumerate(ORGS[start:start + 50], start + 1)
+                        ],
+                    )
 
                 def reply(self, status, body):
                     data = json.dumps(body).encode()
