@@ -235,6 +235,7 @@ drift red. Regenerate after any registry change:
 | journal-serve | journal | 8484 | protected | journal-serve | 1 | — |
 | knowledge-graph | knowledge | — | protected | knowledge-graph | 1 | — |
 | lan-nic-watchdog | — | — | none | lan-nic-watchdog | — | — |
+| lead-engine | lead-engine | 8126 | protected | lead-engine.service | 1 | — |
 | llama-chat | llama | 8850 | protected | llama-chat | — | — |
 | llama-embeddings | — | — | none | llama-embeddings | — | — |
 | llama-rag | — | — | none | llama-rag | 3 | — |
