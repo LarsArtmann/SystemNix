@@ -84,8 +84,15 @@ ssh_options=(-i "$identity" -o "UserKnownHostsFile=$work/known_hosts" -o StrictH
 
 function on_television() {
   # The words are meant to expand here: the arguments are formed on this host and sent as they are.
+  # A session that does not end well is named with the words that were sent: before 2026-12-26 the script ended on
+  # the exit code of the session alone, and a write that could not land on the set read as silence.
+  local status=0
   # shellcheck disable=SC2029
-  ssh "${ssh_options[@]}" "root@$host" "$@"
+  ssh "${ssh_options[@]}" "root@$host" "$@" || status=$?
+  if ((status != 0)); then
+    printf 'television-apply: the set did not run this, exit status %s: %s\n' "$status" "$*" >&2
+    return "$status"
+  fi
 }
 
 function on_television_with_a_terminal() {
@@ -148,11 +155,13 @@ declare -A state=()
 differences=0
 
 function load_state() {
-  local line
+  local line lines
   state=()
+  # A set that cannot be read is named as that. It is not twenty facts that read as missing.
+  lines="$(read_state)" || die "the set could not be read over ssh"
   while read -r line; do
     state["${line%% *}"]="${line#* }"
-  done < <(read_state)
+  done <<<"$lines"
 }
 
 function expect() {
