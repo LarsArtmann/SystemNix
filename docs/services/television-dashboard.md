@@ -117,7 +117,6 @@ Then read from evo-x2 that the page was asked for: Caddy's access log holds requ
 
 The shortest way by hand is the action `script.television_browser_open` in Home Assistant with `url: https://tv.home.lan`: it opens the browser of the set at that address (the browser remote, [docs/services/lg-tv.md](./lg-tv.md) "The browser remote").
 
-
 ## Monitoring
 
 | Signal                      | Where                                | Meaning                                                             |

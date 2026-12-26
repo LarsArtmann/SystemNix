@@ -8,13 +8,13 @@
 
 ## Where it stands, in one screen
 
-| Question | Answer at 15:06 | Evidence |
-| -------- | --------------- | -------- |
-| Does `tv.home.lan` show the AI agents? | Yes, live since generation 1088 (switched 2026-12-26 01:58). | Unit flags `-ai-meter`, `-quotaboard`, `-quotas-every 30s` (read 03:15); page load of 14:01 with "Busy now 34", "Z.ai 6 running · 28 waiting", the 5-hour burst at 29 % (resets 16:02), Synthetic.new idle, Weekly credits at 92 % (refills 15:42), Local brain idle |
-| Does the page survive a restart of the service? | Yes, live since generation 1089 (the unit restarted 06:29:39). | `/page-version` is `aac4d4920d47`, the version of the last proof run; four cases measured through a stand-in proxy that answers 502 |
-| Does the television show it? | No. The set shows the page it loaded on 2026-12-25 09:52:20, dead since 11:10:51. | No request from 192.168.1.10 in the site's log since then; `television_dashboard_clients 0` |
-| Can the page be reloaded now? | No. The set answers no ping and no ssh; Home Assistant reads it unavailable since 03:28. | ping and ssh at 13:58, `media_player.television` at 13:56 |
-| What is armed? | A one-shot user unit, `tv-agents-show-again.service` (since 14:10:23, 48 h at most). | `systemctl --user is-active`; script and log under `~/.cache/tv-agents/` |
+| Question                                        | Answer at 15:06                                                                          | Evidence                                                                                                                                                                                                                                                             |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does `tv.home.lan` show the AI agents?          | Yes, live since generation 1088 (switched 2026-12-26 01:58).                             | Unit flags `-ai-meter`, `-quotaboard`, `-quotas-every 30s` (read 03:15); page load of 14:01 with "Busy now 34", "Z.ai 6 running · 28 waiting", the 5-hour burst at 29 % (resets 16:02), Synthetic.new idle, Weekly credits at 92 % (refills 15:42), Local brain idle |
+| Does the page survive a restart of the service? | Yes, live since generation 1089 (the unit restarted 06:29:39).                           | `/page-version` is `aac4d4920d47`, the version of the last proof run; four cases measured through a stand-in proxy that answers 502                                                                                                                                  |
+| Does the television show it?                    | No. The set shows the page it loaded on 2026-12-25 09:52:20, dead since 11:10:51.        | No request from 192.168.1.10 in the site's log since then; `television_dashboard_clients 0`                                                                                                                                                                          |
+| Can the page be reloaded now?                   | No. The set answers no ping and no ssh; Home Assistant reads it unavailable since 03:28. | ping and ssh at 13:58, `media_player.television` at 13:56                                                                                                                                                                                                            |
+| What is armed?                                  | A one-shot user unit, `tv-agents-show-again.service` (since 14:10:23, 48 h at most).     | `systemctl --user is-active`; script and log under `~/.cache/tv-agents/`                                                                                                                                                                                             |
 
 ## a) FULLY DONE
 
@@ -23,12 +23,12 @@
 3. **The page fix.** A stream the browser gave up on is replaced three seconds later, for as long as the proxy refuses; a watchdog replaces a stream every five seconds when it is not open for fifteen seconds, or open without a snapshot for two minutes. In the tree through the daemon's commits `fe5a76c4f` and `244b7a434`; live since generation 1089 (unit started 06:29:39). Evidence of the live page: `/page-version` answers `aac4d4920d47`.
 4. **The proof of the fix** (`~/.local/state/tv-agents/follow-watchdog-2.out`, `follow-proxy-2.out`), page live before against page live now, through the stand-in proxy:
 
-   | Case | Page live before (generation 1088) | Page live since 1089 |
-   | ---- | ----------------------------------- | -------------------- |
-   | Restart while the served files change | one retry, one 502, nothing for 135 s | asked again, loaded the other version after 9.1 s |
-   | Restart with the same files | not measured again | left as it was, fresh data the moment the service answered |
-   | A request held without an answer | not measured | replaced after fifteen seconds |
-   | An open stream that carries nothing | not measured | replaced once in 150 s |
+   | Case                                  | Page live before (generation 1088)    | Page live since 1089                                       |
+   | ------------------------------------- | ------------------------------------- | ---------------------------------------------------------- |
+   | Restart while the served files change | one retry, one 502, nothing for 135 s | asked again, loaded the other version after 9.1 s          |
+   | Restart with the same files           | not measured again                    | left as it was, fresh data the moment the service answered |
+   | A request held without an answer      | not measured                          | replaced after fifteen seconds                             |
+   | An open stream that carries nothing   | not measured                          | replaced once in 150 s                                     |
 
 5. **Tests and build.** The page test carries the new strings (`page_test.go`); `go build`, `go vet` clean, `go test -count=1 ./...` 10 ok and 0 fail at 14:44; `buildflow -s golangci-lint` rc 0; `nix build .#television-dashboard` rc 0 with ten `ok` lines and `.#checks.x86_64-linux.television-dashboard` rc 0 ("eval test: all cases OK") at 04:57.
 6. **Documentation.** The package README (the bullet "Follows a deploy, and keeps its stream alive"), the runbook (the trap bullet on the stream that died for good, and "Show it on the set"), the changelog entry, `FEATURES.md`, the row "Page version" of `docs/DOMAIN_LANGUAGE.md`; the wrong measurement of 2026-12-25 ("reloaded 47.7 s after a restart") is gone from all four. Status phrases say "live since generation 1089" since `5438fbdf0` (14:00).
@@ -106,14 +106,14 @@
 
 Written in the same pass as this report. A row that is missing from a file was not written: the session was cut.
 
-| Item | Where |
-| ---- | ----- |
-| f.1 | `docs/todo/services.md`, `[watch]`, "Television dashboard: see the live page on the set after its next wake" |
-| f.2 | `docs/todo/services.md`, `[decision]`, "Television dashboard: should the set reload the page by itself when no page holds the stream" |
-| f.3 | `TODO_LIST.md` and `docs/todo/services.md`, `[ready]`, "Television dashboard: the deploy battery reads whether the set's page came back" |
-| f.4 | `TODO_LIST.md` and `docs/todo/services.md`, `[ready]`, "Television dashboard: the page says how old its picture is while its stream is down" |
-| f.5 | `docs/todo/services.md`, `[decision]`, "Television dashboard: a standing browser check for the stream fix, or the scratch proof stays" |
-| f.6 | `docs/todo/services.md`, `[decision]`, "Television dashboard: an alert on a page nobody holds" |
+| Item | Where                                                                                                                                        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| f.1  | `docs/todo/services.md`, `[watch]`, "Television dashboard: see the live page on the set after its next wake"                                 |
+| f.2  | `docs/todo/services.md`, `[decision]`, "Television dashboard: should the set reload the page by itself when no page holds the stream"        |
+| f.3  | `TODO_LIST.md` and `docs/todo/services.md`, `[ready]`, "Television dashboard: the deploy battery reads whether the set's page came back"     |
+| f.4  | `TODO_LIST.md` and `docs/todo/services.md`, `[ready]`, "Television dashboard: the page says how old its picture is while its stream is down" |
+| f.5  | `docs/todo/services.md`, `[decision]`, "Television dashboard: a standing browser check for the stream fix, or the scratch proof stays"       |
+| f.6  | `docs/todo/services.md`, `[decision]`, "Television dashboard: an alert on a page nobody holds"                                               |
 
 Two queue rows were minted and none closed. The queue's intake rule asks a session to close as many rows as it mints unless a live failure is the reason; the dead page on the set is one. Deliberately not harvested: f.7 to f.22 (done in this pass, another session's file, the owner's hand, a question, or a long-term idea that belongs in `ROADMAP.md` at its next pass); nothing was added to `ROADMAP.md`.
 
