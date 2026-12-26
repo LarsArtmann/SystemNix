@@ -832,6 +832,24 @@
                 api_key = "";
                 inbox_id = "";
               };
+              # Mail-path canary (internal/mailcheck, flipped 2026-12-26 —
+              # the reply-ingestion verification's deploy leg): a
+              # self-addressed probe mailed through the SAME autosend_driver
+              # transport, watched to ARRIVAL in the polled Stalwart inbox.
+              # postfix-250 acceptance is NOT delivery — the 2026-11-10
+              # Resend blackhole folded six weeks of rows "applied" while
+              # every bounce-derived counter stayed zero (the DSNs died in
+              # the same relay), and the blackhole is STILL live (2026-12-26
+              # re-verification). The probe targets the public reply
+              # identity applications@artmann.tech so an alias/forward
+              # breakage alarms too. 21600s = the CV-side default (four
+              # probes a day). The verdict rides sse-stats
+              # mailcheck.delivered — the "CV Mail-Path Canary" Gatus check
+              # below is the alert contract.
+              mailcheck = {
+                enabled = true;
+                interval_seconds = 21600;
+              };
             };
             # Kith CRM sync (Twenty-compatible REST subset — the pipeline
             # mirrors applications into the Kith CRM as deals; runbook:
@@ -2182,6 +2200,45 @@
                   "[BODY] == pat(*\"funnelStale\":false*)"
                 ];
                 alert = "CV funnel freshness check failing, one of three causes. (1) The funnel IS stale: no new job discovered in 26h+ (cv-scan timer dead or every portal failing). (2) sse-stats answered without a verdict: its journal scan hit the 180s budget ('funnel staleness read failed' in the cv-server journal). (3) cv-server closed the connection without an answer or did not answer within 240s: its own 185s journal-scan budget was spent in an IO storm (seen as EOF at about 200s on 2026-12-14). One command separates them: journalctl -u cv-server --since -24h | grep -E 'dashboard scan completed|funnel staleness read failed'. new_jobs>0 on the newest scan line means the funnel is fresh and this was a latency page (a cold pipeline journal: docs/services/cv.md, sse-stats latency pages). Timer: systemctl list-timers | grep cv-scan";
+              }
+              # Mail-path canary (internal/mailcheck, flip 2026-12-26 — the
+              # reply-ingestion verification's deploy leg): the pipeline
+              # mails a self-addressed probe through the SAME transport and
+              # watches it to ARRIVAL in the polled Stalwart inbox, so the
+              # relay outage is OBSERVABLE daily instead of rediscovered per
+              # probe (the 2026-11-10 Resend blackhole folded six weeks of
+              # rows "applied" while every bounce counter stayed zero). The
+              # mailcheck key is OMITTED from sse-stats while the canary is
+              # disabled or has not run yet, so both patterns read red until
+              # the flip is deployed AND the first probe completed.
+              # DELIBERATELY SILENT (alert = "") under the KNOWN-RED
+              # doctrine: the relay is down until the owner's
+              # Resend-verification leg lands (send.artmann.tech still
+              # CNAMEs the dead forge relay, 2026-12-26), and a
+              # permanently-red check must not burn Discord failure events
+              # around the clock. Once a probe has read delivered:true in
+              # prod, replace "" with the page text (diagnose:
+              # journalctl -u cv-server | grep mailcheck; postfix journal
+              # status= lines; dig CNAME send.artmann.tech).
+              {
+                name = "CV Mail-Path Canary";
+                group = "Productivity";
+                url = "http://localhost:${toString ports.cv}/api/pipeline/sse-stats";
+                # The probe itself runs every 6h (21600s), so hourly
+                # re-checking adds no signal past the first hour of drift
+                # while keeping the sse-stats journal-scan cost (2.4-12s
+                # under IO PSI) at 24 scans/day.
+                interval = "1h";
+                client.timeout = sseStatsClientTimeout;
+                headers = {
+                  X-API-Key = "$CV_API_KEY";
+                };
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*\"mailcheck\":{\"ranAt\"*)"
+                  "[BODY] == pat(*\"mailcheck\":{\"ranAt\"*\"delivered\":true*)"
+                ];
+                alert = "";
               }
               # Funnel DB health: /health's PipelineStore check pings the
               # SQLite event store (the irreplaceable tracked-applications
