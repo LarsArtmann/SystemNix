@@ -279,7 +279,7 @@
                 # The package resolves its views relative to this directory.
                 WorkingDirectory = "${cfg.package}/opt/ciview";
                 RuntimeDirectory = "ciview";
-                ExecStartPre = lib.getExe configScript;
+                ExecStartPre = [ (lib.getExe configScript) ];
                 ExecStart = "${cfg.package}/opt/ciview/ciview";
                 RestrictAddressFamilies = [
                   "AF_UNIX"
