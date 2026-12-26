@@ -462,6 +462,15 @@
         # loopback-only; Caddy proxies paperless-facts.<domain> to it.
         paperless-facts = 8124;
 
+        # lead-engine — read-only web UI over the sales-lead journal (`lead-engine
+        # serve`, the Go CLI of github:LarsArtmann/lead-engine,
+        # services.lead-engine), loopback-only; Caddy proxies
+        # lead-engine.<domain> to it. 8126 is the CLI's own default, and
+        # free: home-assistant-media (8120), hydra (8121), llama-vlm-e4b
+        # (8127), paperless-facts (8124) and television-dashboard (8125)
+        # take the neighbors around it.
+        lead-engine-web = 8126;
+
         # ciview: CI View, the Forgejo Actions overview of every repository
         # of the owner (services.ciview). The web UI, loopback-only; Caddy
         # proxies ciview.<domain> to it.
