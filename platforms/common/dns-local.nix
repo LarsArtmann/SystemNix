@@ -62,6 +62,7 @@
     "ciview"
     "storbi"
     "tv"
+    "lead-engine"
   ];
 
   # Public hosts living UNDER the split-horizon cloud zone. dnsblockd is

@@ -2596,6 +2596,9 @@ in
           # cvagent stays federated: its reachable flap is a REAL defect
           # owned by the cvagent fix-wave row, not a baseline.
           "cvagent=http://127.0.0.1:${toString ports.cvagent-dashboard}/health"
+          # lead-engine `serve` answers the go-health document on /readyz
+          # (200 only while its journal copy is current).
+          "lead-engine=http://127.0.0.1:${toString ports.lead-engine-web}/readyz"
         ];
       };
 
@@ -2771,6 +2774,15 @@ in
       # storbi.home.lan (journal-serve posture). Runbook:
       # docs/services/storbi.md.
       storbi = {
+        enable = true;
+      };
+
+      # Lead engine: read-only web UI over the sales-lead journal
+      # (~/.local/share/lead-engine/leads.db, adopted in place as the
+      # primary user). Go, no app auth: loopback 8126 behind the
+      # protected registry vHost lead-engine.home.lan. Runbook:
+      # docs/services/lead-engine.md.
+      lead-engine = {
         enable = true;
       };
 
