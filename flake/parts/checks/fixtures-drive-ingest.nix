@@ -106,6 +106,23 @@
             ingestCap1 = cap1.config.systemd.services.drive-paperless.serviceConfig.ExecStart;
             ingestImages1 = imagesEval.config.systemd.services.drive-paperless.serviceConfig.ExecStart;
 
+            # The module's immich assertion (ingestImages without
+            # services.immich.enable): the images eval with Immich switched
+            # off. Its failed-assertion list must carry the message and its
+            # system derivation must refuse to instantiate (the eval throws).
+            immichOffEval = imagesEval.extendModules {
+              modules = [ { services.immich.enable = lib.mkForce false; } ];
+            };
+            immichOffFailures = map (a: a.message) (
+              lib.filter (a: !a.assertion) immichOffEval.config.assertions
+            );
+            immichOffThrows = !(builtins.tryEval immichOffEval.config.system.build.toplevel.drvPath).success;
+            # The images configuration instantiates as a system (a valid
+            # configuration: every assertion holds). NixOS checks the
+            # assertions where the toplevel is asked for, so this is the pin
+            # an eval with Immich switched off trips.
+            imagesToplevelDrv = imagesEval.config.system.build.toplevel.drvPath;
+
             # The google-sync go-live gate: ExecStartPre config-check binary
             # out of an isolated enabled eval (mock-sops supplies the secret
             # path; backup-coordination is co-imported because google-sync
@@ -176,6 +193,15 @@
                   echo "FAIL: gdrive-shared tag must slug to meta_gdrive_shared" >&2; exit 1; }
                 grep -q "meta_gdrive-shared" ${ingestImages1} && {
                   echo "FAIL: raw hyphenated tag leaked into a bash identifier (bad substitution at runtime)" >&2; exit 1; }
+                # the images configuration instantiates; the immich assertion:
+                # ingestImages without services.immich.enable
+                [ -n "${imagesToplevelDrv}" ] || {
+                  echo "FAIL: the images configuration must instantiate as a system" >&2; exit 1; }
+                [ "${lib.boolToString immichOffThrows}" = "true" ] || {
+                  echo "FAIL: ingestImages without services.immich.enable must fail the eval assertion (the immich-off system derivation instantiated)" >&2; exit 1; }
+                echo "${lib.concatStringsSep "\n" immichOffFailures}" \
+                  | grep -q "ingestImages requires services.immich.enable" || {
+                  echo "FAIL: ingestImages without services.immich.enable must fail the eval assertion (message not among: ${lib.concatStringsSep " | " immichOffFailures})" >&2; exit 1; }
               '';
           in
           pkgs.runCommand "drive-ingest-fixture"
