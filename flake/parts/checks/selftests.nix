@@ -1142,6 +1142,18 @@
           touch $out
         '';
 
+        # mail-relay canary (2026-12-26): the weekly canary script and the
+        # gauge script the metrics collector calls, against fakes of curl
+        # and journalctl that answer with real-shaped postfix lines.
+        mail-relay-canary-selftest = pkgs.runCommand "mail-relay-canary-selftest" { } ''
+          scratch=$(mktemp -d)
+          cp ${root}/scripts/mail-relay-canary.sh "$scratch/mail-relay-canary.sh"
+          cp ${root}/scripts/mail-relay-canary-metrics.sh "$scratch/mail-relay-canary-metrics.sh"
+          cp ${root}/scripts/test-mail-relay-canary.sh "$scratch/test-mail-relay-canary.sh"
+          ${pkgs.bash}/bin/bash "$scratch/test-mail-relay-canary.sh"
+          touch $out
+        '';
+
         # home-assistant location selftest (2026-12-16): the script that
         # writes the home location from three secret files into Home
         # Assistant's core config store. A fresh store, a merge that keeps

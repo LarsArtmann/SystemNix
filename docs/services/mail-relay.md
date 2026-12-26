@@ -133,7 +133,9 @@ vars, stored in its PostgreSQL. The polling task runs every 10 min by default
 - **Monitoring**: Gatus "Mail Relay (SMTP)" (TCP :25), "Mail Relay Service"
   (postfix failed/start-limit states from system-health), and "Mail Relay
   Queue" (the `mail-relay-metrics` collector: queue depth vs
-  `queueAlertThreshold`, credential PLACEHOLDER flag — fail-closed). A red TCP
+  `queueAlertThreshold`, credential PLACEHOLDER flag — fail-closed), and
+  "Mail Relay Canary" (the weekly canary's staleness gauge, the bullet below).
+  A red TCP
   check with postfix active = listen socket wedged (restart postfix). A firing
   queue check AFTER go-live is one of two things. Genuine upstream rejections
   (provider outage, expired key, unverified sender): read `mailq` +
@@ -203,6 +205,33 @@ vars, stored in its PostgreSQL. The polling task runs every 10 min by default
   the missing verification sits on Resend's side: resend.com → Domains →
   artmann.tech → Verify (the owner's step), then `cv misroute --reason
   non-delivery` for the applications the bounces burned.
+- **Weekly canary (2026-12-26; in tree, live from the next deploy)**:
+  `mail-relay-canary.timer` sends one mail a week through the relay
+  (`services.mail-relay.canary`; on evo-x2 as the CV pipeline's sender
+  `applications@artmann.tech`, the relay's only organic sender today, to the
+  system alias). Why: the bounce rule pages only when something is sent, and
+  a relay nobody sends through stays silent while broken (the relay accepted
+  no send between 2026-11-22 and 2026-12-26; only the organic sends paged).
+  `mail-relay-canary.service` submits over SMTP on loopback like every other
+  client, finds its queue id by its Message-ID in the relay's journal and
+  reads the relay's own verdict line: `status=sent` exits 0 and writes
+  `last-accepted`; a bounce, a deferral, no queue id (the relay refused the
+  submission) or no verdict within 90 s exits 1 (a failure toast through
+  `onFailure`; a bounce pages through the bounce rule too). State in
+  `/var/lib/mail-relay-canary/` (`last-run`, `last-accepted`, `last-verdict`,
+  `last-detail`). The 5-min `mail-relay-metrics` collector turns it into
+  `mail_relay_canary_last_run_epoch`, `mail_relay_canary_last_accepted_epoch`
+  and `mail_relay_canary_stale` (1 once a canary ran and none was accepted
+  within `maxAgeSeconds`, 8 days), behind the Gatus check "Mail Relay Canary".
+  A fresh deploy is not red until its first run, and the timer is `weekly`
+  with `Persistent = true`: read the first verdict at the first Monday 00:00
+  after the deploy (`journalctl -u mail-relay-canary`, then
+  `cat /var/lib/mail-relay-canary/last-verdict last-detail`). With
+  artmann.tech unverified at Resend the canary bounces at its first run on
+  purpose: that is the pipeline's failure seen through the canary. A canary
+  that arrives is one mail a week titled `mail relay canary <id>`; nothing to
+  do with it. Fixture selftest: `scripts/test-mail-relay-canary.sh` +
+  `mail-relay-canary-selftest` flake check.
 
 **Verification**: `tests/test-mail-relay.nix` (VM: loopback-only listener, null-client
 config, sender+recipient rewrite E2E, collector fail-closed) and

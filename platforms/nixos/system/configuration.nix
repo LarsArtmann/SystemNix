@@ -1175,6 +1175,17 @@ in
       # Consumers wired to it: paperless (outbound), forgejo (notifications),
       # system/cron mail (root/postmaster aliases).
       mail-relay.enable = true;
+      # The weekly canary (2026-12-26): the bounce rule pages only when
+      # something is sent, and the CV pipeline is the relay's only organic
+      # sender today, so the canary goes out under that sender's identity
+      # (cv.nix, from = applications@artmann.tech): a from-domain the
+      # provider stops verifying fails the canary exactly as it fails the
+      # pipeline (artmann.tech unverified at Resend from about 2026-11-16,
+      # every application bounced).
+      mail-relay.canary = {
+        enable = true;
+        fromAddress = "applications@artmann.tech";
+      };
       # DMARC/TLS-RPT aggregate-report collection (parsedmarc) polling the
       # dmarc@larsartmann.cloud mailbox on the Stalwart server (pbx-artmann
       # VPS, upstream github:LarsArtmann/nix-email). larsartmann.cloud is the

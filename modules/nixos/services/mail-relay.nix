@@ -91,6 +91,14 @@ _: {
 
       textfileDir = "/var/lib/prometheus-node-exporter/textfile_collectors";
 
+      canaryStateDir = "/var/lib/mail-relay-canary";
+
+      # The canary gauges (2026-12-26) come from a script of their own, so
+      # the same code runs in the fixture selftest and in the collector.
+      canaryMetricsCall = lib.optionalString cfg.canary.enable ''
+        "${pkgs.bash}/bin/bash" "${../../../scripts/mail-relay-canary-metrics.sh}" "${canaryStateDir}" ${toString cfg.canary.maxAgeSeconds}
+      '';
+
       mailRelayMetrics = pkgs.writeShellApplication {
         name = "mail-relay-metrics";
         runtimeInputs = [
@@ -98,6 +106,7 @@ _: {
           pkgs.jq
           pkgs.gnugrep
           pkgs.postfix
+          pkgs.bash
         ];
         text = ''
           OUT="${textfileDir}/mail-relay.prom"
@@ -166,6 +175,7 @@ _: {
             echo "# HELP mail_relay_scrape_errors 1 when any probe in this scrape failed"
             echo "# TYPE mail_relay_scrape_errors gauge"
             echo "mail_relay_scrape_errors $errors"
+            ${canaryMetricsCall}
           } > "$TMP"
           mv "$TMP" "$OUT"
 
@@ -229,6 +239,39 @@ _: {
             sends (paperless share link, forgejo notification) cross this and
             surface the pending go-live instead of failing silently forever.
           '';
+        };
+
+        canary = {
+          enable = lib.mkEnableOption "the weekly relay canary (one mail a week through the relay, a staleness gauge and the Gatus check \"Mail Relay Canary\")";
+
+          fromAddress = lib.mkOption {
+            type = lib.types.str;
+            default = cfg.fromAddress;
+            description = ''
+              Envelope and header sender of the canary. The relay's own
+              fromAddress by default; a host whose real senders use another
+              identity sets theirs, so the canary proves the path its mail
+              takes (the provider verifies each from-domain on its own).
+            '';
+          };
+
+          recipient = lib.mkOption {
+            type = lib.types.str;
+            default = systemAlias;
+            description = "Recipient of the canary: where this host's system mail goes by default.";
+          };
+
+          maxAgeSeconds = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 691200;
+            description = "Age of the last accepted canary past which mail_relay_canary_stale reads 1 (8 days: the week between two runs plus a day).";
+          };
+
+          calendar = lib.mkOption {
+            type = lib.types.str;
+            description = "OnCalendar of the canary timer.";
+            default = "weekly";
+          };
         };
       };
 
@@ -354,6 +397,56 @@ _: {
           };
         };
 
+        # The weekly canary (services.mail-relay.canary, 2026-12-26): one mail
+        # through the client path every other sender uses. The bounce rule
+        # pages only when something is sent, so a relay with no organic
+        # traffic stayed silent while broken (read 2026-12-22: no accepted
+        # send since at least 2026-11-22, nothing red). Root for the journal
+        # (the verdict exists nowhere else); the state is world-readable
+        # because the postfix-user metrics collector above reads it.
+        systemd.services.mail-relay-canary = lib.mkIf cfg.canary.enable {
+          description = "Weekly canary mail through the relay";
+          inherit onFailure;
+          after = [ "postfix.service" ];
+          wants = [ "postfix.service" ];
+          path = [
+            pkgs.systemd
+            pkgs.curl
+            pkgs.gnugrep
+            pkgs.gawk
+            pkgs.coreutils
+          ];
+          serviceConfig = lib.mkMerge [
+            (harden { MemoryMax = "128M"; })
+            (serviceOneshotDefaults { })
+            {
+              Type = "oneshot";
+              User = "root";
+              StateDirectory = "mail-relay-canary";
+              StateDirectoryMode = "0755";
+              TimeoutStartSec = "5min";
+            }
+          ];
+          script = ''
+            FROM="${cfg.canary.fromAddress}" \
+            RCPT="${cfg.canary.recipient}" \
+            SMTP_PORT=${toString ports.mail-relay} \
+            MYORIGIN="${hostName}.${domain}" \
+            WAIT_SECONDS=90 \
+            exec ${pkgs.bash}/bin/bash ${../../../scripts/mail-relay-canary.sh}
+          '';
+        };
+
+        systemd.timers.mail-relay-canary = lib.mkIf cfg.canary.enable {
+          description = "One canary mail through the relay every week";
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnCalendar = cfg.canary.calendar;
+            Persistent = true;
+            RandomizedDelaySec = "30min";
+          };
+        };
+
         systemd.tmpfiles.rules = [ (mkStateDir textfileDir "1777" "nobody" "nogroup") ];
 
         # Service-integration registry entry: the three Gatus checks (SMTP
@@ -422,6 +515,27 @@ _: {
                   "[BODY] == pat(*mail_relay_credential_placeholder*)"
                 ];
                 alert = "Mail Relay Queue check failed, one of two causes. (1) Scrape timeout: the node_exporter /metrics scrape outran its 15s budget during an I/O storm and the relay itself is fine; confirm from journalctl -u mail-relay-metrics (queue=0 means healthy) and node_exporter broken-pipe lines, then re-check once the storm is over. (2) Queue really backed up: sends are deferring (go-live: sops mail_relay_password is still the PLACEHOLDER and/or larsartmann.cloud is not yet verified in Resend; live: provider rejecting; check mailq + journalctl -u postfix -n 50 for the remote server reply).";
+              }
+            ]
+            ++ lib.optionals cfg.canary.enable [
+              {
+                # Fourth layer (2026-12-26): the weekly canary. The bounce
+                # rule pages only when something is sent, so a relay with no
+                # organic traffic stayed silent while broken (no accepted
+                # send from 2026-11-22 on and nothing red). The staleness
+                # gauge fails this check once a canary ran and none was
+                # accepted within canary.maxAgeSeconds.
+                name = "Mail Relay Canary";
+                group = "Infrastructure";
+                url = "http://localhost:${toString config.services.prometheus.exporters.node.port}/metrics";
+                interval = "5m";
+                client.timeout = "15s";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*mail_relay_canary_stale 0*)"
+                  "[BODY] == pat(*mail_relay_canary_last_run_epoch*)"
+                ];
+                alert = "Mail Relay Canary check failed: the weekly canary was not accepted by the relay, or the collector that reads its state stopped. Check: cat /var/lib/mail-relay-canary/last-verdict /var/lib/mail-relay-canary/last-detail (the relay's own answer), journalctl -u mail-relay-canary -n 30, journalctl -u postfix -n 50, then docs/services/mail-relay.md. A red check before any canary ran is the collector: journalctl -u mail-relay-metrics -n 20";
               }
             ];
           };
