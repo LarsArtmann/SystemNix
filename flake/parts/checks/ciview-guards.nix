@@ -115,7 +115,9 @@
           host = inputs.self.nixosConfigurations.evo-x2.config;
           cfg = host.services.ciview;
           script = lib.head host.systemd.services.ciview.serviceConfig.ExecStartPre;
-          mint = lib.head host.systemd.services.forgejo-ciview-token.serviceConfig.ExecStart;
+          # The mint script runs through the unit script NixOS renders for
+          # the token unit; its wrapper names the script by its store path.
+          mintWrapper = host.systemd.services.forgejo-ciview-token.serviceConfig.ExecStart;
         in
         pkgs.runCommand "ciview-config-script"
           {
@@ -214,8 +216,11 @@
 
           # The token travels in a header file in both scripts, never as a
           # word on a command line.
+          mint_wrapper=$(printf '%s' "${mintWrapper}" | tr -d ' ')
+          mint=$(grep 'forgejo-ciview-token/bin/forgejo-ciview-token$' "$mint_wrapper" | head -n 1 || true)
+          [ -n "$mint" ] || fail "the token unit no longer starts the mint script forgejo-ciview-token: move this check with it"
           grep -q -- '-H @"$header"' "${script}" || fail "the rendering script no longer passes the token in a header file"
-          grep -q -- '-H @"$PROBE_HEADER"' "${mint}" || fail "the mint script no longer passes the token in a header file"
+          grep -q -- '-H @"$PROBE_HEADER"' "$mint" || fail "the mint script no longer passes the token in a header file"
 
           # 1. A forge that lists the organizations of the owner.
           start_forge serve
@@ -223,10 +228,10 @@
           "$work/script" > "$work/log" 2>&1 || { cat "$work/log"; fail "the script refused a forge that lists the organizations of the owner"; }
           conf="$work/out/ciview.toml"
           grep -Fxq 'users = [ "${host.users.primaryUser}" ]' "$conf" || fail "the configuration no longer lists the owner"
-          grep -Fxq "token_file = $work/token" "$conf" || fail "the configuration no longer names the token file the viewer reads"
-          grep -Fxq "base_url = $forge_url" "$conf" || fail "the configuration no longer names the forge the script asked"
+          grep -Fxq "token_file = \"$work/token\"" "$conf" || fail "the configuration no longer names the token file the viewer reads (as a quoted TOML string)"
+          grep -Fxq "base_url = \"$forge_url\"" "$conf" || fail "the configuration no longer names the forge the script asked (as a quoted TOML string)"
           grep -Fxq "history_runs = ${toString cfg.historyRuns}" "$conf" || fail "the configuration no longer carries historyRuns"
-          grep -Fxq "refresh_interval = ${cfg.refreshInterval}" "$conf" || fail "the configuration no longer carries refreshInterval"
+          grep -Fxq "refresh_interval = \"${cfg.refreshInterval}\"" "$conf" || fail "the configuration no longer carries refreshInterval"
           orgs_line=$(grep '^orgs = ' "$conf" || true)
           [ "$(printf '%s' "$orgs_line" | tr ',' '\n' | wc -l)" -eq 52 ] || fail "expected the 52 organizations of two pages, got: $orgs_line"
           printf '%s' "$orgs_line" | grep -q '"org-001"' || fail "the first organization of the listing is missing"
