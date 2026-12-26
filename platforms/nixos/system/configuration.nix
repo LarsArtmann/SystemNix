@@ -1513,6 +1513,12 @@ in
       # parca.home.lan. The server's state is the hot-db "parca" subvolume
       # (entries above). Runbook: docs/services/parca.md.
       parca.enable = true;
+      # CI View: one page with the Actions workflows of every repository of
+      # the owner on Forgejo and how their last runs went, at
+      # ciview.home.lan. It reads the forge with a read-only token of the
+      # owner, which forgejo-ciview-token.service mints and delivers, and
+      # keeps what it read in memory. Runbook: docs/services/ciview.md.
+      ciview.enable = true;
       # Hydra CI builds the repositories listed here from their Forgejo
       # mirrors and reports each build back to Forgejo as a commit status,
       # at hydra.home.lan. The lint jobset keeps SystemNix's static checks
