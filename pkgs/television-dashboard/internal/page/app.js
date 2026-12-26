@@ -375,7 +375,26 @@
 
   window.addEventListener("resize", reportTheCut);
 
+  var lastSnapshot = Date.now();
+  var streamBegan = Date.now();
   var source = listen();
+
+  /* A stream can die without the browser saying so: it can wait for an
+     answer that never comes, or hold a connection that carries nothing
+     anymore. Every five seconds the page looks: a stream that is not open
+     for fifteen seconds, or open without a snapshot for two minutes, is
+     replaced by a new one. */
+  setInterval(function () {
+    var now = Date.now();
+    var stuck =
+      source.readyState !== EventSource.OPEN
+        ? now - streamBegan > 15000
+        : now - lastSnapshot > 120000;
+    if (stuck) {
+      source.close();
+      source = listen();
+    }
+  }, 5000);
 
   /* The service is deployed again while this page stays open for days: the
      files it was loaded from are then older than the ones served. The page
@@ -404,7 +423,9 @@
 
   function listen() {
     var stream = new EventSource("/events");
+    streamBegan = Date.now();
     stream.addEventListener("snapshot", function (event) {
+      lastSnapshot = Date.now();
       render(JSON.parse(event.data));
     });
     stream.onerror = function () {
