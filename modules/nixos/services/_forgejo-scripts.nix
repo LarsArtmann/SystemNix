@@ -2648,18 +2648,19 @@ in
   };
 
   # Installed by forgejo-ciview-token's "+"-prefixed ExecStartPost (the
-  # hermes idiom above): the staged token as ciview:ciview 0400 in /run.
+  # hermes idiom above): the staged token as the ciview service user, 0400,
+  # at the path services.ciview.tokenFile names (ciview.nix owns it).
   civiewForgejoTokenDeliver = pkgs.writeShellApplication {
     name = "forgejo-ciview-token-deliver";
     runtimeInputs = [ pkgs.coreutils ];
     text = ''
       set -euo pipefail
       install \
-        -o ciview \
-        -g ciview \
+        -o ${civiewCfg.user or "ciview"} \
+        -g ${civiewCfg.group or "ciview"} \
         -m 0400 \
         ${stateDir}/ciview.token \
-        /run/ciview-forgejo-token
+        ${civiewCfg.tokenFile or "/run/ciview-forgejo-token"}
     '';
   };
 
