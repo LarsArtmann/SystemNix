@@ -2,7 +2,7 @@
 # Fixture test for the drive-paperless ingest pipeline + the google-sync
 # config-check go-live gate.
 #
-# Usage: test-drive-paperless.sh <ingest-main> <ingest-batch1> <ingest-cap1> <google-sync-config-check>
+# Usage: test-drive-paperless.sh <ingest-main> <ingest-batch1> <ingest-cap1> <ingest-images1> <google-sync-config-check>
 #
 # The three ingest variants are the REAL rendered wrappers (writeShellApplication,
 # lint already ran at build time) with (a) the curl wrapper-PATH entry
@@ -29,6 +29,10 @@
 #      x-api-key + ISO fileCreatedAt/fileModifiedAt + filename, doc still
 #      goes to paperless, journal idempotence, immich failure injection
 #      fails the run
+#   7d Immich ping dead: the preflight fails the WHOLE run (exit 1, the
+#      one-pipeline message, no other API call, no last_success)
+#   7e journal miss + Immich status=duplicate (HTTP 200): the re-sent file
+#      is journaled and counted, the run stays green
 #   8  PLACEHOLDER immich key rejected with the runbook pointer
 set -euo pipefail
 
@@ -80,7 +84,13 @@ if [[ "$*" == *"/api/assets"* ]] && [[ "$*" == *"-X POST"* ]]; then
   n="$(cat "${CURL_COUNTER:?stub curl needs CURL_COUNTER}" 2>/dev/null || echo 100)"
   n=$((n + 1))
   echo "$n" >"$CURL_COUNTER"
-  printf '{"id": "asset-%d", "status": "created"}\n' "$n"
+  # A byte-identical re-upload is answered by the real Immich with HTTP 200
+  # and status=duplicate; the leg asks for that answer with CURL_ASSETS_DUPLICATE.
+  if [ -n "${CURL_ASSETS_DUPLICATE:-}" ]; then
+    printf '{"id": "asset-%d", "status": "duplicate"}\n' "$n"
+  else
+    printf '{"id": "asset-%d", "status": "created"}\n' "$n"
+  fi
   exit 0
 fi
 if [[ "$*" == *"/api/users/me"* ]]; then
@@ -88,6 +98,11 @@ if [[ "$*" == *"/api/users/me"* ]]; then
   exit 0
 fi
 if [[ "$*" == *"/api/server/ping"* ]]; then
+  # A dead Immich: curl's own exit 7 (connection refused) and no body.
+  if [ -n "${CURL_FAIL_PING:-}" ]; then
+    echo "stub curl: injected ping failure" >&2
+    exit 7
+  fi
   printf 'pong\n'
   exit 0
 fi
@@ -109,6 +124,7 @@ sed -i "1s|.*|#!$(command -v bash)|" "$stub/bin/curl"
 
 docs_uploaded() { grep -c 'ARG \[http://127.0.0.1:1/api/documents/post_document/\]' "$log" 2>/dev/null || true; }
 assets_uploaded() { grep -c 'ARG \[http://127.0.0.1:1/api/assets\]' "$log" 2>/dev/null || true; }
+calls_logged() { grep -c 'INV BEGIN' "$log" 2>/dev/null || true; }
 reset_log() { : >"$log"; }
 
 # prep <script> <out>: PATH-stub + source-path rewrite onto scratch
