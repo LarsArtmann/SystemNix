@@ -278,6 +278,7 @@
             # listing): an empty list, which the binary accepts.
             stop_forge
             start_forge none
+            render_script
             "$work/script" > "$work/none.log" 2>&1 || { cat "$work/none.log"; fail "the script refused an owner without organizations"; }
             grep -Eqx 'orgs = \[ *\]' "$conf" || { cat "$work/none.log"; fail "an owner without organizations did not get an empty list: $(grep '^orgs = ' "$conf")"; }
 
