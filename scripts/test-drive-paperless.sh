@@ -389,7 +389,7 @@ out="$(env DRIVE_PAPERLESS_URL="http://127.0.0.1:1" DRIVE_PAPERLESS_TOKEN=t \
   DRIVE_PAPERLESS_STATE="$state7d" IMMICH_URL="http://127.0.0.1:1" IMMICH_API_KEY=t \
   CURL_LOG="$log" CURL_COUNTER="$counter" CURL_ASSETS_DUPLICATE=1 \
   bash "$scratch/images1.sh" 2>&1)" || fail "leg7e: a duplicate answer (HTTP 200) must not fail the run: $out"
-echo "$out" | grep -q 'uploaded=1 (docs=0 images=1) failed=0 ' || fail "leg7e: the journaled-missed photo must be re-sent and counted once, got: $out"
+echo "$out" | grep -q 'uploaded=1 (docs=0 images=1) failed=0 ' || fail "leg7e: the journal-missed photo must be re-sent and counted once, got: $out"
 [ "$(assets_uploaded)" -eq 1 ] || fail "leg7e: exactly the missed photo is re-sent, got $(assets_uploaded)"
 grep -q 'ARG \[assetData=@'"$mirror_img"'/photo.jpg\]' "$log" || fail "leg7e: photo.jpg must be re-sent after the journal miss"
 [ "$(docs_uploaded)" -eq 0 ] || fail "leg7e: no doc is re-sent"
