@@ -23,11 +23,14 @@ Quota board (every 30 s) ─────────┘                         
   it to every open page over one event stream. No WebSocket, no subscription.
 - **Keeps the last good picture.** A service that stops answering leaves its
   last answer on the screen and a line under the figures saying so.
-- **Follows a deploy.** A television keeps the page open for days. The page
-  carries the version of its files (one meta, filled in by the service) and
-  asks for the version served each time its stream comes back, which a
-  restart of the service makes it do; another version and it loads itself
-  again.
+- **Follows a deploy, and keeps its stream alive.** A television keeps the
+  page open for days. The page carries the version of its files (one meta,
+  filled in by the service) and asks for the version served each time its
+  stream opens again; another version and it loads itself again. The stream
+  does not depend on the browser alone: behind a proxy, a 502 while the
+  service starts again closes it for good in the browser, so the page opens
+  a new one three seconds later, and it replaces a stream that is not open
+  for fifteen seconds or open without a snapshot for two minutes.
 - **Presses only what the layout allows.** Each button route checks that the
   request comes from the page's own origin and names an entity the layout
   lists; nothing else reaches Home Assistant.
