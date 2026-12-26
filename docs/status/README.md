@@ -1,3 +1,9 @@
+## Television dashboard: the AI agents block is live and the page keeps its stream alive; the set still shows the dead page of the 25th
+
+Report: [./2026-12-26_15-06_television-dashboard-ai-agents-block-live-page-keeps-its-stream-alive-set-still-on-the-dead-page-of-the-25th-full-status-self-review.md](./2026-12-26_15-06_television-dashboard-ai-agents-block-live-page-keeps-its-stream-alive-set-still-on-the-dead-page-of-the-25th-full-status-self-review.md)
+
+Written on the owner's prompt (a full status with sections a to g, a self-review, then wait) at 15:06 on `402a1915c`, by the interactive session on the AI agents block of the television's dashboard (interrupted and resumed nine times). Its state at 15:06: the block is live since generation 1088 and the stream fix since 1089; the set is off and out of reach and shows the page that died on 2026-12-25 at 11:10:51; a one-shot user unit loads the page once when the set answers; two queue rows and four library rows came out of the report.
+
 ## Television, the apply path proven: the VM test is green on master's own commit and three defects of the apply script are fixed with it; everything of the session is live as generation 1090, the three fixes are not deployed; a watcher of this session fired a deploy by mistake, and the test took eighteen runs to its first green
 
 Report: [2026-12-26_14-00_television-apply-path-proven-vm-test-green-on-master-three-defects-of-the-apply-script-fixed-session-live-as-1090-fixes-not-deployed-watcher-fired-a-deploy-by-mistake-eighteen-runs-to-green-full-status-self-review.md](./2026-12-26_14-00_television-apply-path-proven-vm-test-green-on-master-three-defects-of-the-apply-script-fixed-session-live-as-1090-fixes-not-deployed-watcher-fired-a-deploy-by-mistake-eighteen-runs-to-green-full-status-self-review.md)
