@@ -68,6 +68,9 @@
               api.ExecStart == "${cfg.package}/opt/ciview/ciview"
             ) "the viewer no longer starts the binary of its package"
             + pin (lib.length api.ExecStartPre == 1) "the viewer must render its configuration in exactly one ExecStartPre"
+            + pin (
+              unit.wantedBy == [ "late-applications.target" ]
+            ) "the viewer must be wanted by late-applications.target: it orders itself after Forgejo, and on multi-user.target it drags Forgejo's readiness wait into the boot transaction"
             + pin (api.IPAddressDeny == "any") "the viewer lost IPAddressDeny=any: its address filter admits everything"
             + pin (
               api.IPAddressAllow == [ "localhost" ] ++ lib.optional (lanIP != null) lanIP
@@ -126,6 +129,10 @@
               pkgs.jq
               pkgs.python3
             ];
+            # The sandbox points SSL_CERT_FILE at a file that does not exist;
+            # the binary builds its HTTP client with a verifier whatever the
+            # scheme of the forge, and refuses to start without a bundle.
+            SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
           }
           ''
           set -euo pipefail
@@ -201,15 +208,16 @@
           # The script carries the forge URL, the output and the token path of
           # the host; the stand-in has its own.
           render_script() {
+            # writeShellApplication indents the text it wraps.
             sed \
-              -e "s|^forgejo_url=.*|forgejo_url=$forge_url|" \
-              -e "s|^out=.*|out=$work/out/ciview.toml|" \
-              -e "s|^token_file=.*|token_file=$work/token|" \
+              -e "s|^[[:space:]]*forgejo_url=.*|forgejo_url=$forge_url|" \
+              -e "s|^[[:space:]]*out=.*|out=$work/out/ciview.toml|" \
+              -e "s|^[[:space:]]*token_file=.*|token_file=$work/token|" \
               "${script}" > "$work/script"
             chmod +x "$work/script"
-            grep -q "^forgejo_url=http://127.0.0.1:" "$work/script" || fail "the script no longer names its forge in a forgejo_url= line: move this check with it"
-            grep -q "^out=$work/out/ciview.toml$" "$work/script" || fail "the script no longer names its output in an out= line: move this check with it"
-            grep -q "^token_file=$work/token$" "$work/script" || fail "the script no longer names the token in a token_file= line: move this check with it"
+            grep -q "^[[:space:]]*forgejo_url=http://127.0.0.1:" "$work/script" || fail "the script no longer names its forge in a forgejo_url= line: move this check with it"
+            grep -q "^[[:space:]]*out=$work/out/ciview.toml$" "$work/script" || fail "the script no longer names its output in an out= line: move this check with it"
+            grep -q "^[[:space:]]*token_file=$work/token$" "$work/script" || fail "the script no longer names the token in a token_file= line: move this check with it"
           }
 
           mkdir -p "$work/out"
@@ -233,7 +241,7 @@
           grep -Fxq "history_runs = ${toString cfg.historyRuns}" "$conf" || fail "the configuration no longer carries historyRuns"
           grep -Fxq "refresh_interval = \"${cfg.refreshInterval}\"" "$conf" || fail "the configuration no longer carries refreshInterval"
           orgs_line=$(grep '^orgs = ' "$conf" || true)
-          [ "$(printf '%s' "$orgs_line" | tr ',' '\n' | wc -l)" -eq 52 ] || fail "expected the 52 organizations of two pages, got: $orgs_line"
+          [ "$(printf '%s' "$orgs_line" | grep -o '"org-' | wc -l)" -eq 52 ] || fail "expected the 52 organizations of two pages, got: $orgs_line"
           printf '%s' "$orgs_line" | grep -q '"org-001"' || fail "the first organization of the listing is missing"
           printf '%s' "$orgs_line" | grep -q '"org-052"' || fail "the second page of the listing is missing"
           grep -q 'organizations of the owner' "$work/log" || fail "the script no longer says what it wrote"
