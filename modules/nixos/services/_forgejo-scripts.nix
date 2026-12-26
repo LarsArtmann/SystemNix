@@ -2606,17 +2606,25 @@ in
 
       NEED_MINT=1
       if [ -s "$STAGED_TOKEN_FILE" ]; then
+        # The token goes into a header file, never onto a command line: a
+        # header word would be the argv of the curl process, readable by
+        # every local user for the life of the probe.
         CANDIDATE=$(cat "$STAGED_TOKEN_FILE")
+        PROBE_HEADER=$(mktemp)
+        trap 'rm -f "$PROBE_HEADER"' EXIT
+        printf 'Authorization: token %s\n' "$CANDIDATE" > "$PROBE_HEADER"
         if [ "$MARKER_SCOPE" != "$WANT_SCOPE" ]; then
           echo "Existing token scope is ''${MARKER_SCOPE:-UNSET}, want '$WANT_SCOPE'; regenerating"
-        elif curl -sf --connect-timeout 3 --max-time 10 \
-          -H "Authorization: token $CANDIDATE" \
+        elif curl -fs --connect-timeout 3 --max-time 10 \
+          -H @"$PROBE_HEADER" \
           "${forgejoUrl}/api/v1/user/repos?limit=1" >/dev/null 2>&1; then
           echo "Existing ciview token still valid ($WANT_SCOPE)"
           NEED_MINT=0
         else
           echo "Existing token invalid; regenerating"
         fi
+        rm -f "$PROBE_HEADER"
+        trap - EXIT
       fi
 
       if [ "$NEED_MINT" -eq 1 ]; then
