@@ -1,3 +1,9 @@
+## touchbase and business-networking are services of the flake and live as generation 1091; the landing took fourteen hours on a moving trunk, and the deploy's one new failure is the CV render smoke
+
+Report: [2026-12-27_00-32_touchbase-and-business-networking-live-as-generation-1091-landing-took-fourteen-hours-on-a-moving-trunk-deploys-one-new-failure-is-the-cv-render-smoke-full-status-self-review.md](./2026-12-27_00-32_touchbase-and-business-networking-live-as-generation-1091-landing-took-fourteen-hours-on-a-moving-trunk-deploys-one-new-failure-is-the-cv-render-smoke-full-status-self-review.md)
+
+Written on the owner's prompt (a full status with sections a to g, a self-review, then wait) at 00:32 on `88fb68586`, by the interactive session on the two services the owner chose out of his repositories (interrupted and resumed twice, both cuts for length). Its state at 00:32: `d66328147` and its close-out `8c6c46433` are on master, generation 1091 has run the two services on evo-x2 since 16:27 (the dashboard behind `bn.home.lan`, the daemon in its dry run), the deploy ended `rc=3` on the CV render smoke as its one new failure, and the landing tools of the session (`land3.py`, the conflict rules, the stamp derivation) wait to become files of the tree.
+
 ## Television dashboard: the AI agents block is live and the page keeps its stream alive; the set still shows the dead page of the 25th
 
 Report: [./2026-12-26_15-06_television-dashboard-ai-agents-block-live-page-keeps-its-stream-alive-set-still-on-the-dead-page-of-the-25th-full-status-self-review.md](./2026-12-26_15-06_television-dashboard-ai-agents-block-live-page-keeps-its-stream-alive-set-still-on-the-dead-page-of-the-25th-full-status-self-review.md)
