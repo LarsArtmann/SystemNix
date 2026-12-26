@@ -47,6 +47,8 @@ Among the lines it prints is the proof of the boot, `ran this boot`: `/tmp` of t
 nix run .#television -- --check | grep -E 'ran this boot|shebang|last run'
 ```
 
+**What proves the script (since 2026-12-26).** Legs 20 to 22 of [tests/test-television-hook-vm.nix](../../tests/test-television-hook-vm.nix) run it over ssh against a stand-in of the set in a virtual machine: the compare names what is stale and writes nothing (exit 1), the apply puts the files there, trims a key given by hand, asks for the blocked updates, starts the hook the way the boot does and reads every fact `ok`, and after it the compare is quiet and a second apply changes nothing. The script pins the host key of the real set, so the stand-in's ssh server presents a key made for the test and the legs run a second build of the package whose pin is that key. The stand-in is a system of this tree with the set's BusyBox tools linked where the set keeps them and every session forced through the PATH of the set: it stands for the script's sessions, not for the set's own ssh server, its real service client or its browser. Before these legs the only proofs were the applies on the set.
+
 ## Kept true from evo-x2
 
 `services.television-hook` (on evo-x2) runs the same comparison every ten minutes (`television-hook.service`, started by `television-hook.timer`). The unit needs nothing of this host but the owner's key: it runs under a user that exists for the length of the run, and PID 1 hands it the two halves of the key as its credentials (`LoadCredential`) before it starts; the unit never reads under `/home`.
@@ -160,6 +162,7 @@ The television wakes with its remote or with LG's "Turn on via Wi-Fi" (magic pac
 - **The hook watch of the running generation undoes a newer hook put on the set by hand.** `nix run .#television` from a newer tree writes its hook, and ten minutes later the watch of the deployed generation finds the difference, applies its own (older) hook and reads the set as equal again (2026-12-23, 01:58:12): a change to the hook reaches the set for good with the deploy that carries it.
 - **`luna://com.webos.applicationManager/close` closes nothing by app id** (`no app matched by pid` for `id` and for `processId`); `closeByAppId` with an `id` does.
 - **`certutil -L -n <name>` prints no certificate.** The PEM form a fingerprint is read from needs `-a`: `certutil -L -a -n <name> | openssl x509 -noout -fingerprint -sha256`. And `certutil -A` with a certificate the database already holds under another name exits 0 and adds nothing.
+- **The label of a fingerprint is the spelling of the tool, not the answer.** `openssl x509 -fingerprint -sha256` prints `SHA256 Fingerprint=` up to OpenSSL 3.4 and `sha256 Fingerprint=` from 3.5 on, the bytes the same. The apply script stripped one spelling and read two equal certificates as different on a stand-in with the newer tool (2026-12-26); it strips the label whatever its case since, and the tool of the set is the older one.
 
 ## Related
 
