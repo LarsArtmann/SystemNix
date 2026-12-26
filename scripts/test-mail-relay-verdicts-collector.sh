@@ -118,6 +118,78 @@ OUT="$d5/textfile/mail-relay-verdicts.prom" TEXTFILE_DIR="$d5/textfile" STATE_DI
   bash "$COLLECTOR" >/dev/null 2>&1
 assert_eq "resume: sent_total 1" 1 "$(metric node_mail_relay_sent_total "$d5")"
 assert_eq "resume: bounced_total 1" 1 "$(metric node_mail_relay_bounced_total "$d5")"
+assert_eq "resume: a state file without the fifth field starts the NDR total at 0" 0 "$(metric node_mail_relay_ndr_rejected_total "$d5")"
+
+# ── case 6 (2026-12-26): a bounce's own NDR is not a second bounce ─────────
+# The live shape of 2026-12-24 05:01:05: the real bounce, postfix/bounce
+# naming the notification's queue id, qmgr entering that message with the
+# null sender, and the NDR's own relay line two seconds later.
+JOURNAL_FIXTURE="$(mktemp)"
+{
+  echo "$((NOW - 40)).000000 evo-x2 postfix/smtp[611]: AAA111: to=<a@b.c>, relay=smtp.resend.com[1.2.3.4]:587, delay=2.1, delays=0.04/0.04/1.8/0.28, tls=encrypt, dsn=5.0.0, status=bounced (host smtp.resend.com[1.2.3.4] said: 550 The artmann.tech domain is not verified. Please, add and verify your domain on https://resend.com/domains (in reply to end of DATA command))"
+  echo "$((NOW - 40)).000000 evo-x2 postfix/bounce[612]: AAA111: sender non-delivery notification: BBB222"
+  echo "$((NOW - 40)).000000 evo-x2 postfix/qmgr[613]: BBB222: from=<>, size=2956, nrcpt=1 (queue active)"
+  echo "$((NOW - 38)).000000 evo-x2 postfix/smtp[614]: BBB222: to=<x@y.z>, relay=smtp.resend.com[1.2.3.4]:587, delay=1.8, delays=0.01/0/1.7/0.12, tls=encrypt, dsn=5.0.0, status=bounced (host smtp.resend.com[1.2.3.4] said: 550 Invalid \`from\` field. The email address needs to follow the \`email@example.com\` or \`Name <email@example.com>\` format. (in reply to MAIL FROM command))"
+} >"$JOURNAL_FIXTURE"
+d6="$(run_case ndr "$JOURNAL_FIXTURE")"
+assert_eq "ndr: bounced_total counts the real bounce once" 1 "$(metric node_mail_relay_bounced_total "$d6")"
+assert_eq "ndr: the rejected NDR has its own counter" 1 "$(metric node_mail_relay_ndr_rejected_total "$d6")"
+assert_eq "ndr: rejection class stays the bounce's (1, domain-unverified)" 1 "$(metric node_mail_relay_last_rejection_class "$d6")"
+assert_eq "ndr: window holds one bounce" 1 "$(metric node_mail_relay_bounces_last_window "$d6")"
+assert_eq "ndr: last_outcome is the real bounce's" 1 "$(metric node_mail_relay_last_outcome "$d6")"
+assert_eq "ndr: state carries the NDR total in its fifth field" 1 "$(awk '{ print $5 }' "$d6/state/state")"
+assert_eq "ndr: scrape_errors 0" 0 "$(metric node_mail_relay_scrape_errors "$d6")"
+
+# ── case 7: the run boundary falls between a bounce and its NDR ─────────────
+# The previous run ended one second after the bounce and counted it; this run
+# reads the NDR's relay line alone. The fake honours --since, so the main read
+# sees one line and the null-sender read (a quarter of an hour further back)
+# still finds the qmgr line.
+d7="$(mktemp -d)"
+mkdir -p "$d7/textfile" "$d7/state"
+echo "0 1 0 $((NOW - 39)) 0" >"$d7/state/state"
+JOURNAL_FIXTURE="$d7/journal.fixture"
+{
+  echo "$((NOW - 40)).000000 evo-x2 postfix/smtp[711]: AAA111: to=<a@b.c>, relay=smtp.resend.com[1.2.3.4]:587, status=bounced (host said: 550 The artmann.tech domain is not verified)"
+  echo "$((NOW - 40)).000000 evo-x2 postfix/qmgr[712]: AAA111: from=<a@b.c>, size=729, nrcpt=1 (queue active)"
+  echo "$((NOW - 40)).000000 evo-x2 postfix/bounce[713]: AAA111: sender non-delivery notification: BBB222"
+  echo "$((NOW - 40)).000000 evo-x2 postfix/qmgr[714]: BBB222: from=<>, size=2956, nrcpt=1 (queue active)"
+  echo "$((NOW - 38)).000000 evo-x2 postfix/smtp[715]: BBB222: to=<x@y.z>, relay=smtp.resend.com[1.2.3.4]:587, status=bounced (host said: 550 Invalid \`from\` field)"
+} >"$JOURNAL_FIXTURE"
+cat >"$d7/journalctl" <<EOF
+#!/bin/sh
+# like run_case's fake, but it honours --since @N (the fixture lines from N on);
+# --until carries an @M of its own, so the argument AFTER --since is the one
+if [ "\$1" = "-n" ]; then exit 0; fi
+since=0
+prev=""
+for arg in "\$@"; do
+  if [ "\$prev" = "--since" ]; then since="\${arg#@}"; fi
+  prev="\$arg"
+done
+awk -v s="\$since" '\$1 >= s' "$JOURNAL_FIXTURE"
+EOF
+chmod +x "$d7/journalctl"
+OUT="$d7/textfile/mail-relay-verdicts.prom" TEXTFILE_DIR="$d7/textfile" STATE_DIR="$d7/state" \
+  THRESHOLD=1 WINDOW=3600 JOURNALCTL="$d7/journalctl" \
+  bash "$COLLECTOR" >/dev/null 2>&1
+assert_eq "boundary: the NDR's line is no bounce" 1 "$(metric node_mail_relay_bounced_total "$d7")"
+assert_eq "boundary: the NDR is counted once" 1 "$(metric node_mail_relay_ndr_rejected_total "$d7")"
+assert_eq "boundary: no bounce in this window" 0 "$(metric node_mail_relay_bounces_last_window "$d7")"
+assert_eq "boundary: no real traffic this run" 3 "$(metric node_mail_relay_last_outcome "$d7")"
+assert_eq "boundary: no rejection class this run" 0 "$(metric node_mail_relay_last_rejection_class "$d7")"
+
+# ── case 8: a bounce whose sender is not null is a bounce ──────────────────
+JOURNAL_FIXTURE="$(mktemp)"
+{
+  echo "$((NOW - 30)).000000 evo-x2 postfix/qmgr[811]: CCC333: from=<x@y.z>, size=900, nrcpt=1 (queue active)"
+  echo "$((NOW - 29)).000000 evo-x2 postfix/smtp[812]: CCC333: to=<a@b.c>, relay=smtp.resend.com[1.2.3.4]:587, status=bounced (host said: 550 no such user)"
+} >"$JOURNAL_FIXTURE"
+d8="$(run_case real-sender "$JOURNAL_FIXTURE")"
+assert_eq "real sender: counted as a bounce" 1 "$(metric node_mail_relay_bounced_total "$d8")"
+assert_eq "real sender: no NDR counted" 0 "$(metric node_mail_relay_ndr_rejected_total "$d8")"
+assert_eq "real sender: last_outcome bounced" 1 "$(metric node_mail_relay_last_outcome "$d8")"
+assert_eq "real sender: class 0 (other text)" 0 "$(metric node_mail_relay_last_rejection_class "$d8")"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures selftest assertion(s) failed" >&2

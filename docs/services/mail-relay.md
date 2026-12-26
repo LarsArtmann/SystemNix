@@ -117,7 +117,9 @@ vars, stored in its PostgreSQL. The polling task runs every 10 min by default
 - **No bounce notifications ever arrive**: by design — Resend rejects
   null-sender DSNs (`MAIL FROM <>` → `550 Invalid from field`, live
   2026-09-06), so postfix's NDRs are discarded. No loop, but failed sends are
-  visible ONLY in `journalctl -u postfix`.
+  visible ONLY in `journalctl -u postfix`. Since 2026-12-26 (in tree, live
+  from the next deploy) the verdicts collector counts those rejected NDRs
+  under `node_mail_relay_ndr_rejected_total` and no longer as bounces.
 - **Everything defers (`mailq` non-empty, `status=deferred`)**: credential still
   the PLACEHOLDER, or provider rejects the from-domain. Upstream 4xx/5xx lines
   land in `journalctl -u postfix`.
@@ -155,7 +157,8 @@ vars, stored in its PostgreSQL. The polling task runs every 10 min by default
   postfix-user `mail-relay-metrics` unit writing `mail-relay.prom`; one
   owner per file) folds relay-hop `postfix/smtp` journal verdicts into
   `node_mail_relay_{sent,bounced,deferred}_total`, rejection classes, and
-  the held-queue gauge. Born from the 2026-11-11 Resend outage: every
+  the rolling rejection window (its held-queue leg was removed 2026-11-16:
+  queue depth is `mail-relay-metrics`' concern). Born from the 2026-11-11 Resend outage: every
   outbound application mail bounced `550 domain not verified` for hours
   while the pipeline recorded success at the client 250 hop (3 recruiter
   pairs burned). Pages via SigNoz "Outbound Mail Bounced at Relay"
@@ -165,6 +168,41 @@ vars, stored in its PostgreSQL. The polling task runs every 10 min by default
   non-delivery` for ledger pairs the bounce burned. Fixture selftest:
   `scripts/test-mail-relay-verdicts-collector.sh` +
   `mail-relay-verdicts-selftest` flake check.
+- **A null-sender relay line is not a bounce (2026-12-26, in tree, live from
+  the next deploy)**: postfix answers every relay bounce with a non-delivery
+  notification sent `from=<>`, the relay rejects that too, and its relay-hop
+  line looked like any other bounce. So `node_mail_relay_bounced_total`
+  counted every real bounce twice, and the NDR's class 3 (invalid-from)
+  overwrote the bounce's real class in the same run. The collector now reads
+  the qmgr lines of a run that saw a bounce (`<queue id>: from=<>,`), one
+  journal walk from a quarter of an hour before the window because a run
+  boundary can fall between a bounce and its NDR, and counts a null-sender
+  rejection under `node_mail_relay_ndr_rejected_total`. The bounce counter
+  therefore counts real mail only from that deploy on: its rate halves
+  against the series before it.
+- **Triage record 2026-12-26 (the bounce-only series since 2026-11-22)**:
+  every `status=bounced` line the journal holds since 2026-12-20 is one real
+  mail and its NDR. The real one is from `applications@artmann.tech` (the CV
+  pipeline's public sender) to a recruiter address and reads `550 The
+  artmann.tech domain is not verified`; two seconds later `postfix/bounce`
+  names the NDR's queue id, qmgr enters it `from=<>`, and the relay rejects
+  it `550 Invalid from field` at MAIL FROM. Five real bounces in that window
+  (2026-12-24 05:01 to 2026-12-25 18:23), four of them job applications; the
+  counter rose by 2 for each (2186 to 2196), so the +40 over the 14 days
+  before 2026-12-22 were 20 real bounces, which is why every daily delta was
+  even. The class gauge read 3 after each of the five and never 1 (SigNoz,
+  ten points). The rule "Outbound Mail Bounced at Relay" fired on the
+  2026-12-24 05:01 bounce (`alert.count` 1 at its 05:05 and 05:10
+  evaluations in SigNoz's own journal; `state: inactive` an hour later is
+  the fired-and-resolved state); evaluations before 2026-12-21 are outside
+  the journal retention, so their firing is inferred from the unchanged rule
+  and not read, and a Discord delivery is not logged there at all. Decision:
+  sending is broken for every sender on artmann.tech and the rejections are
+  not wanted. The domain still carries Resend's records (DKIM
+  `resend._domainkey`, the `send` and `rsend` CNAMEs, read 2026-12-26), so
+  the missing verification sits on Resend's side: resend.com → Domains →
+  artmann.tech → Verify (the owner's step), then `cv misroute --reason
+  non-delivery` for the applications the bounces burned.
 
 **Verification**: `tests/test-mail-relay.nix` (VM: loopback-only listener, null-client
 config, sender+recipient rewrite E2E, collector fail-closed) and

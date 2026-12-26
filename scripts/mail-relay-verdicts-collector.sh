@@ -15,6 +15,13 @@
 #
 #   node_mail_relay_sent_total            cumulative relay-accepted sends (state file)
 #   node_mail_relay_bounced_total         cumulative relay rejections (state file)
+#                                         of real mail; a null-sender message
+#                                         (a bounce's own non-delivery
+#                                         notification) is NOT a bounce
+#   node_mail_relay_ndr_rejected_total    cumulative relay rejections of
+#                                         null-sender messages (state file):
+#                                         senders are never told of those
+#                                         bounces (Resend refuses MAIL FROM <>)
 #   node_mail_relay_deferred_total        cumulative deferred (transient) relay attempts
 #   node_mail_relay_bounces_last_window   rejections inside the rolling window
 #   node_mail_relay_bounce_over_threshold 1|0 — window rejections >= THRESHOLD
@@ -35,6 +42,15 @@
 #                                         EACCES and held scrape_errors at 1
 #                                         permanently, masking real scrape
 #                                         failures)
+#
+# Why null-sender lines are told apart (2026-12-26, read live 2026-12-24
+# 05:01:05): postfix answers every relay bounce with a non-delivery
+# notification sent as `from=<>`, the relay rejects that too (`550 Invalid
+# from field`), and its relay-hop line looks like any other bounce. So each
+# real bounce counted twice, and the NDR's class 3 (invalid-from) overwrote
+# the bounce's real class in the same run: five bounces of 2026-12-24/25 read
+# class 3 in SigNoz and never class 1. qmgr logs the envelope sender when a
+# message enters the queue; those lines name the null senders.
 #
 # Configuration via environment:
 #   OUT         destination .prom path (atomic via mktemp+mv)
@@ -60,7 +76,8 @@ STATE="$STATE_DIR/state"
 STATE_TMP="$(mktemp)"
 EVENTS=""
 WINDOW_TMP=""
-trap 'rm -f "$TMP" "$STATE_TMP" "$EVENTS" "$WINDOW_TMP"' EXIT
+NULL_SENDERS=""
+trap 'rm -f "$TMP" "$STATE_TMP" "$EVENTS" "$WINDOW_TMP" "$NULL_SENDERS"' EXIT
 
 NOW="$(date +%s)"
 
@@ -68,6 +85,7 @@ scrape_errors=0
 sent_delta=0
 bounced_delta=0
 deferred_delta=0
+ndr_delta=0
 last_outcome=3 # 3 = no relay traffic observed this run
 last_class=0
 last_bounce_epoch=0
@@ -77,15 +95,19 @@ last_bounce_epoch=0
 # history into one giant delta (the usb-flap first-run precedent).
 since=0
 if [ -f "$STATE" ]; then
-  read -r sent_total bounced_total deferred_total since <"$STATE" 2>/dev/null || true
+  # The fifth field (null-sender rejections) is absent in a state file of
+  # an earlier collector: it then starts at 0.
+  read -r sent_total bounced_total deferred_total since ndr_total <"$STATE" 2>/dev/null || true
   sent_total="${sent_total:-0}"
   bounced_total="${bounced_total:-0}"
   deferred_total="${deferred_total:-0}"
   since="${since:-0}"
+  ndr_total="${ndr_total:-0}"
 else
   sent_total=0
   bounced_total=0
   deferred_total=0
+  ndr_total=0
   since=$((NOW - 900))
 fi
 
@@ -98,6 +120,18 @@ WINDOW_TMP="$(mktemp)"
 # healthy, not an error.
 "$JOURNALCTL" -u postfix --output=short-unix --since "@$since" --until "@$NOW" 2>/dev/null |
   grep -E 'postfix/smtp\[[0-9]+\]: .*\[[0-9.]+\]:[0-9]+.*status=' >"$EVENTS" || true
+# Null-sender queue ids: the messages postfix entered the queue with `from=<>`
+# (a bounce's own non-delivery notification, any other DSN). Their relay
+# lines are rejections of notifications, not of mail anyone sent. One extra
+# journal walk, only in a run that saw a bounce, from a quarter of an hour
+# before the window: the NDR follows its bounce by seconds, and a run
+# boundary can fall between the two lines.
+NULL_SENDERS="$(mktemp)"
+if grep -q 'status=bounced' "$EVENTS"; then
+  lookback=$((since > 900 ? since - 900 : 0))
+  "$JOURNALCTL" -u postfix --output=short-unix --since "@$lookback" --until "@$NOW" 2>/dev/null |
+    awk '$3 ~ /^postfix\/qmgr\[[0-9]+\]:$/ && $4 ~ /^[0-9A-Z]+:$/ && $5 == "from=<>," { print substr($4, 1, length($4) - 1) }' >"$NULL_SENDERS" || true
+fi
 # Fail-closed probe: journalctl itself must still answer.
 if ! "$JOURNALCTL" -u postfix -n 1 >/dev/null 2>&1; then
   scrape_errors=1
@@ -116,6 +150,12 @@ while IFS= read -r line; do
     last_outcome=0
     ;;
   *'status=bounced'*)
+    qid="$(printf '%s\n' "$line" | awk '{ print $4 }')"
+    qid="${qid%:}"
+    if [ -n "$qid" ] && grep -qxF -- "$qid" "$NULL_SENDERS" 2>/dev/null; then
+      ndr_delta=$((ndr_delta + 1))
+      continue
+    fi
     bounced_delta=$((bounced_delta + 1))
     last_outcome=1
     last_bounce_epoch="$epoch"
@@ -153,14 +193,18 @@ over=0
 sent_total=$((sent_total + sent_delta))
 bounced_total=$((bounced_total + bounced_delta))
 deferred_total=$((deferred_total + deferred_delta))
+ndr_total=$((ndr_total + ndr_delta))
 
 {
   echo "# HELP node_mail_relay_sent_total Relay-accepted (status=sent) outbound transactions, cumulative across boots (state-persisted)"
   echo "# TYPE node_mail_relay_sent_total counter"
   echo "node_mail_relay_sent_total $sent_total"
-  echo "# HELP node_mail_relay_bounced_total Relay-rejected (status=bounced) outbound transactions, cumulative (the 2026-11-11 domain-unverified outage class)"
+  echo "# HELP node_mail_relay_bounced_total Relay-rejected (status=bounced) outbound transactions of real mail, cumulative (the 2026-11-11 domain-unverified outage class); a null-sender message's rejection is not counted here (node_mail_relay_ndr_rejected_total)"
   echo "# TYPE node_mail_relay_bounced_total counter"
   echo "node_mail_relay_bounced_total $bounced_total"
+  echo "# HELP node_mail_relay_ndr_rejected_total Null-sender messages (a bounce's own non-delivery notification) the relay rejected, cumulative: those senders are never told of the bounce"
+  echo "# TYPE node_mail_relay_ndr_rejected_total counter"
+  echo "node_mail_relay_ndr_rejected_total $ndr_total"
   echo "# HELP node_mail_relay_deferred_total Deferred (transient) relay attempts, cumulative"
   echo "# TYPE node_mail_relay_deferred_total counter"
   echo "node_mail_relay_deferred_total $deferred_total"
@@ -184,5 +228,5 @@ deferred_total=$((deferred_total + deferred_delta))
   echo "node_mail_relay_scrape_errors $scrape_errors"
 } >"$TMP"
 mv "$TMP" "$OUT"
-echo "$sent_total $bounced_total $deferred_total $NOW" >"$STATE_TMP"
+echo "$sent_total $bounced_total $deferred_total $NOW $ndr_total" >"$STATE_TMP"
 mv "$STATE_TMP" "$STATE"
