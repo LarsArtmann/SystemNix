@@ -79,7 +79,19 @@ rustPlatform.buildRustPackage {
   # failed read and lists each such repository under "Source needs attention"
   # (208 of 214 on the first probe). The patch reads it as an empty history and
   # carries its own test (tests/forgejo_without_actions.rs).
-  patches = [ ./ciview/forgejo-without-actions.patch ];
+  #
+  # Discovery still asked each of those repositories for its workflow
+  # directories and its runs on every pass: about 3000 requests to the forge
+  # every ten minutes for 487 repositories on the first live day (2026-12-26),
+  # which tripped the deploy battery's journal budget for forgejo.service. A
+  # listed repository whose Actions unit is off is left out of the inventory
+  # now (Forgejo says so in has_actions) and returns at the next discovery
+  # once its unit is on; one named in repos stays. Its test is
+  # tests/forgejo_discovery_actions_unit.rs.
+  patches = [
+    ./ciview/forgejo-without-actions.patch
+    ./ciview/forgejo-skip-without-actions-unit.patch
+  ];
 
   # rustPlatform exports AWS_LC_SYS_USE_SYSTEM=1 (cargoUseSystemLibs), so the
   # TLS stack (rustls, aws-lc-rs, aws-lc-sys) links the nixpkgs library instead
