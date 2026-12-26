@@ -178,6 +178,9 @@ lib.filterAttrs (_: v: v != null) {
     flakePkgShim inputs.journal "default"
       "sha256-9VIJ++r2N+r5mSZE07hCqimKBL3UHZ33lvUwJmE/Hi4=";
   library-policy = flakePkg inputs.library-policy;
+  # The sales-lead engine CLI (ingest, enrich, review, sync, serve;
+  # github:LarsArtmann/lead-engine), the binary lead-engine.service also runs.
+  lead-engine = flakePkg inputs.lead-engine;
   md-go-validator =
     flakePkgShim inputs.md-go-validator "default"
       "sha256-CG9ImrlPsFZJ0cU4u7vJ5ud7xYdRsQfv8KKxx8TEa2Q=";
