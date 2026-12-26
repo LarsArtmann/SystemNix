@@ -175,6 +175,9 @@
                     if MODE == "refuse" or self.headers.get("Authorization") != "token " + TOKEN:
                         self.reply(401, {"message": "token required"})
                         return
+                    if MODE == "none":
+                        self.reply(200, None)
+                        return
                     if not self.path.startswith("/api/v1/user/orgs"):
                         self.reply(404, {"message": "not found"})
                         return
@@ -270,6 +273,13 @@
             printf '%s' "$orgs_line" | grep -q '"org-001"' || fail "the first organization of the listing is missing"
             printf '%s' "$orgs_line" | grep -q '"org-052"' || fail "the second page of the listing is missing"
             grep -q 'organizations of the owner' "$work/log" || fail "the script no longer says what it wrote"
+
+            # 1b. An owner without organizations (Go sends null for an empty
+            # listing): an empty list, which the binary accepts.
+            stop_forge
+            start_forge none
+            "$work/script" > "$work/none.log" 2>&1 || { cat "$work/none.log"; fail "the script refused an owner without organizations"; }
+            grep -Eqx 'orgs = \[ *\]' "$conf" || { cat "$work/none.log"; fail "an owner without organizations did not get an empty list: $(grep '^orgs = ' "$conf")"; }
 
             # 2. A forge that refuses the token: the start fails and names it.
             stop_forge
