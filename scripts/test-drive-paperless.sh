@@ -353,6 +353,51 @@ env DRIVE_PAPERLESS_URL="http://127.0.0.1:1" DRIVE_PAPERLESS_TOKEN=t \
 [ -f "$state7f/last_success" ] && fail "leg7c: last_success must NOT be touched on immich failures"
 [ -s "$state7f/failed.log" ] || fail "leg7c: failed.log must record immich failures"
 
+echo "== leg 7d: immich ping dead (the preflight fails the whole run) =="
+state7p="$scratch/state-images-ping"
+mkdir -p "$state7p"
+reset_log
+rc=0
+out="$(env DRIVE_PAPERLESS_URL="http://127.0.0.1:1" DRIVE_PAPERLESS_TOKEN=t \
+  DRIVE_PAPERLESS_STATE="$state7p" IMMICH_URL="http://127.0.0.1:1" IMMICH_API_KEY=t \
+  CURL_LOG="$log" CURL_COUNTER="$counter" CURL_FAIL_PING=1 \
+  bash "$scratch/images1.sh" 2>&1)" || rc=$?
+[ "$rc" -eq 1 ] || fail "leg7d: a dead Immich ping must exit 1, got $rc: $out"
+echo "$out" | grep -q 'docs + images are one pipeline' || fail "leg7d: the one-pipeline message is missing: $out"
+grep -q 'ARG \[http://127.0.0.1:1/api/server/ping\]' "$log" || fail "leg7d: the ping must be probed"
+[ "$(calls_logged)" -eq 1 ] || fail "leg7d: a dead ping must end the run before any other API call, $(calls_logged) calls logged"
+[ -f "$state7p/last_success" ] && fail "leg7d: last_success must NOT be touched"
+[ -s "$state7p/failed.log" ] && fail "leg7d: nothing was uploaded, so failed.log must stay empty"
+
+echo "== leg 7e: journal miss answered with status=duplicate (HTTP 200) =="
+state7d="$scratch/state-images-dup"
+mkdir -p "$state7d"
+reset_log
+out="$(env DRIVE_PAPERLESS_URL="http://127.0.0.1:1" DRIVE_PAPERLESS_TOKEN=t \
+  DRIVE_PAPERLESS_STATE="$state7d" IMMICH_URL="http://127.0.0.1:1" IMMICH_API_KEY=t \
+  CURL_LOG="$log" CURL_COUNTER="$counter" \
+  bash "$scratch/images1.sh" 2>&1)" || fail "leg7e: first run exited non-zero: $out"
+echo "$out" | grep -q 'uploaded=4 ' || fail "leg7e: first run must upload 4 (1 doc + 3 images), got: $out"
+[ "$(wc -l <"$state7d/journal.tsv")" -eq 4 ] || fail "leg7e: journal must hold 4 after the first run"
+# the journal loses the photo's line (a lost or truncated journal)
+grep -v $'^gdrive\tphoto\.jpg\t' "$state7d/journal.tsv" >"$state7d/journal.tsv.miss"
+[ "$(wc -l <"$state7d/journal.tsv.miss")" -eq 3 ] || fail "leg7e: the journal miss must drop exactly the photo's line"
+cat "$state7d/journal.tsv.miss" >"$state7d/journal.tsv"
+touch -d '2020-01-01' "$scratch/epoch" "$state7d/last_success"
+reset_log
+out="$(env DRIVE_PAPERLESS_URL="http://127.0.0.1:1" DRIVE_PAPERLESS_TOKEN=t \
+  DRIVE_PAPERLESS_STATE="$state7d" IMMICH_URL="http://127.0.0.1:1" IMMICH_API_KEY=t \
+  CURL_LOG="$log" CURL_COUNTER="$counter" CURL_ASSETS_DUPLICATE=1 \
+  bash "$scratch/images1.sh" 2>&1)" || fail "leg7e: a duplicate answer (HTTP 200) must not fail the run: $out"
+echo "$out" | grep -q 'uploaded=1 (docs=0 images=1) failed=0 ' || fail "leg7e: the journaled-missed photo must be re-sent and counted once, got: $out"
+[ "$(assets_uploaded)" -eq 1 ] || fail "leg7e: exactly the missed photo is re-sent, got $(assets_uploaded)"
+grep -q 'ARG \[assetData=@'"$mirror_img"'/photo.jpg\]' "$log" || fail "leg7e: photo.jpg must be re-sent after the journal miss"
+[ "$(docs_uploaded)" -eq 0 ] || fail "leg7e: no doc is re-sent"
+[ "$(wc -l <"$state7d/journal.tsv")" -eq 4 ] || fail "leg7e: the journal must hold the re-sent photo again (4 lines), has $(wc -l <"$state7d/journal.tsv")"
+grep -q $'^gdrive\tphoto\.jpg\t' "$state7d/journal.tsv" || fail "leg7e: the re-sent photo is not journaled"
+[ "$state7d/last_success" -nt "$scratch/epoch" ] || fail "leg7e: last_success must be touched by the green run"
+[ -s "$state7d/failed.log" ] && fail "leg7e: a duplicate answer must not land in failed.log"
+
 echo "== leg 8: missing immich key (unconverged env file) rejected =="
 state8="$scratch/state-images-ph"
 mkdir -p "$state8"
