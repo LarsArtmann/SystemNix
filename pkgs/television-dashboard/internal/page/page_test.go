@@ -340,6 +340,7 @@ func TestThePageLoadsItselfAgainAfterADeploy(t *testing.T) {
 	for _, wanted := range []string{
 		"fetch('/page-version',{cache:'no-store'})", `meta[name='page-version']`, "location.reload();",
 		"served!==own.content", "put('notice','');followADeploy();",
+		"stream.readyState===EventSource.CLOSED", "if(source===stream){source=listen();}",
 	} {
 		if !strings.Contains(script, wanted) {
 			t.Errorf("the script has no %s", wanted)

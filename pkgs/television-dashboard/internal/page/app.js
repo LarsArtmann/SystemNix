@@ -408,10 +408,23 @@
       render(JSON.parse(event.data));
     });
     stream.onerror = function () {
-      /* The browser reconnects by itself; the line says what is happening meanwhile. */
+      /* The browser reconnects by itself after a lost connection; the line
+         says what is happening meanwhile. */
       notice(
         "The connection to the server of this screen is lost; it reconnects by itself.",
       );
+      if (stream.readyState === EventSource.CLOSED) {
+        /* Not always by itself: an answer that is no stream, as the 502 of
+           the proxy while the service starts again, ends the stream for good
+           in the browser, which never asks again. The page asks again
+           itself, until the service answers. */
+        stream.close();
+        setTimeout(function () {
+          if (source === stream) {
+            source = listen();
+          }
+        }, 3000);
+      }
     };
     stream.onopen = function () {
       put("notice", "");
