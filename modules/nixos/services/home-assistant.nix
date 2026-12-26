@@ -3993,6 +3993,12 @@ _: {
                 name = "Home Assistant Speaker Path";
                 url = "${speech.clipAddress}/api/tts_proxy/healthcheck.wav";
                 interval = "60s";
+                # A switch that restarts Home Assistant kept it down from
+                # 01:55:26 to 01:58:06 on 2026-12-26 (generation 1088): the
+                # default threshold of 3 paged six seconds before it came
+                # back. Eight failed probes tell a restart from a broken
+                # path; a real one pages 8 to 13 minutes after the event.
+                alertFailureThreshold = 8;
                 conditions = [
                   "[STATUS] == 404"
                   "[RESPONSE_TIME] < 2000"

@@ -66,16 +66,32 @@ _: {
       # Alerting is default-ON (docs/agents/integration-registry.md: every service must be monitored):
       # a check without an explicit alert description gets an auto-generated
       # one; set `alert = ""` explicitly for a deliberately silent check.
+      # The threshold rides the alert entry itself: gatus lets each alert
+      # carry `failure-threshold`, which overrides the provider's
+      # default-alert for that endpoint.
+      discordAlertAfter = desc: threshold: [
+        (
+          {
+            type = "discord";
+            description = desc;
+          }
+          // lib.optionalAttrs (threshold != null) { failure-threshold = threshold; }
+        )
+      ];
+
       checkAlert =
         name: e: check:
+        let
+          alertAfter = desc: discordAlertAfter desc check.alertFailureThreshold;
+        in
         if check.alert != null && check.alert != "" then
-          discordAlert check.alert
+          alertAfter check.alert
         else if check.alert == "" then
           [ ]
         else if e.subdomain != null then
-          discordAlert "${check.name} down — ${e.subdomain}.${domain} unreachable"
+          alertAfter "${check.name} down — ${e.subdomain}.${domain} unreachable"
         else
-          discordAlert "${check.name} (unit ${unitOf name e}) failed";
+          alertAfter "${check.name} (unit ${unitOf name e}) failed";
 
       otelEntries = lib.filterAttrs (_: e: e.otel != null) enabledEntries;
 
@@ -369,6 +385,19 @@ _: {
                           Discord alert description. null = auto-generated
                           ("<name> down — <sub>.<domain> unreachable");
                           "" = deliberately silent check.
+                        '';
+                      };
+                      alertFailureThreshold = lib.mkOption {
+                        type = lib.types.nullOr (lib.types.ints.between 1 100);
+                        default = null;
+                        description = ''
+                          '
+                                                    Failed checks in a row before the alert pages (gatus
+                                                    `failure-threshold` on the alert entry); null = the
+                                                    provider default (3). A check whose fault a deploy
+                                                    reproduces for a few minutes (the unit it probes is
+                                                    stopped and started by the switch) sizes this past
+                                                    that restart gap.
                         '';
                       };
                       client = lib.mkOption {
