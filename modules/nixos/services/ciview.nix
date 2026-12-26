@@ -104,25 +104,23 @@
               exit 1
             fi
           done
-          orgs_list=$(printf '%s' "$orgs" | jq -Rn '[inputs | select(length > 0)] | unique | map(tojson) | join(", ")')
+          orgs_list=$(printf '%s' "$orgs" | jq -Rrn '[inputs | select(length > 0)] | unique | map(tojson) | join(", ")')
 
           rendered=$(mktemp "$out.XXXXXX")
           trap 'rm -f "$header" "$rendered"' EXIT
           {
             printf '%s\n' '# Rendered by ciview.service at every start: do not edit.'
             printf '\n%s\n' '[viewer]'
-            printf 'refresh_interval = %s
-' ${lib.escapeShellArg (builtins.toJSON cfg.refreshInterval)}
-            printf 'discovery_interval = %s
-' ${lib.escapeShellArg (builtins.toJSON cfg.discoveryInterval)}
+            printf 'refresh_interval = %s\n' ${lib.escapeShellArg (builtins.toJSON cfg.refreshInterval)}
+            printf 'discovery_interval = %s\n' ${lib.escapeShellArg (builtins.toJSON cfg.discoveryInterval)}
             printf 'history_runs = %d\n' ${toString cfg.historyRuns}
             printf 'history_pages = %d\n' ${toString cfg.historyPages}
             printf 'branch = %s\n' ${lib.escapeShellArg (builtins.toJSON cfg.branch)}
             printf '\n%s\n' '[[sources]]'
             printf 'name = %s\n' '"forgejo"'
             printf 'provider = %s\n' '"forgejo"'
-            printf 'base_url = %s\n' ${lib.escapeShellArg (builtins.toJSON cfg.forgejoUrl)}
-            printf 'token_file = %s\n' ${lib.escapeShellArg (builtins.toJSON cfg.tokenFile)}
+            printf 'base_url = "%s"\n' "$forgejo_url"
+            printf 'token_file = "%s"\n' "$token_file"
             printf 'users = [ %s ]\n' ${lib.escapeShellArg (builtins.toJSON primaryUser)}
             printf 'orgs = [ %s ]\n' "$orgs_list"
           } > "$rendered"
@@ -251,7 +249,10 @@
             description = "CI View - the Forgejo Actions runs of every repository of the owner";
             after = [ "network-online.target" ] ++ tokenUnit;
             wants = [ "network-online.target" ] ++ tokenUnit;
-            wantedBy = [ "multi-user.target" ];
+            # A late application (the single sanctioned post-boot pull
+            # point): the viewer orders itself after Forgejo, whose
+            # readiness waits must not sit on the boot critical chain.
+            wantedBy = [ "late-applications.target" ];
             inherit onFailure;
             startLimitBurst = 5;
             startLimitIntervalSec = 300;
