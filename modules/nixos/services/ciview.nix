@@ -98,7 +98,11 @@
             }
             count=$(jq 'length' <<<"$body")
             [ "$count" -gt 0 ] || break
-            orgs+=$(jq -r '.[].login' <<<"$body")$'\n'
+            # Forgejo names an organization in username and name; it sends
+            # no login (that is the field of a user and of a repository's
+            # owner). A field read that is not there is null, and null was
+            # the one organization the first live start listed (2026-12-26).
+            orgs+=$(jq -r '.[] | (.username // .name // empty)' <<<"$body")$'\n'
             page=$((page + 1))
             if [ "$page" -gt 50 ]; then
               echo "ciview: more than 50 pages of organizations at $forgejo_url; refusing to render a partial list" >&2
