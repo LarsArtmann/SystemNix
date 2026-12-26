@@ -2172,6 +2172,7 @@
         ./flake/parts/checks/cv-relogin-guards.nix
         ./flake/parts/checks/ai-meter-guards.nix
         ./flake/parts/checks/paperless-facts-guards.nix
+        ./flake/parts/checks/ciview-guards.nix
         ./flake/parts/checks/browser-policy-guards.nix
         ./flake/parts/checks/dms-lock-pam-guards.nix
         ./flake/parts/checks/nix-import-lint.nix
